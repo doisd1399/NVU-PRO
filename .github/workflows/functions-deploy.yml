@@ -1,17 +1,21 @@
 # Publicação MANUAL das Cloud Functions no projeto Firebase de produção (vtc-frota-log).
-# Só roda quando alguém aciona (Actions > "Publicar Functions" > Run workflow). Nunca roda sozinho em push.
+# Só roda por ação explícita: (1) Actions > "Publicar Functions" > Run workflow, ou (2) um push que altere o arquivo functions/.deploy-target
+# (primeira linha = o alvo, ex.: functions:sendChatMessage). Qualquer outro push NÃO publica nada.
 # Credencial: segredo do repositório FIREBASE_SERVICE_ACCOUNT (JSON da conta de serviço). Nada fica gravado no código.
 name: Publicar Functions
 on:
+  push:
+    branches: ['claude/**']
+    paths: ['functions/.deploy-target']
   workflow_dispatch:
     inputs:
       only:
         description: 'O que publicar (padrão: só a função do chat/cobrança). Ex.: functions:sendChatMessage,functions:nudgeDriverAboutWork'
-        required: true
+        required: false
         default: 'functions:sendChatMessage'
       projeto:
         description: 'Projeto Firebase'
-        required: true
+        required: false
         default: 'vtc-frota-log'
 permissions:
   contents: read
@@ -33,6 +37,9 @@ jobs:
           ONLY: ${{ inputs.only }}
           PROJETO: ${{ inputs.projeto }}
         run: |
+          [ -n "$ONLY" ] || ONLY="$(head -n1 functions/.deploy-target | tr -d '\r ')"
+          [ -n "$PROJETO" ] || PROJETO="vtc-frota-log"
+          echo "ONLY=$ONLY" >> "$GITHUB_ENV"; echo "PROJETO=$PROJETO" >> "$GITHUB_ENV"
           [[ "$ONLY" =~ ^functions(:[A-Za-z0-9_-]+)?(,functions:[A-Za-z0-9_-]+)*$ ]] || { echo "Alvo inválido: $ONLY"; exit 1; }
           [[ "$PROJETO" =~ ^[a-z0-9-]{4,40}$ ]] || { echo "Projeto inválido"; exit 1; }
       - name: Dependências
@@ -50,9 +57,6 @@ jobs:
           printf '%s' "$SA" > "$RUNNER_TEMP/firebase-sa.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-sa.json" >> "$GITHUB_ENV"
       - name: Publicar
-        env:
-          ONLY: ${{ inputs.only }}
-          PROJETO: ${{ inputs.projeto }}
         run: node node_modules/firebase-tools/lib/bin/firebase.js deploy --only "$ONLY" --project "$PROJETO" --non-interactive
       - name: Remover a credencial
         if: always()
