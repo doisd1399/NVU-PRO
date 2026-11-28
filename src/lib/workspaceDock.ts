@@ -1,3 +1,5 @@
+import { isProfileViewPath } from "./profileCover";
+
 export type WorkspaceDockRole = "driver" | "admin";
 export type WorkspaceDockId = "dashboard" | "activity" | "results" | "news" | "ranking" | "profile";
 export type WorkspaceDockLocation = { pathname: string; state?: Record<string, unknown> };
@@ -17,7 +19,8 @@ export function workspaceDockRole(pathname: string, state: unknown, activeRole: 
 /** Páginas filhas de um item da dock (não são a raiz dele): tocar no item ativo volta para a raiz. */
 export function isWorkspaceSubpage(pathname: string, role: WorkspaceDockRole): boolean {
   const prefix = role === "admin" ? "/admin" : "/driver";
-  return pathname === `${prefix}/recompensas` || (role === "admin" && (pathname === "/admin/parcerias" || pathname.startsWith("/admin/parcerias/") || pathname === "/admin/trabalhos-ativos"));
+  // Perfil de outra pessoa/empresa também é página filha: tocar no item ativo da dock leva à raiz dele.
+  return isProfileViewPath(pathname) || pathname === `${prefix}/recompensas` || (role === "admin" && (pathname === "/admin/parcerias" || pathname.startsWith("/admin/parcerias/") || pathname === "/admin/trabalhos-ativos"));
 }
 
 export function workspaceDockActive(pathname: string, state: unknown, role: WorkspaceDockRole): WorkspaceDockId | null {
@@ -26,6 +29,8 @@ export function workspaceDockActive(pathname: string, state: unknown, role: Work
   if (pathname === `${prefix}/news`) return "news";
   if (pathname === `${prefix}/history`) return "activity";
   if (pathname === `${prefix}/reports`) return "results";
+  // Perfil de outra pessoa/empresa: a dock continua visível; vindo do ranking destaca o Ranking, nos demais casos o Perfil.
+  if (isProfileViewPath(pathname)) return stateRecord(state).returnUrl === "/ranking" ? "ranking" : "profile";
   // Subpáginas da Central/painel (Parcerias, Pagamentos): a dock continua visível e destaca "Trabalho/Gestão".
   if (isWorkspaceSubpage(pathname, role)) return "dashboard";
   const routeState = stateRecord(state);

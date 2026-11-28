@@ -1,7 +1,10 @@
 import { ProfileResultsCard } from "./driver/ProfileResultsCard";
 import { ModalSelect } from "./ui/ModalSelect";
-import React, { useId, useMemo, useState } from "react";
-import { DriverProfileSummary, type ProfilePresentation } from "./driver/DriverProfileSummary";
+import React, { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { DriverProfileSummary, type FigureStability, type ProfilePresentation, type RankingFigures } from "./driver/DriverProfileSummary";
+import { useStableFigures } from "../hooks/useStableFigures";
+import { ProfileAchievementsCard } from "./achievements/AchievementsPanel";
+import { buildConfirmedHistory, describeHistoryRow, type HistoryPeriod } from "../lib/rankingHistoryPeriods";
 import { CompanyProfileSummary } from "./CompanyProfileSummary";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useRankingFilterStore } from "../context/AppContext";
@@ -23,9 +26,7 @@ import {
 import { useLiveCalendarReference } from "../hooks/useLiveCalendarReference";
 import { useTripsRealtime } from "../hooks/useTripsRealtime";
 import {
-  buildClassificationPeriods,
   resolvePerformanceInterval,
-  type ClassificationPeriod,
 } from "../lib/performancePeriods";
 import {
   buildProfileActivityCalendar,
@@ -281,17 +282,20 @@ export function ProfileActivityCalendar({
   end,
   referenceDate,
   loading,
+  stability,
 }: {
   trips: NormalizedTrip[];
   start: Date;
   end: Date;
   referenceDate: Date;
   loading: boolean;
+  stability?: FigureStability;
 }) {
-  const days = useMemo(
+  const liveDays = useMemo(
     () => buildProfileActivityCalendar(start, end, trips, referenceDate),
     [end, referenceDate, start, trips],
   );
+  const days = useStableFigures(stability ? `${stability.key}:${start.toISOString().slice(0, 10)}` : "", liveDays, Boolean(stability?.settled));
   return (
     <section className={cn(cardClass, "nvu-stats-calendar")}>
       <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-nvu-text-soft">
@@ -338,29 +342,29 @@ export function ProfileActivityCalendar({
 
 function RankingHistoryRow({
   query,
-  label,
+  period,
+  report,
 }: {
   query: ProfileRankingQuery;
-  label: string;
+  period: HistoryPeriod;
+  report: (key: string, state: "shown" | "hidden" | "loading") => void;
 }) {
   const result = useProfileRanking(query);
-  const ready = result.status === "ready";
   const summary = result.summary;
+  // Só o período atual (parcial) e períodos ENCERRADOS com classificação confirmada aparecem; o resto não é mostrado.
+  const model = describeHistoryRow(period.current, { status: result.status, summary });
+  const key = `${query.periodType}:${period.start.toISOString()}`;
+  useEffect(() => { report(key, !model.visible ? "hidden" : model.kind === "loading" ? "loading" : "shown"); }, [key, model, report]);
+  if (!model.visible) return null;
+  const ready = result.status === "ready";
   return (
-    <div className="grid grid-cols-[1fr_auto] gap-2 py-3 border-t border-slate-200 dark:border-white/5">
+    <div className="grid grid-cols-[1fr_auto] gap-2 py-3 border-t border-slate-200 dark:border-white/5" data-history-kind={model.kind}>
       <div>
         <p className="text-sm font-semibold text-slate-800 dark:text-nvu-text">
-          {label}
+          {period.label}{period.current ? " · atual" : ""}
         </p>
         <p className="text-xs text-slate-500 dark:text-nvu-muted mt-1">
-          {ready && summary.hasActivity
-            ? `${summary.position}º de ${summary.total}`
-            : ready
-              ? summary.current ? "Sem viagens no período" : "Sem classificação no período"
-              : result.status === "missing" ? "Histórico não consolidado"
-              : result.status === "unavailable"
-                ? "Falha ao carregar"
-                : "Carregando classificação…"}
+          <span>{model.primary}</span>{model.secondary ? <> · <span data-history-note>{model.secondary}</span></> : null}
         </p>
       </div>
       <div className="text-right">
@@ -382,7 +386,7 @@ function RankingHistory({
   periods,
 }: {
   query: ProfileRankingQuery;
-  periods: ClassificationPeriod[];
+  periods: HistoryPeriod[];
 }) {
   // All internal periods share one company listener rather than opening the
   // same authorized company queries once for each historical row.
@@ -393,12 +397,18 @@ function RankingHistory({
     enabled: query.scope === "internal" && Boolean(query.companyId),
     keepPreviousData: false,
   });
+  const [seen, setSeen] = useState<Record<string, "shown" | "hidden" | "loading">>({});
+  const report = useCallback((key: string, state: "shown" | "hidden" | "loading") => setSeen((previous) => previous[key] === state ? previous : { ...previous, [key]: state }), []);
+  const states = periods.map((period) => seen[`${query.periodType}:${period.start.toISOString()}`]);
+  const settled = states.every((state) => state === "shown" || state === "hidden");
+  const closedShown = periods.some((period, index) => !period.current && states[index] === "shown");
   return (
     <div className="mt-3">
       {periods.map((period) => (
         <RankingHistoryRow
           key={`${query.scope}:${query.simulatorId}:${query.periodType}:${period.start.toISOString()}`}
-          label={period.label}
+          period={period}
+          report={report}
           query={{
             ...query,
             start: period.start,
@@ -408,6 +418,11 @@ function RankingHistory({
           }}
         />
       ))}
+      {settled && !closedShown && (
+        <p className="text-xs text-slate-500 dark:text-nvu-muted mt-3" data-testid="ranking-history-empty">
+          Ainda não há {query.periodType === "mes" ? "meses encerrados" : "semanas encerradas"} com classificação confirmada.
+        </p>
+      )}
     </div>
   );
 }
@@ -427,6 +442,8 @@ export interface ProfileRankingPerformanceCardProps {
   rankingScope?: "internal" | "global";
   hideScopeSelector?: boolean;
   profilePresentation?: ProfilePresentation;
+  /** Números salvos no aparelho: enquanto os dados completos não chegam, mostra o último resultado completo (sem "pular"). */
+  stability?: FigureStability;
 }
 
 export const ProfileRankingPerformanceCard = React.memo(
@@ -472,9 +489,15 @@ export const ProfileRankingPerformanceCard = React.memo(
       companyMembers: props.companyMembers,
       // The own-trip summary paints from its local repository. Comparative
       // reads belong to Statistics, or to history rows after explicit opening.
-      enabled: !summaryView,
+      // Perfil de outra pessoa/empresa: o Resumo usa o próprio ranking, então a leitura também vale para ele.
+      enabled: !summaryView || Boolean(presentation?.rankingFigures),
     };
     const result = useProfileRanking(query);
+    const limited = Boolean(presentation?.limited);
+    const rankingFigures: RankingFigures | undefined = presentation?.rankingFigures ? {
+      status: result.status === "ready" ? "ready" : result.status === "unavailable" ? "unavailable" : result.status === "missing" ? "missing" : "loading",
+      entry: result.status === "ready" ? result.summary.current : null,
+    } : undefined;
     const simulatorName =
       resolveSimulatorDisplayLabel(
         { simulatorId: result.simulatorId },
@@ -483,7 +506,7 @@ export const ProfileRankingPerformanceCard = React.memo(
       ) || "Simulador não definido";
     const history = useMemo(
       () =>
-        buildClassificationPeriods(
+        buildConfirmedHistory(
           periodType === "mes" ? "Mensal" : "Semanal",
           referenceDate,
           5,
@@ -534,7 +557,7 @@ export const ProfileRankingPerformanceCard = React.memo(
         </button>
         {(!presentation || historyOpen) && <div id={historyId} className={presentation ? "nvu-profile-history-content" : undefined}>
           <p className="text-xs text-slate-500 dark:text-nvu-muted mt-2">
-            Últimos cinco {periodType === "mes" ? "meses" : "períodos semanais"} · {scopeLabels[scope]}
+            Período atual (parcial) e {periodType === "mes" ? "meses encerrados" : "semanas encerradas"} com classificação confirmada · {scopeLabels[scope]}
           </p>
           {historyOpen && <RankingHistory query={{ ...query, enabled: true }} periods={history} />}
         </div>}
@@ -545,9 +568,10 @@ export const ProfileRankingPerformanceCard = React.memo(
       <div className={cn(presentation ? "space-y-3 sm:space-y-4 w-full" : "space-y-4 sm:space-y-5 w-full", (presentation || props.hideScopeSelector) && "nvu-profile-ranking-layout")} data-nvu-profile-view={presentation?.view}>
         {summaryView && presentation ? <>
           {presentation.kind === "company"
-            ? <CompanyProfileSummary presentation={presentation} periodControl={periodControl} trips={props.ownTrips} loading={Boolean(props.ownTripsLoading)} start={range.start} end={range.end}/>
-            : <DriverProfileSummary presentation={presentation} periodControl={periodControl} trips={props.ownTrips} loading={Boolean(props.ownTripsLoading)} start={range.start} end={range.end}/>}
+            ? <CompanyProfileSummary presentation={presentation} periodControl={periodControl} trips={props.ownTrips} loading={Boolean(props.ownTripsLoading)} start={range.start} end={range.end} figures={rankingFigures} stability={props.stability}/>
+            : <DriverProfileSummary presentation={presentation} periodControl={periodControl} trips={props.ownTrips} loading={Boolean(props.ownTripsLoading)} start={range.start} end={range.end} figures={rankingFigures}/>}
           {historyCard}
+          <ProfileAchievementsCard kind={presentation.kind === "company" ? "company" : "driver"} subjectId={props.participantId} />
           {presentation.results && <ProfileResultsCard getTrips={presentation.results.getTrips} loading={presentation.results.loading}/>}
         </> : <>
         {!props.companyProfile && !props.hideScopeSelector && !presentation && (
@@ -580,7 +604,7 @@ export const ProfileRankingPerformanceCard = React.memo(
             </h3>
             {periodControl}
           </div>
-          {presentation && !props.companyProfile && <div className="nvu-profile-scope-control" role="group" aria-label="Grupo de comparação">
+          {presentation && !props.companyProfile && !limited && <div className="nvu-profile-scope-control" role="group" aria-label="Grupo de comparação">
             {(["internal", "global"] as const).map((value) => <button type="button" key={value}
               aria-pressed={scope === value} onClick={() => presentation.onScopeChange(value)}>{scopeLabels[value]}</button>)}
           </div>}
@@ -595,7 +619,7 @@ export const ProfileRankingPerformanceCard = React.memo(
             viewingOther={presentation?.kind !== "company" && Boolean((presentation as { viewingOther?: boolean } | undefined)?.viewingOther)}
           />
         </section>
-        <section className={cn(cardClass, "nvu-stats-career")}>
+        {!limited && <section className={cn(cardClass, "nvu-stats-career")}>
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-nvu-text-soft">
               Carreira
@@ -621,14 +645,15 @@ export const ProfileRankingPerformanceCard = React.memo(
               style={{ width: `${progress}%` }}
             />
           </div>
-        </section>
-        <ProfileActivityCalendar
+        </section>}
+        {!limited && <ProfileActivityCalendar
+          stability={props.stability ? { key: `${props.stability.key}:calendar:${periodType}`, settled: props.stability.settled } : undefined}
           trips={props.ownTrips}
           start={range.start}
           end={range.end}
           referenceDate={referenceDate}
           loading={Boolean(props.ownTripsLoading)}
-        />
+        />}
         {!presentation && historyCard}
         </>}
       </div>

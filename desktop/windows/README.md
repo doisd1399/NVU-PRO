@@ -1,4 +1,4 @@
-# NVU PRO Windows 0.2.20
+# NVU PRO Windows 0.2.29
 
 Aplicativo Windows (Electron) e plugin de telemetria SCS (ETS2/ATS) do mesmo projeto Web/Android. Este documento é técnico; o guia para o usuário final é `GUIA-ATUALIZAR-NVU-E-PREPARAR-ETS2-ATS.md`.
 
@@ -8,7 +8,7 @@ Aplicativo Windows (Electron) e plugin de telemetria SCS (ETS2/ATS) do mesmo pro
 
 | Arquivo | Para quem |
 |---|---|
-| `NVU-PRO-Setup-0.2.20-x64.exe` | **Principal.** Instala ou atualiza a NVU (por usuário, sem administrador). |
+| `NVU-PRO-Setup-0.2.29-x64.exe` | **Principal.** Instala ou atualiza a NVU (por usuário, sem administrador). |
 | `release-manifest.json`, `SHA256SUMS.txt`, `Verificar-NVU.ps1` | Conferência do arquivo baixado (tamanho, SHA-256, assinatura). |
 | `nvu_scs_telemetry.dll` + `.manifest.json` e `plugin/` (fonte) | Opcional/técnico: plugin e fonte do plugin. |
 | Projeto completo (ZIP) e relatório | Opcional/técnico. |
@@ -29,7 +29,7 @@ npm run windows:verify                # reverifica artifacts/windows (tamanho, S
 npm run windows:portable              # secundário: ZIP sem instalação
 npm run windows:dev                   # abre o aplicativo a partir do código
 npm run test:role-matrix              # matriz por papel (emulador, dados fictícios)
-bash desktop/windows/tests/e2e/wine-installer-check.sh artifacts/windows/NVU-PRO-Setup-0.2.20-x64.exe ~/wine-nvu   # emulado (Wine), prefixo descartável
+bash desktop/windows/tests/e2e/wine-installer-check.sh artifacts/windows/NVU-PRO-Setup-0.2.29-x64.exe ~/wine-nvu   # emulado (Wine), prefixo descartável
 ```
 
 A versão do aplicativo e do plugin vem de **uma única fonte**: `desktop/windows/package.json` (`version` e `nvu.pluginVersion`). O build do plugin grava a versão na DLL e gera `nvu_scs_telemetry.manifest.json` (SHA-256/tamanho); o aplicativo confere a DLL empacotada com esse manifesto ao iniciar.
@@ -116,4 +116,5 @@ O pipeline assina `NVU PRO.exe`, a DLL do plugin, o instalador e (em host Window
 - Token Google: DPAPI via `safeStorage`; credencial revogada é removida, falha de rede **não** apaga a sessão salva.
 - Aviso de versão nova: no aplicativo instalado, no máximo **uma consulta HTTPS anônima a cada 12 h** (30 min depois de uma falha) a `api.github.com/repos/doisd1399/NVU-PRO/releases` — endereço fixo, sem redirecionamento, 8 s de limite, resposta de até 512 KiB, sem cookies nem dados da conta (o GitHub enxerga o IP, como em qualquer download). Só vale release **publicado** (nunca rascunho) com tag `windows-comunidade-vX.Y.Z[-runN]`; o link mostrado nasce da tag validada, nunca da resposta, e abrir a página exige o mesmo endereço. Nada é baixado nem instalado: o botão **Ver novidades** só abre a página oficial. Estado em `%APPDATA%\NVU PRO\update-check.json`. Não roda em desenvolvimento (aplicativo não empacotado) nem com `NVU_NO_UPDATE_CHECK=1` (variável de ambiente do usuário ou da empresa); o CI a define para os testes não usarem a internet.
 - Política de segurança da interface (CSP, em `main.cjs`): só `nvu://`, sem scripts externos, e conexões apenas ao Google/Firebase/Cloudinary. `data:` e `blob:` valem **só em `connect-src`**, para o app ler a foto guardada no aparelho e enviá-la (foto do veículo e capa); sem isso o envio ficava "pendente" para sempre. Coberto por `tests/renderer-runtime.test.cjs`.
+- Vozes do assistente (áudio) no protocolo `nvu://`: MP3/áudio/vídeo são servidos por `core/media-response.cjs` com `Content-Length`, `Accept-Ranges` e respostas 206/416. O caminho genérico do protocolo (`net.fetch` de `file://`) entrega o corpo sem tamanho nem Range e o Chromium recusa o arquivo de forma intermitente (`MEDIA_ERR_SRC_NOT_SUPPORTED`, "Format error"): o assistente ficava mudo no Windows (0.2.22 e anteriores). Medido no Electron 45: 30 de 552 vozes carregavam antes; 552 de 552 depois. Coberto por `tests/media-response.test.cjs`.
 - Telemetria é `client_reported_sdk`: não é prova inviolável contra fraude.

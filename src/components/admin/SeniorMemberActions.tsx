@@ -29,6 +29,9 @@ export interface SeniorMemberActionsProps {
   triggerLabel?: string;
   showStatusBadges?: boolean;
   triggerClassName?: string;
+  /** Botão "Ver perfil" ao lado de "Ações" (mesmo estilo). */
+  onViewProfile?: () => void;
+  viewProfileLabel?: string;
 }
 
 export function SeniorMemberActions({
@@ -40,6 +43,8 @@ export function SeniorMemberActions({
   triggerLabel = "Ações administrativas",
   showStatusBadges = true,
   triggerClassName = "h-8 px-3 rounded-lg text-[11px]",
+  onViewProfile,
+  viewProfileLabel = "Ver perfil",
 }: SeniorMemberActionsProps) {
   const [open, setOpen] = useState(false);
   const [action, setAction] = useState<string | null>(null);
@@ -137,6 +142,7 @@ export function SeniorMemberActions({
           </span>
         )}
         {showStatusBadges && operationalSuspended && <span className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-700">Suspensão operacional</span>}
+        {onViewProfile && <Button type="button" variant="outline" className={triggerClassName} onClick={onViewProfile}>{viewProfileLabel}</Button>}
         <Button type="button" variant="outline" className={triggerClassName} onClick={() => setOpen(true)} disabled={busy || Boolean(pendingActionId)}>{triggerLabel}</Button>
       </div>
       {open && (

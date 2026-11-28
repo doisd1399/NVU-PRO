@@ -4,6 +4,8 @@ export type PageSnapshot<T> = { savedAt: number; value: T };
 const PREFIX = "nvu.session.page.v1:";
 const flights = new Map<string, Promise<unknown>>();
 export const PAGE_READ_FRESH_MS = 2 * 60_000;
+/** Quantas telas guardam a última leitura por pessoa (as mais antigas saem primeiro). */
+export const PAGE_SNAPSHOTS_PER_VIEWER = 32;
 
 export function pageCacheKey(viewerId: string, kind: string, scope: string): string {
   return viewerId && kind && scope
@@ -27,7 +29,7 @@ export function writePageSnapshot<T>(key: string, value: T, savedAt = Date.now()
     const ownerPrefix = key.slice(0, key.indexOf(":", PREFIX.length) + 1);
     const entries = Object.keys(localStorage).filter(item => item.startsWith(ownerPrefix) && item !== key)
       .sort((a, b) => (readPageSnapshot(a)?.savedAt || 0) - (readPageSnapshot(b)?.savedAt || 0));
-    while (entries.length >= 12) localStorage.removeItem(entries.shift()!);
+    while (entries.length >= PAGE_SNAPSHOTS_PER_VIEWER) localStorage.removeItem(entries.shift()!);
     localStorage.setItem(key, serialized);
   } catch { /* Private mode/quota cannot block the live page. */ }
 }

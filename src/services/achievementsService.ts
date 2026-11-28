@@ -1,0 +1,35 @@
+import { collection, doc, limit, onSnapshot, orderBy, query } from "firebase/firestore";
+import { db } from "../lib/firebase";
+import type { AchievementKind } from "../../functions/src/achievementsCatalog";
+
+/** Perfil de conquistas (público para quem está logado; só o servidor grava). Cópia local para abrir na hora, mesmo sem rede. */
+export const achievementProfileId = (kind: AchievementKind, id: string): string => `${kind}_${id}`;
+const cacheKey = (kind: AchievementKind, id: string) => `nvu:achievements:v1:${kind}:${id}`;
+
+export function readCachedAchievementDoc(kind: AchievementKind, id: string): unknown | null {
+  try { const raw = typeof window === "undefined" ? null : window.localStorage.getItem(cacheKey(kind, id)); return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+function writeCachedAchievementDoc(kind: AchievementKind, id: string, data: unknown): void {
+  try { window.localStorage.setItem(cacheKey(kind, id), JSON.stringify(data)); } catch { /* sem armazenamento: só não guarda */ }
+}
+
+/** `doc` é null quando o perfil ainda não existe (nenhuma viagem contada). */
+export function subscribeAchievementProfile(kind: AchievementKind, id: string, next: (doc: unknown | null, fromCache: boolean) => void, onError: (error: unknown) => void): () => void {
+  return onSnapshot(doc(db, "achievement_profiles", achievementProfileId(kind, id)), { includeMetadataChanges: true }, snapshot => {
+    const data = snapshot.exists() ? snapshot.data() : null;
+    if (data) writeCachedAchievementDoc(kind, id, data);
+    // Um "não existe" vindo só do cache local não prova que não há conquistas: espera o servidor.
+    if (!data && snapshot.metadata.fromCache) return;
+    next(data, snapshot.metadata.fromCache);
+  }, onError);
+}
+
+export type UnlockRow = { id: string; achievementId: string; tier: number; unlockedAtMs: number; createdAtMs: number; retroactive: boolean };
+/** Desbloqueios mais recentes (o assistente observa este fluxo para avisar). `fromCache` = ainda não confirmado pelo servidor. */
+export function subscribeRecentUnlocks(kind: AchievementKind, id: string, next: (rows: UnlockRow[], fromCache: boolean) => void, onError: (error: unknown) => void, max = 15): () => void {
+  const q = query(collection(db, "achievement_profiles", achievementProfileId(kind, id), "unlocks"), orderBy("createdAtMs", "desc"), limit(max));
+  return onSnapshot(q, { includeMetadataChanges: true }, snapshot => next(snapshot.docs.map(d => {
+    const v = d.data() as Record<string, unknown>;
+    return { id: d.id, achievementId: String(v.achievementId ?? ""), tier: Number(v.tier) || 0, unlockedAtMs: Number(v.unlockedAtMs) || 0, createdAtMs: Number(v.createdAtMs) || 0, retroactive: v.retroactive === true };
+  }), snapshot.metadata.fromCache), onError);
+}

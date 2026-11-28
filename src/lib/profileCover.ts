@@ -14,10 +14,18 @@ export function isAdminDriverProfileViewPath(pathname: string): boolean {
   return /^\/admin\/driver\/[^/]+\/perfil\/?$/.test(pathname);
 }
 
+/**
+ * Perfil de OUTRA pessoa ou empresa (aberto pelo ranking, chat, diretório ou central): a própria página desenha a capa, então o
+ * layout não injeta a capa do usuário logado. Rotas: /admin|driver/empresa/:id, /admin|driver/motorista/:id e /admin/driver/:id/perfil.
+ */
+export function isProfileViewPath(pathname: string): boolean {
+  return isAdminDriverProfileViewPath(pathname) || /^\/(admin|driver)\/(empresa|motorista)\/[^/]+\/?$/.test(pathname);
+}
+
 export function isProfileCoverPage(pathname: string, state?: unknown): boolean {
   const navigation = (state || {}) as Record<string, unknown>;
   if (["/admin/history", "/admin/reports", "/driver/history", "/driver/reports"].includes(pathname)) return true;
-  if (isAdminDriverProfileViewPath(pathname)) return true;
+  if (isProfileViewPath(pathname)) return true;
   if (pathname === "/driver/profile") return ["activity", "operations", "results", "profile"].includes(String(navigation.profileTab));
   return pathname === "/admin/fleet" && ["company", "history", "reports"].includes(String(navigation.activeTab));
 }

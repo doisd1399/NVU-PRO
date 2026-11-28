@@ -1,20 +1,17 @@
 import React, { useEffect, useState } from "react";
-import { Building2, Check, Pencil, X } from "lucide-react";
-import { StableImage } from "./common/StableImage";
-import { useProfileCover } from "../hooks/useProfileCover";
-import { resolveProfileCover } from "../lib/profileCover";
+import { Check, Pencil, X } from "lucide-react";
 import { COMPANY_DESCRIPTION_LIMIT } from "../lib/companyProfileDescription";
 import { useCompanyDescription } from "../hooks/useCompanyDescription";
-import { ProfileSummaryFigures, type CompanyProfilePresentation } from "./driver/DriverProfileSummary";
+import { ProfileSummaryFigures, type CompanyProfilePresentation, type FigureStability, type RankingFigures } from "./driver/DriverProfileSummary";
 import type { NormalizedTrip } from "../lib/tripNormalizer";
 
-export function CompanyProfileSummary({ presentation, periodControl, trips, loading, start, end }: {
+export function CompanyProfileSummary({ presentation, periodControl, trips, loading, start, end, figures, stability }: {
   presentation: CompanyProfilePresentation; periodControl: React.ReactNode; trips: NormalizedTrip[];
-  loading: boolean; start: Date; end: Date;
+  loading: boolean; start: Date; end: Date; figures?: RankingFigures; stability?: FigureStability;
 }) {
   const { company, viewerId, canEdit } = presentation;
-  const cover = useProfileCover(viewerId, { scope: "company", profileId: company.id }, resolveProfileCover(company));
-  const description = useCompanyDescription(viewerId, company.id, canEdit, company);
+  const foreign = Boolean(presentation.limited);
+  const description = useCompanyDescription(viewerId, company.id, canEdit, company, { publicSource: foreign });
   const [editing, setEditing] = useState(false), [draft, setDraft] = useState(""), [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   useEffect(() => { setEditing(false); setError(""); setDraft(""); }, [company.id, viewerId, canEdit]);
@@ -27,8 +24,6 @@ export function CompanyProfileSummary({ presentation, periodControl, trips, load
   };
   return <section className="nvu-profile-summary-card nvu-company-profile-summary" aria-label="Resumo do período da empresa" data-nvu-profile-summary data-nvu-company-summary aria-busy={loading}>
     <header className="nvu-profile-performance-heading nvu-profile-summary-heading"><h3>Resumo do período</h3>{periodControl}</header>
-    <StableImage src={cover.src} alt={`Capa de ${company.companyName}`} wrapperClassName="nvu-profile-summary-photo" className="object-cover"
-      fallback={<span className="nvu-profile-summary-photo-empty"><Building2 size={28} aria-hidden="true"/><span>Capa da empresa</span></span>}/>
     <div className="nvu-company-summary-description">
       {editing && canEdit ? <form onSubmit={submit}>
         <label htmlFor={`company-description-${company.id}`}>Descrição da empresa</label>
@@ -45,6 +40,6 @@ export function CompanyProfileSummary({ presentation, periodControl, trips, load
     {description.pending && <p role="status" className="nvu-company-description-feedback">
       {description.failed ? "Descrição salva no aparelho. Sincronização pendente." : "Descrição salva no aparelho. Aguardando sincronização."}
       {description.failed && <button type="button" onClick={description.retry}>Tentar novamente</button>}</p>}
-    <ProfileSummaryFigures trips={trips} loading={loading} start={start} end={end}/>
+    <ProfileSummaryFigures trips={trips} loading={loading} start={start} end={end} figures={figures} stability={stability}/>
   </section>;
 }

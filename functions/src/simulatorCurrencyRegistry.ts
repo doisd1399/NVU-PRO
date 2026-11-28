@@ -1,8 +1,9 @@
-export type CanonicalSimulatorCode = "GTO" | "WTDS" | "WBDS" | "TOE3";
+export type CanonicalSimulatorCode = "GTO" | "WTDS" | "WBDS" | "TOE3" | "ETS2" | "ATS";
+export type SimulatorCurrency = "BRL" | "EUR" | "USD";
 
 export interface SimulatorCurrencyRegistryEntry {
   simulator: CanonicalSimulatorCode;
-  currency: "BRL" | "EUR";
+  currency: SimulatorCurrency;
   aliases: readonly string[];
 }
 
@@ -12,6 +13,9 @@ export const SIMULATOR_CURRENCY_REGISTRY: readonly SimulatorCurrencyRegistryEntr
   { simulator: "WTDS", currency: "BRL", aliases: ["WTDS", "WORLD TRUCK DRIVING SIMULATOR"] },
   { simulator: "WBDS", currency: "BRL", aliases: ["WBDS", "WORLD BUS DRIVING SIMULATOR"] },
   { simulator: "TOE3", currency: "EUR", aliases: ["TOE3", "TOE 3", "TRUCKERS OF EUROPE 3"] },
+  // SCS: a moeda interna do jogo, sem conversão. O ETS2 paga em euro e o ATS em dólar; não são reais.
+  { simulator: "ETS2", currency: "EUR", aliases: ["ETS2", "ETS 2", "EURO TRUCK SIMULATOR 2", "EURO TRUCK SIMULATOR2", "EUROTRUCKSIMULATOR2"] },
+  { simulator: "ATS", currency: "USD", aliases: ["ATS", "AMERICAN TRUCK SIMULATOR", "AMERICANTRUCKSIMULATOR"] },
 ] as const;
 
 const simulatorFields = [
@@ -35,7 +39,7 @@ for (const entry of SIMULATOR_CURRENCY_REGISTRY) {
 }
 
 export interface SimulatorCurrencyResolution {
-  currency?: "BRL" | "EUR";
+  currency?: SimulatorCurrency;
   simulator?: CanonicalSimulatorCode;
   status: "known" | "unknown" | "conflict";
   currencySource: "SIMULATOR_REGISTRY" | "SIMULATOR_UNRECOGNIZED" | "SIMULATOR_METADATA_CONFLICT";

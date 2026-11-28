@@ -1,18 +1,21 @@
+import { useNotificationStore } from '../context/NotificationsContext';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { useSessionStore } from '../context/AppContext';
+import { useSessionStore, useOperationalStore } from '../context/AppContext';
 import { useCompanyStore } from '../context/CompanyContext';
 import { onAuthTeardown } from '../lib/authLifecycle';
-import { CANONICAL_TRIP_UPDATED } from '../lib/CanonicalTripUpdateEvent';
-import type { CanonicalTrip } from '../domain/trip/CanonicalTrip';
 import { OPERATION_OUTBOX_CHANGED, operationOutbox } from '../services/operationOutbox';
-import { voiceAssistant, voiceCueForRoute, VOICE_CUE_EVENT, type ConfirmedVoiceEvent } from '../lib/voiceAssistant';
+import { voiceAssistant, VOICE_CUE_EVENT, type ConfirmedVoiceEvent } from '../lib/voiceAssistant';
+import { isWindowsDesktop } from '../lib/windowsAutomation';
+import { assistantSettingsPort } from '../services/assistantSettingsService';
 
 export function VoiceAssistantBridge() {
   const { currentUser, activeRole } = useSessionStore();
-  const { activeCompanyId, companies } = useCompanyStore();
+  const { jobs, jobsReady } = useOperationalStore();
+  const { activeCompanyId, companies, recruitmentApplications } = useCompanyStore();
+  const { notifications, notificationsHydrated } = useNotificationStore();
   const location = useLocation();
   const uid = currentUser?.id || '';
   const role = activeRole === 'admin' ? 'admin' : 'driver';
@@ -20,16 +23,26 @@ export function VoiceAssistantBridge() {
   const simulator = String(company?.simulatorId || company?.simulatorName || '');
   const tab = (location.state as { activeTab?: string; profileTab?: string; activeFleetTab?: string; fleetTab?: string } | null)?.activeTab || (location.state as { profileTab?: string } | null)?.profileTab || '';
   const fleetSubtab = (location.state as { activeFleetTab?: string; fleetTab?: string } | null)?.activeFleetTab || (location.state as { fleetTab?: string } | null)?.fleetTab || '';
+  // Scopes are already loaded by the provider. No new Firestore subscriptions.
+  const scopedJobs = jobs.filter(job => job.companyId === activeCompanyId && (role === 'admin' || job.driverId === uid));
+  const running = scopedJobs.some(job => ['active', 'delayed', 'awaiting_completion'].includes(job.status));
+  const pending = role === 'driver' && scopedJobs.some(job => job.status === 'pending');
+  const news = (recruitmentApplications || []).some(r => r.companyId === activeCompanyId && r.status === 'pending') || notifications.some(n => n.companyId === activeCompanyId && !n.read && !n.lida && ['PARTNERSHIP_OFFER', 'REWARD_PAYROLL_READY', 'PARTNERSHIP_PAYMENT_DUE'].includes(String(n.type || n.tipo || '')));
+  const greetingState = role === 'admin' ? (news ? 'news' : running ? 'active' : 'calm') : running ? 'active' : pending ? 'pending' : 'idle';
   const validRoute = location.pathname.startsWith(`/${role}`) || location.pathname === "/ranking";
+
+  // Preferências do assistente também na conta (volume e demais ajustes acompanham a pessoa em outro aparelho).
+  useEffect(() => { voiceAssistant.setSettingsSync(assistantSettingsPort); return () => voiceAssistant.setSettingsSync(null); }, []);
 
   useEffect(() => {
     voiceAssistant.setContext(uid ? { userId: uid, role, companyId: activeCompanyId || '',
-      simulatorId: simulator, route: `${location.pathname}|${tab}|${fleetSubtab}` } : null, voiceCueForRoute(location.pathname, location.state), validRoute);
-  }, [uid, role, activeCompanyId, simulator, validRoute, location.pathname, tab, fleetSubtab]);
+      simulatorId: simulator, route: `${location.pathname}|${tab}|${fleetSubtab}`, greetingState, greetingReady: jobsReady && (role !== 'admin' || notificationsHydrated) } : null, undefined, validRoute);
+  }, [uid, role, activeCompanyId, simulator, validRoute, location.pathname, tab, fleetSubtab, greetingState, jobsReady, notificationsHydrated]);
 
   useEffect(() => {
     const gesture = () => voiceAssistant.onGesture();
-    const visibility = () => voiceAssistant.suspend(document.visibilityState === 'hidden');
+    // The Windows main renderer remains the single audio owner while the game has focus.
+    const visibility = () => voiceAssistant.suspend(!isWindowsDesktop() && document.visibilityState === 'hidden');
     const cue = (raw: Event) => {
       const event = (raw as CustomEvent<ConfirmedVoiceEvent>).detail;
       if (!event || Date.now() - event.at > 20_000 || event.at > Date.now() + 1000) return;
@@ -64,21 +77,13 @@ export function VoiceAssistantBridge() {
         const before = operationStates.get(entry.id); operationStates.set(entry.id, entry.state);
         if (!before || before === 'CONFIRMED' || entry.state !== 'CONFIRMED') continue;
         if (entry.kind === 'start' && entry.result && ['active', 'delayed', 'awaiting_completion'].includes(entry.result.job?.status))
-          voiceAssistant.event('event_job_started', entry.requestId, { userId: uid, companyId: activeCompanyId });
+          voiceAssistant.event('event_job_started', String(entry.result.job?.id || entry.jobId), { userId: uid, companyId: activeCompanyId });
         if (entry.kind === 'finish' && entry.result?.completed === true && entry.result?.job?.status === 'completed')
-          voiceAssistant.event('event_job_completed', entry.requestId, { userId: uid, companyId: activeCompanyId });
+          voiceAssistant.event('event_job_completed', String(entry.result.job?.id || entry.jobId), { userId: uid, companyId: activeCompanyId });
       }
     };
-    const trip = (raw: Event) => {
-      const data = (raw as CustomEvent<CanonicalTrip>).detail;
-      if (!data || data.deleted || data.driverId !== uid || data.companyId !== activeCompanyId
-          || !['SERVER_CONFIRMED', 'HISTORY_CONFIRMED'].includes(data.status)) return;
-      const changed = Date.parse(data.serverUpdatedAt || data.updatedAt || '');
-      if (!Number.isFinite(changed) || Date.now() - changed > 20_000 || changed > Date.now() + 1000) return;
-      voiceAssistant.event('event_trip_saved', data.canonicalTripId, { userId: uid, companyId: activeCompanyId });
-    };
-    window.addEventListener(OPERATION_OUTBOX_CHANGED, operation); window.addEventListener(CANONICAL_TRIP_UPDATED, trip);
-    return () => { window.removeEventListener(OPERATION_OUTBOX_CHANGED, operation); window.removeEventListener(CANONICAL_TRIP_UPDATED, trip); };
+    window.addEventListener(OPERATION_OUTBOX_CHANGED, operation);
+    return () => window.removeEventListener(OPERATION_OUTBOX_CHANGED, operation);
   }, [uid, role, activeCompanyId]);
   return null;
 }

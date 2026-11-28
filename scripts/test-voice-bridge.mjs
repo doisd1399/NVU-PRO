@@ -11,7 +11,8 @@ fs.mkdirSync(output, { recursive: true });
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/driver' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, CustomEvent: dom.window.CustomEvent, IS_REACT_ACT_ENVIRONMENT: true });
 const stubs = {
-  session: 'export const useSessionStore=()=>globalThis.__voiceBridge.session;',
+  session: 'export const useSessionStore=()=>globalThis.__voiceBridge.session;export const useOperationalStore=()=>({jobs:globalThis.__voiceBridge.jobs||[],jobsReady:globalThis.__voiceBridge.jobsReady!==false});',
+  notifications: 'export const useNotificationStore=()=>({notifications:[],notificationsHydrated:true});',
   company: 'export const useCompanyStore=()=>globalThis.__voiceBridge.company;',
   router: 'export const useLocation=()=>globalThis.__voiceBridge.location;',
   cap: 'export const Capacitor={isNativePlatform:()=>false};',
@@ -20,13 +21,13 @@ const stubs = {
   outbox: 'export const OPERATION_OUTBOX_CHANGED="nvu-operation-outbox-changed";export const operationOutbox={entries:()=>{const h=globalThis.__voiceBridge;if(h.badStorage)throw Error("OPERATION_OUTBOX_INVALID");return h.entries;}};',
   voice: `const h=()=>globalThis.__voiceBridge;
     export const VOICE_CUE_EVENT='nvu:voice-cue';export const voiceCueForRoute=()=>undefined;
-    export const voiceAssistant={setContext:(...a)=>h().contexts.push(a),suspend:()=>{},stop:()=>{},onGesture:()=>{},event:(...a)=>h().events.push(a)};`,
+    export const voiceAssistant={setContext:(...a)=>h().contexts.push(a),suspend:()=>{},setSettingsSync:()=>{},stop:()=>{},onGesture:()=>{},event:(...a)=>h().events.push(a)};`,
 };
 await build({ stdin: { contents: `export {VoiceAssistantBridge} from './src/components/VoiceAssistantBridge';export {beginAuthTeardown} from './src/lib/authLifecycle';`, loader: 'tsx', resolveDir: root },
   outfile: path.join(output, 'subject.cjs'), bundle: true, platform: 'node', format: 'cjs', packages: 'external', jsx: 'automatic',
   plugins: [{ name: 'controlled-voice-events', setup(b) {
     b.onResolve({ filter: /./ }, args => {
-      const p = args.path, name = /context\/AppContext$/.test(p) ? 'session' : /context\/CompanyContext$/.test(p) ? 'company'
+      const p = args.path, name = /context\/AppContext$/.test(p) ? 'session' : /context\/CompanyContext$/.test(p) ? 'company' : /context\/NotificationsContext$/.test(p) ? 'notifications'
         : p === 'react-router-dom' ? 'router' : p === '@capacitor/core' ? 'cap' : p === '@capacitor/app' ? 'app'
         : /CanonicalTripUpdateEvent$/.test(p) ? 'trip' : /services\/operationOutbox$/.test(p) ? 'outbox' : /lib\/voiceAssistant$/.test(p) ? 'voice' : null;
       if (name) return { path: name, namespace: 'voice-test' };
@@ -44,23 +45,23 @@ const mount = async (overrides = {}) => {
 const dispatch = async (name, detail) => act(async () => window.dispatchEvent(new CustomEvent(name, { detail })));
 const trip = overrides => ({ canonicalTripId: 'trip-qa', companyId: 'company-qa', driverId: 'driver-qa', deleted: false,
   status: 'SERVER_CONFIRMED', updatedAt: new Date().toISOString(), ...overrides });
-const entry = (id, kind, state) => ({ id, kind, state, actorId: 'driver-qa', companyId: 'company-qa', requestId: id });
+const entry = (id, kind, state) => ({ id, kind, state, actorId: 'driver-qa', companyId: 'company-qa', requestId: id, jobId: id });
 const scenario = async (name, run) => {
   try { await run(); checks.push({ name, status: 'PASS' }); }
   finally { if (renderer) await act(async () => renderer.unmount()); renderer = null; container?.remove(); }
 };
 try {
   await scenario('Current account, role, company, simulator and route configure the controller', async () => {
-    await mount(); assert.deepEqual(H.contexts[0], [{ userId: 'driver-qa', role: 'driver', companyId: 'company-qa', simulatorId: 'gto', route: '/driver||' }, undefined, true]);
+    await mount(); assert.deepEqual(H.contexts[0], [{ userId: 'driver-qa', role: 'driver', companyId: 'company-qa', simulatorId: 'gto', route: '/driver||', greetingState: 'idle', greetingReady: true }, undefined, true]);
   });
-  await scenario('Only a fresh server-confirmed trip announces registration', async () => {
+  await scenario('History refreshes, including fresh server snapshots, never announce a new registration', async () => {
     await mount(); await dispatch('nvu:canonical-trip-updated', trip({ status: 'PENDING_SYNC' }));
     await dispatch('nvu:canonical-trip-updated', trip({ deleted: true }));
     await dispatch('nvu:canonical-trip-updated', trip({ driverId: 'another-driver' }));
     await dispatch('nvu:canonical-trip-updated', trip({ companyId: 'another-company' }));
     await dispatch('nvu:canonical-trip-updated', trip({ updatedAt: new Date(Date.now() - 60_000).toISOString() }));
     assert.equal(H.events.length, 0); await dispatch('nvu:canonical-trip-updated', trip({}));
-    assert.deepEqual(H.events[0], ['event_trip_saved', 'trip-qa', { userId: 'driver-qa', companyId: 'company-qa' }]);
+    assert.equal(H.events.length, 0, 'a history refresh is never a new trip ACK');
   });
   await scenario('Hydrated operation receipts stay silent; a new transition requires the actual server ACK', async () => {
     await mount({ entries: [entry('historical', 'start', 'CONFIRMED'), entry('start-qa', 'start', 'PENDING'), entry('finish-qa', 'finish', 'SENDING')] });

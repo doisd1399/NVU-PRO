@@ -32,7 +32,7 @@ export function createPushDispatcher(db:FirebaseFirestore.Firestore,send:Send,no
    if(!byToken.size){await withLease({status:'completed_no_tokens',leaseId:null,completedAt:admin.firestore.FieldValue.serverTimestamp()});return;}
    const payload:Record<string,string>={notificationId,sourceCollection,userId};
    for(const key of ['type','companyId','targetProfile','dedupeKey']){const value=text(data[key])||(key==='type'?text(data.tipo):'');if(value)payload[key]=value;}
-   for(const key of ['jobId','operationId','applicationId','contractId']){const value=data.metadata?.[key];if(typeof value==='string'&&value.length<=180)payload[key]=value;}
+   for(const key of ['jobId','operationId','applicationId','contractId','threadId']){const value=data.metadata?.[key];if(typeof value==='string'&&value.length<=180)payload[key]=value;}
    const entries=[...byToken];let transient=false;
    for(let offset=0;offset<entries.length;offset+=BATCH){
     const original=entries.slice(offset,offset+BATCH),ledger=await db.getAll(...original.map(([token])=>ref.collection('recipients').doc(hash(token))));
@@ -44,7 +44,7 @@ export function createPushDispatcher(db:FirebaseFirestore.Firestore,send:Send,no
     await db.runTransaction(async tx=>{const s=await tx.get(ref);if(s.get('leaseId')!==leaseId)throw Error('PUSH_LEASE_LOST');for(const[token]of pending)if(!activeTokens.has(token))tx.set(ref.collection('recipients').doc(hash(token)),{status:'revoked',updatedAt:admin.firestore.FieldValue.serverTimestamp()});});
     if(!active.length)continue;
     const lease=await ref.get();if(lease.get('leaseId')!==leaseId||millis(lease.get('leaseExpiresAt'))<=now())throw Error('PUSH_LEASE_LOST');
-    const tag='nvu_'+hash(id).slice(0,40),response=await send({tokens:active.map(([token])=>token),notification:{title,body},data:payload,android:{collapseKey:tag,ttl:24*3600000,notification:{tag,channelId:'nvu_notifications'}}});
+    const tag='nvu_'+hash(text(data.pushTag)||id).slice(0,40),response=await send({tokens:active.map(([token])=>token),notification:{title,body},data:payload,android:{collapseKey:tag,ttl:24*3600000,notification:{tag,channelId:'nvu_notifications'}}});
     if(response.responses.length!==active.length)throw Error('PUSH_RESPONSE_INCOMPLETE');
     await db.runTransaction(async tx=>{
      const lease=await tx.get(ref);if(lease.get('leaseId')!==leaseId)throw Error('PUSH_LEASE_LOST');

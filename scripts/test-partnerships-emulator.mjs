@@ -25,7 +25,9 @@ let seq = 0;
 const offerData = (extra = {}) => ({ contractorCompanyId: "a", executorCompanyId: "b", operationName: "Operação 031", totalTrips: 5,
   trailerRequirement: "Frigorífico", durationDays: 5, conditions: "Veículo limpo.", goalAmountCents: 4_000_000, requestId: `req-${++seq}-${Date.now()}`, ...extra });
 const createOffer = (uid = "owner-a", extra = {}) => partnerships.createPartnershipOffer.run(offerData(extra), ctx(uid));
-const respond = (id, decision, uid = "owner-b") => partnerships.respondPartnershipOffer.run({ partnershipId: id, decision }, ctx(uid));
+// v97: com valor do acordo o aceite exige a chave Pix de quem recebe; os cenários antigos aceitam já com a chave.
+const DEFAULT_PIX = { type: "cpf", key: "52998224725" };
+const respond = (id, decision, uid = "owner-b", pix = decision === "accept" ? DEFAULT_PIX : undefined) => partnerships.respondPartnershipOffer.run({ partnershipId: id, decision, ...(pix ? { pix } : {}) }, ctx(uid));
 const designate = (id, extra = {}, uid = "owner-b") => partnerships.designatePartnershipDriver.run({ partnershipId: id, driverId: "drv-b", vehicleId: "veh-b", ...extra }, ctx(uid));
 const photo = (partnershipId, uid) => `https://firebasestorage.googleapis.com/v0/b/${projectId}.appspot.com/o/${encodeURIComponent(`partnership-start-photos/${partnershipId}/${uid}/1_v.webp`)}?alt=media&token=t`;
 
@@ -247,7 +249,9 @@ try {
     await failsWith(() => settle(late.partnershipId, "paid", "owner-b"), "permission-denied"); // a executora não marca pago
     await failsWith(() => settle(late.partnershipId, "received", "owner-a"), "permission-denied"); // a contratante não confirma recebimento
     await failsWith(() => settle(late.partnershipId, "foi", "owner-a"), "invalid-argument");
-    assert.equal((await settle(late.partnershipId, "paid", "owner-a")).status, "paid");
+    assert.equal((await settle(late.partnershipId, "paid", "owner-a")).status, "settled", "comprovante com o valor exato confirma o recebimento");
+    assert.deepEqual(((await get(`partnerships/${late.partnershipId}`)).get("cash") || {}).companyId, "b", "o dinheiro real entra no caixa da empresa prestadora");
+    assert.equal((await get(`partnerships/${late.partnershipId}`)).get("cash.amountCents"), 750_000);
     assert.equal((await settle(late.partnershipId, "paid", "owner-a")).replayed, true, "repetir é idempotente");
     assert.ok((await get(`partnerships/${late.partnershipId}`)).get("payment.paidAt")); assert.equal((await get(`partnerships/${late.partnershipId}`)).get("payment.proof.check"), "verified");
     assert.equal((await settle(late.partnershipId, "received", "owner-b")).status, "settled");
@@ -312,6 +316,66 @@ try {
     await hide("owner-a", offerRow.partnershipId, "a");
     assert.deepEqual((await get(`partnerships/${offerRow.partnershipId}`)).get("hiddenFor"), ["a"], "some só para a empresa que excluiu");
     await failsWith(() => hide("owner-a", partnershipId, "a"), "failed-precondition"); // concluída não
+  });
+
+  await test("v97: Pix obrigatório no aceite (enviado, da oferta ou salvo da empresa); comprovante com valor exato liquida e credita o caixa da prestadora; sem override", async () => {
+    const complete = async (partnershipId, jobId) => {
+      await db.doc(`trabalhos/${jobId}`).update({ status: "completed", completedAt: new Date().toISOString() });
+      const job = (await get(`trabalhos/${jobId}`)).data();
+      await partnerships.syncPartnershipFromJob.run({ before: { exists: true, data: () => ({}) }, after: { exists: true, data: () => job } }, { params: { jobId } });
+      return (await get(`partnerships/${partnershipId}`)).data();
+    };
+    const accept = (id, pix, uid = "owner-b") => partnerships.respondPartnershipOffer.run({ partnershipId: id, decision: "accept", ...(pix ? { pix } : {}) }, ctx(uid));
+    const proofOf = (id, readCents, extra = {}) => ({ url: `https://firebasestorage.googleapis.com/v0/b/demo.appspot.com/o/${encodeURIComponent(`partnership-receipts/${id}/owner-a/1.jpg`)}?alt=media&token=t`, readCents, ...extra });
+    const o1 = await createOffer("owner-a", { agreedAmountCents: 500_000, goalAmountCents: null, operationName: "Pix no aceite" });
+    await assert.rejects(() => accept(o1.partnershipId), error => /PIX_REQUIRED/.test(error.message) && String(error.code).includes("failed-precondition"), "sem chave, não aceita");
+    await failsWith(() => accept(o1.partnershipId, { type: "cpf", key: "123" }), "invalid-argument");
+    await failsWith(() => accept(o1.partnershipId, DEFAULT_PIX, "owner-a"), "permission-denied");
+    assert.equal((await get(`partnerships/${o1.partnershipId}`)).get("status"), "pending");
+    await accept(o1.partnershipId, { type: "phone", key: "(11) 91234-5678" });
+    assert.equal((await get(`partnerships/${o1.partnershipId}`)).get("payeePix.key"), "+5511912345678");
+    assert.equal((await get("frotas/b")).get("partnershipPix.key"), "+5511912345678", "a chave do aceite fica salva na empresa");
+    const accepted = (await db.collection("notifications").where("type", "==", "PARTNERSHIP_ACCEPTED").get()).docs.map(row => row.get("message"));
+    assert.ok(accepted.some(text => text.includes("+5511912345678")), "a contratante recebe a chave no aviso do aceite");
+    // próxima oferta: usa a chave salva, sem digitar de novo
+    const o2 = await createOffer("owner-a", { agreedAmountCents: 300_000, goalAmountCents: null, operationName: "Usa a salva" });
+    await accept(o2.partnershipId);
+    assert.equal((await get(`partnerships/${o2.partnershipId}`)).get("payeePix.key"), "+5511912345678");
+    // antes de qualquer oferta: a empresa informa a chave (só quem gerencia a própria empresa)
+    await partnerships.setCompanyPartnershipPix.run({ companyId: "b", type: "email", key: "Caixa@CTS.com" }, ctx("owner-b"));
+    assert.equal((await get("frotas/b")).get("partnershipPix.key"), "caixa@cts.com");
+    await failsWith(() => partnerships.setCompanyPartnershipPix.run({ companyId: "b", type: "cpf", key: "52998224725" }, ctx("owner-a")), "permission-denied");
+    await failsWith(() => partnerships.setCompanyPartnershipPix.run({ companyId: "b", type: "cpf", key: "1" }, ctx("owner-b")), "invalid-argument");
+    // oferta sem valor do acordo: não pede Pix
+    const free = await createOffer("owner-a", { operationName: "Sem valor" });
+    await db.doc("frotas/b").update({ partnershipPix: admin.firestore.FieldValue.delete() });
+    assert.equal((await accept(free.partnershipId)).status, "accepted");
+    // antes do aceite a executora também pode informar pela oferta
+    const o3 = await createOffer("owner-a", { agreedAmountCents: 200_000, goalAmountCents: null, operationName: "Pix antes" });
+    await partnerships.setPartnershipPix.run({ partnershipId: o3.partnershipId, type: "cpf", key: "52998224725" }, ctx("owner-b"));
+    await accept(o3.partnershipId);
+    // comprovante: valor diferente nunca é aceito (nem com override); valor exato liquida e credita o caixa da prestadora
+    const { jobId } = await designate(o1.partnershipId);
+    const row = await complete(o1.partnershipId, jobId);
+    assert.equal(row.payment.status, "pending"); assert.equal(row.settlement.finalCents, 500_000);
+    const pay = proof => partnerships.settlePartnershipPayment.run({ partnershipId: o1.partnershipId, action: "paid", proof }, ctx("owner-a"));
+    await failsWith(() => pay(proofOf(o1.partnershipId, 450_000, { override: true })), "failed-precondition");
+    await failsWith(() => pay(proofOf(o1.partnershipId, 450_000)), "failed-precondition");
+    assert.equal((await get(`partnerships/${o1.partnershipId}`)).get("payment.status"), "pending");
+    assert.equal((await pay(proofOf(o1.partnershipId, 500_000))).status, "settled");
+    const done = (await get(`partnerships/${o1.partnershipId}`)).data();
+    assert.equal(done.payment.status, "settled"); assert.equal(done.payment.settledVia, "proof"); assert.equal(done.payment.proof.check, "verified");
+    assert.deepEqual({ companyId: done.cash.companyId, amountCents: done.cash.amountCents, currency: done.cash.currency }, { companyId: "b", amountCents: 500_000, currency: "BRL" });
+    const settledNote = (await db.collection("notifications").where("type", "==", "PARTNERSHIP_SETTLED").get()).docs.map(row => ({ company: row.get("companyId"), message: row.get("message") }));
+    assert.ok(settledNote.some(note => note.company === "b" && /caixa da sua empresa/.test(note.message)), "a prestadora é avisada de que o valor entrou no caixa");
+    // comprovante que o app não conseguiu ler: fica "pago" e só a executora confirma; o caixa só recebe depois
+    const o4 = await createOffer("owner-a", { agreedAmountCents: 100_000, goalAmountCents: null, operationName: "Ilegível" });
+    await accept(o4.partnershipId, DEFAULT_PIX); const second = await designate(o4.partnershipId);
+    await complete(o4.partnershipId, second.jobId);
+    assert.equal((await partnerships.settlePartnershipPayment.run({ partnershipId: o4.partnershipId, action: "paid", proof: proofOf(o4.partnershipId, null) }, ctx("owner-a"))).status, "paid");
+    assert.equal((await get(`partnerships/${o4.partnershipId}`)).get("cash"), undefined, "ainda não entrou no caixa");
+    assert.equal((await partnerships.settlePartnershipPayment.run({ partnershipId: o4.partnershipId, action: "received" }, ctx("owner-b"))).status, "settled");
+    assert.equal((await get(`partnerships/${o4.partnershipId}`)).get("cash.companyId"), "b");
   });
 
   await test("regras do Firestore: contratante, executora e motorista leem; estranhos e outras empresas não; ninguém escreve do cliente", async () => {

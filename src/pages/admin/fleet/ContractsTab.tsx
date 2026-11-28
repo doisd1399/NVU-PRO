@@ -153,15 +153,12 @@ function ContractsTab({
       // Update contracts order and association
       // 1. Remove from all existing not selected
       const currentContracts = contracts.filter(c => c.sequenceId === editSequenceId);
-      for (const c of currentContracts) {
-         if (!selectedContracts.includes(c.id)) {
-             await updateContract(c.id, { sequenceId: null, sequenceOrder: null });
-         }
-      }
-      // 2. Add selected with new order
-      for (let i = 0; i < selectedContracts.length; i++) {
-         await updateContract(selectedContracts[i], { sequenceId: editSequenceId, sequenceOrder: i });
-      }
+      // Cada contrato é um documento independente: gravados ao mesmo tempo (antes, um por vez).
+      await Promise.all([
+        ...currentContracts.filter(c => !selectedContracts.includes(c.id)).map(c => updateContract(c.id, { sequenceId: null, sequenceOrder: null })),
+        // 2. Add selected with new order
+        ...selectedContracts.map((contractId, i) => updateContract(contractId, { sequenceId: editSequenceId, sequenceOrder: i })),
+      ]);
       
     } else {
       await createSequence({

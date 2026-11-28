@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useActivityStore, useOperationalStore, useSessionStore } from "../../../context/AppContext";
 import { useCompanyStore } from "../../../context/CompanyContext";
+import { pendingRecruitment } from "../../../lib/recruitmentPending";
 import { ManagementDashboard, type ManagementAction } from "../../../components/admin/management/ManagementDashboard";
 import { ManagementDialog } from "../../../components/admin/management/ManagementDialog";
 import { ManagementActiveJobs } from "../../../components/admin/management/ManagementActiveJobs";
@@ -25,6 +26,7 @@ import { isTrailerlessSimulator, resolveSimulatorId } from "../../../lib/resolve
 import { resolveVehiclePhotoOperationSimulatorId } from "../../../lib/vehiclePhotoIdentity";
 import { resolveSimulatorDisplayLabel } from "../../../lib/simulatorOptions";
 import { resolveDriverPhoto } from "../../../lib/resolveDriverPhoto";
+import { StableImage } from "../../../components/common/StableImage";
 import { formatDriverName } from "../../../lib/utils";
 import { formatHistoryMoney } from "../../../lib/tripMoneyPresentation";
 import { rankingPickerDateFromKey, type RankingPeriodSelection } from "../../../lib/rankingPeriodSelection";
@@ -32,6 +34,7 @@ import { getRankingUtcCustomRange } from "../../../lib/rankingPeriods";
 import { preloadImages } from "../../../lib/imageCache";
 import { formatGoalAmount, formatGoalDraft, parseGoalAmount } from "../../../lib/goalMoneyInput";
 import { goalCurrencySymbol, goalRevenueIn, resolveGoalCurrency } from "../../../lib/goalCurrency";
+import { gameCurrencyOf } from "../../../lib/gameCurrency";
 import { commitNavigation } from "../../../lib/navigationTransition";
 import { canManageCompanyOperations, isDriverOutsideCompany } from "../../../lib/seniorOperationSupport";
 import { isRunningJobStatus } from "../../../lib/jobStatus";
@@ -56,12 +59,24 @@ function savedSummaryPeriod(key: string, companyId: string) {
 }
 
 /** Data adapter only. Both mobile and desktop mount the new management view. */
-export default function OperationsTab({ active = true, view = "central", resultsId: controlledResultsId, onResultsChange }: {
+/** "há 5 min", "há 2 h", "há 3 dias": quando o motorista pediu (vazio se a data não vier). */
+function requestedAgo(value: unknown): string {
+  const at = operationDateMs(value); if (!at) return "";
+  const minutes = Math.max(0, Math.round((Date.now() - at) / 60000));
+  if (minutes < 1) return "agora há pouco";
+  if (minutes < 60) return `há ${minutes} min`;
+  const hours = Math.round(minutes / 60); if (hours < 24) return `há ${hours} h`;
+  const days = Math.round(hours / 24); return `há ${days} ${days === 1 ? "dia" : "dias"}`;
+}
+const driverInitials = (name: string) => name.split(/\s+/).map(word => word[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+
+export default function OperationsTab({ active = true, view = "central", resultsId: controlledResultsId, onResultsChange, filterIds }: {
+  /** Abertura vinda do assistente de voz: mostra só os trabalhos citados no aviso. */ filterIds?: readonly string[] | null;
   active?: boolean; /** "jobs": a página própria de Trabalhos ativos (só a lista e as janelas das operações). */ view?: "central" | "jobs";
   /** Página de resultados de uma operação (controlada pela página, que troca o título). */ resultsId?: string | null; onResultsChange?: (id: string | null) => void;
 }) {
   const { currentUser, seniorCompanyId } = useSessionStore();
-  const { companies, activeCompanyId, allCompanyMembers, allCompanyMembersReady } = useCompanyStore();
+  const { companies, activeCompanyId, allCompanyMembers, allCompanyMembersReady, recruitmentApplications, driverRequests } = useCompanyStore();
   const { users, contracts, jobs, vehicles, trailers, simulators, sequences, cancelJob, changeJobVehicle, rejectJobDemand, operationalDataReady, operationalDataRefreshing } = useOperationalStore();
   const { jobDemands } = useActivityStore();
   const { historicoTrips = [], loading: historyLoading, refreshing: historyRefreshing, error: historyError } = useTripHistory(activeCompanyId, { userId: currentUser?.id, companyView: true });
@@ -123,9 +138,12 @@ export default function OperationsTab({ active = true, view = "central", results
   const earnings = metrics.moneyGroups.filter(group => group.currencyStatus === "known" && group.currency).map(group => formatHistoryMoney(group.value, group.currency, group.currencyStatus));
   const unresolvedTrips = metrics.moneyGroups.filter(group => group.currencyStatus !== "known").reduce((count, group) => count + group.tripCount, 0);
   if (unresolvedTrips) earnings.push(`${unresolvedTrips} ${unresolvedTrips === 1 ? "viagem" : "viagens"} sem moeda`);
-  if (!earnings.length) earnings.push(formatHistoryMoney(0, "BRL", "known"));
+  // Moeda do jogo do simulador da empresa (ETS2 €, ATS US$, demais R$), também para o zero e a meta de um período sem viagens.
+  const selectedSimulator = (simulators as Record<string, unknown>[]).find(item => String(item.id ?? "") === selectedSimulatorId);
+  const nativeCurrency = gameCurrencyOf(selectedSimulatorId, selectedSimulator?.code, selectedSimulator?.slug, selectedSimulator?.key, selectedSimulator?.name, (activeCompany as Record<string, unknown> | undefined)?.simulatorName);
+  if (!earnings.length) earnings.push(formatHistoryMoney(0, nativeCurrency, "known"));
   // The goal is in the currency the company really earns in this period (US$ for ATS, € for ETS2, R$ for receipts); other currencies never inflate its progress.
-  const goalCurrency = resolveGoalCurrency(selectedSimulatorId, metrics.moneyGroups);
+  const goalCurrency = resolveGoalCurrency(selectedSimulatorId, metrics.moneyGroups, nativeCurrency);
   const goalRevenue = goalRevenueIn(metrics.moneyGroups, goalCurrency);
   const goalDocumentId = `${activeCompanyId}__${selectedSimulatorId || "unknown"}__${dateKey(range.start).replaceAll("-", "")}_${dateKey(range.end).replaceAll("-", "")}`;
   const identities = [viewerId, currentUser?.id].filter(Boolean);
@@ -223,6 +241,7 @@ export default function OperationsTab({ active = true, view = "central", results
   }, [summaryKey, snapshotSignature, online, operationalDataReady, operationalDataRefreshing, historyLoading, historyRefreshing, historyError]);
   const useSaved = Boolean(validCached && (!online || !operationalDataReady || historyLoading || historyRefreshing || historyError));
   const partnershipAlert = usePartnershipAlerts(partnershipState.rows, activeCompanyId, currentUser?.id);
+  const hrPending = useMemo(() => { const pending = pendingRecruitment(activeCompanyId, recruitmentApplications as any[], driverRequests as any[]); return pending.applications + pending.legacyRequests; }, [activeCompanyId, recruitmentApplications, driverRequests]);
   const visibleOperations = useMemo(() => useSaved ? validCached!.value.operations.map(operation => {
     const due = operation.deadlineTimestamp || 0, diff = due - now.getTime();
     return { ...operation, nearDeadline: Boolean(due && diff <= 2 * 86400000),
@@ -318,11 +337,11 @@ export default function OperationsTab({ active = true, view = "central", results
   return <>
     {(!online || useSaved) && <p className="nvu-central-cache-status" role="status">{validCached ? `${online ? "Dados salvos" : "Offline · dados salvos"} · ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(validCached.savedAt)}` : "Offline · conecte-se para carregar os dados pela primeira vez."}</p>}
     {view === "jobs" && resultsId && resultsOperation ? <OperationResultsPage operation={resultsOperation} trips={resultsTrips as Record<string, unknown>[]} />
-      : view === "jobs" ? <ManagementActiveJobs operations={visibleOperations} active={active} loading={!operationalDataReady || historyLoading} onInfo={operation => setInfoId(operation.id)} onDriver={onDriver} onResults={onResults} />
+      : view === "jobs" ? <ManagementActiveJobs operations={filterIds?.length ? visibleOperations.filter(operation => filterIds.includes(String(operation.id))) : visibleOperations} active={active} loading={!operationalDataReady || historyLoading} onInfo={operation => setInfoId(operation.id)} onDriver={onDriver} onResults={onResults} />
       : <ManagementDashboard active={active} periodLabel={periodLabel} periodDescription={`${dateFormat.format(range.start)} – ${dateFormat.format(range.end)}`} onPeriod={() => setPeriodOpen(true)} earnings={visibleEarnings} tripCount={visibleTripCount}
       goal={{ amount: goalTarget ? formatHistoryMoney(goalTarget, goalCurrency, "known") : goalError ? "Consulta pendente" : "Não configurada", progress: goalTarget ? visibleGoalRevenue / goalTarget * 100 : null, error: goalError || (goal.pending ? "Salva neste aparelho · aguardando sincronização" : !online && goal.cached ? "Offline · última meta salva" : ""), loading: goalLoading, canEdit: canManageGoal, onRetry: canManageGoal ? () => void goal.retry() : undefined }}
       onGoal={() => { setGoalDraft(goalTarget ? formatGoalAmount(goalTarget) : ""); setGoalSaveError(""); setGoalOpen(true); }}
-      activeJobsCount={visibleOperations.length} partnershipAlert={partnershipAlert} onAction={onAction} loading={!operationalDataReady && !validCached} refreshing={online && operationalDataRefreshing} />}
+      activeJobsCount={visibleOperations.length} partnershipAlert={partnershipAlert} hrPending={hrPending} onAction={onAction} loading={!operationalDataReady && !validCached} refreshing={online && operationalDataRefreshing} />}
     {view !== "jobs" && pendingDemands.length > 0 && <section className="nvu-central-section" style={{ marginTop: 10 }}><button type="button" className="nvu-central-section-toggle" onClick={() => setRequestsOpen(true)}>Solicitações de trabalho <span className="nvu-central-count">{pendingDemands.length}</span></button></section>}
     {periodOpen && <RankingPeriodModal preset={resumoPeriod === "mensal" ? "mes" : resumoPeriod === "semana" ? "semana" : "custom"} startDate={resumoStartDate} endDate={resumoEndDate} referenceDate={now} onApply={onPeriodApply} onClose={() => setPeriodOpen(false)} />}
     {goalOpen && <ManagementDialog title="Ajustar meta financeira" onClose={() => { if (!goalSaving) setGoalOpen(false); }}>
@@ -360,11 +379,18 @@ export default function OperationsTab({ active = true, view = "central", results
       <div className="nvu-central-dialog-actions"><button type="button" disabled={cancelSaving} onClick={() => setJobToCancel(null)}>Voltar</button><button type="button" data-orange="true" disabled={cancelSaving} onClick={() => void confirmCancel()}>{cancelSaving ? "Cancelando…" : "Confirmar cancelamento"}</button></div>
     </div></ManagementDialog>; })()}
     {requestsOpen && <ManagementDialog title="Solicitações de trabalho" onClose={() => setRequestsOpen(false)}><div className="nvu-central-dialog-body">
-      {pendingDemands.map(demand => <div className="nvu-central-paint" key={demand.id}><h3>{formatDriverName(users.find(user => user.id === demand.driverId)?.name || "Motorista")}</h3><div className="nvu-central-dialog-actions">
-        <button type="button" onClick={() => navigate("/admin/assign", { state: { preselectedDriverId: demand.driverId } })}>Encaminhar</button>
-        <button type="button" onClick={() => navigate(`/admin/driver/${demand.driverId}/perfil`, { state: { companyId: activeCompanyId, returnUrl: "/admin/fleet", returnState: { activeTab: "operations" } } })}>Perfil</button>
-        <button type="button" data-danger="true" onClick={async () => { try { await rejectJobDemand(demand.id); } catch { setRequestError("Não foi possível recusar a solicitação."); } }}>Recusar</button>
-      </div></div>)}{!pendingDemands.length && <p>Nenhuma solicitação pendente.</p>}{requestError && <p role="alert">{requestError}</p>}
+      {pendingDemands.map(demand => { const requester = users.find(user => user.id === demand.driverId); const requesterName = formatDriverName(requester?.name || "Motorista"); const since = requestedAgo(demand.createdAt);
+        return <div className="nvu-central-request" key={demand.id}>
+        <div className="nvu-central-request-head">
+          <StableImage src={resolveDriverPhoto(requester)} alt="" loading="lazy" decoding="async" wrapperClassName="nvu-central-avatar nvu-central-request-photo" className="object-cover" referrerPolicy="no-referrer"
+            persistentViewerId={viewerId} persistentAssetId={`request-avatar:${activeCompanyId}:${demand.driverId}`} fallback={<span>{driverInitials(requesterName)}</span>} />
+          <div className="nvu-central-request-id"><strong>{requesterName}</strong><small>{since ? `Pediu trabalho ${since}` : "Pediu trabalho"}</small></div>
+        </div>
+        <div className="nvu-central-request-actions">
+          <button type="button" data-primary="true" onClick={() => navigate("/admin/assign", { state: { preselectedDriverId: demand.driverId } })}>Encaminhar</button>
+          <button type="button" onClick={() => navigate(`/admin/driver/${demand.driverId}/perfil`, { state: { companyId: activeCompanyId, returnUrl: "/admin/fleet", returnState: { activeTab: "operations" } } })}>Perfil</button>
+          <button type="button" data-danger="true" onClick={async () => { try { await rejectJobDemand(demand.id); } catch { setRequestError("Não foi possível recusar a solicitação."); } }}>Recusar</button>
+        </div></div>; })}{!pendingDemands.length && <p>Nenhuma solicitação pendente.</p>}{requestError && <p role="alert">{requestError}</p>}
     </div></ManagementDialog>}
   </>;
 }

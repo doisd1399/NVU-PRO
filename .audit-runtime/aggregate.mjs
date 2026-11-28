@@ -183,7 +183,10 @@ var SIMULATOR_CURRENCY_REGISTRY = [
   { simulator: "GTO", currency: "BRL", aliases: ["GTO", "GLOBAL TRUCK", "GLOBAL TRUCK ONLINE", "COM.STARGAMESAPPS.GTO"] },
   { simulator: "WTDS", currency: "BRL", aliases: ["WTDS", "WORLD TRUCK DRIVING SIMULATOR"] },
   { simulator: "WBDS", currency: "BRL", aliases: ["WBDS", "WORLD BUS DRIVING SIMULATOR"] },
-  { simulator: "TOE3", currency: "EUR", aliases: ["TOE3", "TOE 3", "TRUCKERS OF EUROPE 3"] }
+  { simulator: "TOE3", currency: "EUR", aliases: ["TOE3", "TOE 3", "TRUCKERS OF EUROPE 3"] },
+  // SCS: a moeda interna do jogo, sem conversão. O ETS2 paga em euro e o ATS em dólar; não são reais.
+  { simulator: "ETS2", currency: "EUR", aliases: ["ETS2", "ETS 2", "EURO TRUCK SIMULATOR 2", "EURO TRUCK SIMULATOR2", "EUROTRUCKSIMULATOR2"] },
+  { simulator: "ATS", currency: "USD", aliases: ["ATS", "AMERICAN TRUCK SIMULATOR", "AMERICANTRUCKSIMULATOR"] }
 ];
 function normalizeSimulatorAlias(value) {
   return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();

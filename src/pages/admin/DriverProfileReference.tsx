@@ -32,7 +32,7 @@ type ReturnState = { returnUrl?: string; returnState?: unknown; companyId?: stri
  * cover, identity, "Resumo" and "Estatísticas". Everything is keyed by the driver in the URL, never by the signed-in
  * user, and the company/simulator come from the operation that opened the page.
  */
-export default function DriverProfileReference() {
+export default function DriverProfileReference({ companyIdOverride }: { companyIdOverride?: string } = {}) {
   const { id: driverId = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
@@ -48,7 +48,7 @@ export default function DriverProfileReference() {
 
   const driver = users.find(user => user.id === driverId);
   const companyId = resolveViewedDriverCompanyId({
-    routeCompanyId: state.companyId,
+    routeCompanyId: companyIdOverride || state.companyId,
     activeJobCompanyId: jobs.find(job => job.driverId === driverId && job.companyId)?.companyId || null,
     latestTripCompanyId: null,
     activeMembershipCompanyId: allCompanyMembers?.find(member => member.userId === driverId && member.status === "active")?.companyId,

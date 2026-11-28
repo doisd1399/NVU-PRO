@@ -181,13 +181,14 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
         if (!viewerId) throw new Error("Sua sessão expirou. Entre novamente.");
         const trimmedOwner = cleanName(ownerName);
         if (!trimmedOwner) throw new Error("Informe o proprietário (responsável).");
-        let logoUrl = photoValue || "";
-        if (photoFile) {
-          logoUrl = await uploadService.uploadImage({
+        // Logo e capa são envios independentes: sobem ao mesmo tempo (o mais lento decide o tempo, não a soma).
+        const [logoUrl] = await Promise.all([
+          photoFile ? uploadService.uploadImage({
             file: photoFile, companyId: activeCompany.id, userId: viewerId, folder: "company-logos",
             compressionMaxSizeMB: 1.7, maxWidthOrHeight: 1600, maxOutputBytes: 1_800_000,
-          });
-        }
+          }) : Promise.resolve(photoValue || ""),
+          saveCover(viewerId, activeCompany.id),
+        ]);
         const nameChanged = canManage && trimmedName !== cleanName(activeCompany.companyName || "");
         const renameThroughServer = nameChanged && (capabilities.includes("rename") || fleets.length > 1);
         if (renameThroughServer) {
@@ -197,17 +198,16 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
         }
         // Logo, contact and owner are shared by every simulator of the company; each fleet document keeps its own copy.
         const shared = { logoUrl, whatsapp, ownerName: trimmedOwner };
-        for (const fleet of fleets.length ? fleets : [activeCompany]) {
-          await updateCompany(fleet.id, fleet.id === activeCompany.id && nameChanged && !renameThroughServer ? { ...shared, companyName: trimmedName } : shared);
-        }
-        await saveCover(viewerId, activeCompany.id);
+        await Promise.all((fleets.length ? fleets : [activeCompany]).map(fleet =>
+          updateCompany(fleet.id, fleet.id === activeCompany.id && nameChanged && !renameThroughServer ? { ...shared, companyName: trimmedName } : shared)));
         let simulatorMessage = "";
         if (simulatorsReady && (changes.add.length || changes.remove.length)) {
           try {
-            const parts: string[] = [];
-            if (changes.add.length) parts.push(addSummary(await addCompanySimulators(activeCompany.id, changes.add)));
-            if (changes.remove.length) parts.push(deactivateSummary(await deactivateCompanySimulators(activeCompany.id, changes.remove.map(item => item.companyId))));
-            simulatorMessage = parts.join(" ");
+            const [added, removed] = await Promise.all([
+              changes.add.length ? addCompanySimulators(activeCompany.id, changes.add).then(addSummary) : Promise.resolve(""),
+              changes.remove.length ? deactivateCompanySimulators(activeCompany.id, changes.remove.map(item => item.companyId)).then(deactivateSummary) : Promise.resolve(""),
+            ]);
+            simulatorMessage = [added, removed].filter(Boolean).join(" ");
           } catch (cause) {
             throw new Error(`Dados salvos, mas os simuladores não foram alterados. ${groupFailureMessage(cause)}`);
           }
@@ -216,14 +216,14 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
       } else {
         const uid = auth.currentUser?.uid;
         if (!uid) throw new Error("Sua sessão expirou. Entre novamente.");
-        let persistedPhoto = photoValue;
-        if (photoFile) {
-          persistedPhoto = await uploadService.uploadImage({
+        const [persistedPhoto] = await Promise.all([
+          photoFile ? uploadService.uploadImage({
             file: photoFile, companyId: uid, userId: uid, storageScope: "profile-photo",
             folder: "avatars", compressionMaxSizeMB: 1.7,
             maxWidthOrHeight: 1600, maxOutputBytes: 1_800_000,
-          });
-        }
+          }) : Promise.resolve(photoValue),
+          saveCover(uid, uid),
+        ]);
         const profileUpdatedAt = new Date().toISOString();
         await setDoc(doc(db, "users", uid), {
           name: trimmedName,
@@ -247,7 +247,6 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
           profilePhotoURL: persistedPhoto || undefined,
           authPhotoURL: currentUser.authPhotoURL || undefined,
         });
-        await saveCover(uid, uid);
         toast.success("Perfil atualizado.");
       }
       onClose();

@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useMemo } from "react";
-import { ArrowLeft, ClipboardClock } from "lucide-react";
+import { ArrowLeft, ClipboardClock, RefreshCw } from "lucide-react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useSessionStore } from "../context/AppContext";
 import { useCompanyStore } from "../context/CompanyContext";
@@ -15,6 +15,7 @@ export default function PendingApplications() {
     authInitialized,
     sessionUiReady,
     profileIndex,
+    membershipsLoaded,
     logOutApp,
     refreshSession,
   } = useSessionStore();
@@ -23,13 +24,42 @@ export default function PendingApplications() {
     applications: pendingApplications,
     loading: pendingApplicationsLoading,
     queryError: pendingApplicationsQueryError,
+    serverConfirmed: pendingServerConfirmed,
   } = useCurrentUserPendingApplications(currentUser?.id, currentUser?.email);
+  // "Nenhuma pendência" só pode ser afirmado quando o servidor confirmou os vínculos E as inscrições. Em rede fraca o app
+  // recebia só o cache local (vazio) e mostrava essa frase como se fosse verdade, sem nenhuma forma de tentar de novo.
+  const linkUnconfirmed = !membershipsLoaded || !pendingServerConfirmed;
 
   useEffect(() => {
     if (authInitialized && !currentUser) {
       navigate("/", { replace: true });
     }
   }, [authInitialized, currentUser, navigate]);
+
+  const pendingApplicationCompanies = useMemo(() => {
+    const merged = new Map<string, (typeof allCompanies)[number]>();
+    [...allCompanies, ...companies].forEach((company) => merged.set(company.id, company));
+    return Array.from(merged.values());
+  }, [allCompanies, companies]);
+
+  // Vínculos ainda não confirmados pelo servidor: tenta de novo sozinho (ao voltar a conexão e a cada 10 s, no máximo 8 vezes)
+  // em vez de deixar a pessoa presa nesta tela. Esta rota pausa a recuperação automática da sessão, então o pedido é explícito.
+  useEffect(() => {
+    if (!currentUser || membershipsLoaded) return;
+    let attempts = 0;
+    const retry = () => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      if (attempts >= 8) return;
+      attempts += 1;
+      refreshSession("manual");
+    };
+    const timer = window.setInterval(retry, 10_000);
+    window.addEventListener("online", retry);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", retry);
+    };
+  }, [currentUser?.id, membershipsLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleLogout = async () => {
     await logOutApp();
@@ -52,12 +82,6 @@ export default function PendingApplications() {
       />
     );
   }
-
-  const pendingApplicationCompanies = useMemo(() => {
-    const merged = new Map<string, (typeof allCompanies)[number]>();
-    [...allCompanies, ...companies].forEach((company) => merged.set(company.id, company));
-    return Array.from(merged.values());
-  }, [allCompanies, companies]);
 
   // Render the destination shell as soon as the Firebase identity is coherent.
   // Membership hydration is not a prerequisite for this user-scoped surface;
@@ -149,6 +173,25 @@ export default function PendingApplications() {
               <button
                 type="button"
                 onClick={() => refreshSession("pending-applications-retry")}
+                className="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-nvu-strip hover:bg-slate-200 dark:hover:bg-nvu-strip text-slate-700 dark:text-white font-semibold text-sm transition-colors"
+              >
+                Tentar novamente
+              </button>
+            </div>
+          ) : linkUnconfirmed ? (
+            <div className="text-center py-4" role="status" aria-live="polite" data-testid="pending-link-unconfirmed">
+              <div className="w-12 h-12 bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-300 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-amber-100 dark:border-amber-500/20">
+                <RefreshCw size={22} />
+              </div>
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-2">
+                Confirmando seu vínculo
+              </h2>
+              <p className="text-sm text-slate-500 dark:text-nvu-muted mb-5">
+                Ainda não foi possível confirmar seus vínculos com o servidor. Isso acontece com internet fraca ou instável. Vamos tentar de novo automaticamente.
+              </p>
+              <button
+                type="button"
+                onClick={() => refreshSession("manual")}
                 className="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-nvu-strip hover:bg-slate-200 dark:hover:bg-nvu-strip text-slate-700 dark:text-white font-semibold text-sm transition-colors"
               >
                 Tentar novamente

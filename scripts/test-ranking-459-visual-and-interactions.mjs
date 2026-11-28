@@ -19,8 +19,8 @@ must(page.includes('nvu-gamer-controls') && css.includes('.nvu-gamer-ranking .nv
 must(leaderboard.includes('className="nvu-gamer-more nvu-gamer-more-inline"'), "Participants action must be inside leaderboard");
 must(page.includes('additionalCount={additionalRankingData.length}') && !page.includes('className="nvu-gamer-more"'), "No second participants card outside classification");
 must(leaderboard.includes('onToggleAdditional') && leaderboard.includes('aria-expanded={showAdditionalParticipants}'), "Expansion must remain operable");
-must(leaderboard.includes('disabled={assetType === "company"}') && podium.includes('disabled={!item || assetType === "company"}'), "Company entries must not be interactive");
-must(page.includes('if (rankingType !== "entre") setSelectedParticipant') && page.includes('rankingType !== "entre" && selectedParticipant'), "Prevent opening company profile from both interaction and render");
+must(!leaderboard.includes('disabled={assetType === "company"}') && !podium.includes('assetType === "company"}\n') && podium.includes('disabled={!item}'), "Company entries abrem o card (Ver perfil da empresa)");
+must(page.includes('setSelectedParticipant({ item, rank })') && !page.includes('rankingType !== "entre" && selectedParticipant') && page.includes('onViewProfile=') && page.includes('onMessage='), "Card do participante (motorista e empresa) com Ver perfil e Mensagem");
 must(leaderboard.includes('rankingDisplayName(fullName)') && podium.includes('rankingDisplayName(fullName)'), "First two words in podium and rows");
 must(modal.includes('rankingDisplayName(item.name)') && modal.includes('rankingDisplayName(companyName)'), "Short names in participant modal");
 must(modal.includes('nvu-ranking-profile-earnings') && css.includes('.dark .nvu-ranking-profile-modal .nvu-ranking-profile-earnings'), "Theme-safe earnings contrast");

@@ -1,9 +1,22 @@
+// src/lib/voiceEventSource.ts
+var VOICE_OBSERVATION_EVENT = "nvu:voice-observation-v2";
+function emitVoiceObservation(value) {
+  try {
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(
+      VOICE_OBSERVATION_EVENT,
+      { detail: { ...value, at: Date.now() } }
+    ));
+  } catch {
+  }
+}
+
 // stub:lifecycle
 var isAuthTeardownActive = () => false;
 
 // src/lib/pageReadCache.ts
 var PREFIX = "nvu.session.page.v1:";
 var PAGE_READ_FRESH_MS = 2 * 6e4;
+var PAGE_SNAPSHOTS_PER_VIEWER = 32;
 function pageCacheKey(viewerId, kind, scope) {
   return viewerId && kind && scope ? `${PREFIX}${[viewerId, kind, scope].map(encodeURIComponent).join(":")}` : "";
 }
@@ -23,7 +36,7 @@ function writePageSnapshot(key, value, savedAt = Date.now()) {
     if (serialized.length > 256 * 1024) return;
     const ownerPrefix = key.slice(0, key.indexOf(":", PREFIX.length) + 1);
     const entries = Object.keys(localStorage).filter((item) => item.startsWith(ownerPrefix) && item !== key).sort((a, b) => (readPageSnapshot(a)?.savedAt || 0) - (readPageSnapshot(b)?.savedAt || 0));
-    while (entries.length >= 12) localStorage.removeItem(entries.shift());
+    while (entries.length >= PAGE_SNAPSHOTS_PER_VIEWER) localStorage.removeItem(entries.shift());
     localStorage.setItem(key, serialized);
   } catch {
   }
@@ -689,6 +702,7 @@ var useCompanyRecruitmentController = ({
         if (!readPageSnapshot(applicationCacheKey) && rows.length) setRecruitmentApplications(rows);
         return;
       }
+      if (activeRole === "admin" && targetCompanyId && !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) emitVoiceObservation({ kind: "candidates", userId, companyId: targetCompanyId, role: "admin", rows });
       writePageSnapshot(applicationCacheKey, rows);
       setRecruitmentApplications(rows);
     };

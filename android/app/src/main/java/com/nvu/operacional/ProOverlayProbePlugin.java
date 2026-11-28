@@ -20,6 +20,8 @@ public final class ProOverlayProbePlugin extends Plugin {
         result.put("stage", active ? "OVERLAY_OK" : "OVERLAY_OK".equals(storedStage) ? "STOPPED" : storedStage);
         result.put("detail", active ? "Captura temporária já ativa" : p.getString("detail", ""));
         result.put("checkedAt", p.getLong("checkedAt", 0L));
+        // The driver's own permission, never the temporary grant lent by a live capture session.
+        result.put("persistentOverlay", ProModeController.hasPersistentOverlay(getContext()));
         return result;
     }
 
@@ -54,6 +56,9 @@ public final class ProOverlayProbePlugin extends Plugin {
                 .putLong("checkedAt", System.currentTimeMillis()).remove("detail").apply();
             Intent intent = new Intent(getContext(), ProOverlayProbeActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            // The temporary bubble can be chosen on purpose even when the permanent one is on.
+            intent.putExtra(ProOverlayProbeActivity.EXTRA_ALLOW_PERSISTENT_OVERLAY,
+                Boolean.TRUE.equals(call.getBoolean("allowPersistentOverlay", false)));
             getContext().startActivity(intent);
             call.resolve(status());
         } catch (Exception error) {

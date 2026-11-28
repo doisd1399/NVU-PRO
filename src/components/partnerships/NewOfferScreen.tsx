@@ -3,7 +3,8 @@ import { ChevronRight, Container, Handshake } from "lucide-react";
 import { AssignmentOptionPicker, type PickerOption } from "../admin/AssignmentOptionPicker";
 import { partnershipService } from "../../services/partnershipService";
 import { operationalRequestId } from "../../lib/operationalRequestId";
-import { isTrailerlessSimulator } from "../../lib/resolveSimulator";
+import { isTrailerlessSimulator, resolveSimulatorId } from "../../lib/resolveSimulator";
+import { gameCurrencyOf, gameCurrencySymbol } from "../../lib/gameCurrency";
 import type { PartnerCandidates } from "../../lib/partnerCandidates";
 import {
   centsToMasked, clampDays, clampTrips, computeSettlement, emptyDraft, formatMoney, initialsOf, LATE_PENALTY_PERCENT, MAX_CONDITIONS, maskMoney, offerHint,
@@ -21,6 +22,8 @@ export function NewOfferScreen({ me, ownCompany, candidates, catalog, initial, t
 }) {
   const { viewerId } = useContext(LogoContext);
   const from = initial.from;
+  // A meta é dinheiro do JOGO (ETS2 €, ATS US$); o valor do acordo é o combinado entre as empresas, em reais.
+  const goalSymbol = gameCurrencySymbol(gameCurrencyOf(resolveSimulatorId(ownCompany, simulators, []), ownCompany?.simulatorName));
   // Nada vem preenchido: só "Repetir oferta" copia os dados da oferta anterior (menos o nome).
   const [draft, setDraft] = useState<OfferDraft>(() => ({
     ...emptyDraft(from ? from.executorCompanyId : initial.partnerId || ""),
@@ -104,7 +107,7 @@ export function NewOfferScreen({ me, ownCompany, candidates, catalog, initial, t
           : <>Total <b>{formatMoney(agreedCents)}</b>{perTripCents ? <> ({formatMoney(perTripCents)} por viagem)</> : null}.</>}
         {" "}Fora do prazo: <b>{formatMoney(lateCents ?? 0)}</b> (−{LATE_PENALTY_PERCENT}%). O pagamento é combinado entre as empresas; o app só registra e calcula.</p> : null}
 
-      <label className="b2p-input"><span className="b2p-pre">{draft.goal ? "Meta R$" : "R$"}</span><input inputMode="numeric" aria-label="Meta de ganhos" value={draft.goal} placeholder="Meta de ganhos (opcional)" onChange={event => set({ goal: maskMoney(event.target.value) })} /></label>
+      <label className="b2p-input"><span className="b2p-pre">{draft.goal ? `Meta ${goalSymbol}` : goalSymbol}</span><input inputMode="numeric" aria-label="Meta de ganhos" value={draft.goal} placeholder="Meta de ganhos (opcional)" onChange={event => set({ goal: maskMoney(event.target.value) })} /></label>
       {draft.goal ? <p className="b2p-hint">Com meta, a empresa que executa só recebe se os ganhos das viagens chegarem a ela. Concluindo abaixo da meta, <b>não há pagamento</b> pelo trabalho.</p> : null}
 
       {error || pending ? <p className={error ? "b2p-alert" : "b2p-hint"} role={error ? "alert" : undefined}>{error || pending}</p> : null}

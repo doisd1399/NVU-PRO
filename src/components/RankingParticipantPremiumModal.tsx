@@ -2,17 +2,21 @@ import { CachedImage } from "./common/CachedImage";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { driverDisplayIdentity } from "../lib/driverDisplayIdentity";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronUp, History, Loader2, WifiOff, X } from "lucide-react";
+import { ChevronDown, ChevronUp, History, Loader2, MessageCircle, UserRound, WifiOff, X } from "lucide-react";
 import { useProfileRanking, type ProfileRankingQuery } from "../hooks/useProfileRanking";
 import { useVehiclePhoto } from "../hooks/useVehiclePhoto";
 import { useRankingParticipantVehicle } from "../hooks/useRankingParticipantVehicle";
-import { buildClassificationPeriods, type ClassificationPeriod } from "../lib/performancePeriods";
+import { buildConfirmedHistory, describeHistoryRow, type HistoryPeriod } from "../lib/rankingHistoryPeriods";
+import { useLiveCalendarReference } from "../hooks/useLiveCalendarReference";
 import { resolveVehiclePhotoOperationSimulatorId, vehiclePhotoKey } from "../lib/vehiclePhotoIdentity";
 import { writeVehiclePhotoIdentitySnapshot } from "../services/vehiclePhotoIdentitySnapshot";
 import { resolveDriverPhoto } from "../lib/resolveDriverPhoto";
 import { rankingCompanyDisplayName, rankingDisplayName } from "../lib/rankingDisplayName";
 import { selectCurrentOperationJob, operationAssignmentTimestamp } from "../lib/currentOperation";
 import { StableImage } from "./common/StableImage";
+import { useProfileCover } from "../hooks/useProfileCover";
+import { resolveProfileCover } from "../lib/profileCover";
+import { normalizeCompanyDescription } from "../lib/companyProfileDescription";
 import { invalidateRankingPremiumCache, makeRankingPremiumCacheKey, readRankingPremiumCache, writeRankingPremiumCache, type RankingPremiumCacheRecord } from "../services/rankingPremiumCache";
 
 import { registerOptionModal } from "../lib/optionModalStack";
@@ -31,8 +35,12 @@ type ModalProps = {
   users: Record<string, unknown>[]; companyMembers: Record<string, unknown>[];
   currentUserId?: string; jobs: Array<Record<string, any>>; vehicles: Array<Record<string, any>>;
   onClose: () => void;
+  /** Abre a página de perfil do motorista/empresa; ausente = botão oculto. */
+  onViewProfile?: () => void;
+  /** Abre a conversa; ausente = botão oculto (quem não pode conversar com este perfil). */
+  onMessage?: () => void;
 };
-const money = (item?: { val?: number; currency?: string; currencyBreakdown?: { currency: string; value: number }[] } | null) => {
+export const rankingMoney = (item?: { val?: number; currency?: string; currencyBreakdown?: { currency: string; value: number }[] } | null) => {
   if (!item) return "—";
   const groups = item.currencyBreakdown || [];
   if (groups.length) return groups.map((group) => { try { return new Intl.NumberFormat("pt-BR", { style: "currency", currency: group.currency }).format(Number(group.value || 0)); } catch { return `${group.currency} ${Number(group.value || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`; } }).join(" · ");
@@ -41,40 +49,46 @@ const money = (item?: { val?: number; currency?: string; currencyBreakdown?: { c
 };
 
 /** Each currency remains intact on its own line; mixed currencies are never summed. */
-function MoneyLines({ value }: { value: string }) {
+export function MoneyLines({ value }: { value: string }) {
   const parts = value.split(" · ");
   return <div className={`nvu-ranking-profile-earnings${parts.some(part => part.length > 18) ? " nvu-profile-earnings-long" : ""}`}>
     {parts.map((part, index) => <span key={index} className="nvu-profile-money-line">{part}</span>)}
   </div>;
 }
 
-type HistoryRowProps = { query: ProfileRankingQuery; period: ClassificationPeriod; viewerId?: string; participantId: string; scope: string; companyId: string; simulatorId: string };
-function HistoryRow({ query, period, viewerId, participantId, scope, companyId, simulatorId }: HistoryRowProps) {
+type HistoryRowProps = { query: ProfileRankingQuery; period: HistoryPeriod; viewerId?: string; participantId: string; scope: string; companyId: string; simulatorId: string; report: (key: string, state: "shown" | "hidden" | "loading") => void };
+function HistoryRow({ query, period, viewerId, participantId, scope, companyId, simulatorId, report }: HistoryRowProps) {
   const result = useProfileRanking({ ...query, start: period.start, end: period.end });
   const cacheKey = useMemo(() => makeRankingPremiumCacheKey({ viewerId, participantId, scope, companyId, simulatorId, periodType: query.periodType, periodStart: period.start, periodEnd: period.end }), [viewerId, participantId, scope, companyId, simulatorId, query.periodType, period.start, period.end]);
   const [cached, setCached] = useState<RankingPremiumCacheRecord | null>(() => readRankingPremiumCache(cacheKey));
   useEffect(() => setCached(readRankingPremiumCache(cacheKey)), [cacheKey]);
   useEffect(() => { if (result.status === "ready") { const record = { key: cacheKey, viewerId: viewerId || "anonymous", participantId, scope, companyId, simulatorId, periodType: query.periodType, periodStart: period.start.toISOString(), periodEnd: period.end.toISOString(), updatedAt: Date.now(), summary: result.summary as unknown as Record<string, unknown> }; writeRankingPremiumCache(record); setCached(record); } }, [cacheKey, companyId, participantId, period.end, period.start, query.periodType, result.status, result.summary, scope, simulatorId, viewerId]);
   const summary = result.status === "ready" ? result.summary : (cached?.key === cacheKey ? cached.summary : undefined) as typeof result.summary | undefined;
-  const status = result.status !== "ready" && summary ? "Última atualização local"
-    : result.status === "loading" ? "Confirmando…"
-    : result.status === "missing" ? "Histórico não consolidado"
-    : result.status === "unavailable" ? "Falha ao carregar"
-    : summary?.current && summary.hasActivity ? `${summary.position}º de ${summary.total}`
-    : summary?.current ? "Sem viagens no período" : "Sem classificação no período";
-  return <div className="nvu-profile-history-row">
-    <div><p className="nvu-profile-history-period">{period.label}</p><p className="nvu-profile-history-status">{status}</p></div>
-    <div className="nvu-profile-history-result"><MoneyLines value={summary?.current ? money(summary.current) : "—"} />{summary?.current && <p className="nvu-profile-history-status">{summary.current.trips} viagens</p>}</div>
+  // Só o período atual (parcial) e períodos ENCERRADOS com classificação confirmada aparecem; o resto não é mostrado.
+  const model = describeHistoryRow(period.current, { status: result.status === "ready" || summary ? "ready" : result.status, summary: summary as any });
+  const rowKey = `${query.periodType}:${period.start.toISOString()}`;
+  useEffect(() => { report(rowKey, !model.visible ? "hidden" : model.kind === "loading" ? "loading" : "shown"); }, [model, report, rowKey]);
+  if (!model.visible) return null;
+  return <div className="nvu-profile-history-row" data-history-kind={model.kind}>
+    <div><p className="nvu-profile-history-period">{period.label}{period.current ? " · atual" : ""}</p><p className="nvu-profile-history-status"><span>{model.primary}</span>{model.secondary ? <> · <span data-history-note>{model.secondary}</span></> : null}</p></div>
+    <div className="nvu-profile-history-result"><MoneyLines value={summary?.current ? rankingMoney(summary.current) : "—"} />{summary?.current && <p className="nvu-profile-history-status">{summary.current.trips} viagens</p>}</div>
   </div>;
 }
-function RankingHistory({ query, periodType, referenceDate, viewerId, participantId, scope, companyId, simulatorId }: { query: ProfileRankingQuery; periodType: "semana" | "mes"; referenceDate: Date; viewerId?: string; participantId: string; scope: string; companyId: string; simulatorId: string }) {
+export function RankingHistory({ query, periodType, viewerId, participantId, scope, companyId, simulatorId }: { query: ProfileRankingQuery; periodType: "semana" | "mes"; referenceDate?: Date; viewerId?: string; participantId: string; scope: string; companyId: string; simulatorId: string }) {
   const [open, setOpen] = useState(false);
   const [historyType, setHistoryType] = useState<"semana" | "mes">(periodType);
   const [visibleCounts, setVisibleCounts] = useState<Record<"semana" | "mes", number>>({ semana: 5, mes: 5 });
   const visibleCount = visibleCounts[historyType];
-  const periods = useMemo(() => buildClassificationPeriods(historyType === "mes" ? "Mensal" : "Semanal", referenceDate, visibleCount), [historyType, referenceDate, visibleCount]);
+  // Sempre a partir de AGORA: o intervalo escolhido no filtro pode terminar no futuro, e período que não começou não tem classificação.
+  const now = useLiveCalendarReference("utc");
+  const periods = useMemo(() => buildConfirmedHistory(historyType === "mes" ? "Mensal" : "Semanal", now, visibleCount), [historyType, now, visibleCount]);
   const historyQuery = useMemo(() => ({ ...query, periodType: historyType }), [historyType, query]);
   const historyId = useId();
+  const [seen, setSeen] = useState<Record<string, "shown" | "hidden" | "loading">>({});
+  const report = React.useCallback((key: string, state: "shown" | "hidden" | "loading") => setSeen(previous => previous[key] === state ? previous : { ...previous, [key]: state }), []);
+  const states = periods.map(period => seen[`${historyType}:${period.start.toISOString()}`]);
+  const settled = states.every(state => state === "shown" || state === "hidden");
+  const closedShown = periods.some((period, index) => !period.current && states[index] === "shown");
   return <section className="nvu-profile-history" data-testid="ranking-profile-history">
     <button type="button" className="nvu-profile-history-toggle" aria-expanded={open} aria-controls={historyId} onClick={() => setOpen((value) => !value)}>
       <span className="nvu-profile-history-icon" aria-hidden="true"><History size={20} strokeWidth={1.6} /></span>
@@ -82,16 +96,18 @@ function RankingHistory({ query, periodType, referenceDate, viewerId, participan
     </button>
     {open && <div className="nvu-profile-history-body" id={historyId}>
       <div className="nvu-profile-history-types" role="group" aria-label="Periodicidade do histórico">
-        <button type="button" aria-pressed={historyType === "semana"} onClick={() => setHistoryType("semana")}>Semanal ({visibleCounts.semana})</button>
-        <button type="button" aria-pressed={historyType === "mes"} onClick={() => setHistoryType("mes")}>Mensal ({visibleCounts.mes})</button>
+        <button type="button" aria-pressed={historyType === "semana"} onClick={() => setHistoryType("semana")}>Semanal</button>
+        <button type="button" aria-pressed={historyType === "mes"} onClick={() => setHistoryType("mes")}>Mensal</button>
       </div>
-      {periods.map((period) => <HistoryRow key={`${historyType}:${period.start.toISOString()}`} query={historyQuery} period={period} viewerId={viewerId} participantId={participantId} scope={scope} companyId={companyId} simulatorId={simulatorId} />)}
-      {visibleCount < 20 && <button type="button" className="nvu-profile-history-more" onClick={() => setVisibleCounts((counts) => ({ ...counts, [historyType]: Math.min(20, counts[historyType] + 5) }))}>Ver mais 5 classificações</button>}
+      {periods.map((period) => <HistoryRow key={`${historyType}:${period.start.toISOString()}`} query={historyQuery} period={period} viewerId={viewerId} participantId={participantId} scope={scope} companyId={companyId} simulatorId={simulatorId} report={report} />)}
+      {settled && !closedShown && <p className="nvu-profile-history-status" data-testid="ranking-history-empty">Ainda não há {historyType === "mes" ? "meses encerrados" : "semanas encerradas"} com classificação confirmada.</p>}
+      <p className="nvu-profile-history-status">Aparecem só o período atual (parcial) e os já encerrados com classificação confirmada.</p>
+      {visibleCount < 20 && <button type="button" className="nvu-profile-history-more" onClick={() => setVisibleCounts((counts) => ({ ...counts, [historyType]: Math.min(20, counts[historyType] + 5) }))}>Ver períodos mais antigos</button>}
     </div>}
   </section>;
 }
 
-export default function RankingParticipantPremiumModal({ item, rank, rankingScope, simulatorId, periodType, periodLabel, start, end, companies, simulators, users, companyMembers, currentUserId, jobs, vehicles, onClose }: ModalProps) {
+export default function RankingParticipantPremiumModal({ item, rank, rankingScope, simulatorId, periodType, periodLabel, start, end, companies, simulators, users, companyMembers, currentUserId, jobs, vehicles, onClose, onViewProfile, onMessage }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -163,6 +179,10 @@ export default function RankingParticipantPremiumModal({ item, rank, rankingScop
     };
   }, []);
   const cachedSummary = cached?.summary as any; const liveCurrent = result.status === "ready" ? result.summary.current : null; const current = liveCurrent || cachedSummary?.current || cached?.item || item; const online = typeof navigator === "undefined" || navigator.onLine; const company = companies.find((candidate) => String(candidate.id || "") === companyId) || operationCompany;
+  // Card da empresa: a capa dela no lugar do veículo atual do motorista (cópia pública; abre na hora com a imagem salva no aparelho).
+  const companyCover = useProfileCover(currentUserId || "", { scope: "company", profileId: isCompany ? participantId : "" }, resolveProfileCover(isCompany ? company : null), { publicSource: true });
+  const [failedCover, setFailedCover] = useState("");
+  const companyDescription = isCompany ? normalizeCompanyDescription((company as any)?.profileDescription) : "";
   const companyLogo = String(company?.logoUrl || company?.logoURL || company?.companyLogoURL || item.companyLogo || currentJob?.companyLogo || (isCompany ? item.logo : "") || "").trim();
   const companyName = String(company?.name || company?.companyName || item.companyName || currentJob?.companyName || (isCompany ? item.name : "Vínculo não disponível"));
   const scopeLabel = rankingScope === "global" ? "Ranking global" : rankingScope === "internal" ? "Ranking interno" : "Ranking entre empresas";
@@ -207,6 +227,12 @@ export default function RankingParticipantPremiumModal({ item, rank, rankingScop
               : <div className="nvu-profile-cover-fallback" role="status">{vehiclePhoto.remoteErrorCode === "VEHICLE_PHOTO_OFFLINE_COPY_MISSING" ? vehiclePhotoMessage : vehicleImageFailed || vehiclePhoto.remoteErrorCode ? `Não foi possível carregar a fotografia (${vehiclePhoto.remoteErrorCode || "imagem inválida"}).` : vehiclePhotoMessage}</div>}
             <figcaption>{String(vehicle?.name || currentJob?.vehicleName || "Veículo atual")}</figcaption>
           </figure>}
+          {isCompany && <figure className="nvu-profile-cover nvu-profile-company-cover" data-testid="ranking-company-cover">
+            {companyCover.src && failedCover !== companyCover.src
+              ? <CachedImage src={companyCover.src} alt={`Capa de ${rankingCompanyDisplayName(String(item.name || "Empresa"))}`} decoding="async" onError={() => setFailedCover(companyCover.src)} />
+              : <div className="nvu-profile-cover-fallback" role="status">Capa da empresa não adicionada.</div>}
+            {companyDescription && <figcaption>{companyDescription}</figcaption>}
+          </figure>}
           <div className={`nvu-ranking-profile-identity${isCompany ? " nvu-profile-company-identity" : ""}`}>
             <StableImage src={profilePhoto} persistentViewerId={currentUserId} persistentAssetId={`${isCompany ? "company" : "driver"}:${participantId}`} alt={participantName}
               wrapperClassName="nvu-profile-avatar" className="object-cover"
@@ -221,6 +247,10 @@ export default function RankingParticipantPremiumModal({ item, rank, rankingScop
               </div>
             </div>
           </div>
+          {(onViewProfile || onMessage) && <div className="nvu-profile-actions" role="group" aria-label={isCompany ? "Ações da empresa" : "Ações do motorista"} data-testid="ranking-profile-actions">
+            {onViewProfile && <button type="button" className="nvu-profile-action" onClick={onViewProfile}><UserRound size={15} aria-hidden="true" />Ver perfil</button>}
+            {onMessage && <button type="button" className="nvu-profile-action is-primary" onClick={onMessage}><MessageCircle size={15} aria-hidden="true" />Mensagem</button>}
+          </div>}
           {!online && <p className="nvu-profile-notice" role="status"><WifiOff size={14} aria-hidden="true" />Última versão salva no aparelho</p>}
           {vehiclePhoto.src && !vehicleImageFailed && vehiclePhoto.cacheStatus === "error" && <p className="nvu-profile-photo-notice" role="status">{vehiclePhoto.src.startsWith("data:") ? "Última fotografia salva; atualização pendente." : "Fotografia disponível online; cópia offline pendente."}</p>}
           <section className="nvu-profile-summary" data-testid="ranking-profile-summary" aria-label="Resultados do período e empresa atual">
@@ -229,7 +259,7 @@ export default function RankingParticipantPremiumModal({ item, rank, rankingScop
                 <p className="nvu-profile-label" data-testid="ranking-profile-period">{periodLabel}</p>
                 {summaryPending && !current.currency && !current.currencyBreakdown?.length
                   ? <span className="nvu-profile-loading" role="status" aria-label="Atualizando resultados"><Loader2 size={18} className="animate-spin" /></span>
-                  : <MoneyLines value={money(current)} />}
+                  : <MoneyLines value={rankingMoney(current)} />}
               </div>
               <div className="nvu-profile-trips-group">
                 <p className="nvu-profile-label">Viagens</p>
@@ -246,7 +276,7 @@ export default function RankingParticipantPremiumModal({ item, rank, rankingScop
               </div>
             </div>
           </section>
-          <RankingHistory query={query} periodType={periodType} referenceDate={end} viewerId={currentUserId} participantId={participantId} scope={rankingScope} companyId={companyId} simulatorId={simulatorId} />
+          <RankingHistory query={query} periodType={periodType} viewerId={currentUserId} participantId={participantId} scope={rankingScope} companyId={companyId} simulatorId={simulatorId} />
         </div>
       </div>
     </div>, document.body,

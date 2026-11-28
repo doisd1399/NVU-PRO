@@ -1,3 +1,4 @@
+import { PIX_CURRENCY, gameCurrencyOf } from "./gameCurrency";
 /**
  * Parcerias B2P — tipos e regras puras do cliente (sem Firebase), testadas isoladamente.
  * Uma empresa (contratante) envia uma oferta de operação a outra (executora); a executora aceita e designa um motorista
@@ -141,11 +142,22 @@ export function remainingText(deadlineMs: number, now: number): string {
   return hours ? `${hours} h${minutes ? ` ${minutes} min` : ""}` : `${Math.max(1, minutes)} min`;
 }
 
-const CURRENCY_LOCALE: Record<string, string> = { BRL: "pt-BR", EUR: "de-DE", USD: "en-US", GBP: "en-GB" };
+/** Todo valor do app usa o formato pt-BR ("€ 10.595,00", "US$ 1.000,00", "R$ 8,50"), seja qual for a moeda. */
 export function formatMoney(cents: number, currency = "BRL"): string {
-  try { return new Intl.NumberFormat(CURRENCY_LOCALE[currency] || "pt-BR", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.round(cents) / 100); }
+  try { return new Intl.NumberFormat("pt-BR", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.round(cents) / 100); }
   catch { return `${currency} ${(Math.round(cents) / 100).toFixed(2).replace(".", ",")}`; }
 }
+/**
+ * Dinheiro do JOGO desta parceria (meta de ganhos, ganhos, média, viagens): a moeda do simulador (ETS2 €, ATS US$).
+ * O campo `currency` de documentos antigos pode ter ficado em BRL por não haver registro de moeda do ETS2/ATS.
+ */
+export const gameCurrencyOfPartnership = (p: { simulatorId: string; currency: string }): string => {
+  const registered = gameCurrencyOf(p.simulatorId);
+  return registered !== "BRL" ? registered : (p.currency || "BRL");
+};
+export const formatGameMoney = (cents: number, p: { simulatorId: string; currency: string }): string => formatMoney(cents, gameCurrencyOfPartnership(p));
+/** Dinheiro REAL (valor do acordo e pagamentos por Pix entre as empresas): sempre em reais. */
+export const formatPixMoney = (cents: number): string => formatMoney(cents, PIX_CURRENCY);
 /** Máscara de valor digitado: só os dígitos viram centavos ("2500000" → "25.000,00"); vazio continua vazio. */
 export function maskMoney(input: string): string {
   const digits = String(input || "").replace(/\D/g, "").replace(/^0+/, "").slice(0, 11);
@@ -355,7 +367,7 @@ export function walletEntries(rows: Partnership[], companyId: string): WalletEnt
     if (!role || !p.agreedAmountCents || ["pending", "declined", "cancelled"].includes(p.status)) continue;
     const kind: WalletKind = role === "contractor" ? "investimento" : "ganho";
     const counterpart = shortName(role === "contractor" ? p.executorName : p.contractorName);
-    const base = { id: `${p.id}:${kind}`, partnershipId: p.id, kind, title: p.operationName, counterpart, currency: p.currency };
+    const base = { id: `${p.id}:${kind}`, partnershipId: p.id, kind, title: p.operationName, counterpart, currency: PIX_CURRENCY };
     if (p.status === "completed" && p.settlement && p.payment) {
       const paid = p.payment.status;
       const status: WalletStatus = paid === "settled" ? "liquidado" : paid === "paid" ? "pago" : role === "contractor" ? "a_pagar" : "a_receber";

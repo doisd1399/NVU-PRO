@@ -8,7 +8,7 @@ const HINT: Record<PixType, string> = { cpf: "000.000.000-00", cnpj: "00.000.000
 
 /**
  * Chave Pix do recebimento. A empresa que recebe (executora) informa a chave; a que paga (contratante) a vê aqui, copia e paga fora do NVU
- * (o app não move dinheiro). Depois a pagadora marca "pago" e a recebedora confirma "recebido".
+ * (o app não move dinheiro). A pagadora anexa o comprovante com o valor exato; comprovante conferido confirma o recebimento.
  */
 export function PixSection({ p, me, busy, onSave }: { p: Partnership; me: string; busy: boolean; onSave: (type: PixType, key: string) => Promise<void> }) {
   const role = roleIn(p, me), pay = p.payment;
@@ -47,4 +47,28 @@ export function PixSection({ p, me, busy, onSave }: { p: Partnership; me: string
           {editing ? <button type="button" className="b2p-btn" data-v="ghost" onClick={() => { setEditing(false); setError(""); }}>Cancelar</button> : null}</div>
       </div>}
   </section>;
+}
+
+/**
+ * Formulário de chave Pix para receber (tipo + chave). Usado na oferta (antes de aceitar), na Carteira (chave da empresa) e na parceria.
+ * `onValid` recebe a chave já normalizada; o botão só aparece quando `submitLabel` é informado (na oferta o botão é o "Aceitar").
+ */
+export function PixKeyForm({ initial, busy, submitLabel, onValid, onChange, onCancel, hint }: {
+  initial?: { type: PixType; key: string } | null; busy?: boolean; submitLabel?: string; onValid?: (type: PixType, key: string) => Promise<void> | void;
+  onChange?: (value: { type: PixType; key: string }) => void; onCancel?: () => void; hint?: string;
+}) {
+  const [type, setType] = useState<PixType>(initial?.type || "cpf"), [key, setKey] = useState(""), [error, setError] = useState("");
+  const update = (nextType: PixType, nextKey: string) => { setType(nextType); setKey(nextKey); setError(""); onChange?.({ type: nextType, key: nextKey }); };
+  const save = async () => {
+    try { const clean = normalizePixKey(type, key); setError(""); await onValid?.(clean.type, clean.key); setKey(""); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Não foi possível salvar a chave Pix."); }
+  };
+  return <div className="b2p-form">
+    {hint ? <p className="b2p-hint">{hint}</p> : null}
+    <div className="b2p-seg" role="group" aria-label="Tipo da chave Pix">{TYPES.map(item => <button type="button" key={item} data-on={type === item ? "1" : "0"} aria-pressed={type === item} onClick={() => update(item, key)}>{PIX_LABEL[item]}</button>)}</div>
+    <div className="b2p-input"><input value={key} onChange={event => update(type, event.target.value)} placeholder={HINT[type]} inputMode={type === "email" || type === "random" ? "text" : "tel"} autoComplete="off" aria-label="Chave Pix" /></div>
+    {error ? <p className="b2p-alert" role="alert">{error}</p> : null}
+    {submitLabel ? <div className="b2p-actions"><button type="button" className="b2p-btn" data-v="primary" disabled={busy || !key.trim()} onClick={() => void save()}>{busy ? "Salvando…" : submitLabel}</button>
+      {onCancel ? <button type="button" className="b2p-btn" data-v="ghost" onClick={onCancel}>Cancelar</button> : null}</div> : null}
+  </div>;
 }

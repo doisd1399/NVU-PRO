@@ -11,6 +11,7 @@ export { manageFleetMembership } from "./fleetMembership";
 export { manageCompanyGroup } from "./companyGroups";
 export { ensureCompanyAccess, syncCompanyAccessOnMembershipWrite, syncCompanyPublicProfile, syncCompanyAccessOnUserWrite } from "./companyAccess";
 export { classifyRemainingDebt } from "./remainingDebtClassifier";
+export { noticeManagersOnRecruitmentApplication, noticeManagersOnJoinRequest, noticeManagersOnJobDemand } from "./managerNotices";
 export { manageOperationalGoal } from "./operationalGoals";
 
 if (admin.apps.length === 0) admin.initializeApp();
@@ -51,7 +52,22 @@ const LEGACY_NOTIFICATION_PUSH_ENABLED = readEnabledFlag(
 const sendNotificationDocumentPush = createPushDispatcher(db, message => admin.messaging().sendEachForMulticast(message));
 export const pushOnNotificationCreated = functions.runWith({failurePolicy:true}).firestore
   .document("notifications/{notificationId}").onCreate(async(snapshot,context)=>{
+    // Avisos de chat têm um aviso por conversa, atualizado a cada mensagem: o push sai por mensagem (gatilho abaixo), não aqui.
+    if(snapshot.get('pushManaged')===true)return;
     await sendNotificationDocumentPush('notifications',context.params.notificationId,snapshot.data());
+  });
+/** Cada mensagem nova do chat gera um push para cada destinatário (o aviso no app é um só por conversa). */
+export const pushOnChatMessageCreated = functions.runWith({failurePolicy:true}).firestore
+  .document("chat_threads/{threadId}/messages/{messageId}").onCreate(async(snapshot,context)=>{
+    const message=snapshot.data()||{},list=Array.isArray(message.notify)?message.notify:[];
+    const preview=String(message.text||'').replace(/\s+/g,' ').trim().slice(0,160),title=`Mensagem de ${String(message.senderName||'Nova mensagem')}`;
+    if(!preview)return;
+    const {threadId,messageId}=context.params;
+    for(const target of list.slice(0,21)){
+      const userId=String(target?.uid||'');if(!userId)continue;
+      await sendNotificationDocumentPush('notifications',`CHAT_${threadId}_${userId}`,{userId,title,message:preview,type:'CHAT_MESSAGE',companyId:String(target?.companyId||''),targetProfile:String(target?.targetProfile||'driver'),
+        dedupeKey:`CHAT_MSG_${messageId}_${userId}`,metadata:{threadId},pushTag:`chat_${threadId}`});
+    }
   });
 export const pushOnLegacyNotificationCreated = functions.runWith({failurePolicy:true}).firestore
   .document("notificacoes/{notificationId}").onCreate(async(snapshot,context)=>{
@@ -142,6 +158,8 @@ export {
 } from "./rankingParticipantOperations";
 
 export { reconcileOperationProjectionOnTripWrite } from "./reconcileOperationProjectionOnTripWrite";
+export { recordAssistantJournal } from "./assistantEvents";
+export { closeRewardOnJobCancel } from "./rewardJobCancel";
 
 export { canonicalizeHistoricalTrip, historicalSchemaContractTable } from "./historicalTripCanonicalizer";
 
@@ -157,6 +175,10 @@ export { processSeniorAccountCommand, recoverSeniorAccountCommands } from "./sen
 
 export { deleteCompanyCanonical, processCompanyDeletion, recoverCompanyDeletions } from "./companyDeletion";
 
-export { createPartnershipOffer, respondPartnershipOffer, cancelPartnershipOffer, designatePartnershipDriver, settlePartnershipPayment, setPartnershipPix, hidePartnership, syncPartnershipFromJob, syncPartnershipTrips } from "./partnerships";
+export { getRankingStanding } from "./rankingStanding";
+export { nudgeDriverAboutWork } from "./driverNudge";
+export { sendChatMessage } from "./chat";
+export { createPartnershipOffer, respondPartnershipOffer, cancelPartnershipOffer, designatePartnershipDriver, settlePartnershipPayment, setPartnershipPix, setCompanyPartnershipPix, hidePartnership, syncPartnershipFromJob, syncPartnershipTrips } from "./partnerships";
 export { createRewardCampaign, respondRewardOffer, cancelRewardCampaign, updateRewardCampaign, hideRewardCampaign, syncRewardTrips, rewardDeadlineTick } from "./rewards";
 export { setRewardPayDay, setRewardPix, generateRewardPayroll, rewardPayDayTick, markRewardPaid, confirmRewardReceived, contestRewardPayment, cancelRewardPayment } from "./rewardPayments";
+export { updateAchievementsOnTripWrite, updateAchievementsOnJobWrite, achievementRankingTick, rebuildAchievementsCallable } from "./achievements";

@@ -144,6 +144,53 @@ try {
     await failsWith(() => removal("driver-a", "driver-b"), "permission-denied");
     assert.equal((await get("trabalhos/job-active")).get("status"), "active");
   });
+
+  // Campanhas de recompensa: ao sair/ser removido, as ofertas do motorista nessa empresa deixam de valer; campanha sem motoristas ativos é encerrada.
+  const rewardSeed = [
+    ["rewardCampaigns/camp-shared", { companyId: "a", status: "active", acceptedCount: 2, driversCount: 2, name: "Meta compartilhada" }],
+    ["rewardOffers/camp-shared_driver-a", { campaignId: "camp-shared", companyId: "a", driverId: "driver-a", status: "accepted" }],
+    ["rewardOffers/camp-shared_driver-b", { campaignId: "camp-shared", companyId: "a", driverId: "driver-b", status: "accepted" }],
+    ["rewardCampaigns/camp-solo", { companyId: "a", status: "active", acceptedCount: 0, driversCount: 1, name: "Só dele" }],
+    ["rewardOffers/camp-solo_driver-a", { campaignId: "camp-solo", companyId: "a", driverId: "driver-a", status: "pending" }],
+    ["rewardCampaigns/camp-b", { companyId: "b", status: "active", acceptedCount: 1, driversCount: 1, name: "Outra empresa" }],
+    ["rewardOffers/camp-b_driver-a", { campaignId: "camp-b", companyId: "b", driverId: "driver-a", status: "accepted" }],
+    ["rewardCampaigns/camp-old", { companyId: "a", status: "active", acceptedCount: 1, driversCount: 2, name: "Recusada" }],
+    ["rewardOffers/camp-old_driver-a", { campaignId: "camp-old", companyId: "a", driverId: "driver-a", status: "declined" }],
+    ["rewardOffers/camp-old_driver-b", { campaignId: "camp-old", companyId: "a", driverId: "driver-b", status: "accepted" }],
+    ["rewardPayments/pay-1", { campaignId: "camp-shared", companyId: "a", driverId: "driver-a", status: "pending", amountCents: 5000 }],
+  ];
+  const expectRewardCleanup = async (reason) => {
+    for (const id of ["camp-shared_driver-a", "camp-solo_driver-a"]) {
+      const row = (await get(`rewardOffers/${id}`)).data();
+      assert.equal(row.status, "cancelled", id); assert.equal(row.cancelledReason, reason, id);
+    }
+    assert.equal((await get("rewardOffers/camp-shared_driver-b")).get("status"), "accepted", "outro motorista da mesma campanha continua");
+    const shared = (await get("rewardCampaigns/camp-shared")).data();
+    assert.equal(shared.status, "active", "campanha com outro motorista ativo continua"); assert.equal(shared.acceptedCount, 1, "contagem de aceitos desconta o motorista");
+    const solo = (await get("rewardCampaigns/camp-solo")).data();
+    assert.equal(solo.status, "cancelled"); assert.equal(solo.cancelReason, "no_active_drivers");
+    assert.equal((await get("rewardOffers/camp-b_driver-a")).get("status"), "accepted", "oferta de OUTRA empresa não muda");
+    assert.equal((await get("rewardCampaigns/camp-b")).get("status"), "active");
+    assert.equal((await get("rewardOffers/camp-old_driver-a")).get("status"), "declined", "oferta já recusada não é reescrita");
+    assert.equal((await get("rewardPayments/pay-1")).get("status"), "pending", "pagamentos já gerados não são tocados");
+    assert.equal((await get("rewardPayments/pay-1")).get("amountCents"), 5000);
+  };
+  await test("remover cancela as ofertas de recompensa do motorista na empresa (aceitas e pendentes) e encerra campanha sem motoristas", [[job("job-active", { status: "active" })], rewardSeed], async () => {
+    const result = await removal();
+    assert.equal(result.removed, true); assert.equal((await get("trabalhos/job-active")).get("status"), "cancelled");
+    await expectRewardCleanup("removed_from_fleet");
+  });
+  await test("remoção repetida termina a limpeza de recompensa deixada por uma remoção antiga", [[], rewardSeed], async () => {
+    await removal();
+    await db.doc("rewardOffers/camp-shared_driver-a").update({ status: "accepted", cancelledReason: null });   // como uma remoção antiga deixou
+    const again = await removal(); assert.equal(again.removed, true);
+    assert.equal((await get("rewardOffers/camp-shared_driver-a")).get("status"), "cancelled");
+  });
+  await test("sair da empresa (o próprio motorista) também cancela as ofertas de recompensa", [[], rewardSeed], async () => {
+    const result = await member({ action: "leave", companyId: "a" }, "driver-a");
+    assert.equal(result.left, true);
+    await expectRewardCleanup("driver_left_company");
+  });
 } finally {
   if (process.env.NVU_TEST_OUTPUT) fs.writeFileSync(process.env.NVU_TEST_OUTPUT, JSON.stringify({ projectId, results }, null, 2));
   await environment.cleanup(); await admin.deleteApp(admin.app());

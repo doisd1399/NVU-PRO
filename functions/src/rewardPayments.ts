@@ -25,7 +25,7 @@ const WRITE_LIMIT = 450;
 
 async function push(db: DB, userIds: string[], profile: "driver" | "admin", payload: { type: string; title: string; message: string; companyId: string; refId: string }) {
   await Promise.all([...new Set(userIds.filter(Boolean))].map(userId => db.collection("notifications").doc(`${payload.type}_${payload.refId}_${userId}`).set({
-    userId, companyId: payload.companyId, targetProfile: profile, type: payload.type, title: payload.title, message: payload.message,
+    userId, companyId: payload.companyId, targetProfile: profile === "admin" ? "corporate" : profile, type: payload.type, title: payload.title, message: payload.message,
     titulo: payload.title, mensagem: payload.message, tipo: payload.type, metadata: { paymentId: payload.refId },
     dedupeKey: `${payload.type}_${payload.refId}`, schemaVersion: 3, read: false, lida: false, createdAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: false }).catch(() => undefined)));
 }

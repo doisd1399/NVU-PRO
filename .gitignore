@@ -23,8 +23,7 @@ dist-apk/
 # Capacitor sync assets are regenerated from source before a Release
 android/app/src/main/assets/capacitor.config.json
 android/app/src/main/assets/capacitor.plugins.json
-android/app/src/main/assets/public/*
-!android/app/src/main/assets/public/.gitkeep
+android/app/src/main/assets/public/
 
 # Private release inputs -- never commit
 android/app/google-services.json
@@ -32,9 +31,16 @@ android/app/google-services.json
 *.keystore
 *.p12
 *.pem
-.env
-.env.*
-!.env.example
+.env*
+keystore.properties
+signing.properties
+google-services.json
+serviceAccount*.json
+*service-account*.json
+*.pfx
+*.key
+id_rsa*
+id_ed25519*
 
 # IDE / OS
 .idea/
@@ -63,3 +69,8 @@ verification/operation-info/
 artifacts/
 desktop/windows/plugin/build/
 desktop/windows/plugin/bin/Release/
+
+# Source import 1.0.597: delivery archives and compiled Windows plugin
+*.exe
+*.zip
+desktop/windows/plugin/bin/

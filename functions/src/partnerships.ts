@@ -28,7 +28,7 @@ async function notifyCompany(db: DB, companyId: string, payload: { type: string;
     members.docs.forEach(row => { const roles = [...(Array.isArray(row.get("roles")) ? row.get("roles") : []), row.get("role")]; if (roles.some(r => r === "admin" || r === "owner")) targets.add(text(row.get("userId"))); });
     targets.delete("");
     await Promise.all([...targets].map(userId => db.collection("notifications").doc(`${payload.type}_${payload.partnershipId}_${userId}`).set({
-      userId, companyId, targetProfile: "admin", type: payload.type, title: payload.title, message: payload.message,
+      userId, companyId, targetProfile: "corporate", type: payload.type, title: payload.title, message: payload.message,
       titulo: payload.title, mensagem: payload.message, tipo: payload.type, metadata: { partnershipId: payload.partnershipId },
       dedupeKey: `${payload.type}_${payload.partnershipId}`, schemaVersion: 3, read: false, lida: false,
       createdAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: false }).catch(() => undefined)));
@@ -105,16 +105,30 @@ export const respondPartnershipOffer = functions.region(...CALLABLE_REGIONS).htt
       if (state.company.operationalCommandVersion !== 1)
         fail("failed-precondition", "Para aceitar parcerias, a sua empresa precisa estar preparada para a confirmação operacional. Prepare-a em Operações (fila automática) e tente de novo.");
     }
+    // Pix de quem recebe: obrigatório no aceite quando há valor do acordo. Vale a chave enviada agora, a já informada na oferta ou a salva da empresa.
+    let acceptedPix: { type: string; key: string } | null = null, savedForCompany = false;
+    if (decision === "accept" && Number(p.agreedAmountCents) > 0) {
+      const given = data.pix && typeof data.pix === "object" ? data.pix as Data : null;
+      const stored = (candidate: Data | undefined) => candidate && text(candidate.key) ? { type: text(candidate.type), key: text(candidate.key) } : null;
+      try {
+        if (given) { acceptedPix = normalizePixKey(given.type, given.key); savedForCompany = true; }
+        else acceptedPix = stored(p.payeePix) ? normalizePixKey(p.payeePix.type, p.payeePix.key) : stored(state.company.partnershipPix) ? normalizePixKey(state.company.partnershipPix.type, state.company.partnershipPix.key) : null;
+      } catch (error) { fail("invalid-argument", (error as Error).message); }
+      if (!acceptedPix) fail("failed-precondition", "PIX_REQUIRED: Informe a chave Pix da sua empresa para receber o pagamento antes de aceitar a oferta.");
+    }
     // O prazo da operação só começa a contar agora, no aceite: duração em dias a partir deste instante.
     const startsNow = decision === "accept" ? Date.now() : 0, days = Number(p.durationDays) || 0;
     const clock = decision === "accept" && days > 0 ? { deadlineMs: startsNow + days * 86_400_000, deadlineAt: new Date(startsNow + days * 86_400_000).toISOString(), acceptedAt: admin.firestore.FieldValue.serverTimestamp() } : {};
-    tx.update(ref, { ...clock, status: target, respondedAt: admin.firestore.FieldValue.serverTimestamp(), respondedBy: uid,
+    const payeePix = acceptedPix ? { payeePix: { type: acceptedPix.type, key: acceptedPix.key, holder: companyLabel(state.company), updatedAt: admin.firestore.FieldValue.serverTimestamp(), updatedBy: uid } } : {};
+    tx.update(ref, { ...clock, ...payeePix, status: target, respondedAt: admin.firestore.FieldValue.serverTimestamp(), respondedBy: uid,
       revision: Number(p.revision || 1) + 1, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
-    return { replayed: false, p };
+    // A chave informada no aceite fica salva na empresa: as próximas ofertas já a usam.
+    if (acceptedPix && savedForCompany) tx.update(db.collection("frotas").doc(text(p.executorCompanyId)), { partnershipPix: { type: acceptedPix.type, key: acceptedPix.key, updatedAt: admin.firestore.FieldValue.serverTimestamp(), updatedBy: uid } });
+    return { replayed: false, p, pixKey: acceptedPix?.key || "" };
   });
   if (!outcome.replayed) await notifyCompany(db, text(outcome.p.contractorCompanyId), { type: decision === "accept" ? "PARTNERSHIP_ACCEPTED" : "PARTNERSHIP_DECLINED", partnershipId,
     title: decision === "accept" ? "Oferta aceita" : "Oferta recusada",
-    message: `${text(outcome.p.executorName)} ${decision === "accept" ? "aceitou" : "recusou"} a oferta ${text(outcome.p.operationName)}.` });
+    message: `${text(outcome.p.executorName)} ${decision === "accept" ? "aceitou" : "recusou"} a oferta ${text(outcome.p.operationName)}.${decision === "accept" && (outcome as Data).pixKey ? ` Chave Pix para o pagamento: ${(outcome as Data).pixKey}.` : ""}` });
   return { success: true, partnershipId, status: decision === "accept" ? "accepted" : "declined", replayed: outcome.replayed };
 });
 
@@ -327,13 +341,26 @@ export const settlePartnershipPayment = functions.region(...CALLABLE_REGIONS).ht
     }
     const now = admin.firestore.FieldValue.serverTimestamp();
     // Quem paga anexa o comprovante do banco; o valor lido nele é conferido com o valor do acordo.
-    const proof = action === "paid" ? normalizeProof(data.proof, Number(p.settlement?.finalCents) || 0, PARTNERSHIP_RECEIPT_PREFIX, partnershipId, uid as string, Date.now()) : null;
-    tx.update(ref, { payment: { ...p.payment, status: target, ...(action === "paid" ? { paidAt: now, paidBy: uid, proof } : { settledAt: now, settledBy: uid }) }, revision: Number(p.revision || 1) + 1, updatedAt: now });
-    return { replayed: false, p, target };
+    // Entre empresas o valor do comprovante tem que ser exatamente o do app: sem "confirmar mesmo diferente".
+    const proof = action === "paid" ? normalizeProof(data.proof, Number(p.settlement?.finalCents) || 0, PARTNERSHIP_RECEIPT_PREFIX, partnershipId, uid as string, Date.now(), false) : null;
+    // Comprovante conferido (valor exato) = recebimento confirmado. Comprovante que o app não conseguiu ler continua aguardando a confirmação da recebedora.
+    const settledByProof = action === "paid" && proof?.check === "verified";
+    const finalTarget: PaymentStatus = settledByProof ? "settled" : (target as PaymentStatus);
+    const payment = { ...p.payment, status: finalTarget, ...(action === "paid" ? { paidAt: now, paidBy: uid, proof } : { settledAt: now, settledBy: uid }), ...(settledByProof ? { settledAt: now, settledBy: uid, settledVia: "proof" } : {}) };
+    // Dinheiro real do acordo: entra no caixa da empresa PRESTADORA (executora) quando liquidado; a contratante só registra o pagamento.
+    const cash = finalTarget === "settled" ? { cash: { companyId: text(p.executorCompanyId), amountCents: Number(p.settlement?.finalCents) || 0, currency: "BRL", creditedAt: now } } : {};
+    tx.update(ref, { payment, ...cash, revision: Number(p.revision || 1) + 1, updatedAt: now });
+    return { replayed: false, p, target: finalTarget, settledByProof };
   });
-  if (!outcome.replayed) await notifyCompany(db, text(action === "paid" ? outcome.p.executorCompanyId : outcome.p.contractorCompanyId), { type: action === "paid" ? "PARTNERSHIP_PAID" : "PARTNERSHIP_SETTLED", partnershipId,
-    title: action === "paid" ? "Pagamento informado" : "Recebimento confirmado",
-    message: action === "paid" ? `${text(outcome.p.contractorName)} informou o pagamento da ${text(outcome.p.operationName)}. Confirme o recebimento.` : `${text(outcome.p.executorName)} confirmou o recebimento da ${text(outcome.p.operationName)}.` });
+  if (!outcome.replayed) {
+    const settledByProof = (outcome as Data).settledByProof === true, brl = (cents: number) => `R$ ${(cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    await notifyCompany(db, text(action === "paid" ? outcome.p.executorCompanyId : outcome.p.contractorCompanyId), { type: action === "paid" && !settledByProof ? "PARTNERSHIP_PAID" : "PARTNERSHIP_SETTLED", partnershipId,
+      title: action === "paid" ? (settledByProof ? "Pagamento recebido" : "Pagamento informado") : "Recebimento confirmado",
+      message: action === "paid"
+        ? (settledByProof ? `${text(outcome.p.contractorName)} pagou ${brl(Number(outcome.p.settlement?.finalCents) || 0)} da ${text(outcome.p.operationName)}. O comprovante confere com o valor e o recebimento foi confirmado: o valor entrou no caixa da sua empresa.`
+          : `${text(outcome.p.contractorName)} informou o pagamento da ${text(outcome.p.operationName)}. O app não conseguiu ler o valor no comprovante: confira e confirme o recebimento.`)
+        : `${text(outcome.p.executorName)} confirmou o recebimento da ${text(outcome.p.operationName)}.` });
+  }
   return { success: true, partnershipId, status: (outcome as Data).target || text(outcome.p.payment?.status), replayed: outcome.replayed };
 });
 
@@ -353,16 +380,35 @@ export const setPartnershipPix = functions.region(...CALLABLE_REGIONS).https.onC
     if (!snap.exists) fail("not-found", "A parceria não foi encontrada.");
     const p = snap.data() || {};
     const state = await requireCompanyManager(db, tx, context, text(p.executorCompanyId));
-    if (!["accepted", "active", "completed"].includes(text(p.status))) fail("failed-precondition", "Esta parceria não aceita chave Pix.");
+    if (!["pending", "accepted", "active", "completed"].includes(text(p.status))) fail("failed-precondition", "Esta parceria não aceita chave Pix.");
     if (text(p.payment?.status) === "settled") fail("failed-precondition", "Este pagamento já foi confirmado.");
     const same = p.payeePix?.key === pix.key && p.payeePix?.type === pix.type;
     if (!same) tx.update(ref, { payeePix: { type: pix.type, key: pix.key, holder: companyLabel(state.company), updatedAt: admin.firestore.FieldValue.serverTimestamp(), updatedBy: uid },
       revision: Number(p.revision || 1) + 1, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+    // A chave também fica salva na empresa, para as próximas ofertas.
+    tx.update(db.collection("frotas").doc(text(p.executorCompanyId)), { partnershipPix: { type: pix.type, key: pix.key, updatedAt: admin.firestore.FieldValue.serverTimestamp(), updatedBy: uid } });
     return { p, same };
   });
   if (!outcome.same && text(outcome.p.status) === "completed" && outcome.p.settlement) await notifyCompany(db, text(outcome.p.contractorCompanyId), { type: "PARTNERSHIP_PIX_SET", partnershipId,
     title: "Chave Pix informada", message: `${text(outcome.p.executorName)} informou a chave Pix (${pix.key}) para o pagamento da ${text(outcome.p.operationName)}.` });
   return { success: true, partnershipId, type: pix.type, key: pix.key };
+});
+
+/** Chave Pix da empresa para receber em parcerias: pode ser informada antes de qualquer oferta e é usada no aceite. */
+export const setCompanyPartnershipPix = functions.region(...CALLABLE_REGIONS).https.onCall(async (raw, context) => {
+  const uid = context.auth?.uid;
+  if (!uid) fail("unauthenticated", "Faça login para continuar.");
+  const db = admin.firestore();
+  const data = raw && typeof raw === "object" ? raw as Data : {};
+  const companyId = id(data.companyId, "Empresa");
+  let pix: { type: string; key: string } = { type: "", key: "" };
+  try { pix = normalizePixKey(data.type, data.key); } catch (error) { fail("invalid-argument", (error as Error).message); }
+  if (!pix.key) fail("invalid-argument", "Informe a chave Pix.");
+  await db.runTransaction(async tx => {
+    await requireCompanyManager(db, tx, context, companyId);
+    tx.update(db.collection("frotas").doc(companyId), { partnershipPix: { type: pix.type, key: pix.key, updatedAt: admin.firestore.FieldValue.serverTimestamp(), updatedBy: uid } });
+  });
+  return { success: true, companyId, type: pix.type, key: pix.key };
 });
 
 /** Exclui da lista da empresa uma parceria cancelada ou recusada (some só para quem excluiu; o registro continua para a outra empresa). */

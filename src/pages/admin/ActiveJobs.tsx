@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useOperationalStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
 import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
@@ -12,6 +12,9 @@ export default function ActiveJobs() {
   const { activeCompanyId, companies, allCompanies } = useCompanyStore();
   const { simulators } = useOperationalStore();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Aberto pelo assistente de voz: só os trabalhos do aviso, com saída clara para a lista completa.
+  const [filterIds, setFilterIds] = useState<string[] | null>(() => { const ids = (location.state as { filterIds?: unknown } | null)?.filterIds; return Array.isArray(ids) && ids.length ? ids.map(String) : null; });
   const me = activeCompanyId || "", ownCompany = companies.find(item => item.id === me) || allCompanies.find(item => item.id === me);
   const [resultsId, setResultsId] = useState<string | null>(null);
   useEffect(() => { window.scrollTo?.({ top: 0 }); }, [resultsId]);
@@ -19,6 +22,7 @@ export default function ActiveJobs() {
     <PageHeader title={resultsId ? "Resultados" : "Trabalhos ativos"} description={resultsId ? "Ganhos e ritmo da operação." : "Operações em andamento."} companyName={String(ownCompany?.companyName || ownCompany?.fleetName || "")}
       simulator={ownCompany ? resolveSimulatorDisplayLabel(ownCompany, simulators as any[], allCompanies) : ""} />
     <BackLink label={resultsId ? "Trabalhos ativos" : "Central"} onClick={() => resultsId ? setResultsId(null) : navigate("/admin/fleet", { state: { activeTab: "operations" } })} />
-    {me ? <OperationsTab view="jobs" resultsId={resultsId} onResultsChange={setResultsId} /> : <p className="b2p-empty">Selecione uma empresa.</p>}
+    {filterIds && !resultsId ? <p className="b2p-note-box" role="status">Mostrando {filterIds.length} {filterIds.length === 1 ? "trabalho" : "trabalhos"} do aviso. <button type="button" className="b2p-link" onClick={() => setFilterIds(null)}>Mostrar todos</button></p> : null}
+    {me ? <OperationsTab view="jobs" resultsId={resultsId} onResultsChange={setResultsId} filterIds={filterIds} /> : <p className="b2p-empty">Selecione uma empresa.</p>}
   </div></div>;
 }

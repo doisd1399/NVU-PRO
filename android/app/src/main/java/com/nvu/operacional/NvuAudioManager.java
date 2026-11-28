@@ -78,7 +78,8 @@ public final class NvuAudioManager {
         errorReporter = reporter;
         synchronized (LEGACY_INSTANCES) { LEGACY_INSTANCES.put(this, Boolean.TRUE); }
         synchronized (lock) {
-            if (NvuVoicePlayback.isConfigured(appContext)) return;
+            // Modo PRO always plays its original packaged R.raw recordings.
+            // This is independent of the app-wide voice assistant v2 settings.
             preparePlayerLocked(VoiceKind.READY);
             preparePlayerLocked(VoiceKind.TRIP_COMPLETED);
             preparePlayerLocked(VoiceKind.PAUSE_ACTION);
@@ -118,21 +119,6 @@ public final class NvuAudioManager {
     private boolean enqueueOrPlay(VoiceKind kind, String eventId) {
         String safeEventId = eventId == null ? "" : eventId.trim();
         if (safeEventId.isEmpty()) return false;
-        if (NvuVoicePlayback.isConfigured(appContext)) {
-            synchronized (lock) { if (released) return false; if (wasAlreadyPlayedLocked(kind, safeEventId)) return true; }
-            String cue = kind == VoiceKind.TRIP_COMPLETED ? "event_trip_detected" : kind == VoiceKind.PAUSE_ACTION ? "event_pause_needed" : "event_pro_ready";
-            NvuVoicePlayback.get(appContext).enqueue(cue, kind.name() + ":" + safeEventId, voiceOwner, 3,
-                System.currentTimeMillis() + 20000L, new NvuVoicePlayback.Callback() {
-                    public void started() {
-                        String key = kind == VoiceKind.READY ? KEY_LAST_READY_EVENT_ID : kind == VoiceKind.TRIP_COMPLETED ? KEY_LAST_COMPLETED_EVENT_ID : kind == VoiceKind.PAUSE_ACTION ? KEY_LAST_PAUSE_EVENT_ID : KEY_LAST_GTO_START_EVENT_ID;
-                        prefs.edit().putString(key, safeEventId).apply();
-                    }
-                    public void finished(boolean played, boolean failed) { if (failed && errorReporter != null) errorReporter.onAudioError("Áudio do assistente indisponível."); }
-                });
-            return true;
-        }
-
-
         synchronized (lock) {
             if (released) return false;
             if (wasAlreadyPlayedLocked(kind, safeEventId)

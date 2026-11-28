@@ -5,7 +5,7 @@ import AssignJobAssetPicker from "../admin/AssignJobAssetPicker";
 import { partnershipService } from "../../services/partnershipService";
 import { resolveDriverPhoto } from "../../lib/resolveDriverPhoto";
 import { countFleetAssetUsage } from "../../lib/fleetUsage";
-import { formatDays, formatMoney, lastVehicleOf, partnershipErrorMessage, remainingText, shortName, type Partnership } from "../../lib/partnerships";
+import { formatDays, formatPixMoney, lastVehicleOf, partnershipErrorMessage, remainingText, shortName, type Partnership } from "../../lib/partnerships";
 import { BackLink, LogoContext } from "./shared";
 
 const OPEN_JOB = ["pending", "active", "delayed", "awaiting_completion"];
@@ -56,7 +56,7 @@ export function DesignateScreen({ p, me, users, members, membersReady, vehicles,
   return <>
     <BackLink label="Parcerias" onClick={onBack} />
     <section className="nvu-central-section b2p-sec"><div className="b2p-form">
-      <div className="b2p-note-box"><b>{p.operationName}</b> · para {shortName(p.contractorName)}<br />{p.totalTrips} viagens · {p.durationDays ? formatDays(p.durationDays) : "—"}{p.agreedAmountCents ? ` · ${formatMoney(p.agreedAmountCents, p.currency)}` : ""}
+      <div className="b2p-note-box"><b>{p.operationName}</b> · para {shortName(p.contractorName)}<br />{p.totalTrips} viagens · {p.durationDays ? formatDays(p.durationDays) : "—"}{p.agreedAmountCents ? ` · ${formatPixMoney(p.agreedAmountCents)}` : ""}
         {p.trailerRequirement ? <><br />Reboque (definido pela contratante): {p.trailerRequirement}</> : null}
         {p.deadlineMs ? <><br />Prazo final: faltam {remainingText(p.deadlineMs, Date.now()) || "—"}</> : null}{p.conditions ? <><br />Condições: {p.conditions}</> : null}</div>
 

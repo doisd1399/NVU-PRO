@@ -41,7 +41,6 @@ import {
   Mail,
   Phone,
   Gamepad2,
-  Car,
   Clock,
   Trash2,
   Loader2,
@@ -1145,28 +1144,6 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
                       <span className="text-gray-500 dark:text-nvu-muted text-xs font-normal">
                         viagens/semana
                       </span>
-                    </div>
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-semibold text-gray-500 dark:text-nvu-muted uppercase tracking-widest mb-1">
-                      Veículo Principal
-                    </p>
-                    <div className="flex items-center gap-1.5 text-[13px] font-medium text-gray-900 dark:text-nvu-text">
-                      <Car size={14} className="text-gray-400" />{" "}
-                      {selectedHistoryApp.primaryVehicle}
-                    </div>
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-semibold text-gray-500 dark:text-nvu-muted uppercase tracking-widest mb-1">
-                      Veículo Secundário
-                    </p>
-                    <div className="flex items-center gap-1.5 text-[13px] font-medium text-gray-900 dark:text-nvu-text">
-                      <Car size={14} className="text-gray-400 opacity-50" />{" "}
-                      {selectedHistoryApp.secondaryVehicle || (
-                        <span className="text-gray-400 font-normal italic">
-                          Nenhum
-                        </span>
-                      )}
                     </div>
                   </div>
                   <div className="sm:col-span-2 pt-2">

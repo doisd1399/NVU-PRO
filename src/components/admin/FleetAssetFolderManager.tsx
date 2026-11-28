@@ -161,17 +161,12 @@ export function FleetAssetFolderManager<T extends FolderAsset>({
       }
       if (folderId) {
         const previousAssets = assets.filter((asset) => asset.sequenceId === folderId);
-        for (const asset of previousAssets) {
-          if (!selectedAssetIds.includes(asset.id)) {
-            await onUpdateAsset(asset.id, { sequenceId: null, sequenceOrder: null });
-          }
-        }
-        for (let index = 0; index < selectedAssetIds.length; index += 1) {
-          await onUpdateAsset(selectedAssetIds[index], {
-            sequenceId: folderId,
-            sequenceOrder: index,
-          });
-        }
+        // Cada item é um documento independente: todos são gravados ao mesmo tempo (antes, um por vez).
+        await Promise.all([
+          ...previousAssets.filter((asset) => !selectedAssetIds.includes(asset.id))
+            .map((asset) => onUpdateAsset(asset.id, { sequenceId: null, sequenceOrder: null })),
+          ...selectedAssetIds.map((assetId, index) => onUpdateAsset(assetId, { sequenceId: folderId, sequenceOrder: index })),
+        ]);
       }
       resetFolderForm();
     } finally {

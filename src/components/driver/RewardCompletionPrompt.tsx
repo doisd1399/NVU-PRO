@@ -1,3 +1,4 @@
+import { useGameCurrency } from "../../hooks/useGameCurrency";
 import { createPortal } from "react-dom";
 import React, { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -18,6 +19,7 @@ const markSeen = (id: string) => { try { window.localStorage.setItem(KEY, JSON.s
  * fora do prazo, ele é avisado de que finalizou mas não recebe. Cada operação aparece uma vez.
  */
 export function RewardCompletionPrompt({ driverId }: { driverId: string | undefined }) {
+  const game = useGameCurrency(); // meta e ganhos das viagens: dinheiro do JOGO; o que se recebe por Pix segue em R$
   const { offers } = useDriverRewards(driverId), { pix, ready } = useDriverPayments(driverId);
   const [dismissed, setDismissed] = useState<string[]>([]), [busy, setBusy] = useState(false);
   const target: RewardOffer | undefined = useMemo(() => {
@@ -34,7 +36,7 @@ export function RewardCompletionPrompt({ driverId }: { driverId: string | undefi
       <h2 id="nvu-rcp-title">{target.goalMissed ? "Meta não atingida" : lost ? "Prazo encerrado" : "Operação concluída"}</h2>
       <p className="nvu-pss-partner">{target.contractName || target.name} · {target.companyName}</p>
       {target.goalMissed
-        ? <p className="nvu-pss-notice" role="alert">Você concluiu a operação, mas os ganhos das viagens ficaram abaixo da meta{target.goalCents ? ` de ${formatMoney(target.goalCents)}` : ""}. Sem a meta, você <b>não recebe</b> {target.lostCents ? `os ${formatMoney(target.lostCents)} ` : ""}pelo trabalho.</p>
+        ? <p className="nvu-pss-notice" role="alert">Você concluiu a operação, mas os ganhos das viagens ficaram abaixo da meta{target.goalCents ? ` de ${game.cents(target.goalCents)}` : ""}. Sem a meta, você <b>não recebe</b> {target.lostCents ? `os ${formatMoney(target.lostCents)} ` : ""}pelo trabalho.</p>
         : lost
         ? <p className="nvu-pss-notice" role="alert">Você finalizou fora do prazo. O trabalho foi concluído, mas você <b>não recebe</b> {target.lostCents ? `os ${formatMoney(target.lostCents)} ` : ""}pelo serviço, por romper o acordo.</p>
         : <>

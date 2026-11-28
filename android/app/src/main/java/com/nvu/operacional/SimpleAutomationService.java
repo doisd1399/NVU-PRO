@@ -2837,12 +2837,20 @@ public final class SimpleAutomationService extends Service {
         SimpleAutomationService current = instance;
         if (current == null) return;
         current.mainHandler.postDelayed(() -> {
-            if (!ProOverlayProbeService.isActive() && !android.provider.Settings.canDrawOverlays(current)) {
+            if (ProOverlayProbeService.isActive()) return;
+            // Read Android again now that the capture session is gone. A persistent permission
+            // keeps the bubble; a temporary one leaves nothing to draw with.
+            boolean persistentOverlay = ProModeController.onProjectionEnded(current);
+            if (!persistentOverlay) {
                 if (current.temporaryReceiptCapture && current.captureFrameRequested) {
                     current.failCapture("A captura foi interrompida pelo Android. Autorize a bolha novamente.");
                 }
                 current.removeOverlays();
                 current.prefs.edit().putBoolean("overlayPermission", false).apply();
+            } else if (!current.destroying && current.prefs.getBoolean("running", false)) {
+                // The bubble stays, but the next trip falls back to one Android consent at the
+                // finish. Say so instead of surprising the driver at that moment.
+                current.showStatusChip("Captura única encerrada. O Android pedirá autorização ao finalizar a viagem.", 5200L);
             }
         }, 250L);
     }

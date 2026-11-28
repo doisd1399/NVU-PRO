@@ -32,7 +32,6 @@ export function RankingPeriodModal({ preset, startDate, endDate, referenceDate, 
   const today = rankingPickerBusinessDate(referenceDate);
   const referenceYear = today.getFullYear();
   const firstYear = Math.min(referenceYear - 100, range.from?.getFullYear() ?? referenceYear);
-  const lastYear = Math.max(referenceYear + 10, range.to?.getFullYear() ?? referenceYear);
 
   useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null;
@@ -93,7 +92,8 @@ export function RankingPeriodModal({ preset, startDate, endDate, referenceDate, 
           <DayPicker className="nvu-period-calendar" mode="range" locale={ptBR} weekStartsOn={0}
             required resetOnSelect min={0} selected={range} onSelect={next => { setRange(next); setDraftPreset("custom"); }}
             month={month} onMonthChange={setMonth} captionLayout="dropdown" navLayout="after"
-            startMonth={new Date(firstYear, 0, 1)} endMonth={new Date(lastYear, 11, 1)}
+            startMonth={new Date(firstYear, 0, 1)} endMonth={new Date(today.getFullYear(), today.getMonth(), 1)}
+            disabled={{ after: today }}
             today={today}
             showOutsideDays
           />

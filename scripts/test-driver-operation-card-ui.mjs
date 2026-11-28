@@ -21,12 +21,12 @@ const bundle = await build({ stdin: { sourcefile: "card-qa.tsx", resolveDir: roo
 import React,{useState} from "react";import {createRoot} from "react-dom/client";
 import {DriverOperationCard} from "./src/components/driver/DriverOperationCard";
 window.__events=[];
-function App(){const [state,set]=useState({finish:false,busy:false,error:"",pending:false,src:${JSON.stringify(photo)}});window.__card=set;
+function App(){const [state,set]=useState({finish:false,busy:false,error:"",pending:false,missing:false,src:${JSON.stringify(photo)}});window.__card=set;
 return <main className="nvu-workspace-theme nvu-driver-workspace" style={{padding:14,background:"var(--driver-page)",minHeight:"100vh"}}>
 <header className="nvu-driver-page-heading" data-page="dashboard"><div><h1>Painel do motorista</h1><p>Acompanhe suas entregas e o prazo.</p></div></header>
 <div data-testid="column" style={{display:"flex",flexDirection:"column"}}>
 <DriverOperationCard
- photo={{src:state.src,busy:false,canEdit:true,error:state.error,pending:state.pending,inputRef:null,onFileSelected:()=>{},onPick:()=>window.__events.push("pick")}}
+ photo={{src:state.src,busy:false,canEdit:true,error:state.error,pending:state.pending,missing:state.missing,inputRef:null,onFileSelected:()=>{},onPick:()=>window.__events.push("pick")}}
  info={{id:"info-sheet",open:false,onOpen:()=>window.__events.push("info")}}
  finish={state.finish?{heading:"Entregas concluídas!",label:"Finalizar Operação",disabled:false,onFinish:()=>window.__events.push("finish")}:null}
  vehicle={{name:"Scania G",trailer:"Bitrem Graneleiro 4 eixos",operationName:"BLS - 150",onPaints:()=>window.__events.push("paints")}}
@@ -135,6 +135,16 @@ try {
   await page.evaluate(() => window.__card(s => ({ ...s, finish: false, error: "Falha ao salvar a foto.", pending: true, src: "" })));
   await page.getByRole("alert").waitFor();
   assert.equal(await page.getByRole("button", { name: "Adicionar foto do veículo" }).count(), 1, "empty photo state offers to add one");
+  assert.equal(await page.getByTestId("vehicle-photo-alert").count(), 0, "without a confirmed missing photo, the neutral placeholder stays (no false warning while it is still being checked)");
+  await page.evaluate(() => window.__card(s => ({ ...s, missing: true, error: "", pending: false })));
+  await page.getByTestId("vehicle-photo-alert").waitFor();
+  assert.match(await page.getByTestId("vehicle-photo-alert").innerText(), /Adicione a foto do veículo antes de começar/, "the photo region itself warns to add the photo before starting");
+  const alertBox = await page.getByTestId("vehicle-photo-alert").boundingBox(), photoBox = await page.locator(".nvu-driver-op-photo").boundingBox();
+  assert(alertBox && photoBox && alertBox.y >= photoBox.y - 1 && alertBox.y + alertBox.height <= photoBox.y + photoBox.height + 1, "the warning sits inside the photo region");
+  await page.evaluate(() => { window.__events.length = 0; });
+  await page.getByRole("button", { name: "Adicionar foto do veículo" }).click();
+  assert.deepEqual(await page.evaluate(() => window.__events), ["pick"], "tapping the warning opens the photo picker");
+  await page.evaluate(() => window.__card(s => ({ ...s, missing: false, src: "" })));
   await page.evaluate(() => window.__card(s => ({ ...s, busy: true })));
   await page.getByRole("button", { name: "Preparando…" }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Preparando…" }).evaluate(button => getComputedStyle(button, "::after").animationName), "none", "busy stops the reflection");

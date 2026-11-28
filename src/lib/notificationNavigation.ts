@@ -11,11 +11,17 @@ export function corporateNotificationTab(record: Record<string, any>): "hr" | "d
   return undefined;
 }
 
+/** Aviso de mensagem do chat: abre a conversa (empresário ou motorista). */
+export function chatNotificationPath(record: Record<string, any>, role: "admin" | "driver"): string | null {
+  const type = record.type || record.tipo, threadId = record.metadata?.threadId;
+  return type === "CHAT_MESSAGE" && typeof threadId === "string" && /^[A-Za-z0-9_-]{1,400}$/.test(threadId) ? `/${role}/chat/${threadId}` : null;
+}
+
 export function notificationDestination(record: Record<string, any>, userId: string) {
   if (!userId || !record || record.userId !== userId) return null;
   const role = inferNotificationTargetProfile(record) === "corporate" ? "admin" : "driver";
   const type = record.type || record.tipo;
-  const path = role === "admin" ? "/admin/fleet" : type === "NEW_OPERATION" ? "/driver" : "/driver/profile";
-  const activeTab = corporateNotificationTab(record);
+  const path = chatNotificationPath(record, role) ?? (role === "admin" ? (String(type).startsWith("PARTNERSHIP_") ? "/admin/parcerias" : "/admin/fleet") : type === "NEW_OPERATION" || type === "JOB_NUDGE" ? "/driver" : type === "VEHICLE_PHOTO_REQUIRED" ? "/driver/profile?current=1" : "/driver/profile");
+  const activeTab = chatNotificationPath(record, role) ? undefined : corporateNotificationTab(record);
   return { role, companyId: typeof record.companyId === "string" ? record.companyId : "", path, activeTab } as const;
 }

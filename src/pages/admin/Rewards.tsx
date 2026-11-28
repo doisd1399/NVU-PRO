@@ -4,6 +4,7 @@ import { ChevronRight, ClipboardList, KeyRound, Pencil, Send, Trophy } from "luc
 import { useOperationalStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
 import { useCompanyPayments, useCompanyRewards } from "../../hooks/useRewards";
+import { useGameCurrency } from "../../hooks/useGameCurrency";
 import { rewardService } from "../../services/rewardService";
 import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
 import { centsToMasked, formatMoney, maskMoney, parseMoneyToCents } from "../../lib/partnerships";
@@ -123,6 +124,7 @@ type ContractChoice = { id: string; name: string; deadlineDays?: number; totalDe
  * motoristas e nome. As viagens e o prazo vêm da operação.
  */
 function NewCampaign({ me, drivers, ready, contracts, sequences, trailers, vehicles, jobs, members, membersReady, busy, onBack, onSend }: { me: string; drivers: DriverChoice[]; contracts: ContractChoice[]; sequences: any[]; trailers: any[]; vehicles: any[]; jobs: any[]; members: any[]; membersReady: boolean; ready: boolean; busy: boolean; onBack: () => void; onSend: (payload: Parameters<typeof rewardService.create>[0]) => Promise<void> }) {
+  const game = useGameCurrency(); // meta e ganhos da operação são dinheiro do JOGO (ETS2 €, ATS US$); valor por viagem e pagamentos são Pix (R$)
   const [contractId, setContractId] = useState(""), [pickerOpen, setPickerOpen] = useState(false), [vehicleId, setVehicleId] = useState(""), [vehiclePickerOpen, setVehiclePickerOpen] = useState(false), [perTrip, setPerTrip] = useState(""), [goalText, setGoalText] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [name, setName] = useState(""), [error, setError] = useState("");
@@ -165,12 +167,12 @@ function NewCampaign({ me, drivers, ready, contracts, sequences, trailers, vehic
         {!vehicles.length ? <span className="b2p-note-box" data-tone="warn" role="note">Nenhum veículo na frota. Cadastre um em Frota.</span> : null}
       </Field>
       <Field label="3. Valor por viagem" hint="Sugerimos pagamentos em centavos."><div className="b2p-input"><span className="b2p-pre">R$</span><input inputMode="numeric" value={perTrip} onChange={event => setPerTrip(maskMoney(event.target.value))} /></div></Field>
-      <Field label="4. Meta de ganhos" hint="Total de ganhos por operação. Quem concluir abaixo da meta não recebe pelo trabalho."><div className="b2p-input"><span className="b2p-pre">R$</span><input inputMode="numeric" value={goalText} onChange={event => setGoalText(maskMoney(event.target.value))} /></div></Field>
+      <Field label="4. Meta de ganhos" hint="Total de ganhos por operação. Quem concluir abaixo da meta não recebe pelo trabalho."><div className="b2p-input"><span className="b2p-pre">{game.symbol}</span><input inputMode="numeric" value={goalText} onChange={event => setGoalText(maskMoney(event.target.value))} /></div></Field>
       <DriverMultiSelect drivers={drivers} selected={picked} onChange={setPicked} disabled={busy} ready={ready} />
       <Field label="5. Nome da campanha"><div className="b2p-input"><input value={name} maxLength={60} placeholder={suggestion || "Ex.: Semana de Ouro"} onChange={event => setName(event.target.value)} /></div></Field>
       <div className="b2p-settle" aria-label="Resumo">
         <Row label="Total de viagens" value={totalTrips} />
-        <Row label="Estimativa da meta" value={goalCents ? formatMoney(goalTotal) : "—"} />
+        <Row label="Estimativa da meta" value={goalCents ? game.cents(goalTotal) : "—"} />
         <Row label="Total a pagar" value={formatMoney(payroll)} strong />
       </div>
       {error ? <p className="b2p-alert" role="alert">{error}</p> : null}
@@ -182,6 +184,7 @@ function NewCampaign({ me, drivers, ready, contracts, sequences, trailers, vehic
 }
 
 function CampaignDetail({ campaign, offers, now, busy, onBack, onEdit, onHide, onCancel }: { campaign: RewardCampaign; offers: RewardOffer[]; now: number; busy: boolean; onBack: () => void; onEdit: () => void; onHide: () => void; onCancel: () => void }) {
+  const game = useGameCurrency(); // meta e ganhos da operação são dinheiro do JOGO (ETS2 €, ATS US$); valor por viagem e pagamentos são Pix (R$)
   const state = campaignState(campaign, now), open = campaign.status === "active" && now <= campaign.endMs && !campaign.capped;
   return <>
     <BackLink label="Carteira" onClick={onBack} />
@@ -191,7 +194,7 @@ function CampaignDetail({ campaign, offers, now, busy, onBack, onEdit, onHide, o
       <Bar pct={campaign.budgetCents ? campaign.accruedCents / campaign.budgetCents * 100 : 0} warn={campaign.capped} />
       <div className="b2p-settle">
         {campaign.contractName && campaign.contractName !== campaign.name ? <Row label="Operação" value={campaign.contractName} /> : null}{campaign.vehicleName ? <Row label="Veículo" value={campaign.vehicleName} /> : null}<Row label="Prazo" value={termText(campaign)} /><Row label="Valor por viagem" value={formatMoney(campaign.perTripCents)} />
-        {campaign.maxTripsPerDriver ? <><Row label="Viagens da operação" value={campaign.maxTripsPerDriver} />{goalOf(campaign) ? <Row label="Meta da operação" value={formatMoney(goalOf(campaign))} /> : null}</> : null}
+        {campaign.maxTripsPerDriver ? <><Row label="Viagens da operação" value={campaign.maxTripsPerDriver} />{goalOf(campaign) ? <Row label="Meta da operação" value={game.cents(goalOf(campaign))} /> : null}</> : null}
         {campaign.bonusCents ? <Row label="Bônus da meta" value={`${formatMoney(campaign.bonusCents)} em ${campaign.bonusGoalTrips} viagens`} /> : null}
         <Row label="Aceitaram" value={`${campaign.acceptedCount} de ${campaign.driversCount}`} />
       </div>
@@ -200,7 +203,7 @@ function CampaignDetail({ campaign, offers, now, busy, onBack, onEdit, onHide, o
     <Section title="Motoristas" count={offers.length}>
       {offers.length ? [...offers].sort((a, b) => b.totalCents - a.totalCents || a.driverName.localeCompare(b.driverName)).map((offer, index) => <div className="b2p-wrow" key={offer.id} style={index ? undefined : { borderTop: 0 }}>
         <DriverAvatar id={offer.driverId} name={offer.driverName} />
-        <div><b>{offer.driverName}</b><small>{offer.status === "accepted" ? `${offer.trips}${campaign.maxTripsPerDriver ? ` de ${campaign.maxTripsPerDriver}` : ""} ${(campaign.maxTripsPerDriver || offer.trips) === 1 ? "viagem" : "viagens"}${goalOf(campaign) ? ` · operação ${formatMoney(offer.simCents)} de ${formatMoney(goalOf(campaign))}${offer.simCents >= goalOf(campaign) ? " ✓" : ""}` : ""}` : offerLabel(offer)}</small></div>
+        <div><b>{offer.driverName}</b><small>{offer.status === "accepted" ? `${offer.trips}${campaign.maxTripsPerDriver ? ` de ${campaign.maxTripsPerDriver}` : ""} ${(campaign.maxTripsPerDriver || offer.trips) === 1 ? "viagem" : "viagens"}${goalOf(campaign) ? ` · operação ${game.cents(offer.simCents)} de ${game.cents(goalOf(campaign))}${offer.simCents >= goalOf(campaign) ? " ✓" : ""}` : ""}` : offerLabel(offer)}</small></div>
         <span className="b2p-amt"><strong data-k="x" style={offer.expired || offer.goalMissed ? { textDecoration: "line-through", opacity: 0.7 } : undefined}>{offer.status === "accepted" ? formatMoney(offer.expired || offer.goalMissed ? offer.lostCents : offer.totalCents) : "—"}</strong><span className="b2p-pill" data-tone={offer.expired || offer.goalMissed ? "late" : offerCompleted(offer) && offer.status === "accepted" ? "good" : OFFER_TONE[offer.status]} style={{ padding: "1px 9px", fontSize: 11 }}><i aria-hidden="true" />{offer.goalMissed ? "Meta não atingida" : offer.expired ? "Prazo perdido" : offerCompleted(offer) && offer.status === "accepted" ? "Concluiu" : offerLabel(offer)}</span></span></div>)
         : <p className="b2p-empty">Carregando motoristas…</p>}
     </Section>
@@ -211,6 +214,7 @@ function CampaignDetail({ campaign, offers, now, busy, onBack, onEdit, onHide, o
 
 /** Edita nome, valor por viagem e meta de uma campanha em andamento. Cada motorista é avisado do que mudou. */
 function EditCampaign({ campaign, busy, onBack, onSave }: { campaign: RewardCampaign; busy: boolean; onBack: () => void; onSave: (patch: { name?: string; perTripCents?: number; goalCents?: number }) => Promise<void> }) {
+  const game = useGameCurrency(); // meta e ganhos da operação são dinheiro do JOGO (ETS2 €, ATS US$); valor por viagem e pagamentos são Pix (R$)
   const [name, setName] = useState(campaign.name), [perTrip, setPerTrip] = useState(centsToMasked(campaign.perTripCents)), [goal, setGoal] = useState(centsToMasked(campaign.goalCents)), [error, setError] = useState("");
   const perTripCents = parseMoneyToCents(perTrip) || 0, goalCents = parseMoneyToCents(goal) || 0, trimmed = name.trim().replace(/\s+/g, " ");
   const patch = { ...(trimmed !== campaign.name ? { name: trimmed } : {}), ...(perTripCents !== campaign.perTripCents ? { perTripCents } : {}), ...(goalCents !== campaign.goalCents ? { goalCents } : {}) };
@@ -225,7 +229,7 @@ function EditCampaign({ campaign, busy, onBack, onSave }: { campaign: RewardCamp
     <section className="nvu-central-section b2p-sec"><div className="b2p-form b2p-compact">
       <Field label="Nome da campanha"><div className="b2p-input"><input value={name} maxLength={60} onChange={event => setName(event.target.value)} /></div></Field>
       <Field label="Valor por viagem"><div className="b2p-input"><span className="b2p-pre">R$</span><input inputMode="numeric" value={perTrip} onChange={event => setPerTrip(maskMoney(event.target.value))} /></div></Field>
-      <Field label="Meta de ganhos" hint="Quem concluir abaixo da meta não recebe pelo trabalho."><div className="b2p-input"><span className="b2p-pre">R$</span><input inputMode="numeric" value={goal} onChange={event => setGoal(maskMoney(event.target.value))} /></div></Field>
+      <Field label="Meta de ganhos" hint="Quem concluir abaixo da meta não recebe pelo trabalho."><div className="b2p-input"><span className="b2p-pre">{game.symbol}</span><input inputMode="numeric" value={goal} onChange={event => setGoal(maskMoney(event.target.value))} /></div></Field>
       <p className="b2p-hint">Vale para todos os motoristas, inclusive as viagens já feitas. O valor por viagem não muda depois que há pagamento na folha.</p>
       {error ? <p className="b2p-alert" role="alert">{error}</p> : null}
       <div className="b2p-actions"><button type="button" className="b2p-btn" data-v="primary" disabled={busy} onClick={() => void save()}>{busy ? "Salvando…" : "Salvar e avisar motoristas"}</button></div>

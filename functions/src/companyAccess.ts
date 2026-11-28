@@ -1,3 +1,4 @@
+import { nameSearchKeys } from "./chatPolicy";
 import * as admin from "./firebaseAdmin";
 import * as functions from "firebase-functions/v1";
 import { hasSeniorClaim } from "./authorization";
@@ -113,6 +114,7 @@ export const PUBLIC_COMPANY_FIELDS = ["companyName", "fleetName", "name", "nome"
   "rankingEnabled", "excludeFromRanking", "currency", "moeda"] as const;
 export function publicCompanyData(data: Data) {
   const projected: Data = Object.fromEntries(PUBLIC_COMPANY_FIELDS.filter(key => data[key] !== undefined).map(key => [key, data[key]]));
+  projected.searchKeys = nameSearchKeys(data.companyName || data.name || data.fleetName);
   if (data.profileDescription !== undefined) projected.profileDescription = typeof data.profileDescription === "string"
     ? Array.from(data.profileDescription.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim()).slice(0, 160).join("").trim() : "";
   if (typeof projected.profileDescriptionRevision !== "string") delete projected.profileDescriptionRevision;

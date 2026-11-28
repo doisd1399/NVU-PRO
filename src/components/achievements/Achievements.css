@@ -1,0 +1,38 @@
+/* Conquistas (motorista e empresa): claro/escuro, identidade NVU. */
+.nvu-ach{--ach-teal:#0e7280;--ach-soft:rgba(14,114,128,.09);--ach-line:#dbe6e8;--ach-card:#fff;--ach-muted:rgba(23,43,50,.62);--ach-ok:#157347;display:grid;gap:16px;color:inherit}
+.dark .nvu-ach{--ach-teal:#7fdde6;--ach-soft:rgba(127,221,230,.09);--ach-line:#27404a;--ach-card:#0d1a21;--ach-muted:rgba(244,250,251,.62);--ach-ok:#5fd39a}
+.nvu-ach-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.nvu-ach-tiles>div{display:grid;gap:2px;justify-items:center;padding:12px 6px;border:1px solid var(--ach-line);border-radius:14px;background:var(--ach-card)}
+.nvu-ach-tiles b{font-size:22px;line-height:1.1;font-weight:800}.nvu-ach-tiles b small{font-size:12px;font-weight:600;color:var(--ach-muted)}.nvu-ach-tiles span{font-size:11px;color:var(--ach-muted)}
+.nvu-ach-h{margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ach-muted)}
+.nvu-ach-goals{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.nvu-ach-goals li{display:grid;gap:6px;padding:12px 13px;border:1px solid var(--ach-line);border-radius:14px;background:var(--ach-card)}
+.nvu-ach-goals li[data-hit="true"]{border-color:var(--ach-ok)}
+.nvu-ach-goal-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}.nvu-ach-goal-top span{font-size:12px;color:var(--ach-muted)}
+.nvu-ach-goals small{font-size:11.5px;color:var(--ach-muted)}
+.nvu-ach-hit{display:inline-flex;align-items:center;gap:4px;font-weight:700;color:var(--ach-ok)!important}
+.nvu-ach-bar{height:8px;border-radius:99px;background:var(--ach-soft);overflow:hidden}.nvu-ach-bar i{display:block;height:100%;border-radius:99px;background:var(--ach-teal);transition:width .3s ease}
+.nvu-ach-goals li[data-hit="true"] .nvu-ach-bar i{background:var(--ach-ok)}
+.nvu-ach-note,.nvu-ach-empty{margin:8px 0 0;font-size:11.5px;line-height:1.45;color:var(--ach-muted)}.nvu-ach-empty{margin:0;padding:12px;text-align:center;font-size:13px}
+.nvu-ach-recent{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.nvu-ach-recent li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--ach-line);border-radius:12px;background:var(--ach-card)}
+.nvu-ach-recent span{display:grid;min-width:0}.nvu-ach-recent strong{font-size:13px}.nvu-ach-recent small,.nvu-ach-recent time{font-size:11px;color:var(--ach-muted)}
+.nvu-ach-grid{display:grid;grid-template-columns:1fr;gap:8px;margin:0;padding:0;list-style:none}
+@media (min-width:560px){.nvu-ach-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.nvu-ach-card{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;padding:12px;border:1px solid var(--ach-line);border-radius:14px;background:var(--ach-card)}
+.nvu-ach-card[data-unlocked="false"]{opacity:.78}
+.nvu-ach-card-body{display:grid;gap:5px;min-width:0}.nvu-ach-card-body strong{font-size:14px}.nvu-ach-card-body small,.nvu-ach-card-body time{font-size:11.5px;color:var(--ach-muted)}
+.nvu-ach-card-body p{margin:0;font-size:12px;line-height:1.4}
+/* Medalha: cor por nível */
+.nvu-ach-medal{display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:50%;color:#fff;background:#8793a0;box-shadow:inset 0 -3px 6px rgba(0,0,0,.18)}
+.nvu-ach-medal[data-tier="0"]{background:var(--ach-soft);color:var(--ach-muted);box-shadow:none;border:1px dashed var(--ach-line)}
+.nvu-ach-medal[data-tier="1"]{background:linear-gradient(145deg,#d49a6a,#a8683b)}.nvu-ach-medal[data-tier="2"]{background:linear-gradient(145deg,#c9d2da,#8d9aa7)}
+.nvu-ach-medal[data-tier="3"]{background:linear-gradient(145deg,#f3c94a,#c4891b)}.nvu-ach-medal[data-tier="4"]{background:linear-gradient(145deg,#7fd0e0,#3a93a8)}
+.nvu-ach-medal[data-tier="5"]{background:linear-gradient(145deg,#79a4ff,#3f6fd8)}.nvu-ach-medal[data-tier="6"]{background:linear-gradient(145deg,#a98bff,#6b3fd8)}
+.nvu-ach-medal[data-tier="7"]{background:linear-gradient(145deg,#ff7a95,#d81f4a)}.nvu-ach-medal[data-tier="8"]{background:linear-gradient(145deg,#4a5565,#10151c)}
+/* Bloco compacto do perfil */
+.nvu-ach-compact{gap:10px;padding:14px;border:1px solid var(--ach-line);border-radius:16px;background:var(--ach-card)}
+.nvu-ach-compact>header{display:flex;align-items:center;gap:8px}.nvu-ach-compact>header h3{margin:0;flex:1;font-size:15px;font-weight:800}.nvu-ach-compact>header span{font-size:12px;color:var(--ach-muted)}
+.nvu-ach-medals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 6px;margin:0;padding:0;list-style:none}
+.nvu-ach-medals li{display:grid;justify-items:center;gap:4px;text-align:center}.nvu-ach-medals small{font-size:10.5px;line-height:1.2;color:var(--ach-muted)}
+.nvu-ach-more{min-height:44px;border:1px solid var(--ach-soft);border-radius:12px;background:var(--ach-soft);color:var(--ach-teal);font:inherit;font-size:13px;font-weight:700}

@@ -44,9 +44,8 @@ const RankingGamerRow = memo(function RankingGamerRow({ item, rank, critical, vi
       <button type="button" data-testid={`ranking-row-${rank}`} data-participant-id={item.id}
         className={`nvu-gamer-row${rank === 1 ? " nvu-gamer-leader" : ""}${showPhoto ? " nvu-gamer-row-with-photo" : ""}`}
         style={rank > 3 ? { contentVisibility: "auto", containIntrinsicSize: "80px" } : undefined}
-        aria-label={`${rank}º lugar: ${fullName}, ${money}, ${item.trips} viagens${assetType === "company" ? "." : ". Ver perfil."}`}
-        disabled={assetType === "company"}
-        onClick={() => { if (assetType !== "company") onOpen(item, rank); }}>
+        aria-label={`${rank}º lugar: ${fullName}, ${money}, ${item.trips} viagens. Ver perfil.`}
+        onClick={() => onOpen(item, rank)}>
         <span className="nvu-gamer-row-person">
           <span className="nvu-gamer-row-position" aria-hidden="true">{String(rank).padStart(2, "0")}</span>
           {showPhoto && <StableImage src={item.logo} persistentViewerId={viewerId} persistentAssetId={`${assetType}:${item.id}`} alt="" loading={critical ? "eager" : "lazy"} decoding="async" fetchPriority={critical ? "high" : "low"} preload={critical} hideFallbackWhenCached hideFallbackWhileLoading wrapperClassName="nvu-gamer-row-photo" className={assetType === "company" ? "object-cover nvu-company-asset" : "object-cover"} fallback={<span>{name.slice(0,2).toUpperCase()}</span>} />}

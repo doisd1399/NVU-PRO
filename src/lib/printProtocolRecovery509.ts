@@ -7,7 +7,19 @@ export function isEligiblePrintProtocolReplay(trip: Record<string, unknown>, las
   const knownContractRejection = /GTO_RECEIPT_AMOUNT_OR_BONUS_INVALID/.test(error) ||
     /Campo não permitido:\s*gtoReceiptEvidence\b/i.test(error) ||
     /Field not allowed:\s*gtoReceiptEvidence\b/i.test(error);
-  if (!knownContractRejection || !/(?:^|:)\s*(?:functions\/)?invalid-argument\b/i.test(error)) return false;
+  const invalidArgument = /(?:^|:)\s*(?:functions\/)?invalid-argument\b/i.test(error);
+  // Rota circular (origem = destino, ex.: ônibus de turismo) recusada por servidor anterior à correção: o mesmo registro pode ser reenviado.
+  const circularRouteRejection = invalidArgument && /Rota inválida/i.test(error) &&
+    String(trip.origem || trip.origin || "").trim() !== "" &&
+    String(trip.origem || trip.origin || "").trim().toLowerCase() ===
+      String(trip.destino || trip.destination || "").trim().toLowerCase();
+  if (circularRouteRejection) {
+    const centsRoute = Number(trip.valorCents);
+    return Number.isSafeInteger(centsRoute) && centsRoute > 0 && centsRoute <= 1_000_000_000 &&
+      Math.round(Number(trip.valor) * 100) === centsRoute &&
+      Boolean(String(trip.imageHash || "")) && Boolean(String(trip.offlineReceiptKey || ""));
+  }
+  if (!knownContractRejection || !invalidArgument) return false;
   if (trip.gtoEntryMode !== "print" || trip.gtoReceiptAnalyzed !== true ||
       trip.gtoRewardedAdDetected === true || !String(trip.imageHash || "") ||
       !String(trip.offlineReceiptKey || "")) return false;
@@ -25,6 +37,8 @@ export function pendingTripFailureExplanation(lastError: string | undefined): st
     return "Incompatibilidade entre o contrato Print do aplicativo e o endpoint publicado. É necessário conferir a versão do servidor antes de reenviar.";
   if (/GTO_RECEIPT_AMOUNT_OR_BONUS_INVALID|GTO_RECEIPT_ANALYSIS_REQUIRED/.test(error))
     return "O servidor não aceitou a evidência de valor do comprovante. Compare a política e a revisão do endpoint antes de tentar novamente.";
+  if (/Rota inválida/i.test(error))
+    return "Versão antiga do servidor recusou a rota por origem e destino iguais (viagem de turismo que sai e volta ao mesmo lugar). O comprovante original continua preservado e pode ser reenviado.";
   if (/CANONICAL_TRIP_ATTEMPT_CONFLICT|CANONICAL_TRIP_CONFLICT|ACK_EVIDENCE_CONFLICT/i.test(error))
     return "Conflito de identidade ou dados da tentativa. Não gere outra viagem; confira o registro existente no servidor.";
   if (/permission-denied|unauthenticated|storage\/unauthorized/i.test(error))

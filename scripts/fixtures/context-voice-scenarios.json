@@ -1,0 +1,1397 @@
+{
+  "schemaVersion": 1,
+  "scope": "Teste do seletor de referência com dados fictícios; não é QA do app NVU",
+  "cases": [
+    {
+      "name": "Metade da meta com maior parte do prazo disponível",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "active",
+          "progressPercent": 50,
+          "elapsedPercent": 20
+        }
+      ],
+      "expected": "ctx_driver_half_time_available"
+    },
+    {
+      "name": "Mesmo progresso com prazo crítico",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "active",
+          "progressPercent": 50,
+          "elapsedPercent": 95
+        }
+      ],
+      "expected": "ctx_driver_deadline_critical"
+    },
+    {
+      "name": "Pouco progresso na fase final do prazo",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "active",
+          "progressPercent": 30,
+          "elapsedPercent": 80
+        }
+      ],
+      "expected": "ctx_driver_underhalf_final_deadline"
+    },
+    {
+      "name": "Mais de noventa por cento com prazo curto",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "active",
+          "progressPercent": 95,
+          "elapsedPercent": 80
+        }
+      ],
+      "expected": "ctx_driver_nearfinish_short_deadline"
+    },
+    {
+      "name": "Sem registros novos e prazo curto",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "active",
+          "progressPercent": 60,
+          "elapsedPercent": 80,
+          "stalledVerified": true
+        }
+      ],
+      "expected": "ctx_driver_stalled_short_deadline"
+    },
+    {
+      "name": "Retomada confirmada com prazo curto",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "active",
+          "progressPercent": 60,
+          "elapsedPercent": 80,
+          "resumedAfterReminder": true
+        }
+      ],
+      "expected": "ctx_driver_resumed_short_deadline"
+    },
+    {
+      "name": "Trabalho vencido supera marco positivo",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "active",
+          "progressPercent": 95,
+          "elapsedPercent": 101
+        }
+      ],
+      "expected": "ctx_driver_deadline_passed"
+    },
+    {
+      "name": "Meta atingida aguardando finalização",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "awaiting_completion",
+          "progressPercent": 100,
+          "elapsedPercent": 95
+        }
+      ],
+      "expected": "ctx_driver_ready_to_finish"
+    },
+    {
+      "name": "Meta atingida sem autorização para finalizar",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "active",
+          "progressPercent": 100,
+          "elapsedPercent": 20,
+          "canFinalize": false
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "Conclusão no prazo com pagamento do mesmo trabalho pendente",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "completed",
+          "progressPercent": 50,
+          "elapsedPercent": 20,
+          "completedOnTime": true,
+          "payment": {
+            "workId": "work-demo",
+            "state": "pending"
+          }
+        }
+      ],
+      "expected": "ctx_driver_result_ontime_payment_pending"
+    },
+    {
+      "name": "Pagamento de outro trabalho não contamina resultado",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "completed",
+          "progressPercent": 50,
+          "elapsedPercent": 20,
+          "completedOnTime": true,
+          "payment": {
+            "workId": "outro-trabalho",
+            "state": "pending"
+          }
+        }
+      ],
+      "expected": "ctx_driver_completed_ontime"
+    },
+    {
+      "name": "Conclusão após prazo com pagamento pendente",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "completed",
+          "progressPercent": 50,
+          "elapsedPercent": 20,
+          "completedOnTime": false,
+          "payment": {
+            "workId": "work-demo",
+            "state": "pending"
+          }
+        }
+      ],
+      "expected": "ctx_driver_result_late_payment_pending"
+    },
+    {
+      "name": "Pagamento apenas registrado como pago",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "completed",
+          "progressPercent": 50,
+          "elapsedPercent": 20,
+          "completedOnTime": true,
+          "payment": {
+            "workId": "work-demo",
+            "state": "recorded_paid"
+          }
+        }
+      ],
+      "expected": "ctx_driver_result_ontime_payment_recorded"
+    },
+    {
+      "name": "Conclusão e subida confirmada sem atribuir causa",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "completed",
+          "progressPercent": 50,
+          "elapsedPercent": 20,
+          "completedOnTime": true,
+          "rankUpVerified": true
+        }
+      ],
+      "expected": "ctx_driver_result_ontime_rank_up"
+    },
+    {
+      "name": "Conclusão sem referência oficial de prazo",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "completed",
+          "progressPercent": 50,
+          "elapsedPercent": 20
+        }
+      ],
+      "expected": "ctx_driver_completed_no_deadline"
+    },
+    {
+      "name": "Fonte incompleta não significa zero",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": false,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "active",
+          "progressPercent": 0,
+          "elapsedPercent": 20
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "Fila offline evita alerta de inatividade",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 2,
+          "workId": "work-demo",
+          "status": "active",
+          "progressPercent": 50,
+          "elapsedPercent": 20,
+          "stalledVerified": true
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "Sincronização pendente impede conclusão narrada",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": false,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "completed",
+          "progressPercent": 50,
+          "elapsedPercent": 20,
+          "completedOnTime": true
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "Contexto de conta inválido descarta fala",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": false,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "active",
+          "progressPercent": 50,
+          "elapsedPercent": 20
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "Progresso ausente não vira zero",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "active",
+          "progressPercent": null,
+          "elapsedPercent": 20
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "Prazo ausente mantém resumo de progresso",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "active",
+          "progressPercent": 50,
+          "elapsedPercent": null
+        }
+      ],
+      "expected": "ctx_driver_current_middle"
+    },
+    {
+      "name": "Marco exato de um quarto",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "active",
+          "progressPercent": 25,
+          "elapsedPercent": 10
+        }
+      ],
+      "expected": "ctx_driver_current_quarter"
+    },
+    {
+      "name": "Marco exato de três quartos",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "active",
+          "progressPercent": 75,
+          "elapsedPercent": 50
+        }
+      ],
+      "expected": "ctx_driver_current_advanced"
+    },
+    {
+      "name": "Progresso zero confirmado",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "active",
+          "progressPercent": 0,
+          "elapsedPercent": 10
+        }
+      ],
+      "expected": "ctx_driver_current_zero"
+    },
+    {
+      "name": "Cancelamento confirmado",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "canceled",
+          "progressPercent": 50,
+          "elapsedPercent": 20
+        }
+      ],
+      "expected": "ctx_driver_cancelled"
+    },
+    {
+      "name": "Trabalho sem identificador não admite resultado associado",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "",
+          "status": "completed",
+          "progressPercent": 50,
+          "elapsedPercent": 20,
+          "completedOnTime": true
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "Primeira observação não inventa subida",
+      "fn": "ranking",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 5,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        null,
+        "event"
+      ],
+      "expected": null
+    },
+    {
+      "name": "Consulta informa posição cinco",
+      "fn": "ranking",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 5,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        null,
+        "summary"
+      ],
+      "expected": "ctx_rank_position_005"
+    },
+    {
+      "name": "Consulta informa posição cem",
+      "fn": "ranking",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 100,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        null,
+        "summary"
+      ],
+      "expected": "ctx_rank_position_100"
+    },
+    {
+      "name": "Posição além do banco tem alternativa verdadeira",
+      "fn": "ranking",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 101,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        null,
+        "summary"
+      ],
+      "expected": "ctx_rank_current_uncovered"
+    },
+    {
+      "name": "Entrada no Top 10",
+      "fn": "ranking",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 8,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 12,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        "event"
+      ],
+      "expected": "ctx_rank_up_top10"
+    },
+    {
+      "name": "Entrada no pódio",
+      "fn": "ranking",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 3,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 8,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        "event"
+      ],
+      "expected": "ctx_rank_up_podium"
+    },
+    {
+      "name": "Entrada na liderança",
+      "fn": "ranking",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 1,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 3,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        "event"
+      ],
+      "expected": "ctx_rank_leader"
+    },
+    {
+      "name": "Saída da liderança",
+      "fn": "ranking",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 2,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 1,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        "event"
+      ],
+      "expected": "ctx_rank_lost_lead"
+    },
+    {
+      "name": "Subida comum",
+      "fn": "ranking",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 8,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 9,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        "event"
+      ],
+      "expected": "ctx_rank_up"
+    },
+    {
+      "name": "Queda comum",
+      "fn": "ranking",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 9,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 8,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        "event"
+      ],
+      "expected": "ctx_rank_down"
+    },
+    {
+      "name": "Empate ou mesma posição não gera mudança",
+      "fn": "ranking",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 8,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 8,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        "event"
+      ],
+      "expected": null
+    },
+    {
+      "name": "Virada de semana não é queda",
+      "fn": "ranking",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 30,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 1,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W46"
+        },
+        "event"
+      ],
+      "expected": null
+    },
+    {
+      "name": "Troca de simulador não gera movimento",
+      "fn": "ranking",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 30,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 1,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ets2",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        "event"
+      ],
+      "expected": null
+    },
+    {
+      "name": "Troca de empresa não gera movimento",
+      "fn": "ranking",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 30,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 1,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "outra",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        "event"
+      ],
+      "expected": null
+    },
+    {
+      "name": "Ranking parcial não gera aviso",
+      "fn": "ranking",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": false,
+          "ranked": true,
+          "position": 8,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 12,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        "event"
+      ],
+      "expected": null
+    },
+    {
+      "name": "Entrada exige ausência anterior comprovada",
+      "fn": "ranking",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": true,
+          "position": 25,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "rankFinal": true,
+          "ranked": false,
+          "position": null,
+          "accountId": "account-demo",
+          "subjectId": "driver-demo",
+          "role": "driver",
+          "companyId": "company-demo",
+          "simulatorKey": "ats",
+          "rankingType": "driver-weekly",
+          "periodId": "2026-W47"
+        },
+        "event"
+      ],
+      "expected": "ctx_rank_joined"
+    },
+    {
+      "name": "Trabalho vencido tem prioridade sobre resultado positivo",
+      "fn": "business",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "overdueWorkIds": [
+            "a"
+          ],
+          "activeWorkCount": 3,
+          "finalPhaseWorkCount": 2
+        }
+      ],
+      "expected": "ctx_admin_work_overdue"
+    },
+    {
+      "name": "Pouco avanço e prazo curto",
+      "fn": "business",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "shortLowProgressWorkIds": [
+            "a"
+          ]
+        }
+      ],
+      "expected": "ctx_admin_short_low_progress"
+    },
+    {
+      "name": "Aguardando finalização não é concluído",
+      "fn": "business",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "readyToFinishWorkIds": [
+            "a"
+          ]
+        }
+      ],
+      "expected": "ctx_admin_ready_to_finish"
+    },
+    {
+      "name": "Recusa e ausência de designação combinadas",
+      "fn": "business",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "declinedWorkIds": [
+            "a"
+          ],
+          "unassignedDriverIds": [
+            "b"
+          ]
+        }
+      ],
+      "expected": "ctx_admin_declined_unassigned"
+    },
+    {
+      "name": "Mudanças desde última consulta exatamente conhecidas",
+      "fn": "business",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "deltaReferenceValid": true,
+          "newCompletedWorkIds": [
+            "a"
+          ],
+          "newPartnerOfferIds": [
+            "b"
+          ]
+        }
+      ],
+      "expected": "ctx_admin_since_completed_partner"
+    },
+    {
+      "name": "Dois trabalhos não recebem frase que afirma um",
+      "fn": "business",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "deltaReferenceValid": true,
+          "newCompletedWorkIds": [
+            "a",
+            "b"
+          ],
+          "newPartnerOfferIds": [
+            "c"
+          ]
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "Sem referência anterior não inventa novidades",
+      "fn": "business",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "deltaReferenceValid": false,
+          "newCompletedWorkIds": [
+            "a"
+          ],
+          "newPartnerOfferIds": [
+            "b"
+          ]
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "Recuperação comprovada dos trabalhos anteriormente citados",
+      "fn": "business",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "previouslyAlertedWorkIds": [
+            "a",
+            "b"
+          ],
+          "currentAlertWorkIds": [],
+          "completedWorkIds": [
+            "a",
+            "b"
+          ]
+        }
+      ],
+      "expected": "ctx_admin_previous_risks_resolved"
+    },
+    {
+      "name": "Novo trabalho em atenção impede anunciar resolução geral",
+      "fn": "business",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "previouslyAlertedWorkIds": [
+            "a"
+          ],
+          "currentAlertWorkIds": [
+            "b"
+          ],
+          "completedWorkIds": [
+            "a"
+          ]
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "Mais da metade dos trabalhos em fase final",
+      "fn": "business",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "activeWorkCount": 5,
+          "finalPhaseWorkCount": 3
+        }
+      ],
+      "expected": "ctx_admin_majority_final"
+    },
+    {
+      "name": "Metade dos trabalhos não é maioria",
+      "fn": "business",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "activeWorkCount": 6,
+          "finalPhaseWorkCount": 3
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "Ausência de trabalhos só é narrada em consulta",
+      "fn": "business",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "activeWorkCount": 0,
+          "explicitSummary": true
+        }
+      ],
+      "expected": "ctx_admin_no_active_work"
+    },
+    {
+      "name": "Dados ausentes não viram ausência de trabalhos",
+      "fn": "business",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "RH pendente",
+      "fn": "business",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "pendingCandidateIds": [
+            "a"
+          ]
+        }
+      ],
+      "expected": "ctx_rh_candidates_pending"
+    },
+    {
+      "name": "Pagamento pendente da empresa",
+      "fn": "business",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "payableEntryIds": [
+            "a"
+          ]
+        }
+      ],
+      "expected": "ctx_wallet_payable_pending"
+    },
+    {
+      "name": "Salto de vinte para oitenta informa apenas maior marco",
+      "fn": "milestone",
+      "args": [
+        20,
+        80,
+        []
+      ],
+      "expected": 75
+    },
+    {
+      "name": "Primeira carga não recupera todos os marcos",
+      "fn": "milestone",
+      "args": [
+        null,
+        80,
+        []
+      ],
+      "expected": null
+    },
+    {
+      "name": "Correção de progresso não é avanço",
+      "fn": "milestone",
+      "args": [
+        80,
+        60,
+        []
+      ],
+      "expected": null
+    },
+    {
+      "name": "Marco já anunciado não repete",
+      "fn": "milestone",
+      "args": [
+        20,
+        80,
+        [
+          25,
+          50,
+          75
+        ]
+      ],
+      "expected": null
+    },
+    {
+      "name": "Cem por cento não substitui confirmação de conclusão",
+      "fn": "milestone",
+      "args": [
+        90,
+        100,
+        [
+          25,
+          50,
+          75,
+          90
+        ]
+      ],
+      "expected": null
+    },
+    {
+      "name": "No instante exato do vencimento não antecipar prazo ultrapassado",
+      "fn": "driver",
+      "args": [
+        {
+          "contextValid": true,
+          "complete": true,
+          "synchronized": true,
+          "pendingSyncCount": 0,
+          "workId": "work-demo",
+          "status": "active",
+          "progressPercent": 50,
+          "elapsedPercent": 100,
+          "deadlinePassed": false
+        }
+      ],
+      "expected": "ctx_driver_deadline_critical"
+    }
+  ]
+}

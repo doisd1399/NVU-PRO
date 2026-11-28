@@ -1,5 +1,5 @@
 import { driverPanelMenuState } from "../lib/driverPanelMenu";
-import { corporateNotificationTab } from "../lib/notificationNavigation";
+import { chatNotificationPath, corporateNotificationTab } from "../lib/notificationNavigation";
 import { RetainedWorkspaceOutlet } from "../components/common/RetainedWorkspaceOutlet";
 import { NvuWordmark } from "../components/common/NvuWordmark";
 import { resolveNewsSessionSimulator } from "../lib/newsSimulator";
@@ -41,7 +41,7 @@ import { useLandscapeWorkspace } from "../hooks/useLandscapeWorkspace";
 import { useLandscapeFillHeight } from "../hooks/useLandscapeFillHeight";
 import "../components/driver/DriverLandscapeProfile.css";
 import "../components/admin/CompanyLandscape.css";
-import { isAdminDriverProfileViewPath, isProfileCoverPage } from "../lib/profileCover";
+import { isProfileViewPath, isProfileCoverPage } from "../lib/profileCover";
 import { useProfileChrome } from "../hooks/useProfileChrome";
 import { cn } from "../lib/utils";
 import { auth } from "../lib/firebase";
@@ -113,9 +113,10 @@ export default function AdminLayout() {
   const isAssignmentRoute = location.pathname === "/admin/assign" || location.pathname.startsWith("/admin/parcerias") || location.pathname.startsWith("/admin/recompensas") || location.pathname === "/admin/trabalhos-ativos";
   const isManualRoute = location.pathname.includes("/admin/manual");
   const isAdminCompanyRoute = location.pathname.startsWith("/admin/fleet");
+  const isNotificationsRoute = location.pathname.startsWith("/admin/notificacoes");
   const fleetTab = (location.state as { activeTab?: string } | null)?.activeTab;
   const isCentralManagementRoute = isAdminCompanyRoute && (!fleetTab || fleetTab === "operations");
-  const isDriverProfileViewRoute = isAdminDriverProfileViewPath(location.pathname);
+  const isDriverProfileViewRoute = isProfileViewPath(location.pathname);
   const isCompanyProfileRoute = (isAdminCompanyRoute && fleetTab === "company") || isDriverProfileViewRoute;
   const isCoverPage = isProfileCoverPage(location.pathname, location.state);
   const isLegacyCoverPage = isCoverPage && !isAdminCompanyRoute && !isDriverProfileViewRoute;
@@ -447,7 +448,7 @@ export default function AdminLayout() {
         isCompanyProfileRoute && "nvu-profile-chrome-header",
         nativeAndroid && isCompanyProfileRoute
           ? "bg-transparent border-transparent text-white"
-          : "bg-white dark:bg-nvu-page border-b border-gray-100 dark:border-nvu-line md:border-b-0",
+          : cn("bg-white dark:bg-nvu-page border-b border-gray-100 dark:border-nvu-line md:border-b-0", isNotificationsRoute && "border-b-0"),
       )}
         ref={headerRef}
         data-nvu-hero-chrome={isCompanyProfileRoute ? (heroChromeActive ? "active" : "settled") : undefined}
@@ -521,20 +522,13 @@ export default function AdminLayout() {
           )}
           <NotificationCenter
             notifications={notifications}
-            onRead={markNotificationAsRead}
-            isOpen={isNotificationsOpen}
-            onToggle={() => setIsNotificationsOpen((open) => !open)}
-            onClose={() => setIsNotificationsOpen(false)}
+            pagePath="/admin/notificacoes"
             buttonClassName={cn(
                 "relative p-2 rounded-lg transition-colors",
                 nativeAndroid && isCompanyProfileRoute && heroChromeActive
                   ? "text-white/90 hover:text-white hover:bg-white/10"
                   : "text-gray-700 dark:text-nvu-text-soft hover:text-gray-950 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-nvu-strip",
               )}
-            onOpen={(notification) => {
-              const tab = corporateNotificationTab(notification as Record<string, any>);
-              navigate("/admin/fleet", tab ? { state: { activeTab: tab } } : undefined);
-            }}
           />
           <button type="button" aria-label="Abrir perfil do administrador" onClick={() => { setProfileEditorMode("driver"); setIsProfileModalOpen(true); }} className={cn(
             "lg:hidden p-1.5 rounded-lg shrink-0",

@@ -277,6 +277,9 @@ final class SimpleProNativeSubmissionCoordinator {
                     }
                     String jobStatus = result.get("jobStatus") instanceof String
                         ? (String) result.get("jobStatus") : "active";
+                    int progressBeforeAck = Math.max(0, prefs.getInt("confirmedTripCount", 0));
+                    // O ACK já está gravado: a voz sai antes do restante do registro local, para nenhuma falha dali silenciar a confirmação.
+                    announceConfirmedTrip(context, driverId, companyId, jobId, acknowledgedTripId, progressBeforeAck, confirmedCount, total > 0 ? total : Math.max(0, prefs.getInt("jobTotalDeliveries", 0)), jobStatus);
                     SimpleAutomationService.recordConfirmedTrip(context, acknowledgedTripId, jobId, companyId,
                         driverId, contractId, simulatorKey, origin, destination, receipt.amountCents,
                         System.currentTimeMillis(), receipt.currency);
@@ -414,6 +417,8 @@ final class SimpleProNativeSubmissionCoordinator {
                 fallback(prefs, "GTO_PRO_ACK_INVALID", listener);
                 return;
             }
+            int progressBeforeAck = Math.max(0, prefs.getInt("confirmedTripCount", 0));
+            announceConfirmedTrip(context, driverId, companyId, jobId, tripId, progressBeforeAck, progress, total > 0 ? total : Math.max(0, prefs.getInt("jobTotalDeliveries", 0)), jobStatus);
             SimpleAutomationService.recordConfirmedTrip(context, tripId, jobId, companyId,
                 driverId, contractId, simulatorKey, origin, destination, receipt.amountCents,
                 System.currentTimeMillis(), receipt.currency);
@@ -641,6 +646,22 @@ final class SimpleProNativeSubmissionCoordinator {
                 .getSharedPreferences(SimpleAutomationService.PREFS_NAME, Context.MODE_PRIVATE), prefs);
     }
 
+    /**
+     * Modo Pro por recibo (simples e GTO): depois do ACK do servidor, fala "viagem registrada" e, se a viagem cruzou 25/50/75/100%
+     * das entregas, o marco. Funciona com o app em segundo plano (o jogo à frente). As chaves de repetição são as mesmas da
+     * interface: nada toca duas vezes. Áudio nunca altera nem atrasa o registro da viagem.
+     */
+    private static void announceConfirmedTrip(Context context, String driverId, String companyId, String jobId, String tripId,
+        int previousProgress, int progress, int total, String jobStatus) {
+        try {
+            NvuVoicePlayback.confirmedTrip(context, driverId, companyId, tripId);
+            boolean closed = jobStatus != null && ("completed".equalsIgnoreCase(jobStatus) || "closed".equalsIgnoreCase(jobStatus));
+            // Uma viagem confirmada soma uma entrega: nunca anuncia marcos antigos por causa de uma contagem local já adiantada.
+            NvuVoicePlayback.progressMilestone(context, driverId, companyId, jobId,
+                Math.min(Math.max(0, previousProgress), Math.max(0, progress - 1)), progress, total, closed);
+        } catch (RuntimeException ignored) { /* voz opcional */ }
+    }
+
     private static void nativeSuccess(Context context, SharedPreferences prefs, String tripId, Listener listener) {
         if (ProPendingTripStore.isCompletionRecorded(context.getApplicationContext()
             .getSharedPreferences(SimpleAutomationService.PREFS_NAME, Context.MODE_PRIVATE), prefs)) return;
@@ -659,6 +680,7 @@ final class SimpleProNativeSubmissionCoordinator {
             .remove("nativeSubmissionStartedAt")
             .commit();
         if (!saved) { fallback(prefs, "NATIVE_ACK_STATE_PERSIST_FAILED", listener); return; }
+
         listener.onSuccess(tripId);
     }
 

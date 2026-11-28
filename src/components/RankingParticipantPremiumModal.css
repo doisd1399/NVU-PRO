@@ -103,3 +103,9 @@
   .nvu-ranking-profile-overlay { --profile-surface: Canvas; --profile-surface-soft: Canvas; --profile-text: CanvasText; --profile-muted: CanvasText; --profile-border: CanvasText; --profile-accent: Highlight; }
   .nvu-profile-position { color: CanvasText; border-color: CanvasText; }
 }
+
+/* Ações do card do participante (Ver perfil / Mensagem) */
+.nvu-profile-actions{display:flex;gap:8px;margin:2px 0 4px}
+.nvu-profile-action{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1;min-height:38px;padding:0 12px;border:1px solid var(--nvu-line,#e6ecec);border-radius:12px;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.nvu-profile-action.is-primary{border-color:transparent;background:#0cb49f;color:#fff}
+.nvu-profile-action:focus-visible{outline:2px solid #0cb49f;outline-offset:2px}

@@ -11,7 +11,7 @@ const cssDir = path.join(root, 'dist/assets');
 assert(fs.existsSync(cssDir), 'Build the real CSS before the browser test.');
 const css = fs.readdirSync(cssDir).filter(n => n.endsWith('.css')).map(n => fs.readFileSync(path.join(cssDir, n), 'utf8')).join('\n');
 const source = `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {MemoryRouter} from 'react-router-dom';
-import {GlobalMenu} from './src/components/GlobalMenu';import {voiceAssistant,voiceCueForRoute} from './src/lib/voiceAssistant';
+import {GlobalMenu} from './src/components/GlobalMenu';import {AssistantPageView} from './src/components/AssistantPageView';import {Routes,Route} from 'react-router-dom';import {voiceAssistant,voiceCueForRoute} from './src/lib/voiceAssistant';
 window.__errors=[];window.addEventListener('error',e=>window.__errors.push(e.message));
 window.__plays=[];window.__players=[];
 window.Audio=class {volume=1;preload='';onended=null;onerror=null;constructor(src){this.src=src;window.__players.push(this);}play(){window.__plays.push({src:this.src,volume:this.volume});return Promise.resolve();}pause(){}removeAttribute(){}load(){}};
@@ -26,7 +26,7 @@ function Scene(){const[open,setOpen]=useState(true),[theme,setTheme]=useState('l
 currentUserName='Perfil de teste' roleLabel={role==='admin'?'Administrador':'Motorista'} activeRole={role} canSwitchRole={false} onSwitchRole={()=>{}} isProfileMenuOpen={false} onToggleProfile={()=>{}}
 showCompanySwitch={false} onShowCompanySwitch={()=>{}} availableCompanies={[]} activeCompanyId='company-qa' onCompanySwitch={()=>{}} onProfileEdit={()=>{}}
 theme={theme} onToggleTheme={()=>{const next=theme==='light'?'dark':'light';setTheme(next);document.documentElement.classList.toggle('dark',next==='dark');}}
-onLogout={()=>voiceAssistant.setContext(null)} driverItems={[]} companyGroups={[]}/></div>;}createRoot(document.getElementById('root')).render(<MemoryRouter><Scene/></MemoryRouter>);`;
+onLogout={()=>voiceAssistant.setContext(null)} driverItems={role==='admin'?[]:[{path:'/driver/profile',label:'Painel',icon:()=>null}]} companyGroups={[]}/></div>;}createRoot(document.getElementById('root')).render(<MemoryRouter><Routes><Route path='/' element={<Scene/>}/><Route path='/:base/assistente' element={<div className={'nvu-workspace-shell '+(isFloating?'nvu-native-android':'nvu-desktop-shell')}><AssistantPageView companyName='DC Transportes' simulator='GTO'/></div>}/></Routes></MemoryRouter>);`;
 const bundled = await build({ stdin: { contents: source, loader: 'tsx', resolveDir: root }, bundle: true, write: false, format: 'iife', platform: 'browser', jsx: 'automatic',
   loader: { '.css': 'empty' }, define: { 'process.env.NODE_ENV': '"test"', 'import.meta.env.BASE_URL': '"/"' },
   plugins: [{ name: 'controlled-menu-transports', setup(b) {
@@ -57,36 +57,59 @@ try {
 const results = [];
 try {
   for (const [mode, role, viewport] of [['floating', 'driver', { width: 390, height: 780 }], ['lateral', 'admin', { width: 1366, height: 900 }]]) {
-    const page = await browser.newPage({ viewport }); const errors = []; page.on('pageerror', e => errors.push(e.message));
+    const page = await browser.newPage({ viewport }); const errors = []; page.on('pageerror', e => { errors.push(e.message); console.error('VOICE_UI_PAGE_ERROR:', e.message); });
     await page.route('**/*', route => { const u = new URL(route.request().url()); return u.origin === origin ? route.continue() : route.abort(); });
     await page.goto(`${origin}/?mode=${mode}&role=${role}`);
-    const panel = page.getByRole('region', { name: 'Assistente de voz' });
-    await panel.waitFor({ state: 'visible' });
-    await panel.getByRole('button', { name: /^Assistente de voz/ }).click();
-    assert.equal(await panel.getByRole('switch').getAttribute('aria-checked'), 'false');
-    await panel.getByRole('switch').click();
-    await panel.getByText('Feminina', { exact: true }).click(); assert.equal(await panel.getByRole('radio', { name: 'Feminina' }).isChecked(), true);
-    await panel.getByLabel('Volume do assistente').focus(); await panel.getByLabel('Volume do assistente').press('Home'); for (let n=0;n<8;n++) await panel.getByLabel('Volume do assistente').press('ArrowRight'); await panel.getByLabel('Frequência do assistente').selectOption('quiet');
-    await panel.getByRole('button', { name: 'Ouvir exemplo' }).click();
+    const inside = (box, label) => assert(box && box.x >= 0 && box.x + box.width <= viewport.width + 1, `${label} fora da janela: ${JSON.stringify(box)}`);
+    const shortcuts = page.locator('.nvu-menu-shortcut');
+    await shortcuts.first().waitFor({ state: 'visible' });
+    // Menu enxuto: só dois atalhos (Assistente de voz e Chat). As configurações ficam na página do assistente.
+    assert.equal(await page.getByRole('radio').count(), 0, `${mode}: sem opções de voz dentro do menu`);
+    assert.deepEqual(await shortcuts.locator('strong').allTextContents(), ['Assistente de voz', 'Chat']);
+    inside(await page.locator('.nvu-menu-shortcuts').boundingBox(), `${mode}: atalhos`);
+    assert((await page.locator('.nvu-menu-shortcuts').boundingBox()).height < 150, `${mode}: atalhos compactos`);
+    const openAssistant = async () => { await shortcuts.first().click(); await page.getByRole('heading', { name: 'Assistente de voz', level: 1 }).waitFor({ state: 'visible' }); };
+    await openAssistant();
+    assert.equal(await page.locator('.nvu-workspace-page-title p').textContent(), 'Resumo, novidades e o que fazer agora.');
+    assert((await page.locator('.nvu-central-company-name').textContent()).includes('DC Transportes'), 'cabeçalho igual ao da Central: empresa e simulador');
+    const sw = page.getByRole('switch', { name: 'Ativar assistente de voz' });
+    assert.equal(await sw.getAttribute('aria-checked'), 'false'); await sw.click();
+    await page.getByRole('button', { name: 'Preferências do assistente' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Preferências' });   // as preferências abrem pela engrenagem, em tela inferior
+    await sheet.waitFor({ state: 'visible' });
+    inside(await sheet.boundingBox(), `${mode}: página do assistente`);
+    await sheet.getByText('Feminina', { exact: true }).click(); assert.equal(await sheet.getByRole('radio', { name: 'Feminina' }).isChecked(), true);
+    await sheet.getByLabel('Volume do assistente').focus(); await sheet.getByLabel('Volume do assistente').press('Home'); for (let n=0;n<8;n++) await sheet.getByLabel('Volume do assistente').press('ArrowRight'); await sheet.getByLabel('Frequência do assistente').selectOption('quiet');
+    await sheet.getByRole('button', { name: 'Testar volume' }).click();
     await page.waitForFunction(() => window.__plays.length === 1);
-    const playback = await page.evaluate(() => window.__plays[0]); assert(playback.src.includes('/female/')); assert.equal(playback.volume, .4);
-    assert.equal(await panel.getByRole('button', { name: 'Reproduzindo…' }).isDisabled(), true);
-    await panel.getByText('Masculina', { exact: true }).click(); assert.equal(await page.evaluate(() => window.__plays.length), 1, 'switching voice cannot restart or overlap the clip');
-    await page.evaluate(() => window.__finish()); await panel.getByRole('button', { name: 'Ouvir exemplo' }).waitFor();
-    await panel.getByRole('button', { name: 'Ouvir exemplo' }).click(); await page.waitForFunction(() => window.__plays.length === 2);
+    const playback = await page.evaluate(() => window.__plays[0]); assert(playback.src.includes('/female/')); assert(Math.abs(playback.volume - .16) < 1e-9, 'volume 40% toca com curva perceptual (16%)');
+    assert.equal(await sheet.getByRole('button', { name: 'Reproduzindo…' }).isDisabled(), true);
+    await sheet.getByText('Masculina', { exact: true }).click(); assert.equal(await page.evaluate(() => window.__plays.length), 1, 'switching voice cannot restart or overlap the clip');
+    await page.evaluate(() => window.__finish()); await sheet.getByRole('button', { name: 'Testar volume' }).waitFor();
+    await sheet.getByRole('button', { name: 'Testar volume' }).click(); await page.waitForFunction(() => window.__plays.length === 2);
     assert((await page.evaluate(() => window.__plays[1].src)).includes('/male/'));
-    await panel.getByRole('switch').click(); assert.equal(await panel.getByRole('button', { name: 'Ouvir exemplo' }).isDisabled(), true);
+    await sheet.getByRole('button', { name: 'Fechar' }).click(); await sheet.waitFor({ state: 'hidden' });
+    await sw.click(); assert.equal(await sw.getAttribute('aria-checked'), 'false');
+    await page.getByRole('button', { name: 'Preferências do assistente' }).click(); await sheet.waitFor({ state: 'visible' });
+    assert.equal(await sheet.getByRole('button', { name: 'Testar volume' }).isDisabled(), true);
     const prefs = await page.evaluate(() => JSON.parse(localStorage.getItem('nvu.voice.v1.voice-qa.settings')));
-    assert.deepEqual(prefs, { enabled: false, voice: 'male', volume: .4, mode: 'quiet' });
-    await page.reload(); await panel.waitFor({ state: 'visible' }); await panel.getByRole('button', { name: /^Assistente de voz/ }).click();
-    assert.equal(await panel.getByLabel('Volume do assistente').inputValue(), '40'); assert.equal(await panel.getByLabel('Frequência do assistente').inputValue(), 'quiet');
+    assert.deepEqual(prefs, { enabled: false, voice: 'male', volume: .4, mode: 'quiet', context: true, assistant: 'interactive', categories: { deadline: true, stalled: true, hr: true, payments: true, ranking: true, achievements: true },
+      maxVolume: 1, quietHours: { enabled: false, from: 1320, to: 420 }, respectPhone: true, hourlyLimit: 12, categoryVolume: { deadline: 1, stalled: 1, hr: 1, payments: 1, ranking: 1, achievements: 1 } });
+    await page.reload(); await shortcuts.first().waitFor({ state: 'visible' });
     await page.getByRole('switch', { name: 'Alternar modo escuro' }).click();
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('dark')), true);
-    const box = await panel.boundingBox(); assert(box && box.x >= 0 && box.x + box.width <= viewport.width + 1 && box.y >= 0 && box.y + box.height <= viewport.height + 1, 'expanded audio preferences must remain inside the viewport');
+    await openAssistant(); await page.getByRole('button', { name: 'Preferências do assistente' }).click();
+    assert.equal(await sheet.getByLabel('Volume do assistente').inputValue(), '40');
+    assert.equal(await sheet.getByLabel('Frequência do assistente').inputValue(), 'disabled');
+    assert.equal(await page.getByRole('switch', { name: 'Ativar assistente de voz' }).getAttribute('aria-checked'), 'false');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('nvu.voice.v1.voice-qa.settings')).mode), 'quiet', 'muting preserves the selected frequency');
+    inside(await sheet.boundingBox(), `${mode}: página em modo escuro`);
     const routes = await page.evaluate(() => [window.__routeCue('/admin/fleet', { activeTab: 'fleet', activeFleetTab: 'contracts' }), window.__routeCue('/admin/fleet', { activeTab: 'fleet', activeFleetTab: 'drivers' }), window.__routeCue('/admin/fleet', { activeTab: 'hr' }), window.__routeCue('/admin/assign'), window.__routeCue('/driver/history')]);
-    assert.deepEqual(routes, ['page_operations', 'page_team', 'page_recruitment', 'page_assign', 'page_trips']);
+    assert.deepEqual(routes, [undefined, undefined, undefined, undefined, undefined]);
     assert.deepEqual(errors, []); assert.deepEqual(await page.evaluate(() => window.__errors), []);
-    results.push({ mode, role, status: 'PASS', checks: ['menu access', 'gender selector', 'volume', 'frequency', 'preview', 'no interruption on gender change', 'mute', 'persistence after reload', 'dark theme', 'viewport fit', 'real route mapping'] });
+    const screenshots = path.join(root, 'qa/results/voice-ui'); fs.mkdirSync(screenshots, { recursive: true });
+    await page.screenshot({ path: path.join(screenshots, `${mode}-${role}-dark.png`), fullPage: true });
+    results.push({ mode, role, status: 'PASS', checks: ['menu shortcuts', 'assistant page', 'settings tab', 'gender selector', 'volume', 'frequency', 'preview', 'no interruption on gender change', 'mute', 'persistence after reload', 'dark theme', 'viewport fit', 'no automatic navigation speech'] });
     await page.close();
   }
   const output = path.join(root, 'qa/results/voice-ui'); fs.mkdirSync(output, { recursive: true });

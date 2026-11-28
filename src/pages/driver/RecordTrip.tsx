@@ -1,3 +1,4 @@
+import { gameCurrencyOf, gameCurrencySymbol } from "../../lib/gameCurrency";
 import { CachedImage } from "../../components/common/CachedImage";
 import { assertWorkModeEntryAllowed, assertCachedWorkModeEntryAllowed } from "../../services/workModeAvailabilityService";
 import { isWorkModeMaintenanceError } from "../../lib/workModeMaintenanceError";
@@ -147,6 +148,12 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
   const [isNavigating, setIsNavigating] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const ocrRequestIdRef = useRef(0);
+  const ocrAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    ocrRequestIdRef.current += 1;
+    ocrAbortRef.current?.abort();
+  }, []);
+  const valorTouchedRef = useRef(false);
   const receiptOriginalNameRef = useRef("");
   const submissionInFlightRef = useRef(false);
   const selectionInFlightRef = useRef(false);
@@ -166,6 +173,8 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
     simulators as any[],
   );
   const gtoMode = new URLSearchParams(location.search).get("mode");
+  // O ganho lançado é dinheiro do JOGO: ETS2 em euro, ATS em dólar, TOE3 em euro e os demais em real.
+  const earningsSymbol = gameCurrencySymbol(gameCurrencyOf(resolvedSimulatorCode));
   const isGtoPrintMode = resolvedSimulatorCode === "GTO" && gtoMode === "print";
   const distanceRequired = requiresTripDistance(
     currentCompany as any,
@@ -496,7 +505,12 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
     input.value = "";
 
     if (selectedFile) {
-      if (selectionInFlightRef.current || isReadingValue || isUploading) return;
+      if (selectionInFlightRef.current || isUploading) return;
+      // Trocar a imagem durante a leitura automática é permitido: a leitura anterior é cancelada.
+      ocrAbortRef.current?.abort();
+      const ocrAbort = new AbortController();
+      ocrAbortRef.current = ocrAbort;
+      valorTouchedRef.current = false;
       printDiagnostic.clear();
       selectionInFlightRef.current = true;
       const now = Date.now();
@@ -570,6 +584,217 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
           isWorldOcrSimulator,
         });
 
+        // A leitura automática roda EM SEGUNDO PLANO e em paralelo com a validação, a verificação de
+        // duplicidade e o envio do comprovante. Antes, esta tela esperava o OCR terminar dentro do
+        // bloco de envio ("Validando..." / "ENVIANDO..."): num celular lento o botão e o "Remover"
+        // ficavam travados por todo o tempo da leitura. Agora só o aviso "Leitura automática" aparece.
+        const startReceiptOcr = async () => {
+          if (isGto) {
+            setIsReadingValue(true);
+            setGtoReceiptAnalysisStatus("reading");
+
+            let signalValueReady: () => void = () => {};
+            const valueReady = new Promise<void>((resolve) => { signalValueReady = resolve; });
+            const analysisTask = analyzeGtoTripReceipt(file, {
+              onValueDetected: (detectedValue) => {
+                if (ocrRequestIdRef.current !== requestId) return;
+                setValor(detectedValue);
+                setValorDetectadoAutomaticamente(true);
+                setValorDeteccaoMetodo("ocr");
+                signalValueReady();
+              },
+            })
+              .then((analysis) => {
+                if (ocrRequestIdRef.current !== requestId) return;
+
+                setGtoReceiptRawText(analysis.rawText || "");
+                setGtoReceiptEvidence(analysis.printEvidence || null);
+
+                // Promote a valid monetary value before any screen-evidence
+                // decision. A readable amount and explicit fraud evidence are
+                // independent concerns in GTO print mode.
+                if (analysis.value) {
+                  setValor(analysis.value);
+                  setValorDetectadoAutomaticamente(true);
+                  setValorDeteccaoMetodo("ocr");
+                } else {
+                  setValorDetectadoAutomaticamente(false);
+                  setValorDeteccaoMetodo("manual");
+                }
+
+                if (analysis.doubledByAd) {
+                          setGtoAdDoubleDetected(true);
+                  setGtoAdEvidence(analysis.evidence);
+                  setGtoReceiptAnalysisStatus("blocked");
+                  toast.error(
+                    "Anúncio/valor dobrado detectado no print. Esta viagem não será aceita como resultado normal.",
+                  );
+                  return;
+                }
+
+                      if (analysis.value) {
+                  setGtoReceiptAnalysisStatus("ok");
+                  toast.success(`Valor identificado: ${earningsSymbol} ${analysis.value}`);
+                } else {
+                  setGtoReceiptAnalysisStatus("failed");
+                  toast.warning(
+                    "Não foi possível ler o valor recebido. Envie um print mais nítido.",
+                  );
+                }
+              })
+              .catch((error) => {
+                if (ocrRequestIdRef.current !== requestId) return;
+                console.error("[NVU GTO OCR] async analysis failure", error);
+                      setGtoReceiptAnalysisStatus("failed");
+                toast.warning(
+                  "Não foi possível ler o valor recebido. Envie um print mais nítido para continuar.",
+                );
+              })
+              .finally(() => {
+                if (ocrRequestIdRef.current === requestId) {
+                  setIsReadingValue(false);
+                }
+              });
+            await Promise.race([valueReady, analysisTask]);
+          } else if (isScsOcrSimulator) {
+            setIsReadingValue(true);
+            await extractScsTripData(file, resolvedSimulatorCode, { signal: ocrAbort.signal })
+              .then((detected) => {
+                if (ocrRequestIdRef.current !== requestId) return;
+
+                if (!detected) {
+                  toast.warning(
+                    "Não consegui ler o print automaticamente. Preencha origem, destino, km e valor: o lançamento segue normal.",
+                  );
+                  return;
+                }
+
+                const detectedFields: string[] = [];
+
+                if (!currentPredefinedRoute && detected.origin) {
+                  setOrigem((current) => current.trim() || detected.origin || "");
+                  detectedFields.push("origem");
+                }
+
+                if (!currentPredefinedRoute && detected.destination) {
+                  setDestino((current) => current.trim() || detected.destination || "");
+                  detectedFields.push("destino");
+                }
+
+                if (distanceRequired && detected.distanceKm) {
+                  const formattedDistance = formatTripDistanceInput(detected.distanceKm);
+                  setDistanciaPercorrida(
+                    (current) => current.trim() || formattedDistance,
+                  );
+                  detectedFields.push("distância");
+                }
+
+                if (detected.value && !valorTouchedRef.current) {
+                  setValor(detected.value);
+                  setValorDetectadoAutomaticamente(true);
+                  setValorDeteccaoMetodo("ocr");
+                  detectedFields.push("valor");
+                }
+
+                if (detectedFields.length > 0) {
+                  toast.success(
+                    `Leitura automática concluída: ${detectedFields.join(", ")}.`,
+                  );
+                } else {
+                  toast.warning(
+                    "A imagem foi analisada, mas nenhum dado pôde ser confirmado com segurança. Preencha origem, destino, km e valor: o lançamento segue normal.",
+                  );
+                }
+              })
+              .catch((error) => {
+                console.warn("[NVU OCR] SCS reading failed", error);
+                toast.warning("Não foi possível ler o print automaticamente. Confira os campos.");
+              })
+              .finally(() => {
+                if (ocrRequestIdRef.current === requestId) {
+                  setIsReadingValue(false);
+                }
+              });
+          } else if (isToe3OcrSimulator) {
+            setIsReadingValue(true);
+            await extractToe3TripData(file)
+              .then((detected) => {
+                if (ocrRequestIdRef.current !== requestId) return;
+
+                if (!detected) {
+                  toast.warning(
+                    "Não foi possível ler km e ganhos automaticamente. Confira os campos e preencha o que faltar.",
+                  );
+                  return;
+                }
+
+                const detectedFields: string[] = [];
+
+                if (distanceRequired && detected.distanceKm) {
+                  const formattedDistance = formatTripDistanceInput(detected.distanceKm);
+                  setDistanciaPercorrida(
+                    (current) => current.trim() || formattedDistance,
+                  );
+                  detectedFields.push("distância");
+                }
+
+                if (detected.value && !valorTouchedRef.current) {
+                  setValor(detected.value);
+                  setValorDetectadoAutomaticamente(true);
+                  setValorDeteccaoMetodo("ocr");
+                  detectedFields.push("valor");
+                }
+
+                if (detectedFields.length > 0) {
+                  toast.success(
+                    `Leitura automática concluída: ${detectedFields.join(", ")}.`,
+                  );
+                } else {
+                  toast.warning(
+                    "A imagem foi analisada, mas km e ganhos não puderam ser confirmados com segurança.",
+                  );
+                }
+              })
+              .catch((error) => {
+                console.warn("[NVU OCR] TOE3 reading failed", error);
+                toast.warning("Não foi possível ler o print automaticamente. Confira os campos.");
+              })
+              .finally(() => {
+                if (ocrRequestIdRef.current === requestId) {
+                  setIsReadingValue(false);
+                }
+              });
+          } else if (isWorldOcrSimulator) {
+            setIsReadingValue(true);
+            await extractWorldTripValue(file, resolvedSimulatorCode)
+              .then((detectedValue) => {
+                if (ocrRequestIdRef.current !== requestId) return;
+                if (!detectedValue) {
+                  toast.warning("Não foi possível confirmar os ganhos no comprovante. Confira o print ou informe o valor manualmente.");
+                  return;
+                }
+                if (valorTouchedRef.current) return; // o motorista já digitou o valor: nunca sobrescrever
+                setValor(detectedValue);
+                setValorDetectadoAutomaticamente(true);
+                setValorDeteccaoMetodo("ocr");
+                toast.success(`Valor identificado: ${earningsSymbol} ${detectedValue}`);
+              })
+              .catch((error) => {
+                console.warn("[NVU OCR] World reading failed", error);
+                toast.warning("Não foi possível ler o print automaticamente. Confira os campos.");
+              })
+              .finally(() => {
+                if (ocrRequestIdRef.current === requestId) setIsReadingValue(false);
+              });
+          } else {
+            setIsReadingValue(false);
+          }
+        };
+        void startReceiptOcr().catch((error) => {
+          console.warn("[NVU OCR] leitura em segundo plano falhou", error);
+          if (ocrRequestIdRef.current === requestId) setIsReadingValue(false);
+        });
+
         setUploadPhase("validating");
         phase = "hashing";
         const hash = await withTimeout(
@@ -591,6 +816,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
             ? "Este comprovante já foi registrado nesta operação. Confira o histórico antes de reenviar."
             : "Esta imagem já foi utilizada em um lançamento anterior.");
           ocrRequestIdRef.current += 1;
+          ocrAbort.abort();
           setIsReadingValue(false);
           if (restorePrevious()) {
             if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
@@ -624,208 +850,9 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
         }
         if (previous.imagePreview?.startsWith("blob:") && previous.imagePreview !== localPreviewUrl) URL.revokeObjectURL(previous.imagePreview);
 
-        // OCR reads the unmodified local original while its transport copy uploads.
-        // The full ADS analysis still gates registration.
-        phase = "ocr-analysis";
-        if (isGto) {
-          setIsReadingValue(true);
-          setGtoReceiptAnalysisStatus("reading");
+        // A leitura automática (OCR) já foi iniciada em segundo plano, junto com a validação e o
+        // envio do comprovante; ela não segura mais esta tela (ver startReceiptOcr).
 
-          let signalValueReady: () => void = () => {};
-          const valueReady = new Promise<void>((resolve) => { signalValueReady = resolve; });
-          const analysisTask = analyzeGtoTripReceipt(file, {
-            onValueDetected: (detectedValue) => {
-              if (ocrRequestIdRef.current !== requestId) return;
-              setValor(detectedValue);
-              setValorDetectadoAutomaticamente(true);
-              setValorDeteccaoMetodo("ocr");
-              signalValueReady();
-            },
-          })
-            .then((analysis) => {
-              if (ocrRequestIdRef.current !== requestId) return;
-
-              setGtoReceiptRawText(analysis.rawText || "");
-              setGtoReceiptEvidence(analysis.printEvidence || null);
-
-              // Promote a valid monetary value before any screen-evidence
-              // decision. A readable amount and explicit fraud evidence are
-              // independent concerns in GTO print mode.
-              if (analysis.value) {
-                setValor(analysis.value);
-                setValorDetectadoAutomaticamente(true);
-                setValorDeteccaoMetodo("ocr");
-              } else {
-                setValorDetectadoAutomaticamente(false);
-                setValorDeteccaoMetodo("manual");
-              }
-
-              if (analysis.doubledByAd) {
-                        setGtoAdDoubleDetected(true);
-                setGtoAdEvidence(analysis.evidence);
-                setGtoReceiptAnalysisStatus("blocked");
-                toast.error(
-                  "Anúncio/valor dobrado detectado no print. Esta viagem não será aceita como resultado normal.",
-                );
-                return;
-              }
-
-                    if (analysis.value) {
-                setGtoReceiptAnalysisStatus("ok");
-                toast.success(`Valor identificado: R$ ${analysis.value}`);
-              } else {
-                setGtoReceiptAnalysisStatus("failed");
-                toast.warning(
-                  "Não foi possível ler o valor recebido. Envie um print mais nítido.",
-                );
-              }
-            })
-            .catch((error) => {
-              if (ocrRequestIdRef.current !== requestId) return;
-              console.error("[NVU GTO OCR] async analysis failure", error);
-                    setGtoReceiptAnalysisStatus("failed");
-              toast.warning(
-                "Não foi possível ler o valor recebido. Envie um print mais nítido para continuar.",
-              );
-            })
-            .finally(() => {
-              if (ocrRequestIdRef.current === requestId) {
-                setIsReadingValue(false);
-              }
-            });
-          await Promise.race([valueReady, analysisTask]);
-        } else if (isScsOcrSimulator) {
-          setIsReadingValue(true);
-          await extractScsTripData(file, resolvedSimulatorCode)
-            .then((detected) => {
-              if (ocrRequestIdRef.current !== requestId) return;
-
-              if (!detected) {
-                toast.warning(
-                  "Não foi possível ler o comprovante automaticamente. Confira os campos e preencha o que faltar.",
-                );
-                return;
-              }
-
-              const detectedFields: string[] = [];
-
-              if (!currentPredefinedRoute && detected.origin) {
-                setOrigem((current) => current.trim() || detected.origin || "");
-                detectedFields.push("origem");
-              }
-
-              if (!currentPredefinedRoute && detected.destination) {
-                setDestino((current) => current.trim() || detected.destination || "");
-                detectedFields.push("destino");
-              }
-
-              if (distanceRequired && detected.distanceKm) {
-                const formattedDistance = formatTripDistanceInput(detected.distanceKm);
-                setDistanciaPercorrida(
-                  (current) => current.trim() || formattedDistance,
-                );
-                detectedFields.push("distância");
-              }
-
-              if (detected.value) {
-                setValor(detected.value);
-                setValorDetectadoAutomaticamente(true);
-                setValorDeteccaoMetodo("ocr");
-                detectedFields.push("valor");
-              }
-
-              if (detectedFields.length > 0) {
-                toast.success(
-                  `Leitura automática concluída: ${detectedFields.join(", ")}.`,
-                );
-              } else {
-                toast.warning(
-                  "A imagem foi analisada, mas nenhum dado pôde ser confirmado com segurança.",
-                );
-              }
-            })
-            .catch((error) => {
-              console.warn("[NVU OCR] SCS reading failed", error);
-              toast.warning("Não foi possível ler o print automaticamente. Confira os campos.");
-            })
-            .finally(() => {
-              if (ocrRequestIdRef.current === requestId) {
-                setIsReadingValue(false);
-              }
-            });
-        } else if (isToe3OcrSimulator) {
-          setIsReadingValue(true);
-          await extractToe3TripData(file)
-            .then((detected) => {
-              if (ocrRequestIdRef.current !== requestId) return;
-
-              if (!detected) {
-                toast.warning(
-                  "Não foi possível ler km e ganhos automaticamente. Confira os campos e preencha o que faltar.",
-                );
-                return;
-              }
-
-              const detectedFields: string[] = [];
-
-              if (distanceRequired && detected.distanceKm) {
-                const formattedDistance = formatTripDistanceInput(detected.distanceKm);
-                setDistanciaPercorrida(
-                  (current) => current.trim() || formattedDistance,
-                );
-                detectedFields.push("distância");
-              }
-
-              if (detected.value) {
-                setValor(detected.value);
-                setValorDetectadoAutomaticamente(true);
-                setValorDeteccaoMetodo("ocr");
-                detectedFields.push("valor");
-              }
-
-              if (detectedFields.length > 0) {
-                toast.success(
-                  `Leitura automática concluída: ${detectedFields.join(", ")}.`,
-                );
-              } else {
-                toast.warning(
-                  "A imagem foi analisada, mas km e ganhos não puderam ser confirmados com segurança.",
-                );
-              }
-            })
-            .catch((error) => {
-              console.warn("[NVU OCR] TOE3 reading failed", error);
-              toast.warning("Não foi possível ler o print automaticamente. Confira os campos.");
-            })
-            .finally(() => {
-              if (ocrRequestIdRef.current === requestId) {
-                setIsReadingValue(false);
-              }
-            });
-        } else if (isWorldOcrSimulator) {
-          setIsReadingValue(true);
-          await extractWorldTripValue(file, resolvedSimulatorCode)
-            .then((detectedValue) => {
-              if (ocrRequestIdRef.current !== requestId) return;
-              if (!detectedValue) {
-                toast.warning("Não foi possível confirmar os ganhos no comprovante. Confira o print ou informe o valor manualmente.");
-                return;
-              }
-              setValor(detectedValue);
-              setValorDetectadoAutomaticamente(true);
-              setValorDeteccaoMetodo("ocr");
-              toast.success(`Valor identificado: R$ ${detectedValue}`);
-            })
-            .catch((error) => {
-              console.warn("[NVU OCR] World reading failed", error);
-              toast.warning("Não foi possível ler o print automaticamente. Confira os campos.");
-            })
-            .finally(() => {
-              if (ocrRequestIdRef.current === requestId) setIsReadingValue(false);
-            });
-        } else {
-          setIsReadingValue(false);
-        }
 
       } catch (error: unknown) {
         // A connection can disappear after the local snapshot/hash is ready.
@@ -866,6 +893,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
           serverResponse: (error as { serverResponse?: unknown })?.serverResponse,
         });
         ocrRequestIdRef.current += 1;
+        ocrAbort.abort();
         setIsReadingValue(false);
         if (restorePrevious()) {
           if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
@@ -940,6 +968,21 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
     const receiptIsConfirmedInStorage =
       !offlineReceiptKey && /^https:\/\//i.test(remoteReceiptUrl);
     const receiptReadyForSubmission = Boolean(offlineReceiptKey) || receiptIsConfirmedInStorage;
+
+    // Leitura automática ainda rodando (não é o GTO, que tem a própria análise obrigatória): se o motorista
+    // já preencheu tudo, o envio segue e a leitura é cancelada; se falta campo, espera a leitura (que tem
+    // limite de tempo) em vez de acusar campo vazio.
+    if (isReadingValue && !isGtoPrintMode) {
+      const manualComplete = Boolean(finalOrigem && finalDestino && valor && receiptReadyForSubmission
+        && (!distanceRequired || parseTripDistance(distanciaPercorrida) > 0));
+      if (!manualComplete) {
+        toast.info("A leitura automática do print ainda está em andamento. Aguarde alguns segundos ou preencha os campos.");
+        return;
+      }
+      ocrRequestIdRef.current += 1;
+      ocrAbortRef.current?.abort();
+      setIsReadingValue(false);
+    }
 
     if (!finalOrigem || !finalDestino || !valor || !receiptReadyForSubmission) {
       toast.error("Por favor, preencha todos os campos obrigatórios.");
@@ -1288,6 +1331,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
   const handleValorChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (isGtoPrintMode || valorDetectadoAutomaticamente) return;
     const rawValue = e.target.value;
+    valorTouchedRef.current = true;
     setValor(formatCurrency(rawValue));
     setValorDeteccaoMetodo("manual");
   };
@@ -1657,6 +1701,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
                     disabled={isUploading}
                     onClick={() => {
                       ocrRequestIdRef.current += 1;
+                      ocrAbortRef.current?.abort();
                       setIsReadingValue(false);
                       if (imagePreview?.startsWith("blob:")) {
                         URL.revokeObjectURL(imagePreview);
@@ -1735,7 +1780,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
           <div className="pt-0.5">
             <div className="mb-1 flex items-center justify-between gap-2">
               <label className="text-[12px] font-semibold text-gray-800 dark:text-nvu-text block">
-                {valueFieldNumber}. Valor ganho (R$)*
+                {valueFieldNumber}. Valor ganho ({earningsSymbol})*
               </label>
                   {isReadingValue && (
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-600 dark:text-blue-400">
@@ -1751,7 +1796,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
             </div>
             <div className="relative flex items-center border border-gray-200 dark:border-nvu-line rounded-lg overflow-hidden bg-white dark:bg-nvu-surface focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-shadow h-9">
               <div className="px-3 py-1.5 border-r border-gray-100 dark:border-nvu-line bg-gray-50/50 dark:bg-nvu-surface/50 text-gray-600 dark:text-nvu-muted font-medium text-[13px] shrink-0">
-                R$
+                {earningsSymbol}
               </div>
               {isGtoPrintMode ? (
                 <output className="w-full text-right pr-3 text-[13px] font-semibold text-gray-900 dark:text-white">

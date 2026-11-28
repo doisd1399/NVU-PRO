@@ -1,143 +1,57 @@
-/* Local, approved Brazilian voices. No runtime TTS or cloud generation. */
+/* NVU Voz v2 — arquivos locais, sem TTS em tempo de execução. Gerado do CSV revisado. */
 export const VOICE_CATALOG = {
-  "driver_greeting_1": {
-    "kind": "greeting",
-    "role": "driver",
-    "text": "Bem-vindo de volta. Vamos à próxima viagem."
-  },
-  "driver_greeting_2": {
-    "kind": "greeting",
-    "role": "driver",
-    "text": "Bom ter você por aqui. Vamos seguir viagem."
-  },
-  "driver_greeting_3": {
-    "kind": "greeting",
-    "role": "driver",
-    "text": "Ao seu lado, em cada viagem. Podemos começar."
-  },
-  "driver_greeting_4": {
-    "kind": "greeting",
-    "role": "driver",
-    "text": "Bem-vindo. Vamos conferir seu próximo trabalho."
-  },
-  "driver_greeting_5": {
-    "kind": "greeting",
-    "role": "driver",
-    "text": "A próxima etapa começa aqui. Vamos em frente."
-  },
-  "admin_greeting_1": {
-    "kind": "greeting",
-    "role": "admin",
-    "text": "Bem-vindo de volta. A central de gestão está à sua disposição."
-  },
-  "admin_greeting_2": {
-    "kind": "greeting",
-    "role": "admin",
-    "text": "Bom ter você por aqui. Vamos acompanhar sua empresa."
-  },
-  "admin_greeting_3": {
-    "kind": "greeting",
-    "role": "admin",
-    "text": "Bem-vindo. Vamos conferir o andamento da operação."
-  },
-  "admin_greeting_4": {
-    "kind": "greeting",
-    "role": "admin",
-    "text": "À sua disposição. Vamos organizar os próximos passos."
-  },
-  "admin_greeting_5": {
-    "kind": "greeting",
-    "role": "admin",
-    "text": "Bem-vindo à central. Vamos cuidar da sua operação."
-  },
-  "page_operations": {
-    "kind": "navigation",
-    "role": "all",
-    "text": "Vamos planejar as próximas operações."
-  },
-  "page_assign": {
-    "kind": "navigation",
-    "role": "all",
-    "text": "Escolha a operação e quem vai assumir o trabalho."
-  },
-  "page_active_jobs": {
-    "kind": "navigation",
-    "role": "all",
-    "text": "Acompanhe os trabalhos em andamento."
-  },
-  "page_team": {
-    "kind": "navigation",
-    "role": "all",
-    "text": "Sua equipe, em um só lugar."
-  },
-  "page_recruitment": {
-    "kind": "navigation",
-    "role": "all",
-    "text": "Vamos acompanhar as candidaturas."
-  },
-  "page_fleet": {
-    "kind": "navigation",
-    "role": "all",
-    "text": "Vamos cuidar da sua frota."
-  },
-  "page_trips": {
-    "kind": "navigation",
-    "role": "all",
-    "text": "Confira o histórico de viagens."
-  },
-  "page_partnerships": {
-    "kind": "navigation",
-    "role": "all",
-    "text": "Vamos acompanhar suas parcerias."
-  },
-  "page_wallet": {
-    "kind": "navigation",
-    "role": "all",
-    "text": "Confira as movimentações da empresa."
-  },
-  "event_new_job": {
-    "kind": "event",
-    "role": "driver",
-    "text": "Você recebeu um novo trabalho."
-  },
-  "event_job_started": {
-    "kind": "event",
-    "role": "driver",
-    "text": "Trabalho iniciado. Boa viagem."
-  },
-  "event_pro_ready": {
-    "kind": "event",
-    "role": "driver",
-    "text": "Tudo pronto. Boa viagem."
-  },
-  "event_trip_saved": {
-    "kind": "event",
-    "role": "driver",
-    "text": "Viagem registrada."
-  },
-  "event_job_completed": {
-    "kind": "event",
-    "role": "driver",
-    "text": "Operação concluída. Bom trabalho."
-  },
-  "event_trip_failed": {
-    "kind": "event",
-    "role": "driver",
-    "text": "Não foi possível registrar a viagem. Confira o aviso."
-  },
-  "event_trip_detected": {
-    "kind": "event",
-    "role": "driver",
-    "text": "Viagem concluída. Preparando o registro."
-  },
-  "event_pause_needed": {
-    "kind": "event",
-    "role": "driver",
-    "text": "Abra o menu de pausa para continuar."
-  }
+  "driver_greet_morning_idle": { kind: "greeting", role: "driver", text: "Bom dia. Vamos buscar o próximo trabalho.", important: true, phase: 1 },
+  "driver_greet_morning_job": { kind: "greeting", role: "driver", text: "Bom dia. Você tem um trabalho esperando.", important: true, phase: 1 },
+  "driver_greet_morning_active": { kind: "greeting", role: "driver", text: "Bom dia. Seu trabalho continua em andamento.", important: true, phase: 1 },
+  "driver_greet_afternoon_idle": { kind: "greeting", role: "driver", text: "Boa tarde. Vamos buscar o próximo trabalho.", important: true, phase: 1 },
+  "driver_greet_afternoon_job": { kind: "greeting", role: "driver", text: "Boa tarde. Você tem um trabalho esperando.", important: true, phase: 1 },
+  "driver_greet_afternoon_active": { kind: "greeting", role: "driver", text: "Boa tarde. Seu trabalho continua em andamento.", important: true, phase: 1 },
+  "driver_greet_night_idle": { kind: "greeting", role: "driver", text: "Boa noite. Vamos buscar o próximo trabalho.", important: true, phase: 1 },
+  "driver_greet_night_job": { kind: "greeting", role: "driver", text: "Boa noite. Você tem um trabalho esperando.", important: true, phase: 1 },
+  "driver_greet_night_active": { kind: "greeting", role: "driver", text: "Boa noite. Seu trabalho continua em andamento.", important: true, phase: 1 },
+  "admin_greet_morning_calm": { kind: "greeting", role: "admin", text: "Bom dia. Sua operação está em ordem.", important: true, phase: 1 },
+  "admin_greet_morning_active": { kind: "greeting", role: "admin", text: "Bom dia. Sua frota está na estrada.", important: true, phase: 1 },
+  "admin_greet_morning_news": { kind: "greeting", role: "admin", text: "Bom dia. Há novidades esperando por você.", important: true, phase: 1 },
+  "admin_greet_afternoon_calm": { kind: "greeting", role: "admin", text: "Boa tarde. Sua operação está em ordem.", important: true, phase: 1 },
+  "admin_greet_afternoon_active": { kind: "greeting", role: "admin", text: "Boa tarde. Sua frota está na estrada.", important: true, phase: 1 },
+  "admin_greet_afternoon_news": { kind: "greeting", role: "admin", text: "Boa tarde. Há novidades esperando por você.", important: true, phase: 1 },
+  "admin_greet_night_calm": { kind: "greeting", role: "admin", text: "Boa noite. Sua operação está em ordem.", important: true, phase: 1 },
+  "admin_greet_night_active": { kind: "greeting", role: "admin", text: "Boa noite. Sua frota está na estrada.", important: true, phase: 1 },
+  "admin_greet_night_news": { kind: "greeting", role: "admin", text: "Boa noite. Há novidades esperando por você.", important: true, phase: 1 },
+  "event_new_job": { kind: "event", role: "driver", text: "Você recebeu um novo trabalho.", important: true, phase: 1 },
+  "event_job_cancelled": { kind: "event", role: "driver", text: "Atenção: este trabalho foi cancelado pela empresa.", important: true, phase: 2 },
+  "event_pro_ready": { kind: "event", role: "driver", text: "Modo Pro pronto. Pode seguir viagem.", important: false, phase: 1 },
+  "event_job_started": { kind: "event", role: "driver", text: "Trabalho iniciado. Boa viagem.", important: true, phase: 1 },
+  "event_trip_detected": { kind: "event", role: "driver", text: "Viagem concluída. Preparando o registro.", important: true, phase: 1 },
+  "event_trip_saved": { kind: "event", role: "driver", text: "Viagem registrada.", important: true, phase: 1 },
+  "event_trip_saved_b": { kind: "event", role: "driver", text: "Viagem registrada. Bom trabalho.", important: false, phase: 2 },
+  "event_trip_saved_c": { kind: "event", role: "driver", text: "Registrado. Siga em frente.", important: false, phase: 2 },
+  "event_half_done": { kind: "event", role: "driver", text: "Metade do trabalho concluída.", important: false, phase: 2 },
+  "event_near_goal": { kind: "event", role: "driver", text: "Você está perto da meta.", important: false, phase: 2 },
+  "event_last_trip": { kind: "event", role: "driver", text: "Falta apenas uma viagem.", important: true, phase: 2 },
+  "event_goal_reached": { kind: "event", role: "driver", text: "Meta atingida. Excelente trabalho.", important: true, phase: 2 },
+  "event_pause_needed": { kind: "event", role: "driver", text: "Abra o menu de pausa para continuar.", important: true, phase: 1 },
+  "event_trip_failed": { kind: "event", role: "driver", text: "Atenção: não foi possível registrar a viagem. Confira o aviso.", important: true, phase: 1 },
+  "event_offline": { kind: "event", role: "driver", text: "Sem internet. Suas viagens ficam salvas e serão enviadas depois.", important: true, phase: 2 },
+  "event_back_online": { kind: "event", role: "driver", text: "Conexão restabelecida. Suas viagens foram enviadas.", important: true, phase: 2 },
+  "event_deadline_near": { kind: "event", role: "driver", text: "O prazo desta operação está acabando.", important: true, phase: 2 },
+  "event_deadline_goal_risk": { kind: "event", role: "driver", text: "Atenção: a meta ainda não foi atingida e o prazo está curto.", important: true, phase: 2 },
+  "event_deadline_passed": { kind: "event", role: "driver", text: "Atenção: o prazo desta operação terminou.", important: true, phase: 2 },
+  "event_job_completed": { kind: "event", role: "driver", text: "Operação concluída. Bom trabalho.", important: true, phase: 1 },
+  "event_payment_confirmed": { kind: "event", role: "driver", text: "Pagamento confirmado.", important: true, phase: 2 },
+  "admin_late": { kind: "event", role: "admin", text: "Atenção: uma operação passou do prazo.", important: true, phase: 2 },
+  "admin_driver_completed": { kind: "event", role: "admin", text: "Um motorista concluiu uma operação.", important: true, phase: 2 },
+  "admin_goal_reached": { kind: "event", role: "admin", text: "Uma operação atingiu a meta.", important: true, phase: 2 },
+  "admin_driver_started": { kind: "event", role: "admin", text: "Um motorista iniciou uma operação.", important: false, phase: 2 },
+  "admin_trips_batch": { kind: "event", role: "admin", text: "Novas viagens registradas.", important: false, phase: 2 },
+  "admin_job_declined": { kind: "event", role: "admin", text: "Um motorista recusou um trabalho.", important: true, phase: 2 },
+  "admin_payments_due": { kind: "event", role: "admin", text: "Você tem pagamentos para fazer.", important: true, phase: 2 },
+  "admin_payment_received": { kind: "event", role: "admin", text: "Você recebeu um pagamento.", important: true, phase: 2 },
+  "admin_new_candidate": { kind: "event", role: "admin", text: "Nova candidatura na sua equipe.", important: true, phase: 2 },
+  "admin_partnership_offer": { kind: "event", role: "admin", text: "Você recebeu uma proposta de parceria.", important: true, phase: 2 }
 } as const;
 export type VoiceCueId = keyof typeof VOICE_CATALOG;
 export const GREETING_IDS = {
-  driver: ["driver_greeting_1", "driver_greeting_2", "driver_greeting_3", "driver_greeting_4", "driver_greeting_5"],
-  admin: ["admin_greeting_1", "admin_greeting_2", "admin_greeting_3", "admin_greeting_4", "admin_greeting_5"]
+  driver: ["driver_greet_morning_idle", "driver_greet_morning_job", "driver_greet_morning_active", "driver_greet_afternoon_idle", "driver_greet_afternoon_job", "driver_greet_afternoon_active", "driver_greet_night_idle", "driver_greet_night_job", "driver_greet_night_active"],
+  admin: ["admin_greet_morning_calm", "admin_greet_morning_active", "admin_greet_morning_news", "admin_greet_afternoon_calm", "admin_greet_afternoon_active", "admin_greet_afternoon_news", "admin_greet_night_calm", "admin_greet_night_active", "admin_greet_night_news"]
 } as const;

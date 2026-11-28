@@ -694,8 +694,10 @@ public class SimpleAutomationPlugin extends Plugin {
         JSObject status = new JSObject();
         status.put("running", SimpleAutomationService.isServiceAlive());
         status.put("overlayPermission", ProModeController.hasOverlay(getContext()));
-        status.put("persistentOverlayPermission", android.provider.Settings.canDrawOverlays(getContext())
-            && !ProOverlayProbeService.isActive());
+        // Only the permission the driver gave in Android Settings. A live capture session lends a
+        // temporary grant that must never be reported as persistent, with or without the real one.
+        status.put("persistentOverlayPermission", ProModeController.hasPersistentOverlay(getContext()));
+        status.put("temporaryCaptureActive", ProOverlayProbeService.isActive());
         status.put("overlayValidationAt", ProModeController.getLastOverlayValidationAt());
         status.put("overlayValidationReason", ProModeController.getLastOverlayValidationReason());
         status.put("overlayVisible", prefs.getBoolean("overlayVisible", false));

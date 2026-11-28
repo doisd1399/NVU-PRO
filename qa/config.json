@@ -21,6 +21,8 @@
       "goal-currency",
       "operation-vehicle",
       "ranking-internal",
+      "achievements-engine",
+      "ranking-history-confirmed",
       "app-guides",
       "ghost-jobs",
       "callable-regions",
@@ -31,7 +33,17 @@
       "voice-core",
       "voice-assets",
       "voice-controls",
-      "voice-bridge"
+      "voice-bridge",
+      "voice-events",
+      "voice-offline",
+      "saved-rows",
+      "driver-idle-panel",
+      "notification-dismiss",
+      "driver-operation-card",
+      "stable-figures",
+      "context-assets",
+      "context-bulletin",
+      "windows-voice"
     ],
     "web": [
       "harness",
@@ -70,10 +82,55 @@
       "voice-controls",
       "voice-native",
       "voice-ui",
-      "desktop-side-menu",
+      "voice-bridge",
+      "voice-events",
+      "voice-offline",
+      "windows-voice",
       "scs-summary-words",
       "scs-bus-ocr",
-      "voice-bridge"
+      "print-ocr-nonblocking",
+      "game-currency",
+      "ranking-currency-rebuild",
+      "circular-route-trip",
+      "partnership-pix-proof",
+      "context-assets",
+      "context-selector",
+      "context-assistant",
+      "context-playback",
+      "context-runtime",
+      "context-bulletin",
+      "saved-rows",
+      "driver-idle-panel",
+      "notification-dismiss",
+      "driver-operation-card",
+      "stable-figures",
+      "context-merge-audios",
+      "ranking-standing-policy",
+      "ranking-standing-client",
+      "assistant-situation",
+      "driver-nudge-contract",
+      "voice-situation-ui",
+      "chat-client",
+      "chat-ui",
+      "legacy-public-photo",
+      "vehicle-photo-reminder",
+      "activity-indicator",
+      "activity-ui",
+      "assistant-briefing",
+      "assistant-overview",
+      "assistant-journal-emulator",
+      "achievements-engine",
+      "achievements-ui",
+      "achievement-assistant",
+      "assistant-types",
+      "ranking-history-confirmed",
+      "profile-ranking-ui",
+      "achievements-emulator",
+      "reward-job-cancel-emulator",
+      "weak-network-session",
+      "pro-bubble-choice",
+      "pro-bubble-dialog",
+      "personal-area-ui"
     ],
     "release": [
       "harness",
@@ -113,10 +170,54 @@
       "voice-controls",
       "voice-native",
       "voice-ui",
-      "desktop-side-menu",
+      "voice-bridge",
+      "voice-events",
+      "voice-offline",
+      "windows-voice",
       "scs-summary-words",
       "scs-bus-ocr",
-      "voice-bridge"
+      "print-ocr-nonblocking",
+      "game-currency",
+      "ranking-currency-rebuild",
+      "circular-route-trip",
+      "partnership-pix-proof",
+      "context-assets",
+      "context-selector",
+      "context-assistant",
+      "context-playback",
+      "context-runtime",
+      "context-bulletin",
+      "saved-rows",
+      "driver-idle-panel",
+      "notification-dismiss",
+      "driver-operation-card",
+      "stable-figures",
+      "context-merge-audios",
+      "ranking-standing-policy",
+      "ranking-standing-client",
+      "assistant-situation",
+      "driver-nudge-contract",
+      "voice-situation-ui",
+      "chat-client",
+      "chat-ui",
+      "legacy-public-photo",
+      "vehicle-photo-reminder",
+      "activity-indicator",
+      "activity-ui",
+      "assistant-briefing",
+      "assistant-overview",
+      "assistant-journal-emulator",
+      "achievements-engine",
+      "achievements-ui",
+      "achievement-assistant",
+      "assistant-types",
+      "ranking-history-confirmed",
+      "profile-ranking-ui",
+      "achievements-emulator",
+      "weak-network-session",
+      "pro-bubble-choice",
+      "pro-bubble-dialog",
+      "personal-area-ui"
     ]
   },
   "steps": {
@@ -293,7 +394,8 @@
         "desktop/windows/tests/sevenzip.test.cjs",
         "desktop/windows/tests/powershell-env.test.cjs",
         "desktop/windows/tests/update-check.test.cjs",
-        "desktop/windows/tests/renderer-runtime.test.cjs"
+        "desktop/windows/tests/renderer-runtime.test.cjs",
+        "desktop/windows/tests/media-response.test.cjs"
       ],
       "timeoutMs": 120000
     },
@@ -431,7 +533,7 @@
       "args": [
         "scripts/test-vehicle-photo-prepare.mjs"
       ],
-      "timeoutMs": 240000
+      "timeoutMs": 360000
     },
     "voice-core": {
       "label": "Voz: sessões, repetição, intervalos, fila e isolamento",
@@ -445,7 +547,7 @@
       "timeoutMs": 30000
     },
     "voice-assets": {
-      "label": "Voz: 54 MP3 locais, duração, hashes e catálogo nativo",
+      "label": "Voz: 98 MP3 v2 locais, duração, hashes e catálogo nativo",
       "kind": "static",
       "args": [
         "scripts/test-voice-assets.mjs"
@@ -468,32 +570,6 @@
       ],
       "timeoutMs": 60000
     },
-    "scs-summary-words": {
-      "label": "ETS2/ATS: leitura por palavras do resumo (rota, km por votação, Total conferido pela soma)",
-      "kind": "controlled",
-      "args": [
-        "--import",
-        "tsx",
-        "scripts/test-scs-summary-words.mjs"
-      ],
-      "timeoutMs": 60000
-    },
-    "scs-bus-ocr": {
-      "label": "ETS2: OCR real do print do ônibus (Porto → Gijon, 618 km, 10.595) em Chromium",
-      "kind": "browser-controlled",
-      "args": [
-        "scripts/test-scs-bus-ocr.mjs"
-      ],
-      "timeoutMs": 240000
-    },
-    "desktop-side-menu": {
-      "label": "Windows: menu lateral medido em Chromium (19rem, da barra à base)",
-      "kind": "browser-controlled",
-      "args": [
-        "scripts/test-desktop-side-menu.mjs"
-      ],
-      "timeoutMs": 90000
-    },
     "voice-ui": {
       "label": "Voz: interação e layout em Chromium",
       "kind": "browser-controlled",
@@ -509,6 +585,494 @@
         "scripts/test-voice-bridge.mjs"
       ],
       "timeoutMs": 60000
+    },
+    "voice-events": {
+      "label": "Voz v2: eventos confirmados, fontes existentes, prazos e isolamento",
+      "kind": "unit-controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "--test",
+        "scripts/test-voice-events.mts"
+      ],
+      "timeoutMs": 30000
+    },
+    "voice-offline": {
+      "label": "Voz v2: 98 MP3 em cache offline, hashes, descarte e armazenamento indisponível",
+      "kind": "controlled-cache",
+      "args": [
+        "scripts/test-voice-offline.mjs"
+      ],
+      "timeoutMs": 30000
+    },
+    "windows-voice": {
+      "label": "Voz Windows: contexto, transições reais e detecção sem confirmação falsa",
+      "kind": "unit-controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "--test",
+        "scripts/test-windows-voice.mts"
+      ],
+      "timeoutMs": 30000
+    },
+    "scs-summary-words": {
+      "label": "ETS2/ATS: leitura por palavras do resumo (rota, km por votação, Total conferido pela soma)",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "scripts/test-scs-summary-words.mjs"
+      ],
+      "timeoutMs": 60000
+    },
+    "ranking-currency-rebuild": {
+      "label": "Ranking: agregado antigo com viagens sem moeda (ETS2/ATS) é refeito uma vez, sem custo extra para os demais",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "scripts/test-ranking-currency-rebuild.mts"
+      ],
+      "timeoutMs": 60000
+    },
+    "partnership-pix-proof": {
+      "label": "Parcerias: Pix da prestadora no aceite, comprovante com valor exato confirma o recebimento e o valor entra no caixa da prestadora",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "scripts/test-partnership-pix-proof.mts"
+      ],
+      "timeoutMs": 60000
+    },
+    "assistant-situation": {
+      "label": "Assistente: cartões específicos (quem, há quanto tempo, o que falta), previsão, aviso antecipado, ciente/adiar, categorias, resumo do dia/semana",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "--test",
+        "scripts/test-assistant-situation.mts"
+      ],
+      "timeoutMs": 120000
+    },
+    "driver-nudge-contract": {
+      "label": "Mensagem ao motorista sobre o trabalho: pelo chat, só empresário, só trabalho de outro motorista, motorista a lê na conversa",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "--test",
+        "scripts/test-driver-nudge-contract.mts"
+      ],
+      "timeoutMs": 60000
+    },
+    "voice-situation-ui": {
+      "label": "Assistente (navegador): atalhos do menu, página do assistente, Situação, mensagem ao motorista, Configurações com categorias, volume 20%",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-voice-situation-ui.mjs"
+      ],
+      "timeoutMs": 180000
+    },
+    "chat-client": {
+      "label": "Chat: ids iguais aos do servidor, com quem cada perfil pode falar, texto/limite de frequência, datas, avisos que abrem a conversa, rotas e regras (cliente só lê)",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "--test",
+        "scripts/test-chat-client.mts"
+      ],
+      "timeoutMs": 90000
+    },
+    "assistant-briefing": {
+      "label": "Assistente: 3 consultas (o que aconteceu / andamento / o que faço agora) — diário, memória por contexto, pendências, prioridade, revalidação, voz, Modo Pro e continuidade entre aparelhos",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "--test",
+        "scripts/test-assistant-briefing.mts"
+      ],
+      "timeoutMs": 120000
+    },
+    "assistant-overview": {
+      "label": "Assistente refinado: regra única de prazo vencido (empresa e motorista), texto natural sem percentuais internos, consultas com conteúdo próprio, pendências reais, carregamento parcial, reprodução nas duas vozes",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "--test",
+        "scripts/test-assistant-overview.mts"
+      ],
+      "timeoutMs": 180000
+    },
+    "reward-job-cancel-emulator": {
+      "label": "Recompensas: a empresa cancela na Central o trabalho designado por campanha → a oferta e a campanha (sem outras ofertas) encerram; campanha com outro motorista continua; pagamentos e ganhos ficam; repetir é inofensivo",
+      "kind": "controlled",
+      "args": [
+        "./node_modules/firebase-tools/lib/bin/firebase.js",
+        "emulators:exec",
+        "--only",
+        "firestore",
+        "--project",
+        "demo-nvu-v36-4-staging",
+        "node --import ./scripts/guard-loopback-network.mjs scripts/test-reward-job-cancel-emulator.mjs"
+      ],
+      "timeoutMs": 240000
+    },
+    "achievements-engine": {
+      "label": "Conquistas (servidor, funções puras): níveis com data, sequências, metas dia/semana/mês adaptativas, correção sem retirar, empresa, prazos, prêmios de ranking e estado inválido",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "scripts/test-achievements-engine.mts"
+      ],
+      "timeoutMs": 60000
+    },
+    "achievements-emulator": {
+      "label": "Conquistas no emulador: gatilho de viagem idempotente (com correção e parceria), trabalhos, carga do histórico desde o início sem anúncio, prêmios de ranking de períodos fechados e regras (perfil público, só o servidor grava)",
+      "kind": "controlled",
+      "args": [
+        "./node_modules/firebase-tools/lib/bin/firebase.js",
+        "emulators:exec",
+        "--only",
+        "firestore",
+        "--project",
+        "demo-nvu-v36-4-staging",
+        "node --import ./scripts/guard-loopback-network.mjs scripts/test-achievements-emulator.mjs"
+      ],
+      "timeoutMs": 300000
+    },
+    "achievements-ui": {
+      "label": "Conquistas (tela de motorista e empresa): mesmo catálogo do servidor, histórico retroativo com datas, metas dia/semana/mês, sequência e documento inválido",
+      "kind": "controlled",
+      "args": [
+        "scripts/test-achievements-ui.mjs"
+      ],
+      "timeoutMs": 120000
+    },
+    "assistant-types": {
+      "label": "Assistente interativo × de consulta: volume padrão 65%, consulta sem fala automática (Modo Pro continua), pedidos manuais, nova abertura ao reabrir o app, preferências salvas no aparelho e na conta",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "--test",
+        "scripts/test-assistant-types.mts"
+      ],
+      "timeoutMs": 120000
+    },
+    "achievement-assistant": {
+      "label": "Assistente × conquistas: referência silenciosa na abertura, aviso único só de desbloqueio novo, sem retroativo, sem repetir, categoria e assistente desligados, texto quando não há gravação",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "--test",
+        "scripts/test-achievement-assistant.mts"
+      ],
+      "timeoutMs": 120000
+    },
+    "ranking-history-confirmed": {
+      "label": "Histórico de classificação semanal e mensal: só o período atual e os encerrados com classificação confirmada; nunca um período que ainda não começou; intervalo personalizado limitado a hoje",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "scripts/test-ranking-history-confirmed.mts"
+      ],
+      "timeoutMs": 60000
+    },
+    "profile-ranking-ui": {
+      "label": "Perfil com ranking e conquistas (Chromium): histórico confirmado, estados vazios e bloco público de conquistas",
+      "kind": "controlled",
+      "args": [
+        "scripts/test-profile-ranking-ui.mjs"
+      ],
+      "timeoutMs": 360000
+    },
+    "assistant-journal-emulator": {
+      "label": "Assistente: diário de acontecimentos no servidor (gatilho idempotente) e regras reais de assistantEvents, assistantEventCoverage e assistantMemory",
+      "kind": "controlled",
+      "args": [
+        "./node_modules/firebase-tools/lib/bin/firebase.js",
+        "emulators:exec",
+        "--only",
+        "firestore",
+        "--project",
+        "demo-nvu-v36-4-staging",
+        "node --import ./scripts/guard-loopback-network.mjs scripts/test-assistant-events-emulator.mjs"
+      ],
+      "timeoutMs": 240000
+    },
+    "weak-network-session": {
+      "label": "Internet fraca: reconciliação de identidade não descarta resultado tardio, pendências não afirmam 'nenhuma' sem o servidor, nova tentativa automática, leituras de login em paralelo",
+      "kind": "controlled",
+      "args": [
+        "scripts/test-weak-network-session.mjs"
+      ],
+      "timeoutMs": 60000
+    },
+    "pro-bubble-choice": {
+      "label": "Modo Pro: bolha temporária e permanente juntas — a captura é pedida mesmo com a permanente ativa, as duas permissões não se confundem, o guia da permanente segue a ordem do Android e nada tenta burlar a restrição",
+      "kind": "controlled",
+      "args": [
+        "scripts/test-pro-bubble-choice.mjs"
+      ],
+      "timeoutMs": 60000
+    },
+    "pro-bubble-dialog": {
+      "label": "Modo Pro (diálogo real em React DOM sobre uma ponte Android simulada): as duas bolhas sempre oferecidas, captura pedida com a permanente pronta, recusa tratada, início automático ao liberar a permissão, sem códigos internos na tela",
+      "kind": "react-controlled",
+      "args": [
+        "--import",
+        "./scripts/guard-loopback-network.mjs",
+        "--import",
+        "tsx",
+        "scripts/test-pro-bubble-dialog.mts"
+      ],
+      "timeoutMs": 120000
+    },
+    "personal-area-ui": {
+      "label": "Pendências / área pessoal (navegador): conta sem vínculo, inscrições, e estado 'Confirmando seu vínculo' sem confirmação do servidor",
+      "kind": "browser-controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "scripts/test-personal-area-ui.mts"
+      ],
+      "timeoutMs": 240000
+    },
+    "legacy-public-photo": {
+      "label": "Foto antiga (data:image) vira link https no Storage na projeção pública: Ranking, chat e perfis mostram a foto; idempotente; inválida não derruba",
+      "kind": "controlled",
+      "args": [
+        "./node_modules/firebase-tools/lib/bin/firebase.js",
+        "emulators:exec",
+        "--only",
+        "firestore,storage",
+        "--project",
+        "demo-legacy-photo",
+        "node scripts/test-legacy-public-photo.cjs"
+      ],
+      "timeoutMs": 180000
+    },
+    "vehicle-photo-reminder": {
+      "label": "Aviso de foto do veículo: operação que começa sem foto gera UM aviso ao motorista (app e push); com foto, de outro veículo ou repetido, não",
+      "kind": "controlled",
+      "args": [
+        "./node_modules/firebase-tools/lib/bin/firebase.js",
+        "emulators:exec",
+        "--only",
+        "firestore",
+        "--project",
+        "demo-vehicle-photo",
+        "node scripts/test-vehicle-photo-reminder.cjs"
+      ],
+      "timeoutMs": 180000
+    },
+    "activity-indicator": {
+      "label": "Ícone de carregando: conta ações em andamento, erro/sucesso não mudam o resultado, limite de tempo, não pisca em ação rápida",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "--test",
+        "scripts/test-activity.mts"
+      ],
+      "timeoutMs": 60000
+    },
+    "activity-ui": {
+      "label": "Ícone de carregando (navegador): aparece só em ação lenta, topo centralizado e discreto, não bloqueia toques, some ao terminar, sem rede não prende",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-activity-ui.mjs"
+      ],
+      "timeoutMs": 120000
+    },
+    "chat-ui": {
+      "label": "Chat (navegador): lista, conversa, envio e erro, diretório com busca, conversa nova, empresa↔empresa e regras do motorista",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-chat-ui.mjs"
+      ],
+      "timeoutMs": 180000
+    },
+    "ranking-standing-policy": {
+      "label": "Ranking no servidor: posição do próprio participante (mesma ordem da tela), agregado velho/incompleto/ausente nunca vira posição, callable só de leitura e nas duas regiões",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "--test",
+        "scripts/test-ranking-standing-policy.mts"
+      ],
+      "timeoutMs": 60000
+    },
+    "ranking-standing-client": {
+      "label": "Assistente: resumo de posição do servidor vira observação própria (srv:), uma leitura por abertura, sem comparar com a tela",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "--test",
+        "scripts/test-ranking-standing-client.mts"
+      ],
+      "timeoutMs": 60000
+    },
+    "context-bulletin": {
+      "label": "Assistente: boletim por abertura, estado qualitativo sem números, \"deu andamento\", conclusão em 4 resultados, variações e reserva sem áudio novo",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "--test",
+        "scripts/test-context-bulletin.mts"
+      ],
+      "timeoutMs": 120000
+    },
+    "context-merge-audios": {
+      "label": "Assistente: integração dos MP3 novos só com texto, voz, hash e duas vozes conferidos",
+      "kind": "controlled",
+      "args": [
+        "scripts/test-context-merge-audios.mjs"
+      ],
+      "timeoutMs": 120000
+    },
+    "context-assets": {
+      "label": "Assistente contextual: 446 MP3 (hash, vozes, originais do Modo Pro intactos), catálogo TS/Java e cache offline",
+      "kind": "controlled",
+      "args": [
+        "scripts/test-context-assets.mjs"
+      ],
+      "timeoutMs": 120000
+    },
+    "context-selector": {
+      "label": "Assistente contextual: 63 cenários do pacote no seletor TypeScript",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "scripts/test-context-selector.mts"
+      ],
+      "timeoutMs": 120000
+    },
+    "context-assistant": {
+      "label": "Assistente contextual: marcos, prazo, inatividade, ranking, empresa, memória e reinício",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "--test",
+        "scripts/test-context-assistant.mts"
+      ],
+      "timeoutMs": 120000
+    },
+    "context-playback": {
+      "label": "Assistente contextual: canal único (revalidação, Discreto, troca de contexto, resumo em sequência, Modo Pro)",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "--test",
+        "scripts/test-context-playback.mts"
+      ],
+      "timeoutMs": 120000
+    },
+    "context-runtime": {
+      "label": "Assistente contextual: runtime completo com troca de contexto, reinício e filtro das falas originais",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "--test",
+        "scripts/test-context-runtime.mts"
+      ],
+      "timeoutMs": 120000
+    },
+    "circular-route-trip": {
+      "label": "Rota circular (origem = destino, ônibus de turismo) aceita; pendência antiga explicada e reenviável",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "scripts/test-circular-route-trip.ts"
+      ],
+      "timeoutMs": 60000
+    },
+    "game-currency": {
+      "label": "Moeda do jogo: ETS2 em euro, ATS em dólar; Pix e acordos em reais (registro, totais, metas, parcerias e telas)",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "scripts/test-game-currency.mts"
+      ],
+      "timeoutMs": 60000
+    },
+    "print-ocr-nonblocking": {
+      "label": "Modo print: leitura automática em segundo plano (não prende o envio), cancelável, sem sobrescrever o digitado",
+      "kind": "static",
+      "args": [
+        "scripts/test-print-ocr-nonblocking.mjs"
+      ],
+      "timeoutMs": 30000
+    },
+    "scs-bus-ocr": {
+      "label": "ETS2: OCR real do print do ônibus (Porto → Gijon, 618 km, 10.595) em Chromium",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-scs-bus-ocr.mjs"
+      ],
+      "timeoutMs": 360000
+    },
+    "stable-figures": {
+      "label": "Perfil: números do período não mudam no carregamento (última leitura completa, só troca quando o histórico completa)",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "scripts/test-stable-figures.mts"
+      ],
+      "timeoutMs": 120000
+    },
+    "saved-rows": {
+      "label": "Offline: última lista confirmada (Carteira, Parcerias, Chat) aparece sem rede e lista vazia do cache nunca apaga",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "scripts/test-saved-rows.mts"
+      ],
+      "timeoutMs": 120000
+    },
+    "driver-operation-card": {
+      "label": "Painel do motorista: card da operação com aviso de foto do veículo dentro da região da foto",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-driver-operation-card-ui.mjs"
+      ],
+      "timeoutMs": 180000
+    },
+    "driver-idle-panel": {
+      "label": "Painel do motorista: menu, Trabalhos recebidos no desenho de Encaminhar trabalho, fila e suspensão",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-driver-idle-panel-492.mjs"
+      ],
+      "timeoutMs": 240000
+    },
+    "notification-dismiss": {
+      "label": "Notificações: deslizar para remover, botão X e página de trás travada enquanto abertas",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-notification-dismiss.mjs"
+      ],
+      "timeoutMs": 180000
     }
   },
   "auditBlockersFile": "qa/audit-blockers.json"

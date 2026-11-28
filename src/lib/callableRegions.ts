@@ -45,6 +45,10 @@ export const DUAL_REGION_CALLABLES: readonly string[] = [
   "designatePartnershipDriver",
   "settlePartnershipPayment",
   "setPartnershipPix",
+  "setCompanyPartnershipPix",
+  "getRankingStanding",
+  "nudgeDriverAboutWork",
+  "sendChatMessage",
   "hidePartnership",
   "createRewardCampaign",
   "respondRewardOffer",
@@ -67,6 +71,18 @@ export const WARMABLE_CALLABLES: readonly string[] = [
   "completeCanonicalOperation",
   "reconcileOperationTrips",
   "ensureCompanyAccess",
+];
+
+/**
+ * Callables woken only when the person opens the screen that uses them (never at app start): the chat composer, the
+ * assistant page. Same rule as above: the server answers `{ __warm: true }` before authorization and database work.
+ */
+export const INTENT_WARMABLE_CALLABLES: readonly string[] = [
+  "sendChatMessage",
+  "getRankingStanding",
+  "readPrivateUserProfiles",
+  "removeDriverFromFleetSenior",
+  "suspendSeniorAccount",
 ];
 
 const dual = new Set(DUAL_REGION_CALLABLES);

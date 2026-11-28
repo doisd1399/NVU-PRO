@@ -11,6 +11,7 @@ import { useOperationalStore, useSessionStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
 import { Card, CardContent } from "../../components/ui/Card";
 import { Button } from "../../components/ui/Button";
+import { SeniorProfileFinder } from "../../components/admin/SeniorProfileFinder";
 import {
   CheckCircle2,
   XCircle,
@@ -39,9 +40,11 @@ import {
   Search,
   ChevronDown,
   X,
+  User as UserIcon,
 } from "lucide-react";
 import { db, auth, functions } from "../../lib/firebase";
 import { httpsCallable } from "../../lib/regionalCallable";
+import { warmCallableOnIntent } from "../../lib/warmCallables";
 import {
   collection,
   query,
@@ -164,6 +167,8 @@ const getSeniorNavigation = (state: unknown): SeniorNavigation => {
 };
 
 export default function SeniorPanel() {
+  // As funções que o painel usa primeiro e nas ações (ler perfis, remover, suspender) acordam ao abrir a tela.
+  useEffect(() => { for (const name of ["readPrivateUserProfiles", "removeDriverFromFleetSenior", "suspendSeniorAccount"]) warmCallableOnIntent(name); }, []);
   const location = useLocation();
   const navigate = useNavigate();
   const {
@@ -326,6 +331,11 @@ export default function SeniorPanel() {
   );
   
   const selectedRegistrationId = getSeniorNavigation(location.state).selectedRegistrationId;
+  /** Perfil de qualquer motorista/empresa: a mesma página que todos veem (leitura); voltar retorna a esta tela como estava. */
+  const openProfile = (kind: "company" | "driver", id: string) => {
+    if (!id) return;
+    navigate(`/admin/${kind === "company" ? "empresa" : "motorista"}/${encodeURIComponent(id)}`, { state: { returnUrl: location.pathname, returnState: location.state ?? undefined } });
+  };
   const openRegistration = (id: string) => navigate(location.pathname, { state: {
     ...(location.state || {}), activeTab: "requests", selectedRegistrationId: id, registrationHistoryEntry: true,
   } });
@@ -1736,6 +1746,7 @@ export default function SeniorPanel() {
 
       {activeTab === "profile" && selectedCompany && (
         <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
+          <div className="flex flex-wrap items-center gap-2">
           <Button
             onClick={() => selectSeniorTab("approved")}
             variant="outline"
@@ -1743,6 +1754,15 @@ export default function SeniorPanel() {
           >
             <ChevronLeft size={18} className="mr-2" /> Voltar para Lista
           </Button>
+          <Button
+            onClick={() => openProfile("company", String(selectedCompany.id))}
+            variant="outline"
+            aria-label={`Ver perfil de ${selectedCompany.companyName}`}
+            className="h-10 px-4 rounded-xl shadow-sm border-gray-200 dark:border-nvu-line bg-white dark:bg-nvu-surface"
+          >
+            <UserIcon size={16} className="mr-2" /> Ver perfil da empresa
+          </Button>
+          </div>
 
           <Card className="rounded-[24px] overflow-hidden border border-gray-100 dark:border-nvu-line md:border-transparent md:dark:border-transparent bg-white dark:bg-nvu-surface shadow-sm dark:shadow-none">
             <CardContent className="p-8">
@@ -1917,6 +1937,7 @@ export default function SeniorPanel() {
                               user={user}
                               companyId={selectedCompany.id}
                               companyName={selectedCompany.companyName}
+                              onViewProfile={() => openProfile("driver", String(member.userId || ""))}
                               onUpdated={(patch) => {
                                 setAllUsers((current) => current.map((item) => item.id === member.userId ? { ...item, ...patch } : item));
                                 if (patch.removedFromFleet) { memberRelationsRevisionRef.current += 1; setAllMembers((current) => current.filter((item) => !(item.companyId === member.companyId && item.userId === member.userId))); }
@@ -1952,6 +1973,7 @@ export default function SeniorPanel() {
 
       {activeTab === "approved" && (
         <div className="space-y-3 animate-in fade-in duration-300">
+          <SeniorProfileFinder selfId={currentUid} onOpen={openProfile} />
           {monthlyMetricsState === "error" && (
             <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
               Não foi possível carregar as métricas mensais protegidas. A consulta será tentada novamente ao reconectar ou voltar ao aplicativo.
@@ -2033,7 +2055,10 @@ export default function SeniorPanel() {
     </div>
     </div>
     </div>
-                <div className="col-span-full border-t border-slate-100 dark:border-nvu-line pt-3 mt-3 sm:mt-4">
+                <div className="col-span-full border-t border-slate-100 dark:border-nvu-line pt-3 mt-3 sm:mt-4 flex flex-wrap items-center gap-2">
+                  <Button type="button" variant="outline" className="h-9 rounded-xl px-3 text-[11px] sm:text-xs" aria-label={`Ver perfil de ${company.companyName}`} onClick={() => openProfile("company", String(company.id))}>
+                    <UserIcon size={14} className="mr-1.5" />Ver perfil
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"
@@ -2108,6 +2133,7 @@ export default function SeniorPanel() {
                                 companyId={company.id}
                                 companyName={company.companyName}
                                 triggerLabel="Ações"
+                                onViewProfile={() => openProfile("driver", String(member.userId || ""))}
                                 showStatusBadges={false}
                                 triggerClassName="h-8 rounded-lg px-3 text-[11px]"
                                 onUpdated={(patch) => {

@@ -167,7 +167,7 @@ export async function managerIds(db: DB, companyId: string): Promise<string[]> {
 async function notifyManagers(db: DB, companyId: string, message: string, refId: string, kind: { type: string; title: string } = { type: "REWARD_CAP", title: "Teto da campanha atingido" }) {
   try {
     const targets = await managerIds(db, companyId);
-    await Promise.all(targets.map(userId => db.collection("notifications").doc(`${kind.type}_${refId}_${userId}`).set({ userId, companyId, targetProfile: "admin", type: kind.type, title: kind.title, message,
+    await Promise.all(targets.map(userId => db.collection("notifications").doc(`${kind.type}_${refId}_${userId}`).set({ userId, companyId, targetProfile: "corporate", type: kind.type, title: kind.title, message,
       titulo: kind.title, mensagem: message, tipo: kind.type, metadata: { campaignId: refId }, dedupeKey: `${kind.type}_${refId}`, schemaVersion: 3, read: false, lida: false, createdAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: false }).catch(() => undefined)));
   } catch { /* o aviso nunca desfaz o cálculo */ }
 }

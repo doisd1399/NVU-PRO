@@ -68,7 +68,7 @@ final class JSONObject {
   // Keep all shared registry aliases aligned, without requiring npm dependencies.
   const registry = fs.readFileSync("functions/src/simulatorCurrencyRegistry.ts", "utf8");
   const entries = [...registry.matchAll(/\{ simulator: "([^"]+)", currency: "([^"]+)", aliases: (\[[^\]]+\])/g)];
-  assert.equal(entries.length, 4, "Shared simulator registry format changed");
+  assert.equal(entries.length, 6, "Shared simulator registry format changed");
   const fields = ["simulatorId", "simulatorCode", "simulatorKey", "simulatorName", "simulator",
     "simuladorId", "simuladorCodigo", "simuladorKey", "simuladorNome", "simulador",
     "gameId", "gameCode", "gameName", "packageId"];

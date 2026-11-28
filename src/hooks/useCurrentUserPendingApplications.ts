@@ -166,6 +166,9 @@ export function useCurrentUserPendingApplications(
   );
   const [loading, setLoading] = useState(() => Boolean(userId || email));
   const [queryError, setQueryError] = useState(false);
+  // Verdadeiro só quando o SERVIDOR respondeu a todas as consultas. Um resultado vazio vindo apenas do cache local (rede
+  // fraca/sem conexão) não prova que não há inscrição: a tela não pode afirmar "nenhuma pendência" com ele.
+  const [serverConfirmed, setServerConfirmed] = useState(false);
 
   useEffect(() => {
     const normalizedUserId = String(userId || "").trim();
@@ -189,12 +192,15 @@ export function useCurrentUserPendingApplications(
     // callback from racing the very first tap on SelectProfile.
     setLoading(true);
     setQueryError(false);
+    setServerConfirmed(false);
 
     let active = true;
     let userReady = !normalizedUserId;
     let emailReady = !normalizedEmail;
     let userSucceeded = !normalizedUserId;
     let emailSucceeded = !normalizedEmail;
+    let userConfirmed = !normalizedUserId;
+    let emailConfirmed = !normalizedEmail;
     const userApplications = new Map<string, RecruitmentApplication>();
     const emailApplications = new Map<string, RecruitmentApplication>();
 
@@ -212,7 +218,7 @@ export function useCurrentUserPendingApplications(
       // result is authoritative only after every requested identity query has
       // settled successfully; otherwise retain the last known cache instead
       // of making the pending UI disappear because one listener failed.
-      const canPublishEmpty = allSettled && !anyQueryFailed;
+      const canPublishEmpty = allSettled && !anyQueryFailed && userConfirmed && emailConfirmed;
       const nextVisibleApplications =
         nextApplications.length > 0 || canPublishEmpty
           ? nextApplications
@@ -231,6 +237,7 @@ export function useCurrentUserPendingApplications(
         setLoading(false);
         setQueryError(anyQueryFailed);
       }
+      setServerConfirmed(allSettled && !anyQueryFailed && userConfirmed && emailConfirmed);
     };
 
     const unsubscribers: Array<() => void> = [];
@@ -245,6 +252,7 @@ export function useCurrentUserPendingApplications(
       unsubscribers.push(
         onSnapshot(
           userPendingQuery,
+          { includeMetadataChanges: true },
           (snapshot) => {
             userApplications.clear();
             snapshot.docs.forEach((applicationDocument) => {
@@ -254,6 +262,7 @@ export function useCurrentUserPendingApplications(
               } as RecruitmentApplication);
             });
             userSucceeded = true;
+            userConfirmed = !snapshot.metadata.fromCache;
             userReady = true;
             publish();
           },
@@ -279,6 +288,7 @@ export function useCurrentUserPendingApplications(
       unsubscribers.push(
         onSnapshot(
           emailPendingQuery,
+          { includeMetadataChanges: true },
           (snapshot) => {
             emailApplications.clear();
             snapshot.docs.forEach((applicationDocument) => {
@@ -288,6 +298,7 @@ export function useCurrentUserPendingApplications(
               } as RecruitmentApplication);
             });
             emailSucceeded = true;
+            emailConfirmed = !snapshot.metadata.fromCache;
             emailReady = true;
             publish();
           },
@@ -359,5 +370,5 @@ export function useCurrentUserPendingApplications(
     };
   }, [applications, cacheKey, loading]);
 
-  return { applications, loading, queryError };
+  return { applications, loading, queryError, serverConfirmed };
 }

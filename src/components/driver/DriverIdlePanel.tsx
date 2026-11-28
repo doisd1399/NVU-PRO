@@ -1,16 +1,17 @@
 import React, { useState } from "react";
-import { ArrowLeft, ArrowRight, Briefcase, CheckCircle2, ChevronDown, ChevronRight, Clock, History, Route, Trophy, Truck, UserRound, Wallet } from "lucide-react";
+import { ArrowLeft, ArrowRight, Briefcase, CheckCircle2, ChevronDown, ChevronRight, ClipboardList, Clock, History, KeyRound, Package, Route, Trophy, Truck, UserRound, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useSessionStore } from "../../context/AppContext";
 import { useDriverRewards } from "../../hooks/useRewards";
 import { formatMoney } from "../../lib/partnerships";
 import { DiscreetDisclosure } from "../common/DiscreetDisclosure";
 import { DriverStatusRow } from "./DriverStatusRow";
+import { AchievementsSection } from "../achievements/AchievementsPanel";
 import type { CompanyProfile, Contract, Job } from "../../context/AppContext";
 import { resolveOperationContract } from "../../lib/operationResultSummary";
 import { deriveCurrentOperationProgress } from "../../lib/currentOperation";
 
-export type IdleView = "menu" | "works" | "history";
+export type IdleView = "menu" | "works" | "history" | "achievements";
 type IdleMenuItem = { id: string; label: string; icon: LucideIcon; hint?: string; badge?: string | number; soon?: boolean; disabled?: boolean; onSelect?: () => void };
 
 /**
@@ -46,9 +47,9 @@ export function DriverIdlePanel({ online, suspended, onAvailabilityChange, onPro
     { id: "history", label: "Histórico de operações", icon: History, onSelect: () => setView("history") },
     { id: "wallet", label: "Carteira", icon: Wallet, onSelect: onWallet },
     { id: "profile", label: "Perfil", icon: UserRound, onSelect: onProfile },
-    { id: "achievements", label: "Conquistas", icon: Trophy, soon: true, disabled: true },
+    { id: "achievements", label: "Conquistas", icon: Trophy, hint: "Metas do dia, da semana e do mês", onSelect: () => setView("achievements") },
   ];
-  const title = view === "works" ? "Trabalhos" : "Histórico de operações";
+  const title = view === "works" ? "Trabalhos" : view === "achievements" ? "Conquistas" : "Histórico de operações";
   return <section className="nvu-driver-idle-workspace nvu-workspace-theme" data-testid="driver-idle-panel" data-view={view}>
     <header className="nvu-idle-heading">
       <h1>Painel do motorista</h1>
@@ -71,7 +72,7 @@ export function DriverIdlePanel({ online, suspended, onAvailabilityChange, onPro
         <button type="button" className="nvu-idle-back" onClick={() => setView("menu")} aria-label="Voltar ao painel do motorista"><ArrowLeft size={18} aria-hidden="true" /></button>
         <h2>{title}</h2>
       </div>
-      {view === "works" ? works : history}
+      {view === "works" ? works : view === "achievements" ? <AchievementsSection kind="driver" subjectId={currentUser?.id} /> : history}
     </>}
   </section>;
 }
@@ -129,9 +130,11 @@ export function remainingLabel(deadlineMs: number, nowMs: number): string {
 }
 
 /** Fila de encaminhamentos (visual): cartões compactos; o trabalho com pagamento (oferta) ganha selo, destaque e as condições em blocos. */
-export function AssignedQueueView({ jobs, contracts, suspended, startingJobId, onStart, rewardOf, defaultOpenId, companyName, nowMs }: {
+export function AssignedQueueView({ jobs, contracts, suspended, startingJobId, onStart, rewardOf, defaultOpenId, companyName, nowMs, trailers, vehicles, trailerless }: {
   jobs: Job[]; contracts: Contract[]; suspended: boolean; startingJobId: string | null; onStart: (job: Job) => void;
   rewardOf: (job: Job) => { perTripCents: number; deadlineMs: number; maxTripsPerDriver: number; status: string } | undefined; defaultOpenId?: string; companyName?: string; nowMs?: number;
+  /** Nomes do reboque e do veículo do trabalho recebido (mesmos dados do cartão de "Encaminhar trabalho"). */
+  trailers?: { id: string; name: string }[]; vehicles?: { id: string; name: string }[]; trailerless?: boolean;
 }) {
   const now = nowMs ?? Date.now();
   const [expanded, setExpanded] = useState(true);
@@ -141,9 +144,11 @@ export function AssignedQueueView({ jobs, contracts, suspended, startingJobId, o
       <Route size={20} aria-hidden="true" /><span>Trabalhos recebidos</span><small>{jobs.length}</small><ChevronDown size={17} className={expanded ? "rotate-180" : ""} aria-hidden="true" />
     </button></h2>
     <div hidden={!expanded} id={id} className="nvu-queue-list">
-      {jobs.map((job, index) => {
+      {jobs.map(job => {
         const contract = resolveOperationContract(job, contracts), reward = rewardOf(job), deliveries = contract?.totalDeliveries || 0, days = contract?.deadlineDays || 0;
-        const facts = [deliveries ? `${deliveries} entregas` : "Entregas a definir", days ? `${days} ${days === 1 ? "dia" : "dias"}` : ""].filter(Boolean).join(" · ");
+        // Ônibus (WBDS): sem reboque e a contagem é de viagens, não de entregas.
+        const unit = trailerless ? "viagens" : "entregas";
+        const facts = [deliveries ? `${deliveries} ${unit}` : `${trailerless ? "Viagens" : "Entregas"} a definir`, days ? `${days} ${days === 1 ? "dia" : "dias"}` : ""].filter(Boolean).join(" · ");
         if (reward) {
           const trips = reward.maxTripsPerDriver || deliveries || 0, cap = trips ? reward.perTripCents * trips : 0, left = reward.deadlineMs ? remainingLabel(reward.deadlineMs, now) : "";
           const late = Boolean(reward.deadlineMs) && !left, subtitle = [companyName, contract?.simulator].filter(Boolean).join(" · ");
@@ -167,33 +172,30 @@ export function AssignedQueueView({ jobs, contracts, suspended, startingJobId, o
             </button>
           </article>;
         }
-        return <details key={job.id} className="nvu-queue-card nvu-idle-assigned-row" open={defaultOpenId === job.id || undefined}>
-          <summary>
-            <span className="nvu-queue-index">{index + 1}</span>
-            <span className="nvu-queue-title">
-              {job.partnershipId ? <em className="nvu-queue-chip">Parceria</em> : null}
-              <strong>{contract?.name || "Operação atribuída"}</strong>
-              <small>{facts}</small>
-            </span>
-            <ChevronDown size={16} aria-hidden="true" className="nvu-queue-chevron" />
-          </summary>
-          <div className="nvu-queue-body">
-            <dl className="nvu-queue-facts">
-                <div><dt>Entregas</dt><dd>{deliveries || "—"}</dd></div>
-                <div><dt>Prazo</dt><dd>{days ? `${days} ${days === 1 ? "dia" : "dias"}` : "—"}</dd></div>
-            </dl>
-            <button type="button" className="nvu-queue-start nvu-idle-assigned-start" onClick={() => onStart(job)} disabled={suspended || Boolean(startingJobId)}>
-              {startingJobId === job.id ? "Iniciando operação…" : "Iniciar operação"}
+        // Mesmo desenho do cartão de operação de "Encaminhar trabalho": ícone, nome, reboque, veículo, entregas e prazo.
+        const trailerId = contract?.trailerId || job.trailerId, trailerName = trailerId ? trailers?.find(item => item.id === trailerId)?.name : "";
+        const trailerLabel = trailerName || "Qualquer reboque", vehicleName = job.vehicleId ? vehicles?.find(item => item.id === job.vehicleId)?.name : "";
+        return <article key={job.id} className="nvu-received-card nvu-idle-assigned-row" data-testid="received-job-card" data-open={defaultOpenId === job.id || undefined}>
+          <div className="nvu-received-main">
+            <span className="nvu-received-symbol" aria-hidden="true"><ClipboardList size={23} strokeWidth={1.65} /></span>
+            <strong className="nvu-received-name">{contract?.name || "Operação atribuída"}{job.partnershipId ? <em className="nvu-queue-chip">Parceria</em> : null}</strong>
+            {trailerless ? null : <span className="nvu-received-line"><Truck size={14} strokeWidth={1.7} aria-hidden="true" />{trailerLabel}</span>}
+            {vehicleName ? <span className="nvu-received-line"><KeyRound size={14} strokeWidth={1.7} aria-hidden="true" />{vehicleName}</span> : null}
+            <span className="nvu-received-meta"><Package size={15} strokeWidth={1.7} aria-hidden="true" />{facts}</span>
+          </div>
+          <div className="nvu-driver-operation-timing nvu-idle-start-timing">
+            <button type="button" className="nvu-driver-start-work nvu-idle-assigned-start" onClick={() => onStart(job)} disabled={suspended || Boolean(startingJobId)} aria-busy={startingJobId === job.id}>
+              <ArrowRight size={15} aria-hidden="true" /><span>{startingJobId === job.id ? "Iniciando operação…" : "Iniciar operação"}</span>
             </button>
           </div>
-        </details>;
+        </article>;
       })}
     </div>
   </section>;
 }
 
 /** Existing manual assignments use their original startJob handler; a trabalho com pagamento é identificado pela oferta do motorista (escuta compartilhada). */
-export function DriverAssignedQueue(props: { jobs: Job[]; contracts: Contract[]; suspended: boolean; startingJobId: string | null; onStart: (job: Job) => void; companyName?: string }) {
+export function DriverAssignedQueue(props: { jobs: Job[]; contracts: Contract[]; suspended: boolean; startingJobId: string | null; onStart: (job: Job) => void; companyName?: string; trailers?: { id: string; name: string }[]; vehicles?: { id: string; name: string }[]; trailerless?: boolean }) {
   const { currentUser } = useSessionStore();
   const { offers } = useDriverRewards(currentUser?.id);
   const rewardOf = (job: Job) => offers.find(offer => offer.jobId === job.id && (offer.status === "pending" || offer.status === "accepted"));

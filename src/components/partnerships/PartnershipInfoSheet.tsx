@@ -3,7 +3,7 @@ import { BarChart3, Repeat } from "lucide-react";
 import { useSessionStore } from "../../context/AppContext";
 import { StableImage } from "../common/StableImage";
 import { ManagementDialog } from "../admin/management/ManagementDialog";
-import { formatDays, formatMoney, remainingText, roleIn, shortName, type Partnership } from "../../lib/partnerships";
+import { formatDays, formatPixMoney, remainingText, roleIn, shortName, type Partnership } from "../../lib/partnerships";
 import "../admin/management/OperationInfoSheet.css";
 
 const toneOf = (p: Partnership, late: boolean) => p.status === "cancelled" ? "cancelled" : p.status === "completed" ? "done" : late ? "overdue" : p.status === "accepted" || p.status === "pending" ? "pending" : "active";
@@ -17,7 +17,7 @@ export function PartnershipInfoSheet({ p, me, driverPhoto, onResults, onRepeat, 
   const { currentUser } = useSessionStore();
   const now = Date.now(), contractor = roleIn(p, me) === "contractor", s = p.settlement, pay = p.payment;
   const late = !["completed", "cancelled", "declined"].includes(p.status) && Boolean(p.deadlineMs) && p.deadlineMs <= now;
-  const tone = toneOf(p, late), money = (cents: number) => formatMoney(cents, p.currency);
+  const tone = toneOf(p, late), money = (cents: number) => formatPixMoney(cents);
   const percent = p.totalTrips ? Math.min(100, Math.round(p.progress / p.totalTrips * 100)) : 0;
   const person = p.driverName || "Motorista a designar", other = contractor ? `Executada por ${shortName(p.executorName)}` : `Contratada por ${shortName(p.contractorName)}`;
   const time = tone === "done" ? (s ? (s.late ? "Fora do prazo" : "No prazo") : "Operação encerrada") : tone === "cancelled" ? "Operação cancelada" : p.deadlineMs ? (remainingText(p.deadlineMs, now) || "Prazo vencido") : p.durationDays ? `${formatDays(p.durationDays)} após o aceite` : "Não definido";

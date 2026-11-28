@@ -510,6 +510,24 @@ body .nvu-admin-company-page.nvu-company-workspace .nvu-company-hero-content { p
 .nvu-queue-start:disabled { opacity: .55; cursor: not-allowed; }
 .nvu-queue-facts dd small { font-size: 11px; font-weight: 600; color: var(--idle-muted); }
 .nvu-queue-card[open] .nvu-queue-title small { display: none; } /* aberto, os blocos abaixo já mostram esses dados */
+
+/* Botões "Solicitar trabalho" e "Iniciar operação": mesmo estilo e reflexo do "Iniciar trabalho" (o contêiner traz as cores e a animação). */
+.nvu-driver-idle-workspace .nvu-driver-operation-timing { --timing-surface: var(--idle-icon-paper); --timing-line: var(--idle-line); --timing-reflection: rgb(255 255 255 / .28); --timing-reflection-edge: rgb(81 198 209 / .18); }
+.nvu-driver-idle-workspace .nvu-driver-operation-timing > .nvu-driver-start-work { color: var(--idle-text); min-height: 44px; font-size: 13.5px; }
+.nvu-idle-work-request > .nvu-driver-operation-timing { grid-column: 1 / -1; }
+
+/* Trabalho recebido: mesmo desenho do cartão de operação de "Encaminhar trabalho" (ícone, nome, reboque, veículo, entregas e prazo). */
+.nvu-received-card { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--idle-line); border-radius: 22px; background: color-mix(in srgb, var(--idle-icon-paper) 45%, transparent); }
+.nvu-received-card[data-open] { border-color: color-mix(in srgb, var(--idle-accent) 55%, var(--idle-line)); }
+.nvu-received-main { display: grid; grid-template-columns: 46px minmax(0, 1fr); column-gap: 14px; row-gap: 5px; align-items: center; }
+.nvu-received-symbol { grid-column: 1; grid-row: 1; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--idle-icon-paper); color: var(--idle-accent); }
+.nvu-received-main > :not(.nvu-received-symbol) { grid-column: 2; }
+.nvu-received-name { grid-row: 1; align-self: center; min-height: 46px; }
+.nvu-received-name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; line-height: 1.3; color: var(--idle-text); overflow-wrap: anywhere; }
+.nvu-received-line, .nvu-received-meta { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.nvu-received-line { color: var(--idle-muted); }
+.nvu-received-meta { color: var(--idle-text); }
+.nvu-received-line svg, .nvu-received-meta svg { flex-shrink: 0; color: var(--idle-muted); }
 /* Oferta de trabalho (layout "Compacto"): números menores, respiro entre as faixas, altura baixa. */
 .nvu-offer-card { --offer-gold: #b7791f; display: grid; gap: 13px; padding: 14px; border-radius: 20px; border: 1px solid color-mix(in srgb, var(--idle-accent) 35%, var(--idle-line)); background: linear-gradient(155deg, color-mix(in srgb, var(--idle-accent) 14%, var(--idle-paper)), var(--idle-paper) 62%, color-mix(in srgb, #6b57d6 7%, var(--idle-paper))); box-shadow: 0 10px 28px rgba(15, 35, 42, .10), inset 0 1px 0 rgba(255, 255, 255, .5); }
 .dark .nvu-offer-card { --offer-gold: #ffd98a; box-shadow: 0 14px 34px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .10); }

@@ -1,3 +1,4 @@
+import { emitVoiceObservation } from '../lib/voiceEventSource';
 import { lookupPrivateProfiles, queryPrivateUsers } from "../services/privateUserProfiles";
 import { deleteCompanyCanonical } from "../services/seniorAccountAdministrationService";
 import { manageFleetMembership } from "../services/fleetMembershipService";
@@ -113,7 +114,6 @@ import {
   resolvePersistedUserProfilePhoto,
 } from "../lib/profilePhotoRecovery";
 import {
-  createCorporateNotifications,
   createNotification,
   resolveNotifications,
 } from "../services/notificationService";
@@ -2054,16 +2054,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         // Identity reconciliation belongs to the Auth boundary, not to the
         // Login page. It runs once per observer generation and never blocks the
         // selector; companyMembers remains the only authorization authority.
+        // O limite de espera NÃO descarta a reconciliação: ele só deixa de segurar a tela. Se ela terminar depois (rede móvel
+        // lenta), o estado volta a "complete" sozinho e os vínculos são relidos; antes, o resultado tardio era ignorado e a
+        // conta ficava presa em "Não foi possível confirmar seu vínculo" até um toque manual.
+        let identitySettled = false;
         let identityTimeout: number | undefined;
-        const identityReconciliation = new Promise<Awaited<ReturnType<typeof unifyUserDocument>>>((resolve, reject) => {
-          identityTimeout = window.setTimeout(
-            () => reject(new Error("identity-reconciliation-timeout")),
-            12_000,
+        const failIdentity = (identityError: unknown) => {
+          if (!isCurrentGeneration(firebaseUser.uid, sessionGeneration)) return;
+          console.warn("[NVU Identity] Reconciliation deferred.", identityError);
+          setIdentityReconciliationStatus("failed");
+          setSessionRecovering(false);
+          publishSessionDiagnostic(
+            "IDENTITY_RECONCILIATION_FAILED",
+            firebaseUser.uid,
+            sessionGeneration,
+            identityError instanceof Error
+              ? identityError.message
+              : String(identityError),
           );
-          void unifyUserDocument(firebaseUser).then(resolve, reject);
-        });
-        void identityReconciliation
+        };
+        identityTimeout = window.setTimeout(() => {
+          if (identitySettled) return;
+          failIdentity(new Error("identity-reconciliation-timeout"));
+        }, 12_000);
+        void unifyUserDocument(firebaseUser)
           .then(() => {
+            identitySettled = true;
+            if (identityTimeout !== undefined) window.clearTimeout(identityTimeout);
             if (!isCurrentGeneration(firebaseUser.uid, sessionGeneration)) return;
             setIdentityReconciliationStatus("complete");
             publishSessionDiagnostic(
@@ -2073,21 +2090,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
             );
           })
           .catch((identityError) => {
-            if (!isCurrentGeneration(firebaseUser.uid, sessionGeneration)) return;
-            console.warn("[NVU Identity] Reconciliation deferred.", identityError);
-            setIdentityReconciliationStatus("failed");
-            setSessionRecovering(false);
-            publishSessionDiagnostic(
-              "IDENTITY_RECONCILIATION_FAILED",
-              firebaseUser.uid,
-              sessionGeneration,
-              identityError instanceof Error
-                ? identityError.message
-                : String(identityError),
-            );
-          })
-          .finally(() => {
+            identitySettled = true;
             if (identityTimeout !== undefined) window.clearTimeout(identityTimeout);
+            failIdentity(identityError);
           });
         let listenerHydrated = false;
         try {
@@ -3529,6 +3534,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
               (doc) => ({ ...doc.data(), id: doc.id }) as Job,
             ).map(mergeManagedConfirmedJob).filter(job => !job.archived);
             if (activeRole === "driver" && !snap.metadata.fromCache) operationOutbox.observe(uid, targetCompanyId, nextJobs);
+            if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites) emitVoiceObservation({ kind: "jobs", userId: uid, companyId: targetCompanyId, role: activeRole, rows: snap.docs.filter(d => !d.metadata.hasPendingWrites).map(d => ({ ...d.data(), id: d.id })) });
             // Prioritize the single contract required by the driver's current
             // operation instead of waiting for the full company contract
             // collection before the screen can render.
@@ -3833,21 +3839,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         throw new Error("addDoc recruitment_applications failed: " + err.message);
       }
 
-      try {
-        await createCorporateNotifications({
-          companyId: data.companyId,
-          type: "RH_APPLICATION",
-          title: "Nova inscrição no RH",
-          message: `${data.fullName} enviou uma inscrição para a empresa.`,
-          metadata: { applicationId: applicationRef.id, applicantUserId: data.userId ?? null },
-          dedupeKey: `RH_APPLICATION_${applicationRef.id}`,
-        });
-      } catch (notificationError) {
-        console.error(
-          "[NVU Notifications] A inscrição foi salva, mas o aviso corporativo falhou:",
-          notificationError,
-        );
-      }
+      // O aviso aos gestores é criado no servidor (gatilho em recruitment_applications): o candidato não tem permissão
+      // para gravar avisos em nome da empresa, e antes disso o RH nunca era avisado.
 
       if (auth.currentUser) {
         // Use setDoc with merge: true instead of updateDoc to ensure it doesn't fail if the user doc hasn't been created yet
@@ -4721,24 +4714,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         updatedAt: new Date().toISOString(),
       });
 
-      // Notifica proprietário e todos os administradores ativos da empresa.
-      if (activeCompany) {
-        try {
-          await createCorporateNotifications({
-            companyId,
-            type: "WORK_REQUEST",
-            title: "Nova solicitação de entrada",
-            message: `${currentUser?.name || "Um motorista"} solicitou entrada na empresa ${activeCompany.companyName}.`,
-            metadata: { driverId: uid },
-            dedupeKey: `JOIN_COMPANY_${companyId}_${uid}`,
-          });
-        } catch (notificationError) {
-          console.error(
-            "[NVU Notifications] A solicitação foi salva, mas o aviso corporativo falhou:",
-            notificationError,
-          );
-        }
-      }
+      // Proprietário e administradores ativos são avisados pelo servidor (gatilho em solicitacoes_motoristas).
 
       alert("Solicitação enviada com sucesso!");
     } catch (e) {
@@ -4997,23 +4973,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
       const demandRef = await addDoc(collection(db, "jobDemands"), payload);
 
-      const driverName = currentUser?.name || "Um motorista";
-      try {
-        await createCorporateNotifications({
-          companyId: targetCompanyId,
-          type: "WORK_REQUEST",
-          title: "Nova solicitação de trabalho",
-          message: `${driverName} solicitou uma nova operação.`,
-          metadata: { demandId: demandRef.id, driverId: uid },
-          dedupeKey: `WORK_REQUEST_${demandRef.id}`,
-        });
-
-      } catch (notificationError) {
-        console.error(
-          "[NVU Notifications] A solicitação foi salva, mas o aviso corporativo falhou:",
-          notificationError,
-        );
-      }
+      // O aviso aos gestores é criado pelo servidor (gatilho em jobDemands).
+      void demandRef;
     } catch (e) {
       handleFirebaseError(e);
       throw e;

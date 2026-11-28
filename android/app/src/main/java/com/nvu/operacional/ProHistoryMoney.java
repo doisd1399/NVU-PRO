@@ -63,8 +63,10 @@ final class ProHistoryMoney {
             if (!simulator.isEmpty()) simulators.add(simulator);
         }
         if (simulators.size() > 1) return new Resolution("", "conflict", "SIMULATOR_METADATA_CONFLICT");
+        // Moeda interna do jogo, igual ao registro compartilhado: TOE3 e ETS2 em euro, ATS em dólar, demais em real.
         String simulatorCurrency = simulators.isEmpty() ? ""
-            : simulators.contains("TOE3") ? "EUR" : "BRL";
+            : simulators.contains("TOE3") || simulators.contains("ETS2") ? "EUR"
+            : simulators.contains("ATS") ? "USD" : "BRL";
 
         Set<String> explicit = new LinkedHashSet<>();
         for (String field : CURRENCY_FIELDS) {
@@ -156,6 +158,10 @@ final class ProHistoryMoney {
                 return "WBDS";
             case "TOE3": case "TOE 3": case "TRUCKERS OF EUROPE 3":
                 return "TOE3";
+            case "ETS2": case "ETS 2": case "EURO TRUCK SIMULATOR 2": case "EURO TRUCK SIMULATOR2": case "EUROTRUCKSIMULATOR2":
+                return "ETS2";
+            case "ATS": case "AMERICAN TRUCK SIMULATOR": case "AMERICANTRUCKSIMULATOR":
+                return "ATS";
             default: return "";
         }
     }

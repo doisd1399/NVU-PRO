@@ -6,12 +6,19 @@ import android.media.projection.MediaProjectionConfig;
 import android.media.projection.MediaProjectionManager;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.Settings;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
-/** Requests a real user-authorized full-display projection, once per run. */
+/**
+ * Requests a real user-authorized full-display projection, once per run.
+ *
+ * The driver may ask for it on purpose even when "Sobrepor a outros apps" is already on: one
+ * authorization then covers the whole Pro session, and the receipt of every trip is read from the
+ * same capture instead of asking Android again at each finish. That request carries
+ * {@link #EXTRA_ALLOW_PERSISTENT_OVERLAY}; without it the legacy behavior is kept.
+ */
 public final class ProOverlayProbeActivity extends Activity {
+    public static final String EXTRA_ALLOW_PERSISTENT_OVERLAY = "allowPersistentOverlay";
     private static final int CONSENT = 3939;
 
     @Override protected void onCreate(Bundle state) {
@@ -22,7 +29,12 @@ public final class ProOverlayProbeActivity extends Activity {
             finish();
             return;
         }
-        if (Settings.canDrawOverlays(this)) {
+        // No capture session is alive here, so this reading is the driver's own permission. It is
+        // also what lets the bubble survive the end of the session when the permanent one exists.
+        boolean persistentOverlay = ProModeController.hasPersistentOverlay(this);
+        boolean allowPersistent = getIntent() != null
+            && getIntent().getBooleanExtra(EXTRA_ALLOW_PERSISTENT_OVERLAY, false);
+        if (persistentOverlay && !allowPersistent) {
             record("ALREADY_GRANTED", "Sobreposição já ativa antes do teste; não prova a concessão temporária");
             finish();
             return;

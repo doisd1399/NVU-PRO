@@ -5,10 +5,16 @@ import android.content.Context;
 /**
  * Single entry coordinator for the Android Pro mode.
  *
- * The system overlay permission is queried only at an explicit Pro start click
- * and when the activity resumes after this controller opened Android settings.
- * Services consume the cached decision; they do not call Settings.canDrawOverlays
- * on every lifecycle, overlay or foreground transition.
+ * The system overlay permission is queried only at an explicit Pro start click,
+ * when the activity resumes after this controller opened Android settings, when an
+ * authorized capture session ends, and for the status the Web layer shows while no
+ * capture session exists. Services consume the cached decision; they do not call
+ * Settings.canDrawOverlays on every lifecycle, overlay or foreground transition.
+ *
+ * Two grants can make the bubble possible: the persistent one (the driver switched
+ * "Sobrepor a outros apps" on) and the temporary one that an authorized capture
+ * session lends. They may coexist; the persistent one is tracked separately so the
+ * bubble survives the end of a capture session whenever the persistent grant exists.
  *
  * The service start itself is intentionally fire-and-return: Android continues
  * foreground-service preparation in the background while the Web/native UI can
@@ -28,6 +34,12 @@ public final class ProModeController {
 
     private static final Object LOCK = new Object();
     private static volatile Boolean cachedOverlayPermission;
+    /**
+     * What the driver switched on in Android Settings, as last read while no capture session
+     * was alive. Null means "never read without a session". It is what keeps the bubble alive
+     * when an authorized capture session ends but the persistent permission exists.
+     */
+    private static volatile Boolean cachedPersistentGrant;
     private static volatile boolean cachedPermissionIsTemporary;
     private static volatile boolean awaitingOverlaySettingsReturn;
     private static volatile long lastOverlayValidationAt;
@@ -62,6 +74,31 @@ public final class ProModeController {
         // actually granted overlay. Its lifetime bounds the temporary grant.
         return ProOverlayAuthorizationPolicy.isAuthorized(cachedOverlayPermission,
             cachedPermissionIsTemporary, ProOverlayProbeService.isActive());
+    }
+
+    /**
+     * True only when the driver enabled "Sobrepor a outros apps" for NVU in Android Settings.
+     * The temporary grant that an authorized capture session lends to the bubble never counts,
+     * so the Web layer can offer both bubbles at the same time without mixing them up.
+     */
+    public static boolean hasPersistentOverlay(Context context) {
+        if (context == null) return false;
+        if (!ProOverlayProbeService.isSessionLive()) {
+            // No session exists, so this reading is reliable. Silent: it must not overwrite the
+            // diagnostic reason/time of the explicit validation points.
+            boolean granted = queryOverlay(context);
+            boolean live = ProOverlayProbeService.isSessionLive();
+            synchronized (LOCK) { applyReading(granted, live); }
+        }
+        return ProOverlayAuthorizationPolicy.isPersistentGrant(cachedPersistentGrant);
+    }
+
+    /**
+     * The authorized capture session ended: read Android again now that no temporary grant can
+     * be mixed in, so a persistent permission keeps the bubble and a temporary one removes it.
+     */
+    public static boolean onProjectionEnded(Context context) {
+        return refreshOverlayPermission(context, "PROJECTION_ENDED");
     }
 
     public static void onServiceCreate(Context context) {
@@ -121,14 +158,29 @@ public final class ProModeController {
 
     private static boolean refreshOverlayPermission(Context context, String reason) {
         if (context == null) return false;
-        boolean granted = NvuPermissionManager.hasOverlay(context.getApplicationContext());
+        boolean liveBefore = ProOverlayProbeService.isSessionLive();
+        boolean granted = queryOverlay(context);
+        boolean live = liveBefore || ProOverlayProbeService.isSessionLive();
         synchronized (LOCK) {
-            cachedOverlayPermission = granted;
-            cachedPermissionIsTemporary = granted && ProOverlayProbeService.isActive();
+            applyReading(granted, live);
             awaitingOverlaySettingsReturn = false;
             lastOverlayValidationAt = System.currentTimeMillis();
             lastOverlayValidationReason = reason == null ? "UNKNOWN" : reason;
         }
         return granted || ProOverlayProbeService.isActive();
+    }
+
+    /** The only place that asks Android whether NVU may draw over other apps. */
+    private static boolean queryOverlay(Context context) {
+        return NvuPermissionManager.hasOverlay(context.getApplicationContext());
+    }
+
+    /** Caller holds LOCK. */
+    private static void applyReading(boolean granted, boolean captureSessionLive) {
+        cachedOverlayPermission = granted;
+        cachedPersistentGrant = ProOverlayAuthorizationPolicy.nextPersistentGrant(
+            cachedPersistentGrant, granted, captureSessionLive);
+        cachedPermissionIsTemporary = ProOverlayAuthorizationPolicy.isTemporaryGrant(
+            granted, captureSessionLive, cachedPersistentGrant);
     }
 }

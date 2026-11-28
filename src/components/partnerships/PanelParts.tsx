@@ -1,7 +1,7 @@
 import React, { useContext, useMemo } from "react";
 import { ArrowDownLeft, ArrowUpRight, Check, ChevronRight, FileText, Trash2 } from "lucide-react";
 import {
-  formatDays, formatMoney, resultsOf, roleIn, WALLET_STATUS_LABEL, type Partnership, type WalletEntry, type WalletTotals, shortName } from "../../lib/partnerships";
+  formatDays, formatGameMoney, formatMoney, formatPixMoney, resultsOf, roleIn, WALLET_STATUS_LABEL, type Partnership, type WalletEntry, type WalletTotals, shortName } from "../../lib/partnerships";
 import { partnershipOperation } from "../../lib/partnershipOperation";
 import { ManagementOperationCard } from "../admin/management/ManagementOperationCard";
 import { Avatar, fmtDay, LogoContext } from "./shared";
@@ -49,7 +49,7 @@ export function OfferRow({ p, me, now, onOpen }: { p: Partnership; me: string; n
   const needsDriver = received && p.status === "accepted" && !p.jobId;
   const status = p.status === "pending" ? { text: received ? "Responder" : "Aguardando", tone: "warn" } : needsDriver ? { text: "Designar", tone: "warn" }
     : p.status === "accepted" ? { text: "Aceita", tone: "good" } : p.status === "declined" ? { text: "Recusada", tone: "muted" } : p.status === "cancelled" ? { text: "Cancelada", tone: "muted" } : { text: "Em andamento", tone: "good" };
-  const facts = [`${p.totalTrips} ${p.totalTrips === 1 ? "viagem" : "viagens"}`, p.durationDays ? formatDays(p.durationDays) : "", p.agreedAmountCents ? formatMoney(p.agreedAmountCents, p.currency) : ""].filter(Boolean);
+  const facts = [`${p.totalTrips} ${p.totalTrips === 1 ? "viagem" : "viagens"}`, p.durationDays ? formatDays(p.durationDays) : "", p.agreedAmountCents ? formatPixMoney(p.agreedAmountCents) : ""].filter(Boolean);
   return <button type="button" className="b2p-row" onClick={onOpen} aria-label={`${p.operationName}, ${other.name}, ${status.text}`}>
     <Avatar name={other.name} companyId={other.id} size={44} />
     <span className="b2p-row-head"><strong className="b2p-row-title">{p.operationName}</strong>
@@ -67,7 +67,7 @@ export function HistoryRow({ p, me, onOpen, onDelete, busy }: { p: Partnership; 
   const row = <button type="button" className="b2p-wrow" onClick={onOpen} aria-label={`Abrir ${p.operationName}`}>
     <span className="b2p-wico" data-k={p.status === "completed" ? "ganho" : "investimento"} style={p.status === "completed" ? undefined : { background: "var(--central-soft)", color: "var(--central-muted)" }}>{p.status === "completed" ? <Check size={17} aria-hidden="true" /> : <FileText size={17} aria-hidden="true" />}</span>
     <div><b>{p.operationName}</b><small>{other.name} · {fmtDay(p.updatedAtMs)}</small></div>
-    <span className="b2p-amt"><strong data-k="x">{p.status === "completed" ? `${p.progress}/${p.totalTrips}` : label}</strong><span>{p.status === "completed" ? (p.settlement ? formatMoney(p.settlement.finalCents, p.currency) : formatMoney(results.earningsCents, p.currency)) : "—"}</span></span>
+    <span className="b2p-amt"><strong data-k="x">{p.status === "completed" ? `${p.progress}/${p.totalTrips}` : label}</strong><span>{p.status === "completed" ? (p.settlement ? formatPixMoney(p.settlement.finalCents) : formatGameMoney(results.earningsCents, p)) : "—"}</span></span>
   </button>;
   // Cancelada ou recusada pode ser excluída da lista da empresa.
   return onDelete && (p.status === "cancelled" || p.status === "declined")
@@ -81,8 +81,8 @@ export function WalletRow({ e, busy, onAction, actionLabel }: { e: WalletEntry; 
     <div className="b2p-wrow">
       <span className="b2p-wico" data-k={e.kind}>{gain ? <ArrowDownLeft size={18} aria-hidden="true" /> : <ArrowUpRight size={18} aria-hidden="true" />}</span>
       <div><b>{e.title}</b><small>{e.counterpart} · {gain ? "Ganho" : "Investimento"} · {fmtDay(e.atMs)}</small>
-        {e.late ? <small style={{ color: "var(--central-warning)" }}>Fora do prazo: −25% ({formatMoney(e.discountCents, e.currency)}) sobre {formatMoney(e.agreedCents, e.currency)}</small> : null}</div>
-      <span className="b2p-amt"><strong data-k={e.kind}>{gain ? "+ " : "− "}{formatMoney(e.amountCents, e.currency)}</strong><span>{WALLET_STATUS_LABEL[e.status]}</span></span>
+        {e.late ? <small style={{ color: "var(--central-warning)" }}>Fora do prazo: −25% ({formatPixMoney(e.discountCents)}) sobre {formatPixMoney(e.agreedCents)}</small> : null}</div>
+      <span className="b2p-amt"><strong data-k={e.kind}>{gain ? "+ " : "− "}{formatPixMoney(e.amountCents)}</strong><span>{gain && e.status === "liquidado" ? "Recebido · no caixa" : WALLET_STATUS_LABEL[e.status]}</span></span>
     </div>
     {onAction ? <div className="b2p-wactions"><button type="button" className="b2p-btn" data-v="primary" data-size="sm" disabled={busy} onClick={onAction}>{actionLabel}</button></div> : null}
   </>;

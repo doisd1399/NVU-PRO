@@ -27,6 +27,17 @@ try {
   assert.match(await page.locator("body").innerText(), /Nenhuma inscrição ou cadastro pendente foi encontrado nesta conta\./);
   checks.push("An account the server has not enabled still sees the old Pendências page");
 
+  // 1b. Sem confirmação do servidor (internet fraca): NUNCA afirma "nenhuma pendência"; explica, oferece tentar de novo e tenta sozinho.
+  await page.goto(url("?enabled=0&unconfirmed=1"));
+  await page.getByTestId("pending-link-unconfirmed").waitFor();
+  const weak = await page.locator("body").innerText();
+  assert.match(weak, /Confirmando seu vínculo/); assert.doesNotMatch(weak, /Nenhuma inscrição ou cadastro pendente/);
+  await page.getByRole("button", { name: "Tentar novamente" }).click();
+  assert.deepEqual(await page.evaluate(() => (window as any).qaPersonal.refreshes), ["manual"], "o toque pede nova confirmação do vínculo");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  assert.equal((await page.evaluate(() => (window as any).qaPersonal.refreshes)).length, 2, "voltar a conexão também tenta de novo, sem ação da pessoa");
+  checks.push("Without server confirmation the page never claims there is nothing pending; it retries by tap and when the connection returns");
+
   // 2. Enabled: the personal area.
   await page.goto(url());
   await page.getByTestId("personal-area").waitFor();

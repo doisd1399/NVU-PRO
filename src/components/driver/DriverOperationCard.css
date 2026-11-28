@@ -11,6 +11,13 @@
 .nvu-driver-op-photo:disabled { cursor: wait; }
 .nvu-driver-op-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .nvu-driver-op-photo-empty { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+/* Veículo sem foto (confirmado): a região da foto pede a foto antes de começar. */
+.nvu-driver-op-photo[data-alert="1"] { border: 1.5px dashed color-mix(in srgb, #d97706 70%, transparent); background: color-mix(in srgb, #f59e0b 9%, var(--central-soft)); }
+.nvu-driver-op-photo-alert { flex-direction: column; justify-content: center; gap: 6px; padding: 14px 20px; text-align: center; color: #b45309; }
+.nvu-driver-op-photo-alert strong { font-size: 15px; font-weight: 700; line-height: 1.3; color: #9a4a06; }
+.nvu-driver-op-photo-alert small { max-width: 32ch; font-size: 12px; line-height: 1.45; color: var(--central-muted); }
+.dark .nvu-driver-op-photo-alert { color: #f4bf72; }
+.dark .nvu-driver-op-photo-alert strong { color: #f8d08f; }
 .nvu-driver-op-photo-busy { position: absolute; right: 8px; bottom: 8px; padding: 3px 10px; border-radius: 8px; background: rgb(0 0 0 / .7); color: #fff; font-size: 12px; }
 .nvu-driver-op-photo-note { margin: 0; color: var(--central-muted); font-size: 12px; line-height: 1.4; }
 .nvu-driver-op-photo-note[data-tone="error"] { color: #d63d55; }

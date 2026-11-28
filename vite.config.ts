@@ -32,9 +32,12 @@ export default defineConfig(() => {
     },
     plugins: [react(), tailwindcss()],
     resolve: {
-      alias: {
-        "@": path.resolve(__dirname, "."),
-      },
+      alias: [
+        { find: "@", replacement: path.resolve(__dirname, ".") },
+        // Gravações e envios passam pelo ícone de "carregando" (src/lib/activity.ts); o resto do SDK é reexportado igual.
+        { find: /^firebase\/firestore$/, replacement: path.resolve(__dirname, "src/lib/firestoreTracked.ts") },
+        { find: /^firebase\/storage$/, replacement: path.resolve(__dirname, "src/lib/storageTracked.ts") },
+      ],
     },
     optimizeDeps: {
       include: [
@@ -43,8 +46,8 @@ export default defineConfig(() => {
         "react-router-dom",
         "firebase/app",
         "firebase/auth",
-        "firebase/firestore",
-        "firebase/storage",
+        "@firebase/firestore",
+        "@firebase/storage",
         "lucide-react",
       ],
     },

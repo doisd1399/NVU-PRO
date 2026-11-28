@@ -1,3 +1,4 @@
+import { emitVoiceObservation } from '../../lib/voiceEventSource';
 import { withTripJournalLock } from "../offline/tripJournalLock";
 import { localCommitStep, tagLocalCommitError } from "../../lib/localCommitDiagnostic";
 import { auth } from "../../lib/firebase";
@@ -545,6 +546,7 @@ export class SyncEngine {
           else canonicalTripRepository.applyServerSnapshot(confirmedTrip);
           const confirmedItem = await this.patchEntry(id, (current) => ({ ...current, trip: confirmedTrip, state: "SERVER_CONFIRMED", confirmedAt: new Date().toISOString(), syncingAt: undefined, lastError: undefined }), syncingAt);
           if (!confirmedItem) return;
+          if (!deleting && !updating) emitVoiceObservation({ kind: "trip-ack", userId: confirmedTrip.driverId, companyId: confirmedTrip.companyId, role: "driver", rows: [{ ...confirmedTrip, id: confirmedTrip.canonicalTripId }] });
           if (!updating && !deleting && id !== result.tripId) {
             // The writer recognized the same receipt under its original ID.
             // Forget only the proven duplicate local projection, never history.
@@ -613,6 +615,7 @@ export class SyncEngine {
               syncStatus: retryable ? "pending_sync" : "validation_failed",
               validationStatus: retryable ? "PENDING_VALIDATION" : "VALIDATION_FAILED",
             } as CanonicalTrip;
+            if (!retryable && item.operation !== "DELETE" && failedItem) emitVoiceObservation({ kind: "trip-failed", userId: item.trip.driverId, companyId: item.trip.companyId, role: "driver", rows: [{ id: tripIdOf(item.trip), driverId: item.trip.driverId, companyId: item.trip.companyId, definitive: true }] });
             const localSyncStatus = retryable ? "PENDING_SYNC" : "CONFLICT";
             this.offlineDatabase.save({ ...localRecord, trip: failedTrip, syncStatus: localSyncStatus });
             canonicalTripRepository.applyLocalSyncState(failedTrip, localSyncStatus);

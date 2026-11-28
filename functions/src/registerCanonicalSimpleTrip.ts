@@ -186,7 +186,8 @@ export const registerCanonicalSimpleTrip = functions.region(...CALLABLE_REGIONS)
     const idempotencyKey = boundedId(trip.idempotencyKey || trip.clientRequestId || tripId, "idempotencyKey");
     const origin = text(trip.origem || trip.origin, 180);
     const destination = text(trip.destino || trip.destination, 180);
-    if (!origin || !destination || origin.toLowerCase() === destination.toLowerCase()) fail("invalid-argument", "Rota inválida.");
+    // Origem igual ao destino é válida (ex.: viagens de ônibus de turismo do jogo, que saem e voltam ao mesmo lugar).
+    if (!origin || !destination) fail("invalid-argument", "Rota inválida.");
     if (!simulator && !isPrint) fail("invalid-argument", "Simulador não informado.");
     const amountCents = normalizeAmount(trip);
     if (isSimple && trip.receiptText && readSimpleReceiptAmountCents(simulator, text(trip.receiptText, 5000)) !== amountCents) {

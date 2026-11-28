@@ -1,3 +1,4 @@
+import { emitVoiceObservation } from '../lib/voiceEventSource';
 import { pageCacheKey, readPageSnapshot, writePageSnapshot, removePageSnapshot, isPermissionFailure } from "../lib/pageReadCache";
 import { publicCompanyIdentity } from "../lib/publicCompanyIdentity";
 import React, {
@@ -789,6 +790,7 @@ export const useCompanyRecruitmentController = ({
         if (!readPageSnapshot(applicationCacheKey) && rows.length) setRecruitmentApplications(rows);
         return;
       }
+      if (activeRole === "admin" && targetCompanyId && !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) emitVoiceObservation({ kind: "candidates", userId, companyId: targetCompanyId, role: "admin", rows });
       writePageSnapshot(applicationCacheKey, rows);
       setRecruitmentApplications(rows);
     };

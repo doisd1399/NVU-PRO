@@ -17,6 +17,9 @@ export const NOTIFICATION_CREATED_EVENT = "nvu-notification-created";
 
 export type NotificationType =
   | "NEW_OPERATION"
+  | "JOB_NUDGE"
+  | "CHAT_MESSAGE"
+  | "VEHICLE_PHOTO_REQUIRED"
   | "RH_APPLICATION"
   | "WORK_REQUEST"
   | "OPERATION_COMPLETED"
@@ -47,7 +50,7 @@ export interface AppNotification {
 
 export interface CorporateNotificationInput {
   companyId: string;
-  type: Exclude<NotificationType, "NEW_OPERATION">;
+  type: Exclude<NotificationType, "NEW_OPERATION" | "JOB_NUDGE" | "CHAT_MESSAGE" | "VEHICLE_PHOTO_REQUIRED">;
   title: string;
   message: string;
   metadata?: Record<string, unknown>;

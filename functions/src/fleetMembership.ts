@@ -1,3 +1,4 @@
+import { planRewardCleanup, queryRewardOffers, rewardCleanupWrites, writeRewardCleanup } from "./rewardMembershipCleanup";
 import { randomUUID } from "node:crypto";
 import * as admin from "./firebaseAdmin";
 import * as functions from "firebase-functions/v1";
@@ -40,7 +41,7 @@ export async function removeFleetMemberCore(db: FirebaseFirestore.Firestore, con
     // never with every applicant/employee of a large company. Legacy email
     // and driverId aliases remain covered and tenant-checked below.
     const jobsCollection = db.collection("trabalhos");
-    const [applicationQueries, requestQueries, companyMembers, simulatorMembers, canonicalJobs, legacyJobs, driverState] = await Promise.all([
+    const [applicationQueries, requestQueries, companyMembers, simulatorMembers, canonicalJobs, legacyJobs, driverState, rewardRows] = await Promise.all([
       Promise.all([tx.get(db.collection("recruitment_applications").where("userId", "==", targetUserId)),
         ...emails.map(email => tx.get(db.collection("recruitment_applications").where("email", "==", email)))]),
       Promise.all([tx.get(db.collection("solicitacoes_motoristas").where("motoristaId", "==", targetUserId)),
@@ -51,6 +52,7 @@ export async function removeFleetMemberCore(db: FirebaseFirestore.Firestore, con
       // Equality-only legacy alias; status is filtered below so no new index is required.
       tx.get(jobsCollection.where("companyId", "==", companyId).where("motoristaId", "==", targetUserId).limit(REMOVAL_MAX_LEGACY_RECORDS + 1)),
       tx.get(db.collection("operationalDriverStates").doc(operationalDriverStateId(companyId, targetUserId))),
+      queryRewardOffers(tx, db, companyId, targetUserId),
     ]);
     if (legacyJobs.size > REMOVAL_MAX_LEGACY_RECORDS)
       throw new functions.https.HttpsError("failed-precondition", "O histórico deste vínculo requer manutenção administrativa antes da remoção.");
@@ -67,11 +69,12 @@ export async function removeFleetMemberCore(db: FirebaseFirestore.Firestore, con
       if (vehicle) resources.set(`veiculos/${vehicle}`, { collection: "veiculos", id: id(vehicle, "Veículo"), key: "vehicleId" });
       if (trailer) resources.set(`reboques/${trailer}`, { collection: "reboques", id: id(trailer, "Reboque"), key: "trailerId" });
     }
-    const usage = await Promise.all([...resources.values()].map(async resource => {
+    // Ofertas de campanha de recompensa: o plano sai junto com a leitura de uso dos veículos/reboques (mesma rodada).
+    const [usage, rewards] = await Promise.all([Promise.all([...resources.values()].map(async resource => {
       const [asset, others] = await Promise.all([tx.get(db.collection(resource.collection).doc(resource.id)),
         tx.get(jobsCollection.where("companyId", "==", companyId).where(resource.key, "==", resource.id).where("status", "in", ["active", "delayed", "awaiting_completion"]))]);
       return { asset, shared: others.docs.some(row => !closing.has(row.id) && row.get("deleted") !== true) };
-    }));
+    })), planRewardCleanup(tx, db, rewardRows, targetUserId)]);
     // A tombstone may predate cleanup of old user fields and application/request
     // projections. A repeated removal must finish that cleanup instead of
     // reporting success while stale fleet associations remain visible.
@@ -94,7 +97,7 @@ export async function removeFleetMemberCore(db: FirebaseFirestore.Firestore, con
       target.user.companyId === companyId || target.user.empresaId === companyId ||
       target.user.currentRecruitmentCompanyId === companyId);
     if (target.revoked && target.members.empty && !target.owner && simulatorMembers.empty &&
-        revokedApplications.length === 0 && revokedRequests.length === 0 && !staleUserMembership && openJobs.length === 0)
+        revokedApplications.length === 0 && revokedRequests.length === 0 && !staleUserMembership && openJobs.length === 0 && rewards.offers.length === 0)
       return { success: true, targetUserId, companyId, removed: true, cancelledJobs: 0, cancelledJobIds: [] as string[] };
     let replacement = "";
     if (target.owner) {
@@ -104,13 +107,14 @@ export async function removeFleetMemberCore(db: FirebaseFirestore.Firestore, con
       const successor = await readCompanyAccess(db, tx, replacement, companyId);
       if (!successor.active) throw new functions.https.HttpsError("failed-precondition", "O novo responsável não está ativo.");
     }
-    if (target.members.docs.length + simulatorMembers.docs.length + revokedApplications.length + revokedRequests.length + openJobs.length * 3 > 400)
+    if (target.members.docs.length + simulatorMembers.docs.length + revokedApplications.length + revokedRequests.length + openJobs.length * 3 + rewardCleanupWrites(rewards) > 400)
       throw new functions.https.HttpsError("failed-precondition", "O vínculo requer manutenção administrativa antes da remoção.");
     const now = admin.firestore.FieldValue.serverTimestamp(), iso = new Date().toISOString();
     // Cancelled, never completed: the trips already recorded stay. Without this the driver kept running jobs in a company he no
     // longer belongs to (nobody listed them, the vehicle stayed "in use", and the company still counted them).
     for (const row of openJobs) tx.update(row.ref, { status: "cancelled", cancelledAt: row.get("cancelledAt") || iso, cancelledBy: context.auth!.uid,
       cancelReason: reason, operationalRevision: Number(row.get("operationalRevision") || 0) + 1 });
+    writeRewardCleanup(tx, rewards, "removed_from_fleet");
     if (driverState.exists && closing.has(text(driverState.get("currentJobId")))) tx.set(driverState.ref, { currentJobId: null, updatedAt: now }, { merge: true });
     usage.forEach(({ asset, shared }) => {
       if (asset.exists && asset.get("companyId") === companyId && asset.get("status") === "in_use" && !shared) tx.update(asset.ref, { status: "available" });

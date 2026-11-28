@@ -67,8 +67,8 @@ const RankingPremiumPodium = memo(function RankingPremiumPodium({
                 className="nvu-podium-participant"
                 data-testid={`podium-place-${rank}`}
                 data-participant-id={item?.id}
-                disabled={!item || assetType === "company"}
-                aria-label={item ? `${rank}º lugar: ${fullName}, ${formatCurrency(item)}, ${item.trips} viagens${assetType === "company" ? "." : ". Ver perfil."}` : `${rank}º lugar: sem classificação`}
+                disabled={!item}
+                aria-label={item ? `${rank}º lugar: ${fullName}, ${formatCurrency(item)}, ${item.trips} viagens. Ver perfil.` : `${rank}º lugar: sem classificação`}
                 onClick={() => item && onOpen(item, rank)}
               >
                 <PodiumPlinth />

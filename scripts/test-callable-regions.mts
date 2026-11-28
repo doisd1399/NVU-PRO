@@ -10,7 +10,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { initializeApp } from "firebase/app";
 import { connectFunctionsEmulator, getFunctions } from "firebase/functions";
 import {
-  CALLABLE_FALLBACK_REGION, CALLABLE_PRIMARY_REGION, DUAL_REGION_CALLABLES, WARMABLE_CALLABLES, isDualRegionCallable,
+  CALLABLE_FALLBACK_REGION, CALLABLE_PRIMARY_REGION, DUAL_REGION_CALLABLES, INTENT_WARMABLE_CALLABLES, WARMABLE_CALLABLES, isDualRegionCallable,
 } from "../src/lib/callableRegions.ts";
 import { httpsCallable, nextCallableRegion, resetRegionalCallableState } from "../src/lib/regionalCallable.ts";
 import { WARM_INTERVAL_MS, shouldWarm } from "../src/lib/warmPolicy.ts";
@@ -53,7 +53,7 @@ await test("Both regions are listed, São Paulo first, and the old region is kep
   assert.equal(CALLABLE_FALLBACK_REGION, CALLABLE_REGIONS[1]);
 });
 await test("Warm-up ping is answered before authorization in every warmable function", () => {
-  for (const name of WARMABLE_CALLABLES) {
+  for (const name of [...WARMABLE_CALLABLES, ...INTENT_WARMABLE_CALLABLES]) {
     assert.ok(isDualRegionCallable(name), `${name} precisa estar nas duas regiões`);
     const file = declared.get(name)!;
     const text = readFileSync(`functions/src/${file}`, "utf8");

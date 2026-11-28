@@ -1,3 +1,4 @@
+import { gameCurrencyOf } from "./gameCurrency";
 /**
  * A meta financeira de cada simulador vale na moeda em que a empresa de fato recebe naquele período: ATS paga em US$, ETS2 em €
  * (a moeda interna do jogo, sem conversão) e lançamentos por comprovante podem vir em R$. O documento da meta guarda só o número
@@ -12,14 +13,17 @@ const isGoalCurrency = (value: unknown): value is GoalCurrency => GOAL_CURRENCIE
 /** Moeda interna do jogo; simuladores sem moeda própria conhecida continuam em reais. */
 export function nativeGoalCurrency(simulatorId: string | null | undefined): GoalCurrency {
   const key = String(simulatorId || "").trim().toLowerCase();
+  // Registro compartilhado primeiro (ETS2 €, ATS US$, TOE3 €, demais R$); a regra por texto abaixo cobre ids soltos.
+  const registered = gameCurrencyOf(simulatorId);
+  if (registered !== "BRL") return registered;
   if (/(^|[^a-z0-9])ets-?2([^a-z0-9]|$)|euro/.test(key)) return "EUR";
   if (/(^|[^a-z0-9])ats([^a-z0-9]|$)|american/.test(key)) return "USD";
   return "BRL";
 }
 
 /** Moeda da meta: a única moeda conhecida do período; com mais de uma, a de mais viagens (empate: a do jogo); sem viagens, a do jogo. */
-export function resolveGoalCurrency(simulatorId: string | null | undefined, groups: readonly GoalMoneyGroup[]): GoalCurrency {
-  const native = nativeGoalCurrency(simulatorId);
+export function resolveGoalCurrency(simulatorId: string | null | undefined, groups: readonly GoalMoneyGroup[], nativeOverride?: GoalCurrency): GoalCurrency {
+  const native = nativeOverride ?? nativeGoalCurrency(simulatorId);
   const known = groups.filter(group => group.currencyStatus === "known" && isGoalCurrency(group.currency) && group.tripCount > 0);
   if (!known.length) return native;
   const best = [...known].sort((a, b) => b.tripCount - a.tripCount || Number(b.currency === native) - Number(a.currency === native))[0];

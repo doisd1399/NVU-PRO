@@ -14,6 +14,8 @@ import { ModalPortal } from "./ui/ModalPortal";
 import { WindowsAutomationPanel } from "./WindowsAutomationPanel";
 import { useTheme } from "../hooks/useTheme";
 import { applyWindowsTheme } from "../lib/windowsTheme";
+import { WindowsVoiceObserver } from "../lib/windowsVoicePolicy";
+import { emitVoiceCue } from "../lib/voiceAssistant";
 const OperationTrips = lazy(() => import("../pages/driver/TripHistory"));
 
 export function WindowsAutomationBridge() { return isWindowsDesktop() ? <WindowsAutomationRuntime /> : null; }
@@ -45,7 +47,8 @@ function WindowsAutomationRuntime() {
   useEffect(() => { setTripsOpen(false); setDiagnostics(null); }, [scope?.driverId, scope?.companyId, scope?.jobId]);
   useEffect(() => { void window.nvuWindows!.syncScope(scope).catch(() => toast.error("Não foi possível atualizar a sessão Windows.")); }, [scope]);
   useEffect(() => {
-    const off = window.nvuWindows!.onUpdate(s => { setStatus(s); applyWindowsTheme(s.theme); void synchronizeWindowsDeliveries(s, jobId => operationVehicleOf(jobId, operationDataRef.current.jobs, operationDataRef.current.vehicles)).catch(() => {
+    const voice = new WindowsVoiceObserver((cue, eventId, s) => emitVoiceCue({ cue, eventId, userId: s.driverId, companyId: s.companyId }));
+    const off = window.nvuWindows!.onUpdate(s => { setStatus(s); applyWindowsTheme(s.theme); voice.observe(s, scopeRef.current); void synchronizeWindowsDeliveries(s, jobId => operationVehicleOf(jobId, operationDataRef.current.jobs, operationDataRef.current.vehicles)).catch(() => {
       // The native journal still owns the delivery. Retry on the next update.
     }); });
     const offNavigation = window.nvuWindows!.onNavigate(where => {

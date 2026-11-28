@@ -11,7 +11,10 @@ const service = read("android/app/src/main/java/com/nvu/operacional/SimpleAutoma
 const submission = read("android/app/src/main/java/com/nvu/operacional/SimpleProNativeSubmissionCoordinator.java");
 
 assert.match(dialog, /if \(existing\.active\)\s*\{\s*await onSelect\("simple"\);/);
-assert.match(dialog, /if \(pro\.persistentOverlayPermission\)\s*\{\s*await onSelect\("simple"\);/);
+// The temporary bubble can be chosen on purpose even when the permanent permission is already on:
+// the driver gets one capture for the whole session instead of one Android consent per trip.
+assert.doesNotMatch(dialog, /if \(pro\.persistentOverlayPermission\)\s*\{\s*await onSelect\("simple"\);/);
+assert.match(dialog, /ProOverlayProbe\.run\(\{ allowPersistentOverlay: true \}\)/);
 assert.match(dialog, /result\.stage === "ALREADY_GRANTED"/);
 assert.match(dialog, /if \(startedHere\) await ProOverlayProbe\.stop/);
 assert.match(launcher, /const sameOperation = pendingStatus\.simulatorKey === simulator\.key/);

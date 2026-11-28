@@ -307,6 +307,26 @@ export default function SelectProfile() {
     hasSessionDiagnostic: Boolean(sessionDiagnostic),
   });
 
+  // Falha de confirmação de vínculo (normalmente internet fraca): repete sozinha ao voltar a conexão e a cada 10 s (até 8 vezes).
+  // Esta rota pausa a recuperação automática da sessão, então sem este pedido a pessoa só saía da tela com o toque manual.
+  const identityFailed = profileGateState === "identity-failed" || profileGateState === "diagnostic";
+  useEffect(() => {
+    if (!identityFailed) return;
+    let attempts = 0;
+    const retry = () => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      if (attempts >= 8) return;
+      attempts += 1;
+      refreshSession("manual");
+    };
+    const timer = window.setInterval(retry, 10_000);
+    window.addEventListener("online", retry);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", retry);
+    };
+  }, [identityFailed]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const commitProfileNavigation = useCallback(
     (profile: ProfileIndexProfile) => {
       if (

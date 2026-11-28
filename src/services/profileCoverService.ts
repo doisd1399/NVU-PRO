@@ -14,7 +14,7 @@ import { cacheRemoteProfileCover, getProfileCover, listPendingProfileCovers, PRO
 
 let generation = 0;
 const currentUserId = () => isAuthTeardownActive() ? undefined : auth.currentUser?.uid;
-const collection = (target: ProfileCoverTarget) => target.scope === "company" ? "frotas" : "users";
+const collection = (target: ProfileCoverTarget, publicSource = false) => publicSource ? (target.scope === "company" ? "public_companies" : "public_users") : target.scope === "company" ? "frotas" : "users";
 const sync = createProfileCoverSync({
   currentUserId, sessionGeneration: () => generation, online: () => navigator.onLine !== false,
   upload: async record => {
@@ -94,8 +94,9 @@ export async function saveProfileCover(viewerId: string, target: ProfileCoverTar
 }
 
 /** The same canonical document is subscribed by the owner and every viewer. */
-export function observeProfileCover(target: ProfileCoverTarget, onChange: (cover: ProfileCoverMetadata) => void, onError: () => void) {
-  return onSnapshot(doc(db, collection(target), target.profileId), { includeMetadataChanges: true }, snapshot => {
+export function observeProfileCover(target: ProfileCoverTarget, onChange: (cover: ProfileCoverMetadata) => void, onError: () => void, options: { publicSource?: boolean } = {}) {
+  // Perfil de outra pessoa/empresa: o documento privado não é legível; a capa vem da cópia pública (mesmos campos).
+  return onSnapshot(doc(db, collection(target, options.publicSource), target.profileId), { includeMetadataChanges: true }, snapshot => {
     // Never erase the last durable image using an unconfirmed memory-cache miss.
     if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
     if (snapshot.exists()) onChange(resolveProfileCover(snapshot.data()));

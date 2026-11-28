@@ -2,8 +2,9 @@
 export function explainOverlayPermissionBeforeSettings(): void {
   window.alert(
     "Para mostrar o botão do Modo Pro sobre o simulador, autorize a sobreposição da NVU na próxima tela.\n\n" +
-    "Se o Android impedir a ativação: volte, abra Configurar > Apps > NVU > menu ⋮ > Permitir configurações restritas. " +
-    "Confirme com a senha ou biometria. Depois abra novamente Sobrepor a outros apps > NVU e ative a opção.\n\n" +
-    "Volte à NVU e toque em Iniciar trabalho. Essa confirmação é exigida pelo Android para algumas instalações por APK."
+    "O guia mostra cada passo. Se o Android bloquear o interruptor, ele leva você a Informações do app > menu ⋮ > " +
+    "Permitir configurações restritas (confirme com a senha ou biometria) e depois de volta a Sobrepor a outros apps > NVU.\n\n" +
+    "Prefere não mexer nas configurações? Em Iniciar trabalho > Modo pro, a bolha temporária libera a bolha com uma " +
+    "única autorização de captura de tela."
   );
 }

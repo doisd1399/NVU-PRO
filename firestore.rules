@@ -905,6 +905,67 @@ service cloud.firestore {
       );
     }
 
+    // 8a. Chat (empresário ↔ motorista, empresa ↔ empresa). Conversas e mensagens só são GRAVADAS pela função sendChatMessage;
+    // o cliente apenas lê o que é seu e zera o contador de não lidas da própria caixa.
+    match /chat_threads/{threadId} {
+      allow read, write: if false;
+      match /messages/{messageId} {
+        allow read: if isAuthenticated() &&
+          request.auth.uid in get(/databases/$(database)/documents/chat_threads/$(threadId)).data.get('participantIds', []);
+        allow write: if false;
+      }
+    }
+    match /chat_inbox/{userId}/threads/{threadId} {
+      allow read: if isAuthenticated() && request.auth.uid == userId;
+      allow update: if isAuthenticated() && request.auth.uid == userId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unread']) && request.resource.data.unread == 0;
+      allow create, delete: if false;
+    }
+    match /chat_limits/{userId} { allow read, write: if false; }
+
+    // 8b. Diário do assistente ("O que aconteceu desde a minha última consulta?"). Só o SERVIDOR grava (gatilho dos trabalhos);
+    // o motorista lê o que é dele e o gestor lê o da própria empresa. A cobertura diz desde quando o diário existe.
+    match /assistantEvents/{eventId} {
+      allow read: if isAuthenticated() && (resource.data.driverId == request.auth.uid || isCompanyManager(resource.data.companyId));
+      allow write: if false;
+    }
+    match /assistantEventCoverage/{companyId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+    // Memória do assistente sincronizada entre aparelhos: cada pessoa lê e grava só a sua (documento `${uid}__${escopo}`), tamanho limitado.
+    match /assistantMemory/{memoryId} {
+      function ownMemory(data) {
+        return data.accountId == request.auth.uid && memoryId.matches(request.auth.uid + '__.*') &&
+          data.keys().hasOnly(['accountId', 'scopeKey', 'rev', 'updatedAtMs', 'referenceAt', 'presented', 'audio', 'registry', 'snoozed', 'progressSnooze', 'nudges', 'updatedAt']) &&
+          data.scopeKey is string && data.scopeKey.size() <= 400 && data.rev is int && data.rev >= 0;
+      }
+      allow get: if isAuthenticated() && resource.data.accountId == request.auth.uid;
+      allow create: if isAuthenticated() && ownMemory(request.resource.data);
+      allow update: if isAuthenticated() && resource.data.accountId == request.auth.uid && ownMemory(request.resource.data);
+      allow delete, list: if false;
+    }
+
+    // Preferências do assistente de voz na conta (voz, volume, tipo interativo/consulta e demais ajustes): cada pessoa lê e grava só as suas,
+    // com os campos e valores controlados. Servem para acompanhar a conta em outro aparelho ou depois de reinstalar o app.
+    match /assistantSettings/{userId} {
+      function validAssistantSettings(data) {
+        return data.keys().hasOnly(['v', 'updatedAtMs', 'settings', 'updatedAt']) && data.v == 1 &&
+          data.updatedAtMs is int && data.updatedAtMs > 0 && data.settings is map &&
+          data.settings.keys().hasOnly(['enabled', 'voice', 'volume', 'mode', 'context', 'assistant', 'categories', 'maxVolume', 'quietHours', 'respectPhone', 'hourlyLimit', 'categoryVolume']) &&
+          data.settings.get('enabled', true) is bool &&
+          data.settings.get('voice', 'male') in ['male', 'female'] &&
+          data.settings.get('mode', 'complete') in ['complete', 'quiet'] &&
+          data.settings.get('assistant', 'interactive') in ['interactive', 'query'] &&
+          data.settings.get('volume', 0.65) is number && data.settings.get('volume', 0.65) >= 0 && data.settings.get('volume', 0.65) <= 1 &&
+          data.settings.get('maxVolume', 1) is number && data.settings.get('maxVolume', 1) >= 0.1 && data.settings.get('maxVolume', 1) <= 1;
+      }
+      allow get: if isAuthenticated() && request.auth.uid == userId;
+      allow create: if isAuthenticated() && request.auth.uid == userId && validAssistantSettings(request.resource.data);
+      allow update: if isAuthenticated() && request.auth.uid == userId && validAssistantSettings(request.resource.data);
+      allow list, delete: if false;
+    }
+
     // 8. notificações internas (coleção atual + legado)
     // O cliente cria avisos em nome do usuário autenticado (actorUserId).
     // A leitura e a marcação como lida ficam restritas ao destinatário.
@@ -1347,6 +1408,20 @@ service cloud.firestore {
     match /ranking_aggregate_controls/{controlId} {
       allow read, write: if false;
     }
+
+    // Conquistas: o perfil (motorista ou empresa) é público para quem está logado; só o servidor grava (gatilhos de viagem/trabalho,
+    // prêmios de ranking e a carga do histórico). Os livros de idempotência são internos.
+    match /achievement_profiles/{profileId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+      match /unlocks/{unlockId} {
+        allow read: if isAuthenticated();
+        allow write: if false;
+      }
+    }
+    match /achievement_trip_ledger/{id} { allow read, write: if false; }
+    match /achievement_job_ledger/{id} { allow read, write: if false; }
+    match /achievement_awards/{id} { allow read, write: if false; }
 
     // Auditoria de imagens órfãs em modo dry-run. Somente Cloud Functions
     // (Admin SDK) podem registrar ou revisar candidatos; nenhum cliente tem

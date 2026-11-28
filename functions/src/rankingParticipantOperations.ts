@@ -1,6 +1,7 @@
 import * as admin from "./firebaseAdmin";
 import * as functions from "firebase-functions/v1";
 import { CALLABLE_REGIONS } from "./callableRegions";
+import { remindVehiclePhotoOnStart, startedNow } from "./vehiclePhotoReminder";
 
 type Data = FirebaseFirestore.DocumentData;
 type DB = FirebaseFirestore.Firestore;
@@ -159,6 +160,8 @@ const fingerprint = (id: string, job: Data | undefined) => JSON.stringify(job ? 
 export const syncRankingParticipantOperations = functions.region("us-central1").firestore.document("trabalhos/{jobId}").onWrite(async (change, context) => {
   const jobId = context.params.jobId as string;
   const before = change.before.exists ? change.before.data() : undefined, after = change.after.exists ? change.after.data() : undefined;
+  // Operação que acabou de começar sem foto do veículo: um aviso pedindo a foto (a rotina abaixo só atualiza o Ranking).
+  if (after && startedNow(before, after) && after.partnership !== true) await remindVehiclePhotoOnStart(admin.firestore(), jobId, after, ownerOfJob(after));
   if (fingerprint(jobId, before) === fingerprint(jobId, after)) return;
   const owners = new Set([before, after].flatMap(job => job ? [ownerOfJob(job)] : []).filter(Boolean));
   for (const uid of owners) await applyJobToParticipant(admin.firestore(), uid, jobId);

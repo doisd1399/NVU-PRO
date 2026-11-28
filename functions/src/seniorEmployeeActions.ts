@@ -2,7 +2,7 @@ import { getApps, initializeApp } from "firebase-admin/app";
 import { FieldValue, Timestamp, getFirestore } from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import { HttpsError } from "firebase-functions/v1/https";
-import { CALLABLE_REGIONS } from "./callableRegions";
+import { CALLABLE_REGIONS, isWarmPing } from "./callableRegions";
 import { requireActiveSenior, submitAccountCommand } from "./seniorAccountCommands";
 import { removeFleetMemberCore } from "./fleetMembership";
 
@@ -74,6 +74,7 @@ const parseDate = (value: unknown): Date | null => {
 const normalizeExpiredSuspension = async (_id: string, user: RecordLike, _actor: string, _company?: string) => user;
 
 export const removeDriverFromFleetSenior = functions.region(...CALLABLE_REGIONS).https.onCall(async (data, context) => {
+  if (isWarmPing(data)) return { warm: true } as never;
   await getActor(context);
   const payload = getPayload(data);
   return removeFleetMemberCore(db, context, asNonEmptyString(payload.targetUserId, "targetUserId"),
@@ -81,6 +82,7 @@ export const removeDriverFromFleetSenior = functions.region(...CALLABLE_REGIONS)
 });
 
 export const suspendSeniorAccount = functions.region(...CALLABLE_REGIONS).https.onCall(async (data, context) => {
+  if (isWarmPing(data)) return { warm: true } as never;
   const actor = await getActor(context), payload = getPayload(data);
   const targetUserId = asNonEmptyString(payload.targetUserId, "targetUserId"), companyId = asNonEmptyString(payload.companyId, "companyId");
   const reason = asNonEmptyString(payload.reason, "reason"), expiresAt = optionalString(payload.expiresAt, "expiresAt");

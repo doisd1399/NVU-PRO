@@ -5,7 +5,7 @@ import { normalizeCompanyDescription } from "../lib/companyProfileDescription";
 import { companyDescriptionKey, COMPANY_DESCRIPTION_CHANGED, readCompanyDescription } from "../services/companyDescriptionStore";
 import { retryCompanyDescriptionSync, saveCompanyDescription } from "../services/companyDescriptionService";
 
-export function useCompanyDescription(viewerId: string, companyId: string, canEdit: boolean, known: Record<string, any>) {
+export function useCompanyDescription(viewerId: string, companyId: string, canEdit: boolean, known: Record<string, any>, options: { publicSource?: boolean } = {}) {
   const key = companyDescriptionKey(viewerId, companyId);
   const [local, setLocal] = useState(() => canEdit ? readCompanyDescription(viewerId, companyId) : null);
   const [remote, setRemote] = useState({ key, text: normalizeCompanyDescription(known.profileDescription), confirmed: false });
@@ -17,7 +17,7 @@ export function useCompanyDescription(viewerId: string, companyId: string, canEd
     const change = (event: Event) => {
       if (event instanceof StorageEvent ? event.key === key : (event as CustomEvent).detail?.key === key) hydrate();
     };
-    const stop = onSnapshot(doc(db, "frotas", companyId), { includeMetadataChanges: true }, snapshot => {
+    const stop = onSnapshot(doc(db, options.publicSource ? "public_companies" : "frotas", companyId), { includeMetadataChanges: true }, snapshot => {
       const { fromCache, hasPendingWrites } = snapshot.metadata;
       if (active && !hasPendingWrites && (snapshot.exists() || !fromCache)) {
         setRemote({ key, text: normalizeCompanyDescription(snapshot.data()?.profileDescription), confirmed: !fromCache });
@@ -25,7 +25,7 @@ export function useCompanyDescription(viewerId: string, companyId: string, canEd
     }, () => { /* Preserve the known identity on temporary read failure. */ });
     window.addEventListener(COMPANY_DESCRIPTION_CHANGED, change); window.addEventListener("storage", change);
     return () => { active = false; stop(); window.removeEventListener(COMPANY_DESCRIPTION_CHANGED, change); window.removeEventListener("storage", change); };
-  }, [key, canEdit, known.profileDescription]);
+  }, [key, canEdit, known.profileDescription, options.publicSource]);
   const current = canEdit && local?.viewerId === viewerId && local.companyId === companyId ? local : null;
   const canonical = remote.key === key ? remote : { text: normalizeCompanyDescription(known.profileDescription), confirmed: false };
   return {

@@ -19,6 +19,12 @@ const AGGREGATES_COLLECTION = "ranking_aggregates";
 const CONTROLS_COLLECTION = "ranking_aggregate_controls";
 // v5 stores partitioned financial totals and currency-source evidence.
 const SCHEMA_VERSION = 5;
+/**
+ * Versão do registro de moedas com que o agregado foi calculado. Viagens sem moeda reconhecida não somam valor no
+ * agregado (só contam como "não resolvidas"), então um agregado calculado antes de o ETS2/ATS entrarem no registro
+ * fica sem os ganhos até ser refeito. 2 = registro com ETS2 (€) e ATS (US$).
+ */
+export const CURRENCY_REGISTRY_VERSION = 2;
 const PAGE_SIZE = 500;
 const WRITE_BATCH_SIZE = 350;
 const LOCK_TTL_MS = 10 * 60 * 1000;
@@ -189,7 +195,7 @@ function safeDocumentId(value: string): string {
   return value.replace(/[^a-zA-Z0-9%_.~-]/g, "_").slice(0, 1400);
 }
 
-function aggregateDocumentId(simulatorId: string, periodKey: string): string {
+export function aggregateDocumentId(simulatorId: string, periodKey: string): string {
   return safeDocumentId(`v${SCHEMA_VERSION}__${encodeURIComponent(simulatorId)}__${periodKey}`);
 }
 
@@ -205,7 +211,7 @@ function parseDate(value: unknown): Date | null {
   return sharedParseDate(value);
 }
 
-function tripMetricDate(data: FirebaseFirestore.DocumentData): Date | null {
+export function tripMetricDate(data: FirebaseFirestore.DocumentData): Date | null {
   return parseDate(
     data.completedAt ||
       data.dataFechamento ||
@@ -238,7 +244,7 @@ function parseTripValue(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function isValidCompletedTrip(data: FirebaseFirestore.DocumentData): boolean {
+export function isValidCompletedTrip(data: FirebaseFirestore.DocumentData): boolean {
   if (!isTrustedServerConfirmedTrip(data as Record<string, unknown>)) return false;
   const status = normalizeText(data.recordStatus || data.status);
   const canceled =
@@ -271,7 +277,7 @@ function hasTripAmountRecord(data: FirebaseFirestore.DocumentData): boolean {
     .some((value) => value !== null && value !== undefined && String(value).trim() !== "");
 }
 
-function companyIdOf(data: FirebaseFirestore.DocumentData): string {
+export function companyIdOf(data: FirebaseFirestore.DocumentData): string {
   return firstNonEmpty(data.companyId, data.empresaId, data.company_id, data.empresa_id);
 }
 
@@ -285,7 +291,7 @@ export function scoreCompanyIdOf(data: FirebaseFirestore.DocumentData): string {
   return scored || companyIdOf(data);
 }
 
-function driverIdOf(data: FirebaseFirestore.DocumentData): string {
+export function driverIdOf(data: FirebaseFirestore.DocumentData): string {
   return firstNonEmpty(data.driverId, data.motoristaId, data.motorista_id, data.userId, data.driver_id);
 }
 
@@ -319,7 +325,7 @@ let simulatorCatalogCache: {
   ids: Set<string>;
 } | null = null;
 
-async function loadSimulatorCatalog() {
+export async function loadSimulatorCatalog() {
   if (simulatorCatalogCache && simulatorCatalogCache.expiresAt > Date.now()) {
     return simulatorCatalogCache;
   }
@@ -1094,6 +1100,7 @@ async function rebuildPeriod(
       periodPolicy: RANKING_PERIOD_POLICY,
       periodClosed: period.end.getTime() < Date.now(),
       complete: true,
+      currencyRegistryVersion: CURRENCY_REGISTRY_VERSION,
       sourceTripCount: aggregate.sourceTripCount,
       companies: aggregate.companies,
       drivers: aggregate.drivers,
@@ -1148,6 +1155,18 @@ async function rebuildPeriod(
 function timestampMs(value: unknown): number {
   const parsed = parseDate(value);
   return parsed ? parsed.getTime() : 0;
+}
+
+/**
+ * Agregado calculado com um registro de moedas anterior E com viagens sem moeda: precisa ser refeito uma vez, mesmo
+ * dentro da janela de reconciliação. Sem viagens sem moeda não há o que corrigir, então não gera custo.
+ */
+export function aggregateNeedsCurrencyRebuild(data: FirebaseFirestore.DocumentData | undefined): boolean {
+  if (!data || Number(data.currencyRegistryVersion) >= CURRENCY_REGISTRY_VERSION) return false;
+  const hasUnresolved = (value: unknown): boolean => Boolean(value) && typeof value === "object" && !Array.isArray(value) &&
+    Object.values(value as Record<string, unknown>).some((entry) =>
+      Boolean(entry) && typeof entry === "object" && Number((entry as Record<string, unknown>).currencyUnresolvedTrips) > 0);
+  return hasUnresolved(data.companies) || hasUnresolved(data.drivers);
 }
 
 export const ensureRankingAggregates = functions
@@ -1220,6 +1239,7 @@ export const ensureRankingAggregates = functions
         data.periodTimeZone === RANKING_TIME_ZONE &&
         data.periodPolicy === RANKING_PERIOD_POLICY &&
         data.complete === true &&
+        !aggregateNeedsCurrencyRebuild(data) &&
         reconciledAt > 0 &&
         (period.end.getTime() < Date.now()
           ? (Date.now() - reconciledAt <= RECONCILE_AFTER_MS ||
@@ -1451,3 +1471,30 @@ export const getSeniorMonthlyMetrics = functions
         })),
     };
   });
+
+/**
+ * Leitura SOMENTE de um agregado do período ATUAL (usada pelo resumo de posição do assistente de voz).
+ * Nunca reconstrói nem grava: reconstruir varre todas as viagens do período e continua sendo só do `ensureRankingAggregates`.
+ */
+export async function readCurrentRankingAggregate(rawSimulatorId: string, periodType: PeriodType, now = new Date()): Promise<{
+  simulatorId: string; periodKey: string; doc: FirebaseFirestore.DocumentData | null; stampsMs: number[];
+} | null> {
+  const catalog = await loadSimulatorCatalog();
+  const simulatorId = catalog.ids.has(rawSimulatorId)
+    ? rawSimulatorId
+    : catalog.byAlias.get(rawSimulatorId) || catalog.byAlias.get(canonicalSimulatorAliasKey(rawSimulatorId)) || "";
+  if (!simulatorId) return null;
+  const period = periodsForDate(now).find((item) => item.type === periodType);
+  if (!period) return null;
+  const snapshot = await db.collection(AGGREGATES_COLLECTION).doc(aggregateDocumentId(simulatorId, period.key)).get();
+  const data = snapshot.exists ? snapshot.data() || null : null;
+  const valid = data
+    && data.periodTimeZone === RANKING_TIME_ZONE
+    && data.periodPolicy === RANKING_PERIOD_POLICY
+    && data.periodKey === period.key
+    && String(data.simulatorId || "") === simulatorId;
+  return {
+    simulatorId, periodKey: period.key, doc: valid ? data : null,
+    stampsMs: data ? [timestampMs(data.lastReconciledAt), timestampMs(data.updatedAt), timestampMs(data.generatedAt)] : [],
+  };
+}

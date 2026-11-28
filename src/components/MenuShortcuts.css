@@ -1,0 +1,6 @@
+.nvu-menu-shortcuts{display:grid;gap:6px;margin:0 .5rem .35rem}
+.nvu-menu-shortcut{display:flex;align-items:center;gap:10px;width:100%;padding:9px 11px;border:1px solid #e6ecec;border-radius:14px;background:#fff;color:#172b32;text-align:left;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dark .nvu-menu-shortcut{background:#102029;border-color:#2c424b;color:#f4f7f6}
+.nvu-menu-shortcut-icon{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:11px;background:#0cb49f14;color:#087e70}.dark .nvu-menu-shortcut-icon{color:#62dcd0}
+.nvu-menu-shortcut-text{display:grid;gap:1px;flex:1;min-width:0}.nvu-menu-shortcut-text strong{font-size:13px;font-weight:700}.nvu-menu-shortcut-text small{font-size:11px;opacity:.65;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nvu-menu-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e5484d;color:#fff;font-size:10px;font-weight:700;line-height:1}

@@ -1,4 +1,6 @@
+import { VoiceAssistantEvents } from './components/VoiceAssistantEvents';
 import { VoiceAssistantBridge } from "./components/VoiceAssistantBridge";
+import { VoiceContextBridge } from "./components/VoiceContextBridge";
 import { WindowsAutomationBridge } from "./components/WindowsAutomationBridge";
 import { WorkspaceSwipeNavigation } from "./components/WorkspaceSwipeNavigation";
 import { cacheProfileCover, startProfileCoverSync } from "./services/profileCoverService";
@@ -14,6 +16,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useNa
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { Toaster } from "sonner";
+import { ActivityIndicator } from "./components/common/ActivityIndicator";
 import NotificationNavigationListener from "./components/NotificationNavigationListener";
 import NotificationToastListener from "./components/NotificationToastListener";
 import OfflineSyncToastListener from "./components/OfflineSyncToastListener";
@@ -52,6 +55,11 @@ import { cn } from "./lib/utils";
 // Placeholders for Pages
 const Portal = lazy(() => import("./pages/Portal"));
 const NewsFeed = lazy(() => import("./pages/NewsFeed"));
+const AssistantPage = lazy(() => import("./pages/AssistantPage"));
+const NotificationsPage = lazy(() => import("./pages/NotificationsPage"));
+const ChatPage = lazy(() => import("./pages/ChatPage"));
+const CompanyProfilePage = lazy(() => import("./pages/profile/CompanyProfilePage"));
+const DriverProfilePage = lazy(() => import("./pages/profile/DriverProfilePage"));
 const AdminLayout = lazy(() => import("./layouts/AdminLayout"));
 const DriverLayout = lazy(() => import("./layouts/DriverLayout"));
 
@@ -67,7 +75,6 @@ const PublicProfile = lazy(() => import("./pages/PublicProfile"));
 
 const SeniorPanel = lazy(() => import("./pages/admin/SeniorPanel"));
 const DriverProfileIsolated = lazy(() => import("./pages/admin/DriverProfileIsolated"));
-const DriverProfileReference = lazy(() => import("./pages/admin/DriverProfileReference"));
 
 const RecordTrip = lazy(() => import("./pages/driver/RecordTrip"));
 const RecruitmentApply = lazy(() => import("./pages/RecruitmentApply"));
@@ -778,6 +785,8 @@ function AppRouteContent() {
     <>
       <WindowsAutomationBridge />
       <VoiceAssistantBridge />
+      <VoiceAssistantEvents />
+      <VoiceContextBridge />
       <NvuStatusBarController />
       <SessionRouteMemory />
       <RouteWarmup pathname={location.pathname} />
@@ -819,6 +828,12 @@ function AppRouteContent() {
           <Route path="parcerias" element={<LazyRoute><Partnerships /></LazyRoute>} />
           <Route path="recompensas" element={<LazyRoute><Rewards /></LazyRoute>} />
           <Route path="trabalhos-ativos" element={<LazyRoute><ActiveJobs /></LazyRoute>} />
+          <Route path="assistente" element={<LazyRoute><AssistantPage /></LazyRoute>} />
+          <Route path="notificacoes" element={<LazyRoute><NotificationsPage /></LazyRoute>} />
+          <Route path="chat" element={<LazyRoute><ChatPage /></LazyRoute>} />
+          <Route path="chat/:threadId" element={<LazyRoute><ChatPage /></LazyRoute>} />
+          <Route path="empresa/:id" element={<LazyRoute><CompanyProfilePage /></LazyRoute>} />
+          <Route path="motorista/:id" element={<LazyRoute><DriverProfilePage /></LazyRoute>} />
           <Route path="add-driver" element={<LazyRoute><AddDriver /></LazyRoute>} />
           <Route path="contract/new" element={<LazyRoute><ManageContract /></LazyRoute>} />
           <Route path="contract/:id" element={<LazyRoute><ContractDetailsPage /></LazyRoute>} />
@@ -829,7 +844,7 @@ function AppRouteContent() {
           <Route path="news" element={<NewsFeed />} />
           <Route path="manual" element={<LazyRoute><Manual /></LazyRoute>} />
           <Route path="driver/:id" element={<LazyRoute><DriverProfileIsolated /></LazyRoute>} />
-          <Route path="driver/:id/perfil" element={<LazyRoute><DriverProfileReference /></LazyRoute>} />
+          <Route path="driver/:id/perfil" element={<LazyRoute><DriverProfilePage /></LazyRoute>} />
         </Route>
 
         {/* Driver Routes */}
@@ -848,6 +863,12 @@ function AppRouteContent() {
           <Route path="companies" element={<LazyRoute><JoinCompany mode="browse" /></LazyRoute>} />
           <Route path="trip" element={<LazyRoute><RecordTrip /></LazyRoute>} />
           <Route path="recompensas" element={<LazyRoute><DriverRewards /></LazyRoute>} />
+          <Route path="assistente" element={<LazyRoute><AssistantPage /></LazyRoute>} />
+          <Route path="notificacoes" element={<LazyRoute><NotificationsPage /></LazyRoute>} />
+          <Route path="chat" element={<LazyRoute><ChatPage /></LazyRoute>} />
+          <Route path="chat/:threadId" element={<LazyRoute><ChatPage /></LazyRoute>} />
+          <Route path="empresa/:id" element={<LazyRoute><CompanyProfilePage /></LazyRoute>} />
+          <Route path="motorista/:id" element={<LazyRoute><DriverProfilePage /></LazyRoute>} />
           <Route path="history" element={<TripHistory />} />
           <Route path="news" element={<NewsFeed />} />
           <Route path="reports" element={<Reports />} />
@@ -1124,6 +1145,7 @@ export default function App() {
                 </>
               )}
               <Toaster position="top-right" richColors />
+              <ActivityIndicator />
               <LiveUpdateStatus />
               <AppRoutes />
               </AutomaticOperationsProvider>

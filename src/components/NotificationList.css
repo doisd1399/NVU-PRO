@@ -1,0 +1,11 @@
+/* Padding e fundo em CSS próprio: a Central (.nvu-b2p) zera padding/borda dos botões fora das camadas do Tailwind, então utilitários não valem aqui. */
+.nvu-notif-row { display: block; width: 100%; padding: 16px 52px 16px 16px; text-align: left; background: transparent; border: 0; border-radius: 0; cursor: pointer; transition: background-color .15s ease; }
+.nvu-notif-row:hover { background: rgba(0, 0, 0, .03); }
+:root.dark .nvu-notif-row:hover, .dark .nvu-notif-row:hover { background: rgba(255, 255, 255, .05); }
+.nvu-notif-row-body { display: flex; align-items: flex-start; gap: 14px; }
+.nvu-notif-row-text { min-width: 0; flex: 1; }
+.nvu-notif-dismiss { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 999px; background: transparent; cursor: pointer; }
+.nvu-notif-group-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px; }
+.nvu-notif-item + .nvu-notif-item { border-top: 1px solid rgba(148, 163, 184, .22); }
+.nvu-notif-group-head { border-bottom: 1px solid rgba(148, 163, 184, .22); }
+.nvu-notif-clear { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; padding: 7px 14px; border: 1px solid rgba(148, 163, 184, .35); border-radius: 999px; background: transparent; font-size: 12px; font-weight: 600; cursor: pointer; }

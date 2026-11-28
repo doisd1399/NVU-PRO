@@ -1,3 +1,4 @@
+import { readRewardCleanup, rewardCleanupWrites, writeRewardCleanup } from "./rewardMembershipCleanup";
 import * as admin from "./firebaseAdmin";
 import * as functions from "firebase-functions/v1";
 import { accessRef, accountUsable, readCompanyAccess } from "./companyAccess";
@@ -132,23 +133,24 @@ export async function leaveFleetMemberCore(db: DB, context: functions.https.Call
       if (vehicle) resources.set(`veiculos/${vehicle}`, { collection: "veiculos", id: safeId(vehicle, "Veículo"), key: "vehicleId" });
       if (trailer) resources.set(`reboques/${trailer}`, { collection: "reboques", id: safeId(trailer, "Reboque"), key: "trailerId" });
     }
-    const usage = await Promise.all([...resources.values()].map(async resource => {
+    // Campanhas de recompensa do motorista nesta empresa deixam de valer ao sair (lidas junto com o uso dos veículos/reboques).
+    const [usage, rewards] = await Promise.all([Promise.all([...resources.values()].map(async resource => {
       const [asset, others] = await Promise.all([tx.get(db.collection(resource.collection).doc(resource.id)),
         tx.get(db.collection("trabalhos").where("companyId", "==", companyId).where(resource.key, "==", resource.id).where("status", "in", ["active", "delayed", "awaiting_completion"]))]);
       return { asset, shared: others.docs.some(row => !closing.has(row.id) && row.get("deleted") !== true) };
-    }));
-
+    })), readRewardCleanup(tx, db, companyId, uid)]);
     // A withdrawn application is already closed history; the exit must not rewrite it as rejected.
     const open = (row: FirebaseFirestore.QueryDocumentSnapshot) => row.get("status") !== "withdrawn" &&
       (row.get("accessRevokedReason") !== "left_company" || row.get("isCurrent") !== false);
     const records = state.applications.filter(open);
     const requests = state.requests.filter(open);
-    if (target.members.docs.length + state.simulatorMembers.docs.length + records.length + requests.length + state.cancellable.length * 3 > 400)
+    if (target.members.docs.length + state.simulatorMembers.docs.length + records.length + requests.length + state.cancellable.length * 3 + rewardCleanupWrites(rewards) > 400)
       throw refuse("failed-precondition", "O vínculo requer manutenção administrativa antes da saída.", "LEAVE_NEEDS_MAINTENANCE");
 
     const now = admin.firestore.FieldValue.serverTimestamp(), iso = new Date().toISOString();
     for (const row of state.cancellable) tx.update(row.ref, { status: "cancelled", cancelledAt: row.get("cancelledAt") || iso, cancelledBy: uid,
       cancelReason: "driver_left_company", operationalRevision: Number(row.get("operationalRevision") || 0) + 1 });
+    writeRewardCleanup(tx, rewards, "driver_left_company");
     if (state.driverState.exists && closing.has(text(state.driverState.get("currentJobId"))))
       tx.set(state.driverState.ref, { currentJobId: null, updatedAt: now }, { merge: true });
     usage.forEach(({ asset, shared }) => {

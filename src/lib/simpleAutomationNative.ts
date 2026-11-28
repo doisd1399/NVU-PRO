@@ -6,6 +6,8 @@ export type SimpleAutomationNativeStatus = {
   running?: boolean;
   overlayPermission?: boolean;
   persistentOverlayPermission?: boolean;
+  /** An authorized capture session (temporary bubble) is alive right now. */
+  temporaryCaptureActive?: boolean;
   overlayValidationAt?: number;
   overlayValidationReason?: string;
   overlayVisible?: boolean;

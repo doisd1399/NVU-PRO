@@ -1,5 +1,24 @@
 // src/hooks/useProfileRanking.ts
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+
+// stub:firebase
+var auth = globalThis.__auditAuth;
+
+// src/lib/voiceEventSource.ts
+var VOICE_OBSERVATION_EVENT = "nvu:voice-observation-v2";
+function emitVoiceObservation(value) {
+  try {
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(
+      VOICE_OBSERVATION_EVENT,
+      { detail: { ...value, at: Date.now() } }
+    ));
+  } catch {
+  }
+}
+function emitRankingObservation(userId, observation) {
+  if (!userId || !observation.subjectId) return;
+  emitVoiceObservation({ kind: "ranking", userId, companyId: "", rows: [{ ...observation, id: `${observation.subjectKind}:${observation.subjectId}:${observation.rankingType}:${observation.periodId}` }] });
+}
 
 // profile-stub:aggregate
 var useRankingAggregate = () => globalThis.__profile.aggregate;
@@ -378,7 +397,10 @@ var SIMULATOR_CURRENCY_REGISTRY = [
   { simulator: "GTO", currency: "BRL", aliases: ["GTO", "GLOBAL TRUCK", "GLOBAL TRUCK ONLINE", "COM.STARGAMESAPPS.GTO"] },
   { simulator: "WTDS", currency: "BRL", aliases: ["WTDS", "WORLD TRUCK DRIVING SIMULATOR"] },
   { simulator: "WBDS", currency: "BRL", aliases: ["WBDS", "WORLD BUS DRIVING SIMULATOR"] },
-  { simulator: "TOE3", currency: "EUR", aliases: ["TOE3", "TOE 3", "TRUCKERS OF EUROPE 3"] }
+  { simulator: "TOE3", currency: "EUR", aliases: ["TOE3", "TOE 3", "TRUCKERS OF EUROPE 3"] },
+  // SCS: a moeda interna do jogo, sem conversão. O ETS2 paga em euro e o ATS em dólar; não são reais.
+  { simulator: "ETS2", currency: "EUR", aliases: ["ETS2", "ETS 2", "EURO TRUCK SIMULATOR 2", "EURO TRUCK SIMULATOR2", "EUROTRUCKSIMULATOR2"] },
+  { simulator: "ATS", currency: "USD", aliases: ["ATS", "AMERICAN TRUCK SIMULATOR", "AMERICANTRUCKSIMULATOR"] }
 ];
 var simulatorFields = [
   "simulatorId",
@@ -1616,6 +1638,25 @@ function useProfileRanking(query) {
     () => summarizeProfileRanking(status === "ready" ? ranking : [], query.participantId),
     [status, ranking, query.participantId]
   );
+  const stalePrev = Boolean(!internal && aggregateState.stale || companyState.stale || companyState.refreshing || companyState.error);
+  useEffect(() => {
+    if (status !== "ready" || stalePrev || !supported || !query.participantId) return;
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    emitRankingObservation(uid, {
+      subjectKind: query.scope === "companies" ? "company" : "driver",
+      subjectId: query.participantId,
+      simulatorKey: String(simulatorId),
+      rankingType: query.scope === "companies" ? "entre" : query.scope === "internal" ? `interno:${query.companyId || ""}` : "global",
+      periodId: `${query.periodType}:${buildRankingAggregatePeriodKey(query.periodType, query.start)}`,
+      position: summary.position,
+      total: summary.total,
+      score: summary.current ? Number(summary.current.val) : null,
+      complete: true,
+      final: true,
+      periodLabel: query.periodType === "semana" ? "semana atual" : "m\xEAs atual"
+    });
+  }, [status, stalePrev, supported, summary.position, summary.total, summary.current, query.participantId, query.scope, query.companyId, query.periodType, query.start, simulatorId]);
   return {
     status,
     error,

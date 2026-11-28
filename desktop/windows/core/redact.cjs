@@ -1,6 +1,9 @@
 // Removes personal data before anything is written to a log, shown in a diagnostic or copied for support.
-const redact = value => String(value)
+const personalHome = require('node:os').homedir();
+const ownHome = personalHome.length > 1 ? new RegExp(personalHome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g') : null;
+const redact = value => (ownHome ? String(value).replace(ownHome, '%USERPROFILE%') : String(value))
   .replace(/[a-z]:[\\/]Users[\\/][^\\/\r\n"]+/ig, '%USERPROFILE%')
+  .replace(/\/(?:home|Users)\/[^/\r\n"]+/g, '%USERPROFILE%')
   .replace(/[\w.+-]+@[\w.-]+\.[a-z]+/ig, '[email]')
   .replace(/\b[0-9a-f]{64}\b/ig, '[redacted]')
   .replace(/(access_token|refresh_token|id_token|authorization|token)\s*[:=]\s*\S+/ig, '$1=[redacted]')

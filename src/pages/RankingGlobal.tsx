@@ -1,4 +1,5 @@
 import { NvuWordmark } from "../components/common/NvuWordmark";
+import { emitRankingObservation } from "../lib/voiceEventSource";
 import { ModalSelect } from "../components/ui/ModalSelect";
 import React, {
   useCallback,
@@ -25,6 +26,7 @@ import { buildDriverRankingPageData, buildInternalDriverRankingPageData, getActi
 import { useRankingUsersRealtime } from "../hooks/useRankingUsersRealtime";
 import { useRankingCompaniesByIds } from "../hooks/useRankingCompaniesByIds";
 import { useLiveCalendarReference } from "../hooks/useLiveCalendarReference";
+import { clampRangeToToday } from "../lib/rankingHistoryPeriods";
 import { useRankingAggregate } from "../hooks/useRankingAggregate";
 import {
   warmRankingPhotosForIds,
@@ -60,6 +62,9 @@ import { RankingGamerLeaderboard } from "../components/RankingGamerLeaderboard";
 import { RankingPeriodModal } from "../components/RankingPeriodModal";
 import { RankingPreviousPeriodCard } from "../components/RankingPreviousPeriodCard";
 import RankingParticipantPremiumModal from "../components/RankingParticipantPremiumModal";
+import { prefetchPublicProfile } from "../hooks/usePublicProfile";
+import { profilePath, resolveTarget, type ChatTarget } from "../lib/chat";
+import { useRestorableState } from "../hooks/useRestorableState";
 import { SimulatorSelectionModal } from "../components/SimulatorSelectionModal";
 import { rankingCompanyDisplayName } from "../lib/rankingDisplayName";
 import { WorkspaceDock } from "../components/WorkspaceDock";
@@ -383,15 +388,17 @@ export default function RankingGlobal() {
     profileIntent?.simulatorId ? "user" : preferredProfileSimulatorValue ? "auto" : "pending",
   );
   const autoSimulatorSourceRef = useRef("");
-  const [rankingType, setRankingType] = useState<"entre" | "interno" | "global">(
+  // Ir para um perfil/conversa e voltar devolve a tela como estava: tipo, lista/pódio, empresa do ranking interno e filtros abertos.
+  const [rankingType, setRankingType] = useRestorableState<"entre" | "interno" | "global">("type",
     // The ranking opens on the view that fits the profile: Global for a driver, Empresarial for a company profile.
     profileRankingType || (activeRole === "admin" ? "entre" : "global"),
   );
-  const [viewType, setViewType] = useState<"podio" | "lista">("podio");
-  const [selectedCompanyId, setSelectedCompanyId] = useState<string>(profileIntent?.companyId || "");
+  const [viewType, setViewType] = useRestorableState<"podio" | "lista">("view", "podio");
+  const [selectedCompanyId, setSelectedCompanyId] = useRestorableState<string>("company", profileIntent?.companyId || "");
   const [selectedParticipant, setSelectedParticipant] = useState<{ item: any; rank: number } | null>(null);
   const [showAdditionalParticipants, setShowAdditionalParticipants] = useState(false);
-  const [filtersExpanded, setFiltersExpanded] = useState(false);
+  const [filtersExpanded, setFiltersExpanded] = useRestorableState("filters", false);
+  const [restoreParticipant, setRestoreParticipant] = useRestorableState<{ id: string; rank: number } | null>("participant", null);
   const [isSimulatorModalOpen, setIsSimulatorModalOpen] = useState(false);
 
   const appliedProfileIntentRef = useRef("");
@@ -417,7 +424,10 @@ export default function RankingGlobal() {
     if (periodPreset === "mes") return getRankingUtcMonthlyRange(referenceDate);
 
     if (startDateStr && endDateStr) {
-      return getRankingUtcCustomRange(startDateStr, endDateStr);
+      // Um período que ainda não começou não tem classificação: o fim nunca passa de hoje e um início futuro volta ao mês atual.
+      const clamped = clampRangeToToday(startDateStr, endDateStr, referenceDate);
+      if (clamped) return getRankingUtcCustomRange(clamped.startDate, clamped.endDate);
+      return getRankingUtcMonthlyRange(referenceDate);
     }
 
     const fallback = getRankingUtcMonthlyRange(referenceDate);
@@ -1164,6 +1174,23 @@ export default function RankingGlobal() {
     rankingCacheKey,
   ]);
 
+  // Assistente de voz: informa a posição OFICIAL já calculada aqui (mesma ordem e mesmo critério da tela); nunca recalcula.
+  useEffect(() => {
+    if (!preparedLiveRanking || !currentUser?.id || !simulator || simulator === ALL_SIMULATORS_VALUE || rankingAggregateState.stale) return;
+    const subjectKind = rankingType === "entre" ? "company" : "driver";
+    const subjectId = subjectKind === "company" ? activeCompanyId || "" : currentUser.id;
+    if (!subjectId) return;
+    const index = liveRankingData.findIndex((item: any) => item.id === subjectId);
+    emitRankingObservation(currentUser.id, {
+      subjectKind, subjectId, simulatorKey: String(simulator),
+      rankingType: rankingType === "interno" ? `interno:${selectedCompanyId || activeCompanyId || ""}` : rankingType,
+      periodId: `${periodPreset}:${aggregatePeriodKey || rankingRange.start.toISOString().slice(0, 10)}`,
+      position: index >= 0 ? index + 1 : null, total: liveRankingData.length, score: index >= 0 && Number.isFinite(Number(liveRankingData[index].val)) ? Number(liveRankingData[index].val) : null,
+      complete: true, final: true, periodLabel: periodPreset === "semana" ? "semana atual" : "mês atual",
+      typeLabel: rankingType === "entre" ? "Entre empresas" : rankingType === "interno" ? "Interno da empresa" : "Global de motoristas",
+    });
+  }, [preparedLiveRanking, liveRankingSignature, liveRankingData, currentUser?.id, simulator, rankingType, activeCompanyId, selectedCompanyId, periodPreset, aggregatePeriodKey, rankingRange.start, rankingAggregateState.stale]);
+
   useEffect(() => {
     if (!rankingReady || rankingImageConfig.deferredLimit <= 0) return;
     const deferredItems = rankingData
@@ -1261,12 +1288,47 @@ export default function RankingGlobal() {
   );
 
   const openParticipant = useCallback((item: any, rank: number) => {
-    // Only driver rankings have a participant profile. Company tiles remain informational.
-    if (rankingType !== "entre") setSelectedParticipant({ item, rank });
-  }, [rankingType]);
+    setSelectedParticipant({ item, rank });
+    setRestoreParticipant({ id: String(item?.id || ""), rank });
+    // Aquece a cópia local do perfil público: "Ver perfil" abre já preenchido (o card e a página usam o mesmo documento).
+    if (item?.id) void prefetchPublicProfile(rankingType === "entre" ? "company" : "user", String(item.id));
+  }, [setRestoreParticipant, rankingType]);
   const participantRankingScope = rankingType === "entre" ? "companies" : rankingType === "interno" ? "internal" : "global";
   const additionalRankingData = rankingData.slice(3);
-  useEffect(() => { setSelectedParticipant(null); setShowAdditionalParticipants(false); }, [rankingType, selectedCompanyId, simulator, periodPreset, rankingRange.start, rankingRange.end]);
+  const viewerRole: "admin" | "driver" = activeRole === "admin" ? "admin" : "driver";
+  const chatCompanyId = String(activeCompanyId || (currentUser as any)?.companyId || "");
+  // Quem é o participante aberto no card: empresa (ranking entre empresas) ou motorista.
+  const participantTarget = useMemo<ChatTarget | null>(() => {
+    if (!selectedParticipant) return null;
+    const item = selectedParticipant.item;
+    const isCompany = rankingType === "entre";
+    return { kind: isCompany ? "company" : "driver", id: String(item.id || ""), name: String(item.name || (isCompany ? "Empresa" : "Motorista")), photoURL: String(item.logo || "") || undefined };
+  }, [rankingType, selectedParticipant]);
+  const participantProfileTarget = participantTarget && participantTarget.id ? participantTarget : null;
+  // Todos podem falar com todos; só não aparece conversa consigo mesmo (a própria conta ou a própria empresa).
+  const participantMessageTarget = useMemo(() => {
+    if (!participantTarget || !participantTarget.id) return null;
+    const resolved = resolveTarget({ role: viewerRole, companyId: chatCompanyId, userId: String(currentUser?.id || "") }, participantTarget);
+    return resolved.ok ? { target: participantTarget, threadId: resolved.threadId } : null;
+  }, [chatCompanyId, currentUser?.id, participantTarget, viewerRole]);
+  // Voltar do perfil/da conversa devolve ao ranking exatamente como estava (tipo, período, simulador e card aberto).
+  const openParticipantProfile = useCallback((target: ChatTarget) => {
+    const path = profilePath(viewerRole, target);
+    if (path) navigate(path, { state: { returnUrl: "/ranking", returnState: location.state } });
+  }, [location.state, navigate, viewerRole]);
+  const openParticipantMessage = useCallback((value: { target: ChatTarget; threadId: string }) => {
+    navigate(`/${viewerRole === "admin" ? "admin" : "driver"}/chat/${value.threadId}`, { state: { target: value.target, returnUrl: "/ranking", returnState: location.state } });
+  }, [location.state, navigate, viewerRole]);
+  const restoredRef = useRef(false);
+  useEffect(() => { setSelectedParticipant(null); setShowAdditionalParticipants(false); if (restoredRef.current) setRestoreParticipant(null); }, [rankingType, selectedCompanyId, simulator, periodPreset, rankingRange.start, rankingRange.end]);
+  // Voltando de um perfil/conversa aberto a partir de um card: reabre o mesmo card quando a lista estiver pronta.
+  useEffect(() => {
+    if (restoredRef.current || !restoreParticipant || !rankingData.length) return;
+    const item = rankingData.find((entry: any) => String(entry?.id) === restoreParticipant.id);
+    restoredRef.current = true;
+    if (item) { setSelectedParticipant({ item, rank: restoreParticipant.rank }); }
+  }, [rankingData, restoreParticipant]);
+  useEffect(() => { restoredRef.current = restoredRef.current || !restoreParticipant; }, [restoreParticipant]);
 
 
   return (
@@ -1286,15 +1348,8 @@ export default function RankingGlobal() {
         <div className="flex items-center gap-2 sm:gap-4">
           <NotificationCenter
             notifications={notifications}
-            onRead={markNotificationAsRead}
-            isOpen={isNotificationsOpen}
-            onToggle={() => setIsNotificationsOpen((open) => !open)}
-            onClose={() => setIsNotificationsOpen(false)}
+            pagePath={activeRole === "admin" ? "/admin/notificacoes" : "/driver/notificacoes"}
             buttonClassName="relative rounded-full p-2 text-gray-600 transition-colors hover:bg-gray-100 dark:text-nvu-text dark:hover:bg-white/10"
-            onOpen={(notification) => {
-              const type = notification.type ?? notification.tipo;
-              navigate(type === "NEW_OPERATION" ? "/driver" : activeRole === "admin" ? "/admin/fleet" : "/driver/profile");
-            }}
           />
           <button
             type="button"
@@ -1492,7 +1547,7 @@ export default function RankingGlobal() {
           }}
         />
       )}
-      {rankingType !== "entre" && selectedParticipant && (
+      {selectedParticipant && (
         <RankingParticipantPremiumModal
           item={selectedParticipant.item}
           rank={selectedParticipant.rank}
@@ -1509,7 +1564,9 @@ export default function RankingGlobal() {
           currentUserId={currentUser?.id}
           jobs={jobs as unknown as Array<Record<string, any>>}
           vehicles={vehicles as unknown as Array<Record<string, any>>}
-          onClose={() => setSelectedParticipant(null)}
+          onClose={() => { setSelectedParticipant(null); setRestoreParticipant(null); }}
+          onViewProfile={participantProfileTarget ? () => openParticipantProfile(participantProfileTarget) : undefined}
+          onMessage={participantMessageTarget ? () => openParticipantMessage(participantMessageTarget) : undefined}
         />
       )}
       <WorkspaceDock />

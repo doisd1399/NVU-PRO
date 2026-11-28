@@ -1,6 +1,6 @@
 import { auth, functions } from "./firebase";
 import { isAuthTeardownActive } from "./authLifecycle";
-import { WARMABLE_CALLABLES } from "./callableRegions";
+import { INTENT_WARMABLE_CALLABLES, WARMABLE_CALLABLES } from "./callableRegions";
 import { httpsCallable } from "./regionalCallable";
 import { shouldWarm } from "./warmPolicy";
 
@@ -28,6 +28,28 @@ export function warmHotCallables(now = Date.now()): boolean {
     for (const name of WARMABLE_CALLABLES) {
       void httpsCallable(functions, name, { timeout: 15_000 })({ __warm: true }).catch(() => undefined);
     }
+    return true;
+  } catch { return false; }
+}
+
+const intentWarmAt = new Map<string, number>();
+/**
+ * Wakes one callable when the person opens the screen that will call it (e.g. the chat composer), so the first tap on
+ * "Enviar" does not also pay an instance start. At most once per function every 10 minutes; same visibility/online/
+ * signed-in rules as above. Names outside the allowlist are ignored. Fire-and-forget, never throws.
+ */
+export function warmCallableOnIntent(name: string, now = Date.now()): boolean {
+  try {
+    if (!INTENT_WARMABLE_CALLABLES.includes(name)) return false;
+    if (!shouldWarm({
+      now, lastWarmAt: intentWarmAt.get(name) ?? 0,
+      online: typeof navigator === "undefined" || navigator.onLine !== false,
+      hidden: typeof document !== "undefined" && document.hidden,
+      signedIn: !!auth.currentUser?.uid,
+      tearingDown: isAuthTeardownActive(),
+    })) return false;
+    intentWarmAt.set(name, now);
+    void httpsCallable(functions, name, { timeout: 15_000 })({ __warm: true }).catch(() => undefined);
     return true;
   } catch { return false; }
 }

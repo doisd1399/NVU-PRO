@@ -97,6 +97,7 @@ import { getCachedSimpleAutomationCities, loadSimpleAutomationCities } from "../
 import { launchSimpleAutomation, simpleAutomationStatusMessage } from "../../services/simpleAutomationLauncher";
 import { ensureOperationIntegrity } from "../../services/operationIntegrityGuard";
 import { useVehiclePhoto, type VehiclePhotoController } from "../../hooks/useVehiclePhoto";
+import { VehiclePhotoReminder } from "../../components/driver/VehiclePhotoReminder";
 import { resolveVehiclePhotoOperationSimulatorId } from "../../lib/vehiclePhotoIdentity";
 import GtoObserverSetup from "../../components/GtoObserverSetup";
 
@@ -320,6 +321,9 @@ function DashboardComponent({
     if (!id) { baselineJobRef.current = null; setCurrentOpen(false); return; }
     if (id !== baselineJobRef.current) { baselineJobRef.current = id; setCurrentOpen(true); } // iniciou um trabalho agora: abre a operação
   }, [operationCardOnly, jobsReady, contractsReady, myJob, contract]);
+  // Aviso de foto do veículo (notificação): abre direto na operação.
+  const openCurrentRequested = new URLSearchParams(location.search).get("current") === "1";
+  useEffect(() => { if (openCurrentRequested && myJob) setCurrentOpen(true); }, [openCurrentRequested, myJob?.id]);
   const panelMenuStamp = (location.state as { panelMenu?: number } | null)?.panelMenu;
   useEffect(() => { if (panelMenuStamp) setCurrentOpen(false); }, [panelMenuStamp]);
 
@@ -392,6 +396,13 @@ function DashboardComponent({
     src: displayedVehiclePhoto, busy: vehiclePhotoBusy, pending: vehiclePhotoPending,
     error: vehiclePhotoError, save: saveVehiclePhoto,
   } = vehiclePhotoOverride || ownVehiclePhoto;
+  // Operação em andamento com veículo sem foto (já conferido no servidor e no aparelho): pede a foto até ser adicionada (ou "Depois" nesta operação).
+  const [photoReminderLater, setPhotoReminderLater] = useState<string>(() => { try { return sessionStorage.getItem("nvu:vehicle-photo-later") || ""; } catch { return ""; } });
+  const needsVehiclePhoto = Boolean(!vehiclePhotoOverride && myJob && vehicle?.id && ownVehiclePhoto.remoteStatus === "missing" && !displayedVehiclePhoto && !vehiclePhotoPending && !vehiclePhotoBusy);
+  const showVehiclePhotoReminder = needsVehiclePhoto && photoReminderLater !== myJob?.id;
+  // O aviso dentro da região da foto não depende de "Depois": a operação só começa de verdade depois dela, e o aviso some quando a foto é adicionada.
+  const vehiclePhotoMissing = Boolean(!vehiclePhotoOverride && vehicle?.id && ownVehiclePhoto.remoteStatus === "missing" && !displayedVehiclePhoto && !vehiclePhotoPending && !vehiclePhotoBusy);
+  const postponeVehiclePhotoReminder = () => { const id = myJob?.id || ""; setPhotoReminderLater(id); try { sessionStorage.setItem("nvu:vehicle-photo-later", id); } catch { /* sem armazenamento: vale só nesta tela */ } };
 
   const onVehiclePhotoSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -1004,6 +1015,7 @@ function DashboardComponent({
 
     const filaOperacionalSection = pendingDriverJobs.length > 0 && <DriverAssignedQueue
       key={`assigned:${resultScope}`} jobs={pendingDriverJobs} contracts={contracts} companyName={currentCompany?.companyName || currentCompany?.name} suspended={operationalSuspension.active}
+      trailers={trailers} vehicles={vehicles} trailerless={trailerlessSimulator}
       startingJobId={startingJobId} onStart={async job => {
         if (operationalSuspension.active || startingJobId) return;
         if (myJob && contract) { toast.error("Finalize o trabalho atual antes de iniciar outro."); return; }
@@ -1036,6 +1048,7 @@ function DashboardComponent({
             driverId={String(currentUser?.id || "")} historyReady={Boolean(isIntegrated ? tripHistoryReadyOverride : driverTripsState.historyReady)}
             onReview={reviewPreviousWork} />
         </section>}>
+        {showVehiclePhotoReminder && <VehiclePhotoReminder vehicleName={vehicle?.name} actionLabel="Abrir operação e adicionar" onAdd={() => setCurrentOpen(true)} onLater={postponeVehiclePhotoReminder} />}
         <OperationResultModal
           key={resultScope}
           isOpen={showOperationResultModal && operationResultScope === resultScope}
@@ -1200,9 +1213,9 @@ function DashboardComponent({
           </div>
         )}
         <DriverRewardsEntry />
-        {/* Main Job Card: the same card as "Trabalhos ativos" (without the driver row). */}
+        {/* Main Job Card: the same card as "Trabalhos ativos" (without the driver row). O aviso de foto fica na própria região da foto. */}
         <DriverOperationCard
-          photo={{ src: displayedVehiclePhoto, busy: vehiclePhotoBusy, canEdit: Boolean(vehicle?.id), error: vehiclePhotoError || undefined, pending: vehiclePhotoPending,
+          photo={{ src: displayedVehiclePhoto, busy: vehiclePhotoBusy, canEdit: Boolean(vehicle?.id), error: vehiclePhotoError || undefined, pending: vehiclePhotoPending, missing: vehiclePhotoMissing,
             inputRef: photoInputRef, onFileSelected: onVehiclePhotoSelected, onPick: () => photoInputRef.current?.click() }}
           info={{ id: operationInfoId, open: isOperationInfoOpen, onOpen: () => setOperationInfoScope(currentOperationInfoScope) }}
           finish={operationReadyForManualFinish ? {

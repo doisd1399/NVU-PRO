@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "../hooks/useTheme";
 import { WorkspaceProfileCover } from "../components/common/WorkspaceProfileCover";
-import { isProfileCoverPage } from "../lib/profileCover";
+import { isProfileCoverPage, isProfileViewPath } from "../lib/profileCover";
 import { useLandscapeWorkspace } from "../hooks/useLandscapeWorkspace";
 import { useProfileChrome } from "../hooks/useProfileChrome";
 import { isNativeAndroid } from "../lib/gtoObserver";
@@ -52,6 +52,7 @@ import { WorkspaceDock } from "../components/WorkspaceDock";
 import { WindowsBackButton } from "../components/WindowsBackButton";
 import { useWindowsBack } from "../hooks/useWindowsBack";
 import { preloadRoute } from "../lib/routePreload";
+import { chatNotificationPath } from "../lib/notificationNavigation";
 import {
   commitRoleVisualTransition,
   finishRoleVisualTransition,
@@ -85,8 +86,10 @@ export default function DriverLayout() {
   // Every tab of the driver profile gets the denser horizontal spacing; portrait is untouched.
   const isLandscapeProfile = landscapeWorkspace && location.pathname === "/driver/profile";
   const isCoverPage = isCoverTabRoute || isLandscapeDashboard;
+  const isNotificationsRoute = location.pathname.startsWith("/driver/notificacoes");
   const isDriverHeroRoute = location.pathname.startsWith("/driver/profile") && !isCoverPage;
-  const isLegacyCoverPage = isCoverPage && location.pathname !== "/driver/profile";
+  // Perfil de outra pessoa/empresa desenha a própria capa: o layout não injeta a capa do usuário logado.
+  const isLegacyCoverPage = isCoverPage && location.pathname !== "/driver/profile" && !isProfileViewPath(location.pathname);
   // Match the APK shell on mobile browsers without pretending that browser
   // APIs can provide native Android permissions or plugins.
   const nativeAndroid = isNativeAndroid() || isMobileWebAndroidLike();
@@ -455,7 +458,7 @@ export default function DriverLayout() {
               "nvu-native-header nvu-profile-native-header nvu-profile-chrome-header fixed top-0 left-0 right-0 h-11 md:h-12 flex items-center px-4 md:px-6 justify-between z-50",
               isDriverHeroRoute
                 ? "bg-transparent border-transparent text-white"
-                : "bg-white dark:bg-nvu-page border-b border-gray-100 dark:border-nvu-line md:border-b-0",
+                : cn("bg-white dark:bg-nvu-page border-b border-gray-100 dark:border-nvu-line md:border-b-0", isNotificationsRoute && "border-b-0"),
             )}
             ref={headerRef}
             data-nvu-hero-chrome={isDriverHeroRoute ? (heroChromeActive ? "active" : "settled") : undefined}
@@ -533,20 +536,13 @@ export default function DriverLayout() {
               )}
               <NotificationCenter
                 notifications={notifications}
-                onRead={markNotificationAsRead}
-                isOpen={isNotificationsOpen}
-                onToggle={() => setIsNotificationsOpen((open) => !open)}
-                onClose={() => setIsNotificationsOpen(false)}
+                pagePath="/driver/notificacoes"
                 buttonClassName={cn(
                   "relative p-2 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/20",
                   heroChromeActive
                     ? "text-white/90 hover:text-white hover:bg-white/10"
                     : "text-gray-700 dark:text-nvu-text-soft hover:text-gray-950 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-nvu-strip/50",
                 )}
-                onOpen={(notification) => {
-                  const type = notification.type ?? notification.tipo;
-                  navigate(type === "NEW_OPERATION" ? "/driver" : "/driver/profile");
-                }}
               />
 
               <div className={cn(

@@ -1,4 +1,6 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { auth } from "../lib/firebase";
+import { emitRankingObservation } from "../lib/voiceEventSource";
 import { useRankingAggregate } from "./useRankingAggregate";
 import { useRankingCompaniesByIds } from "./useRankingCompaniesByIds";
 import { useRankingUsersRealtime } from "./useRankingUsersRealtime";
@@ -204,6 +206,20 @@ export function useProfileRanking(query: ProfileRankingQuery) {
     () => summarizeProfileRanking(status === "ready" ? ranking : [], query.participantId),
     [status, ranking, query.participantId],
   );
+  // Assistente de voz: posição oficial do perfil (mesmo cálculo do /ranking). Só com fontes completas e sem dados antigos.
+  const stalePrev = Boolean((!internal && aggregateState.stale) || companyState.stale || companyState.refreshing || companyState.error);
+  useEffect(() => {
+    if (status !== "ready" || stalePrev || !supported || !query.participantId) return;
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    emitRankingObservation(uid, {
+      subjectKind: query.scope === "companies" ? "company" : "driver", subjectId: query.participantId, simulatorKey: String(simulatorId),
+      rankingType: query.scope === "companies" ? "entre" : query.scope === "internal" ? `interno:${query.companyId || ""}` : "global",
+      periodId: `${query.periodType}:${buildRankingAggregatePeriodKey(query.periodType, query.start)}`,
+      position: summary.position, total: summary.total, score: summary.current ? Number(summary.current.val) : null, complete: true, final: true,
+      periodLabel: query.periodType === "semana" ? "semana atual" : "mês atual",
+    });
+  }, [status, stalePrev, supported, summary.position, summary.total, summary.current, query.participantId, query.scope, query.companyId, query.periodType, query.start, simulatorId]);
   return {
     status,
     error,

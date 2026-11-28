@@ -33,7 +33,7 @@ export function verifyProofUrl(url: unknown, prefix: string, refId: string, uid:
 }
 
 /** Confere o comprovante enviado com o valor do pagamento. Sem comprovante válido, não há como marcar como pago. */
-export function normalizeProof(raw: unknown, expectedCents: number, prefix: string, refId: string, uid: string, nowMs: number): PaymentProof {
+export function normalizeProof(raw: unknown, expectedCents: number, prefix: string, refId: string, uid: string, nowMs: number, allowOverride = true): PaymentProof {
   const data = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
   const url = verifyProofUrl(data.url, prefix, refId, uid);
   if (!url) fail("invalid-argument", "Anexe o comprovante do pagamento (imagem do banco) para marcar como pago.");
@@ -41,6 +41,6 @@ export function normalizeProof(raw: unknown, expectedCents: number, prefix: stri
   if (read !== null && (!Number.isSafeInteger(read) || read < 0 || read > 100_000_000_000)) fail("invalid-argument", "O valor lido no comprovante é inválido.");
   if (read === null) return { url, readCents: null, check: "unverified", attachedAtMs: nowMs };
   if (read === expectedCents) return { url, readCents: read, check: "verified", attachedAtMs: nowMs };
-  if (data.override === true) return { url, readCents: read, check: "override", attachedAtMs: nowMs };
+  if (allowOverride && data.override === true) return { url, readCents: read, check: "override", attachedAtMs: nowMs };
   return fail("failed-precondition", `O valor do comprovante (${money(read)}) é diferente do valor do pagamento (${money(expectedCents)}). Confira o comprovante.`);
 }

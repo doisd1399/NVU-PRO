@@ -1,0 +1,23 @@
+{
+  "sourceName": "NVU-VOZ-v2-gerador-pronto.zip",
+  "sourceArchiveSha256": "b5d312ef035699e99b15cf0cacdd87ecf8f2c53ada88ba848b64fa8b5c4b2bb1",
+  "sourceGeneratorSha256": "49f58e019331ea9815ad113969c288ab06abc78f381ebc84b51bc3e41682bc32",
+  "adaptedGeneratorSha256": "a73e11557ca4829cd3161e348d73e82c6352655e4d08f3cd5985376f0a55ade3",
+  "packageDependency": "edge-tts==7.3.1",
+  "preservedSettings": {
+    "male": {
+      "voice": "pt-BR-AntonioNeural",
+      "tempo": 1.24
+    },
+    "female": {
+      "voice": "pt-BR-FranciscaNeural",
+      "tempo": 1.12
+    },
+    "normalization": "loudnorm=I=-18.5:TP=-1.5:LRA=7",
+    "sampleRate": 44100,
+    "channels": 1,
+    "bitrate": "128k"
+  },
+  "appModified": false,
+  "originalModeProAudioReplaced": false
+}

@@ -1,3 +1,4 @@
+import { withTimeout } from "../lib/asyncTimeout";
 const LOCAL_TESSDATA_PATH = "/tessdata";
 const REFERENCE_ASPECT_RATIO = 16 / 9;
 
@@ -416,6 +417,18 @@ export interface ScsKmRead {
   box: { x: number; y: number; w: number; h: number } | null;
 }
 
+export interface ScsMoneyCell {
+  role: "row" | "total";
+  index: number;
+  amount: number;
+  box: { x: number; y: number; w: number; h: number } | null;
+}
+
+export interface ScsMoneyTable {
+  total: ScsMoneyCell;
+  rows: ScsMoneyCell[];
+}
+
 export interface ScsSummaryReading {
   origin: string | null;
   destination: string | null;
@@ -424,6 +437,8 @@ export interface ScsSummaryReading {
   value: string | null;
   /** Leituras de km desta passada (as duas posições), para a votação com releituras. */
   kmReads?: ScsKmRead[];
+  /** Tabela de dinheiro lida quando a soma NÃO fechou: permite reler célula por célula e votar. */
+  moneyTable?: ScsMoneyTable;
 }
 
 const MONEY_WORD = /^[+\-]?[€$£]?\d[\d.,]*$/;
@@ -431,16 +446,42 @@ const CURRENCY_ONLY = /^[+\-]?[€$£]$/;
 const XP_WORD = /^(?:exp|xp)$/i;
 
 /** Agrupa palavras na mesma linha visual (mesma altura, com folga de meia linha). */
-const groupWordsIntoLines = (words: ScsOcrWord[]): ScsOcrWord[][] => {
+const groupWordsIntoLines = (words: ScsOcrWord[], frameWidth = 1280): ScsOcrWord[][] => {
   const sorted = [...words].sort((a, b) => a.y - b.y || a.x - b.x);
   const lines: ScsOcrWord[][] = [];
+  // Folga de ~0,55% da largura (6–7 px em 720p, ~11 px em 1080p): a altura das linhas cresce com a imagem.
+  const tolerance = Math.max(6, Math.round(frameWidth * 0.0055));
   for (const word of sorted) {
-    const line = lines.find((candidate) => Math.abs(candidate[0].y - word.y) <= 6);
+    const line = lines.find((candidate) => Math.abs(candidate[0].y - word.y) <= tolerance);
     if (line) line.push(word);
     else lines.push([word]);
   }
   for (const line of lines) line.sort((a, b) => a.x - b.x);
-  return lines.sort((a, b) => a[0].y - b[0].y);
+  return lines.sort((a, b) => a[0].y - b[0].y).map(mergeThousandsGroups);
+};
+
+/**
+ * Em resoluções menores o OCR separa "10.595" em "10" e "595". Junta número + grupo de exatamente 3 dígitos
+ * que estão lado a lado (e não são "EXP"/"km"), para o milhar não se perder.
+ */
+const mergeThousandsGroups = (line: ScsOcrWord[]): ScsOcrWord[] => {
+  const merged: ScsOcrWord[] = [];
+  for (const word of line) {
+    const previous = merged[merged.length - 1];
+    const gap = previous && previous.w !== undefined ? word.x - (previous.x + previous.w) : 0;
+    const closeEnough = !previous || previous.h === undefined || gap <= previous.h * 1.2;
+    if (previous && /^\d{1,3}$/.test(previous.text.replace(/^[+\-]?[€$£]/, "")) && /^\d{3}$/.test(word.text) && closeEnough) {
+      merged[merged.length - 1] = {
+        ...previous,
+        text: `${previous.text}${word.text}`,
+        conf: Math.min(previous.conf, word.conf),
+        w: previous.w !== undefined && word.w !== undefined ? word.x + word.w - previous.x : previous.w,
+      };
+    } else {
+      merged.push(word);
+    }
+  }
+  return merged;
 };
 
 const wordsToText = (line: ScsOcrWord[]): string => line.map((word) => word.text).join(" ");
@@ -452,19 +493,83 @@ const digitsOnly = (value: string): number | null => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-/** Dinheiro de uma linha da tabela: o primeiro valor perto da coluna do Total. */
-const moneyInColumn = (line: ScsOcrWord[], columnX: number, tolerance: number): number | null => {
+/** Célula de dinheiro de uma linha da tabela: o primeiro valor perto da coluna do Total (com sua caixa). */
+const boxOfWords = (words: ScsOcrWord[]): ScsMoneyCell["box"] => {
+  if (!words.length || !words.every((word) => word.w && word.h)) return null;
+  const x = Math.min(...words.map((word) => word.x));
+  const y = Math.min(...words.map((word) => word.y));
+  return { x, y, w: Math.max(...words.map((word) => word.x + (word.w || 0))) - x, h: Math.max(...words.map((word) => word.h || 0)) };
+};
+
+const moneyCellInColumn = (line: ScsOcrWord[], columnX: number, tolerance: number): { amount: number; box: ScsMoneyCell["box"] } | null => {
+  const boxOf = boxOfWords;
   for (let index = 0; index < line.length; index += 1) {
     const word = line[index];
     if (Math.abs(word.x - columnX) > tolerance) continue;
     if (CURRENCY_ONLY.test(word.text)) {
       const next = line[index + 1];
-      if (next && MONEY_WORD.test(next.text)) return digitsOnly(next.text);
+      const amount = next && MONEY_WORD.test(next.text) ? digitsOnly(next.text) : null;
+      if (next && amount !== null) return { amount, box: boxOf([word, next]) };
       continue;
     }
-    if (MONEY_WORD.test(word.text) && !XP_WORD.test(line[index + 1]?.text || "")) return digitsOnly(word.text);
+    if (MONEY_WORD.test(word.text) && !XP_WORD.test(line[index + 1]?.text || "")) {
+      const amount = digitsOnly(word.text);
+      if (amount !== null) return { amount, box: boxOf([word]) };
+    }
   }
   return null;
+};
+
+const moneyInColumn = (line: ScsOcrWord[], columnX: number, tolerance: number): number | null =>
+  moneyCellInColumn(line, columnX, tolerance)?.amount ?? null;
+
+/**
+ * Decide o valor a partir das leituras de cada célula de dinheiro (linhas e Total), a original e as releituras.
+ * 1) Se cada célula tem uma leitura mais votada (2+ votos, sem empate) e a soma das linhas bate com o Total: aceita.
+ * 2) Senão procura combinações de leituras cuja soma bate com o Total e só aceita se houver UMA ÚNICA combinação
+ *    (a soma é um teste forte: um dígito errado quase nunca fecha a conta) e o Total tiver 2+ votos.
+ * Qualquer ambiguidade deixa o campo vazio.
+ */
+export const resolveMoneyVotes = (table: ScsMoneyTable, rereads: Record<string, number[]>): string | null => {
+  const votesOf = (cell: ScsMoneyCell) => {
+    const counts = new Map<number, number>();
+    for (const amount of [cell.amount, ...(rereads[`${cell.role}:${cell.index}`] || [])]) {
+      if (Number.isFinite(amount) && amount >= 0 && amount <= 1_000_000_000) counts.set(amount, (counts.get(amount) || 0) + 1);
+    }
+    return counts;
+  };
+  if (!table.rows.length || table.rows.length > 8) return null;
+  const totalVotes = votesOf(table.total);
+  const rowVotes = table.rows.map(votesOf);
+
+  const leader = (counts: Map<number, number>): number | null => {
+    const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+    if (!ranked.length || ranked[0][1] < 2 || (ranked[1] && ranked[1][1] === ranked[0][1])) return null;
+    return ranked[0][0];
+  };
+  const leaders = [leader(totalVotes), ...rowVotes.map(leader)];
+  if (leaders.every((amount) => amount !== null)) {
+    const sum = (leaders.slice(1) as number[]).reduce((acc, amount) => acc + amount, 0);
+    if (sum === leaders[0] && (leaders[0] as number) > 0) return formatCurrencyInput(leaders[0] as number);
+  }
+
+  const solutions = new Set<string>();
+  for (const [total, votes] of totalVotes) {
+    if (total <= 0 || votes < 2) continue;
+    const walk = (index: number, remaining: number, chosen: number[]) => {
+      if (solutions.size > 1) return;
+      if (index === rowVotes.length) {
+        if (remaining === 0) solutions.add(`${total}|${chosen.join(",")}`);
+        return;
+      }
+      for (const amount of rowVotes[index].keys()) {
+        if (amount <= remaining) walk(index + 1, remaining - amount, [...chosen, amount]);
+      }
+    };
+    walk(0, total, []);
+  }
+  if (solutions.size !== 1) return null;
+  return formatCurrencyInput(Number([...solutions][0].split("|")[0]));
 };
 
 /**
@@ -499,7 +604,7 @@ export const resolveKmVotes = (reads: ScsKmRead[]): { km: number; unit: "km" | "
 export const parseScsSummaryWords = (words: ScsOcrWord[], frameWidth: number): ScsSummaryReading => {
   const empty: ScsSummaryReading = { origin: null, destination: null, distanceKm: null, sourceDistanceUnit: null, value: null };
   if (!words.length) return empty;
-  const lines = groupWordsIntoLines(words.filter((word) => word.text.trim()));
+  const lines = groupWordsIntoLines(words.filter((word) => word.text.trim()), frameWidth);
   const result = { ...empty };
 
   // Rota: "66 passageiros transportados na rota de Porto para Gijón." ou o texto do caminhão.
@@ -536,12 +641,20 @@ export const parseScsSummaryWords = (words: ScsOcrWord[], frameWidth: number): S
     }
     return null;
   };
-  const headerKm = lines
-    .filter((line) => /percorrid|driven|dist[âa]ncia|distance/i.test(wordsToText(line)))
-    .map(readKm).find(Boolean) || null;
-  const rewardKm = lines
-    .filter((line) => /recompensa\s+base|base\s+reward/i.test(wordsToText(line)))
-    .map(readKm).find(Boolean) || null;
+  // Por palavra-chave (PT/EN) e, se faltar, pela ESTRUTURA da tela, que não depende do idioma do jogo:
+  // a linha de km que tem dinheiro ao lado é a "recompensa base" da tabela; a de km sem dinheiro, acima da
+  // tabela, é a distância percorrida.
+  const lineHasMoney = (line: ScsOcrWord[]) => line.some((word) => /[€$£]/.test(word.text));
+  const firstMoneyLine = lines.findIndex(lineHasMoney);
+  const kmLines = lines.map((line, index) => ({ line, index, km: readKm(line) })).filter((item) => item.km);
+  const headerKm =
+    lines.filter((line) => /percorrid|driven|dist[âa]ncia|distance/i.test(wordsToText(line))).map(readKm).find(Boolean) ||
+    kmLines.find((item) => !lineHasMoney(item.line) && (firstMoneyLine < 0 || item.index < firstMoneyLine))?.km ||
+    null;
+  const rewardKm =
+    lines.filter((line) => /recompensa\s+base|base\s+reward/i.test(wordsToText(line))).map(readKm).find(Boolean) ||
+    kmLines.find((item) => lineHasMoney(item.line))?.km ||
+    null;
   result.kmReads = [
     ...(headerKm ? [{ location: "header" as const, km: headerKm.km, unit: headerKm.unit, conf: headerKm.conf, box: headerKm.box }] : []),
     ...(rewardKm ? [{ location: "reward" as const, km: rewardKm.km, unit: rewardKm.unit, conf: rewardKm.conf, box: rewardKm.box }] : []),
@@ -559,30 +672,61 @@ export const parseScsSummaryWords = (words: ScsOcrWord[], frameWidth: number): S
     }
   }
 
-  // Valor: linha "Total  € 10.595  1.026 EXP". A coluna de XP nunca entra, e a soma das
-  // linhas de dinheiro acima precisa bater com o Total.
-  const totalIndex = lines.findIndex((line) => /^total$/i.test(line[0].text.replace(/[^A-Za-z]/g, "")));
-  if (totalIndex >= 0) {
-    const totalLine = lines[totalIndex];
-    const labelEnd = totalLine[0];
-    const tail = totalLine.filter((word) => word !== labelEnd);
-    const moneyIndex = tail.findIndex((word) => MONEY_WORD.test(word.text) && !XP_WORD.test(tail[tail.indexOf(word) + 1]?.text || ""));
+  // Valor: linha "Total  € 10.595  1.026 EXP". A coluna de XP nunca entra, e a soma das linhas de dinheiro
+  // acima precisa bater com o Total. Sem o rótulo "Total" (outro idioma), vale a última linha de dinheiro
+  // cuja quantia é exatamente a soma das linhas anteriores da mesma coluna.
+  const TOTAL_LABEL = /^(?:total|totale|totaal|gesamt|summa|razem|celkem|toplam|[öo]sszesen)$/i;
+  const tolerance = Math.max(24, frameWidth * 0.045);
+  const readTotalLine = (line: ScsOcrWord[], skip: ScsOcrWord | null) => {
+    const tail = skip ? line.filter((word) => word !== skip) : line;
+    const moneyIndex = tail.findIndex((word, index) => MONEY_WORD.test(word.text) && !XP_WORD.test(tail[index + 1]?.text || ""));
     const numberWord = moneyIndex >= 0 ? tail[moneyIndex] : null;
     const symbolWord = numberWord && moneyIndex > 0 && CURRENCY_ONLY.test(tail[moneyIndex - 1].text) ? tail[moneyIndex - 1] : null;
     const total = numberWord ? digitsOnly(numberWord.text) : null;
-    if (numberWord && total && total <= 1_000_000_000) {
-      const columnX = (symbolWord || numberWord).x;
-      const tolerance = Math.max(24, frameWidth * 0.045);
-      const headerIndex = lines.findIndex((line, index) => index < totalIndex && /recompensa|reward/i.test(wordsToText(line)) && /dinheiro|money|cash/i.test(wordsToText(line)));
-      const rowStart = headerIndex >= 0 ? headerIndex + 1 : 0;
-      const amounts = lines.slice(rowStart, totalIndex)
-        .map((line) => moneyInColumn(line, columnX, tolerance))
-        .filter((amount): amount is number => amount !== null);
-      const sum = amounts.reduce((acc, amount) => acc + amount, 0);
-      const confident = Math.min(numberWord.conf, symbolWord?.conf ?? 100) >= 90;
-      if ((amounts.length > 0 && sum === total) || (amounts.length === 0 && confident)) {
-        result.value = formatCurrencyInput(total);
-      }
+    if (!numberWord || !total || total > 1_000_000_000) return null;
+    return {
+      total,
+      columnX: (symbolWord || numberWord).x,
+      conf: Math.min(numberWord.conf, symbolWord?.conf ?? 100),
+      box: boxOfWords(symbolWord ? [symbolWord, numberWord] : [numberWord]),
+    };
+  };
+  const rowCells = (fromIndex: number, toIndex: number, columnX: number): ScsMoneyCell[] => {
+    const cells: ScsMoneyCell[] = [];
+    lines.slice(fromIndex, toIndex).forEach((line) => {
+      const cell = moneyCellInColumn(line, columnX, tolerance);
+      if (cell) cells.push({ role: "row", index: cells.length, amount: cell.amount, box: cell.box });
+    });
+    return cells;
+  };
+  const tableStart = (toIndex: number) => {
+    const headerIndex = lines.findIndex((line, index) => index < toIndex && /recompensa|reward|dinheiro|money|cash/i.test(wordsToText(line)) && /dinheiro|money|cash|geld|argent|dinero/i.test(wordsToText(line)));
+    if (headerIndex >= 0) return headerIndex + 1;
+    return firstMoneyLine >= 0 ? firstMoneyLine : 0;
+  };
+  // Confere o Total contra a soma das linhas. Se a soma não fecha, guarda a tabela lida para a releitura por célula.
+  const judgeTotal = (reading: NonNullable<ReturnType<typeof readTotalLine>>, fromIndex: number, toIndex: number, minRows: number) => {
+    const rows = rowCells(fromIndex, toIndex, reading.columnX);
+    const sum = rows.reduce((acc, cell) => acc + cell.amount, 0);
+    if ((rows.length >= minRows && rows.length > 0 && sum === reading.total) || (rows.length === 0 && minRows === 0 && reading.conf >= 90)) {
+      result.value = formatCurrencyInput(reading.total);
+    } else if (rows.length >= Math.max(1, minRows)) {
+      result.moneyTable = { total: { role: "total", index: 0, amount: reading.total, box: reading.box }, rows };
+    }
+  };
+  const totalIndex = lines.findIndex((line) => TOTAL_LABEL.test(line[0].text.replace(/[^A-Za-z\u00C0-\u017F]/g, "")));
+  if (totalIndex >= 0) {
+    const reading = readTotalLine(lines[totalIndex], lines[totalIndex][0]);
+    if (reading) judgeTotal(reading, tableStart(totalIndex), totalIndex, 0);
+  }
+  if (!result.value && !result.moneyTable) {
+    // Sem o rótulo exigimos ao menos 2 linhas de dinheiro somando o total (evita coincidência de 1 linha).
+    for (let index = lines.length - 1; index > firstMoneyLine && firstMoneyLine >= 0; index -= 1) {
+      if (!lineHasMoney(lines[index])) continue;
+      const reading = readTotalLine(lines[index], null);
+      if (!reading) continue;
+      judgeTotal(reading, firstMoneyLine, index, 2);
+      break;
     }
   }
   return result;
@@ -748,7 +892,7 @@ const SUMMARY_WORDS_CROP: CropRegion = {
   height: 0.70,
   targetWidth: 1800,
   minScale: 2,
-  maxScale: 3,
+  maxScale: 4,
 };
 
 /**
@@ -760,7 +904,7 @@ const buildWordsCanvas = (
   decoded: DecodedImage,
   region: CropRegion,
   threshold: number,
-): { canvas: HTMLCanvasElement; sourceX: number; sourceY: number; scale: number; border: number; frameWidth: number } => {
+): { canvas: HTMLCanvasElement; sourceX: number; sourceY: number; scale: number; border: number; frameWidth: number; usedThreshold: number } => {
   const viewport = resolveReferenceViewport(decoded.width, decoded.height);
   const sourceX = Math.round(viewport.x + viewport.width * region.x);
   const sourceY = Math.round(viewport.y + viewport.height * region.y);
@@ -783,16 +927,44 @@ const buildWordsCanvas = (
   context.drawImage(decoded.source, sourceX, sourceY, sourceWidth, sourceHeight, border, border, targetWidth, targetHeight);
 
   const imageData = context.getImageData(border, border, targetWidth, targetHeight);
+  let usedThreshold = threshold;
+  if (threshold <= 0) {
+    // Limite por imagem (Otsu sobre o canal mais forte). Um valor fixo falha em prints mais escuros,
+    // mais claros ou muito comprimidos; mantido dentro de uma faixa segura para não virar ruído.
+    const histogram = new Uint32Array(256);
+    for (let index = 0; index < imageData.data.length; index += 4) {
+      histogram[Math.max(imageData.data[index], imageData.data[index + 1], imageData.data[index + 2])] += 1;
+    }
+    const total = targetWidth * targetHeight;
+    let sumAll = 0;
+    for (let level = 0; level < 256; level += 1) sumAll += level * histogram[level];
+    let weightBackground = 0;
+    let sumBackground = 0;
+    let bestVariance = -1;
+    let best = 120;
+    for (let level = 0; level < 256; level += 1) {
+      weightBackground += histogram[level];
+      if (!weightBackground) continue;
+      const weightForeground = total - weightBackground;
+      if (!weightForeground) break;
+      sumBackground += level * histogram[level];
+      const meanBackground = sumBackground / weightBackground;
+      const meanForeground = (sumAll - sumBackground) / weightForeground;
+      const variance = weightBackground * weightForeground * (meanBackground - meanForeground) ** 2;
+      if (variance > bestVariance) { bestVariance = variance; best = level; }
+    }
+    usedThreshold = Math.min(175, Math.max(85, best));
+  }
   for (let index = 0; index < imageData.data.length; index += 4) {
     const strongest = Math.max(imageData.data[index], imageData.data[index + 1], imageData.data[index + 2]);
-    const output = strongest >= threshold ? 0 : 255;
+    const output = strongest >= usedThreshold ? 0 : 255;
     imageData.data[index] = output;
     imageData.data[index + 1] = output;
     imageData.data[index + 2] = output;
     imageData.data[index + 3] = 255;
   }
   context.putImageData(imageData, border, border);
-  return { canvas, sourceX, sourceY, scale, border, frameWidth: viewport.width };
+  return { canvas, sourceX, sourceY, scale, border, frameWidth: viewport.width, usedThreshold };
 };
 
 /** Lê o resumo por palavras (com posição) e devolve só o que passou nas regras rígidas. */
@@ -800,22 +972,29 @@ const readSummaryByWords = async (
   worker: any,
   decoded: DecodedImage,
   need: { route: boolean; distance: boolean; value: boolean },
+  shouldStop: () => boolean = () => false,
 ): Promise<ScsSummaryReading> => {
   const tesseractModule: any = await import("tesseract.js");
   const Tesseract: any = tesseractModule.default || tesseractModule;
   const PSM = Tesseract.PSM || tesseractModule.PSM || {};
   const merged: ScsSummaryReading = { origin: null, destination: null, distanceKm: null, sourceDistanceUnit: null, value: null };
   const kmReads: ScsKmRead[] = [];
+  let moneyTable: ScsMoneyTable | null = null;
 
-  for (const threshold of [120, 150]) {
-    const { canvas, sourceX, sourceY, scale, border, frameWidth } = buildWordsCanvas(decoded, SUMMARY_WORDS_CROP, threshold);
+  // 1ª passada com o limite automático; as seguintes só rodam se faltar campo, em torno desse limite.
+  let baseThreshold = 0;
+  for (const offset of [0, 35, -30]) {
+    if (shouldStop()) break;
+    const requested = offset === 0 ? 0 : Math.min(190, Math.max(70, baseThreshold + offset));
+    const { canvas, sourceX, sourceY, scale, border, frameWidth, usedThreshold: threshold } = buildWordsCanvas(decoded, SUMMARY_WORDS_CROP, requested);
+    if (offset === 0) baseThreshold = threshold;
     await worker.setParameters({
       tessedit_pageseg_mode: PSM.SINGLE_BLOCK ?? "6",
       tessedit_char_whitelist: "",
       preserve_interword_spaces: "1",
       user_defined_dpi: "300",
     });
-    const result = await worker.recognize(canvas, {}, { blocks: true });
+    const result = await withTimeout<any>(worker.recognize(canvas, {}, { blocks: true }), OCR_WORDS_TIMEOUT_MS, OCR_STEP_TIMEOUT_MESSAGE);
     const words: ScsOcrWord[] = [];
     for (const block of result?.data?.blocks || []) {
       for (const paragraph of block.paragraphs || []) {
@@ -839,6 +1018,7 @@ const readSummaryByWords = async (
     if (!merged.distanceKm && reading.distanceKm) { merged.distanceKm = reading.distanceKm; merged.sourceDistanceUnit = reading.sourceDistanceUnit; }
     if (!merged.value && reading.value) merged.value = reading.value;
     kmReads.push(...(reading.kmReads || []));
+    if (reading.moneyTable) moneyTable = reading.moneyTable;
     console.log("[NVU SCS OCR] words pass", { threshold, words: words.length, ...reading });
     const done = (!need.route || merged.origin) && (!need.distance || merged.distanceKm) && (!need.value || merged.value);
     if (done) break;
@@ -865,7 +1045,8 @@ const readSummaryByWords = async (
         minScale: 4,
         maxScale: 8,
       };
-      for (const threshold of [120, 150, 100]) {
+      for (const threshold of [baseThreshold, baseThreshold + 30, Math.max(70, baseThreshold - 20)]) {
+        if (shouldStop()) break;
         const crop = buildWordsCanvas(decoded, region, threshold);
         await worker.setParameters({
           tessedit_pageseg_mode: PSM.SINGLE_LINE ?? "7",
@@ -873,7 +1054,7 @@ const readSummaryByWords = async (
           preserve_interword_spaces: "1",
           user_defined_dpi: "300",
         });
-        const text = (await worker.recognize(crop.canvas))?.data?.text || "";
+        const text = (await withTimeout<any>(worker.recognize(crop.canvas), OCR_STEP_TIMEOUT_MS, OCR_STEP_TIMEOUT_MESSAGE))?.data?.text || "";
         const strict = extractStrictDistanceFromText(text);
         if (strict.distanceKm && strict.sourceDistanceUnit) {
           votes.push({ location: read.location, km: strict.distanceKm, unit: strict.sourceDistanceUnit, conf: 100, box: read.box });
@@ -883,6 +1064,46 @@ const readSummaryByWords = async (
     const decided = resolveKmVotes(votes);
     console.log("[NVU SCS OCR] km votes", votes.map((v) => `${v.location}:${v.km}${v.unit}`), decided);
     if (decided) { merged.distanceKm = decided.km; merged.sourceDistanceUnit = decided.unit; }
+  }
+
+  // Valor: se a soma das linhas não fechou (um dígito mal lido), relê cada célula de dinheiro, bem ampliada, e
+  // decide por votação por célula. Só aceita se todas têm maioria clara e a soma bate com o Total.
+  if (need.value && !merged.value && moneyTable && !shouldStop()) {
+    const table: ScsMoneyTable = moneyTable;
+    const viewport = resolveReferenceViewport(decoded.width, decoded.height);
+    const rereads: Record<string, number[]> = {};
+    for (const cell of [table.total, ...table.rows]) {
+      if (!cell.box || shouldStop()) continue;
+      const pad = Math.max(3, Math.round(cell.box.h * 0.35));
+      const region: CropRegion = {
+        x: (cell.box.x - pad - viewport.x) / viewport.width,
+        y: (cell.box.y - pad - viewport.y) / viewport.height,
+        width: (cell.box.w + pad * 2) / viewport.width,
+        height: (cell.box.h + pad * 2) / viewport.height,
+        targetWidth: 700,
+        minScale: 4,
+        maxScale: 8,
+      };
+      const key = `${cell.role}:${cell.index}`;
+      rereads[key] = [];
+      for (const threshold of [baseThreshold, baseThreshold + 30, Math.max(70, baseThreshold - 20)]) {
+        if (shouldStop()) break;
+        const crop = buildWordsCanvas(decoded, region, threshold);
+        await worker.setParameters({
+          tessedit_pageseg_mode: PSM.SINGLE_LINE ?? "7",
+          tessedit_char_whitelist: "0123456789.,+-€$£ ",
+          preserve_interword_spaces: "1",
+          user_defined_dpi: "300",
+        });
+        const text: string = (await withTimeout<any>(worker.recognize(crop.canvas), OCR_STEP_TIMEOUT_MS, OCR_STEP_TIMEOUT_MESSAGE))?.data?.text || "";
+        const token = text.replace(/(\d)\s+(\d{3})\b/g, "$1$2").match(/\d[\d.,]*/)?.[0];
+        const amount = token ? digitsOnly(token) : null;
+        if (amount !== null) rereads[key].push(amount);
+      }
+    }
+    const decided = resolveMoneyVotes(table, rereads);
+    console.log("[NVU SCS OCR] money votes", JSON.stringify({ total: table.total.amount, rows: table.rows.map((row) => row.amount), rereads, decided }));
+    if (decided) merged.value = decided;
   }
   return merged;
 };
@@ -896,8 +1117,24 @@ const ocrLogger = (message: { status: string; progress?: number }) => {
   }
 };
 
+// O motor e o modelo de idioma vão empacotados no app (public/tesseract e public/tessdata), como no
+// GTO. Sem isso o Tesseract baixava worker e núcleo (vários MB) do CDN a cada leitura: lento no 4G e
+// impossível offline.
+// Cada leitura tem limite próprio e a leitura inteira tem um orçamento (ver extractScsTripData): o app
+// nunca fica esperando o OCR indefinidamente; o que já foi lido é aproveitado e o resto fica manual.
+const OCR_STEP_TIMEOUT_MS = 15_000;
+const OCR_WORDS_TIMEOUT_MS = 25_000;
+const OCR_STEP_TIMEOUT_MESSAGE = "A leitura do print demorou demais neste aparelho.";
+
+const LOCAL_TESSERACT_WORKER_PATH = "/tesseract/worker.min.js";
+const LOCAL_TESSERACT_CORE_PATH = "/tesseract/core";
+
 const createLocalWorker = async () => {
-  const tesseractModule: any = await import("tesseract.js");
+  const tesseractModule: any = await withTimeout(
+    import("tesseract.js"),
+    8_000,
+    "O mecanismo de leitura demorou para iniciar.",
+  );
   const Tesseract: any = tesseractModule.default || tesseractModule;
   const createWorker = Tesseract.createWorker || tesseractModule.createWorker;
 
@@ -906,15 +1143,21 @@ const createLocalWorker = async () => {
   }
 
   try {
-    return await createWorker("eng", 1, {
-      langPath: LOCAL_TESSDATA_PATH,
-      logger: ocrLogger,
-    });
+    return await withTimeout(
+      createWorker("eng", 1, {
+        workerPath: LOCAL_TESSERACT_WORKER_PATH,
+        corePath: LOCAL_TESSERACT_CORE_PATH,
+        langPath: LOCAL_TESSDATA_PATH,
+        gzip: false,
+        logger: ocrLogger,
+      }),
+      15_000,
+      "O modelo OCR local demorou para carregar.",
+    );
   } catch (localModelError) {
-    // Compatibility fallback only. Normal deployments use the bundled model,
-    // keeping OCR local and without a paid OCR API.
+    // Compatibilidade: só se os arquivos locais falharem. Cai para o padrão do Tesseract.
     console.warn("[NVU SCS OCR] local model fallback", localModelError);
-    return createWorker("eng", 1, { logger: ocrLogger });
+    return withTimeout(createWorker("eng", 1, { logger: ocrLogger }), 20_000, "O modelo OCR demorou para carregar.");
   }
 };
 
@@ -934,7 +1177,7 @@ const recognizeSingleLine = async (
     user_defined_dpi: "300",
   });
 
-  const result = await worker.recognize(image);
+  const result = await withTimeout<any>(worker.recognize(image), OCR_STEP_TIMEOUT_MS, OCR_STEP_TIMEOUT_MESSAGE);
   return result?.data?.text || "";
 };
 
@@ -955,7 +1198,7 @@ const recognizeSparseDistance = async (
     user_defined_dpi: "300",
   });
 
-  const result = await worker.recognize(image);
+  const result = await withTimeout<any>(worker.recognize(image), OCR_STEP_TIMEOUT_MS, OCR_STEP_TIMEOUT_MESSAGE);
   return result?.data?.text || "";
 };
 
@@ -974,13 +1217,23 @@ const recognizeTextBlock = async (
     user_defined_dpi: "300",
   });
 
-  const result = await worker.recognize(image);
+  const result = await withTimeout<any>(worker.recognize(image), OCR_STEP_TIMEOUT_MS, OCR_STEP_TIMEOUT_MESSAGE);
   return result?.data?.text || "";
 };
+
+export interface ScsOcrOptions {
+  /** Cancela a leitura (troca de imagem, duplicada, envio manual). O que já foi lido é descartado. */
+  signal?: AbortSignal;
+  /** Orçamento total de tempo; passado dele devolve só o que já foi confirmado. */
+  deadlineMs?: number;
+}
+
+const DEFAULT_SCS_OCR_DEADLINE_MS = 40_000;
 
 export async function extractScsTripData(
   file: File,
   simulatorCode: string,
+  options: ScsOcrOptions = {},
 ): Promise<ScsTripOcrResult | null> {
   if (simulatorCode !== "ATS" && simulatorCode !== "ETS2") {
     return null;
@@ -988,6 +1241,13 @@ export async function extractScsTripData(
 
   let decoded: DecodedImage | null = null;
   let worker: any = null;
+  const startedAt = Date.now();
+  const deadline = startedAt + (options.deadlineMs ?? DEFAULT_SCS_OCR_DEADLINE_MS);
+  const aborted = () => Boolean(options.signal?.aborted);
+  const outOfTime = () => Date.now() > deadline;
+  const shouldStop = () => aborted() || outOfTime();
+  const marks: Record<string, number> = {};
+  const mark = (name: string) => { marks[name] = Date.now() - startedAt; };
 
   try {
     console.log("[NVU SCS OCR] start", simulatorCode, file.name, file.size);
@@ -999,87 +1259,103 @@ export async function extractScsTripData(
     }
 
     const routeCanvas = buildPreparedCrop(decoded, ROUTE_CROP);
-    const distanceCanvas = buildPreparedCrop(decoded, DISTANCE_CROP);
-    const rewardDistanceCanvas = buildPreparedCrop(decoded, DISTANCE_REWARD_CROP);
-    const valueCanvas = buildPreparedCrop(decoded, VALUE_CROP);
-
+    mark("decoded");
     worker = await createLocalWorker();
+    mark("worker");
+    if (aborted()) return null;
 
     const routeText = await recognizeSingleLine(worker, routeCanvas);
-    const distanceText = await recognizeSingleLine(
-      worker,
-      distanceCanvas,
-      "0123456789., kmKMilesILES",
-    );
-    const distanceSparseText = await recognizeSparseDistance(worker, distanceCanvas);
-    const distanceRewardText = await recognizeSingleLine(
-      worker,
-      rewardDistanceCanvas,
-      "0123456789., kmKMilesILES",
-    );
-    const distanceRewardSparseText = await recognizeSparseDistance(
-      worker,
-      rewardDistanceCanvas,
-    );
-    const valueText = await recognizeSingleLine(
-      worker,
-      valueCanvas,
-      "0123456789OoQIl|!SsBb.,$€£ ",
-    );
-
+    mark("route");
     let route = extractRouteFromText(routeText);
-    // Distance autofill is intentionally strict. Broad text blocks are never
-    // allowed to supply a number because they can hallucinate a leading glyph
-    // (the reported 117 -> 4117 failure).
-    let distance = resolveStrictDistanceReadings(
-      distanceText,
-      distanceSparseText,
-      distanceRewardText,
-      distanceRewardSparseText,
-    );
-    let value = extractValueFromText(valueText);
+    let distance: { distanceKm: number | null; sourceDistanceUnit: "km" | "mi" | null } = { distanceKm: null, sourceDistanceUnit: null };
+    let value: string | null = null;
+    let distanceText = "";
+    let distanceSparseText = "";
+    let distanceRewardText = "";
+    let distanceRewardSparseText = "";
+    let valueText = "";
     let desktopRouteText = "";
     let summaryFallbackText = "";
 
-    // Preserve the route fallback for desktop UI scaling. Distance is never
-    // recovered from this broad block because broad OCR is exactly where stray
-    // leading digits can be introduced.
-    if (!route.origin || !route.destination) {
-      const summaryCanvas = buildPreparedCrop(decoded, SUMMARY_FALLBACK_CROP);
-      summaryFallbackText = await recognizeTextBlock(worker, summaryCanvas);
-
-      if (!route.origin || !route.destination) {
-        const summaryRoute = extractRouteFromText(summaryFallbackText);
-        if (summaryRoute.origin && summaryRoute.destination) route = summaryRoute;
+    // Leituras por recortes fixos: validadas em campo para o resumo do caminhão.
+    const readFixedCrops = async (wanted: { distance: boolean; value: boolean }) => {
+      if (wanted.distance && !shouldStop()) {
+        const distanceCanvas = buildPreparedCrop(decoded as DecodedImage, DISTANCE_CROP);
+        const rewardDistanceCanvas = buildPreparedCrop(decoded as DecodedImage, DISTANCE_REWARD_CROP);
+        distanceText = await recognizeSingleLine(worker, distanceCanvas, "0123456789., kmKMilesILES");
+        distanceSparseText = shouldStop() ? "" : await recognizeSparseDistance(worker, distanceCanvas);
+        distanceRewardText = shouldStop() ? "" : await recognizeSingleLine(worker, rewardDistanceCanvas, "0123456789., kmKMilesILES");
+        distanceRewardSparseText = shouldStop() ? "" : await recognizeSparseDistance(worker, rewardDistanceCanvas);
+        // Autofill de distância continua rígido: só com leituras que concordam. Blocos amplos nunca
+        // fornecem número (foi o que gerou o 117 -> 4117).
+        distance = resolveStrictDistanceReadings(distanceText, distanceSparseText, distanceRewardText, distanceRewardSparseText);
+        mark("distanceCrops");
       }
+      if (wanted.value && !shouldStop()) {
+        const valueCanvas = buildPreparedCrop(decoded as DecodedImage, VALUE_CROP);
+        valueText = await recognizeSingleLine(worker, valueCanvas, "0123456789OoQIl|!SsBb.,$€£ ");
+        value = extractValueFromText(valueText);
+        mark("valueCrop");
+      }
+    };
+
+    const routeRecognized = Boolean(route.origin && route.destination);
+    if (routeRecognized) {
+      // Resumo no formato conhecido (caminhão): caminho de sempre.
+      await readFixedCrops({ distance: true, value: true });
     }
 
-    // Route may use broad fallbacks because it is text. Distance may not: if
-    // the dedicated upper/reward rows do not agree, the field remains empty so
-    // the app never invents or silently modifies a trip number.
-    if (!route.origin || !route.destination) {
-      const desktopRouteCanvas = buildPreparedCrop(decoded, ROUTE_DESKTOP_CROP);
-      desktopRouteText = await recognizeTextBlock(worker, desktopRouteCanvas);
-      const desktopRoute = extractRouteFromText(desktopRouteText);
-      if (desktopRoute.origin && desktopRoute.destination) route = desktopRoute;
-    }
-
-    // Telas que os recortes fixos não alcançam (resumo do ônibus, texto verde/laranja, outra
-    // escala de interface): leitura por palavras. Só completa o que ficou vazio, e passa pelas
-    // mesmas regras rígidas (km com duas leituras; valor só se a soma das linhas bater).
-    const needRoute = !route.origin || !route.destination;
-    const needDistance = !distance.distanceKm;
-    const needValue = !value;
-    if (needRoute || needDistance || needValue) {
+    // Resumo que os recortes fixos não alcançam (ônibus, texto verde/laranja, outra escala de
+    // interface): leitura por palavras. Se a rota nem foi reconhecida, os recortes fixos de km e
+    // valor também falhariam; vai direto às palavras e só volta a eles se algo ficar vazio.
+    const needAfterFirst = () => ({
+      route: !route.origin || !route.destination,
+      distance: !distance.distanceKm,
+      value: !value,
+    });
+    let need = needAfterFirst();
+    if ((need.route || need.distance || need.value) && !shouldStop()) {
       try {
-        const byWords = await readSummaryByWords(worker, decoded, { route: needRoute, distance: needDistance, value: needValue });
-        if (needRoute && byWords.origin && byWords.destination) route = { origin: byWords.origin, destination: byWords.destination };
-        if (needDistance && byWords.distanceKm) distance = { distanceKm: byWords.distanceKm, sourceDistanceUnit: byWords.sourceDistanceUnit };
-        if (needValue && byWords.value) value = byWords.value;
+        const byWords = await readSummaryByWords(worker, decoded, need, shouldStop);
+        if (need.route && byWords.origin && byWords.destination) route = { origin: byWords.origin, destination: byWords.destination };
+        if (need.distance && byWords.distanceKm) distance = { distanceKm: byWords.distanceKm, sourceDistanceUnit: byWords.sourceDistanceUnit };
+        if (need.value && byWords.value) value = byWords.value;
       } catch (wordsError) {
         console.warn("[NVU SCS OCR] words fallback failed", wordsError);
       }
+      mark("words");
     }
+
+    if (!routeRecognized) {
+      need = needAfterFirst();
+      // Km pelos recortes fixos continua valendo (exige duas leituras iguais). O VALOR por recorte fixo só vale
+      // no layout do caminhão (rota reconhecida): em outra tela o recorte cai em outro texto e já devolveu lixo.
+      if (need.distance && !shouldStop()) {
+        try { await readFixedCrops({ distance: true, value: false }); }
+        catch (cropError) { console.warn("[NVU SCS OCR] fixed crops fallback failed", cropError); }
+      }
+    }
+
+    // Rota: blocos de texto só se ainda estiver vazia (texto livre, sem risco de número inventado).
+    if ((!route.origin || !route.destination) && !shouldStop()) {
+      try {
+        const summaryCanvas = buildPreparedCrop(decoded, SUMMARY_FALLBACK_CROP);
+        summaryFallbackText = await recognizeTextBlock(worker, summaryCanvas);
+        const summaryRoute = extractRouteFromText(summaryFallbackText);
+        if (summaryRoute.origin && summaryRoute.destination) route = summaryRoute;
+        if ((!route.origin || !route.destination) && !shouldStop()) {
+          const desktopRouteCanvas = buildPreparedCrop(decoded, ROUTE_DESKTOP_CROP);
+          desktopRouteText = await recognizeTextBlock(worker, desktopRouteCanvas);
+          const desktopRoute = extractRouteFromText(desktopRouteText);
+          if (desktopRoute.origin && desktopRoute.destination) route = desktopRoute;
+        }
+      } catch (routeError) {
+        console.warn("[NVU SCS OCR] route blocks failed", routeError);
+      }
+      mark("routeBlocks");
+    }
+
+    if (aborted()) return null;
 
     console.log("[NVU SCS OCR] text", {
       simulatorCode,
@@ -1092,11 +1368,8 @@ export async function extractScsTripData(
       desktopRoute: cleanOcrLine(desktopRouteText),
       summaryFallback: cleanOcrLine(summaryFallbackText),
     });
-    console.log("[NVU SCS OCR] result", {
-      ...route,
-      ...distance,
-      value,
-    });
+    console.log("[NVU SCS OCR] result", { ...route, ...distance, value });
+    console.log("[NVU SCS OCR] timing (ms)", { ...marks, total: Date.now() - startedAt, outOfTime: outOfTime() });
 
     return {
       origin: route.origin,
@@ -1112,7 +1385,7 @@ export async function extractScsTripData(
     decoded?.cleanup();
     if (worker) {
       try {
-        await worker.terminate();
+        await withTimeout(worker.terminate(), 3_000, "Tempo excedido ao encerrar OCR.");
       } catch (terminateError) {
         console.warn("[NVU SCS OCR] worker terminate", terminateError);
       }
@@ -1123,6 +1396,7 @@ export async function extractScsTripData(
 export const __scsOcrTestUtils = {
   parseScsSummaryWords,
   resolveKmVotes,
+  resolveMoneyVotes,
   extractRouteFromText,
   extractDistanceFromText,
   extractStrictDistanceFromText,

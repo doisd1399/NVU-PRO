@@ -117,6 +117,8 @@ body .nvu-central-shell .nvu-admin-shell-content > main > div:first-child { padd
 .nvu-central-jobs { border-radius: 18px; }
 .nvu-central-jobs h2 { font-size: 17px; }
 .nvu-central-jobs .nvu-central-subtitle { margin-top: 2px; font-size: 12px; }
+.nvu-central-count-warn { background: #f59e0b24; color: #a96400; }
+.dark .nvu-central-count-warn { color: #ffc266; }
 .nvu-central-jobs .nvu-central-count { height: 22px; min-width: 28px; font-size: 13px; }
 .nvu-central-jobs .nvu-central-disclosure-icon { width: 30px; height: 30px; flex-basis: 30px; }
 .nvu-central-jobs-filter { position: absolute; top: 29px; right: 48px; }
@@ -467,3 +469,16 @@ body .nvu-landscape-central .nvu-central-company-row { grid-column: 1; grid-row:
 .nvu-central-cache-status { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); transform: translateX(-50%); z-index: 35; width: max-content; max-width: calc(100vw - 32px); margin: 0 !important;
   padding: 5px 14px; border: 1px solid var(--central-line, #dce5eb); border-radius: 999px; background: var(--central-paper, #fff); color: var(--central-muted, #65758a); font-size: 11px; line-height: 1.4; text-align: center; pointer-events: none; box-shadow: 0 6px 18px rgb(0 0 0 / .18); }
 .nvu-landscape-central .nvu-central-cache-status { grid-column: auto; grid-row: auto; }
+
+/* Solicitações de trabalho: foto do motorista à esquerda, nome e há quanto tempo pediu, e as três ações em uma linha. */
+.nvu-central-request { display: grid; gap: 14px; padding: 14px; border-radius: 12px; background: var(--central-soft); }
+.nvu-central-request-head { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.nvu-central-request-photo { display: inline-grid; background: color-mix(in srgb, var(--central-text) 14%, transparent); place-items: center; width: 52px; height: 52px; flex: none; border-radius: 50%; overflow: hidden; font-size: 16px; font-weight: 700; }
+.nvu-central-request-photo > img { width: 100%; height: 100%; object-fit: cover; }
+.nvu-central-request-id { display: grid; gap: 3px; min-width: 0; }
+.nvu-central-request-id strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 650; color: var(--central-text); }
+.nvu-central-request-id small { font-size: 12px; color: var(--central-muted); }
+.nvu-central-request-actions { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 8px; padding-top: 12px; border-top: 1px solid var(--central-line); }
+.nvu-central-request-actions > button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 10px; border: 1px solid var(--central-line); border-radius: 9px; color: var(--central-text); background: transparent; font-size: 13px; cursor: pointer; }
+.nvu-central-request-actions > button[data-primary="true"] { background: var(--central-accent); color: #102027; border-color: transparent; font-weight: 650; }
+.nvu-central-request-actions > button[data-danger="true"] { color: #cf3d4c; }

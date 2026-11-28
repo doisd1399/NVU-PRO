@@ -1,3 +1,4 @@
+import { useGameCurrency } from "../../hooks/useGameCurrency";
 import { createPortal } from "react-dom";
 import React, { useEffect, useState } from "react";
 import { Wallet, X } from "lucide-react";
@@ -11,6 +12,7 @@ import "./PartnershipStartSheet.css";
  * Concluir fora do prazo finaliza o trabalho, mas o motorista não recebe (rompe o acordo).
  */
 export function RewardStartSheet({ offer, onClose, onConfirm }: { offer: RewardOffer | null; onClose: () => void; onConfirm: () => Promise<void> }) {
+  const game = useGameCurrency(); // meta e ganhos das viagens: dinheiro do JOGO; o que se recebe por Pix segue em R$
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   useEffect(() => { setBusy(false); setError(""); }, [offer?.id]);
   if (!offer) return null;
@@ -28,7 +30,7 @@ export function RewardStartSheet({ offer, onClose, onConfirm }: { offer: RewardO
       <ul style={{ margin: "10px 0", padding: 0, listStyle: "none", display: "grid", gap: 6, fontSize: 14 }}>
         <li><b>{formatMoney(offer.perTripCents)}</b> por viagem{offer.maxTripsPerDriver ? ` · ${offer.maxTripsPerDriver} viagens` : ""}</li>
         {offer.deadlineMs ? <li>Prazo: <b>{dateTimeText(offer.deadlineMs)}</b>{left ? ` (${left})` : ""}</li> : null}
-        {offer.goalRequired && offer.goalCents ? <li>Meta de ganhos: <b>{formatMoney(offer.goalCents)}</b></li> : null}
+        {offer.goalRequired && offer.goalCents ? <li>Meta de ganhos: <b>{game.cents(offer.goalCents)}</b></li> : null}
         <li>Pagamento por Pix, depois de concluir.</li>
       </ul>
       {late ? <p className="nvu-pss-notice" role="alert">O prazo desta operação já terminou. Você pode iniciar e finalizar o trabalho, mas <b>não recebe</b> pelo serviço.</p> : null}

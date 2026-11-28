@@ -20,10 +20,20 @@ export interface ProOverlayProbeStatus {
   active?: boolean;
   detail?: string;
   checkedAt?: number;
+  /** The driver's own "Sobrepor a outros apps" permission; never the grant lent by a live capture. */
+  persistentOverlay?: boolean;
+}
+
+export interface ProOverlayProbeRunOptions {
+  /**
+   * Request the capture on purpose even when the permanent permission is already on: one
+   * authorization then covers the whole Pro session and every receipt is read from it.
+   */
+  allowPersistentOverlay?: boolean;
 }
 
 interface ProOverlayProbePlugin {
-  run(): Promise<ProOverlayProbeStatus>;
+  run(options?: ProOverlayProbeRunOptions): Promise<ProOverlayProbeStatus>;
   stop(): Promise<ProOverlayProbeStatus>;
   getStatus(): Promise<ProOverlayProbeStatus>;
 }

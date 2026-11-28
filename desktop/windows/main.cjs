@@ -16,6 +16,7 @@ const { OverlayController } = require('./core/overlay-controller.cjs');
 const { AutomationCommands } = require('./core/automation-commands.cjs');
 const { assistantView, AssistantNotices } = require('./core/assistant.cjs');
 const { TELEMETRY_PLUGIN_VERSION } = require('./core/telemetry-version.cjs');
+const { mediaTypeOf, serveMedia } = require('./core/media-response.cjs');
 const { focusGameWindow } = require('./core/game-window.cjs');
 const { parseCli } = require('./core/cli.cjs');
 const { NvuError, describe } = require('./core/errors.cjs');
@@ -258,6 +259,9 @@ function startupSteps() {
         if (!exists && path.extname(candidate)) return new Response('', { status: 404 });
         const file = exists ? candidate : path.join(webDir, 'index.html');
         if (!fs.realpathSync(file).startsWith(`${webDir}${path.sep}`)) return new Response('', { status: 403 });
+        // Áudio/vídeo (as vozes do assistente) precisam de Content-Length e Range, senão o Chromium recusa o arquivo ("Format error").
+        const media = exists ? mediaTypeOf(file) : null;
+        if (media) return await serveMedia(file, media, request.headers?.get?.('range'), { 'Content-Security-Policy': csp });
         const response = await net.fetch(pathToFileURL(file).toString());
         const headers = new Headers(response.headers); headers.set('Content-Security-Policy', csp);
         return new Response(response.body, { status: response.status, headers });

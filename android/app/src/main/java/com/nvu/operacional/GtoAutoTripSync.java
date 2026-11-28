@@ -1543,6 +1543,11 @@ final class GtoAutoTripSync {
                     boolean backendJobClosed = isClosedJobStatus(responseJobStatus);
                     String activeJobId = clean(mainPrefs.getString("jobId", ""));
                     boolean sameOperation = !payloadJobId.isEmpty() && payloadJobId.equals(activeJobId);
+                    // Antes do ACK sobrescrever a contagem: base para saber se esta viagem cruzou 25/50/75/100% (aviso de voz).
+                    int progressBeforeAck = Math.max(0, mainPrefs.getInt("confirmedTripCount", 0));
+                    int totalDeliveries = Math.max(0, mainPrefs.getInt("jobTotalDeliveries", 0));
+                    // Sem o total da operação o marco de 25/50/75/100% não existe: tenta o total guardado pela própria viagem automática.
+                    if (totalDeliveries <= 0) totalDeliveries = Math.max(0, mainPrefs.getInt("gtoTripTotalDeliveries", 0));
 
                     // R3.32: a sealed older delivery may finish syncing while the driver
                     // is already selecting the next freight. Persist operation-level ACK
@@ -1645,6 +1650,8 @@ final class GtoAutoTripSync {
                             .remove("gtoPreviousQueuedSessionId");
                         independentAck.apply();
                     }
+                    NvuVoicePlayback.confirmedTrip(context, payload.optString("driverId", ""), payload.optString("companyId", ""), tripId);
+                    if (sameOperation) NvuVoicePlayback.progressMilestone(context, payload.optString("driverId", ""), payload.optString("companyId", ""), payloadJobId, Math.min(progressBeforeAck, Math.max(0, responseProgress - 1)), responseProgress, totalDeliveries, backendJobClosed);
                     reconcileBackgroundSyncMarkers(context, mainPrefs);
                     if (listener != null) {
                         listener.onSynced(sessionId, tripId, receipt);

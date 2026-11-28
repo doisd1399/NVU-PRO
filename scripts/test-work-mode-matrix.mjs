@@ -21,7 +21,7 @@ assert(!dialog.includes("Modo automático simples"), "rótulo antigo automático
 assert(dialog.includes("{isGto && (") || dialog.includes("{isGto && showMaxMode && ("), "Max não está restrito ao GTO");
 assert(!dialog.includes('onSelect(isGto ? "max" : "simple")'), "Pro GTO não pode ser roteado como Max");
 assert(dialog.includes('await onSelect("simple")'), "bolha temporária não inicia o Pro");
-assert(dialog.includes('if (overlayReady) void onSelect("simple")'), "bolha permanente não inicia o Pro");
+assert(/if \(overlayReady\)\s*\{\s*void onSelect\("simple"\);\s*return;\s*\}/.test(dialog), "bolha permanente não inicia o Pro");
 assert(dialog.includes('(await SimpleAutomation.getStatus()).running'), "bolha temporária não confirma o serviço Pro");
 assert(dialog.includes('onClick={() => void onSelect("max")}'), "opção Max ausente");
 assert(!dialog.includes('GtoWorkMode = "print" | "automatic"'), "tipo antigo automático ainda existe");

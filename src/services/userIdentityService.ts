@@ -168,37 +168,39 @@ async function migrateUserReferences(oldUserId: string, canonicalUserId: string)
   >();
   const failures: Array<{ collectionName: string; field: string; error: unknown }> = [];
 
-  for (const migration of REFERENCE_MIGRATIONS) {
-    for (const field of migration.fields) {
+  // Cada consulta é independente e já isola o próprio erro: feitas em paralelo, a migração leva o tempo da mais lenta
+  // (antes, ~15 consultas em fila bastavam para estourar o limite de login em rede móvel).
+  const lookups = REFERENCE_MIGRATIONS.flatMap((migration) => migration.fields.map((field) => ({ migration, field })));
+  const results = await Promise.all(
+    lookups.map(async ({ migration, field }) => {
       try {
         const snapshot = await getDocs(
-          query(
-            collection(db, migration.collectionName),
-            where(field, "==", oldUserId),
-          ),
+          query(collection(db, migration.collectionName), where(field, "==", oldUserId)),
         );
-
-        const updateMap =
-          updateMapsByCollection.get(migration.collectionName) || new Map();
-        updateMapsByCollection.set(migration.collectionName, updateMap);
-        snapshot.docs.forEach((referenceDocument) => {
-          const existing = updateMap.get(referenceDocument.ref.path);
-          updateMap.set(referenceDocument.ref.path, {
-            ref: referenceDocument.ref,
-            data: {
-              ...(existing?.data ?? {}),
-              [field]: canonicalUserId,
-            },
-          });
-        });
+        return { migration, field, snapshot, error: null as unknown };
       } catch (error) {
-        failures.push({
-          collectionName: migration.collectionName,
-          field,
-          error,
-        });
+        return { migration, field, snapshot: null, error };
       }
+    }),
+  );
+  for (const { migration, field, snapshot, error } of results) {
+    if (!snapshot) {
+      failures.push({ collectionName: migration.collectionName, field, error });
+      continue;
     }
+    const updateMap =
+      updateMapsByCollection.get(migration.collectionName) || new Map();
+    updateMapsByCollection.set(migration.collectionName, updateMap);
+    snapshot.docs.forEach((referenceDocument) => {
+      const existing = updateMap.get(referenceDocument.ref.path);
+      updateMap.set(referenceDocument.ref.path, {
+        ref: referenceDocument.ref,
+        data: {
+          ...(existing?.data ?? {}),
+          [field]: canonicalUserId,
+        },
+      });
+    });
   }
 
   try {
@@ -277,20 +279,24 @@ export async function unifyUserDocument(user: FirebaseAuthUser) {
     new Set([normalizedEmail, user.email.trim()].filter(Boolean)),
   );
 
-  const recordsById = new Map<string, UserDocumentRecord>();
-  for (const emailCandidate of emailCandidates) {
+  // As três leituras abaixo não dependem uma da outra: rodar em paralelo corta a espera de login de várias idas e voltas
+  // ao servidor para uma só (em rede móvel fraca, a soma delas passava do limite e a conta aparecia como "vínculo não confirmado").
+  const [emailSnapshots, canonicalSnapshot, approvedIdentityApplication] = await Promise.all([
     // Only verified e-mail ownership can recover historical identity records.
-    if (!user.emailVerified) continue;
-    const emailSnapshot = await queryPrivateUsers({ email: emailCandidate });
+    Promise.all(user.emailVerified ? emailCandidates.map((emailCandidate) => queryPrivateUsers({ email: emailCandidate })) : []),
+    getDoc(doc(db, "users", user.uid)),
+    loadApprovedIdentityApplication(user.uid, normalizedEmail),
+  ]);
+
+  const recordsById = new Map<string, UserDocumentRecord>();
+  emailSnapshots.forEach((emailSnapshot) => {
     emailSnapshot.docs.forEach((userDocument) => {
       recordsById.set(userDocument.id, {
         id: userDocument.id,
         data: userDocument.data(),
       });
     });
-  }
-
-  const canonicalSnapshot = await getDoc(doc(db, "users", user.uid));
+  });
   if (canonicalSnapshot.exists()) {
     recordsById.set(user.uid, {
       id: user.uid,
@@ -300,10 +306,6 @@ export async function unifyUserDocument(user: FirebaseAuthUser) {
 
   const records = Array.from(recordsById.values());
   const canonicalRecord = recordsById.get(user.uid)?.data ?? null;
-  const approvedIdentityApplication = await loadApprovedIdentityApplication(
-    user.uid,
-    normalizedEmail,
-  );
   const { merged, roles, memberships } = mergeUsefulDocuments(records, user.uid);
   const preservedProfilePhotoURL = resolvePersistedUserProfilePhoto(
     canonicalRecord,

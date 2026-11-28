@@ -38,13 +38,13 @@ try {
   const reset = async options => { await page.evaluate(o => window.__idle492.reset(o), options); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); };
   const calls = () => page.evaluate(() => window.__idle492.calls());
   const test = async (name, fn) => { await fn(); results.push({ name, result: "PASS" }); console.log(`PASS ${name}`); };
-  await test("Menu: sem card de empresa; opções na ordem pedida (sem Solicitar trabalho), Carteira e Perfil abrem as páginas e Conquistas fica em breve", async () => {
+  await test("Menu: sem card de empresa; opções na ordem pedida (sem Solicitar trabalho), Carteira e Perfil abrem as páginas e Conquistas está disponível", async () => {
     await reset({});
     assert.equal(await page.locator(".nvu-idle-company").count(), 0); assert.equal(await page.getByText("Empresa vinculada").count(), 0);
     assert.deepEqual(await page.locator(".nvu-idle-menu-item .nvu-idle-menu-label").evaluateAll(n => n.map(e => e.childNodes[0].textContent)), ["Trabalho atual", "Ver Trabalhos", "Histórico de operações", "Carteira", "Perfil", "Conquistas"]);
     const order = await page.evaluate(() => { const status = document.querySelector(".nvu-driver-status-row").getBoundingClientRect(), menu = document.querySelector(".nvu-idle-menu").getBoundingClientRect(); return menu.top >= status.bottom; });
     assert(order, "a lista de opções fica abaixo do status");
-    assert(await page.locator('.nvu-idle-menu-item[data-item="achievements"]').isDisabled()); assert.match(await page.locator('.nvu-idle-menu-item[data-item="achievements"]').innerText(), /Em breve/);
+    assert(await page.locator('.nvu-idle-menu-item[data-item="achievements"]').isEnabled(), "Conquistas já está disponível (v118)"); assert.match(await page.locator('.nvu-idle-menu-item[data-item="achievements"]').innerText(), /Metas do dia/);
     await page.locator('.nvu-idle-menu-item[data-item="wallet"]').click(); await page.locator('.nvu-idle-menu-item[data-item="profile"]').click();
     assert.deepEqual((await calls()).map(c => c.action), ["wallet", "profile"]);
     assert(await page.locator('.nvu-idle-menu-item[data-item="current"]').isDisabled(), "sem trabalho atual a opção fica desabilitada"); assert.match(await page.locator('.nvu-idle-menu-item[data-item="current"]').innerText(), /Nenhum em andamento/);
@@ -104,10 +104,14 @@ try {
     }
   });
   await test("Manual forwarded operation remains accessible and suspension blocks its start", async () => {
-    await reset({ manual: true, view: "works" }); await page.locator(".nvu-idle-assigned-row summary").click();
+    await reset({ manual: true, view: "works" }); await page.getByTestId("received-job-card").first().waitFor();
+    assert.match(await page.getByTestId("received-job-card").first().innerText(), /entregas/, "the received job is already open with its operation data (no extra tap to see it)");
+    const card = await page.evaluate(() => { const c = document.querySelector('[data-testid="received-job-card"]'), i = c.querySelector(".nvu-received-symbol").getBoundingClientRect(), n = c.querySelector(".nvu-received-name").getBoundingClientRect(), b = c.querySelector(".nvu-driver-start-work"); return { iconMid: i.top + i.height / 2, nameMid: n.top + n.height / 2, nameLeft: n.left, iconRight: i.right, reflection: getComputedStyle(b, "::after").animationName, inTiming: b.parentElement.classList.contains("nvu-driver-operation-timing") }; });
+    assert(Math.abs(card.iconMid - card.nameMid) <= 2 && card.nameLeft >= card.iconRight, "the icon sits on the same row as the operation name: " + JSON.stringify(card));
+    assert(card.inTiming && card.reflection === "nvu-operation-start-reflection", "Iniciar operação has the same style and animated reflection as Iniciar trabalho");
     await page.getByRole("button", { name: "Iniciar operação", exact: true }).click();
     assert((await calls()).some(c => c.action === "manual-start" && c.id === "manual"));
-    await reset({ manual: true, suspended: true, view: "works" }); await page.locator(".nvu-idle-assigned-row summary").click();
+    await reset({ manual: true, suspended: true, view: "works" }); await page.getByTestId("received-job-card").first().waitFor();
     assert(await page.getByRole("button", { name: "Iniciar operação", exact: true }).isDisabled());
   });
   for (const width of [320, 360, 390, 412, 768, 1280]) for (const dark of [false, true]) {
@@ -124,8 +128,8 @@ try {
     });
     assert(!geometry.overflow, JSON.stringify({ width, dark, geometry }));
     assert(geometry.titleGap >= 0 && geometry.descriptionGap >= 4 && geometry.companyGap >= 20, JSON.stringify(geometry));
-    assert(geometry.buttonGap >= 18 && geometry.buttonBottom >= 14, JSON.stringify(geometry));
-    assert.equal(geometry.background, "rgb(40, 92, 100)");
+    assert(geometry.buttonGap >= 6 && geometry.buttonBottom >= 14, JSON.stringify(geometry));
+    assert(await page.evaluate(() => { const b = document.querySelector(".nvu-idle-request-action"); return b.classList.contains("nvu-driver-start-work") && b.parentElement.classList.contains("nvu-driver-operation-timing") && getComputedStyle(b, "::after").animationName === "nvu-operation-start-reflection"; }), "Solicitar trabalho has the same style and animated reflection as Iniciar trabalho");
     assert.equal(geometry.switchBackground, "rgb(63, 129, 120)");
     assert.equal(await page.getByRole("button", { name: "Selecionar simulador", exact: true }).count(), 1);
     await page.evaluate(() => document.querySelector(".nvu-idle-request-action").scrollIntoView({ block: "center" }));

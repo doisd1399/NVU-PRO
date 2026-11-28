@@ -5,6 +5,7 @@ import { filterAndSortTripHistory } from "../../../lib/tripHistoryEngine";
 import { applySimulatorCurrencyContext } from "../../../lib/metricsEngine";
 import { createPortal } from "react-dom";
 import { useTripHistory } from "../../../hooks/useTripHistory";
+import { usePartnershipTripsReady } from "../../../hooks/usePartnershipTrips";
 import { HistoryReadCoverageNotice } from "../../../components/common/HistoryReadCoverageNotice";
 import { useOperationalStore, useSessionStore } from "../../../context/AppContext";
 import { useCompanyStore } from "../../../context/CompanyContext";
@@ -179,6 +180,8 @@ function CompanyTab({
     userId: currentUser?.id,
     companyView: true,
   });
+  // Números do perfil só são recalculados (e salvos) quando TUDO que entra na conta chegou; antes disso vale o último resultado completo salvo.
+  const partnershipsReady = usePartnershipTripsReady(activeCompanyId || "");
   // Resultados card of the Resumo: the company's trips as the Resultados page counts them, computed only when it is opened.
   const getCompanyResultTrips = useCallback(() => filterAndSortTripHistory(historicoTrips, { periodPreset: "todos" })
     .map(trip => applySimulatorCurrencyContext(trip, allCompanies as Record<string, unknown>[], simulators as Record<string, unknown>[])), [historicoTrips, allCompanies, simulators]);
@@ -852,6 +855,7 @@ function CompanyTab({
           allCompanies={allCompanies}
           companiesLoading={!companyCatalogLoaded || companiesLoading}
           companyTripsLoading={companyTripsLoading}
+          figuresSettled={companyHistoryCoverage === "complete" && companyCatalogLoaded && partnershipsReady}
           simulatorId={resolveCompanySimulatorFilterValue(
             activeCompany,
             simulators as Record<string, unknown>[],

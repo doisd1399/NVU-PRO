@@ -316,18 +316,18 @@ try {
       await contains("2º de 3 motoristas");
     },
   );
-  await check("Histórico usa cinco meses incluindo outubro", async () => {
+  await check("Histórico mostra o mês atual (parcial); mês encerrado sem classificação confirmada e mês que não começou não aparecem", async () => {
     await page
       .getByRole("button", { name: "Histórico de classificação" })
       .click();
-    for (const label of [
-      "Out 2026",
-      "Set 2026",
-      "Ago 2026",
-      "Jul 2026",
-      "Jun 2026",
-    ])
-      await contains(label);
+    await contains("Out 2026 · atual");
+    await contains("Em andamento · parcial");
+    // Nesta massa o motorista só viajou em outubro: os meses encerrados anteriores não têm classificação dele.
+    await absent("Set 2026");
+    await absent("Ago 2026");
+    await contains("Ainda não há meses encerrados com classificação confirmada.");
+    await absent("Nov 2026");
+    await absent("Dez 2026");
   });
   await check("Empresa usa a classificação entre empresas", async () => {
     await page.evaluate(() => window.__setRankingSubject("company"));

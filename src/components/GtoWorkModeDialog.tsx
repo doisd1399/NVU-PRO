@@ -1,7 +1,7 @@
 import { isWindowsDesktop } from "../lib/windowsAutomation";
 import { CachedImage } from "./common/CachedImage";
 import { Camera, CircleDot, Sparkles, X, Settings2, MonitorPlay } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { isSimpleAutomationNativeAvailable, SimpleAutomation } from "../lib/simpleAutomationNative";
 import { preloadRoute } from "../lib/routePreload";
@@ -10,6 +10,19 @@ import {
   ProOverlayProbe,
   type ProOverlayProbeStatus,
 } from "../lib/proOverlayProbe";
+import {
+  describeProbeStage,
+  getProBubbleOptions,
+  isProProbeFailureStage,
+  PRO_AUTO_START_SECONDS,
+  type ProBubbleBadgeTone,
+} from "../lib/proBubbleOptions";
+
+const BADGE_TONE_CLASS: Record<ProBubbleBadgeTone, string> = {
+  ok: "bg-emerald-100 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
+  action: "bg-amber-100 text-amber-800 dark:bg-amber-400/10 dark:text-amber-300",
+  info: "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-nvu-muted",
+};
 
 export type GtoWorkMode = "print" | "simple" | "max";
 
@@ -41,9 +54,15 @@ export function GtoWorkModeDialog({
   const [maxStep, setMaxStep] = useState(false);
   const [proStep, setProStep] = useState(false);
   const [overlayReady, setOverlayReady] = useState(false);
+  const [temporaryActive, setTemporaryActive] = useState(false);
+  // The driver opened the Android guide from this dialog and is expected to come back.
+  const [waitingPermanent, setWaitingPermanent] = useState(false);
+  const [autoStart, setAutoStart] = useState<number | null>(null);
   const [proError, setProError] = useState("");
   const [probeStatus, setProbeStatus] = useState<ProOverlayProbeStatus | null>(null);
   const [probeBusy, setProbeBusy] = useState(false);
+  const overlayReadyRef = useRef(false);
+  const waitingPermanentRef = useRef(false);
   const [vehiclePhotoFailed, setVehiclePhotoFailed] = useState(false);
   // The dashboard supplies the same locally persisted bytes used by its vehicle card.
   const effectiveVehiclePhoto = vehiclePhoto;
@@ -56,31 +75,80 @@ export function GtoWorkModeDialog({
     : `Iniciar trabalho ${simulatorLabel || "do simulador"}`;
 
   useEffect(() => {
-    if (!open) { setMaxStep(false); setProStep(false); setProError(""); }
-    else void preloadRoute("/driver/trip").catch(() => undefined);
+    if (!open) {
+      setMaxStep(false); setProStep(false); setProError("");
+      waitingPermanentRef.current = false; setWaitingPermanent(false); setAutoStart(null);
+    } else void preloadRoute("/driver/trip").catch(() => undefined);
   }, [open]);
 
   useEffect(() => {
     setVehiclePhotoFailed(false);
   }, [effectiveVehiclePhoto]);
 
+  // Both bubbles are always offered, so both states are read together. The permanent flag is the
+  // driver's own permission even while a capture session lends a temporary one.
+  const refreshBubbleState = useCallback(async () => {
+    const [pro, probe] = await Promise.all([
+      SimpleAutomation.getStatus().catch(() => null),
+      isProOverlayProbeAvailable() ? ProOverlayProbe.getStatus().catch(() => null) : Promise.resolve(null),
+    ]);
+    const ready = Boolean(pro?.persistentOverlayPermission);
+    const wasReady = overlayReadyRef.current;
+    overlayReadyRef.current = ready;
+    setOverlayReady(ready);
+    setTemporaryActive(Boolean(probe?.active || pro?.temporaryCaptureActive));
+    if (!wasReady && ready && waitingPermanentRef.current) {
+      // The driver finished the Android steps: continue instead of asking for one more tap.
+      waitingPermanentRef.current = false;
+      setWaitingPermanent(false);
+      setAutoStart(PRO_AUTO_START_SECONDS);
+    }
+  }, []);
+
   useEffect(() => {
     if (!open || !proStep || !isSimpleAutomationNativeAvailable()) return;
-    const refresh = () => { void SimpleAutomation.getStatus()
-      .then(status => setOverlayReady(Boolean(status.persistentOverlayPermission)))
-      .catch(() => setOverlayReady(false)); };
+    const refresh = () => { void refreshBubbleState(); };
     refresh();
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
+    // Returning from Android Settings does not always raise focus/visibility in the WebView.
+    const poll = waitingPermanent ? window.setInterval(refresh, 1500) : null;
     return () => {
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
+      if (poll !== null) window.clearInterval(poll);
     };
-  }, [open, proStep]);
+  }, [open, proStep, waitingPermanent, refreshBubbleState]);
+
+  // The page behind re-renders often and hands over a new onSelect every time: the countdown must
+  // depend only on its own value, or every re-render would restart the second being counted.
+  const onSelectRef = useRef(onSelect);
+  useEffect(() => { onSelectRef.current = onSelect; });
+  useEffect(() => {
+    if (autoStart === null) return;
+    if (autoStart <= 0) { setAutoStart(null); void onSelectRef.current("simple"); return; }
+    const timer = window.setTimeout(() => setAutoStart(value => (value === null ? null : value - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [autoStart]);
+
+  const startPermanentBubble = () => {
+    setProError("");
+    if (overlayReady) { void onSelect("simple"); return; }
+    waitingPermanentRef.current = true;
+    setWaitingPermanent(true);
+    void SimpleAutomation.openOverlaySettings().catch(() => {
+      waitingPermanentRef.current = false;
+      setWaitingPermanent(false);
+      setProError("Não foi possível abrir as configurações do Android.");
+    });
+  };
 
   const startWithTemporaryBubble = async () => {
     if (!isProOverlayProbeAvailable() || probeBusy) return;
     setProError("");
+    setAutoStart(null);
+    waitingPermanentRef.current = false;
+    setWaitingPermanent(false);
     setProbeBusy(true);
     let startedHere = false;
     try {
@@ -90,13 +158,11 @@ export function GtoWorkModeDialog({
         await onSelect("simple");
         return;
       }
-      const pro = await SimpleAutomation.getStatus();
-      if (pro.persistentOverlayPermission) {
-        await onSelect("simple");
-        return;
-      }
-      await ProOverlayProbe.run();
+      // The capture is requested on purpose even when the permanent permission is on: one
+      // authorization then covers the whole Pro session, with no new request at every finish.
+      const requested = await ProOverlayProbe.run({ allowPersistentOverlay: true });
       startedHere = true;
+      setProbeStatus(requested);
       for (let attempt = 0; attempt < 40; attempt++) {
         await new Promise(resolve => window.setTimeout(resolve, 500));
         const result = await ProOverlayProbe.getStatus();
@@ -113,6 +179,7 @@ export function GtoWorkModeDialog({
           throw new Error("O serviço Pro não confirmou a abertura. A captura temporária foi encerrada para permitir nova tentativa.");
         }
         if (result.stage === "ALREADY_GRANTED") {
+          // An older native build refuses to capture while the permanent permission is on.
           const current = await SimpleAutomation.getStatus();
           if (current.persistentOverlayPermission) {
             await onSelect("simple");
@@ -120,20 +187,29 @@ export function GtoWorkModeDialog({
           }
           throw new Error("A sessão de captura anterior terminou. Autorize uma nova captura para continuar.");
         }
-        if (["DENIED", "NOT_GRANTED", "CAPTURE_FAILED", "SERVICE_ERROR", "CONSENT_ERROR", "STOPPED", "UNAVAILABLE"].includes(result.stage)) {
-          throw new Error(result.detail || "O Android não liberou a bolha temporária. Use a primeira opção.");
+        if (isProProbeFailureStage(result.stage)) {
+          const permanentReady = Boolean((await SimpleAutomation.getStatus().catch(() => null))?.persistentOverlayPermission);
+          throw new Error(describeProbeStage(result.stage, { permanentReady }).text);
         }
       }
-      throw new Error("A autorização demorou. Tente novamente ou use a primeira opção.");
+      throw new Error("A autorização demorou. Toque de novo para tentar outra vez ou use a bolha permanente (opção 1).");
     } catch (error) {
       if (startedHere) await ProOverlayProbe.stop().catch(() => undefined);
       setProError(error instanceof Error ? error.message : "Não foi possível iniciar a bolha temporária.");
     } finally {
       setProbeBusy(false);
+      void refreshBubbleState();
     }
   };
 
   if (!open || typeof document === "undefined") return null;
+
+  const bubbleOptions = getProBubbleOptions({
+    permanentReady: overlayReady,
+    temporaryActive,
+    temporaryBusy: probeBusy,
+    temporaryAvailable: isProOverlayProbeAvailable(),
+  });
 
   return createPortal(
     <div
@@ -194,32 +270,35 @@ export function GtoWorkModeDialog({
           ) : null}
           {proStep ? (
             <>
-              <button type="button" disabled={busy || probeBusy} onClick={() => {
-                setProError("");
-                if (overlayReady) void onSelect("simple");
-                else void SimpleAutomation.openOverlaySettings().catch(() => setProError("Não foi possível abrir as configurações do Android."));
-              }} className="w-full rounded-xl border border-cyan-300 dark:border-cyan-400/30 bg-cyan-50 dark:bg-cyan-400/5 p-3.5 text-left disabled:opacity-50">
-                <div className="flex items-start gap-3"><Settings2 size={20} className="text-cyan-600 shrink-0" /><div>
-                  <div className="font-bold text-[14px] text-slate-900 dark:text-white">1 · Bolha permanente {overlayReady ? "— pronta para iniciar" : ""}</div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-nvu-muted">{overlayReady
-                    ? "A sobreposição já está autorizada. Toque para iniciar o Modo Pro."
-                    : "Siga as telas do Android. Se o interruptor estiver bloqueado, o guia mostra onde ativar ‘Permitir configurações restritas’. Depois volte para iniciar."}</p>
-                  <div className="mt-2 text-xs font-semibold text-cyan-700 dark:text-cyan-300">{overlayReady ? "Iniciar Modo Pro" : "Abrir passo a passo"}</div>
+              {autoStart !== null && (
+                <div role="status" data-testid="pro-auto-start" className="flex items-center justify-between gap-3 rounded-xl border border-emerald-300 dark:border-emerald-400/30 bg-emerald-50 dark:bg-emerald-400/5 p-3 text-xs text-emerald-800 dark:text-emerald-200">
+                  <span>Permissão liberada. Iniciando o Modo Pro em {autoStart}s…</span>
+                  <button type="button" onClick={() => setAutoStart(null)} className="font-semibold underline">Cancelar</button>
+                </div>
+              )}
+              <button type="button" data-testid="pro-bubble-permanent" disabled={busy || probeBusy || bubbleOptions.permanent.disabled} onClick={startPermanentBubble} className="w-full rounded-xl border border-cyan-300 dark:border-cyan-400/30 bg-cyan-50 dark:bg-cyan-400/5 p-3.5 text-left disabled:opacity-60">
+                <div className="flex items-start gap-3"><Settings2 size={20} className="text-cyan-600 shrink-0" /><div className="min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="font-bold text-[14px] text-slate-900 dark:text-white">1 · Bolha permanente</div>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${BADGE_TONE_CLASS[bubbleOptions.permanent.badgeTone]}`}>{bubbleOptions.permanent.badge}</span>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-nvu-muted">{bubbleOptions.permanent.description}</p>
+                  <div className="mt-2 text-xs font-semibold text-cyan-700 dark:text-cyan-300">{waitingPermanent && !overlayReady ? "Aguardando você concluir no Android…" : bubbleOptions.permanent.action}</div>
                 </div></div>
               </button>
-              {!overlayReady && <button type="button" disabled={busy || probeBusy || !isProOverlayProbeAvailable()} onClick={() => void startWithTemporaryBubble()} className="w-full rounded-xl border border-blue-300 dark:border-blue-400/30 bg-blue-50 dark:bg-blue-400/5 p-3.5 text-left disabled:opacity-50">
-                <div className="flex items-start gap-3"><MonitorPlay size={20} className="text-blue-600 shrink-0" /><div>
-                  <div className="font-bold text-[14px] text-slate-900 dark:text-white">2 · Bolha temporária com captura autorizada</div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-nvu-muted">Autorize a captura de tela do Android. Ela fica ativa durante o Modo Pro para manter a bolha visível. Ao finalizar cada viagem, a NVU usa a mesma sessão para ler o recebimento. A bolha continua disponível para as próximas viagens enquanto a captura estiver ativa.</p>
-                  <div className="mt-2 text-xs font-semibold text-blue-700 dark:text-blue-300">{probeBusy ? "Aguardando autorização…" : "Testar captura autorizada"}</div>
+              <button type="button" data-testid="pro-bubble-temporary" disabled={busy || probeBusy || bubbleOptions.temporary.disabled} onClick={() => void startWithTemporaryBubble()} className="w-full rounded-xl border border-blue-300 dark:border-blue-400/30 bg-blue-50 dark:bg-blue-400/5 p-3.5 text-left disabled:opacity-60">
+                <div className="flex items-start gap-3"><MonitorPlay size={20} className="text-blue-600 shrink-0" /><div className="min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="font-bold text-[14px] text-slate-900 dark:text-white">2 · Bolha temporária</div>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${BADGE_TONE_CLASS[bubbleOptions.temporary.badgeTone]}`}>{bubbleOptions.temporary.badge}</span>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-nvu-muted">{bubbleOptions.temporary.description}</p>
+                  <div className="mt-2 text-xs font-semibold text-blue-700 dark:text-blue-300">{bubbleOptions.temporary.action}</div>
                 </div></div>
-              </button>}
-              {probeStatus && <div className="rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 p-3 text-xs">
-                <div className="font-semibold text-slate-700 dark:text-nvu-text">Resultado: {probeStatus.stage}</div>
-                {probeStatus.detail && <div className="mt-1 text-slate-500 dark:text-nvu-muted">{probeStatus.detail}</div>}
-              </div>}
-              {probeStatus && <button type="button" disabled={probeBusy} onClick={() => setProbeStatus(null)} className="text-xs font-semibold text-blue-700 dark:text-blue-300 p-2">Ver resultado</button>}
+              </button>
+              {probeBusy && probeStatus && <p role="status" className="text-xs text-slate-600 dark:text-nvu-text-soft">{describeProbeStage(probeStatus.stage, { permanentReady: overlayReady }).text}</p>}
               {proError && <p role="alert" className="text-xs text-rose-600">{proError}</p>}
+              {proError && probeStatus?.detail && <p className="text-[10px] text-slate-400 dark:text-nvu-muted">Detalhe técnico: {probeStatus.detail}</p>}
               <button type="button" disabled={probeBusy} onClick={() => setProStep(false)} className="text-xs font-semibold text-slate-600 dark:text-nvu-text-soft p-2">Voltar</button>
             </>
           ) : !maxStep ? (

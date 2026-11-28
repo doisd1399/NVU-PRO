@@ -7,6 +7,7 @@ import {
   type HttpsCallableResult,
 } from "firebase/functions";
 import { CALLABLE_FALLBACK_REGION, CALLABLE_PRIMARY_REGION, isDualRegionCallable } from "./callableRegions";
+import { trackActivity } from "./activity";
 
 /**
  * Drop-in replacement for `httpsCallable` that talks to the São Paulo copy of a callable first.
@@ -70,7 +71,32 @@ const mayFallBack = (name: string, error: unknown): boolean => {
   return typeof navigator === "undefined" || navigator.onLine !== false;
 };
 
+/** Leituras e verificações de fundo: não acendem o ícone de "carregando" (só ações do usuário). */
+const PASSIVE_CALLABLES = new Set([
+  "getRankingStanding", "getOperationalQueues", "ensureRankingParticipantOperations", "ensureCompanyAccess",
+  "readPrivateUserProfiles", "listSeniorSuspendedMembers", "reconcileOperationTrips", "syncGtoTripState",
+]);
+const PASSIVE_MEMBERSHIP_ACTIONS = new Set(["command-status", "capabilities", "leave-preview"]);
+const isPassiveCall = (name: string, data: unknown): boolean => {
+  const body = (data && typeof data === "object" ? data : {}) as Record<string, unknown>;
+  return PASSIVE_CALLABLES.has(name) || body.__warm === true || (name === "manageFleetMembership" && PASSIVE_MEMBERSHIP_ACTIONS.has(String(body.action || "")));
+};
+
+/** Mesma função do SDK, com a espera da chamada observada pelo ícone de "carregando". */
 export function httpsCallable<RequestData = unknown, ResponseData = unknown, StreamData = unknown>(
+  functionsInstance: Functions,
+  name: string,
+  options?: HttpsCallableOptions,
+): HttpsCallable<RequestData, ResponseData, StreamData> {
+  const inner = routedCallable<RequestData, ResponseData, StreamData>(functionsInstance, name, options);
+  const tracked = (data?: RequestData | null) => {
+    const work = inner(data);
+    return isPassiveCall(name, data) ? work : trackActivity(work);
+  };
+  return Object.assign(tracked, { stream: inner.stream }) as HttpsCallable<RequestData, ResponseData, StreamData>;
+}
+
+function routedCallable<RequestData, ResponseData, StreamData>(
   functionsInstance: Functions,
   name: string,
   options?: HttpsCallableOptions,

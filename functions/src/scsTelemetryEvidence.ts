@@ -12,7 +12,7 @@ export function validateScsDelivery(value: unknown): ScsDelivery {
     || !["ets2", "ats"].includes(e.simulatorKey) || !/^[a-f0-9-]{36}$/.test(e.eventId)
     || !Number.isSafeInteger(e.capturedAt) || e.capturedAt <= 0 || e.capturedAt > Date.now() + 300000
     || typeof e.origin !== "string" || typeof e.destination !== "string" || !e.origin.trim() || !e.destination.trim()
-    || e.origin.length > 180 || e.destination.length > 180 || e.origin.trim().toLowerCase() === e.destination.trim().toLowerCase()
+    || e.origin.length > 180 || e.destination.length > 180
     || !Number.isSafeInteger(e.amountCents) || e.amountCents <= 0 || e.amountCents > 1000000000
     || !Number.isFinite(e.distanceKm) || e.distanceKm <= 0 || e.distanceKm > 50000
     || e.currency !== (e.simulatorKey === "ets2" ? "EUR" : "USD")) throw Error("SCS_EVIDENCE_INVALID");

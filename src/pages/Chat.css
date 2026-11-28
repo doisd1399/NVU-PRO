@@ -1,0 +1,58 @@
+/* Chat, diretório e página do assistente (1.0.607): mesmo padrão visual da Central (cartões claros, destaque verde-água, modo escuro). */
+.nvu-chat-page,.nvu-assistant-page,.nvu-voice-sheet{--chat-line:#e6ecec;--chat-soft:#f7fafa;--chat-text:#172b32;--chat-muted:#6b7d8f;--chat-accent:#0cb49f;--chat-accent-text:#087e70;--chat-mine:#0cb49f;--chat-mine-text:#fff;--chat-other:#f1f5f6}
+.dark .nvu-chat-page,.dark .nvu-assistant-page,.dark .nvu-voice-sheet{--chat-line:#2c424b;--chat-soft:#0d1a21;--chat-text:#f4f7f6;--chat-muted:#8ea4ad;--chat-accent-text:#62dcd0;--chat-other:#16262e}
+.nvu-chat-hint{margin:6px 2px;font-size:12px;line-height:1.45;color:var(--chat-muted)}
+.nvu-chat-error{margin:6px 2px;font-size:12px;color:#c2282e}.dark .nvu-chat-error{color:#ff8a8d}
+.nvu-chat-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:6px 12px;border:1px solid var(--chat-accent);border-radius:10px;background:var(--chat-accent);color:#fff;font:inherit;font-size:12px;font-weight:650;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nvu-chat-btn.is-quiet{background:transparent;color:var(--chat-text);border-color:var(--chat-line)}.nvu-chat-btn:disabled{opacity:.5;cursor:default}
+.nvu-chat-empty{display:grid;justify-items:center;gap:6px;padding:26px 16px;border:1px dashed var(--chat-line);border-radius:16px;text-align:center;color:var(--chat-muted)}.nvu-chat-empty strong{color:var(--chat-text);font-size:14px}.nvu-chat-empty p{margin:0 0 6px;font-size:12px}
+.nvu-chat-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.nvu-chat-row,.nvu-chat-thread-row{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;border:1px solid var(--chat-line);border-radius:16px;background:var(--chat-soft);color:var(--chat-text);text-align:left;font:inherit}
+.nvu-chat-thread-row{cursor:pointer;-webkit-tap-highlight-color:transparent}.nvu-chat-thread-row.has-unread{border-color:var(--chat-accent)}
+.nvu-chat-row-text{display:grid;gap:1px;flex:1;min-width:0}.nvu-chat-row-text strong{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nvu-chat-row-text small{font-size:11px;color:var(--chat-muted)}
+.nvu-chat-row-text em{font-style:normal;font-size:12px;color:var(--chat-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.has-unread .nvu-chat-row-text em{color:var(--chat-text);font-weight:600}
+.nvu-chat-row-meta{display:grid;justify-items:end;gap:4px;flex:none}.nvu-chat-row-meta time{font-size:10px;color:var(--chat-muted)}.nvu-chat-row-meta b{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e5484d;color:#fff;font-size:10px}
+.nvu-chat-row-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;flex:none}
+.nvu-chat-avatar{display:grid;place-items:center;flex:none;border-radius:50%;overflow:hidden;background:#0cb49f1f;color:var(--chat-accent-text);font-weight:700}.nvu-chat-avatar.is-company{border-radius:12px;background:#e8eef0}.dark .nvu-chat-avatar.is-company{background:#1d3340}
+.nvu-chat-avatar img{width:100%;height:100%;object-fit:cover}.nvu-chat-avatar.is-company img{object-fit:contain}
+.nvu-chat-search{display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid var(--chat-line);border-radius:12px;background:var(--chat-soft);color:var(--chat-muted)}.nvu-chat-search input{flex:1;min-width:0;height:40px;border:0;outline:0;background:transparent;color:var(--chat-text);font:inherit;font-size:13px}
+.nvu-chat-section{display:grid;gap:8px}.nvu-chat-section h2{display:flex;align-items:center;gap:6px;margin:6px 2px 0;font-size:12px;font-weight:700;color:var(--chat-muted);text-transform:uppercase;letter-spacing:.04em}.nvu-chat-section h2 span{margin-left:auto;font-weight:600}
+@media (max-width:420px){.nvu-chat-row{flex-wrap:wrap}.nvu-chat-row-actions{width:100%;justify-content:flex-start}}
+.nvu-chat-thread-head{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--chat-line);border-radius:16px;background:var(--chat-soft)}
+.nvu-chat-messages{display:flex;flex-direction:column;gap:6px;min-height:200px;max-height:min(56dvh,520px);overflow-y:auto;overscroll-behavior:contain;padding:8px 2px}
+.nvu-chat-day{display:flex;justify-content:center;margin:8px 0 2px}.nvu-chat-day span{padding:2px 10px;border-radius:10px;background:var(--chat-other);font-size:10px;color:var(--chat-muted)}
+.nvu-chat-bubble{display:grid;gap:3px;align-self:flex-start;max-width:84%;padding:8px 11px;border-radius:16px 16px 16px 4px;background:var(--chat-other);color:var(--chat-text);font-size:13px;line-height:1.4}
+.nvu-chat-bubble.is-mine{align-self:flex-end;border-radius:16px 16px 4px 16px;background:var(--chat-mine);color:var(--chat-mine-text)}
+.nvu-chat-bubble p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.nvu-chat-bubble time{justify-self:end;font-size:9px;opacity:.7}.nvu-chat-sender{font-size:10px;font-weight:700;opacity:.75}
+.nvu-chat-work{justify-self:start;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:10px;font-weight:650;opacity:.9;cursor:pointer}
+.nvu-chat-composer{display:flex;align-items:flex-end;gap:8px;padding:8px;border:1px solid var(--chat-line);border-radius:16px;background:var(--chat-soft)}
+.nvu-chat-composer textarea,.nvu-chat-field textarea{flex:1;min-width:0;resize:none;border:0;outline:0;background:transparent;color:var(--chat-text);font:inherit;font-size:13px;line-height:1.4;padding:6px}
+.nvu-chat-field{display:grid;gap:4px;font-size:11px;color:var(--chat-muted)}.nvu-chat-field textarea{border:1px solid var(--chat-line);border-radius:12px;background:var(--chat-soft);min-height:120px}
+.nvu-chat-count{font-size:10px;color:var(--chat-muted)}.nvu-chat-compose-sheet{display:grid;gap:8px}.nvu-chat-sheet-actions{display:flex;justify-content:flex-end;gap:8px}
+/* Página do assistente */
+.nvu-assistant-status{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--chat-line);border-radius:16px;background:var(--chat-soft);color:var(--chat-text)}
+.nvu-assistant-status>div{display:grid;gap:2px;flex:1;min-width:0}.nvu-assistant-status strong{font-size:14px}.nvu-assistant-status small{font-size:11px;color:var(--chat-muted)}
+.nvu-assistant-status-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:12px;background:#0cb49f1f;color:var(--chat-accent-text)}
+.nvu-assistant-body{display:grid;gap:10px}.nvu-assistant-page .nvu-voice-panel{display:grid;gap:10px;font-size:13px;color:var(--chat-text)}
+.nvu-assistant-page .nvu-voice-card{font-size:12.5px}.nvu-assistant-page .nvu-voice-card strong{font-size:14px}.nvu-assistant-page .nvu-voice-card-actions .nvu-voice-open{font-size:12.5px;padding:6px 8px}
+.nvu-assistant-page .nvu-voice-form legend,.nvu-assistant-page .nvu-voice-volume,.nvu-assistant-page .nvu-voice-mode,.nvu-assistant-page .nvu-voice-check{font-size:13px}
+.nvu-assistant-page .nvu-voice-hint,.nvu-assistant-page .nvu-voice-check small{font-size:11.5px}
+
+/* Ações compactas (só ícones) no diretório e na conversa. */
+.nvu-chat-actions-card{display:inline-flex;align-items:center;gap:2px;flex:none;padding:3px;border:1px solid var(--chat-line);border-radius:14px;background:var(--chat-soft)}
+.nvu-chat-icon-btn{display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:11px;background:transparent;color:var(--chat-text);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nvu-chat-icon-btn.is-primary{background:var(--chat-accent);color:#fff}.nvu-chat-icon-btn:focus-visible{outline:2px solid var(--chat-accent);outline-offset:1px}
+.nvu-chat-thread-head .nvu-chat-icon-btn{border:1px solid var(--chat-line)}
+/* Perfil de empresa (somente leitura) */
+.nvu-company-ref-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.nvu-company-ref-card{display:grid;gap:10px;padding:14px 16px;margin:0 0 12px;border:1px solid var(--nvu-line,#e6ecec);border-radius:18px;background:var(--nvu-surface,#fff);color:var(--nvu-text,#172b32)}
+.nvu-company-ref-card header{display:flex;align-items:center;justify-content:space-between;gap:8px}.nvu-company-ref-card h2{margin:0;font-size:17px;font-weight:700}
+.nvu-company-ref-description{margin:0;font-size:13px;color:var(--nvu-muted,#6b7d8f)}
+.nvu-company-ref-metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-top:6px;border-top:1px solid var(--nvu-line,#e6ecec)}.nvu-company-ref-metrics small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--nvu-muted,#6b7d8f)}.nvu-company-ref-metrics strong{font-size:22px}
+.nvu-company-ref-position{margin:0;font-size:12px;color:var(--nvu-muted,#6b7d8f)}
+.nvu-chat-tabs-mini{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--nvu-line,#e6ecec);border-radius:10px}.nvu-chat-tabs-mini button{padding:5px 11px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:600;cursor:pointer}.nvu-chat-tabs-mini [aria-pressed=true]{background:#0cb49f1f;color:#087e70}
+.nvu-chat-avatar-img{width:100%;height:100%;display:block}
+.nvu-chat-bubble.is-outgoing.is-sending{opacity:.72}
+.nvu-chat-bubble.is-outgoing.is-failed{background:color-mix(in srgb,var(--chat-mine) 55%,#b3261e)}
+.nvu-chat-outgoing-fail{font-size:11px;line-height:1.35;justify-self:end;text-align:right}
+.nvu-chat-link{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}

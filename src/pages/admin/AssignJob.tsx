@@ -182,6 +182,7 @@ export default function AssignJob() {
         toast.error(`${successCount ? `${successCount} encaminhamento(s) confirmado(s). ` : ""}${firstError.reason?.message || "Não foi possível confirmar todos os encaminhamentos."} Tente novamente para os motoristas restantes.`);
         return;
       }
+      toast.success(selectedDrivers.length > 1 ? `${selectedDrivers.length} trabalhos encaminhados.` : "Trabalho encaminhado.");
       navigate(-1); // go back
     } catch (e) {
       console.error(e);

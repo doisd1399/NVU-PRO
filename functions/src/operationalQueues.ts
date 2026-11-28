@@ -33,7 +33,7 @@ import {
   type QueueItem,
   type QueueSettings,
 } from "./operationalQueueModel";
-import { CALLABLE_REGIONS } from "./callableRegions";
+import { CALLABLE_REGIONS, isWarmPing } from "./callableRegions";
 import { isPartnershipContractId } from "./partnershipPolicy";
 
 type Data = Record<string, any>;
@@ -680,6 +680,7 @@ export const getOperationalQueues = functions
   .region(...CALLABLE_REGIONS)
   .runWith({ timeoutSeconds: 120, memory: "512MB" })
   .https.onCall(async (input: Data, context) => {
+    if (isWarmPing(input)) return { warm: true } as never;
     const companyId = id(input?.companyId, "Empresa"),
       db = admin.firestore();
     return db.runTransaction(
@@ -789,6 +790,7 @@ export const configureOperationalQueues = functions
   .region(...CALLABLE_REGIONS)
   .runWith({ timeoutSeconds: 120, memory: "512MB" })
   .https.onCall(async (input: Data, context) => {
+    if (isWarmPing(input)) return { warm: true } as never;
     const companyId = id(input?.companyId, "Empresa"),
       requestId = id(input?.requestId, "Pedido"),
       uid = context.auth?.uid;

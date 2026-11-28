@@ -41,6 +41,11 @@ public final class ProOverlayProbeService extends Service {
     private volatile boolean ready;
     private static volatile ProOverlayProbeService active;
     public static boolean isActive() { return active != null && active.ready && !active.finished; }
+    /**
+     * A capture session exists, even if it is still starting. While one does, Settings.canDrawOverlays
+     * may be true only because of it, so that reading must not be taken as the driver's own permission.
+     */
+    public static boolean isSessionLive() { return active != null && !active.finished; }
     /** Consume receipt frames from the existing authorized virtual display. */
     public static boolean beginReceiptCapture(SimpleAutomationService owner) {
         ProOverlayProbeService session = active;
@@ -142,8 +147,8 @@ public final class ProOverlayProbeService extends Service {
         }
         Notification notification = new NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_view)
-            .setContentTitle("NVU: Modo Pro com bolha temporária")
-            .setContentText("Captura autorizada ativa enquanto o Modo Pro está em uso")
+            .setContentTitle("NVU: Modo Pro com captura autorizada")
+            .setContentText("A captura única fica ativa enquanto o Modo Pro está em uso")
             .setOngoing(true)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Encerrar Modo Pro",
                 PendingIntent.getService(this, 3939,
@@ -184,7 +189,11 @@ public final class ProOverlayProbeService extends Service {
                 finish("NOT_GRANTED", "O Android não concedeu sobreposição temporária nesta instalação");
             } else {
                 ready = true;
-                record("OVERLAY_OK", "Captura ativa; autorização temporária de sobreposição disponível");
+                // The session is already live here, so only the value read before it started
+                // (kept by the controller) says whether the driver also holds the persistent grant.
+                record("OVERLAY_OK", ProModeController.hasPersistentOverlay(this)
+                    ? "Captura ativa; a bolha permanente também está autorizada"
+                    : "Captura ativa; autorização temporária de sobreposição disponível");
             }
 
         } catch (Exception error) {

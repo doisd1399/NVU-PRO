@@ -63,6 +63,22 @@ try{
   const dispatch=createPushDispatcher(db,async(v:any)=>({successCount:0,failureCount:v.tokens.length,responses:v.tokens.map(()=>({success:false,error:{code:'messaging/registration-token-not-registered'}}))}),()=>time);
   await dispatch('notifications','duplicates',message);assert.equal((await db.doc('pushDispatches/duplicates').get()).get('status'),'completed_with_failures');assert.equal((await db.collection('pushDispatches/duplicates/recipients').get()).size,200);assert.equal((await db.collection('userDevices').get()).size,150);
  });
+ await test('Chat: every new message pushes once (own dedupe key), same tag per conversation, threadId in the payload; replay does not duplicate',async()=>{
+  await device('chat-a');const calls:any[]=[];const dispatch=createPushDispatcher(db,async(v:any)=>{calls.push(v);return success(v.tokens);},()=>time);
+  const chat=(messageId:string,text:string)=>({userId:'push-a',companyId:'',title:'Mensagem de Caio',message:text,type:'CHAT_MESSAGE',targetProfile:'driver',dedupeKey:'CHAT_MSG_'+messageId+'_push-a',metadata:{threadId:'dd_a_b'},pushTag:'chat_dd_a_b'});
+  await dispatch('notifications','CHAT_dd_a_b_push-a',chat('m1','primeira'));await dispatch('notifications','CHAT_dd_a_b_push-a',chat('m2','segunda'));
+  assert.equal(calls.length,2,'duas mensagens = dois pushes');await dispatch('notifications','CHAT_dd_a_b_push-a',chat('m2','segunda'));assert.equal(calls.length,2,'reentrega da mesma mensagem não duplica');
+  for(const call of calls){assert.equal(call.data.threadId,'dd_a_b');assert.equal(call.data.type,'CHAT_MESSAGE');}
+  assert.equal(calls[0].android.notification.tag,calls[1].android.notification.tag,'a notificação da conversa é substituída pela mais nova');
+  assert.equal(calls[0].notification.body,'primeira');assert.equal(calls[1].notification.body,'segunda');
+ });
+ await test('Chat: the generic notification trigger skips pushManaged chat notices; the chat message trigger exists with retry enabled',async()=>{
+  await device('chat-b');let sent=0;
+  const result=await triggers.pushOnNotificationCreated.run({get:(key:string)=>key==='pushManaged'?true:undefined,data:()=>({...message,pushManaged:true})},{params:{notificationId:'CHAT_x_push-a'}});
+  assert.equal(result,undefined);assert.equal((await db.collection('pushDispatches').get()).size,0,'o aviso de chat não gera push duplicado pelo gatilho genérico');void sent;
+  assert.deepEqual(triggers.pushOnChatMessageCreated.__trigger.failurePolicy,{retry:{}});
+  assert.equal(triggers.pushOnChatMessageCreated.__trigger.eventTrigger.resource.endsWith('chat_threads/{threadId}/messages/{messageId}'),true);
+ });
  await test('Both existing notification onCreate triggers enable platform retry',async()=>{for(const name of ['pushOnNotificationCreated','pushOnLegacyNotificationCreated'])assert.deepEqual(triggers[name].__trigger.failurePolicy,{retry:{}});});
  fs.mkdirSync('qa/results/emulators',{recursive:true});fs.writeFileSync('qa/results/emulators/push-backend.json',JSON.stringify({checks,project,productionAccess:false,realPushSent:false,method:'Compiled callable/dispatcher code, real Firestore emulator transactions and controlled FCM transport.'},null,2)+'\n');console.log('PUSH_BACKEND_PASS',checks.length);
 }finally{await db.terminate();}

@@ -4,7 +4,9 @@ import { accountUsable, requireCompanyManager } from "./companyAccess";
 import { hasSeniorClaim } from "./authorization";
 import { requireActiveAccount } from "./seniorAccountCommands";
 import { driverDisplayIdentity } from "./driverDisplayIdentity";
-import { CALLABLE_REGIONS } from "./callableRegions";
+import { CALLABLE_REGIONS, isWarmPing } from "./callableRegions";
+import { nameSearchKeys } from "./chatPolicy";
+import { createHash, randomUUID } from "node:crypto";
 
 const text = (value: unknown, max = 160) => typeof value === "string" ? value.trim().slice(0, max) : "";
 const id = (value: unknown) => typeof value === "string" && value.length > 0 && value.length <= 128 && !value.includes("/");
@@ -13,12 +15,48 @@ const image = (value: unknown) => {
   return /^https:\/\//.test(url) ? url : "";
 };
 
+/**
+ * Fotos antigas guardadas como `data:image/...;base64` dentro do documento do usuário não cabem na projeção pública
+ * (só https), então apareciam como iniciais no Ranking, no chat e nos perfis de outras pessoas. Elas viram um arquivo
+ * no Storage (caminho fixo pelo conteúdo: repetir não duplica) e a projeção pública usa o link https dele.
+ */
+const MAX_LEGACY_PHOTO_BYTES = 3_000_000;
+const LEGACY_PHOTO_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp" };
+export function parseLegacyPhoto(value: string): { mime: string; ext: string; bytes: Buffer } | null {
+  const match = /^data:(image\/[a-z+.-]+);base64,([A-Za-z0-9+/=\s]+)$/i.exec(value.trim());
+  if (!match) return null;
+  const mime = match[1].toLowerCase(), ext = LEGACY_PHOTO_TYPES[mime];
+  if (!ext) return null;
+  const bytes = Buffer.from(match[2].replace(/\s+/g, ""), "base64");
+  return bytes.length > 0 && bytes.length <= MAX_LEGACY_PHOTO_BYTES ? { mime, ext, bytes } : null;
+}
+export async function materializeLegacyPhoto(uid: string, value: string, bucketName?: string): Promise<string> {
+  try {
+    const parsed = parseLegacyPhoto(value);
+    if (!parsed) return "";
+    const bucket = admin.storage().bucket(bucketName);
+    const path = `public-profile-photos/${uid}/${createHash("sha256").update(parsed.bytes).digest("hex").slice(0, 32)}.${parsed.ext}`;
+    const file = bucket.file(path);
+    let token = "";
+    const [exists] = await file.exists();
+    if (exists) {
+      const [meta] = await file.getMetadata();
+      token = String(meta.metadata?.firebaseStorageDownloadTokens || "").split(",")[0] || "";
+    }
+    if (!token) {
+      token = randomUUID();
+      await file.save(parsed.bytes, { resumable: false, contentType: parsed.mime, metadata: { cacheControl: "public,max-age=31536000,immutable", metadata: { firebaseStorageDownloadTokens: token, source: "legacy-data-uri" } } });
+    }
+    return `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
+  } catch { return ""; }
+}
+
 /** Explicit display whitelist: never copy contacts, permissions, memberships or settings. */
-export function publicUserProfile(uid: string, data: Record<string, any>, application?: Record<string, any>) {
+export function publicUserProfile(uid: string, data: Record<string, any>, application?: Record<string, any>, photoOverride?: string) {
   const identity = driverDisplayIdentity({ ...data, id: uid }, application);
   return {
-    id: uid, name: text(identity.name), profileNameSource: "user_edit",
-    profilePhotoURL: image(identity.profilePhotoURL), profilePhotoSource: "user_edit",
+    id: uid, name: text(identity.name), searchKeys: nameSearchKeys(identity.name), profileNameSource: "user_edit",
+    profilePhotoURL: image(photoOverride || identity.profilePhotoURL), profilePhotoSource: "user_edit",
     profileCoverURL: image(data.profileCoverURL), profileCoverRevision: text(data.profileCoverRevision),
     companyId: text(data.companyId, 128), status: accountUsable(data) ? text(data.status || "pending", 24) : "inactive",
     isOnline: data.isOnline === true,
@@ -45,8 +83,10 @@ export async function refreshPublicUser(db: FirebaseFirestore.Firestore, uid: st
     const needsPhoto = profile.profilePhotoSource !== "user_edit" && !identity.profilePhotoURL;
     const application = id(applicationId) && (needsLegacyIdentity || needsPhoto)
       ? await tx.get(db.doc(`recruitment_applications/${applicationId}`)) : null;
-    tx.set(destination, publicUserProfile(uid, profile,
-      application?.exists ? { ...application.data(), id: application.id } : undefined));
+    const applicationData = application?.exists ? { ...application.data(), id: application.id } : undefined;
+    const ownPhoto = driverDisplayIdentity({ ...profile, id: uid }, applicationData).profilePhotoURL;
+    const photo = ownPhoto.startsWith("data:image/") ? await materializeLegacyPhoto(uid, ownPhoto) : "";
+    tx.set(destination, publicUserProfile(uid, profile, applicationData, photo));
   });
 }
 export const syncUserPublicProfile = functions.runWith({ failurePolicy: true }).firestore
@@ -56,6 +96,7 @@ export const syncUserPublicProfile = functions.runWith({ failurePolicy: true }).
 
 /** Private reads are explicit and bounded; ordinary directory views use public_users. */
 export const readPrivateUserProfiles = functions.region(...CALLABLE_REGIONS).https.onCall(async (input, context) => {
+  if (isWarmPing(input)) return { warm: true } as never;
   const uid = context.auth?.uid;
   if (!uid) throw new functions.https.HttpsError("unauthenticated", "Autenticação obrigatória.");
   const data = input || {};

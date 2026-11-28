@@ -16,7 +16,7 @@ import { DesignateScreen } from "../../components/partnerships/DesignateScreen";
 import { Detail, OfferDetail, Results } from "../../components/partnerships/DetailScreens";
 import { HistoryRow, OfferRow, PartnershipOperationCard, SummaryBody } from "../../components/partnerships/PanelParts";
 import { PartnershipInfoSheet } from "../../components/partnerships/PartnershipInfoSheet";
-import { WalletView } from "../../components/partnerships/WalletScreen";
+import { CompanyPixCard, WalletView } from "../../components/partnerships/WalletScreen";
 import { LogoContext, PageHeader, Section, Tabs } from "../../components/partnerships/shared";
 
 type View = { name: "list" } | { name: "new"; partnerId?: string; from?: Partnership } | { name: "offer" | "designate" | "detail" | "results"; id: string };
@@ -33,12 +33,16 @@ export default function Partnerships() {
   const { activeCompanyId, companies, allCompanies, loadCompanyCatalog, companyCatalogLoaded, companyCatalogAttempted, allCompanyMembers, allCompanyMembersReady } = useCompanyStore();
   const { vehicles, trailers, users, simulators, jobs, contracts, sequences } = useOperationalStore();
   const { currentUser } = useSessionStore();
-  const { rows, ready, error } = usePartnerships(activeCompanyId);
+  const { rows: allRows, ready, error } = usePartnerships(activeCompanyId);
   const me = activeCompanyId || "";
   const viewerId = String(currentUser?.id || "");
   const ownCompany = companies.find(item => item.id === me) || allCompanies.find(item => item.id === me);
   const [view, setView] = useState<View>({ name: "list" });
-  const [tab, setTab] = useState<Tab>("painel");
+  // Aberto pelo assistente de voz: aba pedida e só os registros citados (com saída para a lista completa).
+  const entryState = location.state as { tab?: string; filterIds?: unknown } | null;
+  const [tab, setTab] = useState<Tab>(["painel", "ofertas", "carteira", "historico"].includes(String(entryState?.tab)) ? entryState!.tab as Tab : "painel");
+  const [filterIds, setFilterIds] = useState<string[] | null>(() => Array.isArray(entryState?.filterIds) && (entryState!.filterIds as unknown[]).length ? (entryState!.filterIds as unknown[]).map(String) : null);
+  const rows = useMemo(() => filterIds ? allRows.filter(row => filterIds.includes(row.id)) : allRows, [allRows, filterIds]);
   const [offerTab, setOfferTab] = useState<OfferTab>("recebidas");
   const [busy, setBusy] = useState(false);
   const [infoId, setInfoId] = useState("");
@@ -83,9 +87,9 @@ export default function Partnerships() {
     setBusy(true);
     try { await task(); } catch (reason) { toast.error(partnershipErrorMessage(reason, failure)); } finally { setBusy(false); }
   };
-  const respond = (p: Partnership, decision: "accept" | "decline", prepare = false) => run(async () => {
+  const respond = (p: Partnership, decision: "accept" | "decline", prepare = false, pix?: { type: PixType; key: string }) => run(async () => {
     if (prepare) await partnershipService.prepareCompany(me);
-    try { await partnershipService.respond(p.id, decision); }
+    try { await partnershipService.respond(p.id, decision, pix); }
     catch (reason) { if (decision === "accept" && /confirmação operacional/i.test(String((reason as { message?: string })?.message || ""))) { setNotReady(p.id); return; } throw reason; }
     setNotReady("");
     if (decision === "accept") { toast.success("Oferta aceita. Agora designe o motorista e escolha o veículo."); setView({ name: "designate", id: p.id }); }
@@ -93,10 +97,14 @@ export default function Partnerships() {
   }, prepare ? "Não foi possível preparar a empresa." : "Não foi possível responder a oferta.");
   const cancel = (p: Partnership) => run(async () => { await partnershipService.cancel(p.id); toast.message("Oferta cancelada."); setView({ name: "list" }); }, "Não foi possível cancelar a oferta.");
   const hide = (p: Partnership) => { if (window.confirm(`Excluir "${p.operationName}" da sua lista? Esta operação ${p.status === "declined" ? "recusada" : "cancelada"} não poderá ser recuperada.`)) void run(async () => { await partnershipService.hide(p.id, me); toast.message("Operação excluída."); }, "Não foi possível excluir a operação."); };
+  // Chave Pix da empresa para receber em parcerias: salva antes de qualquer oferta e usada no aceite.
+  const rawSaved = (ownCompany as { partnershipPix?: { type?: string; key?: string } } | undefined)?.partnershipPix;
+  const savedPix = rawSaved?.key && rawSaved.type ? { type: rawSaved.type as PixType, key: String(rawSaved.key) } : null;
+  const saveCompanyPix = (type: PixType, key: string) => run(async () => { await partnershipService.setCompanyPix(me, type, key); toast.success("Chave Pix da empresa salva."); }, "Não foi possível salvar a chave Pix.");
   const savePix = (p: Partnership) => (type: PixType, key: string) => run(async () => { await partnershipService.setPix(p.id, type, key); toast.success("Chave Pix salva."); }, "Não foi possível salvar a chave Pix.");
   const pay = (partnershipId: string, action: "paid" | "received", proof?: { url: string; readCents: number | null; override?: boolean }) => run(async () => {
     await partnershipService.settle(partnershipId, action, proof);
-    toast.success(action === "paid" ? "Pagamento registrado. A parceira será avisada." : "Recebimento confirmado.");
+    toast.success(action === "paid" ? "Comprovante enviado. A parceira será avisada." : "Recebimento confirmado.");
   }, "Não foi possível registrar o pagamento.");
   // Pagar exige o comprovante: abre a parceria (onde o comprovante é anexado); confirmar recebimento é direto.
   const payEntry = (entry: WalletEntry) => entry.kind === "investimento" ? open(entry.partnershipId) : void pay(entry.partnershipId, "received");
@@ -126,7 +134,7 @@ export default function Partnerships() {
       setTab("ofertas"); setOfferTab("enviadas"); goList();
     }} />);
   if ("id" in view && !current) return shell(<><button type="button" className="b2p-back" onClick={goList}>Voltar</button>{ready ? <p className="b2p-empty">Esta parceria não está mais disponível.</p> : <p className="b2p-empty">Carregando…</p>}</>);
-  if (view.name === "offer" && current) return shell(<OfferDetail p={current} busy={busy} notReady={notReady === current.id} onBack={goList} onAccept={() => respond(current, "accept")} onPrepare={() => respond(current, "accept", true)} onDecline={() => respond(current, "decline")} />);
+  if (view.name === "offer" && current) return shell(<OfferDetail p={current} busy={busy} notReady={notReady === current.id} onBack={goList} savedPix={savedPix} onAccept={pix => respond(current, "accept", false, pix)} onPrepare={pix => respond(current, "accept", true, pix)} onDecline={() => respond(current, "decline")} />);
   if (view.name === "designate" && current) return shell(<DesignateScreen p={current} me={me} ownCompany={ownCompany} users={users as any[]} members={allCompanyMembers as any[]} membersReady={Boolean(allCompanyMembersReady)}
     vehicles={vehicles as any[]} sequences={sequences as any[]} jobs={jobs as any[]} contracts={contracts as any[]}
     onBack={goList} onDone={() => { toast.success("Motorista designado. A operação já aparece para ele."); setView({ name: "detail", id: current.id }); }} />);
@@ -143,6 +151,7 @@ export default function Partnerships() {
 
   return shell(<>
     {error ? <p className="b2p-alert" role="alert">Não foi possível atualizar as parcerias agora. Os dados podem estar desatualizados.</p> : null}
+    {filterIds ? <p className="b2p-note-box" role="status">Mostrando {rows.length} {rows.length === 1 ? "registro" : "registros"} do aviso. <button type="button" className="b2p-link" onClick={() => setFilterIds(null)}>Mostrar todos</button></p> : null}
     <Tabs<Tab> label="Seções de parcerias" value={tab} onChange={setTab} items={[
       { id: "painel", label: "Painel" }, { id: "ofertas", label: "Ofertas", count: toAnswer, warn: true }, { id: "carteira", label: "Carteira" }, { id: "historico", label: "Histórico" }]} />
 
@@ -168,7 +177,10 @@ export default function Partnerships() {
         : <p className="b2p-empty">{offerTab === "recebidas" ? "Nenhuma oferta recebida." : "Nenhuma oferta enviada aguardando resposta."}</p>}
     </Section> : null}
 
-    {tab === "carteira" ? <Section title="Carteira de parcerias"><WalletView entries={entries} totals={totals} busy={busy} onOpen={id => open(id)} onPay={payEntry} /></Section> : null}
+    {tab === "carteira" ? <Section title="Carteira de parcerias">
+      <WalletView entries={entries} totals={totals} busy={busy} onOpen={id => open(id)} onPay={payEntry} />
+      <CompanyPixCard saved={savedPix} busy={busy} onSave={saveCompanyPix} />
+    </Section> : null}
 
     {tab === "historico" ? <Section title="Histórico" count={history.length}>
       {history.length ? history.map(p => <HistoryRow key={p.id} p={p} me={me} busy={busy} onOpen={() => open(p.id)} onDelete={() => hide(p)} />) : <p className="b2p-empty">Nenhuma parceria concluída, recusada ou cancelada.</p>}

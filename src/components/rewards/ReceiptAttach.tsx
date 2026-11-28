@@ -42,13 +42,16 @@ export function ReceiptAttach({ scope, refId, expectedCents, busy, confirmLabel 
       const uid = auth.currentUser?.uid || "";
       const file = new File([blob], blob.type === "image/jpeg" ? "comprovante.jpg" : "comprovante.webp", { type: blob.type || "image/jpeg" });
       const url = await uploadService.uploadImage({ file, companyId: "", userId: uid, folder: refId, storageScope: scope });
-      await onConfirm({ url, readCents: reading.readCents, ...(reading.check === "different" ? { override: true } : {}) });
+      await onConfirm({ url, readCents: reading.readCents, ...(reading.check === "different" && !exact ? { override: true } : {}) });
     } catch (reason: any) { setError(reason?.message || "Não foi possível enviar o comprovante."); }
     finally { setWorking(""); }
   };
-  const blocked = reading?.check === "different" && !override, disabled = !blob || !reading || blocked || Boolean(busy) || Boolean(working);
+  // Entre empresas o valor do comprovante precisa ser exatamente o do app: não há "confirmar mesmo diferente".
+  const exact = scope === "partnership-receipt";
+  const blocked = reading?.check === "different" && (exact || !override), disabled = !blob || !reading || blocked || Boolean(busy) || Boolean(working);
   return <div className="b2p-field" data-testid="receipt-attach">
     <span className="b2p-label">Comprovante do pagamento</span>
+    {exact ? <p className="b2p-note-box" data-tone="warn" role="note" data-testid="exact-value-notice">Faça o Pix com o <b>valor exato</b> de <b>{formatMoney(expectedCents)}</b>, o mesmo que o app informa como pagamento. O comprovante precisa mostrar esse valor: com ele conferido, o recebimento é confirmado.</p> : null}
     <input ref={input} type="file" accept="image/*" hidden onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void choose(file); }} />
     <button type="button" className="b2p-btn" data-v="ghost" disabled={Boolean(working) || Boolean(busy)} onClick={() => input.current?.click()} style={{ justifySelf: "start" }}>
       <ImagePlus size={16} aria-hidden="true" />{blob ? "Trocar comprovante" : "Anexar comprovante"}</button>
@@ -56,7 +59,9 @@ export function ReceiptAttach({ scope, refId, expectedCents, busy, confirmLabel 
     {working === "read" ? <p className="b2p-hint" role="status">Lendo o valor do comprovante…</p> : null}
     {reading?.check === "verified" ? <p className="b2p-note-box" role="status"><CheckCircle2 size={15} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> Valor conferido: <b>{formatMoney(reading.readCents || 0)}</b></p> : null}
     {reading?.check === "unread" ? <p className="b2p-note-box" data-tone="warn" role="status"><TriangleAlert size={15} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> Não consegui ler o valor. Confira se o comprovante mostra <b>{formatMoney(expectedCents)}</b>; o motorista também confirma o recebimento.</p> : null}
-    {reading?.check === "different" ? <div className="b2p-note-box" data-tone="warn" role="alert">
+    {reading?.check === "different" && exact ? <div className="b2p-note-box" data-tone="warn" role="alert">
+      <TriangleAlert size={15} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> O comprovante mostra <b>{formatMoney(reading.readCents || 0)}</b>, mas o pagamento deve ser de exatamente <b>{formatMoney(expectedCents)}</b>. Faça o Pix com o valor correto e anexe o novo comprovante.</div> : null}
+    {reading?.check === "different" && !exact ? <div className="b2p-note-box" data-tone="warn" role="alert">
       <TriangleAlert size={15} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> O comprovante mostra <b>{formatMoney(reading.readCents || 0)}</b>, mas o pagamento é de <b>{formatMoney(expectedCents)}</b>.
       <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}><input type="checkbox" checked={override} onChange={event => setOverride(event.target.checked)} />A leitura está errada, o valor pago é o correto</label></div> : null}
     {error ? <p className="b2p-alert" role="alert">{error}</p> : null}

@@ -1,3 +1,4 @@
+import { useGameCurrency } from "../../hooks/useGameCurrency";
 import React from "react";
 import { CalendarDays, ClipboardList, Wallet } from "lucide-react";
 import { formatMoney } from "../../lib/partnerships";
@@ -9,6 +10,7 @@ const STEPS = ["O trabalho chega na sua fila. Ao iniciar, aceite as condições.
 
 /** Seção exclusiva do motorista: ganhos, trabalho, dia de pagamento e como funciona, em resumo. */
 export function InfoTab({ offers, payments }: { offers: RewardOffer[]; payments: RewardPayment[] }) {
+  const game = useGameCurrency(); // meta e ganhos das viagens: dinheiro do JOGO; o que se recebe por Pix segue em R$
   const accepted = offers.filter(offer => offerPhase(offer) === "active" || offerPhase(offer) === "done"), earned = accepted.reduce((sum, offer) => sum + offer.totalCents, 0);
   const sum = (status: RewardPayment["status"][]) => payments.filter(item => status.includes(item.status)).reduce((total, item) => total + item.amountCents, 0);
   const days = new Map<string, { company: string; day: number | null }>();
@@ -24,7 +26,7 @@ export function InfoTab({ offers, payments }: { offers: RewardOffer[]; payments:
     <Section title="Trabalho" count={accepted.filter(offer => offerPhase(offer) === "active").length}>
       {accepted.filter(offer => offerPhase(offer) === "active").length ? accepted.filter(offer => offerPhase(offer) === "active").map((offer, index) => <div className="b2p-wrow" key={offer.id} style={index ? undefined : { borderTop: 0 }}>
         <span className="b2p-wico" data-k="ganho"><ClipboardList size={18} aria-hidden="true" /></span>
-        <div><b>{offer.contractName || offer.name}</b><small>{offer.companyName}{offer.deadlineDays ? ` · ${offer.deadlineDays} dias` : ""}</small>{goalOf(offer) ? <small>Meta {formatMoney(offer.simCents)} de {formatMoney(goalOf(offer))}</small> : null}</div>
+        <div><b>{offer.contractName || offer.name}</b><small>{offer.companyName}{offer.deadlineDays ? ` · ${offer.deadlineDays} dias` : ""}</small>{goalOf(offer) ? <small>Meta {game.cents(offer.simCents)} de {game.cents(goalOf(offer))}</small> : null}</div>
         <span className="b2p-amt"><strong>{offer.maxTripsPerDriver ? `${offer.trips}/${offer.maxTripsPerDriver}` : offer.trips}</strong><small>{formatMoney(offer.perTripCents)}/viagem</small></span></div>)
         : <p className="b2p-empty">Nenhum trabalho em andamento.</p>}
     </Section>

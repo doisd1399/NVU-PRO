@@ -38,6 +38,9 @@ export function inferNotificationTargetProfile(
   ) {
     return notification.targetProfile;
   }
+  // Parcerias, recompensas e pagamentos gravaram "admin" (o papel) em vez de "corporate": sem isto caíam no padrão
+  // "driver" e o gestor nunca via o aviso no app (só o push chegava).
+  if ((notification.targetProfile as string | undefined) === "admin") return "corporate";
 
   switch (notification.type) {
     case "NEW_OPERATION":

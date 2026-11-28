@@ -1,0 +1,59 @@
+# Publicação MANUAL das Cloud Functions no projeto Firebase de produção (vtc-frota-log).
+# Só roda quando alguém aciona (Actions > "Publicar Functions" > Run workflow). Nunca roda sozinho em push.
+# Credencial: segredo do repositório FIREBASE_SERVICE_ACCOUNT (JSON da conta de serviço). Nada fica gravado no código.
+name: Publicar Functions
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'O que publicar (padrão: só a função do chat/cobrança). Ex.: functions:sendChatMessage,functions:nudgeDriverAboutWork'
+        required: true
+        default: 'functions:sendChatMessage'
+      projeto:
+        description: 'Projeto Firebase'
+        required: true
+        default: 'vtc-frota-log'
+permissions:
+  contents: read
+concurrency:
+  group: functions-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Conferir o que será publicado
+        env:
+          ONLY: ${{ inputs.only }}
+          PROJETO: ${{ inputs.projeto }}
+        run: |
+          [[ "$ONLY" =~ ^functions(:[A-Za-z0-9_-]+)?(,functions:[A-Za-z0-9_-]+)*$ ]] || { echo "Alvo inválido: $ONLY"; exit 1; }
+          [[ "$PROJETO" =~ ^[a-z0-9-]{4,40}$ ]] || { echo "Projeto inválido"; exit 1; }
+      - name: Dependências
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix functions ci --no-audit --no-fund
+      - name: Compilar as Functions
+        run: npm --prefix functions run build
+      - name: Credencial da conta de serviço
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          [ -n "$SA" ] || { echo "Falta o segredo FIREBASE_SERVICE_ACCOUNT (Settings > Secrets and variables > Actions)."; exit 1; }
+          umask 077
+          printf '%s' "$SA" > "$RUNNER_TEMP/firebase-sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-sa.json" >> "$GITHUB_ENV"
+      - name: Publicar
+        env:
+          ONLY: ${{ inputs.only }}
+          PROJETO: ${{ inputs.projeto }}
+        run: node node_modules/firebase-tools/lib/bin/firebase.js deploy --only "$ONLY" --project "$PROJETO" --non-interactive
+      - name: Remover a credencial
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firebase-sa.json"

@@ -11,6 +11,8 @@ import { DriverStatusRow } from "./DriverStatusRow";
 export type DriverOperationCardProps = {
   photo: {
     src?: string | null; busy: boolean; canEdit: boolean; error?: string; pending: boolean;
+    /** Confirmado que o veículo não tem foto: a própria região da foto vira o aviso para adicioná-la antes de começar. */
+    missing?: boolean;
     inputRef: React.Ref<HTMLInputElement>; onFileSelected: (event: React.ChangeEvent<HTMLInputElement>) => void; onPick: () => void;
   };
   info: { id: string; open: boolean; onOpen: () => void };
@@ -36,9 +38,16 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
   return <section className="order-3 nvu-driver-op-card nvu-central-palette nvu-central-operation mb-3 sm:mb-4 mt-0" aria-label="Operação atual" data-testid="driver-operation-card">
     <input ref={photo.inputRef} type="file" accept="image/*" className="hidden" onChange={photo.onFileSelected} />
     <button type="button" className="nvu-central-vehicle-photo nvu-driver-op-photo nvu-driver-vehicle-photo" style={natural.style} disabled={photo.busy || !photo.canEdit}
+      data-alert={!photo.src && photo.missing ? "1" : undefined}
       aria-label={photo.src ? "Substituir foto do veículo" : "Adicionar foto do veículo"} onClick={photo.onPick}>
       {photo.src ? <CachedImage src={photo.src} alt="Fotografia cadastrada do veículo" className="h-full w-full object-cover" onLoad={natural.onLoad} />
-        : <span className="nvu-driver-op-photo-empty"><ImagePlus size={20} aria-hidden="true" /> Adicionar foto do veículo</span>}
+        : photo.missing
+          ? <span className="nvu-driver-op-photo-empty nvu-driver-op-photo-alert" data-testid="vehicle-photo-alert">
+              <ImagePlus size={26} aria-hidden="true" />
+              <strong>Adicione a foto do veículo antes de começar</strong>
+              <small>Ela aparece no Ranking e no seu perfil. Toque aqui para escolher a foto.</small>
+            </span>
+          : <span className="nvu-driver-op-photo-empty"><ImagePlus size={20} aria-hidden="true" /> Adicionar foto do veículo</span>}
       {photo.busy && <span className="nvu-driver-op-photo-busy">Salvando…</span>}
     </button>
     {photo.error && <p role="alert" className="nvu-driver-op-photo-note" data-tone="error">{photo.error}</p>}
