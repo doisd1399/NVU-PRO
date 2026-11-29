@@ -9,10 +9,11 @@
  * forma automática e confiável; por isso o crédito de passes só acontece pela confirmação do provedor (aqui, o simulado de testes).
  */
 import {
-  COMPETITION_PASSES, COMPETITION_PASS_ORDERS, COMPETITION_PAYOUTS, COMPETITION_REFUNDS, COMPETITION_WALLET, LIMITS, assertPayoutAmount, financeEnvironment,
+  COMPETITION_PASSES, COMPETITION_PASS_ORDERS, COMPETITION_PAYOUTS, COMPETITION_REFUNDS, COMPETITION_WALLET, LIMITS, assertPayoutAmount, effectivePassPrice, financeEnvironment,
   passIdsForOrder, payoutId, walletTotals, weekKeyBRT, digest, type WalletEntry,
 } from "./competitionPolicy";
 import { readSettings } from "./competitionEvents";
+import { hasSeniorClaim } from "./authorization";
 import { requireOrganization, uidOf, type Context, type Data, type DB, type Env } from "./competitionShared";
 import { fail, id, text } from "./operationalCommandPolicy";
 import { REWARD_PAYEES, maskPixKey } from "./rewardPolicy";
@@ -26,12 +27,13 @@ export async function createPassOrder(db: DB, context: Context, input: unknown, 
   const quantity = Number(raw.quantity);
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > LIMITS.maxPassesPerOrder) fail("invalid-argument", `Escolha de 1 a ${LIMITS.maxPassesPerOrder} passes.`);
   const settings = await readSettings(db);
-  if (settings.passPriceCents == null) fail("failed-precondition", "A organização ainda não configurou o preço do passe. A compra não está disponível.");
+  const price = effectivePassPrice(settings);
+  if (price == null) fail("failed-precondition", "A organização ainda não configurou o preço do passe. A compra não está disponível.");
   const orderId = `po_${digest([uid, requestId]).slice(0, 40)}`, environment = financeEnvironment(settings);
   return db.runTransaction(async tx => {
     const ref = db.collection(COMPETITION_PASS_ORDERS).doc(orderId), snap = await tx.get(ref);
     if (snap.exists) { if (snap.get("ownerId") !== uid) fail("permission-denied", "Pedido inválido."); return { success: true, orderId, replayed: true, environment: snap.get("environment"), status: snap.get("status") }; }
-    tx.create(ref, { ownerId: uid, quantity, unitCents: settings.passPriceCents, totalCents: settings.passPriceCents! * quantity, status: "pending", environment, provider: environment === "live" ? "provider" : "sandbox", createdAtMs: env.now, updatedAtMs: env.now });
+    tx.create(ref, { ownerId: uid, quantity, unitCents: price, totalCents: price! * quantity, status: "pending", environment, provider: environment === "live" ? "provider" : "sandbox", createdAtMs: env.now, updatedAtMs: env.now });
     return { success: true, orderId, replayed: false, environment, status: "pending" };
   });
 }
@@ -58,10 +60,12 @@ export async function creditPassOrder(db: DB, env: Env, orderId: string, evidenc
 
 /** Confirmação SIMULADA (ambiente de testes): só a organização, e só para pedido de teste. Em produção real quem confirma é o provedor. */
 export async function confirmSandboxPassOrder(db: DB, context: Context, input: unknown, env: Env) {
-  const uid = requireOrganization(context), orderId = id(obj(input).orderId, "Pedido");
+  const uid = uidOf(context), orderId = id(obj(input).orderId, "Pedido");
   const order = (await db.collection(COMPETITION_PASS_ORDERS).doc(orderId).get()).data();
   if (!order) fail("not-found", "O pedido não foi encontrado.");
   if (order!.environment !== "test") fail("failed-precondition", "Este pedido é de pagamento real: só o provedor confirma.");
+  // Ambiente de TESTES (dinheiro nenhum): quem fez o pedido conclui a compra simulada; a organização também pode. Pagamento real nunca passa por aqui.
+  if (order!.ownerId !== uid && !hasSeniorClaim(context)) fail("permission-denied", "Só quem fez o pedido (ou a organização) conclui a compra simulada.");
   const result = await creditPassOrder(db, env, orderId, { amountCents: Number(order!.totalCents), reference: `sandbox:${orderId}`, by: uid });
   return { success: true, credited: result.credited, replayed: result.replayed, environment: "test" };
 }

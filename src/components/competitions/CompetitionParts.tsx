@@ -41,7 +41,7 @@ export function Banner({ tone, children }: { tone?: "test" | "offline"; children
 export const TestEnvironmentBanner = () => <Banner tone="test"><b>Ambiente de testes.</b> Nenhum pagamento real é feito ou recebido: valores, passes e saques aqui são simulados até haver um provedor de pagamento aprovado.</Banner>;
 export const OfflineBanner = () => <Banner tone="offline">Sem conexão ou dados salvos no aparelho. O que aparece pode estar desatualizado e nenhuma ação é enviada até voltar a conexão.</Banner>;
 
-export function Person({ name, photoURL, uid, size }: { name: string; photoURL: string; uid: string; size?: "lg" }) {
+export function Person({ name, photoURL, uid, size }: { name: string; photoURL: string; uid: string; size?: "lg" | "xl" }) {
   return <StableImage src={photoURL} alt="" loading="lazy" decoding="async" wrapperClassName="cmp-avatar" className="object-cover" referrerPolicy="no-referrer"
     persistentAssetId={uid ? `competition-avatar:${uid}` : undefined} fallback={<span>{initialsOf(name)}</span>} {...({ "data-size": size } as object)} />;
 }
@@ -123,7 +123,7 @@ export function Conditions({ c }: { c: Competition }) {
   </dl>;
 }
 
-function useVehiclePhoto(userId: string, simulatorId: string, vehicleId: string, name: string, viewerId: string): string | null | undefined {
+export function useVehiclePhoto(userId: string, simulatorId: string, vehicleId: string, name: string, viewerId: string): string | null | undefined {
   const [photo, setPhoto] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     if (!userId || !simulatorId || !vehicleId) { setPhoto(null); return; }

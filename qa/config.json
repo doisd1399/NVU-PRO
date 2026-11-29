@@ -1108,7 +1108,7 @@
       "timeoutMs": 120000
     },
     "competitions-ui": {
-      "label": "Competições (navegador): telas reais de Desafios, Eventos, Histórico, detalhe, perfil competitivo e criação, com dados simulados",
+      "label": "Arena NVU (navegador): telas reais de Início, Calendário, Desafios, Perfil, histórico, garagem, sala, convite, evento e novo desafio nos temas escuro e claro, com dados simulados",
       "kind": "browser-controlled",
       "args": [
         "scripts/test-competitions-ui.mjs"

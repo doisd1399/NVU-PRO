@@ -4,11 +4,11 @@
  */
 import assert from "node:assert/strict";
 import {
-  LIMITS, MODALITY_SIZE, assertModalitySize, changedAspects, consumePass, financeEnvironment as serverEnv, foldName, judgeTrip, normalizeSettings as serverSettings, normalizeTerms, passIdsForOrder, preStartTransition,
+  LIMITS, MODALITY_SIZE, SANDBOX_PASS_PRICE_CENTS, effectivePassPrice as serverPrice, assertModalitySize, changedAspects, consumePass, financeEnvironment as serverEnv, foldName, judgeTrip, normalizeSettings as serverSettings, normalizeTerms, passIdsForOrder, preStartTransition,
   releasePass, reservePass, standingOf as serverStanding, termsFingerprint, vehicleAllowed, weekKeyBRT as serverWeek, type CompetitionLike, type Member,
 } from "../functions/src/competitionPolicy.ts";
 import {
-  competitionErrorMessage, normalizeSettings as clientSettings, sponsorLink, standingOf as clientStanding, viewerOf, weekKeyBRT as clientWeek, financeEnvironment as clientEnv, normalizeCompetition,
+  competitionErrorMessage, normalizeSettings as clientSettings, sponsorLink, standingOf as clientStanding, viewerOf, weekKeyBRT as clientWeek, financeEnvironment as clientEnv, normalizeCompetition, effectivePassPrice as clientPrice, SANDBOX_PASS_PRICE_CENTS as clientSandbox,
 } from "../src/lib/competitions.ts";
 import { competitionNotificationPath, directNotificationPath, notificationDestination } from "../src/lib/notificationNavigation.ts";
 
@@ -129,5 +129,13 @@ test("tela: quem vê qual botão (aceitar, presença, contestar, autorizar, canc
 test("erros: sem conexão a ação NÃO vale como enviada; mensagem do servidor é mostrada sem prefixos técnicos", () => {
   assert.equal(competitionErrorMessage({ message: "functions/failed-precondition: PASS_REQUIRED: Você precisa de um passe", code: "failed-precondition" }), "Você precisa de um passe");
   assert.equal(competitionErrorMessage({ code: "internal", message: "" }, "Falha"), "Falha");
+});
+test("preço do passe: o definido pela organização vale; sem ele só o ambiente de TESTES usa o preço simulado; pagamento real nunca assume valor (servidor == cliente)", () => {
+  const testMode = { passPriceCents: null, financeMode: "test" as const, providerConfigured: false }, live = { passPriceCents: null, financeMode: "live" as const, providerConfigured: true };
+  assert.equal(clientSandbox, SANDBOX_PASS_PRICE_CENTS); assert.equal(serverPrice(testMode), 1000); assert.deepEqual(clientPrice(testMode), { cents: 1000, simulated: true });
+  assert.equal(serverPrice({ ...testMode, passPriceCents: 2500 }), 2500); assert.deepEqual(clientPrice({ ...testMode, passPriceCents: 2500 }), { cents: 2500, simulated: true });
+  assert.equal(serverPrice(live), null); assert.deepEqual(clientPrice(live), { cents: null, simulated: false }); assert.equal(serverPrice({ ...live, passPriceCents: 1500 }), 1500);
+  assert.equal(serverPrice({ passPriceCents: null, financeMode: "live", providerConfigured: false }), 1000, "modo real sem provedor continua sendo ambiente de testes");
+  assert.deepEqual(clientPrice(null), { cents: 1000, simulated: true });
 });
 console.log(`\n${checks} verificações de regras de Competições passaram.`);

@@ -5,7 +5,7 @@
  * (2) gratuito patrocinado, com prêmio fixo JÁ financiado (não exige passe). Taxas dos participantes nunca viram prêmio.
  */
 import {
-  COMPETITIONS, COMPETITION_PASSES, COMPETITION_SETTINGS, SETTINGS_DOC, digest, isOfficialCapacity, normalizePrize, normalizeSettings, normalizeTerms, PRE_START,
+  COMPETITIONS, COMPETITION_PASSES, COMPETITION_SETTINGS, SETTINGS_DOC, digest, effectivePassPrice, isOfficialCapacity, normalizePrize, normalizeSettings, normalizeTerms, PRE_START,
   type Member, type Settings,
 } from "./competitionPolicy";
 import { advanceCompetition, cancelCompetition, settle } from "./competitionsCore";
@@ -68,8 +68,8 @@ export async function publishOfficialEvent(db: DB, context: Context, input: unkn
     if (c.event.mode === "sponsored") {
       const prize = c.event.prize;
       if (!prize || prize.funded !== true || !text(prize.fundingRef)) fail("failed-precondition", "Evento patrocinado só pode ser publicado com o prêmio já financiado (informe a referência do financiamento).");
-    } else if (settings.passPriceCents == null) fail("failed-precondition", "Configure o preço do passe antes de publicar um evento com taxa pelo serviço de organização.");
-    tx.update(ref, { status: "invited", publishedAtMs: env.now, updatedAtMs: env.now, event: { ...c.event, feeCents: c.event.mode === "fee" ? settings.passPriceCents : null } });
+    } else if (effectivePassPrice(settings) == null) fail("failed-precondition", "Configure o preço do passe antes de publicar um evento com taxa pelo serviço de organização.");
+    tx.update(ref, { status: "invited", publishedAtMs: env.now, updatedAtMs: env.now, event: { ...c.event, feeCents: c.event.mode === "fee" ? effectivePassPrice(settings) : null } });
     return { success: true, replayed: false };
   });
 }

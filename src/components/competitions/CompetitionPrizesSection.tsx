@@ -3,8 +3,8 @@ import { toast } from "sonner";
 import { useSessionStore } from "../../context/AppContext";
 import { competitionService } from "../../services/competitionService";
 import { MIN_PAYOUT_CENTS, competitionErrorMessage, financeEnvironment, formatMoneyCents, walletTotals, weekKeyBRT, type Settings, type WalletEntry } from "../../lib/competitions";
-import { Section } from "../partnerships/shared";
-import { TestEnvironmentBanner, WalletSummary, isOnlineNow, useOnline, walletStateText } from "./CompetitionParts";
+import { ArenaButton, Note, Section, Tile, Tiles } from "./ArenaParts";
+import { TestEnvironmentBanner, isOnlineNow, useOnline, walletStateText } from "./CompetitionParts";
 import "./Competitions.css";
 
 /**
@@ -31,9 +31,9 @@ export function CompetitionPrizesSection() {
   };
   return <Section title="Prêmios de competições">
     {environment === "test" ? <TestEnvironmentBanner /> : null}
-    <WalletSummary entries={entries} />
-    <p className="cmp-note">Prêmios em dinheiro existem apenas em eventos gratuitos patrocinados aprovados. Uma solicitação de pagamento por semana (segunda a domingo, horário de Brasília), a partir de {formatMoneyCents(MIN_PAYOUT_CENTS)}, na sua chave Pix cadastrada.</p>
-    <button type="button" className="b2p-btn" data-v="primary" data-block="1" disabled={busy || !online || totals.availableCents < MIN_PAYOUT_CENTS} onClick={() => void request()}>{totals.availableCents < MIN_PAYOUT_CENTS ? "Saldo disponível abaixo do mínimo" : `Solicitar pagamento da semana de ${week}`}</button>
-    {entries.length ? <div>{entries.map(entry => <div className="cmp-search-hit" key={entry.id}><div /><div className="cmp-person-id"><strong>{formatMoneyCents(entry.amountCents)}</strong><small>{walletStateText(entry.state)}</small></div><span /></div>)}</div> : <p className="cmp-note">Nenhum prêmio ainda.</p>}
+    <Tiles><Tile value={formatMoneyCents(totals.pendingCents)} label="Pendente (aguarda homologação)" /><Tile value={formatMoneyCents(totals.availableCents)} label="Disponível" /><Tile value={formatMoneyCents(totals.inPaymentCents)} label="Em pagamento" /><Tile value={formatMoneyCents(totals.paidCents)} label="Pago" /></Tiles>
+    <Note>Prêmios em dinheiro existem apenas em eventos gratuitos patrocinados aprovados. Uma solicitação de pagamento por semana (segunda a domingo, horário de Brasília), a partir de {formatMoneyCents(MIN_PAYOUT_CENTS)}, na sua chave Pix cadastrada.</Note>
+    <ArenaButton variant="solid" icon="none" disabled={busy || !online || totals.availableCents < MIN_PAYOUT_CENTS} onClick={() => void request()}>{totals.availableCents < MIN_PAYOUT_CENTS ? `Saldo disponível abaixo do mínimo` : `Solicitar pagamento da semana de ${week}`}</ArenaButton>
+    {entries.length ? <div className="arena-rows">{entries.map(entry => <div className="arena-row" key={entry.id}><span>{walletStateText(entry.state)}</span><span>{formatMoneyCents(entry.amountCents)}</span></div>)}</div> : <Note>Nenhum prêmio ainda.</Note>}
   </Section>;
 }

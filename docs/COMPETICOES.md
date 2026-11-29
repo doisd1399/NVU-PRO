@@ -1,6 +1,21 @@
-# Competições (Android 1.0.635 · Web 2.3.292)
+# Arena NVU — competições (Android 1.0.636 · Web 2.3.293)
 
 Módulo de desafios e eventos oficiais. Segue a arquitetura existente: **toda escrita passa por callables** (como Parcerias e Recompensas), o app só lê o Firestore (regras só de leitura), avisos usam `notifications`, o dinheiro usa a carteira/Pix já existentes (`rewardPayees`).
+
+## Visual "Linha de largada" (Arena NVU)
+A área passou a se chamar **Arena NVU** (a rota continua `/competicoes`; links e avisos antigos seguem valendo). O visual segue a apresentação "Arena NVU — Linha de largada": branco quente e grafite, ação em preto (claro) ou branco (escuro), **fotografia como contexto** e tipografia Urbanist (arquivo local em `src/assets/fonts`, licença OFL). Acompanha o tema claro/escuro do app; enquanto a Arena está aberta, o fundo e o texto da página usam a paleta dela (`useArenaTheme`, restaurada ao sair).
+- **Navegação**: Início · Calendário · Desafios · Perfil. O histórico abre pelo Perfil ("Abrir histórico").
+- **Início ("Sua Arena")**: próxima largada (ao vivo primeiro, depois a mais próxima; sem nada marcado, a próxima prova aberta), números (em andamento / concluídas homologadas), convites esperando resposta e passes.
+- **Calendário**: eventos oficiais por mês (Próximas · Em andamento · Concluídas), com a capa da prova. **Desafios**: Convites · Ativos · Agendados, "Criar desafio" e busca de adversário. **Perfil**: foto, números homologados, garagem (galeria, lista e ficha do veículo).
+- **Novo desafio**: "Escolha o adversário" + "Sua proposta" (meta, início e duração em atalhos, regulamento) e, depois, "Confirme o convite" (revisão, passe reservado, leitura das condições).
+- **Sala da competição**: capa, situação, percurso (viagens válidas até a meta), participantes, classificação, contestação e ações. Evento: "Inscrever-se" abre "Confirme sua vaga".
+- **Fotos**: capas de prova (`src/assets/arena/*.jpg`) vêm da apresentação; cada prova usa sempre a mesma (`sceneFor`, escolhida pelo identificador). A tela já lê `event.cover` (`serra`, `patio`, `terminal`, `hero`) se o servidor passar a gravar esse campo; o editor de evento ainda não oferece essa escolha. Retratos de pessoas e veículos reais vêm do perfil/garagem de cada um.
+- Nada do que a apresentação traz como regra nova (checkpoints, tempo, pontos, posição) foi inventado: a Arena continua contando **viagens válidas** e só mostra números homologados.
+
+## Pagamento do passe (ambiente de testes)
+- Sem preço definido pela organização, o **ambiente de testes** usa um preço simulado (R$ 10,00, `SANDBOX_PASS_PRICE_CENTS`); pagamento real nunca assume valor.
+- Em testes, **quem fez o pedido conclui a compra simulada** em um toque (a organização também pode); pedido de pagamento real só o provedor confirma.
+- A organização é reconhecida pela marca `senior` do login (a mesma do servidor e das regras), não só pelo perfil: o botão **Configurar** (preço do passe, contato de patrocínio, modo financeiro) aparece para ela no Início.
 
 ## Escopo (e o que ficou de fora)
 Desafios: motorista × motorista (2), dupla × dupla (4), 2 a 4 empresas (um motorista representante por empresa). Eventos oficiais de 5 ou 10 participantes, com taxa pelo serviço de organização **ou** gratuitos patrocinados. Critério: maior número de viagens válidas no período; empate fica como empate. **Sem** XP, moedas, medalhas, temporadas, outras modalidades, apostas, depósitos entre adversários ou prêmio formado por perdas.

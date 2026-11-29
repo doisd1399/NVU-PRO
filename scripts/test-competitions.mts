@@ -374,10 +374,12 @@ await test("só a organização global cria, edita e publica eventos (admin de e
   await raises(saveOfficialEvent(w.db as never, ctx("org", true), eventInput({ mode: "sponsored", prize: undefined }), envAt(NOW)), /valor do prêmio/);
   const saved = await saveOfficialEvent(w.db as never, ctx("org", true), eventInput({ capacity: 10 }), envAt(NOW)); assert.equal(comp(w, saved.eventId).status, "draft"); assert.equal(comp(w, saved.eventId).event.prize, null, "evento com taxa nunca tem prêmio em dinheiro");
   await raises(publishOfficialEvent(w.db as never, ctx("mA"), { eventId: saved.eventId }, envAt(NOW)), /Só a organização/);
-  await raises(publishOfficialEvent(w.db as never, ctx("org", true), { eventId: saved.eventId }, envAt(NOW)), /preço do passe/);
-  await saveCompetitionSettings(w.db as never, ctx("org", true), { passPriceCents: 1500 }, envAt(NOW));
+  // em ambiente de TESTES, sem preço definido, o evento com taxa usa o preço simulado (nenhum dinheiro real)
   assert.equal((await publishOfficialEvent(w.db as never, ctx("org", true), { eventId: saved.eventId }, envAt(NOW))).replayed, false);
-  assert.equal(comp(w, saved.eventId).status, "invited"); assert.equal(comp(w, saved.eventId).event.feeCents, 1500);
+  assert.equal(comp(w, saved.eventId).status, "invited"); assert.equal(comp(w, saved.eventId).event.feeCents, 1000, "preço de teste simulado");
+  await saveCompetitionSettings(w.db as never, ctx("org", true), { passPriceCents: 1500 }, envAt(NOW));
+  const second = await saveOfficialEvent(w.db as never, ctx("org", true), eventInput({ capacity: 5, requestId: "ev-2" }), envAt(NOW)); await publishOfficialEvent(w.db as never, ctx("org", true), { eventId: second.eventId }, envAt(NOW));
+  assert.equal(comp(w, second.eventId).event.feeCents, 1500, "o preço definido pela organização vale");
   await raises(saveCompetitionSettings(w.db as never, ctx("mA"), { passPriceCents: 1 }, envAt(NOW)), /Só a organização/);
 });
 await test("evento patrocinado: só publica com prêmio financiado; inscrição NÃO exige passe; com taxa reserva um passe por participante", async () => {
@@ -424,18 +426,18 @@ await test("dinheiro: prêmio só em evento patrocinado financiado; taxa e desaf
 });
 
 // ───────────────────────── 8. Passes: compra, crédito, reembolso ─────────────────────────
-await test("compra: sem preço configurado não há pedido; crédito só após confirmação; confirmar duas vezes não duplica passes", async () => {
+await test("compra: preço de teste enquanto a organização não define; crédito só após confirmação (do comprador, no teste); confirmar duas vezes não duplica passes", async () => {
   const w = world();
-  await raises(createPassOrder(w.db as never, ctx("u3"), { requestId: "o1", quantity: 2 }, envAt(NOW)), /não configurou o preço/);
+  const sandbox = await createPassOrder(w.db as never, ctx("u3"), { requestId: "o0", quantity: 1 }, envAt(NOW)); assert.equal(sandbox.environment, "test"); assert.deepEqual([(w.db.read(`competition_pass_orders/${sandbox.orderId}`) as any).unitCents, (w.db.read(`competition_pass_orders/${sandbox.orderId}`) as any).totalCents], [1000, 1000], "preço de teste simulado");
   await saveCompetitionSettings(w.db as never, ctx("org", true), { passPriceCents: 2500 }, envAt(NOW));
   await raises(createPassOrder(w.db as never, ctx("u3"), { requestId: "o1", quantity: 11 }, envAt(NOW)), /1 a 10/);
   const order = await createPassOrder(w.db as never, ctx("u3"), { requestId: "o1", quantity: 2 }, envAt(NOW)); assert.equal(order.environment, "test");
   const stored = w.db.read(`competition_pass_orders/${order.orderId}`) as any; assert.deepEqual([stored.totalCents, stored.status], [5000, "pending"]);
   assert.equal(w.db.collection("competition_passes").where("ownerId", "==", "u3").run().size, 0, "pedido pendente não credita passe");
   assert.equal((await createPassOrder(w.db as never, ctx("u3"), { requestId: "o1", quantity: 2 }, envAt(NOW))).replayed, true);
-  await raises(confirmSandboxPassOrder(w.db as never, ctx("u3"), { orderId: order.orderId }, envAt(NOW)), /Só a organização/);
+  await raises(confirmSandboxPassOrder(w.db as never, ctx("u2"), { orderId: order.orderId }, envAt(NOW)), /Só quem fez o pedido/);
   await raises(creditPassOrder(w.db as never, envAt(NOW), order.orderId, { amountCents: 4999, reference: "x", by: "t" }), /não confere/);
-  const paid = await confirmSandboxPassOrder(w.db as never, ctx("org", true), { orderId: order.orderId }, envAt(NOW + 1)); assert.equal(paid.credited, 2);
+  const paid = await confirmSandboxPassOrder(w.db as never, ctx("u3"), { orderId: order.orderId }, envAt(NOW + 1)); assert.equal(paid.credited, 2, "o comprador conclui a compra simulada");
   assert.equal((await confirmSandboxPassOrder(w.db as never, ctx("org", true), { orderId: order.orderId }, envAt(NOW + 2))).replayed, true);
   assert.equal(w.db.collection("competition_passes").where("ownerId", "==", "u3").run().size, 2, "dois passes, não quatro");
   assert.equal((w.db.read(`competition_passes/${order.orderId}_1`) as any).state, "available");

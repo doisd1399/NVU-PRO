@@ -1,65 +1,91 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { HandCoins, Plus, Search, Settings2, Ticket } from "lucide-react";
+import { ChevronDown, Settings2, Ticket } from "lucide-react";
 import type { DocumentSnapshot } from "firebase/firestore";
 import { useOperationalStore, useSessionStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
-import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
-import { searchDirectory, type DirectoryResult } from "../../services/chatDirectoryService";
-import { competitionService, type HistoryFilters } from "../../services/competitionService";
+import { competitionService, type CompetitiveProfile, type HistoryFilters } from "../../services/competitionService";
+import { MODALITY_LABEL, OUTCOME_LABEL, competitionErrorMessage, competitionPath, passCounts, sponsorLink, type Competition, type Modality, type Outcome } from "../../lib/competitions";
+import { OfflineBanner, useOnline, useSimulatorLabel } from "../../components/competitions/CompetitionParts";
 import {
-  MODALITY_LABEL, OUTCOME_LABEL, competitionErrorMessage, competitionPath, sponsorLink,
-  type Competition, type Modality, type Outcome,
-} from "../../lib/competitions";
-import { LogoContext, PageHeader, Section, Tabs } from "../../components/partnerships/shared";
-import { CompetitionRow, OfflineBanner, PassSummary, Person, isOnlineNow, useOnline } from "../../components/competitions/CompetitionParts";
+  ARENA_NAME, ArenaButton, ArenaShell, CalendarItem, ChallengeCard, Chips, Cover, Empty, MonthGroups, Note, RadarSearch, Section, State, Tile, Tiles, clockOf, hourText, sceneFor, timeSpan, useNow, whenText,
+  type ArenaTab,
+} from "../../components/competitions/ArenaParts";
+import { ProfileScreen } from "../../components/competitions/ProfileScreen";
 import { BuyPassesSheet, EventEditorSheet, SettingsSheet } from "../../components/competitions/CompetitionSheets";
 import { CompetitionPrizesSection } from "../../components/competitions/CompetitionPrizesSection";
 import { useCompetitionsData } from "./useCompetitionsData";
+import { looksLikeOrganization, useOrganization } from "./useOrganization";
 import "../../components/VoiceAssistantSettings.css";
-import "../../components/competitions/Competitions.css";
 
-type Tab = "desafios" | "eventos" | "historico";
+export { looksLikeOrganization };
+type View = ArenaTab | "historico";
+type CalendarFilter = "proximas" | "andamento" | "concluidas";
+type ChallengeFilter = "convites" | "ativos" | "agendados";
+type HistoryKind = "todas" | "eventos" | "desafios";
 const PERIODS = [["", "Todo o período"], ["30", "Últimos 30 dias"], ["90", "Últimos 90 dias"]] as const;
 
-/** A pessoa tem marca de Sênior no perfil? Só mostra o painel da organização; quem decide é sempre o servidor. */
-export const looksLikeOrganization = (user: { role?: string; roles?: string[] } | null | undefined): boolean => Boolean(user && (user.role === "senior" || (Array.isArray(user.roles) && user.roles.includes("senior"))));
+/** Situação do evento em uma frase curta, como no calendário: "inscrições abertas", "vagas completas", "em andamento"… */
+function eventState(c: Competition, joined: boolean): string {
+  const full = Boolean(c.event && c.participantIds.length >= c.event.capacity);
+  if (c.status === "invited") return joined ? "você está dentro" : full ? "vagas completas" : "inscrições abertas";
+  if (c.status === "confirmed") return "confirmado";
+  if (c.status === "live") return "em andamento";
+  if (c.status === "preliminary" || c.status === "review") return "resultado em conferência";
+  if (c.status === "draft") return "rascunho";
+  return c.status === "completed" ? "concluído" : "encerrado";
+}
 
-/** Competições: Desafios, Eventos e Histórico, no padrão visual da Central de gestão. */
+/** Arena NVU: Início, Calendário (eventos), Desafios e Perfil, com o histórico dentro do perfil. */
 export default function CompetitionsPage() {
   const navigate = useNavigate();
   const { currentUser, activeRole } = useSessionStore();
-  const { activeCompanyId, companies, allCompanies } = useCompanyStore();
+  const { activeCompanyId } = useCompanyStore();
   const { simulators } = useOperationalStore();
-  const uid = String(currentUser?.id || ""), role: "admin" | "driver" = activeRole === "admin" ? "admin" : "driver", organization = looksLikeOrganization(currentUser as never);
-  const company = companies.find(item => item.id === activeCompanyId) || allCompanies.find(item => item.id === activeCompanyId);
+  const label = useSimulatorLabel();
+  const uid = String(currentUser?.id || ""), role: "admin" | "driver" = activeRole === "admin" ? "admin" : "driver", organization = useOrganization();
   const data = useCompetitionsData(uid, organization);
-  const [tab, setTab] = useState<Tab>("desafios");
-  const [sheet, setSheet] = useState<"" | "passes" | "settings" | "event">("");
-  const [editing, setEditing] = useState<Competition | undefined>();
-  const online = useOnline();
-  const settings = data.settings;
+  const [view, setView] = useState<View>("inicio"), [sheet, setSheet] = useState<"" | "passes" | "settings" | "event">(""), [editing, setEditing] = useState<Competition | undefined>();
+  const online = useOnline(), now = useNow();
+  const settings = data.settings, passes = passCounts(data.passes);
   const open = (c: Competition) => navigate(competitionPath(role, c.id));
+  const nav = { value: (view === "historico" ? "perfil" : view) as ArenaTab, onChange: (tab: ArenaTab) => setView(tab) };
 
-  // ───── Desafios ─────
+  // ───── números do piloto (homologados, pelo perfil competitivo) ─────
+  const [stats, setStats] = useState<CompetitiveProfile["stats"]>(null), [statsReady, setStatsReady] = useState(false);
+  useEffect(() => {
+    if (!uid) return;
+    let alive = true;
+    competitionService.profile("driver", uid).then(row => { if (alive) { setStats(row?.stats ?? null); setStatsReady(true); } }, () => { if (alive) setStatsReady(true); });
+    return () => { alive = false; };
+  }, [uid]);
+
+  // ───── agrupamentos ─────
   const challenges = useMemo(() => data.mine.filter(c => c.kind === "challenge"), [data.mine]);
   const needsMe = challenges.filter(c => (c.members[uid]?.response === "pending" && c.status === "invited") || Boolean(c.proposal && !c.proposal.acceptances[uid] && (c.members[uid] || c.invitedIds.includes(uid))));
-  const live = challenges.filter(c => c.status === "live"), waiting = challenges.filter(c => ["invited", "confirmed"].includes(c.status) && !needsMe.includes(c)), results = challenges.filter(c => ["preliminary", "review"].includes(c.status));
-  const [term, setTerm] = useState(""), [hits, setHits] = useState<DirectoryResult | null>(null), [searching, setSearching] = useState(false);
-  useEffect(() => {
-    if (term.trim().length < 2) { setHits(null); return; }
-    let alive = true; setSearching(true);
-    const timer = window.setTimeout(() => { searchDirectory(term, uid).then(result => { if (alive) setHits(result); }, () => { if (alive) setHits({ people: [], companies: [] }); }).finally(() => { if (alive) setSearching(false); }); }, 350);
-    return () => { alive = false; window.clearTimeout(timer); };
-  }, [term, uid]);
-  const profile = (kind: "driver" | "company", id: string) => navigate(`/${role}/competicoes/perfil/${kind}/${encodeURIComponent(id)}`);
-  const challenge = (target: { kind: "driver" | "company"; id: string; name: string; photoURL: string }) => navigate(`/${role}/competicoes/novo`, { state: { opponent: target } });
-
-  // ───── Eventos ─────
+  const live = data.mine.filter(c => c.status === "live");
+  const waiting = challenges.filter(c => ["invited", "confirmed"].includes(c.status) && !needsMe.includes(c)), conference = challenges.filter(c => ["preliminary", "review"].includes(c.status));
+  const eventRows = useMemo(() => [...data.events].sort((a, b) => a.terms.startsAtMs - b.terms.startsAtMs), [data.events]);
   const sponsorHref = sponsorLink(settings?.sponsorContact ?? null);
-  const eventRows = useMemo(() => [...data.events].sort((a, b) => b.terms.startsAtMs - a.terms.startsAtMs), [data.events]);
+  const needsSetup = organization && settings != null && (settings.passPriceCents == null || !settings.sponsorContact);
 
-  // ───── Histórico (paginado) ─────
+  // ───── próxima largada ─────
+  const next = useMemo(() => data.mine.filter(c => c.status === "live" || ((c.status === "invited" || c.status === "confirmed") && c.members[uid] && c.members[uid].response !== "declined" && c.terms.endsAtMs > now))
+    .sort((a, b) => Number(b.status === "live") - Number(a.status === "live") || a.terms.startsAtMs - b.terms.startsAtMs)[0], [data.mine, uid, now]);
+  const openEvent = !next ? eventRows.find(e => e.status === "invited" && e.terms.startsAtMs > now && !e.members[uid]) : undefined;
+
+  // ───── filtros ─────
+  const [calendar, setCalendar] = useState<CalendarFilter>("proximas"), [challengeFilter, setChallengeFilter] = useState<ChallengeFilter | "">("");
+  const activeChallengeFilter: ChallengeFilter = challengeFilter || (needsMe.length ? "convites" : "ativos");
+  const calendarRows = useMemo(() => {
+    const keep = (c: Competition) => calendar === "proximas" ? ["invited", "confirmed"].includes(c.status) : calendar === "andamento" ? ["live", "preliminary", "review"].includes(c.status) : c.status === "completed";
+    const rows = eventRows.filter(keep);
+    return calendar === "concluidas" ? [...rows].reverse() : rows;
+  }, [eventRows, calendar]);
+  const challengeRows = activeChallengeFilter === "convites" ? needsMe : activeChallengeFilter === "agendados" ? waiting : [...live.filter(c => c.kind === "challenge"), ...conference];
+
+  // ───── histórico (paginado) ─────
+  const [hkind, setHkind] = useState<HistoryKind>("todas"), [more, setMore] = useState(false);
   const [filters, setFilters] = useState<{ modality: Modality | ""; simulatorId: string; period: "" | "30" | "90"; outcome: Outcome | "" }>({ modality: "", simulatorId: "", period: "", outcome: "" });
   const [history, setHistory] = useState<{ rows: Competition[]; cursor: DocumentSnapshot | null; done: boolean; loading: boolean; error: string }>({ rows: [], cursor: null, done: false, loading: false, error: "" });
   const queryFilters = useMemo<HistoryFilters>(() => ({ modality: filters.modality, simulatorId: filters.simulatorId, ...(filters.period ? { fromMs: Date.now() - Number(filters.period) * 86_400_000 } : {}) }), [filters.modality, filters.simulatorId, filters.period]);
@@ -71,78 +97,100 @@ export default function CompetitionsPage() {
       setHistory(state => ({ rows: reset ? page.rows : [...state.rows, ...page.rows], cursor: page.cursor, done: page.done, loading: false, error: "" }));
     } catch (error) { setHistory(state => ({ ...state, loading: false, error: competitionErrorMessage(error, "Não foi possível carregar o histórico.") })); }
   };
-  useEffect(() => { if (tab === "historico") void loadHistory(true); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [tab, uid, queryFilters]);
-  const historyRows = history.rows.filter(c => !filters.outcome || c.resultByUid[uid] === filters.outcome);
+  useEffect(() => { if (view === "historico") void loadHistory(true); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [view, uid, queryFilters]);
+  const historyRows = history.rows.filter(c => (hkind === "todas" || (hkind === "eventos" ? c.kind === "event" : c.kind === "challenge")) && (!filters.outcome || c.resultByUid[uid] === filters.outcome));
   const simulatorOptions = (simulators as { id?: string; name?: string }[]).filter(s => s.id);
 
-  const logoById = useMemo(() => new Map(allCompanies.map(item => [item.id, String(item.logoUrl || item.logoURL || item.companyLogoURL || "")])), [allCompanies]);
-  const logoValue = useMemo(() => ({ logo: (id: string) => logoById.get(id) || "", viewerId: uid, driverPhoto: () => "" }), [logoById, uid]);
-  const companyName = String(company?.companyName || company?.fleetName || "");
-  const simulatorLabel = company ? resolveSimulatorDisplayLabel(company, simulators as never[], allCompanies) : "";
-
-  return <LogoContext.Provider value={logoValue}><div className="nvu-central-page nvu-b2p"><div className="nvu-central-stack cmp-stack">
-    <PageHeader title="Competições" description="Desafios, eventos e seu histórico." companyName={companyName} simulator={simulatorLabel} />
-    {!online || data.fromCache ? <OfflineBanner /> : null}
-    {data.error ? <p className="b2p-alert" role="alert">Não foi possível atualizar as competições agora.</p> : null}
-    <Tabs<Tab> label="Competições" value={tab} onChange={setTab} items={[{ id: "desafios", label: "Desafios", count: needsMe.length, warn: true }, { id: "eventos", label: "Eventos" }, { id: "historico", label: "Histórico" }]} />
-
-    {tab === "desafios" ? <>
-      <Section title="Seus passes" action={<button type="button" className="b2p-btn" data-v="ghost" data-size="sm" onClick={() => setSheet("passes")}><Ticket size={15} aria-hidden="true" />Passes</button>}>
-        <PassSummary passes={data.passes} />
-        <div className="cmp-actions" style={{ marginTop: 10 }}><button type="button" className="b2p-btn" data-v="primary" onClick={() => navigate(`/${role}/competicoes/novo`)}><Plus size={16} aria-hidden="true" />Novo desafio</button></div>
-      </Section>
-      {needsMe.length ? <Section title="Aguardando sua resposta" count={needsMe.length}><div className="cmp-list">{needsMe.map(c => <CompetitionRow key={c.id} c={c} uid={uid} onOpen={() => open(c)} />)}</div></Section> : null}
-      {live.length ? <Section title="Em andamento" count={live.length}><div className="cmp-list">{live.map(c => <CompetitionRow key={c.id} c={c} uid={uid} onOpen={() => open(c)} />)}</div></Section> : null}
-      {waiting.length ? <Section title="Agendados e aguardando aceites" count={waiting.length}><div className="cmp-list">{waiting.map(c => <CompetitionRow key={c.id} c={c} uid={uid} onOpen={() => open(c)} />)}</div></Section> : null}
-      {results.length ? <Section title="Resultado em conferência" count={results.length}><div className="cmp-list">{results.map(c => <CompetitionRow key={c.id} c={c} uid={uid} onOpen={() => open(c)} />)}</div></Section> : null}
-      {!challenges.length ? <p className="cmp-empty">{data.ready ? "Você ainda não tem desafios. Consulte o perfil de um motorista ou empresa e toque em Desafiar." : "Carregando…"}</p> : null}
-      <Section title="Consultar perfil competitivo">
-        <label className="cmp-field"><span>Nome do motorista ou da empresa</span>
-          <div style={{ position: "relative" }}><Search size={16} aria-hidden="true" style={{ position: "absolute", left: 12, top: 13, opacity: .6 }} /><input className="cmp-input" style={{ paddingLeft: 34 }} value={term} onChange={event => setTerm(event.target.value)} placeholder="Digite ao menos 2 letras" /></div></label>
-        {searching ? <p className="cmp-note">Buscando…</p> : null}
-        {hits && !hits.people.length && !hits.companies.length && !searching ? <p className="cmp-note">Ninguém encontrado com esse nome.</p> : null}
-        {hits ? <div>{[...hits.people, ...hits.companies].slice(0, 12).map(t => <div className="cmp-search-hit" key={`${t.kind}-${t.id}`}>
-          <Person name={t.name} photoURL={t.photoURL} uid={t.id} /><div className="cmp-person-id"><strong>{t.name}</strong><small>{t.subtitle || (t.kind === "driver" ? "Motorista" : "Empresa")}</small></div>
-          <div className="cmp-actions"><button type="button" className="b2p-btn" data-v="ghost" data-size="sm" onClick={() => profile(t.kind, t.id)}>Perfil</button><button type="button" className="b2p-btn" data-v="primary" data-size="sm" onClick={() => challenge({ kind: t.kind, id: t.id, name: t.name, photoURL: t.photoURL })}>Desafiar</button></div></div>)}</div> : null}
-        <div className="cmp-actions"><button type="button" className="b2p-btn" data-v="text" onClick={() => profile("driver", uid)}>Ver meu perfil competitivo</button>{role === "admin" && activeCompanyId ? <button type="button" className="b2p-btn" data-v="text" onClick={() => profile("company", activeCompanyId)}>Ver o da empresa</button> : null}</div>
-      </Section>
-    </> : null}
-
-    {tab === "eventos" ? <>
-      <Section title="Eventos oficiais">
-        <p className="cmp-note">Eventos da NVU para 5 ou 10 participantes. Vence quem tiver mais viagens válidas no período. {eventRows.some(e => e.event?.mode === "sponsored") ? "Eventos patrocinados são gratuitos e têm prêmio fixo já financiado." : ""}</p>
-        {eventRows.length ? <div className="cmp-list">{eventRows.map(c => <CompetitionRow key={c.id} c={c} uid={uid} onOpen={() => open(c)} />)}</div> : <p className="cmp-empty">{data.ready ? "Nenhum evento publicado no momento." : "Carregando…"}</p>}
-      </Section>
-      {organization ? <Section title="Organização" action={<button type="button" className="b2p-btn" data-v="ghost" data-size="sm" onClick={() => setSheet("settings")}><Settings2 size={15} aria-hidden="true" />Configurar</button>}>
-        <div className="cmp-actions"><button type="button" className="b2p-btn" data-v="primary" onClick={() => { setEditing(undefined); setSheet("event"); }}><Plus size={16} aria-hidden="true" />Novo evento</button></div>
-        {data.drafts.length ? <div className="cmp-list" style={{ marginTop: 10 }}>{data.drafts.map(c => <CompetitionRow key={c.id} c={c} uid={uid} onOpen={() => { setEditing(c); setSheet("event"); }} />)}</div> : null}
-        <p className="cmp-note">Só a organização global da NVU cria, edita e publica eventos. Ser administrador de uma empresa não concede essa permissão.</p>
-      </Section> : null}
-      <Section title="Patrocínio">
-        <p className="cmp-note">Quer patrocinar um evento? A negociação é feita diretamente com a organização da NVU; o patrocinador não publica eventos.</p>
-        {sponsorHref ? <a className="b2p-btn" data-v="primary" data-block="1" href={sponsorHref} target="_blank" rel="noopener noreferrer"><HandCoins size={16} aria-hidden="true" />Quero patrocinar</a>
-          : <><button type="button" className="b2p-btn" data-v="primary" data-block="1" disabled><HandCoins size={16} aria-hidden="true" />Quero patrocinar</button><p className="cmp-note" data-tone="warn">O contato oficial de patrocínio ainda não foi configurado pela organização.</p></>}
-      </Section>
-    </> : null}
-
-    {tab === "historico" ? <>
-      <CompetitionPrizesSection />
-      <Section title="Competições concluídas">
-        <div className="cmp-filters">
-          <label className="cmp-field"><span>Modalidade</span><select className="cmp-select" value={filters.modality} onChange={e => setFilters(f => ({ ...f, modality: e.target.value as Modality | "" }))}><option value="">Todas</option>{(Object.keys(MODALITY_LABEL) as Modality[]).map(m => <option key={m} value={m}>{MODALITY_LABEL[m]}</option>)}</select></label>
-          <label className="cmp-field"><span>Simulador</span><select className="cmp-select" value={filters.simulatorId} onChange={e => setFilters(f => ({ ...f, simulatorId: e.target.value }))}><option value="">Todos</option>{simulatorOptions.map(s => <option key={String(s.id)} value={String(s.id)}>{String(s.name || s.id)}</option>)}</select></label>
-          <label className="cmp-field"><span>Período</span><select className="cmp-select" value={filters.period} onChange={e => setFilters(f => ({ ...f, period: e.target.value as typeof f.period }))}>{PERIODS.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select></label>
-          <label className="cmp-field"><span>Resultado</span><select className="cmp-select" value={filters.outcome} onChange={e => setFilters(f => ({ ...f, outcome: e.target.value as Outcome | "" }))}><option value="">Todos</option>{(Object.keys(OUTCOME_LABEL) as Outcome[]).map(o => <option key={o} value={o}>{OUTCOME_LABEL[o]}</option>)}</select></label>
-        </div>
-        {history.error ? <p className="cmp-note" data-tone="bad" role="alert">{history.error}</p> : null}
-        {historyRows.length ? <div className="cmp-list">{historyRows.map(c => <CompetitionRow key={c.id} c={c} uid={uid} onOpen={() => open(c)} />)}</div> : <p className="cmp-empty">{history.loading ? "Carregando…" : "Nenhuma competição encontrada com esses filtros."}</p>}
-        {!history.done && history.rows.length ? <button type="button" className="b2p-btn" data-v="ghost" data-block="1" disabled={history.loading} onClick={() => void loadHistory(false)}>{history.loading ? "Carregando…" : "Carregar mais"}</button> : null}
-        <p className="cmp-note">Só resultados homologados entram nas estatísticas do perfil.</p>
-      </Section>
-    </> : null}
-
+  const sheets = <>
     {sheet === "passes" ? <BuyPassesSheet settings={settings} isOrganization={organization} passes={data.passes} onClose={() => setSheet("")} /> : null}
     {sheet === "settings" ? <SettingsSheet settings={settings} onClose={() => setSheet("")} /> : null}
     {sheet === "event" ? <EventEditorSheet event={editing} onClose={() => setSheet("")} /> : null}
-  </div></div></LogoContext.Provider>;
+  </>;
+  const banners = <>{!online ? <OfflineBanner /> : null}{data.error ? <p className="arena-banner" role="alert">Não foi possível atualizar a Arena agora.</p> : null}</>;
+  const passBar = <div className="arena-passbar" aria-label="Seus passes de organização"><Ticket size={20} aria-hidden="true" />
+    <span className="arena-passbar-t"><b>{passes.available} {passes.available === 1 ? "passe disponível" : "passes disponíveis"}</b><small>{passes.reserved ? `${passes.reserved} reservado${passes.reserved === 1 ? "" : "s"} · ` : ""}O passe é usado só quando o desafio começa.</small></span>
+    <ArenaButton size="sm" variant="outline" icon="none" onClick={() => setSheet("passes")}>{passes.available ? "Passes" : "Obter passe"}</ArenaButton></div>;
+  const orgBar = organization ? <div className="arena-passbar"><Settings2 size={20} aria-hidden="true" /><span className="arena-passbar-t"><b>Organização</b><small>{needsSetup ? "Defina o preço do passe e o contato de patrocínio." : "Preço do passe, patrocínio e eventos."}</small></span>
+    <ArenaButton size="sm" variant={needsSetup ? "solid" : "outline"} icon="none" onClick={() => setSheet("settings")}>Configurar</ArenaButton></div> : null;
+
+  // ───────────────────────── Perfil ─────────────────────────
+  if (view === "perfil") return <><ProfileScreen kind="driver" id={uid} nav={nav} onHistory={() => setView("historico")} extra={<>{passBar}{orgBar}</>} />{sheets}</>;
+
+  // ───────────────────────── Histórico ─────────────────────────
+  if (view === "historico") return <ArenaShell title="Suas competições" subtitle="Resultados, prêmios e a ficha de cada disputa." onBack={() => setView("perfil")} backLabel="Histórico" nav={nav}>
+    {banners}
+    <CompetitionPrizesSection />
+    <Chips<HistoryKind> label="Tipo" value={hkind} onChange={setHkind} items={[{ id: "todas", label: "Todas" }, { id: "eventos", label: "Eventos" }, { id: "desafios", label: "Desafios" }]} />
+    <button type="button" className="arena-more" aria-expanded={more} onClick={() => setMore(v => !v)}>Mais filtros<ChevronDown size={18} aria-hidden="true" style={{ transform: more ? "rotate(180deg)" : "none" }} /></button>
+    {more ? <div className="arena-two">
+      <label className="arena-field"><span>Modalidade</span><select className="arena-select" value={filters.modality} onChange={e => setFilters(f => ({ ...f, modality: e.target.value as Modality | "" }))}><option value="">Todas</option>{(Object.keys(MODALITY_LABEL) as Modality[]).map(m => <option key={m} value={m}>{MODALITY_LABEL[m]}</option>)}</select></label>
+      <label className="arena-field"><span>Simulador</span><select className="arena-select" value={filters.simulatorId} onChange={e => setFilters(f => ({ ...f, simulatorId: e.target.value }))}><option value="">Todos</option>{simulatorOptions.map(s => <option key={String(s.id)} value={String(s.id)}>{String(s.name || s.id)}</option>)}</select></label>
+      <label className="arena-field"><span>Período</span><select className="arena-select" value={filters.period} onChange={e => setFilters(f => ({ ...f, period: e.target.value as typeof f.period }))}>{PERIODS.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select></label>
+      <label className="arena-field"><span>Resultado</span><select className="arena-select" value={filters.outcome} onChange={e => setFilters(f => ({ ...f, outcome: e.target.value as Outcome | "" }))}><option value="">Todos</option>{(Object.keys(OUTCOME_LABEL) as Outcome[]).map(o => <option key={o} value={o}>{OUTCOME_LABEL[o]}</option>)}</select></label>
+    </div> : null}
+    {history.error ? <Note tone="bad">{history.error}</Note> : null}
+    {historyRows.length ? <MonthGroups rows={historyRows} msOf={c => c.endedAtMs || c.terms.endsAtMs} render={c => {
+      const outcome = c.resultByUid[uid], end = c.endedAtMs || c.terms.endsAtMs;
+      return <CalendarItem key={c.id} ms={end} src={sceneFor(c)} title={c.title} meta={`${c.status === "completed" && outcome ? OUTCOME_LABEL[outcome] : "Resultado publicado"} · ${label(c.terms.simulatorId) || "Simulador não informado"}`} onOpen={() => open(c)} />;
+    }} /> : <Empty title={history.loading ? "Carregando…" : "Nada por aqui"}>{history.loading ? "" : "Nenhuma competição encontrada com esses filtros."}</Empty>}
+    {!history.done && history.rows.length ? <ArenaButton variant="outline" icon="none" disabled={history.loading} onClick={() => void loadHistory(false)}>{history.loading ? "Carregando…" : "Carregar mais"}</ArenaButton> : null}
+    <Note>Só resultados homologados entram nas estatísticas do perfil.</Note>
+    {sheets}
+  </ArenaShell>;
+
+  // ───────────────────────── Calendário ─────────────────────────
+  if (view === "calendario") return <ArenaShell title="Calendário" subtitle="Eventos oficiais da NVU para 5 ou 10 participantes." nav={nav}>
+    {banners}
+    <Chips<CalendarFilter> label="Período" value={calendar} onChange={setCalendar} items={[{ id: "proximas", label: "Próximas" }, { id: "andamento", label: "Em andamento" }, { id: "concluidas", label: "Concluídas" }]} />
+    {organization ? <Section title="Sala de comando">
+      <ArenaButton variant="solid" icon="plus" onClick={() => { setEditing(undefined); setSheet("event"); }}>Novo evento oficial</ArenaButton>
+      {data.drafts.length ? <div className="arena-list">{data.drafts.map(c => <CalendarItem key={c.id} ms={c.terms.startsAtMs} src={sceneFor(c)} title={c.title} meta={`${hourText(c.terms.startsAtMs)} · ${label(c.terms.simulatorId) || "Simulador não informado"} · rascunho`} onOpen={() => { setEditing(c); setSheet("event"); }} />)}</div> : null}
+      <Note>Só a organização global da NVU cria, edita e publica eventos. Ser administrador de uma empresa não concede essa permissão.</Note>
+    </Section> : null}
+    {calendarRows.length ? <MonthGroups rows={calendarRows} msOf={c => c.terms.startsAtMs} render={c => <CalendarItem key={c.id} ms={c.terms.startsAtMs} src={sceneFor(c)} title={c.title} meta={`${hourText(c.terms.startsAtMs)} · ${label(c.terms.simulatorId) || "Simulador não informado"} · ${eventState(c, Boolean(c.members[uid]))}`} onOpen={() => open(c)} />} />
+      : <Empty title={data.ready ? "Nenhum evento por aqui" : "Carregando…"}>{data.ready ? (calendar === "proximas" ? "Nenhum evento publicado no momento. Quando a NVU abrir um, ele aparece aqui." : "Nada nesta lista ainda.") : ""}</Empty>}
+    <Section title="Patrocínio">
+      <Note>Quer patrocinar um evento? A negociação é feita diretamente com a organização da NVU; o patrocinador não publica eventos.</Note>
+      {sponsorHref ? <ArenaButton variant="outline" href={sponsorHref}>Quero patrocinar</ArenaButton>
+        : <><ArenaButton variant="outline" disabled>Quero patrocinar</ArenaButton><Note tone="warn">O contato oficial de patrocínio ainda não foi configurado pela organização.</Note>{organization ? <ArenaButton size="sm" variant="outline" icon="none" onClick={() => setSheet("settings")}>Configurar agora</ArenaButton> : null}</>}
+    </Section>
+    {sheets}
+  </ArenaShell>;
+
+  // ───────────────────────── Desafios ─────────────────────────
+  if (view === "desafios") return <ArenaShell title="Desafios" subtitle="Chame um rival, marque a hora e prove na estrada." nav={nav}>
+    {banners}
+    <Chips<ChallengeFilter> label="Situação" value={activeChallengeFilter} onChange={setChallengeFilter} items={[{ id: "convites", label: "Convites", count: needsMe.length }, { id: "ativos", label: "Ativos", count: live.filter(c => c.kind === "challenge").length + conference.length }, { id: "agendados", label: "Agendados", count: waiting.length }]} />
+    <ArenaButton variant="solid" icon="plus" onClick={() => navigate(`/${role}/competicoes/novo`)}>Criar desafio</ArenaButton>
+    {challengeRows.length ? challengeRows.map(c => <ChallengeCard key={c.id} c={c} uid={uid} now={now} onOpen={() => open(c)} />)
+      : <Empty title={data.ready ? "Nada por aqui" : "Preparando a Arena…"}>{data.ready ? (activeChallengeFilter === "convites" ? "Nenhum convite esperando resposta." : activeChallengeFilter === "agendados" ? "Nenhum desafio marcado." : "Você não tem desafios em andamento. Crie um ou procure um rival abaixo.") : ""}</Empty>}
+    <Section title="Procurar adversário">
+      <RadarSearch kind="any" selfId={uid} exclude={[uid]} placeholder="Procure um motorista ou empresa" onPick={target => navigate(`/${role}/competicoes/novo`, { state: { opponent: target } })} onProfile={target => navigate(`/${role}/competicoes/perfil/${target.kind}/${encodeURIComponent(target.id)}`)} />
+      {role === "admin" && activeCompanyId ? <ArenaButton variant="outline" onClick={() => navigate(`/${role}/competicoes/perfil/company/${encodeURIComponent(activeCompanyId)}`)}>Perfil competitivo da empresa</ArenaButton> : null}
+    </Section>
+    {sheets}
+  </ArenaShell>;
+
+  // ───────────────────────── Início ─────────────────────────
+  const target = next || openEvent, clock = target ? clockOf(target, now) : null, mine = target ? target.members[uid] : undefined;
+  const presenceLine = !target ? "" : target.status === "live" ? `Em andamento · ${clock?.text.toLowerCase()}` : target.status === "confirmed" ? (mine && mine.presenceVersion === target.version && mine.vehicle ? `Presença confirmada com ${mine.vehicle.name}` : "Confirme sua presença e o veículo antes do início") : mine?.response === "pending" ? "Sua resposta é esperada" : mine ? "Aguardando os demais aceites" : "Inscrições abertas";
+  const targetButton = !target ? "" : target.status === "live" ? "Acompanhar" : mine?.response === "pending" ? "Responder convite" : target.kind === "event" ? (mine ? "Ver inscrição" : "Ver prova") : "Abrir sala";
+  return <ArenaShell title="Sua Arena" subtitle="Confira sua próxima largada." nav={nav}>
+    {banners}
+    {target ? <div className="arena-next">
+      <Cover src={sceneFor(target)} ratio="16-10" tag={clock ? (clock.tone === "idle" ? undefined : clock.text) : undefined} />
+      <div className="arena-next-body"><State>{target.kind === "event" ? "Evento oficial" : MODALITY_LABEL[target.modality]}</State><strong>{target.title}</strong>
+        <span>{whenText(target.terms.startsAtMs)} · {label(target.terms.simulatorId) || "Simulador não informado"}</span>{presenceLine ? <em>{presenceLine}</em> : null}</div>
+      <ArenaButton variant="solid" onClick={() => open(target)}>{targetButton}</ArenaButton>
+    </div> : <div className="arena-next"><Cover src={sceneFor("arena")} ratio="16-10" /><div className="arena-next-body"><strong>Nenhuma largada marcada</strong><span>Veja o calendário ou chame um rival.</span></div>
+      <ArenaButton variant="solid" onClick={() => setView("calendario")}>Ver calendário</ArenaButton></div>}
+    <Section title="Suas competições"><Tiles><Tile value={live.length} label="Em andamento" /><Tile value={stats ? stats.completed : statsReady ? 0 : "–"} label="Concluídas" /></Tiles></Section>
+    {needsMe.length ? <Section title="Aguardando sua resposta" aside={<span>{needsMe.length}</span>}>{needsMe.map(c => <ChallengeCard key={c.id} c={c} uid={uid} now={now} onOpen={() => open(c)} />)}</Section> : null}
+    {passBar}
+    {orgBar}
+    <ArenaButton variant="outline" icon="plus" onClick={() => navigate(`/${role}/competicoes/novo`)}>Criar desafio</ArenaButton>
+    {sheets}
+  </ArenaShell>;
 }
+
+export { timeSpan, ARENA_NAME };

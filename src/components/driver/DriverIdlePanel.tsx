@@ -25,7 +25,7 @@ export function DriverIdlePanel({ online, suspended, onAvailabilityChange, onPro
   onProfile: () => void;
   /** Abre a página Carteira (ofertas, recebimentos e histórico de ganhos). */
   onWallet: () => void;
-  /** Abre Competições (desafios, eventos e histórico). Sem o atalho, o item não aparece. */
+  /** Abre a Arena NVU (desafios, eventos e histórico). Sem o atalho, o item não aparece. */
   onCompetitions?: () => void;
   /** Trabalho em andamento (se houver): a opção "Trabalho atual" abre a tela da operação. */
   current?: { name: string; progress?: string } | null;
@@ -48,7 +48,7 @@ export function DriverIdlePanel({ online, suspended, onAvailabilityChange, onPro
     { id: "works", label: "Ver Trabalhos", icon: Briefcase, badge: worksNew > 0 ? `${worksNew} ${worksNew === 1 ? "nova" : "novas"}` : worksCount || undefined, onSelect: () => setView("works") },
     { id: "history", label: "Histórico de operações", icon: History, onSelect: () => setView("history") },
     { id: "wallet", label: "Carteira", icon: Wallet, onSelect: onWallet },
-    ...(onCompetitions ? [{ id: "competitions", label: "Competições", icon: Swords, hint: "Desafios, eventos e histórico", onSelect: onCompetitions }] : []),
+    ...(onCompetitions ? [{ id: "competitions", label: "Arena NVU", icon: Swords, hint: "Desafios, eventos e histórico", onSelect: onCompetitions }] : []),
     { id: "profile", label: "Perfil", icon: UserRound, onSelect: onProfile },
     { id: "achievements", label: "Conquistas", icon: Trophy, hint: "Metas do dia, da semana e do mês", onSelect: () => setView("achievements") },
   ];

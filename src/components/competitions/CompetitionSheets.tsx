@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Sheet } from "../AssistantPanels";
 import { competitionService } from "../../services/competitionService";
 import { useOperationalStore } from "../../context/AppContext";
-import { competitionErrorMessage, financeEnvironment, formatMoneyCents, type Competition, type Pass, type Settings } from "../../lib/competitions";
+import { SANDBOX_PASS_PRICE_CENTS, competitionErrorMessage, effectivePassPrice, financeEnvironment, formatMoneyCents, type Competition, type Pass, type Settings } from "../../lib/competitions";
 import { TestEnvironmentBanner } from "./CompetitionParts";
 import { parseMoneyToCents } from "../../lib/partnerships";
 
@@ -11,14 +11,20 @@ import { parseMoneyToCents } from "../../lib/partnerships";
 export const brtToMs = (value: string): number => value ? Date.parse(`${value}:00-03:00`) : NaN;
 export const msToBrtInput = (ms: number): string => ms ? new Date(ms - 3 * 3_600_000).toISOString().slice(0, 16) : "";
 
-/** Compra de passes. O preço vem da organização; sem preço configurado a compra fica indisponível (nada de valor inventado). */
+/**
+ * Compra de passes. O preço vem da organização; enquanto ela não define, o ambiente de TESTES usa um preço simulado (nenhum dinheiro real).
+ * Em testes o próprio comprador conclui a compra simulada em um toque; pagamento real só é creditado pelo provedor, depois de confirmado.
+ */
 export function BuyPassesSheet({ settings, isOrganization, onClose, passes }: { settings: Settings | null; isOrganization: boolean; onClose: () => void; passes: Pass[] }) {
   const [quantity, setQuantity] = useState(1), [busy, setBusy] = useState(false), [order, setOrder] = useState<{ id: string; environment: "test" | "live" } | null>(null), [error, setError] = useState("");
-  const price = settings?.passPriceCents ?? null, environment = settings ? financeEnvironment(settings) : "test";
+  const { cents: price, simulated } = effectivePassPrice(settings), environment = settings ? financeEnvironment(settings) : "test";
   const buy = async () => {
     setBusy(true); setError("");
-    try { const result = await competitionService.buyPasses(quantity); setOrder({ id: result.orderId, environment: result.environment }); }
-    catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
+    try {
+      const result = await competitionService.buyPasses(quantity);
+      setOrder({ id: result.orderId, environment: result.environment });
+      if (result.environment === "test") { const done = await competitionService.confirmSandboxOrder(result.orderId); toast.success(`${done.credited} ${done.credited === 1 ? "passe creditado" : "passes creditados"} (teste).`); onClose(); }
+    } catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
   };
   const confirmTest = async () => {
     if (!order) return; setBusy(true); setError("");
@@ -32,14 +38,13 @@ export function BuyPassesSheet({ settings, isOrganization, onClose, passes }: { 
       <p className="cmp-note">Você tem <b>{available}</b> {available === 1 ? "passe disponível" : "passes disponíveis"}. Ele fica <b>reservado</b> ao enviar os convites e só é <b>utilizado</b> quando o desafio começa. Recusa, expiração ou cancelamento antes do início devolvem o passe; remarcar mantém a reserva.</p>
       {price == null ? <p className="cmp-note" data-tone="warn">A organização ainda não configurou o preço do passe. A compra não está disponível por enquanto.</p> : <>
         <label className="cmp-field"><span>Quantidade (1 a 10)</span><input className="cmp-input" type="number" min={1} max={10} inputMode="numeric" value={quantity} onChange={event => setQuantity(Math.max(1, Math.min(10, Number(event.target.value) || 1)))} /></label>
-        <p className="cmp-note">Preço de cada passe: <b>{formatMoneyCents(price)}</b> · Total: <b>{formatMoneyCents(price * quantity)}</b></p>
-        {!order ? <button type="button" className="b2p-btn" data-v="primary" data-block="1" disabled={busy} onClick={() => void buy()}>{busy ? "Criando pedido…" : environment === "test" ? "Criar pedido de teste" : "Pagar"}</button>
-          : <>
-            <p className="cmp-note">Pedido criado. Os passes só são creditados depois que o pagamento for <b>confirmado</b>{environment === "test" ? " (neste ambiente de testes a confirmação é simulada pela organização)" : ""}.</p>
-            {isOrganization && order.environment === "test" ? <button type="button" className="b2p-btn" data-v="ghost" data-block="1" disabled={busy} onClick={() => void confirmTest()}>Simular confirmação do pagamento</button> : null}
-          </>}
+        <p className="cmp-note">Preço de cada passe: <b>{formatMoneyCents(price)}</b>{simulated && !settings?.passPriceCents ? " (preço de teste)" : ""} · Total: <b>{formatMoneyCents(price * quantity)}</b></p>
+        {!order || order.environment === "live" ? <button type="button" className="b2p-btn" data-v="primary" data-block="1" disabled={busy || Boolean(order)} onClick={() => void buy()}>{busy ? "Processando…" : environment === "test" ? `Obter ${quantity === 1 ? "passe" : "passes"} (teste)` : "Pagar"}</button> : null}
+        {order && order.environment === "live" ? <p className="cmp-note">Pedido criado. Os passes só são creditados depois que o pagamento for <b>confirmado</b> pelo provedor.</p> : null}
+        {order && order.environment === "test" && error ? <button type="button" className="b2p-btn" data-v="ghost" data-block="1" disabled={busy} onClick={() => void confirmTest()}>Tentar concluir a compra de teste de novo</button> : null}
       </>}
       {error ? <p className="cmp-note" data-tone="bad" role="alert">{error}</p> : null}
+      {isOrganization ? <p className="cmp-note">Organização: defina o preço real em Configurar. Sem preço definido, o ambiente de testes usa {formatMoneyCents(SANDBOX_PASS_PRICE_CENTS)} simulados.</p> : null}
       <p className="cmp-note">Reembolso: passe disponível pode ser pedido a qualquer momento; passe já utilizado (serviço prestado) é analisado caso a caso, preservando seus direitos.</p>
     </div>
   </Sheet>;
@@ -61,7 +66,7 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings | null
   };
   return <Sheet title="Configurações da organização" subtitle="Só a organização da NVU altera estes dados." onClose={onClose}>
     <div className="cmp-form">
-      <label className="cmp-field"><span>Preço de cada passe (R$) — deixe vazio para não vender</span><input className="cmp-input" inputMode="decimal" placeholder="Sem preço configurado" value={price} onChange={event => setPrice(event.target.value)} /></label>
+      <label className="cmp-field"><span>Preço de cada passe (R$) — vazio usa o preço de teste (R$ 10,00 simulados)</span><input className="cmp-input" inputMode="decimal" placeholder="Ex.: 15,00" value={price} onChange={event => setPrice(event.target.value)} /></label>
       <div className="cmp-field"><span>Contato oficial para patrocínio</span>
         <div className="cmp-seg" role="radiogroup" aria-label="Tipo de contato">{([["email", "E-mail"], ["whatsapp", "WhatsApp"], ["url", "Link"]] as const).map(([id, text]) => <button type="button" role="radio" aria-checked={kind === id} key={id} data-on={kind === id ? "1" : "0"} onClick={() => setKind(id)}>{text}</button>)}</div>
         <input className="cmp-input" value={value} onChange={event => setValue(event.target.value)} placeholder={kind === "email" ? "contato@…" : kind === "whatsapp" ? "+55 21 90000-0000" : "https://…"} aria-label="Contato oficial" />

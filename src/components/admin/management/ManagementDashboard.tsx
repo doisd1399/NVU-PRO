@@ -13,7 +13,7 @@ const actions = [
   { id: "trips", label: "Viagens", icon: MapPinned },
   { id: "partnerships", label: "Parcerias B2P", icon: Handshake },
   { id: "rewards", label: "Carteira", icon: Wallet },
-  { id: "competitions", label: "Competições", icon: Swords },
+  { id: "competitions", label: "Arena NVU", icon: Swords },
 ] as const;
 
 /** Keep a full currency amount on one line, also with large real totals. */

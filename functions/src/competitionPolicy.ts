@@ -211,6 +211,10 @@ export function normalizeSettings(input: unknown): Settings {
 }
 /** Pagamento real só com modo "live" E provedor configurado; caso contrário tudo é ambiente de testes. */
 export const financeEnvironment = (s: Pick<Settings, "financeMode" | "providerConfigured">): "test" | "live" => s.financeMode === "live" && s.providerConfigured ? "live" : "test";
+/** Preço de teste (simulado) usado SÓ em ambiente de testes quando a organização ainda não definiu o preço: nenhum dinheiro real é cobrado. */
+export const SANDBOX_PASS_PRICE_CENTS = 1000;
+/** Preço efetivo do passe: o configurado pela organização; sem ele, só o ambiente de TESTES usa o preço simulado (pagamento real nunca assume valor). */
+export const effectivePassPrice = (s: Pick<Settings, "passPriceCents" | "financeMode" | "providerConfigured">): number | null => s.passPriceCents ?? (financeEnvironment(s) === "test" ? SANDBOX_PASS_PRICE_CENTS : null);
 
 // ───────────────────────── Viagens: o que conta ─────────────────────────
 export type TripFacts = {

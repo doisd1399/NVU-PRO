@@ -192,11 +192,11 @@ export function settle(tx: Tx, env: Env, ref: FirebaseFirestore.DocumentReferenc
 
 async function announce(db: DB, env: Env, competitionId: string, c: Data, status: Status, reason: string) {
   const everyone = Object.keys(c.members || {});
-  if (status === "confirmed") await notify(db, env, everyone, { type: "COMPETITION_CONFIRMED", competitionId, refKey: `${competitionId}_v${c.version}`, title: "Competição confirmada", message: `Todos aceitaram ${c.title}. Confirme sua presença e o veículo antes do início.` });
-  else if (status === "live") await notify(db, env, everyone, { type: "COMPETITION_STARTED", competitionId, title: "Competição começou", message: `${c.title} começou. Suas viagens válidas já contam.` });
+  if (status === "confirmed") await notify(db, env, everyone, { type: "COMPETITION_CONFIRMED", competitionId, refKey: `${competitionId}_v${c.version}`, title: "Desafio confirmado", message: `Todos aceitaram ${c.title}. Confirme sua presença e o veículo antes do início.` });
+  else if (status === "live") await notify(db, env, everyone, { type: "COMPETITION_STARTED", competitionId, title: "Desafio começou", message: `${c.title} começou. Suas viagens válidas já contam.` });
   else if (["cancelled", "declined", "expired"].includes(status)) {
     const why = status === "declined" ? "Um participante recusou." : status === "expired" ? "O prazo para os aceites acabou." : reason === "presence_missing" ? "Nem todos confirmaram presença a tempo." : "A competição foi cancelada.";
-    await notify(db, env, everyone, { type: "COMPETITION_CANCELLED", competitionId, title: "Competição não vai acontecer", message: `${c.title}: ${why} O passe do criador foi liberado.` });
+    await notify(db, env, everyone, { type: "COMPETITION_CANCELLED", competitionId, title: "Desafio cancelado", message: `${c.title}: ${why} O passe do criador foi liberado.` });
   }
 }
 

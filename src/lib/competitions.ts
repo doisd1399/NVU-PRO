@@ -138,6 +138,13 @@ export const walletTotals = (entries: Pick<WalletEntry, "amountCents" | "state">
 export const MIN_PAYOUT_CENTS = 2001;
 export type Settings = { passPriceCents: number | null; financeMode: "test" | "live"; providerConfigured: boolean; sponsorContact: { label: string; kind: "whatsapp" | "email" | "url"; value: string } | null };
 export const financeEnvironment = (s: Pick<Settings, "financeMode" | "providerConfigured">): "test" | "live" => s.financeMode === "live" && s.providerConfigured ? "live" : "test";
+/** Preço de teste (simulado): usado SÓ em ambiente de testes enquanto a organização não define o preço. Espelha o servidor. */
+export const SANDBOX_PASS_PRICE_CENTS = 1000;
+export const effectivePassPrice = (s: Pick<Settings, "passPriceCents" | "financeMode" | "providerConfigured"> | null): { cents: number | null; simulated: boolean } => {
+  const settings = s ?? { passPriceCents: null, financeMode: "test" as const, providerConfigured: false };
+  if (settings.passPriceCents != null) return { cents: settings.passPriceCents, simulated: financeEnvironment(settings) === "test" };
+  return financeEnvironment(settings) === "test" ? { cents: SANDBOX_PASS_PRICE_CENTS, simulated: true } : { cents: null, simulated: false };
+};
 export function normalizeSettings(data: Record<string, any> | undefined): Settings {
   const c = data?.sponsorContact;
   return { passPriceCents: typeof data?.passPriceCents === "number" ? data.passPriceCents : null, financeMode: data?.financeMode === "live" ? "live" : "test", providerConfigured: data?.providerConfigured === true,
