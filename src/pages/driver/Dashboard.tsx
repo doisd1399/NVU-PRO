@@ -1031,7 +1031,7 @@ function DashboardComponent({
       <DriverIdlePanel
         online={Boolean(currentUser?.isOnline)} suspended={operationalSuspension.active}
         onAvailabilityChange={updateUserOnlineStatus}
-        onProfile={() => navigate("/driver/profile", { state: { profileTab: "profile" } })} onWallet={() => navigate("/driver/recompensas")}
+        onProfile={() => navigate("/driver/profile", { state: { profileTab: "profile" } })} onWallet={() => navigate("/driver/recompensas")} onCompetitions={() => navigate("/driver/competicoes")}
         current={myJob && contract ? { name: String(contract.name || "Operação"), progress: `${currentOperationProgress}${contract.totalDeliveries ? ` de ${contract.totalDeliveries}` : ""} entregas` } : null}
         onCurrent={() => setCurrentOpen(true)}
         workJobIds={pendingDriverJobs.map(job => job.id)}

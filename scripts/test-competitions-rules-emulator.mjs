@@ -1,0 +1,72 @@
+// Competições — regras REAIS do Firestore no emulador: quem lê o quê (participante, convidado, evento publicado, rascunho, passes, carteira) e que NINGUÉM escreve pelo app.
+// Precisa do emulador do Firestore (npm run verify:competitions-rules). NÃO roda sem ele.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
+import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where, limit } from "firebase/firestore";
+
+const projectId = "demo-nvu-v36-4-staging";
+assert.equal(process.env.GCLOUD_PROJECT, projectId);
+assert.match(process.env.FIRESTORE_EMULATOR_HOST || "", /^127\.0\.0\.1:\d+$/);
+const environment = await initializeTestEnvironment({ projectId, firestore: { rules: fs.readFileSync("firestore.rules", "utf8") } });
+const as = (uid, token = {}) => environment.authenticatedContext(uid, token).firestore();
+const results = [];
+async function test(name, fn) { try { await fn(); results.push("PASS"); console.log(`PASS ${name}`); } catch (error) { results.push("FAIL"); console.error(`FAIL ${name}`, error); } }
+const VISIBLE = ["invited", "confirmed", "live", "preliminary", "review", "completed"];
+
+await environment.clearFirestore();
+await environment.withSecurityRulesDisabled(async context => {
+  const db = context.firestore();
+  await setDoc(doc(db, "users/org"), { name: "Organização", status: "active", role: "senior" });
+  const base = { kind: "challenge", status: "invited", participantIds: ["u1", "u2"], invitedIds: ["u9"], simulatorId: "sim1", modality: "duel", endsAtMs: 1, startsAtMs: 1 };
+  await setDoc(doc(db, "competitions/c1"), base);
+  await setDoc(doc(db, "competitions/ev1"), { ...base, kind: "event", modality: "event", participantIds: ["u5"], invitedIds: [] });
+  await setDoc(doc(db, "competitions/evd"), { ...base, kind: "event", modality: "event", status: "draft", participantIds: [], invitedIds: [] });
+  await setDoc(doc(db, "competition_progress/c1"), { participantIds: ["u1", "u2"], members: {} });
+  await setDoc(doc(db, "competition_passes/p1"), { ownerId: "u1", state: "available" });
+  await setDoc(doc(db, "competition_pass_orders/o1"), { ownerId: "u1", status: "pending" });
+  await setDoc(doc(db, "competition_refund_requests/r1"), { ownerId: "u1" });
+  await setDoc(doc(db, "competition_wallet_entries/w1"), { userId: "u1", amountCents: 1000, state: "available" });
+  await setDoc(doc(db, "competition_payouts/pay1"), { userId: "u1", amountCents: 1000 });
+  await setDoc(doc(db, "competition_settings/global"), { passPriceCents: 1500 });
+  await setDoc(doc(db, "competition_profiles/driver_u1"), { favorites: [] });
+  await setDoc(doc(db, "competition_trip_ledger/l1"), { competitionId: "c1" });
+  await setDoc(doc(db, "competition_stats_ledger/s1"), { competitionId: "c1" });
+});
+
+try {
+  await test("competição: participante e convidado por proposta leem; quem não participa não lê; evento publicado é público; rascunho só a organização", async () => {
+    await assertSucceeds(getDoc(doc(as("u1"), "competitions/c1"))); await assertSucceeds(getDoc(doc(as("u9"), "competitions/c1")));
+    await assertFails(getDoc(doc(as("u3"), "competitions/c1"))); await assertFails(getDoc(doc(environment.unauthenticatedContext().firestore(), "competitions/c1")));
+    await assertSucceeds(getDoc(doc(as("u3"), "competitions/ev1"))); await assertFails(getDoc(doc(as("u3"), "competitions/evd")));
+    await assertSucceeds(getDoc(doc(as("org", { senior: true }), "competitions/evd"))); await assertSucceeds(getDoc(doc(as("org", { senior: true }), "competitions/c1")));
+  });
+  await test("listas filtradas: só as próprias consultas passam; consulta ampla é negada", async () => {
+    await assertSucceeds(getDocs(query(collection(as("u1"), "competitions"), where("participantIds", "array-contains", "u1"), where("status", "in", VISIBLE), limit(20))));
+    await assertFails(getDocs(query(collection(as("u3"), "competitions"), where("participantIds", "array-contains", "u1"), limit(20))));
+    await assertFails(getDocs(query(collection(as("u3"), "competitions"), limit(20))));
+    await assertSucceeds(getDocs(query(collection(as("u3"), "competitions"), where("kind", "==", "event"), where("status", "in", VISIBLE), limit(20))));
+    await assertFails(getDocs(query(collection(as("u3"), "competitions"), where("kind", "==", "event"), limit(20))));
+    await assertSucceeds(getDocs(query(collection(as("u1"), "competition_passes"), where("ownerId", "==", "u1"), limit(20)))); await assertFails(getDocs(query(collection(as("u3"), "competition_passes"), where("ownerId", "==", "u1"), limit(20))));
+    await assertSucceeds(getDocs(query(collection(as("u1"), "competition_wallet_entries"), where("userId", "==", "u1"), limit(20)))); await assertFails(getDocs(query(collection(as("u3"), "competition_wallet_entries"), where("userId", "==", "u1"), limit(20))));
+  });
+  await test("dados privados: progresso só dos participantes; passes, pedidos, reembolsos, carteira e pagamentos só do dono (e da organização)", async () => {
+    await assertSucceeds(getDoc(doc(as("u1"), "competition_progress/c1"))); await assertFails(getDoc(doc(as("u3"), "competition_progress/c1")));
+    for (const path of ["competition_passes/p1", "competition_pass_orders/o1", "competition_refund_requests/r1", "competition_wallet_entries/w1", "competition_payouts/pay1"]) {
+      await assertSucceeds(getDoc(doc(as("u1"), path))); await assertFails(getDoc(doc(as("u3"), path))); await assertSucceeds(getDoc(doc(as("org", { senior: true }), path)));
+    }
+    for (const path of ["competition_trip_ledger/l1", "competition_stats_ledger/s1"]) { await assertFails(getDoc(doc(as("u1"), path))); await assertFails(getDoc(doc(as("org", { senior: true }), path))); }
+  });
+  await test("configurações e perfil competitivo: leitura autenticada de um documento; sem listagem; sem login nada", async () => {
+    await assertSucceeds(getDoc(doc(as("u3"), "competition_settings/global"))); await assertSucceeds(getDoc(doc(as("u3"), "competition_profiles/driver_u1")));
+    await assertFails(getDoc(doc(environment.unauthenticatedContext().firestore(), "competition_settings/global")));
+    await assertFails(getDocs(collection(as("u3"), "competition_settings"))); await assertFails(getDocs(collection(as("u3"), "competition_profiles")));
+  });
+  await test("NINGUÉM escreve pelo app (nem participante, nem dono, nem a organização): tudo passa pelo servidor", async () => {
+    const writes = [["competitions/c1", { status: "live" }], ["competition_progress/c1", { members: { u1: { valid: 99 } } }], ["competition_passes/p1", { state: "used" }], ["competition_pass_orders/o1", { status: "paid" }],
+      ["competition_wallet_entries/w1", { amountCents: 999999 }], ["competition_payouts/pay1", { state: "paid" }], ["competition_settings/global", { passPriceCents: 1 }], ["competition_profiles/driver_u1", { stats: { wins: 99 } }]];
+    for (const [path, patch] of writes) for (const db of [as("u1"), as("org", { senior: true })]) { await assertFails(updateDoc(doc(db, path), patch)); await assertFails(setDoc(doc(db, `${path}_novo`), patch)); }
+  });
+  console.log(`${results.filter(r => r === "PASS").length} passaram, ${results.filter(r => r === "FAIL").length} falharam`);
+} finally { await environment.cleanup(); }
+process.exit(results.includes("FAIL") || results.length === 0 ? 1 : 0);

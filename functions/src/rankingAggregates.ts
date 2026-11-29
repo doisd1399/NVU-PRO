@@ -384,7 +384,7 @@ export async function loadSimulatorCatalog() {
   return simulatorCatalogCache;
 }
 
-function resolveSimulatorFromRecords(
+export function resolveSimulatorFromRecords(
   trip: FirebaseFirestore.DocumentData,
   company: FirebaseFirestore.DocumentData | undefined,
   catalog: Awaited<ReturnType<typeof loadSimulatorCatalog>>,

@@ -57,6 +57,10 @@ const Portal = lazy(() => import("./pages/Portal"));
 const NewsFeed = lazy(() => import("./pages/NewsFeed"));
 const AssistantPage = lazy(() => import("./pages/AssistantPage"));
 const NotificationsPage = lazy(() => import("./pages/NotificationsPage"));
+const CompetitionsPage = lazy(() => import("./pages/competitions/CompetitionsPage"));
+const CompetitionDetailPage = lazy(() => import("./pages/competitions/CompetitionDetailPage"));
+const CompetitiveProfilePage = lazy(() => import("./pages/competitions/CompetitiveProfilePage"));
+const ChallengeCreatePage = lazy(() => import("./pages/competitions/ChallengeCreatePage"));
 const ChatPage = lazy(() => import("./pages/ChatPage"));
 const CompanyProfilePage = lazy(() => import("./pages/profile/CompanyProfilePage"));
 const DriverProfilePage = lazy(() => import("./pages/profile/DriverProfilePage"));
@@ -830,6 +834,10 @@ function AppRouteContent() {
           <Route path="trabalhos-ativos" element={<LazyRoute><ActiveJobs /></LazyRoute>} />
           <Route path="assistente" element={<LazyRoute><AssistantPage /></LazyRoute>} />
           <Route path="notificacoes" element={<LazyRoute><NotificationsPage /></LazyRoute>} />
+          <Route path="competicoes" element={<LazyRoute><CompetitionsPage /></LazyRoute>} />
+          <Route path="competicoes/novo" element={<LazyRoute><ChallengeCreatePage /></LazyRoute>} />
+          <Route path="competicoes/perfil/:kind/:id" element={<LazyRoute><CompetitiveProfilePage /></LazyRoute>} />
+          <Route path="competicoes/:id" element={<LazyRoute><CompetitionDetailPage /></LazyRoute>} />
           <Route path="chat" element={<LazyRoute><ChatPage /></LazyRoute>} />
           <Route path="chat/:threadId" element={<LazyRoute><ChatPage /></LazyRoute>} />
           <Route path="empresa/:id" element={<LazyRoute><CompanyProfilePage /></LazyRoute>} />
@@ -865,6 +873,10 @@ function AppRouteContent() {
           <Route path="recompensas" element={<LazyRoute><DriverRewards /></LazyRoute>} />
           <Route path="assistente" element={<LazyRoute><AssistantPage /></LazyRoute>} />
           <Route path="notificacoes" element={<LazyRoute><NotificationsPage /></LazyRoute>} />
+          <Route path="competicoes" element={<LazyRoute><CompetitionsPage /></LazyRoute>} />
+          <Route path="competicoes/novo" element={<LazyRoute><ChallengeCreatePage /></LazyRoute>} />
+          <Route path="competicoes/perfil/:kind/:id" element={<LazyRoute><CompetitiveProfilePage /></LazyRoute>} />
+          <Route path="competicoes/:id" element={<LazyRoute><CompetitionDetailPage /></LazyRoute>} />
           <Route path="chat" element={<LazyRoute><ChatPage /></LazyRoute>} />
           <Route path="chat/:threadId" element={<LazyRoute><ChatPage /></LazyRoute>} />
           <Route path="empresa/:id" element={<LazyRoute><CompanyProfilePage /></LazyRoute>} />

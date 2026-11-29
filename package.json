@@ -1,7 +1,7 @@
 {
   "name": "nvu-operacional",
   "private": true,
-  "version": "2.3.291",
+  "version": "2.3.292",
   "stableReleaseName": "NVU PRO Auditoria 2026-10-27 (candidata)",
   "officialStableRelease": false,
   "selfHostedOtaEnabled": false,
@@ -282,6 +282,8 @@
     "verify:notices": "npm --prefix functions run build && node --import ./scripts/guard-loopback-network.mjs ./node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only firestore --project demo-nvu-v36-4-staging \"node --import ./scripts/guard-loopback-network.mjs scripts/test-manager-notices-emulator.mjs\"",
     "verify:e2e:profiles": "npm --prefix functions run build && bash scripts/e2e/run.sh scripts/test-e2e-v105-profiles.mjs 900",
     "verify:e2e:chat": "npm --prefix functions run build && bash scripts/e2e/run.sh scripts/test-e2e-v105-chat.mjs 900",
+    "verify:competitions": "npm --prefix functions run build && node --import ./scripts/guard-loopback-network.mjs ./node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only firestore --project demo-nvu-v36-4-staging \"node --import ./scripts/guard-loopback-network.mjs scripts/test-competitions-emulator.mjs\"",
+    "verify:competitions-rules": "node --import ./scripts/guard-loopback-network.mjs ./node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only firestore --project demo-nvu-v36-4-staging \"node --import ./scripts/guard-loopback-network.mjs scripts/test-competitions-rules-emulator.mjs\"",
     "verify:chat": "npm --prefix functions run build && node --import ./scripts/guard-loopback-network.mjs ./node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only firestore,storage --project demo-nvu-v36-4-staging \"node --import ./scripts/guard-loopback-network.mjs scripts/test-chat-emulator.mjs\"",
     "verify:driver-nudge": "npm --prefix functions run build && node --import ./scripts/guard-loopback-network.mjs ./node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only firestore,storage --project demo-nvu-v36-4-staging \"node --import ./scripts/guard-loopback-network.mjs scripts/test-driver-nudge-emulator.mjs\"",
     "verify:ranking-standing": "npm --prefix functions run build && node --import ./scripts/guard-loopback-network.mjs ./node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only firestore,storage --project demo-nvu-v36-4-staging \"node --import ./scripts/guard-loopback-network.mjs scripts/test-ranking-standing-emulator.mjs\"",

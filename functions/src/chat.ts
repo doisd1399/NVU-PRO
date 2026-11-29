@@ -140,7 +140,11 @@ export const sendChatMessage = functions.region(...CALLABLE_REGIONS).https.onCal
     const managers = await managersOf(db, ctx.companyId, company);
     views.set(driverId, { title: companyName(company), subtitle: "Empresa", photoURL: photoOf(company), companyId: ctx.companyId, peer: { kind: "company", id: ctx.companyId } });
     for (const m of managers) if (m !== driverId) views.set(m, { title: person.name, subtitle: `Motorista · ${companyName(company)}`, photoURL: person.photoURL, companyId: ctx.companyId, peer: { kind: "driver", id: driverId } });
-    if (!views.has(uid!)) fail("internal", "Participante inválido.");
+    if (!views.has(uid!)) {
+      if (ctx.mode !== "company") fail("internal", "Participante inválido.");
+      // Painel Sênior: quem age como a empresa sem ser gestor dela também vê a conversa na própria caixa (sem aviso para si mesmo).
+      views.set(uid!, { title: person.name, subtitle: `Motorista · ${companyName(company)}`, photoURL: person.photoURL, companyId: ctx.companyId, peer: { kind: "driver", id: driverId } });
+    }
   }
   // Conversa NOVA: no máximo 15 por hora por pessoa (a mensagem dentro de uma conversa que já existe não conta).
   if (!(await threadExists)) {

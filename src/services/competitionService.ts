@@ -1,0 +1,112 @@
+import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, startAfter, where, type DocumentSnapshot, type Unsubscribe } from "firebase/firestore";
+import { db, functions } from "../lib/firebase";
+import { httpsCallable } from "../lib/regionalCallable";
+import {
+  ACTIVE_STATUSES, EVENT_VISIBLE_STATUSES, FINISHED_STATUSES, normalizeCompetition, normalizeProgress, normalizeSettings,
+  type Competition, type Modality, type Pass, type Progress, type Settings, type Status, type WalletEntry,
+} from "../lib/competitions";
+
+const call = async <T,>(name: string, data: Record<string, unknown>, timeout = 25_000): Promise<T> => {
+  const result = await httpsCallable<Record<string, unknown>, T>(functions, name, { timeout })(data);
+  return result.data;
+};
+const newRequestId = (): string => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+export type CompetitiveProfile = {
+  success: true; kind: "driver" | "company"; id: string; name: string; photoURL: string; description: string; companyId: string; companyName: string; debut: boolean;
+  stats: { completed: number; wins: number; losses: number; draws: number } | null;
+  recent: { competitionId: string; title: string; modality: Modality; simulatorId: string; outcome: "win" | "loss" | "draw"; endedAtMs: number }[];
+  favorites: ({ vehicleId: string; available: false } | { vehicleId: string; available: true; name: string; plate: string; paintCode: string; status: string; companyId: string; companyName: string; simulatorId: string; photoOwnerId: string })[];
+};
+export type ChallengeInput = {
+  modality: "duel" | "pairs" | "companies"; opponentIds?: string[]; partnerId?: string; companyId?: string; representativeId?: string; companies?: { companyId: string; representativeId: string }[];
+  terms: { tripGoal: number; startsAtMs: number; endsAtMs: number; transport: { cargoType: string; notes: string; trailerRule: string }; vehicles: { mode: "any" | "models"; models: string[] } };
+  requestId?: string;
+};
+export type HistoryFilters = { modality?: Modality | ""; simulatorId?: string; status?: Status | ""; fromMs?: number; toMs?: number };
+type Handlers<T> = { onData: (rows: T, fromCache: boolean) => void; onError: (error: unknown) => void };
+
+/** Competições: TODA escrita passa pelos callables (o app só lê). Nada fica "confirmado" no aparelho antes de o servidor responder. */
+export const competitionService = {
+  newRequestId,
+  profile: (kind: "driver" | "company", id: string) => call<CompetitiveProfile>("getCompetitiveProfile", { kind, id }),
+  setFavorites: (kind: "driver" | "company", vehicleIds: string[], companyId?: string) => call<{ success: true; favorites: string[] }>("setCompetitiveFavorites", { kind, vehicleIds, ...(companyId ? { companyId } : {}) }),
+  create: (input: ChallengeInput) => call<{ success: true; competitionId: string; replayed: boolean }>("createCompetitionChallenge", { ...input, requestId: input.requestId || newRequestId() }, 30_000),
+  respond: (competitionId: string, decision: "accept" | "decline") => call<{ success: true; status: Status; replayed: boolean }>("respondCompetitionChallenge", { competitionId, decision }),
+  authorize: (competitionId: string, companyId: string, decision: "authorize" | "deny") => call<{ success: true; status: Status }>("authorizeCompetitionRepresentation", { competitionId, companyId, decision }),
+  propose: (competitionId: string, terms: Record<string, unknown>, replace?: { from: string; to: string }[]) => call<{ success: true; proposalId: string; version: number }>("proposeCompetitionChange", { competitionId, terms, ...(replace ? { replace } : {}) }),
+  respondProposal: (competitionId: string, decision: "accept" | "decline") => call<{ success: true; applied: boolean; declined: boolean }>("respondCompetitionProposal", { competitionId, decision }),
+  confirmPresence: (competitionId: string, vehicleId: string) => call<{ success: true; status: Status }>("confirmCompetitionPresence", { competitionId, vehicleId }),
+  cancel: (competitionId: string) => call<{ success: true }>("cancelCompetitionChallenge", { competitionId }),
+  syncProgress: (competitionId: string) => call<{ success: true; throttled: boolean }>("syncCompetitionProgress", { competitionId }, 60_000),
+  contest: (competitionId: string, reason: string) => call<{ success: true }>("contestCompetitionResult", { competitionId, reason }),
+  resolveContest: (competitionId: string, contestId: string, decision: "dismiss" | "recompute", note?: string) => call<{ success: true }>("resolveCompetitionContest", { competitionId, contestId, decision, note }),
+  homologate: (competitionId: string) => call<{ success: true }>("homologateCompetition", { competitionId }),
+  // organização
+  saveSettings: (input: { passPriceCents: number | null; sponsorContact: { label: string; kind: string; value: string } | null; financeMode: "test" | "live" }) => call<{ success: true }>("saveCompetitionSettings", input),
+  saveEvent: (input: Record<string, unknown>) => call<{ success: true; eventId: string }>("saveCompetitionEvent", { ...input, requestId: (input.requestId as string) || newRequestId() }),
+  publishEvent: (eventId: string) => call<{ success: true }>("publishCompetitionEvent", { eventId }),
+  cancelEvent: (competitionId: string) => call<{ success: true }>("cancelCompetitionEvent", { competitionId }),
+  join: (competitionId: string) => call<{ success: true; status: Status }>("joinCompetitionEvent", { competitionId }),
+  leave: (competitionId: string) => call<{ success: true }>("leaveCompetitionEvent", { competitionId }),
+  // passes e carteira
+  buyPasses: (quantity: number) => call<{ success: true; orderId: string; environment: "test" | "live" }>("createCompetitionPassOrder", { quantity, requestId: newRequestId() }),
+  confirmSandboxOrder: (orderId: string) => call<{ success: true; credited: number }>("confirmCompetitionPassOrderSandbox", { orderId }),
+  refund: (passId: string, reason: string) => call<{ success: true; eligibility: string }>("requestCompetitionPassRefund", { passId, reason }),
+  requestPayout: () => call<{ success: true; amountCents: number; weekKey: string; environment: "test" | "live"; replayed: boolean }>("requestCompetitionPayout", {}),
+  settlePayout: (payoutId: string, decision: "paid" | "failed") => call<{ success: true }>("settleCompetitionPayout", { payoutId, decision }),
+
+  // ───── leituras (tempo real, filtradas pelas regras do Firestore) ─────
+  /** Desafios e eventos em que a pessoa está (ou foi convidada por uma proposta): duas consultas simples, sem ler o que não é dela. */
+  subscribeMine(uid: string, { onData, onError }: Handlers<Competition[]>): Unsubscribe {
+    const sides = new Map<string, Map<string, Competition>>([["in", new Map()], ["invited", new Map()]]);
+    let cache = true;
+    const emit = () => { const merged = new Map<string, Competition>(); sides.forEach(rows => rows.forEach((row, id) => merged.set(id, row))); onData([...merged.values()].sort((a, b) => a.terms.startsAtMs - b.terms.startsAtMs || a.id.localeCompare(b.id)), cache); };
+    const listen = (side: string, field: string, withStatus: boolean) => onSnapshot(
+      withStatus ? query(collection(db, "competitions"), where(field, "array-contains", uid), where("status", "in", ACTIVE_STATUSES), limit(50)) : query(collection(db, "competitions"), where(field, "array-contains", uid), limit(20)),
+      snapshot => { const rows = sides.get(side)!; rows.clear(); snapshot.docs.forEach(item => rows.set(item.id, normalizeCompetition(item.id, item.data()))); cache = cache && snapshot.metadata.fromCache; if (!snapshot.metadata.fromCache) cache = false; emit(); }, onError);
+    const stops = [listen("in", "participantIds", true), listen("invited", "invitedIds", false)];
+    return () => stops.forEach(stop => stop());
+  },
+  subscribeEvents({ onData, onError }: Handlers<Competition[]>): Unsubscribe {
+    return onSnapshot(query(collection(db, "competitions"), where("kind", "==", "event"), where("status", "in", EVENT_VISIBLE_STATUSES), orderBy("startsAtMs", "desc"), limit(30)),
+      snapshot => onData(snapshot.docs.map(item => normalizeCompetition(item.id, item.data())), snapshot.metadata.fromCache), onError);
+  },
+  /** A organização também vê os rascunhos (regra do Firestore: só a marca de Sênior). */
+  subscribeEventDrafts({ onData, onError }: Handlers<Competition[]>): Unsubscribe {
+    return onSnapshot(query(collection(db, "competitions"), where("kind", "==", "event"), where("status", "==", "draft"), limit(20)),
+      snapshot => onData(snapshot.docs.map(item => normalizeCompetition(item.id, item.data())), snapshot.metadata.fromCache), onError);
+  },
+  subscribeCompetition(id: string, { onData, onError }: Handlers<Competition | null>): Unsubscribe {
+    return onSnapshot(doc(db, "competitions", id), snapshot => onData(snapshot.exists() ? normalizeCompetition(snapshot.id, snapshot.data()) : null, snapshot.metadata.fromCache), onError);
+  },
+  subscribeProgress(id: string, { onData, onError }: Handlers<Progress>): Unsubscribe {
+    return onSnapshot(doc(db, "competition_progress", id), snapshot => onData(normalizeProgress(snapshot.exists() ? snapshot.data() : undefined), snapshot.metadata.fromCache), onError);
+  },
+  subscribePasses(uid: string, { onData, onError }: Handlers<Pass[]>): Unsubscribe {
+    return onSnapshot(query(collection(db, "competition_passes"), where("ownerId", "==", uid), limit(100)),
+      snapshot => onData(snapshot.docs.map(item => ({ id: item.id, state: item.get("state"), competitionId: item.get("competitionId") || null, environment: String(item.get("environment") || "test"), createdAtMs: Number(item.get("createdAtMs")) || 0 }) as Pass), snapshot.metadata.fromCache), onError);
+  },
+  subscribeWallet(uid: string, { onData, onError }: Handlers<WalletEntry[]>): Unsubscribe {
+    return onSnapshot(query(collection(db, "competition_wallet_entries"), where("userId", "==", uid), limit(100)),
+      snapshot => onData(snapshot.docs.map(item => ({ id: item.id, competitionId: String(item.get("competitionId") || ""), amountCents: Number(item.get("amountCents")) || 0, state: item.get("state"), payoutId: item.get("payoutId") || null }) as WalletEntry), snapshot.metadata.fromCache), onError);
+  },
+  subscribeSettings({ onData, onError }: Handlers<Settings>): Unsubscribe {
+    return onSnapshot(doc(db, "competition_settings", "global"), snapshot => onData(normalizeSettings(snapshot.exists() ? snapshot.data() : undefined), snapshot.metadata.fromCache), onError);
+  },
+  /** Motoristas de uma empresa (perfis públicos), para escolher o representante no confronto de empresas. */
+  async loadCompanyDrivers(companyId: string): Promise<{ uid: string; name: string }[]> {
+    const snapshot = await getDocs(query(collection(db, "public_users"), where("companyId", "==", companyId), limit(40)));
+    return snapshot.docs.filter(row => row.get("deleted") !== true && String(row.get("status") || "") !== "inactive").map(row => ({ uid: row.id, name: String(row.get("name") || "Motorista") }));
+  },
+  /** Histórico paginado (20 por página) com filtros de modalidade, simulador, período e situação; o resultado (vitória/derrota/empate) filtra na tela. */
+  async loadHistory(uid: string, filters: HistoryFilters, cursor: DocumentSnapshot | null, pageSize = 20): Promise<{ rows: Competition[]; cursor: DocumentSnapshot | null; done: boolean }> {
+    const parts = [where("participantIds", "array-contains", uid), where("status", "in", filters.status ? [filters.status] : FINISHED_STATUSES)];
+    if (filters.modality) parts.push(where("modality", "==", filters.modality));
+    if (filters.simulatorId) parts.push(where("simulatorId", "==", filters.simulatorId));
+    if (filters.fromMs) parts.push(where("endsAtMs", ">=", filters.fromMs));
+    if (filters.toMs) parts.push(where("endsAtMs", "<=", filters.toMs));
+    const snapshot = await getDocs(query(collection(db, "competitions"), ...parts, orderBy("endsAtMs", "desc"), ...(cursor ? [startAfter(cursor)] : []), limit(pageSize)));
+    return { rows: snapshot.docs.map(item => normalizeCompetition(item.id, item.data())), cursor: snapshot.docs.at(-1) || null, done: snapshot.docs.length < pageSize };
+  },
+};

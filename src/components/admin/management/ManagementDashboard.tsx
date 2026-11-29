@@ -1,8 +1,8 @@
 import React, { useId, useLayoutEffect, useRef } from "react";
-import { ArrowRight, BellRing, CalendarDays, ChevronDown, ClipboardPaste, Handshake, Headset, Wallet, List, MapPinned, Pencil, Truck, UsersRound, Warehouse } from "lucide-react";
+import { ArrowRight, BellRing, CalendarDays, ChevronDown, ClipboardPaste, Handshake, Headset, Wallet, List, MapPinned, Pencil, Swords, Truck, UsersRound, Warehouse } from "lucide-react";
 import "./ManagementDashboard.css";
 
-export type ManagementAction = "operations" | "assign" | "activeJobs" | "teams" | "hr" | "fleet" | "trips" | "partnerships" | "rewards";
+export type ManagementAction = "operations" | "assign" | "activeJobs" | "teams" | "hr" | "fleet" | "trips" | "partnerships" | "rewards" | "competitions";
 const actions = [
   { id: "operations", label: "Operações", icon: List },
   { id: "assign", label: "Designar Trabalhos", icon: ClipboardPaste },
@@ -13,6 +13,7 @@ const actions = [
   { id: "trips", label: "Viagens", icon: MapPinned },
   { id: "partnerships", label: "Parcerias B2P", icon: Handshake },
   { id: "rewards", label: "Carteira", icon: Wallet },
+  { id: "competitions", label: "Competições", icon: Swords },
 ] as const;
 
 /** Keep a full currency amount on one line, also with large real totals. */

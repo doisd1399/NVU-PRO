@@ -627,6 +627,54 @@ service cloud.firestore {
       allow delete: if hasLegacySeniorPanelAccess() || isSenior();
     }
 
+    // Competições: desafios e eventos oficiais. SOMENTE o servidor escreve (callables). Cada participante lê a competição em que está
+    // (ou para a qual foi convidado em uma proposta); eventos publicados são visíveis a qualquer pessoa autenticada; rascunhos, só à organização.
+    // Passes, pedidos, carteira e pagamentos são privados do dono e da organização. O perfil competitivo (estatísticas homologadas e
+    // referências de veículos favoritos) é público para quem está autenticado: é o que se consulta antes de convidar.
+    match /competitions/{competitionId} {
+      allow get, list: if isAuthenticated() && (isSenior() ||
+        request.auth.uid in resource.data.participantIds ||
+        request.auth.uid in resource.data.get('invitedIds', []) ||
+        (resource.data.kind == 'event' && resource.data.status in ['invited', 'confirmed', 'live', 'preliminary', 'review', 'completed']));
+      allow write: if false;
+    }
+    match /competition_progress/{competitionId} {
+      allow get, list: if isAuthenticated() && (isSenior() || request.auth.uid in resource.data.participantIds);
+      allow write: if false;
+    }
+    match /competition_profiles/{profileId} {
+      allow get: if isAuthenticated();
+      allow list: if false;
+      allow write: if false;
+    }
+    match /competition_settings/{settingsId} {
+      allow get: if isAuthenticated();
+      allow list: if false;
+      allow write: if false;
+    }
+    match /competition_passes/{passId} {
+      allow get, list: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || isSenior());
+      allow write: if false;
+    }
+    match /competition_pass_orders/{orderId} {
+      allow get, list: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || isSenior());
+      allow write: if false;
+    }
+    match /competition_refund_requests/{refundId} {
+      allow get, list: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || isSenior());
+      allow write: if false;
+    }
+    match /competition_wallet_entries/{entryId} {
+      allow get, list: if isAuthenticated() && (resource.data.userId == request.auth.uid || isSenior());
+      allow write: if false;
+    }
+    match /competition_payouts/{payoutId} {
+      allow get, list: if isAuthenticated() && (resource.data.userId == request.auth.uid || isSenior());
+      allow write: if false;
+    }
+    match /competition_trip_ledger/{ledgerId} { allow read, write: if false; }
+    match /competition_stats_ledger/{ledgerId} { allow read, write: if false; }
+
     match /public_users/{userId} {
       allow read: if isAuthenticated();
       allow write: if false;

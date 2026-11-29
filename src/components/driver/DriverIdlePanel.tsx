@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ArrowLeft, ArrowRight, Briefcase, CheckCircle2, ChevronDown, ChevronRight, ClipboardList, Clock, History, KeyRound, Package, Route, Trophy, Truck, UserRound, Wallet } from "lucide-react";
+import { ArrowLeft, ArrowRight, Briefcase, CheckCircle2, ChevronDown, ChevronRight, ClipboardList, Clock, History, KeyRound, Package, Route, Swords, Trophy, Truck, UserRound, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useSessionStore } from "../../context/AppContext";
 import { useDriverRewards } from "../../hooks/useRewards";
@@ -18,13 +18,15 @@ type IdleMenuItem = { id: string; label: string; icon: LucideIcon; hint?: string
  * Painel do motorista sem operação: status no topo e uma lista de opções (mesmo desenho da Central de gestão).
  * "Ver Trabalhos" e "Histórico de operações" abrem a própria tela dentro do painel, com botão de voltar.
  */
-export function DriverIdlePanel({ online, suspended, onAvailabilityChange, onProfile, onWallet, current = null, onCurrent, workJobIds = [], works, history, defaultView = "menu", children }: {
+export function DriverIdlePanel({ online, suspended, onAvailabilityChange, onProfile, onWallet, onCompetitions, current = null, onCurrent, workJobIds = [], works, history, defaultView = "menu", children }: {
   online: boolean;
   suspended: boolean;
   onAvailabilityChange: (online: boolean) => void;
   onProfile: () => void;
   /** Abre a página Carteira (ofertas, recebimentos e histórico de ganhos). */
   onWallet: () => void;
+  /** Abre Competições (desafios, eventos e histórico). Sem o atalho, o item não aparece. */
+  onCompetitions?: () => void;
   /** Trabalho em andamento (se houver): a opção "Trabalho atual" abre a tela da operação. */
   current?: { name: string; progress?: string } | null;
   onCurrent?: () => void;
@@ -46,6 +48,7 @@ export function DriverIdlePanel({ online, suspended, onAvailabilityChange, onPro
     { id: "works", label: "Ver Trabalhos", icon: Briefcase, badge: worksNew > 0 ? `${worksNew} ${worksNew === 1 ? "nova" : "novas"}` : worksCount || undefined, onSelect: () => setView("works") },
     { id: "history", label: "Histórico de operações", icon: History, onSelect: () => setView("history") },
     { id: "wallet", label: "Carteira", icon: Wallet, onSelect: onWallet },
+    ...(onCompetitions ? [{ id: "competitions", label: "Competições", icon: Swords, hint: "Desafios, eventos e histórico", onSelect: onCompetitions }] : []),
     { id: "profile", label: "Perfil", icon: UserRound, onSelect: onProfile },
     { id: "achievements", label: "Conquistas", icon: Trophy, hint: "Metas do dia, da semana e do mês", onSelect: () => setView("achievements") },
   ];

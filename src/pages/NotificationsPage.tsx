@@ -6,7 +6,7 @@ import { useSessionStore, useOperationalStore } from "../context/AppContext";
 import { useCompanyStore } from "../context/CompanyContext";
 import { PageHeader } from "../components/partnerships/shared";
 import { NotificationList } from "../components/NotificationList";
-import { chatNotificationPath, corporateNotificationTab } from "../lib/notificationNavigation";
+import { corporateNotificationTab, directNotificationPath } from "../lib/notificationNavigation";
 import { resolveSimulatorDisplayLabel } from "../lib/simulatorOptions";
 import "../components/partnerships/Partnerships.css";
 
@@ -23,7 +23,7 @@ export default function NotificationsPage() {
 
   const open = (notification: AppNotification) => {
     const record = notification as unknown as Record<string, any>;
-    const chat = chatNotificationPath(record, role);
+    const chat = directNotificationPath(record, role);
     if (chat) { navigate(chat); return; }
     if (role === "admin") {
       const tab = corporateNotificationTab(record);

@@ -1,0 +1,387 @@
+/**
+ * Competições — perfil competitivo, veículos favoritos e o ciclo do DESAFIO (convite → aceite → presença → início → encerramento).
+ * Toda função recebe o banco e o ambiente (relógio, carimbo, portas), então roda igual no servidor e nos testes com banco simulado.
+ * Regra de transação do Firestore: todas as leituras antes de qualquer escrita.
+ */
+import {
+  COMPETITIONS, COMPETITION_PASSES, COMPETITION_PROFILES, LIMITS, allAccepted, allPresent, assertDistinct, assertModalitySize, changedAspects, digest, memberList,
+  normalizeFavoriteIds, normalizeTerms, preStartTransition, termsFingerprint, vehicleAllowed, PRE_START, emptyStats,
+  type CompetitionLike, type Member, type Modality, type Status, type Terms,
+} from "./competitionPolicy";
+import {
+  loadDriver, loadManagedCompany, memberFrom, managersOf, notify, passRef, uidOf, writePassMove,
+  type Context, type Data, type DB, type Env, type Loaded, type Tx,
+} from "./competitionShared";
+import { readCompanyAccess } from "./companyAccess";
+import { fail, id, text } from "./operationalCommandPolicy";
+
+const obj = (value: unknown): Data => value && typeof value === "object" && !Array.isArray(value) ? value as Data : {};
+export const likeOf = (c: Data): CompetitionLike => ({ modality: c.modality, status: c.status, version: Number(c.version) || 1, members: c.members || {}, companyAuth: c.companyAuth || {}, terms: c.terms, ...(c.event?.capacity ? { capacity: Number(c.event.capacity) } : {}) });
+const competitionRef = (db: DB, competitionId: string) => db.collection(COMPETITIONS).doc(competitionId);
+
+// ───────────────────────── Perfil competitivo e favoritos ─────────────────────────
+const profileDocId = (kind: "driver" | "company", subject: string) => `${kind}_${subject}`;
+
+/** Define (substitui) os até 3 veículos favoritos. Guarda só REFERÊNCIAS: o cadastro da frota não é duplicado. */
+export async function setFavorites(db: DB, context: Context, input: unknown, env: Env) {
+  const uid = uidOf(context), raw = obj(input);
+  const kind = raw.kind === "company" ? "company" : raw.kind === "driver" ? "driver" : fail("invalid-argument", "Informe se o perfil é de motorista ou de empresa.");
+  const vehicleIds = normalizeFavoriteIds(raw.vehicleIds);
+  const companyId = kind === "company" ? id(raw.companyId, "Empresa") : "";
+  return db.runTransaction(async tx => {
+    const subject = kind === "company" ? companyId : uid;
+    const ref = db.collection(COMPETITION_PROFILES).doc(profileDocId(kind, subject));
+    const [profile, vehicles] = await Promise.all([tx.get(ref), Promise.all(vehicleIds.map(vehicleId => tx.get(db.collection("veiculos").doc(vehicleId))))]);
+    let owningCompany = companyId;
+    if (kind === "company") await loadManagedCompany(db, tx, context, companyId);
+    else {
+      const user = (await tx.get(db.collection("users").doc(uid))).data() || {};
+      owningCompany = text(user.companyId);
+      const access = owningCompany ? await readCompanyAccess(db, tx, uid, owningCompany) : null;
+      if (!access || !access.active || !access.roles.includes("driver")) fail("failed-precondition", "Você precisa ter vínculo ativo com uma empresa para destacar veículos da frota.");
+    }
+    vehicles.forEach((snap, index) => {
+      if (!snap.exists) fail("not-found", "Um dos veículos não foi encontrado na frota.");
+      if (text(snap.get("companyId")) !== owningCompany) fail("permission-denied", "Só é possível destacar veículos da frota cadastrada da empresa.");
+      if (text(snap.get("status")) === "maintenance" || snap.get("deleted") === true) fail("failed-precondition", `O veículo ${text(snap.get("name")) || vehicleIds[index]} não está disponível na frota.`);
+    });
+    const base = profile.exists ? profile.data() || {} : { kind, subjectId: subject, stats: emptyStats() };
+    const favorites = vehicleIds.map(vehicleId => ({ vehicleId, companyId: owningCompany, ownerUid: uid, addedAtMs: (Array.isArray(base.favorites) ? base.favorites : []).find((f: Data) => f.vehicleId === vehicleId)?.addedAtMs || env.now }));
+    tx.set(ref, { ...base, kind, subjectId: subject, favorites, updatedAtMs: env.now }, { merge: false });
+    return { success: true, favorites: favorites.map(f => f.vehicleId) };
+  });
+}
+
+/** Perfil competitivo lido por qualquer participante autenticado: identidade pública, estatísticas HOMOLOGADAS e favoritos resolvidos agora. */
+export async function getCompetitiveProfile(db: DB, context: Context, input: unknown, env: Env) {
+  uidOf(context);
+  const raw = obj(input), kind = raw.kind === "company" ? "company" : raw.kind === "driver" ? "driver" : fail("invalid-argument", "Informe se o perfil é de motorista ou de empresa.");
+  const subject = id(raw.id, "Perfil");
+  const found = kind === "driver" ? (await db.collection("public_users").doc(subject).get()).data() : (await db.collection("public_companies").doc(subject).get()).data();
+  const identity: Data = found && found.deleted !== true ? found : fail("not-found", "O perfil não foi encontrado.");
+  const profile = (await db.collection(COMPETITION_PROFILES).doc(profileDocId(kind, subject)).get()).data() || {};
+  const stats = profile.stats && typeof profile.stats === "object" ? profile.stats as Data : null;
+  const companyId = kind === "company" ? subject : text(identity.companyId);
+  const company = companyId ? (await db.collection("public_companies").doc(companyId).get()).data() || {} : {};
+  const refs: Data[] = Array.isArray(profile.favorites) ? profile.favorites.slice(0, LIMITS.maxFavorites) : [];
+  const favorites = await Promise.all(refs.map(async ref => {
+    const vehicle = (await db.collection("veiculos").doc(text(ref.vehicleId)).get()).data();
+    // Referência que deixou de valer (veículo removido ou de outra empresa): aparece como indisponível, nunca com dados antigos.
+    if (!vehicle || text(vehicle.companyId) !== text(ref.companyId) || text(ref.companyId) !== companyId) return { vehicleId: text(ref.vehicleId), available: false };
+    const fleet = (await db.collection("frotas").doc(text(ref.companyId)).get()).data() || {};
+    return {
+      vehicleId: text(ref.vehicleId), available: true, name: text(vehicle.name), plate: text(vehicle.plate), paintCode: text(vehicle.paintCode), status: text(vehicle.status),
+      companyId: text(ref.companyId), companyName: text(fleet.companyName) || text(fleet.name) || text(fleet.fleetName), simulatorId: await env.ports.simulatorOfCompany(fleet), photoOwnerId: text(ref.ownerUid),
+    };
+  }));
+  const completed = Number(stats?.completed) || 0;
+  return {
+    success: true, kind, id: subject, name: text(kind === "driver" ? identity.name : identity.companyName || identity.name || identity.fleetName), photoURL: text(kind === "driver" ? identity.profilePhotoURL : identity.logoUrl || identity.logoURL || identity.companyLogoURL),
+    description: kind === "company" ? text(identity.profileDescription) : "", companyId, companyName: text(company.companyName) || text(company.name) || text(company.fleetName),
+    debut: completed === 0,
+    stats: completed > 0 ? { completed, wins: Number(stats?.wins) || 0, losses: Number(stats?.losses) || 0, draws: Number(stats?.draws) || 0 } : null,
+    recent: completed > 0 && Array.isArray(stats?.recent) ? (stats!.recent as Data[]).slice(0, LIMITS.recentResults) : [], favorites,
+  };
+}
+
+// ───────────────────────── Desafio: criação ─────────────────────────
+type Slot = { loaded: Loaded; team: "" | "A" | "B"; representative: boolean };
+
+/** Cria o desafio e RESERVA o passe do criador na mesma transação. O pedido (requestId) é fixo: repetir devolve o mesmo desafio. */
+export async function createChallenge(db: DB, context: Context, input: unknown, env: Env) {
+  const uid = uidOf(context), raw = obj(input);
+  const modality = text(raw.modality) as Modality;
+  if (!["duel", "pairs", "companies"].includes(modality)) fail("invalid-argument", "Escolha a modalidade do desafio.");
+  const requestId = id(raw.requestId, "Pedido");
+  const competitionId = `ch_${digest([uid, requestId]).slice(0, 40)}`;
+  const outcome = await db.runTransaction(async tx => {
+    const ref = competitionRef(db, competitionId);
+    const existing = await tx.get(ref);
+    // Fingerprint do que o criador pediu: o mesmo pedido com outros dados é recusado, o mesmo pedido repetido devolve o mesmo desafio.
+    const fingerprint = digest([uid, modality, raw.opponentIds, raw.partnerId, raw.companies, raw.companyId, raw.representativeId, raw.terms]);
+    if (existing.exists) { if (existing.get("createdBy") !== uid || existing.get("fingerprint") !== fingerprint) fail("failed-precondition", "Este pedido já foi utilizado com outros dados."); return { competitionId, replayed: true, notify: null }; }
+
+    const slots: Slot[] = [];
+    let companyAuth: Data = {};
+    if (modality === "companies") {
+      const ownCompanyId = id(raw.companyId, "Sua empresa");
+      await loadManagedCompany(db, tx, context, ownCompanyId);
+      const others: Data[] = Array.isArray(raw.companies) ? raw.companies : [];
+      const reps = [{ companyId: ownCompanyId, representativeId: text(raw.representativeId) || uid }, ...others.map(item => ({ companyId: id(obj(item).companyId, "Empresa"), representativeId: id(obj(item).representativeId, "Representante") }))];
+      for (const item of reps) slots.push({ loaded: await loadDriver(db, tx, env, item.representativeId, item.companyId), team: "", representative: true });
+      assertDistinct(slots.map(s => s.loaded.uid), slots.map(s => s.loaded.companyId), modality);
+      companyAuth = { [ownCompanyId]: { status: "authorized", byUid: uid, atMs: env.now, version: 1 } };
+    } else {
+      const creator = await loadDriver(db, tx, env, uid);
+      slots.push({ loaded: creator, team: modality === "pairs" ? "A" : "", representative: false });
+      const opponents: string[] = (Array.isArray(raw.opponentIds) ? raw.opponentIds : []).map((x: unknown) => id(x, "Adversário"));
+      if (modality === "pairs") {
+        const partner = id(raw.partnerId, "Parceiro de dupla");
+        slots.push({ loaded: await loadDriver(db, tx, env, partner), team: "A", representative: false });
+        for (const opponent of opponents) slots.push({ loaded: await loadDriver(db, tx, env, opponent), team: "B", representative: false });
+      } else for (const opponent of opponents) slots.push({ loaded: await loadDriver(db, tx, env, opponent), team: "", representative: false });
+      assertDistinct(slots.map(s => s.loaded.uid), slots.map(s => s.loaded.companyId), modality);
+    }
+    assertModalitySize(modality, slots.length);
+    const creatorSlot = slots.find(s => s.loaded.uid === uid) || slots[0];
+    const terms = normalizeTerms({ ...obj(raw.terms), simulatorId: creatorSlot.loaded.simulatorId }, env.now);
+    for (const slot of slots) if (slot.loaded.simulatorId !== terms.simulatorId) fail("failed-precondition", `${slot.loaded.name} compete em outro simulador (${slot.loaded.companyName}).`);
+
+    // Passe do criador: o indicado ou o primeiro disponível. Reservar já grava o vínculo; o consumo só acontece no início.
+    const wantedPass = text(raw.passId);
+    const [passSnap, open] = await Promise.all([
+      wantedPass ? tx.get(passRef(db, wantedPass)) : tx.get(db.collection(COMPETITION_PASSES).where("ownerId", "==", uid).where("state", "==", "available").limit(1)),
+      tx.get(db.collection(COMPETITIONS).where("createdBy", "==", uid).where("status", "in", ["invited", "confirmed"]).limit(6)),
+    ]);
+    const found = "docs" in passSnap ? passSnap.docs[0] : passSnap.exists ? passSnap : undefined;
+    const passDoc = found && found.exists && text(found.get("ownerId")) === uid ? found : fail("failed-precondition", "PASS_REQUIRED: Você precisa de um passe de organização disponível para criar o desafio.");
+    if (open.size >= 5) fail("resource-exhausted", "Você já tem 5 desafios aguardando resposta ou início.");
+
+    const members: Record<string, Member> = {};
+    for (const slot of slots) {
+      const own = slot.loaded.uid === uid;
+      members[slot.loaded.uid] = memberFrom(slot.loaded, { team: slot.team, representative: slot.representative, response: own ? "accepted" : "pending", acceptedVersion: own ? 1 : 0 });
+    }
+    const participantIds = Object.keys(members);
+    const title = modality === "duel" ? `${slots[0].loaded.name} × ${slots[1].loaded.name}` : modality === "pairs" ? "Dupla × Dupla" : slots.map(s => s.loaded.companyName).join(" × ");
+    const doc: Data = {
+      schemaVersion: 1, kind: "challenge", modality, status: "invited", title, createdBy: uid, createdAtMs: env.now, updatedAtMs: env.now, fingerprint,
+      version: 1, terms, startsAtMs: terms.startsAtMs, endsAtMs: terms.endsAtMs, simulatorId: terms.simulatorId,
+      members, participantIds, invitedIds: [], companyIds: [...new Set(slots.map(s => s.loaded.companyId))], companyAuth,
+      acceptedVersions: [], proposal: null, passes: { [uid]: passDoc.id }, event: null, startedAtMs: 0, endedAtMs: 0, closedReason: "", result: null,
+    };
+    tx.create(ref, doc);
+    writePassMove(tx, passDoc.ref, passDoc.data() || {}, "reserve", competitionId, env);
+    return { competitionId, replayed: false, notify: { slots, creatorName: creatorSlot.loaded.name, uid, title, modality } };
+  });
+  if (outcome.notify) await notifyInvites(db, env, competitionId, outcome.notify);
+  return { success: true, competitionId, replayed: outcome.replayed };
+}
+
+async function notifyInvites(db: DB, env: Env, competitionId: string, info: { slots: Slot[]; creatorName: string; uid: string; title: string; modality: Modality }) {
+  for (const slot of info.slots) {
+    if (slot.loaded.uid !== info.uid) await notify(db, env, [slot.loaded.uid], { type: "COMPETITION_INVITE", competitionId, title: "Convite para competição", message: `${info.creatorName} convidou você para ${info.title}. Veja as condições e responda.`, companyId: slot.loaded.companyId });
+    if (info.modality === "companies") {
+      const managers = (await managersOf(db, slot.loaded.companyId)).filter(m => m !== info.uid);
+      await notify(db, env, managers, { type: "COMPETITION_AUTH", competitionId, title: "Autorize a representação", message: `${slot.loaded.name} foi indicado para representar ${slot.loaded.companyName} em ${info.title}. Autorize ou recuse.`, companyId: slot.loaded.companyId, target: "corporate" });
+    }
+  }
+}
+
+// ───────────────────────── Passes e transição de estado antes do início ─────────────────────────
+type PassSnaps = { uid: string; passId: string; snap: FirebaseFirestore.DocumentSnapshot }[];
+async function readPasses(tx: Tx, db: DB, c: Data): Promise<PassSnaps> {
+  const entries = Object.entries((c.passes || {}) as Record<string, string>);
+  return Promise.all(entries.map(async ([uid, passId]) => ({ uid, passId, snap: await tx.get(passRef(db, passId)) })));
+}
+
+/** Aplica a transição natural do estado (aceites, presença, horário, expiração) e mexe nos passes: consome ao começar, libera ao encerrar sem começar. */
+export function settle(tx: Tx, env: Env, ref: FirebaseFirestore.DocumentReference, c: Data, passes: PassSnaps, extra: Data = {}): { status: Status; changed: boolean; reason: string } {
+  const next = preStartTransition(likeOf({ ...c, ...extra }), env.now, Number(c.createdAtMs) || env.now, { ignoreInviteTtl: c.kind === "event" });
+  const patch: Data = { ...extra, updatedAtMs: env.now };
+  if (next.status === "live") {
+    for (const p of passes) if (p.snap.exists) writePassMove(tx, p.snap.ref, p.snap.data() || {}, "consume", ref.id, env);
+    patch.status = "live"; patch.startedAtMs = env.now;
+  } else if (["cancelled", "declined", "expired"].includes(next.status)) {
+    for (const p of passes) if (p.snap.exists && (p.snap.get("state") === "reserved")) writePassMove(tx, p.snap.ref, p.snap.data() || {}, "release", ref.id, env);
+    patch.status = next.status; patch.closedReason = next.reason; patch.endedAtMs = env.now;
+  } else patch.status = next.status;
+  tx.update(ref, patch);
+  return { status: patch.status as Status, changed: patch.status !== c.status, reason: next.reason };
+}
+
+async function announce(db: DB, env: Env, competitionId: string, c: Data, status: Status, reason: string) {
+  const everyone = Object.keys(c.members || {});
+  if (status === "confirmed") await notify(db, env, everyone, { type: "COMPETITION_CONFIRMED", competitionId, refKey: `${competitionId}_v${c.version}`, title: "Competição confirmada", message: `Todos aceitaram ${c.title}. Confirme sua presença e o veículo antes do início.` });
+  else if (status === "live") await notify(db, env, everyone, { type: "COMPETITION_STARTED", competitionId, title: "Competição começou", message: `${c.title} começou. Suas viagens válidas já contam.` });
+  else if (["cancelled", "declined", "expired"].includes(status)) {
+    const why = status === "declined" ? "Um participante recusou." : status === "expired" ? "O prazo para os aceites acabou." : reason === "presence_missing" ? "Nem todos confirmaram presença a tempo." : "A competição foi cancelada.";
+    await notify(db, env, everyone, { type: "COMPETITION_CANCELLED", competitionId, title: "Competição não vai acontecer", message: `${c.title}: ${why} O passe do criador foi liberado.` });
+  }
+}
+
+// ───────────────────────── Responder, autorizar, propor, confirmar presença, cancelar ─────────────────────────
+export async function respondToChallenge(db: DB, context: Context, input: unknown, env: Env) {
+  const uid = uidOf(context), raw = obj(input), competitionId = id(raw.competitionId, "Competição"), decision = text(raw.decision);
+  if (!["accept", "decline"].includes(decision)) fail("invalid-argument", "Resposta inválida (aceitar ou recusar).");
+  const result = await db.runTransaction(async tx => {
+    const ref = competitionRef(db, competitionId), snap = await tx.get(ref);
+    if (!snap.exists) fail("not-found", "A competição não foi encontrada.");
+    const c = snap.data() || {}, me = (c.members || {})[uid] as Member | undefined;
+    if (!me) fail("permission-denied", "Você não participa desta competição.");
+    if (c.kind !== "challenge") fail("failed-precondition", "Eventos usam a inscrição, não o convite de desafio.");
+    if (!PRE_START.includes(c.status)) { if (c.status === "declined" && decision === "decline" && me!.response === "declined") return { c, status: c.status as Status, changed: false, reason: "", replayed: true }; fail("failed-precondition", "Esta competição não aceita mais respostas."); }
+    if (c.proposal) fail("failed-precondition", "Há uma proposta de alteração aguardando: responda a ela primeiro.");
+    const passes = await readPasses(tx, db, c);
+    const next = decision === "accept" ? "accepted" : "declined";
+    if (me!.response === next && (decision === "decline" || me!.acceptedVersion === c.version)) return { c, status: c.status as Status, changed: false, reason: "", replayed: true };
+    const members = { ...c.members, [uid]: { ...me, response: next, acceptedVersion: decision === "accept" ? c.version : me!.acceptedVersion } };
+    const moved = settle(tx, env, ref, c, passes, { members });
+    return { ...moved, c: { ...c, members }, replayed: false };
+  });
+  if (!result.replayed) {
+    await notify(db, env, [text(result.c.createdBy)].filter(x => x !== uid), { type: "COMPETITION_RESPONSE", competitionId, refKey: `${competitionId}_${uid}_${decision}`, target: result.c.modality === "companies" ? "corporate" : "driver", title: decision === "accept" ? "Convite aceito" : "Convite recusado", message: `${(result.c.members || {})[uid]?.name || "Um participante"} ${decision === "accept" ? "aceitou" : "recusou"} ${result.c.title}.` });
+    if (result.changed) await announce(db, env, competitionId, result.c, result.status, result.reason);
+  }
+  return { success: true, status: result.status, replayed: result.replayed };
+}
+
+/** Gestor da empresa autoriza (ou recusa) o motorista que a representa. O motorista ainda confirma pessoalmente. */
+export async function authorizeRepresentation(db: DB, context: Context, input: unknown, env: Env) {
+  const uid = uidOf(context), raw = obj(input), competitionId = id(raw.competitionId, "Competição"), companyId = id(raw.companyId, "Empresa"), decision = text(raw.decision);
+  if (!["authorize", "deny"].includes(decision)) fail("invalid-argument", "Decisão inválida.");
+  const result = await db.runTransaction(async tx => {
+    const ref = competitionRef(db, competitionId), snap = await tx.get(ref);
+    if (!snap.exists) fail("not-found", "A competição não foi encontrada.");
+    const c = snap.data() || {};
+    if (c.modality !== "companies" || !(c.companyIds || []).includes(companyId)) fail("failed-precondition", "Esta empresa não participa deste confronto.");
+    if (!PRE_START.includes(c.status)) fail("failed-precondition", "Esta competição não aceita mais respostas.");
+    await loadManagedCompany(db, tx, context, companyId);
+    const passes = await readPasses(tx, db, c);
+    const current = (c.companyAuth || {})[companyId];
+    const wanted = decision === "authorize" ? "authorized" : "denied";
+    if (current?.status === wanted && current.version === c.version) return { c, status: c.status as Status, changed: false, reason: "", replayed: true };
+    const companyAuth = { ...c.companyAuth, [companyId]: { status: wanted, byUid: uid, atMs: env.now, version: c.version } };
+    // Recusar a representação encerra o confronto (o passe volta ao criador).
+    const members = decision === "deny" ? Object.fromEntries(Object.entries(c.members).map(([k, m]) => [k, (m as Member).companyId === companyId ? { ...(m as Member), response: "declined" } : m])) : c.members;
+    const moved = settle(tx, env, ref, c, passes, { companyAuth, members });
+    return { ...moved, c: { ...c, companyAuth, members }, replayed: false };
+  });
+  if (!result.replayed && result.changed) await announce(db, env, competitionId, result.c, result.status, result.reason);
+  return { success: true, status: result.status, replayed: result.replayed };
+}
+
+export type ProposalInput = { competitionId: string; terms?: unknown; replace?: { from: string; to: string }[] };
+/**
+ * Proposta de alteração (remarcação, condições ou participante). NADA muda até todos aceitarem a nova versão; o passe continua vinculado.
+ * Quem propõe já conta como aceite da proposta.
+ */
+export async function proposeChange(db: DB, context: Context, input: unknown, env: Env) {
+  const uid = uidOf(context), raw = obj(input), competitionId = id(raw.competitionId, "Competição");
+  const replaceInput: Data[] = Array.isArray(raw.replace) ? raw.replace : [];
+  const result = await db.runTransaction(async tx => {
+    const ref = competitionRef(db, competitionId), snap = await tx.get(ref);
+    if (!snap.exists) fail("not-found", "A competição não foi encontrada.");
+    const c = snap.data() || {};
+    if (c.kind !== "challenge" || !PRE_START.includes(c.status)) fail("failed-precondition", "Só dá para propor alterações antes do início.");
+    if (!(c.members || {})[uid]) fail("permission-denied", "Você não participa desta competição.");
+    if (c.proposal) fail("failed-precondition", "Já existe uma proposta aguardando resposta.");
+    const base = c.terms as Terms;
+    const terms = normalizeTerms({ ...obj(raw.terms), simulatorId: base.simulatorId }, env.now, base);
+    const replace: { from: string; to: string; member: Member }[] = [];
+    for (const item of replaceInput) {
+      const from = id(obj(item).from, "Participante atual"), to = id(obj(item).to, "Novo participante");
+      const old = (c.members || {})[from] as Member | undefined;
+      if (!old) fail("invalid-argument", "O participante a substituir não está na competição.");
+      if (from === to || (c.members || {})[to]) fail("invalid-argument", "O novo participante já está na competição.");
+      // No confronto de empresas o novo representante precisa ser da MESMA empresa.
+      const loaded = await loadDriver(db, tx, env, to, c.modality === "companies" ? old!.companyId : undefined);
+      if (loaded.simulatorId !== terms.simulatorId) fail("failed-precondition", "O novo participante compete em outro simulador.");
+      replace.push({ from, to, member: memberFrom(loaded, { team: old!.team, representative: old!.representative }) });
+    }
+    if (!changedAspects(base, terms).length && !replace.length) fail("invalid-argument", "Nada mudou em relação à versão atual.");
+    const proposal = { id: `pr_${digest([competitionId, c.version, uid, env.now]).slice(0, 16)}`, version: (Number(c.version) || 1) + 1, proposedBy: uid, atMs: env.now, terms, fingerprint: termsFingerprint(terms), aspects: [...changedAspects(base, terms), ...(replace.length ? ["participantes"] : [])], replace, acceptances: { [uid]: true } };
+    tx.update(ref, { proposal, invitedIds: replace.map(r => r.to), updatedAtMs: env.now });
+    return { c, proposal };
+  });
+  const required = [...Object.keys(result.c.members), ...result.proposal.replace.map(r => r.to)].filter(x => x !== uid);
+  await notify(db, env, required, { type: "COMPETITION_PROPOSAL", competitionId, refKey: result.proposal.id, title: "Proposta de alteração", message: `${(result.c.members[uid] as Member).name} propôs alterar ${result.proposal.aspects.join(", ")} em ${result.c.title}. É preciso o aceite de todos.` });
+  return { success: true, proposalId: result.proposal.id, version: result.proposal.version };
+}
+
+export async function respondToProposal(db: DB, context: Context, input: unknown, env: Env) {
+  const uid = uidOf(context), raw = obj(input), competitionId = id(raw.competitionId, "Competição"), decision = text(raw.decision);
+  if (!["accept", "decline"].includes(decision)) fail("invalid-argument", "Resposta inválida (aceitar ou recusar).");
+  const result = await db.runTransaction(async tx => {
+    const ref = competitionRef(db, competitionId), snap = await tx.get(ref);
+    if (!snap.exists) fail("not-found", "A competição não foi encontrada.");
+    const c = snap.data() || {}, proposal = c.proposal as Data | null;
+    if (!proposal) return { c, applied: false, declined: false, replayed: true, status: c.status as Status, changed: false, reason: "" };
+    const replaced = new Set((proposal.replace as Data[]).map(r => text(r.from))), incoming = (proposal.replace as Data[]).map(r => text(r.to));
+    const required = [...Object.keys(c.members).filter(k => !replaced.has(k)), ...incoming];
+    if (!required.includes(uid)) fail("permission-denied", "Você não precisa responder a esta proposta.");
+    if (decision === "decline") { tx.update(ref, { proposal: null, invitedIds: [], lastProposal: { id: proposal.id, status: "declined", by: uid, atMs: env.now }, updatedAtMs: env.now }); return { c, applied: false, declined: true, replayed: false, status: c.status as Status, changed: false, reason: "" }; }
+    const acceptances = { ...(proposal.acceptances || {}), [uid]: true };
+    if (!required.every(k => acceptances[k] === true)) { tx.update(ref, { proposal: { ...proposal, acceptances }, updatedAtMs: env.now }); return { c, applied: false, declined: false, replayed: false, status: c.status as Status, changed: false, reason: "" }; }
+    // Todos aceitaram: aplica a nova versão. Presença e veículo precisam ser confirmados de novo; o passe continua o mesmo.
+    const version = Number(proposal.version), members: Record<string, Member> = {};
+    for (const [k, m] of Object.entries(c.members as Record<string, Member>)) if (!replaced.has(k)) members[k] = { ...m, response: "accepted", acceptedVersion: version, presenceVersion: 0, presenceAtMs: 0, vehicle: null };
+    for (const r of proposal.replace as Data[]) members[text(r.to)] = { ...(r.member as Member), response: "accepted", acceptedVersion: version, presenceVersion: 0, presenceAtMs: 0, vehicle: null };
+    const touched = new Set((proposal.replace as Data[]).map(r => (r.member as Member).companyId));
+    const companyAuth: Data = {};
+    for (const [companyId, auth] of Object.entries((c.companyAuth || {}) as Record<string, Data>)) if (!touched.has(companyId) || c.modality !== "companies") companyAuth[companyId] = { ...auth, version };
+    const terms = proposal.terms as Terms, participantIds = Object.keys(members);
+    const acceptedVersions = [...(c.acceptedVersions || []), { version, atMs: env.now, fingerprint: proposal.fingerprint, terms, acceptedBy: required }];
+    const passes = await readPasses(tx, db, c);
+    const moved = settle(tx, env, ref, c, passes, { version, terms, startsAtMs: terms.startsAtMs, endsAtMs: terms.endsAtMs, members, companyAuth, participantIds, invitedIds: [], proposal: null, acceptedVersions, companyIds: [...new Set(Object.values(members).map(m => m.companyId))], lastProposal: { id: proposal.id, status: "applied", by: uid, atMs: env.now } });
+    return { ...moved, c: { ...c, members, version }, applied: true, declined: false, replayed: false };
+  });
+  if (result.declined) await notify(db, env, [text(result.c.proposal?.proposedBy)].filter(x => x && x !== uid), { type: "COMPETITION_PROPOSAL_DECLINED", competitionId, refKey: `${competitionId}_${result.c.proposal?.id}`, title: "Proposta recusada", message: `A proposta de alteração de ${result.c.title} foi recusada. As condições anteriores continuam valendo.` });
+  if (result.applied) {
+    await notify(db, env, Object.keys(result.c.members), { type: "COMPETITION_VERSION", competitionId, refKey: `${competitionId}_v${result.c.version}`, title: "Nova versão aceita", message: `Todos aceitaram a alteração de ${result.c.title}. Confirme novamente sua presença e o veículo.` });
+    if (result.changed) await announce(db, env, competitionId, result.c, result.status, result.reason);
+  }
+  return { success: true, applied: result.applied, declined: result.declined, replayed: result.replayed };
+}
+
+/** Confirma presença e REGISTRA o veículo da frota escolhido, conferindo o regulamento. */
+export async function confirmPresence(db: DB, context: Context, input: unknown, env: Env) {
+  const uid = uidOf(context), raw = obj(input), competitionId = id(raw.competitionId, "Competição"), vehicleId = id(raw.vehicleId, "Veículo");
+  const result = await db.runTransaction(async tx => {
+    const ref = competitionRef(db, competitionId);
+    const [snap, vehicleSnap] = await Promise.all([tx.get(ref), tx.get(db.collection("veiculos").doc(vehicleId))]);
+    if (!snap.exists) fail("not-found", "A competição não foi encontrada.");
+    const c = snap.data() || {}, me = (c.members || {})[uid] as Member | undefined;
+    if (!me) fail("permission-denied", "Você não participa desta competição.");
+    if (c.status !== "confirmed") fail("failed-precondition", c.status === "invited" ? "Aguarde todos aceitarem para confirmar a presença." : "A presença só pode ser confirmada antes do início.");
+    if (me!.acceptedVersion !== c.version) fail("failed-precondition", "Aceite a versão atual da competição antes de confirmar a presença.");
+    if (!vehicleSnap.exists || text(vehicleSnap.get("companyId")) !== me!.companyId) fail("permission-denied", "Escolha um veículo da frota da empresa que você representa.");
+    if (text(vehicleSnap.get("status")) === "maintenance" || vehicleSnap.get("deleted") === true) fail("failed-precondition", "Este veículo está em manutenção ou foi removido da frota.");
+    const simulatorId = await env.ports.simulatorOfCompany((await tx.get(db.collection("frotas").doc(me!.companyId))).data() || {});
+    const refusal = vehicleAllowed(c.terms, { vehicleId, simulatorId, name: text(vehicleSnap.get("name")) }, simulatorId);
+    if (refusal) fail("failed-precondition", refusal);
+    if (me!.presenceVersion === c.version && me!.vehicle?.vehicleId === vehicleId) return { c, status: c.status as Status, changed: false, reason: "", replayed: true };
+    const passes = await readPasses(tx, db, c);
+    const members = { ...c.members, [uid]: { ...me, presenceVersion: c.version, presenceAtMs: env.now, vehicle: { vehicleId, companyId: me!.companyId, name: text(vehicleSnap.get("name")) || "Veículo", plate: text(vehicleSnap.get("plate")), simulatorId, registeredAtMs: env.now } } };
+    const moved = settle(tx, env, ref, c, passes, { members });
+    return { ...moved, c: { ...c, members }, replayed: false };
+  });
+  if (!result.replayed && result.changed) await announce(db, env, competitionId, result.c, result.status, result.reason);
+  return { success: true, status: result.status, replayed: result.replayed };
+}
+
+/** Cancelamento ANTES do início: o passe reservado volta a ficar disponível. */
+export async function cancelCompetition(db: DB, context: Context, input: unknown, env: Env, opts: { organization?: boolean } = {}) {
+  const uid = uidOf(context), competitionId = id(obj(input).competitionId, "Competição");
+  const result = await db.runTransaction(async tx => {
+    const ref = competitionRef(db, competitionId), snap = await tx.get(ref);
+    if (!snap.exists) fail("not-found", "A competição não foi encontrada.");
+    const c = snap.data() || {};
+    if (c.status === "cancelled") return { c, replayed: true };
+    if (!opts.organization && c.createdBy !== uid) fail("permission-denied", "Só quem criou pode cancelar.");
+    if (![...PRE_START, "draft"].includes(c.status)) fail("failed-precondition", "Depois que a competição começa ela não pode ser cancelada.");
+    const passes = await readPasses(tx, db, c);
+    for (const p of passes) if (p.snap.exists && p.snap.get("state") === "reserved") writePassMove(tx, p.snap.ref, p.snap.data() || {}, "release", competitionId, env);
+    tx.update(ref, { status: "cancelled", closedReason: "cancelled_by_creator", endedAtMs: env.now, updatedAtMs: env.now, proposal: null, invitedIds: [] });
+    return { c, replayed: false };
+  });
+  if (!result.replayed) await announce(db, env, competitionId, result.c, "cancelled", "cancelled");
+  return { success: true, replayed: result.replayed };
+}
+
+/** Avança o relógio de UMA competição (expirar convites, cancelar por falta de presença, começar). Usado pela rotina agendada e após cada ação. */
+export async function advanceCompetition(db: DB, competitionId: string, env: Env) {
+  const result = await db.runTransaction(async tx => {
+    const ref = competitionRef(db, competitionId), snap = await tx.get(ref);
+    if (!snap.exists) return null;
+    const c = snap.data() || {};
+    if (!PRE_START.includes(c.status) || c.proposal) return null;
+    const passes = await readPasses(tx, db, c);
+    const moved = settle(tx, env, ref, c, passes);
+    return moved.changed ? { ...moved, c } : null;
+  });
+  if (result) await announce(db, env, competitionId, result.c, result.status, result.reason);
+  return result ? result.status : null;
+}
+
+export { allAccepted, allPresent, memberList };

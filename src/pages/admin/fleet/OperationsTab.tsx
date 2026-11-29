@@ -325,6 +325,7 @@ export default function OperationsTab({ active = true, view = "central", results
     if (action === "activeJobs") { commitNavigation(() => navigate("/admin/trabalhos-ativos")); return; }
     if (action === "partnerships") { commitNavigation(() => navigate("/admin/parcerias")); return; }
     if (action === "rewards") { commitNavigation(() => navigate("/admin/recompensas")); return; }
+    if (action === "competitions") { commitNavigation(() => navigate("/admin/competicoes")); return; }
     const state = action === "hr" ? { activeTab: "hr" } : action === "trips" ? { activeTab: "history" } : { activeTab: "fleet", activeFleetTab: action === "operations" ? "contracts" : action === "teams" ? "drivers" : "vehicles" };
     commitNavigation(() => navigate("/admin/fleet", { state }));
   };

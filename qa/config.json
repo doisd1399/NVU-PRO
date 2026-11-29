@@ -43,7 +43,10 @@
       "stable-figures",
       "context-assets",
       "context-bulletin",
-      "windows-voice"
+      "windows-voice",
+      "competitions-policy",
+      "competitions-core",
+      "competitions-ui"
     ],
     "web": [
       "harness",
@@ -130,7 +133,11 @@
       "weak-network-session",
       "pro-bubble-choice",
       "pro-bubble-dialog",
-      "personal-area-ui"
+      "personal-area-ui",
+      "competitions-policy",
+      "competitions-core",
+      "competitions-ui",
+      "competitions-rules-emulator"
     ],
     "release": [
       "harness",
@@ -217,7 +224,11 @@
       "weak-network-session",
       "pro-bubble-choice",
       "pro-bubble-dialog",
-      "personal-area-ui"
+      "personal-area-ui",
+      "competitions-policy",
+      "competitions-core",
+      "competitions-ui",
+      "competitions-rules-emulator"
     ]
   },
   "steps": {
@@ -1073,6 +1084,48 @@
         "scripts/test-notification-dismiss.mjs"
       ],
       "timeoutMs": 180000
+    },
+    "competitions-policy": {
+      "label": "Competições: regras puras (condições, passe reservado/consumido/liberado, estados, viagem que conta, classificação servidor=cliente, semana BRT, configurações sem valores inventados, avisos que abrem a competição certa)",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "scripts/test-competition-policy.mts"
+      ],
+      "timeoutMs": 90000
+    },
+    "competitions-core": {
+      "label": "Competições (banco simulado): favoritos por referência, desafio com passe reservado/consumido uma vez, aceites e versões, presença com veículo, progresso sem contar duas vezes, resultado/contestação/homologação, eventos oficiais, compra de passe e solicitação semanal de pagamento (ambiente de testes)",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "scripts/test-competitions.mts"
+      ],
+      "timeoutMs": 120000
+    },
+    "competitions-ui": {
+      "label": "Competições (navegador): telas reais de Desafios, Eventos, Histórico, detalhe, perfil competitivo e criação, com dados simulados",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-competitions-ui.mjs"
+      ],
+      "timeoutMs": 240000
+    },
+    "competitions-rules-emulator": {
+      "label": "Competições: regras reais do Firestore (leitura por participante/convidado/dono, eventos publicados, escrita só pelo servidor)",
+      "kind": "controlled",
+      "args": [
+        "./node_modules/firebase-tools/lib/bin/firebase.js",
+        "emulators:exec",
+        "--only",
+        "firestore",
+        "--project",
+        "demo-nvu-v36-4-staging",
+        "node --import ./scripts/guard-loopback-network.mjs scripts/test-competitions-rules-emulator.mjs"
+      ],
+      "timeoutMs": 240000
     }
   },
   "auditBlockersFile": "qa/audit-blockers.json"

@@ -7,6 +7,7 @@ import { DRIVER_PAYMENT_LABEL, PAYMENT_TONE, dateTimeText, type RewardPayment } 
 import { rewardErrorMessage } from "../../lib/rewards";
 import { BackLink, Section } from "../../components/partnerships/shared";
 import { DriverPixCard, ReceiptCard, Row } from "../../components/rewards/PaymentParts";
+import { CompetitionPrizesSection } from "../../components/competitions/CompetitionPrizesSection";
 
 const Pill = ({ status }: { status: RewardPayment["status"] }) => <span className="b2p-pill" data-tone={PAYMENT_TONE[status]} style={{ padding: "1px 9px", fontSize: 11 }}><i aria-hidden="true" />{DRIVER_PAYMENT_LABEL[status]}</span>;
 
@@ -25,6 +26,7 @@ export function ReceiptsTab({ payments, pix, ready, onOpen }: { payments: Reward
         : <p className="b2p-empty">{ready ? "Nenhum pagamento ainda." : "Carregando…"}</p>}
       <p className="b2p-hint">Pago por Pix. Confirme quando receber; se não chegar, conteste.</p>
     </Section>
+    <CompetitionPrizesSection />
   </>;
 }
 
