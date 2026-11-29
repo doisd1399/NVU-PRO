@@ -88,7 +88,7 @@ export const syncCompetitionProgress = functions.region(...CALLABLE_REGIONS).htt
 
 // ───────────────────────── Gatilho de viagens e rotina agendada ─────────────────────────
 /** Cada viagem gravada é julgada para as competições AO VIVO do motorista (uma consulta pequena; viagens sem relação não escrevem nada). */
-export const competitionOnTripWrite = functions.runWith({ failurePolicy: true }).region("us-central1").firestore
+export const competitionOnTripWrite = functions.region("us-central1").firestore
   .document("historico_viagens/{tripId}").onWrite(async (change, context) => {
     if (!change.after.exists) return;
     // A viagem em si já foi gravada: falha aqui não deve reentregar o evento em laço. O `competitionTick` e `syncCompetitionProgress` recompõem o progresso.

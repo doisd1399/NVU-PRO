@@ -137,7 +137,8 @@
       "competitions-policy",
       "competitions-core",
       "competitions-ui",
-      "competitions-rules-emulator"
+      "competitions-rules-emulator",
+      "competitions-emulator"
     ],
     "release": [
       "harness",
@@ -228,7 +229,8 @@
       "competitions-policy",
       "competitions-core",
       "competitions-ui",
-      "competitions-rules-emulator"
+      "competitions-rules-emulator",
+      "competitions-emulator"
     ]
   },
   "steps": {
@@ -1124,6 +1126,20 @@
         "--project",
         "demo-nvu-v36-4-staging",
         "node --import ./scripts/guard-loopback-network.mjs scripts/test-competitions-rules-emulator.mjs"
+      ],
+      "timeoutMs": 240000
+    },
+    "competitions-emulator": {
+      "label": "Competições: fluxo completo no emulador do Firestore com o Admin SDK real (transações, concorrência, passe, evento, carteira)",
+      "kind": "controlled",
+      "args": [
+        "./node_modules/firebase-tools/lib/bin/firebase.js",
+        "emulators:exec",
+        "--only",
+        "firestore",
+        "--project",
+        "demo-nvu-v36-4-staging",
+        "node --import ./scripts/guard-loopback-network.mjs scripts/test-competitions-emulator.mjs"
       ],
       "timeoutMs": 240000
     }
