@@ -1,18 +1,20 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useArenaBack } from "../../lib/arenaNav";
 import { toast } from "sonner";
 import { RefreshCw } from "lucide-react";
 import { useOperationalStore, useSessionStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
 import { competitionService } from "../../services/competitionService";
 import {
-  MODALITY_LABEL, OUTCOME_LABEL, STATUS_LABEL, competitionErrorMessage, formatMoneyCents, normalizeProgress, standingOf, viewerOf,
+  MODALITY_LABEL, OUTCOME_LABEL, PRO_MODE_RULE, STATUS_LABEL, competitionErrorMessage, formatMoneyCents, normalizeProgress, standingOf, viewerOf,
   type Competition, type Member, type Progress,
 } from "../../lib/competitions";
 import { fmtDateTime } from "../../components/partnerships/shared";
 import { Conditions, OfflineBanner, useSimulatorLabel, isOnlineNow, useOnline } from "../../components/competitions/CompetitionParts";
 import { Sheet } from "../../components/AssistantPanels";
-import { ArenaButton, ArenaShell, Ava, Cover, Empty, Note, Percurso, Row, Rows, Section, State, Tile, Tiles, Versus, clockOf, hourText, sceneFor, sidesOf, stageSlots, useNow, whenText } from "../../components/competitions/ArenaParts";
+import { ArenaButton, ArenaShell, Ava, Cover, Empty, Note, Percurso, PosterHero, Row, Rows, Section, State, Tile, Tiles, Versus, clockOf, hourText, sceneFor, sidesOf, stageSlots, useNow, whenText } from "../../components/competitions/ArenaParts";
+import { LiveBoard, LiveClock } from "../../components/competitions/LiveRoom";
 import { brtToMs, msToBrtInput } from "../../components/competitions/CompetitionSheets";
 import { useOrganization } from "./useOrganization";
 import "../../components/VoiceAssistantSettings.css";
@@ -60,7 +62,7 @@ export default function CompetitionDetailPage() {
     return () => stops.forEach(stop => stop());
   }, [id]);
   const online = useOnline();
-  const back = () => navigate(`/${role}/competicoes`);
+  const goBack = useArenaBack(), back = () => goBack(() => navigate(`/${role}/competicoes`, { replace: true }));
   const act = async (work: () => Promise<unknown>, success: string) => {
     if (!isOnlineNow()) { toast.error("Sem conexão. A ação NÃO foi enviada: tente de novo quando estiver online."); return; }
     setBusy(true);
@@ -73,8 +75,9 @@ export default function CompetitionDetailPage() {
 
   const view = viewerOf(comp, uid, managed, now), me = view.member;
   const standing = comp.result ? comp.result.standing : standingOf(comp, progress.members);
-  const showProgress = ["live", "preliminary", "review", "completed"].includes(comp.status) && (Boolean(me) || organization);
   const scoring = ["live", "preliminary", "review", "completed"].includes(comp.status);
+  // Evento oficial é público: qualquer pessoa acompanha. Desafio: só quem participa (e a organização).
+  const showProgress = scoring && (Boolean(me) || organization || comp.kind === "event");
   const myVehicles = me ? (vehicles as { id: string; companyId: string; name: string; plate?: string; status?: string }[]).filter(v => v.companyId === me.companyId && v.status !== "maintenance") : [];
   const event = comp.event, isEvent = comp.kind === "event";
   const joined = Boolean(me), full = Boolean(event && comp.participantIds.length >= event.capacity), preStart = comp.status === "invited" || comp.status === "confirmed";
@@ -88,7 +91,8 @@ export default function CompetitionDetailPage() {
 
   return shell(<>
     {!online ? <OfflineBanner /> : null}
-    <Cover src={sceneFor(comp)} ratio="16-10" title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} />
+    {isEvent && event?.posterUrl ? <PosterHero src={event.posterUrl} title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} />
+      : <Cover src={sceneFor(comp)} ratio="16-10" title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} />}
     <div className="arena-sec" style={{ gap: 8 }}>
       <State tone={comp.status === "completed" ? "good" : undefined}>{stateText(comp, joined)}</State>
       <span className="arena-note">{clock.text}{comp.status === "live" ? ` · atualizado ${progress.updatedAtMs ? hourText(progress.updatedAtMs) : "ainda sem registros"}` : ""}</span>
@@ -101,6 +105,7 @@ export default function CompetitionDetailPage() {
       {view.needsProposalAnswer ? <div className="arena-btns"><ArenaButton variant="solid" icon="check" disabled={busy} onClick={() => void act(() => competitionService.respondProposal(comp.id, "accept"), "Resposta enviada.")}>Aceitar proposta</ArenaButton><ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => competitionService.respondProposal(comp.id, "decline"), "Proposta recusada.")}>Recusar proposta</ArenaButton></div> : null}</div> : null}
 
     {needsAction || view.canPropose || view.canCancel || (isEvent && (joined && preStart || organization && (preStart || comp.status === "draft"))) ? <Section title="Sua vez">
+      {view.canRespond ? <div className="arena-card" data-testid="invite-conditions"><b>Condições do convite</b><Conditions c={comp} /><Note>{PRO_MODE_RULE.long}</Note></div> : null}
       {view.canRespond ? <div className="arena-btns"><ArenaButton variant="solid" icon="check" disabled={busy} onClick={() => void act(() => competitionService.respond(comp.id, "accept"), "Convite aceito.")}>Aceitar</ArenaButton><ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => competitionService.respond(comp.id, "decline"), "Convite recusado.")}>Recusar</ArenaButton></div> : null}
       {view.managerAuthCompanyIds.map(companyId => <div className="arena-card" key={companyId}><span className="arena-note">Autorize ou recuse a representação da sua empresa neste confronto.</span>
         <div className="arena-btns"><ArenaButton variant="solid" icon="check" disabled={busy} onClick={() => void act(() => competitionService.authorize(comp.id, companyId, "authorize"), "Representação autorizada.")}>Autorizar</ArenaButton>
@@ -122,13 +127,14 @@ export default function CompetitionDetailPage() {
       </div>
     </Section> : null}
 
-    {showProgress ? <Section title={result ? "Resultado" : "A prova agora"} aside={comp.status === "live" && me ? <button type="button" className="arena-link" style={{ fontSize: 13 }} disabled={busy} onClick={() => void act(() => competitionService.syncProgress(comp.id), "Contagem atualizada.")}><RefreshCw size={14} aria-hidden="true" />Atualizar</button> : undefined}>
+    {preStart ? <LiveClock comp={comp} /> : null}
+    {showProgress ? <Section title={result ? "Resultado" : "Ao vivo"} aside={comp.status === "live" && me ? <button type="button" className="arena-link" style={{ fontSize: 13 }} disabled={busy} onClick={() => void act(() => competitionService.syncProgress(comp.id), "Contagem atualizada.")}><RefreshCw size={14} aria-hidden="true" />Atualizar</button> : undefined}>
+      {!result ? <LiveClock comp={comp} /> : null}
       {me ? <div className="arena-progress"><small>Seu percurso</small><div><b>{mine?.valid ?? 0} de {goal}</b><span>viagens válidas</span></div><Percurso valid={mine?.valid ?? 0} goal={goal} />
         <small>{mine?.awaiting ? `${mine.awaiting} ${mine.awaiting === 1 ? "registro aguardando conferência" : "registros aguardando conferência"}` : "Nenhum registro aguardando conferência"}</small></div> : null}
       {result ? <><Tiles><Tile value={winner?.valid ?? 0} label={result.tie ? "Viagens (empate)" : "Viagens do vencedor"} /><Tile value={comp.resultByUid[uid] ? OUTCOME_LABEL[comp.resultByUid[uid]] : "—"} label="Seu resultado" /></Tiles>
-        <h3 style={{ fontSize: 17, fontWeight: 700, marginTop: 4 }}>{result.status === "final" ? "Classificação final (homologada)" : "Classificação do resultado preliminar"}</h3></>
-        : <h3 style={{ fontSize: 17, fontWeight: 700, marginTop: 4 }}>Classificação provisória</h3>}
-      <Rows>{standing.map(entry => <Row key={entry.id} label={`${String(entry.position).padStart(2, "0")}  ${entry.label}${entry.contributions && entry.kind === "team" ? ` (${entry.contributions.map(x => `${x.name.split(" ")[0]} ${x.valid}`).join(" + ")})` : ""}`}>{entry.valid}</Row>)}</Rows>
+        <h3 className="arena-h3">{result.status === "final" ? "Resultado final (homologado)" : "Resultado preliminar"}</h3></> : null}
+      <LiveBoard comp={comp} progress={progress} standing={standing} uid={uid} />
       {result ? <Note>{result.tie ? "Empate na liderança: registrado como empate." : result.winnerIds.length ? `Vencedor: ${winner?.label}.` : "Sem vencedor."}{comp.resultByUid[uid] ? ` Seu resultado: ${OUTCOME_LABEL[comp.resultByUid[uid]]}.` : ""}</Note>
         : <Note>Classificação após conferência. Progresso, classificação e resultado usam a mesma contagem de viagens válidas. Atualizado {progress.updatedAtMs ? fmtDateTime(progress.updatedAtMs) : "ainda sem registros"}.</Note>}
       {comp.status === "live" && Object.values(progress.members).some(r => r.awaiting > 0) ? <Note>Há registros aguardando conferência: o resultado só é publicado depois que forem conferidos (até 6 horas depois do fim).</Note> : null}
@@ -139,6 +145,7 @@ export default function CompetitionDetailPage() {
         <Row label="Modalidade">{isEvent ? "Evento oficial" : MODALITY_LABEL[comp.modality]}</Row>
         {isEvent && event ? <Row label="Vagas">{comp.participantIds.length} de {event.capacity}</Row> : <Row label="Participantes">{comp.participantIds.length}</Row>}
         <Row label="Meta">{goal} {goal === 1 ? "viagem válida" : "viagens válidas"}</Row>
+        <Row label="Registro das viagens">Somente Modo PRO</Row>
         <Row label="Início">{fmtDateTime(comp.terms.startsAtMs)}</Row><Row label="Fim">{fmtDateTime(comp.terms.endsAtMs)}</Row>
         <Row label="Veículo">{me?.vehicle ? `${me.vehicle.name}${me.vehicle.plate ? ` · ${me.vehicle.plate}` : ""}` : "Escolhido na presença"}</Row>
         {isEvent && event ? <>
@@ -150,11 +157,12 @@ export default function CompetitionDetailPage() {
       {isEvent && event?.mode === "fee" ? <Note>Evento com taxa pelo serviço de organização: não há premiação em dinheiro, e as taxas dos participantes não formam prêmio.</Note> : null}
       <h3 style={{ fontSize: 17, fontWeight: 700, marginTop: 6 }}>Como funciona</h3>
       <Note>Vence quem tiver mais viagens válidas confirmadas pela NVU entre o início e o fim, com o veículo registrado e dentro das condições. Empate fica registrado como empate.</Note>
+      <Note>{PRO_MODE_RULE.long}</Note>
       <button type="button" className="arena-more" aria-expanded={rules} onClick={() => setRules(v => !v)}>Ver regulamento ›</button>
       {rules ? <Conditions c={comp} /> : null}
     </Section>
 
-    <Section title="Participantes" aside={<span>{comp.participantIds.length}</span>}>
+    {!(scoring && showProgress) ? <Section title="Participantes" aside={<span>{comp.participantIds.length}</span>}>
       <div className="arena-people">{members.map(m => {
         const a = comp.modality === "companies" ? comp.companyAuth[m.companyId] ?? { status: "pending" as const } : undefined, presence = m.presenceVersion === comp.version && m.vehicle ? "presença confirmada" : "";
         const status = scoring && showProgress ? (progress.members[m.uid]?.awaiting ? "em validação" : comp.status === "live" ? "em prova" : "concluiu") : [RESPONSE_TEXT[m.response], a ? (a.status === "authorized" ? "gestor autorizou" : a.status === "denied" ? "gestor recusou" : "gestor ainda não autorizou") : "", presence].filter(Boolean).join(" · ");
@@ -162,8 +170,7 @@ export default function CompetitionDetailPage() {
           <span className="arena-person-id"><strong>{m.name}{m.uid === uid ? " (você)" : ""}</strong><small>{m.companyName || "Não informado"}{m.representative ? " · representante" : ""} · {status}</small>{m.vehicle ? <small>Veículo: {m.vehicle.name}{m.vehicle.plate ? ` · ${m.vehicle.plate}` : ""}</small> : null}</span>
           {scoring && showProgress ? <span className="arena-person-val">{progress.members[m.uid]?.valid ?? 0}/{goal}</span> : <ArenaButton size="sm" variant="quiet" icon="none" onClick={() => profile(m)}>Perfil</ArenaButton>}</div>;
       })}</div>
-    </Section>
-
+    </Section> : null}
 
     {result && ["preliminary", "review", "completed"].includes(comp.status) ? <Section title="Contestação e homologação">
       {comp.status === "preliminary" ? <Note>Resultado preliminar publicado em {fmtDateTime(result.publishedAtMs)}. {contestOpen ? `Você pode contestar até ${fmtDateTime(result.contestUntilMs)} (24 horas).` : "O prazo de contestação terminou."}</Note> : null}

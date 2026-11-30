@@ -14,6 +14,16 @@ import { fail, id, text } from "./operationalCommandPolicy";
 
 const obj = (value: unknown): Data => value && typeof value === "object" && !Array.isArray(value) ? value as Data : {};
 const clip = (value: unknown, max: number): string => text(value).replace(/\s+/g, " ").slice(0, max);
+/** Cartaz do evento: só imagem enviada ao armazenamento do app (pasta `arena-posters`, escrita só pelo Painel Sênior). */
+export const ARENA_POSTER_URL = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/[a-z0-9._-]+\/o\/arena-posters%2F[A-Za-z0-9_.%-]+\?alt=media(&token=[A-Za-z0-9-]+)?$/;
+/** `undefined` mantém o cartaz atual; vazio remove; qualquer outro valor precisa ser uma URL do cartaz enviado. */
+export function posterOf(value: unknown, current: string): string {
+  if (value === undefined) return current;
+  const url = text(value).trim();
+  if (!url) return "";
+  if (url.length > 600 || !ARENA_POSTER_URL.test(url)) fail("invalid-argument", "O cartaz precisa ser uma imagem enviada pelo Painel Sênior.");
+  return url;
+}
 export const readSettings = async (db: DB): Promise<Settings> => normalizeSettings((await db.collection(COMPETITION_SETTINGS).doc(SETTINGS_DOC).get()).data() || {});
 
 /** Preço do passe, contato oficial de patrocínio e modo financeiro: tudo configurável pela organização, sem valores inventados. */
@@ -34,7 +44,14 @@ export async function saveOfficialEvent(db: DB, context: Context, input: unknown
   if (title.length < 3) fail("invalid-argument", "Dê um título ao evento.");
   const simulatorId = clip(raw.simulatorId, 120);
   if (!simulatorId) fail("invalid-argument", "Escolha o simulador do evento.");
-  const terms = normalizeTerms({ ...obj(raw.terms), simulatorId }, env.now);
+  // Início (data + horário) e DURAÇÃO: o fim é calculado aqui. Quem enviar `terms.endsAtMs` direto continua valendo.
+  const rawTerms: Data = { ...obj(raw.terms), simulatorId };
+  if (raw.durationMinutes !== undefined && raw.durationMinutes !== null && raw.durationMinutes !== "") {
+    const minutes = Number(raw.durationMinutes);
+    if (!Number.isFinite(minutes) || minutes < 60 || minutes > 30 * 24 * 60) fail("invalid-argument", "A duração do evento deve ficar entre 1 hora e 30 dias.");
+    rawTerms.endsAtMs = Number(rawTerms.startsAtMs) + Math.round(minutes) * 60_000;
+  }
+  const terms = normalizeTerms(rawTerms, env.now);
   // Prêmio só existe no evento patrocinado; o de taxa NUNCA tem prêmio em dinheiro.
   const prize = mode === "sponsored" ? normalizePrize(raw.prize) : null;
   const eventId = text(raw.eventId) || `ev_${digest([uid, id(raw.requestId, "Pedido")]).slice(0, 40)}`;
@@ -43,7 +60,7 @@ export async function saveOfficialEvent(db: DB, context: Context, input: unknown
     const base: Data = snap.exists ? snap.data() || {} : {};
     if (snap.exists && (base.kind !== "event" || !["draft", "invited"].includes(base.status))) fail("failed-precondition", "Este evento não pode mais ser editado.");
     if (snap.exists && base.status === "invited" && (base.participantIds || []).length) fail("failed-precondition", "Há inscritos: as condições não podem mudar. Cancele o evento (os passes voltam) e crie outro.");
-    const event = { capacity, mode, title, description: clip(raw.description, 400), prize, feeCents: base.event?.feeCents ?? null, sponsorName: prize?.sponsorName || "" };
+    const event = { capacity, mode, title, description: clip(raw.description, 400), prize, feeCents: base.event?.feeCents ?? null, sponsorName: prize?.sponsorName || "", posterUrl: posterOf(raw.posterUrl, text(base.event?.posterUrl)) };
     const doc: Data = {
       schemaVersion: 1, kind: "event", modality: "event", status: base.status || "draft", title, createdBy: base.createdBy || uid, createdAtMs: base.createdAtMs || env.now, updatedAtMs: env.now,
       version: Number(base.version) || 1, terms, startsAtMs: terms.startsAtMs, endsAtMs: terms.endsAtMs, simulatorId, members: base.members || {}, participantIds: base.participantIds || [], invitedIds: [],

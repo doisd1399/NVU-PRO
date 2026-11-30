@@ -41,9 +41,14 @@ try {
     await core.respondToChallenge(db, ctx("u2"), { competitionId: id, decision: "accept" }, envAt(NOW + 60_000));
     await core.confirmPresence(db, ctx("u1"), { competitionId: id, vehicleId: "vA1" }, envAt(NOW + 70_000)); await core.confirmPresence(db, ctx("u2"), { competitionId: id, vehicleId: "vB1" }, envAt(NOW + 80_000));
     assert.equal(await core.advanceCompetition(db, id, envAt(NOW + 2 * HOUR)), "live"); assert.equal((await get(`competition_passes/${pass}`)).get("state"), "used");
-    const trip = (driverId, companyId, vehicleId) => ({ driverId, companyId, status: "completed", serverValidatedAt: 1, completedAt: NOW + 3 * HOUR, simulatorId: "sim1", vehicleId });
+    const trip = (driverId, companyId, vehicleId) => ({ driverId, companyId, status: "completed", serverValidatedAt: 1, completedAt: NOW + 3 * HOUR, simulatorId: "sim1", vehicleId, source: "gto_auto", simpleAutomation: true, receiptEventKey: `ev_${driverId}`, origem: "Hamburgo", destino: "Berlim", distanciaPercorrida: 289.4 });
     for (const [tid, d, co, v] of [["t1", "u1", "A", "vA1"], ["t2", "u1", "A", "vA1"], ["t3", "u2", "B", "vB1"]]) { const data = trip(d, co, v); await db.doc(`historico_viagens/${tid}`).set(data); await progress.applyTripWrite(db, envAt(NOW + 4 * HOUR), tid, data); await progress.applyTripWrite(db, envAt(NOW + 4 * HOUR), tid, data); }
     assert.equal((await get(`competition_progress/${id}`)).get("members.u1.valid"), 2);
+    // Modo PRO obrigatório: uma viagem por Print do u2 (validada) NÃO conta, e o detalhe das viagens contadas é gravado sem `undefined`
+    const printTrip = { ...trip("u2", "B", "vB1"), gtoEntryMode: "print", imageHash: "h1", simpleAutomation: undefined, receiptEventKey: undefined }; delete printTrip.simpleAutomation; delete printTrip.receiptEventKey;
+    await db.doc("historico_viagens/t-print").set(printTrip); await progress.applyTripWrite(db, envAt(NOW + 4 * HOUR), "t-print", printTrip);
+    assert.equal((await get(`competition_progress/${id}`)).get("members.u2.valid"), 1, "Print não somou");
+    const saved = (await get(`competition_progress/${id}`)).get("members.u1.trips"); assert.deepEqual(saved.map(t => [t.tripId, t.origin, t.destination, t.km]), [["t1", "Hamburgo", "Berlim", 289.4], ["t2", "Hamburgo", "Berlim", 289.4]]);
     await progress.closeCompetition(db, envAt(NOW + 26 * HOUR + 1), id);
     comp = (await get(`competitions/${id}`)).data(); assert.equal(comp.status, "preliminary"); assert.deepEqual(comp.result.standing.map(s => [s.id, s.valid, s.outcome]), [["u1", 2, "win"], ["u2", 1, "loss"]]);
     await progress.homologate(db, ctx("org", true), { competitionId: id }, envAt(NOW + 51 * HOUR));

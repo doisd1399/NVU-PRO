@@ -4,7 +4,7 @@
  * Regra de transação do Firestore: todas as leituras antes de qualquer escrita.
  */
 import {
-  COMPETITIONS, COMPETITION_PASSES, COMPETITION_PROFILES, LIMITS, allAccepted, allPresent, assertDistinct, assertModalitySize, changedAspects, digest, memberList,
+  COMPETITIONS, COMPETITION_INVITE_QUOTA, COMPETITION_PASSES, COMPETITION_PROFILES, LIMITS, allAccepted, allPresent, assertDistinct, assertModalitySize, changedAspects, digest, inviteLimitMessage, inviteQuota, memberList,
   normalizeFavoriteIds, normalizeTerms, preStartTransition, termsFingerprint, vehicleAllowed, PRE_START, emptyStats,
   type CompetitionLike, type Member, type Modality, type Status, type Terms,
 } from "./competitionPolicy";
@@ -128,14 +128,18 @@ export async function createChallenge(db: DB, context: Context, input: unknown, 
     for (const slot of slots) if (slot.loaded.simulatorId !== terms.simulatorId) fail("failed-precondition", `${slot.loaded.name} compete em outro simulador (${slot.loaded.companyName}).`);
 
     // Passe do criador: o indicado ou o primeiro disponível. Reservar já grava o vínculo; o consumo só acontece no início.
-    const wantedPass = text(raw.passId);
-    const [passSnap, open] = await Promise.all([
+    const wantedPass = text(raw.passId), quotaRef = db.collection(COMPETITION_INVITE_QUOTA).doc(uid);
+    const [passSnap, open, quotaSnap] = await Promise.all([
       wantedPass ? tx.get(passRef(db, wantedPass)) : tx.get(db.collection(COMPETITION_PASSES).where("ownerId", "==", uid).where("state", "==", "available").limit(1)),
       tx.get(db.collection(COMPETITIONS).where("createdBy", "==", uid).where("status", "in", ["invited", "confirmed"]).limit(6)),
+      tx.get(quotaRef),
     ]);
     const found = "docs" in passSnap ? passSnap.docs[0] : passSnap.exists ? passSnap : undefined;
     const passDoc = found && found.exists && text(found.get("ownerId")) === uid ? found : fail("failed-precondition", "PASS_REQUIRED: Você precisa de um passe de organização disponível para criar o desafio.");
     if (open.size >= 5) fail("resource-exhausted", "Você já tem 5 desafios aguardando resposta ou início.");
+    // Convites: no máximo 5 motoristas a cada 30 minutos. O pedido repetido (replay) já saiu acima e não gasta a cota.
+    const quota = inviteQuota(quotaSnap.get("entries"), env.now, slots.filter(s => s.loaded.uid !== uid).length);
+    const quotaEntries = quota.ok ? quota.entries : fail("resource-exhausted", inviteLimitMessage(quota.used, quota.retryAtMs, env.now));
 
     const members: Record<string, Member> = {};
     for (const slot of slots) {
@@ -151,6 +155,7 @@ export async function createChallenge(db: DB, context: Context, input: unknown, 
       acceptedVersions: [], proposal: null, passes: { [uid]: passDoc.id }, event: null, startedAtMs: 0, endedAtMs: 0, closedReason: "", result: null,
     };
     tx.create(ref, doc);
+    tx.set(quotaRef, { entries: quotaEntries, updatedAtMs: env.now });
     writePassMove(tx, passDoc.ref, passDoc.data() || {}, "reserve", competitionId, env);
     return { competitionId, replayed: false, notify: { slots, creatorName: creatorSlot.loaded.name, uid, title, modality } };
   });
@@ -280,8 +285,13 @@ export async function proposeChange(db: DB, context: Context, input: unknown, en
       replace.push({ from, to, member: memberFrom(loaded, { team: old!.team, representative: old!.representative }) });
     }
     if (!changedAspects(base, terms).length && !replace.length) fail("invalid-argument", "Nada mudou em relação à versão atual.");
+    // Substituir participante é convidar outro motorista: entra na mesma cota de 5 a cada 30 minutos.
+    const quotaRef = db.collection(COMPETITION_INVITE_QUOTA).doc(uid);
+    const quota = replace.length ? inviteQuota((await tx.get(quotaRef)).get("entries"), env.now, replace.length) : null;
+    if (quota && !quota.ok) fail("resource-exhausted", inviteLimitMessage(quota.used, quota.retryAtMs, env.now));
     const proposal = { id: `pr_${digest([competitionId, c.version, uid, env.now]).slice(0, 16)}`, version: (Number(c.version) || 1) + 1, proposedBy: uid, atMs: env.now, terms, fingerprint: termsFingerprint(terms), aspects: [...changedAspects(base, terms), ...(replace.length ? ["participantes"] : [])], replace, acceptances: { [uid]: true } };
     tx.update(ref, { proposal, invitedIds: replace.map(r => r.to), updatedAtMs: env.now });
+    if (quota && quota.ok) tx.set(quotaRef, { entries: quota.entries, updatedAtMs: env.now });
     return { c, proposal };
   });
   const required = [...Object.keys(result.c.members), ...result.proposal.replace.map(r => r.to)].filter(x => x !== uid);

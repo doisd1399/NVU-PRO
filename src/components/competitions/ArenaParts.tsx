@@ -13,17 +13,15 @@ import "./Arena.css";
 /** Nome oficial da área. A rota continua `/competicoes` (links e notificações antigos seguem valendo). */
 export const ARENA_NAME = "Arena NVU";
 
-/* ───────────── tema: a página inteira segue o claro/escuro da Arena ───────────── */
+/* ───────────── tema: a página inteira segue o claro/escuro do app ───────────── */
 const THEME_KEYS = ["--nvu-page", "--nvu-surface", "--nvu-strip", "--nvu-line", "--nvu-text", "--nvu-muted"] as const;
-const THEME = {
-  light: ["#f5f4f0", "#fffefa", "#ebe9e3", "rgba(23,23,23,.12)", "#171717", "rgba(23,23,23,.62)"],
-  dark: ["#0e0e0f", "#19191a", "#242426", "rgba(246,245,242,.12)", "#f6f5f2", "rgba(246,245,242,.62)"],
-} as const;
-/** Enquanto a Arena está na tela, o fundo e o texto do app usam a paleta dela (e voltam ao normal ao sair). O claro/escuro continua vindo do app. */
+/** Paleta clara da Arena (branco quente). No ESCURO nada é trocado: vale a paleta padrão da NVU (`:root.dark` em index.css). */
+const LIGHT = ["#f5f4f0", "#fffefa", "#ebe9e3", "rgba(23,23,23,.12)", "#171717", "rgba(23,23,23,.62)"] as const;
+/** Enquanto a Arena está na tela, no claro o fundo e o texto do app usam a paleta dela (e voltam ao normal ao sair); no escuro a página fica na cor padrão da NVU. */
 export function useArenaTheme(): void {
   useEffect(() => {
     const root = document.documentElement, before = THEME_KEYS.map(key => root.style.getPropertyValue(key));
-    const apply = () => { const palette = root.classList.contains("dark") ? THEME.dark : THEME.light; THEME_KEYS.forEach((key, index) => root.style.setProperty(key, palette[index])); };
+    const apply = () => { const dark = root.classList.contains("dark"); THEME_KEYS.forEach((key, index) => dark ? root.style.removeProperty(key) : root.style.setProperty(key, LIGHT[index])); };
     apply();
     const observer = typeof MutationObserver === "undefined" ? null : new MutationObserver(apply);
     observer?.observe(root, { attributes: true, attributeFilter: ["class"] });
@@ -68,9 +66,11 @@ export const whenText = (ms: number) => `${Number(dayOf(ms))} ${monthShort(ms)} 
 const SCENES = { serra, patio, terminal, hero } as const;
 export type Scene = keyof typeof SCENES;
 export const heroScene: string = hero;
-/** Cada prova tem uma luz: a capa vem do evento (`event.cover`, se a organização escolher) ou é fixa por prova, sempre a mesma. */
+/** Cada prova tem uma luz: a capa é o cartaz do evento (quando a organização enviou um), a cena escolhida (`event.cover`) ou uma fixa por prova, sempre a mesma. */
 export function sceneFor(c: { id: string; event?: object | null } | string): string {
   const id = typeof c === "string" ? c : c.id, wanted = typeof c === "string" ? "" : String((c.event as { cover?: string } | null)?.cover || "");
+  const poster = typeof c === "string" ? "" : String((c.event as { posterUrl?: string } | null)?.posterUrl || "");
+  if (poster) return poster;
   if (wanted in SCENES) return SCENES[wanted as Scene];
   let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return [serra, patio, terminal][h % 3];
@@ -79,19 +79,19 @@ export function sceneFor(c: { id: string; event?: object | null } | string): str
 /* ───────────── casca da página e navegação ───────────── */
 export type ArenaTab = "inicio" | "calendario" | "desafios" | "perfil";
 const NAV: { id: ArenaTab; label: string; icon: React.ReactNode }[] = [
-  { id: "inicio", label: "Início", icon: <House size={20} aria-hidden="true" /> }, { id: "calendario", label: "Calendário", icon: <CalendarDays size={20} aria-hidden="true" /> },
+  { id: "inicio", label: "Início", icon: <House size={20} aria-hidden="true" /> }, { id: "calendario", label: "Eventos", icon: <CalendarDays size={20} aria-hidden="true" /> },
   { id: "desafios", label: "Desafios", icon: <Trophy size={20} aria-hidden="true" /> }, { id: "perfil", label: "Perfil", icon: <UserRound size={20} aria-hidden="true" /> },
 ];
 export function ArenaNav({ value, onChange }: { value: ArenaTab; onChange: (tab: ArenaTab) => void }) {
   return <nav className="arena-nav" aria-label="Arena NVU">{NAV.map(item => <button type="button" key={item.id} data-on={value === item.id ? "1" : "0"} aria-current={value === item.id ? "page" : undefined} onClick={() => onChange(item.id)}><span>{item.icon}</span>{item.label}</button>)}</nav>;
 }
-export function ArenaShell({ title, subtitle, onBack, backLabel = ARENA_NAME, right, nav, children }: { title?: string; subtitle?: string; onBack?: () => void; backLabel?: string; right?: React.ReactNode; nav?: { value: ArenaTab; onChange: (tab: ArenaTab) => void }; children: React.ReactNode }) {
+export function ArenaShell({ title, subtitle, icon, onBack, backLabel = ARENA_NAME, right, nav, children }: { title?: string; subtitle?: string; /** ícone do botão da Arena, ao lado do título */ icon?: React.ReactNode; onBack?: () => void; backLabel?: string; right?: React.ReactNode; nav?: { value: ArenaTab; onChange: (tab: ArenaTab) => void }; children: React.ReactNode }) {
   useArenaTheme();
   return <div className="arena">
     {onBack ? <div className="arena-top"><button type="button" className="arena-back" aria-label="Voltar" onClick={onBack}><ArrowLeft size={19} aria-hidden="true" /></button><span className="arena-top-label">{backLabel}</span>{right ? <span className="arena-top-right">{right}</span> : null}</div>
-      : <div className="arena-brand"><span>{ARENA_NAME}</span>{right}</div>}
+      : right ? <div className="arena-brand">{right}</div> : null}
     <div className="arena-main">
-      {title ? <header className="arena-title"><h1>{title}</h1>{subtitle ? <p>{subtitle}</p> : null}</header> : null}
+      {title ? <header className="arena-title" data-icon={icon ? "1" : "0"}>{icon ? <span className="arena-title-ic" aria-hidden="true">{icon}</span> : null}<h1>{title}</h1>{subtitle ? <p>{subtitle}</p> : null}</header> : null}
       {children}
     </div>
     {nav ? <ArenaNav value={nav.value} onChange={nav.onChange} /> : null}
@@ -120,6 +120,16 @@ export const Empty = ({ title, children }: { title: string; children?: React.Rea
 export function Cover({ src, ratio = "16-10", tag, title, sub, onClick }: { src: string; ratio?: "16-10" | "2-1" | "3-1"; tag?: string; title?: string; sub?: string; onClick?: () => void }) {
   const body = <><img src={src} alt="" loading="lazy" decoding="async" />{tag ? <span className="arena-cover-tag">{tag}</span> : null}<span className="arena-cover-in">{title ? <strong>{title}</strong> : null}{sub ? <small>{sub}</small> : null}</span></>;
   return onClick ? <button type="button" className="arena-cover" data-r={ratio} onClick={onClick}>{body}</button> : <div className="arena-cover" data-r={ratio}>{body}</div>;
+}
+/** Cartaz do evento inteiro (retrato), com o título embaixo: é a primeira coisa que se vê na página do evento. */
+export function PosterHero({ src, title, sub, tag }: { src: string; title: string; sub?: string; tag?: string }) {
+  return <figure className="arena-poster"><img src={src} alt={`Cartaz do evento ${title}`} decoding="async" />{tag ? <span className="arena-cover-tag">{tag}</span> : null}<figcaption><strong>{title}</strong>{sub ? <small>{sub}</small> : null}</figcaption></figure>;
+}
+export type SectionItem = { id: string; label: string; hint: string; icon: React.ReactNode; onClick: () => void; badge?: number };
+/** Grade de seções da Arena (Eventos, Desafios, Garagem, Destaques, Transporte, Veículo, Passe, Pagamento). */
+export function SectionTiles({ items }: { items: SectionItem[] }) {
+  return <nav aria-label="Seções da Arena NVU"><ul className="arena-sections">{items.map(item => <li key={item.id}><button type="button" className="arena-sectile" data-section={item.id} onClick={item.onClick}>
+    <span className="arena-sectile-ic">{item.icon}</span><strong>{item.label}</strong><small>{item.hint}</small>{item.badge ? <i aria-label={`${item.badge} pendente${item.badge === 1 ? "" : "s"}`}>{item.badge}</i> : null}</button></li>)}</ul></nav>;
 }
 export const Ava = ({ name, photoURL, uid, size, me }: { name: string; photoURL?: string; uid: string; size?: "sm" | "lg"; me?: boolean }) => <span className="arena-ava" data-s={size} data-me={me ? "1" : "0"}><Person name={name} photoURL={photoURL || ""} uid={uid} /></span>;
 

@@ -1,0 +1,22 @@
+/* Painel Sênior › Eventos da Arena: formulário com cartaz, data, horário e duração (usa os tokens --central-* das outras folhas do Painel Sênior). */
+.nvu-arena-form { gap: 14px; }
+.nvu-arena-poster-box { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; align-items: start; }
+.nvu-arena-poster { position: relative; aspect-ratio: 3 / 4; border-radius: 14px; overflow: hidden; border: 1px solid var(--central-line); background: var(--central-soft); display: grid; place-items: center; }
+.nvu-arena-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.nvu-arena-poster[data-empty="1"] span { display: grid; justify-items: center; gap: 6px; padding: 8px; text-align: center; color: var(--central-muted); font-size: 12px; line-height: 1.3; }
+.nvu-arena-poster-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.nvu-arena-poster-actions p { margin: 0; color: var(--central-muted); font-size: 12.5px; line-height: 1.4; }
+.nvu-arena-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.nvu-arena-sum { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--central-soft); color: var(--central-text); font-size: 13px; line-height: 1.4; }
+.nvu-arena-more { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--central-line); border-radius: 12px; background: transparent; color: var(--central-text); font-size: 14px; font-weight: 600; }
+.nvu-arena-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.nvu-arena-seg button { min-height: 38px; padding: 6px 12px; border: 1px solid var(--central-line); border-radius: 999px; background: transparent; color: var(--central-muted); font-size: 13px; font-weight: 600; }
+.nvu-arena-seg button[data-on="1"] { background: var(--central-accent); border-color: var(--central-accent); color: #102027; }
+.nvu-arena-check { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; color: var(--central-muted); }
+.nvu-arena-check input { margin-top: 2px; }
+.nvu-arena-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.nvu-arena-actions .nvu-senior-mini { flex: 1 1 140px; }
+.nvu-arena-event { flex-wrap: wrap; }
+.nvu-arena-thumb { display: grid; place-items: center; flex: none; width: 48px; height: 64px; border-radius: 10px; overflow: hidden; background: var(--central-soft); color: var(--central-muted); }
+.nvu-arena-thumb img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 380px) { .nvu-arena-poster-box { grid-template-columns: 92px minmax(0, 1fr); } .nvu-arena-two { grid-template-columns: minmax(0, 1fr); } }

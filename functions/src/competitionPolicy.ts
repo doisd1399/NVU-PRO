@@ -19,6 +19,7 @@ export const COMPETITION_STATS_LEDGER = "competition_stats_ledger";
 export const COMPETITION_WALLET = "competition_wallet_entries";
 export const COMPETITION_PAYOUTS = "competition_payouts";
 export const COMPETITION_SETTINGS = "competition_settings";
+export const COMPETITION_INVITE_QUOTA = "competition_invite_quota";
 export const SETTINGS_DOC = "global";
 
 export type Modality = "duel" | "pairs" | "companies" | "event";
@@ -42,6 +43,23 @@ export const LIMITS = {
   inviteTtlMs: 72 * 3_600_000, presenceGraceMs: 15 * 60_000, contestWindowMs: 24 * 3_600_000, maxFavorites: 3,
   maxVehicleModels: 10, maxPassesPerOrder: 10, minPayoutCents: 2001, recentResults: 10,
 } as const;
+
+/** Convites: no máximo 5 motoristas a cada 30 minutos por pessoa (janela deslizante). Recusa, expiração ou cancelamento não devolvem a cota. */
+export const INVITE_QUOTA = { drivers: 5, windowMs: 30 * 60_000 } as const;
+export type InviteEntry = { atMs: number; count: number };
+export type InviteQuotaResult = { ok: true; entries: InviteEntry[]; used: number } | { ok: false; used: number; retryAtMs: number };
+export function inviteQuota(entries: unknown, now: number, add: number): InviteQuotaResult {
+  const live: InviteEntry[] = (Array.isArray(entries) ? entries : []).map((e: any) => ({ atMs: Number(e?.atMs), count: Number(e?.count) }))
+    .filter(e => Number.isFinite(e.atMs) && Number.isInteger(e.count) && e.count > 0 && e.atMs > now - INVITE_QUOTA.windowMs && e.atMs <= now + 60_000).sort((a, b) => a.atMs - b.atMs);
+  const used = live.reduce((total, e) => total + e.count, 0);
+  if (used + add <= INVITE_QUOTA.drivers) return { ok: true, entries: [...live, { atMs: now, count: add }].slice(-20), used: used + add };
+  let freed = 0, retryAtMs = now + INVITE_QUOTA.windowMs;
+  for (const e of live) { freed += e.count; if (used - freed + add <= INVITE_QUOTA.drivers) { retryAtMs = e.atMs + INVITE_QUOTA.windowMs; break; } }
+  return { ok: false, used, retryAtMs };
+}
+/** Mensagem da recusa por excesso de convites (diz quanto falta para poder convidar de novo). */
+export const inviteLimitMessage = (used: number, retryAtMs: number, now: number): string =>
+  `INVITE_LIMIT: Você já convidou ${used} ${used === 1 ? "motorista" : "motoristas"} nos últimos 30 minutos (o limite é ${INVITE_QUOTA.drivers}). Tente de novo em ${Math.max(1, Math.ceil((retryAtMs - now) / 60_000))} min.`;
 
 export const MODALITY_SIZE: Record<Modality, { min: number; max: number }> = { duel: { min: 2, max: 2 }, pairs: { min: 4, max: 4 }, companies: { min: 2, max: 4 }, event: { min: 5, max: 10 } };
 
@@ -217,10 +235,32 @@ export const SANDBOX_PASS_PRICE_CENTS = 1000;
 export const effectivePassPrice = (s: Pick<Settings, "passPriceCents" | "financeMode" | "providerConfigured">): number | null => s.passPriceCents ?? (financeEnvironment(s) === "test" ? SANDBOX_PASS_PRICE_CENTS : null);
 
 // ───────────────────────── Viagens: o que conta ─────────────────────────
+/** Registro de uma viagem que contou: o que a tela de acompanhamento mostra (o valor em dinheiro NÃO entra). */
+export type TripRecord = { tripId: string; atMs: number; origin: string; destination: string; km: number | null; vehicleName: string; plate: string };
 export type TripFacts = {
   tripId: string; driverId: string; /** horário do EVENTO (conclusão/fechamento/data); nunca o horário de envio ao aplicativo. */ atMs: number | null;
   simulatorId: string; vehicleId: string; hasTrailer: boolean; validated: boolean; awaiting: boolean;
+  /** Registrada pelo Modo PRO (automático). Print e lançamento manual nunca contam em desafios e eventos. */
+  proMode: boolean;
+  detail?: TripRecord;
 };
+
+export type RegistrationMode = "pro" | "print" | "other";
+const mark = (value: unknown): string => typeof value === "string" ? value.trim() : "";
+/**
+ * Como a viagem foi registrada. SÓ o Modo PRO (automação do Android ou telemetria do Windows) conta em desafios e eventos: a
+ * comprovação por imagem (Print) é menos segura e o lançamento manual não tem comprovação. Viagem já VALIDADA exige as marcas que
+ * o servidor grava (`receiptEventKey` junto da automação/telemetria); viagem ainda aguardando validação vale pelo que o aplicativo declarou.
+ */
+export function registrationModeOf(trip: Record<string, any> | undefined, validated: boolean): RegistrationMode {
+  const t = trip || {};
+  const entry = mark(t.gtoEntryMode).toLowerCase(), source = mark(t.source).toUpperCase();
+  if (entry === "print" || source.includes("PRINT") || mark(t.imageHash) || mark(t.storageReceiptKey) || mark(t.comprovanteUrl)) return "print";
+  const automation = t.simpleAutomation === true;
+  const telemetry = t.telemetryEvidenceVersion === 1 || mark(t.automationSource).toUpperCase().startsWith("SCS_TELEMETRY") || (t.scsTelemetry != null && typeof t.scsTelemetry === "object");
+  if (!automation && !telemetry) return "other";
+  return validated && !mark(t.receiptEventKey) ? "other" : "pro";
+}
 export type Judgement = { verdict: "counted" | "awaiting" | "ignored"; reason: string };
 /**
  * Uma viagem só conta se for do participante, estiver dentro do período, atender às condições, for validada pela NVU e ainda não ter sido
@@ -230,6 +270,7 @@ export function judgeTrip(trip: TripFacts, input: { participantId: string; terms
   const { terms } = input;
   if (trip.driverId !== input.participantId) return { verdict: "ignored", reason: "wrong_driver" };
   if (input.alreadyCounted) return { verdict: "ignored", reason: "already_counted" };
+  if (!trip.proMode) return { verdict: "ignored", reason: "not_pro_mode" };
   if (trip.atMs == null) return { verdict: "ignored", reason: "no_event_time" };
   if (trip.atMs < input.windowStartMs || trip.atMs > input.windowEndMs) return { verdict: "ignored", reason: "outside_period" };
   if (trip.simulatorId && trip.simulatorId !== terms.simulatorId) return { verdict: "ignored", reason: "wrong_simulator" };
@@ -243,7 +284,7 @@ export function judgeTrip(trip: TripFacts, input: { participantId: string; terms
 export const tripLedgerId = (competitionId: string, tripId: string): string => `${competitionId}__${tripId}`.replace(/\//g, "_").slice(0, 300);
 
 // ───────────────────────── Classificação e resultado (a MESMA fonte para tudo) ─────────────────────────
-export type ProgressRow = { valid: number; awaiting: number; lastTripAtMs: number; updatedAtMs: number };
+export type ProgressRow = { valid: number; awaiting: number; lastTripAtMs: number; updatedAtMs: number; /** viagens que contaram (as mais recentes), para o acompanhamento ao vivo */ trips?: TripRecord[] };
 export type Outcome = "win" | "loss" | "draw";
 export type StandingEntry = { id: string; kind: "driver" | "team" | "company"; label: string; valid: number; position: number; outcome: Outcome; contributions?: { uid: string; name: string; valid: number }[] };
 

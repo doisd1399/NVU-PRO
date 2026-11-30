@@ -22,7 +22,8 @@ await environment.withSecurityRulesDisabled(async context => {
   await setDoc(doc(db, "competitions/c1"), base);
   await setDoc(doc(db, "competitions/ev1"), { ...base, kind: "event", modality: "event", participantIds: ["u5"], invitedIds: [] });
   await setDoc(doc(db, "competitions/evd"), { ...base, kind: "event", modality: "event", status: "draft", participantIds: [], invitedIds: [] });
-  await setDoc(doc(db, "competition_progress/c1"), { participantIds: ["u1", "u2"], members: {} });
+  await setDoc(doc(db, "competition_progress/c1"), { participantIds: ["u1", "u2"], kind: "challenge", members: {} });
+  await setDoc(doc(db, "competition_progress/ev1"), { participantIds: ["u5"], kind: "event", members: {} });
   await setDoc(doc(db, "competition_passes/p1"), { ownerId: "u1", state: "available" });
   await setDoc(doc(db, "competition_pass_orders/o1"), { ownerId: "u1", status: "pending" });
   await setDoc(doc(db, "competition_refund_requests/r1"), { ownerId: "u1" });
@@ -32,6 +33,7 @@ await environment.withSecurityRulesDisabled(async context => {
   await setDoc(doc(db, "competition_profiles/driver_u1"), { favorites: [] });
   await setDoc(doc(db, "competition_trip_ledger/l1"), { competitionId: "c1" });
   await setDoc(doc(db, "competition_stats_ledger/s1"), { competitionId: "c1" });
+  await setDoc(doc(db, "competition_invite_quota/u1"), { entries: [{ atMs: 1, count: 3 }] });
 });
 
 try {
@@ -52,10 +54,11 @@ try {
   });
   await test("dados privados: progresso só dos participantes; passes, pedidos, reembolsos, carteira e pagamentos só do dono (e da organização)", async () => {
     await assertSucceeds(getDoc(doc(as("u1"), "competition_progress/c1"))); await assertFails(getDoc(doc(as("u3"), "competition_progress/c1")));
+    await assertSucceeds(getDoc(doc(as("u3"), "competition_progress/ev1"))); await assertFails(getDoc(doc(environment.unauthenticatedContext().firestore(), "competition_progress/ev1")));
     for (const path of ["competition_passes/p1", "competition_pass_orders/o1", "competition_refund_requests/r1", "competition_wallet_entries/w1", "competition_payouts/pay1"]) {
       await assertSucceeds(getDoc(doc(as("u1"), path))); await assertFails(getDoc(doc(as("u3"), path))); await assertSucceeds(getDoc(doc(as("org", { senior: true }), path)));
     }
-    for (const path of ["competition_trip_ledger/l1", "competition_stats_ledger/s1"]) { await assertFails(getDoc(doc(as("u1"), path))); await assertFails(getDoc(doc(as("org", { senior: true }), path))); }
+    for (const path of ["competition_trip_ledger/l1", "competition_stats_ledger/s1", "competition_invite_quota/u1"]) { await assertFails(getDoc(doc(as("u1"), path))); await assertFails(getDoc(doc(as("org", { senior: true }), path))); }
   });
   await test("configurações e perfil competitivo: leitura autenticada de um documento; sem listagem; sem login nada", async () => {
     await assertSucceeds(getDoc(doc(as("u3"), "competition_settings/global"))); await assertSucceeds(getDoc(doc(as("u3"), "competition_profiles/driver_u1")));
@@ -64,7 +67,7 @@ try {
   });
   await test("NINGUÉM escreve pelo app (nem participante, nem dono, nem a organização): tudo passa pelo servidor", async () => {
     const writes = [["competitions/c1", { status: "live" }], ["competition_progress/c1", { members: { u1: { valid: 99 } } }], ["competition_passes/p1", { state: "used" }], ["competition_pass_orders/o1", { status: "paid" }],
-      ["competition_wallet_entries/w1", { amountCents: 999999 }], ["competition_payouts/pay1", { state: "paid" }], ["competition_settings/global", { passPriceCents: 1 }], ["competition_profiles/driver_u1", { stats: { wins: 99 } }]];
+      ["competition_wallet_entries/w1", { amountCents: 999999 }], ["competition_payouts/pay1", { state: "paid" }], ["competition_settings/global", { passPriceCents: 1 }], ["competition_profiles/driver_u1", { stats: { wins: 99 } }], ["competition_invite_quota/u1", { entries: [] }]];
     for (const [path, patch] of writes) for (const db of [as("u1"), as("org", { senior: true })]) { await assertFails(updateDoc(doc(db, path), patch)); await assertFails(setDoc(doc(db, `${path}_novo`), patch)); }
   });
   console.log(`${results.filter(r => r === "PASS").length} passaram, ${results.filter(r => r === "FAIL").length} falharam`);

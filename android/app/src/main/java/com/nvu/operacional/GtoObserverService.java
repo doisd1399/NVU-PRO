@@ -5049,7 +5049,7 @@ public class GtoObserverService extends Service {
         // Exact Receber is durable evidence. During field review, defer completion until
         // the selected freight is fully locked so the trip cannot be created without it.
         if (reviewPending) {
-            prefs.edit()
+            deferredResultEditor()
                 .putBoolean("pendingResultDuringFreightReview", true)
                 .putString("lastEvent", "Receber confirmado · aguardando apenas a revisão do frete")
                 .apply();
@@ -5080,7 +5080,7 @@ public class GtoObserverService extends Service {
             // actually watched. Preserve the exact action while the freight review is
             // completed, but keep rejection reserved exclusively for positive watched/
             // reward evidence from GtoResultCompletionPolicy.
-            prefs.edit()
+            deferredResultEditor()
                 .putBoolean("pendingAdsActionDuringFreightReview", true)
                 .putBoolean("pendingResultDuringFreightReview", true)
                 .putString("lastEvent", "Opção ADS tocada · resultado preservado; aguardando prova real do anúncio e revisão do frete")
@@ -9809,6 +9809,10 @@ public class GtoObserverService extends Service {
             .remove("resultTouchFallbackContinuityBroken")
             .remove("resultTouchFallbackReason")
             .remove("pendingAdsActionDuringFreightReview")
+            .remove("pendingResultDuringFreightReview")
+            .remove("pendingBonusDuringFreightReview")
+            .remove("pendingResultSessionId")
+            .remove("pendingResultAt")
             .remove("resultSnapshotPath")
             .remove("resultSnapshotAt")
             .remove("resultSnapshotError")
@@ -14820,6 +14824,11 @@ public class GtoObserverService extends Service {
             .putString("gtoPreviousQueuedSessionId", completedSession)
             .putLong("gtoAutoNextTripPreparedAt", now)
             .remove("deferAutoNextPreparationForCertifiedListBoundary")
+            .remove("pendingResultDuringFreightReview")
+            .remove("pendingBonusDuringFreightReview")
+            .remove("pendingAdsActionDuringFreightReview")
+            .remove("pendingResultSessionId")
+            .remove("pendingResultAt")
             .remove("gtoRegisteredTripId")
             .remove("gtoTripSyncError")
             .remove("gtoTripIntegrityError")
@@ -17886,8 +17895,52 @@ public class GtoObserverService extends Service {
             2600L,
             true
         );
+        discardStaleDeferredResultIfAny();
         emitSystemReadyForDepartureIfEligible();
         promotePendingResultAfterFreightReview();
+    }
+
+    /**
+     * Editor que, ao adiar um resultado durante a revisão do frete, carimba a SESSÃO e o horário (só o primeiro carimbo da sessão vale).
+     * Sem o carimbo a marca era um booleano solto e sobrevivia à viagem anterior (veja GtoDeferredResultPolicy).
+     */
+    private android.content.SharedPreferences.Editor deferredResultEditor() {
+        android.content.SharedPreferences.Editor editor = prefs.edit();
+        String sessionId = prefs.getString("gtoTripSessionId", "").trim();
+        if (sessionId.isEmpty() || !sessionId.equals(prefs.getString("pendingResultSessionId", "").trim()) || prefs.getLong("pendingResultAt", 0L) <= 0L) {
+            editor.putString("pendingResultSessionId", sessionId).putLong("pendingResultAt", System.currentTimeMillis());
+        }
+        return editor;
+    }
+
+    /**
+     * Ao confirmar um frete, uma marca de resultado adiado que NÃO pertence a esta sessão (ou que apareceu segundos depois de ela abrir)
+     * é resultado de viagem antiga: é descartada. Antes ela era "promovida" e a viagem nova começava e terminava no mesmo instante.
+     */
+    private boolean discardStaleDeferredResultIfAny() {
+        if (prefs == null || isTerminalCompletionCommittedForCurrentSession()) return false;
+        GtoDeferredResultPolicy.Decision decision = GtoDeferredResultPolicy.decide(
+            prefs.getBoolean("pendingResultDuringFreightReview", false),
+            prefs.getBoolean("pendingBonusDuringFreightReview", false),
+            prefs.getBoolean("pendingAdsActionDuringFreightReview", false),
+            prefs.getString("gtoTripSessionId", ""),
+            prefs.getString("pendingResultSessionId", ""),
+            prefs.getLong("pendingResultAt", 0L),
+            prefs.getLong("gtoTripSessionStartedAt", 0L)
+        );
+        if (!decision.shouldDiscard()) return false;
+        prefs.edit()
+            .putBoolean("pendingResultDuringFreightReview", false)
+            .putBoolean("pendingBonusDuringFreightReview", false)
+            .putBoolean("pendingAdsActionDuringFreightReview", false)
+            .remove("pendingResultSessionId")
+            .remove("pendingResultAt")
+            .remove("resultReceiveLatched")
+            .remove("resultWatchedAdEvidence")
+            .putString("lastEvent", "Resultado de viagem anterior descartado ao confirmar o frete · a viagem atual segue em andamento")
+            .apply();
+        recordObserverEvent("DEFERRED_RESULT_DISCARDED", decision.reason);
+        return true;
     }
 
     /**
@@ -17971,6 +18024,8 @@ public class GtoObserverService extends Service {
                 .putBoolean("pendingBonusDuringFreightReview", false)
                 .putBoolean("pendingAdsActionDuringFreightReview", false)
                 .putBoolean("pendingResultDuringFreightReview", false)
+                .remove("pendingResultSessionId")
+                .remove("pendingResultAt")
                 .remove("resultWatchedAdEvidence")
                 .putString("lastEvent", "Revisão do frete concluída · Concluído terminal preservado, ADS posterior ignorado")
                 .apply();
@@ -17978,6 +18033,8 @@ public class GtoObserverService extends Service {
             mainHandler.post(this::confirmNormalResultAutomatically);
             return;
         }
+        // Resultado adiado de OUTRA sessão (ou "pronto" segundos depois de a sessão abrir) é lixo da viagem anterior.
+        if (discardStaleDeferredResultIfAny()) return;
         // pendingBonusDuringFreightReview is now reserved for POSITIVE watched-ad/reward
         // evidence only. An exact ADS button touch uses the separate pendingAdsAction key
         // and may never reject a certified delivery by itself.
@@ -17986,6 +18043,8 @@ public class GtoObserverService extends Service {
                 .putBoolean("pendingBonusDuringFreightReview", false)
                 .putBoolean("pendingAdsActionDuringFreightReview", false)
                 .putBoolean("pendingResultDuringFreightReview", false)
+                .remove("pendingResultSessionId")
+                .remove("pendingResultAt")
                 .apply();
             setTripState(STATE_REJECTED_BONUS, "Anúncio/bônus assistido comprovado durante a revisão do frete");
             return;
@@ -17994,13 +18053,15 @@ public class GtoObserverService extends Service {
             prefs.edit()
                 .putBoolean("pendingAdsActionDuringFreightReview", false)
                 .putBoolean("pendingResultDuringFreightReview", false)
+                .remove("pendingResultSessionId")
+                .remove("pendingResultAt")
                 .putString("lastEvent", "Opção ADS preservada após revisão · aguardando somente evidência real de anúncio assistido")
                 .apply();
             setTripState(STATE_AWAITING_BONUS, "Opção ADS preservada · aguardando evidência real do anúncio");
             return;
         }
         if (!prefs.getBoolean("pendingResultDuringFreightReview", false)) return;
-        prefs.edit().putBoolean("pendingResultDuringFreightReview", false).apply();
+        prefs.edit().putBoolean("pendingResultDuringFreightReview", false).remove("pendingResultSessionId").remove("pendingResultAt").apply();
         setTripState(STATE_RESULT_DETECTED, "Entrega detectada durante revisão do frete");
         if (prefs.getBoolean("resultReceiveLatched", false)) confirmNormalResultAutomatically();
     }
@@ -20125,7 +20186,7 @@ public class GtoObserverService extends Service {
             }
             if (freightReviewPending) {
                 lastScreenState = "BONUS_VIDEO";
-                prefs.edit()
+                deferredResultEditor()
                     .putString("screenState", lastScreenState)
                     .putBoolean("pendingBonusDuringFreightReview", true)
                     .putBoolean("pendingResultDuringFreightReview", true)
@@ -20294,7 +20355,7 @@ public class GtoObserverService extends Service {
                     prefs.getLong("resultCertifiedAt", resultScreenLastSeenAt)
                 );
                 if (freightReviewPending) {
-                    prefs.edit()
+                    deferredResultEditor()
                         .putBoolean("pendingResultDuringFreightReview", true)
                         .putString("lastEvent", "Resultado e Receber preservados · aguardando somente a revisão do frete")
                         .apply();
@@ -20324,7 +20385,7 @@ public class GtoObserverService extends Service {
             );
 
             if (freightReviewPending) {
-                prefs.edit()
+                deferredResultEditor()
                     .putBoolean("pendingResultDuringFreightReview", true)
                     .putString("lastEvent", "Viagem concluída · recuperando automaticamente o contexto do frete antes do envio")
                     .apply();

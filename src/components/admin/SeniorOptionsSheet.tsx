@@ -1,17 +1,18 @@
 import React from "react";
-import { ArrowRight, BookOpen, Gamepad2, Megaphone, Navigation, UserX, Wrench } from "lucide-react";
+import { ArrowRight, BookOpen, Gamepad2, Megaphone, Navigation, Trophy, UserX, Wrench } from "lucide-react";
 import { ManagementDialog } from "./management/ManagementDialog";
 import "./management/ManagementDashboard.css";
 import "./management/OperationInfoSheet.css";
 import "./management/SeniorSheets.css";
 
-export type SeniorOptionId = "news" | "guides" | "simulators" | "cities" | "work-mode" | "suspended";
+export type SeniorOptionId = "news" | "guides" | "arena-events" | "simulators" | "cities" | "work-mode" | "suspended";
 
 type Option = { id: SeniorOptionId; label: string; hint: string; icon: React.ElementType; tone?: "danger" };
 const GROUPS: { title: string; options: Option[] }[] = [
   { title: "Conteúdo do app", options: [
     { id: "news", label: "Gerenciar comunicados", hint: "Publique e edite avisos para os usuários.", icon: Megaphone },
     { id: "guides", label: "Gerenciar guias", hint: "Envie ou exclua os guias do Motorista e do Empresário, sem trocar o APK.", icon: BookOpen },
+    { id: "arena-events", label: "Eventos da Arena", hint: "Crie eventos com cartaz, data, horário e duração. Todos veem na Arena NVU.", icon: Trophy },
   ] },
   { title: "Plataforma", options: [
     { id: "simulators", label: "Gerenciar simuladores", hint: "Simuladores disponíveis para as empresas.", icon: Gamepad2 },

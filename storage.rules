@@ -119,6 +119,14 @@ service firebase.storage {
       allow write: if resource == null && isImageUpload(500000);
     }
 
+    // Cartazes dos eventos da Arena NVU: leitura pública (o evento é público); só o Sênior com conta ativa envia, na própria pasta.
+    // Cada envio usa um nome novo (create), então nunca há sobrescrita; o limite é de 2 MB e só imagem.
+    match /arena-posters/{userId}/{fileName} {
+      allow read: if true;
+      allow create: if resource == null && isSenior() && accountIsUsable() && request.auth.uid == userId && isImageUpload(2000000);
+      allow update, delete: if false;
+    }
+
     // Guias do app (PDF). Leitura para qualquer usuário autenticado; só o Sênior com conta ativa envia ou apaga.
     // Cada envio usa um nome novo (create), então nunca há sobrescrita; o limite é de 15 MB.
     match /app-guides/{guideId}/{fileName} {

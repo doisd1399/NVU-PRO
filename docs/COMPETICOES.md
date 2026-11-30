@@ -1,16 +1,42 @@
-# Arena NVU — competições (Android 1.0.636 · Web 2.3.293)
+# Arena NVU — competições (Android 1.0.639 · Web 2.3.296 · Windows 0.2.34)
 
 Módulo de desafios e eventos oficiais. Segue a arquitetura existente: **toda escrita passa por callables** (como Parcerias e Recompensas), o app só lê o Firestore (regras só de leitura), avisos usam `notifications`, o dinheiro usa a carteira/Pix já existentes (`rewardPayees`).
 
 ## Visual "Linha de largada" (Arena NVU)
-A área passou a se chamar **Arena NVU** (a rota continua `/competicoes`; links e avisos antigos seguem valendo). O visual segue a apresentação "Arena NVU — Linha de largada": branco quente e grafite, ação em preto (claro) ou branco (escuro), **fotografia como contexto** e tipografia Urbanist (arquivo local em `src/assets/fonts`, licença OFL). Acompanha o tema claro/escuro do app; enquanto a Arena está aberta, o fundo e o texto da página usam a paleta dela (`useArenaTheme`, restaurada ao sair).
-- **Navegação**: Início · Calendário · Desafios · Perfil. O histórico abre pelo Perfil ("Abrir histórico").
-- **Início ("Sua Arena")**: próxima largada (ao vivo primeiro, depois a mais próxima; sem nada marcado, a próxima prova aberta), números (em andamento / concluídas homologadas), convites esperando resposta e passes.
-- **Calendário**: eventos oficiais por mês (Próximas · Em andamento · Concluídas), com a capa da prova. **Desafios**: Convites · Ativos · Agendados, "Criar desafio" e busca de adversário. **Perfil**: foto, números homologados, garagem (galeria, lista e ficha do veículo).
+A área passou a se chamar **Arena NVU** (a rota continua `/competicoes`; links e avisos antigos seguem valendo). O visual segue a apresentação "Arena NVU — Linha de largada": branco quente e grafite, ação em preto (claro) ou branco (escuro), **fotografia como contexto** e tipografia Urbanist (arquivo local em `src/assets/fonts`, licença OFL). Acompanha o tema claro/escuro do app (**no escuro vale a paleta padrão da NVU**, a mesma de `:root.dark` em `index.css`, sem cores copiadas); enquanto a Arena está aberta, o fundo e o texto da página usam a paleta dela (`useArenaTheme`, restaurada ao sair).
+- **Navegação**: Início · Eventos · Desafios · Perfil. O histórico abre pelo Perfil ("Abrir histórico").
+- **Início ("Arena NVU")**: próxima largada (ao vivo primeiro, depois a mais próxima; sem nada marcado, a próxima prova aberta), as **8 seções**, números (em andamento / concluídas homologadas), convites esperando resposta e passes.
+- **Seções** (grade no Início): **Eventos** (calendário oficial) · **Desafios** · **Garagem** (veículos da frota com foto; o motorista **adiciona ou troca a foto de cada veículo** e escolhe até 3 em destaque) · **Destaques** (eventos na pista agora, próximas largadas e pódios homologados recentes; só dados reais, sem ranking inventado) · **Transporte** (carga e reboque exigidos em cada prova sua ou evento aberto) · **Veículo** (veículo permitido e o que você registrou, com foto) · **Passe** (disponíveis, reservados, usados e compra) · **Pagamento** (carteira de prêmios, saque semanal e compra de passes, sempre identificado como teste enquanto não houver provedor). A leitura "Destaques" para a palavra manuscrita do pedido é a mais provável; se for outra, é só trocar o conteúdo dessa tela.
+- **Eventos** (antigo Calendário): eventos oficiais por mês (Próximas · Em andamento · Concluídas), com o **cartaz** do evento como capa. A Arena **não cria** eventos (veja "Eventos pelo Painel Sênior"). **Desafios**: Convites · Ativos · Agendados, "Criar desafio" e busca de adversário. **Perfil**: foto, números homologados, garagem (galeria, lista e ficha do veículo).
 - **Novo desafio**: "Escolha o adversário" + "Sua proposta" (meta, início e duração em atalhos, regulamento) e, depois, "Confirme o convite" (revisão, passe reservado, leitura das condições).
-- **Sala da competição**: capa, situação, percurso (viagens válidas até a meta), participantes, classificação, contestação e ações. Evento: "Inscrever-se" abre "Confirme sua vaga".
+- **Sala da competição**: capa (ou o cartaz inteiro, no evento), situação, contador, percurso, classificação, participantes com veículo e viagens, contestação e ações. O convidado vê as **condições e a regra do Modo PRO antes de aceitar ou recusar**. Evento: "Inscrever-se" abre "Confirme sua vaga".
 - **Fotos**: capas de prova (`src/assets/arena/*.jpg`) vêm da apresentação; cada prova usa sempre a mesma (`sceneFor`, escolhida pelo identificador). A tela já lê `event.cover` (`serra`, `patio`, `terminal`, `hero`) se o servidor passar a gravar esse campo; o editor de evento ainda não oferece essa escolha. Retratos de pessoas e veículos reais vêm do perfil/garagem de cada um.
 - Nada do que a apresentação traz como regra nova (checkpoints, tempo, pontos, posição) foi inventado: a Arena continua contando **viagens válidas** e só mostra números homologados.
+
+## Modo PRO obrigatório (desafios e eventos)
+- **Só viagem registrada pelo Modo PRO conta** no progresso e na classificação. Modo Print e lançamento manual **nunca** contam, nem como "aguardando conferência" (`judgeTrip` devolve `not_pro_mode`).
+- Como o servidor reconhece (`registrationModeOf`, `functions/src/competitionPolicy.ts`): **Print** = `gtoEntryMode: "print"`, `source` com PRINT, `imageHash`, `storageReceiptKey` ou `comprovanteUrl`; **PRO Android** = `simpleAutomation: true`; **PRO Windows** = `telemetryEvidenceVersion: 1`, `automationSource` `SCS_TELEMETRY*` ou `scsTelemetry`. Viagem já **validada** exige também o `receiptEventKey` que só o servidor grava; sem ele vale como "outro modo". Qualquer sinal de Print vence todos os outros.
+- Viagem já contada que deixa de ser reconhecida como PRO **recua** enquanto a competição está ao vivo (motivo `not_pro_mode`, junto de `not_validated`, `no_event_time` e `outside_period`).
+- A regra aparece ao criar o desafio, ao convidar, na sala (antes de aceitar), no regulamento, na "A prova", no acompanhamento e no formulário do evento.
+
+## Convites: 5 motoristas a cada 30 minutos
+- Servidor: coleção `competition_invite_quota/{uid}` (**fechada ao app**), janela deslizante de 30 min, até **5 motoristas** por pessoa. Vale ao **criar o desafio** (dupla × dupla convida 3) e ao **trocar participante** numa proposta; repetir o mesmo pedido (`requestId`) não gasta cota; recusa, expiração ou cancelamento **não devolvem** a cota, só o tempo devolve. A recusa devolve `resource-exhausted` com "Tente de novo em N min" (`INVITE_LIMIT`), sem criar desafio nem reservar passe.
+- O convite chega como aviso (`COMPETITION_INVITE`) que abre a sala: o convidado vê as condições e escolhe **Aceitar** ou **Recusar**.
+- Ao escolher adversário, parceiro ou empresa rival, o app mostra **"Veículos de {nome}"**: até 3 veículos em destaque no perfil competitivo, com a foto que a pessoa publicou (a frota inteira de outra empresa não é aberta).
+
+## Acompanhamento ao vivo (desafios e eventos)
+- Depois do início a sala mostra: **contador de tempo** (tempo restante em hh:mm:ss e barra do decorrido; antes da largada, contagem até o início), **classificação de cada participante** (ou equipe/empresa) com percurso, e a **lista de participantes**: nome, progresso (viagens válidas, % da meta, registros em conferência), **veículo registrado com foto** e **viagens contadas** (origem → destino, km, veículo, horário de conclusão e tempo).
+- `competition_progress/{id}.members.{uid}.trips` guarda as viagens contadas (até 60, sem valores em dinheiro). **Tempo de execução**: o NVU grava o horário de **conclusão** da viagem, não o de saída; por isso o tempo mostrado é o **intervalo desde a viagem anterior** (ou desde o início da prova, na primeira). É uma estimativa e a tela diz isso. Para o tempo real de cada viagem seria preciso gravar também o horário de saída no registro da viagem (mudança no Android/Windows e no servidor; não feita aqui).
+- **Evento é público**: qualquer pessoa autenticada acompanha classificação e viagens do evento (`competition_progress` com `kind: "event"` é legível). **Desafio**: só participantes e a organização.
+
+## Eventos pelo Painel Sênior (cartaz, data, horário, duração)
+- Criar, editar, publicar e cancelar eventos acontece **só** no **Painel Sênior › Opções › Eventos da Arena** (a Arena não tem mais criação). Formulário: **cartaz** (imagem no estilo de cartaz), **título**, **descrição**, **data de início**, **horário** (Brasília) e **duração** (de 1 hora a 30 dias; o fim é calculado no servidor) + "Regras da prova" (vagas 5/10, formato, simulador, meta, reboque, carga e prêmio do evento patrocinado).
+- O cartaz sobe para o Storage em `arena-posters/{uid}/…` (reduzido para ≤ 1280×1600 JPEG, < 2 MB; regra: leitura pública, só Sênior com conta ativa cria, sem sobrescrever nem apagar) e o servidor só aceita URL dessa pasta. Evento publicado é visível para todos.
+
+## Modo PRO: correção do bloqueio ao aceitar a viagem (Android)
+- **Sintoma**: ao aceitar um frete, a viagem começava e terminava no mesmo instante e travava o fluxo.
+- **Causa encontrada (análise estática do código; não reproduzida em aparelho)**: em `GtoObserverService`, o resultado "adiado" durante a revisão do frete (`pendingResultDuringFreightReview`/`pendingBonusDuringFreightReview`) era um booleano solto. A limpeza da viagem removia só `pendingAdsActionDuringFreightReview`, e a sessão seguinte aberta depois do resultado selado não limpava nada. Ao confirmar o frete da viagem nova, `promotePendingResultAfterFreightReview()` "promovia" a marca antiga para `RESULT_DETECTED` e (com `resultReceiveLatched`) finalizava a viagem na hora.
+- **Correção**: a marca passa a carregar a **sessão e o horário** (`pendingResultSessionId`/`pendingResultAt`), a política pura `GtoDeferredResultPolicy` (com testes JUnit) só promove marca **da mesma sessão** e gravada depois de ≥ 20 s do início dela; o resto é descartado (com `DEFERRED_RESULT_DISCARDED` no diagnóstico). A limpeza da viagem e a abertura da sessão seguinte também removem as marcas. Se o travamento persistir, o diagnóstico do observador (`DEFERRED_RESULT_DISCARDED`, `lastEvent`) mostra qual caminho foi usado.
 
 ## Pagamento do passe (ambiente de testes)
 - Sem preço definido pela organização, o **ambiente de testes** usa um preço simulado (R$ 10,00, `SANDBOX_PASS_PRICE_CENTS`); pagamento real nunca assume valor.
@@ -24,7 +50,8 @@ Desafios: motorista × motorista (2), dupla × dupla (4), 2 a 4 empresas (um mot
 | Coleção | Conteúdo | Quem lê |
 |---|---|---|
 | `competitions/{id}` | versão vigente, condições, participantes (identidade pública), aceites, presença/veículo, passes, proposta, resultado | participantes, convidados por proposta, qualquer autenticado se evento publicado, organização |
-| `competition_progress/{id}` | viagens válidas por participante, em conferência, atualização (fonte ÚNICA de progresso/classificação/resultado) | participantes, organização |
+| `competition_progress/{id}` | viagens válidas por participante (e as viagens contadas, até 60), em conferência, atualização (fonte ÚNICA de progresso/classificação/resultado) | participantes e organização; qualquer autenticado se for evento |
+| `competition_invite_quota/{uid}` | convites recentes (cota de 5 motoristas a cada 30 min) | ninguém no app |
 | `competition_trip_ledger/{id}__{viagem}` | uma viagem por competição (evita contar duas vezes) | ninguém no app |
 | `competition_passes`, `competition_pass_orders`, `competition_refund_requests` | passe: `available` → `reserved` → `used`; pedidos e reembolsos | dono, organização |
 | `competition_wallet_entries`, `competition_payouts` | prêmios: `pending` → `available` → `in_payment` → `paid`; solicitação semanal | dono, organização |
@@ -48,7 +75,8 @@ Desafios: motorista × motorista (2), dupla × dupla (4), 2 a 4 empresas (um mot
 - Índices novos em `firestore.indexes.json`; regras novas em `firestore.rules`.
 
 ## Limites conhecidos
-- Nada foi publicado em produção nem enviou aviso real. Regras de segurança e índices só foram revisados por leitura: o emulador do Firestore não roda neste ambiente (`npm run verify:competitions-rules` precisa dele).
+- Nada desta versão foi publicado em produção nem enviou aviso real até a autorização. Regras do Firestore e fluxo no emulador (`npm run verify:competitions-rules`, `npm run verify:competitions`) rodaram; as regras do Storage dos cartazes (`npm run verify:arena-posters-rules`) rodam, mas neste ambiente o Storage não consegue consultar o Firestore, então a checagem de "conta ativa" fica neutralizada no teste (dito na saída) e só vale de ponta a ponta no deploy real.
+- A correção do Modo PRO foi feita por análise do código e testada na política pura (JUnit); não foi reproduzida nem validada em aparelho com o GTO.
 - Os testes de lógica usam banco simulado em memória (`scripts/lib/fakeFirestore.mts`).
 - Descrição do motorista: o app não tem esse campo; o perfil mostra “Não informado”. A da empresa vem de `profileDescription`.
 - Resultado filtrado por vitória/derrota/empate é aplicado na tela sobre a página carregada; modalidade, simulador e período filtram no servidor.

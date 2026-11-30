@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import {
-  LIMITS, MODALITY_SIZE, SANDBOX_PASS_PRICE_CENTS, effectivePassPrice as serverPrice, assertModalitySize, changedAspects, consumePass, financeEnvironment as serverEnv, foldName, judgeTrip, normalizeSettings as serverSettings, normalizeTerms, passIdsForOrder, preStartTransition,
+  INVITE_QUOTA, LIMITS, MODALITY_SIZE, SANDBOX_PASS_PRICE_CENTS, effectivePassPrice as serverPrice, assertModalitySize, inviteLimitMessage, inviteQuota, registrationModeOf, changedAspects, consumePass, financeEnvironment as serverEnv, foldName, judgeTrip, normalizeSettings as serverSettings, normalizeTerms, passIdsForOrder, preStartTransition,
   releasePass, reservePass, standingOf as serverStanding, termsFingerprint, vehicleAllowed, weekKeyBRT as serverWeek, type CompetitionLike, type Member,
 } from "../functions/src/competitionPolicy.ts";
 import {
@@ -62,14 +62,37 @@ test("estado antes do início: expira, cancela por falta de presença, começa s
 });
 test("viagem: dono, período, simulador, reboque, veículo registrado e dupla contagem", () => {
   const terms = normalizeTerms({ ...base, transport: { ...base.transport, trailerRule: "required" } }, NOW);
-  const facts = { tripId: "t", driverId: "u1", atMs: base.startsAtMs + H, simulatorId: "sim1", vehicleId: "v1", hasTrailer: true, validated: true, awaiting: false };
+  const facts = { tripId: "t", driverId: "u1", atMs: base.startsAtMs + H, simulatorId: "sim1", vehicleId: "v1", hasTrailer: true, validated: true, awaiting: false, proMode: true };
   const j = (over: Record<string, unknown> = {}, input: Record<string, unknown> = {}) => judgeTrip({ ...facts, ...over }, { participantId: "u1", terms, windowStartMs: terms.startsAtMs, windowEndMs: terms.endsAtMs, alreadyCounted: false, participantVehicleId: "v1", ...input }).reason;
   assert.equal(judgeTrip(facts, { participantId: "u1", terms, windowStartMs: terms.startsAtMs, windowEndMs: terms.endsAtMs, alreadyCounted: false, participantVehicleId: "v1" }).verdict, "counted");
-  assert.equal(j({ driverId: "u2" }), "wrong_driver"); assert.equal(j({}, { alreadyCounted: true }), "already_counted"); assert.equal(j({ atMs: null }), "no_event_time");
+  assert.equal(j({ driverId: "u2" }), "wrong_driver"); assert.equal(j({}, { alreadyCounted: true }), "already_counted"); assert.equal(j({ proMode: false }), "not_pro_mode", "Print e lançamento manual nunca contam"); assert.equal(j({ atMs: null }), "no_event_time");
   assert.equal(j({ atMs: terms.startsAtMs - 1 }), "outside_period"); assert.equal(j({ atMs: terms.endsAtMs + 1 }), "outside_period"); assert.equal(j({ simulatorId: "sim2" }), "wrong_simulator");
   assert.equal(j({ hasTrailer: false }), "trailer_required"); assert.equal(j({ vehicleId: "v2" }), "vehicle_not_registered");
   assert.equal(j({ validated: false, awaiting: true }), "awaiting_conference"); assert.equal(j({ validated: false, awaiting: false }), "not_validated");
   assert.equal(judgeTrip({ ...facts, validated: false, awaiting: true }, { participantId: "u1", terms, windowStartMs: terms.startsAtMs, windowEndMs: terms.endsAtMs, alreadyCounted: false }).verdict, "awaiting");
+});
+test("Modo PRO obrigatório: só automação do Android e telemetria do Windows contam; Print e manual não", () => {
+  const androidPro = { source: "gto_auto", simpleAutomation: true, receiptEventKey: "ev1", status: "completed", serverValidatedAt: 1 };
+  const windowsPro = { source: "gto_auto", telemetryEvidenceVersion: 1, automationSource: "SCS_TELEMETRY_V1", scsTelemetry: { km: 12 }, receiptEventKey: "ev2" };
+  assert.equal(registrationModeOf(androidPro, true), "pro"); assert.equal(registrationModeOf(windowsPro, true), "pro");
+  assert.equal(registrationModeOf({ ...androidPro, receiptEventKey: "" }, true), "other", "validada sem a marca do servidor não vale");
+  assert.equal(registrationModeOf({ ...androidPro, receiptEventKey: "" }, false), "pro", "ainda aguardando conferência vale pelo que o aplicativo declarou");
+  for (const print of [{ gtoEntryMode: "print" }, { gtoEntryMode: "PRINT", simpleAutomation: true, receiptEventKey: "x" }, { source: "gto_print" }, { imageHash: "abc" }, { storageReceiptKey: "k" }, { comprovanteUrl: "https://x" }, { ...androidPro, imageHash: "abc" }])
+    assert.equal(registrationModeOf(print, true), "print", JSON.stringify(print));
+  assert.equal(registrationModeOf({ source: "gto_auto", status: "completed" }, true), "other", "lançamento manual");
+  assert.equal(registrationModeOf({}, true), "other"); assert.equal(registrationModeOf(undefined, false), "other"); assert.equal(registrationModeOf({ simpleAutomation: "true" }, false), "other");
+});
+test("convites: 5 motoristas a cada 30 minutos (janela deslizante); recusa dá o tempo de espera", () => {
+  const T = NOW; let q = inviteQuota([], T, 3); assert.ok(q.ok); if (!q.ok) return;
+  const second = inviteQuota(q.entries, T + 5 * 60_000, 2); assert.ok(second.ok); if (!second.ok) return; assert.equal(second.used, 5);
+  const blocked = inviteQuota(second.entries, T + 10 * 60_000, 1); assert.equal(blocked.ok, false); if (blocked.ok) return;
+  assert.equal(blocked.used, 5); assert.equal(blocked.retryAtMs, T + INVITE_QUOTA.windowMs, "libera quando os 3 primeiros saem da janela");
+  assert.match(inviteLimitMessage(blocked.used, blocked.retryAtMs, T + 10 * 60_000), /^INVITE_LIMIT: .*5 motoristas.*20 min/);
+  assert.equal(competitionErrorMessage({ code: "resource-exhausted", message: "functions/resource-exhausted: INVITE_LIMIT: Você já convidou 5 motoristas nos últimos 30 minutos (o limite é 5). Tente de novo em 20 min." }), "Você já convidou 5 motoristas nos últimos 30 minutos (o limite é 5). Tente de novo em 20 min.");
+  assert.ok(inviteQuota(second.entries, T + INVITE_QUOTA.windowMs, 3).ok, "após 30 min os 3 primeiros liberam 3 vagas");
+  assert.equal(inviteQuota(second.entries, T + INVITE_QUOTA.windowMs - 1, 3).ok, false);
+  assert.equal(inviteQuota([], T, 6).ok, false, "um único pedido acima do limite também é recusado"); assert.ok(inviteQuota([], T, 5).ok);
+  assert.ok(inviteQuota([{ atMs: "x", count: 99 }, { atMs: T + 99 * 60_000, count: 9 }, { atMs: T, count: -1 }, null], T, 5).ok, "registros inválidos ou do futuro são ignorados");
 });
 test("veículo do regulamento: modelo comparado pelo nome (sem acento/caixa); simulador precisa bater", () => {
   const models = normalizeTerms({ ...base, vehicles: { mode: "models", models: ["Volvo FH 540"] } }, NOW);

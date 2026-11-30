@@ -639,7 +639,8 @@ service cloud.firestore {
       allow write: if false;
     }
     match /competition_progress/{competitionId} {
-      allow get, list: if isAuthenticated() && (isSenior() || request.auth.uid in resource.data.participantIds);
+      // Evento oficial é público (calendário, classificação ao vivo): qualquer pessoa autenticada acompanha. Desafio, só quem participa.
+      allow get, list: if isAuthenticated() && (isSenior() || request.auth.uid in resource.data.participantIds || resource.data.get('kind', '') == 'event');
       allow write: if false;
     }
     match /competition_profiles/{profileId} {
@@ -674,6 +675,8 @@ service cloud.firestore {
     }
     match /competition_trip_ledger/{ledgerId} { allow read, write: if false; }
     match /competition_stats_ledger/{ledgerId} { allow read, write: if false; }
+    // Cota de convites (5 motoristas a cada 30 minutos): só o servidor lê e grava.
+    match /competition_invite_quota/{userId} { allow read, write: if false; }
 
     match /public_users/{userId} {
       allow read: if isAuthenticated();

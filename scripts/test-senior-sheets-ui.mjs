@@ -36,16 +36,28 @@ export const deleteSeniorProfile = async (...a) => { calls.push({ type: "delete-
 export const seniorCancelOperation = async (company, job, all) => { calls.push({ type: "support-cancel", company: company.id, job: job.id, others: all.length }); if (window.__supportFail) { const e = new Error("A empresa ainda não foi preparada."); e.code = "functions/failed-precondition"; throw e; } };
 export const seniorChangeOperationVehicle = async (companyId, jobId, vehicleId) => { calls.push({ type: "support-vehicle", companyId, jobId, vehicleId }); };
 export const supportFailureMessage = (error, fallback) => error?.code === "functions/failed-precondition" ? error.message : fallback;
+import { normalizeCompetition } from "./src/lib/competitions";
+export const competitionService = {
+  newRequestId: () => "req-qa",
+  subscribeEvents: h => { setTimeout(() => h.onData((window.__events || []).map(d => normalizeCompetition(d.id, d)), false), 0); return () => {}; },
+  subscribeEventDrafts: h => { setTimeout(() => h.onData((window.__drafts || []).map(d => normalizeCompetition(d.id, d)), false), 0); return () => {}; },
+  saveEvent: async input => { calls.push({ type: "saveEvent", input }); if (window.__saveFail) { const e = new Error("functions/failed-precondition: O início do evento precisa estar pelo menos 1 hora à frente para abrir as inscrições."); e.code = "functions/failed-precondition"; throw e; } return { success: true, eventId: input.eventId || "ev_new" }; },
+  publishEvent: async id => { calls.push({ type: "publishEvent", id }); return { success: true }; },
+  cancelEvent: async id => { calls.push({ type: "cancelEvent", id }); return { success: true }; },
+};
+export const uploadArenaPoster = async (file, uid) => { calls.push({ type: "poster", name: file.name, size: file.size, uid }); return "https://firebasestorage.googleapis.com/v0/b/x/o/arena-posters%2F" + uid + "%2Fp.jpg?alt=media&token=t"; };
+export const useOperationalStore = () => ({ simulators: [{ id: "sim1", name: "GTO" }, { id: "sim2", name: "ETS2" }] });
 export const db = {}; export const auth = {}; export const storage = {};
 export const doc = () => ({}); export const onSnapshot = () => () => {};
 `;
-const adapters = new Set(["AppContext.tsx", "seniorOperationSupportService.ts", "appGuidesService.ts", "privateUserProfiles.ts", "seniorAccountAdministrationService.ts", "firebase.ts"]);
+const adapters = new Set(["AppContext.tsx", "seniorOperationSupportService.ts", "appGuidesService.ts", "privateUserProfiles.ts", "seniorAccountAdministrationService.ts", "firebase.ts", "competitionService.ts", "arenaPosterService.ts"]);
 const bundle = await build({
   stdin: { resolveDir: root, sourcefile: "senior-sheets-ui.tsx", loader: "tsx", contents: `
 import React, { useState } from "react";import { createRoot } from "react-dom/client";import { MemoryRouter } from "react-router-dom";
 import { SeniorOptionsSheet } from "./src/components/admin/SeniorOptionsSheet";
 import { SeniorMemberActions } from "./src/components/admin/SeniorMemberActions";
 import { AppGuidesManagerModal } from "./src/components/admin/AppGuidesManagerModal";
+import { ArenaEventsManagerModal } from "./src/components/admin/ArenaEventsManagerModal";
 import Manual from "./src/pages/Manual";
 import { SeniorOperationsSupport } from "./src/components/admin/SeniorOperationsSupport";
 function SeniorSupportStage() {
@@ -68,8 +80,9 @@ function Stage() {
   window.__picked = picked;
   return <div className="nvu-central-shell" style={{ minHeight: "100dvh", padding: 12 }}>
     {view === "manual" && <Manual />}
-    {view === "options" && <SeniorOptionsSheet onClose={() => setView("closed")} onSelect={id => { setPicked(id); window.__selected = id; if (id === "guides") setView("guides"); }} />}
+    {view === "options" && <SeniorOptionsSheet onClose={() => setView("closed")} onSelect={id => { setPicked(id); window.__selected = id; if (id === "guides") setView("guides"); if (id === "arena-events") setView("arena-events"); }} />}
     {view === "guides" && <AppGuidesManagerModal onClose={() => setView("closed")} />}
+    {view === "arena-events" && <ArenaEventsManagerModal onClose={() => setView("closed")} />}
     {view === "member" && <SeniorMemberActions member={{ userId: "u1", suspension: window.__qaSuspension }} user={{ firstName: "Marcos", lastName: "Oliveira", email: "marcos@exemplo.com", accountStatus: window.__qaAccountStatus || "active" }} companyId="c1" companyName="Matecom" triggerLabel="Ações" />}
     {view === "support" && <SeniorSupportStage />}
     {view === "closed" && <p data-testid="closed">fechado</p>}
@@ -121,7 +134,7 @@ try {
       await page.getByTestId("senior-options-sheet").waitFor();
       await sheetAtBottom(page);
       assert.equal(await page.locator(".nvu-central-sheet > header h2").textContent(), "Opções");
-      for (const label of ["Gerenciar comunicados", "Gerenciar guias", "Gerenciar simuladores", "Gerenciar cidades", "Controle de envio de viagens", "Membros suspensos"]) assert(await page.getByText(label, { exact: true }).isVisible(), label);
+      for (const label of ["Gerenciar comunicados", "Gerenciar guias", "Eventos da Arena", "Gerenciar simuladores", "Gerenciar cidades", "Controle de envio de viagens", "Membros suspensos"]) assert(await page.getByText(label, { exact: true }).isVisible(), label);
       assert.equal(await page.locator(".nvu-senior-group").count(), 3);
       assert.equal(await page.locator(".nvu-central-overlay-sheet").count(), 1, "same overlay as Informações da operação");
       await shot(page, `options-${theme}`);
@@ -249,6 +262,59 @@ try {
       await context.close();
     });
   }
+  await check("Eventos da Arena: a opção do Painel Sênior abre o gerenciador (Opções fecha antes) e lista rascunhos e eventos publicados com cartaz", async () => {
+    const NOW = Date.now(), poster = "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='90' height='120'><rect width='90' height='120' fill='#24cfde'/></svg>");
+    const base = (id, status, title, extra = {}) => ({ id, kind: "event", modality: "event", status, title, createdBy: "senior-qa", createdAtMs: NOW, updatedAtMs: NOW, version: 1, terms: { simulatorId: "sim1", tripGoal: 10, startsAtMs: NOW + 5 * 86400000, endsAtMs: NOW + 5 * 86400000 + 3 * 3600000, transport: { cargoType: "", notes: "", trailerRule: "any" }, vehicles: { mode: "any", models: [] } }, members: {}, participantIds: [], invitedIds: [], companyIds: [], companyAuth: {}, proposal: null, passes: {}, startedAtMs: 0, endedAtMs: 0, closedReason: "", result: null, event: { capacity: 5, mode: "fee", title, description: "", prize: null, feeCents: null, sponsorName: "", posterUrl: "" }, ...extra });
+    const { context, page } = await open("options", { seed: { __events: [base("ev1", "invited", "Maratona NVU", { event: { capacity: 5, mode: "fee", title: "Maratona NVU", description: "", prize: null, feeCents: 1000, sponsorName: "", posterUrl: poster }, participantIds: ["a", "b"] })], __drafts: [base("ev2", "draft", "Rascunho de dezembro")] } });
+    await page.getByTestId("senior-options-sheet").waitFor(); await page.locator('[data-action="arena-events"]').click();
+    await page.getByTestId("senior-arena-events-sheet").waitFor(); assert.equal(await page.getByTestId("senior-options-sheet").count(), 0, "Opções fechou"); assert.equal(await page.evaluate(() => window.__selected), "arena-events");
+    await sheetAtBottom(page); assert.equal(await page.locator(".nvu-central-sheet > header h2").textContent(), "Eventos da Arena");
+    await page.locator('[data-event="ev1"]').waitFor(); assert.deepEqual(await page.locator("[data-event]").evaluateAll(rows => rows.map(row => [row.getAttribute("data-event"), row.getAttribute("data-status")])), [["ev2", "draft"], ["ev1", "invited"]], "rascunhos primeiro");
+    const published = page.locator('[data-event="ev1"]'), draft = page.locator('[data-event="ev2"]');
+    assert((await published.innerText()).includes("2/5 inscritos")); assert.equal(await published.locator("img").count(), 1, "miniatura do cartaz"); assert.equal(await published.getByRole("button", { name: "Editar" }).count(), 0, "com inscritos não edita");
+    assert.equal(await draft.getByRole("button", { name: "Editar" }).count(), 1); assert.equal(await draft.getByRole("button", { name: "Publicar" }).count(), 1); assert((await draft.innerText()).includes("Rascunho"));
+    assert((await page.getByTestId("senior-arena-events-sheet").innerText()).includes("só a organização cria eventos, e só por aqui".replace("só", "Só")), "explica que é o único lugar");
+    await shot(page, "arena-events-list"); await draft.getByRole("button", { name: "Publicar" }).click(); await page.waitForTimeout(100);
+    await published.getByRole("button", { name: "Cancelar", exact: true }).click(); await published.getByRole("button", { name: "Confirmar cancelamento" }).click(); await page.waitForTimeout(100);
+    assert.deepEqual((await page.evaluate(() => window.__calls)).map(call => [call.type, call.id]), [["publishEvent", "ev2"], ["cancelEvent", "ev1"]]);
+    await context.close();
+  });
+  await check("Eventos da Arena: novo evento com cartaz, título, descrição, data, horário e duração; o fim é calculado e o envio sai certo (cartaz, rascunho e publicação)", async () => {
+    const { context, page } = await open("arena-events"); await page.getByTestId("senior-arena-events-sheet").waitFor();
+    await page.locator('[data-action="new-event"]').click(); const form = page.getByTestId("arena-event-form"); await form.waitFor();
+    for (const label of ["Título", "Descrição", "Data de início", "Horário (Brasília)", "Duração"]) assert((await form.innerText()).includes(label), "campo " + label); assert.equal(await form.getByAltText("Cartaz do evento").count(), 0, "sem cartaz ainda");
+    assert((await form.innerText()).includes("Cartaz do evento"), "área do cartaz"); await shot(page, "arena-event-form-empty");
+    await page.getByRole("button", { name: "Publicar para todos" }).click(); assert.equal(await page.getByRole("alert").innerText(), "Dê um título ao evento.");
+    await form.getByLabel("Título").fill("Maratona NVU"); await page.getByRole("button", { name: "Publicar para todos" }).click(); assert.equal(await page.getByRole("alert").innerText(), "Informe a data e o horário de início.");
+    await form.getByLabel("Descrição").fill("Prova de resistência pela serra."); await form.getByLabel("Data de início").fill("2031-03-08"); await form.getByLabel("Horário (Brasília)").fill("19:30");
+    await form.getByLabel("Duração", { exact: true }).selectOption("180"); assert.match(await page.getByRole("status").innerText(), /Começa .*e termina .*\(3 horas\)/, "mostra quando termina");
+    await page.getByLabel("Escolher cartaz").setInputFiles({ name: "cartaz.png", mimeType: "image/png", buffer: Buffer.from("png") }); await form.getByAltText("Cartaz do evento").waitFor(); await shot(page, "arena-event-form-filled");
+    await page.getByLabel("Escolher cartaz").setInputFiles({ name: "texto.txt", mimeType: "text/plain", buffer: Buffer.from("x") }); assert.equal(await page.getByRole("alert").innerText(), "Use uma imagem JPG, PNG ou WebP.");
+    await page.getByRole("button", { name: "Salvar rascunho" }).click(); await page.getByTestId("arena-event-form").waitFor({ state: "detached" });
+    let calls = await page.evaluate(() => window.__calls), save = calls.find(call => call.type === "saveEvent").input;
+    assert.deepEqual(calls.map(call => call.type), ["poster", "saveEvent"], "o cartaz sobe antes de salvar o rascunho (e nada é publicado)"); assert.equal(calls[0].uid, "senior-qa");
+    const start = Date.parse("2031-03-08T19:30:00-03:00");
+    assert.equal(save.title, "Maratona NVU"); assert.equal(save.description, "Prova de resistência pela serra."); assert.equal(save.durationMinutes, 180); assert.equal(save.terms.startsAtMs, start, "data + horário de Brasília"); assert.equal(save.terms.endsAtMs, undefined, "o fim é calculado pelo servidor");
+    assert.match(save.posterUrl, /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/x\/o\/arena-posters%2Fsenior-qa%2F/); assert.equal(save.requestId, "req-qa"); assert.equal(save.capacity, 5); assert.equal(save.mode, "fee"); assert.equal(save.simulatorId, "sim1");
+    await page.evaluate(() => { window.__calls.length = 0; });
+    await page.locator('[data-action="new-event"]').click(); const again = page.getByTestId("arena-event-form"); await again.waitFor(); await again.getByLabel("Título").fill("Copa Relâmpago"); await again.getByLabel("Data de início").fill("2031-03-10"); await again.getByLabel("Horário (Brasília)").fill("08:00");
+    await again.getByLabel("Duração", { exact: true }).selectOption("custom"); await again.getByLabel(/Duração em horas/).fill("36"); await page.getByRole("button", { name: "Publicar para todos" }).click(); await page.getByTestId("arena-event-form").waitFor({ state: "detached" });
+    calls = await page.evaluate(() => window.__calls); assert.deepEqual(calls.map(call => call.type), ["saveEvent", "publishEvent"], "sem cartaz não há envio de imagem; publica depois de salvar"); assert.equal(calls[0].input.durationMinutes, 2160); assert.equal("posterUrl" in calls[0].input, false, "sem cartaz novo o pedido não mexe no cartaz");
+    assert.equal(calls[1].id, "ev_new"); await context.close();
+  });
+  await check("Eventos da Arena: validações no formulário e a recusa do servidor aparece na tela sem fechar; editar rascunho preserva e remove o cartaz", async () => {
+    const NOW = Date.now(), future = NOW + 6 * 86400000, poster = "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='90' height='120'><rect width='90' height='120' fill='#153c45'/></svg>");
+    const draft = { id: "ev9", kind: "event", modality: "event", status: "draft", title: "Rascunho salvo", createdBy: "senior-qa", createdAtMs: NOW, updatedAtMs: NOW, version: 1, terms: { simulatorId: "sim2", tripGoal: 20, startsAtMs: future, endsAtMs: future + 2 * 86400000, transport: { cargoType: "Alimentos", notes: "", trailerRule: "required" }, vehicles: { mode: "any", models: [] } }, members: {}, participantIds: [], invitedIds: [], companyIds: [], companyAuth: {}, proposal: null, passes: {}, startedAtMs: 0, endedAtMs: 0, closedReason: "", result: null, event: { capacity: 10, mode: "fee", title: "Rascunho salvo", description: "Texto salvo", prize: null, feeCents: null, sponsorName: "", posterUrl: poster } };
+    const { context, page } = await open("arena-events", { seed: { __drafts: [draft], __saveFail: true } }); await page.locator('[data-event="ev9"]').waitFor();
+    await page.locator('[data-event="ev9"]').getByRole("button", { name: "Editar" }).click(); const form = page.getByTestId("arena-event-form"); await form.waitFor();
+    assert.equal(await form.getByLabel("Título").inputValue(), "Rascunho salvo"); assert.equal(await form.getByLabel("Descrição").inputValue(), "Texto salvo"); assert.equal(await form.getByLabel("Duração", { exact: true }).inputValue(), "2880", "48 h = 2 dias já selecionado"); assert.equal(await form.getByAltText("Cartaz do evento").count(), 1, "o cartaz atual aparece");
+    await form.getByLabel("Data de início").fill("2020-01-01"); await page.getByRole("button", { name: "Salvar rascunho" }).click(); assert.equal(await page.getByRole("alert").innerText(), "O início precisa ser pelo menos 10 minutos depois de agora.");
+    await form.getByLabel("Data de início").fill(new Date(future).toISOString().slice(0, 10)); await form.getByLabel("Duração", { exact: true }).selectOption("custom"); await form.getByLabel(/Duração em horas/).fill("0"); await page.getByRole("button", { name: "Salvar rascunho" }).click(); assert.equal(await page.getByRole("alert").innerText(), "A duração deve ficar entre 1 hora e 30 dias.");
+    await form.getByLabel("Duração", { exact: true }).selectOption("120"); await page.getByRole("button", { name: "Remover" }).click(); assert.equal(await form.getByAltText("Cartaz do evento").count(), 0);
+    await page.getByRole("button", { name: "Publicar para todos" }).click(); await page.getByRole("alert").waitFor(); assert.match(await page.getByRole("alert").innerText(), /pelo menos 1 hora à frente/); assert.equal(await page.getByTestId("arena-event-form").count(), 1, "a recusa não fecha o formulário");
+    const calls = await page.evaluate(() => window.__calls), save = calls.find(call => call.type === "saveEvent").input; assert.equal(save.eventId, "ev9"); assert.equal(save.posterUrl, "", "remover o cartaz envia vazio"); assert.equal(save.durationMinutes, 120); assert.equal(calls.some(call => call.type === "publishEvent"), false, "não publica quando salvar falha");
+    await shot(page, "arena-event-form-error"); await context.close();
+  });
   await check("Suporte do Sênior: lista todos os trabalhos em aberto da empresa (inclusive o antigo escondido) e cancela com confirmação", async () => {
     const { context, page } = await open("support");
     await page.getByTestId("senior-operations-support").waitFor();

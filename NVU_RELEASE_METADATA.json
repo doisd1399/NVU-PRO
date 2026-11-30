@@ -1,12 +1,12 @@
 {
   "functionalRelease": "NVU-PRO-AUDITORIA-2026-10-27-CANDIDATA",
-  "androidVersion": "1.0.636",
+  "androidVersion": "1.0.639",
   "androidVersionCode": 630,
-  "webVersion": "2.3.293",
+  "webVersion": "2.3.296",
   "capacitorRuntime": "local",
   "otaEnabled": false,
   "otaManifestUrl": "",
-  "otaChannelPolicy": "production-636 (OTA disabled)",
+  "otaChannelPolicy": "production-639 (OTA disabled)",
   "netlifyUrl": "",
   "nativeBundleImmutable": true
 }

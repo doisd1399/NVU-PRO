@@ -24,14 +24,16 @@ export type ResultDoc = {
   contests: { id: string; byUid: string; atMs: number; reason: string; status: "open" | "resolved"; decision?: string }[]; homologatedBy?: string; homologatedAtMs?: number;
 };
 export type Proposal = { id: string; version: number; proposedBy: string; atMs: number; terms: Terms; aspects: string[]; replace: { from: string; to: string; member: Member }[]; acceptances: Record<string, boolean> };
-export type EventInfo = { capacity: number; mode: "fee" | "sponsored"; title: string; description: string; prize: { totalCents: number; shares: number[]; sponsorName: string; funded: boolean } | null; feeCents: number | null; sponsorName: string };
+export type EventInfo = { capacity: number; mode: "fee" | "sponsored"; title: string; description: string; prize: { totalCents: number; shares: number[]; sponsorName: string; funded: boolean } | null; feeCents: number | null; sponsorName: string; /** cartaz do evento (imagem publicada pela organização); vazio quando não há */ posterUrl: string };
 export type Competition = {
   id: string; kind: "challenge" | "event"; modality: Modality; status: Status; title: string; createdBy: string; createdAtMs: number; updatedAtMs: number; version: number; terms: Terms;
   members: Record<string, Member>; participantIds: string[]; invitedIds: string[]; companyIds: string[]; companyAuth: Record<string, { status: "pending" | "authorized" | "denied"; byUid: string; atMs: number; version: number }>;
   proposal: Proposal | null; passes: Record<string, string>; event: EventInfo | null; startedAtMs: number; endedAtMs: number; closedReason: string; result: ResultDoc | null; resultByUid: Record<string, Outcome>;
   acceptedVersions: { version: number; atMs: number; acceptedBy: string[] }[];
 };
-export type ProgressRow = { valid: number; awaiting: number; lastTripAtMs: number; updatedAtMs: number };
+/** Viagem que contou (Modo PRO validada): é o que a sala mostra por participante. Sem valores em dinheiro. */
+export type TripRecord = { tripId: string; atMs: number; origin: string; destination: string; km: number | null; vehicleName: string; plate: string };
+export type ProgressRow = { valid: number; awaiting: number; lastTripAtMs: number; updatedAtMs: number; trips: TripRecord[] };
 export type Progress = { members: Record<string, ProgressRow>; updatedAtMs: number; frozen: boolean };
 
 const num = (value: unknown, fallback = 0): number => typeof value === "number" && Number.isFinite(value) ? value : fallback;
@@ -44,13 +46,16 @@ export function normalizeCompetition(id: string, data: Record<string, any>): Com
     createdAtMs: num(data.createdAtMs), updatedAtMs: num(data.updatedAtMs), version: num(data.version, 1),
     terms: { simulatorId: str(t.simulatorId), tripGoal: num(t.tripGoal), startsAtMs: num(t.startsAtMs), endsAtMs: num(t.endsAtMs), transport: { cargoType: str(t.transport?.cargoType), notes: str(t.transport?.notes), trailerRule: t.transport?.trailerRule || "any" }, vehicles: { mode: t.vehicles?.mode === "models" ? "models" : "any", models: Array.isArray(t.vehicles?.models) ? t.vehicles.models.map(String) : [] } },
     members: data.members && typeof data.members === "object" ? data.members : {}, participantIds: Array.isArray(data.participantIds) ? data.participantIds : [], invitedIds: Array.isArray(data.invitedIds) ? data.invitedIds : [], companyIds: Array.isArray(data.companyIds) ? data.companyIds : [],
-    companyAuth: data.companyAuth || {}, proposal: data.proposal || null, passes: data.passes || {}, event: data.event || null,
+    companyAuth: data.companyAuth || {}, proposal: data.proposal || null, passes: data.passes || {}, event: data.event ? { ...data.event, posterUrl: str(data.event.posterUrl) } : null,
     startedAtMs: num(data.startedAtMs), endedAtMs: num(data.endedAtMs), closedReason: str(data.closedReason), result: data.result || null, resultByUid: data.resultByUid || {}, acceptedVersions: Array.isArray(data.acceptedVersions) ? data.acceptedVersions : [],
   };
 }
 export function normalizeProgress(data: Record<string, any> | undefined): Progress {
   const members: Record<string, ProgressRow> = {};
-  for (const [uid, row] of Object.entries((data?.members || {}) as Record<string, any>)) members[uid] = { valid: num(row.valid), awaiting: num(row.awaiting), lastTripAtMs: num(row.lastTripAtMs), updatedAtMs: num(row.updatedAtMs) };
+  for (const [uid, row] of Object.entries((data?.members || {}) as Record<string, any>)) members[uid] = {
+    valid: num(row.valid), awaiting: num(row.awaiting), lastTripAtMs: num(row.lastTripAtMs), updatedAtMs: num(row.updatedAtMs),
+    trips: (Array.isArray(row.trips) ? row.trips : []).filter((t: any) => t && typeof t === "object").map((t: any): TripRecord => ({ tripId: str(t.tripId), atMs: num(t.atMs), origin: str(t.origin), destination: str(t.destination), km: typeof t.km === "number" && Number.isFinite(t.km) ? t.km : null, vehicleName: str(t.vehicleName), plate: str(t.plate) })).sort((a: TripRecord, b: TripRecord) => a.atMs - b.atMs),
+  };
   return { members, updatedAtMs: num(data?.updatedAtMs), frozen: num(data?.frozenAtMs) > 0 };
 }
 
@@ -66,7 +71,7 @@ export const ACTIVE_STATUSES: Status[] = ["invited", "confirmed", "live", "preli
 export const FINISHED_STATUSES: Status[] = ["completed", "cancelled", "declined", "expired"];
 export const EVENT_VISIBLE_STATUSES: Status[] = ["invited", "confirmed", "live", "preliminary", "review", "completed"];
 export const REPOS = { notInformed: "Não informado" } as const;
-export const orNotInformed = (value: string | null | undefined): string => (value || "").trim() || REPOS.notInformed;
+export const orNotInformed = (value: string | null | undefined): string => { const t = (value || "").trim(); return !t || /^[-–—\s]+$/.test(t) ? REPOS.notInformed : t; };
 export const shortName = (value: string): string => { const words = String(value || "").trim().split(/\s+/).filter(Boolean); return words.length > 2 ? `${words[0]} ${words[words.length - 1]}` : words.join(" "); };
 export const initialsOf = (name: string): string => String(name || "").split(/\s+/).map(word => word[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "?";
 export const formatMoneyCents = (cents: number): string => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format((cents || 0) / 100);
@@ -101,6 +106,39 @@ export function standingOf(c: Pick<Competition, "modality" | "members">, progres
   return out;
 }
 export const progressPercent = (valid: number, goal: number): number => goal > 0 ? Math.min(100, Math.round((valid / goal) * 100)) : 0;
+
+// ───────────────────────── Modo PRO e tempo das viagens ─────────────────────────
+/** Texto único da regra (mostrado ao criar, convidar, na sala e no regulamento). */
+export const PRO_MODE_RULE = {
+  short: "Só contam viagens registradas pelo Modo PRO.",
+  long: "As viagens que contam para eventos e desafios são registradas exclusivamente pelo Modo PRO, que valida o registro com mais segurança. O Modo Print não pode ser usado: viagens registradas por ele não somam no progresso nem na classificação.",
+} as const;
+export type TripLine = TripRecord & { number: number; elapsedMs: number };
+/**
+ * Linha do tempo das viagens que contaram. O NVU guarda o HORÁRIO DE CONCLUSÃO de cada viagem (não o de saída), então o tempo mostrado é o
+ * intervalo desde a viagem anterior (ou desde o início da competição, na primeira): é uma estimativa, e a tela deixa isso claro.
+ */
+export function tripTimeline(trips: TripRecord[], startedAtMs: number): TripLine[] {
+  let previous = startedAtMs;
+  return [...trips].sort((a, b) => a.atMs - b.atMs || a.tripId.localeCompare(b.tripId)).map((trip, index) => {
+    const elapsedMs = startedAtMs > 0 && trip.atMs > 0 ? Math.max(0, trip.atMs - previous) : 0;
+    previous = Math.max(previous, trip.atMs);
+    return { ...trip, number: index + 1, elapsedMs };
+  });
+}
+/** Contador: "05:12:33" (ou "2 d 03:12:45" quando falta mais de um dia). */
+export function countdownText(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(total / 86_400), h = Math.floor((total % 86_400) / 3600), m = Math.floor((total % 3600) / 60), sec = total % 60, pad = (n: number) => String(n).padStart(2, "0");
+  return `${d ? `${d} d ` : ""}${pad(h)}:${pad(m)}:${pad(sec)}`;
+}
+/** "42 min", "1 h 05 min", "2 d 3 h" — curto e sem segundos. */
+export function durationText(ms: number): string {
+  const minutes = Math.round(Math.max(0, ms) / 60_000);
+  if (minutes < 1) return "menos de 1 min";
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
+  return `${Math.floor(minutes / 1440)} d ${Math.floor((minutes % 1440) / 60)} h`;
+}
 
 // ───────────────────────── O que o visitante pode fazer (a tela decide só o que MOSTRAR; o servidor decide se vale) ─────────────────────────
 export type Viewer = {

@@ -10,9 +10,10 @@
   /* as classes herdadas (cmp-*, b2p-*) dentro da arena leem as mesmas cores */
   --central-accent: var(--ar-text); --central-text: var(--ar-text); --central-muted: var(--ar-muted); --central-line: var(--ar-line); --central-soft: var(--ar-soft); --central-warning: var(--ar-state);
 }
+/* Escuro = a paleta padrão da NVU (index.css `:root.dark`): a Arena lê os MESMOS tokens do app, sem cópia de cores. */
 .dark .arena {
-  --ar-bg: #0e0e0f; --ar-panel: #19191a; --ar-text: #f6f5f2; --ar-muted: rgba(246, 245, 242, .62); --ar-line: rgba(246, 245, 242, .12); --ar-soft: #242426;
-  --ar-state: #f6b477; --ar-state-bg: rgba(246, 180, 119, .12); --ar-action: #f6f5f2; --ar-action-ink: #0e0e0f; --ar-good: #7fd6a8; --ar-bad: #ff8d93; --ar-shadow: none;
+  --ar-bg: var(--nvu-page); --ar-panel: var(--nvu-surface); --ar-text: var(--nvu-text); --ar-muted: var(--nvu-muted); --ar-line: var(--nvu-line); --ar-soft: var(--nvu-strip);
+  --ar-state: var(--nvu-warning); --ar-state-bg: var(--nvu-warning-soft); --ar-action: var(--nvu-accent); --ar-action-ink: var(--nvu-on-accent); --ar-good: #7fd6a8; --ar-bad: var(--nvu-danger); --ar-shadow: none;
 }
 .arena *, .arena *::before, .arena *::after { box-sizing: border-box; }
 .arena button { font: inherit; color: inherit; cursor: pointer; }
@@ -69,7 +70,7 @@
 .arena-cover-in { display: grid; align-content: end; gap: 2px; height: 100%; padding: 14px; color: #fff; }
 .arena-cover-in strong { font-size: 24px; line-height: 1.1; font-weight: 700; letter-spacing: -.01em; text-shadow: 0 1px 10px rgba(0, 0, 0, .45); }
 .arena-cover-in small { font-size: 13px; font-weight: 600; opacity: .92; }
-.arena-cover-tag { position: absolute; top: 12px; left: 12px; z-index: 1; height: 26px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 8px; background: rgba(14, 14, 15, .72); color: #fff; font-size: 12px; font-weight: 700; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.arena-cover-tag { position: absolute; top: 12px; left: 12px; z-index: 1; height: 26px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 8px; background: rgba(16, 26, 32, .72); color: #fff; font-size: 12px; font-weight: 700; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .arena-cover[data-r="16-10"] { aspect-ratio: 16 / 10; } .arena-cover[data-r="2-1"] { aspect-ratio: 2 / 1; } .arena-cover[data-r="3-1"] { aspect-ratio: 3 / 1; }
 
 /* cartão da próxima largada */
@@ -169,3 +170,76 @@
 .arena-ava-empty { border: 1.5px dashed var(--ar-muted); background: transparent; color: var(--ar-text); }
 .arena.arena-embed { min-height: 0; background: transparent; }
 .arena.arena-embed .arena-main { padding: 0; }
+
+/* ───────────── Arena NVU: seções, contador, acompanhamento ao vivo, cartaz, garagem ───────────── */
+.arena-h3 { font-size: 17px; font-weight: 700; margin-top: 4px; letter-spacing: -.01em; }
+.arena-sections { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.arena-sectile { position: relative; display: grid; gap: 3px; align-content: start; width: 100%; min-height: 106px; padding: 12px; text-align: left; border-radius: 14px; border: 1px solid var(--ar-line); background: var(--ar-panel); box-shadow: var(--ar-shadow); }
+.arena-sectile-ic { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 8px; border-radius: 12px; background: var(--ar-soft); color: var(--ar-text); }
+.arena-sectile strong { font-size: 15.5px; font-weight: 700; } .arena-sectile small { font-size: 12.5px; color: var(--ar-muted); line-height: 1.3; }
+.arena-sectile i { position: absolute; top: 10px; right: 10px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 8px; background: var(--ar-state-bg); color: var(--ar-state); font-style: normal; font-size: 12px; font-weight: 800; display: inline-grid; place-items: center; }
+.arena-sectile:focus-visible, .arena-btn:focus-visible, .arena-chips > button:focus-visible { outline: 2px solid var(--ar-text); outline-offset: 2px; }
+
+.arena-clock { display: grid; gap: 8px; justify-items: center; padding: 16px; text-align: center; border-radius: 16px; border: 1px solid var(--ar-line); background: var(--ar-panel); }
+.arena-clock[data-live="1"] { border-color: color-mix(in srgb, var(--ar-state) 45%, var(--ar-line)); }
+.arena-clock-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ar-muted); font-weight: 700; }
+.arena-clock-time { font-size: 42px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.arena-clock .arena-track { width: 100%; } .arena-clock small { font-size: 12.5px; color: var(--ar-muted); }
+
+.arena-live-rank { list-style: none; margin: 0; padding: 0; display: grid; border-top: 1px solid var(--ar-line); }
+.arena-live-rank > li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--ar-line); }
+.arena-live-rank > li[data-lead="1"] .arena-live-pos { color: var(--ar-state); }
+.arena-live-pos { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.arena-live-who { display: grid; min-width: 0; } .arena-live-who strong { font-size: 15.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .arena-live-who small { font-size: 12.5px; color: var(--ar-muted); }
+.arena-live-val, .arena-person-val { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; } .arena-live-val small, .arena-person-val small { font-size: 12.5px; font-weight: 600; color: var(--ar-muted); }
+.arena-live-bar { grid-column: 2 / -1; }
+.arena-live-people { display: grid; gap: 12px; }
+.arena-live-person { display: grid; gap: 10px; padding: 14px; border-radius: 16px; border: 1px solid var(--ar-line); background: var(--ar-panel); min-width: 0; }
+.arena-live-person[data-me="1"] { border-color: color-mix(in srgb, var(--ar-text) 38%, var(--ar-line)); }
+.arena-live-person > header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.arena-live-meta { font-size: 12.5px; color: var(--ar-muted); font-weight: 600; }
+.arena-live-vehicle { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 12px; padding-top: 10px; border-top: 1px solid var(--ar-line); }
+.arena-live-vehicle > span:last-child { display: grid; min-width: 0; } .arena-live-vehicle strong { font-size: 14.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .arena-live-vehicle small { font-size: 12.5px; color: var(--ar-muted); }
+.arena-live-photo { display: grid; place-items: center; width: 92px; height: 64px; border-radius: 10px; overflow: hidden; background: var(--ar-soft); color: var(--ar-muted); } .arena-live-photo img { width: 100%; height: 100%; object-fit: cover; display: block; } .arena-live-photo small { font-size: 11.5px; }
+.arena-live-trips { display: grid; gap: 8px; } .arena-live-trips .arena-more { border-bottom: 0; border-top: 1px solid var(--ar-line); } .arena-live-trips .arena-more > span { display: inline-flex; align-items: center; gap: 8px; }
+.arena-trips { list-style: none; margin: 0; padding: 0; display: grid; }
+.arena-trips > li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--ar-line); }
+.arena-trips > li > b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ar-soft); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.arena-trips > li > span { display: grid; min-width: 0; } .arena-trips > li strong { font-size: 14.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .arena-trips > li small { font-size: 12.5px; color: var(--ar-muted); line-height: 1.3; }
+.arena-trips > li > em { font-style: normal; font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.arena-poster { position: relative; margin: 0 auto; width: min(100%, 420px); aspect-ratio: 3 / 4; max-height: 72vh; border-radius: 18px; overflow: hidden; background: var(--ar-soft); isolation: isolate; }
+.arena-poster > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+.arena-poster::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, .8) 100%); }
+.arena-poster > figcaption { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 2px; padding: 16px; color: #fff; } .arena-poster > figcaption strong { font-size: 24px; line-height: 1.1; font-weight: 700; text-shadow: 0 1px 10px rgba(0, 0, 0, .45); } .arena-poster > figcaption small { font-size: 13px; font-weight: 600; opacity: .92; }
+
+.arena-opp { display: grid; gap: 10px; padding-top: 4px; }
+.arena-gcard { display: grid; border-radius: 16px; border: 1px solid var(--ar-line); background: var(--ar-panel); overflow: hidden; min-width: 0; }
+.arena-gcard-photo { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--ar-soft); color: var(--ar-muted); font-size: 12.5px; } .arena-gcard-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.arena-gcard-star, .arena-gcard-sync { position: absolute; top: 10px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border-radius: 8px; background: rgba(16, 26, 32, .72); color: #fff; font-style: normal; font-size: 12px; font-weight: 700; } .arena-gcard-star { left: 10px; } .arena-gcard-sync { right: 10px; }
+.arena-gcard-body { display: grid; gap: 8px; padding: 12px 14px 14px; justify-items: start; } .arena-gcard-body strong { font-size: 16px; font-weight: 700; } .arena-gcard-body small { font-size: 12.5px; color: var(--ar-muted); }
+.arena-gcard-body .arena-btn { width: auto; }
+.arena-podium { list-style: none; margin: 0; padding: 0; display: grid; } .arena-podium > li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--ar-line); } .arena-podium b { font-size: 16px; font-weight: 800; } .arena-podium span { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .arena-podium em { font-style: normal; font-size: 12.5px; color: var(--ar-muted); font-weight: 600; }
+@media (min-width: 520px) { .arena-sections { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* título da página com o ícone do botão da Arena à esquerda */
+.arena-title[data-icon="1"] { grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; }
+.arena-title[data-icon="1"] > p { grid-column: 1 / -1; }
+.arena-title-ic { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--ar-soft); color: var(--ar-text); }
+.arena-title-ic svg { width: 26px; height: 26px; }
+.arena-main:first-child { padding-top: 14px; }
+.arena-gcard .nvu-driver-op-photo { position: relative; border-radius: 0; }
+.arena-gcard .nvu-driver-op-photo-note { margin: 8px 14px 0; }
+.arena-gcard > .hidden { display: none; }
+
+/* escolha dos veículos em destaque */
+.arena-pickmain { padding-bottom: 8px; }
+.arena-pickhead { position: relative; display: flex; align-items: baseline; gap: 8px; padding: 12px 14px 16px; border-radius: 14px; border: 1px solid var(--ar-line); background: var(--ar-panel); overflow: hidden; } .arena-pickhead b { font-size: 22px; font-weight: 700; } .arena-pickhead span { font-size: 13px; color: var(--ar-muted); font-weight: 600; }
+.arena-pickhead i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--ar-action); transition: width .2s ease; }
+.arena-picklist { display: grid; gap: 8px; }
+.arena-pickrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 10px 14px; text-align: left; border-radius: 14px; border: 1.5px solid var(--ar-line); background: var(--ar-panel); color: var(--ar-text); }
+.arena-pickrow[data-on="1"] { border-color: var(--ar-action); background: color-mix(in srgb, var(--ar-action) 10%, var(--ar-panel)); }
+.arena-pickrow[data-blocked="1"] { opacity: .5; }
+.arena-pickrow-t { display: grid; min-width: 0; } .arena-pickrow-t strong { font-size: 15.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .arena-pickrow-t small { font-size: 12.5px; color: var(--ar-muted); }
+.arena-pickrow-box { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; border: 2px solid var(--ar-line); } .arena-pickrow[data-on="1"] .arena-pickrow-box { background: var(--ar-action); border-color: var(--ar-action); color: var(--ar-action-ink); }
+.arena-pickfoot { position: sticky; bottom: 0; padding: 10px 0 4px; background: linear-gradient(180deg, transparent, var(--ar-bg) 30%); }

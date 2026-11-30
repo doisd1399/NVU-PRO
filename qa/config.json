@@ -138,6 +138,7 @@
       "competitions-core",
       "competitions-ui",
       "competitions-rules-emulator",
+      "arena-posters-rules",
       "competitions-emulator"
     ],
     "release": [
@@ -230,6 +231,7 @@
       "competitions-core",
       "competitions-ui",
       "competitions-rules-emulator",
+      "arena-posters-rules",
       "competitions-emulator"
     ]
   },
@@ -1126,6 +1128,20 @@
         "--project",
         "demo-nvu-v36-4-staging",
         "node --import ./scripts/guard-loopback-network.mjs scripts/test-competitions-rules-emulator.mjs"
+      ],
+      "timeoutMs": 240000
+    },
+    "arena-posters-rules": {
+      "label": "Arena NVU: regras reais do Storage dos cartazes de evento (leitura pública; só o Sênior envia, na própria pasta, imagem até 2 MB, sem sobrescrever)",
+      "kind": "controlled",
+      "args": [
+        "./node_modules/firebase-tools/lib/bin/firebase.js",
+        "emulators:exec",
+        "--only",
+        "firestore,storage",
+        "--project",
+        "demo-nvu-v36-4-staging",
+        "node --import ./scripts/guard-loopback-network.mjs scripts/test-arena-posters-rules.mjs"
       ],
       "timeoutMs": 240000
     },

@@ -48,7 +48,8 @@ const terms = (extra: Record<string, unknown> = {}) => ({ tripGoal: 10, startsAt
 const duel = (w: ReturnType<typeof world>, over: Record<string, unknown> = {}, now = NOW) => createChallenge(w.db as never, ctx("u1"), { requestId: "r1", modality: "duel", opponentIds: ["u2"], terms: terms(), ...over }, envAt(now));
 const comp = (w: ReturnType<typeof world>, id: string) => w.db.read(`competitions/${id}`) as Record<string, any>;
 const passState = (w: ReturnType<typeof world>, id: string) => (w.db.read(`competition_passes/${id}`) as Record<string, any>).state;
-const trip = (id: string, over: Record<string, unknown> = {}) => ({ driverId: "u1", companyId: "A", status: "completed", serverValidatedAt: 1, completedAt: NOW + 3 * HOUR, simulatorId: "sim1", vehicleId: "vA1", ...over });
+/** Viagem registrada pelo Modo PRO (automação do Android) já validada pelo servidor — a ÚNICA que conta em desafios e eventos. */
+const trip = (id: string, over: Record<string, unknown> = {}) => ({ driverId: "u1", companyId: "A", status: "completed", serverValidatedAt: 1, completedAt: NOW + 3 * HOUR, simulatorId: "sim1", vehicleId: "vA1", source: "gto_auto", simpleAutomation: true, receiptEventKey: `ev_${id}`, origem: "Hamburgo", destino: "Berlim", distanciaPercorrida: 289.4, veiculoNome: "Volvo FH", veiculoPlaca: "NV-1234", ...over });
 const putTrip = (w: ReturnType<typeof world>, id: string, over: Record<string, unknown> = {}) => { const data = trip(id, over); w.db.seed(`historico_viagens/${id}`, data); return data; };
 
 /** Desafio 1x1 confirmado e AO VIVO: aceite do adversário, presença de ambos e relógio no horário de início. */
@@ -211,6 +212,29 @@ await test("proposta recusada mantém as condições; mudar condição/horário/
   const c = comp(w, competitionId); assert.deepEqual(c.participantIds.sort(), ["u1", "u4"]); assert.equal(c.version, 2); assert.equal(c.members.u4.acceptedVersion, 2);
 });
 
+await test("convites: no máximo 5 motoristas a cada 30 minutos (criar e trocar participante); repetir o pedido não gasta cota; libera após a janela", async () => {
+  const w = world(); for (const p of ["p4", "p5", "p6", "p7"]) w.pass(p, "u1");
+  const used = () => ((w.db.read("competition_invite_quota/u1") as Record<string, any>)?.entries || []).reduce((n: number, e: { count: number }) => n + e.count, 0);
+  const available = () => w.db.collection("competition_passes").where("ownerId", "==", "u1").where("state", "==", "available").run().size;
+  await createChallenge(w.db as never, ctx("u1"), { requestId: "q1", modality: "pairs", partnerId: "u3", opponentIds: ["u2", "u4"], terms: terms() }, envAt(NOW));
+  assert.equal(used(), 3, "dupla × dupla convida 3 motoristas");
+  const q2 = await duel(w, { requestId: "q2", opponentIds: ["u2"] }, NOW + 60_000); assert.equal(used(), 4);
+  assert.equal((await duel(w, { requestId: "q2", opponentIds: ["u2"] }, NOW + 2 * 60_000)).replayed, true); assert.equal(used(), 4, "repetir o mesmo pedido não gasta a cota");
+  await duel(w, { requestId: "q3", opponentIds: ["u5"] }, NOW + 3 * 60_000); assert.equal(used(), 5);
+  const before = available();
+  await raises(duel(w, { requestId: "q4", opponentIds: ["u2"] }, NOW + 10 * 60_000), /INVITE_LIMIT: .*limite é 5.*Tente de novo em 20 min/);
+  assert.equal(w.db.collection("competitions").where("createdBy", "==", "u1").run().size, 3, "o desafio recusado não foi criado");
+  assert.equal(available(), before, "e nenhum passe foi reservado"); assert.equal(used(), 5);
+  // trocar um participante também é convidar um motorista
+  await raises(proposeChange(w.db as never, ctx("u1"), { competitionId: q2.competitionId, replace: [{ from: "u2", to: "u4" }] }, envAt(NOW + 11 * 60_000)), /INVITE_LIMIT/);
+  assert.equal(comp(w, q2.competitionId).proposal, null);
+  // recusa/cancelamento NÃO devolvem a cota; só o tempo devolve
+  await respondToChallenge(w.db as never, ctx("u2"), { competitionId: q2.competitionId, decision: "decline" }, envAt(NOW + 12 * 60_000));
+  await raises(duel(w, { requestId: "q4", opponentIds: ["u2"] }, NOW + 13 * 60_000), /INVITE_LIMIT/);
+  await duel(w, { requestId: "q4", opponentIds: ["u2"] }, NOW + 31 * 60_000);
+  assert.equal(used(), 2, "após 31 minutos os convites das 12h00 e 12h01 saíram da janela: restam o das 12h03 e o novo");
+});
+
 // ───────────────────────── 4. Dupla × dupla e empresas ─────────────────────────
 await test("dupla × dupla: 4 pessoas, equipes A/B; recusa de qualquer uma encerra e libera o passe", async () => {
   const w = world();
@@ -255,6 +279,30 @@ await test("viagem conta uma vez: do participante, no período, simulador e cond
   for (const [tid, over] of ignored) { const data = putTrip(w, tid, over); await applyTripWrite(w.db as never, envAt(NOW + 4 * HOUR), tid, data); }
   assert.equal(progressOf(w.db.read(`competition_progress/${id}`)).u1.valid, 1);
   assert.equal(w.db.collection("competition_trip_ledger").where("competitionId", "==", id).run().size, 1, "um documento de livro por viagem");
+});
+await test("Modo PRO obrigatório: Print e lançamento manual NÃO contam (nem como \"aguardando\"); automação do Android e telemetria do Windows contam; o registro guarda o detalhe da viagem", async () => {
+  const w = world(); const id = await liveDuel(w);
+  const run = async (tid: string, over: Record<string, unknown>, at = NOW + 4 * HOUR) => applyTripWrite(w.db as never, envAt(at), tid, putTrip(w, tid, over));
+  const row = () => (w.db.read(`competition_progress/${id}`) as Record<string, any> | undefined)?.members?.u1 as Record<string, any> | undefined;
+  const none = { simpleAutomation: undefined, receiptEventKey: undefined };
+  assert.equal(await run("print", { ...none, gtoEntryMode: "print", imageHash: "h1", storageReceiptKey: "receipts/u1/h1" }), 0, "viagem por Print não conta");
+  assert.equal(await run("print-pro", { gtoEntryMode: "print" }), 0, "Print não vira PRO nem com as marcas da automação");
+  assert.equal(await run("print-img", { imageHash: "h2" }), 0, "prova por imagem");
+  assert.equal(await run("manual", none), 0, "lançamento manual");
+  assert.equal(await run("sem-recibo", { receiptEventKey: undefined }), 0, "validada sem a marca gravada pelo servidor");
+  assert.equal(await run("print-esperando", { ...none, gtoEntryMode: "print", status: "server_received", serverValidatedAt: null }), 0);
+  assert.equal(row(), undefined, "nada do Print ou do manual chega ao progresso (nem como aguardando conferência)");
+  assert.equal(await run("win", { ...none, telemetryEvidenceVersion: 1, automationSource: "SCS_TELEMETRY_V1", scsTelemetry: { km: 12 }, receiptEventKey: "ev_w", origem: "Paris", destino: "Lyon" }, NOW + 5 * HOUR), 1, "telemetria do Windows (Modo PRO)");
+  assert.equal(await run("pro", {}, NOW + 6 * HOUR), 1, "automação do Android (Modo PRO)");
+  assert.equal(progressOf(w.db.read(`competition_progress/${id}`)).u1.valid, 2);
+  const trips = row()!.trips as Record<string, any>[];
+  assert.deepEqual(trips.map(t => t.tripId), ["win", "pro"], "em ordem de horário");
+  assert.deepEqual([trips[1].origin, trips[1].destination, trips[1].km, trips[1].vehicleName, trips[1].plate, trips[1].atMs], ["Hamburgo", "Berlim", 289.4, "Volvo FH", "NV-1234", NOW + 3 * HOUR]);
+  assert.ok(!("valor" in trips[1]) && !("receiptEventKey" in trips[1]), "o detalhe não leva dinheiro nem chaves internas");
+  assert.equal((await syncProgress(w.db as never, envAt(NOW + 7 * HOUR), id)).added, 0, "a varredura também ignora Print e manual");
+  // o servidor deixa de reconhecer a viagem como PRO (marca removida): a contagem recua enquanto está ao vivo e o detalhe some
+  await applyTripWrite(w.db as never, envAt(NOW + 8 * HOUR), "pro", putTrip(w, "pro", { simpleAutomation: undefined, receiptEventKey: undefined }));
+  assert.equal(progressOf(w.db.read(`competition_progress/${id}`)).u1.valid, 1); assert.deepEqual((row()!.trips as Record<string, any>[]).map(t => t.tripId), ["win"]);
 });
 await test("regulamento: modelos permitidos, regra de reboque e veículo registrado", async () => {
   const w = world(); const id = await liveDuel(w, { terms: terms({ vehicles: { mode: "models", models: ["Caminhão vA1", "Caminhão vB1"] }, transport: { cargoType: "", notes: "", trailerRule: "required" } }) });
@@ -381,6 +429,22 @@ await test("só a organização global cria, edita e publica eventos (admin de e
   const second = await saveOfficialEvent(w.db as never, ctx("org", true), eventInput({ capacity: 5, requestId: "ev-2" }), envAt(NOW)); await publishOfficialEvent(w.db as never, ctx("org", true), { eventId: second.eventId }, envAt(NOW));
   assert.equal(comp(w, second.eventId).event.feeCents, 1500, "o preço definido pela organização vale");
   await raises(saveCompetitionSettings(w.db as never, ctx("mA"), { passPriceCents: 1 }, envAt(NOW)), /Só a organização/);
+});
+await test("evento pelo Painel Sênior: cartaz, título, descrição, data, horário e DURAÇÃO (o fim é calculado); cartaz só do armazenamento do app", async () => {
+  const w = world(), poster = "https://firebasestorage.googleapis.com/v0/b/vtc-frota-log.firebasestorage.app/o/arena-posters%2Forg%2F1700000000_cartaz.jpg?alt=media&token=abc-123";
+  const start = NOW + 5 * HOUR;
+  const saved = await saveOfficialEvent(w.db as never, ctx("org", true), eventInput({ title: "Rota Sul", description: "Prova de resistência", durationMinutes: 150, posterUrl: poster, terms: terms({ startsAtMs: start, endsAtMs: undefined }) }), envAt(NOW));
+  const c = comp(w, saved.eventId); assert.equal(c.terms.startsAtMs, start); assert.equal(c.terms.endsAtMs, start + 150 * 60_000, "início + duração"); assert.equal(c.endsAtMs, c.terms.endsAtMs);
+  assert.equal(c.event.posterUrl, poster); assert.equal(c.event.description, "Prova de resistência");
+  // editar sem mexer no cartaz mantém o cartaz; vazio remove
+  await saveOfficialEvent(w.db as never, ctx("org", true), eventInput({ eventId: saved.eventId, title: "Rota Sul 2", durationMinutes: 120, terms: terms({ startsAtMs: start, endsAtMs: undefined }) }), envAt(NOW));
+  assert.equal(comp(w, saved.eventId).event.posterUrl, poster, "sem posterUrl no pedido: o cartaz continua"); assert.equal(comp(w, saved.eventId).terms.endsAtMs, start + 120 * 60_000);
+  await saveOfficialEvent(w.db as never, ctx("org", true), eventInput({ eventId: saved.eventId, posterUrl: "", durationMinutes: 120, terms: terms({ startsAtMs: start, endsAtMs: undefined }) }), envAt(NOW)); assert.equal(comp(w, saved.eventId).event.posterUrl, "");
+  for (const bad of ["https://evil.example.com/o/arena-posters%2Fx.jpg?alt=media", "http://firebasestorage.googleapis.com/v0/b/b/o/arena-posters%2Fx.jpg?alt=media", "https://firebasestorage.googleapis.com/v0/b/b/o/profile-photos%2Fx.jpg?alt=media", "javascript:alert(1)"])
+    await raises(saveOfficialEvent(w.db as never, ctx("org", true), eventInput({ posterUrl: bad, durationMinutes: 120, terms: terms({ startsAtMs: start, endsAtMs: undefined }) }), envAt(NOW)), /cartaz precisa ser/);
+  await raises(saveOfficialEvent(w.db as never, ctx("org", true), eventInput({ durationMinutes: 30, terms: terms({ startsAtMs: start, endsAtMs: undefined }) }), envAt(NOW)), /entre 1 hora e 30 dias/);
+  await raises(saveOfficialEvent(w.db as never, ctx("org", true), eventInput({ durationMinutes: 60 * 24 * 31, terms: terms({ startsAtMs: start, endsAtMs: undefined }) }), envAt(NOW)), /entre 1 hora e 30 dias/);
+  await raises(saveOfficialEvent(w.db as never, ctx("mA"), eventInput({ posterUrl: poster, durationMinutes: 120, terms: terms({ startsAtMs: start, endsAtMs: undefined }) }), envAt(NOW)), /Só a organização/);
 });
 await test("evento patrocinado: só publica com prêmio financiado; inscrição NÃO exige passe; com taxa reserva um passe por participante", async () => {
   const w = world();

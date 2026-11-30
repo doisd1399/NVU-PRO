@@ -76,6 +76,7 @@ import { SeniorMemberActions } from "../../components/admin/SeniorMemberActions"
 import { SuspendedMembersModal } from "../../components/admin/SuspendedMembersModal";
 import { AppGuidesManagerModal } from "../../components/admin/AppGuidesManagerModal";
 import { SeniorOptionsSheet } from "../../components/admin/SeniorOptionsSheet";
+import { ArenaEventsManagerModal } from "../../components/admin/ArenaEventsManagerModal";
 import { SeniorOperationsSupport } from "../../components/admin/SeniorOperationsSupport";
 import { WorkModeAvailabilityModal } from "../../components/admin/WorkModeAvailabilityModal";
 import {
@@ -191,6 +192,7 @@ export default function SeniorPanel() {
   const [isCreateNewsModalOpen, setIsCreateNewsModalOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isGuidesManagerOpen, setIsGuidesManagerOpen] = useState(false);
+  const [isArenaEventsOpen, setIsArenaEventsOpen] = useState(false);
   const [isSimulatorManagerOpen, setIsSimulatorManagerOpen] = useState(false);
   const [isSimpleCityManagerOpen, setIsSimpleCityManagerOpen] = useState(false);
   const [isWorkModeAvailabilityOpen, setIsWorkModeAvailabilityOpen] = useState(false);
@@ -2405,6 +2407,7 @@ export default function SeniorPanel() {
       />
 
       {isGuidesManagerOpen && <AppGuidesManagerModal onClose={() => setIsGuidesManagerOpen(false)} />}
+      {isArenaEventsOpen && <ArenaEventsManagerModal onClose={() => setIsArenaEventsOpen(false)} />}
 
       <WorkModeAvailabilityModal
         isOpen={isWorkModeAvailabilityOpen}
@@ -2418,6 +2421,7 @@ export default function SeniorPanel() {
           onSelect={(id) => {
             if (id === "news") setIsCreateNewsModalOpen(true);
             else if (id === "guides") setIsGuidesManagerOpen(true);
+            else if (id === "arena-events") setIsArenaEventsOpen(true);
             else if (id === "simulators") setIsSimulatorManagerOpen(true);
             else if (id === "cities") setIsSimpleCityManagerOpen(true);
             else if (id === "work-mode") setIsWorkModeAvailabilityOpen(true);

@@ -1,16 +1,18 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useArenaBack } from "../../lib/arenaNav";
 import { toast } from "sonner";
 import { ChevronDown, Ticket } from "lucide-react";
 import { useOperationalStore, useSessionStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
 import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
 import { competitionService, type ChallengeInput } from "../../services/competitionService";
-import { MODALITY_LABEL, competitionErrorMessage, competitionPath, passCounts } from "../../lib/competitions";
+import { MODALITY_LABEL, PRO_MODE_RULE, competitionErrorMessage, competitionPath, passCounts } from "../../lib/competitions";
 import { fmtDateTime } from "../../components/partnerships/shared";
 import { OfflineBanner, isOnlineNow, useOnline } from "../../components/competitions/CompetitionParts";
 import { ArenaButton, ArenaShell, Ava, Chips, Note, RadarSearch, Row, Rows, Section, Stepper, Versus, type Slot, type Target } from "../../components/competitions/ArenaParts";
 import { BuyPassesSheet, brtToMs, msToBrtInput } from "../../components/competitions/CompetitionSheets";
+import { OpponentVehicles } from "../../components/competitions/ProfileScreen";
 import { useCompetitionsData } from "./useCompetitionsData";
 import { useOrganization } from "./useOrganization";
 import "../../components/VoiceAssistantSettings.css";
@@ -39,11 +41,14 @@ function Pick({ target, caption, onRemove, onProfile, children }: { target: Targ
     <span className="arena-pick-id"><strong>{target.name}</strong>{onProfile ? <small><button type="button" className="arena-link" style={{ fontWeight: 600, color: "var(--ar-muted)" }} onClick={onProfile}>Ver perfil competitivo ›</button></small> : <small>{caption}</small>}</span>
     {onRemove ? <ArenaButton size="sm" variant="outline" icon="none" onClick={onRemove} ariaLabel={`Remover ${target.name}`}>Trocar</ArenaButton> : <span />}{children}</div>;
 }
-function RepRow({ target, rep, onRep, own, onRemove }: { target: Target; rep: string; onRep: (uid: string) => void; own?: boolean; onRemove?: () => void }) {
+function RepRow({ target, rep, onRep, own, onRemove, viewerId }: { target: Target; rep: string; onRep: (uid: string) => void; own?: boolean; onRemove?: () => void; viewerId: string }) {
   const drivers = useDrivers(target.id);
   return <div className="arena-card" style={{ padding: 12 }}><Pick target={target} caption={own ? "Sua empresa" : "Empresa"} onRemove={onRemove} />
-    <select className="arena-select" value={rep} onChange={e => onRep(e.target.value)} aria-label={`Representante de ${target.name}`}><option value="">Escolha o motorista representante</option>{drivers.map(d => <option key={d.uid} value={d.uid}>{d.name}</option>)}</select></div>;
+    <select className="arena-select" value={rep} onChange={e => onRep(e.target.value)} aria-label={`Representante de ${target.name}`}><option value="">Escolha o motorista representante</option>{drivers.map(d => <option key={d.uid} value={d.uid}>{d.name}</option>)}</select>
+    {!own ? <OpponentVehicles kind="company" id={target.id} name={target.name} viewerId={viewerId} /> : null}</div>;
 }
+/** Quantos motoristas este convite chama (a cota é de 5 a cada 30 minutos; o servidor decide). */
+const invitedCount = (mode: Mode, opponents: number, rivals: number): number => mode === "duel" ? opponents : mode === "pairs" ? (opponents + 1) : rivals;
 
 /**
  * Novo desafio: 1) escolha o adversário e monte a proposta; 2) revise e envie. O passe de organização é reservado ao enviar os convites
@@ -69,7 +74,7 @@ export default function ChallengeCreatePage() {
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [requestId] = useState(() => competitionService.newRequestId()), [buying, setBuying] = useState(false);
   const online = useOnline();
   const passes = passCounts(data.passes);
-  const arena = () => navigate(`/${role}/competicoes`);
+  const goBack = useArenaBack(), arena = () => goBack(() => navigate(`/${role}/competicoes?v=desafios`, { replace: true }));
   const ownName = String(ownCompany?.companyName || ownCompany?.fleetName || "Sua empresa");
   const ownTarget: Target = { kind: "company", id: String(activeCompanyId || ""), name: ownName, photoURL: String(ownCompany?.logoUrl || ownCompany?.logoURL || "") };
   const myName = String(currentUser?.name || "Você"), myPhoto = String((currentUser as { profilePhotoURL?: string } | null)?.profilePhotoURL || "");
@@ -117,10 +122,11 @@ export default function ChallengeCreatePage() {
       <Rows>
         <Row label="Modalidade">{MODALITY_LABEL[mode]}</Row><Row label="Simulador">{simulatorLabel || "Não informado"}</Row><Row label="Meta">{goal} {goal === 1 ? "viagem válida" : "viagens válidas"}</Row>
         <Row label="Início">{when(preview.startsAtMs)}</Row><Row label="Fim">{when(preview.endsAtMs)}</Row><Row label="Reboque">{TRAILER_TEXT[trailer]}</Row>
-        <Row label="Veículos">{vehicleMode === "models" ? models || "Só alguns modelos" : "Qualquer da frota"}</Row><Row label="Passe de organização">{passes.available ? "1 reservado ao enviar" : "Nenhum disponível"}</Row>
+        <Row label="Veículos">{vehicleMode === "models" ? models || "Só alguns modelos" : "Qualquer da frota"}</Row><Row label="Registro das viagens">Somente Modo PRO</Row>
+        <Row label="Convites">{invitedCount(mode, mode === "companies" ? 0 : opponents.length, rivals.length)} {invitedCount(mode, mode === "companies" ? 0 : opponents.length, rivals.length) === 1 ? "motorista" : "motoristas"} · limite de 5 a cada 30 min</Row><Row label="Passe de organização">{passes.available ? "1 reservado ao enviar" : "Nenhum disponível"}</Row>
       </Rows>
       {!passes.available ? <div className="arena-passbar"><Ticket size={20} aria-hidden="true" /><span className="arena-passbar-t"><b>Você precisa de um passe</b><small>O passe é usado só quando o desafio começar. Convidados não pagam.</small></span><ArenaButton size="sm" variant="solid" icon="none" onClick={() => setBuying(true)}>Obter passe</ArenaButton></div> : null}
-      <label className="arena-check"><input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} /><span>Li as condições e confirmo o convite. Vence quem tiver mais viagens válidas no período; empate fica registrado como empate.</span></label>
+      <label className="arena-check"><input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} /><span>Li as condições e confirmo o convite. Só contam viagens registradas pelo Modo PRO (o Modo Print não vale). Vence quem tiver mais viagens válidas no período; empate fica registrado como empate.</span></label>
       {blocked ? <Note tone="warn">{blocked}</Note> : null}
       {error ? <Note tone="bad">{error}</Note> : null}
       <ArenaButton variant="solid" icon="check" disabled={busy || Boolean(blocked) || !online} onClick={() => void send()}>{busy ? "Enviando…" : "Enviar convite"}</ArenaButton>
@@ -131,18 +137,20 @@ export default function ChallengeCreatePage() {
   // ───────────── 1) adversário e proposta ─────────────
   return <ArenaShell title="Escolha o adversário" subtitle="Convide e monte a proposta em um só lugar." onBack={back} backLabel="Novo desafio">
     {!online ? <OfflineBanner /> : null}
+    <div className="arena-card" data-tone="state" role="note" data-testid="pro-mode-rule"><b>Só vale o Modo PRO</b><span className="arena-note">{PRO_MODE_RULE.long}</span>
+      <span className="arena-note">Convites: você pode chamar até 5 motoristas a cada 30 minutos. O convidado abre, vê as condições e escolhe entre aceitar ou recusar.</span></div>
     <Chips<Mode> label="Modalidade" value={mode} onChange={pick} items={[{ id: "duel", label: "Motorista" }, { id: "pairs", label: "Dupla" }, ...(role === "admin" ? [{ id: "companies" as Mode, label: "Empresa" }] : [])]} />
     {mode === "duel" ? (opponents[0]
-      ? <Pick target={opponents[0]} onRemove={() => setOpponents([])} onProfile={() => profile(opponents[0])} />
+      ? <><Pick target={opponents[0]} onRemove={() => setOpponents([])} onProfile={() => profile(opponents[0])} /><OpponentVehicles kind="driver" id={opponents[0].id} name={opponents[0].name} viewerId={uid} /></>
       : <RadarSearch kind="driver" selfId={uid} exclude={taken} pickLabel="Escolher" placeholder="Procure o adversário pelo nome" onPick={item => setOpponents([item])} onProfile={profile} />) : null}
     {mode === "pairs" ? <>
-      <Section title="Seu parceiro">{partner ? <Pick target={partner} caption="Mesma equipe" onRemove={() => setPartner(null)} /> : <RadarSearch kind="driver" selfId={uid} exclude={taken} pickLabel="Escolher" placeholder="Procure seu parceiro de dupla" onPick={setPartner} />}</Section>
-      <Section title="Dupla adversária">{opponents.map(o => <Pick key={o.id} target={o} caption="Adversário" onRemove={() => setOpponents(list => list.filter(x => x.id !== o.id))} />)}
+      <Section title="Seu parceiro">{partner ? <><Pick target={partner} caption="Mesma equipe" onRemove={() => setPartner(null)} onProfile={() => profile(partner)} /><OpponentVehicles kind="driver" id={partner.id} name={partner.name} viewerId={uid} /></> : <RadarSearch kind="driver" selfId={uid} exclude={taken} pickLabel="Escolher" placeholder="Procure seu parceiro de dupla" onPick={setPartner} />}</Section>
+      <Section title="Dupla adversária">{opponents.map(o => <React.Fragment key={o.id}><Pick target={o} caption="Adversário" onRemove={() => setOpponents(list => list.filter(x => x.id !== o.id))} onProfile={() => profile(o)} /><OpponentVehicles kind="driver" id={o.id} name={o.name} viewerId={uid} /></React.Fragment>)}
         {opponents.length < 2 ? <RadarSearch kind="driver" selfId={uid} exclude={taken} pickLabel="Escolher" placeholder="Procure um adversário da dupla rival" onPick={item => setOpponents(list => [...list, item])} /> : null}</Section>
     </> : null}
     {mode === "companies" ? <>
-      <RepRow target={ownTarget} rep={ownRep} onRep={setOwnRep} own />
-      {rivals.map((r, index) => <RepRow key={r.target.id} target={r.target} rep={r.rep} onRep={value => setRivals(list => list.map((x, i) => i === index ? { ...x, rep: value } : x))} onRemove={() => setRivals(list => list.filter((_, i) => i !== index))} />)}
+      <RepRow target={ownTarget} rep={ownRep} onRep={setOwnRep} own viewerId={uid} />
+      {rivals.map((r, index) => <RepRow key={r.target.id} viewerId={uid} target={r.target} rep={r.rep} onRep={value => setRivals(list => list.map((x, i) => i === index ? { ...x, rep: value } : x))} onRemove={() => setRivals(list => list.filter((_, i) => i !== index))} />)}
       {rivals.length < 3 ? <RadarSearch kind="company" selfId={uid} exclude={[String(activeCompanyId), ...rivals.map(r => r.target.id)]} pickLabel="Escolher" placeholder="Procure a empresa rival" onPick={target => setRivals(list => [...list, { target, rep: "" }])} /> : null}
       <Note>De 2 a 4 empresas, com um motorista representante por empresa. O gestor autoriza a representação e o motorista confirma pessoalmente.</Note>
     </> : null}
