@@ -41,7 +41,7 @@ const assets = "dist/assets";
 const css = fs.existsSync(assets) ? fs.readdirSync(assets).filter(n => n.endsWith(".css")).map(n => fs.readFileSync(path.join(assets, n), "utf8")).join("\n") : "";
 assert.ok(css.includes(".arena-cine"), "CSS de produção com a área cinematográfica (rode `npx vite build` antes)");
 // Mesma estrutura do DriverLayout: cabeçalho fixo global (menu, NVU, avisos, avatar) e o conteúdo abaixo dele.
-const layout = (theme, native) => `<!doctype html><html class="${theme}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/s.css"></head>
+const layout = (theme, native) => `<!doctype html><html class="${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/s.css"></head>
 <body class="nvu-workspace-theme"><div data-nvu-native-android="${native}" class="nvu-workspace-shell min-h-screen bg-gray-50 dark:bg-nvu-page flex flex-col text-gray-900 dark:text-nvu-text ${native ? "nvu-native-android nvu-native-driver-shell" : "nvu-desktop-shell nvu-desktop-driver-shell"}">
 <header class="nvu-native-header nvu-profile-native-header nvu-profile-chrome-header fixed top-0 left-0 right-0 h-11 md:h-12 flex items-center px-4 md:px-6 justify-between z-50 bg-white dark:bg-nvu-page border-b border-gray-100 dark:border-nvu-line md:border-b-0">
  <div class="flex items-center gap-3"><button type="button" class="nvu-native-menu-button md:hidden p-1.5 text-gray-600 dark:text-nvu-text-soft" aria-label="Abrir menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg></button>
@@ -102,6 +102,9 @@ await test("celular (escuro): foto de ponta a ponta desde o topo, atrás do cabe
   assert.ok(hero.h / 844 >= .55 && hero.h / 844 <= .66, `altura ${hero.h} = ${(hero.h / 844 * 100).toFixed(0)}% da tela`);
   const look = await headerLook(p);
   assert.equal(look.attr, "photo"); assert.equal(look.bg, "rgba(0, 0, 0, 0)", "cabeçalho sem fundo sobre a foto"); assert.equal(look.menu, "rgb(255, 255, 255)"); assert.equal(look.brand, "rgb(255, 255, 255)", "logotipo NVU claro sobre a foto");
+  // menu e notificações: ícone branco e fundo transparente (sem caixa), mesmo com as regras de tema do Android nativo
+  const chrome = await p.evaluate(() => ["Abrir menu", "Notificações"].map(label => { const b = document.querySelector(`.nvu-native-header [aria-label="${label}"]`), cs = getComputedStyle(b), svg = getComputedStyle(b.querySelector("svg")); return [label, cs.backgroundColor, cs.color, svg.color]; }));
+  for (const [label, bg, color, svgColor] of chrome) { assert.equal(bg, "rgba(0, 0, 0, 0)", `${label}: fundo transparente`); assert.equal(color, "rgb(255, 255, 255)", `${label}: ícone branco`); assert.equal(svgColor, "rgb(255, 255, 255)", `${label}: traço do ícone branco`); }
   const fit = await p.evaluate(() => [...document.querySelectorAll(".arena-cine-layer")].map(el => { const cs = getComputedStyle(el); return [cs.objectFit, el.getBoundingClientRect().width, el.getBoundingClientRect().height]; }));
   for (const [f, w, h] of fit) { assert.equal(f, "cover", "object-fit: cover (nunca estica)"); assert.ok(w >= 390 && h >= hero.h - 1, "camada cobre toda a área"); }
   const radius = await p.evaluate(() => getComputedStyle(document.querySelector(".arena-cine")).borderRadius); assert.equal(radius, "0px", "sem cartão/borda arredondada");

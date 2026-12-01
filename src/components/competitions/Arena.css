@@ -71,7 +71,7 @@
 .arena-cover-in strong { font-size: 24px; line-height: 1.1; font-weight: 700; letter-spacing: -.01em; text-shadow: 0 1px 10px rgba(0, 0, 0, .45); }
 .arena-cover-in small { font-size: 13px; font-weight: 600; opacity: .92; }
 .arena-cover-tag { position: absolute; top: 12px; left: 12px; z-index: 1; height: 26px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 8px; background: rgba(16, 26, 32, .72); color: #fff; font-size: 12px; font-weight: 700; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.arena-cover[data-r="16-10"] { aspect-ratio: 16 / 10; } .arena-cover[data-r="2-1"] { aspect-ratio: 2 / 1; } .arena-cover[data-r="3-1"] { aspect-ratio: 3 / 1; }
+.arena-cover[data-r="4-3"] { aspect-ratio: 4 / 3; } .arena-cover[data-r="16-10"] { aspect-ratio: 16 / 10; } .arena-cover[data-r="2-1"] { aspect-ratio: 2 / 1; } .arena-cover[data-r="3-1"] { aspect-ratio: 3 / 1; }
 
 /* cartão da próxima largada */
 .arena-next { display: grid; border-radius: 18px; border: 1px solid var(--ar-line); background: var(--ar-panel); overflow: hidden; }
@@ -298,7 +298,7 @@ div.arena-vc-photo { cursor: default; }
 .arena-cine-title { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 34px; line-height: 1.04; font-weight: 700; letter-spacing: -.022em; }
 .arena-cine-title svg { width: 24px; height: 24px; flex: none; opacity: .92; }
 .arena-cine-kicker { font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--cine-accent); }
-.arena-cine-headline { font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: -.012em; }
+.arena-cine-headline { font-size: 16px; line-height: 1.25; font-weight: 700; letter-spacing: -.008em; }
 .arena-cine-text { margin: 0; font-size: 14px; line-height: 1.45; color: var(--cine-ink-soft); }
 .arena-cine-note { font-style: normal; font-size: 13px; font-weight: 700; color: var(--cine-accent); }
 .dark .arena-cine-inner { text-shadow: 0 1px 16px rgba(0, 0, 0, .32); }
@@ -323,7 +323,7 @@ div.arena-vc-photo { cursor: default; }
 .arena-home .arena-sectile i { top: 9px; right: 9px; min-width: 20px; height: 20px; font-size: 11.5px; }
 
 @media (min-width: 768px) { .arena-cine { --cine-h: clamp(360px, 54vh, 560px); } .arena-cine-body { padding-bottom: 22px; } }
-@media (max-width: 360px) { .arena-cine-title { font-size: 30px; } .arena-cine-headline { font-size: 18.5px; } }
+@media (max-width: 360px) { .arena-cine-title { font-size: 30px; } .arena-cine-headline { font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { .arena-cine-layer { will-change: auto; } }
 
 /* Cabeçalho do app sobre a foto (só no celular e só enquanto o início da Arena está aberto; a marca sai junto com a página). */
@@ -337,3 +337,13 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
   html[data-nvu-arena-hero="photo"] body :is(.nvu-native-header, .nvu-admin-header) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   html[data-nvu-arena-hero="photo"] body :is(.nvu-native-header, .nvu-admin-header) :is(button, button svg, [data-nvu-layout-brand], [data-nvu-background-brand], .nvu-wordmark) { color: #fff !important; }
 }
+
+
+/* Perfil competitivo: capa grande, de ponta a ponta, que se funde ao fundo (sem deformar: object-fit cover). */
+.arena-hero[data-big="1"] { margin: 0 -16px 34px; }
+.arena-hero[data-big="1"] .arena-cover { border-radius: 0; }
+.arena-hero[data-big="1"] .arena-cover > img { object-position: 62% 50%; }
+.arena-hero[data-big="1"] .arena-cover::after { background: linear-gradient(180deg, rgba(0, 0, 0, 0) 52%, rgba(var(--cine-fade, 245, 244, 240), .55) 78%, var(--ar-bg) 100%); }
+.dark .arena-hero[data-big="1"] .arena-cover::after { background: linear-gradient(180deg, rgba(0, 0, 0, 0) 52%, rgba(16, 26, 32, .55) 78%, var(--ar-bg) 100%); }
+.arena-hero[data-big="1"] .arena-ava { left: 16px; bottom: -30px; width: 72px; height: 72px; }
+@media (min-width: 640px) { .arena-hero[data-big="1"] { margin-inline: 0; } .arena-hero[data-big="1"] .arena-cover { border-radius: 16px; } }

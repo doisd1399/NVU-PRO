@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useArenaBack } from "../../lib/arenaNav";
-import { Award, CalendarDays, CarFront, ChevronDown, Settings2, Swords, Ticket, Truck, Wallet, Warehouse } from "lucide-react";
+import { Award, CalendarDays, ChevronDown, Settings2, Swords, Ticket, Wallet, Warehouse } from "lucide-react";
 import type { DocumentSnapshot } from "firebase/firestore";
 import { useOperationalStore, useSessionStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
@@ -202,8 +202,6 @@ export default function CompetitionsPage() {
     { id: "desafios", label: "Desafios", hint: "Chame um rival", icon: <Swords size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("desafios"), badge: needsMe.length },
     { id: "garagem", label: "Garagem", hint: "Favoritos e fotos", icon: <Warehouse size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("garagem") },
     { id: "destaques", label: "Destaques", hint: "Na pista e pódios", icon: <Award size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("destaques") },
-    { id: "transporte", label: "Transporte", hint: "Carga e reboque", icon: <Truck size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("transporte") },
-    { id: "veiculo", label: "Veículo", hint: "Regra e registro", icon: <CarFront size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("veiculo") },
     { id: "passe", label: "Passe", hint: `${passes.available} ${passes.available === 1 ? "disponível" : "disponíveis"}`, icon: <Ticket size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("passe") },
     { id: "pagamento", label: "Pagamento", hint: "Prêmios e saque", icon: <Wallet size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("pagamento") },
   ];

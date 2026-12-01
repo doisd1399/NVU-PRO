@@ -1,8 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ImagePlus, Star } from "lucide-react";
-import { CachedImage } from "../../components/common/CachedImage";
-import { useNaturalPhotoRatio } from "../../hooks/useNaturalPhotoRatio";
-import "../../components/driver/DriverOperationCard.css";
+import { VehicleCard } from "../../components/competitions/VehicleCard";
 import { useOperationalStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
 import { useVehiclePhoto as useOwnVehiclePhoto } from "../../hooks/useVehiclePhoto";
@@ -18,7 +15,7 @@ import { CompetitionPrizesSection } from "../../components/competitions/Competit
 
 export type SectionView = "garagem" | "destaques" | "transporte" | "veiculo" | "passe" | "pagamento";
 export const SECTION_TITLE: Record<SectionView, { title: string; subtitle: string }> = {
-  garagem: { title: "Garagem", subtitle: "Seus veículos, com foto. Escolha até 3 para destacar no perfil." },
+  garagem: { title: "Garagem", subtitle: "Seus veículos favoritos, com foto." },
   destaques: { title: "Destaques", subtitle: "Quem está na pista e quem subiu ao pódio." },
   transporte: { title: "Transporte", subtitle: "Carga e reboque exigidos em cada prova sua." },
   veiculo: { title: "Veículo", subtitle: "O veículo permitido e o que você registrou em cada prova." },
@@ -35,33 +32,23 @@ export function relevantCompetitions(mine: Competition[], events: Competition[],
   return [...own, ...open].sort((a, b) => Number(b.status === "live") - Number(a.status === "live") || a.terms.startsAtMs - b.terms.startsAtMs);
 }
 
-/* ───────────────────────── Garagem: foto de cada veículo da frota ───────────────────────── */
-type FleetVehicle = { id: string; companyId: string; name: string; plate?: string; status?: string; deleted?: boolean };
+/* ───────────────────────── Garagem: só os veículos favoritos, cada um com a sua foto ───────────────────────── */
+type FavoriteVehicle = Extract<CompetitiveProfile["favorites"][number], { available: true }>;
 
-/** Foto do veículo no MESMO formato do trabalho atual do motorista: a própria foto é o botão (toque para trocar), proporção natural, aviso de sincronização. */
-function GarageVehicle({ vehicle, uid, simulatorId, companyId, label, favorite, sync }: { vehicle: FleetVehicle; uid: string; simulatorId: string; companyId: string; label: string; favorite: boolean; sync: boolean }) {
-  const input = useRef<HTMLInputElement>(null), natural = useNaturalPhotoRatio(2.0, 2.63);
-  const photo = useOwnVehiclePhoto(simulatorId ? { userId: uid, simulatorId, vehicleId: vehicle.id, vehicleName: vehicle.name } : null, companyId, sync);
-  return <article className="arena-gcard" data-testid="garage-vehicle" aria-label={vehicle.name}>
-    <input ref={input} type="file" accept="image/*" className="hidden" aria-label={`Foto de ${vehicle.name}`} onChange={async event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) await photo.save(file); }} />
-    <button type="button" className="nvu-central-vehicle-photo nvu-driver-op-photo nvu-driver-vehicle-photo" style={natural.style} disabled={photo.busy || !simulatorId}
-      aria-label={photo.src ? "Substituir foto do veículo" : "Adicionar foto do veículo"} onClick={() => input.current?.click()}>
-      {photo.src ? <CachedImage src={photo.src} alt={`Foto de ${vehicle.name}`} className="h-full w-full object-cover" onLoad={natural.onLoad} />
-        : <span className="nvu-driver-op-photo-empty"><ImagePlus size={20} aria-hidden="true" /> Adicionar foto do veículo</span>}
-      {photo.busy && <span className="nvu-driver-op-photo-busy">Salvando…</span>}
-      {favorite ? <em className="arena-gcard-star"><Star size={13} aria-hidden="true" />Em destaque</em> : null}
-    </button>
-    {photo.error && <p role="alert" className="nvu-driver-op-photo-note" data-tone="error">{photo.error}</p>}
-    {photo.pending && !photo.busy && <p role="status" className="nvu-driver-op-photo-note">Foto salva no aparelho. Sincronização pendente; será tentada quando a conexão voltar.</p>}
-    <div className="arena-gcard-body"><strong>{orNotInformed(vehicle.name)}</strong><small>{label || "Simulador não informado"} · {orNotInformed(vehicle.plate)}</small></div>
-  </article>;
+/** Veículo favorito: cartão no formato do trabalho atual do motorista; a foto é o botão de adicionar/trocar. */
+function GarageVehicle({ vehicle, uid, simulatorId, label, sync }: { vehicle: FavoriteVehicle; uid: string; simulatorId: string; label: string; sync: boolean }) {
+  const input = useRef<HTMLInputElement>(null);
+  const photo = useOwnVehiclePhoto(simulatorId ? { userId: uid, simulatorId, vehicleId: vehicle.vehicleId, vehicleName: vehicle.name } : null, vehicle.companyId, sync);
+  return <VehicleCard testId="garage-vehicle" name={orNotInformed(vehicle.name)} meta="" tag={label || undefined} src={photo.src}
+    edit={{ busy: photo.busy, canEdit: Boolean(simulatorId), pending: photo.pending, error: photo.error, inputRef: input,
+      onFileSelected: async event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) await photo.save(file); }, onPick: () => input.current?.click() }} />;
 }
 
 export function GaragemView({ uid }: { uid: string }) {
-  const { vehicles, simulators } = useOperationalStore();
+  const { simulators, vehicles } = useOperationalStore();
   const { companies, allCompanies } = useCompanyStore();
   const label = useSimulatorLabel();
-  const [profile, setProfile] = useState<CompetitiveProfile | null>(null), [error, setError] = useState(""), [loading, setLoading] = useState(true), [reload, setReload] = useState(0), [picking, setPicking] = useState(false), [shown, setShown] = useState(6);
+  const [profile, setProfile] = useState<CompetitiveProfile | null>(null), [error, setError] = useState(""), [loading, setLoading] = useState(true), [reload, setReload] = useState(0), [picking, setPicking] = useState(false);
   useEffect(() => {
     let alive = true; setLoading(true); setError("");
     competitionService.profile("driver", uid).then(row => { if (alive) setProfile(row); }, e => { if (alive) { setProfile(null); setError(competitionErrorMessage(e, "Não foi possível carregar a garagem.")); } }).finally(() => { if (alive) setLoading(false); });
@@ -69,20 +56,23 @@ export function GaragemView({ uid }: { uid: string }) {
   }, [uid, reload]);
   const companyId = profile?.companyId || "";
   const company = (companies as { id: string }[]).find(item => item.id === companyId) || (allCompanies as { id: string }[]).find(item => item.id === companyId);
-  const simulatorId = company ? resolveVehiclePhotoSimulatorId(company, simulators as never[], allCompanies as never[]) : "";
-  const fleet = useMemo(() => (vehicles as FleetVehicle[]).filter(v => v.companyId === companyId && v.status !== "maintenance" && !v.deleted), [vehicles, companyId]);
-  const favorites = new Set((profile?.favorites || []).map(f => f.vehicleId));
-  const ordered = useMemo(() => [...fleet].sort((a, b) => Number(favorites.has(b.id)) - Number(favorites.has(a.id)) || a.name.localeCompare(b.name)), [fleet, profile]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fallbackSimulator = company ? resolveVehiclePhotoSimulatorId(company, simulators as never[], allCompanies as never[]) : "";
+  const mine = useMemo(() => (profile?.favorites || []).filter((f): f is FavoriteVehicle => f.available), [profile]);
+  const gone = (profile?.favorites.length || 0) - mine.length;
   if (loading) return <Empty title="Carregando…" />;
   if (!profile) return <Empty title="Garagem indisponível"><span role="alert">{error || "Não foi possível carregar."}</span></Empty>;
   if (!companyId) return <Empty title="Sem empresa">Você precisa ter vínculo ativo com uma empresa para ter uma garagem.</Empty>;
   return <>
-    <Tiles><Tile value={fleet.length} label={fleet.length === 1 ? "Veículo na frota" : "Veículos na frota"} /><Tile value={`${favorites.size}/3`} label="Em destaque" /></Tiles>
-    {!simulatorId ? <Note tone="warn">O simulador da sua empresa ainda não foi identificado; por isso não dá para guardar fotos agora.</Note> : <Note>A foto fica salva no seu perfil e aparece para os adversários quando o veículo está em destaque ou registrado numa prova.</Note>}
-    {ordered.length ? <div className="arena-garage" data-v="grid">{ordered.slice(0, shown).map((vehicle, index) => <GarageVehicle key={vehicle.id} sync={index === 0} vehicle={vehicle} uid={uid} simulatorId={(profile.favorites.find(f => f.vehicleId === vehicle.id && f.available) as { simulatorId?: string } | undefined)?.simulatorId || simulatorId} companyId={companyId} label={label(simulatorId)} favorite={favorites.has(vehicle.id)} />)}</div>
-      : <Empty title="Nenhum veículo na frota">Quando a frota da empresa tiver veículos disponíveis, eles aparecem aqui.</Empty>}
-    {ordered.length > shown ? <ArenaButton variant="outline" icon="none" onClick={() => setShown(n => n + 6)}>Ver mais veículos ({ordered.length - shown})</ArenaButton> : null}
-    <ArenaButton variant="solid" icon="none" onClick={() => setPicking(true)}>Escolher veículos em destaque</ArenaButton>
+    {mine.length ? <>
+      <div className="arena-sec-head"><span>{mine.length} de 3 favoritos</span><button type="button" className="arena-link" onClick={() => setPicking(true)}>Trocar favoritos</button></div>
+      <Note>Sua garagem mostra só os veículos favoritos. Toque na foto para adicionar ou trocar. Ela aparece para os adversários e nas provas em que o veículo é registrado.</Note>
+      <div className="arena-garage" data-v="grid">{mine.map((vehicle, index) => <GarageVehicle key={vehicle.vehicleId} vehicle={vehicle} uid={uid} simulatorId={fallbackSimulator || vehicle.simulatorId} label={label(fallbackSimulator || vehicle.simulatorId)} sync={index === 0} />)}</div>
+      {gone > 0 ? <Note tone="warn">{gone === 1 ? "1 favorito saiu da frota e não aparece mais." : `${gone} favoritos saíram da frota e não aparecem mais.`} Troque os favoritos para completar a garagem.</Note> : null}
+      <ArenaButton variant="outline" icon="none" onClick={() => setPicking(true)}>Escolher veículos favoritos</ArenaButton>
+    </> : <>
+      <Empty title="Sua garagem está vazia">Escolha até 3 veículos da frota para serem seus favoritos. Eles aparecem aqui com foto e ficam visíveis para seus adversários.</Empty>
+      <ArenaButton variant="solid" icon="none" onClick={() => setPicking(true)}>Escolher veículos favoritos</ArenaButton>
+    </>}
     {picking ? <FavoritesSheet profile={profile} vehicles={vehicles as never[]} onClose={() => setPicking(false)} onSaved={() => { setPicking(false); setReload(n => n + 1); }} /> : null}
   </>;
 }

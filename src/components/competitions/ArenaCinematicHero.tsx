@@ -5,7 +5,7 @@ import { createCinematicEngine } from "./arenaCinematicEngine";
 /** Largura em que o cabeçalho do app fica transparente sobre a foto (celular). Acima disso o cabeçalho segue sólido. */
 export const CINEMATIC_OVERLAY_QUERY = "(max-width: 767px)";
 const HEADER_SELECTOR = ".nvu-native-header, .nvu-admin-header";
-const INK_SELECTOR = "button, [data-nvu-layout-brand], [data-nvu-background-brand], .nvu-wordmark";
+const INK_SELECTOR = "button, button svg, [data-nvu-layout-brand], [data-nvu-background-brand], .nvu-wordmark";
 
 /**
  * Deixa o cabeçalho do app transparente (e os ícones claros) direto no elemento, com prioridade máxima: no Android nativo há regras de
@@ -25,7 +25,12 @@ function createHeaderChrome() {
     header.style.setProperty("-webkit-backdrop-filter", "none", "important");
     header.style.setProperty("color", "#fff", "important");
     touched.add(header);
-    header.querySelectorAll<HTMLElement>(INK_SELECTOR).forEach(el => { el.style.setProperty("color", "#fff", "important"); touched.add(el); });
+    header.querySelectorAll<HTMLElement>(INK_SELECTOR).forEach(el => {
+      el.style.setProperty("color", "#fff", "important");
+      // menu, avisos e avatar: ícone branco sobre fundo transparente (sem caixa, sem realce de toque)
+      if (el.tagName === "BUTTON") { el.style.setProperty("background", "transparent", "important"); el.style.setProperty("box-shadow", "none", "important"); }
+      touched.add(el);
+    });
   };
   const clear = () => {
     touched.forEach(el => { HEADER_PROPS.forEach(prop => el.style.removeProperty(prop)); el.style.removeProperty("color"); });
