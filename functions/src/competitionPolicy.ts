@@ -97,10 +97,13 @@ export function normalizeTerms(input: unknown, nowMs: number, base?: Terms): Ter
   const scoringText = text(pick(raw.mode, base?.mode), 12) || "trips";
   if (!(SCORING_MODES as readonly string[]).includes(scoringText)) fail("invalid-argument", "Escolha como se vence: mais viagens, corrida ou faturamento.");
   const scoring = scoringText as ScoringMode;
-  // Faturamento não tem meta de viagens; a corrida é curta (a ordem de chegada das N primeiras viagens é guardada por participante).
+  // Faturamento e Mais viagens não têm meta (vence quem tem mais no período; 0 = sem meta; desafios antigos podem guardar uma meta de 1 a 500).
+  // A corrida é curta (a ordem de chegada das N primeiras viagens é guardada por participante).
   const maxGoal = scoring === "race" ? RACE_MAX_GOAL : LIMITS.maxTripGoal;
-  const goal = scoring === "revenue" ? 0 : num(pick(raw.tripGoal, base?.tripGoal));
-  if (scoring !== "revenue" && (!Number.isInteger(goal) || goal < 1 || goal > maxGoal)) fail("invalid-argument", scoring === "race" ? `A corrida precisa de 1 a ${RACE_MAX_GOAL} viagens para vencer.` : `A meta de viagens deve ficar entre 1 e ${LIMITS.maxTripGoal}.`);
+  const goalRaw = pick(raw.tripGoal, base?.tripGoal);
+  const noGoal = scoring === "revenue" || (scoring === "trips" && (goalRaw === undefined || goalRaw === null || goalRaw === "" || Number(goalRaw) === 0));
+  const goal = noGoal ? 0 : num(goalRaw);
+  if (!noGoal && (!Number.isInteger(goal) || goal < 1 || goal > maxGoal)) fail("invalid-argument", scoring === "race" ? `A corrida precisa de 1 a ${RACE_MAX_GOAL} viagens para vencer.` : `A meta de viagens deve ficar entre 1 e ${LIMITS.maxTripGoal}.`);
   const capRaw = pick(raw.valueCapCents, base?.valueCapCents === null ? undefined : base?.valueCapCents);
   let valueCapCents: number | null = null;
   if (capRaw !== undefined && capRaw !== null && capRaw !== "" && Number(capRaw) !== 0) {
