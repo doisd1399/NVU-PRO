@@ -6,8 +6,13 @@
  *   4,0–5,0 s  a cena sai em fade-out enquanto a próxima entra por baixo (crossfade real: nunca há tela preta)
  *   5,0 s      a próxima cena assume o destaque e o ciclo recomeça
  *
- * Só `transform`, `transform-origin` e `opacity` são animados (Web Animations API, sem bibliotecas). Só a PRÓXIMA imagem é
- * pré-carregada. Tudo para quando o app vai para segundo plano ou a área sai da tela, e é liberado ao sair da página.
+ * Desempenho (causas corrigidas na 1.0.646):
+ *  - SÓ `transform` e `opacity` são animados. Animar `transform-origin` (versões anteriores) tirava a animação do compositor e a
+ *    fazia depender da thread principal: qualquer trabalho do app (listas, React) travava a aproximação. Os movimentos de
+ *    deslocamento e subida agora são `translate3d` proporcional à escala, então a foto nunca mostra a borda.
+ *  - A próxima foto recebe o endereço NA CAMADA ESCONDIDA aos 1 s e é decodificada (`img.decode()`) antes de entrar. Antes, o
+ *    endereço era trocado na hora da entrada (4 s): a decodificação de 1600 px acontecia no meio do crossfade (piscada/atraso).
+ * Só a PRÓXIMA imagem é preparada. Tudo para em segundo plano ou fora da tela, e é liberado ao sair da página.
  */
 import type { CinematicMotion, CinematicScene } from "./arenaCinematicCatalog";
 
@@ -22,45 +27,36 @@ const clamp = (n: number) => Math.max(0, Math.min(100, n));
 const parseFocus = (focus: string): [number, number] => { const [x, y] = focus.split(/\s+/).map(v => parseFloat(v)); return [Number.isFinite(x) ? x : 50, Number.isFinite(y) ? y : 50]; };
 const pct = (x: number, y: number) => `${clamp(x)}% ${clamp(y)}%`;
 
-/** Origem da câmera no começo e no fim da aproximação (a escala cresce a partir desse ponto). */
-export function motionOrigins(motion: CinematicMotion, focus: string): [string, string] {
+/**
+ * Plano do movimento: a origem (FIXA, nunca animada) e quanto a foto se desloca por unidade de aproximação.
+ * Com a origem no centro, um deslocamento de até 0,5 × (escala − 1) nunca expõe a borda; usamos 0,4 para ter folga.
+ */
+export function motionPlan(motion: CinematicMotion, focus: string): { origin: string; shift: [number, number] } {
   const [x, y] = parseFocus(focus);
   switch (motion) {
-    case "left": return [pct(x - 16, y), pct(x - 16, y)];
-    case "right": return [pct(x + 16, y), pct(x + 16, y)];
-    case "pan": return [pct(x - 22, y), pct(x + 22, y)];
-    case "rise": return [pct(x, y + 18), pct(x, y - 12)];
-    default: return [pct(x, y), pct(x, y)];
+    case "left": return { origin: pct(x - 16, y), shift: [0, 0] };
+    case "right": return { origin: pct(x + 16, y), shift: [0, 0] };
+    case "pan": return { origin: "50% 50%", shift: [x <= 50 ? 0.4 : -0.4, 0] };   // desliza na direção do assunto
+    case "rise": return { origin: "50% 50%", shift: [0, 0.4] };                     // leve subida da câmera (a foto desce um pouco)
+    default: return { origin: pct(x, y), shift: [0, 0] };
   }
 }
-
-/** Pré-carrega e decodifica uma imagem; resolve quando ela pode ser mostrada sem piscar. */
-function preload(src: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.decoding = "async";
-    img.onload = () => { (img.decode ? img.decode().catch(() => undefined) : Promise.resolve()).then(() => resolve()); };
-    img.onerror = () => reject(new Error("image-load-failed"));
-    img.src = src;
-  });
+/** `transform` de uma escala no plano: translate3d proporcional à aproximação + scale (camada no compositor). */
+export function motionTransform(plan: { shift: [number, number] }, scale: number): string {
+  const tx = plan.shift[0] * (scale - 1) * 100, ty = plan.shift[1] * (scale - 1) * 100;
+  return `translate3d(${tx.toFixed(3)}%, ${ty.toFixed(3)}%, 0) scale(${scale})`;
 }
 
 export function createCinematicEngine({ root, layers, scenes, reducedMotion, now = () => performance.now() }: Options) {
-  const failed = new Set<number>(), loaded = new Set<number>(), inflight = new Map<number, Promise<void>>();
+  const failed = new Set<number>();
   let current = -1, top = 0, sceneStart = 0, pausedAt = 0, paused = false, destroyed = false, waiting = false, seq = 0;
   let pending: Pending[] = [], timers = new Map<number, number>(), anims: Animation[] = [];
+  /** Cena já carregada e decodificada em cada camada (índice da cena ou -1). */
+  const ready: [number, number] = [-1, -1];
   const canAnimate = typeof Element !== "undefined" && typeof (Element.prototype as { animate?: unknown }).animate === "function";
 
   const wide = () => root.clientWidth / Math.max(1, root.clientHeight) > 1.15;
   const focusOf = (scene: CinematicScene) => (wide() && scene.focusWide) || scene.focus;
-  const load = (index: number): Promise<void> => {
-    if (loaded.has(index)) return Promise.resolve();
-    const known = inflight.get(index);
-    if (known) return known;
-    const job = preload(scenes[index].src).then(() => { loaded.add(index); }, error => { failed.add(index); throw error; }).finally(() => inflight.delete(index));
-    inflight.set(index, job);
-    return job;
-  };
   /** A cena serve para o formato atual da área (em pé no celular, larga no tablet/computador) e não falhou. */
   const fits = (index: number): boolean => { const formats = scenes[index].formats; return !failed.has(index) && (!formats || formats.includes(wide() ? "wide" : "tall")); };
   const nextIndex = (from: number): number => {
@@ -78,19 +74,36 @@ export function createCinematicEngine({ root, layers, scenes, reducedMotion, now
   const clearAgenda = () => { timers.forEach(t => window.clearTimeout(t)); timers.clear(); pending = []; };
   const track = (animation: Animation | null) => { if (!animation) return; anims.push(animation); animation.finished.then(() => { anims = anims.filter(a => a !== animation); }, () => undefined); if (paused) animation.pause(); };
 
+  /** Endereço, enquadramento e origem na camada (escondida ou não), em escala 1.0. */
   const place = (layer: Layer, index: number) => {
-    const scene = scenes[index], [origin] = motionOrigins(scene.motion, focusOf(scene));
+    const scene = scenes[index], plan = motionPlan(scene.motion, focusOf(scene));
     layer.dataset.scene = scene.id;
     if (layer.getAttribute("src") !== scene.src) layer.src = scene.src;
     layer.style.objectPosition = focusOf(scene);
-    layer.style.transformOrigin = origin;
-    layer.style.transform = `scale(${CINEMATIC_SCALE.start})`;
+    layer.style.transformOrigin = plan.origin;
+    layer.style.transform = motionTransform(plan, CINEMATIC_SCALE.start);
+  };
+  /** Prepara a cena NA camada indicada: carrega e decodifica antes de ela aparecer. Resolve true quando pode ser mostrada sem piscar. */
+  const prepare = (slot: 0 | 1, index: number): Promise<boolean> => {
+    if (ready[slot] === index) return Promise.resolve(true);
+    const layer = layers[slot];
+    place(layer, index);
+    const job = (async () => {
+      try {
+        if (typeof layer.decode === "function") await layer.decode();
+        else if (!layer.complete) await new Promise<void>((resolve, reject) => { layer.onload = () => resolve(); layer.onerror = () => reject(new Error("load")); });
+        if (!layer.naturalWidth) throw new Error("empty");
+        if (layer.dataset.scene !== scenes[index].id) return false; // a camada foi reaproveitada no meio do caminho
+        ready[slot] = index; return true;
+      } catch { if (layer.dataset.scene === scenes[index].id) { failed.add(index); ready[slot] = -1; } return false; }
+    })();
+    return job;
   };
   const setRoles = () => { layers[top].style.zIndex = "2"; layers[1 - top].style.zIndex = "1"; };
 
   /** Linha do tempo da cena que está em destaque (camada de cima). */
   const runScene = (index: number, fadeIn: boolean) => {
-    const layer = layers[top], scene = scenes[index], [from, to] = motionOrigins(scene.motion, focusOf(scene));
+    const layer = layers[top], scene = scenes[index], plan = motionPlan(scene.motion, focusOf(scene));
     current = index; sceneStart = now(); waiting = false;
     root.dataset.scene = scene.id; root.dataset.sceneIndex = String(index);
     setRoles();
@@ -99,28 +112,34 @@ export function createCinematicEngine({ root, layers, scenes, reducedMotion, now
     else layer.style.opacity = "1";
     const { holdEnd, zoomEnd, period } = CINEMATIC_TIMING;
     track(layer.animate([
-      { transform: `scale(${CINEMATIC_SCALE.start})`, transformOrigin: from, offset: 0 },
-      { transform: `scale(${CINEMATIC_SCALE.start})`, transformOrigin: from, offset: holdEnd / period, easing: "cubic-bezier(.45,.05,.4,1)" },
-      { transform: `scale(${CINEMATIC_SCALE.end})`, transformOrigin: to, offset: zoomEnd / period, easing: "linear" },
-      { transform: `scale(${CINEMATIC_SCALE.exitEnd})`, transformOrigin: to, offset: 1 },
+      { transform: motionTransform(plan, CINEMATIC_SCALE.start), offset: 0 },
+      { transform: motionTransform(plan, CINEMATIC_SCALE.start), offset: holdEnd / period, easing: "cubic-bezier(.45,.05,.4,1)" },
+      { transform: motionTransform(plan, CINEMATIC_SCALE.end), offset: zoomEnd / period, easing: "linear" },
+      { transform: motionTransform(plan, CINEMATIC_SCALE.exitEnd), offset: 1 },
     ], { duration: period, fill: "forwards" }));
     const next = nextIndex(index);
     if (next < 0 || next === index) return; // uma cena só: fica parada nela, sem trocas
-    schedule(CINEMATIC_TIMING.preloadAt, () => { void load(next).catch(() => undefined); });
+    // 1 s: a próxima já vai para a camada escondida e é decodificada (3 s de folga antes de entrar)
+    schedule(CINEMATIC_TIMING.preloadAt, () => { void prepare((1 - top) as 0 | 1, next); });
     schedule(CINEMATIC_TIMING.exitStart, () => beginExit(next));
   };
 
-  /** 4,0 s: a próxima entra POR BAIXO (opaca em 0,5 s) e a atual sai em 1 s. Se a próxima ainda não carregou, a atual espera. */
+  /** 4,0 s: a próxima (já decodificada) entra POR BAIXO em 0,5 s e a atual sai em 1 s. Se ainda não está pronta, a atual espera. */
   const beginExit = (next: number) => {
-    if (!loaded.has(next)) {
-      if (failed.has(next)) { const other = nextIndex(current); if (other >= 0 && other !== current) { void load(other).catch(() => undefined); schedule(CINEMATIC_TIMING.exitStart + 400, () => beginExit(other)); } return; }
+    const slot = (1 - top) as 0 | 1;
+    if (ready[slot] !== next) {
       waiting = true;
       const started = now();
-      void load(next).then(() => { if (!destroyed && waiting && now() - started < CINEMATIC_TIMING.maxWaitNext) { sceneStart = now() - CINEMATIC_TIMING.exitStart; beginExit(next); } }, () => { if (!destroyed && waiting) { waiting = false; const other = nextIndex(current); if (other >= 0 && other !== current) { sceneStart = now() - CINEMATIC_TIMING.exitStart + 400; schedule(CINEMATIC_TIMING.exitStart, () => beginExit(other)); } } });
+      void prepare(slot, next).then(ok => {
+        if (destroyed || !waiting) return;
+        if (ok && now() - started < CINEMATIC_TIMING.maxWaitNext) { sceneStart = now() - CINEMATIC_TIMING.exitStart; beginExit(next); return; }
+        waiting = false;
+        const other = nextIndex(current);
+        if (other >= 0 && other !== current) { sceneStart = now() - CINEMATIC_TIMING.preloadAt; void prepare(slot, other); schedule(CINEMATIC_TIMING.exitStart, () => beginExit(other)); }
+      });
       return;
     }
-    const outgoing = layers[top], incoming = layers[1 - top];
-    place(incoming, next);
+    const outgoing = layers[top], incoming = layers[slot];
     track(incoming.animate([{ opacity: 0 }, { opacity: 1 }], { duration: CINEMATIC_TIMING.enter, easing: "cubic-bezier(.33,0,.2,1)", fill: "forwards" }));
     track(outgoing.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CINEMATIC_TIMING.period - CINEMATIC_TIMING.exitStart, easing: "cubic-bezier(.45,0,.55,1)", fill: "forwards" }));
     schedule(CINEMATIC_TIMING.period, () => {
@@ -129,7 +148,8 @@ export function createCinematicEngine({ root, layers, scenes, reducedMotion, now
       anims = [];
       outgoing.style.opacity = "0";
       incoming.style.opacity = "1";
-      top = 1 - top;
+      ready[top] = -1; // a camada que saiu vai receber a próxima cena
+      top = slot;
       runScene(next, false);
     });
   };
@@ -138,11 +158,9 @@ export function createCinematicEngine({ root, layers, scenes, reducedMotion, now
     if (!scenes.length) { root.dataset.fallback = "1"; return; }
     for (let i = 0; i < scenes.length && !destroyed; i++) {
       if (!fits(i)) continue;
-      try { await load(i); } catch { continue; }
-      if (destroyed) return;
-      root.dataset.fallback = "0";
-      place(layers[top], i);
       layers[1 - top].style.opacity = "0";
+      if (!(await prepare(top as 0 | 1, i)) || destroyed) continue;
+      root.dataset.fallback = "0";
       runScene(i, true);
       root.dataset.ready = "1";
       return;

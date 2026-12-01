@@ -57,7 +57,7 @@ export function ProfileCoverHero({ scope, profileId, profile, name, description,
       <div className="nvu-cover-copy"><h2>{name}</h2><p>{description}</p></div>
       <button type="button" className="nvu-cover-simulator" aria-label={readOnlySimulator ? `Simulador: ${simulator}` : scope === "company" ? "Selecionar simulador da empresa" : "Selecionar simulador"} aria-expanded={readOnlySimulator ? undefined : simulatorOpen} aria-haspopup={readOnlySimulator ? undefined : "dialog"} disabled={readOnlySimulator} onClick={onSimulator}><span>{simulator}</span>{!readOnlySimulator && <ChevronDown size={17}/>}</button>
     </div>
-    {canEdit && cover.pending && <div className="nvu-cover-sync" role="status"><span>{cover.failed ? "Capa salva no aparelho. Sincronização pendente." : "Capa salva no aparelho. Aguardando sincronização."}</span>{cover.failed && <button type="button" onClick={cover.retry}>Tentar novamente</button>}</div>}
+    {canEdit && cover.pending && <div className="nvu-cover-sync" role="status"><span>{cover.failed ? `Capa salva no aparelho. Sincronização pendente.${cover.failureMessage ? ` Motivo: ${cover.failureMessage}` : ""}` : "Capa salva no aparelho. Aguardando sincronização."}</span>{cover.failed && <button type="button" onClick={cover.retry}>Tentar novamente</button>}</div>}
     {editing && canEdit && <Suspense fallback={<span className="sr-only" role="status">Abrindo edição da capa…</span>}><Editor key={`${scope}:${profileId}`} viewerId={viewerId} target={target} image={cover.src} onClose={() => { setEditing(false); setShowCoverActions(false); coverTrigger.current?.focus({ preventScroll: true }); }}/></Suspense>}
   </section>;
 }

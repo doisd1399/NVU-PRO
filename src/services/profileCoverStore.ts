@@ -11,6 +11,8 @@ export type ProfileCoverRecord = ProfileCoverTarget & {
   /** Empty image is an intentional removal; it must also synchronize. */
   removed?: boolean;
   failure?: boolean;
+  /** Motivo da última falha de envio (mensagem do Storage/Firestore, sem dados pessoais), para a pessoa e o suporte saberem a causa. */
+  failureMessage?: string;
 };
 export const PROFILE_COVER_CHANGED = "nvu:profile-cover-changed";
 const PREFIX = "nvu-profile-cover:v1:";
@@ -23,7 +25,8 @@ function valid(record: any): record is ProfileCoverRecord {
   return Boolean(record?.viewerId && record?.profileId && ["driver", "company"].includes(record.scope)
     && record.key === profileCoverKey(record.viewerId, record) && record.revision
     && Number.isFinite(record.updatedAt) && ["pending", "synced"].includes(record.status)
-    && typeof record.remoteUrl === "string" && (!record.remoteUrl || /^https:\/\//.test(record.remoteUrl))
+    && typeof record.remoteUrl === "string" && (!record.remoteUrl || /^https:\/\//.test(record.remoteUrl) || /^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(record.remoteUrl))
+    && (record.failureMessage === undefined || (typeof record.failureMessage === "string" && record.failureMessage.length <= 300))
     && typeof record.imageDataUrl === "string" && record.imageDataUrl.length <= 2_600_000
     && (record.removed === true || /^data:image\/(webp|jpeg|png);base64,/.test(record.imageDataUrl)));
 }
@@ -104,7 +107,7 @@ export function putProfileCover(record: ProfileCoverRecord): Promise<void> {
   return locked(record.key, () => write(record));
 }
 /** Prevent an old upload/cache read from replacing a more recent local choice. */
-export function updateProfileCover(record: ProfileCoverRecord, changes: Partial<Pick<ProfileCoverRecord, "remoteUrl" | "status" | "failure">>): Promise<ProfileCoverRecord | null> {
+export function updateProfileCover(record: ProfileCoverRecord, changes: Partial<Pick<ProfileCoverRecord, "remoteUrl" | "status" | "failure" | "failureMessage">>): Promise<ProfileCoverRecord | null> {
   return locked(record.key, async () => {
     const latest = await getProfileCover(record.viewerId, record);
     if (!latest || latest.revision !== record.revision) return null;

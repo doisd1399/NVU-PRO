@@ -1,6 +1,14 @@
 import type { ProfileCoverTarget } from "../lib/profileCover";
 import { getProfileCover, listPendingProfileCovers, updateProfileCover, type ProfileCoverRecord } from "./profileCoverStore";
 
+/** Mensagem curta e sem dados pessoais do erro de envio/publicação da capa. */
+export function failureMessageOf(error: unknown): string {
+  const raw = error as { message?: unknown; code?: unknown } | null;
+  const message = typeof raw?.message === "string" ? raw.message.trim() : "";
+  const code = typeof raw?.code === "string" ? raw.code : "";
+  const text = message || code || "Falha ao enviar a capa.";
+  return (code && !text.includes(code) ? `${text} (${code})` : text).slice(0, 300);
+}
 export function createProfileCoverSync(dependencies: {
   currentUserId: () => string | undefined;
   sessionGeneration: () => number;
@@ -30,18 +38,19 @@ export function createProfileCoverSync(dependencies: {
           let url = record.remoteUrl;
           if (!record.removed && !url) url = await dependencies.upload(record);
           assertSession();
-          const uploaded = await updateProfileCover(record, { remoteUrl: url, failure: false });
+          const uploaded = await updateProfileCover(record, { remoteUrl: url, failure: false, failureMessage: "" });
           if (!uploaded) continue;
           record = uploaded;
           assertSession();
           await dependencies.publish(record, url);
           assertSession();
           // Only the server acknowledgement permits the synchronized state.
-          const confirmed = await updateProfileCover(record, { status: "synced", failure: false });
+          const confirmed = await updateProfileCover(record, { status: "synced", failure: false, failureMessage: "" });
           if (confirmed) return;
         } catch (error) {
           assertSession();
-          await updateProfileCover(record, { failure: true });
+          // A falha deixa de ser silenciosa: o motivo (ex.: "storage/unauthorized") fica no registro e aparece no perfil.
+          await updateProfileCover(record, { failure: true, failureMessage: failureMessageOf(error) });
           throw error;
         }
       }

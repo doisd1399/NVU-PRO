@@ -32,5 +32,5 @@ export function useProfileCover(viewerId: string, target: ProfileCoverTarget, kn
   const record = local?.key === key ? local : readProfileCoverMemory(viewerId, target);
   const canonical = remote.key === key ? remote : known;
   const src = resolveProfileCoverSource(record, canonical.url);
-  return { src, pending: record?.status === "pending", failed: Boolean(record?.failure), retry: retryProfileCoverSync };
+  return { src, pending: record?.status === "pending", failed: Boolean(record?.failure), failureMessage: record?.failure ? record.failureMessage || "" : "", retry: retryProfileCoverSync };
 }

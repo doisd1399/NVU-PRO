@@ -18,14 +18,20 @@ const swap = { name: "swap", setup(b) {
   b.onResolve({ filter: /.*/ }, args => { if (args.kind === "entry-point") return; for (const [re, file] of map) if (re.test(args.path) && !args.importer.includes("competitionsUi")) return { path: stub(file) }; });
 } };
 const bundle = await build({ stdin: { sourcefile: "c.tsx", resolveDir: process.cwd(), loader: "tsx", contents: `
-import React from "react"; import { createRoot } from "react-dom/client"; import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
+import React from "react"; import { createRoot } from "react-dom/client"; import { BrowserRouter, MemoryRouter, Routes, Route, useLocation, useNavigate } from "react-router-dom"; import { handleSafeAppBack } from "./src/lib/safeBackNavigation";
 import CompetitionsPage from "./src/pages/competitions/CompetitionsPage"; import CompetitionDetailPage from "./src/pages/competitions/CompetitionDetailPage";
 import CompetitiveProfilePage from "./src/pages/competitions/CompetitiveProfilePage"; import ChallengeCreatePage from "./src/pages/competitions/ChallengeCreatePage";
 const Where = () => { const l = useLocation(); (window as any).__path = l.pathname + l.search + (l.state ? "|" + JSON.stringify(l.state) : ""); return null; };
 const routes = <>{["driver", "admin"].map(base => <Route key={base} path={"/" + base}>
   <Route path="competicoes" element={<CompetitionsPage />} /><Route path="competicoes/novo" element={<ChallengeCreatePage />} />
   <Route path="competicoes/perfil/:kind/:id" element={<CompetitiveProfilePage />} /><Route path="competicoes/:id" element={<CompetitionDetailPage />} /></Route>)}</>;
-createRoot(document.getElementById("root")!).render(<MemoryRouter initialEntries={[location.hash.slice(1) || "/driver/competicoes"]}><Where /><Routes>{routes}</Routes></MemoryRouter>);` },
+// Painel do motorista (de onde se entra na Arena) e o MESMO tratamento do botão Voltar do Android que o App usa (handleSafeAppBack).
+const Painel = () => { const go = useNavigate(); return <main><h1>Painel do motorista</h1><button type="button" onClick={() => go("/driver/competicoes")}>Abrir Arena</button></main>; };
+(window as any).__nativeBack = () => handleSafeAppBack({ canGoBack: window.history.length > 1, exitApp: () => { (window as any).__exited = true; } });
+const browserMode = new URLSearchParams(location.search).get("router") === "browser";
+createRoot(document.getElementById("root")!).render(browserMode
+  ? <BrowserRouter><Where /><Routes><Route path="/driver/painel" element={<Painel />} />{routes}</Routes></BrowserRouter>
+  : <MemoryRouter initialEntries={[location.hash.slice(1) || "/driver/competicoes"]}><Where /><Routes>{routes}</Routes></MemoryRouter>);` },
 bundle: true, write: false, jsx: "automatic", platform: "browser", format: "iife", loader: { ".css": "empty", ".jpg": "dataurl", ".webp": "dataurl", ".woff2": "empty" }, plugins: [swap], define: { "process.env.NODE_ENV": '"development"', "import.meta.env": "{}" } });
 const assets = "dist/assets";
 const css = fs.existsSync(assets) ? fs.readdirSync(assets).filter(n => n.endsWith(".css")).map(n => fs.readFileSync(path.join(assets, n), "utf8")).join("\n") : "";
@@ -387,6 +393,30 @@ try {
     await shot(p, "33-arena-escolher-destaques"); const btn = await p.getByRole("button", { name: /Salvar 3 favoritos/ }).evaluate(el => { const s = getComputedStyle(el); return [s.backgroundColor, s.color]; }); assert.notEqual(btn[0], btn[1], "botão legível");
     await p.getByRole("checkbox", { name: /Iveco/ }).click(); await p.getByRole("checkbox", { name: /Mercedes Axor/ }).click(); await p.getByRole("button", { name: /Salvar 3 favoritos/ }).click(); await p.waitForTimeout(150);
     assert.deepEqual((await calls(p))[0], { name: "setFavorites", args: ["driver", ["vA1", "vA2", "vA5"], undefined] }); await done(p);
+  });
+  await test("voltar (Android e interface): páginas internas da Arena voltam para a tela anterior DENTRO da Arena; só o Início devolve ao painel", async () => {
+    const c = hubCtx(); const p = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true }); const errors = []; p.on("pageerror", e => errors.push(e.message));
+    await p.addInitScript(({ c }) => { window.__ctx = c; window.__calls = []; }, { c }); await p.goto(`http://127.0.0.1:${port}/driver/painel?router=browser`); await p.getByText("Painel do motorista").waitFor();
+    const where = () => p.evaluate(() => location.pathname + location.search), home = async () => { assert.equal(await p.getByRole("heading", { name: "Arena NVU", level: 1 }).count(), 1, `no Início da Arena (${await where()})`); };
+    const nativeBack = async () => { await p.evaluate(() => window.__nativeBack()); await p.waitForTimeout(300); };
+    await p.getByRole("button", { name: "Abrir Arena" }).click(); await p.waitForTimeout(400); await home();
+    // abas: Eventos → Desafios → Perfil e o voltar do Android volta ao Início (antes ia ao painel)
+    await tab(p, "Eventos"); await tab(p, "Desafios"); await tab(p, "Perfil"); assert.match(await where(), /v=perfil/);
+    await nativeBack(); await home(); assert.equal(await p.getByText("Painel do motorista").count(), 0, "não sai da Arena");
+    // seção (Garagem) → voltar do Android → Início; botão Voltar da interface → Início
+    await p.locator("[data-section=garagem]").click(); await p.waitForTimeout(300); assert.match(await where(), /v=garagem/); await nativeBack(); await home();
+    await p.locator("[data-section=passe]").click(); await p.waitForTimeout(300); await p.getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(300); await home();
+    // Desafios → sala → voltar → Desafios → voltar → Início
+    await tab(p, "Desafios"); await p.getByRole("radio", { name: /Ativos/ }).click(); await p.getByRole("button", { name: "Acompanhar" }).first().click(); await p.waitForTimeout(400); assert.match(await where(), /\/driver\/competicoes\/ch2/);
+    await nativeBack(); assert.match(await where(), /v=desafios/, "da sala volta para Desafios"); await nativeBack(); await home();
+    // Perfil → histórico → voltar (Android) → Perfil → aba Início → Início (sem empilhar) → voltar do Android → painel
+    await tab(p, "Perfil"); await p.getByRole("button", { name: "Abrir histórico" }).click(); await p.waitForTimeout(300); assert.match(await where(), /v=historico/);
+    await nativeBack(); assert.match(await where(), /v=perfil/, "do histórico volta ao Perfil"); await tab(p, "Início"); await home();
+    // sala aberta do Início: botão Voltar da interface volta ao Início
+    await p.getByRole("button", { name: "Acompanhar" }).click(); await p.waitForTimeout(400); await p.getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(300); await home();
+    await nativeBack(); await p.getByText("Painel do motorista").waitFor({ timeout: 3000 }); assert.match(await where(), /^\/driver\/painel/, "do Início, o voltar sai da Arena para o painel (comportamento esperado)");
+    const length = await p.evaluate(() => history.length); assert.ok(length <= 12, `histórico sem crescer à toa (${length} entradas)`);
+    assert.deepEqual(errors, []); await p.close();
   });
   await test("voltar: sala → volta para a aba/seção de onde veio; seção → Início; perfil/garagem/ficha voltam um passo", async () => {
     const c = hubCtx(); const p = await page(c, "/driver/competicoes"); const back = async () => { await p.getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(200); };

@@ -40,7 +40,7 @@ jobs:
           [ -n "$ONLY" ] || ONLY="$(head -n1 functions/.deploy-target | tr -d '\r ')"
           [ -n "$PROJETO" ] || PROJETO="vtc-frota-log"
           echo "ONLY=$ONLY" >> "$GITHUB_ENV"; echo "PROJETO=$PROJETO" >> "$GITHUB_ENV"
-          ITEM='(functions(:[A-Za-z0-9_-]+)?|firestore:(rules|indexes))'
+          ITEM='(functions(:[A-Za-z0-9_-]+)?|firestore:(rules|indexes)|storage)'
           [[ "$ONLY" =~ ^${ITEM}(,${ITEM})*$ ]] || { echo "Alvo inválido: $ONLY"; exit 1; }
           [[ "$PROJETO" =~ ^[a-z0-9-]{4,40}$ ]] || { echo "Projeto inválido"; exit 1; }
       - name: Dependências
@@ -76,6 +76,42 @@ jobs:
           echo "--- só em produção ---"; grep '^< ' "$RUNNER_TEMP/diff.txt" | cut -c1-200 | head -80 || true
           if grep -q '^< ' "$RUNNER_TEMP/diff.txt" && ! grep -qi 'aceitar-regras-divergentes' functions/.deploy-target; then
             echo "::error::As regras em produção têm linhas que o repositório não tem. Para publicar mesmo assim, inclua a linha 'aceitar-regras-divergentes' em functions/.deploy-target."; exit 1
+          fi
+      - name: Regras do Storage - comparar com o que está em produção e conferir a permissão entre serviços (nada é gravado aqui)
+        if: contains(env.ONLY, 'storage')
+        run: |
+          set +x
+          gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --quiet >/dev/null 2>&1 || { echo "::warning::Sem como autenticar o gcloud; comparação ignorada."; exit 0; }
+          TOKEN="$(gcloud auth print-access-token 2>/dev/null)" || { echo "::warning::Sem token; comparação ignorada."; exit 0; }
+          BUCKET="$PROJETO.firebasestorage.app"
+          REL="$(curl -sS -H "Authorization: Bearer $TOKEN" "https://firebaserules.googleapis.com/v1/projects/$PROJETO/releases/firebase.storage/$BUCKET")"
+          RS="$(printf '%s' "$REL" | jq -r '.rulesetName // empty')"
+          if [ -n "$RS" ]; then
+            curl -sS -H "Authorization: Bearer $TOKEN" "https://firebaserules.googleapis.com/v1/$RS" | jq -r '.source.files[0].content // empty' > "$RUNNER_TEMP/storage-producao.rules"
+            norm() { sed -e 's/[[:space:]]*$//' -e '/^[[:space:]]*$/d' "$1"; }
+            norm "$RUNNER_TEMP/storage-producao.rules" > "$RUNNER_TEMP/sa.txt"; norm storage.rules > "$RUNNER_TEMP/sb.txt"
+            diff "$RUNNER_TEMP/sa.txt" "$RUNNER_TEMP/sb.txt" > "$RUNNER_TEMP/sdiff.txt" || true
+            echo "Storage — linhas só em PRODUÇÃO: $(grep -c '^< ' "$RUNNER_TEMP/sdiff.txt" || true) | novas do repositório: $(grep -c '^> ' "$RUNNER_TEMP/sdiff.txt" || true)"
+            echo "--- caminhos publicados hoje ---"; grep 'match /' "$RUNNER_TEMP/storage-producao.rules" | sed 's/^[[:space:]]*//' | cut -c1-160
+            echo "--- só em produção ---"; grep '^< ' "$RUNNER_TEMP/sdiff.txt" | cut -c1-200 | head -80 || true
+            if grep -q '^< ' "$RUNNER_TEMP/sdiff.txt" && ! grep -qi 'aceitar-regras-divergentes' functions/.deploy-target; then
+              echo "::error::As regras do Storage em produção têm linhas que o repositório não tem. Para publicar mesmo assim, inclua 'aceitar-regras-divergentes' em functions/.deploy-target."; exit 1
+            fi
+          else
+            echo "::warning::Não há regras do Storage publicadas para $BUCKET (ou sem permissão de leitura): $(printf '%s' "$REL" | jq -c '.error.message // .' | cut -c1-200)"
+          fi
+          # As regras usam firestore.get/exists (conta ativa, vínculo, Sênior): sem este papel TODO envio que depende delas é negado.
+          NUM="$(curl -sS -H "Authorization: Bearer $TOKEN" "https://cloudresourcemanager.googleapis.com/v1/projects/$PROJETO" | jq -r '.projectNumber // empty')"
+          if [ -n "$NUM" ]; then
+            AGENT="serviceAccount:service-$NUM@gcp-sa-firebasestorage.iam.gserviceaccount.com"
+            POLICY="$(curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{}' "https://cloudresourcemanager.googleapis.com/v1/projects/$PROJETO:getIamPolicy")"
+            if printf '%s' "$POLICY" | jq -e --arg a "$AGENT" '.bindings[]? | select(.role == "roles/firebaserules.firestoreServiceAgent") | .members | index($a)' >/dev/null 2>&1; then
+              echo "OK: o Storage pode consultar o Firestore nas regras."
+            elif printf '%s' "$POLICY" | jq -e '.bindings' >/dev/null 2>&1; then
+              echo "::error::Falta o papel roles/firebaserules.firestoreServiceAgent para $AGENT: sem ele as regras com firestore.get/exists negam os envios. Conceda o papel (Console do Firebase > Storage > Regras, ao publicar, ou IAM) antes de publicar."; exit 1
+            else
+              echo "::warning::Sem permissão para ler a política de IAM; confira manualmente o papel roles/firebaserules.firestoreServiceAgent do agente do Storage."
+            fi
           fi
       - name: Publicar
         run: node node_modules/firebase-tools/lib/bin/firebase.js deploy --only "$ONLY" --project "$PROJETO" --non-interactive

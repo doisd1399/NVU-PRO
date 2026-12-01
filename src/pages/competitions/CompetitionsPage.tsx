@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useArenaBack } from "../../lib/arenaNav";
 import { Award, CalendarDays, ChevronDown, Settings2, Swords, Ticket, Wallet, Warehouse } from "lucide-react";
 import type { DocumentSnapshot } from "firebase/firestore";
@@ -49,11 +49,22 @@ export default function CompetitionsPage() {
   const label = useSimulatorLabel();
   const uid = String(currentUser?.id || ""), role: "admin" | "driver" = activeRole === "admin" ? "admin" : "driver", organization = useOrganization();
   const data = useCompetitionsData(uid, organization);
-  // A tela aberta fica no endereço (?v=): voltar da sala, do perfil ou do Android devolve para a MESMA tela. Abas trocam sem empilhar; seções e histórico empilham.
-  const [params, setParams] = useSearchParams(), goBack = useArenaBack();
+  // A tela aberta fica no endereço (?v=): voltar da sala, do perfil ou do Android devolve para a MESMA tela.
+  // O Início é a base da Arena: o que se abre a partir dele EMPILHA (o voltar da interface e o do Android retornam ao Início, nunca ao
+  // painel do motorista); trocar de aba já fora do Início SUBSTITUI (o histórico não cresce); seções e histórico abertos de uma aba empilham.
+  const [params, setParams] = useSearchParams(), goBack = useArenaBack(), location = useLocation();
+  const TAB_VIEWS: View[] = ["calendario", "desafios", "perfil"];
   const VIEWS: View[] = ["inicio", "calendario", "desafios", "perfil", "historico", "garagem", "destaques", "transporte", "veiculo", "passe", "pagamento"];
   const asked = params.get("v") as View | null, view: View = asked && VIEWS.includes(asked) ? asked : "inicio";
-  const setView = (next: View) => setParams(next === "inicio" ? {} : { v: next }, { replace: !["historico", "garagem", "destaques", "transporte", "veiculo", "passe", "pagamento"].includes(next) });
+  const overHome = Boolean((location.state as { arenaHome?: boolean } | null)?.arenaHome);
+  const setView = (next: View) => {
+    if (next === view) return;
+    if (next === "inicio") { if (overHome) navigate(-1); else setParams({}, { replace: true }); return; }
+    const tab = TAB_VIEWS.includes(next);
+    if (view === "inicio") { setParams({ v: next }, { state: { arenaHome: true } }); return; }   // sai do Início: empilha sobre ele
+    if (tab && overHome) { setParams({ v: next }, { replace: true, state: { arenaHome: true } }); return; } // aba ↔ aba: troca no lugar
+    setParams({ v: next }, { state: { arenaHome: false } });                                           // mais fundo (seção, histórico): empilha
+  };
   const [sheet, setSheet] = useState<"" | "passes" | "settings">("");
   const online = useOnline(), now = useNow();
   const settings = data.settings, passes = passCounts(data.passes);

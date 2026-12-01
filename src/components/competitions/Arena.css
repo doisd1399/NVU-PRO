@@ -280,7 +280,7 @@ div.arena-vc-photo { cursor: default; }
   background: radial-gradient(120% 80% at 72% 18%, #16343f 0%, #0d2530 42%, #08171f 100%); /* reserva elegante, se nenhuma foto carregar */
 }
 .dark .arena-cine { --cine-bg: 16, 26, 32; --cine-ink: #fff; --cine-ink-soft: rgba(255, 255, 255, .8); --cine-accent: #62dcd0; }
-.arena-cine-media { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+.arena-cine-media { position: absolute; inset: 0; z-index: 0; overflow: hidden; contain: strict; } /* isola a área: a troca das fotos não repinta o resto da página */
 .arena-cine-layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 50%; opacity: 0; transform: scale(1); transform-origin: 50% 50%; will-change: transform, opacity; backface-visibility: hidden; user-select: none; pointer-events: none; }
 .arena-cine[data-fallback="1"] .arena-cine-layer { display: none; }
 .arena-cine[data-fallback="1"] .arena-cine-media { background: linear-gradient(115deg, rgba(98, 220, 208, .07) 0 1px, transparent 1px 100%) 0 0 / 44px 44px, radial-gradient(90% 60% at 80% 10%, rgba(98, 220, 208, .12), transparent 70%); }
@@ -306,8 +306,9 @@ div.arena-vc-photo { cursor: default; }
 
 /* Botão principal discreto: translúcido, borda fina, largura do conteúdo, seta à direita */
 .arena-btn[data-v="glass"] { width: auto; height: 44px; min-height: 44px; padding: 0 14px 0 18px; gap: 18px; border-radius: 12px; justify-content: space-between; font-size: 14.5px; font-weight: 600; letter-spacing: .005em; text-shadow: none;
-  color: #fff; background: rgba(var(--cine-petrol, 8, 23, 31), .36); border-color: rgba(255, 255, 255, .34); -webkit-backdrop-filter: blur(10px) saturate(125%); backdrop-filter: blur(10px) saturate(125%); transition: background-color .2s ease, border-color .2s ease; }
-.arena-btn[data-v="glass"]:hover { background: rgba(var(--cine-petrol, 8, 23, 31), .52); border-color: rgba(255, 255, 255, .52); }
+  color: #fff; background: rgba(var(--cine-petrol, 8, 23, 31), .46); border-color: rgba(255, 255, 255, .34); transition: background-color .2s ease, border-color .2s ease; }
+/* sem backdrop-filter: o desfoque sobre a foto em movimento era recalculado a cada quadro (custo alto no Android) */
+.arena-btn[data-v="glass"]:hover { background: rgba(var(--cine-petrol, 8, 23, 31), .6); border-color: rgba(255, 255, 255, .52); }
 .arena-btn[data-v="glass"] svg { width: 17px; height: 17px; }
 :root:not(.dark) .arena-btn[data-v="glass"] { color: var(--ar-text); background: rgba(255, 254, 250, .62); border-color: rgba(23, 23, 23, .2); }
 :root:not(.dark) .arena-btn[data-v="glass"]:hover { background: rgba(255, 254, 250, .86); border-color: rgba(23, 23, 23, .34); }

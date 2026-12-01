@@ -37,9 +37,10 @@ try {
   await check('Empresa estrangeira e escopo inválido são negados', async () => { await assertFails(upload(other,'company','company','other','foreign.png')); await assertFails(upload(driver,'vehicle','driver','driver','bad.png')); });
   await check('Formato não imagem e arquivo acima do limite são negados', async () => { await assertFails(upload(driver,'driver','driver','driver','text.txt',image,'text/plain')); await assertFails(upload(driver,'driver','driver','driver','big.png',new Uint8Array(2_000_001))); });
   await check('Arquivos publicados são imutáveis', async () => { await assertFails(upload(driver,'driver','driver','driver','own.png')); await assertFails(deleteObject(cover(driver,'driver','driver','driver','own.png'))); });
-  await check('Metadados pessoais confirmados são lidos por outros usuários', async () => {
+  await check('Metadados pessoais: o dono grava; o documento privado não é lido por outros (eles leem a cópia pública public_users)', async () => {
     await assertSucceeds(updateDoc(doc(driver.firestore(),'users','driver'),{profileCoverURL:'https://example.test/cover.png',profileCoverRevision:'r1'}));
-    const snapshot = await assertSucceeds(getDoc(doc(other.firestore(),'users','driver'))); assert.equal(snapshot.data().profileCoverRevision,'r1');
+    assert.equal((await assertSucceeds(getDoc(doc(driver.firestore(),'users','driver')))).data().profileCoverRevision,'r1');
+    await assertFails(getDoc(doc(other.firestore(),'users','driver')));
   });
   await check('Administrador da empresa não substitui capa pessoal alheia', () => assertFails(updateDoc(doc(owner.firestore(),'users','driver'),{profileCoverURL:'https://example.test/foreign.png'})));
   await check('Metadados da empresa seguem autorização administrativa existente', async () => {

@@ -88,8 +88,10 @@ const ready = p => p.waitForFunction(() => document.querySelector("[data-testid=
 /** Estado visível das duas camadas: opacidade, escala e quem está por cima. */
 const sample = p => p.evaluate(() => {
   const layers = [...document.querySelectorAll(".arena-cine-layer")].map(el => { const cs = getComputedStyle(el), m = cs.transform === "none" ? null : new DOMMatrixReadOnly(cs.transform); return { o: parseFloat(cs.opacity), s: m ? Math.hypot(m.a, m.b) : 1, z: Number(cs.zIndex) || 0, scene: el.dataset.scene || "" }; });
-  const hero = document.querySelector("[data-testid=arena-cinematic-hero]");
-  return { t: performance.now(), scene: hero.dataset.scene, layers, coverage: 1 - layers.reduce((acc, l) => acc * (1 - l.o), 1) };
+  const hero = document.querySelector("[data-testid=arena-cinematic-hero]"), h = hero.getBoundingClientRect();
+  // a camada visível (transformada) precisa cobrir toda a área: nenhum movimento pode mostrar a borda da foto
+  const edges = [...document.querySelectorAll(".arena-cine-layer")].filter(el => parseFloat(getComputedStyle(el).opacity) > .02).map(el => { const r = el.getBoundingClientRect(); return r.left <= h.left + .5 && r.top <= h.top + .5 && r.right >= h.right - .5 && r.bottom >= h.bottom - .5; });
+  return { t: performance.now(), scene: hero.dataset.scene, layers, coverage: 1 - layers.reduce((acc, l) => acc * (1 - l.o), 1), edgesCovered: edges.every(Boolean) };
 });
 const shot = async (p, name) => { if (shots) await p.screenshot({ path: path.join(shots, `${name}.png`) }); };
 const rectOf = (p, sel) => p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, b: r.bottom }; }, sel);
@@ -129,6 +131,7 @@ await test("ciclo: troca EXATA a cada 5 s, crossfade sem tela preta, aproximaç�
   const steady = samples.filter(s => s.t > switches[0].at + 650);
   const minCoverage = Math.min(...steady.map(s => s.coverage)); assert.ok(minCoverage >= .97, `cobertura mínima ${minCoverage.toFixed(3)}: nenhuma tela preta/fundo aparecendo entre as fotos`);
   const transitions = steady.filter(s => switches.slice(1).some(x => Math.abs(s.t - x.at) < 1000)); assert.ok(transitions.length >= 20, "amostras dentro das trocas");
+  assert.ok(samples.every(s => s.edgesCovered), "nenhum movimento (aproximação, deslocamento, subida) mostra a borda da foto");
   const scales = samples.flatMap(s => s.layers.filter(l => l.o > .02).map(l => l.s)); assert.ok(Math.min(...scales) >= .999 && Math.max(...scales) <= 1.0825, `escala entre ${Math.min(...scales).toFixed(3)} e ${Math.max(...scales).toFixed(3)} (sem zoom exagerado)`);
   // dentro de uma cena: começa em 1.0 e chega a ~1.075 por volta de 4 s
   const s1 = switches[1].at, inScene = samples.filter(s => s.t > s1 && s.t < s1 + 5000).map(s => ({ dt: s.t - s1, s: s.layers.reduce((a, l) => l.z > a.z ? l : a, { z: -1, s: 1 }).s }));
@@ -140,10 +143,34 @@ await test("ciclo: troca EXATA a cada 5 s, crossfade sem tela preta, aproximaç�
   assert.deepEqual(textAfter, textBefore, "título parado durante as trocas"); assert.deepEqual(btnAfter, btnBefore, "botão no mesmo lugar");
   assert.equal(await p.evaluate(() => document.querySelector(".arena-cine .arena-btn").dataset.marker), "same-node", "texto/botão não são recriados nas trocas");
   const btn = await p.evaluate(() => { const b = document.querySelector(".arena-cine .arena-btn"), cs = getComputedStyle(b), r = b.getBoundingClientRect(); return { h: r.height, w: r.width, bg: cs.backgroundColor }; });
-  assert.ok(btn.h >= 44 && btn.h <= 46, `botão com ${btn.h}px de altura`); assert.ok(btn.w < 260, `largura proporcional ao conteúdo (${btn.w}px)`); assert.match(btn.bg, /rgba\(8, 23, 31, 0\.3/, "fundo translúcido");
+  assert.ok(btn.h >= 44 && btn.h <= 46, `botão com ${btn.h}px de altura`); assert.ok(btn.w < 260, `largura proporcional ao conteúdo (${btn.w}px)`); assert.match(btn.bg, /^rgba\(8, 23, 31, 0\.[1-6]\d*\)$/, "fundo translúcido (sem blur)");
   // a próxima é carregada só quando chega a vez (não baixa o catálogo inteiro de uma vez)
   const requested = await p.evaluate(() => performance.getEntriesByType("resource").filter(e => /\/img\//.test(e.name)).length);
   assert.ok(requested <= switches.length + 1, `${requested} fotos baixadas para ${switches.length} cenas (só a próxima é pré-carregada)`);
+  await close(p);
+});
+
+await test("desempenho: só transform/opacity animados (compositor), próxima foto pronta ANTES da troca, sem blur sobre a foto; quadros medidos com CPU 4× mais lenta e carga na thread principal", async () => {
+  const p = await open({ init: `
+    window.__frames = []; let last = 0; const loop = t => { if (last) window.__frames.push(t - last); last = t; requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+    window.__srcSet = []; const desc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+    Object.defineProperty(HTMLImageElement.prototype, "src", { configurable: true, set(v) { if (this.classList && this.classList.contains("arena-cine-layer")) window.__srcSet.push({ at: performance.now(), scene: String(v).split("/").pop() }); desc.set.call(this, v); }, get() { return desc.get.call(this); } });
+    setInterval(() => { const end = performance.now() + 25; while (performance.now() < end) {} }, 100);` });
+  const cdp = await p.context_.newCDPSession(p); await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await ready(p); await p.waitForTimeout(11_500);
+  const r = await p.evaluate(() => {
+    const props = new Set(); document.getAnimations().forEach(a => a.effect.getKeyframes().forEach(k => Object.keys(k).forEach(key => { if (!["offset", "easing", "composite", "computedOffset"].includes(key)) props.add(key); })));
+    const f = window.__frames.slice(30).sort((a, b) => a - b), q = x => f[Math.min(f.length - 1, Math.floor(f.length * x))];
+    return { props: [...props], srcSet: window.__srcSet, switches: window.__switches, backdrop: getComputedStyle(document.querySelector(".arena-cine .arena-btn")).backdropFilter, p50: q(.5), p95: q(.95), long: f.filter(x => x > 50).length, n: f.length };
+  });
+  console.log(`   quadros (CPU 4×, 25 ms de trabalho a cada 100 ms): mediana ${r.p50.toFixed(1)} ms · p95 ${r.p95.toFixed(1)} ms · acima de 50 ms: ${r.long}/${r.n}`);
+  assert.deepEqual(r.props.sort(), ["opacity", "transform"], `só propriedades do compositor (veio: ${r.props.join(", ")})`);
+  assert.equal(r.backdrop, "none", "sem backdrop-filter sobre a foto em movimento");
+  // a foto da 2ª e da 3ª cena recebe o endereço (e é decodificada) bem antes de entrar (entrada aos 4,0 s da cena anterior)
+  for (const sw of r.switches.slice(1, 3)) {
+    const set = r.srcSet.find(x => sw.id && x.scene.startsWith(sw.id)); assert.ok(set, `endereço da cena ${sw.id} definido`);
+    assert.ok(sw.at - set.at >= 2500, `cena ${sw.id}: endereço definido ${Math.round(sw.at - set.at)} ms antes de assumir (mínimo 2500)`);
+  }
   await close(p);
 });
 
