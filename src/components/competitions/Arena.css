@@ -221,7 +221,7 @@
 .arena-gcard-body { display: grid; gap: 8px; padding: 12px 14px 14px; justify-items: start; } .arena-gcard-body strong { font-size: 16px; font-weight: 700; } .arena-gcard-body small { font-size: 12.5px; color: var(--ar-muted); }
 .arena-gcard-body .arena-btn { width: auto; }
 .arena-podium { list-style: none; margin: 0; padding: 0; display: grid; } .arena-podium > li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--ar-line); } .arena-podium b { font-size: 16px; font-weight: 800; } .arena-podium span { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .arena-podium em { font-style: normal; font-size: 12.5px; color: var(--ar-muted); font-weight: 600; }
-@media (min-width: 520px) { .arena-sections { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* seções da Arena: sempre em duas colunas (grade compacta) */
 
 /* título da página com o ícone do botão da Arena à esquerda */
 .arena-title[data-icon="1"] { grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; }
@@ -257,3 +257,81 @@ div.arena-vc-photo { cursor: default; }
 .arena-vc-line { display: flex; align-items: center; gap: 10px; min-height: 34px; }
 .arena-vc-name { display: flex; flex-direction: column; flex: 1; min-width: 0; } .arena-vc-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15.5px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; } .arena-vc-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--nvu-muted, #65758a); font-size: 12.5px; line-height: 1.3; }
 .arena-vc-tag { flex-shrink: 0; max-width: 36%; padding: 5px 10px; border-radius: 9px; background: var(--nvu-strip, #edf2f5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; line-height: 1.2; font-weight: 700; }
+
+/* Lista de quem convidar: cartões com foto, nome e (abaixo) a empresa — mesmo desenho da lista de motoristas do Encaminhar trabalho. */
+.arena-pk-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 4px 2px 0; } .arena-pk-head b { font-size: 17px; font-weight: 700; } .arena-pk-head small { font-size: 13px; color: var(--ar-muted); }
+.arena-pk { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-height: 420px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.arena-pk-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px; border-radius: 18px; border: 1px solid var(--ar-line); background: var(--ar-panel); }
+.arena-pk-id { display: grid; gap: 2px; min-width: 0; } .arena-pk-id strong { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .arena-pk-id small { font-size: 13.5px; color: var(--ar-muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.arena-pk-acts { display: grid; gap: 6px; justify-items: stretch; } .arena-pk-acts button { min-height: 36px; min-width: 88px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--ar-line); background: transparent; color: var(--ar-text); font-size: 13px; font-weight: 700; } .arena-pk-acts button[data-v="solid"] { background: var(--ar-action); color: var(--ar-action-ink); border-color: transparent; }
+@media (max-width: 380px) { .arena-pk-row { grid-template-columns: auto minmax(0, 1fr); } .arena-pk-acts { grid-column: 1 / -1; grid-auto-flow: column; } }
+.arena-sim-pill { display: inline-flex; align-items: center; min-height: 32px; max-width: 150px; padding: 5px 14px; border: 1px solid var(--ar-line); border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--ar-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arena-pk-row .arena-ava { width: 52px; height: 52px; border-radius: 50%; }
+
+
+/* ═════════════ Início da Arena: área cinematográfica de ponta a ponta (ArenaCinematicHero) ═════════════
+   A foto começa no topo da tela (atrás do cabeçalho e da barra de status, no celular), sem margens, bordas ou cartão.
+   Camadas: fundo de reserva → duas fotos (crossfade) → gradientes (o degradê para a cor da página fica por cima de tudo, sem faixa) → conteúdo parado. */
+.arena-cine {
+  --cine-h: clamp(420px, calc(60svh + var(--nvu-safe-top, 0px)), 720px);
+  --cine-bg: 245, 244, 240; --cine-ink: var(--ar-text); --cine-ink-soft: rgba(23, 23, 23, .7); --cine-accent: #0c727a;
+  --cine-petrol: 8, 23, 31;
+  position: relative; isolation: isolate; width: 100%; height: var(--cine-h); min-height: 380px; overflow: hidden; color: var(--cine-ink);
+  background: radial-gradient(120% 80% at 72% 18%, #16343f 0%, #0d2530 42%, #08171f 100%); /* reserva elegante, se nenhuma foto carregar */
+}
+.dark .arena-cine { --cine-bg: 16, 26, 32; --cine-ink: #fff; --cine-ink-soft: rgba(255, 255, 255, .8); --cine-accent: #62dcd0; }
+.arena-cine-media { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+.arena-cine-layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 50%; opacity: 0; transform: scale(1); transform-origin: 50% 50%; will-change: transform, opacity; backface-visibility: hidden; user-select: none; pointer-events: none; }
+.arena-cine[data-fallback="1"] .arena-cine-layer { display: none; }
+.arena-cine[data-fallback="1"] .arena-cine-media { background: linear-gradient(115deg, rgba(98, 220, 208, .07) 0 1px, transparent 1px 100%) 0 0 / 44px 44px, radial-gradient(90% 60% at 80% 10%, rgba(98, 220, 208, .12), transparent 70%); }
+.arena-cine-shade { position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(var(--cine-bg), 0) 40%, rgba(var(--cine-bg), .3) 54%, rgba(var(--cine-bg), .74) 70%, rgba(var(--cine-bg), .95) 84%, rgb(var(--cine-bg)) 93%, rgb(var(--cine-bg)) 100%),
+    radial-gradient(130% 85% at 50% 38%, rgba(var(--cine-petrol), 0) 58%, rgba(var(--cine-petrol), .26) 100%),
+    linear-gradient(180deg, rgba(var(--cine-petrol), .64) 0, rgba(var(--cine-petrol), .3) calc(var(--nvu-safe-top, 0px) + 64px), rgba(var(--cine-petrol), 0) calc(var(--nvu-safe-top, 0px) + 160px)); }
+:root:not(.dark) .arena-cine-shade { background:
+    linear-gradient(180deg, rgba(var(--cine-bg), 0) 38%, rgba(var(--cine-bg), .36) 52%, rgba(var(--cine-bg), .8) 66%, rgba(var(--cine-bg), .97) 80%, rgb(var(--cine-bg)) 90%, rgb(var(--cine-bg)) 100%),
+    radial-gradient(130% 85% at 50% 38%, rgba(var(--cine-petrol), 0) 58%, rgba(var(--cine-petrol), .22) 100%),
+    linear-gradient(180deg, rgba(var(--cine-petrol), .62) 0, rgba(var(--cine-petrol), .28) calc(var(--nvu-safe-top, 0px) + 64px), rgba(var(--cine-petrol), 0) calc(var(--nvu-safe-top, 0px) + 160px)); }
+.arena-cine-body { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 0 16px 18px; }
+.arena-cine-inner { display: grid; justify-items: start; gap: 5px; max-width: 528px; margin: 0 auto; } /* mesma coluna do conteúdo abaixo (560 px menos o respiro lateral) */
+.arena-cine-title { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 34px; line-height: 1.04; font-weight: 700; letter-spacing: -.022em; }
+.arena-cine-title svg { width: 24px; height: 24px; flex: none; opacity: .92; }
+.arena-cine-kicker { font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--cine-accent); }
+.arena-cine-headline { font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: -.012em; }
+.arena-cine-text { margin: 0; font-size: 14px; line-height: 1.45; color: var(--cine-ink-soft); }
+.arena-cine-note { font-style: normal; font-size: 13px; font-weight: 700; color: var(--cine-accent); }
+.dark .arena-cine-inner { text-shadow: 0 1px 16px rgba(0, 0, 0, .32); }
+.arena-cine .arena-btn { margin-top: 10px; }
+
+/* Botão principal discreto: translúcido, borda fina, largura do conteúdo, seta à direita */
+.arena-btn[data-v="glass"] { width: auto; height: 44px; min-height: 44px; padding: 0 14px 0 18px; gap: 18px; border-radius: 12px; justify-content: space-between; font-size: 14.5px; font-weight: 600; letter-spacing: .005em; text-shadow: none;
+  color: #fff; background: rgba(var(--cine-petrol, 8, 23, 31), .36); border-color: rgba(255, 255, 255, .34); -webkit-backdrop-filter: blur(10px) saturate(125%); backdrop-filter: blur(10px) saturate(125%); transition: background-color .2s ease, border-color .2s ease; }
+.arena-btn[data-v="glass"]:hover { background: rgba(var(--cine-petrol, 8, 23, 31), .52); border-color: rgba(255, 255, 255, .52); }
+.arena-btn[data-v="glass"] svg { width: 17px; height: 17px; }
+:root:not(.dark) .arena-btn[data-v="glass"] { color: var(--ar-text); background: rgba(255, 254, 250, .62); border-color: rgba(23, 23, 23, .2); }
+:root:not(.dark) .arena-btn[data-v="glass"]:hover { background: rgba(255, 254, 250, .86); border-color: rgba(23, 23, 23, .34); }
+
+/* Seções do início: grade compacta de duas colunas, ícones de traço fino sem caixa */
+.arena-home .arena-main { gap: 16px; padding-top: 2px; }
+.arena-home .arena-sec-head h2 { font-size: 16.5px; }
+.arena-home .arena-sections { gap: 8px; }
+.arena-home .arena-sectile { min-height: 0; gap: 1px; padding: 10px 12px; border-radius: 12px; }
+.arena-home .arena-sectile-ic { width: auto; height: auto; margin: 0 0 5px; line-height: 0; border-radius: 0; background: none; color: var(--ar-text); opacity: .86; }
+.arena-home .arena-sectile strong { font-size: 14px; line-height: 1.25; }
+.arena-home .arena-sectile small { font-size: 12px; line-height: 1.25; }
+.arena-home .arena-sectile i { top: 9px; right: 9px; min-width: 20px; height: 20px; font-size: 11.5px; }
+
+@media (min-width: 768px) { .arena-cine { --cine-h: clamp(360px, 54vh, 560px); } .arena-cine-body { padding-bottom: 22px; } }
+@media (max-width: 360px) { .arena-cine-title { font-size: 30px; } .arena-cine-headline { font-size: 18.5px; } }
+@media (prefers-reduced-motion: reduce) { .arena-cine-layer { will-change: auto; } }
+
+/* Cabeçalho do app sobre a foto (só no celular e só enquanto o início da Arena está aberto; a marca sai junto com a página). */
+html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { padding: 0 !important; overflow: visible !important; overflow-x: clip !important; }
+@media (max-width: 767px) {
+  html:is([data-nvu-arena-hero="photo"], [data-nvu-arena-hero="solid"]) body :is(.nvu-native-shell, .nvu-admin-shell-content) { padding-top: 0 !important; }
+  /* só ao rolar para baixo da foto o fundo do cabeçalho aparece suavemente; ao abrir a Arena ele já entra transparente (sem piscar) */
+  html[data-nvu-arena-hero="solid"] body :is(.nvu-native-header, .nvu-admin-header) { transition: background-color .25s ease, border-color .25s ease; }
+  html[data-nvu-arena-hero="photo"] body :is(.nvu-native-header, .nvu-admin-header) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  html[data-nvu-arena-hero="photo"] body :is(.nvu-native-header, .nvu-admin-header) :is(button, button svg, [data-nvu-layout-brand], [data-nvu-background-brand], .nvu-wordmark) { color: #fff !important; }
+}

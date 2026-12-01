@@ -622,7 +622,7 @@ export default function AdminLayout() {
         <main className="flex-1 min-w-0 lg:ml-64 flex flex-col min-h-[calc(100vh-3.5rem)] md:min-h-[calc(100vh-4rem)] max-w-full">
           <div
             className={cn(
-              "flex-1",
+              "nvu-route-content flex-1",
               isAssignmentRoute || (isAdminCompanyRoute && nativeAndroid)
                 ? "p-0"
                 : isSeniorPanelRoute

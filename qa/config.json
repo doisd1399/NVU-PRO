@@ -46,7 +46,8 @@
       "windows-voice",
       "competitions-policy",
       "competitions-core",
-      "competitions-ui"
+      "competitions-ui",
+      "arena-cinematic-ui"
     ],
     "web": [
       "harness",
@@ -137,6 +138,7 @@
       "competitions-policy",
       "competitions-core",
       "competitions-ui",
+      "arena-cinematic-ui",
       "competitions-rules-emulator",
       "arena-posters-rules",
       "competitions-emulator"
@@ -230,6 +232,7 @@
       "competitions-policy",
       "competitions-core",
       "competitions-ui",
+      "arena-cinematic-ui",
       "competitions-rules-emulator",
       "arena-posters-rules",
       "competitions-emulator"
@@ -1114,6 +1117,14 @@
       "kind": "browser-controlled",
       "args": [
         "scripts/test-competitions-ui.mjs"
+      ],
+      "timeoutMs": 240000
+    },
+    "arena-cinematic-ui": {
+      "label": "Arena NVU: área cinematográfica do início (troca a cada 5 s, crossfade sem tela preta, pausa em segundo plano, movimento reduzido, falhas de imagem, cabeçalho sobre a foto, temas e resoluções) em tempo real",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-arena-cinematic-ui.mjs"
       ],
       "timeoutMs": 240000
     },

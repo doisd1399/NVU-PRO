@@ -1,4 +1,4 @@
-# Arena NVU — competições (Android 1.0.641 · Web 2.3.298 · Windows 0.2.34 sem novo pacote)
+# Arena NVU — competições (Android 1.0.643 · Web 2.3.300 · Windows 0.2.34 sem novo pacote)
 
 Módulo de desafios e eventos oficiais. Segue a arquitetura existente: **toda escrita passa por callables** (como Parcerias e Recompensas), o app só lê o Firestore (regras só de leitura), avisos usam `notifications`, o dinheiro usa a carteira/Pix já existentes (`rewardPayees`).
 
@@ -29,12 +29,22 @@ A área passou a se chamar **Arena NVU** (a rota continua `/competicoes`; links 
 - `competition_progress/{id}.members.{uid}.trips` guarda as viagens contadas (até 60, sem valores em dinheiro). **Tempo de execução**: o NVU grava o horário de **conclusão** da viagem, não o de saída; por isso o tempo mostrado é o **intervalo desde a viagem anterior** (ou desde o início da prova, na primeira). É uma estimativa e a tela diz isso. Para o tempo real de cada viagem seria preciso gravar também o horário de saída no registro da viagem (mudança no Android/Windows e no servidor; não feita aqui).
 - **Evento é público**: qualquer pessoa autenticada acompanha classificação e viagens do evento (`competition_progress` com `kind: "event"` é legível). **Desafio**: só participantes e a organização.
 
+## Início cinematográfico (ArenaCinematicHero)
+- `src/components/competitions/ArenaCinematicHero.tsx` + `arenaCinematicEngine.ts` + `arenaCinematicCatalog.ts`. Fotos locais da identidade NVU em `src/assets/arena/cinematic/*.webp` (11 fotos, ~850 KB, empacotadas no app: funcionam offline; nenhuma API, vídeo, GIF ou biblioteca de animação).
+- **Ciclo de 5 s por cena** (Web Animations API, só `transform`/`transform-origin`/`opacity`): 0–0,5 s entrada em escala 1.0; 0,5–4,0 s aproximação até ~1.075; 4,0–5,0 s saída em fade enquanto a próxima entra por baixo (duas camadas, crossfade real, sem tela preta); a cada 5 s a próxima assume. Movimentos alternados: central, esquerda, direita, deslocamento horizontal e leve subida. Cada foto tem posição focal para tela em pé e larga (`object-fit: cover`, nunca estica).
+- Só a **próxima** foto é pré-carregada (aos 1 s da cena). Pausa com o app em segundo plano e quando a área sai da tela; libera temporizadores e animações ao sair; `prefers-reduced-motion` = foto parada. Foto que falha é pulada; sem fotos fica um fundo de reserva.
+- **Edge-to-edge no celular:** enquanto o início da Arena está aberto, o `<html>` recebe `data-nvu-arena-hero` (`photo`/`solid`/`inline`): o cabeçalho do app (menu, NVU, avisos, avatar) fica transparente sobre a foto, inclusive atrás da barra de status (ícones claros via `NvuStatusBarController`), e volta a ser sólido ao rolar para baixo da foto. Em telas ≥ 768 px o cabeçalho segue sólido e a foto ocupa a largura do conteúdo. Ao sair a marca é removida.
+- Texto e botão ficam parados (só o fundo anima). Sem competição: "Arena NVU / Nenhuma largada marcada / Veja o calendário ou chame um rival. / Ver calendário →"; com competição, os dados reais da próxima largada. Botão translúcido de 44 px. Seções em grade compacta de duas colunas (~76 px, ícones de traço fino sem caixa).
+- Teste: `node scripts/test-arena-cinematic-ui.mjs` (tempo real, Chromium; passo `arena-cinematic-ui` da QA).
+
 ## Como se vence: Mais viagens, Corrida e Faturamento (+ teto de valor)
 Tudo no Modo PRO (sem distância: o PRO de alguns simuladores nem lê km). O formato é escolhido ao criar o desafio (e pelo Painel Sênior nos eventos) e só muda por proposta aceita por todos.
-- **Mais viagens** (padrão): vence quem tiver mais viagens válidas no período. Meta de 1 a 500.
+- **Mais viagens** (padrão): vence quem tiver mais viagens válidas no período. **Sem campo de meta** (desafios antigos que guardaram uma meta continuam mostrando "x/meta").
 - **Corrida**: vence quem **chegar primeiro** a N viagens (1 a 50). A chegada é a hora da N-ésima viagem (na dupla, soma os dois). A sala mostra "x/N" e **🏁 Chegou** com a hora; quem ainda não chegou fica ordenado por viagens e por quem completou a última antes.
 - **Faturamento**: vence quem **faturar mais** (soma do valor lido de cada viagem válida). Sem meta de viagens. A sala mostra **o total de cada participante dentro da disputa** — o valor de cada viagem **não** é exibido. Viagem sem valor lido não conta.
-- **Bloquear viagens acima de X** (opcional, qualquer formato): viagem com valor maior que o teto não conta para ninguém (evita leitura errada de OCR decidir a disputa). O valor é na moeda do simulador (R$, € ou US$).
+- **Bloquear viagens acima de X** (opcional, qualquer formato): aparece como botão "Limitar valor por viagem"; ao tocar vira o campo, que coloca pontos e vírgula sozinho (25000 → 25.000,00). Viagem com valor maior que o teto não conta para ninguém (evita leitura errada de OCR decidir a disputa). O valor é na moeda do simulador (R$, € ou US$).
+- **Simulador** aparece como botão à direita do título "Sua proposta" (mesmo desenho da Central de Gestão); descrição do Modo PRO reduzida a duas linhas.
+- **Lista para convidar**: ao criar o desafio aparece a lista de motoristas (foto, nome e a empresa abaixo) — ou de empresas, no confronto de empresas — do mesmo simulador, em ordem alfabética, com busca por nome (a busca também acha quem não está na lista, que é limitada a 200 motoristas / 60 empresas).
 - **Hora da viagem**: vale o horário de **captura no aparelho** (viagem enviada depois, sem internet, conta pelo momento em que foi feita), só até 2 h antes do registro e nunca depois dele; fora disso vale o horário do servidor.
 - Competições antigas (sem modo) continuam como "Mais viagens", sem teto.
 

@@ -38,6 +38,8 @@ export default function NvuStatusBarController() {
   // True while the banner photo reaches the status bar. Until the banner is measured it is assumed to (white icons), so
   // a photo that mounts late is never shown with dark icons; only a banner measured BELOW the app bar flips it.
   const [heroUnderStatusBar, setHeroUnderStatusBar] = useState(true);
+  // Arena NVU: a área cinematográfica marca o <html> com data-nvu-arena-hero="photo" enquanto a foto está atrás da barra de status.
+  const [arenaPhoto, setArenaPhoto] = useState(false);
   const appliedStatus = useRef<SystemBarsStyle | null>(null);
   const appliedNavigation = useRef<SystemBarsStyle | null>(null);
 
@@ -96,13 +98,23 @@ export default function NvuStatusBarController() {
   }, [nativeAndroid, isProfileBannerRoute, landscapeWorkspace, normalizedPathname]);
 
   useLayoutEffect(() => {
+    if (!nativeAndroid || typeof MutationObserver === "undefined") return;
+    const root = document.documentElement;
+    const read = () => setArenaPhoto(root.dataset.nvuArenaHero === "photo");
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-nvu-arena-hero"] });
+    return () => observer.disconnect();
+  }, [nativeAndroid]);
+
+  useLayoutEffect(() => {
     if (!nativeAndroid) return;
 
     // While the banner PHOTO is under the status bar the background is image-based, so white icons are required.
     // When the banner starts below the app bar (the page surface is behind the status bar) or once it has scrolled
     // away, the header owns a light/dark surface and the icons follow the persisted NVU theme: dark icons on light. This branch
     // is route-scoped; Print, Select Profile and every other route are unchanged.
-    const statusBarStyle = isProfileBannerRoute && !profileChromeSettled && heroUnderStatusBar && !landscapeWorkspace
+    const statusBarStyle = (isProfileBannerRoute && !profileChromeSettled && heroUnderStatusBar && !landscapeWorkspace) || (arenaPhoto && !landscapeWorkspace)
       ? SystemBarsStyle.Dark
       : theme === "dark"
         ? SystemBarsStyle.Dark
@@ -120,7 +132,7 @@ export default function NvuStatusBarController() {
       void SystemBars.setStyle({ style: navigationStyle, bar: SystemBarType.NavigationBar })
         .catch(() => { if (appliedNavigation.current === navigationStyle) appliedNavigation.current = null; });
     }
-  }, [heroUnderStatusBar, isProfileBannerRoute, landscapeWorkspace, location.key, nativeAndroid, normalizedPathname, profileChromeSettled, theme]);
+  }, [arenaPhoto, heroUnderStatusBar, isProfileBannerRoute, landscapeWorkspace, location.key, nativeAndroid, normalizedPathname, profileChromeSettled, theme]);
 
   return null;
 }

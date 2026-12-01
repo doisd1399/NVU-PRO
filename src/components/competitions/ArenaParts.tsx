@@ -85,9 +85,10 @@ const NAV: { id: ArenaTab; label: string; icon: React.ReactNode }[] = [
 export function ArenaNav({ value, onChange }: { value: ArenaTab; onChange: (tab: ArenaTab) => void }) {
   return <nav className="arena-nav" aria-label="Arena NVU">{NAV.map(item => <button type="button" key={item.id} data-on={value === item.id ? "1" : "0"} aria-current={value === item.id ? "page" : undefined} onClick={() => onChange(item.id)}><span>{item.icon}</span>{item.label}</button>)}</nav>;
 }
-export function ArenaShell({ title, subtitle, icon, onBack, backLabel = ARENA_NAME, right, nav, children }: { title?: string; subtitle?: string; /** ícone do botão da Arena, ao lado do título */ icon?: React.ReactNode; onBack?: () => void; backLabel?: string; right?: React.ReactNode; nav?: { value: ArenaTab; onChange: (tab: ArenaTab) => void }; children: React.ReactNode }) {
+export function ArenaShell({ title, subtitle, icon, onBack, backLabel = ARENA_NAME, right, nav, hero, className, children }: { title?: string; subtitle?: string; /** ícone do botão da Arena, ao lado do título */ icon?: React.ReactNode; onBack?: () => void; backLabel?: string; right?: React.ReactNode; nav?: { value: ArenaTab; onChange: (tab: ArenaTab) => void }; /** área de ponta a ponta antes do conteúdo (ex.: ArenaCinematicHero) */ hero?: React.ReactNode; className?: string; children: React.ReactNode }) {
   useArenaTheme();
-  return <div className="arena">
+  return <div className={className ? `arena ${className}` : "arena"}>
+    {hero}
     {onBack ? <div className="arena-top"><button type="button" className="arena-back" aria-label="Voltar" onClick={onBack}><ArrowLeft size={19} aria-hidden="true" /></button><span className="arena-top-label">{backLabel}</span>{right ? <span className="arena-top-right">{right}</span> : null}</div>
       : right ? <div className="arena-brand">{right}</div> : null}
     <div className="arena-main">
@@ -101,7 +102,7 @@ export function ArenaShell({ title, subtitle, icon, onBack, backLabel = ARENA_NA
 /* ───────────── blocos ───────────── */
 export const Section = ({ title, aside, children }: { title: React.ReactNode; aside?: React.ReactNode; children: React.ReactNode }) => <section className="arena-sec"><div className="arena-sec-head"><h2>{title}</h2>{aside}</div>{children}</section>;
 
-export function ArenaButton({ children, variant = "solid", icon = "arrow", size, onClick, disabled, href, ariaLabel }: { children: React.ReactNode; variant?: "solid" | "outline" | "quiet"; icon?: "arrow" | "plus" | "check" | "none"; size?: "sm"; onClick?: () => void; disabled?: boolean; href?: string; ariaLabel?: string }) {
+export function ArenaButton({ children, variant = "solid", icon = "arrow", size, onClick, disabled, href, ariaLabel }: { children: React.ReactNode; variant?: "solid" | "outline" | "quiet" | "glass"; icon?: "arrow" | "plus" | "check" | "none"; size?: "sm"; onClick?: () => void; disabled?: boolean; href?: string; ariaLabel?: string }) {
   const glyph = icon === "arrow" ? <ArrowRight size={18} aria-hidden="true" /> : icon === "plus" ? <Plus size={18} aria-hidden="true" /> : icon === "check" ? <Check size={18} aria-hidden="true" /> : null;
   return href ? <a className="arena-btn" data-v={variant} data-s={size} href={href} target="_blank" rel="noopener noreferrer">{children}{glyph}</a>
     : <button type="button" className="arena-btn" data-v={variant} data-s={size} disabled={disabled} aria-label={ariaLabel} onClick={onClick}>{children}{glyph}</button>;

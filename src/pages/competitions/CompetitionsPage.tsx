@@ -6,13 +6,14 @@ import type { DocumentSnapshot } from "firebase/firestore";
 import { useOperationalStore, useSessionStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
 import { competitionService, type CompetitiveProfile, type HistoryFilters } from "../../services/competitionService";
-import { MODALITY_LABEL, OUTCOME_LABEL, competitionErrorMessage, competitionPath, passCounts, sponsorLink, type Competition, type Modality, type Outcome } from "../../lib/competitions";
+import { MODALITY_LABEL, OUTCOME_LABEL, competitionErrorMessage, formatMoneyCents, competitionPath, passCounts, sponsorLink, type Competition, type Modality, type Outcome } from "../../lib/competitions";
 import { OfflineBanner, useOnline, useSimulatorLabel } from "../../components/competitions/CompetitionParts";
 import {
   ARENA_NAME, ArenaButton, ArenaShell, CalendarItem, ChallengeCard, Chips, Cover, Empty, MonthGroups, Note, RadarSearch, Section, SectionTiles, State, Tile, Tiles, clockOf, hourText, sceneFor, timeSpan, useNow, whenText,
   type ArenaTab,
 } from "../../components/competitions/ArenaParts";
 import { ProfileScreen } from "../../components/competitions/ProfileScreen";
+import { ArenaCinematicHero } from "../../components/competitions/ArenaCinematicHero";
 import { BuyPassesSheet, SettingsSheet } from "../../components/competitions/CompetitionSheets";
 import { CompetitionPrizesSection } from "../../components/competitions/CompetitionPrizesSection";
 import { DestaquesView, GaragemView, PagamentoView, PasseView, SECTION_TITLE, TransporteView, VeiculoView, relevantCompetitions, type SectionView } from "./ArenaSections";
@@ -29,8 +30,9 @@ const PERIODS = [["", "Todo o período"], ["30", "Últimos 30 dias"], ["90", "Ú
 
 /** Situação do evento em uma frase curta, como no calendário: "inscrições abertas", "vagas completas", "em andamento"… */
 function eventState(c: Competition, joined: boolean): string {
-  const full = Boolean(c.event && c.participantIds.length >= c.event.capacity);
-  if (c.status === "invited") return joined ? "você está dentro" : full ? "vagas completas" : "inscrições abertas";
+  const full = Boolean(c.event && c.participantIds.length >= c.event.capacity), left = c.event ? c.event.capacity - c.participantIds.length : 0;
+  const prize = c.event?.mode === "sponsored" && c.event.prize ? ` · prêmio ${formatMoneyCents(c.event.prize.totalCents)}` : "";
+  if (c.status === "invited") return `${joined ? "você está dentro" : full ? "vagas completas" : `${left} ${left === 1 ? "vaga" : "vagas"}`}${prize}`;
   if (c.status === "confirmed") return "confirmado";
   if (c.status === "live") return "em andamento";
   if (c.status === "preliminary" || c.status === "review") return "resultado em conferência";
@@ -137,7 +139,7 @@ export default function CompetitionsPage() {
   }
 
   // ───────────────────────── Perfil ─────────────────────────
-  if (view === "perfil") return <><ProfileScreen kind="driver" id={uid} nav={nav} onHistory={() => setView("historico")} extra={<>{passBar}{orgBar}</>} />{sheets}</>;
+  if (view === "perfil") return <><ProfileScreen kind="driver" id={uid} nav={nav} onHistory={() => setView("historico")} onGarage={() => setView("garagem")} extra={<>{orgBar}</>} />{sheets}</>;
 
   // ───────────────────────── Histórico ─────────────────────────
   if (view === "historico") return <ArenaShell title="Suas competições" subtitle="Resultados, prêmios e a ficha de cada disputa." onBack={() => goBack(() => setView("perfil"))} backLabel="Histórico" nav={nav}>
@@ -180,6 +182,7 @@ export default function CompetitionsPage() {
   if (view === "desafios") return <ArenaShell title="Desafios" subtitle="Chame um rival, marque a hora e prove na estrada." nav={nav}>
     {banners}
     <Chips<ChallengeFilter> label="Situação" value={activeChallengeFilter} onChange={setChallengeFilter} items={[{ id: "convites", label: "Convites", count: needsMe.length }, { id: "ativos", label: "Ativos", count: live.filter(c => c.kind === "challenge").length + conference.length }, { id: "agendados", label: "Agendados", count: waiting.length }]} />
+    {passBar}
     <ArenaButton variant="solid" icon="plus" onClick={() => navigate(`/${role}/competicoes/novo`)}>Criar desafio</ArenaButton>
     {challengeRows.length ? challengeRows.map(c => <ChallengeCard key={c.id} c={c} uid={uid} now={now} onOpen={() => open(c)} />)
       : <Empty title={data.ready ? "Nada por aqui" : "Preparando a Arena…"}>{data.ready ? (activeChallengeFilter === "convites" ? "Nenhum convite esperando resposta." : activeChallengeFilter === "agendados" ? "Nenhum desafio marcado." : "Você não tem desafios em andamento. Crie um ou procure um rival abaixo.") : ""}</Empty>}
@@ -195,28 +198,37 @@ export default function CompetitionsPage() {
   const presenceLine = !target ? "" : target.status === "live" ? `Em andamento · ${clock?.text.toLowerCase()}` : target.status === "confirmed" ? (mine && mine.presenceVersion === target.version && mine.vehicle ? `Presença confirmada com ${mine.vehicle.name}` : "Confirme sua presença e o veículo antes do início") : mine?.response === "pending" ? "Sua resposta é esperada" : mine ? "Aguardando os demais aceites" : "Inscrições abertas";
   const targetButton = !target ? "" : target.status === "live" ? "Acompanhar" : mine?.response === "pending" ? "Responder convite" : target.kind === "event" ? (mine ? "Ver inscrição" : "Ver prova") : "Abrir sala";
   const sectionItems = [
-    { id: "eventos", label: "Eventos", hint: "Calendário oficial", icon: <CalendarDays size={22} aria-hidden="true" />, onClick: () => setView("calendario") },
-    { id: "desafios", label: "Desafios", hint: "Chame um rival", icon: <Swords size={22} aria-hidden="true" />, onClick: () => setView("desafios"), badge: needsMe.length },
-    { id: "garagem", label: "Garagem", hint: "Seus veículos e fotos", icon: <Warehouse size={22} aria-hidden="true" />, onClick: () => setView("garagem") },
-    { id: "destaques", label: "Destaques", hint: "Na pista e pódios", icon: <Award size={22} aria-hidden="true" />, onClick: () => setView("destaques") },
-    { id: "transporte", label: "Transporte", hint: "Carga e reboque", icon: <Truck size={22} aria-hidden="true" />, onClick: () => setView("transporte") },
-    { id: "veiculo", label: "Veículo", hint: "Regra e registro", icon: <CarFront size={22} aria-hidden="true" />, onClick: () => setView("veiculo") },
-    { id: "passe", label: "Passe", hint: `${passes.available} ${passes.available === 1 ? "disponível" : "disponíveis"}`, icon: <Ticket size={22} aria-hidden="true" />, onClick: () => setView("passe") },
-    { id: "pagamento", label: "Pagamento", hint: "Prêmios e saque", icon: <Wallet size={22} aria-hidden="true" />, onClick: () => setView("pagamento") },
+    { id: "eventos", label: "Eventos", hint: "Calendário oficial", icon: <CalendarDays size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("calendario") },
+    { id: "desafios", label: "Desafios", hint: "Chame um rival", icon: <Swords size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("desafios"), badge: needsMe.length },
+    { id: "garagem", label: "Garagem", hint: "Favoritos e fotos", icon: <Warehouse size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("garagem") },
+    { id: "destaques", label: "Destaques", hint: "Na pista e pódios", icon: <Award size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("destaques") },
+    { id: "transporte", label: "Transporte", hint: "Carga e reboque", icon: <Truck size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("transporte") },
+    { id: "veiculo", label: "Veículo", hint: "Regra e registro", icon: <CarFront size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("veiculo") },
+    { id: "passe", label: "Passe", hint: `${passes.available} ${passes.available === 1 ? "disponível" : "disponíveis"}`, icon: <Ticket size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("passe") },
+    { id: "pagamento", label: "Pagamento", hint: "Prêmios e saque", icon: <Wallet size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("pagamento") },
   ];
-  return <ArenaShell title={ARENA_NAME} icon={<Swords aria-hidden="true" />} subtitle="Confira sua próxima largada." nav={nav}>
+  // Área cinematográfica: só o fundo se move; o texto e o botão ficam parados (dados reais da próxima largada ou o estado vazio).
+  const hero = <ArenaCinematicHero>
+    <div className="arena-cine-inner">
+      <h1 className="arena-cine-title"><Swords aria-hidden="true" strokeWidth={1.6} />{ARENA_NAME}</h1>
+      {target ? <>
+        <span className="arena-cine-kicker">{target.kind === "event" ? "Evento oficial" : MODALITY_LABEL[target.modality]}{clock && clock.tone !== "idle" && target.status !== "live" ? ` · ${clock.text}` : ""}</span>
+        <strong className="arena-cine-headline">{target.title}</strong>
+        <p className="arena-cine-text">{whenText(target.terms.startsAtMs)} · {label(target.terms.simulatorId) || "Simulador não informado"}</p>
+        {presenceLine ? <em className="arena-cine-note">{presenceLine}</em> : null}
+        <ArenaButton variant="glass" onClick={() => open(target)}>{targetButton}</ArenaButton>
+      </> : <>
+        <strong className="arena-cine-headline">Nenhuma largada marcada</strong>
+        <p className="arena-cine-text">Veja o calendário ou chame um rival.</p>
+        <ArenaButton variant="glass" onClick={() => setView("calendario")}>Ver calendário</ArenaButton>
+      </>}
+    </div>
+  </ArenaCinematicHero>;
+  return <ArenaShell className="arena-home" hero={hero} nav={nav}>
     {banners}
-    {target ? <div className="arena-next">
-      <Cover src={sceneFor(target)} ratio="16-10" tag={clock ? (clock.tone === "idle" ? undefined : clock.text) : undefined} />
-      <div className="arena-next-body"><State>{target.kind === "event" ? "Evento oficial" : MODALITY_LABEL[target.modality]}</State><strong>{target.title}</strong>
-        <span>{whenText(target.terms.startsAtMs)} · {label(target.terms.simulatorId) || "Simulador não informado"}</span>{presenceLine ? <em>{presenceLine}</em> : null}</div>
-      <ArenaButton variant="solid" onClick={() => open(target)}>{targetButton}</ArenaButton>
-    </div> : <div className="arena-next"><Cover src={sceneFor("arena")} ratio="16-10" /><div className="arena-next-body"><strong>Nenhuma largada marcada</strong><span>Veja o calendário ou chame um rival.</span></div>
-      <ArenaButton variant="solid" onClick={() => setView("calendario")}>Ver calendário</ArenaButton></div>}
     <Section title="Seções"><SectionTiles items={sectionItems} /></Section>
     <Section title="Suas competições"><Tiles><Tile value={live.length} label="Em andamento" /><Tile value={stats ? stats.completed : statsReady ? 0 : "–"} label="Concluídas" /></Tiles></Section>
     {needsMe.length ? <Section title="Aguardando sua resposta" aside={<span>{needsMe.length}</span>}>{needsMe.map(c => <ChallengeCard key={c.id} c={c} uid={uid} now={now} onOpen={() => open(c)} />)}</Section> : null}
-    {passBar}
     {orgBar}
     <ArenaButton variant="outline" icon="plus" onClick={() => navigate(`/${role}/competicoes/novo`)}>Criar desafio</ArenaButton>
     {sheets}
