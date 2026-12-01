@@ -72,8 +72,17 @@ export const foldName = (value: unknown): string => String(value ?? "").normaliz
 
 // ───────────────────────── Condições (versão dos termos) ─────────────────────────
 export type TrailerRule = "any" | "required" | "none";
+/**
+ * Como se vence. `trips` = mais viagens no período; `race` = quem chegar primeiro às N viagens (a ordem de chegada define as posições);
+ * `revenue` = maior faturamento (soma do valor lido de cada viagem do Modo PRO) no período.
+ */
+export type ScoringMode = "trips" | "race" | "revenue";
+export const SCORING_MODES: readonly ScoringMode[] = ["trips", "race", "revenue"];
+export const RACE_MAX_GOAL = 50, VALUE_CAP_MIN_CENTS = 100, VALUE_CAP_MAX_CENTS = 1_000_000_000;
 export type Terms = {
   simulatorId: string; tripGoal: number; startsAtMs: number; endsAtMs: number;
+  /** Como se vence (padrão `trips`, o de antes). */ mode: ScoringMode;
+  /** Teto de valor por viagem: viagem acima dele NÃO conta (em centavos da moeda do jogo); null = sem teto. */ valueCapCents: number | null;
   transport: { cargoType: string; notes: string; trailerRule: TrailerRule };
   /** any = qualquer veículo da frota; models = só os modelos listados (comparados pelo nome do veículo, sem acento nem caixa). */
   vehicles: { mode: "any" | "models"; models: string[] };
@@ -85,8 +94,20 @@ export function normalizeTerms(input: unknown, nowMs: number, base?: Terms): Ter
   const pick = <T,>(value: T | undefined, fallback: T | undefined): T | undefined => value !== undefined ? value : fallback;
   const simulatorId = text(pick(raw.simulatorId, base?.simulatorId), 120);
   if (!simulatorId) fail("invalid-argument", "Escolha o simulador da competição.");
-  const goal = num(pick(raw.tripGoal, base?.tripGoal));
-  if (!Number.isInteger(goal) || goal < 1 || goal > LIMITS.maxTripGoal) fail("invalid-argument", `A meta de viagens deve ficar entre 1 e ${LIMITS.maxTripGoal}.`);
+  const scoringText = text(pick(raw.mode, base?.mode), 12) || "trips";
+  if (!(SCORING_MODES as readonly string[]).includes(scoringText)) fail("invalid-argument", "Escolha como se vence: mais viagens, corrida ou faturamento.");
+  const scoring = scoringText as ScoringMode;
+  // Faturamento não tem meta de viagens; a corrida é curta (a ordem de chegada das N primeiras viagens é guardada por participante).
+  const maxGoal = scoring === "race" ? RACE_MAX_GOAL : LIMITS.maxTripGoal;
+  const goal = scoring === "revenue" ? 0 : num(pick(raw.tripGoal, base?.tripGoal));
+  if (scoring !== "revenue" && (!Number.isInteger(goal) || goal < 1 || goal > maxGoal)) fail("invalid-argument", scoring === "race" ? `A corrida precisa de 1 a ${RACE_MAX_GOAL} viagens para vencer.` : `A meta de viagens deve ficar entre 1 e ${LIMITS.maxTripGoal}.`);
+  const capRaw = pick(raw.valueCapCents, base?.valueCapCents === null ? undefined : base?.valueCapCents);
+  let valueCapCents: number | null = null;
+  if (capRaw !== undefined && capRaw !== null && capRaw !== "" && Number(capRaw) !== 0) {
+    const cap = Number(capRaw);
+    if (!Number.isInteger(cap) || cap < VALUE_CAP_MIN_CENTS || cap > VALUE_CAP_MAX_CENTS) fail("invalid-argument", "O valor máximo por viagem precisa ser um valor válido (ou deixe em branco para não limitar).");
+    valueCapCents = cap;
+  }
   const startsAtMs = num(pick(raw.startsAtMs, base?.startsAtMs)), endsAtMs = num(pick(raw.endsAtMs, base?.endsAtMs));
   if (!Number.isFinite(startsAtMs) || !Number.isFinite(endsAtMs)) fail("invalid-argument", "Informe o início e o fim da competição.");
   if (startsAtMs < nowMs + LIMITS.minLeadMs) fail("invalid-argument", "O início precisa ser pelo menos 10 minutos depois de agora.");
@@ -102,18 +123,18 @@ export function normalizeTerms(input: unknown, nowMs: number, base?: Terms): Ter
   const models = [...new Set((Array.isArray(v.models) ? v.models : base?.vehicles.models || []).map((x: unknown) => text(x, 60)).filter(Boolean))];
   if (mode === "models" && (!models.length || models.length > LIMITS.maxVehicleModels)) fail("invalid-argument", `Informe de 1 a ${LIMITS.maxVehicleModels} modelos de veículo permitidos.`);
   return {
-    simulatorId, tripGoal: goal, startsAtMs, endsAtMs,
+    simulatorId, tripGoal: goal, startsAtMs, endsAtMs, mode: scoring, valueCapCents,
     transport: { cargoType: text(pick(t.cargoType, base?.transport.cargoType), 80), notes: text(pick(t.notes, base?.transport.notes), 200), trailerRule: rule },
     vehicles: { mode, models: mode === "models" ? models : [] },
   };
 }
 /** Impressão digital dos termos: duas versões com a mesma impressão são a mesma versão. */
-export const termsFingerprint = (terms: Terms): string => digest([terms.simulatorId, terms.tripGoal, terms.startsAtMs, terms.endsAtMs, terms.transport, terms.vehicles.mode, [...terms.vehicles.models].map(foldName).sort()]);
+export const termsFingerprint = (terms: Terms): string => digest([terms.simulatorId, terms.tripGoal, terms.startsAtMs, terms.endsAtMs, terms.transport, terms.vehicles.mode, [...terms.vehicles.models].map(foldName).sort(), ...((terms.mode ?? "trips") !== "trips" || terms.valueCapCents ? [terms.mode ?? "trips", terms.valueCapCents ?? null] : [])]);
 /** O que mudou entre duas versões: horário, participantes e/ou condições (qualquer uma exige novo aceite de todos). */
 export function changedAspects(a: Terms, b: Terms): string[] {
   const out: string[] = [];
   if (a.startsAtMs !== b.startsAtMs || a.endsAtMs !== b.endsAtMs) out.push("horário");
-  if (a.simulatorId !== b.simulatorId || a.tripGoal !== b.tripGoal || digest(a.transport) !== digest(b.transport) || digest([a.vehicles.mode, [...a.vehicles.models].map(foldName).sort()]) !== digest([b.vehicles.mode, [...b.vehicles.models].map(foldName).sort()])) out.push("condições");
+  if (a.simulatorId !== b.simulatorId || a.tripGoal !== b.tripGoal || (a.mode ?? "trips") !== (b.mode ?? "trips") || (a.valueCapCents ?? null) !== (b.valueCapCents ?? null) || digest(a.transport) !== digest(b.transport) || digest([a.vehicles.mode, [...a.vehicles.models].map(foldName).sort()]) !== digest([b.vehicles.mode, [...b.vehicles.models].map(foldName).sort()])) out.push("condições");
   return out;
 }
 
@@ -242,6 +263,7 @@ export type TripFacts = {
   simulatorId: string; vehicleId: string; hasTrailer: boolean; validated: boolean; awaiting: boolean;
   /** Registrada pelo Modo PRO (automático). Print e lançamento manual nunca contam em desafios e eventos. */
   proMode: boolean;
+  /** Valor lido da viagem (centavos da moeda do jogo); 0 quando não há. */ valueCents: number;
   detail?: TripRecord;
 };
 
@@ -274,6 +296,9 @@ export function judgeTrip(trip: TripFacts, input: { participantId: string; terms
   if (trip.atMs == null) return { verdict: "ignored", reason: "no_event_time" };
   if (trip.atMs < input.windowStartMs || trip.atMs > input.windowEndMs) return { verdict: "ignored", reason: "outside_period" };
   if (trip.simulatorId && trip.simulatorId !== terms.simulatorId) return { verdict: "ignored", reason: "wrong_simulator" };
+  // Teto de valor: viagem acima dele não conta (evita leitura errada ou viagem fora da curva decidir a disputa).
+  if (terms.valueCapCents && trip.valueCents > terms.valueCapCents) return { verdict: "ignored", reason: "value_above_cap" };
+  if ((terms.mode ?? "trips") === "revenue" && !(trip.valueCents > 0)) return { verdict: "ignored", reason: "no_value" };
   // O veículo escolhido fica registrado: viagem com OUTRO veículo não conta. Viagem sem veículo gravado não dá para conferir e conta.
   if (input.participantVehicleId && trip.vehicleId && trip.vehicleId !== input.participantVehicleId) return { verdict: "ignored", reason: "vehicle_not_registered" };
   if (terms.transport.trailerRule === "required" && !trip.hasTrailer) return { verdict: "ignored", reason: "trailer_required" };
@@ -281,38 +306,67 @@ export function judgeTrip(trip: TripFacts, input: { participantId: string; terms
   if (trip.validated) return { verdict: "counted", reason: "" };
   return trip.awaiting ? { verdict: "awaiting", reason: "awaiting_conference" } : { verdict: "ignored", reason: "not_validated" };
 }
+/**
+ * Horário do EVENTO de uma viagem. Prefere o horário de CAPTURA no aparelho (a viagem enviada depois, sem internet, vale pelo momento em que foi feita),
+ * só até 2 h antes do registro no servidor e nunca depois dele; fora disso vale o horário do servidor, para ninguém "voltar no tempo" para entrar num período.
+ */
+export const CAPTURE_MAX_BACKDATE_MS = 2 * 3_600_000, CAPTURE_CLOCK_SKEW_MS = 60_000;
+export function eventTimeMs(serverMs: number | null, localMs: number | null, ...fallbacks: (number | null)[]): number | null {
+  if (localMs != null && serverMs != null && localMs <= serverMs + CAPTURE_CLOCK_SKEW_MS && localMs >= serverMs - CAPTURE_MAX_BACKDATE_MS) return localMs;
+  return [serverMs, ...fallbacks].find(value => value != null) ?? null;
+}
 export const tripLedgerId = (competitionId: string, tripId: string): string => `${competitionId}__${tripId}`.replace(/\//g, "_").slice(0, 300);
 
 // ───────────────────────── Classificação e resultado (a MESMA fonte para tudo) ─────────────────────────
-export type ProgressRow = { valid: number; awaiting: number; lastTripAtMs: number; updatedAtMs: number; /** viagens que contaram (as mais recentes), para o acompanhamento ao vivo */ trips?: TripRecord[] };
+export type ProgressRow = { valid: number; awaiting: number; lastTripAtMs: number; updatedAtMs: number; /** soma do valor das viagens que contaram (centavos) */ valueCents?: number; /** horários das primeiras viagens que contaram, em ordem (a corrida precisa só das N primeiras) */ times?: number[]; /** viagens que contaram (as mais recentes), para o acompanhamento ao vivo */ trips?: TripRecord[] };
 export type Outcome = "win" | "loss" | "draw";
-export type StandingEntry = { id: string; kind: "driver" | "team" | "company"; label: string; valid: number; position: number; outcome: Outcome; contributions?: { uid: string; name: string; valid: number }[] };
+export type StandingEntry = { id: string; kind: "driver" | "team" | "company"; label: string; valid: number; /** faturamento que contou (centavos) */ valueCents: number; /** corrida: horário em que chegou às N viagens (0 = ainda não chegou) */ finishedAtMs: number; position: number; outcome: Outcome; contributions?: { uid: string; name: string; valid: number; valueCents: number }[] };
 
-/** Unidades que disputam: motoristas (duelo e evento), duplas (soma dos dois) ou empresas (viagens do representante). */
-export function standingOf(c: Pick<CompetitionLike, "modality" | "members">, progress: Record<string, ProgressRow | undefined>): StandingEntry[] {
-  const valid = (uid: string) => progress[uid]?.valid ?? 0;
-  let units: Omit<StandingEntry, "position" | "outcome">[] = [];
+/** Quantas das primeiras viagens cada participante guarda para a corrida (a meta da corrida é de até 50). */
+export const MAX_TIMES = 100;
+/**
+ * Unidades que disputam: motoristas (duelo e evento), duplas (soma dos dois) ou empresas (viagens do representante).
+ * A ordem depende de como se vence: mais viagens, corrida (quem chegou primeiro às N viagens) ou faturamento.
+ */
+export function standingOf(c: Pick<CompetitionLike, "modality" | "members"> & { terms?: Pick<Terms, "mode" | "tripGoal"> }, progress: Record<string, ProgressRow | undefined>): StandingEntry[] {
+  const mode: ScoringMode = c.terms?.mode ?? "trips", goal = c.terms?.tripGoal ?? 0;
+  const valid = (uid: string) => progress[uid]?.valid ?? 0, value = (uid: string) => progress[uid]?.valueCents ?? 0;
+  const finishOf = (uids: string[]): number => {
+    if (mode !== "race" || goal < 1) return 0;
+    const times = uids.flatMap(uid => progress[uid]?.times ?? []).sort((a, b) => a - b);
+    return times.length >= goal ? times[goal - 1] : 0;
+  };
+  const lastOf = (uids: string[]): number => Math.max(0, ...uids.map(uid => progress[uid]?.lastTripAtMs ?? 0));
+  type Unit = Omit<StandingEntry, "position" | "outcome"> & { lastTripAtMs: number };
+  const unit = (id: string, kind: Unit["kind"], label: string, uids: string[], contributions?: Unit["contributions"]): Unit => ({
+    id, kind, label, valid: uids.reduce((sum, uid) => sum + valid(uid), 0), valueCents: uids.reduce((sum, uid) => sum + value(uid), 0), finishedAtMs: finishOf(uids), lastTripAtMs: lastOf(uids),
+    ...(contributions ? { contributions } : {}),
+  });
+  let units: Unit[] = [];
   const members = memberList(c);
+  const contribution = (m: Member) => ({ uid: m.uid, name: m.name, valid: valid(m.uid), valueCents: value(m.uid) });
   if (c.modality === "pairs") {
     for (const team of ["A", "B"] as const) {
       const mine = members.filter(m => m.team === team);
-      units.push({ id: `team_${team}`, kind: "team", label: `Dupla ${team}`, valid: mine.reduce((sum, m) => sum + valid(m.uid), 0), contributions: mine.map(m => ({ uid: m.uid, name: m.name, valid: valid(m.uid) })).sort((a, b) => b.valid - a.valid || a.uid.localeCompare(b.uid)) });
+      units.push(unit(`team_${team}`, "team", `Dupla ${team}`, mine.map(m => m.uid), mine.map(contribution).sort((a, b) => b.valid - a.valid || b.valueCents - a.valueCents || a.uid.localeCompare(b.uid))));
     }
-  } else if (c.modality === "companies") {
-    units = members.map(m => ({ id: m.companyId, kind: "company" as const, label: m.companyName || "Empresa", valid: valid(m.uid), contributions: [{ uid: m.uid, name: m.name, valid: valid(m.uid) }] }));
-  } else {
-    units = members.map(m => ({ id: m.uid, kind: "driver" as const, label: m.name || "Motorista", valid: valid(m.uid) }));
-  }
-  units.sort((a, b) => b.valid - a.valid || a.id.localeCompare(b.id));
+  } else if (c.modality === "companies") units = members.map(m => unit(m.companyId, "company", m.companyName || "Empresa", [m.uid], [contribution(m)]));
+  else units = members.map(m => unit(m.uid, "driver", m.name || "Motorista", [m.uid]));
+  // Chave de classificação (maior é melhor). Corrida: quem chegou às N viagens vem antes, pela hora de chegada; depois, mais viagens e quem fez a última antes.
+  const key = (u: Unit): number[] => mode === "revenue" ? [u.valueCents] : mode === "race" ? (u.finishedAtMs > 0 ? [1, -u.finishedAtMs] : [0, u.valid, -u.lastTripAtMs]) : [u.valid];
+  const compare = (a: Unit, b: Unit): number => { const x = key(a), y = key(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return y[i] - x[i]; return 0; };
+  const scored = (u: Unit): boolean => mode === "revenue" ? u.valueCents > 0 : mode === "race" ? u.finishedAtMs > 0 || u.valid > 0 : u.valid > 0;
+  units.sort((a, b) => compare(a, b) || a.id.localeCompare(b.id));
   // Classificação de competição: 1, 2, 2, 4 (empates dividem a posição).
-  const top = units.length ? units[0].valid : 0;
-  const leaders = units.filter(u => u.valid === top);
+  const top = units[0];
+  const leaders = top ? units.filter(u => compare(u, top) === 0) : [];
   const out: StandingEntry[] = [];
   units.forEach((u, index) => {
-    const position = index > 0 && units[index - 1].valid === u.valid ? out[index - 1].position : index + 1;
-    // Sem viagem válida de ninguém, ou liderança dividida, é empate para os líderes.
-    const outcome: Outcome = u.valid === top ? (top === 0 || leaders.length > 1 ? "draw" : "win") : "loss";
-    out.push({ ...u, position, outcome });
+    const position = index > 0 && compare(units[index - 1], u) === 0 ? out[index - 1].position : index + 1;
+    // Sem pontuação de ninguém, ou liderança dividida, é empate para os líderes.
+    const outcome: Outcome = compare(u, top) === 0 ? (!scored(top) || leaders.length > 1 ? "draw" : "win") : "loss";
+    const { lastTripAtMs: _last, ...entry } = u;
+    out.push({ ...entry, position, outcome });
   });
   return out;
 }
@@ -325,7 +379,7 @@ export type ResultDoc = {
   tie: boolean; winnerIds: string[]; contests: { id: string; byUid: string; atMs: number; reason: string; status: "open" | "resolved"; decision?: string }[];
   homologatedBy?: string; homologatedAtMs?: number;
 };
-export function buildPreliminaryResult(c: Pick<CompetitionLike, "modality" | "members">, progress: Record<string, ProgressRow | undefined>, nowMs: number): ResultDoc {
+export function buildPreliminaryResult(c: Pick<CompetitionLike, "modality" | "members"> & { terms?: Pick<Terms, "mode" | "tripGoal"> }, progress: Record<string, ProgressRow | undefined>, nowMs: number): ResultDoc {
   const standing = standingOf(c, progress);
   return { status: "preliminary", computedAtMs: nowMs, publishedAtMs: nowMs, contestUntilMs: nowMs + LIMITS.contestWindowMs, standing, tie: isTiedForFirst(standing), winnerIds: standing.filter(s => s.outcome === "win").map(s => s.id), contests: [] };
 }

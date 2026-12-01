@@ -7,7 +7,7 @@
  */
 import {
   COMPETITIONS, COMPETITION_PROFILES, COMPETITION_PROGRESS, COMPETITION_STATS_LEDGER, COMPETITION_TRIP_LEDGER, COMPETITION_WALLET, LIMITS,
-  applyOutcome, buildPreliminaryResult, contestOpen, digest, homologationConflict, judgeTrip, memberList, registrationModeOf, splitPrize, tripLedgerId, standingOf,
+  MAX_TIMES, applyOutcome, buildPreliminaryResult, contestOpen, digest, homologationConflict, judgeTrip, memberList, registrationModeOf, splitPrize, tripLedgerId, standingOf,
   type Member, type ProgressRow, type ResultDoc, type StandingEntry, type TripFacts, type TripRecord, type Terms,
 } from "./competitionPolicy";
 import { notify, requireOrganization, uidOf, type Context, type Data, type DB, type Env, type Tx } from "./competitionShared";
@@ -24,9 +24,9 @@ const RETRACT_REASONS = ["not_validated", "no_event_time", "outside_period", "no
 const CHUNK = 100;
 
 export type ProgressDoc = { competitionId: string; participantIds: string[]; kind: string; members: Record<string, ProgressRow & { awaitingIds: string[] }>; updatedAtMs: number; revision: number; frozenAtMs: number };
-const emptyRow = (): ProgressRow & { awaitingIds: string[] } => ({ valid: 0, awaiting: 0, awaitingIds: [], lastTripAtMs: 0, updatedAtMs: 0 });
+const emptyRow = (): ProgressRow & { awaitingIds: string[] } => ({ valid: 0, awaiting: 0, awaitingIds: [], lastTripAtMs: 0, updatedAtMs: 0, valueCents: 0, times: [] });
 const progressRef = (db: DB, competitionId: string) => db.collection(COMPETITION_PROGRESS).doc(competitionId);
-export const progressOf = (doc: Data | undefined): Record<string, ProgressRow> => Object.fromEntries(Object.entries(((doc || {}).members || {}) as Record<string, ProgressRow>).map(([uid, row]) => [uid, { valid: Number(row.valid) || 0, awaiting: Number(row.awaiting) || 0, lastTripAtMs: Number(row.lastTripAtMs) || 0, updatedAtMs: Number(row.updatedAtMs) || 0 }]));
+export const progressOf = (doc: Data | undefined): Record<string, ProgressRow> => Object.fromEntries(Object.entries(((doc || {}).members || {}) as Record<string, ProgressRow>).map(([uid, row]) => [uid, { valid: Number(row.valid) || 0, awaiting: Number(row.awaiting) || 0, lastTripAtMs: Number(row.lastTripAtMs) || 0, updatedAtMs: Number(row.updatedAtMs) || 0, valueCents: Number(row.valueCents) || 0, times: Array.isArray(row.times) ? row.times.map(Number).filter(Number.isFinite) : [] }]));
 
 // ───────────────────────── Viagens → fatos ─────────────────────────
 /** Fatos da viagem para a regra pura. O simulador vem da porta (o mesmo do ranking); o horário é o do EVENTO, nunca o de envio. */
@@ -35,17 +35,17 @@ export async function tripFactsOf(env: Env, tripId: string, trip: Data, companyC
   const companyId = text(trip.companyId) || text(trip.empresaId);
   if (companyId && !companyCache.has(companyId)) companyCache.set(companyId, (await db.collection("frotas").doc(companyId).get()).data());
   const atMs = env.ports.tripEventMs(trip), validated = env.ports.tripIsValid(trip);
-  const km = Number(trip.distanciaPercorrida);
+  const km = Number(trip.distanciaPercorrida), cents = Number(trip.valorCents);
   return {
     tripId, driverId, atMs, simulatorId: await env.ports.simulatorOfTrip(trip, companyCache.get(companyId)),
     vehicleId: text(trip.vehicleId) || text(trip.veiculoId), hasTrailer: Boolean(text(trip.trailerId) || text(trip.reboqueId)),
-    validated, awaiting: env.ports.tripAwaiting(trip), proMode: registrationModeOf(trip, validated) === "pro",
+    validated, awaiting: env.ports.tripAwaiting(trip), proMode: registrationModeOf(trip, validated) === "pro", valueCents: Number.isSafeInteger(cents) && cents > 0 ? cents : 0,
     detail: { tripId, atMs: atMs || 0, origin: text(trip.origem).slice(0, 60) || text(trip.origin).slice(0, 60), destination: text(trip.destino).slice(0, 60) || text(trip.destination).slice(0, 60),
       km: Number.isFinite(km) && km > 0 && km <= 50_000 ? Math.round(km * 10) / 10 : null, vehicleName: (text(trip.veiculoNome) || text(trip.vehicleName)).slice(0, 60), plate: (text(trip.veiculoPlaca) || text(trip.vehiclePlate)).slice(0, 20) },
   };
 }
 
-type Item = { tripId: string; driverId: string; atMs: number | null; verdict: "counted" | "awaiting" | "ignored"; reason: string; detail?: TripRecord };
+type Item = { tripId: string; driverId: string; atMs: number | null; verdict: "counted" | "awaiting" | "ignored"; reason: string; detail?: TripRecord; valueCents?: number };
 
 /**
  * Aplica o julgamento de várias viagens a UMA competição em uma transação: cria o livro (se ainda não existir), ajusta contadores,
@@ -65,12 +65,13 @@ async function applyItems(db: DB, env: Env, competitionId: string, items: Item[]
       const rows: ProgressDoc["members"] = { ...doc.members };
       let a = 0, r = 0, changed = false;
       chunk.forEach((item, index) => {
-        const row = { ...(rows[item.driverId] || emptyRow()) }; row.awaitingIds = [...row.awaitingIds]; row.trips = [...(row.trips || [])];
+        const row = { ...(rows[item.driverId] || emptyRow()) }; row.awaitingIds = [...row.awaitingIds]; row.trips = [...(row.trips || [])]; row.times = [...(row.times || [])];
         const ledger = ledgers[index], inAwaiting = row.awaitingIds.indexOf(item.tripId);
         if (item.verdict === "counted") {
           if (inAwaiting >= 0) { row.awaitingIds.splice(inAwaiting, 1); changed = true; }
           if (!ledger.exists) {
-            tx.create(ledger.ref, { competitionId, tripId: item.tripId, driverId: item.driverId, atMs: item.atMs || 0, countedAtMs: env.now });
+            tx.create(ledger.ref, { competitionId, tripId: item.tripId, driverId: item.driverId, atMs: item.atMs || 0, valueCents: item.valueCents || 0, countedAtMs: env.now });
+            row.valueCents = (row.valueCents || 0) + (item.valueCents || 0); row.times = [...(row.times || []), item.atMs || 0].sort((x, y) => x - y).slice(0, MAX_TIMES);
             row.valid += 1; row.lastTripAtMs = Math.max(row.lastTripAtMs, item.atMs || 0); a += 1; changed = true;
             if (item.detail) row.trips = [...(row.trips || []), item.detail].sort((x, y) => x.atMs - y.atMs).slice(-MAX_TRIP_RECORDS);
           }
@@ -79,7 +80,7 @@ async function applyItems(db: DB, env: Env, competitionId: string, items: Item[]
         } else {
           if (inAwaiting >= 0) { row.awaitingIds.splice(inAwaiting, 1); changed = true; }
           if (ledger.exists && opts.allowRetract && RETRACT_REASONS.includes(item.reason) && ledger.get("driverId") === item.driverId) {
-            tx.delete(ledger.ref); row.valid = Math.max(0, row.valid - 1); row.trips = (row.trips || []).filter(trip => trip.tripId !== item.tripId); r += 1; changed = true;
+            tx.delete(ledger.ref); row.valid = Math.max(0, row.valid - 1); row.valueCents = Math.max(0, (row.valueCents || 0) - (Number(ledger.get("valueCents")) || 0)); { const at = Number(ledger.get("atMs")) || 0, k = (row.times || []).indexOf(at); if (k >= 0) row.times = (row.times || []).filter((_, n) => n !== k); } row.trips = (row.trips || []).filter(trip => trip.tripId !== item.tripId); r += 1; changed = true;
           }
         }
         row.awaiting = row.awaitingIds.length; row.updatedAtMs = env.now; rows[item.driverId] = row;
@@ -105,7 +106,7 @@ export async function applyTripWrite(db: DB, env: Env, tripId: string, trip: Dat
     const comp = row.data() || {}, facts = await tripFactsOf(env, tripId, trip, cache, db);
     const me = (comp.members || {})[driverId] as Member | undefined; if (!me) continue;
     const verdict = judgeTrip(facts, { participantId: driverId, terms: comp.terms as Terms, windowStartMs: comp.terms.startsAtMs, windowEndMs: comp.terms.endsAtMs, alreadyCounted: false, participantVehicleId: me.vehicle?.vehicleId });
-    const result = await applyItems(db, env, row.id, [{ tripId, driverId, atMs: facts.atMs, verdict: verdict.verdict, reason: verdict.reason, detail: facts.detail }], { allowRetract: true });
+    const result = await applyItems(db, env, row.id, [{ tripId, driverId, atMs: facts.atMs, verdict: verdict.verdict, reason: verdict.reason, detail: facts.detail, valueCents: facts.valueCents }], { allowRetract: true });
     touched += result.added + result.removed;
   }
   return touched;
@@ -146,7 +147,7 @@ export async function syncProgress(db: DB, env: Env, competitionId: string): Pro
       const verdict = judgeTrip(facts, { participantId: m.uid, terms: comp.terms, windowStartMs: comp.terms.startsAtMs, windowEndMs: comp.terms.endsAtMs, alreadyCounted: false, participantVehicleId: m.vehicle?.vehicleId });
       const isLedgered = ledgered.has(doc.id);
       // Só entra no livro o que muda algo: viagem nova válida/em conferência, ou viagem já contada que deixou de valer.
-      if (verdict.verdict === "counted" && !isLedgered) items.push({ tripId: doc.id, driverId: m.uid, atMs: facts.atMs, verdict: "counted", reason: "", detail: facts.detail });
+      if (verdict.verdict === "counted" && !isLedgered) items.push({ tripId: doc.id, driverId: m.uid, atMs: facts.atMs, verdict: "counted", reason: "", detail: facts.detail, valueCents: facts.valueCents });
       else if (verdict.verdict === "awaiting" && !isLedgered) { awaitingNow[m.uid].push(doc.id); items.push({ tripId: doc.id, driverId: m.uid, atMs: facts.atMs, verdict: "awaiting", reason: verdict.reason }); }
       else if (verdict.verdict === "ignored" && isLedgered && RETRACT_REASONS.includes(verdict.reason)) items.push({ tripId: doc.id, driverId: m.uid, atMs: facts.atMs, verdict: "ignored", reason: verdict.reason });
     }

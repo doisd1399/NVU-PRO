@@ -3900,6 +3900,11 @@ public final class SimpleAutomationService extends Service {
                         .putString("simpleState", STATE_TRIP_ACTIVE)
                         .putLong("tripStartedAt", tripStartedAt)
                         .putString("captureStage", "TRIP_ACTIVE")
+                        // Mesma limpeza de setRoute: um recibo/captura da viagem anterior nunca pode valer para a viagem que acabou de começar.
+                        .remove("receiptText")
+                        .remove("captureRequestedAt")
+                        .remove("receiptCapturedAt")
+                        .putLong("routeUpdatedAt", tripStartedAt)
                         .apply();
                     emitSimpleReadyVoice(tripStartedAt);
                     showRouteReadyMessage();

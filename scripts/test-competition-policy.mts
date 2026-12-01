@@ -8,7 +8,7 @@ import {
   releasePass, reservePass, standingOf as serverStanding, termsFingerprint, vehicleAllowed, weekKeyBRT as serverWeek, type CompetitionLike, type Member,
 } from "../functions/src/competitionPolicy.ts";
 import {
-  competitionErrorMessage, normalizeSettings as clientSettings, sponsorLink, standingOf as clientStanding, viewerOf, weekKeyBRT as clientWeek, financeEnvironment as clientEnv, normalizeCompetition, effectivePassPrice as clientPrice, SANDBOX_PASS_PRICE_CENTS as clientSandbox,
+  INVITE_TTL_MS, inviteDeadlineMs, competitionErrorMessage, normalizeSettings as clientSettings, sponsorLink, standingOf as clientStanding, viewerOf, weekKeyBRT as clientWeek, financeEnvironment as clientEnv, normalizeCompetition, effectivePassPrice as clientPrice, SANDBOX_PASS_PRICE_CENTS as clientSandbox,
 } from "../src/lib/competitions.ts";
 import { competitionNotificationPath, directNotificationPath, notificationDestination } from "../src/lib/notificationNavigation.ts";
 
@@ -94,6 +94,11 @@ test("convites: 5 motoristas a cada 30 minutos (janela deslizante); recusa dá o
   assert.equal(inviteQuota([], T, 6).ok, false, "um único pedido acima do limite também é recusado"); assert.ok(inviteQuota([], T, 5).ok);
   assert.ok(inviteQuota([{ atMs: "x", count: 99 }, { atMs: T + 99 * 60_000, count: 9 }, { atMs: T, count: -1 }, null], T, 5).ok, "registros inválidos ou do futuro são ignorados");
 });
+test("prazo do convite: o app espelha o servidor (72 h) e mostra o menor entre o prazo e o início", () => {
+  assert.equal(INVITE_TTL_MS, LIMITS.inviteTtlMs);
+  assert.equal(inviteDeadlineMs({ createdAtMs: NOW, terms: { startsAtMs: NOW + 100 * H } } as never), NOW + 72 * H);
+  assert.equal(inviteDeadlineMs({ createdAtMs: NOW, terms: { startsAtMs: NOW + 5 * H } } as never), NOW + 5 * H);
+});
 test("veículo do regulamento: modelo comparado pelo nome (sem acento/caixa); simulador precisa bater", () => {
   const models = normalizeTerms({ ...base, vehicles: { mode: "models", models: ["Volvo FH 540"] } }, NOW);
   assert.equal(vehicleAllowed(models, { vehicleId: "a", simulatorId: "sim1", name: "VOLVO fh 540 (azul)" }, "sim1"), null);
@@ -160,5 +165,63 @@ test("preço do passe: o definido pela organização vale; sem ele só o ambient
   assert.equal(serverPrice(live), null); assert.deepEqual(clientPrice(live), { cents: null, simulated: false }); assert.equal(serverPrice({ ...live, passPriceCents: 1500 }), 1500);
   assert.equal(serverPrice({ passPriceCents: null, financeMode: "live", providerConfigured: false }), 1000, "modo real sem provedor continua sendo ambiente de testes");
   assert.deepEqual(clientPrice(null), { cents: 1000, simulated: true });
+});
+// ───────────────────────── Corrida, Faturamento e teto de valor ─────────────────────────
+const members2 = Object.fromEntries(["u1", "u2", "u3"].map((uid, i) => [uid, { uid, name: `N${i + 1}`, photoURL: "", companyId: `C${i}`, companyName: `E${i}`, team: "", response: "accepted" }]));
+const row = (valid: number, over: Record<string, unknown> = {}) => ({ valid, awaiting: 0, lastTripAtMs: 0, updatedAtMs: 0, valueCents: 0, times: [] as number[], ...over });
+test("condições: modo (viagens, corrida, faturamento) e teto de valor por viagem são validados", () => {
+  const t = normalizeTerms(base, NOW); assert.equal(t.mode, "trips"); assert.equal(t.valueCapCents, null);
+  const race = normalizeTerms({ ...base, mode: "race", tripGoal: 5 }, NOW); assert.deepEqual([race.mode, race.tripGoal], ["race", 5]);
+  throws(() => normalizeTerms({ ...base, mode: "race", tripGoal: 51 }, NOW), /corrida precisa de 1 a 50/); throws(() => normalizeTerms({ ...base, mode: "xx" }, NOW), /Escolha como se vence/);
+  const rev = normalizeTerms({ ...base, mode: "revenue", tripGoal: 10 }, NOW); assert.deepEqual([rev.mode, rev.tripGoal], ["revenue", 0], "faturamento não tem meta de viagens");
+  assert.equal(normalizeTerms({ ...base, valueCapCents: 350_000 }, NOW).valueCapCents, 350_000); assert.equal(normalizeTerms({ ...base, valueCapCents: 0 }, NOW).valueCapCents, null); assert.equal(normalizeTerms({ ...base, valueCapCents: "" }, NOW).valueCapCents, null);
+  throws(() => normalizeTerms({ ...base, valueCapCents: 50 }, NOW), /valor máximo/); throws(() => normalizeTerms({ ...base, valueCapCents: 1.5 }, NOW), /valor máximo/);
+  assert.notEqual(termsFingerprint(t), termsFingerprint(race)); assert.notEqual(termsFingerprint(t), termsFingerprint(normalizeTerms({ ...base, valueCapCents: 350_000 }, NOW)));
+  assert.equal(termsFingerprint(t), termsFingerprint(normalizeTerms({ ...base, mode: "trips", valueCapCents: null }, NOW)), "padrão não muda a impressão das versões já existentes");
+  assert.deepEqual(changedAspects(t, race), ["condições"]); assert.deepEqual(changedAspects(t, normalizeTerms({ ...base, valueCapCents: 350_000 }, NOW)), ["condições"]);
+});
+test("viagem: acima do teto não conta; no faturamento viagem sem valor não conta", () => {
+  const facts = { tripId: "t", driverId: "u1", atMs: base.startsAtMs + H, simulatorId: "sim1", vehicleId: "v1", hasTrailer: false, validated: true, awaiting: false, proMode: true, valueCents: 100_000 };
+  const j = (terms: ReturnType<typeof normalizeTerms>, over: Record<string, unknown> = {}) => judgeTrip({ ...facts, ...over }, { participantId: "u1", terms, windowStartMs: terms.startsAtMs, windowEndMs: terms.endsAtMs, alreadyCounted: false }).reason;
+  const capped = normalizeTerms({ ...base, valueCapCents: 100_000 }, NOW), revenue = normalizeTerms({ ...base, mode: "revenue" }, NOW);
+  assert.equal(j(capped), "", "no teto exato ainda conta"); assert.equal(j(capped, { valueCents: 100_001 }), "value_above_cap"); assert.equal(j(normalizeTerms(base, NOW), { valueCents: 9_999_999 }), "", "sem teto não bloqueia");
+  assert.equal(j(revenue, { valueCents: 0 }), "no_value"); assert.equal(j(revenue), ""); assert.equal(j(normalizeTerms({ ...base, mode: "race", tripGoal: 3 }, NOW), { valueCents: 0 }), "", "corrida e viagens não dependem do valor");
+});
+test("classificação: Faturamento ordena pelo total (não pela quantidade); só aparece o total da disputa", () => {
+  const terms = { mode: "revenue" as const, tripGoal: 0 }, c = { modality: "event" as const, members: members2 as never, terms };
+  const out = serverStanding(c, { u1: row(5, { valueCents: 200_000 }), u2: row(2, { valueCents: 900_000 }), u3: row(2, { valueCents: 900_000 }) });
+  assert.deepEqual(out.map(e => [e.id, e.position, e.outcome]), [["u2", 1, "draw"], ["u3", 1, "draw"], ["u1", 3, "loss"]], "mais viagens com menos faturamento fica atrás; empate de total é empate");
+  assert.deepEqual(serverStanding(c, { u1: row(5, { valueCents: 200_000 }), u2: row(9, { valueCents: 100 }) }).map(e => [e.id, e.outcome]).slice(0, 2), [["u1", "win"], ["u2", "loss"]]);
+  assert.deepEqual(serverStanding(c, { u1: row(3), u2: row(1) }).map(e => e.outcome), ["draw", "draw", "draw"], "ninguém faturou = empate");
+  assert.equal(out[0].valueCents, 900_000);
+});
+test("classificação: Corrida vence quem chega primeiro à meta; quem não chegou ordena por viagens e por quem fez a última antes", () => {
+  const terms = { mode: "race" as const, tripGoal: 3 }, c = { modality: "event" as const, members: members2 as never, terms };
+  const out = serverStanding(c, { u1: row(3, { times: [10, 20, 400], lastTripAtMs: 400 }), u2: row(3, { times: [30, 40, 300], lastTripAtMs: 300 }), u3: row(2, { times: [5, 6], lastTripAtMs: 6 }) });
+  assert.deepEqual(out.map(e => [e.id, e.position, e.outcome]), [["u2", 1, "win"], ["u1", 2, "loss"], ["u3", 3, "loss"]], "u2 chegou às 300, u1 às 400");
+  assert.equal(out[0].finishedAtMs, 300); assert.equal(out[2].finishedAtMs, 0);
+  const none = serverStanding(c, { u1: row(2, { times: [10, 50], lastTripAtMs: 50 }), u2: row(2, { times: [20, 30], lastTripAtMs: 30 }), u3: row(1, { times: [1], lastTripAtMs: 1 }) });
+  assert.deepEqual(none.map(e => e.id), ["u2", "u1", "u3"], "ninguém chegou: mais viagens e, no empate, quem completou primeiro");
+  assert.equal(serverStanding(c, { u1: row(3, { times: [1, 2, 3], lastTripAtMs: 3 }), u2: row(3, { times: [1, 2, 3], lastTripAtMs: 3 }) })[0].outcome, "draw", "mesma hora de chegada empata");
+  const pairs = serverStanding({ modality: "pairs", terms, members: { u1: { ...members2.u1, team: "A" }, u2: { ...members2.u2, team: "A" }, u3: { ...members2.u3, team: "B" } } as never }, { u1: row(1, { times: [10], lastTripAtMs: 10 }), u2: row(2, { times: [20, 30], lastTripAtMs: 30 }), u3: row(3, { times: [5, 6, 7], lastTripAtMs: 7 }) });
+  assert.deepEqual([pairs[0].id, pairs[0].finishedAtMs], ["team_B", 7], "a dupla soma as viagens dos dois; a chegada é a 3ª viagem da dupla");
+  assert.equal(pairs[1].finishedAtMs, 30, "dupla A: 10, 20, 30 → chegou às 30");
+});
+test("classificação com modos: o cliente calcula IGUAL ao servidor (varredura em todos os modos)", () => {
+  let seed = 11; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const mk = (n: number, modality: string) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`u${i + 1}`, { uid: `u${i + 1}`, name: `N${i + 1}`, photoURL: "", companyId: `C${i % 4}`, companyName: `E${i % 4}`, team: modality === "pairs" ? (i % 2 ? "B" : "A") : "", response: "accepted" }]));
+  for (let round = 0; round < 400; round++) {
+    const modality = (["duel", "event", "pairs", "companies"] as const)[round % 4], n = modality === "duel" ? 2 : modality === "pairs" ? 4 : modality === "event" ? 5 + (round % 2) * 5 : 2 + (round % 3);
+    const mode = (["trips", "race", "revenue"] as const)[round % 3], goal = 1 + Math.floor(rnd() * 5), members = mk(n, modality);
+    const progress = Object.fromEntries(Object.keys(members).map(uid => { const count = Math.floor(rnd() * 5), times = Array.from({ length: count }, () => 1 + Math.floor(rnd() * 6)).sort((a, b) => a - b); return [uid, row(count, { valueCents: Math.floor(rnd() * 4) * 1000, times, lastTripAtMs: times[times.length - 1] ?? 0 })]; }));
+    const c = { modality, members, terms: { mode, tripGoal: mode === "revenue" ? 0 : goal } } as never;
+    assert.deepEqual(clientStanding(c, progress), serverStanding(c, progress), `rodada ${round} (${mode})`);
+  }
+});
+test("app: competição sem modo guardado é lida como Mais viagens, sem teto", () => {
+  const legacy = normalizeCompetition("c1", { terms: { simulatorId: "sim1", tripGoal: 4, startsAtMs: 1, endsAtMs: 2, transport: {}, vehicles: {} } } as never);
+  assert.deepEqual([legacy.terms.mode, legacy.terms.valueCapCents], ["trips", null]);
+  const modern = normalizeCompetition("c2", { terms: { simulatorId: "sim1", tripGoal: 0, mode: "revenue", valueCapCents: 250000, startsAtMs: 1, endsAtMs: 2, transport: {}, vehicles: {} } } as never);
+  assert.deepEqual([modern.terms.mode, modern.terms.valueCapCents], ["revenue", 250000]);
 });
 console.log(`\n${checks} verificações de regras de Competições passaram.`);

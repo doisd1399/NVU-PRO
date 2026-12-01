@@ -8,8 +8,11 @@ export type Status = "draft" | "invited" | "confirmed" | "live" | "preliminary" 
 export type Outcome = "win" | "loss" | "draw";
 export type TrailerRule = "any" | "required" | "none";
 
+/** Como se vence: mais viagens no período, corrida (quem chega primeiro às N viagens) ou maior faturamento. */
+export type ScoringMode = "trips" | "race" | "revenue";
 export type Terms = {
   simulatorId: string; tripGoal: number; startsAtMs: number; endsAtMs: number;
+  mode: ScoringMode; /** viagem acima deste valor (centavos da moeda do jogo) não conta; null = sem teto */ valueCapCents: number | null;
   transport: { cargoType: string; notes: string; trailerRule: TrailerRule };
   vehicles: { mode: "any" | "models"; models: string[] };
 };
@@ -18,7 +21,7 @@ export type Member = {
   uid: string; name: string; photoURL: string; companyId: string; companyName: string; team: "" | "A" | "B"; representative: boolean;
   response: "pending" | "accepted" | "declined"; acceptedVersion: number; presenceVersion: number; presenceAtMs: number; vehicle: VehicleRef | null;
 };
-export type StandingEntry = { id: string; kind: "driver" | "team" | "company"; label: string; valid: number; position: number; outcome: Outcome; contributions?: { uid: string; name: string; valid: number }[] };
+export type StandingEntry = { id: string; kind: "driver" | "team" | "company"; label: string; valid: number; valueCents?: number; finishedAtMs?: number; position: number; outcome: Outcome; contributions?: { uid: string; name: string; valid: number; valueCents?: number }[] };
 export type ResultDoc = {
   status: "preliminary" | "final"; computedAtMs: number; publishedAtMs: number; contestUntilMs: number; standing: StandingEntry[]; tie: boolean; winnerIds: string[];
   contests: { id: string; byUid: string; atMs: number; reason: string; status: "open" | "resolved"; decision?: string }[]; homologatedBy?: string; homologatedAtMs?: number;
@@ -33,7 +36,7 @@ export type Competition = {
 };
 /** Viagem que contou (Modo PRO validada): é o que a sala mostra por participante. Sem valores em dinheiro. */
 export type TripRecord = { tripId: string; atMs: number; origin: string; destination: string; km: number | null; vehicleName: string; plate: string };
-export type ProgressRow = { valid: number; awaiting: number; lastTripAtMs: number; updatedAtMs: number; trips: TripRecord[] };
+export type ProgressRow = { valid: number; awaiting: number; lastTripAtMs: number; updatedAtMs: number; valueCents: number; times: number[]; trips: TripRecord[] };
 export type Progress = { members: Record<string, ProgressRow>; updatedAtMs: number; frozen: boolean };
 
 const num = (value: unknown, fallback = 0): number => typeof value === "number" && Number.isFinite(value) ? value : fallback;
@@ -44,7 +47,7 @@ export function normalizeCompetition(id: string, data: Record<string, any>): Com
   return {
     id, kind: data.kind === "event" ? "event" : "challenge", modality: data.modality || "duel", status: data.status || "invited", title: str(data.title) || "Competição", createdBy: str(data.createdBy),
     createdAtMs: num(data.createdAtMs), updatedAtMs: num(data.updatedAtMs), version: num(data.version, 1),
-    terms: { simulatorId: str(t.simulatorId), tripGoal: num(t.tripGoal), startsAtMs: num(t.startsAtMs), endsAtMs: num(t.endsAtMs), transport: { cargoType: str(t.transport?.cargoType), notes: str(t.transport?.notes), trailerRule: t.transport?.trailerRule || "any" }, vehicles: { mode: t.vehicles?.mode === "models" ? "models" : "any", models: Array.isArray(t.vehicles?.models) ? t.vehicles.models.map(String) : [] } },
+    terms: { simulatorId: str(t.simulatorId), tripGoal: num(t.tripGoal), startsAtMs: num(t.startsAtMs), endsAtMs: num(t.endsAtMs), mode: t.mode === "race" || t.mode === "revenue" ? t.mode : "trips", valueCapCents: typeof t.valueCapCents === "number" && t.valueCapCents > 0 ? t.valueCapCents : null, transport: { cargoType: str(t.transport?.cargoType), notes: str(t.transport?.notes), trailerRule: t.transport?.trailerRule || "any" }, vehicles: { mode: t.vehicles?.mode === "models" ? "models" : "any", models: Array.isArray(t.vehicles?.models) ? t.vehicles.models.map(String) : [] } },
     members: data.members && typeof data.members === "object" ? data.members : {}, participantIds: Array.isArray(data.participantIds) ? data.participantIds : [], invitedIds: Array.isArray(data.invitedIds) ? data.invitedIds : [], companyIds: Array.isArray(data.companyIds) ? data.companyIds : [],
     companyAuth: data.companyAuth || {}, proposal: data.proposal || null, passes: data.passes || {}, event: data.event ? { ...data.event, posterUrl: str(data.event.posterUrl) } : null,
     startedAtMs: num(data.startedAtMs), endedAtMs: num(data.endedAtMs), closedReason: str(data.closedReason), result: data.result || null, resultByUid: data.resultByUid || {}, acceptedVersions: Array.isArray(data.acceptedVersions) ? data.acceptedVersions : [],
@@ -53,7 +56,7 @@ export function normalizeCompetition(id: string, data: Record<string, any>): Com
 export function normalizeProgress(data: Record<string, any> | undefined): Progress {
   const members: Record<string, ProgressRow> = {};
   for (const [uid, row] of Object.entries((data?.members || {}) as Record<string, any>)) members[uid] = {
-    valid: num(row.valid), awaiting: num(row.awaiting), lastTripAtMs: num(row.lastTripAtMs), updatedAtMs: num(row.updatedAtMs),
+    valid: num(row.valid), awaiting: num(row.awaiting), lastTripAtMs: num(row.lastTripAtMs), updatedAtMs: num(row.updatedAtMs), valueCents: num(row.valueCents), times: (Array.isArray(row.times) ? row.times : []).map(Number).filter(Number.isFinite),
     trips: (Array.isArray(row.trips) ? row.trips : []).filter((t: any) => t && typeof t === "object").map((t: any): TripRecord => ({ tripId: str(t.tripId), atMs: num(t.atMs), origin: str(t.origin), destination: str(t.destination), km: typeof t.km === "number" && Number.isFinite(t.km) ? t.km : null, vehicleName: str(t.vehicleName), plate: str(t.plate) })).sort((a: TripRecord, b: TripRecord) => a.atMs - b.atMs),
   };
   return { members, updatedAtMs: num(data?.updatedAtMs), frozen: num(data?.frozenAtMs) > 0 };
@@ -70,14 +73,38 @@ export const OUTCOME_LABEL: Record<Outcome, string> = { win: "Vitória", loss: "
 export const ACTIVE_STATUSES: Status[] = ["invited", "confirmed", "live", "preliminary", "review"];
 export const FINISHED_STATUSES: Status[] = ["completed", "cancelled", "declined", "expired"];
 export const EVENT_VISIBLE_STATUSES: Status[] = ["invited", "confirmed", "live", "preliminary", "review", "completed"];
+/** Quanto tempo um convite de desafio espera resposta (espelha `LIMITS.inviteTtlMs` do servidor; um teste compara os dois). */
+export const INVITE_TTL_MS = 72 * 3_600_000;
+/** Até quando o convidado pode responder: o menor entre o prazo do convite e o início do desafio. */
+export const inviteDeadlineMs = (c: Pick<Competition, "createdAtMs" | "terms">): number => Math.min(c.createdAtMs + INVITE_TTL_MS, c.terms.startsAtMs);
 export const REPOS = { notInformed: "Não informado" } as const;
 export const orNotInformed = (value: string | null | undefined): string => { const t = (value || "").trim(); return !t || /^[-–—\s]+$/.test(t) ? REPOS.notInformed : t; };
 export const shortName = (value: string): string => { const words = String(value || "").trim().split(/\s+/).filter(Boolean); return words.length > 2 ? `${words[0]} ${words[words.length - 1]}` : words.join(" "); };
 export const initialsOf = (name: string): string => String(name || "").split(/\s+/).map(word => word[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "?";
 export const formatMoneyCents = (cents: number): string => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format((cents || 0) / 100);
 
-export function conditionLines(terms: Terms, simulatorLabel: string): string[] {
-  const lines = [`Simulador: ${simulatorLabel || REPOS.notInformed}`, `Meta: ${terms.tripGoal} ${terms.tripGoal === 1 ? "viagem" : "viagens"}`];
+export const SCORING_LABEL: Record<ScoringMode, { name: string; short: string; rule: string }> = {
+  trips: { name: "Mais viagens", short: "Mais viagens", rule: "Vence quem fizer mais viagens válidas no período." },
+  race: { name: "Corrida", short: "Corrida", rule: "Vence quem chegar primeiro ao número de viagens da corrida; a ordem de chegada define as posições." },
+  revenue: { name: "Faturamento", short: "Faturamento", rule: "Vence quem faturar mais no período: soma do valor lido de cada viagem válida." },
+};
+/** "Meta 12", "Corrida até 5" ou "Faturamento": o resumo curto do que decide a disputa. */
+export const goalLabel = (terms: Pick<Terms, "mode" | "tripGoal">): string => terms.mode === "revenue" ? "Faturamento" : terms.mode === "race" ? `Corrida até ${terms.tripGoal}` : `Meta ${terms.tripGoal}`;
+/** Teto de valor digitado ("3.500,00") em centavos; vazio = sem teto; texto inválido devolve erro para o formulário. */
+export function capFromInput(text: string, parse: (input: string) => number | null): { cents: number | null; error: string } {
+  if (!text.trim()) return { cents: null, error: "" };
+  const cents = parse(text);
+  return cents === null || cents < 100 || cents > 1_000_000_000 ? { cents: null, error: "Informe um valor máximo válido (ex.: 3500,00) ou deixe em branco." } : { cents, error: "" };
+}
+/** Pontuação de uma linha da classificação, conforme o modo: viagens, "x de N" (corrida) ou o total faturado. Nunca mostra o valor de cada viagem. */
+export function scoreText(entry: Pick<StandingEntry, "valid" | "valueCents">, terms: Pick<Terms, "mode" | "tripGoal">, money: (cents: number) => string): string {
+  return terms.mode === "revenue" ? money(entry.valueCents ?? 0) : terms.mode === "race" ? `${Math.min(entry.valid, terms.tripGoal)}/${terms.tripGoal}` : String(entry.valid);
+}
+export function conditionLines(terms: Terms, simulatorLabel: string, currencyOf?: (cents: number) => string): string[] {
+  const lines = [`Simulador: ${simulatorLabel || REPOS.notInformed}`, `Como vence: ${SCORING_LABEL[terms.mode].name}`];
+  if (terms.mode === "race") lines.push(`Corrida até: ${terms.tripGoal} ${terms.tripGoal === 1 ? "viagem" : "viagens"}`);
+  else if (terms.mode === "trips") lines.push(`Meta: ${terms.tripGoal} ${terms.tripGoal === 1 ? "viagem" : "viagens"}`);
+  if (terms.valueCapCents) lines.push(`Valor máximo por viagem: ${currencyOf ? currencyOf(terms.valueCapCents) : (terms.valueCapCents / 100).toFixed(2).replace(".", ",")} (acima disso a viagem não conta)`);
   lines.push(terms.transport.trailerRule === "required" ? "Reboque: obrigatório" : terms.transport.trailerRule === "none" ? "Reboque: não permitido" : "Reboque: qualquer");
   lines.push(`Carga: ${orNotInformed(terms.transport.cargoType)}`);
   lines.push(terms.vehicles.mode === "models" ? `Veículos: só ${terms.vehicles.models.join(", ")}` : "Veículos: qualquer da frota");
@@ -86,22 +113,39 @@ export function conditionLines(terms: Terms, simulatorLabel: string): string[] {
 }
 
 // ───────────────────────── Classificação (espelha o servidor) ─────────────────────────
-export function standingOf(c: Pick<Competition, "modality" | "members">, progress: Record<string, { valid: number } | undefined>): StandingEntry[] {
-  const valid = (uid: string) => progress[uid]?.valid ?? 0, members = Object.values(c.members);
-  let units: Omit<StandingEntry, "position" | "outcome">[] = [];
+export function standingOf(c: Pick<Competition, "modality" | "members"> & { terms?: Pick<Terms, "mode" | "tripGoal"> }, progress: Record<string, { valid: number; valueCents?: number; times?: number[]; lastTripAtMs?: number } | undefined>): StandingEntry[] {
+  const mode: ScoringMode = c.terms?.mode ?? "trips", goal = c.terms?.tripGoal ?? 0;
+  const valid = (uid: string) => progress[uid]?.valid ?? 0, value = (uid: string) => progress[uid]?.valueCents ?? 0, members = Object.values(c.members);
+  const finishOf = (uids: string[]): number => {
+    if (mode !== "race" || goal < 1) return 0;
+    const times = uids.flatMap(uid => progress[uid]?.times ?? []).sort((a, b) => a - b);
+    return times.length >= goal ? times[goal - 1] : 0;
+  };
+  const lastOf = (uids: string[]): number => Math.max(0, ...uids.map(uid => progress[uid]?.lastTripAtMs ?? 0));
+  type Unit = Omit<StandingEntry, "position" | "outcome"> & { valid: number; valueCents: number; finishedAtMs: number; lastTripAtMs: number };
+  const unit = (id: string, kind: Unit["kind"], label: string, uids: string[], contributions?: Unit["contributions"]): Unit => ({
+    id, kind, label, valid: uids.reduce((sum, uid) => sum + valid(uid), 0), valueCents: uids.reduce((sum, uid) => sum + value(uid), 0), finishedAtMs: finishOf(uids), lastTripAtMs: lastOf(uids),
+    ...(contributions ? { contributions } : {}),
+  });
+  const contribution = (m: Member) => ({ uid: m.uid, name: m.name, valid: valid(m.uid), valueCents: value(m.uid) });
+  let units: Unit[] = [];
   if (c.modality === "pairs") {
     for (const team of ["A", "B"] as const) {
       const mine = members.filter(m => m.team === team);
-      units.push({ id: `team_${team}`, kind: "team", label: `Dupla ${team}`, valid: mine.reduce((sum, m) => sum + valid(m.uid), 0), contributions: mine.map(m => ({ uid: m.uid, name: m.name, valid: valid(m.uid) })).sort((a, b) => b.valid - a.valid || a.uid.localeCompare(b.uid)) });
+      units.push(unit(`team_${team}`, "team", `Dupla ${team}`, mine.map(m => m.uid), mine.map(contribution).sort((a, b) => b.valid - a.valid || b.valueCents - a.valueCents || a.uid.localeCompare(b.uid))));
     }
-  } else if (c.modality === "companies") units = members.map(m => ({ id: m.companyId, kind: "company" as const, label: m.companyName || "Empresa", valid: valid(m.uid), contributions: [{ uid: m.uid, name: m.name, valid: valid(m.uid) }] }));
-  else units = members.map(m => ({ id: m.uid, kind: "driver" as const, label: m.name || "Motorista", valid: valid(m.uid) }));
-  units.sort((a, b) => b.valid - a.valid || a.id.localeCompare(b.id));
-  const top = units.length ? units[0].valid : 0, leaders = units.filter(u => u.valid === top);
+  } else if (c.modality === "companies") units = members.map(m => unit(m.companyId, "company", m.companyName || "Empresa", [m.uid], [contribution(m)]));
+  else units = members.map(m => unit(m.uid, "driver", m.name || "Motorista", [m.uid]));
+  const key = (u: Unit): number[] => mode === "revenue" ? [u.valueCents] : mode === "race" ? (u.finishedAtMs > 0 ? [1, -u.finishedAtMs] : [0, u.valid, -u.lastTripAtMs]) : [u.valid];
+  const compare = (a: Unit, b: Unit): number => { const x = key(a), y = key(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return y[i] - x[i]; return 0; };
+  const scored = (u: Unit): boolean => mode === "revenue" ? u.valueCents > 0 : mode === "race" ? u.finishedAtMs > 0 || u.valid > 0 : u.valid > 0;
+  units.sort((a, b) => compare(a, b) || a.id.localeCompare(b.id));
+  const top = units[0], leaders = top ? units.filter(u => compare(u, top) === 0) : [];
   const out: StandingEntry[] = [];
   units.forEach((u, index) => {
-    const position = index > 0 && units[index - 1].valid === u.valid ? out[index - 1].position : index + 1;
-    out.push({ ...u, position, outcome: u.valid === top ? (top === 0 || leaders.length > 1 ? "draw" : "win") : "loss" });
+    const position = index > 0 && compare(units[index - 1], u) === 0 ? out[index - 1].position : index + 1;
+    const { lastTripAtMs: _last, ...entry } = u;
+    out.push({ ...entry, position, outcome: compare(u, top) === 0 ? (!scored(top) || leaders.length > 1 ? "draw" : "win") : "loss" });
   });
   return out;
 }

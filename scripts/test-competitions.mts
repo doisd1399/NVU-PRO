@@ -11,7 +11,7 @@ import {
 import { applyTripWrite, closeCompetition, contestResult, homologate, moveToReview, progressOf, resolveContest, syncProgress, CONFERENCE_GRACE_MS } from "../functions/src/competitionProgress.ts";
 import { cancelOfficialEvent, joinEvent, leaveEvent, publishOfficialEvent, saveCompetitionSettings, saveOfficialEvent } from "../functions/src/competitionEvents.ts";
 import { confirmSandboxPassOrder, createPassOrder, creditPassOrder, requestPassRefund, requestPayout, settlePayout } from "../functions/src/competitionFinance.ts";
-import { LIMITS, standingOf, type Terms } from "../functions/src/competitionPolicy.ts";
+import { LIMITS, eventTimeMs, standingOf, type Terms } from "../functions/src/competitionPolicy.ts";
 import type { Env, Ports } from "../functions/src/competitionShared.ts";
 
 const HOUR = 3_600_000, NOW = Date.UTC(2026, 10, 30, 15, 0, 0);   // segunda-feira 12h em Brasília
@@ -312,6 +312,56 @@ await test("regulamento: modelos permitidos, regra de reboque e veículo registr
   assert.equal(await run("c", { trailerId: "tr1", vehicleId: "vA2" }), 0, "viagem com outro veículo que não o registrado");
   assert.equal(await run("d", { trailerId: "tr1", vehicleId: undefined }), 1, "viagem sem veículo gravado não dá para conferir e conta");
   assert.equal(progressOf(w.db.read(`competition_progress/${id}`)).u1.valid, 2);
+});
+// ───────────────────────── 5b. Corrida, Faturamento, teto de valor e horário de captura ─────────────────────────
+await test("horário da viagem: vale o da CAPTURA no aparelho (até 2 h antes do registro); depois do registro ou muito antes vale o do servidor", async () => {
+  const server = NOW + 5 * HOUR;
+  assert.equal(eventTimeMs(server, server - 90 * 60_000), server - 90 * 60_000, "enviada depois, sem internet: vale a hora em que foi feita");
+  assert.equal(eventTimeMs(server, server - 3 * HOUR), server, "mais de 2 h antes não vale (ninguém volta no tempo)");
+  assert.equal(eventTimeMs(server, server + 5 * 60_000), server, "captura depois do registro é relógio errado");
+  assert.equal(eventTimeMs(server, server + 30_000), server + 30_000, "pequena diferença de relógio é tolerada");
+  assert.equal(eventTimeMs(null, server, 42), 42, "sem horário do servidor usa os de reserva"); assert.equal(eventTimeMs(null, null), null);
+  // e a viagem entra no período pelo horário da captura
+  const w = world(); const id = await liveDuel(w);
+  const late = putTrip(w, "cap1", { completedAt: NOW + 2 * HOUR + 30 * 60_000 - 1 });   // servidor ainda fora do período? não: dentro; o importante é o teste por porta abaixo
+  assert.ok(late);
+  const wired: Ports = { ...ports, tripEventMs: t => eventTimeMs(typeof t.completedAt === "number" ? t.completedAt : null, typeof t.completedAtLocal === "number" ? t.completedAtLocal : null) };
+  const sent = putTrip(w, "cap2", { completedAt: NOW + 2 * HOUR + 20 * 60_000, completedAtLocal: NOW + 2 * HOUR - 30 * 60_000 });   // feita ANTES da largada, enviada depois
+  assert.equal(await applyTripWrite(w.db as never, { now: NOW + 3 * HOUR, stamp: NOW + 3 * HOUR, ports: wired }, "cap2", sent), 0, "feita antes da largada não conta, mesmo enviada depois");
+  const ok = putTrip(w, "cap3", { completedAt: NOW + 3 * HOUR + 10 * 60_000, completedAtLocal: NOW + 2 * HOUR + 40 * 60_000 });
+  assert.equal(await applyTripWrite(w.db as never, { now: NOW + 3 * HOUR + 20 * 60_000, stamp: NOW + 3 * HOUR + 20 * 60_000, ports: wired }, "cap3", ok), 1);
+  assert.equal(progressOf(w.db.read(`competition_progress/${id}`)).u1.times[0], NOW + 2 * HOUR + 40 * 60_000, "a corrida guarda a hora da captura");
+});
+await test("Faturamento: soma o valor das viagens que contam; o teto bloqueia a viagem acima dele; o total é de cada participante", async () => {
+  const w = world(); const id = await liveDuel(w, { terms: terms({ mode: "revenue", valueCapCents: 500_000 }) });
+  assert.deepEqual([comp(w, id).terms.mode, comp(w, id).terms.tripGoal, comp(w, id).terms.valueCapCents], ["revenue", 0, 500_000]);
+  const give = (tid: string, uid: string, cents: number | undefined, at = NOW + 4 * HOUR) => applyTripWrite(w.db as never, envAt(at), tid, putTrip(w, tid, { driverId: uid, companyId: uid === "u1" ? "A" : "B", vehicleId: uid === "u1" ? "vA1" : "vB1", valorCents: cents }));
+  assert.equal(await give("r1", "u1", 120_000), 1); assert.equal(await give("r2", "u1", 80_000), 1); assert.equal(await give("r3", "u2", 150_000), 1);
+  assert.equal(await give("r4", "u2", 500_001), 0, "acima do teto não conta"); assert.equal(await give("r5", "u2", 500_000), 1, "no teto conta");
+  assert.equal(await give("r6", "u1", undefined), 0, "sem valor lido não conta no faturamento");
+  const progress = progressOf(w.db.read(`competition_progress/${id}`));
+  assert.deepEqual([progress.u1.valid, progress.u1.valueCents, progress.u2.valid, progress.u2.valueCents], [2, 200_000, 2, 650_000]);
+  assert.deepEqual(standingOf(comp(w, id), progress).map(e => [e.id, e.valueCents, e.outcome]), [["u2", 650_000, "win"], ["u1", 200_000, "loss"]], "u2 vence com MENOS viagens iguais mas mais faturamento");
+  // viagem cancelada devolve o valor
+  await applyTripWrite(w.db as never, envAt(NOW + 5 * HOUR), "r3", putTrip(w, "r3", { driverId: "u2", companyId: "B", vehicleId: "vB1", valorCents: 150_000, cancelado: true }));
+  assert.equal(progressOf(w.db.read(`competition_progress/${id}`)).u2.valueCents, 500_000, "o cancelamento tira o valor do total");
+});
+await test("Corrida: vence quem chega primeiro às N viagens; o resultado guarda a ordem de chegada", async () => {
+  const w = world(); const id = await liveDuel(w, { terms: terms({ mode: "race", tripGoal: 2 }) });
+  const give = (tid: string, uid: string, at: number) => applyTripWrite(w.db as never, envAt(at + 60_000), tid, putTrip(w, tid, { driverId: uid, companyId: uid === "u1" ? "A" : "B", vehicleId: uid === "u1" ? "vA1" : "vB1", completedAt: at }));
+  await give("k1", "u2", NOW + 3 * HOUR); await give("k2", "u1", NOW + 4 * HOUR); await give("k3", "u1", NOW + 5 * HOUR); await give("k4", "u2", NOW + 6 * HOUR);
+  const progress = progressOf(w.db.read(`competition_progress/${id}`));
+  assert.deepEqual(progress.u1.times, [NOW + 4 * HOUR, NOW + 5 * HOUR]); assert.deepEqual(progress.u2.times, [NOW + 3 * HOUR, NOW + 6 * HOUR]);
+  const end = NOW + 26 * HOUR, closed = await closeCompetition(w.db as never, envAt(end + 60_000), id);
+  assert.equal(closed.status, "preliminary"); const standing = comp(w, id).result.standing;
+  assert.deepEqual(standing.map((e: any) => [e.id, e.position, e.outcome, e.finishedAtMs]), [["u1", 1, "win", NOW + 5 * HOUR], ["u2", 2, "loss", NOW + 6 * HOUR]], "u1 chegou às 2 viagens antes de u2, embora u2 tenha feito a primeira antes");
+});
+await test("condições novas só entram com aceite de todos: remarcar para outro modo/teto é uma proposta", async () => {
+  const w = world(); const created = await duel(w); const id = created.competitionId;
+  const proposed = await proposeChange(w.db as never, ctx("u1"), { competitionId: id, terms: terms({ mode: "revenue", valueCapCents: 250_000 }) }, envAt(NOW + 60_000));
+  assert.ok(proposed.proposalId); assert.deepEqual(comp(w, id).proposal.aspects, ["condições"]); assert.equal(comp(w, id).terms.mode ?? "trips", "trips", "nada muda até todos aceitarem");
+  await respondToProposal(w.db as never, ctx("u2"), { competitionId: id, decision: "accept" }, envAt(NOW + 120_000));
+  assert.deepEqual([comp(w, id).terms.mode, comp(w, id).terms.valueCapCents], ["revenue", 250_000]);
 });
 await test("registro aguardando conferência aparece à parte e vira válido quando o servidor valida; cancelada recua", async () => {
   const w = world(); const id = await liveDuel(w);

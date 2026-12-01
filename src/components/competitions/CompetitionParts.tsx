@@ -8,9 +8,10 @@ import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
 import { fmtDateTime } from "../partnerships/shared";
 import type { CompetitiveProfile } from "../../services/competitionService";
 import {
-  MODALITY_LABEL, OUTCOME_LABEL, REPOS, STATUS_LABEL, WALLET_STATE_LABEL, conditionLines, formatMoneyCents, initialsOf, orNotInformed, passCounts, progressPercent, walletTotals,
+  MODALITY_LABEL, OUTCOME_LABEL, REPOS, STATUS_LABEL, WALLET_STATE_LABEL, conditionLines, formatMoneyCents, goalLabel, initialsOf, orNotInformed, passCounts, progressPercent, walletTotals,
   type Competition, type Member, type Pass, type Progress, type StandingEntry, type WalletEntry,
 } from "../../lib/competitions";
+import { formatGameCents, gameCurrencyOf } from "../../lib/gameCurrency";
 import "./Competitions.css";
 
 /** Nome do simulador pelo catálogo (o mesmo rótulo do resto do app). */
@@ -61,7 +62,7 @@ export function CompetitionRow({ c, uid, onOpen }: { c: Competition; uid: string
     <span className="cmp-row-ico">{modalityIcon(c)}</span>
     <span className="cmp-row-head"><strong>{c.title}</strong><span className="cmp-pill" data-tone={needsMe ? "warn" : STATUS_LABEL[c.status].tone}>{needsMe ? "Sua resposta" : STATUS_LABEL[c.status].text}</span></span>
     <span className="cmp-row-sub">{sub}</span>
-    <span className="cmp-row-facts"><span>{MODALITY_LABEL[c.modality]}</span><span>{label(c.terms.simulatorId) || REPOS.notInformed}</span><span>{capacity ? `${c.participantIds.length}/${capacity} inscritos` : `Meta ${c.terms.tripGoal}`}</span>
+    <span className="cmp-row-facts"><span>{MODALITY_LABEL[c.modality]}</span><span>{label(c.terms.simulatorId) || REPOS.notInformed}</span><span>{capacity ? `${c.participantIds.length}/${capacity} inscritos` : goalLabel(c.terms)}</span>
       {c.event?.mode === "sponsored" && c.event.prize ? <span>Prêmio {formatMoneyCents(c.event.prize.totalCents)}</span> : null}</span>
     <ChevronRight className="cmp-row-chev" size={18} aria-hidden="true" />
   </button>;
@@ -114,7 +115,7 @@ export function StandingList({ standing, goal, provisional }: { standing: Standi
 
 export function Conditions({ c }: { c: Competition }) {
   const label = useSimulatorLabel();
-  const lines = conditionLines(c.terms, label(c.terms.simulatorId)).filter(line => !line.startsWith("Observações"));
+  const lines = conditionLines(c.terms, label(c.terms.simulatorId), cents => formatGameCents(cents, gameCurrencyOf(c.terms.simulatorId))).filter(line => !line.startsWith("Observações"));
   return <dl className="cmp-facts">
     <div><dt>Início</dt><dd>{fmtDateTime(c.terms.startsAtMs)}</dd></div><div><dt>Fim</dt><dd>{fmtDateTime(c.terms.endsAtMs)}</dd></div>
     {lines.map(line => { const [k, ...rest] = line.split(": "), value = rest.join(": "); return <div key={k}><dt>{k}</dt><dd>{value.charAt(0).toUpperCase() + value.slice(1)}</dd></div>; })}

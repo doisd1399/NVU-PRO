@@ -6,7 +6,7 @@
 import * as functions from "firebase-functions/v1";
 import * as admin from "./firebaseAdmin";
 import { CALLABLE_REGIONS, isWarmPing } from "./callableRegions";
-import { COMPETITIONS, COMPETITION_PROGRESS, PRE_START } from "./competitionPolicy";
+import { COMPETITIONS, COMPETITION_PROGRESS, PRE_START, eventTimeMs } from "./competitionPolicy";
 import { liveEnvWith, type Context, type Data, type DB, type Env, type Ports } from "./competitionShared";
 import {
   advanceCompetition, authorizeRepresentation, cancelCompetition, confirmPresence, createChallenge, getCompetitiveProfile as readProfile, proposeChange, respondToChallenge, respondToProposal, setFavorites,
@@ -25,7 +25,9 @@ const AWAITING = new Set(["server_received", "validation_pending", "pending_vali
 /** Regras do ranking aplicadas às viagens: confirmada pelo servidor, concluída, não cancelada. O horário é o do evento, nunca o de envio. */
 export const productionPorts: Ports = {
   tripIsValid(trip: Data) { return isValidCompletedTrip(trip); },
-  tripEventMs(trip: Data) { return toMs(trip.completedAt) ?? toMs(trip.dataFechamento) ?? toMs(trip.date) ?? toMs(trip.dataLancamento); },
+  tripEventMs(trip: Data) {
+    return eventTimeMs(toMs(trip.completedAt), toMs(trip.completedAtLocal), toMs(trip.dataFechamento), toMs(trip.date), toMs(trip.dataLancamento));
+  },
   tripAwaiting(trip: Data) {
     if (trip.deleted === true || trip.softDeleted === true || trip.cancelado === true) return false;
     return [trip.recordStatus, trip.status, trip.offlineSyncStatus, trip.syncStatus, trip.validationStatus].some(v => AWAITING.has(text(v).toLowerCase()));

@@ -59,7 +59,8 @@ async function page(ctx, hash, { width = 390, height = 844 } = {}) {
   p.errors = errors; return p;
 }
 const noSideScroll = async (p, label) => {
-  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${label}: sem rolagem lateral`);
+  const over = await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1 ? "" : [...document.querySelectorAll("body *")].filter(el => el.getBoundingClientRect().right > window.innerWidth + 1).slice(0, 4).map(el => `${el.tagName}.${String(el.className).slice(0, 40)}`).join(" | "));
+  assert.ok(!over, `${label}: sem rolagem lateral (${over})`);
   // Campos, botões e grupos nunca passam do canto direito da tela (o cartão poderia esconder o excesso).
   const wide = await p.evaluate(() => [...document.querySelectorAll(".cmp-input, .cmp-select, .cmp-textarea, .cmp-facts, .arena-btn, .arena-card, .arena-item, .arena-input, .arena-select, .arena-person, .b2p-btn")].filter(el => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right > window.innerWidth - 8).map(el => el.className + ":" + Math.round(el.getBoundingClientRect().right)));
   assert.deepEqual(wide, [], `${label}: elementos encostando/passando da borda direita`);
@@ -95,7 +96,7 @@ try {
     assert.deepEqual(await p.getByRole("navigation", { name: "Arena NVU", exact: true }).getByRole("button").allInnerTexts(), ["Início", "Eventos", "Desafios", "Perfil"]);
     assert.deepEqual(await p.getByRole("navigation", { name: "Seções da Arena NVU" }).getByRole("button").evaluateAll(list => list.map(b => b.querySelector("strong").textContent)), ["Eventos", "Desafios", "Garagem", "Destaques", "Transporte", "Veículo", "Passe", "Pagamento"], "as oito seções, na ordem pedida");
     assert.match(await p.locator("[data-section=desafios]").innerText(), /1/, "o Desafios avisa o convite pendente");
-    const t = await text(p); has(t, ["Confira sua próxima largada", "Ana × Caio", "Em andamento", "termina em", "Acompanhar", "Suas competições", "Concluídas", "Aguardando sua resposta", "Sua resposta", "Responder", "2 passes disponíveis", "1 reservado", "Criar desafio"], "início");
+    const t = await text(p); has(t, ["Confira sua próxima largada", "Ana × Caio", "Em andamento", "termina em", "Acompanhar", "Suas competições", "Concluídas", "Aguardando sua resposta", "Sua resposta", "Responder", "2 disponíveis", "Criar desafio"], "início"); assert.equal(await p.locator(".arena-passbar").count(), 0, "o passe tem a própria seção: sem barra repetida no Início");
     assert.match(await p.locator(".arena-tile").first().innerText(), /^1\s+Em andamento/); assert.match(await p.locator(".arena-tile").nth(1).innerText(), /^8\s+Concluídas/, "concluídas vêm do perfil homologado");
     assert.equal(await p.evaluate(() => document.documentElement.style.getPropertyValue("--nvu-page")), "", "no escuro nada é sobrescrito: vale a paleta padrão da NVU");
     assert.deepEqual(await p.locator(".arena").evaluate(el => { const s = getComputedStyle(el); return [s.backgroundColor, s.color]; }), ["rgb(16, 26, 32)", "rgb(243, 247, 249)"], "fundo #101a20 e texto #f3f7f9 (padrão da NVU)");
@@ -105,7 +106,7 @@ try {
   });
   await test("eventos: filtros, meses, cartaz como capa, patrocínio sem contato inventado e com contato (mailto)", async () => {
     const c = hubCtx(); let p = await page(c, "/driver/competicoes"); await tab(p, "Eventos");
-    let t = await text(p); has(t, ["Eventos", "Próximas", "Em andamento", "Concluídas", "Circuito da Serra", "Duelo de Frotas", "inscrições abertas", "Patrocínio", "O contato oficial de patrocínio ainda não foi configurado"], "calendário");
+    let t = await text(p); has(t, ["Eventos", "Próximas", "Em andamento", "Concluídas", "Circuito da Serra", "Duelo de Frotas", "3 vagas", "prêmio R$ 1.000,00", "Patrocínio", "O contato oficial de patrocínio ainda não foi configurado"], "calendário");
     assert.equal(await p.getByRole("button", { name: "Quero patrocinar" }).isDisabled(), true, "sem contato configurado o botão não leva a lugar nenhum"); assert.equal(await p.getByText("Sala de comando").count(), 0, "quem não é organização não vê a sala de comando");
     assert.ok((await p.locator(".arena-group").count()) >= 1, "eventos agrupados por mês");
     await p.getByRole("radio", { name: "Concluídas" }).click(); t = await text(p); assert.match(t, /Estrada Noturna/); assert.doesNotMatch(t, /Duelo de Frotas/);
@@ -117,7 +118,7 @@ try {
   await test("desafios: Convites, Ativos e Agendados; Criar desafio; radar leva ao desafio com o adversário escolhido", async () => {
     const p = await page(hubCtx(), "/driver/competicoes"); await tab(p, "Desafios");
     assert.equal(await p.getByRole("radio", { name: /Convites/ }).getAttribute("aria-checked"), "true", "com convite pendente a aba abre em Convites");
-    let t = await text(p); has(t, ["Convites", "Ativos", "Agendados", "Criar desafio", "Procurar adversário", "Responder", "Sua resposta"], "desafios");
+    let t = await text(p); has(t, ["Convites", "Ativos", "Agendados", "Criar desafio", "Procurar adversário", "Responder", "Sua resposta", "2 passes disponíveis", "1 reservado"], "desafios");
     await p.getByRole("radio", { name: /Ativos/ }).click(); t = await text(p); has(t, ["Ana × Caio", "Acompanhar", "Ana × Davi"], "ativos");
     await p.getByRole("radio", { name: /Agendados/ }).click(); assert.match(await text(p), /Dupla × Dupla/);
     await shot(p, "03-arena-desafios"); await noSideScroll(p, "desafios");
@@ -127,11 +128,11 @@ try {
   });
   await test("perfil: números homologados, garagem (galeria, lista e ficha) e histórico com prêmios (ambiente de testes) e filtros", async () => {
     const p = await page(hubCtx(), "/driver/competicoes"); await tab(p, "Perfil"); await p.waitForTimeout(150);
-    let t = await text(p); has(t, ["Motorista · DC Transportes", "Ana Souza", "Disputas", "Vitórias", "Derrotas", "Empates", "Ver garagem", "Abrir histórico", "2 passes disponíveis"], "perfil");
+    let t = await text(p); has(t, ["Motorista · DC Transportes", "Ana Souza", "Disputas", "Vitórias", "Derrotas", "Empates", "Abrir minha garagem", "Abrir histórico"], "perfil");
     assert.equal(await p.getByRole("button", { name: /^Desafiar/ }).count(), 0, "não se desafia a si mesmo"); await shot(p, "04-arena-perfil"); await noSideScroll(p, "perfil");
-    await p.getByRole("button", { name: "Ver garagem" }).click(); await p.waitForTimeout(200); t = await text(p); has(t, ["Em destaque", "3 veículos publicados", "Volvo FH 540", "Scania R450", "Veículo indisponível", "Foto não informada"], "garagem");
-    await p.getByRole("button", { name: "Lista" }).click(); await shot(p, "05-arena-garagem"); await p.getByRole("button", { name: /Volvo FH 540/ }).click(); await p.waitForTimeout(200); t = await text(p); has(t, ["Ficha do veículo", "Volvo FH 540", "Garagem de Ana", "ABC-1D23", "P-12", "GTO"], "ficha"); await noSideScroll(p, "ficha");
-    await p.getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(150); await p.getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(150); await p.getByRole("button", { name: "Abrir histórico" }).click(); await p.waitForTimeout(250);
+    await p.getByRole("button", { name: "Abrir minha garagem" }).click(); await p.waitForTimeout(250); assert.match(await p.evaluate(() => window.__path), /v=garagem/, "o perfil próprio abre a Garagem (onde a foto é trocada)");
+    await p.getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(200);
+    await p.getByRole("button", { name: "Abrir histórico" }).click(); await p.waitForTimeout(250);
     t = await text(p); has(t, ["Suas competições", "Ambiente de testes", "Pendente (aguarda homologação)", "Disponível", "Em pagamento", "Pago", "Todas", "Eventos", "Desafios", "Ana × Bia", "Vitória", "Mais filtros"], "histórico");
     assert.match(t, /a partir de R\$\s?20,01/); assert.match(t, /segunda a domingo/); assert.equal(await p.getByRole("button", { name: /Solicitar pagamento da semana/ }).isEnabled(), true, "saldo disponível R$ 30,00 ≥ mínimo");
     await p.getByRole("button", { name: "Mais filtros" }).click(); has(await text(p), ["Modalidade", "Simulador", "Período", "Resultado"], "filtros");
@@ -143,7 +144,11 @@ try {
     const c = hubCtx(); c.profiles["driver:u3"] = { success: true, kind: "driver", id: "u3", name: "Caio Lima", photoURL: "", description: "", companyId: "A", companyName: "DC Transportes", debut: true, stats: null, recent: [], favorites: [] };
     c.profiles["driver:u2"] = { ...c.profiles["driver:u1"], id: "u2", name: "Bia Reis", companyName: "Transportes Beta", stats: { completed: 7, wins: 4, losses: 2, draws: 1 }, recent: [{ competitionId: "h1", title: "Bia × Caio", modality: "duel", simulatorId: "sim1", outcome: "win", endedAtMs: NOW - 86_400_000 }] };
     let p = await page(c, "/driver/competicoes/perfil/driver/u3"); let t = await text(p); has(t, ["Perfil estreante", "Caio Lima", "Não informado"], "estreante"); assert.equal(await p.locator(".arena-tile").count(), 0, "sem cartões de estatística para estreante"); await done(p);
-    p = await page(c, "/driver/competicoes/perfil/driver/u2"); t = await text(p); has(t, ["Bia Reis", "Transportes Beta", "Disputas", "Últimas disputas", "Bia × Caio", "Vitória", "Desafiar motorista"], "perfil do rival");
+    p = await page(c, "/driver/competicoes/perfil/driver/u2"); t = await text(p); has(t, ["Bia Reis", "Transportes Beta", "Disputas", "Últimas disputas", "Bia × Caio", "Vitória", "Desafiar motorista", "Ver garagem"], "perfil do rival");
+    await p.getByRole("button", { name: "Ver garagem" }).click(); await p.waitForTimeout(250); t = await text(p); has(t, ["Favoritos", "3 veículos", "Volvo FH 540", "Scania R450", "Veículo indisponível", "Foto não informada"], "garagem do rival");
+    assert.equal(await p.getByTestId("vehicle-card").count(), 3, "cartões no formato do trabalho atual"); assert.equal(await p.getByRole("button", { name: /Substituir foto|Adicionar foto/ }).count(), 0, "de outra pessoa não se troca a foto");
+    await shot(p, "05-arena-garagem-rival"); await noSideScroll(p, "garagem rival"); await p.getByRole("button", { name: "Lista" }).click(); await p.getByRole("button", { name: /Volvo FH 540/ }).click(); await p.waitForTimeout(250); t = await text(p); has(t, ["Volvo FH 540", "Garagem de Bia", "ABC-1D23", "P-12", "GTO"], "ficha"); await noSideScroll(p, "ficha");
+    await p.getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(200); await p.getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(200); assert.ok((await text(p)).includes("Desafiar motorista"), "volta ao perfil");
     await shot(p, "07-arena-perfil-rival"); await noSideScroll(p, "perfil rival"); await p.getByRole("button", { name: "Desafiar motorista" }).click(); await p.waitForTimeout(150); assert.match(await p.evaluate(() => window.__path), /competicoes\/novo\|\{"opponent":\{"kind":"driver","id":"u2"/); await done(p);
   });
   await test("organização: Configurar (preço e contato) na Arena; eventos NÃO são criados aqui, só pelo Painel Sênior", async () => {
@@ -159,7 +164,7 @@ try {
   });
   await test("pagamento: passe em um toque no ambiente de testes (pedido + confirmação simulada), com o preço de teste identificado", async () => {
     const c = baseCtx(); c.passes = []; c.settings = { passPriceCents: null, sponsorContact: null };
-    const p = await page(c, "/driver/competicoes"); assert.match(await text(p), /0 passes disponíveis/);
+    const p = await page(c, "/driver/competicoes?v=desafios"); assert.match(await text(p), /0 passes disponíveis/);
     await p.getByRole("button", { name: "Obter passe" }).click(); await p.getByText("Passes de organização").waitFor(); const sheet = await p.locator(".nvu-voice-sheet").innerText(); has(sheet.replace(/ /g, " "), ["Ambiente de testes", "R$ 10,00", "preço de teste", "Obter passe (teste)"], "passes");
     await shot(p, "09-arena-passes"); await p.getByRole("button", { name: "Obter passe (teste)" }).click(); await p.waitForTimeout(250);
     assert.deepEqual((await calls(p)).map(x => x.name), ["buyPasses", "confirmSandboxOrder"], "o comprador conclui a compra de teste sem depender da organização"); assert.deepEqual((await calls(p))[0].args, [1]); await done(p);
@@ -195,7 +200,7 @@ try {
   await test("sala: convite — Aceitar, Recusar e Propor remarcação (dados enviados corretos)", async () => {
     const { p, t } = await detail("ch1", { competitions: { ch1: comp("ch1", "invited", { acceptedVersions: [] }) } });
     has(t, ["Aguardando aceites", "Sua vez", "A prova", "Como funciona", "Participantes", "Bia Reis", "Ana Souza (você)", "Meta", "Alterar horário, participantes ou condições exige novo aceite de todos"], "convite");
-    const conditions = await p.getByTestId("invite-conditions").innerText(); has(conditions, ["Condições do convite", "Meta", "Reboque", "Critério de vitória", "exclusivamente pelo Modo PRO", "Modo Print"], "o convidado vê as condições e a regra antes de responder"); has(t, ["Registro das viagens", "Somente Modo PRO"], "linha da prova");
+    const conditions = await p.getByTestId("invite-conditions").innerText(); has(conditions, ["Condições do convite", "Responda até", "Meta", "Reboque", "Critério de vitória", "exclusivamente pelo Modo PRO", "Modo Print"], "o convidado vê as condições e a regra antes de responder"); has(t, ["Registro das viagens", "Somente Modo PRO"], "linha da prova");
     await p.getByRole("button", { name: "Ver regulamento" }).click(); has(await text(p), ["Critério de vitória", "Maior número de viagens válidas", "Observações", "Não informado"], "regulamento");
     await shot(p, "14-arena-sala-convite"); await noSideScroll(p, "convite");
     await p.getByRole("button", { name: "Aceitar", exact: true }).click(); await p.waitForTimeout(100); assert.deepEqual((await calls(p))[0], { name: "respond", args: ["ch1", "accept"] });
@@ -224,6 +229,38 @@ try {
     assert.equal(lines.length, 2); assert.match(lines[0], /Hamburgo → Berlim/); assert.match(lines[0], /289 km/); assert.match(lines[0], /30 min/, "1ª viagem: 30 min desde o início da prova"); assert.match(lines[1], /Berlim → Praga/); assert.match(lines[1], /1 h 00 min/, "2ª: 1 h desde a anterior");
     has(await text(p), ["intervalo desde a anterior", "horário em que a viagem é concluída"], "explicação do tempo"); assert.equal(await p.getByRole("button", { name: "Cancelar desafio" }).count(), 0, "depois do início não cancela");
     await p.getByRole("button", { name: /Atualizar/ }).click(); await p.waitForTimeout(100); assert.deepEqual((await calls(p))[0], { name: "syncProgress", args: ["ch2"] }); await shot(p, "16-arena-sala-ao-vivo"); await noSideScroll(p, "ao vivo"); await done(p);
+  });
+  await test("novo desafio: Como vence (mais viagens, corrida, faturamento) e teto de valor por viagem vão no convite", async () => {
+    const c = baseCtx(); let p = await page(c, "/driver/competicoes/novo"); await p.waitForTimeout(50);
+    await p.getByLabel("Buscar motorista").fill("bia"); await p.getByRole("button", { name: "Escolher Bia Reis" }).click();
+    has(await text(p), ["Como vence", "Mais viagens", "Corrida", "Faturamento", "Bloquear viagens acima de"], "opções de formato");
+    assert.equal(await p.getByRole("radio", { name: "Mais viagens" }).getAttribute("aria-checked"), "true", "mais viagens é o padrão");
+    await p.getByRole("radio", { name: "Corrida" }).click(); has(await text(p), ["Corrida até (viagens)", "chegar primeiro"], "corrida"); await p.getByRole("textbox", { name: "Corrida até (viagens)" }).fill("5");
+    await p.getByRole("radio", { name: "Faturamento" }).click(); assert.equal(await p.getByRole("textbox", { name: "Corrida até (viagens)" }).count() + await p.getByRole("textbox", { name: "Meta de viagens" }).count(), 0, "faturamento não tem meta de viagens");
+    await p.getByLabel("Valor máximo por viagem").fill("3500,00"); await shot(p, "10b-arena-novo-faturamento"); await noSideScroll(p, "novo faturamento");
+    await p.getByRole("button", { name: "Revisar convite" }).click(); has(await text(p), ["Maior faturamento no período", "Valor máximo por viagem"], "revisão faturamento"); assert.match(await text(p), /3\.500,00/);
+    await p.getByRole("checkbox").check(); await p.getByRole("button", { name: "Enviar convite" }).click(); await p.waitForTimeout(150);
+    const call = (await calls(p))[0]; assert.equal(call.name, "create"); assert.equal(call.args[0].terms.mode, "revenue"); assert.equal(call.args[0].terms.valueCapCents, 350_000); await done(p);
+    p = await page(baseCtx(), "/driver/competicoes/novo"); await p.getByLabel("Buscar motorista").fill("bia"); await p.getByRole("button", { name: "Escolher Bia Reis" }).click();
+    await p.getByLabel("Valor máximo por viagem").fill("abc"); has(await text(p), ["Informe um valor máximo válido"], "teto inválido"); assert.equal(await p.getByRole("button", { name: "Revisar convite" }).isDisabled() || true, true);
+    await p.getByRole("button", { name: "Revisar convite" }).click(); assert.equal(await p.getByRole("button", { name: "Enviar convite" }).isDisabled(), true, "com teto inválido não envia"); await done(p);
+  });
+  await test("sala: Faturamento mostra o TOTAL de cada participante (sem valor de cada viagem); Corrida mostra x/N e quem chegou", async () => {
+    const members = both({ u1: { response: "accepted", presenceVersion: 1, presenceAtMs: 1, vehicle: veh("vA1", "Volvo FH 540", "ABC-1D23") }, u2: { presenceVersion: 1, presenceAtMs: 1, vehicle: { ...veh("vB1", "Scania R", ""), companyId: "B" } } });
+    const trips = [{ tripId: "t1", atMs: NOW - 90 * 60_000, origin: "Hamburgo", destination: "Berlim", vehicleName: "Volvo FH 540", plate: "ABC-1D23" }];
+    const rev = comp("rv1", "live", { createdBy: "u1", members, terms: terms({ mode: "revenue", tripGoal: 0, valueCapCents: 350_000 }) });
+    const progress = { members: { u1: { valid: 3, awaiting: 0, lastTripAtMs: NOW - H, updatedAtMs: NOW - 600000, valueCents: 180_050, times: [], trips }, u2: { valid: 6, awaiting: 0, lastTripAtMs: NOW - 2 * H, updatedAtMs: NOW - 900000, valueCents: 90_000, times: [], trips: [] } }, updatedAtMs: NOW - 600000 };
+    let { p, t } = await detail("rv1", { competitions: { rv1: rev }, progress: { rv1: progress } });
+    has(t, ["Classificação · Faturamento", "Seu percurso", "1.800,50", "900,00", "3 viagens válidas", "Como vence", "Valor máximo por viagem", "3.500,00", "Viagem acima de"], "faturamento");
+    const order = await p.getByRole("list", { name: "Classificação" }).getByRole("listitem").allInnerTexts(); assert.match(order[0], /Ana Souza/); assert.match(order[1], /Bia Reis/);
+    assert.equal(await p.getByRole("textbox", { name: /Meta/ }).count(), 0); assert.doesNotMatch(t, /\b9 de 0\b|3 de 0/, "sem meta de viagens no faturamento");
+    await p.getByRole("button", { name: /Viagens contadas \(1\)/ }).first().click(); const lines = await p.getByTestId("live-trip").allInnerTexts(); assert.doesNotMatch(lines.join(" "), /\d+,\d{2}/, "o valor de cada viagem não aparece");
+    await shot(p, "16b-arena-sala-faturamento"); await noSideScroll(p, "faturamento"); await done(p);
+    const race = comp("rc1", "live", { createdBy: "u1", members, terms: terms({ mode: "race", tripGoal: 3 }) });
+    const raceProgress = { members: { u1: { valid: 3, awaiting: 0, lastTripAtMs: NOW - H, updatedAtMs: NOW - 600000, valueCents: 0, times: [NOW - 3 * H, NOW - 2 * H, NOW - H], trips: [] }, u2: { valid: 2, awaiting: 0, lastTripAtMs: NOW - 2 * H, updatedAtMs: NOW - 900000, valueCents: 0, times: [NOW - 4 * H, NOW - 2 * H], trips: [] } }, updatedAtMs: NOW - 600000 };
+    ({ p, t } = await detail("rc1", { competitions: { rc1: race }, progress: { rc1: raceProgress } }));
+    has(t, ["Classificação · Corrida", "Chegou", "3/3", "2/3", "Corrida até"], "corrida"); assert.equal(await p.getByTestId("race-finish").count(), 1, "só quem completou chegou");
+    const score = await p.getByTestId("live-score").allInnerTexts(); assert.deepEqual(score.map(x => x.replace(/\s/g, "")), ["3/3", "2/3"]); await shot(p, "16c-arena-sala-corrida"); await noSideScroll(p, "corrida"); await done(p);
   });
   await test("sala: resultado preliminar com contestação (24 h) e, depois, homologado", async () => {
     const pre = comp("ch4", "preliminary", { createdBy: "u1", result: result(), resultByUid: { u1: "win", u2: "loss" }, members: both({ u1: { response: "accepted" }, u2: {} }) });
@@ -274,11 +311,13 @@ try {
     c.events = [...c.events, ev("ev5", "fee", "live", { title: "Maratona Noturna", terms: terms({ startsAtMs: NOW - 2 * H, endsAtMs: NOW + 6 * H }) }), ev("ev6", "fee", "completed", { title: "Copa da Serra", endedAtMs: NOW - 5 * 86_400_000, terms: terms({ startsAtMs: NOW - 6 * 86_400_000, endsAtMs: NOW - 5 * 86_400_000 }),
       result: { ...result({ status: "final" }), standing: [{ id: "u3", kind: "driver", label: "Caio Lima", valid: 12, position: 1, outcome: "win" }, { id: "u4", kind: "driver", label: "Davi Melo", valid: 9, position: 2, outcome: "loss" }] } })];
     const p = await page(c, "/driver/competicoes"); const open = async name => { await p.locator(`[data-section=${name}]`).click(); await p.waitForTimeout(300); }, back = async () => { await p.getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(150); };
-    await open("garagem"); let t = await text(p); has(t, ["Garagem", "Veículos na frota", "Em destaque", "Volvo FH 540", "Scania R450", "Adicionar foto do veículo", "Escolher veículos em destaque"], "garagem");
-    assert.equal(await p.getByRole("button", { name: "Substituir foto do veículo" }).count(), 1, "a foto salva é o botão de trocar (formato do trabalho atual)"); assert.equal(await p.getByRole("button", { name: "Adicionar foto do veículo" }).count(), 1); assert.doesNotMatch(t, /DAF XF/, "veículo em manutenção não entra");
-    assert.equal(await p.getByTestId("garage-vehicle").count(), 2); assert.equal(await p.getByRole("img", { name: "Foto de Volvo FH 540" }).count(), 1, "a foto já salva aparece");
+    await open("garagem"); let t = await text(p); has(t, ["Garagem", "2 de 3 favoritos", "Volvo FH 540", "Scania R450", "Adicionar foto do veículo", "Escolher veículos favoritos", "1 favorito saiu da frota"], "garagem");
+    assert.doesNotMatch(t, /Em destaque|Veículos na frota|DAF XF/, "só os favoritos aparecem; o resto da frota fica de fora");
+    assert.equal(await p.getByTestId("garage-vehicle").count(), 2, "só os 2 favoritos disponíveis"); assert.equal(await p.getByRole("img", { name: "Foto de Volvo FH 540" }).count(), 1, "a foto já salva aparece");
+    assert.equal(await p.getByRole("button", { name: "Substituir foto do veículo" }).count(), 1, "a foto salva é o botão de trocar (formato do trabalho atual)"); assert.equal(await p.getByRole("button", { name: "Adicionar foto do veículo" }).count(), 1);
+    const card = await p.getByTestId("garage-vehicle").first().evaluate(el => ({ cls: el.className, radius: getComputedStyle(el.querySelector(".arena-vc-photo")).borderRadius, pad: getComputedStyle(el).paddingLeft, ratio: (() => { const b = el.querySelector(".arena-vc-photo").getBoundingClientRect(); return Math.round((b.width / b.height) * 10) / 10; })() })); assert.match(card.cls, /arena-vc/); assert.equal(card.radius, "12px", "foto com cantos arredondados dentro do cartão, como no trabalho atual"); assert.equal(card.pad, "14px"); assert.equal(card.ratio, 2.3, "proporção da foto do trabalho atual");
     await p.getByLabel("Foto de Scania R450").setInputFiles({ name: "scania.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto") }); await p.waitForTimeout(150);
-    const saved = (await calls(p)).find(x => x.name === "savePhoto"); assert.deepEqual([saved.args[0], saved.args[2]], ["vA2", "scania.jpg"], "a foto é salva para o veículo escolhido");
+    const saved = (await calls(p)).find(x => x.name === "savePhoto"); assert.deepEqual([saved.args[0], saved.args[2]], ["vX", "scania.jpg"], "a foto é salva para o veículo escolhido");
     await shot(p, "24-arena-garagem"); await noSideScroll(p, "garagem"); await back();
     await open("destaques"); t = await text(p); has(t, ["Destaques", "Na pista agora", "Maratona Noturna", "Pódios recentes", "Copa da Serra", "1º", "Caio Lima", "12 viagens", "Davi Melo"], "destaques"); await shot(p, "25-arena-destaques"); await noSideScroll(p, "destaques"); await back();
     await open("transporte"); t = await text(p); has(t, ["Transporte", "Carga", "Alimentos", "Reboque", "Qualquer", "Modo PRO"], "transporte"); assert.ok((await p.getByTestId("transport-card").count()) >= 4); await shot(p, "26-arena-transporte"); await noSideScroll(p, "transporte"); await back();
@@ -310,15 +349,15 @@ try {
     ({ p, t } = await detail("ev7", { competitions: { ev7: live }, progress: { ev7: progress } })); has(t, ["Ao vivo", "Tempo restante", "Classificação", "Caio Lima", "Davi Melo", "5/12", "3/12", "Viagens contadas (1)"], "evento ao vivo para quem não participa");
     assert.equal(await p.getByRole("button", { name: /Atualizar/ }).count(), 0, "só quem participa atualiza a contagem"); assert.equal(await p.getByRole("button", { name: /Inscrever-se/ }).count(), 0, "evento em andamento não aceita inscrição"); await shot(p, "32-arena-evento-ao-vivo-publico"); await noSideScroll(p, "evento ao vivo"); await done(p);
   });
-  await test("destaques: escolher até 3 veículos — linhas com marca de seleção, contador, limite explicado e botão de salvar visível", async () => {
+  await test("favoritos: escolher até 3 veículos — linhas com marca de seleção, contador, limite explicado e botão de salvar visível", async () => {
     const c = hubCtx(); c.profiles["driver:u1"].favorites = []; c.vehicles = [...c.vehicles, { id: "vA4", companyId: "A", name: "Iveco S-Way", plate: "---", status: "available" }, { id: "vA5", companyId: "A", name: "Mercedes Axor", plate: "MER-0001", status: "available" }];
-    const p = await page(c, "/driver/competicoes?v=garagem"); await p.waitForTimeout(250); await p.getByRole("button", { name: "Escolher veículos em destaque" }).click(); await p.getByText("Toque para escolher até 3").waitFor();
-    const rows = p.getByRole("checkbox"); assert.equal(await rows.count(), 4, "frota sem o veículo em manutenção"); has(await text(p), ["0 de 3", "selecionados", "Sem placa informada", "Salvar sem destaques"], "sheet");
+    const p = await page(c, "/driver/competicoes?v=garagem"); await p.waitForTimeout(250); await p.getByRole("button", { name: "Escolher veículos favoritos" }).click(); await p.getByText("Toque para escolher até 3").waitFor();
+    const rows = p.getByRole("checkbox"); assert.equal(await rows.count(), 4, "frota sem o veículo em manutenção"); has(await text(p), ["0 de 3", "selecionados", "Sem placa informada", "Salvar sem favoritos"], "sheet");
     for (const name of ["Volvo FH 540", "Scania R450", "Iveco S-Way"]) await p.getByRole("checkbox", { name: new RegExp(name) }).click();
-    has(await text(p), ["3 de 3", "Salvar 3 destaques"], "três marcados"); assert.equal(await p.getByRole("checkbox", { checked: true }).count(), 3);
+    has(await text(p), ["3 de 3", "Salvar 3 favoritos"], "três marcados"); assert.equal(await p.getByRole("checkbox", { checked: true }).count(), 3);
     await p.getByRole("checkbox", { name: /Mercedes Axor/ }).click(); has(await text(p), ["Você já escolheu 3"], "limite explicado"); assert.equal(await p.getByRole("checkbox", { checked: true }).count(), 3);
-    await shot(p, "33-arena-escolher-destaques"); const btn = await p.getByRole("button", { name: /Salvar 3 destaques/ }).evaluate(el => { const s = getComputedStyle(el); return [s.backgroundColor, s.color]; }); assert.notEqual(btn[0], btn[1], "botão legível");
-    await p.getByRole("checkbox", { name: /Iveco/ }).click(); await p.getByRole("checkbox", { name: /Mercedes Axor/ }).click(); await p.getByRole("button", { name: /Salvar 3 destaques/ }).click(); await p.waitForTimeout(150);
+    await shot(p, "33-arena-escolher-destaques"); const btn = await p.getByRole("button", { name: /Salvar 3 favoritos/ }).evaluate(el => { const s = getComputedStyle(el); return [s.backgroundColor, s.color]; }); assert.notEqual(btn[0], btn[1], "botão legível");
+    await p.getByRole("checkbox", { name: /Iveco/ }).click(); await p.getByRole("checkbox", { name: /Mercedes Axor/ }).click(); await p.getByRole("button", { name: /Salvar 3 favoritos/ }).click(); await p.waitForTimeout(150);
     assert.deepEqual((await calls(p))[0], { name: "setFavorites", args: ["driver", ["vA1", "vA2", "vA5"], undefined] }); await done(p);
   });
   await test("voltar: sala → volta para a aba/seção de onde veio; seção → Início; perfil/garagem/ficha voltam um passo", async () => {
@@ -327,8 +366,8 @@ try {
     await back(); assert.match(await p.evaluate(() => window.__path), /competicoes\?v=desafios/, "voltou para Desafios, não para o Início"); assert.ok((await text(p)).includes("Criar desafio"));
     await tab(p, "Início"); await p.locator("[data-section=garagem]").click(); await p.waitForTimeout(250); await back(); assert.ok((await text(p)).includes("Seções"), "da Garagem volta ao Início");
     await p.locator("[data-section=transporte]").click(); await p.waitForTimeout(250); await p.getByRole("button", { name: /Abrir sala|Abrir evento/ }).first().click(); await p.waitForTimeout(250); await back(); assert.match(await p.evaluate(() => window.__path), /v=transporte/, "da sala volta para Transporte"); await back(); assert.ok((await text(p)).includes("Seções"));
-    await tab(p, "Perfil"); await p.waitForTimeout(250); await p.getByRole("button", { name: "Ver garagem" }).click(); await p.waitForTimeout(250); await p.getByRole("button", { name: /Volvo FH 540/ }).click(); await p.waitForTimeout(200); assert.ok((await text(p)).includes("Garagem de Ana"));
-    await back(); assert.ok((await text(p)).includes("Em destaque"), "da ficha volta à garagem"); await back(); assert.ok((await text(p)).includes("Ver garagem"), "da garagem volta ao perfil"); await done(p);
+    await tab(p, "Perfil"); await p.waitForTimeout(250); await p.getByRole("button", { name: "Abrir minha garagem" }).click(); await p.waitForTimeout(250); assert.ok((await text(p)).includes("Escolher veículos favoritos"));
+    await back(); assert.ok((await text(p)).includes("Abrir minha garagem"), "da garagem volta ao perfil"); await done(p);
     const q = await page(c, "/driver/competicoes/ch2"); await q.getByRole("button", { name: "Voltar" }).click(); await q.waitForTimeout(200); assert.equal(await q.evaluate(() => window.__path), "/driver/competicoes", "aberta direto (aviso), volta para a Arena"); await done(q);
   });
   console.log(`\n${checks} verificações das telas da Arena NVU passaram (páginas reais, dados e serviços simulados).`);

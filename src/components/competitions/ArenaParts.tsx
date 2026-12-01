@@ -159,7 +159,7 @@ function SlotView({ slot }: { slot: Slot }) {
 export function Versus({ left, right, score, caption }: { left: Slot[]; right: Slot[]; score?: string; caption?: string }) {
   return <div className="arena-vs">
     <div style={{ display: "grid", gap: 12, justifyItems: "center", minWidth: 0 }}>{left.map(slot => <SlotView key={slot.key} slot={slot} />)}</div>
-    <div className="arena-vs-mid">{score ? <b>{score}</b> : <span className="arena-vs-x">×</span>}{caption ? <small>{caption}</small> : null}</div>
+    <div className="arena-vs-mid" data-long={score && score.length > 9 ? "1" : "0"}>{score ? <b>{score.length > 9 ? score.split(" × ").map((part, index) => <React.Fragment key={index}>{index ? <i>×</i> : null}<span>{part}</span></React.Fragment>) : score}</b> : <span className="arena-vs-x">×</span>}{caption ? <small>{caption}</small> : null}</div>
     <div style={{ display: "grid", gap: 12, justifyItems: "center", minWidth: 0 }}>{right.map(slot => <SlotView key={slot.key} slot={slot} />)}</div>
   </div>;
 }

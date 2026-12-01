@@ -20,7 +20,7 @@ export type CompetitiveProfile = {
 };
 export type ChallengeInput = {
   modality: "duel" | "pairs" | "companies"; opponentIds?: string[]; partnerId?: string; companyId?: string; representativeId?: string; companies?: { companyId: string; representativeId: string }[];
-  terms: { tripGoal: number; startsAtMs: number; endsAtMs: number; transport: { cargoType: string; notes: string; trailerRule: string }; vehicles: { mode: "any" | "models"; models: string[] } };
+  terms: { tripGoal: number; mode?: "trips" | "race" | "revenue"; valueCapCents?: number | null; startsAtMs: number; endsAtMs: number; transport: { cargoType: string; notes: string; trailerRule: string }; vehicles: { mode: "any" | "models"; models: string[] } };
   requestId?: string;
 };
 export type HistoryFilters = { modality?: Modality | ""; simulatorId?: string; status?: Status | ""; fromMs?: number; toMs?: number };

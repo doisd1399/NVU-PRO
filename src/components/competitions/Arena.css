@@ -110,7 +110,8 @@
 /* confronto: duas pessoas frente a frente */
 .arena-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; }
 .arena-vs-side { display: grid; justify-items: center; gap: 6px; text-align: center; min-width: 0; } .arena-vs-side strong { max-width: 100%; font-size: 14.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .arena-vs-side small { max-width: 100%; font-size: 12px; color: var(--ar-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.arena-vs-mid { display: grid; justify-items: center; gap: 2px; } .arena-vs-mid b { font-size: 30px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; } .arena-vs-mid small { font-size: 12px; color: var(--ar-muted); font-weight: 600; text-align: center; }
+.arena-vs-mid { display: grid; justify-items: center; gap: 2px; } .arena-vs-mid b { font-size: 30px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; } .arena-vs-mid[data-long="1"] b { display: grid; justify-items: center; gap: 0; font-size: 17px; line-height: 1.25; } .arena-vs-mid[data-long="1"] b i { font-style: normal; font-size: 12px; color: var(--ar-muted); font-weight: 600; }
+.arena-vs-mid small { font-size: 12px; color: var(--ar-muted); font-weight: 600; text-align: center; }
 .arena-vs-x { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--ar-line); color: var(--ar-muted); font-size: 15px; font-weight: 700; }
 .arena-match { display: grid; border-radius: 18px; border: 1px solid var(--ar-line); background: var(--ar-panel); overflow: hidden; }
 .arena-match .arena-cover { border-radius: 0; }
@@ -228,9 +229,6 @@
 .arena-title-ic { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--ar-soft); color: var(--ar-text); }
 .arena-title-ic svg { width: 26px; height: 26px; }
 .arena-main:first-child { padding-top: 14px; }
-.arena-gcard .nvu-driver-op-photo { position: relative; border-radius: 0; }
-.arena-gcard .nvu-driver-op-photo-note { margin: 8px 14px 0; }
-.arena-gcard > .hidden { display: none; }
 
 /* escolha dos veículos em destaque */
 .arena-pickmain { padding-bottom: 8px; }
@@ -243,3 +241,19 @@
 .arena-pickrow-t { display: grid; min-width: 0; } .arena-pickrow-t strong { font-size: 15.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .arena-pickrow-t small { font-size: 12.5px; color: var(--ar-muted); }
 .arena-pickrow-box { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; border: 2px solid var(--ar-line); } .arena-pickrow[data-on="1"] .arena-pickrow-box { background: var(--ar-action); border-color: var(--ar-action); color: var(--ar-action-ink); }
 .arena-pickfoot { position: sticky; bottom: 0; padding: 10px 0 4px; background: linear-gradient(180deg, transparent, var(--ar-bg) 30%); }
+
+
+/* cartão de veículo no formato do trabalho atual do motorista (mesma geometria e mesmas cores do cartão do painel) */
+.arena-vc { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border-radius: 16px; background: color-mix(in srgb, var(--nvu-surface, #fff) 55%, var(--nvu-strip, #edf2f5)); }
+:root:not(.dark) .arena-vc { background: var(--nvu-surface, #fff); border: 1px solid var(--nvu-line, #dce5eb); box-shadow: 0 1px 3px rgb(24 35 50 / .07); }
+.arena-vc[data-unavailable="1"] { opacity: .6; }
+.arena-vc-photo { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 2.3; padding: 0; border: 0; overflow: hidden; border-radius: 12px; background: var(--nvu-strip, #edf2f5); color: var(--nvu-muted, #65758a); cursor: pointer; }
+div.arena-vc-photo { cursor: default; }
+.arena-vc-photo:disabled { cursor: wait; }
+.arena-vc-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.arena-vc-empty { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.arena-vc-busy { position: absolute; right: 8px; bottom: 8px; padding: 3px 10px; border-radius: 8px; background: rgb(0 0 0 / .7); color: #fff; font-size: 12px; }
+.arena-vc-note { margin: 0; color: var(--nvu-muted, #65758a); font-size: 12px; line-height: 1.4; } .arena-vc-note[data-tone="error"] { color: #d63d55; } .dark .arena-vc-note[data-tone="error"] { color: #ff8fa8; }
+.arena-vc-line { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+.arena-vc-name { display: flex; flex-direction: column; flex: 1; min-width: 0; } .arena-vc-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15.5px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; } .arena-vc-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--nvu-muted, #65758a); font-size: 12.5px; line-height: 1.3; }
+.arena-vc-tag { flex-shrink: 0; max-width: 36%; padding: 5px 10px; border-radius: 9px; background: var(--nvu-strip, #edf2f5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; line-height: 1.2; font-weight: 700; }
