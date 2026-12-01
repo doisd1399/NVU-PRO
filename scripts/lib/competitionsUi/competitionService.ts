@@ -1,7 +1,7 @@
 import { normalizeCompetition, normalizeProgress, normalizeSettings } from "../../../src/lib/competitions";
 type G = { __ctx: Record<string, any>; __calls: { name: string; args: unknown[] }[] };
 const g = () => globalThis as unknown as G;
-const record = (name: string, ...args: unknown[]) => { g().__calls.push({ name, args }); return Promise.resolve({ success: true, competitionId: "ch_new", replayed: false, status: "confirmed", applied: false, declined: false, eligibility: "eligible", credited: 1, orderId: "po_1", environment: "test", amountCents: 2500, weekKey: "2026-11-30", throttled: false, eventId: "ev_1", proposalId: "pr_1", version: 2, favorites: [] }); };
+const record = (name: string, ...args: unknown[]) => { g().__calls.push({ name, args }); return Promise.resolve({ success: true, competitionId: "ch_new", replayed: false, status: "confirmed", applied: false, declined: false, eligibility: "eligible", credited: g().__ctx.credited ?? 1, orderId: "po_1", environment: "test", amountCents: 2500, weekKey: "2026-11-30", throttled: false, eventId: "ev_1", proposalId: "pr_1", version: 2, favorites: [] }); };
 const emit = <T,>(onData: (value: T, cache: boolean) => void, value: T, cache = false) => { const timer = setTimeout(() => onData(value, cache), 0); return () => clearTimeout(timer); };
 export const competitionService = {
   newRequestId: () => "req-fixed",

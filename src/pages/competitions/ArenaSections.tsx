@@ -123,10 +123,13 @@ export function PasseView({ passes, onBuy }: { passes: Pass[]; onBuy: () => void
     <ArenaButton variant="solid" icon="none" onClick={onBuy}>{counts.available ? "Obter mais passes" : "Obter passe"}</ArenaButton>
   </>;
 }
-export function PagamentoView({ onBuy }: { onBuy: () => void }) {
+export function PagamentoView({ passes, onBuy }: { passes: Pass[]; onBuy: () => void }) {
+  const available = passCounts(passes).available;
   return <>
-    <CompetitionPrizesSection />
-    <Section title="Passes"><Note>A compra de passes remunera o serviço de organizar desafios e é identificada como teste enquanto o provedor de pagamento não estiver aprovado.</Note><ArenaButton variant="outline" icon="none" onClick={onBuy}>Comprar passes</ArenaButton></Section>
-    <Note>{PRO_MODE_RULE.short}</Note>
+    <CompetitionPrizesSection title="Prêmios" />
+    <div className="arena-passrow" data-testid="pass-row">
+      <span className="arena-passrow-t"><strong>Passes de organização</strong><small>{available} {available === 1 ? "disponível" : "disponíveis"} · compra de teste até haver provedor aprovado</small></span>
+      <ArenaButton variant="outline" size="sm" icon="none" onClick={onBuy}>Obter passes</ArenaButton>
+    </div>
   </>;
 }

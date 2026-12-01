@@ -348,3 +348,90 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 .dark .arena-hero[data-big="1"] .arena-cover::after { background: linear-gradient(180deg, rgba(0, 0, 0, 0) 52%, rgba(16, 26, 32, .55) 78%, var(--ar-bg) 100%); }
 .arena-hero[data-big="1"] .arena-ava { left: 16px; bottom: -30px; width: 72px; height: 72px; }
 @media (min-width: 640px) { .arena-hero[data-big="1"] { margin-inline: 0; } .arena-hero[data-big="1"] .arena-cover { border-radius: 16px; } }
+
+
+/* ═════════════ Passe obtido: bilhete 3D (PassObtainedScreen) ═════════════
+   Tela cheia sobre a Arena. Fundo e texto seguem o tema; o bilhete é sempre grafite/petróleo com folha turquesa (como as capas). */
+.arena.arena-pass { position: fixed; inset: 0; z-index: 2300; min-height: 0; display: grid; place-items: center; overflow-y: auto; overscroll-behavior: contain; padding: max(18px, env(safe-area-inset-top)) 20px max(18px, env(safe-area-inset-bottom)); outline: 0;
+  background: radial-gradient(120% 70% at 50% 28%, #fffefa 0%, #f5f4f0 55%, #ebe9e3 100%); animation: pass-bg-in .45s ease-out both; }
+.dark .arena.arena-pass { background: radial-gradient(120% 70% at 50% 28%, #12313c 0%, #0b1d26 52%, #08141b 100%); }
+.pass-glow { position: absolute; left: 50%; top: 30%; width: 120vw; max-width: 760px; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none; opacity: .9;
+  background: radial-gradient(closest-side, rgba(98, 220, 208, .22), rgba(98, 220, 208, .06) 55%, transparent 100%); }
+:root:not(.dark) .pass-glow { background: radial-gradient(closest-side, rgba(12, 114, 122, .16), rgba(12, 114, 122, .04) 55%, transparent 100%); }
+.pass-content { position: relative; z-index: 1; display: grid; justify-items: center; gap: 22px; width: min(100%, 360px); }
+
+/* palco 3D: a perspectiva fica aqui; o bilhete gira dentro dela */
+.pass-stage { --pass-rx: 0deg; --pass-ry: 0deg; position: relative; display: grid; place-items: center; width: 100%; padding: 14px 0 26px; perspective: 1100px; perspective-origin: 50% 38%; touch-action: pan-y; }
+.pass-fly { transform-style: preserve-3d; animation: pass-enter 1.05s cubic-bezier(.16, 1, .3, 1) .08s both, pass-float 7s ease-in-out 1.3s infinite; will-change: transform, opacity; }
+.pass-tilt { transform-style: preserve-3d; transform: rotateX(var(--pass-rx)) rotateY(var(--pass-ry)); transition: transform .18s ease-out; }
+.pass-ticket { --pw: min(66vw, 252px); position: relative; width: var(--pw); aspect-ratio: 5 / 7.2; transform-style: preserve-3d; }
+/* espessura: três lajes atrás da face, cada uma um pouco mais fundo e escuro */
+.pass-slab, .pass-face { position: absolute; inset: 0; border-radius: 18px; }
+.pass-slab { background: #06121a; -webkit-mask-image: radial-gradient(circle at 0 71%, #0000 12px, #000 12.5px), radial-gradient(circle at 100% 71%, #0000 12px, #000 12.5px); -webkit-mask-composite: source-in;
+  mask-image: radial-gradient(circle at 0 71%, #0000 12px, #000 12.5px), radial-gradient(circle at 100% 71%, #0000 12px, #000 12.5px); mask-composite: intersect; } /* os entalhes atravessam todas as camadas */
+.pass-slab[data-d="1"] { transform: translateZ(-2px); background: #0a1a23; } .pass-slab[data-d="2"] { transform: translateZ(-4px); background: #081821; } .pass-slab[data-d="3"] { transform: translateZ(-6px); background: #050f16; }
+.pass-face { overflow: hidden; display: grid; grid-template-rows: auto auto auto auto; align-content: start; padding: 18px 20px 0; color: #eef7f8; transform: translateZ(0);
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, .022) 0 1px, transparent 1px 7px),
+    linear-gradient(158deg, #1d3340 0%, #112530 46%, #0a1820 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 0 0 1px rgba(98, 220, 208, .20), inset 0 -26px 40px rgba(0, 0, 0, .28);
+  /* entalhes laterais na altura da perfuração */
+  -webkit-mask-image: radial-gradient(circle at 0 71%, #0000 12px, #000 12.5px), radial-gradient(circle at 100% 71%, #0000 12px, #000 12.5px); -webkit-mask-composite: source-in;
+  mask-image: radial-gradient(circle at 0 71%, #0000 12px, #000 12.5px), radial-gradient(circle at 100% 71%, #0000 12px, #000 12.5px); mask-composite: intersect; }
+.pass-face::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .13) 0%, rgba(255, 255, 255, .03) 34%, transparent 52%); }          /* vidro: reflexo no alto */
+.pass-gloss { position: absolute; right: -22%; top: -30%; width: 90%; aspect-ratio: 1; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(98, 220, 208, .20), transparent); }
+.pass-shine { position: absolute; top: -10%; bottom: -10%; left: -70%; width: 46%; pointer-events: none; transform: translateX(0) skewX(-18deg); opacity: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .26) 50%, transparent); animation: pass-shine 1.35s ease-in-out 1.0s 1 both; will-change: transform, opacity; }
+.pass-face > :not(.pass-gloss):not(.pass-shine):not(.pass-perf):not(.pass-stub) { position: relative; z-index: 1; }
+.pass-top { display: flex; align-items: center; gap: 8px; color: #62dcd0; } .pass-top b { font-size: 10.5px; font-weight: 700; letter-spacing: .26em; }
+.pass-main { display: grid; gap: 2px; margin-top: 28px; }
+.pass-main strong { font-size: clamp(42px, 15.5vw, 58px); line-height: .95; font-weight: 700; letter-spacing: -.02em; background: linear-gradient(180deg, #ffffff 10%, #bfeee9 62%, #62dcd0 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pass-main small { font-size: 11px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: rgba(238, 247, 248, .66); }
+.pass-hair { height: 1px; margin: 20px 0 14px; background: linear-gradient(90deg, rgba(98, 220, 208, .55), rgba(98, 220, 208, .05)); }
+.pass-note { display: grid; gap: 2px; } .pass-note span { font-size: 11px; color: rgba(238, 247, 248, .6); } .pass-note b { font-size: 15px; font-weight: 700; letter-spacing: -.005em; }
+.pass-perf { position: absolute; left: 0; right: 0; bottom: 29%; height: 0; border-top: 1.5px dashed rgba(238, 247, 248, .30); z-index: 1; }
+.pass-stub { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; height: 29%; padding: 0 22px; background: linear-gradient(180deg, rgba(0, 0, 0, .0), rgba(0, 0, 0, .26)); }
+.pass-stub span { font-size: 15px; font-weight: 700; } .pass-stub i { font-style: normal; font-size: 9.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: rgba(238, 247, 248, .55); } .pass-stub i[data-test="1"] { color: #f0b85c; }
+.pass-shadow { position: absolute; left: 50%; bottom: 6px; width: min(54vw, 210px); height: 22px; translate: -50% 0; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(0, 0, 0, .5), transparent); opacity: .55; animation: pass-shadow-in 1.05s ease-out .08s both; }
+:root:not(.dark) .pass-shadow { opacity: .32; }
+
+.pass-copy { display: grid; justify-items: center; gap: 8px; text-align: center; animation: pass-copy-in .7s cubic-bezier(.2, .8, .2, 1) .55s both; }
+.pass-copy h1 { color: var(--ar-text); font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
+.pass-copy p { font-size: 13.5px; line-height: 1.5; color: var(--ar-muted); max-width: 30ch; margin-inline: auto; text-wrap: pretty; }
+.pass-count { font-size: 13px; color: var(--ar-text); } .pass-count b { font-weight: 800; }
+.pass-test { font-size: 12px; line-height: 1.4; color: var(--ar-muted); max-width: 32ch; } .pass-test b { color: var(--ar-state); font-weight: 700; }
+.pass-actions { display: grid; justify-items: center; gap: 4px; animation: pass-copy-in .7s cubic-bezier(.2, .8, .2, 1) .75s both; }
+.pass-btn { min-height: 44px; min-width: 188px; padding: 0 22px; border-radius: 12px; border: 1px solid transparent; font-size: 14.5px; font-weight: 600; letter-spacing: .005em; }
+.pass-btn[data-v="primary"] { background: var(--ar-action); color: var(--ar-action-ink); }
+.dark .pass-btn[data-v="primary"] { background: rgba(98, 220, 208, .14); border-color: rgba(98, 220, 208, .46); color: #e8fbf9; }
+.dark .pass-btn[data-v="primary"]:hover { background: rgba(98, 220, 208, .22); }
+.pass-btn[data-v="quiet"] { background: transparent; color: var(--ar-muted); min-height: 40px; font-weight: 600; }
+.pass-btn:focus-visible { outline: 2px solid var(--ar-text); outline-offset: 2px; }
+
+@keyframes pass-bg-in { from { opacity: 0; } to { opacity: 1; } }
+/* entrada: sobe de baixo, deitado e levemente girado, e assenta com leve sobreposição */
+@keyframes pass-enter { 0% { opacity: 0; transform: translate3d(0, 64px, -160px) rotateX(58deg) rotateZ(-9deg) scale(.84); } 55% { opacity: 1; } 100% { opacity: 1; transform: translate3d(0, 0, 0) rotateX(0) rotateZ(0) scale(1); } }
+@keyframes pass-float { 0%, 100% { transform: translate3d(0, 0, 0) rotateY(-4deg) rotateX(1.5deg); } 50% { transform: translate3d(0, -7px, 0) rotateY(4deg) rotateX(-1.5deg); } }
+@keyframes pass-shine { 0% { transform: translateX(0) skewX(-18deg); opacity: 0; } 18% { opacity: 1; } 100% { transform: translateX(520%) skewX(-18deg); opacity: 0; } }
+@keyframes pass-shadow-in { from { opacity: 0; transform: scaleX(.6); } to { opacity: .55; transform: scaleX(1); } }
+@keyframes pass-copy-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .arena.arena-pass, .pass-fly, .pass-shine, .pass-shadow, .pass-copy, .pass-actions { animation: none; }
+  .pass-fly { will-change: auto; } .pass-shine { opacity: 0; } .pass-tilt { transition: none; }
+}
+@media (max-height: 760px) { .pass-content { gap: 14px; } .pass-stage { padding: 8px 0 18px; } .pass-ticket { --pw: min(54vw, 214px); } }
+@media (max-height: 660px) { .pass-content { gap: 8px; } .pass-ticket { --pw: min(46vw, 170px); } .pass-main { margin-top: 18px; } .pass-main strong { font-size: 34px; } .pass-hair { margin: 12px 0 9px; } .pass-copy { gap: 5px; } .pass-copy h1 { font-size: 21px; } .pass-copy p { display: none; } }
+
+
+/* Pagamento: saldo em destaque, três linhas de apoio e uma só indicação de ambiente de testes */
+.arena-env { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ar-state) 45%, transparent); background: var(--ar-state-bg); color: var(--ar-state) !important; font-size: 11.5px !important; font-weight: 700 !important; letter-spacing: .01em; white-space: nowrap; }
+.arena-wallet { border-radius: 18px; border: 1px solid var(--ar-line); background: var(--ar-panel); padding: 16px 16px 4px; }
+.arena-wallet-main { display: grid; gap: 4px; padding-bottom: 14px; } .arena-wallet-main small { font-size: 12.5px; font-weight: 600; color: var(--ar-muted); }
+.arena-wallet-main b { font-size: 36px; line-height: 1; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.arena-wallet-lines { margin: 0; display: grid; } .arena-wallet-lines > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; border-top: 1px solid var(--ar-line); font-size: 14px; }
+.arena-wallet-lines dt { color: var(--ar-muted); } .arena-wallet-lines dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.arena-h3 { font-size: 15px; font-weight: 700; margin-top: 4px; }
+.arena-passrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--ar-line); background: var(--ar-panel); }
+.arena-passrow-t { display: grid; gap: 2px; min-width: 0; } .arena-passrow-t strong { font-size: 14.5px; font-weight: 700; } .arena-passrow-t small { font-size: 12px; line-height: 1.35; color: var(--ar-muted); }
+.arena-passrow .arena-btn { flex: none; }

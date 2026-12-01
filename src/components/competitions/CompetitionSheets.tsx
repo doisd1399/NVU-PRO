@@ -5,6 +5,7 @@ import { competitionService } from "../../services/competitionService";
 import { SANDBOX_PASS_PRICE_CENTS, competitionErrorMessage, effectivePassPrice, financeEnvironment, formatMoneyCents, type Pass, type Settings } from "../../lib/competitions";
 import { TestEnvironmentBanner } from "./CompetitionParts";
 import { parseMoneyToCents } from "../../lib/partnerships";
+import type { PassObtainedInfo } from "./PassObtained";
 
 /** Data e hora digitadas valem no horário de Brasília (o mesmo que o app mostra). */
 export const brtToMs = (value: string): number => value ? Date.parse(`${value}:00-03:00`) : NaN;
@@ -14,20 +15,22 @@ export const msToBrtInput = (ms: number): string => ms ? new Date(ms - 3 * 3_600
  * Compra de passes. O preço vem da organização; enquanto ela não define, o ambiente de TESTES usa um preço simulado (nenhum dinheiro real).
  * Em testes o próprio comprador conclui a compra simulada em um toque; pagamento real só é creditado pelo provedor, depois de confirmado.
  */
-export function BuyPassesSheet({ settings, isOrganization, onClose, passes }: { settings: Settings | null; isOrganization: boolean; onClose: () => void; passes: Pass[] }) {
+export function BuyPassesSheet({ settings, isOrganization, onClose, passes, onObtained }: { settings: Settings | null; isOrganization: boolean; onClose: () => void; passes: Pass[]; /** Quando informado, a confirmação da compra abre a tela "Você ganhou um novo passe!" no lugar do aviso simples. */ onObtained?: (info: PassObtainedInfo) => void }) {
   const [quantity, setQuantity] = useState(1), [busy, setBusy] = useState(false), [order, setOrder] = useState<{ id: string; environment: "test" | "live" } | null>(null), [error, setError] = useState("");
   const { cents: price, simulated } = effectivePassPrice(settings), environment = settings ? financeEnvironment(settings) : "test";
+  /** Compra de teste confirmada pelo servidor: mostra a tela do passe (ou o aviso simples, sem o painel que a abre). */
+  const obtained = (credited: number) => { onClose(); if (onObtained) onObtained({ count: Math.max(1, credited), environment: "test" }); else toast.success(`${credited} ${credited === 1 ? "passe creditado" : "passes creditados"} (teste).`); };
   const buy = async () => {
     setBusy(true); setError("");
     try {
       const result = await competitionService.buyPasses(quantity);
       setOrder({ id: result.orderId, environment: result.environment });
-      if (result.environment === "test") { const done = await competitionService.confirmSandboxOrder(result.orderId); toast.success(`${done.credited} ${done.credited === 1 ? "passe creditado" : "passes creditados"} (teste).`); onClose(); }
+      if (result.environment === "test") { const done = await competitionService.confirmSandboxOrder(result.orderId); obtained(done.credited); }
     } catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
   };
   const confirmTest = async () => {
     if (!order) return; setBusy(true); setError("");
-    try { const r = await competitionService.confirmSandboxOrder(order.id); toast.success(`${r.credited} ${r.credited === 1 ? "passe creditado" : "passes creditados"} (teste).`); onClose(); }
+    try { const r = await competitionService.confirmSandboxOrder(order.id); obtained(r.credited); }
     catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
   };
   const available = passes.filter(p => p.state === "available").length;

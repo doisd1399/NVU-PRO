@@ -3,8 +3,8 @@ import { toast } from "sonner";
 import { useSessionStore } from "../../context/AppContext";
 import { competitionService } from "../../services/competitionService";
 import { MIN_PAYOUT_CENTS, competitionErrorMessage, financeEnvironment, formatMoneyCents, walletTotals, weekKeyBRT, type Settings, type WalletEntry } from "../../lib/competitions";
-import { ArenaButton, Note, Section, Tile, Tiles } from "./ArenaParts";
-import { TestEnvironmentBanner, isOnlineNow, useOnline, walletStateText } from "./CompetitionParts";
+import { ArenaButton, Note, Section } from "./ArenaParts";
+import { isOnlineNow, useOnline, walletStateText } from "./CompetitionParts";
 import "./Competitions.css";
 
 /**
@@ -12,7 +12,7 @@ import "./Competitions.css";
  * gratuito patrocinado aprovado. Uma solicitação por semana (segunda a domingo, Brasília), a partir de R$ 20,01, na chave Pix já cadastrada.
  * Sem provedor de pagamento aprovado e configurado, tudo isto roda em ambiente de TESTES, claramente identificado.
  */
-export function CompetitionPrizesSection() {
+export function CompetitionPrizesSection({ title = "Prêmios de competições" }: { title?: string } = {}) {
   const { currentUser } = useSessionStore();
   const uid = String(currentUser?.id || "");
   const [entries, setEntries] = useState<WalletEntry[]>([]), [settings, setSettings] = useState<Settings | null>(null), [busy, setBusy] = useState(false);
@@ -29,11 +29,21 @@ export function CompetitionPrizesSection() {
     try { const r = await competitionService.requestPayout(); toast.success(r.replayed ? "Você já tem uma solicitação nesta semana." : `Pagamento solicitado: ${formatMoneyCents(r.amountCents)}${r.environment === "test" ? " (teste)" : ""}.`); }
     catch (error) { toast.error(competitionErrorMessage(error, "Não foi possível solicitar o pagamento.")); } finally { setBusy(false); }
   };
-  return <Section title="Prêmios de competições">
-    {environment === "test" ? <TestEnvironmentBanner /> : null}
-    <Tiles><Tile value={formatMoneyCents(totals.pendingCents)} label="Pendente (aguarda homologação)" /><Tile value={formatMoneyCents(totals.availableCents)} label="Disponível" /><Tile value={formatMoneyCents(totals.inPaymentCents)} label="Em pagamento" /><Tile value={formatMoneyCents(totals.paidCents)} label="Pago" /></Tiles>
-    <Note>Prêmios em dinheiro existem apenas em eventos gratuitos patrocinados aprovados. Uma solicitação de pagamento por semana (segunda a domingo, horário de Brasília), a partir de {formatMoneyCents(MIN_PAYOUT_CENTS)}, na sua chave Pix cadastrada.</Note>
-    <ArenaButton variant="solid" icon="none" disabled={busy || !online || totals.availableCents < MIN_PAYOUT_CENTS} onClick={() => void request()}>{totals.availableCents < MIN_PAYOUT_CENTS ? `Saldo disponível abaixo do mínimo` : `Solicitar pagamento da semana de ${week}`}</ArenaButton>
+  const belowMin = totals.availableCents < MIN_PAYOUT_CENTS;
+  return <Section title={title} aside={environment === "test" ? <span className="arena-env" title="Nenhum pagamento real é feito ou recebido">Ambiente de testes</span> : undefined}>
+    <div className="arena-wallet" data-testid="wallet">
+      <div className="arena-wallet-main"><small>Disponível para saque</small><b>{formatMoneyCents(totals.availableCents)}</b></div>
+      <dl className="arena-wallet-lines">
+        <div><dt>Pendente (aguarda homologação)</dt><dd>{formatMoneyCents(totals.pendingCents)}</dd></div>
+        <div><dt>Em pagamento</dt><dd>{formatMoneyCents(totals.inPaymentCents)}</dd></div>
+        <div><dt>Pago</dt><dd>{formatMoneyCents(totals.paidCents)}</dd></div>
+      </dl>
+    </div>
+    {environment === "test" ? <p className="arena-note">Valores simulados: nenhum pagamento real é feito ou recebido até haver um provedor aprovado.</p> : null}
+    <ArenaButton variant="solid" icon="none" disabled={busy || !online || belowMin} onClick={() => void request()}>Solicitar pagamento da semana de {week}</ArenaButton>
+    {belowMin ? <p className="arena-note" data-tone="warn" role="status">Saldo disponível abaixo do mínimo para solicitar.</p> : null}
+    <p className="arena-note">Um pedido por semana (segunda a domingo, horário de Brasília), a partir de {formatMoneyCents(MIN_PAYOUT_CENTS)}, na sua chave Pix cadastrada. Prêmios em dinheiro só em eventos gratuitos patrocinados aprovados.</p>
+    <h3 className="arena-h3">Extrato</h3>
     {entries.length ? <div className="arena-rows">{entries.map(entry => <div className="arena-row" key={entry.id}><span>{walletStateText(entry.state)}</span><span>{formatMoneyCents(entry.amountCents)}</span></div>)}</div> : <Note>Nenhum prêmio ainda.</Note>}
   </Section>;
 }

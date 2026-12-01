@@ -180,7 +180,53 @@ try {
     const p = await page(c, "/driver/competicoes?v=desafios"); assert.match(await text(p), /0 passes disponíveis/);
     await p.getByRole("button", { name: "Obter passe" }).click(); await p.getByText("Passes de organização").waitFor(); const sheet = await p.locator(".nvu-voice-sheet").innerText(); has(sheet.replace(/ /g, " "), ["Ambiente de testes", "R$ 10,00", "preço de teste", "Obter passe (teste)"], "passes");
     await shot(p, "09-arena-passes"); await p.getByRole("button", { name: "Obter passe (teste)" }).click(); await p.waitForTimeout(250);
-    assert.deepEqual((await calls(p)).map(x => x.name), ["buyPasses", "confirmSandboxOrder"], "o comprador conclui a compra de teste sem depender da organização"); assert.deepEqual((await calls(p))[0].args, [1]); await done(p);
+    assert.deepEqual((await calls(p)).map(x => x.name), ["buyPasses", "confirmSandboxOrder"], "o comprador conclui a compra de teste sem depender da organização"); assert.deepEqual((await calls(p))[0].args, [1]);
+    // tela do passe obtido: título, bilhete 3D, texto honesto (ambiente de testes) e botões; fecha com Esc
+    const screen = p.getByTestId("pass-obtained"); await screen.waitFor(); await p.waitForTimeout(1600);
+    has(await screen.innerText(), ["Você ganhou um novo passe!", "PASSE", "ARENA NVU", "Ambiente de testes", "nenhuma cobrança real", "Criar desafio", "Ver meus passes"], "passe obtido");
+    assert.equal(await p.locator(".nvu-voice-sheet").count(), 0, "o painel de compra fecha");
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "sem rolagem lateral"); const box = await p.getByTestId("pass-ticket").boundingBox(); assert.ok(box.width >= 200 && box.width <= 262 && box.height / box.width > 1.3, `bilhete vertical ${Math.round(box.width)}×${Math.round(box.height)}`);
+    const btn = await screen.getByRole("button", { name: "Criar desafio" }).boundingBox(); assert.ok(btn.height >= 40 && btn.height <= 48 && btn.width < 260, `botão discreto (${btn.width}×${btn.height})`);
+    await shot(p, "09b-arena-passe-obtido"); await p.keyboard.press("Escape"); await p.waitForTimeout(200); assert.equal(await p.getByTestId("pass-obtained").count(), 0, "Esc fecha");
+    await done(p);
+    // vários passes + atalhos dos botões
+    c.credited = 3; const q = await page(c, "/driver/competicoes?v=desafios"); await q.getByRole("button", { name: "Obter passe" }).click(); await q.getByRole("button", { name: "Obter passe (teste)" }).click(); await q.getByTestId("pass-obtained").waitFor();
+    has(await q.getByTestId("pass-obtained").innerText(), ["Você ganhou 3 novos passes!", "3 passes"], "plural"); await q.getByTestId("pass-obtained").getByRole("button", { name: "Ver meus passes" }).click(); await q.waitForTimeout(250);
+    assert.equal(await q.getByTestId("pass-obtained").count(), 0); assert.match(await q.evaluate(() => window.__path), /v=passe/, "vai para a seção Passe"); await done(q);
+    const r = await page(c, "/driver/competicoes?v=desafios"); await r.getByRole("button", { name: "Obter passe" }).click(); await r.getByRole("button", { name: "Obter passe (teste)" }).click(); await r.getByTestId("pass-obtained").waitFor();
+    await r.getByTestId("pass-obtained").getByRole("button", { name: "Criar desafio" }).click(); await r.waitForTimeout(250); assert.match(await r.evaluate(() => window.__path), /\/driver\/competicoes\/novo/, "Criar desafio abre o novo desafio"); await done(r);
+  });
+
+  await test("passe obtido: bilhete 3D de verdade (perspectiva, camadas em profundidade, inclinação ao toque), só transform/opacity animados, tema claro e movimento reduzido", async () => {
+    const c = baseCtx(); c.passes = []; c.settings = { passPriceCents: null, sponsorContact: null };
+    const obtain = async p => { await p.getByRole("button", { name: "Obter passe" }).click(); await p.getByRole("button", { name: "Obter passe (teste)" }).click(); await p.getByTestId("pass-obtained").waitFor(); };
+    let p = await page(c, "/driver/competicoes?v=desafios");
+    // desempenho: quadros durante a apresentação com CPU 4× mais lenta (entrada + brilho + flutuação) e sem filtros caros no bilhete
+    const cdp = await p.context().newCDPSession(p); await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    await p.evaluate(() => { window.__fr = []; let last = 0; const loop = t => { if (last) window.__fr.push(t - last); last = t; requestAnimationFrame(loop); }; requestAnimationFrame(loop); });
+    await obtain(p); await p.waitForTimeout(3200);
+    const perf = await p.evaluate(() => { const f = window.__fr.slice(5).sort((a, b) => a - b); const filters = [...document.querySelectorAll(".arena-pass *")].filter(el => { const cs = getComputedStyle(el); return (cs.filter && cs.filter !== "none") || (cs.backdropFilter && cs.backdropFilter !== "none"); }).length; return { n: f.length, p95: f[Math.floor(f.length * .95)], long: f.filter(x => x > 50).length, filters }; });
+    console.log(`   quadros do bilhete (CPU 4×): p95 ${perf.p95.toFixed(1)} ms · acima de 50 ms: ${perf.long}/${perf.n} · elementos com filter/backdrop-filter: ${perf.filters}`);
+    assert.equal(perf.filters, 0, "sem filter/backdrop-filter na tela do passe"); assert.ok(perf.p95 < 34, `fluidez (p95 ${perf.p95.toFixed(1)} ms)`); await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    const anims = await p.evaluate(() => document.getAnimations().filter(a => a.effect?.target?.closest?.(".arena-pass")).map(a => ({ name: a.animationName, props: [...new Set(a.effect.getKeyframes().flatMap(k => Object.keys(k)).filter(k => !["offset", "easing", "composite", "computedOffset"].includes(k)))] })));
+    assert.ok(anims.length >= 5, `animações de apresentação (${anims.map(a => a.name).join(", ")})`); for (const a of anims) assert.ok(a.props.every(k => ["opacity", "transform"].includes(k)), `${a.name}: só transform/opacity (${a.props})`);
+    const geo = await p.evaluate(() => { const q = sel => getComputedStyle(document.querySelector(sel)); const z = [...document.querySelectorAll(".pass-slab")].map(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m43); return { persp: q(".pass-stage").perspective, flyStyle: q(".pass-fly").transformStyle, tiltStyle: q(".pass-tilt").transformStyle, ticketStyle: q(".pass-ticket").transformStyle, z }; });
+    assert.notEqual(geo.persp, "none", "perspectiva no palco"); assert.deepEqual([geo.flyStyle, geo.tiltStyle, geo.ticketStyle], ["preserve-3d", "preserve-3d", "preserve-3d"]); assert.deepEqual(geo.z.sort((x, y) => x - y), [-6, -4, -2], "três lajes de espessura em profundidade");
+    await p.waitForTimeout(1500); const stage = await p.locator(".pass-stage").boundingBox();
+    await p.mouse.move(stage.x + stage.width * .92, stage.y + stage.height * .2); await p.waitForTimeout(260);
+    const tilt = await p.evaluate(() => ({ ry: parseFloat(document.querySelector(".pass-stage").style.getPropertyValue("--pass-ry")), rx: parseFloat(document.querySelector(".pass-stage").style.getPropertyValue("--pass-rx")) })); assert.ok(tilt.ry > 5 && tilt.rx > 3, `inclina na direção do toque (${tilt.ry}°, ${tilt.rx}°)`);
+    await p.mouse.move(2, 2); await p.waitForTimeout(260); assert.equal(await p.evaluate(() => document.querySelector(".pass-stage").style.getPropertyValue("--pass-ry")), "0deg", "volta ao centro");
+    await done(p);
+    // tema claro: fundo claro, texto escuro; o bilhete continua grafite
+    p = await page(c, "/driver/competicoes?v=desafios"); await p.evaluate(() => document.documentElement.classList.remove("dark")); await p.waitForTimeout(150); await obtain(p); await p.waitForTimeout(1700);
+    const light = await p.evaluate(() => { const o = document.querySelector(".arena-pass"); return { bg: getComputedStyle(o).backgroundImage, title: getComputedStyle(o.querySelector("h1")).color, face: getComputedStyle(o.querySelector(".pass-face")).backgroundImage.slice(0, 60), btn: getComputedStyle(o.querySelector(".pass-btn[data-v=primary]")).backgroundColor }; });
+    assert.match(light.bg, /255, 254, 250/, "fundo claro (branco quente)"); assert.equal(light.title, "rgb(23, 23, 23)"); assert.match(light.face, /repeating-linear-gradient|linear-gradient/, "bilhete grafite nos dois temas"); assert.equal(light.btn, "rgb(23, 23, 23)", "botão preto no claro");
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await shot(p, "09c-arena-passe-obtido-claro");
+    await p.setViewportSize({ width: 360, height: 640 }); await p.waitForTimeout(200); const small = await p.getByRole("button", { name: "Ver meus passes" }).boundingBox(); assert.ok(small.y + small.height <= 640, "em tela baixa (360×640) os botões continuam visíveis sem rolar"); await done(p);
+    // movimento reduzido: sem animações, tudo já visível
+    p = await page(c, "/driver/competicoes?v=desafios"); await p.emulateMedia({ reducedMotion: "reduce" }); await obtain(p); await p.waitForTimeout(150);
+    const still = await p.evaluate(() => ({ running: document.getAnimations().filter(a => a.effect?.target?.closest?.(".arena-pass") && a.playState === "running").length, copy: getComputedStyle(document.querySelector(".pass-copy")).opacity, fly: getComputedStyle(document.querySelector(".pass-fly")).opacity }));
+    assert.deepEqual([still.running, still.copy, still.fly], [0, "1", "1"], "reduzir movimento: nada animado e tudo visível"); await done(p);
   });
 
   // ───── Criação do desafio ─────
@@ -355,7 +401,15 @@ try {
     await open("destaques"); t = await text(p); has(t, ["Destaques", "Na pista agora", "Maratona Noturna", "Pódios recentes", "Copa da Serra", "1º", "Caio Lima", "12 viagens", "Davi Melo"], "destaques"); await shot(p, "25-arena-destaques"); await noSideScroll(p, "destaques"); await back();
     await open("passe"); t = await text(p); has(t, ["Passe", "Disponíveis", "Reservados", "Usados", "Obter mais passes"], "passe"); assert.match(await p.locator(".arena-tile").first().innerText(), /^2\s+Disponíveis/);
     await p.getByRole("button", { name: "Obter mais passes" }).click(); await p.getByText("Passes de organização").waitFor(); await p.getByRole("button", { name: "Fechar passes de organização" }).click().catch(() => p.keyboard.press("Escape")); await p.waitForTimeout(150); await back();
-    await open("pagamento"); t = await text(p); has(t, ["Pagamento", "Prêmios de competições", "Ambiente de testes", "Pendente (aguarda homologação)", "Solicitar pagamento da semana"], "pagamento"); await shot(p, "28-arena-pagamento"); await noSideScroll(p, "pagamento"); await done(p);
+    await open("pagamento"); t = await text(p); has(t, ["Pagamento", "Prêmios", "Ambiente de testes", "Disponível para saque", "Pendente (aguarda homologação)", "Em pagamento", "Pago", "Solicitar pagamento da semana", "Extrato", "Passes de organização", "Obter passes", "Valores simulados"], "pagamento");
+    assert.equal((t.match(/Ambiente de testes/g) || []).length, 1, "o ambiente de testes é indicado uma vez só (selo), sem banner repetido"); assert.doesNotMatch(t, /Só contam viagens registradas pelo Modo PRO/, "sem aviso do Modo PRO repetido aqui");
+    const wallet = await p.getByTestId("wallet").boundingBox(), saldo = await p.getByTestId("wallet").locator("b").evaluate(el => parseFloat(getComputedStyle(el).fontSize)), request = await p.getByRole("button", { name: /Solicitar pagamento da semana/ }).boundingBox(), row = await p.getByTestId("pass-row").boundingBox();
+    assert.ok(saldo >= 34, `saldo em destaque (${saldo}px)`); assert.ok(wallet.y < request.y && request.y < row.y, "ordem: saldo → ação → passes"); assert.ok(request.height >= 48 && request.height <= 52 && request.width > 300, "ação principal única em largura total");
+    assert.ok(await p.evaluate(() => document.documentElement.scrollHeight) < 1060, "página mais curta e direta (antes ~1180 px)");
+    assert.equal(await p.getByRole("button", { name: "Obter passes" }).isVisible(), true); await p.getByRole("button", { name: "Obter passes" }).click(); await p.getByText("Passes de organização").nth(1).waitFor(); await p.keyboard.press("Escape");
+    // saldo abaixo do mínimo: o botão fica desligado e o MOTIVO aparece escrito
+    const poor = hubCtx(); poor.wallet = [{ id: "w1", competitionId: "x", amountCents: 1500, state: "available", payoutId: null }]; const pq = await page(poor, "/driver/competicoes?v=pagamento"); await pq.waitForTimeout(150);
+    assert.equal(await pq.getByRole("button", { name: /Solicitar pagamento da semana/ }).isDisabled(), true); has(await text(pq), ["R$ 15,00", "Saldo disponível abaixo do mínimo", "R$ 20,01"], "motivo do botão desligado"); await shot(pq, "28b-arena-pagamento-abaixo-do-minimo"); await done(pq); await shot(p, "28-arena-pagamento"); await noSideScroll(p, "pagamento"); await done(p);
     // as telas Transporte e Veículo continuam existindo (nenhuma funcionalidade removida): só o botão saiu do início
     const q = await page(c, "/driver/competicoes?v=transporte"); await q.waitForTimeout(200); has(await text(q), ["Transporte", "Carga", "Alimentos", "Reboque", "Modo PRO"], "transporte por endereço"); await done(q);
     const r = await page(c, "/driver/competicoes?v=veiculo"); await r.waitForTimeout(200); has(await text(r), ["Veículo", "Permitido", "Volvo FH 540"], "veículo por endereço"); await done(r);

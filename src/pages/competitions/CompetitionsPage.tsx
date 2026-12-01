@@ -14,6 +14,7 @@ import {
 } from "../../components/competitions/ArenaParts";
 import { ProfileScreen } from "../../components/competitions/ProfileScreen";
 import { ArenaCinematicHero } from "../../components/competitions/ArenaCinematicHero";
+import { PassObtainedScreen, type PassObtainedInfo } from "../../components/competitions/PassObtained";
 import { BuyPassesSheet, SettingsSheet } from "../../components/competitions/CompetitionSheets";
 import { CompetitionPrizesSection } from "../../components/competitions/CompetitionPrizesSection";
 import { DestaquesView, GaragemView, PagamentoView, PasseView, SECTION_TITLE, TransporteView, VeiculoView, relevantCompetitions, type SectionView } from "./ArenaSections";
@@ -65,7 +66,7 @@ export default function CompetitionsPage() {
     if (tab && overHome) { setParams({ v: next }, { replace: true, state: { arenaHome: true } }); return; } // aba ↔ aba: troca no lugar
     setParams({ v: next }, { state: { arenaHome: false } });                                           // mais fundo (seção, histórico): empilha
   };
-  const [sheet, setSheet] = useState<"" | "passes" | "settings">("");
+  const [sheet, setSheet] = useState<"" | "passes" | "settings">(""), [obtained, setObtained] = useState<PassObtainedInfo | null>(null);
   const online = useOnline(), now = useNow();
   const settings = data.settings, passes = passCounts(data.passes);
   const open = (c: Competition) => navigate(competitionPath(role, c.id));
@@ -124,7 +125,9 @@ export default function CompetitionsPage() {
   const simulatorOptions = (simulators as { id?: string; name?: string }[]).filter(s => s.id);
 
   const sheets = <>
-    {sheet === "passes" ? <BuyPassesSheet settings={settings} isOrganization={organization} passes={data.passes} onClose={() => setSheet("")} /> : null}
+    {sheet === "passes" ? <BuyPassesSheet settings={settings} isOrganization={organization} passes={data.passes} onClose={() => setSheet("")} onObtained={setObtained} /> : null}
+    {obtained ? <PassObtainedScreen info={obtained} available={passes.available} onClose={() => setObtained(null)}
+      primary={{ label: "Criar desafio", onClick: () => { setObtained(null); navigate(`/${role}/competicoes/novo`); } }} secondary={{ label: "Ver meus passes", onClick: () => { setObtained(null); setView("passe"); } }} /> : null}
     {sheet === "settings" ? <SettingsSheet settings={settings} onClose={() => setSheet("")} /> : null}
   </>;
   const banners = <>{!online ? <OfflineBanner /> : null}{data.error ? <p className="arena-banner" role="alert">Não foi possível atualizar a Arena agora.</p> : null}</>;
@@ -144,7 +147,7 @@ export default function CompetitionsPage() {
       {sectionView === "transporte" ? <TransporteView rows={rows} onOpen={open} /> : null}
       {sectionView === "veiculo" ? <VeiculoView rows={rows} uid={uid} onOpen={open} /> : null}
       {sectionView === "passe" ? <PasseView passes={data.passes} onBuy={() => setSheet("passes")} /> : null}
-      {sectionView === "pagamento" ? <PagamentoView onBuy={() => setSheet("passes")} /> : null}
+      {sectionView === "pagamento" ? <PagamentoView passes={data.passes} onBuy={() => setSheet("passes")} /> : null}
       {sheets}
     </ArenaShell>;
   }
