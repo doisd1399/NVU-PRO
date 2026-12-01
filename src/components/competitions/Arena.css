@@ -288,11 +288,11 @@ div.arena-vc-photo { cursor: default; }
   background:
     linear-gradient(180deg, rgba(var(--cine-bg), 0) 40%, rgba(var(--cine-bg), .3) 54%, rgba(var(--cine-bg), .74) 70%, rgba(var(--cine-bg), .95) 84%, rgb(var(--cine-bg)) 93%, rgb(var(--cine-bg)) 100%),
     radial-gradient(130% 85% at 50% 38%, rgba(var(--cine-petrol), 0) 58%, rgba(var(--cine-petrol), .26) 100%),
-    linear-gradient(180deg, rgba(var(--cine-petrol), .64) 0, rgba(var(--cine-petrol), .3) calc(var(--nvu-safe-top, 0px) + 64px), rgba(var(--cine-petrol), 0) calc(var(--nvu-safe-top, 0px) + 160px)); }
+    linear-gradient(180deg, rgba(var(--cine-petrol), .5) 0, rgba(var(--cine-petrol), .2) calc(var(--nvu-safe-top, 0px) + 60px), rgba(var(--cine-petrol), 0) calc(var(--nvu-safe-top, 0px) + 140px)); }
 :root:not(.dark) .arena-cine-shade { background:
     linear-gradient(180deg, rgba(var(--cine-bg), 0) 38%, rgba(var(--cine-bg), .36) 52%, rgba(var(--cine-bg), .8) 66%, rgba(var(--cine-bg), .97) 80%, rgb(var(--cine-bg)) 90%, rgb(var(--cine-bg)) 100%),
     radial-gradient(130% 85% at 50% 38%, rgba(var(--cine-petrol), 0) 58%, rgba(var(--cine-petrol), .22) 100%),
-    linear-gradient(180deg, rgba(var(--cine-petrol), .62) 0, rgba(var(--cine-petrol), .28) calc(var(--nvu-safe-top, 0px) + 64px), rgba(var(--cine-petrol), 0) calc(var(--nvu-safe-top, 0px) + 160px)); }
+    linear-gradient(180deg, rgba(var(--cine-petrol), .5) 0, rgba(var(--cine-petrol), .2) calc(var(--nvu-safe-top, 0px) + 60px), rgba(var(--cine-petrol), 0) calc(var(--nvu-safe-top, 0px) + 140px)); }
 .arena-cine-body { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 0 16px 18px; }
 .arena-cine-inner { display: grid; justify-items: start; gap: 5px; max-width: 528px; margin: 0 auto; } /* mesma coluna do conteúdo abaixo (560 px menos o respiro lateral) */
 .arena-cine-title { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 34px; line-height: 1.04; font-weight: 700; letter-spacing: -.022em; }
@@ -327,7 +327,9 @@ div.arena-vc-photo { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .arena-cine-layer { will-change: auto; } }
 
 /* Cabeçalho do app sobre a foto (só no celular e só enquanto o início da Arena está aberto; a marca sai junto com a página). */
-html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { padding: 0 !important; overflow: visible !important; overflow-x: clip !important; }
+/* computador: a coluna central do app (1080 px) é liberada só aqui, para a foto ir de ponta a ponta; o conteúdo da Arena segue em 560 px */
+html[data-nvu-arena-hero] body .nvu-desktop-shell .nvu-native-main { width: 100% !important; max-width: none !important; margin-left: 0 !important; margin-right: 0 !important; }
+html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { padding: 0 !important; width: 100% !important; max-width: none !important; margin-inline: 0 !important; overflow: visible !important; overflow-x: clip !important; }
 @media (max-width: 767px) {
   html:is([data-nvu-arena-hero="photo"], [data-nvu-arena-hero="solid"]) body :is(.nvu-native-shell, .nvu-admin-shell-content) { padding-top: 0 !important; }
   /* só ao rolar para baixo da foto o fundo do cabeçalho aparece suavemente; ao abrir a Arena ele já entra transparente (sem piscar) */

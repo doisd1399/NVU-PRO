@@ -61,8 +61,10 @@ export function createCinematicEngine({ root, layers, scenes, reducedMotion, now
     inflight.set(index, job);
     return job;
   };
+  /** A cena serve para o formato atual da área (em pé no celular, larga no tablet/computador) e não falhou. */
+  const fits = (index: number): boolean => { const formats = scenes[index].formats; return !failed.has(index) && (!formats || formats.includes(wide() ? "wide" : "tall")); };
   const nextIndex = (from: number): number => {
-    for (let step = 1; step <= scenes.length; step++) { const i = (from + step) % scenes.length; if (!failed.has(i)) return i; }
+    for (let step = 1; step <= scenes.length; step++) { const i = (from + step) % scenes.length; if (fits(i)) return i; }
     return -1;
   };
 
@@ -135,6 +137,7 @@ export function createCinematicEngine({ root, layers, scenes, reducedMotion, now
   const start = async () => {
     if (!scenes.length) { root.dataset.fallback = "1"; return; }
     for (let i = 0; i < scenes.length && !destroyed; i++) {
+      if (!fits(i)) continue;
       try { await load(i); } catch { continue; }
       if (destroyed) return;
       root.dataset.fallback = "0";

@@ -5,6 +5,46 @@ import { createCinematicEngine } from "./arenaCinematicEngine";
 /** Largura em que o cabeçalho do app fica transparente sobre a foto (celular). Acima disso o cabeçalho segue sólido. */
 export const CINEMATIC_OVERLAY_QUERY = "(max-width: 767px)";
 const HEADER_SELECTOR = ".nvu-native-header, .nvu-admin-header";
+const INK_SELECTOR = "button, [data-nvu-layout-brand], [data-nvu-background-brand], .nvu-wordmark";
+
+/**
+ * Deixa o cabeçalho do app transparente (e os ícones claros) direto no elemento, com prioridade máxima: no Android nativo há regras de
+ * tema com !important e alta especificidade que repintam o cabeçalho, e o estilo em linha é o único que vence todas elas sem mexer
+ * nas outras telas. Tudo o que é aplicado aqui é desfeito ao rolar para baixo da foto e ao sair da Arena.
+ */
+function createHeaderChrome() {
+  const touched = new Set<HTMLElement>();
+  const HEADER_PROPS = ["background", "background-color", "background-image", "border-color", "box-shadow", "backdrop-filter", "-webkit-backdrop-filter"];
+  let header: HTMLElement | null = null, observer: MutationObserver | null = null, on = false;
+  const paint = () => {
+    if (!header) return;
+    header.style.setProperty("background", "transparent", "important");
+    header.style.setProperty("border-color", "transparent", "important");
+    header.style.setProperty("box-shadow", "none", "important");
+    header.style.setProperty("backdrop-filter", "none", "important");
+    header.style.setProperty("-webkit-backdrop-filter", "none", "important");
+    header.style.setProperty("color", "#fff", "important");
+    touched.add(header);
+    header.querySelectorAll<HTMLElement>(INK_SELECTOR).forEach(el => { el.style.setProperty("color", "#fff", "important"); touched.add(el); });
+  };
+  const clear = () => {
+    touched.forEach(el => { HEADER_PROPS.forEach(prop => el.style.removeProperty(prop)); el.style.removeProperty("color"); });
+    touched.clear();
+  };
+  return {
+    set(next: boolean) {
+      if (next === on && (!next || header?.isConnected)) return;
+      on = next; observer?.disconnect(); observer = null; clear();
+      if (!next) return;
+      header = document.querySelector<HTMLElement>(HEADER_SELECTOR);
+      if (!header) return;
+      paint();
+      // botões do cabeçalho que forem recriados (ex.: contador de avisos) recebem a mesma cor
+      if (typeof MutationObserver === "function") { observer = new MutationObserver(paint); observer.observe(header, { childList: true, subtree: true }); }
+    },
+    dispose() { observer?.disconnect(); observer = null; clear(); on = false; },
+  };
+}
 
 /**
  * Enquanto a área cinematográfica está na tela, marca o <html> com `data-nvu-arena-hero`:
@@ -19,13 +59,15 @@ function useHeaderOverlay(rootRef: React.RefObject<HTMLElement | null>, enabled:
     if (!enabled || !root) return;
     const mq = typeof window.matchMedia === "function" ? window.matchMedia(CINEMATIC_OVERLAY_QUERY) : null;
     let frame = 0;
+    const chrome = createHeaderChrome();
     const update = () => {
       frame = 0;
-      if (!mq?.matches) { html.dataset.nvuArenaHero = "inline"; return; }
+      if (!mq?.matches) { html.dataset.nvuArenaHero = "inline"; chrome.set(false); return; }
       const header = document.querySelector<HTMLElement>(HEADER_SELECTOR);
       const headerHeight = header?.getBoundingClientRect().height || 56;
       const next = root.getBoundingClientRect().bottom > headerHeight + 28 ? "photo" : "solid";
       if (html.dataset.nvuArenaHero !== next) html.dataset.nvuArenaHero = next;
+      chrome.set(next === "photo");
     };
     const schedule = () => { if (!frame) frame = window.requestAnimationFrame(update); };
     update();
@@ -37,6 +79,7 @@ function useHeaderOverlay(rootRef: React.RefObject<HTMLElement | null>, enabled:
       window.removeEventListener("resize", schedule);
       mq?.removeEventListener?.("change", schedule);
       if (frame) window.cancelAnimationFrame(frame);
+      chrome.dispose();
       delete html.dataset.nvuArenaHero;
     };
   }, [rootRef, enabled]);

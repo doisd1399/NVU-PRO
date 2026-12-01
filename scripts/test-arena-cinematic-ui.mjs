@@ -41,9 +41,9 @@ const assets = "dist/assets";
 const css = fs.existsSync(assets) ? fs.readdirSync(assets).filter(n => n.endsWith(".css")).map(n => fs.readFileSync(path.join(assets, n), "utf8")).join("\n") : "";
 assert.ok(css.includes(".arena-cine"), "CSS de produção com a área cinematográfica (rode `npx vite build` antes)");
 // Mesma estrutura do DriverLayout: cabeçalho fixo global (menu, NVU, avisos, avatar) e o conteúdo abaixo dele.
-const layout = theme => `<!doctype html><html class="${theme}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/s.css"></head>
-<body class="nvu-workspace-theme"><div class="min-h-screen flex flex-col nvu-workspace-shell">
-<header class="nvu-native-header fixed top-0 left-0 right-0 h-11 md:h-12 flex items-center px-4 md:px-6 justify-between z-50 bg-white dark:bg-nvu-page border-b border-gray-100 dark:border-nvu-line md:border-b-0">
+const layout = (theme, native) => `<!doctype html><html class="${theme}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/s.css"></head>
+<body class="nvu-workspace-theme"><div data-nvu-native-android="${native}" class="nvu-workspace-shell min-h-screen bg-gray-50 dark:bg-nvu-page flex flex-col text-gray-900 dark:text-nvu-text ${native ? "nvu-native-android nvu-native-driver-shell" : "nvu-desktop-shell nvu-desktop-driver-shell"}">
+<header class="nvu-native-header nvu-profile-native-header nvu-profile-chrome-header fixed top-0 left-0 right-0 h-11 md:h-12 flex items-center px-4 md:px-6 justify-between z-50 bg-white dark:bg-nvu-page border-b border-gray-100 dark:border-nvu-line md:border-b-0">
  <div class="flex items-center gap-3"><button type="button" class="nvu-native-menu-button md:hidden p-1.5 text-gray-600 dark:text-nvu-text-soft" aria-label="Abrir menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg></button>
  <div data-nvu-layout-brand class="nvu-native-mobile-brand flex items-center font-bold text-lg text-gray-900 dark:text-nvu-text"><span class="nvu-wordmark">NVU</span></div></div>
  <div class="flex items-center gap-2"><button type="button" aria-label="Notificações" class="relative p-2 rounded-full text-gray-700 dark:text-nvu-text-soft"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/></svg></button>
@@ -58,7 +58,7 @@ const server = createServer((req, res) => {
   const asset = files.get(url.slice(1));
   if (asset) { res.writeHead(200, { "Content-Type": url.endsWith(".webp") ? "image/webp" : "image/jpeg", "Cache-Control": "max-age=3600" }); res.end(Buffer.from(asset.contents)); return; }
   if (url.startsWith("/broken/")) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { "Content-Type": "text/html" }); res.end(layout(url.includes("light") ? "" : "dark"));
+  res.writeHead(200, { "Content-Type": "text/html" }); res.end(layout(url.includes("light") ? "" : "dark", url.includes("native")));
 });
 await new Promise(r => server.listen(0, "127.0.0.1", r));
 const port = server.address().port, shots = process.env.SHOT_DIR || "";
@@ -78,7 +78,8 @@ async function open({ width = 390, height = 844, theme = "dark", reduced = false
       .observe(document, { subtree: true, attributes: true, attributeFilter: ["data-scene"] });
     if (init) new Function(init)();
   }, { scenes, init });
-  await p.goto(`http://127.0.0.1:${port}/${theme}`);
+  // celular = a mesma marcação do DriverLayout no APK (Android nativo, com as regras de tema dele); telas largas = navegador/computador
+  await p.goto(`http://127.0.0.1:${port}/${theme}${width < 768 ? "-native" : ""}`);
   p.errors = errors; p.context_ = context;
   return p;
 }
@@ -120,6 +121,7 @@ await test("ciclo: troca EXATA a cada 5 s, crossfade sem tela preta, aproximaç�
   const gaps = switches.slice(1).map((s, i) => s.at - switches[i].at);
   for (const gap of gaps.slice(0, 3)) assert.ok(Math.abs(gap - 5000) <= 220, `intervalo entre cenas ${gap.toFixed(0)} ms (esperado 5000)`);
   assert.equal(new Set(switches.slice(0, 4).map(s => s.id)).size, 4, "cada troca mostra uma foto diferente");
+  const wideOnly = await p.evaluate(() => window.__catalog.filter(s => s.formats && !s.formats.includes("tall")).map(s => s.id)); assert.ok(switches.every(s => !wideOnly.includes(s.id)), "no celular só aparecem fotos que funcionam em pé");
   // depois da entrada da primeira foto (0,6 s sobre o fundo de reserva), as fotos cobrem a área o tempo todo, inclusive nas trocas
   const steady = samples.filter(s => s.t > switches[0].at + 650);
   const minCoverage = Math.min(...steady.map(s => s.coverage)); assert.ok(minCoverage >= .97, `cobertura mínima ${minCoverage.toFixed(3)}: nenhuma tela preta/fundo aparecendo entre as fotos`);
@@ -168,13 +170,13 @@ await test("movimento reduzido: respeita prefers-reduced-motion (foto parada, se
 
 await test("falhas: foto que não carrega é pulada; sem nenhuma foto fica o fundo de reserva com o texto legível", async () => {
   let p = await open({ scenes: "return [{ id: 'quebrada', src: '/broken/a.webp', focus: '50% 50%', motion: 'center' }, ...catalog.slice(0, 2)];" }); await ready(p);
-  assert.equal(await p.evaluate(() => document.querySelector("[data-testid=arena-cinematic-hero]").dataset.scene), "equipe-volvo-fh", "começa na primeira foto que carregou");
+  assert.equal(await p.evaluate(() => document.querySelector("[data-testid=arena-cinematic-hero]").dataset.scene), "motorista-bracos-cruzados", "começa na primeira foto que carregou e que serve para tela em pé");
   await close(p);
   p = await open({ scenes: "return [{ id: 'x', src: '/broken/x.webp', focus: '50% 50%', motion: 'center' }, { id: 'y', src: '/broken/y.webp', focus: '50% 50%', motion: 'pan' }];" });
   await p.waitForFunction(() => document.querySelector("[data-testid=arena-cinematic-hero]").dataset.fallback === "1", null, { timeout: 8000 });
   const bg = await p.evaluate(() => getComputedStyle(document.querySelector(".arena-cine")).backgroundImage); assert.match(bg, /radial-gradient/, "fundo de reserva elegante");
   assert.equal(await p.getByRole("heading", { name: "Arena NVU" }).isVisible(), true); await shot(p, "cine-reserva"); await close(p);
-  p = await open({ scenes: "return catalog.slice(0, 1);" }); await ready(p); await p.waitForTimeout(5600);
+  p = await open({ scenes: "return catalog.filter(s => !s.formats || s.formats.includes('tall')).slice(0, 1);" }); await ready(p); await p.waitForTimeout(5600);
   assert.equal((await p.evaluate(() => window.__switches)).length, 1, "com uma foto só, ela fica (sem piscar)"); await close(p);
 });
 
@@ -187,7 +189,7 @@ await test("sair da página: remove a marca do cabeçalho, cancela animações e
   await p.evaluate(() => window.__unmount()); await p.waitForTimeout(300);
   const after = await p.evaluate(() => ({ attr: document.documentElement.dataset.nvuArenaHero ?? null, anims: document.getAnimations().length, timers: window.__live.size, header: getComputedStyle(document.querySelector(".nvu-native-header")).backgroundColor, pad: getComputedStyle(document.querySelector(".nvu-native-shell")).paddingTop }));
   assert.equal(after.attr, null, "o cabeçalho volta ao normal fora da Arena"); assert.equal(after.anims, 0, "nenhuma animação sobrando"); assert.equal(after.timers, 0, "nenhum temporizador sobrando");
-  assert.notEqual(after.header, "rgba(0, 0, 0, 0)", "cabeçalho sólido de novo"); assert.equal(after.pad, "44px", "o conteúdo volta para baixo do cabeçalho");
+  assert.notEqual(after.header, "rgba(0, 0, 0, 0)", "cabeçalho sólido de novo"); assert.equal(await p.evaluate(() => [document.querySelector(".nvu-native-header"), ...document.querySelectorAll(".nvu-native-header button")].map(el => el.getAttribute("style") || "").join("")), "", "nenhum estilo em linha sobrando no cabeçalho"); assert.equal(after.pad, "44px", "o conteúdo volta para baixo do cabeçalho");
   await close(p);
 });
 
@@ -217,7 +219,10 @@ for (const [width, height] of [[360, 740], [412, 915], [768, 1024], [1280, 800]]
     else { assert.equal(look.attr, "inline", "telas largas: cabeçalho sólido de sempre"); assert.notEqual(look.bg, "rgba(0, 0, 0, 0)"); assert.ok(hero.y >= 44, "a foto começa logo abaixo do cabeçalho"); assert.ok(hero.h >= 360 && hero.h <= 560); }
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "sem rolagem lateral");
     const pos = await p.evaluate(() => [...document.querySelectorAll(".arena-cine-layer")].find(el => Number(getComputedStyle(el).zIndex) === 2)?.style.objectPosition);
-    const first = await p.evaluate(() => window.__catalog[0]); assert.equal(pos, hero.w / hero.h > 1.15 ? first.focusWide : first.focus, "enquadramento certo para tela em pé ou larga");
+    const shown = await p.evaluate(() => { const id = [...document.querySelectorAll(".arena-cine-layer")].find(el => Number(getComputedStyle(el).zIndex) === 2)?.dataset.scene; return window.__catalog.find(s => s.id === id); });
+    const isWide = hero.w / hero.h > 1.15; assert.equal(pos, isWide ? shown.focusWide : shown.focus, "enquadramento certo para tela em pé ou larga");
+    assert.ok(!shown.formats || shown.formats.includes(isWide ? "wide" : "tall"), `cena ${shown.id} serve para este formato`);
+    if (!isWide) assert.notEqual(shown.id, "equipe-volvo-fh", "no celular não entra o close cortado da foto panorâmica");
     await shot(p, `cine-${width}x${height}`); await close(p);
   });
 }
