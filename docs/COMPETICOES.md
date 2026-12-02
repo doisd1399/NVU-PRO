@@ -1,4 +1,4 @@
-# Arena NVU — competições (Android 1.0.648 · Web 2.3.305 · Windows 0.2.34 sem novo pacote)
+# Arena NVU — competições (Android 1.0.649 · Web 2.3.306 · Windows 0.2.34 sem novo pacote)
 
 Módulo de desafios e eventos oficiais. Segue a arquitetura existente: **toda escrita passa por callables** (como Parcerias e Recompensas), o app só lê o Firestore (regras só de leitura), avisos usam `notifications`, o dinheiro usa a carteira/Pix já existentes (`rewardPayees`).
 
@@ -36,6 +36,12 @@ A área passou a se chamar **Arena NVU** (a rota continua `/competicoes`; links 
 - **Edge-to-edge no celular:** enquanto o início da Arena está aberto, o `<html>` recebe `data-nvu-arena-hero` (`photo`/`solid`/`inline`): o cabeçalho do app (menu, NVU, avisos, avatar) fica transparente sobre a foto (aplicado em linha no elemento, porque no Android nativo há regras de tema com !important que repintavam o cabeçalho; desfeito ao rolar e ao sair), com um degradê leve no topo, inclusive atrás da barra de status (ícones claros via `NvuStatusBarController`), e volta a ser sólido ao rolar para baixo da foto. Em telas ≥ 768 px o cabeçalho segue sólido e a foto ocupa toda a largura (a coluna central de 1080 px do computador é liberada só nessa tela). Ao sair a marca é removida.
 - Texto e botão ficam parados (só o fundo anima). Sem competição: "Arena NVU / Nenhuma largada marcada / Veja o calendário ou chame um rival. / Ver calendário →"; com competição, os dados reais da próxima largada. Botão translúcido de 44 px. Seções em grade compacta de duas colunas (~76 px, ícones de traço fino sem caixa).
 - Teste: `node scripts/test-arena-cinematic-ui.mjs` (tempo real, Chromium; passo `arena-cinematic-ui` da QA).
+
+## Escolher o adversário em página dedicada (1.0.649)
+
+- Em **Novo desafio**, a lista de motoristas/empresas saiu da tela: no lugar há um card (**Escolher adversário**, **Escolher parceiro** ou **Escolher empresa rival**) com a quantidade disponível do simulador.
+- Tocar no card abre a página de seleção: botão **Voltar** (também Esc e o voltar do Android), barra de busca (nome do motorista ou da empresa) e a lista com foto, nome e, abaixo, a empresa com **só as duas primeiras palavras** ("Cooper log Transporte e Logística" → "Cooper log"). Escolher alguém fecha a página.
+- O aviso do Modo PRO e do limite de convites saiu desta página. As regras continuam valendo no servidor (só viagens do Modo PRO contam; até 5 convites a cada 30 min) a revisão do convite mostra "Registro das viagens: Somente Modo PRO" e, se o limite de convites for atingido, o servidor recusa com a mensagem explicando.
 
 ## Obter passe com Pix para a conta da NVU (1.0.648)
 - **Tela "Obter passe" (`PassCheckoutScreen`, tela cheia):** bilhete pequeno em 3D com a quantidade, preço por passe em destaque, três frases curtas (1 passe organiza 1 desafio · só é usado quando o desafio começa · volta se o desafio não acontecer), quantidade com − / + (1 a 10), total e **Pagar com Pix** fixos no rodapé. Substitui o painel "Passes de organização" (Arena, seção Passe, Pagamento e novo desafio).

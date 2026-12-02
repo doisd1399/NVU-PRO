@@ -7,11 +7,12 @@ import { useOperationalStore, useSessionStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
 import { competitionService } from "../../services/competitionService";
 import {
-  MODALITY_LABEL, OUTCOME_LABEL, PRO_MODE_RULE, SCORING_LABEL, STATUS_LABEL, capFromInput, type ScoringMode, competitionErrorMessage, formatMoneyCents, inviteDeadlineMs, normalizeProgress, standingOf, viewerOf,
+  MODALITY_LABEL, OUTCOME_LABEL, PRO_MODE_RULE, SCORING_LABEL, STATUS_LABEL, capFromInput, finishMoneyInput, hasGoal, type ScoringMode, competitionErrorMessage, formatMoneyCents, inviteDeadlineMs, normalizeProgress, standingOf, viewerOf,
   type Competition, type Member, type Progress,
 } from "../../lib/competitions";
 import { fmtDateTime } from "../../components/partnerships/shared";
-import { formatGameCents, gameCurrencyOf } from "../../lib/gameCurrency";
+import { formatGameCents, gameCurrencyOf, gameCurrencySymbol } from "../../lib/gameCurrency";
+import { ValueCapField } from "../../components/competitions/ValueCapField";
 import { parseMoneyToCents } from "../../lib/partnerships";
 import { Conditions, OfflineBanner, useSimulatorLabel, isOnlineNow, useOnline } from "../../components/competitions/CompetitionParts";
 import { Sheet } from "../../components/AssistantPanels";
@@ -88,7 +89,7 @@ export default function CompetitionDetailPage() {
   const mode = comp.terms.mode, money = (cents: number) => formatGameCents(cents, gameCurrencyOf(comp.terms.simulatorId));
   const sides = sidesOf(comp, uid), validOf = (members: Member[]) => members.reduce((total, member) => total + (progress.members[member.uid]?.valid ?? 0), 0);
   const scoreOf = (members: Member[]) => mode === "revenue" ? money(members.reduce((total, member) => total + (progress.members[member.uid]?.valueCents ?? 0), 0)) : String(validOf(members));
-  const goal = comp.terms.tripGoal, mine = progress.members[uid], members = Object.values(comp.members);
+  const goal = comp.terms.tripGoal, withGoal = hasGoal(comp.terms), mine = progress.members[uid], members = Object.values(comp.members);
   const winner = standing.find(entry => entry.outcome === "win");
   const needsAction = view.canRespond || view.managerAuthCompanyIds.length > 0 || view.canConfirmPresence || canJoin || Boolean(comp.proposal && view.needsProposalAnswer);
   const profile = (m: Member) => navigate(`/${role}/competicoes/perfil/driver/${encodeURIComponent(m.uid)}`);
@@ -134,7 +135,7 @@ export default function CompetitionDetailPage() {
     {preStart ? <LiveClock comp={comp} /> : null}
     {showProgress ? <Section title={result ? "Resultado" : "Ao vivo"} aside={comp.status === "live" && me ? <button type="button" className="arena-link" style={{ fontSize: 13 }} disabled={busy} onClick={() => void act(() => competitionService.syncProgress(comp.id), "Contagem atualizada.")}><RefreshCw size={14} aria-hidden="true" />Atualizar</button> : undefined}>
       {!result ? <LiveClock comp={comp} /> : null}
-      {me ? <div className="arena-progress"><small>Seu percurso</small><div><b>{mode === "revenue" ? money(mine?.valueCents ?? 0) : `${mine?.valid ?? 0} de ${goal}`}</b><span>{mode === "revenue" ? `${mine?.valid ?? 0} ${(mine?.valid ?? 0) === 1 ? "viagem válida" : "viagens válidas"}` : mode === "race" ? "viagens da corrida" : "viagens válidas"}</span></div>{mode === "revenue" ? null : <Percurso valid={mine?.valid ?? 0} goal={goal} />}
+      {me ? <div className="arena-progress"><small>Seu percurso</small><div><b>{mode === "revenue" ? money(mine?.valueCents ?? 0) : withGoal ? `${mine?.valid ?? 0} de ${goal}` : String(mine?.valid ?? 0)}</b><span>{mode === "revenue" ? `${mine?.valid ?? 0} ${(mine?.valid ?? 0) === 1 ? "viagem válida" : "viagens válidas"}` : mode === "race" ? "viagens da corrida" : "viagens válidas"}</span></div>{mode === "revenue" || !withGoal ? null : <Percurso valid={mine?.valid ?? 0} goal={goal} />}
         <small>{mine?.awaiting ? `${mine.awaiting} ${mine.awaiting === 1 ? "registro aguardando conferência" : "registros aguardando conferência"}` : "Nenhum registro aguardando conferência"}</small></div> : null}
       {result ? <><Tiles><Tile value={mode === "revenue" ? money(winner?.valueCents ?? 0) : winner?.valid ?? 0} label={result.tie ? (mode === "revenue" ? "Faturamento (empate)" : "Viagens (empate)") : mode === "revenue" ? "Faturamento do vencedor" : "Viagens do vencedor"} /><Tile value={comp.resultByUid[uid] ? OUTCOME_LABEL[comp.resultByUid[uid]] : "—"} label="Seu resultado" /></Tiles>
         <h3 className="arena-h3">{result.status === "final" ? "Resultado final (homologado)" : "Resultado preliminar"}</h3></> : null}
@@ -149,7 +150,7 @@ export default function CompetitionDetailPage() {
         <Row label="Modalidade">{isEvent ? "Evento oficial" : MODALITY_LABEL[comp.modality]}</Row>
         {isEvent && event ? <Row label="Vagas">{comp.participantIds.length} de {event.capacity}</Row> : <Row label="Participantes">{comp.participantIds.length}</Row>}
         <Row label="Como vence">{SCORING_LABEL[mode].name}</Row>
-        {mode === "revenue" ? null : <Row label={mode === "race" ? "Corrida até" : "Meta"}>{goal} {goal === 1 ? "viagem válida" : "viagens válidas"}</Row>}
+        {!withGoal ? null : <Row label={mode === "race" ? "Corrida até" : "Meta"}>{goal} {goal === 1 ? "viagem válida" : "viagens válidas"}</Row>}
         {comp.terms.valueCapCents ? <Row label="Valor máximo por viagem">{money(comp.terms.valueCapCents)}</Row> : null}
         <Row label="Registro das viagens">Somente Modo PRO</Row>
         <Row label="Início">{fmtDateTime(comp.terms.startsAtMs)}</Row><Row label="Fim">{fmtDateTime(comp.terms.endsAtMs)}</Row>
@@ -174,7 +175,7 @@ export default function CompetitionDetailPage() {
         const status = scoring && showProgress ? (progress.members[m.uid]?.awaiting ? "em validação" : comp.status === "live" ? "em prova" : "concluiu") : [RESPONSE_TEXT[m.response], a ? (a.status === "authorized" ? "gestor autorizou" : a.status === "denied" ? "gestor recusou" : "gestor ainda não autorizou") : "", presence].filter(Boolean).join(" · ");
         return <div className="arena-person" key={m.uid}><Ava name={m.name} photoURL={m.photoURL} uid={m.uid} me={m.uid === uid} />
           <span className="arena-person-id"><strong>{m.name}{m.uid === uid ? " (você)" : ""}</strong><small>{m.companyName || "Não informado"}{m.representative ? " · representante" : ""} · {status}</small>{m.vehicle ? <small>Veículo: {m.vehicle.name}{m.vehicle.plate ? ` · ${m.vehicle.plate}` : ""}</small> : null}</span>
-          {scoring && showProgress ? <span className="arena-person-val">{mode === "revenue" ? money(progress.members[m.uid]?.valueCents ?? 0) : `${progress.members[m.uid]?.valid ?? 0}/${goal}`}</span> : <ArenaButton size="sm" variant="quiet" icon="none" onClick={() => profile(m)}>Perfil</ArenaButton>}</div>;
+          {scoring && showProgress ? <span className="arena-person-val">{mode === "revenue" ? money(progress.members[m.uid]?.valueCents ?? 0) : withGoal ? `${progress.members[m.uid]?.valid ?? 0}/${goal}` : String(progress.members[m.uid]?.valid ?? 0)}</span> : <ArenaButton size="sm" variant="quiet" icon="none" onClick={() => profile(m)}>Perfil</ArenaButton>}</div>;
       })}</div>
     </Section> : null}
 
@@ -202,21 +203,21 @@ export default function CompetitionDetailPage() {
 
 function ProposeSheet({ comp, onClose }: { comp: Competition; onClose: () => void }) {
   const t = comp.terms;
-  const [starts, setStarts] = useState(msToBrtInput(t.startsAtMs)), [ends, setEnds] = useState(msToBrtInput(t.endsAtMs)), [goal, setGoal] = useState(String(t.tripGoal || 10)), [scoring, setScoring] = useState<ScoringMode>(t.mode), [cap, setCap] = useState(t.valueCapCents ? (t.valueCapCents / 100).toFixed(2).replace(".", ",") : "");
+  const [starts, setStarts] = useState(msToBrtInput(t.startsAtMs)), [ends, setEnds] = useState(msToBrtInput(t.endsAtMs)), [goal, setGoal] = useState(String(t.mode === "race" && t.tripGoal ? t.tripGoal : 5)), [scoring, setScoring] = useState<ScoringMode>(t.mode), [cap, setCap] = useState(t.valueCapCents ? finishMoneyInput(String(t.valueCapCents / 100).replace(".", ",")) : "");
   const [trailer, setTrailer] = useState(t.transport.trailerRule), [cargo, setCargo] = useState(t.transport.cargoType), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const send = async () => {
     const capParsed = capFromInput(cap, parseMoneyToCents);
     if (capParsed.error) { setError(capParsed.error); return; }
     setBusy(true); setError("");
-    try { await competitionService.propose(comp.id, { tripGoal: scoring === "revenue" ? 1 : Number(goal), mode: scoring, valueCapCents: capParsed.cents, startsAtMs: brtToMs(starts), endsAtMs: brtToMs(ends), transport: { cargoType: cargo, notes: t.transport.notes, trailerRule: trailer } }); toast.success("Proposta enviada. Todos precisam aceitar."); onClose(); }
+    try { await competitionService.propose(comp.id, { tripGoal: scoring === "race" ? Number(goal) : scoring === "trips" && t.mode === "trips" ? t.tripGoal : 0, mode: scoring, valueCapCents: capParsed.cents, startsAtMs: brtToMs(starts), endsAtMs: brtToMs(ends), transport: { cargoType: cargo, notes: t.transport.notes, trailerRule: trailer } }); toast.success("Proposta enviada. Todos precisam aceitar."); onClose(); }
     catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
   };
   return <Sheet title="Propor alteração" subtitle="Nada muda até todos aceitarem. O passe continua vinculado." onClose={onClose}>
     <div className="cmp-form">
       <div className="cmp-two cmp-dates"><label className="cmp-field"><span>Início (Brasília)</span><input className="cmp-input" type="datetime-local" value={starts} onChange={e => setStarts(e.target.value)} /></label><label className="cmp-field"><span>Fim (Brasília)</span><input className="cmp-input" type="datetime-local" value={ends} onChange={e => setEnds(e.target.value)} /></label></div>
       <label className="cmp-field"><span>Como vence</span><select className="cmp-select" aria-label="Como vence" value={scoring} onChange={e => setScoring(e.target.value as ScoringMode)}><option value="trips">Mais viagens</option><option value="race">Corrida (primeiro a chegar)</option><option value="revenue">Maior faturamento</option></select></label>
-      <label className="cmp-field"><span>Bloquear viagens acima de (opcional)</span><input className="cmp-input" inputMode="decimal" value={cap} placeholder="Sem limite" onChange={e => setCap(e.target.value)} /></label>
-      <div className="cmp-two">{scoring === "revenue" ? <span /> : <label className="cmp-field"><span>{scoring === "race" ? "Corrida até (viagens)" : "Meta de viagens"}</span><input className="cmp-input" type="number" min={1} max={scoring === "race" ? 50 : 500} value={goal} onChange={e => setGoal(e.target.value)} /></label>}
+      <ValueCapField variant="cmp" value={cap} onChange={setCap} symbol={gameCurrencySymbol(gameCurrencyOf(t.simulatorId))} error={capFromInput(cap, parseMoneyToCents).error} />
+      <div className="cmp-two">{scoring !== "race" ? <span /> : <label className="cmp-field"><span>Corrida até (viagens)</span><input className="cmp-input" type="number" min={1} max={50} value={goal} onChange={e => setGoal(e.target.value)} /></label>}
         <label className="cmp-field"><span>Reboque</span><select className="cmp-select" value={trailer} onChange={e => setTrailer(e.target.value as typeof trailer)}><option value="any">Qualquer</option><option value="required">Obrigatório</option><option value="none">Não permitido</option></select></label></div>
       <label className="cmp-field"><span>Tipo de carga (opcional)</span><input className="cmp-input" value={cargo} maxLength={80} onChange={e => setCargo(e.target.value)} /></label>
       {error ? <p className="cmp-note" data-tone="bad" role="alert">{error}</p> : null}

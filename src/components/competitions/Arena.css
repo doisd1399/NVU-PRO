@@ -505,3 +505,24 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 @keyframes buy-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.06); opacity: .82; } }
 @media (prefers-reduced-motion: reduce) { .arena.arena-buy, .buy-body, .buy-ticket .pass-ticket, .buy-wait-ico { animation: none; } .buy-ticket .pass-shine { animation: none; opacity: 0; } }
 @media (max-height: 660px) { .buy-hero { padding-top: 4px; } .pass-ticket[data-size="sm"] { --pw: 92px; } .pass-ticket[data-size="sm"] .pass-main strong { font-size: 20px; } .buy-body { gap: 12px; } .buy-qr { width: min(52vw, 188px); } .buy-amount strong { font-size: 30px; } }
+
+/* ───────── Convite: card na tela do desafio + página dedicada de seleção ───────── */
+.arena-pk-card { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 14px 14px 14px 16px; border-radius: 18px; border: 1px solid var(--ar-line); background: var(--ar-panel); color: var(--ar-text); text-align: left; }
+.arena-pk-card:active { transform: scale(.99); }
+.arena-pk-card-ico { display: grid; place-items: center; width: 46px; height: 46px; flex: none; border-radius: 50%; background: rgba(12, 114, 122, .1); color: #0c727a; }
+.dark .arena-pk-card-ico { background: rgba(98, 220, 208, .12); color: #62dcd0; }
+.arena-pk-card-t { display: grid; gap: 2px; flex: 1; min-width: 0; } .arena-pk-card-t strong { font-size: 16px; font-weight: 700; } .arena-pk-card-t small { font-size: 13px; color: var(--ar-muted); }
+.arena-pk-card > svg { flex: none; color: var(--ar-muted); }
+.arena-pk-card:focus-visible { outline: 2px solid var(--ar-text); outline-offset: 2px; }
+.arena.arena-pkpage { position: fixed; inset: 0; z-index: 2200; min-height: 0; display: grid; grid-template-rows: auto auto 1fr; background: var(--ar-bg); outline: 0; animation: pass-copy-in .28s cubic-bezier(.2, .8, .2, 1) both; }
+.arena-pkpage-bar { display: flex; align-items: center; gap: 12px; padding: max(12px, env(safe-area-inset-top)) 16px 6px; }
+.arena-pkpage-bar h1 { font-size: 19px; font-weight: 700; letter-spacing: -.01em; color: var(--ar-text); }
+.arena-pkpage-search { display: grid; gap: 8px; padding: 6px 16px 10px; width: 100%; max-width: 640px; margin: 0 auto; } .arena-pkpage-search small { font-size: 12.5px; color: var(--ar-muted); padding-left: 2px; }
+.arena-pkpage-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 10px; padding: 0 16px max(20px, env(safe-area-inset-bottom)); width: 100%; max-width: 640px; margin: 0 auto; }
+.arena-pk[data-page="1"] { max-height: none; overflow: visible; gap: 8px; }
+.arena-pk-row[data-page="1"] { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 6px; border-radius: 16px; }
+.arena-pk-pick { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 60px; padding: 4px 6px; border: 0; border-radius: 12px; background: transparent; color: var(--ar-text); text-align: left; }
+.arena-pk-pick .arena-ava { width: 48px; height: 48px; border-radius: 50%; flex: none; }
+.arena-pk-prof { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 50%; border: 1px solid var(--ar-line); background: transparent; color: var(--ar-text); }
+.arena-pk-pick:focus-visible, .arena-pk-prof:focus-visible { outline: 2px solid var(--ar-text); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .arena.arena-pkpage { animation: none; } }

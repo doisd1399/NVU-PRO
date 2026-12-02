@@ -7,7 +7,7 @@ import { useOperationalStore, useSessionStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
 import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
 import { competitionService, type ChallengeInput } from "../../services/competitionService";
-import { MODALITY_LABEL, PRO_MODE_RULE, SCORING_LABEL, capFromInput, competitionErrorMessage, competitionPath, passCounts, type ScoringMode } from "../../lib/competitions";
+import { MODALITY_LABEL, SCORING_LABEL, capFromInput, competitionErrorMessage, competitionPath, passCounts, type ScoringMode } from "../../lib/competitions";
 import { formatGameCents, gameCurrencyOf, gameCurrencySymbol } from "../../lib/gameCurrency";
 import { parseMoneyToCents } from "../../lib/partnerships";
 import { fmtDateTime } from "../../components/partnerships/shared";
@@ -148,21 +148,19 @@ export default function ChallengeCreatePage() {
   // ───────────── 1) adversário e proposta ─────────────
   return <ArenaShell title="Escolha o adversário" subtitle="Convide e monte a proposta em um só lugar." onBack={back} backLabel="Novo desafio">
     {!online ? <OfflineBanner /> : null}
-    <div className="arena-card" data-tone="state" role="note" data-testid="pro-mode-rule"><b>Só vale o Modo PRO</b><span className="arena-note">{PRO_MODE_RULE.short} O Print não conta.</span>
-      <span className="arena-note">Até 5 convites a cada 30 min · 72 h para responder · mesmo simulador da sua empresa.</span></div>
     <Chips<Mode> label="Modalidade" value={mode} onChange={pick} items={[{ id: "duel", label: "Motorista" }, { id: "pairs", label: "Dupla" }, ...(role === "admin" ? [{ id: "companies" as Mode, label: "Empresa" }] : [])]} />
     {mode === "duel" ? (opponents[0]
       ? <><Pick target={opponents[0]} onRemove={() => setOpponents([])} onProfile={() => profile(opponents[0])} /><OpponentVehicles kind="driver" id={opponents[0].id} name={opponents[0].name} viewerId={uid} /></>
-      : <InvitePicker kind="driver" selfId={uid} exclude={taken} simulatorKey={simulatorKey} sameSimulator={sameSimulator} placeholder="Procure o adversário pelo nome" onPick={item => setOpponents([item])} onProfile={profile} />) : null}
+      : <InvitePicker kind="driver" selfId={uid} exclude={taken} simulatorKey={simulatorKey} sameSimulator={sameSimulator} placeholder="Procure o adversário pelo nome" label="Escolher adversário" onPick={item => setOpponents([item])} onProfile={profile} />) : null}
     {mode === "pairs" ? <>
-      <Section title="Seu parceiro">{partner ? <><Pick target={partner} caption="Mesma equipe" onRemove={() => setPartner(null)} onProfile={() => profile(partner)} /><OpponentVehicles kind="driver" id={partner.id} name={partner.name} viewerId={uid} /></> : <InvitePicker kind="driver" selfId={uid} exclude={taken} simulatorKey={simulatorKey} sameSimulator={sameSimulator} placeholder="Procure seu parceiro de dupla" onPick={setPartner} />}</Section>
+      <Section title="Seu parceiro">{partner ? <><Pick target={partner} caption="Mesma equipe" onRemove={() => setPartner(null)} onProfile={() => profile(partner)} /><OpponentVehicles kind="driver" id={partner.id} name={partner.name} viewerId={uid} /></> : <InvitePicker kind="driver" selfId={uid} exclude={taken} simulatorKey={simulatorKey} sameSimulator={sameSimulator} placeholder="Procure seu parceiro de dupla" label="Escolher parceiro" onPick={setPartner} />}</Section>
       <Section title="Dupla adversária">{opponents.map(o => <React.Fragment key={o.id}><Pick target={o} caption="Adversário" onRemove={() => setOpponents(list => list.filter(x => x.id !== o.id))} onProfile={() => profile(o)} /><OpponentVehicles kind="driver" id={o.id} name={o.name} viewerId={uid} /></React.Fragment>)}
-        {opponents.length < 2 ? <InvitePicker kind="driver" selfId={uid} exclude={taken} simulatorKey={simulatorKey} sameSimulator={sameSimulator} placeholder="Procure um adversário da dupla rival" onPick={item => setOpponents(list => [...list, item])} /> : null}</Section>
+        {opponents.length < 2 ? <InvitePicker kind="driver" selfId={uid} exclude={taken} simulatorKey={simulatorKey} sameSimulator={sameSimulator} placeholder="Procure um adversário da dupla rival" label="Escolher adversário" onPick={item => setOpponents(list => [...list, item])} /> : null}</Section>
     </> : null}
     {mode === "companies" ? <>
       <RepRow target={ownTarget} rep={ownRep} onRep={setOwnRep} own viewerId={uid} />
       {rivals.map((r, index) => <RepRow key={r.target.id} viewerId={uid} target={r.target} rep={r.rep} onRep={value => setRivals(list => list.map((x, i) => i === index ? { ...x, rep: value } : x))} onRemove={() => setRivals(list => list.filter((_, i) => i !== index))} />)}
-      {rivals.length < 3 ? <InvitePicker kind="company" selfId={uid} exclude={[String(activeCompanyId), ...rivals.map(r => r.target.id)]} simulatorKey={simulatorKey} sameSimulator={sameSimulator} placeholder="Procure a empresa rival" onProfile={profile} onPick={target => setRivals(list => [...list, { target, rep: "" }])} /> : null}
+      {rivals.length < 3 ? <InvitePicker kind="company" selfId={uid} exclude={[String(activeCompanyId), ...rivals.map(r => r.target.id)]} simulatorKey={simulatorKey} sameSimulator={sameSimulator} placeholder="Procure a empresa rival" label="Escolher empresa rival" onProfile={profile} onPick={target => setRivals(list => [...list, { target, rep: "" }])} /> : null}
       <Note>De 2 a 4 empresas, com um motorista representante por empresa. O gestor autoriza a representação e o motorista confirma pessoalmente.</Note>
     </> : null}
 

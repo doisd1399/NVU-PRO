@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ChevronDown, Route, Timer } from "lucide-react";
-import { PRO_MODE_RULE, SCORING_LABEL, countdownText, durationText, orNotInformed, progressPercent, standingOf, tripTimeline, type Competition, type Member, type Progress, type StandingEntry } from "../../lib/competitions";
+import { PRO_MODE_RULE, SCORING_LABEL, countdownText, hasGoal, durationText, orNotInformed, progressPercent, standingOf, tripTimeline, type Competition, type Member, type Progress, type StandingEntry } from "../../lib/competitions";
 import { formatGameCents, gameCurrencyOf } from "../../lib/gameCurrency";
 import { useVehiclePhoto } from "./CompetitionParts";
 import { Ava, Note, Percurso, State, dayOf, hourText, monthShort, useNow, whenText } from "./ArenaParts";
@@ -54,13 +54,13 @@ function Trips({ member, progress, startedAtMs }: { member: Member; progress: Pr
  * e as viagens contadas com o tempo de cada uma. Só viagens do Modo PRO aparecem aqui.
  */
 export function LiveBoard({ comp, progress, standing, uid, showTrips = true }: { comp: Competition; progress: Progress; standing: StandingEntry[]; uid: string; showTrips?: boolean }) {
-  const goal = comp.terms.tripGoal, mode = comp.terms.mode, members = Object.values(comp.members), startedAtMs = comp.startedAtMs || comp.terms.startsAtMs;
+  const goal = comp.terms.tripGoal, mode = comp.terms.mode, withGoal = hasGoal(comp.terms), members = Object.values(comp.members), startedAtMs = comp.startedAtMs || comp.terms.startsAtMs;
   const money = (cents: number) => formatGameCents(cents, gameCurrencyOf(comp.terms.simulatorId));
   const statusOf = (m: Member): string => progress.members[m.uid]?.awaiting ? "em validação" : comp.status === "live" ? "em prova" : "concluiu";
   // Ordem dos participantes: a mesma regra da classificação do modo (viagens, corrida ou faturamento), olhando cada motorista.
   const order = new Map(standingOf({ modality: "duel", members: comp.members, terms: comp.terms }, progress.members).map(entry => [entry.id, entry.position]));
   const ranked = [...members].sort((a, b) => (order.get(a.uid) ?? 99) - (order.get(b.uid) ?? 99) || a.name.localeCompare(b.name));
-  const best = Math.max(1, ...standing.map(entry => entry.valueCents ?? 0));
+  const best = Math.max(1, ...standing.map(entry => mode === "revenue" ? entry.valueCents ?? 0 : entry.valid));
   const scored = (entry: StandingEntry): boolean => mode === "revenue" ? (entry.valueCents ?? 0) > 0 : entry.valid > 0;
   const shares = (value: number): string => `${Math.max(2, Math.round((value / best) * 100))}%`;
   const finishTime = (ms: number): string => `${Number(dayOf(ms))} ${monthShort(ms)} · ${hourText(ms)}`;
@@ -71,18 +71,18 @@ export function LiveBoard({ comp, progress, standing, uid, showTrips = true }: {
       <span className="arena-live-who"><strong>{entry.label}</strong>{entry.contributions && entry.kind === "team" ? <small>{entry.contributions.map(x => `${x.name.split(" ")[0]} ${mode === "revenue" ? money(x.valueCents ?? 0) : x.valid}`).join(" + ")}</small> : null}
         {mode === "race" && entry.finishedAtMs ? <small data-testid="race-finish">🏁 Chegou · {finishTime(entry.finishedAtMs)}</small> : null}
         {mode === "revenue" ? <small>{entry.valid} {entry.valid === 1 ? "viagem" : "viagens"}</small> : null}</span>
-      <span className="arena-live-val" data-testid="live-score">{mode === "revenue" ? money(entry.valueCents ?? 0) : <>{mode === "race" ? Math.min(entry.valid, goal) : entry.valid}<small>/{goal}</small></>}</span>
-      <span className="arena-live-bar">{mode === "revenue" ? <div className="arena-track" role="presentation"><i style={{ width: shares(entry.valueCents ?? 0) }} /></div> : <Percurso valid={entry.valid} goal={goal} />}</span>
+      <span className="arena-live-val" data-testid="live-score">{mode === "revenue" ? money(entry.valueCents ?? 0) : <>{mode === "race" ? Math.min(entry.valid, goal) : entry.valid}{withGoal ? <small>/{goal}</small> : null}</>}</span>
+      <span className="arena-live-bar">{mode === "revenue" ? <div className="arena-track" role="presentation"><i style={{ width: shares(entry.valueCents ?? 0) }} /></div> : !withGoal ? <div className="arena-track" role="presentation"><i style={{ width: shares(entry.valid) }} /></div> : <Percurso valid={entry.valid} goal={goal} />}</span>
     </li>)}</ol>
     <h3 className="arena-h3">Participantes</h3>
     <div className="arena-live-people">{ranked.map(m => {
       const row = progress.members[m.uid], valid = row?.valid ?? 0, total = row?.valueCents ?? 0;
-      return <article className="arena-live-person" key={m.uid} data-me={m.uid === uid ? "1" : "0"} aria-label={mode === "revenue" ? `${m.name}: ${money(total)} em ${valid} viagens` : `${m.name}: ${valid} de ${goal} viagens`}>
+      return <article className="arena-live-person" key={m.uid} data-me={m.uid === uid ? "1" : "0"} aria-label={mode === "revenue" ? `${m.name}: ${money(total)} em ${valid} viagens` : withGoal ? `${m.name}: ${valid} de ${goal} viagens` : `${m.name}: ${valid} viagens`}>
         <header><Ava name={m.name} photoURL={m.photoURL} uid={m.uid} me={m.uid === uid} />
           <span className="arena-person-id"><strong>{m.name}{m.uid === uid ? " (você)" : ""}</strong><small>{m.companyName || "Não informado"}{m.representative ? " · representante" : ""} · {statusOf(m)}</small></span>
-          <span className="arena-person-val">{mode === "revenue" ? money(total) : <>{valid}<small>/{goal}</small></>}</span></header>
-        {mode === "revenue" ? null : <Percurso valid={valid} goal={goal} />}
-        <small className="arena-live-meta">{mode === "revenue" ? `${valid} ${valid === 1 ? "viagem válida" : "viagens válidas"}` : mode === "race" ? `${progressPercent(valid, goal)}% da corrida` : `${progressPercent(valid, goal)}% da meta`} · {row?.awaiting ? `${row.awaiting} ${row.awaiting === 1 ? "registro aguardando conferência" : "registros aguardando conferência"}` : "nenhum registro aguardando conferência"}</small>
+          <span className="arena-person-val">{mode === "revenue" ? money(total) : <>{valid}{withGoal ? <small>/{goal}</small> : null}</>}</span></header>
+        {mode === "revenue" || !withGoal ? null : <Percurso valid={valid} goal={goal} />}
+        <small className="arena-live-meta">{mode === "revenue" ? `${valid} ${valid === 1 ? "viagem válida" : "viagens válidas"}` : mode === "race" ? `${progressPercent(valid, goal)}% da corrida` : withGoal ? `${progressPercent(valid, goal)}% da meta` : `${valid} ${valid === 1 ? "viagem válida" : "viagens válidas"}`} · {row?.awaiting ? `${row.awaiting} ${row.awaiting === 1 ? "registro aguardando conferência" : "registros aguardando conferência"}` : "nenhum registro aguardando conferência"}</small>
         <VehicleStrip member={m} viewerId={uid} />
         {showTrips ? <Trips member={m} progress={progress} startedAtMs={startedAtMs} /> : null}
       </article>;
