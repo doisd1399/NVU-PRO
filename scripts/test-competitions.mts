@@ -51,7 +51,12 @@ const comp = (w: ReturnType<typeof world>, id: string) => w.db.read(`competition
 const passState = (w: ReturnType<typeof world>, id: string) => (w.db.read(`competition_passes/${id}`) as Record<string, any>).state;
 /** Viagem registrada pelo Modo PRO (automação do Android) já validada pelo servidor — a ÚNICA que conta em desafios e eventos. */
 const trip = (id: string, over: Record<string, unknown> = {}) => ({ driverId: "u1", companyId: "A", status: "completed", serverValidatedAt: 1, completedAt: NOW + 3 * HOUR, simulatorId: "sim1", vehicleId: "vA1", source: "gto_auto", simpleAutomation: true, receiptEventKey: `ev_${id}`, origem: "Hamburgo", destino: "Berlim", distanciaPercorrida: 289.4, veiculoNome: "Volvo FH", veiculoPlaca: "NV-1234", ...over });
-const putTrip = (w: ReturnType<typeof world>, id: string, over: Record<string, unknown> = {}) => { const data = trip(id, over); w.db.seed(`historico_viagens/${id}`, data); return data; };
+/** Grava a viagem e, quando ela tem receiptEventKey, o recibo `pro_receipt_events` que o servidor cria na MESMA transação do registro. */
+const putTrip = (w: ReturnType<typeof world>, id: string, over: Record<string, unknown> = {}) => {
+  const data = trip(id, over); w.db.seed(`historico_viagens/${id}`, data);
+  if (typeof data.receiptEventKey === "string" && data.receiptEventKey) w.db.seed(`pro_receipt_events/${data.receiptEventKey}`, { tripId: id, driverId: String(data.driverId), companyId: String(data.companyId || "") });
+  return data;
+};
 
 /** Desafio 1x1 confirmado e AO VIVO: aceite do adversário, presença de ambos e relógio no horário de início. */
 async function liveDuel(w: ReturnType<typeof world>, over: Record<string, unknown> = {}) {

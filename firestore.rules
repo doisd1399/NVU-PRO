@@ -448,6 +448,21 @@ service cloud.firestore {
         ]);
     }
 
+    // Prova do Modo PRO, horário do evento e identificação do veículo são gravados só pelo servidor (registerCanonicalSimpleTrip,
+    // registerGtoProReceipt, registerGtoTrip). Nenhum app grava estes campos depois; motorista e gestão não podem forjá-los
+    // pelo trecho genérico. Só a organização (Sênior verificado) corrige, como já acontece com o valor.
+    function preservesTripProofAndTime() {
+      return isSenior() ||
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'completedAt', 'completedAtLocal', 'dataFechamento', 'date', 'dataLancamento',
+          'simpleAutomation', 'simpleAutomationVersion', 'receiptEventKey',
+          'telemetryEvidenceVersion', 'telemetryEvidenceTrust', 'automationSource', 'scsTelemetry',
+          'gtoEntryMode', 'storageReceiptKey', 'source',
+          'veiculoId', 'vehicleId', 'reboqueId', 'trailerId',
+          'recordStatus', 'uploadedAt', 'softDeleted', 'cancelado'
+        ]);
+    }
+
     function preservesTripBinding() {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
         'jobId', 'companyId', 'empresaId', 'contractId', 'contratoId',
@@ -631,16 +646,45 @@ service cloud.firestore {
     // (ou para a qual foi convidado em uma proposta); eventos publicados são visíveis a qualquer pessoa autenticada; rascunhos, só à organização.
     // Passes, pedidos, carteira e pagamentos são privados do dono e da organização. O perfil competitivo (estatísticas homologadas e
     // referências de veículos favoritos) é público para quem está autenticado: é o que se consulta antes de convidar.
+    // Confronto entre EMPRESAS: a gestão de cada empresa participante (inclusive o gestor que criou o desafio, enquanto continuar
+    // gestor) acompanha o desafio que precisa autorizar. Só por documento (get): listas seguem pelos campos de participante.
+    // Duelos e duplas são pessoais: a gestão não lê. No máximo 4 empresas por confronto (MODALITY_SIZE).
+    // Mesma condição de isCompanyOwner || hasCompanyAdminMembership (empresa utilizável; dono em frotas ou vínculo ativo de gestão no
+    // índice do servidor; conta utilizável), escrita de forma enxuta: a versão completa repetida para 4 empresas passa do limite de
+    // 1000 expressões das regras.
+    // Cada documento é lido com UM get() (sem exists antes): documento inexistente vira erro e só derruba aquele ramo do "||",
+    // então a empresa seguinte da lista ainda é avaliada. Assim cabem 4 empresas no limite de 10 documentos por pedido.
+    function holdsManagementAccess(companyId) {
+      let access = get(/databases/$(database)/documents/company_access/$(companyId)/members/$(request.auth.uid)).data;
+      return access.get('status', '') == 'active' && access.get('revokedAt', null) == null && access.get('roles', []).hasAny(['admin', 'owner']);
+    }
+    function managesCompanyLean(companyId) {
+      let company = get(/databases/$(database)/documents/frotas/$(companyId)).data;
+      return company.get('deleted', false) != true && company.get('isDeleted', false) != true &&
+        company.get('active', true) != false && company.get('isActive', true) != false &&
+        !(company.get('status', 'active').lower() in ['deleted', 'archived', 'disabled', 'blocked']) &&
+        (company.get('userId', '') == request.auth.uid || company.get('ownerId', '') == request.auth.uid || holdsManagementAccess(companyId));
+    }
+    function managesCompetitionCompany(competition) {
+      let ids = competition.get('companyIds', []);
+      return competition.get('kind', '') == 'challenge' && competition.get('modality', '') == 'companies' &&
+        ids is list && ids.size() <= 4 && accountIsUsable(get(/databases/$(database)/documents/users/$(request.auth.uid)).data) && (
+          (ids.size() > 0 && managesCompanyLean(ids[0])) || (ids.size() > 1 && managesCompanyLean(ids[1])) ||
+          (ids.size() > 2 && managesCompanyLean(ids[2])) || (ids.size() > 3 && managesCompanyLean(ids[3])));
+    }
     match /competitions/{competitionId} {
       allow get, list: if isAuthenticated() && (isSenior() ||
         request.auth.uid in resource.data.participantIds ||
         request.auth.uid in resource.data.get('invitedIds', []) ||
         (resource.data.kind == 'event' && resource.data.status in ['invited', 'confirmed', 'live', 'preliminary', 'review', 'completed']));
+      allow get: if isAuthenticated() && managesCompetitionCompany(resource.data);
       allow write: if false;
     }
     match /competition_progress/{competitionId} {
-      // Evento oficial é público (calendário, classificação ao vivo): qualquer pessoa autenticada acompanha. Desafio, só quem participa.
+      // Evento oficial é público (calendário, classificação ao vivo): qualquer pessoa autenticada acompanha. Desafio, só quem participa
+      // e, no confronto entre empresas, a gestão das empresas participantes (lida no documento do desafio).
       allow get, list: if isAuthenticated() && (isSenior() || request.auth.uid in resource.data.participantIds || resource.data.get('kind', '') == 'event');
+      allow get: if isAuthenticated() && managesCompetitionCompany(get(/databases/$(database)/documents/competitions/$(competitionId)).data);
       allow write: if false;
     }
     match /competition_profiles/{profileId} {
@@ -1213,6 +1257,7 @@ service cloud.firestore {
             validCanonicalTripEdit() ||
             (
               preservesTripValueIntegrity() &&
+              preservesTripProofAndTime() &&
               !request.resource.data.diff(resource.data).affectedKeys().hasAny([
                 'lastEditId', 'editedBy', 'syncVersion'
               ]) &&

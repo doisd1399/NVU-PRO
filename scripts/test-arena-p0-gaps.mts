@@ -5,6 +5,7 @@
  * só o simulador é fixo (o catálogo real fica no Firestore).
  *   BASE      comportamento que precisa continuar igual depois das correções (falhar = regressão).
  *   REPRODUZ  problema conhecido da P0 confirmado hoje; será invertido quando a correção entrar.
+ *   CORRIGIDO antiga verificação REPRODUZ (mesmo id), invertida na Etapa 1: agora exige o comportamento corrigido.
  * Uso: npx tsx scripts/test-arena-p0-gaps.mts
  */
 import assert from "node:assert/strict";
@@ -22,11 +23,12 @@ const ports: Ports = { ...productionPorts, simulatorOfCompany: async c => String
 const envAt = (now: number): Env => ({ now, stamp: now, ports });
 const ctx = (uid: string, senior = false) => ({ auth: { uid, token: senior ? { senior: true } : {} } }) as never;
 
-type Row = { kind: "BASE" | "REPRODUZ"; id: string; name: string; ok: boolean; note: string };
+type Row = { kind: "BASE" | "REPRODUZ" | "CORRIGIDO"; id: string; name: string; ok: boolean; note: string };
 const rows: Row[] = [];
 async function check(kind: Row["kind"], id: string, name: string, run: () => Promise<string | void>) {
-  try { const note = (await run()) || ""; rows.push({ kind, id, name, ok: true, note }); console.log(`${kind === "BASE" ? "BASE OK      " : "REPRODUZIDO  "} ${id} ${name}${note ? ` — ${note}` : ""}`); }
-  catch (error) { const note = String((error as Error)?.message || error).split("\n")[0]; rows.push({ kind, id, name, ok: false, note }); console.error(`${kind === "BASE" ? "BASE FALHOU  " : "NÃO REPRODUZ "} ${id} ${name}: ${note}`); }
+  const label = (ok: boolean) => kind === "BASE" ? (ok ? "BASE OK      " : "BASE FALHOU  ") : kind === "CORRIGIDO" ? (ok ? "CORRIGIDO OK " : "CORRIGIDO FALHOU") : (ok ? "REPRODUZIDO  " : "NÃO REPRODUZ ");
+  try { const note = (await run()) || ""; rows.push({ kind, id, name, ok: true, note }); console.log(`${label(true)} ${id} ${name}${note ? ` — ${note}` : ""}`); }
+  catch (error) { const note = String((error as Error)?.message || error).split("\n")[0]; rows.push({ kind, id, name, ok: false, note }); console.error(`${label(false)} ${id} ${name}: ${note}`); }
 }
 
 function world() {
@@ -51,7 +53,13 @@ const proTrip = (id: string, atMs: number, over: Record<string, unknown> = {}) =
   simpleAutomation: true, source: "PRO_SIMPLE_AUTOMATION", receiptEventKey: `ev_${id}`, simulatorId: "sim1", veiculoId: "vA1", valor: 1500, valorCents: 150000,
   completedAt: atMs, serverValidatedAt: atMs, serverUpdatedAt: atMs, dataLancamento: atMs, completedAtLocal: new Date(atMs - MIN).toISOString(), syncStatus: "synced", offlineSyncStatus: "synced", origem: "Hamburgo", destino: "Berlim", ...over,
 });
-const putTrip = (db: FakeDb, id: string, data: Record<string, unknown>) => { const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined)); db.seed(`historico_viagens/${id}`, clean); return clean; };
+/** Grava a viagem. Quando ela tem o recibo HONESTO (`ev_{id}`, como proTrip), grava também `pro_receipt_events/ev_{id}`, como o servidor faz
+ *  na MESMA transação em registerCanonicalSimpleTrip/registerGtoProReceipt. Um receiptEventKey inventado pelo cliente não tem recibo. */
+const putTrip = (db: FakeDb, id: string, data: Record<string, unknown>) => {
+  const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined)); db.seed(`historico_viagens/${id}`, clean);
+  if (clean.receiptEventKey === `ev_${id}` && !db.read(`pro_receipt_events/ev_${id}`)) db.seed(`pro_receipt_events/ev_${id}`, { tripId: id, driverId: String(clean.driverId || clean.motoristaId), jobId: String(clean.jobId || ""), companyId: String(clean.companyId || "") });
+  return clean;
+};
 /** Desafio 1x1 aceito, com presença e AO VIVO. */
 async function liveDuel(db: FakeDb, over: Record<string, unknown> = {}) {
   const { competitionId: id } = await createChallenge(db as never, ctx("u1"), { requestId: `r_${Math.random()}`, modality: "duel", opponentIds: ["u2"], terms: terms(over) }, envAt(NOW)) as { competitionId: string };
@@ -71,29 +79,33 @@ await check("BASE", "B1.1", "viagem do Modo PRO honesta dentro do período CONTA
   await applyTripWrite(db as never, envAt(IN), "man1", putTrip(db, "man1", proTrip("man1", IN, { simpleAutomation: false, receiptEventKey: undefined, source: "manual" })));
   assert.equal(row(db, id, "u1").valid, 1); assert.deepEqual(ledger(db, id), [`competition_trip_ledger/${id}__pro1`]);
 });
-await check("REPRODUZ", "B1.2", "a mesma viagem manual, editada com simpleAutomation=true e receiptEventKey inventado (permitido pelas regras, A3), passa a CONTAR", async () => {
+await check("CORRIGIDO", "B1.2", "viagem manual editada com simpleAutomation=true e receiptEventKey inventado NÃO conta (o servidor exige o recibo pro_receipt_events da própria viagem)", async () => {
   const db = world(), id = await liveDuel(db);
   const manual = putTrip(db, "man1", proTrip("man1", IN, { simpleAutomation: false, receiptEventKey: undefined, source: "manual" }));
   await applyTripWrite(db as never, envAt(IN), "man1", manual); assert.equal(row(db, id, "u1").valid, 0, "antes da edição não conta");
   const edited = putTrip(db, "man1", { ...manual, simpleAutomation: true, receiptEventKey: "inventado" });
   await applyTripWrite(db as never, envAt(IN + MIN), "man1", edited);
-  assert.equal(row(db, id, "u1").valid, 1, "a edição fez a viagem contar");
-  assert.equal(db.read("pro_receipt_events/inventado"), undefined, "e não existe nenhum recibo do servidor para ela");
+  assert.equal(db.read("pro_receipt_events/inventado"), undefined, "não existe recibo do servidor para ela");
+  assert.equal(row(db, id, "u1").valid, 0, "a edição NÃO faz a viagem contar"); assert.deepEqual(ledger(db, id), []);
+  // Recibo real, mas de OUTRA viagem (ou de outro motorista): também não serve.
+  putTrip(db, "pro9", proTrip("pro9", IN - 10 * HOUR));
+  await applyTripWrite(db as never, envAt(IN + 2 * MIN), "man1", putTrip(db, "man1", { ...manual, simpleAutomation: true, receiptEventKey: "ev_pro9" }));
+  assert.equal(row(db, id, "u1").valid, 0, "recibo emprestado de outra viagem não conta");
 });
-await check("REPRODUZ", "B1.3", "telemetria do Windows forjada (telemetryEvidenceVersion=1 + receiptEventKey inventado) também CONTA", async () => {
+await check("CORRIGIDO", "B1.3", "telemetria do Windows forjada (telemetryEvidenceVersion=1 + receiptEventKey inventado) NÃO conta", async () => {
   const db = world(), id = await liveDuel(db);
   const manual = putTrip(db, "man2", proTrip("man2", IN, { simpleAutomation: false, receiptEventKey: undefined, source: "manual" }));
   await applyTripWrite(db as never, envAt(IN + MIN), "man2", putTrip(db, "man2", { ...manual, telemetryEvidenceVersion: 1, receiptEventKey: "inventado2" }));
-  assert.equal(row(db, id, "u1").valid, 1);
+  assert.equal(row(db, id, "u1").valid, 0); assert.deepEqual(ledger(db, id), []);
 });
 
 // ───────────────────────── B2. completedAt alterado ─────────────────────────
-await check("REPRODUZ", "B2.1", "viagem PRO honesta de 10 dias antes NÃO conta; com completedAt (e completedAtLocal) reescritos para dentro do período, CONTA — serverValidatedAt continua antigo", async () => {
+await check("CORRIGIDO", "B2.1", "viagem PRO honesta de 10 dias antes NÃO conta, nem com completedAt (e completedAtLocal) reescritos para dentro do período: vale o serverValidatedAt", async () => {
   const db = world(), id = await liveDuel(db), old = NOW - 10 * DAY;
   const honest = putTrip(db, "old1", proTrip("old1", old));
   await applyTripWrite(db as never, envAt(IN), "old1", honest); assert.equal(row(db, id, "u1").valid, 0, "fora do período");
   await applyTripWrite(db as never, envAt(IN + MIN), "old1", putTrip(db, "old1", { ...honest, completedAt: IN, completedAtLocal: new Date(IN - MIN).toISOString() }));
-  assert.equal(row(db, id, "u1").valid, 1, "contou depois de reescrever o horário");
+  assert.equal(row(db, id, "u1").valid, 0, "reescrever o horário não faz contar"); assert.deepEqual(ledger(db, id), []);
   assert.equal(read(db, "historico_viagens/old1").serverValidatedAt, old, "o horário do servidor (protegido pelas regras) não mudou");
 });
 await check("BASE", "B2.2", "horário de captura do aparelho vale até 2 h antes do horário do servidor (envio sem internet)", async () => {
@@ -263,7 +275,7 @@ await check("BASE", "B11.1", "hashes da versão 1 idênticos aos congelados (e '
   GOLDEN.forEach(([name, , want], n) => assert.equal(got[n], want, name));
 });
 
-const base = rows.filter(r => r.kind === "BASE"), repro = rows.filter(r => r.kind === "REPRODUZ");
-console.log(`\nResumo Grupo B: BASE ${base.filter(r => r.ok).length}/${base.length} ok · REPRODUZ ${repro.filter(r => r.ok).length}/${repro.length} problemas reproduzidos`);
+const base = rows.filter(r => r.kind === "BASE"), repro = rows.filter(r => r.kind === "REPRODUZ"), fixed = rows.filter(r => r.kind === "CORRIGIDO");
+console.log(`\nResumo Grupo B: BASE ${base.filter(r => r.ok).length}/${base.length} ok · CORRIGIDO ${fixed.filter(r => r.ok).length}/${fixed.length} ok · REPRODUZ ${repro.filter(r => r.ok).length}/${repro.length} problemas ainda reproduzidos`);
 if (process.env.P0_REPORT_DIR) fs.writeFileSync(`${process.env.P0_REPORT_DIR}/grupo-b.json`, JSON.stringify({ geradoEm: new Date().toISOString(), ambiente: "banco simulado em memória (código real das competições, regras de produção para validar/datar viagens)", resultados: rows }, null, 2));
 if (rows.some(r => !r.ok)) process.exit(1);

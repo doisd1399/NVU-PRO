@@ -149,6 +149,21 @@ Nenhum código do app, do servidor, regra, índice ou configuração de deploy f
 
 **Compatibilidade confirmada (BASE):** todos os caminhos PRO gravam `pro_receipt_events` na MESMA transação da viagem, com o mesmo `tripId` e `driverId`; `completedAt = serverValidatedAt` (horário do servidor); `veiculoId` vem da operação; reenvio é idempotente; o livro `competition_trip_ledger` não duplica (gatilho repetido + varreduras, exclusão/restauração); o horário de captura vale até 2 h antes do servidor; hashes v1 dos termos congelados. APK antigo sem horário de captura: a viagem continua registrada, mas não conta em desafios (regra atual "Modo PRO obrigatório").
 
+## P0 — etapa 1: correções (local + emulador; nada publicado)
+Cada correção inverte o seu item da etapa 0 para **CORRIGIDO** (mesmo id; passa a exigir o comportamento corrigido). Itens ainda não corrigidos continuam como **REPRODUZ**.
+
+**P0.1 — integridade das viagens (A3.1–A3.3, B1.2, B1.3, B2.1 → CORRIGIDO).**
+- Regras: `historico_viagens` ganhou `preservesTripProofAndTime()` no trecho genérico de atualização. Os 23 campos de prova do Modo PRO, horário e veículo/reboque (`completedAt`, `completedAtLocal`, `dataFechamento`, `date`, `dataLancamento`, `simpleAutomation`, `simpleAutomationVersion`, `receiptEventKey`, `telemetryEvidenceVersion`, `telemetryEvidenceTrust`, `automationSource`, `scsTelemetry`, `gtoEntryMode`, `storageReceiptKey`, `source`, `veiculoId`, `vehicleId`, `reboqueId`, `trailerId`, `recordStatus`, `uploadedAt`, `softDeleted`, `cancelado`) só mudam pelo Sênior verificado. Nenhum app (web ou Android nativo) grava esses campos depois do registro. Edição canônica, edição de rota, exclusão e moderação continuam iguais (A4, A3.5).
+- Servidor (`tripFactsOf`): uma viagem validada só é "Modo PRO" se `pro_receipt_events/{receiptEventKey}` existir com o MESMO `tripId` e `driverId`. Esse recibo é gravado na mesma transação de `registerCanonicalSimpleTrip` / `registerGtoProReceipt`. Marcas no documento ou recibo emprestado de outra viagem não bastam.
+- Horário: `productionPorts.tripEventMs` usa `serverValidatedAt` (imutável pelas regras) como âncora; `completedAt` só entra em viagem antiga sem ele. O horário de captura continua valendo até 2 h antes (B2.2).
+- Os caminhos reais continuam contando: Windows ETS2/ATS, Android automação e PRO nativo v3 (Grupo C 7/7). APK antigo sem recibo continua sem contar, como antes.
+
+**P0.2 — leitura pela gestão (A2.1–A2.3 → CORRIGIDO; A2.5–A2.6 BASE novos).**
+- No confronto entre **empresas**, a gestão de cada empresa de `companyIds` (até 4) lê o desafio e o progresso por documento (`get`). Isso vale para o dono em `frotas`, para o vínculo ativo de admin/owner em `company_access` e para a conta utilizável, além do gestor criador enquanto continuar gestor. É o que a notificação `COMPETITION_AUTH` abre (`/admin/competicoes/{id}`).
+- Continuam sem acesso: empresa de fora, motorista não representante, vínculo revogado, conta suspensa e ex-gestor. Duelos e duplas seguem pessoais. Listar por `companyIds` segue recusado.
+- A checagem usa um `get()` por documento (no máximo 9 de 10 por pedido com 4 empresas). A versão completa de `isCompanyManager` repetida 4 vezes passava do limite de 1000 expressões das regras.
+- Não há campo novo nem migração; os desafios antigos já são cobertos.
+
 ## Pendências da solicitação original (fora da P0; não misturar com as correções de segurança)
 - **Durações de 30 min, 45 min e 1 h**: hoje o servidor exige no mínimo 1 h (`LIMITS.minDurationMs`); 30 e 45 min pedem novo limite, revisão da carência de conferência (6 h) e da rotina de 5 min.
 - **Valor mínimo por viagem**: viagens abaixo do mínimo são desconsideradas (como o teto, `value_above_cap`, com um motivo próprio); entra no `termsFingerprint` só quando definido, para não mudar os hashes v1.

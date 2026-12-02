@@ -26,7 +26,8 @@ const AWAITING = new Set(["server_received", "validation_pending", "pending_vali
 export const productionPorts: Ports = {
   tripIsValid(trip: Data) { return isValidCompletedTrip(trip); },
   tripEventMs(trip: Data) {
-    return eventTimeMs(toMs(trip.completedAt), toMs(trip.completedAtLocal), toMs(trip.dataFechamento), toMs(trip.date), toMs(trip.dataLancamento));
+    // Âncora: o horário gravado pelo servidor (serverValidatedAt, imutável pelas regras); completedAt só para viagens antigas sem ele.
+    return eventTimeMs(toMs(trip.serverValidatedAt) ?? toMs(trip.completedAt), toMs(trip.completedAtLocal), toMs(trip.dataFechamento), toMs(trip.date), toMs(trip.dataLancamento));
   },
   tripAwaiting(trip: Data) {
     if (trip.deleted === true || trip.softDeleted === true || trip.cancelado === true) return false;

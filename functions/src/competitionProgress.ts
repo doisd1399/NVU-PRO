@@ -29,17 +29,27 @@ const progressRef = (db: DB, competitionId: string) => db.collection(COMPETITION
 export const progressOf = (doc: Data | undefined): Record<string, ProgressRow> => Object.fromEntries(Object.entries(((doc || {}).members || {}) as Record<string, ProgressRow>).map(([uid, row]) => [uid, { valid: Number(row.valid) || 0, awaiting: Number(row.awaiting) || 0, lastTripAtMs: Number(row.lastTripAtMs) || 0, updatedAtMs: Number(row.updatedAtMs) || 0, valueCents: Number(row.valueCents) || 0, times: Array.isArray(row.times) ? row.times.map(Number).filter(Number.isFinite) : [] }]));
 
 // ───────────────────────── Viagens → fatos ─────────────────────────
+/** Recibo gravado na MESMA transação que cria a viagem do Modo PRO (registerCanonicalSimpleTrip / registerGtoProReceipt). */
+async function hasServerReceipt(db: DB, tripId: string, driverId: string, key: string): Promise<boolean> {
+  if (!key || key.includes("/") || key.length > 1500 || !driverId) return false;
+  const snap = await db.collection("pro_receipt_events").doc(key).get();
+  const event = snap.exists ? snap.data() || {} : {};
+  return snap.exists && text(event.tripId) === tripId && text(event.driverId) === driverId;
+}
 /** Fatos da viagem para a regra pura. O simulador vem da porta (o mesmo do ranking); o horário é o do EVENTO, nunca o de envio. */
 export async function tripFactsOf(env: Env, tripId: string, trip: Data, companyCache: Map<string, Data | undefined>, db: DB): Promise<TripFacts> {
   const driverId = text(trip.driverId) || text(trip.motoristaId) || text(trip.userId);
   const companyId = text(trip.companyId) || text(trip.empresaId);
   if (companyId && !companyCache.has(companyId)) companyCache.set(companyId, (await db.collection("frotas").doc(companyId).get()).data());
   const atMs = env.ports.tripEventMs(trip), validated = env.ports.tripIsValid(trip);
+  // Viagem já validada só é do Modo PRO se o RECIBO do servidor existir e for desta viagem e deste motorista: as marcas no documento
+  // (simpleAutomation, telemetria, receiptEventKey) sozinhas não bastam, porque o servidor nunca confia no que o cliente gravou.
+  const proMode = registrationModeOf(trip, validated) === "pro" && (!validated || await hasServerReceipt(db, tripId, driverId, text(trip.receiptEventKey)));
   const km = Number(trip.distanciaPercorrida), cents = Number(trip.valorCents);
   return {
     tripId, driverId, atMs, simulatorId: await env.ports.simulatorOfTrip(trip, companyCache.get(companyId)),
     vehicleId: text(trip.vehicleId) || text(trip.veiculoId), hasTrailer: Boolean(text(trip.trailerId) || text(trip.reboqueId)),
-    validated, awaiting: env.ports.tripAwaiting(trip), proMode: registrationModeOf(trip, validated) === "pro", valueCents: Number.isSafeInteger(cents) && cents > 0 ? cents : 0,
+    validated, awaiting: env.ports.tripAwaiting(trip), proMode, valueCents: Number.isSafeInteger(cents) && cents > 0 ? cents : 0,
     detail: { tripId, atMs: atMs || 0, origin: text(trip.origem).slice(0, 60) || text(trip.origin).slice(0, 60), destination: text(trip.destino).slice(0, 60) || text(trip.destination).slice(0, 60),
       km: Number.isFinite(km) && km > 0 && km <= 50_000 ? Math.round(km * 10) / 10 : null, vehicleName: (text(trip.veiculoNome) || text(trip.vehicleName)).slice(0, 60), plate: (text(trip.veiculoPlaca) || text(trip.vehiclePlate)).slice(0, 20) },
   };
