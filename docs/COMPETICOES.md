@@ -128,3 +128,29 @@ Desafios: motorista × motorista (2), dupla × dupla (4), 2 a 4 empresas (um mot
 - Descrição do motorista: o app não tem esse campo; o perfil mostra “Não informado”. A da empresa vem de `profileDescription`.
 - Resultado filtrado por vitória/derrota/empate é aplicado na tela sobre a página carregada; modalidade, simulador e período filtram no servidor.
 - Eventos exigem a mesma empresa/simulador do participante; evento com taxa não tem prêmio.
+
+## P0 — etapa 0: linha de base de segurança e compatibilidade (só testes; nada publicado)
+Nenhum código do app, do servidor, regra, índice ou configuração de deploy foi alterado nesta etapa. Três scripts fixam o comportamento atual: **BASE** = precisa continuar igual depois das correções (falhar = regressão); **REPRODUZ** = problema da P0 confirmado hoje (cada correção da P0 inverte o seu item no mesmo commit). Item de QA `arena-p0-baseline` (perfis `web` e `release`), com rede restrita ao emulador local (`guard-loopback-network`).
+
+| Script | Ambiente | Cobertura |
+|---|---|---|
+| `scripts/test-arena-p0-rules.mjs` (Grupo A) | `firestore.rules` reais no emulador | consulta por `invitedIds`; leitura por gestores/criadores; campos de validação editáveis; edições e exclusões legítimas |
+| `scripts/test-arena-p0-gaps.mts` (Grupo B) | banco simulado + código real das competições + `productionPorts` | prova PRO forjada, `completedAt` alterado, proposta pendente, alteração material entre empresas, `motoristaId`, >1000 viagens, refazer apuração, valor corrigido pelo Sênior, documentos antigos, idempotência do livro, hashes v1 |
+| `scripts/test-arena-p0-pro-paths.mjs` (Grupo C) | emulador + `functions/lib` (callables reais) | Windows ETS2/ATS, Android automação, PRO nativo v3, APK antigo sem horário de captura, envio 3 h depois |
+
+**Problemas reproduzidos (a corrigir nas próximas etapas, cada uma com autorização):**
+1. O motorista (e o gestor) alteram 23 campos de prova/horário/veículo da viagem (`simpleAutomation`, `receiptEventKey`, `telemetryEvidenceVersion`, `completedAt`, `completedAtLocal`, `veiculoId`…): uma viagem manual vira "Modo PRO" e muda de período, e passa a contar (A3, B1, B2).
+2. Gestores e o criador que não é representante não leem o desafio nem o progresso (A2).
+3. Proposta sem resposta trava o desafio: não começa, não expira e o passe fica reservado (B3).
+4. Alteração material (horário/critério) entre empresas passa a valer sem nova autorização dos gestores (B4).
+5. A varredura busca só `driverId`, `limit(1000)` sem ordem/data: perde viagens antigas com só `motoristaId` e a do período de quem tem >1000 viagens (B5, B6).
+6. "Refazer apuração" não reconta (B7); correção de valor pelo Sênior não chega ao placar/livro (B8).
+7. Documentos antigos: desafio sem `terms.transport` faz o servidor dar erro; proposta sem `replace` ou resultado sem `contests` derrubam a sala no app (B9).
+
+**Compatibilidade confirmada (BASE):** todos os caminhos PRO gravam `pro_receipt_events` na MESMA transação da viagem, com o mesmo `tripId` e `driverId`; `completedAt = serverValidatedAt` (horário do servidor); `veiculoId` vem da operação; reenvio é idempotente; o livro `competition_trip_ledger` não duplica (gatilho repetido + varreduras, exclusão/restauração); o horário de captura vale até 2 h antes do servidor; hashes v1 dos termos congelados. APK antigo sem horário de captura: a viagem continua registrada, mas não conta em desafios (regra atual "Modo PRO obrigatório").
+
+## Pendências da solicitação original (fora da P0; não misturar com as correções de segurança)
+- **Durações de 30 min, 45 min e 1 h**: hoje o servidor exige no mínimo 1 h (`LIMITS.minDurationMs`); 30 e 45 min pedem novo limite, revisão da carência de conferência (6 h) e da rotina de 5 min.
+- **Valor mínimo por viagem**: viagens abaixo do mínimo são desconsideradas (como o teto, `value_above_cap`, com um motivo próprio); entra no `termsFingerprint` só quando definido, para não mudar os hashes v1.
+- **Busca automática de adversários**: reaproveitar a estrutura de convites existente (`invitedIds`, diretório de convites, limite de 5 a cada 30 min) e avisar automaticamente quando um adversário aceitar (`notifications`).
+- **Escolha do veículo na criação do desafio**, associada ao desafio (hoje o veículo é escolhido na presença).

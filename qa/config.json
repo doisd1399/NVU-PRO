@@ -143,7 +143,8 @@
       "arena-posters-rules",
       "storage-media-rules",
       "image-uploads-emulator",
-      "competitions-emulator"
+      "competitions-emulator",
+      "arena-p0-baseline"
     ],
     "release": [
       "harness",
@@ -239,7 +240,8 @@
       "arena-posters-rules",
       "image-uploads-emulator",
       "storage-media-rules",
-      "competitions-emulator"
+      "competitions-emulator",
+      "arena-p0-baseline"
     ]
   },
   "steps": {
@@ -1131,6 +1133,16 @@
         "scripts/test-arena-cinematic-ui.mjs"
       ],
       "timeoutMs": 240000
+    },
+    "arena-p0-baseline": {
+      "label": "Arena NVU P0 (etapa 0, linha de base): regras reais no emulador (leitura de gestores/criadores, campos de validação editáveis, edições legítimas), integridade da apuração no banco simulado e caminhos reais do Modo PRO (Windows ETS2/ATS, Android automação, PRO nativo v3, APK antigo). Os itens REPRODUZ confirmam problemas conhecidos e devem ser invertidos junto com cada correção da P0",
+      "kind": "controlled",
+      "args": [
+        "scripts/emulators-exec-clean.mjs",
+        "firestore",
+        "node --import ./scripts/guard-loopback-network.mjs --import tsx scripts/test-arena-p0-gaps.mts && node --import ./scripts/guard-loopback-network.mjs scripts/test-arena-p0-rules.mjs && node --import ./scripts/guard-loopback-network.mjs scripts/test-arena-p0-pro-paths.mjs"
+      ],
+      "timeoutMs": 420000
     },
     "competitions-rules-emulator": {
       "label": "Competições: regras reais do Firestore (leitura por participante/convidado/dono, eventos publicados, escrita só pelo servidor)",
