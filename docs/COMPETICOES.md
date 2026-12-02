@@ -193,6 +193,12 @@ Cada correção inverte o seu item da etapa 0 para **CORRIGIDO** (mesmo id; pass
   - Valor acima do teto ou zerado no faturamento retira a viagem.
 - Pendência pré-existente (carteira fora do escopo): em evento patrocinado, o prêmio criado no encerramento não é redistribuído se a recontagem mudar os vencedores.
 
+**P0.7 — documentos antigos (B9.1–B9.3 → CORRIGIDO).**
+- Servidor: `storedTerms` completa, só na leitura, `transport` ("qualquer reboque") e `vehicles` ("qualquer veículo") de desafios antigos em `judgeTrip`, `vehicleAllowed`, `changedAspects` e na base de `normalizeTerms`. O documento não é regravado e `termsFingerprint` não muda (hashes v1 congelados, B11.1).
+- App: `normalizeCompetition` normaliza a proposta (`replace`, `aspects`, `acceptances`, `terms`) e o resultado (`contests`, `standing`, `winnerIds`, `tie`). Proposta e resultado antigos abrem a sala sem erro.
+
+**Situação ao fim da etapa 1:** todos os 18 itens REPRODUZ da etapa 0 viraram CORRIGIDO (Grupo A: 6; Grupo B: 12). Nenhum foi removido. BASE: Grupo A 16, Grupo B 17, Grupo C 7.
+
 ## Pendências da solicitação original (fora da P0; não misturar com as correções de segurança)
 - **Durações de 30 min, 45 min e 1 h**: hoje o servidor exige no mínimo 1 h (`LIMITS.minDurationMs`); 30 e 45 min pedem novo limite, revisão da carência de conferência (6 h) e da rotina de 5 min.
 - **Valor mínimo por viagem**: viagens abaixo do mínimo são desconsideradas (como o teto, `value_above_cap`, com um motivo próprio); entra no `termsFingerprint` só quando definido, para não mudar os hashes v1.

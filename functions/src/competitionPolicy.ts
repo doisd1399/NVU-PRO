@@ -91,7 +91,20 @@ export type Terms = {
 };
 
 /** Valida e normaliza as condições. `partial` permite que uma remarcação traga só o que mudou (o resto vem dos termos atuais). */
+/**
+ * Leitura tolerante de termos GRAVADOS (desafios antigos sem `transport` ou `vehicles`): completa com os padrões ("qualquer reboque",
+ * "qualquer veículo"). Só na leitura: o documento não é regravado e o hash da versão (termsFingerprint) não muda.
+ */
+export function storedTerms(raw: Terms | undefined | null): Terms {
+  const t = (raw || {}) as Partial<Terms> & Record<string, any>;
+  const transport = t.transport && typeof t.transport === "object" ? t.transport : {} as Partial<Terms["transport"]>;
+  const vehicles = t.vehicles && typeof t.vehicles === "object" ? t.vehicles : {} as Partial<Terms["vehicles"]>;
+  return { ...t, transport: { cargoType: typeof transport.cargoType === "string" ? transport.cargoType : "", notes: typeof transport.notes === "string" ? transport.notes : "",
+    trailerRule: transport.trailerRule === "required" || transport.trailerRule === "none" ? transport.trailerRule : "any" },
+    vehicles: { mode: vehicles.mode === "models" ? "models" : "any", models: Array.isArray(vehicles.models) ? vehicles.models.filter((x: unknown) => typeof x === "string") : [] } } as Terms;
+}
 export function normalizeTerms(input: unknown, nowMs: number, base?: Terms): Terms {
+  if (base) base = storedTerms(base);
   const raw = input && typeof input === "object" && !Array.isArray(input) ? input as Record<string, any> : {};
   const pick = <T,>(value: T | undefined, fallback: T | undefined): T | undefined => value !== undefined ? value : fallback;
   const simulatorId = text(pick(raw.simulatorId, base?.simulatorId), 120);
@@ -137,6 +150,7 @@ export function normalizeTerms(input: unknown, nowMs: number, base?: Terms): Ter
 export const termsFingerprint = (terms: Terms): string => digest([terms.simulatorId, terms.tripGoal, terms.startsAtMs, terms.endsAtMs, terms.transport, terms.vehicles.mode, [...terms.vehicles.models].map(foldName).sort(), ...((terms.mode ?? "trips") !== "trips" || terms.valueCapCents ? [terms.mode ?? "trips", terms.valueCapCents ?? null] : [])]);
 /** O que mudou entre duas versões: horário, participantes e/ou condições (qualquer uma exige novo aceite de todos). */
 export function changedAspects(a: Terms, b: Terms): string[] {
+  a = storedTerms(a); b = storedTerms(b);
   const out: string[] = [];
   if (a.startsAtMs !== b.startsAtMs || a.endsAtMs !== b.endsAtMs) out.push("horário");
   if (a.simulatorId !== b.simulatorId || a.tripGoal !== b.tripGoal || (a.mode ?? "trips") !== (b.mode ?? "trips") || (a.valueCapCents ?? null) !== (b.valueCapCents ?? null) || digest(a.transport) !== digest(b.transport) || digest([a.vehicles.mode, [...a.vehicles.models].map(foldName).sort()]) !== digest([b.vehicles.mode, [...b.vehicles.models].map(foldName).sort()])) out.push("condições");
@@ -197,7 +211,8 @@ export function allAccepted(c: CompetitionLike): boolean {
 export function allPresent(c: CompetitionLike): boolean {
   return memberList(c).length > 0 && memberList(c).every(m => m.presenceVersion === c.version && m.presenceAtMs > 0 && m.vehicle !== null);
 }
-export function vehicleAllowed(terms: Terms, vehicle: Pick<VehicleRef, "vehicleId" | "simulatorId"> & { name?: string }, participantSimulatorId: string): string | null {
+export function vehicleAllowed(storedOrRaw: Terms, vehicle: Pick<VehicleRef, "vehicleId" | "simulatorId"> & { name?: string }, participantSimulatorId: string): string | null {
+  const terms = storedTerms(storedOrRaw);
   if (participantSimulatorId !== terms.simulatorId) return "O simulador da sua empresa não é o da competição.";
   if (vehicle.simulatorId && vehicle.simulatorId !== terms.simulatorId) return "O veículo não é do simulador da competição.";
   if (terms.vehicles.mode === "models") {
@@ -325,7 +340,7 @@ export type Judgement = { verdict: "counted" | "awaiting" | "ignored"; reason: s
  * contabilizada nesta competição. Sem horário de evento não conta (o horário de envio não é o horário do percurso).
  */
 export function judgeTrip(trip: TripFacts, input: { participantId: string; terms: Terms; windowStartMs: number; windowEndMs: number; alreadyCounted: boolean; participantVehicleId?: string }): Judgement {
-  const { terms } = input;
+  const terms = storedTerms(input.terms);
   if (trip.driverId !== input.participantId) return { verdict: "ignored", reason: "wrong_driver" };
   if (input.alreadyCounted) return { verdict: "ignored", reason: "already_counted" };
   if (!trip.proMode) return { verdict: "ignored", reason: "not_pro_mode" };

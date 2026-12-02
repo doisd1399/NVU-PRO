@@ -334,17 +334,26 @@ await check("BASE", "B8.2", "valor corrigido DEPOIS do resultado só entra com '
 });
 
 // ───────────────────────── B9. Documentos antigos ─────────────────────────
-await check("REPRODUZ", "B9.1", "desafio antigo sem terms.transport: uma viagem gravada faz o julgamento do servidor dar ERRO", async () => {
+await check("CORRIGIDO", "B9.1", "desafio antigo sem terms.transport: a viagem é julgada normalmente (reboque livre) e o documento antigo NÃO é regravado", async () => {
   const db = world(), id = await liveDuel(db);
   const c = read(db, `competitions/${id}`); const { transport: _drop, ...rest } = c.terms; db.seed(`competitions/${id}`, { ...c, terms: rest });
-  await assert.rejects(applyTripWrite(db as never, envAt(IN), "t9", putTrip(db, "t9", proTrip("t9", IN))), /trailerRule|undefined/);
+  await applyTripWrite(db as never, envAt(IN), "t9", putTrip(db, "t9", proTrip("t9", IN)));
+  assert.equal(row(db, id, "u1").valid, 1, "contou");
+  await syncProgress(db as never, envAt(IN + HOUR), id); assert.equal(row(db, id, "u1").valid, 1, "varredura também");
+  assert.equal(read(db, `competitions/${id}`).terms.transport, undefined, "dado antigo intacto");
 });
 const legacy = (over: Record<string, unknown>) => normalizeCompetition("old", { kind: "challenge", modality: "duel", status: "invited", members: { u1: { uid: "u1", response: "accepted" }, u2: { uid: "u2", response: "pending" } }, participantIds: ["u1", "u2"], terms: { startsAtMs: NOW + HOUR, endsAtMs: NOW + DAY }, ...over });
-await check("REPRODUZ", "B9.2", "app: proposta antiga sem 'replace' faz a sala dar ERRO (viewerOf)", async () => {
-  assert.throws(() => viewerOf(legacy({ proposal: { id: "p", version: 2, acceptances: {} } }), "u2", [], NOW));
+await check("CORRIGIDO", "B9.2", "app: proposta antiga sem 'replace' (nem 'aspects') abre a sala sem erro e pede a resposta de quem precisa", async () => {
+  const c = legacy({ proposal: { id: "p", version: 2, acceptances: {} } });
+  const v = viewerOf(c, "u2", [], NOW); assert.equal(v.needsProposalAnswer, true);
+  assert.deepEqual(c.proposal!.replace, []); assert.deepEqual(c.proposal!.aspects, []); assert.equal(c.proposal!.terms.transport.trailerRule, "any");
+  assert.doesNotThrow(() => viewerOf(legacy({ proposal: { id: "p2" } }), "u1", [], NOW), "nem sem 'acceptances'");
 });
-await check("REPRODUZ", "B9.3", "app: resultado antigo sem 'contests' faz a sala dar ERRO (viewerOf)", async () => {
-  assert.throws(() => viewerOf(legacy({ status: "preliminary", result: { status: "preliminary", contestUntilMs: NOW + DAY, standing: [] } }), "u1", [], NOW));
+await check("CORRIGIDO", "B9.3", "app: resultado antigo sem 'contests' abre a sala sem erro e permite contestar dentro do prazo", async () => {
+  const c = legacy({ status: "preliminary", result: { status: "preliminary", contestUntilMs: NOW + DAY, standing: [] } });
+  const v = viewerOf(c, "u1", [], NOW); assert.equal(v.canContest, true); assert.equal(v.contestedByMe, false);
+  assert.deepEqual(c.result!.contests, []); assert.deepEqual(c.result!.winnerIds, []);
+  assert.doesNotThrow(() => viewerOf(legacy({ status: "preliminary", result: { status: "preliminary" } }), "u1", [], NOW), "nem sem 'standing'");
 });
 await check("BASE", "B9.4", "documentos antigos que já funcionam continuam funcionando: sem 'mode' vira 'trips'; meta 200 em 'trips' é aceita; sem teto = null", async () => {
   const t = normalizeTerms({ simulatorId: "sim1", tripGoal: 200, startsAtMs: NOW + HOUR, endsAtMs: NOW + DAY, transport: { trailerRule: "any" }, vehicles: { mode: "any", models: [] } }, NOW);

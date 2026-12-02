@@ -143,6 +143,9 @@
       "arena-posters-rules",
       "storage-media-rules",
       "image-uploads-emulator",
+      "company-logo-ui",
+      "company-logo-emulator",
+      "profile-upload-506-ui",
       "competitions-emulator",
       "arena-p0-baseline"
     ],
@@ -239,6 +242,9 @@
       "competitions-rules-emulator",
       "arena-posters-rules",
       "image-uploads-emulator",
+      "company-logo-ui",
+      "company-logo-emulator",
+      "profile-upload-506-ui",
       "storage-media-rules",
       "competitions-emulator",
       "arena-p0-baseline"
@@ -1135,7 +1141,7 @@
       "timeoutMs": 240000
     },
     "arena-p0-baseline": {
-      "label": "Arena NVU P0 (etapa 0, linha de base): regras reais no emulador (leitura de gestores/criadores, campos de validação editáveis, edições legítimas), integridade da apuração no banco simulado e caminhos reais do Modo PRO (Windows ETS2/ATS, Android automação, PRO nativo v3, APK antigo). Os itens REPRODUZ confirmam problemas conhecidos e devem ser invertidos junto com cada correção da P0",
+      "label": "Arena NVU P0 (etapas 0 e 1): regras reais no emulador (prova/horário da viagem protegidos, leitura pela gestão das empresas), integridade da apuração no banco simulado (recibo do servidor, prazo das propostas, nova autorização, varredura paginada, recontagem, valor corrigido, documentos antigos) e caminhos reais do Modo PRO. BASE = não pode regredir; CORRIGIDO = problema da etapa 0 já corrigido",
       "kind": "controlled",
       "args": [
         "scripts/emulators-exec-clean.mjs",
@@ -1187,6 +1193,32 @@
         "node scripts/test-image-uploads-emulator.mjs"
       ],
       "timeoutMs": 300000
+    },
+    "company-logo-ui": {
+      "label": "Logo da empresa (navegador, celular 360×640): editor real com o serviço de envio real; responsável em falta mostra o erro no campo, troca e substituição, tipo e tamanho recusados, falha de envio e de gravação visíveis, nada gravado em falha",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-company-logo-ui.mjs"
+      ],
+      "timeoutMs": 240000
+    },
+    "company-logo-emulator": {
+      "label": "Logo da empresa de ponta a ponta com o código real do app contra Auth/Firestore/Storage/Functions do emulador: vínculo criado pelo servidor, frotas e perfil público atualizados, substituição sem apagar a anterior, persistência após sair e entrar; motorista e gestor de outra empresa recusados",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/emulators-exec-clean.mjs",
+        "auth,firestore,storage,functions",
+        "node scripts/test-company-logo-emulator.mjs"
+      ],
+      "timeoutMs": 420000
+    },
+    "profile-upload-506-ui": {
+      "label": "Foto de perfil e capa (navegador): fluxo real do editor com portas simuladas, incluindo a chamada de vínculo da empresa",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-profile-upload-506-ui.mjs"
+      ],
+      "timeoutMs": 240000
     },
     "competitions-emulator": {
       "label": "Competições: fluxo completo no emulador do Firestore com o Admin SDK real (transações, concorrência, passe, evento, carteira)",

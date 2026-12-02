@@ -42,15 +42,33 @@ export type Progress = { members: Record<string, ProgressRow>; updatedAtMs: numb
 const num = (value: unknown, fallback = 0): number => typeof value === "number" && Number.isFinite(value) ? value : fallback;
 const str = (value: unknown): string => typeof value === "string" ? value : "";
 
+const normalizeTerms = (raw: unknown): Terms => { const t = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>; return { simulatorId: str(t.simulatorId), tripGoal: num(t.tripGoal), startsAtMs: num(t.startsAtMs), endsAtMs: num(t.endsAtMs), mode: t.mode === "race" || t.mode === "revenue" ? t.mode : "trips", valueCapCents: typeof t.valueCapCents === "number" && t.valueCapCents > 0 ? t.valueCapCents : null, transport: { cargoType: str(t.transport?.cargoType), notes: str(t.transport?.notes), trailerRule: t.transport?.trailerRule || "any" }, vehicles: { mode: t.vehicles?.mode === "models" ? "models" : "any", models: Array.isArray(t.vehicles?.models) ? t.vehicles.models.map(String) : [] } } as Terms; };
+const list = <T,>(value: unknown): T[] => Array.isArray(value) ? value as T[] : [];
+/** Proposta gravada (inclusive as antigas, sem `replace`, `aspects` ou `acceptances`): sempre com listas e mapa, para a sala não quebrar. */
+function normalizeProposal(raw: unknown, base: Terms): Proposal | null {
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw as Record<string, any>;
+  return { ...p, id: str(p.id), version: num(p.version, 1), proposedBy: str(p.proposedBy), atMs: num(p.atMs), terms: p.terms ? normalizeTerms(p.terms) : base, aspects: list<string>(p.aspects).map(String),
+    replace: list<Record<string, any>>(p.replace).filter(r => r && typeof r === "object" && r.member && typeof r.member === "object"), acceptances: p.acceptances && typeof p.acceptances === "object" ? p.acceptances : {} } as Proposal;
+}
+/** Resultado gravado (inclusive os antigos, sem `contests`, `standing` ou `winnerIds`). */
+function normalizeResult(raw: unknown): ResultDoc | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, any>;
+  return { ...r, status: r.status === "final" ? "final" : "preliminary", computedAtMs: num(r.computedAtMs), publishedAtMs: num(r.publishedAtMs), contestUntilMs: num(r.contestUntilMs), tie: r.tie === true,
+    standing: list<StandingEntry>(r.standing).filter(x => x && typeof x === "object"), winnerIds: list<string>(r.winnerIds).map(String),
+    contests: list<ResultDoc["contests"][number]>(r.contests).filter(x => x && typeof x === "object") } as ResultDoc;
+}
+
 export function normalizeCompetition(id: string, data: Record<string, any>): Competition {
   const t = data.terms || {};
   return {
     id, kind: data.kind === "event" ? "event" : "challenge", modality: data.modality || "duel", status: data.status || "invited", title: str(data.title) || "Competição", createdBy: str(data.createdBy),
     createdAtMs: num(data.createdAtMs), updatedAtMs: num(data.updatedAtMs), version: num(data.version, 1),
-    terms: { simulatorId: str(t.simulatorId), tripGoal: num(t.tripGoal), startsAtMs: num(t.startsAtMs), endsAtMs: num(t.endsAtMs), mode: t.mode === "race" || t.mode === "revenue" ? t.mode : "trips", valueCapCents: typeof t.valueCapCents === "number" && t.valueCapCents > 0 ? t.valueCapCents : null, transport: { cargoType: str(t.transport?.cargoType), notes: str(t.transport?.notes), trailerRule: t.transport?.trailerRule || "any" }, vehicles: { mode: t.vehicles?.mode === "models" ? "models" : "any", models: Array.isArray(t.vehicles?.models) ? t.vehicles.models.map(String) : [] } },
+    terms: normalizeTerms(t),
     members: data.members && typeof data.members === "object" ? data.members : {}, participantIds: Array.isArray(data.participantIds) ? data.participantIds : [], invitedIds: Array.isArray(data.invitedIds) ? data.invitedIds : [], companyIds: Array.isArray(data.companyIds) ? data.companyIds : [],
-    companyAuth: data.companyAuth || {}, proposal: data.proposal || null, passes: data.passes || {}, event: data.event ? { ...data.event, posterUrl: str(data.event.posterUrl) } : null,
-    startedAtMs: num(data.startedAtMs), endedAtMs: num(data.endedAtMs), closedReason: str(data.closedReason), result: data.result || null, resultByUid: data.resultByUid || {}, acceptedVersions: Array.isArray(data.acceptedVersions) ? data.acceptedVersions : [],
+    companyAuth: data.companyAuth || {}, proposal: normalizeProposal(data.proposal, normalizeTerms(t)), passes: data.passes || {}, event: data.event ? { ...data.event, posterUrl: str(data.event.posterUrl) } : null,
+    startedAtMs: num(data.startedAtMs), endedAtMs: num(data.endedAtMs), closedReason: str(data.closedReason), result: normalizeResult(data.result), resultByUid: data.resultByUid || {}, acceptedVersions: Array.isArray(data.acceptedVersions) ? data.acceptedVersions : [],
   };
 }
 export function normalizeProgress(data: Record<string, any> | undefined): Progress {
