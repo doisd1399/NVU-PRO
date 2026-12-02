@@ -149,3 +149,19 @@ Anote também os **rulesets atuais**, necessários para a reversão.
   - Storage: papel IAM e `ensureCompanyAccess`.
   - Funções: recibos com `tripId` e `driverId`.
 - Por isso o diagnóstico vem antes de tudo.
+
+## Resultados dos testes (Etapa 2, emuladores locais e rede falsa; nada em produção)
+
+| Suíte | Resultado |
+|---|---|
+| QA release (`node scripts/qa/run.mjs release`) | **99 aprovadas, 1 bloqueada** (`android-device`, sem aparelho). Antes eram 97 + 1; as 2 a mais são os testes novos desta etapa. |
+| Arena: Grupo A (regras) | BASE 16/16, CORRIGIDO 6/6, REPRODUZ 0 |
+| Arena: Grupo B (apuração; inclui documentos antigos B9.1–B9.3) | BASE 17/17, CORRIGIDO 12/12, REPRODUZ 0 |
+| Arena: Grupo C (caminhos reais do Modo PRO) | BASE 7/7 |
+| Competições: política, núcleo, telas, regras no emulador, fluxo completo no emulador | todas aprovadas |
+| Regras do Storage (`storage-media-rules`) | aprovado |
+| Logo: editor real (`company-logo-ui`), ponta a ponta (`company-logo-emulator`), envios (`image-uploads-emulator`, `profile-upload-506-ui`) | aprovados |
+| Permissões por empresa (`test-role-matrix-emulator`, fora da QA) | 40/40 |
+| Índices (`test-firestore-indexes`) | 16/16 consultas; o controle negativo acusa a falta de índice |
+| Diagnóstico somente leitura (`test-production-diagnostic-guard`) | 46 chamadas, todas de leitura; relatório sem dados pessoais |
+| `test-trip-security-rules` (fora da QA) | **Falha pré-existente**: a fixture de `frotas` não tem `companyName` (`validCompanyIdentity`). A falha é **idêntica com as regras publicadas em produção (`9532231`)**, assim como o aviso "1000 expressões" numa recusa esperada de `historico_viagens`. Não é regressão da Etapa 1. |
