@@ -12,6 +12,7 @@ import {
 } from "./competitionPolicy";
 import { notify, requireOrganization, uidOf, type Context, type Data, type DB, type Env, type Tx } from "./competitionShared";
 import { fail, id, text } from "./operationalCommandPolicy";
+import * as admin from "./firebaseAdmin";
 
 const obj = (value: unknown): Data => value && typeof value === "object" && !Array.isArray(value) ? value as Data : {};
 /** Tempo extra depois do fim para que registros "aguardando conferência" sejam validados antes do resultado preliminar. */
@@ -19,9 +20,14 @@ export const CONFERENCE_GRACE_MS = 6 * 3_600_000;
 const MAX_AWAITING_IDS = 100;
 /** Viagens guardadas por participante para o acompanhamento ao vivo (as mais recentes). */
 const MAX_TRIP_RECORDS = 60;
-/** Motivos em que uma viagem JÁ contada deixa de contar (viagem apagada, fora do período ou que não é do Modo PRO). */
-const RETRACT_REASONS = ["not_validated", "no_event_time", "outside_period", "not_pro_mode"];
+/** Motivos em que uma viagem JÁ contada deixa de contar (viagem apagada, fora do período, que não é do Modo PRO, ou cujo valor corrigido
+ *  pelo Sênior passou do teto ou ficou zerado no modo faturamento). */
+const RETRACT_REASONS = ["not_validated", "no_event_time", "outside_period", "not_pro_mode", "value_above_cap", "no_value"];
 const CHUNK = 100;
+/** Varredura em páginas por id do documento (índice automático do Firestore; sem o antigo limite fixo de 1000 viagens). */
+const SWEEP_PAGE = 500, SWEEP_MAX_PAGES = 40;
+/** Estados em que o livro/progresso aceitam gravação: ao vivo (gatilho e varredura) e, SÓ na recontagem pedida pela organização, o resultado em contestação. */
+const LIVE_ONLY = ["live"], RECOUNT_STATUSES = ["live", "preliminary", "review"];
 
 export type ProgressDoc = { competitionId: string; participantIds: string[]; kind: string; members: Record<string, ProgressRow & { awaitingIds: string[] }>; updatedAtMs: number; revision: number; frozenAtMs: number };
 const emptyRow = (): ProgressRow & { awaitingIds: string[] } => ({ valid: 0, awaiting: 0, awaitingIds: [], lastTripAtMs: 0, updatedAtMs: 0, valueCents: 0, times: [] });
@@ -61,19 +67,20 @@ type Item = { tripId: string; driverId: string; atMs: number | null; verdict: "c
  * Aplica o julgamento de várias viagens a UMA competição em uma transação: cria o livro (se ainda não existir), ajusta contadores,
  * mantém a lista de registros em conferência e, enquanto a competição está ao vivo, RECUA a viagem que deixou de ser válida.
  */
-async function applyItems(db: DB, env: Env, competitionId: string, items: Item[], opts: { allowRetract: boolean }): Promise<{ added: number; removed: number }> {
-  let added = 0, removed = 0;
+async function applyItems(db: DB, env: Env, competitionId: string, items: Item[], opts: { allowRetract: boolean; statuses?: string[]; source?: string }): Promise<{ added: number; removed: number; adjusted: number }> {
+  let added = 0, removed = 0, adjusted = 0;
+  const statuses = opts.statuses || LIVE_ONLY;
   for (let start = 0; start < items.length; start += CHUNK) {
     const chunk = items.slice(start, start + CHUNK);
     const done = await db.runTransaction(async tx => {
       const [pSnap, compSnap, ledgers] = await Promise.all([tx.get(progressRef(db, competitionId)), tx.get(db.collection(COMPETITIONS).doc(competitionId)),
         Promise.all(chunk.map(item => tx.get(db.collection(COMPETITION_TRIP_LEDGER).doc(tripLedgerId(competitionId, item.tripId)))))]);
-      if (!compSnap.exists) return { a: 0, r: 0 };
+      if (!compSnap.exists) return { a: 0, r: 0, v: 0 };
       const comp = compSnap.data() || {};
-      if (comp.status !== "live") return { a: 0, r: 0 };   // fora do período ao vivo o progresso está congelado (é o que o resultado usa)
+      if (!statuses.includes(comp.status)) return { a: 0, r: 0, v: 0 };   // fora do período ao vivo o progresso está congelado (é o que o resultado usa), salvo na recontagem
       const doc: ProgressDoc = pSnap.exists ? pSnap.data() as ProgressDoc : { competitionId, participantIds: comp.participantIds || [], kind: comp.kind, members: {}, updatedAtMs: 0, revision: 0, frozenAtMs: 0 };
       const rows: ProgressDoc["members"] = { ...doc.members };
-      let a = 0, r = 0, changed = false;
+      let a = 0, r = 0, v = 0, changed = false;
       chunk.forEach((item, index) => {
         const row = { ...(rows[item.driverId] || emptyRow()) }; row.awaitingIds = [...row.awaitingIds]; row.trips = [...(row.trips || [])]; row.times = [...(row.times || [])];
         const ledger = ledgers[index], inAwaiting = row.awaitingIds.indexOf(item.tripId);
@@ -84,6 +91,11 @@ async function applyItems(db: DB, env: Env, competitionId: string, items: Item[]
             row.valueCents = (row.valueCents || 0) + (item.valueCents || 0); row.times = [...(row.times || []), item.atMs || 0].sort((x, y) => x - y).slice(0, MAX_TIMES);
             row.valid += 1; row.lastTripAtMs = Math.max(row.lastTripAtMs, item.atMs || 0); a += 1; changed = true;
             if (item.detail) row.trips = [...(row.trips || []), item.detail].sort((x, y) => x.atMs - y.atMs).slice(-MAX_TRIP_RECORDS);
+          } else if (ledger.get("driverId") === item.driverId && (Number(ledger.get("valueCents")) || 0) !== (item.valueCents || 0)) {
+            // Valor corrigido pelo Sênior numa viagem já contada: ajusta o placar pela diferença e registra no livro (o valor anterior fica guardado).
+            const previous = Number(ledger.get("valueCents")) || 0, next = item.valueCents || 0;
+            row.valueCents = Math.max(0, (row.valueCents || 0) - previous + next); v += 1; changed = true;
+            tx.update(ledger.ref, { valueCents: next, valueAdjustments: [...((ledger.get("valueAdjustments") as Data[]) || []), { fromCents: previous, toCents: next, atMs: env.now, source: opts.source || "trip_write" }].slice(-20) });
           }
         } else if (item.verdict === "awaiting") {
           if (!ledger.exists && inAwaiting < 0 && row.awaitingIds.length < MAX_AWAITING_IDS) { row.awaitingIds.push(item.tripId); changed = true; }
@@ -95,13 +107,13 @@ async function applyItems(db: DB, env: Env, competitionId: string, items: Item[]
         }
         row.awaiting = row.awaitingIds.length; row.updatedAtMs = env.now; rows[item.driverId] = row;
       });
-      if (!changed) return { a: 0, r: 0 };
+      if (!changed) return { a: 0, r: 0, v: 0 };
       tx.set(progressRef(db, competitionId), { ...doc, participantIds: comp.participantIds || doc.participantIds, kind: comp.kind, members: rows, updatedAtMs: env.now, revision: (doc.revision || 0) + 1 });
-      return { a, r };
+      return { a, r, v };
     });
-    added += done.a; removed += done.r;
+    added += done.a; removed += done.r; adjusted += done.v;
   }
-  return { added, removed };
+  return { added, removed, adjusted };
 }
 
 /** Gatilho de uma viagem gravada: julga a viagem para cada competição ao vivo do motorista. */
@@ -123,10 +135,10 @@ export async function applyTripWrite(db: DB, env: Env, tripId: string, trip: Dat
 }
 
 /** Troca a lista de registros em conferência pelo que a varredura viu agora (some o que foi apagado ou deixou de existir). */
-async function replaceAwaiting(db: DB, env: Env, competitionId: string, perDriver: Record<string, string[]>): Promise<void> {
+async function replaceAwaiting(db: DB, env: Env, competitionId: string, perDriver: Record<string, string[]>, statuses: string[] = LIVE_ONLY): Promise<void> {
   await db.runTransaction(async tx => {
     const [pSnap, cSnap] = await Promise.all([tx.get(progressRef(db, competitionId)), tx.get(db.collection(COMPETITIONS).doc(competitionId))]);
-    if (!cSnap.exists || cSnap.get("status") !== "live") return;
+    if (!cSnap.exists || !statuses.includes(cSnap.get("status"))) return;
     const doc = pSnap.exists ? pSnap.data() as ProgressDoc : { competitionId, participantIds: cSnap.get("participantIds") || [], kind: cSnap.get("kind"), members: {}, updatedAtMs: 0, revision: 0, frozenAtMs: 0 } as ProgressDoc;
     const rows = { ...doc.members }; let changed = false;
     for (const [driverId, ids] of Object.entries(perDriver)) {
@@ -138,35 +150,62 @@ async function replaceAwaiting(db: DB, env: Env, competitionId: string, perDrive
   });
 }
 
-/** Varredura completa (a pedido do participante e antes de encerrar): reconta os registros do período de cada participante. */
-export async function syncProgress(db: DB, env: Env, competitionId: string): Promise<{ added: number; removed: number; awaiting: number }> {
+/** Todos os documentos de uma consulta de igualdade, em páginas por id (sem índice composto novo). `truncated` quando passa do teto de páginas. */
+async function allPages(db: DB, collection: string, field: string, value: string): Promise<{ docs: FirebaseFirestore.QueryDocumentSnapshot[]; truncated: boolean }> {
+  const docs: FirebaseFirestore.QueryDocumentSnapshot[] = [];
+  let cursor: FirebaseFirestore.QueryDocumentSnapshot | null = null;
+  for (let page = 0; page < SWEEP_MAX_PAGES; page++) {
+    let query = db.collection(collection).where(field, "==", value).orderBy(admin.firestore.FieldPath.documentId()).limit(SWEEP_PAGE);
+    if (cursor) query = query.startAfter(cursor);
+    const snap = await query.get();
+    docs.push(...snap.docs);
+    if (snap.size < SWEEP_PAGE) return { docs, truncated: false };
+    cursor = snap.docs[snap.docs.length - 1];
+  }
+  return { docs, truncated: true };
+}
+
+/**
+ * Varredura completa (a pedido do participante, antes de encerrar e na recontagem da organização): reconta os registros do período de cada
+ * participante. Busca por `driverId` E por `motoristaId` (registros antigos), em páginas, sem repetir a mesma viagem; o livro só ganha UMA
+ * entrada por viagem (criada dentro da transação). Viagem já contada com valor corrigido tem o valor ajustado.
+ */
+export async function syncProgress(db: DB, env: Env, competitionId: string, opts: { recount?: boolean } = {}): Promise<{ added: number; removed: number; adjusted: number; awaiting: number; truncated: boolean }> {
+  const statuses = opts.recount ? RECOUNT_STATUSES : LIVE_ONLY;
   const snap = await db.collection(COMPETITIONS).doc(competitionId).get();
   const comp = snap.data();
-  if (!snap.exists || !comp || comp.status !== "live") return { added: 0, removed: 0, awaiting: 0 };
+  if (!snap.exists || !comp || !statuses.includes(comp.status)) return { added: 0, removed: 0, adjusted: 0, awaiting: 0, truncated: false };
   const cache = new Map<string, Data | undefined>();
-  const ledgerRows = await db.collection(COMPETITION_TRIP_LEDGER).where("competitionId", "==", competitionId).limit(5000).get();
-  const ledgered = new Set(ledgerRows.docs.map(row => text(row.get("tripId"))));
+  const ledgerRows = await allPages(db, COMPETITION_TRIP_LEDGER, "competitionId", competitionId);
+  const ledgered = new Map(ledgerRows.docs.map(row => [text(row.get("tripId")), Number(row.get("valueCents")) || 0]));
   const awaitingNow: Record<string, string[]> = {};
-  let added = 0, removed = 0;
+  let added = 0, removed = 0, adjusted = 0, truncated = ledgerRows.truncated;
+  const { startsAtMs, endsAtMs } = comp.terms;
   for (const m of memberList(comp as never)) {
     awaitingNow[m.uid] = [];
-    const trips = await db.collection("historico_viagens").where("driverId", "==", m.uid).limit(1000).get();
-    const items: Item[] = [];
-    for (const doc of trips.docs) {
-      const facts = await tripFactsOf(env, doc.id, doc.data() || {}, cache, db);
-      const verdict = judgeTrip(facts, { participantId: m.uid, terms: comp.terms, windowStartMs: comp.terms.startsAtMs, windowEndMs: comp.terms.endsAtMs, alreadyCounted: false, participantVehicleId: m.vehicle?.vehicleId });
-      const isLedgered = ledgered.has(doc.id);
-      // Só entra no livro o que muda algo: viagem nova válida/em conferência, ou viagem já contada que deixou de valer.
-      if (verdict.verdict === "counted" && !isLedgered) items.push({ tripId: doc.id, driverId: m.uid, atMs: facts.atMs, verdict: "counted", reason: "", detail: facts.detail, valueCents: facts.valueCents });
-      else if (verdict.verdict === "awaiting" && !isLedgered) { awaitingNow[m.uid].push(doc.id); items.push({ tripId: doc.id, driverId: m.uid, atMs: facts.atMs, verdict: "awaiting", reason: verdict.reason }); }
-      else if (verdict.verdict === "ignored" && isLedgered && RETRACT_REASONS.includes(verdict.reason)) items.push({ tripId: doc.id, driverId: m.uid, atMs: facts.atMs, verdict: "ignored", reason: verdict.reason });
+    const seen = new Set<string>(), items: Item[] = [];
+    for (const field of ["driverId", "motoristaId"]) {
+      const page = await allPages(db, "historico_viagens", field, m.uid); truncated = truncated || page.truncated;
+      for (const doc of page.docs) {
+        if (seen.has(doc.id)) continue; seen.add(doc.id);
+        const data = doc.data() || {}, isLedgered = ledgered.has(doc.id);
+        // Antes de qualquer leitura extra: viagem que não está no livro e cujo horário fica fora do período não muda nada.
+        const quickAt = env.ports.tripEventMs(data);
+        if (!isLedgered && quickAt != null && (quickAt < startsAtMs || quickAt > endsAtMs)) continue;
+        const facts = await tripFactsOf(env, doc.id, data, cache, db);
+        const verdict = judgeTrip(facts, { participantId: m.uid, terms: comp.terms, windowStartMs: startsAtMs, windowEndMs: endsAtMs, alreadyCounted: false, participantVehicleId: m.vehicle?.vehicleId });
+        // Só entra no livro o que muda algo: viagem nova válida/em conferência, valor corrigido, ou viagem já contada que deixou de valer.
+        if (verdict.verdict === "counted" && (!isLedgered || ledgered.get(doc.id) !== facts.valueCents)) items.push({ tripId: doc.id, driverId: m.uid, atMs: facts.atMs, verdict: "counted", reason: "", detail: facts.detail, valueCents: facts.valueCents });
+        else if (verdict.verdict === "awaiting" && !isLedgered) { awaitingNow[m.uid].push(doc.id); items.push({ tripId: doc.id, driverId: m.uid, atMs: facts.atMs, verdict: "awaiting", reason: verdict.reason }); }
+        else if (verdict.verdict === "ignored" && isLedgered && RETRACT_REASONS.includes(verdict.reason)) items.push({ tripId: doc.id, driverId: m.uid, atMs: facts.atMs, verdict: "ignored", reason: verdict.reason });
+      }
     }
-    const result = await applyItems(db, env, competitionId, items, { allowRetract: true });
-    added += result.added; removed += result.removed;
+    const result = await applyItems(db, env, competitionId, items, { allowRetract: true, statuses, source: opts.recount ? "recount" : "sweep" });
+    added += result.added; removed += result.removed; adjusted += result.adjusted;
   }
-  await replaceAwaiting(db, env, competitionId, awaitingNow);
+  await replaceAwaiting(db, env, competitionId, awaitingNow, statuses);
   const progress = (await progressRef(db, competitionId).get()).data();
-  return { added, removed, awaiting: Object.values(progressOf(progress)).reduce((sum, row) => sum + row.awaiting, 0) };
+  return { added, removed, adjusted, awaiting: Object.values(progressOf(progress)).reduce((sum, row) => sum + row.awaiting, 0), truncated };
 }
 
 // ───────────────────────── Encerramento e resultado preliminar ─────────────────────────
@@ -233,8 +272,9 @@ export async function contestResult(db: DB, context: Context, input: unknown, en
   return { success: true, replayed: outcome.replayed };
 }
 
-async function conflictFor(db: DB, tx: Tx, uid: string, comp: Data): Promise<string | null> {
-  const [member, owned] = await Promise.all([tx.get(db.collection("companyMembers").where("userId", "==", uid).where("status", "==", "active")), tx.get(db.collection("frotas").where("ownerId", "==", uid))]);
+async function conflictFor(db: DB, tx: Tx | null, uid: string, comp: Data): Promise<string | null> {
+  const read = (query: FirebaseFirestore.Query) => tx ? tx.get(query) : query.get();
+  const [member, owned] = await Promise.all([read(db.collection("companyMembers").where("userId", "==", uid).where("status", "==", "active")), read(db.collection("frotas").where("ownerId", "==", uid))]);
   const userCompanyIds = [...member.docs.map(d => text(d.get("companyId"))), ...owned.docs.map(d => d.id)].filter(Boolean);
   return homologationConflict({ uid, participantIds: comp.participantIds || [], participantCompanyIds: comp.companyIds || [], userCompanyIds, createdBy: text(comp.createdBy), kind: comp.kind });
 }
@@ -244,6 +284,17 @@ export async function resolveContest(db: DB, context: Context, input: unknown, e
   const uid = requireOrganization(context), raw = obj(input), competitionId = id(raw.competitionId, "Competição"), contestId = id(raw.contestId, "Contestação"), decision = text(raw.decision);
   if (!["dismiss", "recompute"].includes(decision)) fail("invalid-argument", "Decisão inválida (manter ou refazer a apuração).");
   const note = text(raw.note).slice(0, 300);
+  // "Refazer a apuração" RECONTA as viagens do período (inclusive as confirmadas depois do resultado e valores corrigidos) antes de recalcular.
+  // A recontagem só roda para quem pode decidir (organização sem conflito) e com a contestação ainda aberta; a transação abaixo confere de novo.
+  let recount: { added: number; removed: number; adjusted: number; truncated: boolean } | null = null;
+  if (decision === "recompute") {
+    const pre = (await db.collection(COMPETITIONS).doc(competitionId).get()).data() || {};
+    const open = ((pre.result as ResultDoc | null)?.contests || []).some(x => x.id === contestId && x.status !== "resolved");
+    if (open && ["preliminary", "review"].includes(pre.status) && !(await conflictFor(db, null, uid, pre))) {
+      const { added, removed, adjusted, truncated } = await syncProgress(db, env, competitionId, { recount: true });
+      recount = { added, removed, adjusted, truncated };
+    }
+  }
   return db.runTransaction(async tx => {
     const ref = db.collection(COMPETITIONS).doc(competitionId);
     const [snap, pSnap] = await Promise.all([tx.get(ref), tx.get(progressRef(db, competitionId))]);
@@ -257,7 +308,8 @@ export async function resolveContest(db: DB, context: Context, input: unknown, e
     const contests = result!.contests.map(x => x.id === contestId ? { ...x, status: "resolved" as const, decision: `${decision}${note ? `: ${note}` : ""}` } : x);
     if (decision === "recompute") {
       const fresh = buildPreliminaryResult(c as never, progressOf(pSnap.data()), env.now);
-      tx.update(ref, { status: "preliminary", result: { ...fresh, contests }, resultByUid: outcomesByUid(c, fresh.standing), updatedAtMs: env.now });
+      const trace = { atMs: env.now, byUid: uid, contestId, added: recount?.added || 0, removed: recount?.removed || 0, adjusted: recount?.adjusted || 0, truncated: recount?.truncated || false };
+      tx.update(ref, { status: "preliminary", result: { ...fresh, contests, recount: trace }, resultByUid: outcomesByUid(c, fresh.standing), recounts: [...((c.recounts as Data[]) || []), trace].slice(-20), updatedAtMs: env.now });
     } else tx.update(ref, { result: { ...result, contests }, updatedAtMs: env.now });
     return { success: true, replayed: false };
   });

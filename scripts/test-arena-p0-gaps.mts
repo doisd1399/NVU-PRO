@@ -238,22 +238,23 @@ await check("BASE", "B5.1", "viagem com driverId registrada antes de ficar ao vi
   const db = world(); const id = await tripBeforeLive(db, "early1", proTrip("early1", NOW + 2 * HOUR + MIN));
   assert.equal(row(db, id, "u1").valid, 1);
 });
-await check("REPRODUZ", "B5.2", "a mesma viagem identificada SÓ por motoristaId (registro antigo) NÃO é recuperada pela varredura", async () => {
+await check("CORRIGIDO", "B5.2", "a mesma viagem identificada SÓ por motoristaId (registro antigo) é recuperada pela varredura (busca por driverId E motoristaId, sem repetir)", async () => {
   const db = world(); const id = await tripBeforeLive(db, "early2", proTrip("early2", NOW + 2 * HOUR + MIN, { driverId: undefined }));
-  assert.equal(row(db, id, "u1").valid, 0);
+  assert.equal(row(db, id, "u1").valid, 1); assert.deepEqual(ledger(db, id), [`competition_trip_ledger/${id}__early2`]);
 });
 await check("BASE", "B5.3", "o gatilho conta a viagem só com motoristaId quando o desafio já está ao vivo", async () => {
   const db = world(), id = await liveDuel(db);
   await applyTripWrite(db as never, envAt(IN), "mot1", putTrip(db, "mot1", proTrip("mot1", IN, { driverId: undefined })));
   assert.equal(row(db, id, "u1").valid, 1);
 });
-await check("REPRODUZ", "B6.1", "motorista com mais de 1000 viagens: a varredura (limit 1000, sem ordem nem data) NÃO acha a viagem do período", async () => {
+await check("CORRIGIDO", "B6.1", "motorista com mais de 1000 viagens: a varredura em páginas acha a viagem do período e conta UMA vez (varrer de novo não duplica)", async () => {
   const db = world();
-  // Sem orderBy o Firestore devolve em ordem de id do documento; o banco simulado devolve em ordem de inserção: os ids e a inserção seguem a mesma ordem.
-  for (let n = 0; n < 1000; n++) putTrip(db, `a${String(n).padStart(4, "0")}`, proTrip(`a${n}`, NOW - 30 * DAY + n * MIN));
+  for (let n = 0; n < 1200; n++) putTrip(db, `a${String(n).padStart(4, "0")}`, proTrip(`a${n}`, NOW - 30 * DAY + n * MIN));
   const id = await tripBeforeLive(db, "zwindow", proTrip("zwindow", NOW + 2 * HOUR + MIN));
-  assert.equal(row(db, id, "u1").valid, 0);
-  return "1000 viagens antigas + 1 do período: 0 contada";
+  assert.equal(row(db, id, "u1").valid, 1);
+  await syncProgress(db as never, envAt(NOW + 4 * HOUR), id); await syncProgress(db as never, envAt(NOW + 5 * HOUR), id);
+  assert.equal(row(db, id, "u1").valid, 1); assert.deepEqual(ledger(db, id), [`competition_trip_ledger/${id}__zwindow`]);
+  return "1200 viagens antigas + 1 do período: 1 contada, 1 entrada no livro";
 });
 await check("BASE", "B6.2", "controle: com 10 viagens antigas a mesma viagem do período é encontrada", async () => {
   const db = world();
@@ -263,7 +264,7 @@ await check("BASE", "B6.2", "controle: com 10 viagens antigas a mesma viagem do 
 });
 
 // ───────────────────────── B7. Refazer a apuração ─────────────────────────
-await check("REPRODUZ", "B7.1", "'refazer apuração' depois de uma viagem do período ser confirmada NÃO reconta (publica o mesmo placar com nova janela de 24 h)", async () => {
+await check("CORRIGIDO", "B7.1", "'refazer apuração' RECONTA: a viagem do período confirmada depois do resultado entra, a classificação muda e a recontagem fica registrada", async () => {
   const db = world(), id = await liveDuel(db);
   await applyTripWrite(db as never, envAt(IN), "c1", putTrip(db, "c1", proTrip("c1", IN)));
   // Viagem do adversário feita no período, ainda "aguardando conferência" no fim (passadas as 6 h de carência o resultado sai sem ela).
@@ -271,25 +272,65 @@ await check("REPRODUZ", "B7.1", "'refazer apuração' depois de uma viagem do pe
   await applyTripWrite(db as never, envAt(NOW + 20 * HOUR), "c2", putTrip(db, "c2", pending));
   await closeCompetition(db as never, envAt(NOW + 33 * HOUR), id);
   assert.equal(read(db, `competitions/${id}`).status, "preliminary");
+  const before = read(db, `competitions/${id}`).result.standing;
   // A NVU confirma a viagem depois do resultado preliminar (horário do servidor = dentro do período, como o registro original).
   await applyTripWrite(db as never, envAt(NOW + 34 * HOUR), "c2", putTrip(db, "c2", { ...pending, status: "concluida", recordStatus: "concluida", serverValidatedAt: NOW + 20 * HOUR }));
+  assert.equal(row(db, id, "u2").valid, 0, "o gatilho NÃO mexe no resultado publicado");
   await contestResult(db as never, ctx("u2"), { competitionId: id, reason: "Minha viagem do período não foi contada" }, envAt(NOW + 35 * HOUR));
   const contestId = read(db, `competitions/${id}`).result.contests[0].id;
-  const before = JSON.stringify(read(db, `competitions/${id}`).result.standing);
   await resolveContest(db as never, ctx("org", true), { competitionId: id, contestId, decision: "recompute" }, envAt(NOW + 36 * HOUR));
   const after = read(db, `competitions/${id}`);
-  assert.equal(JSON.stringify(after.result.standing), before, "classificação idêntica"); assert.equal(row(db, id, "u2").valid, 0, "a viagem confirmada continua fora");
+  assert.equal(row(db, id, "u2").valid, 1, "a viagem confirmada passou a contar"); assert.ok(read(db, `competition_trip_ledger/${id}__c2`), "uma entrada no livro");
+  assert.notEqual(JSON.stringify(after.result.standing), JSON.stringify(before), "classificação recalculada");
+  assert.equal(after.result.recount.added, 1); assert.equal(after.result.recount.byUid, "org"); assert.equal(after.recounts.length, 1, "recontagem registrada");
   assert.ok(after.result.contestUntilMs > NOW + 36 * HOUR, "nova janela de contestação");
+  await contestResult(db as never, ctx("u1"), { competitionId: id, reason: "Conferir de novo" }, envAt(NOW + 37 * HOUR));
+  const again = read(db, `competitions/${id}`).result.contests.find((x: any) => x.status === "open").id;
+  await resolveContest(db as never, ctx("org", true), { competitionId: id, contestId: again, decision: "recompute" }, envAt(NOW + 38 * HOUR));
+  assert.equal(row(db, id, "u2").valid, 1, "recontar de novo não duplica"); assert.equal(ledger(db, id).length, 2);
+});
+await check("BASE", "B7.2", "'manter resultado' não reconta nem muda o placar; quem tem conflito de interesse não reconta", async () => {
+  const db = world(), id = await liveDuel(db);
+  await applyTripWrite(db as never, envAt(IN), "k1", putTrip(db, "k1", proTrip("k1", IN)));
+  await closeCompetition(db as never, envAt(NOW + 27 * HOUR), id);
+  putTrip(db, "k2", proTrip("k2", IN + HOUR));   // entrou no histórico depois, sem gatilho
+  await contestResult(db as never, ctx("u1"), { competitionId: id, reason: "Viagem do período faltando" }, envAt(NOW + 28 * HOUR));
+  const contestId = read(db, `competitions/${id}`).result.contests[0].id;
+  await resolveContest(db as never, ctx("org", true), { competitionId: id, contestId, decision: "dismiss" }, envAt(NOW + 29 * HOUR));
+  assert.equal(row(db, id, "u1").valid, 1); assert.equal(read(db, `competitions/${id}`).recounts, undefined);
+  db.seed("users/orgB", { name: "Org B", status: "active", role: "senior", companyId: "B" }); db.seed("companyMembers/orgB_B", { userId: "orgB", companyId: "B", roles: ["admin"], role: "admin", status: "active" });
+  await contestResult(db as never, ctx("u2"), { competitionId: id, reason: "Conferir o placar de novo" }, envAt(NOW + 30 * HOUR));
+  const second = read(db, `competitions/${id}`).result.contests.find((x: any) => x.status === "open").id;
+  await assert.rejects(resolveContest(db as never, ctx("orgB", true), { competitionId: id, contestId: second, decision: "recompute" }, envAt(NOW + 31 * HOUR)));
+  assert.equal(row(db, id, "u1").valid, 1, "nada recontado por quem tem conflito");
 });
 
 // ───────────────────────── B8. Correção de valor pelo Sênior ─────────────────────────
-await check("REPRODUZ", "B8.1", "Sênior corrige o valor de uma viagem já contada (faturamento): o placar e o livro continuam com o valor antigo", async () => {
+await check("CORRIGIDO", "B8.1", "Sênior corrige o valor de uma viagem já contada (faturamento, ao vivo): placar e livro passam ao valor novo, com o anterior registrado; varrer de novo não muda", async () => {
   const db = world(), id = await liveDuel(db, { mode: "revenue" });
   const t = putTrip(db, "v1", proTrip("v1", IN)); await applyTripWrite(db as never, envAt(IN), "v1", t);
   assert.equal(row(db, id, "u1").valueCents, 150000);
   await applyTripWrite(db as never, envAt(IN + HOUR), "v1", putTrip(db, "v1", { ...t, valor: 900, valorCents: 90000, valorEditadoNoPainelSenior: true }));
-  assert.equal(row(db, id, "u1").valueCents, 150000, "placar não mudou"); assert.equal(read(db, `competition_trip_ledger/${id}__v1`).valueCents, 150000, "livro não mudou");
-  await syncProgress(db as never, envAt(IN + 2 * HOUR), id); assert.equal(row(db, id, "u1").valueCents, 150000, "nem com a varredura");
+  assert.equal(row(db, id, "u1").valueCents, 90000, "placar com o valor corrigido"); assert.equal(row(db, id, "u1").valid, 1);
+  const entry = read(db, `competition_trip_ledger/${id}__v1`);
+  assert.equal(entry.valueCents, 90000); assert.deepEqual(entry.valueAdjustments.map((x: any) => [x.fromCents, x.toCents]), [[150000, 90000]]);
+  await syncProgress(db as never, envAt(IN + 2 * HOUR), id); assert.equal(row(db, id, "u1").valueCents, 90000, "estável na varredura");
+  assert.equal(read(db, `competition_trip_ledger/${id}__v1`).valueAdjustments.length, 1);
+});
+await check("BASE", "B8.2", "valor corrigido DEPOIS do resultado só entra com 'refazer apuração'; valor acima do teto sai do placar", async () => {
+  const db = world(), id = await liveDuel(db, { mode: "revenue", valueCapCents: 200000 });
+  const t = putTrip(db, "w1", proTrip("w1", IN)); await applyTripWrite(db as never, envAt(IN), "w1", t);
+  const t2 = putTrip(db, "w2", proTrip("w2", IN + HOUR, { valorCents: 100000, valor: 1000 })); await applyTripWrite(db as never, envAt(IN + HOUR), "w2", t2);
+  assert.equal(row(db, id, "u1").valueCents, 250000);
+  await closeCompetition(db as never, envAt(NOW + 27 * HOUR), id);
+  await applyTripWrite(db as never, envAt(NOW + 28 * HOUR), "w1", putTrip(db, "w1", { ...t, valor: 1200, valorCents: 120000, valorEditadoNoPainelSenior: true }));
+  await applyTripWrite(db as never, envAt(NOW + 28 * HOUR), "w2", putTrip(db, "w2", { ...t2, valor: 2500, valorCents: 250000, valorEditadoNoPainelSenior: true }));
+  assert.equal(row(db, id, "u1").valueCents, 250000, "resultado publicado não muda sozinho");
+  await contestResult(db as never, ctx("u2"), { competitionId: id, reason: "valores corrigidos" }, envAt(NOW + 29 * HOUR));
+  await resolveContest(db as never, ctx("org", true), { competitionId: id, contestId: read(db, `competitions/${id}`).result.contests[0].id, decision: "recompute" }, envAt(NOW + 30 * HOUR));
+  const c = read(db, `competitions/${id}`);
+  assert.equal(row(db, id, "u1").valueCents, 120000, "w1 corrigido; w2 passou do teto e saiu"); assert.equal(row(db, id, "u1").valid, 1);
+  assert.equal(c.result.recount.adjusted, 1); assert.equal(c.result.recount.removed, 1); assert.equal(read(db, `competition_trip_ledger/${id}__w2`), undefined);
 });
 
 // ───────────────────────── B9. Documentos antigos ─────────────────────────

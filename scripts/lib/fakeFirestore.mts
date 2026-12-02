@@ -50,22 +50,27 @@ export class DocRef {
   }
 }
 type Filter = { field: string; op: string; value: any };
+type Cursor = { byId: boolean; after: string | null };
 export class CollectionRef {
-  constructor(readonly db: FakeDb, readonly path: string, readonly filters: Filter[] = [], readonly max = Infinity) {}
+  constructor(readonly db: FakeDb, readonly path: string, readonly filters: Filter[] = [], readonly max = Infinity, readonly cursor: Cursor = { byId: false, after: null }) {}
   doc(id?: string) { return new DocRef(this.db, this.path, id ?? `auto_${Math.random().toString(36).slice(2, 12)}`); }
-  where(field: string, op: string, value: any) { return new CollectionRef(this.db, this.path, [...this.filters, { field, op, value }], this.max); }
-  limit(n: number) { return new CollectionRef(this.db, this.path, this.filters, n); }
-  orderBy() { return this; }
+  where(field: string, op: string, value: any) { return new CollectionRef(this.db, this.path, [...this.filters, { field, op, value }], this.max, this.cursor); }
+  limit(n: number) { return new CollectionRef(this.db, this.path, this.filters, n, this.cursor); }
+  /** Só a ordenação por id do documento (FieldPath.documentId() / "__name__") é imitada, como na paginação real; outros campos são ignorados. */
+  orderBy(field?: unknown) { return typeof field === "string" && field !== "__name__" ? this : new CollectionRef(this.db, this.path, this.filters, this.max, { ...this.cursor, byId: true }); }
+  startAfter(snap: { id: string } | string) { return new CollectionRef(this.db, this.path, this.filters, this.max, { ...this.cursor, after: typeof snap === "string" ? snap : snap.id }); }
   async get() { return this.run(); }
   run(): QuerySnap {
-    const prefix = `${this.path}/`, docs: Snap[] = [];
+    const prefix = `${this.path}/`;
+    let docs: Snap[] = [];
     for (const [path, value] of this.db.store) {
       if (!path.startsWith(prefix) || path.slice(prefix.length).includes("/")) continue;
       if (!this.filters.every(f => match(getPath(value, f.field), f.op, f.value))) continue;
       docs.push(new Snap(new DocRef(this.db, this.path, path.slice(prefix.length)), value));
-      if (docs.length >= this.max) break;
     }
-    return new QuerySnap(docs);
+    if (this.cursor.byId) docs.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    if (this.cursor.after != null) docs = docs.filter(d => d.id > this.cursor.after!);
+    return new QuerySnap(docs.slice(0, this.max));
   }
 }
 function match(actual: any, op: string, expected: any): boolean {

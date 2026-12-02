@@ -175,6 +175,24 @@ Cada correção inverte o seu item da etapa 0 para **CORRIGIDO** (mesmo id; pass
 - A gestão de TODAS as empresas recebe `COMPETITION_AUTH` ("Autorize a nova versão") e autoriza de novo pela ação existente (`authorizeRepresentation`). Até lá o desafio fica "convidado" e não começa.
 - Mudança só em `transport.notes` mantém as autorizações, copiadas para a nova versão. Troca de representante continua exigindo a autorização da empresa dele, e agora a gestão também é avisada. Duelos e duplas não mudam.
 
+**P0.5 — varredura (B5.2, B6.1 → CORRIGIDO).**
+- `syncProgress` busca as viagens por `driverId` E por `motoristaId`, sem repetir a mesma viagem.
+- A busca é em páginas de 500 por id do documento: `orderBy(FieldPath.documentId())` + `startAfter`, até 40 páginas por campo, com `truncated` no retorno se passar disso.
+- O mesmo padrão de `companyDeletion` usa os índices automáticos e não exige índice composto novo. O emulador não valida índices; confirmar no primeiro uso real.
+- O livro também é lido em páginas (antes era `limit(5000)`).
+- Viagem fora do período que não está no livro é descartada antes de qualquer leitura extra.
+- O livro continua com UMA entrada por viagem (B10.1, B10.2).
+
+**P0.6 — refazer apuração e valor corrigido (B7.1, B8.1 → CORRIGIDO; B7.2, B8.2 BASE novos).**
+- "Refazer a apuração" (`resolveContest` com `recompute`) RECONTA as viagens do período antes de recalcular: as confirmadas depois do resultado entram e as que deixaram de valer saem.
+- A recontagem só roda para a organização sem conflito de interesse e com a contestação aberta. Fica registrada em `result.recount` e `recounts[]` (quem, quando, `added`/`removed`/`adjusted`).
+- "Manter resultado" não reconta. Fora da recontagem, o resultado publicado não muda sozinho.
+- Valor corrigido pelo Sênior numa viagem já contada ajusta o placar pela diferença e o livro (`valueAdjustments` guarda de → para).
+  - Ao vivo, o ajuste acontece no gatilho e na varredura.
+  - Depois do resultado, só com "refazer apuração".
+  - Valor acima do teto ou zerado no faturamento retira a viagem.
+- Pendência pré-existente (carteira fora do escopo): em evento patrocinado, o prêmio criado no encerramento não é redistribuído se a recontagem mudar os vencedores.
+
 ## Pendências da solicitação original (fora da P0; não misturar com as correções de segurança)
 - **Durações de 30 min, 45 min e 1 h**: hoje o servidor exige no mínimo 1 h (`LIMITS.minDurationMs`); 30 e 45 min pedem novo limite, revisão da carência de conferência (6 h) e da rotina de 5 min.
 - **Valor mínimo por viagem**: viagens abaixo do mínimo são desconsideradas (como o teto, `value_above_cap`, com um motivo próprio); entra no `termsFingerprint` só quando definido, para não mudar os hashes v1.
