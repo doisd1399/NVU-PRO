@@ -164,6 +164,17 @@ Cada correção inverte o seu item da etapa 0 para **CORRIGIDO** (mesmo id; pass
 - A checagem usa um `get()` por documento (no máximo 9 de 10 por pedido com 4 empresas). A versão completa de `isCompanyManager` repetida 4 vezes passava do limite de 1000 expressões das regras.
 - Não há campo novo nem migração; os desafios antigos já são cobertos.
 
+**P0.3 — propostas pendentes (B3.1 → CORRIGIDO; B3.3–B3.5 BASE novos).**
+- Prazo da proposta: `proposalDeadline` (`competitionPolicy`) é o menor entre 24 h depois da proposta e 10 min antes do início, considerando o início vigente e o proposto. O prazo fica gravado em `proposal.expiresAtMs`. Proposta antiga sem prazo usa `atMs` + 24 h.
+- Proposta vencida sai do desafio sem mudar nada (`lastProposal.status = "expired"`, aviso `COMPETITION_PROPOSAL_EXPIRED`), e o desafio segue a regra normal na MESMA transação: começa, expira ou é cancelado, e consome ou libera o passe pelas regras existentes.
+- Isso acontece na rotina a cada 5 min (`advanceCompetition`), na resposta tardia (recusada com "Esta proposta expirou…") e numa nova proposta (substitui a vencida). Repetir não processa de novo: transação + `refKey` nos avisos.
+- Com menos de 10 min para o início não dá para propor alteração; depois do início, nem propor nem responder.
+
+**P0.4 — alterações materiais entre empresas (B4.1 → CORRIGIDO; B4.2–B4.3 BASE novos).**
+- No confronto entre empresas, uma alteração material aplicada (`isMaterialChange`: horário, critério, meta, teto, carga, reboque, simulador, veículos) apaga as autorizações da versão anterior.
+- A gestão de TODAS as empresas recebe `COMPETITION_AUTH` ("Autorize a nova versão") e autoriza de novo pela ação existente (`authorizeRepresentation`). Até lá o desafio fica "convidado" e não começa.
+- Mudança só em `transport.notes` mantém as autorizações, copiadas para a nova versão. Troca de representante continua exigindo a autorização da empresa dele, e agora a gestão também é avisada. Duelos e duplas não mudam.
+
 ## Pendências da solicitação original (fora da P0; não misturar com as correções de segurança)
 - **Durações de 30 min, 45 min e 1 h**: hoje o servidor exige no mínimo 1 h (`LIMITS.minDurationMs`); 30 e 45 min pedem novo limite, revisão da carência de conferência (6 h) e da rotina de 5 min.
 - **Valor mínimo por viagem**: viagens abaixo do mínimo são desconsideradas (como o teto, `value_above_cap`, com um motivo próprio); entra no `termsFingerprint` só quando definido, para não mudar os hashes v1.

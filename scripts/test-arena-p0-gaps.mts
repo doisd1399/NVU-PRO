@@ -70,6 +70,14 @@ async function liveDuel(db: FakeDb, over: Record<string, unknown> = {}) {
   assert.equal(read(db, `competitions/${id}`).status, "live", "pré-condição: desafio ao vivo");
   return id;
 }
+/** Desafio 1x1 aceito e com presença confirmada, ainda ANTES do início (NOW+2h). */
+async function liveDuelPending(db: FakeDb) {
+  const { competitionId: id } = await createChallenge(db as never, ctx("u1"), { requestId: `rp_${Math.random()}`, modality: "duel", opponentIds: ["u2"], terms: terms() }, envAt(NOW)) as { competitionId: string };
+  await respondToChallenge(db as never, ctx("u2"), { competitionId: id, decision: "accept" }, envAt(NOW + 10 * MIN));
+  await confirmPresence(db as never, ctx("u1"), { competitionId: id, vehicleId: "vA1" }, envAt(NOW + 20 * MIN));
+  await confirmPresence(db as never, ctx("u2"), { competitionId: id, vehicleId: "vB1" }, envAt(NOW + 30 * MIN));
+  return id;
+}
 const IN = NOW + 3 * HOUR;   // dentro do período (início NOW+2h, fim NOW+26h)
 
 // ───────────────────────── B1. Prova do Modo PRO forjada ─────────────────────────
@@ -116,15 +124,56 @@ await check("BASE", "B2.2", "horário de captura do aparelho vale até 2 h antes
 });
 
 // ───────────────────────── B3. Proposta pendente depois do início ─────────────────────────
-await check("REPRODUZ", "B3.1", "proposta sem resposta TRAVA o desafio depois do início: não começa, não expira e o passe continua reservado", async () => {
+const notes = (db: FakeDb, prefix: string) => [...db.store.keys()].filter(k => k.startsWith(`notifications/${prefix}`));
+await check("CORRIGIDO", "B3.1", "proposta sem resposta EXPIRA (24 h, e sempre até 10 min antes do início): o desafio segue a regra normal, expira e o passe volta UMA vez", async () => {
   const db = world();
   const { competitionId: id } = await createChallenge(db as never, ctx("u1"), { requestId: "rb3", modality: "duel", opponentIds: ["u2"], terms: terms() }, envAt(NOW)) as { competitionId: string };
   await proposeChange(db as never, ctx("u1"), { competitionId: id, terms: { startsAtMs: NOW + 5 * HOUR, endsAtMs: NOW + 29 * HOUR } }, envAt(NOW + MIN));
-  for (const at of [NOW + 3 * HOUR, NOW + 6 * HOUR, NOW + 4 * DAY, NOW + 40 * DAY]) await advanceCompetition(db as never, id, envAt(at));
+  assert.equal(read(db, `competitions/${id}`).proposal.expiresAtMs, NOW + 2 * HOUR - 10 * MIN, "prazo gravado: 10 min antes do início vigente");
+  await advanceCompetition(db as never, id, envAt(NOW + HOUR)); assert.ok(read(db, `competitions/${id}`).proposal, "dentro do prazo a proposta continua aberta");
+  for (const at of [NOW + 3 * HOUR, NOW + 6 * HOUR, NOW + 4 * DAY]) await advanceCompetition(db as never, id, envAt(at));
   const c = read(db, `competitions/${id}`);
-  assert.equal(c.status, "invited", "continua 'convidado' 40 dias depois"); assert.ok(c.proposal, "a proposta continua aberta");
-  assert.equal(read(db, "competition_passes/p1").state, "reserved", "passe preso");
-  return "40 dias depois: status invited, proposta aberta, passe reservado";
+  assert.equal(c.proposal, null); assert.equal(c.lastProposal.status, "expired"); assert.equal(c.status, "expired", "o convite original não foi aceito: expira no horário de início");
+  assert.equal(c.version, 1, "nada da proposta foi aplicado"); assert.equal(c.terms.startsAtMs, NOW + 2 * HOUR);
+  const pass = read(db, "competition_passes/p1"); assert.equal(pass.state, "available", "passe liberado"); assert.equal(pass.competitionId, null);
+  assert.ok(notes(db, "COMPETITION_PROPOSAL_EXPIRED").length >= 1, "participantes avisados");
+  return "depois do prazo: proposta expirada, desafio expirado, passe disponível";
+});
+await check("BASE", "B3.3", "proposta vencida não impede o início: desafio já aceito e com presença COMEÇA no horário e consome o passe uma vez; responder depois do prazo é recusado com mensagem clara", async () => {
+  const db = world(), id = await liveDuelPending(db);
+  await proposeChange(db as never, ctx("u2"), { competitionId: id, terms: { transport: { cargoType: "Grãos", notes: "", trailerRule: "any" } } }, envAt(NOW + 40 * MIN));
+  await assert.rejects(respondToProposal(db as never, ctx("u1"), { competitionId: id, decision: "accept" }, envAt(NOW + 2 * HOUR - 5 * MIN)), /expirou/);
+  assert.equal(read(db, `competitions/${id}`).proposal, null, "a resposta tardia retira a proposta vencida");
+  assert.equal(await advanceCompetition(db as never, id, envAt(NOW + 2 * HOUR)), "live");
+  assert.equal(await advanceCompetition(db as never, id, envAt(NOW + 2 * HOUR + 5 * MIN)), null, "repetir não processa de novo");
+  assert.equal(read(db, "competition_passes/p1").state, "used"); assert.equal(read(db, `competitions/${id}`).terms.transport.cargoType, "", "condições da versão vigente");
+});
+await check("BASE", "B3.4", "proposta respondida dentro do prazo continua valendo; perto do início (menos de 10 min) não dá para propor; depois do início também não", async () => {
+  const db = world(), id = await liveDuelPending(db);
+  await proposeChange(db as never, ctx("u2"), { competitionId: id, terms: { startsAtMs: NOW + 3 * HOUR, endsAtMs: NOW + 27 * HOUR } }, envAt(NOW + 40 * MIN));
+  await respondToProposal(db as never, ctx("u1"), { competitionId: id, decision: "accept" }, envAt(NOW + 50 * MIN));
+  assert.equal(read(db, `competitions/${id}`).version, 2); assert.equal(read(db, `competitions/${id}`).terms.startsAtMs, NOW + 3 * HOUR);
+  await assert.rejects(proposeChange(db as never, ctx("u2"), { competitionId: id, terms: { startsAtMs: NOW + 4 * HOUR, endsAtMs: NOW + 28 * HOUR } }, envAt(NOW + 3 * HOUR - 5 * MIN)), /10 minutos/);
+  for (const uid of ["u1", "u2"]) await confirmPresence(db as never, ctx(uid), { competitionId: id, vehicleId: uid === "u1" ? "vA1" : "vB1" }, envAt(NOW + 2 * HOUR));
+  assert.equal(await advanceCompetition(db as never, id, envAt(NOW + 3 * HOUR)), "live");
+  await assert.rejects(proposeChange(db as never, ctx("u2"), { competitionId: id, terms: { startsAtMs: NOW + 5 * HOUR, endsAtMs: NOW + 28 * HOUR } }, envAt(NOW + 3 * HOUR + MIN)), /antes do início/);
+});
+await check("BASE", "B3.5", "início distante: a proposta vale 24 h; vencida, o desafio volta à versão vigente e o convite segue o prazo normal (passe continua reservado); proposta ANTIGA sem prazo gravado também vence", async () => {
+  const db = world(), far = terms({ startsAtMs: NOW + 5 * DAY, endsAtMs: NOW + 6 * DAY });
+  const { competitionId: id } = await createChallenge(db as never, ctx("u1"), { requestId: "rb35", modality: "duel", opponentIds: ["u2"], terms: far }, envAt(NOW)) as { competitionId: string };
+  await proposeChange(db as never, ctx("u1"), { competitionId: id, terms: { startsAtMs: NOW + 5 * DAY + HOUR, endsAtMs: NOW + 6 * DAY } }, envAt(NOW + MIN));
+  await advanceCompetition(db as never, id, envAt(NOW + 23 * HOUR)); assert.ok(read(db, `competitions/${id}`).proposal, "23 h: ainda aberta");
+  await advanceCompetition(db as never, id, envAt(NOW + 24 * HOUR + 2 * MIN));
+  let c = read(db, `competitions/${id}`); assert.equal(c.proposal, null); assert.equal(c.status, "invited"); assert.equal(read(db, "competition_passes/p1").state, "reserved");
+  await respondToChallenge(db as never, ctx("u2"), { competitionId: id, decision: "accept" }, envAt(NOW + 25 * HOUR));
+  assert.equal(read(db, `competitions/${id}`).status, "confirmed", "o desafio continua utilizável depois da proposta vencida");
+  // Documento antigo: proposta gravada antes desta etapa, sem expiresAtMs.
+  db.seed("competition_passes/p2", { ownerId: "u1", state: "available", competitionId: null, source: "purchase" });
+  const { competitionId: old } = await createChallenge(db as never, ctx("u1"), { requestId: "rb35b", modality: "duel", opponentIds: ["u2"], terms: far }, envAt(NOW)) as { competitionId: string };
+  const legacy = read(db, `competitions/${old}`);
+  db.seed(`competitions/${old}`, { ...legacy, proposal: { id: "pr_antiga", version: 2, proposedBy: "u2", atMs: NOW, terms: { ...legacy.terms, startsAtMs: NOW + 5 * DAY + HOUR }, fingerprint: "x", aspects: ["horário"], replace: [], acceptances: { u2: true } } });
+  await advanceCompetition(db as never, old, envAt(NOW + 25 * HOUR));
+  c = read(db, `competitions/${old}`); assert.equal(c.proposal, null); assert.equal(c.lastProposal.id, "pr_antiga"); assert.equal(c.lastProposal.status, "expired");
 });
 await check("BASE", "B3.2", "sem proposta, o convite sem resposta expira em 72 h e o passe volta (regra atual)", async () => {
   const db = world();
@@ -134,20 +183,41 @@ await check("BASE", "B3.2", "sem proposta, o convite sem resposta expira em 72 h
 });
 
 // ───────────────────────── B4. Alteração material em desafio entre empresas ─────────────────────────
-await check("REPRODUZ", "B4.1", "mudança de horário aceita pelos representantes passa a valer com as empresas AUTORIZADAS na nova versão, sem os gestores aprovarem de novo", async () => {
-  const db = world();
-  const { competitionId: id } = await createChallenge(db as never, ctx("mA"), { requestId: "rb4", modality: "companies", companyId: "A", representativeId: "u1", companies: [{ companyId: "B", representativeId: "u2" }], terms: terms() }, envAt(NOW)) as { competitionId: string };
+async function companiesChallenge(db: FakeDb, requestId: string) {
+  const { competitionId: id } = await createChallenge(db as never, ctx("mA"), { requestId, modality: "companies", companyId: "A", representativeId: "u1", companies: [{ companyId: "B", representativeId: "u2" }], terms: terms() }, envAt(NOW)) as { competitionId: string };
   await authorizeRepresentation(db as never, ctx("mB"), { competitionId: id, companyId: "B", decision: "authorize" }, envAt(NOW + MIN));
   await respondToChallenge(db as never, ctx("u1"), { competitionId: id, decision: "accept" }, envAt(NOW + 2 * MIN));
   await respondToChallenge(db as never, ctx("u2"), { competitionId: id, decision: "accept" }, envAt(NOW + 3 * MIN));
+  assert.equal(read(db, `competitions/${id}`).status, "confirmed", "pré-condição: confirmado com as duas empresas autorizadas");
+  return id;
+}
+await check("CORRIGIDO", "B4.1", "mudança de horário/critério aceita pelos representantes exige NOVA autorização da gestão das empresas, que é avisada; só depois o desafio volta a ficar confirmado", async () => {
+  const db = world(), id = await companiesChallenge(db, "rb4");
   await proposeChange(db as never, ctx("u2"), { competitionId: id, terms: { startsAtMs: NOW + 8 * HOUR, endsAtMs: NOW + 12 * HOUR, mode: "revenue" } }, envAt(NOW + 4 * MIN));
-  const authNotesBefore = [...db.store.keys()].filter(k => k.startsWith("notifications/COMPETITION_AUTH")).length;
+  await respondToProposal(db as never, ctx("u1"), { competitionId: id, decision: "accept" }, envAt(NOW + 5 * MIN));
+  let c = read(db, `competitions/${id}`);
+  assert.equal(c.version, 2); assert.equal(c.terms.mode, "revenue"); assert.equal(c.terms.startsAtMs, NOW + 8 * HOUR);
+  assert.deepEqual(Object.keys(c.companyAuth || {}), [], "autorizações da versão 1 não valem para a versão 2"); assert.equal(c.status, "invited", "aguardando a gestão");
+  assert.ok(db.read(`notifications/COMPETITION_AUTH_${id}_v2_A_mA`) && db.read(`notifications/COMPETITION_AUTH_${id}_v2_B_mB`), "gestores das duas empresas avisados");
+  await authorizeRepresentation(db as never, ctx("mA"), { competitionId: id, companyId: "A", decision: "authorize" }, envAt(NOW + 6 * MIN));
+  assert.equal(read(db, `competitions/${id}`).status, "invited", "falta a empresa B");
+  await authorizeRepresentation(db as never, ctx("mB"), { competitionId: id, companyId: "B", decision: "authorize" }, envAt(NOW + 7 * MIN));
+  c = read(db, `competitions/${id}`); assert.equal(c.status, "confirmed"); assert.equal(c.companyAuth.A.version, 2); assert.equal(c.companyAuth.B.version, 2);
+});
+await check("BASE", "B4.2", "mudança SÓ na observação do transporte mantém as autorizações das empresas (copiadas para a nova versão) e não gera novo pedido aos gestores", async () => {
+  const db = world(), id = await companiesChallenge(db, "rb4b");
+  await proposeChange(db as never, ctx("u2"), { competitionId: id, terms: { transport: { cargoType: "", notes: "Sem pedágio", trailerRule: "any" } } }, envAt(NOW + 4 * MIN));
   await respondToProposal(db as never, ctx("u1"), { competitionId: id, decision: "accept" }, envAt(NOW + 5 * MIN));
   const c = read(db, `competitions/${id}`);
-  assert.equal(c.version, 2, "nova versão aplicada"); assert.equal(c.terms.mode, "revenue"); assert.equal(c.terms.startsAtMs, NOW + 8 * HOUR);
-  assert.equal(c.companyAuth.A.status, "authorized"); assert.equal(c.companyAuth.A.version, 2); assert.equal(c.companyAuth.B.status, "authorized"); assert.equal(c.companyAuth.B.version, 2);
-  assert.equal([...db.store.keys()].filter(k => k.startsWith("notifications/COMPETITION_AUTH")).length, authNotesBefore, "nenhum gestor foi avisado");
-  return "horário e critério (faturamento) mudaram; autorizações copiadas para a versão 2 sem nova aprovação";
+  assert.equal(c.version, 2); assert.equal(c.terms.transport.notes, "Sem pedágio"); assert.equal(c.status, "confirmed");
+  assert.equal(c.companyAuth.A.status, "authorized"); assert.equal(c.companyAuth.A.version, 2); assert.equal(c.companyAuth.B.version, 2);
+  assert.equal(notes(db, `COMPETITION_AUTH_${id}_v2`).length, 0, "nenhum pedido novo de autorização");
+});
+await check("BASE", "B4.3", "duelo (sem empresas) com mudança de horário continua só com o aceite dos participantes", async () => {
+  const db = world(), id = await liveDuelPending(db);
+  await proposeChange(db as never, ctx("u2"), { competitionId: id, terms: { startsAtMs: NOW + 3 * HOUR, endsAtMs: NOW + 27 * HOUR } }, envAt(NOW + 40 * MIN));
+  await respondToProposal(db as never, ctx("u1"), { competitionId: id, decision: "accept" }, envAt(NOW + 50 * MIN));
+  assert.equal(read(db, `competitions/${id}`).status, "confirmed");
 });
 
 // ───────────────────────── B5/B6. Varredura: só motoristaId e mais de 1000 viagens ─────────────────────────

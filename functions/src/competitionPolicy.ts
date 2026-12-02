@@ -143,6 +143,20 @@ export function changedAspects(a: Terms, b: Terms): string[] {
   return out;
 }
 
+/** Alteração que muda a disputa (horário, critério, meta, teto, carga, reboque, simulador, veículos). Só a observação do transporte não é material. */
+export function isMaterialChange(a: Terms, b: Terms): boolean {
+  const plain = (t: Terms): Terms => ({ ...t, transport: { ...(t.transport || { cargoType: "", trailerRule: "any" as TrailerRule }), notes: "" } });
+  return changedAspects(plain(a), plain(b)).length > 0;
+}
+/** Prazo de resposta de uma proposta: 24 h e, em qualquer caso, até 10 min antes do início (da versão vigente e da proposta). */
+export const PROPOSAL_TTL_MS = 24 * 3_600_000;
+export function proposalDeadline(proposal: { atMs?: unknown; expiresAtMs?: unknown; terms?: { startsAtMs?: unknown } | null } | null | undefined, current: { startsAtMs?: unknown } | null | undefined): number {
+  const stored = Number(proposal?.expiresAtMs), at = Number(proposal?.atMs);
+  const starts = [Number(current?.startsAtMs), Number(proposal?.terms?.startsAtMs)].filter(n => Number.isFinite(n) && n > 0).map(n => n - LIMITS.minLeadMs);
+  // Proposta antiga (sem prazo gravado): mesmo prazo, contado de quando foi feita; sem data, vale só o limite antes do início.
+  return Math.min(Number.isFinite(stored) && stored > 0 ? stored : Number.isFinite(at) && at > 0 ? at + PROPOSAL_TTL_MS : Infinity, ...starts);
+}
+
 // ───────────────────────── Participantes e respostas ─────────────────────────
 export type VehicleRef = { vehicleId: string; companyId: string; name: string; plate: string; simulatorId: string; registeredAtMs: number };
 export type Member = {

@@ -5,7 +5,7 @@
  */
 import {
   COMPETITIONS, COMPETITION_INVITE_QUOTA, COMPETITION_PASSES, COMPETITION_PROFILES, LIMITS, allAccepted, allPresent, assertDistinct, assertModalitySize, changedAspects, digest, inviteLimitMessage, inviteQuota, memberList,
-  normalizeFavoriteIds, normalizeTerms, preStartTransition, termsFingerprint, vehicleAllowed, PRE_START, emptyStats,
+  normalizeFavoriteIds, normalizeTerms, preStartTransition, termsFingerprint, vehicleAllowed, PRE_START, emptyStats, isMaterialChange, proposalDeadline,
   type CompetitionLike, type Member, type Modality, type Status, type Terms,
 } from "./competitionPolicy";
 import {
@@ -205,6 +205,26 @@ async function announce(db: DB, env: Env, competitionId: string, c: Data, status
   }
 }
 
+/** Proposta que passou do prazo (24 h ou 10 min antes do início): sai do desafio sem mudar nada; a versão vigente continua valendo. */
+function expiredProposalPatch(c: Data, env: Env): Data | null {
+  const proposal = c.proposal as Data | null;
+  if (!proposal || env.now < proposalDeadline(proposal, c.terms)) return null;
+  return { proposal: null, invitedIds: [], lastProposal: { id: text(proposal.id), status: "expired", by: "", atMs: env.now } };
+}
+async function announceExpiredProposal(db: DB, env: Env, competitionId: string, c: Data) {
+  const proposal = (c.proposal || {}) as Data, incoming = ((proposal.replace || []) as Data[]).map(r => text(r.to));
+  await notify(db, env, [...Object.keys(c.members || {}), ...incoming], { type: "COMPETITION_PROPOSAL_EXPIRED", competitionId, refKey: `${competitionId}_${text(proposal.id)}`,
+    target: c.modality === "companies" ? "corporate" : "driver", title: "Proposta expirada", message: `A proposta de alteração de ${text(c.title) || "o desafio"} expirou sem o aceite de todos. As condições atuais continuam valendo.` });
+}
+/** Gestão das empresas que precisam autorizar de novo a representação (alteração material ou troca de representante). */
+async function announceReauthorization(db: DB, env: Env, competitionId: string, c: Data, version: number, companyIds: string[]) {
+  for (const companyId of companyIds) {
+    const managers = await managersOf(db, companyId);
+    await notify(db, env, managers, { type: "COMPETITION_AUTH", competitionId, refKey: `${competitionId}_v${version}_${companyId}`, companyId, target: "corporate",
+      title: "Autorize a nova versão", message: `${text(c.title) || "O desafio"} mudou (versão ${version}). Confira as novas condições e autorize de novo a representação da sua empresa.` });
+  }
+}
+
 // ───────────────────────── Responder, autorizar, propor, confirmar presença, cancelar ─────────────────────────
 export async function respondToChallenge(db: DB, context: Context, input: unknown, env: Env) {
   const uid = uidOf(context), raw = obj(input), competitionId = id(raw.competitionId, "Competição"), decision = text(raw.decision);
@@ -270,7 +290,8 @@ export async function proposeChange(db: DB, context: Context, input: unknown, en
     const c = snap.data() || {};
     if (c.kind !== "challenge" || !PRE_START.includes(c.status)) fail("failed-precondition", "Só dá para propor alterações antes do início.");
     if (!(c.members || {})[uid]) fail("permission-denied", "Você não participa desta competição.");
-    if (c.proposal) fail("failed-precondition", "Já existe uma proposta aguardando resposta.");
+    const expiredPrevious = expiredProposalPatch(c, env);
+    if (c.proposal && !expiredPrevious) fail("failed-precondition", "Já existe uma proposta aguardando resposta.");
     const base = c.terms as Terms;
     const terms = normalizeTerms({ ...obj(raw.terms), simulatorId: base.simulatorId }, env.now, base);
     const replace: { from: string; to: string; member: Member }[] = [];
@@ -289,8 +310,10 @@ export async function proposeChange(db: DB, context: Context, input: unknown, en
     const quotaRef = db.collection(COMPETITION_INVITE_QUOTA).doc(uid);
     const quota = replace.length ? inviteQuota((await tx.get(quotaRef)).get("entries"), env.now, replace.length) : null;
     if (quota && !quota.ok) fail("resource-exhausted", inviteLimitMessage(quota.used, quota.retryAtMs, env.now));
-    const proposal = { id: `pr_${digest([competitionId, c.version, uid, env.now]).slice(0, 16)}`, version: (Number(c.version) || 1) + 1, proposedBy: uid, atMs: env.now, terms, fingerprint: termsFingerprint(terms), aspects: [...changedAspects(base, terms), ...(replace.length ? ["participantes"] : [])], replace, acceptances: { [uid]: true } };
-    tx.update(ref, { proposal, invitedIds: replace.map(r => r.to), updatedAtMs: env.now });
+    const proposal = { id: `pr_${digest([competitionId, c.version, uid, env.now]).slice(0, 16)}`, version: (Number(c.version) || 1) + 1, proposedBy: uid, atMs: env.now, terms, fingerprint: termsFingerprint(terms), aspects: [...changedAspects(base, terms), ...(replace.length ? ["participantes"] : [])], replace, acceptances: { [uid]: true }, expiresAtMs: 0 };
+    proposal.expiresAtMs = proposalDeadline({ atMs: env.now, terms }, base);
+    if (proposal.expiresAtMs <= env.now) fail("failed-precondition", "Faltam menos de 10 minutos para o início: não dá mais para propor alterações.");
+    tx.update(ref, { proposal, invitedIds: replace.map(r => r.to), updatedAtMs: env.now, ...(expiredPrevious ? { lastProposal: expiredPrevious.lastProposal } : {}) });
     if (quota && quota.ok) tx.set(quotaRef, { entries: quota.entries, updatedAtMs: env.now });
     return { c, proposal };
   });
@@ -306,29 +329,47 @@ export async function respondToProposal(db: DB, context: Context, input: unknown
     const ref = competitionRef(db, competitionId), snap = await tx.get(ref);
     if (!snap.exists) fail("not-found", "A competição não foi encontrada.");
     const c = snap.data() || {}, proposal = c.proposal as Data | null;
-    if (!proposal) return { c, applied: false, declined: false, replayed: true, status: c.status as Status, changed: false, reason: "" };
+    if (!proposal) return { c, applied: false, declined: false, replayed: true, status: c.status as Status, changed: false, reason: "", expired: false, reauth: [] as string[] };
+    if (!PRE_START.includes(c.status)) fail("failed-precondition", "A competição já começou: alterações não são mais aceitas.");
+    const expiry = expiredProposalPatch(c, env);
+    if (expiry) {
+      // Vencida: sai sem mudar a versão; o estado segue a regra normal (aceites, prazo dos convites, presença, passes) na MESMA transação.
+      const moved = settle(tx, env, ref, c, await readPasses(tx, db, c), expiry);
+      return { ...moved, c, applied: false, declined: false, replayed: false, expired: true, reauth: [] as string[] };
+    }
     const replaced = new Set((proposal.replace as Data[]).map(r => text(r.from))), incoming = (proposal.replace as Data[]).map(r => text(r.to));
     const required = [...Object.keys(c.members).filter(k => !replaced.has(k)), ...incoming];
     if (!required.includes(uid)) fail("permission-denied", "Você não precisa responder a esta proposta.");
-    if (decision === "decline") { tx.update(ref, { proposal: null, invitedIds: [], lastProposal: { id: proposal.id, status: "declined", by: uid, atMs: env.now }, updatedAtMs: env.now }); return { c, applied: false, declined: true, replayed: false, status: c.status as Status, changed: false, reason: "" }; }
+    if (decision === "decline") { tx.update(ref, { proposal: null, invitedIds: [], lastProposal: { id: proposal.id, status: "declined", by: uid, atMs: env.now }, updatedAtMs: env.now }); return { c, applied: false, declined: true, replayed: false, status: c.status as Status, changed: false, reason: "", expired: false, reauth: [] as string[] }; }
     const acceptances = { ...(proposal.acceptances || {}), [uid]: true };
-    if (!required.every(k => acceptances[k] === true)) { tx.update(ref, { proposal: { ...proposal, acceptances }, updatedAtMs: env.now }); return { c, applied: false, declined: false, replayed: false, status: c.status as Status, changed: false, reason: "" }; }
+    if (!required.every(k => acceptances[k] === true)) { tx.update(ref, { proposal: { ...proposal, acceptances }, updatedAtMs: env.now }); return { c, applied: false, declined: false, replayed: false, status: c.status as Status, changed: false, reason: "", expired: false, reauth: [] as string[] }; }
     // Todos aceitaram: aplica a nova versão. Presença e veículo precisam ser confirmados de novo; o passe continua o mesmo.
     const version = Number(proposal.version), members: Record<string, Member> = {};
     for (const [k, m] of Object.entries(c.members as Record<string, Member>)) if (!replaced.has(k)) members[k] = { ...m, response: "accepted", acceptedVersion: version, presenceVersion: 0, presenceAtMs: 0, vehicle: null };
     for (const r of proposal.replace as Data[]) members[text(r.to)] = { ...(r.member as Member), response: "accepted", acceptedVersion: version, presenceVersion: 0, presenceAtMs: 0, vehicle: null };
     const touched = new Set((proposal.replace as Data[]).map(r => (r.member as Member).companyId));
-    const companyAuth: Data = {};
-    for (const [companyId, auth] of Object.entries((c.companyAuth || {}) as Record<string, Data>)) if (!touched.has(companyId) || c.modality !== "companies") companyAuth[companyId] = { ...auth, version };
     const terms = proposal.terms as Terms, participantIds = Object.keys(members);
+    // Entre EMPRESAS, alteração material (horário, critério, condições) exige que a gestão de TODAS as empresas autorize a nova versão;
+    // só a observação do transporte mantém as autorizações. Troca de representante exige a autorização da empresa dele (regra anterior).
+    const material = c.modality === "companies" && isMaterialChange(c.terms as Terms, terms);
+    const companyAuth: Data = {};
+    for (const [companyId, auth] of Object.entries((c.companyAuth || {}) as Record<string, Data>)) if (c.modality !== "companies" || (!material && !touched.has(companyId))) companyAuth[companyId] = { ...auth, version };
+    const newCompanyIds = [...new Set(Object.values(members).map(m => m.companyId))];
+    const reauth = c.modality === "companies" ? newCompanyIds.filter(companyId => !companyAuth[companyId]) : [];
     const acceptedVersions = [...(c.acceptedVersions || []), { version, atMs: env.now, fingerprint: proposal.fingerprint, terms, acceptedBy: required }];
     const passes = await readPasses(tx, db, c);
-    const moved = settle(tx, env, ref, c, passes, { version, terms, startsAtMs: terms.startsAtMs, endsAtMs: terms.endsAtMs, members, companyAuth, participantIds, invitedIds: [], proposal: null, acceptedVersions, companyIds: [...new Set(Object.values(members).map(m => m.companyId))], lastProposal: { id: proposal.id, status: "applied", by: uid, atMs: env.now } });
-    return { ...moved, c: { ...c, members, version }, applied: true, declined: false, replayed: false };
+    const moved = settle(tx, env, ref, c, passes, { version, terms, startsAtMs: terms.startsAtMs, endsAtMs: terms.endsAtMs, members, companyAuth, participantIds, invitedIds: [], proposal: null, acceptedVersions, companyIds: newCompanyIds, lastProposal: { id: proposal.id, status: "applied", by: uid, atMs: env.now } });
+    return { ...moved, c: { ...c, members, version }, applied: true, declined: false, replayed: false, expired: false, reauth };
   });
+  if (result.expired) {
+    await announceExpiredProposal(db, env, competitionId, result.c);
+    if (result.changed) await announce(db, env, competitionId, result.c, result.status, result.reason);
+    fail("failed-precondition", "Esta proposta expirou sem o aceite de todos. As condições atuais continuam valendo.");
+  }
   if (result.declined) await notify(db, env, [text(result.c.proposal?.proposedBy)].filter(x => x && x !== uid), { type: "COMPETITION_PROPOSAL_DECLINED", competitionId, refKey: `${competitionId}_${result.c.proposal?.id}`, title: "Proposta recusada", message: `A proposta de alteração de ${result.c.title} foi recusada. As condições anteriores continuam valendo.` });
   if (result.applied) {
     await notify(db, env, Object.keys(result.c.members), { type: "COMPETITION_VERSION", competitionId, refKey: `${competitionId}_v${result.c.version}`, title: "Nova versão aceita", message: `Todos aceitaram a alteração de ${result.c.title}. Confirme novamente sua presença e o veículo.` });
+    if (result.reauth.length) await announceReauthorization(db, env, competitionId, result.c, Number(result.c.version), result.reauth);
     if (result.changed) await announce(db, env, competitionId, result.c, result.status, result.reason);
   }
   return { success: true, applied: result.applied, declined: result.declined, replayed: result.replayed };
@@ -385,12 +426,16 @@ export async function advanceCompetition(db: DB, competitionId: string, env: Env
     const ref = competitionRef(db, competitionId), snap = await tx.get(ref);
     if (!snap.exists) return null;
     const c = snap.data() || {};
-    if (!PRE_START.includes(c.status) || c.proposal) return null;
+    if (!PRE_START.includes(c.status)) return null;
+    // Proposta aberta segura o relógio só até o prazo dela; vencida, sai e o desafio segue a regra normal (começa, expira, libera o passe).
+    const expiry = expiredProposalPatch(c, env);
+    if (c.proposal && !expiry) return null;
     const passes = await readPasses(tx, db, c);
-    const moved = settle(tx, env, ref, c, passes);
-    return moved.changed ? { ...moved, c } : null;
+    const moved = settle(tx, env, ref, c, passes, expiry || {});
+    return moved.changed || expiry ? { ...moved, c, expired: Boolean(expiry) } : null;
   });
-  if (result) await announce(db, env, competitionId, result.c, result.status, result.reason);
+  if (result?.expired) await announceExpiredProposal(db, env, competitionId, result.c);
+  if (result?.changed) await announce(db, env, competitionId, result.c, result.status, result.reason);
   return result ? result.status : null;
 }
 
