@@ -162,6 +162,9 @@ service firebase.storage {
         isAuthenticated() &&
         request.auth.uid == userId &&
         belongsToCompany(companyId) &&
+        // Only the company's management may stage a new logo (frotas accepts it only from them); other folders
+        // (vehicle photos, receipts) stay open to every active member, as before.
+        (folder != 'company-logos' || managesCompany(companyId)) &&
         isImageUpload(2000000);
       allow update, delete: if false;
     }

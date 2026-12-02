@@ -42,6 +42,10 @@ try {
   await check("foto de veículo / logo / imagens da empresa: membro ativo envia na própria pasta; outra empresa, vínculo revogado e conta suspensa são negados", async () => {
     await assertSucceeds(put(as("ana"), "empresas/empA/vehicle-photos-sim1-v1/ana/1_veiculo.webp"));
     await assertSucceeds(put(as("gestor"), "empresas/empA/company-logos/gestor/1_logo.webp"));
+    await assertSucceeds(put(as("gestor"), "empresas/empA/company-logos/gestor/2_logo.webp")); // trocar o logo = arquivo novo
+    await assertFails(put(as("ana"), "empresas/empA/company-logos/ana/1_logo.webp")); // motorista membro não prepara logo da empresa
+    await assertFails(put(as("bia"), "empresas/empA/company-logos/bia/1_logo.webp")); // gestão de outra empresa também não
+    await assertSucceeds(put(as("senior", { senior: true }), "empresas/empA/company-logos/senior/1_logo.webp")); // Sênior (suporte)
     await assertSucceeds(getBytes(ref(env.unauthenticatedContext().storage(), "empresas/empA/vehicle-photos-sim1-v1/ana/1_veiculo.webp")));
     await assertFails(put(as("bia"), "empresas/empA/vehicle-photos-sim1-v1/bia/1.webp")); await assertFails(put(as("revogado"), "empresas/empA/vehicle-photos-sim1-v1/revogado/1.webp"));
     await assertFails(put(as("suspenso"), "empresas/empA/vehicle-photos-sim1-v1/suspenso/1.webp")); await assertFails(put(as("ana"), "empresas/empA/vehicle-photos-sim1-v1/gestor/1.webp"));

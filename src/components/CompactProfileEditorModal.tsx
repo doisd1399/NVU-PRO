@@ -74,6 +74,9 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
   const [processingImage, setProcessingImage] = React.useState(false);
   const [error, setError] = React.useState("");
   const photoInput = React.useRef<HTMLInputElement>(null);
+  const errorRef = React.useRef<HTMLParagraphElement>(null);
+  const ownerInput = React.useRef<HTMLInputElement>(null);
+  const ownerMissingRef = React.useRef(false);
   const coverInput = React.useRef<HTMLInputElement>(null);
 
   const fleets = React.useMemo(() => isCompany ? fleetsOfGroup(activeCompany, companies as any[]) : [], [activeCompany, companies, isCompany]);
@@ -114,6 +117,13 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
 
   React.useEffect(() => () => { if (photoPreview?.startsWith("blob:")) URL.revokeObjectURL(photoPreview); }, [photoPreview]);
   React.useEffect(() => () => { if (coverPreview?.startsWith("blob:")) URL.revokeObjectURL(coverPreview); }, [coverPreview]);
+  // The message lives at the top of the scrolling body; Save is in the footer. On a phone the user is scrolled down when
+  // pressing Save, so bring the message into view (and the owner field, when that is what is missing) instead of failing silently.
+  React.useEffect(() => {
+    if (!error) return;
+    if (ownerMissingRef.current) { ownerMissingRef.current = false; ownerInput.current?.focus({ preventScroll: true }); ownerInput.current?.scrollIntoView?.({ block: "center" }); }
+    else errorRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [error]);
 
   if (!open || typeof document === "undefined") return null;
 
@@ -180,7 +190,7 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
         if (!activeCompany?.id) throw new Error("Empresa ativa não encontrada.");
         if (!viewerId) throw new Error("Sua sessão expirou. Entre novamente.");
         const trimmedOwner = cleanName(ownerName);
-        if (!trimmedOwner) throw new Error("Informe o proprietário (responsável).");
+        if (!trimmedOwner) { ownerMissingRef.current = true; throw new Error("Informe o proprietário (responsável)."); }
         // Logo e capa são envios independentes: sobem ao mesmo tempo (o mais lento decide o tempo, não a soma).
         const [logoUrl] = await Promise.all([
           photoFile ? uploadService.uploadImage({
@@ -251,7 +261,9 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
       }
       onClose();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Não foi possível salvar as alterações.");
+      const message = cause instanceof Error ? cause.message : "Não foi possível salvar as alterações.";
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -300,7 +312,7 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
         </header>
 
         <div className="nvu-modal-body min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          {error && <p className="mx-4 mt-3 rounded-xl bg-rose-50 px-3 py-2 text-[12px] font-semibold text-rose-700 dark:bg-rose-500/10 dark:text-rose-300" role="alert">{error}</p>}
+          {error && <p ref={errorRef} className="mx-4 mt-3 rounded-xl bg-rose-50 px-3 py-2 text-[12px] font-semibold text-rose-700 dark:bg-rose-500/10 dark:text-rose-300" role="alert">{error}</p>}
           {pendingCrop && (
             <div className="px-4 pt-3">
               <BannerPhotoCrop file={pendingCrop.file} aspectRatio={pendingCrop.kind === "cover" ? 8 / 3 : 1}
@@ -365,7 +377,7 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
             {isCompany && (
               <label className="block">
                 <span className={fieldLabel}>Proprietário (responsável)</span>
-                <input value={ownerName} onChange={(event) => setOwnerName(event.target.value)} maxLength={120} className={fieldInput} autoComplete="off" />
+                <input ref={ownerInput} value={ownerName} onChange={(event) => setOwnerName(event.target.value)} maxLength={120} className={fieldInput} autoComplete="off" aria-invalid={error === "Informe o proprietário (responsável)." || undefined} />
               </label>
             )}
 
