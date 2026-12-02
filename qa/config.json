@@ -147,7 +147,9 @@
       "company-logo-emulator",
       "profile-upload-506-ui",
       "competitions-emulator",
-      "arena-p0-baseline"
+      "arena-p0-baseline",
+      "firestore-indexes",
+      "production-diagnostic-guard"
     ],
     "release": [
       "harness",
@@ -247,7 +249,9 @@
       "profile-upload-506-ui",
       "storage-media-rules",
       "competitions-emulator",
-      "arena-p0-baseline"
+      "arena-p0-baseline",
+      "firestore-indexes",
+      "production-diagnostic-guard"
     ]
   },
   "steps": {
@@ -1139,6 +1143,22 @@
         "scripts/test-arena-cinematic-ui.mjs"
       ],
       "timeoutMs": 240000
+    },
+    "firestore-indexes": {
+      "label": "Índices da Arena (estático, sem emulador): cada consulta das funções e do app conferida contra firestore.indexes.json; a varredura paginada (igualdade + __name__) não exige índice composto nem tem isenção",
+      "kind": "controlled",
+      "args": [
+        "scripts/test-firestore-indexes.mjs"
+      ],
+      "timeoutMs": 60000
+    },
+    "production-diagnostic-guard": {
+      "label": "Diagnóstico de produção somente leitura: com rede falsa, só GET e POSTs de leitura; relatório sem ids, e-mails, nomes ou arquivos",
+      "kind": "controlled",
+      "args": [
+        "scripts/test-production-diagnostic-guard.mjs"
+      ],
+      "timeoutMs": 60000
     },
     "arena-p0-baseline": {
       "label": "Arena NVU P0 (etapas 0 e 1): regras reais no emulador (prova/horário da viagem protegidos, leitura pela gestão das empresas), integridade da apuração no banco simulado (recibo do servidor, prazo das propostas, nova autorização, varredura paginada, recontagem, valor corrigido, documentos antigos) e caminhos reais do Modo PRO. BASE = não pode regredir; CORRIGIDO = problema da etapa 0 já corrigido",
