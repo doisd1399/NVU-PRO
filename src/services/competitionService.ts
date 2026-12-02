@@ -1,9 +1,9 @@
-import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, startAfter, where, type DocumentSnapshot, type Unsubscribe } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, startAfter, where, type DocumentSnapshot, type Unsubscribe } from "firebase/firestore";
 import { db, functions } from "../lib/firebase";
 import { httpsCallable } from "../lib/regionalCallable";
 import {
-  ACTIVE_STATUSES, EVENT_VISIBLE_STATUSES, FINISHED_STATUSES, normalizeCompetition, normalizeProgress, normalizeSettings,
-  type Competition, type Modality, type Pass, type Progress, type Settings, type Status, type WalletEntry,
+  ACTIVE_STATUSES, EVENT_VISIBLE_STATUSES, FINISHED_STATUSES, normalizeCompetition, normalizePassOrder, normalizeProgress, normalizeSettings,
+  type Competition, type PassOrder, type Modality, type Pass, type Progress, type Settings, type Status, type WalletEntry,
 } from "../lib/competitions";
 
 const call = async <T,>(name: string, data: Record<string, unknown>, timeout = 25_000): Promise<T> => {
@@ -50,8 +50,14 @@ export const competitionService = {
   join: (competitionId: string) => call<{ success: true; status: Status }>("joinCompetitionEvent", { competitionId }),
   leave: (competitionId: string) => call<{ success: true }>("leaveCompetitionEvent", { competitionId }),
   // passes e carteira
-  buyPasses: (quantity: number) => call<{ success: true; orderId: string; environment: "test" | "live" }>("createCompetitionPassOrder", { quantity, requestId: newRequestId() }),
+  buyPasses: (quantity: number, requestId = newRequestId()) => call<{ success: true; orderId: string; environment: "test" | "live"; totalCents?: number; pix?: PassOrder["pix"] }>("createCompetitionPassOrder", { quantity, requestId }),
   confirmSandboxOrder: (orderId: string) => call<{ success: true; credited: number }>("confirmCompetitionPassOrderSandbox", { orderId }),
+  /** "Já paguei": só avisa a NVU para conferir o Pix; não credita nada. */
+  declareOrderPaid: (orderId: string) => call<{ success: true }>("declareCompetitionPassOrderPaid", { orderId }),
+  cancelOrder: (orderId: string, reason?: string) => call<{ success: true }>("cancelCompetitionPassOrder", { orderId, reason }),
+  // organização: conta Pix da NVU e conferência dos pedidos
+  savePixReceiver: (input: { type: string; key: string; holder: string; city?: string } | { clear: true }) => call<{ success: true; pixReady: boolean }>("saveCompetitionPixReceiver", input),
+  confirmPixOrder: (orderId: string) => call<{ success: true; credited: number }>("confirmCompetitionPassOrderPix", { orderId }),
   refund: (passId: string, reason: string) => call<{ success: true; eligibility: string }>("requestCompetitionPassRefund", { passId, reason }),
   requestPayout: () => call<{ success: true; amountCents: number; weekKey: string; environment: "test" | "live"; replayed: boolean }>("requestCompetitionPayout", {}),
   settlePayout: (payoutId: string, decision: "paid" | "failed") => call<{ success: true }>("settleCompetitionPayout", { payoutId, decision }),
@@ -90,6 +96,26 @@ export const competitionService = {
   subscribeWallet(uid: string, { onData, onError }: Handlers<WalletEntry[]>): Unsubscribe {
     return onSnapshot(query(collection(db, "competition_wallet_entries"), where("userId", "==", uid), limit(100)),
       snapshot => onData(snapshot.docs.map(item => ({ id: item.id, competitionId: String(item.get("competitionId") || ""), amountCents: Number(item.get("amountCents")) || 0, state: item.get("state"), payoutId: item.get("payoutId") || null }) as WalletEntry), snapshot.metadata.fromCache), onError);
+  },
+  /** Um pedido (o comprador acompanha o Pix até a NVU confirmar). */
+  subscribeOrder(orderId: string, { onData, onError }: Handlers<PassOrder | null>): Unsubscribe {
+    return onSnapshot(doc(db, "competition_pass_orders", orderId), snapshot => onData(snapshot.exists() ? normalizePassOrder(snapshot.id, snapshot.data()) : null, snapshot.metadata.fromCache), onError);
+  },
+  /** Pedidos Pix da pessoa ainda em aberto (aguardando pagamento ou conferência). */
+  subscribeMyOpenOrders(uid: string, { onData, onError }: Handlers<PassOrder[]>): Unsubscribe {
+    return onSnapshot(query(collection(db, "competition_pass_orders"), where("ownerId", "==", uid), where("status", "==", "pending"), limit(20)),
+      snapshot => onData(snapshot.docs.map(item => normalizePassOrder(item.id, item.data())).filter(order => order.provider === "pix").sort((a, b) => b.createdAtMs - a.createdAtMs), snapshot.metadata.fromCache), onError);
+  },
+  /** Organização: Pix aguardando conferência (quem avisou que pagou primeiro). */
+  subscribePixOrdersToConfirm({ onData, onError }: Handlers<PassOrder[]>): Unsubscribe {
+    return onSnapshot(query(collection(db, "competition_pass_orders"), where("provider", "==", "pix"), where("status", "==", "pending"), limit(60)),
+      snapshot => onData(snapshot.docs.map(item => normalizePassOrder(item.id, item.data())).sort((a, b) => (b.buyerDeclaredAtMs > 0 ? 1 : 0) - (a.buyerDeclaredAtMs > 0 ? 1 : 0) || a.createdAtMs - b.createdAtMs), snapshot.metadata.fromCache), onError);
+  },
+  /** Organização: conta Pix da NVU cadastrada (só o Sênior lê pelas regras). */
+  async loadPixReceiver(): Promise<{ type: string; key: string; holder: string; city: string } | null> {
+    const snapshot = await getDoc(doc(db, "competition_settings", "pix_receiver"));
+    if (!snapshot.exists()) return null;
+    return { type: String(snapshot.get("type") || ""), key: String(snapshot.get("key") || ""), holder: String(snapshot.get("holder") || ""), city: String(snapshot.get("city") || "") };
   },
   subscribeSettings({ onData, onError }: Handlers<Settings>): Unsubscribe {
     return onSnapshot(doc(db, "competition_settings", "global"), snapshot => onData(normalizeSettings(snapshot.exists() ? snapshot.data() : undefined), snapshot.metadata.fromCache), onError);

@@ -1,4 +1,4 @@
-import { normalizeCompetition, normalizeProgress, normalizeSettings } from "../../../src/lib/competitions";
+import { normalizeCompetition, normalizePassOrder, normalizeProgress, normalizeSettings } from "../../../src/lib/competitions";
 type G = { __ctx: Record<string, any>; __calls: { name: string; args: unknown[] }[] };
 const g = () => globalThis as unknown as G;
 const record = (name: string, ...args: unknown[]) => { g().__calls.push({ name, args }); return Promise.resolve({ success: true, competitionId: "ch_new", replayed: false, status: "confirmed", applied: false, declined: false, eligibility: "eligible", credited: g().__ctx.credited ?? 1, orderId: "po_1", environment: "test", amountCents: 2500, weekKey: "2026-11-30", throttled: false, eventId: "ev_1", proposalId: "pr_1", version: 2, favorites: [] }); };
@@ -10,7 +10,14 @@ export const competitionService = {
   propose: (...a: unknown[]) => record("propose", ...a), respondProposal: (...a: unknown[]) => record("respondProposal", ...a), confirmPresence: (...a: unknown[]) => record("confirmPresence", ...a), cancel: (...a: unknown[]) => record("cancel", ...a),
   syncProgress: (...a: unknown[]) => record("syncProgress", ...a), contest: (...a: unknown[]) => record("contest", ...a), resolveContest: (...a: unknown[]) => record("resolveContest", ...a), homologate: (...a: unknown[]) => record("homologate", ...a),
   saveSettings: (...a: unknown[]) => record("saveSettings", ...a), saveEvent: (...a: unknown[]) => record("saveEvent", ...a), publishEvent: (...a: unknown[]) => record("publishEvent", ...a), cancelEvent: (...a: unknown[]) => record("cancelEvent", ...a),
-  join: (...a: unknown[]) => record("join", ...a), leave: (...a: unknown[]) => record("leave", ...a), buyPasses: (...a: unknown[]) => record("buyPasses", ...a), confirmSandboxOrder: (...a: unknown[]) => record("confirmSandboxOrder", ...a),
+  join: (...a: unknown[]) => record("join", ...a), leave: (...a: unknown[]) => record("leave", ...a), buyPasses: (...a: unknown[]) => record("buyPasses", ...a).then(r => ({ ...r, environment: g().__ctx.orderEnv || "test", totalCents: g().__ctx.orderTotal, pix: g().__ctx.orderPix || null })),
+  declareOrderPaid: (...a: unknown[]) => record("declareOrderPaid", ...a), cancelOrder: (...a: unknown[]) => record("cancelOrder", ...a),
+  savePixReceiver: (...a: unknown[]) => record("savePixReceiver", ...a), confirmPixOrder: (...a: unknown[]) => record("confirmPixOrder", ...a),
+  // pedido em tempo real: o teste empurra mudanças com window.__pushOrder(id, dados)
+  subscribeOrder: (id: string, h: { onData: (v: any, c: boolean) => void }) => { const subs = ((globalThis as any).__orderSubs ||= {}); (subs[id] ||= []).push(h.onData);
+    (globalThis as any).__pushOrder = (orderId: string, data: any) => (subs[orderId] || []).forEach((fn: any) => fn(normalizePassOrder(orderId, data), false));
+    const data = g().__ctx.orders?.[id]; return data ? emit(h.onData, normalizePassOrder(id, data)) : () => undefined; },
+  subscribeMyOpenOrders: (_uid: string, h: { onData: (v: any, c: boolean) => void }) => emit(h.onData, (g().__ctx.openOrders || []).map((d: any) => normalizePassOrder(d.id, d))), confirmSandboxOrder: (...a: unknown[]) => record("confirmSandboxOrder", ...a),
   refund: (...a: unknown[]) => record("refund", ...a), requestPayout: (...a: unknown[]) => record("requestPayout", ...a), settlePayout: (...a: unknown[]) => record("settlePayout", ...a),
   subscribeMine: (_uid: string, h: { onData: (v: any, c: boolean) => void }) => emit(h.onData, g().__ctx.mine.map((d: any) => normalizeCompetition(d.id, d)), Boolean(g().__ctx.fromCache)),
   subscribeEvents: (h: { onData: (v: any, c: boolean) => void }) => emit(h.onData, g().__ctx.events.map((d: any) => normalizeCompetition(d.id, d))),

@@ -5,7 +5,7 @@ import { useCompanyStore } from "../../context/CompanyContext";
 import { useVehiclePhoto as useOwnVehiclePhoto } from "../../hooks/useVehiclePhoto";
 import { resolveVehiclePhotoSimulatorId } from "../../lib/vehiclePhotoIdentity";
 import { competitionService, type CompetitiveProfile } from "../../services/competitionService";
-import { ACTIVE_STATUSES, OUTCOME_LABEL, PRO_MODE_RULE, competitionErrorMessage, orNotInformed, passCounts, type Competition, type Pass } from "../../lib/competitions";
+import { ACTIVE_STATUSES, OUTCOME_LABEL, PRO_MODE_RULE, competitionErrorMessage, orNotInformed, passCounts, type Competition, type Pass, type PassOrder, formatMoneyCents } from "../../lib/competitions";
 import { fmtDay } from "../../components/partnerships/shared";
 import { useSimulatorLabel } from "../../components/competitions/CompetitionParts";
 import { ArenaButton, CalendarItem, Cover, Empty, Note, Row, Rows, Section, State, Tile, Tiles, clockOf, hourText, sceneFor, whenText } from "../../components/competitions/ArenaParts";
@@ -19,7 +19,7 @@ export const SECTION_TITLE: Record<SectionView, { title: string; subtitle: strin
   destaques: { title: "Destaques", subtitle: "Quem está na pista e quem subiu ao pódio." },
   transporte: { title: "Transporte", subtitle: "Carga e reboque exigidos em cada prova sua." },
   veiculo: { title: "Veículo", subtitle: "O veículo permitido e o que você registrou em cada prova." },
-  passe: { title: "Passe", subtitle: "O passe de organização reserva o desafio e é usado quando ele começa." },
+  passe: { title: "Passe", subtitle: "Com ele você organiza um desafio. Convidados não pagam." },
   pagamento: { title: "Pagamento", subtitle: "Prêmios, saldo e saque da carteira." },
 };
 const TRAILER_TEXT = { any: "Qualquer", required: "Obrigatório", none: "Não permitido" } as const;
@@ -115,12 +115,16 @@ export function VeiculoView({ rows, uid, onOpen }: { rows: Competition[]; uid: s
 }
 
 /* ───────────────────────── Passe e Pagamento ───────────────────────── */
-export function PasseView({ passes, onBuy }: { passes: Pass[]; onBuy: () => void }) {
+export function PasseView({ passes, openOrders = [], onBuy, onResume }: { passes: Pass[]; openOrders?: PassOrder[]; onBuy: () => void; onResume?: (order: PassOrder) => void }) {
   const counts = passCounts(passes);
   return <>
     <Tiles n={3}><Tile value={counts.available} label="Disponíveis" /><Tile value={counts.reserved} label="Reservados" /><Tile value={counts.used} label="Usados" /></Tiles>
-    <Note>O passe de organização é reservado ao enviar os convites e só é usado quando o desafio começa. Recusa, expiração ou cancelamento antes do início devolvem o passe. Convidados não pagam.</Note>
-    <ArenaButton variant="solid" icon="none" onClick={onBuy}>{counts.available ? "Obter mais passes" : "Obter passe"}</ArenaButton>
+    {openOrders.map(order => <div className="arena-passrow" key={order.id} data-testid="open-order">
+      <span className="arena-passrow-t"><strong>{order.buyerDeclaredAtMs ? "Pix em conferência" : "Pix aguardando pagamento"}</strong><small>{formatMoneyCents(order.totalCents)} · {order.quantity === 1 ? "1 passe" : `${order.quantity} passes`}{order.pix ? ` · ${order.pix.reference}` : ""}</small></span>
+      {onResume ? <ArenaButton variant="outline" size="sm" icon="none" onClick={() => onResume(order)}>{order.buyerDeclaredAtMs ? "Ver" : "Pagar"}</ArenaButton> : null}
+    </div>)}
+    <Note>O passe fica reservado ao enviar os convites e só é usado quando o desafio começa. Se o desafio não acontecer, ele volta para você.</Note>
+    <ArenaButton variant="solid" icon="none" onClick={onBuy}>Obter passe</ArenaButton>
   </>;
 }
 export function PagamentoView({ passes, onBuy }: { passes: Pass[]; onBuy: () => void }) {
@@ -128,8 +132,8 @@ export function PagamentoView({ passes, onBuy }: { passes: Pass[]; onBuy: () => 
   return <>
     <CompetitionPrizesSection title="Prêmios" />
     <div className="arena-passrow" data-testid="pass-row">
-      <span className="arena-passrow-t"><strong>Passes de organização</strong><small>{available} {available === 1 ? "disponível" : "disponíveis"} · compra de teste até haver provedor aprovado</small></span>
-      <ArenaButton variant="outline" size="sm" icon="none" onClick={onBuy}>Obter passes</ArenaButton>
+      <span className="arena-passrow-t"><strong>Passe de organização</strong><small>{available} {available === 1 ? "disponível" : "disponíveis"} · pague com Pix</small></span>
+      <ArenaButton variant="outline" size="sm" icon="none" onClick={onBuy}>Obter passe</ArenaButton>
     </div>
   </>;
 }

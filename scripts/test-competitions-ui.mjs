@@ -76,6 +76,7 @@ const calls = p => p.evaluate(() => window.__calls);
 const done = async p => { assert.deepEqual(p.errors.filter(e => !/Failed to load resource|favicon/.test(e)), [], "sem erros no console"); await p.close(); };
 
 let checks = 0; const test = async (name, run) => { await run(); checks++; console.log("PASS", name); };
+const inner = async l => (await l.innerText()).replace(/[\u00a0\u202f]/g, " ");
 const text = async p => (await p.locator("body").innerText()).replace(/ /g, " ");
 const has = (t, parts, what = "") => { for (const part of parts) assert.ok(t.toLowerCase().includes(part.toLowerCase()), `${what} falta: ${part}`); };
 const tab = (p, label) => p.getByRole("navigation", { name: "Arena NVU", exact: true }).getByRole("button", { name: label }).click().then(() => p.waitForTimeout(200));
@@ -178,28 +179,84 @@ try {
   await test("pagamento: passe em um toque no ambiente de testes (pedido + confirmação simulada), com o preço de teste identificado", async () => {
     const c = baseCtx(); c.passes = []; c.settings = { passPriceCents: null, sponsorContact: null };
     const p = await page(c, "/driver/competicoes?v=desafios"); assert.match(await text(p), /0 passes disponíveis/);
-    await p.getByRole("button", { name: "Obter passe" }).click(); await p.getByText("Passes de organização").waitFor(); const sheet = await p.locator(".nvu-voice-sheet").innerText(); has(sheet.replace(/ /g, " "), ["Ambiente de testes", "R$ 10,00", "preço de teste", "Obter passe (teste)"], "passes");
-    await shot(p, "09-arena-passes"); await p.getByRole("button", { name: "Obter passe (teste)" }).click(); await p.waitForTimeout(250);
-    assert.deepEqual((await calls(p)).map(x => x.name), ["buyPasses", "confirmSandboxOrder"], "o comprador conclui a compra de teste sem depender da organização"); assert.deepEqual((await calls(p))[0].args, [1]);
+    await p.getByRole("button", { name: "Obter passe" }).click(); const buy = p.getByTestId("pass-checkout"); await buy.waitFor(); await p.waitForTimeout(900);
+    has(await inner(buy), ["Obter passe", "Teste", "R$ 10,00", "Passe de organização", "1 passe organiza 1 desafio", "Só é usado quando o desafio começa", "Volta para você", "Quantidade", "Você tem 0 passes", "Total", "Pagar com Pix"], "obter passe");
+    assert.doesNotMatch(await buy.innerText(), /Passes de organização/, "tela do passe, não de passes");
+    await p.getByRole("button", { name: "Mais um passe" }).click(); await p.getByRole("button", { name: "Mais um passe" }).click();
+    assert.equal(await p.getByTestId("buy-qty").innerText(), "3"); assert.equal((await p.getByTestId("buy-sum").innerText()).replace(/\s/g, " "), "R$ 30,00", "total acompanha a quantidade");
+    assert.match(await buy.locator(".pass-stub").innerText(), /3 passes/, "o bilhete mostra a quantidade");
+    await p.getByRole("button", { name: "Menos um passe" }).click(); await p.getByRole("button", { name: "Menos um passe" }).click(); assert.equal(await p.getByRole("button", { name: "Menos um passe" }).isDisabled(), true, "mínimo 1");
+    await noSideScroll(p, "obter passe"); await shot(p, "09-arena-obter-passe");
+    await p.getByRole("button", { name: "Pagar com Pix" }).click(); await p.getByRole("button", { name: "Simular pagamento" }).waitFor();
+    has(await inner(buy), ["Pagar com Pix", "Valor do Pix", "R$ 10,00", "PIX DE TESTE", "Nenhum valor real", "Simular pagamento"], "pix de teste"); assert.equal(await buy.locator(".b2p-qr").count(), 0, "teste não mostra código Pix real");
+    await p.waitForTimeout(600); await shot(p, "09a-arena-pix-teste"); await p.getByRole("button", { name: "Simular pagamento" }).click(); await p.waitForTimeout(250);
+    assert.deepEqual((await calls(p)).map(x => x.name), ["buyPasses", "confirmSandboxOrder"], "o comprador conclui a compra de teste sem depender da organização"); assert.deepEqual((await calls(p))[0].args, [1, "req-fixed"]);
     // tela do passe obtido: título, bilhete 3D, texto honesto (ambiente de testes) e botões; fecha com Esc
     const screen = p.getByTestId("pass-obtained"); await screen.waitFor(); await p.waitForTimeout(1600);
     has(await screen.innerText(), ["Você ganhou um novo passe!", "PASSE", "ARENA NVU", "Ambiente de testes", "nenhuma cobrança real", "Criar desafio", "Ver meus passes"], "passe obtido");
-    assert.equal(await p.locator(".nvu-voice-sheet").count(), 0, "o painel de compra fecha");
+    assert.equal(await p.getByTestId("pass-checkout").count(), 0, "a tela de compra fecha");
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "sem rolagem lateral"); const box = await p.getByTestId("pass-ticket").boundingBox(); assert.ok(box.width >= 200 && box.width <= 262 && box.height / box.width > 1.3, `bilhete vertical ${Math.round(box.width)}×${Math.round(box.height)}`);
     const btn = await screen.getByRole("button", { name: "Criar desafio" }).boundingBox(); assert.ok(btn.height >= 40 && btn.height <= 48 && btn.width < 260, `botão discreto (${btn.width}×${btn.height})`);
     await shot(p, "09b-arena-passe-obtido"); await p.keyboard.press("Escape"); await p.waitForTimeout(200); assert.equal(await p.getByTestId("pass-obtained").count(), 0, "Esc fecha");
     await done(p);
     // vários passes + atalhos dos botões
-    c.credited = 3; const q = await page(c, "/driver/competicoes?v=desafios"); await q.getByRole("button", { name: "Obter passe" }).click(); await q.getByRole("button", { name: "Obter passe (teste)" }).click(); await q.getByTestId("pass-obtained").waitFor();
+    c.credited = 3; const q = await page(c, "/driver/competicoes?v=desafios"); await q.getByRole("button", { name: "Obter passe" }).click(); await q.getByRole("button", { name: "Pagar com Pix" }).click(); await q.getByRole("button", { name: "Simular pagamento" }).click(); await q.getByTestId("pass-obtained").waitFor();
     has(await q.getByTestId("pass-obtained").innerText(), ["Você ganhou 3 novos passes!", "3 passes"], "plural"); await q.getByTestId("pass-obtained").getByRole("button", { name: "Ver meus passes" }).click(); await q.waitForTimeout(250);
     assert.equal(await q.getByTestId("pass-obtained").count(), 0); assert.match(await q.evaluate(() => window.__path), /v=passe/, "vai para a seção Passe"); await done(q);
-    const r = await page(c, "/driver/competicoes?v=desafios"); await r.getByRole("button", { name: "Obter passe" }).click(); await r.getByRole("button", { name: "Obter passe (teste)" }).click(); await r.getByTestId("pass-obtained").waitFor();
+    const r = await page(c, "/driver/competicoes?v=desafios"); await r.getByRole("button", { name: "Obter passe" }).click(); await r.getByRole("button", { name: "Pagar com Pix" }).click(); await r.getByRole("button", { name: "Simular pagamento" }).click(); await r.getByTestId("pass-obtained").waitFor();
     await r.getByTestId("pass-obtained").getByRole("button", { name: "Criar desafio" }).click(); await r.waitForTimeout(250); assert.match(await r.evaluate(() => window.__path), /\/driver\/competicoes\/novo/, "Criar desafio abre o novo desafio"); await done(r);
   });
 
+  await test("Pix real para a conta da NVU: QR e copia e cola do servidor, 'Já paguei' só avisa, o passe chega quando a NVU confirma", async () => {
+    const pixCode = "00020101021126360014br.gov.bcb.pix0114123456780001995204000053039865405" + "30.005802BR5914NVU TECNOLOGIA6009SAO PAULO62150511NVU1A2B3C4D6304ABCD";
+    const c = baseCtx(); c.passes = []; c.settings = { passPriceCents: 1500, financeMode: "live", pixReady: true, sponsorContact: null };
+    c.orderEnv = "live"; c.orderTotal = 3000; c.orderPix = { code: pixCode, reference: "NVU1A2B3C4D", holder: "NVU Tecnologia", keyMasked: "**.345.678/****-**" };
+    for (const theme of ["dark", "light"]) {
+      const p = await page(c, "/driver/competicoes?v=passe"); if (theme === "light") await p.evaluate(() => document.documentElement.classList.remove("dark"));
+      await p.getByRole("button", { name: "Obter passe" }).click(); const buy = p.getByTestId("pass-checkout"); await buy.waitFor(); await p.waitForTimeout(900);
+      let t = await inner(buy); has(t, ["Obter passe", "R$ 15,00", "Pagar com Pix"], "pix real"); assert.equal(await buy.locator(".buy-env").count(), 0, "sem selo de teste no pagamento real");
+      await p.getByRole("button", { name: "Mais um passe" }).click(); assert.equal((await p.getByTestId("buy-sum").innerText()).replace(/\s/g, " "), "R$ 30,00");
+      await shot(p, `09d-arena-obter-passe-real-${theme}`);
+      await p.getByRole("button", { name: "Pagar com Pix" }).click(); await p.getByRole("button", { name: "Já paguei" }).waitFor();
+      t = await inner(buy); has(t, ["Pagar com Pix", "R$ 30,00", "2 passes", "Copiar código Pix", "Recebedor", "NVU Tecnologia", "Pedido", "NVU1A2B3C4D", "Já paguei", "Cancelar pedido"], "tela do Pix");
+      assert.doesNotMatch(t, /TESTE|Simular/, "nada de teste no Pix real");
+      assert.equal(await buy.locator(".buy-qr svg").count(), 1, "QR Code do Pix"); const qr = await buy.locator(".buy-qr").boundingBox(); assert.ok(qr.width >= 180 && qr.width <= 240, `QR legível (${qr.width})`);
+      assert.deepEqual((await calls(p)).find(x => x.name === "buyPasses").args, [2, "req-fixed"], "pede 2 passes");
+      await noSideScroll(p, "pix"); await p.waitForTimeout(600); await shot(p, `09e-arena-pix-${theme}`);
+      if (theme === "light") { await done(p); continue; }
+      await p.getByRole("button", { name: "Já paguei" }).click(); await p.getByText("Estamos conferindo seu Pix").waitFor();
+      assert.deepEqual((await calls(p)).find(x => x.name === "declareOrderPaid").args, ["po_1"]); assert.equal((await calls(p)).some(x => /confirm/i.test(x.name)), false, "o app não confirma pagamento real");
+      has(await inner(buy), ["Pagamento enviado", "Seu passe chega assim que a NVU confirmar", "R$ 30,00", "NVU1A2B3C4D", "Voltar para a Arena"], "conferência"); await p.waitForTimeout(600); await shot(p, "09f-arena-pix-conferencia");
+      // a NVU confirma no Painel Sênior: o pedido muda para pago e a tela do passe abre sozinha
+      await p.evaluate(() => window.__pushOrder("po_1", { ownerId: "u1", quantity: 2, totalCents: 3000, status: "paid", environment: "live", provider: "pix" })); await p.getByTestId("pass-obtained").waitFor();
+      const won = await p.getByTestId("pass-obtained").innerText(); has(won, ["Você ganhou 2 novos passes!"], "chegou"); assert.doesNotMatch(won, /Ambiente de testes|TESTE/, "passe real sem marca de teste");
+      assert.equal(await p.getByTestId("pass-checkout").count(), 0); await done(p);
+    }
+    // Pix recusado pela NVU (não encontrado no extrato): a tela avisa
+    const q = await page(c, "/driver/competicoes?v=passe"); await q.getByRole("button", { name: "Obter passe" }).click(); await q.getByRole("button", { name: "Pagar com Pix" }).click(); await q.getByRole("button", { name: "Já paguei" }).waitFor();
+    await q.evaluate(() => window.__pushOrder("po_1", { ownerId: "u1", quantity: 1, totalCents: 1500, status: "canceled", environment: "live", provider: "pix" })); await q.getByText("Este pedido foi cancelado").waitFor(); await done(q);
+    // cancelar antes de pagar
+    const r = await page(c, "/driver/competicoes?v=passe"); await r.getByRole("button", { name: "Obter passe" }).click(); await r.getByRole("button", { name: "Pagar com Pix" }).click(); await r.getByRole("button", { name: "Cancelar pedido" }).click(); await r.waitForTimeout(200);
+    assert.deepEqual((await calls(r)).find(x => x.name === "cancelOrder").args, ["po_1"]); assert.equal(await r.getByTestId("pass-checkout").count(), 0); await done(r);
+  });
+  await test("Pix em aberto aparece na seção Passe e reabre a tela do Pix; tela baixa (360×640) mostra o botão principal", async () => {
+    const pixCode = "00020101021126360014br.gov.bcb.pix0114123456780001995204000053039865405" + "15.005802BR5914NVU TECNOLOGIA6009SAO PAULO62150511NVU9F8E7D6C6304ABCD";
+    const c = baseCtx(); c.settings = { passPriceCents: 1500, financeMode: "live", pixReady: true, sponsorContact: null };
+    c.openOrders = [{ id: "po_9", ownerId: "u1", quantity: 1, totalCents: 1500, unitCents: 1500, status: "pending", environment: "live", provider: "pix", buyerDeclaredAtMs: 0, createdAtMs: NOW, pix: { code: pixCode, reference: "NVU9F8E7D6C", holder: "NVU Tecnologia", keyMasked: "x" } },
+      { id: "po_8", ownerId: "u1", quantity: 2, totalCents: 3000, unitCents: 1500, status: "pending", environment: "live", provider: "pix", buyerDeclaredAtMs: NOW, createdAtMs: NOW - 1, pix: { code: pixCode, reference: "NVU11112222", holder: "NVU Tecnologia", keyMasked: "x" } }];
+    const p = await page(c, "/driver/competicoes?v=passe"); await p.getByTestId("open-order").first().waitFor();
+    has(await text(p), ["Pix aguardando pagamento", "1 passe · NVU9F8E7D6C", "Pix em conferência", "2 passes · NVU11112222"], "pedidos em aberto"); await shot(p, "09g-arena-passe-pix-em-aberto");
+    await p.getByTestId("open-order").first().getByRole("button", { name: "Pagar" }).click(); await p.getByRole("button", { name: "Já paguei" }).waitFor(); assert.equal(await p.locator(".buy-qr svg").count(), 1, "reabre o Pix com o QR"); await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+    await p.getByTestId("open-order").nth(1).getByRole("button", { name: "Ver" }).click(); await p.getByText("Estamos conferindo seu Pix").waitFor(); await done(p);
+    c.orderEnv = "live"; c.orderTotal = 1500; c.orderPix = { code: pixCode, reference: "NVU9F8E7D6C", holder: "NVU Tecnologia", keyMasked: "x" };
+    const small = await page(c, "/driver/competicoes?v=passe", { width: 360, height: 640 }); await small.getByRole("button", { name: "Obter passe" }).click(); await small.getByTestId("pass-checkout").waitFor(); await small.waitForTimeout(900);
+    const cta = await small.getByRole("button", { name: "Pagar com Pix" }).boundingBox(); assert.ok(cta.y + cta.height <= 640 && cta.height >= 48, `botão visível em 360×640 (${Math.round(cta.y + cta.height)})`); await noSideScroll(small, "360×640");
+    await small.getByRole("button", { name: "Pagar com Pix" }).click(); await small.getByRole("button", { name: "Já paguei" }).waitFor(); const paid = await small.getByRole("button", { name: "Já paguei" }).boundingBox(); assert.ok(paid.y + paid.height <= 640, "Já paguei visível em tela baixa");
+    await small.waitForTimeout(600); await shot(small, "09h-arena-pix-360"); await done(small);
+  });
   await test("passe obtido: bilhete 3D de verdade (perspectiva, camadas em profundidade, inclinação ao toque), só transform/opacity animados, tema claro e movimento reduzido", async () => {
     const c = baseCtx(); c.passes = []; c.settings = { passPriceCents: null, sponsorContact: null };
-    const obtain = async p => { await p.getByRole("button", { name: "Obter passe" }).click(); await p.getByRole("button", { name: "Obter passe (teste)" }).click(); await p.getByTestId("pass-obtained").waitFor(); };
+    const obtain = async p => { await p.getByRole("button", { name: "Obter passe" }).click(); await p.getByRole("button", { name: "Pagar com Pix" }).click(); await p.getByRole("button", { name: "Simular pagamento" }).click(); await p.getByTestId("pass-obtained").waitFor(); };
     let p = await page(c, "/driver/competicoes?v=desafios");
     // desempenho: quadros durante a apresentação com CPU 4× mais lenta (entrada + brilho + flutuação) e sem filtros caros no bilhete
     const cdp = await p.context().newCDPSession(p); await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
@@ -245,7 +302,7 @@ try {
     assert.match(await p.evaluate(() => window.__path), /^\/driver\/competicoes\/ch_new/); await done(p);
     c.passes = [{ id: "p3", state: "reserved", competitionId: "ch1" }, { id: "p4", state: "used", competitionId: "ch2" }];
     p = await page(c, "/driver/competicoes/novo"); await p.getByLabel("Buscar motorista").fill("bia"); await p.getByRole("button", { name: "Escolher Bia Reis" }).click(); await p.getByRole("button", { name: "Revisar convite" }).click();
-    has(await text(p), ["Você precisa de um passe", "Obter passe"], "sem passe"); assert.equal(await p.getByRole("button", { name: "Enviar convite" }).isDisabled(), true); await p.getByRole("button", { name: "Obter passe" }).click(); await p.getByText("Passes de organização").waitFor(); await shot(p, "12-arena-novo-sem-passe"); await done(p);
+    has(await text(p), ["Você precisa de um passe", "Obter passe"], "sem passe"); assert.equal(await p.getByRole("button", { name: "Enviar convite" }).isDisabled(), true); await p.getByRole("button", { name: "Obter passe" }).click(); await p.getByTestId("pass-checkout").waitFor(); await shot(p, "12-arena-novo-sem-passe"); await done(p);
   });
   await test("novo desafio (gestor): empresas pedem representante por empresa; dupla pede parceiro e dois adversários", async () => {
     const c = baseCtx(); c.role = "admin"; c.user = { id: "mA", name: "Gestor A", role: "admin", roles: ["admin"] };
@@ -399,14 +456,14 @@ try {
     const saved = (await calls(p)).find(x => x.name === "savePhoto"); assert.deepEqual([saved.args[0], saved.args[2]], ["vX", "scania.jpg"], "a foto é salva para o veículo escolhido");
     await shot(p, "24-arena-garagem"); await noSideScroll(p, "garagem"); await back();
     await open("destaques"); t = await text(p); has(t, ["Destaques", "Na pista agora", "Maratona Noturna", "Pódios recentes", "Copa da Serra", "1º", "Caio Lima", "12 viagens", "Davi Melo"], "destaques"); await shot(p, "25-arena-destaques"); await noSideScroll(p, "destaques"); await back();
-    await open("passe"); t = await text(p); has(t, ["Passe", "Disponíveis", "Reservados", "Usados", "Obter mais passes"], "passe"); assert.match(await p.locator(".arena-tile").first().innerText(), /^2\s+Disponíveis/);
-    await p.getByRole("button", { name: "Obter mais passes" }).click(); await p.getByText("Passes de organização").waitFor(); await p.getByRole("button", { name: "Fechar passes de organização" }).click().catch(() => p.keyboard.press("Escape")); await p.waitForTimeout(150); await back();
-    await open("pagamento"); t = await text(p); has(t, ["Pagamento", "Prêmios", "Ambiente de testes", "Disponível para saque", "Pendente (aguarda homologação)", "Em pagamento", "Pago", "Solicitar pagamento da semana", "Extrato", "Passes de organização", "Obter passes", "Valores simulados"], "pagamento");
+    await open("passe"); t = await text(p); has(t, ["Passe", "Disponíveis", "Reservados", "Usados", "Obter passe"], "passe"); assert.match(await p.locator(".arena-tile").first().innerText(), /^2\s+Disponíveis/);
+    await p.getByRole("button", { name: "Obter passe" }).click(); await p.getByTestId("pass-checkout").waitFor(); await p.keyboard.press("Escape"); await p.waitForTimeout(150); assert.equal(await p.getByTestId("pass-checkout").count(), 0, "Esc fecha a compra"); await back();
+    await open("pagamento"); t = await text(p); has(t, ["Pagamento", "Prêmios", "Ambiente de testes", "Disponível para saque", "Pendente (aguarda homologação)", "Em pagamento", "Pago", "Solicitar pagamento da semana", "Extrato", "Passe de organização", "Obter passe", "Valores simulados"], "pagamento");
     assert.equal((t.match(/Ambiente de testes/g) || []).length, 1, "o ambiente de testes é indicado uma vez só (selo), sem banner repetido"); assert.doesNotMatch(t, /Só contam viagens registradas pelo Modo PRO/, "sem aviso do Modo PRO repetido aqui");
     const wallet = await p.getByTestId("wallet").boundingBox(), saldo = await p.getByTestId("wallet").locator("b").evaluate(el => parseFloat(getComputedStyle(el).fontSize)), request = await p.getByRole("button", { name: /Solicitar pagamento da semana/ }).boundingBox(), row = await p.getByTestId("pass-row").boundingBox();
     assert.ok(saldo >= 34, `saldo em destaque (${saldo}px)`); assert.ok(wallet.y < request.y && request.y < row.y, "ordem: saldo → ação → passes"); assert.ok(request.height >= 48 && request.height <= 52 && request.width > 300, "ação principal única em largura total");
     assert.ok(await p.evaluate(() => document.documentElement.scrollHeight) < 1060, "página mais curta e direta (antes ~1180 px)");
-    assert.equal(await p.getByRole("button", { name: "Obter passes" }).isVisible(), true); await p.getByRole("button", { name: "Obter passes" }).click(); await p.getByText("Passes de organização").nth(1).waitFor(); await p.keyboard.press("Escape");
+    assert.equal(await p.getByRole("button", { name: "Obter passe" }).isVisible(), true); await p.getByRole("button", { name: "Obter passe" }).click(); await p.getByTestId("pass-checkout").waitFor(); await p.keyboard.press("Escape");
     // saldo abaixo do mínimo: o botão fica desligado e o MOTIVO aparece escrito
     const poor = hubCtx(); poor.wallet = [{ id: "w1", competitionId: "x", amountCents: 1500, state: "available", payoutId: null }]; const pq = await page(poor, "/driver/competicoes?v=pagamento"); await pq.waitForTimeout(150);
     assert.equal(await pq.getByRole("button", { name: /Solicitar pagamento da semana/ }).isDisabled(), true); has(await text(pq), ["R$ 15,00", "Saldo disponível abaixo do mínimo", "R$ 20,01"], "motivo do botão desligado"); await shot(pq, "28b-arena-pagamento-abaixo-do-minimo"); await done(pq); await shot(p, "28-arena-pagamento"); await noSideScroll(p, "pagamento"); await done(p);

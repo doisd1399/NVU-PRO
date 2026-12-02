@@ -6,7 +6,7 @@ import type { DocumentSnapshot } from "firebase/firestore";
 import { useOperationalStore, useSessionStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
 import { competitionService, type CompetitiveProfile, type HistoryFilters } from "../../services/competitionService";
-import { MODALITY_LABEL, OUTCOME_LABEL, competitionErrorMessage, formatMoneyCents, competitionPath, passCounts, sponsorLink, type Competition, type Modality, type Outcome } from "../../lib/competitions";
+import { MODALITY_LABEL, OUTCOME_LABEL, competitionErrorMessage, formatMoneyCents, competitionPath, passCounts, sponsorLink, type Competition, type Modality, type Outcome, type PassOrder } from "../../lib/competitions";
 import { OfflineBanner, useOnline, useSimulatorLabel } from "../../components/competitions/CompetitionParts";
 import {
   ARENA_NAME, ArenaButton, ArenaShell, CalendarItem, ChallengeCard, Chips, Cover, Empty, MonthGroups, Note, RadarSearch, Section, SectionTiles, State, Tile, Tiles, clockOf, hourText, sceneFor, timeSpan, useNow, whenText,
@@ -15,7 +15,8 @@ import {
 import { ProfileScreen } from "../../components/competitions/ProfileScreen";
 import { ArenaCinematicHero } from "../../components/competitions/ArenaCinematicHero";
 import { PassObtainedScreen, type PassObtainedInfo } from "../../components/competitions/PassObtained";
-import { BuyPassesSheet, SettingsSheet } from "../../components/competitions/CompetitionSheets";
+import { SettingsSheet } from "../../components/competitions/CompetitionSheets";
+import { PassCheckoutScreen } from "../../components/competitions/PassCheckout";
 import { CompetitionPrizesSection } from "../../components/competitions/CompetitionPrizesSection";
 import { DestaquesView, GaragemView, PagamentoView, PasseView, SECTION_TITLE, TransporteView, VeiculoView, relevantCompetitions, type SectionView } from "./ArenaSections";
 import { useCompetitionsData } from "./useCompetitionsData";
@@ -67,6 +68,9 @@ export default function CompetitionsPage() {
     setParams({ v: next }, { state: { arenaHome: false } });                                           // mais fundo (seção, histórico): empilha
   };
   const [sheet, setSheet] = useState<"" | "passes" | "settings">(""), [obtained, setObtained] = useState<PassObtainedInfo | null>(null);
+  const [openOrders, setOpenOrders] = useState<PassOrder[]>([]), [resume, setResume] = useState<PassOrder | null>(null);
+  // Pix da pessoa ainda em aberto (aguardando pagamento ou conferência da NVU): aparece na seção Passe e reabre a tela do Pix.
+  useEffect(() => { if (!uid) return; return competitionService.subscribeMyOpenOrders(uid, { onData: rows => setOpenOrders(rows), onError: () => setOpenOrders([]) }); }, [uid]);
   const online = useOnline(), now = useNow();
   const settings = data.settings, passes = passCounts(data.passes);
   const open = (c: Competition) => navigate(competitionPath(role, c.id));
@@ -125,7 +129,7 @@ export default function CompetitionsPage() {
   const simulatorOptions = (simulators as { id?: string; name?: string }[]).filter(s => s.id);
 
   const sheets = <>
-    {sheet === "passes" ? <BuyPassesSheet settings={settings} isOrganization={organization} passes={data.passes} onClose={() => setSheet("")} onObtained={setObtained} /> : null}
+    {sheet === "passes" ? <PassCheckoutScreen settings={settings} passes={data.passes} resume={resume} onClose={() => { setSheet(""); setResume(null); }} onObtained={info => { setSheet(""); setResume(null); setObtained(info); }} /> : null}
     {obtained ? <PassObtainedScreen info={obtained} available={passes.available} onClose={() => setObtained(null)}
       primary={{ label: "Criar desafio", onClick: () => { setObtained(null); navigate(`/${role}/competicoes/novo`); } }} secondary={{ label: "Ver meus passes", onClick: () => { setObtained(null); setView("passe"); } }} /> : null}
     {sheet === "settings" ? <SettingsSheet settings={settings} onClose={() => setSheet("")} /> : null}
@@ -146,7 +150,7 @@ export default function CompetitionsPage() {
       {sectionView === "destaques" ? <DestaquesView events={data.events} now={now} onOpen={open} /> : null}
       {sectionView === "transporte" ? <TransporteView rows={rows} onOpen={open} /> : null}
       {sectionView === "veiculo" ? <VeiculoView rows={rows} uid={uid} onOpen={open} /> : null}
-      {sectionView === "passe" ? <PasseView passes={data.passes} onBuy={() => setSheet("passes")} /> : null}
+      {sectionView === "passe" ? <PasseView passes={data.passes} openOrders={openOrders} onBuy={() => { setResume(null); setSheet("passes"); }} onResume={order => { setResume(order); setSheet("passes"); }} /> : null}
       {sectionView === "pagamento" ? <PagamentoView passes={data.passes} onBuy={() => setSheet("passes")} /> : null}
       {sheets}
     </ArenaShell>;

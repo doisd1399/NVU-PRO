@@ -77,6 +77,7 @@ import { SuspendedMembersModal } from "../../components/admin/SuspendedMembersMo
 import { AppGuidesManagerModal } from "../../components/admin/AppGuidesManagerModal";
 import { SeniorOptionsSheet } from "../../components/admin/SeniorOptionsSheet";
 import { ArenaEventsManagerModal } from "../../components/admin/ArenaEventsManagerModal";
+import { ArenaPaymentsManagerModal } from "../../components/admin/ArenaPaymentsManagerModal";
 import { SeniorOperationsSupport } from "../../components/admin/SeniorOperationsSupport";
 import { WorkModeAvailabilityModal } from "../../components/admin/WorkModeAvailabilityModal";
 import {
@@ -193,6 +194,7 @@ export default function SeniorPanel() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isGuidesManagerOpen, setIsGuidesManagerOpen] = useState(false);
   const [isArenaEventsOpen, setIsArenaEventsOpen] = useState(false);
+  const [isArenaPaymentsOpen, setIsArenaPaymentsOpen] = useState(false);
   const [isSimulatorManagerOpen, setIsSimulatorManagerOpen] = useState(false);
   const [isSimpleCityManagerOpen, setIsSimpleCityManagerOpen] = useState(false);
   const [isWorkModeAvailabilityOpen, setIsWorkModeAvailabilityOpen] = useState(false);
@@ -2408,6 +2410,7 @@ export default function SeniorPanel() {
 
       {isGuidesManagerOpen && <AppGuidesManagerModal onClose={() => setIsGuidesManagerOpen(false)} />}
       {isArenaEventsOpen && <ArenaEventsManagerModal onClose={() => setIsArenaEventsOpen(false)} />}
+      {isArenaPaymentsOpen && <ArenaPaymentsManagerModal onClose={() => setIsArenaPaymentsOpen(false)} />}
 
       <WorkModeAvailabilityModal
         isOpen={isWorkModeAvailabilityOpen}
@@ -2422,6 +2425,7 @@ export default function SeniorPanel() {
             if (id === "news") setIsCreateNewsModalOpen(true);
             else if (id === "guides") setIsGuidesManagerOpen(true);
             else if (id === "arena-events") setIsArenaEventsOpen(true);
+            else if (id === "arena-payments") setIsArenaPaymentsOpen(true);
             else if (id === "simulators") setIsSimulatorManagerOpen(true);
             else if (id === "cities") setIsSimpleCityManagerOpen(true);
             else if (id === "work-mode") setIsWorkModeAvailabilityOpen(true);

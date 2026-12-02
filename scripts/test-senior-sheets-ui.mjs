@@ -36,7 +36,7 @@ export const deleteSeniorProfile = async (...a) => { calls.push({ type: "delete-
 export const seniorCancelOperation = async (company, job, all) => { calls.push({ type: "support-cancel", company: company.id, job: job.id, others: all.length }); if (window.__supportFail) { const e = new Error("A empresa ainda não foi preparada."); e.code = "functions/failed-precondition"; throw e; } };
 export const seniorChangeOperationVehicle = async (companyId, jobId, vehicleId) => { calls.push({ type: "support-vehicle", companyId, jobId, vehicleId }); };
 export const supportFailureMessage = (error, fallback) => error?.code === "functions/failed-precondition" ? error.message : fallback;
-import { normalizeCompetition } from "./src/lib/competitions";
+import { normalizeCompetition, normalizePassOrder, normalizeSettings } from "./src/lib/competitions";
 export const competitionService = {
   newRequestId: () => "req-qa",
   subscribeEvents: h => { setTimeout(() => h.onData((window.__events || []).map(d => normalizeCompetition(d.id, d)), false), 0); return () => {}; },
@@ -44,6 +44,13 @@ export const competitionService = {
   saveEvent: async input => { calls.push({ type: "saveEvent", input }); if (window.__saveFail) { const e = new Error("functions/failed-precondition: O início do evento precisa estar pelo menos 1 hora à frente para abrir as inscrições."); e.code = "functions/failed-precondition"; throw e; } return { success: true, eventId: input.eventId || "ev_new" }; },
   publishEvent: async id => { calls.push({ type: "publishEvent", id }); return { success: true }; },
   cancelEvent: async id => { calls.push({ type: "cancelEvent", id }); return { success: true }; },
+  subscribeSettings: h => { setTimeout(() => h.onData(normalizeSettings(window.__settings || { passPriceCents: 1500, financeMode: "test" }), false), 0); return () => {}; },
+  loadPixReceiver: async () => window.__pixReceiver || null,
+  savePixReceiver: async input => { calls.push({ type: "savePixReceiver", input }); return { success: true, pixReady: !input.clear }; },
+  saveSettings: async input => { calls.push({ type: "saveSettings", input }); return { success: true }; },
+  subscribePixOrdersToConfirm: h => { setTimeout(() => h.onData((window.__orders || []).map(d => normalizePassOrder(d.id, d)), false), 0); return () => {}; },
+  confirmPixOrder: async id => { calls.push({ type: "confirmPixOrder", id }); return { success: true, credited: 1 }; },
+  cancelOrder: async (id, reason) => { calls.push({ type: "cancelOrder", id, reason }); return { success: true }; },
 };
 export const uploadArenaPoster = async (file, uid) => { calls.push({ type: "poster", name: file.name, size: file.size, uid }); return "https://firebasestorage.googleapis.com/v0/b/x/o/arena-posters%2F" + uid + "%2Fp.jpg?alt=media&token=t"; };
 export const useOperationalStore = () => ({ simulators: [{ id: "sim1", name: "GTO" }, { id: "sim2", name: "ETS2" }] });
@@ -58,6 +65,7 @@ import { SeniorOptionsSheet } from "./src/components/admin/SeniorOptionsSheet";
 import { SeniorMemberActions } from "./src/components/admin/SeniorMemberActions";
 import { AppGuidesManagerModal } from "./src/components/admin/AppGuidesManagerModal";
 import { ArenaEventsManagerModal } from "./src/components/admin/ArenaEventsManagerModal";
+import { ArenaPaymentsManagerModal } from "./src/components/admin/ArenaPaymentsManagerModal";
 import Manual from "./src/pages/Manual";
 import { SeniorOperationsSupport } from "./src/components/admin/SeniorOperationsSupport";
 function SeniorSupportStage() {
@@ -80,9 +88,10 @@ function Stage() {
   window.__picked = picked;
   return <div className="nvu-central-shell" style={{ minHeight: "100dvh", padding: 12 }}>
     {view === "manual" && <Manual />}
-    {view === "options" && <SeniorOptionsSheet onClose={() => setView("closed")} onSelect={id => { setPicked(id); window.__selected = id; if (id === "guides") setView("guides"); if (id === "arena-events") setView("arena-events"); }} />}
+    {view === "options" && <SeniorOptionsSheet onClose={() => setView("closed")} onSelect={id => { setPicked(id); window.__selected = id; if (id === "guides") setView("guides"); if (id === "arena-events") setView("arena-events"); if (id === "arena-payments") setView("arena-payments"); }} />}
     {view === "guides" && <AppGuidesManagerModal onClose={() => setView("closed")} />}
     {view === "arena-events" && <ArenaEventsManagerModal onClose={() => setView("closed")} />}
+    {view === "arena-payments" && <ArenaPaymentsManagerModal onClose={() => setView("closed")} />}
     {view === "member" && <SeniorMemberActions member={{ userId: "u1", suspension: window.__qaSuspension }} user={{ firstName: "Marcos", lastName: "Oliveira", email: "marcos@exemplo.com", accountStatus: window.__qaAccountStatus || "active" }} companyId="c1" companyName="Matecom" triggerLabel="Ações" />}
     {view === "support" && <SeniorSupportStage />}
     {view === "closed" && <p data-testid="closed">fechado</p>}
@@ -134,7 +143,7 @@ try {
       await page.getByTestId("senior-options-sheet").waitFor();
       await sheetAtBottom(page);
       assert.equal(await page.locator(".nvu-central-sheet > header h2").textContent(), "Opções");
-      for (const label of ["Gerenciar comunicados", "Gerenciar guias", "Eventos da Arena", "Gerenciar simuladores", "Gerenciar cidades", "Controle de envio de viagens", "Membros suspensos"]) assert(await page.getByText(label, { exact: true }).isVisible(), label);
+      for (const label of ["Gerenciar comunicados", "Gerenciar guias", "Eventos da Arena", "Pagamentos da Arena", "Gerenciar simuladores", "Gerenciar cidades", "Controle de envio de viagens", "Membros suspensos"]) assert(await page.getByText(label, { exact: true }).isVisible(), label);
       assert.equal(await page.locator(".nvu-senior-group").count(), 3);
       assert.equal(await page.locator(".nvu-central-overlay-sheet").count(), 1, "same overlay as Informações da operação");
       await shot(page, `options-${theme}`);
@@ -262,6 +271,44 @@ try {
       await context.close();
     });
   }
+  await check("Pagamentos da Arena: Opções abre o painel; o Sênior cadastra a conta Pix da NVU (chave validada), define preço e cobrança real", async () => {
+    const { context, page } = await open("options"); await page.getByTestId("senior-options-sheet").waitFor(); await page.locator('[data-action="arena-payments"]').click();
+    await page.getByTestId("senior-arena-payments-sheet").waitFor(); assert.equal(await page.getByTestId("senior-options-sheet").count(), 0, "Opções fechou");
+    await sheetAtBottom(page); assert.equal(await page.locator(".nvu-central-sheet > header h2").textContent(), "Pagamentos da Arena");
+    const sheet = page.getByTestId("senior-arena-payments-sheet"); await page.getByText("Nenhum Pix aguardando conferência.").waitFor();
+    for (const part of ["Conta Pix da NVU", "Os pagamentos dos passes caem nesta conta", "Tipo da chave", "Chave Pix", "Nome do titular", "Cidade", "Preço e cobrança", "Real (Pix)", "Pix para conferir"]) assert((await sheet.innerText()).includes(part), part);
+    await sheet.getByRole("radio", { name: "CNPJ" }).click(); await sheet.getByRole("textbox", { name: "Chave Pix" }).fill("12.345"); await sheet.getByLabel("Nome do titular").fill("NVU Tecnologia Ltda");
+    await sheet.getByRole("button", { name: "Salvar conta Pix" }).click(); await page.getByText("O CNPJ da chave Pix precisa ter 14 números.").waitFor();
+    assert.equal((await page.evaluate(() => window.__calls)).filter(c => c.type === "savePixReceiver").length, 0, "chave inválida não vai ao servidor");
+    await sheet.getByRole("textbox", { name: "Chave Pix" }).fill("12.345.678/0001-99"); await sheet.getByLabel("Cidade").fill("São Paulo"); await sheet.getByRole("button", { name: "Salvar conta Pix" }).click(); await page.waitForTimeout(150);
+    const saved = (await page.evaluate(() => window.__calls)).find(c => c.type === "savePixReceiver"); assert.deepEqual(saved.input, { type: "cnpj", key: "12345678000199", holder: "NVU Tecnologia Ltda", city: "São Paulo" });
+    await page.getByText("NVU Tecnologia Ltda").first().waitFor(); assert((await sheet.innerText()).includes("12.345.678/0001-99"), "conta salva aparece formatada");
+    await sheet.getByRole("radio", { name: "Real (Pix)" }).click(); assert((await sheet.getByTestId("arena-pay-state").innerText()).includes("Compras pagas por Pix na conta da NVU"));
+    await sheet.getByLabel("Preço de cada passe (R$)").fill("19,9"); await sheet.getByLabel("Preço de cada passe (R$)").blur(); assert.equal(await sheet.getByLabel("Preço de cada passe (R$)").inputValue(), "19,90");
+    await sheet.getByRole("button", { name: "Salvar preço e cobrança" }).click(); await page.waitForTimeout(150);
+    const settings = (await page.evaluate(() => window.__calls)).find(c => c.type === "saveSettings"); assert.deepEqual([settings.input.passPriceCents, settings.input.financeMode], [1990, "live"]);
+    await shot(page, "arena-payments"); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await context.close();
+  });
+  await check("Pagamentos da Arena: Pix para conferir — quem avisou que pagou vem primeiro; confirmar pede a conferência do valor; 'Não recebi' recusa", async () => {
+    const now = Date.now(), order = (id, extra) => ({ id, ownerId: "u" + id, ownerName: "Motorista " + id, quantity: 1, totalCents: 1500, status: "pending", environment: "live", provider: "pix", createdAtMs: now - 60_000, pix: { code: "000201x", reference: "NVU" + id.toUpperCase().padEnd(8, "0"), holder: "NVU", keyMasked: "x" }, ...extra });
+    const seed = { __pixReceiver: { type: "cnpj", key: "12345678000199", holder: "NVU Tecnologia Ltda", city: "São Paulo" }, __settings: { passPriceCents: 1500, financeMode: "live", pixReady: true },
+      __orders: [order("b", { buyerDeclaredAtMs: now - 30_000, quantity: 2, totalCents: 3000, ownerName: "Ana Souza" }), order("a", { buyerDeclaredAtMs: 0, ownerName: "Caio Lima" })] };
+    for (const theme of ["dark", "light"]) {
+      const { context, page } = await open("arena-payments", { theme, seed }); const sheet = page.getByTestId("senior-arena-payments-sheet"); await page.locator('[data-order="b"]').waitFor();
+      const t = (await sheet.innerText()).replace(/[  ]/g, " ");
+      for (const part of ["NVU Tecnologia Ltda", "12.345.678/0001-99", "Pix para conferir · 2", "Ana Souza · R$ 30,00", "2 passes · NVUB0000000", "Avisou que pagou", "Caio Lima · R$ 15,00", "Ainda não avisou que pagou", "Compras pagas por Pix na conta da NVU"]) assert(t.includes(part), part);
+      assert.equal(await sheet.getByRole("button", { name: "Salvar conta Pix" }).count(), 0, "conta cadastrada aparece resumida");
+      await shot(page, `arena-payments-orders-${theme}`);
+      if (theme === "light") { await context.close(); continue; }
+      const b = page.locator('[data-order="b"]'); await b.getByRole("button", { name: "Confirmar recebimento" }).click();
+      assert.equal((await page.evaluate(() => window.__calls)).filter(c => c.type === "confirmPixOrder").length, 0, "o primeiro toque só pede a conferência");
+      await b.getByRole("button", { name: /Recebi R\$\s30,00/ }).click(); await page.waitForTimeout(150);
+      assert.deepEqual((await page.evaluate(() => window.__calls)).filter(c => c.type === "confirmPixOrder").map(c => c.id), ["b"]);
+      await page.locator('[data-order="a"]').getByRole("button", { name: "Não recebi" }).click(); await page.waitForTimeout(150);
+      assert.deepEqual((await page.evaluate(() => window.__calls)).filter(c => c.type === "cancelOrder").map(c => [c.id, c.reason]), [["a", "pix_not_found"]]);
+      await context.close();
+    }
+  });
   await check("Eventos da Arena: a opção do Painel Sênior abre o gerenciador (Opções fecha antes) e lista rascunhos e eventos publicados com cartaz", async () => {
     const NOW = Date.now(), poster = "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='90' height='120'><rect width='90' height='120' fill='#24cfde'/></svg>");
     const base = (id, status, title, extra = {}) => ({ id, kind: "event", modality: "event", status, title, createdBy: "senior-qa", createdAtMs: NOW, updatedAtMs: NOW, version: 1, terms: { simulatorId: "sim1", tripGoal: 10, startsAtMs: NOW + 5 * 86400000, endsAtMs: NOW + 5 * 86400000 + 3 * 3600000, transport: { cargoType: "", notes: "", trailerRule: "any" }, vehicles: { mode: "any", models: [] } }, members: {}, participantIds: [], invitedIds: [], companyIds: [], companyAuth: {}, proposal: null, passes: {}, startedAtMs: 0, endedAtMs: 0, closedReason: "", result: null, event: { capacity: 5, mode: "fee", title, description: "", prize: null, feeCents: null, sponsorName: "", posterUrl: "" }, ...extra });
@@ -295,13 +342,13 @@ try {
     assert.deepEqual(calls.map(call => call.type), ["poster", "saveEvent"], "o cartaz sobe antes de salvar o rascunho (e nada é publicado)"); assert.equal(calls[0].uid, "senior-qa");
     const start = Date.parse("2031-03-08T19:30:00-03:00");
     assert.equal(save.title, "Maratona NVU"); assert.equal(save.description, "Prova de resistência pela serra."); assert.equal(save.durationMinutes, 180); assert.equal(save.terms.startsAtMs, start, "data + horário de Brasília"); assert.equal(save.terms.endsAtMs, undefined, "o fim é calculado pelo servidor");
-    assert.match(save.posterUrl, /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/x\/o\/arena-posters%2Fsenior-qa%2F/); assert.equal(save.requestId, "req-qa"); assert.equal(save.capacity, 5); assert.equal(save.mode, "fee"); assert.equal(save.simulatorId, "sim1"); assert.deepEqual([save.terms.mode, save.terms.valueCapCents, save.terms.tripGoal], ["trips", null, 10], "padrão: mais viagens, sem teto");
+    assert.match(save.posterUrl, /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/x\/o\/arena-posters%2Fsenior-qa%2F/); assert.equal(save.requestId, "req-qa"); assert.equal(save.capacity, 5); assert.equal(save.mode, "fee"); assert.equal(save.simulatorId, "sim1"); assert.deepEqual([save.terms.mode, save.terms.valueCapCents, save.terms.tripGoal], ["trips", null, 0], "padrão: mais viagens, sem meta e sem teto");
     await page.evaluate(() => { window.__calls.length = 0; });
     await page.locator('[data-action="new-event"]').click(); const again = page.getByTestId("arena-event-form"); await again.waitFor(); await again.getByLabel("Título").fill("Copa Relâmpago"); await again.getByLabel("Data de início").fill("2031-03-10"); await again.getByLabel("Horário (Brasília)").fill("08:00");
     await again.getByLabel("Duração", { exact: true }).selectOption("custom"); await again.getByLabel(/Duração em horas/).fill("36");
-    await again.getByRole("button", { name: /Regras da prova/ }).click(); await again.getByRole("radio", { name: "Faturamento" }).click(); assert((await again.innerText()).includes("Sem meta: vence o maior faturamento"), "faturamento não tem meta de viagens");
-    await again.getByLabel("Valor máximo por viagem").fill("abc"); await page.getByRole("button", { name: "Publicar para todos" }).click(); assert.match(await page.getByRole("alert").first().innerText(), /valor máximo válido/, "teto inválido não envia");
-    await again.getByLabel("Valor máximo por viagem").fill("3.500,00"); await shot(page, "arena-event-form-faturamento"); await page.getByRole("button", { name: "Publicar para todos" }).click(); await page.getByTestId("arena-event-form").waitFor({ state: "detached" });
+    await again.getByRole("button", { name: /Regras da prova/ }).click(); await again.getByRole("radio", { name: "Faturamento" }).click(); assert((await again.innerText()).includes("Sem meta de viagens"), "faturamento não tem meta de viagens"); assert.equal(await again.getByLabel("Valor máximo por viagem").count(), 0, "o teto começa só como botão");
+    await again.getByRole("button", { name: "Limitar valor por viagem" }).click(); await again.getByLabel("Valor máximo por viagem").fill("0,50"); await page.getByRole("button", { name: "Publicar para todos" }).click(); assert.match(await page.getByRole("alert").first().innerText(), /valor máximo válido/, "teto inválido não envia");
+    await again.getByLabel("Valor máximo por viagem").fill("3500"); assert.equal(await again.getByLabel("Valor máximo por viagem").inputValue(), "3.500", "ponto de milhar ao digitar"); await again.getByLabel("Valor máximo por viagem").blur(); assert.equal(await again.getByLabel("Valor máximo por viagem").inputValue(), "3.500,00"); await shot(page, "arena-event-form-faturamento"); await page.getByRole("button", { name: "Publicar para todos" }).click(); await page.getByTestId("arena-event-form").waitFor({ state: "detached" });
     calls = await page.evaluate(() => window.__calls); assert.deepEqual(calls.map(call => call.type), ["saveEvent", "publishEvent"], "sem cartaz não há envio de imagem; publica depois de salvar"); assert.equal(calls[0].input.durationMinutes, 2160); assert.deepEqual([calls[0].input.terms.mode, calls[0].input.terms.valueCapCents], ["revenue", 350_000]); assert.equal("posterUrl" in calls[0].input, false, "sem cartaz novo o pedido não mexe no cartaz");
     assert.equal(calls[1].id, "ev_new"); await context.close();
   });

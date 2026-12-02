@@ -89,7 +89,25 @@ export const SCORING_LABEL: Record<ScoringMode, { name: string; short: string; r
   revenue: { name: "Faturamento", short: "Faturamento", rule: "Vence quem faturar mais no período: soma do valor lido de cada viagem válida." },
 };
 /** "Meta 12", "Corrida até 5" ou "Faturamento": o resumo curto do que decide a disputa. */
-export const goalLabel = (terms: Pick<Terms, "mode" | "tripGoal">): string => terms.mode === "revenue" ? "Faturamento" : terms.mode === "race" ? `Corrida até ${terms.tripGoal}` : `Meta ${terms.tripGoal}`;
+/** Tem número de viagens como meta? Só a corrida (e desafios antigos de "Mais viagens" que guardaram uma meta). */
+export const hasGoal = (terms: Pick<Terms, "mode" | "tripGoal">): boolean => terms.mode !== "revenue" && terms.tripGoal > 0;
+export const goalLabel = (terms: Pick<Terms, "mode" | "tripGoal">): string => terms.mode === "revenue" ? "Faturamento" : terms.mode === "race" ? `Corrida até ${terms.tripGoal}` : terms.tripGoal > 0 ? `Meta ${terms.tripGoal}` : "Mais viagens";
+/** Máscara de valor ao digitar: milhar com ponto e centavos com vírgula ("25000" → "25.000"; "25000,5" → "25.000,5"). */
+export function maskMoneyInput(input: string): string {
+  const raw = String(input || "").replace(/[^\d,]/g, "");
+  const comma = raw.indexOf(",");
+  const intPart = (comma >= 0 ? raw.slice(0, comma) : raw).replace(/^0+(?=\d)/, "").slice(0, 10);
+  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  if (comma < 0) return grouped;
+  return `${grouped || "0"},${raw.slice(comma + 1).replace(/,/g, "").slice(0, 2)}`;
+}
+/** Ao sair do campo: "25.000" vira "25.000,00" e "25.000,5" vira "25.000,50". */
+export function finishMoneyInput(input: string): string {
+  const masked = maskMoneyInput(input);
+  if (!masked) return "";
+  const [whole, cents = ""] = masked.split(",");
+  return `${whole || "0"},${cents.padEnd(2, "0")}`;
+}
 /** Teto de valor digitado ("3.500,00") em centavos; vazio = sem teto; texto inválido devolve erro para o formulário. */
 export function capFromInput(text: string, parse: (input: string) => number | null): { cents: number | null; error: string } {
   if (!text.trim()) return { cents: null, error: "" };
@@ -103,7 +121,7 @@ export function scoreText(entry: Pick<StandingEntry, "valid" | "valueCents">, te
 export function conditionLines(terms: Terms, simulatorLabel: string, currencyOf?: (cents: number) => string): string[] {
   const lines = [`Simulador: ${simulatorLabel || REPOS.notInformed}`, `Como vence: ${SCORING_LABEL[terms.mode].name}`];
   if (terms.mode === "race") lines.push(`Corrida até: ${terms.tripGoal} ${terms.tripGoal === 1 ? "viagem" : "viagens"}`);
-  else if (terms.mode === "trips") lines.push(`Meta: ${terms.tripGoal} ${terms.tripGoal === 1 ? "viagem" : "viagens"}`);
+  else if (terms.mode === "trips" && terms.tripGoal > 0) lines.push(`Meta: ${terms.tripGoal} ${terms.tripGoal === 1 ? "viagem" : "viagens"}`);
   if (terms.valueCapCents) lines.push(`Valor máximo por viagem: ${currencyOf ? currencyOf(terms.valueCapCents) : (terms.valueCapCents / 100).toFixed(2).replace(".", ",")} (acima disso a viagem não conta)`);
   lines.push(terms.transport.trailerRule === "required" ? "Reboque: obrigatório" : terms.transport.trailerRule === "none" ? "Reboque: não permitido" : "Reboque: qualquer");
   lines.push(`Carga: ${orNotInformed(terms.transport.cargoType)}`);
@@ -218,19 +236,33 @@ export const walletTotals = (entries: Pick<WalletEntry, "amountCents" | "state">
   return t;
 }, { pendingCents: 0, availableCents: 0, inPaymentCents: 0, paidCents: 0 });
 export const MIN_PAYOUT_CENTS = 2001;
-export type Settings = { passPriceCents: number | null; financeMode: "test" | "live"; providerConfigured: boolean; sponsorContact: { label: string; kind: "whatsapp" | "email" | "url"; value: string } | null };
-export const financeEnvironment = (s: Pick<Settings, "financeMode" | "providerConfigured">): "test" | "live" => s.financeMode === "live" && s.providerConfigured ? "live" : "test";
+export type Settings = { passPriceCents: number | null; financeMode: "test" | "live"; providerConfigured: boolean; pixReady: boolean; sponsorContact: { label: string; kind: "whatsapp" | "email" | "url"; value: string } | null };
+/** Pagamento real: modo "Real" e um meio de recebimento pronto (provedor ou conta Pix da NVU cadastrada no Painel Sênior). Espelha o servidor. */
+export const financeEnvironment = (s: Pick<Settings, "financeMode" | "providerConfigured"> & { pixReady?: boolean }): "test" | "live" =>
+  s.financeMode === "live" && (s.providerConfigured || s.pixReady === true) ? "live" : "test";
 /** Preço de teste (simulado): usado SÓ em ambiente de testes enquanto a organização não define o preço. Espelha o servidor. */
 export const SANDBOX_PASS_PRICE_CENTS = 1000;
-export const effectivePassPrice = (s: Pick<Settings, "passPriceCents" | "financeMode" | "providerConfigured"> | null): { cents: number | null; simulated: boolean } => {
+export const effectivePassPrice = (s: (Pick<Settings, "passPriceCents" | "financeMode" | "providerConfigured"> & { pixReady?: boolean }) | null): { cents: number | null; simulated: boolean } => {
   const settings = s ?? { passPriceCents: null, financeMode: "test" as const, providerConfigured: false };
   if (settings.passPriceCents != null) return { cents: settings.passPriceCents, simulated: financeEnvironment(settings) === "test" };
   return financeEnvironment(settings) === "test" ? { cents: SANDBOX_PASS_PRICE_CENTS, simulated: true } : { cents: null, simulated: false };
 };
 export function normalizeSettings(data: Record<string, any> | undefined): Settings {
   const c = data?.sponsorContact;
-  return { passPriceCents: typeof data?.passPriceCents === "number" ? data.passPriceCents : null, financeMode: data?.financeMode === "live" ? "live" : "test", providerConfigured: data?.providerConfigured === true,
+  return { passPriceCents: typeof data?.passPriceCents === "number" ? data.passPriceCents : null, financeMode: data?.financeMode === "live" ? "live" : "test", providerConfigured: data?.providerConfigured === true, pixReady: data?.pixReady === true,
     sponsorContact: c && typeof c.value === "string" && c.value ? { label: str(c.label) || "Contato oficial NVU", kind: c.kind, value: c.value } : null };
+}
+/** Pedido de passe. Pix real: o código copia e cola vem pronto do servidor (chave da NVU, valor exato e código do pedido). */
+export type PassOrder = {
+  id: string; ownerId: string; ownerName: string; quantity: number; unitCents: number; totalCents: number; status: "pending" | "paid" | "canceled";
+  environment: "test" | "live"; provider: "pix" | "provider" | "sandbox"; pix: { code: string; reference: string; holder: string; keyMasked: string } | null;
+  buyerDeclaredAtMs: number; createdAtMs: number; paidAtMs: number;
+};
+export function normalizePassOrder(id: string, data: Record<string, any> | undefined): PassOrder {
+  const d = data || {}, pix = d.pix && typeof d.pix.code === "string" && d.pix.code ? { code: d.pix.code, reference: str(d.pix.reference), holder: str(d.pix.holder), keyMasked: str(d.pix.keyMasked) } : null;
+  return { id, ownerId: str(d.ownerId), ownerName: str(d.ownerName), quantity: Number(d.quantity) || 1, unitCents: Number(d.unitCents) || 0, totalCents: Number(d.totalCents) || 0,
+    status: d.status === "paid" || d.status === "canceled" ? d.status : "pending", environment: d.environment === "live" ? "live" : "test",
+    provider: d.provider === "pix" || d.provider === "provider" ? d.provider : "sandbox", pix, buyerDeclaredAtMs: Number(d.buyerDeclaredAtMs) || 0, createdAtMs: Number(d.createdAtMs) || 0, paidAtMs: Number(d.paidAtMs) || 0 };
 }
 /** Link para o contato OFICIAL configurado pela organização (nunca um contato inventado). Sem configuração, null. */
 export function sponsorLink(contact: Settings["sponsorContact"]): string | null {

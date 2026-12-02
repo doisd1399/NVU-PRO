@@ -649,7 +649,8 @@ service cloud.firestore {
       allow write: if false;
     }
     match /competition_settings/{settingsId} {
-      allow get: if isAuthenticated();
+      // A conta Pix da NVU (chave e titular) só é lida pela organização; quem compra recebe o código Pix pronto no próprio pedido.
+      allow get: if isAuthenticated() && (settingsId != "pix_receiver" || isSenior());
       allow list: if false;
       allow write: if false;
     }

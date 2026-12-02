@@ -21,6 +21,8 @@ export const COMPETITION_PAYOUTS = "competition_payouts";
 export const COMPETITION_SETTINGS = "competition_settings";
 export const COMPETITION_INVITE_QUOTA = "competition_invite_quota";
 export const SETTINGS_DOC = "global";
+/** Conta Pix em que a NVU recebe os passes (Painel Sênior › Opções › Pagamentos da Arena). Lida só pela organização e pelo servidor. */
+export const PIX_RECEIVER_DOC = "pix_receiver";
 
 export type Modality = "duel" | "pairs" | "companies" | "event";
 export type Kind = "challenge" | "event";
@@ -232,7 +234,7 @@ export function releasePass(pass: PassLike, competitionId: string): PassMove {
 /** Passes creditados por um pedido: ids fixos (pedido + posição), então confirmar duas vezes o mesmo pagamento não cria passes novos. */
 export const passIdsForOrder = (orderId: string, quantity: number): string[] => Array.from({ length: quantity }, (_, i) => `${orderId}_${i + 1}`);
 
-export type Settings = { passPriceCents: number | null; financeMode: "test" | "live"; providerConfigured: boolean; sponsorContact: { label: string; kind: "whatsapp" | "email" | "url"; value: string } | null };
+export type Settings = { passPriceCents: number | null; financeMode: "test" | "live"; providerConfigured: boolean; pixReady: boolean; sponsorContact: { label: string; kind: "whatsapp" | "email" | "url"; value: string } | null };
 export function normalizeSettings(input: unknown): Settings {
   const raw = input && typeof input === "object" && !Array.isArray(input) ? input as Record<string, any> : {};
   const price = raw.passPriceCents === null || raw.passPriceCents === undefined || raw.passPriceCents === "" ? null : Number(raw.passPriceCents);
@@ -249,14 +251,31 @@ export function normalizeSettings(input: unknown): Settings {
     sponsorContact = { label: text(c.label, 60) || "Contato oficial NVU", kind: kind as "whatsapp" | "email" | "url", value };
   }
   const financeMode = raw.financeMode === "live" ? "live" : "test";
-  return { passPriceCents: price, financeMode, providerConfigured: raw.providerConfigured === true, sponsorContact };
+  return { passPriceCents: price, financeMode, providerConfigured: raw.providerConfigured === true, pixReady: raw.pixReady === true, sponsorContact };
 }
-/** Pagamento real só com modo "live" E provedor configurado; caso contrário tudo é ambiente de testes. */
-export const financeEnvironment = (s: Pick<Settings, "financeMode" | "providerConfigured">): "test" | "live" => s.financeMode === "live" && s.providerConfigured ? "live" : "test";
+/**
+ * Pagamento real só com modo "live" E um meio de recebimento pronto: o provedor configurado no servidor OU a conta Pix da NVU cadastrada
+ * no Painel Sênior. Caso contrário tudo é ambiente de testes.
+ */
+export const financeEnvironment = (s: Pick<Settings, "financeMode" | "providerConfigured"> & { pixReady?: boolean }): "test" | "live" =>
+  s.financeMode === "live" && (s.providerConfigured || s.pixReady === true) ? "live" : "test";
 /** Preço de teste (simulado) usado SÓ em ambiente de testes quando a organização ainda não definiu o preço: nenhum dinheiro real é cobrado. */
 export const SANDBOX_PASS_PRICE_CENTS = 1000;
 /** Preço efetivo do passe: o configurado pela organização; sem ele, só o ambiente de TESTES usa o preço simulado (pagamento real nunca assume valor). */
-export const effectivePassPrice = (s: Pick<Settings, "passPriceCents" | "financeMode" | "providerConfigured">): number | null => s.passPriceCents ?? (financeEnvironment(s) === "test" ? SANDBOX_PASS_PRICE_CENTS : null);
+export const effectivePassPrice = (s: Pick<Settings, "passPriceCents" | "financeMode" | "providerConfigured"> & { pixReady?: boolean }): number | null => s.passPriceCents ?? (financeEnvironment(s) === "test" ? SANDBOX_PASS_PRICE_CENTS : null);
+
+export type PixReceiver = { type: "cpf" | "cnpj" | "phone" | "email" | "random"; key: string; holder: string; city: string };
+/** Conta Pix da NVU: chave validada pelo formato, nome do titular (aparece no app do banco de quem paga) e cidade. */
+export function normalizePixReceiver(input: unknown, normalizeKey: (type: unknown, key: unknown) => { type: PixReceiver["type"]; key: string }): PixReceiver {
+  const raw = input && typeof input === "object" && !Array.isArray(input) ? input as Record<string, any> : {};
+  let pix: { type: PixReceiver["type"]; key: string };
+  try { pix = normalizeKey(raw.type, raw.key); } catch (error) { return fail("invalid-argument", (error as Error).message); }
+  const holder = text(raw.holder, 60), city = text(raw.city, 40) || "BRASIL";
+  if (holder.length < 3) fail("invalid-argument", "Informe o nome do titular da conta.");
+  return { ...pix, holder, city };
+}
+/** Código curto do pedido: vai no Pix (identificador) e aparece para o Sênior conferir no extrato. */
+export const orderReference = (orderId: string): string => `NVU${digest([orderId]).slice(0, 8).toUpperCase()}`;
 
 // ───────────────────────── Viagens: o que conta ─────────────────────────
 /** Registro de uma viagem que contou: o que a tela de acompanhamento mostra (o valor em dinheiro NÃO entra). */

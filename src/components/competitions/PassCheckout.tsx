@@ -1,0 +1,158 @@
+import React, { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ArrowLeft, CalendarCheck2, Check, Clock3, Copy, Minus, Plus, RotateCcw, Swords } from "lucide-react";
+import { registerOptionModal } from "../../lib/optionModalStack";
+import { competitionErrorMessage, effectivePassPrice, financeEnvironment, formatMoneyCents, type Pass, type PassOrder, type Settings } from "../../lib/competitions";
+import { competitionService } from "../../services/competitionService";
+import { PixQr, copyText } from "../rewards/PaymentParts";
+import { Ticket, type PassObtainedInfo } from "./PassObtained";
+
+const MAX = 10;
+type Step = "choose" | "pix" | "waiting";
+type Live = { orderId: string; totalCents: number; quantity: number; pix: PassOrder["pix"]; environment: "test" | "live" };
+
+/**
+ * Obter passe: escolher a quantidade, pagar por Pix na conta da NVU e receber o passe.
+ * Pix real: o código vem pronto do servidor (chave cadastrada no Painel Sênior, valor exato e código do pedido) e o passe só é creditado
+ * quando a NVU confere o recebimento; esta tela acompanha o pedido em tempo real. Ambiente de testes: nenhum código real, pagamento simulado.
+ */
+export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtained }: {
+  settings: Settings | null; passes: Pass[]; resume?: PassOrder | null; onClose: () => void; onObtained: (info: PassObtainedInfo) => void;
+}) {
+  const titleId = useId(), root = useRef<HTMLDivElement>(null), closeRef = useRef(onClose); closeRef.current = onClose;
+  const obtainedRef = useRef(onObtained); obtainedRef.current = onObtained;
+  const { cents: price } = effectivePassPrice(settings), environment = settings ? financeEnvironment(settings) : "test";
+  const [quantity, setQuantity] = useState(1), [busy, setBusy] = useState(false), [error, setError] = useState(""), [copied, setCopied] = useState("");
+  const [requestId] = useState(() => competitionService.newRequestId());
+  const [order, setOrder] = useState<Live | null>(() => resume ? { orderId: resume.id, totalCents: resume.totalCents, quantity: resume.quantity, pix: resume.pix, environment: resume.environment } : null);
+  const [step, setStep] = useState<Step>(() => resume ? (resume.buyerDeclaredAtMs > 0 ? "waiting" : "pix") : "choose");
+  const available = passes.filter(p => p.state === "available").length;
+  const test = (order?.environment || environment) === "test";
+
+  useEffect(() => {
+    const modal = registerOptionModal(() => closeRef.current());
+    const timer = window.setTimeout(() => root.current?.focus(), 0);
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && modal.isTop()) { event.preventDefault(); event.stopImmediatePropagation(); closeRef.current(); } };
+    document.addEventListener("keydown", onKey, true);
+    return () => { window.clearTimeout(timer); document.removeEventListener("keydown", onKey, true); modal.dispose(); };
+  }, []);
+  useEffect(() => { if (!copied) return; const timer = window.setTimeout(() => setCopied(""), 2200); return () => window.clearTimeout(timer); }, [copied]);
+
+  // Pix real: acompanha o pedido até a NVU confirmar (ou recusar).
+  useEffect(() => {
+    if (!order || order.environment !== "live") return;
+    return competitionService.subscribeOrder(order.orderId, {
+      onData: current => {
+        if (!current) return;
+        if (current.status === "paid") obtainedRef.current({ count: current.quantity, environment: "live" });
+        else if (current.status === "canceled") { setError("Este pedido foi cancelado. Se você já pagou, fale com o suporte com o comprovante."); setStep("pix"); }
+        else if (current.buyerDeclaredAtMs > 0) setStep("waiting");
+      },
+      onError: () => undefined,
+    });
+  }, [order?.orderId, order?.environment]);
+
+  const pay = async () => {
+    if (price == null) return;
+    setBusy(true); setError("");
+    try {
+      const result = await competitionService.buyPasses(quantity, requestId);
+      const live = result.environment === "live";
+      if (live && !result.pix?.code) throw new Error("Não foi possível gerar o Pix. Tente de novo.");
+      setOrder({ orderId: result.orderId, totalCents: Number(result.totalCents) || price * quantity, quantity, pix: live ? result.pix || null : null, environment: live ? "live" : "test" });
+      setStep("pix");
+    } catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
+  };
+  const simulate = async () => {
+    if (!order) return; setBusy(true); setError("");
+    try { const done = await competitionService.confirmSandboxOrder(order.orderId); obtainedRef.current({ count: Math.max(1, Number(done.credited) || order.quantity), environment: "test" }); }
+    catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
+  };
+  const declare = async () => {
+    if (!order) return; setBusy(true); setError("");
+    try { await competitionService.declareOrderPaid(order.orderId); setStep("waiting"); }
+    catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
+  };
+  const cancel = async () => {
+    if (!order) return; setBusy(true); setError("");
+    try { await competitionService.cancelOrder(order.orderId); closeRef.current(); }
+    catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
+  };
+  const copy = async (what: string, value: string) => setCopied(await copyText(value) ? what : "falhou");
+  const back = () => { if (step === "pix" && test && order) { setStep("choose"); setOrder(null); setError(""); } else closeRef.current(); };
+
+  const total = order ? order.totalCents : (price ?? 0) * quantity, count = order ? order.quantity : quantity;
+  return createPortal(<div className="arena arena-buy" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} ref={root} data-testid="pass-checkout" data-step={step}>
+    <header className="buy-bar">
+      <button type="button" className="buy-back" aria-label="Voltar" onClick={back}><ArrowLeft size={20} /></button>
+      <h1 id={titleId}>{step === "choose" ? "Obter passe" : step === "pix" ? "Pagar com Pix" : "Pagamento enviado"}</h1>
+      {test ? <span className="buy-env">Teste</span> : null}
+    </header>
+
+    {step === "choose" ? <div className="buy-body">
+      <section className="buy-hero">
+        <div className="buy-ticket"><Ticket count={quantity} test={test} size="sm" /></div>
+        <div className="buy-hero-t">
+          <small>Passe de organização</small>
+          <strong data-testid="buy-price">{price == null ? "—" : formatMoneyCents(price)}</strong>
+          <span>por desafio que você organiza</span>
+        </div>
+      </section>
+      <ul className="buy-points">
+        <li><Swords size={17} aria-hidden="true" /><span>1 passe organiza 1 desafio. Convidados não pagam.</span></li>
+        <li><CalendarCheck2 size={17} aria-hidden="true" /><span>Só é usado quando o desafio começa.</span></li>
+        <li><RotateCcw size={17} aria-hidden="true" /><span>Volta para você se o desafio não acontecer.</span></li>
+      </ul>
+      {price == null ? <p className="buy-msg" data-tone="warn">A compra abre assim que a NVU definir o preço.</p> : <div className="buy-qty">
+        <div><b>Quantidade</b><small>Você tem {available} {available === 1 ? "passe" : "passes"}</small></div>
+        <div className="buy-step" role="group" aria-label="Quantidade de passes">
+          <button type="button" aria-label="Menos um passe" disabled={quantity <= 1 || busy} onClick={() => setQuantity(q => Math.max(1, q - 1))}><Minus size={18} /></button>
+          <output aria-live="polite" data-testid="buy-qty">{quantity}</output>
+          <button type="button" aria-label="Mais um passe" disabled={quantity >= MAX || busy} onClick={() => setQuantity(q => Math.min(MAX, q + 1))}><Plus size={18} /></button>
+        </div>
+      </div>}
+      {error ? <p className="buy-msg" data-tone="bad" role="alert">{error}</p> : null}
+    </div> : null}
+
+    {step === "pix" && order ? <div className="buy-body">
+      <section className="buy-amount"><small>Valor do Pix</small><strong data-testid="buy-total">{formatMoneyCents(order.totalCents)}</strong><span>{count === 1 ? "1 passe" : `${count} passes`}</span></section>
+      {order.environment === "live" && order.pix ? <>
+        <div className="buy-qr"><PixQr code={order.pix.code} /></div>
+        <button type="button" className="buy-cta" data-v="soft" onClick={() => void copy("codigo", order.pix!.code)}>{copied === "codigo" ? <Check size={18} /> : <Copy size={18} />}{copied === "codigo" ? "Código copiado" : "Copiar código Pix"}</button>
+        <dl className="buy-facts">
+          <div><dt>Recebedor</dt><dd>{order.pix.holder || "NVU"}</dd></div>
+          {order.pix.keyMasked ? <div><dt>Chave</dt><dd>{order.pix.keyMasked}</dd></div> : null}
+          <div><dt>Pedido</dt><dd data-testid="buy-ref">{order.pix.reference}</dd></div>
+        </dl>
+        <p className="buy-hint">Pague no app do banco e toque em <b>Já paguei</b>. A NVU confere e libera seu passe.</p>
+      </> : <>
+        <div className="buy-qr" data-test="1"><span>PIX DE TESTE</span><small>Nenhum valor real</small></div>
+        <p className="buy-hint">Ambiente de testes: nenhum pagamento é feito. Toque em <b>Simular pagamento</b>.</p>
+      </>}
+      {copied === "falhou" ? <p className="buy-msg" data-tone="bad" role="alert">Não foi possível copiar. Use o QR Code.</p> : null}
+      {error ? <p className="buy-msg" data-tone="bad" role="alert">{error}</p> : null}
+    </div> : null}
+
+    {step === "waiting" && order ? <div className="buy-body buy-wait">
+      <span className="buy-wait-ico" aria-hidden="true"><Clock3 size={30} strokeWidth={1.6} /></span>
+      <h2>Estamos conferindo seu Pix</h2>
+      <p>Seu passe chega assim que a NVU confirmar o pagamento. Você recebe um aviso.</p>
+      <dl className="buy-facts">
+        <div><dt>Valor</dt><dd>{formatMoneyCents(order.totalCents)}</dd></div>
+        {order.pix ? <div><dt>Pedido</dt><dd>{order.pix.reference}</dd></div> : null}
+      </dl>
+      {error ? <p className="buy-msg" data-tone="bad" role="alert">{error}</p> : null}
+    </div> : null}
+
+    <footer className="buy-foot">
+      {step === "choose" ? <>
+        <div className="buy-total"><small>Total</small><b data-testid="buy-sum">{formatMoneyCents(total)}</b></div>
+        <button type="button" className="buy-cta" data-v="primary" disabled={busy || price == null} onClick={() => void pay()}>{busy ? "Gerando Pix…" : "Pagar com Pix"}</button>
+      </> : step === "pix" && order ? order.environment === "live" ? <>
+        <button type="button" className="buy-cta" data-v="primary" data-wide="1" disabled={busy} onClick={() => void declare()}>{busy ? "Enviando…" : "Já paguei"}</button>
+        <button type="button" className="buy-link" disabled={busy} onClick={() => void cancel()}>Cancelar pedido</button>
+      </> : <button type="button" className="buy-cta" data-v="primary" data-wide="1" disabled={busy} onClick={() => void simulate()}>{busy ? "Confirmando…" : "Simular pagamento"}</button>
+        : <button type="button" className="buy-cta" data-v="primary" data-wide="1" onClick={() => closeRef.current()}>Voltar para a Arena</button>}
+    </footer>
+  </div>, document.body);
+}

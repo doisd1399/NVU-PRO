@@ -7,21 +7,33 @@
  * Pagamento real depende do modelo aprovado e de um provedor configurado. Sem isso TUDO roda em ambiente de TESTES, identificado em cada
  * documento (`environment: "test"`). O sistema atual de pagamentos da NVU (Pix entre empresas com comprovante) NÃO confirma pagamento de
  * forma automática e confiável; por isso o crédito de passes só acontece pela confirmação do provedor (aqui, o simulado de testes).
+ *
+ * Pix direto para a NVU: com a conta Pix cadastrada no Painel Sênior e o modo "Real", o pedido sai com o Pix copia e cola do valor exato
+ * (gerado aqui, na chave da NVU) e o passe é creditado SÓ quando a organização confere o recebimento no extrato e confirma. Avisar
+ * "já paguei" não credita nada.
  */
 import {
   COMPETITION_PASSES, COMPETITION_PASS_ORDERS, COMPETITION_PAYOUTS, COMPETITION_REFUNDS, COMPETITION_WALLET, LIMITS, assertPayoutAmount, effectivePassPrice, financeEnvironment,
-  passIdsForOrder, payoutId, walletTotals, weekKeyBRT, digest, type WalletEntry,
+  passIdsForOrder, payoutId, walletTotals, weekKeyBRT, digest, type WalletEntry, COMPETITION_SETTINGS, PIX_RECEIVER_DOC, SETTINGS_DOC, normalizePixReceiver, orderReference,
 } from "./competitionPolicy";
+import { buildPixBrCode } from "./pixBrCode";
+import { normalizePixKey } from "./partnershipPolicy";
 import { readSettings } from "./competitionEvents";
 import { hasSeniorClaim } from "./authorization";
-import { requireOrganization, uidOf, type Context, type Data, type DB, type Env } from "./competitionShared";
+import { notify, requireOrganization, uidOf, type Context, type Data, type DB, type Env } from "./competitionShared";
 import { fail, id, text } from "./operationalCommandPolicy";
 import { REWARD_PAYEES, maskPixKey } from "./rewardPolicy";
 
 const obj = (value: unknown): Data => value && typeof value === "object" && !Array.isArray(value) ? value as Data : {};
 
 // ───────────────────────── Passes ─────────────────────────
-/** Pedido de passes. O preço vem da configuração da organização (sem preço configurado não há compra) e fica gravado no pedido. */
+const pixReceiverRef = (db: DB) => db.collection(COMPETITION_SETTINGS).doc(PIX_RECEIVER_DOC);
+const cleanName = (value: unknown): string => text(value).replace(/\s+/g, " ").trim().slice(0, 80);
+
+/**
+ * Pedido de passes. O preço vem da configuração da organização (sem preço configurado não há compra) e fica gravado no pedido. Em
+ * pagamento real por Pix, o pedido já leva o código copia e cola (chave da NVU, valor exato e o código do pedido).
+ */
 export async function createPassOrder(db: DB, context: Context, input: unknown, env: Env) {
   const uid = uidOf(context), raw = obj(input), requestId = id(raw.requestId, "Pedido");
   const quantity = Number(raw.quantity);
@@ -30,12 +42,82 @@ export async function createPassOrder(db: DB, context: Context, input: unknown, 
   const price = effectivePassPrice(settings);
   if (price == null) fail("failed-precondition", "A organização ainda não configurou o preço do passe. A compra não está disponível.");
   const orderId = `po_${digest([uid, requestId]).slice(0, 40)}`, environment = financeEnvironment(settings);
+  const viaPix = environment === "live" && !settings.providerConfigured;
+  const [receiverSnap, buyer] = await Promise.all([viaPix ? pixReceiverRef(db).get() : Promise.resolve(null), db.collection("users").doc(uid).get()]);
+  let pix: Data | null = null;
+  if (viaPix) {
+    const receiver = receiverSnap?.exists ? receiverSnap.data() || {} : null;
+    if (!receiver || !text(receiver.key)) fail("failed-precondition", "A conta Pix da NVU ainda não foi cadastrada. Tente mais tarde.");
+    const reference = orderReference(orderId), totalCents = price! * quantity;
+    pix = { code: buildPixBrCode({ key: text(receiver!.key), amountCents: totalCents, name: text(receiver!.holder) || "NVU", city: text(receiver!.city) || "BRASIL", txid: reference }),
+      reference, holder: text(receiver!.holder), keyType: text(receiver!.type), keyMasked: maskPixKey(text(receiver!.type), text(receiver!.key)) };
+  }
   return db.runTransaction(async tx => {
     const ref = db.collection(COMPETITION_PASS_ORDERS).doc(orderId), snap = await tx.get(ref);
-    if (snap.exists) { if (snap.get("ownerId") !== uid) fail("permission-denied", "Pedido inválido."); return { success: true, orderId, replayed: true, environment: snap.get("environment"), status: snap.get("status") }; }
-    tx.create(ref, { ownerId: uid, quantity, unitCents: price, totalCents: price! * quantity, status: "pending", environment, provider: environment === "live" ? "provider" : "sandbox", createdAtMs: env.now, updatedAtMs: env.now });
-    return { success: true, orderId, replayed: false, environment, status: "pending" };
+    if (snap.exists) { if (snap.get("ownerId") !== uid) fail("permission-denied", "Pedido inválido."); return { success: true, orderId, replayed: true, environment: snap.get("environment"), status: snap.get("status"), pix: snap.get("pix") || null, totalCents: Number(snap.get("totalCents")) }; }
+    tx.create(ref, { ownerId: uid, ownerName: cleanName(buyer.get("name") || buyer.get("displayName")), quantity, unitCents: price, totalCents: price! * quantity, status: "pending", environment,
+      provider: environment === "live" ? (viaPix ? "pix" : "provider") : "sandbox", pix, buyerDeclaredAtMs: 0, createdAtMs: env.now, updatedAtMs: env.now });
+    return { success: true, orderId, replayed: false, environment, status: "pending", pix, totalCents: price! * quantity };
   });
+}
+
+/** Quem comprou avisa que pagou o Pix: só coloca o pedido no topo da conferência da organização. NÃO credita passe. */
+export async function declarePassOrderPaid(db: DB, context: Context, input: unknown, env: Env) {
+  const uid = uidOf(context), orderId = id(obj(input).orderId, "Pedido");
+  return db.runTransaction(async tx => {
+    const ref = db.collection(COMPETITION_PASS_ORDERS).doc(orderId), snap = await tx.get(ref);
+    if (!snap.exists || snap.get("ownerId") !== uid) fail("not-found", "O pedido não foi encontrado.");
+    if (snap.get("provider") !== "pix") fail("failed-precondition", "Este pedido não é de Pix.");
+    if (snap.get("status") !== "pending") return { success: true, replayed: true, status: snap.get("status") };
+    if (Number(snap.get("buyerDeclaredAtMs")) > 0) return { success: true, replayed: true, status: "pending" };
+    tx.update(ref, { buyerDeclaredAtMs: env.now, updatedAtMs: env.now });
+    return { success: true, replayed: false, status: "pending" };
+  });
+}
+
+/** A organização conferiu o Pix no extrato da conta da NVU (valor e código do pedido) e confirma: os passes são creditados. */
+export async function confirmPixPassOrder(db: DB, context: Context, input: unknown, env: Env) {
+  const uid = requireOrganization(context), orderId = id(obj(input).orderId, "Pedido");
+  const order = (await db.collection(COMPETITION_PASS_ORDERS).doc(orderId).get()).data();
+  if (!order) fail("not-found", "O pedido não foi encontrado.");
+  if (order!.provider !== "pix" || order!.environment !== "live") fail("failed-precondition", "Só pedidos pagos por Pix são confirmados aqui.");
+  const result = await creditPassOrder(db, env, orderId, { amountCents: Number(order!.totalCents), reference: `pix-conferido:${text(order!.pix?.reference)}`, by: uid });
+  if (!result.replayed) await notify(db, env, [text(order!.ownerId)], { type: "COMPETITION_PASS_CREDITED", competitionId: "", refKey: orderId,
+    title: result.credited === 1 ? "Seu passe chegou" : "Seus passes chegaram", message: "Pix confirmado pela NVU. Já dá para organizar seu desafio na Arena." });
+  return { success: true, credited: result.credited, replayed: result.replayed, environment: "live" };
+}
+
+/** Cancela um pedido ainda não pago: quem comprou (antes de avisar que pagou) ou a organização (Pix não encontrado no extrato). */
+export async function cancelPassOrder(db: DB, context: Context, input: unknown, env: Env) {
+  const uid = uidOf(context), raw = obj(input), orderId = id(raw.orderId, "Pedido"), organization = hasSeniorClaim(context);
+  const result = await db.runTransaction(async tx => {
+    const ref = db.collection(COMPETITION_PASS_ORDERS).doc(orderId), snap = await tx.get(ref);
+    if (!snap.exists || (snap.get("ownerId") !== uid && !organization)) fail("not-found", "O pedido não foi encontrado.");
+    if (snap.get("status") === "canceled") return { replayed: true, ownerId: text(snap.get("ownerId")) };
+    if (snap.get("status") !== "pending") fail("failed-precondition", "Este pedido já foi pago e não pode ser cancelado.");
+    const byOwner = snap.get("ownerId") === uid && !organization;
+    if (byOwner && Number(snap.get("buyerDeclaredAtMs")) > 0) fail("failed-precondition", "Você avisou que pagou: a NVU está conferindo o Pix.");
+    tx.update(ref, { status: "canceled", canceledBy: uid, cancelReason: byOwner ? "buyer" : text(raw.reason).slice(0, 200) || "pix_not_found", canceledAtMs: env.now, updatedAtMs: env.now });
+    return { replayed: false, ownerId: text(snap.get("ownerId")), byOwner };
+  });
+  if (!result.replayed && !result.byOwner && result.ownerId !== uid) await notify(db, env, [result.ownerId], { type: "COMPETITION_PASS_ORDER_CANCELED", competitionId: "", refKey: orderId,
+    title: "Pix não encontrado", message: "A NVU não encontrou o Pix deste pedido. Se você pagou, fale com o suporte com o comprovante." });
+  return { success: true, replayed: result.replayed, status: "canceled" };
+}
+
+/** Conta Pix da NVU para receber os passes. Vazia (sem chave) desliga o Pix real: os pedidos voltam a ser só de teste. */
+export async function savePixReceiver(db: DB, context: Context, input: unknown, env: Env) {
+  const uid = requireOrganization(context), raw = obj(input);
+  const settingsRef = db.collection(COMPETITION_SETTINGS).doc(SETTINGS_DOC);
+  if (raw.clear === true) {
+    await pixReceiverRef(db).delete();
+    await settingsRef.set({ pixReady: false, updatedAtMs: env.now, updatedBy: uid }, { merge: true });
+    return { success: true, pixReady: false };
+  }
+  const receiver = normalizePixReceiver(raw, normalizePixKey);
+  await pixReceiverRef(db).set({ ...receiver, updatedAtMs: env.now, updatedBy: uid }, { merge: false });
+  await settingsRef.set({ pixReady: true, updatedAtMs: env.now, updatedBy: uid }, { merge: true });
+  return { success: true, pixReady: true, keyMasked: maskPixKey(receiver.type, receiver.key) };
 }
 
 /**

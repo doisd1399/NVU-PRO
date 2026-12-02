@@ -29,7 +29,9 @@ export const readSettings = async (db: DB): Promise<Settings> => normalizeSettin
 /** Preço do passe, contato oficial de patrocínio e modo financeiro: tudo configurável pela organização, sem valores inventados. */
 export async function saveCompetitionSettings(db: DB, context: Context, input: unknown, env: Env) {
   const uid = requireOrganization(context);
-  const settings = normalizeSettings(input);
+  // O meio de recebimento (provedor / conta Pix) não vem do app: continua o que o servidor já registrou.
+  const current = await readSettings(db);
+  const settings = { ...normalizeSettings(input), providerConfigured: current.providerConfigured, pixReady: current.pixReady };
   await db.collection(COMPETITION_SETTINGS).doc(SETTINGS_DOC).set({ ...settings, updatedAtMs: env.now, updatedBy: uid }, { merge: false });
   return { success: true, settings };
 }

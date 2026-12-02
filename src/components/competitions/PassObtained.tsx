@@ -10,8 +10,8 @@ export type PassObtainedInfo = { count: number; environment: "test" | "live" };
  * acabamento grafite/petróleo, borda em folha turquesa, entalhes laterais na perfuração, brilho que cruza uma vez e sombra de contato.
  * Os dados mostrados são os reais da compra confirmada; nada aqui cobra, credita ou altera valores.
  */
-function Ticket({ count, test }: { count: number; test: boolean }) {
-  return <div className="pass-ticket" data-testid="pass-ticket" aria-hidden="true">
+export function Ticket({ count, test, size }: { count: number; test: boolean; size?: "sm" }) {
+  return <div className="pass-ticket" data-size={size} data-testid={size ? undefined : "pass-ticket"} aria-hidden="true">
     <span className="pass-slab" data-d="3" /><span className="pass-slab" data-d="2" /><span className="pass-slab" data-d="1" />
     <div className="pass-face">
       <span className="pass-gloss" /><span className="pass-shine" />

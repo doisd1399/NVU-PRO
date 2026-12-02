@@ -10,7 +10,8 @@ import {
 } from "../functions/src/competitionsCore.ts";
 import { applyTripWrite, closeCompetition, contestResult, homologate, moveToReview, progressOf, resolveContest, syncProgress, CONFERENCE_GRACE_MS } from "../functions/src/competitionProgress.ts";
 import { cancelOfficialEvent, joinEvent, leaveEvent, publishOfficialEvent, saveCompetitionSettings, saveOfficialEvent } from "../functions/src/competitionEvents.ts";
-import { confirmSandboxPassOrder, createPassOrder, creditPassOrder, requestPassRefund, requestPayout, settlePayout } from "../functions/src/competitionFinance.ts";
+import { cancelPassOrder, confirmPixPassOrder, confirmSandboxPassOrder, createPassOrder, creditPassOrder, declarePassOrderPaid, requestPassRefund, requestPayout, savePixReceiver, settlePayout } from "../functions/src/competitionFinance.ts";
+import { crc16 } from "../functions/src/pixBrCode.ts";
 import { LIMITS, eventTimeMs, standingOf, type Terms } from "../functions/src/competitionPolicy.ts";
 import type { Env, Ports } from "../functions/src/competitionShared.ts";
 
@@ -555,6 +556,49 @@ await test("compra: preço de teste enquanto a organização não define; crédi
   assert.equal((await confirmSandboxPassOrder(w.db as never, ctx("org", true), { orderId: order.orderId }, envAt(NOW + 2))).replayed, true);
   assert.equal(w.db.collection("competition_passes").where("ownerId", "==", "u3").run().size, 2, "dois passes, não quatro");
   assert.equal((w.db.read(`competition_passes/${order.orderId}_1`) as any).state, "available");
+});
+await test("Pix para a NVU: só o Sênior cadastra a conta; pedido real sai com Pix copia e cola do valor exato; passe só após a NVU conferir", async () => {
+  const w = world();
+  await raises(savePixReceiver(w.db as never, ctx("u3"), { type: "cnpj", key: "12.345.678/0001-99", holder: "NVU Tecnologia" }, envAt(NOW)), /organização/);
+  await raises(savePixReceiver(w.db as never, ctx("org", true), { type: "cnpj", key: "123", holder: "NVU Tecnologia" }, envAt(NOW)), /14 números/);
+  await raises(savePixReceiver(w.db as never, ctx("org", true), { type: "cnpj", key: "12.345.678/0001-99", holder: "" }, envAt(NOW)), /titular/);
+  // "Real" sem conta Pix: continua em testes
+  await saveCompetitionSettings(w.db as never, ctx("org", true), { passPriceCents: 1500, financeMode: "live" }, envAt(NOW));
+  assert.equal((await createPassOrder(w.db as never, ctx("u3"), { requestId: "t0", quantity: 1 }, envAt(NOW))).environment, "test", "sem conta Pix não há cobrança real");
+  const saved = await savePixReceiver(w.db as never, ctx("org", true), { type: "cnpj", key: "12.345.678/0001-99", holder: "NVU Tecnologia", city: "São Paulo" }, envAt(NOW));
+  assert.equal(saved.pixReady, true); assert.equal((w.db.read("competition_settings/pix_receiver") as any).key, "12345678000199");
+  // salvar preço/contato depois NÃO apaga a conta Pix pronta
+  await saveCompetitionSettings(w.db as never, ctx("org", true), { passPriceCents: 1500, financeMode: "live", pixReady: false }, envAt(NOW));
+  assert.equal((w.db.read("competition_settings/global") as any).pixReady, true, "o app não liga/desliga o Pix pelas configurações");
+  const order = await createPassOrder(w.db as never, ctx("u3"), { requestId: "r1", quantity: 2 }, envAt(NOW));
+  assert.equal(order.environment, "live"); assert.equal(order.totalCents, 3000);
+  const code = String((order.pix as any).code), ref = String((order.pix as any).reference);
+  assert.match(code, /^000201/); assert.ok(code.includes("br.gov.bcb.pix0114" + "12345678000199"), "chave da NVU"); assert.ok(code.includes("540530.00"), "valor exato do pedido");
+  assert.ok(code.includes(ref) && /^NVU[0-9A-F]{8}$/.test(ref), "código do pedido no Pix"); assert.equal(crc16(code.slice(0, -4)), code.slice(-4), "CRC do código Pix");
+  const stored = w.db.read(`competition_pass_orders/${order.orderId}`) as any;
+  assert.deepEqual([stored.provider, stored.status, stored.ownerName], ["pix", "pending", "Caio Lima"]);
+  await raises(confirmSandboxPassOrder(w.db as never, ctx("u3"), { orderId: order.orderId }, envAt(NOW)), /pagamento real/);
+  await declarePassOrderPaid(w.db as never, ctx("u3"), { orderId: order.orderId }, envAt(NOW + 5));
+  assert.equal(w.db.collection("competition_passes").where("ownerId", "==", "u3").run().size, 0, "avisar que pagou NÃO credita");
+  await raises(declarePassOrderPaid(w.db as never, ctx("u2"), { orderId: order.orderId }, envAt(NOW)), /não foi encontrado/);
+  await raises(cancelPassOrder(w.db as never, ctx("u3"), { orderId: order.orderId }, envAt(NOW)), /conferindo/);
+  await raises(confirmPixPassOrder(w.db as never, ctx("u3"), { orderId: order.orderId }, envAt(NOW)), /organização/);
+  const done = await confirmPixPassOrder(w.db as never, ctx("org", true), { orderId: order.orderId }, envAt(NOW + 9)); assert.equal(done.credited, 2);
+  assert.equal((await confirmPixPassOrder(w.db as never, ctx("org", true), { orderId: order.orderId }, envAt(NOW + 10))).replayed, true, "confirmar duas vezes não duplica");
+  assert.equal(w.db.collection("competition_passes").where("ownerId", "==", "u3").run().size, 2);
+  assert.equal((w.db.read(`competition_passes/${order.orderId}_1`) as any).environment, "live");
+  assert.ok(w.db.read(`notifications/COMPETITION_PASS_CREDITED_${order.orderId}_u3`), "comprador é avisado");
+  // pedido não pago: o comprador cancela antes de avisar; a NVU recusa um Pix não encontrado; pago não cancela
+  const other = await createPassOrder(w.db as never, ctx("u3"), { requestId: "r2", quantity: 1 }, envAt(NOW));
+  await cancelPassOrder(w.db as never, ctx("u3"), { orderId: other.orderId }, envAt(NOW)); assert.equal((w.db.read(`competition_pass_orders/${other.orderId}`) as any).status, "canceled");
+  await raises(confirmPixPassOrder(w.db as never, ctx("org", true), { orderId: other.orderId }, envAt(NOW)), /não está aguardando/);
+  const third = await createPassOrder(w.db as never, ctx("u1"), { requestId: "r3", quantity: 1 }, envAt(NOW));
+  await cancelPassOrder(w.db as never, ctx("org", true), { orderId: third.orderId, reason: "Pix não encontrado" }, envAt(NOW));
+  assert.ok(w.db.read(`notifications/COMPETITION_PASS_ORDER_CANCELED_${third.orderId}_u1`));
+  await raises(cancelPassOrder(w.db as never, ctx("org", true), { orderId: order.orderId }, envAt(NOW)), /já foi pago/);
+  // desligar a conta Pix volta para testes
+  await savePixReceiver(w.db as never, ctx("org", true), { clear: true }, envAt(NOW));
+  assert.equal((await createPassOrder(w.db as never, ctx("u3"), { requestId: "r4", quantity: 1 }, envAt(NOW))).environment, "test");
 });
 await test("reembolso: passe disponível é elegível; reservado precisa liberar; utilizado vai para análise (sem regra absoluta de 'sem reembolso')", async () => {
   const w = world(); const id = await liveDuel(w); const used = comp(w, id).passes.u1, spare = ["p1", "p2"].find(p => p !== used)!;

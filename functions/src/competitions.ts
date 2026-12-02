@@ -13,7 +13,7 @@ import {
 } from "./competitionsCore";
 import { applyTripWrite, closeCompetition, contestResult, homologate, moveToReview, resolveContest, syncProgress } from "./competitionProgress";
 import { cancelOfficialEvent, joinEvent, leaveEvent, publishOfficialEvent, saveCompetitionSettings as saveSettings, saveOfficialEvent } from "./competitionEvents";
-import { confirmSandboxPassOrder, createPassOrder, requestPassRefund, requestPayout, settlePayout } from "./competitionFinance";
+import { cancelPassOrder, confirmPixPassOrder, confirmSandboxPassOrder, createPassOrder, declarePassOrderPaid, requestPassRefund, requestPayout, savePixReceiver, settlePayout } from "./competitionFinance";
 import { isValidCompletedTrip, loadSimulatorCatalog, resolveSimulatorFromRecords } from "./rankingAggregates";
 import { fail, id, text } from "./operationalCommandPolicy";
 
@@ -71,6 +71,10 @@ export const joinCompetitionEvent = functions.region(...CALLABLE_REGIONS).https.
 export const leaveCompetitionEvent = functions.region(...CALLABLE_REGIONS).https.onCall(call(leaveEvent));
 export const createCompetitionPassOrder = functions.region(...CALLABLE_REGIONS).https.onCall(call(createPassOrder));
 export const confirmCompetitionPassOrderSandbox = functions.region(...CALLABLE_REGIONS).https.onCall(call(confirmSandboxPassOrder));
+export const declareCompetitionPassOrderPaid = functions.region(...CALLABLE_REGIONS).https.onCall(call(declarePassOrderPaid));
+export const confirmCompetitionPassOrderPix = functions.region(...CALLABLE_REGIONS).https.onCall(call(confirmPixPassOrder));
+export const cancelCompetitionPassOrder = functions.region(...CALLABLE_REGIONS).https.onCall(call(cancelPassOrder));
+export const saveCompetitionPixReceiver = functions.region(...CALLABLE_REGIONS).https.onCall(call(savePixReceiver));
 export const requestCompetitionPassRefund = functions.region(...CALLABLE_REGIONS).https.onCall(call(requestPassRefund));
 export const requestCompetitionPayout = functions.region(...CALLABLE_REGIONS).https.onCall(call(requestPayout));
 export const settleCompetitionPayout = functions.region(...CALLABLE_REGIONS).https.onCall(call(settlePayout));

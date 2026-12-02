@@ -20,6 +20,8 @@ export function chatNotificationPath(record: Record<string, any>, role: "admin" 
 /** Aviso de competição (convite, proposta, resultado…): abre a competição CERTA (a página própria dela). */
 export function competitionNotificationPath(record: Record<string, any>, role: "admin" | "driver"): string | null {
   const type = String(record.type || record.tipo || ""), id = record.metadata?.competitionId;
+  // passe creditado / Pix recusado: abre a seção Passe da Arena
+  if (type === "COMPETITION_PASS_CREDITED" || type === "COMPETITION_PASS_ORDER_CANCELED") return `/${role}/competicoes?v=passe`;
   return type.startsWith("COMPETITION_") && typeof id === "string" && /^[A-Za-z0-9_-]{1,200}$/.test(id) ? `/${role}/competicoes/${id}` : null;
 }
 /** Destino direto de um aviso que tem página própria (conversa ou competição); null quando segue o caminho geral. */

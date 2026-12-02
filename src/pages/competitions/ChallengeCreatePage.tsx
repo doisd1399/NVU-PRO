@@ -13,7 +13,8 @@ import { parseMoneyToCents } from "../../lib/partnerships";
 import { fmtDateTime } from "../../components/partnerships/shared";
 import { OfflineBanner, isOnlineNow, useOnline } from "../../components/competitions/CompetitionParts";
 import { ArenaButton, ArenaShell, Ava, Chips, Note, Row, Rows, Section, Stepper, Versus, type Slot, type Target } from "../../components/competitions/ArenaParts";
-import { BuyPassesSheet, brtToMs, msToBrtInput } from "../../components/competitions/CompetitionSheets";
+import { brtToMs, msToBrtInput } from "../../components/competitions/CompetitionSheets";
+import { PassCheckoutScreen } from "../../components/competitions/PassCheckout";
 import { OpponentVehicles } from "../../components/competitions/ProfileScreen";
 import { InvitePicker } from "../../components/competitions/InvitePicker";
 import { PassObtainedScreen, type PassObtainedInfo } from "../../components/competitions/PassObtained";
@@ -139,7 +140,7 @@ export default function ChallengeCreatePage() {
       {blocked ? <Note tone="warn">{blocked}</Note> : null}
       {error ? <Note tone="bad">{error}</Note> : null}
       <ArenaButton variant="solid" icon="check" disabled={busy || Boolean(blocked) || !online} onClick={() => void send()}>{busy ? "Enviando…" : "Enviar convite"}</ArenaButton>
-      {buying ? <BuyPassesSheet settings={data.settings} isOrganization={organization} passes={data.passes} onClose={() => setBuying(false)} onObtained={setObtained} /> : null}
+      {buying ? <PassCheckoutScreen settings={data.settings} passes={data.passes} onClose={() => setBuying(false)} onObtained={info => { setBuying(false); setObtained(info); }} /> : null}
       {obtained ? <PassObtainedScreen info={obtained} available={passes.available} onClose={() => setObtained(null)} primary={{ label: "Continuar o convite", onClick: () => setObtained(null) }} /> : null}
     </ArenaShell>;
   }

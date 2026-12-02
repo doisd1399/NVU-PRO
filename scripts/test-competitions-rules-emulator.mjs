@@ -30,6 +30,7 @@ await environment.withSecurityRulesDisabled(async context => {
   await setDoc(doc(db, "competition_wallet_entries/w1"), { userId: "u1", amountCents: 1000, state: "available" });
   await setDoc(doc(db, "competition_payouts/pay1"), { userId: "u1", amountCents: 1000 });
   await setDoc(doc(db, "competition_settings/global"), { passPriceCents: 1500 });
+  await setDoc(doc(db, "competition_settings/pix_receiver"), { type: "cnpj", key: "12345678000199", holder: "NVU", city: "BRASIL" });
   await setDoc(doc(db, "competition_profiles/driver_u1"), { favorites: [] });
   await setDoc(doc(db, "competition_trip_ledger/l1"), { competitionId: "c1" });
   await setDoc(doc(db, "competition_stats_ledger/s1"), { competitionId: "c1" });
@@ -64,6 +65,12 @@ try {
     await assertSucceeds(getDoc(doc(as("u3"), "competition_settings/global"))); await assertSucceeds(getDoc(doc(as("u3"), "competition_profiles/driver_u1")));
     await assertFails(getDoc(doc(environment.unauthenticatedContext().firestore(), "competition_settings/global")));
     await assertFails(getDocs(collection(as("u3"), "competition_settings"))); await assertFails(getDocs(collection(as("u3"), "competition_profiles")));
+  });
+  await test("conta Pix da NVU: só a organização lê; motorista, dono de empresa e visitante não", async () => {
+    await assertSucceeds(getDoc(doc(as("org", { senior: true }), "competition_settings/pix_receiver")));
+    await assertFails(getDoc(doc(as("u3"), "competition_settings/pix_receiver"))); await assertFails(getDoc(doc(as("u1"), "competition_settings/pix_receiver")));
+    await assertFails(getDoc(doc(environment.unauthenticatedContext().firestore(), "competition_settings/pix_receiver")));
+    await assertFails(setDoc(doc(as("org", { senior: true }), "competition_settings/pix_receiver"), { key: "outra" }));
   });
   await test("NINGUÉM escreve pelo app (nem participante, nem dono, nem a organização): tudo passa pelo servidor", async () => {
     const writes = [["competitions/c1", { status: "live" }], ["competition_progress/c1", { members: { u1: { valid: 99 } } }], ["competition_passes/p1", { state: "used" }], ["competition_pass_orders/o1", { status: "paid" }],

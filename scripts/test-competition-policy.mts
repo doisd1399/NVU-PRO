@@ -8,6 +8,7 @@ import {
   releasePass, reservePass, standingOf as serverStanding, termsFingerprint, vehicleAllowed, weekKeyBRT as serverWeek, type CompetitionLike, type Member,
 } from "../functions/src/competitionPolicy.ts";
 import {
+  maskMoneyInput, finishMoneyInput, hasGoal,
   INVITE_TTL_MS, inviteDeadlineMs, competitionErrorMessage, normalizeSettings as clientSettings, sponsorLink, standingOf as clientStanding, viewerOf, weekKeyBRT as clientWeek, financeEnvironment as clientEnv, normalizeCompetition, effectivePassPrice as clientPrice, SANDBOX_PASS_PRICE_CENTS as clientSandbox,
 } from "../src/lib/competitions.ts";
 import { competitionNotificationPath, directNotificationPath, notificationDestination } from "../src/lib/notificationNavigation.ts";
@@ -21,7 +22,7 @@ const base = { simulatorId: "sim1", tripGoal: 10, startsAtMs: NOW + 2 * H, endsA
 test("condições: meta, período, reboque e veículos são validados; sem simulador não cria", () => {
   assert.equal(normalizeTerms(base, NOW).tripGoal, 10);
   throws(() => normalizeTerms({ ...base, simulatorId: "" }, NOW), /simulador/);
-  throws(() => normalizeTerms({ ...base, tripGoal: 0 }, NOW), /meta/); throws(() => normalizeTerms({ ...base, tripGoal: LIMITS.maxTripGoal + 1 }, NOW), /meta/); throws(() => normalizeTerms({ ...base, tripGoal: 1.5 }, NOW), /meta/);
+  assert.equal(normalizeTerms({ ...base, tripGoal: 0 }, NOW).tripGoal, 0, "Mais viagens não tem meta (0 = sem meta)"); assert.equal(normalizeTerms({ ...base, tripGoal: undefined }, NOW).tripGoal, 0); throws(() => normalizeTerms({ ...base, mode: "race", tripGoal: 0 }, NOW), /corrida precisa/); throws(() => normalizeTerms({ ...base, tripGoal: LIMITS.maxTripGoal + 1 }, NOW), /meta/); throws(() => normalizeTerms({ ...base, tripGoal: 1.5 }, NOW), /meta/);
   throws(() => normalizeTerms({ ...base, startsAtMs: NOW + 5 * 60_000 }, NOW), /10 minutos/);
   throws(() => normalizeTerms({ ...base, endsAtMs: base.startsAtMs + 30 * 60_000 }, NOW), /1 hora/); throws(() => normalizeTerms({ ...base, endsAtMs: base.startsAtMs + 31 * 24 * H }, NOW), /30 dias/);
   throws(() => normalizeTerms({ ...base, transport: { ...base.transport, trailerRule: "x" } }, NOW), /reboque/);
@@ -136,6 +137,7 @@ test("avisos abrem a competição CERTA; avisos de outros tipos não mudam", () 
   const note = (type: string, competitionId: unknown, extra: Record<string, unknown> = {}) => ({ type, userId: "u1", metadata: { competitionId }, targetProfile: "driver", ...extra });
   assert.equal(competitionNotificationPath(note("COMPETITION_INVITE", "ch_abc123"), "driver"), "/driver/competicoes/ch_abc123"); assert.equal(competitionNotificationPath(note("COMPETITION_AUTH", "ch_abc123", { targetProfile: "corporate" }), "admin"), "/admin/competicoes/ch_abc123");
   assert.equal(competitionNotificationPath(note("COMPETITION_INVITE", "../../x"), "driver"), null, "id malformado não vira caminho"); assert.equal(competitionNotificationPath(note("NEW_OPERATION", "ch_1"), "driver"), null);
+  assert.equal(competitionNotificationPath(note("COMPETITION_PASS_CREDITED", ""), "driver"), "/driver/competicoes?v=passe", "passe creditado abre a seção Passe"); assert.equal(competitionNotificationPath(note("COMPETITION_PASS_ORDER_CANCELED", ""), "admin"), "/admin/competicoes?v=passe");
   assert.equal(directNotificationPath({ type: "CHAT_MESSAGE", metadata: { threadId: "cd_a_b" } }, "driver"), "/driver/chat/cd_a_b");
   assert.deepEqual(notificationDestination(note("COMPETITION_RESULT", "ev_9"), "u1"), { role: "driver", companyId: "", path: "/driver/competicoes/ev_9", activeTab: undefined });
   assert.equal(notificationDestination({ ...note("COMPETITION_AUTH", "ch_7", { targetProfile: "corporate", companyId: "A" }) }, "u1")!.path, "/admin/competicoes/ch_7");
@@ -223,5 +225,11 @@ test("app: competição sem modo guardado é lida como Mais viagens, sem teto", 
   assert.deepEqual([legacy.terms.mode, legacy.terms.valueCapCents], ["trips", null]);
   const modern = normalizeCompetition("c2", { terms: { simulatorId: "sim1", tripGoal: 0, mode: "revenue", valueCapCents: 250000, startsAtMs: 1, endsAtMs: 2, transport: {}, vehicles: {} } } as never);
   assert.deepEqual([modern.terms.mode, modern.terms.valueCapCents], ["revenue", 250000]);
+});
+test("valor do teto: pontos de milhar e vírgula ao digitar (25000 → 25.000, depois 25.000,00)", () => {
+  assert.equal(maskMoneyInput("25000"), "25.000"); assert.equal(maskMoneyInput("1500000"), "1.500.000"); assert.equal(maskMoneyInput("25000,5"), "25.000,5"); assert.equal(maskMoneyInput("25000,567"), "25.000,56");
+  assert.equal(maskMoneyInput("abc"), ""); assert.equal(maskMoneyInput("R$ 3.500,00"), "3.500,00"); assert.equal(maskMoneyInput("007"), "7"); assert.equal(maskMoneyInput(",5"), "0,5");
+  assert.equal(finishMoneyInput("25000"), "25.000,00"); assert.equal(finishMoneyInput("25.000,5"), "25.000,50"); assert.equal(finishMoneyInput(""), ""); assert.equal(finishMoneyInput("0,5"), "0,50");
+  assert.equal(hasGoal({ mode: "trips", tripGoal: 0 }), false); assert.equal(hasGoal({ mode: "trips", tripGoal: 10 }), true); assert.equal(hasGoal({ mode: "race", tripGoal: 3 }), true); assert.equal(hasGoal({ mode: "revenue", tripGoal: 0 }), false);
 });
 console.log(`\n${checks} verificações de regras de Competições passaram.`);

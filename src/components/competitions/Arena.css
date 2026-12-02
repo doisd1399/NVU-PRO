@@ -435,3 +435,73 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 .arena-passrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--ar-line); background: var(--ar-panel); }
 .arena-passrow-t { display: grid; gap: 2px; min-width: 0; } .arena-passrow-t strong { font-size: 14.5px; font-weight: 700; } .arena-passrow-t small { font-size: 12px; line-height: 1.35; color: var(--ar-muted); }
 .arena-passrow .arena-btn { flex: none; }
+
+/* ───────── Obter passe (escolha → Pix → conferência). Mesma identidade do bilhete; só transform/opacity animados ───────── */
+.arena.arena-buy { position: fixed; inset: 0; z-index: 2250; min-height: 0; display: grid; grid-template-rows: auto 1fr auto; outline: 0; overflow: hidden;
+  background: radial-gradient(120% 60% at 50% 0%, #fffefa 0%, #f5f4f0 60%, #ecebe5 100%); animation: pass-bg-in .3s ease-out both; }
+.dark .arena.arena-buy { background: radial-gradient(120% 60% at 50% 0%, #12313c 0%, #0b1d26 55%, #08141b 100%); }
+.buy-bar { display: flex; align-items: center; gap: 12px; padding: max(12px, env(safe-area-inset-top)) 16px 8px; }
+.buy-bar h1 { flex: 1; min-width: 0; font-size: 18px; font-weight: 700; letter-spacing: -.01em; color: var(--ar-text); }
+.buy-back { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--ar-line); background: transparent; color: var(--ar-text); flex: none; }
+.buy-env { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ar-state); background: var(--ar-state-bg); padding: 5px 9px; border-radius: 999px; }
+.buy-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 18px; padding: 8px 20px 20px; width: min(100%, 460px); margin: 0 auto; animation: pass-copy-in .45s cubic-bezier(.2, .8, .2, 1) both; }
+.buy-body > * { flex-shrink: 0; }
+.buy-hero { display: flex; align-items: center; gap: 20px; padding: 14px 4px 6px; }
+.buy-ticket { flex: none; perspective: 900px; }
+.buy-ticket .pass-ticket { transform: rotateY(-14deg) rotateX(6deg) rotateZ(-4deg); animation: buy-ticket-in .8s cubic-bezier(.16, 1, .3, 1) both; }
+.buy-hero-t { display: grid; gap: 3px; min-width: 0; }
+.buy-hero-t small { font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--ar-muted); }
+.buy-hero-t strong { font-size: 34px; line-height: 1.05; font-weight: 700; letter-spacing: -.02em; color: var(--ar-text); font-variant-numeric: tabular-nums; }
+.buy-hero-t span { font-size: 13px; color: var(--ar-muted); }
+.buy-points { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.buy-points li { display: flex; align-items: center; gap: 12px; font-size: 14px; line-height: 1.35; color: var(--ar-text); }
+.buy-points svg { flex: none; color: #0c727a; } .dark .buy-points svg { color: #62dcd0; }
+.buy-qty { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 12px 16px; border-radius: 16px; border: 1px solid var(--ar-line); background: var(--ar-panel); }
+.dark .buy-qty { background: rgba(255, 255, 255, .03); }
+.buy-qty > div:first-child { display: grid; gap: 2px; } .buy-qty b { font-size: 15px; font-weight: 700; color: var(--ar-text); } .buy-qty small { font-size: 12px; color: var(--ar-muted); }
+.buy-step { display: flex; align-items: center; gap: 6px; }
+.buy-step button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--ar-line); background: transparent; color: var(--ar-text); }
+.buy-step button:disabled { opacity: .35; }
+.buy-step output { min-width: 34px; text-align: center; font-size: 20px; font-weight: 700; color: var(--ar-text); font-variant-numeric: tabular-nums; }
+.buy-msg { font-size: 13px; line-height: 1.4; padding: 10px 12px; border-radius: 12px; color: var(--ar-text); background: var(--ar-soft); }
+.buy-msg[data-tone="warn"] { color: var(--ar-state); background: var(--ar-state-bg); } .buy-msg[data-tone="bad"] { color: var(--ar-bad); background: rgba(163, 38, 47, .09); }
+.buy-amount { display: grid; justify-items: center; align-self: stretch; gap: 2px; padding-top: 4px; text-align: center; }
+.buy-amount small { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ar-muted); }
+.buy-amount strong { font-size: 38px; line-height: 1.05; font-weight: 700; letter-spacing: -.02em; color: var(--ar-text); font-variant-numeric: tabular-nums; }
+.buy-amount span { font-size: 13px; color: var(--ar-muted); }
+.buy-qr { align-self: center; display: grid; place-items: center; width: min(62vw, 232px); aspect-ratio: 1; padding: 12px; border-radius: 20px; background: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .12), 0 0 0 1px rgba(0, 0, 0, .05); }
+.buy-qr .b2p-qr { padding: 0; width: 100%; background: transparent; } .buy-qr .b2p-qr svg { width: 100%; height: auto; display: block; }
+.buy-qr[data-test="1"] { align-content: center; gap: 4px; background: transparent; box-shadow: none; border: 1.5px dashed var(--ar-line); }
+.buy-qr[data-test="1"] span { font-size: 13px; font-weight: 800; letter-spacing: .2em; color: var(--ar-state); } .buy-qr[data-test="1"] small { font-size: 12px; color: var(--ar-muted); }
+.buy-facts { display: grid; gap: 0; margin: 0; border-radius: 14px; border: 1px solid var(--ar-line); overflow: hidden; }
+.buy-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; } .buy-facts > div + div { border-top: 1px solid var(--ar-line); }
+.buy-facts dt { font-size: 13px; color: var(--ar-muted); } .buy-facts dd { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--ar-text); text-align: right; overflow-wrap: anywhere; }
+.buy-hint { font-size: 13px; line-height: 1.45; text-align: center; color: var(--ar-muted); text-wrap: pretty; } .buy-hint b { color: var(--ar-text); }
+.buy-wait { align-items: center; text-align: center; padding-top: 36px; }
+.buy-wait-ico { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; color: #0c727a; background: rgba(12, 114, 122, .1); animation: buy-pulse 2.4s ease-in-out infinite; }
+.dark .buy-wait-ico { color: #62dcd0; background: rgba(98, 220, 208, .12); }
+.buy-wait h2 { font-size: 22px; font-weight: 700; letter-spacing: -.015em; color: var(--ar-text); } .buy-wait p { font-size: 14px; line-height: 1.5; color: var(--ar-muted); max-width: 30ch; }
+.buy-wait .buy-facts { width: 100%; }
+.buy-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 20px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--ar-line); width: 100%; max-width: 460px; margin: 0 auto; }
+.buy-total { display: grid; gap: 1px; } .buy-total small { font-size: 12px; color: var(--ar-muted); } .buy-total b { font-size: 21px; font-weight: 700; color: var(--ar-text); font-variant-numeric: tabular-nums; }
+.buy-cta { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px; border-radius: 14px; border: 1px solid transparent; font-size: 15.5px; font-weight: 700; letter-spacing: .005em; }
+.buy-cta[data-v="primary"] { background: var(--ar-action); color: var(--ar-action-ink); }
+.dark .buy-cta[data-v="primary"] { background: #62dcd0; color: #06222a; }
+.buy-cta[data-v="soft"] { flex: none; align-self: center; min-height: 46px; padding: 0 18px; background: transparent; border-color: var(--ar-line); color: var(--ar-text); font-weight: 600; }
+.buy-cta[data-wide="1"] { flex-basis: 100%; }
+.buy-cta:disabled { opacity: .5; }
+.arena-buy .buy-link { flex-basis: 100%; min-height: 36px; background: none; border: 0; color: var(--ar-muted); font-size: 13.5px; font-weight: 600; }
+.buy-back:focus-visible, .buy-step button:focus-visible, .buy-cta:focus-visible, .buy-link:focus-visible { outline: 2px solid var(--ar-text); outline-offset: 2px; }
+/* bilhete pequeno: as medidas acompanham a largura */
+.pass-ticket[data-size="sm"] { --pw: 112px; }
+.pass-ticket[data-size="sm"] .pass-slab, .pass-ticket[data-size="sm"] .pass-face { border-radius: 11px; }
+.pass-ticket[data-size="sm"] .pass-slab, .pass-ticket[data-size="sm"] .pass-face { -webkit-mask-image: radial-gradient(circle at 0 71%, #0000 7px, #000 7.5px), radial-gradient(circle at 100% 71%, #0000 7px, #000 7.5px); mask-image: radial-gradient(circle at 0 71%, #0000 7px, #000 7.5px), radial-gradient(circle at 100% 71%, #0000 7px, #000 7.5px); }
+.pass-ticket[data-size="sm"] .pass-face { padding: 10px 11px 0; }
+.pass-ticket[data-size="sm"] .pass-top { gap: 4px; } .pass-ticket[data-size="sm"] .pass-top svg { width: 9px; height: 9px; } .pass-ticket[data-size="sm"] .pass-top b { font-size: 6px; }
+.pass-ticket[data-size="sm"] .pass-main { margin-top: 14px; } .pass-ticket[data-size="sm"] .pass-main strong { font-size: 25px; } .pass-ticket[data-size="sm"] .pass-main small { font-size: 6px; }
+.pass-ticket[data-size="sm"] .pass-hair { margin: 9px 0 6px; } .pass-ticket[data-size="sm"] .pass-note span { font-size: 6px; } .pass-ticket[data-size="sm"] .pass-note b { font-size: 9px; }
+.pass-ticket[data-size="sm"] .pass-stub { padding: 0 11px; } .pass-ticket[data-size="sm"] .pass-stub span { font-size: 9.5px; } .pass-ticket[data-size="sm"] .pass-stub i { font-size: 5.5px; }
+@keyframes buy-ticket-in { from { opacity: 0; transform: translate3d(-10px, 18px, -60px) rotateY(-30deg) rotateX(20deg) rotateZ(-10deg); } to { opacity: 1; transform: rotateY(-14deg) rotateX(6deg) rotateZ(-4deg); } }
+@keyframes buy-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.06); opacity: .82; } }
+@media (prefers-reduced-motion: reduce) { .arena.arena-buy, .buy-body, .buy-ticket .pass-ticket, .buy-wait-ico { animation: none; } .buy-ticket .pass-shine { animation: none; opacity: 0; } }
+@media (max-height: 660px) { .buy-hero { padding-top: 4px; } .pass-ticket[data-size="sm"] { --pw: 92px; } .pass-ticket[data-size="sm"] .pass-main strong { font-size: 20px; } .buy-body { gap: 12px; } .buy-qr { width: min(52vw, 188px); } .buy-amount strong { font-size: 30px; } }
