@@ -436,7 +436,7 @@ export default function DriverLayout() {
       )}
     >
       {window.location.pathname.includes("/driver/join") ? (
-        <>{isLegacyCoverPage && <WorkspaceProfileCover scope="driver"/>}<RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:driver`} /></>
+        <>{isLegacyCoverPage && <WorkspaceProfileCover scope="driver" onEditProfile={() => setIsProfileModalOpen(true)}/>}<RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:driver`} /></>
       ) : (
         <>
           <SimpleAutomationCompletionBridge
@@ -650,7 +650,7 @@ export default function DriverLayout() {
                   isDriverHeroRoute && "nvu-native-profile-content",
                 )}
               >
-                <>{isLegacyCoverPage && <WorkspaceProfileCover scope="driver"/>}<RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:driver`} /></>
+                <>{isLegacyCoverPage && <WorkspaceProfileCover scope="driver" onEditProfile={() => setIsProfileModalOpen(true)}/>}<RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:driver`} /></>
               </div>
             </main>
           </div>

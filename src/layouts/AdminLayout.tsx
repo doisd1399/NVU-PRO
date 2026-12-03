@@ -689,7 +689,7 @@ export default function AdminLayout() {
                   </button>
                 </div>
               ) : (
-                <>{isLegacyCoverPage && <WorkspaceProfileCover scope="company"/>}<RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:admin`} /></>
+                <>{isLegacyCoverPage && <WorkspaceProfileCover scope="company" onEditProfile={() => { setProfileEditorMode("company"); setIsProfileModalOpen(true); }}/>}<RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:admin`} /></>
               )}
             </div>
           </div>

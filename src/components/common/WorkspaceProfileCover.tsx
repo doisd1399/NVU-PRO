@@ -7,7 +7,8 @@ import { SimulatorSelectionModal } from "../SimulatorSelectionModal";
 import { ProfileCoverHero } from "./ProfileCoverHero";
 
 /** Shared by company profile/activity/results and legacy driver report routes. */
-export function WorkspaceProfileCover({ scope }: { scope: "driver" | "company" }) {
+/** `onEditProfile`: abre a tela de edição do perfil quando quem pode editar toca na foto/logo. */
+export function WorkspaceProfileCover({ scope, onEditProfile }: { scope: "driver" | "company"; onEditProfile?: () => void }) {
   const { currentUser, seniorCompanyId } = useSessionStore();
   const { companies, allCompanies, activeCompanyId, setActiveCompanyId, memberships } = useCompanyStore();
   const { simulators } = useOperationalStore();
@@ -26,7 +27,7 @@ export function WorkspaceProfileCover({ scope }: { scope: "driver" | "company" }
     <ProfileCoverHero key={`${scope}:${scope === "driver" ? currentUser.id : company.id}`} scope={scope} profileId={scope === "driver" ? currentUser.id : company.id} profile={scope === "driver" ? currentUser : company}
       name={scope === "driver" ? currentUser.name : company.companyName || "Empresa"} description={scope === "driver" ? "Motorista Parceiro" : "Perfil da empresa"}
       avatar={scope === "driver" ? resolveDriverPhoto(currentUser) : company.logoUrl || company.logoURL || company.companyLogoURL || ""} viewerId={currentUser.id}
-      simulator={label(company)} simulatorOpen={simulatorOpen} onSimulator={() => setSimulatorOpen(true)} canEdit={scope === "driver" || isManager(company.id)}/>
+      simulator={label(company)} simulatorOpen={simulatorOpen} onSimulator={() => setSimulatorOpen(true)} canEdit={scope === "driver" || isManager(company.id)} onEditAvatar={onEditProfile}/>
     <SimulatorSelectionModal open={simulatorOpen} items={available.map(item => ({ id: item.id, label: label(item) }))} selectedId={activeCompanyId || ""} onSelect={setActiveCompanyId} onClose={() => setSimulatorOpen(false)}/>
   </div>;
 }

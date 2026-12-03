@@ -943,7 +943,7 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
           image={resolveDriverPhoto(currentUser)} viewerId={currentUser.id} assetId={`driver-profile:${currentUser.id}`}
           simulator={getSimulatorLabel(currentActiveCompany)} simulatorOpen={isSimulatorMenuOpen} onSimulator={() => setIsSimulatorMenuOpen(!isSimulatorMenuOpen)} /> :
           <ProfileCoverHero scope="driver" profileId={currentUser.id} profile={currentUser} name={currentUser.name} description="Motorista Parceiro"
-            avatar={resolveDriverPhoto(currentUser)} viewerId={currentUser.id} canEdit
+            avatar={resolveDriverPhoto(currentUser)} viewerId={currentUser.id} canEdit onEditAvatar={() => setIsEditProfileOpen(true)}
             simulator={getSimulatorLabel(currentActiveCompany)} simulatorOpen={isSimulatorMenuOpen} onSimulator={() => setIsSimulatorMenuOpen(true)} />}
 
         <SimulatorSelectionModal

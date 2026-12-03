@@ -16,6 +16,11 @@
 .nvu-cover-edit { position: absolute; z-index: 1; right: 10px; top: 10px; display: inline-flex; gap: 7px; align-items: center; min-height: 36px; padding: 7px 10px; border: 1px solid rgb(255 255 255 / .25); border-radius: 10px; background: rgb(10 20 26 / .76); color: #f5f8fa; font-size: 11px; font-weight: 600; }
 .nvu-cover-identity { position: relative; display: grid; grid-template-columns: 66px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: 88px; padding: 12px 0 2px; }
 .nvu-cover-avatar { width: 66px; height: 66px; margin-top: -30px; align-self: start; border: 3px solid var(--nvu-page, #f7f9fa); border-radius: 17px; background: var(--cover-strip); color: var(--cover-muted); }
+/* Toque na foto/logo para trocar (só para quem pode editar): cobre a foto inteira, sem mudar o tamanho nem a posição dela. */
+.nvu-cover-avatar-edit { position: absolute; inset: 0; z-index: 20; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.nvu-cover-avatar-edit:active { background: rgb(0 0 0 / .18); }
+.nvu-cover-avatar-edit:focus-visible { outline: 2px solid var(--nvu-accent, #20a9b8); outline-offset: -3px; }
+.nvu-cover-avatar-badge { position: absolute; right: 3px; bottom: 3px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; background: rgb(10 20 26 / .78); color: #f5f8fa; box-shadow: 0 0 0 1px rgb(255 255 255 / .22); pointer-events: none; }
 .nvu-cover-copy { min-width: 0; align-self: start; padding-top: 2px; }
 .nvu-cover-copy h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.025em; line-height: 1.25; overflow-wrap: anywhere; }
 .nvu-cover-copy p { margin: 5px 0 0; color: var(--cover-muted); font-size: 12px; line-height: 1.35; }

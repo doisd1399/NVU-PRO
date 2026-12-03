@@ -25,6 +25,8 @@ interface StableImageProps
    * initials -> photo flash is therefore undesirable.
    */
   hideFallbackWhileLoading?: boolean;
+  /** Conteúdo desenhado por cima da imagem, dentro do mesmo recipiente (ex.: botão de trocar a foto). Não altera o tamanho. */
+  overlay?: React.ReactNode;
 }
 
 /**
@@ -44,6 +46,7 @@ export function StableImage({
   preload = true,
   hideFallbackWhenCached = false,
   hideFallbackWhileLoading = false,
+  overlay,
   className,
   alt = "",
   onLoad,
@@ -134,6 +137,7 @@ export function StableImage({
           }}
         />
       )}
+      {overlay}
     </span>
   );
 }

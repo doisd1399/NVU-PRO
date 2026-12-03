@@ -149,6 +149,7 @@
       "competitions-emulator",
       "arena-p0-baseline",
       "firestore-indexes",
+      "profile-avatar-edit",
       "production-diagnostic-guard"
     ],
     "release": [
@@ -251,6 +252,7 @@
       "competitions-emulator",
       "arena-p0-baseline",
       "firestore-indexes",
+      "profile-avatar-edit",
       "production-diagnostic-guard"
     ]
   },
@@ -1143,6 +1145,14 @@
         "scripts/test-arena-cinematic-ui.mjs"
       ],
       "timeoutMs": 240000
+    },
+    "profile-avatar-edit": {
+      "label": "Tocar na foto do perfil ou no logo da empresa abre a edição: o botão aparece só para quem pode editar (motorista e gestão), cobre a foto sem mudar o layout e está ligado nas telas do perfil",
+      "kind": "controlled",
+      "args": [
+        "scripts/test-profile-avatar-edit.mjs"
+      ],
+      "timeoutMs": 60000
     },
     "firestore-indexes": {
       "label": "Índices da Arena (estático, sem emulador): cada consulta das funções e do app conferida contra firestore.indexes.json; a varredura paginada (igualdade + __name__) não exige índice composto nem tem isenção",

@@ -1,4 +1,4 @@
-# Arena NVU — competições (Android 1.0.649 · Web 2.3.306 · Windows 0.2.34 sem novo pacote)
+# Arena NVU — competições (Android 1.0.651 · Web 2.3.307 · Windows 0.2.36)
 
 Módulo de desafios e eventos oficiais. Segue a arquitetura existente: **toda escrita passa por callables** (como Parcerias e Recompensas), o app só lê o Firestore (regras só de leitura), avisos usam `notifications`, o dinheiro usa a carteira/Pix já existentes (`rewardPayees`).
 

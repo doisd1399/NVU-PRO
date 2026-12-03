@@ -8,13 +8,15 @@ import "./ProfileCoverHero.css";
 
 const Editor = lazy(() => import("../ProfileCoverEditorModal"));
 
-export function ProfileCoverHero({ scope, profileId, profile, name, description, avatar, viewerId, simulator, simulatorOpen, onSimulator, canEdit = false, readOnlySimulator = false, publicSource = false }: {
+export function ProfileCoverHero({ scope, profileId, profile, name, description, avatar, viewerId, simulator, simulatorOpen, onSimulator, canEdit = false, readOnlySimulator = false, publicSource = false, onEditAvatar }: {
   scope: ProfileCoverScope; profileId: string; profile: unknown; name: string; description: string;
   avatar: string; viewerId: string; simulator: string; simulatorOpen: boolean; onSimulator: () => void; canEdit?: boolean;
   /** Viewing another person's profile: the simulator chip only shows the value. */
   readOnlySimulator?: boolean;
   /** Perfil de outra pessoa/empresa: a capa é acompanhada na cópia pública (o documento privado não é legível). */
   publicSource?: boolean;
+  /** Quem pode editar toca na foto/logo e abre a tela de edição do perfil (a mesma da engrenagem). Sem permissão, a foto é só imagem. */
+  onEditAvatar?: () => void;
 }) {
   const target = { scope, profileId };
   const cover = useProfileCover(viewerId, target, resolveProfileCover(profile), { publicSource });
@@ -53,7 +55,8 @@ export function ProfileCoverHero({ scope, profileId, profile, name, description,
       {canEdit && showCoverActions && <button id={actionsId} type="button" className="nvu-cover-edit" aria-label="Editar capa do perfil" onClick={() => setEditing(true)}><Camera size={17}/><span>Editar capa</span></button>}
     </div>
     <div className="nvu-cover-identity">
-      <StableImage src={avatar} persistentViewerId={viewerId} persistentAssetId={`${scope}-profile:${profileId}`} alt={scope === "company" ? `Logo de ${name}` : `Foto de ${name}`} wrapperClassName="nvu-cover-avatar" className="object-cover" fallback={<Icon size={29}/>} loading="eager" referrerPolicy="no-referrer"/>
+      <StableImage src={avatar} persistentViewerId={viewerId} persistentAssetId={`${scope}-profile:${profileId}`} alt={scope === "company" ? `Logo de ${name}` : `Foto de ${name}`} wrapperClassName="nvu-cover-avatar" className="object-cover" fallback={<Icon size={29}/>} loading="eager" referrerPolicy="no-referrer"
+        overlay={canEdit && onEditAvatar ? <button type="button" className="nvu-cover-avatar-edit" aria-label={scope === "company" ? `Alterar o logo de ${name}` : "Alterar a foto do perfil"} onClick={onEditAvatar}><span className="nvu-cover-avatar-badge" aria-hidden="true"><Camera size={11}/></span></button> : undefined}/>
       <div className="nvu-cover-copy"><h2>{name}</h2><p>{description}</p></div>
       <button type="button" className="nvu-cover-simulator" aria-label={readOnlySimulator ? `Simulador: ${simulator}` : scope === "company" ? "Selecionar simulador da empresa" : "Selecionar simulador"} aria-expanded={readOnlySimulator ? undefined : simulatorOpen} aria-haspopup={readOnlySimulator ? undefined : "dialog"} disabled={readOnlySimulator} onClick={onSimulator}><span>{simulator}</span>{!readOnlySimulator && <ChevronDown size={17}/>}</button>
     </div>

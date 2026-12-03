@@ -110,7 +110,7 @@ export default function Fleet() {
 
   return <Suspense fallback={<PanelLoading />}><div className={hasCover ? "nvu-company-profile-page nvu-driver-workspace nvu-workspace-theme" : `nvu-central-page nvu-company-tools-page${landscapeCentral ? " nvu-landscape-central" : ""}`}>
     <div className={hasCover ? "nvu-profile-stack nvu-profile-cover-stack" : "nvu-central-stack"}>
-      {hasCover && <WorkspaceProfileCover scope="company"/>}
+      {hasCover && <WorkspaceProfileCover scope="company" onEditProfile={canEditCompany ? () => { if (activeTab === "company") setEditing(true); else commitNavigation(() => navigate("/admin/fleet", { state: { activeTab: "company", openCompanyEditor: true } })); } : undefined}/>}
       {showHeading && !hasCover && <WorkspacePageHeader key="tool-heading" title={title} description={description} companyName={activeCompany.companyName || "Empresa"} simulator={simulatorLabel(activeCompany)} onSimulator={() => setSimulatorOpen(true)} />}
       <SimulatorSelectionModal open={simulatorOpen} items={simulatorItems.map(company => ({ id: company.id, label: simulatorLabel(company) }))} selectedId={activeCompanyId || ""} onSelect={setActiveCompanyId} onClose={() => setSimulatorOpen(false)} description="Escolha o ambiente da empresa." />
       <div key="company-content" className={hasCover ? "nvu-driver-surface" : "nvu-central-content"} data-page={isProfile ? "profile" : activeTab}>
