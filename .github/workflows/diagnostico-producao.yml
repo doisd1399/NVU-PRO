@@ -1,0 +1,47 @@
+# Diagnóstico de produção SOMENTE LEITURA (vtc-frota-log). Não publica, não grava, não altera IAM.
+# Dispara por push que altere scripts/diagnostics/.executar-diagnostico (branches claude/**) ou manualmente.
+# O repositório é PÚBLICO: o relatório completo fica só na máquina temporária do job (apagado ao final, sem artefato);
+# o log mostra apenas linhas APROVADO/FALHOU, sem números de negócio, nomes, ids ou e-mails.
+# Credencial: segredo FIREBASE_SERVICE_ACCOUNT (o mesmo do "Publicar Functions"). O token fica mascarado e só em variável de ambiente.
+name: Diagnóstico de produção (somente leitura)
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/diagnostics/.executar-diagnostico']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: diagnostico-producao
+  cancel-in-progress: false
+jobs:
+  diagnostico:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Teste de guarda (prova que o script só lê, com rede falsa)
+        run: node scripts/test-production-diagnostic-guard.mjs
+      - name: Diagnóstico somente leitura
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set +x
+          [ -n "$SA" ] || { echo "Falta o segredo FIREBASE_SERVICE_ACCOUNT."; exit 1; }
+          umask 077
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet >/dev/null 2>&1 || { rm -f "$RUNNER_TEMP/sa.json"; echo "Sem como autenticar."; exit 1; }
+          TOKEN="$(gcloud auth print-access-token 2>/dev/null)" || { rm -f "$RUNNER_TEMP/sa.json"; echo "Sem token."; exit 1; }
+          echo "::add-mask::$TOKEN"
+          export TOKEN
+          PUBLICADO_DESDE="$(sed -n '1p' scripts/diagnostics/.executar-diagnostico | tr -d '\r ')"
+          export REPORT_PATH="$RUNNER_TEMP/diagnostico-producao.json"
+          node scripts/diagnostics/production-readonly.mjs > "$RUNNER_TEMP/diag.out" 2>&1 || { sed -e 's/[A-Za-z0-9._-]\{40,\}/***/g' "$RUNNER_TEMP/diag.out" | tail -5; rm -f "$RUNNER_TEMP/sa.json" "$REPORT_PATH"; exit 1; }
+          tail -1 "$RUNNER_TEMP/diag.out" | sed -e 's/[0-9]\+ bytes/N bytes/'
+          node scripts/diagnostics/summarize-production-report.mjs "$REPORT_PATH" "${PUBLICADO_DESDE:-2026-12-03T02:00:00Z}"
+      - name: Apagar credencial e relatório
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json" "$RUNNER_TEMP/diagnostico-producao.json" "$RUNNER_TEMP/diag.out"
