@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nvu-diag-"));
 const log = path.join(dir, "calls.jsonl"), out = path.join(dir, "report.json"), stub = path.join(dir, "fake-net.mjs");
@@ -56,7 +57,7 @@ globalThis.fetch = async (u, init = {}) => {
   return { ok: true, status: 200, text: async () => JSON.stringify(json) };
 };
 `);
-const run = spawnSync(process.execPath, ["--import", path.resolve("scripts/guard-loopback-network.mjs"), "--import", stub, "scripts/diagnostics/production-readonly.mjs"],
+const run = spawnSync(process.execPath, ["--import", pathToFileURL(path.resolve("scripts/guard-loopback-network.mjs")).href, "--import", pathToFileURL(stub).href, "scripts/diagnostics/production-readonly.mjs"],
   { env: { ...process.env, TOKEN: "fake-token", REPORT_PATH: out }, encoding: "utf8" });
 assert.equal(run.status, 0, run.stderr || run.stdout);
 const calls = fs.readFileSync(log, "utf8").trim().split("\n").map(line => JSON.parse(line));
