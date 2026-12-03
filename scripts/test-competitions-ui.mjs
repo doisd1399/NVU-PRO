@@ -124,8 +124,8 @@ try {
     assert.equal(await p.getByRole("button", { name: "Quero patrocinar" }).isDisabled(), true, "sem contato configurado o botão não leva a lugar nenhum"); assert.equal(await p.getByText("Sala de comando").count(), 0, "quem não é organização não vê a sala de comando");
     assert.ok((await p.locator(".arena-group").count()) >= 1, "eventos agrupados por mês");
     await p.getByRole("radio", { name: "Concluídas" }).click(); t = await text(p); assert.match(t, /Estrada Noturna/); assert.doesNotMatch(t, /Duelo de Frotas/);
-    await p.getByRole("radio", { name: "Próximas" }).click(); await p.getByRole("button", { name: /Duelo de Frotas/ }).click(); await p.waitForTimeout(150); assert.match(await p.evaluate(() => window.__path), /^\/driver\/competicoes\/ev2$/);
-    await shot(p, "02-arena-calendario"); await noSideScroll(p, "calendário"); await done(p);
+    await p.getByRole("radio", { name: "Próximas" }).click(); await p.waitForTimeout(300); await shot(p, "02-arena-calendario"); await p.getByRole("button", { name: /Duelo de Frotas/ }).click(); await p.waitForTimeout(150); assert.match(await p.evaluate(() => window.__path), /^\/driver\/competicoes\/ev2$/);
+    await noSideScroll(p, "calendário"); await done(p);
     c.settings = { passPriceCents: 1500, sponsorContact: { label: "Contato oficial NVU", kind: "email", value: "patrocinio@exemplo.org" } };
     p = await page(c, "/driver/competicoes"); await tab(p, "Eventos"); assert.match(await p.getByRole("link", { name: /Quero patrocinar/ }).getAttribute("href"), /^mailto:patrocinio@exemplo\.org/); await done(p);
   });
@@ -322,6 +322,14 @@ try {
     const conditions = await p.getByTestId("invite-conditions").innerText(); has(conditions, ["Condições do convite", "Responda até", "Meta", "Reboque", "Critério de vitória", "exclusivamente pelo Modo PRO", "Modo Print"], "o convidado vê as condições e a regra antes de responder"); has(t, ["Registro das viagens", "Somente Modo PRO"], "linha da prova");
     await p.getByRole("button", { name: "Ver regulamento" }).click(); has(await text(p), ["Critério de vitória", "Maior número de viagens válidas", "Observações", "Não informado"], "regulamento");
     await shot(p, "14-arena-sala-convite"); await noSideScroll(p, "convite");
+    // O nome da empresa embaixo de cada lado do confronto aparece inteiro (até 2 linhas), sem reticências, em 360 e 390 px.
+    for (const width of [360, 390]) {
+      await p.setViewportSize({ width, height: 800 }); await p.waitForTimeout(120);
+      const cut = await p.locator(".arena-vs-side small").evaluateAll(list => list.filter(el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1).map(el => el.textContent));
+      assert.deepEqual(cut, [], `nome da empresa cortado no confronto (${width}px)`); await noSideScroll(p, `convite ${width}`);
+      if (shots) await p.locator(".arena-vs").first().screenshot({ path: path.join(shots, `14b-arena-confronto-${width}.png`) });
+    }
+    await p.setViewportSize({ width: 390, height: 844 });
     await p.getByRole("button", { name: "Aceitar", exact: true }).click(); await p.waitForTimeout(100); assert.deepEqual((await calls(p))[0], { name: "respond", args: ["ch1", "accept"] });
     await p.getByRole("button", { name: "Recusar", exact: true }).click(); await p.waitForTimeout(100); assert.deepEqual((await calls(p))[1], { name: "respond", args: ["ch1", "decline"] });
     await p.getByRole("button", { name: "Propor remarcação" }).click(); await p.getByText("Nada muda até todos aceitarem").waitFor(); assert.equal(await p.getByLabel(/Meta de viagens/).count(), 0, "mais viagens não tem campo de meta");
