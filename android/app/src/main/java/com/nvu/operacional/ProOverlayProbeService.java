@@ -62,7 +62,27 @@ public final class ProOverlayProbeService extends Service {
         if (session != null) session.rebindSurface(owner);
     }
 
-    private void rebindSurface(SimpleAutomationService owner) {
+    /**
+     * The display delivered nothing to the current reader. Build a new reader for the current
+     * screen size and bind it to the SAME virtual display. A second createVirtualDisplay on one
+     * MediaProjection is refused by Android 14+, so the display and the grant are never recreated.
+     */
+    public static boolean rebuildReceiptReader(SimpleAutomationService owner) {
+        ProOverlayProbeService session = active;
+        return session != null && session.rebuildReader(owner);
+    }
+
+    private synchronized boolean rebuildReader(SimpleAutomationService owner) {
+        if (owner == null || receiptOwner != owner || finished || display == null || projection == null) return false;
+        try {
+            return installReceiptReader(owner, true);
+        } catch (Exception error) {
+            android.util.Log.w("NVU-Pro", "Falha ao refazer o leitor de quadros", error);
+            return false;
+        }
+    }
+
+    private synchronized void rebindSurface(SimpleAutomationService owner) {
         if (receiptOwner != owner || finished || display == null || reader == null) return;
         try {
             android.view.Surface surface = reader.getSurface();
@@ -78,34 +98,11 @@ public final class ProOverlayProbeService extends Service {
         if (session != null) session.detachReceiptReader(owner);
     }
 
-    private boolean attachReceiptReader(SimpleAutomationService owner) {
+    private synchronized boolean attachReceiptReader(SimpleAutomationService owner) {
         if (owner == null || finished || reader == null || display == null || projection == null) return false;
         if (receiptOwner != null && receiptOwner != owner) return false;
         try {
-            DisplayMetrics metrics = new DisplayMetrics();
-            WindowManager windows = (WindowManager) getSystemService(WINDOW_SERVICE);
-            if (windows == null) return false;
-            windows.getDefaultDisplay().getRealMetrics(metrics);
-            int width = Math.max(1, metrics.widthPixels);
-            int height = Math.max(1, metrics.heightPixels);
-            if (width != frameWidth || height != frameHeight) {
-                ImageReader next = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2);
-                ImageReader previous = reader;
-                display.resize(width, height, Math.max(1, metrics.densityDpi));
-                display.setSurface(next.getSurface());
-                reader = next;
-                frameWidth = width;
-                frameHeight = height;
-                previous.setOnImageAvailableListener(null, null);
-                previous.close();
-            }
-            receiptOwner = owner;
-            reader.setOnImageAvailableListener(source -> {
-                SimpleAutomationService current = receiptOwner;
-                if (current == owner && !finished) current.consumeTemporaryCaptureFrame(source, frameWidth, frameHeight);
-                else discardFrame(source);
-            }, owner.getReceiptCaptureHandler());
-            return true;
+            return installReceiptReader(owner, false);
         } catch (Exception error) {
             receiptOwner = null;
             if (reader != null) reader.setOnImageAvailableListener(this::discardFrame, frameHandler);
@@ -114,7 +111,35 @@ public final class ProOverlayProbeService extends Service {
         }
     }
 
-    private void detachReceiptReader(SimpleAutomationService owner) {
+    /** Points the shared display at a reader of the current screen size, optionally forcing a new reader. */
+    private boolean installReceiptReader(SimpleAutomationService owner, boolean forceNewReader) {
+        DisplayMetrics metrics = new DisplayMetrics();
+        WindowManager windows = (WindowManager) getSystemService(WINDOW_SERVICE);
+        if (windows == null) return false;
+        windows.getDefaultDisplay().getRealMetrics(metrics);
+        int width = Math.max(1, metrics.widthPixels);
+        int height = Math.max(1, metrics.heightPixels);
+        if (forceNewReader || width != frameWidth || height != frameHeight) {
+            ImageReader next = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2);
+            ImageReader previous = reader;
+            display.resize(width, height, Math.max(1, metrics.densityDpi));
+            display.setSurface(next.getSurface());
+            reader = next;
+            frameWidth = width;
+            frameHeight = height;
+            previous.setOnImageAvailableListener(null, null);
+            previous.close();
+        }
+        receiptOwner = owner;
+        reader.setOnImageAvailableListener(source -> {
+            SimpleAutomationService current = receiptOwner;
+            if (current == owner && !finished) current.consumeTemporaryCaptureFrame(source, frameWidth, frameHeight);
+            else discardFrame(source);
+        }, owner.getReceiptCaptureHandler());
+        return true;
+    }
+
+    private synchronized void detachReceiptReader(SimpleAutomationService owner) {
         if (receiptOwner != owner) return;
         receiptOwner = null;
         if (!finished && reader != null) reader.setOnImageAvailableListener(this::discardFrame, frameHandler);

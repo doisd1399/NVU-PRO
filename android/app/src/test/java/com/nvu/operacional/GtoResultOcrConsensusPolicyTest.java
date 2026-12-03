@@ -131,6 +131,37 @@ public class GtoResultOcrConsensusPolicyTest {
             "Pena de dano Penalidade de tempo Renda total - 202 - 3.503 Continuar"));
     }
 
+    // Tela real do GTO com "Bônus Video ADS: 0": o OCR devolveu os rótulos num bloco e os valores em outro.
+    private static final String GTO_COLUMNS_NO_BONUS =
+        "Resultados\nTotal: EXP:\nGanhos da Viagem:\nDanos a Carga:\nEstacionamento Correto:\nBônus Video ADS:\n"
+        + "$ 46802,29 4680\n0% -0\n50\n0 0\n$ 46802,29 4730";
+
+    @Test
+    public void bonusZeroInColumnLayoutIsNotMistakenForTheTripEarnings() {
+        assertFalse(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus(GTO_COLUMNS_NO_BONUS));
+        assertFalse(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus(GTO_COLUMNS_NO_BONUS.replace("46802,29", "46.802,29")));
+        assertFalse(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus(
+            "Resultados\nGanhos da Viagem: $ 46802,29 4680\nDanos a Carga: 0% -0\nEstacionamento Correto: 50\nBônus Video ADS: 0 0\n$ 46802,29 4730"));
+        // O corte do recorte termina no rótulo e outra leitura traz só o valor.
+        assertFalse(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus("Ganhos da Viagem:\nDanos a Carga:\nBônus Video ADS:\n$ 46802,29"));
+        assertEquals(Long.valueOf(4680229), GtoResultOcrConsensusPolicy.extractAmountCents("gto", GTO_COLUMNS_NO_BONUS));
+    }
+
+    @Test
+    public void realBonusAndDoubledValueAreStillRefusedInBothLayouts() {
+        // Colunas: o total passa do ganho.
+        assertTrue(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus(
+            "Ganhos da Viagem:\nDanos a Carga:\nEstacionamento Correto:\nBônus Video ADS:\n$ 46802,29 4680\n0% -0\n50\n$ 4680,23 468\n$ 51482,52 5198"));
+        assertTrue(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus(
+            "Ganhos da Viagem:\nBônus Video ADS:\n$ 46802,29 4680\n$ 46802,29 4680\n$ 93604,58 9360"));
+        // Linha: o bônus impresso na própria linha nunca é descontado, nem quando o total não foi lido.
+        assertTrue(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus("Ganhos da Viagem: $ 46802,29\nBônus Video ADS: $ 4680,23 468\n$ 51482,52"));
+        assertTrue(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus("Ganhos da Viagem: $ 46802,29\nBônus Video ADS: $ 46802,29"));
+        // Sem poder comparar com o ganho, mantém o bloqueio.
+        assertTrue(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus("Bônus Video ADS:\n$ 46802,29"));
+        assertTrue(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus("Resultados Ganhos da Viagem: $ 100,00 Anúncio assistido"));
+    }
+
     @Test
     public void toe3RewardedBonusLayoutKeepsTheBaseAmountAndStillBlocksTheTrip() {
         String withBonus = "Resultados Renda total: € 2.621 Bônus Video ADS: € 524,20 Total: € 3.145,20";

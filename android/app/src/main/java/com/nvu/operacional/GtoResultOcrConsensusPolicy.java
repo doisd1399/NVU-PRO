@@ -343,22 +343,70 @@ final class GtoResultOcrConsensusPolicy {
      */
     static boolean hasConfirmedRewardedBonus(String rawText) {
         if (rawText == null || rawText.trim().isEmpty()) return false;
+        // Line breaks are kept: they tell a value printed on the label's own row from one that OCR
+        // grouped by column and merely follows the label in the reading order.
         String normalized = Normalizer.normalize(rawText, Normalizer.Form.NFD)
             .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
             .toLowerCase(Locale.ROOT)
-            .replaceAll("\\s+", " ")
+            .replaceAll("[ \\t\\x0B\\f]+", " ")
+            .replaceAll("\\s*[\\r\\n]+\\s*", "\n")
             .trim();
+        String collapsed = normalized.replace('\n', ' ');
         // A positive bonus amount on the result is payment evidence even when
         // OCR does not see a separate "ad watched" label. The untouched
         // "Dobrar valor (ADS)" offer has no bonus amount and stays allowed.
         java.util.regex.Matcher bonus = java.util.regex.Pattern
-            .compile("bonus\\s+(?:video\\s+)?ads?\\s*[:=]?\\s*(?:r\\$|us\\$|eur|usd|€|\\$)?\\s*([0-9]+(?:[.,][0-9]{1,2})?)")
+            .compile("bonus[ \\n]+(?:video[ \\n]+)?ads?([ \\n]*[:=]?[ \\n]*(?:r\\$|us\\$|eur|usd|€|\\$)?[ \\n]*)([0-9]+(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2})?)")
             .matcher(normalized);
         while (bonus.find()) {
-            Long cents = parseAmountCents(bonus.group(1));
-            if (cents != null && cents > 0L) return true;
+            Long cents = parseAmountCents(bonus.group(2));
+            if (cents == null || cents <= 0L) continue;
+            if (isNeighbouringColumnValue(bonus.group(1), cents, collapsed)) continue;
+            return true;
         }
-        return GtoResultCompletionPolicy.isWatchedAdEvidence(normalized);
+        return GtoResultCompletionPolicy.isWatchedAdEvidence(collapsed);
+    }
+
+    /**
+     * OCR may return the grid by column: all the labels ("Ganhos da Viagem", "Danos a Carga",
+     * "Bônus Video ADS") and then all the values. The first number after the bonus label is then the
+     * FIRST value of the values column - the trip earnings - and not the bonus (a result with
+     * "Bônus Video ADS: 0" was refused as "bonus or doubled value").
+     *
+     * It is only treated as that neighbouring value when all of this holds: it sits on another line
+     * than the label, it is exactly the trip earnings and no larger amount with a currency sign exists
+     * on the screen. A real bonus or a doubled value always makes the total larger than the earnings,
+     * and a bonus printed on the label's own row is never discounted, so neither stops being refused.
+     */
+    private static boolean isNeighbouringColumnValue(String gapAfterLabel, long candidateCents, String collapsed) {
+        if (gapAfterLabel == null || gapAfterLabel.indexOf('\n') < 0) return false;
+        Long earnings = earningsAmountCents(collapsed);
+        if (earnings == null || earnings != candidateCents) return false;
+        long largest = 0L;
+        java.util.regex.Matcher money = java.util.regex.Pattern
+            .compile("(?:r\\$|us\\$|eur|usd|brl|€|\\$)\\s*([0-9]+(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2})?)")
+            .matcher(collapsed);
+        while (money.find()) {
+            Long cents = parseAmountCents(money.group(1));
+            if (cents != null && cents > largest) largest = cents;
+        }
+        return largest <= candidateCents;
+    }
+
+    private static Long earningsAmountCents(String collapsed) {
+        for (String label : new String[]{"ganhos da viagem", "renda total", "valor a receber"}) {
+            int from = collapsed.indexOf(label);
+            if (from < 0) continue;
+            String tail = collapsed.substring(from + label.length(), Math.min(collapsed.length(), from + label.length() + 100));
+            java.util.regex.Matcher amount = java.util.regex.Pattern
+                .compile("(?:r\\$|us\\$|eur|brl|€|\\$)?\\s*([0-9]+(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2})?)")
+                .matcher(tail);
+            if (amount.find()) {
+                Long cents = parseAmountCents(amount.group(1));
+                if (cents != null && cents > 0L) return cents;
+            }
+        }
+        return null;
     }
 
     static String formatAmountCents(long cents) {

@@ -331,6 +331,7 @@
     "test:profile-cover-498": "node --import tsx scripts/test-profile-cover-498.mts",
     "test:profile-cover-498-ui": "node scripts/test-profile-cover-498-ui.mjs",
     "test:profile-avatar-edit": "node scripts/test-profile-avatar-edit.mjs",
+    "test:pro-capture-no-frame": "node scripts/test-pro-capture-no-frame-recovery.mjs",
     "test:senior-moderation-ui": "node scripts/test-senior-moderation-ui.mjs",
     "test:senior-trip-removal": "node scripts/emulators-exec-clean.mjs auth,firestore \"node scripts/test-senior-trip-removal-emulator.mjs\"",
     "test:approved-profile-499-ui": "NVU_PROFILE_499_UI=true node scripts/test-profile-cover-498-ui.mjs",

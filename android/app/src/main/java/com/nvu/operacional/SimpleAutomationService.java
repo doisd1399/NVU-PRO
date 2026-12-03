@@ -271,6 +271,10 @@ public final class SimpleAutomationService extends Service {
     private volatile int lastFrameHeight;
     private volatile int captureFramesSeen;
     private volatile int captureFreshFrameRequests;
+    // Kicks sent while no read has happened yet have their own budget so a silent display cannot
+    // use up the ones the later "result not confirmed" retries need.
+    private volatile int captureNoFrameKicks;
+    private volatile int captureReaderRebuilds;
     private volatile long captureLastFreshFrameAt;
     private final java.util.concurrent.atomic.AtomicBoolean captureRetryScheduled = new java.util.concurrent.atomic.AtomicBoolean(false);
     private volatile Long captureToe3PreviousAmount;
@@ -281,6 +285,11 @@ public final class SimpleAutomationService extends Service {
     private static final long CAPTURE_FRAME_RETRY_MS = 160L;
     private static final long CAPTURE_RETRY_POLL_MS = 400L;
     private static final int CAPTURE_MAX_FRESH_FRAME_REQUESTS = 12;
+    private static final int CAPTURE_MAX_NO_FRAME_KICKS = 20;
+    // No frame at all after this long: build a new reader on the same display (never a new display or
+    // a new authorization). Tried at 3.5 s and again at 7 s, well inside the 30 s watchdog.
+    private static final long CAPTURE_REBUILD_AFTER_MS = 3500L;
+    private static final int CAPTURE_MAX_READER_REBUILDS = 2;
     // Four independent OCR passes can take longer than the old eight-second
     // timer on a busy phone. Keep a bounded capture without aborting an active
     // read and report separately when the projection supplies no frames.
@@ -2043,6 +2052,8 @@ public final class SimpleAutomationService extends Service {
         if (!temporaryReceiptCapture || !captureFrameRequested) return;
         if (ProOverlayProbeService.beginReceiptCapture(this)) {
             scheduleCaptureWatchdog();
+            // The reused display may never send a frame for a static or just-resized screen.
+            scheduleCaptureRetry(captureStartedElapsedAt);
             return;
         }
         if (retriesRemaining > 0 && ProOverlayProbeService.isActive()) {
@@ -2110,6 +2121,8 @@ public final class SimpleAutomationService extends Service {
             // removed all overlays and must remain visually invisible until the
             // Web bridge acknowledges the receipt.
             scheduleCaptureWatchdog();
+            // A display only sends a frame when the screen changes: ask for one from the start.
+            scheduleCaptureRetry(captureStartedElapsedAt);
         } catch (Exception error) {
             failCapture("Falha ao iniciar captura: " + error.getClass().getSimpleName());
         }
@@ -2128,12 +2141,13 @@ public final class SimpleAutomationService extends Service {
             return;
         }
         final String message = captureOcrAttempts == 0
-            ? "A captura autorizada não forneceu imagens. Reabra o resultado e tente novamente."
+            ? "A captura autorizada não forneceu imagens. Reabra o resultado e tente novamente." + captureFrameDebug()
             : captureOcrInFlight
                 ? "A leitura do resultado demorou. Tente capturar novamente."
                 : "Não foi possível confirmar o valor do recebimento. Mantenha o resultado aberto e tente novamente." + debugSuffix();
         android.util.Log.w(PRO_TIMING_TAG, "stage=capture_watchdog elapsedMs=" + elapsed
             + " frameAttempts=" + captureOcrAttempts + " ocrInFlight=" + captureOcrInFlight
+            + " framesSeen=" + captureFramesSeen + " kicks=" + captureNoFrameKicks + " rebuilds=" + captureReaderRebuilds
             + " temporaryProjection=" + temporaryReceiptCapture);
         mainHandlerPost(() -> {
             if (captureFrameRequested && captureStartedElapsedAt == captureId) failCapture(message);
@@ -2312,6 +2326,8 @@ public final class SimpleAutomationService extends Service {
         lastFrameReader = null;
         captureFramesSeen = 0;
         captureFreshFrameRequests = 0;
+        captureNoFrameKicks = 0;
+        captureReaderRebuilds = 0;
         captureLastFreshFrameAt = 0L;
         captureRetryScheduled.set(false);
         captureToe3PreviousAmount = null;
@@ -2341,16 +2357,73 @@ public final class SimpleAutomationService extends Service {
             if (reader != null) {
                 try { captureLatestFrame(reader, lastFrameWidth, lastFrameHeight); } catch (Exception ignored) {}
             }
-            if (captureOcrAttempts == before && !captureOcrInFlight) requestFreshCaptureFrame();
+            if (captureOcrAttempts == before && !captureOcrInFlight) {
+                // Nothing was read yet: after a few silent seconds rebuild the reader before asking again.
+                if (before > 0 || !rebuildCaptureReaderIfSilent()) requestFreshCaptureFrame();
+            }
         }
         scheduleCaptureRetry(captureId);
     }
 
+    /**
+     * No frame has reached the OCR for several seconds. Replace only the ImageReader (same display, same
+     * authorization; Android 14+ refuses a second createVirtualDisplay on one projection).
+     */
+    private boolean rebuildCaptureReaderIfSilent() {
+        if (captureOcrAttempts != 0 || captureOcrInFlight || captureReaderRebuilds >= CAPTURE_MAX_READER_REBUILDS) return false;
+        long elapsed = SystemClock.elapsedRealtime() - captureStartedElapsedAt;
+        if (elapsed < CAPTURE_REBUILD_AFTER_MS * (captureReaderRebuilds + 1)) return false;
+        captureReaderRebuilds += 1;
+        boolean rebuilt = false;
+        try {
+            rebuilt = temporaryReceiptCapture ? ProOverlayProbeService.rebuildReceiptReader(this) : rebuildDirectCaptureReader();
+        } catch (Exception error) {
+            android.util.Log.w(PRO_TIMING_TAG, "stage=reader_rebuild_failed " + error.getClass().getSimpleName());
+        }
+        // The previous reader is closed on success; never poll it again.
+        if (rebuilt) lastFrameReader = null;
+        android.util.Log.i(PRO_TIMING_TAG, "stage=reader_rebuild rebuilt=" + rebuilt + " n=" + captureReaderRebuilds
+            + " elapsedMs=" + elapsed + " framesSeen=" + captureFramesSeen + " temporaryProjection=" + temporaryReceiptCapture);
+        return rebuilt;
+    }
+
+    private boolean rebuildDirectCaptureReader() {
+        if (virtualDisplay == null || imageReader == null) return false;
+        final android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
+        final int width = Math.max(1, metrics.widthPixels);
+        final int height = Math.max(1, metrics.heightPixels);
+        final ImageReader next = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2);
+        final ImageReader previous = imageReader;
+        try {
+            virtualDisplay.resize(width, height, Math.max(1, metrics.densityDpi));
+            virtualDisplay.setSurface(next.getSurface());
+        } catch (RuntimeException error) {
+            next.close();
+            throw error;
+        }
+        next.setOnImageAvailableListener(reader -> captureLatestFrame(reader, width, height), captureHandler);
+        imageReader = next;
+        try { previous.setOnImageAvailableListener(null, null); previous.close(); } catch (Exception ignored) {}
+        return true;
+    }
+
+    /** Short frame diagnostics for the "no images" message, so the next report says what the display did. */
+    private String captureFrameDebug() {
+        return " (quadros " + captureFramesSeen + ", pedidos de quadro " + (captureNoFrameKicks + captureFreshFrameRequests)
+            + ", leitores refeitos " + captureReaderRebuilds + ", " + (temporaryReceiptCapture ? "captura única" : "captura direta") + ")";
+    }
+
     private void requestFreshCaptureFrame() {
         long now = SystemClock.elapsedRealtime();
-        if (captureFreshFrameRequests >= CAPTURE_MAX_FRESH_FRAME_REQUESTS || now - captureLastFreshFrameAt < 1000L) return;
+        if (now - captureLastFreshFrameAt < 1000L) return;
+        if (captureOcrAttempts == 0) {
+            if (captureNoFrameKicks >= CAPTURE_MAX_NO_FRAME_KICKS) return;
+            captureNoFrameKicks += 1;
+        } else {
+            if (captureFreshFrameRequests >= CAPTURE_MAX_FRESH_FRAME_REQUESTS) return;
+            captureFreshFrameRequests += 1;
+        }
         captureLastFreshFrameAt = now;
-        captureFreshFrameRequests += 1;
         try {
             if (temporaryReceiptCapture) {
                 ProOverlayProbeService.requestFreshFrame(this);

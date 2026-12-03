@@ -150,6 +150,7 @@
       "arena-p0-baseline",
       "firestore-indexes",
       "profile-avatar-edit",
+      "pro-capture-no-frame-recovery",
       "senior-moderation-ui",
       "senior-trip-removal-emulator",
       "production-diagnostic-guard"
@@ -255,6 +256,7 @@
       "arena-p0-baseline",
       "firestore-indexes",
       "profile-avatar-edit",
+      "pro-capture-no-frame-recovery",
       "senior-moderation-ui",
       "senior-trip-removal-emulator",
       "production-diagnostic-guard"
@@ -1149,6 +1151,14 @@
         "scripts/test-arena-cinematic-ui.mjs"
       ],
       "timeoutMs": 240000
+    },
+    "pro-capture-no-frame-recovery": {
+      "label": "Modo Pro sem quadros da tela (contrato do código nativo): reenvio de quadros desde o início da captura, leitor refeito na mesma tela virtual sem nova autorização, orçamentos separados e diagnóstico no aviso",
+      "kind": "controlled",
+      "args": [
+        "scripts/test-pro-capture-no-frame-recovery.mjs"
+      ],
+      "timeoutMs": 60000
     },
     "senior-moderation-ui": {
       "label": "Painel Sênior › Suspensos e bloqueados: abas com contagem, 'Ver perfil' e 'Remover todas as viagens' para cada participante; confirmação forte (motivo + frase exata + contagem da prévia); o servidor só aceita Sênior ativo e não mexe em carteiras, prêmios nem notificações",
