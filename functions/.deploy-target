@@ -1,2 +1,3 @@
-storage
-# Etapa 1/4 (autorizada pelo usuario: abordagem recomendada, ordem Storage > Firestore > funcoes > Web). Storage: acrescenta arena-posters/ e restringe company-logos a gestao da empresa; diagnostico v2 de 03/12/2026: producao nao tem linha que o repositorio nao tenha.
+firestore:rules
+aceitar-regras-divergentes
+# Etapa 2/4 (autorizada pelo usuario: "autorizo publicar as regras do Firestore"). Firestore: +45 linhas (leitura do desafio/progresso pela gestao, prova e horario da viagem protegidos). Unica linha so em producao: um comentario reescrito (nenhuma regra removida; conferido contra o ruleset publicado em 02/12/2026).
