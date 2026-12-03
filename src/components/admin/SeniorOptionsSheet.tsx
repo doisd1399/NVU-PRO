@@ -21,7 +21,7 @@ const GROUPS: { title: string; options: Option[] }[] = [
     { id: "work-mode", label: "Controle de envio de viagens", hint: "Libere ou bloqueie os modos de envio por simulador.", icon: Wrench },
   ] },
   { title: "Moderação", options: [
-    { id: "suspended", label: "Membros suspensos", hint: "Consulta persistida no servidor.", icon: UserX, tone: "danger" },
+    { id: "suspended", label: "Suspensos e bloqueados", hint: "Veja os perfis, remova viagens em caso de trapaça e gerencie as contas.", icon: UserX, tone: "danger" },
   ] },
 ];
 

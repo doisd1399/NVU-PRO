@@ -2,9 +2,10 @@ import { CachedImage } from "../common/CachedImage";
 import { formatSimulatorLabel } from "../../lib/simulatorOptions";
 import { driverDisplayIdentity } from "../../lib/driverDisplayIdentity";
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Mail, RefreshCw, User, X } from "lucide-react";
+import { AlertTriangle, Mail, RefreshCw, Trash2, User, X } from "lucide-react";
 import { toast } from "sonner";
 import { SeniorMemberActions } from "./SeniorMemberActions";
+import { RemoveMemberTripsDialog } from "./RemoveMemberTripsDialog";
 import {
   endSeniorOperationalSuspension,
   reverseSeniorSuspension,
@@ -17,6 +18,8 @@ export interface SuspendedMembersModalProps {
   error?: string;
   onClose: () => void;
   onRefresh: () => Promise<void> | void;
+  /** Abre o perfil público do participante (a tela chamadora controla a volta). */
+  onViewProfile?: (userId: string) => void;
 }
 
 const asDate = (value: any): Date | null => {
@@ -53,9 +56,12 @@ export function SuspendedMembersModal({
   error = "",
   onClose,
   onRefresh,
+  onViewProfile,
 }: SuspendedMembersModalProps) {
   const [now, setNow] = useState(() => Date.now());
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
+  const [tab, setTab] = useState<"suspended" | "blocked">("suspended");
+  const [removeTripsTarget, setRemoveTripsTarget] = useState<{ userId: string; name: string } | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -63,9 +69,16 @@ export function SuspendedMembersModal({
     return () => window.clearInterval(timer);
   }, [open]);
 
+  const isBlockedRecord = (record: any) => String(record?.suspensionType || record?.suspension?.type || "").toLowerCase() === "blocked";
+  const counts = useMemo(() => ({
+    blocked: records.filter(isBlockedRecord).length,
+    suspended: records.filter((record) => !isBlockedRecord(record)).length,
+  }), [records]);
   const sortedRecords = useMemo(
-    () => [...records].sort((a, b) => String(a?.companyName || "").localeCompare(String(b?.companyName || ""))),
-    [records],
+    () => records
+      .filter((record) => (tab === "blocked") === isBlockedRecord(record))
+      .sort((a, b) => String(a?.companyName || "").localeCompare(String(b?.companyName || ""))),
+    [records, tab],
   );
 
   if (!open || typeof document === "undefined") return null;
@@ -112,7 +125,7 @@ export function SuspendedMembersModal({
         <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-white/10">
           <div>
             <h2 id="suspended-members-title" className="text-lg font-bold text-slate-900 dark:text-white">
-              Membros suspensos
+              Suspensos e bloqueados
             </h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-nvu-muted">
               Consulta persistida no servidor · {records.length} registro(s)
@@ -139,6 +152,22 @@ export function SuspendedMembersModal({
           </div>
         </header>
 
+        <div className="flex gap-2 border-b border-slate-100 px-5 py-2 dark:border-white/10" role="tablist" aria-label="Seção">
+          {([["suspended", "Suspensos", counts.suspended], ["blocked", "Contas bloqueadas", counts.blocked]] as const).map(([id, label, total]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              data-tab={id}
+              onClick={() => setTab(id)}
+              className={`rounded-full px-3 py-1.5 text-xs font-bold ${tab === id ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-nvu-text-soft"}`}
+            >
+              {label} ({total})
+            </button>
+          ))}
+        </div>
+
         <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
           {error && (
             <div className="mb-3 flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300">
@@ -148,7 +177,7 @@ export function SuspendedMembersModal({
           )}
 
           {loading && !sortedRecords.length ? (
-            <div className="flex justify-center py-16 text-sm text-slate-500">Consultando membros suspensos...</div>
+            <div className="flex justify-center py-16 text-sm text-slate-500">Consultando suspensos e bloqueados...</div>
           ) : sortedRecords.length ? (
             <div className="grid gap-3 lg:grid-cols-2">
               {sortedRecords.map((record, index) => {
@@ -164,6 +193,7 @@ export function SuspendedMembersModal({
                 const elapsed = suspendedAt ? Math.max(0, now - suspendedAt.getTime()) : null;
                 const photo = driverDisplayIdentity(user).profilePhotoURL;
                 const type = String(record?.suspensionType || suspension?.type || "account").toLowerCase();
+                const blocked = type === "blocked";
                 const member = {
                   ...membership,
                   userId,
@@ -186,10 +216,10 @@ export function SuspendedMembersModal({
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">{memberName(user)}</h3>
                           <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold uppercase text-red-700 dark:bg-red-400/10 dark:text-red-300">
-                            {expired ? "Expirada" : "Suspenso"}
+                            {blocked ? "Bloqueado" : expired ? "Expirada" : "Suspenso"}
                           </span>
                           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 dark:bg-white/10 dark:text-nvu-text-soft">
-                            {type === "operational" ? "Operacional" : "Conta"}
+                            {blocked ? "Conta bloqueada" : type === "operational" ? "Operacional" : "Conta"}
                           </span>
                         </div>
                         <p className="mt-1 flex items-center gap-1 truncate text-xs text-slate-500 dark:text-nvu-muted">
@@ -219,15 +249,35 @@ export function SuspendedMembersModal({
                     </dl>
 
                     <div className="mt-4 space-y-1.5 rounded-xl border border-slate-200 bg-white p-3 text-xs dark:border-white/10 dark:bg-nvu-surface">
-                      <p><strong>Suspenso em:</strong> {suspendedAt ? suspendedAt.toLocaleString("pt-BR") : "Não informado"}</p>
-                      <p><strong>Duração:</strong> {expiresAt && suspendedAt ? formatDuration(expiresAt.getTime() - suspendedAt.getTime()) : "Indeterminada"}</p>
-                      <p><strong>Decorrido:</strong> {elapsed === null ? "Não informado" : formatDuration(elapsed)}</p>
-                      <p><strong>Tempo restante:</strong> {expiresAt ? (expired ? "Expirada" : formatDuration(remaining || 0)) : "Indeterminado"}</p>
+                      <p><strong>{blocked ? "Bloqueado em" : "Suspenso em"}:</strong> {suspendedAt ? suspendedAt.toLocaleString("pt-BR") : "Não informado"}</p>
+                      {!blocked && <p><strong>Duração:</strong> {expiresAt && suspendedAt ? formatDuration(expiresAt.getTime() - suspendedAt.getTime()) : "Indeterminada"}</p>}
+                      {!blocked && <p><strong>Decorrido:</strong> {elapsed === null ? "Não informado" : formatDuration(elapsed)}</p>}
+                      {!blocked && <p><strong>Tempo restante:</strong> {expiresAt ? (expired ? "Expirada" : formatDuration(remaining || 0)) : "Indeterminado"}</p>}
                       <p className="pt-1 text-slate-600 dark:text-nvu-text-soft"><strong>Motivo:</strong> {suspension?.reason || record?.reason || (Array.isArray(suspension?.reasons) ? suspension.reasons.join(", ") : "Não informado")}</p>
                       {suspension?.message && <p className="text-slate-600 dark:text-nvu-text-soft"><strong>Mensagem:</strong> {suspension.message}</p>}
                     </div>
 
                     <div className="mt-3 flex flex-wrap justify-end gap-2">
+                      {userId && onViewProfile && (
+                        <button
+                          type="button"
+                          data-action="view-profile"
+                          onClick={() => onViewProfile(userId)}
+                          className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:text-nvu-text dark:hover:bg-white/5"
+                        >
+                          Ver perfil
+                        </button>
+                      )}
+                      {userId && (
+                        <button
+                          type="button"
+                          data-action="remove-all-trips"
+                          onClick={() => setRemoveTripsTarget({ userId, name: memberName(user) })}
+                          className="inline-flex items-center gap-1 rounded-xl border border-red-200 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-50 dark:border-red-900/50 dark:text-red-300 dark:hover:bg-red-950/20"
+                        >
+                          <Trash2 size={13} aria-hidden="true" />Remover todas as viagens
+                        </button>
+                      )}
                       {userId && companyId && (
                         <SeniorMemberActions
                           member={member}
@@ -238,14 +288,14 @@ export function SuspendedMembersModal({
                           onUpdated={() => void onRefresh()}
                         />
                       )}
-                      <button
+                      {!blocked && <button
                         type="button"
                         onClick={() => void endSuspension(record)}
                         disabled={!userId || !companyId || busyUserId === userId}
                         className="rounded-xl bg-amber-600 px-3 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"
                       >
                         {busyUserId === userId ? "Encerrando..." : "Encerrar suspensão"}
-                      </button>
+                      </button>}
                     </div>
                   </article>
                 );
@@ -253,11 +303,18 @@ export function SuspendedMembersModal({
             </div>
           ) : (
             <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center text-sm text-slate-500 dark:border-white/10">
-              Nenhum membro suspenso gerenciável foi encontrado.
+              {tab === "blocked" ? "Nenhuma conta bloqueada foi encontrada." : "Nenhum membro suspenso gerenciável foi encontrado."}
             </div>
           )}
         </div>
       </div>
+      {removeTripsTarget && (
+        <RemoveMemberTripsDialog
+          userId={removeTripsTarget.userId}
+          memberName={removeTripsTarget.name}
+          onClose={() => setRemoveTripsTarget(null)}
+        />
+      )}
     </div>
   );
 }

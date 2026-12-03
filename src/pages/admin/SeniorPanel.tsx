@@ -74,6 +74,7 @@ import { SimpleCityManagerModal } from "../../components/admin/SimpleCityManager
 import { CreateNewsModal } from "../../components/admin/CreateNewsModal";
 import { SeniorMemberActions } from "../../components/admin/SeniorMemberActions";
 import { SuspendedMembersModal } from "../../components/admin/SuspendedMembersModal";
+import { profilePath } from "../../lib/chat";
 import { AppGuidesManagerModal } from "../../components/admin/AppGuidesManagerModal";
 import { SeniorOptionsSheet } from "../../components/admin/SeniorOptionsSheet";
 import { ArenaEventsManagerModal } from "../../components/admin/ArenaEventsManagerModal";
@@ -222,6 +223,15 @@ export default function SeniorPanel() {
     }
   }, []);
   const [unlocked, setUnlocked] = useState(false);
+  /** Ao voltar do perfil de um participante, reabre a lista de suspensos/bloqueados de onde o Sênior saiu. */
+  useEffect(() => {
+    const state = location.state && typeof location.state === "object" ? location.state as Record<string, unknown> : null;
+    if (!unlocked || state?.openSuspendedMembers !== true) return;
+    const { openSuspendedMembers: _consumed, ...rest } = state;
+    navigate(location.pathname, { replace: true, state: rest });
+    setIsSuspendedMembersOpen(true);
+    void loadSuspendedMembers();
+  }, [unlocked, location.state, location.pathname, navigate, loadSuspendedMembers]);
   const [seniorClaimConfirmed, setSeniorClaimConfirmed] = useState(false);
 
   useEffect(() => {
@@ -2406,6 +2416,11 @@ export default function SeniorPanel() {
         error={suspendedMembersError}
         onClose={() => setIsSuspendedMembersOpen(false)}
         onRefresh={loadSuspendedMembers}
+        onViewProfile={(userId) => {
+          const path = profilePath("admin", { kind: "driver", id: userId });
+          if (!path) return;
+          navigate(path, { state: { returnUrl: location.pathname, returnState: { ...(location.state && typeof location.state === "object" ? location.state as Record<string, unknown> : {}), openSuspendedMembers: true } } });
+        }}
       />
 
       {isGuidesManagerOpen && <AppGuidesManagerModal onClose={() => setIsGuidesManagerOpen(false)} />}

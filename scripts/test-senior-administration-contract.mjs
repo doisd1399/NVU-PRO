@@ -10,7 +10,7 @@ const combined = [panel, member, suspendedModal, service].join('\n');
 const requiredPanel = [
   'Suspensão operacional', 'Encerrar suspensão operacional', 'Suspender conta', 'Reativar conta',
   'Excluir perfil/conta', 'Remover da frota', 'Responsável pela empresa', 'Conta ativa', 'Conta suspensa',
-  'Controle de envio de viagens', 'Membros suspensos', 'Consulta persistida no servidor', 'Encerrar suspensão',
+  'Controle de envio de viagens', 'Suspensos e bloqueados', 'Consulta persistida no servidor', 'Encerrar suspensão',
   'Não foi possível consultar os membros suspensos no servidor.',
   'Não foi possível concluir a operação no servidor.',
 ];

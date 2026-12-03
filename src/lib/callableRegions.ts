@@ -34,6 +34,8 @@ export const DUAL_REGION_CALLABLES: readonly string[] = [
   "endSeniorOperationalSuspension",
   "reverseSeniorSuspension",
   "listSeniorSuspendedMembers",
+  "previewSeniorMemberTripRemoval",
+  "removeAllMemberTripsSenior",
   "approveDriverRequest",
   "rejectDriverRequest",
   "approveRecruitmentApplication",

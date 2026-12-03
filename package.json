@@ -1,7 +1,7 @@
 {
   "name": "nvu-operacional",
   "private": true,
-  "version": "2.3.308",
+  "version": "2.3.309",
   "stableReleaseName": "NVU PRO Auditoria 2026-10-27 (candidata)",
   "officialStableRelease": false,
   "selfHostedOtaEnabled": false,
@@ -331,6 +331,8 @@
     "test:profile-cover-498": "node --import tsx scripts/test-profile-cover-498.mts",
     "test:profile-cover-498-ui": "node scripts/test-profile-cover-498-ui.mjs",
     "test:profile-avatar-edit": "node scripts/test-profile-avatar-edit.mjs",
+    "test:senior-moderation-ui": "node scripts/test-senior-moderation-ui.mjs",
+    "test:senior-trip-removal": "node scripts/emulators-exec-clean.mjs auth,firestore \"node scripts/test-senior-trip-removal-emulator.mjs\"",
     "test:approved-profile-499-ui": "NVU_PROFILE_499_UI=true node scripts/test-profile-cover-498-ui.mjs",
     "test:storage-media-rules": "node scripts/emulators-exec-clean.mjs firestore,storage \"node --import ./scripts/guard-loopback-network.mjs scripts/test-storage-media-rules.mjs\"",
     "test:image-uploads-emulator": "node scripts/emulators-exec-clean.mjs auth,firestore,storage \"node scripts/test-image-uploads-emulator.mjs\"",

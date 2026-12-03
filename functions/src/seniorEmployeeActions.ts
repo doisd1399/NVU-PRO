@@ -63,6 +63,10 @@ const requireTargetContext = async (targetUserId: string, companyId: string) => 
   return { membershipQuery, company, isOwner };
 };
 
+const BLOCKED_STATUSES = ["blocked", "disabled"] as const;
+const isBlockedAccount = (user: RecordLike): boolean =>
+  user.deleted !== true && [user.accountStatus, user.status].some((value) => (BLOCKED_STATUSES as readonly string[]).includes(text(value).toLowerCase()));
+
 const parseDate = (value: unknown): Date | null => {
   if (!value) return null;
   if (typeof (value as any)?.toDate === "function") return (value as any).toDate();
@@ -199,14 +203,18 @@ export const listSeniorSuspendedMembers = functions.region(...CALLABLE_REGIONS).
   // 2) operational suspension: operationalSuspendedUntil / operationalSuspension.endsAt
   // The previous implementation queried only schema #1, so a driver blocked by
   // the moderation flow (schema #2) was invisible to this management view.
-  const [accountSnapshot, operationalSnapshot, nestedOperationalSnapshot] = await Promise.all([
+  // 3) blocked/disabled accounts (accountStatus or legacy status): listed in
+  //    their own section so the Senior can open the profile and act on them.
+  const [accountSnapshot, operationalSnapshot, nestedOperationalSnapshot, blockedByAccountStatus, blockedByStatus] = await Promise.all([
     db.collection("users").where("accountStatus", "==", "suspended").limit(500).get(),
     db.collection("users").where("operationalSuspendedUntil", ">", nowTimestamp).limit(500).get(),
     db.collection("users").where("operationalSuspension.endsAt", ">", nowTimestamp).limit(500).get(),
+    db.collection("users").where("accountStatus", "in", [...BLOCKED_STATUSES]).limit(500).get(),
+    db.collection("users").where("status", "in", [...BLOCKED_STATUSES]).limit(500).get(),
   ]);
 
   const userDocs = new Map<string, any>();
-  for (const snapshot of [accountSnapshot, operationalSnapshot, nestedOperationalSnapshot]) {
+  for (const snapshot of [accountSnapshot, operationalSnapshot, nestedOperationalSnapshot, blockedByAccountStatus, blockedByStatus]) {
     snapshot.docs.forEach((doc) => userDocs.set(doc.id, doc));
   }
 
@@ -255,10 +263,26 @@ export const listSeniorSuspendedMembers = functions.region(...CALLABLE_REGIONS).
     const operationalStartsAt = parseDate(user.operationalSuspendedAt ?? currentOperational.startsAt);
     const operationalActive = Boolean(operationalEndsAt && operationalEndsAt.getTime() > now);
 
-    if (!accountActive && !operationalActive) continue;
+    const blockedActive = isBlockedAccount(user);
 
-    const suspensionType: "account" | "operational" = accountActive ? "account" : "operational";
-    const normalizedSuspension = suspensionType === "account"
+    if (!accountActive && !operationalActive && !blockedActive) continue;
+
+    const suspensionType: "account" | "operational" | "blocked" = blockedActive ? "blocked" : accountActive ? "account" : "operational";
+    const normalizedSuspension = suspensionType === "blocked"
+      ? {
+          active: true,
+          type: "blocked",
+          suspendedAt: user.blockedAt ?? user.statusChangedAt ?? accountSuspension.suspendedAt ?? null,
+          expiresAt: null,
+          durationHours: null,
+          reason: text(user.blockedReason ?? user.blockReason ?? accountSuspension.reason),
+          reasons: [],
+          message: "",
+          suspendedBy: text(user.blockedBy ?? accountSuspension.suspendedBy),
+          actionId: text(accountSuspension.actionId),
+          companyId: text(accountSuspension.companyId),
+        }
+      : suspensionType === "account"
       ? {
           active: true,
           type: "account",
@@ -296,12 +320,12 @@ export const listSeniorSuspendedMembers = functions.region(...CALLABLE_REGIONS).
     const targetCompanies = Array.from(companies.entries());
     if (targetCompanies.length === 0) {
       const fallbackCompanyId = text(normalizedSuspension.companyId);
-      if (fallbackCompanyId) {
+      if (fallbackCompanyId || suspensionType === "blocked") {
         result.push({
           user,
           userId: userDoc.id,
           companyId: fallbackCompanyId,
-          companyName: fallbackCompanyId,
+          companyName: fallbackCompanyId || "Sem empresa vinculada",
           company: {},
           membership: { userId: userDoc.id, companyId: fallbackCompanyId, role: "driver" },
           suspensionType,

@@ -143,7 +143,7 @@ try {
       await page.getByTestId("senior-options-sheet").waitFor();
       await sheetAtBottom(page);
       assert.equal(await page.locator(".nvu-central-sheet > header h2").textContent(), "Opções");
-      for (const label of ["Gerenciar comunicados", "Gerenciar guias", "Eventos da Arena", "Pagamentos da Arena", "Gerenciar simuladores", "Gerenciar cidades", "Controle de envio de viagens", "Membros suspensos"]) assert(await page.getByText(label, { exact: true }).isVisible(), label);
+      for (const label of ["Gerenciar comunicados", "Gerenciar guias", "Eventos da Arena", "Pagamentos da Arena", "Gerenciar simuladores", "Gerenciar cidades", "Controle de envio de viagens", "Suspensos e bloqueados"]) assert(await page.getByText(label, { exact: true }).isVisible(), label);
       assert.equal(await page.locator(".nvu-senior-group").count(), 3);
       assert.equal(await page.locator(".nvu-central-overlay-sheet").count(), 1, "same overlay as Informações da operação");
       await shot(page, `options-${theme}`);

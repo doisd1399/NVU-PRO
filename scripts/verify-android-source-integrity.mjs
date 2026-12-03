@@ -26,7 +26,7 @@ const markers = [
   'Suspensão operacional', 'Encerrar suspensão operacional', 'Suspender conta',
   'Reativar conta', 'Excluir perfil/conta', 'Remover da frota',
   'Responsável pela empresa', 'Conta ativa', 'Conta suspensa',
-  'Controle de envio', 'Membros suspensos', 'Consulta persistida no servidor', 'Encerrar suspensão',
+  'Controle de envio', 'Suspensos e bloqueados', 'Consulta persistida no servidor', 'Encerrar suspensão',
   'removeDriverFromFleetSenior', 'suspendSeniorAccount', 'reactivateSeniorAccount',
   'deleteSeniorProfile', 'reverseSeniorSuspension', 'endSeniorOperationalSuspension',
   'listSeniorSuspendedMembers', 'updateWorkModeAvailability',

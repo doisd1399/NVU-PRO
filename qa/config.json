@@ -150,6 +150,8 @@
       "arena-p0-baseline",
       "firestore-indexes",
       "profile-avatar-edit",
+      "senior-moderation-ui",
+      "senior-trip-removal-emulator",
       "production-diagnostic-guard"
     ],
     "release": [
@@ -253,6 +255,8 @@
       "arena-p0-baseline",
       "firestore-indexes",
       "profile-avatar-edit",
+      "senior-moderation-ui",
+      "senior-trip-removal-emulator",
       "production-diagnostic-guard"
     ]
   },
@@ -1145,6 +1149,24 @@
         "scripts/test-arena-cinematic-ui.mjs"
       ],
       "timeoutMs": 240000
+    },
+    "senior-moderation-ui": {
+      "label": "Painel Sênior › Suspensos e bloqueados: abas com contagem, 'Ver perfil' e 'Remover todas as viagens' para cada participante; confirmação forte (motivo + frase exata + contagem da prévia); o servidor só aceita Sênior ativo e não mexe em carteiras, prêmios nem notificações",
+      "kind": "controlled",
+      "args": [
+        "scripts/test-senior-moderation-ui.mjs"
+      ],
+      "timeoutMs": 90000
+    },
+    "senior-trip-removal-emulator": {
+      "label": "Funções reais do Painel Sênior contra Auth/Firestore do emulador: lista inclui contas bloqueadas; prévia só de leitura; remoção em lotes (451 viagens) com exclusão lógica canônica, slots, auditoria com estado anterior, idempotência, recusas (sem confirmação/motivo, contagem divergente, própria conta, não Sênior) e carteiras/outros participantes intactos",
+      "kind": "controlled",
+      "args": [
+        "scripts/emulators-exec-clean.mjs",
+        "auth,firestore",
+        "node scripts/test-senior-trip-removal-emulator.mjs"
+      ],
+      "timeoutMs": 420000
     },
     "profile-avatar-edit": {
       "label": "Tocar na foto do perfil ou no logo da empresa abre a edição: o botão aparece só para quem pode editar (motorista e gestão), cobre a foto sem mudar o layout e está ligado nas telas do perfil",

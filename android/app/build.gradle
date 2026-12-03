@@ -25,8 +25,8 @@ android {
         applicationId "com.nvu.operacional"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 652
-        versionName "1.0.652"
+        versionCode 653
+        versionName "1.0.653"
         // OTA channel is pinned to this native binary version. Future Web bundles
         // must be published to the matching channel and pass signature checks.
         resValue "string", "capawesome_live_update_default_channel", "production-" + versionCode

@@ -42,3 +42,25 @@ export async function listSeniorSuspendedMembers() {
 }
 
 export const deleteCompanyCanonical = (companyId: string) => callSenior("deleteCompanyCanonical", { companyId });
+
+export const SENIOR_TRIP_REMOVAL_CONFIRMATION = "REMOVER TODAS AS VIAGENS";
+
+export interface SeniorTripRemovalPreview {
+  activeTrips: number;
+  exceedsCallLimit: boolean;
+  byCompany: { companyId: string; count: number }[];
+}
+
+/** Somente leitura: quantas viagens ativas do membro seriam removidas. */
+export async function previewSeniorMemberTripRemoval(targetUserId: string, companyId?: string): Promise<SeniorTripRemovalPreview> {
+  const data = await callSenior("previewSeniorMemberTripRemoval", { targetUserId, ...(companyId ? { companyId } : {}) });
+  return {
+    activeTrips: Number(data.activeTrips) || 0,
+    exceedsCallLimit: data.exceedsCallLimit === true,
+    byCompany: Array.isArray(data.byCompany) ? data.byCompany : [],
+  };
+}
+
+/** Exclusão lógica (recuperável) de todas as viagens ativas do membro; só confirma com a quantidade da prévia. */
+export const removeAllMemberTripsSenior = (targetUserId: string, reason: string, expectedCount: number, confirmation: string, companyId?: string) =>
+  callSenior("removeAllMemberTripsSenior", { targetUserId, reason, expectedCount, confirmation, ...(companyId ? { companyId } : {}) });
