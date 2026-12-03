@@ -399,6 +399,8 @@
     "test:print-identity-518": "node --experimental-strip-types scripts/test-print-identity-518.mjs",
     "test:performance-520": "node --import tsx scripts/test-performance-520.mts",
     "test:images-520": "node --import tsx scripts/test-images-520.mts",
+    "test:anon-default-deny-rules": "node scripts/emulators-exec-clean.mjs firestore,storage \"node --import ./scripts/guard-loopback-network.mjs scripts/test-anon-default-deny-rules.mjs\"",
+    "test:firebase-isolation": "node --import tsx scripts/test-firebase-isolation.mts",
     "qa": "node scripts/qa/run.mjs web",
     "qa:quick": "node scripts/qa/run.mjs quick",
     "qa:release": "node scripts/qa/run.mjs release",
