@@ -20,7 +20,6 @@
 .nvu-cover-avatar-edit { position: absolute; inset: 0; z-index: 20; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .nvu-cover-avatar-edit:active { background: rgb(0 0 0 / .18); }
 .nvu-cover-avatar-edit:focus-visible { outline: 2px solid var(--nvu-accent, #20a9b8); outline-offset: -3px; }
-.nvu-cover-avatar-badge { position: absolute; right: 3px; bottom: 3px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; background: rgb(10 20 26 / .78); color: #f5f8fa; box-shadow: 0 0 0 1px rgb(255 255 255 / .22); pointer-events: none; }
 .nvu-cover-copy { min-width: 0; align-self: start; padding-top: 2px; }
 .nvu-cover-copy h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.025em; line-height: 1.25; overflow-wrap: anywhere; }
 .nvu-cover-copy p { margin: 5px 0 0; color: var(--cover-muted); font-size: 12px; line-height: 1.35; }

@@ -56,7 +56,7 @@ export function ProfileCoverHero({ scope, profileId, profile, name, description,
     </div>
     <div className="nvu-cover-identity">
       <StableImage src={avatar} persistentViewerId={viewerId} persistentAssetId={`${scope}-profile:${profileId}`} alt={scope === "company" ? `Logo de ${name}` : `Foto de ${name}`} wrapperClassName="nvu-cover-avatar" className="object-cover" fallback={<Icon size={29}/>} loading="eager" referrerPolicy="no-referrer"
-        overlay={canEdit && onEditAvatar ? <button type="button" className="nvu-cover-avatar-edit" aria-label={scope === "company" ? `Alterar o logo de ${name}` : "Alterar a foto do perfil"} onClick={onEditAvatar}><span className="nvu-cover-avatar-badge" aria-hidden="true"><Camera size={11}/></span></button> : undefined}/>
+        overlay={canEdit && onEditAvatar ? <button type="button" className="nvu-cover-avatar-edit" aria-label={scope === "company" ? `Alterar o logo de ${name}` : "Alterar a foto do perfil"} onClick={onEditAvatar}/> : undefined}/>
       <div className="nvu-cover-copy"><h2>{name}</h2><p>{description}</p></div>
       <button type="button" className="nvu-cover-simulator" aria-label={readOnlySimulator ? `Simulador: ${simulator}` : scope === "company" ? "Selecionar simulador da empresa" : "Selecionar simulador"} aria-expanded={readOnlySimulator ? undefined : simulatorOpen} aria-haspopup={readOnlySimulator ? undefined : "dialog"} disabled={readOnlySimulator} onClick={onSimulator}><span>{simulator}</span>{!readOnlySimulator && <ChevronDown size={17}/>}</button>
     </div>
