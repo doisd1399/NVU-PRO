@@ -110,3 +110,15 @@ Consequência: **a Arena nunca teve uma competição real em produção.** Toda 
 - `scripts/diagnostics/production-readonly.mjs`: corrige a leitura de índices; novas seções `recibosPro` e `acessoEmpresas`; inclui `batchGet` (leitura) na lista permitida.
 - `scripts/test-production-diagnostic-guard.mjs`: cobre as seções novas (50 chamadas, todas de leitura; relatório sem ids).
 - `docs/ETAPA3-ANALISE-DIAGNOSTICO.md`: este documento.
+
+## Anexo: resultado do diagnóstico v2 (03/12/2026 00:47 UTC; 20 GET + 47 POST de leitura)
+
+| Pendência | Resultado | Conclusão |
+|---|---|---|
+| Recibos do Modo PRO × viagem × motorista | 1.429 recibos: **1.429 conferem** (0 sem `tripId` ou `driverId`, 0 viagens inexistentes, 0 sem chave de recibo, 0 chaves diferentes, 0 motoristas diferentes) | **Confirmado.** A regra da P0.1 (recibo do servidor com a mesma viagem e o mesmo motorista) aceita todos os recibos existentes. |
+| Vínculo da gestão em `company_access` | 18 empresas utilizáveis (de 38): **18 donos com acesso de gestão ativo**, 0 sem documento, 0 revogado ou sem papel, 0 sem dono | **Confirmado.** A restrição nova do Storage (`managesCompany`) não bloqueia nenhum dono atual. A hipótese "dono sem vínculo" para a falha do logo **está descartada**. |
+| Índices publicados | 38 compostos, todos `READY`, **iguais aos 38 de `firestore.indexes.json`** (nenhum a mais, nenhum a menos); 1 override é a configuração padrão (`__default__`), não isenta nenhum campo da varredura | **Confirmado.** Nenhum índice a publicar. |
+| Consultas reais | 12 de 12 aceitas | Confirmado. |
+| Regras e IAM | Mesmos rulesets e datas do relatório anterior; IAM com `firestoreServiceAgent` | Sem mudança. |
+
+Dados no momento: 0 competições, 0 prêmios, 8.735 viagens (1.429 com recibo). O único item que o diagnóstico não responde é a versão do Web (Netlify) e do APK em uso.
