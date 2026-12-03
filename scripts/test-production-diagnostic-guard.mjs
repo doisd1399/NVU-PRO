@@ -27,14 +27,27 @@ globalThis.fetch = async (u, init = {}) => {
     if (body.structuredQuery.where) json = [{ readTime: "x" }];
     else if (body.structuredQuery.startAt) json = [{ readTime: "x" }];
     else if (col === "frotas") json = [
-      doc("frotas", S.id, { logoUrl: s(url(S.file)), logoStoragePath: s("empresas/" + S.id + "/registrations/antigo.jpg"), status: s("active"), ownerEmail: s(S.email), companyName: s(S.name) }),
+      doc("frotas", S.id, { logoUrl: s(url(S.file)), logoStoragePath: s("empresas/" + S.id + "/registrations/antigo.jpg"), status: s("active"), userId: s("DONO1"), ownerEmail: s(S.email), companyName: s(S.name) }),
       doc("frotas", "G1-ets2", { logoUrl: s(url("empresas/G1/company-logos/u/2.webp")), companyGroupId: s("G1") }),
-      doc("frotas", "X2", { logoUrl: s(url("empresas/OUTRA/company-logos/u/3.webp")) }),
+      doc("frotas", "X2", { logoUrl: s(url("empresas/OUTRA/company-logos/u/3.webp")), ownerId: s("DONO2") }),
       doc("frotas", "X3", { logoUrl: s("https://i.imgur.example/" + S.name + ".png") }),
       doc("frotas", "X4", { logoUrl: s("") }), doc("frotas", "X5", {}), doc("frotas", "X6", { logoUrl: s("data:image/png;base64,AAAA") }) ];
+    else if (col === "pro_receipt_events") json = [
+      doc("pro_receipt_events", "K_OK", { tripId: s("T_OK"), driverId: s("D1") }), doc("pro_receipt_events", "K_DRV", { tripId: s("T_DRV"), driverId: s("D1") }),
+      doc("pro_receipt_events", "K_NOTRIP", { tripId: s("T_FALTA"), driverId: s("D1") }), doc("pro_receipt_events", "K_KEY", { tripId: s("T_KEY"), driverId: s("D1") }), doc("pro_receipt_events", "K_VAZIO", {}) ];
     else if (col === "competitions") json = [doc("competitions", "C_SECRETA", { status: s("completed"), kind: s("challenge"), terms: { mapValue: { fields: { simulatorId: s("ets2") } } }, proposal: { mapValue: { fields: { id: s("p1") } } } })];
     else json = [{ readTime: "x" }];
-  } else if (U.includes(":runAggregationQuery")) json = [{ result: { aggregateFields: { n: { integerValue: "7" } } } }];
+  } else if (U.includes(":batchGet")) {
+    const N = "projects/vtc-frota-log/databases/(default)/documents/";
+    json = body.documents.map(name => {
+      const id = name.split("/").pop(), found = fields => ({ found: { name, fields } });
+      if (name.includes("/historico_viagens/")) return id === "T_OK" ? found({ driverId: s("D1"), receiptEventKey: s("K_OK") }) : id === "T_DRV" ? found({ motoristaId: s("OUTRO"), receiptEventKey: s("K_DRV") }) : id === "T_KEY" ? found({ driverId: s("D1"), receiptEventKey: s("OUTRA_CHAVE") }) : { missing: name };
+      if (name.includes("/company_access/")) return name.includes("/" + S.id + "/") ? found({ status: s("active"), roles: { arrayValue: { values: [s("owner")] } } }) : { missing: name };
+      return { missing: name };
+    });
+  } else if (U.includes("/collectionGroups/-/indexes")) json = U.includes("pageSize") ? { error: { status: "INVALID_ARGUMENT", message: "Invalid page size. Only 0 is supported." } } : { indexes: [{ name: "projects/vtc-frota-log/databases/(default)/collectionGroups/competitions/indexes/1", queryScope: "COLLECTION", state: "READY", fields: [{ fieldPath: "status", order: "ASCENDING" }, { fieldPath: "endsAtMs", order: "ASCENDING" }] }] };
+  else if (U.includes("/collectionGroups/-/fields")) json = U.includes("pageSize") ? { error: { status: "INVALID_ARGUMENT", message: "Invalid page size" } } : { fields: [] };
+  else if (U.includes(":runAggregationQuery")) json = [{ result: { aggregateFields: { n: { integerValue: "7" } } } }];
   else if (U.includes("/releases?")) json = { releases: [{ name: "projects/vtc-frota-log/releases/cloud.firestore", rulesetName: "projects/vtc-frota-log/rulesets/r1" }, { name: "projects/vtc-frota-log/releases/firebase.storage/vtc-frota-log.firebasestorage.app", rulesetName: "projects/vtc-frota-log/rulesets/r2" }] };
   else if (U.includes("/rulesets/")) json = { source: { files: [{ name: "x.rules", content: "rules_version = '2';" }] } };
   else if (U.endsWith("/projects/vtc-frota-log")) json = { projectNumber: "123" };
@@ -47,7 +60,7 @@ const run = spawnSync(process.execPath, ["--import", path.resolve("scripts/guard
   { env: { ...process.env, TOKEN: "fake-token", REPORT_PATH: out }, encoding: "utf8" });
 assert.equal(run.status, 0, run.stderr || run.stdout);
 const calls = fs.readFileSync(log, "utf8").trim().split("\n").map(line => JSON.parse(line));
-const READ_POST = [/:getIamPolicy$/, /\/documents:runQuery$/, /\/documents:runAggregationQuery$/];
+const READ_POST = [/:getIamPolicy$/, /\/documents:runQuery$/, /\/documents:runAggregationQuery$/, /\/documents:batchGet$/];
 let ok = 0;
 for (const c of calls) {
   const base = c.url.split("?")[0];
@@ -57,6 +70,7 @@ for (const c of calls) {
 }
 const report = fs.readFileSync(out, "utf8");
 for (const [what, value] of Object.entries(SECRET)) assert.ok(!report.includes(value), `o relatório contém ${what}`);
+for (const leak of ["DONO1", "DONO2", "T_OK", "T_DRV", "K_OK", "K_KEY", "OUTRA_CHAVE"]) assert.ok(!report.includes(leak), `o relatório contém ${leak}`);
 assert.ok(!report.includes("UID_SECRETO") && !report.includes("C_SECRETA") && !report.includes("abc"), "o relatório contém id ou token");
 const r = JSON.parse(report);
 const cats = r.itens.logos.frotas.logoUrl;
@@ -66,6 +80,15 @@ assert.equal(cats["firebasestorage (bucket atual) · empresas/{OUTRA empresa}/co
 assert.equal(cats["https externo"], 1); assert.equal(cats["vazio"], 1); assert.equal(cats["ausente"], 1); assert.equal(cats["data-uri"], 1);
 assert.equal(r.itens.logos.frotas.logoStoragePath["DIFERENTE do arquivo do logoUrl (antigo)"], 1);
 assert.equal(r.itens.iam.temFirestoreServiceAgent, true);
+// Índices: sem pageSize (a API só aceita 0); a lista composta é lida.
+assert.ok(Array.isArray(r.itens.indices.composite) && r.itens.indices.composite.length === 1, "lista de índices compostos não lida: " + JSON.stringify(r.itens.indices.composite));
+assert.ok(!calls.some(c => /collectionGroups\/-\/(indexes|fields)/.test(c.url) && /pageSize/.test(c.url)), "índices: pageSize não pode ser enviado");
+// Recibos do Modo PRO × viagens.
+const rp = r.itens.recibosPro;
+assert.deepEqual([rp.eventos, rp.semTripIdOuDriverId, rp.viagemInexistente, rp.chaveDeReciboDiferente, rp.motoristaDiferente, rp.conferem], [5, 1, 1, 1, 1, 1], JSON.stringify(rp));
+// Acesso da gestão às empresas.
+const ac = r.itens.acessoEmpresas;
+assert.equal(ac.donoComAcessoDeGestaoAtivo, 1, JSON.stringify(ac)); assert.ok(ac.donoSemDocumentoDeAcesso >= 1, JSON.stringify(ac));
 assert.ok(!JSON.stringify(r.itens.iam).includes("user:"), "IAM: só os papéis do agente do Storage");
 // O próprio script recusa escrita mesmo se alguém tentar acrescentar uma: o guarda vem antes do fetch.
 const src = fs.readFileSync("scripts/diagnostics/production-readonly.mjs", "utf8");

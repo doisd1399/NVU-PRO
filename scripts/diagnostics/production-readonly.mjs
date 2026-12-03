@@ -1,7 +1,7 @@
 // Diagnóstico SOMENTE LEITURA do Firebase de produção (Etapa 2A). Nada é gravado, publicado, migrado ou apagado.
 //
 // Todas as chamadas passam por `api()`, que só aceita GET e uma lista fechada de POSTs de leitura
-// (getIamPolicy, runQuery, runAggregationQuery). Qualquer outro método ou endereço é recusado antes de sair da máquina.
+// (getIamPolicy, runQuery, runAggregationQuery, batchGet). Qualquer outro método ou endereço é recusado antes de sair da máquina.
 // Os dados de usuários e empresas não vão para o relatório: só contagens e categorias (sem ids, nomes, e-mails ou
 // endereços de arquivo), mais a configuração do projeto, as regras publicadas e a lista de funções e índices.
 //
@@ -22,6 +22,7 @@ const READ_ONLY_POST = [
   /^https:\/\/cloudresourcemanager\.googleapis\.com\/v1\/projects\/[a-z0-9-]+:getIamPolicy$/,
   /^https:\/\/firestore\.googleapis\.com\/v1\/projects\/[a-z0-9-]+\/databases\/\(default\)\/documents:runQuery$/,
   /^https:\/\/firestore\.googleapis\.com\/v1\/projects\/[a-z0-9-]+\/databases\/\(default\)\/documents:runAggregationQuery$/,
+  /^https:\/\/firestore\.googleapis\.com\/v1\/projects\/[a-z0-9-]+\/databases\/\(default\)\/documents:batchGet$/,
 ];
 const calls = { get: 0, post: 0 };
 async function api(method, url, body) {
@@ -100,8 +101,10 @@ const f = (field, op, value) => ({ fieldFilter: { field: { fieldPath: field }, o
 const sv = s => ({ stringValue: s }), iv = n => ({ integerValue: String(n) }), arr = xs => ({ arrayValue: { values: xs } });
 const and = (...filters) => filters.length === 1 ? filters[0] : { compositeFilter: { op: "AND", filters } };
 await section("indices", async () => {
-  const idx = await api("GET", `https://firestore.googleapis.com/v1/projects/${P}/databases/(default)/collectionGroups/-/indexes?pageSize=500`);
-  const fields = await api("GET", `https://firestore.googleapis.com/v1/projects/${P}/databases/(default)/collectionGroups/-/fields?filter=indexConfig.usesAncestorConfig:false&pageSize=500`);
+  const listAll = async (url, key) => { let all = [], token = "", first = null; do { const r = await api("GET", `${url}${token ? `${url.includes("?") ? "&" : "?"}pageToken=${encodeURIComponent(token)}` : ""}`); if (!r.ok) return { ok: false, status: r.status, json: r.json }; all = all.concat(r.json[key] || []); token = r.json.nextPageToken || ""; first = first || r; } while (token); return { ok: true, status: 200, json: { [key]: all } }; };
+  // A API de índices do Firestore só aceita pageSize 0 (padrão): sem o parâmetro, e seguindo o nextPageToken.
+  const idx = await listAll(`https://firestore.googleapis.com/v1/projects/${P}/databases/(default)/collectionGroups/-/indexes`, "indexes");
+  const fields = await listAll(`https://firestore.googleapis.com/v1/projects/${P}/databases/(default)/collectionGroups/-/fields?filter=indexConfig.usesAncestorConfig:false`, "fields");
   const composite = idx.ok ? (idx.json.indexes || []).map(i => ({ collectionGroup: i.name.split("/")[5], queryScope: i.queryScope, state: i.state, fields: (i.fields || []).map(x => [x.fieldPath, x.order || x.arrayConfig || x.vectorConfig && "VECTOR"]) })) : { erro: errOf(idx) };
   const overrides = fields.ok ? (fields.json.fields || []).map(x => ({ collectionGroup: x.name.split("/")[5], field: x.name.split("/").pop(), indexes: (x.indexConfig?.indexes || []).map(i => [i.queryScope, i.order || i.arrayConfig, i.state]) })) : { erro: errOf(fields) };
   const byId = [{ field: { fieldPath: "__name__" }, direction: "ASCENDING" }];
@@ -253,6 +256,58 @@ await section("contagens", async () => ({
   "competition_wallet_entries (total)": await count("competition_wallet_entries"),
   "competitions em andamento ou pendentes (invited/confirmed/live/preliminary/review)": await count("competitions", f("status", "IN", arr(["invited", "confirmed", "live", "preliminary", "review"].map(sv)))),
 }));
+
+// ───── 9. Recibos do Modo PRO × viagens (a regra da P0.1 exige: recibo do servidor com a MESMA viagem e o MESMO motorista) ─────
+const batchGet = async (collection, ids, mask) => {
+  const docs = ids.map(id => `projects/${P}/databases/(default)/documents/${collection}/${id}`);
+  const r = await api("POST", `${FS}:batchGet`, { documents: docs, mask: { fieldPaths: mask } });
+  if (!r.ok) throw new Error(errOf(r));
+  const out = new Map();
+  for (const row of r.json || []) { if (row.found) out.set(row.found.name.split("/").pop(), Object.fromEntries(Object.entries(row.found.fields || {}).map(([k, v]) => [k, val(v)]))); else if (row.missing) out.set(row.missing.split("/").pop(), null); }
+  return out;
+};
+await section("recibosPro", async () => {
+  const events = [];
+  const s = await scan("pro_receipt_events", ["tripId", "driverId"], (id, raw) => events.push({ key: id, tripId: val(raw.tripId), driverId: val(raw.driverId) }));
+  const out = { eventos: events.length, truncado: s.truncado, semTripIdOuDriverId: 0, viagemInexistente: 0, viagemSemChaveDeRecibo: 0, chaveDeReciboDiferente: 0, motoristaDiferente: 0, conferem: 0 };
+  const valid = events.filter(e => { const ok = typeof e.tripId === "string" && e.tripId && !e.tripId.includes("/") && typeof e.driverId === "string" && e.driverId; if (!ok) out.semTripIdOuDriverId++; return ok; });
+  for (let i = 0; i < valid.length; i += 100) {
+    const chunk = valid.slice(i, i + 100);
+    const trips = await batchGet("historico_viagens", [...new Set(chunk.map(e => e.tripId))], ["driverId", "motoristaId", "userId", "receiptEventKey"]);
+    for (const e of chunk) {
+      const t = trips.get(e.tripId);
+      if (!t) { out.viagemInexistente++; continue; }
+      const driver = (typeof t.driverId === "string" && t.driverId) || (typeof t.motoristaId === "string" && t.motoristaId) || (typeof t.userId === "string" && t.userId) || "";
+      if (typeof t.receiptEventKey !== "string" || !t.receiptEventKey) out.viagemSemChaveDeRecibo++;
+      else if (t.receiptEventKey !== e.key) out.chaveDeReciboDiferente++;
+      else if (driver !== e.driverId) out.motoristaDiferente++;
+      else out.conferem++;
+    }
+  }
+  return out;
+});
+
+// ───── 10. Acesso da gestão às empresas ativas (as regras do Storage e da Arena leem company_access/{empresa}/members/{dono}) ─────
+await section("acessoEmpresas", async () => {
+  const frotas = [];
+  const s = await scan("frotas", ["status", "deleted", "isDeleted", "active", "isActive", "userId", "ownerId"], (id, raw) => frotas.push({ id, ...Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, val(v)])) }));
+  const usable = frotas.filter(f => f.deleted !== true && f.isDeleted !== true && f.active !== false && f.isActive !== false && !["deleted", "archived", "disabled", "blocked"].includes(String(f.status ?? "active").toLowerCase()));
+  const out = { frotasTotal: frotas.length, frotasUtilizaveis: usable.length, truncado: s.truncado, semDono: 0, donoComAcessoDeGestaoAtivo: 0, donoSemDocumentoDeAcesso: 0, donoComAcessoRevogadoOuSemPapel: 0 };
+  const withOwner = usable.map(f => ({ id: f.id, owner: (typeof f.ownerId === "string" && f.ownerId) || (typeof f.userId === "string" && f.userId) || "" })).filter(f => { if (!f.owner) out.semDono++; return !!f.owner; });
+  for (let i = 0; i < withOwner.length; i += 100) {
+    const chunk = withOwner.slice(i, i + 100);
+    const docs = chunk.map(f => `projects/${P}/databases/(default)/documents/company_access/${f.id}/members/${f.owner}`);
+    const r = await api("POST", `${FS}:batchGet`, { documents: docs, mask: { fieldPaths: ["status", "revokedAt", "roles"] } });
+    if (!r.ok) throw new Error(errOf(r));
+    for (const row of r.json || []) {
+      if (row.missing) { out.donoSemDocumentoDeAcesso++; continue; }
+      const a = Object.fromEntries(Object.entries(row.found?.fields || {}).map(([k, v]) => [k, val(v)]));
+      const ok = a.status === "active" && (a.revokedAt == null) && Array.isArray(a.roles) && a.roles.some(x => x === "admin" || x === "owner");
+      if (ok) out.donoComAcessoDeGestaoAtivo++; else out.donoComAcessoRevogadoOuSemPapel++;
+    }
+  }
+  return out;
+});
 
 report.chamadas = calls;
 fs.writeFileSync(OUT, JSON.stringify(report, null, 1));
