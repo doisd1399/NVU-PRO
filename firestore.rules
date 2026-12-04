@@ -1036,7 +1036,10 @@ service cloud.firestore {
           data.keys().hasOnly(['accountId', 'scopeKey', 'rev', 'updatedAtMs', 'referenceAt', 'presented', 'audio', 'registry', 'snoozed', 'progressSnooze', 'nudges', 'updatedAt']) &&
           data.scopeKey is string && data.scopeKey.size() <= 400 && data.rev is int && data.rev >= 0;
       }
-      allow get: if isAuthenticated() && resource.data.accountId == request.auth.uid;
+      // Documento ainda inexistente (primeira leitura do aparelho): `resource` e nulo e o acesso a `resource.data` virava erro =
+      // permission-denied em todo usuario (P3 da Etapa 4). So o proprio prefixo `${uid}__` pode ser consultado; o de outra pessoa segue negado.
+      allow get: if isAuthenticated() && memoryId.matches(request.auth.uid + '__.*') &&
+        (resource == null || resource.data.accountId == request.auth.uid);
       allow create: if isAuthenticated() && ownMemory(request.resource.data);
       allow update: if isAuthenticated() && resource.data.accountId == request.auth.uid && ownMemory(request.resource.data);
       allow delete, list: if false;

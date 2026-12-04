@@ -192,6 +192,7 @@
     "test:homolog-flows": "E2E_DC_ID=dctransportes0001 bash scripts/e2e/run.sh scripts/test-homolog-flows.mjs 780",
     "test:resolve-notifications": "node scripts/test-resolve-notifications-own.mjs && firebase emulators:exec --only firestore --project demo-nvu-v36-4-staging \"node scripts/test-resolve-notifications-rules.mjs\"",
     "test:history-legacy-alias": "firebase emulators:exec --only firestore --project demo-nvu-v36-4-staging \"node --import tsx scripts/test-history-legacy-alias.ts\"",
+    "test:assistant-memory-rules": "firebase emulators:exec --only firestore --project demo-nvu-v36-4-staging \"node scripts/test-assistant-memory-rules.mjs\"",
     "test:homolog-arena": "E2E_DC_ID=dctransportes0001 bash scripts/e2e/run.sh scripts/test-homolog-arena.mjs 780",
     "verify:ota-ready": "node scripts/verify-ota-ready.mjs",
     "ota:bundle": "npm run build && node scripts/package-live-update-bundle.mjs",
