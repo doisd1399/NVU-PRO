@@ -14,7 +14,7 @@ catch { playwright = await import(pathToFileURL(path.join(process.env.CODEX_PRIM
 const stub = name => path.resolve("scripts/lib/competitionsUi", name);
 const swap = { name: "swap", setup(b) {
   const map = [[/\/context\/AppContext$/, "appContext.tsx"], [/\/context\/CompanyContext$/, "companyContext.tsx"], [/\/lib\/firebase$/, "firebase.ts"], [/\/services\/competitionService$/, "competitionService.ts"],
-    [/\/services\/chatDirectoryService$/, "chatDirectoryService.ts"], [/\/services\/inviteDirectoryService$/, "inviteDirectoryService.ts"], [/\/services\/vehiclePhotoRepository$/, "vehiclePhotoRepository.ts"], [/\/hooks\/useVehiclePhoto$/, "useVehiclePhoto.ts"]];
+    [/\/services\/chatDirectoryService$/, "chatDirectoryService.ts"], [/\/services\/inviteDirectoryService$/, "inviteDirectoryService.ts"], [/\/services\/vehiclePhotoRepository$/, "vehiclePhotoRepository.ts"], [/\/hooks\/useVehiclePhoto$/, "useVehiclePhoto.ts"], [/\/hooks\/useProfileCover$/, "useProfileCover.ts"]];
   b.onResolve({ filter: /.*/ }, args => { if (args.kind === "entry-point") return; for (const [re, file] of map) if (re.test(args.path) && !args.importer.includes("competitionsUi")) return { path: stub(file) }; });
 } };
 const bundle = await build({ stdin: { sourcefile: "c.tsx", resolveDir: process.cwd(), loader: "tsx", contents: `
@@ -60,7 +60,7 @@ const baseCtx = () => ({
 });
 async function page(ctx, hash, { width = 390, height = 844 } = {}) {
   const p = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true }); const errors = []; p.on("pageerror", e => errors.push(e.message)); p.on("console", msg => { if (msg.type() === "error") errors.push(msg.text()); });
-  await p.addInitScript(({ c }) => { window.__ctx = c; window.__calls = []; }, { c: ctx });
+  await p.addInitScript(({ c }) => { window.__ctx = c; window.__calls = []; window.__coverCalls = []; }, { c: ctx });
   await p.goto(`http://127.0.0.1:${port}/#${hash}`); await p.waitForTimeout(450);
   p.errors = errors; return p;
 }
@@ -155,6 +155,27 @@ try {
     await p.getByRole("button", { name: /Solicitar pagamento/ }).click(); await p.waitForTimeout(150); assert.deepEqual((await calls(p)).map(x => x.name), ["requestPayout"]);
     await p.getByRole("radio", { name: "Eventos" }).click(); assert.doesNotMatch(await text(p), /Ana × Bia/, "filtro Eventos esconde desafios");
     await shot(p, "06-arena-historico"); await noSideScroll(p, "histórico"); await done(p);
+  });
+  await test("perfil: a capa é a do perfil normal (8:3), de ponta a ponta e encostada no cabeçalho; sem capa, a cena padrão; a de outra pessoa vem da cópia pública", async () => {
+    const svg = (w, h, c) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="${c}"/></svg>`)}`;
+    const c = hubCtx(); c.covers = { "driver:u1": svg(800, 300, "#2a9d9f"), "driver:u3": svg(800, 300, "#c0392b") };
+    c.profiles["driver:u3"] = { success: true, kind: "driver", id: "u3", name: "Caio Lima", photoURL: "", description: "", companyId: "A", companyName: "DC Transportes", debut: true, stats: null, recent: [], favorites: [] };
+    let p = await page(c, "/driver/competicoes"); await tab(p, "Perfil"); await p.waitForTimeout(250);
+    const cover = await p.locator(".arena-hero .arena-cover").boundingBox(), img = await p.locator(".arena-hero .arena-cover > img").evaluate(el => [el.getAttribute("src").startsWith("data:image/svg"), el.naturalWidth > 0, getComputedStyle(el).objectFit]);
+    assert.equal(await p.getByTestId("arena-profile-cover").getAttribute("data-cover"), "own", "usa a capa do perfil normal");
+    assert.deepEqual(img, [true, true, "cover"], "é a imagem do perfil, sem deformar"); assert.equal(cover.x, 0); assert.equal(cover.width, 390, "de ponta a ponta"); assert.ok(Math.abs(cover.width / cover.height - 8 / 3) < .05, `proporção 8:3 como no perfil normal (${cover.width}x${cover.height})`);
+    assert.ok(cover.y <= 1, `encostada no cabeçalho, sem faixa acima (y=${cover.y})`); assert.equal(await p.evaluate(() => document.documentElement.dataset.nvuArenaHero), "inline", "o conteúdo do app perde o recuo lateral enquanto a capa está na tela");
+    const avaBox = await p.locator(".arena-hero .arena-ava").boundingBox(), idBox = await p.locator(".arena-id h2").boundingBox(); assert.ok(avaBox.y < cover.y + cover.height && avaBox.y + avaBox.height > cover.y + cover.height, "a foto da pessoa sobrepõe a base da capa"); assert.ok(idBox.y > avaBox.y + avaBox.height - 4, "o nome fica abaixo da foto");
+    const own = (await p.evaluate(() => window.__coverCalls)).find(x => x.profileId === "u1"); assert.deepEqual(own, { scope: "driver", profileId: "u1", publicSource: false }, "o próprio perfil lê a capa do perfil");
+    await shot(p, "04b-arena-perfil-capa"); await noSideScroll(p, "perfil com capa"); await tab(p, "Início"); await p.waitForTimeout(200);
+    assert.notEqual(await p.evaluate(() => document.documentElement.dataset.nvuArenaHero), undefined, "o início da Arena segue com a sua própria marca"); await done(p);
+    // sem capa cadastrada: a cena padrão da Arena (4:3), como antes
+    c.covers = {}; p = await page(c, "/driver/competicoes"); await tab(p, "Perfil"); await p.waitForTimeout(250);
+    assert.equal(await p.getByTestId("arena-profile-cover").getAttribute("data-cover"), "scene"); const scene = await p.locator(".arena-hero .arena-cover").boundingBox(); assert.ok(Math.abs(scene.width / scene.height - 4 / 3) < .05, "sem capa: cena padrão 4:3"); await done(p);
+    // perfil de outra pessoa: capa pública (nunca o documento privado) e mesma largura total
+    c.covers = { "driver:u3": svg(800, 300, "#c0392b") }; p = await page(c, "/driver/competicoes/perfil/driver/u3"); await p.waitForTimeout(250);
+    assert.equal(await p.getByTestId("arena-profile-cover").getAttribute("data-cover"), "own"); const other = await p.locator(".arena-hero .arena-cover").boundingBox(); assert.equal(other.x, 0); assert.equal(other.width, 390);
+    assert.ok((await p.evaluate(() => window.__coverCalls)).some(x => x.profileId === "u3" && x.publicSource === true), "o perfil de outra pessoa usa a cópia pública"); await done(p);
   });
   await test("perfil de outra pessoa: estreante sem estatística fictícia, Desafiar leva ao novo desafio; perfil do outro mostra números", async () => {
     const c = hubCtx(); c.profiles["driver:u3"] = { success: true, kind: "driver", id: "u3", name: "Caio Lima", photoURL: "", description: "", companyId: "A", companyName: "DC Transportes", debut: true, stats: null, recent: [], favorites: [] };

@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { Check, LayoutGrid, List } from "lucide-react";
 import { useOperationalStore, useSessionStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
+import { useProfileCover } from "../../hooks/useProfileCover";
+import { resolveProfileCover } from "../../lib/profileCover";
 import { competitionService, type CompetitiveProfile } from "../../services/competitionService";
 import { MODALITY_LABEL, OUTCOME_LABEL, competitionErrorMessage, orNotInformed } from "../../lib/competitions";
 import { fmtDay } from "../partnerships/shared";
@@ -86,6 +88,37 @@ export function OpponentVehicles({ kind, id, name, viewerId }: { kind: "driver" 
 }
 
 /**
+ * Libera a largura do conteúdo do app (sem o recuo lateral) enquanto a capa de ponta a ponta está na tela, do mesmo modo que o início
+ * da Arena (`data-nvu-arena-hero`). Ao sair, a marca só é removida se foi esta tela que a colocou.
+ */
+function useFullBleedHost(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled || typeof document === "undefined") return;
+    const html = document.documentElement;
+    if (html.dataset.nvuArenaHero) return;
+    html.dataset.nvuArenaHero = "inline";
+    return () => { if (html.dataset.nvuArenaHero === "inline") delete html.dataset.nvuArenaHero; };
+  }, [enabled]);
+}
+
+/**
+ * Capa do perfil competitivo: a MESMA imagem do perfil normal da pessoa/empresa (escolhida no editor de perfil), de ponta a ponta,
+ * encostada no cabeçalho do app. Sem capa cadastrada, fica a cena padrão da Arena.
+ */
+function ProfileHero({ profile, own, viewerId }: { profile: CompetitiveProfile; own: boolean; viewerId: string }) {
+  const { currentUser } = useSessionStore();
+  const { companies } = useCompanyStore();
+  const record = own ? (profile.kind === "company" ? (companies as { id: string }[]).find(company => company.id === profile.id) : currentUser) : null;
+  const cover = useProfileCover(viewerId, { scope: profile.kind, profileId: profile.id }, resolveProfileCover(record), { publicSource: !own });
+  const [failed, setFailed] = useState("");
+  const hasCover = Boolean(cover.src) && failed !== cover.src;
+  useFullBleedHost(hasCover);
+  return <div className="arena-hero" data-big="1" data-cover={hasCover ? "own" : "scene"} data-testid="arena-profile-cover">
+    <Cover src={hasCover ? cover.src : heroScene} ratio={hasCover ? "8-3" : "4-3"} onError={hasCover ? () => setFailed(cover.src) : undefined} />
+    <Ava name={profile.name} photoURL={profile.photoURL} uid={profile.id} size="lg" /></div>;
+}
+
+/**
  * Perfil competitivo (motorista ou empresa): foto, identidade, números e garagem. Só resultados HOMOLOGADOS contam; perfil estreante não mostra
  * estatística alguma. Dentro do hub (`nav`) o perfil é o da própria pessoa; na rota própria é o de quem o app abriu.
  */
@@ -110,7 +143,7 @@ export function ProfileScreen({ kind, id, nav, onHistory, onGarage, extra }: { k
   const own = (kind === "driver" && id === uid) || (kind === "company" && role === "admin" && id === activeCompanyId);
   const arena = () => goBack(() => navigate(`/${role}/competicoes`, { replace: true }));
   const back = view !== "perfil" ? () => goBack(() => setView(view === "ficha" ? "garagem" : "perfil")) : nav ? undefined : arena;
-  const shell = (title: string | undefined, subtitle: string | undefined, children: React.ReactNode, backLabel = "Perfil competitivo") => <ArenaShell title={title} subtitle={subtitle} onBack={back} backLabel={view === "perfil" ? backLabel : view === "garagem" ? "Perfil" : "Garagem"} nav={nav}>{!online ? <OfflineBanner /> : null}{children}</ArenaShell>;
+  const shell = (title: string | undefined, subtitle: string | undefined, children: React.ReactNode, backLabel = "Perfil competitivo", className?: string) => <ArenaShell title={title} subtitle={subtitle} onBack={back} backLabel={view === "perfil" ? backLabel : view === "garagem" ? "Perfil" : "Garagem"} nav={nav} className={className}>{!online ? <OfflineBanner /> : null}{children}</ArenaShell>;
   if (loading) return shell(undefined, undefined, <Empty title="Carregando…" />);
   if (!profile) return shell(undefined, undefined, <Empty title="Perfil indisponível"><span role="alert">{error || "Perfil não encontrado."}</span></Empty>);
 
@@ -133,7 +166,7 @@ export function ProfileScreen({ kind, id, nav, onHistory, onGarage, extra }: { k
   }
 
   return shell(undefined, undefined, <>
-    <div className="arena-hero" data-big="1"><Cover src={heroScene} ratio="4-3" /><Ava name={profile.name} photoURL={profile.photoURL} uid={profile.id} size="lg" /></div>
+    <ProfileHero profile={profile} own={own} viewerId={uid} />
     <div className="arena-id"><small>{profile.kind === "driver" ? `Motorista · ${orNotInformed(profile.companyName)}` : "Empresa"}</small><h2>{profile.name}</h2><p>{orNotInformed(profile.description)}</p></div>
     {profile.stats ? <Tiles n={4}><Tile value={profile.stats.completed} label="Disputas" /><Tile value={profile.stats.wins} label="Vitórias" /><Tile value={profile.stats.losses} label="Derrotas" /><Tile value={profile.stats.draws} label="Empates" /></Tiles>
       : <div className="arena-banner" role="status"><span>Perfil estreante: ainda não há competições homologadas. As estatísticas aparecem depois do primeiro resultado homologado.</span></div>}
@@ -145,7 +178,7 @@ export function ProfileScreen({ kind, id, nav, onHistory, onGarage, extra }: { k
     {own ? extra : null}
     {profile.recent.length ? <Section title="Últimas disputas"><Rows>{profile.recent.map(item => <Row key={item.competitionId} label={`${item.title} · ${fmtDay(item.endedAtMs)}`}>{OUTCOME_LABEL[item.outcome]}</Row>)}</Rows>
       <Note>{profile.recent.map(item => `${item.title}: ${MODALITY_LABEL[item.modality]} · ${label(item.simulatorId) || "Simulador não informado"}`).slice(0, 1).join("")}</Note></Section> : null}
-  </>);
+  </>, undefined, "arena-profile");
 }
 
 function FichaVehicle({ vehicle, first, uid, label, onProfile }: { vehicle: Favorite | undefined; first: string; uid: string; label: (id: string) => string; onProfile: () => void }) {

@@ -118,8 +118,8 @@ export const Tile = ({ icon, value, label }: { icon?: React.ReactNode; value: Re
 export const Tiles = ({ children, n }: { children: React.ReactNode; n?: 3 | 4 }) => <div className="arena-tiles" data-n={n}>{children}</div>;
 export const Empty = ({ title, children }: { title: string; children?: React.ReactNode }) => <div className="arena-empty"><strong>{title}</strong>{children ? <p>{children}</p> : null}</div>;
 
-export function Cover({ src, ratio = "16-10", tag, title, sub, onClick }: { src: string; ratio?: "16-10" | "4-3" | "2-1" | "3-1"; tag?: string; title?: string; sub?: string; onClick?: () => void }) {
-  const body = <><img src={src} alt="" loading="lazy" decoding="async" />{tag ? <span className="arena-cover-tag">{tag}</span> : null}<span className="arena-cover-in">{title ? <strong>{title}</strong> : null}{sub ? <small>{sub}</small> : null}</span></>;
+export function Cover({ src, ratio = "16-10", tag, title, sub, onClick, onError }: { src: string; ratio?: "16-10" | "4-3" | "2-1" | "3-1" | "8-3"; tag?: string; title?: string; sub?: string; onClick?: () => void; /** a imagem não carregou (ex.: sem rede): quem chama escolhe outra */ onError?: () => void }) {
+  const body = <><img src={src} alt="" loading="lazy" decoding="async" onError={onError} />{tag ? <span className="arena-cover-tag">{tag}</span> : null}<span className="arena-cover-in">{title ? <strong>{title}</strong> : null}{sub ? <small>{sub}</small> : null}</span></>;
   return onClick ? <button type="button" className="arena-cover" data-r={ratio} onClick={onClick}>{body}</button> : <div className="arena-cover" data-r={ratio}>{body}</div>;
 }
 /** Cartaz do evento inteiro (retrato), com o título embaixo: é a primeira coisa que se vê na página do evento. */
