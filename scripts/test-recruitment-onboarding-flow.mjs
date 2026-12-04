@@ -17,7 +17,7 @@ const pendingPage = read("src/pages/PendingApplications.tsx");
 // making an empty result indistinguishable from a query that has not settled.
 assert.match(pendingHook, /const \[queryError, setQueryError\]/);
 assert.match(pendingHook, /setQueryError\(anyQueryFailed\)/);
-assert.match(pendingHook, /return \{ applications, loading, queryError \}/);
+assert.match(pendingHook, /return \{ applications, loading, queryError, serverConfirmed \}/);
 
 // SelectProfile may render the generic empty state only after the pending
 // identity queries have settled successfully.
@@ -34,7 +34,7 @@ assert.match(recruitmentApply, /min-h-16 flex items-center justify-between/);
 // Both public submission flows keep the authenticated Google identity and route
 // to the central status surface after the Firestore write.
 assert.match(recruitmentApply, /signInWithGoogleAccount\(\)/);
-assert.match(recruitmentApply, /navigate\("\/pending-applications", \{ replace: true \}\)/);
+assert.match(recruitmentApply, /navigate\(returnTo \|\| "\/pending-applications", \{ replace: true/);
 assert.match(registerCompany, /signInWithGoogleAccount\(\)/);
 assert.match(registerCompany, /type: "company_registration"/);
 assert.match(registerCompany, /navigate\("\/pending-applications", \{ replace: true \}\)/);

@@ -230,11 +230,18 @@ export async function resolveNotifications(params: {
     ? (["notifications", "notificacoes"] as const)
     : (["notifications"] as const);
   const resolvedAtIso = new Date().toISOString();
+  // As regras so deixam o destinatario ler/atualizar o proprio aviso; sem o filtro por userId a consulta inteira era negada
+  // (P2 da Etapa 4). Avisos de outros destinatarios sao resolvidos por eles mesmos ao abrir.
+  const currentUserId = auth.currentUser?.uid;
+  if (!currentUserId) return;
 
   await Promise.all(
     collections.map(async (collectionName) => {
       try {
-        const constraints = [where("type", "==", params.type)];
+        const constraints = [
+          where("userId", "==", currentUserId),
+          where("type", "==", params.type),
+        ];
         if (params.companyId) {
           constraints.push(where("companyId", "==", params.companyId));
         }

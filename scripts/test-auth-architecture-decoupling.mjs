@@ -98,7 +98,7 @@ check(
 );
 check(
   files.recruitment.includes("sessionUiReady") &&
-    files.recruitment.includes('navigate("/pending-applications", { replace: true })') &&
+    files.recruitment.includes('navigate(returnTo || "/pending-applications", { replace: true,') &&
     !files.recruitment.includes("const { sessionReady, currentUser }"),
   "RecruitmentApply não entra na Pendências após o envio ou voltou a tratar memberships como identidade do candidato.",
 );

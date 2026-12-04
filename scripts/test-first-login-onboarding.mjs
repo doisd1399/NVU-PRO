@@ -14,9 +14,9 @@ const sourceOrder = (source, first, second) => source.indexOf(first) < source.in
 
 // The first-login path may need identity provisioning, but it must publish the
 // Firebase identity before that work completes so the selector can mount.
-assert.ok(sourceOrder(appContext, "setAuthInitialized(true);\n        setSessionRecovering(true);", "void identityReconciliation"));
+assert.ok(sourceOrder(appContext, "setAuthInitialized(true);\n        setSessionRecovering(true);", "void unifyUserDocument(firebaseUser)"));
 assert.match(appContext, /createFirebaseIdentityFallback\(firebaseUser\)/);
-assert.match(appContext, /void unifyUserDocument\(firebaseUser\)\.then/);
+assert.match(appContext, /void unifyUserDocument\(firebaseUser\)\s*\.then/);
 assert.match(appContext, /identity-reconciliation-timeout/);
 
 // A non-empty companyMembers snapshot is already server-confirmed and is enough
