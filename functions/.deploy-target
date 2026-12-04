@@ -1,2 +1,4 @@
-functions:listSeniorSuspendedMembers,functions:previewSeniorMemberTripRemoval,functions:removeAllMemberTripsSenior
-# Painel Senior (autorizado pelo usuario: "autorizo publicar as funcoes do Painel Senior"). 3 funcoes: lista de suspensos e contas bloqueadas (alterada) e previa/remocao de todas as viagens de um participante (novas). Sem regras do Firestore/Storage.
+firestore:rules
+# Publicacao SOMENTE das regras do Firestore (autorizada pelo usuario: "autorizo a publicacao das regras conforme as recomendacoes"; confirmada com "1" = liberar a acao). Nenhuma funcao, indice ou Storage.
+# Divergencias aceitas (verificadas): so 2 linhas existem so em producao = um comentario e o antigo `allow get` de assistantMemory, substituido pela correcao do P3.
+aceitar-regras-divergentes
