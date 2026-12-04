@@ -162,6 +162,64 @@ public class GtoResultOcrConsensusPolicyTest {
         assertTrue(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus("Resultados Ganhos da Viagem: $ 100,00 Anúncio assistido"));
     }
 
+    // Tela real do GTO (print do motorista): Ganhos $ 8806,33 / EXP 880, Danos 0% -0, Estacionamento 50, Bônus Video ADS 0 0, total $ 8806,33 / 930.
+    private static final String GTO_LABELS = "Resultados\nTotal: EXP:\nGanhos da Viagem:\nDanos a Carga:\nEstacionamento Correto:\nBônus Video ADS:\n";
+
+    @Test
+    public void expColumnReadAfterTheBonusLabelIsNotABonus() {
+        // O OCR leu a coluna de EXP (880, -0, 50, 0, 930) antes da coluna de valores: 880 é XP, não dinheiro.
+        assertFalse(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus(GTO_LABELS + "880\n-0\n50\n0\n930\n$ 8806,33\n0%\n0\n$ 8806,33"));
+        assertFalse(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus(GTO_LABELS + "930"));
+        assertFalse(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus(GTO_LABELS + "$ 8806,33 880\n0% -0\n50\n0 0\n$ 8806,33 930"));
+        assertFalse(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus(
+            "Resultados\nGanhos da Viagem: $ 8806,33 880\nDanos a Carga: 0% -0\nEstacionamento Correto: 50\nBônus Video ADS: 0 0\n$ 8806,33 930"));
+        // O "0" do bônus lido como "8" continua sendo um inteiro sem sinal nem centavos.
+        assertFalse(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus("Ganhos da Viagem: $ 8806,33 880\nBônus Video ADS: 8 0\n$ 8806,33 930"));
+    }
+
+    @Test
+    public void cashShownByTheSimulatorHudBeforeTheResultIsNotATotal() {
+        // Leitura da tela inteira: o HUD (dinheiro do jogador) vem antes do modal e é bem maior que o ganho.
+        assertFalse(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus(
+            "$ 129870,00\nResultados\nGanhos da Viagem:\nDanos a Carga:\nBônus Video ADS:\n$ 8806,33 880\n0% -0\n50\n0 0\n$ 8806,33 930"));
+        // O total maior que o ganho, abaixo do rótulo, continua provando o bônus.
+        assertTrue(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus(
+            "$ 129870,00\nGanhos da Viagem:\nBônus Video ADS:\n$ 8806,33 880\n$ 880,63 88\n$ 9686,96 968"));
+    }
+
+    @Test
+    public void aBonusPaidInMoneyIsStillRefusedWithTheSameScreenLayout() {
+        assertTrue(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus("Ganhos da Viagem: $ 8806,33 880\nBônus Video ADS: $ 880,63 88\n$ 9686,96 968"));
+        assertTrue(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus(GTO_LABELS + "$ 880,63 88\n$ 9686,96 968"));
+        assertTrue(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus("Ganhos da Viagem: $ 8806,33\nBônus Video ADS: 880,63"));
+        assertTrue(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus("Ganhos da Viagem: 8806,33\nBônus Video ADS: US$ 880"));
+    }
+
+    @Test
+    public void eachOcrReadIsJudgedOnItsOwnNeverAcrossMergedReads() {
+        // Uma leitura termina no rótulo e a próxima começa por um número que não tem relação com ele.
+        java.util.List<String> reads = java.util.Arrays.asList(
+            "Ganhos da Viagem: $ 8806,33\nBônus Video ADS:",
+            "$ 4,50\n$ 8806,33 880");
+        assertEquals(null, GtoResultOcrConsensusPolicy.rewardedBonusEvidence(reads));
+        // Já o mesmo bônus pago, dentro de UMA leitura, bloqueia e diz o que leu.
+        java.util.List<String> paid = java.util.Arrays.asList(
+            "Ganhos da Viagem: $ 8806,33 880\nBônus Video ADS: 0 0",
+            "Ganhos da Viagem: $ 8806,33 880\nBônus Video ADS: $ 880,63 88\n$ 9686,96 968");
+        assertEquals("valor de bônus lido: 880,63", GtoResultOcrConsensusPolicy.rewardedBonusEvidence(paid));
+        assertEquals(null, GtoResultOcrConsensusPolicy.rewardedBonusEvidence((java.util.List<String>) null));
+        assertEquals(null, GtoResultOcrConsensusPolicy.rewardedBonusEvidence(java.util.Collections.<String>emptyList()));
+    }
+
+    @Test
+    public void adWordingIsJudgedPerLineNotAcrossTheWholeScreen() {
+        // "Bônus" é rótulo fixo da tela: não pode se juntar a um "recebido" solto em outro canto.
+        assertFalse(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus("Ganhos da Viagem: $ 8806,33\nBônus Video ADS: 0 0\nEntrega recebida pela empresa"));
+        assertTrue(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus("Ganhos da Viagem: $ 8806,33\nBônus recebido"));
+        assertTrue(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus("Ganhos da Viagem: $ 8806,33\nAnúncio\nassistido"));
+        assertTrue(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus("Ganhos da Viagem: $ 8806,33 Valor dobrado"));
+    }
+
     @Test
     public void toe3RewardedBonusLayoutKeepsTheBaseAmountAndStillBlocksTheTrip() {
         String withBonus = "Resultados Renda total: € 2.621 Bônus Video ADS: € 524,20 Total: € 3.145,20";

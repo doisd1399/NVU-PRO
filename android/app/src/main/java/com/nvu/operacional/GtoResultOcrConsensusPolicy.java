@@ -342,7 +342,33 @@ final class GtoResultOcrConsensusPolicy {
      * evidence and must remain compatible with the normal receipt path.
      */
     static boolean hasConfirmedRewardedBonus(String rawText) {
-        if (rawText == null || rawText.trim().isEmpty()) return false;
+        return rewardedBonusEvidence(rawText) != null;
+    }
+
+    /**
+     * Every OCR read of the result screen is judged ON ITS OWN. The merged evidence of several
+     * crops/frames is a union of lines in order of first appearance, so a label cut at the end of one
+     * read could be "completed" by an unrelated number from the next read and refuse a clean trip.
+     * Returns a short description of the first read that proves a bonus, or null when none does.
+     */
+    static String rewardedBonusEvidence(java.util.List<String> reads) {
+        if (reads == null) return null;
+        for (String read : reads) {
+            String evidence = rewardedBonusEvidence(read);
+            if (evidence != null) return evidence;
+        }
+        return null;
+    }
+
+    private static boolean isMoneyLike(String gapBeforeNumber, String number) {
+        boolean sign = gapBeforeNumber != null && java.util.regex.Pattern.compile("r\\$|us\\$|eur|usd|brl|€|\\$").matcher(gapBeforeNumber).find();
+        boolean decimals = number != null && number.matches(".*[.,][0-9]{1,2}");
+        return sign || decimals;
+    }
+
+    /** Short description of what proves the bonus in this one read, or null. */
+    static String rewardedBonusEvidence(String rawText) {
+        if (rawText == null || rawText.trim().isEmpty()) return null;
         // Line breaks are kept: they tell a value printed on the label's own row from one that OCR
         // grouped by column and merely follows the label in the reading order.
         String normalized = Normalizer.normalize(rawText, Normalizer.Form.NFD)
@@ -355,16 +381,28 @@ final class GtoResultOcrConsensusPolicy {
         // A positive bonus amount on the result is payment evidence even when
         // OCR does not see a separate "ad watched" label. The untouched
         // "Dobrar valor (ADS)" offer has no bonus amount and stays allowed.
+        // Only a MONEY value counts: a bare integer after the label ("0", the "880" of the EXP column,
+        // a "8" that was a misread "0") is not an amount of money - the game prints money with its
+        // sign and cents - so it never proves a bonus on its own.
         java.util.regex.Matcher bonus = java.util.regex.Pattern
             .compile("bonus[ \\n]+(?:video[ \\n]+)?ads?([ \\n]*[:=]?[ \\n]*(?:r\\$|us\\$|eur|usd|€|\\$)?[ \\n]*)([0-9]+(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2})?)")
             .matcher(normalized);
         while (bonus.find()) {
             Long cents = parseAmountCents(bonus.group(2));
             if (cents == null || cents <= 0L) continue;
-            if (isNeighbouringColumnValue(bonus.group(1), cents, collapsed)) continue;
-            return true;
+            if (!isMoneyLike(bonus.group(1), bonus.group(2))) continue;
+            if (isNeighbouringColumnValue(bonus.group(1), cents, collapsed, bonus.start())) continue;
+            return "valor de bônus lido: " + bonus.group(2);
         }
-        return GtoResultCompletionPolicy.isWatchedAdEvidence(collapsed);
+        // Wording evidence is judged line by line: "Bônus" (always printed as a label) must not be
+        // combined with an unrelated "recebido/aplicado" from another part of the screen.
+        String[] lines = normalized.split("\n");
+        for (int i = 0; i < lines.length; i++) {
+            if (GtoResultCompletionPolicy.isWatchedAdEvidence(lines[i].trim())) return "texto de anúncio concluído";
+            // A phrase wrapped by the game over two lines ("Anúncio" / "assistido") is still one phrase.
+            if (i + 1 < lines.length && GtoResultCompletionPolicy.isWatchedAdPhrase((lines[i] + " " + lines[i + 1]).trim())) return "texto de anúncio concluído";
+        }
+        return null;
     }
 
     /**
@@ -378,14 +416,16 @@ final class GtoResultOcrConsensusPolicy {
      * on the screen. A real bonus or a doubled value always makes the total larger than the earnings,
      * and a bonus printed on the label's own row is never discounted, so neither stops being refused.
      */
-    private static boolean isNeighbouringColumnValue(String gapAfterLabel, long candidateCents, String collapsed) {
+    private static boolean isNeighbouringColumnValue(String gapAfterLabel, long candidateCents, String collapsed, int labelStart) {
         if (gapAfterLabel == null || gapAfterLabel.indexOf('\n') < 0) return false;
         Long earnings = earningsAmountCents(collapsed);
         if (earnings == null || earnings != candidateCents) return false;
         long largest = 0L;
+        // The total row sits BELOW the bonus label: only what follows it can be a larger total. Money printed
+        // earlier on a full-screen read (the simulator's own cash HUD) says nothing about this payout.
         java.util.regex.Matcher money = java.util.regex.Pattern
             .compile("(?:r\\$|us\\$|eur|usd|brl|€|\\$)\\s*([0-9]+(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2})?)")
-            .matcher(collapsed);
+            .matcher(collapsed.substring(Math.max(0, Math.min(labelStart, collapsed.length()))));
         while (money.find()) {
             Long cents = parseAmountCents(money.group(1));
             if (cents != null && cents > largest) largest = cents;
@@ -393,16 +433,18 @@ final class GtoResultOcrConsensusPolicy {
         return largest <= candidateCents;
     }
 
+    /** Trip earnings printed after the label: the first MONEY value (sign or cents), never the EXP integer. */
     private static Long earningsAmountCents(String collapsed) {
         for (String label : new String[]{"ganhos da viagem", "renda total", "valor a receber"}) {
             int from = collapsed.indexOf(label);
             if (from < 0) continue;
             String tail = collapsed.substring(from + label.length(), Math.min(collapsed.length(), from + label.length() + 100));
             java.util.regex.Matcher amount = java.util.regex.Pattern
-                .compile("(?:r\\$|us\\$|eur|brl|€|\\$)?\\s*([0-9]+(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2})?)")
+                .compile("((?:r\\$|us\\$|eur|brl|€|\\$)?\\s*)([0-9]+(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2})?)")
                 .matcher(tail);
-            if (amount.find()) {
-                Long cents = parseAmountCents(amount.group(1));
+            while (amount.find()) {
+                if (!isMoneyLike(amount.group(1), amount.group(2))) continue;
+                Long cents = parseAmountCents(amount.group(2));
                 if (cents != null && cents > 0L) return cents;
             }
         }

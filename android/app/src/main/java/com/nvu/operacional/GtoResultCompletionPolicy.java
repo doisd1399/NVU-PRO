@@ -21,18 +21,7 @@ final class GtoResultCompletionPolicy {
         if (normalized == null) return false;
         String n = normalized.trim();
         if (n.isEmpty()) return false;
-
-        // Require a terminal verb to be attached to the ad/video concept. Never combine
-        // unrelated words from different parts of the result dialog (for example the
-        // delivery title "Concluído" plus the untouched "ADS" button).
-        if (n.contains("anuncio assistido") || n.contains("anuncio concluido")
-            || n.contains("anuncio finalizado") || n.contains("video assistido")
-            || n.contains("video concluido") || n.contains("video finalizado")
-            || n.contains("ad watched") || n.contains("ad completed")
-            || n.contains("ad finished") || n.contains("advertisement watched")
-            || n.contains("advertisement completed") || n.contains("rewarded ad completed")) {
-            return true;
-        }
+        if (isWatchedAdPhrase(n)) return true;
 
         boolean reward = n.contains("recompensa") || n.contains("bonus")
             || n.contains("bonificacao") || n.contains("reward");
@@ -41,11 +30,29 @@ final class GtoResultCompletionPolicy {
             || n.contains("aplicada") || n.contains("aplicado")
             || n.contains("concedida") || n.contains("concedido")
             || n.contains("granted") || n.contains("received");
-        if (reward && granted) return true;
+        return reward && granted;
+    }
 
-        return n.contains("valor dobrado") || n.contains("valor foi dobrado")
-            || n.contains("ganho dobrado") || n.contains("ganhos dobrados")
-            || n.contains("rewarded ad completed");
+    /**
+     * Explicit wording that the ad/reward was consumed. Unlike {@link #isWatchedAdEvidence} it never
+     * combines two loose words, so it is safe to test on text that spans neighbouring lines.
+     */
+    static boolean isWatchedAdPhrase(String normalized) {
+        if (normalized == null) return false;
+        String n = normalized.trim();
+        if (n.isEmpty()) return false;
+
+        // Require a terminal verb to be attached to the ad/video concept. Never combine
+        // unrelated words from different parts of the result dialog (for example the
+        // delivery title "Concluído" plus the untouched "ADS" button).
+        return n.contains("anuncio assistido") || n.contains("anuncio concluido")
+            || n.contains("anuncio finalizado") || n.contains("video assistido")
+            || n.contains("video concluido") || n.contains("video finalizado")
+            || n.contains("ad watched") || n.contains("ad completed")
+            || n.contains("ad finished") || n.contains("advertisement watched")
+            || n.contains("advertisement completed") || n.contains("rewarded ad completed")
+            || n.contains("valor dobrado") || n.contains("valor foi dobrado")
+            || n.contains("ganho dobrado") || n.contains("ganhos dobrados");
     }
 
 

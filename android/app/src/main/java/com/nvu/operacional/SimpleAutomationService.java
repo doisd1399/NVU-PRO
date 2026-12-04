@@ -264,6 +264,8 @@ public final class SimpleAutomationService extends Service {
     private volatile boolean captureOcrInFlight;
     private volatile int captureOcrAttempts;
     private String captureOcrEvidence = "";
+    // Each OCR read on its own: the bonus check must not read across the merged lines of different crops/frames.
+    private final java.util.List<String> captureOcrReads = new java.util.ArrayList<>();
     // Frame source of the running capture (direct or temporary projection), kept so a failed read can
     // poll the reader again instead of waiting for a new frame a static result screen never sends.
     private volatile ImageReader lastFrameReader;
@@ -2036,6 +2038,7 @@ public final class SimpleAutomationService extends Service {
         captureOcrInFlight = false;
         captureOcrAttempts = 0;
         captureOcrEvidence = "";
+        captureOcrReads.clear();
         resetCaptureRetryState();
         captureStartedAt = System.currentTimeMillis();
         captureStartedElapsedAt = SystemClock.elapsedRealtime();
@@ -2077,6 +2080,7 @@ public final class SimpleAutomationService extends Service {
         captureOcrInFlight = false;
         captureOcrAttempts = 0;
         captureOcrEvidence = "";
+        captureOcrReads.clear();
         resetCaptureRetryState();
         captureStartedAt = System.currentTimeMillis();
         captureStartedElapsedAt = SystemClock.elapsedRealtime();
@@ -2230,7 +2234,7 @@ public final class SimpleAutomationService extends Service {
                     String firstEvidence = GtoResultOcrConsensusPolicy.mergeEvidence(modalText, amountText);
                     if (firstAmount != null && isLikelyResultReceiptText(firstEvidence)) {
                         recycleCaptureBitmaps(fullFrame, modalCrop, amountCrop, amountCropAlt);
-                        handleOcrEvidence(firstEvidence, simulatorKey, attempt, firstAmount, captureId);
+                        handleOcrEvidence(firstEvidence, simulatorKey, attempt, firstAmount, captureId, modalText, amountText);
                         return;
                     }
                     textRecognizer.process(InputImage.fromBitmap(amountCropAlt, 0))
@@ -2241,7 +2245,7 @@ public final class SimpleAutomationService extends Service {
                                 simulatorKey, amountText, alternateText, modalText);
                             if (amount != null && isLikelyResultReceiptText(evidence)) {
                                 recycleCaptureBitmaps(fullFrame, modalCrop, amountCrop, amountCropAlt);
-                                handleOcrEvidence(evidence, simulatorKey, attempt, amount, captureId);
+                                handleOcrEvidence(evidence, simulatorKey, attempt, amount, captureId, modalText, amountText, alternateText);
                                 return;
                             }
                             textRecognizer.process(InputImage.fromBitmap(fullFrame, 0))
@@ -2251,7 +2255,7 @@ public final class SimpleAutomationService extends Service {
                                     Long confirmed = GtoResultOcrConsensusPolicy.findFastPathAmountPair(
                                         simulatorKey, amountText, alternateText, modalText, fullText);
                                     recycleCaptureBitmaps(fullFrame, modalCrop, amountCrop, amountCropAlt);
-                                    handleOcrEvidence(allEvidence, simulatorKey, attempt, confirmed, captureId);
+                                    handleOcrEvidence(allEvidence, simulatorKey, attempt, confirmed, captureId, modalText, amountText, alternateText, fullText);
                                 });
                         });
                 });
@@ -2290,7 +2294,7 @@ public final class SimpleAutomationService extends Service {
             if (amount != null && GtoResultOcrConsensusPolicy.isToe3ResultScreen(evidence)) {
                 noteToe3Debug(attempt, rowText, cellText, modalText, "", amount);
                 recycleCaptureBitmaps(fullFrame, modalCrop, rowCrop, cellCrop);
-                handleOcrEvidence(evidence, "toe-3", attempt, amount, captureId);
+                handleOcrEvidence(evidence, "toe-3", attempt, amount, captureId, modalText, rowText, cellText);
                 return;
             }
             textRecognizer.process(InputImage.fromBitmap(fullFrame, 0)).addOnCompleteListener(last -> {
@@ -2300,7 +2304,7 @@ public final class SimpleAutomationService extends Service {
                 captureToe3PreviousAmount = GtoResultOcrConsensusPolicy.toe3BestCandidate(rowText, cellText, modalText, fullText);
                 noteToe3Debug(attempt, rowText, cellText, modalText, fullText, confirmed);
                 recycleCaptureBitmaps(fullFrame, modalCrop, rowCrop, cellCrop);
-                handleOcrEvidence(allEvidence, "toe-3", attempt, confirmed, captureId);
+                handleOcrEvidence(allEvidence, "toe-3", attempt, confirmed, captureId, modalText, rowText, cellText, fullText);
             });
         });
     }
@@ -2479,11 +2483,14 @@ public final class SimpleAutomationService extends Service {
     }
 
     private void handleOcrEvidence(String evidence, String simulatorKey, int attempt,
-                                   Long consensusAmountCents, long captureId) {
+                                   Long consensusAmountCents, long captureId, String... reads) {
         if (!captureFrameRequested || captureStartedElapsedAt != captureId) return;
         captureOcrInFlight = false;
         String merged = GtoResultOcrConsensusPolicy.mergeEvidence(captureOcrEvidence, evidence);
         captureOcrEvidence = merged;
+        if (reads != null) for (String read : reads) {
+            if (read != null && !read.trim().isEmpty() && captureOcrReads.size() < 64) captureOcrReads.add(read);
+        }
         boolean readable = !merged.trim().isEmpty();
         boolean amountReady = consensusAmountCents != null;
         boolean semanticReady = isLikelyResultReceiptText(merged);
@@ -2504,8 +2511,12 @@ public final class SimpleAutomationService extends Service {
             // Only the agreed monetary value is carried to persistence. Raw OCR
             // from other regions may contain a different, misread copy of the
             // same label, which used to invalidate a correctly confirmed trip.
-            if (GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus(merged)) {
-                failCapture("Resultado com bônus ou valor dobrado não pode ser registrado.");
+            // Judged read by read (never on the merged lines) and only on proof of money: see the policy.
+            String bonusEvidence = GtoResultOcrConsensusPolicy.rewardedBonusEvidence(
+                captureOcrReads.isEmpty() ? java.util.Collections.singletonList(merged) : captureOcrReads);
+            if (bonusEvidence != null) {
+                android.util.Log.w(PRO_TIMING_TAG, "stage=bonus_refused " + bonusEvidence);
+                failCapture("Resultado com bônus ou valor dobrado não pode ser registrado (" + bonusEvidence + ").");
                 return;
             }
             String receipt = "global-truck".equals(simulatorKey) ? "CONCLUÍDO\n" : "";
