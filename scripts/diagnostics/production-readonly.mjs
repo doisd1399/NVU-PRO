@@ -99,7 +99,6 @@ const FS = `https://firestore.googleapis.com/v1/projects/${P}/databases/(default
 const NONE = "__nvu_diagnostico_inexistente__";
 const f = (field, op, value) => ({ fieldFilter: { field: { fieldPath: field }, op, value } });
 const sv = s => ({ stringValue: s }), iv = n => ({ integerValue: String(n) }), arr = xs => ({ arrayValue: { values: xs } });
-const or = (...filters) => ({ compositeFilter: { op: "OR", filters } });
 const and = (...filters) => filters.length === 1 ? filters[0] : { compositeFilter: { op: "AND", filters } };
 await section("indices", async () => {
   const listAll = async (url, key) => { let all = [], token = "", first = null; do { const r = await api("GET", `${url}${token ? `${url.includes("?") ? "&" : "?"}pageToken=${encodeURIComponent(token)}` : ""}`); if (!r.ok) return { ok: false, status: r.status, json: r.json }; all = all.concat(r.json[key] || []); token = r.json.nextPageToken || ""; first = first || r; } while (token); return { ok: true, status: 200, json: { [key]: all } }; };
@@ -251,7 +250,6 @@ await section("contagens", async () => ({
   "historico_viagens (total)": await count("historico_viagens"),
   "historico_viagens com receiptEventKey": await count("historico_viagens", f("receiptEventKey", "GREATER_THAN", sv(""))),
   "historico_viagens com companyId": await count("historico_viagens", f("companyId", "GREATER_THAN", sv(""))),
-  "historico_viagens com companyId ou empresaId": await count("historico_viagens", or(f("companyId", "GREATER_THAN", sv("")), f("empresaId", "GREATER_THAN", sv("")))),
   "competition_trip_ledger (total)": await count("competition_trip_ledger"),
   "competition_progress (total)": await count("competition_progress"),
   "competition_wallet_entries prêmio pending": await count("competition_wallet_entries", and(f("kind", "EQUAL", sv("prize")), f("state", "EQUAL", sv("pending")))),
@@ -269,6 +267,14 @@ const batchGet = async (collection, ids, mask) => {
   for (const row of r.json || []) { if (row.found) out.set(row.found.name.split("/").pop(), Object.fromEntries(Object.entries(row.found.fields || {}).map(([k, v]) => [k, val(v)]))); else if (row.missing) out.set(row.missing.split("/").pop(), null); }
   return out;
 };
+await section("historicoEmpresaAlias", async () => {
+  const c = { total: 0, comAmbos: 0, soCompanyId: 0, soEmpresaId: 0, nenhum: 0, divergentes: 0 };
+  const s = await scan("historico_viagens", ["companyId", "empresaId"], (id, raw) => {
+    const a = val(raw.companyId), b = val(raw.empresaId), ha = typeof a === "string" && a !== "", hb = typeof b === "string" && b !== "";
+    c.total++; if (ha && hb) { c.comAmbos++; if (a !== b) c.divergentes++; } else if (ha) c.soCompanyId++; else if (hb) c.soEmpresaId++; else c.nenhum++;
+  }, 400);
+  return { ...c, truncado: s.truncado };
+});
 await section("recibosPro", async () => {
   const events = [];
   const s = await scan("pro_receipt_events", ["tripId", "driverId"], (id, raw) => events.push({ key: id, tripId: val(raw.tripId), driverId: val(raw.driverId) }));

@@ -28,11 +28,11 @@ add("Recibos do Modo PRO: nenhuma divergência", [rp.semTripIdOuDriverId, rp.via
 const ac = it.acessoEmpresas || {};
 add("Todo dono de empresa utilizável tem acesso de gestão ativo", ac.frotasUtilizaveis > 0 && ac.donoComAcessoDeGestaoAtivo === ac.frotasUtilizaveis && ac.donoSemDocumentoDeAcesso === 0 && ac.donoComAcessoRevogadoOuSemPapel === 0 && ac.semDono === 0);
 
-const ct = it.contagens || {};
-add("Histórico de viagens: todo documento tem companyId (o alias legado empresaId não é a única referência da empresa)", Number.isInteger(ct["historico_viagens (total)"]) && ct["historico_viagens (total)"] > 0 && ct["historico_viagens com companyId"] === ct["historico_viagens (total)"]);
-
-add("Histórico de viagens: nenhum documento fica sem companyId e sem empresaId", ct["historico_viagens com companyId ou empresaId"] === ct["historico_viagens (total)"]);
-add("Histórico de viagens: nenhum documento depende SÓ do alias legado empresaId", ct["historico_viagens com companyId ou empresaId"] === ct["historico_viagens com companyId"]);
+const hv = it.historicoEmpresaAlias || {};
+add("Histórico de viagens: varredura completa (sem truncar)", hv.total > 0 && hv.truncado === false);
+add("Histórico de viagens: nenhum documento depende SÓ do alias legado empresaId", hv.soEmpresaId === 0);
+add("Histórico de viagens: nenhum documento sem companyId e sem empresaId", hv.nenhum === 0);
+add("Histórico de viagens: companyId e empresaId nunca divergem", hv.divergentes === 0);
 
 const names = (fs.readFileSync("functions/.deploy-target", "utf8").split("\n")[0] || "").split(",").map(s => s.trim()).filter(s => s.startsWith("functions:")).map(s => s.slice(10));
 const deployed = new Map((it.funcoes?.v1 || []).map(f => [f.name, f]));
