@@ -7,21 +7,18 @@ import type { ProfileCoverTarget } from "../lib/profileCover";
 import { normalizeFileAccessError, snapshotSelectedFile } from "../lib/fileAccess";
 import { registerOptionModal } from "../lib/optionModalStack";
 import { saveProfileCover } from "../services/profileCoverService";
-import { BannerPhotoCrop } from "./BannerPhotoCrop";
+import { BannerPhotoCrop, type BannerPhotoCropHandle } from "./BannerPhotoCrop";
 
 export default function ProfileCoverEditorModal({ viewerId, target, image, onClose }: {
   viewerId: string; target: ProfileCoverTarget; image: string; onClose: () => void;
 }) {
-  const [crop, setCrop] = useState<File | null>(null), [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState(image), [removed, setRemoved] = useState(false);
+  // A imagem escolhida fica em enquadramento na própria tela (arrastar, pinça ou barra); "Salvar capa" aplica o recorte.
+  const [crop, setCrop] = useState<File | null>(null);
+  const [removed, setRemoved] = useState(false);
+  const cropper = useRef<BannerPhotoCropHandle>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null), dialog = useRef<HTMLElement>(null);
   const closeRef = useRef(onClose), busyRef = useRef(busy); closeRef.current = onClose; busyRef.current = busy;
-  useEffect(() => {
-    if (!file) return;
-    const url = URL.createObjectURL(file); setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     const close = () => { if (!busyRef.current) closeRef.current(); };
@@ -47,14 +44,16 @@ export default function ProfileCoverEditorModal({ viewerId, target, image, onClo
     try {
       if (selected.type && !["image/png", "image/jpeg", "image/webp"].includes(selected.type)) throw new Error("Escolha uma imagem JPG, PNG ou WEBP.");
       const captured = await snapshotSelectedFile(selected, { maxBytes: 10 * 1024 * 1024, fallbackName: "capa.jpg" });
-      setCrop(captured.file);
+      setCrop(captured.file); setRemoved(false);
     } catch (cause) { setError(normalizeFileAccessError(cause).message); }
     finally { setBusy(false); }
   };
   const save = async () => {
-    if (!file && !removed) return;
+    if (!crop && !removed) return;
     setBusy(true); setError("");
     try {
+      const file = !removed && crop ? await cropper.current?.exportFile() ?? null : null;
+      if (crop && !removed && !file) throw new Error("Não foi possível preparar a imagem. Escolha a imagem novamente.");
       await saveProfileCover(viewerId, target, removed ? null : file);
       toast.success(navigator.onLine === false ? "Capa salva neste aparelho. Será sincronizada quando a conexão voltar." : "Capa salva. Sincronizando…");
       onClose();
@@ -66,14 +65,17 @@ export default function ProfileCoverEditorModal({ viewerId, target, image, onClo
       <header><div><h2 id="nvu-cover-editor-title">Capa do perfil</h2><p id="nvu-cover-editor-description">Escolha uma imagem que represente {target.scope === "company" ? "a empresa" : "você"}.</p></div><button type="button" aria-label="Fechar edição da capa" onClick={onClose} disabled={busy}><X size={21}/></button></header>
       <div className="nvu-cover-editor-body">
         {error && <p role="alert" className="nvu-cover-error">{error}</p>}
-        {crop ? <BannerPhotoCrop file={crop} aspectRatio={8 / 3} onCancel={() => setCrop(null)} onConfirm={cropped => { setFile(cropped); setRemoved(false); setCrop(null); }} /> : <>
-          <div className="nvu-cover-editor-preview">{preview && !removed ? <CachedImage src={preview} alt="Prévia da capa do perfil"/> : <ImagePlus size={30}/>}</div>
+        {crop ? <>
+          <BannerPhotoCrop ref={cropper} file={crop} aspectRatio={8 / 3} exportName="capa" disabled={busy} onReplace={() => input.current?.click()} />
+          <p>Arraste, aproxime com dois dedos ou use a barra. Toque em Salvar capa para aplicar.</p>
+        </> : <>
+          <div className="nvu-cover-editor-preview">{image && !removed ? <CachedImage src={image} alt="Prévia da capa do perfil"/> : <ImagePlus size={30}/>}</div>
           <p>JPG, PNG ou WEBP · até 10 MB</p>
-          <div className="nvu-cover-editor-actions"><button type="button" onClick={() => input.current?.click()} disabled={busy}><ImagePlus size={17}/>Escolher imagem</button>{image && <button type="button" onClick={() => { setRemoved(true); setFile(null); setPreview(""); }} disabled={busy}>Remover capa</button>}</div>
+          <div className="nvu-cover-editor-actions"><button type="button" onClick={() => input.current?.click()} disabled={busy}><ImagePlus size={17}/>Escolher imagem</button>{image && !removed && <button type="button" onClick={() => setRemoved(true)} disabled={busy}>Remover capa</button>}</div>
         </>}
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" onChange={select} hidden />
       </div>
-      <footer><button type="button" disabled={busy} onClick={onClose}>Cancelar</button><button type="button" className="nvu-cover-save" onClick={() => void save()} disabled={busy || Boolean(crop) || (!file && !removed)}>{busy ? <LoaderCircle size={16} className="animate-spin"/> : <Check size={16}/>}Salvar capa</button></footer>
+      <footer><button type="button" disabled={busy} onClick={onClose}>Cancelar</button><button type="button" className="nvu-cover-save" onClick={() => void save()} disabled={busy || (!crop && !removed)}>{busy ? <LoaderCircle size={16} className="animate-spin"/> : <Check size={16}/>}Salvar capa</button></footer>
     </section>
   </div>, document.body);
 }

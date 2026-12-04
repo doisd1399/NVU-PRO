@@ -69,7 +69,8 @@ const state = () => page.evaluate(() => ({ storage: window.__storageCalls.length
 const reset = (flags = {}) => page.evaluate(f => { Object.assign(window, { __failUpload: "", __denyEnsure: false, __failCompanyWrite: false, __failWrite: false }, f); }, flags);
 const open = async (mode = "company") => { await page.evaluate(m => window.__open(null) || window.__open(m), mode); await page.getByRole("dialog").first().waitFor().catch(() => {}); await page.locator(".nvu-modal-body").waitFor(); };
 const pick = async (label = "Escolher logo", file = avatar) => { await page.getByLabel(label, { exact: true }).setInputFiles(file); };
-const crop = async () => { await page.getByRole("button", { name: "Usar enquadramento", exact: true }).click(); await page.waitForFunction(() => document.querySelector("[data-testid=profile-editor-avatar] img")?.getAttribute("src")?.startsWith("blob:")); };
+// A foto escolhida abre o enquadramento na própria tela (gestos e barra); não há botão de confirmar: o Salvar do rodapé aplica.
+const crop = async () => { await page.getByTestId("profile-editor-avatar-crop").waitFor(); await page.waitForFunction(() => document.querySelector("[data-testid=profile-editor-avatar-crop] img")?.naturalWidth > 0); };
 const fillOwner = value => page.locator('label:has-text("Proprietário") input').fill(value);
 /** Como no celular: o usuário rolou até o fim do formulário para tocar em Salvar. */
 const saveFromBottom = async () => { await page.locator(".nvu-modal-body").evaluate(el => { el.scrollTop = el.scrollHeight; }); await page.getByRole("button", { name: "Salvar", exact: true }).click(); };
@@ -89,6 +90,21 @@ try {
     assert.match(await alertText(), /Informe o proprietário/);
     assert.equal((await state()).storage, 0, "nenhum arquivo enviado antes de validar o formulário");
     assert.equal((await state()).logo, "https://image.example.test/old-logo.webp", "logo anterior preservado");
+  });
+  await check("a imagem escolhida abre o enquadramento na tela, com gestos e barra, SEM botões Cancelar/Usar enquadramento; o Salvar do rodapé continua ativo", async () => {
+    const area = page.getByTestId("profile-editor-avatar-crop");
+    assert.equal(await area.count(), 1);
+    assert.equal(await page.getByRole("button", { name: "Usar enquadramento" }).count(), 0);
+    assert.equal(await area.getByRole("button", { name: "Cancelar" }).count(), 0);
+    assert.equal(await area.getByLabel("Aproximar ou afastar").count(), 1, "barra de zoom");
+    assert.equal(await area.getByRole("button", { name: "Trocar imagem" }).count(), 1, "substituir a foto sem sair da tela");
+    assert.equal(await page.getByRole("button", { name: "Salvar", exact: true }).isEnabled(), true, "Salvar disponível enquanto enquadra");
+    assert.equal(await page.getByRole("button", { name: "Cancelar", exact: true }).count(), 1, "o único Cancelar é o do rodapé (fecha a edição)");
+    const viewport = area.getByTestId("photo-crop-viewport"), box = await viewport.boundingBox();
+    assert.ok(Math.abs(box.width - box.height) < 2, `janela quadrada (${box.width}×${box.height})`);
+    const zoomBefore = Number(await area.getByLabel("Aproximar ou afastar").inputValue());
+    await viewport.hover(); await page.mouse.wheel(0, -400);
+    assert.ok(Number(await area.getByLabel("Aproximar ou afastar").inputValue()) > zoomBefore, "gesto de zoom funciona dentro do editor");
   });
   await check("troca do logo (substitui o existente): envio na pasta da empresa, vínculo conferido, Firestore atualizado e a imagem nova aparece ao reabrir", async () => {
     await fillOwner("Dono Teste"); await saveFromBottom();
@@ -116,7 +132,7 @@ try {
     await reset(); await open();
     await pick("Escolher logo", { name: "logo.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
     assert.match(await alertText(), /JPG, PNG ou WEBP/); assert.equal(await visibleInBody(page.locator(".nvu-modal-body [role=alert]").first()), true);
-    assert.equal(await page.getByRole("button", { name: "Usar enquadramento", exact: true }).count(), 0, "não abre o recorte");
+    assert.equal(await page.getByTestId("profile-editor-avatar-crop").count(), 0, "não abre o recorte");
     await page.getByRole("button", { name: "Cancelar", exact: true }).click();
   });
   await check("arquivo acima de 10 MB é recusado na escolha, com aviso visível", async () => {
@@ -127,10 +143,10 @@ try {
   });
   await check("falha durante o envio: aviso visível, formulário aberto, logo escolhido mantido e a nova tentativa funciona", async () => {
     const before = await state(); await reset({ __failUpload: "storage/unknown" }); await open(); await pick(); await crop();
-    const preview = await avatarSrc(); await saveFromBottom();
+    await saveFromBottom();
     await page.waitForFunction(() => document.querySelector(".nvu-modal-body [role=alert]"));
     assert.match(await alertText(), /storage\/unknown/); assert.equal(await visibleInBody(page.locator(".nvu-modal-body [role=alert]").first()), true);
-    assert.equal(await avatarSrc(), preview, "a imagem escolhida continua selecionada"); assert.equal((await state()).logo, before.logo, "logo anterior preservado");
+    assert.equal(await page.getByTestId("profile-editor-avatar-crop").count(), 1, "o enquadramento escolhido continua na tela"); assert.equal((await state()).logo, before.logo, "logo anterior preservado");
     await reset(); await saveFromBottom(); await page.locator(".nvu-modal-body").waitFor({ state: "detached", timeout: 5000 });
     assert.notEqual((await state()).logo, before.logo, "nova tentativa grava o logo");
   });

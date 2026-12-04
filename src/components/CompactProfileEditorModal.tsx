@@ -16,7 +16,7 @@ import { saveProfileCover } from "../services/profileCoverService";
 import { useProfileCover } from "../hooks/useProfileCover";
 import { addCompanySimulators, deactivateCompanySimulators, loadCompanyGroupCapabilities, renameCompanyGroup } from "../services/companyGroupService";
 import { addSummary, deactivateSummary, fleetsOfGroup, groupFailureMessage, groupSimulatorSelection, simulatorChanges } from "../services/companyGroupCore";
-import { BannerPhotoCrop } from "./BannerPhotoCrop";
+import { BannerPhotoCrop, type BannerPhotoCropHandle } from "./BannerPhotoCrop";
 import { cn } from "../lib/utils";
 
 export type CompactProfileEditorMode = "driver" | "company";
@@ -56,13 +56,11 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
   const [ownerName, setOwnerName] = React.useState("");
   const [whatsapp, setWhatsapp] = React.useState("");
   const [photoValue, setPhotoValue] = React.useState<string | null>(null);
-  const [photoFile, setPhotoFile] = React.useState<File | null>(null);
-  const [photoPreview, setPhotoPreview] = React.useState<string | null>(null);
-  const [coverFile, setCoverFile] = React.useState<File | null>(null);
-  const [coverPreview, setCoverPreview] = React.useState<string | null>(null);
+  // Imagens escolhidas e ainda não salvas: ficam em enquadramento na própria tela e só viram arquivo ao tocar em Salvar.
+  const [pendingAvatar, setPendingAvatar] = React.useState<File | null>(null);
+  const [pendingCover, setPendingCover] = React.useState<File | null>(null);
   const [coverRemoved, setCoverRemoved] = React.useState(false);
   const [coverFailed, setCoverFailed] = React.useState("");
-  const [pendingCrop, setPendingCrop] = React.useState<{ kind: ImageKind; file: File } | null>(null);
   const [simulatorValues, setSimulatorValues] = React.useState<string[]>([]);
   const [simulatorNote, setSimulatorNote] = React.useState("");
   // null while the server's answer is pending; the list is empty when this server does not offer the commands.
@@ -78,6 +76,8 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
   const ownerInput = React.useRef<HTMLInputElement>(null);
   const ownerMissingRef = React.useRef(false);
   const coverInput = React.useRef<HTMLInputElement>(null);
+  const avatarCrop = React.useRef<BannerPhotoCropHandle>(null);
+  const coverCrop = React.useRef<BannerPhotoCropHandle>(null);
 
   const fleets = React.useMemo(() => isCompany ? fleetsOfGroup(activeCompany, companies as any[]) : [], [activeCompany, companies, isCompany]);
   const selection = React.useMemo(() => groupSimulatorSelection(activeCompany, companies as any[], simulators as any[]), [activeCompany, companies, simulators]);
@@ -91,7 +91,7 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
   React.useEffect(() => {
     if (!open) return;
     setError(""); setSimulatorNote(""); setConfirmDelete(false);
-    setPhotoFile(null); setPhotoPreview(null); setCoverFile(null); setCoverPreview(null); setCoverRemoved(false); setPendingCrop(null);
+    setPendingAvatar(null); setPendingCover(null); setCoverRemoved(false);
     if (mode === "driver") {
       setName(currentUser?.name || "");
       setWhatsapp(currentUser?.whatsapp || "");
@@ -115,8 +115,6 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
     return () => { current = false; };
   }, [open, isCompany, viewerId]);
 
-  React.useEffect(() => () => { if (photoPreview?.startsWith("blob:")) URL.revokeObjectURL(photoPreview); }, [photoPreview]);
-  React.useEffect(() => () => { if (coverPreview?.startsWith("blob:")) URL.revokeObjectURL(coverPreview); }, [coverPreview]);
   // The message lives at the top of the scrolling body; Save is in the footer. On a phone the user is scrolled down when
   // pressing Save, so bring the message into view (and the owner field, when that is what is missing) instead of failing silently.
   React.useEffect(() => {
@@ -129,8 +127,8 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
 
   const title = isCompany ? "Editar empresa" : "Editar perfil";
   const subtitle = isCompany ? "Capa, logo, nome, contato e simuladores da empresa." : "Capa, foto, nome e contato do seu perfil.";
-  const avatarImage = photoPreview || photoValue;
-  const coverImage = coverRemoved ? "" : coverPreview || cover.src;
+  const avatarImage = photoValue;
+  const coverImage = coverRemoved ? "" : cover.src;
   const busy = loading || deleting;
 
   const chooseImage = (kind: ImageKind) => async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -148,7 +146,8 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
         maxBytes: MAX_IMAGE_BYTES,
         fallbackName: `${kind === "cover" ? "capa" : isCompany ? "logo" : "perfil"}-${Date.now()}.jpg`,
       });
-      setPendingCrop({ kind, file });
+      if (kind === "cover") { setPendingCover(file); setCoverRemoved(false); }
+      else setPendingAvatar(file);
     } catch (cause) {
       setError(normalizeFileAccessError(cause).message);
     } finally {
@@ -172,7 +171,7 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
     setSimulatorValues(next);
   };
 
-  const saveCover = async (uid: string, profileId: string) => {
+  const saveCover = async (uid: string, profileId: string, coverFile: File | null) => {
     if (!coverFile && !coverRemoved) return;
     await saveProfileCover(uid, { scope: mode, profileId }, coverRemoved ? null : coverFile);
   };
@@ -186,6 +185,10 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
     setLoading(true);
     setError("");
     try {
+      // O enquadramento escolhido na tela vira o arquivo final aqui: não existe etapa separada de confirmar o recorte.
+      const photoFile = pendingAvatar ? await avatarCrop.current?.exportFile() ?? null : null;
+      const coverFile = pendingCover ? await coverCrop.current?.exportFile() ?? null : null;
+      if ((pendingAvatar && !photoFile) || (pendingCover && !coverFile)) throw new Error("Não foi possível preparar a imagem. Escolha a imagem novamente.");
       if (isCompany) {
         if (!activeCompany?.id) throw new Error("Empresa ativa não encontrada.");
         if (!viewerId) throw new Error("Sua sessão expirou. Entre novamente.");
@@ -197,7 +200,7 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
             file: photoFile, companyId: activeCompany.id, userId: viewerId, folder: "company-logos",
             compressionMaxSizeMB: 1.7, maxWidthOrHeight: 1600, maxOutputBytes: 1_800_000,
           }) : Promise.resolve(photoValue || ""),
-          saveCover(viewerId, activeCompany.id),
+          saveCover(viewerId, activeCompany.id, coverFile),
         ]);
         const nameChanged = canManage && trimmedName !== cleanName(activeCompany.companyName || "");
         const renameThroughServer = nameChanged && (capabilities.includes("rename") || fleets.length > 1);
@@ -232,7 +235,7 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
             folder: "avatars", compressionMaxSizeMB: 1.7,
             maxWidthOrHeight: 1600, maxOutputBytes: 1_800_000,
           }) : Promise.resolve(photoValue),
-          saveCover(uid, uid),
+          saveCover(uid, uid, coverFile),
         ]);
         const profileUpdatedAt = new Date().toISOString();
         await setDoc(doc(db, "users", uid), {
@@ -313,29 +316,23 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
 
         <div className="nvu-modal-body min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {error && <p ref={errorRef} className="mx-4 mt-3 rounded-xl bg-rose-50 px-3 py-2 text-[12px] font-semibold text-rose-700 dark:bg-rose-500/10 dark:text-rose-300" role="alert">{error}</p>}
-          {pendingCrop && (
-            <div className="px-4 pt-3">
-              <BannerPhotoCrop file={pendingCrop.file} aspectRatio={pendingCrop.kind === "cover" ? 8 / 3 : 1}
-                onCancel={() => setPendingCrop(null)}
-                onConfirm={(cropped) => {
-                  const url = URL.createObjectURL(cropped);
-                  if (pendingCrop.kind === "cover") { setCoverFile(cropped); setCoverPreview(url); setCoverRemoved(false); }
-                  else { setPhotoFile(cropped); setPhotoPreview(url); }
-                  setPendingCrop(null);
-                }} />
-            </div>
-          )}
-
-          {/* Cover with the profile photo on its lower edge, like the profile page. */}
+          {/* Cover with the profile photo on its lower edge, like the profile page. Picking an image opens the framing right here
+              (drag, pinch or slider); the footer Save applies it. */}
           <div className="px-4 pt-4">
             <div className="relative" data-testid="profile-editor-cover-area">
+              {pendingCover ? (
+                <div data-testid="profile-editor-cover-crop">
+                  <BannerPhotoCrop ref={coverCrop} file={pendingCover} aspectRatio={8 / 3} title="Nova capa" exportName="capa"
+                    disabled={busy} onReplace={() => coverInput.current?.click()} />
+                </div>
+              ) : (
               <div className="relative aspect-[8/3] w-full overflow-hidden rounded-[15px] border border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-white/[0.06]" data-testid="profile-editor-cover">
                 {coverImage && coverFailed !== coverImage
                   ? <CachedImage src={coverImage} alt="Capa do perfil" className="h-full w-full object-cover" onError={() => setCoverFailed(coverImage)} />
                   : <span className="grid h-full w-full place-items-center text-[11.5px] text-slate-400 dark:text-nvu-muted"><span className="flex flex-col items-center gap-1.5"><ImagePlus size={22} aria-hidden="true" />Sem capa</span></span>}
                 <div className="absolute bottom-2 right-2 flex gap-1.5">
                   {coverImage && (
-                    <button type="button" onClick={() => { setCoverRemoved(true); setCoverFile(null); setCoverPreview(null); }} disabled={busy || processingImage}
+                    <button type="button" onClick={() => setCoverRemoved(true)} disabled={busy || processingImage}
                       aria-label="Remover capa" className="grid h-8 w-8 place-items-center rounded-lg bg-black/60 text-white backdrop-blur disabled:opacity-50"><Trash2 size={15} /></button>
                   )}
                   <button type="button" onClick={() => coverInput.current?.click()} disabled={busy || processingImage}
@@ -343,9 +340,10 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
                     {processingImage ? <LoaderCircle size={14} className="animate-spin" /> : <Camera size={14} />}Alterar capa
                   </button>
                 </div>
-                <input ref={coverInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={chooseImage("cover")} aria-label="Escolher capa" />
               </div>
-              <div className="-mt-7 flex items-end gap-3 px-3">
+              )}
+              <input ref={coverInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={chooseImage("cover")} aria-label="Escolher capa" />
+              <div className={cn("flex items-end gap-3 px-3", pendingCover ? "mt-3" : "-mt-7")}>
                 <button type="button" onClick={() => photoInput.current?.click()} disabled={busy || processingImage}
                   aria-label={isCompany ? "Alterar logo da empresa" : "Alterar foto do perfil"} data-testid="profile-editor-avatar"
                   className="relative h-[68px] w-[68px] shrink-0 overflow-visible rounded-2xl border-[3px] border-white bg-slate-100 shadow-sm dark:border-nvu-surface dark:bg-white/[0.08]">
@@ -360,6 +358,13 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
                 </div>
                 <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={chooseImage("avatar")} aria-label={isCompany ? "Escolher logo" : "Escolher foto"} />
               </div>
+              {pendingAvatar && (
+                <div className="mt-3 rounded-2xl border border-sky-200 bg-sky-50/60 p-3 dark:border-sky-400/20 dark:bg-sky-400/[0.06]" data-testid="profile-editor-avatar-crop">
+                  <BannerPhotoCrop ref={avatarCrop} file={pendingAvatar} aspectRatio={1} maxWidth={230} exportName={isCompany ? "logo" : "perfil"}
+                    title={isCompany ? "Nova logo da empresa" : "Nova foto do perfil"} disabled={busy} onReplace={() => photoInput.current?.click()} />
+                  <p className="mt-1.5 text-[11px] text-slate-500 dark:text-nvu-muted">Arraste, aproxime com dois dedos ou use a barra. Toque em Salvar para aplicar.</p>
+                </div>
+              )}
             </div>
           </div>
 
@@ -423,7 +428,7 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
 
         <footer className="flex shrink-0 justify-end gap-2 border-t border-slate-200/80 bg-slate-50/80 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
           <button type="button" onClick={onClose} disabled={busy} className="rounded-xl px-3.5 py-2 text-[13px] font-bold text-slate-500 transition hover:bg-slate-200/70 disabled:opacity-50 dark:text-nvu-text-soft dark:hover:bg-white/10">Cancelar</button>
-          <button type="button" onClick={() => void handleSave()} disabled={busy || processingImage || Boolean(pendingCrop) || (simulatorsReady && simulatorValues.length === 0)}
+          <button type="button" onClick={() => void handleSave()} disabled={busy || processingImage || (simulatorsReady && simulatorValues.length === 0)}
             className={cn("inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-[13px] font-extrabold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50")}>
             {loading ? <LoaderCircle size={15} className="animate-spin" /> : <Check size={15} />}
             {loading ? "Salvando…" : "Salvar"}
