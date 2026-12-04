@@ -31,6 +31,9 @@ add("Todo dono de empresa utilizável tem acesso de gestão ativo", ac.frotasUti
 const ct = it.contagens || {};
 add("Histórico de viagens: todo documento tem companyId (o alias legado empresaId não é a única referência da empresa)", Number.isInteger(ct["historico_viagens (total)"]) && ct["historico_viagens (total)"] > 0 && ct["historico_viagens com companyId"] === ct["historico_viagens (total)"]);
 
+add("Histórico de viagens: nenhum documento fica sem companyId e sem empresaId", ct["historico_viagens com companyId ou empresaId"] === ct["historico_viagens (total)"]);
+add("Histórico de viagens: nenhum documento depende SÓ do alias legado empresaId", ct["historico_viagens com companyId ou empresaId"] === ct["historico_viagens com companyId"]);
+
 const names = (fs.readFileSync("functions/.deploy-target", "utf8").split("\n")[0] || "").split(",").map(s => s.trim()).filter(s => s.startsWith("functions:")).map(s => s.slice(10));
 const deployed = new Map((it.funcoes?.v1 || []).map(f => [f.name, f]));
 if (names.length) {
