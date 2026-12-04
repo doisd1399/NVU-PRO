@@ -7,6 +7,8 @@ export type TripReadCoverage = {
   status: TripReadCoverageStatus;
   scope: { driverId?: string; companyIds: string[]; authenticatedUserId: string };
   expectedSources: number;
+  /** Fontes do alias legado `empresaId` negadas pelas regras (P1); a fonte canonica `companyId` cobre a empresa. */
+  legacyAliasUnreadable?: number;
   respondedSources: number;
   confirmedSources: number;
   failedSources: number;

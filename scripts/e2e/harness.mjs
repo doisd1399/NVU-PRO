@@ -58,6 +58,12 @@ export async function openUser(browser, uid, { role, companyId = "", viewport = 
   const page = await context.newPage();
   page.on("pageerror", error => errors.push(`pageerror: ${error.message}`));
   page.on("console", message => { if (message.type() === "error") errors.push(`console: ${message.text().slice(0, 300)}`); });
+  if (process.env.E2E_NET_DENIED_LOG) page.on("response", async response => {
+    if (response.status() < 400 || !/:batchGet|:runQuery|:commit/.test(response.url())) return;
+    let body = ""; try { body = response.request().postData() || ""; } catch { /* sem corpo */ }
+    const docs = (body.match(/documents\/[A-Za-z0-9_\-\/%.]+/g) || []).slice(0, 4).join(" | ");
+    console.log(`NET-DENIED ${uid} ${response.status()} ${page.url().replace(/^https?:\/\/[^/]+/, "")} :: ${docs || body.slice(0, 200)}`);
+  });
   page.on("request", request => { if (request.url().includes("/sendChatMessage") || request.url().includes("/ensure")) requests.push(request.url()); });
   await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__e2eReady === true, null, { timeout: 60_000 });

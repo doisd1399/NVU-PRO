@@ -75,7 +75,13 @@ export function listenCanonicalTripsForScope(
   const driverFields = historyProjection
     ? ["driverId", "motoristaId", "userId", "criadoPor"] as const
     : ["driverId", "motoristaId"] as const;
-  const expectedSources = (driverId ? driverFields.length : 0) + companyIds.length * 2;
+  const baseExpectedSources = (driverId ? driverFields.length : 0) + companyIds.length * 2;
+  // P1 (Etapa 4): o alias legado `empresaId` e consultado alem do canonico `companyId`, e as regras de leitura nao conseguem
+  // prova-lo para gestores que nao sao donos (limite de 1000 expressoes). Todo documento gravado pelo servidor leva os dois campos,
+  // entao um `permission-denied` SO nesse alias deixa de reprovar a leitura inteira. Nao some em silencio: a fonte segue "failed"
+  // com o codigo, entra em `legacyAliasUnreadable` e a cobertura so fecha se a fonte canonica da mesma empresa foi confirmada.
+  const legacyAliasUnreadable = new Set<string>();
+  const expectedSourcesNow = () => baseExpectedSources - legacyAliasUnreadable.size;
   let commandStorageAvailable = true;
   const sourceStates = new Map<string, {
     field: "driverId" | "motoristaId" | "userId" | "criadoPor" | "companyId" | "empresaId";
@@ -119,12 +125,12 @@ export function listenCanonicalTripsForScope(
     const pendingLocalRows = historyProjection ? scopedPending.length : projection.filter((trip) => pendingIds.has(physicalId(trip))).length;
     const unverifiedProjectionRows = historyProjection ? 0 : projection.filter((trip) => !ids.has(physicalId(trip)) || pendingIds.has(physicalId(trip))).length;
     const respondedSources = states.filter((source) => source.status !== "waiting").length;
-    const complete = expectedSources > 0 && confirmedSources.size === expectedSources &&
+    const complete = expectedSourcesNow() > 0 && confirmedSources.size === expectedSourcesNow() &&
       failedSources.size === 0 && unverifiedProjectionRows === 0;
     onReadCoverage({
       generation, status: complete ? "complete" : respondedSources ? "partial" : "unknown",
       scope: { ...(driverId ? { driverId } : {}), companyIds: [...companyIds], authenticatedUserId },
-      expectedSources, respondedSources, confirmedSources: confirmedSources.size, failedSources: failedSources.size,
+      expectedSources: expectedSourcesNow(), legacyAliasUnreadable: legacyAliasUnreadable.size, respondedSources, confirmedSources: confirmedSources.size, failedSources: failedSources.size,
       physicalRows: ids.size, projectedRows: projection.length, unverifiedProjectionRows,
       unobservedProjectionRows, pendingLocalRows,
       ...(historyProjection ? { projectionMode: "scoped-history" as const, commandStorageAvailable,
@@ -201,22 +207,31 @@ export function listenCanonicalTripsForScope(
       failedSources.delete(source);
     }
     if (serverConfirmed && !failedSources.has(source)) confirmedSources.add(source);
-    if (snapshotIssues.length === 0 && confirmedSources.size === expectedSources && failedSources.size === 0)
+    if (snapshotIssues.length === 0 && confirmedSources.size === expectedSourcesNow() && failedSources.size === 0)
       onServerConfirmed?.(true);
     if (failedSources.has(source)) state.status = "failed";
     emitCoverage();
   };
   const fail = (source: string, error: unknown) => {
     if (closed) return;
-    failedSources.add(source);
-    confirmedSources.delete(source);
-    transportFailedSources.add(source);
-    onServerConfirmed?.(false);
+    const code = historyReadFailureCode(error);
     const state = sourceStates.get(source);
     if (state) {
       state.status = "failed";
-      state.errorCode = historyReadFailureCode(error);
+      state.errorCode = code;
     }
+    confirmedSources.delete(source);
+    if (code === "permission-denied" && source.startsWith("company:empresaId:")) {
+      legacyAliasUnreadable.add(source);
+      failedSources.delete(source);
+      transportFailedSources.delete(source);
+      onServerConfirmed?.(failedSources.size === 0 && confirmedSources.size === expectedSourcesNow());
+      emitCoverage();
+      return;
+    }
+    failedSources.add(source);
+    transportFailedSources.add(source);
+    onServerConfirmed?.(false);
     emitCoverage();
     onError?.(error);
   };
