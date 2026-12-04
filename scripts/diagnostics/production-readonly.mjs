@@ -249,6 +249,7 @@ await section("contagens", async () => ({
   "pro_receipt_events com driverId": await count("pro_receipt_events", f("driverId", "GREATER_THAN", sv(""))),
   "historico_viagens (total)": await count("historico_viagens"),
   "historico_viagens com receiptEventKey": await count("historico_viagens", f("receiptEventKey", "GREATER_THAN", sv(""))),
+  "historico_viagens com companyId": await count("historico_viagens", f("companyId", "GREATER_THAN", sv(""))),
   "competition_trip_ledger (total)": await count("competition_trip_ledger"),
   "competition_progress (total)": await count("competition_progress"),
   "competition_wallet_entries prêmio pending": await count("competition_wallet_entries", and(f("kind", "EQUAL", sv("prize")), f("state", "EQUAL", sv("pending")))),
