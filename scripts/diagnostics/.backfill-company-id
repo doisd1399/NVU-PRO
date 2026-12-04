@@ -1,0 +1,3 @@
+nao
+200
+# Linha 1: 'sim' grava companyId=empresaId em producao; qualquer outra coisa = simulacao. Linha 2: limite de candidatos.

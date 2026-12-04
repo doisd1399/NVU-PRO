@@ -1,8 +1,11 @@
 # Completa `companyId` (a partir de `empresaId`) nos documentos de historico_viagens que so tem o alias legado (vtc-frota-log).
-# MANUAL e SIMULACAO por padrao: so grava com aplicar=sim. Grava SO o campo companyId, com precondicao de versao do documento.
+# Dispara ao alterar scripts/diagnostics/.backfill-company-id (linha 1: sim|nao; linha 2: limite) ou manualmente. SIMULACAO por padrao: so grava com 'sim'. Grava SO o campo companyId, com precondicao de versao do documento.
 # O repositorio e PUBLICO: o log mostra apenas faixas e contagens tecnicas (sem ids, nomes ou valores).
 name: Preencher companyId do histórico (simulação por padrão)
 on:
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/diagnostics/.backfill-company-id']
   workflow_dispatch:
     inputs:
       aplicar:
@@ -32,10 +35,14 @@ jobs:
       - name: Preencher (ou simular)
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          APLICAR: ${{ inputs.aplicar }}
-          MAX: ${{ inputs.max }}
+          IN_APLICAR: ${{ inputs.aplicar }}
+          IN_MAX: ${{ inputs.max }}
         run: |
           set +x
+          APLICAR="${IN_APLICAR:-$(sed -n '1p' scripts/diagnostics/.backfill-company-id | tr -d '\r ')}"
+          MAX="${IN_MAX:-$(sed -n '2p' scripts/diagnostics/.backfill-company-id | tr -d '\r ')}"
+          [ -n "$MAX" ] || MAX=200
+          export APLICAR MAX
           [ -n "$SA" ] || { echo "Falta o segredo FIREBASE_SERVICE_ACCOUNT."; exit 1; }
           [[ "$MAX" =~ ^[0-9]{1,5}$ ]] || { echo "max invalido"; exit 1; }
           umask 077
