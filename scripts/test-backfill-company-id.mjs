@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import { candidateOf, bucket, patchRequest } from "./diagnostics/backfill-company-id-lib.mjs";
+const doc = (id, f) => ({ name: `projects/p/databases/(default)/documents/historico_viagens/${id}`, updateTime: "2026-12-04T10:00:00.1Z", fields: f });
+const s = v => ({ stringValue: v });
+assert.deepEqual(candidateOf(doc("a", { empresaId: s("E1") })), { id: "a", companyId: "E1", updateTime: "2026-12-04T10:00:00.1Z" }, "so empresaId vira candidato");
+assert.equal(candidateOf(doc("b", { companyId: s("C"), empresaId: s("C") })), null, "ja tem companyId");
+assert.equal(candidateOf(doc("c", { companyId: s("C") })), null, "so companyId: nada a fazer");
+assert.equal(candidateOf(doc("d", {})), null, "sem nenhum: nao inventa valor");
+assert.equal(candidateOf(doc("e", { companyId: s("  "), empresaId: s("E1") }))?.companyId, "E1", "companyId vazio conta como ausente");
+assert.equal(candidateOf(doc("f", { empresaId: { integerValue: "5" } })), null, "empresaId nao texto e ignorado");
+const q = patchRequest("proj", candidateOf(doc("a/b", { empresaId: s("E1") })));
+assert.match(q.url, /updateMask\.fieldPaths=companyId&currentDocument\.updateTime=/, "mascara so companyId + precondicao de versao");
+assert.deepEqual(Object.keys(q.body.fields), ["companyId"], "so um campo no corpo");
+assert.equal([0, 5, 30, 150, 800, 5000].map(bucket).join("|"), "0|1-10|11-50|51-200|201-1000|mais de 1000");
+console.log("backfill-company-id: PASS (7 casos; so completa companyId, com precondicao de versao)");

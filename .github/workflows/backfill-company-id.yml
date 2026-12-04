@@ -1,0 +1,51 @@
+# Completa `companyId` (a partir de `empresaId`) nos documentos de historico_viagens que so tem o alias legado (vtc-frota-log).
+# MANUAL e SIMULACAO por padrao: so grava com aplicar=sim. Grava SO o campo companyId, com precondicao de versao do documento.
+# O repositorio e PUBLICO: o log mostra apenas faixas e contagens tecnicas (sem ids, nomes ou valores).
+name: Preencher companyId do histórico (simulação por padrão)
+on:
+  workflow_dispatch:
+    inputs:
+      aplicar:
+        description: 'sim = grava em producao; qualquer outro valor = simulacao (nao grava)'
+        required: false
+        default: 'nao'
+      max:
+        description: 'Recusa gravar se houver mais candidatos que isto'
+        required: false
+        default: '200'
+permissions:
+  contents: read
+concurrency:
+  group: backfill-company-id
+  cancel-in-progress: false
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Teste da regra (offline)
+        run: node scripts/test-backfill-company-id.mjs
+      - name: Preencher (ou simular)
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          APLICAR: ${{ inputs.aplicar }}
+          MAX: ${{ inputs.max }}
+        run: |
+          set +x
+          [ -n "$SA" ] || { echo "Falta o segredo FIREBASE_SERVICE_ACCOUNT."; exit 1; }
+          [[ "$MAX" =~ ^[0-9]{1,5}$ ]] || { echo "max invalido"; exit 1; }
+          umask 077
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet >/dev/null 2>&1 || { rm -f "$RUNNER_TEMP/sa.json"; echo "Sem como autenticar."; exit 1; }
+          TOKEN="$(gcloud auth print-access-token 2>/dev/null)" || { rm -f "$RUNNER_TEMP/sa.json"; echo "Sem token."; exit 1; }
+          echo "::add-mask::$TOKEN"
+          export TOKEN PROJECT=vtc-frota-log
+          node scripts/diagnostics/backfill-company-id.mjs 2>&1 | sed -e 's/[A-Za-z0-9._-]\{40,\}/***/g'
+          exit "${PIPESTATUS[0]}"
+      - name: Apagar credencial
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"
