@@ -1,8 +1,10 @@
 import { isWindowsDesktop } from "../lib/windowsAutomation";
 import { Capacitor } from "@capacitor/core";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
-import { App as CapacitorApp } from "@capacitor/app";
-import { guardProviderBounce } from "./nativeGoogleProviderGuard";
+import {
+  isGooglePlayServicesAvailable,
+  playServicesUnavailableError,
+} from "./nativeGooglePlayServices";
 import {
   GoogleAuthProvider,
   signInWithCredential,
@@ -450,24 +452,15 @@ async function signInWithNative(attempt: GoogleAuthAttempt): Promise<User> {
     if (isPluginRegistrationError(error)) {
       throw new Error(NATIVE_GOOGLE_PLUGIN_UNAVAILABLE);
     }
+    // Sem Google Play Services o login legado nunca responde (ver nativeGooglePlayServices.ts):
+    // avisa antes de chamar, em vez de deixar o botão girando para sempre.
+    if (!(await isGooglePlayServicesAvailable())) {
+      throw playServicesUnavailableError();
+    }
     try {
-      // Sem Google Play Services o plugin legado nunca responde (ver
-      // nativeGoogleProviderGuard.ts): a guarda converte esse silêncio em erro
-      // recuperável, sem cortar quem está usando o seletor de contas.
-      nativeResult = await guardProviderBounce(
-        () =>
-          FirebaseAuthentication.signInWithGoogle({
-            useCredentialManager: false,
-          }),
-        {
-          subscribeResume: async (listener) => {
-            const handle = await CapacitorApp.addListener("resume", listener);
-            return () => {
-              void handle.remove();
-            };
-          },
-        },
-      );
+      nativeResult = await FirebaseAuthentication.signInWithGoogle({
+        useCredentialManager: false,
+      });
     } catch (legacyError) {
       if (isPluginRegistrationError(legacyError)) {
         throw new Error(NATIVE_GOOGLE_PLUGIN_UNAVAILABLE);
