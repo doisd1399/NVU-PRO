@@ -1,4 +1,4 @@
 sim
+1000
 500
-200
-# Linha 1: sim grava companyId=empresaId em producao (qualquer outra coisa = simulacao). Linha 2: limite do lote. Linha 3: quantos documentos nesta execucao. Autorizado pelo usuario: "autorizo o preenchimento". Piloto de 20 concluido sem falhas; lote 2 = 200.
+# Linha 1: sim grava companyId=empresaId em producao (qualquer outra coisa = simulacao). Linha 2: limite do lote. Linha 3: quantos documentos nesta execucao. Autorizado pelo usuario: "autorizo o preenchimento". Lotes anteriores (20 e 200) sem falhas; lote 3 = 500.
