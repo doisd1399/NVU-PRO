@@ -1,4 +1,4 @@
-sim
-1500
-1500
-# Linha 1: sim grava companyId=empresaId em producao (qualquer outra coisa = simulacao). Linha 2: limite do lote. Linha 3: quantos documentos nesta execucao. Autorizado pelo usuario: "autorizo o preenchimento". Lotes 20, 200, 500 e 1000 sem falhas; lote 5 = o restante (ate 1500).
+nao
+200
+
+# Preenchimento CONCLUIDO (2517 documentos, 0 falhas, verificado em producao). Gatilho de volta em simulacao: so grava com "sim" na linha 1.
