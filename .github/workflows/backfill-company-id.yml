@@ -42,7 +42,9 @@ jobs:
           APLICAR="${IN_APLICAR:-$(sed -n '1p' scripts/diagnostics/.backfill-company-id | tr -d '\r ')}"
           MAX="${IN_MAX:-$(sed -n '2p' scripts/diagnostics/.backfill-company-id | tr -d '\r ')}"
           [ -n "$MAX" ] || MAX=200
-          export APLICAR MAX
+          LIMIT="$(sed -n '3p' scripts/diagnostics/.backfill-company-id | tr -d '\r ')"
+          [[ "$LIMIT" =~ ^[0-9]{0,5}$ ]] || LIMIT=0
+          export APLICAR MAX LIMIT
           [ -n "$SA" ] || { echo "Falta o segredo FIREBASE_SERVICE_ACCOUNT."; exit 1; }
           [[ "$MAX" =~ ^[0-9]{1,5}$ ]] || { echo "max invalido"; exit 1; }
           umask 077
