@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import admin from "../functions/node_modules/firebase-admin/lib/index.js";
+import { createRequire } from "node:module";
 import { reconcileOperationTripsCore } from "../functions/lib/reconcileOperationTrips.js";
 import { decideReconciledProgress } from "../functions/lib/operationReconciliationPolicy.js";
 import fs from "node:fs";
 
+// firebase-admin 14 não expõe mais `.firestore` no export padrão de lib/index.js; usa a ponte modular do próprio backend.
+const admin = createRequire(import.meta.url)("../functions/lib/firebaseAdmin.js");
 const projectId = "demo-nvu-v36-4-staging";
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error("FIRESTORE_EMULATOR_HOST obrigatório");
 admin.initializeApp({ projectId });

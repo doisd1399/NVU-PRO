@@ -188,6 +188,7 @@
     "prepare:cap-assets": "node scripts/prepare-capacitor-assets.mjs",
     "verify:cap-assets": "node scripts/verify-capacitor-assets.mjs",
     "verify:cap-local": "node scripts/verify-capacitor-local.mjs",
+    "test:homolog-flows": "E2E_DC_ID=dctransportes0001 bash scripts/e2e/run.sh scripts/test-homolog-flows.mjs 780",
     "verify:ota-ready": "node scripts/verify-ota-ready.mjs",
     "ota:bundle": "npm run build && node scripts/package-live-update-bundle.mjs",
     "ota:netlify:prepare": "npm run build && node scripts/package-live-update-bundle.mjs && node scripts/prepare-netlify-ota.mjs",

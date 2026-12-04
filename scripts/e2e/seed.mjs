@@ -4,19 +4,21 @@ import { IMG } from "./images.mjs";
 const require = createRequire(new URL("../../functions/package.json", import.meta.url));
 export const PROJECT = "demo-nvu-v36-4-staging";
 export const PASSWORD = "emulator-only-e2e";
+/** Id da empresa DC. Padrão curto ("dc") para os testes de tela; a homologação funcional usa um id realista (>= 8 caracteres, como os ids reais do Firestore) via E2E_DC_ID. */
+export const DC = process.env.E2E_DC_ID || "dc";
 
 /** Cenário dos prints do usuário: DC Transportes (David dono e motorista, Murilo, Dudu), MATECOM (Thiago) e CTS. */
 export const PEOPLE = {
-  david: { name: "David Canto", photo: "/david.png", companyId: "dc", role: "admin", roles: ["owner", "admin", "driver"] },
-  murilo: { name: "Murilo Santos", photo: "/murilo.png", companyId: "dc", role: "driver", roles: ["driver"], cover: "/murilo-cover.png" },
-  dudu: { name: "Dudu TV", photo: "/dudu.png", companyId: "dc", role: "driver", roles: ["driver"] },
+  david: { name: "David Canto", photo: "/david.png", companyId: DC, role: "admin", roles: ["owner", "admin", "driver"] },
+  murilo: { name: "Murilo Santos", photo: "/murilo.png", companyId: DC, role: "driver", roles: ["driver"], cover: "/murilo-cover.png" },
+  dudu: { name: "Dudu TV", photo: "/dudu.png", companyId: DC, role: "driver", roles: ["driver"] },
   thiago: { name: "Thiago Caetano Da Silva", photo: "/thiago.png", companyId: "matecom", role: "driver", roles: ["driver"] },
   matowner: { name: "Marcos Mate", photo: "", companyId: "matecom", role: "admin", roles: ["owner", "admin", "driver"] },
   ctsowner: { name: "Carla CTS", photo: "", companyId: "cts", role: "admin", roles: ["owner", "admin", "driver"] },
   solo: { name: "Solo Autônomo", photo: "", companyId: "", role: "driver", roles: [] },
 };
 export const COMPANIES = {
-  dc: { name: "DC Transportes", owner: "david", logo: "/dc-logo.png", cover: "/dc-cover.png", description: "Transportando o futuro por você." },
+  [DC]: { name: "DC Transportes", owner: "david", logo: "/dc-logo.png", cover: "/dc-cover.png", description: "Transportando o futuro por você." },
   matecom: { name: "MATECOM", owner: "matowner", logo: "/mat-logo.png", cover: "/mat-cover.png", description: "Fretes seguros em todo o Brasil." },
   cts: { name: "CTS", owner: "ctsowner", logo: "/cts-logo.png", cover: "", description: "" },
 };
@@ -52,8 +54,8 @@ export async function seedScenario({ admin }) {
   for (const [uid, person] of Object.entries(PEOPLE)) if (person.companyId) await refreshCompanyAccess(db, uid, person.companyId);
 
   // Veículos e trabalhos atuais (card "Veículo atual").
-  await db.doc("veiculos/v-murilo").set({ companyId: "dc", name: "Iveco S Way", simulatorId: "gto" });
-  await db.doc("trabalhos/j-murilo").set({ companyId: "dc", driverId: "murilo", status: "active", vehicleId: "v-murilo", vehicleName: "Iveco S Way", simulatorId: "gto", assignedAt: new Date(), startedAt: new Date(), progress: 1, totalDeliveries: 6, contractName: "BLS - 30" });
+  await db.doc("veiculos/v-murilo").set({ companyId: DC, name: "Iveco S Way", simulatorId: "gto" });
+  await db.doc("trabalhos/j-murilo").set({ companyId: DC, driverId: "murilo", status: "active", vehicleId: "v-murilo", vehicleName: "Iveco S Way", simulatorId: "gto", assignedAt: new Date(), startedAt: new Date(), progress: 1, totalDeliveries: 6, contractName: "BLS - 30" });
   await db.doc("veiculos/v-thiago").set({ companyId: "matecom", name: "Scania R 540", simulatorId: "gto" });
   await db.doc("trabalhos/j-thiago").set({ companyId: "matecom", driverId: "thiago", status: "active", vehicleId: "v-thiago", vehicleName: "Scania R 540", simulatorId: "gto", assignedAt: new Date(), startedAt: new Date(), progress: 2, totalDeliveries: 8, contractName: "Frete 12" });
   await db.doc("rankingVehiclePhotos/murilo:gto:v-murilo").set({ userId: "murilo", simulatorId: "gto", vehicleId: "v-murilo", vehicleName: "Iveco S Way", url: IMG("/vehicle-murilo.png"), updatedAt: new Date() });
@@ -69,8 +71,8 @@ export async function seedScenario({ admin }) {
       operationId: `op-${id}`, contractId: "ct-1", contractName: "BLS - 30", completedAt: admin.firestore.Timestamp.fromDate(when), dataFechamento: admin.firestore.Timestamp.fromDate(when), date: admin.firestore.Timestamp.fromDate(when),
       createdAt: admin.firestore.Timestamp.fromDate(when), serverValidatedAt: admin.firestore.Timestamp.fromDate(when), serverUpdatedAt: admin.firestore.Timestamp.fromDate(when), source: "gto_auto", uploadedAt: admin.firestore.Timestamp.fromDate(when) }]);
   };
-  for (let i = 0; i < 8; i++) mk(`t-dudu-${i}`, "dudu", "Dudu TV", "dc", "DC Transportes", 2_809_100, i);
-  for (let i = 0; i < 4; i++) mk(`t-david-${i}`, "david", "David Canto", "dc", "DC Transportes", 3_083_750, i);
+  for (let i = 0; i < 8; i++) mk(`t-dudu-${i}`, "dudu", "Dudu TV", DC, "DC Transportes", 2_809_100, i);
+  for (let i = 0; i < 4; i++) mk(`t-david-${i}`, "david", "David Canto", DC, "DC Transportes", 3_083_750, i);
   for (let i = 0; i < 9; i++) mk(`t-thiago-${i}`, "thiago", "Thiago Caetano Da Silva", "matecom", "MATECOM", 3_500_000, i);
   for (const [id, data] of trips) await db.doc(`historico_viagens/${id}`).set(data);
   const { ensureRankingAggregates } = require("./lib/rankingAggregates.js");

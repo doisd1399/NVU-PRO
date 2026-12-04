@@ -20,10 +20,12 @@ for (const name of ["window", "document", "localStorage", "sessionStorage", "Cus
 // JSDOM has no layout engine; these tests assert lifecycle/content, while
 // the Chromium suite verifies actual viewport geometry and hit testing.
 (dom.window.Range.prototype as any).getBoundingClientRect ||= () => new dom.window.DOMRect();
-const hasPreviousWork = () => Number(document.querySelector('[data-testid="driver-previous-work"] .nvu-idle-history-count')?.textContent || 0) > 0;
+// O histórico agora é uma subvisão do menu ("Histórico de operações"): abre-se pelo item do menu e lista as operações concluídas.
+const hasPreviousWork = () => document.querySelectorAll('[data-testid="driver-previous-work"] li').length > 0;
 const openPreviousWork = async () => {
-  const toggle = document.querySelector('[data-testid="driver-previous-work"] > button') as HTMLElement | null;
-  if (toggle?.getAttribute("aria-expanded") !== "true") await act(async () => toggle?.click());
+  if (hasPreviousWork()) return;
+  const item = [...document.querySelectorAll("button")].find(value => value.textContent?.trim().startsWith("Histórico de operações")) as HTMLElement | undefined;
+  if (item) await act(async () => { item.click(); await new Promise(resolve => setTimeout(resolve, 25)); });
 };
 
 const baseline = process.argv.includes("--baseline");
@@ -98,6 +100,11 @@ const render = async () => {
   await act(async () => root.render(React.createElement(MemoryRouter, { initialEntries: ["/driver"] }, React.createElement(tested.Dashboard))));
   await flush();
 };
+// O Painel do motorista abre no menu; a operação em andamento abre ao tocar em "Trabalho atual" (comportamento atual do produto).
+const showCurrentOperation = async () => {
+  const openCurrent = [...document.querySelectorAll("button")].find(value => value.textContent?.trim().startsWith("Trabalho atual"));
+  if (openCurrent) { await act(async () => openCurrent.click()); await flush(); }
+};
 const button = (label: string) => [...document.querySelectorAll("button")].find(value => value.textContent?.trim() === label)!;
 const createdAt = "2026-09-27T10:00:00.000Z";
 const job: any = { ...fixture.operational.jobs[0], totalDeliveries: 2, progress: 2, createdAt, assignedAt: createdAt,
@@ -118,12 +125,14 @@ console.error = (...values) => { handledErrors.push(values); };
 try {
   console.log("lifecycle: catalog");
   await render();
+  await showCurrentOperation();
   assert.ok(!document.body.textContent?.includes("Nenhum contrato ativo"), "missing catalog cannot conceal an active assignment");
   assert.ok(button("Finalizar Operação"), "immutable assignment target must expose the manual finish button even without catalog");
   assert.equal(finishCalls, 0, "rendering a full target must never finalize it");
   if (baseline) throw new Error("Baseline unexpectedly passed the missing-contract regression");
   fixture.operational.contracts = [{ id: job.contractId, companyId: job.companyId, name: "Catalog edited later", totalDeliveries: 10, simulator: "gto", deadlineDays: 10, mode: "simple" }];
   await render();
+  await showCurrentOperation();
   assert.ok(button("Finalizar Operação"), "an edited catalog cannot enlarge the current assignment's target");
   await act(async () => button("Finalizar Operação").click());
   await flush();
@@ -136,6 +145,7 @@ try {
     resolve({ completed: true, jobId: job.id, status: "completed", progress: 2, total: 2 });
   }; }); };
   await render();
+  await showCurrentOperation();
   await act(async () => button("Finalizar Operação").click());
   await flush();
   assert.equal(fixture.operational.jobs[0].status, "active", "the operation remains current while ACK is pending");
@@ -143,6 +153,7 @@ try {
   console.log("lifecycle: ACK");
   await act(async () => confirm());
   await render();
+  await openPreviousWork();
   assert.ok(hasPreviousWork());
   assert.ok(document.querySelector('[role="dialog"]'), "manual ACK publishes the result modal");
   const completedAt = Date.parse(fixture.operational.jobs[0].completedAt);
@@ -157,6 +168,7 @@ try {
   sessionStorage.clear();
   root = createRoot(document.getElementById("root")!);
   await render();
+  await openPreviousWork();
   assert.ok(hasPreviousWork(), "the result survives a fresh root without session handoff");
   await openPreviousWork();
   await act(async () => (document.querySelector('button[aria-label^="Ver trabalho "]') as HTMLElement).click());

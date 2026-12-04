@@ -5,7 +5,7 @@ export function publish() { version++; subscribers.forEach(fn=>fn()); }
 function useFixture() {useSyncExternalStore(fn=>{subscribers.add(fn);return()=>subscribers.delete(fn);},()=>version);}
 export const ports = { viewer: "admin-a", companyId: "dc", queries: [] as any[], rows: [] as any[], error: null as any,
   pending: [] as any[], listeners: new Set<any>(), deferred: null as any, actions: 0 };
-export const auth = { currentUser: { uid: "admin-a" } }, db = {}, storage = {};
+export const auth = { currentUser: { uid: "admin-a" } }, db = {}, storage = {}, functions = {};
 const noop = async () => { ports.actions++; };
 const companies = ["dc", "second"].map(id => ({id,companyName:id,ownerId:"admin-a",status:"active",recruitmentSettings:{}}));
 export const useSessionStore = () => {useFixture(); return { currentUser: { id: ports.viewer } };};
