@@ -53,6 +53,8 @@ await t("Q06 politica: connect-src so 'self' + loopback; nenhum host remoto", ()
   must(/^connect-src 'self' data: blob: http:\/\/127\.0\.0\.1:\* http:\/\/localhost:\* ws:\/\/127\.0\.0\.1:\* ws:\/\/localhost:\*$/.test(QA_CONNECT_SRC), QA_CONNECT_SRC);
   must(!/https?:\/\/(?!127\.0\.0\.1|localhost)/.test(QA_CSP) && !QA_CSP.includes("*.") && !/ \*( |;|$)/.test(QA_CSP), "remote source in policy");
   must(QA_SCRIPT_SRC_ELEM === "script-src-elem 'self' 'unsafe-inline' blob:", QA_SCRIPT_SRC_ELEM);
+  for (const d of ["img-src", "media-src", "font-src", "frame-src", "object-src"]) must(QA_CSP.includes(d), `diretiva ausente: ${d}`);
+  must(/object-src 'none'/.test(QA_CSP), "object-src none");
 });
 
 async function viteBuild(env: Record<string, string>) {
