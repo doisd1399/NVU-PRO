@@ -401,6 +401,7 @@
     "test:images-520": "node --import tsx scripts/test-images-520.mts",
     "test:anon-default-deny-rules": "node scripts/emulators-exec-clean.mjs firestore,storage \"node --import ./scripts/guard-loopback-network.mjs scripts/test-anon-default-deny-rules.mjs\"",
     "test:firebase-isolation": "node --import tsx scripts/test-firebase-isolation.mts",
+    "test:qa-build-policy": "node --import tsx scripts/test-qa-build-policy.mts",
     "qa": "node scripts/qa/run.mjs web",
     "qa:quick": "node scripts/qa/run.mjs quick",
     "qa:release": "node scripts/qa/run.mjs release",

@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import fs from "node:fs";
 import path from "path";
 import { defineConfig } from "vite";
+import { qaEmulatorCspPlugin } from "./scripts/lib/qaEmulatorCsp";
 
 export default defineConfig(() => {
   const packageJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, "package.json"), "utf8"));
@@ -30,7 +31,7 @@ export default defineConfig(() => {
       "import.meta.env.VITE_NVU_OTA_MANIFEST_URL": JSON.stringify(otaManifestUrl),
       "import.meta.env.VITE_NVU_EMBEDDED_BUNDLE_ID": JSON.stringify(otaEmbeddedBundleId),
     },
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), qaEmulatorCspPlugin()],
     resolve: {
       alias: [
         { find: "@", replacement: path.resolve(__dirname, ".") },

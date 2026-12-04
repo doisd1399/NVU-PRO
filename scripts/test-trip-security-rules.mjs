@@ -10,7 +10,7 @@ try {
     const db = context.firestore();
     await setDoc(doc(db, 'users', 'driver-1'), { role: 'driver', companyId: 'company-1' });
     await setDoc(doc(db, 'users', 'manager-1'), { role: 'admin', companyId: 'company-1' });
-    await setDoc(doc(db, 'frotas', 'company-1'), { userId: 'manager-1', ownerId: 'manager-1', companyId: 'company-1' });
+    await setDoc(doc(db, 'frotas', 'company-1'), { companyName: 'Empresa Teste', userId: 'manager-1', ownerId: 'manager-1', companyId: 'company-1' }); // companyName: exigido por validCompanyIdentity nas regras atuais
     await setDoc(doc(db, 'trabalhos', 'job-1'), { driverId: 'driver-1', companyId: 'company-1', contractId: 'contract-1', status: 'active', totalDeliveries: 1, progress: 0 });
     await setDoc(doc(db, 'contratos', 'contract-1'), { companyId: 'company-1', status: 'active' });
     await setDoc(doc(db, 'historico_viagens', 'server-trip-1'), { driverId: 'driver-1', motoristaId: 'driver-1', criadoPor: 'driver-1', companyId: 'company-1', empresaId: 'company-1', contractId: 'contract-1', jobId: 'job-1', status: 'concluida', operationSlot: 1, operationSlotKey: 'server-trip-1', serverValidatedAt: new Date(), deleted: false });

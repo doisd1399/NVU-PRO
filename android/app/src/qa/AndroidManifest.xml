@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
-    <!-- Dedicated package; tests cannot send anything to Firebase production. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!--
+      QA package (com.nvu.operacional.qa). INTERNET is inherited from the main manifest and is REQUIRED here: the app reaches the
+      Firebase Emulator Suite through 127.0.0.1 on the device (adb reverse), and Android denies ANY socket, loopback included,
+      to an app without INTERNET. The protection against production is NOT the absence of this permission; it is, in layers:
+        1. src/lib/firebaseConfigGuard.ts (emulator mode: demo project only, derived identifiers, fixed loopback endpoints);
+        2. network_security_config below (cleartext only to loopback, so the emulators work and nothing else can use HTTP);
+        3. a build-time Content-Security-Policy connect-src limited to this origin and loopback (vite.config.ts, QA builds only);
+        4. fake native Firebase resources (res/values/qa-firebase.xml, no production key or sender id).
+      This file only exists in the qa source set: release and debug variants are not affected.
+    -->
+    <application android:networkSecurityConfig="@xml/qa_network_security_config" />
 </manifest>
