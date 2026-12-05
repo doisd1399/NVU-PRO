@@ -42,7 +42,7 @@ function Receipts({ review, recent }: { review: PaymentView[]; recent: PaymentVi
           {p.proof?.e2eId ? <small>Transação informada: {p.proof.e2eId}</small> : null}
           {p.checks.duplicateHash ? <small className="nvu-senior-error" role="alert">Atenção: este arquivo já foi enviado em outro pagamento.</small> : null}
           {p.checks.duplicateTransaction ? <small className="nvu-senior-error" role="alert">Atenção: esta transação já aparece em outro pagamento.</small> : null}</div>
-        <div className="nvu-senior-guide-actions">
+        <div className="nvu-senior-guide-actions" data-wrap="1">
           <button type="button" className="nvu-senior-mini" onClick={() => void view(p)}>Ver comprovante</button>
           {reject === p.id ? <>
             <input className="nvu-senior-input" aria-label="Motivo da recusa" placeholder="Motivo (obrigatório)" value={reason} maxLength={200} onChange={e => setReason(e.target.value)} />
@@ -113,7 +113,7 @@ function Payouts({ rows }: { rows: PayoutRow[] }) {
           <div><strong>{r.userName || "Motorista"} · {reais(r.amountCents)}</strong>
             <small>Semana de {r.weekKey.split("-").reverse().slice(0, 2).join("/")} · {envText(r.environment)} · pedido {fmtDateTime(r.requestedAtMs)}</small>
             <small>{PIX_LABEL[r.pixType as PixType] || "Chave"} · {live ? (r.pixKey || r.pixMasked) : r.pixMasked}</small></div>
-          <div className="nvu-senior-guide-actions">
+          <div className="nvu-senior-guide-actions" data-wrap="1">
             {live && r.pixKey ? <button type="button" className="nvu-senior-mini" aria-label="Copiar chave Pix" onClick={() => void copyKey(r.pixKey)}><Copy size={14} aria-hidden="true" />Copiar chave</button> : null}
             {reject === r.id ? <>
               <input className="nvu-senior-input" aria-label="Motivo da recusa" placeholder="Motivo da falha" value={reason} maxLength={200} onChange={e => setReason(e.target.value)} />
@@ -142,7 +142,7 @@ type Form = {
 };
 const formOf = (s: MoneySettingsFull): Form => ({
   enabled: s.enabled, pilot: s.pilotUids.join("\n"), tiers: s.desafio.tiers.map(t => ({ id: t.id, label: t.label, stake: centsText(t.stakeCents) })), dFee: pctText(s.desafio.feeBps), durations: s.desafio.durationsMin.join(", "),
-  entries: s.evento.entryCents.map(centsText).join(", "), eFee: pctText(s.evento.feeBps), min: String(s.evento.minParticipants), cap: String(s.evento.capacity), brackets: s.evento.brackets.map(b => ({ from: String(b.from), to: String(b.to), shares: b.shares.join(", ") })),
+  entries: s.evento.entryCents.map(centsText).join("; "), eFee: pctText(s.evento.feeBps), min: String(s.evento.minParticipants), cap: String(s.evento.capacity), brackets: s.evento.brackets.map(b => ({ from: String(b.from), to: String(b.to), shares: b.shares.join(", ") })),
   saque: centsText(s.saque.minCents), daily: centsText(s.limites.dailyCents), pairPerDay: String(s.limites.pairPerDay), pairGap: String(s.limites.pairGapMin),
 });
 const settingsOf = (f: Form): MoneySettingsFull => {
@@ -151,7 +151,7 @@ const settingsOf = (f: Form): MoneySettingsFull => {
   return {
     enabled: f.enabled, pilotUids: f.pilot.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean),
     desafio: { tiers: f.tiers.map(t => ({ id: t.id, label: t.label.trim(), stakeCents: cents(t.stake, `nível ${t.label}`) })), feeBps: bps(f.dFee, "taxa dos desafios"), durationsMin: numbers(f.durations) },
-    evento: { entryCents: f.entries.split(/[;\s]+/).filter(Boolean).map(x => cents(x, "inscrições")), feeBps: bps(f.eFee, "taxa dos eventos"), minParticipants: Number(f.min), capacity: Number(f.cap), brackets: f.brackets.map(b => ({ from: Number(b.from), to: Number(b.to), shares: numbers(b.shares) })) },
+    evento: { entryCents: f.entries.split(/[;\s]+/).map(x => x.replace(/^,+|,+$/g, "")).filter(Boolean).map(x => cents(x, "inscrições")), feeBps: bps(f.eFee, "taxa dos eventos"), minParticipants: Number(f.min), capacity: Number(f.cap), brackets: f.brackets.map(b => ({ from: Number(b.from), to: Number(b.to), shares: numbers(b.shares) })) },
     saque: { minCents: cents(f.saque, "saque mínimo") }, limites: { dailyCents: cents(f.daily, "limite diário"), pairPerDay: Number(f.pairPerDay), pairGapMin: Number(f.pairGap) },
   };
 };

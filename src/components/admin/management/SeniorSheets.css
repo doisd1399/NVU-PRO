@@ -54,6 +54,10 @@
 .nvu-senior-guide { flex-wrap: wrap; }
 .nvu-senior-guide > .nvu-senior-guide-actions { flex: 1 1 100%; flex-direction: row; flex-wrap: nowrap; align-items: stretch; }
 .nvu-senior-guide-actions > .nvu-senior-mini[data-tone="accent"] { flex: 1; }
+/* Financeiro da Arena: campo de código/motivo em linha própria; os botões ficam abaixo, lado a lado. */
+.nvu-senior-guide > .nvu-senior-guide-actions[data-wrap] { flex-wrap: wrap; }
+.nvu-senior-guide > .nvu-senior-guide-actions[data-wrap] > .nvu-senior-input { flex: 1 1 100%; min-width: 0; }
+.nvu-senior-guide > .nvu-senior-guide-actions[data-wrap] > .nvu-senior-mini { flex: 1 1 0; min-width: 0; }
 .nvu-senior-jobs { display: flex; flex-direction: column; gap: 10px; }
 .nvu-senior-job { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 14px; border: 1px solid var(--central-line); border-radius: 14px; background: var(--central-paper); }
 .nvu-senior-job-main { display: flex; flex: 1 1 200px; flex-direction: column; gap: 2px; min-width: 0; }

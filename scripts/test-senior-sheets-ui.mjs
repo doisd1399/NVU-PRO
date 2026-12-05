@@ -65,6 +65,7 @@ export const uploadArenaPoster = async (file, uid) => { calls.push({ type: "post
 export const useOperationalStore = () => ({ simulators: [{ id: "sim1", name: "GTO" }, { id: "sim2", name: "ETS2" }] });
 export const db = {}; export const auth = {}; export const storage = {};
 export const doc = () => ({}); export const onSnapshot = () => () => {};
+export const functions = {}; export const uploadBytes = async () => ({}); export const uploadBytesResumable = () => ({ on: () => () => {}, then: () => {} });
 export const ref = (_storage, location) => ({ location }); export const getDownloadURL = async reference => "https://firebasestorage.googleapis.com/v0/b/x/o/" + encodeURIComponent(reference.location) + "?alt=media&token=t";
 `;
 const adapters = new Set(["AppContext.tsx", "seniorOperationSupportService.ts", "appGuidesService.ts", "privateUserProfiles.ts", "seniorAccountAdministrationService.ts", "firebase.ts", "competitionService.ts", "arenaPosterService.ts"]);
@@ -76,6 +77,7 @@ import { SeniorMemberActions } from "./src/components/admin/SeniorMemberActions"
 import { AppGuidesManagerModal } from "./src/components/admin/AppGuidesManagerModal";
 import { ArenaEventsManagerModal } from "./src/components/admin/ArenaEventsManagerModal";
 import { ArenaPaymentsManagerModal } from "./src/components/admin/ArenaPaymentsManagerModal";
+import { ArenaFinanceModal } from "./src/components/admin/ArenaFinanceModal";
 import Manual from "./src/pages/Manual";
 import { SeniorOperationsSupport } from "./src/components/admin/SeniorOperationsSupport";
 function SeniorSupportStage() {
@@ -98,10 +100,11 @@ function Stage() {
   window.__picked = picked;
   return <div className="nvu-central-shell" style={{ minHeight: "100dvh", padding: 12 }}>
     {view === "manual" && <Manual />}
-    {view === "options" && <SeniorOptionsSheet onClose={() => setView("closed")} onSelect={id => { setPicked(id); window.__selected = id; if (id === "guides") setView("guides"); if (id === "arena-events") setView("arena-events"); if (id === "arena-payments") setView("arena-payments"); }} />}
+    {view === "options" && <SeniorOptionsSheet onClose={() => setView("closed")} onSelect={id => { setPicked(id); window.__selected = id; if (id === "guides") setView("guides"); if (id === "arena-events") setView("arena-events"); if (id === "arena-payments") setView("arena-payments"); if (id === "arena-finance") setView("arena-finance"); }} />}
     {view === "guides" && <AppGuidesManagerModal onClose={() => setView("closed")} />}
     {view === "arena-events" && <ArenaEventsManagerModal onClose={() => setView("closed")} />}
     {view === "arena-payments" && <ArenaPaymentsManagerModal onClose={() => setView("closed")} />}
+    {view === "arena-finance" && <ArenaFinanceModal onClose={() => setView("closed")} />}
     {view === "member" && <SeniorMemberActions member={{ userId: "u1", suspension: window.__qaSuspension }} user={{ firstName: "Marcos", lastName: "Oliveira", email: "marcos@exemplo.com", accountStatus: window.__qaAccountStatus || "active" }} companyId="c1" companyName="Matecom" triggerLabel="Ações" />}
     {view === "support" && <SeniorSupportStage />}
     {view === "closed" && <p data-testid="closed">fechado</p>}
@@ -374,6 +377,93 @@ try {
     await page.getByRole("button", { name: "Publicar para todos" }).click(); await page.getByRole("alert").waitFor(); assert.match(await page.getByRole("alert").innerText(), /pelo menos 1 hora à frente/); assert.equal(await page.getByTestId("arena-event-form").count(), 1, "a recusa não fecha o formulário");
     const calls = await page.evaluate(() => window.__calls), save = calls.find(call => call.type === "saveEvent").input; assert.equal(save.eventId, "ev9"); assert.equal(save.posterUrl, "", "remover o cartaz envia vazio"); assert.equal(save.durationMinutes, 120); assert.equal(calls.some(call => call.type === "publishEvent"), false, "não publica quando salvar falha");
     await shot(page, "arena-event-form-error"); await context.close();
+  });
+  await check("Financeiro da Arena: Opções abre o painel com 5 abas; comprovantes (confirmar pede a conferência, recusar exige motivo), retidos, saques com código da transação e conciliação", async () => {
+    const now = Date.now(), pay = (id, extra) => ({ id, ownerId: "u" + id, ownerName: "Motorista " + id, purpose: "stake", tierId: "med", amountCents: 1500, competitionId: "", environment: "live", provider: "pix", state: "proof_sent", createdAtMs: now - 600_000, updatedAtMs: now - 60_000,
+      pix: { code: "000201x", reference: "NVU" + id.toUpperCase().padEnd(8, "0"), holder: "NVU", keyMasked: "***", keyType: "cnpj" }, proof: { storagePath: `competition_payment_proofs/u${id}/${id}/x.jpg`, sha256: "a".repeat(64), e2eId: "", sentAtMs: now - 60_000 }, checks: { duplicateHash: false, duplicateTransaction: false }, ...extra });
+    const review = [pay("a", { ownerName: "Ana Souza", proof: { storagePath: "competition_payment_proofs/ua/a/x.jpg", sha256: "a".repeat(64), e2eId: "E123456", sentAtMs: now - 60_000 }, checks: { duplicateHash: true, duplicateTransaction: false } }), pay("b", { ownerName: "Bia Reis", amountCents: 1000, tierId: "eco" })];
+    const recent = [...review, pay("c", { ownerName: "Caio Lima", amountCents: 1000, state: "awaiting_payment", proof: null }), pay("d", { ownerName: "Davi Melo", state: "confirmed", confirmedAtMs: now - 3_600_000 })];
+    const row = (id, competitionId, type, amountCents, environment = "live") => ({ id, competitionId, userId: "u1", type, amountCents, environment, createdAtMs: now - 1_000 });
+    const ledger = [row("l1", "ch_live_open_0001", "hold", 2000), row("l2", "ch_live_done_0002", "hold", 2000), row("l3", "ch_live_done_0002", "prize", 1700), row("l4", "ch_live_done_0002", "fee", 300), row("l5", "ch_test_0003", "hold", 1000, "test")];
+    const payout = (id, extra) => ({ id, userId: "u1", userName: "Ana Souza", amountCents: 3200, weekKey: "2026-11-30", state: "requested", environment: "live", reference: "", failReason: "", requestedAtMs: now - 120_000, pixType: "cpf", pixMasked: "***.456.789-**", pixKey: "12345678909", ...extra });
+    const payouts = [payout("u1__2026-11-30"), payout("u2__2026-11-23", { userId: "u2", userName: "Caio Lima", amountCents: 2000, weekKey: "2026-11-23", state: "paid", reference: "E2E999999" })];
+    const seed = { __review: review, __recent: recent, __ledger: ledger, __payouts: payouts };
+    const t = async page => (await page.getByTestId("senior-arena-finance-sheet").innerText()).replace(/[  ]/g, " ");
+    const tabBtn = (page, name) => page.getByRole("tab", { name: new RegExp("^" + name) });
+    const wide = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    for (const theme of ["dark", "light"]) {
+      const { context, page } = await open("options", { theme, seed }); await page.getByTestId("senior-options-sheet").waitFor(); await page.locator('[data-action="arena-finance"]').click();
+      const sheet = page.getByTestId("senior-arena-finance-sheet"); await sheet.waitFor(); assert.equal(await page.getByTestId("senior-options-sheet").count(), 0, "Opções fechou"); assert.equal(await page.evaluate(() => window.__selected), "arena-finance");
+      await sheet.getByText("Comprovantes para conferir · 2").waitFor(); assert.deepEqual(await page.getByRole("tab").allInnerTexts(), ["Recebimentos · 2", "Retidos", "Saques · 1", "Parâmetros", "Relatório"], "5 abas, com a contagem do que espera ação");
+      let text = await t(page); for (const part of ["Comprovantes para conferir · 2", "Ana Souza · R$ 15,00", "Valor de desafio", "pedido NVUA0000000", "Transação informada: E123456", "Atenção: este arquivo já foi enviado em outro pagamento.", "Bia Reis · R$ 10,00", "1 Pix gerado ainda sem comprovante: Caio Lima R$ 10,00"]) assert(text.includes(part), "recebimentos falta: " + part);
+      await shot(page, `arena-finance-receipts-${theme}`); assert.equal(await wide(page), true, "recebimentos sem rolagem lateral");
+      if (theme === "light") { for (const name of ["Retidos", "Saques", "Parâmetros", "Relatório"]) { await tabBtn(page, name).click(); await page.waitForTimeout(80); assert.equal(await wide(page), true, name + " sem rolagem lateral no claro"); } await shot(page, "arena-finance-report-light"); await context.close(); continue; }
+      // Ver comprovante abre o arquivo pelo endereço assinado do Storage
+      await page.evaluate(() => { window.__opened = []; window.open = url => { window.__opened.push(String(url)); return null; }; });
+      await page.locator('[data-payment="a"]').getByRole("button", { name: "Ver comprovante" }).click(); await page.waitForTimeout(100);
+      const opened = await page.evaluate(() => window.__opened); assert.equal(opened.length, 1); assert(opened[0].includes(encodeURIComponent("competition_payment_proofs/ua/a/x.jpg")), "abre o comprovante certo");
+      // confirmar: o primeiro toque só pede a conferência do valor
+      const a = page.locator('[data-payment="a"]'); await a.getByRole("button", { name: "Confirmar recebimento" }).click(); assert.equal((await page.evaluate(() => window.__calls)).filter(c => c.type === "reviewPayment").length, 0, "o primeiro toque só pede a conferência");
+      await a.getByRole("button", { name: /Recebi R\$\s15,00/ }).click(); await page.waitForTimeout(120); assert.deepEqual((await page.evaluate(() => window.__calls)).filter(c => c.type === "reviewPayment").map(c => [c.id, c.decision, c.reason]), [["a", "confirm", undefined]]);
+      // recusar: exige o motivo
+      const b = page.locator('[data-payment="b"]'); await b.getByRole("button", { name: "Não recebi" }).click(); const reject = b.getByRole("button", { name: "Recusar pagamento" }); assert.equal(await reject.isDisabled(), true, "sem motivo não recusa");
+      await b.getByLabel("Motivo da recusa").fill("va"); assert.equal(await reject.isDisabled(), true, "motivo curto demais"); await b.getByLabel("Motivo da recusa").fill("valor menor que o pedido"); await reject.click(); await page.waitForTimeout(120);
+      assert.deepEqual((await page.evaluate(() => window.__calls)).filter(c => c.type === "reviewPayment").map(c => [c.id, c.decision, c.reason]).pop(), ["b", "reject", "valor menor que o pedido"]);
+      // retidos
+      await tabBtn(page, "Retidos").click(); text = await t(page); for (const part of ["Valores retidos", "Real", "Testes", "retidos em 1 disputa aguardando o resultado", "R$ 20,00 retidos", "Disputa ch_live_open_0", "Já liquidado (Real): prêmios R$ 17,00 · devoluções R$ 0,00 · taxas da NVU R$ 3,00"]) assert(text.includes(part), "retidos falta: " + part);
+      assert.equal((await page.getByTestId("held-total").innerText()).replace(/[  ]/g, " "), "R$ 20,00"); await page.getByRole("radio", { name: "Testes" }).click(); assert.equal((await page.getByTestId("held-total").innerText()).replace(/[  ]/g, " "), "R$ 10,00", "ambiente de testes separado do real"); await page.getByRole("radio", { name: "Real" }).click();
+      await shot(page, "arena-finance-held-dark"); assert.equal(await wide(page), true);
+      // saques
+      await tabBtn(page, "Saques").click(); text = await t(page); for (const part of ["Saques pedidos · 1", "Ana Souza · R$ 32,00", "Semana de 30/11", "Real", "CPF · 12345678909", "Histórico", "Caio Lima · R$ 20,00 · Pago", "código E2E999999"]) assert(text.includes(part), "saques falta: " + part);
+      assert.equal(await page.getByRole("button", { name: "Copiar chave Pix" }).count(), 1, "a organização copia a chave inteira para pagar");
+      const p = page.locator('[data-payout="u1__2026-11-30"]'), paid = p.getByRole("button", { name: "Marcar como pago" }); assert.equal(await paid.isDisabled(), true, "sem o código da transação não marca como pago");
+      await p.getByLabel("Código da transação Pix").fill("E2E12"); assert.equal(await paid.isDisabled(), true, "código com menos de 6 caracteres"); await p.getByLabel("Código da transação Pix").fill("E2E123456"); assert.equal(await paid.isDisabled(), false); await paid.click(); await page.waitForTimeout(120);
+      assert.deepEqual((await page.evaluate(() => window.__calls)).filter(c => c.type === "settlePayout").map(c => [c.id, c.decision, c.extra]), [["u1__2026-11-30", "paid", { reference: "E2E123456" }]]);
+      await p.getByRole("button", { name: "Não consegui pagar" }).click(); const fail = p.getByRole("button", { name: "Confirmar falha" }); assert.equal(await fail.isDisabled(), true, "falha pede o motivo"); await p.getByLabel("Motivo da recusa").fill("chave inválida"); await fail.click(); await page.waitForTimeout(120);
+      assert.deepEqual((await page.evaluate(() => window.__calls)).filter(c => c.type === "settlePayout").map(c => [c.decision, c.extra]).pop(), ["failed", { reason: "chave inválida" }]);
+      await shot(page, "arena-finance-payouts-dark"); assert.equal(await wide(page), true);
+      // relatório
+      await tabBtn(page, "Relatório").click(); text = await t(page); for (const part of ["Conciliação", "Pagamentos confirmados (recebidos)", "Colocado em disputas (retenções)", "Prêmios pagos aos vencedores", "Taxas da NVU (receita)", "Ainda retido", "Saques pagos", "Saques pedidos (em aberto)", "Livro-razão fechado"]) assert(text.includes(part), "relatório falta: " + part);
+      const card = label => page.locator(".nvu-senior-guide", { hasText: label }).first().innerText().then(x => x.replace(/[  ]/g, " "));
+      assert((await card("Colocado em disputas")).startsWith("R$ 40,00"), "2 disputas reais com R$ 20,00"); assert((await card("Prêmios pagos")).startsWith("R$ 17,00")); assert((await card("Taxas da NVU")).startsWith("R$ 3,00")); assert((await card("Ainda retido")).startsWith("R$ 20,00")); assert((await card("Saques pagos")).startsWith("R$ 20,00")); assert((await card("Pagamentos confirmados")).startsWith("R$ 15,00"));
+      await shot(page, "arena-finance-report-dark"); assert.equal(await wide(page), true); await context.close();
+    }
+    const broken = { ...seed, __ledger: [{ id: "x1", competitionId: "ch_broken_00001", userId: "u1", type: "hold", amountCents: 1000, environment: "live", createdAtMs: Date.now() }, { id: "x2", competitionId: "ch_broken_00001", userId: "u1", type: "prize", amountCents: 1700, environment: "live", createdAtMs: Date.now() }] };
+    const { context, page } = await open("arena-finance", { seed: broken }); await page.getByTestId("senior-arena-finance-sheet").waitFor(); await tabBtn(page, "Relatório").click();
+    const alert = (await page.getByTestId("report-broken").innerText()).replace(/[  ]/g, " "); assert(alert.includes("1 disputa com diferença no livro-razão") && alert.includes("ch_broken_00") && alert.includes("Investigue antes de pagar."), "diferença no livro-razão aparece em vermelho"); await context.close();
+  });
+  await check("Financeiro da Arena: parâmetros — chave geral desligada, valores atuais, ligar exige a confirmação da Fase 0, valor inválido não salva e o salvamento envia tudo certo", async () => {
+    const { context, page } = await open("arena-finance"); const sheet = page.getByTestId("senior-arena-finance-sheet"); await sheet.waitFor(); await page.getByRole("tab", { name: /^Parâmetros/ }).click(); const form = page.getByTestId("finance-params"); await form.waitFor();
+    const text = (await form.innerText()).replace(/[  ]/g, " "); for (const part of ["Chave geral", "Dinheiro da Arena ligado para todos", "Desafios", "Eventos com pote", "Saque e limites", "A taxa dos desafios é 15% e a dos eventos 25% hoje"]) assert(text.includes(part), "falta: " + part);
+    assert.equal(await form.getByLabel("Dinheiro da Arena ligado para todos").isChecked(), false, "desligado por padrão");
+    const values = async () => ({ tiers: [await form.getByLabel("Valor de cada lado (R$)").nth(0).inputValue(), await form.getByLabel("Valor de cada lado (R$)").nth(1).inputValue(), await form.getByLabel("Valor de cada lado (R$)").nth(2).inputValue()], labels: await form.getByLabel(/^Nível \d/).evaluateAll(list => list.map(el => el.value)), fee: await form.getByLabel("Taxa da NVU (%)").nth(0).inputValue(), durations: await form.getByLabel("Durações sugeridas (min)").inputValue(), entries: await form.getByLabel("Inscrições permitidas (R$)").inputValue(), eFee: await form.getByLabel("Taxa da NVU (%)").nth(1).inputValue(), min: await form.getByLabel("Mínimo de inscritos").inputValue(), cap: await form.getByLabel("Máximo de vagas").inputValue(), saque: await form.getByLabel("Saque mínimo (R$)").inputValue(), daily: await form.getByLabel("Limite diário por pessoa (R$)").inputValue() });
+    assert.deepEqual(await values(), { tiers: ["10,00", "15,00", "20,00"], labels: ["Econômico", "Mediano", "Lucrativo"], fee: "15", durations: "40, 60, 90", entries: "10,00; 15,00; 20,00", eFee: "25", min: "5", cap: "20", saque: "20,00", daily: "100,00" }, "mostra os valores aprovados");
+    assert.equal(await form.getByLabel(/Confirmo que a validação jurídica/).count(), 0, "a confirmação só aparece ao ligar"); await shot(page, "arena-finance-params");
+    // valor inválido não salva
+    await form.getByLabel("Saque mínimo (R$)").fill("abc"); await form.getByRole("button", { name: "Salvar parâmetros" }).click(); await page.waitForTimeout(80); assert.match(await form.getByRole("alert").innerText(), /Valor inválido em saque mínimo\./); assert.equal((await page.evaluate(() => window.__calls)).filter(c => c.type === "saveMoneySettings").length, 0, "nada é enviado");
+    await form.getByLabel("Saque mínimo (R$)").fill("20,00");
+    // ligar exige a confirmação da Fase 0
+    await form.getByLabel("Dinheiro da Arena ligado para todos").check(); const ack = form.getByLabel(/Confirmo que a validação jurídica/); await ack.waitFor(); const save = form.getByRole("button", { name: "Salvar parâmetros" }); assert.equal(await save.isDisabled(), true, "ligar sem a confirmação da Fase 0 não salva");
+    await ack.check(); assert.equal(await save.isDisabled(), false); await form.getByLabel("Inscrições permitidas (R$)").fill("10,00, 15,00, 20,00"); await form.getByLabel("Taxa da NVU (%)").nth(0).fill("16,5"); await form.getByLabel("Durações sugeridas (min)").fill("30, 60"); await save.click(); await page.waitForTimeout(150);
+    const sent = (await page.evaluate(() => window.__calls)).filter(c => c.type === "saveMoneySettings"); assert.equal(sent.length, 1); const s = sent[0].settings;
+    assert.equal(s.enabled, true); assert.deepEqual(s.desafio.tiers.map(x => [x.id, x.label, x.stakeCents]), [["eco", "Econômico", 1000], ["mid", "Mediano", 1500], ["pro", "Lucrativo", 2000]]); assert.equal(s.desafio.feeBps, 1650, "16,5% vira 1650 pontos-base"); assert.deepEqual(s.desafio.durationsMin, [30, 60]);
+    assert.deepEqual(s.evento.entryCents, [1000, 1500, 2000]); assert.equal(s.evento.feeBps, 2500); assert.deepEqual([s.evento.minParticipants, s.evento.capacity], [5, 20]); assert.deepEqual(s.evento.brackets.map(b => [b.from, b.to, b.shares]), [[5, 9, [65, 35]], [10, 14, [50, 30, 20]], [15, 20, [35, 25, 18, 12, 10]]]);
+    assert.deepEqual(s.saque, { minCents: 2000 }); assert.deepEqual(s.limites, { dailyCents: 10000, pairPerDay: 3, pairGapMin: 10 }); assert.equal(await form.getByLabel(/Confirmo que a validação jurídica/).count(), 0, "depois de salvar a confirmação some"); await context.close();
+  });
+  await check("Eventos da Arena: formato 'Com pote' — valor da inscrição, vagas dentro do limite, prévia de cada faixa e o envio leva entryCents; sem os parâmetros o formato não aparece", async () => {
+    const { context, page } = await open("arena-events"); await page.getByTestId("senior-arena-events-sheet").waitFor(); await page.locator('[data-action="new-event"]').click(); const form = page.getByTestId("arena-event-form"); await form.waitFor();
+    await form.getByRole("button", { name: /Regras da prova/ }).click(); await form.getByRole("radio", { name: "Com pote" }).waitFor(); assert.deepEqual(await form.getByRole("radiogroup", { name: "Formato" }).getByRole("radio").allInnerTexts(), ["Com taxa pelo serviço", "Gratuito patrocinado", "Com pote"], "o terceiro formato aparece quando a organização tem os parâmetros");
+    await form.getByRole("radio", { name: "Com pote" }).click(); const body = async () => (await form.innerText()).replace(/[  ]/g, " ");
+    let text = await body(); for (const part of ["Valor da inscrição", "R$ 10,00", "R$ 15,00", "R$ 20,00", "Vagas (de 5 a 20)", "o pote cresce a cada inscrição confirmada", "Não usa passe", "5–9 inscritos", "10–14 inscritos", "15–20 inscritos"]) assert(text.includes(part), "pote falta: " + part);
+    assert.equal(await form.getByRole("radiogroup", { name: "Participantes" }).count(), 0, "com pote as vagas são um número (5 a 20), não 5 ou 10");
+    // R$ 10,00 com 9 inscritos: 90 − 25% = 67,50 → 65% = 43,87 e 35% = 23,62; a sobra de 1 centavo vai ao 1º (43,88)
+    await form.getByRole("radio", { name: "R$ 10,00" }).click(); text = await body(); for (const part of ["com 9, pote R$ 67,50 (taxa NVU R$ 22,50) → 1º R$ 43,88 · 2º R$ 23,62", "com 14, pote R$ 105,00 (taxa NVU R$ 35,00) → 1º R$ 52,50 · 2º R$ 31,50 · 3º R$ 21,00", "com 20, pote R$ 150,00 (taxa NVU R$ 50,00)"]) assert(text.includes(part), "prévia falta: " + part);
+    await form.getByLabel("Título").fill("Copa do Pote"); await form.getByLabel("Data de início").fill("2031-03-08"); await form.getByLabel("Horário (Brasília)").fill("19:30"); await form.getByLabel("Duração", { exact: true }).selectOption("180");
+    await form.getByLabel("Vagas", { exact: true }).fill("4"); await page.getByRole("button", { name: "Publicar para todos" }).click(); assert.equal(await page.getByRole("alert").innerText(), "Vagas entre 5 e 20.", "vagas fora do limite não enviam"); assert.equal((await page.evaluate(() => window.__calls)).filter(c => c.type === "saveEvent").length, 0);
+    await form.getByLabel("Vagas", { exact: true }).fill("12"); await shot(page, "arena-event-form-pot"); await page.getByRole("button", { name: "Salvar rascunho" }).click(); await page.getByTestId("arena-event-form").waitFor({ state: "detached" });
+    const save = (await page.evaluate(() => window.__calls)).find(c => c.type === "saveEvent").input; assert.equal(save.mode, "pot"); assert.equal(save.entryCents, 1000, "a inscrição vai em centavos"); assert.equal(save.capacity, 12); assert.equal(save.title, "Copa do Pote"); await context.close();
+    const none = await open("arena-events", { seed: { __money: { success: false } } }); await none.page.getByTestId("senior-arena-events-sheet").waitFor(); await none.page.locator('[data-action="new-event"]').click(); const plain = none.page.getByTestId("arena-event-form"); await plain.waitFor(); await plain.getByRole("button", { name: /Regras da prova/ }).click(); await none.page.waitForTimeout(150);
+    assert.deepEqual(await plain.getByRole("radiogroup", { name: "Formato" }).getByRole("radio").allInnerTexts(), ["Com taxa pelo serviço", "Gratuito patrocinado"], "sem os parâmetros do dinheiro o formato com pote não aparece"); await none.context.close();
   });
   await check("Suporte do Sênior: lista todos os trabalhos em aberto da empresa (inclusive o antigo escondido) e cancela com confirmação", async () => {
     const { context, page } = await open("support");
