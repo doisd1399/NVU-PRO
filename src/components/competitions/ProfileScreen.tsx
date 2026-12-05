@@ -71,7 +71,7 @@ export function FavoritesSheet({ profile, vehicles, onClose, onSaved }: { profil
  * Veículos de quem foi escolhido como adversário (ou parceiro): até 3 favoritos, com a foto que a pessoa publicou.
  * É o que ela mostra no perfil competitivo; a frota inteira da empresa dela não é aberta a outras empresas.
  */
-export function OpponentVehicles({ kind, id, name, viewerId }: { kind: "driver" | "company"; id: string; name: string; viewerId: string }) {
+export function OpponentVehicles({ kind, id, name, viewerId, forInvite = true }: { kind: "driver" | "company"; id: string; name: string; viewerId: string; /** quem escolhe um adversário ainda pode convidar; quem recebeu o convite só vê os veículos */ forInvite?: boolean }) {
   const [state, setState] = useState<{ status: "loading" | "ready" | "error"; vehicles: Favorite[] }>({ status: "loading", vehicles: [] });
   useEffect(() => {
     let alive = true; setState({ status: "loading", vehicles: [] });
@@ -82,7 +82,7 @@ export function OpponentVehicles({ kind, id, name, viewerId }: { kind: "driver" 
   return <section className="arena-opp" aria-label={`Veículos de ${name}`} data-testid="opponent-vehicles">
     <h3 className="arena-h3">Veículos de {first}</h3>
     {state.status === "loading" ? <small className="arena-note">Carregando os veículos…</small> : null}
-    {state.status === "error" ? <small className="arena-note" data-tone="warn">Não foi possível carregar os veículos agora. Você ainda pode convidar.</small> : null}
+    {state.status === "error" ? <small className="arena-note" data-tone="warn">Não foi possível carregar os veículos agora.{forInvite ? " Você ainda pode convidar." : ""}</small> : null}
     {state.status === "ready" && !state.vehicles.length ? <small className="arena-note">{first} ainda não escolheu veículos favoritos.</small> : null}
     {state.vehicles.length ? <div className="arena-garage" data-v="grid">{state.vehicles.map(vehicle => <GarageCard key={vehicle.vehicleId} vehicle={vehicle} viewerId={viewerId} layout="grid" />)}</div> : null}
   </section>;

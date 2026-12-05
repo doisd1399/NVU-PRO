@@ -20,6 +20,8 @@ import { ArenaButton, ArenaShell, Ava, Cover, Empty, Note, Percurso, PosterHero,
 import { LiveBoard, LiveClock } from "../../components/competitions/LiveRoom";
 import { brtToMs, msToBrtInput } from "../../components/competitions/CompetitionSheets";
 import { DateTimeField } from "../../components/competitions/DateTimeField";
+import { VehiclePicker, vehicleRuleReason } from "../../components/competitions/VehiclePicker";
+import { OpponentVehicles } from "../../components/competitions/ProfileScreen";
 import { useOrganization } from "./useOrganization";
 import "../../components/VoiceAssistantSettings.css";
 
@@ -82,7 +84,9 @@ export default function CompetitionDetailPage() {
   const scoring = ["live", "preliminary", "review", "completed"].includes(comp.status);
   // Evento oficial é público: qualquer pessoa acompanha. Desafio: só quem participa (e a organização).
   const showProgress = scoring && (Boolean(me) || organization || comp.kind === "event");
-  const myVehicles = me ? (vehicles as { id: string; companyId: string; name: string; plate?: string; status?: string }[]).filter(v => v.companyId === me.companyId && v.status !== "maintenance") : [];
+  const myVehicles = me ? (vehicles as { id: string; companyId: string; name: string; plate?: string; status?: string; deleted?: boolean }[]).filter(v => v.companyId === me.companyId && v.status !== "maintenance" && !v.deleted).sort((a, b) => a.name.localeCompare(b.name)) : [];
+  // quem chamou para o desafio: o convidado vê quem é, as condições e os veículos que essa pessoa mostra no perfil
+  const creator = comp.members[comp.createdBy], creatorProfile = creator && creator.uid !== uid ? (comp.modality === "companies" ? { kind: "company" as const, id: creator.companyId, name: creator.companyName || creator.name } : { kind: "driver" as const, id: creator.uid, name: creator.name }) : null;
   const event = comp.event, isEvent = comp.kind === "event";
   const joined = Boolean(me), full = Boolean(event && comp.participantIds.length >= event.capacity), preStart = comp.status === "invited" || comp.status === "confirmed";
   const canJoin = isEvent && comp.status === "invited" && !joined && !full && now < comp.terms.startsAtMs;
@@ -111,7 +115,7 @@ export default function CompetitionDetailPage() {
       {view.needsProposalAnswer ? <div className="arena-btns"><ArenaButton variant="solid" icon="check" disabled={busy} onClick={() => void act(() => competitionService.respondProposal(comp.id, "accept"), "Resposta enviada.")}>Aceitar proposta</ArenaButton><ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => competitionService.respondProposal(comp.id, "decline"), "Proposta recusada.")}>Recusar proposta</ArenaButton></div> : null}</div> : null}
 
     {needsAction || view.canPropose || view.canCancel || (isEvent && (joined && preStart || organization && (preStart || comp.status === "draft"))) ? <Section title="Sua vez">
-      {view.canRespond ? <div className="arena-card" data-testid="invite-conditions"><b>Condições do convite</b><Conditions c={comp} /><Note>{PRO_MODE_RULE.long}</Note><Note tone="warn">Responda até {fmtDateTime(inviteDeadlineMs(comp))}. Sem resposta, o convite expira e o passe de quem convidou volta.</Note></div> : null}
+      {view.canRespond ? <div className="arena-card" data-testid="invite-conditions"><b>Condições do convite</b>{creator && creator.uid !== uid ? <span className="arena-invite-from" data-testid="invite-from"><Ava name={creator.name} photoURL={creator.photoURL} uid={creator.uid} size="sm" /><span><b>{creator.name}</b> chamou você para este desafio{creator.companyName ? ` · ${creator.companyName}` : ""}.</span></span> : null}<Conditions c={comp} />{creatorProfile ? <OpponentVehicles kind={creatorProfile.kind} id={creatorProfile.id} name={creatorProfile.name} viewerId={uid} forInvite={false} /> : null}<Note>{PRO_MODE_RULE.long}</Note><Note tone="warn">Responda até {fmtDateTime(inviteDeadlineMs(comp))}. Sem resposta, o convite expira e o passe de quem convidou volta.</Note></div> : null}
       {view.canRespond ? <div className="arena-btns"><ArenaButton variant="solid" icon="check" disabled={busy} onClick={() => void act(() => competitionService.respond(comp.id, "accept"), "Convite aceito.")}>Aceitar</ArenaButton><ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => competitionService.respond(comp.id, "decline"), "Convite recusado.")}>Recusar</ArenaButton></div> : null}
       {view.managerAuthCompanyIds.map(companyId => <div className="arena-card" key={companyId}><span className="arena-note">Autorize ou recuse a representação da sua empresa neste confronto.</span>
         <div className="arena-btns"><ArenaButton variant="solid" icon="check" disabled={busy} onClick={() => void act(() => competitionService.authorize(comp.id, companyId, "authorize"), "Representação autorizada.")}>Autorizar</ArenaButton>
@@ -119,7 +123,10 @@ export default function CompetitionDetailPage() {
       {view.canConfirmPresence ? <div className="arena-card">
         <Note><b>Confirme sua presença</b> e escolha o veículo da frota. Ele fica registrado na competição: só viagens com ele contam.</Note>
         {view.presenceDone ? <Note>Presença confirmada com {me?.vehicle?.name}{me?.vehicle?.plate ? ` (${me.vehicle.plate})` : ""}. Você pode trocar o veículo até o início.</Note> : null}
-        <label className="arena-field"><span>Veículo</span><select className="arena-select" value={vehicleId} onChange={event => setVehicleId(event.target.value)}><option value="">Escolha um veículo</option>{myVehicles.map(v => <option key={v.id} value={v.id}>{v.name}{v.plate ? ` · ${v.plate}` : ""}</option>)}</select></label>
+        <div className="arena-field"><span>Seu veículo</span>
+          <VehiclePicker title="Escolha seu veículo" subtitle={comp.terms.vehicles.mode === "models" ? `Neste desafio valem só: ${comp.terms.vehicles.models.join(", ")}.` : "Qualquer veículo da frota da sua empresa vale neste desafio."} vehicles={myVehicles} value={vehicleId ? [vehicleId] : []} onChange={ids => setVehicleId(ids[0] || "")}
+            viewerId={uid} simulatorId={comp.terms.simulatorId} blocked={vehicle => vehicleRuleReason(comp.terms.vehicles, vehicle)} placeholder="Escolher veículo" testId="vehicle-picker" />
+          {comp.terms.vehicles.mode === "models" ? <Note>Veículos permitidos: {comp.terms.vehicles.models.join(", ")}.</Note> : null}</div>
         {!myVehicles.length ? <Note tone="warn">Nenhum veículo disponível na frota carregada. Troque para a empresa que você representa e tente de novo.</Note> : null}
         <ArenaButton variant="solid" icon="check" disabled={busy || !vehicleId} onClick={() => void act(() => competitionService.confirmPresence(comp.id, vehicleId), "Presença confirmada.")}>Confirmar presença</ArenaButton></div> : null}
       {canJoin ? <ArenaButton variant="solid" disabled={busy} onClick={() => setSheet("join")}>{`Inscrever-se (${comp.participantIds.length}/${event?.capacity})`}</ArenaButton> : null}

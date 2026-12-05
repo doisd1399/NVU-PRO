@@ -15,6 +15,7 @@ import { OfflineBanner, isOnlineNow, useOnline } from "../../components/competit
 import { ArenaButton, ArenaShell, Ava, Chips, Note, Row, Rows, Section, Stepper, Versus, type Slot, type Target } from "../../components/competitions/ArenaParts";
 import { brtToMs, msToBrtInput } from "../../components/competitions/CompetitionSheets";
 import { DateTimeField } from "../../components/competitions/DateTimeField";
+import { VehiclePicker } from "../../components/competitions/VehiclePicker";
 import { PassCheckoutScreen } from "../../components/competitions/PassCheckout";
 import { OpponentVehicles } from "../../components/competitions/ProfileScreen";
 import { InvitePicker } from "../../components/competitions/InvitePicker";
@@ -65,7 +66,7 @@ export default function ChallengeCreatePage() {
   const navigate = useNavigate(), location = useLocation();
   const { currentUser, activeRole } = useSessionStore();
   const { activeCompanyId, companies, allCompanies } = useCompanyStore();
-  const { simulators } = useOperationalStore();
+  const { simulators, vehicles } = useOperationalStore();
   const uid = String(currentUser?.id || ""), role: "admin" | "driver" = activeRole === "admin" ? "admin" : "driver", organization = useOrganization();
   const data = useCompetitionsData(uid, organization);
   const initial = (location.state as { opponent?: Target } | null)?.opponent;
@@ -77,7 +78,7 @@ export default function ChallengeCreatePage() {
   const [ownRep, setOwnRep] = useState(uid);
   const [goal, setGoal] = useState(5), [scoring, setScoring] = useState<ScoringMode>("trips"), [cap, setCap] = useState(""), [start, setStart] = useState<Start>("3h"), [length, setLength] = useState<Length>("1d");
   const [starts, setStarts] = useState(msToBrtInput(Date.now() + 3 * HOUR)), [ends, setEnds] = useState(msToBrtInput(Date.now() + 27 * HOUR));
-  const [rules, setRules] = useState(false), [trailer, setTrailer] = useState<"any" | "required" | "none">("any"), [cargo, setCargo] = useState(""), [notes, setNotes] = useState(""), [vehicleMode, setVehicleMode] = useState<"any" | "models">("any"), [models, setModels] = useState("");
+  const [rules, setRules] = useState(false), [trailer, setTrailer] = useState<"any" | "required" | "none">("any"), [cargo, setCargo] = useState(""), [notes, setNotes] = useState(""), [vehicleMode, setVehicleMode] = useState<"any" | "models">("any"), [vehicleIds, setVehicleIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [requestId] = useState(() => competitionService.newRequestId()), [buying, setBuying] = useState(false), [obtained, setObtained] = useState<PassObtainedInfo | null>(null);
   const online = useOnline();
   const passes = passCounts(data.passes);
@@ -90,6 +91,10 @@ export default function ChallengeCreatePage() {
   // Só aparece quem compete no MESMO simulador da sua empresa (o servidor recusa os outros).
   const sameSimulator = (company: Record<string, unknown>): boolean => !simulatorLabel || resolveSimulatorDisplayLabel(company as never, simulators as never[], allCompanies) === simulatorLabel;
   const goalText = scoring === "revenue" ? "Maior faturamento no período" : scoring === "race" ? `Corrida: primeiro a chegar a ${goal} ${goal === 1 ? "viagem" : "viagens"}` : "Mais viagens no período";
+  // frota da empresa que você representa: dela saem os veículos escolhidos para o desafio (o servidor guarda os MODELOS permitidos)
+  const fleet = useMemo(() => (vehicles as { id: string; companyId: string; name: string; plate?: string; status?: string; deleted?: boolean }[]).filter(v => v.companyId === activeCompanyId && v.status !== "maintenance" && !v.deleted).sort((a, b) => a.name.localeCompare(b.name)), [vehicles, activeCompanyId]);
+  const modelNames = useMemo(() => [...new Set(vehicleIds.map(id => fleet.find(v => v.id === id)?.name || "").filter(Boolean))], [vehicleIds, fleet]);
+  const vehiclesNote = vehicleMode === "models" && !modelNames.length ? "Escolha pelo menos um veículo ou deixe \"Qualquer da frota\"." : "";
   const taken = useMemo(() => [uid, partner?.id || "", ...opponents.map(o => o.id)].filter(Boolean), [uid, partner, opponents]);
 
   // horário: valores relativos são calculados no momento do envio; a prévia mostra o que sairia agora
@@ -105,13 +110,13 @@ export default function ChallengeCreatePage() {
     if (mode === "pairs") return partner && opponents.length === 2 ? "" : "Escolha seu parceiro de dupla e os dois adversários.";
     return rivals.length >= 1 && rivals.every(r => r.rep) && ownRep ? "" : "Escolha de 1 a 3 empresas adversárias e um representante para cada empresa.";
   })();
-  const blocked = picked || capParsed.error || (!passes.available ? "Você precisa de um passe de organização disponível." : !agree ? "Confirme que leu as condições." : "");
+  const blocked = picked || vehiclesNote || capParsed.error || (!passes.available ? "Você precisa de um passe de organização disponível." : !agree ? "Confirme que leu as condições." : "");
 
   const send = async () => {
     if (!isOnlineNow()) { setError("Sem conexão. O convite NÃO foi enviado."); return; }
     setBusy(true); setError("");
     const { startsAtMs, endsAtMs } = resolveWindow(Date.now());
-    const terms: ChallengeInput["terms"] = { tripGoal: scoring === "race" ? Math.min(goal, 50) : 0, mode: scoring, valueCapCents: capParsed.cents, startsAtMs, endsAtMs, transport: { cargoType: cargo, notes, trailerRule: trailer }, vehicles: { mode: vehicleMode, models: vehicleMode === "models" ? models.split(",").map(x => x.trim()).filter(Boolean) : [] } };
+    const terms: ChallengeInput["terms"] = { tripGoal: scoring === "race" ? Math.min(goal, 50) : 0, mode: scoring, valueCapCents: capParsed.cents, startsAtMs, endsAtMs, transport: { cargoType: cargo, notes, trailerRule: trailer }, vehicles: { mode: vehicleMode, models: vehicleMode === "models" ? modelNames.slice(0, 10) : [] } };
     const input: ChallengeInput = mode === "duel" ? { requestId, modality: "duel", opponentIds: opponents.map(o => o.id), terms }
       : mode === "pairs" ? { requestId, modality: "pairs", partnerId: partner!.id, opponentIds: opponents.map(o => o.id), terms }
         : { requestId, modality: "companies", companyId: String(activeCompanyId), representativeId: ownRep, companies: rivals.map(r => ({ companyId: r.target.id, representativeId: r.rep })), terms };
@@ -133,7 +138,7 @@ export default function ChallengeCreatePage() {
       <Rows>
         <Row label="Modalidade">{MODALITY_LABEL[mode]}</Row><Row label="Simulador">{simulatorLabel || "Não informado"}</Row><Row label="Como vence">{goalText}</Row>{capParsed.cents ? <Row label="Valor máximo por viagem">{formatGameCents(capParsed.cents, currency)}</Row> : null}
         <Row label="Início">{when(preview.startsAtMs)}</Row><Row label="Fim">{when(preview.endsAtMs)}</Row><Row label="Reboque">{TRAILER_TEXT[trailer]}</Row>
-        <Row label="Veículos">{vehicleMode === "models" ? models || "Só alguns modelos" : "Qualquer da frota"}</Row><Row label="Registro das viagens">Somente Modo PRO</Row>
+        <Row label="Veículos">{vehicleMode === "models" ? modelNames.join(", ") || "Só alguns modelos" : "Qualquer da frota"}</Row><Row label="Registro das viagens">Somente Modo PRO</Row>
         <Row label="Convites">{invitedCount(mode, mode === "companies" ? 0 : opponents.length, rivals.length)} {invitedCount(mode, mode === "companies" ? 0 : opponents.length, rivals.length) === 1 ? "motorista" : "motoristas"} · limite de 5 a cada 30 min</Row><Row label="Passe de organização">{passes.available ? "1 reservado ao enviar" : "Nenhum disponível"}</Row>
       </Rows>
       {!passes.available ? <div className="arena-passbar"><Ticket size={20} aria-hidden="true" /><span className="arena-passbar-t"><b>Você precisa de um passe</b><small>O passe é usado só quando o desafio começar. Convidados não pagam.</small></span><ArenaButton size="sm" variant="solid" icon="none" onClick={() => setBuying(true)}>Obter passe</ArenaButton></div> : null}
@@ -170,6 +175,9 @@ export default function ChallengeCreatePage() {
         <Note>{SCORING_LABEL[scoring].rule}</Note></div>
       {scoring === "race" ? <Rows><div className="arena-row"><span>Corrida até (viagens)</span><Stepper value={Math.min(goal, 50)} onChange={setGoal} min={1} max={50} label="Corrida até (viagens)" /></div></Rows> : null}
       <ValueCapField variant="arena" value={cap} onChange={setCap} symbol={gameCurrencySymbol(currency)} error={capParsed.error} />
+      <div className="arena-field"><span>Veículos do desafio</span><Chips<"any" | "models"> label="Veículos do desafio" value={vehicleMode} onChange={setVehicleMode} items={[{ id: "any", label: "Qualquer da frota" }, { id: "models", label: "Escolher veículos" }]} />
+        {vehicleMode === "models" ? <VehiclePicker title="Veículos do desafio" subtitle="Quem receber o convite vê estes veículos e escolhe um igual da própria frota ao confirmar a presença." multiple max={10} vehicles={fleet} value={vehicleIds} onChange={setVehicleIds} viewerId={uid} simulatorId={String(ownCompany?.simulatorId || "")} placeholder="Escolher veículos" testId="vehicle-picker" /> : null}
+        <Note>{vehicleMode === "models" ? "Só viagens com estes modelos contam. Cada participante registra, antes do início, o veículo que vai usar." : "Cada participante escolhe, antes do início, um veículo da própria frota. Ele fica registrado e só viagens com ele contam."}</Note></div>
       <div className="arena-field"><span>Início</span><Chips<Start> label="Início" value={start} onChange={setStart} items={[{ id: "1h", label: "Em 1 h" }, { id: "3h", label: "Em 3 h" }, { id: "tomorrow", label: "Amanhã 08:00" }, { id: "custom", label: "Escolher" }]} /></div>
       <div className="arena-field"><span>Duração</span><Chips<Length> label="Duração" value={length} onChange={setLength} items={[{ id: "1d", label: "24 h" }, { id: "3d", label: "3 dias" }, { id: "7d", label: "7 dias" }, { id: "custom", label: "Escolher" }]} /></div>
       {start === "custom" || length === "custom" ? <div className="arena-two cmp-dates" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
@@ -180,14 +188,11 @@ export default function ChallengeCreatePage() {
       {rules ? <div className="arena-sec" style={{ gap: 14 }}>
         <div className="arena-field"><span>Reboque</span><Chips<"any" | "required" | "none"> label="Reboque" value={trailer} onChange={setTrailer} items={[{ id: "any", label: "Qualquer" }, { id: "required", label: "Obrigatório" }, { id: "none", label: "Não permitido" }]} /></div>
         <label className="arena-field"><span>Tipo de carga (opcional)</span><input className="arena-input" value={cargo} maxLength={80} onChange={e => setCargo(e.target.value)} /></label>
-        <div className="arena-field"><span>Veículos permitidos</span><Chips<"any" | "models"> label="Veículos permitidos" value={vehicleMode} onChange={setVehicleMode} items={[{ id: "any", label: "Qualquer da frota" }, { id: "models", label: "Só alguns modelos" }]} />
-          {vehicleMode === "models" ? <input className="arena-input" value={models} onChange={e => setModels(e.target.value)} placeholder="Modelos separados por vírgula (até 10)" aria-label="Modelos permitidos" /> : null}
-          <Note>Cada participante escolhe, antes do início, um veículo da própria frota dentro desta regra. Ele fica registrado e só viagens com ele contam.</Note></div>
         <label className="arena-field"><span>Observações (opcional)</span><textarea className="arena-textarea" value={notes} maxLength={200} onChange={e => setNotes(e.target.value)} /></label>
       </div> : null}
       <Note>O desafio só começa depois que todos aceitarem e confirmarem presença. Sem prêmio em dinheiro, apostas ou depósitos entre adversários.</Note>
     </Section>
-    {picked ? <Note tone="warn">{picked}</Note> : null}
-    <ArenaButton variant="solid" disabled={Boolean(picked)} onClick={() => setStep("revisao")}>Revisar convite</ArenaButton>
+    {picked || vehiclesNote ? <Note tone="warn">{picked || vehiclesNote}</Note> : null}
+    <ArenaButton variant="solid" disabled={Boolean(picked || vehiclesNote)} onClick={() => setStep("revisao")}>Revisar convite</ArenaButton>
   </ArenaShell>;
 }
