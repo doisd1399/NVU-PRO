@@ -694,7 +694,8 @@ service cloud.firestore {
     }
     match /competition_settings/{settingsId} {
       // A conta Pix da NVU (chave e titular) só é lida pela organização; quem compra recebe o código Pix pronto no próprio pedido.
-      allow get: if isAuthenticated() && (settingsId != "pix_receiver" || isSenior());
+      // `money` (parâmetros do dinheiro, inclusive as pessoas do piloto) também é só da organização: o app recebe o necessário pelo callable getCompetitionMoneyConfig.
+      allow get: if isAuthenticated() && (!(settingsId in ["pix_receiver", "money"]) || isSenior());
       allow list: if false;
       allow write: if false;
     }
@@ -718,6 +719,20 @@ service cloud.firestore {
       allow get, list: if isAuthenticated() && (resource.data.userId == request.auth.uid || isSenior());
       allow write: if false;
     }
+    // Dinheiro da Arena: o servidor é o único que grava. Cada pessoa lê os próprios pagamentos e lançamentos; a organização lê tudo (Financeiro da Arena).
+    match /competition_payments/{paymentId} {
+      allow get, list: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || isSenior());
+      allow write: if false;
+    }
+    match /competition_ledger/{lineId} {
+      allow get, list: if isAuthenticated() && (resource.data.userId == request.auth.uid || isSenior());
+      allow write: if false;
+    }
+    match /competition_audit/{auditId} {
+      allow get, list: if isSenior();
+      allow write: if false;
+    }
+    match /competition_money_pairs/{pairId} { allow read, write: if false; }
     match /competition_trip_ledger/{ledgerId} { allow read, write: if false; }
     match /competition_stats_ledger/{ledgerId} { allow read, write: if false; }
     // Cota de convites (5 motoristas a cada 30 minutos): só o servidor lê e grava.

@@ -14,6 +14,10 @@ import {
 import { applyTripWrite, closeCompetition, contestResult, homologate, moveToReview, resolveContest, syncProgress } from "./competitionProgress";
 import { cancelOfficialEvent, joinEvent, leaveEvent, publishOfficialEvent, saveCompetitionSettings as saveSettings, saveOfficialEvent } from "./competitionEvents";
 import { cancelPassOrder, confirmPixPassOrder, confirmSandboxPassOrder, createPassOrder, declarePassOrderPaid, requestPassRefund, requestPayout, savePixReceiver, settlePayout } from "./competitionFinance";
+import {
+  cancelCompetitionPayment as cancelPayment, confirmCompetitionPaymentSandbox as confirmPaymentSandbox, createCompetitionPayment as createPayment, getMoneyConfig, refundCompetitionPayment as refundPayment,
+  reviewCompetitionPayment as reviewPayment, saveMoneySettings, submitCompetitionPaymentProof as submitPaymentProof,
+} from "./competitionMoneyOps";
 import { isValidCompletedTrip, loadSimulatorCatalog, resolveSimulatorFromRecords } from "./rankingAggregates";
 import { fail, id, text } from "./operationalCommandPolicy";
 
@@ -79,6 +83,15 @@ export const saveCompetitionPixReceiver = functions.region(...CALLABLE_REGIONS).
 export const requestCompetitionPassRefund = functions.region(...CALLABLE_REGIONS).https.onCall(call(requestPassRefund));
 export const requestCompetitionPayout = functions.region(...CALLABLE_REGIONS).https.onCall(call(requestPayout));
 export const settleCompetitionPayout = functions.region(...CALLABLE_REGIONS).https.onCall(call(settlePayout));
+// Dinheiro da Arena (desafios e eventos com valor): parâmetros, pagamento por Pix com comprovante / carteira, conferência pela organização.
+export const getCompetitionMoneyConfig = functions.region(...CALLABLE_REGIONS).https.onCall(call(getMoneyConfig));
+export const saveCompetitionMoneySettings = functions.region(...CALLABLE_REGIONS).https.onCall(call(saveMoneySettings));
+export const createCompetitionPayment = functions.region(...CALLABLE_REGIONS).https.onCall(call(createPayment));
+export const confirmCompetitionPaymentSandbox = functions.region(...CALLABLE_REGIONS).https.onCall(call(confirmPaymentSandbox));
+export const submitCompetitionPaymentProof = functions.region(...CALLABLE_REGIONS).https.onCall(call(submitPaymentProof));
+export const reviewCompetitionPayment = functions.region(...CALLABLE_REGIONS).https.onCall(call(reviewPayment));
+export const cancelCompetitionPayment = functions.region(...CALLABLE_REGIONS).https.onCall(call(cancelPayment));
+export const refundCompetitionPayment = functions.region(...CALLABLE_REGIONS).https.onCall(call(refundPayment));
 
 /** Recontagem a pedido de um participante (no máximo uma a cada 30 s por competição). */
 export const syncCompetitionProgress = functions.region(...CALLABLE_REGIONS).https.onCall(call(async (db, context, input, env) => {
