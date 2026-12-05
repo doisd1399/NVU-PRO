@@ -1,10 +1,11 @@
 # Plano de implementação — Arena NVU com dinheiro
 
-> **Estado: PLANO TÉCNICO. Nada deste documento foi construído.** Ele transforma o `docs/PLANO-ARENA-DINHEIRO.md` (regras de negócio já decididas)
-> em fases de trabalho, com o que muda no servidor, no app e no Painel Sênior, como testar e quando parar para decidir.
-> Tudo nasce em **ambiente de testes** (`environment: "test"` em cada documento financeiro) e atrás de uma chave desligada por padrão
-> (`competition_settings/money.enabled = false`). Produção só depois da Fase 0 (jurídico + provedor). Publicar funções, regras e índices
-> exige autorização sua a cada vez.
+> **Estado: IMPLEMENTADO em ambiente de testes (Android 1.0.658). Nada foi publicado e nenhum valor real pode circular.** As fases 1 a 5 abaixo foram
+> construídas e testadas (servidor com banco simulado, regras no emulador e telas reais com serviços simulados — veja `docs/COMPETICOES.md`,
+> seção "Dinheiro da Arena"). Tudo nasce em **ambiente de testes** (`environment: "test"` em cada documento financeiro) e atrás de uma chave
+> desligada por padrão (`competition_settings/money.enabled = false`; `pilotUids` libera pessoas para o teste fechado). Produção só depois da
+> **Fase 0** (jurídico + provedor): o texto dos termos (`TERMS_TEXT` em `competitionMoney.ts`) é provisório e ligar a chave no Painel Sênior exige
+> confirmar que a Fase 0 foi concluída. Publicar funções, regras e índices exige autorização sua a cada vez.
 
 ## 0. Como ler
 - **Regras de negócio** (níveis R$ 10/15/20, taxa 15% nos desafios e 25% nos eventos, passes, Pix, saque): `docs/PLANO-ARENA-DINHEIRO.md`.
@@ -123,6 +124,19 @@
 | 6 | Saque real manual pelo Sênior enquanto não há API do provedor? | Fase 5 |
 | 7 | Intervalo mínimo entre revanches do mesmo par (sugestão: 10 min e no máximo 3 seguidas) | Fase 4 |
 | 8 | Idade mínima 18 e aceite de termos antes do primeiro valor? | Fase 2 |
+
+### Respostas adotadas na implementação (podem ser mudadas em Parâmetros ou no código)
+| # | Decisão adotada |
+|---|---|
+| 1 | Sair do evento antes do início devolve a inscrição inteira. Depois do início não há saída. |
+| 2 | Presença não confirmada, convite expirado, recusa, cancelamento ou desafio que não acontece: devolve tudo, sem taxa. **Empate também devolve, sem taxa.** |
+| 3 | Empresa × empresa ficou **sem dinheiro** nesta versão (só motorista × motorista e dupla × dupla; só Mais viagens e Corrida). |
+| 4 | Limite diário de R$ 100,00 por pessoa (parâmetro); o maior nível é o Lucrativo (R$ 20,00). Mesmo par: no máximo 3 desafios com valor por dia e 10 min de intervalo (parâmetros, revanche incluída). |
+| 5 | Comprovante manual conferido pelo Sênior (com aviso de arquivo/transação repetidos). Provedor automático fica para depois da Fase 0. |
+| 6 | Saque manual: o Sênior paga por Pix na chave inteira (`pixKey` no documento do saque) e informa o código da transação; todos os gestores Sênior são avisados. Mínimo R$ 20,00 (inclusive), 1 por semana. Não há limite por saque. |
+| 7 | 10 min entre desafios com valor das mesmas duas pessoas e 3 por dia (mesma regra do item 4). |
+| 8 | 18+ e aceite dos termos exigidos a cada pagamento (`acceptTerms`); o texto definitivo depende da Fase 0. |
+| — | Removido o campo `perWeek` (eventos por semana): não há eventos semanais automáticos. Evento patrocinado com "boost" sobre o pote **não foi implementado**. |
 
 ## 6. Riscos e como reduzi-los
 | Risco | Mitigação |
