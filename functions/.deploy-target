@@ -1,2 +1,4 @@
-storage,firestore:rules
-# Etapa 1/2 (autorizada pelo usuario: "Autorizo a publicacao do deploy"). Regras do Storage (comprovantes da Arena com dinheiro) e do Firestore (competition_payments, ledger e saques). Nenhuma funcao e nenhum indice. Dinheiro continua DESLIGADO (money.enabled=false).
+firestore:rules
+# Etapa 1a/3 (autorizada pelo usuario: "Autorizo a publicacao do deploy"). SOMENTE regras do Firestore: competition_payments, competition_ledger, competition_audit, competition_money_pairs e leitura de competition_settings/money so pela organizacao. Nenhuma funcao, indice ou Storage.
+# Divergencia aceita (verificada): a unica linha so de producao e a versao anterior de 'allow get' de competition_settings, substituida de proposito por uma versao mais restritiva (inclui "money").
+aceitar-regras-divergentes
