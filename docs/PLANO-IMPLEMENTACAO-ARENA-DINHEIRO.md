@@ -25,7 +25,7 @@
 | Painel Sênior de pagamentos da Arena | `src/components/admin/ArenaPaymentsManagerModal.tsx`, `ArenaEventsManagerModal.tsx` | Vira "Financeiro da Arena" |
 | Limites e parâmetros | `LIMITS` e `normalizeTerms` em `competitionPolicy.ts` | Passam a ser lidos de configuração |
 
-**Política a mudar de forma explícita (e aprovada):** o cabeçalho de `competitionFinance.ts` e o `docs/COMPETICOES.md` dizem "sem prêmio em dinheiro nos desafios, sem aposta, sem depósito entre adversários, sem prêmio formado por perdas". O dinheiro nos desafios e o pote dos eventos contradizem isso — por isso a Fase 0 vem antes e o texto só é trocado depois dela.
+**Política a mudar de forma explícita (depende da sua aprovação e da Fase 0):** o cabeçalho de `competitionFinance.ts` e o `docs/COMPETICOES.md` dizem "sem prêmio em dinheiro nos desafios, sem aposta, sem depósito entre adversários, sem prêmio formado por perdas". O dinheiro nos desafios e o pote dos eventos contradizem isso — por isso a Fase 0 vem antes e o texto só é trocado depois dela.
 
 ## 2. Princípios que valem para todas as fases
 1. **Só o servidor mexe em dinheiro.** O app pede; a função valida, grava e responde. Regras do Firestore/Storage continuam negando escrita do cliente em toda coleção financeira.
