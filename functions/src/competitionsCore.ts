@@ -6,6 +6,7 @@
 import {
   COMPETITIONS, COMPETITION_INVITE_QUOTA, COMPETITION_PASSES, COMPETITION_PROFILES, LIMITS, allAccepted, allPresent, assertDistinct, assertModalitySize, changedAspects, digest, inviteLimitMessage, inviteQuota, memberList,
   normalizeFavoriteIds, normalizeTerms, preStartTransition, termsFingerprint, vehicleAllowed, PRE_START, emptyStats, isMaterialChange, proposalDeadline,
+  defaultVehicleCategory, isVehicleCategory, VEHICLE_CATEGORY_LABEL, type VehicleCategory,
   type CompetitionLike, type Member, type Modality, type Status, type Terms,
 } from "./competitionPolicy";
 import {
@@ -14,15 +15,33 @@ import {
 } from "./competitionShared";
 import { readCompanyAccess } from "./companyAccess";
 import { pairCheck, pairKey, potEventTransition } from "./competitionMoney";
-import { assertPaymentUsable, challengeMoneyDoc, moneyOf, pairRef, planChallengeMoney, readPaymentForHold, refundHolds, writeHold, type Hold, type MoneyDoc } from "./competitionMoneyOps";
+import { assertPaymentUsable, challengeMoneyDoc, moneyOf, pairRef, planChallengeMoney, readMoneySettings, readPaymentForHold, refundHolds, writeHold, type Hold, type MoneyDoc } from "./competitionMoneyOps";
 import { fail, id, text } from "./operationalCommandPolicy";
 
 const obj = (value: unknown): Data => value && typeof value === "object" && !Array.isArray(value) ? value as Data : {};
-export const likeOf = (c: Data): CompetitionLike => ({ modality: c.modality, status: c.status, version: Number(c.version) || 1, members: c.members || {}, companyAuth: c.companyAuth || {}, terms: c.terms, ...(c.event?.capacity ? { capacity: Number(c.event.capacity) } : {}) });
+export const likeOf = (c: Data): CompetitionLike => ({ modality: c.modality, status: c.status, version: Number(c.version) || 1, members: c.members || {}, companyAuth: c.companyAuth || {}, terms: c.terms, ...(c.event?.capacity ? { capacity: Number(c.event.capacity) } : c.room?.capacity ? { capacity: Number(c.room.capacity) } : {}) });
 const competitionRef = (db: DB, competitionId: string) => db.collection(COMPETITIONS).doc(competitionId);
 
 // ───────────────────────── Perfil competitivo e favoritos ─────────────────────────
 const profileDocId = (kind: "driver" | "company", subject: string) => `${kind}_${subject}`;
+
+/** Categoria guardada na Garagem; sem escolha da pessoa vale o padrão do simulador (ônibus no simulador de ônibus, truck nos demais). */
+const categoryOf = (stored: unknown, simulatorId: string): VehicleCategory => isVehicleCategory(stored) ? stored : defaultVehicleCategory(simulatorId);
+
+/**
+ * Veículo da GARAGEM (favoritos do perfil) da pessoa: o único que vale em desafio com categoria. Confere que ele continua na frota da empresa
+ * que a pessoa representa e não está em manutenção. Lê dentro da transação do chamador (leituras antes de qualquer escrita).
+ */
+async function garageVehicle(db: DB, tx: Tx, env: Env, uid: string, companyId: string, vehicleId: string): Promise<{ vehicleId: string; companyId: string; name: string; category: VehicleCategory; simulatorId: string }> {
+  const [profile, vehicle, fleet] = await Promise.all([tx.get(db.collection(COMPETITION_PROFILES).doc(profileDocId("driver", uid))), tx.get(db.collection("veiculos").doc(vehicleId)), tx.get(db.collection("frotas").doc(companyId))]);
+  const favorites: Data[] = Array.isArray(profile.get("favorites")) ? profile.get("favorites") : [];
+  const entry = favorites.find(f => text(f.vehicleId) === vehicleId) ?? fail("failed-precondition", "Escolha um veículo da sua Garagem. Adicione veículos em Perfil competitivo > Garagem.");
+  if (!vehicle.exists || text(vehicle.get("companyId")) !== companyId) fail("failed-precondition", "Este veículo não faz mais parte da frota da sua empresa.");
+  if (text(vehicle.get("status")) === "maintenance" || vehicle.get("deleted") === true) fail("failed-precondition", "Este veículo está em manutenção ou foi removido da frota.");
+  const simulatorId = await env.ports.simulatorOfCompany(fleet.data() || {});
+  return { vehicleId, companyId, name: text(vehicle.get("name")) || "Veículo", category: categoryOf(entry.category, simulatorId), simulatorId };
+}
+const mismatch = (category: VehicleCategory): string => `Este desafio é de ${VEHICLE_CATEGORY_LABEL[category]}: escolha na sua Garagem um veículo dessa categoria.`;
 
 /** Define (substitui) os até 3 veículos favoritos. Guarda só REFERÊNCIAS: o cadastro da frota não é duplicado. */
 export async function setFavorites(db: DB, context: Context, input: unknown, env: Env) {
@@ -42,15 +61,21 @@ export async function setFavorites(db: DB, context: Context, input: unknown, env
       const access = owningCompany ? await readCompanyAccess(db, tx, uid, owningCompany) : null;
       if (!access || !access.active || !access.roles.includes("driver")) fail("failed-precondition", "Você precisa ter vínculo ativo com uma empresa para destacar veículos da frota.");
     }
+    const fleetSnap = await tx.get(db.collection("frotas").doc(owningCompany)), simulatorId = owningCompany ? await env.ports.simulatorOfCompany(fleetSnap.data() || {}) : "";
     vehicles.forEach((snap, index) => {
       if (!snap.exists) fail("not-found", "Um dos veículos não foi encontrado na frota.");
       if (text(snap.get("companyId")) !== owningCompany) fail("permission-denied", "Só é possível destacar veículos da frota cadastrada da empresa.");
       if (text(snap.get("status")) === "maintenance" || snap.get("deleted") === true) fail("failed-precondition", `O veículo ${text(snap.get("name")) || vehicleIds[index]} não está disponível na frota.`);
     });
     const base = profile.exists ? profile.data() || {} : { kind, subjectId: subject, stats: emptyStats() };
-    const favorites = vehicleIds.map(vehicleId => ({ vehicleId, companyId: owningCompany, ownerUid: uid, addedAtMs: (Array.isArray(base.favorites) ? base.favorites : []).find((f: Data) => f.vehicleId === vehicleId)?.addedAtMs || env.now }));
+    const chosen = obj(raw.categories), previous: Data[] = Array.isArray(base.favorites) ? base.favorites : [];
+    const favorites = vehicleIds.map(vehicleId => {
+      const before = previous.find((f: Data) => f.vehicleId === vehicleId), wanted = chosen[vehicleId];
+      if (wanted !== undefined && wanted !== null && wanted !== "" && !isVehicleCategory(wanted)) fail("invalid-argument", "Categoria inválida: escolha Truck, Carreta ou Ônibus.");
+      return { vehicleId, companyId: owningCompany, ownerUid: uid, addedAtMs: before?.addedAtMs || env.now, category: isVehicleCategory(wanted) ? wanted : categoryOf(before?.category, simulatorId) };
+    });
     tx.set(ref, { ...base, kind, subjectId: subject, favorites, updatedAtMs: env.now }, { merge: false });
-    return { success: true, favorites: favorites.map(f => f.vehicleId) };
+    return { success: true, favorites: favorites.map(f => f.vehicleId), categories: Object.fromEntries(favorites.map(f => [f.vehicleId, f.category])) };
   });
 }
 
@@ -70,10 +95,10 @@ export async function getCompetitiveProfile(db: DB, context: Context, input: unk
     const vehicle = (await db.collection("veiculos").doc(text(ref.vehicleId)).get()).data();
     // Referência que deixou de valer (veículo removido ou de outra empresa): aparece como indisponível, nunca com dados antigos.
     if (!vehicle || text(vehicle.companyId) !== text(ref.companyId) || text(ref.companyId) !== companyId) return { vehicleId: text(ref.vehicleId), available: false };
-    const fleet = (await db.collection("frotas").doc(text(ref.companyId)).get()).data() || {};
+    const fleet = (await db.collection("frotas").doc(text(ref.companyId)).get()).data() || {}, simulatorId = await env.ports.simulatorOfCompany(fleet);
     return {
-      vehicleId: text(ref.vehicleId), available: true, name: text(vehicle.name), plate: text(vehicle.plate), paintCode: text(vehicle.paintCode), status: text(vehicle.status),
-      companyId: text(ref.companyId), companyName: text(fleet.companyName) || text(fleet.name) || text(fleet.fleetName), simulatorId: await env.ports.simulatorOfCompany(fleet), photoOwnerId: text(ref.ownerUid),
+      vehicleId: text(ref.vehicleId), available: true, name: text(vehicle.name), paintCode: text(vehicle.paintCode), status: text(vehicle.status), category: categoryOf(ref.category, simulatorId),
+      companyId: text(ref.companyId), companyName: text(fleet.companyName) || text(fleet.name) || text(fleet.fleetName), simulatorId, photoOwnerId: text(ref.ownerUid),
     };
   }));
   const completed = Number(stats?.completed) || 0;
@@ -95,6 +120,11 @@ export async function createChallenge(db: DB, context: Context, input: unknown, 
   const modality = text(raw.modality) as Modality;
   if (!["duel", "pairs", "companies"].includes(modality)) fail("invalid-argument", "Escolha a modalidade do desafio.");
   const requestId = id(raw.requestId, "Pedido");
+  // Sala aberta: o desafio nasce só com quem criou e procura o adversário entre pessoas reais (só duelo). O veículo vem da Garagem.
+  const openRoom = raw.open === true, wantedVehicle = text(raw.vehicleId);
+  if (openRoom && modality !== "duel") fail("invalid-argument", "A sala que procura adversário existe só para duelo. Em dupla e empresas, convide.");
+  if (openRoom && Array.isArray(raw.opponentIds) && raw.opponentIds.length) fail("invalid-argument", "Sala aberta não leva adversário escolhido: ou procura, ou convida.");
+  if (openRoom && !wantedVehicle) fail("invalid-argument", "Escolha o veículo da sua Garagem para abrir a sala.");
   const competitionId = `ch_${digest([uid, requestId]).slice(0, 40)}`;
   // Desafio com valor: nível e pagamento do criador (o valor retido sai deste pagamento). Sem `money` o desafio é como sempre foi (usa um passe).
   const moneyIn = raw.money && typeof raw.money === "object" && !Array.isArray(raw.money) ? obj(raw.money) : null;
@@ -103,11 +133,11 @@ export async function createChallenge(db: DB, context: Context, input: unknown, 
     const ref = competitionRef(db, competitionId);
     const existing = await tx.get(ref);
     // Fingerprint do que o criador pediu: o mesmo pedido com outros dados é recusado, o mesmo pedido repetido devolve o mesmo desafio.
-    const fingerprint = digest([uid, modality, raw.opponentIds, raw.partnerId, raw.companies, raw.companyId, raw.representativeId, raw.terms, ...(plan ? [plan.tierId, plan.paymentId] : [])]);
+    const fingerprint = digest([uid, modality, raw.opponentIds, raw.partnerId, raw.companies, raw.companyId, raw.representativeId, raw.terms, ...(plan ? [plan.tierId, plan.paymentId] : []), ...(openRoom || wantedVehicle ? ["room", openRoom, wantedVehicle] : [])]);
     if (existing.exists) { if (existing.get("createdBy") !== uid || existing.get("fingerprint") !== fingerprint) fail("failed-precondition", "Este pedido já foi utilizado com outros dados."); return { competitionId, replayed: true, notify: null }; }
 
     const slots: Slot[] = [];
-    let companyAuth: Data = {};
+    let companyAuth: Data = {}, garage: Awaited<ReturnType<typeof garageVehicle>> | null = null;
     if (modality === "companies") {
       const ownCompanyId = id(raw.companyId, "Sua empresa");
       await loadManagedCompany(db, tx, context, ownCompanyId);
@@ -119,6 +149,7 @@ export async function createChallenge(db: DB, context: Context, input: unknown, 
     } else {
       const creator = await loadDriver(db, tx, env, uid);
       slots.push({ loaded: creator, team: modality === "pairs" ? "A" : "", representative: false });
+      if (wantedVehicle) garage = await garageVehicle(db, tx, env, uid, creator.companyId, wantedVehicle);
       const opponents: string[] = (Array.isArray(raw.opponentIds) ? raw.opponentIds : []).map((x: unknown) => id(x, "Adversário"));
       if (modality === "pairs") {
         const partner = id(raw.partnerId, "Parceiro de dupla");
@@ -127,9 +158,10 @@ export async function createChallenge(db: DB, context: Context, input: unknown, 
       } else for (const opponent of opponents) slots.push({ loaded: await loadDriver(db, tx, env, opponent), team: "", representative: false });
       assertDistinct(slots.map(s => s.loaded.uid), slots.map(s => s.loaded.companyId), modality);
     }
-    assertModalitySize(modality, slots.length);
+    if (!openRoom) assertModalitySize(modality, slots.length);
     const creatorSlot = slots.find(s => s.loaded.uid === uid) || slots[0];
-    const terms = normalizeTerms({ ...obj(raw.terms), simulatorId: creatorSlot.loaded.simulatorId }, env.now, undefined, plan ? { minDurationMs: plan.minDurationMs } : {});
+    // A categoria dos termos vem do veículo da Garagem do criador (nunca do que o aparelho mandar).
+    const terms = normalizeTerms({ ...obj(raw.terms), simulatorId: creatorSlot.loaded.simulatorId, vehicleCategory: garage?.category }, env.now, undefined, { minDurationMs: Math.min(LIMITS.challengeMinDurationMs, plan?.minDurationMs ?? Infinity) });
     if (plan && terms.mode === "revenue") fail("failed-precondition", "O dinheiro vale em Mais viagens e Corrida. Em Faturamento o desafio segue sem valor.");
     for (const slot of slots) if (slot.loaded.simulatorId !== terms.simulatorId) fail("failed-precondition", `${slot.loaded.name} compete em outro simulador (${slot.loaded.companyName}).`);
 
@@ -160,15 +192,17 @@ export async function createChallenge(db: DB, context: Context, input: unknown, 
     const members: Record<string, Member> = {};
     for (const slot of slots) {
       const own = slot.loaded.uid === uid;
-      members[slot.loaded.uid] = memberFrom(slot.loaded, { team: slot.team, representative: slot.representative, response: own ? "accepted" : "pending", acceptedVersion: own ? 1 : 0 });
+      members[slot.loaded.uid] = memberFrom(slot.loaded, { team: slot.team, representative: slot.representative, response: own ? "accepted" : "pending", acceptedVersion: own ? 1 : 0, ...(own && garage ? { preferredVehicle: { vehicleId: garage.vehicleId, name: garage.name, category: garage.category } } : {}) });
     }
     const participantIds = Object.keys(members);
-    const title = modality === "duel" ? `${slots[0].loaded.name} × ${slots[1].loaded.name}` : modality === "pairs" ? "Dupla × Dupla" : slots.map(s => s.loaded.companyName).join(" × ");
+    const title = openRoom ? `${slots[0].loaded.name} · procurando adversário` : modality === "duel" ? `${slots[0].loaded.name} × ${slots[1].loaded.name}` : modality === "pairs" ? "Dupla × Dupla" : slots.map(s => s.loaded.companyName).join(" × ");
     const doc: Data = {
       schemaVersion: 1, kind: "challenge", modality, status: "invited", title, createdBy: uid, createdAtMs: env.now, updatedAtMs: env.now, fingerprint,
       version: 1, terms, startsAtMs: terms.startsAtMs, endsAtMs: terms.endsAtMs, simulatorId: terms.simulatorId,
       members, participantIds, invitedIds: [], companyIds: [...new Set(slots.map(s => s.loaded.companyId))], companyAuth,
       acceptedVersions: [], proposal: null, passes: passDoc ? { [uid]: passDoc.id } : {}, event: null, startedAtMs: 0, endedAtMs: 0, closedReason: "", result: null,
+      // Sala aberta: `open` é o que a busca consulta; `room.capacity` impede o início enquanto o adversário não entrou.
+      open: openRoom, ...(openRoom ? { room: { capacity: 2, openedAtMs: env.now } } : {}),
     };
     // O valor do criador fica RETIDO no ato do convite; o do convidado, quando ele aceitar.
     if (plan) doc.money = challengeMoneyDoc(plan, { [uid]: writeHold(tx, db, env, paySnap!, competitionId, uid, plan.environment) });
@@ -268,9 +302,17 @@ export async function respondToChallenge(db: DB, context: Context, input: unknow
     if (c.kind !== "challenge") fail("failed-precondition", "Eventos usam a inscrição, não o convite de desafio.");
     if (!PRE_START.includes(c.status)) { if (c.status === "declined" && decision === "decline" && me!.response === "declined") return { c, status: c.status as Status, changed: false, reason: "", replayed: true }; fail("failed-precondition", "Esta competição não aceita mais respostas."); }
     if (c.proposal) fail("failed-precondition", "Há uma proposta de alteração aguardando: responda a ela primeiro.");
-    const passes = await readPasses(tx, db, c);
     const next = decision === "accept" ? "accepted" : "declined";
-    if (me!.response === next && (decision === "decline" || me!.acceptedVersion === c.version)) return { c, status: c.status as Status, changed: false, reason: "", replayed: true };
+    // Desafio com categoria (Truck, Carreta ou Ônibus): quem aceita escolhe, na sua Garagem, um veículo DESSA categoria (pode ser outro modelo).
+    const category = c.modality === "companies" ? undefined : (c.terms as Terms | undefined)?.vehicleCategory;
+    const replay = me!.response === next && (decision === "decline" || me!.acceptedVersion === c.version);
+    let garage: Awaited<ReturnType<typeof garageVehicle>> | null = null;
+    if (category && decision === "accept" && !replay) {
+      garage = await garageVehicle(db, tx, env, uid, me!.companyId, id(raw.vehicleId, "Veículo da Garagem"));
+      if (garage.category !== category) fail("failed-precondition", mismatch(category));
+    }
+    const passes = await readPasses(tx, db, c);
+    if (replay) return { c, status: c.status as Status, changed: false, reason: "", replayed: true };
     // Desafio com valor: aceitar É pagar. O valor do convidado é retido agora (pagamento confirmado, do valor do nível); recusar não pede nada.
     const money = moneyOf(c);
     let paySnap: FirebaseFirestore.DocumentSnapshot | null = null;
@@ -279,7 +321,7 @@ export async function respondToChallenge(db: DB, context: Context, input: unknow
       paySnap = await readPaymentForHold(tx, db, text(raw.paymentId));
       assertPaymentUsable(paySnap, { uid, purpose: "stake", amountCents: Number(money.stakeCents), environment: money.environment });
     }
-    const members = { ...c.members, [uid]: { ...me, response: next, acceptedVersion: decision === "accept" ? c.version : me!.acceptedVersion } };
+    const members = { ...c.members, [uid]: { ...me, response: next, acceptedVersion: decision === "accept" ? c.version : me!.acceptedVersion, ...(garage ? { preferredVehicle: { vehicleId: garage.vehicleId, name: garage.name, category: garage.category } } : {}) } };
     const holds: Record<string, Hold> | null = money && paySnap ? { ...money.holds, [uid]: writeHold(tx, db, env, paySnap, competitionId, uid, money.environment) } : null;
     const moved = settle(tx, env, ref, c, passes, { members, ...(money && holds ? { money: { ...money, holds } } : {}) }, db);
     return { ...moved, c: { ...c, members }, replayed: false };
@@ -289,6 +331,73 @@ export async function respondToChallenge(db: DB, context: Context, input: unknow
     if (result.changed) await announce(db, env, competitionId, result.c, result.status, result.reason);
   }
   return { success: true, status: result.status, replayed: result.replayed };
+}
+
+/**
+ * Entra numa SALA ABERTA (desafio de duelo que procura adversário). Quem entra aceita, de uma vez, as condições da sala: simulador igual,
+ * veículo da sua Garagem da MESMA categoria (pode ser outro modelo) e, se a sala tem valor, o pagamento do nível. Preenchida a vaga a sala fecha
+ * e o desafio segue o caminho de sempre (confirmar presença e veículo, começar no horário).
+ */
+export async function joinChallengeRoom(db: DB, context: Context, input: unknown, env: Env) {
+  const uid = uidOf(context), raw = obj(input), competitionId = id(raw.competitionId, "Sala"), wanted = id(raw.vehicleId, "Veículo da Garagem");
+  const settings = await readMoneySettings(db);
+  const result = await db.runTransaction(async tx => {
+    const ref = competitionRef(db, competitionId), snap = await tx.get(ref);
+    if (!snap.exists) fail("not-found", "A sala não existe mais.");
+    const c = snap.data() || {}, mine = (c.members || {})[uid] as Member | undefined;
+    if (c.kind === "challenge" && text(c.createdBy) === uid) fail("failed-precondition", "Esta sala é sua: aguarde um adversário entrar ou cancele para abrir outra.");
+    if (mine && c.kind === "challenge") return { c, status: c.status as Status, changed: false, reason: "", replayed: true };
+    if (c.kind !== "challenge" || c.open !== true || c.status !== "invited") fail("failed-precondition", "Esta sala já foi preenchida ou fechada.");
+    const terms = c.terms as Terms;
+    if (env.now >= terms.startsAtMs) fail("failed-precondition", "O horário desta sala já passou.");
+    const loaded = await loadDriver(db, tx, env, uid);
+    if (loaded.simulatorId !== terms.simulatorId) fail("failed-precondition", "Esta sala é de outro simulador (o da sua empresa é diferente).");
+    const category = terms.vehicleCategory;
+    const garage = await garageVehicle(db, tx, env, uid, loaded.companyId, wanted);
+    if (category && garage.category !== category) fail("failed-precondition", mismatch(category));
+    const money = moneyOf(c), creator = text(c.createdBy);
+    let paySnap: FirebaseFirestore.DocumentSnapshot | null = null, pairWrite: { ref: FirebaseFirestore.DocumentReference; entries: unknown } | null = null;
+    if (money) {
+      if (!text(raw.paymentId)) fail("failed-precondition", "PAYMENT_REQUIRED: Esta sala tem valor. Pague para entrar.");
+      const [pay, pairSnap] = await Promise.all([readPaymentForHold(tx, db, text(raw.paymentId)), tx.get(pairRef(db, pairKey(creator, uid)))]);
+      assertPaymentUsable(pay, { uid, purpose: "stake", amountCents: Number(money.stakeCents), environment: money.environment });
+      const check = pairCheck(pairSnap.get("entries"), env.now, competitionId, settings.limites);
+      const entries = check.ok ? check.entries : fail("resource-exhausted", check.message);
+      paySnap = pay; pairWrite = { ref: pairRef(db, pairKey(creator, uid)), entries };
+    }
+    const passes = await readPasses(tx, db, c);
+    const members: Record<string, Member> = { ...c.members, [uid]: memberFrom(loaded, { response: "accepted", acceptedVersion: Number(c.version) || 1, preferredVehicle: { vehicleId: garage.vehicleId, name: garage.name, category: garage.category } }) };
+    const participantIds = Object.keys(members), full = participantIds.length >= (Number(c.room?.capacity) || 2);
+    const first = (c.members || {})[creator] as Member | undefined;
+    const extra: Data = { members, participantIds, companyIds: [...new Set(Object.values(members).map(m => m.companyId))], open: !full, title: full ? `${first?.name || "Motorista"} × ${loaded.name}` : c.title };
+    if (money && paySnap) extra.money = { ...money, holds: { ...money.holds, [uid]: writeHold(tx, db, env, paySnap, competitionId, uid, money.environment) } };
+    if (pairWrite) tx.set(pairWrite.ref, { entries: pairWrite.entries, updatedAtMs: env.now });
+    const moved = settle(tx, env, ref, c, passes, extra, db);
+    return { ...moved, c: { ...c, members, title: extra.title }, replayed: false };
+  });
+  if (!result.replayed) {
+    await notify(db, env, [text(result.c.createdBy)].filter(x => x !== uid), { type: "COMPETITION_RESPONSE", competitionId, refKey: `${competitionId}_${uid}_join`, title: "Adversário encontrado", message: `${(result.c.members || {})[uid]?.name || "Um motorista"} entrou na sua sala. Confirme a presença e o veículo antes do início.` });
+    if (result.changed) await announce(db, env, competitionId, result.c, result.status, result.reason);
+  }
+  return { success: true, competitionId, status: result.status, replayed: result.replayed };
+}
+
+/** Salas abertas que a pessoa pode disputar: mesmo simulador, ainda sem adversário e com horário pela frente. `category` filtra pela categoria do veículo. */
+export async function listChallengeRooms(db: DB, context: Context, input: unknown, env: Env) {
+  const uid = uidOf(context), raw = obj(input), category = isVehicleCategory(raw.category) ? raw.category : "";
+  const me = await db.runTransaction(tx => loadDriver(db, tx, env, uid));
+  const rows = await db.collection(COMPETITIONS).where("open", "==", true).where("status", "==", "invited").where("simulatorId", "==", me.simulatorId).limit(60).get();
+  const rooms = rows.docs.map(doc => ({ id: doc.id, data: doc.data() })).filter(({ data }) => data.kind === "challenge" && data.createdBy !== uid && !(data.members || {})[uid]
+    && Number(data.startsAtMs) > env.now && (!category || data.terms?.vehicleCategory === category)).sort((a, b) => Number(a.data.startsAtMs) - Number(b.data.startsAtMs)).slice(0, 30).map(({ id: roomId, data }) => {
+    const owner = (data.members || {})[text(data.createdBy)] as Member | undefined, terms = data.terms as Terms, money = moneyOf(data);
+    return {
+      competitionId: roomId, creator: { uid: text(data.createdBy), name: owner?.name || "Motorista", photoURL: owner?.photoURL || "", companyName: owner?.companyName || "" },
+      vehicle: owner?.preferredVehicle ? { name: owner.preferredVehicle.name, category: owner.preferredVehicle.category } : null,
+      terms: { mode: terms.mode ?? "trips", tripGoal: terms.tripGoal, startsAtMs: terms.startsAtMs, endsAtMs: terms.endsAtMs, minValueCents: terms.minValueCents ?? null, cargoType: terms.transport?.cargoType || "", vehicleCategory: terms.vehicleCategory || "" },
+      money: money ? { tierId: money.tierId || "", stakeCents: Number(money.stakeCents) || 0, environment: money.environment } : null,
+    };
+  });
+  return { success: true, rooms };
 }
 
 /** Gestor da empresa autoriza (ou recusa) o motorista que a representa. O motorista ainda confirma pessoalmente. */
@@ -330,11 +439,13 @@ export async function proposeChange(db: DB, context: Context, input: unknown, en
     const c = snap.data() || {};
     if (c.kind !== "challenge" || !PRE_START.includes(c.status)) fail("failed-precondition", "Só dá para propor alterações antes do início.");
     if (!(c.members || {})[uid]) fail("permission-denied", "Você não participa desta competição.");
+    if (c.open === true) fail("failed-precondition", "A sala ainda procura adversário. Para mudar as condições, cancele a sala e abra outra.");
     const expiredPrevious = expiredProposalPatch(c, env);
     if (c.proposal && !expiredPrevious) fail("failed-precondition", "Já existe uma proposta aguardando resposta.");
     const base = c.terms as Terms, money = moneyOf(c);
     if (money && replaceInput.length) fail("failed-precondition", "Em desafio com valor não dá para trocar participantes: cancele (o valor volta para a carteira) e crie outro.");
-    const terms = normalizeTerms({ ...obj(raw.terms), simulatorId: base.simulatorId }, env.now, base, money?.minDurationMs ? { minDurationMs: money.minDurationMs } : {});
+    // A categoria do veículo não muda numa proposta: ela vem do desafio.
+    const terms = normalizeTerms({ ...obj(raw.terms), simulatorId: base.simulatorId, vehicleCategory: base.vehicleCategory }, env.now, base, { minDurationMs: Math.min(LIMITS.challengeMinDurationMs, money?.minDurationMs ?? Infinity) });
     if (money && terms.mode === "revenue") fail("failed-precondition", "O dinheiro vale em Mais viagens e Corrida. Em Faturamento o desafio segue sem valor.");
     const replace: { from: string; to: string; member: Member }[] = [];
     for (const item of replaceInput) {
@@ -431,11 +542,13 @@ export async function confirmPresence(db: DB, context: Context, input: unknown, 
     if (!vehicleSnap.exists || text(vehicleSnap.get("companyId")) !== me!.companyId) fail("permission-denied", "Escolha um veículo da frota da empresa que você representa.");
     if (text(vehicleSnap.get("status")) === "maintenance" || vehicleSnap.get("deleted") === true) fail("failed-precondition", "Este veículo está em manutenção ou foi removido da frota.");
     const simulatorId = await env.ports.simulatorOfCompany((await tx.get(db.collection("frotas").doc(me!.companyId))).data() || {});
-    const refusal = vehicleAllowed(c.terms, { vehicleId, simulatorId, name: text(vehicleSnap.get("name")) }, simulatorId);
+    // Desafio com categoria: o veículo precisa estar na Garagem de quem confirma e ser da categoria exigida.
+    const garage = (c.terms as Terms | undefined)?.vehicleCategory && c.modality !== "companies" ? await garageVehicle(db, tx, env, uid, me!.companyId, vehicleId) : null;
+    const refusal = vehicleAllowed(c.terms, { vehicleId, simulatorId, name: text(vehicleSnap.get("name")), category: garage?.category }, simulatorId);
     if (refusal) fail("failed-precondition", refusal);
     if (me!.presenceVersion === c.version && me!.vehicle?.vehicleId === vehicleId) return { c, status: c.status as Status, changed: false, reason: "", replayed: true };
     const passes = await readPasses(tx, db, c);
-    const members = { ...c.members, [uid]: { ...me, presenceVersion: c.version, presenceAtMs: env.now, vehicle: { vehicleId, companyId: me!.companyId, name: text(vehicleSnap.get("name")) || "Veículo", plate: text(vehicleSnap.get("plate")), simulatorId, registeredAtMs: env.now } } };
+    const members = { ...c.members, [uid]: { ...me, presenceVersion: c.version, presenceAtMs: env.now, vehicle: { vehicleId, companyId: me!.companyId, name: text(vehicleSnap.get("name")) || "Veículo", plate: "", simulatorId, registeredAtMs: env.now } } };
     const moved = settle(tx, env, ref, c, passes, { members }, db);
     return { ...moved, c: { ...c, members }, replayed: false };
   });

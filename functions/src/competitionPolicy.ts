@@ -44,6 +44,8 @@ export const LIMITS = {
   maxTripGoal: 500, minLeadMs: 10 * 60_000, minDurationMs: 60 * 60_000, maxDurationMs: 30 * 86_400_000,
   inviteTtlMs: 72 * 3_600_000, presenceGraceMs: 15 * 60_000, contestWindowMs: 24 * 3_600_000, maxFavorites: 3,
   maxVehicleModels: 10, maxPassesPerOrder: 10, minPayoutCents: 2000, recentResults: 10,
+  /** Todo desafio aceita a duração sugerida mais curta (40 min); eventos oficiais continuam com a duração mínima de 1 hora. */
+  challengeMinDurationMs: 40 * 60_000,
 } as const;
 
 /** Convites: no máximo 5 motoristas a cada 30 minutos por pessoa (janela deslizante). Recusa, expiração ou cancelamento não devolvem a cota. */
@@ -74,6 +76,13 @@ export const foldName = (value: unknown): string => String(value ?? "").normaliz
 
 // ───────────────────────── Condições (versão dos termos) ─────────────────────────
 export type TrailerRule = "any" | "required" | "none";
+/** Categoria do veículo da Garagem: o adversário pode usar outro veículo, desde que da MESMA categoria. */
+export type VehicleCategory = "truck" | "carreta" | "bus";
+export const VEHICLE_CATEGORIES: readonly VehicleCategory[] = ["truck", "carreta", "bus"];
+export const VEHICLE_CATEGORY_LABEL: Record<VehicleCategory, string> = { truck: "Truck", carreta: "Carreta", bus: "Ônibus" };
+export const isVehicleCategory = (value: unknown): value is VehicleCategory => typeof value === "string" && (VEHICLE_CATEGORIES as readonly string[]).includes(value);
+/** Categoria que a Garagem assume enquanto a pessoa não escolheu: ônibus no simulador de ônibus, truck nos demais. */
+export const defaultVehicleCategory = (simulatorId: string): VehicleCategory => /bus|wbds/i.test(String(simulatorId || "")) ? "bus" : "truck";
 /**
  * Como se vence. `trips` = mais viagens no período; `race` = quem chegar primeiro às N viagens (a ordem de chegada define as posições);
  * `revenue` = maior faturamento (soma do valor lido de cada viagem do Modo PRO) no período.
@@ -89,6 +98,8 @@ export type Terms = {
   transport: { cargoType: string; notes: string; trailerRule: TrailerRule };
   /** any = qualquer veículo da frota; models = só os modelos listados (comparados pelo nome do veículo, sem acento nem caixa). */
   vehicles: { mode: "any" | "models"; models: string[] };
+  /** Categoria exigida de TODOS os participantes (definida pelo veículo da Garagem de quem criou). Ausente = desafio antigo, sem categoria. */
+  vehicleCategory?: VehicleCategory;
 };
 
 /** Valida e normaliza as condições. `partial` permite que uma remarcação traga só o que mudou (o resto vem dos termos atuais). */
@@ -143,28 +154,31 @@ export function normalizeTerms(input: unknown, nowMs: number, base?: Terms, opts
   if (endsAtMs - startsAtMs < minDurationMs) fail("invalid-argument", minDurationMs === LIMITS.minDurationMs ? "O período precisa ter pelo menos 1 hora." : `O período precisa ter pelo menos ${Math.round(minDurationMs / 60_000)} minutos.`);
   if (endsAtMs - startsAtMs > LIMITS.maxDurationMs) fail("invalid-argument", "O período pode ter no máximo 30 dias.");
   const t = raw.transport && typeof raw.transport === "object" ? raw.transport as Record<string, any> : {};
-  const rule = text(pick(t.trailerRule, base?.transport.trailerRule), 12) as TrailerRule;
+  const rule = (text(pick(t.trailerRule, base?.transport.trailerRule), 12) || "any") as TrailerRule;
   if (!["any", "required", "none"].includes(rule)) fail("invalid-argument", "Escolha a regra de reboque (qualquer, com reboque ou sem reboque).");
   const v = raw.vehicles && typeof raw.vehicles === "object" ? raw.vehicles as Record<string, any> : {};
-  const modeText = text(pick(v.mode, base?.vehicles.mode), 8);
+  const modeText = text(pick(v.mode, base?.vehicles.mode), 8) || "any";
   if (modeText !== "any" && modeText !== "models") fail("invalid-argument", "Escolha se qualquer veículo é permitido ou só alguns modelos.");
   const mode: "any" | "models" = modeText === "models" ? "models" : "any";
   const models = [...new Set((Array.isArray(v.models) ? v.models : base?.vehicles.models || []).map((x: unknown) => text(x, 60)).filter(Boolean))];
   if (mode === "models" && (!models.length || models.length > LIMITS.maxVehicleModels)) fail("invalid-argument", `Informe de 1 a ${LIMITS.maxVehicleModels} modelos de veículo permitidos.`);
+  const categoryRaw = pick(raw.vehicleCategory, base?.vehicleCategory);
+  if (categoryRaw !== undefined && categoryRaw !== null && categoryRaw !== "" && !isVehicleCategory(categoryRaw)) fail("invalid-argument", "Escolha a categoria do veículo: Truck, Carreta ou Ônibus.");
   return {
     simulatorId, tripGoal: goal, startsAtMs, endsAtMs, mode: scoring, valueCapCents, minValueCents,
+    ...(isVehicleCategory(categoryRaw) ? { vehicleCategory: categoryRaw } : {}),
     transport: { cargoType: text(pick(t.cargoType, base?.transport.cargoType), 80), notes: text(pick(t.notes, base?.transport.notes), 200), trailerRule: rule },
     vehicles: { mode, models: mode === "models" ? models : [] },
   };
 }
 /** Impressão digital dos termos: duas versões com a mesma impressão são a mesma versão. */
-export const termsFingerprint = (terms: Terms): string => digest([terms.simulatorId, terms.tripGoal, terms.startsAtMs, terms.endsAtMs, terms.transport, terms.vehicles.mode, [...terms.vehicles.models].map(foldName).sort(), ...((terms.mode ?? "trips") !== "trips" || terms.valueCapCents ? [terms.mode ?? "trips", terms.valueCapCents ?? null] : []), ...(terms.minValueCents ? ["min", terms.minValueCents] : [])]);
+export const termsFingerprint = (terms: Terms): string => digest([terms.simulatorId, terms.tripGoal, terms.startsAtMs, terms.endsAtMs, terms.transport, terms.vehicles.mode, [...terms.vehicles.models].map(foldName).sort(), ...((terms.mode ?? "trips") !== "trips" || terms.valueCapCents ? [terms.mode ?? "trips", terms.valueCapCents ?? null] : []), ...(terms.minValueCents ? ["min", terms.minValueCents] : []), ...(terms.vehicleCategory ? ["cat", terms.vehicleCategory] : [])]);
 /** O que mudou entre duas versões: horário, participantes e/ou condições (qualquer uma exige novo aceite de todos). */
 export function changedAspects(a: Terms, b: Terms): string[] {
   a = storedTerms(a); b = storedTerms(b);
   const out: string[] = [];
   if (a.startsAtMs !== b.startsAtMs || a.endsAtMs !== b.endsAtMs) out.push("horário");
-  if (a.simulatorId !== b.simulatorId || a.tripGoal !== b.tripGoal || (a.mode ?? "trips") !== (b.mode ?? "trips") || (a.valueCapCents ?? null) !== (b.valueCapCents ?? null) || (a.minValueCents ?? null) !== (b.minValueCents ?? null) || digest(a.transport) !== digest(b.transport) || digest([a.vehicles.mode, [...a.vehicles.models].map(foldName).sort()]) !== digest([b.vehicles.mode, [...b.vehicles.models].map(foldName).sort()])) out.push("condições");
+  if (a.simulatorId !== b.simulatorId || a.tripGoal !== b.tripGoal || (a.mode ?? "trips") !== (b.mode ?? "trips") || (a.valueCapCents ?? null) !== (b.valueCapCents ?? null) || (a.minValueCents ?? null) !== (b.minValueCents ?? null) || (a.vehicleCategory ?? "") !== (b.vehicleCategory ?? "") || digest(a.transport) !== digest(b.transport) || digest([a.vehicles.mode, [...a.vehicles.models].map(foldName).sort()]) !== digest([b.vehicles.mode, [...b.vehicles.models].map(foldName).sort()])) out.push("condições");
   return out;
 }
 
@@ -187,11 +201,13 @@ export type VehicleRef = { vehicleId: string; companyId: string; name: string; p
 export type Member = {
   uid: string; name: string; photoURL: string; companyId: string; companyName: string; team: "" | "A" | "B"; representative: boolean;
   response: "pending" | "accepted" | "declined"; acceptedVersion: number; presenceVersion: number; presenceAtMs: number; vehicle: VehicleRef | null;
+  /** Veículo da Garagem escolhido ao criar/aceitar (a presença ainda registra o veículo definitivo). */
+  preferredVehicle?: { vehicleId: string; name: string; category: VehicleCategory } | null;
 };
 export type CompanyAuth = { status: "pending" | "authorized" | "denied"; byUid: string; atMs: number; version: number };
 export type CompetitionLike = {
   modality: Modality; status: Status; version: number; members: Record<string, Member>; companyAuth: Record<string, CompanyAuth>; terms: Terms;
-  /** Evento oficial: só começa com todas as vagas preenchidas (5 ou 10). */ capacity?: number;
+  /** Evento oficial (5 ou 10) ou sala aberta de desafio (2): só começa com todas as vagas preenchidas. */ capacity?: number;
 };
 
 export function assertModalitySize(modality: Modality, count: number): void {
@@ -222,8 +238,9 @@ export function allAccepted(c: CompetitionLike): boolean {
 export function allPresent(c: CompetitionLike): boolean {
   return memberList(c).length > 0 && memberList(c).every(m => m.presenceVersion === c.version && m.presenceAtMs > 0 && m.vehicle !== null);
 }
-export function vehicleAllowed(storedOrRaw: Terms, vehicle: Pick<VehicleRef, "vehicleId" | "simulatorId"> & { name?: string }, participantSimulatorId: string): string | null {
+export function vehicleAllowed(storedOrRaw: Terms, vehicle: Pick<VehicleRef, "vehicleId" | "simulatorId"> & { name?: string; category?: string }, participantSimulatorId: string): string | null {
   const terms = storedTerms(storedOrRaw);
+  if (terms.vehicleCategory && vehicle.category !== terms.vehicleCategory) return `Este desafio é de ${VEHICLE_CATEGORY_LABEL[terms.vehicleCategory]}: escolha na sua Garagem um veículo dessa categoria.`;
   if (participantSimulatorId !== terms.simulatorId) return "O simulador da sua empresa não é o da competição.";
   if (vehicle.simulatorId && vehicle.simulatorId !== terms.simulatorId) return "O veículo não é do simulador da competição.";
   if (terms.vehicles.mode === "models") {

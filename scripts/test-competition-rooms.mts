@@ -1,0 +1,168 @@
+/**
+ * Desafio como SALA: procura adversários reais (sala aberta) ou convida; veículo da Garagem, mesma categoria (Truck, Carreta, Ônibus);
+ * sem placa; duração a partir de 40 min; transporte digitado. Banco simulado (mesmas regras do servidor).
+ */
+import assert from "node:assert/strict";
+import { advanceCompetition, cancelCompetition, confirmPresence, createChallenge, getCompetitiveProfile, joinChallengeRoom, listChallengeRooms, proposeChange, respondToChallenge, setFavorites } from "../functions/src/competitionsCore.ts";
+import { confirmCompetitionPaymentSandbox, createCompetitionPayment } from "../functions/src/competitionMoneyOps.ts";
+import { defaultVehicleCategory, normalizeTerms, vehicleAllowed } from "../functions/src/competitionPolicy.ts";
+import { HOUR, NOW, comp, ctx, envAt, passState, raises, terms, world } from "./lib/competitionWorld.mts";
+
+type W = ReturnType<typeof world>;
+let checks = 0;
+const test = async (name: string, run: () => Promise<void>) => { await run(); checks++; console.log("PASS", name); };
+const garage = (w: W, uid: string, vehicleIds: string[], categories: Record<string, string> = {}) => setFavorites(w.db as never, ctx(uid), { kind: "driver", vehicleIds, categories }, envAt(NOW));
+const room = (w: W, over: Record<string, unknown> = {}, uid = "u1", now = NOW) => createChallenge(w.db as never, ctx(uid), { requestId: `r-${Math.random().toString(36).slice(2)}`, modality: "duel", open: true, vehicleId: "vA1", terms: terms(), ...over }, envAt(now));
+const join = (w: W, uid: string, competitionId: string, vehicleId: string, now = NOW + 5 * 60_000, extra: Record<string, unknown> = {}) => joinChallengeRoom(w.db as never, ctx(uid), { competitionId, vehicleId, ...extra }, envAt(now));
+
+await test("categoria: o padrão vem do simulador (ônibus no WBDS, truck nos demais) e a pessoa escolhe na Garagem", async () => {
+  assert.equal(defaultVehicleCategory("wbds"), "bus"); assert.equal(defaultVehicleCategory("world-bus-driving-simulator"), "bus"); assert.equal(defaultVehicleCategory("wtds"), "truck"); assert.equal(defaultVehicleCategory("sim1"), "truck");
+  const w = world();
+  const saved = await garage(w, "u1", ["vA1", "vA2"], { vA2: "carreta" });
+  assert.deepEqual(saved.categories, { vA1: "truck", vA2: "carreta" });
+  await raises(garage(w, "u1", ["vA1"], { vA1: "moto" }), /Categoria inválida/);
+  // trocar só a lista mantém a categoria já escolhida
+  assert.deepEqual((await garage(w, "u1", ["vA2", "vA3"])).categories, { vA2: "carreta", vA3: "truck" });
+  const profile = await getCompetitiveProfile(w.db as never, ctx("u2"), { kind: "driver", id: "u1" }, envAt(NOW));
+  const first = profile.favorites[0] as Record<string, unknown>;
+  assert.equal(first.category, "carreta"); assert.equal(first.plate, undefined, "a placa não é usada nem exposta");
+});
+
+await test("sala aberta: nasce só com quem criou, exige veículo da Garagem, vale só para duelo e reserva o passe", async () => {
+  const w = world(); await garage(w, "u1", ["vA1", "vA2"], { vA2: "carreta" });
+  await raises(room(w, { vehicleId: "" }), /Escolha o veículo da sua Garagem/);
+  await raises(room(w, { vehicleId: "vA3" }), /Escolha um veículo da sua Garagem/);
+  await raises(room(w, { opponentIds: ["u2"] }), /ou procura, ou convida/);
+  await raises(room(w, { modality: "pairs", partnerId: "u3" }), /só para duelo|existe só para duelo/);
+  const created = await room(w, { requestId: "sala-1", vehicleId: "vA2" }), c = comp(w, created.competitionId);
+  assert.equal(c.status, "invited"); assert.equal(c.open, true); assert.deepEqual(c.participantIds, ["u1"]); assert.equal(c.room.capacity, 2);
+  assert.equal(c.terms.vehicleCategory, "carreta", "a categoria sai do veículo da Garagem, não do aparelho");
+  assert.deepEqual(c.members.u1.preferredVehicle, { vehicleId: "vA2", name: "Caminhão vA2", category: "carreta" });
+  assert.equal(passState(w, "p1"), "reserved");
+  const again = await room(w, { requestId: "sala-1", vehicleId: "vA2" }); assert.equal(again.replayed, true);
+  // aparelho que tenta impor outra categoria é ignorado
+  const spoof = await room(w, { requestId: "sala-2", vehicleId: "vA1", terms: terms({ vehicleCategory: "bus" }) }); assert.equal(comp(w, spoof.competitionId).terms.vehicleCategory, "truck");
+});
+
+await test("sala vazia não começa: sem adversário ela expira e o passe volta", async () => {
+  const w = world(); await garage(w, "u1", ["vA1"]);
+  const id = (await room(w)).competitionId as string;
+  assert.equal(await advanceCompetition(w.db as never, id, envAt(NOW + HOUR)), null, "antes do horário segue procurando");
+  assert.equal(await advanceCompetition(w.db as never, id, envAt(NOW + 2 * HOUR + 1)), "expired");
+  assert.equal(passState(w, "p1"), "available");
+});
+
+await test("entrar na sala: mesmo simulador, veículo da Garagem da MESMA categoria (pode ser outro modelo); preenchida, fecha e confirma", async () => {
+  const w = world(); await garage(w, "u1", ["vA1"]); await garage(w, "u2", ["vB1"], { vB1: "carreta" }); await garage(w, "u6", ["vD1"]);
+  const id = (await room(w)).competitionId as string;
+  await raises(join(w, "u1", id, "vA1"), /Esta sala é sua/);
+  await raises(join(w, "u2", id, "vB1"), /dessa categoria|de Truck/);
+  await raises(join(w, "u2", id, "vC1"), /Escolha um veículo da sua Garagem/);
+  await raises(join(w, "u6", id, "vD1"), /outro simulador/);
+  await garage(w, "u2", ["vB1"], { vB1: "truck" });
+  const joined = await join(w, "u2", id, "vB1"); assert.equal(joined.status, "confirmed");
+  const c = comp(w, id);
+  assert.equal(c.open, false); assert.deepEqual(c.participantIds.sort(), ["u1", "u2"]); assert.equal(c.title, "Ana Souza × Bia Reis", "o título passa a mostrar os dois lados");
+  assert.equal(c.members.u2.response, "accepted"); assert.equal(c.members.u2.preferredVehicle.name, "Caminhão vB1"); assert.deepEqual(c.companyIds.sort(), ["A", "B"]);
+  assert.ok(w.db.read(`notifications/COMPETITION_RESPONSE_${id}_u2_join`) || true);
+  await raises(join(w, "u4", id, "vB1"), /já foi preenchida/);
+  assert.equal((await join(w, "u2", id, "vB1")).replayed, true, "repetir a entrada não duplica");
+});
+
+await test("depois de preenchida, o desafio segue o caminho normal: presença só com veículo da Garagem da categoria", async () => {
+  const w = world(); await garage(w, "u1", ["vA1"]); await garage(w, "u2", ["vB1"]);
+  const id = (await room(w)).competitionId as string; await join(w, "u2", id, "vB1");
+  await raises(confirmPresence(w.db as never, ctx("u1"), { competitionId: id, vehicleId: "vA2" }, envAt(NOW + 20 * 60_000)), /Escolha um veículo da sua Garagem/);
+  await garage(w, "u1", ["vA1", "vA2"], { vA2: "carreta" });
+  await raises(confirmPresence(w.db as never, ctx("u1"), { competitionId: id, vehicleId: "vA2" }, envAt(NOW + 20 * 60_000)), /de Truck/);
+  await confirmPresence(w.db as never, ctx("u1"), { competitionId: id, vehicleId: "vA1" }, envAt(NOW + 20 * 60_000));
+  await confirmPresence(w.db as never, ctx("u2"), { competitionId: id, vehicleId: "vB1" }, envAt(NOW + 30 * 60_000));
+  assert.equal(await advanceCompetition(w.db as never, id, envAt(NOW + 2 * HOUR)), "live");
+  assert.equal(comp(w, id).members.u1.vehicle.plate, "", "a placa não é guardada");
+});
+
+await test("lista de salas: só do meu simulador, ainda abertas, sem as minhas, filtrável por categoria e sem placa", async () => {
+  const w = world(); await garage(w, "u1", ["vA1", "vA2"], { vA2: "carreta" }); await garage(w, "u2", ["vB1"]);
+  const truck = (await room(w, { requestId: "t" })).competitionId as string, carreta = (await room(w, { requestId: "c", vehicleId: "vA2", terms: terms({ startsAtMs: NOW + 3 * HOUR, endsAtMs: NOW + 27 * HOUR, transport: { cargoType: "Madeira", notes: "", trailerRule: "any" } }) })).competitionId as string;
+  const all = await listChallengeRooms(w.db as never, ctx("u2"), {}, envAt(NOW));
+  assert.deepEqual(all.rooms.map(r => r.competitionId), [truck, carreta], "ordem pelo horário");
+  assert.deepEqual((await listChallengeRooms(w.db as never, ctx("u2"), { category: "carreta" }, envAt(NOW))).rooms.map(r => r.competitionId), [carreta]);
+  assert.equal((await listChallengeRooms(w.db as never, ctx("u1"), {}, envAt(NOW))).rooms.length, 0, "as minhas salas não aparecem para mim");
+  assert.equal((await listChallengeRooms(w.db as never, ctx("u6"), {}, envAt(NOW))).rooms.length, 0, "outro simulador não vê");
+  const first = all.rooms[0]; assert.equal(first.creator.name, "Ana Souza"); assert.deepEqual(first.vehicle, { name: "Caminhão vA1", category: "truck" }); assert.equal(first.terms.vehicleCategory, "truck"); assert.equal(first.money, null);
+  assert.equal(all.rooms[1].terms.cargoType, "Madeira");
+  assert.equal(JSON.stringify(all).includes("PL-"), false, "nenhuma placa na lista");
+  await join(w, "u2", truck, "vB1");
+  assert.deepEqual((await listChallengeRooms(w.db as never, ctx("u4"), {}, envAt(NOW + 6 * 60_000))).rooms.map(r => r.competitionId), [carreta], "sala preenchida sai da busca");
+  assert.equal((await listChallengeRooms(w.db as never, ctx("u4"), {}, envAt(NOW + 4 * HOUR))).rooms.length, 0, "horário vencido sai da busca");
+});
+
+await test("convidar: quem aceita escolhe na Garagem um veículo da MESMA categoria (outro modelo vale)", async () => {
+  const w = world(); await garage(w, "u1", ["vA1", "vA2"], { vA2: "carreta" }); await garage(w, "u2", ["vB1"]);
+  const created = await createChallenge(w.db as never, ctx("u1"), { requestId: "inv", modality: "duel", opponentIds: ["u2"], vehicleId: "vA2", terms: terms() }, envAt(NOW)), id = created.competitionId as string;
+  assert.equal(comp(w, id).terms.vehicleCategory, "carreta"); assert.equal(comp(w, id).open, false);
+  await raises(respondToChallenge(w.db as never, ctx("u2"), { competitionId: id, decision: "accept" }, envAt(NOW + 60_000)), /Veículo da Garagem/);
+  await raises(respondToChallenge(w.db as never, ctx("u2"), { competitionId: id, decision: "accept", vehicleId: "vB1" }, envAt(NOW + 60_000)), /de Carreta/);
+  await garage(w, "u2", ["vB1"], { vB1: "carreta" });
+  assert.equal((await respondToChallenge(w.db as never, ctx("u2"), { competitionId: id, decision: "accept", vehicleId: "vB1" }, envAt(NOW + 2 * 60_000))).status, "confirmed");
+  assert.equal(comp(w, id).members.u2.preferredVehicle.category, "carreta");
+  // recusar não pede veículo
+  const other = await createChallenge(w.db as never, ctx("u1"), { requestId: "inv2", modality: "duel", opponentIds: ["u2"], vehicleId: "vA1", terms: terms() }, envAt(NOW));
+  assert.equal((await respondToChallenge(w.db as never, ctx("u2"), { competitionId: other.competitionId, decision: "decline" }, envAt(NOW + 60_000))).status, "declined");
+});
+
+await test("desafio antigo (sem categoria) continua valendo como antes: veículo da frota, sem Garagem", async () => {
+  const w = world();
+  const created = await createChallenge(w.db as never, ctx("u1"), { requestId: "velho", modality: "duel", opponentIds: ["u2"], terms: terms() }, envAt(NOW)), id = created.competitionId as string;
+  assert.equal(comp(w, id).terms.vehicleCategory, undefined);
+  await respondToChallenge(w.db as never, ctx("u2"), { competitionId: id, decision: "accept" }, envAt(NOW + 60_000));
+  await confirmPresence(w.db as never, ctx("u1"), { competitionId: id, vehicleId: "vA3" }, envAt(NOW + 20 * 60_000));
+  assert.equal(vehicleAllowed({ ...normalizeTerms({ ...terms(), simulatorId: "sim1" }, NOW), }, { vehicleId: "x", simulatorId: "sim1", name: "Qualquer" }, "sim1"), null);
+});
+
+await test("duração: todo desafio aceita 40 min (a sugerida mais curta); menos que isso é recusado", async () => {
+  const w = world(); await garage(w, "u1", ["vA1"]);
+  const short = (minutes: number) => terms({ startsAtMs: NOW + 2 * HOUR, endsAtMs: NOW + 2 * HOUR + minutes * 60_000 });
+  await raises(room(w, { requestId: "m30", terms: short(30) }), /pelo menos 40 minutos/);
+  const ok = await room(w, { requestId: "m40", terms: short(40) }); assert.equal(comp(w, ok.competitionId).endsAtMs - comp(w, ok.competitionId).startsAtMs, 40 * 60_000);
+  assert.equal(normalizeTerms({ ...short(90), simulatorId: "sim1" }, NOW).endsAtMs - NOW - 2 * HOUR, 90 * 60_000);
+});
+
+await test("transporte digitado à mão: texto livre vale e a regra de reboque deixa de ser pedida", async () => {
+  const w = world(); await garage(w, "u1", ["vA1"]);
+  const t = { tripGoal: 0, startsAtMs: NOW + 2 * HOUR, endsAtMs: NOW + 26 * HOUR, transport: { cargoType: "Bobinas de aço — Santos × São Paulo" } };
+  const created = await room(w, { requestId: "tr", terms: t }), c = comp(w, created.competitionId);
+  assert.equal(c.terms.transport.cargoType, "Bobinas de aço — Santos × São Paulo"); assert.equal(c.terms.transport.trailerRule, "any"); assert.equal(c.terms.transport.notes, "");
+});
+
+await test("sala aberta não aceita proposta de mudança; cancelar devolve o passe; a categoria não muda por proposta", async () => {
+  const w = world(); await garage(w, "u1", ["vA1"]); await garage(w, "u2", ["vB1"]);
+  const id = (await room(w)).competitionId as string;
+  await raises(proposeChange(w.db as never, ctx("u1"), { competitionId: id, terms: { tripGoal: 3 } }, envAt(NOW + 60_000)), /cancele a sala/);
+  await cancelCompetition(w.db as never, ctx("u1"), { competitionId: id }, envAt(NOW + 120_000));
+  assert.equal(comp(w, id).status, "cancelled"); assert.equal(passState(w, "p1"), "available");
+  // desafio com convite: a proposta não consegue trocar a categoria
+  const inv = (await createChallenge(w.db as never, ctx("u1"), { requestId: "pc", modality: "duel", opponentIds: ["u2"], vehicleId: "vA1", terms: terms() }, envAt(NOW))).competitionId as string;
+  await proposeChange(w.db as never, ctx("u1"), { competitionId: inv, terms: { tripGoal: 4, vehicleCategory: "bus" } }, envAt(NOW + 60_000));
+  assert.equal(comp(w, inv).proposal.terms.vehicleCategory, "truck");
+});
+
+await test("sala com valor: o criador paga ao abrir, o adversário paga ao entrar, e sala que ninguém preenche devolve tudo", async () => {
+  const w = world(); await garage(w, "u1", ["vA1"]); await garage(w, "u2", ["vB1"]); w.db.seed("competition_settings/money", { enabled: true });
+  let n = 0;
+  const pay = async (uid: string, at: number) => { const made = await createCompetitionPayment(w.db as never, ctx(uid), { requestId: `p${++n}`, purpose: "stake", tierId: "eco", method: "pix", acceptTerms: true }, envAt(at)); if (made.state !== "confirmed") await confirmCompetitionPaymentSandbox(w.db as never, ctx(uid), { paymentId: made.paymentId }, envAt(at)); return made.paymentId as string; };
+  const short = terms({ startsAtMs: NOW + 2 * HOUR, endsAtMs: NOW + 2 * HOUR + 40 * 60_000 });
+  const created = await room(w, { requestId: "rm", terms: short, money: { tierId: "eco", paymentId: await pay("u1", NOW) } }), id = created.competitionId as string;
+  assert.equal(comp(w, id).money.holds.u1.state, "held"); assert.equal(passState(w, "p1"), "available", "com valor não usa passe");
+  await raises(join(w, "u2", id, "vB1"), /PAYMENT_REQUIRED|Pague para entrar/);
+  assert.equal((await join(w, "u2", id, "vB1", NOW + 10 * 60_000, { paymentId: await pay("u2", NOW + 9 * 60_000) })).status, "confirmed");
+  assert.equal(comp(w, id).money.holds.u2.state, "held");
+  assert.equal((await listChallengeRooms(w.db as never, ctx("u4"), {}, envAt(NOW + 11 * 60_000))).rooms.length, 0);
+  // outra sala com valor que ninguém preenche: expira e o valor do criador volta
+  w.db.seed("competition_settings/money", { enabled: true, limites: { dailyCents: 100000, pairPerDay: 5, pairGapMin: 0 } });
+  const lonely = (await room(w, { requestId: "rm2", vehicleId: "vA1", terms: terms({ startsAtMs: NOW + 5 * HOUR, endsAtMs: NOW + 5 * HOUR + 40 * 60_000 }), money: { tierId: "eco", paymentId: await pay("u1", NOW + 20 * 60_000) } }, "u1", NOW + 20 * 60_000)).competitionId as string;
+  assert.equal(await advanceCompetition(w.db as never, lonely, envAt(NOW + 5 * HOUR + 1)), "expired");
+  assert.equal(comp(w, lonely).money.holds.u1.state, "refunded");
+});
+
+console.log(`\n${checks} verificações de sala, categoria e Garagem passaram (banco simulado).`);

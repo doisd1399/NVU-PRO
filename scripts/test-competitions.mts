@@ -81,7 +81,7 @@ await test("favoritos: até 3, só da frota da empresa, guardados como REFERÊNC
   await setFavorites(w.db as never, ctx("u1"), { kind: "driver", vehicleIds: ["vA1", "vA2", "vA1"] }, envAt(NOW));
   const stored = w.db.read("competition_profiles/driver_u1") as Record<string, any>;
   assert.deepEqual(stored.favorites.map((f: any) => f.vehicleId), ["vA1", "vA2"]);
-  for (const f of stored.favorites) assert.deepEqual(Object.keys(f).sort(), ["addedAtMs", "companyId", "ownerUid", "vehicleId"], "só referência: nada de nome/placa/foto copiados");
+  for (const f of stored.favorites) assert.deepEqual(Object.keys(f).sort(), ["addedAtMs", "category", "companyId", "ownerUid", "vehicleId"], "só referência (e a categoria escolhida): nada de nome/placa/foto copiados");
 });
 await test("favoritos da empresa: só o gestor, e o perfil compõe os dados ATUAIS do veículo (ausentes = indisponível)", async () => {
   const w = world();
@@ -90,7 +90,7 @@ await test("favoritos da empresa: só o gestor, e o perfil compõe os dados ATUA
   w.db.seed("veiculos/vA1", { companyId: "A", name: "Volvo FH Renomeado", plate: "NOVA-1", status: "available" });
   w.db.store.delete("veiculos/vA2");
   const profile = await getCompetitiveProfile(w.db as never, ctx("u2"), { kind: "company", id: "A" }, envAt(NOW));
-  assert.equal(profile.favorites[0].name, "Volvo FH Renomeado"); assert.equal(profile.favorites[0].plate, "NOVA-1"); assert.equal(profile.favorites[0].simulatorId, "sim1");
+  assert.equal(profile.favorites[0].name, "Volvo FH Renomeado"); assert.equal((profile.favorites[0] as Record<string, unknown>).plate, undefined, "a placa não é usada nem exposta"); assert.equal(profile.favorites[0].simulatorId, "sim1"); assert.equal((profile.favorites[0] as Record<string, unknown>).category, "truck");
   assert.deepEqual(profile.favorites[1], { vehicleId: "vA2", available: false });
   assert.equal(profile.description, "Descrição A");
 });

@@ -88,8 +88,8 @@ await test("desafio com valor: o criador paga e o valor fica RETIDO; não usa pa
   assert.equal(c.terms.endsAtMs - c.terms.startsAtMs, 40 * 60_000);
   const payment = read(w, `competition_payments/${c.money.holds.u1.paymentId}`); assert.equal(payment.competitionId, created.competitionId); assert.equal(payment.state, "confirmed");
   assert.deepEqual(ledgerOf(w, created.competitionId).map(l => [l.type, l.amountCents]), [["hold", 1500]]);
-  // sem valor, o mínimo continua sendo 1 hora e o passe continua sendo exigido
-  await raises(duel(w, { requestId: "curto", terms: SHORT() }), /pelo menos 1 hora/);
+  // todo desafio (com ou sem valor) aceita a duração sugerida de 40 min; menos que isso é recusado, e o passe continua sendo exigido sem valor
+  await raises(duel(w, { requestId: "curto", terms: SHORT(NOW + 2 * HOUR, 30) }), /pelo menos 40 minutos/);
   const pid = await pay(w, "u1", "eco");
   await raises(createChallenge(w.db as never, ctx("u1"), { requestId: "rev", modality: "duel", opponentIds: ["u2"], terms: terms({ mode: "revenue" }), money: { tierId: "eco", paymentId: pid } }, envAt(NOW)), /Mais viagens e Corrida/);
   await raises(createChallenge(w.db as never, ctx("mA"), { requestId: "emp", modality: "companies", companyId: "A", companies: [{ companyId: "B", representativeId: "u2" }], terms: terms(), money: { tierId: "eco", paymentId: pid } }, envAt(NOW)), /duelo e dupla/);

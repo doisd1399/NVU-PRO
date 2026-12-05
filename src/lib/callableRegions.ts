@@ -53,6 +53,8 @@ export const DUAL_REGION_CALLABLES: readonly string[] = [
   "getCompetitiveProfile",
   "setCompetitiveFavorites",
   "createCompetitionChallenge",
+  "joinCompetitionRoom",
+  "listCompetitionRooms",
   "respondCompetitionChallenge",
   "authorizeCompetitionRepresentation",
   "proposeCompetitionChange",

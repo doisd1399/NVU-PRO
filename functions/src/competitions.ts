@@ -9,7 +9,7 @@ import { CALLABLE_REGIONS, isWarmPing } from "./callableRegions";
 import { COMPETITIONS, COMPETITION_PROGRESS, PRE_START, eventTimeMs } from "./competitionPolicy";
 import { liveEnvWith, type Context, type Data, type DB, type Env, type Ports } from "./competitionShared";
 import {
-  advanceCompetition, authorizeRepresentation, cancelCompetition, confirmPresence, createChallenge, getCompetitiveProfile as readProfile, proposeChange, respondToChallenge, respondToProposal, setFavorites,
+  advanceCompetition, authorizeRepresentation, cancelCompetition, confirmPresence, createChallenge, getCompetitiveProfile as readProfile, joinChallengeRoom, listChallengeRooms, proposeChange, respondToChallenge, respondToProposal, setFavorites,
 } from "./competitionsCore";
 import { applyTripWrite, closeCompetition, contestResult, homologate, moveToReview, resolveContest, syncProgress } from "./competitionProgress";
 import { cancelOfficialEvent, joinEvent, leaveEvent, publishOfficialEvent, saveCompetitionSettings as saveSettings, saveOfficialEvent } from "./competitionEvents";
@@ -59,6 +59,8 @@ const thenAdvance = (handler: Handler): Handler => async (db, context, input, en
 export const getCompetitiveProfile = functions.region(...CALLABLE_REGIONS).https.onCall(call(readProfile));
 export const setCompetitiveFavorites = functions.region(...CALLABLE_REGIONS).https.onCall(call(setFavorites));
 export const createCompetitionChallenge = functions.region(...CALLABLE_REGIONS).https.onCall(call(createChallenge));
+export const joinCompetitionRoom = functions.region(...CALLABLE_REGIONS).https.onCall(call(thenAdvance(joinChallengeRoom)));
+export const listCompetitionRooms = functions.region(...CALLABLE_REGIONS).https.onCall(call(listChallengeRooms));
 export const respondCompetitionChallenge = functions.region(...CALLABLE_REGIONS).https.onCall(call(thenAdvance(respondToChallenge)));
 export const authorizeCompetitionRepresentation = functions.region(...CALLABLE_REGIONS).https.onCall(call(thenAdvance(authorizeRepresentation)));
 export const proposeCompetitionChange = functions.region(...CALLABLE_REGIONS).https.onCall(call(proposeChange));
