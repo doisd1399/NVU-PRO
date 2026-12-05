@@ -9,7 +9,7 @@ import "./Competitions.css";
 
 /**
  * Prêmios de competições na carteira: pendente (aguarda homologação), disponível, em pagamento e pago. Prêmio em dinheiro existe SÓ em evento
- * gratuito patrocinado aprovado. Uma solicitação por semana (segunda a domingo, Brasília), a partir de R$ 20,01, na chave Pix já cadastrada.
+ * gratuito patrocinado aprovado. Uma solicitação por semana (segunda a domingo, Brasília), a partir de R$ 20,00, na chave Pix já cadastrada.
  * Sem provedor de pagamento aprovado e configurado, tudo isto roda em ambiente de TESTES, claramente identificado.
  */
 export function CompetitionPrizesSection({ title = "Prêmios de competições" }: { title?: string } = {}) {

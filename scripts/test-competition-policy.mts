@@ -122,7 +122,7 @@ test("classificação: 1, 2, 2, 4; empate de líderes é empate; 0 x 0 é empate
 test("semana de pagamento: segunda a domingo em Brasília (UTC−3); servidor == cliente", () => {
   const cases: [string, string][] = [["2026-11-29T02:59:59Z", "2026-11-23"], ["2026-11-29T03:00:00Z", "2026-11-23"], ["2026-11-30T02:59:59Z", "2026-11-23"], ["2026-11-30T03:00:00Z", "2026-11-30"], ["2026-12-06T23:59:59Z", "2026-11-30"], ["2026-12-07T03:00:00Z", "2026-12-07"]];
   for (const [iso, expected] of cases) { assert.equal(serverWeek(Date.parse(iso)), expected, iso); assert.equal(clientWeek(Date.parse(iso)), expected, iso); }
-  assert.equal(LIMITS.minPayoutCents, 2001);
+  assert.equal(LIMITS.minPayoutCents, 2000);
 });
 test("configurações: sem preço e sem contato por padrão (nada inventado); contato validado; produção real só com provedor", () => {
   const empty = serverSettings({}); assert.deepEqual([empty.passPriceCents, empty.sponsorContact, empty.financeMode, empty.providerConfigured], [null, null, "test", false]);

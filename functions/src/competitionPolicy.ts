@@ -43,7 +43,7 @@ export const FINISHED: readonly Status[] = ["completed", "cancelled", "declined"
 export const LIMITS = {
   maxTripGoal: 500, minLeadMs: 10 * 60_000, minDurationMs: 60 * 60_000, maxDurationMs: 30 * 86_400_000,
   inviteTtlMs: 72 * 3_600_000, presenceGraceMs: 15 * 60_000, contestWindowMs: 24 * 3_600_000, maxFavorites: 3,
-  maxVehicleModels: 10, maxPassesPerOrder: 10, minPayoutCents: 2001, recentResults: 10,
+  maxVehicleModels: 10, maxPassesPerOrder: 10, minPayoutCents: 2000, recentResults: 10,
 } as const;
 
 /** Convites: no máximo 5 motoristas a cada 30 minutos por pessoa (janela deslizante). Recusa, expiração ou cancelamento não devolvem a cota. */
@@ -104,7 +104,8 @@ export function storedTerms(raw: Terms | undefined | null): Terms {
     trailerRule: transport.trailerRule === "required" || transport.trailerRule === "none" ? transport.trailerRule : "any" },
     vehicles: { mode: vehicles.mode === "models" ? "models" : "any", models: Array.isArray(vehicles.models) ? vehicles.models.filter((x: unknown) => typeof x === "string") : [] } } as Terms;
 }
-export function normalizeTerms(input: unknown, nowMs: number, base?: Terms): Terms {
+/** `opts.minDurationMs`: desafio com valor aceita períodos mais curtos (a partir da menor duração sugerida, 40 min); sem valor continua 1 hora. */
+export function normalizeTerms(input: unknown, nowMs: number, base?: Terms, opts: { minDurationMs?: number } = {}): Terms {
   if (base) base = storedTerms(base);
   const raw = input && typeof input === "object" && !Array.isArray(input) ? input as Record<string, any> : {};
   const pick = <T,>(value: T | undefined, fallback: T | undefined): T | undefined => value !== undefined ? value : fallback;
@@ -138,7 +139,8 @@ export function normalizeTerms(input: unknown, nowMs: number, base?: Terms): Ter
   const startsAtMs = num(pick(raw.startsAtMs, base?.startsAtMs)), endsAtMs = num(pick(raw.endsAtMs, base?.endsAtMs));
   if (!Number.isFinite(startsAtMs) || !Number.isFinite(endsAtMs)) fail("invalid-argument", "Informe o início e o fim da competição.");
   if (startsAtMs < nowMs + LIMITS.minLeadMs) fail("invalid-argument", "O início precisa ser pelo menos 10 minutos depois de agora.");
-  if (endsAtMs - startsAtMs < LIMITS.minDurationMs) fail("invalid-argument", "O período precisa ter pelo menos 1 hora.");
+  const minDurationMs = opts.minDurationMs && opts.minDurationMs > 0 ? Math.min(opts.minDurationMs, LIMITS.minDurationMs) : LIMITS.minDurationMs;
+  if (endsAtMs - startsAtMs < minDurationMs) fail("invalid-argument", minDurationMs === LIMITS.minDurationMs ? "O período precisa ter pelo menos 1 hora." : `O período precisa ter pelo menos ${Math.round(minDurationMs / 60_000)} minutos.`);
   if (endsAtMs - startsAtMs > LIMITS.maxDurationMs) fail("invalid-argument", "O período pode ter no máximo 30 dias.");
   const t = raw.transport && typeof raw.transport === "object" ? raw.transport as Record<string, any> : {};
   const rule = text(pick(t.trailerRule, base?.transport.trailerRule), 12) as TrailerRule;
@@ -521,8 +523,8 @@ export function weekKeyBRT(ms: number): string {
   return monday.toISOString().slice(0, 10);
 }
 export const payoutId = (uid: string, weekKey: string): string => `${uid}__${weekKey}`;
-/** Valor mínimo solicitado: a partir de R$ 20,01. Uma solicitação por beneficiário por semana (o id do documento garante). */
-export function assertPayoutAmount(availableCents: number): void {
-  if (availableCents < LIMITS.minPayoutCents) fail("failed-precondition", "O saldo disponível precisa ser de pelo menos R$ 20,01 para solicitar o pagamento.");
+/** Valor mínimo solicitado: a partir de R$ 20,00 (parâmetro `saque.minCents`). Uma solicitação por beneficiário por semana (o id do documento garante). */
+export function assertPayoutAmount(availableCents: number, minCents: number = LIMITS.minPayoutCents): void {
+  if (availableCents < minCents) fail("failed-precondition", `O saldo disponível precisa ser de pelo menos R$ ${(minCents / 100).toFixed(2).replace(".", ",")} para solicitar o pagamento.`);
 }
 export const isOfficialCapacity = (n: number): boolean => n === 5 || n === 10;

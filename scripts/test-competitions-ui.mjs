@@ -150,7 +150,7 @@ try {
     await p.getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(200);
     await p.getByRole("button", { name: "Abrir histórico" }).click(); await p.waitForTimeout(250);
     t = await text(p); has(t, ["Suas competições", "Ambiente de testes", "Pendente (aguarda homologação)", "Disponível", "Em pagamento", "Pago", "Todas", "Eventos", "Desafios", "Ana × Bia", "Vitória", "Mais filtros"], "histórico");
-    assert.match(t, /a partir de R\$\s?20,01/); assert.match(t, /segunda a domingo/); assert.equal(await p.getByRole("button", { name: /Solicitar pagamento da semana/ }).isEnabled(), true, "saldo disponível R$ 30,00 ≥ mínimo");
+    assert.match(t, /a partir de R\$\s?20,00/); assert.match(t, /segunda a domingo/); assert.equal(await p.getByRole("button", { name: /Solicitar pagamento da semana/ }).isEnabled(), true, "saldo disponível R$ 30,00 ≥ mínimo");
     await p.getByRole("button", { name: "Mais filtros" }).click(); has(await text(p), ["Modalidade", "Simulador", "Período", "Resultado"], "filtros");
     await p.getByRole("button", { name: /Solicitar pagamento/ }).click(); await p.waitForTimeout(150); assert.deepEqual((await calls(p)).map(x => x.name), ["requestPayout"]);
     await p.getByRole("radio", { name: "Eventos" }).click(); assert.doesNotMatch(await text(p), /Ana × Bia/, "filtro Eventos esconde desafios");

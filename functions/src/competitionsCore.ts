@@ -13,6 +13,8 @@ import {
   type Context, type Data, type DB, type Env, type Loaded, type Tx,
 } from "./competitionShared";
 import { readCompanyAccess } from "./companyAccess";
+import { pairCheck, pairKey } from "./competitionMoney";
+import { assertPaymentUsable, challengeMoneyDoc, moneyOf, pairRef, planChallengeMoney, readPaymentForHold, refundHolds, writeHold, type Hold, type MoneyDoc } from "./competitionMoneyOps";
 import { fail, id, text } from "./operationalCommandPolicy";
 
 const obj = (value: unknown): Data => value && typeof value === "object" && !Array.isArray(value) ? value as Data : {};
@@ -94,11 +96,14 @@ export async function createChallenge(db: DB, context: Context, input: unknown, 
   if (!["duel", "pairs", "companies"].includes(modality)) fail("invalid-argument", "Escolha a modalidade do desafio.");
   const requestId = id(raw.requestId, "Pedido");
   const competitionId = `ch_${digest([uid, requestId]).slice(0, 40)}`;
+  // Desafio com valor: nível e pagamento do criador (o valor retido sai deste pagamento). Sem `money` o desafio é como sempre foi (usa um passe).
+  const moneyIn = raw.money && typeof raw.money === "object" && !Array.isArray(raw.money) ? obj(raw.money) : null;
+  const plan = moneyIn ? await planChallengeMoney(db, uid, moneyIn, modality) : null;
   const outcome = await db.runTransaction(async tx => {
     const ref = competitionRef(db, competitionId);
     const existing = await tx.get(ref);
     // Fingerprint do que o criador pediu: o mesmo pedido com outros dados é recusado, o mesmo pedido repetido devolve o mesmo desafio.
-    const fingerprint = digest([uid, modality, raw.opponentIds, raw.partnerId, raw.companies, raw.companyId, raw.representativeId, raw.terms]);
+    const fingerprint = digest([uid, modality, raw.opponentIds, raw.partnerId, raw.companies, raw.companyId, raw.representativeId, raw.terms, ...(plan ? [plan.tierId, plan.paymentId] : [])]);
     if (existing.exists) { if (existing.get("createdBy") !== uid || existing.get("fingerprint") !== fingerprint) fail("failed-precondition", "Este pedido já foi utilizado com outros dados."); return { competitionId, replayed: true, notify: null }; }
 
     const slots: Slot[] = [];
@@ -124,18 +129,29 @@ export async function createChallenge(db: DB, context: Context, input: unknown, 
     }
     assertModalitySize(modality, slots.length);
     const creatorSlot = slots.find(s => s.loaded.uid === uid) || slots[0];
-    const terms = normalizeTerms({ ...obj(raw.terms), simulatorId: creatorSlot.loaded.simulatorId }, env.now);
+    const terms = normalizeTerms({ ...obj(raw.terms), simulatorId: creatorSlot.loaded.simulatorId }, env.now, undefined, plan ? { minDurationMs: plan.minDurationMs } : {});
+    if (plan && terms.mode === "revenue") fail("failed-precondition", "O dinheiro vale em Mais viagens e Corrida. Em Faturamento o desafio segue sem valor.");
     for (const slot of slots) if (slot.loaded.simulatorId !== terms.simulatorId) fail("failed-precondition", `${slot.loaded.name} compete em outro simulador (${slot.loaded.companyName}).`);
 
     // Passe do criador: o indicado ou o primeiro disponível. Reservar já grava o vínculo; o consumo só acontece no início.
+    // Desafio com valor NÃO usa passe: a taxa já vem do valor retido.
     const wantedPass = text(raw.passId), quotaRef = db.collection(COMPETITION_INVITE_QUOTA).doc(uid);
-    const [passSnap, open, quotaSnap] = await Promise.all([
-      wantedPass ? tx.get(passRef(db, wantedPass)) : tx.get(db.collection(COMPETITION_PASSES).where("ownerId", "==", uid).where("state", "==", "available").limit(1)),
+    const opposing: [string, string][] = [];
+    if (plan) for (let i = 0; i < slots.length; i++) for (let j = i + 1; j < slots.length; j++) if (modality !== "pairs" || slots[i].team !== slots[j].team) opposing.push([slots[i].loaded.uid, slots[j].loaded.uid]);
+    const [passSnap, open, quotaSnap, paySnap, pairSnaps] = await Promise.all([
+      plan ? Promise.resolve(null) : wantedPass ? tx.get(passRef(db, wantedPass)) : tx.get(db.collection(COMPETITION_PASSES).where("ownerId", "==", uid).where("state", "==", "available").limit(1)),
       tx.get(db.collection(COMPETITIONS).where("createdBy", "==", uid).where("status", "in", ["invited", "confirmed"]).limit(6)),
       tx.get(quotaRef),
+      plan ? readPaymentForHold(tx, db, plan.paymentId) : Promise.resolve(null),
+      Promise.all(opposing.map(([a, b]) => tx.get(pairRef(db, pairKey(a, b))))),
     ]);
-    const found = "docs" in passSnap ? passSnap.docs[0] : passSnap.exists ? passSnap : undefined;
-    const passDoc = found && found.exists && text(found.get("ownerId")) === uid ? found : fail("failed-precondition", "PASS_REQUIRED: Você precisa de um passe de organização disponível para criar o desafio.");
+    const found = !passSnap ? undefined : "docs" in passSnap ? passSnap.docs[0] : passSnap.exists ? passSnap : undefined;
+    const passDoc = plan ? null : found && found.exists && text(found.get("ownerId")) === uid ? found : fail("failed-precondition", "PASS_REQUIRED: Você precisa de um passe de organização disponível para criar o desafio.");
+    if (plan) assertPaymentUsable(paySnap!, { uid, purpose: "stake", amountCents: plan.stakeCents, environment: plan.environment });
+    const pairWrites = plan ? opposing.map(([a, b], index) => {
+      const check = pairCheck(pairSnaps[index].get("entries"), env.now, competitionId, plan.limits);
+      return check.ok ? { ref: pairRef(db, pairKey(a, b)), entries: check.entries } : fail("resource-exhausted", check.message);
+    }) : [];
     if (open.size >= 5) fail("resource-exhausted", "Você já tem 5 desafios aguardando resposta ou início.");
     // Convites: no máximo 5 motoristas a cada 30 minutos. O pedido repetido (replay) já saiu acima e não gasta a cota.
     const quota = inviteQuota(quotaSnap.get("entries"), env.now, slots.filter(s => s.loaded.uid !== uid).length);
@@ -152,11 +168,14 @@ export async function createChallenge(db: DB, context: Context, input: unknown, 
       schemaVersion: 1, kind: "challenge", modality, status: "invited", title, createdBy: uid, createdAtMs: env.now, updatedAtMs: env.now, fingerprint,
       version: 1, terms, startsAtMs: terms.startsAtMs, endsAtMs: terms.endsAtMs, simulatorId: terms.simulatorId,
       members, participantIds, invitedIds: [], companyIds: [...new Set(slots.map(s => s.loaded.companyId))], companyAuth,
-      acceptedVersions: [], proposal: null, passes: { [uid]: passDoc.id }, event: null, startedAtMs: 0, endedAtMs: 0, closedReason: "", result: null,
+      acceptedVersions: [], proposal: null, passes: passDoc ? { [uid]: passDoc.id } : {}, event: null, startedAtMs: 0, endedAtMs: 0, closedReason: "", result: null,
     };
+    // O valor do criador fica RETIDO no ato do convite; o do convidado, quando ele aceitar.
+    if (plan) doc.money = challengeMoneyDoc(plan, { [uid]: writeHold(tx, db, env, paySnap!, competitionId, uid, plan.environment) });
     tx.create(ref, doc);
     tx.set(quotaRef, { entries: quotaEntries, updatedAtMs: env.now });
-    writePassMove(tx, passDoc.ref, passDoc.data() || {}, "reserve", competitionId, env);
+    for (const w of pairWrites) tx.set(w.ref, { entries: w.entries, updatedAtMs: env.now });
+    if (passDoc) writePassMove(tx, passDoc.ref, passDoc.data() || {}, "reserve", competitionId, env);
     return { competitionId, replayed: false, notify: { slots, creatorName: creatorSlot.loaded.name, uid, title, modality } };
   });
   if (outcome.notify) await notifyInvites(db, env, competitionId, outcome.notify);
@@ -181,7 +200,7 @@ async function readPasses(tx: Tx, db: DB, c: Data): Promise<PassSnaps> {
 }
 
 /** Aplica a transição natural do estado (aceites, presença, horário, expiração) e mexe nos passes: consome ao começar, libera ao encerrar sem começar. */
-export function settle(tx: Tx, env: Env, ref: FirebaseFirestore.DocumentReference, c: Data, passes: PassSnaps, extra: Data = {}): { status: Status; changed: boolean; reason: string } {
+export function settle(tx: Tx, env: Env, ref: FirebaseFirestore.DocumentReference, c: Data, passes: PassSnaps, extra: Data = {}, db?: DB): { status: Status; changed: boolean; reason: string } {
   const next = preStartTransition(likeOf({ ...c, ...extra }), env.now, Number(c.createdAtMs) || env.now, { ignoreInviteTtl: c.kind === "event" });
   const patch: Data = { ...extra, updatedAtMs: env.now };
   if (next.status === "live") {
@@ -190,6 +209,9 @@ export function settle(tx: Tx, env: Env, ref: FirebaseFirestore.DocumentReferenc
   } else if (["cancelled", "declined", "expired"].includes(next.status)) {
     for (const p of passes) if (p.snap.exists && (p.snap.get("state") === "reserved")) writePassMove(tx, p.snap.ref, p.snap.data() || {}, "release", ref.id, env);
     patch.status = next.status; patch.closedReason = next.reason; patch.endedAtMs = env.now;
+    // Competição com valor que não aconteceu (recusa, prazo, presença): TODAS as retenções voltam para a carteira, sem taxa.
+    const money = (extra.money ?? c.money) as MoneyDoc | undefined;
+    if (money && db) patch.money = refundHolds(tx, db, env, ref.id, money);
   } else patch.status = next.status;
   tx.update(ref, patch);
   return { status: patch.status as Status, changed: patch.status !== c.status, reason: next.reason };
@@ -240,8 +262,17 @@ export async function respondToChallenge(db: DB, context: Context, input: unknow
     const passes = await readPasses(tx, db, c);
     const next = decision === "accept" ? "accepted" : "declined";
     if (me!.response === next && (decision === "decline" || me!.acceptedVersion === c.version)) return { c, status: c.status as Status, changed: false, reason: "", replayed: true };
+    // Desafio com valor: aceitar É pagar. O valor do convidado é retido agora (pagamento confirmado, do valor do nível); recusar não pede nada.
+    const money = moneyOf(c);
+    let paySnap: FirebaseFirestore.DocumentSnapshot | null = null;
+    if (money && decision === "accept" && money.holds[uid]?.state !== "held") {
+      if (!text(raw.paymentId)) fail("failed-precondition", "PAYMENT_REQUIRED: Este desafio tem valor. Pague para aceitar.");
+      paySnap = await readPaymentForHold(tx, db, text(raw.paymentId));
+      assertPaymentUsable(paySnap, { uid, purpose: "stake", amountCents: Number(money.stakeCents), environment: money.environment });
+    }
     const members = { ...c.members, [uid]: { ...me, response: next, acceptedVersion: decision === "accept" ? c.version : me!.acceptedVersion } };
-    const moved = settle(tx, env, ref, c, passes, { members });
+    const holds: Record<string, Hold> | null = money && paySnap ? { ...money.holds, [uid]: writeHold(tx, db, env, paySnap, competitionId, uid, money.environment) } : null;
+    const moved = settle(tx, env, ref, c, passes, { members, ...(money && holds ? { money: { ...money, holds } } : {}) }, db);
     return { ...moved, c: { ...c, members }, replayed: false };
   });
   if (!result.replayed) {
@@ -269,7 +300,7 @@ export async function authorizeRepresentation(db: DB, context: Context, input: u
     const companyAuth = { ...c.companyAuth, [companyId]: { status: wanted, byUid: uid, atMs: env.now, version: c.version } };
     // Recusar a representação encerra o confronto (o passe volta ao criador).
     const members = decision === "deny" ? Object.fromEntries(Object.entries(c.members).map(([k, m]) => [k, (m as Member).companyId === companyId ? { ...(m as Member), response: "declined" } : m])) : c.members;
-    const moved = settle(tx, env, ref, c, passes, { companyAuth, members });
+    const moved = settle(tx, env, ref, c, passes, { companyAuth, members }, db);
     return { ...moved, c: { ...c, companyAuth, members }, replayed: false };
   });
   if (!result.replayed && result.changed) await announce(db, env, competitionId, result.c, result.status, result.reason);
@@ -292,8 +323,10 @@ export async function proposeChange(db: DB, context: Context, input: unknown, en
     if (!(c.members || {})[uid]) fail("permission-denied", "Você não participa desta competição.");
     const expiredPrevious = expiredProposalPatch(c, env);
     if (c.proposal && !expiredPrevious) fail("failed-precondition", "Já existe uma proposta aguardando resposta.");
-    const base = c.terms as Terms;
-    const terms = normalizeTerms({ ...obj(raw.terms), simulatorId: base.simulatorId }, env.now, base);
+    const base = c.terms as Terms, money = moneyOf(c);
+    if (money && replaceInput.length) fail("failed-precondition", "Em desafio com valor não dá para trocar participantes: cancele (o valor volta para a carteira) e crie outro.");
+    const terms = normalizeTerms({ ...obj(raw.terms), simulatorId: base.simulatorId }, env.now, base, money?.minDurationMs ? { minDurationMs: money.minDurationMs } : {});
+    if (money && terms.mode === "revenue") fail("failed-precondition", "O dinheiro vale em Mais viagens e Corrida. Em Faturamento o desafio segue sem valor.");
     const replace: { from: string; to: string; member: Member }[] = [];
     for (const item of replaceInput) {
       const from = id(obj(item).from, "Participante atual"), to = id(obj(item).to, "Novo participante");
@@ -334,7 +367,7 @@ export async function respondToProposal(db: DB, context: Context, input: unknown
     const expiry = expiredProposalPatch(c, env);
     if (expiry) {
       // Vencida: sai sem mudar a versão; o estado segue a regra normal (aceites, prazo dos convites, presença, passes) na MESMA transação.
-      const moved = settle(tx, env, ref, c, await readPasses(tx, db, c), expiry);
+      const moved = settle(tx, env, ref, c, await readPasses(tx, db, c), expiry, db);
       return { ...moved, c, applied: false, declined: false, replayed: false, expired: true, reauth: [] as string[] };
     }
     const replaced = new Set((proposal.replace as Data[]).map(r => text(r.from))), incoming = (proposal.replace as Data[]).map(r => text(r.to));
@@ -358,7 +391,7 @@ export async function respondToProposal(db: DB, context: Context, input: unknown
     const reauth = c.modality === "companies" ? newCompanyIds.filter(companyId => !companyAuth[companyId]) : [];
     const acceptedVersions = [...(c.acceptedVersions || []), { version, atMs: env.now, fingerprint: proposal.fingerprint, terms, acceptedBy: required }];
     const passes = await readPasses(tx, db, c);
-    const moved = settle(tx, env, ref, c, passes, { version, terms, startsAtMs: terms.startsAtMs, endsAtMs: terms.endsAtMs, members, companyAuth, participantIds, invitedIds: [], proposal: null, acceptedVersions, companyIds: newCompanyIds, lastProposal: { id: proposal.id, status: "applied", by: uid, atMs: env.now } });
+    const moved = settle(tx, env, ref, c, passes, { version, terms, startsAtMs: terms.startsAtMs, endsAtMs: terms.endsAtMs, members, companyAuth, participantIds, invitedIds: [], proposal: null, acceptedVersions, companyIds: newCompanyIds, lastProposal: { id: proposal.id, status: "applied", by: uid, atMs: env.now } }, db);
     return { ...moved, c: { ...c, members, version }, applied: true, declined: false, replayed: false, expired: false, reauth };
   });
   if (result.expired) {
@@ -394,7 +427,7 @@ export async function confirmPresence(db: DB, context: Context, input: unknown, 
     if (me!.presenceVersion === c.version && me!.vehicle?.vehicleId === vehicleId) return { c, status: c.status as Status, changed: false, reason: "", replayed: true };
     const passes = await readPasses(tx, db, c);
     const members = { ...c.members, [uid]: { ...me, presenceVersion: c.version, presenceAtMs: env.now, vehicle: { vehicleId, companyId: me!.companyId, name: text(vehicleSnap.get("name")) || "Veículo", plate: text(vehicleSnap.get("plate")), simulatorId, registeredAtMs: env.now } } };
-    const moved = settle(tx, env, ref, c, passes, { members });
+    const moved = settle(tx, env, ref, c, passes, { members }, db);
     return { ...moved, c: { ...c, members }, replayed: false };
   });
   if (!result.replayed && result.changed) await announce(db, env, competitionId, result.c, result.status, result.reason);
@@ -413,7 +446,8 @@ export async function cancelCompetition(db: DB, context: Context, input: unknown
     if (![...PRE_START, "draft"].includes(c.status)) fail("failed-precondition", "Depois que a competição começa ela não pode ser cancelada.");
     const passes = await readPasses(tx, db, c);
     for (const p of passes) if (p.snap.exists && p.snap.get("state") === "reserved") writePassMove(tx, p.snap.ref, p.snap.data() || {}, "release", competitionId, env);
-    tx.update(ref, { status: "cancelled", closedReason: "cancelled_by_creator", endedAtMs: env.now, updatedAtMs: env.now, proposal: null, invitedIds: [] });
+    const money = moneyOf(c);
+    tx.update(ref, { status: "cancelled", closedReason: "cancelled_by_creator", endedAtMs: env.now, updatedAtMs: env.now, proposal: null, invitedIds: [], ...(money ? { money: refundHolds(tx, db, env, competitionId, money) } : {}) });
     return { c, replayed: false };
   });
   if (!result.replayed) await announce(db, env, competitionId, result.c, "cancelled", "cancelled");
@@ -431,7 +465,7 @@ export async function advanceCompetition(db: DB, competitionId: string, env: Env
     const expiry = expiredProposalPatch(c, env);
     if (c.proposal && !expiry) return null;
     const passes = await readPasses(tx, db, c);
-    const moved = settle(tx, env, ref, c, passes, expiry || {});
+    const moved = settle(tx, env, ref, c, passes, expiry || {}, db);
     return moved.changed || expiry ? { ...moved, c, expired: Boolean(expiry) } : null;
   });
   if (result?.expired) await announceExpiredProposal(db, env, competitionId, result.c);

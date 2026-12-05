@@ -616,13 +616,13 @@ await test("reembolso: passe disponível é elegível; reservado precisa liberar
 
 // ───────────────────────── 9. Carteira: solicitação semanal ─────────────────────────
 const entry = (w: ReturnType<typeof world>, id: string, uid: string, cents: number, state: string) => w.db.seed(`competition_wallet_entries/${id}`, { userId: uid, competitionId: "c", amountCents: cents, state, payoutId: null });
-await test("pagamento: uma solicitação por semana (seg–dom, Brasília), mínimo R$ 20,01, Pix obrigatório, em ambiente de TESTES", async () => {
-  const w = world(); entry(w, "e1", "u1", 1500, "available"); entry(w, "e2", "u1", 500, "available"); entry(w, "e3", "u1", 9999, "pending");
-  await raises(requestPayout(w.db as never, ctx("u1"), {}, envAt(NOW)), /R\$ 20,01/);
+await test("pagamento: uma solicitação por semana (seg–dom, Brasília), mínimo R$ 20,00 (inclusive), Pix obrigatório, em ambiente de TESTES", async () => {
+  const w = world(); entry(w, "e1", "u1", 1500, "available"); entry(w, "e2", "u1", 499, "available"); entry(w, "e3", "u1", 9999, "pending");
+  await raises(requestPayout(w.db as never, ctx("u1"), {}, envAt(NOW)), /R\$ 20,00/);
   entry(w, "e4", "u1", 1, "available");
   await raises(requestPayout(w.db as never, ctx("u1"), {}, envAt(NOW)), /PIX_REQUIRED/);
   w.db.seed("rewardPayees/u1", { userId: "u1", pixType: "email", pixKey: "ana@exemplo.com" });
-  const first = await requestPayout(w.db as never, ctx("u1"), {}, envAt(NOW)); assert.equal(first.amountCents, 2001); assert.equal(first.environment, "test"); assert.equal(first.weekKey, "2026-11-30");
+  const first = await requestPayout(w.db as never, ctx("u1"), {}, envAt(NOW)); assert.equal(first.amountCents, 2000, "exatamente R$ 20,00 já pode sacar"); assert.equal(first.environment, "test"); assert.equal(first.weekKey, "2026-11-30");
   assert.deepEqual(["e1", "e2", "e4"].map(id => (w.db.read(`competition_wallet_entries/${id}`) as any).state), ["in_payment", "in_payment", "in_payment"]); assert.equal((w.db.read("competition_wallet_entries/e3") as any).state, "pending", "pendente não entra no pagamento");
   const payout = w.db.read(`competition_payouts/${first.payoutId}`) as any; assert.equal(payout.pixMasked.includes("ana@exemplo.com"), false, "o Pix é mascarado no documento");
   entry(w, "e5", "u1", 5000, "available");

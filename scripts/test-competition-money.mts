@@ -19,7 +19,7 @@ test("padrões: níveis 10/15/20, taxa 15% nos desafios e 25% nos eventos, saque
   assert.deepEqual(s.desafio.tiers.map(t => [t.id, t.label, t.stakeCents]), [["eco", "Econômico", 1000], ["mid", "Mediano", 1500], ["pro", "Lucrativo", 2000]]);
   assert.equal(s.desafio.feeBps, 1500); assert.deepEqual(s.desafio.durationsMin, [40, 60, 90]);
   assert.deepEqual(s.evento.entryCents, [1000, 1500, 2000]); assert.equal(s.evento.feeBps, 2500); assert.equal(s.evento.minParticipants, 5); assert.equal(s.evento.capacity, 20);
-  assert.equal(s.saque.minCents, 2000); assert.equal(s.saque.perWeek, 1);
+  assert.equal(s.saque.minCents, 2000); assert.equal(s.limites.pairPerDay, 3); assert.equal(s.limites.pairGapMin, 10);
   assert.deepEqual(s, DEFAULT_MONEY_SETTINGS, "sem nada informado, o resultado é o padrão");
 });
 

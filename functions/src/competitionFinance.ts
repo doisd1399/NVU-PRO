@@ -23,6 +23,7 @@ import { hasSeniorClaim } from "./authorization";
 import { notify, requireOrganization, uidOf, type Context, type Data, type DB, type Env } from "./competitionShared";
 import { fail, id, text } from "./operationalCommandPolicy";
 import { REWARD_PAYEES, maskPixKey } from "./rewardPolicy";
+import { readMoneySettings, recordAudit, seniorUids } from "./competitionMoneyOps";
 
 const obj = (value: unknown): Data => value && typeof value === "object" && !Array.isArray(value) ? value as Data : {};
 
@@ -175,41 +176,59 @@ export async function requestPassRefund(db: DB, context: Context, input: unknown
 export const walletSummary = (entries: WalletEntry[]) => walletTotals(entries);
 
 /**
- * Solicitação de pagamento: UMA por beneficiário por semana (segunda a domingo, horário de Brasília), com o saldo DISPONÍVEL a partir de
- * R$ 20,01 e chave Pix cadastrada. O documento tem id fixo por semana, então repetir a chamada devolve a mesma solicitação.
+ * Solicitação de pagamento: UMA por beneficiário por semana (segunda a domingo, horário de Brasília), com o saldo DISPONÍVEL a partir do
+ * mínimo do saque (R$ 20,00) e chave Pix cadastrada. O documento tem id fixo por semana, então repetir a chamada devolve a mesma solicitação.
+ * Todos os gestores Sênior são avisados (a fila do Financeiro da Arena também mostra).
  */
 export async function requestPayout(db: DB, context: Context, _input: unknown, env: Env) {
-  const uid = uidOf(context), settings = await readSettings(db), environment = financeEnvironment(settings);
+  const uid = uidOf(context), [settings, money, user] = await Promise.all([readSettings(db), readMoneySettings(db), db.collection("users").doc(uid).get()]), environment = financeEnvironment(settings);
   const week = weekKeyBRT(env.now), pid = payoutId(uid, week);
-  return db.runTransaction(async tx => {
+  const out = await db.runTransaction(async tx => {
     const ref = db.collection(COMPETITION_PAYOUTS).doc(pid);
     const [existing, available, payee] = await Promise.all([tx.get(ref), tx.get(db.collection(COMPETITION_WALLET).where("userId", "==", uid).where("state", "==", "available").limit(200)), tx.get(db.collection(REWARD_PAYEES).doc(uid))]);
     if (existing.exists && existing.get("state") !== "failed") return { success: true, replayed: true, payoutId: pid, amountCents: Number(existing.get("amountCents")), weekKey: week, environment: existing.get("environment") };
     const total = available.docs.reduce((sum, row) => sum + Number(row.get("amountCents") || 0), 0);
-    assertPayoutAmount(total);
+    assertPayoutAmount(total, money.saque.minCents);
     const pixType = text(payee.get("pixType")), pixKey = text(payee.get("pixKey"));
     if (!payee.exists || !pixKey) fail("failed-precondition", "PIX_REQUIRED: Cadastre sua chave Pix para solicitar o pagamento.");
-    tx.set(ref, { userId: uid, weekKey: week, amountCents: total, entryIds: available.docs.map(row => row.id), state: "requested", environment, pixType, pixMasked: maskPixKey(pixType, pixKey), requestedAtMs: env.now, updatedAtMs: env.now }, { merge: false });
+    tx.set(ref, { userId: uid, userName: text(user.get("name") || user.get("displayName")).slice(0, 80), weekKey: week, amountCents: total, entryIds: available.docs.map(row => row.id), state: "requested", environment, pixType, pixMasked: maskPixKey(pixType, pixKey), requestedAtMs: env.now, updatedAtMs: env.now }, { merge: false });
     available.docs.forEach(row => tx.update(row.ref, { state: "in_payment", payoutId: pid, updatedAtMs: env.now }));
     return { success: true, replayed: false, payoutId: pid, amountCents: total, weekKey: week, environment };
   });
+  if (!out.replayed) await notify(db, env, await seniorUids(db), { type: "COMPETITION_PAYOUT_REQUESTED", competitionId: "", refKey: pid, target: "corporate", title: "Saque solicitado",
+    message: `${text(user.get("name") || user.get("displayName")) || "Um motorista"} pediu o saque de R$ ${(out.amountCents / 100).toFixed(2).replace(".", ",")}. Veja em Financeiro da Arena.` });
+  return out;
 }
 
-/** Resultado do pagamento. Em testes, a organização simula; no provedor real, só o retorno assinado do provedor chega aqui. */
+/**
+ * Resultado do pagamento. Em testes, a organização simula. No Pix real (manual, enquanto não há API do provedor) a organização informa o
+ * código da transação enviada (`reference`, obrigatório para marcar como pago); a ação fica no registro de auditoria e o beneficiário é avisado.
+ */
 export async function settlePayout(db: DB, context: Context, input: unknown, env: Env) {
   const uid = requireOrganization(context), raw = obj(input), pid = id(raw.payoutId, "Solicitação"), decision = text(raw.decision);
   if (!["paid", "failed"].includes(decision)) fail("invalid-argument", "Resultado inválido (pago ou falhou).");
-  return db.runTransaction(async tx => {
+  const reference = text(raw.reference).replace(/\s+/g, " ").trim().slice(0, 80), reason = text(raw.reason).replace(/\s+/g, " ").trim().slice(0, 200);
+  const out = await db.runTransaction(async tx => {
     const ref = db.collection(COMPETITION_PAYOUTS).doc(pid), snap = await tx.get(ref);
     if (!snap.exists) fail("not-found", "A solicitação não foi encontrada.");
     const payout = snap.data() || {};
-    if (payout.environment !== "test") fail("failed-precondition", "Pagamento real só é confirmado pelo provedor.");
+    if (payout.environment === "live") {
+      if (decision === "paid" && reference.length < 6) fail("invalid-argument", "Informe o código da transação Pix enviada (pelo menos 6 caracteres) para marcar como pago.");
+      if (decision === "failed" && reason.length < 3) fail("invalid-argument", "Informe o motivo da falha.");
+    }
     const target = decision === "paid" ? "paid" : "failed";
-    if (payout.state === target) return { success: true, replayed: true };
+    if (payout.state === target) return { replayed: true, payout };
     if (payout.state !== "requested") fail("failed-precondition", "Esta solicitação já foi encerrada.");
     const entries = await Promise.all((payout.entryIds as string[]).map(entryId => tx.get(db.collection(COMPETITION_WALLET).doc(entryId))));
     entries.forEach(entry => { if (entry.exists && entry.get("state") === "in_payment") tx.update(entry.ref, { state: decision === "paid" ? "paid" : "available", payoutId: decision === "paid" ? pid : null, updatedAtMs: env.now }); });
-    tx.update(ref, { state: target, settledBy: uid, settledAtMs: env.now, updatedAtMs: env.now });
-    return { success: true, replayed: false };
+    tx.update(ref, { state: target, settledBy: uid, settledAtMs: env.now, updatedAtMs: env.now, ...(payout.environment === "live" ? { reference: decision === "paid" ? reference : "", failReason: decision === "failed" ? reason : "" } : {}) });
+    return { replayed: false, payout };
   });
+  if (!out.replayed) {
+    await recordAudit(db, env, uid, `payout_${decision}`, pid, { state: "requested", amountCents: Number(out.payout.amountCents) }, { decision, reference, reason, environment: out.payout.environment });
+    await notify(db, env, [text(out.payout.userId)], decision === "paid"
+      ? { type: "COMPETITION_PAYOUT_PAID", competitionId: "", refKey: pid, title: "Saque pago", message: `Seu saque de R$ ${(Number(out.payout.amountCents) / 100).toFixed(2).replace(".", ",")} foi pago na sua chave Pix.` }
+      : { type: "COMPETITION_PAYOUT_FAILED", competitionId: "", refKey: pid, title: "Saque não concluído", message: `Não conseguimos pagar seu saque${reason ? `: ${reason}` : ""}. O valor voltou para a sua carteira.` });
+  }
+  return { success: true, replayed: out.replayed };
 }

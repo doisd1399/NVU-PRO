@@ -13,6 +13,7 @@ export const MONEY_SETTINGS_DOC = "money";
 export const COMPETITION_PAYMENTS = "competition_payments";
 export const COMPETITION_LEDGER = "competition_ledger";
 export const COMPETITION_AUDIT = "competition_audit";
+export const COMPETITION_MONEY_PAIRS = "competition_money_pairs";
 
 export type Tier = { id: string; label: string; stakeCents: number };
 export type Bracket = { from: number; to: number; shares: number[] };
@@ -23,9 +24,10 @@ export type MoneySettings = {
   pilotUids: string[];
   desafio: { tiers: Tier[]; feeBps: number; durationsMin: number[] };
   evento: { entryCents: number[]; feeBps: number; minParticipants: number; capacity: number; brackets: Bracket[] };
-  saque: { minCents: number; perWeek: number };
-  /** Total que uma pessoa pode colocar em disputas por dia (soma dos pagamentos criados nas últimas 24 h). */
-  limites: { dailyCents: number };
+  /** Valor mínimo do saque. Um saque por semana por pessoa: garantido pelo id fixo da solicitação (`uid__semana`). */
+  saque: { minCents: number };
+  /** `dailyCents`: total que uma pessoa pode colocar em disputas por dia (pagamentos das últimas 24 h). `pairPerDay`/`pairGapMin`: desafios com valor entre as mesmas duas pessoas (conluio). */
+  limites: { dailyCents: number; pairPerDay: number; pairGapMin: number };
 };
 
 export const DEFAULT_MONEY_SETTINGS: MoneySettings = {
@@ -39,8 +41,8 @@ export const DEFAULT_MONEY_SETTINGS: MoneySettings = {
     entryCents: [1000, 1500, 2000], feeBps: 2500, minParticipants: 5, capacity: 20,
     brackets: [{ from: 5, to: 9, shares: [65, 35] }, { from: 10, to: 14, shares: [50, 30, 20] }, { from: 15, to: 20, shares: [35, 25, 18, 12, 10] }],
   },
-  saque: { minCents: 2000, perWeek: 1 },
-  limites: { dailyCents: 10_000 },
+  saque: { minCents: 2000 },
+  limites: { dailyCents: 10_000, pairPerDay: 3, pairGapMin: 10 },
 };
 
 /** Texto curto sem caracteres de controle. */
@@ -94,14 +96,15 @@ export function normalizeMoneySettings(input: unknown): MoneySettings {
   validateBrackets(brackets, minParticipants, capacity);
 
   const minCents = s.minCents === undefined ? base.saque.minCents : intIn(s.minCents, 100, 1_000_000, "O saque mínimo precisa ficar entre R$ 1,00 e R$ 10.000,00.");
-  const perWeek = s.perWeek === undefined ? base.saque.perWeek : intIn(s.perWeek, 1, 7, "O número de saques por semana precisa ficar entre 1 e 7.");
   const dailyCents = l.dailyCents === undefined ? base.limites.dailyCents : intIn(l.dailyCents, 100, 10_000_000, "O limite diário por pessoa precisa ficar entre R$ 1,00 e R$ 100.000,00.");
+  const pairPerDay = l.pairPerDay === undefined ? base.limites.pairPerDay : intIn(l.pairPerDay, 1, 20, "O limite de desafios com valor entre as mesmas duas pessoas precisa ficar entre 1 e 20 por dia.");
+  const pairGapMin = l.pairGapMin === undefined ? base.limites.pairGapMin : intIn(l.pairGapMin, 0, 24 * 60, "O intervalo entre desafios com valor das mesmas duas pessoas precisa ficar entre 0 e 1440 minutos.");
   const pilot = Array.isArray(raw.pilotUids) ? [...new Set(raw.pilotUids.map((x: unknown) => short(x, 128)).filter(Boolean))].slice(0, 200) as string[] : base.pilotUids;
   return {
     enabled: raw.enabled === true, pilotUids: pilot,
     desafio: { tiers, feeBps, durationsMin: [...new Set(durations as number[])].sort((a, b) => a - b) },
     evento: { entryCents: [...new Set(entryCents as number[])].sort((a, b) => a - b), feeBps: eventFee, minParticipants, capacity, brackets },
-    saque: { minCents, perWeek }, limites: { dailyCents },
+    saque: { minCents }, limites: { dailyCents, pairPerDay, pairGapMin },
   };
 }
 
@@ -198,4 +201,23 @@ export function ledgerBalance(lines: LedgerLine[]) {
   const held = sum("hold"), paid = sum("prize"), refunded = sum("refund"), fee = sum("fee");
   const out = paid + refunded + fee;
   return { heldCents: held, prizeCents: paid, refundCents: refunded, feeCents: fee, custodyCents: held - out, balanced: out === 0 || held === out };
+}
+
+// ───────────────────────── Limite do mesmo par (conluio) ─────────────────────────
+export const pairKey = (a: string, b: string): string => [a, b].sort().join("__").replace(/\//g, "_");
+export type PairEntry = { atMs: number; competitionId: string };
+/**
+ * Desafios com valor entre as MESMAS duas pessoas: no máximo `pairPerDay` em 24 h e com intervalo mínimo entre um e outro (Revanche incluída).
+ * Devolve a lista nova (só as últimas 24 h + este) para gravar, ou a mensagem de recusa.
+ */
+export function pairCheck(entries: unknown, nowMs: number, competitionId: string, limits: { pairPerDay: number; pairGapMin: number }): { ok: true; entries: PairEntry[] } | { ok: false; message: string } {
+  const recent = (Array.isArray(entries) ? entries : []).map((e: any) => ({ atMs: Number(e?.atMs) || 0, competitionId: String(e?.competitionId || "") })).filter(e => e.atMs > nowMs - 86_400_000);
+  if (recent.some(e => e.competitionId === competitionId)) return { ok: true, entries: recent };
+  const last = recent.reduce((max, e) => Math.max(max, e.atMs), 0);
+  if (limits.pairGapMin > 0 && last && nowMs < last + limits.pairGapMin * 60_000) {
+    const wait = Math.max(1, Math.ceil((last + limits.pairGapMin * 60_000 - nowMs) / 60_000));
+    return { ok: false, message: `Aguarde ${wait} ${wait === 1 ? "minuto" : "minutos"} para desafiar esta mesma pessoa de novo com valor.` };
+  }
+  if (recent.length >= limits.pairPerDay) return { ok: false, message: `Limite de ${limits.pairPerDay} ${limits.pairPerDay === 1 ? "desafio" : "desafios"} com valor por dia com a mesma pessoa. Tente de novo amanhã.` };
+  return { ok: true, entries: [...recent, { atMs: nowMs, competitionId }] };
 }

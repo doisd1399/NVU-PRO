@@ -11,6 +11,7 @@ import {
   type Member, type ProgressRow, type ResultDoc, type StandingEntry, type TripFacts, type TripRecord, type Terms,
 } from "./competitionPolicy";
 import { notify, requireOrganization, uidOf, type Context, type Data, type DB, type Env, type Tx } from "./competitionShared";
+import { announceSettlement, applySettlement, moneyOf, previewSettlement } from "./competitionMoneyOps";
 import { fail, id, text } from "./operationalCommandPolicy";
 import * as admin from "./firebaseAdmin";
 
@@ -224,13 +225,22 @@ export async function closeCompetition(db: DB, env: Env, competitionId: string):
     const result = buildPreliminaryResult(comp as never, progress, env.now);
     const prizeEntries = prizeEntriesFor(comp, result.standing, env.now);
     const existing = await Promise.all(Object.keys(prizeEntries).map(uid => tx.get(db.collection(COMPETITION_WALLET).doc(`${competitionId}__${uid}`))));
-    tx.update(ref, { status: "preliminary", endedAtMs: env.now, result, resultByUid: outcomesByUid(comp, result.standing), updatedAtMs: env.now });
+    tx.update(ref, { status: "preliminary", endedAtMs: env.now, result, resultByUid: outcomesByUid(comp, result.standing), updatedAtMs: env.now, ...projectionPatch(comp, result.standing) });
     if (pSnap.exists) tx.update(progressRef(db, competitionId), { frozenAtMs: env.now });
     Object.entries(prizeEntries).forEach(([uid, cents], index) => { if (!existing[index].exists) tx.create(db.collection(COMPETITION_WALLET).doc(`${competitionId}__${uid}`), { userId: uid, competitionId, kind: "prize", amountCents: cents, state: "pending", payoutId: null, createdAtMs: env.now, updatedAtMs: env.now }); });
     return { status: "preliminary", comp, published: true, result };
   });
   if (out.published) await notify(db, env, Object.keys(out.comp.members || {}), { type: "COMPETITION_RESULT", competitionId, title: "Resultado preliminar", message: `${out.comp.title}: o resultado preliminar saiu. Você tem 24 horas para contestar.` });
   return { status: out.status };
+}
+
+/**
+ * Competição com valor: o que cada pessoa receberia com o resultado ATUAL ("a receber"). É só uma prévia mostrada no app; o dinheiro só
+ * vai para a carteira na homologação, com o resultado final (contestação pode mudar a classificação).
+ */
+export function projectionPatch(comp: Data, standing: StandingEntry[]): Data {
+  const settlement = previewSettlement(comp, standing, outcomesByUid(comp, standing));
+  return settlement ? { moneyProjection: { reason: settlement.reason, feeCents: settlement.feeCents, entries: settlement.entries } } : {};
 }
 
 /** Prêmio SOMENTE de evento gratuito patrocinado e financiado. Premiados são motoristas (um por posição; empates dividem). */
@@ -309,7 +319,7 @@ export async function resolveContest(db: DB, context: Context, input: unknown, e
     if (decision === "recompute") {
       const fresh = buildPreliminaryResult(c as never, progressOf(pSnap.data()), env.now);
       const trace = { atMs: env.now, byUid: uid, contestId, added: recount?.added || 0, removed: recount?.removed || 0, adjusted: recount?.adjusted || 0, truncated: recount?.truncated || false };
-      tx.update(ref, { status: "preliminary", result: { ...fresh, contests, recount: trace }, resultByUid: outcomesByUid(c, fresh.standing), recounts: [...((c.recounts as Data[]) || []), trace].slice(-20), updatedAtMs: env.now });
+      tx.update(ref, { status: "preliminary", result: { ...fresh, contests, recount: trace }, resultByUid: outcomesByUid(c, fresh.standing), recounts: [...((c.recounts as Data[]) || []), trace].slice(-20), updatedAtMs: env.now, ...projectionPatch(c, fresh.standing) });
     } else tx.update(ref, { result: { ...result, contests }, updatedAtMs: env.now });
     return { success: true, replayed: false };
   });
@@ -348,10 +358,14 @@ export async function homologate(db: DB, context: Context, input: unknown, env: 
       tx.create(ledger.ref, { competitionId, kind: s.kind, subjectId: s.id, outcome: s.outcome, atMs: env.now });
     }
     for (const w of wallets) if (w.snap.exists && w.snap.get("state") === "pending") tx.update(w.snap.ref, { state: "available", updatedAtMs: env.now });
-    tx.update(ref, { status: "completed", result: { ...result, status: "final", homologatedBy: uid, homologatedAtMs: env.now }, updatedAtMs: env.now });
-    return { c, replayed: false };
+    // Competição com valor: liquida AGORA, com a classificação final (prêmio/devolução na carteira, taxa e retenções encerradas, tudo no livro-razão).
+    const money = moneyOf(c), settlement = money ? previewSettlement(c, result!.standing, outcomesByUid(c, result!.standing)) : null;
+    const settledMoney = money && settlement ? applySettlement(tx, db, env, competitionId, money, settlement) : null;
+    tx.update(ref, { status: "completed", result: { ...result, status: "final", homologatedBy: uid, homologatedAtMs: env.now }, updatedAtMs: env.now, ...(settledMoney ? { money: settledMoney } : {}) });
+    return { c, replayed: false, settlement };
   });
   if (!out.replayed) await notify(db, env, Object.keys(out.c.members || {}), { type: "COMPETITION_HOMOLOGATED", competitionId, title: "Resultado homologado", message: `${out.c.title}: o resultado final foi homologado e já está no seu histórico.` });
+  if (!out.replayed && out.settlement) await announceSettlement(db, env, competitionId, text(out.c.title) || "Disputa", out.settlement);
   return { success: true, replayed: out.replayed };
 }
 

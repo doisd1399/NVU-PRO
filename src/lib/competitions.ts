@@ -261,7 +261,7 @@ export const walletTotals = (entries: Pick<WalletEntry, "amountCents" | "state">
   if (e.state === "pending") t.pendingCents += e.amountCents; else if (e.state === "available") t.availableCents += e.amountCents; else if (e.state === "in_payment") t.inPaymentCents += e.amountCents; else if (e.state === "paid") t.paidCents += e.amountCents;
   return t;
 }, { pendingCents: 0, availableCents: 0, inPaymentCents: 0, paidCents: 0 });
-export const MIN_PAYOUT_CENTS = 2001;
+export const MIN_PAYOUT_CENTS = 2000;
 export type Settings = { passPriceCents: number | null; financeMode: "test" | "live"; providerConfigured: boolean; pixReady: boolean; sponsorContact: { label: string; kind: "whatsapp" | "email" | "url"; value: string } | null };
 /** Pagamento real: modo "Real" e um meio de recebimento pronto (provedor ou conta Pix da NVU cadastrada no Painel Sênior). Espelha o servidor. */
 export const financeEnvironment = (s: Pick<Settings, "financeMode" | "providerConfigured"> & { pixReady?: boolean }): "test" | "live" =>
