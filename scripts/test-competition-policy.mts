@@ -189,6 +189,26 @@ test("viagem: acima do teto não conta; no faturamento viagem sem valor não con
   assert.equal(j(capped), "", "no teto exato ainda conta"); assert.equal(j(capped, { valueCents: 100_001 }), "value_above_cap"); assert.equal(j(normalizeTerms(base, NOW), { valueCents: 9_999_999 }), "", "sem teto não bloqueia");
   assert.equal(j(revenue, { valueCents: 0 }), "no_value"); assert.equal(j(revenue), ""); assert.equal(j(normalizeTerms({ ...base, mode: "race", tripGoal: 3 }, NOW), { valueCents: 0 }), "", "corrida e viagens não dependem do valor");
 });
+test("valor MÍNIMO por viagem: só conta viagem a partir do mínimo (no mínimo exato conta), validado e no fingerprint só quando definido", () => {
+  const t = normalizeTerms(base, NOW); assert.equal(t.minValueCents, null);
+  assert.equal(normalizeTerms({ ...base, minValueCents: 1_000_000 }, NOW).minValueCents, 1_000_000); assert.equal(normalizeTerms({ ...base, minValueCents: 0 }, NOW).minValueCents, null); assert.equal(normalizeTerms({ ...base, minValueCents: "" }, NOW).minValueCents, null);
+  throws(() => normalizeTerms({ ...base, minValueCents: 50 }, NOW), /valor mínimo/); throws(() => normalizeTerms({ ...base, minValueCents: 1.5 }, NOW), /valor mínimo/);
+  throws(() => normalizeTerms({ ...base, minValueCents: 500_000, valueCapCents: 300_000 }, NOW), /mínimo por viagem não pode ser maior/);
+  assert.equal(termsFingerprint(t), termsFingerprint(normalizeTerms({ ...base, minValueCents: null }, NOW)), "sem mínimo a impressão das versões já existentes não muda");
+  assert.notEqual(termsFingerprint(t), termsFingerprint(normalizeTerms({ ...base, minValueCents: 1_000_000 }, NOW)));
+  assert.deepEqual(changedAspects(t, normalizeTerms({ ...base, minValueCents: 1_000_000 }, NOW)), ["condições"]);
+  // Remarcação parcial herda o mínimo atual; enviar null o retira.
+  const withMin = normalizeTerms({ ...base, minValueCents: 1_000_000 }, NOW);
+  assert.equal(normalizeTerms({ startsAtMs: base.startsAtMs + H }, NOW, withMin).minValueCents, 1_000_000); assert.equal(normalizeTerms({ minValueCents: null }, NOW, withMin).minValueCents, null);
+  const facts = { tripId: "t", driverId: "u1", atMs: base.startsAtMs + H, simulatorId: "sim1", vehicleId: "v1", hasTrailer: false, validated: true, awaiting: false, proMode: true, valueCents: 1_000_000 };
+  const j = (terms: ReturnType<typeof normalizeTerms>, over: Record<string, unknown> = {}) => judgeTrip({ ...facts, ...over }, { participantId: "u1", terms, windowStartMs: terms.startsAtMs, windowEndMs: terms.endsAtMs, alreadyCounted: false }).reason;
+  assert.equal(j(withMin), "", "no mínimo exato (R$ 10.000,00) conta"); assert.equal(j(withMin, { valueCents: 1_500_000 }), "", "acima do mínimo conta");
+  assert.equal(j(withMin, { valueCents: 999_999 }), "value_below_min", "um centavo abaixo não conta"); assert.equal(j(withMin, { valueCents: 0 }), "value_below_min", "sem valor lido fica abaixo do mínimo");
+  assert.equal(j(normalizeTerms(base, NOW), { valueCents: 1 }), "", "sem mínimo nada é barrado");
+  // O desafio antigo com teto continua valendo; mínimo e teto juntos formam uma faixa.
+  const band = normalizeTerms({ ...base, minValueCents: 500_000, valueCapCents: 1_500_000 }, NOW);
+  assert.equal(j(band, { valueCents: 400_000 }), "value_below_min"); assert.equal(j(band, { valueCents: 1_000_000 }), ""); assert.equal(j(band, { valueCents: 1_500_001 }), "value_above_cap");
+});
 test("classificação: Faturamento ordena pelo total (não pela quantidade); só aparece o total da disputa", () => {
   const terms = { mode: "revenue" as const, tripGoal: 0 }, c = { modality: "event" as const, members: members2 as never, terms };
   const out = serverStanding(c, { u1: row(5, { valueCents: 200_000 }), u2: row(2, { valueCents: 900_000 }), u3: row(2, { valueCents: 900_000 }) });

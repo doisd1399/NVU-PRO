@@ -84,7 +84,8 @@ export const RACE_MAX_GOAL = 50, VALUE_CAP_MIN_CENTS = 100, VALUE_CAP_MAX_CENTS 
 export type Terms = {
   simulatorId: string; tripGoal: number; startsAtMs: number; endsAtMs: number;
   /** Como se vence (padrão `trips`, o de antes). */ mode: ScoringMode;
-  /** Teto de valor por viagem: viagem acima dele NÃO conta (em centavos da moeda do jogo); null = sem teto. */ valueCapCents: number | null;
+  /** Teto de valor por viagem (só de desafios criados antes do valor mínimo): viagem acima dele NÃO conta (em centavos da moeda do jogo); null = sem teto. */ valueCapCents: number | null;
+  /** Valor MÍNIMO por viagem: viagem abaixo dele NÃO conta (em centavos da moeda do jogo); null = sem mínimo. É o que o app pede hoje. */ minValueCents?: number | null;
   transport: { cargoType: string; notes: string; trailerRule: TrailerRule };
   /** any = qualquer veículo da frota; models = só os modelos listados (comparados pelo nome do veículo, sem acento nem caixa). */
   vehicles: { mode: "any" | "models"; models: string[] };
@@ -126,6 +127,14 @@ export function normalizeTerms(input: unknown, nowMs: number, base?: Terms): Ter
     if (!Number.isInteger(cap) || cap < VALUE_CAP_MIN_CENTS || cap > VALUE_CAP_MAX_CENTS) fail("invalid-argument", "O valor máximo por viagem precisa ser um valor válido (ou deixe em branco para não limitar).");
     valueCapCents = cap;
   }
+  const minRaw = pick(raw.minValueCents, base?.minValueCents === null ? undefined : base?.minValueCents);
+  let minValueCents: number | null = null;
+  if (minRaw !== undefined && minRaw !== null && minRaw !== "" && Number(minRaw) !== 0) {
+    const min = Number(minRaw);
+    if (!Number.isInteger(min) || min < VALUE_CAP_MIN_CENTS || min > VALUE_CAP_MAX_CENTS) fail("invalid-argument", "O valor mínimo por viagem precisa ser um valor válido (ou deixe em branco para não exigir mínimo).");
+    minValueCents = min;
+  }
+  if (minValueCents && valueCapCents && minValueCents > valueCapCents) fail("invalid-argument", "O valor mínimo por viagem não pode ser maior que o valor máximo.");
   const startsAtMs = num(pick(raw.startsAtMs, base?.startsAtMs)), endsAtMs = num(pick(raw.endsAtMs, base?.endsAtMs));
   if (!Number.isFinite(startsAtMs) || !Number.isFinite(endsAtMs)) fail("invalid-argument", "Informe o início e o fim da competição.");
   if (startsAtMs < nowMs + LIMITS.minLeadMs) fail("invalid-argument", "O início precisa ser pelo menos 10 minutos depois de agora.");
@@ -141,23 +150,23 @@ export function normalizeTerms(input: unknown, nowMs: number, base?: Terms): Ter
   const models = [...new Set((Array.isArray(v.models) ? v.models : base?.vehicles.models || []).map((x: unknown) => text(x, 60)).filter(Boolean))];
   if (mode === "models" && (!models.length || models.length > LIMITS.maxVehicleModels)) fail("invalid-argument", `Informe de 1 a ${LIMITS.maxVehicleModels} modelos de veículo permitidos.`);
   return {
-    simulatorId, tripGoal: goal, startsAtMs, endsAtMs, mode: scoring, valueCapCents,
+    simulatorId, tripGoal: goal, startsAtMs, endsAtMs, mode: scoring, valueCapCents, minValueCents,
     transport: { cargoType: text(pick(t.cargoType, base?.transport.cargoType), 80), notes: text(pick(t.notes, base?.transport.notes), 200), trailerRule: rule },
     vehicles: { mode, models: mode === "models" ? models : [] },
   };
 }
 /** Impressão digital dos termos: duas versões com a mesma impressão são a mesma versão. */
-export const termsFingerprint = (terms: Terms): string => digest([terms.simulatorId, terms.tripGoal, terms.startsAtMs, terms.endsAtMs, terms.transport, terms.vehicles.mode, [...terms.vehicles.models].map(foldName).sort(), ...((terms.mode ?? "trips") !== "trips" || terms.valueCapCents ? [terms.mode ?? "trips", terms.valueCapCents ?? null] : [])]);
+export const termsFingerprint = (terms: Terms): string => digest([terms.simulatorId, terms.tripGoal, terms.startsAtMs, terms.endsAtMs, terms.transport, terms.vehicles.mode, [...terms.vehicles.models].map(foldName).sort(), ...((terms.mode ?? "trips") !== "trips" || terms.valueCapCents ? [terms.mode ?? "trips", terms.valueCapCents ?? null] : []), ...(terms.minValueCents ? ["min", terms.minValueCents] : [])]);
 /** O que mudou entre duas versões: horário, participantes e/ou condições (qualquer uma exige novo aceite de todos). */
 export function changedAspects(a: Terms, b: Terms): string[] {
   a = storedTerms(a); b = storedTerms(b);
   const out: string[] = [];
   if (a.startsAtMs !== b.startsAtMs || a.endsAtMs !== b.endsAtMs) out.push("horário");
-  if (a.simulatorId !== b.simulatorId || a.tripGoal !== b.tripGoal || (a.mode ?? "trips") !== (b.mode ?? "trips") || (a.valueCapCents ?? null) !== (b.valueCapCents ?? null) || digest(a.transport) !== digest(b.transport) || digest([a.vehicles.mode, [...a.vehicles.models].map(foldName).sort()]) !== digest([b.vehicles.mode, [...b.vehicles.models].map(foldName).sort()])) out.push("condições");
+  if (a.simulatorId !== b.simulatorId || a.tripGoal !== b.tripGoal || (a.mode ?? "trips") !== (b.mode ?? "trips") || (a.valueCapCents ?? null) !== (b.valueCapCents ?? null) || (a.minValueCents ?? null) !== (b.minValueCents ?? null) || digest(a.transport) !== digest(b.transport) || digest([a.vehicles.mode, [...a.vehicles.models].map(foldName).sort()]) !== digest([b.vehicles.mode, [...b.vehicles.models].map(foldName).sort()])) out.push("condições");
   return out;
 }
 
-/** Alteração que muda a disputa (horário, critério, meta, teto, carga, reboque, simulador, veículos). Só a observação do transporte não é material. */
+/** Alteração que muda a disputa (horário, critério, meta, teto, valor mínimo, carga, reboque, simulador, veículos). Só a observação do transporte não é material. */
 export function isMaterialChange(a: Terms, b: Terms): boolean {
   const plain = (t: Terms): Terms => ({ ...t, transport: { ...(t.transport || { cargoType: "", trailerRule: "any" as TrailerRule }), notes: "" } });
   return changedAspects(plain(a), plain(b)).length > 0;
@@ -349,6 +358,8 @@ export function judgeTrip(trip: TripFacts, input: { participantId: string; terms
   if (trip.simulatorId && trip.simulatorId !== terms.simulatorId) return { verdict: "ignored", reason: "wrong_simulator" };
   // Teto de valor: viagem acima dele não conta (evita leitura errada ou viagem fora da curva decidir a disputa).
   if (terms.valueCapCents && trip.valueCents > terms.valueCapCents) return { verdict: "ignored", reason: "value_above_cap" };
+  // Valor mínimo: viagem abaixo dele não conta (no mínimo exato ainda conta). Viagem sem valor lido (0) também fica abaixo.
+  if (terms.minValueCents && !(trip.valueCents >= terms.minValueCents)) return { verdict: "ignored", reason: "value_below_min" };
   if ((terms.mode ?? "trips") === "revenue" && !(trip.valueCents > 0)) return { verdict: "ignored", reason: "no_value" };
   // O veículo escolhido fica registrado: viagem com OUTRO veículo não conta. Viagem sem veículo gravado não dá para conferir e conta.
   if (input.participantVehicleId && trip.vehicleId && trip.vehicleId !== input.participantVehicleId) return { verdict: "ignored", reason: "vehicle_not_registered" };

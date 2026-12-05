@@ -417,8 +417,8 @@ try {
     await p.getByRole("button", { name: "Aceitar", exact: true }).click(); await p.waitForTimeout(100); assert.deepEqual((await calls(p))[0], { name: "respond", args: ["ch1", "accept"] });
     await p.getByRole("button", { name: "Recusar", exact: true }).click(); await p.waitForTimeout(100); assert.deepEqual((await calls(p))[1], { name: "respond", args: ["ch1", "decline"] });
     await p.getByRole("button", { name: "Propor remarcação" }).click(); await p.getByText("Nada muda até todos aceitarem").waitFor(); assert.equal(await p.getByLabel(/Meta de viagens/).count(), 0, "mais viagens não tem campo de meta");
-    await p.getByLabel("Como vence").selectOption("race"); await p.getByLabel(/Corrida até/).fill("20"); await p.getByRole("button", { name: "Limitar valor por viagem" }).click(); await p.getByRole("textbox", { name: "Valor máximo por viagem" }).fill("12000");
-    await p.getByRole("button", { name: "Enviar proposta" }).click(); await p.waitForTimeout(100); const proposal = (await calls(p))[2]; assert.equal(proposal.name, "propose"); assert.equal(proposal.args[1].tripGoal, 20); assert.equal(proposal.args[1].mode, "race"); assert.equal(proposal.args[1].valueCapCents, 1_200_000); assert.equal(typeof proposal.args[1].startsAtMs, "number"); await done(p);
+    await p.getByLabel("Como vence").selectOption("race"); await p.getByLabel(/Corrida até/).fill("20"); await p.getByRole("button", { name: "Definir valor mínimo por viagem" }).click(); await p.getByRole("textbox", { name: "Valor mínimo por viagem" }).fill("12000");
+    await p.getByRole("button", { name: "Enviar proposta" }).click(); await p.waitForTimeout(100); const proposal = (await calls(p))[2]; assert.equal(proposal.name, "propose"); assert.equal(proposal.args[1].tripGoal, 20); assert.equal(proposal.args[1].mode, "race"); assert.equal(proposal.args[1].minValueCents, 1_200_000); assert.equal(proposal.args[1].valueCapCents ?? null, null); assert.equal(typeof proposal.args[1].startsAtMs, "number"); await done(p);
   });
   await test("sala: presença escolhe veículo da frota (sem os em manutenção) e envia; versões aceitas aparecem", async () => {
     const confirmed = comp("ch1", "confirmed", { version: 2, members: both({ u1: { response: "accepted", acceptedVersion: 2 }, u2: { acceptedVersion: 2 } }), acceptedVersions: [{ version: 2, atMs: NOW - H, acceptedBy: ["u1", "u2"] }] });
@@ -457,19 +457,19 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     await pickInvite(p, "bia", "Bia Reis");
     has(await text(p), ["Como vence", "Mais viagens", "Corrida", "Faturamento"], "opções de formato");
     assert.equal(await p.getByRole("radio", { name: "Mais viagens" }).getAttribute("aria-checked"), "true", "mais viagens é o padrão");
-    assert.equal(await p.getByRole("textbox", { name: "Valor máximo por viagem" }).count(), 0, "o teto começa só como botão"); assert.equal(await p.getByRole("button", { name: "Limitar valor por viagem" }).count(), 1);
+    assert.equal(await p.getByRole("textbox", { name: "Valor mínimo por viagem" }).count(), 0, "o valor mínimo começa só como botão"); assert.equal(await p.getByRole("button", { name: "Definir valor mínimo por viagem" }).count(), 1);
     await p.getByRole("radio", { name: "Corrida" }).click(); has(await text(p), ["Corrida até (viagens)", "chegar primeiro"], "corrida"); await p.getByRole("textbox", { name: "Corrida até (viagens)" }).fill("5");
     await p.getByRole("radio", { name: "Faturamento" }).click(); assert.equal(await p.getByRole("textbox", { name: "Corrida até (viagens)" }).count(), 0, "faturamento não tem meta de viagens");
-    await p.getByRole("button", { name: "Limitar valor por viagem" }).click(); const field = p.getByRole("textbox", { name: "Valor máximo por viagem" });
+    await p.getByRole("button", { name: "Definir valor mínimo por viagem" }).click(); const field = p.getByRole("textbox", { name: "Valor mínimo por viagem" });
     await field.fill("25000"); assert.equal(await field.inputValue(), "25.000", "milhar com ponto ao digitar"); await field.fill("3500,5"); assert.equal(await field.inputValue(), "3.500,5"); await field.fill("3500"); await field.blur(); assert.equal(await field.inputValue(), "3.500,00", "ao sair completa os centavos");
     await shot(p, "10b-arena-novo-faturamento"); await noSideScroll(p, "novo faturamento");
-    await p.getByRole("button", { name: "Revisar convite" }).click(); has(await text(p), ["Maior faturamento no período", "Valor máximo por viagem"], "revisão faturamento"); assert.match(await text(p), /3\.500,00/);
+    await p.getByRole("button", { name: "Revisar convite" }).click(); has(await text(p), ["Maior faturamento no período", "Valor mínimo por viagem", "Só contam viagens de"], "revisão faturamento"); assert.doesNotMatch(await text(p), /Valor máximo por viagem/, "o app não pede mais teto"); assert.match(await text(p), /3\.500,00/);
     await p.getByRole("checkbox").check(); await p.getByRole("button", { name: "Enviar convite" }).click(); await p.waitForTimeout(150);
-    const call = (await calls(p))[0]; assert.equal(call.name, "create"); assert.equal(call.args[0].terms.mode, "revenue"); assert.equal(call.args[0].terms.valueCapCents, 350_000); assert.equal(call.args[0].terms.tripGoal, 0); await done(p);
+    const call = (await calls(p))[0]; assert.equal(call.name, "create"); assert.equal(call.args[0].terms.mode, "revenue"); assert.equal(call.args[0].terms.minValueCents, 350_000); assert.equal(call.args[0].terms.valueCapCents, null); assert.equal(call.args[0].terms.tripGoal, 0); await done(p);
     p = await page(baseCtx(), "/driver/competicoes/novo"); await pickInvite(p, "bia", "Bia Reis");
-    await p.getByRole("button", { name: "Limitar valor por viagem" }).click(); await p.getByRole("button", { name: "Remover limite de valor" }).click(); assert.equal(await p.getByRole("button", { name: "Limitar valor por viagem" }).count(), 1, "remover volta ao botão");
+    await p.getByRole("button", { name: "Definir valor mínimo por viagem" }).click(); await p.getByRole("button", { name: "Remover valor mínimo" }).click(); assert.equal(await p.getByRole("button", { name: "Definir valor mínimo por viagem" }).count(), 1, "remover volta ao botão");
     await p.getByRole("radio", { name: "Corrida" }).click(); await p.getByRole("button", { name: "Revisar convite" }).click(); await p.getByRole("checkbox").check(); await p.getByRole("button", { name: "Enviar convite" }).click(); await p.waitForTimeout(150);
-    const race = (await calls(p))[0]; assert.deepEqual([race.args[0].terms.mode, race.args[0].terms.tripGoal, race.args[0].terms.valueCapCents], ["race", 5, null]); await done(p);
+    const race = (await calls(p))[0]; assert.deepEqual([race.args[0].terms.mode, race.args[0].terms.tripGoal, race.args[0].terms.minValueCents], ["race", 5, null]); await done(p);
   });
   await test("convite: lista de motoristas (foto, nome e empresa abaixo) e de empresas, com busca; Mais viagens sem meta na sala", async () => {
     const c = baseCtx(); c.directory = { ...c.directory, people: c.directory.people.map(x => x.id === "u3" ? { ...x, companyId: "A", companyName: "Cooper log Transporte e Logística" } : x) }; const p = await page(c, "/driver/competicoes/novo"); await p.waitForTimeout(80);
@@ -494,10 +494,10 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
   await test("sala: Faturamento mostra o TOTAL de cada participante (sem valor de cada viagem); Corrida mostra x/N e quem chegou", async () => {
     const members = both({ u1: { response: "accepted", presenceVersion: 1, presenceAtMs: 1, vehicle: veh("vA1", "Volvo FH 540", "ABC-1D23") }, u2: { presenceVersion: 1, presenceAtMs: 1, vehicle: { ...veh("vB1", "Scania R", ""), companyId: "B" } } });
     const trips = [{ tripId: "t1", atMs: NOW - 90 * 60_000, origin: "Hamburgo", destination: "Berlim", vehicleName: "Volvo FH 540", plate: "ABC-1D23" }];
-    const rev = comp("rv1", "live", { createdBy: "u1", members, terms: terms({ mode: "revenue", tripGoal: 0, valueCapCents: 350_000 }) });
+    const rev = comp("rv1", "live", { createdBy: "u1", members, terms: terms({ mode: "revenue", tripGoal: 0, minValueCents: 350_000, valueCapCents: 900_000 }) });
     const progress = { members: { u1: { valid: 3, awaiting: 0, lastTripAtMs: NOW - H, updatedAtMs: NOW - 600000, valueCents: 180_050, times: [], trips }, u2: { valid: 6, awaiting: 0, lastTripAtMs: NOW - 2 * H, updatedAtMs: NOW - 900000, valueCents: 90_000, times: [], trips: [] } }, updatedAtMs: NOW - 600000 };
     let { p, t } = await detail("rv1", { competitions: { rv1: rev }, progress: { rv1: progress } });
-    has(t, ["Classificação · Faturamento", "Seu percurso", "1.800,50", "900,00", "3 viagens válidas", "Como vence", "Valor máximo por viagem", "3.500,00", "Viagem acima de"], "faturamento");
+    has(t, ["Classificação · Faturamento", "Seu percurso", "1.800,50", "900,00", "3 viagens válidas", "Como vence", "Valor mínimo por viagem", "3.500,00", "Só contam viagens de", "Valor máximo por viagem", "9.000,00", "Viagem acima de"], "faturamento");
     const order = await p.getByRole("list", { name: "Classificação" }).getByRole("listitem").allInnerTexts(); assert.match(order[0], /Ana Souza/); assert.match(order[1], /Bia Reis/);
     assert.equal(await p.getByRole("textbox", { name: /Meta/ }).count(), 0); assert.doesNotMatch(t, /\b9 de 0\b|3 de 0/, "sem meta de viagens no faturamento");
     await p.getByRole("button", { name: /Viagens contadas \(1\)/ }).first().click(); const lines = await p.getByTestId("live-trip").allInnerTexts(); assert.doesNotMatch(lines.join(" "), /\d+,\d{2}/, "o valor de cada viagem não aparece");

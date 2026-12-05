@@ -7,12 +7,12 @@ import { useOperationalStore, useSessionStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
 import { competitionService } from "../../services/competitionService";
 import {
-  MODALITY_LABEL, OUTCOME_LABEL, PRO_MODE_RULE, SCORING_LABEL, STATUS_LABEL, capFromInput, finishMoneyInput, hasGoal, type ScoringMode, competitionErrorMessage, formatMoneyCents, inviteDeadlineMs, normalizeProgress, standingOf, viewerOf,
+  MODALITY_LABEL, OUTCOME_LABEL, PRO_MODE_RULE, SCORING_LABEL, STATUS_LABEL, centsToMoneyInput, minValueFromInput, hasGoal, type ScoringMode, competitionErrorMessage, formatMoneyCents, inviteDeadlineMs, normalizeProgress, standingOf, viewerOf,
   type Competition, type Member, type Progress,
 } from "../../lib/competitions";
 import { fmtDateTime } from "../../components/partnerships/shared";
 import { formatGameCents, gameCurrencyOf, gameCurrencySymbol } from "../../lib/gameCurrency";
-import { ValueCapField } from "../../components/competitions/ValueCapField";
+import { ValueMinField } from "../../components/competitions/ValueMinField";
 import { parseMoneyToCents } from "../../lib/partnerships";
 import { Conditions, OfflineBanner, useSimulatorLabel, isOnlineNow, useOnline } from "../../components/competitions/CompetitionParts";
 import { Sheet } from "../../components/AssistantPanels";
@@ -159,6 +159,7 @@ export default function CompetitionDetailPage() {
         {isEvent && event ? <Row label="Vagas">{comp.participantIds.length} de {event.capacity}</Row> : <Row label="Participantes">{comp.participantIds.length}</Row>}
         <Row label="Como vence">{SCORING_LABEL[mode].name}</Row>
         {!withGoal ? null : <Row label={mode === "race" ? "Corrida até" : "Meta"}>{goal} {goal === 1 ? "viagem válida" : "viagens válidas"}</Row>}
+        {comp.terms.minValueCents ? <Row label="Valor mínimo por viagem">{money(comp.terms.minValueCents)}</Row> : null}
         {comp.terms.valueCapCents ? <Row label="Valor máximo por viagem">{money(comp.terms.valueCapCents)}</Row> : null}
         <Row label="Registro das viagens">Somente Modo PRO</Row>
         <Row label="Início">{fmtDateTime(comp.terms.startsAtMs)}</Row><Row label="Fim">{fmtDateTime(comp.terms.endsAtMs)}</Row>
@@ -171,7 +172,7 @@ export default function CompetitionDetailPage() {
       </Rows>
       {isEvent && event?.mode === "fee" ? <Note>Evento com taxa pelo serviço de organização: não há premiação em dinheiro, e as taxas dos participantes não formam prêmio.</Note> : null}
       <h3 style={{ fontSize: 17, fontWeight: 700, marginTop: 6 }}>Como funciona</h3>
-      <Note>{SCORING_LABEL[mode].rule} Só contam viagens do Modo PRO confirmadas pela NVU entre o início e o fim, com o veículo registrado e dentro das condições.{comp.terms.valueCapCents ? ` Viagem acima de ${money(comp.terms.valueCapCents)} não conta.` : ""} Empate fica registrado como empate.</Note>
+      <Note>{SCORING_LABEL[mode].rule} Só contam viagens do Modo PRO confirmadas pela NVU entre o início e o fim, com o veículo registrado e dentro das condições.{comp.terms.minValueCents ? ` Só contam viagens de ${money(comp.terms.minValueCents)} ou mais.` : ""}{comp.terms.valueCapCents ? ` Viagem acima de ${money(comp.terms.valueCapCents)} não conta.` : ""} Empate fica registrado como empate.</Note>
       <Note>{PRO_MODE_RULE.long}</Note>
       <button type="button" className="arena-more" aria-expanded={rules} onClick={() => setRules(v => !v)}>Ver regulamento ›</button>
       {rules ? <Conditions c={comp} /> : null}
@@ -211,20 +212,20 @@ export default function CompetitionDetailPage() {
 
 function ProposeSheet({ comp, onClose }: { comp: Competition; onClose: () => void }) {
   const t = comp.terms;
-  const [starts, setStarts] = useState(msToBrtInput(t.startsAtMs)), [ends, setEnds] = useState(msToBrtInput(t.endsAtMs)), [goal, setGoal] = useState(String(t.mode === "race" && t.tripGoal ? t.tripGoal : 5)), [scoring, setScoring] = useState<ScoringMode>(t.mode), [cap, setCap] = useState(t.valueCapCents ? finishMoneyInput(String(t.valueCapCents / 100).replace(".", ",")) : "");
+  const [starts, setStarts] = useState(msToBrtInput(t.startsAtMs)), [ends, setEnds] = useState(msToBrtInput(t.endsAtMs)), [goal, setGoal] = useState(String(t.mode === "race" && t.tripGoal ? t.tripGoal : 5)), [scoring, setScoring] = useState<ScoringMode>(t.mode), [minValue, setMinValue] = useState(centsToMoneyInput(t.minValueCents));
   const [trailer, setTrailer] = useState(t.transport.trailerRule), [cargo, setCargo] = useState(t.transport.cargoType), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const send = async () => {
-    const capParsed = capFromInput(cap, parseMoneyToCents);
-    if (capParsed.error) { setError(capParsed.error); return; }
+    const minParsed = minValueFromInput(minValue, parseMoneyToCents);
+    if (minParsed.error) { setError(minParsed.error); return; }
     setBusy(true); setError("");
-    try { await competitionService.propose(comp.id, { tripGoal: scoring === "race" ? Number(goal) : scoring === "trips" && t.mode === "trips" ? t.tripGoal : 0, mode: scoring, valueCapCents: capParsed.cents, startsAtMs: brtToMs(starts), endsAtMs: brtToMs(ends), transport: { cargoType: cargo, notes: t.transport.notes, trailerRule: trailer } }); toast.success("Proposta enviada. Todos precisam aceitar."); onClose(); }
+    try { await competitionService.propose(comp.id, { tripGoal: scoring === "race" ? Number(goal) : scoring === "trips" && t.mode === "trips" ? t.tripGoal : 0, mode: scoring, valueCapCents: t.valueCapCents, minValueCents: minParsed.cents, startsAtMs: brtToMs(starts), endsAtMs: brtToMs(ends), transport: { cargoType: cargo, notes: t.transport.notes, trailerRule: trailer } }); toast.success("Proposta enviada. Todos precisam aceitar."); onClose(); }
     catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
   };
   return <Sheet title="Propor alteração" subtitle="Nada muda até todos aceitarem. O passe continua vinculado." onClose={onClose}>
     <div className="cmp-form">
       <div className="cmp-dates" style={{ display: "grid", gap: 12 }}><DateTimeField variant="cmp" label="Início (Brasília)" value={starts} onChange={setStarts} minMs={Date.now() + 10 * 60_000} hint="O início precisa ser pelo menos 10 minutos depois de agora." testId="dt-start" /><DateTimeField variant="cmp" label="Fim (Brasília)" value={ends} onChange={setEnds} minMs={(Number.isFinite(brtToMs(starts)) ? brtToMs(starts) : Date.now()) + 3_600_000} hint="O período precisa ter pelo menos 1 hora." testId="dt-end" /></div>
       <label className="cmp-field"><span>Como vence</span><select className="cmp-select" aria-label="Como vence" value={scoring} onChange={e => setScoring(e.target.value as ScoringMode)}><option value="trips">Mais viagens</option><option value="race">Corrida (primeiro a chegar)</option><option value="revenue">Maior faturamento</option></select></label>
-      <ValueCapField variant="cmp" value={cap} onChange={setCap} symbol={gameCurrencySymbol(gameCurrencyOf(t.simulatorId))} error={capFromInput(cap, parseMoneyToCents).error} />
+      <ValueMinField variant="cmp" value={minValue} onChange={setMinValue} symbol={gameCurrencySymbol(gameCurrencyOf(t.simulatorId))} error={minValueFromInput(minValue, parseMoneyToCents).error} />
       <div className="cmp-two">{scoring !== "race" ? <span /> : <label className="cmp-field"><span>Corrida até (viagens)</span><input className="cmp-input" type="number" min={1} max={50} value={goal} onChange={e => setGoal(e.target.value)} /></label>}
         <label className="cmp-field"><span>Reboque</span><select className="cmp-select" value={trailer} onChange={e => setTrailer(e.target.value as typeof trailer)}><option value="any">Qualquer</option><option value="required">Obrigatório</option><option value="none">Não permitido</option></select></label></div>
       <label className="cmp-field"><span>Tipo de carga (opcional)</span><input className="cmp-input" value={cargo} maxLength={80} onChange={e => setCargo(e.target.value)} /></label>

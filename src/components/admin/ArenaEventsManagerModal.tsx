@@ -4,9 +4,9 @@ import { toast } from "sonner";
 import { useOperationalStore, useSessionStore } from "../../context/AppContext";
 import { competitionService } from "../../services/competitionService";
 import { uploadArenaPoster } from "../../services/arenaPosterService";
-import { SCORING_LABEL, STATUS_LABEL, capFromInput, competitionErrorMessage, finishMoneyInput, type Competition, type ScoringMode } from "../../lib/competitions";
+import { SCORING_LABEL, STATUS_LABEL, centsToMoneyInput, minValueFromInput, competitionErrorMessage, type Competition, type ScoringMode } from "../../lib/competitions";
 import { gameCurrencyOf, gameCurrencySymbol } from "../../lib/gameCurrency";
-import { ValueCapField } from "../competitions/ValueCapField";
+import { ValueMinField } from "../competitions/ValueMinField";
 import { DURATION_PRESETS, MAX_DURATION_MINUTES, dateInputOf, durationOf, endsAtOf, eventFormProblem, posterFileProblem, startsAtOf, timeInputOf } from "../../lib/arenaEvent";
 import { parseMoneyToCents } from "../../lib/partnerships";
 import { fmtDateTime } from "../partnerships/shared";
@@ -29,14 +29,14 @@ const stateOf = (c: Competition): string => {
 };
 
 type Draft = {
-  title: string; description: string; date: string; time: string; preset: number | "custom"; customHours: string; capacity: 5 | 10; mode: "fee" | "sponsored"; simulatorId: string; goal: string; keepGoal: number; scoring: ScoringMode; cap: string;
+  title: string; description: string; date: string; time: string; preset: number | "custom"; customHours: string; capacity: 5 | 10; mode: "fee" | "sponsored"; simulatorId: string; goal: string; keepGoal: number; scoring: ScoringMode; minValue: string; /** teto de um evento criado antes do valor mínimo: preservado ao salvar */ legacyCapCents: number | null;
   trailer: "any" | "required" | "none"; cargo: string; prize: string; split: "100" | "60,30,10"; sponsor: string; funded: boolean; fundingRef: string;
 };
 function draftOf(event: Competition | undefined, firstSimulator: string): Draft {
   const t = event?.terms, minutes = t ? durationOf(t.startsAtMs, t.endsAtMs) : 180, preset = DURATION_PRESETS.some(item => item.minutes === minutes) ? minutes : "custom" as const;
   return {
     title: event?.title || "", description: event?.event?.description || "", date: t ? dateInputOf(t.startsAtMs) : "", time: t ? timeInputOf(t.startsAtMs) : "20:00", preset, customHours: String(Math.round((minutes / 60) * 100) / 100),
-    capacity: (event?.event?.capacity as 5 | 10) || 5, mode: event?.event?.mode || "fee", simulatorId: t?.simulatorId || firstSimulator, goal: String(t?.mode === "race" && t.tripGoal ? t.tripGoal : 5), keepGoal: t?.mode === "trips" ? t.tripGoal : 0, scoring: t?.mode || "trips", cap: t?.valueCapCents ? finishMoneyInput(String(t.valueCapCents / 100).replace(".", ",")) : "", trailer: t?.transport.trailerRule || "any", cargo: t?.transport.cargoType || "",
+    capacity: (event?.event?.capacity as 5 | 10) || 5, mode: event?.event?.mode || "fee", simulatorId: t?.simulatorId || firstSimulator, goal: String(t?.mode === "race" && t.tripGoal ? t.tripGoal : 5), keepGoal: t?.mode === "trips" ? t.tripGoal : 0, scoring: t?.mode || "trips", minValue: centsToMoneyInput(t?.minValueCents), legacyCapCents: t?.valueCapCents ?? null, trailer: t?.transport.trailerRule || "any", cargo: t?.transport.cargoType || "",
     prize: event?.event?.prize ? (event.event.prize.totalCents / 100).toFixed(2).replace(".", ",") : "", split: event?.event?.prize?.shares.length === 3 ? "60,30,10" : "100", sponsor: event?.event?.prize?.sponsorName || "", funded: Boolean(event?.event?.prize?.funded), fundingRef: "",
   };
 }
@@ -63,7 +63,7 @@ function EventForm({ event, onDone, onBusy }: { event?: Competition; onDone: () 
     setError(""); setFile(picked); setRemovePoster(false); setUploaded(null);
   };
   const run = async (publish: boolean) => {
-    const capError = capFromInput(f.cap, parseMoneyToCents).error;
+    const capError = minValueFromInput(f.minValue, parseMoneyToCents).error;
     if (capError) { setError(capError); return; }
     const problem = eventFormProblem({ title: f.title, startsAtMs, durationMinutes: minutes, nowMs: Date.now(), publish });
     if (problem) { setError(problem); return; }
@@ -75,7 +75,7 @@ function EventForm({ event, onDone, onBusy }: { event?: Competition; onDone: () 
       const payload = {
         ...(event ? { eventId: event.id } : { requestId }), title: f.title, description: f.description, capacity: f.capacity, mode: f.mode, simulatorId: f.simulatorId, durationMinutes: minutes,
         ...(posterUrl !== undefined ? { posterUrl } : {}),
-        terms: { tripGoal: f.scoring === "race" ? Number(f.goal) : f.scoring === "trips" ? f.keepGoal : 0, mode: f.scoring, valueCapCents: capFromInput(f.cap, parseMoneyToCents).cents, startsAtMs, transport: { cargoType: f.cargo, notes: "", trailerRule: f.trailer }, vehicles: { mode: "any", models: [] } },
+        terms: { tripGoal: f.scoring === "race" ? Number(f.goal) : f.scoring === "trips" ? f.keepGoal : 0, mode: f.scoring, valueCapCents: f.legacyCapCents, minValueCents: minValueFromInput(f.minValue, parseMoneyToCents).cents, startsAtMs, transport: { cargoType: f.cargo, notes: "", trailerRule: f.trailer }, vehicles: { mode: "any", models: [] } },
         ...(f.mode === "sponsored" ? { prize: { totalCents: parseMoneyToCents(f.prize), shares: f.split === "100" ? [100] : [60, 30, 10], sponsorName: f.sponsor, funded: f.funded, fundingRef: f.fundingRef } } : {}),
       };
       const saved = await competitionService.saveEvent(payload);
@@ -118,7 +118,7 @@ function EventForm({ event, onDone, onBusy }: { event?: Competition; onDone: () 
       </div>
       <div className="nvu-senior-field"><span>Como vence</span><div className="nvu-arena-seg" role="radiogroup" aria-label="Como vence">{(["trips", "race", "revenue"] as const).map(id => <button type="button" role="radio" aria-checked={f.scoring === id} key={id} data-on={f.scoring === id ? "1" : "0"} onClick={() => set("scoring", id)}>{SCORING_LABEL[id].name}</button>)}</div>
         <p className="nvu-senior-note">{SCORING_LABEL[f.scoring].rule}</p></div>
-      <ValueCapField variant="senior" value={f.cap} onChange={value => set("cap", value)} symbol={gameCurrencySymbol(gameCurrencyOf(f.simulatorId))} error={capFromInput(f.cap, parseMoneyToCents).error} />
+      <ValueMinField variant="senior" value={f.minValue} onChange={value => set("minValue", value)} symbol={gameCurrencySymbol(gameCurrencyOf(f.simulatorId))} error={minValueFromInput(f.minValue, parseMoneyToCents).error} />
       <label className="nvu-senior-field"><span>Tipo de carga (opcional)</span><input value={f.cargo} maxLength={80} onChange={e => set("cargo", e.target.value)} /></label>
       <p className="nvu-senior-note">Só contam viagens registradas pelo Modo PRO. O Modo Print não vale em eventos.</p>
       {f.mode === "sponsored" ? <>

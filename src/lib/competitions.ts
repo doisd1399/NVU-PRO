@@ -12,7 +12,8 @@ export type TrailerRule = "any" | "required" | "none";
 export type ScoringMode = "trips" | "race" | "revenue";
 export type Terms = {
   simulatorId: string; tripGoal: number; startsAtMs: number; endsAtMs: number;
-  mode: ScoringMode; /** viagem acima deste valor (centavos da moeda do jogo) não conta; null = sem teto */ valueCapCents: number | null;
+  mode: ScoringMode; /** viagem acima deste valor (centavos da moeda do jogo) não conta; null = sem teto (só desafios criados antes do valor mínimo) */ valueCapCents: number | null;
+  /** viagem abaixo deste valor (centavos da moeda do jogo) não conta; null = sem mínimo */ minValueCents: number | null;
   transport: { cargoType: string; notes: string; trailerRule: TrailerRule };
   vehicles: { mode: "any" | "models"; models: string[] };
 };
@@ -42,7 +43,7 @@ export type Progress = { members: Record<string, ProgressRow>; updatedAtMs: numb
 const num = (value: unknown, fallback = 0): number => typeof value === "number" && Number.isFinite(value) ? value : fallback;
 const str = (value: unknown): string => typeof value === "string" ? value : "";
 
-const normalizeTerms = (raw: unknown): Terms => { const t = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>; return { simulatorId: str(t.simulatorId), tripGoal: num(t.tripGoal), startsAtMs: num(t.startsAtMs), endsAtMs: num(t.endsAtMs), mode: t.mode === "race" || t.mode === "revenue" ? t.mode : "trips", valueCapCents: typeof t.valueCapCents === "number" && t.valueCapCents > 0 ? t.valueCapCents : null, transport: { cargoType: str(t.transport?.cargoType), notes: str(t.transport?.notes), trailerRule: t.transport?.trailerRule || "any" }, vehicles: { mode: t.vehicles?.mode === "models" ? "models" : "any", models: Array.isArray(t.vehicles?.models) ? t.vehicles.models.map(String) : [] } } as Terms; };
+const normalizeTerms = (raw: unknown): Terms => { const t = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>; return { simulatorId: str(t.simulatorId), tripGoal: num(t.tripGoal), startsAtMs: num(t.startsAtMs), endsAtMs: num(t.endsAtMs), mode: t.mode === "race" || t.mode === "revenue" ? t.mode : "trips", valueCapCents: typeof t.valueCapCents === "number" && t.valueCapCents > 0 ? t.valueCapCents : null, minValueCents: typeof t.minValueCents === "number" && t.minValueCents > 0 ? t.minValueCents : null, transport: { cargoType: str(t.transport?.cargoType), notes: str(t.transport?.notes), trailerRule: t.transport?.trailerRule || "any" }, vehicles: { mode: t.vehicles?.mode === "models" ? "models" : "any", models: Array.isArray(t.vehicles?.models) ? t.vehicles.models.map(String) : [] } } as Terms; };
 const list = <T,>(value: unknown): T[] => Array.isArray(value) ? value as T[] : [];
 /** Proposta gravada (inclusive as antigas, sem `replace`, `aspects` ou `acceptances`): sempre com listas e mapa, para a sala não quebrar. */
 function normalizeProposal(raw: unknown, base: Terms): Proposal | null {
@@ -126,11 +127,17 @@ export function finishMoneyInput(input: string): string {
   const [whole, cents = ""] = masked.split(",");
   return `${whole || "0"},${cents.padEnd(2, "0")}`;
 }
-/** Teto de valor digitado ("3.500,00") em centavos; vazio = sem teto; texto inválido devolve erro para o formulário. */
-export function capFromInput(text: string, parse: (input: string) => number | null): { cents: number | null; error: string } {
+/** Valor mínimo digitado ("10.000,00") em centavos; vazio = sem mínimo; texto inválido devolve erro para o formulário. */
+export function minValueFromInput(text: string, parse: (input: string) => number | null): { cents: number | null; error: string } {
   if (!text.trim()) return { cents: null, error: "" };
   const cents = parse(text);
-  return cents === null || cents < 100 || cents > 1_000_000_000 ? { cents: null, error: "Informe um valor máximo válido (ex.: 3500,00) ou deixe em branco." } : { cents, error: "" };
+  return cents === null || cents < 100 || cents > 1_000_000_000 ? { cents: null, error: "Informe um valor mínimo válido (ex.: 10000,00) ou deixe em branco." } : { cents, error: "" };
+}
+/** Valor de centavos para o campo de digitação ("10.000,00"); sem valor devolve vazio. */
+export function centsToMoneyInput(cents: number | null | undefined): string {
+  if (!cents || cents <= 0) return "";
+  const whole = Math.floor(cents / 100), rest = String(cents % 100).padStart(2, "0");
+  return `${String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${rest}`;
 }
 /** Pontuação de uma linha da classificação, conforme o modo: viagens, "x de N" (corrida) ou o total faturado. Nunca mostra o valor de cada viagem. */
 export function scoreText(entry: Pick<StandingEntry, "valid" | "valueCents">, terms: Pick<Terms, "mode" | "tripGoal">, money: (cents: number) => string): string {
@@ -140,6 +147,7 @@ export function conditionLines(terms: Terms, simulatorLabel: string, currencyOf?
   const lines = [`Simulador: ${simulatorLabel || REPOS.notInformed}`, `Como vence: ${SCORING_LABEL[terms.mode].name}`];
   if (terms.mode === "race") lines.push(`Corrida até: ${terms.tripGoal} ${terms.tripGoal === 1 ? "viagem" : "viagens"}`);
   else if (terms.mode === "trips" && terms.tripGoal > 0) lines.push(`Meta: ${terms.tripGoal} ${terms.tripGoal === 1 ? "viagem" : "viagens"}`);
+  if (terms.minValueCents) lines.push(`Valor mínimo por viagem: ${currencyOf ? currencyOf(terms.minValueCents) : (terms.minValueCents / 100).toFixed(2).replace(".", ",")} (abaixo disso a viagem não conta)`);
   if (terms.valueCapCents) lines.push(`Valor máximo por viagem: ${currencyOf ? currencyOf(terms.valueCapCents) : (terms.valueCapCents / 100).toFixed(2).replace(".", ",")} (acima disso a viagem não conta)`);
   lines.push(terms.transport.trailerRule === "required" ? "Reboque: obrigatório" : terms.transport.trailerRule === "none" ? "Reboque: não permitido" : "Reboque: qualquer");
   lines.push(`Carga: ${orNotInformed(terms.transport.cargoType)}`);

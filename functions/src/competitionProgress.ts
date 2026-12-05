@@ -21,8 +21,8 @@ const MAX_AWAITING_IDS = 100;
 /** Viagens guardadas por participante para o acompanhamento ao vivo (as mais recentes). */
 const MAX_TRIP_RECORDS = 60;
 /** Motivos em que uma viagem JÁ contada deixa de contar (viagem apagada, fora do período, que não é do Modo PRO, ou cujo valor corrigido
- *  pelo Sênior passou do teto ou ficou zerado no modo faturamento). */
-const RETRACT_REASONS = ["not_validated", "no_event_time", "outside_period", "not_pro_mode", "value_above_cap", "no_value"];
+ *  pelo Sênior passou do teto, ficou abaixo do valor mínimo ou ficou zerado no modo faturamento). */
+const RETRACT_REASONS = ["not_validated", "no_event_time", "outside_period", "not_pro_mode", "value_above_cap", "value_below_min", "no_value"];
 const CHUNK = 100;
 /** Varredura em páginas por id do documento (índice automático do Firestore; sem o antigo limite fixo de 1000 viagens). */
 const SWEEP_PAGE = 500, SWEEP_MAX_PAGES = 40;

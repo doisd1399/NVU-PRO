@@ -201,6 +201,6 @@ Cada correção inverte o seu item da etapa 0 para **CORRIGIDO** (mesmo id; pass
 
 ## Pendências da solicitação original (fora da P0; não misturar com as correções de segurança)
 - **Durações de 30 min, 45 min e 1 h**: hoje o servidor exige no mínimo 1 h (`LIMITS.minDurationMs`); 30 e 45 min pedem novo limite, revisão da carência de conferência (6 h) e da rotina de 5 min.
-- **Valor mínimo por viagem**: viagens abaixo do mínimo são desconsideradas (como o teto, `value_above_cap`, com um motivo próprio); entra no `termsFingerprint` só quando definido, para não mudar os hashes v1.
+- ~~**Valor mínimo por viagem**~~ **FEITO (1.0.658)**: `terms.minValueCents` — viagem abaixo do mínimo é desconsiderada (`value_below_min`; no valor exato conta; sem valor lido fica abaixo). Entra no `termsFingerprint` e em `changedAspects` só quando definido (hashes v1 intactos). O app pede o MÍNIMO (no lugar do antigo "máximo"); `valueCapCents` continua sendo lido e aplicado só para desafios/eventos criados antes, e as telas de detalhe mostram os dois.
 - **Busca automática de adversários**: reaproveitar a estrutura de convites existente (`invitedIds`, diretório de convites, limite de 5 a cada 30 min) e avisar automaticamente quando um adversário aceitar (`notifications`).
 - **Escolha do veículo na criação do desafio**, associada ao desafio (hoje o veículo é escolhido na presença).
