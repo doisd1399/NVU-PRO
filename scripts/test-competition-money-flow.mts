@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { advanceCompetition, cancelCompetition, confirmPresence, createChallenge, proposeChange, respondToChallenge } from "../functions/src/competitionsCore.ts";
 import { applyTripWrite, closeCompetition, contestResult, homologate, moveToReview, resolveContest } from "../functions/src/competitionProgress.ts";
 import { requestPayout, settlePayout } from "../functions/src/competitionFinance.ts";
-import { saveCompetitionSettings } from "../functions/src/competitionEvents.ts";
+import { cancelOfficialEvent, joinEvent, leaveEvent, publishOfficialEvent, saveCompetitionSettings, saveOfficialEvent } from "../functions/src/competitionEvents.ts";
 import {
   cancelCompetitionPayment, confirmCompetitionPaymentSandbox, createCompetitionPayment, getMoneyConfig, refundCompetitionPayment, reviewCompetitionPayment, saveMoneySettings, submitCompetitionPaymentProof,
 } from "../functions/src/competitionMoneyOps.ts";
@@ -342,6 +342,164 @@ await test("fuzz do livro-razão: 300 desafios aleatórios (aceite, recusa, canc
   }
   assert.equal(heldTotal, paidTotal + feeTotal + refundedTotal, "somando as 300 competições a conta fecha");
   assert.ok(paidTotal > 0 && refundedTotal > 0 && feeTotal > 0, "os caminhos de prêmio, devolução e taxa foram todos exercitados");
+});
+
+// ───────────────────────── Eventos com pote ─────────────────────────
+const EV_START = NOW + 3 * HOUR, EV_END = NOW + 5 * HOUR;
+/** `n` motoristas extras (d1…dn) da empresa A, cada um com seu veículo — para encher um evento de até 20 inscritos. */
+function seedDrivers(w: W, n: number) {
+  for (let i = 1; i <= n; i++) {
+    w.db.seed(`users/d${i}`, { name: `Motorista ${i}`, status: "active", role: "driver", companyId: "A" }); w.db.seed(`companyMembers/d${i}_A`, { userId: `d${i}`, companyId: "A", roles: ["driver"], role: "driver", status: "active" });
+    w.db.seed(`public_users/d${i}`, { name: `Motorista ${i}`, profilePhotoURL: `https://x/d${i}.jpg`, companyId: "A", status: "active" });
+    w.db.seed(`veiculos/vd${i}`, { companyId: "A", name: `Caminhão d${i}`, plate: `PD-${i}`, paintCode: "P1", status: "available" });
+  }
+}
+const org = ctx("org", true);
+async function potEvent(w: W, over: Record<string, unknown> = {}, publish = true) {
+  const saved = await saveOfficialEvent(w.db as never, org, { requestId: `ev-${++requestCounter}`, mode: "pot", title: "Arena do Pote", simulatorId: "sim1", entryCents: 1000, terms: terms({ startsAtMs: EV_START, endsAtMs: EV_END }), ...over }, envAt(NOW));
+  if (publish) await publishOfficialEvent(w.db as never, org, { eventId: saved.eventId }, envAt(NOW + 1));
+  return saved.eventId as string;
+}
+async function payEntry(w: W, uid: string, entryCents = 1000, at = NOW + 60_000) {
+  const created = await createCompetitionPayment(w.db as never, ctx(uid), { requestId: `en-${++requestCounter}`, purpose: "event_entry", entryCents, method: "pix", acceptTerms: true }, envAt(at));
+  await confirmCompetitionPaymentSandbox(w.db as never, ctx(uid), { paymentId: created.paymentId }, envAt(at)); return created.paymentId as string;
+}
+const join = async (w: W, id: string, uid: string, entryCents = 1000, at = NOW + 60_000) => joinEvent(w.db as never, ctx(uid), { competitionId: id, paymentId: await payEntry(w, uid, entryCents, at) }, envAt(at));
+/** Evento com `n` inscritos pagos (d1…dn). */
+async function filledEvent(w: W, n: number, entryCents = 1000) {
+  seedDrivers(w, Math.max(n, 20)); money(w, { limites: { dailyCents: 1_000_000 } });
+  const id = await potEvent(w, { entryCents });
+  for (let i = 1; i <= n; i++) await join(w, id, `d${i}`, entryCents, NOW + 60_000 + i * 1000);
+  return id;
+}
+const present = async (w: W, id: string, uids: string[], at = NOW + 2 * HOUR) => { for (const uid of uids) await confirmPresence(w.db as never, ctx(uid), { competitionId: id, vehicleId: `v${uid}` }, envAt(at)); };
+const tripAt = (w: W, tid: string, uid: string, at: number) => applyTripWrite(w.db as never, envAt(at + 60_000), tid, putTrip(w, tid, { driverId: uid, companyId: "A", vehicleId: `v${uid}`, completedAt: at }));
+/** Encerra, espera a janela de contestação e homologa. */
+async function closeEvent(w: W, id: string) {
+  assert.equal((await closeCompetition(w.db as never, envAt(EV_END + 60_000), id)).status, "preliminary");
+  const later = EV_END + 60_000 + 25 * HOUR; await moveToReview(w.db as never, envAt(later), id); await homologate(w.db as never, org, { competitionId: id }, envAt(later + 1));
+}
+
+await test("evento com pote: só a organização cria; vagas e inscrição vêm dos Parâmetros; publicar grava taxa/faixas/mínimo e depois não edita", async () => {
+  const w = world(); money(w);
+  const base = { requestId: "e1", mode: "pot", title: "Arena do Pote", simulatorId: "sim1", entryCents: 1000, terms: terms({ startsAtMs: EV_START, endsAtMs: EV_END }) };
+  await raises(saveOfficialEvent(w.db as never, ctx("u1"), base, envAt(NOW)), /Só a organização/);
+  await raises(saveOfficialEvent(w.db as never, org, { ...base, entryCents: 1234 }, envAt(NOW)), /valores de inscrição permitidos/);
+  await raises(saveOfficialEvent(w.db as never, org, { ...base, capacity: 21 }, envAt(NOW)), /de 5 a 20 vagas/);
+  await raises(saveOfficialEvent(w.db as never, org, { ...base, capacity: 4 }, envAt(NOW)), /de 5 a 20 vagas/);
+  await raises(saveOfficialEvent(w.db as never, org, { ...base, terms: terms({ mode: "revenue", startsAtMs: EV_START, endsAtMs: EV_END }) }, envAt(NOW)), /Mais viagens e Corrida/);
+  const draft = await saveOfficialEvent(w.db as never, org, base, envAt(NOW)); assert.equal(comp(w, draft.eventId).event.capacity, 20); assert.equal(comp(w, draft.eventId).money, undefined, "rascunho ainda não tem valores gravados");
+  const off = world(); await raises(publishOfficialEvent(off.db as never, org, { eventId: (await saveOfficialEvent(off.db as never, org, base, envAt(NOW))).eventId }, envAt(NOW + 1)), /Ligue o dinheiro/);
+  await publishOfficialEvent(w.db as never, org, { eventId: draft.eventId }, envAt(NOW + 1));
+  const c = comp(w, draft.eventId); assert.equal(c.status, "invited"); assert.deepEqual([c.money.kind, c.money.entryCents, c.money.feeBps, c.money.minParticipants, c.money.capacity], ["event", 1000, 2500, 5, 20]); assert.equal(c.money.brackets.length, 3);
+  await raises(saveOfficialEvent(w.db as never, org, { ...base, eventId: draft.eventId, title: "Outro" }, envAt(NOW + 2)), /já foi publicado/);
+  await saveMoneySettings(w.db as never, org, { enabled: true, evento: { feeBps: 4000 } }, envAt(NOW + 3)); assert.equal(comp(w, draft.eventId).money.feeBps, 2500, "o evento publicado guarda a taxa de quando nasceu");
+});
+
+await test("inscrição paga: exige o pagamento exato da inscrição, retém o valor, confirma no 5º inscrito, aceita até 20 e recusa o 21º; sair devolve", async () => {
+  const w = world(); seedDrivers(w, 22); money(w, { limites: { dailyCents: 1_000_000 } }); const id = await potEvent(w);
+  await raises(joinEvent(w.db as never, ctx("d1"), { competitionId: id }, envAt(NOW + 60_000)), /PAYMENT_REQUIRED/);
+  const wrong = await payEntry(w, "d1", 1500); await raises(joinEvent(w.db as never, ctx("d1"), { competitionId: id, paymentId: wrong }, envAt(NOW + 60_000)), /valor do pagamento/);
+  const stake = await pay(w, "d1", "eco"); await raises(joinEvent(w.db as never, ctx("d1"), { competitionId: id, paymentId: stake }, envAt(NOW + 60_000)), /não é para este tipo/);
+  for (let i = 1; i <= 4; i++) await join(w, id, `d${i}`);
+  assert.equal(comp(w, id).status, "invited"); assert.deepEqual(comp(w, id).passes, {}, "sem passe");
+  assert.equal((await join(w, id, "d5")).status, "confirmed"); assert.equal(rows(w, "notifications").filter(n => n.type === "COMPETITION_CONFIRMED" && n.userId === "d1").length, 1);
+  for (let i = 6; i <= 20; i++) await join(w, id, `d${i}`);
+  assert.equal(comp(w, id).participantIds.length, 20); await raises(join(w, id, "d21"), /todas as vagas/);
+  assert.equal(ledgerOf(w, id).filter(l => l.type === "hold").length, 20);
+  assert.equal((await join(w, id, "d1")).replayed, true, "inscrever de novo não retém outro pagamento"); assert.equal(ledgerOf(w, id).length, 20);
+  await leaveEvent(w.db as never, ctx("d20"), { competitionId: id }, envAt(NOW + 2 * HOUR)); assert.equal(walletOf(w, "d20"), 1000); assert.equal(comp(w, id).participantIds.length, 19); assert.equal(comp(w, id).status, "confirmed");
+  for (let i = 19; i >= 15; i--) await leaveEvent(w.db as never, ctx(`d${i}`), { competitionId: id }, envAt(NOW + 2 * HOUR));
+  for (let i = 14; i >= 5; i--) await leaveEvent(w.db as never, ctx(`d${i}`), { competitionId: id }, envAt(NOW + 2 * HOUR)); assert.equal(comp(w, id).status, "invited", "abaixo do mínimo volta a abrir");
+  await leaveEvent(w.db as never, ctx("d1"), { competitionId: id }, envAt(NOW + 2 * HOUR));
+  assert.equal((await leaveEvent(w.db as never, ctx("d1"), { competitionId: id }, envAt(NOW + 2 * HOUR))).replayed, true); assert.equal(walletOf(w, "d1"), 1000, "sair de novo não devolve duas vezes");
+  await join(w, id, "d1", 1000, NOW + 2 * HOUR); assert.equal(comp(w, id).money.holds.d1.state, "held", "quem saiu pode voltar com um novo pagamento");
+  await raises(join(w, id, "d21", 1000, EV_START + 1), /encerraram/);
+});
+
+await test("evento abaixo do mínimo no horário: cancela e devolve 100% a todos, sem taxa", async () => {
+  const w = world(); const id = await filledEvent(w, 4, 1500);
+  assert.equal(await advanceCompetition(w.db as never, id, envAt(EV_START + 1)), "cancelled"); assert.equal(comp(w, id).closedReason, "below_minimum");
+  for (let i = 1; i <= 4; i++) assert.equal(walletOf(w, `d${i}`), 1500);
+  const b = assertBalanced(w, id); assert.deepEqual([b.heldCents, b.refundCents, b.feeCents], [6000, 6000, 0]);
+  assert.equal(rows(w, "notifications").filter(n => n.type === "COMPETITION_CANCELLED" && n.userId === "d1").length, 1);
+});
+
+await test("a organização cancela o evento com pote antes do início: todas as inscrições voltam", async () => {
+  const w = world(); const id = await filledEvent(w, 6, 2000);
+  await cancelOfficialEvent(w.db as never, org, { competitionId: id }, envAt(NOW + HOUR)); assert.equal(comp(w, id).status, "cancelled");
+  for (let i = 1; i <= 6; i++) assert.equal(walletOf(w, `d${i}`), 2000); assert.equal(assertBalanced(w, id).feeCents, 0);
+});
+
+await test("presença: com todos presentes começa; quem não confirma sai com devolução depois da tolerância; abaixo do mínimo presente cancela", async () => {
+  const w = world(); const id = await filledEvent(w, 7);
+  await present(w, id, ["d1", "d2", "d3", "d4", "d5", "d6"]);
+  await advanceCompetition(w.db as never, id, envAt(EV_START + 60_000)); assert.equal(comp(w, id).status, "confirmed", "espera a tolerância");
+  assert.equal(await advanceCompetition(w.db as never, id, envAt(EV_START + 16 * 60_000)), "live");
+  assert.deepEqual(comp(w, id).participantIds.sort(), ["d1", "d2", "d3", "d4", "d5", "d6"]); assert.equal(walletOf(w, "d7"), 1000, "quem faltou foi devolvido"); assert.equal(comp(w, id).money.holds.d7.state, "refunded");
+  assert.deepEqual(rows(w, "competition_ledger", "competitionId", id).filter(l => l.type === "refund").map(l => l.userId), ["d7"]);
+  const w2 = world(); const id2 = await filledEvent(w2, 6); await present(w2, id2, ["d1", "d2", "d3", "d4", "d5", "d6"]);
+  assert.equal(await advanceCompetition(w2.db as never, id2, envAt(EV_START + 1)), "live", "todos presentes: começa na hora");
+  const w3 = world(); const id3 = await filledEvent(w3, 6); await present(w3, id3, ["d1", "d2", "d3", "d4"]);
+  assert.equal(await advanceCompetition(w3.db as never, id3, envAt(EV_START + 16 * 60_000)), "cancelled"); assert.equal(comp(w3, id3).closedReason, "presence_missing");
+  for (let i = 1; i <= 6; i++) assert.equal(walletOf(w3, `d${i}`), 1000); assertBalanced(w3, id3);
+});
+
+await test("as 9 linhas do plano de negócio de ponta a ponta: 5, 10 e 15+ inscritos × R$ 10/15/20 — prêmios, taxa de 25% e todo premiado recebe mais do que pagou", async () => {
+  const table: Record<string, number[]> = { "5:1000": [2438, 1312], "5:1500": [3657, 1968], "5:2000": [4875, 2625], "10:1000": [3750, 2250, 1500], "10:1500": [5625, 3375, 2250], "10:2000": [7500, 4500, 3000] };
+  for (const [key, expected] of Object.entries(table)) {
+    const [n, entry] = key.split(":").map(Number); const w = world(); const id = await filledEvent(w, n, entry);
+    const ids = Array.from({ length: n }, (_, i) => `d${i + 1}`); await present(w, id, ids); await advanceCompetition(w.db as never, id, envAt(EV_START + 1)); assert.equal(comp(w, id).status, "live");
+    for (let i = 0; i < n; i++) for (let t = 0; t < n - i; t++) await tripAt(w, `t${i}_${t}`, ids[i], EV_START + 5 * 60_000 + (i * 10 + t) * 1000);
+    await closeEvent(w, id);
+    const got = ids.map(uid => walletOf(w, uid)).filter(x => x > 0).sort((a, b) => b - a);
+    assert.deepEqual(got, expected, `${n} inscritos × ${entry}`);
+    for (const uid of ids) { const won = walletOf(w, uid); if (won > 0) assert.ok(won > entry, `${uid} recebeu ${won} pagando ${entry}`); }
+    const b = assertBalanced(w, id); assert.equal(b.heldCents, entry * n); assert.equal(b.prizeCents + b.feeCents, entry * n);
+    assert.equal(b.feeCents, Math.floor((entry * n * 2500 + 5000) / 10_000), "taxa de 25%");
+  }
+});
+
+await test("20 inscritos: 5 premiados 35/25/18/12/10; empate dividido; evento sem nenhuma viagem válida devolve tudo", async () => {
+  const w = world(); const id = await filledEvent(w, 20, 2000); const ids = Array.from({ length: 20 }, (_, i) => `d${i + 1}`); await present(w, id, ids); await advanceCompetition(w.db as never, id, envAt(EV_START + 1));
+  // d1 e d2 empatam em 1º (3 viagens); d3 3º…; o resto com menos viagens e sem premiação
+  const plan: Record<string, number> = { d1: 3, d2: 3, d3: 2, d4: 2, d5: 1 };
+  for (const [uid, count] of Object.entries(plan)) for (let t = 0; t < count; t++) await tripAt(w, `z${uid}${t}`, uid, EV_START + 5 * 60_000 + t * 60_000 + Number(uid.slice(1)));
+  await closeEvent(w, id);
+  const pot = 40_000 - 10_000;   // 20 × R$ 20 = R$ 400,00; taxa R$ 100,00; pote R$ 300,00
+  assert.equal(assertBalanced(w, id).feeCents, 10_000);
+  const total = ids.reduce((s, uid) => s + walletOf(w, uid), 0); assert.equal(total, pot, "todo o pote foi distribuído, sem sobra nem falta");
+  assert.equal(walletOf(w, "d1") + walletOf(w, "d2"), Math.floor(pot * 0.35) + Math.floor(pot * 0.25) + (pot - [0.35, 0.25, 0.18, 0.12, 0.10].reduce((s, x) => s + Math.floor(pot * x), 0)), "empate em 1º divide as cotas de 1º e 2º (e a sobra vai ao 1º)");
+  assert.ok(walletOf(w, "d6") === 0 && walletOf(w, "d20") === 0);
+  const w2 = world(); const id2 = await filledEvent(w2, 5, 1000); const ids2 = ["d1", "d2", "d3", "d4", "d5"]; await present(w2, id2, ids2); await advanceCompetition(w2.db as never, id2, envAt(EV_START + 1)); await closeEvent(w2, id2);
+  for (const uid of ids2) assert.equal(walletOf(w2, uid), 1000, "ninguém pontuou: devolve a inscrição"); assert.equal(assertBalanced(w2, id2).feeCents, 0);
+});
+
+await test("fuzz de eventos: 120 eventos aleatórios (inscritos, saídas, faltas, empates, cancelamento) — retido = prêmio + devolução + taxa em todos e prêmio sempre maior que a inscrição", async () => {
+  let seed = 77031205; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+  let held = 0, out = 0, fees = 0;
+  for (let n = 0; n < 120; n++) {
+    const w = world(); seedDrivers(w, 20); money(w, { limites: { dailyCents: 1_000_000 } });
+    const entry = [1000, 1500, 2000][Math.floor(rnd() * 3)], count = 2 + Math.floor(rnd() * 19), id = await potEvent(w, { entryCents: entry });
+    for (let i = 1; i <= count; i++) await join(w, id, `d${i}`, entry, NOW + 60_000 + i * 1000);
+    let ids = Array.from({ length: count }, (_, i) => `d${i + 1}`);
+    if (rnd() < 0.3 && ids.length > 1) { const leaver = ids.pop()!; await leaveEvent(w.db as never, ctx(leaver), { competitionId: id }, envAt(NOW + 2 * HOUR)); }
+    if (rnd() < 0.1) { await cancelOfficialEvent(w.db as never, org, { competitionId: id }, envAt(NOW + 2 * HOUR)); }
+    else {
+      const showing = ids.filter(() => rnd() > 0.15); if (comp(w, id).status === "confirmed") await present(w, id, showing, NOW + 2 * HOUR);
+      await advanceCompetition(w.db as never, id, envAt(EV_START + 16 * 60_000));
+      if (comp(w, id).status === "live") {
+        const live = comp(w, id).participantIds as string[];
+        for (const uid of live) { const k = Math.floor(rnd() * 4); for (let t = 0; t < k; t++) await tripAt(w, `f${uid}${t}`, uid, EV_START + 20 * 60_000 + t * 60_000 + Number(uid.slice(1))); }
+        await closeEvent(w, id); assert.equal(comp(w, id).status, "completed");
+        for (const uid of live) { const won = walletOf(w, uid); if (won > 0 && won !== entry) assert.ok(won > entry, `${uid}: recebeu ${won} pagando ${entry} (${live.length} inscritos)`); }
+      }
+    }
+    const b = ledgerBalance(ledgerOf(w, id)); assert.equal(b.balanced, true, `evento ${n}: ${JSON.stringify(b)}`); assert.equal(b.custodyCents, 0, `evento ${n} terminou com custódia ${b.custodyCents}`);
+    const wallet = rows(w, "competition_wallet_entries").filter(e => e.competitionId === id).reduce((s, e) => s + e.amountCents, 0); assert.equal(wallet, b.prizeCents + b.refundCents);
+    held += b.heldCents; out += b.prizeCents + b.refundCents; fees += b.feeCents;
+  }
+  assert.equal(held, out + fees); assert.ok(fees > 0, "houve eventos com taxa");
 });
 
 console.log(`\n${checks} verificações do fluxo de dinheiro da Arena passaram (banco simulado; emulador do Firestore não executado).`);

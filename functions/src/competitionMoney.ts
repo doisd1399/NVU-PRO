@@ -6,7 +6,7 @@
  * Os VALORES (níveis, taxas, vagas, divisão) são parâmetros da organização (`competition_settings/money`) e são GRAVADOS em cada
  * competição quando ela nasce: mudar um parâmetro nunca altera uma disputa em andamento.
  */
-import { splitPrize } from "./competitionPolicy";
+import { LIMITS, splitPrize, type Member, type Status } from "./competitionPolicy";
 import { fail } from "./operationalCommandPolicy";
 
 export const MONEY_SETTINGS_DOC = "money";
@@ -167,20 +167,23 @@ export function eventPot(entryCents: number, count: number, feeBps: number) {
 }
 
 /**
- * Liquidação de um evento com pote. Premiados seguem a faixa travada pelo número de inscritos; centavos para baixo e a sobra vai ao 1º
- * (a regra do `splitPrize`). Evento em que ninguém fez uma viagem válida não aconteceu: devolve tudo, sem taxa.
+ * Liquidação de um evento com pote. Só PONTUA quem fez ao menos uma viagem válida: sem pontuação não há prêmio. Premiados seguem a faixa
+ * travada pelo número de inscritos; centavos para baixo e a sobra vai ao 1º (a regra do `splitPrize`).
+ * Devolve tudo, sem taxa, quando (a) ninguém pontuou (o evento não aconteceu) ou (b) o empate é tão grande que algum premiado receberia
+ * MENOS do que pagou — a regra do plano é que todo premiado sai com mais do que colocou.
  */
 export function eventSettlement(input: { entryCents: number; feeBps: number; holders: string[]; shares: number[]; standing: { id: string; position: number; valid: number }[] }): Settlement {
   const holders = [...new Set(input.holders)].sort();
   const refundAll = (reason: Settlement["reason"]): Settlement => ({ entries: Object.fromEntries(holders.map(uid => [uid, { kind: "refund" as const, amountCents: input.entryCents }])), feeCents: 0, grossCents: input.entryCents * holders.length, reason });
-  const ranked = input.standing.filter(s => holders.includes(s.id));
-  if (!holders.length || !input.shares.length || !ranked.some(s => s.valid > 0)) return refundAll("refund_all");
+  const scored = input.standing.filter(s => holders.includes(s.id) && s.valid > 0);
+  if (!holders.length || !input.shares.length || !scored.length) return refundAll("refund_all");
   const pot = eventPot(input.entryCents, holders.length, input.feeBps);
-  const split = splitPrize({ totalCents: pot.potCents, shares: input.shares }, ranked.map(s => ({ id: s.id, position: s.position })));
+  const split = splitPrize({ totalCents: pot.potCents, shares: input.shares }, scored.map(s => ({ id: s.id, position: s.position })));
   let distributed = Object.values(split).reduce((a, b) => a + b, 0);
-  const first = [...ranked].sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : 1))[0];
+  const first = [...scored].sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : 1))[0];
   // Defesa: a soma distribuída fecha SEMPRE com o pote (a diferença, se houver, vai ao 1º colocado).
   if (distributed !== pot.potCents) { split[first.id] = (split[first.id] || 0) + (pot.potCents - distributed); distributed = pot.potCents; }
+  if (Object.values(split).some(cents => cents > 0 && cents <= input.entryCents)) return refundAll("draw");
   const entries: Record<string, MoneyLine> = {};
   for (const [uid, cents] of Object.entries(split)) if (cents > 0) entries[uid] = { kind: "prize", amountCents: cents };
   return { entries, feeCents: pot.feeCents, grossCents: pot.grossCents, reason: "winner" };
@@ -220,4 +223,22 @@ export function pairCheck(entries: unknown, nowMs: number, competitionId: string
   }
   if (recent.length >= limits.pairPerDay) return { ok: false, message: `Limite de ${limits.pairPerDay} ${limits.pairPerDay === 1 ? "desafio" : "desafios"} com valor por dia com a mesma pessoa. Tente de novo amanhã.` };
   return { ok: true, entries: [...recent, { atMs: nowMs, competitionId }] };
+}
+
+// ───────────────────────── Evento com pote: relógio ─────────────────────────
+/**
+ * Estado de um evento com pote ANTES do início. Diferente do evento de vagas fixas: ele acontece com qualquer número de inscritos entre o
+ * mínimo e as vagas. Antes do horário: `confirmed` quando atinge o mínimo (as inscrições continuam abertas até o início). No horário:
+ * com todos presentes começa; senão espera a tolerância e começa só com quem confirmou presença (os demais saem com devolução); abaixo do
+ * mínimo cancela e devolve tudo.
+ */
+export function potEventTransition(c: { members: Record<string, Member>; version: number; terms: { startsAtMs: number } }, minParticipants: number, nowMs: number): { status: Status; reason: string; drop: string[] } {
+  const entries = Object.entries(c.members || {}), count = entries.length;
+  const present = entries.filter(([, m]) => m.presenceVersion === c.version && m.presenceAtMs > 0 && m.vehicle !== null).map(([uid]) => uid);
+  if (nowMs < c.terms.startsAtMs) return { status: count >= minParticipants ? "confirmed" : "invited", reason: "", drop: [] };
+  if (count < minParticipants) return { status: "cancelled", reason: "below_minimum", drop: [] };
+  if (present.length === count) return { status: "live", reason: "", drop: [] };
+  if (nowMs < c.terms.startsAtMs + LIMITS.presenceGraceMs) return { status: "confirmed", reason: "", drop: [] };
+  if (present.length < minParticipants) return { status: "cancelled", reason: "presence_missing", drop: [] };
+  return { status: "live", reason: "", drop: entries.map(([uid]) => uid).filter(uid => !present.includes(uid)) };
 }

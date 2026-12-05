@@ -13,7 +13,7 @@ import {
   type Context, type Data, type DB, type Env, type Loaded, type Tx,
 } from "./competitionShared";
 import { readCompanyAccess } from "./companyAccess";
-import { pairCheck, pairKey } from "./competitionMoney";
+import { pairCheck, pairKey, potEventTransition } from "./competitionMoney";
 import { assertPaymentUsable, challengeMoneyDoc, moneyOf, pairRef, planChallengeMoney, readPaymentForHold, refundHolds, writeHold, type Hold, type MoneyDoc } from "./competitionMoneyOps";
 import { fail, id, text } from "./operationalCommandPolicy";
 
@@ -201,16 +201,24 @@ async function readPasses(tx: Tx, db: DB, c: Data): Promise<PassSnaps> {
 
 /** Aplica a transição natural do estado (aceites, presença, horário, expiração) e mexe nos passes: consome ao começar, libera ao encerrar sem começar. */
 export function settle(tx: Tx, env: Env, ref: FirebaseFirestore.DocumentReference, c: Data, passes: PassSnaps, extra: Data = {}, db?: DB): { status: Status; changed: boolean; reason: string } {
-  const next = preStartTransition(likeOf({ ...c, ...extra }), env.now, Number(c.createdAtMs) || env.now, { ignoreInviteTtl: c.kind === "event" });
+  const merged = { ...c, ...extra }, money = (extra.money ?? c.money) as MoneyDoc | undefined;
+  // Evento com pote acontece com qualquer número de inscritos entre o mínimo e as vagas (as regras de vagas fixas não valem).
+  const pot = money?.kind === "event" && c.kind === "event" ? potEventTransition(likeOf(merged) as never, Number(money.minParticipants) || 1, env.now) : null;
+  const next = pot ? { status: pot.status, reason: pot.reason } : preStartTransition(likeOf(merged), env.now, Number(c.createdAtMs) || env.now, { ignoreInviteTtl: c.kind === "event" });
   const patch: Data = { ...extra, updatedAtMs: env.now };
   if (next.status === "live") {
     for (const p of passes) if (p.snap.exists) writePassMove(tx, p.snap.ref, p.snap.data() || {}, "consume", ref.id, env);
     patch.status = "live"; patch.startedAtMs = env.now;
+    // Quem não confirmou presença sai do evento com pote e o valor volta para a carteira (sem taxa).
+    if (pot && pot.drop.length && money && db) {
+      const members = { ...(merged.members as Record<string, Member>) }; for (const uid of pot.drop) delete members[uid];
+      patch.members = members; patch.participantIds = Object.keys(members); patch.companyIds = [...new Set(Object.values(members).map(m => m.companyId))];
+      patch.money = refundHolds(tx, db, env, ref.id, money, pot.drop);
+    }
   } else if (["cancelled", "declined", "expired"].includes(next.status)) {
     for (const p of passes) if (p.snap.exists && (p.snap.get("state") === "reserved")) writePassMove(tx, p.snap.ref, p.snap.data() || {}, "release", ref.id, env);
     patch.status = next.status; patch.closedReason = next.reason; patch.endedAtMs = env.now;
-    // Competição com valor que não aconteceu (recusa, prazo, presença): TODAS as retenções voltam para a carteira, sem taxa.
-    const money = (extra.money ?? c.money) as MoneyDoc | undefined;
+    // Competição com valor que não aconteceu (recusa, prazo, presença, evento abaixo do mínimo): TODAS as retenções voltam para a carteira, sem taxa.
     if (money && db) patch.money = refundHolds(tx, db, env, ref.id, money);
   } else patch.status = next.status;
   tx.update(ref, patch);
@@ -222,8 +230,9 @@ async function announce(db: DB, env: Env, competitionId: string, c: Data, status
   if (status === "confirmed") await notify(db, env, everyone, { type: "COMPETITION_CONFIRMED", competitionId, refKey: `${competitionId}_v${c.version}`, title: "Desafio confirmado", message: `Todos aceitaram ${c.title}. Confirme sua presença e o veículo antes do início.` });
   else if (status === "live") await notify(db, env, everyone, { type: "COMPETITION_STARTED", competitionId, title: "Desafio começou", message: `${c.title} começou. Suas viagens válidas já contam.` });
   else if (["cancelled", "declined", "expired"].includes(status)) {
-    const why = status === "declined" ? "Um participante recusou." : status === "expired" ? "O prazo para os aceites acabou." : reason === "presence_missing" ? "Nem todos confirmaram presença a tempo." : "A competição foi cancelada.";
-    await notify(db, env, everyone, { type: "COMPETITION_CANCELLED", competitionId, title: "Desafio cancelado", message: `${c.title}: ${why} O passe do criador foi liberado.` });
+    const why = status === "declined" ? "Um participante recusou." : status === "expired" ? "O prazo para os aceites acabou." : reason === "presence_missing" ? "Nem todos confirmaram presença a tempo." : reason === "below_minimum" ? "O evento não atingiu o mínimo de inscritos." : "A competição foi cancelada.";
+    const back = c.money ? "O valor pago voltou para a sua carteira da Arena." : "O passe do criador foi liberado.";
+    await notify(db, env, everyone, { type: "COMPETITION_CANCELLED", competitionId, title: c.kind === "event" ? "Evento cancelado" : "Desafio cancelado", message: `${c.title}: ${why} ${back}` });
   }
 }
 
