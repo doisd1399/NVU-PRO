@@ -211,6 +211,49 @@ public class GtoResultOcrConsensusPolicyTest {
         assertEquals(null, GtoResultOcrConsensusPolicy.rewardedBonusEvidence(java.util.Collections.<String>emptyList()));
     }
 
+    // Tela real do WTDS (print do motorista): Ganhos $ 4074,46 / EXP 407, Danos 0% -0, Estacionamento 50, Bônus Video ADS 0 0, total $ 4074,46 / 457.
+    private static final String WTDS_LABELS = "Resultados\nTotal: EXP:\nGanhos da Viagem:\nDanos a Carga:\nEstacionamento Correto:\nBônus VIdeo ADS:\n";
+
+    @Test
+    public void wtdsResultWithBonusZeroIsAcceptedInEveryReadingOrder() {
+        assertFalse(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus(WTDS_LABELS + "$ 4074,46 407\n0% -0\n50\n0 0\n$ 4074,46 457"));
+        assertFalse(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus(WTDS_LABELS + "407\n-0\n50\n0\n457\n$ 4074,46\n0%\n0\n$ 4074,46"));
+        assertFalse(GtoResultOcrConsensusPolicy.hasConfirmedRewardedBonus(
+            "Resultados\nGanhos da Viagem: $ 4074,46 407\nDanos a Carga: 0% -0\nEstacionamento Correto: 50\nBônus VIdeo ADS: 0 0\n$ 4074,46 457"));
+        assertEquals(null, GtoResultOcrConsensusPolicy.rewardedBonusEvidence(java.util.Arrays.asList(
+            WTDS_LABELS + "$ 4074,46 407\n0% -0\n50\n0 0\n$ 4074,46 457", "$ 4074,46 457", "Ganhos da Viagem: $ 4074,46 407\nBônus VIdeo ADS: 0 0")));
+    }
+
+    @Test
+    public void aDigitMisreadInOneCropDoesNotRefuseATripThatAnotherReadShowsWithoutBonus() {
+        // O total saiu "4874,46" só em uma leitura (7 lido como 8): na ordem de colunas o primeiro valor depois do rótulo parece um bônus.
+        String misread = WTDS_LABELS + "$ 4074,46 407\n0% -0\n50\n0 0\n$ 4874,46 457";
+        String good = "Ganhos da Viagem: $ 4074,46 407\nBônus VIdeo ADS: 0 0\n$ 4074,46 457";
+        assertEquals(null, GtoResultOcrConsensusPolicy.rewardedBonusEvidence(java.util.Arrays.asList(misread, good)));
+        assertEquals(null, GtoResultOcrConsensusPolicy.rewardedBonusEvidence(java.util.Arrays.asList(good, misread, good)));
+        // O ganho lido errado ("1074,46") em uma leitura e certo na outra.
+        String misreadEarnings = WTDS_LABELS + "$ 1074,46 407\n0% -0\n50\n0 0\n$ 4074,46 457";
+        assertEquals(null, GtoResultOcrConsensusPolicy.rewardedBonusEvidence(java.util.Arrays.asList(misreadEarnings, good)));
+    }
+
+    @Test
+    public void aColumnGuessIsStillRefusedWhenNoOtherReadContradictsItOrAllReadsAgree() {
+        String withBonus = "Ganhos da Viagem:\nDanos a Carga:\nEstacionamento Correto:\nBônus Video ADS:\n$ 46802,29 4680\n0% -0\n50\n$ 4680,23 468\n$ 51482,52 5198";
+        // Uma leitura só, ou várias leituras iguais: ninguém contradiz, bloqueia.
+        assertTrue(GtoResultOcrConsensusPolicy.rewardedBonusEvidence(java.util.Arrays.asList(withBonus)) != null);
+        assertTrue(GtoResultOcrConsensusPolicy.rewardedBonusEvidence(java.util.Arrays.asList(withBonus, withBonus)) != null);
+        // Uma leitura sem rótulo de bônus legível não conta como contradição.
+        assertTrue(GtoResultOcrConsensusPolicy.rewardedBonusEvidence(java.util.Arrays.asList(withBonus, "$ 51482,52 5198", "Ganhos da Viagem:\nBônus Video ADS:")) != null);
+    }
+
+    @Test
+    public void moneyOnTheBonusRowOrAdWordingIsRefusedEvenIfOtherReadsLookClean() {
+        String clean = "Ganhos da Viagem: $ 8806,33 880\nBônus Video ADS: 0 0\n$ 8806,33 930";
+        assertEquals("valor de bônus lido: 880,63", GtoResultOcrConsensusPolicy.rewardedBonusEvidence(java.util.Arrays.asList(
+            clean, clean, "Ganhos da Viagem: $ 8806,33 880\nBônus Video ADS: $ 880,63 88\n$ 9686,96 968")));
+        assertEquals("texto de anúncio concluído", GtoResultOcrConsensusPolicy.rewardedBonusEvidence(java.util.Arrays.asList(clean, clean, "Anúncio assistido")));
+    }
+
     @Test
     public void adWordingIsJudgedPerLineNotAcrossTheWholeScreen() {
         // "Bônus" é rótulo fixo da tela: não pode se juntar a um "recebido" solto em outro canto.

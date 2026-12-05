@@ -353,22 +353,30 @@ final class GtoResultOcrConsensusPolicy {
      */
     static String rewardedBonusEvidence(java.util.List<String> reads) {
         if (reads == null) return null;
+        String weakEvidence = null;
+        int weak = 0, clean = 0;
         for (String read : reads) {
-            String evidence = rewardedBonusEvidence(read);
-            if (evidence != null) return evidence;
+            BonusRead judged = judgeBonusRead(read);
+            // Proof in the read itself (money on the label's own row, an "ad watched" phrase): one read is enough.
+            if (judged.strong != null) return judged.strong;
+            if (judged.weak != null) { weak++; if (weakEvidence == null) weakEvidence = judged.weak; }
+            else if (judged.clean) clean++;
         }
-        return null;
+        // A value that only FOLLOWS the label in the reading order (columns) is a guess: OCR misreads a digit of the
+        // earnings or of the total in one crop and the guess looks like a bonus. Another read of the same screen that
+        // shows the bonus cell as zero (or as the earnings column) outvotes it; a real bonus shows up in every read.
+        return weak > clean ? weakEvidence : null;
     }
 
-    private static boolean isMoneyLike(String gapBeforeNumber, String number) {
-        boolean sign = gapBeforeNumber != null && java.util.regex.Pattern.compile("r\\$|us\\$|eur|usd|brl|€|\\$").matcher(gapBeforeNumber).find();
-        boolean decimals = number != null && number.matches(".*[.,][0-9]{1,2}");
-        return sign || decimals;
+    /** What one OCR read says about the bonus: proof, a column-order guess, or a bonus cell that is clearly not a bonus. */
+    private static final class BonusRead {
+        String strong, weak;
+        boolean clean;
     }
 
-    /** Short description of what proves the bonus in this one read, or null. */
-    static String rewardedBonusEvidence(String rawText) {
-        if (rawText == null || rawText.trim().isEmpty()) return null;
+    private static BonusRead judgeBonusRead(String rawText) {
+        BonusRead result = new BonusRead();
+        if (rawText == null || rawText.trim().isEmpty()) return result;
         // Line breaks are kept: they tell a value printed on the label's own row from one that OCR
         // grouped by column and merely follows the label in the reading order.
         String normalized = Normalizer.normalize(rawText, Normalizer.Form.NFD)
@@ -385,24 +393,39 @@ final class GtoResultOcrConsensusPolicy {
         // a "8" that was a misread "0") is not an amount of money - the game prints money with its
         // sign and cents - so it never proves a bonus on its own.
         java.util.regex.Matcher bonus = java.util.regex.Pattern
-            .compile("bonus[ \\n]+(?:video[ \\n]+)?ads?([ \\n]*[:=]?[ \\n]*(?:r\\$|us\\$|eur|usd|€|\\$)?[ \\n]*)([0-9]+(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2})?)")
+            .compile("bonus[ \\n]+(?:video[ \\n]+)?ads?([ \\n]*[:=]?[ \\n]*(?:r\\$|us\\$|eur|usd|\u20ac|\\$)?[ \\n]*)([0-9]+(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2})?)")
             .matcher(normalized);
         while (bonus.find()) {
             Long cents = parseAmountCents(bonus.group(2));
-            if (cents == null || cents <= 0L) continue;
-            if (!isMoneyLike(bonus.group(1), bonus.group(2))) continue;
-            if (isNeighbouringColumnValue(bonus.group(1), cents, collapsed, bonus.start())) continue;
-            return "valor de bônus lido: " + bonus.group(2);
+            if (cents == null || cents <= 0L) { result.clean = true; continue; }
+            if (!isMoneyLike(bonus.group(1), bonus.group(2))) { result.clean = true; continue; }
+            if (isNeighbouringColumnValue(bonus.group(1), cents, collapsed, bonus.start())) { result.clean = true; continue; }
+            String evidence = "valor de b\u00f4nus lido: " + bonus.group(2);
+            // Same row as the label: the game printed it there. Another row: the first value of the column, a guess.
+            if (bonus.group(1).indexOf('\n') < 0) { result.strong = evidence; return result; }
+            if (result.weak == null) result.weak = evidence;
         }
-        // Wording evidence is judged line by line: "Bônus" (always printed as a label) must not be
+        // Wording evidence is judged line by line: "B\u00f4nus" (always printed as a label) must not be
         // combined with an unrelated "recebido/aplicado" from another part of the screen.
         String[] lines = normalized.split("\n");
         for (int i = 0; i < lines.length; i++) {
-            if (GtoResultCompletionPolicy.isWatchedAdEvidence(lines[i].trim())) return "texto de anúncio concluído";
-            // A phrase wrapped by the game over two lines ("Anúncio" / "assistido") is still one phrase.
-            if (i + 1 < lines.length && GtoResultCompletionPolicy.isWatchedAdPhrase((lines[i] + " " + lines[i + 1]).trim())) return "texto de anúncio concluído";
+            if (GtoResultCompletionPolicy.isWatchedAdEvidence(lines[i].trim())) { result.strong = "texto de an\u00fancio conclu\u00eddo"; return result; }
+            // A phrase wrapped by the game over two lines ("An\u00fancio" / "assistido") is still one phrase.
+            if (i + 1 < lines.length && GtoResultCompletionPolicy.isWatchedAdPhrase((lines[i] + " " + lines[i + 1]).trim())) { result.strong = "texto de an\u00fancio conclu\u00eddo"; return result; }
         }
-        return null;
+        return result;
+    }
+
+    private static boolean isMoneyLike(String gapBeforeNumber, String number) {
+        boolean sign = gapBeforeNumber != null && java.util.regex.Pattern.compile("r\\$|us\\$|eur|usd|brl|€|\\$").matcher(gapBeforeNumber).find();
+        boolean decimals = number != null && number.matches(".*[.,][0-9]{1,2}");
+        return sign || decimals;
+    }
+
+    /** Short description of what proves the bonus in this one read, or null. */
+    static String rewardedBonusEvidence(String rawText) {
+        BonusRead judged = judgeBonusRead(rawText);
+        return judged.strong != null ? judged.strong : judged.weak;
     }
 
     /**
