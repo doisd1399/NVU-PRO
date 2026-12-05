@@ -1,4 +1,8 @@
-# Arena NVU — competições (Android 1.0.662 · Web 2.3.313 · Windows 0.2.38)
+# Arena NVU — competições (Android 1.0.663 · Web 2.3.314 · Windows 0.2.38)
+
+## Obter passe: prêmio por faixa, mais ar no topo e bilhete mais limpo (1.0.663) — só app, sem publicar nada
+- Cada faixa mostra o que o vencedor leva num desafio da faixa (os dois lados colocam o valor e a NVU fica com a taxa do servidor, 15% por padrão): Econômico R$ 17,00 · Mediano R$ 25,50 · Lucrativo R$ 34,00; o resumo no topo acompanha a faixa escolhida. Só vale na prática com o dinheiro ligado.
+- Cabeçalho e conteúdo da tela ficaram mais abaixo; no bilhete pequeno, "1 desafio" fica acima da linha tracejada.
 
 ## Passe em três faixas de preço fixas (1.0.662) — exige publicar `createCompetitionPassOrder`, `confirmCompetitionPassOrderSandbox`, `confirmCompetitionPassOrderPix`, `declareCompetitionPassOrderPaid` e `publishCompetitionEvent`
 - **Faixas fixas.** Econômico R$ 10,00 · Mediano R$ 15,00 · Lucrativo R$ 20,00 (`PASS_TIERS`, iguais no servidor e no app). Quem compra escolhe a faixa em *Obter passe* (3 botões) e a quantidade; o total é `faixa × quantidade`. O pedido e cada passe creditado guardam o `tierId`.

@@ -6,6 +6,8 @@ import { PASS_TIERS, competitionErrorMessage, financeEnvironment, formatMoneyCen
 import { competitionService } from "../../services/competitionService";
 import { proofFileProblem, sendOrderProof } from "../../services/competitionProofService";
 import { useSessionStore } from "../../context/AppContext";
+import { reais, tierPreview } from "../../lib/competitionMoney";
+import { useMoneyConfig } from "../../pages/competitions/useMoneyConfig";
 import { PixQr, copyText } from "../rewards/PaymentParts";
 import { Ticket, type PassObtainedInfo } from "./PassObtained";
 
@@ -25,6 +27,9 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
   const { currentUser } = useSessionStore(), uid = String(currentUser?.id || ""), [file, setFile] = useState<File | null>(null), fileProblem = file ? proofFileProblem(file) : "";
   const obtainedRef = useRef(onObtained); obtainedRef.current = onObtained;
   const environment = settings ? financeEnvironment(settings) : "test";
+  // O que a pessoa recebe se vencer um desafio da faixa: os dois lados colocam o valor da faixa e a NVU fica com a taxa (a do servidor; 15% se ainda não carregou).
+  const { config: money } = useMoneyConfig(String(useSessionStore().currentUser?.id || "")), feeBps = money.desafio?.feeBps ?? 1500;
+  const winOf = (cents: number) => tierPreview(cents, feeBps).winCents;
   const [tierId, setTierId] = useState<PassTierId>(() => passTierOf(resume?.tierId)?.id ?? PASS_TIERS[0].id), price = (passTierOf(tierId) ?? PASS_TIERS[0]).cents;
   const [quantity, setQuantity] = useState(1), [busy, setBusy] = useState(false), [error, setError] = useState(""), [copied, setCopied] = useState("");
   const [reasons, setReasons] = useState<string[]>([]), [requestId] = useState(() => competitionService.newRequestId());
@@ -103,6 +108,7 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
           <small>Passe de organização</small>
           <strong data-testid="buy-price">{formatMoneyCents(price)}</strong>
           <span>cada passe · faixa {(passTierOf(tierId) ?? PASS_TIERS[0]).name}</span>
+          <p className="buy-win" data-testid="buy-win">Vencendo o desafio, você recebe <b>{reais(winOf(price))}</b></p>
         </div>
       </section>
       <ul className="buy-points">
@@ -111,7 +117,7 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
         <li><RotateCcw size={17} aria-hidden="true" /><span>Volta para você se o desafio não acontecer.</span></li>
       </ul>
       <div className="buy-tiers" role="radiogroup" aria-label="Faixa do passe" data-testid="buy-tiers">
-        {PASS_TIERS.map(tier => <button type="button" role="radio" key={tier.id} aria-checked={tierId === tier.id} data-on={tierId === tier.id ? "1" : "0"} disabled={busy} onClick={() => setTierId(tier.id)}><b>{tier.name}</b><span>{formatMoneyCents(tier.cents)}</span></button>)}
+        {PASS_TIERS.map(tier => <button type="button" role="radio" key={tier.id} aria-checked={tierId === tier.id} data-on={tierId === tier.id ? "1" : "0"} disabled={busy} onClick={() => setTierId(tier.id)}><b>{tier.name}</b><span>{formatMoneyCents(tier.cents)}</span><em>leva {reais(winOf(tier.cents))}</em></button>)}
       </div>
       <div className="buy-qty">
         <div><b>Quantidade</b><small>Você tem {available} {available === 1 ? "passe" : "passes"}</small></div>

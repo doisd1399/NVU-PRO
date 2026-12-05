@@ -675,3 +675,16 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 .buy-tiers button b { font-size: 13.5px; font-weight: 600; } .buy-tiers button span { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ar-muted); }
 .buy-tiers button[data-on="1"] { border-color: var(--ar-text); background: var(--ar-soft); } .buy-tiers button[data-on="1"] span { color: var(--ar-text); }
 .buy-tiers button:disabled { opacity: .5; } .buy-tiers button:focus-visible { outline: 2px solid var(--ar-text); outline-offset: 2px; }
+
+/* Passe: mais ar no topo, prêmio de quem vence em cada faixa e "1 desafio" acima da linha tracejada do bilhete. */
+.buy-bar { padding-top: max(28px, calc(env(safe-area-inset-top) + 18px)); padding-bottom: 12px; }
+.buy-body { padding-top: 20px; }
+.buy-hero { padding-top: 22px; }
+.buy-win { margin-top: 6px; font-size: 13px; line-height: 1.35; color: var(--ar-muted); } .buy-win b { color: var(--ar-text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.buy-tiers button em { margin-top: 2px; font-style: normal; font-size: 11px; font-weight: 600; color: var(--ar-muted); font-variant-numeric: tabular-nums; }
+.buy-tiers button[data-on="1"] em { color: var(--ar-text); }
+.pass-ticket[data-size="sm"] .pass-hair { margin: 6px 0 3px; }
+.pass-ticket[data-size="sm"] .pass-note { margin-bottom: 9px; }
+.pass-ticket[data-size="sm"] .pass-perf { bottom: 27%; } .pass-ticket[data-size="sm"] .pass-stub { height: 27%; }
+.pass-note { margin-bottom: 12px; }
+@media (max-height: 660px) { .buy-bar { padding-top: max(16px, env(safe-area-inset-top)); } .buy-hero { padding-top: 6px; } }
