@@ -143,8 +143,8 @@ try {
   await test("perfil: números homologados, garagem (galeria, lista e ficha) e histórico com prêmios (ambiente de testes) e filtros", async () => {
     const p = await page(hubCtx(), "/driver/competicoes"); await tab(p, "Perfil"); await p.waitForTimeout(150);
     let t = await text(p); has(t, ["Motorista · DC Transportes", "Ana Souza", "Disputas", "Vitórias", "Derrotas", "Empates", "Abrir minha garagem", "Abrir histórico"], "perfil");
-    assert.equal(await p.getByRole("button", { name: /^Desafiar/ }).count(), 0, "não se desafia a si mesmo"); const cover = await p.locator(".arena-hero .arena-cover").boundingBox(), coverImg = await p.locator(".arena-hero .arena-cover > img").evaluate(el => [getComputedStyle(el).objectFit, el.naturalWidth > 0]); assert.equal(cover.x, 0); assert.equal(cover.width, 390, "capa de ponta a ponta"); assert.ok(cover.height >= 285 && cover.height <= 300, `capa maior (${cover.height}px; antes ~179px, 2:1)`); assert.ok(Math.abs(cover.width / cover.height - 4 / 3) < .05, "proporção 4:3"); assert.deepEqual(coverImg, ["cover", true], "imagem cobre sem deformar");
-    const idBox = await p.locator(".arena-id h2").boundingBox(), avaBox = await p.locator(".arena-hero .arena-ava").boundingBox(); assert.ok(avaBox.y + avaBox.height > cover.y + cover.height - 2 && idBox.y > avaBox.y + avaBox.height - 4, "avatar sobre a base da capa e o nome logo abaixo, sem sobreposição");
+    assert.equal(await p.getByRole("button", { name: /^Desafiar/ }).count(), 0, "não se desafia a si mesmo"); const cover = await p.locator(".arena-pbanner").boundingBox(), coverImg = await p.locator(".arena-pbanner-media > img").evaluate(el => [getComputedStyle(el).objectFit, el.naturalWidth > 0]); assert.equal(cover.x, 0); assert.equal(cover.width, 390, "capa de ponta a ponta"); assert.ok(cover.y <= 1 && cover.height >= 170 && cover.height <= 300, `capa encostada no topo (${cover.y}, ${cover.height}px)`); assert.deepEqual(coverImg, ["cover", true], "imagem cobre sem deformar");
+    const idBox = await p.locator(".arena-id h2").boundingBox(), avaBox = await p.locator(".arena-pbanner .arena-ava").boundingBox(); assert.ok(avaBox.y + avaBox.height > cover.y + cover.height - 2 && idBox.y > avaBox.y + avaBox.height - 4, "avatar sobre a base da capa e o nome logo abaixo, sem sobreposição");
     await shot(p, "04-arena-perfil"); await noSideScroll(p, "perfil");
     await p.getByRole("button", { name: "Abrir minha garagem" }).click(); await p.waitForTimeout(250); assert.match(await p.evaluate(() => window.__path), /v=garagem/, "o perfil próprio abre a Garagem (onde a foto é trocada)");
     await p.getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(200);
@@ -156,26 +156,42 @@ try {
     await p.getByRole("radio", { name: "Eventos" }).click(); assert.doesNotMatch(await text(p), /Ana × Bia/, "filtro Eventos esconde desafios");
     await shot(p, "06-arena-historico"); await noSideScroll(p, "histórico"); await done(p);
   });
-  await test("perfil: a capa é a do perfil normal (8:3), de ponta a ponta e encostada no cabeçalho; sem capa, a cena padrão; a de outra pessoa vem da cópia pública", async () => {
+  await test("perfil: a capa (a do perfil normal, ou a cena padrão) vai de ponta a ponta POR TRÁS do cabeçalho transparente com ícones brancos; a de outra pessoa vem da cópia pública", async () => {
     const svg = (w, h, c) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="${c}"/></svg>`)}`;
     const c = hubCtx(); c.covers = { "driver:u1": svg(800, 300, "#2a9d9f"), "driver:u3": svg(800, 300, "#c0392b") };
     c.profiles["driver:u3"] = { success: true, kind: "driver", id: "u3", name: "Caio Lima", photoURL: "", description: "", companyId: "A", companyName: "DC Transportes", debut: true, stats: null, recent: [], favorites: [] };
-    let p = await page(c, "/driver/competicoes"); await tab(p, "Perfil"); await p.waitForTimeout(250);
-    const cover = await p.locator(".arena-hero .arena-cover").boundingBox(), img = await p.locator(".arena-hero .arena-cover > img").evaluate(el => [el.getAttribute("src").startsWith("data:image/svg"), el.naturalWidth > 0, getComputedStyle(el).objectFit]);
+    // cabeçalho do app simulado (fixo, 64 px, fundo claro, menu e avisos): a capa precisa ficar atrás dele
+    const withHeader = p => p.evaluate(() => { const h = document.createElement("header"); h.className = "nvu-native-header"; h.setAttribute("style", "position:fixed;top:0;left:0;right:0;height:64px;background:rgb(255,255,255);color:rgb(20,20,20);z-index:50;display:flex;gap:8px;align-items:center;padding:0 12px"); h.innerHTML = '<button type="button" aria-label="Menu" style="color:rgb(20,20,20);background:rgb(240,240,240)">≡</button><button type="button" aria-label="Avisos" style="color:rgb(20,20,20)">🔔</button>'; document.body.appendChild(h); window.dispatchEvent(new Event("resize")); });
+    let p = await page(c, "/driver/competicoes"); await tab(p, "Perfil"); await p.waitForTimeout(250); await withHeader(p); await p.waitForTimeout(200);
+    const cover = await p.locator(".arena-pbanner").boundingBox(), media = await p.locator(".arena-pbanner-media > img").boundingBox(), img = await p.locator(".arena-pbanner-media > img").evaluate(el => [el.getAttribute("src").startsWith("data:image/svg"), el.naturalWidth > 0, getComputedStyle(el).objectFit]);
     assert.equal(await p.getByTestId("arena-profile-cover").getAttribute("data-cover"), "own", "usa a capa do perfil normal");
-    assert.deepEqual(img, [true, true, "cover"], "é a imagem do perfil, sem deformar"); assert.equal(cover.x, 0); assert.equal(cover.width, 390, "de ponta a ponta"); assert.ok(Math.abs(cover.width / cover.height - 8 / 3) < .05, `proporção 8:3 como no perfil normal (${cover.width}x${cover.height})`);
-    assert.ok(cover.y <= 1, `encostada no cabeçalho, sem faixa acima (y=${cover.y})`); assert.equal(await p.evaluate(() => document.documentElement.dataset.nvuArenaHero), "inline", "o conteúdo do app perde o recuo lateral enquanto a capa está na tela");
-    const avaBox = await p.locator(".arena-hero .arena-ava").boundingBox(), idBox = await p.locator(".arena-id h2").boundingBox(); assert.ok(avaBox.y < cover.y + cover.height && avaBox.y + avaBox.height > cover.y + cover.height, "a foto da pessoa sobrepõe a base da capa"); assert.ok(idBox.y > avaBox.y + avaBox.height - 4, "o nome fica abaixo da foto");
+    assert.deepEqual(img, [true, true, "cover"], "é a imagem do perfil, sem deformar"); assert.equal(cover.x, 0); assert.equal(cover.width, 390, "de ponta a ponta");
+    assert.ok(cover.y <= 1, `encostada no topo da tela, atrás do cabeçalho (y=${cover.y})`); assert.ok(Math.abs(media.width - cover.width) < 1 && Math.abs(media.height - cover.height) < 1, "a imagem preenche toda a área da capa");
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.nvuArenaHero), "photo", "celular: foto atrás do cabeçalho (marca da Arena)");
+    const header = await p.evaluate(() => { const h = document.querySelector(".nvu-native-header"), b = h.querySelector("button"); return { bg: getComputedStyle(h).backgroundColor, ink: getComputedStyle(b).color, top: document.querySelector(".arena-pbanner").style.getPropertyValue("--pb-top") }; });
+    assert.equal(header.bg, "rgba(0, 0, 0, 0)", "cabeçalho transparente sobre a capa"); assert.equal(header.ink, "rgb(255, 255, 255)", "ícones do cabeçalho brancos"); assert.equal(header.top, "64px", "a capa conhece a base do cabeçalho");
+    const back = await p.locator(".arena-pbanner-back").count(); assert.equal(back, 0, "no hub o perfil é uma aba: sem botão de voltar");
+    const avaBox = await p.locator(".arena-pbanner .arena-ava").boundingBox(), idBox = await p.locator(".arena-id h2").boundingBox(); assert.ok(avaBox.y < cover.y + cover.height && avaBox.y + avaBox.height > cover.y + cover.height, "a foto da pessoa sobrepõe a base da capa"); assert.ok(idBox.y > avaBox.y + avaBox.height - 4, "o nome fica abaixo da foto");
     const own = (await p.evaluate(() => window.__coverCalls)).find(x => x.profileId === "u1"); assert.deepEqual(own, { scope: "driver", profileId: "u1", publicSource: false }, "o próprio perfil lê a capa do perfil");
-    await shot(p, "04b-arena-perfil-capa"); await noSideScroll(p, "perfil com capa"); await tab(p, "Início"); await p.waitForTimeout(200);
+    await shot(p, "04b-arena-perfil-capa"); await noSideScroll(p, "perfil com capa");
+    // rolando para baixo da capa, o cabeçalho volta a ser sólido e os ícones à cor de sempre
+    await p.evaluate(() => window.scrollTo(0, 900)); await p.waitForTimeout(250);
+    const solid = await p.evaluate(() => ({ mark: document.documentElement.dataset.nvuArenaHero, bg: getComputedStyle(document.querySelector(".nvu-native-header")).backgroundColor }));
+    if (await p.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 300)) { assert.equal(solid.mark, "solid", "rolou para baixo da capa: cabeçalho sólido"); assert.equal(solid.bg, "rgb(255, 255, 255)"); }
+    await p.evaluate(() => window.scrollTo(0, 0)); await tab(p, "Início"); await p.waitForTimeout(200);
     assert.notEqual(await p.evaluate(() => document.documentElement.dataset.nvuArenaHero), undefined, "o início da Arena segue com a sua própria marca"); await done(p);
-    // sem capa cadastrada: a cena padrão da Arena (4:3), como antes
+    // sem capa cadastrada: a cena padrão da Arena, também atrás do cabeçalho
     c.covers = {}; p = await page(c, "/driver/competicoes"); await tab(p, "Perfil"); await p.waitForTimeout(250);
-    assert.equal(await p.getByTestId("arena-profile-cover").getAttribute("data-cover"), "scene"); const scene = await p.locator(".arena-hero .arena-cover").boundingBox(); assert.ok(Math.abs(scene.width / scene.height - 4 / 3) < .05, "sem capa: cena padrão 4:3"); await done(p);
-    // perfil de outra pessoa: capa pública (nunca o documento privado) e mesma largura total
-    c.covers = { "driver:u3": svg(800, 300, "#c0392b") }; p = await page(c, "/driver/competicoes/perfil/driver/u3"); await p.waitForTimeout(250);
-    assert.equal(await p.getByTestId("arena-profile-cover").getAttribute("data-cover"), "own"); const other = await p.locator(".arena-hero .arena-cover").boundingBox(); assert.equal(other.x, 0); assert.equal(other.width, 390);
-    assert.ok((await p.evaluate(() => window.__coverCalls)).some(x => x.profileId === "u3" && x.publicSource === true), "o perfil de outra pessoa usa a cópia pública"); await done(p);
+    assert.equal(await p.getByTestId("arena-profile-cover").getAttribute("data-cover"), "scene"); const scene = await p.locator(".arena-pbanner").boundingBox(); assert.equal(scene.width, 390); assert.ok(scene.y <= 1, "sem capa: a cena padrão também vai até o topo"); assert.equal(await p.evaluate(() => document.documentElement.dataset.nvuArenaHero), "photo"); await done(p);
+    // perfil de outra pessoa: capa pública (nunca o documento privado), de ponta a ponta, com botão de voltar sobre a imagem logo abaixo do cabeçalho
+    c.covers = { "driver:u3": svg(800, 300, "#c0392b") }; p = await page(c, "/driver/competicoes/perfil/driver/u3"); await p.waitForTimeout(250); await withHeader(p); await p.waitForTimeout(200);
+    assert.equal(await p.getByTestId("arena-profile-cover").getAttribute("data-cover"), "own"); const other = await p.locator(".arena-pbanner").boundingBox(); assert.equal(other.x, 0); assert.equal(other.width, 390); assert.ok(other.y <= 1);
+    const backBox = await p.locator(".arena-pbanner-back").boundingBox(); assert.ok(backBox.y >= 64 && backBox.y < 100 && backBox.width >= 40, `botão voltar sobre a capa, logo abaixo do cabeçalho (y=${backBox.y})`); assert.equal(await p.locator(".arena-top").count(), 0, "sem linha de voltar separada acima da capa");
+    assert.ok((await p.evaluate(() => window.__coverCalls)).some(x => x.profileId === "u3" && x.publicSource === true), "o perfil de outra pessoa usa a cópia pública");
+    await shot(p, "04c-arena-perfil-outro"); await noSideScroll(p, "perfil de outra pessoa"); await p.getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(250); assert.match(await p.evaluate(() => window.__path), /^\/driver\/competicoes/, "Voltar sai do perfil"); await done(p);
+    // computador: cabeçalho sólido de sempre, capa de ponta a ponta no conteúdo, sem ficar atrás dele
+    p = await page(c, "/driver/competicoes/perfil/driver/u3", { width: 1100, height: 800 }); await p.waitForTimeout(250);
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.nvuArenaHero), "inline", "computador: sem cabeçalho transparente"); const wide = await p.locator(".arena-pbanner").boundingBox(); assert.equal(wide.width, 1100); assert.ok(wide.height >= 170 && wide.height <= 280, `altura da capa no computador (${wide.height})`); await done(p);
   });
   await test("perfil de outra pessoa: estreante sem estatística fictícia, Desafiar leva ao novo desafio; perfil do outro mostra números", async () => {
     const c = hubCtx(); c.profiles["driver:u3"] = { success: true, kind: "driver", id: "u3", name: "Caio Lima", photoURL: "", description: "", companyId: "A", companyName: "DC Transportes", debut: true, stats: null, recent: [], favorites: [] };

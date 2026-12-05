@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useArenaBack } from "../../lib/arenaNav";
 import { toast } from "sonner";
-import { Check, LayoutGrid, List } from "lucide-react";
+import { ArrowLeft, Check, LayoutGrid, List } from "lucide-react";
 import { useOperationalStore, useSessionStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
 import { useProfileCover } from "../../hooks/useProfileCover";
@@ -13,7 +13,8 @@ import { fmtDay } from "../partnerships/shared";
 import { Sheet } from "../AssistantPanels";
 import { OfflineBanner, useOnline, useSimulatorLabel, useVehiclePhoto } from "./CompetitionParts";
 import { VehicleCard } from "./VehicleCard";
-import { ArenaButton, Ava, ArenaShell, Cover, Empty, Note, Row, Rows, Section, State, Tile, Tiles, heroScene, type ArenaTab } from "./ArenaParts";
+import { CINEMATIC_OVERLAY_QUERY, useHeaderOverlay } from "./ArenaCinematicHero";
+import { ArenaButton, Ava, ArenaShell, Empty, Note, Row, Rows, Section, State, Tile, Tiles, heroScene, type ArenaTab } from "./ArenaParts";
 import "../VoiceAssistantSettings.css";
 
 type Favorite = CompetitiveProfile["favorites"][number];
@@ -88,34 +89,40 @@ export function OpponentVehicles({ kind, id, name, viewerId }: { kind: "driver" 
 }
 
 /**
- * Libera a largura do conteúdo do app (sem o recuo lateral) enquanto a capa de ponta a ponta está na tela, do mesmo modo que o início
- * da Arena (`data-nvu-arena-hero`). Ao sair, a marca só é removida se foi esta tela que a colocou.
+ * Capa do perfil competitivo: a MESMA imagem do perfil normal da pessoa/empresa (escolhida no editor de perfil) ou, sem capa, a cena
+ * padrão da Arena. Vai de ponta a ponta e POR TRÁS do cabeçalho do app, igual ao início da Arena: no celular o cabeçalho fica transparente
+ * com ícones brancos; ao rolar para baixo da capa ele volta a ser sólido. O botão de voltar fica sobre a imagem, logo abaixo do cabeçalho.
  */
-function useFullBleedHost(enabled: boolean) {
-  useEffect(() => {
-    if (!enabled || typeof document === "undefined") return;
-    const html = document.documentElement;
-    if (html.dataset.nvuArenaHero) return;
-    html.dataset.nvuArenaHero = "inline";
-    return () => { if (html.dataset.nvuArenaHero === "inline") delete html.dataset.nvuArenaHero; };
-  }, [enabled]);
-}
-
-/**
- * Capa do perfil competitivo: a MESMA imagem do perfil normal da pessoa/empresa (escolhida no editor de perfil), de ponta a ponta,
- * encostada no cabeçalho do app. Sem capa cadastrada, fica a cena padrão da Arena.
- */
-function ProfileHero({ profile, own, viewerId }: { profile: CompetitiveProfile; own: boolean; viewerId: string }) {
+function ProfileHero({ profile, own, viewerId, onBack, backLabel }: { profile: CompetitiveProfile; own: boolean; viewerId: string; onBack?: () => void; backLabel: string }) {
   const { currentUser } = useSessionStore();
   const { companies } = useCompanyStore();
   const record = own ? (profile.kind === "company" ? (companies as { id: string }[]).find(company => company.id === profile.id) : currentUser) : null;
   const cover = useProfileCover(viewerId, { scope: profile.kind, profileId: profile.id }, resolveProfileCover(record), { publicSource: !own });
   const [failed, setFailed] = useState("");
   const hasCover = Boolean(cover.src) && failed !== cover.src;
-  useFullBleedHost(hasCover);
-  return <div className="arena-hero" data-big="1" data-cover={hasCover ? "own" : "scene"} data-testid="arena-profile-cover">
-    <Cover src={hasCover ? cover.src : heroScene} ratio={hasCover ? "8-3" : "4-3"} onError={hasCover ? () => setFailed(cover.src) : undefined} />
-    <Ava name={profile.name} photoURL={profile.photoURL} uid={profile.id} size="lg" /></div>;
+  const rootRef = useRef<HTMLElement>(null);
+  useHeaderOverlay(rootRef, true);
+  // distância do topo da tela até a base do cabeçalho: o botão de voltar e a faixa de proteção respeitam a barra de status e o cabeçalho
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root || typeof window === "undefined") return;
+    const mq = typeof window.matchMedia === "function" ? window.matchMedia(CINEMATIC_OVERLAY_QUERY) : null;
+    const measure = () => {
+      const header = document.querySelector<HTMLElement>(".nvu-native-header, .nvu-admin-header");
+      const top = mq?.matches && header ? Math.round(header.getBoundingClientRect().bottom) : 0;
+      root.style.setProperty("--pb-top", `${Math.max(0, top)}px`);
+    };
+    measure();
+    window.addEventListener("resize", measure, { passive: true });
+    mq?.addEventListener?.("change", measure);
+    return () => { window.removeEventListener("resize", measure); mq?.removeEventListener?.("change", measure); };
+  }, []);
+  return <section className="arena-pbanner" ref={rootRef} data-cover={hasCover ? "own" : "scene"} data-testid="arena-profile-cover" aria-label={`Capa de ${profile.name}`}>
+    <div className="arena-pbanner-media" aria-hidden="true"><img src={hasCover ? cover.src : heroScene} alt="" decoding="async" draggable={false} onError={hasCover ? () => setFailed(cover.src) : undefined} /></div>
+    <div className="arena-pbanner-shade" aria-hidden="true" />
+    {onBack ? <div className="arena-pbanner-top"><button type="button" className="arena-pbanner-back" aria-label="Voltar" onClick={onBack}><ArrowLeft size={20} aria-hidden="true" /></button><span>{backLabel}</span></div> : null}
+    <Ava name={profile.name} photoURL={profile.photoURL} uid={profile.id} size="lg" />
+  </section>;
 }
 
 /**
@@ -143,7 +150,7 @@ export function ProfileScreen({ kind, id, nav, onHistory, onGarage, extra }: { k
   const own = (kind === "driver" && id === uid) || (kind === "company" && role === "admin" && id === activeCompanyId);
   const arena = () => goBack(() => navigate(`/${role}/competicoes`, { replace: true }));
   const back = view !== "perfil" ? () => goBack(() => setView(view === "ficha" ? "garagem" : "perfil")) : nav ? undefined : arena;
-  const shell = (title: string | undefined, subtitle: string | undefined, children: React.ReactNode, backLabel = "Perfil competitivo", className?: string) => <ArenaShell title={title} subtitle={subtitle} onBack={back} backLabel={view === "perfil" ? backLabel : view === "garagem" ? "Perfil" : "Garagem"} nav={nav} className={className}>{!online ? <OfflineBanner /> : null}{children}</ArenaShell>;
+  const shell = (title: string | undefined, subtitle: string | undefined, children: React.ReactNode, backLabel = "Perfil competitivo", className?: string, hero?: React.ReactNode) => <ArenaShell title={title} subtitle={subtitle} onBack={hero ? undefined : back} backLabel={view === "perfil" ? backLabel : view === "garagem" ? "Perfil" : "Garagem"} nav={nav} className={className} hero={hero}>{!online ? <OfflineBanner /> : null}{children}</ArenaShell>;
   if (loading) return shell(undefined, undefined, <Empty title="Carregando…" />);
   if (!profile) return shell(undefined, undefined, <Empty title="Perfil indisponível"><span role="alert">{error || "Perfil não encontrado."}</span></Empty>);
 
@@ -166,7 +173,6 @@ export function ProfileScreen({ kind, id, nav, onHistory, onGarage, extra }: { k
   }
 
   return shell(undefined, undefined, <>
-    <ProfileHero profile={profile} own={own} viewerId={uid} />
     <div className="arena-id"><small>{profile.kind === "driver" ? `Motorista · ${orNotInformed(profile.companyName)}` : "Empresa"}</small><h2>{profile.name}</h2><p>{orNotInformed(profile.description)}</p></div>
     {profile.stats ? <Tiles n={4}><Tile value={profile.stats.completed} label="Disputas" /><Tile value={profile.stats.wins} label="Vitórias" /><Tile value={profile.stats.losses} label="Derrotas" /><Tile value={profile.stats.draws} label="Empates" /></Tiles>
       : <div className="arena-banner" role="status"><span>Perfil estreante: ainda não há competições homologadas. As estatísticas aparecem depois do primeiro resultado homologado.</span></div>}
@@ -178,7 +184,7 @@ export function ProfileScreen({ kind, id, nav, onHistory, onGarage, extra }: { k
     {own ? extra : null}
     {profile.recent.length ? <Section title="Últimas disputas"><Rows>{profile.recent.map(item => <Row key={item.competitionId} label={`${item.title} · ${fmtDay(item.endedAtMs)}`}>{OUTCOME_LABEL[item.outcome]}</Row>)}</Rows>
       <Note>{profile.recent.map(item => `${item.title}: ${MODALITY_LABEL[item.modality]} · ${label(item.simulatorId) || "Simulador não informado"}`).slice(0, 1).join("")}</Note></Section> : null}
-  </>, undefined, "arena-profile");
+  </>, undefined, "arena-profile", <ProfileHero profile={profile} own={own} viewerId={uid} onBack={back} backLabel="Perfil competitivo" />);
 }
 
 function FichaVehicle({ vehicle, first, uid, label, onProfile }: { vehicle: Favorite | undefined; first: string; uid: string; label: (id: string) => string; onProfile: () => void }) {

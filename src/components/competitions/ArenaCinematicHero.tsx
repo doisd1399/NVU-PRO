@@ -58,7 +58,7 @@ function createHeaderChrome() {
  *  - "inline": telas largas (cabeçalho sólido de sempre; a foto ocupa toda a largura do conteúdo).
  * Ao sair da Arena a marca é removida: nenhuma outra tela é afetada.
  */
-function useHeaderOverlay(rootRef: React.RefObject<HTMLElement | null>, enabled: boolean) {
+export function useHeaderOverlay(rootRef: React.RefObject<HTMLElement | null>, enabled: boolean) {
   useLayoutEffect(() => {
     const html = document.documentElement, root = rootRef.current;
     if (!enabled || !root) return;
