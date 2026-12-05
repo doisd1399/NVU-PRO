@@ -12,6 +12,7 @@ import {
   ARENA_NAME, ArenaButton, ArenaShell, CalendarItem, ChallengeCard, Chips, Cover, Empty, MonthGroups, Note, RadarSearch, Section, SectionTiles, State, Tile, Tiles, clockOf, hourText, sceneFor, timeSpan, useNow, whenText,
   type ArenaTab,
 } from "../../components/competitions/ArenaParts";
+import { PickerField } from "../../components/competitions/PickerField";
 import { ProfileScreen } from "../../components/competitions/ProfileScreen";
 import { ArenaCinematicHero } from "../../components/competitions/ArenaCinematicHero";
 import { PassObtainedScreen, type PassObtainedInfo } from "../../components/competitions/PassObtained";
@@ -166,10 +167,10 @@ export default function CompetitionsPage() {
     <Chips<HistoryKind> label="Tipo" value={hkind} onChange={setHkind} items={[{ id: "todas", label: "Todas" }, { id: "eventos", label: "Eventos" }, { id: "desafios", label: "Desafios" }]} />
     <button type="button" className="arena-more" aria-expanded={more} onClick={() => setMore(v => !v)}>Mais filtros<ChevronDown size={18} aria-hidden="true" style={{ transform: more ? "rotate(180deg)" : "none" }} /></button>
     {more ? <div className="arena-two">
-      <label className="arena-field"><span>Modalidade</span><select className="arena-select" value={filters.modality} onChange={e => setFilters(f => ({ ...f, modality: e.target.value as Modality | "" }))}><option value="">Todas</option>{(Object.keys(MODALITY_LABEL) as Modality[]).map(m => <option key={m} value={m}>{MODALITY_LABEL[m]}</option>)}</select></label>
-      <label className="arena-field"><span>Simulador</span><select className="arena-select" value={filters.simulatorId} onChange={e => setFilters(f => ({ ...f, simulatorId: e.target.value }))}><option value="">Todos</option>{simulatorOptions.map(s => <option key={String(s.id)} value={String(s.id)}>{String(s.name || s.id)}</option>)}</select></label>
-      <label className="arena-field"><span>Período</span><select className="arena-select" value={filters.period} onChange={e => setFilters(f => ({ ...f, period: e.target.value as typeof f.period }))}>{PERIODS.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select></label>
-      <label className="arena-field"><span>Resultado</span><select className="arena-select" value={filters.outcome} onChange={e => setFilters(f => ({ ...f, outcome: e.target.value as Outcome | "" }))}><option value="">Todos</option>{(Object.keys(OUTCOME_LABEL) as Outcome[]).map(o => <option key={o} value={o}>{OUTCOME_LABEL[o]}</option>)}</select></label>
+      <PickerField label="Modalidade" value={filters.modality} onChange={v => setFilters(f => ({ ...f, modality: v as Modality | "" }))} options={[{ value: "", label: "Todas" }, ...(Object.keys(MODALITY_LABEL) as Modality[]).map(m => ({ value: m, label: MODALITY_LABEL[m] }))]} />
+      <PickerField label="Simulador" value={filters.simulatorId} onChange={v => setFilters(f => ({ ...f, simulatorId: v }))} options={[{ value: "", label: "Todos" }, ...simulatorOptions.map(s => ({ value: String(s.id), label: String(s.name || s.id) }))]} />
+      <PickerField label="Período" value={filters.period} onChange={v => setFilters(f => ({ ...f, period: v as typeof f.period }))} options={PERIODS.map(([v, text]) => ({ value: v, label: text }))} />
+      <PickerField label="Resultado" value={filters.outcome} onChange={v => setFilters(f => ({ ...f, outcome: v as Outcome | "" }))} options={[{ value: "", label: "Todos" }, ...(Object.keys(OUTCOME_LABEL) as Outcome[]).map(o => ({ value: o, label: OUTCOME_LABEL[o] }))]} />
     </div> : null}
     {history.error ? <Note tone="bad">{history.error}</Note> : null}
     {historyRows.length ? <MonthGroups rows={historyRows} msOf={c => c.endedAtMs || c.terms.endsAtMs} render={c => {

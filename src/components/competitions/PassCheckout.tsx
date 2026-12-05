@@ -26,7 +26,7 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
   const obtainedRef = useRef(onObtained); obtainedRef.current = onObtained;
   const { cents: price } = effectivePassPrice(settings), environment = settings ? financeEnvironment(settings) : "test";
   const [quantity, setQuantity] = useState(1), [busy, setBusy] = useState(false), [error, setError] = useState(""), [copied, setCopied] = useState("");
-  const [requestId] = useState(() => competitionService.newRequestId());
+  const [reasons, setReasons] = useState<string[]>([]), [requestId] = useState(() => competitionService.newRequestId());
   const [order, setOrder] = useState<Live | null>(() => resume ? { orderId: resume.id, totalCents: resume.totalCents, quantity: resume.quantity, pix: resume.pix, environment: resume.environment } : null);
   const [step, setStep] = useState<Step>(() => resume ? (resume.buyerDeclaredAtMs > 0 ? "waiting" : "pix") : "choose");
   const available = passes.filter(p => p.state === "available").length;
@@ -73,7 +73,11 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
   };
   const sendProof = async () => {
     if (!order || !file) return; setBusy(true); setError("");
-    try { await sendOrderProof(file, uid, order.orderId); setFile(null); setStep("waiting"); }
+    try {
+      const result = await sendOrderProof(file, uid, order.orderId); setFile(null);
+      if (result.autoApproved) { obtainedRef.current({ count: order.quantity, environment: "live" }); return; }
+      setReasons(result.reasons); setStep("waiting");
+    }
     catch (e) { setError(competitionErrorMessage(e, "Não foi possível enviar o comprovante.")); } finally { setBusy(false); }
   };
   const cancel = async () => {
@@ -127,7 +131,7 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
           {order.pix.keyMasked ? <div><dt>Chave</dt><dd>{order.pix.keyMasked}</dd></div> : null}
           <div><dt>Pedido</dt><dd data-testid="buy-ref">{order.pix.reference}</dd></div>
         </dl>
-        <p className="buy-hint">Pague no app do banco e envie o <b>comprovante</b>. A NVU confere o valor e libera seu passe.</p>
+        <p className="buy-hint">Pague no app do banco e envie o <b>comprovante</b>. O app confere e libera seu passe na hora.</p>
         <label className="buy-file"><Upload size={18} aria-hidden="true" /><span>{file ? file.name : "Escolher o comprovante (foto, captura ou PDF)"}</span>
           <input type="file" accept="image/*,application/pdf" data-testid="pass-proof-file" onChange={e => { setFile(e.target.files?.[0] || null); setError(""); }} /></label>
         {fileProblem ? <p className="buy-msg" data-tone="bad" role="alert">{fileProblem}</p> : null}
@@ -141,8 +145,9 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
 
     {step === "waiting" && order ? <div className="buy-body buy-wait">
       <span className="buy-wait-ico" aria-hidden="true"><Clock3 size={30} strokeWidth={1.6} /></span>
-      <h2>Estamos conferindo seu comprovante</h2>
-      <p>Seu passe chega assim que a NVU confirmar o pagamento. Você recebe um aviso.</p>
+      <h2>Comprovante enviado</h2>
+      <p>{reasons.length ? "Não deu para conferir sozinho. A NVU confere e libera seu passe; você recebe um aviso." : "A NVU confere e libera seu passe. Você recebe um aviso."}</p>
+      {reasons.length ? <p className="buy-hint" data-testid="buy-reasons">{reasons.join(" · ")}</p> : null}
       <dl className="buy-facts">
         <div><dt>Valor</dt><dd>{formatMoneyCents(order.totalCents)}</dd></div>
         {order.pix ? <div><dt>Pedido</dt><dd>{order.pix.reference}</dd></div> : null}
@@ -155,7 +160,7 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
         <div className="buy-total"><small>Total</small><b data-testid="buy-sum">{formatMoneyCents(total)}</b></div>
         <button type="button" className="buy-cta" data-v="primary" disabled={busy || price == null} onClick={() => void pay()}>{busy ? "Gerando Pix…" : "Pagar com Pix"}</button>
       </> : step === "pix" && order ? order.environment === "live" ? <>
-        <button type="button" className="buy-cta" data-v="primary" data-wide="1" disabled={busy || !file || Boolean(fileProblem)} onClick={() => void sendProof()}>{busy ? "Enviando…" : "Enviar comprovante"}</button>
+        <button type="button" className="buy-cta" data-v="primary" data-wide="1" disabled={busy || !file || Boolean(fileProblem)} onClick={() => void sendProof()}>{busy ? "Lendo o comprovante…" : "Enviar comprovante"}</button>
         <button type="button" className="buy-link" disabled={busy} onClick={() => void cancel()}>Cancelar pedido</button>
       </> : <button type="button" className="buy-cta" data-v="primary" data-wide="1" disabled={busy} onClick={() => void simulate()}>{busy ? "Confirmando…" : "Simular pagamento"}</button>
         : <button type="button" className="buy-cta" data-v="primary" data-wide="1" onClick={() => closeRef.current()}>Voltar para a Arena</button>}

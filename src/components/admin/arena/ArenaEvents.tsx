@@ -7,7 +7,8 @@ import { uploadArenaPoster } from "../../../services/arenaPosterService";
 import { SCORING_LABEL, STATUS_LABEL, centsToMoneyInput, minValueFromInput, competitionErrorMessage, type Competition, type ScoringMode } from "../../../lib/competitions";
 import { gameCurrencyOf, gameCurrencySymbol } from "../../../lib/gameCurrency";
 import { ValueMinField } from "../../competitions/ValueMinField";
-import { PotForecast } from "../../competitions/MoneyParts";
+import { DateTimeField } from "../../competitions/DateTimeField";
+import { PickerField, raceGoalOptions } from "../../competitions/PickerField";
 import { DURATION_PRESETS, MAX_DURATION_MINUTES, dateInputOf, durationOf, endsAtOf, eventFormProblem, posterFileProblem, startsAtOf, timeInputOf } from "../../../lib/arenaEvent";
 import { parseMoneyToCents } from "../../../lib/partnerships";
 import { reais, type MoneySettingsFull } from "../../../lib/competitionMoney";
@@ -108,7 +109,6 @@ function EventForm({ event, money, onDone, onBusy }: { event?: Competition; mone
 
   const modes: [Draft["mode"], string][] = [["fee", "Com passe"], ...(potAvailable ? [["pot", "Inscrição paga"] as [Draft["mode"], string]] : []), ["sponsored", "Patrocinado"]];
   const quick = QUICK_DURATIONS.map(m => ({ minutes: m, label: durationText(m) }));
-  const forecastMin = money ? money.evento.brackets.filter(b => b.from >= money.evento.minParticipants) : [];
 
   return <div className="nvu-senior-form nvu-arena-form" data-testid="arena-event-form">
     <div className="nvu-arena-poster-box">
@@ -121,10 +121,7 @@ function EventForm({ event, money, onDone, onBusy }: { event?: Competition; mone
       </div>
     </div>
     <label className="nvu-senior-field"><span>Título</span><input value={f.title} maxLength={80} onChange={e => set("title", e.target.value)} placeholder="Ex.: Maratona NVU" /></label>
-    <div className="nvu-arena-two">
-      <label className="nvu-senior-field"><span>Data de início</span><input type="date" value={f.date} onChange={e => set("date", e.target.value)} /></label>
-      <label className="nvu-senior-field"><span>Horário (Brasília)</span><input type="time" value={f.time} onChange={e => set("time", e.target.value)} /></label>
-    </div>
+    <DateTimeField variant="senior" label="Início (Brasília)" value={f.date && f.time ? `${f.date}T${f.time}` : ""} onChange={v => setF(c => ({ ...c, date: v.slice(0, 10), time: v.slice(11, 16) }))} minMs={Date.now() + 10 * 60_000} testId="dt-start" />
     <div className="nvu-senior-field"><span>Duração</span>
       <div className="nvu-arena-seg" role="radiogroup" aria-label="Duração" data-wrap="1">{quick.map(item => <button type="button" role="radio" aria-checked={f.preset === item.minutes} key={item.minutes} data-on={f.preset === item.minutes ? "1" : "0"} onClick={() => set("preset", item.minutes)}>{item.label}</button>)}
         <button type="button" role="radio" aria-checked={f.preset === "custom" || !QUICK_DURATIONS.includes(f.preset as number)} data-on={f.preset === "custom" || !QUICK_DURATIONS.includes(f.preset as number) ? "1" : "0"} onClick={() => set("preset", "custom")}>Outra</button></div></div>
@@ -132,19 +129,13 @@ function EventForm({ event, money, onDone, onBusy }: { event?: Competition; mone
     <p className="nvu-arena-sum" role="status">{Number.isFinite(startsAtMs) && Number.isFinite(endsAtMs) ? `Começa ${fmtDateTime(startsAtMs)} e termina ${fmtDateTime(endsAtMs)} (${durationText(minutes as number)}).` : "Informe a data e o horário para ver quando o evento termina."}</p>
 
     <div className="nvu-senior-field"><span>Como participa</span><div className="nvu-arena-seg" role="radiogroup" aria-label="Formato">{modes.map(([id, text]) => <button type="button" role="radio" aria-checked={f.mode === id} key={id} data-on={f.mode === id ? "1" : "0"} onClick={() => chooseMode(id)}>{text}</button>)}</div>
-      <p className="nvu-senior-note">{f.mode === "fee" ? "Cada participante usa 1 passe. A taxa remunera a organização e não vira prêmio em dinheiro." : f.mode === "pot" ? "Cada participante paga a inscrição por Pix. O pote cresce a cada inscrição confirmada e é dividido por faixa de inscritos. Abaixo do mínimo, tudo é devolvido." : "Participar não exige passe. O prêmio é fixo e precisa estar financiado antes de publicar."}</p></div>
+      <p className="nvu-senior-note">{f.mode === "fee" ? "Cada participante usa 1 passe." : f.mode === "pot" ? "Inscrição paga por Pix; a premiação cresce com as inscrições (padrão da NVU)." : "Sem passe. O prêmio é fixo e já financiado."}</p></div>
 
-    {f.mode === "pot" && money ? <>
-      <div className="nvu-senior-field"><span>Valor da inscrição</span><div className="nvu-arena-seg" role="radiogroup" aria-label="Valor da inscrição">{money.evento.entryCents.map(cents => <button type="button" role="radio" aria-checked={f.entryCents === cents} key={cents} data-on={f.entryCents === cents ? "1" : "0"} onClick={() => set("entryCents", cents)}>{reais(cents)}</button>)}</div></div>
-      <div className="nvu-senior-field" data-testid="pot-sim"><span>Previsão da premiação (já sem a taxa NVU de {(money.evento.feeBps / 100).toString().replace(".", ",")}%)</span>
-        <PotForecast entryCents={f.entryCents} feeBps={money.evento.feeBps} brackets={forecastMin.length ? forecastMin : money.evento.brackets} />
-        <p className="nvu-senior-note">Mínimo de {money.evento.minParticipants} inscritos para acontecer; até {money.evento.capacity} vagas. A premiação real acompanha as inscrições confirmadas.</p></div>
-      {!money.enabled ? <p className="nvu-senior-note" data-tone="warn" role="status" data-testid="pot-off">O dinheiro está desligado: dá para salvar como rascunho, mas só publica depois de ligar em Ajustes.</p> : null}
-    </> : null}
+    {f.mode === "pot" && money && !money.enabled ? <p className="nvu-senior-note" data-tone="warn" role="status" data-testid="pot-off">O dinheiro está desligado: salve como rascunho e publique depois de ligar em Ajustes.</p> : null}
     {f.mode === "sponsored" ? <>
       <div className="nvu-arena-two">
         <label className="nvu-senior-field"><span>Prêmio total (R$)</span><input inputMode="decimal" value={f.prize} onChange={e => set("prize", e.target.value)} /></label>
-        <label className="nvu-senior-field"><span>Divisão</span><select className="nvu-senior-input" value={f.split} onChange={e => set("split", e.target.value as Draft["split"])}><option value="100">1º leva tudo</option><option value="60,30,10">60% / 30% / 10%</option></select></label>
+        <PickerField variant="senior" label="Divisão" value={f.split} onChange={v => set("split", v as Draft["split"])} options={[{ value: "100", label: "1º leva tudo" }, { value: "60,30,10", label: "60% / 30% / 10%" }]} />
       </div>
       <label className="nvu-senior-field"><span>Patrocinador</span><input value={f.sponsor} maxLength={80} onChange={e => set("sponsor", e.target.value)} /></label>
       <label className="nvu-senior-field"><span>Referência do financiamento (comprovante/contrato)</span><input value={f.fundingRef} maxLength={120} onChange={e => set("fundingRef", e.target.value)} /></label>
@@ -154,13 +145,11 @@ function EventForm({ event, money, onDone, onBusy }: { event?: Competition; mone
     <button type="button" className="nvu-arena-more" aria-expanded={more} onClick={() => setMore(v => !v)}>Mais opções<ChevronDown size={16} aria-hidden="true" style={{ transform: more ? "rotate(180deg)" : "none" }} /></button>
     {more ? <div className="nvu-senior-form">
       <label className="nvu-senior-field"><span>Descrição</span><textarea rows={3} value={f.description} maxLength={400} onChange={e => set("description", e.target.value)} placeholder="O que é o evento e as regras em poucas linhas." /></label>
-      {f.mode === "pot" && money ? <div className="nvu-senior-field"><span>Vagas (de {money.evento.minParticipants} a {money.evento.capacity})</span>
-        <input type="number" inputMode="numeric" min={money.evento.minParticipants} max={money.evento.capacity} value={f.capacity} aria-label="Vagas" onChange={e => set("capacity", Math.max(0, Math.round(Number(e.target.value) || 0)))} /></div>
-        : <div className="nvu-senior-field"><span>Participantes</span><div className="nvu-arena-seg" role="radiogroup" aria-label="Participantes">{([5, 10] as const).map(n => <button type="button" role="radio" aria-checked={f.capacity === n} key={n} data-on={f.capacity === n ? "1" : "0"} onClick={() => set("capacity", n)}>{n} participantes</button>)}</div></div>}
-      <label className="nvu-senior-field"><span>Simulador</span><select className="nvu-senior-input" value={f.simulatorId} onChange={e => set("simulatorId", e.target.value)}>{list.map(s => <option key={String(s.id)} value={String(s.id)}>{String(s.name || s.id)}</option>)}</select></label>
+      {f.mode !== "pot" ? <div className="nvu-senior-field"><span>Participantes</span><div className="nvu-arena-seg" role="radiogroup" aria-label="Participantes">{([5, 10] as const).map(n => <button type="button" role="radio" aria-checked={f.capacity === n} key={n} data-on={f.capacity === n ? "1" : "0"} onClick={() => set("capacity", n)}>{n}</button>)}</div></div> : null}
+      <PickerField variant="senior" label="Simulador" value={f.simulatorId} onChange={v => set("simulatorId", v)} options={list.map(s => ({ value: String(s.id), label: String(s.name || s.id) }))} />
       <div className="nvu-senior-field"><span>Como vence</span><div className="nvu-arena-seg" role="radiogroup" aria-label="Como vence">{(["trips", "race", "revenue"] as const).map(id => <button type="button" role="radio" aria-checked={f.scoring === id} key={id} data-on={f.scoring === id ? "1" : "0"} disabled={f.mode === "pot" && id === "revenue"} onClick={() => set("scoring", id)}>{SCORING_LABEL[id].name}</button>)}</div>
         <p className="nvu-senior-note">{SCORING_LABEL[f.scoring].rule}</p></div>
-      {f.scoring === "race" ? <label className="nvu-senior-field"><span>Corrida até (viagens, até 50)</span><input type="number" min={1} max={50} value={f.goal} onChange={e => set("goal", e.target.value)} /></label> : null}
+      {f.scoring === "race" ? <PickerField variant="senior" label="Corrida até" title="Corrida até quantas viagens?" value={f.goal} onChange={v => set("goal", v)} options={raceGoalOptions(f.goal)} /> : null}
       <ValueMinField variant="senior" value={f.minValue} onChange={value => set("minValue", value)} symbol={gameCurrencySymbol(gameCurrencyOf(f.simulatorId))} error={minValueFromInput(f.minValue, parseMoneyToCents).error} />
       <label className="nvu-senior-field"><span>Transporte (opcional)</span><input value={f.cargo} maxLength={80} placeholder="Digite o transporte" onChange={e => set("cargo", e.target.value)} /></label>
       <p className="nvu-senior-note">Só contam viagens registradas pelo Modo PRO. O Modo Print não vale em eventos.</p>

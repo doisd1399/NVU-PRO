@@ -14,16 +14,22 @@ import { fmtDateTime } from "../../partnerships/shared";
 const REASONS = ["Não recebi o Pix", "Valor diferente", "Comprovante inválido"] as const;
 
 /** Tudo que espera a NVU conferir um Pix, com o mesmo formato: passe, valor de desafio ou inscrição de evento. */
-type Item = { key: string; kind: "pass" | "stake" | "event"; id: string; who: string; cents: number; what: string; reference: string; sentAtMs: number; proofPath: string; e2eId: string; warns: string[]; noProof: boolean };
+type Item = { key: string; kind: "pass" | "stake" | "event"; id: string; who: string; cents: number; what: string; reference: string; sentAtMs: number; proofPath: string; e2eId: string; warns: string[]; noProof: boolean; hint: string };
 
+/** O que a leitura do comprovante não conseguiu confirmar (só passes têm leitura); vazio quando nada a dizer. */
+const hintOf = (reading: { amount: boolean; recipient: boolean; time: boolean; e2e: boolean } | null | undefined): string => {
+  if (!reading) return "";
+  const miss = [!reading.amount && "valor", !reading.recipient && "destinatário", !reading.e2e ? "código da transação" : !reading.time && "horário"].filter(Boolean);
+  return miss.length ? `Leitura automática não confirmou: ${miss.join(", ")}.` : "";
+};
 const warnsOf = (checks: { duplicateHash: boolean; duplicateTransaction: boolean }): string[] => [
   ...(checks.duplicateHash ? ["Atenção: este arquivo já foi enviado em outro pagamento."] : []),
   ...(checks.duplicateTransaction ? ["Atenção: esta transação já aparece em outro pagamento."] : []),
 ];
 const fromOrder = (o: PassOrder): Item => ({ key: `o:${o.id}`, kind: "pass", id: o.id, who: o.ownerName || "Motorista", cents: o.totalCents, what: o.quantity === 1 ? "Compra de 1 passe" : `Compra de ${o.quantity} passes`,
-  reference: o.pix?.reference || o.id, sentAtMs: o.proof?.sentAtMs || o.buyerDeclaredAtMs, proofPath: o.proof?.storagePath || "", e2eId: o.proof?.e2eId || "", warns: warnsOf(o.checks), noProof: !o.proof });
+  reference: o.pix?.reference || o.id, sentAtMs: o.proof?.sentAtMs || o.buyerDeclaredAtMs, proofPath: o.proof?.storagePath || "", e2eId: o.proof?.e2eId || "", warns: warnsOf(o.checks), noProof: !o.proof, hint: hintOf(o.proof?.reading) });
 const fromPayment = (p: PaymentView): Item => ({ key: `p:${p.id}`, kind: p.purpose === "stake" ? "stake" : "event", id: p.id, who: p.ownerName || "Motorista", cents: p.amountCents, what: p.purpose === "stake" ? "Valor de desafio" : "Inscrição de evento",
-  reference: p.pix?.reference || p.id.slice(0, 12), sentAtMs: p.proof?.sentAtMs || p.createdAtMs, proofPath: p.proof?.storagePath || "", e2eId: p.proof?.e2eId || "", warns: warnsOf(p.checks), noProof: !p.proof });
+  reference: p.pix?.reference || p.id.slice(0, 12), sentAtMs: p.proof?.sentAtMs || p.createdAtMs, proofPath: p.proof?.storagePath || "", e2eId: p.proof?.e2eId || "", warns: warnsOf(p.checks), noProof: !p.proof, hint: "" });
 
 /**
  * Pix para conferir: UMA lista para tudo (passes, desafios e eventos). Cada cartão traz quem pagou, o quê, o valor e o comprovante.
@@ -56,6 +62,7 @@ export function PixInbox({ orders, review, recent }: { orders: PassOrder[]; revi
           <small>{item.what} · pedido {item.reference} · {fmtDateTime(item.sentAtMs)}</small>
           {item.noProof ? <small>Sem comprovante: só avisou que pagou.</small> : null}
           {item.e2eId ? <small>Transação informada: {item.e2eId}</small> : null}
+          {item.hint ? <small data-testid="reading-hint">{item.hint}</small> : null}
           {item.warns.map(text => <small className="nvu-senior-error" role="alert" key={text}>{text}</small>)}</div>
         <div className="nvu-senior-guide-actions" data-wrap="1">
           {item.proofPath ? <button type="button" className="nvu-senior-mini" onClick={() => void view(item.proofPath)}>Ver comprovante</button> : null}

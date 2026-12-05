@@ -607,6 +607,29 @@ await test("Pix para a NVU: só o Sênior cadastra a conta; pedido real sai com 
   await declarePassOrderPaid(w.db as never, ctx("u1"), { orderId: proofB.orderId, storagePath: `competition_proofs/u1/${proofB.orderId}.jpg`, sha256: hash }, envAt(NOW + 8));
   assert.equal((w.db.read(`competition_pass_orders/${proofB.orderId}`) as any).checks.duplicateHash, true, "o mesmo arquivo em outro pedido fica marcado");
   const confirmedA = await confirmPixPassOrder(w.db as never, ctx("org", true), { orderId: proofA.orderId }, envAt(NOW + 9)); assert.equal(confirmedA.credited, 1, "a organização confere e credita");
+  // leitura do comprovante: o aparelho manda o texto lido; o servidor refaz as contas e, se TUDO confere, libera o passe sozinho
+  const stamp = (ms: number) => new Date(ms).toISOString().replace(/[-:T]/g, "").slice(0, 12);
+  const receiptText = (order: { totalCents: number }, when: number, extra = "", name = "NVU Tecnologia") => `Comprovante de Pix\nValor R$ ${(order.totalCents / 100).toFixed(2).replace(".", ",")}\nPara ${name}\nID da transação E12345678${stamp(when)}${("x9Kq2" + extra + "L0zAb1Cd3").slice(0, 11)}\n`;
+  const auto = async (uid: string, request: string, text: string, sha: string, at = NOW + 20) => {
+    const o = await createPassOrder(w.db as never, ctx(uid), { requestId: request, quantity: 1 }, envAt(NOW));
+    const r = await declarePassOrderPaid(w.db as never, ctx(uid), { orderId: o.orderId, storagePath: `competition_proofs/${uid}/${o.orderId}.jpg`, sha256: sha, ocrText: text }, envAt(at));
+    return { o, r, doc: w.db.read(`competition_pass_orders/${o.orderId}`) as any };
+  };
+  const ok1 = await auto("u3", "ra1", receiptText({ totalCents: 1500 }, NOW + 60_000), "c".repeat(64));
+  assert.deepEqual([ok1.r.autoApproved, ok1.r.status, ok1.doc.status, ok1.doc.autoApproved, ok1.doc.confirmedBy], [true, "paid", "paid", true, "leitura-comprovante"], "comprovante que confere libera o passe");
+  assert.equal(w.db.collection("competition_passes").where("orderId", "==", ok1.o.orderId).run().size, 1); assert.ok(w.db.read(`notifications/COMPETITION_PASS_CREDITED_${ok1.o.orderId}_u3`), "o comprador é avisado");
+  assert.equal(ok1.doc.proof.reading.amount && ok1.doc.proof.reading.recipient && ok1.doc.proof.reading.time, true); assert.match(ok1.doc.proof.e2eId, /^E12345678\d{12}/, "o código da transação vem da leitura");
+  const dupe = await auto("u1", "ra2", receiptText({ totalCents: 1500 }, NOW + 60_000), "d".repeat(64));
+  assert.deepEqual([dupe.r.autoApproved, dupe.doc.status, dupe.doc.checks.duplicateTransaction], [false, "pending", true], "o mesmo código de transação em outro pedido vai para a NVU");
+  const wrongAmount = await auto("u1", "ra3", receiptText({ totalCents: 1000 }, NOW + 61_000, "a"), "e".repeat(64));
+  assert.deepEqual([wrongAmount.r.autoApproved, wrongAmount.doc.status], [false, "pending"], "valor diferente não libera"); assert.ok(wrongAmount.r.reasons.some((x: string) => /Valor/.test(x)));
+  const wrongName = await auto("u1", "ra4", receiptText({ totalCents: 1500 }, NOW + 62_000, "b", "Maria Souza"), "f".repeat(64));
+  assert.equal(wrongName.r.autoApproved, false); assert.ok(wrongName.r.reasons.some((x: string) => /Destinat/.test(x)), "outro destinatário não libera");
+  const oldReceipt = await auto("u1", "ra5", receiptText({ totalCents: 1500 }, NOW - 3_600_000, "c"), "1".repeat(64));
+  assert.equal(oldReceipt.r.autoApproved, false); assert.ok(oldReceipt.r.reasons.some((x: string) => /Hor/.test(x)), "comprovante antigo (horário do Pix antes do pedido) não libera");
+  const unreadable = await auto("u1", "ra6", "", "2".repeat(64)); assert.equal(unreadable.r.autoApproved, false); assert.equal(unreadable.doc.status, "pending", "sem leitura segue para a conferência da NVU");
+  for (const n of [1, 2]) { const more = await auto("u3", "rl" + n, receiptText({ totalCents: 1500 }, NOW + 63_000 + n * 1000, "d" + n), String(n + 2).repeat(64)); assert.equal(more.r.autoApproved, true, "até 3 por dia"); }
+  const fourth = await auto("u3", "rl3", receiptText({ totalCents: 1500 }, NOW + 70_000, "e"), "9".repeat(64)); assert.equal(fourth.r.autoApproved, false, "o quarto no dia vai para a conferência manual"); assert.equal(fourth.doc.status, "pending");
   // pedido não pago: o comprador cancela antes de avisar; a NVU recusa um Pix não encontrado; pago não cancela
   const other = await createPassOrder(w.db as never, ctx("u3"), { requestId: "r2", quantity: 1 }, envAt(NOW));
   await cancelPassOrder(w.db as never, ctx("u3"), { orderId: other.orderId }, envAt(NOW)); assert.equal((w.db.read(`competition_pass_orders/${other.orderId}`) as any).status, "canceled");

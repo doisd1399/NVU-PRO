@@ -20,3 +20,25 @@
 .nvu-arena-thumb { display: grid; place-items: center; flex: none; width: 48px; height: 64px; border-radius: 10px; overflow: hidden; background: var(--central-soft); color: var(--central-muted); }
 .nvu-arena-thumb img { width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 380px) { .nvu-arena-poster-box { grid-template-columns: 92px minmax(0, 1fr); } .nvu-arena-two { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── Painel Sênior › Arena NVU: paleta neutra (sem o azul-ciano), botões contidos e abas em grade ──────────────────────── */
+.nvu-arena-sheet { --central-accent: var(--central-text); --ar-action: var(--central-text); --ar-action-ink: var(--central-card); --ar-line: var(--central-line); --ar-text: var(--central-text); --ar-muted: var(--central-muted); --ar-panel: var(--central-card); --ar-soft: var(--central-soft); gap: 16px; }
+.nvu-arena-sheet > .nvu-arena-seg[role="tablist"] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: var(--central-soft); }
+.nvu-arena-sheet > .nvu-arena-seg[role="tablist"] button { min-height: 40px; padding: 4px 6px; border: 0; border-radius: 10px; font-size: 13px; }
+.nvu-arena-sheet .nvu-arena-seg button { border-radius: 10px; font-weight: 600; }
+.nvu-arena-sheet .nvu-arena-seg button[data-on="1"] { background: var(--central-text); border-color: var(--central-text); color: var(--central-card); }
+.nvu-arena-sheet .nvu-senior-mini { min-height: 42px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--central-line); background: transparent; font-size: 13.5px; font-weight: 600; }
+.nvu-arena-sheet .nvu-senior-mini[data-tone="accent"] { background: var(--central-text); border-color: var(--central-text); color: var(--central-card); }
+.nvu-arena-sheet .nvu-senior-mini[data-tone="danger"] { color: #c75a64; }
+.nvu-arena-sheet .nvu-senior-mini:disabled { opacity: .45; }
+.nvu-arena-sheet .nvu-senior-chip[data-tone="ok"] { color: var(--central-text); background: var(--central-soft); }
+.nvu-arena-sheet .nvu-senior-action[data-tone="accent"] { color: var(--central-text); }
+.nvu-arena-sheet .nvu-senior-guide { padding: 14px; border-radius: 16px; gap: 10px; }
+.nvu-arena-sheet .nvu-senior-input, .nvu-arena-sheet .nvu-senior-field input, .nvu-arena-sheet .nvu-senior-field textarea { min-height: 44px; }
+.nvu-arena-sheet .nvu-senior-field > span { font-weight: 500; }
+.nvu-arena-sheet .nvu-arena-more { border-radius: 12px; font-weight: 600; }
+.nvu-arena-sheet .nvu-arena-check { padding: 12px; border: 1px solid var(--central-line); border-radius: 12px; align-items: center; }
+.nvu-arena-sheet .nvu-arena-sum, .nvu-arena-sheet .nvu-senior-note { font-size: 12.5px; }
+.nvu-arena-sheet .arena-dt-trigger.nvu-senior-input { display: flex; align-items: center; gap: 10px; text-align: left; }
+.nvu-arena-sheet > section.nvu-senior-form { padding: 16px; border: 1px solid var(--central-line); border-radius: 18px; background: var(--central-card); gap: 12px; }
+.nvu-arena-sheet > section.nvu-senior-form > h3 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }

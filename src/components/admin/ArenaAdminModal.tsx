@@ -41,7 +41,7 @@ export function ArenaAdminModal({ onClose }: { onClose: () => void }) {
   const current: Tab = tab ?? (loaded && waiting > 0 ? "conferir" : "eventos");
   const badge = (id: Tab) => id === "conferir" ? waiting : 0;
   return <ManagementDialog title="Arena NVU" variant="sheet" busy={busy} onClose={onClose}>
-    <div className="nvu-senior-sheet" data-testid="senior-arena-sheet">
+    <div className="nvu-senior-sheet nvu-arena-sheet" data-testid="senior-arena-sheet">
       <div className="nvu-arena-seg" role="tablist" aria-label="Arena NVU">{TABS.map(([id, label]) => <button type="button" role="tab" aria-selected={current === id} data-on={current === id ? "1" : "0"} key={id} onClick={() => setTab(id)}>{label}{badge(id) ? ` · ${badge(id)}` : ""}</button>)}</div>
       {failed ? <p className="nvu-senior-error" role="alert">Não foi possível carregar alguns dados agora.</p> : null}
       {current === "conferir" ? <><PixInbox orders={orders} review={review} recent={recent} /><PayoutsQueue rows={payouts} /></> : null}

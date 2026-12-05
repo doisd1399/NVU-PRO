@@ -29,6 +29,7 @@ import { useMoneyConfig } from "./useMoneyConfig";
 import { useCompetitionsData } from "./useCompetitionsData";
 import { useOrganization } from "./useOrganization";
 import "../../components/VoiceAssistantSettings.css";
+import { PickerField } from "../../components/competitions/PickerField";
 
 type Rep = { uid: string; name: string };
 /** "room" = sala que procura um adversário real sozinha (vai ao servidor como duelo aberto); os demais são convites. */
@@ -61,7 +62,7 @@ function Pick({ target, caption, onRemove, onProfile, children }: { target: Targ
 function RepRow({ target, rep, onRep, own, onRemove, viewerId }: { target: Target; rep: string; onRep: (uid: string) => void; own?: boolean; onRemove?: () => void; viewerId: string }) {
   const drivers = useDrivers(target.id);
   return <div className="arena-card" style={{ padding: 12 }}><Pick target={target} caption={own ? "Sua empresa" : "Empresa"} onRemove={onRemove} />
-    <select className="arena-select" value={rep} onChange={e => onRep(e.target.value)} aria-label={`Representante de ${target.name}`}><option value="">Escolha o motorista representante</option>{drivers.map(d => <option key={d.uid} value={d.uid}>{d.name}</option>)}</select>
+    <PickerField label={`Representante de ${target.name}`} title="Motorista representante" value={rep} placeholder="Escolha o motorista representante" options={drivers.map(d => ({ value: d.uid, label: d.name }))} onChange={onRep} />
     {!own ? <OpponentVehicles kind="company" id={target.id} name={target.name} viewerId={viewerId} /> : null}</div>;
 }
 /** Quantos motoristas este convite chama (a cota é de 5 a cada 30 minutos; o servidor decide). */

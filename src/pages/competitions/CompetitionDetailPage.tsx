@@ -20,6 +20,7 @@ import { ArenaButton, ArenaShell, Ava, Cover, Empty, Note, Percurso, PosterHero,
 import { LiveBoard, LiveClock, VehicleStrip } from "../../components/competitions/LiveRoom";
 import { brtToMs, msToBrtInput } from "../../components/competitions/CompetitionSheets";
 import { DateTimeField } from "../../components/competitions/DateTimeField";
+import { PickerField, raceGoalOptions } from "../../components/competitions/PickerField";
 import { VehiclePicker, vehicleRuleReason, type FleetVehicle } from "../../components/competitions/VehiclePicker";
 import { useMyGarage } from "../../components/competitions/garage";
 import { OpponentVehicles } from "../../components/competitions/ProfileScreen";
@@ -262,9 +263,9 @@ function ProposeSheet({ comp, onClose }: { comp: Competition; onClose: () => voi
   return <Sheet title="Propor alteração" subtitle="Nada muda até todos aceitarem. O passe continua vinculado." onClose={onClose}>
     <div className="cmp-form">
       <div className="cmp-dates" style={{ display: "grid", gap: 12 }}><DateTimeField variant="cmp" label="Início (Brasília)" value={starts} onChange={setStarts} minMs={Date.now() + 10 * 60_000} hint="O início precisa ser pelo menos 10 minutos depois de agora." testId="dt-start" /><DateTimeField variant="cmp" label="Fim (Brasília)" value={ends} onChange={setEnds} minMs={(Number.isFinite(brtToMs(starts)) ? brtToMs(starts) : Date.now()) + (comp.kind === "challenge" ? 2_400_000 : 3_600_000)} hint={comp.kind === "challenge" ? "O desafio precisa durar pelo menos 40 minutos." : "O período precisa ter pelo menos 1 hora."} testId="dt-end" /></div>
-      <label className="cmp-field"><span>Como vence</span><select className="cmp-select" aria-label="Como vence" value={scoring} onChange={e => setScoring(e.target.value as ScoringMode)}><option value="trips">Mais viagens</option><option value="race">Corrida (primeiro a chegar)</option><option value="revenue">Maior faturamento</option></select></label>
+      <PickerField variant="cmp" label="Como vence" value={scoring} onChange={v => setScoring(v as ScoringMode)} options={[{ value: "trips", label: "Mais viagens" }, { value: "race", label: "Corrida", hint: "Quem chegar primeiro" }, { value: "revenue", label: "Maior faturamento" }]} />
       <ValueMinField variant="cmp" value={minValue} onChange={setMinValue} symbol={gameCurrencySymbol(gameCurrencyOf(t.simulatorId))} error={minValueFromInput(minValue, parseMoneyToCents).error} />
-      {scoring === "race" ? <label className="cmp-field"><span>Corrida até (viagens)</span><input className="cmp-input" type="number" min={1} max={50} value={goal} onChange={e => setGoal(e.target.value)} /></label> : null}
+      {scoring === "race" ? <PickerField variant="cmp" label="Corrida até" title="Corrida até quantas viagens?" value={goal} onChange={setGoal} options={raceGoalOptions(goal)} /> : null}
       <label className="cmp-field"><span>Transporte (opcional)</span><input className="cmp-input" value={cargo} maxLength={80} placeholder="Digite o transporte" onChange={e => setCargo(e.target.value)} /></label>
       {error ? <p className="cmp-note" data-tone="bad" role="alert">{error}</p> : null}
       <button type="button" className="b2p-btn" data-v="primary" data-block="1" disabled={busy} onClick={() => void send()}>{busy ? "Enviando…" : "Enviar proposta"}</button>

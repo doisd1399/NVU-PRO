@@ -155,14 +155,14 @@ function Sheet({ title, value, minWall, hint, onCancel, onConfirm }: { title: st
  * `value` e `onChange` usam "AAAA-MM-DDTHH:mm" no horário de Brasília; `minMs` (opcional) é o primeiro instante permitido, em ms reais.
  */
 export function DateTimeField({ label, value, onChange, minMs, hint, variant = "arena", testId }: {
-  label: string; value: string; onChange: (value: string) => void; minMs?: number; hint?: string; variant?: "arena" | "cmp"; testId?: string;
+  label: string; value: string; onChange: (value: string) => void; minMs?: number; hint?: string; variant?: "arena" | "cmp" | "senior"; testId?: string;
 }) {
   const [open, setOpen] = useState(false);
   const wall = parse(value), valid = Number.isFinite(wall);
   const minWall = typeof minMs === "number" && Number.isFinite(minMs) ? wallOf(minMs) : NaN;
-  return <div className={variant === "cmp" ? "cmp-field" : "arena-field"}>
+  return <div className={variant === "cmp" ? "cmp-field" : variant === "senior" ? "nvu-senior-field" : "arena-field"}>
     <span>{label}</span>
-    <button type="button" className={`${variant === "cmp" ? "cmp-input" : "arena-input"} arena-dt-trigger`} data-empty={valid ? "0" : "1"} aria-haspopup="dialog" aria-label={`${label}: ${valid ? fieldText(wall) : "escolher data e horário"}`} data-testid={testId} onClick={() => setOpen(true)}>
+    <button type="button" className={`${variant === "cmp" ? "cmp-input" : variant === "senior" ? "nvu-senior-input" : "arena-input"} arena-dt-trigger`} data-empty={valid ? "0" : "1"} aria-haspopup="dialog" aria-label={`${label}: ${valid ? fieldText(wall) : "escolher data e horário"}`} data-testid={testId} onClick={() => setOpen(true)}>
       <CalendarClock size={19} aria-hidden="true" />
       <span className="arena-dt-trigger-t">{valid ? fieldText(wall) : "Escolher data e horário"}</span>
       <ChevronRight size={18} aria-hidden="true" />

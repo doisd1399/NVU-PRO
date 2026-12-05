@@ -25,6 +25,7 @@ import { fail, id, text } from "./operationalCommandPolicy";
 import { REWARD_PAYEES, maskPixKey } from "./rewardPolicy";
 import { readMoneySettings, recordAudit, seniorUids } from "./competitionMoneyOps";
 import { COMPETITION_PAYMENTS } from "./competitionMoney";
+import { AUTO_MAX_CENTS, AUTO_MAX_PER_DAY, judgePassReceipt } from "./pixReceiptReading";
 
 const obj = (value: unknown): Data => value && typeof value === "object" && !Array.isArray(value) ? value as Data : {};
 
@@ -73,11 +74,22 @@ const clip = (value: unknown, max: number): string => text(value).replace(/\s+/g
  */
 export async function declarePassOrderPaid(db: DB, context: Context, input: unknown, env: Env) {
   const uid = uidOf(context), raw = obj(input), orderId = id(raw.orderId, "Pedido");
-  const storagePath = clip(raw.storagePath, 300), sha256 = text(raw.sha256).toLowerCase(), e2eId = clip(raw.e2eId, 64), withProof = Boolean(storagePath);
+  const storagePath = clip(raw.storagePath, 300), sha256 = text(raw.sha256).toLowerCase(), withProof = Boolean(storagePath), ocrText = text(raw.ocrText).slice(0, 8000);
   if (withProof) {
     if (!storagePath.startsWith(`competition_proofs/${uid}/${orderId}`) || storagePath.includes("..")) fail("invalid-argument", "O comprovante precisa ser enviado pelo aplicativo.");
     if (!SHA256.test(sha256)) fail("invalid-argument", "Não foi possível identificar o arquivo do comprovante.");
   }
+  // Leitura do comprovante: o aparelho manda só o TEXTO lido; as contas (valor, destinatário, código e horário do Pix) são refeitas aqui.
+  let verdict: ReturnType<typeof judgePassReceipt> | null = null, autoLeft = false;
+  const preOrder = withProof ? (await db.collection(COMPETITION_PASS_ORDERS).doc(orderId).get()).data() : undefined;
+  if (withProof && preOrder && preOrder.ownerId === uid && preOrder.provider === "pix" && preOrder.status === "pending") {
+    const receiver = (await pixReceiverRef(db).get()).data() as { type: string; key: string; holder: string } | undefined;
+    verdict = judgePassReceipt(ocrText, { totalCents: Number(preOrder.totalCents), createdAtMs: Number(preOrder.createdAtMs) }, receiver || null, env.now);
+    // Teto por pessoa: contador em janela de 24 h (um documento por usuário; só o servidor lê e escreve).
+    const limit = (await db.collection(AUTO_LIMIT).doc(uid).get()).data() as { windowStartMs?: number; count?: number } | undefined;
+    autoLeft = !(limit && Number(limit.windowStartMs) > env.now - 86_400_000 && Number(limit.count) >= AUTO_MAX_PER_DAY);
+  }
+  const e2eId = clip(raw.e2eId, 64) || verdict?.reading.e2eId || "";
   const [sameHash, sameE2e] = withProof ? await Promise.all([
     Promise.all([db.collection(COMPETITION_PASS_ORDERS).where("proof.sha256", "==", sha256).limit(5).get(), db.collection(COMPETITION_PAYMENTS).where("proof.sha256", "==", sha256).limit(5).get()]),
     e2eId ? Promise.all([db.collection(COMPETITION_PASS_ORDERS).where("proof.e2eId", "==", e2eId).limit(5).get(), db.collection(COMPETITION_PAYMENTS).where("proof.e2eId", "==", e2eId).limit(5).get()]) : Promise.resolve(null),
@@ -86,18 +98,35 @@ export async function declarePassOrderPaid(db: DB, context: Context, input: unkn
     const ref = db.collection(COMPETITION_PASS_ORDERS).doc(orderId), snap = await tx.get(ref);
     if (!snap.exists || snap.get("ownerId") !== uid) fail("not-found", "O pedido não foi encontrado.");
     if (snap.get("provider") !== "pix") fail("failed-precondition", "Este pedido não é de Pix.");
-    if (snap.get("status") !== "pending") return { replayed: true, status: snap.get("status"), first: false, owner: "", totalCents: 0, flagged: false };
+    if (snap.get("status") !== "pending") return { replayed: true, status: snap.get("status"), first: false, owner: "", totalCents: 0, flagged: false, auto: false };
     const hadProof = Boolean(snap.get("proof")), declared = Number(snap.get("buyerDeclaredAtMs")) > 0;
-    if (hadProof || (declared && !withProof)) return { replayed: true, status: "pending", first: false, owner: "", totalCents: 0, flagged: false };
-    const checks = withProof ? { duplicateHash: (sameHash as any[]).some(rows => rows.docs.some((row: any) => row.id !== orderId)), duplicateTransaction: Boolean(sameE2e && (sameE2e as any[]).some(rows => rows.docs.some((row: any) => row.id !== orderId))), amountCents: Number(snap.get("totalCents")), at: env.now } : null;
-    tx.update(ref, { buyerDeclaredAtMs: declared ? Number(snap.get("buyerDeclaredAtMs")) : env.now, ...(withProof ? { proof: { storagePath, sha256, e2eId, sentAtMs: env.now }, checks } : {}), updatedAtMs: env.now });
-    return { replayed: false, status: "pending", first: true, owner: text(snap.get("ownerName")), totalCents: Number(snap.get("totalCents")), flagged: Boolean(checks && (checks.duplicateHash || checks.duplicateTransaction)) };
+    if (hadProof || (declared && !withProof)) return { replayed: true, status: "pending", first: false, owner: "", totalCents: 0, flagged: false, auto: false };
+    const checks = withProof ? { duplicateHash: (sameHash as any[]).some(rows => rows.docs.some((row: any) => row.id !== orderId)), duplicateTransaction: Boolean(sameE2e && (sameE2e as any[]).some(rows => rows.docs.some((row: any) => row.id !== orderId))), amountCents: Number(snap.get("totalCents")) } : null;
+    const reading = verdict ? { amount: verdict.amount, recipient: verdict.recipient, time: verdict.time, e2e: verdict.e2e } : null;
+    const auto = Boolean(verdict?.ok && checks && !checks.duplicateHash && !checks.duplicateTransaction && autoLeft && Number(snap.get("totalCents")) <= AUTO_MAX_CENTS);
+    tx.update(ref, { buyerDeclaredAtMs: declared ? Number(snap.get("buyerDeclaredAtMs")) : env.now, ...(withProof ? { proof: { storagePath, sha256, e2eId, sentAtMs: env.now, reading }, checks } : {}), updatedAtMs: env.now });
+    return { replayed: false, status: "pending", first: true, owner: text(snap.get("ownerName")), totalCents: Number(snap.get("totalCents")), flagged: Boolean(checks && (checks.duplicateHash || checks.duplicateTransaction)), auto };
   });
+  if (out.auto) {
+    // Tudo conferiu: libera os passes na hora (o crédito tem a mesma trava de valor da conferência manual) e deixa o rastro para a NVU.
+    const credited = await creditPassOrder(db, env, orderId, { amountCents: out.totalCents, reference: `pix-lido:${e2eId}`, by: "leitura-comprovante" });
+    if (!credited.replayed) {
+      await db.collection(COMPETITION_PASS_ORDERS).doc(orderId).update({ autoApproved: true });
+      const limit = (await db.collection(AUTO_LIMIT).doc(uid).get()).data() as { windowStartMs?: number; count?: number } | undefined, open = Boolean(limit && Number(limit.windowStartMs) > env.now - 86_400_000);
+      await db.collection(AUTO_LIMIT).doc(uid).set(open ? { windowStartMs: Number(limit!.windowStartMs), count: Number(limit!.count) + 1 } : { windowStartMs: env.now, count: 1 });
+      await notify(db, env, [uid], { type: "COMPETITION_PASS_CREDITED", competitionId: "", refKey: orderId, title: credited.credited === 1 ? "Seu passe chegou" : "Seus passes chegaram", message: "Comprovante conferido. Já dá para organizar seu desafio na Arena." });
+      await notify(db, env, await seniorUids(db), { type: "COMPETITION_PAYMENT_PROOF", competitionId: "", refKey: `order_${orderId}`, target: "corporate", title: "Passe liberado pela leitura do comprovante",
+        message: `${out.owner || "Um motorista"} · ${formatCents(out.totalCents)}. Valor, destinatário e horário do Pix conferiram.` });
+    }
+    return { success: true, replayed: false, status: "paid", autoApproved: true, reasons: [] as string[] };
+  }
   if (out.first && !out.replayed) await notify(db, env, await seniorUids(db), { type: "COMPETITION_PAYMENT_PROOF", competitionId: "", refKey: `order_${orderId}`, target: "corporate", title: withProof ? "Comprovante de passe recebido" : "Pix de passe avisado",
     message: `${out.owner || "Um motorista"} ${withProof ? "enviou o comprovante" : "avisou que pagou"} de ${formatCents(out.totalCents)}${out.flagged ? " (atenção: possível comprovante repetido)" : ""}. Confira em Arena NVU › Conferir.` });
-  return { success: true, replayed: out.replayed, status: out.status };
+  return { success: true, replayed: out.replayed, status: out.status, autoApproved: false, reasons: verdict && !verdict.ok ? verdict.reasons : [] as string[] };
 }
 
+/** Contador da liberação automática por pessoa (janela de 24 h). */
+const AUTO_LIMIT = "competition_pass_autolimit";
 const formatCents = (cents: number): string => `R$ ${(cents / 100).toFixed(2).replace(".", ",")}`;
 
 /** A organização conferiu o Pix no extrato da conta da NVU (valor e código do pedido) e confirma: os passes são creditados. */

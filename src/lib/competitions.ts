@@ -299,14 +299,14 @@ export type PassOrder = {
   id: string; ownerId: string; ownerName: string; quantity: number; unitCents: number; totalCents: number; status: "pending" | "paid" | "canceled";
   environment: "test" | "live"; provider: "pix" | "provider" | "sandbox"; pix: { code: string; reference: string; holder: string; keyMasked: string } | null;
   buyerDeclaredAtMs: number; createdAtMs: number; paidAtMs: number;
-  /** comprovante enviado pelo comprador (arquivo no armazenamento + conferências automáticas); null = ainda sem comprovante */ proof: { storagePath: string; e2eId: string; sentAtMs: number } | null; checks: { duplicateHash: boolean; duplicateTransaction: boolean };
+  /** comprovante enviado pelo comprador (arquivo no armazenamento + conferências automáticas); null = ainda sem comprovante */ proof: { storagePath: string; e2eId: string; sentAtMs: number; reading: { amount: boolean; recipient: boolean; time: boolean; e2e: boolean } | null } | null; checks: { duplicateHash: boolean; duplicateTransaction: boolean };
 };
 export function normalizePassOrder(id: string, data: Record<string, any> | undefined): PassOrder {
   const d = data || {}, pix = d.pix && typeof d.pix.code === "string" && d.pix.code ? { code: d.pix.code, reference: str(d.pix.reference), holder: str(d.pix.holder), keyMasked: str(d.pix.keyMasked) } : null;
   return { id, ownerId: str(d.ownerId), ownerName: str(d.ownerName), quantity: Number(d.quantity) || 1, unitCents: Number(d.unitCents) || 0, totalCents: Number(d.totalCents) || 0,
     status: d.status === "paid" || d.status === "canceled" ? d.status : "pending", environment: d.environment === "live" ? "live" : "test",
     provider: d.provider === "pix" || d.provider === "provider" ? d.provider : "sandbox", pix, buyerDeclaredAtMs: Number(d.buyerDeclaredAtMs) || 0, createdAtMs: Number(d.createdAtMs) || 0, paidAtMs: Number(d.paidAtMs) || 0,
-    proof: d.proof && typeof d.proof.storagePath === "string" && d.proof.storagePath ? { storagePath: d.proof.storagePath, e2eId: str(d.proof.e2eId), sentAtMs: Number(d.proof.sentAtMs) || 0 } : null,
+    proof: d.proof && typeof d.proof.storagePath === "string" && d.proof.storagePath ? { storagePath: d.proof.storagePath, e2eId: str(d.proof.e2eId), sentAtMs: Number(d.proof.sentAtMs) || 0, reading: d.proof.reading && typeof d.proof.reading === "object" ? { amount: d.proof.reading.amount === true, recipient: d.proof.reading.recipient === true, time: d.proof.reading.time === true, e2e: d.proof.reading.e2e === true } : null } : null,
     checks: { duplicateHash: d.checks?.duplicateHash === true, duplicateTransaction: d.checks?.duplicateTransaction === true } };
 }
 /** Link para o contato OFICIAL configurado pela organização (nunca um contato inventado). Sem configuração, null. */
