@@ -1,4 +1,2 @@
-firestore:rules
-# Publicacao SOMENTE das regras do Firestore (autorizada pelo usuario: "autorizo a publicacao das regras conforme as recomendacoes"; confirmada com "1" = liberar a acao). Nenhuma funcao, indice ou Storage.
-# Divergencias aceitas (verificadas): so 2 linhas existem so em producao = um comentario e o antigo `allow get` de assistantMemory, substituido pela correcao do P3.
-aceitar-regras-divergentes
+storage,firestore:rules
+# Etapa 1/2 (autorizada pelo usuario: "Autorizo a publicacao do deploy"). Regras do Storage (comprovantes da Arena com dinheiro) e do Firestore (competition_payments, ledger e saques). Nenhuma funcao e nenhum indice. Dinheiro continua DESLIGADO (money.enabled=false).
