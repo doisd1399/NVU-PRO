@@ -1,4 +1,2 @@
-firestore:rules
-# Etapa 1a/3 (autorizada pelo usuario: "Autorizo a publicacao do deploy"). SOMENTE regras do Firestore: competition_payments, competition_ledger, competition_audit, competition_money_pairs e leitura de competition_settings/money so pela organizacao. Nenhuma funcao, indice ou Storage.
-# Divergencia aceita (verificada): a unica linha so de producao e a versao anterior de 'allow get' de competition_settings, substituida de proposito por uma versao mais restritiva (inclui "money").
-aceitar-regras-divergentes
+storage
+# Etapa 1b/3 (autorizada pelo usuario: "Autorizo a publicacao do deploy"). SOMENTE regras do Storage (comprovantes de pagamento da Arena: competition_proofs). Sem aceitar divergencias: se a producao tiver linhas que o repositorio nao tem, a publicacao para.
