@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ChevronDown, Route, Timer } from "lucide-react";
-import { PRO_MODE_RULE, SCORING_LABEL, countdownText, hasGoal, durationText, orNotInformed, progressPercent, standingOf, tripTimeline, type Competition, type Member, type Progress, type StandingEntry } from "../../lib/competitions";
+import { PRO_MODE_RULE, SCORING_LABEL, VEHICLE_CATEGORY_LABEL, countdownText, hasGoal, durationText, orNotInformed, progressPercent, standingOf, tripTimeline, type Competition, type Member, type Progress, type StandingEntry, type VehicleCategory } from "../../lib/competitions";
 import { formatGameCents, gameCurrencyOf } from "../../lib/gameCurrency";
 import { useVehiclePhoto } from "./CompetitionParts";
+import { competitionService, type CompetitiveProfile } from "../../services/competitionService";
 import { Ava, Note, Percurso, State, dayOf, hourText, monthShort, useNow, whenText } from "./ArenaParts";
 
 /** "12 dez · 14h32" (Brasília): quando a viagem foi concluída. */
@@ -26,12 +27,46 @@ export function LiveClock({ comp }: { comp: Competition }) {
   </div>;
 }
 
-/** Veículo registrado na competição, com a foto que o próprio participante publicou (quando existe). */
+/** Perfil competitivo de outra pessoa, lido uma vez por minuto: é dele que vêm a foto e o simulador do veículo da Garagem escolhido. */
+const profileCache = new Map<string, { at: number; request: Promise<CompetitiveProfile | null> }>();
+const profileOf = (uid: string): Promise<CompetitiveProfile | null> => {
+  const hit = profileCache.get(uid);
+  if (hit && Date.now() - hit.at < 60_000) return hit.request;
+  const request = competitionService.profile("driver", uid).then(profile => profile ?? null, () => null);
+  profileCache.set(uid, { at: Date.now(), request });
+  return request;
+};
+
+/**
+ * Veículo de um participante: o confirmado na presença ou, antes disso, o escolhido na Garagem ao criar/aceitar. A foto é a que o dono do
+ * veículo publicou (a Garagem diz de quem e em qual simulador); sem ela, o cartão mostra só o nome.
+ */
+export function useMemberVehicle(member: Member, viewerId: string): { name: string; category: VehicleCategory | ""; photo: string | null | undefined; confirmed: boolean } | null {
+  const confirmed = member.vehicle, chosen = member.preferredVehicle;
+  const vehicleId = confirmed?.vehicleId || chosen?.vehicleId || "", name = confirmed?.name || chosen?.name || "";
+  const [garage, setGarage] = useState<{ photoOwnerId: string; simulatorId: string; category: VehicleCategory } | null>(null);
+  useEffect(() => {
+    setGarage(null);
+    if (!vehicleId) return;
+    let alive = true;
+    void profileOf(member.uid).then(profile => {
+      const fav = profile?.favorites.find(f => f.available && f.vehicleId === vehicleId);
+      if (alive && fav && fav.available) setGarage({ photoOwnerId: fav.photoOwnerId, simulatorId: fav.simulatorId, category: fav.category });
+    });
+    return () => { alive = false; };
+  }, [member.uid, vehicleId]);
+  const owner = garage?.photoOwnerId || member.uid, simulator = garage?.simulatorId || confirmed?.simulatorId || "";
+  const photo = useVehiclePhoto(vehicleId ? owner : "", vehicleId ? simulator : "", vehicleId, name, viewerId);
+  if (!vehicleId) return null;
+  return { name, category: garage?.category || chosen?.category || "", photo, confirmed: Boolean(confirmed) };
+}
+
+/** Veículo do participante, com a foto quando existe. Antes da presença mostra o escolhido na Garagem. */
 export function VehicleStrip({ member, viewerId }: { member: Member; viewerId: string }) {
-  const v = member.vehicle, photo = useVehiclePhoto(v ? member.uid : "", v ? v.simulatorId : "", v ? v.vehicleId : "", v ? v.name : "", viewerId);
-  if (!v) return <div className="arena-live-vehicle" data-empty="1"><span className="arena-live-photo" aria-hidden="true" /><span><strong>Veículo ainda não confirmado</strong><small>Aparece quando a presença é confirmada.</small></span></div>;
-  return <div className="arena-live-vehicle"><span className="arena-live-photo">{photo ? <img src={photo} alt={`Foto de ${v.name}`} loading="lazy" decoding="async" /> : <small>Sem foto</small>}</span>
-    <span><strong>{orNotInformed(v.name)}</strong><small>Veículo da Garagem</small></span></div>;
+  const v = useMemberVehicle(member, viewerId);
+  if (!v) return <div className="arena-live-vehicle" data-empty="1"><span className="arena-live-photo" aria-hidden="true" /><span><strong>Veículo ainda não escolhido</strong><small>Aparece quando a pessoa escolhe na Garagem.</small></span></div>;
+  return <div className="arena-live-vehicle" data-testid="member-vehicle"><span className="arena-live-photo">{v.photo ? <img src={v.photo} alt={`Foto de ${v.name}`} loading="lazy" decoding="async" /> : <small>Sem foto</small>}</span>
+    <span><strong>{orNotInformed(v.name)}</strong><small>{v.category ? VEHICLE_CATEGORY_LABEL[v.category] : "Veículo da Garagem"}{v.confirmed ? "" : " · escolhido"}</small></span></div>;
 }
 
 function Trips({ member, progress, startedAtMs }: { member: Member; progress: Progress; startedAtMs: number }) {

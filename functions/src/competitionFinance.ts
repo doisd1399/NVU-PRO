@@ -24,6 +24,7 @@ import { notify, requireOrganization, uidOf, type Context, type Data, type DB, t
 import { fail, id, text } from "./operationalCommandPolicy";
 import { REWARD_PAYEES, maskPixKey } from "./rewardPolicy";
 import { readMoneySettings, recordAudit, seniorUids } from "./competitionMoneyOps";
+import { COMPETITION_PAYMENTS } from "./competitionMoney";
 
 const obj = (value: unknown): Data => value && typeof value === "object" && !Array.isArray(value) ? value as Data : {};
 
@@ -62,19 +63,42 @@ export async function createPassOrder(db: DB, context: Context, input: unknown, 
   });
 }
 
-/** Quem comprou avisa que pagou o Pix: só coloca o pedido no topo da conferência da organização. NÃO credita passe. */
+const SHA256 = /^[a-f0-9]{64}$/;
+const clip = (value: unknown, max: number): string => text(value).replace(/\s+/g, " ").trim().slice(0, max);
+
+/**
+ * Quem comprou envia o comprovante do Pix (o arquivo já está na pasta dele no armazenamento; aqui entram a referência, o hash e, se houver, o
+ * código da transação) e o pedido sobe na conferência da organização. NÃO credita passe: só a conferência da NVU credita. Arquivo ou
+ * transação repetidos em OUTRO pedido ou pagamento ficam marcados. Sem comprovante (aplicativo antigo) apenas avisa que pagou, como antes.
+ */
 export async function declarePassOrderPaid(db: DB, context: Context, input: unknown, env: Env) {
-  const uid = uidOf(context), orderId = id(obj(input).orderId, "Pedido");
-  return db.runTransaction(async tx => {
+  const uid = uidOf(context), raw = obj(input), orderId = id(raw.orderId, "Pedido");
+  const storagePath = clip(raw.storagePath, 300), sha256 = text(raw.sha256).toLowerCase(), e2eId = clip(raw.e2eId, 64), withProof = Boolean(storagePath);
+  if (withProof) {
+    if (!storagePath.startsWith(`competition_proofs/${uid}/${orderId}`) || storagePath.includes("..")) fail("invalid-argument", "O comprovante precisa ser enviado pelo aplicativo.");
+    if (!SHA256.test(sha256)) fail("invalid-argument", "Não foi possível identificar o arquivo do comprovante.");
+  }
+  const [sameHash, sameE2e] = withProof ? await Promise.all([
+    Promise.all([db.collection(COMPETITION_PASS_ORDERS).where("proof.sha256", "==", sha256).limit(5).get(), db.collection(COMPETITION_PAYMENTS).where("proof.sha256", "==", sha256).limit(5).get()]),
+    e2eId ? Promise.all([db.collection(COMPETITION_PASS_ORDERS).where("proof.e2eId", "==", e2eId).limit(5).get(), db.collection(COMPETITION_PAYMENTS).where("proof.e2eId", "==", e2eId).limit(5).get()]) : Promise.resolve(null),
+  ]) : [null, null];
+  const out = await db.runTransaction(async tx => {
     const ref = db.collection(COMPETITION_PASS_ORDERS).doc(orderId), snap = await tx.get(ref);
     if (!snap.exists || snap.get("ownerId") !== uid) fail("not-found", "O pedido não foi encontrado.");
     if (snap.get("provider") !== "pix") fail("failed-precondition", "Este pedido não é de Pix.");
-    if (snap.get("status") !== "pending") return { success: true, replayed: true, status: snap.get("status") };
-    if (Number(snap.get("buyerDeclaredAtMs")) > 0) return { success: true, replayed: true, status: "pending" };
-    tx.update(ref, { buyerDeclaredAtMs: env.now, updatedAtMs: env.now });
-    return { success: true, replayed: false, status: "pending" };
+    if (snap.get("status") !== "pending") return { replayed: true, status: snap.get("status"), first: false, owner: "", totalCents: 0, flagged: false };
+    const hadProof = Boolean(snap.get("proof")), declared = Number(snap.get("buyerDeclaredAtMs")) > 0;
+    if (hadProof || (declared && !withProof)) return { replayed: true, status: "pending", first: false, owner: "", totalCents: 0, flagged: false };
+    const checks = withProof ? { duplicateHash: (sameHash as any[]).some(rows => rows.docs.some((row: any) => row.id !== orderId)), duplicateTransaction: Boolean(sameE2e && (sameE2e as any[]).some(rows => rows.docs.some((row: any) => row.id !== orderId))), amountCents: Number(snap.get("totalCents")), at: env.now } : null;
+    tx.update(ref, { buyerDeclaredAtMs: declared ? Number(snap.get("buyerDeclaredAtMs")) : env.now, ...(withProof ? { proof: { storagePath, sha256, e2eId, sentAtMs: env.now }, checks } : {}), updatedAtMs: env.now });
+    return { replayed: false, status: "pending", first: true, owner: text(snap.get("ownerName")), totalCents: Number(snap.get("totalCents")), flagged: Boolean(checks && (checks.duplicateHash || checks.duplicateTransaction)) };
   });
+  if (out.first && !out.replayed) await notify(db, env, await seniorUids(db), { type: "COMPETITION_PAYMENT_PROOF", competitionId: "", refKey: `order_${orderId}`, target: "corporate", title: withProof ? "Comprovante de passe recebido" : "Pix de passe avisado",
+    message: `${out.owner || "Um motorista"} ${withProof ? "enviou o comprovante" : "avisou que pagou"} de ${formatCents(out.totalCents)}${out.flagged ? " (atenção: possível comprovante repetido)" : ""}. Confira em Arena NVU › Conferir.` });
+  return { success: true, replayed: out.replayed, status: out.status };
 }
+
+const formatCents = (cents: number): string => `R$ ${(cents / 100).toFixed(2).replace(".", ",")}`;
 
 /** A organização conferiu o Pix no extrato da conta da NVU (valor e código do pedido) e confirma: os passes são creditados. */
 export async function confirmPixPassOrder(db: DB, context: Context, input: unknown, env: Env) {
@@ -98,11 +122,12 @@ export async function cancelPassOrder(db: DB, context: Context, input: unknown, 
     if (snap.get("status") !== "pending") fail("failed-precondition", "Este pedido já foi pago e não pode ser cancelado.");
     const byOwner = snap.get("ownerId") === uid && !organization;
     if (byOwner && Number(snap.get("buyerDeclaredAtMs")) > 0) fail("failed-precondition", "Você avisou que pagou: a NVU está conferindo o Pix.");
-    tx.update(ref, { status: "canceled", canceledBy: uid, cancelReason: byOwner ? "buyer" : text(raw.reason).slice(0, 200) || "pix_not_found", canceledAtMs: env.now, updatedAtMs: env.now });
-    return { replayed: false, ownerId: text(snap.get("ownerId")), byOwner };
+    const reason = byOwner ? "buyer" : clip(raw.reason, 200) || "pix_not_found";
+    tx.update(ref, { status: "canceled", canceledBy: uid, cancelReason: reason, canceledAtMs: env.now, updatedAtMs: env.now });
+    return { replayed: false, ownerId: text(snap.get("ownerId")), byOwner, reason };
   });
   if (!result.replayed && !result.byOwner && result.ownerId !== uid) await notify(db, env, [result.ownerId], { type: "COMPETITION_PASS_ORDER_CANCELED", competitionId: "", refKey: orderId,
-    title: "Pix não encontrado", message: "A NVU não encontrou o Pix deste pedido. Se você pagou, fale com o suporte com o comprovante." });
+    title: "Pix não confirmado", message: `A NVU não confirmou o Pix deste pedido${result.reason && result.reason !== "pix_not_found" ? `: ${result.reason}` : ": não encontrou o pagamento"}. Se você pagou, fale com o suporte com o comprovante.` });
   return { success: true, replayed: result.replayed, status: "canceled" };
 }
 

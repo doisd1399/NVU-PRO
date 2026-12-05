@@ -5,7 +5,7 @@ import { registerOptionModal } from "../../lib/optionModalStack";
 import { useVehiclePhoto } from "./CompetitionParts";
 
 /** Veículo escolhível (da Garagem ou da frota). Não há placa: `hint` é a linha de apoio (ex.: a categoria). */
-export type FleetVehicle = { id: string; name: string; hint?: string; status?: string };
+export type FleetVehicle = { id: string; name: string; hint?: string; status?: string; /** dono da foto e simulador do veículo (Garagem): a foto sai daí, não de quem está olhando */ photoOwnerId?: string; simulatorId?: string };
 
 /** Nome sem acento, caixa ou pontuação: é assim que o servidor compara o modelo permitido com o nome do veículo. */
 const fold = (value: unknown): string => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -17,7 +17,7 @@ export function vehicleRuleReason(rule: { mode: "any" | "models"; models: string
 }
 
 function Thumb({ vehicle, viewerId, simulatorId }: { vehicle: FleetVehicle; viewerId: string; simulatorId: string }) {
-  const photo = useVehiclePhoto(viewerId, simulatorId, vehicle.id, vehicle.name, viewerId);
+  const photo = useVehiclePhoto(vehicle.photoOwnerId || viewerId, vehicle.simulatorId || simulatorId, vehicle.id, vehicle.name, viewerId);
   return <span className="arena-vp-thumb" data-photo={photo ? "1" : "0"}>{photo ? <img src={photo} alt="" loading="lazy" decoding="async" /> : <Truck size={20} strokeWidth={1.7} aria-hidden="true" />}</span>;
 }
 

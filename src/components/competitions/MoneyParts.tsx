@@ -1,5 +1,6 @@
 import React from "react";
-import { durationText, eventTable, nextBracket, percentText, reais, tierPreview, type MoneyInfo, type MoneyProjection, type MoneyTier } from "../../lib/competitionMoney";
+import { durationText, eventPot, eventTable, nextBracket, percentText, prizeTable, reais, tierPreview, type MoneyBracket, type MoneyInfo, type MoneyProjection, type MoneyTier } from "../../lib/competitionMoney";
+import "./PotForecast.css";
 
 /**
  * Níveis do desafio com valor: o que cada lado coloca, quanto recebe se vencer, perde ou empata e o ponto de equilíbrio. Tudo calculado com as
@@ -32,18 +33,34 @@ export function ChallengeMoneySummary({ money, participants }: { money: MoneyInf
   </div>;
 }
 
+/**
+ * Previsão da premiação por número de inscritos: uma linha por faixa (5, 10, 15…), já com a taxa da NVU descontada. Serve antes de o evento
+ * ter o mínimo de inscritos (quanto cada colocação leva se chegar a 5) e para quem cria o evento ver o que vai oferecer. `count` marca a faixa atual.
+ */
+export function PotForecast({ entryCents, feeBps, brackets, count }: { entryCents: number; feeBps: number; brackets: MoneyBracket[]; count?: number }) {
+  return <div className="pot-forecast" data-testid="pot-forecast">{brackets.map(b => {
+    const pot = eventPot(entryCents, b.from, feeBps), prizes = prizeTable(pot.potCents, b.shares), now = count !== undefined && count >= b.from && count <= b.to;
+    return <div key={b.from} data-now={now ? "1" : "0"} data-from={b.from}>
+      <header><b>Com {b.from} inscritos</b><span>pote {reais(pot.potCents)}</span></header>
+      <p>{prizes.map((cents, index) => <span key={index}>{index + 1}º <b>{reais(cents)}</b></span>)}</p>
+    </div>;
+  })}</div>;
+}
+
 /** Pote do evento: cresce a cada inscrição confirmada; mostra a faixa atual, a tabela de prêmios e quantas inscrições faltam. */
 export function PotPanel({ money, count, me }: { money: MoneyInfo; count: number; me?: number }) {
   const table = eventTable(money, count), next = nextBracket(money.brackets, count);
   return <div className="arena-sec" style={{ gap: 12 }} data-testid="event-pot">
-    <div className="arena-pot"><small>Pote do evento</small><strong data-testid="pot-value">{reais(table.potCents)}</strong>
+    <div className="arena-pot"><small>Premiação acumulada</small><strong data-testid="pot-value">{reais(table.potCents)}</strong>
       <span>{count} de {money.capacity} inscritos · inscrição {reais(money.entryCents)}</span>
       <div className="arena-pot-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.round(count / Math.max(1, money.capacity) * 100))}%` }} /></div></div>
     {table.missing > 0 ? <p className="arena-note" data-tone="warn" data-testid="pot-missing">Faltam {table.missing} {table.missing === 1 ? "inscrição" : "inscrições"} para o evento acontecer (mínimo {money.minParticipants}). Se não chegar ao mínimo até o início, todas as inscrições são devolvidas.</p>
       : <p className="arena-note">O evento está confirmado com {count} {count === 1 ? "inscrito" : "inscritos"}.{next ? ` Com ${next.from} inscritos a premiação sobe para ${next.shares.length} ${next.shares.length === 1 ? "colocação" : "colocações"}.` : ""}</p>}
+    <h3 className="arena-h3">Previsão da premiação</h3>
+    <PotForecast entryCents={money.entryCents} feeBps={money.feeBps} brackets={money.brackets} count={count} />
     {table.bracket ? <><h3 className="arena-h3">Premiação com {count} inscritos</h3>
       <div className="arena-prizes" data-testid="pot-prizes">{table.prizes.map((cents, index) => <div key={index} data-now={me === index + 1 ? "1" : "0"}><span>{index + 1}º lugar · {table.bracket!.shares[index]}%</span><b>{reais(cents)}</b></div>)}</div></>
-      : <p className="arena-note">A premiação é definida pelo número de inscritos: {money.brackets.map(b => `${b.from}–${b.to} inscritos → ${b.shares.length} ${b.shares.length === 1 ? "prêmio" : "prêmios"}`).join(" · ")}.</p>}
+      : null}
     <p className="arena-note">Taxa de organização NVU: {percentText(money.feeBps)} do total das inscrições ({reais(table.feeCents)} agora). Quem fica na premiação recebe mais do que pagou. Sem pontuação não há prêmio: sem nenhuma viagem válida, todas as inscrições são devolvidas.</p>
   </div>;
 }

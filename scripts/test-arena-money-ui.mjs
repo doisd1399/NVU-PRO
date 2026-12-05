@@ -13,7 +13,7 @@ try { playwright = await import(process.env.NVU_PLAYWRIGHT_MODULE || "playwright
 catch { playwright = await import(pathToFileURL(path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES, "playwright/index.mjs"))); }
 const stub = name => path.resolve("scripts/lib/competitionsUi", name);
 const swap = { name: "swap", setup(b) {
-  const map = [[/\/context\/AppContext$/, "appContext.tsx"], [/\/context\/CompanyContext$/, "companyContext.tsx"], [/\/lib\/firebase$/, "firebase.ts"], [/\/services\/competitionService$/, "competitionService.ts"],
+  const map = [[/\/context\/AppContext$/, "appContext.tsx"], [/\/context\/CompanyContext$/, "companyContext.tsx"], [/\/lib\/firebase$/, "firebase.ts"], [/\/services\/competitionService$/, "competitionService.ts"], [/\/services\/competitionProofService$/, "competitionProofService.ts"],
     [/\/services\/chatDirectoryService$/, "chatDirectoryService.ts"], [/\/services\/inviteDirectoryService$/, "inviteDirectoryService.ts"], [/\/services\/vehiclePhotoRepository$/, "vehiclePhotoRepository.ts"], [/\/hooks\/useVehiclePhoto$/, "useVehiclePhoto.ts"], [/\/hooks\/useProfileCover$/, "useProfileCover.ts"]];
   b.onResolve({ filter: /.*/ }, args => { if (args.kind === "entry-point") return; for (const [re, file] of map) if (re.test(args.path) && !args.importer.includes("competitionsUi")) return { path: stub(file) }; });
 } };
@@ -202,7 +202,7 @@ try {
   await test("evento com pote: o pote cresce a cada inscrição, mostra as inscrições que faltam, a faixa de premiação e a inscrição paga abre o pagamento", async () => {
     const few = baseCtx(); few.money = MONEY(); few.competitions = { ev1: potEvent(3) }; let p = await page(few, "/driver/competicoes/ev1");
     assert.equal(norm(await p.getByTestId("pot-value").innerText()), "R$ 22,50", "3 inscrições de R$ 10,00 menos 25%"); const missing = norm(await p.getByTestId("pot-missing").innerText()); has(missing, ["Faltam 2 inscrições para o evento acontecer", "mínimo 5", "todas as inscrições são devolvidas"], "faltam inscrições");
-    has(norm(await p.getByTestId("event-pot").innerText()), ["3 de 20 inscritos", "inscrição R$ 10,00", "5–9 inscritos → 2 prêmios", "10–14 inscritos → 3 prêmios", "15–20 inscritos → 5 prêmios", "Taxa de organização NVU: 25%", "Quem fica na premiação recebe mais do que pagou"], "pote com 3");
+    has(norm(await p.getByTestId("event-pot").innerText()), ["3 de 20 inscritos", "inscrição R$ 10,00", "Premiação acumulada", "Previsão da premiação", "Com 5 inscritos", "pote R$ 37,50", "1º R$ 24,38", "2º R$ 13,12", "Com 10 inscritos", "Com 15 inscritos", "Taxa de organização NVU: 25%", "Quem fica na premiação recebe mais do que pagou"], "pote com 3");
     assert.equal(await p.getByTestId("pot-prizes").count(), 0, "abaixo do mínimo não há tabela de prêmios"); await shot(p, "45-arena-evento-pote-3"); await noSideScroll(p, "pote 3");
     await p.getByRole("button", { name: "Inscrever-se" }).click(); await p.getByRole("button", { name: "Pagar R$ 10,00 e se inscrever" }).waitFor(); const sheet = await ntext(p); has(sheet, ["Confirme sua vaga", "Inscrição de R$ 10,00", "não usa passe", "volta inteiro para a sua carteira"], "folha da inscrição"); assert.doesNotMatch(sheet, /1 passe reservado/);
     const go = p.getByRole("button", { name: "Pagar R$ 10,00 e se inscrever" }); assert.equal(await go.isDisabled(), true, "sem confirmar a leitura não segue"); await p.getByRole("checkbox").check(); await go.click(); const screen = p.getByTestId("money-pay"); await screen.waitFor();

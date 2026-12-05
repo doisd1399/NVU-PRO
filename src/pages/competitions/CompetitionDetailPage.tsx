@@ -17,7 +17,7 @@ import { parseMoneyToCents } from "../../lib/partnerships";
 import { Conditions, OfflineBanner, useSimulatorLabel, isOnlineNow, useOnline } from "../../components/competitions/CompetitionParts";
 import { Sheet } from "../../components/AssistantPanels";
 import { ArenaButton, ArenaShell, Ava, Cover, Empty, Note, Percurso, PosterHero, Row, Rows, Section, State, Tile, Tiles, Versus, clockOf, hourText, sceneFor, sidesOf, stageSlots, useNow, whenText } from "../../components/competitions/ArenaParts";
-import { LiveBoard, LiveClock } from "../../components/competitions/LiveRoom";
+import { LiveBoard, LiveClock, VehicleStrip } from "../../components/competitions/LiveRoom";
 import { brtToMs, msToBrtInput } from "../../components/competitions/CompetitionSheets";
 import { DateTimeField } from "../../components/competitions/DateTimeField";
 import { VehiclePicker, vehicleRuleReason, type FleetVehicle } from "../../components/competitions/VehiclePicker";
@@ -129,6 +129,12 @@ export default function CompetitionDetailPage() {
       {comp.closedReason ? <Note tone="warn">{comp.status === "expired" ? "Os aceites não foram concluídos a tempo." : comp.closedReason === "presence_missing" ? "Nem todos confirmaram presença a tempo." : comp.status === "declined" ? "Um participante recusou." : "Esta competição foi cancelada."} {comp.money ? "O valor pago voltou para a carteira de cada participante." : "O passe do criador foi liberado."}</Note> : null}
     </div>
     {!isEvent ? <div className="arena-card"><Versus {...stageSlots(comp, uid)} score={showProgress && scoring ? `${scoreOf(sides.left)} × ${scoreOf(sides.right)}` : undefined} caption={showProgress && scoring ? (mode === "revenue" ? "faturamento" : "viagens válidas") : MODALITY_LABEL[comp.modality]} /></div> : null}
+
+    {!isEvent && !showProgress && Object.keys(comp.members).length ? <Section title="Veículos"><div className="arena-card" data-testid="room-vehicles" style={{ gap: 14 }}>
+      {[...Object.values(comp.members)].sort((a, b) => Number(b.uid === uid) - Number(a.uid === uid)).map(m => <div key={m.uid} data-vehicle-of={m.uid}>
+        <small className="arena-note">{m.uid === uid ? "Você" : m.name}</small><VehicleStrip member={m} viewerId={uid} /></div>)}
+      {comp.open && Object.keys(comp.members).length < 2 ? <small className="arena-note">O veículo do adversário aparece quando ele entrar na sala.</small> : null}
+    </div></Section> : null}
 
     {comp.proposal ? <div className="arena-card" data-tone="state" role="status"><b>Proposta de alteração</b>
       <span className="arena-note">{comp.proposal.aspects.join(", ")} (versão {comp.proposal.version}). {fmtDateTime(comp.proposal.terms.startsAtMs)} → {fmtDateTime(comp.proposal.terms.endsAtMs)}. Nada muda até todos aceitarem.</span>

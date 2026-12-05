@@ -19,7 +19,7 @@ export function useMyGarage(uid: string): { status: "loading" | "ready" | "error
     competitionService.profile("driver", uid).then(profile => {
       if (!alive) return;
       const vehicles = (Array.isArray(profile?.favorites) ? profile.favorites : []).flatMap((f): GarageVehicle[] => f.available
-        ? [{ id: f.vehicleId, name: f.name, hint: VEHICLE_CATEGORY_LABEL[f.category] || "", status: f.status, category: f.category, simulatorId: f.simulatorId, companyId: f.companyId }] : []);
+        ? [{ id: f.vehicleId, name: f.name, hint: VEHICLE_CATEGORY_LABEL[f.category] || "", status: f.status, category: f.category, simulatorId: f.simulatorId, companyId: f.companyId, photoOwnerId: f.photoOwnerId }] : []);
       setState({ status: "ready", vehicles });
     }, () => { if (alive) setState({ status: "error", vehicles: [] }); });
     return () => { alive = false; };

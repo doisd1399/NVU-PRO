@@ -72,7 +72,7 @@ export const competitionService = {
   buyPasses: (quantity: number, requestId = newRequestId()) => call<{ success: true; orderId: string; environment: "test" | "live"; totalCents?: number; pix?: PassOrder["pix"] }>("createCompetitionPassOrder", { quantity, requestId }),
   confirmSandboxOrder: (orderId: string) => call<{ success: true; credited: number }>("confirmCompetitionPassOrderSandbox", { orderId }),
   /** "Já paguei": só avisa a NVU para conferir o Pix; não credita nada. */
-  declareOrderPaid: (orderId: string) => call<{ success: true }>("declareCompetitionPassOrderPaid", { orderId }),
+  declareOrderPaid: (orderId: string, proof?: { storagePath: string; sha256: string; e2eId?: string }) => call<{ success: true; replayed: boolean }>("declareCompetitionPassOrderPaid", { orderId, ...(proof || {}) }),
   cancelOrder: (orderId: string, reason?: string) => call<{ success: true }>("cancelCompetitionPassOrder", { orderId, reason }),
   // organização: conta Pix da NVU e conferência dos pedidos
   savePixReceiver: (input: { type: string; key: string; holder: string; city?: string } | { clear: true }) => call<{ success: true; pixReady: boolean }>("saveCompetitionPixReceiver", input),

@@ -27,16 +27,17 @@ async function prepare(file: File): Promise<{ bytes: Uint8Array; ext: "jpg" | "p
   throw new Error("Não foi possível reduzir a imagem o bastante. Envie outra captura.");
 }
 /**
- * Envia o comprovante do Pix para `competition_proofs/{uid}/{paymentId}.ext` (a regra do Storage só aceita a pasta do próprio usuário e o
- * pagamento em aberto dele) e avisa o servidor com o hash do arquivo. O servidor marca duplicidade e AVISA os gestores; nada é confirmado aqui.
+ * Envia o comprovante do Pix para `competition_proofs/{uid}/{id}.ext` (a regra do Storage só aceita a pasta do próprio usuário e o pedido em
+ * aberto dele) e avisa o servidor com o hash do arquivo. O servidor marca duplicidade e AVISA os gestores; nada é confirmado aqui.
+ * `id` é o código do pagamento de uma disputa (`pay_…`) ou do pedido de passes (`po_…`); `notify` diz ao servidor qual dos dois é.
  */
-export async function sendPaymentProof(file: File, uid: string, paymentId: string, e2eId = ""): Promise<void> {
+async function sendProof(file: File, uid: string, id: string, e2eId: string, notify: (proof: { storagePath: string; sha256: string; e2eId?: string }) => Promise<unknown>): Promise<void> {
   const problem = proofFileProblem(file);
   if (problem) throw new Error(problem);
   if (!uid) throw new Error("Entre novamente para enviar o comprovante.");
   const { bytes, ext, contentType } = await prepare(file);
-  const storagePath = `competition_proofs/${uid}/${paymentId}.${ext}`, objectRef = ref(storage, storagePath);
-  const submit = async (data: Uint8Array) => competitionService.submitPaymentProof({ paymentId, storagePath, sha256: await sha256Hex(data), ...(e2eId.trim() ? { e2eId: e2eId.trim().slice(0, 64) } : {}) });
+  const storagePath = `competition_proofs/${uid}/${id}.${ext}`, objectRef = ref(storage, storagePath);
+  const submit = async (data: Uint8Array) => notify({ storagePath, sha256: await sha256Hex(data), ...(e2eId.trim() ? { e2eId: e2eId.trim().slice(0, 64) } : {}) });
   try { await uploadBytes(objectRef, bytes, { contentType }); }
   catch (error) {
     // O arquivo já foi enviado numa tentativa anterior (a regra não permite sobrescrever): usa o que já está lá e só avisa o servidor de novo.
@@ -47,3 +48,9 @@ export async function sendPaymentProof(file: File, uid: string, paymentId: strin
   }
   await submit(bytes);
 }
+/** Comprovante de um pagamento de disputa ou inscrição de evento (`pay_…`). */
+export const sendPaymentProof = (file: File, uid: string, paymentId: string, e2eId = ""): Promise<void> =>
+  sendProof(file, uid, paymentId, e2eId, proof => competitionService.submitPaymentProof({ paymentId, ...proof }));
+/** Comprovante da compra de passes (`po_…`): o pedido sobe na conferência da NVU, que credita os passes ao conferir o Pix. */
+export const sendOrderProof = (file: File, uid: string, orderId: string, e2eId = ""): Promise<void> =>
+  sendProof(file, uid, orderId, e2eId, proof => competitionService.declareOrderPaid(orderId, proof));

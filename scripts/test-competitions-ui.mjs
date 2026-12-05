@@ -13,7 +13,7 @@ try { playwright = await import(process.env.NVU_PLAYWRIGHT_MODULE || "playwright
 catch { playwright = await import(pathToFileURL(path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES, "playwright/index.mjs"))); }
 const stub = name => path.resolve("scripts/lib/competitionsUi", name);
 const swap = { name: "swap", setup(b) {
-  const map = [[/\/context\/AppContext$/, "appContext.tsx"], [/\/context\/CompanyContext$/, "companyContext.tsx"], [/\/lib\/firebase$/, "firebase.ts"], [/\/services\/competitionService$/, "competitionService.ts"],
+  const map = [[/\/context\/AppContext$/, "appContext.tsx"], [/\/context\/CompanyContext$/, "companyContext.tsx"], [/\/lib\/firebase$/, "firebase.ts"], [/\/services\/competitionService$/, "competitionService.ts"], [/\/services\/competitionProofService$/, "competitionProofService.ts"],
     [/\/services\/chatDirectoryService$/, "chatDirectoryService.ts"], [/\/services\/inviteDirectoryService$/, "inviteDirectoryService.ts"], [/\/services\/vehiclePhotoRepository$/, "vehiclePhotoRepository.ts"], [/\/hooks\/useVehiclePhoto$/, "useVehiclePhoto.ts"], [/\/hooks\/useProfileCover$/, "useProfileCover.ts"]];
   b.onResolve({ filter: /.*/ }, args => { if (args.kind === "entry-point") return; for (const [re, file] of map) if (re.test(args.path) && !args.importer.includes("competitionsUi")) return { path: stub(file) }; });
 } };
@@ -259,7 +259,7 @@ try {
     await r.getByTestId("pass-obtained").getByRole("button", { name: "Criar desafio" }).click(); await r.waitForTimeout(250); assert.match(await r.evaluate(() => window.__path), /\/driver\/competicoes\/novo/, "Criar desafio abre o novo desafio"); await done(r);
   });
 
-  await test("Pix real para a conta da NVU: QR e copia e cola do servidor, 'Já paguei' só avisa, o passe chega quando a NVU confirma", async () => {
+  await test("Pix real para a conta da NVU: QR e copia e cola do servidor, o comprovante só avisa a NVU, o passe chega quando ela confirma", async () => {
     const pixCode = "00020101021126360014br.gov.bcb.pix0114123456780001995204000053039865405" + "30.005802BR5914NVU TECNOLOGIA6009SAO PAULO62150511NVU1A2B3C4D6304ABCD";
     const c = baseCtx(); c.passes = []; c.settings = { passPriceCents: 1500, financeMode: "live", pixReady: true, sponsorContact: null };
     c.orderEnv = "live"; c.orderTotal = 3000; c.orderPix = { code: pixCode, reference: "NVU1A2B3C4D", holder: "NVU Tecnologia", keyMasked: "**.345.678/****-**" };
@@ -269,15 +269,17 @@ try {
       let t = await inner(buy); has(t, ["Obter passe", "R$ 15,00", "Pagar com Pix"], "pix real"); assert.equal(await buy.locator(".buy-env").count(), 0, "sem selo de teste no pagamento real");
       await p.getByRole("button", { name: "Mais um passe" }).click(); assert.equal((await p.getByTestId("buy-sum").innerText()).replace(/\s/g, " "), "R$ 30,00");
       await shot(p, `09d-arena-obter-passe-real-${theme}`);
-      await p.getByRole("button", { name: "Pagar com Pix" }).click(); await p.getByRole("button", { name: "Já paguei" }).waitFor();
-      t = await inner(buy); has(t, ["Pagar com Pix", "R$ 30,00", "2 passes", "Copiar código Pix", "Recebedor", "NVU Tecnologia", "Pedido", "NVU1A2B3C4D", "Já paguei", "Cancelar pedido"], "tela do Pix");
+      await p.getByRole("button", { name: "Pagar com Pix" }).click(); await p.getByRole("button", { name: "Enviar comprovante" }).waitFor();
+      t = await inner(buy); has(t, ["Pagar com Pix", "R$ 30,00", "2 passes", "Copiar código Pix", "Recebedor", "NVU Tecnologia", "Pedido", "NVU1A2B3C4D", "Enviar comprovante", "Cancelar pedido"], "tela do Pix");
       assert.doesNotMatch(t, /TESTE|Simular/, "nada de teste no Pix real");
       assert.equal(await buy.locator(".buy-qr svg").count(), 1, "QR Code do Pix"); const qr = await buy.locator(".buy-qr").boundingBox(); assert.ok(qr.width >= 180 && qr.width <= 240, `QR legível (${qr.width})`);
       assert.deepEqual((await calls(p)).find(x => x.name === "buyPasses").args, [2, "req-fixed"], "pede 2 passes");
       await noSideScroll(p, "pix"); await p.waitForTimeout(600); await shot(p, `09e-arena-pix-${theme}`);
       if (theme === "light") { await done(p); continue; }
-      await p.getByRole("button", { name: "Já paguei" }).click(); await p.getByText("Estamos conferindo seu Pix").waitFor();
-      assert.deepEqual((await calls(p)).find(x => x.name === "declareOrderPaid").args, ["po_1"]); assert.equal((await calls(p)).some(x => /confirm/i.test(x.name)), false, "o app não confirma pagamento real");
+      assert.equal(await p.getByRole("button", { name: "Enviar comprovante" }).isDisabled(), true, "sem arquivo não envia");
+      await p.getByTestId("pass-proof-file").setInputFiles({ name: "comprovante.png", mimeType: "image/png", buffer: Buffer.from("x") }); await p.getByText("comprovante.png").waitFor();
+      await p.getByRole("button", { name: "Enviar comprovante" }).click(); await p.getByText("Estamos conferindo seu comprovante").waitFor();
+      const declared = (await calls(p)).find(x => x.name === "declareOrderPaid").args; assert.equal(declared[0], "po_1"); assert.match(declared[1].storagePath, /^competition_proofs\/u1\/po_1\./, "comprovante na pasta do comprador"); assert.equal((await calls(p)).some(x => /confirm/i.test(x.name)), false, "o app não confirma pagamento real");
       has(await inner(buy), ["Pagamento enviado", "Seu passe chega assim que a NVU confirmar", "R$ 30,00", "NVU1A2B3C4D", "Voltar para a Arena"], "conferência"); await p.waitForTimeout(600); await shot(p, "09f-arena-pix-conferencia");
       // a NVU confirma no Painel Sênior: o pedido muda para pago e a tela do passe abre sozinha
       await p.evaluate(() => window.__pushOrder("po_1", { ownerId: "u1", quantity: 2, totalCents: 3000, status: "paid", environment: "live", provider: "pix" })); await p.getByTestId("pass-obtained").waitFor();
@@ -285,7 +287,7 @@ try {
       assert.equal(await p.getByTestId("pass-checkout").count(), 0); await done(p);
     }
     // Pix recusado pela NVU (não encontrado no extrato): a tela avisa
-    const q = await page(c, "/driver/competicoes?v=passe"); await q.getByRole("button", { name: "Obter passe" }).click(); await q.getByRole("button", { name: "Pagar com Pix" }).click(); await q.getByRole("button", { name: "Já paguei" }).waitFor();
+    const q = await page(c, "/driver/competicoes?v=passe"); await q.getByRole("button", { name: "Obter passe" }).click(); await q.getByRole("button", { name: "Pagar com Pix" }).click(); await q.getByRole("button", { name: "Enviar comprovante" }).waitFor();
     await q.evaluate(() => window.__pushOrder("po_1", { ownerId: "u1", quantity: 1, totalCents: 1500, status: "canceled", environment: "live", provider: "pix" })); await q.getByText("Este pedido foi cancelado").waitFor(); await done(q);
     // cancelar antes de pagar
     const r = await page(c, "/driver/competicoes?v=passe"); await r.getByRole("button", { name: "Obter passe" }).click(); await r.getByRole("button", { name: "Pagar com Pix" }).click(); await r.getByRole("button", { name: "Cancelar pedido" }).click(); await r.waitForTimeout(200);
@@ -298,12 +300,12 @@ try {
       { id: "po_8", ownerId: "u1", quantity: 2, totalCents: 3000, unitCents: 1500, status: "pending", environment: "live", provider: "pix", buyerDeclaredAtMs: NOW, createdAtMs: NOW - 1, pix: { code: pixCode, reference: "NVU11112222", holder: "NVU Tecnologia", keyMasked: "x" } }];
     const p = await page(c, "/driver/competicoes?v=passe"); await p.getByTestId("open-order").first().waitFor();
     has(await text(p), ["Pix aguardando pagamento", "1 passe · NVU9F8E7D6C", "Pix em conferência", "2 passes · NVU11112222"], "pedidos em aberto"); await shot(p, "09g-arena-passe-pix-em-aberto");
-    await p.getByTestId("open-order").first().getByRole("button", { name: "Pagar" }).click(); await p.getByRole("button", { name: "Já paguei" }).waitFor(); assert.equal(await p.locator(".buy-qr svg").count(), 1, "reabre o Pix com o QR"); await p.keyboard.press("Escape"); await p.waitForTimeout(150);
-    await p.getByTestId("open-order").nth(1).getByRole("button", { name: "Ver" }).click(); await p.getByText("Estamos conferindo seu Pix").waitFor(); await done(p);
+    await p.getByTestId("open-order").first().getByRole("button", { name: "Pagar" }).click(); await p.getByRole("button", { name: "Enviar comprovante" }).waitFor(); assert.equal(await p.locator(".buy-qr svg").count(), 1, "reabre o Pix com o QR"); await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+    await p.getByTestId("open-order").nth(1).getByRole("button", { name: "Ver" }).click(); await p.getByText("Estamos conferindo seu comprovante").waitFor(); await done(p);
     c.orderEnv = "live"; c.orderTotal = 1500; c.orderPix = { code: pixCode, reference: "NVU9F8E7D6C", holder: "NVU Tecnologia", keyMasked: "x" };
     const small = await page(c, "/driver/competicoes?v=passe", { width: 360, height: 640 }); await small.getByRole("button", { name: "Obter passe" }).click(); await small.getByTestId("pass-checkout").waitFor(); await small.waitForTimeout(900);
     const cta = await small.getByRole("button", { name: "Pagar com Pix" }).boundingBox(); assert.ok(cta.y + cta.height <= 640 && cta.height >= 48, `botão visível em 360×640 (${Math.round(cta.y + cta.height)})`); await noSideScroll(small, "360×640");
-    await small.getByRole("button", { name: "Pagar com Pix" }).click(); await small.getByRole("button", { name: "Já paguei" }).waitFor(); const paid = await small.getByRole("button", { name: "Já paguei" }).boundingBox(); assert.ok(paid.y + paid.height <= 640, "Já paguei visível em tela baixa");
+    await small.getByRole("button", { name: "Pagar com Pix" }).click(); await small.getByRole("button", { name: "Enviar comprovante" }).waitFor(); const paid = await small.getByRole("button", { name: "Enviar comprovante" }).boundingBox(); assert.ok(paid.y + paid.height <= 640, "Enviar comprovante visível em tela baixa");
     await small.waitForTimeout(600); await shot(small, "09h-arena-pix-360"); await done(small);
   });
   await test("passe obtido: bilhete 3D de verdade (perspectiva, camadas em profundidade, inclinação ao toque), só transform/opacity animados, tema claro e movimento reduzido", async () => {
@@ -713,6 +715,15 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     await tab(p, "Perfil"); await p.waitForTimeout(250); await p.getByRole("button", { name: "Abrir minha garagem" }).click(); await p.waitForTimeout(250); assert.ok((await text(p)).includes("Escolher veículos favoritos"));
     await back(); assert.ok((await text(p)).includes("Abrir minha garagem"), "da garagem volta ao perfil"); await done(p);
     const q = await page(c, "/driver/competicoes/ch2"); await q.getByRole("button", { name: "Voltar" }).click(); await q.waitForTimeout(200); assert.equal(await q.evaluate(() => window.__path), "/driver/competicoes", "aberta direto (aviso), volta para a Arena"); await done(q);
+  });
+  await test("sala: seção Veículos mostra o veículo de cada participante com a foto publicada pelo dono (e avisa quando ainda não escolheu)", async () => {
+    const ch = comp("ch1", "invited", { terms: terms({ vehicleCategory: "truck" }), members: both({ u2: { preferredVehicle: { vehicleId: "vA1", name: "Volvo FH 540", category: "truck" } }, u1: { response: "pending", acceptedVersion: 0 } }) });
+    const c = baseCtx(); c.competitions = { ch1: ch };
+    c.profiles = { "driver:u2": { success: true, kind: "driver", id: "u2", name: "Bia Reis", photoURL: "", description: "", companyId: "B", companyName: "Transportes Beta", debut: true, stats: null, recent: [], favorites: [{ vehicleId: "vA1", available: true, name: "Volvo FH 540", category: "truck", paintCode: "", status: "available", companyId: "B", companyName: "Transportes Beta", simulatorId: "sim1", photoOwnerId: "u2" }] } };
+    const p = await page(c, "/driver/competicoes/ch1"); await p.getByTestId("room-vehicles").waitFor(); await p.waitForTimeout(300);
+    const box = p.getByTestId("room-vehicles"), t = (await box.innerText()).replace(/[\u00a0\u202f]/g, " "); has(t, ["Você", "Veículo ainda não escolhido", "Bia Reis", "Volvo FH 540", "Truck", "escolhido"], "veículos da sala");
+    assert.equal(await box.getByRole("img", { name: "Foto de Volvo FH 540" }).count(), 1, "foto do veículo do adversário"); assert.deepEqual(await box.locator("[data-vehicle-of]").evaluateAll(rows => rows.map(row => row.getAttribute("data-vehicle-of"))), ["u1", "u2"], "você primeiro");
+    await shot(p, "32-arena-sala-veiculos"); await noSideScroll(p, "veículos da sala"); await done(p);
   });
   console.log(`\n${checks} verificações das telas da Arena NVU passaram (páginas reais, dados e serviços simulados).`);
 } finally { await browser.close(); server.close(); }

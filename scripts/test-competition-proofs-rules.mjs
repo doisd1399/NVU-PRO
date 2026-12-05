@@ -13,6 +13,8 @@ assert.match(process.env.FIREBASE_STORAGE_EMULATOR_HOST || "", /^127\.0\.0\.1:\d
 const realRules = fs.readFileSync("storage.rules", "utf8");
 const png = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64"));
 const PAY = "pay_" + "a".repeat(40), PAID = "pay_" + "b".repeat(40), OTHER = "pay_" + "c".repeat(40), SANDBOX = "pay_" + "d".repeat(40);
+// Compra de passes: o comprovante vai para `po_…`, que vale as mesmas regras com o pedido em `competition_pass_orders` (status pending, por Pix).
+const ORDER = "po_" + "a".repeat(40), ORDER_PAID = "po_" + "b".repeat(40), ORDER_OTHER = "po_" + "c".repeat(40), ORDER_SANDBOX = "po_" + "d".repeat(40);
 const seed = async environment => environment.withSecurityRulesDisabled(async context => {
   const db = context.firestore();
   for (const [uid, role, status] of [["senior", "senior", "active"], ["driver", "driver", "active"], ["outro", "driver", "active"]]) await setDoc(doc(db, "users", uid), { role, roles: [role], status, companyId: null });
@@ -20,6 +22,10 @@ const seed = async environment => environment.withSecurityRulesDisabled(async co
   await setDoc(doc(db, "competition_payments", PAID), { ownerId: "driver", provider: "pix", state: "confirmed" });
   await setDoc(doc(db, "competition_payments", OTHER), { ownerId: "outro", provider: "pix", state: "awaiting_payment" });
   await setDoc(doc(db, "competition_payments", SANDBOX), { ownerId: "driver", provider: "sandbox", state: "awaiting_payment" });
+  await setDoc(doc(db, "competition_pass_orders", ORDER), { ownerId: "driver", provider: "pix", status: "pending" });
+  await setDoc(doc(db, "competition_pass_orders", ORDER_PAID), { ownerId: "driver", provider: "pix", status: "paid" });
+  await setDoc(doc(db, "competition_pass_orders", ORDER_OTHER), { ownerId: "outro", provider: "pix", status: "pending" });
+  await setDoc(doc(db, "competition_pass_orders", ORDER_SANDBOX), { ownerId: "driver", provider: "sandbox", status: "pending" });
 });
 const boot = async rules => { const env = await initializeTestEnvironment({ projectId, firestore: { rules: fs.readFileSync("firestore.rules", "utf8") }, storage: { rules } }); await seed(env); return env; };
 
@@ -51,6 +57,16 @@ try {
   if (!relaxed) await test("só para o pagamento DELE, por Pix e ainda aguardando (confirmado, de outra pessoa ou simulado não recebem)", async () => {
     await assertFails(send(driver, "driver", `${PAID}.png`)); await assertFails(send(driver, "driver", `${OTHER}.png`)); await assertFails(send(driver, "driver", `${SANDBOX}.png`));
     await assertFails(send(driver, "driver", `pay_${"e".repeat(40)}.png`));
+  });
+  await test("compra de passes: o dono envia o comprovante do pedido em aberto; a organização lê; outra pessoa não", async () => {
+    await assertSucceeds(send(driver, "driver", `${ORDER}.png`));
+    await assertSucceeds(getBytes(proof(senior, "driver", `${ORDER}.png`)));
+    await assertFails(getBytes(proof(other, "driver", `${ORDER}.png`)));
+    await assertFails(send(driver, "driver", `${ORDER}.png`));
+  });
+  if (!relaxed) await test("compra de passes: pedido pago, de outra pessoa, simulado ou inexistente não recebem comprovante", async () => {
+    await assertFails(send(driver, "driver", `${ORDER_PAID}.png`)); await assertFails(send(driver, "driver", `${ORDER_OTHER}.png`)); await assertFails(send(driver, "driver", `${ORDER_SANDBOX}.png`));
+    await assertFails(send(driver, "driver", `po_${"e".repeat(40)}.png`));
   });
   await test("só JPG/PNG/PDF e até 5 MB", async () => {
     await assertFails(send(driver, "driver", `${PAY}.txt`, png, "text/plain")); await assertFails(send(driver, "driver", `${PAY}.jpg`, new Uint8Array(5_000_001), "image/jpeg"));

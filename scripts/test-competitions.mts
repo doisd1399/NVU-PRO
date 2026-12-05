@@ -593,6 +593,20 @@ await test("Pix para a NVU: só o Sênior cadastra a conta; pedido real sai com 
   assert.equal(w.db.collection("competition_passes").where("ownerId", "==", "u3").run().size, 2);
   assert.equal((w.db.read(`competition_passes/${order.orderId}_1`) as any).environment, "live");
   assert.ok(w.db.read(`notifications/COMPETITION_PASS_CREDITED_${order.orderId}_u3`), "comprador é avisado");
+  // comprovante do Pix: o arquivo precisa estar na pasta do comprador e com o nome do pedido; avisa a organização; repetido em outro pedido fica marcado; NÃO credita
+  const proofA = await createPassOrder(w.db as never, ctx("u3"), { requestId: "rp1", quantity: 1 }, envAt(NOW)), hash = "a".repeat(64);
+  await raises(declarePassOrderPaid(w.db as never, ctx("u3"), { orderId: proofA.orderId, storagePath: `competition_proofs/u9/${proofA.orderId}.jpg`, sha256: hash }, envAt(NOW)), /enviado pelo aplicativo/);
+  await raises(declarePassOrderPaid(w.db as never, ctx("u3"), { orderId: proofA.orderId, storagePath: `competition_proofs/u3/${proofA.orderId}.jpg`, sha256: "zz" }, envAt(NOW)), /identificar o arquivo/);
+  await declarePassOrderPaid(w.db as never, ctx("u3"), { orderId: proofA.orderId, storagePath: `competition_proofs/u3/${proofA.orderId}.jpg`, sha256: hash, e2eId: "E123" }, envAt(NOW + 6));
+  const sentA = w.db.read(`competition_pass_orders/${proofA.orderId}`) as any;
+  assert.deepEqual([sentA.status, sentA.proof.sha256, sentA.proof.e2eId, sentA.proof.sentAtMs, sentA.buyerDeclaredAtMs, sentA.checks.duplicateHash], ["pending", hash, "E123", NOW + 6, NOW + 6, false]);
+  assert.equal(w.db.collection("competition_passes").where("orderId", "==", proofA.orderId).run().size, 0, "comprovante NÃO credita passe");
+  assert.equal((await declarePassOrderPaid(w.db as never, ctx("u3"), { orderId: proofA.orderId, storagePath: `competition_proofs/u3/${proofA.orderId}.jpg`, sha256: "b".repeat(64) }, envAt(NOW + 7))).replayed, true, "reenviar não troca o comprovante");
+  assert.equal((w.db.read(`competition_pass_orders/${proofA.orderId}`) as any).proof.sha256, hash);
+  const proofB = await createPassOrder(w.db as never, ctx("u1"), { requestId: "rp2", quantity: 1 }, envAt(NOW));
+  await declarePassOrderPaid(w.db as never, ctx("u1"), { orderId: proofB.orderId, storagePath: `competition_proofs/u1/${proofB.orderId}.jpg`, sha256: hash }, envAt(NOW + 8));
+  assert.equal((w.db.read(`competition_pass_orders/${proofB.orderId}`) as any).checks.duplicateHash, true, "o mesmo arquivo em outro pedido fica marcado");
+  const confirmedA = await confirmPixPassOrder(w.db as never, ctx("org", true), { orderId: proofA.orderId }, envAt(NOW + 9)); assert.equal(confirmedA.credited, 1, "a organização confere e credita");
   // pedido não pago: o comprador cancela antes de avisar; a NVU recusa um Pix não encontrado; pago não cancela
   const other = await createPassOrder(w.db as never, ctx("u3"), { requestId: "r2", quantity: 1 }, envAt(NOW));
   await cancelPassOrder(w.db as never, ctx("u3"), { orderId: other.orderId }, envAt(NOW)); assert.equal((w.db.read(`competition_pass_orders/${other.orderId}`) as any).status, "canceled");

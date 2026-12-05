@@ -119,21 +119,24 @@ service firebase.storage {
       allow write: if resource == null && isImageUpload(500000);
     }
 
-    // Comprovante do Pix de uma disputa com valor (Arena): só quem fez o pedido envia, uma vez (sem sobrescrever), na própria pasta e com o nome
-    // começando pelo código do pagamento (`pay_…`), enquanto o pagamento aguarda. JPG/PNG/PDF até 5 MB. Leem o dono e a organização.
+    // Comprovante do Pix da Arena: de uma disputa/inscrição com valor (`pay_…`) ou da compra de passes (`po_…`). Só quem fez o pedido envia, uma vez
+    // (sem sobrescrever), na própria pasta e com o nome começando pelo código do pedido, enquanto ele aguarda o pagamento por Pix. JPG/PNG/PDF até
+    // 5 MB. Leem o dono e a organização.
     function competitionPaymentDoc(fileName) {
-      let path = /databases/(default)/documents/competition_payments/$(fileName.split('\\.')[0]);
-      return firestore.exists(path) ? firestore.get(path).data : {};
+      let id = fileName.split('\\.')[0];
+      let payment = /databases/(default)/documents/competition_payments/$(id);
+      let order = /databases/(default)/documents/competition_pass_orders/$(id);
+      return id.matches('po_.*') ? (firestore.exists(order) ? firestore.get(order).data : {}) : (firestore.exists(payment) ? firestore.get(payment).data : {});
     }
     match /competition_proofs/{userId}/{fileName} {
       allow read: if isAuthenticated() && accountIsUsable() && (request.auth.uid == userId || isSenior());
       allow create: if resource == null && isAuthenticated() && accountIsUsable() && request.auth.uid == userId &&
         request.resource != null && request.resource.size < 5000000 && request.resource.contentType != null &&
         (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf') &&
-        fileName.matches('pay_[a-f0-9]{40}[.][A-Za-z0-9]{2,5}') &&
+        fileName.matches('(pay|po)_[a-f0-9]{40}[.][A-Za-z0-9]{2,5}') &&
         competitionPaymentDoc(fileName).get('ownerId', '-') == request.auth.uid &&
         competitionPaymentDoc(fileName).get('provider', '') == 'pix' &&
-        competitionPaymentDoc(fileName).get('state', '') in ['awaiting_payment', 'proof_sent'];
+        (competitionPaymentDoc(fileName).get('state', '') in ['awaiting_payment', 'proof_sent'] || competitionPaymentDoc(fileName).get('status', '') == 'pending');
       allow update, delete: if false;
     }
 

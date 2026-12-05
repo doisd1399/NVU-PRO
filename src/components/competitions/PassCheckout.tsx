@@ -1,9 +1,11 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, CalendarCheck2, Check, Clock3, Copy, Minus, Plus, RotateCcw, Swords } from "lucide-react";
+import { ArrowLeft, CalendarCheck2, Check, Clock3, Copy, Minus, Plus, RotateCcw, Swords, Upload } from "lucide-react";
 import { registerOptionModal } from "../../lib/optionModalStack";
 import { competitionErrorMessage, effectivePassPrice, financeEnvironment, formatMoneyCents, type Pass, type PassOrder, type Settings } from "../../lib/competitions";
 import { competitionService } from "../../services/competitionService";
+import { proofFileProblem, sendOrderProof } from "../../services/competitionProofService";
+import { useSessionStore } from "../../context/AppContext";
 import { PixQr, copyText } from "../rewards/PaymentParts";
 import { Ticket, type PassObtainedInfo } from "./PassObtained";
 
@@ -13,13 +15,14 @@ type Live = { orderId: string; totalCents: number; quantity: number; pix: PassOr
 
 /**
  * Obter passe: escolher a quantidade, pagar por Pix na conta da NVU e receber o passe.
- * Pix real: o código vem pronto do servidor (chave cadastrada no Painel Sênior, valor exato e código do pedido) e o passe só é creditado
- * quando a NVU confere o recebimento; esta tela acompanha o pedido em tempo real. Ambiente de testes: nenhum código real, pagamento simulado.
+ * Pix real: o código vem pronto do servidor (chave cadastrada no Painel Sênior, valor exato e código do pedido); a pessoa paga no banco e ENVIA O
+ * COMPROVANTE; o passe só é creditado quando a NVU confere o recebimento; esta tela acompanha o pedido em tempo real. Ambiente de testes: nenhum código real, pagamento simulado.
  */
 export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtained }: {
   settings: Settings | null; passes: Pass[]; resume?: PassOrder | null; onClose: () => void; onObtained: (info: PassObtainedInfo) => void;
 }) {
   const titleId = useId(), root = useRef<HTMLDivElement>(null), closeRef = useRef(onClose); closeRef.current = onClose;
+  const { currentUser } = useSessionStore(), uid = String(currentUser?.id || ""), [file, setFile] = useState<File | null>(null), fileProblem = file ? proofFileProblem(file) : "";
   const obtainedRef = useRef(onObtained); obtainedRef.current = onObtained;
   const { cents: price } = effectivePassPrice(settings), environment = settings ? financeEnvironment(settings) : "test";
   const [quantity, setQuantity] = useState(1), [busy, setBusy] = useState(false), [error, setError] = useState(""), [copied, setCopied] = useState("");
@@ -68,10 +71,10 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
     try { const done = await competitionService.confirmSandboxOrder(order.orderId); obtainedRef.current({ count: Math.max(1, Number(done.credited) || order.quantity), environment: "test" }); }
     catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
   };
-  const declare = async () => {
-    if (!order) return; setBusy(true); setError("");
-    try { await competitionService.declareOrderPaid(order.orderId); setStep("waiting"); }
-    catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
+  const sendProof = async () => {
+    if (!order || !file) return; setBusy(true); setError("");
+    try { await sendOrderProof(file, uid, order.orderId); setFile(null); setStep("waiting"); }
+    catch (e) { setError(competitionErrorMessage(e, "Não foi possível enviar o comprovante.")); } finally { setBusy(false); }
   };
   const cancel = async () => {
     if (!order) return; setBusy(true); setError("");
@@ -124,7 +127,10 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
           {order.pix.keyMasked ? <div><dt>Chave</dt><dd>{order.pix.keyMasked}</dd></div> : null}
           <div><dt>Pedido</dt><dd data-testid="buy-ref">{order.pix.reference}</dd></div>
         </dl>
-        <p className="buy-hint">Pague no app do banco e toque em <b>Já paguei</b>. A NVU confere e libera seu passe.</p>
+        <p className="buy-hint">Pague no app do banco e envie o <b>comprovante</b>. A NVU confere o valor e libera seu passe.</p>
+        <label className="buy-file"><Upload size={18} aria-hidden="true" /><span>{file ? file.name : "Escolher o comprovante (foto, captura ou PDF)"}</span>
+          <input type="file" accept="image/*,application/pdf" data-testid="pass-proof-file" onChange={e => { setFile(e.target.files?.[0] || null); setError(""); }} /></label>
+        {fileProblem ? <p className="buy-msg" data-tone="bad" role="alert">{fileProblem}</p> : null}
       </> : <>
         <div className="buy-qr" data-test="1"><span>PIX DE TESTE</span><small>Nenhum valor real</small></div>
         <p className="buy-hint">Ambiente de testes: nenhum pagamento é feito. Toque em <b>Simular pagamento</b>.</p>
@@ -135,7 +141,7 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
 
     {step === "waiting" && order ? <div className="buy-body buy-wait">
       <span className="buy-wait-ico" aria-hidden="true"><Clock3 size={30} strokeWidth={1.6} /></span>
-      <h2>Estamos conferindo seu Pix</h2>
+      <h2>Estamos conferindo seu comprovante</h2>
       <p>Seu passe chega assim que a NVU confirmar o pagamento. Você recebe um aviso.</p>
       <dl className="buy-facts">
         <div><dt>Valor</dt><dd>{formatMoneyCents(order.totalCents)}</dd></div>
@@ -149,7 +155,7 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
         <div className="buy-total"><small>Total</small><b data-testid="buy-sum">{formatMoneyCents(total)}</b></div>
         <button type="button" className="buy-cta" data-v="primary" disabled={busy || price == null} onClick={() => void pay()}>{busy ? "Gerando Pix…" : "Pagar com Pix"}</button>
       </> : step === "pix" && order ? order.environment === "live" ? <>
-        <button type="button" className="buy-cta" data-v="primary" data-wide="1" disabled={busy} onClick={() => void declare()}>{busy ? "Enviando…" : "Já paguei"}</button>
+        <button type="button" className="buy-cta" data-v="primary" data-wide="1" disabled={busy || !file || Boolean(fileProblem)} onClick={() => void sendProof()}>{busy ? "Enviando…" : "Enviar comprovante"}</button>
         <button type="button" className="buy-link" disabled={busy} onClick={() => void cancel()}>Cancelar pedido</button>
       </> : <button type="button" className="buy-cta" data-v="primary" data-wide="1" disabled={busy} onClick={() => void simulate()}>{busy ? "Confirmando…" : "Simular pagamento"}</button>
         : <button type="button" className="buy-cta" data-v="primary" data-wide="1" onClick={() => closeRef.current()}>Voltar para a Arena</button>}
