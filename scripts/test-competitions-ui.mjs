@@ -343,6 +343,42 @@ try {
     p = await page(c, "/driver/competicoes/novo"); await pickInvite(p, "bia", "Bia Reis"); await p.getByRole("button", { name: "Revisar convite" }).click();
     has(await text(p), ["Você precisa de um passe", "Obter passe"], "sem passe"); assert.equal(await p.getByRole("button", { name: "Enviar convite" }).isDisabled(), true); await p.getByRole("button", { name: "Obter passe" }).click(); await p.getByTestId("pass-checkout").waitFor(); await shot(p, "12-arena-novo-sem-passe"); await done(p);
   });
+  await test("seletor de data e horário: calendário + rodas de hora e minuto, mínimo respeitado, valor em Brasília vai no convite (sem o datetime-local nativo)", async () => {
+    const c = baseCtx(); const p = await page(c, "/driver/competicoes/novo"); await pickInvite(p, "bia", "Bia Reis");
+    assert.equal(await p.locator('input[type="datetime-local"]').count(), 0, "sem o campo nativo");
+    await p.getByRole("radio", { name: "Escolher" }).first().click(); const field = p.getByTestId("dt-start"); await field.waitFor();
+    assert.match(await field.innerText(), /· \d{2}:\d{2}$/, "o campo mostra dia e horário legíveis");
+    await field.click(); const sheet = p.getByTestId("dt-sheet"); await sheet.waitFor(); assert.equal(await p.getByRole("dialog", { name: /Início/ }).count(), 1, "folha acessível");
+    has(await sheet.innerText(), ["Hoje", "Amanhã", "Em 7 dias", "Confirmar", "Cancelar", "horário de Brasília"], "seletor"); await p.waitForTimeout(400); if (shots) await p.screenshot({ path: path.join(shots, "10b-arena-seletor-data.png") }); await noSideScroll(p, "seletor");
+    const box = await sheet.boundingBox(); assert.ok(box.x >= 0 && box.x + box.width <= 390 && box.y >= 0 && box.y + box.height <= 844, `a folha cabe na tela (${JSON.stringify(box)})`);
+    // mínimo: hoje, antes de agora + 10 min, é ajustado para o primeiro horário possível (se for 23h, o teste de ajuste não se aplica)
+    const nowH = await p.evaluate(() => new Date(Date.now() - 3 * 3_600_000).getUTCHours());
+    if (nowH >= 1 && nowH <= 21) { await sheet.getByRole("button", { name: "Hoje" }).click(); await sheet.getByRole("listbox", { name: "Hora" }).getByRole("option", { name: "00" }).click(); await sheet.getByTestId("dt-clamped").waitFor(); assert.match(await sheet.getByTestId("dt-clamped").innerText(), /10 minutos/, "aviso do mínimo"); assert.notEqual(await sheet.getByRole("listbox", { name: "Hora" }).locator('[aria-selected="true"]').innerText(), "00", "ajustado para o primeiro horário disponível"); }
+    // próximo mês, dia 15, 09:30
+    await sheet.getByRole("button", { name: "Próximo mês" }).click(); await sheet.locator(".arena-dt-day:not([disabled])").filter({ hasText: /^15$/ }).click();
+    await sheet.getByRole("listbox", { name: "Hora" }).getByRole("option", { name: "09" }).click(); await sheet.getByRole("listbox", { name: "Minuto" }).getByRole("option", { name: "30" }).click(); await p.waitForTimeout(250);
+    assert.equal(await sheet.getByRole("listbox", { name: "Hora" }).locator('[aria-selected="true"]').innerText(), "09"); assert.equal(await sheet.getByRole("listbox", { name: "Minuto" }).locator('[aria-selected="true"]').innerText(), "30");
+    assert.match(await sheet.getByTestId("dt-summary").innerText(), /09:30/); assert.match(await sheet.getByTestId("dt-readout").innerText(), /15 de/, "dia escolhido no título");
+    // cancelar não muda o valor
+    const before = await field.innerText(); await sheet.getByRole("button", { name: "Cancelar" }).click(); await sheet.waitFor({ state: "detached" }); assert.equal(await field.innerText(), before, "cancelar mantém o valor");
+    await field.click(); await sheet.waitFor(); assert.match(await sheet.getByTestId("dt-summary").innerText(), /^\d{2}:\d{2}/, "reabre com o valor atual"); await p.keyboard.press("Escape"); await sheet.waitFor({ state: "detached" });
+    await field.click(); await sheet.waitFor(); await sheet.getByRole("button", { name: "Próximo mês" }).click(); await sheet.locator(".arena-dt-day:not([disabled])").filter({ hasText: /^15$/ }).click();
+    await sheet.getByRole("listbox", { name: "Hora" }).getByRole("option", { name: "09" }).click(); await sheet.getByRole("listbox", { name: "Minuto" }).getByRole("option", { name: "30" }).click(); await p.waitForTimeout(200); await sheet.getByTestId("dt-confirm").click(); await sheet.waitFor({ state: "detached" });
+    assert.match(await field.innerText(), /15 .* · 09:30$/, "o campo mostra o escolhido");
+    // fim: só a partir de 1 h depois do início
+    await p.getByRole("radio", { name: "Escolher" }).last().click(); await p.getByTestId("dt-end").click(); await sheet.waitFor();
+    await sheet.getByRole("listbox", { name: "Hora" }).getByRole("option", { name: "08" }).click(); await p.waitForTimeout(200); assert.match(await sheet.getByTestId("dt-summary").innerText(), /^\d{2}:\d{2}/);
+    await sheet.getByRole("button", { name: "Cancelar" }).click(); await sheet.waitFor({ state: "detached" });
+    await p.getByRole("button", { name: "Revisar convite" }).click(); has(await text(p), ["Confirme o convite", "09:30"], "revisão com o horário escolhido"); await p.getByRole("checkbox").check(); await p.getByRole("button", { name: "Enviar convite" }).click(); await p.waitForTimeout(150);
+    const call = (await calls(p))[0], year = await p.evaluate(() => 0); void year; const startsAt = call.args[0].terms.startsAtMs, wall = new Date(startsAt - 3 * 3_600_000);
+    assert.equal(wall.getUTCDate(), 15, "dia 15 em Brasília"); assert.equal(wall.getUTCHours(), 9); assert.equal(wall.getUTCMinutes(), 30); assert.ok(startsAt > Date.now(), "no futuro");
+    await done(p);
+    // celular baixo (360×640): o seletor continua inteiro e rolável; computador: janela centralizada
+    const q = await page(baseCtx(), "/driver/competicoes/novo", { width: 360, height: 640 }); await pickInvite(q, "bia", "Bia Reis"); await q.getByRole("radio", { name: "Escolher" }).first().click(); await q.getByTestId("dt-start").click(); await q.getByTestId("dt-sheet").waitFor(); await q.waitForTimeout(450);
+    const low = await q.getByTestId("dt-sheet").boundingBox(); assert.ok(low.y >= 0 && low.y + low.height <= 641 && low.x >= 0 && low.x + low.width <= 360, `cabe em 360×640 ${JSON.stringify(low)}`); assert.equal(await q.getByTestId("dt-confirm").isVisible(), true, "Confirmar visível"); const cb = await q.getByTestId("dt-confirm").boundingBox(); assert.ok(cb.y + cb.height <= 640, "botão Confirmar dentro da tela"); if (shots) await q.screenshot({ path: path.join(shots, "10c-arena-seletor-360.png") }); await done(q);
+    const w = await page(baseCtx(), "/driver/competicoes/novo", { width: 1100, height: 800 }); await pickInvite(w, "bia", "Bia Reis"); await w.getByRole("radio", { name: "Escolher" }).first().click(); await w.getByTestId("dt-start").click(); await w.getByTestId("dt-sheet").waitFor(); await w.waitForTimeout(450);
+    const big = await w.getByTestId("dt-sheet").boundingBox(); assert.ok(Math.abs(big.x + big.width / 2 - 550) < 2 && big.y > 5 && big.width <= 441, "janela centralizada no computador"); await done(w);
+  });
   await test("novo desafio (gestor): empresas pedem representante por empresa; dupla pede parceiro e dois adversários", async () => {
     const c = baseCtx(); c.role = "admin"; c.user = { id: "mA", name: "Gestor A", role: "admin", roles: ["admin"] };
     const p = await page(c, "/admin/competicoes/novo"); assert.deepEqual(p.errors, [], "a página de criação do gestor abre sem erros"); await p.getByRole("radio", { name: "Empresa" }).click();

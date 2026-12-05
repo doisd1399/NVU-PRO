@@ -19,6 +19,7 @@ import { Sheet } from "../../components/AssistantPanels";
 import { ArenaButton, ArenaShell, Ava, Cover, Empty, Note, Percurso, PosterHero, Row, Rows, Section, State, Tile, Tiles, Versus, clockOf, hourText, sceneFor, sidesOf, stageSlots, useNow, whenText } from "../../components/competitions/ArenaParts";
 import { LiveBoard, LiveClock } from "../../components/competitions/LiveRoom";
 import { brtToMs, msToBrtInput } from "../../components/competitions/CompetitionSheets";
+import { DateTimeField } from "../../components/competitions/DateTimeField";
 import { useOrganization } from "./useOrganization";
 import "../../components/VoiceAssistantSettings.css";
 
@@ -214,7 +215,7 @@ function ProposeSheet({ comp, onClose }: { comp: Competition; onClose: () => voi
   };
   return <Sheet title="Propor alteração" subtitle="Nada muda até todos aceitarem. O passe continua vinculado." onClose={onClose}>
     <div className="cmp-form">
-      <div className="cmp-two cmp-dates"><label className="cmp-field"><span>Início (Brasília)</span><input className="cmp-input" type="datetime-local" value={starts} onChange={e => setStarts(e.target.value)} /></label><label className="cmp-field"><span>Fim (Brasília)</span><input className="cmp-input" type="datetime-local" value={ends} onChange={e => setEnds(e.target.value)} /></label></div>
+      <div className="cmp-dates" style={{ display: "grid", gap: 12 }}><DateTimeField variant="cmp" label="Início (Brasília)" value={starts} onChange={setStarts} minMs={Date.now() + 10 * 60_000} hint="O início precisa ser pelo menos 10 minutos depois de agora." testId="dt-start" /><DateTimeField variant="cmp" label="Fim (Brasília)" value={ends} onChange={setEnds} minMs={(Number.isFinite(brtToMs(starts)) ? brtToMs(starts) : Date.now()) + 3_600_000} hint="O período precisa ter pelo menos 1 hora." testId="dt-end" /></div>
       <label className="cmp-field"><span>Como vence</span><select className="cmp-select" aria-label="Como vence" value={scoring} onChange={e => setScoring(e.target.value as ScoringMode)}><option value="trips">Mais viagens</option><option value="race">Corrida (primeiro a chegar)</option><option value="revenue">Maior faturamento</option></select></label>
       <ValueCapField variant="cmp" value={cap} onChange={setCap} symbol={gameCurrencySymbol(gameCurrencyOf(t.simulatorId))} error={capFromInput(cap, parseMoneyToCents).error} />
       <div className="cmp-two">{scoring !== "race" ? <span /> : <label className="cmp-field"><span>Corrida até (viagens)</span><input className="cmp-input" type="number" min={1} max={50} value={goal} onChange={e => setGoal(e.target.value)} /></label>}

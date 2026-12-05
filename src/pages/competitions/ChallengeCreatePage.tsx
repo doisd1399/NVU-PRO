@@ -14,6 +14,7 @@ import { fmtDateTime } from "../../components/partnerships/shared";
 import { OfflineBanner, isOnlineNow, useOnline } from "../../components/competitions/CompetitionParts";
 import { ArenaButton, ArenaShell, Ava, Chips, Note, Row, Rows, Section, Stepper, Versus, type Slot, type Target } from "../../components/competitions/ArenaParts";
 import { brtToMs, msToBrtInput } from "../../components/competitions/CompetitionSheets";
+import { DateTimeField } from "../../components/competitions/DateTimeField";
 import { PassCheckoutScreen } from "../../components/competitions/PassCheckout";
 import { OpponentVehicles } from "../../components/competitions/ProfileScreen";
 import { InvitePicker } from "../../components/competitions/InvitePicker";
@@ -172,8 +173,8 @@ export default function ChallengeCreatePage() {
       <div className="arena-field"><span>Início</span><Chips<Start> label="Início" value={start} onChange={setStart} items={[{ id: "1h", label: "Em 1 h" }, { id: "3h", label: "Em 3 h" }, { id: "tomorrow", label: "Amanhã 08:00" }, { id: "custom", label: "Escolher" }]} /></div>
       <div className="arena-field"><span>Duração</span><Chips<Length> label="Duração" value={length} onChange={setLength} items={[{ id: "1d", label: "24 h" }, { id: "3d", label: "3 dias" }, { id: "7d", label: "7 dias" }, { id: "custom", label: "Escolher" }]} /></div>
       {start === "custom" || length === "custom" ? <div className="arena-two cmp-dates" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
-        {start === "custom" ? <label className="arena-field"><span>Início (Brasília)</span><input className="arena-input" type="datetime-local" value={starts} onChange={e => setStarts(e.target.value)} /></label> : null}
-        {length === "custom" ? <label className="arena-field"><span>Fim (Brasília)</span><input className="arena-input" type="datetime-local" value={ends} onChange={e => setEnds(e.target.value)} /></label> : null}</div> : null}
+        {start === "custom" ? <DateTimeField label="Início (Brasília)" value={starts} onChange={setStarts} minMs={Date.now() + 10 * 60_000} hint="O início precisa ser pelo menos 10 minutos depois de agora." testId="dt-start" /> : null}
+        {length === "custom" ? <DateTimeField label="Fim (Brasília)" value={ends} onChange={setEnds} minMs={(Number.isFinite(preview.startsAtMs) ? preview.startsAtMs : Date.now()) + HOUR} hint="O desafio precisa durar pelo menos 1 hora." testId="dt-end" /> : null}</div> : null}
       <Rows><Row label="Começa">{when(preview.startsAtMs)}</Row><Row label="Termina">{when(preview.endsAtMs)}</Row></Rows>
       <button type="button" className="arena-more" aria-expanded={rules} onClick={() => setRules(v => !v)}>Regulamento · ver condições<ChevronDown size={18} aria-hidden="true" style={{ transform: rules ? "rotate(180deg)" : "none" }} /></button>
       {rules ? <div className="arena-sec" style={{ gap: 14 }}>
