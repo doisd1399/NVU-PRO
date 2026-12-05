@@ -3,6 +3,8 @@
  * aqui só se lê o que ele gravou e se decide quais botões aparecer. A classificação espelha `functions/src/competitionPolicy.ts` (um teste
  * compara os dois), para que progresso, classificação provisória e resultado nunca divirjam.
  */
+import { normalizeMoney, normalizeProjection, type MoneyInfo, type MoneyProjection } from "./competitionMoney";
+
 export type Modality = "duel" | "pairs" | "companies" | "event";
 export type Status = "draft" | "invited" | "confirmed" | "live" | "preliminary" | "review" | "completed" | "cancelled" | "declined" | "expired";
 export type Outcome = "win" | "loss" | "draw";
@@ -28,12 +30,14 @@ export type ResultDoc = {
   contests: { id: string; byUid: string; atMs: number; reason: string; status: "open" | "resolved"; decision?: string }[]; homologatedBy?: string; homologatedAtMs?: number;
 };
 export type Proposal = { id: string; version: number; proposedBy: string; atMs: number; terms: Terms; aspects: string[]; replace: { from: string; to: string; member: Member }[]; acceptances: Record<string, boolean> };
-export type EventInfo = { capacity: number; mode: "fee" | "sponsored"; title: string; description: string; prize: { totalCents: number; shares: number[]; sponsorName: string; funded: boolean } | null; feeCents: number | null; sponsorName: string; /** cartaz do evento (imagem publicada pela organização); vazio quando não há */ posterUrl: string };
+export type EventInfo = { capacity: number; mode: "fee" | "sponsored" | "pot"; /** evento com pote: valor da inscrição em centavos (0 nos demais) */ entryCents: number; title: string; description: string; prize: { totalCents: number; shares: number[]; sponsorName: string; funded: boolean } | null; feeCents: number | null; sponsorName: string; /** cartaz do evento (imagem publicada pela organização); vazio quando não há */ posterUrl: string };
 export type Competition = {
   id: string; kind: "challenge" | "event"; modality: Modality; status: Status; title: string; createdBy: string; createdAtMs: number; updatedAtMs: number; version: number; terms: Terms;
   members: Record<string, Member>; participantIds: string[]; invitedIds: string[]; companyIds: string[]; companyAuth: Record<string, { status: "pending" | "authorized" | "denied"; byUid: string; atMs: number; version: number }>;
   proposal: Proposal | null; passes: Record<string, string>; event: EventInfo | null; startedAtMs: number; endedAtMs: number; closedReason: string; result: ResultDoc | null; resultByUid: Record<string, Outcome>;
   acceptedVersions: { version: number; atMs: number; acceptedBy: string[] }[];
+  /** Dinheiro (desafio com valor ou evento com pote): retrato gravado no nascimento, retenções por pessoa e liquidação. null = sem dinheiro. */
+  money: MoneyInfo | null; /** prévia do que cada pessoa recebe com o resultado atual (só com dinheiro) */ moneyProjection: MoneyProjection | null;
 };
 /** Viagem que contou (Modo PRO validada): é o que a sala mostra por participante. Sem valores em dinheiro. */
 export type TripRecord = { tripId: string; atMs: number; origin: string; destination: string; km: number | null; vehicleName: string; plate: string };
@@ -68,8 +72,9 @@ export function normalizeCompetition(id: string, data: Record<string, any>): Com
     createdAtMs: num(data.createdAtMs), updatedAtMs: num(data.updatedAtMs), version: num(data.version, 1),
     terms: normalizeTerms(t),
     members: data.members && typeof data.members === "object" ? data.members : {}, participantIds: Array.isArray(data.participantIds) ? data.participantIds : [], invitedIds: Array.isArray(data.invitedIds) ? data.invitedIds : [], companyIds: Array.isArray(data.companyIds) ? data.companyIds : [],
-    companyAuth: data.companyAuth || {}, proposal: normalizeProposal(data.proposal, normalizeTerms(t)), passes: data.passes || {}, event: data.event ? { ...data.event, posterUrl: str(data.event.posterUrl) } : null,
+    companyAuth: data.companyAuth || {}, proposal: normalizeProposal(data.proposal, normalizeTerms(t)), passes: data.passes || {}, event: data.event ? { ...data.event, entryCents: num(data.event.entryCents), posterUrl: str(data.event.posterUrl) } : null,
     startedAtMs: num(data.startedAtMs), endedAtMs: num(data.endedAtMs), closedReason: str(data.closedReason), result: normalizeResult(data.result), resultByUid: data.resultByUid || {}, acceptedVersions: Array.isArray(data.acceptedVersions) ? data.acceptedVersions : [],
+    money: normalizeMoney(data.money), moneyProjection: normalizeProjection(data.moneyProjection),
   };
 }
 export function normalizeProgress(data: Record<string, any> | undefined): Progress {
@@ -255,7 +260,8 @@ export function viewerOf(c: Competition, uid: string, managedCompanyIds: string[
 // ───────────────────────── Passes e carteira ─────────────────────────
 export type Pass = { id: string; state: "available" | "reserved" | "used"; competitionId: string | null; environment: string; createdAtMs: number };
 export const passCounts = (passes: Pass[]) => ({ available: passes.filter(p => p.state === "available").length, reserved: passes.filter(p => p.state === "reserved").length, used: passes.filter(p => p.state === "used").length });
-export type WalletEntry = { id: string; competitionId: string; amountCents: number; state: "pending" | "available" | "in_payment" | "paid" | "void"; payoutId: string | null };
+export type WalletEntry = { id: string; competitionId: string; amountCents: number; state: "pending" | "available" | "in_payment" | "paid" | "void"; payoutId: string | null; /** prêmio, devolução ou gasto da carteira (pagamento de disputa) */ kind?: "prize" | "refund" | "spend" };
+export const WALLET_KIND_LABEL: Record<NonNullable<WalletEntry["kind"]>, string> = { prize: "Prêmio", refund: "Devolução", spend: "Pagamento com a carteira" };
 export const WALLET_STATE_LABEL: Record<WalletEntry["state"], string> = { pending: "Pendente (aguardando homologação)", available: "Disponível", in_payment: "Em pagamento", paid: "Pago", void: "Anulado" };
 export const walletTotals = (entries: Pick<WalletEntry, "amountCents" | "state">[]) => entries.reduce((t, e) => {
   if (e.state === "pending") t.pendingCents += e.amountCents; else if (e.state === "available") t.availableCents += e.amountCents; else if (e.state === "in_payment") t.inPaymentCents += e.amountCents; else if (e.state === "paid") t.paidCents += e.amountCents;

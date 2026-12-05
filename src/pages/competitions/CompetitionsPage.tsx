@@ -33,9 +33,9 @@ const PERIODS = [["", "Todo o período"], ["30", "Últimos 30 dias"], ["90", "Ú
 /** Situação do evento em uma frase curta, como no calendário: "inscrições abertas", "vagas completas", "em andamento"… */
 function eventState(c: Competition, joined: boolean): string {
   const full = Boolean(c.event && c.participantIds.length >= c.event.capacity), left = c.event ? c.event.capacity - c.participantIds.length : 0;
-  const prize = c.event?.mode === "sponsored" && c.event.prize ? ` · prêmio ${formatMoneyCents(c.event.prize.totalCents)}` : "";
+  const prize = c.event?.mode === "sponsored" && c.event.prize ? ` · prêmio ${formatMoneyCents(c.event.prize.totalCents)}` : c.event?.mode === "pot" ? ` · inscrição ${formatMoneyCents(c.event.entryCents)}` : "";
   if (c.status === "invited") return `${joined ? "você está dentro" : full ? "vagas completas" : `${left} ${left === 1 ? "vaga" : "vagas"}`}${prize}`;
-  if (c.status === "confirmed") return "confirmado";
+  if (c.status === "confirmed") return c.money && !full ? `confirmado · ${left} ${left === 1 ? "vaga" : "vagas"}${prize}` : "confirmado";
   if (c.status === "live") return "em andamento";
   if (c.status === "preliminary" || c.status === "review") return "resultado em conferência";
   if (c.status === "draft") return "rascunho";

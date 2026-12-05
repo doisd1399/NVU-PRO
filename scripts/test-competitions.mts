@@ -624,7 +624,7 @@ await test("pagamento: uma solicitação por semana (seg–dom, Brasília), mín
   w.db.seed("rewardPayees/u1", { userId: "u1", pixType: "email", pixKey: "ana@exemplo.com" });
   const first = await requestPayout(w.db as never, ctx("u1"), {}, envAt(NOW)); assert.equal(first.amountCents, 2000, "exatamente R$ 20,00 já pode sacar"); assert.equal(first.environment, "test"); assert.equal(first.weekKey, "2026-11-30");
   assert.deepEqual(["e1", "e2", "e4"].map(id => (w.db.read(`competition_wallet_entries/${id}`) as any).state), ["in_payment", "in_payment", "in_payment"]); assert.equal((w.db.read("competition_wallet_entries/e3") as any).state, "pending", "pendente não entra no pagamento");
-  const payout = w.db.read(`competition_payouts/${first.payoutId}`) as any; assert.equal(payout.pixMasked.includes("ana@exemplo.com"), false, "o Pix é mascarado no documento");
+  const payout = w.db.read(`competition_payouts/${first.payoutId}`) as any; assert.equal(payout.pixMasked.includes("ana@exemplo.com"), false, "o Pix é mascarado no campo de exibição"); assert.equal(payout.pixKey, "ana@exemplo.com", "a organização precisa da chave inteira para pagar (o documento só é lido pelo dono e pela organização)");
   entry(w, "e5", "u1", 5000, "available");
   const same = await requestPayout(w.db as never, ctx("u1"), {}, envAt(NOW + 6 * 24 * HOUR)); assert.equal(same.replayed, true, "domingo ainda é a mesma semana");
   assert.equal((w.db.read("competition_wallet_entries/e5") as any).state, "available");

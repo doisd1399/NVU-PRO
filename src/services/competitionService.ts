@@ -5,6 +5,7 @@ import {
   ACTIVE_STATUSES, EVENT_VISIBLE_STATUSES, FINISHED_STATUSES, normalizeCompetition, normalizePassOrder, normalizeProgress, normalizeSettings,
   type Competition, type PassOrder, type Modality, type Pass, type Progress, type Settings, type Status, type WalletEntry,
 } from "../lib/competitions";
+import { normalizePayment, type MoneyConfig, type MoneySettingsFull, type PaymentView } from "../lib/competitionMoney";
 
 const call = async <T,>(name: string, data: Record<string, unknown>, timeout = 25_000): Promise<T> => {
   const result = await httpsCallable<Record<string, unknown>, T>(functions, name, { timeout })(data);
@@ -22,7 +23,12 @@ export type ChallengeInput = {
   modality: "duel" | "pairs" | "companies"; opponentIds?: string[]; partnerId?: string; companyId?: string; representativeId?: string; companies?: { companyId: string; representativeId: string }[];
   terms: { tripGoal: number; mode?: "trips" | "race" | "revenue"; valueCapCents?: number | null; minValueCents?: number | null; startsAtMs: number; endsAtMs: number; transport: { cargoType: string; notes: string; trailerRule: string }; vehicles: { mode: "any" | "models"; models: string[] } };
   requestId?: string;
+  /** Desafio com valor: nível escolhido e o pagamento já confirmado do criador. Sem isto o desafio usa um passe, como sempre. */
+  money?: { tierId: string; paymentId: string };
 };
+export type PayoutRow = { id: string; userId: string; userName: string; amountCents: number; weekKey: string; state: "requested" | "paid" | "failed"; environment: "test" | "live"; reference: string; failReason: string; requestedAtMs: number; pixType: string; pixMasked: string; /** chave inteira: só o dono e a organização leem; a organização precisa dela para fazer o Pix */ pixKey: string };
+export type LedgerRow = { id: string; competitionId: string; userId: string; type: "hold" | "prize" | "refund" | "fee"; amountCents: number; environment: "test" | "live"; createdAtMs: number };
+export type PaymentInput = { purpose: "stake" | "event_entry"; tierId?: string; entryCents?: number; method: "pix" | "wallet"; acceptTerms: boolean; requestId: string };
 export type HistoryFilters = { modality?: Modality | ""; simulatorId?: string; status?: Status | ""; fromMs?: number; toMs?: number };
 type Handlers<T> = { onData: (rows: T, fromCache: boolean) => void; onError: (error: unknown) => void };
 
@@ -32,7 +38,7 @@ export const competitionService = {
   profile: (kind: "driver" | "company", id: string) => call<CompetitiveProfile>("getCompetitiveProfile", { kind, id }),
   setFavorites: (kind: "driver" | "company", vehicleIds: string[], companyId?: string) => call<{ success: true; favorites: string[] }>("setCompetitiveFavorites", { kind, vehicleIds, ...(companyId ? { companyId } : {}) }),
   create: (input: ChallengeInput) => call<{ success: true; competitionId: string; replayed: boolean }>("createCompetitionChallenge", { ...input, requestId: input.requestId || newRequestId() }, 30_000),
-  respond: (competitionId: string, decision: "accept" | "decline") => call<{ success: true; status: Status; replayed: boolean }>("respondCompetitionChallenge", { competitionId, decision }),
+  respond: (competitionId: string, decision: "accept" | "decline", paymentId?: string) => call<{ success: true; status: Status; replayed: boolean }>("respondCompetitionChallenge", { competitionId, decision, ...(paymentId ? { paymentId } : {}) }),
   authorize: (competitionId: string, companyId: string, decision: "authorize" | "deny") => call<{ success: true; status: Status }>("authorizeCompetitionRepresentation", { competitionId, companyId, decision }),
   propose: (competitionId: string, terms: Record<string, unknown>, replace?: { from: string; to: string }[]) => call<{ success: true; proposalId: string; version: number }>("proposeCompetitionChange", { competitionId, terms, ...(replace ? { replace } : {}) }),
   respondProposal: (competitionId: string, decision: "accept" | "decline") => call<{ success: true; applied: boolean; declined: boolean }>("respondCompetitionProposal", { competitionId, decision }),
@@ -47,7 +53,7 @@ export const competitionService = {
   saveEvent: (input: Record<string, unknown>) => call<{ success: true; eventId: string }>("saveCompetitionEvent", { ...input, requestId: (input.requestId as string) || newRequestId() }),
   publishEvent: (eventId: string) => call<{ success: true }>("publishCompetitionEvent", { eventId }),
   cancelEvent: (competitionId: string) => call<{ success: true }>("cancelCompetitionEvent", { competitionId }),
-  join: (competitionId: string) => call<{ success: true; status: Status }>("joinCompetitionEvent", { competitionId }),
+  join: (competitionId: string, paymentId?: string) => call<{ success: true; status: Status }>("joinCompetitionEvent", { competitionId, ...(paymentId ? { paymentId } : {}) }),
   leave: (competitionId: string) => call<{ success: true }>("leaveCompetitionEvent", { competitionId }),
   // passes e carteira
   buyPasses: (quantity: number, requestId = newRequestId()) => call<{ success: true; orderId: string; environment: "test" | "live"; totalCents?: number; pix?: PassOrder["pix"] }>("createCompetitionPassOrder", { quantity, requestId }),
@@ -60,7 +66,19 @@ export const competitionService = {
   confirmPixOrder: (orderId: string) => call<{ success: true; credited: number }>("confirmCompetitionPassOrderPix", { orderId }),
   refund: (passId: string, reason: string) => call<{ success: true; eligibility: string }>("requestCompetitionPassRefund", { passId, reason }),
   requestPayout: () => call<{ success: true; amountCents: number; weekKey: string; environment: "test" | "live"; replayed: boolean }>("requestCompetitionPayout", {}),
-  settlePayout: (payoutId: string, decision: "paid" | "failed") => call<{ success: true }>("settleCompetitionPayout", { payoutId, decision }),
+  /** Saque pago/recusado pela organização. Em Pix real: `reference` = código da transação feita; recusa pede o motivo. */
+  settlePayout: (payoutId: string, decision: "paid" | "failed", extra?: { reference?: string; reason?: string }) => call<{ success: true }>("settleCompetitionPayout", { payoutId, decision, ...(extra || {}) }),
+
+  // ───── dinheiro da Arena ─────
+  moneyConfig: () => call<{ success: true } & MoneyConfig>("getCompetitionMoneyConfig", {}),
+  moneyConfigFull: () => call<{ success: true; settings: MoneySettingsFull } & MoneyConfig>("getCompetitionMoneyConfig", { full: true }),
+  saveMoneySettings: (settings: MoneySettingsFull) => call<{ success: true; settings: MoneySettingsFull }>("saveCompetitionMoneySettings", { settings }),
+  createPayment: (input: PaymentInput) => call<{ success: true; paymentId: string; replayed: boolean; state: PaymentView["state"]; environment: "test" | "live"; provider: PaymentView["provider"]; amountCents: number; pix: PaymentView["pix"] }>("createCompetitionPayment", input as unknown as Record<string, unknown>),
+  confirmPaymentSandbox: (paymentId: string) => call<{ success: true; state: string }>("confirmCompetitionPaymentSandbox", { paymentId }),
+  submitPaymentProof: (input: { paymentId: string; storagePath: string; sha256: string; e2eId?: string }) => call<{ success: true; state: string; replayed: boolean }>("submitCompetitionPaymentProof", input),
+  reviewPayment: (paymentId: string, decision: "confirm" | "reject", reason?: string) => call<{ success: true; state: string }>("reviewCompetitionPayment", { paymentId, decision, ...(reason ? { reason } : {}) }),
+  cancelPayment: (paymentId: string) => call<{ success: true }>("cancelCompetitionPayment", { paymentId }),
+  refundPayment: (paymentId: string) => call<{ success: true; amountCents?: number }>("refundCompetitionPayment", { paymentId }),
 
   // ───── leituras (tempo real, filtradas pelas regras do Firestore) ─────
   /** Desafios e eventos em que a pessoa está (ou foi convidada por uma proposta): duas consultas simples, sem ler o que não é dela. */
@@ -95,7 +113,7 @@ export const competitionService = {
   },
   subscribeWallet(uid: string, { onData, onError }: Handlers<WalletEntry[]>): Unsubscribe {
     return onSnapshot(query(collection(db, "competition_wallet_entries"), where("userId", "==", uid), limit(100)),
-      snapshot => onData(snapshot.docs.map(item => ({ id: item.id, competitionId: String(item.get("competitionId") || ""), amountCents: Number(item.get("amountCents")) || 0, state: item.get("state"), payoutId: item.get("payoutId") || null }) as WalletEntry), snapshot.metadata.fromCache), onError);
+      snapshot => onData(snapshot.docs.map(item => ({ id: item.id, competitionId: String(item.get("competitionId") || ""), amountCents: Number(item.get("amountCents")) || 0, state: item.get("state"), payoutId: item.get("payoutId") || null, kind: item.get("kind") === "refund" || item.get("kind") === "spend" ? item.get("kind") : "prize" }) as WalletEntry), snapshot.metadata.fromCache), onError);
   },
   /** Um pedido (o comprador acompanha o Pix até a NVU confirmar). */
   subscribeOrder(orderId: string, { onData, onError }: Handlers<PassOrder | null>): Unsubscribe {
@@ -119,6 +137,35 @@ export const competitionService = {
   },
   subscribeSettings({ onData, onError }: Handlers<Settings>): Unsubscribe {
     return onSnapshot(doc(db, "competition_settings", "global"), snapshot => onData(normalizeSettings(snapshot.exists() ? snapshot.data() : undefined), snapshot.metadata.fromCache), onError);
+  },
+  /** Um pagamento (quem paga acompanha o Pix até a NVU confirmar). */
+  subscribePayment(paymentId: string, { onData, onError }: Handlers<PaymentView | null>): Unsubscribe {
+    return onSnapshot(doc(db, "competition_payments", paymentId), snapshot => onData(snapshot.exists() ? normalizePayment(snapshot.id, snapshot.data()) : null, snapshot.metadata.fromCache), onError);
+  },
+  /** Pagamentos da pessoa (sem ordenar no servidor: não exige índice). */
+  subscribeMyPayments(uid: string, { onData, onError }: Handlers<PaymentView[]>): Unsubscribe {
+    return onSnapshot(query(collection(db, "competition_payments"), where("ownerId", "==", uid), limit(100)),
+      snapshot => onData(snapshot.docs.map(item => normalizePayment(item.id, item.data())).sort((a, b) => b.createdAtMs - a.createdAtMs), snapshot.metadata.fromCache), onError);
+  },
+  /** Organização: comprovantes aguardando conferência (os mais antigos primeiro). */
+  subscribePaymentsToReview({ onData, onError }: Handlers<PaymentView[]>): Unsubscribe {
+    return onSnapshot(query(collection(db, "competition_payments"), where("state", "==", "proof_sent"), limit(80)),
+      snapshot => onData(snapshot.docs.map(item => normalizePayment(item.id, item.data())).sort((a, b) => (a.proof?.sentAtMs || a.createdAtMs) - (b.proof?.sentAtMs || b.createdAtMs)), snapshot.metadata.fromCache), onError);
+  },
+  /** Organização: pagamentos Pix ainda em aberto (sem comprovante) e confirmados não usados — para conciliar. */
+  subscribePaymentsRecent({ onData, onError }: Handlers<PaymentView[]>): Unsubscribe {
+    return onSnapshot(query(collection(db, "competition_payments"), orderBy("createdAtMs", "desc"), limit(200)),
+      snapshot => onData(snapshot.docs.map(item => normalizePayment(item.id, item.data())).sort((a, b) => b.createdAtMs - a.createdAtMs), snapshot.metadata.fromCache), onError);
+  },
+  /** Organização: livro-razão (retenções, prêmios, devoluções e taxas). */
+  subscribeLedger({ onData, onError }: Handlers<LedgerRow[]>): Unsubscribe {
+    return onSnapshot(query(collection(db, "competition_ledger"), orderBy("createdAtMs", "desc"), limit(300)),
+      snapshot => onData(snapshot.docs.map(item => ({ id: item.id, competitionId: String(item.get("competitionId") || ""), userId: String(item.get("userId") || ""), type: item.get("type"), amountCents: Number(item.get("amountCents")) || 0, environment: item.get("environment") === "live" ? "live" : "test", createdAtMs: Number(item.get("createdAtMs")) || 0 }) as LedgerRow).sort((a, b) => b.createdAtMs - a.createdAtMs), snapshot.metadata.fromCache), onError);
+  },
+  /** Organização: pedidos de saque. */
+  subscribePayouts({ onData, onError }: Handlers<PayoutRow[]>): Unsubscribe {
+    return onSnapshot(query(collection(db, "competition_payouts"), orderBy("requestedAtMs", "desc"), limit(120)),
+      snapshot => onData(snapshot.docs.map(item => ({ id: item.id, userId: String(item.get("userId") || ""), userName: String(item.get("userName") || ""), amountCents: Number(item.get("amountCents")) || 0, weekKey: String(item.get("weekKey") || ""), state: item.get("state") === "paid" || item.get("state") === "failed" ? item.get("state") : "requested", environment: item.get("environment") === "live" ? "live" : "test", reference: String(item.get("reference") || ""), failReason: String(item.get("failReason") || ""), requestedAtMs: Number(item.get("requestedAtMs")) || 0, pixType: String(item.get("pixType") || ""), pixMasked: String(item.get("pixMasked") || ""), pixKey: String(item.get("pixKey") || "") }) as PayoutRow).sort((a, b) => b.requestedAtMs - a.requestedAtMs), snapshot.metadata.fromCache), onError);
   },
   /** Motoristas de uma empresa (perfis públicos), para escolher o representante no confronto de empresas. */
   async loadCompanyDrivers(companyId: string): Promise<{ uid: string; name: string }[]> {

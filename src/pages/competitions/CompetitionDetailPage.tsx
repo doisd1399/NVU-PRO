@@ -22,6 +22,10 @@ import { brtToMs, msToBrtInput } from "../../components/competitions/Competition
 import { DateTimeField } from "../../components/competitions/DateTimeField";
 import { VehiclePicker, vehicleRuleReason } from "../../components/competitions/VehiclePicker";
 import { OpponentVehicles } from "../../components/competitions/ProfileScreen";
+import { MoneyPayScreen } from "../../components/competitions/MoneyPay";
+import { ChallengeMoneySummary, MoneyResult, PotPanel } from "../../components/competitions/MoneyParts";
+import { reais, type RematchState } from "../../lib/competitionMoney";
+import { useMoneyConfig } from "./useMoneyConfig";
 import { useOrganization } from "./useOrganization";
 import "../../components/VoiceAssistantSettings.css";
 
@@ -30,19 +34,20 @@ const stateText = (c: Competition, joined: boolean): string => {
   if (c.kind !== "event") return STATUS_LABEL[c.status].text;
   const full = Boolean(c.event && c.participantIds.length >= c.event.capacity);
   if (c.status === "invited") return joined ? "Você está dentro" : full ? "Vagas completas" : "Inscrições abertas";
+  if (c.money && c.status === "confirmed") return joined ? "Evento confirmado · você está dentro" : full ? "Vagas completas" : "Evento confirmado · inscrições abertas";
   return STATUS_LABEL[c.status].text;
 };
 
 /** Confirmação da vaga em evento: quem está entrando, o que isso custa e a leitura do regulamento. */
 function ConfirmJoinSheet({ comp, name, photoURL, uid, onClose, onConfirm, busy }: { comp: Competition; name: string; photoURL: string; uid: string; onClose: () => void; onConfirm: () => void; busy: boolean }) {
-  const [agree, setAgree] = useState(false), label = useSimulatorLabel(), sponsored = comp.event?.mode === "sponsored";
+  const [agree, setAgree] = useState(false), label = useSimulatorLabel(), sponsored = comp.event?.mode === "sponsored", pot = comp.money?.kind === "event" ? comp.money : null;
   return <Sheet title="Confirme sua vaga" subtitle="Revise antes de entrar no evento." onClose={onClose}>
     <div className="arena arena-embed"><div className="arena-main" style={{ gap: 14 }}>
       <div className="arena-pick"><Ava name={name} photoURL={photoURL} uid={uid} /><span className="arena-pick-id"><strong>{name}</strong><small>Individual · {label(comp.terms.simulatorId) || "Simulador não informado"}</small></span><span /></div>
-      <Rows><Row label="Evento">{comp.title}</Row><Row label="Começa">{whenText(comp.terms.startsAtMs)}</Row><Row label="Participação">{sponsored ? "Gratuita" : "1 passe reservado"}</Row></Rows>
-      <Note>{sponsored ? "Evento gratuito patrocinado: participar não exige passe." : "Seu passe fica reservado e só é utilizado quando o evento começa. Se o evento não acontecer, o passe volta."}</Note>
+      <Rows><Row label="Evento">{comp.title}</Row><Row label="Começa">{whenText(comp.terms.startsAtMs)}</Row><Row label="Participação">{pot ? `Inscrição de ${reais(pot.entryCents)}` : sponsored ? "Gratuita" : "1 passe reservado"}</Row></Rows>
+      <Note>{pot ? `A inscrição de ${reais(pot.entryCents)} fica retida até o resultado e não usa passe. Se o evento não chegar a ${pot.minParticipants} inscritos, ou você sair antes do início, o valor volta inteiro para a sua carteira.` : sponsored ? "Evento gratuito patrocinado: participar não exige passe." : "Seu passe fica reservado e só é utilizado quando o evento começa. Se o evento não acontecer, o passe volta."}</Note>
       <label className="arena-check"><input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} /><span>Li o regulamento e confirmo minha disponibilidade no horário.</span></label>
-      <ArenaButton variant="solid" icon="check" disabled={busy || !agree} onClick={onConfirm}>{busy ? "Inscrevendo…" : "Confirmar inscrição"}</ArenaButton>
+      <ArenaButton variant="solid" icon="check" disabled={busy || !agree} onClick={onConfirm}>{busy ? "Inscrevendo…" : pot ? `Pagar ${reais(pot.entryCents)} e se inscrever` : "Confirmar inscrição"}</ArenaButton>
     </div></div>
   </Sheet>;
 }
@@ -57,7 +62,8 @@ export default function CompetitionDetailPage() {
   const label = useSimulatorLabel();
   const uid = String(currentUser?.id || ""), role: "admin" | "driver" = activeRole === "admin" ? "admin" : "driver", organization = useOrganization();
   const [comp, setComp] = useState<Competition | null | undefined>(undefined), [progress, setProgress] = useState<Progress>(normalizeProgress(undefined)), [error, setError] = useState(false);
-  const [busy, setBusy] = useState(false), [sheet, setSheet] = useState<"" | "propose" | "contest" | "join">(""), [vehicleId, setVehicleId] = useState(""), [rules, setRules] = useState(false);
+  const [busy, setBusy] = useState(false), [sheet, setSheet] = useState<"" | "propose" | "contest" | "join">(""), [vehicleId, setVehicleId] = useState(""), [rules, setRules] = useState(false), [payFor, setPayFor] = useState<"" | "accept" | "join">("");
+  const { config: moneyConfig } = useMoneyConfig(uid);
   const now = useNow();
   useEffect(() => {
     if (!id) return;
@@ -89,15 +95,22 @@ export default function CompetitionDetailPage() {
   const creator = comp.members[comp.createdBy], creatorProfile = creator && creator.uid !== uid ? (comp.modality === "companies" ? { kind: "company" as const, id: creator.companyId, name: creator.companyName || creator.name } : { kind: "driver" as const, id: creator.uid, name: creator.name }) : null;
   const event = comp.event, isEvent = comp.kind === "event";
   const joined = Boolean(me), full = Boolean(event && comp.participantIds.length >= event.capacity), preStart = comp.status === "invited" || comp.status === "confirmed";
-  const canJoin = isEvent && comp.status === "invited" && !joined && !full && now < comp.terms.startsAtMs;
+  const canJoin = isEvent && (comp.status === "invited" || (Boolean(comp.money) && comp.status === "confirmed")) && !joined && !full && now < comp.terms.startsAtMs;
+  const money = comp.money, stakeMoney = money?.kind === "challenge" ? money : null, potMoney = money?.kind === "event" ? money : null, myPosition = standing.find(entry => entry.id === uid)?.position;
   const result = comp.result, contestOpen = Boolean(result && now < result.contestUntilMs), clock = clockOf(comp, now);
-  const mode = comp.terms.mode, money = (cents: number) => formatGameCents(cents, gameCurrencyOf(comp.terms.simulatorId));
+  const mode = comp.terms.mode, gameMoney = (cents: number) => formatGameCents(cents, gameCurrencyOf(comp.terms.simulatorId));
   const sides = sidesOf(comp, uid), validOf = (members: Member[]) => members.reduce((total, member) => total + (progress.members[member.uid]?.valid ?? 0), 0);
-  const scoreOf = (members: Member[]) => mode === "revenue" ? money(members.reduce((total, member) => total + (progress.members[member.uid]?.valueCents ?? 0), 0)) : String(validOf(members));
+  const scoreOf = (members: Member[]) => mode === "revenue" ? gameMoney(members.reduce((total, member) => total + (progress.members[member.uid]?.valueCents ?? 0), 0)) : String(validOf(members));
   const goal = comp.terms.tripGoal, withGoal = hasGoal(comp.terms), mine = progress.members[uid], members = Object.values(comp.members);
   const winner = standing.find(entry => entry.outcome === "win");
   const needsAction = view.canRespond || view.managerAuthCompanyIds.length > 0 || view.canConfirmPresence || canJoin || Boolean(comp.proposal && view.needsProposalAnswer);
   const profile = (m: Member) => navigate(`/${role}/competicoes/perfil/driver/${encodeURIComponent(m.uid)}`);
+  // Revanche: repete o desafio concluído com as mesmas pessoas, o mesmo nível e as mesmas condições (o pagamento é sempre novo).
+  const rematch: RematchState | null = comp.kind === "challenge" && comp.status === "completed" && me && (comp.modality === "duel" || comp.modality === "pairs") ? (() => {
+    const asTarget = (m: Member) => ({ kind: "driver" as const, id: m.uid, name: m.name, photoURL: m.photoURL });
+    const mates = comp.modality === "pairs" ? members.filter(m => m.uid !== uid && m.team === me.team) : [], foes = members.filter(m => m.uid !== uid && !mates.includes(m));
+    return { modality: comp.modality, opponents: foes.map(asTarget), partner: mates[0] ? asTarget(mates[0]) : null, tierId: stakeMoney?.tierId || "", scoring: comp.terms.mode === "race" ? "race" as const : "trips" as const, goal: comp.terms.tripGoal || 5, minValueCents: comp.terms.minValueCents };
+  })() : null;
 
   return shell(<>
     {!online ? <OfflineBanner /> : null}
@@ -106,7 +119,7 @@ export default function CompetitionDetailPage() {
     <div className="arena-sec" style={{ gap: 8 }}>
       <State tone={comp.status === "completed" ? "good" : undefined}>{stateText(comp, joined)}</State>
       <span className="arena-note">{clock.text}{comp.status === "live" ? ` · atualizado ${progress.updatedAtMs ? hourText(progress.updatedAtMs) : "ainda sem registros"}` : ""}</span>
-      {comp.closedReason ? <Note tone="warn">{comp.status === "expired" ? "Os aceites não foram concluídos a tempo." : comp.closedReason === "presence_missing" ? "Nem todos confirmaram presença a tempo." : comp.status === "declined" ? "Um participante recusou." : "Esta competição foi cancelada."} O passe do criador foi liberado.</Note> : null}
+      {comp.closedReason ? <Note tone="warn">{comp.status === "expired" ? "Os aceites não foram concluídos a tempo." : comp.closedReason === "presence_missing" ? "Nem todos confirmaram presença a tempo." : comp.status === "declined" ? "Um participante recusou." : "Esta competição foi cancelada."} {comp.money ? "O valor pago voltou para a carteira de cada participante." : "O passe do criador foi liberado."}</Note> : null}
     </div>
     {!isEvent ? <div className="arena-card"><Versus {...stageSlots(comp, uid)} score={showProgress && scoring ? `${scoreOf(sides.left)} × ${scoreOf(sides.right)}` : undefined} caption={showProgress && scoring ? (mode === "revenue" ? "faturamento" : "viagens válidas") : MODALITY_LABEL[comp.modality]} /></div> : null}
 
@@ -114,9 +127,11 @@ export default function CompetitionDetailPage() {
       <span className="arena-note">{comp.proposal.aspects.join(", ")} (versão {comp.proposal.version}). {fmtDateTime(comp.proposal.terms.startsAtMs)} → {fmtDateTime(comp.proposal.terms.endsAtMs)}. Nada muda até todos aceitarem.</span>
       {view.needsProposalAnswer ? <div className="arena-btns"><ArenaButton variant="solid" icon="check" disabled={busy} onClick={() => void act(() => competitionService.respondProposal(comp.id, "accept"), "Resposta enviada.")}>Aceitar proposta</ArenaButton><ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => competitionService.respondProposal(comp.id, "decline"), "Proposta recusada.")}>Recusar proposta</ArenaButton></div> : null}</div> : null}
 
+    {potMoney ? <Section title="Pote e premiação"><PotPanel money={potMoney} count={comp.participantIds.length} me={result ? myPosition : undefined} /></Section> : null}
+
     {needsAction || view.canPropose || view.canCancel || (isEvent && (joined && preStart || organization && (preStart || comp.status === "draft"))) ? <Section title="Sua vez">
-      {view.canRespond ? <div className="arena-card" data-testid="invite-conditions"><b>Condições do convite</b>{creator && creator.uid !== uid ? <span className="arena-invite-from" data-testid="invite-from"><Ava name={creator.name} photoURL={creator.photoURL} uid={creator.uid} size="sm" /><span><b>{creator.name}</b> chamou você para este desafio{creator.companyName ? ` · ${creator.companyName}` : ""}.</span></span> : null}<Conditions c={comp} />{creatorProfile ? <OpponentVehicles kind={creatorProfile.kind} id={creatorProfile.id} name={creatorProfile.name} viewerId={uid} forInvite={false} /> : null}<Note>{PRO_MODE_RULE.long}</Note><Note tone="warn">Responda até {fmtDateTime(inviteDeadlineMs(comp))}. Sem resposta, o convite expira e o passe de quem convidou volta.</Note></div> : null}
-      {view.canRespond ? <div className="arena-btns"><ArenaButton variant="solid" icon="check" disabled={busy} onClick={() => void act(() => competitionService.respond(comp.id, "accept"), "Convite aceito.")}>Aceitar</ArenaButton><ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => competitionService.respond(comp.id, "decline"), "Convite recusado.")}>Recusar</ArenaButton></div> : null}
+      {view.canRespond ? <div className="arena-card" data-testid="invite-conditions"><b>Condições do convite</b>{creator && creator.uid !== uid ? <span className="arena-invite-from" data-testid="invite-from"><Ava name={creator.name} photoURL={creator.photoURL} uid={creator.uid} size="sm" /><span><b>{creator.name}</b> chamou você para este desafio{creator.companyName ? ` · ${creator.companyName}` : ""}.</span></span> : null}{stakeMoney ? <ChallengeMoneySummary money={stakeMoney} participants={Math.max(2, Object.keys(comp.members).length)} /> : null}<Conditions c={comp} />{creatorProfile ? <OpponentVehicles kind={creatorProfile.kind} id={creatorProfile.id} name={creatorProfile.name} viewerId={uid} forInvite={false} /> : null}<Note>{PRO_MODE_RULE.long}</Note><Note tone="warn">Responda até {fmtDateTime(inviteDeadlineMs(comp))}. Sem resposta, o convite expira e {stakeMoney ? "o valor pago por quem convidou volta" : "o passe de quem convidou volta"}.</Note>{stakeMoney && !moneyConfig.available ? <Note tone="warn">O dinheiro nas disputas ainda não está liberado para você. Você pode recusar, ou aguardar a liberação.</Note> : null}</div> : null}
+      {view.canRespond ? <div className="arena-btns"><ArenaButton variant="solid" icon="check" disabled={busy || Boolean(stakeMoney && !moneyConfig.available)} onClick={() => stakeMoney ? setPayFor("accept") : void act(() => competitionService.respond(comp.id, "accept"), "Convite aceito.")}>{stakeMoney ? `Pagar ${reais(stakeMoney.stakeCents)} e aceitar` : "Aceitar"}</ArenaButton><ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => competitionService.respond(comp.id, "decline"), "Convite recusado.")}>Recusar</ArenaButton></div> : null}
       {view.managerAuthCompanyIds.map(companyId => <div className="arena-card" key={companyId}><span className="arena-note">Autorize ou recuse a representação da sua empresa neste confronto.</span>
         <div className="arena-btns"><ArenaButton variant="solid" icon="check" disabled={busy} onClick={() => void act(() => competitionService.authorize(comp.id, companyId, "authorize"), "Representação autorizada.")}>Autorizar</ArenaButton>
           <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => competitionService.authorize(comp.id, companyId, "deny"), "Representação recusada.")}>Recusar</ArenaButton></div></div>)}
@@ -134,8 +149,8 @@ export default function CompetitionDetailPage() {
       <div className="arena-btns">
         {view.canPropose && !view.canRespond ? <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => setSheet("propose")}>Propor alteração (horário, condições)</ArenaButton> : null}
         {view.canRespond ? <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => setSheet("propose")}>Propor remarcação</ArenaButton> : null}
-        {isEvent && joined && preStart ? <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => competitionService.leave(comp.id), "Você saiu do evento.")}>Sair do evento</ArenaButton> : null}
-        {(view.canCancel || (isEvent && organization && (preStart || comp.status === "draft"))) ? <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => isEvent ? competitionService.cancelEvent(comp.id) : competitionService.cancel(comp.id), "Cancelado. O passe foi liberado.")}>Cancelar {isEvent ? "evento" : "desafio"}</ArenaButton> : null}
+        {isEvent && joined && preStart ? <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => competitionService.leave(comp.id), potMoney ? "Você saiu do evento. A inscrição voltou para a sua carteira." : "Você saiu do evento.")}>Sair do evento</ArenaButton> : null}
+        {(view.canCancel || (isEvent && organization && (preStart || comp.status === "draft"))) ? <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => isEvent ? competitionService.cancelEvent(comp.id) : competitionService.cancel(comp.id), money ? "Cancelado. Os valores pagos voltaram para as carteiras." : "Cancelado. O passe foi liberado.")}>Cancelar {isEvent ? "evento" : "desafio"}</ArenaButton> : null}
         {isEvent && organization && comp.status === "draft" ? <ArenaButton variant="solid" icon="none" disabled={busy} onClick={() => void act(() => competitionService.publishEvent(comp.id), "Evento publicado.")}>Publicar evento</ArenaButton> : null}
       </div>
     </Section> : null}
@@ -143,10 +158,11 @@ export default function CompetitionDetailPage() {
     {preStart ? <LiveClock comp={comp} /> : null}
     {showProgress ? <Section title={result ? "Resultado" : "Ao vivo"} aside={comp.status === "live" && me ? <button type="button" className="arena-link" style={{ fontSize: 13 }} disabled={busy} onClick={() => void act(() => competitionService.syncProgress(comp.id), "Contagem atualizada.")}><RefreshCw size={14} aria-hidden="true" />Atualizar</button> : undefined}>
       {!result ? <LiveClock comp={comp} /> : null}
-      {me ? <div className="arena-progress"><small>Seu percurso</small><div><b>{mode === "revenue" ? money(mine?.valueCents ?? 0) : withGoal ? `${mine?.valid ?? 0} de ${goal}` : String(mine?.valid ?? 0)}</b><span>{mode === "revenue" ? `${mine?.valid ?? 0} ${(mine?.valid ?? 0) === 1 ? "viagem válida" : "viagens válidas"}` : mode === "race" ? "viagens da corrida" : "viagens válidas"}</span></div>{mode === "revenue" || !withGoal ? null : <Percurso valid={mine?.valid ?? 0} goal={goal} />}
+      {me ? <div className="arena-progress"><small>Seu percurso</small><div><b>{mode === "revenue" ? gameMoney(mine?.valueCents ?? 0) : withGoal ? `${mine?.valid ?? 0} de ${goal}` : String(mine?.valid ?? 0)}</b><span>{mode === "revenue" ? `${mine?.valid ?? 0} ${(mine?.valid ?? 0) === 1 ? "viagem válida" : "viagens válidas"}` : mode === "race" ? "viagens da corrida" : "viagens válidas"}</span></div>{mode === "revenue" || !withGoal ? null : <Percurso valid={mine?.valid ?? 0} goal={goal} />}
         <small>{mine?.awaiting ? `${mine.awaiting} ${mine.awaiting === 1 ? "registro aguardando conferência" : "registros aguardando conferência"}` : "Nenhum registro aguardando conferência"}</small></div> : null}
-      {result ? <><Tiles><Tile value={mode === "revenue" ? money(winner?.valueCents ?? 0) : winner?.valid ?? 0} label={result.tie ? (mode === "revenue" ? "Faturamento (empate)" : "Viagens (empate)") : mode === "revenue" ? "Faturamento do vencedor" : "Viagens do vencedor"} /><Tile value={comp.resultByUid[uid] ? OUTCOME_LABEL[comp.resultByUid[uid]] : "—"} label="Seu resultado" /></Tiles>
+      {result ? <><Tiles><Tile value={mode === "revenue" ? gameMoney(winner?.valueCents ?? 0) : winner?.valid ?? 0} label={result.tie ? (mode === "revenue" ? "Faturamento (empate)" : "Viagens (empate)") : mode === "revenue" ? "Faturamento do vencedor" : "Viagens do vencedor"} /><Tile value={comp.resultByUid[uid] ? OUTCOME_LABEL[comp.resultByUid[uid]] : "—"} label="Seu resultado" /></Tiles>
         <h3 className="arena-h3">{result.status === "final" ? "Resultado final (homologado)" : "Resultado preliminar"}</h3></> : null}
+      {money && me ? <MoneyResult money={money} projection={comp.moneyProjection} uid={uid} result={comp.status === "completed" ? "final" : result ? "preliminary" : "none"} /> : null}
       <LiveBoard comp={comp} progress={progress} standing={standing} uid={uid} />
       {result ? <Note>{result.tie ? "Empate na liderança: registrado como empate." : result.winnerIds.length ? `Vencedor: ${winner?.label}.` : "Sem vencedor."}{comp.resultByUid[uid] ? ` Seu resultado: ${OUTCOME_LABEL[comp.resultByUid[uid]]}.` : ""}</Note>
         : <Note>Classificação após conferência. Progresso, classificação e resultado usam a mesma contagem de viagens válidas. Atualizado {progress.updatedAtMs ? fmtDateTime(progress.updatedAtMs) : "ainda sem registros"}.</Note>}
@@ -159,20 +175,21 @@ export default function CompetitionDetailPage() {
         {isEvent && event ? <Row label="Vagas">{comp.participantIds.length} de {event.capacity}</Row> : <Row label="Participantes">{comp.participantIds.length}</Row>}
         <Row label="Como vence">{SCORING_LABEL[mode].name}</Row>
         {!withGoal ? null : <Row label={mode === "race" ? "Corrida até" : "Meta"}>{goal} {goal === 1 ? "viagem válida" : "viagens válidas"}</Row>}
-        {comp.terms.minValueCents ? <Row label="Valor mínimo por viagem">{money(comp.terms.minValueCents)}</Row> : null}
-        {comp.terms.valueCapCents ? <Row label="Valor máximo por viagem">{money(comp.terms.valueCapCents)}</Row> : null}
+        {comp.terms.minValueCents ? <Row label="Valor mínimo por viagem">{gameMoney(comp.terms.minValueCents)}</Row> : null}
+        {comp.terms.valueCapCents ? <Row label="Valor máximo por viagem">{gameMoney(comp.terms.valueCapCents)}</Row> : null}
         <Row label="Registro das viagens">Somente Modo PRO</Row>
         <Row label="Início">{fmtDateTime(comp.terms.startsAtMs)}</Row><Row label="Fim">{fmtDateTime(comp.terms.endsAtMs)}</Row>
         <Row label="Veículo">{me?.vehicle ? `${me.vehicle.name}${me.vehicle.plate ? ` · ${me.vehicle.plate}` : ""}` : "Escolhido na presença"}</Row>
         {isEvent && event ? <>
-          <Row label="Formato">{event.mode === "sponsored" ? "Gratuito patrocinado" : "Com taxa pelo serviço"}</Row>
+          <Row label="Formato">{event.mode === "sponsored" ? "Gratuito patrocinado" : event.mode === "pot" ? "Com pote (inscrição paga)" : "Com taxa pelo serviço"}</Row>
+          {event.mode === "pot" && potMoney ? <><Row label="Inscrição">{reais(potMoney.entryCents)}</Row><Row label="Mínimo para acontecer">{potMoney.minParticipants} inscritos</Row></> : null}
           {event.mode === "fee" ? <Row label="Taxa (passe)">{event.feeCents != null ? formatMoneyCents(event.feeCents) : "Não informado"}</Row> : null}
           {event.mode === "sponsored" && event.prize ? <><Row label="Prêmio total">{formatMoneyCents(event.prize.totalCents)}</Row><Row label="Patrocinador">{event.prize.sponsorName || "Não informado"}</Row><Row label="Divisão">{event.prize.shares.map((share, index) => `${index + 1}º ${share}%`).join(" · ")}</Row></> : null}
           {event.description ? <Row label="Sobre" wide>{event.description}</Row> : null}</> : null}
       </Rows>
       {isEvent && event?.mode === "fee" ? <Note>Evento com taxa pelo serviço de organização: não há premiação em dinheiro, e as taxas dos participantes não formam prêmio.</Note> : null}
       <h3 style={{ fontSize: 17, fontWeight: 700, marginTop: 6 }}>Como funciona</h3>
-      <Note>{SCORING_LABEL[mode].rule} Só contam viagens do Modo PRO confirmadas pela NVU entre o início e o fim, com o veículo registrado e dentro das condições.{comp.terms.minValueCents ? ` Só contam viagens de ${money(comp.terms.minValueCents)} ou mais.` : ""}{comp.terms.valueCapCents ? ` Viagem acima de ${money(comp.terms.valueCapCents)} não conta.` : ""} Empate fica registrado como empate.</Note>
+      <Note>{SCORING_LABEL[mode].rule} Só contam viagens do Modo PRO confirmadas pela NVU entre o início e o fim, com o veículo registrado e dentro das condições.{comp.terms.minValueCents ? ` Só contam viagens de ${gameMoney(comp.terms.minValueCents)} ou mais.` : ""}{comp.terms.valueCapCents ? ` Viagem acima de ${gameMoney(comp.terms.valueCapCents)} não conta.` : ""} Empate fica registrado como empate.</Note>
       <Note>{PRO_MODE_RULE.long}</Note>
       <button type="button" className="arena-more" aria-expanded={rules} onClick={() => setRules(v => !v)}>Ver regulamento ›</button>
       {rules ? <Conditions c={comp} /> : null}
@@ -184,7 +201,7 @@ export default function CompetitionDetailPage() {
         const status = scoring && showProgress ? (progress.members[m.uid]?.awaiting ? "em validação" : comp.status === "live" ? "em prova" : "concluiu") : [RESPONSE_TEXT[m.response], a ? (a.status === "authorized" ? "gestor autorizou" : a.status === "denied" ? "gestor recusou" : "gestor ainda não autorizou") : "", presence].filter(Boolean).join(" · ");
         return <div className="arena-person" key={m.uid}><Ava name={m.name} photoURL={m.photoURL} uid={m.uid} me={m.uid === uid} />
           <span className="arena-person-id"><strong>{m.name}{m.uid === uid ? " (você)" : ""}</strong><small>{m.companyName || "Não informado"}{m.representative ? " · representante" : ""} · {status}</small>{m.vehicle ? <small>Veículo: {m.vehicle.name}{m.vehicle.plate ? ` · ${m.vehicle.plate}` : ""}</small> : null}</span>
-          {scoring && showProgress ? <span className="arena-person-val">{mode === "revenue" ? money(progress.members[m.uid]?.valueCents ?? 0) : withGoal ? `${progress.members[m.uid]?.valid ?? 0}/${goal}` : String(progress.members[m.uid]?.valid ?? 0)}</span> : <ArenaButton size="sm" variant="quiet" icon="none" onClick={() => profile(m)}>Perfil</ArenaButton>}</div>;
+          {scoring && showProgress ? <span className="arena-person-val">{mode === "revenue" ? gameMoney(progress.members[m.uid]?.valueCents ?? 0) : withGoal ? `${progress.members[m.uid]?.valid ?? 0}/${goal}` : String(progress.members[m.uid]?.valid ?? 0)}</span> : <ArenaButton size="sm" variant="quiet" icon="none" onClick={() => profile(m)}>Perfil</ArenaButton>}</div>;
       })}</div>
     </Section> : null}
 
@@ -201,10 +218,15 @@ export default function CompetitionDetailPage() {
       {organization && ["preliminary", "review"].includes(comp.status) ? <ArenaButton variant="solid" icon="check" disabled={busy || contestOpen} onClick={() => void act(() => competitionService.homologate(comp.id), "Resultado homologado.")}>{contestOpen ? "Homologar (após as 24 h)" : "Homologar resultado"}</ArenaButton> : null}
     </Section> : null}
 
+    {rematch ? <Section title="Revanche"><Note>{stakeMoney ? "Quer a desforra? Abra o mesmo desafio, com as mesmas pessoas e o mesmo nível. Cada um paga o valor de novo e aceita de novo." : "Quer a desforra? Abra o mesmo desafio, com as mesmas pessoas e condições, para uma nova disputa."}</Note>
+      <ArenaButton variant="solid" icon="none" onClick={() => navigate(`/${role}/competicoes/novo`, { state: { rematch } })}>Pedir revanche</ArenaButton></Section> : null}
+
     {comp.acceptedVersions.length ? <Section title="Versões aceitas"><Rows>{comp.acceptedVersions.map(v => <Row key={v.version} label={`Versão ${v.version}`}>{v.acceptedBy.length} {v.acceptedBy.length === 1 ? "pessoa" : "pessoas"} · {fmtDateTime(v.atMs)}</Row>)}</Rows></Section> : null}
     <Note>{STATUS_LABEL[comp.status].text}. Alterar horário, participantes ou condições exige novo aceite de todos.</Note>
 
-    {sheet === "join" ? <ConfirmJoinSheet comp={comp} name={String(currentUser?.name || "Você")} photoURL={String((currentUser as { profilePhotoURL?: string } | null)?.profilePhotoURL || "")} uid={uid} busy={busy} onClose={() => setSheet("")} onConfirm={() => void act(async () => { await competitionService.join(comp.id); setSheet(""); }, "Inscrição feita.")} /> : null}
+    {sheet === "join" ? <ConfirmJoinSheet comp={comp} name={String(currentUser?.name || "Você")} photoURL={String((currentUser as { profilePhotoURL?: string } | null)?.profilePhotoURL || "")} uid={uid} busy={busy} onClose={() => setSheet("")} onConfirm={() => potMoney ? (setSheet(""), setPayFor("join")) : void act(async () => { await competitionService.join(comp.id); setSheet(""); }, "Inscrição feita.")} /> : null}
+    {payFor === "accept" && stakeMoney ? <MoneyPayScreen uid={uid} config={moneyConfig} request={{ purpose: "stake", tierId: stakeMoney.tierId, amountCents: stakeMoney.stakeCents, label: comp.title, detail: "Fica retido até o resultado. Empate, cancelamento ou desafio que não acontece: volta para a sua carteira." }} onClose={() => setPayFor("")} onPaid={paymentId => { setPayFor(""); void act(() => competitionService.respond(comp.id, "accept", paymentId), "Convite aceito. O valor ficou retido até o resultado."); }} /> : null}
+    {payFor === "join" && potMoney ? <MoneyPayScreen uid={uid} config={moneyConfig} request={{ purpose: "event_entry", entryCents: potMoney.entryCents, amountCents: potMoney.entryCents, label: `Inscrição · ${comp.title}`, detail: "Fica retida até o resultado. Se o evento não chegar ao mínimo de inscritos, volta para a sua carteira." }} onClose={() => setPayFor("")} onPaid={paymentId => { setPayFor(""); void act(() => competitionService.join(comp.id, paymentId), "Inscrição feita. O valor ficou retido até o resultado."); }} /> : null}
     {sheet === "propose" ? <ProposeSheet comp={comp} onClose={() => setSheet("")} /> : null}
     {sheet === "contest" ? <ContestSheet comp={comp} onClose={() => setSheet("")} /> : null}
   </>, isEvent ? "Evento" : "Desafio");

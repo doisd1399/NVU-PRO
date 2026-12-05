@@ -191,7 +191,7 @@ export async function requestPayout(db: DB, context: Context, _input: unknown, e
     assertPayoutAmount(total, money.saque.minCents);
     const pixType = text(payee.get("pixType")), pixKey = text(payee.get("pixKey"));
     if (!payee.exists || !pixKey) fail("failed-precondition", "PIX_REQUIRED: Cadastre sua chave Pix para solicitar o pagamento.");
-    tx.set(ref, { userId: uid, userName: text(user.get("name") || user.get("displayName")).slice(0, 80), weekKey: week, amountCents: total, entryIds: available.docs.map(row => row.id), state: "requested", environment, pixType, pixMasked: maskPixKey(pixType, pixKey), requestedAtMs: env.now, updatedAtMs: env.now }, { merge: false });
+    tx.set(ref, { userId: uid, userName: text(user.get("name") || user.get("displayName")).slice(0, 80), weekKey: week, amountCents: total, entryIds: available.docs.map(row => row.id), state: "requested", environment, pixType, pixMasked: maskPixKey(pixType, pixKey), /* só a própria pessoa e a organização leem (regras): a organização precisa da chave inteira para fazer o Pix */ pixKey, requestedAtMs: env.now, updatedAtMs: env.now }, { merge: false });
     available.docs.forEach(row => tx.update(row.ref, { state: "in_payment", payoutId: pid, updatedAtMs: env.now }));
     return { success: true, replayed: false, payoutId: pid, amountCents: total, weekKey: week, environment };
   });

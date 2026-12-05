@@ -37,6 +37,7 @@ export const seniorCancelOperation = async (company, job, all) => { calls.push({
 export const seniorChangeOperationVehicle = async (companyId, jobId, vehicleId) => { calls.push({ type: "support-vehicle", companyId, jobId, vehicleId }); };
 export const supportFailureMessage = (error, fallback) => error?.code === "functions/failed-precondition" ? error.message : fallback;
 import { normalizeCompetition, normalizePassOrder, normalizeSettings } from "./src/lib/competitions";
+import { normalizePayment } from "./src/lib/competitionMoney";
 export const competitionService = {
   newRequestId: () => "req-qa",
   subscribeEvents: h => { setTimeout(() => h.onData((window.__events || []).map(d => normalizeCompetition(d.id, d)), false), 0); return () => {}; },
@@ -48,6 +49,14 @@ export const competitionService = {
   loadPixReceiver: async () => window.__pixReceiver || null,
   savePixReceiver: async input => { calls.push({ type: "savePixReceiver", input }); return { success: true, pixReady: !input.clear }; },
   saveSettings: async input => { calls.push({ type: "saveSettings", input }); return { success: true }; },
+  moneyConfigFull: async () => window.__money || { success: true, available: false, environment: "test", minAppVersion: 658, walletCents: 0, dailyRemainingCents: 0, saque: { minCents: 2000 }, settings: window.__moneySettings || { enabled: false, pilotUids: [], desafio: { tiers: [{ id: "eco", label: "Econômico", stakeCents: 1000 }, { id: "mid", label: "Mediano", stakeCents: 1500 }, { id: "pro", label: "Lucrativo", stakeCents: 2000 }], feeBps: 1500, durationsMin: [40, 60, 90] }, evento: { entryCents: [1000, 1500, 2000], feeBps: 2500, minParticipants: 5, capacity: 20, brackets: [{ from: 5, to: 9, shares: [65, 35] }, { from: 10, to: 14, shares: [50, 30, 20] }, { from: 15, to: 20, shares: [35, 25, 18, 12, 10] }] }, saque: { minCents: 2000 }, limites: { dailyCents: 10000, pairPerDay: 3, pairGapMin: 10 } } },
+  saveMoneySettings: async settings => { calls.push({ type: "saveMoneySettings", settings }); return { success: true, settings }; },
+  subscribePaymentsToReview: h => { setTimeout(() => h.onData((window.__review || []).map(d => normalizePayment(d.id, d)), false), 0); return () => {}; },
+  subscribePaymentsRecent: h => { setTimeout(() => h.onData((window.__recent || []).map(d => normalizePayment(d.id, d)), false), 0); return () => {}; },
+  subscribeLedger: h => { setTimeout(() => h.onData(window.__ledger || [], false), 0); return () => {}; },
+  subscribePayouts: h => { setTimeout(() => h.onData(window.__payouts || [], false), 0); return () => {}; },
+  reviewPayment: async (id, decision, reason) => { calls.push({ type: "reviewPayment", id, decision, reason }); return { success: true, state: decision === "confirm" ? "confirmed" : "rejected" }; },
+  settlePayout: async (id, decision, extra) => { calls.push({ type: "settlePayout", id, decision, extra }); return { success: true }; },
   subscribePixOrdersToConfirm: h => { setTimeout(() => h.onData((window.__orders || []).map(d => normalizePassOrder(d.id, d)), false), 0); return () => {}; },
   confirmPixOrder: async id => { calls.push({ type: "confirmPixOrder", id }); return { success: true, credited: 1 }; },
   cancelOrder: async (id, reason) => { calls.push({ type: "cancelOrder", id, reason }); return { success: true }; },
@@ -56,6 +65,7 @@ export const uploadArenaPoster = async (file, uid) => { calls.push({ type: "post
 export const useOperationalStore = () => ({ simulators: [{ id: "sim1", name: "GTO" }, { id: "sim2", name: "ETS2" }] });
 export const db = {}; export const auth = {}; export const storage = {};
 export const doc = () => ({}); export const onSnapshot = () => () => {};
+export const ref = (_storage, location) => ({ location }); export const getDownloadURL = async reference => "https://firebasestorage.googleapis.com/v0/b/x/o/" + encodeURIComponent(reference.location) + "?alt=media&token=t";
 `;
 const adapters = new Set(["AppContext.tsx", "seniorOperationSupportService.ts", "appGuidesService.ts", "privateUserProfiles.ts", "seniorAccountAdministrationService.ts", "firebase.ts", "competitionService.ts", "arenaPosterService.ts"]);
 const bundle = await build({

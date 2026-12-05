@@ -9,6 +9,7 @@ import { gameCurrencyOf, gameCurrencySymbol } from "../../lib/gameCurrency";
 import { ValueMinField } from "../competitions/ValueMinField";
 import { DURATION_PRESETS, MAX_DURATION_MINUTES, dateInputOf, durationOf, endsAtOf, eventFormProblem, posterFileProblem, startsAtOf, timeInputOf } from "../../lib/arenaEvent";
 import { parseMoneyToCents } from "../../lib/partnerships";
+import { bracketFor, eventPot, prizeTable, reais, type MoneySettingsFull } from "../../lib/competitionMoney";
 import { fmtDateTime } from "../partnerships/shared";
 import { ManagementDialog } from "./management/ManagementDialog";
 import "./management/ManagementDashboard.css";
@@ -29,14 +30,14 @@ const stateOf = (c: Competition): string => {
 };
 
 type Draft = {
-  title: string; description: string; date: string; time: string; preset: number | "custom"; customHours: string; capacity: 5 | 10; mode: "fee" | "sponsored"; simulatorId: string; goal: string; keepGoal: number; scoring: ScoringMode; minValue: string; /** teto de um evento criado antes do valor mínimo: preservado ao salvar */ legacyCapCents: number | null;
+  title: string; description: string; date: string; time: string; preset: number | "custom"; customHours: string; capacity: number; /** evento com pote: valor da inscrição (centavos) */ entryCents: number; mode: "fee" | "sponsored" | "pot"; simulatorId: string; goal: string; keepGoal: number; scoring: ScoringMode; minValue: string; /** teto de um evento criado antes do valor mínimo: preservado ao salvar */ legacyCapCents: number | null;
   trailer: "any" | "required" | "none"; cargo: string; prize: string; split: "100" | "60,30,10"; sponsor: string; funded: boolean; fundingRef: string;
 };
 function draftOf(event: Competition | undefined, firstSimulator: string): Draft {
   const t = event?.terms, minutes = t ? durationOf(t.startsAtMs, t.endsAtMs) : 180, preset = DURATION_PRESETS.some(item => item.minutes === minutes) ? minutes : "custom" as const;
   return {
     title: event?.title || "", description: event?.event?.description || "", date: t ? dateInputOf(t.startsAtMs) : "", time: t ? timeInputOf(t.startsAtMs) : "20:00", preset, customHours: String(Math.round((minutes / 60) * 100) / 100),
-    capacity: (event?.event?.capacity as 5 | 10) || 5, mode: event?.event?.mode || "fee", simulatorId: t?.simulatorId || firstSimulator, goal: String(t?.mode === "race" && t.tripGoal ? t.tripGoal : 5), keepGoal: t?.mode === "trips" ? t.tripGoal : 0, scoring: t?.mode || "trips", minValue: centsToMoneyInput(t?.minValueCents), legacyCapCents: t?.valueCapCents ?? null, trailer: t?.transport.trailerRule || "any", cargo: t?.transport.cargoType || "",
+    capacity: event?.event?.capacity || 5, entryCents: event?.event?.entryCents || 0, mode: event?.event?.mode || "fee", simulatorId: t?.simulatorId || firstSimulator, goal: String(t?.mode === "race" && t.tripGoal ? t.tripGoal : 5), keepGoal: t?.mode === "trips" ? t.tripGoal : 0, scoring: t?.mode || "trips", minValue: centsToMoneyInput(t?.minValueCents), legacyCapCents: t?.valueCapCents ?? null, trailer: t?.transport.trailerRule || "any", cargo: t?.transport.cargoType || "",
     prize: event?.event?.prize ? (event.event.prize.totalCents / 100).toFixed(2).replace(".", ",") : "", split: event?.event?.prize?.shares.length === 3 ? "60,30,10" : "100", sponsor: event?.event?.prize?.sponsorName || "", funded: Boolean(event?.event?.prize?.funded), fundingRef: "",
   };
 }
@@ -50,6 +51,9 @@ function EventForm({ event, onDone, onBusy }: { event?: Competition; onDone: () 
   const [file, setFile] = useState<File | null>(null), [preview, setPreview] = useState(""), [removePoster, setRemovePoster] = useState(false), [uploaded, setUploaded] = useState<{ name: string; url: string } | null>(null);
   const [busy, setBusy] = useState<"" | "draft" | "publish">(""), [error, setError] = useState(""), [rules, setRules] = useState(false), [requestId] = useState(() => competitionService.newRequestId());
   const input = useRef<HTMLInputElement>(null);
+  // Parâmetros do dinheiro (valores de inscrição, vagas e faixas): só a organização os lê. Sem eles o formato "com pote" não aparece.
+  const [money, setMoney] = useState<MoneySettingsFull | null>(null);
+  useEffect(() => { let alive = true; competitionService.moneyConfigFull().then(result => { if (alive) setMoney(result.settings); }, () => undefined); return () => { alive = false; }; }, []);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setF(current => ({ ...current, [key]: value }));
   useEffect(() => { if (!file) { setPreview(""); return; } const url = URL.createObjectURL(file); setPreview(url); return () => URL.revokeObjectURL(url); }, [file]);
 
@@ -67,13 +71,19 @@ function EventForm({ event, onDone, onBusy }: { event?: Competition; onDone: () 
     if (capError) { setError(capError); return; }
     const problem = eventFormProblem({ title: f.title, startsAtMs, durationMinutes: minutes, nowMs: Date.now(), publish });
     if (problem) { setError(problem); return; }
+    if (f.mode === "pot") {
+      if (!money) { setError("Os parâmetros do dinheiro ainda não carregaram. Tente de novo."); return; }
+      if (f.scoring === "revenue") { setError("O dinheiro vale em Mais viagens e Corrida. Escolha outro modo de vencer."); return; }
+      if (!money.evento.entryCents.includes(f.entryCents)) { setError("Escolha o valor da inscrição."); return; }
+      if (f.capacity < money.evento.minParticipants || f.capacity > money.evento.capacity) { setError(`Vagas entre ${money.evento.minParticipants} e ${money.evento.capacity}.`); return; }
+    }
     setBusy(publish ? "publish" : "draft"); onBusy(true); setError("");
     try {
       let posterUrl: string | undefined;
       if (file) { posterUrl = uploaded && uploaded.name === `${file.name}:${file.size}` ? uploaded.url : await uploadArenaPoster(file, uid); setUploaded({ name: `${file.name}:${file.size}`, url: posterUrl }); }
       else if (removePoster) posterUrl = "";
       const payload = {
-        ...(event ? { eventId: event.id } : { requestId }), title: f.title, description: f.description, capacity: f.capacity, mode: f.mode, simulatorId: f.simulatorId, durationMinutes: minutes,
+        ...(event ? { eventId: event.id } : { requestId }), title: f.title, description: f.description, capacity: f.capacity, mode: f.mode, ...(f.mode === "pot" ? { entryCents: f.entryCents } : {}), simulatorId: f.simulatorId, durationMinutes: minutes,
         ...(posterUrl !== undefined ? { posterUrl } : {}),
         terms: { tripGoal: f.scoring === "race" ? Number(f.goal) : f.scoring === "trips" ? f.keepGoal : 0, mode: f.scoring, valueCapCents: f.legacyCapCents, minValueCents: minValueFromInput(f.minValue, parseMoneyToCents).cents, startsAtMs, transport: { cargoType: f.cargo, notes: "", trailerRule: f.trailer }, vehicles: { mode: "any", models: [] } },
         ...(f.mode === "sponsored" ? { prize: { totalCents: parseMoneyToCents(f.prize), shares: f.split === "100" ? [100] : [60, 30, 10], sponsorName: f.sponsor, funded: f.funded, fundingRef: f.fundingRef } } : {}),
@@ -108,9 +118,18 @@ function EventForm({ event, onDone, onBusy }: { event?: Competition; onDone: () 
 
     <button type="button" className="nvu-arena-more" aria-expanded={rules} onClick={() => setRules(v => !v)}>Regras da prova<ChevronDown size={16} aria-hidden="true" style={{ transform: rules ? "rotate(180deg)" : "none" }} /></button>
     {rules ? <div className="nvu-senior-form">
-      <div className="nvu-senior-field"><span>Participantes</span><div className="nvu-arena-seg" role="radiogroup" aria-label="Participantes">{([5, 10] as const).map(n => <button type="button" role="radio" aria-checked={f.capacity === n} key={n} data-on={f.capacity === n ? "1" : "0"} onClick={() => set("capacity", n)}>{n} participantes</button>)}</div></div>
-      <div className="nvu-senior-field"><span>Formato</span><div className="nvu-arena-seg" role="radiogroup" aria-label="Formato">{([["fee", "Com taxa pelo serviço"], ["sponsored", "Gratuito patrocinado"]] as const).map(([id, text]) => <button type="button" role="radio" aria-checked={f.mode === id} key={id} data-on={f.mode === id ? "1" : "0"} onClick={() => set("mode", id)}>{text}</button>)}</div>
-        <p className="nvu-senior-note">{f.mode === "fee" ? "Cada participante usa um passe. A taxa remunera a organização e NÃO vira prêmio em dinheiro." : "Participar não exige passe. O prêmio é fixo e precisa estar financiado antes de publicar."}</p></div>
+      {f.mode === "pot" && money ? <div className="nvu-senior-field"><span>Vagas (de {money.evento.minParticipants} a {money.evento.capacity})</span>
+        <input type="number" inputMode="numeric" min={money.evento.minParticipants} max={money.evento.capacity} value={f.capacity} aria-label="Vagas" onChange={e => set("capacity", Math.max(0, Math.round(Number(e.target.value) || 0)))} /></div>
+        : <div className="nvu-senior-field"><span>Participantes</span><div className="nvu-arena-seg" role="radiogroup" aria-label="Participantes">{([5, 10] as const).map(n => <button type="button" role="radio" aria-checked={f.capacity === n} key={n} data-on={f.capacity === n ? "1" : "0"} onClick={() => set("capacity", n)}>{n} participantes</button>)}</div></div>}
+      <div className="nvu-senior-field"><span>Formato</span><div className="nvu-arena-seg" role="radiogroup" aria-label="Formato">{([["fee", "Com taxa pelo serviço"], ["sponsored", "Gratuito patrocinado"], ...(money && !event?.money ? [["pot", "Com pote"]] : [])] as [Draft["mode"], string][]).map(([id, text]) => <button type="button" role="radio" aria-checked={f.mode === id} key={id} data-on={f.mode === id ? "1" : "0"} onClick={() => { set("mode", id); if (id === "pot" && money) { set("capacity", money.evento.capacity); if (!money.evento.entryCents.includes(f.entryCents)) set("entryCents", money.evento.entryCents[0]); } else if (f.capacity !== 5 && f.capacity !== 10) set("capacity", 5); }}>{text}</button>)}</div>
+        <p className="nvu-senior-note">{f.mode === "fee" ? "Cada participante usa um passe. A taxa remunera a organização e NÃO vira prêmio em dinheiro." : f.mode === "pot" ? "Cada participante paga a inscrição; o pote cresce a cada inscrição confirmada, a NVU retém a taxa e o restante é dividido por faixa de inscritos. Abaixo do mínimo, tudo é devolvido. Não usa passe." : "Participar não exige passe. O prêmio é fixo e precisa estar financiado antes de publicar."}</p></div>
+      {f.mode === "pot" && money ? <>
+        <div className="nvu-senior-field"><span>Valor da inscrição</span><div className="nvu-arena-seg" role="radiogroup" aria-label="Valor da inscrição">{money.evento.entryCents.map(cents => <button type="button" role="radio" aria-checked={f.entryCents === cents} key={cents} data-on={f.entryCents === cents ? "1" : "0"} onClick={() => set("entryCents", cents)}>{reais(cents)}</button>)}</div></div>
+        <div className="nvu-senior-note" data-testid="pot-sim">
+          {money.evento.brackets.map(b => { const mid = Math.min(b.to, money.evento.capacity), pot = eventPot(f.entryCents, mid, money.evento.feeBps), prizes = prizeTable(pot.potCents, bracketFor(money.evento.brackets, mid)?.shares || b.shares);
+            return <div key={b.from}><b>{b.from}–{b.to} inscritos</b>: com {mid}, pote {reais(pot.potCents)} (taxa NVU {reais(pot.feeCents)}) → {prizes.map((c, i) => `${i + 1}º ${reais(c)}`).join(" · ")}</div>; })}
+        </div>
+      </> : null}
       <label className="nvu-senior-field"><span>Simulador</span><select className="nvu-senior-input" value={f.simulatorId} onChange={e => set("simulatorId", e.target.value)}>{list.map(s => <option key={String(s.id)} value={String(s.id)}>{String(s.name || s.id)}</option>)}</select></label>
       <div className="nvu-arena-two">
         {f.scoring === "race" ? <label className="nvu-senior-field"><span>Corrida até (viagens, até 50)</span><input type="number" min={1} max={50} value={f.goal} onChange={e => set("goal", e.target.value)} /></label> : <div className="nvu-senior-field"><span>Meta</span><p className="nvu-senior-note" style={{ margin: 0 }}>Sem meta de viagens.</p></div>}
@@ -158,7 +177,7 @@ export function ArenaEventsManagerModal({ onClose }: { onClose: () => void }) {
     setBusy(true);
     try { await work(); toast.success(success); setConfirm(""); } catch (e) { toast.error(competitionErrorMessage(e)); } finally { setBusy(false); }
   };
-  const editable = (c: Competition) => c.status === "draft" || (c.status === "invited" && c.participantIds.length === 0);
+  const editable = (c: Competition) => c.status === "draft" || (c.status === "invited" && c.participantIds.length === 0 && !c.money);
   const cancelable = (c: Competition) => ["draft", "invited", "confirmed"].includes(c.status);
 
   return <ManagementDialog title={view.kind === "form" ? (view.event ? "Editar evento" : "Novo evento") : "Eventos da Arena"} variant="sheet" busy={busy} onClose={view.kind === "form" ? () => setView({ kind: "list" }) : onClose}>
@@ -170,12 +189,12 @@ export function ArenaEventsManagerModal({ onClose }: { onClose: () => void }) {
         <div className="nvu-senior-guides">
           {rows.map(c => <div className="nvu-senior-guide nvu-arena-event" key={c.id} data-event={c.id} data-status={c.status}>
             <span className="nvu-arena-thumb">{c.event?.posterUrl ? <img src={c.event.posterUrl} alt="" loading="lazy" /> : <Trophy size={22} strokeWidth={1.5} aria-hidden="true" />}</span>
-            <div><strong>{c.title}</strong><small>{fmtDateTime(c.terms.startsAtMs)} · {durationText(durationOf(c.terms.startsAtMs, c.terms.endsAtMs))}</small><small>{stateOf(c)}{c.event ? ` · ${c.participantIds.length}/${c.event.capacity} inscritos` : ""}</small></div>
+            <div><strong>{c.title}</strong><small>{fmtDateTime(c.terms.startsAtMs)} · {durationText(durationOf(c.terms.startsAtMs, c.terms.endsAtMs))}</small><small>{stateOf(c)}{c.event ? ` · ${c.participantIds.length}/${c.event.capacity} inscritos` : ""}{c.money?.kind === "event" ? ` · inscrição ${reais(c.money.entryCents)}` : ""}</small></div>
             <div className="nvu-senior-guide-actions">
               {editable(c) ? <button type="button" className="nvu-senior-mini" disabled={busy} onClick={() => setView({ kind: "form", event: c })}>Editar</button> : null}
               {c.status === "draft" ? <button type="button" className="nvu-senior-mini" data-tone="accent" disabled={busy} onClick={() => void act(c.id, () => competitionService.publishEvent(c.id), "Evento publicado. Todos já veem na Arena NVU.")}>Publicar</button> : null}
               {cancelable(c) ? (confirm === c.id
-                ? <button type="button" className="nvu-senior-mini" data-tone="danger" disabled={busy} onClick={() => void act(c.id, () => competitionService.cancelEvent(c.id), "Evento cancelado. Os passes reservados voltaram.")}>Confirmar cancelamento</button>
+                ? <button type="button" className="nvu-senior-mini" data-tone="danger" disabled={busy} onClick={() => void act(c.id, () => competitionService.cancelEvent(c.id), c.money ? "Evento cancelado. As inscrições voltaram para as carteiras." : "Evento cancelado. Os passes reservados voltaram.")}>Confirmar cancelamento</button>
                 : <button type="button" className="nvu-senior-mini" data-tone="danger" disabled={busy} onClick={() => setConfirm(c.id)}>Cancelar</button>) : null}
             </div>
           </div>)}

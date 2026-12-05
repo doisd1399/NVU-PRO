@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useSessionStore } from "../../context/AppContext";
 import { competitionService } from "../../services/competitionService";
-import { MIN_PAYOUT_CENTS, competitionErrorMessage, financeEnvironment, formatMoneyCents, walletTotals, weekKeyBRT, type Settings, type WalletEntry } from "../../lib/competitions";
+import { MIN_PAYOUT_CENTS, WALLET_KIND_LABEL, competitionErrorMessage, financeEnvironment, formatMoneyCents, walletTotals, weekKeyBRT, type Settings, type WalletEntry } from "../../lib/competitions";
 import { ArenaButton, Note, Section } from "./ArenaParts";
 import { isOnlineNow, useOnline, walletStateText } from "./CompetitionParts";
 import "./Competitions.css";
@@ -42,8 +42,8 @@ export function CompetitionPrizesSection({ title = "Prêmios de competições" }
     {environment === "test" ? <p className="arena-note">Valores simulados: nenhum pagamento real é feito ou recebido até haver um provedor aprovado.</p> : null}
     <ArenaButton variant="solid" icon="none" disabled={busy || !online || belowMin} onClick={() => void request()}>Solicitar pagamento da semana de {week}</ArenaButton>
     {belowMin ? <p className="arena-note" data-tone="warn" role="status">Saldo disponível abaixo do mínimo para solicitar.</p> : null}
-    <p className="arena-note">Um pedido por semana (segunda a domingo, horário de Brasília), a partir de {formatMoneyCents(MIN_PAYOUT_CENTS)}, na sua chave Pix cadastrada. Prêmios em dinheiro só em eventos gratuitos patrocinados aprovados.</p>
+    <p className="arena-note">Um pedido por semana (segunda a domingo, horário de Brasília), a partir de {formatMoneyCents(MIN_PAYOUT_CENTS)}, na sua chave Pix cadastrada; os gestores são avisados. Prêmios e devoluções entram aqui após a homologação.</p>
     <h3 className="arena-h3">Extrato</h3>
-    {entries.length ? <div className="arena-rows">{entries.map(entry => <div className="arena-row" key={entry.id}><span>{walletStateText(entry.state)}</span><span>{formatMoneyCents(entry.amountCents)}</span></div>)}</div> : <Note>Nenhum prêmio ainda.</Note>}
+    {entries.length ? <div className="arena-rows">{entries.map(entry => <div className="arena-row" key={entry.id}><span>{WALLET_KIND_LABEL[entry.kind || "prize"]} · {walletStateText(entry.state)}</span><span>{formatMoneyCents(entry.amountCents)}</span></div>)}</div> : <Note>Nenhum prêmio ainda.</Note>}
   </Section>;
 }

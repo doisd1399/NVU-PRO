@@ -63,7 +63,7 @@ export function CompetitionRow({ c, uid, onOpen }: { c: Competition; uid: string
     <span className="cmp-row-head"><strong>{c.title}</strong><span className="cmp-pill" data-tone={needsMe ? "warn" : STATUS_LABEL[c.status].tone}>{needsMe ? "Sua resposta" : STATUS_LABEL[c.status].text}</span></span>
     <span className="cmp-row-sub">{sub}</span>
     <span className="cmp-row-facts"><span>{MODALITY_LABEL[c.modality]}</span><span>{label(c.terms.simulatorId) || REPOS.notInformed}</span><span>{capacity ? `${c.participantIds.length}/${capacity} inscritos` : goalLabel(c.terms)}</span>
-      {c.event?.mode === "sponsored" && c.event.prize ? <span>Prêmio {formatMoneyCents(c.event.prize.totalCents)}</span> : null}</span>
+      {c.event?.mode === "sponsored" && c.event.prize ? <span>Prêmio {formatMoneyCents(c.event.prize.totalCents)}</span> : null}{c.event?.mode === "pot" ? <span>Inscrição {formatMoneyCents(c.event.entryCents)}</span> : null}{c.money?.kind === "challenge" ? <span>Valor {formatMoneyCents(c.money.stakeCents)}</span> : null}</span>
     <ChevronRight className="cmp-row-chev" size={18} aria-hidden="true" />
   </button>;
 }
