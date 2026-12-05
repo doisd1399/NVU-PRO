@@ -95,7 +95,7 @@ export default function CompetitionsPage() {
   const waiting = challenges.filter(c => ["invited", "confirmed"].includes(c.status) && !needsMe.includes(c)), conference = challenges.filter(c => ["preliminary", "review"].includes(c.status));
   const eventRows = useMemo(() => [...data.events].sort((a, b) => a.terms.startsAtMs - b.terms.startsAtMs), [data.events]);
   const sponsorHref = sponsorLink(settings?.sponsorContact ?? null);
-  const needsSetup = organization && settings != null && (settings.passPriceCents == null || !settings.sponsorContact);
+  const needsSetup = organization && settings != null && !settings.sponsorContact;
 
   // ───── próxima largada ─────
   const next = useMemo(() => data.mine.filter(c => c.status === "live" || ((c.status === "invited" || c.status === "confirmed") && c.members[uid] && c.members[uid].response !== "declined" && c.terms.endsAtMs > now))
@@ -139,7 +139,7 @@ export default function CompetitionsPage() {
   const passBar = <div className="arena-passbar" aria-label="Seus passes de organização"><Ticket size={20} aria-hidden="true" />
     <span className="arena-passbar-t"><b>{passes.available} {passes.available === 1 ? "passe disponível" : "passes disponíveis"}</b><small>{passes.reserved ? `${passes.reserved} reservado${passes.reserved === 1 ? "" : "s"} · ` : ""}O passe é usado só quando o desafio começa.</small></span>
     <ArenaButton size="sm" variant="outline" icon="none" onClick={() => setSheet("passes")}>{passes.available ? "Passes" : "Obter passe"}</ArenaButton></div>;
-  const orgBar = organization ? <div className="arena-passbar"><Settings2 size={20} aria-hidden="true" /><span className="arena-passbar-t"><b>Organização</b><small>{needsSetup ? "Defina o preço do passe e o contato de patrocínio." : "Preço do passe e patrocínio. Eventos: Painel Sênior › Opções."}</small></span>
+  const orgBar = organization ? <div className="arena-passbar"><Settings2 size={20} aria-hidden="true" /><span className="arena-passbar-t"><b>Organização</b><small>{needsSetup ? "Defina o contato de patrocínio." : "Contato de patrocínio. Eventos: Painel Sênior › Opções."}</small></span>
     <ArenaButton size="sm" variant={needsSetup ? "solid" : "outline"} icon="none" onClick={() => setSheet("settings")}>Configurar</ArenaButton></div> : null;
 
   // ───────────────────────── Seções (Garagem, Destaques, Transporte, Veículo, Passe, Pagamento) ─────────────────────────

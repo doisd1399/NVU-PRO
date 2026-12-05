@@ -42,3 +42,6 @@
 .nvu-arena-sheet .arena-dt-trigger.nvu-senior-input { display: flex; align-items: center; gap: 10px; text-align: left; }
 .nvu-arena-sheet > section.nvu-senior-form { padding: 16px; border: 1px solid var(--central-line); border-radius: 18px; background: var(--central-card); gap: 12px; }
 .nvu-arena-sheet > section.nvu-senior-form > h3 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.nvu-arena-tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.nvu-arena-tiers li { display: grid; justify-items: center; gap: 2px; padding: 10px 6px; border: 1px solid var(--central-line); border-radius: 12px; background: var(--central-soft); }
+.nvu-arena-tiers li span { font-size: 12.5px; color: var(--central-muted); } .nvu-arena-tiers li b { font-size: 15px; font-variant-numeric: tabular-nums; }

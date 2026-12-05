@@ -318,6 +318,15 @@ export const financeEnvironment = (s: Pick<Settings, "financeMode" | "providerCo
   s.financeMode === "live" && (s.providerConfigured || s.pixReady === true) ? "live" : "test";
 /** Preço de teste (simulado) usado SÓ em ambiente de testes quando a organização ainda não definiu o preço: nenhum dinheiro real é cobrado. */
 export const SANDBOX_PASS_PRICE_CENTS = 1000;
+/** Faixas fixas de preço do passe (a NVU não configura valores): Econômico, Mediano e Lucrativo. O comprador escolhe a faixa na compra. */
+export const PASS_TIERS = [
+  { id: "economico", name: "Econômico", cents: 1000 },
+  { id: "mediano", name: "Mediano", cents: 1500 },
+  { id: "lucrativo", name: "Lucrativo", cents: 2000 },
+] as const;
+export type PassTierId = typeof PASS_TIERS[number]["id"];
+export const passTierOf = (id: unknown): (typeof PASS_TIERS)[number] | null => PASS_TIERS.find(tier => tier.id === id) ?? null;
+
 /** Preço efetivo do passe: o configurado pela organização; sem ele, só o ambiente de TESTES usa o preço simulado (pagamento real nunca assume valor). */
 export const effectivePassPrice = (s: Pick<Settings, "passPriceCents" | "financeMode" | "providerConfigured"> & { pixReady?: boolean }): number | null => s.passPriceCents ?? (financeEnvironment(s) === "test" ? SANDBOX_PASS_PRICE_CENTS : null);
 

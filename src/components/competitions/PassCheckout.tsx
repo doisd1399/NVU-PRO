@@ -2,7 +2,7 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, CalendarCheck2, Check, Clock3, Copy, Minus, Plus, RotateCcw, Swords, Upload } from "lucide-react";
 import { registerOptionModal } from "../../lib/optionModalStack";
-import { competitionErrorMessage, effectivePassPrice, financeEnvironment, formatMoneyCents, type Pass, type PassOrder, type Settings } from "../../lib/competitions";
+import { PASS_TIERS, competitionErrorMessage, financeEnvironment, formatMoneyCents, passTierOf, type Pass, type PassOrder, type PassTierId, type Settings } from "../../lib/competitions";
 import { competitionService } from "../../services/competitionService";
 import { proofFileProblem, sendOrderProof } from "../../services/competitionProofService";
 import { useSessionStore } from "../../context/AppContext";
@@ -24,7 +24,8 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
   const titleId = useId(), root = useRef<HTMLDivElement>(null), closeRef = useRef(onClose); closeRef.current = onClose;
   const { currentUser } = useSessionStore(), uid = String(currentUser?.id || ""), [file, setFile] = useState<File | null>(null), fileProblem = file ? proofFileProblem(file) : "";
   const obtainedRef = useRef(onObtained); obtainedRef.current = onObtained;
-  const { cents: price } = effectivePassPrice(settings), environment = settings ? financeEnvironment(settings) : "test";
+  const environment = settings ? financeEnvironment(settings) : "test";
+  const [tierId, setTierId] = useState<PassTierId>(() => passTierOf(resume?.tierId)?.id ?? PASS_TIERS[0].id), price = (passTierOf(tierId) ?? PASS_TIERS[0]).cents;
   const [quantity, setQuantity] = useState(1), [busy, setBusy] = useState(false), [error, setError] = useState(""), [copied, setCopied] = useState("");
   const [reasons, setReasons] = useState<string[]>([]), [requestId] = useState(() => competitionService.newRequestId());
   const [order, setOrder] = useState<Live | null>(() => resume ? { orderId: resume.id, totalCents: resume.totalCents, quantity: resume.quantity, pix: resume.pix, environment: resume.environment } : null);
@@ -56,10 +57,9 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
   }, [order?.orderId, order?.environment]);
 
   const pay = async () => {
-    if (price == null) return;
     setBusy(true); setError("");
     try {
-      const result = await competitionService.buyPasses(quantity, requestId);
+      const result = await competitionService.buyPasses(quantity, requestId, tierId);
       const live = result.environment === "live";
       if (live && !result.pix?.code) throw new Error("Não foi possível gerar o Pix. Tente de novo.");
       setOrder({ orderId: result.orderId, totalCents: Number(result.totalCents) || price * quantity, quantity, pix: live ? result.pix || null : null, environment: live ? "live" : "test" });
@@ -88,7 +88,7 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
   const copy = async (what: string, value: string) => setCopied(await copyText(value) ? what : "falhou");
   const back = () => { if (step === "pix" && test && order) { setStep("choose"); setOrder(null); setError(""); } else closeRef.current(); };
 
-  const total = order ? order.totalCents : (price ?? 0) * quantity, count = order ? order.quantity : quantity;
+  const total = order ? order.totalCents : price * quantity, count = order ? order.quantity : quantity;
   return createPortal(<div className="arena arena-buy" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} ref={root} data-testid="pass-checkout" data-step={step}>
     <header className="buy-bar">
       <button type="button" className="buy-back" aria-label="Voltar" onClick={back}><ArrowLeft size={20} /></button>
@@ -101,8 +101,8 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
         <div className="buy-ticket"><Ticket count={quantity} test={test} size="sm" /></div>
         <div className="buy-hero-t">
           <small>Passe de organização</small>
-          <strong data-testid="buy-price">{price == null ? "—" : formatMoneyCents(price)}</strong>
-          <span>por desafio que você organiza</span>
+          <strong data-testid="buy-price">{formatMoneyCents(price)}</strong>
+          <span>cada passe · faixa {(passTierOf(tierId) ?? PASS_TIERS[0]).name}</span>
         </div>
       </section>
       <ul className="buy-points">
@@ -110,14 +110,17 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
         <li><CalendarCheck2 size={17} aria-hidden="true" /><span>Só é usado quando o desafio começa.</span></li>
         <li><RotateCcw size={17} aria-hidden="true" /><span>Volta para você se o desafio não acontecer.</span></li>
       </ul>
-      {price == null ? <p className="buy-msg" data-tone="warn">A compra abre assim que a NVU definir o preço.</p> : <div className="buy-qty">
+      <div className="buy-tiers" role="radiogroup" aria-label="Faixa do passe" data-testid="buy-tiers">
+        {PASS_TIERS.map(tier => <button type="button" role="radio" key={tier.id} aria-checked={tierId === tier.id} data-on={tierId === tier.id ? "1" : "0"} disabled={busy} onClick={() => setTierId(tier.id)}><b>{tier.name}</b><span>{formatMoneyCents(tier.cents)}</span></button>)}
+      </div>
+      <div className="buy-qty">
         <div><b>Quantidade</b><small>Você tem {available} {available === 1 ? "passe" : "passes"}</small></div>
         <div className="buy-step" role="group" aria-label="Quantidade de passes">
           <button type="button" aria-label="Menos um passe" disabled={quantity <= 1 || busy} onClick={() => setQuantity(q => Math.max(1, q - 1))}><Minus size={18} /></button>
           <output aria-live="polite" data-testid="buy-qty">{quantity}</output>
           <button type="button" aria-label="Mais um passe" disabled={quantity >= MAX || busy} onClick={() => setQuantity(q => Math.min(MAX, q + 1))}><Plus size={18} /></button>
         </div>
-      </div>}
+      </div>
       {error ? <p className="buy-msg" data-tone="bad" role="alert">{error}</p> : null}
     </div> : null}
 

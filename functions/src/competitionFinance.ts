@@ -13,7 +13,7 @@
  * "já paguei" não credita nada.
  */
 import {
-  COMPETITION_PASSES, COMPETITION_PASS_ORDERS, COMPETITION_PAYOUTS, COMPETITION_REFUNDS, COMPETITION_WALLET, LIMITS, assertPayoutAmount, effectivePassPrice, financeEnvironment,
+  COMPETITION_PASSES, COMPETITION_PASS_ORDERS, COMPETITION_PAYOUTS, COMPETITION_REFUNDS, COMPETITION_WALLET, LIMITS, assertPayoutAmount, effectivePassPrice, financeEnvironment, passTierOf,
   passIdsForOrder, payoutId, walletTotals, weekKeyBRT, digest, type WalletEntry, COMPETITION_SETTINGS, PIX_RECEIVER_DOC, SETTINGS_DOC, normalizePixReceiver, orderReference,
 } from "./competitionPolicy";
 import { buildPixBrCode } from "./pixBrCode";
@@ -42,7 +42,10 @@ export async function createPassOrder(db: DB, context: Context, input: unknown, 
   const quantity = Number(raw.quantity);
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > LIMITS.maxPassesPerOrder) fail("invalid-argument", `Escolha de 1 a ${LIMITS.maxPassesPerOrder} passes.`);
   const settings = await readSettings(db);
-  const price = effectivePassPrice(settings);
+  // Faixa escolhida (Econômico, Mediano ou Lucrativo): o preço é o da faixa. Apps antigos não mandam faixa e seguem o preço único configurado.
+  const tier = raw.tierId === undefined || raw.tierId === null || raw.tierId === "" ? null : passTierOf(raw.tierId);
+  if (raw.tierId !== undefined && raw.tierId !== null && raw.tierId !== "" && !tier) fail("invalid-argument", "Escolha uma faixa de passe válida.");
+  const price = tier ? tier.cents : effectivePassPrice(settings);
   if (price == null) fail("failed-precondition", "A organização ainda não configurou o preço do passe. A compra não está disponível.");
   const orderId = `po_${digest([uid, requestId]).slice(0, 40)}`, environment = financeEnvironment(settings);
   const viaPix = environment === "live" && !settings.providerConfigured;
@@ -58,7 +61,7 @@ export async function createPassOrder(db: DB, context: Context, input: unknown, 
   return db.runTransaction(async tx => {
     const ref = db.collection(COMPETITION_PASS_ORDERS).doc(orderId), snap = await tx.get(ref);
     if (snap.exists) { if (snap.get("ownerId") !== uid) fail("permission-denied", "Pedido inválido."); return { success: true, orderId, replayed: true, environment: snap.get("environment"), status: snap.get("status"), pix: snap.get("pix") || null, totalCents: Number(snap.get("totalCents")) }; }
-    tx.create(ref, { ownerId: uid, ownerName: cleanName(buyer.get("name") || buyer.get("displayName")), quantity, unitCents: price, totalCents: price! * quantity, status: "pending", environment,
+    tx.create(ref, { ownerId: uid, ownerName: cleanName(buyer.get("name") || buyer.get("displayName")), quantity, unitCents: price, totalCents: price! * quantity, tierId: tier ? tier.id : "", status: "pending", environment,
       provider: environment === "live" ? (viaPix ? "pix" : "provider") : "sandbox", pix, buyerDeclaredAtMs: 0, createdAtMs: env.now, updatedAtMs: env.now });
     return { success: true, orderId, replayed: false, environment, status: "pending", pix, totalCents: price! * quantity };
   });
@@ -189,7 +192,7 @@ export async function creditPassOrder(db: DB, env: Env, orderId: string, evidenc
     if (evidence.amountCents !== Number(order.totalCents)) fail("failed-precondition", "O valor confirmado não confere com o pedido.");
     const ids = passIdsForOrder(orderId, Number(order.quantity));
     const existing = await Promise.all(ids.map(passId => tx.get(db.collection(COMPETITION_PASSES).doc(passId))));
-    ids.forEach((passId, index) => { if (!existing[index].exists) tx.create(db.collection(COMPETITION_PASSES).doc(passId), { ownerId: order.ownerId, state: "available", competitionId: null, source: "purchase", orderId, environment: order.environment, createdAtMs: env.now, updatedAtMs: env.now, reservedAtMs: 0, usedAtMs: 0 }); });
+    ids.forEach((passId, index) => { if (!existing[index].exists) tx.create(db.collection(COMPETITION_PASSES).doc(passId), { ownerId: order.ownerId, state: "available", competitionId: null, source: "purchase", orderId, tierId: passTierOf(order.tierId)?.id ?? "", environment: order.environment, createdAtMs: env.now, updatedAtMs: env.now, reservedAtMs: 0, usedAtMs: 0 }); });
     tx.update(ref, { status: "paid", paidAtMs: env.now, confirmedBy: evidence.by, confirmationRef: evidence.reference, updatedAtMs: env.now });
     return { credited: ids.length, replayed: false, order };
   });

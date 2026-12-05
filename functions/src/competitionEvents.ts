@@ -7,7 +7,7 @@
  * Taxas dos participantes dos formatos 1 e 2 nunca viram prêmio.
  */
 import {
-  COMPETITIONS, COMPETITION_PASSES, COMPETITION_SETTINGS, SETTINGS_DOC, digest, effectivePassPrice, isOfficialCapacity, normalizePrize, normalizeSettings, normalizeTerms, PRE_START,
+  COMPETITIONS, COMPETITION_PASSES, COMPETITION_SETTINGS, PASS_TIERS, SETTINGS_DOC, digest, effectivePassPrice, isOfficialCapacity, normalizePrize, normalizeSettings, normalizeTerms, PRE_START,
   type Member, type Settings,
 } from "./competitionPolicy";
 import { advanceCompetition, cancelCompetition, settle } from "./competitionsCore";
@@ -107,8 +107,9 @@ export async function publishOfficialEvent(db: DB, context: Context, input: unkn
     if (c.event.mode === "sponsored") {
       const prize = c.event.prize;
       if (!prize || prize.funded !== true || !text(prize.fundingRef)) fail("failed-precondition", "Evento patrocinado só pode ser publicado com o prêmio já financiado (informe a referência do financiamento).");
-    } else if (effectivePassPrice(settings) == null) fail("failed-precondition", "Configure o preço do passe antes de publicar um evento com taxa pelo serviço de organização.");
-    tx.update(ref, { status: "invited", publishedAtMs: env.now, updatedAtMs: env.now, event: { ...c.event, feeCents: c.event.mode === "fee" ? effectivePassPrice(settings) : null } });
+    }
+    // Sem preço único configurado, a taxa informada é a da faixa mais baixa (as faixas de passe são fixas).
+    tx.update(ref, { status: "invited", publishedAtMs: env.now, updatedAtMs: env.now, event: { ...c.event, feeCents: c.event.mode === "fee" ? (effectivePassPrice(settings) ?? PASS_TIERS[0].cents) : null } });
     return { success: true, replayed: false };
   });
 }

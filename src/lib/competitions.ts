@@ -268,6 +268,14 @@ export function viewerOf(c: Competition, uid: string, managedCompanyIds: string[
 }
 
 // ───────────────────────── Passes e carteira ─────────────────────────
+/** Faixas fixas de preço do passe (iguais às do servidor): Econômico, Mediano e Lucrativo. O comprador escolhe a faixa na compra. */
+export const PASS_TIERS = [
+  { id: "economico", name: "Econômico", cents: 1000 },
+  { id: "mediano", name: "Mediano", cents: 1500 },
+  { id: "lucrativo", name: "Lucrativo", cents: 2000 },
+] as const;
+export type PassTierId = typeof PASS_TIERS[number]["id"];
+export const passTierOf = (id: unknown): (typeof PASS_TIERS)[number] | null => PASS_TIERS.find(tier => tier.id === id) ?? null;
 export type Pass = { id: string; state: "available" | "reserved" | "used"; competitionId: string | null; environment: string; createdAtMs: number };
 export const passCounts = (passes: Pass[]) => ({ available: passes.filter(p => p.state === "available").length, reserved: passes.filter(p => p.state === "reserved").length, used: passes.filter(p => p.state === "used").length });
 export type WalletEntry = { id: string; competitionId: string; amountCents: number; state: "pending" | "available" | "in_payment" | "paid" | "void"; payoutId: string | null; /** prêmio, devolução ou gasto da carteira (pagamento de disputa) */ kind?: "prize" | "refund" | "spend" };
@@ -296,14 +304,14 @@ export function normalizeSettings(data: Record<string, any> | undefined): Settin
 }
 /** Pedido de passe. Pix real: o código copia e cola vem pronto do servidor (chave da NVU, valor exato e código do pedido). */
 export type PassOrder = {
-  id: string; ownerId: string; ownerName: string; quantity: number; unitCents: number; totalCents: number; status: "pending" | "paid" | "canceled";
+  id: string; ownerId: string; ownerName: string; quantity: number; unitCents: number; totalCents: number; tierId: PassTierId | ""; status: "pending" | "paid" | "canceled";
   environment: "test" | "live"; provider: "pix" | "provider" | "sandbox"; pix: { code: string; reference: string; holder: string; keyMasked: string } | null;
   buyerDeclaredAtMs: number; createdAtMs: number; paidAtMs: number;
   /** comprovante enviado pelo comprador (arquivo no armazenamento + conferências automáticas); null = ainda sem comprovante */ proof: { storagePath: string; e2eId: string; sentAtMs: number; reading: { amount: boolean; recipient: boolean; time: boolean; e2e: boolean } | null } | null; checks: { duplicateHash: boolean; duplicateTransaction: boolean };
 };
 export function normalizePassOrder(id: string, data: Record<string, any> | undefined): PassOrder {
   const d = data || {}, pix = d.pix && typeof d.pix.code === "string" && d.pix.code ? { code: d.pix.code, reference: str(d.pix.reference), holder: str(d.pix.holder), keyMasked: str(d.pix.keyMasked) } : null;
-  return { id, ownerId: str(d.ownerId), ownerName: str(d.ownerName), quantity: Number(d.quantity) || 1, unitCents: Number(d.unitCents) || 0, totalCents: Number(d.totalCents) || 0,
+  return { id, ownerId: str(d.ownerId), ownerName: str(d.ownerName), quantity: Number(d.quantity) || 1, unitCents: Number(d.unitCents) || 0, totalCents: Number(d.totalCents) || 0, tierId: passTierOf(d.tierId)?.id ?? "",
     status: d.status === "paid" || d.status === "canceled" ? d.status : "pending", environment: d.environment === "live" ? "live" : "test",
     provider: d.provider === "pix" || d.provider === "provider" ? d.provider : "sandbox", pix, buyerDeclaredAtMs: Number(d.buyerDeclaredAtMs) || 0, createdAtMs: Number(d.createdAtMs) || 0, paidAtMs: Number(d.paidAtMs) || 0,
     proof: d.proof && typeof d.proof.storagePath === "string" && d.proof.storagePath ? { storagePath: d.proof.storagePath, e2eId: str(d.proof.e2eId), sentAtMs: Number(d.proof.sentAtMs) || 0, reading: d.proof.reading && typeof d.proof.reading === "object" ? { amount: d.proof.reading.amount === true, recipient: d.proof.reading.recipient === true, time: d.proof.reading.time === true, e2e: d.proof.reading.e2e === true } : null } : null,

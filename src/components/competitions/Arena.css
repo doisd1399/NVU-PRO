@@ -668,3 +668,10 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 .arena-check input[type="checkbox"]:checked, .nvu-arena-check input[type="checkbox"]:checked, .nvu-senior-check input[type="checkbox"]:checked, .cmp-form input[type="checkbox"]:checked { background: var(--ar-action, var(--central-text)); border-color: var(--ar-action, var(--central-text)); }
 .arena-check input[type="checkbox"]:checked::after, .nvu-arena-check input[type="checkbox"]:checked::after, .nvu-senior-check input[type="checkbox"]:checked::after, .cmp-form input[type="checkbox"]:checked::after { border-color: var(--ar-action-ink, var(--central-card)); }
 .arena-check input[type="checkbox"]:focus-visible, .nvu-arena-check input[type="checkbox"]:focus-visible, .nvu-senior-check input[type="checkbox"]:focus-visible { outline: 2px solid var(--ar-text, var(--central-text)); outline-offset: 2px; }
+
+/* Faixas de preço do passe (Econômico · Mediano · Lucrativo): três opções lado a lado, a escolhida em destaque neutro. */
+.buy-tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.buy-tiers button { display: grid; justify-items: center; gap: 2px; min-height: 64px; padding: 10px 6px; border-radius: 14px; border: 1px solid var(--ar-line); background: var(--ar-panel); color: var(--ar-text); }
+.buy-tiers button b { font-size: 13.5px; font-weight: 600; } .buy-tiers button span { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ar-muted); }
+.buy-tiers button[data-on="1"] { border-color: var(--ar-text); background: var(--ar-soft); } .buy-tiers button[data-on="1"] span { color: var(--ar-text); }
+.buy-tiers button:disabled { opacity: .5; } .buy-tiers button:focus-visible { outline: 2px solid var(--ar-text); outline-offset: 2px; }

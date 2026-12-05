@@ -220,10 +220,10 @@ try {
   await test("organização: Configurar (preço e contato) na Arena; eventos NÃO são criados aqui, só pelo Painel Sênior", async () => {
     const c = baseCtx(); c.user = { id: "org", name: "Organização NVU", role: "senior", roles: ["senior"] }; c.settings = { passPriceCents: null, sponsorContact: null }; c.passes = [];
     c.drafts = [comp("ev5", "draft", { kind: "event", modality: "event", title: "Rascunho do evento", members: {}, participantIds: [], event: { capacity: 10, mode: "fee", title: "x", description: "", feeCents: null, prize: null } })]; c.profiles = { "driver:org": { success: true, kind: "driver", id: "org", name: "Organização NVU", photoURL: "", description: "", companyId: "", companyName: "", debut: true, stats: null, recent: [], favorites: [] } };
-    const p = await page(c, "/driver/competicoes"); let t = await text(p); has(t, ["Organização", "Defina o preço do passe e o contato de patrocínio", "Configurar"], "org início");
-    await p.getByRole("button", { name: "Configurar" }).click(); await p.getByText("Configurações da organização").waitFor(); const sheet0 = await p.locator(".nvu-voice-sheet").innerText(); assert.match(sheet0, /preço de teste/i);
-    await p.locator(".nvu-voice-sheet input[inputmode=decimal]").fill("12,50"); await p.locator(".nvu-voice-sheet .cmp-input[aria-label=\"Contato oficial\"]").fill("patrocinio@exemplo.org"); await p.getByRole("button", { name: "Salvar", exact: true }).click(); await p.waitForTimeout(150);
-    const save = (await calls(p))[0]; assert.equal(save.name, "saveSettings"); assert.equal(save.args[0].passPriceCents, 1250); assert.equal(save.args[0].sponsorContact.value, "patrocinio@exemplo.org");
+    const p = await page(c, "/driver/competicoes"); let t = await text(p); has(t, ["Organização", "Defina o contato de patrocínio", "Configurar"], "org início");
+    await p.getByRole("button", { name: "Configurar" }).click(); await p.getByText("Configurações da organização").waitFor(); const sheet0 = await p.locator(".nvu-voice-sheet").innerText(); assert.doesNotMatch(sheet0, /Preço de cada passe/i, "o preço do passe é por faixa fixa: não há valor para configurar");
+    await p.locator(".nvu-voice-sheet .cmp-input[aria-label=\"Contato oficial\"]").fill("patrocinio@exemplo.org"); await p.getByRole("button", { name: "Salvar", exact: true }).click(); await p.waitForTimeout(150);
+    const save = (await calls(p))[0]; assert.equal(save.name, "saveSettings"); assert.equal(save.args[0].passPriceCents, null); assert.equal(save.args[0].sponsorContact.value, "patrocinio@exemplo.org");
     await tab(p, "Eventos"); t = await text(p); has(t, ["Painel Sênior", "Eventos da Arena"], "org eventos"); assert.equal(await p.getByRole("button", { name: /Novo evento/ }).count(), 0, "a Arena não cria evento");
     assert.doesNotMatch(t, /Sala de comando|Rascunho do evento/, "sem sala de comando nem rascunhos na Arena"); await shot(p, "08-arena-organizacao-eventos"); await done(p);
     const q = await page(hubCtx(), "/driver/competicoes"); await tab(q, "Eventos"); assert.doesNotMatch(await text(q), /Painel Sênior/, "quem não é da organização não vê o aviso do painel"); await done(q);
@@ -242,7 +242,7 @@ try {
     await p.getByRole("button", { name: "Pagar com Pix" }).click(); await p.getByRole("button", { name: "Simular pagamento" }).waitFor();
     has(await inner(buy), ["Pagar com Pix", "Valor do Pix", "R$ 10,00", "PIX DE TESTE", "Nenhum valor real", "Simular pagamento"], "pix de teste"); assert.equal(await buy.locator(".b2p-qr").count(), 0, "teste não mostra código Pix real");
     await p.waitForTimeout(600); await shot(p, "09a-arena-pix-teste"); await p.getByRole("button", { name: "Simular pagamento" }).click(); await p.waitForTimeout(250);
-    assert.deepEqual((await calls(p)).map(x => x.name), ["buyPasses", "confirmSandboxOrder"], "o comprador conclui a compra de teste sem depender da organização"); assert.deepEqual((await calls(p))[0].args, [1, "req-fixed"]);
+    assert.deepEqual((await calls(p)).map(x => x.name), ["buyPasses", "confirmSandboxOrder"], "o comprador conclui a compra de teste sem depender da organização"); assert.deepEqual((await calls(p))[0].args, [1, "req-fixed", "economico"]);
     // tela do passe obtido: título, bilhete 3D, texto honesto (ambiente de testes) e botões; fecha com Esc
     const screen = p.getByTestId("pass-obtained"); await screen.waitFor(); await p.waitForTimeout(1600);
     has(await screen.innerText(), ["Você ganhou um novo passe!", "PASSE", "ARENA NVU", "Ambiente de testes", "nenhuma cobrança real", "Criar desafio", "Ver meus passes"], "passe obtido");
@@ -266,14 +266,16 @@ try {
     for (const theme of ["dark", "light"]) {
       const p = await page(c, "/driver/competicoes?v=passe"); if (theme === "light") await p.evaluate(() => document.documentElement.classList.remove("dark"));
       await p.getByRole("button", { name: "Obter passe" }).click(); const buy = p.getByTestId("pass-checkout"); await buy.waitFor(); await p.waitForTimeout(900);
-      let t = await inner(buy); has(t, ["Obter passe", "R$ 15,00", "Pagar com Pix"], "pix real"); assert.equal(await buy.locator(".buy-env").count(), 0, "sem selo de teste no pagamento real");
+      const tiers = p.getByTestId("buy-tiers"); assert.deepEqual((await tiers.getByRole("radio").allInnerTexts()).map(x => x.replace(/\s+/g, " ")), ["Econômico R$ 10,00", "Mediano R$ 15,00", "Lucrativo R$ 20,00"], "três faixas fixas"); assert.equal(await tiers.getByRole("radio", { name: /Econômico/ }).getAttribute("aria-checked"), "true", "começa na primeira faixa");
+      await tiers.getByRole("radio", { name: /Mediano/ }).click(); assert.equal((await p.getByTestId("buy-price").innerText()).replace(/\s/g, " "), "R$ 15,00", "o preço acompanha a faixa");
+      let t = await inner(buy); has(t, ["Obter passe", "R$ 15,00", "Pagar com Pix", "Mediano"], "pix real"); assert.equal(await buy.locator(".buy-env").count(), 0, "sem selo de teste no pagamento real");
       await p.getByRole("button", { name: "Mais um passe" }).click(); assert.equal((await p.getByTestId("buy-sum").innerText()).replace(/\s/g, " "), "R$ 30,00");
       await shot(p, `09d-arena-obter-passe-real-${theme}`);
       await p.getByRole("button", { name: "Pagar com Pix" }).click(); await p.getByRole("button", { name: "Enviar comprovante" }).waitFor();
       t = await inner(buy); has(t, ["Pagar com Pix", "R$ 30,00", "2 passes", "Copiar código Pix", "Recebedor", "NVU Tecnologia", "Pedido", "NVU1A2B3C4D", "Enviar comprovante", "Cancelar pedido"], "tela do Pix");
       assert.doesNotMatch(t, /TESTE|Simular/, "nada de teste no Pix real");
       assert.equal(await buy.locator(".buy-qr svg").count(), 1, "QR Code do Pix"); const qr = await buy.locator(".buy-qr").boundingBox(); assert.ok(qr.width >= 180 && qr.width <= 240, `QR legível (${qr.width})`);
-      assert.deepEqual((await calls(p)).find(x => x.name === "buyPasses").args, [2, "req-fixed"], "pede 2 passes");
+      assert.deepEqual((await calls(p)).find(x => x.name === "buyPasses").args, [2, "req-fixed", "mediano"], "pede 2 passes na faixa escolhida");
       await noSideScroll(p, "pix"); await p.waitForTimeout(600); await shot(p, `09e-arena-pix-${theme}`);
       if (theme === "light") { await done(p); continue; }
       assert.equal(await p.getByRole("button", { name: "Enviar comprovante" }).isDisabled(), true, "sem arquivo não envia");

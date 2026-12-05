@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Landmark } from "lucide-react";
 import { toast } from "sonner";
 import { competitionService } from "../../../services/competitionService";
-import { competitionErrorMessage, finishMoneyInput, maskMoneyInput, type Settings } from "../../../lib/competitions";
+import { PASS_TIERS, competitionErrorMessage, formatMoneyCents, type Settings } from "../../../lib/competitions";
 import { PIX_LABEL, normalizePixKey, parseMoneyToCents, type PixType } from "../../../lib/partnerships";
 import { formatPixKey } from "../../../lib/rewardPayments";
 import type { MoneySettingsFull } from "../../../lib/competitionMoney";
@@ -57,23 +57,22 @@ export function PixAccount({ receiver, onSaved }: { receiver: Receiver | null; o
 }
 
 
-/** Venda de passes: preço e cobrança (testes ou Pix real). O comprador envia o comprovante e a NVU aprova em Conferir. */
+/** Venda de passes: três faixas de preço fixas (sem configurar valores) e a cobrança (testes ou Pix real). O comprador envia o comprovante e a NVU aprova em Conferir. */
 function PassCard({ settings, pixReady }: { settings: Settings | null; pixReady: boolean }) {
-  const [price, setPrice] = useState(""), [mode, setMode] = useState<"test" | "live">("test"), [busy, setBusy] = useState(false), [error, setError] = useState("");
-  useEffect(() => { if (!settings) return; setPrice(settings.passPriceCents != null ? finishMoneyInput((settings.passPriceCents / 100).toFixed(2).replace(".", ",")) : ""); setMode(settings.financeMode); }, [settings]);
+  const [mode, setMode] = useState<"test" | "live">("test"), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  useEffect(() => { if (settings) setMode(settings.financeMode); }, [settings]);
   const save = async () => {
     setBusy(true); setError("");
     try {
-      const cents = price.trim() ? parseMoneyToCents(price) : null;
-      if (mode === "live" && cents == null) throw new Error("Defina o preço do passe para cobrar de verdade.");
-      await competitionService.saveSettings({ passPriceCents: cents, financeMode: mode, sponsorContact: settings?.sponsorContact || null });
+      await competitionService.saveSettings({ passPriceCents: settings?.passPriceCents ?? null, financeMode: mode, sponsorContact: settings?.sponsorContact || null });
       toast.success("Passes salvos.");
     } catch (e) { setError(e instanceof Error && !("code" in e) ? e.message : competitionErrorMessage(e)); } finally { setBusy(false); }
   };
   const live = mode === "live" && pixReady;
   return <section className="nvu-senior-form" aria-label="Venda de passes" data-testid="arena-pass-price">
     <h3>Venda de passes</h3>
-    <label className="nvu-senior-field"><span>Preço de cada passe (R$)</span><input inputMode="decimal" value={price} placeholder="15,00" onChange={e => setPrice(maskMoneyInput(e.target.value))} onBlur={() => setPrice(value => value ? finishMoneyInput(value) : value)} /></label>
+    <ul className="nvu-arena-tiers" data-testid="pass-tiers" aria-label="Faixas de preço do passe">{PASS_TIERS.map(tier => <li key={tier.id}><span>{tier.name}</span><b>{formatMoneyCents(tier.cents)}</b></li>)}</ul>
+    <p className="nvu-senior-note">Faixas fixas: quem compra escolhe a faixa. Não há valor para configurar.</p>
     <div className="nvu-senior-field"><span>Cobrança</span><div className="nvu-arena-seg" role="radiogroup" aria-label="Cobrança dos passes">{([["test", "Testes"], ["live", "Real (Pix)"]] as const).map(([id, label]) => <button type="button" role="radio" aria-checked={mode === id} data-on={mode === id ? "1" : "0"} key={id} onClick={() => setMode(id)}>{label}</button>)}</div></div>
     <p data-testid="arena-pay-state">{live ? "Pix na conta da NVU. O app confere o comprovante; o que não confere vai para Conferir." : mode === "live" ? "Cadastre a conta Pix para cobrar de verdade. Até lá, é teste." : "Teste: nenhum pagamento real."}</p>
     {error ? <p className="nvu-senior-error" role="alert">{error}</p> : null}
