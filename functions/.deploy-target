@@ -1,4 +1,2 @@
-storage,functions:createCompetitionPassOrder,functions:declareCompetitionPassOrderPaid,functions:cancelCompetitionPassOrder
-# Etapa 5 (autorizada pelo usuario: "Eu autorizo a publicacao"). Passe por Pix com leitura do comprovante: createCompetitionPassOrder, declareCompetitionPassOrderPaid (leitura no servidor, liberacao automatica com tetos) e cancelCompetitionPassOrder, mais as regras do Storage que aceitam comprovante de pedido de passe (po_). Firestore e indices nao mudaram. Dinheiro continua DESLIGADO (money.enabled=false).
-# Divergencia aceita (conhecida): as linhas so de producao sao a versao anterior da regra de competition_proofs (somente pay_), substituida de proposito por (pay|po)_.
-aceitar-regras-divergentes
+functions:createCompetitionPassOrder,functions:confirmCompetitionPassOrderSandbox,functions:confirmCompetitionPassOrderPix,functions:declareCompetitionPassOrderPaid,functions:publishCompetitionEvent
+# Etapa 6 (autorizada pelo usuario: "Pode publicar"). Passe em tres faixas de preco fixas (Economico R$10, Mediano R$15, Lucrativo R$20): a faixa vai no pedido e nos passes creditados; evento com taxa publica sem preco unico. Regras, indices e Storage nao mudaram. Dinheiro continua DESLIGADO.
