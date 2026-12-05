@@ -393,7 +393,7 @@ export async function listChallengeRooms(db: DB, context: Context, input: unknow
     return {
       competitionId: roomId, creator: { uid: text(data.createdBy), name: owner?.name || "Motorista", photoURL: owner?.photoURL || "", companyName: owner?.companyName || "" },
       vehicle: owner?.preferredVehicle ? { name: owner.preferredVehicle.name, category: owner.preferredVehicle.category } : null,
-      terms: { mode: terms.mode ?? "trips", tripGoal: terms.tripGoal, startsAtMs: terms.startsAtMs, endsAtMs: terms.endsAtMs, minValueCents: terms.minValueCents ?? null, cargoType: terms.transport?.cargoType || "", vehicleCategory: terms.vehicleCategory || "" },
+      terms: { simulatorId: terms.simulatorId, mode: terms.mode ?? "trips", tripGoal: terms.tripGoal, startsAtMs: terms.startsAtMs, endsAtMs: terms.endsAtMs, minValueCents: terms.minValueCents ?? null, cargoType: terms.transport?.cargoType || "", vehicleCategory: terms.vehicleCategory || "" },
       money: money ? { tierId: money.tierId || "", stakeCents: Number(money.stakeCents) || 0, environment: money.environment } : null,
     };
   });

@@ -8,7 +8,7 @@ import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
 import { fmtDateTime } from "../partnerships/shared";
 import type { CompetitiveProfile } from "../../services/competitionService";
 import {
-  MODALITY_LABEL, OUTCOME_LABEL, REPOS, STATUS_LABEL, WALLET_STATE_LABEL, conditionLines, formatMoneyCents, goalLabel, initialsOf, orNotInformed, passCounts, progressPercent, walletTotals,
+  MODALITY_LABEL, OUTCOME_LABEL, REPOS, STATUS_LABEL, VEHICLE_CATEGORY_LABEL, WALLET_STATE_LABEL, conditionLines, formatMoneyCents, goalLabel, initialsOf, orNotInformed, passCounts, progressPercent, walletTotals,
   type Competition, type Member, type Pass, type Progress, type StandingEntry, type WalletEntry,
 } from "../../lib/competitions";
 import { formatGameCents, gameCurrencyOf } from "../../lib/gameCurrency";
@@ -82,7 +82,7 @@ export function ParticipantsList({ c, uid, progress, onProfile }: { c: Competiti
         <div className="cmp-person-id"><strong>{m.name}{m.uid === uid ? " (você)" : ""}</strong>
           <small>{m.companyName || REPOS.notInformed}{m.representative ? " · representante" : ""}</small>
           <small>{live && progress ? `${progress.members[m.uid]?.valid ?? 0} viagens válidas` : [RESPONSE_TEXT[m.response], a ? (a.status === "authorized" ? "gestor autorizou" : a.status === "denied" ? "gestor recusou" : "gestor ainda não autorizou") : "", presence].filter(Boolean).join(" · ")}</small>
-          {m.vehicle ? <small>Veículo: {m.vehicle.name}{m.vehicle.plate ? ` · ${m.vehicle.plate}` : ""}</small> : null}
+          {m.vehicle ? <small>Veículo: {m.vehicle.name}</small> : null}
         </div>
         {onProfile ? <button type="button" className="b2p-btn" data-v="text" data-size="sm" onClick={() => onProfile(m)}>Perfil</button> : null}
       </div>;
@@ -144,7 +144,7 @@ export function VehicleCard({ vehicle, viewerId }: { vehicle: CompetitiveProfile
   return <div className="cmp-vehicle">
     <div className="cmp-vehicle-photo">{photo ? <img src={photo} alt={`Foto de ${vehicle.name}`} loading="lazy" /> : "Foto não informada"}</div>
     <div className="cmp-vehicle-body"><strong>{orNotInformed(vehicle.name)}</strong>
-      <small>Identificação: {orNotInformed(vehicle.plate)}</small><small>Empresa: {orNotInformed(vehicle.companyName)}</small><small>Simulador: {label(vehicle.simulatorId) || REPOS.notInformed}</small>
+      <small>Categoria: {VEHICLE_CATEGORY_LABEL[vehicle.category] || REPOS.notInformed}</small><small>Empresa: {orNotInformed(vehicle.companyName)}</small><small>Simulador: {label(vehicle.simulatorId) || REPOS.notInformed}</small>
       <small>Pintura: {orNotInformed(vehicle.paintCode)}</small></div>
   </div>;
 }

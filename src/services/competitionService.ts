@@ -3,7 +3,7 @@ import { db, functions } from "../lib/firebase";
 import { httpsCallable } from "../lib/regionalCallable";
 import {
   ACTIVE_STATUSES, EVENT_VISIBLE_STATUSES, FINISHED_STATUSES, normalizeCompetition, normalizePassOrder, normalizeProgress, normalizeSettings,
-  type Competition, type PassOrder, type Modality, type Pass, type Progress, type Settings, type Status, type WalletEntry,
+  type Competition, type VehicleCategory, type PassOrder, type Modality, type Pass, type Progress, type Settings, type Status, type WalletEntry,
 } from "../lib/competitions";
 import { normalizePayment, type MoneyConfig, type MoneySettingsFull, type PaymentView } from "../lib/competitionMoney";
 
@@ -17,14 +17,24 @@ export type CompetitiveProfile = {
   success: true; kind: "driver" | "company"; id: string; name: string; photoURL: string; description: string; companyId: string; companyName: string; debut: boolean;
   stats: { completed: number; wins: number; losses: number; draws: number } | null;
   recent: { competitionId: string; title: string; modality: Modality; simulatorId: string; outcome: "win" | "loss" | "draw"; endedAtMs: number }[];
-  favorites: ({ vehicleId: string; available: false } | { vehicleId: string; available: true; name: string; plate: string; paintCode: string; status: string; companyId: string; companyName: string; simulatorId: string; photoOwnerId: string })[];
+  favorites: ({ vehicleId: string; available: false } | { vehicleId: string; available: true; name: string; category: VehicleCategory; paintCode: string; status: string; companyId: string; companyName: string; simulatorId: string; photoOwnerId: string })[];
 };
 export type ChallengeInput = {
   modality: "duel" | "pairs" | "companies"; opponentIds?: string[]; partnerId?: string; companyId?: string; representativeId?: string; companies?: { companyId: string; representativeId: string }[];
-  terms: { tripGoal: number; mode?: "trips" | "race" | "revenue"; valueCapCents?: number | null; minValueCents?: number | null; startsAtMs: number; endsAtMs: number; transport: { cargoType: string; notes: string; trailerRule: string }; vehicles: { mode: "any" | "models"; models: string[] } };
+  terms: { tripGoal: number; mode?: "trips" | "race" | "revenue"; valueCapCents?: number | null; minValueCents?: number | null; startsAtMs: number; endsAtMs: number; transport: { cargoType: string; notes: string; trailerRule?: string }; vehicles?: { mode: "any" | "models"; models: string[] } };
   requestId?: string;
+  /** Veículo da Garagem de quem cria: dele vem a categoria do desafio (Truck, Carreta ou Ônibus). */
+  vehicleId?: string;
+  /** Sala aberta: o desafio procura um adversário real sozinho (só duelo). Sem isto, é convite. */
+  open?: boolean;
   /** Desafio com valor: nível escolhido e o pagamento já confirmado do criador. Sem isto o desafio usa um passe, como sempre. */
   money?: { tierId: string; paymentId: string };
+};
+/** Sala aberta na busca: quem criou, o veículo e as condições (nunca placa). */
+export type OpenRoom = {
+  competitionId: string; creator: { uid: string; name: string; photoURL: string; companyName: string }; vehicle: { name: string; category: VehicleCategory } | null;
+  terms: { simulatorId: string; mode: "trips" | "race" | "revenue"; tripGoal: number; startsAtMs: number; endsAtMs: number; minValueCents: number | null; cargoType: string; vehicleCategory: VehicleCategory | "" };
+  money: { tierId: string; stakeCents: number; environment: "test" | "live" } | null;
 };
 export type PayoutRow = { id: string; userId: string; userName: string; amountCents: number; weekKey: string; state: "requested" | "paid" | "failed"; environment: "test" | "live"; reference: string; failReason: string; requestedAtMs: number; pixType: string; pixMasked: string; /** chave inteira: só o dono e a organização leem; a organização precisa dela para fazer o Pix */ pixKey: string };
 export type LedgerRow = { id: string; competitionId: string; userId: string; type: "hold" | "prize" | "refund" | "fee"; amountCents: number; environment: "test" | "live"; createdAtMs: number };
@@ -36,9 +46,12 @@ type Handlers<T> = { onData: (rows: T, fromCache: boolean) => void; onError: (er
 export const competitionService = {
   newRequestId,
   profile: (kind: "driver" | "company", id: string) => call<CompetitiveProfile>("getCompetitiveProfile", { kind, id }),
-  setFavorites: (kind: "driver" | "company", vehicleIds: string[], companyId?: string) => call<{ success: true; favorites: string[] }>("setCompetitiveFavorites", { kind, vehicleIds, ...(companyId ? { companyId } : {}) }),
+  setFavorites: (kind: "driver" | "company", vehicleIds: string[], companyId?: string, categories?: Record<string, VehicleCategory>) => call<{ success: true; favorites: string[] }>("setCompetitiveFavorites", { kind, vehicleIds, ...(companyId ? { companyId } : {}), ...(categories ? { categories } : {}) }),
   create: (input: ChallengeInput) => call<{ success: true; competitionId: string; replayed: boolean }>("createCompetitionChallenge", { ...input, requestId: input.requestId || newRequestId() }, 30_000),
-  respond: (competitionId: string, decision: "accept" | "decline", paymentId?: string) => call<{ success: true; status: Status; replayed: boolean }>("respondCompetitionChallenge", { competitionId, decision, ...(paymentId ? { paymentId } : {}) }),
+  respond: (competitionId: string, decision: "accept" | "decline", paymentId?: string, vehicleId?: string) => call<{ success: true; status: Status; replayed: boolean }>("respondCompetitionChallenge", { competitionId, decision, ...(paymentId ? { paymentId } : {}), ...(vehicleId ? { vehicleId } : {}) }),
+  /** Entra numa sala aberta com um veículo da Garagem da mesma categoria. */
+  joinRoom: (competitionId: string, vehicleId: string, paymentId?: string) => call<{ success: true; competitionId: string; status: Status; replayed: boolean }>("joinCompetitionRoom", { competitionId, vehicleId, ...(paymentId ? { paymentId } : {}) }, 30_000),
+  listRooms: (category?: VehicleCategory | "") => call<{ success: true; rooms: OpenRoom[] }>("listCompetitionRooms", category ? { category } : {}),
   authorize: (competitionId: string, companyId: string, decision: "authorize" | "deny") => call<{ success: true; status: Status }>("authorizeCompetitionRepresentation", { competitionId, companyId, decision }),
   propose: (competitionId: string, terms: Record<string, unknown>, replace?: { from: string; to: string }[]) => call<{ success: true; proposalId: string; version: number }>("proposeCompetitionChange", { competitionId, terms, ...(replace ? { replace } : {}) }),
   respondProposal: (competitionId: string, decision: "accept" | "decline") => call<{ success: true; applied: boolean; declined: boolean }>("respondCompetitionProposal", { competitionId, decision }),

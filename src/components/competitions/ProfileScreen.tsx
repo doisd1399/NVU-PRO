@@ -8,7 +8,7 @@ import { useCompanyStore } from "../../context/CompanyContext";
 import { useProfileCover } from "../../hooks/useProfileCover";
 import { resolveProfileCover } from "../../lib/profileCover";
 import { competitionService, type CompetitiveProfile } from "../../services/competitionService";
-import { MODALITY_LABEL, OUTCOME_LABEL, competitionErrorMessage, orNotInformed } from "../../lib/competitions";
+import { MODALITY_LABEL, OUTCOME_LABEL, VEHICLE_CATEGORIES, VEHICLE_CATEGORY_LABEL, competitionErrorMessage, orNotInformed, type VehicleCategory } from "../../lib/competitions";
 import { fmtDay } from "../partnerships/shared";
 import { Sheet } from "../AssistantPanels";
 import { OfflineBanner, useOnline, useSimulatorLabel, useVehiclePhoto } from "./CompetitionParts";
@@ -25,21 +25,22 @@ export function GarageCard({ vehicle, viewerId, layout, onOpen }: { vehicle: Fav
   const photo = useVehiclePhoto(available ? vehicle.photoOwnerId : "", available ? vehicle.simulatorId : "", vehicle.vehicleId, available ? vehicle.name : "", viewerId);
   // placa e pintura continuam cadastradas (e na ficha do veículo); só não aparecem mais abaixo do nome
   const name = available ? orNotInformed(vehicle.name) : "Veículo indisponível", meta = available ? "" : "Não faz mais parte da frota cadastrada";
-  const listMeta = available ? (label(vehicle.simulatorId) || "Simulador não informado") : meta;
+  const listMeta = available ? [VEHICLE_CATEGORY_LABEL[vehicle.category] || "", label(vehicle.simulatorId) || "Simulador não informado"].filter(Boolean).join(" · ") : meta;
   const interactive = Boolean(onOpen);
   const wrap = (className: string, style: React.CSSProperties | undefined, children: React.ReactNode) => interactive
     ? <button type="button" className={className} style={style} onClick={onOpen} disabled={!available}>{children}</button>
     : <div className={className} style={style}>{children}</div>;
   if (layout === "list") return wrap("arena-item", { gridTemplateColumns: "84px minmax(0, 1fr) auto" }, <>
     <span className="arena-thumb">{photo ? <img src={photo} alt={`Foto de ${name}`} loading="lazy" /> : null}</span><span className="arena-item-body"><strong>{name}</strong><small>{listMeta}</small></span></>);
-  return <VehicleCard name={name} meta={meta} tag={available ? label(vehicle.simulatorId) || undefined : undefined} src={photo || null} onOpen={onOpen} unavailable={!available} emptyText={available ? "Foto não informada" : "Veículo fora da frota"} testId="vehicle-card" />;
+  return <VehicleCard name={name} meta={meta} tag={available ? VEHICLE_CATEGORY_LABEL[vehicle.category] || label(vehicle.simulatorId) || undefined : undefined} src={photo || null} onOpen={onOpen} unavailable={!available} emptyText={available ? "Foto não informada" : "Veículo fora da frota"} testId="vehicle-card" />;
 }
 
 const MAX_FAVORITES = 3;
-const plateText = (plate?: string): string => { const t = String(plate || "").trim(); return !t || /^[-–—\s]+$/.test(t) ? "Sem placa informada" : t; };
-/** Escolha dos até 3 veículos favoritos: cada veículo é uma linha tocável com marca de seleção, contador e botão de salvar sempre visíveis. */
-export function FavoritesSheet({ profile, vehicles, onClose, onSaved }: { profile: CompetitiveProfile; vehicles: { id: string; companyId: string; name: string; plate?: string; status?: string }[]; onClose: () => void; onSaved: () => void }) {
+/** Garagem: até 3 veículos. Cada um tem uma categoria (Truck, Carreta ou Ônibus): é ela que decide em quais desafios o veículo pode entrar. */
+export function FavoritesSheet({ profile, vehicles, onClose, onSaved }: { profile: CompetitiveProfile; vehicles: { id: string; companyId: string; name: string; status?: string }[]; onClose: () => void; onSaved: () => void }) {
   const [picked, setPicked] = useState<string[]>(profile.favorites.filter(f => f.available).map(f => f.vehicleId)), [busy, setBusy] = useState(false), [error, setError] = useState(""), [full, setFull] = useState(false);
+  const [cats, setCats] = useState<Record<string, VehicleCategory>>(() => Object.fromEntries(profile.favorites.filter(f => f.available).map(f => [f.vehicleId, (f as { category: VehicleCategory }).category])));
+  const categoryOf = (id: string): VehicleCategory => cats[id] || "truck";
   const fleet = vehicles.filter(v => v.companyId === profile.companyId && v.status !== "maintenance" && !(v as { deleted?: boolean }).deleted).sort((a, b) => Number(picked.includes(b.id)) - Number(picked.includes(a.id)) || a.name.localeCompare(b.name));
   const toggle = (id: string) => {
     setError("");
@@ -49,16 +50,19 @@ export function FavoritesSheet({ profile, vehicles, onClose, onSaved }: { profil
   };
   const save = async () => {
     setBusy(true); setError("");
-    try { await competitionService.setFavorites(profile.kind, picked, profile.kind === "company" ? profile.id : undefined); toast.success(picked.length ? "Veículos favoritos salvos." : "Favoritos removidos."); onSaved(); }
+    try { await competitionService.setFavorites(profile.kind, picked, profile.kind === "company" ? profile.id : undefined, Object.fromEntries(picked.map(id => [id, categoryOf(id)]))); toast.success(picked.length ? "Veículos favoritos salvos." : "Favoritos removidos."); onSaved(); }
     catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
   };
-  return <Sheet title="Veículos favoritos" subtitle="Toque para escolher até 3 da frota cadastrada da empresa." onClose={onClose}>
+  return <Sheet title="Sua Garagem" subtitle="Escolha até 3 veículos da frota e a categoria de cada um. Nos desafios, você usa um veículo da Garagem." onClose={onClose}>
     <div className="arena arena-embed"><div className="arena-main arena-pickmain" style={{ gap: 12 }}>
       <div className="arena-pickhead" role="status"><b>{picked.length} de {MAX_FAVORITES}</b><span>selecionados</span><i style={{ width: `${(picked.length / MAX_FAVORITES) * 100}%` }} aria-hidden="true" /></div>
       {fleet.length ? <div className="arena-picklist" role="group" aria-label="Veículos da frota">{fleet.map(v => { const on = picked.includes(v.id), blocked = !on && picked.length >= MAX_FAVORITES;
-        return <button type="button" className="arena-pickrow" key={v.id} role="checkbox" aria-checked={on} data-on={on ? "1" : "0"} data-blocked={blocked ? "1" : "0"} onClick={() => toggle(v.id)}>
-          <span className="arena-pickrow-t"><strong>{v.name}</strong><small>{plateText(v.plate)}</small></span>
-          <span className="arena-pickrow-box" aria-hidden="true">{on ? <Check size={18} /> : null}</span></button>; })}</div>
+        return <div key={v.id} className="arena-pickgroup">
+          <button type="button" className="arena-pickrow" role="checkbox" aria-checked={on} data-on={on ? "1" : "0"} data-blocked={blocked ? "1" : "0"} onClick={() => toggle(v.id)}>
+            <span className="arena-pickrow-t"><strong>{v.name}</strong>{on ? <small>{VEHICLE_CATEGORY_LABEL[categoryOf(v.id)]}</small> : null}</span>
+            <span className="arena-pickrow-box" aria-hidden="true">{on ? <Check size={18} /> : null}</span></button>
+          {on ? <div className="arena-chips arena-pickcats" role="radiogroup" aria-label={`Categoria de ${v.name}`}>{VEHICLE_CATEGORIES.map(cat => <button type="button" key={cat} role="radio" aria-checked={categoryOf(v.id) === cat} data-on={categoryOf(v.id) === cat ? "1" : "0"} className="arena-chip" onClick={() => setCats(map => ({ ...map, [v.id]: cat }))}>{VEHICLE_CATEGORY_LABEL[cat]}</button>)}</div> : null}
+        </div>; })}</div>
         : <Note tone="warn">Nenhum veículo da frota carregado para esta empresa. Troque para a empresa que você representa.</Note>}
       {full ? <Note tone="warn" >Você já escolheu 3. Toque em um veículo marcado para tirar e trocar.</Note> : null}
       {error ? <Note tone="bad">{error}</Note> : null}
@@ -193,7 +197,7 @@ function FichaVehicle({ vehicle, first, uid, label, onProfile }: { vehicle: Favo
   if (!v) return <Empty title="Veículo indisponível">{available ? "" : "Não faz mais parte da frota cadastrada."}</Empty>;
   return <>
     <VehicleCard name={orNotInformed(v.name)} meta={`${orNotInformed(v.companyName)} · Garagem de ${first}`} tag={label(v.simulatorId) || undefined} src={photo || null} testId="vehicle-ficha" />
-    <Rows><Row label="Simulador">{label(v.simulatorId) || "Não informado"}</Row><Row label="Identificação">{orNotInformed(v.plate)}</Row><Row label="Pintura">{orNotInformed(v.paintCode)}</Row><Row label="Situação">{v.status === "maintenance" ? "Em manutenção" : "Disponível"}</Row></Rows>
+    <Rows><Row label="Simulador">{label(v.simulatorId) || "Não informado"}</Row><Row label="Categoria">{VEHICLE_CATEGORY_LABEL[v.category] || "Não informada"}</Row><Row label="Pintura">{orNotInformed(v.paintCode)}</Row><Row label="Situação">{v.status === "maintenance" ? "Em manutenção" : "Disponível"}</Row></Rows>
     <ArenaButton variant="outline" onClick={onProfile}>Ver perfil de {first}</ArenaButton>
   </>;
 }

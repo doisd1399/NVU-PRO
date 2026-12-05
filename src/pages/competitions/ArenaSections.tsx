@@ -65,12 +65,12 @@ export function GaragemView({ uid }: { uid: string }) {
   return <>
     {mine.length ? <>
       <div className="arena-sec-head"><span>{mine.length} de 3 favoritos</span><button type="button" className="arena-link" onClick={() => setPicking(true)}>Trocar favoritos</button></div>
-      <Note>Sua garagem mostra só os veículos favoritos. Toque na foto para adicionar ou trocar. Ela aparece para os adversários e nas provas em que o veículo é registrado.</Note>
+      <Note>Sua garagem mostra só os veículos favoritos. Toque na foto para adicionar ou trocar. Cada veículo tem uma categoria (Truck, Carreta ou Ônibus): nos desafios você escolhe um veículo da Garagem e o adversário usa outro da mesma categoria.</Note>
       <div className="arena-garage" data-v="grid">{mine.map((vehicle, index) => <GarageVehicle key={vehicle.vehicleId} vehicle={vehicle} uid={uid} simulatorId={fallbackSimulator || vehicle.simulatorId} label={label(fallbackSimulator || vehicle.simulatorId)} sync={index === 0} />)}</div>
       {gone > 0 ? <Note tone="warn">{gone === 1 ? "1 favorito saiu da frota e não aparece mais." : `${gone} favoritos saíram da frota e não aparecem mais.`} Troque os favoritos para completar a garagem.</Note> : null}
       <ArenaButton variant="outline" icon="none" onClick={() => setPicking(true)}>Escolher veículos favoritos</ArenaButton>
     </> : <>
-      <Empty title="Sua garagem está vazia">Escolha até 3 veículos da frota para serem seus favoritos. Eles aparecem aqui com foto e ficam visíveis para seus adversários.</Empty>
+      <Empty title="Sua garagem está vazia">Escolha até 3 veículos da frota para serem seus favoritos. Eles aparecem aqui com foto, cada um com a sua categoria (Truck, Carreta ou Ônibus), e são os veículos que você usa nos desafios.</Empty>
       <ArenaButton variant="solid" icon="none" onClick={() => setPicking(true)}>Escolher veículos favoritos</ArenaButton>
     </>}
     {picking ? <FavoritesSheet profile={profile} vehicles={vehicles as never[]} onClose={() => setPicking(false)} onSaved={() => { setPicking(false); setReload(n => n + 1); }} /> : null}
@@ -94,11 +94,11 @@ export function DestaquesView({ events, now, onOpen }: { events: Competition[]; 
 
 /* ───────────────────────── Transporte e Veículo: o que cada prova pede ───────────────────────── */
 export function TransporteView({ rows, onOpen }: { rows: Competition[]; onOpen: (c: Competition) => void }) {
-  if (!rows.length) return <Empty title="Nenhuma prova por enquanto">Quando você tiver um desafio ou um evento aberto, a carga e o reboque exigidos aparecem aqui.</Empty>;
+  if (!rows.length) return <Empty title="Nenhuma prova por enquanto">Quando você tiver um desafio ou um evento aberto, o transporte combinado aparece aqui.</Empty>;
   return <>
     <Note>As viagens só contam se seguirem estas condições e forem registradas pelo Modo PRO.</Note>
     {rows.map(c => <div className="arena-card" key={c.id} data-testid="transport-card"><b>{c.title}</b>
-      <Rows><Row label="Carga">{orNotInformed(c.terms.transport.cargoType)}</Row><Row label="Reboque">{TRAILER_TEXT[c.terms.transport.trailerRule]}</Row><Row label="Observações" wide>{orNotInformed(c.terms.transport.notes)}</Row><Row label="Início">{whenText(c.terms.startsAtMs)}</Row></Rows>
+      <Rows><Row label="Transporte">{orNotInformed(c.terms.transport.cargoType)}</Row>{c.terms.transport.trailerRule !== "any" ? <Row label="Reboque">{TRAILER_TEXT[c.terms.transport.trailerRule]}</Row> : null}{c.terms.transport.notes ? <Row label="Observações" wide>{c.terms.transport.notes}</Row> : null}<Row label="Início">{whenText(c.terms.startsAtMs)}</Row></Rows>
       <ArenaButton size="sm" variant="outline" icon="none" onClick={() => onOpen(c)}>Abrir {c.kind === "event" ? "evento" : "sala"}</ArenaButton></div>)}
   </>;
 }

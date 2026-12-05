@@ -197,14 +197,15 @@ export default function CompetitionsPage() {
   </ArenaShell>;
 
   // ───────────────────────── Desafios ─────────────────────────
-  if (view === "desafios") return <ArenaShell title="Desafios" subtitle="Chame um rival, marque a hora e prove na estrada." nav={nav}>
+  if (view === "desafios") return <ArenaShell title="Desafios" subtitle="Abra uma sala, entre numa ou chame um rival." nav={nav}>
     {banners}
     <Chips<ChallengeFilter> label="Situação" value={activeChallengeFilter} onChange={setChallengeFilter} items={[{ id: "convites", label: "Convites", count: needsMe.length }, { id: "ativos", label: "Ativos", count: live.filter(c => c.kind === "challenge").length + conference.length }, { id: "agendados", label: "Agendados", count: waiting.length }]} />
     {passBar}
     <ArenaButton variant="solid" icon="plus" onClick={() => navigate(`/${role}/competicoes/novo`)}>Criar desafio</ArenaButton>
+    <ArenaButton variant="outline" icon="arrow" onClick={() => navigate(`/${role}/competicoes/salas`)}>Salas abertas</ArenaButton>
     {challengeRows.length ? challengeRows.map(c => <ChallengeCard key={c.id} c={c} uid={uid} now={now} onOpen={() => open(c)} />)
       : <Empty title={data.ready ? "Nada por aqui" : "Preparando a Arena…"}>{data.ready ? (activeChallengeFilter === "convites" ? "Nenhum convite esperando resposta." : activeChallengeFilter === "agendados" ? "Nenhum desafio marcado." : "Você não tem desafios em andamento. Crie um ou procure um rival abaixo.") : ""}</Empty>}
-    <Section title="Procurar adversário">
+    <Section title="Convidar um adversário">
       <RadarSearch kind="any" selfId={uid} exclude={[uid]} placeholder="Procure um motorista ou empresa" onPick={target => navigate(`/${role}/competicoes/novo`, { state: { opponent: target } })} onProfile={target => navigate(`/${role}/competicoes/perfil/${target.kind}/${encodeURIComponent(target.id)}`)} />
       {role === "admin" && activeCompanyId ? <ArenaButton variant="outline" onClick={() => navigate(`/${role}/competicoes/perfil/company/${encodeURIComponent(activeCompanyId)}`)}>Perfil competitivo da empresa</ArenaButton> : null}
     </Section>

@@ -133,12 +133,11 @@ function EventForm({ event, onDone, onBusy }: { event?: Competition; onDone: () 
       <label className="nvu-senior-field"><span>Simulador</span><select className="nvu-senior-input" value={f.simulatorId} onChange={e => set("simulatorId", e.target.value)}>{list.map(s => <option key={String(s.id)} value={String(s.id)}>{String(s.name || s.id)}</option>)}</select></label>
       <div className="nvu-arena-two">
         {f.scoring === "race" ? <label className="nvu-senior-field"><span>Corrida até (viagens, até 50)</span><input type="number" min={1} max={50} value={f.goal} onChange={e => set("goal", e.target.value)} /></label> : <div className="nvu-senior-field"><span>Meta</span><p className="nvu-senior-note" style={{ margin: 0 }}>Sem meta de viagens.</p></div>}
-        <label className="nvu-senior-field"><span>Reboque</span><select className="nvu-senior-input" value={f.trailer} onChange={e => set("trailer", e.target.value as Draft["trailer"])}><option value="any">Qualquer</option><option value="required">Obrigatório</option><option value="none">Não permitido</option></select></label>
       </div>
       <div className="nvu-senior-field"><span>Como vence</span><div className="nvu-arena-seg" role="radiogroup" aria-label="Como vence">{(["trips", "race", "revenue"] as const).map(id => <button type="button" role="radio" aria-checked={f.scoring === id} key={id} data-on={f.scoring === id ? "1" : "0"} onClick={() => set("scoring", id)}>{SCORING_LABEL[id].name}</button>)}</div>
         <p className="nvu-senior-note">{SCORING_LABEL[f.scoring].rule}</p></div>
       <ValueMinField variant="senior" value={f.minValue} onChange={value => set("minValue", value)} symbol={gameCurrencySymbol(gameCurrencyOf(f.simulatorId))} error={minValueFromInput(f.minValue, parseMoneyToCents).error} />
-      <label className="nvu-senior-field"><span>Tipo de carga (opcional)</span><input value={f.cargo} maxLength={80} onChange={e => set("cargo", e.target.value)} /></label>
+      <label className="nvu-senior-field"><span>Transporte (opcional)</span><input value={f.cargo} maxLength={80} placeholder="Digite o transporte" onChange={e => set("cargo", e.target.value)} /></label>
       <p className="nvu-senior-note">Só contam viagens registradas pelo Modo PRO. O Modo Print não vale em eventos.</p>
       {f.mode === "sponsored" ? <>
         <div className="nvu-arena-two">

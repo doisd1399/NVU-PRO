@@ -7,7 +7,7 @@ import { useOperationalStore, useSessionStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
 import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
 import { competitionService, type ChallengeInput } from "../../services/competitionService";
-import { MODALITY_LABEL, SCORING_LABEL, centsToMoneyInput, minValueFromInput, competitionErrorMessage, competitionPath, passCounts, type ScoringMode } from "../../lib/competitions";
+import { MODALITY_LABEL, SCORING_LABEL, VEHICLE_CATEGORY_LABEL, centsToMoneyInput, minValueFromInput, competitionErrorMessage, competitionPath, passCounts, type ScoringMode } from "../../lib/competitions";
 import { durationText, percentText, reais, tierPreview, type RematchState } from "../../lib/competitionMoney";
 import { formatGameCents, gameCurrencyOf, gameCurrencySymbol } from "../../lib/gameCurrency";
 import { parseMoneyToCents } from "../../lib/partnerships";
@@ -17,6 +17,7 @@ import { ArenaButton, ArenaShell, Ava, Chips, Note, Row, Rows, Section, Stepper,
 import { brtToMs, msToBrtInput } from "../../components/competitions/CompetitionSheets";
 import { DateTimeField } from "../../components/competitions/DateTimeField";
 import { VehiclePicker } from "../../components/competitions/VehiclePicker";
+import { useMyGarage } from "../../components/competitions/garage";
 import { PassCheckoutScreen } from "../../components/competitions/PassCheckout";
 import { OpponentVehicles } from "../../components/competitions/ProfileScreen";
 import { InvitePicker } from "../../components/competitions/InvitePicker";
@@ -30,14 +31,16 @@ import { useOrganization } from "./useOrganization";
 import "../../components/VoiceAssistantSettings.css";
 
 type Rep = { uid: string; name: string };
-type Mode = "duel" | "pairs" | "companies";
-type Start = "1h" | "3h" | "tomorrow" | "custom";
-type Length = "1d" | "3d" | "7d" | "custom" | `m${number}`;
-const HOUR = 3_600_000, DAY = 86_400_000;
-const LENGTH_MS: Record<"1d" | "3d" | "7d", number> = { "1d": DAY, "3d": 3 * DAY, "7d": 7 * DAY };
-/** Duração das opções fixas: "1d/3d/7d" ou os minutos sugeridos ("m40", "m60", "m90") dos desafios com valor. */
-const lengthMs = (length: Exclude<Length, "custom">): number => length.startsWith("m") ? Number(length.slice(1)) * 60_000 : LENGTH_MS[length as "1d" | "3d" | "7d"];
-const TRAILER_TEXT = { any: "Qualquer", required: "Obrigatório", none: "Não permitido" } as const;
+/** "room" = sala que procura um adversário real sozinha (vai ao servidor como duelo aberto); os demais são convites. */
+type Mode = "room" | "duel" | "pairs" | "companies";
+type Start = "30m" | "1h" | "3h" | "custom";
+type Length = "custom" | `m${number}`;
+const HOUR = 3_600_000, MINUTE = 60_000;
+/** Duração sugerida em minutos ("m40", "m60", "m90"): todo desafio pode durar a partir de 40 minutos. */
+const SUGGESTED_MINUTES = [40, 60, 90];
+const CHALLENGE_MIN_MS = 40 * MINUTE;
+const lengthMs = (length: Exclude<Length, "custom">): number => Number(length.slice(1)) * MINUTE;
+const START_LEAD: Record<Exclude<Start, "custom">, number> = { "30m": 30 * MINUTE, "1h": HOUR, "3h": 3 * HOUR };
 
 /** Motoristas de uma empresa (perfis públicos) para escolher o representante. */
 function useDrivers(companyId: string): Rep[] {
@@ -62,7 +65,7 @@ function RepRow({ target, rep, onRep, own, onRemove, viewerId }: { target: Targe
     {!own ? <OpponentVehicles kind="company" id={target.id} name={target.name} viewerId={viewerId} /> : null}</div>;
 }
 /** Quantos motoristas este convite chama (a cota é de 5 a cada 30 minutos; o servidor decide). */
-const invitedCount = (mode: Mode, opponents: number, rivals: number): number => mode === "duel" ? opponents : mode === "pairs" ? (opponents + 1) : rivals;
+const invitedCount = (mode: Mode, opponents: number, rivals: number): number => mode === "room" ? 0 : mode === "duel" ? opponents : mode === "pairs" ? (opponents + 1) : rivals;
 
 /**
  * Novo desafio: 1) escolha o adversário e monte a proposta; 2) revise e envie. O passe de organização é reservado ao enviar os convites
@@ -72,19 +75,22 @@ export default function ChallengeCreatePage() {
   const navigate = useNavigate(), location = useLocation();
   const { currentUser, activeRole } = useSessionStore();
   const { activeCompanyId, companies, allCompanies } = useCompanyStore();
-  const { simulators, vehicles } = useOperationalStore();
+  const { simulators } = useOperationalStore();
   const uid = String(currentUser?.id || ""), role: "admin" | "driver" = activeRole === "admin" ? "admin" : "driver", organization = useOrganization();
   const data = useCompetitionsData(uid, organization);
   const initial = (location.state as { opponent?: Target } | null)?.opponent, rematch = (location.state as { rematch?: RematchState } | null)?.rematch;
   const ownCompany = companies.find(item => item.id === activeCompanyId) || allCompanies.find(item => item.id === activeCompanyId);
   const [step, setStep] = useState<"proposta" | "revisao">("proposta"), [agree, setAgree] = useState(false);
-  const [mode, setMode] = useState<Mode>(rematch?.modality || (initial?.kind === "company" && role === "admin" ? "companies" : "duel"));
+  const [mode, setMode] = useState<Mode>(rematch?.modality || (initial?.kind === "company" && role === "admin" ? "companies" : initial ? "duel" : "room"));
   const [opponents, setOpponents] = useState<Target[]>(rematch ? rematch.opponents : initial?.kind === "driver" ? [initial] : []), [partner, setPartner] = useState<Target | null>(rematch?.partner || null);
   const [rivals, setRivals] = useState<{ target: Target; rep: string }[]>(initial?.kind === "company" ? [{ target: initial, rep: "" }] : []);
   const [ownRep, setOwnRep] = useState(uid);
-  const [goal, setGoal] = useState(rematch?.goal || 5), [scoring, setScoring] = useState<ScoringMode>(rematch?.scoring || "trips"), [minValue, setMinValue] = useState(centsToMoneyInput(rematch?.minValueCents)), [start, setStart] = useState<Start>("3h"), [length, setLength] = useState<Length>("1d");
+  const [goal, setGoal] = useState(rematch?.goal || 5), [scoring, setScoring] = useState<ScoringMode>(rematch?.scoring || "trips"), [minValue, setMinValue] = useState(centsToMoneyInput(rematch?.minValueCents)), [start, setStart] = useState<Start>("1h"), [length, setLength] = useState<Length>("m60");
   const [starts, setStarts] = useState(msToBrtInput(Date.now() + 3 * HOUR)), [ends, setEnds] = useState(msToBrtInput(Date.now() + 27 * HOUR));
-  const [rules, setRules] = useState(false), [trailer, setTrailer] = useState<"any" | "required" | "none">("any"), [cargo, setCargo] = useState(""), [notes, setNotes] = useState(""), [vehicleMode, setVehicleMode] = useState<"any" | "models">("any"), [vehicleIds, setVehicleIds] = useState<string[]>([]);
+  // "Mais opções": valor mínimo por viagem e o transporte (texto livre, digitado pela pessoa)
+  const [more, setMore] = useState(false), [transport, setTransport] = useState("");
+  const garage = useMyGarage(uid), [vehicleId, setVehicleId] = useState("");
+  const myVehicle = garage.vehicles.find(v => v.id === vehicleId);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [requestId] = useState(() => competitionService.newRequestId()), [buying, setBuying] = useState(false), [obtained, setObtained] = useState<PassObtainedInfo | null>(null);
   // Dinheiro (só aparece para quem o servidor liberou): nível escolhido ("" = desafio sem valor, que usa 1 passe) e a tela de pagamento.
   const { config: moneyConfig } = useMoneyConfig(uid), [tierId, setTierId] = useState(rematch?.tierId || ""), [paying, setPaying] = useState(false);
@@ -92,8 +98,9 @@ export default function ChallengeCreatePage() {
   const passes = passCounts(data.passes);
   const desafio = moneyConfig.available ? moneyConfig.desafio : undefined, moneyFits = mode !== "companies" && scoring !== "revenue";
   const tier = desafio && moneyFits ? desafio.tiers.find(item => item.id === tierId) : undefined, stakers = mode === "pairs" ? 4 : 2;
-  const minDurationMs = tier && desafio ? Math.min(...desafio.durationsMin) * 60_000 : HOUR;
-  useEffect(() => { if (!tier && String(length).startsWith("m")) setLength("1d"); }, [tier, length]);
+  const minDurationMs = tier && desafio ? Math.min(...desafio.durationsMin) * MINUTE : CHALLENGE_MIN_MS;
+  const durations = tier && desafio ? desafio.durationsMin : SUGGESTED_MINUTES;
+  useEffect(() => { if (garage.status === "ready" && !vehicleId && garage.vehicles.length === 1) setVehicleId(garage.vehicles[0].id); }, [garage.status, garage.vehicles, vehicleId]);
   const goBack = useArenaBack(), arena = () => goBack(() => navigate(`/${role}/competicoes?v=desafios`, { replace: true }));
   const ownName = String(ownCompany?.companyName || ownCompany?.fleetName || "Sua empresa");
   const ownTarget: Target = { kind: "company", id: String(activeCompanyId || ""), name: ownName, photoURL: String(ownCompany?.logoUrl || ownCompany?.logoURL || "") };
@@ -103,37 +110,37 @@ export default function ChallengeCreatePage() {
   // Só aparece quem compete no MESMO simulador da sua empresa (o servidor recusa os outros).
   const sameSimulator = (company: Record<string, unknown>): boolean => !simulatorLabel || resolveSimulatorDisplayLabel(company as never, simulators as never[], allCompanies) === simulatorLabel;
   const goalText = scoring === "revenue" ? "Maior faturamento no período" : scoring === "race" ? `Corrida: primeiro a chegar a ${goal} ${goal === 1 ? "viagem" : "viagens"}` : "Mais viagens no período";
-  // frota da empresa que você representa: dela saem os veículos escolhidos para o desafio (o servidor guarda os MODELOS permitidos)
-  const fleet = useMemo(() => (vehicles as { id: string; companyId: string; name: string; plate?: string; status?: string; deleted?: boolean }[]).filter(v => v.companyId === activeCompanyId && v.status !== "maintenance" && !v.deleted).sort((a, b) => a.name.localeCompare(b.name)), [vehicles, activeCompanyId]);
-  const modelNames = useMemo(() => [...new Set(vehicleIds.map(id => fleet.find(v => v.id === id)?.name || "").filter(Boolean))], [vehicleIds, fleet]);
-  const vehiclesNote = vehicleMode === "models" && !modelNames.length ? "Escolha pelo menos um veículo ou deixe \"Qualquer da frota\"." : "";
+  const needGarage = mode !== "companies", garageNote = needGarage && !vehicleId ? (garage.status === "ready" && !garage.vehicles.length ? "Você ainda não tem veículos na Garagem. Escolha até 3 em Arena › Garagem." : "Escolha o veículo da sua Garagem.") : "";
   const taken = useMemo(() => [uid, partner?.id || "", ...opponents.map(o => o.id)].filter(Boolean), [uid, partner, opponents]);
 
   // horário: valores relativos são calculados no momento do envio; a prévia mostra o que sairia agora
   const resolveWindow = (now: number): { startsAtMs: number; endsAtMs: number } => {
-    const startsAtMs = start === "1h" ? now + HOUR : start === "3h" ? now + 3 * HOUR : start === "tomorrow" ? brtToMs(`${msToBrtInput(now + DAY).slice(0, 10)}T08:00`) : brtToMs(starts);
+    const startsAtMs = start === "custom" ? brtToMs(starts) : now + START_LEAD[start];
     const endsAtMs = length === "custom" ? brtToMs(ends) : startsAtMs + lengthMs(length);
     return { startsAtMs, endsAtMs };
   };
   const preview = resolveWindow(Date.now()), when = (ms: number) => Number.isFinite(ms) ? fmtDateTime(ms) : "—";
 
   const picked = (() => {
+    if (mode === "room") return "";
     if (mode === "duel") return opponents.length === 1 ? "" : "Escolha o adversário.";
     if (mode === "pairs") return partner && opponents.length === 2 ? "" : "Escolha seu parceiro de dupla e os dois adversários.";
     return rivals.length >= 1 && rivals.every(r => r.rep) && ownRep ? "" : "Escolha de 1 a 3 empresas adversárias e um representante para cada empresa.";
   })();
-  const blocked = picked || vehiclesNote || minParsed.error || (!tier && !passes.available ? "Você precisa de um passe de organização disponível." : !agree ? "Confirme que leu as condições." : "");
+  const blocked = picked || garageNote || minParsed.error || (!tier && !passes.available ? "Você precisa de um passe de organização disponível." : !agree ? "Confirme que leu as condições." : "");
 
   const send = async (paymentId?: string) => {
     if (!isOnlineNow()) { setError("Sem conexão. O convite NÃO foi enviado."); return; }
     setBusy(true); setError("");
     const { startsAtMs, endsAtMs } = resolveWindow(Date.now());
-    const terms: ChallengeInput["terms"] = { tripGoal: scoring === "race" ? Math.min(goal, 50) : 0, mode: scoring, valueCapCents: null, minValueCents: minParsed.cents, startsAtMs, endsAtMs, transport: { cargoType: cargo, notes, trailerRule: trailer }, vehicles: { mode: vehicleMode, models: vehicleMode === "models" ? modelNames.slice(0, 10) : [] } };
+    const terms: ChallengeInput["terms"] = { tripGoal: scoring === "race" ? Math.min(goal, 50) : 0, mode: scoring, valueCapCents: null, minValueCents: minParsed.cents, startsAtMs, endsAtMs, transport: { cargoType: transport.trim(), notes: "" } };
+    const own = needGarage ? { vehicleId } : {};
     const money = tier && paymentId ? { money: { tierId: tier.id, paymentId } } : {};
-    const input: ChallengeInput = mode === "duel" ? { requestId, modality: "duel", opponentIds: opponents.map(o => o.id), terms, ...money }
-      : mode === "pairs" ? { requestId, modality: "pairs", partnerId: partner!.id, opponentIds: opponents.map(o => o.id), terms, ...money }
+    const input: ChallengeInput = mode === "room" ? { requestId, modality: "duel", open: true, terms, ...own, ...money }
+      : mode === "duel" ? { requestId, modality: "duel", opponentIds: opponents.map(o => o.id), terms, ...own, ...money }
+      : mode === "pairs" ? { requestId, modality: "pairs", partnerId: partner!.id, opponentIds: opponents.map(o => o.id), terms, ...own, ...money }
         : { requestId, modality: "companies", companyId: String(activeCompanyId), representativeId: ownRep, companies: rivals.map(r => ({ companyId: r.target.id, representativeId: r.rep })), terms };
-    try { const result = await competitionService.create(input); toast.success(result.replayed ? "Este desafio já havia sido criado." : tier ? "Convites enviados. O valor ficou retido até o resultado." : "Convites enviados. O passe ficou reservado."); navigate(competitionPath(role, result.competitionId), { replace: true }); }
+    try { const result = await competitionService.create(input); toast.success(result.replayed ? "Este desafio já havia sido criado." : mode === "room" ? (tier ? "Sala aberta. O valor ficou retido até o resultado." : "Sala aberta. Procurando adversário.") : tier ? "Convites enviados. O valor ficou retido até o resultado." : "Convites enviados. O passe ficou reservado."); navigate(competitionPath(role, result.competitionId), { replace: true }); }
     catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
   };
   const back = step === "revisao" ? () => setStep("proposta") : arena;
@@ -143,22 +150,21 @@ export default function ChallengeCreatePage() {
   // ───────────── 2) revisão ─────────────
   if (step === "revisao") {
     const me: Slot = { key: "me", name: mode === "companies" ? ownName : "Você", photoURL: mode === "companies" ? ownTarget.photoURL : myPhoto, uid: mode === "companies" ? ownTarget.id : uid, caption: mode === "companies" ? "Sua empresa" : myName, me: true };
-    const foes: Slot[] = (mode === "companies" ? rivals.map(r => r.target) : opponents).map(t => ({ key: t.id, name: t.name, photoURL: t.photoURL, uid: t.id }));
+    const foes: Slot[] = mode === "room" ? [{ key: "open", name: "Adversário real", caption: "Procurando…" }] : (mode === "companies" ? rivals.map(r => r.target) : opponents).map(t => ({ key: t.id, name: t.name, photoURL: t.photoURL, uid: t.id }));
     const mates: Slot[] = mode === "pairs" && partner ? [{ key: partner.id, name: partner.name, photoURL: partner.photoURL, uid: partner.id }] : [];
-    return <ArenaShell title="Confirme o convite" subtitle="Confira a proposta antes de enviar." onBack={back} backLabel="Novo desafio">
+    return <ArenaShell title={mode === "room" ? "Abrir sala" : "Confirme o convite"} subtitle="Confira a proposta antes de enviar." onBack={back} backLabel="Novo desafio">
       {!online ? <OfflineBanner /> : null}
-      <div className="arena-card"><Versus left={[me, ...mates]} right={foes} caption={MODALITY_LABEL[mode]} /></div>
+      <div className="arena-card"><Versus left={[me, ...mates]} right={foes} caption={mode === "room" ? "Sala aberta" : MODALITY_LABEL[mode]} /></div>
       <Rows>
-        <Row label="Modalidade">{MODALITY_LABEL[mode]}</Row><Row label="Simulador">{simulatorLabel || "Não informado"}</Row><Row label="Como vence">{goalText}</Row>{minParsed.cents ? <Row label="Valor mínimo por viagem">{formatGameCents(minParsed.cents, currency)}</Row> : null}
-        <Row label="Início">{when(preview.startsAtMs)}</Row><Row label="Fim">{when(preview.endsAtMs)}</Row><Row label="Reboque">{TRAILER_TEXT[trailer]}</Row>
-        <Row label="Veículos">{vehicleMode === "models" ? modelNames.join(", ") || "Só alguns modelos" : "Qualquer da frota"}</Row><Row label="Registro das viagens">Somente Modo PRO</Row>
-        <Row label="Convites">{invitedCount(mode, mode === "companies" ? 0 : opponents.length, rivals.length)} {invitedCount(mode, mode === "companies" ? 0 : opponents.length, rivals.length) === 1 ? "motorista" : "motoristas"} · limite de 5 a cada 30 min</Row>{tier ? <><Row label="Valor do desafio">{tier.label} · {reais(tier.stakeCents)} cada</Row><Row label="Passe de organização">Não usa passe</Row></> : <Row label="Passe de organização">{passes.available ? "1 reservado ao enviar" : "Nenhum disponível"}</Row>}
+        <Row label="Modalidade">{mode === "room" ? "Duelo · procura adversário" : MODALITY_LABEL[mode]}</Row><Row label="Simulador">{simulatorLabel || "Não informado"}</Row><Row label="Como vence">{goalText}</Row>{minParsed.cents ? <Row label="Valor mínimo por viagem">{formatGameCents(minParsed.cents, currency)}</Row> : null}
+        <Row label="Início">{when(preview.startsAtMs)}</Row><Row label="Fim">{when(preview.endsAtMs)}</Row>{myVehicle ? <Row label="Seu veículo">{myVehicle.name} · {VEHICLE_CATEGORY_LABEL[myVehicle.category]}</Row> : null}<Row label="Transporte">{transport.trim() || "Não informado"}</Row><Row label="Registro das viagens">Somente Modo PRO</Row>
+        {mode === "room" ? <Row label="Adversário">O primeiro motorista que entrar na sala, com veículo da mesma categoria</Row> : <Row label="Convites">{invitedCount(mode, mode === "companies" ? 0 : opponents.length, rivals.length)} {invitedCount(mode, mode === "companies" ? 0 : opponents.length, rivals.length) === 1 ? "motorista" : "motoristas"} · limite de 5 a cada 30 min</Row>}{tier ? <><Row label="Valor do desafio">{tier.label} · {reais(tier.stakeCents)} cada</Row><Row label="Passe de organização">Não usa passe</Row></> : <Row label="Passe de organização">{passes.available ? "1 reservado ao enviar" : "Nenhum disponível"}</Row>}
       </Rows>
       {!tier && !passes.available ? <div className="arena-passbar"><Ticket size={20} aria-hidden="true" /><span className="arena-passbar-t"><b>Você precisa de um passe</b><small>O passe é usado só quando o desafio começar. Convidados não pagam.</small></span><ArenaButton size="sm" variant="solid" icon="none" onClick={() => setBuying(true)}>Obter passe</ArenaButton></div> : null}
-      <label className="arena-check"><input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} /><span>Li as condições e confirmo o convite. Só contam viagens registradas pelo Modo PRO (o Modo Print não vale). {SCORING_LABEL[scoring].rule}{minParsed.cents ? ` Só contam viagens de ${formatGameCents(minParsed.cents, currency)} ou mais.` : ""} Empate fica registrado como empate.{tier ? ` Desafio com valor: você paga ${reais(tier.stakeCents)} agora; o valor fica retido até o resultado ser homologado, volta inteiro se houver empate, cancelamento ou se o desafio não acontecer, e a taxa da NVU (${percentText(desafio!.feeBps)}) só é cobrada de quem vence. Tenho 18 anos ou mais.` : ""}</span></label>
+      <label className="arena-check"><input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} /><span>Li as condições e confirmo. Só contam viagens registradas pelo Modo PRO (o Modo Print não vale). {SCORING_LABEL[scoring].rule}{minParsed.cents ? ` Só contam viagens de ${formatGameCents(minParsed.cents, currency)} ou mais.` : ""} Empate fica registrado como empate.{tier ? ` Desafio com valor: você paga ${reais(tier.stakeCents)} agora; o valor fica retido até o resultado ser homologado, volta inteiro se houver empate, cancelamento ou se o desafio não acontecer, e a taxa da NVU (${percentText(desafio!.feeBps)}) só é cobrada de quem vence. Tenho 18 anos ou mais.` : ""}</span></label>
       {blocked ? <Note tone="warn">{blocked}</Note> : null}
       {error ? <Note tone="bad">{error}</Note> : null}
-      <ArenaButton variant="solid" icon="check" disabled={busy || Boolean(blocked) || !online} onClick={() => tier ? setPaying(true) : void send()}>{busy ? "Enviando…" : tier ? `Pagar ${reais(tier.stakeCents)} e enviar convite` : "Enviar convite"}</ArenaButton>
+      <ArenaButton variant="solid" icon="check" disabled={busy || Boolean(blocked) || !online} onClick={() => tier ? setPaying(true) : void send()}>{busy ? "Enviando…" : tier ? `Pagar ${reais(tier.stakeCents)} e enviar convite` : mode === "room" ? "Abrir sala" : "Enviar convite"}</ArenaButton>
       {paying && tier ? <MoneyPayScreen uid={uid} config={moneyConfig} request={{ purpose: "stake", tierId: tier.id, amountCents: tier.stakeCents, label: `Desafio ${tier.label}`, detail: "Fica retido até o resultado. Empate, cancelamento ou desafio que não acontece: volta para a sua carteira." }} onClose={() => setPaying(false)} onPaid={paymentId => { setPaying(false); void send(paymentId); }} /> : null}
       {buying ? <PassCheckoutScreen settings={data.settings} passes={data.passes} onClose={() => setBuying(false)} onObtained={info => { setBuying(false); setObtained(info); }} /> : null}
       {obtained ? <PassObtainedScreen info={obtained} available={passes.available} onClose={() => setObtained(null)} primary={{ label: "Continuar o convite", onClick: () => setObtained(null) }} /> : null}
@@ -166,9 +172,10 @@ export default function ChallengeCreatePage() {
   }
 
   // ───────────── 1) adversário e proposta ─────────────
-  return <ArenaShell title="Escolha o adversário" subtitle="Convide e monte a proposta em um só lugar." onBack={back} backLabel="Novo desafio">
+  return <ArenaShell title="Novo desafio" subtitle={mode === "room" ? "Abra uma sala: o primeiro motorista real que entrar é seu adversário." : "Convide e monte a proposta em um só lugar."} onBack={back} backLabel="Novo desafio">
     {!online ? <OfflineBanner /> : null}
-    <Chips<Mode> label="Modalidade" value={mode} onChange={pick} items={[{ id: "duel", label: "Motorista" }, { id: "pairs", label: "Dupla" }, ...(role === "admin" ? [{ id: "companies" as Mode, label: "Empresa" }] : [])]} />
+    <Chips<Mode> label="Como achar o adversário" value={mode} onChange={pick} items={[{ id: "room", label: "Procurar adversário" }, { id: "duel", label: "Convidar motorista" }, { id: "pairs", label: "Dupla" }, ...(role === "admin" ? [{ id: "companies" as Mode, label: "Empresa" }] : [])]} />
+    {mode === "room" ? <Note>A sala aparece para motoristas do seu simulador. Quando alguém entra com um veículo da mesma categoria, o desafio é confirmado.</Note> : null}
     {mode === "duel" ? (opponents[0]
       ? <><Pick target={opponents[0]} onRemove={() => setOpponents([])} onProfile={() => profile(opponents[0])} /><OpponentVehicles kind="driver" id={opponents[0].id} name={opponents[0].name} viewerId={uid} /></>
       : <InvitePicker kind="driver" selfId={uid} exclude={taken} simulatorKey={simulatorKey} sameSimulator={sameSimulator} placeholder="Procure o adversário pelo nome" label="Escolher adversário" onPick={item => setOpponents([item])} onProfile={profile} />) : null}
@@ -185,6 +192,9 @@ export default function ChallengeCreatePage() {
     </> : null}
 
     <Section title="Sua proposta" aside={simulatorLabel ? <span className="arena-sim-pill" data-testid="simulator-pill" title="Simulador da sua empresa">{simulatorLabel}</span> : undefined}>
+      {needGarage ? <div className="arena-field"><span>Seu veículo (da Garagem)</span>
+        <VehiclePicker title="Seu veículo" subtitle="O desafio fica na categoria do veículo que você escolher. Seu adversário pode usar outro veículo da mesma categoria." vehicles={garage.vehicles} value={vehicleId ? [vehicleId] : []} onChange={ids => setVehicleId(ids[0] || "")} viewerId={uid} simulatorId={String(ownCompany?.simulatorId || "")} placeholder="Escolher da Garagem" testId="garage-picker" />
+        {myVehicle ? <Note>Categoria do desafio: {VEHICLE_CATEGORY_LABEL[myVehicle.category]}. Seu adversário usa um veículo dessa categoria da Garagem dele.</Note> : null}</div> : null}
       <div className="arena-field"><span>Como vence</span><Chips<ScoringMode> label="Como vence" value={scoring} onChange={setScoring} items={[{ id: "trips", label: "Mais viagens" }, { id: "race", label: "Corrida" }, { id: "revenue", label: "Faturamento" }]} />
         <Note>{SCORING_LABEL[scoring].rule}</Note></div>
       {desafio ? <div className="arena-field" data-testid="money-block"><span>Valor do desafio</span>
@@ -194,25 +204,20 @@ export default function ChallengeCreatePage() {
           {tier && moneyConfig.environment === "test" ? <Note>Ambiente de testes: nenhum pagamento real é feito ou recebido.</Note> : null}
         </> : <Note>O valor em dinheiro vale em duelo e dupla × dupla, nos modos Mais viagens e Corrida.</Note>}</div> : null}
       {scoring === "race" ? <Rows><div className="arena-row"><span>Corrida até (viagens)</span><Stepper value={Math.min(goal, 50)} onChange={setGoal} min={1} max={50} label="Corrida até (viagens)" /></div></Rows> : null}
-      <ValueMinField variant="arena" value={minValue} onChange={setMinValue} symbol={gameCurrencySymbol(currency)} error={minParsed.error} />
-      <div className="arena-field"><span>Veículos do desafio</span><Chips<"any" | "models"> label="Veículos do desafio" value={vehicleMode} onChange={setVehicleMode} items={[{ id: "any", label: "Qualquer da frota" }, { id: "models", label: "Escolher veículos" }]} />
-        {vehicleMode === "models" ? <VehiclePicker title="Veículos do desafio" subtitle="Quem receber o convite vê estes veículos e escolhe um igual da própria frota ao confirmar a presença." multiple max={10} vehicles={fleet} value={vehicleIds} onChange={setVehicleIds} viewerId={uid} simulatorId={String(ownCompany?.simulatorId || "")} placeholder="Escolher veículos" testId="vehicle-picker" /> : null}
-        <Note>{vehicleMode === "models" ? "Só viagens com estes modelos contam. Cada participante registra, antes do início, o veículo que vai usar." : "Cada participante escolhe, antes do início, um veículo da própria frota. Ele fica registrado e só viagens com ele contam."}</Note></div>
-      <div className="arena-field"><span>Início</span><Chips<Start> label="Início" value={start} onChange={setStart} items={[{ id: "1h", label: "Em 1 h" }, { id: "3h", label: "Em 3 h" }, { id: "tomorrow", label: "Amanhã" }, { id: "custom", label: "Escolher" }]} /></div>
-      <div className="arena-field"><span>Duração</span><Chips<Length> label="Duração" value={length} onChange={setLength} items={[...(tier && desafio ? desafio.durationsMin.map(min => ({ id: `m${min}` as Length, label: durationText(min) })) : []), { id: "1d", label: "24 h" }, { id: "3d", label: "3 dias" }, { id: "7d", label: "7 dias" }, { id: "custom", label: "Escolher" }]} /></div>
+      <div className="arena-field"><span>Início</span><Chips<Start> label="Início" value={start} onChange={setStart} items={[{ id: "30m", label: "Em 30 min" }, { id: "1h", label: "Em 1 h" }, { id: "3h", label: "Em 3 h" }, { id: "custom", label: "Escolher" }]} /></div>
+      <div className="arena-field"><span>Duração</span><Chips<Length> label="Duração" value={length} onChange={setLength} items={[...durations.map(min => ({ id: `m${min}` as Length, label: durationText(min) })), { id: "custom", label: "Escolher" }]} /></div>
       {start === "custom" || length === "custom" ? <div className="arena-two cmp-dates" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
         {start === "custom" ? <DateTimeField label="Início (Brasília)" value={starts} onChange={setStarts} minMs={Date.now() + 10 * 60_000} hint="O início precisa ser pelo menos 10 minutos depois de agora." testId="dt-start" /> : null}
         {length === "custom" ? <DateTimeField label="Fim (Brasília)" value={ends} onChange={setEnds} minMs={(Number.isFinite(preview.startsAtMs) ? preview.startsAtMs : Date.now()) + minDurationMs} hint={`O desafio precisa durar pelo menos ${durationText(Math.round(minDurationMs / 60_000))}.`} testId="dt-end" /> : null}</div> : null}
       <Rows><Row label="Começa">{when(preview.startsAtMs)}</Row><Row label="Termina">{when(preview.endsAtMs)}</Row></Rows>
-      <button type="button" className="arena-more" aria-expanded={rules} onClick={() => setRules(v => !v)}>Regulamento · ver condições<ChevronDown size={18} aria-hidden="true" style={{ transform: rules ? "rotate(180deg)" : "none" }} /></button>
-      {rules ? <div className="arena-sec" style={{ gap: 14 }}>
-        <div className="arena-field"><span>Reboque</span><Chips<"any" | "required" | "none"> label="Reboque" value={trailer} onChange={setTrailer} items={[{ id: "any", label: "Qualquer" }, { id: "required", label: "Obrigatório" }, { id: "none", label: "Não permitido" }]} /></div>
-        <label className="arena-field"><span>Tipo de carga (opcional)</span><input className="arena-input" value={cargo} maxLength={80} onChange={e => setCargo(e.target.value)} /></label>
-        <label className="arena-field"><span>Observações (opcional)</span><textarea className="arena-textarea" value={notes} maxLength={200} onChange={e => setNotes(e.target.value)} /></label>
+      <button type="button" className="arena-more" aria-expanded={more} onClick={() => setMore(v => !v)}>Mais opções<ChevronDown size={18} aria-hidden="true" style={{ transform: more ? "rotate(180deg)" : "none" }} /></button>
+      {more ? <div className="arena-sec" style={{ gap: 14 }}>
+        <label className="arena-field"><span>Transporte (opcional)</span><input className="arena-input" data-testid="transport-input" value={transport} maxLength={80} placeholder="Digite o transporte, ex.: Contêineres" onChange={e => setTransport(e.target.value)} /></label>
+        <ValueMinField variant="arena" value={minValue} onChange={setMinValue} symbol={gameCurrencySymbol(currency)} error={minParsed.error} />
       </div> : null}
-      <Note>{tier ? "O desafio só começa depois que todos aceitarem (cada um paga o valor do nível) e confirmarem presença. Se alguém não aceitar ou não confirmar, os valores já pagos voltam para a carteira." : "O desafio só começa depois que todos aceitarem e confirmarem presença. Sem prêmio em dinheiro, apostas ou depósitos entre adversários."}</Note>
+      <Note>{tier ? "O desafio só começa depois que o adversário entrar ou aceitar (cada um paga o valor do nível) e confirmarem presença. Se alguém não aceitar ou não confirmar, os valores já pagos voltam para a carteira." : "O desafio só começa depois que o adversário entrar ou aceitar e todos confirmarem presença. Sem prêmio em dinheiro, apostas ou depósitos entre adversários."}</Note>
     </Section>
-    {picked || vehiclesNote ? <Note tone="warn">{picked || vehiclesNote}</Note> : null}
-    <ArenaButton variant="solid" disabled={Boolean(picked || vehiclesNote)} onClick={() => setStep("revisao")}>Revisar convite</ArenaButton>
+    {picked || garageNote ? <Note tone="warn">{picked || garageNote}</Note> : null}
+    <ArenaButton variant="solid" disabled={Boolean(picked || garageNote)} onClick={() => setStep("revisao")}>{mode === "room" ? "Revisar sala" : "Revisar convite"}</ArenaButton>
   </ArenaShell>;
 }

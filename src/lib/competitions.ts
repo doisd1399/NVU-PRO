@@ -12,17 +12,24 @@ export type TrailerRule = "any" | "required" | "none";
 
 /** Como se vence: mais viagens no período, corrida (quem chega primeiro às N viagens) ou maior faturamento. */
 export type ScoringMode = "trips" | "race" | "revenue";
+/** Categoria do veículo da Garagem: o adversário pode usar outro veículo, desde que da mesma categoria. */
+export type VehicleCategory = "truck" | "carreta" | "bus";
+export const VEHICLE_CATEGORIES: readonly VehicleCategory[] = ["truck", "carreta", "bus"];
+export const VEHICLE_CATEGORY_LABEL: Record<VehicleCategory, string> = { truck: "Truck", carreta: "Carreta", bus: "Ônibus" };
+export const isVehicleCategory = (value: unknown): value is VehicleCategory => typeof value === "string" && (VEHICLE_CATEGORIES as readonly string[]).includes(value);
 export type Terms = {
   simulatorId: string; tripGoal: number; startsAtMs: number; endsAtMs: number;
   mode: ScoringMode; /** viagem acima deste valor (centavos da moeda do jogo) não conta; null = sem teto (só desafios criados antes do valor mínimo) */ valueCapCents: number | null;
   /** viagem abaixo deste valor (centavos da moeda do jogo) não conta; null = sem mínimo */ minValueCents: number | null;
   transport: { cargoType: string; notes: string; trailerRule: TrailerRule };
   vehicles: { mode: "any" | "models"; models: string[] };
+  /** Categoria exigida de todos (do veículo da Garagem de quem criou); "" = desafio antigo, sem categoria */ vehicleCategory: VehicleCategory | "";
 };
 export type VehicleRef = { vehicleId: string; companyId: string; name: string; plate: string; simulatorId: string; registeredAtMs: number };
 export type Member = {
   uid: string; name: string; photoURL: string; companyId: string; companyName: string; team: "" | "A" | "B"; representative: boolean;
   response: "pending" | "accepted" | "declined"; acceptedVersion: number; presenceVersion: number; presenceAtMs: number; vehicle: VehicleRef | null;
+  /** veículo da Garagem escolhido ao criar/aceitar (a presença registra o definitivo) */ preferredVehicle?: { vehicleId: string; name: string; category: VehicleCategory } | null;
 };
 export type StandingEntry = { id: string; kind: "driver" | "team" | "company"; label: string; valid: number; valueCents?: number; finishedAtMs?: number; position: number; outcome: Outcome; contributions?: { uid: string; name: string; valid: number; valueCents?: number }[] };
 export type ResultDoc = {
@@ -38,6 +45,7 @@ export type Competition = {
   acceptedVersions: { version: number; atMs: number; acceptedBy: string[] }[];
   /** Dinheiro (desafio com valor ou evento com pote): retrato gravado no nascimento, retenções por pessoa e liquidação. null = sem dinheiro. */
   money: MoneyInfo | null; /** prévia do que cada pessoa recebe com o resultado atual (só com dinheiro) */ moneyProjection: MoneyProjection | null;
+  /** Sala aberta: o desafio ainda procura adversário entre motoristas reais (some da busca quando a vaga é preenchida). */ open: boolean;
 };
 /** Viagem que contou (Modo PRO validada): é o que a sala mostra por participante. Sem valores em dinheiro. */
 export type TripRecord = { tripId: string; atMs: number; origin: string; destination: string; km: number | null; vehicleName: string; plate: string };
@@ -47,7 +55,7 @@ export type Progress = { members: Record<string, ProgressRow>; updatedAtMs: numb
 const num = (value: unknown, fallback = 0): number => typeof value === "number" && Number.isFinite(value) ? value : fallback;
 const str = (value: unknown): string => typeof value === "string" ? value : "";
 
-const normalizeTerms = (raw: unknown): Terms => { const t = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>; return { simulatorId: str(t.simulatorId), tripGoal: num(t.tripGoal), startsAtMs: num(t.startsAtMs), endsAtMs: num(t.endsAtMs), mode: t.mode === "race" || t.mode === "revenue" ? t.mode : "trips", valueCapCents: typeof t.valueCapCents === "number" && t.valueCapCents > 0 ? t.valueCapCents : null, minValueCents: typeof t.minValueCents === "number" && t.minValueCents > 0 ? t.minValueCents : null, transport: { cargoType: str(t.transport?.cargoType), notes: str(t.transport?.notes), trailerRule: t.transport?.trailerRule || "any" }, vehicles: { mode: t.vehicles?.mode === "models" ? "models" : "any", models: Array.isArray(t.vehicles?.models) ? t.vehicles.models.map(String) : [] } } as Terms; };
+const normalizeTerms = (raw: unknown): Terms => { const t = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>; return { simulatorId: str(t.simulatorId), tripGoal: num(t.tripGoal), startsAtMs: num(t.startsAtMs), endsAtMs: num(t.endsAtMs), mode: t.mode === "race" || t.mode === "revenue" ? t.mode : "trips", valueCapCents: typeof t.valueCapCents === "number" && t.valueCapCents > 0 ? t.valueCapCents : null, minValueCents: typeof t.minValueCents === "number" && t.minValueCents > 0 ? t.minValueCents : null, transport: { cargoType: str(t.transport?.cargoType), notes: str(t.transport?.notes), trailerRule: t.transport?.trailerRule || "any" }, vehicles: { mode: t.vehicles?.mode === "models" ? "models" : "any", models: Array.isArray(t.vehicles?.models) ? t.vehicles.models.map(String) : [] }, vehicleCategory: isVehicleCategory(t.vehicleCategory) ? t.vehicleCategory : "" } as Terms; };
 const list = <T,>(value: unknown): T[] => Array.isArray(value) ? value as T[] : [];
 /** Proposta gravada (inclusive as antigas, sem `replace`, `aspects` ou `acceptances`): sempre com listas e mapa, para a sala não quebrar. */
 function normalizeProposal(raw: unknown, base: Terms): Proposal | null {
@@ -74,7 +82,7 @@ export function normalizeCompetition(id: string, data: Record<string, any>): Com
     members: data.members && typeof data.members === "object" ? data.members : {}, participantIds: Array.isArray(data.participantIds) ? data.participantIds : [], invitedIds: Array.isArray(data.invitedIds) ? data.invitedIds : [], companyIds: Array.isArray(data.companyIds) ? data.companyIds : [],
     companyAuth: data.companyAuth || {}, proposal: normalizeProposal(data.proposal, normalizeTerms(t)), passes: data.passes || {}, event: data.event ? { ...data.event, entryCents: num(data.event.entryCents), posterUrl: str(data.event.posterUrl) } : null,
     startedAtMs: num(data.startedAtMs), endedAtMs: num(data.endedAtMs), closedReason: str(data.closedReason), result: normalizeResult(data.result), resultByUid: data.resultByUid || {}, acceptedVersions: Array.isArray(data.acceptedVersions) ? data.acceptedVersions : [],
-    money: normalizeMoney(data.money), moneyProjection: normalizeProjection(data.moneyProjection),
+    money: normalizeMoney(data.money), moneyProjection: normalizeProjection(data.moneyProjection), open: data.open === true,
   };
 }
 export function normalizeProgress(data: Record<string, any> | undefined): Progress {
@@ -154,9 +162,11 @@ export function conditionLines(terms: Terms, simulatorLabel: string, currencyOf?
   else if (terms.mode === "trips" && terms.tripGoal > 0) lines.push(`Meta: ${terms.tripGoal} ${terms.tripGoal === 1 ? "viagem" : "viagens"}`);
   if (terms.minValueCents) lines.push(`Valor mínimo por viagem: ${currencyOf ? currencyOf(terms.minValueCents) : (terms.minValueCents / 100).toFixed(2).replace(".", ",")} (abaixo disso a viagem não conta)`);
   if (terms.valueCapCents) lines.push(`Valor máximo por viagem: ${currencyOf ? currencyOf(terms.valueCapCents) : (terms.valueCapCents / 100).toFixed(2).replace(".", ",")} (acima disso a viagem não conta)`);
-  lines.push(terms.transport.trailerRule === "required" ? "Reboque: obrigatório" : terms.transport.trailerRule === "none" ? "Reboque: não permitido" : "Reboque: qualquer");
-  lines.push(`Carga: ${orNotInformed(terms.transport.cargoType)}`);
-  lines.push(terms.vehicles.mode === "models" ? `Veículos: só ${terms.vehicles.models.join(", ")}` : "Veículos: qualquer da frota");
+  if (terms.vehicleCategory) lines.push(`Categoria do veículo: ${VEHICLE_CATEGORY_LABEL[terms.vehicleCategory]} (cada um usa um veículo da própria Garagem)`);
+  lines.push(`Transporte: ${orNotInformed(terms.transport.cargoType)}`);
+  // desafios antigos podem ter regra de reboque e modelos permitidos: continuam valendo e aparecem; os novos não pedem isso
+  if (terms.transport.trailerRule === "required") lines.push("Reboque: obrigatório"); else if (terms.transport.trailerRule === "none") lines.push("Reboque: não permitido");
+  if (terms.vehicles.mode === "models") lines.push(`Veículos: só ${terms.vehicles.models.join(", ")}`);
   if (terms.transport.notes) lines.push(`Observações: ${terms.transport.notes}`);
   return lines;
 }

@@ -61,6 +61,7 @@ const CompetitionsPage = lazy(() => import("./pages/competitions/CompetitionsPag
 const CompetitionDetailPage = lazy(() => import("./pages/competitions/CompetitionDetailPage"));
 const CompetitiveProfilePage = lazy(() => import("./pages/competitions/CompetitiveProfilePage"));
 const ChallengeCreatePage = lazy(() => import("./pages/competitions/ChallengeCreatePage"));
+const RoomsPage = lazy(() => import("./pages/competitions/RoomsPage"));
 const ChatPage = lazy(() => import("./pages/ChatPage"));
 const CompanyProfilePage = lazy(() => import("./pages/profile/CompanyProfilePage"));
 const DriverProfilePage = lazy(() => import("./pages/profile/DriverProfilePage"));
@@ -836,6 +837,7 @@ function AppRouteContent() {
           <Route path="notificacoes" element={<LazyRoute><NotificationsPage /></LazyRoute>} />
           <Route path="competicoes" element={<LazyRoute><CompetitionsPage /></LazyRoute>} />
           <Route path="competicoes/novo" element={<LazyRoute><ChallengeCreatePage /></LazyRoute>} />
+          <Route path="competicoes/salas" element={<LazyRoute><RoomsPage /></LazyRoute>} />
           <Route path="competicoes/perfil/:kind/:id" element={<LazyRoute><CompetitiveProfilePage /></LazyRoute>} />
           <Route path="competicoes/:id" element={<LazyRoute><CompetitionDetailPage /></LazyRoute>} />
           <Route path="chat" element={<LazyRoute><ChatPage /></LazyRoute>} />
@@ -875,6 +877,7 @@ function AppRouteContent() {
           <Route path="notificacoes" element={<LazyRoute><NotificationsPage /></LazyRoute>} />
           <Route path="competicoes" element={<LazyRoute><CompetitionsPage /></LazyRoute>} />
           <Route path="competicoes/novo" element={<LazyRoute><ChallengeCreatePage /></LazyRoute>} />
+          <Route path="competicoes/salas" element={<LazyRoute><RoomsPage /></LazyRoute>} />
           <Route path="competicoes/perfil/:kind/:id" element={<LazyRoute><CompetitiveProfilePage /></LazyRoute>} />
           <Route path="competicoes/:id" element={<LazyRoute><CompetitionDetailPage /></LazyRoute>} />
           <Route path="chat" element={<LazyRoute><ChatPage /></LazyRoute>} />

@@ -173,7 +173,12 @@ export function sidesOf(c: Competition, uid: string): { left: Member[]; right: M
   if (c.modality === "pairs") { const mine = me.team || "A"; return { left: members.filter(m => m.team === mine), right: members.filter(m => m.team !== mine) }; }
   return { left: [me], right: members.filter(m => m.uid !== me.uid) };
 }
-export const stageSlots = (c: Competition, uid: string): { left: Slot[]; right: Slot[] } => { const sides = sidesOf(c, uid); return { left: sides.left.map(m => slotOf(m, uid)), right: sides.right.map(m => slotOf(m, uid)) }; };
+export const stageSlots = (c: Competition, uid: string): { left: Slot[]; right: Slot[] } => {
+  const sides = sidesOf(c, uid), right = sides.right.map(m => slotOf(m, uid));
+  // sala aberta ainda sem adversário: a vaga fica visível como "procurando"
+  if (c.open && !right.length) right.push({ key: "open", name: "Adversário", empty: true, hint: "Procurando adversário" });
+  return { left: sides.left.map(m => slotOf(m, uid)), right };
+};
 export const versusText = (c: Competition, uid: string): string => { const sides = sidesOf(c, uid), names = (list: Member[]) => list.map(m => m.uid === uid ? "Você" : firstName(m.name)).join(" + "); return `${names(sides.left)} × ${names(sides.right)}`; };
 
 /** Cartão de desafio: foto da prova, quem enfrenta quem, a situação e a ação certa para o momento. */

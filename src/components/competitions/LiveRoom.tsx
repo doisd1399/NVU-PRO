@@ -31,7 +31,7 @@ export function VehicleStrip({ member, viewerId }: { member: Member; viewerId: s
   const v = member.vehicle, photo = useVehiclePhoto(v ? member.uid : "", v ? v.simulatorId : "", v ? v.vehicleId : "", v ? v.name : "", viewerId);
   if (!v) return <div className="arena-live-vehicle" data-empty="1"><span className="arena-live-photo" aria-hidden="true" /><span><strong>Veículo ainda não confirmado</strong><small>Aparece quando a presença é confirmada.</small></span></div>;
   return <div className="arena-live-vehicle"><span className="arena-live-photo">{photo ? <img src={photo} alt={`Foto de ${v.name}`} loading="lazy" decoding="async" /> : <small>Sem foto</small>}</span>
-    <span><strong>{orNotInformed(v.name)}</strong><small>{v.plate ? `Placa ${v.plate}` : "Identificação não informada"}</small></span></div>;
+    <span><strong>{orNotInformed(v.name)}</strong><small>Veículo da Garagem</small></span></div>;
 }
 
 function Trips({ member, progress, startedAtMs }: { member: Member; progress: Progress; startedAtMs: number }) {

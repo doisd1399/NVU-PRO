@@ -238,6 +238,7 @@
 .arena-pickrow[data-on="1"] { border-color: var(--ar-action); background: color-mix(in srgb, var(--ar-action) 10%, var(--ar-panel)); }
 .arena-pickrow[data-blocked="1"] { opacity: .5; }
 .arena-pickrow-t { display: grid; min-width: 0; } .arena-pickrow-t strong { font-size: 15.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .arena-pickrow-t small { font-size: 12.5px; color: var(--ar-muted); }
+.arena-pickgroup { display: grid; gap: 8px; } .arena-pickcats { padding: 0 4px 4px; }
 .arena-pickrow-box { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; border: 2px solid var(--ar-line); } .arena-pickrow[data-on="1"] .arena-pickrow-box { background: var(--ar-action); border-color: var(--ar-action); color: var(--ar-action-ink); }
 .arena-pickfoot { position: sticky; bottom: 0; padding: 10px 0 4px; background: linear-gradient(180deg, transparent, var(--ar-bg) 30%); }
 
