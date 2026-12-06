@@ -1,2 +1,2 @@
-functions:createCompetitionChallenge,functions:joinCompetitionRoom,functions:listCompetitionRooms
-# Etapa 7 (autorizada pelo usuario: "Sim, pode publicar as 3 funcoes"). Desafio em dupla (2 x 2) com busca automatica de adversarios: sala aberta pairs, adversarios entram um a um; leituras em paralelo e notificacoes simultaneas. Regras, indices e Storage nao mudaram. Dinheiro continua DESLIGADO.
+functions:createCompetitionChallenge,functions:respondCompetitionChallenge,functions:joinCompetitionRoom,functions:listCompetitionRooms
+# Etapa 8 (autorizada pelo usuario: "publique as funcoes necessarias"). 1.0.665/666: o desafio guarda photoOwnerId e simulatorId do veiculo escolhido; listCompetitionRooms devolve vehicleId, photoOwnerId e simulatorId. Regras, indices e Storage nao mudaram. Dinheiro continua DESLIGADO.
