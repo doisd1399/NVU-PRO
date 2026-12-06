@@ -283,10 +283,17 @@ try {
   const MONEY_BASE = { enabled: false, pilotUids: [], desafio: { tiers: [{ id: "eco", label: "Econômico", stakeCents: 1000 }, { id: "mid", label: "Mediano", stakeCents: 1500 }, { id: "pro", label: "Lucrativo", stakeCents: 2000 }], feeBps: 1500, durationsMin: [40, 60, 90] }, evento: { entryCents: [1000, 1500, 2000], feeBps: 2500, minParticipants: 5, capacity: 20, brackets: [{ from: 5, to: 9, shares: [65, 35] }, { from: 10, to: 14, shares: [50, 30, 20] }, { from: 15, to: 20, shares: [35, 25, 18, 12, 10] }] }, saque: { minCents: 2000 }, limites: { dailyCents: 10000, pairPerDay: 3, pairGapMin: 10 } };
   const wide = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   /** Escolhe o início pelo seletor em folha (atalho de dia + hora e minuto) e devolve o instante esperado (ms). */
+// Toca uma opção da roda de hora/minuto como a pessoa faz: primeiro a opção aparece inteira (no centro), depois o toque.
+// (Um clique direto numa opção cortada na borda da roda se perdia, conforme a hora do dia em que o teste roda.)
+const tapWheel = async (page, sheet, name, value) => {
+  const box = sheet.getByRole("listbox", { name }), option = box.getByRole("option", { name: value, exact: true });
+  await option.evaluate(el => el.scrollIntoView({ block: "center" })); await page.waitForTimeout(250); await option.click(); await page.waitForTimeout(60);
+  assert.equal(await box.locator('[aria-selected="true"]').innerText(), value, `roda ${name}: ${value}`);
+};
 const setStart = async (page, form, { shortcut = "Amanhã", hour = "19", minute = "30" } = {}) => {
   await form.getByTestId("dt-start").click(); const sheet = page.getByTestId("dt-sheet"); await sheet.waitFor(); await page.waitForTimeout(350);
   await sheet.getByRole("button", { name: shortcut, exact: true }).click();
-  await sheet.getByRole("listbox", { name: "Hora" }).getByRole("option", { name: hour, exact: true }).click(); await sheet.getByRole("listbox", { name: "Minuto" }).getByRole("option", { name: minute, exact: true }).click();
+  await tapWheel(page, sheet, "Hora", hour); await tapWheel(page, sheet, "Minuto", minute);
   const day = await sheet.getByTestId("dt-readout").innerText(); await sheet.getByTestId("dt-confirm").click(); await sheet.waitFor({ state: "detached" });
   const offset = shortcut === "Amanhã" ? 1 : shortcut === "Em 7 dias" ? 7 : 0; void day;
   const date = await page.evaluate(days => new Date(Date.now() - 3 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10), offset);
