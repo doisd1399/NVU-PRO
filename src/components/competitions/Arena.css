@@ -4,7 +4,7 @@
 
 .arena {
   --ar-bg: #f5f4f0; --ar-panel: #fffefa; --ar-text: #171717; --ar-muted: rgba(23, 23, 23, .62); --ar-line: rgba(23, 23, 23, .12); --ar-soft: #ebe9e3;
-  --ar-state: #8a421a; --ar-state-bg: rgba(138, 66, 26, .1); --ar-action: #171717; --ar-action-ink: #fffefa; --ar-good: #1f6b4a; --ar-bad: #a3262f; --ar-shadow: 0 1px 0 rgba(23, 23, 23, .04);
+  --ar-state: #8a421a; --ar-state-bg: rgba(138, 66, 26, .1); --ar-accent: #0f7680; --ar-action: #171717; --ar-action-ink: #fffefa; --ar-good: #1f6b4a; --ar-bad: #a3262f; --ar-shadow: 0 1px 0 rgba(23, 23, 23, .04);
   position: relative; display: flex; flex-direction: column; min-height: calc(100dvh - 56px); color: var(--ar-text); background: var(--ar-bg);
   font-family: "Urbanist", "NVU Management", Roboto, system-ui, sans-serif; font-weight: 500; font-size: 15px; line-height: 1.4; letter-spacing: 0;
   /* as classes herdadas (cmp-*, b2p-*) dentro da arena leem as mesmas cores */
@@ -13,7 +13,7 @@
 /* Escuro = a paleta padrão da NVU (index.css `:root.dark`): a Arena lê os MESMOS tokens do app, sem cópia de cores. */
 .dark .arena {
   --ar-bg: var(--nvu-page); --ar-panel: var(--nvu-surface); --ar-text: var(--nvu-text); --ar-muted: var(--nvu-muted); --ar-line: var(--nvu-line); --ar-soft: var(--nvu-strip);
-  --ar-state: var(--nvu-warning); --ar-state-bg: var(--nvu-warning-soft); --ar-action: #ecebe6; --ar-action-ink: #151515; --ar-good: #7fd6a8; --ar-bad: var(--nvu-danger); --ar-shadow: none;
+  --ar-state: var(--nvu-warning); --ar-state-bg: var(--nvu-warning-soft); --ar-accent: #62dcd0; --ar-action: #ecebe6; --ar-action-ink: #151515; --ar-good: #7fd6a8; --ar-bad: var(--nvu-danger); --ar-shadow: none;
 }
 .arena *, .arena *::before, .arena *::after { box-sizing: border-box; }
 .arena button { font: inherit; color: inherit; cursor: pointer; }
@@ -756,6 +756,54 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 .arena-row-pair > div > span { color: var(--ar-muted); font-size: 13px; } .arena-row-pair > div > b { font-weight: 700; overflow-wrap: anywhere; }
 /* Regulamento curto (lista) */
 .arena-rules { margin: 0; padding: 0 0 0 18px; display: grid; gap: 6px; font-size: 13px; line-height: 1.5; color: var(--ar-muted); }
+/* Detalhe do desafio (1.0.669): "‹ Desafio · Simulador" é o voltar, acima do título; seções com rótulo em turquesa e fio fino */
+.arena-dhead { gap: 4px; }
+.arena-dhead strong { font-size: 24px; line-height: 1.15; font-weight: 800; letter-spacing: -.015em; }
+/* `.arena .arena-dback`: vence o `.arena button { font: inherit; color: inherit }` */
+.arena .arena-dback { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 36px; margin: 0 0 -4px -5px; padding: 0 6px 0 2px; border: 0; border-radius: 10px; background: none;
+  font-size: 11.5px; line-height: 1; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--ar-accent); white-space: nowrap; max-width: 100%; overflow: hidden; }
+.arena-dback svg { flex: none; }
+.arena-dback i { font-style: normal; color: var(--ar-muted); opacity: .8; }
+.arena-dback-sub { color: var(--ar-muted); overflow: hidden; text-overflow: ellipsis; }
+.arena-dback:focus-visible, .arena-regrow:focus-visible { outline: 2px solid var(--ar-accent); outline-offset: 2px; }
+.arena-statusline .arena-state::before { content: ""; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.arena-label { display: flex; align-items: center; gap: 10px; font-size: 12px; line-height: 1.2; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--ar-accent); }
+.arena-label::after { content: ""; flex: 1; height: 1px; background: var(--ar-line); }
+.arena-prova { border: 1px solid var(--ar-line); border-radius: 16px; background: var(--ar-panel); overflow: hidden; }
+.arena-prova-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.arena-prova-grid > div { display: grid; gap: 5px; align-content: start; min-width: 0; padding: 14px 16px; border-bottom: 1px solid var(--ar-line); }
+.arena-prova-grid > div:nth-child(even) { border-left: 1px solid var(--ar-line); }
+.arena-prova-grid > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.arena-prova span, .arena-prova-time span { font-size: 11px; line-height: 1.2; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ar-muted); }
+.arena-prova-grid b { display: flex; align-items: center; gap: 7px; font-size: 17px; line-height: 1.25; font-weight: 800; overflow-wrap: anywhere; }
+.arena-prova-grid b svg { flex: none; color: var(--ar-accent); }
+.arena-prova-time { display: grid; grid-template-columns: auto minmax(24px, 1fr) auto; align-items: center; gap: 14px; padding: 14px 16px 16px; }
+.arena-prova-time > div { display: grid; gap: 3px; min-width: 0; }
+.arena-prova-time > div[data-end] { text-align: right; }
+.arena-prova-time b { font-size: 21px; line-height: 1.1; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.arena-prova-time small { font-size: 13px; color: var(--ar-muted); font-weight: 600; white-space: nowrap; }
+.arena-prova-track { position: relative; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--ar-accent), var(--ar-line)); }
+.arena-prova-track::before, .arena-prova-track::after { content: ""; position: absolute; top: 50%; width: 9px; height: 9px; border-radius: 50%; transform: translateY(-50%); }
+.arena-prova-track::before { left: -2px; background: var(--ar-accent); }
+.arena-prova-track::after { right: -2px; background: var(--ar-panel); border: 2px solid var(--ar-muted); }
+.arena-win { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 12px; align-items: start; padding: 14px; border-radius: 14px;
+  background: color-mix(in srgb, var(--ar-accent) 7%, transparent); border: 1px solid color-mix(in srgb, var(--ar-accent) 20%, transparent); }
+.arena-win-ic, .arena-vrules-ic, .arena-regrow-ic { display: grid; place-items: center; color: var(--ar-accent); }
+.arena-win-ic { width: 38px; height: 38px; border-radius: 11px; background: color-mix(in srgb, var(--ar-accent) 14%, transparent); }
+.arena-win b { display: block; font-size: 15px; font-weight: 800; }
+.arena-win p, .arena-vrules p { margin-top: 3px; font-size: 14px; line-height: 1.45; color: var(--ar-muted); }
+.arena-vrules { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.arena-vrules li { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 12px; align-items: start; }
+.arena-vrules-ic { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--ar-line); }
+.arena-vrules b { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.arena-regrow { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; margin-top: 4px; padding: 14px 0; text-align: left;
+  border: 0; border-top: 1px solid var(--ar-line); border-bottom: 1px solid var(--ar-line); border-radius: 0; background: none; }
+.arena-regrow-ic { width: 40px; height: 40px; border-radius: 12px; background: var(--ar-soft); }
+.arena-regrow-t { display: grid; gap: 2px; min-width: 0; }
+.arena-regrow-t b { font-size: 15px; font-weight: 800; }
+.arena-regrow-t small { font-size: 13px; line-height: 1.35; color: var(--ar-muted); }
+.arena-regrow-go { color: var(--ar-muted); }
+@media (max-width: 340px) { .arena-dhead strong { font-size: 21px; } .arena-prova-grid b { font-size: 15.5px; } .arena-prova-time b { font-size: 18px; } }
 @keyframes arena-vcov-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 .arena-room-cover { margin: -2px 0 2px; }
 @media (max-width: 340px) { .arena-vcov-label b { font-size: 13px; } .arena-vcov-label small { font-size: 9.5px; } }

@@ -1,4 +1,16 @@
-# Arena NVU — competições (Android 1.0.668 · Web 2.3.319 · Windows 0.2.38)
+# Arena NVU — competições (Android 1.0.669 · Web 2.3.320 · Windows 0.2.38)
+
+## Página do desafio no layout aprovado (1.0.669)
+Implementa o mockup aprovado ("Detalhes do desafio"). Só o app mudou: **nenhuma função, regra ou índice a publicar**.
+- **Voltar na linha de cima do título.** Saiu a barra "← Desafio": o voltar é a linha "‹ DESAFIO · SIMULADOR GTO" (turquesa, maiúsculas, `aria-label="Voltar"`, área de toque de 36 px) logo abaixo da foto e acima do nome. O título voltou a 24 px.
+- **Estado com ponto** ("● Procurando adversário") e "Começa em" ao lado, como antes.
+- **Só o cancelar, sem "Sua vez".** Na sala aberta (ou quando só resta cancelar), o botão fica logo abaixo do confronto, sem título; com algo a decidir (convite, presença, proposta), o título "Sua vez" continua.
+- **A PROVA:** painel com células (Critério de vitória, Categoria com ícone, Meta/Corrida até, valor mínimo/máximo, Transporte) e a faixa de horário Início → Encerramento (hora grande, dia embaixo, trilho com ponto cheio e ponto vazio). Eventos mantêm as linhas próprias (vagas, formato, prêmio) abaixo do painel.
+- **Como vencer:** bloco com troféu e a regra do modo em uma frase ("Vence quem concluir o maior número de viagens válidas durante o período da competição." em Mais viagens).
+- **REGRAS DE VALIDAÇÃO:** Confirmação NVU (o Modo PRO aparece só aqui, dentro do texto, sem destaque), Valor por viagem (só se houver limite) e Critério de empate.
+- **Regulamento completo:** linha com ícone e seta que abre a folha com todas as condições (`Conditions`), a regra do modo, a regra completa do Modo PRO e o aviso de que alterar horário, participantes ou condições exige novo aceite de todos (que saiu do fim da página). Substitui "Como funciona"/"Ver regulamento".
+- **Cores:** novo token `--ar-accent` (escuro `#62dcd0`, claro `#0f7680` para manter o contraste no fundo claro).
+- **Testes.** `test-competitions-ui.mjs` (47): voltar como linha acima do título (sem `.arena-top`, maiúsculas, ≤ 12 px, leva à Arena), título 20–24 px, painel A prova, Início/Encerramento na mesma linha, Como vencer, regras de validação, Modo PRO uma vez só, folha do regulamento, cancelar acima de A prova, tema claro com turquesa escuro e sem rolagem lateral em 360/390 px. `test-arena-money-ui.mjs` (8) e `test-arena-cinematic-ui.mjs` (13) sem mudança.
 
 ## Sala do desafio e "Abrir sala" mais enxutas (1.0.668)
 Pedidos do teste da 1.0.667 no aparelho. Só o app mudou: **nenhuma função, regra ou índice a publicar**.

@@ -2,12 +2,12 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useArenaBack } from "../../lib/arenaNav";
 import { toast } from "sonner";
-import { RefreshCw } from "lucide-react";
+import { BadgeCheck, ChevronLeft, ChevronRight, Coins, FileText, RefreshCw, Scale, Trophy, Truck } from "lucide-react";
 import { useOperationalStore, useSessionStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
 import { competitionService } from "../../services/competitionService";
 import {
-  MODALITY_LABEL, OUTCOME_LABEL, PRO_MODE_RULE, SCORING_LABEL, STATUS_LABEL, VEHICLE_CATEGORY_LABEL, centsToMoneyInput, conditionLines, minValueFromInput, hasGoal, type ScoringMode, competitionErrorMessage, formatMoneyCents, inviteDeadlineMs, normalizeProgress, standingOf, viewerOf,
+  MODALITY_LABEL, OUTCOME_LABEL, PRO_MODE_RULE, SCORING_LABEL, STATUS_LABEL, VEHICLE_CATEGORY_LABEL, centsToMoneyInput, minValueFromInput, hasGoal, type ScoringMode, competitionErrorMessage, formatMoneyCents, inviteDeadlineMs, normalizeProgress, standingOf, viewerOf,
   type Competition, type Member, type Progress, type VehicleCategory,
 } from "../../lib/competitions";
 import { fmtDateTime } from "../../components/partnerships/shared";
@@ -16,7 +16,7 @@ import { ValueMinField } from "../../components/competitions/ValueMinField";
 import { parseMoneyToCents } from "../../lib/partnerships";
 import { Conditions, OfflineBanner, useSimulatorLabel, isOnlineNow, useOnline } from "../../components/competitions/CompetitionParts";
 import { Sheet } from "../../components/AssistantPanels";
-import { ArenaButton, ArenaShell, Ava, Cover, Empty, Note, Percurso, PosterHero, Row, RowPair, Rows, Section, State, Tile, Tiles, Versus, clockOf, sceneFor, sidesOf, stageSlots, useNow, whenText } from "../../components/competitions/ArenaParts";
+import { ArenaButton, ArenaShell, Ava, Cover, Empty, Note, Percurso, PosterHero, Row, Rows, Section, State, Tile, Tiles, Versus, clockOf, sceneFor, sidesOf, stageSlots, useNow, whenText } from "../../components/competitions/ArenaParts";
 import { LiveBoard, LiveClock } from "../../components/competitions/LiveRoom";
 import { brtToMs, msToBrtInput } from "../../components/competitions/CompetitionSheets";
 import { DateTimeField } from "../../components/competitions/DateTimeField";
@@ -41,6 +41,15 @@ const stateText = (c: Competition, joined: boolean): string => {
   if (c.money && c.status === "confirmed") return joined ? "Evento confirmado · você está dentro" : full ? "Vagas completas" : "Evento confirmado · inscrições abertas";
   return STATUS_LABEL[c.status].text;
 };
+
+/** "Como vencer": a regra do modo, em uma frase. */
+const WIN_TEXT: Record<ScoringMode, string> = {
+  trips: "Vence quem concluir o maior número de viagens válidas durante o período da competição.",
+  race: SCORING_LABEL.race.rule,
+  revenue: SCORING_LABEL.revenue.rule,
+};
+/** "09 de dez, 16:15" → { day: "09 de dez", hour: "16:15" } (o dia e a hora em linhas separadas na faixa de horário). */
+const dayHour = (ms: number) => { const text = fmtDateTime(ms), cut = text.lastIndexOf(", "); return cut > 0 ? { day: text.slice(0, cut), hour: text.slice(cut + 2) } : { day: "", hour: text }; };
 
 /** Confirmação da vaga em evento: quem está entrando, o que isso custa e a leitura do regulamento. */
 function ConfirmJoinSheet({ comp, name, photoURL, uid, onClose, onConfirm, busy }: { comp: Competition; name: string; photoURL: string; uid: string; onClose: () => void; onConfirm: () => void; busy: boolean }) {
@@ -87,8 +96,9 @@ export default function CompetitionDetailPage() {
     try { await work(); toast.success(success); } catch (e) { toast.error(competitionErrorMessage(e)); } finally { setBusy(false); }
   };
   const managed = role === "admin" && activeCompanyId ? [activeCompanyId] : [];
-  // Desafio: a foto do veículo vai de ponta a ponta por trás do cabeçalho; o botão de voltar fica logo ABAIXO dela, nunca sobre a imagem.
-  const shell = (children: React.ReactNode, backLabel = "Competição", hero?: React.ReactNode) => <ArenaShell onBack={back} backLabel={backLabel} hero={hero}>{children}</ArenaShell>;
+  // Desafio: a foto do veículo vai de ponta a ponta por trás do cabeçalho; o voltar é a linha "‹ Desafio · Simulador" logo acima do título
+  // (sem barra separada nem botão sobre a imagem). Evento e telas sem foto: a barra de voltar de sempre.
+  const shell = (children: React.ReactNode, backLabel = "Competição", hero?: React.ReactNode) => <ArenaShell onBack={hero ? undefined : back} backLabel={backLabel} hero={hero}>{children}</ArenaShell>;
   if (comp === undefined) return shell(<Empty title="Carregando…" />);
   if (!comp) return shell(<Empty title="Não encontrada">{error ? "Esta competição não está disponível para você." : "Competição não encontrada."}</Empty>);
 
@@ -130,13 +140,18 @@ export default function CompetitionDetailPage() {
   const sideClock = clock.tone === "live" || clock.text === pillText ? "" : clock.text;
   const startWaiting = preStart && comp.terms.startsAtMs <= now;
   const transportText = comp.terms.transport.cargoType.trim();
-  const extraRules = conditionLines(comp.terms, "").filter(line => /^(Reboque|Veículos|Observações):/.test(line));
+  const startAt = dayHour(comp.terms.startsAtMs), endAt = dayHour(comp.terms.endsAtMs);
+  const minValue = comp.terms.minValueCents, capValue = comp.terms.valueCapCents;
+  // só a ação de cancelar (sala aberta / quem criou): o botão fica logo abaixo do confronto, sem o título "Sua vez"
+  const onlyCancel = !isEvent && !needsAction && !(view.canPropose && !view.canRespond && !comp.open);
   const hideTerms = !isEvent && view.canRespond; // o convidado já lê as condições no cartão do convite
   return shell(<>
     {!online ? <OfflineBanner /> : null}
     {isEvent && event?.posterUrl ? <PosterHero src={event.posterUrl} title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} />
       : isEvent ? <Cover src={sceneFor(comp)} ratio="16-10" title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} below />
-      : <div className="arena-cover-cap" data-testid="room-cover-cap"><strong>{roomTitle}</strong><small>{coverSub}</small></div>}
+      : <div className="arena-cover-cap arena-dhead" data-testid="room-cover-cap">
+        <button type="button" className="arena-dback" aria-label="Voltar" onClick={back}><ChevronLeft size={17} strokeWidth={2.4} aria-hidden="true" /><span>Desafio</span><i aria-hidden="true">·</i><span className="arena-dback-sub">{coverSub}</span></button>
+        <strong>{roomTitle}</strong></div>}
     <div className="arena-sec" style={{ gap: 8 }}>
       <div className="arena-statusline"><State tone={comp.status === "completed" ? "good" : undefined}>{pillText}</State>{sideClock ? <span className="arena-statusline-t" data-testid="status-clock">{sideClock}</span> : null}</div>
       {comp.closedReason ? <Note tone="warn">{comp.status === "expired" ? "Os aceites não foram concluídos a tempo." : comp.closedReason === "presence_missing" ? "Nem todos confirmaram presença a tempo." : comp.status === "declined" ? "Um participante recusou." : "Esta competição foi cancelada."} {comp.money ? "O valor pago voltou para a carteira de cada participante." : "O passe do criador foi liberado."}</Note> : null}
@@ -150,8 +165,8 @@ export default function CompetitionDetailPage() {
 
     {potMoney ? <Section title="Pote e premiação"><PotPanel money={potMoney} count={comp.participantIds.length} me={result ? myPosition : undefined} /></Section> : null}
 
-    {needsAction || view.canPropose || view.canCancel || (isEvent && (joined && preStart || organization && (preStart || comp.status === "draft"))) ? <Section title="Sua vez">
-      {view.canRespond ? <div className="arena-card" data-testid="invite-conditions"><b>Condições do convite</b>{creator && creator.uid !== uid ? <span className="arena-invite-from" data-testid="invite-from"><Ava name={creator.name} photoURL={creator.photoURL} uid={creator.uid} size="sm" /><span><b>{creator.name}</b> chamou você para este desafio{creator.companyName ? ` · ${creator.companyName}` : ""}.</span></span> : null}{stakeMoney ? <ChallengeMoneySummary money={stakeMoney} participants={Math.max(2, Object.keys(comp.members).length)} /> : null}<Conditions c={comp} />{creatorProfile ? <OpponentVehicles kind={creatorProfile.kind} id={creatorProfile.id} name={creatorProfile.name} viewerId={uid} forInvite={false} /> : null}<Note>{PRO_MODE_RULE.brief}</Note><Note tone="warn">Responda até {fmtDateTime(inviteDeadlineMs(comp))}. Sem resposta, o convite expira e {stakeMoney ? "o valor pago por quem convidou volta" : "o passe de quem convidou volta"}.</Note>{stakeMoney && !moneyConfig.available ? <Note tone="warn">O dinheiro nas disputas ainda não está liberado para você. Você pode recusar, ou aguardar a liberação.</Note> : null}</div> : null}
+    {needsAction || view.canPropose || view.canCancel || (isEvent && (joined && preStart || organization && (preStart || comp.status === "draft"))) ? <SuaVez plain={onlyCancel}>
+      {view.canRespond ? <div className="arena-card" data-testid="invite-conditions"><b>Condições do convite</b>{creator && creator.uid !== uid ? <span className="arena-invite-from" data-testid="invite-from"><Ava name={creator.name} photoURL={creator.photoURL} uid={creator.uid} size="sm" /><span><b>{creator.name}</b> chamou você para este desafio{creator.companyName ? ` · ${creator.companyName}` : ""}.</span></span> : null}{stakeMoney ? <ChallengeMoneySummary money={stakeMoney} participants={Math.max(2, Object.keys(comp.members).length)} /> : null}<Conditions c={comp} />{creatorProfile ? <OpponentVehicles kind={creatorProfile.kind} id={creatorProfile.id} name={creatorProfile.name} viewerId={uid} forInvite={false} /> : null}<Note tone="warn">Responda até {fmtDateTime(inviteDeadlineMs(comp))}. Sem resposta, o convite expira e {stakeMoney ? "o valor pago por quem convidou volta" : "o passe de quem convidou volta"}.</Note>{stakeMoney && !moneyConfig.available ? <Note tone="warn">O dinheiro nas disputas ainda não está liberado para você. Você pode recusar, ou aguardar a liberação.</Note> : null}</div> : null}
       {view.canRespond && byGarage ? <div className="arena-field"><span>Seu veículo ({VEHICLE_CATEGORY_LABEL[category as VehicleCategory]})</span>
         <VehiclePicker title="Seu veículo" subtitle={`Este desafio é de ${VEHICLE_CATEGORY_LABEL[category as VehicleCategory]}. Escolha um veículo dessa categoria da sua Garagem: pode ser outro modelo.`} vehicles={myVehicles} value={vehicleId ? [vehicleId] : []} onChange={ids => setVehicleId(ids[0] || "")} viewerId={uid} simulatorId={comp.terms.simulatorId} placeholder="Escolher da Garagem" loading={garage.status === "loading"} testId="garage-picker" />
         {garage.status === "ready" && !myVehicles.length ? <Note tone="warn">Você não tem {VEHICLE_CATEGORY_LABEL[category as VehicleCategory]} na Garagem. Adicione em Arena › Garagem para aceitar.</Note> : null}</div> : null}
@@ -177,7 +192,7 @@ export default function CompetitionDetailPage() {
         {(view.canCancel || (isEvent && organization && (preStart || comp.status === "draft"))) ? <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => isEvent ? competitionService.cancelEvent(comp.id) : competitionService.cancel(comp.id), money ? "Cancelado. Os valores pagos voltaram para as carteiras." : "Cancelado. O passe foi liberado.")}>Cancelar {isEvent ? "evento" : "desafio"}</ArenaButton> : null}
         {isEvent && organization && comp.status === "draft" ? <ArenaButton variant="solid" icon="none" disabled={busy} onClick={() => void act(() => competitionService.publishEvent(comp.id), "Evento publicado.")}>Publicar evento</ArenaButton> : null}
       </div>
-    </Section> : null}
+    </SuaVez> : null}
 
     {startWaiting ? <Note>A prova começa assim que o servidor confirmar o início (até 5 minutos).</Note> : null}
     {showProgress ? <Section title={result ? "Resultado" : "Ao vivo"} aside={comp.status === "live" && me ? <button type="button" className="arena-link" style={{ fontSize: 13 }} disabled={busy} onClick={() => void act(() => competitionService.syncProgress(comp.id), "Contagem atualizada.")}><RefreshCw size={14} aria-hidden="true" />Atualizar</button> : undefined}>
@@ -193,39 +208,48 @@ export default function CompetitionDetailPage() {
       {comp.status === "live" && Object.values(progress.members).some(r => r.awaiting > 0) ? <Note>Há registros aguardando conferência: o resultado só é publicado depois que forem conferidos (até 6 horas depois do fim).</Note> : null}
     </Section> : null}
 
-    {hideTerms ? null : <Section title="A prova">
-      <Rows>
-        {isEvent ? <Row label="Modalidade">Evento oficial</Row> : null}
-        {isEvent && event ? <Row label="Vagas">{comp.participantIds.length} de {event.capacity}</Row> : null}
-        <Row label="Como vence">{SCORING_LABEL[mode].name}</Row>
-        {!withGoal ? null : <Row label={mode === "race" ? "Corrida até" : "Meta"}>{goal} {goal === 1 ? "viagem válida" : "viagens válidas"}</Row>}
-        {comp.terms.minValueCents ? <Row label="Valor mínimo por viagem">{gameMoney(comp.terms.minValueCents)}</Row> : null}
-        {comp.terms.valueCapCents ? <Row label="Valor máximo por viagem">{gameMoney(comp.terms.valueCapCents)}</Row> : null}
-        <RowPair a={{ label: "Início", value: fmtDateTime(comp.terms.startsAtMs) }} b={{ label: "Fim", value: fmtDateTime(comp.terms.endsAtMs) }} />
-        {category ? <Row label="Categoria">{VEHICLE_CATEGORY_LABEL[category]}</Row> : null}
-        {isEvent ? <Row label="Veículo">{me?.vehicle ? me.vehicle.name : me?.preferredVehicle ? me.preferredVehicle.name : "Escolhido na presença"}</Row> : null}
-        {!isEvent && transportText ? <Row label="Transporte">{transportText}</Row> : null}
-        {isEvent && event ? <>
+    {hideTerms ? null : <section className="arena-sec" data-testid="prova">
+      <h2 className="arena-label">A prova</h2>
+      <div className="arena-prova">
+        <div className="arena-prova-grid">
+          <div><span>Critério de vitória</span><b>{SCORING_LABEL[mode].name}</b></div>
+          {category ? <div><span>Categoria</span><b><Truck size={17} aria-hidden="true" />{VEHICLE_CATEGORY_LABEL[category]}</b></div> : null}
+          {withGoal ? <div><span>{mode === "race" ? "Corrida até" : "Meta"}</span><b>{goal} {goal === 1 ? "viagem válida" : "viagens válidas"}</b></div> : null}
+          {minValue ? <div><span>Valor mínimo por viagem</span><b>{gameMoney(minValue)}</b></div> : null}
+          {capValue ? <div><span>Valor máximo por viagem</span><b>{gameMoney(capValue)}</b></div> : null}
+          {!isEvent && transportText ? <div><span>Transporte</span><b>{transportText}</b></div> : null}
+        </div>
+        <div className="arena-prova-time" data-testid="prova-time">
+          <div><span>Início</span><b>{startAt.hour}</b><small>{startAt.day}</small></div>
+          <i className="arena-prova-track" aria-hidden="true" />
+          <div data-end="1"><span>Encerramento</span><b>{endAt.hour}</b><small>{endAt.day}</small></div>
+        </div>
+      </div>
+      {isEvent ? <Rows>
+        <Row label="Modalidade">Evento oficial</Row>
+        {event ? <Row label="Vagas">{comp.participantIds.length} de {event.capacity}</Row> : null}
+        <Row label="Veículo">{me?.vehicle ? me.vehicle.name : me?.preferredVehicle ? me.preferredVehicle.name : "Escolhido na presença"}</Row>
+        {event ? <>
           <Row label="Formato">{event.mode === "sponsored" ? "Gratuito patrocinado" : event.mode === "pot" ? "Com pote (inscrição paga)" : "Com taxa pelo serviço"}</Row>
           {event.mode === "pot" && potMoney ? <><Row label="Inscrição">{reais(potMoney.entryCents)}</Row><Row label="Mínimo para acontecer">{potMoney.minParticipants} inscritos</Row></> : null}
           {event.mode === "fee" ? <Row label="Taxa (passe)">{event.feeCents != null ? formatMoneyCents(event.feeCents) : "Não informado"}</Row> : null}
           {event.mode === "sponsored" && event.prize ? <><Row label="Prêmio total">{formatMoneyCents(event.prize.totalCents)}</Row><Row label="Patrocinador">{event.prize.sponsorName || "Não informado"}</Row><Row label="Divisão">{event.prize.shares.map((share, index) => `${index + 1}º ${share}%`).join(" · ")}</Row></> : null}
           {event.description ? <Row label="Sobre" wide>{event.description}</Row> : null}</> : null}
-      </Rows>
+      </Rows> : null}
       {isEvent && event?.mode === "fee" ? <Note>Evento com taxa pelo serviço de organização: não há premiação em dinheiro, e as taxas dos participantes não formam prêmio.</Note> : null}
-    </Section>}
+      <WinBlock mode={mode} />
+    </section>}
+    {hideTerms ? <WinBlock mode={mode} /> : null}
 
-    <Section title="Como funciona">
-      <Note>{SCORING_LABEL[mode].rule}{hideTerms ? "" : " Só contam viagens do Modo PRO."} Empate fica registrado como empate.</Note>
-      <button type="button" className="arena-more" aria-expanded={rules} onClick={() => setRules(v => !v)}>Ver regulamento ›</button>
-      {rules ? <ul className="arena-rules" data-testid="rules-list">
-        <li>Contam só viagens confirmadas pela NVU entre o início e o fim, com o veículo registrado.</li>
-        <li>O Modo Print não pode ser usado: viagens registradas por ele não somam.</li>
-        {comp.terms.minValueCents ? <li>Viagem abaixo de {gameMoney(comp.terms.minValueCents)} não conta.</li> : null}
-        {comp.terms.valueCapCents ? <li>Viagem acima de {gameMoney(comp.terms.valueCapCents)} não conta.</li> : null}
-        {extraRules.map(line => <li key={line}>{line}</li>)}
-      </ul> : null}
-    </Section>
+    <section className="arena-sec" data-testid="validation-rules">
+      <h2 className="arena-label">Regras de validação</h2>
+      <ul className="arena-vrules">
+        <li><span className="arena-vrules-ic"><BadgeCheck size={18} aria-hidden="true" /></span><div><b>Confirmação NVU</b><p>Valem as viagens registradas pelo Modo PRO e confirmadas pela NVU dentro do período, com o veículo registrado.</p></div></li>
+        {minValue || capValue ? <li><span className="arena-vrules-ic"><Coins size={18} aria-hidden="true" /></span><div><b>Valor por viagem</b><p>{minValue ? `Viagem abaixo de ${gameMoney(minValue)} não conta.` : ""}{minValue && capValue ? " " : ""}{capValue ? `Viagem acima de ${gameMoney(capValue)} não conta.` : ""}</p></div></li> : null}
+        <li><span className="arena-vrules-ic"><Scale size={18} aria-hidden="true" /></span><div><b>Critério de empate</b><p>Empates são registrados como empate.</p></div></li>
+      </ul>
+      <button type="button" className="arena-regrow" onClick={() => setRules(true)}><span className="arena-regrow-ic"><FileText size={19} aria-hidden="true" /></span><span className="arena-regrow-t"><b>Regulamento completo</b><small>Consulte todas as condições da competição.</small></span><ChevronRight size={20} aria-hidden="true" className="arena-regrow-go" /></button>
+    </section>
 
     {!(scoring && showProgress) && (isEvent || members.length > 1 || !me) ? <Section title="Participantes" aside={<span>{comp.participantIds.length}</span>}>
       <div className="arena-people">{members.map(m => {
@@ -254,14 +278,30 @@ export default function CompetitionDetailPage() {
       <ArenaButton variant="solid" icon="none" onClick={() => navigate(`/${role}/competicoes/novo`, { state: { rematch } })}>Pedir revanche</ArenaButton></Section> : null}
 
     {comp.acceptedVersions.length ? <Section title="Versões aceitas"><Rows>{comp.acceptedVersions.map(v => <Row key={v.version} label={`Versão ${v.version}`}>{v.acceptedBy.length} {v.acceptedBy.length === 1 ? "pessoa" : "pessoas"} · {fmtDateTime(v.atMs)}</Row>)}</Rows></Section> : null}
-    {!isEvent && !comp.open && preStart ? <Note>Alterar horário, participantes ou condições exige novo aceite de todos.</Note> : null}
 
     {sheet === "join" ? <ConfirmJoinSheet comp={comp} name={String(currentUser?.name || "Você")} photoURL={String((currentUser as { profilePhotoURL?: string } | null)?.profilePhotoURL || "")} uid={uid} busy={busy} onClose={() => setSheet("")} onConfirm={() => potMoney ? (setSheet(""), setPayFor("join")) : void act(async () => { await competitionService.join(comp.id); setSheet(""); }, "Inscrição feita.")} /> : null}
     {payFor === "accept" && stakeMoney ? <MoneyPayScreen uid={uid} config={moneyConfig} request={{ purpose: "stake", tierId: stakeMoney.tierId, amountCents: stakeMoney.stakeCents, label: comp.title, detail: "Fica retido até o resultado. Empate, cancelamento ou desafio que não acontece: volta para a sua carteira." }} onClose={() => setPayFor("")} onPaid={paymentId => { setPayFor(""); void act(() => (byGarage ? competitionService.respond(comp.id, "accept", paymentId, vehicleId) : competitionService.respond(comp.id, "accept", paymentId)), "Convite aceito. O valor ficou retido até o resultado."); }} /> : null}
     {payFor === "join" && potMoney ? <MoneyPayScreen uid={uid} config={moneyConfig} request={{ purpose: "event_entry", entryCents: potMoney.entryCents, amountCents: potMoney.entryCents, label: `Inscrição · ${comp.title}`, detail: "Fica retida até o resultado. Se o evento não chegar ao mínimo de inscritos, volta para a sua carteira." }} onClose={() => setPayFor("")} onPaid={paymentId => { setPayFor(""); void act(() => competitionService.join(comp.id, paymentId), "Inscrição feita. O valor ficou retido até o resultado."); }} /> : null}
+    {rules ? <Sheet title="Regulamento completo" subtitle="Todas as condições da competição." onClose={() => setRules(false)}>
+      <div className="arena arena-embed"><div className="arena-main" style={{ gap: 14 }} data-testid="rules-sheet">
+        <Conditions c={comp} />
+        <Note>{WIN_TEXT[mode]} Empates são registrados como empate.</Note>
+        <Note>{PRO_MODE_RULE.long} Só contam viagens confirmadas pela NVU entre o início e o fim, com o veículo registrado.</Note>
+        <Note>Alterar horário, participantes ou condições exige novo aceite de todos.</Note>
+      </div></div>
+    </Sheet> : null}
     {sheet === "propose" ? <ProposeSheet comp={comp} onClose={() => setSheet("")} /> : null}
     {sheet === "contest" ? <ContestSheet comp={comp} onClose={() => setSheet("")} /> : null}
   </>, isEvent ? "Evento" : "Desafio", isEvent ? undefined : <VehicleHero slides={challengeSlides(comp)} title={roomTitle} testId="room-cover" />);
+}
+
+/** "Sua vez": com o título quando há o que decidir; só o cancelar fica logo abaixo do confronto, sem título. */
+function SuaVez({ plain, children }: { plain: boolean; children: React.ReactNode }) {
+  return plain ? <div className="arena-sec" data-testid="actions">{children}</div> : <Section title="Sua vez">{children}</Section>;
+}
+/** "Como vencer": troféu e a regra do modo, num bloco compacto. */
+function WinBlock({ mode }: { mode: ScoringMode }) {
+  return <div className="arena-win" data-testid="how-to-win"><span className="arena-win-ic"><Trophy size={19} aria-hidden="true" /></span><div><b>Como vencer</b><p>{WIN_TEXT[mode]}</p></div></div>;
 }
 
 function ProposeSheet({ comp, onClose }: { comp: Competition; onClose: () => void }) {
