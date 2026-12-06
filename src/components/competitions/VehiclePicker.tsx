@@ -2,10 +2,10 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronRight, Truck, X } from "lucide-react";
 import { registerOptionModal } from "../../lib/optionModalStack";
-import { useVehiclePhoto } from "./CompetitionParts";
+import { useVehiclePhoto } from "../../hooks/useVehiclePhoto";
 
 /** Veículo escolhível (da Garagem ou da frota). Não há placa: `hint` é a linha de apoio (ex.: a categoria). */
-export type FleetVehicle = { id: string; name: string; hint?: string; status?: string; /** dono da foto e simulador do veículo (Garagem): a foto sai daí, não de quem está olhando */ photoOwnerId?: string; simulatorId?: string };
+export type FleetVehicle = { id: string; name: string; hint?: string; status?: string; /** dono da foto e simulador do veículo (Garagem): a foto sai daí, não de quem está olhando */ photoOwnerId?: string; simulatorId?: string; /** simulador canônico da foto (o mesmo da tela Garagem) e a empresa dona do veículo */ photoSimulatorId?: string; companyId?: string };
 
 /** Nome sem acento, caixa ou pontuação: é assim que o servidor compara o modelo permitido com o nome do veículo. */
 const fold = (value: unknown): string => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -16,9 +16,14 @@ export function vehicleRuleReason(rule: { mode: "any" | "models"; models: string
   return name && rule.models.some(model => { const wanted = fold(model); return wanted && (name === wanted || name.includes(wanted)); }) ? null : "Fora do regulamento";
 }
 
+/**
+ * Foto do veículo na lista: a MESMA leitura da tela Garagem (cópia do aparelho + foto publicada, com o simulador canônico). Antes só a foto
+ * publicada era lida, com o código de simulador do servidor, e alguns veículos ficavam sem foto na lista.
+ */
 function Thumb({ vehicle, viewerId, simulatorId }: { vehicle: FleetVehicle; viewerId: string; simulatorId: string }) {
-  const photo = useVehiclePhoto(vehicle.photoOwnerId || viewerId, vehicle.simulatorId || simulatorId, vehicle.id, vehicle.name, viewerId);
-  return <span className="arena-vp-thumb" data-photo={photo ? "1" : "0"}>{photo ? <img src={photo} alt="" loading="lazy" decoding="async" /> : <Truck size={20} strokeWidth={1.7} aria-hidden="true" />}</span>;
+  const userId = vehicle.photoOwnerId || viewerId, simulator = vehicle.photoSimulatorId || vehicle.simulatorId || simulatorId;
+  const photo = useVehiclePhoto(userId && simulator && vehicle.id ? { userId, simulatorId: simulator, vehicleId: vehicle.id, vehicleName: vehicle.name } : null, vehicle.companyId || "");
+  return <span className="arena-vp-thumb" data-photo={photo.src ? "1" : "0"}>{photo.src ? <img src={photo.src} alt="" decoding="async" onLoad={photo.onImageLoad} onError={photo.onImageError} /> : <Truck size={20} strokeWidth={1.7} aria-hidden="true" />}</span>;
 }
 
 function Sheet({ title, subtitle, vehicles, initial, multiple, max, viewerId, simulatorId, blocked, onCancel, onDone }: {

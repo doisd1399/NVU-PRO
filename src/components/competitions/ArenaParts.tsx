@@ -118,8 +118,16 @@ export const Tile = ({ icon, value, label }: { icon?: React.ReactNode; value: Re
 export const Tiles = ({ children, n }: { children: React.ReactNode; n?: 3 | 4 }) => <div className="arena-tiles" data-n={n}>{children}</div>;
 export const Empty = ({ title, children }: { title: string; children?: React.ReactNode }) => <div className="arena-empty"><strong>{title}</strong>{children ? <p>{children}</p> : null}</div>;
 
-export function Cover({ src, ratio = "16-10", tag, title, sub, onClick, onError }: { src: string; ratio?: "16-10" | "4-3" | "2-1" | "3-1" | "8-3"; tag?: string; title?: string; sub?: string; onClick?: () => void; /** a imagem não carregou (ex.: sem rede): quem chama escolhe outra */ onError?: () => void }) {
-  const body = <><img src={src} alt="" loading="lazy" decoding="async" onError={onError} />{tag ? <span className="arena-cover-tag">{tag}</span> : null}<span className="arena-cover-in">{title ? <strong>{title}</strong> : null}{sub ? <small>{sub}</small> : null}</span></>;
+export function Cover({ src, ratio = "16-10", tag, title, sub, onClick, onError, below }: { src: string; ratio?: "16-10" | "4-3" | "2-1" | "3-1" | "8-3"; tag?: string; title?: string; sub?: string; onClick?: () => void; /** a imagem não carregou (ex.: sem rede): quem chama escolhe outra */ onError?: () => void; /** título e linha de apoio ficam ABAIXO da imagem, menores, em vez de sobre ela */ below?: boolean }) {
+  const photo = <img src={src} alt="" loading="lazy" decoding="async" onError={onError} />, label = tag ? <span className="arena-cover-tag">{tag}</span> : null;
+  if (below) {
+    const media = <>{photo}{label}</>;
+    return <div className="arena-cover-wrap">
+      {onClick ? <button type="button" className="arena-cover" data-r={ratio} data-plain="1" onClick={onClick}>{media}</button> : <div className="arena-cover" data-r={ratio} data-plain="1">{media}</div>}
+      {title || sub ? <div className="arena-cover-cap">{title ? <strong>{title}</strong> : null}{sub ? <small>{sub}</small> : null}</div> : null}
+    </div>;
+  }
+  const body = <>{photo}{label}<span className="arena-cover-in">{title ? <strong>{title}</strong> : null}{sub ? <small>{sub}</small> : null}</span></>;
   return onClick ? <button type="button" className="arena-cover" data-r={ratio} onClick={onClick}>{body}</button> : <div className="arena-cover" data-r={ratio}>{body}</div>;
 }
 /** Cartaz do evento inteiro (retrato), com o título embaixo: é a primeira coisa que se vê na página do evento. */
@@ -176,10 +184,16 @@ export function sidesOf(c: Competition, uid: string): { left: Member[]; right: M
 export const stageSlots = (c: Competition, uid: string): { left: Slot[]; right: Slot[] } => {
   const sides = sidesOf(c, uid), right = sides.right.map(m => slotOf(m, uid));
   // sala aberta ainda sem adversário: a vaga fica visível como "procurando"
-  if (c.open && !right.length) right.push({ key: "open", name: "Adversário", empty: true, hint: "Procurando adversário" });
+  // (sala em dupla: duas vagas de adversário, preenchidas uma a uma)
+  if (c.open) for (let index = right.length; index < (c.modality === "pairs" ? 2 : 1); index++) right.push({ key: index ? `open${index}` : "open", name: "Adversário", empty: true, hint: c.modality === "pairs" ? "Procurando…" : "Procurando adversário" });
   return { left: sides.left.map(m => slotOf(m, uid)), right };
 };
-export const versusText = (c: Competition, uid: string): string => { const sides = sidesOf(c, uid), names = (list: Member[]) => list.map(m => m.uid === uid ? "Você" : firstName(m.name)).join(" + "); return `${names(sides.left)} × ${names(sides.right)}`; };
+export const versusText = (c: Competition, uid: string): string => {
+  const sides = sidesOf(c, uid), names = (list: Member[]) => list.map(m => m.uid === uid ? "Você" : firstName(m.name)).join(" + ");
+  // sala aberta: a vaga que falta aparece escrita, em vez de um "×" solto
+  const open = c.open && c.status === "invited", foes = names(sides.right) || (open ? (c.modality === "pairs" ? "dupla adversária" : "adversário") : "—");
+  return `${names(sides.left)} × ${foes}${open && c.modality === "pairs" && sides.right.length === 1 ? " + vaga" : ""}`;
+};
 
 /** Cartão de desafio: foto da prova, quem enfrenta quem, a situação e a ação certa para o momento. */
 export function ChallengeCard({ c, uid, now, onOpen }: { c: Competition; uid: string; now: number; onOpen: () => void }) {
@@ -189,7 +203,7 @@ export function ChallengeCard({ c, uid, now, onOpen }: { c: Competition; uid: st
   const stateText = needsMe ? "Sua resposta" : done ? OUTCOME_LABEL[outcome] : STATUS_LABEL[c.status].text, tone = done ? (outcome === "win" ? "good" : outcome === "loss" ? "muted" : undefined) : STATUS_LABEL[c.status].tone === "muted" ? "muted" : undefined;
   const sides = sidesOf(c, uid);
   return <article className="arena-match" aria-label={`${c.title}, ${STATUS_LABEL[c.status].text}`}>
-    <Cover src={sceneFor(c)} ratio="2-1" tag={clock.text} title={c.title} sub={`${MODALITY_LABEL[c.modality]} · ${label(c.terms.simulatorId) || "Simulador não informado"}`} />
+    <Cover src={sceneFor(c)} ratio="2-1" tag={clock.text} title={c.title} sub={`${MODALITY_LABEL[c.modality]} · ${label(c.terms.simulatorId) || "Simulador não informado"}`} below />
     <div className="arena-match-body">
       <div className="arena-match-versus">{sides.left[0] ? <Ava name={sides.left[0].name} photoURL={sides.left[0].photoURL} uid={sides.left[0].uid} size="sm" me={sides.left[0].uid === uid} /> : null}<span>{versusText(c, uid)}</span><small>Meta {c.terms.tripGoal}</small></div>
       <State tone={needsMe ? undefined : tone}>{stateText}</State>

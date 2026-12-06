@@ -1,3 +1,4 @@
+import { forgetGarage } from "./garage";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useArenaBack } from "../../lib/arenaNav";
@@ -50,7 +51,7 @@ export function FavoritesSheet({ profile, vehicles, onClose, onSaved }: { profil
   };
   const save = async () => {
     setBusy(true); setError("");
-    try { await competitionService.setFavorites(profile.kind, picked, profile.kind === "company" ? profile.id : undefined, Object.fromEntries(picked.map(id => [id, categoryOf(id)]))); toast.success(picked.length ? "Veículos favoritos salvos." : "Favoritos removidos."); onSaved(); }
+    try { await competitionService.setFavorites(profile.kind, picked, profile.kind === "company" ? profile.id : undefined, Object.fromEntries(picked.map(id => [id, categoryOf(id)]))); forgetGarage(); toast.success(picked.length ? "Veículos favoritos salvos." : "Favoritos removidos."); onSaved(); }
     catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
   };
   return <Sheet title="Sua Garagem" subtitle="Escolha até 3 veículos da frota e a categoria de cada um. Nos desafios, você usa um veículo da Garagem." onClose={onClose}>

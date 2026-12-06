@@ -2,7 +2,7 @@ import { collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, st
 import { db, functions } from "../lib/firebase";
 import { httpsCallable } from "../lib/regionalCallable";
 import {
-  ACTIVE_STATUSES, EVENT_VISIBLE_STATUSES, FINISHED_STATUSES, normalizeCompetition, normalizePassOrder, normalizeProgress, normalizeSettings,
+  ACTIVE_STATUSES, EVENT_VISIBLE_STATUSES, FINISHED_STATUSES, normalizeCompetition, normalizePassOrder, normalizeProgress, normalizeSettings, passTierOf,
   type Competition, type VehicleCategory, type PassOrder, type Modality, type Pass, type Progress, type Settings, type Status, type WalletEntry,
 } from "../lib/competitions";
 import { normalizePayment, type MoneyConfig, type MoneySettingsFull, type PaymentView } from "../lib/competitionMoney";
@@ -25,14 +25,16 @@ export type ChallengeInput = {
   requestId?: string;
   /** Veículo da Garagem de quem cria: dele vem a categoria do desafio (Truck, Carreta ou Ônibus). */
   vehicleId?: string;
-  /** Sala aberta: o desafio procura um adversário real sozinho (só duelo). Sem isto, é convite. */
+  /** Sala aberta: o desafio procura adversário real sozinho (duelo, ou dupla com `partnerId`: a dupla adversária entra sozinha). Sem isto, é convite. */
   open?: boolean;
+  /** Passe escolhido (da faixa que a pessoa quer usar); sem ele o servidor usa o primeiro disponível. */
+  passId?: string;
   /** Desafio com valor: nível escolhido e o pagamento já confirmado do criador. Sem isto o desafio usa um passe, como sempre. */
   money?: { tierId: string; paymentId: string };
 };
 /** Sala aberta na busca: quem criou, o veículo e as condições (nunca placa). */
 export type OpenRoom = {
-  competitionId: string; creator: { uid: string; name: string; photoURL: string; companyName: string }; vehicle: { name: string; category: VehicleCategory } | null;
+  competitionId: string; /** ausente em servidor antigo = duelo */ modality?: "duel" | "pairs"; /** sala em dupla: o parceiro de quem abriu e as vagas de adversário que faltam */ mates?: { uid: string; name: string; photoURL: string }[]; spots?: number; creator: { uid: string; name: string; photoURL: string; companyName: string }; vehicle: { name: string; category: VehicleCategory } | null;
   terms: { simulatorId: string; mode: "trips" | "race" | "revenue"; tripGoal: number; startsAtMs: number; endsAtMs: number; minValueCents: number | null; cargoType: string; vehicleCategory: VehicleCategory | "" };
   money: { tierId: string; stakeCents: number; environment: "test" | "live" } | null;
 };
@@ -122,7 +124,7 @@ export const competitionService = {
   },
   subscribePasses(uid: string, { onData, onError }: Handlers<Pass[]>): Unsubscribe {
     return onSnapshot(query(collection(db, "competition_passes"), where("ownerId", "==", uid), limit(100)),
-      snapshot => onData(snapshot.docs.map(item => ({ id: item.id, state: item.get("state"), competitionId: item.get("competitionId") || null, environment: String(item.get("environment") || "test"), createdAtMs: Number(item.get("createdAtMs")) || 0 }) as Pass), snapshot.metadata.fromCache), onError);
+      snapshot => onData(snapshot.docs.map(item => ({ id: item.id, state: item.get("state"), competitionId: item.get("competitionId") || null, environment: String(item.get("environment") || "test"), createdAtMs: Number(item.get("createdAtMs")) || 0, tierId: passTierOf(item.get("tierId"))?.id ?? "" }) as Pass), snapshot.metadata.fromCache), onError);
   },
   subscribeWallet(uid: string, { onData, onError }: Handlers<WalletEntry[]>): Unsubscribe {
     return onSnapshot(query(collection(db, "competition_wallet_entries"), where("userId", "==", uid), limit(100)),

@@ -28,12 +28,13 @@ await test("categoria: o padrão vem do simulador (ônibus no WBDS, truck nos de
   assert.equal(first.category, "carreta"); assert.equal(first.plate, undefined, "a placa não é usada nem exposta");
 });
 
-await test("sala aberta: nasce só com quem criou, exige veículo da Garagem, vale só para duelo e reserva o passe", async () => {
+await test("sala aberta: nasce só com quem criou, exige veículo da Garagem, vale para duelo e dupla (nunca empresas) e reserva o passe", async () => {
   const w = world(); await garage(w, "u1", ["vA1", "vA2"], { vA2: "carreta" });
   await raises(room(w, { vehicleId: "" }), /Escolha o veículo da sua Garagem/);
   await raises(room(w, { vehicleId: "vA3" }), /Escolha um veículo da sua Garagem/);
   await raises(room(w, { opponentIds: ["u2"] }), /ou procura, ou convida/);
-  await raises(room(w, { modality: "pairs", partnerId: "u3" }), /só para duelo|existe só para duelo/);
+  await raises(room(w, { modality: "companies" }), /existe para duelo e dupla/);
+  await raises(room(w, { modality: "pairs" }), /Parceiro de dupla|escolha o seu parceiro/);
   const created = await room(w, { requestId: "sala-1", vehicleId: "vA2" }), c = comp(w, created.competitionId);
   assert.equal(c.status, "invited"); assert.equal(c.open, true); assert.deepEqual(c.participantIds, ["u1"]); assert.equal(c.room.capacity, 2);
   assert.equal(c.terms.vehicleCategory, "carreta", "a categoria sai do veículo da Garagem, não do aparelho");
@@ -163,6 +164,54 @@ await test("sala com valor: o criador paga ao abrir, o adversário paga ao entra
   const lonely = (await room(w, { requestId: "rm2", vehicleId: "vA1", terms: terms({ startsAtMs: NOW + 5 * HOUR, endsAtMs: NOW + 5 * HOUR + 40 * 60_000 }), money: { tierId: "eco", paymentId: await pay("u1", NOW + 20 * 60_000) } }, "u1", NOW + 20 * 60_000)).competitionId as string;
   assert.equal(await advanceCompetition(w.db as never, lonely, envAt(NOW + 5 * HOUR + 1)), "expired");
   assert.equal(comp(w, lonely).money.holds.u1.state, "refunded");
+});
+
+await test("sala em dupla: abre com o parceiro (equipe A) e a dupla adversária entra uma pessoa por vez; só com as quatro vagas e os quatro aceites confirma", async () => {
+  const w = world(); await garage(w, "u1", ["vA1"]); await garage(w, "u3", ["vA2"]); await garage(w, "u2", ["vB1"]); await garage(w, "u4", ["vB1"]); await garage(w, "u5", ["vC1"]);
+  const created = await room(w, { requestId: "duo", modality: "pairs", partnerId: "u3" }), id = created.competitionId as string, c0 = comp(w, id);
+  assert.equal(c0.modality, "pairs"); assert.equal(c0.open, true); assert.equal(c0.room.capacity, 4); assert.deepEqual(c0.participantIds.sort(), ["u1", "u3"]);
+  assert.equal(c0.members.u1.team, "A"); assert.equal(c0.members.u3.team, "A"); assert.equal(c0.members.u1.response, "accepted"); assert.equal(c0.members.u3.response, "pending");
+  assert.match(c0.title, /Ana Souza \+ Caio Lima · procurando dupla adversária/); assert.equal(passState(w, "p1"), "reserved");
+  assert.equal((await room(w, { requestId: "duo", modality: "pairs", partnerId: "u3" })).replayed, true, "repetir o pedido devolve a mesma sala");
+  // a busca mostra a dupla que abriu e quantas vagas faltam; o parceiro e quem abriu não veem a própria sala
+  const listed = (await listChallengeRooms(w.db as never, ctx("u2"), {}, envAt(NOW))).rooms[0] as Record<string, any>;
+  assert.equal(listed.competitionId, id); assert.equal(listed.modality, "pairs"); assert.equal(listed.spots, 2); assert.deepEqual(listed.mates.map((m: { uid: string }) => m.uid), ["u3"]);
+  assert.equal((await listChallengeRooms(w.db as never, ctx("u3"), {}, envAt(NOW))).rooms.length, 0); assert.equal((await listChallengeRooms(w.db as never, ctx("u1"), {}, envAt(NOW))).rooms.length, 0);
+  // o primeiro adversário entra: a sala segue aberta, ele fica na equipe B e ainda não confirma (faltam o segundo adversário e o aceite do parceiro)
+  assert.equal((await join(w, "u2", id, "vB1")).status, "invited");
+  let c = comp(w, id); assert.equal(c.open, true); assert.equal(c.members.u2.team, "B"); assert.equal(c.members.u2.response, "accepted"); assert.deepEqual(c.participantIds.sort(), ["u1", "u2", "u3"]);
+  assert.equal((await listChallengeRooms(w.db as never, ctx("u4"), {}, envAt(NOW + 6 * 60_000))).rooms[0].spots, 1);
+  assert.equal((await join(w, "u3", id, "vA2")).replayed, true, "o parceiro já está na sala: não entra como adversário"); assert.equal((await join(w, "u2", id, "vB1")).replayed, true);
+  // o parceiro aceita (veículo da Garagem da categoria): ainda falta o segundo adversário
+  assert.equal((await respondToChallenge(w.db as never, ctx("u3"), { competitionId: id, decision: "accept", vehicleId: "vA2" }, envAt(NOW + 7 * 60_000))).status, "invited");
+  // o segundo adversário preenche a sala: fecha, título dos dois lados e confirma
+  assert.equal((await join(w, "u4", id, "vB1", NOW + 8 * 60_000)).status, "confirmed");
+  c = comp(w, id); assert.equal(c.open, false); assert.equal(c.title, "Dupla × Dupla"); assert.equal(c.members.u4.team, "B"); assert.deepEqual(c.participantIds.sort(), ["u1", "u2", "u3", "u4"]); assert.deepEqual(c.companyIds.sort(), ["A", "B"]);
+  await raises(join(w, "u5", id, "vC1", NOW + 9 * 60_000), /já foi preenchida/);
+  assert.equal((await listChallengeRooms(w.db as never, ctx("u5"), {}, envAt(NOW + 9 * 60_000))).rooms.length, 0, "sala cheia sai da busca");
+});
+
+await test("sala em dupla: o parceiro recusa e a sala fecha devolvendo o passe; sala que ninguém preenche expira", async () => {
+  const w = world(); await garage(w, "u1", ["vA1"]); await garage(w, "u3", ["vA2"]); await garage(w, "u2", ["vB1"]);
+  const id = (await room(w, { requestId: "duo-r", modality: "pairs", partnerId: "u3" })).competitionId as string; await join(w, "u2", id, "vB1");
+  assert.equal((await respondToChallenge(w.db as never, ctx("u3"), { competitionId: id, decision: "decline" }, envAt(NOW + 7 * 60_000))).status, "declined");
+  assert.equal(passState(w, "p1"), "available"); await raises(join(w, "u4", id, "vB1"), /já foi preenchida/);
+  const lonely = (await room(w, { requestId: "duo-e", modality: "pairs", partnerId: "u3", terms: terms({ startsAtMs: NOW + 5 * HOUR, endsAtMs: NOW + 5 * HOUR + 40 * 60_000 }) })).competitionId as string;
+  assert.equal(await advanceCompetition(w.db as never, lonely, envAt(NOW + 5 * HOUR + 1)), "expired"); assert.equal(passState(w, "p1"), "available");
+});
+
+await test("sala em dupla com valor: cada adversário paga ao entrar e fica retido; o parceiro paga ao aceitar", async () => {
+  const w = world(); await garage(w, "u1", ["vA1"]); await garage(w, "u3", ["vA2"]); await garage(w, "u2", ["vB1"]); await garage(w, "u4", ["vB1"]); w.db.seed("competition_settings/money", { enabled: true });
+  let n = 0;
+  const pay = async (uid: string, at: number) => { const made = await createCompetitionPayment(w.db as never, ctx(uid), { requestId: `q${++n}`, purpose: "stake", tierId: "eco", method: "pix", acceptTerms: true }, envAt(at)); if (made.state !== "confirmed") await confirmCompetitionPaymentSandbox(w.db as never, ctx(uid), { paymentId: made.paymentId }, envAt(at)); return made.paymentId as string; };
+  const short = terms({ startsAtMs: NOW + 2 * HOUR, endsAtMs: NOW + 2 * HOUR + 40 * 60_000 });
+  const id = (await room(w, { requestId: "duo-m", modality: "pairs", partnerId: "u3", terms: short, money: { tierId: "eco", paymentId: await pay("u1", NOW) } })).competitionId as string;
+  assert.equal(comp(w, id).money.holds.u1.state, "held"); assert.equal(passState(w, "p1"), "available", "com valor não usa passe");
+  await raises(join(w, "u2", id, "vB1"), /PAYMENT_REQUIRED|Pague para entrar/);
+  await join(w, "u2", id, "vB1", NOW + 10 * 60_000, { paymentId: await pay("u2", NOW + 9 * 60_000) });
+  await respondToChallenge(w.db as never, ctx("u3"), { competitionId: id, decision: "accept", vehicleId: "vA2", paymentId: await pay("u3", NOW + 10 * 60_000) }, envAt(NOW + 11 * 60_000));
+  assert.equal((await join(w, "u4", id, "vB1", NOW + 13 * 60_000, { paymentId: await pay("u4", NOW + 12 * 60_000) })).status, "confirmed");
+  const holds = comp(w, id).money.holds; assert.deepEqual(Object.keys(holds).sort(), ["u1", "u2", "u3", "u4"]); assert.ok(Object.values(holds).every(h => (h as { state: string }).state === "held"));
 });
 
 console.log(`\n${checks} verificações de sala, categoria e Garagem passaram (banco simulado).`);

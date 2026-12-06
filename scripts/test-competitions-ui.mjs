@@ -56,6 +56,7 @@ const garageProfile = () => ({ success: true, kind: "driver", id: "u1", name: "A
   favorites: [{ vehicleId: "vA1", available: true, name: "Volvo FH 540", category: "truck", paintCode: "", status: "available", companyId: "A", companyName: "DC Transportes", simulatorId: "sim1", photoOwnerId: "u1" },
     { vehicleId: "vA2", available: true, name: "Scania R450", category: "truck", paintCode: "", status: "available", companyId: "A", companyName: "DC Transportes", simulatorId: "sim1", photoOwnerId: "u1" },
     { vehicleId: "vA5", available: true, name: "Mercedes Actros", category: "carreta", paintCode: "", status: "available", companyId: "A", companyName: "DC Transportes", simulatorId: "sim1", photoOwnerId: "u1" }] });
+const SVG_PHOTO = "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='80'><rect width='120' height='80' fill='#153c45'/></svg>");
 const baseCtx = () => ({
   user: { id: "u1", name: "Ana Souza", role: "driver", roles: ["driver"] }, role: "driver", companyId: "A", companies: [{ id: "A", companyName: "DC Transportes", simulatorId: "sim1", logoUrl: "" }, { id: "B", companyName: "Transportes Beta", simulatorId: "sim1" }],
   simulators: [{ id: "sim1", name: "GTO" }, { id: "sim2", name: "ETS2" }], vehicles: [{ id: "vA1", companyId: "A", name: "Volvo FH 540", plate: "ABC-1D23", status: "available" }, { id: "vA2", companyId: "A", name: "Scania R450", plate: "", status: "available" }, { id: "vA3", companyId: "A", name: "DAF XF", plate: "DAF-0001", status: "maintenance" }],
@@ -368,11 +369,11 @@ try {
     await sheet.getByRole("radio", { name: "Volvo FH 540" }).click(); await sheet.waitFor({ state: "detached" }); has(await text(p), ["Categoria do desafio: Truck"], "categoria vem do veículo");
     await p.getByRole("button", { name: /Mais opções/ }).click(); await p.getByTestId("transport-input").fill("Contêineres"); has(await text(p), ["Transporte (opcional)", "Valor mínimo por viagem"], "mais opções");
     await shot(p, "10-arena-novo-desafio"); await noSideScroll(p, "novo"); await p.setViewportSize({ width: 360, height: 800 }); await noSideScroll(p, "novo 360"); await p.setViewportSize({ width: 390, height: 844 });
-    await p.getByRole("button", { name: "Revisar sala" }).click(); has(await text(p), ["Abrir sala", "Duelo · procura adversário", "Procurando…", "Mais viagens no período", "Seu veículo", "Volvo FH 540 · Truck", "Transporte", "Contêineres", "primeiro motorista que entrar", "1 reservado ao enviar", "Li as condições"], "revisão");
+    await p.getByRole("button", { name: "Revisar sala" }).click(); has(await text(p), ["Abrir sala", "Duelo · procura adversário", "Procurando…", "Mais viagens no período", "Seu veículo", "Volvo FH 540 · Truck", "Transporte", "Contêineres", "primeiro motorista que entrar", "1 passe Econômico reservado ao enviar", "Li as condições"], "revisão");
     assert.doesNotMatch(await text(p), /Reboque|Placa/, "revisão sem reboque nem placa");
     assert.equal(await p.getByRole("button", { name: "Abrir sala" }).isDisabled(), true, "sem confirmar a leitura não envia"); await p.getByRole("checkbox").check(); await shot(p, "11-arena-revisao"); await noSideScroll(p, "revisão");
     await p.getByRole("button", { name: "Abrir sala" }).click(); await p.waitForTimeout(150);
-    const call = (await calls(p))[0]; assert.equal(call.name, "create"); assert.equal(call.args[0].modality, "duel"); assert.equal(call.args[0].open, true, "vai como sala aberta"); assert.equal(call.args[0].opponentIds, undefined, "sala aberta não leva adversário"); assert.equal(call.args[0].vehicleId, "vA1", "veículo da Garagem");
+    const call = (await calls(p))[0]; assert.equal(call.name, "create"); assert.equal(call.args[0].modality, "duel"); assert.equal(call.args[0].open, true, "vai como sala aberta"); assert.equal(call.args[0].opponentIds, undefined, "sala aberta não leva adversário"); assert.equal(call.args[0].vehicleId, "vA1", "veículo da Garagem"); assert.equal(call.args[0].passId, "p1", "o passe da faixa escolhida (Econômico) vai junto");
     assert.equal(call.args[0].terms.tripGoal, 0); assert.equal(call.args[0].terms.mode, "trips"); assert.equal(call.args[0].requestId, "req-fixed"); assert.equal(call.args[0].terms.transport.cargoType, "Contêineres", "transporte digitado"); assert.equal(call.args[0].terms.vehicles, undefined); assert.equal(call.args[0].terms.transport.trailerRule, undefined, "sem regra de reboque");
     assert.ok(call.args[0].terms.startsAtMs - Date.now() > 3_000_000 && call.args[0].terms.startsAtMs - Date.now() < 4_000_000, "Em 1 h vira o horário no momento do envio"); assert.equal(call.args[0].terms.endsAtMs - call.args[0].terms.startsAtMs, 3_600_000, "1 h de duração");
     assert.match(await p.evaluate(() => window.__path), /^\/driver\/competicoes\/ch_new/); await done(p);
@@ -389,6 +390,45 @@ try {
     const c2 = baseCtx(); c2.passes = [{ id: "p3", state: "reserved", competitionId: "ch1" }, { id: "p4", state: "used", competitionId: "ch2" }];
     p = await page(c2, "/driver/competicoes/novo"); await chooseGarage(p); await p.getByRole("button", { name: "Revisar sala" }).click();
     has(await text(p), ["Você precisa de um passe", "Obter passe"], "sem passe"); assert.equal(await p.getByRole("button", { name: "Abrir sala" }).isDisabled(), true); await p.getByRole("button", { name: "Obter passe" }).click(); await p.getByTestId("pass-checkout").waitFor(); await shot(p, "12-arena-novo-sem-passe"); await done(p);
+  });
+  await test("seletor de veículos: TODOS os veículos da lista mostram a foto (a mesma leitura da tela Garagem), também com o simulador do servidor diferente", async () => {
+    const c = baseCtx(); c.garagePhotos = { vA1: SVG_PHOTO, vA2: SVG_PHOTO, vA5: SVG_PHOTO };
+    for (const fav of c.profiles["driver:u1"].favorites) fav.simulatorId = "codigo-opaco-do-servidor";
+    const p = await page(c, "/driver/competicoes/novo"); await p.getByTestId("garage-picker").click(); const sheet = p.getByTestId("vehicle-sheet"); await sheet.waitFor(); await p.waitForTimeout(350);
+    assert.equal(await sheet.getByTestId("vehicle-row").count(), 3); assert.equal(await sheet.locator('.arena-vp-thumb[data-photo="1"] img').count(), 3, "as três fotos aparecem na lista");
+    assert.equal(await sheet.locator('.arena-vp-thumb[data-photo="0"]').count(), 0, "nenhum veículo fica só com o ícone");
+    await sheet.getByRole("radio", { name: "Scania R450" }).click(); await sheet.waitFor({ state: "detached" });
+    assert.equal(await p.getByTestId("garage-picker").locator('.arena-vp-thumb[data-photo="1"] img').count(), 1, "o veículo escolhido mantém a foto no cartão"); await done(p);
+  });
+  await test("novo desafio: Usar passes — três faixas no visual dos níveis com valor, bilhete e contador por faixa; a faixa escolhida define o passe reservado", async () => {
+    const c = baseCtx(); c.passes = [{ id: "pe1", state: "available", tierId: "economico", createdAtMs: 2 }, { id: "pl1", state: "available", tierId: "lucrativo", createdAtMs: 5 }, { id: "pl2", state: "available", tierId: "lucrativo", createdAtMs: 3 }, { id: "pold", state: "available", createdAtMs: 1 }, { id: "pu", state: "used", tierId: "mediano" }];
+    const p = await page(c, "/driver/competicoes/novo"); await chooseGarage(p);
+    const block = p.getByTestId("pass-block"); await block.waitFor(); has((await block.innerText()).replace(/\s+/g, " "), ["Valor do desafio", "Econômico", "R$ 10,00", "Mediano", "R$ 15,00", "Lucrativo", "R$ 20,00"], "faixas do passe"); assert.doesNotMatch(await text(p), /Sem valor|usa 1 passe/, "o texto antigo saiu");
+    const group = p.getByRole("radiogroup", { name: "Passe do desafio" }); assert.equal(await group.getByRole("radio").count(), 3); assert.equal(await group.getByTestId("pass-count").count(), 3, "cada faixa mostra o contador com o bilhete");
+    assert.equal(await group.locator(".arena-tier-pass svg").count(), 3, "ícone de bilhete nas três faixas");
+    const counts = await group.getByRole("radio").evaluateAll(list => list.map(el => [el.dataset.tier, el.querySelector(".arena-tier-pass b").textContent, el.dataset.have]));
+    assert.deepEqual(counts, [["economico", "2", "1"], ["mediano", "0", "0"], ["lucrativo", "2", "1"]], "Econômico 2 (inclui o passe antigo, sem faixa), Mediano 0, Lucrativo 2");
+    assert.equal(await group.getByRole("radio", { name: /Econômico/ }).getAttribute("aria-checked"), "true", "começa na primeira faixa em que há passe");
+    const tierBox = await group.getByRole("radio").first().evaluate(el => { const cs = getComputedStyle(el); return { cls: el.className, radius: cs.borderRadius }; }); assert.equal(tierBox.cls.includes("arena-tier"), true, "mesmo cartão das faixas com valor");
+    await group.getByRole("radio", { name: /Mediano/ }).click(); has(await text(p), ["Você não tem passe Mediano", "Obter passe"], "faixa sem passe avisa"); assert.equal(await p.getByRole("button", { name: "Revisar sala" }).isEnabled(), true);
+    await p.getByRole("button", { name: "Revisar sala" }).click(); assert.equal(await p.getByRole("button", { name: "Abrir sala" }).isDisabled(), true, "sem passe da faixa não abre"); has(await text(p), ["Você não tem passe Mediano"], "revisão sem passe da faixa");
+    await done(p);
+    const q = await page(c, "/driver/competicoes/novo"); await chooseGarage(q); await shot(q, "10b-arena-passe-faixas");
+    await q.getByRole("radiogroup", { name: "Passe do desafio" }).getByRole("radio", { name: /Lucrativo/ }).click(); await q.getByRole("button", { name: "Revisar sala" }).click(); has(await text(q), ["1 passe Lucrativo reservado ao enviar"], "revisão com a faixa");
+    await q.getByRole("checkbox").check(); await q.getByRole("button", { name: "Abrir sala" }).click(); await q.waitForTimeout(150); assert.equal((await calls(q))[0].args[0].passId, "pl2", "reserva o passe mais antigo da faixa escolhida"); await done(q);
+  });
+  await test("procurar adversário em dupla: escolhe o parceiro, a dupla adversária é procurada sozinha (sala em dupla), revisão e envio", async () => {
+    const c = baseCtx(); const p = await page(c, "/driver/competicoes/novo"); await chooseGarage(p);
+    has(await text(p), ["Sozinho · 1 × 1", "Em dupla · 2 × 2"], "opções da sala"); assert.equal(await p.getByRole("radiogroup", { name: "Como você vai" }).getByRole("radio").count(), 2); assert.equal(await p.getByRole("radio", { name: "Sozinho · 1 × 1" }).getAttribute("aria-checked"), "true");
+    await p.getByRole("radio", { name: "Em dupla · 2 × 2" }).click(); has(await text(p), ["Seu parceiro", "A dupla adversária é procurada automaticamente"], "dupla"); assert.equal(await p.getByRole("button", { name: "Revisar sala" }).isDisabled(), true, "sem parceiro não revisa"); has(await text(p), ["Escolha seu parceiro de dupla."], "aviso do parceiro");
+    await pickInvite0(p, "caio", "Caio Lima", "Buscar motorista"); has(await text(p), ["Caio Lima", "Ver perfil competitivo", "Trocar"], "parceiro escolhido"); await shot(p, "10c-arena-sala-dupla");
+    await p.getByRole("button", { name: "Revisar sala" }).click(); has(await text(p), ["Abrir sala", "Dupla × dupla · procura a dupla adversária", "Sala em dupla", "Os dois primeiros motoristas que entrarem", "Convites", "1 motorista"], "revisão da sala em dupla");
+    assert.equal((await p.getByText("Procurando…").count()), 2, "duas vagas de adversário"); await p.getByRole("checkbox").check(); await p.getByRole("button", { name: "Abrir sala" }).click(); await p.waitForTimeout(150);
+    const call = (await calls(p))[0].args[0]; assert.equal(call.modality, "pairs"); assert.equal(call.open, true, "sala aberta"); assert.equal(call.partnerId, "u3"); assert.equal(call.opponentIds, undefined, "a dupla adversária não é escolhida"); assert.equal(call.vehicleId, "vA1"); assert.equal(call.passId, "p1"); await done(p);
+    // voltar para "Sozinho" limpa o parceiro e vai como duelo aberto
+    const q = await page(baseCtx(), "/driver/competicoes/novo"); await chooseGarage(q); await q.getByRole("radio", { name: "Em dupla · 2 × 2" }).click(); await pickInvite0(q, "caio", "Caio Lima", "Buscar motorista"); await q.getByRole("radio", { name: "Sozinho · 1 × 1" }).click();
+    assert.equal(await q.getByRole("button", { name: "Revisar sala" }).isEnabled(), true); await q.getByRole("button", { name: "Revisar sala" }).click(); await q.getByRole("checkbox").check(); await q.getByRole("button", { name: "Abrir sala" }).click(); await q.waitForTimeout(150);
+    const solo = (await calls(q))[0].args[0]; assert.equal(solo.modality, "duel"); assert.equal(solo.partnerId, undefined); await done(q);
   });
   await test("novo desafio: Garagem vazia avisa e bloqueia; carreta na Garagem vira desafio de Carreta", async () => {
     const c = baseCtx(); c.profiles["driver:u1"].favorites = []; let p = await page(c, "/driver/competicoes/novo"); await p.waitForTimeout(100);
@@ -483,6 +523,9 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
   await test("sala aberta: o criador vê 'Procurando adversário', a vaga vazia e só pode cancelar (sem propor alteração)", async () => {
     const open = comp("rm1", "invited", { open: true, createdBy: "u1", participantIds: ["u1"], companyIds: ["A"], terms: terms({ vehicleCategory: "truck" }), members: { u1: m("u1", "Ana Souza", "A", "DC Transportes", { preferredVehicle: { vehicleId: "vA1", name: "Volvo FH 540", category: "truck" } }) } });
     const { p, t } = await detail("rm1", { competitions: { rm1: open } }); has(t, ["Procurando adversário", "Categoria", "Truck", "Volvo FH 540", "Cancelar desafio"], "sala aberta");
+    assert.equal(await p.locator(".arena-cover .arena-cover-in").count(), 0, "o título NÃO fica sobre a imagem");
+    const head = await p.locator(".arena-cover-wrap").evaluate(el => { const img = el.querySelector(".arena-cover").getBoundingClientRect(), cap = el.querySelector(".arena-cover-cap"), title = cap.querySelector("strong").getBoundingClientRect(); return { imgBottom: img.bottom, titleTop: title.top, size: parseFloat(getComputedStyle(cap.querySelector("strong")).fontSize), text: cap.innerText }; });
+    assert.ok(head.titleTop >= head.imgBottom, "o título começa abaixo da imagem"); assert.ok(head.size <= 18, `título menor (era 24 px): ${head.size}`); assert.match(head.text, /Ana × Bia/, "o título e a linha de apoio ficam juntos, abaixo da imagem");
     assert.equal(await p.getByRole("button", { name: /Propor/ }).count(), 0, "sala aberta não tem proposta de alteração"); assert.doesNotMatch(t, /Placa|ABC-1D23|Reboque/, "sem placa nem reboque");
     await shot(p, "17-arena-sala-aberta"); await noSideScroll(p, "sala aberta"); await p.getByRole("button", { name: "Cancelar desafio" }).click(); await p.waitForTimeout(100); assert.deepEqual((await calls(p))[0], { name: "cancel", args: ["rm1"] }); await done(p);
   });
@@ -497,6 +540,14 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     const d2 = await detail("ch1", { competitions: { ch1: confirmed } }); has(d2.t, ["Confirme sua presença", "Garagem"], "presença por categoria"); assert.match(await d2.p.getByTestId("vehicle-picker").innerText(), /Mercedes Actros/, "o veículo escolhido ao aceitar já vem marcado");
     await d2.p.getByTestId("vehicle-picker").click(); const s2 = d2.p.getByTestId("vehicle-sheet"); await s2.waitFor(); await d2.p.waitForTimeout(350); assert.equal(await s2.getByTestId("vehicle-row").count(), 1, "só a Carreta da Garagem"); await d2.p.keyboard.press("Escape"); await s2.waitFor({ state: "detached" });
     await d2.p.getByRole("button", { name: "Confirmar presença" }).click(); await d2.p.waitForTimeout(100); assert.deepEqual((await calls(d2.p))[0], { name: "confirmPresence", args: ["ch1", "vA5"] }); await done(d2.p);
+  });
+  await test("sala em dupla: a lista mostra a dupla que abriu e as vagas; o detalhe tem duas vagas de adversário e o título abaixo da imagem", async () => {
+    const room = { competitionId: "rm7", modality: "pairs", mates: [{ uid: "u4", name: "Davi Melo", photoURL: "" }], spots: 2, creator: { uid: "u2", name: "Bia Reis", photoURL: "", companyName: "Transportes Beta" }, vehicle: { name: "Scania R450", category: "truck" }, money: null, terms: { simulatorId: "sim1", mode: "trips", tripGoal: 0, startsAtMs: NOW + 3 * H, endsAtMs: NOW + 4 * H, minValueCents: null, cargoType: "", vehicleCategory: "truck" } };
+    const c = baseCtx(); c.rooms = [room]; let p = await page(c, "/driver/competicoes/salas"); await p.waitForTimeout(150);
+    const card = p.getByTestId("room-card"); has(await card.innerText(), ["Bia Reis + Davi Melo", "Sala em dupla · 2 vagas de adversário"], "sala em dupla na lista"); assert.equal(await card.getAttribute("data-modality"), "pairs"); await shot(p, "18b-arena-sala-dupla-lista"); await done(p);
+    const open = comp("rm2", "invited", { open: true, modality: "pairs", title: "Ana + Caio · procurando dupla adversária", createdBy: "u1", participantIds: ["u1", "u3"], companyIds: ["A"], terms: terms({ vehicleCategory: "truck" }), members: { u1: m("u1", "Ana Souza", "A", "DC Transportes", { team: "A", preferredVehicle: { vehicleId: "vA1", name: "Volvo FH 540", category: "truck" } }), u3: m("u3", "Caio Lima", "A", "DC Transportes", { team: "A", response: "pending", acceptedVersion: 0 }) } });
+    const d = await detail("rm2", { competitions: { rm2: open } }); p = d.p; assert.equal((d.t.match(/Procurando…/g) || []).length, 2, "duas vagas de adversário na sala em dupla"); has(d.t, ["Procurando adversário"], "situação da sala");
+    assert.equal(await p.locator(".arena-cover .arena-cover-in").count(), 0); assert.match(await p.locator(".arena-cover-cap strong").innerText(), /Ana \+ Caio · procurando dupla adversária/); await shot(p, "17b-arena-sala-dupla"); await noSideScroll(p, "sala em dupla"); await done(p);
   });
   await test("salas abertas: lista com filtro de categoria, entrar com veículo da Garagem da categoria da sala e abrir a sala", async () => {
     const room = (id, name, cat, vehicle, extra = {}) => ({ competitionId: id, creator: { uid: "u2", name, photoURL: "", companyName: "Transportes Beta" }, vehicle: { name: vehicle, category: cat }, money: null, terms: { simulatorId: "sim1", mode: "trips", tripGoal: 0, startsAtMs: NOW + 3 * H, endsAtMs: NOW + 4 * H, minValueCents: null, cargoType: "Contêineres", vehicleCategory: cat, ...extra } });

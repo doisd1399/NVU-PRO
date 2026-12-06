@@ -123,7 +123,7 @@ export default function CompetitionDetailPage() {
   return shell(<>
     {!online ? <OfflineBanner /> : null}
     {isEvent && event?.posterUrl ? <PosterHero src={event.posterUrl} title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} />
-      : <Cover src={sceneFor(comp)} ratio="16-10" title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} />}
+      : <Cover src={sceneFor(comp)} ratio="16-10" title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} below />}
     <div className="arena-sec" style={{ gap: 8 }}>
       <State tone={comp.status === "completed" ? "good" : undefined}>{stateText(comp, joined)}</State>
       <span className="arena-note">{clock.text}{comp.status === "live" ? ` · atualizado ${progress.updatedAtMs ? hourText(progress.updatedAtMs) : "ainda sem registros"}` : ""}</span>

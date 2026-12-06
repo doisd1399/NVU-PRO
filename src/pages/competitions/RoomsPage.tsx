@@ -1,3 +1,4 @@
+import { onAuthTeardown } from "../../lib/authLifecycle";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useArenaBack } from "../../lib/arenaNav";
@@ -18,6 +19,9 @@ import { useMoneyConfig } from "./useMoneyConfig";
 import "../../components/VoiceAssistantSettings.css";
 
 type Filter = "all" | VehicleCategory;
+/** Últimas salas lidas por categoria: ao voltar à tela (ou trocar a categoria) a lista aparece na hora e é atualizada em seguida. */
+const roomCache = new Map<string, OpenRoom[]>();
+onAuthTeardown(() => roomCache.clear());
 const REFRESH_MS = 20_000;
 
 /** Salas abertas: desafios de duelo que procuram um adversário real. Entre com um veículo da sua Garagem da mesma categoria da sala. */
@@ -26,12 +30,12 @@ export default function RoomsPage() {
   const { currentUser, activeRole } = useSessionStore();
   const uid = String(currentUser?.id || ""), role: "admin" | "driver" = activeRole === "admin" ? "admin" : "driver";
   const garage = useMyGarage(uid), { config: moneyConfig } = useMoneyConfig(uid);
-  const [filter, setFilter] = useState<Filter>("all"), [state, setState] = useState<{ status: "loading" | "ready" | "error"; rooms: OpenRoom[]; error: string }>({ status: "loading", rooms: [], error: "" });
+  const [filter, setFilter] = useState<Filter>("all"), [state, setState] = useState<{ status: "loading" | "ready" | "error"; rooms: OpenRoom[]; error: string }>(() => { const hit = roomCache.get("all"); return hit ? { status: "ready", rooms: hit, error: "" } : { status: "loading", rooms: [], error: "" }; });
   const [openId, setOpenId] = useState(""), [vehicleId, setVehicleId] = useState(""), [busy, setBusy] = useState(false), [paying, setPaying] = useState<OpenRoom | null>(null);
   const back = () => goBack(() => navigate(`/${role}/competicoes?v=desafios`, { replace: true }));
   const load = useCallback(async (silent = false) => {
-    if (!silent) setState(previous => ({ ...previous, status: "loading", error: "" }));
-    try { const row = await competitionService.listRooms(filter === "all" ? "" : filter); setState({ status: "ready", rooms: Array.isArray(row.rooms) ? row.rooms : [], error: "" }); }
+    if (!silent) { const hit = roomCache.get(filter); setState(previous => hit ? { status: "ready", rooms: hit, error: "" } : { ...previous, rooms: [], status: "loading", error: "" }); }
+    try { const row = await competitionService.listRooms(filter === "all" ? "" : filter), rooms = Array.isArray(row.rooms) ? row.rooms : []; roomCache.set(filter, rooms); setState({ status: "ready", rooms, error: "" }); }
     catch (e) { setState(previous => ({ status: previous.rooms.length && silent ? "ready" : "error", rooms: silent ? previous.rooms : [], error: competitionErrorMessage(e) })); }
   }, [filter]);
   useEffect(() => { void load(); const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(true); }, REFRESH_MS); return () => window.clearInterval(timer); }, [load]);
@@ -44,7 +48,7 @@ export default function RoomsPage() {
   };
   const usable = (room: OpenRoom) => garage.vehicles.filter(v => !room.terms.vehicleCategory || v.category === room.terms.vehicleCategory);
 
-  return <ArenaShell title="Salas abertas" subtitle="Entre numa sala que procura adversário." onBack={back} backLabel="Desafios">
+  return <ArenaShell title="Salas abertas" subtitle="Entre numa sala que procura adversário ou dupla adversária." onBack={back} backLabel="Desafios">
     {!online ? <OfflineBanner /> : null}
     <Chips<Filter> label="Categoria" value={filter} onChange={value => { setFilter(value); setOpenId(""); }} items={[{ id: "all", label: "Todas" }, ...VEHICLE_CATEGORIES.map(cat => ({ id: cat as Filter, label: VEHICLE_CATEGORY_LABEL[cat] }))]} />
     <div className="arena-btns"><ArenaButton variant="outline" icon="none" size="sm" disabled={state.status === "loading"} onClick={() => void load()}><RefreshCw size={14} aria-hidden="true" /> Atualizar</ArenaButton>
@@ -54,9 +58,10 @@ export default function RoomsPage() {
     {state.status === "ready" && !state.rooms.length ? <Empty title="Nenhuma sala aberta agora">Ninguém está procurando adversário {filter === "all" ? "no seu simulador" : `de ${VEHICLE_CATEGORY_LABEL[filter]}`} neste momento. Abra a sua: o primeiro motorista que entrar será seu adversário.</Empty> : null}
     {state.rooms.map(room => {
       const t = room.terms, mine = usable(room), selected = openId === room.competitionId, minutes = Math.round((t.endsAtMs - t.startsAtMs) / 60_000), cat = t.vehicleCategory;
-      return <div className="arena-card" key={room.competitionId} data-testid="room-card">
-        <div className="arena-pick"><Ava name={room.creator.name} photoURL={room.creator.photoURL} uid={room.creator.uid} />
-          <span className="arena-pick-id"><strong>{room.creator.name}</strong><small>{room.creator.companyName || "Empresa não informada"}</small></span><span /></div>
+      const duo = room.modality === "pairs", mate = duo ? room.mates?.[0] : undefined, spots = Number(room.spots) || 0;
+      return <div className="arena-card" key={room.competitionId} data-testid="room-card" data-modality={duo ? "pairs" : "duel"}>
+        <div className="arena-pick"><Ava name={room.creator.name} photoURL={room.creator.photoURL} uid={room.creator.uid} />{mate ? <Ava name={mate.name} photoURL={mate.photoURL} uid={mate.uid} /> : null}
+          <span className="arena-pick-id"><strong>{mate ? `${room.creator.name} + ${mate.name}` : room.creator.name}</strong><small>{duo ? `Sala em dupla · ${spots} ${spots === 1 ? "vaga" : "vagas"} de adversário` : room.creator.companyName || "Empresa não informada"}</small></span><span /></div>
         <Rows>
           {cat ? <Row label="Categoria">{VEHICLE_CATEGORY_LABEL[cat]}{room.vehicle ? ` · ${room.vehicle.name}` : ""}</Row> : null}
           <Row label="Como vence">{SCORING_LABEL[t.mode].name}{t.mode === "race" && t.tripGoal ? ` · ${t.tripGoal} ${t.tripGoal === 1 ? "viagem" : "viagens"}` : ""}</Row>
@@ -72,7 +77,7 @@ export default function RoomsPage() {
           : <ArenaButton variant="solid" icon="none" onClick={() => { setOpenId(room.competitionId); setVehicleId(""); }}>Entrar</ArenaButton>}
       </div>;
     })}
-    <Note>Só aparecem salas do seu simulador. Depois que alguém entra, os dois confirmam presença e a disputa começa no horário combinado. Só contam viagens do Modo PRO.</Note>
+    <Note>Só aparecem salas do seu simulador. Depois que a sala enche, todos confirmam presença e a disputa começa no horário combinado. Só contam viagens do Modo PRO.</Note>
     {paying?.money ? <MoneyPayScreen uid={uid} config={moneyConfig} request={{ purpose: "stake", tierId: paying.money.tierId, amountCents: paying.money.stakeCents, label: `Sala de ${paying.creator.name}`, detail: "Fica retido até o resultado. Empate, cancelamento ou desafio que não acontece: volta para a sua carteira." }} onClose={() => setPaying(null)} onPaid={paymentId => { const room = paying; setPaying(null); void join(room, paymentId); }} /> : null}
   </ArenaShell>;
 }

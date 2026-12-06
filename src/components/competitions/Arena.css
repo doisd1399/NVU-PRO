@@ -70,6 +70,13 @@
 .arena-cover-in { display: grid; align-content: end; gap: 2px; height: 100%; padding: 14px; color: #fff; }
 .arena-cover-in strong { font-size: 24px; line-height: 1.1; font-weight: 700; letter-spacing: -.01em; text-shadow: 0 1px 10px rgba(0, 0, 0, .45); }
 .arena-cover-in small { font-size: 13px; font-weight: 600; opacity: .92; }
+/* título abaixo da imagem (desafios): a foto fica limpa e o texto menor, organizado, sem competir com a imagem */
+.arena-cover-wrap { display: grid; gap: 10px; min-width: 0; }
+.arena-cover[data-plain="1"]::after { display: none; }
+.arena-cover-cap { display: grid; gap: 3px; min-width: 0; }
+.arena-cover-cap strong { font-size: 17px; line-height: 1.25; font-weight: 700; letter-spacing: -.005em; color: var(--ar-text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.arena-cover-cap small { font-size: 12.5px; line-height: 1.35; font-weight: 600; color: var(--ar-muted); }
+.arena-match .arena-cover-wrap { gap: 0; } .arena-match .arena-cover-cap { padding: 12px 14px 0; }
 .arena-cover-tag { position: absolute; top: 12px; left: 12px; z-index: 1; height: 26px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 8px; background: rgba(16, 26, 32, .72); color: #fff; font-size: 12px; font-weight: 700; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .arena-cover[data-r="4-3"] { aspect-ratio: 4 / 3; } .arena-cover[data-r="16-10"] { aspect-ratio: 16 / 10; } .arena-cover[data-r="2-1"] { aspect-ratio: 2 / 1; } .arena-cover[data-r="3-1"] { aspect-ratio: 3 / 1; } .arena-cover[data-r="8-3"] { aspect-ratio: 8 / 3; }
 
@@ -630,6 +637,12 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 .arena-tier-lines { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .arena-tier-lines span { display: grid; gap: 1px; padding: 8px 10px; border-radius: 10px; background: var(--ar-soft); font-size: 11.5px; color: var(--ar-muted); } .arena-tier-lines b { font-size: 14px; color: var(--ar-text); font-variant-numeric: tabular-nums; }
 .arena-tier-lines span[data-k="win"] b { color: var(--ar-good); } .arena-tier-lines span[data-k="loss"] b { color: var(--ar-bad); }
 .arena-tier-foot { font-size: 12.5px; line-height: 1.4; color: var(--ar-muted); }
+/* passe do desafio: mesmo cartão das faixas com valor; o bilhete e o contador ficam numa linha só */
+.arena-tier-pass { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; background: var(--ar-soft); color: var(--ar-muted); font-size: 12.5px; font-weight: 600; }
+.arena-tier-pass svg { flex: none; color: var(--ar-text); }
+.arena-tier-pass > b { font-size: 19px; line-height: 1; font-weight: 700; color: var(--ar-text); font-variant-numeric: tabular-nums; }
+.arena-tier-pass > em { margin-left: auto; font-style: normal; font-size: 12px; font-weight: 600; }
+.arena-tier[data-have="0"] .arena-tier-pass svg, .arena-tier[data-have="0"] .arena-tier-pass > b { color: var(--ar-muted); opacity: .75; }
 
 .arena-money { display: grid; gap: 8px; padding: 14px; border-radius: 16px; border: 1px solid var(--ar-line); background: var(--ar-panel); }
 .arena-money > b { font-size: 15px; } .arena-money-big { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; } .arena-money-big strong { font-size: 26px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .arena-money-big span { font-size: 13px; color: var(--ar-muted); }

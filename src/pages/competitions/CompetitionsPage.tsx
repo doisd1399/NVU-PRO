@@ -21,6 +21,8 @@ import { PassCheckoutScreen } from "../../components/competitions/PassCheckout";
 import { CompetitionPrizesSection } from "../../components/competitions/CompetitionPrizesSection";
 import { DestaquesView, GaragemView, PagamentoView, PasseView, SECTION_TITLE, TransporteView, VeiculoView, relevantCompetitions, type SectionView } from "./ArenaSections";
 import { useCompetitionsData } from "./useCompetitionsData";
+import { prefetchMoneyConfig } from "./useMoneyConfig";
+import { prefetchGarage } from "../../components/competitions/garage";
 import { looksLikeOrganization, useOrganization } from "./useOrganization";
 import "../../components/VoiceAssistantSettings.css";
 
@@ -52,6 +54,8 @@ export default function CompetitionsPage() {
   const label = useSimulatorLabel();
   const uid = String(currentUser?.id || ""), role: "admin" | "driver" = activeRole === "admin" ? "admin" : "driver", organization = useOrganization();
   const data = useCompetitionsData(uid, organization);
+  // Esquenta o que a criação do desafio usa (Garagem e configuração): "Novo desafio" abre sem esperar o servidor.
+  useEffect(() => { if (!uid) return; prefetchGarage(uid); prefetchMoneyConfig(uid); }, [uid]);
   // A tela aberta fica no endereço (?v=): voltar da sala, do perfil ou do Android devolve para a MESMA tela.
   // O Início é a base da Arena: o que se abre a partir dele EMPILHA (o voltar da interface e o do Android retornam ao Início, nunca ao
   // painel do motorista); trocar de aba já fora do Início SUBSTITUI (o histórico não cresce); seções e histórico abertos de uma aba empilham.

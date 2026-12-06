@@ -276,7 +276,18 @@ export const PASS_TIERS = [
 ] as const;
 export type PassTierId = typeof PASS_TIERS[number]["id"];
 export const passTierOf = (id: unknown): (typeof PASS_TIERS)[number] | null => PASS_TIERS.find(tier => tier.id === id) ?? null;
-export type Pass = { id: string; state: "available" | "reserved" | "used"; competitionId: string | null; environment: string; createdAtMs: number };
+/** `tierId` vazio = passe de antes das faixas (conta como Econômico). */
+export type Pass = { id: string; state: "available" | "reserved" | "used"; competitionId: string | null; environment: string; createdAtMs: number; tierId?: PassTierId | "" };
+/** Faixa em que o passe conta: os sem faixa (anteriores às três faixas) valem como Econômico. */
+export const passTierIdOf = (pass: Pick<Pass, "tierId">): PassTierId => passTierOf(pass.tierId)?.id ?? PASS_TIERS[0].id;
+/** Quantos passes DISPONÍVEIS a pessoa tem em cada faixa (Econômico, Mediano e Lucrativo), sempre com as três faixas. */
+export const passAvailableByTier = (passes: Pass[]): Record<PassTierId, number> => {
+  const counts = { economico: 0, mediano: 0, lucrativo: 0 } as Record<PassTierId, number>;
+  for (const pass of passes) if (pass.state === "available") counts[passTierIdOf(pass)]++;
+  return counts;
+};
+/** Um passe disponível da faixa (o mais antigo primeiro) para reservar no desafio; `undefined` se não houver. */
+export const passOfTier = (passes: Pass[], tierId: PassTierId): Pass | undefined => passes.filter(pass => pass.state === "available" && passTierIdOf(pass) === tierId).sort((a, b) => a.createdAtMs - b.createdAtMs || a.id.localeCompare(b.id))[0];
 export const passCounts = (passes: Pass[]) => ({ available: passes.filter(p => p.state === "available").length, reserved: passes.filter(p => p.state === "reserved").length, used: passes.filter(p => p.state === "used").length });
 export type WalletEntry = { id: string; competitionId: string; amountCents: number; state: "pending" | "available" | "in_payment" | "paid" | "void"; payoutId: string | null; /** prêmio, devolução ou gasto da carteira (pagamento de disputa) */ kind?: "prize" | "refund" | "spend" };
 export const WALLET_KIND_LABEL: Record<NonNullable<WalletEntry["kind"]>, string> = { prize: "Prêmio", refund: "Devolução", spend: "Pagamento com a carteira" };

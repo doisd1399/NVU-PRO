@@ -1,4 +1,6 @@
 import React from "react";
+import { Ticket } from "lucide-react";
+import { PASS_TIERS, type PassTierId } from "../../lib/competitions";
 import { durationText, eventPot, eventTable, nextBracket, percentText, prizeTable, reais, tierPreview, type MoneyBracket, type MoneyInfo, type MoneyProjection, type MoneyTier } from "../../lib/competitionMoney";
 import "./PotForecast.css";
 
@@ -18,6 +20,23 @@ export function TierPicker({ tiers, feeBps, participants, winners, value, onChan
           <span data-k="loss">Se perder<b>− {reais(tier.stakeCents)}</b></span>
         </span>
         <span className="arena-tier-foot">Vencedor recebe {reais(p.winCents)}: taxa NVU de {percentText(feeBps)} sobre o total ({reais(p.feeCents)}), descontada do prêmio. Empate e cancelamento não têm taxa. Para sair no zero, vença {p.breakEvenPct}% das disputas.</span>
+      </button>;
+    })}
+  </div>;
+}
+
+/**
+ * Passe do desafio: as três faixas (Econômico, Mediano e Lucrativo) no MESMO visual dos níveis com valor em dinheiro. Cada faixa mostra o bilhete e
+ * quantos passes DISPONÍVEIS a pessoa tem nela (também quando é zero, para ela saber que precisa obter um). Escolher a faixa escolhe o passe que
+ * fica reservado ao enviar o desafio.
+ */
+export function PassTierPicker({ counts, value, onChange }: { counts: Record<PassTierId, number>; value: PassTierId; onChange: (id: PassTierId) => void }) {
+  return <div className="arena-tiers" role="radiogroup" aria-label="Passe do desafio" data-testid="pass-tier-picker">
+    {PASS_TIERS.map(tier => {
+      const n = counts[tier.id] || 0;
+      return <button type="button" key={tier.id} role="radio" aria-checked={value === tier.id} aria-label={`${tier.name}, ${reais(tier.cents)}, ${n} ${n === 1 ? "passe" : "passes"}`} className="arena-tier" data-on={value === tier.id ? "1" : "0"} data-tier={tier.id} data-have={n > 0 ? "1" : "0"} onClick={() => onChange(tier.id)}>
+        <span className="arena-tier-head"><b>{tier.name}</b><strong>{reais(tier.cents)}</strong></span>
+        <span className="arena-tier-pass" data-testid="pass-count"><Ticket size={20} strokeWidth={1.8} aria-hidden="true" /><b>{n}</b><span>{n === 1 ? "passe" : "passes"}</span><em>{n > 0 ? "disponível" : "você não tem"}</em></span>
       </button>;
     })}
   </div>;
