@@ -108,19 +108,19 @@
   animation: pn-up .7s .55s var(--pn-ease) both, pn-shine 6s 2.2s ease-in-out infinite; }
 
 /* ── estado e "Começa em" em placas ── */
-.arena-pista .arena-statusline { gap: 8px 10px; animation: pn-up .7s .65s var(--pn-ease) both; }
+.arena-pista .arena-statusline { gap: 8px; animation: pn-up .7s .65s var(--pn-ease) both; }
 .arena-pista .arena-statusline .arena-state { height: 30px; padding: 0 12px 0 10px; border-radius: 0; gap: 0; background: var(--pn-pill); color: var(--pn-amber); box-shadow: var(--pn-pill-hi); white-space: nowrap;
   font: 800 12px/1 "Saira NVU", "Urbanist", sans-serif; font-stretch: 84%; letter-spacing: .05em; text-transform: uppercase; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
 .arena-pista .arena-statusline .arena-state::before { width: 7px; height: 7px; margin-right: 8px; background: var(--pn-amber-l); animation: pn-dot 1.8s ease-out infinite; }
 .arena-pista .arena-statusline .arena-state[data-tone="good"] { --pn-amber: var(--pn-good); --pn-amber-l: var(--pn-good); background: color-mix(in srgb, var(--pn-good) 14%, transparent); }
 .arena-pista .arena-statusline .arena-state[data-tone="muted"] { --pn-amber: var(--pn-muted); --pn-amber-l: var(--pn-dim); background: color-mix(in srgb, var(--pn-muted) 14%, transparent); }
 .arena-pista .arena-statusline .arena-state[data-tone="muted"]::before { animation: none; }
-.pn-count { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--pn-muted); }
-.pn-count > span:first-child { margin-right: 2px; }
-.pn-seg { position: relative; display: inline-flex; align-items: baseline; gap: 1px; height: 30px; padding: 7px 7px 0; border: 1px solid var(--pn-line2); background: var(--pn-seg); color: var(--pn-text);
+.pn-count { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--pn-muted); }
+.pn-count > span:first-child { margin-right: 1px; }
+.pn-seg { position: relative; display: inline-flex; align-items: baseline; gap: 1px; height: 30px; padding: 7px 5px 0; border: 1px solid var(--pn-line2); background: var(--pn-seg); color: var(--pn-text);
   font: 800 16px/1 "Saira NVU", sans-serif; font-stretch: 85%; font-variant-numeric: tabular-nums; box-shadow: var(--pn-hi), 0 4px 10px rgba(0, 0, 0, .12); animation: pn-flip .6s var(--pn-ease) both; }
 .pn-seg::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--pn-seam); }
-.pn-seg small { font-size: 11px; font-weight: 700; color: var(--pn-muted); margin-left: 1px; }
+.pn-seg small { font-size: 10.5px; font-weight: 700; color: var(--pn-muted); margin-left: 1px; }
 
 /* ── confronto ── */
 .pn-vs { --c: 18px; position: relative; isolation: isolate; overflow: hidden; padding: 1.5px; animation: pn-up .8s .8s var(--pn-ease) both;
