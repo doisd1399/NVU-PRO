@@ -1,2 +1,2 @@
-functions:createCompetitionPassOrder,functions:confirmCompetitionPassOrderSandbox,functions:confirmCompetitionPassOrderPix,functions:declareCompetitionPassOrderPaid,functions:publishCompetitionEvent
-# Etapa 6 (autorizada pelo usuario: "Pode publicar"). Passe em tres faixas de preco fixas (Economico R$10, Mediano R$15, Lucrativo R$20): a faixa vai no pedido e nos passes creditados; evento com taxa publica sem preco unico. Regras, indices e Storage nao mudaram. Dinheiro continua DESLIGADO.
+functions:createCompetitionChallenge,functions:joinCompetitionRoom,functions:listCompetitionRooms
+# Etapa 7 (autorizada pelo usuario: "Sim, pode publicar as 3 funcoes"). Desafio em dupla (2 x 2) com busca automatica de adversarios: sala aberta pairs, adversarios entram um a um; leituras em paralelo e notificacoes simultaneas. Regras, indices e Storage nao mudaram. Dinheiro continua DESLIGADO.
