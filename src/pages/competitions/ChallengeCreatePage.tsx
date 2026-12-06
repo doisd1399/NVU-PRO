@@ -107,7 +107,7 @@ export default function ChallengeCreatePage() {
   const tier = desafio && moneyFits ? desafio.tiers.find(item => item.id === tierId) : undefined, stakers = withPartner ? 4 : 2;
   const minDurationMs = tier && desafio ? Math.min(...desafio.durationsMin) * MINUTE : CHALLENGE_MIN_MS;
   const durations = tier && desafio ? desafio.durationsMin : SUGGESTED_MINUTES;
-  useEffect(() => { if (garage.status === "ready" && !vehicleId && garage.vehicles.length === 1) setVehicleId(garage.vehicles[0].id); }, [garage.status, garage.vehicles, vehicleId]);
+  useEffect(() => { if (garage.status === "ready" && !vehicleId && garage.vehicles.length === 1 && garage.vehicles[0].category) setVehicleId(garage.vehicles[0].id); }, [garage.status, garage.vehicles, vehicleId]);
   const goBack = useArenaBack(), arena = () => goBack(() => navigate(`/${role}/competicoes?v=desafios`, { replace: true }));
   const ownName = String(ownCompany?.companyName || ownCompany?.fleetName || "Sua empresa");
   const ownTarget: Target = { kind: "company", id: String(activeCompanyId || ""), name: ownName, photoURL: String(ownCompany?.logoUrl || ownCompany?.logoURL || "") };
@@ -208,8 +208,8 @@ export default function ChallengeCreatePage() {
 
     <Section title="Sua proposta" aside={simulatorLabel ? <span className="arena-sim-pill" data-testid="simulator-pill" title="Simulador da sua empresa">{simulatorLabel}</span> : undefined}>
       {needGarage ? <div className="arena-field"><span>Seu veículo (da Garagem)</span>
-        <VehiclePicker title="Seu veículo" subtitle="O desafio fica na categoria do veículo que você escolher. Seu adversário pode usar outro veículo da mesma categoria." vehicles={garage.vehicles} value={vehicleId ? [vehicleId] : []} onChange={ids => setVehicleId(ids[0] || "")} viewerId={uid} simulatorId={String(ownCompany?.simulatorId || "")} placeholder="Escolher da Garagem" testId="garage-picker" />
-        {myVehicle ? <Note>Categoria do desafio: {VEHICLE_CATEGORY_LABEL[myVehicle.category]}. Seu adversário usa um veículo dessa categoria da Garagem dele.</Note> : null}</div> : null}
+        <VehiclePicker title="Seu veículo" subtitle="O desafio fica na categoria do veículo que você escolher. Seu adversário pode usar outro veículo da mesma categoria." vehicles={garage.vehicles} value={vehicleId ? [vehicleId] : []} onChange={ids => setVehicleId(ids[0] || "")} viewerId={uid} simulatorId={String(ownCompany?.simulatorId || "")} placeholder="Escolher da Garagem" loading={garage.status === "loading"} testId="garage-picker" />
+        {myVehicle && myVehicle.category ? <Note>Categoria do desafio: {VEHICLE_CATEGORY_LABEL[myVehicle.category]}. Seu adversário usa um veículo dessa categoria da Garagem dele.</Note> : null}</div> : null}
       <div className="arena-field"><span>Como vence</span><Chips<ScoringMode> label="Como vence" value={scoring} onChange={setScoring} items={[{ id: "trips", label: "Mais viagens" }, { id: "race", label: "Corrida" }, { id: "revenue", label: "Faturamento" }]} />
         <Note>{SCORING_LABEL[scoring].rule}</Note></div>
       <div className="arena-field" data-testid={desafio ? "money-block" : "pass-block"}><span>Valor do desafio</span>

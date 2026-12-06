@@ -17,7 +17,7 @@ export type CompetitiveProfile = {
   success: true; kind: "driver" | "company"; id: string; name: string; photoURL: string; description: string; companyId: string; companyName: string; debut: boolean;
   stats: { completed: number; wins: number; losses: number; draws: number } | null;
   recent: { competitionId: string; title: string; modality: Modality; simulatorId: string; outcome: "win" | "loss" | "draw"; endedAtMs: number }[];
-  favorites: ({ vehicleId: string; available: false } | { vehicleId: string; available: true; name: string; category: VehicleCategory; paintCode: string; status: string; companyId: string; companyName: string; simulatorId: string; photoOwnerId: string })[];
+  favorites: ({ vehicleId: string; available: false } | { vehicleId: string; available: true; name: string; /** "" = ainda sem categoria escolhida na Garagem */ category: VehicleCategory | ""; paintCode: string; status: string; companyId: string; companyName: string; simulatorId: string; photoOwnerId: string })[];
 };
 export type ChallengeInput = {
   modality: "duel" | "pairs" | "companies"; opponentIds?: string[]; partnerId?: string; companyId?: string; representativeId?: string; companies?: { companyId: string; representativeId: string }[];
@@ -72,6 +72,8 @@ export const competitionService = {
   leave: (competitionId: string) => call<{ success: true }>("leaveCompetitionEvent", { competitionId }),
   // passes e carteira
   buyPasses: (quantity: number, requestId = newRequestId(), tierId?: string) => call<{ success: true; orderId: string; environment: "test" | "live"; totalCents?: number; pix?: PassOrder["pix"] }>("createCompetitionPassOrder", { quantity, requestId, ...(tierId ? { tierId } : {}) }),
+  /** Passes pagos com o saldo disponível da carteira da Arena (prêmios). O servidor confere o saldo e credita na hora. */
+  buyPassesWithWallet: (quantity: number, tierId: string, requestId = newRequestId()) => call<{ success: true; orderId: string; replayed: boolean; credited: number; totalCents: number; environment: "test" | "live"; balanceCents?: number }>("buyCompetitionPassesWithWallet", { quantity, tierId, requestId }),
   confirmSandboxOrder: (orderId: string) => call<{ success: true; credited: number }>("confirmCompetitionPassOrderSandbox", { orderId }),
   /** "Já paguei": só avisa a NVU para conferir o Pix; não credita nada. */
   declareOrderPaid: (orderId: string, proof?: { storagePath: string; sha256: string; e2eId?: string; ocrText?: string }) => call<{ success: true; replayed: boolean; status: string; autoApproved: boolean; reasons: string[] }>("declareCompetitionPassOrderPaid", { orderId, ...(proof || {}) }),

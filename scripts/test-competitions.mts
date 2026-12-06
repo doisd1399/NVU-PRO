@@ -10,7 +10,7 @@ import {
 } from "../functions/src/competitionsCore.ts";
 import { applyTripWrite, closeCompetition, contestResult, homologate, moveToReview, progressOf, resolveContest, syncProgress, CONFERENCE_GRACE_MS } from "../functions/src/competitionProgress.ts";
 import { cancelOfficialEvent, joinEvent, leaveEvent, publishOfficialEvent, saveCompetitionSettings, saveOfficialEvent } from "../functions/src/competitionEvents.ts";
-import { cancelPassOrder, confirmPixPassOrder, confirmSandboxPassOrder, createPassOrder, creditPassOrder, declarePassOrderPaid, requestPassRefund, requestPayout, savePixReceiver, settlePayout } from "../functions/src/competitionFinance.ts";
+import { buyPassesWithWallet, cancelPassOrder, confirmPixPassOrder, confirmSandboxPassOrder, createPassOrder, creditPassOrder, declarePassOrderPaid, requestPassRefund, requestPayout, savePixReceiver, settlePayout } from "../functions/src/competitionFinance.ts";
 import { crc16 } from "../functions/src/pixBrCode.ts";
 import { LIMITS, eventTimeMs, standingOf, type Terms } from "../functions/src/competitionPolicy.ts";
 import type { Env, Ports } from "../functions/src/competitionShared.ts";
@@ -78,7 +78,7 @@ await test("favoritos: até 3, só da frota da empresa, guardados como REFERÊNC
   await raises(setFavorites(w.db as never, ctx("u1"), { kind: "driver", vehicleIds: ["vB1"] }, envAt(NOW)), /frota cadastrada da empresa/);
   await raises(setFavorites(w.db as never, ctx("u1"), { kind: "driver", vehicleIds: ["vA5"] }, envAt(NOW)), /não está disponível/);
   await raises(setFavorites(w.db as never, ctx("u1"), { kind: "driver", vehicleIds: ["nao-existe"] }, envAt(NOW)), /não foi encontrado/);
-  await setFavorites(w.db as never, ctx("u1"), { kind: "driver", vehicleIds: ["vA1", "vA2", "vA1"] }, envAt(NOW));
+  await setFavorites(w.db as never, ctx("u1"), { kind: "driver", vehicleIds: ["vA1", "vA2", "vA1"], categories: { vA1: "truck", vA2: "carreta" } }, envAt(NOW));
   const stored = w.db.read("competition_profiles/driver_u1") as Record<string, any>;
   assert.deepEqual(stored.favorites.map((f: any) => f.vehicleId), ["vA1", "vA2"]);
   for (const f of stored.favorites) assert.deepEqual(Object.keys(f).sort(), ["addedAtMs", "category", "companyId", "ownerUid", "vehicleId"], "só referência (e a categoria escolhida): nada de nome/placa/foto copiados");
@@ -86,7 +86,7 @@ await test("favoritos: até 3, só da frota da empresa, guardados como REFERÊNC
 await test("favoritos da empresa: só o gestor, e o perfil compõe os dados ATUAIS do veículo (ausentes = indisponível)", async () => {
   const w = world();
   await raises(setFavorites(w.db as never, ctx("u1"), { kind: "company", companyId: "A", vehicleIds: ["vA1"] }, envAt(NOW)), /administra esta empresa/);
-  await setFavorites(w.db as never, ctx("mA"), { kind: "company", companyId: "A", vehicleIds: ["vA1", "vA2"] }, envAt(NOW));
+  await setFavorites(w.db as never, ctx("mA"), { kind: "company", companyId: "A", vehicleIds: ["vA1", "vA2"], categories: { vA1: "truck", vA2: "bus" } }, envAt(NOW));
   w.db.seed("veiculos/vA1", { companyId: "A", name: "Volvo FH Renomeado", plate: "NOVA-1", status: "available" });
   w.db.store.delete("veiculos/vA2");
   const profile = await getCompetitiveProfile(w.db as never, ctx("u2"), { kind: "company", id: "A" }, envAt(NOW));
@@ -667,6 +667,23 @@ await test("reembolso: passe disponível é elegível; reservado precisa liberar
 
 // ───────────────────────── 9. Carteira: solicitação semanal ─────────────────────────
 const entry = (w: ReturnType<typeof world>, id: string, uid: string, cents: number, state: string) => w.db.seed(`competition_wallet_entries/${id}`, { userId: uid, competitionId: "c", amountCents: cents, state, payoutId: null });
+await test("passes com o saldo da carteira: só o saldo DISPONÍVEL do ambiente conta, preço da faixa, pedido já pago, gasto negativo na carteira, passes da faixa na hora; repetir não cobra de novo; saldo insuficiente é recusado", async () => {
+  const w = world(); entry(w, "b1", "u1", 1500, "available"); entry(w, "b2", "u1", 1000, "available"); entry(w, "b3", "u1", 9999, "pending");
+  w.db.seed("competition_wallet_entries/b4", { userId: "u1", competitionId: "c", amountCents: 5000, state: "available", payoutId: null, environment: "live" });
+  await raises(buyPassesWithWallet(w.db as never, ctx("u1"), { requestId: "w0", quantity: 3, tierId: "economico" }, envAt(NOW)), /WALLET_INSUFFICIENT/);
+  await raises(buyPassesWithWallet(w.db as never, ctx("u1"), { requestId: "w0", quantity: 1, tierId: "vip" }, envAt(NOW)), /faixa de passe válida/);
+  await raises(buyPassesWithWallet(w.db as never, ctx("u1"), { requestId: "w0", quantity: 11, tierId: "economico" }, envAt(NOW)), /1 a 10/);
+  const done = await buyPassesWithWallet(w.db as never, ctx("u1"), { requestId: "w1", quantity: 1, tierId: "lucrativo" }, envAt(NOW));
+  assert.deepEqual([done.replayed, done.credited, done.totalCents, done.environment, done.balanceCents], [false, 1, 2000, "test", 500]);
+  const order = w.db.read(`competition_pass_orders/${done.orderId}`) as any; assert.deepEqual([order.status, order.provider, order.tierId, order.totalCents, order.ownerId], ["paid", "wallet", "lucrativo", 2000, "u1"]);
+  const spend = w.db.read(`competition_wallet_entries/spend_${done.orderId}`) as any; assert.deepEqual([spend.amountCents, spend.state, spend.kind, spend.userId], [-2000, "available", "spend", "u1"]);
+  const passes = w.db.collection("competition_passes").where("orderId", "==", done.orderId).run(); assert.equal(passes.size, 1);
+  passes.docs.forEach((row: any) => assert.deepEqual([row.get("ownerId"), row.get("state"), row.get("tierId"), row.get("source")], ["u1", "available", "lucrativo", "wallet"]));
+  const again = await buyPassesWithWallet(w.db as never, ctx("u1"), { requestId: "w1", quantity: 1, tierId: "lucrativo" }, envAt(NOW)); assert.equal(again.replayed, true);
+  assert.equal(w.db.collection("competition_wallet_entries").where("kind", "==", "spend").run().size, 1, "repetir o pedido não cobra de novo");
+  await raises(buyPassesWithWallet(w.db as never, ctx("u1"), { requestId: "w2", quantity: 1, tierId: "economico" }, envAt(NOW)), /R\$ 5,00/);
+  await raises(buyPassesWithWallet(w.db as never, ctx("u2"), { requestId: "w1", quantity: 1, tierId: "economico" }, envAt(NOW)), /WALLET_INSUFFICIENT/, "quem não tem saldo não compra");
+});
 await test("pagamento: uma solicitação por semana (seg–dom, Brasília), mínimo R$ 20,00 (inclusive), Pix obrigatório, em ambiente de TESTES", async () => {
   const w = world(); entry(w, "e1", "u1", 1500, "available"); entry(w, "e2", "u1", 499, "available"); entry(w, "e3", "u1", 9999, "pending");
   await raises(requestPayout(w.db as never, ctx("u1"), {}, envAt(NOW)), /R\$ 20,00/);

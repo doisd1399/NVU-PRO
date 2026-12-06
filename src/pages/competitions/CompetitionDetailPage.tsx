@@ -29,7 +29,7 @@ import { ChallengeMoneySummary, MoneyResult, PotPanel } from "../../components/c
 import { reais, type RematchState } from "../../lib/competitionMoney";
 import { useMoneyConfig } from "./useMoneyConfig";
 import { useOrganization } from "./useOrganization";
-import { VehicleCover, challengeSlides } from "../../components/competitions/VehicleCover";
+import { VehicleHero, challengeSlides } from "../../components/competitions/VehicleCover";
 import "../../components/VoiceAssistantSettings.css";
 
 const RESPONSE_TEXT: Record<Member["response"], string> = { accepted: "Aceitou", pending: "Aguardando resposta", declined: "Recusou" };
@@ -87,7 +87,8 @@ export default function CompetitionDetailPage() {
     try { await work(); toast.success(success); } catch (e) { toast.error(competitionErrorMessage(e)); } finally { setBusy(false); }
   };
   const managed = role === "admin" && activeCompanyId ? [activeCompanyId] : [];
-  const shell = (children: React.ReactNode, backLabel = "Competição") => <ArenaShell onBack={back} backLabel={backLabel}>{children}</ArenaShell>;
+  // Desafio: a foto do veículo vai de ponta a ponta por trás do cabeçalho (o botão de voltar fica sobre ela).
+  const shell = (children: React.ReactNode, backLabel = "Competição", hero?: React.ReactNode) => <ArenaShell onBack={hero ? undefined : back} backLabel={backLabel} hero={hero}>{children}</ArenaShell>;
   if (comp === undefined) return shell(<Empty title="Carregando…" />);
   if (!comp) return shell(<Empty title="Não encontrada">{error ? "Esta competição não está disponível para você." : "Competição não encontrada."}</Empty>);
 
@@ -121,11 +122,12 @@ export default function CompetitionDetailPage() {
     return { modality: comp.modality, opponents: foes.map(asTarget), partner: mates[0] ? asTarget(mates[0]) : null, tierId: stakeMoney?.tierId || "", scoring: comp.terms.mode === "race" ? "race" as const : "trips" as const, goal: comp.terms.tripGoal || 5, minValueCents: comp.terms.minValueCents };
   })() : null;
 
+  const coverSub = `${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`;
   return shell(<>
     {!online ? <OfflineBanner /> : null}
     {isEvent && event?.posterUrl ? <PosterHero src={event.posterUrl} title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} />
       : isEvent ? <Cover src={sceneFor(comp)} ratio="16-10" title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} below />
-      : <VehicleCover slides={challengeSlides(comp)} ratio="16-10" title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} testId="room-cover" />}
+      : <div className="arena-cover-cap" data-testid="room-cover-cap"><strong>{comp.title}</strong><small>{coverSub}</small></div>}
     <div className="arena-sec" style={{ gap: 8 }}>
       <State tone={comp.status === "completed" ? "good" : undefined}>{stateText(comp, joined)}</State>
       <span className="arena-note">{clock.text}{comp.status === "live" ? ` · atualizado ${progress.updatedAtMs ? hourText(progress.updatedAtMs) : "ainda sem registros"}` : ""}</span>
@@ -133,11 +135,6 @@ export default function CompetitionDetailPage() {
     </div>
     {!isEvent ? <div className="arena-card"><Versus {...stageSlots(comp, uid)} score={showProgress && scoring ? `${scoreOf(sides.left)} × ${scoreOf(sides.right)}` : undefined} caption={showProgress && scoring ? (mode === "revenue" ? "faturamento" : "viagens válidas") : MODALITY_LABEL[comp.modality]} /></div> : null}
 
-    {!isEvent && !showProgress && Object.keys(comp.members).length ? <Section title="Veículos"><div className="arena-card" data-testid="room-vehicles" style={{ gap: 14 }}>
-      {[...Object.values(comp.members)].sort((a, b) => Number(b.uid === uid) - Number(a.uid === uid)).map(m => <div key={m.uid} data-vehicle-of={m.uid}>
-        <small className="arena-note">{m.uid === uid ? "Você" : m.name}</small><VehicleStrip member={m} viewerId={uid} simulatorId={comp.terms.simulatorId} /></div>)}
-      {comp.open && Object.keys(comp.members).length < 2 ? <small className="arena-note">O veículo do adversário aparece quando ele entrar na sala.</small> : null}
-    </div></Section> : null}
 
     {comp.proposal ? <div className="arena-card" data-tone="state" role="status"><b>Proposta de alteração</b>
       <span className="arena-note">{comp.proposal.aspects.join(", ")} (versão {comp.proposal.version}). {fmtDateTime(comp.proposal.terms.startsAtMs)} → {fmtDateTime(comp.proposal.terms.endsAtMs)}. Nada muda até todos aceitarem.</span>
@@ -148,7 +145,7 @@ export default function CompetitionDetailPage() {
     {needsAction || view.canPropose || view.canCancel || (isEvent && (joined && preStart || organization && (preStart || comp.status === "draft"))) ? <Section title="Sua vez">
       {view.canRespond ? <div className="arena-card" data-testid="invite-conditions"><b>Condições do convite</b>{creator && creator.uid !== uid ? <span className="arena-invite-from" data-testid="invite-from"><Ava name={creator.name} photoURL={creator.photoURL} uid={creator.uid} size="sm" /><span><b>{creator.name}</b> chamou você para este desafio{creator.companyName ? ` · ${creator.companyName}` : ""}.</span></span> : null}{stakeMoney ? <ChallengeMoneySummary money={stakeMoney} participants={Math.max(2, Object.keys(comp.members).length)} /> : null}<Conditions c={comp} />{creatorProfile ? <OpponentVehicles kind={creatorProfile.kind} id={creatorProfile.id} name={creatorProfile.name} viewerId={uid} forInvite={false} /> : null}<Note>{PRO_MODE_RULE.long}</Note><Note tone="warn">Responda até {fmtDateTime(inviteDeadlineMs(comp))}. Sem resposta, o convite expira e {stakeMoney ? "o valor pago por quem convidou volta" : "o passe de quem convidou volta"}.</Note>{stakeMoney && !moneyConfig.available ? <Note tone="warn">O dinheiro nas disputas ainda não está liberado para você. Você pode recusar, ou aguardar a liberação.</Note> : null}</div> : null}
       {view.canRespond && byGarage ? <div className="arena-field"><span>Seu veículo ({VEHICLE_CATEGORY_LABEL[category as VehicleCategory]})</span>
-        <VehiclePicker title="Seu veículo" subtitle={`Este desafio é de ${VEHICLE_CATEGORY_LABEL[category as VehicleCategory]}. Escolha um veículo dessa categoria da sua Garagem: pode ser outro modelo.`} vehicles={myVehicles} value={vehicleId ? [vehicleId] : []} onChange={ids => setVehicleId(ids[0] || "")} viewerId={uid} simulatorId={comp.terms.simulatorId} placeholder="Escolher da Garagem" testId="garage-picker" />
+        <VehiclePicker title="Seu veículo" subtitle={`Este desafio é de ${VEHICLE_CATEGORY_LABEL[category as VehicleCategory]}. Escolha um veículo dessa categoria da sua Garagem: pode ser outro modelo.`} vehicles={myVehicles} value={vehicleId ? [vehicleId] : []} onChange={ids => setVehicleId(ids[0] || "")} viewerId={uid} simulatorId={comp.terms.simulatorId} placeholder="Escolher da Garagem" loading={garage.status === "loading"} testId="garage-picker" />
         {garage.status === "ready" && !myVehicles.length ? <Note tone="warn">Você não tem {VEHICLE_CATEGORY_LABEL[category as VehicleCategory]} na Garagem. Adicione em Arena › Garagem para aceitar.</Note> : null}</div> : null}
       {view.canRespond ? <div className="arena-btns"><ArenaButton variant="solid" icon="check" disabled={busy || (byGarage && !vehicleId) || Boolean(stakeMoney && !moneyConfig.available)} onClick={() => stakeMoney ? setPayFor("accept") : void act(() => byGarage ? competitionService.respond(comp.id, "accept", undefined, vehicleId) : competitionService.respond(comp.id, "accept"), "Convite aceito.")}>{stakeMoney ? `Pagar ${reais(stakeMoney.stakeCents)} e aceitar` : "Aceitar"}</ArenaButton><ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => competitionService.respond(comp.id, "decline"), "Convite recusado.")}>Recusar</ArenaButton></div> : null}
       {view.managerAuthCompanyIds.map(companyId => <div className="arena-card" key={companyId}><span className="arena-note">Autorize ou recuse a representação da sua empresa neste confronto.</span>
@@ -159,9 +156,9 @@ export default function CompetitionDetailPage() {
         {view.presenceDone ? <Note>Presença confirmada com {me?.vehicle?.name}. Você pode trocar o veículo até o início.</Note> : null}
         <div className="arena-field"><span>Seu veículo</span>
           <VehiclePicker title="Escolha seu veículo" subtitle={byGarage ? `Veículos de ${VEHICLE_CATEGORY_LABEL[category as VehicleCategory]} da sua Garagem. Pode ser outro modelo que o do adversário.` : comp.terms.vehicles.mode === "models" ? `Neste desafio valem só: ${comp.terms.vehicles.models.join(", ")}.` : "Qualquer veículo da frota da sua empresa vale neste desafio."} vehicles={myVehicles} value={vehicleId ? [vehicleId] : []} onChange={ids => setVehicleId(ids[0] || "")}
-            viewerId={uid} simulatorId={comp.terms.simulatorId} blocked={vehicle => byGarage ? null : vehicleRuleReason(comp.terms.vehicles, vehicle)} placeholder="Escolher veículo" testId="vehicle-picker" />
+            viewerId={uid} simulatorId={comp.terms.simulatorId} blocked={vehicle => byGarage ? null : vehicleRuleReason(comp.terms.vehicles, vehicle)} placeholder="Escolher veículo" loading={byGarage && garage.status === "loading"} testId="vehicle-picker" />
           {comp.terms.vehicles.mode === "models" ? <Note>Veículos permitidos: {comp.terms.vehicles.models.join(", ")}.</Note> : null}</div>
-        {!myVehicles.length ? <Note tone="warn">{byGarage ? `Você não tem ${VEHICLE_CATEGORY_LABEL[category as VehicleCategory]} na Garagem. Adicione em Arena › Garagem.` : "Nenhum veículo disponível na frota carregada. Troque para a empresa que você representa e tente de novo."}</Note> : null}
+        {!myVehicles.length && !(byGarage && garage.status === "loading") ? <Note tone="warn">{byGarage ? `Você não tem ${VEHICLE_CATEGORY_LABEL[category as VehicleCategory]} na Garagem. Adicione em Arena › Garagem.` : "Nenhum veículo disponível na frota carregada. Troque para a empresa que você representa e tente de novo."}</Note> : null}
         <ArenaButton variant="solid" icon="check" disabled={busy || !vehicleId} onClick={() => void act(() => competitionService.confirmPresence(comp.id, vehicleId), "Presença confirmada.")}>Confirmar presença</ArenaButton></div> : null}
       {canJoin ? <ArenaButton variant="solid" disabled={busy} onClick={() => setSheet("join")}>{`Inscrever-se (${comp.participantIds.length}/${event?.capacity})`}</ArenaButton> : null}
       {isEvent && !joined && full && comp.status === "invited" ? <Note>Todas as vagas foram preenchidas.</Note> : null}
@@ -248,7 +245,7 @@ export default function CompetitionDetailPage() {
     {payFor === "join" && potMoney ? <MoneyPayScreen uid={uid} config={moneyConfig} request={{ purpose: "event_entry", entryCents: potMoney.entryCents, amountCents: potMoney.entryCents, label: `Inscrição · ${comp.title}`, detail: "Fica retida até o resultado. Se o evento não chegar ao mínimo de inscritos, volta para a sua carteira." }} onClose={() => setPayFor("")} onPaid={paymentId => { setPayFor(""); void act(() => competitionService.join(comp.id, paymentId), "Inscrição feita. O valor ficou retido até o resultado."); }} /> : null}
     {sheet === "propose" ? <ProposeSheet comp={comp} onClose={() => setSheet("")} /> : null}
     {sheet === "contest" ? <ContestSheet comp={comp} onClose={() => setSheet("")} /> : null}
-  </>, isEvent ? "Evento" : "Desafio");
+  </>, isEvent ? "Evento" : "Desafio", isEvent ? undefined : <VehicleHero slides={challengeSlides(comp)} title={comp.title} onBack={back} backLabel="Desafio" testId="room-cover" />);
 }
 
 function ProposeSheet({ comp, onClose }: { comp: Competition; onClose: () => void }) {

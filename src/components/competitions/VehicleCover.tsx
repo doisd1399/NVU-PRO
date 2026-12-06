@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import { CINEMATIC_OVERLAY_QUERY, useHeaderOverlay } from "./ArenaCinematicHero";
 import type { Competition, Member } from "../../lib/competitions";
 import type { CinematicScene } from "./arenaCinematicCatalog";
 import { createCinematicEngine } from "./arenaCinematicEngine";
@@ -85,10 +87,8 @@ function Single({ src }: { src: string }) {
   return <img className="arena-vcov-single" src={failed ? baia : src} alt="" loading="lazy" decoding="async" onError={() => { if (!failed) setFailed(true); }} />;
 }
 
-/** Capa com o título e a linha de apoio ABAIXO da imagem (como `Cover … below`): sobre a foto ficam só o papel e o nome do veículo. */
-export function VehicleCover({ slides, viewerId: _viewerId, ratio = "2-1", tag, title, sub, onClick, testId = "vehicle-cover" }: {
-  slides: VehicleSlide[]; viewerId?: string; ratio?: "16-10" | "2-1"; tag?: string; title?: string; sub?: string; onClick?: () => void; testId?: string;
-}) {
+/** Estado comum da capa (cartão e topo da sala): fotos achadas, modo (carregando / baia / uma foto / alternando), rótulo e marcadores. */
+function useCover(slides: VehicleSlide[]) {
   const guess = useSimulatorGuesses();
   const refs = slides.map((s): PhotoRef | null => s.source ? { userId: s.source.userId, vehicleId: s.source.vehicleId, simulatorIds: guess(...s.source.simulatorIds), name: s.name } : null);
   const { srcs, ready } = useArenaPhotos(refs), [index, setIndex] = useState(0);
@@ -106,12 +106,70 @@ export function VehicleCover({ slides, viewerId: _viewerId, ratio = "2-1", tag, 
   const labelNode = label && ready ? <span className="arena-vcov-label" key={`${index}:${label.key}`} data-side={label.side} data-testid="vehicle-cover-label">
     <small>{label.role}{label.real ? "" : " · sem foto"}</small><b>{label.name}</b></span> : null;
   const dots = mode === "rotate" ? <span className="arena-vcov-dots" aria-hidden="true">{shown.map((s, i) => <i key={s.key} data-on={i === index ? "1" : "0"} />)}</span> : null;
-  const body = <>{media}{labelNode ? <span className="arena-vcov-shade" aria-hidden="true" /> : null}{labelNode}{dots}{tag ? <span className="arena-cover-tag">{tag}</span> : null}</>;
   const vehicles = shown.length ? shown.map(s => `${s.role}: ${s.name}`).join("; ") : "";
+  return { mode, shown, media, labelNode, dots, vehicles };
+}
+
+/** Capa com o título e a linha de apoio ABAIXO da imagem (como `Cover … below`): sobre a foto ficam só o papel e o nome do veículo. */
+export function VehicleCover({ slides, viewerId: _viewerId, ratio = "2-1", tag, title, sub, onClick, testId = "vehicle-cover" }: {
+  slides: VehicleSlide[]; viewerId?: string; ratio?: "16-10" | "2-1"; tag?: string; title?: string; sub?: string; onClick?: () => void; testId?: string;
+}) {
+  const { mode, shown, media, labelNode, dots, vehicles } = useCover(slides);
+  const body = <>{media}{labelNode ? <span className="arena-vcov-shade" aria-hidden="true" /> : null}{labelNode}{dots}{tag ? <span className="arena-cover-tag">{tag}</span> : null}</>;
   const attrs = { className: "arena-cover arena-vcov", "data-r": ratio, "data-plain": "1", "data-mode": mode, "data-count": shown.length, "data-testid": testId };
   return <div className="arena-cover-wrap">
     {onClick ? <button type="button" {...attrs} onClick={onClick} aria-label={vehicles ? `${title || "Desafio"}. ${vehicles}` : title}>{body}</button>
       : <div {...attrs} role={vehicles ? "img" : undefined} aria-label={vehicles || undefined}>{body}</div>}
     {title || sub ? <div className="arena-cover-cap">{title ? <strong>{title}</strong> : null}{sub ? <small>{sub}</small> : null}</div> : null}
   </div>;
+}
+
+/** Proporção da primeira foto real (largura ÷ altura), para a capa do topo mostrar a foto INTEIRA. Sem foto: 16:9. */
+function useNaturalRatio(src: string): number {
+  const [ratio, setRatio] = useState(16 / 9);
+  useEffect(() => {
+    if (!src || typeof Image === "undefined") return;
+    let alive = true;
+    const img = new Image();
+    img.onload = () => { if (alive && img.naturalWidth > 0 && img.naturalHeight > 0) setRatio(Math.min(2.6, Math.max(1.1, img.naturalWidth / img.naturalHeight))); };
+    img.src = src;
+    return () => { alive = false; };
+  }, [src]);
+  return ratio;
+}
+
+/**
+ * Topo da sala do desafio: a foto do veículo de PONTA A PONTA e POR TRÁS do cabeçalho do app (que fica transparente, com ícones brancos,
+ * como no início da Arena e no perfil competitivo); ao rolar para baixo da foto o cabeçalho volta a ser sólido. A altura segue a proporção
+ * da foto, para ela aparecer inteira como na Garagem. O botão de voltar fica sobre a imagem, logo abaixo do cabeçalho; o título e a linha de
+ * apoio ficam na página, logo abaixo da imagem.
+ */
+export function VehicleHero({ slides, title, onBack, backLabel = "Desafio", testId = "room-cover" }: {
+  slides: VehicleSlide[]; /** só para a leitura de tela: o título visível fica logo abaixo da foto, na página */ title?: string; onBack?: () => void; backLabel?: string; testId?: string;
+}) {
+  const { mode, shown, media, labelNode, dots, vehicles } = useCover(slides);
+  const rootRef = useRef<HTMLElement>(null), ratio = useNaturalRatio(shown.find(s => s.real)?.src || "");
+  useHeaderOverlay(rootRef, true);
+  // distância do topo da tela até a base do cabeçalho (só no celular, onde a foto passa por trás dele)
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root || typeof window === "undefined") return;
+    const mq = typeof window.matchMedia === "function" ? window.matchMedia(CINEMATIC_OVERLAY_QUERY) : null;
+    const measure = () => {
+      const header = document.querySelector<HTMLElement>(".nvu-native-header, .nvu-admin-header");
+      const top = mq?.matches && header ? Math.round(header.getBoundingClientRect().bottom) : 0;
+      root.style.setProperty("--pb-top", `${Math.max(0, top)}px`);
+    };
+    measure();
+    window.addEventListener("resize", measure, { passive: true });
+    mq?.addEventListener?.("change", measure);
+    return () => { window.removeEventListener("resize", measure); mq?.removeEventListener?.("change", measure); };
+  }, []);
+  return <section className="arena-vhero arena-vcov" ref={rootRef} style={{ "--vh-r": ratio.toFixed(4) } as React.CSSProperties} data-mode={mode} data-count={shown.length} data-testid={testId}
+    aria-label={vehicles ? `${title || "Desafio"}. ${vehicles}` : title || "Desafio"}>
+      {media}
+      <span className="arena-vhero-shade" aria-hidden="true" />
+      {labelNode}{dots}
+      {onBack ? <div className="arena-pbanner-top"><button type="button" className="arena-pbanner-back" aria-label="Voltar" onClick={onBack}><ArrowLeft size={20} aria-hidden="true" /></button><span>{backLabel}</span></div> : null}
+    </section>;
 }

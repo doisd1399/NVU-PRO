@@ -79,7 +79,7 @@ export default function RoomsPage() {
           {room.money ? <Row label="Valor">{reais(room.money.stakeCents)} cada</Row> : null}
         </Rows>
         {selected ? <div className="arena-field"><span>Seu veículo {cat ? `(${VEHICLE_CATEGORY_LABEL[cat]})` : ""}</span>
-          <VehiclePicker title="Seu veículo" subtitle="Escolha da sua Garagem. Pode ser outro modelo que o do adversário." vehicles={mine} value={vehicleId ? [vehicleId] : []} onChange={ids => setVehicleId(ids[0] || "")} viewerId={uid} simulatorId={t.simulatorId} placeholder="Escolher da Garagem" testId="room-vehicle" />
+          <VehiclePicker title="Seu veículo" subtitle="Escolha da sua Garagem. Pode ser outro modelo que o do adversário." vehicles={mine} value={vehicleId ? [vehicleId] : []} onChange={ids => setVehicleId(ids[0] || "")} viewerId={uid} simulatorId={t.simulatorId} placeholder="Escolher da Garagem" loading={garage.status === "loading"} testId="room-vehicle" />
           {garage.status === "ready" && !mine.length ? <Note tone="warn">Você não tem {cat ? VEHICLE_CATEGORY_LABEL[cat] : "veículo"} na Garagem. Adicione em Arena › Garagem.</Note> : null}
           <ArenaButton variant="solid" icon="check" disabled={busy || !vehicleId || !online || Boolean(room.money && !moneyConfig.available)} onClick={() => room.money ? setPaying(room) : void join(room)}>{busy ? "Entrando…" : room.money ? `Pagar ${reais(room.money.stakeCents)} e entrar` : "Entrar na sala"}</ArenaButton></div>
           : <ArenaButton variant="solid" icon="none" onClick={() => { setOpenId(room.competitionId); setVehicleId(""); }}>Entrar</ArenaButton>}

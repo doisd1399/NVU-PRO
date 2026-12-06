@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, CalendarCheck2, Check, Clock3, Copy, Minus, Plus, RotateCcw, Swords, Upload } from "lucide-react";
+import { ArrowLeft, CalendarCheck2, Check, Clock3, Copy, Landmark, Minus, Plus, RotateCcw, Swords, Upload, Wallet } from "lucide-react";
 import { registerOptionModal } from "../../lib/optionModalStack";
 import { PASS_TIERS, competitionErrorMessage, financeEnvironment, formatMoneyCents, passTierOf, type Pass, type PassOrder, type PassTierId, type Settings } from "../../lib/competitions";
 import { competitionService } from "../../services/competitionService";
@@ -16,7 +16,7 @@ type Step = "choose" | "pix" | "waiting";
 type Live = { orderId: string; totalCents: number; quantity: number; pix: PassOrder["pix"]; environment: "test" | "live" };
 
 /**
- * Obter passe: escolher a quantidade, pagar por Pix na conta da NVU e receber o passe.
+ * Obter passe: escolher a quantidade, pagar por Pix na conta da NVU (ou com o saldo da carteira, se houver) e receber o passe.
  * Pix real: o código vem pronto do servidor (chave cadastrada no Painel Sênior, valor exato e código do pedido); a pessoa paga no banco e ENVIA O
  * COMPROVANTE; o passe só é creditado quando a NVU confere o recebimento; esta tela acompanha o pedido em tempo real. Ambiente de testes: nenhum código real, pagamento simulado.
  */
@@ -28,7 +28,7 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
   const obtainedRef = useRef(onObtained); obtainedRef.current = onObtained;
   const environment = settings ? financeEnvironment(settings) : "test";
   // O que a pessoa recebe se vencer um desafio da faixa: os dois lados colocam o valor da faixa e a NVU fica com a taxa (a do servidor; 15% se ainda não carregou).
-  const { config: money } = useMoneyConfig(String(useSessionStore().currentUser?.id || "")), feeBps = money.desafio?.feeBps ?? 1500;
+  const { config: money, reload: reloadMoney } = useMoneyConfig(String(useSessionStore().currentUser?.id || "")), feeBps = money.desafio?.feeBps ?? 1500;
   const winOf = (cents: number) => tierPreview(cents, feeBps).winCents;
   const [tierId, setTierId] = useState<PassTierId>(() => passTierOf(resume?.tierId)?.id ?? PASS_TIERS[0].id), price = (passTierOf(tierId) ?? PASS_TIERS[0]).cents;
   const [quantity, setQuantity] = useState(1), [busy, setBusy] = useState(false), [error, setError] = useState(""), [copied, setCopied] = useState("");
@@ -36,6 +36,10 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
   const [order, setOrder] = useState<Live | null>(() => resume ? { orderId: resume.id, totalCents: resume.totalCents, quantity: resume.quantity, pix: resume.pix, environment: resume.environment } : null);
   const [step, setStep] = useState<Step>(() => resume ? (resume.buyerDeclaredAtMs > 0 ? "waiting" : "pix") : "choose");
   const available = passes.filter(p => p.state === "available").length;
+  // Saldo da carteira (prêmios ganhos): com saldo, a pessoa pode pagar os passes com ele; o servidor confere o saldo de novo.
+  const walletCents = Math.max(0, Number(money.walletCents) || 0), canWallet = walletCents >= price * quantity;
+  const [method, setMethod] = useState<"" | "wallet" | "pix">(""), [walletRequestId] = useState(() => competitionService.newRequestId());
+  const useWallet = canWallet && (method ? method === "wallet" : true);
   const test = (order?.environment || environment) === "test";
 
   useEffect(() => {
@@ -70,6 +74,13 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
       setOrder({ orderId: result.orderId, totalCents: Number(result.totalCents) || price * quantity, quantity, pix: live ? result.pix || null : null, environment: live ? "live" : "test" });
       setStep("pix");
     } catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
+  };
+  const payWithWallet = async () => {
+    setBusy(true); setError("");
+    try {
+      const done = await competitionService.buyPassesWithWallet(quantity, tierId, walletRequestId); reloadMoney();
+      obtainedRef.current({ count: Math.max(1, Number(done.credited) || quantity), environment: done.environment === "live" ? "live" : "test" });
+    } catch (e) { setError(competitionErrorMessage(e)); reloadMoney(); } finally { setBusy(false); }
   };
   const simulate = async () => {
     if (!order) return; setBusy(true); setError("");
@@ -127,6 +138,12 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
           <button type="button" aria-label="Mais um passe" disabled={quantity >= MAX || busy} onClick={() => setQuantity(q => Math.min(MAX, q + 1))}><Plus size={18} /></button>
         </div>
       </div>
+      {walletCents > 0 ? <div className="buy-methods" role="radiogroup" aria-label="Forma de pagamento" data-testid="buy-methods">
+        <button type="button" role="radio" aria-checked={useWallet} data-on={useWallet ? "1" : "0"} disabled={!canWallet || busy} data-testid="buy-method-wallet" onClick={() => setMethod("wallet")}>
+          <Wallet size={18} aria-hidden="true" /><span><b>Saldo da carteira</b><small>{canWallet ? `Você tem ${reais(walletCents)}` : `Você tem ${reais(walletCents)} (insuficiente)`}</small></span></button>
+        <button type="button" role="radio" aria-checked={!useWallet} data-on={!useWallet ? "1" : "0"} disabled={busy} data-testid="buy-method-pix" onClick={() => setMethod("pix")}>
+          <Landmark size={18} aria-hidden="true" /><span><b>{test ? "Pix (simulado)" : "Pix"}</b><small>{test ? "Nenhum valor real" : "Pague no app do banco e envie o comprovante"}</small></span></button>
+      </div> : null}
       {error ? <p className="buy-msg" data-tone="bad" role="alert">{error}</p> : null}
     </div> : null}
 
@@ -167,7 +184,8 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
     <footer className="buy-foot">
       {step === "choose" ? <>
         <div className="buy-total"><small>Total</small><b data-testid="buy-sum">{formatMoneyCents(total)}</b></div>
-        <button type="button" className="buy-cta" data-v="primary" disabled={busy || price == null} onClick={() => void pay()}>{busy ? "Gerando Pix…" : "Pagar com Pix"}</button>
+        {useWallet ? <button type="button" className="buy-cta" data-v="primary" disabled={busy} data-testid="buy-wallet" onClick={() => void payWithWallet()}>{busy ? "Pagando…" : "Pagar com saldo"}</button>
+          : <button type="button" className="buy-cta" data-v="primary" disabled={busy || price == null} onClick={() => void pay()}>{busy ? "Gerando Pix…" : "Pagar com Pix"}</button>}
       </> : step === "pix" && order ? order.environment === "live" ? <>
         <button type="button" className="buy-cta" data-v="primary" data-wide="1" disabled={busy || !file || Boolean(fileProblem)} onClick={() => void sendProof()}>{busy ? "Lendo o comprovante…" : "Enviar comprovante"}</button>
         <button type="button" className="buy-link" disabled={busy} onClick={() => void cancel()}>Cancelar pedido</button>

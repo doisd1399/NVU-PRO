@@ -41,8 +41,10 @@ const MAX_FAVORITES = 3;
 /** Garagem: até 3 veículos. Cada um tem uma categoria (Truck, Carreta ou Ônibus): é ela que decide em quais desafios o veículo pode entrar. */
 export function FavoritesSheet({ profile, vehicles, onClose, onSaved }: { profile: CompetitiveProfile; vehicles: { id: string; companyId: string; name: string; status?: string }[]; onClose: () => void; onSaved: () => void }) {
   const [picked, setPicked] = useState<string[]>(profile.favorites.filter(f => f.available).map(f => f.vehicleId)), [busy, setBusy] = useState(false), [error, setError] = useState(""), [full, setFull] = useState(false);
-  const [cats, setCats] = useState<Record<string, VehicleCategory>>(() => Object.fromEntries(profile.favorites.filter(f => f.available).map(f => [f.vehicleId, (f as { category: VehicleCategory }).category])));
-  const categoryOf = (id: string): VehicleCategory => cats[id] || "truck";
+  // Sem categoria pré-selecionada: cada veículo marcado precisa da escolha da pessoa (Truck, Carreta ou Ônibus) antes de salvar.
+  const [cats, setCats] = useState<Record<string, VehicleCategory>>(() => Object.fromEntries(profile.favorites.filter(f => f.available && VEHICLE_CATEGORIES.includes((f as { category: VehicleCategory }).category)).map(f => [f.vehicleId, (f as { category: VehicleCategory }).category])));
+  const categoryOf = (id: string): VehicleCategory | "" => cats[id] || "";
+  const missing = picked.filter(id => !categoryOf(id));
   const fleet = vehicles.filter(v => v.companyId === profile.companyId && v.status !== "maintenance" && !(v as { deleted?: boolean }).deleted).sort((a, b) => Number(picked.includes(b.id)) - Number(picked.includes(a.id)) || a.name.localeCompare(b.name));
   const toggle = (id: string) => {
     setError("");
@@ -51,8 +53,9 @@ export function FavoritesSheet({ profile, vehicles, onClose, onSaved }: { profil
     setPicked(list => [...list, id]);
   };
   const save = async () => {
+    if (missing.length) { setError("Escolha a categoria (Truck, Carreta ou Ônibus) de cada veículo marcado."); return; }
     setBusy(true); setError("");
-    try { await competitionService.setFavorites(profile.kind, picked, profile.kind === "company" ? profile.id : undefined, Object.fromEntries(picked.map(id => [id, categoryOf(id)]))); forgetGarage(); toast.success(picked.length ? "Veículos favoritos salvos." : "Favoritos removidos."); onSaved(); }
+    try { await competitionService.setFavorites(profile.kind, picked, profile.kind === "company" ? profile.id : undefined, Object.fromEntries(picked.map(id => [id, categoryOf(id) as VehicleCategory]))); forgetGarage(); toast.success(picked.length ? "Veículos favoritos salvos." : "Favoritos removidos."); onSaved(); }
     catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
   };
   return <Sheet title="Sua Garagem" subtitle="Escolha até 3 veículos da frota e a categoria de cada um. Nos desafios, você usa um veículo da Garagem." onClose={onClose}>
@@ -61,14 +64,15 @@ export function FavoritesSheet({ profile, vehicles, onClose, onSaved }: { profil
       {fleet.length ? <div className="arena-picklist" role="group" aria-label="Veículos da frota">{fleet.map(v => { const on = picked.includes(v.id), blocked = !on && picked.length >= MAX_FAVORITES;
         return <div key={v.id} className="arena-pickgroup">
           <button type="button" className="arena-pickrow" role="checkbox" aria-checked={on} data-on={on ? "1" : "0"} data-blocked={blocked ? "1" : "0"} onClick={() => toggle(v.id)}>
-            <span className="arena-pickrow-t"><strong>{v.name}</strong>{on ? <small>{VEHICLE_CATEGORY_LABEL[categoryOf(v.id)]}</small> : null}</span>
+            <span className="arena-pickrow-t"><strong>{v.name}</strong>{on ? categoryOf(v.id) ? <small>{VEHICLE_CATEGORY_LABEL[categoryOf(v.id) as VehicleCategory]}</small> : <small data-tone="warn" data-testid="pick-cat-missing">Escolha a categoria</small> : null}</span>
             <span className="arena-pickrow-box" aria-hidden="true">{on ? <Check size={18} /> : null}</span></button>
           {on ? <div className="arena-chips arena-pickcats" role="radiogroup" aria-label={`Categoria de ${v.name}`}>{VEHICLE_CATEGORIES.map(cat => <button type="button" key={cat} role="radio" aria-checked={categoryOf(v.id) === cat} data-on={categoryOf(v.id) === cat ? "1" : "0"} className="arena-chip" onClick={() => setCats(map => ({ ...map, [v.id]: cat }))}>{VEHICLE_CATEGORY_LABEL[cat]}</button>)}</div> : null}
         </div>; })}</div>
         : <Note tone="warn">Nenhum veículo da frota carregado para esta empresa. Troque para a empresa que você representa.</Note>}
+      {missing.length ? <Note tone="warn">Toque em Truck, Carreta ou Ônibus em cada veículo marcado. A categoria decide em quais desafios ele entra.</Note> : null}
       {full ? <Note tone="warn" >Você já escolheu 3. Toque em um veículo marcado para tirar e trocar.</Note> : null}
       {error ? <Note tone="bad">{error}</Note> : null}
-      <div className="arena-pickfoot"><ArenaButton variant="solid" icon="check" disabled={busy} onClick={() => void save()}>{busy ? "Salvando…" : picked.length ? `Salvar ${picked.length} ${picked.length === 1 ? "favorito" : "favoritos"}` : "Salvar sem favoritos"}</ArenaButton></div>
+      <div className="arena-pickfoot"><ArenaButton variant="solid" icon="check" disabled={busy || missing.length > 0} onClick={() => void save()}>{busy ? "Salvando…" : picked.length ? `Salvar ${picked.length} ${picked.length === 1 ? "favorito" : "favoritos"}` : "Salvar sem favoritos"}</ArenaButton></div>
     </div></div>
   </Sheet>;
 }

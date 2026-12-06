@@ -23,7 +23,7 @@ import { hasSeniorClaim } from "./authorization";
 import { notify, requireOrganization, uidOf, type Context, type Data, type DB, type Env } from "./competitionShared";
 import { fail, id, text } from "./operationalCommandPolicy";
 import { REWARD_PAYEES, maskPixKey } from "./rewardPolicy";
-import { readMoneySettings, recordAudit, seniorUids } from "./competitionMoneyOps";
+import { readMoneySettings, recordAudit, seniorUids, walletBalance } from "./competitionMoneyOps";
 import { COMPETITION_PAYMENTS } from "./competitionMoney";
 import { AUTO_MAX_CENTS, AUTO_MAX_PER_DAY, judgePassReceipt } from "./pixReceiptReading";
 
@@ -208,6 +208,36 @@ export async function confirmSandboxPassOrder(db: DB, context: Context, input: u
   if (order!.ownerId !== uid && !hasSeniorClaim(context)) fail("permission-denied", "Só quem fez o pedido (ou a organização) conclui a compra simulada.");
   const result = await creditPassOrder(db, env, orderId, { amountCents: Number(order!.totalCents), reference: `sandbox:${orderId}`, by: uid });
   return { success: true, credited: result.credited, replayed: result.replayed, environment: "test" };
+}
+
+/**
+ * Passes pagos com o SALDO DISPONÍVEL da carteira da Arena (prêmios ganhos e valores devolvidos). Tudo numa transação: confere o saldo do
+ * ambiente atual, grava o pedido já pago (`provider: "wallet"`), lança o gasto como entrada NEGATIVA disponível (o saldo e o saque somam
+ * junto das demais, como no pagamento de disputa pela carteira) e credita os passes da faixa. O preço vem da faixa; o app só escolhe faixa
+ * e quantidade. `requestId` fixo: repetir devolve o mesmo pedido, sem cobrar de novo.
+ */
+export async function buyPassesWithWallet(db: DB, context: Context, input: unknown, env: Env) {
+  const uid = uidOf(context), raw = obj(input), requestId = id(raw.requestId, "Pedido");
+  const quantity = Number(raw.quantity);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > LIMITS.maxPassesPerOrder) fail("invalid-argument", `Escolha de 1 a ${LIMITS.maxPassesPerOrder} passes.`);
+  const tier = passTierOf(raw.tierId) || fail("invalid-argument", "Escolha uma faixa de passe válida.");
+  const [settings, buyer] = await Promise.all([readSettings(db), db.collection("users").doc(uid).get()]), environment = financeEnvironment(settings);
+  const orderId = `pw_${digest([uid, requestId]).slice(0, 40)}`, totalCents = tier.cents * quantity, ids = passIdsForOrder(orderId, quantity);
+  return db.runTransaction(async tx => {
+    const ref = db.collection(COMPETITION_PASS_ORDERS).doc(orderId);
+    const [snap, rows] = await Promise.all([tx.get(ref), tx.get(db.collection(COMPETITION_WALLET).where("userId", "==", uid).where("state", "==", "available").limit(200))]);
+    if (snap.exists) {
+      if (snap.get("ownerId") !== uid) fail("permission-denied", "Pedido inválido.");
+      return { success: true, orderId, replayed: true, credited: Number(snap.get("quantity")) || 0, totalCents: Number(snap.get("totalCents")), environment: snap.get("environment") };
+    }
+    const balance = walletBalance(rows.docs.map(row => ({ amountCents: Number(row.get("amountCents")), environment: text(row.get("environment")) || undefined })), environment);
+    if (balance < totalCents) fail("failed-precondition", `WALLET_INSUFFICIENT: Saldo insuficiente na carteira (R$ ${(Math.max(0, balance) / 100).toFixed(2).replace(".", ",")}).`);
+    tx.create(ref, { ownerId: uid, ownerName: cleanName(buyer.get("name") || buyer.get("displayName")), quantity, unitCents: tier.cents, totalCents, tierId: tier.id, status: "paid", environment, provider: "wallet", pix: null,
+      buyerDeclaredAtMs: 0, paidAtMs: env.now, confirmedBy: "wallet", confirmationRef: `wallet:${orderId}`, createdAtMs: env.now, updatedAtMs: env.now });
+    tx.create(db.collection(COMPETITION_WALLET).doc(`spend_${orderId}`), { userId: uid, competitionId: "", kind: "spend", amountCents: -totalCents, state: "available", payoutId: null, orderId, environment, createdAtMs: env.now, updatedAtMs: env.now });
+    ids.forEach(passId => tx.create(db.collection(COMPETITION_PASSES).doc(passId), { ownerId: uid, state: "available", competitionId: null, source: "wallet", orderId, tierId: tier.id, environment, createdAtMs: env.now, updatedAtMs: env.now }));
+    return { success: true, orderId, replayed: false, credited: quantity, totalCents, environment, balanceCents: balance - totalCents };
+  });
 }
 
 /**

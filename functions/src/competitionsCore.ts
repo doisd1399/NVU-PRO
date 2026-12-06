@@ -6,7 +6,7 @@
 import {
   COMPETITIONS, COMPETITION_INVITE_QUOTA, COMPETITION_PASSES, COMPETITION_PROFILES, LIMITS, allAccepted, allPresent, assertDistinct, assertModalitySize, changedAspects, digest, inviteLimitMessage, inviteQuota, memberList,
   normalizeFavoriteIds, normalizeTerms, preStartTransition, termsFingerprint, vehicleAllowed, PRE_START, emptyStats, isMaterialChange, proposalDeadline,
-  defaultVehicleCategory, isVehicleCategory, VEHICLE_CATEGORY_LABEL, type VehicleCategory,
+  isVehicleCategory, VEHICLE_CATEGORY_LABEL, type VehicleCategory,
   type CompetitionLike, type Member, type Modality, type Status, type Terms,
 } from "./competitionPolicy";
 import {
@@ -25,8 +25,9 @@ const competitionRef = (db: DB, competitionId: string) => db.collection(COMPETIT
 // ───────────────────────── Perfil competitivo e favoritos ─────────────────────────
 const profileDocId = (kind: "driver" | "company", subject: string) => `${kind}_${subject}`;
 
-/** Categoria guardada na Garagem; sem escolha da pessoa vale o padrão do simulador (ônibus no simulador de ônibus, truck nos demais). */
-const categoryOf = (stored: unknown, simulatorId: string): VehicleCategory => isVehicleCategory(stored) ? stored : defaultVehicleCategory(simulatorId);
+/** Categoria guardada na Garagem. Não há categoria padrão: quem não escolheu (Truck, Carreta ou Ônibus) fica sem categoria ("") até escolher. */
+const categoryOf = (stored: unknown): VehicleCategory | "" => isVehicleCategory(stored) ? stored : "";
+const CATEGORY_REQUIRED = "CATEGORY_REQUIRED: Escolha a categoria deste veículo (Truck, Carreta ou Ônibus) em Arena › Garagem.";
 
 /**
  * Veículo da GARAGEM (favoritos do perfil) da pessoa: o único que vale em desafio com categoria. Confere que ele continua na frota da empresa
@@ -38,8 +39,8 @@ async function garageVehicle(db: DB, tx: Tx, env: Env, uid: string, companyId: s
   const entry = favorites.find(f => text(f.vehicleId) === vehicleId) ?? fail("failed-precondition", "Escolha um veículo da sua Garagem. Adicione veículos em Perfil competitivo > Garagem.");
   if (!vehicle.exists || text(vehicle.get("companyId")) !== companyId) fail("failed-precondition", "Este veículo não faz mais parte da frota da sua empresa.");
   if (text(vehicle.get("status")) === "maintenance" || vehicle.get("deleted") === true) fail("failed-precondition", "Este veículo está em manutenção ou foi removido da frota.");
-  const simulatorId = await env.ports.simulatorOfCompany(fleet.data() || {});
-  return { vehicleId, companyId, name: text(vehicle.get("name")) || "Veículo", category: categoryOf(entry.category, simulatorId), simulatorId, photoOwnerId: text(entry.ownerUid) || uid };
+  const simulatorId = await env.ports.simulatorOfCompany(fleet.data() || {}), category = categoryOf(entry.category) || fail("failed-precondition", CATEGORY_REQUIRED);
+  return { vehicleId, companyId, name: text(vehicle.get("name")) || "Veículo", category, simulatorId, photoOwnerId: text(entry.ownerUid) || uid };
 }
 /** Veículo da Garagem guardado no participante: além do nome e da categoria, de quem é a foto e em qual simulador ela foi publicada,
  *  para o card do desafio ler a foto direto (sem consultar o perfil de cada participante). */
@@ -65,7 +66,6 @@ export async function setFavorites(db: DB, context: Context, input: unknown, env
       const access = owningCompany ? await readCompanyAccess(db, tx, uid, owningCompany) : null;
       if (!access || !access.active || !access.roles.includes("driver")) fail("failed-precondition", "Você precisa ter vínculo ativo com uma empresa para destacar veículos da frota.");
     }
-    const fleetSnap = await tx.get(db.collection("frotas").doc(owningCompany)), simulatorId = owningCompany ? await env.ports.simulatorOfCompany(fleetSnap.data() || {}) : "";
     vehicles.forEach((snap, index) => {
       if (!snap.exists) fail("not-found", "Um dos veículos não foi encontrado na frota.");
       if (text(snap.get("companyId")) !== owningCompany) fail("permission-denied", "Só é possível destacar veículos da frota cadastrada da empresa.");
@@ -76,7 +76,9 @@ export async function setFavorites(db: DB, context: Context, input: unknown, env
     const favorites = vehicleIds.map(vehicleId => {
       const before = previous.find((f: Data) => f.vehicleId === vehicleId), wanted = chosen[vehicleId];
       if (wanted !== undefined && wanted !== null && wanted !== "" && !isVehicleCategory(wanted)) fail("invalid-argument", "Categoria inválida: escolha Truck, Carreta ou Ônibus.");
-      return { vehicleId, companyId: owningCompany, ownerUid: uid, addedAtMs: before?.addedAtMs || env.now, category: isVehicleCategory(wanted) ? wanted : categoryOf(before?.category, simulatorId) };
+      // Sem categoria padrão: veículo novo na Garagem precisa da escolha da pessoa; um que já estava guarda a categoria escolhida antes.
+      const category = isVehicleCategory(wanted) ? wanted : categoryOf(before?.category) || fail("invalid-argument", "CATEGORY_REQUIRED: Escolha a categoria (Truck, Carreta ou Ônibus) de cada veículo da Garagem.");
+      return { vehicleId, companyId: owningCompany, ownerUid: uid, addedAtMs: before?.addedAtMs || env.now, category };
     });
     tx.set(ref, { ...base, kind, subjectId: subject, favorites, updatedAtMs: env.now }, { merge: false });
     return { success: true, favorites: favorites.map(f => f.vehicleId), categories: Object.fromEntries(favorites.map(f => [f.vehicleId, f.category])) };
@@ -101,7 +103,7 @@ export async function getCompetitiveProfile(db: DB, context: Context, input: unk
     if (!vehicle || text(vehicle.companyId) !== text(ref.companyId) || text(ref.companyId) !== companyId) return { vehicleId: text(ref.vehicleId), available: false };
     const fleet = (await db.collection("frotas").doc(text(ref.companyId)).get()).data() || {}, simulatorId = await env.ports.simulatorOfCompany(fleet);
     return {
-      vehicleId: text(ref.vehicleId), available: true, name: text(vehicle.name), paintCode: text(vehicle.paintCode), status: text(vehicle.status), category: categoryOf(ref.category, simulatorId),
+      vehicleId: text(ref.vehicleId), available: true, name: text(vehicle.name), paintCode: text(vehicle.paintCode), status: text(vehicle.status), category: categoryOf(ref.category),
       companyId: text(ref.companyId), companyName: text(fleet.companyName) || text(fleet.name) || text(fleet.fleetName), simulatorId, photoOwnerId: text(ref.ownerUid),
     };
   }));

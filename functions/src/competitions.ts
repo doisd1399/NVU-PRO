@@ -13,7 +13,7 @@ import {
 } from "./competitionsCore";
 import { applyTripWrite, closeCompetition, contestResult, homologate, moveToReview, resolveContest, syncProgress } from "./competitionProgress";
 import { cancelOfficialEvent, joinEvent, leaveEvent, publishOfficialEvent, saveCompetitionSettings as saveSettings, saveOfficialEvent } from "./competitionEvents";
-import { cancelPassOrder, confirmPixPassOrder, confirmSandboxPassOrder, createPassOrder, declarePassOrderPaid, requestPassRefund, requestPayout, savePixReceiver, settlePayout } from "./competitionFinance";
+import { buyPassesWithWallet, cancelPassOrder, confirmPixPassOrder, confirmSandboxPassOrder, createPassOrder, declarePassOrderPaid, requestPassRefund, requestPayout, savePixReceiver, settlePayout } from "./competitionFinance";
 import {
   cancelCompetitionPayment as cancelPayment, confirmCompetitionPaymentSandbox as confirmPaymentSandbox, createCompetitionPayment as createPayment, getMoneyConfig, refundCompetitionPayment as refundPayment,
   reviewCompetitionPayment as reviewPayment, saveMoneySettings, submitCompetitionPaymentProof as submitPaymentProof,
@@ -77,6 +77,7 @@ export const cancelCompetitionEvent = functions.region(...CALLABLE_REGIONS).http
 export const joinCompetitionEvent = functions.region(...CALLABLE_REGIONS).https.onCall(call(joinEvent));
 export const leaveCompetitionEvent = functions.region(...CALLABLE_REGIONS).https.onCall(call(leaveEvent));
 export const createCompetitionPassOrder = functions.region(...CALLABLE_REGIONS).https.onCall(call(createPassOrder));
+export const buyCompetitionPassesWithWallet = functions.region(...CALLABLE_REGIONS).https.onCall(call(buyPassesWithWallet));
 export const confirmCompetitionPassOrderSandbox = functions.region(...CALLABLE_REGIONS).https.onCall(call(confirmSandboxPassOrder));
 export const declareCompetitionPassOrderPaid = functions.region(...CALLABLE_REGIONS).https.onCall(call(declarePassOrderPaid));
 export const confirmCompetitionPassOrderPix = functions.region(...CALLABLE_REGIONS).https.onCall(call(confirmPixPassOrder));

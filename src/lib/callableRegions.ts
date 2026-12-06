@@ -71,6 +71,7 @@ export const DUAL_REGION_CALLABLES: readonly string[] = [
   "joinCompetitionEvent",
   "leaveCompetitionEvent",
   "createCompetitionPassOrder",
+  "buyCompetitionPassesWithWallet",
   "confirmCompetitionPassOrderSandbox",
   "declareCompetitionPassOrderPaid",
   "confirmCompetitionPassOrderPix",

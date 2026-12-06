@@ -47,7 +47,7 @@ export function useMemberVehicle(member: Member, viewerId: string, simulatorHint
   const vehicleId = confirmed?.vehicleId || chosen?.vehicleId || "", name = confirmed?.name || chosen?.name || "";
   // desde a 1.0.665 o próprio desafio diz de quem é a foto e em qual simulador: sem ler o perfil da pessoa
   const recorded = chosen?.vehicleId === vehicleId && chosen.photoOwnerId && chosen.simulatorId ? { photoOwnerId: chosen.photoOwnerId, simulatorId: chosen.simulatorId, category: chosen.category } : null;
-  const [garage, setGarage] = useState<{ photoOwnerId: string; simulatorId: string; category: VehicleCategory } | null>(null);
+  const [garage, setGarage] = useState<{ photoOwnerId: string; simulatorId: string; category: VehicleCategory | "" } | null>(null);
   useEffect(() => {
     setGarage(null);
     if (!vehicleId || recorded) return;

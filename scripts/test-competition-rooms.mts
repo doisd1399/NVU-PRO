@@ -5,27 +5,35 @@
 import assert from "node:assert/strict";
 import { advanceCompetition, cancelCompetition, confirmPresence, createChallenge, getCompetitiveProfile, joinChallengeRoom, listChallengeRooms, proposeChange, respondToChallenge, setFavorites } from "../functions/src/competitionsCore.ts";
 import { confirmCompetitionPaymentSandbox, createCompetitionPayment } from "../functions/src/competitionMoneyOps.ts";
-import { defaultVehicleCategory, normalizeTerms, vehicleAllowed } from "../functions/src/competitionPolicy.ts";
+import { normalizeTerms, vehicleAllowed } from "../functions/src/competitionPolicy.ts";
 import { HOUR, NOW, comp, ctx, envAt, passState, raises, terms, world } from "./lib/competitionWorld.mts";
 
 type W = ReturnType<typeof world>;
 let checks = 0;
 const test = async (name: string, run: () => Promise<void>) => { await run(); checks++; console.log("PASS", name); };
-const garage = (w: W, uid: string, vehicleIds: string[], categories: Record<string, string> = {}) => setFavorites(w.db as never, ctx(uid), { kind: "driver", vehicleIds, categories }, envAt(NOW));
+/** Garagem com a categoria escolhida pela pessoa (não há padrão): os veículos sem categoria informada aqui entram como Truck. */
+const garage = (w: W, uid: string, vehicleIds: string[], categories: Record<string, string> = {}) => setFavorites(w.db as never, ctx(uid), { kind: "driver", vehicleIds, categories: { ...Object.fromEntries(vehicleIds.map(v => [v, "truck"])), ...categories } }, envAt(NOW));
+const garageRaw = (w: W, uid: string, vehicleIds: string[], categories: Record<string, string> = {}) => setFavorites(w.db as never, ctx(uid), { kind: "driver", vehicleIds, categories }, envAt(NOW));
 const room = (w: W, over: Record<string, unknown> = {}, uid = "u1", now = NOW) => createChallenge(w.db as never, ctx(uid), { requestId: `r-${Math.random().toString(36).slice(2)}`, modality: "duel", open: true, vehicleId: "vA1", terms: terms(), ...over }, envAt(now));
 const join = (w: W, uid: string, competitionId: string, vehicleId: string, now = NOW + 5 * 60_000, extra: Record<string, unknown> = {}) => joinChallengeRoom(w.db as never, ctx(uid), { competitionId, vehicleId, ...extra }, envAt(now));
 
-await test("categoria: o padrão vem do simulador (ônibus no WBDS, truck nos demais) e a pessoa escolhe na Garagem", async () => {
-  assert.equal(defaultVehicleCategory("wbds"), "bus"); assert.equal(defaultVehicleCategory("world-bus-driving-simulator"), "bus"); assert.equal(defaultVehicleCategory("wtds"), "truck"); assert.equal(defaultVehicleCategory("sim1"), "truck");
+await test("categoria: SEM padrão — a pessoa escolhe Truck, Carreta ou Ônibus na Garagem; veículo novo sem categoria é recusado; sem categoria guardada não entra em desafio", async () => {
   const w = world();
-  const saved = await garage(w, "u1", ["vA1", "vA2"], { vA2: "carreta" });
-  assert.deepEqual(saved.categories, { vA1: "truck", vA2: "carreta" });
+  await raises(garageRaw(w, "u1", ["vA1", "vA2"], { vA2: "carreta" }), /CATEGORY_REQUIRED/);
+  const saved = await garageRaw(w, "u1", ["vA1", "vA2"], { vA1: "bus", vA2: "carreta" });
+  assert.deepEqual(saved.categories, { vA1: "bus", vA2: "carreta" });
   await raises(garage(w, "u1", ["vA1"], { vA1: "moto" }), /Categoria inválida/);
-  // trocar só a lista mantém a categoria já escolhida
-  assert.deepEqual((await garage(w, "u1", ["vA2", "vA3"])).categories, { vA2: "carreta", vA3: "truck" });
+  // trocar só a lista mantém a categoria já escolhida; o veículo novo precisa da escolha
+  await raises(garageRaw(w, "u1", ["vA2", "vA3"]), /CATEGORY_REQUIRED/);
+  assert.deepEqual((await garageRaw(w, "u1", ["vA2", "vA3"], { vA3: "truck" })).categories, { vA2: "carreta", vA3: "truck" });
+  // Garagem antiga (antes da categoria): o perfil mostra sem categoria e o veículo não entra em desafio até a pessoa escolher
+  w.db.seed("competition_profiles/driver_u3", { kind: "driver", subjectId: "u3", favorites: [{ vehicleId: "vA1", companyId: "A", ownerUid: "u3", addedAtMs: NOW }] });
+  assert.equal(((await getCompetitiveProfile(w.db as never, ctx("u2"), { kind: "driver", id: "u3" }, envAt(NOW))).favorites[0] as Record<string, unknown>).category, "");
   const profile = await getCompetitiveProfile(w.db as never, ctx("u2"), { kind: "driver", id: "u1" }, envAt(NOW));
   const first = profile.favorites[0] as Record<string, unknown>;
   assert.equal(first.category, "carreta"); assert.equal(first.plate, undefined, "a placa não é usada nem exposta");
+  w.db.seed("competition_profiles/driver_u1", { kind: "driver", subjectId: "u1", favorites: [{ vehicleId: "vA1", companyId: "A", ownerUid: "u1", addedAtMs: NOW }] });
+  await raises(room(w, { requestId: "sem-categoria" }), /CATEGORY_REQUIRED/);
 });
 
 await test("sala aberta: nasce só com quem criou, exige veículo da Garagem, vale para duelo e dupla (nunca empresas) e reserva o passe", async () => {

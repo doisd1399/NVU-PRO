@@ -6,7 +6,9 @@ const record = (name: string, ...args: unknown[]) => { g().__calls.push({ name, 
 const emit = <T,>(onData: (value: T, cache: boolean) => void, value: T, cache = false) => { const timer = setTimeout(() => onData(value, cache), 0); return () => clearTimeout(timer); };
 export const competitionService = {
   newRequestId: () => "req-fixed",
-  profile: (kind: string, id: string) => Promise.resolve(g().__ctx.profiles[`${kind}:${id}`]),
+  /** `__ctx.profilePending`: o servidor não responde (para ver a Garagem guardada no aparelho / o "Carregando"). */
+  profile: (kind: string, id: string) => g().__ctx.profilePending ? new Promise(() => undefined) : Promise.resolve(g().__ctx.profiles[`${kind}:${id}`]),
+  buyPassesWithWallet: (...a: unknown[]) => g().__ctx.walletError ? Promise.reject(g().__ctx.walletError) : record("buyPassesWithWallet", ...a).then(r => ({ ...r, credited: Number(a[0]) || 1, totalCents: 0, environment: g().__ctx.orderEnv || "test" })),
   setFavorites: (...a: unknown[]) => record("setFavorites", ...a), create: (...a: unknown[]) => g().__ctx.createError ? Promise.reject(g().__ctx.createError) : record("create", ...a), respond: (...a: unknown[]) => record("respond", ...a), joinRoom: (...a: unknown[]) => g().__ctx.joinError ? Promise.reject(g().__ctx.joinError) : record("joinRoom", ...a), listRooms: (...a: unknown[]) => record("listRooms", ...a).then(r => ({ ...r, rooms: g().__ctx.rooms || [] })), authorize: (...a: unknown[]) => record("authorize", ...a),
   propose: (...a: unknown[]) => record("propose", ...a), respondProposal: (...a: unknown[]) => record("respondProposal", ...a), confirmPresence: (...a: unknown[]) => record("confirmPresence", ...a), cancel: (...a: unknown[]) => record("cancel", ...a),
   syncProgress: (...a: unknown[]) => record("syncProgress", ...a), contest: (...a: unknown[]) => record("contest", ...a), resolveContest: (...a: unknown[]) => record("resolveContest", ...a), homologate: (...a: unknown[]) => record("homologate", ...a),
