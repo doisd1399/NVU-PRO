@@ -1,4 +1,14 @@
-# Arena NVU — competições (Android 1.0.667 · Web 2.3.318 · Windows 0.2.38)
+# Arena NVU — competições (Android 1.0.668 · Web 2.3.319 · Windows 0.2.38)
+
+## Sala do desafio e "Abrir sala" mais enxutas (1.0.668)
+Pedidos do teste da 1.0.667 no aparelho. Só o app mudou: **nenhuma função, regra ou índice a publicar**.
+- **Voltar fora da foto.** O botão de voltar e o texto "Desafio" não ficam mais sobre a imagem (o `VehicleHero` só leva o papel e o nome do veículo): vira a barra "← Desafio" do `ArenaShell`, logo abaixo da foto.
+- **"Começa em x min" ao lado do estado.** O estado ("Procurando adversário") e o tempo ficam na mesma linha (`.arena-statusline`). Ao vivo, o tempo é o do relógio da prova (não se repete); estados sem tempo não repetem o próprio texto. O cartão grande de contagem antes do início saiu (repetia o "Começa em"); fica só o aviso de que a prova começa assim que o servidor confirmar (até 5 minutos) quando o horário já passou.
+- **Sem repetir.** O título da sala aberta perde o "· procurando adversário" (já é o estado) e a legenda traz só o simulador; a data fica só em "A prova". Saíram a linha "Registro das viagens: Somente Modo PRO" (a regra continua escrita uma vez em "Como funciona"), "Modalidade" e "Participantes" (o cartão do confronto já mostra), "Veículo" (a foto já mostra), o "Critério de vitória" do regulamento e o bloco "Participantes" quando você está sozinho na sala. Para quem recebe o convite, o cartão do convite já traz todas as condições, então "A prova" não aparece em duplicado.
+- **Início e Fim na mesma linha** (`RowPair`), na página do desafio e na revisão.
+- **"Como funciona" e regulamento curtos.** Uma frase da regra + "Só contam viagens do Modo PRO" + empate. "Ver regulamento ›" abre uma lista de até 5 linhas (viagens confirmadas pela NVU no período com o veículo registrado, Modo Print não vale, limites de valor e, só se existirem, reboque, modelos e observações). `Conditions` (cartão do convite) perdeu o "Critério de vitória" e as "Observações" vazias.
+- **"Abrir sala" / revisão do convite:** sem as linhas Adversário, Passe de organização, Registro das viagens e Modalidade (o cartão já diz "Sala aberta" e "Adversário real · Procurando…"); a confirmação ficou curta (Modo PRO em uma linha, empate e, com valor, retenção e taxa).
+- **Testes.** `test-competitions-ui.mjs` (47), `test-arena-money-ui.mjs` (8), `test-arena-cinematic-ui.mjs` (13): voltar fora da foto e abaixo dela, "Começa em" na mesma linha do estado, sem cartão de contagem, Início/Fim lado a lado, linhas removidas, título sem o estado, regra do Modo PRO uma vez só no convite e regulamento curto.
 
 ## Sala com a foto de ponta a ponta, Garagem imediata, categoria obrigatória e passes pagos com o saldo da carteira (1.0.667)
 Pedidos do teste da 1.0.666 no aparelho.

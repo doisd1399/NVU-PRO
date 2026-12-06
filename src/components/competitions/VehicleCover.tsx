@@ -1,5 +1,4 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft } from "lucide-react";
 import { CINEMATIC_OVERLAY_QUERY, useHeaderOverlay } from "./ArenaCinematicHero";
 import type { Competition, Member } from "../../lib/competitions";
 import type { CinematicScene } from "./arenaCinematicCatalog";
@@ -141,11 +140,11 @@ function useNaturalRatio(src: string): number {
 /**
  * Topo da sala do desafio: a foto do veículo de PONTA A PONTA e POR TRÁS do cabeçalho do app (que fica transparente, com ícones brancos,
  * como no início da Arena e no perfil competitivo); ao rolar para baixo da foto o cabeçalho volta a ser sólido. A altura segue a proporção
- * da foto, para ela aparecer inteira como na Garagem. O botão de voltar fica sobre a imagem, logo abaixo do cabeçalho; o título e a linha de
- * apoio ficam na página, logo abaixo da imagem.
+ * da foto, para ela aparecer inteira como na Garagem. Nada além do papel e do nome do veículo fica sobre a imagem: o botão de voltar (a barra
+ * "← Desafio" do ArenaShell), o título e a linha de apoio ficam na página, logo abaixo da foto.
  */
-export function VehicleHero({ slides, title, onBack, backLabel = "Desafio", testId = "room-cover" }: {
-  slides: VehicleSlide[]; /** só para a leitura de tela: o título visível fica logo abaixo da foto, na página */ title?: string; onBack?: () => void; backLabel?: string; testId?: string;
+export function VehicleHero({ slides, title, testId = "room-cover" }: {
+  slides: VehicleSlide[]; /** só para a leitura de tela: o título visível fica logo abaixo da foto, na página */ title?: string; testId?: string;
 }) {
   const { mode, shown, media, labelNode, dots, vehicles } = useCover(slides);
   const rootRef = useRef<HTMLElement>(null), ratio = useNaturalRatio(shown.find(s => s.real)?.src || "");
@@ -170,6 +169,5 @@ export function VehicleHero({ slides, title, onBack, backLabel = "Desafio", test
       {media}
       <span className="arena-vhero-shade" aria-hidden="true" />
       {labelNode}{dots}
-      {onBack ? <div className="arena-pbanner-top"><button type="button" className="arena-pbanner-back" aria-label="Voltar" onClick={onBack}><ArrowLeft size={20} aria-hidden="true" /></button><span>{backLabel}</span></div> : null}
     </section>;
 }

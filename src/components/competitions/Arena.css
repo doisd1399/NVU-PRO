@@ -735,7 +735,7 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 .arena-vcov-dots i[data-on="1"] { width: 20px; background: #fff; }
 /* Topo da sala do desafio (1.0.667): foto do veículo de ponta a ponta, por trás do cabeçalho transparente (como o início da Arena e o
    perfil competitivo). A altura segue a proporção da foto (--vh-r, medida no app) para ela aparecer INTEIRA, como na Garagem; --pb-top é a
-   base do cabeçalho e empurra o botão de voltar para baixo dele. */
+   base do cabeçalho (a foto nunca fica mais baixa que ele). O botão de voltar NÃO fica sobre a foto: é a barra "← Desafio" logo abaixo (1.0.668). */
 .arena-vhero { --pb-top: 0px; --vh-r: 1.7778; position: relative; isolation: isolate; width: 100%; aspect-ratio: var(--vh-r); min-height: calc(var(--pb-top) + 150px); max-height: 74vh; overflow: hidden; color: #fff; background: #0d2530; }
 .arena-vhero .arena-vcov-single { object-position: 50% 50%; }
 .arena-vhero-shade { position: absolute; inset: 0; z-index: -1; pointer-events: none;
@@ -744,8 +744,18 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
     linear-gradient(180deg, transparent 62%, rgba(0, 0, 0, .55) 100%); }
 .arena-vhero .arena-vcov-label { left: 16px; bottom: 14px; }
 .arena-vhero .arena-vcov-dots { right: 16px; bottom: 18px; }
-.arena-vhero + .arena-main { padding-top: 14px; }
-@media (min-width: 640px) { .arena-vhero .arena-vcov-label { left: max(16px, calc(50% - 264px)); } .arena-vhero .arena-vcov-dots { right: max(16px, calc(50% - 264px)); } .arena-vhero .arena-pbanner-top { left: max(12px, calc(50% - 268px)); } }
+.arena-vhero + .arena-top { padding-top: 10px; }
+@media (min-width: 640px) { .arena-vhero .arena-vcov-label { left: max(16px, calc(50% - 264px)); } .arena-vhero .arena-vcov-dots { right: max(16px, calc(50% - 264px)); } }
+/* Estado do desafio e o "Começa em x min" lado a lado (1.0.668) */
+.arena-statusline { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-width: 0; }
+.arena-statusline .arena-state { align-self: center; }
+.arena-statusline-t { font-size: 13.5px; font-weight: 600; color: var(--ar-muted); }
+/* Duas informações curtas na mesma linha (Início e Fim) */
+.arena-row-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--ar-line); font-size: 14.5px; }
+.arena-row-pair > div { display: grid; gap: 2px; min-width: 0; }
+.arena-row-pair > div > span { color: var(--ar-muted); font-size: 13px; } .arena-row-pair > div > b { font-weight: 700; overflow-wrap: anywhere; }
+/* Regulamento curto (lista) */
+.arena-rules { margin: 0; padding: 0 0 0 18px; display: grid; gap: 6px; font-size: 13px; line-height: 1.5; color: var(--ar-muted); }
 @keyframes arena-vcov-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 .arena-room-cover { margin: -2px 0 2px; }
 @media (max-width: 340px) { .arena-vcov-label b { font-size: 13px; } .arena-vcov-label small { font-size: 9.5px; } }

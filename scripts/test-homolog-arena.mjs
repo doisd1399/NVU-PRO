@@ -63,7 +63,7 @@ try {
     await clickText(murilo.page, /Revisar convite/i);
     await waitText(murilo.page, /Confirme o convite/); await snap(murilo.page, "AR02-revisao");
     const t = await bodyText(murilo.page);
-    assert.match(t, /Dudu TV/); assert.match(t, /Somente Modo PRO/); assert.match(t, /Mais viagens no período/); assert.match(t, /1 passe|Passe de organização/i);
+    assert.match(t, /Dudu TV/); assert.doesNotMatch(t, /Somente Modo PRO/); assert.match(t, /Mais viagens no período/);
     const box = murilo.page.locator('input[type="checkbox"], [role="checkbox"]').first();
     if (await box.count()) await box.click();
     await clickText(murilo.page, /Enviar convite/i, { wait: 3000 });

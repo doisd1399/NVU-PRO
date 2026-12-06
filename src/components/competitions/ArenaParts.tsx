@@ -112,6 +112,8 @@ export function ArenaButton({ children, variant = "solid", icon = "arrow", size,
 export const State = ({ children, tone }: { children: React.ReactNode; tone?: "good" | "muted" }) => <span className="arena-state" data-tone={tone}>{children}</span>;
 export const Rows = ({ children }: { children: React.ReactNode }) => <div className="arena-rows">{children}</div>;
 export const Row = ({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) => <div className="arena-row" data-wide={wide ? "1" : "0"}><span>{label}</span><span>{children}</span></div>;
+/** Duas informações curtas lado a lado, na mesma linha (ex.: Início e Fim). */
+export const RowPair = ({ a, b }: { a: { label: string; value: React.ReactNode }; b: { label: string; value: React.ReactNode } }) => <div className="arena-row-pair"><div><span>{a.label}</span><b>{a.value}</b></div><div><span>{b.label}</span><b>{b.value}</b></div></div>;
 export const Note = ({ children, tone }: { children: React.ReactNode; tone?: "warn" | "bad" }) => <p className="arena-note" data-tone={tone}>{children}</p>;
 export function Chips<T extends string>({ value, onChange, items, label }: { value: T; onChange: (value: T) => void; items: { id: T; label: string; count?: number }[]; label: string }) {
   return <div className="arena-chips" role="radiogroup" aria-label={label}>{items.map(item => <button type="button" role="radio" aria-checked={value === item.id} key={item.id} data-on={value === item.id ? "1" : "0"} onClick={() => onChange(item.id)}>{item.label}{item.count ? <i>{item.count}</i> : null}</button>)}</div>;

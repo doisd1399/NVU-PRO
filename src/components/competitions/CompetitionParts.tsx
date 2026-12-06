@@ -119,8 +119,7 @@ export function Conditions({ c }: { c: Competition }) {
   return <dl className="cmp-facts">
     <div><dt>Início</dt><dd>{fmtDateTime(c.terms.startsAtMs)}</dd></div><div><dt>Fim</dt><dd>{fmtDateTime(c.terms.endsAtMs)}</dd></div>
     {lines.map(line => { const [k, ...rest] = line.split(": "), value = rest.join(": "); return <div key={k}><dt>{k}</dt><dd>{value.charAt(0).toUpperCase() + value.slice(1)}</dd></div>; })}
-    <div data-wide="1"><dt>Observações</dt><dd>{orNotInformed(c.terms.transport.notes)}</dd></div>
-    <div data-wide="1"><dt>Critério de vitória</dt><dd>Maior número de viagens válidas no período. Empate fica registrado como empate.</dd></div>
+    {c.terms.transport.notes ? <div data-wide="1"><dt>Observações</dt><dd>{c.terms.transport.notes}</dd></div> : null}
   </dl>;
 }
 

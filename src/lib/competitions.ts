@@ -217,6 +217,8 @@ export const progressPercent = (valid: number, goal: number): number => goal > 0
 /** Texto único da regra (mostrado ao criar, convidar, na sala e no regulamento). */
 export const PRO_MODE_RULE = {
   short: "Só contam viagens registradas pelo Modo PRO.",
+  /** Uma linha, para telas que já têm o restante das condições (convite, sala). */
+  brief: "Só contam viagens do Modo PRO (o Modo Print não vale).",
   long: "As viagens que contam para eventos e desafios são registradas exclusivamente pelo Modo PRO, que valida o registro com mais segurança. O Modo Print não pode ser usado: viagens registradas por ele não somam no progresso nem na classificação.",
 } as const;
 export type TripLine = TripRecord & { number: number; elapsedMs: number };
