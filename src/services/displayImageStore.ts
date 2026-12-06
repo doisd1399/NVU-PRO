@@ -122,6 +122,19 @@ export async function cacheDisplayImage(viewerId: string, url: string, force = f
   flights.set(key, task);
   try { return await task; } finally { if (flights.get(key) === task) flights.delete(key); }
 }
+/**
+ * Só o que JÁ está guardado (memória ou disco), sem baixar nada: serve para mostrar a imagem na hora e para funcionar sem conexão.
+ * Devolve "" quando a imagem ainda não foi guardada.
+ */
+export async function cachedDisplayImage(viewerId: string, url: string): Promise<string> {
+  if (!remote(url)) return url;
+  const key = displayImageKey(viewerId, url), hit = memory.get(key);
+  if (hit) return hit.src;
+  try {
+    const row = await access<Record | undefined>("readonly", (s, done) => { s.get(key).onsuccess = e => done((e.target as IDBRequest).result); });
+    return valid(row, key) && viewer === viewerId ? remember(row) : "";
+  } catch { return ""; }
+}
 export async function repairDisplayImage(viewerId: string, url: string) {
   const key = displayImageKey(viewerId, url), row = memory.get(key);
   if (row) { URL.revokeObjectURL(row.src); memory.delete(key); }

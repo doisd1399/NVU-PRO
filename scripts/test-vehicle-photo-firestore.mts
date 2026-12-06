@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { initializeTestEnvironment, assertFails } from "@firebase/rules-unit-testing";
 import { doc, setDoc, getDoc } from "firebase/firestore";
-import { writeRemoteVehiclePhoto, findRemoteVehiclePhoto } from "../src/services/vehiclePhotoRepository";
+import { writeRemoteVehiclePhoto, findRemoteVehiclePhoto, lookupRemoteVehiclePhoto } from "../src/services/vehiclePhotoRepository";
 import { rankingVehiclePhotoDocumentKey } from "../src/lib/vehiclePhotoIdentity";
 
 const projectId = "demo-nvu-v36-4-staging";
@@ -40,5 +40,18 @@ try {
   await assertFails(setDoc(doc(db, "rankingVehiclePhotos", "photo-other:gto:poisoned"), { ...original, url: "https://test.invalid/poisoned.webp" }));
   await assertFails(setDoc(doc(db, "rankingVehiclePhotos", rankingVehiclePhotoDocumentKey(original)), { ...original, simulatorId: "ats", url: "https://test.invalid/moved.webp" }));
   await assertFails(setDoc(doc(db, "rankingVehiclePhotos", "photo-owner:gto:empty"), { ...original, vehicleId: "", url: "https://test.invalid/empty.webp" }));
+  // 1.0.666: a foto é gravada com o simulador canônico (gto) e quem lê pode conhecer outro código (id interno do catálogo): ainda assim aparece
+  const lookup = (viewerDb: any, simulatorIds: string[], vehicleId = original.vehicleId, userId = original.userId) => lookupRemoteVehiclePhoto(viewerDb, { userId, vehicleId, simulatorIds }, "photo-other");
+  const exact = await lookup(otherDb, ["gto"]);
+  assert.equal(exact?.url, "https://test.invalid/gto-updated.webp", "código certo: leitura direta");
+  const opaque = await lookup(otherDb, ["catalogo-opaco-17"]);
+  assert.equal(opaque?.url, "https://test.invalid/gto-updated.webp", "código do servidor diferente do canônico: achada por dono + veículo");
+  assert.equal((await lookup(otherDb, [], "iveco"))?.url, "https://test.invalid/gto-iv.webp", "sem nenhum palpite de simulador");
+  assert.equal(await lookup(otherDb, ["gto", "ets2"], "veiculo-sem-foto"), null, "veículo sem foto publicada: confirmado como inexistente (não é erro)");
+  assert.equal(await lookup(otherDb, ["gto"], original.vehicleId, "photo-other"), null, "a foto de outro dono não é devolvida");
+  // o mesmo veículo em dois simuladores: vale a publicada mais recentemente
+  await writeRemoteVehiclePhoto(db, anotherSimulator, "https://test.invalid/ets-newer.webp");
+  const newest = await lookup(otherDb, ["catalogo-opaco-17"]);
+  assert.equal(newest?.url, "https://test.invalid/ets-newer.webp", "com dois simuladores, a mais recente");
   console.log("PASS Firestore Emulator: scoped photos survive reassignment/reload; replacements preserve other photos; foreign-account writes denied.");
 } finally { await env.cleanup(); }

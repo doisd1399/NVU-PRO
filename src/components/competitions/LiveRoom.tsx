@@ -4,6 +4,7 @@ import { PRO_MODE_RULE, SCORING_LABEL, VEHICLE_CATEGORY_LABEL, countdownText, ha
 import { formatGameCents, gameCurrencyOf } from "../../lib/gameCurrency";
 import { useVehiclePhoto } from "./CompetitionParts";
 import { competitionService, type CompetitiveProfile } from "../../services/competitionService";
+import { CachedImage } from "../common/CachedImage";
 import { Ava, Note, Percurso, State, dayOf, hourText, monthShort, useNow, whenText } from "./ArenaParts";
 
 /** "12 dez · 14h32" (Brasília): quando a viagem foi concluída. */
@@ -41,7 +42,7 @@ const profileOf = (uid: string): Promise<CompetitiveProfile | null> => {
  * Veículo de um participante: o confirmado na presença ou, antes disso, o escolhido na Garagem ao criar/aceitar. A foto é a que o dono do
  * veículo publicou (a Garagem diz de quem e em qual simulador); sem ela, o cartão mostra só o nome.
  */
-export function useMemberVehicle(member: Member, viewerId: string): { name: string; category: VehicleCategory | ""; photo: string | null | undefined; confirmed: boolean } | null {
+export function useMemberVehicle(member: Member, viewerId: string, simulatorHint = ""): { name: string; category: VehicleCategory | ""; photo: string | null | undefined; confirmed: boolean } | null {
   const confirmed = member.vehicle, chosen = member.preferredVehicle;
   const vehicleId = confirmed?.vehicleId || chosen?.vehicleId || "", name = confirmed?.name || chosen?.name || "";
   // desde a 1.0.665 o próprio desafio diz de quem é a foto e em qual simulador: sem ler o perfil da pessoa
@@ -57,17 +58,17 @@ export function useMemberVehicle(member: Member, viewerId: string): { name: stri
     });
     return () => { alive = false; };
   }, [member.uid, vehicleId, Boolean(recorded)]);
-  const known = recorded || garage, owner = known?.photoOwnerId || member.uid, simulator = known?.simulatorId || confirmed?.simulatorId || "";
+  const known = recorded || garage, owner = known?.photoOwnerId || member.uid, simulator = known?.simulatorId || confirmed?.simulatorId || simulatorHint;
   const photo = useVehiclePhoto(vehicleId ? owner : "", vehicleId ? simulator : "", vehicleId, name, viewerId);
   if (!vehicleId) return null;
   return { name, category: known?.category || chosen?.category || "", photo, confirmed: Boolean(confirmed) };
 }
 
 /** Veículo do participante, com a foto quando existe. Antes da presença mostra o escolhido na Garagem. */
-export function VehicleStrip({ member, viewerId }: { member: Member; viewerId: string }) {
-  const v = useMemberVehicle(member, viewerId);
+export function VehicleStrip({ member, viewerId, simulatorId = "" }: { member: Member; viewerId: string; /** simulador da prova: pista para achar a foto */ simulatorId?: string }) {
+  const v = useMemberVehicle(member, viewerId, simulatorId);
   if (!v) return <div className="arena-live-vehicle" data-empty="1"><span className="arena-live-photo" aria-hidden="true" /><span><strong>Veículo ainda não escolhido</strong><small>Aparece quando a pessoa escolhe na Garagem.</small></span></div>;
-  return <div className="arena-live-vehicle" data-testid="member-vehicle"><span className="arena-live-photo">{v.photo ? <img src={v.photo} alt={`Foto de ${v.name}`} loading="lazy" decoding="async" /> : <small>Sem foto</small>}</span>
+  return <div className="arena-live-vehicle" data-testid="member-vehicle"><span className="arena-live-photo">{v.photo ? <CachedImage src={v.photo} alt={`Foto de ${v.name}`} loading="lazy" decoding="async" /> : <small>{v.photo === undefined ? "" : "Sem foto"}</small>}</span>
     <span><strong>{orNotInformed(v.name)}</strong><small>{v.category ? VEHICLE_CATEGORY_LABEL[v.category] : "Veículo da Garagem"}{v.confirmed ? "" : " · escolhido"}</small></span></div>;
 }
 
@@ -120,7 +121,7 @@ export function LiveBoard({ comp, progress, standing, uid, showTrips = true }: {
           <span className="arena-person-val">{mode === "revenue" ? money(total) : <>{valid}{withGoal ? <small>/{goal}</small> : null}</>}</span></header>
         {mode === "revenue" || !withGoal ? null : <Percurso valid={valid} goal={goal} />}
         <small className="arena-live-meta">{mode === "revenue" ? `${valid} ${valid === 1 ? "viagem válida" : "viagens válidas"}` : mode === "race" ? `${progressPercent(valid, goal)}% da corrida` : withGoal ? `${progressPercent(valid, goal)}% da meta` : `${valid} ${valid === 1 ? "viagem válida" : "viagens válidas"}`} · {row?.awaiting ? `${row.awaiting} ${row.awaiting === 1 ? "registro aguardando conferência" : "registros aguardando conferência"}` : "nenhum registro aguardando conferência"}</small>
-        <VehicleStrip member={m} viewerId={uid} />
+        <VehicleStrip member={m} viewerId={uid} simulatorId={comp.terms.simulatorId} />
         {showTrips ? <Trips member={m} progress={progress} startedAtMs={startedAtMs} /> : null}
       </article>;
     })}</div>

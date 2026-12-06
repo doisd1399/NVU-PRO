@@ -1,4 +1,4 @@
-import { doc, getDoc, serverTimestamp, setDoc, type Firestore } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, where, type Firestore } from "firebase/firestore";
 import { belongsToVehiclePhoto, rankingVehiclePhotoDocumentKey, vehiclePhotoDocumentKey, resolveVehiclePhotoOperationSimulatorEvidence, type VehiclePhotoIdentity } from "../lib/vehiclePhotoIdentity";
 
 function findRecord(data: Record<string, any> | undefined, identity: VehiclePhotoIdentity): Record<string, any> | null {
@@ -77,6 +77,27 @@ export async function readRemoteVehiclePhotoDetails(database: Firestore, identit
     if (cache.get(cacheKey) === entry) cache.delete(cacheKey);
     throw error;
   }
+}
+
+/**
+ * Foto publicada de um veículo SEM depender de acertar o código do simulador. A foto é gravada com o simulador canônico da Garagem
+ * (gto, wtds, ets2…), mas quem só conhece a prova ou o servidor pode ter outro código (o id interno do catálogo). Primeiro tenta cada
+ * código provável (uma leitura por palpite, em paralelo); se nenhum existir, procura pelo dono + veículo, que não mudam, e fica com a mais recente.
+ */
+export async function lookupRemoteVehiclePhoto(database: Firestore, ref: { userId: string; vehicleId: string; simulatorIds: readonly string[]; vehicleName?: string }, viewerId?: string): Promise<RemoteVehiclePhotoDetails | null> {
+  const guesses = [...new Set(ref.simulatorIds.map(id => String(id || "").trim()).filter(Boolean))].slice(0, 4);
+  const direct = await Promise.all(guesses.map(simulatorId => readRemoteVehiclePhotoDetails(database, { userId: ref.userId, simulatorId, vehicleId: ref.vehicleId, vehicleName: ref.vehicleName }, viewerId).catch(() => null)));
+  const hit = direct.find(Boolean);
+  if (hit) return hit;
+  // As leituras acima podem ter falhado (sem rede): quem chama trata o erro; aqui só se procura quando elas responderam "não existe".
+  const rows = await getDocs(query(collection(database, "rankingVehiclePhotos"), where("userId", "==", ref.userId), where("vehicleId", "==", ref.vehicleId), limit(5)));
+  let best: Record<string, any> | null = null;
+  rows.forEach(row => {
+    const data = row.data();
+    if (data.userId !== ref.userId || data.vehicleId !== ref.vehicleId || !/^https:\/\//.test(String(data.url || ""))) return;
+    if (!best || timestamp(data.updatedAt) > timestamp(best.updatedAt)) best = data;
+  });
+  return best ? details(best, "projection") : null;
 }
 
 export async function readRemoteVehiclePhoto(database: Firestore, identity: VehiclePhotoIdentity, viewerId?: string): Promise<string | null> {

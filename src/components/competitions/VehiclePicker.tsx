@@ -20,10 +20,11 @@ export function vehicleRuleReason(rule: { mode: "any" | "models"; models: string
  * Foto do veículo na lista: a MESMA leitura da tela Garagem (cópia do aparelho + foto publicada, com o simulador canônico). Antes só a foto
  * publicada era lida, com o código de simulador do servidor, e alguns veículos ficavam sem foto na lista.
  */
-function Thumb({ vehicle, viewerId, simulatorId }: { vehicle: FleetVehicle; viewerId: string; simulatorId: string }) {
+function Thumb({ vehicle, viewerId, simulatorId, large = false }: { vehicle: FleetVehicle; viewerId: string; simulatorId: string; /** foto do tamanho da Garagem (largura toda, proporção 2,3), em vez da miniatura */ large?: boolean }) {
   const userId = vehicle.photoOwnerId || viewerId, simulator = vehicle.photoSimulatorId || vehicle.simulatorId || simulatorId;
   const photo = useVehiclePhoto(userId && simulator && vehicle.id ? { userId, simulatorId: simulator, vehicleId: vehicle.id, vehicleName: vehicle.name } : null, vehicle.companyId || "");
-  return <span className="arena-vp-thumb" data-photo={photo.src ? "1" : "0"}>{photo.src ? <img src={photo.src} alt="" decoding="async" onLoad={photo.onImageLoad} onError={photo.onImageError} /> : <Truck size={20} strokeWidth={1.7} aria-hidden="true" />}</span>;
+  return <span className="arena-vp-thumb" data-size={large ? "large" : "small"} data-photo={photo.src ? "1" : "0"} data-testid={large ? "vehicle-photo" : undefined}>{photo.src ? <img src={photo.src} alt="" decoding="async" onLoad={photo.onImageLoad} onError={photo.onImageError} />
+    : large ? <span className="arena-vp-nophoto"><Truck size={20} strokeWidth={1.7} aria-hidden="true" />Sem foto</span> : <Truck size={20} strokeWidth={1.7} aria-hidden="true" />}</span>;
 }
 
 function Sheet({ title, subtitle, vehicles, initial, multiple, max, viewerId, simulatorId, blocked, onCancel, onDone }: {
@@ -58,8 +59,8 @@ function Sheet({ title, subtitle, vehicles, initial, multiple, max, viewerId, si
       {subtitle ? <p className="arena-vp-sub">{subtitle}</p> : null}
       {vehicles.length ? <div className="arena-vp-list" role="group" aria-label="Veículos da Garagem">{vehicles.map(vehicle => {
         const reason = blocked?.(vehicle) ?? null, on = draft.includes(vehicle.id);
-        return <button type="button" key={vehicle.id} className="arena-vp-row" role={multiple ? "checkbox" : "radio"} aria-checked={on} aria-label={vehicle.name} data-on={on ? "1" : "0"} data-off={reason ? "1" : "0"} disabled={Boolean(reason)} data-testid="vehicle-row" onClick={() => toggle(vehicle)}>
-          <Thumb vehicle={vehicle} viewerId={viewerId} simulatorId={simulatorId} />
+        return <button type="button" key={vehicle.id} className="arena-vp-row" data-size={multiple ? "small" : "large"} role={multiple ? "checkbox" : "radio"} aria-checked={on} aria-label={vehicle.name} data-on={on ? "1" : "0"} data-off={reason ? "1" : "0"} disabled={Boolean(reason)} data-testid="vehicle-row" onClick={() => toggle(vehicle)}>
+          <Thumb vehicle={vehicle} viewerId={viewerId} simulatorId={simulatorId} large={!multiple} />
           <span className="arena-vp-t"><strong>{vehicle.name}</strong><small>{reason ? <em>{reason}</em> : vehicle.hint || ""}</small></span>
           <span className="arena-vp-box" aria-hidden="true">{on ? <Check size={17} strokeWidth={2.6} /> : null}</span>
         </button>;
@@ -88,8 +89,8 @@ export function VehiclePicker({ title, subtitle, vehicles, value, onChange, mult
   const headline = !chosen.length ? placeholder : multiple && chosen.length > 1 ? `${lead!.name} e mais ${more}` : lead!.name;
   const sub = !chosen.length ? (vehicles.length ? `${vehicles.length} ${vehicles.length === 1 ? "veículo" : "veículos"} na sua Garagem` : "Nenhum veículo disponível") : multiple ? chosen.map(vehicle => vehicle.name).join(" · ") : lead!.hint || "";
   return <>
-    <button type="button" className="arena-vp-trigger" data-empty={chosen.length ? "0" : "1"} data-testid={testId} aria-haspopup="dialog" aria-label={`${title}: ${chosen.length ? chosen.map(vehicle => vehicle.name).join(", ") : "nenhum escolhido"}`} onClick={() => setOpen(true)}>
-      {lead ? <Thumb vehicle={lead} viewerId={viewerId} simulatorId={simulatorId} /> : <span className="arena-vp-thumb" data-photo="0"><Truck size={20} strokeWidth={1.7} aria-hidden="true" /></span>}
+    <button type="button" className="arena-vp-trigger" data-size={!multiple && lead ? "large" : "small"} data-empty={chosen.length ? "0" : "1"} data-testid={testId} aria-haspopup="dialog" aria-label={`${title}: ${chosen.length ? chosen.map(vehicle => vehicle.name).join(", ") : "nenhum escolhido"}`} onClick={() => setOpen(true)}>
+      {lead ? <Thumb vehicle={lead} viewerId={viewerId} simulatorId={simulatorId} large={!multiple} /> : <span className="arena-vp-thumb" data-photo="0"><Truck size={20} strokeWidth={1.7} aria-hidden="true" /></span>}
       <span className="arena-vp-t"><strong>{headline}</strong><small>{sub}</small></span>
       <ChevronRight size={19} aria-hidden="true" />
     </button>

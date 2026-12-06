@@ -11,7 +11,7 @@ import { durationText, reais } from "../../lib/competitionMoney";
 import { formatGameCents, gameCurrencyOf } from "../../lib/gameCurrency";
 import { fmtDateTime } from "../../components/partnerships/shared";
 import { OfflineBanner, isOnlineNow, useOnline } from "../../components/competitions/CompetitionParts";
-import { ArenaButton, ArenaShell, Ava, Chips, Empty, Note, Row, Rows, sceneFor } from "../../components/competitions/ArenaParts";
+import { ArenaButton, ArenaShell, Ava, Chips, Empty, Note, Row, Rows } from "../../components/competitions/ArenaParts";
 import { VehicleCover, type VehicleSlide } from "../../components/competitions/VehicleCover";
 import { VehiclePicker } from "../../components/competitions/VehiclePicker";
 import { useMyGarage } from "../../components/competitions/garage";
@@ -50,7 +50,7 @@ export default function RoomsPage() {
   /** Capa da sala: a foto do veículo de quem abriu (servidor antigo, sem `vehicleId`: a sala segue sem capa, como antes). */
   const coverOf = (room: OpenRoom): VehicleSlide[] => room.vehicle?.vehicleId ? [{
     key: room.creator.uid, role: room.modality === "pairs" ? "Dupla desafiante" : "Desafiante", name: room.vehicle.name, side: "challenger",
-    source: { userId: room.vehicle.photoOwnerId || room.creator.uid, simulatorId: room.vehicle.simulatorId || room.terms.simulatorId, vehicleId: room.vehicle.vehicleId },
+    source: { userId: room.vehicle.photoOwnerId || room.creator.uid, vehicleId: room.vehicle.vehicleId, simulatorIds: [room.vehicle.simulatorId || "", room.terms.simulatorId].filter(Boolean) },
   }] : [];
   const usable = (room: OpenRoom) => garage.vehicles.filter(v => !room.terms.vehicleCategory || v.category === room.terms.vehicleCategory);
 
@@ -67,7 +67,7 @@ export default function RoomsPage() {
       const duo = room.modality === "pairs", mate = duo ? room.mates?.[0] : undefined, spots = Number(room.spots) || 0;
       const cover = coverOf(room);
       return <div className="arena-card" key={room.competitionId} data-testid="room-card" data-modality={duo ? "pairs" : "duel"}>
-        {cover.length ? <div className="arena-room-cover"><VehicleCover slides={cover} fallback={sceneFor(room.competitionId)} viewerId={uid} ratio="2-1" testId="room-card-cover" /></div> : null}
+        {cover.length ? <div className="arena-room-cover"><VehicleCover slides={cover} ratio="2-1" testId="room-card-cover" /></div> : null}
         <div className="arena-pick"><Ava name={room.creator.name} photoURL={room.creator.photoURL} uid={room.creator.uid} />{mate ? <Ava name={mate.name} photoURL={mate.photoURL} uid={mate.uid} /> : null}
           <span className="arena-pick-id"><strong>{mate ? `${room.creator.name} + ${mate.name}` : room.creator.name}</strong><small>{duo ? `Sala em dupla · ${spots} ${spots === 1 ? "vaga" : "vagas"} de adversário` : room.creator.companyName || "Empresa não informada"}</small></span><span /></div>
         <Rows>

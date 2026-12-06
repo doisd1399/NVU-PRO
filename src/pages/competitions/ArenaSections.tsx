@@ -109,7 +109,7 @@ export function VeiculoView({ rows, uid, onOpen }: { rows: Competition[]; uid: s
     {rows.map(c => { const me = c.members[uid];
       return <div className="arena-card" key={c.id} data-testid="vehicle-card"><b>{c.title}</b>
         <Rows><Row label="Permitido">{c.terms.vehicles.mode === "models" ? c.terms.vehicles.models.join(", ") : "Qualquer da frota"}</Row><Row label="Início">{whenText(c.terms.startsAtMs)}</Row></Rows>
-        {me ? <VehicleStrip member={me} viewerId={uid} /> : <State tone="muted">Você ainda não participa</State>}
+        {me ? <VehicleStrip member={me} viewerId={uid} simulatorId={c.terms.simulatorId} /> : <State tone="muted">Você ainda não participa</State>}
         <ArenaButton size="sm" variant={me && !me.vehicle && c.status === "confirmed" ? "solid" : "outline"} icon="none" onClick={() => onOpen(c)}>{me && !me.vehicle && c.status === "confirmed" ? "Confirmar veículo" : c.kind === "event" ? "Abrir evento" : "Abrir sala"}</ArenaButton></div>; })}
   </>;
 }

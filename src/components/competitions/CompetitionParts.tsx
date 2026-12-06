@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Building2, ChevronRight, Swords, Trophy, Users, WifiOff } from "lucide-react";
 import { StableImage } from "../common/StableImage";
-import { db } from "../../lib/firebase";
-import { readRemoteVehiclePhoto } from "../../services/vehiclePhotoRepository";
+import { CachedImage } from "../common/CachedImage";
+import { useArenaPhoto, useSimulatorGuesses } from "./useArenaPhotos";
 import { useOperationalStore } from "../../context/AppContext";
 import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
 import { fmtDateTime } from "../partnerships/shared";
@@ -124,15 +124,13 @@ export function Conditions({ c }: { c: Competition }) {
   </dl>;
 }
 
-export function useVehiclePhoto(userId: string, simulatorId: string, vehicleId: string, name: string, viewerId: string): string | null | undefined {
-  const [photo, setPhoto] = useState<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (!userId || !simulatorId || !vehicleId) { setPhoto(null); return; }
-    let live = true;
-    readRemoteVehiclePhoto(db, { userId, simulatorId, vehicleId, vehicleName: name }, viewerId).then(url => { if (live) setPhoto(url); }, () => { if (live) setPhoto(null); });
-    return () => { live = false; };
-  }, [userId, simulatorId, vehicleId, name, viewerId]);
-  return photo;
+/**
+ * Foto de um veículo da Arena (Garagem de outra pessoa, ficha, sala): imagem na hora quando já foi vista, funciona sem conexão e confere
+ * a atualização em segundo plano (veja `services/arenaPhotoCache.ts`). O simulador é só uma pista: se não bater, a foto é achada por dono + veículo.
+ */
+export function useVehiclePhoto(userId: string, simulatorId: string, vehicleId: string, name: string, _viewerId?: string): string | null | undefined {
+  const guess = useSimulatorGuesses();
+  return useArenaPhoto(userId && vehicleId ? { userId, vehicleId, simulatorIds: guess(simulatorId), name } : null);
 }
 
 /** Veículo favorito: referência à frota, com foto, modelo, identificação, empresa e simulador; o que falta aparece como "Não informado". */
@@ -142,7 +140,7 @@ export function VehicleCard({ vehicle, viewerId }: { vehicle: CompetitiveProfile
   const photo = useVehiclePhoto(available ? vehicle.photoOwnerId : "", available ? vehicle.simulatorId : "", vehicle.vehicleId, available ? vehicle.name : "", viewerId);
   if (!vehicle.available) return <div className="cmp-vehicle" data-off="1"><div className="cmp-vehicle-photo">Foto não informada</div><div className="cmp-vehicle-body"><strong>Veículo indisponível</strong><small>Não faz mais parte da frota cadastrada.</small></div></div>;
   return <div className="cmp-vehicle">
-    <div className="cmp-vehicle-photo">{photo ? <img src={photo} alt={`Foto de ${vehicle.name}`} loading="lazy" /> : "Foto não informada"}</div>
+    <div className="cmp-vehicle-photo">{photo ? <CachedImage src={photo} alt={`Foto de ${vehicle.name}`} loading="lazy" /> : "Foto não informada"}</div>
     <div className="cmp-vehicle-body"><strong>{orNotInformed(vehicle.name)}</strong>
       <small>Categoria: {VEHICLE_CATEGORY_LABEL[vehicle.category] || REPOS.notInformed}</small><small>Empresa: {orNotInformed(vehicle.companyName)}</small><small>Simulador: {label(vehicle.simulatorId) || REPOS.notInformed}</small>
       <small>Pintura: {orNotInformed(vehicle.paintCode)}</small></div>

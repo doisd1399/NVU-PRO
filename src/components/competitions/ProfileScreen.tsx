@@ -3,6 +3,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useArenaBack } from "../../lib/arenaNav";
 import { toast } from "sonner";
+import { CachedImage } from "../common/CachedImage";
 import { ArrowLeft, Check, LayoutGrid, List } from "lucide-react";
 import { useOperationalStore, useSessionStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
@@ -32,7 +33,7 @@ export function GarageCard({ vehicle, viewerId, layout, onOpen }: { vehicle: Fav
     ? <button type="button" className={className} style={style} onClick={onOpen} disabled={!available}>{children}</button>
     : <div className={className} style={style}>{children}</div>;
   if (layout === "list") return wrap("arena-item", { gridTemplateColumns: "84px minmax(0, 1fr) auto" }, <>
-    <span className="arena-thumb">{photo ? <img src={photo} alt={`Foto de ${name}`} loading="lazy" /> : null}</span><span className="arena-item-body"><strong>{name}</strong><small>{listMeta}</small></span></>);
+    <span className="arena-thumb">{photo ? <CachedImage src={photo} alt={`Foto de ${name}`} loading="lazy" /> : null}</span><span className="arena-item-body"><strong>{name}</strong><small>{listMeta}</small></span></>);
   return <VehicleCard name={name} meta={meta} tag={available ? VEHICLE_CATEGORY_LABEL[vehicle.category] || label(vehicle.simulatorId) || undefined : undefined} src={photo || null} onOpen={onOpen} unavailable={!available} emptyText={available ? "Foto não informada" : "Veículo fora da frota"} testId="vehicle-card" />;
 }
 
@@ -123,7 +124,7 @@ function ProfileHero({ profile, own, viewerId, onBack, backLabel }: { profile: C
     return () => { window.removeEventListener("resize", measure); mq?.removeEventListener?.("change", measure); };
   }, []);
   return <section className="arena-pbanner" ref={rootRef} data-cover={hasCover ? "own" : "scene"} data-testid="arena-profile-cover" aria-label={`Capa de ${profile.name}`}>
-    <div className="arena-pbanner-media" aria-hidden="true"><img src={hasCover ? cover.src : heroScene} alt="" decoding="async" draggable={false} onError={hasCover ? () => setFailed(cover.src) : undefined} /></div>
+    <div className="arena-pbanner-media" aria-hidden="true"><CachedImage src={hasCover ? cover.src : heroScene} alt="" decoding="async" draggable={false} onError={hasCover ? () => setFailed(cover.src) : undefined} /></div>
     <div className="arena-pbanner-shade" aria-hidden="true" />
     {onBack ? <div className="arena-pbanner-top"><button type="button" className="arena-pbanner-back" aria-label="Voltar" onClick={onBack}><ArrowLeft size={20} aria-hidden="true" /></button><span>{backLabel}</span></div> : null}
     <Ava name={profile.name} photoURL={profile.photoURL} uid={profile.id} size="lg" />

@@ -615,6 +615,18 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 .arena-vp-box { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--ar-line); }
 .arena-vp-row[data-on="1"] .arena-vp-box { background: var(--ar-action); border-color: var(--ar-action); color: var(--ar-action-ink); }
 .arena-vp-end { height: max(14px, env(safe-area-inset-bottom)); }
+/* Escolha de um só veículo: a foto aparece do tamanho da Garagem (largura toda, proporção 2,3), com o nome e a marca de escolha embaixo */
+.arena-vp-thumb[data-size="large"] { display: flex; align-items: center; justify-content: center; width: 100%; height: auto; aspect-ratio: 2.3; border-radius: 12px; }
+.arena-vp-nophoto { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.arena-vp-row[data-size="large"] { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "photo photo" "text box"; row-gap: 10px; align-items: center; min-height: 0; padding: 9px 12px 11px 9px; }
+.arena-vp-row[data-size="large"] .arena-vp-thumb { grid-area: photo; }
+.arena-vp-row[data-size="large"] .arena-vp-t { grid-area: text; padding-left: 3px; }
+.arena-vp-row[data-size="large"] .arena-vp-box { grid-area: box; }
+.arena-vp-trigger[data-size="large"] { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "photo photo" "text go"; row-gap: 10px; align-items: center; min-height: 0; padding: 9px 14px 12px 9px; }
+.arena-vp-trigger[data-size="large"] .arena-vp-thumb { grid-area: photo; }
+.arena-vp-trigger[data-size="large"] .arena-vp-t { grid-area: text; padding-left: 3px; }
+.arena-vp-trigger[data-size="large"] > svg { grid-area: go; }
+
 .arena-vp-allowed { display: flex; flex-wrap: wrap; gap: 6px; } .arena-vp-allowed span { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--ar-line); background: var(--ar-soft); font-size: 12.5px; font-weight: 700; }
 .arena-invite-from { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ar-muted); } .arena-invite-from b { color: var(--ar-text); }
 
@@ -705,8 +717,9 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 /* ───────────── capa com as fotos reais dos veículos (VehicleCover, 1.0.665) ─────────────
    Sala aguardando adversário: a foto do veículo de quem criou. Adversário confirmado: as fotos se alternam a cada 5 s (mesmo motor
    da capa do início). Sobre a foto: o papel e o nome do veículo, sempre em branco sobre um degradê escuro (nos dois temas). */
-.arena-vcov-media { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
-.arena-vcov-media[data-fallback="1"] { background: var(--vcov-fallback) center / cover no-repeat; }
+.arena-vcov-media, .arena-vcov-single { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
+.arena-vcov-single { width: 100%; height: 100%; object-fit: cover; display: block; }
+.arena-vcov[data-mode="loading"] { background: var(--ar-soft, #1b2a31); }
 .arena-vcov-shade { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, .6) 100%); }
 .arena-vcov-label { position: absolute; left: 12px; bottom: 10px; max-width: calc(100% - 96px); display: grid; gap: 1px; color: #fff; pointer-events: none;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .7), 0 0 12px rgba(0, 0, 0, .45); animation: arena-vcov-in .6s ease-out both; }

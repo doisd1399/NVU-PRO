@@ -4,6 +4,7 @@ import { searchDirectory } from "../../services/chatDirectoryService";
 import { MODALITY_LABEL, OUTCOME_LABEL, STATUS_LABEL, type Competition, type Member } from "../../lib/competitions";
 import { Person, useSimulatorLabel } from "./CompetitionParts";
 import { VehicleCover, challengeSlides } from "./VehicleCover";
+import { CachedImage } from "../common/CachedImage";
 import serra from "../../assets/arena/serra.jpg";
 import patio from "../../assets/arena/patio.jpg";
 import terminal from "../../assets/arena/terminal.jpg";
@@ -120,7 +121,7 @@ export const Tiles = ({ children, n }: { children: React.ReactNode; n?: 3 | 4 })
 export const Empty = ({ title, children }: { title: string; children?: React.ReactNode }) => <div className="arena-empty"><strong>{title}</strong>{children ? <p>{children}</p> : null}</div>;
 
 export function Cover({ src, ratio = "16-10", tag, title, sub, onClick, onError, below }: { src: string; ratio?: "16-10" | "4-3" | "2-1" | "3-1" | "8-3"; tag?: string; title?: string; sub?: string; onClick?: () => void; /** a imagem não carregou (ex.: sem rede): quem chama escolhe outra */ onError?: () => void; /** título e linha de apoio ficam ABAIXO da imagem, menores, em vez de sobre ela */ below?: boolean }) {
-  const photo = <img src={src} alt="" loading="lazy" decoding="async" onError={onError} />, label = tag ? <span className="arena-cover-tag">{tag}</span> : null;
+  const photo = <CachedImage src={src} alt="" loading="lazy" decoding="async" onError={onError} />, label = tag ? <span className="arena-cover-tag">{tag}</span> : null;
   if (below) {
     const media = <>{photo}{label}</>;
     return <div className="arena-cover-wrap">
@@ -133,7 +134,7 @@ export function Cover({ src, ratio = "16-10", tag, title, sub, onClick, onError,
 }
 /** Cartaz do evento inteiro (retrato), com o título embaixo: é a primeira coisa que se vê na página do evento. */
 export function PosterHero({ src, title, sub, tag }: { src: string; title: string; sub?: string; tag?: string }) {
-  return <figure className="arena-poster"><img src={src} alt={`Cartaz do evento ${title}`} decoding="async" />{tag ? <span className="arena-cover-tag">{tag}</span> : null}<figcaption><strong>{title}</strong>{sub ? <small>{sub}</small> : null}</figcaption></figure>;
+  return <figure className="arena-poster"><CachedImage src={src} alt={`Cartaz do evento ${title}`} decoding="async" />{tag ? <span className="arena-cover-tag">{tag}</span> : null}<figcaption><strong>{title}</strong>{sub ? <small>{sub}</small> : null}</figcaption></figure>;
 }
 export type SectionItem = { id: string; label: string; hint: string; icon: React.ReactNode; onClick: () => void; badge?: number };
 /** Grade de seções da Arena (Eventos, Desafios, Garagem, Destaques, Transporte, Veículo, Passe, Pagamento). */
@@ -147,7 +148,7 @@ export const Ava = ({ name, photoURL, uid, size, me }: { name: string; photoURL?
 export function CalendarItem({ ms, src, title, meta, onOpen, label }: { ms: number; src: string; title: string; meta: string; onOpen: () => void; label?: string }) {
   return <button type="button" className="arena-item" onClick={onOpen} aria-label={label || `${title}, ${meta}`}>
     <span className="arena-date"><b>{dayOf(ms)}</b><small>{monthShort(ms)}</small></span>
-    <span className="arena-thumb"><img src={src} alt="" loading="lazy" decoding="async" /></span>
+    <span className="arena-thumb"><CachedImage src={src} alt="" loading="lazy" decoding="async" /></span>
     <span className="arena-item-body"><strong>{title}</strong><small>{meta}</small></span><ChevronRight size={18} aria-hidden="true" />
   </button>;
 }
@@ -204,7 +205,7 @@ export function ChallengeCard({ c, uid, now, onOpen }: { c: Competition; uid: st
   const stateText = needsMe ? "Sua resposta" : done ? OUTCOME_LABEL[outcome] : STATUS_LABEL[c.status].text, tone = done ? (outcome === "win" ? "good" : outcome === "loss" ? "muted" : undefined) : STATUS_LABEL[c.status].tone === "muted" ? "muted" : undefined;
   const sides = sidesOf(c, uid);
   return <article className="arena-match" aria-label={`${c.title}, ${STATUS_LABEL[c.status].text}`}>
-    <VehicleCover slides={challengeSlides(c)} fallback={sceneFor(c)} viewerId={uid} ratio="2-1" tag={clock.text} title={c.title} sub={`${MODALITY_LABEL[c.modality]} · ${label(c.terms.simulatorId) || "Simulador não informado"}`} />
+    <VehicleCover slides={challengeSlides(c)} ratio="2-1" tag={clock.text} title={c.title} sub={`${MODALITY_LABEL[c.modality]} · ${label(c.terms.simulatorId) || "Simulador não informado"}`} />
     <div className="arena-match-body">
       <div className="arena-match-versus">{sides.left[0] ? <Ava name={sides.left[0].name} photoURL={sides.left[0].photoURL} uid={sides.left[0].uid} size="sm" me={sides.left[0].uid === uid} /> : null}<span>{versusText(c, uid)}</span><small>Meta {c.terms.tripGoal}</small></div>
       <State tone={needsMe ? undefined : tone}>{stateText}</State>

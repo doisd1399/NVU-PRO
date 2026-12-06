@@ -14,7 +14,7 @@ catch { playwright = await import(pathToFileURL(path.join(process.env.CODEX_PRIM
 const stub = name => path.resolve("scripts/lib/competitionsUi", name);
 const swap = { name: "swap", setup(b) {
   const map = [[/\/context\/AppContext$/, "appContext.tsx"], [/\/context\/CompanyContext$/, "companyContext.tsx"], [/\/lib\/firebase$/, "firebase.ts"], [/\/services\/competitionService$/, "competitionService.ts"], [/\/services\/competitionProofService$/, "competitionProofService.ts"],
-    [/\/services\/chatDirectoryService$/, "chatDirectoryService.ts"], [/\/services\/inviteDirectoryService$/, "inviteDirectoryService.ts"], [/\/services\/vehiclePhotoRepository$/, "vehiclePhotoRepository.ts"], [/\/hooks\/useVehiclePhoto$/, "useVehiclePhoto.ts"], [/\/hooks\/useProfileCover$/, "useProfileCover.ts"]];
+    [/\/services\/chatDirectoryService$/, "chatDirectoryService.ts"], [/\/services\/inviteDirectoryService$/, "inviteDirectoryService.ts"], [/\/vehiclePhotoRepository$/, "vehiclePhotoRepository.ts"], [/\/hooks\/useVehiclePhoto$/, "useVehiclePhoto.ts"], [/\/hooks\/useProfileCover$/, "useProfileCover.ts"]];
   b.onResolve({ filter: /.*/ }, args => { if (args.kind === "entry-point") return; for (const [re, file] of map) if (re.test(args.path) && !args.importer.includes("competitionsUi")) return { path: stub(file) }; });
 } };
 const bundle = await build({ stdin: { sourcefile: "c.tsx", resolveDir: process.cwd(), loader: "tsx", contents: `
@@ -397,8 +397,17 @@ try {
     const p = await page(c, "/driver/competicoes/novo"); await p.getByTestId("garage-picker").click(); const sheet = p.getByTestId("vehicle-sheet"); await sheet.waitFor(); await p.waitForTimeout(350);
     assert.equal(await sheet.getByTestId("vehicle-row").count(), 3); assert.equal(await sheet.locator('.arena-vp-thumb[data-photo="1"] img').count(), 3, "as três fotos aparecem na lista");
     assert.equal(await sheet.locator('.arena-vp-thumb[data-photo="0"]').count(), 0, "nenhum veículo fica só com o ícone");
+    // 1.0.666: a foto na lista tem o tamanho da foto da Garagem (largura toda do cartão, proporção 2,3, cantos de 12 px), não a miniatura de antes
+    const measure = loc => loc.evaluate(el => { const th = el.querySelector(".arena-vp-thumb"), a = th.getBoundingClientRect(), r = el.getBoundingClientRect(); return { ratio: Math.round(a.width / a.height * 10) / 10, radius: getComputedStyle(th).borderRadius, share: a.width / r.width, size: th.getAttribute("data-size") }; });
+    const sizes = []; for (let i = 0; i < 3; i++) sizes.push(await measure(sheet.locator(".arena-vp-row").nth(i)));
+    assert.equal(sizes.length, 3); for (const s of sizes) { assert.equal(s.size, "large"); assert.equal(s.ratio, 2.3, "mesma proporção da foto da Garagem"); assert.equal(s.radius, "12px"); assert.ok(s.share >= 0.88, `a foto ocupa a largura do cartão (${s.share.toFixed(2)})`); }
+    await shot(p, "36-arena-seletor-veiculo-foto"); await noSideScroll(p, "seletor com fotos grandes");
     await sheet.getByRole("radio", { name: "Scania R450" }).click(); await sheet.waitFor({ state: "detached" });
-    assert.equal(await p.getByTestId("garage-picker").locator('.arena-vp-thumb[data-photo="1"] img').count(), 1, "o veículo escolhido mantém a foto no cartão"); await done(p);
+    assert.equal(await p.getByTestId("garage-picker").locator('.arena-vp-thumb[data-photo="1"] img').count(), 1, "o veículo escolhido mantém a foto no cartão");
+    const chosen = await measure(p.getByTestId("garage-picker"));
+    assert.equal(chosen.ratio, 2.3, "o veículo escolhido também aparece com a foto grande"); assert.ok(chosen.share >= 0.85, `foto do cartão escolhido (${chosen.share.toFixed(2)})`); await shot(p, "37-arena-seletor-escolhido"); await noSideScroll(p, "veículo escolhido"); await done(p);
+    const narrow = await page(c, "/driver/competicoes/novo", { width: 320 }); await narrow.getByTestId("garage-picker").click(); const small = narrow.getByTestId("vehicle-sheet"); await small.waitFor(); await narrow.waitForTimeout(350);
+    await noSideScroll(narrow, "seletor 320"); assert.equal(await small.locator('.arena-vp-thumb[data-size="large"]').count(), 3); await done(narrow);
   });
   await test("novo desafio: Usar passes — três faixas no visual dos níveis com valor, bilhete e contador por faixa; a faixa escolhida define o passe reservado", async () => {
     const c = baseCtx(); c.passes = [{ id: "pe1", state: "available", tierId: "economico", createdAtMs: 2 }, { id: "pl1", state: "available", tierId: "lucrativo", createdAtMs: 5 }, { id: "pl2", state: "available", tierId: "lucrativo", createdAtMs: 3 }, { id: "pold", state: "available", createdAtMs: 1 }, { id: "pu", state: "used", tierId: "mediano" }];
@@ -789,7 +798,7 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     assert.equal(await box.getByRole("img", { name: "Foto de Volvo FH 540" }).count(), 1, "foto do veículo do adversário"); assert.deepEqual(await box.locator("[data-vehicle-of]").evaluateAll(rows => rows.map(row => row.getAttribute("data-vehicle-of"))), ["u1", "u2"], "você primeiro");
     await shot(p, "32-arena-sala-veiculos"); await noSideScroll(p, "veículos da sala"); await done(p);
   });
-  await test("capa com as fotos dos veículos: sala aguardando adversário mostra só o de quem criou; adversário confirmado alterna as duas fotos a cada 5 s; sem foto, a cena da prova", async () => {
+  await test("capa com as fotos dos veículos: sala aguardando adversário mostra só o de quem criou; adversário confirmado alterna as duas fotos a cada 5 s; sem foto, uma baia neutra (nunca a cena de outro veículo)", async () => {
     const photo = fill => "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><rect width='320' height='200' fill='${fill}'/></svg>`);
     const remotePhotos = { vB1: photo("#c8641e"), vA2: photo("#0f6f78"), vA1: photo("#284b57") };
     const pv = (vehicleId, name, extra = {}) => ({ preferredVehicle: { vehicleId, name, category: "truck", ...extra } });
@@ -808,8 +817,10 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     await p.waitForFunction(() => document.querySelector('[data-testid="room-cover"] .arena-vcov-media')?.getAttribute("data-ready") === "1", null, { timeout: 4000 });
     assert.match(await label(p), /^Desafiante Iveco S-Way$/i, "começa pelo veículo de quem criou"); await shot(p, "33-arena-capa-desafiante");
     const reads = await p.evaluate(() => window.__photoReads);
-    assert.ok(reads.some(r => r.join() === "u9,sim2,vB1"), `a foto vem do dono e do simulador gravados no desafio: ${JSON.stringify(reads)}`);
-    assert.ok(reads.some(r => r.join() === "u1,sim1,vA2"), "desafio antigo: o próprio participante e o simulador da prova");
+    // a foto é achada por DONO + VEÍCULO; o simulador é só pista e o código canônico (o da Garagem) vem primeiro: ets2/gto, não o id do servidor
+    const first = (user, vehicle) => (reads.find(r => r[0] === user && r[2] === vehicle) || [])[1]?.split("|")[0];
+    assert.equal(first("u9", "vB1"), "ets2", `a foto do veículo da frota é procurada com o simulador canônico (${JSON.stringify(reads)})`);
+    assert.equal(first("u1", "vA2"), "gto", "desafio antigo: o próprio participante e o simulador da prova, também em código canônico");
     await p.waitForFunction(() => /Adversário/i.test(document.querySelector('[data-testid="vehicle-cover-label"]')?.textContent || ""), null, { timeout: 7000 });
     assert.match(await label(p), /^Adversário Scania R450$/i, "5 s depois troca para o veículo do adversário");
     assert.deepEqual(await cover.locator(".arena-vcov-dots i").evaluateAll(d => d.map(i => i.getAttribute("data-on"))), ["0", "1"], "o indicador acompanha a foto");
@@ -819,9 +830,11 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     ({ p } = await detail("chC", ctx)); await p.waitForFunction(() => document.querySelector('[data-testid="room-cover"]')?.getAttribute("data-mode") === "single");
     assert.match(await label(p), /^Desafiante Iveco S-Way$/i); assert.equal(await p.locator(".arena-vcov-dots").count(), 0, "uma foto só: sem indicador"); await done(p);
 
-    // ninguém publicou foto: a cena da prova de sempre, sem nome de veículo sobre ela
+    // ninguém publicou foto: baia neutra (sem caminhão, nunca a cena de outro veículo), com o nome de quem criou e "sem foto"
     ({ p } = await detail("chD", ctx)); await p.waitForFunction(() => document.querySelector('[data-testid="room-cover"]')?.getAttribute("data-mode") === "scene");
-    assert.equal(await p.getByTestId("vehicle-cover-label").count(), 0, "sem foto nenhuma, nada escrito sobre a cena"); await done(p);
+    assert.match(await label(p), /^Desafiante · sem foto DAF XF$/i, "sem foto nenhuma, a capa diz de quem é e que falta a foto");
+    const bg = await p.locator('[data-testid="room-cover"] img').first().evaluate(img => img.getAttribute("src")); assert.match(bg, /^data:image\/webp/, "a baia neutra (webp), não a cena do Volvo (jpg)");
+    await shot(p, "33c-arena-capa-sem-foto"); await done(p);
 
     // só um tem foto: quem não publicou aparece sobre a cena com "sem foto"
     ({ p } = await detail("chE", ctx)); await p.waitForFunction(() => document.querySelector('[data-testid="room-cover"]')?.getAttribute("data-mode") === "rotate");
@@ -842,9 +855,55 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
       const cards = r.getByTestId("room-card"); assert.equal(await cards.nth(0).getByTestId("room-card-cover").getAttribute("data-mode"), "single", "a sala mostra a foto do veículo de quem abriu");
       assert.match((await cards.nth(0).getByTestId("vehicle-cover-label").innerText()).replace(/\s+/g, " "), /Desafiante Iveco S-Way/i);
       assert.equal(await cards.nth(1).getByTestId("room-card-cover").count(), 0, "servidor antigo (sem o veículo completo): a sala segue sem capa");
-      assert.ok((await r.evaluate(() => window.__photoReads)).some(x => x.join() === "u9,sim1,vB1"), "a lista usa o dono da foto informado pelo servidor");
+      assert.ok((await r.evaluate(() => window.__photoReads)).some(x => x[0] === "u9" && x[2] === "vB1"), "a lista usa o dono da foto informado pelo servidor");
       if (width === 390) await shot(r, "35-arena-salas-capa"); await noSideScroll(r, `salas ${width}`); await done(r);
     }
+  });
+  await test("fotos dos veículos ficam guardadas no aparelho: 2ª visita não baixa nada e, sem conexão, continuam aparecendo; sem cópia e sem conexão, a baia neutra", async () => {
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+    const net = { off: false, hits: {} };
+    const urls = { vB1: "https://fotos.nvu.test/vB1.png", vA2: "https://fotos.nvu.test/vA2.png" };
+    const open = async (bc, over) => {
+      const ctx = baseCtx(); Object.assign(ctx, over);
+      const p = await bc.newPage(); const errors = []; p.on("pageerror", e => errors.push(e.message)); p.on("console", msg => { if (msg.type() === "error") errors.push(msg.text()); });
+      await p.addInitScript(({ c }) => { window.__ctx = c; window.__calls = []; window.__coverCalls = []; }, { c: ctx });
+      await p.goto(`http://127.0.0.1:${port}/#/driver/competicoes/chB`); p.errors = errors; return p;
+    };
+    const pv = (vehicleId, name) => ({ preferredVehicle: { vehicleId, name, category: "truck" } });
+    const confirmed = comp("chB", "confirmed", { title: "Bia × Ana", members: both({ u2: pv("vB1", "Iveco S-Way"), u1: { response: "accepted", acceptedVersion: 1, ...pv("vA2", "Scania R450") } }) });
+    const fresh = () => browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true }).then(async bc => {
+      await bc.route("https://fotos.nvu.test/**", route => {
+        const url = route.request().url(); net.hits[url] = (net.hits[url] || 0) + 1;
+        if (net.off) return route.abort("internetdisconnected");
+        return route.fulfill({ status: 200, contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: png });
+      });
+      return bc;
+    });
+    const layers = p => p.locator('[data-testid="room-cover"] .arena-vcov-media img').evaluateAll(list => list.map(i => i.getAttribute("src") || ""));
+    const rotating = p => p.waitForFunction(() => document.querySelector('[data-testid="room-cover"]')?.getAttribute("data-mode") === "rotate", null, { timeout: 8000 });
+    const stored = p => p.evaluate(() => new Promise(res => { const r = indexedDB.open("nvu-display-images-v1"); r.onsuccess = () => { const c = r.result.transaction("images").objectStore("images").count(); c.onsuccess = () => res(c.result); }; r.onerror = () => res(0); }));
+
+    // 1ª visita, com rede: baixa cada foto UMA vez e guarda no aparelho
+    const bc = await fresh(); let p = await open(bc, { remotePhotos: urls, competitions: { chB: confirmed } }); await rotating(p);
+    await p.waitForFunction(async () => { const n = await new Promise(res => { const r = indexedDB.open("nvu-display-images-v1"); r.onsuccess = () => { const c = r.result.transaction("images").objectStore("images").count(); c.onsuccess = () => res(c.result); }; r.onerror = () => res(0); }); return n >= 2; }, null, { timeout: 8000 });
+    const firstHits = { ...net.hits }; assert.deepEqual(Object.keys(firstHits).sort(), Object.values(urls).sort(), "as duas fotos foram baixadas"); assert.ok(Object.values(firstHits).every(n => n <= 2), `sem baixar a mesma foto várias vezes: ${JSON.stringify(firstHits)}`);
+    assert.equal(await stored(p), 2, "as duas imagens ficaram no cofre do aparelho"); await done(p);
+
+    // 2ª visita (app reaberto: página nova, mesmo aparelho), com rede: a foto aparece e NENHUM download novo acontece
+    p = await open(bc, { remotePhotos: urls, competitions: { chB: confirmed } }); await rotating(p); await p.waitForTimeout(600);
+    assert.deepEqual(net.hits, firstHits, "2ª visita: nenhuma foto baixada de novo");
+    assert.ok((await layers(p)).some(s => s.startsWith("blob:")), "a imagem sai do cofre do aparelho (blob), não da rede"); await done(p);
+
+    // sem conexão (fotos e consulta da rede fora do ar): continua mostrando as duas, com o nome dos veículos
+    net.off = true; p = await open(bc, { remotePhotos: urls, photoOffline: true, competitions: { chB: confirmed } }); await rotating(p); await p.waitForTimeout(500);
+    assert.equal(await p.locator('[data-testid="room-cover"]').getAttribute("data-count"), "2"); assert.match((await p.getByTestId("vehicle-cover-label").innerText()).replace(/\s+/g, " "), /Desafiante Iveco S-Way/i);
+    assert.ok((await layers(p)).some(s => s.startsWith("blob:")), "offline: imagens do cofre"); assert.deepEqual(net.hits, firstHits, "offline: nenhuma tentativa de baixar o que já está guardado");
+    await shot(p, "38-arena-capa-offline"); await noSideScroll(p, "capa offline"); await done(p); await bc.close();
+
+    // aparelho que nunca viu as fotos e está sem conexão: baia neutra, sem erro e sem a cena de outro veículo
+    const bare = await fresh(); net.off = true; p = await open(bare, { remotePhotos: urls, photoOffline: true, competitions: { chB: confirmed } });
+    await p.waitForFunction(() => document.querySelector('[data-testid="room-cover"]')?.getAttribute("data-mode") === "scene", null, { timeout: 8000 });
+    assert.match((await p.getByTestId("vehicle-cover-label").innerText()).replace(/\s+/g, " "), /sem foto/i); await done(p); await bare.close();
   });
   console.log(`\n${checks} verificações das telas da Arena NVU passaram (páginas reais, dados e serviços simulados).`);
 } finally { await browser.close(); server.close(); }

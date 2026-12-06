@@ -125,7 +125,7 @@ export default function CompetitionDetailPage() {
     {!online ? <OfflineBanner /> : null}
     {isEvent && event?.posterUrl ? <PosterHero src={event.posterUrl} title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} />
       : isEvent ? <Cover src={sceneFor(comp)} ratio="16-10" title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} below />
-      : <VehicleCover slides={challengeSlides(comp)} fallback={sceneFor(comp)} viewerId={uid} ratio="16-10" title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} testId="room-cover" />}
+      : <VehicleCover slides={challengeSlides(comp)} ratio="16-10" title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} testId="room-cover" />}
     <div className="arena-sec" style={{ gap: 8 }}>
       <State tone={comp.status === "completed" ? "good" : undefined}>{stateText(comp, joined)}</State>
       <span className="arena-note">{clock.text}{comp.status === "live" ? ` · atualizado ${progress.updatedAtMs ? hourText(progress.updatedAtMs) : "ainda sem registros"}` : ""}</span>
@@ -135,7 +135,7 @@ export default function CompetitionDetailPage() {
 
     {!isEvent && !showProgress && Object.keys(comp.members).length ? <Section title="Veículos"><div className="arena-card" data-testid="room-vehicles" style={{ gap: 14 }}>
       {[...Object.values(comp.members)].sort((a, b) => Number(b.uid === uid) - Number(a.uid === uid)).map(m => <div key={m.uid} data-vehicle-of={m.uid}>
-        <small className="arena-note">{m.uid === uid ? "Você" : m.name}</small><VehicleStrip member={m} viewerId={uid} /></div>)}
+        <small className="arena-note">{m.uid === uid ? "Você" : m.name}</small><VehicleStrip member={m} viewerId={uid} simulatorId={comp.terms.simulatorId} /></div>)}
       {comp.open && Object.keys(comp.members).length < 2 ? <small className="arena-note">O veículo do adversário aparece quando ele entrar na sala.</small> : null}
     </div></Section> : null}
 
