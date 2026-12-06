@@ -162,7 +162,7 @@ export function MonthGroups<T>({ rows, msOf, render }: { rows: T[]; msOf: (row: 
 }
 
 /* ───────────── confronto ───────────── */
-export type Slot = { key: string; name: string; photoURL?: string; uid?: string; caption?: string; empty?: boolean; hint?: string; onClick?: () => void; me?: boolean };
+export type Slot = { key: string; name: string; photoURL?: string; uid?: string; caption?: string; empty?: boolean; hint?: string; onClick?: () => void; me?: boolean; /** já aceitou e está na sala */ ready?: boolean };
 function SlotView({ slot }: { slot: Slot }) {
   const avatar = slot.empty ? <span className="arena-ava arena-ava-empty" data-s="lg"><Plus size={22} aria-hidden="true" /></span> : <Ava name={slot.name} photoURL={slot.photoURL} uid={slot.uid || slot.key} size="lg" me={slot.me} />;
   const body = <>{avatar}<strong>{slot.empty ? (slot.hint || "Escolher") : slot.name}</strong>{slot.caption ? <small>{slot.caption}</small> : null}</>;
@@ -177,7 +177,7 @@ export function Versus({ left, right, score, caption }: { left: Slot[]; right: S
   </div>;
 }
 const firstName = (name: string) => String(name || "").trim().split(/\s+/)[0] || "—";
-const slotOf = (m: Member, uid: string): Slot => ({ key: m.uid, name: m.uid === uid ? "Você" : firstName(m.name), photoURL: m.photoURL, uid: m.uid, caption: m.companyName || undefined, me: m.uid === uid });
+const slotOf = (m: Member, uid: string): Slot => ({ key: m.uid, name: m.uid === uid ? "Você" : firstName(m.name), photoURL: m.photoURL, uid: m.uid, caption: m.companyName || undefined, me: m.uid === uid, ready: m.response === "accepted" });
 /** Divide quem participa em dois lados, com a pessoa que está olhando à esquerda. */
 export function sidesOf(c: Competition, uid: string): { left: Member[]; right: Member[] } {
   const members = Object.values(c.members), me = members.find(m => m.uid === uid) || members[0];

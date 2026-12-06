@@ -1,4 +1,16 @@
-# Arena NVU — competições (Android 1.0.669 · Web 2.3.320 · Windows 0.2.38)
+# Arena NVU — competições (Android 1.0.670 · Web 2.3.321 · Windows 0.2.38)
+
+## Página do desafio no tema "Pista NVU" (1.0.670)
+Implementa o mockup aprovado "Pista NVU refinado" na página da competição (desafio e evento). Só o app mudou: **nenhuma função, regra ou índice a publicar**.
+- **Peças do tema** em `src/components/competitions/PistaParts.tsx` e `Pista.css` (classe `arena-pista` no `ArenaShell`): placas usinadas com cantos chanfrados (um elemento só: borda de luz, quinas acesas e `clip-path`), ícones próprios da NVU (traço em degradê turquesa e preenchimento suave; os degradês ficam uma vez por página em `PistaDefs`) e a fonte **Saira** (arquivo local `src/assets/fonts`, licença OFL) nos títulos e números; o texto corrido continua em Urbanist. Cores nos dois temas (no claro o turquesa é mais escuro).
+- **Topo**: sobre a foto só a placa com o papel e o veículo (troca junto com a foto), as faixas que marcam a foto da vez (paradas em sequência quando há uma só) e o trilho turquesa/âmbar na base. Abaixo: "‹ DESAFIO · SIMULADOR", o nome em metal com um brilho que passa (36 px; 31 px até 360 px) e um circuito com um traço de luz ao fundo.
+- **Estado e tempo**: o estado numa placa inclinada com o ponto pulsando; "Começa em" com os números em placas de painel (`PistaClock`).
+- **Confronto** (`PistaVersus`): você em turquesa, o adversário em âmbar, miras nos cantos das fotos, selo VS (ou o placar ao vivo) e uma borda de luz que gira. A vaga aberta é um radar com faixa zebrada ("Vaga aberta · aguardando motorista"). O ponto verde na foto quer dizer **confirmado na sala** (aceitou), não "online".
+- **A prova**: seção numerada (01), os dados em ladrilhos com ícone (critério, categoria, meta, valores, transporte) e o horário vira uma pista: bandeira de largada, o veículo da categoria avançando com o tempo da prova, a duração no meio, bandeira quadriculada e a régua com os quartos do horário (provas de até 12 h).
+- **Como vencer** numa medalha lapidada com o troféu; **Regras de validação** (02) numeradas em linha do tempo; **Regulamento completo** com setas que acendem.
+- **Folha do regulamento** no mesmo desenho (`Sheet` ganhou `className` e `eyebrow`): as condições em placas (Início, Encerramento, Simulador, Como vence, Meta, valores, Categoria, Transporte…; a explicação entre parênteses vira a linha menor) e os artigos numerados (vitória e empate, registro das viagens, alterações).
+- **Animações**: entrada em sequência e efeitos contínuos só com `transform`/`opacity`/posição de fundo; **todas desligadas** com "reduzir animações" do aparelho.
+- **Testes de interface**: o servidor de teste passou a entregar as fontes do build (as medidas de largura e quebra de linha batem com o aparelho) e as capturas esperam o fim das entradas animadas.
 
 ## Página do desafio no layout aprovado (1.0.669)
 Implementa o mockup aprovado ("Detalhes do desafio"). Só o app mudou: **nenhuma função, regra ou índice a publicar**.

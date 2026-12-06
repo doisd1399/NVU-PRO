@@ -14,7 +14,9 @@ import { registerOptionModal } from '../lib/optionModalStack';
 import './VoiceAssistantSettings.css';
 
 /** Tela inferior do assistente (mesmo padrão dos seletores do app: trava a rolagem, Esc e botão Voltar fecham). */
-export function Sheet({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode }) {
+export function Sheet({ title, subtitle, onClose, children, className, eyebrow }: {
+  title: string; subtitle?: string; onClose: () => void; children: React.ReactNode; /** classe extra da folha (tema de uma página) */ className?: string; /** linha curta acima do título */ eyebrow?: string;
+}) {
   const id = useId(), ref = useRef<HTMLDivElement>(null), closeRef = useRef(onClose); closeRef.current = onClose;
   useEffect(() => {
     const modal = registerOptionModal(() => closeRef.current());
@@ -24,8 +26,8 @@ export function Sheet({ title, subtitle, onClose, children }: { title: string; s
     return () => { window.clearTimeout(focusTimer); document.removeEventListener('keydown', onKey, true); modal.dispose(); };
   }, []);
   return createPortal(<div className="nvu-voice-sheet-overlay" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="nvu-voice-sheet" role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} ref={ref}>
-      <header className="nvu-voice-sheet-head"><div><h2 id={id}>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
+    <div className={className ? `nvu-voice-sheet ${className}` : "nvu-voice-sheet"} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} ref={ref}>
+      <header className="nvu-voice-sheet-head"><div>{eyebrow && <span className="nvu-voice-sheet-eyebrow">{eyebrow}</span>}<h2 id={id}>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
         <button type="button" className="nvu-voice-sheet-close" aria-label="Fechar" onClick={onClose}><X size={16} /></button></header>
       <div className="nvu-voice-sheet-body">{children}</div>
     </div></div>, document.body);

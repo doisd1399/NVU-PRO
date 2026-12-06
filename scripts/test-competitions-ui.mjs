@@ -35,8 +35,10 @@ createRoot(document.getElementById("root")!).render(browserMode
 bundle: true, write: false, jsx: "automatic", platform: "browser", format: "iife", loader: { ".css": "empty", ".jpg": "dataurl", ".webp": "dataurl", ".woff2": "empty" }, plugins: [swap], define: { "process.env.NODE_ENV": '"development"', "import.meta.env": "{}" } });
 const assets = "dist/assets";
 const css = fs.existsSync(assets) ? fs.readdirSync(assets).filter(n => n.endsWith(".css")).map(n => fs.readFileSync(path.join(assets, n), "utf8")).join("\n") : "";
-const html = '<!doctype html><html class="dark"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/s.css"></head><body class="nvu-workspace-theme"><div id="root"></div><script src="/app.js"></script></body></html>';
-const server = createServer((req, res) => { const t = req.url === "/app.js" ? "text/javascript" : req.url === "/s.css" ? "text/css" : "text/html"; res.writeHead(200, { "Content-Type": t }); res.end(req.url === "/app.js" ? bundle.outputFiles[0].text : req.url === "/s.css" ? css : html); });
+const html = '<!doctype html><html class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/s.css"></head><body class="nvu-workspace-theme"><div id="root"></div><script src="/app.js"></script></body></html>';
+// as fontes do build (Urbanist, Saira) vêm de dist/assets como no app: as medidas de largura e quebra de linha batem com o aparelho
+const fontOf = url => { const name = /^\/assets\/([\w.-]+\.woff2)$/.exec(url || "")?.[1], file = name && path.join(assets, name); return file && fs.existsSync(file) ? file : ""; };
+const server = createServer((req, res) => { const font = fontOf(req.url); if (font) { res.writeHead(200, { "Content-Type": "font/woff2" }); res.end(fs.readFileSync(font)); return; } const t = req.url === "/app.js" ? "text/javascript" : req.url === "/s.css" ? "text/css" : "text/html"; res.writeHead(200, { "Content-Type": t }); res.end(req.url === "/app.js" ? bundle.outputFiles[0].text : req.url === "/s.css" ? css : html); });
 await new Promise(r => server.listen(0, "127.0.0.1", r));
 const port = server.address().port, shots = process.env.SHOT_DIR || "", browser = await playwright.chromium.launch({ headless: true, args: ["--no-sandbox"], ...(process.env.NVU_CHROMIUM ? { executablePath: process.env.NVU_CHROMIUM } : {}) });
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -77,7 +79,8 @@ const noSideScroll = async (p, label) => {
   const wide = await p.evaluate(() => [...document.querySelectorAll(".cmp-input, .cmp-select, .cmp-textarea, .cmp-facts, .arena-btn, .arena-card, .arena-item, .arena-input, .arena-select, .arena-person, .b2p-btn")].filter(el => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right > window.innerWidth - 8).map(el => el.className + ":" + Math.round(el.getBoundingClientRect().right)));
   assert.deepEqual(wide, [], `${label}: elementos encostando/passando da borda direita`);
 };
-const shot = async (p, name) => { if (shots) await p.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true }); };
+// a captura mostra a tela já montada: as entradas animadas (finitas) vão ao fim; as contínuas (radar, faixas) seguem como estão
+const shot = async (p, name) => { if (!shots) return; await p.evaluate(() => document.fonts.ready.then(() => undefined)); await p.evaluate(() => document.getAnimations().forEach(a => { if (Number.isFinite(a.effect?.getComputedTiming?.().endTime)) a.finish(); })); await p.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true }); };
 const calls = p => p.evaluate(() => window.__calls);
 const done = async p => { assert.deepEqual(p.errors.filter(e => !/Failed to load resource|favicon/.test(e)), [], "sem erros no console"); await p.close(); };
 
@@ -540,15 +543,15 @@ try {
     const conditions = await p.getByTestId("invite-conditions").innerText(); has(conditions, ["Condições do convite", "Responda até", "Meta", "Transporte", "Início", "Fim", "Bia Reis chamou você para este desafio", "Veículos de Bia", "Scania R450"], "o convidado vê quem chamou, as condições, os veículos de quem chamou e a regra antes de responder"); assert.doesNotMatch(t, /Registro das viagens|Somente Modo PRO|Critério de vitória/, "sem a linha do Modo PRO nem o critério repetido"); assert.equal(await p.getByRole("heading", { name: "A prova" }).count(), 0, "o convidado lê as condições no cartão do convite: sem repetir em A prova");
     assert.equal((t.match(/Modo PRO/g) || []).length, 1, "o Modo PRO aparece uma vez só (na Confirmação NVU), sem destaque");
     await p.getByRole("button", { name: /Regulamento completo/ }).click(); const reg = await p.getByTestId("rules-sheet").innerText();
-    has(reg, ["Início", "Fim", "Meta", "Transporte", "O Modo Print não pode ser usado", "confirmadas pela NVU", "Empates são registrados como empate", "Alterar horário, participantes ou condições exige novo aceite de todos"], "regulamento completo (folha)");
+    has(reg, ["Início", "Encerramento", "Meta", "Transporte", "O Modo Print não pode ser usado", "confirmadas pela NVU", "Empates são registrados como empate", "Alterar horário, participantes ou condições exige novo aceite de todos"], "regulamento completo (folha)");
     await shot(p, "14b-arena-sala-regulamento"); await p.keyboard.press("Escape"); await p.getByTestId("rules-sheet").waitFor({ state: "detached" });
     await shot(p, "14-arena-sala-convite"); await noSideScroll(p, "convite");
     // O nome da empresa embaixo de cada lado do confronto aparece inteiro (até 2 linhas), sem reticências, em 360 e 390 px.
     for (const width of [360, 390]) {
       await p.setViewportSize({ width, height: 800 }); await p.waitForTimeout(120);
-      const cut = await p.locator(".arena-vs-side small").evaluateAll(list => list.filter(el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1).map(el => el.textContent));
+      const cut = await p.locator(".pn-slot small").evaluateAll(list => list.filter(el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1).map(el => el.textContent));
       assert.deepEqual(cut, [], `nome da empresa cortado no confronto (${width}px)`); await noSideScroll(p, `convite ${width}`);
-      if (shots) await p.locator(".arena-vs").first().screenshot({ path: path.join(shots, `14b-arena-confronto-${width}.png`) });
+      if (shots) await p.getByTestId("versus").screenshot({ path: path.join(shots, `14b-arena-confronto-${width}.png`) });
     }
     await p.setViewportSize({ width: 390, height: 844 });
     await p.getByRole("button", { name: "Aceitar", exact: true }).click(); await p.waitForTimeout(100); assert.deepEqual((await calls(p))[0], { name: "respond", args: ["ch1", "accept"] });
@@ -584,9 +587,9 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     assert.equal(await p.locator(".arena-top").count(), 0, "sem a barra separada '← Desafio'");
     const eb = await p.evaluate(() => { const img = document.querySelector('[data-testid="room-cover"]').getBoundingClientRect(), btn = document.querySelector('[data-testid="room-cover-cap"] button[aria-label=Voltar]'), r = btn.getBoundingClientRect(), title = document.querySelector('[data-testid="room-cover-cap"] strong').getBoundingClientRect(); return { imgBottom: img.bottom, top: r.top, bottom: r.bottom, h: r.height, text: btn.innerText.replace(/\s+/g, " ").trim(), titleTop: title.top, upper: getComputedStyle(btn).textTransform, size: parseFloat(getComputedStyle(btn).fontSize) }; });
     assert.ok(eb.top >= eb.imgBottom - 0.5 && eb.bottom <= eb.titleTop + 6, `o voltar é a linha "‹ Desafio · Simulador", abaixo da foto e logo acima do título (${JSON.stringify(eb)})`); assert.match(eb.text, /Desafio \u00b7 Simulador/i); assert.equal(eb.upper, "uppercase"); assert.ok(eb.size <= 12, `linha do voltar pequena, como no mockup (${eb.size}px)`); assert.ok(eb.h >= 32, `área de toque do voltar (${eb.h})`);
-    assert.ok(head.titleTop >= head.imgBottom, "o título começa abaixo da imagem"); assert.ok(head.size >= 20 && head.size <= 24, `título do mockup (24 px): ${head.size}`); assert.match(head.text, /Ana Souza/); assert.doesNotMatch(head.text, /procurando|Brasília/i, `o título não repete o estado nem a data (que ficam no estado e em A prova): ${JSON.stringify(head.text)}`);
-    const line = await p.evaluate(() => { const pill = document.querySelector(".arena-statusline .arena-state").getBoundingClientRect(), clock = document.querySelector('[data-testid="status-clock"]'), c = clock.getBoundingClientRect(); return { pillTop: pill.top, pillH: pill.height, pillRight: pill.right, clockTop: c.top, clockLeft: c.left, clockH: c.height, text: clock.innerText, pill: document.querySelector(".arena-statusline .arena-state").innerText }; });
-    assert.equal(line.pill, "Procurando adversário"); assert.match(line.text, /^Começa em \d+ (min|h)/); assert.ok(line.clockLeft >= line.pillRight && Math.abs((line.pillTop + line.pillH / 2) - (line.clockTop + line.clockH / 2)) <= 4, `"Começa em" ao lado do estado (${JSON.stringify(line)})`);
+    assert.ok(head.titleTop >= head.imgBottom, "o título começa abaixo da imagem"); assert.ok(head.size >= 30 && head.size <= 36, `título da pista (36 px; 31 px em 360): ${head.size}`); assert.match(head.text, /Ana Souza/i); assert.doesNotMatch(head.text, /procurando|Brasília/i, `o título não repete o estado nem a data (que ficam no estado e em A prova): ${JSON.stringify(head.text)}`);
+    const line = await p.evaluate(() => { const pill = document.querySelector(".arena-statusline .arena-state").getBoundingClientRect(), clock = document.querySelector('[data-testid="status-clock"]'), c = clock.getBoundingClientRect(); return { pillTop: pill.top, pillH: pill.height, pillRight: pill.right, clockTop: c.top, clockLeft: c.left, clockH: c.height, text: clock.innerText.replace(/\s+/g, " ").trim(), pill: document.querySelector(".arena-statusline .arena-state").innerText }; });
+    assert.match(line.pill, /^Procurando adversário$/i); assert.match(line.text, /^Começa em \d+ ?(min|h|d)\b/i); assert.ok(line.clockLeft >= line.pillRight && Math.abs((line.pillTop + line.pillH / 2) - (line.clockTop + line.clockH / 2)) <= 4, `"Começa em" ao lado do estado (${JSON.stringify(line)})`);
     assert.equal(await p.getByRole("timer").count(), 0, "sem o cartão de contagem repetindo o 'Começa em'"); assert.doesNotMatch(t, /Largada|Registro das viagens|Somente Modo PRO|Modalidade|Sua vez|Como funciona|Ver regulamento/, "sem repetições nem o registro das viagens; só o cancelar, sem o título Sua vez");
     assert.equal(await p.getByRole("heading", { name: "Participantes" }).count(), 0, "sozinho na sala: o cartão do confronto já mostra você");
     for (const h of ["A prova", "Regras de validação"]) assert.equal(await p.getByRole("heading", { name: h, exact: true }).count(), 1, `seção ${h}`);
@@ -599,7 +602,7 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     assert.equal(await p.getByRole("button", { name: /Propor/ }).count(), 0, "sala aberta não tem proposta de alteração"); assert.doesNotMatch(t, /Placa|ABC-1D23|Reboque/, "sem placa nem reboque");
     await shot(p, "17-arena-sala-aberta"); await noSideScroll(p, "sala aberta");
     await p.evaluate(() => document.documentElement.classList.remove("dark")); await p.waitForTimeout(120); await shot(p, "17b-arena-sala-aberta-claro"); await noSideScroll(p, "sala aberta (claro)");
-    const accent = await p.evaluate(() => getComputedStyle(document.querySelector(".arena-label")).color); assert.notEqual(accent, "rgb(98, 220, 208)", "no tema claro o turquesa é mais escuro (legível no fundo claro)");
+    const accent = await p.evaluate(() => getComputedStyle(document.querySelector(".pn-mk i")).backgroundColor); assert.notEqual(accent, "rgb(98, 220, 208)", "no tema claro o turquesa é mais escuro (legível no fundo claro)");
     await p.setViewportSize({ width: 360, height: 800 }); await p.waitForTimeout(120); await noSideScroll(p, "sala aberta 360"); await p.getByRole("button", { name: "Cancelar desafio" }).click(); await p.waitForTimeout(100); assert.deepEqual((await calls(p))[0], { name: "cancel", args: ["rm1"] });
     await p.getByTestId("room-cover-cap").getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(80); assert.match(await p.evaluate(() => window.__path), /^\/driver\/competicoes(\||$)/, "o voltar leva para a Arena"); await done(p);
   });
@@ -620,8 +623,8 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     const c = baseCtx(); c.rooms = [room]; let p = await page(c, "/driver/competicoes/salas"); await p.waitForTimeout(150);
     const card = p.getByTestId("room-card"); has(await card.innerText(), ["Bia Reis + Davi Melo", "Sala em dupla · 2 vagas de adversário"], "sala em dupla na lista"); assert.equal(await card.getAttribute("data-modality"), "pairs"); await shot(p, "18b-arena-sala-dupla-lista"); await done(p);
     const open = comp("rm2", "invited", { open: true, modality: "pairs", title: "Ana + Caio · procurando dupla adversária", createdBy: "u1", participantIds: ["u1", "u3"], companyIds: ["A"], terms: terms({ vehicleCategory: "truck" }), members: { u1: m("u1", "Ana Souza", "A", "DC Transportes", { team: "A", preferredVehicle: { vehicleId: "vA1", name: "Volvo FH 540", category: "truck" } }), u3: m("u3", "Caio Lima", "A", "DC Transportes", { team: "A", response: "pending", acceptedVersion: 0 }) } });
-    const d = await detail("rm2", { competitions: { rm2: open } }); p = d.p; assert.equal((d.t.match(/Procurando…/g) || []).length, 2, "duas vagas de adversário na sala em dupla"); has(d.t, ["Procurando adversário"], "situação da sala");
-    assert.equal(await p.locator(".arena-cover .arena-cover-in").count(), 0); assert.equal((await p.locator(".arena-cover-cap strong").innerText()).trim(), "Ana + Caio", "o título não repete o estado: 'procurando dupla adversária' fica no estado"); assert.match(await p.locator(".arena-statusline .arena-state").innerText(), /Procurando adversário/i); await shot(p, "17b-arena-sala-dupla"); await noSideScroll(p, "sala em dupla"); await done(p);
+    const d = await detail("rm2", { competitions: { rm2: open } }); p = d.p; assert.equal((d.t.match(/Vaga aberta/gi) || []).length, 2, "duas vagas de adversário na sala em dupla"); has(d.t, ["Procurando adversário"], "situação da sala");
+    assert.equal(await p.locator(".arena-cover .arena-cover-in").count(), 0); assert.match((await p.locator(".arena-cover-cap strong").innerText()).trim(), /^Ana \+ Caio$/i, "o título não repete o estado: 'procurando dupla adversária' fica no estado"); assert.match(await p.locator(".arena-statusline .arena-state").innerText(), /Procurando adversário/i); await shot(p, "17b-arena-sala-dupla"); await noSideScroll(p, "sala em dupla"); await done(p);
   });
   await test("salas abertas: lista com filtro de categoria, entrar com veículo da Garagem da categoria da sala e abrir a sala", async () => {
     const room = (id, name, cat, vehicle, extra = {}) => ({ competitionId: id, creator: { uid: "u2", name, photoURL: "", companyName: "Transportes Beta" }, vehicle: { name: vehicle, category: cat }, money: null, terms: { simulatorId: "sim1", mode: "trips", tripGoal: 0, startsAtMs: NOW + 3 * H, endsAtMs: NOW + 4 * H, minValueCents: null, cargoType: "Contêineres", vehicleCategory: cat, ...extra } });
@@ -736,7 +739,7 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     ({ p, t } = await detail("ev1", { competitions: { ev1: ev("ev1", "sponsored", "invited") } }));
     has(t.replace(/ /g, " "), ["Gratuito patrocinado", "Prêmio total", "R$ 1.000,00", "Patrocinador X", "1º 60% · 2º 30% · 3º 10%"], "patrocinado"); await p.getByRole("button", { name: /Inscrever-se/ }).click(); assert.match(await p.locator(".nvu-voice-sheet").innerText(), /Gratuita/); await shot(p, "21-arena-evento-patrocinado"); await done(p);
     ({ p, t } = await detail("ev1", { competitions: { ev1: ev("ev1", "sponsored", "invited", { members: { u1: m("u1", "Ana Souza", "A", "DC Transportes"), u3: m("u3", "Caio Lima", "A", "DC Transportes") }, participantIds: ["u1", "u3"] }) } }));
-    assert.match(t, /Você está dentro/); await p.getByRole("button", { name: "Sair do evento" }).click(); await p.waitForTimeout(100); assert.deepEqual((await calls(p))[0], { name: "leave", args: ["ev1"] }); await done(p);
+    assert.match(t, /Você está dentro/i); await p.getByRole("button", { name: "Sair do evento" }).click(); await p.waitForTimeout(100); assert.deepEqual((await calls(p))[0], { name: "leave", args: ["ev1"] }); await done(p);
   });
   await test("sem conexão: aviso claro e a ação NÃO é enviada", async () => {
     const c = baseCtx(); c.competitions = { ch1: comp("ch1", "invited") };
@@ -896,12 +899,12 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     assert.equal(first("u1", "vA2"), "gto", "desafio antigo: o próprio participante e o simulador da prova, também em código canônico");
     await p.waitForFunction(() => /Adversário/i.test(document.querySelector('[data-testid="vehicle-cover-label"]')?.textContent || ""), null, { timeout: 7000 });
     assert.match(await label(p), /^Adversário Scania R450$/i, "5 s depois troca para o veículo do adversário");
-    assert.deepEqual(await cover.locator(".arena-vcov-dots i").evaluateAll(d => d.map(i => i.getAttribute("data-on"))), ["0", "1"], "o indicador acompanha a foto");
+    assert.deepEqual(await cover.locator(".pn-bars i").evaluateAll(d => d.map(i => i.getAttribute("data-on"))), ["0", "1"], "o indicador acompanha a foto");
     await p.waitForTimeout(1200); await shot(p, "33b-arena-capa-adversario"); await noSideScroll(p, "capa da sala"); await done(p); // captura depois do crossfade (1 s)
 
     // convite ainda pendente: só o veículo de quem criou, parado (sem troca)
     ({ p } = await detail("chC", ctx)); await p.waitForFunction(() => document.querySelector('[data-testid="room-cover"]')?.getAttribute("data-mode") === "single");
-    assert.match(await label(p), /^Desafiante Iveco S-Way$/i); assert.equal(await p.locator(".arena-vcov-dots").count(), 0, "uma foto só: sem indicador"); await done(p);
+    assert.match(await label(p), /^Desafiante Iveco S-Way$/i); assert.equal(await p.locator('.pn-bars[data-chase="0"]').count(), 0, "uma foto só: as faixas não marcam troca de foto"); await done(p);
 
     // ninguém publicou foto: baia neutra (sem caminhão, nunca a cena de outro veículo), com o nome de quem criou e "sem foto"
     ({ p } = await detail("chD", ctx)); await p.waitForFunction(() => document.querySelector('[data-testid="room-cover"]')?.getAttribute("data-mode") === "scene");
