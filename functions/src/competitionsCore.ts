@@ -32,15 +32,19 @@ const categoryOf = (stored: unknown, simulatorId: string): VehicleCategory => is
  * Veículo da GARAGEM (favoritos do perfil) da pessoa: o único que vale em desafio com categoria. Confere que ele continua na frota da empresa
  * que a pessoa representa e não está em manutenção. Lê dentro da transação do chamador (leituras antes de qualquer escrita).
  */
-async function garageVehicle(db: DB, tx: Tx, env: Env, uid: string, companyId: string, vehicleId: string): Promise<{ vehicleId: string; companyId: string; name: string; category: VehicleCategory; simulatorId: string }> {
+async function garageVehicle(db: DB, tx: Tx, env: Env, uid: string, companyId: string, vehicleId: string): Promise<{ vehicleId: string; companyId: string; name: string; category: VehicleCategory; simulatorId: string; photoOwnerId: string }> {
   const [profile, vehicle, fleet] = await Promise.all([tx.get(db.collection(COMPETITION_PROFILES).doc(profileDocId("driver", uid))), tx.get(db.collection("veiculos").doc(vehicleId)), tx.get(db.collection("frotas").doc(companyId))]);
   const favorites: Data[] = Array.isArray(profile.get("favorites")) ? profile.get("favorites") : [];
   const entry = favorites.find(f => text(f.vehicleId) === vehicleId) ?? fail("failed-precondition", "Escolha um veículo da sua Garagem. Adicione veículos em Perfil competitivo > Garagem.");
   if (!vehicle.exists || text(vehicle.get("companyId")) !== companyId) fail("failed-precondition", "Este veículo não faz mais parte da frota da sua empresa.");
   if (text(vehicle.get("status")) === "maintenance" || vehicle.get("deleted") === true) fail("failed-precondition", "Este veículo está em manutenção ou foi removido da frota.");
   const simulatorId = await env.ports.simulatorOfCompany(fleet.data() || {});
-  return { vehicleId, companyId, name: text(vehicle.get("name")) || "Veículo", category: categoryOf(entry.category, simulatorId), simulatorId };
+  return { vehicleId, companyId, name: text(vehicle.get("name")) || "Veículo", category: categoryOf(entry.category, simulatorId), simulatorId, photoOwnerId: text(entry.ownerUid) || uid };
 }
+/** Veículo da Garagem guardado no participante: além do nome e da categoria, de quem é a foto e em qual simulador ela foi publicada,
+ *  para o card do desafio ler a foto direto (sem consultar o perfil de cada participante). */
+const preferredOf = (garage: Awaited<ReturnType<typeof garageVehicle>>): NonNullable<Member["preferredVehicle"]> =>
+  ({ vehicleId: garage.vehicleId, name: garage.name, category: garage.category, ...(garage.photoOwnerId ? { photoOwnerId: garage.photoOwnerId } : {}), ...(garage.simulatorId ? { simulatorId: garage.simulatorId } : {}) });
 const mismatch = (category: VehicleCategory): string => `Este desafio é de ${VEHICLE_CATEGORY_LABEL[category]}: escolha na sua Garagem um veículo dessa categoria.`;
 
 /** Define (substitui) os até 3 veículos favoritos. Guarda só REFERÊNCIAS: o cadastro da frota não é duplicado. */
@@ -196,7 +200,7 @@ export async function createChallenge(db: DB, context: Context, input: unknown, 
     const members: Record<string, Member> = {};
     for (const slot of slots) {
       const own = slot.loaded.uid === uid;
-      members[slot.loaded.uid] = memberFrom(slot.loaded, { team: slot.team, representative: slot.representative, response: own ? "accepted" : "pending", acceptedVersion: own ? 1 : 0, ...(own && garage ? { preferredVehicle: { vehicleId: garage.vehicleId, name: garage.name, category: garage.category } } : {}) });
+      members[slot.loaded.uid] = memberFrom(slot.loaded, { team: slot.team, representative: slot.representative, response: own ? "accepted" : "pending", acceptedVersion: own ? 1 : 0, ...(own && garage ? { preferredVehicle: preferredOf(garage) } : {}) });
     }
     const participantIds = Object.keys(members);
     const title = openRoom ? (modality === "pairs" ? `${slots[0].loaded.name} + ${slots[1].loaded.name} · procurando dupla adversária` : `${slots[0].loaded.name} · procurando adversário`) : modality === "duel" ? `${slots[0].loaded.name} × ${slots[1].loaded.name}` : modality === "pairs" ? "Dupla × Dupla" : slots.map(s => s.loaded.companyName).join(" × ");
@@ -326,7 +330,7 @@ export async function respondToChallenge(db: DB, context: Context, input: unknow
       paySnap = await readPaymentForHold(tx, db, text(raw.paymentId));
       assertPaymentUsable(paySnap, { uid, purpose: "stake", amountCents: Number(money.stakeCents), environment: money.environment });
     }
-    const members = { ...c.members, [uid]: { ...me, response: next, acceptedVersion: decision === "accept" ? c.version : me!.acceptedVersion, ...(garage ? { preferredVehicle: { vehicleId: garage.vehicleId, name: garage.name, category: garage.category } } : {}) } };
+    const members = { ...c.members, [uid]: { ...me, response: next, acceptedVersion: decision === "accept" ? c.version : me!.acceptedVersion, ...(garage ? { preferredVehicle: preferredOf(garage) } : {}) } };
     const holds: Record<string, Hold> | null = money && paySnap ? { ...money.holds, [uid]: writeHold(tx, db, env, paySnap, competitionId, uid, money.environment) } : null;
     const moved = settle(tx, env, ref, c, passes, { members, ...(money && holds ? { money: { ...money, holds } } : {}) }, db);
     return { ...moved, c: { ...c, members }, replayed: false };
@@ -376,7 +380,7 @@ export async function joinChallengeRoom(db: DB, context: Context, input: unknown
       paySnap = pay;
     }
     const passes = await readPasses(tx, db, c);
-    const members: Record<string, Member> = { ...c.members, [uid]: memberFrom(loaded, { ...(duo ? { team: "B" as const } : {}), response: "accepted", acceptedVersion: Number(c.version) || 1, preferredVehicle: { vehicleId: garage.vehicleId, name: garage.name, category: garage.category } }) };
+    const members: Record<string, Member> = { ...c.members, [uid]: memberFrom(loaded, { ...(duo ? { team: "B" as const } : {}), response: "accepted", acceptedVersion: Number(c.version) || 1, preferredVehicle: preferredOf(garage) }) };
     const participantIds = Object.keys(members), full = participantIds.length >= (Number(c.room?.capacity) || 2);
     const first = (c.members || {})[creator] as Member | undefined;
     const extra: Data = { members, participantIds, companyIds: [...new Set(Object.values(members).map(m => m.companyId))], open: !full, title: full ? (duo ? "Dupla × Dupla" : `${first?.name || "Motorista"} × ${loaded.name}`) : c.title };
@@ -407,7 +411,8 @@ export async function listChallengeRooms(db: DB, context: Context, input: unknow
       competitionId: roomId, modality: duo ? "pairs" : "duel", creator: { uid: text(data.createdBy), name: owner?.name || "Motorista", photoURL: owner?.photoURL || "", companyName: owner?.companyName || "" },
       // Sala em dupla: o parceiro de quem abriu e quantas vagas de adversário ainda faltam.
       mates: duo ? members.filter(([key, m]) => key !== text(data.createdBy) && m.team === "A").map(([key, m]) => ({ uid: key, name: m.name || "Motorista", photoURL: m.photoURL || "" })) : [], spots: Math.max(0, capacity - members.length),
-      vehicle: owner?.preferredVehicle ? { name: owner.preferredVehicle.name, category: owner.preferredVehicle.category } : null,
+      vehicle: owner?.preferredVehicle ? { name: owner.preferredVehicle.name, category: owner.preferredVehicle.category, vehicleId: owner.preferredVehicle.vehicleId,
+        ...(owner.preferredVehicle.photoOwnerId ? { photoOwnerId: owner.preferredVehicle.photoOwnerId } : {}), ...(owner.preferredVehicle.simulatorId ? { simulatorId: owner.preferredVehicle.simulatorId } : {}) } : null,
       terms: { simulatorId: terms.simulatorId, mode: terms.mode ?? "trips", tripGoal: terms.tripGoal, startsAtMs: terms.startsAtMs, endsAtMs: terms.endsAtMs, minValueCents: terms.minValueCents ?? null, cargoType: terms.transport?.cargoType || "", vehicleCategory: terms.vehicleCategory || "" },
       money: money ? { tierId: money.tierId || "", stakeCents: Number(money.stakeCents) || 0, environment: money.environment } : null,
     };

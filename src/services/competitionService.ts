@@ -34,7 +34,7 @@ export type ChallengeInput = {
 };
 /** Sala aberta na busca: quem criou, o veículo e as condições (nunca placa). */
 export type OpenRoom = {
-  competitionId: string; /** ausente em servidor antigo = duelo */ modality?: "duel" | "pairs"; /** sala em dupla: o parceiro de quem abriu e as vagas de adversário que faltam */ mates?: { uid: string; name: string; photoURL: string }[]; spots?: number; creator: { uid: string; name: string; photoURL: string; companyName: string }; vehicle: { name: string; category: VehicleCategory } | null;
+  competitionId: string; /** ausente em servidor antigo = duelo */ modality?: "duel" | "pairs"; /** sala em dupla: o parceiro de quem abriu e as vagas de adversário que faltam */ mates?: { uid: string; name: string; photoURL: string }[]; spots?: number; creator: { uid: string; name: string; photoURL: string; companyName: string }; vehicle: { name: string; category: VehicleCategory; /** desde a 1.0.665: o que a capa precisa para mostrar a foto do veículo de quem abriu */ vehicleId?: string; photoOwnerId?: string; simulatorId?: string } | null;
   terms: { simulatorId: string; mode: "trips" | "race" | "revenue"; tripGoal: number; startsAtMs: number; endsAtMs: number; minValueCents: number | null; cargoType: string; vehicleCategory: VehicleCategory | "" };
   money: { tierId: string; stakeCents: number; environment: "test" | "live" } | null;
 };

@@ -20,7 +20,11 @@ export const CINEMATIC_TIMING = { period: 5000, holdEnd: 500, zoomEnd: 4000, exi
 export const CINEMATIC_SCALE = { start: 1, end: 1.075, exitEnd: 1.082 } as const;
 
 type Layer = HTMLImageElement;
-type Options = { root: HTMLElement; layers: [Layer, Layer]; scenes: readonly CinematicScene[]; reducedMotion: boolean; now?: () => number };
+type Options = {
+  root: HTMLElement; layers: [Layer, Layer]; scenes: readonly CinematicScene[]; reducedMotion: boolean; now?: () => number;
+  /** a cena `index` começa a aparecer (primeira entrada ou início do crossfade): quem usa o motor troca junto o que escreve sobre a foto */
+  onShow?: (index: number) => void;
+};
 type Pending = { at: number; run: () => void; id: number };
 
 const clamp = (n: number) => Math.max(0, Math.min(100, n));
@@ -47,7 +51,7 @@ export function motionTransform(plan: { shift: [number, number] }, scale: number
   return `translate3d(${tx.toFixed(3)}%, ${ty.toFixed(3)}%, 0) scale(${scale})`;
 }
 
-export function createCinematicEngine({ root, layers, scenes, reducedMotion, now = () => performance.now() }: Options) {
+export function createCinematicEngine({ root, layers, scenes, reducedMotion, now = () => performance.now(), onShow }: Options) {
   const failed = new Set<number>();
   let current = -1, top = 0, sceneStart = 0, pausedAt = 0, paused = false, destroyed = false, waiting = false, seq = 0;
   let pending: Pending[] = [], timers = new Map<number, number>(), anims: Animation[] = [];
@@ -140,6 +144,7 @@ export function createCinematicEngine({ root, layers, scenes, reducedMotion, now
       return;
     }
     const outgoing = layers[top], incoming = layers[slot];
+    onShow?.(next);
     track(incoming.animate([{ opacity: 0 }, { opacity: 1 }], { duration: CINEMATIC_TIMING.enter, easing: "cubic-bezier(.33,0,.2,1)", fill: "forwards" }));
     track(outgoing.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CINEMATIC_TIMING.period - CINEMATIC_TIMING.exitStart, easing: "cubic-bezier(.45,0,.55,1)", fill: "forwards" }));
     schedule(CINEMATIC_TIMING.period, () => {
@@ -161,6 +166,7 @@ export function createCinematicEngine({ root, layers, scenes, reducedMotion, now
       layers[1 - top].style.opacity = "0";
       if (!(await prepare(top as 0 | 1, i)) || destroyed) continue;
       root.dataset.fallback = "0";
+      onShow?.(i);
       runScene(i, true);
       root.dataset.ready = "1";
       return;

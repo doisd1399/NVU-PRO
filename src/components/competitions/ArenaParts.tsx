@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronRight, House, Plus, 
 import { searchDirectory } from "../../services/chatDirectoryService";
 import { MODALITY_LABEL, OUTCOME_LABEL, STATUS_LABEL, type Competition, type Member } from "../../lib/competitions";
 import { Person, useSimulatorLabel } from "./CompetitionParts";
+import { VehicleCover, challengeSlides } from "./VehicleCover";
 import serra from "../../assets/arena/serra.jpg";
 import patio from "../../assets/arena/patio.jpg";
 import terminal from "../../assets/arena/terminal.jpg";
@@ -195,7 +196,7 @@ export const versusText = (c: Competition, uid: string): string => {
   return `${names(sides.left)} × ${foes}${open && c.modality === "pairs" && sides.right.length === 1 ? " + vaga" : ""}`;
 };
 
-/** Cartão de desafio: foto da prova, quem enfrenta quem, a situação e a ação certa para o momento. */
+/** Cartão de desafio: fotos dos veículos (se alternando quando há adversário), quem enfrenta quem, a situação e a ação certa para o momento. */
 export function ChallengeCard({ c, uid, now, onOpen }: { c: Competition; uid: string; now: number; onOpen: () => void }) {
   const label = useSimulatorLabel(), clock = clockOf(c, now), mine = c.members[uid], outcome = c.resultByUid[uid];
   const needsMe = (mine && mine.response === "pending" && c.status === "invited") || Boolean(c.proposal && !c.proposal.acceptances[uid] && (mine || c.invitedIds.includes(uid)));
@@ -203,7 +204,7 @@ export function ChallengeCard({ c, uid, now, onOpen }: { c: Competition; uid: st
   const stateText = needsMe ? "Sua resposta" : done ? OUTCOME_LABEL[outcome] : STATUS_LABEL[c.status].text, tone = done ? (outcome === "win" ? "good" : outcome === "loss" ? "muted" : undefined) : STATUS_LABEL[c.status].tone === "muted" ? "muted" : undefined;
   const sides = sidesOf(c, uid);
   return <article className="arena-match" aria-label={`${c.title}, ${STATUS_LABEL[c.status].text}`}>
-    <Cover src={sceneFor(c)} ratio="2-1" tag={clock.text} title={c.title} sub={`${MODALITY_LABEL[c.modality]} · ${label(c.terms.simulatorId) || "Simulador não informado"}`} below />
+    <VehicleCover slides={challengeSlides(c)} fallback={sceneFor(c)} viewerId={uid} ratio="2-1" tag={clock.text} title={c.title} sub={`${MODALITY_LABEL[c.modality]} · ${label(c.terms.simulatorId) || "Simulador não informado"}`} />
     <div className="arena-match-body">
       <div className="arena-match-versus">{sides.left[0] ? <Ava name={sides.left[0].name} photoURL={sides.left[0].photoURL} uid={sides.left[0].uid} size="sm" me={sides.left[0].uid === uid} /> : null}<span>{versusText(c, uid)}</span><small>Meta {c.terms.tripGoal}</small></div>
       <State tone={needsMe ? undefined : tone}>{stateText}</State>

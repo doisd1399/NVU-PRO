@@ -11,7 +11,8 @@ import { durationText, reais } from "../../lib/competitionMoney";
 import { formatGameCents, gameCurrencyOf } from "../../lib/gameCurrency";
 import { fmtDateTime } from "../../components/partnerships/shared";
 import { OfflineBanner, isOnlineNow, useOnline } from "../../components/competitions/CompetitionParts";
-import { ArenaButton, ArenaShell, Ava, Chips, Empty, Note, Row, Rows } from "../../components/competitions/ArenaParts";
+import { ArenaButton, ArenaShell, Ava, Chips, Empty, Note, Row, Rows, sceneFor } from "../../components/competitions/ArenaParts";
+import { VehicleCover, type VehicleSlide } from "../../components/competitions/VehicleCover";
 import { VehiclePicker } from "../../components/competitions/VehiclePicker";
 import { useMyGarage } from "../../components/competitions/garage";
 import { MoneyPayScreen } from "../../components/competitions/MoneyPay";
@@ -46,6 +47,11 @@ export default function RoomsPage() {
     try { const result = await competitionService.joinRoom(room.competitionId, vehicleId, paymentId); toast.success(room.money ? "Você entrou na sala. O valor ficou retido até o resultado." : "Você entrou na sala."); navigate(competitionPath(role, result.competitionId || room.competitionId), { replace: true }); }
     catch (e) { toast.error(competitionErrorMessage(e)); void load(true); } finally { setBusy(false); }
   };
+  /** Capa da sala: a foto do veículo de quem abriu (servidor antigo, sem `vehicleId`: a sala segue sem capa, como antes). */
+  const coverOf = (room: OpenRoom): VehicleSlide[] => room.vehicle?.vehicleId ? [{
+    key: room.creator.uid, role: room.modality === "pairs" ? "Dupla desafiante" : "Desafiante", name: room.vehicle.name, side: "challenger",
+    source: { userId: room.vehicle.photoOwnerId || room.creator.uid, simulatorId: room.vehicle.simulatorId || room.terms.simulatorId, vehicleId: room.vehicle.vehicleId },
+  }] : [];
   const usable = (room: OpenRoom) => garage.vehicles.filter(v => !room.terms.vehicleCategory || v.category === room.terms.vehicleCategory);
 
   return <ArenaShell title="Salas abertas" subtitle="Entre numa sala que procura adversário ou dupla adversária." onBack={back} backLabel="Desafios">
@@ -59,7 +65,9 @@ export default function RoomsPage() {
     {state.rooms.map(room => {
       const t = room.terms, mine = usable(room), selected = openId === room.competitionId, minutes = Math.round((t.endsAtMs - t.startsAtMs) / 60_000), cat = t.vehicleCategory;
       const duo = room.modality === "pairs", mate = duo ? room.mates?.[0] : undefined, spots = Number(room.spots) || 0;
+      const cover = coverOf(room);
       return <div className="arena-card" key={room.competitionId} data-testid="room-card" data-modality={duo ? "pairs" : "duel"}>
+        {cover.length ? <div className="arena-room-cover"><VehicleCover slides={cover} fallback={sceneFor(room.competitionId)} viewerId={uid} ratio="2-1" testId="room-card-cover" /></div> : null}
         <div className="arena-pick"><Ava name={room.creator.name} photoURL={room.creator.photoURL} uid={room.creator.uid} />{mate ? <Ava name={mate.name} photoURL={mate.photoURL} uid={mate.uid} /> : null}
           <span className="arena-pick-id"><strong>{mate ? `${room.creator.name} + ${mate.name}` : room.creator.name}</strong><small>{duo ? `Sala em dupla · ${spots} ${spots === 1 ? "vaga" : "vagas"} de adversário` : room.creator.companyName || "Empresa não informada"}</small></span><span /></div>
         <Rows>

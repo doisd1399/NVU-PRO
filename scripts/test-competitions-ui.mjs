@@ -789,5 +789,62 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     assert.equal(await box.getByRole("img", { name: "Foto de Volvo FH 540" }).count(), 1, "foto do veículo do adversário"); assert.deepEqual(await box.locator("[data-vehicle-of]").evaluateAll(rows => rows.map(row => row.getAttribute("data-vehicle-of"))), ["u1", "u2"], "você primeiro");
     await shot(p, "32-arena-sala-veiculos"); await noSideScroll(p, "veículos da sala"); await done(p);
   });
+  await test("capa com as fotos dos veículos: sala aguardando adversário mostra só o de quem criou; adversário confirmado alterna as duas fotos a cada 5 s; sem foto, a cena da prova", async () => {
+    const photo = fill => "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><rect width='320' height='200' fill='${fill}'/></svg>`);
+    const remotePhotos = { vB1: photo("#c8641e"), vA2: photo("#0f6f78"), vA1: photo("#284b57") };
+    const pv = (vehicleId, name, extra = {}) => ({ preferredVehicle: { vehicleId, name, category: "truck", ...extra } });
+    // Bia criou (desafiante) com o Iveco cuja foto é da frota (dono u9, outro simulador); Ana aceitou com o Scania (desafio antigo: sem dono nem simulador gravados)
+    const confirmed = comp("chB", "confirmed", { title: "Bia × Ana", members: both({ u2: pv("vB1", "Iveco S-Way", { photoOwnerId: "u9", simulatorId: "sim2" }), u1: { response: "accepted", acceptedVersion: 1, ...pv("vA2", "Scania R450") } }) });
+    const pending = comp("chC", "invited", { title: "Bia chama Ana", members: both({ u2: pv("vB1", "Iveco S-Way", { photoOwnerId: "u9", simulatorId: "sim2" }), u1: { response: "pending", acceptedVersion: 0 } }) });
+    const noPhoto = comp("chD", "confirmed", { title: "Sem fotos", members: both({ u2: pv("vZ1", "DAF XF"), u1: { response: "accepted", ...pv("vZ2", "MAN TGX") } }) });
+    const half = comp("chE", "confirmed", { title: "Meia foto", members: both({ u2: pv("vB1", "Iveco S-Way"), u1: { response: "accepted", ...pv("vZ2", "MAN TGX") } }) });
+    const ctx = { remotePhotos, competitions: { chB: confirmed, chC: pending, chD: noPhoto, chE: half } };
+    const label = p => p.getByTestId("vehicle-cover-label").innerText().then(s => s.replace(/\s+/g, " ").trim());
+
+    // adversário confirmado: desafiante primeiro, depois o adversário (crossfade do motor da capa do início)
+    let { p } = await detail("chB", ctx); const cover = p.getByTestId("room-cover"); await cover.waitFor();
+    await p.waitForFunction(() => document.querySelector('[data-testid="room-cover"]')?.getAttribute("data-mode") === "rotate");
+    assert.equal(await cover.getAttribute("data-count"), "2", "as duas fotos entram na troca");
+    await p.waitForFunction(() => document.querySelector('[data-testid="room-cover"] .arena-vcov-media')?.getAttribute("data-ready") === "1", null, { timeout: 4000 });
+    assert.match(await label(p), /^Desafiante Iveco S-Way$/i, "começa pelo veículo de quem criou"); await shot(p, "33-arena-capa-desafiante");
+    const reads = await p.evaluate(() => window.__photoReads);
+    assert.ok(reads.some(r => r.join() === "u9,sim2,vB1"), `a foto vem do dono e do simulador gravados no desafio: ${JSON.stringify(reads)}`);
+    assert.ok(reads.some(r => r.join() === "u1,sim1,vA2"), "desafio antigo: o próprio participante e o simulador da prova");
+    await p.waitForFunction(() => /Adversário/i.test(document.querySelector('[data-testid="vehicle-cover-label"]')?.textContent || ""), null, { timeout: 7000 });
+    assert.match(await label(p), /^Adversário Scania R450$/i, "5 s depois troca para o veículo do adversário");
+    assert.deepEqual(await cover.locator(".arena-vcov-dots i").evaluateAll(d => d.map(i => i.getAttribute("data-on"))), ["0", "1"], "o indicador acompanha a foto");
+    await p.waitForTimeout(1200); await shot(p, "33b-arena-capa-adversario"); await noSideScroll(p, "capa da sala"); await done(p); // captura depois do crossfade (1 s)
+
+    // convite ainda pendente: só o veículo de quem criou, parado (sem troca)
+    ({ p } = await detail("chC", ctx)); await p.waitForFunction(() => document.querySelector('[data-testid="room-cover"]')?.getAttribute("data-mode") === "single");
+    assert.match(await label(p), /^Desafiante Iveco S-Way$/i); assert.equal(await p.locator(".arena-vcov-dots").count(), 0, "uma foto só: sem indicador"); await done(p);
+
+    // ninguém publicou foto: a cena da prova de sempre, sem nome de veículo sobre ela
+    ({ p } = await detail("chD", ctx)); await p.waitForFunction(() => document.querySelector('[data-testid="room-cover"]')?.getAttribute("data-mode") === "scene");
+    assert.equal(await p.getByTestId("vehicle-cover-label").count(), 0, "sem foto nenhuma, nada escrito sobre a cena"); await done(p);
+
+    // só um tem foto: quem não publicou aparece sobre a cena com "sem foto"
+    ({ p } = await detail("chE", ctx)); await p.waitForFunction(() => document.querySelector('[data-testid="room-cover"]')?.getAttribute("data-mode") === "rotate");
+    await p.waitForFunction(() => /sem foto/i.test(document.querySelector('[data-testid="vehicle-cover-label"]')?.textContent || ""), null, { timeout: 7000 });
+    assert.match(await label(p), /^Adversário · sem foto MAN TGX$/i); await done(p);
+
+    // lista de desafios (cards) e Salas abertas: 320 e 390 px sem rolagem lateral
+    for (const width of [320, 390]) {
+      const hub = hubCtx(); hub.remotePhotos = remotePhotos; hub.mine = [confirmed, comp("rmA", "invited", { open: true, createdBy: "u1", title: "Procurando adversário", participantIds: ["u1"], companyIds: ["A"], members: { u1: m("u1", "Ana Souza", "A", "DC Transportes", pv("vA1", "Volvo FH 540")) } })];
+      const q = await page(hub, "/driver/competicoes", { width }); await tab(q, "Desafios"); await q.getByRole("radio", { name: /Agendados/ }).click(); await q.waitForTimeout(300);
+      const modes = await q.getByTestId("vehicle-cover").evaluateAll(list => list.map(el => el.getAttribute("data-mode")));
+      assert.ok(modes.includes("rotate") && modes.includes("single"), `card confirmado troca e sala aberta mostra só quem criou: ${modes}`);
+      if (width === 390) await shot(q, "34-arena-desafios-capas"); await noSideScroll(q, `desafios ${width}`); await done(q);
+      const rooms = baseCtx(); rooms.remotePhotos = remotePhotos;
+      rooms.rooms = [{ competitionId: "rm9", creator: { uid: "u2", name: "Bia Reis", photoURL: "", companyName: "Transportes Beta" }, vehicle: { name: "Iveco S-Way", category: "truck", vehicleId: "vB1", photoOwnerId: "u9", simulatorId: "sim1" }, money: null, terms: { simulatorId: "sim1", mode: "trips", tripGoal: 0, startsAtMs: NOW + 3 * H, endsAtMs: NOW + 4 * H, minValueCents: null, cargoType: "", vehicleCategory: "truck" } },
+        { competitionId: "rm8", creator: { uid: "u3", name: "Caio Lima", photoURL: "", companyName: "" }, vehicle: { name: "Volvo FH 540", category: "truck" }, money: null, terms: { simulatorId: "sim1", mode: "trips", tripGoal: 0, startsAtMs: NOW + 3 * H, endsAtMs: NOW + 4 * H, minValueCents: null, cargoType: "", vehicleCategory: "truck" } }];
+      const r = await page(rooms, "/driver/competicoes/salas", { width }); await r.waitForTimeout(300);
+      const cards = r.getByTestId("room-card"); assert.equal(await cards.nth(0).getByTestId("room-card-cover").getAttribute("data-mode"), "single", "a sala mostra a foto do veículo de quem abriu");
+      assert.match((await cards.nth(0).getByTestId("vehicle-cover-label").innerText()).replace(/\s+/g, " "), /Desafiante Iveco S-Way/i);
+      assert.equal(await cards.nth(1).getByTestId("room-card-cover").count(), 0, "servidor antigo (sem o veículo completo): a sala segue sem capa");
+      assert.ok((await r.evaluate(() => window.__photoReads)).some(x => x.join() === "u9,sim1,vB1"), "a lista usa o dono da foto informado pelo servidor");
+      if (width === 390) await shot(r, "35-arena-salas-capa"); await noSideScroll(r, `salas ${width}`); await done(r);
+    }
+  });
   console.log(`\n${checks} verificações das telas da Arena NVU passaram (páginas reais, dados e serviços simulados).`);
 } finally { await browser.close(); server.close(); }

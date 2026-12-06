@@ -29,7 +29,10 @@ export type VehicleRef = { vehicleId: string; companyId: string; name: string; p
 export type Member = {
   uid: string; name: string; photoURL: string; companyId: string; companyName: string; team: "" | "A" | "B"; representative: boolean;
   response: "pending" | "accepted" | "declined"; acceptedVersion: number; presenceVersion: number; presenceAtMs: number; vehicle: VehicleRef | null;
-  /** veículo da Garagem escolhido ao criar/aceitar (a presença registra o definitivo) */ preferredVehicle?: { vehicleId: string; name: string; category: VehicleCategory } | null;
+  /** veículo da Garagem escolhido ao criar/aceitar (a presença registra o definitivo) */ preferredVehicle?: {
+    vehicleId: string; name: string; category: VehicleCategory;
+    /** de quem é a foto publicada na Garagem e em qual simulador (desde a 1.0.665; nos desafios antigos fica sem) */ photoOwnerId?: string; simulatorId?: string;
+  } | null;
 };
 export type StandingEntry = { id: string; kind: "driver" | "team" | "company"; label: string; valid: number; valueCents?: number; finishedAtMs?: number; position: number; outcome: Outcome; contributions?: { uid: string; name: string; valid: number; valueCents?: number }[] };
 export type ResultDoc = {

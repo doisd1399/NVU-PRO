@@ -44,21 +44,23 @@ const profileOf = (uid: string): Promise<CompetitiveProfile | null> => {
 export function useMemberVehicle(member: Member, viewerId: string): { name: string; category: VehicleCategory | ""; photo: string | null | undefined; confirmed: boolean } | null {
   const confirmed = member.vehicle, chosen = member.preferredVehicle;
   const vehicleId = confirmed?.vehicleId || chosen?.vehicleId || "", name = confirmed?.name || chosen?.name || "";
+  // desde a 1.0.665 o próprio desafio diz de quem é a foto e em qual simulador: sem ler o perfil da pessoa
+  const recorded = chosen?.vehicleId === vehicleId && chosen.photoOwnerId && chosen.simulatorId ? { photoOwnerId: chosen.photoOwnerId, simulatorId: chosen.simulatorId, category: chosen.category } : null;
   const [garage, setGarage] = useState<{ photoOwnerId: string; simulatorId: string; category: VehicleCategory } | null>(null);
   useEffect(() => {
     setGarage(null);
-    if (!vehicleId) return;
+    if (!vehicleId || recorded) return;
     let alive = true;
     void profileOf(member.uid).then(profile => {
       const fav = profile?.favorites.find(f => f.available && f.vehicleId === vehicleId);
       if (alive && fav && fav.available) setGarage({ photoOwnerId: fav.photoOwnerId, simulatorId: fav.simulatorId, category: fav.category });
     });
     return () => { alive = false; };
-  }, [member.uid, vehicleId]);
-  const owner = garage?.photoOwnerId || member.uid, simulator = garage?.simulatorId || confirmed?.simulatorId || "";
+  }, [member.uid, vehicleId, Boolean(recorded)]);
+  const known = recorded || garage, owner = known?.photoOwnerId || member.uid, simulator = known?.simulatorId || confirmed?.simulatorId || "";
   const photo = useVehiclePhoto(vehicleId ? owner : "", vehicleId ? simulator : "", vehicleId, name, viewerId);
   if (!vehicleId) return null;
-  return { name, category: garage?.category || chosen?.category || "", photo, confirmed: Boolean(confirmed) };
+  return { name, category: known?.category || chosen?.category || "", photo, confirmed: Boolean(confirmed) };
 }
 
 /** Veículo do participante, com a foto quando existe. Antes da presença mostra o escolhido na Garagem. */

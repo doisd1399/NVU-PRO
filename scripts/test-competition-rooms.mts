@@ -38,7 +38,8 @@ await test("sala aberta: nasce só com quem criou, exige veículo da Garagem, va
   const created = await room(w, { requestId: "sala-1", vehicleId: "vA2" }), c = comp(w, created.competitionId);
   assert.equal(c.status, "invited"); assert.equal(c.open, true); assert.deepEqual(c.participantIds, ["u1"]); assert.equal(c.room.capacity, 2);
   assert.equal(c.terms.vehicleCategory, "carreta", "a categoria sai do veículo da Garagem, não do aparelho");
-  assert.deepEqual(c.members.u1.preferredVehicle, { vehicleId: "vA2", name: "Caminhão vA2", category: "carreta" });
+  // o card do desafio lê a foto direto: o veículo guarda de quem é a foto (Garagem) e em qual simulador ela foi publicada
+  assert.deepEqual(c.members.u1.preferredVehicle, { vehicleId: "vA2", name: "Caminhão vA2", category: "carreta", photoOwnerId: "u1", simulatorId: "sim1" });
   assert.equal(passState(w, "p1"), "reserved");
   const again = await room(w, { requestId: "sala-1", vehicleId: "vA2" }); assert.equal(again.replayed, true);
   // aparelho que tenta impor outra categoria é ignorado
@@ -65,6 +66,7 @@ await test("entrar na sala: mesmo simulador, veículo da Garagem da MESMA catego
   const c = comp(w, id);
   assert.equal(c.open, false); assert.deepEqual(c.participantIds.sort(), ["u1", "u2"]); assert.equal(c.title, "Ana Souza × Bia Reis", "o título passa a mostrar os dois lados");
   assert.equal(c.members.u2.response, "accepted"); assert.equal(c.members.u2.preferredVehicle.name, "Caminhão vB1"); assert.deepEqual(c.companyIds.sort(), ["A", "B"]);
+  assert.equal(c.members.u2.preferredVehicle.photoOwnerId, "u2", "quem entra também leva a referência da foto"); assert.equal(c.members.u2.preferredVehicle.simulatorId, "sim1");
   assert.ok(w.db.read(`notifications/COMPETITION_RESPONSE_${id}_u2_join`) || true);
   await raises(join(w, "u4", id, "vB1"), /já foi preenchida/);
   assert.equal((await join(w, "u2", id, "vB1")).replayed, true, "repetir a entrada não duplica");
@@ -90,7 +92,7 @@ await test("lista de salas: só do meu simulador, ainda abertas, sem as minhas, 
   assert.deepEqual((await listChallengeRooms(w.db as never, ctx("u2"), { category: "carreta" }, envAt(NOW))).rooms.map(r => r.competitionId), [carreta]);
   assert.equal((await listChallengeRooms(w.db as never, ctx("u1"), {}, envAt(NOW))).rooms.length, 0, "as minhas salas não aparecem para mim");
   assert.equal((await listChallengeRooms(w.db as never, ctx("u6"), {}, envAt(NOW))).rooms.length, 0, "outro simulador não vê");
-  const first = all.rooms[0]; assert.equal(first.creator.name, "Ana Souza"); assert.deepEqual(first.vehicle, { name: "Caminhão vA1", category: "truck" }); assert.equal(first.terms.vehicleCategory, "truck"); assert.equal(first.money, null);
+  const first = all.rooms[0]; assert.equal(first.creator.name, "Ana Souza"); assert.deepEqual(first.vehicle, { name: "Caminhão vA1", category: "truck", vehicleId: "vA1", photoOwnerId: "u1", simulatorId: "sim1" }, "a lista leva o que o card precisa para a foto de quem abriu"); assert.equal(first.terms.vehicleCategory, "truck"); assert.equal(first.money, null);
   assert.equal(all.rooms[1].terms.cargoType, "Madeira");
   assert.equal(JSON.stringify(all).includes("PL-"), false, "nenhuma placa na lista");
   await join(w, "u2", truck, "vB1");
@@ -107,6 +109,7 @@ await test("convidar: quem aceita escolhe na Garagem um veículo da MESMA catego
   await garage(w, "u2", ["vB1"], { vB1: "carreta" });
   assert.equal((await respondToChallenge(w.db as never, ctx("u2"), { competitionId: id, decision: "accept", vehicleId: "vB1" }, envAt(NOW + 2 * 60_000))).status, "confirmed");
   assert.equal(comp(w, id).members.u2.preferredVehicle.category, "carreta");
+  assert.equal(comp(w, id).members.u2.preferredVehicle.photoOwnerId, "u2", "aceitar o convite guarda a referência da foto"); assert.equal(comp(w, id).members.u2.preferredVehicle.simulatorId, "sim1");
   // recusar não pede veículo
   const other = await createChallenge(w.db as never, ctx("u1"), { requestId: "inv2", modality: "duel", opponentIds: ["u2"], vehicleId: "vA1", terms: terms() }, envAt(NOW));
   assert.equal((await respondToChallenge(w.db as never, ctx("u2"), { competitionId: other.competitionId, decision: "decline" }, envAt(NOW + 60_000))).status, "declined");

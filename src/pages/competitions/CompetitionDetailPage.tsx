@@ -29,6 +29,7 @@ import { ChallengeMoneySummary, MoneyResult, PotPanel } from "../../components/c
 import { reais, type RematchState } from "../../lib/competitionMoney";
 import { useMoneyConfig } from "./useMoneyConfig";
 import { useOrganization } from "./useOrganization";
+import { VehicleCover, challengeSlides } from "../../components/competitions/VehicleCover";
 import "../../components/VoiceAssistantSettings.css";
 
 const RESPONSE_TEXT: Record<Member["response"], string> = { accepted: "Aceitou", pending: "Aguardando resposta", declined: "Recusou" };
@@ -123,7 +124,8 @@ export default function CompetitionDetailPage() {
   return shell(<>
     {!online ? <OfflineBanner /> : null}
     {isEvent && event?.posterUrl ? <PosterHero src={event.posterUrl} title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} />
-      : <Cover src={sceneFor(comp)} ratio="16-10" title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} below />}
+      : isEvent ? <Cover src={sceneFor(comp)} ratio="16-10" title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} below />
+      : <VehicleCover slides={challengeSlides(comp)} fallback={sceneFor(comp)} viewerId={uid} ratio="16-10" title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} testId="room-cover" />}
     <div className="arena-sec" style={{ gap: 8 }}>
       <State tone={comp.status === "completed" ? "good" : undefined}>{stateText(comp, joined)}</State>
       <span className="arena-note">{clock.text}{comp.status === "live" ? ` · atualizado ${progress.updatedAtMs ? hourText(progress.updatedAtMs) : "ainda sem registros"}` : ""}</span>

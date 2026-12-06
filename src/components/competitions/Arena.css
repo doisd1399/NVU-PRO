@@ -701,3 +701,22 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 .pass-ticket[data-size="sm"] .pass-perf { bottom: 27%; } .pass-ticket[data-size="sm"] .pass-stub { height: 27%; }
 .pass-note { margin-bottom: 12px; }
 @media (max-height: 660px) { .buy-bar { padding-top: max(16px, env(safe-area-inset-top)); } .buy-hero { padding-top: 6px; } }
+
+/* ───────────── capa com as fotos reais dos veículos (VehicleCover, 1.0.665) ─────────────
+   Sala aguardando adversário: a foto do veículo de quem criou. Adversário confirmado: as fotos se alternam a cada 5 s (mesmo motor
+   da capa do início). Sobre a foto: o papel e o nome do veículo, sempre em branco sobre um degradê escuro (nos dois temas). */
+.arena-vcov-media { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
+.arena-vcov-media[data-fallback="1"] { background: var(--vcov-fallback) center / cover no-repeat; }
+.arena-vcov-shade { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, .6) 100%); }
+.arena-vcov-label { position: absolute; left: 12px; bottom: 10px; max-width: calc(100% - 96px); display: grid; gap: 1px; color: #fff; pointer-events: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .7), 0 0 12px rgba(0, 0, 0, .45); animation: arena-vcov-in .6s ease-out both; }
+.arena-vcov-label small { font-size: 10px; line-height: 1.3; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .84); }
+.arena-vcov-label[data-side="challenger"] small { color: #7fe3df; }
+.arena-vcov-label b { font-size: 14px; line-height: 1.25; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arena-vcov-dots { position: absolute; right: 12px; bottom: 14px; display: flex; gap: 4px; pointer-events: none; }
+.arena-vcov-dots i { width: 12px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .4); transition: width .5s ease, background-color .5s ease; }
+.arena-vcov-dots i[data-on="1"] { width: 20px; background: #fff; }
+@keyframes arena-vcov-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.arena-room-cover { margin: -2px 0 2px; }
+@media (max-width: 340px) { .arena-vcov-label b { font-size: 13px; } .arena-vcov-label small { font-size: 9.5px; } }
+@media (prefers-reduced-motion: reduce) { .arena-vcov-label { animation: none; } .arena-vcov-dots i { transition: none; } }

@@ -202,7 +202,7 @@ export type Member = {
   uid: string; name: string; photoURL: string; companyId: string; companyName: string; team: "" | "A" | "B"; representative: boolean;
   response: "pending" | "accepted" | "declined"; acceptedVersion: number; presenceVersion: number; presenceAtMs: number; vehicle: VehicleRef | null;
   /** Veículo da Garagem escolhido ao criar/aceitar (a presença ainda registra o veículo definitivo). */
-  preferredVehicle?: { vehicleId: string; name: string; category: VehicleCategory } | null;
+  preferredVehicle?: { vehicleId: string; name: string; category: VehicleCategory; /** dono da foto do veículo (Garagem) */ photoOwnerId?: string; /** simulador em que a foto foi publicada */ simulatorId?: string } | null;
 };
 export type CompanyAuth = { status: "pending" | "authorized" | "denied"; byUid: string; atMs: number; version: number };
 export type CompetitionLike = {
