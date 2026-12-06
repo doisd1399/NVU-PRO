@@ -1,2 +1,2 @@
-functions:createCompetitionChallenge,functions:respondCompetitionChallenge,functions:joinCompetitionRoom,functions:listCompetitionRooms
-# Etapa 8 (autorizada pelo usuario: "publique as funcoes necessarias"). 1.0.665/666: o desafio guarda photoOwnerId e simulatorId do veiculo escolhido; listCompetitionRooms devolve vehicleId, photoOwnerId e simulatorId. Regras, indices e Storage nao mudaram. Dinheiro continua DESLIGADO.
+functions:buyCompetitionPassesWithWallet,functions:setCompetitiveFavorites,functions:getCompetitiveProfile,functions:createCompetitionChallenge,functions:joinCompetitionRoom,functions:respondCompetitionChallenge,functions:confirmCompetitionPresence
+# Etapa 9 (autorizada pelo usuario: "Autorizo a publicação"). 1.0.667: passes pagos com o saldo da carteira (funcao nova); Garagem sem categoria padrao (veiculo sem categoria nao entra em desafio). Regras, indices e Storage nao mudaram.
