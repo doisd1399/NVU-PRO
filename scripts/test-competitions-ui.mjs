@@ -672,6 +672,8 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
   });
   await test("tema claro: a Arena usa o branco quente; sobre a foto, texto escuro e botão translúcido claro", async () => {
     const c = hubCtx(); const p = await page(c, "/driver/competicoes"); await p.evaluate(() => document.documentElement.classList.remove("dark")); await p.waitForTimeout(200);
+    // o botão da foto tem transição de .2 s no fundo: espera assentar (sob carga, 200 ms fixos liam o meio da transição)
+    await p.waitForFunction(() => getComputedStyle(document.querySelector(".arena-cine .arena-btn")).backgroundColor === "rgba(255, 254, 250, 0.62)", null, { timeout: 4000 }).catch(() => {});
     assert.equal(await p.evaluate(() => document.documentElement.style.getPropertyValue("--nvu-page")), "#f5f4f0"); const bg = await p.locator(".arena").evaluate(el => getComputedStyle(el).backgroundColor); assert.equal(bg, "rgb(245, 244, 240)");
     const btn = await p.locator(".arena-cine .arena-btn").evaluate(el => { const cs = getComputedStyle(el); return [cs.color, cs.backgroundColor]; }); assert.deepEqual(btn, ["rgb(23, 23, 23)", "rgba(255, 254, 250, 0.62)"], "botão da foto no claro: texto escuro sobre fundo translúcido claro");
     assert.equal(await p.locator(".arena-cine-headline").evaluate(el => getComputedStyle(el).color), "rgb(23, 23, 23)", "texto escuro sobre a transição clara"); await shot(p, "23-arena-inicio-claro"); await noSideScroll(p, "claro"); await done(p);
