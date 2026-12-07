@@ -1,4 +1,10 @@
-# Arena NVU — competições (Android 1.0.675 · Web 2.3.326 · Windows 0.2.38)
+# Arena NVU — competições (Android 1.0.676 · Web 2.3.327 · Windows 0.2.38)
+
+## Barra de navegação no tema "Rota" (claro e escuro, 1.0.676)
+Só o app mudou: **nenhuma função, regra ou índice a publicar**.
+- **Barra de navegação** (`DriverDock`, motorista e empresa; regras em `src/styles/HomeRota.css`): deixa de ser a pílula arredondada e vira uma **placa chanfrada** como as demais do tema (cantos cortados no alto à esquerda e embaixo à direita), com borda fina também nos cantos cortados e um **filete verde-água** que nasce no chanfro e se apaga ao longo do topo. A **aba ativa** vira uma placa inclinada grafite com o **traço verde-água curto sob o ícone**, como a navegação da Arena; o ícone ativo fica em grafite/branco.
+- **Sem mudança de lugar**: posição, tamanho, ícones, ordem, cores de fundo (#191b1d no escuro, branca no claro) e a faixa inferior opaca continuam iguais. O **trilho lateral** (janelas largas e celular deitado) usa o mesmo desenho, com chanfro menor.
+- **Testes**: `test-rota-675-driver-ui.mjs` confere a placa chanfrada e a aba ativa inclinada nos dois temas; `test-dock-497-ui.mjs` (modo 502) passa a esperar o trilho chanfrado em vez dos cantos arredondados. Já falhavam igual na 1.0.675, antes desta mudança: `test-dock-497-ui.mjs` (altura da barra em 320 px), o modo 502 (erro do Firestore simulado na página de relatórios da empresa) e `test-central-gestao-approved-ui.mjs` (espera do painel de gestão).
 
 ## Tema "Rota" em todo o app (claro e escuro, 1.0.675)
 Só o app mudou: **nenhuma função, regra ou índice a publicar**.
