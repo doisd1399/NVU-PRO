@@ -124,6 +124,11 @@ try {
     // 1.0.672: só o essencial sobre a foto — UM painel com a situação e o tempo, uma linha (quem · quando · simulador) e o botão
     const next = hero.getByTestId("arena-next"); assert.equal(await next.count(), 1, "um painel só"); assert.equal(await next.locator(".arena-cine-meta").count(), 1, "uma linha de detalhes");
     assert.equal(await next.locator(".arena-cine-pill").innerText().then(v => v.trim().toLowerCase()), "em andamento"); assert.match((await next.locator(".arena-cine-clock").innerText()).replace(/\s+/g, " "), /^termina em \d+ ?d ?\d+ ?h$/i, "o tempo em destaque (dias e horas)");
+    // 1.0.673: mais respiro e três faixas — título a 16 px ou mais do painel, 16 px por dentro, quem · quando separado por um fio e o simulador numa etiqueta
+    const air = await p.evaluate(() => { const t = document.querySelector(".arena-cine-title").getBoundingClientRect(), n = document.querySelector(".arena-cine-next"), nr = n.getBoundingClientRect(), cs = getComputedStyle(n), m = n.querySelector(".arena-cine-meta"), top = n.querySelector(".arena-cine-top").getBoundingClientRect(), mr = m.getBoundingClientRect(), b = n.querySelector(".arena-btn").getBoundingClientRect(), sim = n.querySelector(".arena-cine-sim");
+      return { gap: nr.top - t.bottom, pad: parseFloat(cs.paddingTop), padL: parseFloat(cs.paddingLeft), rule: getComputedStyle(m).borderTopStyle, toMeta: mr.top - top.bottom, toBtn: b.top - mr.bottom, sim: sim ? sim.textContent.replace(/[\s·]+/g, " ").trim() : "", simRight: sim ? Math.round(nr.right - sim.getBoundingClientRect().right) : -1 }; });
+    assert.ok(air.gap >= 16, `título a ${air.gap}px do painel`); assert.equal(air.pad, 16); assert.equal(air.padL, 16); assert.equal(air.rule, "solid", "fio entre a situação e quem · quando");
+    assert.ok(air.toMeta >= 12 && air.toBtn >= 14, `faixas com respiro (${air.toMeta}px e ${air.toBtn}px)`); assert.equal(air.sim, "GTO", "simulador numa etiqueta"); assert.ok(air.simRight >= 15 && air.simRight <= 18, `etiqueta alinhada à direita (${air.simRight}px)`);
     const heroText = await hero.innerText(); for (const gone of [/motorista\s*×\s*motorista/i, /de Brasília/, /Aguardando os demais aceites/, /Presença confirmada com/]) assert.doesNotMatch(heroText, gone, `sem excesso de texto (${gone})`);
     const panel = await next.boundingBox(), cta = await hero.getByRole("button", { name: "Acompanhar" }).boundingBox(); assert.ok(cta.height >= 44 && cta.height <= 48 && cta.width > panel.width - 40, `botão na largura do painel (${cta.width}×${cta.height})`);
     const tiles = await p.locator(".arena-sectile").evaluateAll(list => list.slice(0, 3).map(el => { const r = el.getBoundingClientRect(); return [Math.round(r.y), Math.round(r.height)]; })); assert.equal(tiles[0][0], tiles[1][0], "duas colunas"); assert.ok(tiles[2][0] > tiles[0][0], "a terceira desce de linha"); assert.ok(tiles[0][1] <= 72, `cartões compactos (${tiles[0][1]}px, antes 106px)`);
@@ -513,7 +518,7 @@ try {
     await sheet.getByRole("button", { name: "Próximo mês" }).click(); await sheet.locator(".arena-dt-day:not([disabled])").filter({ hasText: /^15$/ }).click();
     await wheelPick(p, sheet, "Hora", "09"); await wheelPick(p, sheet, "Minuto", "30");
     assert.equal(await sheet.getByRole("listbox", { name: "Hora" }).locator('[aria-selected="true"]').innerText(), "09"); assert.equal(await sheet.getByRole("listbox", { name: "Minuto" }).locator('[aria-selected="true"]').innerText(), "30");
-    assert.match(await sheet.getByTestId("dt-summary").innerText(), /09:30/); assert.match(await sheet.getByTestId("dt-readout").innerText(), /15 de/, "dia escolhido no título");
+    assert.match(await sheet.getByTestId("dt-summary").innerText(), /09:30/); assert.match(await sheet.getByTestId("dt-readout").innerText(), /15 de/i, "dia escolhido no título (maiúsculo só no visual)");
     // cancelar não muda o valor
     const before = await field.innerText(); await sheet.getByRole("button", { name: "Cancelar" }).click(); await sheet.waitFor({ state: "detached" }); assert.equal(await field.innerText(), before, "cancelar mantém o valor");
     await field.click(); await sheet.waitFor(); assert.match(await sheet.getByTestId("dt-summary").innerText(), /^\d{2}:\d{2}/, "reabre com o valor atual"); await p.keyboard.press("Escape"); await sheet.waitFor({ state: "detached" });
@@ -761,6 +766,7 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     await p.waitForFunction(() => getComputedStyle(document.querySelector(".arena-cine-next")).backgroundColor === "rgba(255, 255, 255, 0.66)", null, { timeout: 4000 }).catch(() => {});
     assert.equal(await p.evaluate(() => document.documentElement.style.getPropertyValue("--nvu-page")), "#f4f4f4"); const bg = await p.locator(".arena").evaluate(el => getComputedStyle(el).backgroundColor); assert.equal(bg, "rgb(244, 244, 244)");
     const panelLook = await p.locator(".arena-cine-next").evaluate(el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]); assert.deepEqual(panelLook, ["rgba(255, 255, 255, 0.66)", "rgb(23, 23, 23)"], "painel do destaque no claro: vidro claro e texto escuro");
+    const lane = await p.locator(".arena-cine-next").evaluate(el => [getComputedStyle(el).backgroundSize, getComputedStyle(el).backgroundRepeat]); assert.deepEqual(lane, ["100% 1.5px", "no-repeat"], "no claro o traço verde-água fica só no topo do painel");
     const btn = await p.locator(".arena-cine .arena-btn").evaluate(el => { const cs = getComputedStyle(el); return [cs.color, cs.backgroundImage]; }); assert.equal(btn[0], "rgb(255, 255, 255)"); assert.match(btn[1], /rgb\(43, 46, 49\)/, "botão grafite no claro"); await shot(p, "23-arena-inicio-claro"); await noSideScroll(p, "claro"); await done(p);
   });
   // ───── Seções, convite com Modo PRO, cartaz e sala pública do evento ─────
@@ -777,7 +783,20 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     const card = await p.getByTestId("garage-vehicle").first().evaluate(el => ({ cls: el.className, radius: getComputedStyle(el.querySelector(".arena-vc-photo")).borderRadius, pad: getComputedStyle(el).paddingLeft, ratio: (() => { const b = el.querySelector(".arena-vc-photo").getBoundingClientRect(); return Math.round((b.width / b.height) * 10) / 10; })() })); assert.match(card.cls, /arena-vc/); assert.equal(card.radius, "12px", "foto com cantos arredondados dentro do cartão, como no trabalho atual"); assert.equal(card.pad, "14px"); assert.equal(card.ratio, 2.3, "proporção da foto do trabalho atual");
     await p.getByLabel("Foto de Scania R450").setInputFiles({ name: "scania.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto") }); await p.waitForTimeout(150);
     const saved = (await calls(p)).find(x => x.name === "savePhoto"); assert.deepEqual([saved.args[0], saved.args[2]], ["vX", "scania.jpg"], "a foto é salva para o veículo escolhido");
-    await shot(p, "24-arena-garagem"); await noSideScroll(p, "garagem"); await back();
+    await shot(p, "24-arena-garagem"); await noSideScroll(p, "garagem");
+    // 1.0.673: a folha "Sua Garagem" segue o visual Rota (grafite, sem azul-marinho) e a categoria marcada vira placa sólida
+    await p.getByRole("button", { name: "Trocar favoritos" }).click(); const fav = p.locator(".nvu-voice-sheet.rt-sheet"); await fav.waitFor(); await p.waitForTimeout(450);
+    for (const theme of ["dark", "light"]) {
+      if (theme === "light") { await p.evaluate(() => document.documentElement.classList.remove("dark")); await p.waitForTimeout(150); }
+      const look = await fav.evaluate(el => { const rgb = v => (v.match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number), bg = rgb(getComputedStyle(el).backgroundColor), chip = el.querySelector('.arena-pickcats [aria-checked="true"]'), off = el.querySelector('.arena-pickcats [aria-checked="false"]');
+        return { bg, title: getComputedStyle(el.querySelector("h2, .nvu-voice-sheet-title, strong")).fontFamily, chipBg: chip && getComputedStyle(chip).backgroundImage, chipInk: chip && rgb(getComputedStyle(chip).color), offBg: off && getComputedStyle(off).backgroundColor, offBd: off && rgb(getComputedStyle(off).borderTopColor), close: getComputedStyle(el.querySelector(".nvu-voice-sheet-close")).backgroundColor }; });
+      assert.notEqual(look.close, "rgb(29, 51, 64)", `${theme}: botão Fechar sem o azul das folhas do assistente`);
+      assert.ok(look.bg[2] - look.bg[0] <= 14, `${theme}: folha Sua Garagem sem azul (${look.bg})`);
+      assert.match(String(look.chipBg), /linear-gradient/, `${theme}: categoria marcada em placa sólida`); assert.equal(look.offBg, "rgba(0, 0, 0, 0)", `${theme}: categorias não marcadas só com contorno`);
+      assert.deepEqual(look.chipInk, theme === "dark" ? [17, 18, 19] : [255, 255, 255], `${theme}: texto da categoria marcada contrasta com a placa`);
+      await shot(p, `24b-arena-sua-garagem-${theme}`); await noSideScroll(p, `sua garagem (${theme})`);
+    }
+    await p.evaluate(() => document.documentElement.classList.add("dark")); await p.keyboard.press("Escape"); await fav.waitFor({ state: "detached" }).catch(() => {}); await back();
     await open("destaques"); t = await text(p); has(t, ["Destaques", "Em rota agora", "Maratona Noturna", "Pódios recentes", "Copa da Serra", "1º", "Caio Lima", "12 viagens", "Davi Melo"], "destaques"); await shot(p, "25-arena-destaques"); await noSideScroll(p, "destaques"); await back();
     await open("passe"); t = await text(p); has(t, ["Passe", "Disponíveis", "Reservados", "Usados", "Obter passe"], "passe"); assert.match(await p.locator(".arena-tile").first().innerText(), /^2\s+Disponíveis/);
     await p.getByRole("button", { name: "Obter passe" }).click(); await p.getByTestId("pass-checkout").waitFor(); await p.keyboard.press("Escape"); await p.waitForTimeout(150); assert.equal(await p.getByTestId("pass-checkout").count(), 0, "Esc fecha a compra"); await back();

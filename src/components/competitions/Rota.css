@@ -34,6 +34,24 @@
 .dark .arena .arena-btn[data-v="solid"] { background: linear-gradient(180deg, #f4f5f6, #c9ced1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7); }
 :root:not(.dark) .arena .arena-btn[data-v="solid"] { background: linear-gradient(180deg, #2b2e31, #171819); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); }
 
+/* seletores (1.0.673): a opção escolhida fica em placa sólida (prata no escuro, grafite no claro), igual ao "Hoje" do seletor de data;
+   as demais ficam vazadas. Vale para Truck/Carreta/Ônibus, formato e modo do desafio, faixas e atalhos de data. */
+.arena { --ar-solid: linear-gradient(180deg, #2b2e31, #171819); --ar-solid-hi: inset 0 1px 0 rgba(255, 255, 255, .12); }
+.dark .arena { --ar-solid: linear-gradient(180deg, #f4f5f6, #c9ced1); --ar-solid-hi: inset 0 1px 0 rgba(255, 255, 255, .7); }
+.arena .arena-chips > button, .arena .arena-dt-quick button { border: 1px solid var(--ar-line); background: transparent; color: var(--ar-muted); font-weight: 600; }
+.arena .arena-chips > button[data-on="1"], .arena .arena-dt-quick button[data-on="1"], .arena .arena-dt-day[data-on="1"] {
+  border-color: transparent; background: var(--ar-solid); color: var(--ar-action-ink); box-shadow: var(--ar-solid-hi); font-weight: 800; }
+.arena .arena-chips > button[data-on="1"] i { background: rgba(127, 127, 127, .22); color: inherit; }
+.arena .arena-dt-btn[data-v="solid"] { background: var(--ar-solid); box-shadow: var(--ar-solid-hi); font-family: var(--ar-saira); font-style: italic; font-weight: 800; font-stretch: 86%; letter-spacing: .06em; text-transform: uppercase; }
+/* marca de escolha dos veículos (Garagem e seletor) no mesmo tom da placa sólida */
+.arena .arena-pickrow[data-on="1"] .arena-pickrow-box, .arena .arena-vp-row[data-on="1"] .arena-vp-box { background: var(--ar-solid); border-color: transparent; color: var(--ar-action-ink); }
+
+/* folhas de seletor (veículo, data, listas): faixa turquesa no topo, rótulo turquesa e título em Saira itálico */
+.arena .arena-dt { background: linear-gradient(90deg, var(--ar-accent), color-mix(in srgb, var(--ar-accent) 30%, transparent) 40%, var(--ar-line)) 0 0 / 100% 1.5px no-repeat, var(--ar-bg); }
+.arena .arena-dt-head small { color: var(--ar-accent); font-size: 11px; font-weight: 800; letter-spacing: .17em; }
+.arena .arena-dt-head strong { font-family: var(--ar-saira); font-style: italic; font-weight: 800; font-stretch: 80%; font-size: 23px; line-height: 1.05; letter-spacing: .01em; text-transform: uppercase; }
+.arena .arena-dt-x { width: 40px; height: 40px; border-radius: 10px; }
+
 /* navegação inferior: a aba ativa ganha o traço turquesa curto sob o ícone */
 .arena .arena-nav button[data-on="1"] span { background: linear-gradient(var(--ar-accent), var(--ar-accent)) 50% 100% / 16px 2px no-repeat, var(--ar-soft); }
 
@@ -62,9 +80,11 @@
   .arena :where(.arena-sectile-ic, .arena-title-ic, .arena-regrow-ic, .arena-win-ic, .arena-cover-tag, .arena-gcard-star, .arena-gcard-sync, .arena-tier-pass, .arena-sim-pill, .buy-msg,
     .buy-env, .arena-env), .arena :is(.arena-chips > button, .arena-tier-lines span, .arena-dt-quick button, .arena-vp-allowed span, .buy-step button, .cmp-seg > button) { border-radius: 8px 0 8px 0; corner-shape: bevel; }
   .arena :is(.arena-chips > button i, .arena-sectile i) { border-radius: 5px 0 5px 0; corner-shape: bevel; }
+  .arena .arena-dt { border-radius: 22px 0 0 0; corner-shape: bevel; } .arena .arena-dt-x { border-radius: 10px 0 10px 0; corner-shape: bevel; }
+  .arena .arena-dt-day { border-radius: 9px 0 9px 0; corner-shape: bevel; } .arena :is(.arena-pickrow-box, .arena-vp-box) { border-radius: 7px 0 7px 0; corner-shape: bevel; }
   .arena .arena-btn[data-s="sm"], .arena .arena-btn[data-v="glass"] { border-radius: 9px 0 9px 0; }
   .arena.arena-home .arena-sectile { border-radius: 12px 0 12px 0; }
-  .arena.arena-home .arena-sectile-ic { border-radius: 9px 0 9px 0; } .arena .arena-cine-next { border-radius: 14px 0 14px 0; corner-shape: bevel; }
+  .arena.arena-home .arena-sectile-ic { border-radius: 9px 0 9px 0; } .arena .arena-cine-next { border-radius: 14px 0 14px 0; corner-shape: bevel; } .arena .arena-cine-sim { border-radius: 6px 0 6px 0; corner-shape: bevel; }
   .arena .arena-pbanner .arena-ava { border-radius: 18px 0 18px 0; }
   .arena .arena-ava[data-s="sm"] { border-radius: 8px 0 8px 0; } .arena .arena-ava[data-s="lg"] { border-radius: 14px 0 14px 0; }
   /* o que continua redondo (fotos de pessoas nas listas) não leva o chanfro */
@@ -127,7 +147,7 @@
 .rt-ic { width: 20px; height: 20px; flex: none; fill: none; stroke: url(#rt-gS); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ── placa usinada: cantos chanfrados (superior esquerdo e inferior direito), borda fina neutra e a quina acesa ── */
-.arena-sala .rt-cut, .arena-sala .arena-card, .arena-sala .arena-progress, .arena-sala .arena-tile, .arena-sala .arena-btn[data-v="outline"], .arena-sala .arena-btn[data-v="solid"], .arena-sala .arena-clock, .rt-sheet .rt-cut, .rt-sheet .nvu-voice-sheet-close {
+.arena-sala .rt-cut, .arena-sala .arena-card, .arena-sala .arena-progress, .arena-sala .arena-tile, .arena-sala .arena-btn[data-v="outline"], .arena-sala .arena-btn[data-v="solid"], .arena-sala .arena-clock, .rt-sheet .rt-cut, .rt-sheet .nvu-voice-sheet-head .nvu-voice-sheet-close {
   --c: 12px; --ea: var(--rt-ea); --eb: var(--rt-eb); --fill: var(--rt-fill);
   border: 1px solid transparent; border-radius: 0; box-shadow: var(--rt-hi);
   background:
@@ -357,6 +377,12 @@
   background: var(--rt-noise), linear-gradient(180deg, #ffffff, #f7f7f7 45%, #f4f4f4);
   clip-path: polygon(24px 0, 100% 0, 100% 100%, 0 100%, 0 24px); animation: rt-sheetup .5s var(--rt-ease, cubic-bezier(.2, .8, .2, 1)) both; }
 .dark .nvu-voice-sheet.rt-sheet { background: var(--rt-noise), linear-gradient(180deg, #1a1c1e, #151718 45%, #131415); }
+/* 1.0.673: as folhas com o formulário antigo da Arena (Propor alteração, Contestar resultado) usam os tokens --central-* (cinza-azulado);
+   dentro da folha Rota eles passam a ser os do tema, sem azul */
+.nvu-voice-sheet.rt-sheet { --central-text: var(--rt-text); --central-muted: var(--rt-muted); --central-line: var(--rt-line2); --central-soft: var(--rt-chip-bg); --central-accent: var(--rt-acc); }
+.rt-sheet .b2p-btn[data-v="primary"]:not(:disabled) { background: linear-gradient(180deg, #2b2e31, #171819); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); }
+.dark .rt-sheet .b2p-btn[data-v="primary"]:not(:disabled) { background: linear-gradient(180deg, #f4f5f6, #c9ced1); color: #111213; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7); }
+.rt-sheet .b2p-btn[data-v="primary"]:disabled { background: var(--rt-chip-bg); color: var(--rt-muted); }
 .rt-sheet::before { content: ""; position: absolute; left: 24px; right: 0; top: 0; height: 1.5px; z-index: 2; background: linear-gradient(90deg, var(--rt-acc), color-mix(in srgb, var(--rt-acc) 30%, transparent) 40%, var(--rt-line)); }
 .rt-sheet::after { content: ""; position: absolute; left: 0; top: 0; z-index: 2; width: 24px; height: 24px; background: linear-gradient(135deg, transparent calc(50% - 1px), var(--rt-acc) calc(50% - 1px) calc(50% + .5px), transparent calc(50% + .5px)); }
 .rt-sheet .nvu-voice-sheet-head { position: relative; padding: 20px 18px 6px; align-items: start; }

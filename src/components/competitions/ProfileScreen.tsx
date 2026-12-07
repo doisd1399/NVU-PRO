@@ -58,7 +58,7 @@ export function FavoritesSheet({ profile, vehicles, onClose, onSaved }: { profil
     try { await competitionService.setFavorites(profile.kind, picked, profile.kind === "company" ? profile.id : undefined, Object.fromEntries(picked.map(id => [id, categoryOf(id) as VehicleCategory]))); forgetGarage(); toast.success(picked.length ? "Veículos favoritos salvos." : "Favoritos removidos."); onSaved(); }
     catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
   };
-  return <Sheet title="Sua Garagem" subtitle="Escolha até 3 veículos da frota e a categoria de cada um. Nos desafios, você usa um veículo da Garagem." onClose={onClose}>
+  return <Sheet className="rt-sheet" eyebrow="Arena NVU" title="Sua Garagem" subtitle="Escolha até 3 veículos da frota e a categoria de cada um. Nos desafios, você usa um veículo da Garagem." onClose={onClose}>
     <div className="arena arena-embed"><div className="arena-main arena-pickmain" style={{ gap: 12 }}>
       <div className="arena-pickhead" role="status"><b>{picked.length} de {MAX_FAVORITES}</b><span>selecionados</span><i style={{ width: `${(picked.length / MAX_FAVORITES) * 100}%` }} aria-hidden="true" /></div>
       {fleet.length ? <div className="arena-picklist" role="group" aria-label="Veículos da frota">{fleet.map(v => { const on = picked.includes(v.id), blocked = !on && picked.length >= MAX_FAVORITES;

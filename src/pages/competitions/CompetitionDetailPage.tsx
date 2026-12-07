@@ -55,7 +55,7 @@ const dayHour = (ms: number) => { const text = fmtDateTime(ms), cut = text.lastI
 /** Confirmação da vaga em evento: quem está entrando, o que isso custa e a leitura do regulamento. */
 function ConfirmJoinSheet({ comp, name, photoURL, uid, onClose, onConfirm, busy }: { comp: Competition; name: string; photoURL: string; uid: string; onClose: () => void; onConfirm: () => void; busy: boolean }) {
   const [agree, setAgree] = useState(false), label = useSimulatorLabel(), sponsored = comp.event?.mode === "sponsored", pot = comp.money?.kind === "event" ? comp.money : null;
-  return <Sheet title="Confirme sua vaga" subtitle="Revise antes de entrar no evento." onClose={onClose}>
+  return <Sheet className="rt-sheet" title="Confirme sua vaga" subtitle="Revise antes de entrar no evento." onClose={onClose}>
     <div className="arena arena-embed"><div className="arena-main" style={{ gap: 14 }}>
       <div className="arena-pick"><Ava name={name} photoURL={photoURL} uid={uid} /><span className="arena-pick-id"><strong>{name}</strong><small>Individual · {label(comp.terms.simulatorId) || "Simulador não informado"}</small></span><span /></div>
       <Rows><Row label="Evento">{comp.title}</Row><Row label="Começa">{whenText(comp.terms.startsAtMs)}</Row><Row label="Participação">{pot ? `Inscrição de ${reais(pot.entryCents)}` : sponsored ? "Gratuita" : "1 passe reservado"}</Row></Rows>
@@ -352,7 +352,7 @@ function ProposeSheet({ comp, onClose }: { comp: Competition; onClose: () => voi
     try { await competitionService.propose(comp.id, { tripGoal: scoring === "race" ? Number(goal) : scoring === "trips" && t.mode === "trips" ? t.tripGoal : 0, mode: scoring, valueCapCents: t.valueCapCents, minValueCents: minParsed.cents, startsAtMs: brtToMs(starts), endsAtMs: brtToMs(ends), transport: { cargoType: cargo.trim(), notes: t.transport.notes, trailerRule: t.transport.trailerRule } }); toast.success("Proposta enviada. Todos precisam aceitar."); onClose(); }
     catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); }
   };
-  return <Sheet title="Propor alteração" subtitle="Nada muda até todos aceitarem. O passe continua vinculado." onClose={onClose}>
+  return <Sheet className="rt-sheet" title="Propor alteração" subtitle="Nada muda até todos aceitarem. O passe continua vinculado." onClose={onClose}>
     <div className="cmp-form">
       <div className="cmp-dates" style={{ display: "grid", gap: 12 }}><DateTimeField variant="cmp" label="Início (Brasília)" value={starts} onChange={setStarts} minMs={Date.now() + 10 * 60_000} hint="O início precisa ser pelo menos 10 minutos depois de agora." testId="dt-start" /><DateTimeField variant="cmp" label="Fim (Brasília)" value={ends} onChange={setEnds} minMs={(Number.isFinite(brtToMs(starts)) ? brtToMs(starts) : Date.now()) + (comp.kind === "challenge" ? 2_400_000 : 3_600_000)} hint={comp.kind === "challenge" ? "O desafio precisa durar pelo menos 40 minutos." : "O período precisa ter pelo menos 1 hora."} testId="dt-end" /></div>
       <PickerField variant="cmp" label="Como vence" value={scoring} onChange={v => setScoring(v as ScoringMode)} options={[{ value: "trips", label: "Mais viagens" }, { value: "race", label: "Corrida", hint: "Quem chegar primeiro" }, { value: "revenue", label: "Maior faturamento" }]} />
@@ -368,7 +368,7 @@ function ProposeSheet({ comp, onClose }: { comp: Competition; onClose: () => voi
 function ContestSheet({ comp, onClose }: { comp: Competition; onClose: () => void }) {
   const [reason, setReason] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const send = async () => { setBusy(true); setError(""); try { await competitionService.contest(comp.id, reason); toast.success("Contestação enviada."); onClose(); } catch (e) { setError(competitionErrorMessage(e)); } finally { setBusy(false); } };
-  return <Sheet title="Contestar resultado" subtitle="Você tem 24 horas após a publicação do resultado preliminar." onClose={onClose}>
+  return <Sheet className="rt-sheet" title="Contestar resultado" subtitle="Você tem 24 horas após a publicação do resultado preliminar." onClose={onClose}>
     <div className="cmp-form"><label className="cmp-field"><span>Motivo (mínimo 10 caracteres)</span><textarea className="cmp-textarea" value={reason} maxLength={400} onChange={e => setReason(e.target.value)} /></label>
       {error ? <p className="cmp-note" data-tone="bad" role="alert">{error}</p> : null}
       <button type="button" className="b2p-btn" data-v="primary" data-block="1" disabled={busy || reason.trim().length < 10} onClick={() => void send()}>{busy ? "Enviando…" : "Enviar contestação"}</button></div>

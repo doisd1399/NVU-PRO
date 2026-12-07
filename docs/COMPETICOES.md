@@ -1,4 +1,12 @@
-# Arena NVU — competições (Android 1.0.672 · Web 2.3.323 · Windows 0.2.38)
+# Arena NVU — competições (Android 1.0.673 · Web 2.3.324 · Windows 0.2.38)
+
+## Menu flutuante, Sua Garagem, seletores e destaque no tema "Rota" (1.0.673)
+Só o app mudou: **nenhuma função, regra ou índice a publicar**.
+- **Menu flutuante** (`GlobalMenu`, novo `MenuRota.css`, por ID: `#nvu-profile-floating-menu` e `#nvu-admin-floating-menu`): sai o azul-marinho; painel grafite (#111213 no escuro, #f4f4f4 no claro), rótulo em verde-água e título Saira itálico maiúsculo, seções com marcador e faixa tracejada, conta e itens em placas chanfradas com o ícone numa caixinha, item da página atual em verde-água, atalhos com ícone verde-água e contador vermelho, chave de tema verde-água e "Sair" em vermelho. Vale em todas as páginas (motorista, empresa e administração) e nos dois temas.
+- **Sua Garagem** (`FavoritesSheet`, classe `rt-sheet`) e as folhas **Confirme sua vaga**, **Propor alteração** e **Contestar resultado** (`CompetitionDetailPage`): usam o fundo e os títulos do tema Rota (antes herdavam o azul-marinho das folhas do assistente); dentro delas os tokens `--central-*` do formulário antigo viram os do tema.
+- **Seletores da Arena** (`Rota.css`): chips (Truck/Carreta/Ônibus, modo, início, duração), atalhos e dia do calendário — o escolhido vira **placa sólida** (prata no escuro, grafite no claro, texto contrastante) e os outros ficam só com contorno; caixas de marcação na mesma placa sólida. Folha de data com traço verde-água no topo, título Saira maiúsculo e "Confirmar" em Saira.
+- **Destaque sob o título** (`CompetitionsPage`, `Arena.css`): mais respiro (18 px entre o título e o painel, 16 px por dentro) e três faixas — situação + contagem; quem · data · hora com o **simulador numa etiqueta** à direita, separados por um fio; o botão. Traço verde-água no topo do painel, como nas folhas.
+- **Testes**: novo `test-menu-rota-ui.mjs` (menu real, motorista e empresa, claro e escuro, troca de tema: cores, fontes, chanfros, sem azul e sem rolagem lateral); `test-competitions-ui.mjs` ganhou a folha Sua Garagem nos dois temas (sem azul, categoria marcada sólida) e aceita o título maiúsculo da folha de data.
 
 ## Início da Arena enxuto e Painel Sênior no tema "Rota" (1.0.672)
 Só o app mudou: **nenhuma função, regra ou índice a publicar** (o contato de patrocínio continua salvo por `saveCompetitionSettings`, como antes).

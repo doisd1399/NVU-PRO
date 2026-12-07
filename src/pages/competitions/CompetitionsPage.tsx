@@ -232,7 +232,8 @@ export default function CompetitionsPage() {
   const heroTone = !target ? "" : target.status === "live" || mine?.response === "pending" || (target.status === "confirmed" && !(mine && mine.presenceVersion === target.version && mine.vehicle)) ? "on" : "wait";
   const heroClock = !target ? null : target.status === "live" ? { label: "Termina em", ms: target.terms.endsAtMs - now } : target.terms.startsAtMs > now ? { label: "Começa em", ms: target.terms.startsAtMs - now } : null;
   const who = !target ? "" : target.kind === "event" ? target.title : target.status === "live" || !(target.open && target.status === "invited") ? versusText(target, uid) : "";
-  const heroMeta = !target ? [] : [who, target.status === "live" ? "" : `${Number(dayOf(target.terms.startsAtMs))} ${monthShort(target.terms.startsAtMs)}`, target.status === "live" ? "" : hourText(target.terms.startsAtMs), sim].filter(Boolean);
+  // 1.0.673: quem · quando à esquerda e o simulador numa etiqueta à direita (antes tudo numa linha só, apertada entre a situação e o botão)
+  const heroMeta = !target ? [] : [who, target.status === "live" ? "" : `${Number(dayOf(target.terms.startsAtMs))} ${monthShort(target.terms.startsAtMs)}`, target.status === "live" ? "" : hourText(target.terms.startsAtMs)].filter(Boolean);
   const hero = <ArenaCinematicHero>
     <div className="arena-cine-inner">
       <h1 className="arena-cine-title"><Swords aria-hidden="true" strokeWidth={1.6} />{ARENA_NAME}</h1>
@@ -240,7 +241,8 @@ export default function CompetitionsPage() {
         {target ? <>
           <div className="arena-cine-top"><span className="arena-cine-pill" data-tone={heroTone}><b aria-hidden="true" />{heroPill}</span>
             {heroClock ? <span className="arena-cine-clock"><small>{heroClock.label}</small><b>{spanParts(heroClock.ms).map(([n, u]) => <React.Fragment key={u}>{n}<i>{u}</i></React.Fragment>)}</b></span> : null}</div>
-          <p className="arena-cine-meta">{heroMeta.map((part, i) => <React.Fragment key={i}>{i ? <span aria-hidden="true"> · </span> : null}{part}</React.Fragment>)}</p>
+          <p className="arena-cine-meta"><span className="arena-cine-when">{heroMeta.map((part, i) => <React.Fragment key={i}>{i ? <span className="arena-cine-sep" aria-hidden="true"> · </span> : null}{part}</React.Fragment>)}</span>
+            {sim ? <span className="arena-cine-sim">{heroMeta.length ? <span className="sr-only"> · </span> : null}{sim}</span> : null}</p>
           <ArenaButton variant="solid" onClick={() => open(target)}>{targetButton}</ArenaButton>
         </> : <>
           <strong className="arena-cine-headline">Nenhuma saída marcada</strong>

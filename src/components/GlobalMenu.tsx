@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { StableImage } from "./common/StableImage";
+import "./MenuRota.css";
 
 export type GlobalMenuProfile = "driver" | "company";
 
