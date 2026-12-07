@@ -33,7 +33,7 @@ write("com/nvu/operacional/NativeMenuRuntimeTest.java",read(fixtures+"NativeMenu
 write("ParseNativeSources.java",read(fixtures+"ParseNativeSources.java"));
 const classes=["NativeCompactMenuView","NativeCompactMenuScrollView","NativeRouteReadySnapshot",
  "NativeTripReceipt","NativeTripReceiptPreferences","NativeTripReceiptCardView","NativeReceiptCardLayoutPolicy",
- "NativeOverlayCardVisibility","NativeBubbleVisibility","GtoOverlayLayoutPolicy"];
+ "NativeOverlayCardVisibility","NativeBubbleVisibility","GtoOverlayLayoutPolicy","RotaOverlayStyle"];
 const run=args=>{const r=spawnSync("java",args,{encoding:"utf8",maxBuffer:4e6});
  if(r.stdout)process.stdout.write(r.stdout);if(r.stderr)process.stderr.write(r.stderr);assert.equal(r.status,0,"Java command failed");};
 try{

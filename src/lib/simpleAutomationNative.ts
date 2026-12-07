@@ -147,6 +147,8 @@ interface SimpleAutomationPlugin {
   markOperationStartPending(input: { driverId: string; companyId: string; jobId: string; pending: boolean }): Promise<{ saved: boolean }>;
   markOperationCapturePaused(input: { driverId: string; companyId: string; jobId: string; paused: boolean }): Promise<{ saved: boolean }>;
   showStatusMessage(input: { message: string; durationMs?: number }): Promise<SimpleAutomationNativeStatus>;
+  /** Visual Rota da bolha e dos cards nativos segue o tema do app. */
+  setOverlayTheme(input: { theme: "light" | "dark" }): Promise<{ theme: "light" | "dark" }>;
   refreshOperationSnapshot(input: {
     operationContextRevision?: number;
     companyName?: string;
@@ -194,6 +196,12 @@ export const SimpleAutomation = registerPlugin<SimpleAutomationPlugin>("SimpleAu
 
 export const isSimpleAutomationNativeAvailable = (): boolean =>
   Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable("SimpleAutomation");
+
+/** Leva o tema do app (claro/escuro) para a bolha e os cards nativos do Modo PRO. */
+export function syncSimpleAutomationOverlayTheme(theme: "light" | "dark"): void {
+  if (!isSimpleAutomationNativeAvailable()) return;
+  void SimpleAutomation.setOverlayTheme({ theme }).catch(() => undefined);
+}
 
 export function recordSimpleAutomationProTiming(stage: string, elapsedMs?: number): void {
   if (!isSimpleAutomationNativeAvailable()) return;

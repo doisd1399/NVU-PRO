@@ -46,13 +46,13 @@ public final class NativeReceiptRuntimeTest {
   ck("all fields stay on one line",texts(card).stream().allMatch(t->t.maxLines==1&&t.singleLine));
   ck("no extra message row",texts(card).stream().noneMatch(t->t.text.toLowerCase().contains("enviando mensagem"))
     &&card.children.size()==3);
-  ck("amount is separate green header field",text(card,"R$ 34.377,00").color==android.graphics.Color.rgb(40,189,145));
+  ck("amount is separate accent header field",text(card,"R$ 34.377,00").color==android.graphics.Color.rgb(94,211,199));
   ck("footer preserves counter",text(card,"Operação atual")!=null&&text(card,"3/12")!=null);
   LinearLayout footer=(LinearLayout)card.children.get(2);
   LinearLayout progress=(LinearLayout)footer.children.get(2);
   View track=progress.children.get(2);track.width=196;track.height=20;
   android.graphics.Canvas canvas=new android.graphics.Canvas();track.draw(canvas);
-  ck("actual renderer paints 25 percent",canvas.rounds.size()==2&&canvas.rounds.get(1)[2]==49f);
+  ck("actual renderer paints 25 percent",canvas.clips.size()==1&&canvas.clips.get(0)[2]==49f);
   context.resources.metrics.scaledDensity=3;
   NativeTripReceiptCardView enlarged=new NativeTripReceiptCardView(context,r);
   enlarged.measure(View.MeasureSpec.makeMeasureSpec(660,View.MeasureSpec.EXACTLY),0);

@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SystemBars, SystemBarsStyle, SystemBarType } from "@capacitor/core";
 import { useLocation } from "react-router-dom";
 import { useTheme } from "../../hooks/useTheme";
 import { isNativeAndroid } from "../../lib/gtoObserver";
 import { isProfileCoverPage } from "../../lib/profileCover";
 import { useLandscapeWorkspace } from "../../hooks/useLandscapeWorkspace";
+import { syncSimpleAutomationOverlayTheme } from "../../lib/simpleAutomationNative";
 
 /** Height of the status bar plus a margin, in CSS px: a banner that starts above this line is under the status bar. */
 function statusBarZone(): number {
@@ -42,6 +43,12 @@ export default function NvuStatusBarController() {
   const [arenaPhoto, setArenaPhoto] = useState(false);
   const appliedStatus = useRef<SystemBarsStyle | null>(null);
   const appliedNavigation = useRef<SystemBarsStyle | null>(null);
+
+  // A bolha NVU e os cards nativos do Modo PRO seguem o mesmo tema (visual Rota claro/escuro).
+  useEffect(() => {
+    if (!nativeAndroid) return;
+    syncSimpleAutomationOverlayTheme(theme === "light" ? "light" : "dark");
+  }, [nativeAndroid, theme]);
 
   // DriverLayout/AdminLayout already own the banner-to-header transition and
   // expose it as data-nvu-hero-chrome. Observe only that profile-scoped marker;

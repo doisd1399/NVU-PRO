@@ -37,7 +37,7 @@ embed("MaxReceiptHarness",
 put("com/nvu/operacional/NativeReceiptRuntimeTest.java",read(fixtures+"NativeReceiptRuntimeTest.java"));
 put("ParseNativeSources.java",read(fixtures+"ParseNativeSources.java"));
 const names=["NativeTripReceipt","NativeCompactMenuView","NativeRouteReadySnapshot","NativeOverlayCardVisibility","NativeBubbleVisibility",
- "NativeReceiptCardLayoutPolicy","NativeTripReceiptPreferences","NativeTripReceiptCardView","GtoOverlayLayoutPolicy"];
+ "NativeReceiptCardLayoutPolicy","NativeTripReceiptPreferences","NativeTripReceiptCardView","GtoOverlayLayoutPolicy","RotaOverlayStyle"];
 try {
  const run=args=>{
   const result=spawnSync("java",args,{encoding:"utf8",maxBuffer:4e6});

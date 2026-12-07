@@ -3071,32 +3071,36 @@ public class GtoObserverService extends Service {
         // not steal the label's touch area on wide GTO displays.
         final int buttonWidth = dp(68);
         final int buttonHeight = dp(32);
-        final int healthDotSize = dp(6);
         final int bubbleWidth = buttonWidth;
+        RotaOverlayStyle.Palette bubblePalette = RotaOverlayStyle.palette(this);
         bubbleView = new FrameLayout(this);
-        bubbleView.setBackgroundColor(Color.TRANSPARENT);
         bubbleView.setElevation(dp(6));
 
         TextView label = new TextView(this);
         bubbleLabelView = label;
         label.setText("NVU");
-        label.setTextColor(Color.WHITE);
-        label.setTextSize(12f);
         label.setGravity(Gravity.CENTER);
-        label.setTypeface(label.getTypeface(), android.graphics.Typeface.BOLD);
-        label.setBackground(makeNvuBubbleBackground(false));
         label.setContentDescription("NVU · tocar para abrir ou fechar os cards da operação");
+        // Visual Rota (1.0.679): placa chanfrada com "NVU" em Saira e, ao lado, o marcador
+        // inclinado que substitui o antigo ponto de saúde da leitura: cinza parado,
+        // turquesa brilhando enquanto a tela é lida. Os filhos não são clicáveis: o
+        // FrameLayout continua dono de todo o gesto (arrastar, tocar, remover).
+        LinearLayout bubbleRow = new LinearLayout(this);
+        bubbleRow.setOrientation(LinearLayout.HORIZONTAL);
+        bubbleRow.setGravity(Gravity.CENTER);
+        captureHealthDotView = RotaOverlayStyle.marker(this, bubblePalette.idle, 4, 13);
+        captureHealthDotView.setAlpha(0.7f);
+        LinearLayout.LayoutParams markerParams = new LinearLayout.LayoutParams(dp(14), dp(26));
+        markerParams.rightMargin = dp(2);
+        bubbleRow.addView(captureHealthDotView, markerParams);
+        bubbleRow.addView(label, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ));
         FrameLayout.LayoutParams labelParams = new FrameLayout.LayoutParams(buttonWidth, buttonHeight);
         labelParams.gravity = Gravity.START | Gravity.TOP;
-        bubbleView.addView(label, labelParams);
-
-        captureHealthDotView = new View(this);
-        captureHealthDotView.setBackground(makeRoundedBackground(Color.rgb(82, 88, 96), healthDotSize / 2));
-        captureHealthDotView.setAlpha(0.55f);
-        FrameLayout.LayoutParams dotParams = new FrameLayout.LayoutParams(healthDotSize, healthDotSize);
-        dotParams.gravity = Gravity.END | Gravity.TOP;
-        dotParams.setMargins(0, dp(4), dp(4), 0);
-        bubbleView.addView(captureHealthDotView, dotParams);
+        bubbleView.addView(bubbleRow, labelParams);
+        RotaOverlayStyle.styleBubble(bubbleView, label, captureHealthDotView, bubblePalette, false);
         lastCaptureHealthIndicatorState = null;
 
         bubbleParams = new WindowManager.LayoutParams(
@@ -3264,7 +3268,10 @@ public class GtoObserverService extends Service {
                     if (!wasDragging && bubbleView != null && bubbleParams != null) {
                         // A long press already opened the cards; do not toggle them closed on
                         // ACTION_UP. A short tap keeps the 1.0.203 open/close behavior.
-                        if (!longPress) toggleAutomationFromFloatingButton();
+                        if (!longPress) {
+                            RotaOverlayStyle.pulseBubble(bubbleView);
+                            toggleAutomationFromFloatingButton();
+                        }
                     } else if (bubbleView == null && gtoForeground && ProModeController.hasOverlay(this)) {
                         mainHandler.postDelayed(this::showBubbleIfAllowed, 220L);
                     }
@@ -3452,12 +3459,9 @@ public class GtoObserverService extends Service {
 
         TextView target = new TextView(this);
         target.setText("Remover e parar NVU");
-        target.setTextColor(Color.WHITE);
-        target.setTextSize(14f);
         target.setGravity(Gravity.CENTER);
-        target.setTypeface(target.getTypeface(), android.graphics.Typeface.BOLD);
         target.setPadding(dp(14), 0, dp(14), 0);
-        target.setBackground(makeRoundedBackground(Color.rgb(92, 45, 48), dp(18)));
+        RotaOverlayStyle.styleRemoveTarget(target, RotaOverlayStyle.palette(this), false);
         target.setElevation(dp(8));
 
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
@@ -3478,6 +3482,7 @@ public class GtoObserverService extends Service {
 
         try {
             windowManager.addView(target, params);
+            RotaOverlayStyle.enterFromTop(target);
             bubbleRemoveTargetView = target;
             bubbleRemoveTargetParams = params;
             bubbleRemoveTargetHighlighted = false;
@@ -3521,11 +3526,8 @@ public class GtoObserverService extends Service {
         );
         if (inside == bubbleRemoveTargetHighlighted) return;
         bubbleRemoveTargetHighlighted = inside;
-        bubbleRemoveTargetView.setBackground(makeRoundedBackground(
-            inside ? Color.rgb(177, 47, 55) : Color.rgb(92, 45, 48),
-            dp(18)
-        ));
-        bubbleRemoveTargetView.setText(inside ? "Solte para remover" : "Remover e parar NVU");
+        // Rota: contorno vermelho; vermelho sólido com a bolha em cima ("Solte para remover").
+        RotaOverlayStyle.styleRemoveTarget(bubbleRemoveTargetView, RotaOverlayStyle.palette(this), inside);
     }
 
     private boolean isBubbleDroppedOnRemoveTarget(long gestureGeneration) {
@@ -5420,6 +5422,7 @@ public class GtoObserverService extends Service {
 
         menuOpenedAt = System.currentTimeMillis();
         populateMenuContents(menuContentView);
+        RotaOverlayStyle.restyleLegacyTree(menuContentView, RotaOverlayStyle.palette(this));
         lastMenuRenderSignature = menuRenderSignature();
 
         int menuFlags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
@@ -5485,6 +5488,8 @@ public class GtoObserverService extends Service {
         try {
             if (!cardVisibility.acquire(menuView)) { closeMenu(); return; }
             windowManager.addView(menuView, menuParams);
+            // Rota: o card surge ao lado da bolha e os blocos entram em sequência.
+            RotaOverlayStyle.enterCard(menuView, menuContentView, false);
             if (isManualRouteSelectionPending()) clearManualRoutePendingAlert();
             prefs.edit()
                 .remove("menuOverlayError")
@@ -5533,13 +5538,14 @@ public class GtoObserverService extends Service {
             return;
         }
 
-        TextView title = new TextView(this);
-        title.setText(menuTitle());
-        title.setTextColor(Color.rgb(248, 250, 252));
-        title.setTextSize(13.5f);
-        title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
-        title.setPadding(dp(4), dp(2), dp(4), dp(9));
-        target.addView(title, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        // Rota: marcador + nome da empresa em Saira (sempre completo) e a faixa de pista.
+        RotaOverlayStyle.Palette rotaPalette = RotaOverlayStyle.palette(this);
+        target.addView(RotaOverlayStyle.header(this, rotaPalette, menuTitle(), ""),
+            new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams titleLaneParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
+        titleLaneParams.setMargins(dp(2), dp(9), dp(2), dp(8));
+        target.addView(RotaOverlayStyle.lane(this, rotaPalette), titleLaneParams);
 
         String state = getTripState();
         boolean operationActionAdded = false;
@@ -5695,6 +5701,7 @@ public class GtoObserverService extends Service {
 
                 if (!projectionActive && !projectionPermissionInFlight && !projectionSurfacePending) {
                     Button authorize = menuButton("Autorizar leitura da tela");
+                    RotaOverlayStyle.stylePrimaryButton(authorize, RotaOverlayStyle.palette(this), "Autorizar leitura da tela");
                     authorize.setOnClickListener(v -> {
                         closeMenu();
                         requestProjectionPermission();
@@ -5809,6 +5816,7 @@ public class GtoObserverService extends Service {
                 }
                 if (!projectionActive && !projectionPermissionInFlight && !projectionSurfacePending) {
                     Button authorize = menuButton("Autorizar leitura da tela");
+                    RotaOverlayStyle.stylePrimaryButton(authorize, RotaOverlayStyle.palette(this), "Autorizar leitura da tela");
                     authorize.setOnClickListener(v -> {
                         closeMenu();
                         requestProjectionPermission();
@@ -5821,17 +5829,15 @@ public class GtoObserverService extends Service {
                 String selectedSummary = prefs.getString("selectedFreightSummary", "");
                 TextView freightHeading = new TextView(this);
                 freightHeading.setText("Frete atual");
-                freightHeading.setTextColor(Color.rgb(245, 247, 250));
-                freightHeading.setTypeface(freightHeading.getTypeface(), android.graphics.Typeface.BOLD);
-                freightHeading.setTextSize(12.8f);
+                RotaOverlayStyle.styleDisplay(freightHeading, "Frete atual", 12.5f, rotaPalette.text);
+                freightHeading.setLetterSpacing(0.07f);
                 freightHeading.setIncludeFontPadding(false);
-                freightHeading.setPadding(dp(6), 0, dp(6), dp(3));
+                freightHeading.setPadding(dp(4), 0, dp(4), dp(6));
 
                 target.addView(freightHeading);
                 if (!selectedSummary.isEmpty()) {
-                    LinearLayout selectedInfo = new LinearLayout(this);
-                    selectedInfo.setOrientation(LinearLayout.VERTICAL);
-                    selectedInfo.setPadding(dp(6), 0, dp(6), dp(4));
+                    // Rota: o frete atual numa placa chanfrada com o marcador turquesa.
+                    LinearLayout selectedInfo = RotaOverlayStyle.tripCard(this, rotaPalette, false);
 
                     JSONObject canonicalFreight = readCanonicalSelectedFreight();
                     boolean certifiedAuthority = canonicalFreight != null
@@ -5919,8 +5925,9 @@ public class GtoObserverService extends Service {
 
                     TextView routeInfo = new TextView(this);
                     routeInfo.setText(routeLine);
-                    routeInfo.setTextColor(Color.rgb(242, 245, 248));
-                    routeInfo.setTextSize(12.1f);
+                    routeInfo.setTextColor(rotaPalette.text);
+                    routeInfo.setTypeface(RotaOverlayStyle.boldFont(this));
+                    routeInfo.setTextSize(12.5f);
                     routeInfo.setSingleLine(true);
                     routeInfo.setEllipsize(android.text.TextUtils.TruncateAt.END);
                     routeInfo.setIncludeFontPadding(false);
@@ -5938,7 +5945,10 @@ public class GtoObserverService extends Service {
                     selectedInfo.addView(metricsInfo, new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
                     ));
-                    target.addView(selectedInfo);
+                    LinearLayout.LayoutParams selectedInfoParams = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                    selectedInfoParams.bottomMargin = dp(6);
+                    target.addView(selectedInfo, selectedInfoParams);
                 }
 
                 if (!projectionActive) {
@@ -5957,6 +5967,7 @@ public class GtoObserverService extends Service {
 
                     if (!projectionPermissionInFlight && !projectionSurfacePending) {
                         Button authorize = menuButton("Autorizar leitura da tela");
+                        RotaOverlayStyle.stylePrimaryButton(authorize, RotaOverlayStyle.palette(this), "Autorizar leitura da tela");
                         authorize.setOnClickListener(v -> {
                             closeMenu();
                             requestProjectionPermission();
@@ -5980,6 +5991,7 @@ public class GtoObserverService extends Service {
                 target.addView(helper);
                 if (!projectionActive && !projectionPermissionInFlight && !projectionSurfacePending) {
                     Button authorize = menuButton("Autorizar leitura da tela");
+                    RotaOverlayStyle.stylePrimaryButton(authorize, RotaOverlayStyle.palette(this), "Autorizar leitura da tela");
                     authorize.setOnClickListener(v -> {
                         closeMenu();
                         requestProjectionPermission();
@@ -6035,21 +6047,22 @@ public class GtoObserverService extends Service {
         if (operationSummaryValue == null || operationSummaryValue.trim().isEmpty()) {
             operationSummaryValue = operationSummaryFallbackText();
         }
-        TextView operationSummary = new TextView(this);
-        operationSummary.setText("Operação atual\n" + operationSummaryValue);
+        // Rota: "Operação atual" como rótulo de seção e o resumo em linhas de chave e valor
+        // com a barra de progresso inclinada (mesmos textos do resumo central).
+        RotaOverlayStyle.Palette palette = RotaOverlayStyle.palette(this);
+        LinearLayout operationSummary = new LinearLayout(this);
+        operationSummary.setOrientation(LinearLayout.VERTICAL);
         operationSummary.setVisibility(View.VISIBLE);
-        operationSummary.setMaxLines(Integer.MAX_VALUE);
-        operationSummary.setEllipsize(null);
-        operationSummary.setHorizontallyScrolling(false);
-        operationSummary.setGravity(Gravity.TOP | Gravity.START);
-        operationSummary.setMinHeight(dp(150));
-        operationSummary.setTextColor(Color.rgb(222, 228, 235));
-        operationSummary.setTextSize(11f);
-        operationSummary.setTypeface(operationSummary.getTypeface(), android.graphics.Typeface.NORMAL);
-        operationSummary.setLineSpacing(0f, 1.04f);
-        operationSummary.setIncludeFontPadding(true);
-        operationSummary.setPadding(dp(10), dp(8), dp(10), dp(8));
-        operationSummary.setBackground(makeRoundedBackground(Color.argb(150, 35, 39, 46), dp(9)));
+        operationSummary.setMinimumHeight(dp(150));
+        operationSummary.setContentDescription("Operação atual\n" + operationSummaryValue);
+        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        labelParams.bottomMargin = dp(8);
+        operationSummary.addView(RotaOverlayStyle.sectionLabel(this, palette, "Operação atual"), labelParams);
+        operationSummary.addView(RotaOverlayStyle.operationSummary(this, palette, operationSummaryValue),
+            new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams summaryParams = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
@@ -6178,6 +6191,8 @@ public class GtoObserverService extends Service {
         // remain visible while the newly added Operation summary is clipped below it.
         if (menuParams != null) menuParams.height = WindowManager.LayoutParams.WRAP_CONTENT;
         populateMenuContents(menuContentView);
+        RotaOverlayStyle.restyleLegacyTree(menuContentView, RotaOverlayStyle.palette(this));
+        RotaOverlayStyle.stagger(menuContentView, 18L, 140L, 3f);
         menuContentView.requestLayout();
         lastMenuRenderSignature = nextSignature;
         try {
@@ -6217,7 +6232,15 @@ public class GtoObserverService extends Service {
     private void updateNvuBubbleAppearance() {
         if (bubbleLabelView == null || prefs == null) return;
         boolean enabled = prefs.getBoolean("enabled", false);
-        bubbleLabelView.setBackground(makeNvuBubbleBackground(enabled));
+        // Rota: a placa da bolha (o FrameLayout) ganha o contorno turquesa com a automação
+        // ativa. O marcador de leitura mantém o estado atual (reaplicado logo abaixo).
+        if (bubbleView != null) {
+            RotaOverlayStyle.Palette palette = RotaOverlayStyle.palette(this);
+            RotaOverlayStyle.styleBubble(bubbleView, bubbleLabelView, captureHealthDotView, palette, enabled);
+            if (captureHealthDotView != null && lastCaptureHealthIndicatorState != null) {
+                RotaOverlayStyle.setHealthMarker(captureHealthDotView, palette, lastCaptureHealthIndicatorState.booleanValue());
+            }
+        }
         bubbleLabelView.setContentDescription(enabled
             ? "NVU · automação ativa · tocar para abrir ou fechar os cards"
             : "NVU · automação inativa · tocar para abrir ou fechar os cards");
@@ -6313,20 +6336,19 @@ public class GtoObserverService extends Service {
                 compactContainer = new LinearLayout(this);
                 compactContainer.setOrientation(LinearLayout.HORIZONTAL);
                 compactContainer.setGravity(Gravity.CENTER_VERTICAL);
-                compactContainer.setPadding(dp(9), dp(5), dp(10), dp(5));
-                compactContainer.setBackground(makeRoundedBackground(Color.rgb(31, 36, 43), dp(12)));
+                RotaOverlayStyle.Palette chipPalette = RotaOverlayStyle.palette(this);
+                compactContainer.setPadding(dp(10), dp(6), dp(12), dp(6));
+                compactContainer.setBackground(RotaOverlayStyle.chamfer(this, 10, chipPalette.surface, chipPalette.line));
                 compactContainer.setElevation(dp(7));
 
                 progressView = new ProgressBar(this, null, android.R.attr.progressBarStyleSmall);
                 progressView.setIndeterminate(true);
+                progressView.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(chipPalette.accent));
                 LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(dp(17), dp(17));
                 progressParams.setMargins(0, 0, dp(6), 0);
                 compactContainer.addView(progressView, progressParams);
 
-                messageView = new TextView(this);
-                messageView.setText(text);
-                messageView.setTextColor(Color.WHITE);
-                messageView.setTextSize(11f);
+                messageView = RotaOverlayStyle.bodyText(this, text == null ? "" : text, 11.5f, chipPalette.text, 600);
                 messageView.setGravity(Gravity.CENTER_VERTICAL);
                 messageView.setMaxLines(1);
                 compactContainer.addView(messageView, new LinearLayout.LayoutParams(
@@ -6335,14 +6357,10 @@ public class GtoObserverService extends Service {
                 ));
                 visualView = compactContainer;
             } else {
-                TextView chip = new TextView(this);
-                chip.setText(text);
-                chip.setTextColor(Color.WHITE);
-                chip.setTextSize(driverStage ? 12f : 11f);
+                // Rota: placa chanfrada com o marcador turquesa à esquerda do texto.
+                TextView chip = RotaOverlayStyle.statusChip(this, RotaOverlayStyle.palette(this), text);
+                chip.setTextSize(driverStage ? 12.5f : 11.5f);
                 chip.setGravity(driverStage ? Gravity.CENTER : Gravity.CENTER_VERTICAL);
-                chip.setPadding(dp(12), dp(8), dp(12), dp(8));
-                chip.setBackground(makeRoundedBackground(Color.rgb(31, 36, 43), dp(12)));
-                chip.setElevation(dp(7));
                 messageView = chip;
                 visualView = chip;
             }
@@ -6393,6 +6411,7 @@ public class GtoObserverService extends Service {
                 if (!cardVisibility.acquire(visualView)) return;
                 hideStatusChipViewOnly();
                 windowManager.addView(visualView, params);
+                RotaOverlayStyle.enterFromTop(visualView);
                 statusChipView = visualView;
                 statusChipTextView = messageView;
                 statusChipProgressView = progressView;
@@ -6930,17 +6949,16 @@ public class GtoObserverService extends Service {
         Button button = new Button(this);
         button.setText(text);
         button.setAllCaps(false);
-        button.setTextSize(12.3f);
-        button.setTextColor(Color.rgb(248, 250, 252));
-        button.setTypeface(button.getTypeface(), android.graphics.Typeface.BOLD);
         button.setAlpha(1.0f);
         button.setIncludeFontPadding(false);
         button.setMinHeight(0);
         button.setMinWidth(0);
-        button.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        // Rota (1.0.679): placa chanfrada em Urbanist negrito, texto centralizado, com o
+        // leve "afundar" ao toque. Segue o tema claro/escuro do app.
+        RotaOverlayStyle.styleButton(button, RotaOverlayStyle.palette(this));
+        button.setGravity(Gravity.CENTER);
         button.setPadding(dp(9), 0, dp(9), 0);
-        // HF132: the button surface must remain readable without becoming an opaque block.
-        button.setBackground(makeRoundedBackground(Color.argb(176, 62, 69, 79), dp(9)));
+        RotaOverlayStyle.bindPress(button);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             dp(34)
@@ -8132,11 +8150,9 @@ public class GtoObserverService extends Service {
         if (captureHealthDotView != null
             && (lastCaptureHealthIndicatorState == null
                 || lastCaptureHealthIndicatorState.booleanValue() != displayedHealthy)) {
-            captureHealthDotView.setBackground(makeRoundedBackground(
-                displayedHealthy ? Color.WHITE : Color.rgb(82, 88, 96),
-                dp(4)
-            ));
-            captureHealthDotView.setAlpha(displayedHealthy ? 1f : 0.55f);
+            // Rota: o marcador inclinado ao lado de "NVU" fica turquesa e pulsa com a
+            // leitura saudável; cinza quando a leitura para (mesma histerese do HF92).
+            RotaOverlayStyle.setHealthMarker(captureHealthDotView, RotaOverlayStyle.palette(this), displayedHealthy);
             lastCaptureHealthIndicatorState = displayedHealthy;
         }
         String previous = prefs == null ? "" : prefs.getString("captureHealth", "");
@@ -17564,11 +17580,9 @@ public class GtoObserverService extends Service {
     private void styleManualRouteOption(Button option, String location, boolean selected) {
         if (option == null) return;
         String label = location == null ? "" : location.trim();
-        option.setTextColor(selected ? Color.rgb(224, 255, 249) : Color.rgb(248, 250, 252));
-        option.setBackground(makeRoundedBackground(
-            selected ? Color.argb(220, 20, 126, 114) : Color.argb(176, 62, 69, 79),
-            dp(9)
-        ));
+        // Rota: a cidade escolhida fica preenchida em turquesa (mesmo seletor do Modo PRO).
+        RotaOverlayStyle.styleCityButton(option, RotaOverlayStyle.palette(this), selected);
+        option.setGravity(Gravity.CENTER);
         option.setContentDescription(label + (selected ? " · cidade selecionada" : ""));
     }
 
@@ -17582,9 +17596,9 @@ public class GtoObserverService extends Service {
 
         TextView progress = new TextView(this);
         progress.setText(originStep ? "Etapa 1/2 · Origem" : "Etapa 2/2 · Destino");
-        progress.setTextColor(Color.rgb(109, 188, 255));
-        progress.setTextSize(10.2f);
-        progress.setTypeface(progress.getTypeface(), android.graphics.Typeface.BOLD);
+        RotaOverlayStyle.Palette routePalette = RotaOverlayStyle.palette(this);
+        RotaOverlayStyle.styleDisplay(progress, progress.getText().toString(), 11f, routePalette.accent);
+        progress.setLetterSpacing(0.07f);
         progress.setPadding(dp(6), 0, dp(6), dp(3));
         target.addView(progress);
 
@@ -17610,9 +17624,8 @@ public class GtoObserverService extends Service {
         if (!originStep) {
             String selectedOriginValue = prefs.getString("reviewOrigin", "").trim();
             Button selectedOrigin = menuButton("Origem: " + selectedOriginValue);
-            selectedOrigin.setTextSize(10.5f);
-            selectedOrigin.setTextColor(Color.rgb(224, 255, 249));
-            selectedOrigin.setBackground(makeRoundedBackground(Color.argb(220, 20, 126, 114), dp(9)));
+            RotaOverlayStyle.styleCityButton(selectedOrigin, routePalette, true);
+            selectedOrigin.setTextSize(11.5f);
             selectedOrigin.setContentDescription("Origem: " + selectedOriginValue + " · toque para alterar");
             selectedOrigin.setClickable(true);
             selectedOrigin.setFocusable(true);

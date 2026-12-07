@@ -601,6 +601,16 @@ public class SimpleAutomationPlugin extends Plugin {
         call.resolve(status);
     }
 
+    /** Tema do app (claro/escuro) para a bolha e os cards nativos do Modo PRO (visual Rota). */
+    @PluginMethod
+    public void setOverlayTheme(PluginCall call) {
+        String theme = "light".equals(safe(call.getString("theme"))) ? "light" : "dark";
+        RotaOverlayStyle.saveTheme(getContext(), theme);
+        JSObject result = new JSObject();
+        result.put("theme", theme);
+        call.resolve(result);
+    }
+
     @PluginMethod
     public void refreshOperationSnapshot(PluginCall call) {
         String companyName = safe(call.getString("companyName"));

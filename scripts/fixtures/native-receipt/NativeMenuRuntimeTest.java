@@ -21,6 +21,11 @@ public final class NativeMenuRuntimeTest {
     static TextView text(View v,String value) {
         return texts(v).stream().filter(t->t.text.equals(value)).findFirst().orElseThrow();
     }
+    static View described(View v,String value) {
+        if(v!=null&&value.contentEquals(v.description==null?"":v.description))return v;
+        if(v instanceof ViewGroup)for(View child:((ViewGroup)v).children){View found=described(child,value);if(found!=null)return found;}
+        return null;
+    }
     static long visible(ProMenuHarness h) {
         return h.windowManager.windows.stream().filter(v->v.getVisibility()==View.VISIBLE).count();
     }
@@ -38,8 +43,8 @@ public final class NativeMenuRuntimeTest {
             &&h.menuView.children.size()==1&&h.menuView.children.get(0) instanceof ScrollView
             &&texts(h.menuView).stream().noneMatch(t->t.text.equals("×")||t.text.equals("X")));
         ck("Company is the first content item",texts(h.menuView).get(0).text.equals("DC Transportes"));
-        ck("Root preserves 8dp padding and existing surface",h.menuView.paddingTop==h.dp(8)
-            &&((android.graphics.drawable.GradientDrawable)h.menuView.background).color==android.graphics.Color.argb(214,28,31,36));
+        ck("Root uses the Rota card (10dp inset, chamfered plate)",h.menuView.paddingTop==h.dp(10)
+            &&h.menuView.background instanceof RotaOverlayStyle.ChamferDrawable);
         ck("Idle controls preserved",text(h.menuView,"Iniciar viagem")!=null&&text(h.menuView,"Operação atual")!=null
             &&text(h.menuView,"Histórico da operação")!=null);
         ck("Menu opens with outside-pass-through flags",(h.menuParams.flags&WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)!=0
@@ -76,7 +81,7 @@ public final class NativeMenuRuntimeTest {
         ck("Timeout never reopens menu",h.menuView==null);
         h.open();
         ck("User reopens preserved active-trip controls",text(h.menuView,"Cancelar")!=null&&text(h.menuView,"Finalizar")!=null
-            &&text(h.menuView,"Viagem em andamento\nAgro Grão → Águas Velhas")!=null);
+            &&text(h.menuView,"Viagem em andamento")!=null&&text(h.menuView,"Agro Grão → Águas Velhas")!=null);
 
         h=host();begin(h);h.windowManager.failNext=true;text(h.menuView,"Águas Velhas").performClick();h.flush();
         ck("Message attachment failure restores an accessible active menu",h.menuView!=null&&h.statusChipView==null&&h.errors==1
@@ -120,7 +125,7 @@ public final class NativeMenuRuntimeTest {
         ck("Default compact control height is preserved",NativeCompactMenuView.controlExtent(host(),28)==42);
         ck("Large-font actions grow without clipping two lines",text(h.menuView,"Iniciar viagem").layoutParams.height==h.dp(56)
             &&text(h.menuView,"Operação atual").layoutParams.height==h.dp(56));
-        ck("Large-font information icons have room",text(h.menuView,"☷").layoutParams.height==h.dp(60));
+        ck("Large-font information icons have room",described(h.menuView,"Abrir histórico de viagens da operação atual").layoutParams.height==h.dp(60));
         NativeCompactMenuScrollView scroll=(NativeCompactMenuScrollView)h.menuView.children.get(0);
         scroll.measure(View.MeasureSpec.makeMeasureSpec(h.dp(256),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
         int landscapeLimit=h.resources.metrics.heightPixels-h.dp(32);

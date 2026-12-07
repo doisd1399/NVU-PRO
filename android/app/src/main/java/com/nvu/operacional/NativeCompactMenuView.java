@@ -1,8 +1,6 @@
 package com.nvu.operacional;
 
 import android.content.Context;
-import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.view.MotionEvent;
 import android.widget.LinearLayout;
 import java.util.function.BooleanSupplier;
@@ -12,13 +10,11 @@ final class NativeCompactMenuView extends LinearLayout {
     NativeCompactMenuView(Context context) {
         super(context);
         float density = getResources().getDisplayMetrics().density;
-        int inset = Math.round(8 * density);
+        int inset = Math.round(10 * density);
         setOrientation(VERTICAL);
         setPadding(inset, inset, inset, inset);
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(Color.argb(214, 28, 31, 36));
-        background.setCornerRadius(Math.round(14 * density));
-        setBackground(background);
+        // Visual Rota: placa chanfrada opaca no tema do app (a bolha não aparece através do card).
+        setBackground(RotaOverlayStyle.cardSurface(context, RotaOverlayStyle.palette(context)));
         setElevation(Math.round(6 * density));
     }
 

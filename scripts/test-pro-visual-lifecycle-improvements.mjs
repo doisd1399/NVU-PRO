@@ -12,8 +12,9 @@ assert.match(selector, /bg-orange-500/);
 assert.match(selector, /transition-colors duration-200 ease-out/);
 assert.match(selector, /aria-pressed=\{active\}/);
 assert.match(native, /private Button cityButton\(String text, boolean active\)/);
-assert.match(native, /Color\.rgb\(234, 88, 12\)/);
-assert.match(native, /setDuration\(180L\)/);
+// 1.0.679: a cidade escolhida segue o visual Rota (placa chanfrada em turquesa) do Modo PRO.
+assert.match(native, /RotaOverlayStyle\.styleCityButton\(button, RotaOverlayStyle\.palette\(this\), active\)/);
+assert.match(native, /RotaOverlayStyle\.stagger\(/);
 assert.match(native, /addActionRow\(target, "Cancelar",[\s\S]*"Finalizar"/);
 assert.match(native, /private Button infoMenuButton\(\)/);
 assert.match(native, /Abrir operação atual/);
@@ -33,4 +34,4 @@ assert.doesNotMatch(bridge, /currentJob\.progress/, "the cached job counter cann
 assert.match(bridge, /activeVehicle/);
 assert.match(bridge, /activeTrailer/);
 assert.match(layout, /selectCurrentOperationJob\(jobs, currentUser\?\.id, activeCompanyId\)/);
-console.log("[PASS] Pro visual/lifecycle improvements: orange city selection, smooth transition, uniform Cancelar/Finalizar, info icon, touch feedback, live snapshot and notification cleanup.");
+console.log("[PASS] Pro visual/lifecycle improvements: Rota city selection, staggered transition, uniform Cancelar/Finalizar, info icon, touch feedback, live snapshot and notification cleanup.");

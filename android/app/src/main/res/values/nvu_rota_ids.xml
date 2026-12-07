@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Visual Rota do Modo PRO: animação do marcador de leitura da bolha. -->
+    <item name="nvu_rota_pulse" type="id" />
+    <item name="nvu_rota_pulse_listener" type="id" />
+</resources>

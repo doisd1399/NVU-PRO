@@ -12,7 +12,7 @@ __COMMON__
   STATE_ROUTE_DESTINATION="ROUTE_DESTINATION",STATE_TRIP_ACTIVE="TRIP_ACTIVE",
   STATE_CAPTURE_PENDING="CAPTURE_PENDING",STATE_CANCELLED="CANCELLED";
  int menuBaseY,voices,pending,finalizeRequests,cancelRequests; static final int PRO_MESSAGE_MIN_BAND_DP=76;
- String selectedInitial=""; boolean summaryExpanded,historyExpanded,orientation=true,consent;
+ String selectedInitial=""; boolean summaryExpanded,historyExpanded,menuRefreshing,orientation=true,consent;
  List<String> cities=new ArrayList<>(Arrays.asList("Agro Grão","Águas Velhas","Registro"));
  ProMenuHarness(){instance=this;}
  @Override public SharedPreferences getSharedPreferences(String name,int mode){return prefs;}

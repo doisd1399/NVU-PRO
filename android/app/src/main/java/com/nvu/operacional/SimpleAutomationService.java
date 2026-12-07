@@ -253,6 +253,8 @@ public final class SimpleAutomationService extends Service {
     private int downY;
     private boolean dragging;
     private boolean summaryExpanded;
+    /** Recriação do card pelo mesmo menu (troca de estado): só os blocos entram, sem o "surgir" do card. */
+    private boolean menuRefreshing;
     private String selectedInitial = "";
     private String lastCaptureHealthIndicatorState;
     private HandlerThread captureThread;
@@ -2997,20 +2999,14 @@ public final class SimpleAutomationService extends Service {
         if (windowManager == null || bubbleView != null || !overlayPermission) return;
         final int buttonWidth = dp(68);
         final int buttonHeight = dp(32);
-        final int healthDotSize = dp(6);
+        RotaOverlayStyle.Palette bubblePalette = RotaOverlayStyle.palette(this);
         FrameLayout frame = new FrameLayout(this);
         bubbleView = frame;
-        frame.setBackgroundColor(Color.TRANSPARENT);
         frame.setElevation(dp(6));
 
         TextView label = new TextView(this);
         bubbleLabelView = label;
-        label.setText("NVU");
-        label.setTextColor(Color.WHITE);
-        label.setTextSize(12f);
         label.setGravity(Gravity.CENTER);
-        label.setTypeface(label.getTypeface(), android.graphics.Typeface.BOLD);
-        label.setBackground(makeNvuBubbleBackground(false));
         label.setContentDescription("NVU · Modo Pro · tocar para abrir ou fechar os cards");
         // The parent owns the complete gesture stream. Keeping the child non-clickable
         // prevents OEM/ViewGroup dispatch differences from stealing ACTION_DOWN/UP.
@@ -3021,17 +3017,18 @@ public final class SimpleAutomationService extends Service {
         frame.setFocusable(false);
         frame.setLongClickable(false);
         frame.setContentDescription("NVU · Modo Pro · controle flutuante");
-        FrameLayout.LayoutParams labelParams = new FrameLayout.LayoutParams(buttonWidth, buttonHeight);
-        labelParams.gravity = Gravity.START | Gravity.TOP;
-        frame.addView(label, labelParams);
-
-        captureHealthDotView = new View(this);
-        captureHealthDotView.setBackground(roundBackground(Color.rgb(82, 88, 96), healthDotSize / 2));
-        captureHealthDotView.setAlpha(0.55f);
-        FrameLayout.LayoutParams dotParams = new FrameLayout.LayoutParams(healthDotSize, healthDotSize);
-        dotParams.gravity = Gravity.END | Gravity.TOP;
-        dotParams.setMargins(0, dp(4), dp(4), 0);
-        frame.addView(captureHealthDotView, dotParams);
+        // Visual Rota: marcador inclinado (indicador de leitura) ao lado de "NVU" numa placa chanfrada.
+        LinearLayout bubbleRow = new LinearLayout(this);
+        bubbleRow.setOrientation(LinearLayout.HORIZONTAL);
+        bubbleRow.setGravity(Gravity.CENTER);
+        captureHealthDotView = RotaOverlayStyle.marker(this, bubblePalette.idle, 4, 13);
+        captureHealthDotView.setAlpha(0.7f);
+        LinearLayout.LayoutParams markerParams = new LinearLayout.LayoutParams(dp(14), dp(26));
+        markerParams.rightMargin = dp(2);
+        bubbleRow.addView(captureHealthDotView, markerParams);
+        bubbleRow.addView(label, new LinearLayout.LayoutParams(-2, -2));
+        frame.addView(bubbleRow, new FrameLayout.LayoutParams(buttonWidth, buttonHeight, Gravity.START | Gravity.TOP));
+        RotaOverlayStyle.styleBubble(frame, label, captureHealthDotView, bubblePalette, false);
         lastCaptureHealthIndicatorState = null;
 
         bubbleParams = new WindowManager.LayoutParams(
@@ -3147,6 +3144,7 @@ public final class SimpleAutomationService extends Service {
                     .apply();
             }
             if (!cardVisibility.isSuppressed() && !isCaptureConsentSurfaceActive()) {
+                RotaOverlayStyle.pulseBubble(bubbleView);
                 toggleMenu();
             }
         };
@@ -3238,13 +3236,9 @@ public final class SimpleAutomationService extends Service {
         int width = dp(184);
         int height = dp(52);
         TextView target = new TextView(this);
-        target.setText("Remover e parar NVU");
-        target.setTextColor(Color.WHITE);
-        target.setTextSize(14f);
         target.setGravity(Gravity.CENTER);
-        target.setTypeface(target.getTypeface(), android.graphics.Typeface.BOLD);
         target.setPadding(dp(14), 0, dp(14), 0);
-        target.setBackground(roundBackground(Color.rgb(92, 45, 48), 18));
+        RotaOverlayStyle.styleRemoveTarget(target, RotaOverlayStyle.palette(this), false);
         target.setElevation(dp(8));
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
             width, height, overlayType(),
@@ -3258,6 +3252,7 @@ public final class SimpleAutomationService extends Service {
         params.y = Math.max(dp(8), screen.heightPixels - dp(20) - height);
         try {
             windowManager.addView(target, params);
+            RotaOverlayStyle.enterFromTop(target);
             bubbleRemoveTargetView = target;
             bubbleRemoveTargetParams = params;
             bubbleRemoveTargetHighlighted = false;
@@ -3279,10 +3274,7 @@ public final class SimpleAutomationService extends Service {
         );
         if (inside == bubbleRemoveTargetHighlighted) return;
         bubbleRemoveTargetHighlighted = inside;
-        bubbleRemoveTargetView.setBackground(roundBackground(
-            inside ? Color.rgb(177, 47, 55) : Color.rgb(92, 45, 48), 18
-        ));
-        bubbleRemoveTargetView.setText(inside ? "Solte para remover" : "Remover e parar NVU");
+        RotaOverlayStyle.styleRemoveTarget(bubbleRemoveTargetView, RotaOverlayStyle.palette(this), inside);
     }
 
     private boolean isSimpleBubbleDroppedOnRemoveTarget(long gestureGeneration) {
@@ -3573,17 +3565,10 @@ public final class SimpleAutomationService extends Service {
             View chip;
             if (receipt != null) {
                 chip = new NativeTripReceiptCardView(this, receipt);
+            } else if (ready != null) {
+                chip = RotaOverlayStyle.routeReadyChip(this, RotaOverlayStyle.palette(this), text == null ? "" : text);
             } else {
-                TextView message = new TextView(this);
-                message.setText(text == null ? "" : text);
-                message.setTextColor(Color.WHITE);
-                message.setTextSize(11f);
-                message.setGravity(Gravity.CENTER_VERTICAL);
-                message.setPadding(dp(12), dp(8), dp(12), dp(8));
-                message.setMaxLines(2);
-                message.setBackground(roundBackground(Color.rgb(31, 36, 43), 12));
-                message.setElevation(dp(7));
-                chip = message;
+                chip = RotaOverlayStyle.statusChip(this, RotaOverlayStyle.palette(this), text);
             }
             WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
@@ -3608,6 +3593,7 @@ public final class SimpleAutomationService extends Service {
             if (receipt != null || ready != null) closeMenu();
             try {
                 windowManager.addView(chip, params);
+                if (receipt == null) RotaOverlayStyle.enterFromTop(chip);
                 statusChipView = chip;
                 statusChipParams = params;
                 statusChipRouteReady = ready;
@@ -3766,6 +3752,7 @@ public final class SimpleAutomationService extends Service {
         try {
             if (!cardVisibility.acquire(menuView)) { menuView = null; return; }
             windowManager.addView(menuView, menuParams);
+            RotaOverlayStyle.enterCard(menuView, content, menuRefreshing);
             menuView.post(this::adjustProMenuLayoutAfterMeasure);
         } catch (Exception error) {
             closeMenu();
@@ -3781,8 +3768,9 @@ public final class SimpleAutomationService extends Service {
         if (menuView == null) return;
         Object refreshLease = new Object();
         if (!cardVisibility.acquire(refreshLease)) return;
+        menuRefreshing = true;
         try { closeMenu(); openMenu(); }
-        finally { cardVisibility.release(refreshLease); }
+        finally { menuRefreshing = false; cardVisibility.release(refreshLease); }
     }
 
     private void populateMenuContents(LinearLayout target) {
@@ -3790,33 +3778,39 @@ public final class SimpleAutomationService extends Service {
         String company = safe(prefs.getString("companyName", ""));
         if (company.isEmpty()) company = "Empresa";
 
+        RotaOverlayStyle.Palette palette = RotaOverlayStyle.palette(this);
         if (summaryExpanded) {
-            target.addView(label(company, 14f, true), fullParams(0, dp(1)));
-            target.addView(label("Operação atual", 10f, false), fullParams(0, dp(2)));
-            target.addView(label(operationSummary(), 11f, false), fullParams(0, dp(5)));
+            target.addView(RotaOverlayStyle.header(this, palette, company, ""), fullParams(0, 0));
+            target.addView(RotaOverlayStyle.lane(this, palette), laneParams());
+            target.addView(RotaOverlayStyle.sectionLabel(this, palette, "Operação atual"), fullParams(0, dp(8)));
+            addOperationSummaryRows(target, palette, operationSummary());
             Button back = menuButton("Voltar");
             back.setOnClickListener(v -> { summaryExpanded = false; refreshMenuContents(); });
             target.addView(back, fullParams(dp(4), 0));
             return;
         }
 
-        target.addView(label(company, 14f, true), fullParams(0, dp(1)));
-        target.addView(label("Sistema inteligente de automação pro", 10.5f, false), fullParams(0, dp(5)));
+        target.addView(RotaOverlayStyle.header(this, palette, company, "Sistema inteligente de automação pro"), fullParams(0, 0));
+        target.addView(RotaOverlayStyle.lane(this, palette), laneParams());
 
         int awaiting = pendingTripCountForCurrentScope();
         if (awaiting > 0) {
-            target.addView(label(awaiting + (awaiting == 1
+            target.addView(RotaOverlayStyle.note(this, palette, awaiting + (awaiting == 1
                 ? " viagem aguardando envio automático"
-                : " viagens aguardando envio automático"), 10.5f, true), fullParams(0, dp(4)));
+                : " viagens aguardando envio automático"), RotaOverlayStyle.IconView.CLOCK, false), fullParams(0, dp(8)));
         }
 
         if (!safe(prefs.getString("jobId", "")).isEmpty()) {
             LinearLayout historyRow = new LinearLayout(this);
             historyRow.setOrientation(LinearLayout.HORIZONTAL);
             historyRow.setGravity(Gravity.CENTER_VERTICAL);
-            TextView historyLabel = label(historyExpanded ? "Viagens realizadas" : "Histórico da operação", 10.5f, false);
+            historyRow.setPadding(dp(2), 0, dp(2), 0);
+            historyRow.setMinimumHeight(dp(32));
+            TextView historyLabel = RotaOverlayStyle.bodyText(this,
+                historyExpanded ? "Viagens realizadas" : "Histórico da operação", 12.5f, palette.text, 600);
             historyRow.addView(historyLabel, new LinearLayout.LayoutParams(0, -2, 1f));
             Button historyButton = historyMenuButton();
+            RotaOverlayStyle.styleIconButton(historyButton, palette, RotaOverlayStyle.IconView.LIST, historyExpanded);
             historyButton.setOnClickListener(v -> {
                 historyExpanded = true;
                 summaryExpanded = false;
@@ -3824,7 +3818,7 @@ public final class SimpleAutomationService extends Service {
             });
             int historySize = NativeCompactMenuView.controlExtent(this, 30);
             historyRow.addView(historyButton, new LinearLayout.LayoutParams(historySize, historySize));
-            target.addView(historyRow, fullParams(0, dp(5)));
+            target.addView(historyRow, fullParams(0, dp(8)));
         }
 
         if (historyExpanded) {
@@ -3833,10 +3827,11 @@ public final class SimpleAutomationService extends Service {
         }
 
         if (STATE_ROUTE_ORIGIN.equals(state)) {
-            target.addView(label("Selecione a cidade de origem", 11f, false), fullParams(0, dp(5)));
+            target.addView(label("Selecione a cidade de origem", 12.5f, false), fullParams(0, dp(8)));
             addCityPicker(target, true);
         } else if (STATE_ROUTE_DESTINATION.equals(state)) {
-            target.addView(label("Origem: " + prefs.getString("origin", "") + "\nSelecione o destino", 11f, false), fullParams(0, dp(5)));
+            target.addView(label(RotaOverlayStyle.leadLine("Origem: " + prefs.getString("origin", "") + "\nSelecione o destino",
+                palette.text, palette.text), 12.5f), fullParams(0, dp(8)));
             addCityPicker(target, false);
             Button cancel = menuButton("Cancelar");
             cancel.setOnClickListener(v -> cancelTrip(this));
@@ -3847,28 +3842,48 @@ public final class SimpleAutomationService extends Service {
             LinearLayout tripHeader = new LinearLayout(this);
             tripHeader.setOrientation(LinearLayout.HORIZONTAL);
             tripHeader.setGravity(Gravity.CENTER_VERTICAL);
-            TextView tripLabel = label("Viagem em andamento\n" + origin + " → " + destination, 11.5f, true);
-            tripHeader.addView(tripLabel, new LinearLayout.LayoutParams(0, -2, 1f));
+            tripHeader.setPadding(dp(2), 0, dp(2), 0);
+            LinearLayout tripText = new LinearLayout(this);
+            tripText.setOrientation(LinearLayout.VERTICAL);
+            tripText.setContentDescription("Viagem em andamento\n" + origin + " → " + destination);
+            TextView tripTitle = RotaOverlayStyle.displayText(this, "Viagem em andamento", 14.5f, palette.text);
+            tripTitle.setLetterSpacing(0.04f);
+            LinearLayout.LayoutParams tripTitleParams = fullParams(dp(2), dp(6));
+            tripText.addView(tripTitle, tripTitleParams);
+            tripText.addView(RotaOverlayStyle.route(this, palette, origin + " → " + destination), fullParams(0, 0));
+            tripHeader.addView(tripText, new LinearLayout.LayoutParams(0, -2, 1f));
             Button operationInfo = infoMenuButton();
+            RotaOverlayStyle.styleIconButton(operationInfo, palette, RotaOverlayStyle.IconView.INFO, false);
             operationInfo.setOnClickListener(v -> { summaryExpanded = true; refreshMenuContents(); });
             int infoSize = NativeCompactMenuView.controlExtent(this, 30);
             tripHeader.addView(operationInfo, new LinearLayout.LayoutParams(infoSize, infoSize));
-            target.addView(tripHeader, fullParams(0, dp(5)));
-            addActionRow(target, "Cancelar", v -> cancelTrip(this), "Finalizar", v -> requestReceiptCapture(this));
+            target.addView(tripHeader, fullParams(0, 0));
+            LinearLayout.LayoutParams roadParams = new LinearLayout.LayoutParams(-1, dp(2));
+            roadParams.setMargins(dp(2), dp(8), dp(2), dp(10));
+            target.addView(RotaOverlayStyle.road(this, palette), roadParams);
+            addActionRow(target, "Cancelar", v -> cancelTrip(this), "Finalizar", v -> requestReceiptCapture(this), true);
             return;
         } else if (STATE_CAPTURE_PENDING.equals(state)) {
-            target.addView(label("Captura preparada. O valor só será lançado após validação sem ADS/bônus.", 11f, false), fullParams(0, dp(6)));
+            LinearLayout.LayoutParams scanParams = new LinearLayout.LayoutParams(-1, dp(34));
+            scanParams.setMargins(dp(2), 0, dp(2), dp(10));
+            target.addView(new RotaOverlayStyle.ScanView(this, palette), scanParams);
+            target.addView(label("Captura preparada. O valor só será lançado após validação sem ADS/bônus.", 12.5f, false), fullParams(0, dp(8)));
             Button cancel = menuButton("Cancelar");
             cancel.setOnClickListener(v -> cancelTrip(this));
             target.addView(cancel, fullParams(dp(4), 0));
         } else if ("CAPTURE_CAPTURED".equals(state)) {
-            target.addView(label("Recebimento capturado. Validando a viagem.", 11f, false), fullParams(0, dp(6)));
+            LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(-1, dp(3));
+            barParams.setMargins(dp(2), 0, dp(2), dp(10));
+            target.addView(new RotaOverlayStyle.IndeterminateBarView(this, palette.soft, palette.accent), barParams);
+            target.addView(label("Recebimento capturado. Validando a viagem.", 12.5f, false), fullParams(0, dp(8)));
             Button cancel = menuButton("Descartar");
             cancel.setOnClickListener(v -> cancelTrip(this));
             target.addView(cancel, fullParams(dp(4), 0));
         } else if ("CAPTURE_ERROR".equals(state)) {
-            target.addView(label(prefs.getString("lastEvent", "Abra a tela correta de conclusão"), 11f, false), fullParams(0, dp(6)));
+            target.addView(RotaOverlayStyle.note(this, palette, prefs.getString("lastEvent", "Abra a tela correta de conclusão"),
+                RotaOverlayStyle.IconView.ALERT, false), fullParams(0, dp(8)));
             Button retry = menuButton("Tentar novamente");
+            RotaOverlayStyle.stylePrimaryButton(retry, palette, "Tentar novamente");
             retry.setOnClickListener(v -> retryReceiptCapture(this));
             target.addView(retry, fullParams(dp(4), 0));
             Button cancel = menuButton("Cancelar");
@@ -3876,13 +3891,17 @@ public final class SimpleAutomationService extends Service {
             target.addView(cancel, fullParams(dp(4), 0));
         } else {
             if (prefs.getBoolean("operationClosed", false)) {
-                target.addView(label(closedOperationMessage(prefs.getString("jobStatus", "")), 11f, false), fullParams(0, dp(5)));
+                target.addView(label(closedOperationMessage(prefs.getString("jobStatus", "")), 12.5f, false), fullParams(0, dp(8)));
                 Button summary = menuButton("Operação atual");
                 summary.setOnClickListener(v -> { summaryExpanded = true; refreshMenuContents(); });
                 target.addView(summary, fullParams(dp(4), 0));
                 return;
             }
-            if (STATE_CANCELLED.equals(state)) target.addView(label("Viagem Pro cancelada.", 11f, false), fullParams(0, dp(3)));
+            if (STATE_CANCELLED.equals(state)) {
+                TextView cancelled = label("Viagem Pro cancelada.", 12.5f, false);
+                cancelled.setTextColor(palette.muted);
+                target.addView(cancelled, fullParams(0, dp(8)));
+            }
             addActionRow(target, "Iniciar viagem", v -> {
                 int totalSlots = Math.max(0, prefs.getInt("jobTotalDeliveries", 0));
                 if (totalSlots > 0
@@ -3893,9 +3912,20 @@ public final class SimpleAutomationService extends Service {
                 prefs.edit().putString("simpleState", STATE_ROUTE_ORIGIN).remove("origin").remove("destination").apply();
                 selectedInitial = "";
                 refreshMenuContents();
-            }, "Operação atual", v -> { summaryExpanded = true; refreshMenuContents(); });
+            }, "Operação atual", v -> { summaryExpanded = true; refreshMenuContents(); }, false);
         }
 
+    }
+
+    private LinearLayout.LayoutParams laneParams() {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, Math.max(1, dp(1)));
+        params.setMargins(dp(2), dp(9), dp(2), dp(8));
+        return params;
+    }
+
+    /** Operação atual em linhas de chave e valor, com a barra de progresso (mesmos textos do resumo). */
+    private void addOperationSummaryRows(LinearLayout target, RotaOverlayStyle.Palette palette, String summary) {
+        target.addView(RotaOverlayStyle.operationSummary(this, palette, safe(summary)), fullParams(0, dp(4)));
     }
 
     private void addBackToHomeButton(LinearLayout target) {
@@ -3913,7 +3943,8 @@ public final class SimpleAutomationService extends Service {
         target.addView(back, fullParams(dp(4), 0));
     }
 
-    private void addActionRow(LinearLayout target, String leftText, View.OnClickListener leftAction, String rightText, View.OnClickListener rightAction) {
+    private void addActionRow(LinearLayout target, String leftText, View.OnClickListener leftAction, String rightText,
+        View.OnClickListener rightAction, boolean primaryRight) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -3923,12 +3954,16 @@ public final class SimpleAutomationService extends Service {
         left.setLayoutParams(new LinearLayout.LayoutParams(0, actionHeight, 1f));
         Button right = compactMenuButton(rightText);
         right.setOnClickListener(rightAction);
+        RotaOverlayStyle.Palette palette = RotaOverlayStyle.palette(this);
+        // O botão principal do estado (Iniciar viagem / Finalizar) fica sólido, como no app.
+        if (primaryRight) RotaOverlayStyle.stylePrimaryButton(right, palette, rightText);
+        else RotaOverlayStyle.stylePrimaryButton(left, palette, leftText);
         LinearLayout.LayoutParams rightParams = new LinearLayout.LayoutParams(0, actionHeight, 1f);
-        rightParams.leftMargin = dp(5);
+        rightParams.leftMargin = dp(6);
         right.setLayoutParams(rightParams);
         row.addView(left);
         row.addView(right);
-        target.addView(row, fullParams(dp(3), 0));
+        target.addView(row, fullParams(dp(2), 0));
     }
 
     private void addCityPicker(LinearLayout target, boolean origin) {
@@ -3946,8 +3981,10 @@ public final class SimpleAutomationService extends Service {
         LinearLayout letterColumn = new LinearLayout(this);
         letterColumn.setOrientation(LinearLayout.VERTICAL);
         letterColumn.setGravity(Gravity.CENTER_HORIZONTAL);
+        RotaOverlayStyle.Palette palette = RotaOverlayStyle.palette(this);
         for (String initial : initials) {
             Button letter = miniButton(initial);
+            RotaOverlayStyle.styleLetterButton(letter, palette, initial.equals(selectedInitial));
             letter.setOnClickListener(v -> { selectedInitial = initial; refreshMenuContents(); });
             letter.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams letterParams = new LinearLayout.LayoutParams(
@@ -3956,16 +3993,16 @@ public final class SimpleAutomationService extends Service {
             letterParams.bottomMargin = dp(2);
             letterColumn.addView(letter, letterParams);
         }
-        body.addView(letterColumn, new LinearLayout.LayoutParams(NativeCompactMenuView.controlExtent(this, 42), -2));
+        body.addView(letterColumn, new LinearLayout.LayoutParams(NativeCompactMenuView.controlExtent(this, 34), -2));
         LinearLayout cityColumn = new LinearLayout(this);
         cityColumn.setOrientation(LinearLayout.VERTICAL);
-        cityColumn.setPadding(dp(4), 0, 0, 0);
+        cityColumn.setPadding(dp(2), 0, 0, 0);
         for (String city : cities) {
             if (!selectedInitial.equals(initialOf(city))) continue;
             boolean activeCity = city.equalsIgnoreCase(prefs.getString(origin ? "origin" : "destination", ""));
             Button option = cityButton(city, activeCity);
             option.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            option.setPadding(dp(10), 0, dp(8), 0);
+            option.setPadding(dp(10), 0, dp(10), 0);
             option.setMinHeight(NativeCompactMenuView.controlExtent(this, 30));
             option.setMinimumHeight(NativeCompactMenuView.controlExtent(this, 30));
             option.setOnClickListener(v -> {
@@ -4002,6 +4039,8 @@ public final class SimpleAutomationService extends Service {
         cityColumnParams.leftMargin = dp(3);
         body.addView(cityColumn, cityColumnParams);
         target.addView(body, fullParams(0, dp(4)));
+        // As cidades da letra escolhida entram em sequência.
+        RotaOverlayStyle.stagger(cityColumn, 28L, 180L, 4f);
     }
 
     private List<String> readCities() {
@@ -4084,18 +4123,13 @@ public final class SimpleAutomationService extends Service {
     private Button menuButton(String text) {
         Button button = new Button(this);
         button.setText(text);
-        button.setTextColor(Color.WHITE);
-        button.setAllCaps(false);
-        button.setTextSize(11.5f);
-        button.setTextColor(Color.rgb(248, 250, 252));
-        button.setTypeface(button.getTypeface(), android.graphics.Typeface.BOLD);
+        RotaOverlayStyle.styleButton(button, RotaOverlayStyle.palette(this));
         button.setIncludeFontPadding(false);
         button.setMinHeight(NativeCompactMenuView.controlExtent(this, 31));
         button.setMinimumHeight(NativeCompactMenuView.controlExtent(this, 31));
         button.setMinWidth(0);
         button.setGravity(Gravity.CENTER);
-        button.setPadding(dp(7), 0, dp(7), 0);
-        button.setBackground(roundBackground(Color.argb(176, 62, 69, 79), 9));
+        button.setPadding(dp(10), 0, dp(10), 0);
         button.setLayoutParams(new LinearLayout.LayoutParams(-1, NativeCompactMenuView.controlExtent(this, 31)));
         button.setOnTouchListener((view, event) -> {
             int action = event == null ? MotionEvent.ACTION_CANCEL : event.getActionMasked();
@@ -4111,7 +4145,6 @@ public final class SimpleAutomationService extends Service {
 
     private Button miniButton(String text) {
         Button button = menuButton(text);
-        button.setTextSize(10f);
         button.setMinWidth(NativeCompactMenuView.controlExtent(this, 30));
         button.setMinimumWidth(NativeCompactMenuView.controlExtent(this, 30));
         button.setMinHeight(NativeCompactMenuView.controlExtent(this, 28));
@@ -4122,30 +4155,21 @@ public final class SimpleAutomationService extends Service {
 
     private Button cityButton(String text, boolean active) {
         Button button = miniButton(text);
-        button.setBackground(roundBackground(
-            active ? Color.rgb(234, 88, 12) : Color.argb(176, 62, 69, 79),
-            9
-        ));
-        button.setTextColor(active ? Color.WHITE : Color.rgb(248, 250, 252));
+        RotaOverlayStyle.styleCityButton(button, RotaOverlayStyle.palette(this), active);
         button.setTransitionName(active ? "pro-city-selected" : "pro-city-option");
-        button.post(() -> {
-            button.setAlpha(0.88f);
-            button.animate().alpha(1f).setDuration(180L).start();
-        });
         return button;
     }
 
     private Button compactMenuButton(String text) {
         Button button = menuButton(text);
-        button.setTextSize(10.5f);
-        button.setPadding(dp(12), 0, dp(12), 0);
+        button.setPadding(dp(8), 0, dp(8), 0);
         button.setLayoutParams(new LinearLayout.LayoutParams(-2, NativeCompactMenuView.controlExtent(this, 28)));
         return button;
     }
 
     private Button infoMenuButton() {
         Button button = miniButton("ⓘ");
-        button.setTextSize(16f);
+        RotaOverlayStyle.styleIconButton(button, RotaOverlayStyle.palette(this), RotaOverlayStyle.IconView.INFO, false);
         button.setContentDescription("Abrir operação atual");
         button.setPadding(0, 0, 0, 0);
         int size = NativeCompactMenuView.controlExtent(this, 30);
@@ -4155,7 +4179,7 @@ public final class SimpleAutomationService extends Service {
 
     private Button historyMenuButton() {
         Button button = miniButton("☷");
-        button.setTextSize(16f);
+        RotaOverlayStyle.styleIconButton(button, RotaOverlayStyle.palette(this), RotaOverlayStyle.IconView.LIST, false);
         button.setContentDescription("Abrir histórico de viagens da operação atual");
         button.setPadding(0, 0, 0, 0);
         int size = NativeCompactMenuView.controlExtent(this, 30);
@@ -4193,7 +4217,12 @@ public final class SimpleAutomationService extends Service {
                 : !hasUsableNetwork() ? "Aguardando envio · sem rede"
                 : "SENDING".equals(status) ? "Enviando viagem…"
                 : "Aguardando envio · nova tentativa automática";
-            target.addView(label(pendingTripPreview(id, title), 10.5f, false), fullParams(0, dp(6)));
+            RotaOverlayStyle.Palette palette = RotaOverlayStyle.palette(this);
+            LinearLayout pendingCard = RotaOverlayStyle.tripCard(this, palette, true);
+            pendingCard.addView(RotaOverlayStyle.bodyText(this,
+                RotaOverlayStyle.leadLine(pendingTripPreview(id, title), palette.text, palette.muted), 11.5f, palette.muted, 500),
+                fullParams(0, 0));
+            target.addView(pendingCard, fullParams(0, dp(5)));
         }
     }
 
@@ -4207,30 +4236,30 @@ public final class SimpleAutomationService extends Service {
                     : "SERVER".equals(prefs.getString("historyLoadState", ""))
                         ? "Nenhuma viagem confirmada nesta operação."
                         : "Histórico aguardando sincronização.";
-                target.addView(label(emptyMessage, 10.5f, false), fullParams(0, dp(6)));
+                target.addView(label(emptyMessage, 12.5f, false), fullParams(0, dp(8)));
             }
             for (int index = 0; index < history.length(); index++) {
                 JSONObject item = history.optJSONObject(index);
                 if (item == null) continue;
-                LinearLayout card = new LinearLayout(this);
-                card.setOrientation(LinearLayout.VERTICAL);
-                card.setPadding(dp(8), dp(5), dp(8), dp(5));
-                card.setBackground(roundBackground(Color.argb(120, 62, 69, 79), 9));
-                card.addView(label("Viagem " + (index + 1), 11f, true), fullParams(0, dp(1)));
-                card.addView(label(
-                    safe(item.optString("origin", "")) + " → " + safe(item.optString("destination", "")),
-                    10.5f,
-                    false
-                ), fullParams(0, dp(1)));
-                card.addView(label(formatHistoryAmount(item), 11f, true), fullParams(0, 0));
-                target.addView(card, fullParams(0, dp(4)));
+                RotaOverlayStyle.Palette palette = RotaOverlayStyle.palette(this);
+                LinearLayout card = RotaOverlayStyle.tripCard(this, palette, false);
+                TextView tripName = RotaOverlayStyle.displayText(this, "Viagem " + (index + 1), 12f, palette.text);
+                tripName.setLetterSpacing(0.06f);
+                card.addView(tripName, fullParams(0, 0));
+                TextView tripRoute = RotaOverlayStyle.bodyText(this,
+                    safe(item.optString("origin", "")) + " → " + safe(item.optString("destination", "")), 11.5f, palette.muted, 500);
+                tripRoute.setSingleLine(true);
+                tripRoute.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                card.addView(tripRoute, fullParams(dp(4), 0));
+                card.addView(RotaOverlayStyle.displayText(this, formatHistoryAmount(item), 14f, palette.accent), fullParams(dp(4), 0));
+                target.addView(card, fullParams(0, dp(5)));
             }
         } catch (JSONException ignored) {
-            target.addView(label("Histórico indisponível no momento.", 10.5f, false), fullParams(0, dp(6)));
+            target.addView(label("Histórico indisponível no momento.", 12.5f, false), fullParams(0, dp(8)));
         }
         Button back = menuButton("Voltar");
         back.setOnClickListener(v -> { historyExpanded = false; refreshMenuContents(); });
-        target.addView(back, fullParams(dp(4), 0));
+        target.addView(back, fullParams(dp(3), 0));
     }
 
     private String formatAmountCents(long amountCents) {
@@ -4271,12 +4300,17 @@ public final class SimpleAutomationService extends Service {
     }
 
     private TextView label(String text, float size, boolean bold) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(Color.rgb(225, 232, 240));
-        view.setTextSize(size);
-        view.setPadding(dp(5), dp(3), dp(5), dp(3));
-        if (bold) view.setTypeface(view.getTypeface(), android.graphics.Typeface.BOLD);
+        return label((CharSequence) text, size, bold);
+    }
+
+    private TextView label(CharSequence text, float size) {
+        return label(text, size, false);
+    }
+
+    private TextView label(CharSequence text, float size, boolean bold) {
+        RotaOverlayStyle.Palette palette = RotaOverlayStyle.palette(this);
+        TextView view = RotaOverlayStyle.bodyText(this, text, size, palette.text, bold ? 700 : 500);
+        view.setPadding(dp(2), 0, dp(2), 0);
         return view;
     }
 
