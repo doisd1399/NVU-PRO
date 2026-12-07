@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-// 1.0.674 — tema Rota no modo escuro da Central de gestão. Rotas reais (AdminLayout -> Fleet -> OperationsTab ->
+// 1.0.674 — tema Rota (claro e escuro) na Central de gestão. Rotas reais (AdminLayout -> Fleet -> OperationsTab ->
 // ManagementDashboard) com o CSS de produção. Gerado a partir de test-central-gestao-approved-ui.mjs.
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -173,13 +173,25 @@ try {
     await page.evaluate(() => window.__go("/admin/fleet", { state: { activeTab: "operations" } })); await page.getByTestId("management-dashboard").waitFor();
     await page.waitForFunction(() => document.documentElement.classList.contains("nvu-rota-home"));
   });
-  await check("Tema claro sem mudanças (só a rolagem interna da lista)", async () => {
-    await setTheme("light");
-    const h = await heading(); assert.doesNotMatch(h.h1Font, /Saira/); assert.notEqual(h.pBorder, "0px", "A descrição do tema claro mantém a moldura");
-    const s = await page.evaluate(() => ({ body: getComputedStyle(document.body).backgroundColor, summary: getComputedStyle(document.querySelector(".nvu-central-summary")).clipPath, count: getComputedStyle(document.querySelector(".nvu-central-count")).clipPath }));
-    assert.notEqual(s.body, "rgb(17, 18, 19)"); assert.equal(s.summary, "none"); assert.equal(s.count, "none");
-    const l = await listState(); assert(l.bottom <= l.dockTop - 8 || l.fit === "", JSON.stringify(l));
+  await check("Tema Rota também no claro: papel branco sobre cinza, placa chanfrada e etiquetas verde-água", async () => {
+    await setTheme("light"); assert.equal(await rota(), true);
+    const h = await heading();
+    assert.deepEqual(h.texts, ["Central de gestão", "Resultados e ferramentas da sua empresa."], JSON.stringify(h));
+    assert.match(h.h1Font, /Saira NVU/); assert(Math.abs(h.h1Center - h.mid) <= 2, JSON.stringify(h)); assert(Math.abs(h.descCenter - h.mid) <= 2, JSON.stringify(h));
+    assert(h.gap >= 0 && h.gap <= 10, JSON.stringify(h)); assert.equal(h.pBorder, "0px"); assert.equal(h.pBg, "rgba(0, 0, 0, 0)"); assert.equal(h.pPad, "0px");
+    const s = await page.evaluate(() => { const q = s => document.querySelector(s), cs = s => getComputedStyle(q(s)); return { body: getComputedStyle(document.body).backgroundColor, header: cs(".nvu-admin-header").backgroundColor, dock: cs(".nvu-driver-dock").backgroundColor,
+      summary: cs(".nvu-central-summary").clipPath, summaryBg: cs(".nvu-central-summary").backgroundColor, actions: cs(".nvu-central-actions").backgroundColor, row: cs(".nvu-central-action").backgroundColor, arrow: cs(".nvu-central-action-arrow").backgroundColor,
+      count: cs(".nvu-central-count").clipPath, countBg: cs(".nvu-central-count").backgroundColor, countText: cs(".nvu-central-count").color, progress: cs(".nvu-central-goal .nvu-central-progress").clipPath,
+      earnings: cs(".nvu-central-earnings strong").fontFamily, wordmark: cs(".nvu-admin-header .nvu-wordmark:not([hidden])").fontFamily, marker: getComputedStyle(q(".nvu-central-company-name"), "::before").backgroundColor }; });
+    assert.equal(s.body, "rgb(244, 244, 244)", JSON.stringify(s)); assert.equal(s.header, "rgb(244, 244, 244)", JSON.stringify(s)); assert.equal(s.dock, "rgb(255, 255, 255)", JSON.stringify(s));
+    assert.match(s.summary, /^polygon/); assert.equal(s.summaryBg, "rgb(255, 255, 255)"); assert.equal(s.actions, "rgba(0, 0, 0, 0)"); assert.equal(s.row, "rgb(255, 255, 255)"); assert.equal(s.arrow, "rgb(234, 234, 234)");
+    assert.match(s.count, /^polygon/); assert.equal(s.countBg, "rgb(15, 118, 128)"); assert.equal(s.countText, "rgb(255, 255, 255)"); assert.match(s.progress, /^polygon/);
+    assert.match(s.earnings, /Saira NVU/); assert.match(s.wordmark, /Saira NVU/); assert.equal(s.marker, "rgb(15, 118, 128)");
+    const l = await listState(); assert.equal(l.fit, "true", JSON.stringify(l)); assert(l.bottom <= l.dockTop - 8, JSON.stringify(l)); assert(l.page <= 2, JSON.stringify(l));
     await page.screenshot({ path: path.join(output, "central-claro.png") });
+    await page.locator(".nvu-central-action-list").evaluate(n => n.scrollTo({ top: n.scrollHeight })); await page.waitForTimeout(80);
+    await page.screenshot({ path: path.join(output, "central-claro-fim-da-lista.png") });
+    await page.locator(".nvu-central-action-list").evaluate(n => n.scrollTo({ top: 0 }));
   });
   await check("Telas baixas e paisagem: a página volta a rolar com a lista inteira", async () => {
     await setTheme("dark");

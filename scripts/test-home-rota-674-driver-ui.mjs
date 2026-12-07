@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-// 1.0.674 — tema Rota no modo escuro do Painel do motorista (menu). Rotas reais (DriverLayout -> Profile -> Dashboard ->
+// 1.0.674 — tema Rota (claro e escuro) no Painel do motorista (menu). Rotas reais (DriverLayout -> Profile -> Dashboard ->
 // DriverIdlePanel) com o CSS de produção; só sessão, Firebase e páginas secundárias são substituídos. Gerado a partir de
 // test-profile-cover-498-ui.mjs (modo 502).
 import fs from 'node:fs/promises';
@@ -152,13 +152,24 @@ try{
   for(const profileTab of ['profile','results','activity']){await go('/driver/profile',{profileTab});await tick();assert.equal(await rota(),false,profileTab);}
   await openDashboard();assert.equal(await rota(),true);
  });
- await check('Tema claro sem mudanças (só a rolagem interna da lista)',async()=>{
-  await setTheme('light');await page.waitForTimeout(80);await tick();
-  const h=await heading();assert.doesNotMatch(h.h1Font,/Saira/);assert.notEqual(h.pBorder,'0px','A descrição do tema claro mantém a moldura');
-  const s=await page.evaluate(()=>({body:getComputedStyle(document.body).backgroundColor,row:getComputedStyle(document.querySelector('.nvu-idle-menu-item')).borderTopWidth,wordmark:getComputedStyle(document.querySelector('.nvu-wordmark')).fontFamily}));
-  assert.notEqual(s.body,'rgb(17, 18, 19)');assert.equal(s.row,'0px');assert.doesNotMatch(s.wordmark,/Saira/);
-  const l=await listState();assert(l.bottom<=l.dockTop-8,JSON.stringify(l));assert(l.page<=2||l.fit==='',JSON.stringify(l));
+ await check('Tema Rota também no claro: papel branco sobre cinza, títulos grafite e marcador verde-água',async()=>{
+  await setTheme('light');await page.waitForTimeout(80);await tick();assert.equal(await rota(),true);
+  const h=await heading();
+  assert.deepEqual(h.texts,['Painel do motorista','Suas operações, no seu ritmo.'],JSON.stringify(h));
+  assert.match(h.h1Font,/Saira NVU/);assert(Math.abs(h.h1Center-h.mid)<=2,JSON.stringify(h));assert(Math.abs(h.descCenter-h.mid)<=2,JSON.stringify(h));
+  assert(h.gap>=0&&h.gap<=10,JSON.stringify(h));assert.equal(h.pBorder,'0px');assert.equal(h.pBg,'rgba(0, 0, 0, 0)');assert.equal(h.pPad,'0px');
+  const s=await page.evaluate(()=>{const q=s=>document.querySelector(s),cs=(s,p)=>getComputedStyle(q(s),p);const item=q('.nvu-idle-menu-item:not([data-item="current"])');
+   return {body:getComputedStyle(document.body).backgroundColor,surface:cs('.nvu-driver-surface').backgroundColor,dock:cs('.nvu-driver-dock').backgroundColor,row:getComputedStyle(item).backgroundColor,rowBorder:getComputedStyle(item).borderTopWidth,
+    arrow:getComputedStyle(item.querySelector('.nvu-idle-menu-arrow')).backgroundColor,status:cs('.nvu-driver-idle-workspace > .nvu-driver-status-row').backgroundColor,plate:cs('.nvu-operation-identity').clipPath,
+    wordmark:cs('.nvu-wordmark').fontFamily,wordmarkFill:cs('.nvu-wordmark').webkitTextFillColor,marker:cs('.nvu-idle-menu-heading','::before').backgroundColor,h1Fill:cs('.nvu-idle-heading h1').backgroundImage};});
+  assert.equal(s.body,'rgb(244, 244, 244)',JSON.stringify(s));assert.equal(s.surface,'rgb(244, 244, 244)',JSON.stringify(s));assert.equal(s.dock,'rgb(255, 255, 255)',JSON.stringify(s));
+  assert.equal(s.row,'rgb(255, 255, 255)',JSON.stringify(s));assert.equal(s.rowBorder,'1px');assert.equal(s.arrow,'rgb(234, 234, 234)');assert.equal(s.status,'rgb(255, 255, 255)');
+  assert.match(s.plate,/^polygon/);assert.match(s.wordmark,/Saira NVU/);assert.notEqual(s.wordmarkFill,'rgba(0, 0, 0, 0)','No claro a marca mantém a cor do cabeçalho (branca sobre a foto)');
+  assert.equal(s.marker,'rgb(15, 118, 128)');assert.match(s.h1Fill,/rgb\(42, 45, 48\)/);
+  const l=await listState();assert.equal(l.fit,'true',JSON.stringify(l));assert(l.bottom<=l.dockTop-8,JSON.stringify(l));assert(l.page<=2,JSON.stringify(l));
   await page.locator('.nvu-idle-menu-list').evaluate(n=>n.scrollTo({top:0}));await page.screenshot({path:path.join(output,'motorista-claro.png')});
+  await page.locator('.nvu-idle-menu-list').evaluate(n=>n.scrollTo({top:n.scrollHeight}));await page.waitForTimeout(80);
+  await page.screenshot({path:path.join(output,'motorista-claro-fim-da-lista.png')});await page.locator('.nvu-idle-menu-list').evaluate(n=>n.scrollTo({top:0}));
  });
  await check('Telas baixas e paisagem: a página volta a rolar com a lista inteira',async()=>{
   await setTheme('dark');
@@ -177,6 +188,12 @@ try{
   const s=await page.locator('.nvu-idle-menu-item[data-item="current"]').evaluate(n=>({disabled:n.disabled,border:getComputedStyle(n).borderTopColor,text:n.textContent}));
   assert.equal(s.disabled,true);assert.equal(s.border,'rgb(44, 47, 50)');assert.match(s.text,/Nenhum em andamento/);
   await page.screenshot({path:path.join(output,'motorista-escuro-sem-trabalho.png')});
+ });
+ await check('Sem trabalho atual no claro: desativada, borda fina e sem destaque',async()=>{
+  await setTheme('light');
+  const s=await page.locator('.nvu-idle-menu-item[data-item="current"]').evaluate(n=>({disabled:n.disabled,bg:getComputedStyle(n).backgroundColor,border:getComputedStyle(n).borderTopWidth}));
+  assert.equal(s.disabled,true);assert.equal(s.bg,'rgb(255, 255, 255)');assert.equal(s.border,'1px');
+  await page.screenshot({path:path.join(output,'motorista-claro-sem-trabalho.png')});
  });
  assert.deepEqual(errors,[],'Browser exceptions');assert.deepEqual(outbound,[],'Unexpected external access');
  await fs.mkdir('reports',{recursive:true});await fs.writeFile('reports/home-rota-674-driver-ui.json',JSON.stringify({suite:'home-rota-674-driver-ui',results},null,2));

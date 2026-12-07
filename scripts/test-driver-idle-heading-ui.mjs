@@ -5,8 +5,8 @@ import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 
 // "Painel do motorista" without a running operation: the real idle panel with the built stylesheets. Its title and description use the
-// same sizes as the working panel (19px / 10px) and sit a little higher than before. In the dark theme (1.0.674) the panel menu uses
-// the Rota theme: Saira title (31px) in the same centred place, the description right below it without a frame (12.5px).
+// same sizes as the working panel (19px / 10px) and sit a little higher than before. Since 1.0.674 the panel menu uses the Rota theme
+// in both themes: Saira title (31px) in the same centred place, the description right below it without a frame (12.5px).
 let playwright;
 try { playwright = await import("playwright"); }
 catch { playwright = await import(pathToFileURL(path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES, "playwright/index.mjs")).href); }
@@ -55,8 +55,8 @@ try {
         center: Math.abs((r(".nvu-idle-heading h1").left + r(".nvu-idle-heading h1").width / 2) - (panel.left + panel.width / 2)) };
     });
     const tag = `${dark ? "dark" : "light"} ${width}`;
-    assert.equal(m.titleSize, dark ? "31px" : "19px", tag); assert.equal(m.descSize, dark ? "12.5px" : "10px", tag);
-    if (dark) assert.equal(m.descPad, "0px", `${tag}: no frame around the description`);
+    assert.equal(m.titleSize, "31px", tag); assert.equal(m.descSize, "12.5px", tag);
+    assert.equal(m.descPad, "0px", `${tag}: no frame around the description`);
     assert(m.titleOffset <= 18, `${tag}: the title sits higher (${m.titleOffset}px from the panel top; it was 28px)`);
     assert(m.descGap >= 4 && m.descGap <= 10, `${tag}: ${m.descGap}`); assert(m.companyGap >= 12, `${tag}: ${m.companyGap}`);
     assert(!m.overflow, tag); assert(m.center <= 1.5, `${tag}: centred`);

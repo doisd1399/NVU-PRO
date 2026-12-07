@@ -1,10 +1,10 @@
 import { useLayoutEffect } from "react";
 import type { RefObject } from "react";
 
-/* Tema Rota (1.0.674) só no Painel do motorista (menu) e na Central de gestão.
-   Enquanto uma dessas páginas está visível, o <html> leva a classe "nvu-rota-home"; o CSS do tema fica todo sob
-   "html.dark.nvu-rota-home", então o tema claro e as outras páginas não mudam. Contagem por referência: as duas
-   páginas ficam montadas ao mesmo tempo (painéis retidos), e só a que está à vista segura a classe. */
+/* Tema Rota (1.0.674, claro e escuro) só no Painel do motorista (menu) e na Central de gestão.
+   Enquanto uma dessas páginas está visível, o <html> leva a classe "nvu-rota-home"; o CSS do tema (HomeRota.css) fica
+   todo sob essa classe, então as outras páginas não mudam. Contagem por referência: as duas páginas ficam montadas ao
+   mesmo tempo (painéis retidos), e só a que está à vista segura a classe. */
 const ROTA_HOME = "nvu-rota-home";
 let holders = 0;
 
