@@ -1,4 +1,13 @@
-# Arena NVU — competições (Android 1.0.670 · Web 2.3.321 · Windows 0.2.38)
+# Arena NVU — competições (Android 1.0.671 · Web 2.3.322 · Windows 0.2.38)
+
+## Tema "Rota NVU" em toda a Arena (1.0.671)
+Implementa a variação A aprovada do mockup "Rota": grafite neutro (sem o tom azulado), o turquesa só como detalhe e o adversário e os estados em prata (sem âmbar). Só o app mudou: **nenhuma função, regra ou índice a publicar**.
+- **Paleta**: `Arena.css` com o grafite (#111213 fundo, #191b1d painel, #232528 suave, #2c2f32 linha) e o claro neutro (#f4f4f4, #ffffff, #eaeaea). `useArenaTheme` agora aplica a paleta nos tokens do app **nos dois temas** (antes só no claro), então o cabeçalho e as folhas ficam na mesma cor da página enquanto a Arena está aberta.
+- **Camada comum** (`Rota.css`, carregada por `ArenaParts.tsx`, vale para todas as páginas e sobreposições `.arena`): títulos de página e de seção em Saira itálico com o marcador de faixa turquesa e a linha tracejada de estrada; estados em placa inclinada; ação principal em prata (escuro) ou grafite (claro); aba ativa com o traço turquesa; legenda das capas com fotos dos veículos numa **única linha** na base (papel · veículo); cantos chanfrados (superior esquerdo e inferior direito) em cartões, botões, campos, chips, avatares e fotos com `corner-shape: bevel` (onde o WebView ainda não desenha o chanfro, ficam os cantos arredondados de antes). O cartão de veículo da Garagem continua no formato padrão do app.
+- **Página do desafio** (`arena-sala`, peças em `RotaParts.tsx`): papel e veículo numa linha fina na base da foto, **sem cortar a imagem**; o circuito de corrida virou um **mapa de rota** (ruas apagadas, trajeto do depósito ao destino e o ponto percorrendo); o horário vira uma **estrada** (asfalto, linhas de bordo, eixo tracejado, depósito na Saída e pino na Chegada) com o veículo da categoria avançando; confronto com você em turquesa e o adversário em prata; vaga aberta com faixas zebradas e radar em prata.
+- **Textos**: "Na pista agora" → "Em rota agora", "Próximas largadas" → "Próximas saídas", "Na pista e pódios" → "Em rota e pódios"; na prova, "Início/Encerramento" → "Saída/Chegada".
+- **Extrato**: valores em dinheiro não quebram mais no meio da linha.
+- **Animações**: só `transform`/`opacity`/posição de fundo/`offset-distance`; todas desligadas com "reduzir animações".
 
 ## Página do desafio no tema "Pista NVU" (1.0.670)
 Implementa o mockup aprovado "Pista NVU refinado" na página da competição (desafio e evento). Só o app mudou: **nenhuma função, regra ou índice a publicar**.

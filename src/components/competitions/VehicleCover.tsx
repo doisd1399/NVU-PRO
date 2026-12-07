@@ -147,11 +147,11 @@ export function VehicleHero({ slides, title, testId = "room-cover" }: {
   slides: VehicleSlide[]; /** só para a leitura de tela: o título visível fica logo abaixo da foto, na página */ title?: string; testId?: string;
 }) {
   const { mode, shown, media, label, index, vehicles } = useCover(slides);
-  // Pista NVU (1.0.670): o papel e o veículo numa placa compacta no canto (troca junto com a foto), as faixas à direita marcam qual foto
-  // está na tela (paradas em sequência quando há uma só) e o trilho turquesa/âmbar fecha a base da foto.
-  const plate = label ? <span className="pn-plate" key={`${index}:${label.key}`} data-side={label.side} data-testid="vehicle-cover-label"><i className="pn-plate-sh" aria-hidden="true" />
-    <span className="pn-tag">{label.role}{label.real ? "" : " · sem foto"}</span><b>{label.name}</b></span> : null;
-  const rotating = mode === "rotate", bars = mode === "loading" ? null : <span className="pn-bars" data-chase={rotating ? "0" : "1"} aria-hidden="true">{(rotating ? shown.map(s => s.key) : ["a", "b", "c"]).map((key, i) => <i key={key} data-on={rotating && i === index ? "1" : "0"} />)}</span>;
+  // Rota NVU (1.0.671): o papel e o veículo numa ÚNICA linha fina na base da foto (troca junto com a foto), sem cobrir o veículo; os
+  // traços à direita marcam qual foto está na tela quando há mais de uma.
+  const plate = label ? <span className="rt-strip" key={`${index}:${label.key}`} data-side={label.side} data-testid="vehicle-cover-label">
+    <span className="rt-strip-role">{label.role}{label.real ? "" : " · sem foto"}</span><i className="rt-strip-sep" aria-hidden="true" /><b>{label.name}</b></span> : null;
+  const rotating = mode === "rotate", bars = rotating ? <span className="rt-bars" aria-hidden="true">{shown.map((s, i) => <i key={s.key} data-on={i === index ? "1" : "0"} />)}</span> : null;
   const rootRef = useRef<HTMLElement>(null), ratio = useNaturalRatio(shown.find(s => s.real)?.src || "");
   useHeaderOverlay(rootRef, true);
   // distância do topo da tela até a base do cabeçalho (só no celular, onde a foto passa por trás dele)
@@ -173,6 +173,6 @@ export function VehicleHero({ slides, title, testId = "room-cover" }: {
     aria-label={vehicles ? `${title || "Desafio"}. ${vehicles}` : title || "Desafio"}>
       {media}
       <span className="arena-vhero-shade" aria-hidden="true" />
-      {plate}{bars}<span className="pn-rail" aria-hidden="true" />
+      {plate}{bars}
     </section>;
 }

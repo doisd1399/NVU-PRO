@@ -30,7 +30,7 @@ import { reais, type RematchState } from "../../lib/competitionMoney";
 import { useMoneyConfig } from "./useMoneyConfig";
 import { useOrganization } from "./useOrganization";
 import { VehicleHero, challengeSlides } from "../../components/competitions/VehicleCover";
-import { PistaChevrons, PistaCircuit, PistaClock, PistaDefs, PistaHead, PistaIcon, PistaTile, PistaTrack, PistaVersus, PistaWin, PistaX, categoryIcon, type PistaIconName } from "../../components/competitions/PistaParts";
+import { RotaChevrons, RotaMap, RotaClock, RotaDefs, RotaHead, RotaIcon, RotaTile, RotaRoad, RotaVersus, RotaWin, RotaX, categoryIcon, type RotaIconName } from "../../components/competitions/RotaParts";
 import "../../components/VoiceAssistantSettings.css";
 
 const RESPONSE_TEXT: Record<Member["response"], string> = { accepted: "Aceitou", pending: "Aguardando resposta", declined: "Recusou" };
@@ -99,8 +99,8 @@ export default function CompetitionDetailPage() {
   const managed = role === "admin" && activeCompanyId ? [activeCompanyId] : [];
   // Desafio: a foto do veículo vai de ponta a ponta por trás do cabeçalho; o voltar é a linha "‹ Desafio · Simulador" logo acima do título
   // (sem barra separada nem botão sobre a imagem). Evento e telas sem foto: a barra de voltar de sempre.
-  // Tema "Pista NVU" (1.0.670): placas chanfradas, ícones próprios, confronto com miras e a pista do horário (veja PistaParts).
-  const shell = (children: React.ReactNode, backLabel = "Competição", hero?: React.ReactNode) => <ArenaShell className="arena-pista" onBack={hero ? undefined : back} backLabel={backLabel} hero={hero}>{children}</ArenaShell>;
+  // Tema "Rota NVU" (1.0.671): grafite neutro, placas chanfradas, ícones próprios, mapa de rota, confronto com miras e a estrada do horário (veja RotaParts).
+  const shell = (children: React.ReactNode, backLabel = "Competição", hero?: React.ReactNode) => <ArenaShell className="arena-sala" onBack={hero ? undefined : back} backLabel={backLabel} hero={hero}>{children}</ArenaShell>;
   if (comp === undefined) return shell(<Empty title="Carregando…" />);
   if (!comp) return shell(<Empty title="Não encontrada">{error ? "Esta competição não está disponível para você." : "Competição não encontrada."}</Empty>);
 
@@ -147,24 +147,24 @@ export default function CompetitionDetailPage() {
   // só a ação de cancelar (sala aberta / quem criou): o botão fica logo abaixo do confronto, sem o título "Sua vez"
   const onlyCancel = !isEvent && !needsAction && !(view.canPropose && !view.canRespond && !comp.open);
   const hideTerms = !isEvent && view.canRespond; // o convidado já lê as condições no cartão do convite
-  const validationRules: { icon: PistaIconName; title: string; text: string }[] = [
+  const validationRules: { icon: RotaIconName; title: string; text: string }[] = [
     { icon: "shield", title: "Confirmação NVU", text: "Valem as viagens registradas pelo Modo PRO e confirmadas pela NVU dentro do período, com o veículo registrado." },
     ...(minValue || capValue ? [{ icon: "coin" as const, title: "Valor por viagem", text: [minValue ? `Viagem abaixo de ${gameMoney(minValue)} não conta.` : "", capValue ? `Viagem acima de ${gameMoney(capValue)} não conta.` : ""].filter(Boolean).join(" ") }] : []),
     { icon: "scale", title: "Critério de empate", text: "Empates são registrados como empate." },
   ];
   return shell(<>
-    <PistaDefs />
+    <RotaDefs />
     {!online ? <OfflineBanner /> : null}
     {isEvent && event?.posterUrl ? <PosterHero src={event.posterUrl} title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} />
       : isEvent ? <Cover src={sceneFor(comp)} ratio="16-10" title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} below />
-      : <div className="arena-cover-cap arena-dhead" data-testid="room-cover-cap"><PistaCircuit />
+      : <div className="arena-cover-cap arena-dhead" data-testid="room-cover-cap"><RotaMap />
         <button type="button" className="arena-dback" aria-label="Voltar" onClick={back}><ChevronLeft size={17} strokeWidth={2.4} aria-hidden="true" /><span>Desafio</span><i aria-hidden="true">·</i><span className="arena-dback-sub">{coverSub}</span></button>
         <strong>{roomTitle}</strong></div>}
     <div className="arena-sec" style={{ gap: 8 }}>
-      <div className="arena-statusline"><State tone={comp.status === "completed" ? "good" : undefined}>{pillText}</State>{sideClock ? <PistaClock text={sideClock} /> : null}</div>
+      <div className="arena-statusline"><State tone={comp.status === "completed" ? "good" : undefined}>{pillText}</State>{sideClock ? <RotaClock text={sideClock} /> : null}</div>
       {comp.closedReason ? <Note tone="warn">{comp.status === "expired" ? "Os aceites não foram concluídos a tempo." : comp.closedReason === "presence_missing" ? "Nem todos confirmaram presença a tempo." : comp.status === "declined" ? "Um participante recusou." : "Esta competição foi cancelada."} {comp.money ? "O valor pago voltou para a carteira de cada participante." : "O passe do criador foi liberado."}</Note> : null}
     </div>
-    {!isEvent ? <PistaVersus {...stageSlots(comp, uid)} score={showProgress && scoring ? `${scoreOf(sides.left)} × ${scoreOf(sides.right)}` : undefined} caption={showProgress && scoring ? (mode === "revenue" ? "faturamento" : "viagens válidas") : MODALITY_LABEL[comp.modality]} /> : null}
+    {!isEvent ? <RotaVersus {...stageSlots(comp, uid)} score={showProgress && scoring ? `${scoreOf(sides.left)} × ${scoreOf(sides.right)}` : undefined} caption={showProgress && scoring ? (mode === "revenue" ? "faturamento" : "viagens válidas") : MODALITY_LABEL[comp.modality]} /> : null}
 
 
     {comp.proposal ? <div className="arena-card" data-tone="state" role="status"><b>Proposta de alteração</b>
@@ -197,7 +197,7 @@ export default function CompetitionDetailPage() {
         {view.canPropose && !view.canRespond && !comp.open ? <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => setSheet("propose")}>Propor alteração (horário, condições)</ArenaButton> : null}
         {view.canRespond ? <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => setSheet("propose")}>Propor remarcação</ArenaButton> : null}
         {isEvent && joined && preStart ? <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => competitionService.leave(comp.id), potMoney ? "Você saiu do evento. A inscrição voltou para a sua carteira." : "Você saiu do evento.")}>Sair do evento</ArenaButton> : null}
-        {(view.canCancel || (isEvent && organization && (preStart || comp.status === "draft"))) ? <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => isEvent ? competitionService.cancelEvent(comp.id) : competitionService.cancel(comp.id), money ? "Cancelado. Os valores pagos voltaram para as carteiras." : "Cancelado. O passe foi liberado.")}><PistaX />Cancelar {isEvent ? "evento" : "desafio"}</ArenaButton> : null}
+        {(view.canCancel || (isEvent && organization && (preStart || comp.status === "draft"))) ? <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => isEvent ? competitionService.cancelEvent(comp.id) : competitionService.cancel(comp.id), money ? "Cancelado. Os valores pagos voltaram para as carteiras." : "Cancelado. O passe foi liberado.")}><RotaX />Cancelar {isEvent ? "evento" : "desafio"}</ArenaButton> : null}
         {isEvent && organization && comp.status === "draft" ? <ArenaButton variant="solid" icon="none" disabled={busy} onClick={() => void act(() => competitionService.publishEvent(comp.id), "Evento publicado.")}>Publicar evento</ArenaButton> : null}
       </div>
     </SuaVez> : null}
@@ -217,22 +217,22 @@ export default function CompetitionDetailPage() {
     </Section> : null}
 
     {hideTerms ? null : <section className="arena-sec" data-testid="prova">
-      <PistaHead title="A prova" n={1} />
-      <div className="pn-prova pn-cut">
-        <div className="pn-facts">
+      <RotaHead title="A prova" n={1} />
+      <div className="rt-prova rt-cut">
+        <div className="rt-facts">
           <Fact icon="podium" label="Critério de vitória" value={SCORING_LABEL[mode].name} />
           {category ? <Fact icon={categoryIcon(category)} label="Categoria" value={VEHICLE_CATEGORY_LABEL[category]} /> : null}
-          {withGoal ? <Fact icon="finish" label={mode === "race" ? "Corrida até" : "Meta"} value={`${goal} ${goal === 1 ? "viagem válida" : "viagens válidas"}`} /> : null}
+          {withGoal ? <Fact icon="pin" label={mode === "race" ? "Corrida até" : "Meta"} value={`${goal} ${goal === 1 ? "viagem válida" : "viagens válidas"}`} /> : null}
           {minValue ? <Fact icon="coin" label="Valor mínimo por viagem" value={gameMoney(minValue)} /> : null}
           {capValue ? <Fact icon="coin" label="Valor máximo por viagem" value={gameMoney(capValue)} /> : null}
           {!isEvent && transportText ? <Fact icon="box" label="Transporte" value={transportText} /> : null}
         </div>
-        <div className="pn-road">
-          <div className="pn-times" data-testid="prova-time">
-            <div><span className="pn-lab">Início</span><b>{startAt.hour}</b><small>{startAt.day}</small></div>
-            <div data-end="1"><span className="pn-lab">Encerramento</span><b>{endAt.hour}</b><small>{endAt.day}</small></div>
+        <div className="rt-road">
+          <div className="rt-times" data-testid="prova-time">
+            <div><span className="rt-lab"><RotaIcon name="depot" />Saída</span><b>{startAt.hour}</b><small>{startAt.day}</small></div>
+            <div data-end="1"><span className="rt-lab">Chegada<RotaIcon name="pin" /></span><b>{endAt.hour}</b><small>{endAt.day}</small></div>
           </div>
-          <PistaTrack startMs={comp.terms.startsAtMs} endMs={comp.terms.endsAtMs} now={now} category={category} />
+          <RotaRoad startMs={comp.terms.startsAtMs} endMs={comp.terms.endsAtMs} now={now} category={category} />
         </div>
       </div>
       {isEvent ? <Rows>
@@ -247,16 +247,16 @@ export default function CompetitionDetailPage() {
           {event.description ? <Row label="Sobre" wide>{event.description}</Row> : null}</> : null}
       </Rows> : null}
       {isEvent && event?.mode === "fee" ? <Note>Evento com taxa pelo serviço de organização: não há premiação em dinheiro, e as taxas dos participantes não formam prêmio.</Note> : null}
-      <PistaWin text={WIN_TEXT[mode]} />
+      <RotaWin text={WIN_TEXT[mode]} />
     </section>}
-    {hideTerms ? <PistaWin text={WIN_TEXT[mode]} /> : null}
+    {hideTerms ? <RotaWin text={WIN_TEXT[mode]} /> : null}
 
     <section className="arena-sec" data-testid="validation-rules">
-      <PistaHead title="Regras de validação" n={hideTerms ? 1 : 2} />
-      <ul className="arena-vrules pn-rules">
-        {validationRules.map((rule, index) => <li key={rule.title}><PistaTile name={rule.icon} size="lg" /><div><span className="pn-rule-k"><em>{String(index + 1).padStart(2, "0")}</em><b>{rule.title}</b></span><p>{rule.text}</p></div></li>)}
+      <RotaHead title="Regras de validação" n={hideTerms ? 1 : 2} />
+      <ul className="arena-vrules rt-rules">
+        {validationRules.map((rule, index) => <li key={rule.title}><RotaTile name={rule.icon} size="lg" /><div><span className="rt-rule-k"><em>{String(index + 1).padStart(2, "0")}</em><b>{rule.title}</b></span><p>{rule.text}</p></div></li>)}
       </ul>
-      <button type="button" className="arena-regrow pn-reg pn-cut" onClick={() => setRules(true)}><PistaTile name="doc" /><span className="arena-regrow-t"><b>Regulamento completo</b><small>Consulte todas as condições da competição.</small></span><PistaChevrons /></button>
+      <button type="button" className="arena-regrow rt-reg rt-cut" onClick={() => setRules(true)}><RotaTile name="doc" /><span className="arena-regrow-t"><b>Regulamento completo</b><small>Consulte todas as condições da competição.</small></span><RotaChevrons /></button>
     </section>
 
     {!(scoring && showProgress) && (isEvent || members.length > 1 || !me) ? <Section title="Participantes" aside={<span>{comp.participantIds.length}</span>}>
@@ -290,7 +290,7 @@ export default function CompetitionDetailPage() {
     {sheet === "join" ? <ConfirmJoinSheet comp={comp} name={String(currentUser?.name || "Você")} photoURL={String((currentUser as { profilePhotoURL?: string } | null)?.profilePhotoURL || "")} uid={uid} busy={busy} onClose={() => setSheet("")} onConfirm={() => potMoney ? (setSheet(""), setPayFor("join")) : void act(async () => { await competitionService.join(comp.id); setSheet(""); }, "Inscrição feita.")} /> : null}
     {payFor === "accept" && stakeMoney ? <MoneyPayScreen uid={uid} config={moneyConfig} request={{ purpose: "stake", tierId: stakeMoney.tierId, amountCents: stakeMoney.stakeCents, label: comp.title, detail: "Fica retido até o resultado. Empate, cancelamento ou desafio que não acontece: volta para a sua carteira." }} onClose={() => setPayFor("")} onPaid={paymentId => { setPayFor(""); void act(() => (byGarage ? competitionService.respond(comp.id, "accept", paymentId, vehicleId) : competitionService.respond(comp.id, "accept", paymentId)), "Convite aceito. O valor ficou retido até o resultado."); }} /> : null}
     {payFor === "join" && potMoney ? <MoneyPayScreen uid={uid} config={moneyConfig} request={{ purpose: "event_entry", entryCents: potMoney.entryCents, amountCents: potMoney.entryCents, label: `Inscrição · ${comp.title}`, detail: "Fica retida até o resultado. Se o evento não chegar ao mínimo de inscritos, volta para a sua carteira." }} onClose={() => setPayFor("")} onPaid={paymentId => { setPayFor(""); void act(() => competitionService.join(comp.id, paymentId), "Inscrição feita. O valor ficou retido até o resultado."); }} /> : null}
-    {rules ? <Sheet className="pn-sheet" eyebrow={`${isEvent ? "Evento" : "Desafio"} · ${roomTitle}`} title="Regulamento completo" subtitle="Todas as condições da competição." onClose={() => setRules(false)}>
+    {rules ? <Sheet className="rt-sheet" eyebrow={`${isEvent ? "Evento" : "Desafio"} · ${roomTitle}`} title="Regulamento completo" subtitle="Todas as condições da competição." onClose={() => setRules(false)}>
       <RulesBody comp={comp} />
     </Sheet> : null}
     {sheet === "propose" ? <ProposeSheet comp={comp} onClose={() => setSheet("")} /> : null}
@@ -302,13 +302,13 @@ export default function CompetitionDetailPage() {
 function SuaVez({ plain, children }: { plain: boolean; children: React.ReactNode }) {
   return plain ? <div className="arena-sec" data-testid="actions">{children}</div> : <Section title="Sua vez">{children}</Section>;
 }
-/** Um dado de "A prova": rótulo, o ícone num ladrilho chanfrado e o valor em letra de pista (menor quando o texto é longo). */
-function Fact({ icon, label, value }: { icon: PistaIconName; label: string; value: string }) {
-  return <div className="pn-fact"><span className="pn-lab">{label}</span><div className="pn-fact-row"><PistaTile name={icon} /><b className="pn-val" data-long={value.length > 12 ? "1" : "0"}>{value}</b></div></div>;
+/** Um dado de "A prova": rótulo, o ícone num ladrilho chanfrado e o valor em letra da placa (menor quando o texto é longo). */
+function Fact({ icon, label, value }: { icon: RotaIconName; label: string; value: string }) {
+  return <div className="rt-fact"><span className="rt-lab">{label}</span><div className="rt-fact-row"><RotaTile name={icon} /><b className="rt-val" data-long={value.length > 12 ? "1" : "0"}>{value}</b></div></div>;
 }
 
 /** Ícone de cada condição do regulamento (pelo nome da linha de `conditionLines`). */
-const SPEC_ICON: [string, PistaIconName][] = [["Simulador", "wheel"], ["Como vence", "podium"], ["Meta", "finish"], ["Corrida até", "finish"], ["Valor", "coin"], ["Transporte", "box"], ["Reboque", "carreta"], ["Veículos", "truck"], ["Observações", "doc"]];
+const SPEC_ICON: [string, RotaIconName][] = [["Simulador", "wheel"], ["Como vence", "podium"], ["Meta", "pin"], ["Corrida até", "pin"], ["Valor", "coin"], ["Transporte", "box"], ["Reboque", "carreta"], ["Veículos", "truck"], ["Observações", "doc"]];
 /**
  * Corpo da folha "Regulamento completo": as condições em placas (início, encerramento e cada linha de `conditionLines`, com a explicação
  * entre parênteses em letra menor) e os artigos numerados (vitória e empate, registro das viagens, alterações).
@@ -316,10 +316,10 @@ const SPEC_ICON: [string, PistaIconName][] = [["Simulador", "wheel"], ["Como ven
 function RulesBody({ comp }: { comp: Competition }) {
   const label = useSimulatorLabel(), mode = comp.terms.mode, category = comp.terms.vehicleCategory;
   const at = (ms: number) => { const { day, hour } = dayHour(ms); return day ? `${day} · ${hour}` : hour; };
-  type Spec = { key: string; icon: PistaIconName; value: string; note?: string; plain?: boolean };
+  type Spec = { key: string; icon: RotaIconName; value: string; note?: string; plain?: boolean };
   const specs: Spec[] = [
-    { key: "Início", icon: "start", value: at(comp.terms.startsAtMs) },
-    { key: "Encerramento", icon: "finish", value: at(comp.terms.endsAtMs) },
+    { key: "Início", icon: "depot", value: at(comp.terms.startsAtMs) },
+    { key: "Encerramento", icon: "pin", value: at(comp.terms.endsAtMs) },
     ...conditionLines(comp.terms, label(comp.terms.simulatorId), cents => formatGameCents(cents, gameCurrencyOf(comp.terms.simulatorId))).map((line): Spec => {
       const [rawKey, ...rest] = line.split(": "), full = rest.join(": "), note = /^(.*?) \((.+)\)$/.exec(full);
       const key = rawKey === "Categoria do veículo" ? "Categoria" : rawKey, value = note ? note[1] : full;
@@ -333,11 +333,11 @@ function RulesBody({ comp }: { comp: Competition }) {
     { title: "Alterações", text: "Alterar horário, participantes ou condições exige novo aceite de todos." },
   ];
   return <div data-testid="rules-sheet">
-    <div className="pn-specs">{specs.map((spec, index) => <div className="pn-spec pn-cut" key={spec.key} data-wide={spec.plain || (index === specs.length - 1 && index % 2 === 0) ? "1" : "0"} style={{ animationDelay: `${0.12 + index * 0.05}s` }}>
-      <span className="pn-lab"><PistaIcon name={spec.icon} />{spec.key}</span>
-      <span className="pn-spec-v" data-na={spec.value === "Não informado" ? "1" : "0"} data-plain={spec.plain ? "1" : "0"}>{spec.value}</span>
+    <div className="rt-specs">{specs.map((spec, index) => <div className="rt-spec rt-cut" key={spec.key} data-wide={spec.plain || (index === specs.length - 1 && index % 2 === 0) ? "1" : "0"} style={{ animationDelay: `${0.12 + index * 0.05}s` }}>
+      <span className="rt-lab"><RotaIcon name={spec.icon} />{spec.key}</span>
+      <span className="rt-spec-v" data-na={spec.value === "Não informado" ? "1" : "0"} data-plain={spec.plain ? "1" : "0"}>{spec.value}</span>
       {spec.note ? <small>{spec.note}</small> : null}</div>)}</div>
-    <ol className="pn-arts">{arts.map((art, index) => <li key={art.title} style={{ animationDelay: `${0.45 + index * 0.08}s` }}><div className="pn-art-h"><span className="pn-chip">Art. {index + 1}</span><b>{art.title}</b></div><p>{art.text}</p></li>)}</ol>
+    <ol className="rt-arts">{arts.map((art, index) => <li key={art.title} style={{ animationDelay: `${0.45 + index * 0.08}s` }}><div className="rt-art-h"><span className="rt-chip">Art. {index + 1}</span><b>{art.title}</b></div><p>{art.text}</p></li>)}</ol>
   </div>;
 }
 

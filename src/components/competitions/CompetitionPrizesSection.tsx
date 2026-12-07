@@ -44,6 +44,6 @@ export function CompetitionPrizesSection({ title = "Prêmios de competições" }
     {belowMin ? <p className="arena-note" data-tone="warn" role="status">Saldo disponível abaixo do mínimo para solicitar.</p> : null}
     <p className="arena-note">Um pedido por semana (segunda a domingo, horário de Brasília), a partir de {formatMoneyCents(MIN_PAYOUT_CENTS)}, na sua chave Pix cadastrada; os gestores são avisados. Prêmios e devoluções entram aqui após a homologação.</p>
     <h3 className="arena-h3">Extrato</h3>
-    {entries.length ? <div className="arena-rows">{entries.map(entry => <div className="arena-row" key={entry.id}><span>{WALLET_KIND_LABEL[entry.kind || "prize"]} · {walletStateText(entry.state)}</span><span>{formatMoneyCents(entry.amountCents)}</span></div>)}</div> : <Note>Nenhum prêmio ainda.</Note>}
+    {entries.length ? <div className="arena-rows">{entries.map(entry => <div className="arena-row" key={entry.id}><span>{WALLET_KIND_LABEL[entry.kind || "prize"]} · {walletStateText(entry.state)}</span><span data-money="1">{formatMoneyCents(entry.amountCents)}</span></div>)}</div> : <Note>Nenhum prêmio ainda.</Note>}
   </Section>;
 }

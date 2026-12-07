@@ -1,19 +1,21 @@
-/* ARENA NVU — "Linha de largada": branco quente / grafite, fotografia como contexto e a ação em preto (claro) ou branco (escuro).
-   Segue o tema claro/escuro do app. Tipografia Urbanist (arquivo local, sem depender de rede). */
+/* ARENA NVU — tema "Rota" (1.0.671, variação A): grafite neutro (sem o tom azulado), o turquesa só como detalhe e os estados em prata;
+   fotografia como contexto e a ação em grafite (claro) ou prata (escuro). Segue o tema claro/escuro do app. Tipografia Urbanist (texto) e
+   Saira (títulos, em `Rota.css`), arquivos locais, sem depender de rede. A camada de desenho (cantos chanfrados, títulos) fica em `Rota.css`. */
 @font-face { font-family: "Urbanist"; src: url("../../assets/fonts/urbanist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
 
 .arena {
-  --ar-bg: #f5f4f0; --ar-panel: #fffefa; --ar-text: #171717; --ar-muted: rgba(23, 23, 23, .62); --ar-line: rgba(23, 23, 23, .12); --ar-soft: #ebe9e3;
-  --ar-state: #8a421a; --ar-state-bg: rgba(138, 66, 26, .1); --ar-accent: #0f7680; --ar-action: #171717; --ar-action-ink: #fffefa; --ar-good: #1f6b4a; --ar-bad: #a3262f; --ar-shadow: 0 1px 0 rgba(23, 23, 23, .04);
+  --ar-bg: #f4f4f4; --ar-panel: #ffffff; --ar-text: #171717; --ar-muted: rgba(23, 23, 23, .62); --ar-line: rgba(23, 23, 23, .12); --ar-soft: #eaeaea;
+  --ar-state: #3d4246; --ar-state-bg: rgba(23, 23, 23, .07); --ar-accent: #0f7680; --ar-action: #171717; --ar-action-ink: #ffffff; --ar-good: #1f6b4a; --ar-bad: #a3262f; --ar-shadow: 0 1px 0 rgba(23, 23, 23, .04);
   position: relative; display: flex; flex-direction: column; min-height: calc(100dvh - 56px); color: var(--ar-text); background: var(--ar-bg);
   font-family: "Urbanist", "NVU Management", Roboto, system-ui, sans-serif; font-weight: 500; font-size: 15px; line-height: 1.4; letter-spacing: 0;
   /* as classes herdadas (cmp-*, b2p-*) dentro da arena leem as mesmas cores */
   --central-accent: var(--ar-text); --central-text: var(--ar-text); --central-muted: var(--ar-muted); --central-line: var(--ar-line); --central-soft: var(--ar-soft); --central-warning: var(--ar-state);
 }
-/* Escuro = a paleta padrão da NVU (index.css `:root.dark`): a Arena lê os MESMOS tokens do app, sem cópia de cores. */
+/* Escuro = grafite neutro da Arena. Enquanto a Arena está na tela, `useArenaTheme` põe a mesma paleta nos tokens do app (cabeçalho, folhas),
+   então página, cabeçalho e folhas ficam na mesma cor. Os estados ("Procurando adversário", contadores) ficam em prata, sem âmbar. */
 .dark .arena {
-  --ar-bg: var(--nvu-page); --ar-panel: var(--nvu-surface); --ar-text: var(--nvu-text); --ar-muted: var(--nvu-muted); --ar-line: var(--nvu-line); --ar-soft: var(--nvu-strip);
-  --ar-state: var(--nvu-warning); --ar-state-bg: var(--nvu-warning-soft); --ar-accent: #62dcd0; --ar-action: #ecebe6; --ar-action-ink: #151515; --ar-good: #7fd6a8; --ar-bad: var(--nvu-danger); --ar-shadow: none;
+  --ar-bg: #111213; --ar-panel: #191b1d; --ar-text: #eef0f1; --ar-muted: #a3a8ac; --ar-line: #2c2f32; --ar-soft: #232528;
+  --ar-state: #d3d7da; --ar-state-bg: #26292c; --ar-accent: #5ed3c7; --ar-action: #eceeef; --ar-action-ink: #111213; --ar-good: #7fd6a8; --ar-bad: var(--nvu-danger); --ar-shadow: none;
 }
 .arena *, .arena *::before, .arena *::after { box-sizing: border-box; }
 .arena button { font: inherit; color: inherit; cursor: pointer; }
@@ -77,7 +79,7 @@
 .arena-cover-cap strong { font-size: 17px; line-height: 1.25; font-weight: 700; letter-spacing: -.005em; color: var(--ar-text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .arena-cover-cap small { font-size: 12.5px; line-height: 1.35; font-weight: 600; color: var(--ar-muted); }
 .arena-match .arena-cover-wrap { gap: 0; } .arena-match .arena-cover-cap { padding: 12px 14px 0; }
-.arena-cover-tag { position: absolute; top: 12px; left: 12px; z-index: 1; height: 26px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 8px; background: rgba(16, 26, 32, .72); color: #fff; font-size: 12px; font-weight: 700; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.arena-cover-tag { position: absolute; top: 12px; left: 12px; z-index: 1; height: 26px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 8px; background: rgba(17, 18, 19, .74); color: #fff; font-size: 12px; font-weight: 700; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .arena-cover[data-r="4-3"] { aspect-ratio: 4 / 3; } .arena-cover[data-r="16-10"] { aspect-ratio: 16 / 10; } .arena-cover[data-r="2-1"] { aspect-ratio: 2 / 1; } .arena-cover[data-r="3-1"] { aspect-ratio: 3 / 1; } .arena-cover[data-r="8-3"] { aspect-ratio: 8 / 3; }
 
 /* cartão da próxima largada */
@@ -223,7 +225,7 @@
 .arena-opp { display: grid; gap: 10px; padding-top: 4px; }
 .arena-gcard { display: grid; border-radius: 16px; border: 1px solid var(--ar-line); background: var(--ar-panel); overflow: hidden; min-width: 0; }
 .arena-gcard-photo { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--ar-soft); color: var(--ar-muted); font-size: 12.5px; } .arena-gcard-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.arena-gcard-star, .arena-gcard-sync { position: absolute; top: 10px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border-radius: 8px; background: rgba(16, 26, 32, .72); color: #fff; font-style: normal; font-size: 12px; font-weight: 700; } .arena-gcard-star { left: 10px; } .arena-gcard-sync { right: 10px; }
+.arena-gcard-star, .arena-gcard-sync { position: absolute; top: 10px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border-radius: 8px; background: rgba(17, 18, 19, .74); color: #fff; font-style: normal; font-size: 12px; font-weight: 700; } .arena-gcard-star { left: 10px; } .arena-gcard-sync { right: 10px; }
 .arena-gcard-body { display: grid; gap: 8px; padding: 12px 14px 14px; justify-items: start; } .arena-gcard-body strong { font-size: 16px; font-weight: 700; } .arena-gcard-body small { font-size: 12.5px; color: var(--ar-muted); }
 .arena-gcard-body .arena-btn { width: auto; }
 .arena-podium { list-style: none; margin: 0; padding: 0; display: grid; } .arena-podium > li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--ar-line); } .arena-podium b { font-size: 16px; font-weight: 800; } .arena-podium span { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .arena-podium em { font-style: normal; font-size: 12.5px; color: var(--ar-muted); font-weight: 600; }
@@ -281,12 +283,12 @@ div.arena-vc-photo { cursor: default; }
    Camadas: fundo de reserva → duas fotos (crossfade) → gradientes (o degradê para a cor da página fica por cima de tudo, sem faixa) → conteúdo parado. */
 .arena-cine {
   --cine-h: clamp(420px, calc(60svh + var(--nvu-safe-top, 0px)), 720px);
-  --cine-bg: 245, 244, 240; --cine-ink: var(--ar-text); --cine-ink-soft: rgba(23, 23, 23, .7); --cine-accent: #4a4a46;
-  --cine-petrol: 8, 23, 31;
+  --cine-bg: 244, 244, 244; --cine-ink: var(--ar-text); --cine-ink-soft: rgba(23, 23, 23, .7); --cine-accent: #4a4d50;
+  --cine-petrol: 10, 11, 12;
   position: relative; isolation: isolate; width: 100%; height: var(--cine-h); min-height: 380px; overflow: hidden; color: var(--cine-ink);
-  background: radial-gradient(120% 80% at 72% 18%, #16343f 0%, #0d2530 42%, #08171f 100%); /* reserva elegante, se nenhuma foto carregar */
+  background: radial-gradient(120% 80% at 72% 18%, #2a2d30 0%, #1a1c1e 42%, #101112 100%); /* reserva elegante, se nenhuma foto carregar */
 }
-.dark .arena-cine { --cine-bg: 16, 26, 32; --cine-ink: #fff; --cine-ink-soft: rgba(255, 255, 255, .8); --cine-accent: #d9d8d3; }
+.dark .arena-cine { --cine-bg: 17, 18, 19; --cine-ink: #fff; --cine-ink-soft: rgba(255, 255, 255, .8); --cine-accent: #d3d7da; }
 .arena-cine-media { position: absolute; inset: 0; z-index: 0; overflow: hidden; contain: strict; } /* isola a área: a troca das fotos não repinta o resto da página */
 .arena-cine-layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 50%; opacity: 0; transform: scale(1); transform-origin: 50% 50%; will-change: transform, opacity; backface-visibility: hidden; user-select: none; pointer-events: none; }
 .arena-cine[data-fallback="1"] .arena-cine-layer { display: none; }
@@ -313,12 +315,12 @@ div.arena-vc-photo { cursor: default; }
 
 /* Botão principal discreto: translúcido, borda fina, largura do conteúdo, seta à direita */
 .arena-btn[data-v="glass"] { width: auto; height: 44px; min-height: 44px; padding: 0 14px 0 18px; gap: 18px; border-radius: 12px; justify-content: space-between; font-size: 14.5px; font-weight: 600; letter-spacing: .005em; text-shadow: none;
-  color: #fff; background: rgba(var(--cine-petrol, 8, 23, 31), .46); border-color: rgba(255, 255, 255, .34); transition: background-color .2s ease, border-color .2s ease; }
+  color: #fff; background: rgba(var(--cine-petrol, 10, 11, 12), .46); border-color: rgba(255, 255, 255, .34); transition: background-color .2s ease, border-color .2s ease; }
 /* sem backdrop-filter: o desfoque sobre a foto em movimento era recalculado a cada quadro (custo alto no Android) */
-.arena-btn[data-v="glass"]:hover { background: rgba(var(--cine-petrol, 8, 23, 31), .6); border-color: rgba(255, 255, 255, .52); }
+.arena-btn[data-v="glass"]:hover { background: rgba(var(--cine-petrol, 10, 11, 12), .6); border-color: rgba(255, 255, 255, .52); }
 .arena-btn[data-v="glass"] svg { width: 17px; height: 17px; }
-:root:not(.dark) .arena-btn[data-v="glass"] { color: var(--ar-text); background: rgba(255, 254, 250, .62); border-color: rgba(23, 23, 23, .2); }
-:root:not(.dark) .arena-btn[data-v="glass"]:hover { background: rgba(255, 254, 250, .86); border-color: rgba(23, 23, 23, .34); }
+:root:not(.dark) .arena-btn[data-v="glass"] { color: var(--ar-text); background: rgba(255, 255, 255, .62); border-color: rgba(23, 23, 23, .2); }
+:root:not(.dark) .arena-btn[data-v="glass"]:hover { background: rgba(255, 255, 255, .86); border-color: rgba(23, 23, 23, .34); }
 
 /* Seções do início: grade compacta de duas colunas, ícones de traço fino sem caixa */
 .arena-home .arena-main { gap: 16px; padding-top: 2px; }
@@ -351,9 +353,9 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 
 
 /* ═════════════ Passe obtido: bilhete 3D (PassObtainedScreen) ═════════════
-   Tela cheia sobre a Arena. Fundo e texto seguem o tema; o bilhete é sempre grafite/petróleo com folha turquesa (como as capas). */
+   Tela cheia sobre a Arena. Fundo e texto seguem o tema; o bilhete é sempre grafite (tema Rota, 1.0.671). */
 .arena.arena-pass { position: fixed; inset: 0; z-index: 2300; min-height: 0; display: grid; place-items: center; overflow-y: auto; overscroll-behavior: contain; padding: max(18px, env(safe-area-inset-top)) 20px max(18px, env(safe-area-inset-bottom)); outline: 0;
-  background: radial-gradient(120% 70% at 50% 28%, #fffefa 0%, #f5f4f0 55%, #ebe9e3 100%); animation: pass-bg-in .45s ease-out both; }
+  background: radial-gradient(120% 70% at 50% 28%, #ffffff 0%, #f4f4f4 55%, #e9e9e9 100%); animation: pass-bg-in .45s ease-out both; }
 .dark .arena.arena-pass { background: radial-gradient(120% 70% at 50% 28%, #232321 0%, #151514 52%, #0d0d0c 100%); }
 .pass-glow { position: absolute; left: 50%; top: 30%; width: 120vw; max-width: 760px; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none; opacity: .9;
   background: radial-gradient(closest-side, rgba(255, 255, 255, .12), rgba(255, 255, 255, .03) 55%, transparent 100%); }
@@ -367,13 +369,13 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 .pass-ticket { --pw: min(66vw, 252px); position: relative; width: var(--pw); aspect-ratio: 5 / 7.2; transform-style: preserve-3d; }
 /* espessura: três lajes atrás da face, cada uma um pouco mais fundo e escuro */
 .pass-slab, .pass-face { position: absolute; inset: 0; border-radius: 18px; }
-.pass-slab { background: #06121a; -webkit-mask-image: radial-gradient(circle at 0 71%, #0000 12px, #000 12.5px), radial-gradient(circle at 100% 71%, #0000 12px, #000 12.5px); -webkit-mask-composite: source-in;
+.pass-slab { background: #0c0d0e; -webkit-mask-image: radial-gradient(circle at 0 71%, #0000 12px, #000 12.5px), radial-gradient(circle at 100% 71%, #0000 12px, #000 12.5px); -webkit-mask-composite: source-in;
   mask-image: radial-gradient(circle at 0 71%, #0000 12px, #000 12.5px), radial-gradient(circle at 100% 71%, #0000 12px, #000 12.5px); mask-composite: intersect; } /* os entalhes atravessam todas as camadas */
-.pass-slab[data-d="1"] { transform: translateZ(-2px); background: #0a1a23; } .pass-slab[data-d="2"] { transform: translateZ(-4px); background: #081821; } .pass-slab[data-d="3"] { transform: translateZ(-6px); background: #050f16; }
-.pass-face { overflow: hidden; display: grid; grid-template-rows: auto auto auto auto; align-content: start; padding: 18px 20px 0; color: #eef7f8; transform: translateZ(0);
+.pass-slab[data-d="1"] { transform: translateZ(-2px); background: #141516; } .pass-slab[data-d="2"] { transform: translateZ(-4px); background: #111213; } .pass-slab[data-d="3"] { transform: translateZ(-6px); background: #0a0b0c; }
+.pass-face { overflow: hidden; display: grid; grid-template-rows: auto auto auto auto; align-content: start; padding: 18px 20px 0; color: #f1f2f3; transform: translateZ(0);
   background:
     repeating-linear-gradient(135deg, rgba(255, 255, 255, .022) 0 1px, transparent 1px 7px),
-    linear-gradient(158deg, #1d3340 0%, #112530 46%, #0a1820 100%);
+    linear-gradient(158deg, #2e3134 0%, #1c1e20 46%, #121314 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 0 0 1px rgba(233, 232, 228, .20), inset 0 -26px 40px rgba(0, 0, 0, .28);
   /* entalhes laterais na altura da perfuração */
   -webkit-mask-image: radial-gradient(circle at 0 71%, #0000 12px, #000 12.5px), radial-gradient(circle at 100% 71%, #0000 12px, #000 12.5px); -webkit-mask-composite: source-in;
@@ -386,13 +388,13 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 .pass-face > :not(.pass-gloss):not(.pass-shine):not(.pass-perf):not(.pass-stub) { position: relative; z-index: 1; }
 .pass-top { display: flex; align-items: center; gap: 8px; color: #e9e8e4; } .pass-top b { font-size: 10.5px; font-weight: 700; letter-spacing: .26em; }
 .pass-main { display: grid; gap: 2px; margin-top: 28px; }
-.pass-main strong { font-size: clamp(42px, 15.5vw, 58px); line-height: .95; font-weight: 700; letter-spacing: -.02em; background: linear-gradient(180deg, #ffffff 10%, #bfeee9 62%, #e9e8e4 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.pass-main small { font-size: 11px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: rgba(238, 247, 248, .66); }
+.pass-main strong { font-size: clamp(42px, 15.5vw, 58px); line-height: .95; font-weight: 700; letter-spacing: -.02em; background: linear-gradient(180deg, #ffffff 10%, #dadddf 62%, #b9bec2 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pass-main small { font-size: 11px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: rgba(241, 242, 243, .66); }
 .pass-hair { height: 1px; margin: 20px 0 14px; background: linear-gradient(90deg, rgba(233, 232, 228, .55), rgba(233, 232, 228, .05)); }
-.pass-note { display: grid; gap: 2px; } .pass-note span { font-size: 11px; color: rgba(238, 247, 248, .6); } .pass-note b { font-size: 15px; font-weight: 700; letter-spacing: -.005em; }
-.pass-perf { position: absolute; left: 0; right: 0; bottom: 29%; height: 0; border-top: 1.5px dashed rgba(238, 247, 248, .30); z-index: 1; }
+.pass-note { display: grid; gap: 2px; } .pass-note span { font-size: 11px; color: rgba(241, 242, 243, .6); } .pass-note b { font-size: 15px; font-weight: 700; letter-spacing: -.005em; }
+.pass-perf { position: absolute; left: 0; right: 0; bottom: 29%; height: 0; border-top: 1.5px dashed rgba(241, 242, 243, .30); z-index: 1; }
 .pass-stub { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; height: 29%; padding: 0 22px; background: linear-gradient(180deg, rgba(0, 0, 0, .0), rgba(0, 0, 0, .26)); }
-.pass-stub span { font-size: 15px; font-weight: 700; } .pass-stub i { font-style: normal; font-size: 9.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: rgba(238, 247, 248, .55); } .pass-stub i[data-test="1"] { color: #f0b85c; }
+.pass-stub span { font-size: 15px; font-weight: 700; } .pass-stub i { font-style: normal; font-size: 9.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: rgba(241, 242, 243, .55); } .pass-stub i[data-test="1"] { color: #d3d7da; }
 .pass-shadow { position: absolute; left: 50%; bottom: 6px; width: min(54vw, 210px); height: 22px; translate: -50% 0; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(0, 0, 0, .5), transparent); opacity: .55; animation: pass-shadow-in 1.05s ease-out .08s both; }
 :root:not(.dark) .pass-shadow { opacity: .32; }
 
@@ -404,7 +406,7 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 .pass-actions { display: grid; justify-items: center; gap: 4px; animation: pass-copy-in .7s cubic-bezier(.2, .8, .2, 1) .75s both; }
 .pass-btn { min-height: 44px; min-width: 188px; padding: 0 22px; border-radius: 12px; border: 1px solid transparent; font-size: 14.5px; font-weight: 600; letter-spacing: .005em; }
 .pass-btn[data-v="primary"] { background: var(--ar-action); color: var(--ar-action-ink); }
-.dark .pass-btn[data-v="primary"] { background: rgba(233, 232, 228, .14); border-color: rgba(233, 232, 228, .46); color: #e8fbf9; }
+.dark .pass-btn[data-v="primary"] { background: rgba(233, 232, 228, .14); border-color: rgba(233, 232, 228, .46); color: #f4f5f6; }
 .dark .pass-btn[data-v="primary"]:hover { background: rgba(233, 232, 228, .22); }
 .pass-btn[data-v="quiet"] { background: transparent; color: var(--ar-muted); min-height: 40px; font-weight: 600; }
 .pass-btn:focus-visible { outline: 2px solid var(--ar-text); outline-offset: 2px; }
@@ -438,8 +440,8 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 
 /* ───────── Obter passe (escolha → Pix → conferência). Mesma identidade do bilhete; só transform/opacity animados ───────── */
 .arena.arena-buy { position: fixed; inset: 0; z-index: 2250; min-height: 0; display: grid; grid-template-rows: auto 1fr auto; outline: 0; overflow: hidden;
-  background: radial-gradient(120% 60% at 50% 0%, #fffefa 0%, #f5f4f0 60%, #ecebe5 100%); animation: pass-bg-in .3s ease-out both; }
-.dark .arena.arena-buy { background: radial-gradient(120% 60% at 50% 0%, #12313c 0%, #0b1d26 55%, #08141b 100%); }
+  background: radial-gradient(120% 60% at 50% 0%, #ffffff 0%, #f4f4f4 60%, #ebebeb 100%); animation: pass-bg-in .3s ease-out both; }
+.dark .arena.arena-buy { background: radial-gradient(120% 60% at 50% 0%, #26292c 0%, #17191a 55%, #101112 100%); }
 .buy-bar { display: flex; align-items: center; gap: 12px; padding: max(12px, env(safe-area-inset-top)) 16px 8px; }
 .buy-bar h1 { flex: 1; min-width: 0; font-size: 18px; font-weight: 700; letter-spacing: -.01em; color: var(--ar-text); }
 .buy-back { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--ar-line); background: transparent; color: var(--ar-text); flex: none; }
@@ -529,16 +531,16 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 
 /* Perfil competitivo: a capa vai de ponta a ponta e POR TRÁS do cabeçalho do app, como no início da Arena. No celular o cabeçalho fica transparente
    com ícones brancos (marca data-nvu-arena-hero); --pb-top é a base do cabeçalho (medida no app) e empurra o botão de voltar para baixo dele. */
-.arena-pbanner { --pb-top: 0px; position: relative; isolation: isolate; width: 100%; height: calc(var(--pb-top) + clamp(172px, 26vw, 270px)); margin-bottom: 48px; color: #fff; background: #0d2530; }
-.arena-pbanner-media { position: absolute; inset: 0; z-index: -2; overflow: hidden; background: radial-gradient(120% 80% at 72% 18%, #16343f 0%, #0d2530 46%, #08171f 100%); }
+.arena-pbanner { --pb-top: 0px; position: relative; isolation: isolate; width: 100%; height: calc(var(--pb-top) + clamp(172px, 26vw, 270px)); margin-bottom: 48px; color: #fff; background: #1a1c1e; }
+.arena-pbanner-media { position: absolute; inset: 0; z-index: -2; overflow: hidden; background: radial-gradient(120% 80% at 72% 18%, #2a2d30 0%, #1a1c1e 46%, #101112 100%); }
 .arena-pbanner-media > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 50%; user-select: none; -webkit-user-drag: none; }
 .arena-pbanner[data-cover="scene"] .arena-pbanner-media > img { object-position: 62% 50%; }
 .arena-pbanner-shade { position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(8, 23, 31, .56) 0, rgba(8, 23, 31, .22) calc(var(--pb-top) + 6px), rgba(8, 23, 31, 0) calc(var(--pb-top) + 72px)),
+    linear-gradient(180deg, rgba(10, 11, 12, .56) 0, rgba(10, 11, 12, .22) calc(var(--pb-top) + 6px), rgba(10, 11, 12, 0) calc(var(--pb-top) + 72px)),
     linear-gradient(180deg, transparent 58%, var(--ar-bg) 100%); }
 .arena-pbanner-top { position: absolute; left: 12px; right: 12px; top: calc(var(--pb-top) + 8px); display: flex; align-items: center; gap: 10px; min-width: 0; }
-.arena-pbanner-back { display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .26); background: rgba(8, 23, 31, .42); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); -webkit-tap-highlight-color: transparent; }
+.arena-pbanner-back { display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .26); background: rgba(10, 11, 12, .42); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); -webkit-tap-highlight-color: transparent; }
 .arena-pbanner-back:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .arena-pbanner-top > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; color: #fff; text-shadow: 0 1px 10px rgba(0, 0, 0, .55); }
 .arena-pbanner .arena-ava { position: absolute; left: 16px; bottom: -42px; width: 84px; height: 84px; border-radius: 22px; border: 4px solid var(--ar-bg); box-shadow: 0 8px 22px rgba(0, 0, 0, .2); }
@@ -552,7 +554,7 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 .arena-dt-trigger-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
 .arena-dt-trigger[data-empty="1"] .arena-dt-trigger-t { color: var(--ar-muted); font-weight: 500; }
 .arena-dt-trigger:focus-visible { outline: 2px solid var(--ar-text); outline-offset: 2px; }
-.arena.arena-dt-overlay { position: fixed; inset: 0; z-index: 13000; min-height: 0; display: flex; flex-direction: row; align-items: flex-end; justify-content: center; background: rgba(8, 23, 31, .56); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); overscroll-behavior: contain; animation: arena-dt-fade .2s ease both; }
+.arena.arena-dt-overlay { position: fixed; inset: 0; z-index: 13000; min-height: 0; display: flex; flex-direction: row; align-items: flex-end; justify-content: center; background: rgba(10, 11, 12, .56); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); overscroll-behavior: contain; animation: arena-dt-fade .2s ease both; }
 .arena-dt { width: 100%; max-width: 440px; max-height: calc(100dvh - 12px); overflow-y: auto; overscroll-behavior: contain; display: grid; grid-auto-rows: max-content; align-content: start; gap: 12px; padding: 8px 16px 0; border-radius: 26px 26px 0 0; background: var(--ar-bg); color: var(--ar-text); box-shadow: 0 -18px 50px rgba(0, 0, 0, .28); outline: 0; animation: arena-dt-up .3s cubic-bezier(.2, .8, .2, 1) both; }
 .arena-dt-grip { justify-self: center; width: 38px; height: 4px; border-radius: 4px; background: var(--ar-line); }
 .arena-dt-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -723,12 +725,12 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
    da capa do início). Sobre a foto: o papel e o nome do veículo, sempre em branco sobre um degradê escuro (nos dois temas). */
 .arena-vcov-media, .arena-vcov-single { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
 .arena-vcov-single { width: 100%; height: 100%; object-fit: cover; display: block; }
-.arena-vcov[data-mode="loading"] { background: var(--ar-soft, #1b2a31); }
+.arena-vcov[data-mode="loading"] { background: var(--ar-soft, #232528); }
 .arena-vcov-shade { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, .6) 100%); }
 .arena-vcov-label { position: absolute; left: 12px; bottom: 10px; max-width: calc(100% - 96px); display: grid; gap: 1px; color: #fff; pointer-events: none;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .7), 0 0 12px rgba(0, 0, 0, .45); animation: arena-vcov-in .6s ease-out both; }
 .arena-vcov-label small { font-size: 10px; line-height: 1.3; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .84); }
-.arena-vcov-label[data-side="challenger"] small { color: #7fe3df; }
+.arena-vcov-label[data-side="challenger"] small { color: #5ed3c7; }
 .arena-vcov-label b { font-size: 14px; line-height: 1.25; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .arena-vcov-dots { position: absolute; right: 12px; bottom: 14px; display: flex; gap: 4px; pointer-events: none; }
 .arena-vcov-dots i { width: 12px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .4); transition: width .5s ease, background-color .5s ease; }
@@ -736,11 +738,11 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 /* Topo da sala do desafio (1.0.667): foto do veículo de ponta a ponta, por trás do cabeçalho transparente (como o início da Arena e o
    perfil competitivo). A altura segue a proporção da foto (--vh-r, medida no app) para ela aparecer INTEIRA, como na Garagem; --pb-top é a
    base do cabeçalho (a foto nunca fica mais baixa que ele). O botão de voltar NÃO fica sobre a foto: é a barra "← Desafio" logo abaixo (1.0.668). */
-.arena-vhero { --pb-top: 0px; --vh-r: 1.7778; position: relative; isolation: isolate; width: 100%; aspect-ratio: var(--vh-r); min-height: calc(var(--pb-top) + 150px); max-height: 74vh; overflow: hidden; color: #fff; background: #0d2530; }
+.arena-vhero { --pb-top: 0px; --vh-r: 1.7778; position: relative; isolation: isolate; width: 100%; aspect-ratio: var(--vh-r); min-height: calc(var(--pb-top) + 150px); max-height: 74vh; overflow: hidden; color: #fff; background: #1a1c1e; }
 .arena-vhero .arena-vcov-single { object-position: 50% 50%; }
 .arena-vhero-shade { position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(8, 23, 31, .5) 0, rgba(8, 23, 31, .18) calc(var(--pb-top) + 6px), rgba(8, 23, 31, 0) calc(var(--pb-top) + 64px)),
+    linear-gradient(180deg, rgba(10, 11, 12, .5) 0, rgba(10, 11, 12, .18) calc(var(--pb-top) + 6px), rgba(10, 11, 12, 0) calc(var(--pb-top) + 64px)),
     linear-gradient(180deg, transparent 62%, rgba(0, 0, 0, .55) 100%); }
 .arena-vhero .arena-vcov-label { left: 16px; bottom: 14px; }
 .arena-vhero .arena-vcov-dots { right: 16px; bottom: 18px; }

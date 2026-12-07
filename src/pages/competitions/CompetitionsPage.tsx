@@ -225,7 +225,7 @@ export default function CompetitionsPage() {
     { id: "eventos", label: "Eventos", hint: "Calendário oficial", icon: <CalendarDays size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("calendario") },
     { id: "desafios", label: "Desafios", hint: "Chame um rival", icon: <Swords size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("desafios"), badge: needsMe.length },
     { id: "garagem", label: "Garagem", hint: "Favoritos e fotos", icon: <Warehouse size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("garagem") },
-    { id: "destaques", label: "Destaques", hint: "Na pista e pódios", icon: <Award size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("destaques") },
+    { id: "destaques", label: "Destaques", hint: "Em rota e pódios", icon: <Award size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("destaques") },
     { id: "passe", label: "Passe", hint: `${passes.available} ${passes.available === 1 ? "disponível" : "disponíveis"}`, icon: <Ticket size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("passe") },
     { id: "pagamento", label: "Pagamento", hint: "Prêmios e saque", icon: <Wallet size={19} strokeWidth={1.6} aria-hidden="true" />, onClick: () => setView("pagamento") },
   ];

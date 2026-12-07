@@ -11,19 +11,21 @@ import terminal from "../../assets/arena/terminal.jpg";
 import hero from "../../assets/arena/hero.jpg";
 import "./Competitions.css";
 import "./Arena.css";
+import "./Rota.css";
 
 /** Nome oficial da área. A rota continua `/competicoes` (links e notificações antigos seguem valendo). */
 export const ARENA_NAME = "Arena NVU";
 
 /* ───────────── tema: a página inteira segue o claro/escuro do app ───────────── */
 const THEME_KEYS = ["--nvu-page", "--nvu-surface", "--nvu-strip", "--nvu-line", "--nvu-text", "--nvu-muted"] as const;
-/** Paleta clara da Arena (branco quente). No ESCURO nada é trocado: vale a paleta padrão da NVU (`:root.dark` em index.css). */
-const LIGHT = ["#f5f4f0", "#fffefa", "#ebe9e3", "rgba(23,23,23,.12)", "#171717", "rgba(23,23,23,.62)"] as const;
-/** Enquanto a Arena está na tela, no claro o fundo e o texto do app usam a paleta dela (e voltam ao normal ao sair); no escuro a página fica na cor padrão da NVU. */
+/** Paletas da Arena (tema Rota, 1.0.671): claro neutro e escuro grafite, sem o tom azulado. Valem para a página e para o cabeçalho e as folhas do app. */
+const LIGHT = ["#f4f4f4", "#ffffff", "#eaeaea", "rgba(23,23,23,.12)", "#171717", "rgba(23,23,23,.62)"] as const;
+const DARK = ["#111213", "#191b1d", "#232528", "#2c2f32", "#eef0f1", "#a3a8ac"] as const;
+/** Enquanto a Arena está na tela, o fundo, o cabeçalho e o texto do app usam a paleta dela (claro ou escuro, seguindo o app) e voltam ao normal ao sair. */
 export function useArenaTheme(): void {
   useEffect(() => {
     const root = document.documentElement, before = THEME_KEYS.map(key => root.style.getPropertyValue(key));
-    const apply = () => { const dark = root.classList.contains("dark"); THEME_KEYS.forEach((key, index) => dark ? root.style.removeProperty(key) : root.style.setProperty(key, LIGHT[index])); };
+    const apply = () => { const palette = root.classList.contains("dark") ? DARK : LIGHT; THEME_KEYS.forEach((key, index) => root.style.setProperty(key, palette[index])); };
     apply();
     const observer = typeof MutationObserver === "undefined" ? null : new MutationObserver(apply);
     observer?.observe(root, { attributes: true, attributeFilter: ["class"] });

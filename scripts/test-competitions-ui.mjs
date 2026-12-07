@@ -129,8 +129,8 @@ try {
     assert.match(await p.locator("[data-section=desafios]").innerText(), /1/, "o Desafios avisa o convite pendente");
     const t = await text(p); has(t, ["Ana × Caio", "Em andamento", "termina em", "Acompanhar", "Suas competições", "Concluídas", "Aguardando sua resposta", "Sua resposta", "Responder", "2 disponíveis", "Criar desafio"], "início"); assert.equal(await p.locator(".arena-passbar").count(), 0, "o passe tem a própria seção: sem barra repetida no Início");
     assert.match(await p.locator(".arena-tile").first().innerText(), /^1\s+Em andamento/); assert.match(await p.locator(".arena-tile").nth(1).innerText(), /^8\s+Concluídas/, "concluídas vêm do perfil homologado");
-    assert.equal(await p.evaluate(() => document.documentElement.style.getPropertyValue("--nvu-page")), "", "no escuro nada é sobrescrito: vale a paleta padrão da NVU");
-    assert.deepEqual(await p.locator(".arena").evaluate(el => { const s = getComputedStyle(el); return [s.backgroundColor, s.color]; }), ["rgb(16, 26, 32)", "rgb(243, 247, 249)"], "fundo #101a20 e texto #f3f7f9 (padrão da NVU)");
+    assert.equal(await p.evaluate(() => document.documentElement.style.getPropertyValue("--nvu-page")), "#111213", "no escuro a Arena usa o grafite neutro (tema Rota) também no cabeçalho do app");
+    assert.deepEqual(await p.locator(".arena").evaluate(el => { const s = getComputedStyle(el); return [s.backgroundColor, s.color]; }), ["rgb(17, 18, 19)", "rgb(238, 240, 241)"], "fundo grafite #111213 e texto #eef0f1 (sem o tom azulado)");
     await shot(p, "01-arena-inicio"); await noSideScroll(p, "início"); await p.setViewportSize({ width: 360, height: 800 }); await noSideScroll(p, "início 360"); await p.setViewportSize({ width: 390, height: 844 });
     await p.getByRole("button", { name: "Responder" }).click(); await p.waitForTimeout(150); assert.match(await p.evaluate(() => window.__path), /^\/driver\/competicoes\/ch1$/); await done(p);
     const empty = baseCtx(); const q = await page(empty, "/driver/competicoes"); const et = await text(q); has(et, ["Nenhuma largada marcada", "Ver calendário"], "sem largada"); await q.getByRole("button", { name: "Ver calendário" }).click(); await q.waitForTimeout(150); assert.equal(await q.getByRole("heading", { name: "Eventos", level: 1 }).count(), 1); await done(q);
@@ -140,7 +140,7 @@ try {
     let t = await text(p); has(t, ["Eventos", "Próximas", "Em andamento", "Concluídas", "Circuito da Serra", "Duelo de Frotas", "3 vagas", "prêmio R$ 1.000,00", "Patrocínio", "O contato oficial de patrocínio ainda não foi configurado"], "calendário");
     assert.equal(await p.getByRole("button", { name: "Quero patrocinar" }).isDisabled(), true, "sem contato configurado o botão não leva a lugar nenhum"); assert.equal(await p.getByText("Sala de comando").count(), 0, "quem não é organização não vê a sala de comando");
     assert.ok((await p.locator(".arena-group").count()) >= 1, "eventos agrupados por mês");
-    await p.getByRole("radio", { name: "Concluídas" }).click(); t = await text(p); assert.match(t, /Estrada Noturna/); assert.doesNotMatch(t, /Duelo de Frotas/);
+    await p.getByRole("radio", { name: "Concluídas" }).click(); t = await text(p); assert.match(t, /Estrada Noturna/i); assert.doesNotMatch(t, /Duelo de Frotas/);
     await p.getByRole("radio", { name: "Próximas" }).click(); await p.waitForTimeout(300); await shot(p, "02-arena-calendario"); await p.getByRole("button", { name: /Duelo de Frotas/ }).click(); await p.waitForTimeout(150); assert.match(await p.evaluate(() => window.__path), /^\/driver\/competicoes\/ev2$/);
     await noSideScroll(p, "calendário"); await done(p);
     c.settings = { passPriceCents: 1500, sponsorContact: { label: "Contato oficial NVU", kind: "email", value: "patrocinio@exemplo.org" } };
@@ -218,7 +218,7 @@ try {
     await p.getByRole("button", { name: "Ver garagem" }).click(); await p.waitForTimeout(250); t = await text(p); has(t, ["Favoritos", "3 veículos", "Volvo FH 540", "Scania R450", "Veículo indisponível", "Foto não informada"], "garagem do rival");
     assert.doesNotMatch(t, /ABC-1D23|P-12|Placa|Sem placa/i, "garagem do rival: sem placa e pintura abaixo do nome"); assert.equal(await p.getByTestId("vehicle-card").count(), 3, "cartões no formato do trabalho atual"); assert.equal(await p.getByRole("button", { name: /Substituir foto|Adicionar foto/ }).count(), 0, "de outra pessoa não se troca a foto");
     await shot(p, "05-arena-garagem-rival"); await noSideScroll(p, "garagem rival"); await p.getByRole("button", { name: "Lista" }).click(); await p.getByRole("button", { name: /Volvo FH 540/ }).click(); await p.waitForTimeout(250); t = await text(p); has(t, ["Volvo FH 540", "Garagem de Bia", "Truck", "P-12", "GTO"], "ficha"); await noSideScroll(p, "ficha");
-    await p.getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(200); await p.getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(200); assert.ok((await text(p)).includes("Desafiar motorista"), "volta ao perfil");
+    await p.getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(200); await p.getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(200); assert.ok((await text(p)).toLowerCase().includes("desafiar motorista"), "volta ao perfil");
     await shot(p, "07-arena-perfil-rival"); await noSideScroll(p, "perfil rival"); await p.getByRole("button", { name: "Desafiar motorista" }).click(); await p.waitForTimeout(150); assert.match(await p.evaluate(() => window.__path), /competicoes\/novo\|\{"opponent":\{"kind":"driver","id":"u2"/); await done(p);
   });
   await test("organização: Configurar (preço e contato) na Arena; eventos NÃO são criados aqui, só pelo Painel Sênior", async () => {
@@ -360,7 +360,7 @@ try {
     // tema claro: fundo claro, texto escuro; o bilhete continua grafite
     p = await page(c, "/driver/competicoes?v=desafios"); await p.evaluate(() => document.documentElement.classList.remove("dark")); await p.waitForTimeout(150); await obtain(p); await p.waitForTimeout(1700);
     const light = await p.evaluate(() => { const o = document.querySelector(".arena-pass"); return { bg: getComputedStyle(o).backgroundImage, title: getComputedStyle(o.querySelector("h1")).color, face: getComputedStyle(o.querySelector(".pass-face")).backgroundImage.slice(0, 60), btn: getComputedStyle(o.querySelector(".pass-btn[data-v=primary]")).backgroundColor }; });
-    assert.match(light.bg, /255, 254, 250/, "fundo claro (branco quente)"); assert.equal(light.title, "rgb(23, 23, 23)"); assert.match(light.face, /repeating-linear-gradient|linear-gradient/, "bilhete grafite nos dois temas"); assert.equal(light.btn, "rgb(23, 23, 23)", "botão preto no claro");
+    assert.match(light.bg, /255, 255, 255/, "fundo claro (neutro)"); assert.equal(light.title, "rgb(23, 23, 23)"); assert.match(light.face, /repeating-linear-gradient|linear-gradient/, "bilhete grafite nos dois temas"); assert.equal(light.btn, "rgb(23, 23, 23)", "botão preto no claro");
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await shot(p, "09c-arena-passe-obtido-claro");
     await p.setViewportSize({ width: 360, height: 640 }); await p.waitForTimeout(200); const small = await p.getByRole("button", { name: "Ver meus passes" }).boundingBox(); assert.ok(small.y + small.height <= 640, "em tela baixa (360×640) os botões continuam visíveis sem rolar"); await done(p);
     // movimento reduzido: sem animações, tudo já visível
@@ -549,7 +549,7 @@ try {
     // O nome da empresa embaixo de cada lado do confronto aparece inteiro (até 2 linhas), sem reticências, em 360 e 390 px.
     for (const width of [360, 390]) {
       await p.setViewportSize({ width, height: 800 }); await p.waitForTimeout(120);
-      const cut = await p.locator(".pn-slot small").evaluateAll(list => list.filter(el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1).map(el => el.textContent));
+      const cut = await p.locator(".rt-slot small").evaluateAll(list => list.filter(el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1).map(el => el.textContent));
       assert.deepEqual(cut, [], `nome da empresa cortado no confronto (${width}px)`); await noSideScroll(p, `convite ${width}`);
       if (shots) await p.getByTestId("versus").screenshot({ path: path.join(shots, `14b-arena-confronto-${width}.png`) });
     }
@@ -587,22 +587,22 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     assert.equal(await p.locator(".arena-top").count(), 0, "sem a barra separada '← Desafio'");
     const eb = await p.evaluate(() => { const img = document.querySelector('[data-testid="room-cover"]').getBoundingClientRect(), btn = document.querySelector('[data-testid="room-cover-cap"] button[aria-label=Voltar]'), r = btn.getBoundingClientRect(), title = document.querySelector('[data-testid="room-cover-cap"] strong').getBoundingClientRect(); return { imgBottom: img.bottom, top: r.top, bottom: r.bottom, h: r.height, text: btn.innerText.replace(/\s+/g, " ").trim(), titleTop: title.top, upper: getComputedStyle(btn).textTransform, size: parseFloat(getComputedStyle(btn).fontSize) }; });
     assert.ok(eb.top >= eb.imgBottom - 0.5 && eb.bottom <= eb.titleTop + 6, `o voltar é a linha "‹ Desafio · Simulador", abaixo da foto e logo acima do título (${JSON.stringify(eb)})`); assert.match(eb.text, /Desafio \u00b7 Simulador/i); assert.equal(eb.upper, "uppercase"); assert.ok(eb.size <= 12, `linha do voltar pequena, como no mockup (${eb.size}px)`); assert.ok(eb.h >= 32, `área de toque do voltar (${eb.h})`);
-    assert.ok(head.titleTop >= head.imgBottom, "o título começa abaixo da imagem"); assert.ok(head.size >= 30 && head.size <= 36, `título da pista (36 px; 31 px em 360): ${head.size}`); assert.match(head.text, /Ana Souza/i); assert.doesNotMatch(head.text, /procurando|Brasília/i, `o título não repete o estado nem a data (que ficam no estado e em A prova): ${JSON.stringify(head.text)}`);
+    assert.ok(head.titleTop >= head.imgBottom, "o título começa abaixo da imagem"); assert.ok(head.size >= 30 && head.size <= 36, `título da sala (36 px; 31 px em 360): ${head.size}`); assert.match(head.text, /Ana Souza/i); assert.doesNotMatch(head.text, /procurando|Brasília/i, `o título não repete o estado nem a data (que ficam no estado e em A prova): ${JSON.stringify(head.text)}`);
     const line = await p.evaluate(() => { const pill = document.querySelector(".arena-statusline .arena-state").getBoundingClientRect(), clock = document.querySelector('[data-testid="status-clock"]'), c = clock.getBoundingClientRect(); return { pillTop: pill.top, pillH: pill.height, pillRight: pill.right, clockTop: c.top, clockLeft: c.left, clockH: c.height, text: clock.innerText.replace(/\s+/g, " ").trim(), pill: document.querySelector(".arena-statusline .arena-state").innerText }; });
     assert.match(line.pill, /^Procurando adversário$/i); assert.match(line.text, /^Começa em \d+ ?(min|h|d)\b/i); assert.ok(line.clockLeft >= line.pillRight && Math.abs((line.pillTop + line.pillH / 2) - (line.clockTop + line.clockH / 2)) <= 4, `"Começa em" ao lado do estado (${JSON.stringify(line)})`);
     assert.equal(await p.getByRole("timer").count(), 0, "sem o cartão de contagem repetindo o 'Começa em'"); assert.doesNotMatch(t, /Largada|Registro das viagens|Somente Modo PRO|Modalidade|Sua vez|Como funciona|Ver regulamento/, "sem repetições nem o registro das viagens; só o cancelar, sem o título Sua vez");
     assert.equal(await p.getByRole("heading", { name: "Participantes" }).count(), 0, "sozinho na sala: o cartão do confronto já mostra você");
     for (const h of ["A prova", "Regras de validação"]) assert.equal(await p.getByRole("heading", { name: h, exact: true }).count(), 1, `seção ${h}`);
-    has(await p.getByTestId("prova").innerText(), ["Critério de vitória", "Mais viagens", "Categoria", "Truck", "Início", "Encerramento", "Como vencer", "Vence quem concluir o maior número de viagens válidas durante o período da competição."], "A prova");
+    has(await p.getByTestId("prova").innerText(), ["Critério de vitória", "Mais viagens", "Categoria", "Truck", "Saída", "Chegada", "Como vencer", "Vence quem concluir o maior número de viagens válidas durante o período da competição."], "A prova");
     assert.equal((t.match(/Critério de vitória/gi) || []).length, 1, "critério uma vez só"); assert.equal((t.match(/Modo PRO/g) || []).length, 1, "o Modo PRO só dentro da Confirmação NVU");
     const when2 = await p.getByTestId("prova-time").locator(":scope > div").evaluateAll(list => list.map(el => ({ top: Math.round(el.getBoundingClientRect().top), text: el.innerText.replace(/\s+/g, " ") })));
-    assert.equal(when2.length, 2); assert.ok(Math.abs(when2[0].top - when2[1].top) <= 1, "Início e Encerramento na mesma linha"); assert.match(when2[0].text, /Início \d{2}:\d{2} /i); assert.match(when2[1].text, /Encerramento \d{2}:\d{2} /i);
+    assert.equal(when2.length, 2); assert.ok(Math.abs(when2[0].top - when2[1].top) <= 1, "Saída e Chegada na mesma linha"); assert.match(when2[0].text, /Saída \d{2}:\d{2} /i); assert.match(when2[1].text, /Chegada \d{2}:\d{2} /i);
     assert.deepEqual(await p.getByTestId("validation-rules").locator("li b").allInnerTexts().then(list => list.map(x => x.toLowerCase())), ["confirmação nvu", "critério de empate"]);
     const cancelTop = await p.getByRole("button", { name: "Cancelar desafio" }).evaluate(el => el.getBoundingClientRect().top), provaTop = await p.getByTestId("prova").evaluate(el => el.getBoundingClientRect().top); assert.ok(cancelTop < provaTop, "o cancelar fica logo abaixo do confronto");
     assert.equal(await p.getByRole("button", { name: /Propor/ }).count(), 0, "sala aberta não tem proposta de alteração"); assert.doesNotMatch(t, /Placa|ABC-1D23|Reboque/, "sem placa nem reboque");
     await shot(p, "17-arena-sala-aberta"); await noSideScroll(p, "sala aberta");
     await p.evaluate(() => document.documentElement.classList.remove("dark")); await p.waitForTimeout(120); await shot(p, "17b-arena-sala-aberta-claro"); await noSideScroll(p, "sala aberta (claro)");
-    const accent = await p.evaluate(() => getComputedStyle(document.querySelector(".pn-mk i")).backgroundColor); assert.notEqual(accent, "rgb(98, 220, 208)", "no tema claro o turquesa é mais escuro (legível no fundo claro)");
+    const accent = await p.evaluate(() => getComputedStyle(document.querySelector(".rt-mk")).backgroundImage); assert.match(accent, /rgb\(15, 118, 128\)/, "no tema claro o turquesa é mais escuro (legível no fundo claro)"); assert.doesNotMatch(accent, /rgb\(94, 211, 199\)/);
     await p.setViewportSize({ width: 360, height: 800 }); await p.waitForTimeout(120); await noSideScroll(p, "sala aberta 360"); await p.getByRole("button", { name: "Cancelar desafio" }).click(); await p.waitForTimeout(100); assert.deepEqual((await calls(p))[0], { name: "cancel", args: ["rm1"] });
     await p.getByTestId("room-cover-cap").getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(80); assert.match(await p.evaluate(() => window.__path), /^\/driver\/competicoes(\||$)/, "o voltar leva para a Arena"); await done(p);
   });
@@ -747,12 +747,12 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     await p.getByRole("button", { name: "Aceitar", exact: true }).click(); await p.waitForTimeout(150);
     assert.match(await text(p), /Sem conexão|dados salvos no aparelho/); assert.deepEqual(await calls(p), [], "nada é enviado sem conexão"); await shot(p, "22-arena-sem-conexao"); await done(p);
   });
-  await test("tema claro: a Arena usa o branco quente; sobre a foto, texto escuro e botão translúcido claro", async () => {
+  await test("tema claro: a Arena usa o claro neutro; sobre a foto, texto escuro e botão translúcido claro", async () => {
     const c = hubCtx(); const p = await page(c, "/driver/competicoes"); await p.evaluate(() => document.documentElement.classList.remove("dark")); await p.waitForTimeout(200);
     // o botão da foto tem transição de .2 s no fundo: espera assentar (sob carga, 200 ms fixos liam o meio da transição)
-    await p.waitForFunction(() => getComputedStyle(document.querySelector(".arena-cine .arena-btn")).backgroundColor === "rgba(255, 254, 250, 0.62)", null, { timeout: 4000 }).catch(() => {});
-    assert.equal(await p.evaluate(() => document.documentElement.style.getPropertyValue("--nvu-page")), "#f5f4f0"); const bg = await p.locator(".arena").evaluate(el => getComputedStyle(el).backgroundColor); assert.equal(bg, "rgb(245, 244, 240)");
-    const btn = await p.locator(".arena-cine .arena-btn").evaluate(el => { const cs = getComputedStyle(el); return [cs.color, cs.backgroundColor]; }); assert.deepEqual(btn, ["rgb(23, 23, 23)", "rgba(255, 254, 250, 0.62)"], "botão da foto no claro: texto escuro sobre fundo translúcido claro");
+    await p.waitForFunction(() => getComputedStyle(document.querySelector(".arena-cine .arena-btn")).backgroundColor === "rgba(255, 255, 255, 0.62)", null, { timeout: 4000 }).catch(() => {});
+    assert.equal(await p.evaluate(() => document.documentElement.style.getPropertyValue("--nvu-page")), "#f4f4f4"); const bg = await p.locator(".arena").evaluate(el => getComputedStyle(el).backgroundColor); assert.equal(bg, "rgb(244, 244, 244)");
+    const btn = await p.locator(".arena-cine .arena-btn").evaluate(el => { const cs = getComputedStyle(el); return [cs.color, cs.backgroundColor]; }); assert.deepEqual(btn, ["rgb(23, 23, 23)", "rgba(255, 255, 255, 0.62)"], "botão da foto no claro: texto escuro sobre fundo translúcido claro");
     assert.equal(await p.locator(".arena-cine-headline").evaluate(el => getComputedStyle(el).color), "rgb(23, 23, 23)", "texto escuro sobre a transição clara"); await shot(p, "23-arena-inicio-claro"); await noSideScroll(p, "claro"); await done(p);
   });
   // ───── Seções, convite com Modo PRO, cartaz e sala pública do evento ─────
@@ -770,7 +770,7 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     await p.getByLabel("Foto de Scania R450").setInputFiles({ name: "scania.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto") }); await p.waitForTimeout(150);
     const saved = (await calls(p)).find(x => x.name === "savePhoto"); assert.deepEqual([saved.args[0], saved.args[2]], ["vX", "scania.jpg"], "a foto é salva para o veículo escolhido");
     await shot(p, "24-arena-garagem"); await noSideScroll(p, "garagem"); await back();
-    await open("destaques"); t = await text(p); has(t, ["Destaques", "Na pista agora", "Maratona Noturna", "Pódios recentes", "Copa da Serra", "1º", "Caio Lima", "12 viagens", "Davi Melo"], "destaques"); await shot(p, "25-arena-destaques"); await noSideScroll(p, "destaques"); await back();
+    await open("destaques"); t = await text(p); has(t, ["Destaques", "Em rota agora", "Maratona Noturna", "Pódios recentes", "Copa da Serra", "1º", "Caio Lima", "12 viagens", "Davi Melo"], "destaques"); await shot(p, "25-arena-destaques"); await noSideScroll(p, "destaques"); await back();
     await open("passe"); t = await text(p); has(t, ["Passe", "Disponíveis", "Reservados", "Usados", "Obter passe"], "passe"); assert.match(await p.locator(".arena-tile").first().innerText(), /^2\s+Disponíveis/);
     await p.getByRole("button", { name: "Obter passe" }).click(); await p.getByTestId("pass-checkout").waitFor(); await p.keyboard.press("Escape"); await p.waitForTimeout(150); assert.equal(await p.getByTestId("pass-checkout").count(), 0, "Esc fecha a compra"); await back();
     await open("pagamento"); t = await text(p); has(t, ["Pagamento", "Prêmios", "Ambiente de testes", "Disponível para saque", "Pendente (aguarda homologação)", "Em pagamento", "Pago", "Solicitar pagamento da semana", "Extrato", "Passe de organização", "Obter passe", "Valores simulados"], "pagamento");
@@ -801,7 +801,7 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
   });
   await test("evento com cartaz: o cartaz abre a página, vira a capa nas listas e quem não participa acompanha o evento ao vivo", async () => {
     const poster = ev("ev1", "fee", "invited"); poster.event.posterUrl = SVG;
-    let { p, t } = await detail("ev1", { competitions: { ev1: poster } }); assert.equal(await p.getByRole("img", { name: "Cartaz do evento Circuito da Serra" }).count(), 1, "cartaz inteiro no topo"); has(t, ["Circuito da Serra", "Começa em", "Início", "Encerramento"], "evento"); assert.doesNotMatch(t, /Registro das viagens|Somente Modo PRO/, "sem a linha do Modo PRO"); await shot(p, "31-arena-evento-cartaz"); await noSideScroll(p, "evento com cartaz"); await done(p);
+    let { p, t } = await detail("ev1", { competitions: { ev1: poster } }); assert.equal(await p.getByRole("img", { name: "Cartaz do evento Circuito da Serra" }).count(), 1, "cartaz inteiro no topo"); has(t, ["Circuito da Serra", "Começa em", "Saída", "Chegada"], "evento"); assert.doesNotMatch(t, /Registro das viagens|Somente Modo PRO/, "sem a linha do Modo PRO"); await shot(p, "31-arena-evento-cartaz"); await noSideScroll(p, "evento com cartaz"); await done(p);
     const c = hubCtx(); c.events = [poster, ...c.events.slice(1)]; p = await page(c, "/driver/competicoes"); await tab(p, "Eventos");
     assert.equal(await p.locator(".arena-thumb img").first().getAttribute("src"), SVG, "o cartaz é a miniatura do evento"); await done(p);
     const live = ev("ev7", "fee", "live", { title: "Maratona Noturna", terms: terms({ startsAtMs: NOW - 2 * H, endsAtMs: NOW + 6 * H }), members: { u3: m("u3", "Caio Lima", "A", "DC Transportes", { presenceVersion: 1, presenceAtMs: 1, vehicle: veh("vA1", "Volvo FH 540", "ABC-1D23") }), u4: m("u4", "Davi Melo", "B", "Transportes Beta") } });
@@ -852,14 +852,14 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
   await test("voltar: sala → volta para a aba/seção de onde veio; seção → Início; perfil/garagem/ficha voltam um passo", async () => {
     const c = hubCtx(); const p = await page(c, "/driver/competicoes"); const back = async () => { await p.getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(200); };
     await tab(p, "Desafios"); await p.getByRole("radio", { name: /Ativos/ }).click(); await p.getByRole("button", { name: "Acompanhar" }).first().click(); await p.waitForTimeout(250); assert.match(await p.evaluate(() => window.__path), /competicoes\/ch2/);
-    await back(); assert.match(await p.evaluate(() => window.__path), /competicoes\?v=desafios/, "voltou para Desafios, não para o Início"); assert.ok((await text(p)).includes("Criar desafio"));
-    await tab(p, "Início"); await p.locator("[data-section=garagem]").click(); await p.waitForTimeout(250); await back(); assert.ok((await text(p)).includes("Seções"), "da Garagem volta ao Início");
+    await back(); assert.match(await p.evaluate(() => window.__path), /competicoes\?v=desafios/, "voltou para Desafios, não para o Início"); assert.ok((await text(p)).toLowerCase().includes("criar desafio"));
+    await tab(p, "Início"); await p.locator("[data-section=garagem]").click(); await p.waitForTimeout(250); await back(); assert.ok((await text(p)).toLowerCase().includes("seções"), "da Garagem volta ao Início");
     { // a tela Transporte (agora só por endereço) mantém a volta correta: sala → Transporte → Início
       const q = await page(c, "/driver/competicoes?v=transporte"); await q.waitForTimeout(250); await q.getByRole("button", { name: /Abrir sala|Abrir evento/ }).first().click(); await q.waitForTimeout(250);
-      await q.getByRole("button", { name: "Voltar" }).click(); await q.waitForTimeout(200); assert.match(await q.evaluate(() => window.__path), /v=transporte/, "da sala volta para Transporte"); await q.getByRole("button", { name: "Voltar" }).click(); await q.waitForTimeout(200); assert.ok((await text(q)).includes("Seções")); await q.close();
+      await q.getByRole("button", { name: "Voltar" }).click(); await q.waitForTimeout(200); assert.match(await q.evaluate(() => window.__path), /v=transporte/, "da sala volta para Transporte"); await q.getByRole("button", { name: "Voltar" }).click(); await q.waitForTimeout(200); assert.ok((await text(q)).toLowerCase().includes("seções")); await q.close();
     }
-    await tab(p, "Perfil"); await p.waitForTimeout(250); await p.getByRole("button", { name: "Abrir minha garagem" }).click(); await p.waitForTimeout(250); assert.ok((await text(p)).includes("Escolher veículos favoritos"));
-    await back(); assert.ok((await text(p)).includes("Abrir minha garagem"), "da garagem volta ao perfil"); await done(p);
+    await tab(p, "Perfil"); await p.waitForTimeout(250); await p.getByRole("button", { name: "Abrir minha garagem" }).click(); await p.waitForTimeout(250); assert.ok((await text(p)).toLowerCase().includes("escolher veículos favoritos"));
+    await back(); assert.ok((await text(p)).toLowerCase().includes("abrir minha garagem"), "da garagem volta ao perfil"); await done(p);
     const q = await page(c, "/driver/competicoes/ch2"); await q.getByRole("button", { name: "Voltar" }).click(); await q.waitForTimeout(200); assert.equal(await q.evaluate(() => window.__path), "/driver/competicoes", "aberta direto (aviso), volta para a Arena"); await done(q);
   });
   await test("sala: sem a seção Veículos (a foto já está na capa); a capa vai de ponta a ponta por trás do cabeçalho e mostra a foto INTEIRA (altura na proporção da foto)", async () => {
@@ -899,12 +899,12 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     assert.equal(first("u1", "vA2"), "gto", "desafio antigo: o próprio participante e o simulador da prova, também em código canônico");
     await p.waitForFunction(() => /Adversário/i.test(document.querySelector('[data-testid="vehicle-cover-label"]')?.textContent || ""), null, { timeout: 7000 });
     assert.match(await label(p), /^Adversário Scania R450$/i, "5 s depois troca para o veículo do adversário");
-    assert.deepEqual(await cover.locator(".pn-bars i").evaluateAll(d => d.map(i => i.getAttribute("data-on"))), ["0", "1"], "o indicador acompanha a foto");
+    assert.deepEqual(await cover.locator(".rt-bars i").evaluateAll(d => d.map(i => i.getAttribute("data-on"))), ["0", "1"], "o indicador acompanha a foto");
     await p.waitForTimeout(1200); await shot(p, "33b-arena-capa-adversario"); await noSideScroll(p, "capa da sala"); await done(p); // captura depois do crossfade (1 s)
 
     // convite ainda pendente: só o veículo de quem criou, parado (sem troca)
     ({ p } = await detail("chC", ctx)); await p.waitForFunction(() => document.querySelector('[data-testid="room-cover"]')?.getAttribute("data-mode") === "single");
-    assert.match(await label(p), /^Desafiante Iveco S-Way$/i); assert.equal(await p.locator('.pn-bars[data-chase="0"]').count(), 0, "uma foto só: as faixas não marcam troca de foto"); await done(p);
+    assert.match(await label(p), /^Desafiante Iveco S-Way$/i); assert.equal(await p.locator('.rt-bars').count(), 0, "uma foto só: sem os traços de troca de foto"); await done(p);
 
     // ninguém publicou foto: baia neutra (sem caminhão, nunca a cena de outro veículo), com o nome de quem criou e "sem foto"
     ({ p } = await detail("chD", ctx)); await p.waitForFunction(() => document.querySelector('[data-testid="room-cover"]')?.getAttribute("data-mode") === "scene");
