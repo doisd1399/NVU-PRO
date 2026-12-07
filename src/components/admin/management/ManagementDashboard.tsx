@@ -1,6 +1,8 @@
 import React, { useId, useLayoutEffect, useRef } from "react";
 import { ArrowRight, BellRing, CalendarDays, ChevronDown, ClipboardPaste, Handshake, Headset, Wallet, List, MapPinned, Pencil, Swords, Truck, UsersRound, Warehouse } from "lucide-react";
 import "./ManagementDashboard.css";
+import "../../../styles/HomeRota.css";
+import { useRotaHome, useVisibleListFit } from "../../../hooks/useRotaHome";
 
 export type ManagementAction = "operations" | "assign" | "activeJobs" | "teams" | "hr" | "fleet" | "trips" | "partnerships" | "rewards" | "competitions";
 const actions = [
@@ -40,7 +42,7 @@ function FittedAmount({ children }: { children: string }) {
 }
 
 export function ManagementDashboard({ periodLabel, periodDescription, onPeriod, earnings, tripCount,
-  goal, onGoal, activeJobsCount, onAction, loading, refreshing, partnershipAlert, hrPending = 0,
+  goal, onGoal, activeJobsCount, onAction, loading, refreshing, active = true, partnershipAlert, hrPending = 0,
 }: {
   periodLabel: string; periodDescription: string; onPeriod: () => void;
   earnings: string[]; tripCount: number;
@@ -52,6 +54,10 @@ export function ManagementDashboard({ periodLabel, periodDescription, onPeriod, 
   /** Recursos Humanos: candidaturas (e solicitações antigas) aguardando análise. Sem pendência = sem contador. */ hrPending?: number;
 }) {
   const id = useId();
+  const listRef = useRef<HTMLDivElement>(null);
+  // Tema Rota só enquanto a Central de gestão está à vista (o painel fica retido ao trocar de aba).
+  useRotaHome(active);
+  useVisibleListFit(listRef, active);
   return <div className="nvu-central-dashboard" data-testid="management-dashboard">
     <section className="nvu-central-section nvu-central-summary" aria-labelledby={`${id}-summary`}>
       <div className="nvu-central-section-heading nvu-central-summary-heading">
@@ -77,7 +83,7 @@ export function ManagementDashboard({ periodLabel, periodDescription, onPeriod, 
     </section>
     <section className="nvu-central-section nvu-central-actions" aria-labelledby={`${id}-actions`}>
       <div className="nvu-central-section-heading"><h2 id={`${id}-actions`}>Gerenciar empresa</h2></div>
-      <div id={`${id}-actions-body`} className="nvu-central-action-list">
+      <div ref={listRef} id={`${id}-actions-body`} className="nvu-central-action-list">
         {actions.map(({ id: actionId, label, icon: Icon }) => <button type="button" key={actionId} className="nvu-central-action" onClick={() => onAction(actionId)}>
           <Icon className="nvu-central-action-icon" size={24} strokeWidth={1.7} aria-hidden="true" /><span>{label}</span>{actionId === "hr" && hrPending > 0 ? <span className="nvu-central-count nvu-central-count-warn" aria-label={`${hrPending} aguardando análise`}>{hrPending > 99 ? "99+" : hrPending}</span> : null}{actionId === "activeJobs" && activeJobsCount > 0 ? <span className="nvu-central-count" aria-label={`${activeJobsCount} em andamento`}>{activeJobsCount}</span> : null}{actionId === "partnerships" && partnershipAlert?.total ? <span className="nvu-central-action-alert" data-tone={partnershipAlert.toAnswer ? "warn" : "info"} role="status" title={partnershipAlert.label}
             aria-label={`Parcerias B2P: ${partnershipAlert.label}`}><BellRing size={13} strokeWidth={2.2} aria-hidden="true" /><b>{partnershipAlert.total > 9 ? "9+" : partnershipAlert.total}</b></span> : null}<span className="nvu-central-action-arrow"><ArrowRight size={20} strokeWidth={1.8} /></span>

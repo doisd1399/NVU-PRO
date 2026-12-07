@@ -1,0 +1,197 @@
+/* Tema Rota no modo escuro (1.0.674) — só no Painel do motorista (menu) e na Central de gestão.
+   O mesmo visual da Arena NVU e do Painel Sênior: grafite neutro, títulos em Saira itálica maiúscula, marcador verde-água
+   inclinado com faixa tracejada nas seções, placa chanfrada e etiquetas em paralelogramo. Os títulos das páginas continuam
+   centralizados no mesmo lugar, com a descrição logo abaixo (sem moldura), e nenhum texto muda.
+   Tudo fica sob html.dark.nvu-rota-home: a classe é posta no <html> só enquanto uma dessas páginas está à vista
+   (useRotaHome), então o tema claro e as demais páginas não mudam. A lista com rolagem interna fica no fim do arquivo
+   e vale nos dois temas. */
+@font-face { font-family: "Urbanist"; src: url("../assets/fonts/urbanist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Saira NVU"; src: url("../assets/fonts/saira-latin-standard-normal.woff2") format("woff2"); font-weight: 100 900; font-stretch: 50% 125%; font-style: normal; font-display: swap; }
+@font-face { font-family: "Saira NVU"; src: url("../assets/fonts/saira-latin-standard-italic.woff2") format("woff2"); font-weight: 100 900; font-stretch: 50% 125%; font-style: italic; font-display: swap; }
+
+/* ── tokens: a paleta escura da NVU vira grafite enquanto a página está à vista (fundo, cabeçalho e barra de navegação) ── */
+html.dark.nvu-rota-home {
+  --nvu-page: #111213; --nvu-surface: #191b1d; --nvu-strip: #232528; --nvu-elevated: #232528; --nvu-line: #2c2f32;
+  --nvu-control-line: #4a4f53; --nvu-track: #2c2f32; --nvu-dock: #191b1d; --nvu-dock-line: #2c2f32;
+  --nvu-text: #eef0f1; --nvu-text-soft: #c9ced1; --nvu-muted: #a3a8ac; --nvu-accent: #5ed3c7; --nvu-accent-soft: #1b3432; --nvu-on-accent: #111213;
+  --rh-bg: #111213; --rh-panel: #191b1d; --rh-soft: #232528; --rh-line: #2c2f32; --rh-line2: rgba(255, 255, 255, .14);
+  --rh-text: #eef0f1; --rh-muted: #a3a8ac; --rh-acc: #5ed3c7; --rh-acc-d: rgba(94, 211, 199, .14);
+  --rh-h1: linear-gradient(180deg, #ffffff, #e6e8ea 55%, #aeb3b7);
+  --rh-saira: "Saira NVU", "Urbanist", sans-serif; --rh-ui: "Urbanist", system-ui, sans-serif;
+  --rh-lane: repeating-linear-gradient(90deg, var(--rh-line2) 0 9px, transparent 9px 16px);
+  --rh-marker: polygon(28% 0, 100% 0, 72% 100%, 0 100%);
+}
+/* Fundo por trás da foto do Painel no Android (era azul-marinho). */
+html.dark.nvu-rota-home .nvu-native-android.nvu-native-profile-route,
+html.dark.nvu-rota-home .nvu-native-android.nvu-native-profile-route :is(.nvu-native-shell, .nvu-native-main) { background-color: var(--rh-bg) !important; }
+html.dark.nvu-rota-home .nvu-native-android.nvu-native-profile-route .nvu-native-profile-content { background-color: var(--rh-bg) !important; background-image: none !important; }
+html.dark.nvu-rota-home .nvu-native-android .nvu-admin-header { background: var(--rh-bg) !important; }
+
+/* Marca NVU do cabeçalho em Saira prateada. */
+html.dark.nvu-rota-home body .nvu-wordmark {
+  font-family: var(--rh-saira) !important; font-style: italic; font-weight: 800 !important; font-stretch: 80%; font-size: 22px !important; letter-spacing: .04em !important;
+  padding-right: 3px; background: var(--rh-h1); -webkit-background-clip: text; background-clip: text; color: transparent !important; -webkit-text-fill-color: transparent;
+}
+
+/* ── peças comuns ── */
+/* Título da página: mesmo lugar (centralizado), Saira itálica prateada; a descrição fica logo abaixo, sem moldura. */
+html.dark.nvu-rota-home :is(.nvu-idle-heading h1, .nvu-workspace-page-heading h1) {
+  font-family: var(--rh-saira); font-style: italic; font-weight: 800; font-stretch: 78%; text-transform: uppercase; letter-spacing: .01em;
+  font-size: 31px; line-height: 1.02; background: var(--rh-h1); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+}
+html.dark.nvu-rota-home :is(.nvu-idle-heading p, .nvu-workspace-page-heading .nvu-workspace-page-title > p) {
+  display: block; max-width: 100%; margin: 6px auto 0; padding: 0; border: 0; border-radius: 0; background: none;
+  color: var(--rh-muted); font: 500 12.5px/1.35 var(--rh-ui); letter-spacing: 0; text-align: center;
+}
+/* Cabeçalho de seção: marcador inclinado + título Saira + faixa tracejada. */
+html.dark.nvu-rota-home :is(.nvu-idle-menu-heading, .nvu-central-actions > .nvu-central-section-heading, .nvu-central-summary-heading > h2) { display: flex; align-items: center; gap: 10px; min-width: 0; }
+html.dark.nvu-rota-home :is(.nvu-idle-menu-heading, .nvu-central-actions > .nvu-central-section-heading, .nvu-central-summary-heading > h2)::before {
+  content: ""; flex: none; width: 5px; height: 16px; background: var(--rh-acc); clip-path: var(--rh-marker);
+}
+html.dark.nvu-rota-home :is(.nvu-idle-menu-heading, .nvu-central-actions > .nvu-central-section-heading)::after { content: ""; order: 2; flex: 1; min-width: 12px; height: 1px; background: var(--rh-lane); }
+html.dark.nvu-rota-home :is(.nvu-idle-menu-heading, .nvu-central-dashboard .nvu-central-section h2) {
+  margin: 0; font-family: var(--rh-saira); font-style: italic; font-weight: 800; font-stretch: 84%; font-size: 16px; line-height: 1.1;
+  letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; color: var(--rh-text);
+}
+/* Botões da lista: cartão grafite, ícone em quadro, seta em quadro. */
+html.dark.nvu-rota-home :is(.nvu-idle-menu-item, .nvu-central-action) {
+  gap: 13px; padding: 5px 8px 5px 7px; border: 1px solid var(--rh-line); border-radius: 12px; background: var(--rh-panel); color: var(--rh-text);
+  transition: border-color .15s ease, background-color .15s ease;
+}
+html.dark.nvu-rota-home :is(.nvu-idle-menu-item, .nvu-central-action):not(:disabled):active { border-color: var(--rh-line2); background: var(--rh-soft); }
+html.dark.nvu-rota-home :is(.nvu-idle-menu-icon, .nvu-central-action-icon) {
+  box-sizing: content-box; width: 20px; height: 20px; padding: 8px; border-radius: 10px; background: var(--rh-soft); color: var(--rh-text);
+}
+html.dark.nvu-rota-home :is(.nvu-idle-menu-arrow, .nvu-central-action-arrow) { width: 30px; height: 30px; border-radius: 9px; background: var(--rh-soft); color: var(--rh-text); }
+html.dark.nvu-rota-home :is(.nvu-idle-menu-arrow, .nvu-central-action-arrow) svg { width: 17px; height: 17px; }
+/* Contadores em etiqueta de paralelogramo. */
+html.dark.nvu-rota-home :is(.nvu-idle-menu-badge, .nvu-central-count) {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 0; height: 22px; padding: 0 11px 0 10px; border: 0; border-radius: 0;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); background: var(--rh-acc); color: #0b2523;
+  font-family: var(--rh-saira); font-style: italic; font-weight: 800; font-stretch: 86%; font-size: 12.5px; line-height: 1; letter-spacing: .06em; text-transform: uppercase;
+}
+html.dark.nvu-rota-home .nvu-central-count-warn { background: #e9c46a; color: #2b2205; }
+html.dark.nvu-rota-home .nvu-idle-menu-soon { border-color: var(--rh-line2); color: var(--rh-muted); }
+
+/* ── Painel do motorista ── */
+html.dark.nvu-rota-home .nvu-driver-idle-workspace {
+  --idle-paper: var(--rh-panel); --idle-line: var(--rh-line); --idle-text: var(--rh-text); --idle-muted: var(--rh-muted);
+  --idle-accent: var(--rh-acc); --idle-success: var(--rh-acc); --idle-icon-paper: var(--rh-soft);
+  font-family: var(--rh-ui);
+}
+/* Foto do topo: tons neutros no lugar do azul (sem mudar altura nem posição). */
+html.dark.nvu-rota-home .nvu-operation-hero { background-color: var(--rh-panel); }
+html.dark.nvu-rota-home .nvu-operation-hero span[class*="bg-[radial-gradient"] { background: radial-gradient(circle at 72% 22%, #34383b 0%, #1d1f21 46%, #111213 100%) !important; }
+html.dark.nvu-rota-home .nvu-operation-hero > div:first-child::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(17, 18, 19, .32) 0, rgba(17, 18, 19, 0) 30%, rgba(17, 18, 19, 0) 58%, rgba(17, 18, 19, .5) 100%);
+}
+/* Placa do motorista: chanfrada, vidro grafite, marcador verde-água e simulador em Saira. */
+html.dark.nvu-rota-home .nvu-operation-hero {
+  --operation-identity-paper: rgba(17, 18, 19, .66); --operation-identity-text: #ffffff; --operation-identity-muted: var(--rh-muted); --operation-identity-line: var(--rh-line2);
+}
+html.dark.nvu-rota-home .nvu-operation-hero .nvu-operation-identity {
+  --c: 9px; border: 0; border-radius: 0; box-shadow: inset 0 0 0 1px var(--rh-line2);
+  clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+html.dark.nvu-rota-home .nvu-operation-hero .nvu-operation-accent { width: 5px; height: 17px; border-radius: 0; background: var(--rh-acc); clip-path: var(--rh-marker); }
+html.dark.nvu-rota-home body .nvu-operation-hero .nvu-operation-identity h2 { font-family: var(--rh-ui); font-weight: 700; letter-spacing: 0; }
+html.dark.nvu-rota-home body .nvu-operation-hero .nvu-operation-identity .nvu-operation-simulator {
+  border-radius: 0; font-family: var(--rh-saira); font-style: italic; font-weight: 800; font-stretch: 86%; letter-spacing: .06em; text-transform: uppercase;
+}
+html.dark.nvu-rota-home .nvu-operation-hero .nvu-operation-simulator svg { color: var(--rh-muted); }
+/* Status: cartão grafite, rótulo em Saira, ponto e chave verde-água. */
+html.dark.nvu-rota-home .nvu-driver-idle-workspace > .nvu-driver-status-row { border-color: var(--rh-line); border-radius: 12px; background: var(--rh-panel); }
+html.dark.nvu-rota-home .nvu-driver-idle-workspace .nvu-driver-status-label {
+  font-family: var(--rh-saira); font-style: italic; font-weight: 800; font-stretch: 86%; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--rh-text);
+}
+html.dark.nvu-rota-home .nvu-driver-idle-workspace .nvu-driver-status-value { border-color: var(--rh-line2); color: var(--rh-muted); font: 600 13.5px/1.2 var(--rh-ui); }
+html.dark.nvu-rota-home .nvu-driver-idle-workspace .nvu-driver-status-row:has(input:checked) > .nvu-driver-status-dot {
+  background: var(--rh-acc); box-shadow: 0 0 0 4px var(--rh-acc-d), 0 0 12px rgba(94, 211, 199, .55);
+}
+html.dark.nvu-rota-home .nvu-driver-idle-workspace .nvu-driver-status-row input:checked + div { background: rgba(94, 211, 199, .2) !important; box-shadow: inset 0 0 0 1px rgba(94, 211, 199, .55); }
+html.dark.nvu-rota-home .nvu-driver-idle-workspace .nvu-driver-status-row input:checked + div::after { background: var(--rh-acc) !important; border-color: transparent !important; box-shadow: 0 0 10px rgba(94, 211, 199, .6); }
+/* Lista do painel: sem moldura em volta; cada opção é um cartão. */
+html.dark.nvu-rota-home .nvu-idle-menu { border: 0; border-radius: 0; background: transparent; overflow: visible; }
+html.dark.nvu-rota-home .nvu-idle-menu-heading { padding: 0 2px 11px; }
+html.dark.nvu-rota-home .nvu-idle-menu-list { gap: 6px; padding: 0; }
+html.dark.nvu-rota-home .nvu-idle-menu-item { min-height: 52px; }
+html.dark.nvu-rota-home .nvu-idle-menu-label { gap: 3px; font: 700 15px/1.2 var(--rh-ui); letter-spacing: 0; }
+html.dark.nvu-rota-home .nvu-idle-menu-label small { font: 500 12.5px/1.2 var(--rh-ui); color: var(--rh-muted); }
+/* Trabalho atual em andamento: destaque verde-água e seta prateada. */
+html.dark.nvu-rota-home .nvu-idle-menu-item[data-item="current"]:not(:disabled) {
+  border-color: rgba(94, 211, 199, .32); background: linear-gradient(90deg, rgba(94, 211, 199, .08), rgba(94, 211, 199, 0) 60%), var(--rh-panel);
+}
+html.dark.nvu-rota-home .nvu-idle-menu-item[data-item="current"]:not(:disabled) .nvu-idle-menu-icon { background: var(--rh-acc-d); color: var(--rh-acc); }
+html.dark.nvu-rota-home .nvu-idle-menu-item[data-item="current"]:not(:disabled) .nvu-idle-menu-arrow { background: linear-gradient(180deg, #f4f5f6, #c9ced1); color: #111213; }
+
+/* ── Central de gestão ── */
+html.dark.nvu-rota-home :is(.nvu-central-page, .nvu-central-shell) { font-family: var(--rh-ui); }
+/* Empresa: marcador inclinado no lugar da barra; simulador em Saira. */
+html.dark.nvu-rota-home .nvu-central-company-name { display: flex; align-items: center; gap: 10px; padding-left: 0; border-left: 0; border-radius: 0; }
+html.dark.nvu-rota-home .nvu-central-company-name::before { content: ""; flex: none; width: 5px; height: 20px; background: var(--rh-acc); clip-path: var(--rh-marker); }
+html.dark.nvu-rota-home .nvu-central-company-name h2 { min-width: 0; font: 800 18px/1.3 var(--rh-ui); letter-spacing: 0; }
+html.dark.nvu-rota-home .nvu-central-simulator {
+  border-color: var(--rh-line2); border-radius: 10px; background: var(--rh-panel); color: var(--rh-text);
+  font-family: var(--rh-saira); font-style: italic; font-weight: 800; font-stretch: 86%; letter-spacing: .06em; text-transform: uppercase;
+}
+html.dark.nvu-rota-home .nvu-central-simulator svg { color: var(--rh-muted); }
+/* Resumo operacional: placa chanfrada com borda fina (também nos cantos cortados). */
+html.dark.nvu-rota-home .nvu-central-summary {
+  --c: 16px; position: relative; border-radius: 0; background: var(--rh-panel);
+  clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+}
+html.dark.nvu-rota-home .nvu-central-summary::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; box-shadow: inset 0 0 0 1px var(--rh-line);
+  background:
+    linear-gradient(135deg, transparent calc(var(--c) * .7071 - .75px), var(--rh-line) calc(var(--c) * .7071 - .75px), var(--rh-line) calc(var(--c) * .7071 + .75px), transparent calc(var(--c) * .7071 + .75px)) top left / calc(var(--c) * 2) calc(var(--c) * 2) no-repeat,
+    linear-gradient(-45deg, transparent calc(var(--c) * .7071 - .75px), var(--rh-line) calc(var(--c) * .7071 - .75px), var(--rh-line) calc(var(--c) * .7071 + .75px), transparent calc(var(--c) * .7071 + .75px)) bottom right / calc(var(--c) * 2) calc(var(--c) * 2) no-repeat;
+}
+html.dark.nvu-rota-home .nvu-central-period { border-radius: 10px; background: var(--rh-soft); color: var(--rh-text); font: 700 12px/1.2 var(--rh-ui); }
+html.dark.nvu-rota-home .nvu-central-period svg { color: var(--rh-muted); }
+html.dark.nvu-rota-home :is(.nvu-central-financial-metrics > div > span, .nvu-central-goal-top > span) {
+  font: 800 10.5px/1.2 var(--rh-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--rh-muted);
+}
+html.dark.nvu-rota-home .nvu-central-financial-metrics > div + div { border-left-color: var(--rh-line2); }
+html.dark.nvu-rota-home :is(.nvu-central-earnings strong, .nvu-central-trip-count) {
+  margin-top: 6px; padding-right: 2px; font-family: var(--rh-saira); font-style: italic; font-weight: 800; font-stretch: 80%; letter-spacing: .005em;
+  background: var(--rh-h1); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+}
+html.dark.nvu-rota-home .nvu-central-earnings strong { font-size: clamp(22px, 6.6vw, 28px); line-height: 1.05; }
+html.dark.nvu-rota-home .nvu-central-trip-count { font-size: 28px; line-height: 1.05; }
+html.dark.nvu-rota-home .nvu-central-goal { border-radius: 12px; background: var(--rh-soft); }
+html.dark.nvu-rota-home .nvu-central-goal-top > button { color: var(--rh-text); font: 700 12px/1.2 var(--rh-ui); }
+html.dark.nvu-rota-home .nvu-central-goal-top > button svg { color: var(--rh-muted); }
+html.dark.nvu-rota-home .nvu-central-goal-values > strong { font-family: var(--rh-saira); font-style: italic; font-weight: 800; font-stretch: 82%; font-size: 21px; letter-spacing: .01em; }
+html.dark.nvu-rota-home .nvu-central-goal-values > span { color: var(--rh-muted); font: 700 12px/1.2 var(--rh-ui); }
+html.dark.nvu-rota-home .nvu-central-goal .nvu-central-progress {
+  height: 8px; border-radius: 0; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .12) 0 10px, transparent 10px 14px);
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+html.dark.nvu-rota-home .nvu-central-goal .nvu-central-progress > span {
+  border-radius: 0; background: linear-gradient(90deg, #3fb3a7, var(--rh-acc)); box-shadow: 0 0 12px rgba(94, 211, 199, .5);
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+/* Gerenciar empresa: sem moldura em volta; cada opção é um cartão. */
+html.dark.nvu-rota-home .nvu-central-actions { border-radius: 0; background: transparent; overflow: visible; }
+html.dark.nvu-rota-home .nvu-central-actions > .nvu-central-section-heading { padding: 8px 2px 11px; }
+html.dark.nvu-rota-home .nvu-central-action-list { gap: 6px; padding: 0; }
+html.dark.nvu-rota-home .nvu-central-action { min-height: 46px; }
+html.dark.nvu-rota-home .nvu-central-action > span:first-of-type { font: 700 14.5px/1.2 var(--rh-ui); letter-spacing: 0; }
+html.dark.nvu-rota-home .nvu-central-action-alert { border-radius: 0; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); padding-inline: 10px 11px; }
+html.dark.nvu-rota-home .nvu-landscape-central .nvu-central-action-list { padding: 0 0 2px; }
+/* Barra de navegação: item ativo em quadro grafite. */
+html.dark.nvu-rota-home .nvu-driver-dock-item[aria-current="page"] { background: var(--rh-soft); border-radius: 14px; }
+
+/* ── Lista com rolagem interna (os dois temas) ──
+   useVisibleListFit limita a altura para a lista acabar logo acima da barra de navegação; as demais opções rolam por
+   dentro. O degradê no fim avisa que há mais opções e some ao chegar ao último botão. */
+:is(.nvu-idle-menu-list, .nvu-central-action-list)[data-fit="true"] {
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin; scrollbar-color: var(--nvu-line) transparent;
+}
+:is(.nvu-idle-menu-list, .nvu-central-action-list)[data-fit="true"] > * { flex-shrink: 0; }
+:is(.nvu-idle-menu-list, .nvu-central-action-list)[data-fit="true"][data-more="true"] {
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent);
+}

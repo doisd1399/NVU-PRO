@@ -10,6 +10,8 @@ import { AchievementsSection } from "../achievements/AchievementsPanel";
 import type { CompanyProfile, Contract, Job } from "../../context/AppContext";
 import { resolveOperationContract } from "../../lib/operationResultSummary";
 import { deriveCurrentOperationProgress } from "../../lib/currentOperation";
+import { useRotaHome, useVisibleListFit } from "../../hooks/useRotaHome";
+import "../../styles/HomeRota.css";
 
 export type IdleView = "menu" | "works" | "history" | "achievements";
 type IdleMenuItem = { id: string; label: string; icon: LucideIcon; hint?: string; badge?: string | number; soon?: boolean; disabled?: boolean; onSelect?: () => void };
@@ -43,6 +45,10 @@ export function DriverIdlePanel({ online, suspended, onAvailabilityChange, onPro
   const { offers } = useDriverRewards(currentUser?.id);
   const worksCount = workJobIds.length, worksNew = offers.filter(offer => offer.status === "pending" && offer.jobId && workJobIds.includes(offer.jobId)).length;
   const id = React.useId();
+  const listRef = React.useRef<HTMLDivElement>(null);
+  // Tema Rota só no menu do painel; as telas internas (Trabalhos, Histórico, Conquistas) ficam como estão.
+  useRotaHome(view === "menu");
+  useVisibleListFit(listRef, view === "menu");
   const items: IdleMenuItem[] = [
     { id: "current", label: "Trabalho atual", icon: Truck, hint: current ? [current.name, current.progress].filter(Boolean).join(" · ") : "Nenhum em andamento", disabled: !current, onSelect: onCurrent },
     { id: "works", label: "Ver Trabalhos", icon: Briefcase, badge: worksNew > 0 ? `${worksNew} ${worksNew === 1 ? "nova" : "novas"}` : worksCount || undefined, onSelect: () => setView("works") },
@@ -62,7 +68,7 @@ export function DriverIdlePanel({ online, suspended, onAvailabilityChange, onPro
     {children}
     {view === "menu" ? <section className="nvu-idle-menu" aria-labelledby={`${id}-menu`}>
       <h2 id={`${id}-menu`} className="nvu-idle-menu-heading">Painel operacional</h2>
-      <div className="nvu-idle-menu-list">
+      <div ref={listRef} className="nvu-idle-menu-list">
         {items.map(({ id: itemId, label, icon: Icon, hint, badge, soon, disabled, onSelect }) => <button type="button" key={itemId} className="nvu-idle-menu-item" data-item={itemId} disabled={disabled} onClick={onSelect}>
           <Icon className="nvu-idle-menu-icon" size={24} strokeWidth={1.7} aria-hidden="true" />
           <span className="nvu-idle-menu-label">{label}{hint ? <small>{hint}</small> : null}</span>

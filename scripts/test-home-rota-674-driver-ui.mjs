@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict';
+// 1.0.674 — tema Rota no modo escuro do Painel do motorista (menu). Rotas reais (DriverLayout -> Profile -> Dashboard ->
+// DriverIdlePanel) com o CSS de produção; só sessão, Firebase e páginas secundárias são substituídos. Gerado a partir de
+// test-profile-cover-498-ui.mjs (modo 502).
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import http from 'node:http';
+import {pathToFileURL} from 'node:url';
+import {build} from 'esbuild';
+const approved499=false;
+const approved502=true;
+const approved500=true;
+const approvedProfile=approved499||approved500;
+const root=process.cwd(),output=path.resolve('verification/home-rota-674/motorista');
+await fs.mkdir(output,{recursive:true});
+let playwright;try{playwright=await import('playwright');}catch{playwright=await import(pathToFileURL(path.join((process.env.NVU_QA_NODE_MODULES || process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES),'playwright/index.mjs')).href);}
+const avatar='data:image/png;base64,'+(await fs.readFile('scripts/fixtures/central-management/avatar.png')).toString('base64');
+const vehicle=await fs.readFile('scripts/fixtures/central-management/vehicle.jpg');
+const vehicleData='data:image/jpeg;base64,'+vehicle.toString('base64');
+const css=(await Promise.all((await fs.readdir('dist/assets')).filter(name=>name.endsWith('.css')).sort((a,b)=>Number(!a.startsWith('index-'))-Number(!b.startsWith('index-'))).map(name=>fs.readFile('dist/assets/'+name,'utf8')))).join('\n');
+const fontPath=async url=>{const p=new URL(url,'http://qa').pathname;for(const base of ['dist','public']){const file=path.join(root,base,p);try{await fs.access(file);return file;}catch{}}return path.join(root,'public',p);};
+const ROTA674_FIRESTORE="const empty={docs:[],empty:true,size:0,forEach(){},docChanges:()=>[],metadata:{fromCache:false,hasPendingWrites:false}};\nconst noop=()=>{};\nconst missing=ref=>({id:ref?.id,ref,exists:()=>false,data:()=>undefined,get:()=>undefined,metadata:{fromCache:false,hasPendingWrites:false}});\nexport const getFirestore=()=>({}),initializeFirestore=()=>({}),persistentLocalCache=()=>({}),persistentMultipleTabManager=()=>({}),persistentSingleTabManager=()=>({}),memoryLocalCache=()=>({}),connectFirestoreEmulator=noop,enableNetwork=async()=>{},disableNetwork=async()=>{};\nexport function collection(parent,...p){return {type:'collection',path:[parent?.path,...p].filter(Boolean).join('/')};}\nexport function collectionGroup(db,id){return {type:'collection',path:id};}\nexport function doc(parent,...p){const path=[parent?.type==='collection'||parent?.type==='doc'?parent.path:'',...p].filter(Boolean).join('/')||'qa/auto';return {type:'doc',path,id:path.split('/').at(-1)};}\nexport function query(ref){return {...ref,type:ref?.type==='doc'?'doc':'collection'};}\nexport const where=()=>({}),orderBy=()=>({}),limit=()=>({}),limitToLast=()=>({}),startAfter=()=>({}),startAt=()=>({}),endBefore=()=>({}),endAt=()=>({}),documentId=()=>'__name__',and=()=>({}),or=()=>({});\nexport async function getDocs(){return empty;}\nexport const getDocsFromCache=getDocs,getDocsFromServer=getDocs;\nexport async function getDoc(ref){return missing(ref);}\nexport const getDocFromCache=getDoc,getDocFromServer=getDoc;\nexport async function getCountFromServer(){return {data:()=>({count:0})};}\nexport const getAggregateFromServer=async()=>({data:()=>({})}),sum=()=>({}),count=()=>({}),average=()=>({});\nexport function onSnapshot(ref,options,next,error){if(typeof options==='function'){error=next;next=options;}else if(options&&typeof options.next==='function'){next=options.next.bind(options);}else if(next&&typeof next==='object'&&typeof next.next==='function'){next=next.next.bind(next);}queueMicrotask(()=>next?.(ref?.type==='collection'?empty:missing(ref)));return noop;}\nexport async function setDoc(){} export async function updateDoc(){} export async function deleteDoc(){} export async function addDoc(){return {id:'qa'};}\nexport function writeBatch(){return {set:noop,update:noop,delete:noop,commit:async()=>{}};}\nexport async function runTransaction(db,fn){return fn({get:getDoc,set:noop,update:noop,delete:noop});}\nexport const serverTimestamp=()=>'SERVER_TIMESTAMP',increment=n=>n,arrayUnion=(...v)=>v,arrayRemove=()=>[],deleteField=()=>null;\nexport class Timestamp{constructor(s,n){this.seconds=s;this.nanoseconds=n;}toMillis(){return this.seconds*1000;}toDate(){return new Date(this.toMillis());}static now(){return Timestamp.fromMillis(Date.now());}static fromMillis(ms){return new Timestamp(Math.floor(ms/1000),0);}static fromDate(d){return Timestamp.fromMillis(d.getTime());}}\nexport class FieldValue{} export class FirestoreError extends Error{} export class DocumentReference{} export class Query{} export class DocumentSnapshot{} export class QuerySnapshot{} export class CollectionReference{}\nexport const waitForPendingWrites=async()=>{},onSnapshotsInSync=()=>noop,clearIndexedDbPersistence=async()=>{},terminate=async()=>{},loadBundle=async()=>{},namedQuery=async()=>null,setLogLevel=noop,refEqual=(a,b)=>a?.path===b?.path,queryEqual=()=>false,snapshotEqual=()=>false;\n";
+const fixtures=`
+import React,{useSyncExternalStore} from 'react';import {useLocation} from 'react-router-dom';
+const noop=()=>{},load=async()=>{},empty=[];let version=0;const listeners=new Set();
+const avatar=${JSON.stringify(avatar)},company={id:'dc',companyName:'DC Transportes',ownerId:'driver',userId:'driver',simulatorId:'gto',simulatorName:'GTO',status:'active',logoUrl:avatar,companyLogoURL:avatar};
+const user={id:'driver',name:'David Canto',email:'driver@example.test',profilePhotoURL:avatar,photoURL:avatar,isOnline:true,status:'active',role:'driver',roles:['driver','admin']};
+const companies=[company,{...company,id:'second',companyName:'Outra Empresa',simulatorName:'WBDS',simulatorId:'wbds'}];
+const loadCatalog=async()=>companies,loadById=async id=>companies.find(c=>c.id===id);
+const memberships=companies.map(c=>({id:'driver_'+c.id,companyId:c.id,userId:'driver',status:'active',roles:['admin','driver']}));
+const state={activeCompanyId:'dc',empty:false,rankingUnavailable:false,manager:true};window.__scenario=next=>{if('manager' in next){state.manager=next.manager;company.ownerId=next.manager?'driver':'owner';company.userId=next.manager?'driver':'owner';memberships.forEach(m=>m.roles=next.manager?['admin','driver']:['driver']);}if(next.name)user.name=next.name;if(next.companyName)company.companyName=next.companyName;if(next.activeCompanyId)state.activeCompanyId=next.activeCompanyId;if('empty' in next)state.empty=next.empty;if('rankingUnavailable' in next)state.rankingUnavailable=next.rankingUnavailable;if('jobState' in next)operational.jobs=next.jobState==='none'?[]:[{...currentJob,vehicleId:next.jobState==='other'?'scania':'iveco',vehicleName:next.jobState==='other'?'Scania G':'Iveco S Way'}];version++;listeners.forEach(fn=>fn());};
+function useFixture(){useSyncExternalStore(fn=>{listeners.add(fn);return()=>listeners.delete(fn);},()=>version);}
+export function useSessionStore(){useFixture();const location=useLocation();return {currentUser:user,authInitialized:true,sessionUiReady:true,setCurrentUser:noop,activeRole:location.pathname.startsWith('/driver')?'driver':'admin',switchRole:load,logOutApp:load,setSeniorCompanyId:noop};}
+export function useCompanyStore(){useFixture();return {companies,allCompanies:companies,activeCompanyId:state.activeCompanyId,setActiveCompanyId:id=>window.__scenario({activeCompanyId:id}),memberships,allCompanyMembers:memberships,driverRequests:empty,requestJoinCompany:load,cancelRequestJoinCompany:load,allCompanyMembersReady:true,companiesLoading:false,companyCatalogLoaded:true,companyCatalogAttempted:true,loadCompanyCatalog:loadCatalog,loadCompanyById:loadById,updateCompany:load,createCompany:load,deleteCompany:load,recruitmentApplications:empty};}
+const currentJob={id:'job-current',driverId:'driver',companyId:'dc',contractId:'bls',vehicleId:'iveco',status:'active',requiredTrips:10,totalTrips:10,startedAt:'2026-10-22T10:00:00Z'};
+const profileTrips=Array.from({length:31},(_,i)=>({id:'summary-trip-'+i,companyId:'dc',driverId:'driver',jobId:i>=27?'job-current':'past-job',contractId:'bls',simulatorId:'gto',simulator:'GTO',status:'completed',recordStatus:'completed',serverValidatedAt:'2026-10-22T12:00:00Z',completedAt:i<26?'2026-10-10T12:00:00Z':'2026-10-22T12:00:00Z',valorCents:i===30?7302600:2000000,currency:'BRL',currencyStatus:'known'}));profileTrips.push({...profileTrips[0],id:'previous-month',completedAt:'2026-09-30T12:00:00Z'},{...profileTrips[0],id:'cancelled',status:'cancelled',cancelado:true},{...profileTrips[0],id:'another-driver',driverId:'another-driver'},{...profileTrips[0],id:'another-company',companyId:'second',simulatorId:'wbds',simulator:'WBDS'});
+const operational={simulators:[{id:'gto',name:'GTO'},{id:'wbds',name:'WBDS'}],users:[user],jobs:${approved500?'[currentJob]':'empty'},contracts:${approved500?"[{id:'bls',name:'BLS - 140',companyId:'dc',simulatorId:'gto',totalDeliveries:10,status:'active',deliveries:[]}]":'empty'},vehicles:${approved500?"[{id:'iveco',name:'Iveco S Way',companyId:'dc'},{id:'scania',name:'Scania G',companyId:'dc'}]":'empty'},trailers:empty,sequences:empty,jobsReady:true,contractsReady:true,updateUserOnlineStatus:load,requestNewJobDemand:load};
+export function useAutomaticOperations(){return null;}export function useOperationRecovery(){return {};}export function useOptionalAutomaticOperations(){return null;}export function useLocalOperationPending(){return 0;}
+export function useOperationalStore(){return operational;}export function useActivityStore(){return {jobDemands:empty};}export function useRankingFilterStore(){return {setGlobalPeriodPreset:noop};}
+export function useNotificationStore(){return {notifications:empty,markNotificationAsRead:load};}
+export function useTripHistory(){useFixture();return {historicoTrips:${approved502?'state.empty?empty:profileTrips':'empty'},loading:false,error:null,coverage:'complete',historyReady:true};}export const removeTripHistoryOptimistically=noop,updateTripHistoryOptimistically=noop;
+export function useDriverTrips(){useFixture();return {trips:${approved500?'state.empty?empty:profileTrips':'empty'},loading:false,historyReady:true,coverage:'complete'};}export const publishDriverTripOptimistically=noop,removeDriverTripOptimistically=noop;
+export const OperationRecoveryContext=React.createContext(null);export function useMissingOperationTrip(){return {};}export function SimpleAutomationCompletionBridge(){return null;}
+export const authPersistenceReady=Promise.resolve();
+export const auth={currentUser:{uid:location.pathname==='/view-driver'?'viewer':'driver',getIdToken:async()=>'fixture-token'},authStateReady:load},db={},storage={},functions={};
+window.__systemBars=[];export const SystemBarsStyle={Dark:'DARK',Light:'LIGHT'},SystemBarType={StatusBar:'StatusBar',NavigationBar:'NavigationBar'};export const SystemBars={setStyle:async value=>{window.__systemBars.push(value);}};export const isNativeAndroid=()=>true;
+export function onAuthStateChanged(auth,next){queueMicrotask(()=>next(auth.currentUser));return noop;}
+export const preloadRoute=load,preloadFleetPanel=load,preloadRoleRoutes=load,warmRegisteredRankingPhotos=load,waitForRankingWarmup=load,beginRankingWarmupSession=noop;
+export function usePersistentRankingImage(src){return {src,onLoad:noop,onError:noop};}
+export function CompactProfileEditorModal({open,onClose}){return open?<section role='dialog' aria-label='Editar perfil'><button onClick={onClose}>Fechar perfil</button></section>:null;}export function GlobalMenu(){return null;}export function NotificationCenter(){return null;}
+export function useVehiclePhoto(identity){return {src:${approved500?JSON.stringify(vehicleData):"''"}&&identity?${approved500?JSON.stringify(vehicleData):"''"}:null,pending:false,onImageLoad:noop,onImageError:noop};}
+export function useTripsRealtime(){return {trips:empty,loading:false,serverConfirmed:true,refreshing:false,error:null};}
+export const getCachedSimpleAutomationCities=()=>[],loadSimpleAutomationCities=async()=>[],prefetchWorkModeAvailability=noop,assertWorkModeEntryAllowed=load,assertServerNewOperationAllowed=load,ensureOperationIntegrity=load;
+export function DriverResults(){return <section><h2>Resultados do motorista</h2><p>Ganhos e relatórios</p></section>;}export function DriverPerformanceCard(){return <section style={{minHeight:500}}><h2>Desempenho no ranking</h2><p>31 viagens no período</p></section>;}
+export function useProfileRanking(query){window.__rankingQueries=window.__rankingQueries||[];window.__rankingQueries.push({scope:query.scope,periodType:query.periodType,enabled:query.enabled,start:query.start.toISOString()});return {status:state.rankingUnavailable?'unavailable':'ready',simulatorId:'gto',summary:{position:query.scope==='internal'?2:6,total:query.scope==='internal'?4:19,hasActivity:true,isLeader:false,comparableCurrency:true,activeParticipants:4,current:{id:'driver',name:'David Canto',val:query.periodType==='semana'?153026:673026,currency:'BRL',trips:query.periodType==='semana'?5:31},next:null,leader:null,leaderRatio:null}};}
+export default function Secondary(){return <section style={{padding:18,minHeight:350}}><p>Conteúdo preservado da página</p></section>;}
+const initial={'users/driver':{profileCoverURL:'https://cover-qa.test/initial-driver',profileCoverRevision:'initial-driver'},'frotas/dc':{profileCoverURL:'https://cover-qa.test/initial-company',profileCoverRevision:'initial-company'},'frotas/second':{profileCoverURL:'',profileCoverRevision:'empty'}};
+const canonical=()=>JSON.parse(localStorage.getItem('qa-canonical')||JSON.stringify(initial));
+window.__published=[];window.__uploads=[];const snapshots=new Set();
+export async function getDoc(reference){return {exists:()=>true,data:()=>canonical()[reference.path]||{}};}
+export function doc(db,collection,id){return {path:collection+'/'+id};}export function serverTimestamp(){return 'SERVER_TIMESTAMP';}
+export function onSnapshot(reference,options,next,error){if(typeof options==='function'){error=next;next=options;}let active=true;const emit=()=>{if(active&&navigator.onLine)next({metadata:{fromCache:false,hasPendingWrites:false},exists:()=>true,data:()=>canonical()[reference.path]||{}});};snapshots.add(emit);queueMicrotask(emit);return()=>{active=false;snapshots.delete(emit);};}
+window.addEventListener('storage',event=>{if(event.key==='qa-canonical')snapshots.forEach(fn=>fn());});window.addEventListener('online',()=>snapshots.forEach(fn=>fn()));
+export async function updateDoc(reference,data){if(!navigator.onLine)throw new Error('offline');const records=canonical();records[reference.path]={...records[reference.path],...data};localStorage.setItem('qa-canonical',JSON.stringify(records));window.__published.push({path:reference.path,data});snapshots.forEach(fn=>fn());}
+window.__remoteCover=(path,data)=>{const records=canonical();records[path]=data;localStorage.setItem('qa-canonical',JSON.stringify(records));snapshots.forEach(fn=>fn());};
+export const uploadService={uploadImage:async({file,coverTarget})=>{if(!navigator.onLine)throw new Error('offline');const url='https://cover-qa.test/'+file.name;const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});localStorage.setItem('qa-upload:'+url,data);window.__uploads.push({url,scope:coverTarget.scope,profileId:coverTarget.profileId});return url;}};
+`;
+const adapters=new Set(['AppContext.tsx','CompanyContext.tsx','NotificationsContext.tsx','firebase.ts','routePreload.ts','rankingPhotoWarmup.ts','usePersistentRankingImage.ts','useTripHistory.ts','useDriverTrips.ts','useMissingOperationTrip.ts','SimpleAutomationCompletionBridge.tsx','CompactProfileEditorModal.tsx','GlobalMenu.tsx','NotificationCenter.tsx','ProfileModal.tsx','useVehiclePhoto.ts','workModeAvailabilityService.ts','simpleAutomationCityService.ts','operationIntegrityGuard.ts','uploadService.ts','useProfileRanking.ts','useTripsRealtime.ts']);
+const secondary=new Set(['Dashboard.tsx','OperationsTab.tsx','CompanyTab.tsx','VehiclesTab.tsx','TrailersTab.tsx','DriversTab.tsx','ContractsTab.tsx','RecruitmentTab.tsx','TripHistory.tsx','DriverResults.tsx','DriverPerformanceCard.tsx']);
+if(approvedProfile)secondary.delete('DriverPerformanceCard.tsx');
+if(approved502){secondary.delete('CompanyTab.tsx');secondary.delete('Dashboard.tsx');adapters.add('AutomaticOperationsProvider.tsx');adapters.add('useLocalOperationPending.ts');secondary.add('GtoObserverSetup.tsx');}
+const bundle=await build({stdin:{resolveDir:root,sourcefile:'cover-ui-qa.tsx',loader:'tsx',contents:`
+import React from 'react';import {createRoot} from 'react-dom/client';import {BrowserRouter,Routes,Route,useLocation,useNavigate} from 'react-router-dom';
+import NvuStatusBarController from './src/components/common/NvuStatusBarController';import AdminLayout from './src/layouts/AdminLayout';import DriverLayout from './src/layouts/DriverLayout';import Fleet from './src/pages/admin/Fleet';import Profile from './src/pages/driver/Profile';import Reports from './src/pages/admin/Reports';import {ProfileCoverHero} from './src/components/common/ProfileCoverHero';import {WorkspaceScrollMemory} from './src/components/common/WorkspaceScrollMemory';import {startProfileCoverSync} from './src/services/profileCoverService';import {startCompanyDescriptionSync} from './src/services/companyDescriptionService';import {getProfileCover,profileCoverKey} from './src/services/profileCoverStore';
+window.__getCover=getProfileCover;window.__coverKey=profileCoverKey;const stop=startProfileCoverSync();${approved502?'startCompanyDescriptionSync();':''}
+function Probe(){const location=useLocation(),navigate=useNavigate();window.__go=navigate;window.__route={pathname:location.pathname,state:location.state};return null;}
+function Page(){return <section style={{minHeight:300}}><h1>Conteúdo da página</h1></section>;}
+function Viewer(){return <main style={{padding:16}}><ProfileCoverHero scope='driver' profileId='driver' profile={{}} name='David Canto' description='Motorista Parceiro' avatar='' viewerId='viewer' simulator='GTO' simulatorOpen={false} onSimulator={()=>{}}/></main>;}
+createRoot(document.getElementById('root')).render(<BrowserRouter><NvuStatusBarController/><Probe/><WorkspaceScrollMemory scope='cover-qa'/><Routes><Route path='/admin' element={<AdminLayout/>}><Route path='fleet' element={<Fleet/>}/><Route path='reports' element={<Reports/>}/><Route path='history' element={<Page/>}/><Route path='news' element={<Page/>}/><Route path='senior' element={<Page/>}/></Route><Route path='/driver' element={<DriverLayout/>}><Route path='profile' element={<Profile/>}/><Route path='reports' element={<Reports/>}/><Route path='history' element={<Page/>}/><Route path='news' element={<Page/>}/></Route><Route path='/view-driver' element={<Viewer/>}/></Routes></BrowserRouter>);
+`},bundle:true,write:false,outfile:path.join(output,'fixture.js'),format:'iife',platform:'browser',jsx:'automatic',loader:{'.css':'empty'},define:{'process.env.NODE_ENV':'"test"','import.meta.env.BASE_URL':'"/"','import.meta.env.PROD':'false','import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID':'""'},plugins:[{name:'rota674-firestore-stub',setup(plugin){plugin.onResolve({filter:/^firebase\/firestore$/},args=>/\/src\//.test(args.importer)&&!/\/(profileCoverService|companyDescriptionService|useCompanyDescription|CompanyTab)\.tsx?$/.test(args.importer)?{path:'firestore',namespace:'rota674-firestore'}:undefined);plugin.onLoad({filter:/.*/,namespace:'rota674-firestore'},()=>({contents:ROTA674_FIRESTORE,loader:'js'}));}},{name:'cover-remote-adapters',setup(plugin){
+plugin.onResolve({filter:/^cover-fixtures$/},()=>({path:'fixtures',namespace:'cover-fixture'}));plugin.onLoad({filter:/.*/,namespace:'cover-fixture'},()=>({contents:fixtures,resolveDir:root,loader:'tsx'}));
+plugin.onResolve({filter:/(@capacitor\/core|gtoObserver)$/},args=>args.importer.endsWith('/NvuStatusBarController.tsx')?{path:'fixtures',namespace:'cover-fixture'}:undefined);
+plugin.onResolve({filter:/^firebase\/(auth|firestore)$/},args=>['/profileCoverService.ts','/companyDescriptionService.ts','/useCompanyDescription.ts','/CompanyTab.tsx'].some(file=>args.importer.endsWith(file))?{path:'fixtures',namespace:'cover-fixture'}:undefined);
+plugin.onLoad({filter:/src\/.*\.tsx?$/},args=>adapters.has(path.basename(args.path))||secondary.has(path.basename(args.path))?{contents:'export * from "cover-fixtures";export {default} from "cover-fixtures";',resolveDir:root,loader:'tsx'}:undefined);
+}}]});
+const js=bundle.outputFiles.find(file=>file.path.endsWith('.js')).text;
+const html=`<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><style>${css}</style></head><body><div id='root'></div><script>${js.replace(/<\/script/gi,'<\\/script')}</script></body></html>`;
+const server=http.createServer(async(req,res)=>{if(req.url.startsWith('/vendor/')){try{res.setHeader('content-type','text/javascript');res.end(await fs.readFile(path.join(root,'public',req.url)));}catch{res.statusCode=404;res.end();}return;}if(req.url.endsWith('.woff2')){try{res.setHeader('content-type','font/woff2');res.end(await fs.readFile(await fontPath(req.url)));}catch{res.statusCode=404;res.end();}return;}res.setHeader('content-type','text/html');res.end(html);});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
+const browser=await playwright.chromium.launch({headless:true,...(process.env.NVU_CHROMIUM_EXECUTABLE?{executablePath:process.env.NVU_CHROMIUM_EXECUTABLE}:{}),args:['--no-sandbox','--disable-dev-shm-usage',...(process.env.NVU_QA_SINGLE_PROCESS==='true'?['--no-zygote','--single-process']:[])]});
+const context=await browser.newContext({viewport:{width:412,height:916},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+await context.addInitScript(({freeze})=>{if(freeze){const RealDate=Date,fixed=new RealDate('2026-10-22T12:00:00Z').getTime();window.Date=class extends RealDate{constructor(...args){super(...(args.length?args:[fixed]));}static now(){return fixed;}};}Object.defineProperty(navigator,'onLine',{get:()=>localStorage.getItem('qa-offline')!=='true',configurable:true});addEventListener('DOMContentLoaded',()=>document.documentElement.classList.add('dark'),{once:true});},{freeze:approved500});
+let blockRemote=false;const outbound=[],errors=[],results=[];
+await context.route('**/*',async route=>{const url=route.request().url();if(new URL(url).origin===origin)return route.continue();if(url.startsWith('https://cover-qa.test/')){if(blockRemote)return route.abort();const data=await route.request().frame().evaluate(url=>localStorage.getItem('qa-upload:'+url),url);if(data){const [,type,bytes]=data.match(/^data:([^;]+);base64,(.+)$/);return route.fulfill({body:Buffer.from(bytes,'base64'),contentType:type,headers:{'access-control-allow-origin':'*'}});}return route.fulfill({body:vehicle,contentType:'image/jpeg',headers:{'access-control-allow-origin':'*'}});}outbound.push(url);return route.abort();});
+const page=await context.newPage();page.on('pageerror',error=>errors.push(String(error)));page.setDefaultTimeout(12000);
+const tick=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+const check=async(name,run)=>{await run();results.push(name);console.log('PASS',name);};
+const hero=()=>page.locator('.nvu-cover-hero:visible');
+async function openCoverEditor(){if(!await hero().getByRole('button',{name:'Editar capa do perfil'}).count())await hero().getByRole('button',{name:'Mostrar opções da capa do perfil'}).click();await hero().getByRole('button',{name:'Editar capa do perfil'}).click();}
+async function poll(run){const end=Date.now()+12000;while(Date.now()<end){if(await run())return;await page.waitForTimeout(50);}throw new Error('Timed out waiting for durable cover state');}
+async function go(path,state){await page.evaluate(({path,state})=>window.__go(path,{state}),{path,state});await page.waitForFunction(({path,state})=>window.__route.pathname===path && Object.entries(state||{}).every(([key,value])=>window.__route.state?.[key]===value),{path,state});await tick();}
+async function assertGeometry(){
+ const m=await page.evaluate(()=>{const hero=[...document.querySelectorAll('.nvu-cover-hero')].find(n=>n.getClientRects().length),cover=hero.querySelector('.nvu-cover-image').getBoundingClientRect(),avatar=hero.querySelector('.nvu-cover-avatar').getBoundingClientRect(),name=hero.querySelector('h2').getBoundingClientRect(),sim=hero.querySelector('.nvu-cover-simulator').getBoundingClientRect(),header=document.querySelector('.nvu-admin-header,.nvu-native-header')?.getBoundingClientRect();return {cover:{x:cover.x,y:cover.y,right:cover.right,bottom:cover.bottom,width:cover.width,height:cover.height},avatar:{x:avatar.x,y:avatar.y,bottom:avatar.bottom,right:avatar.right},name:{x:name.x,y:name.y,right:name.right},sim:{x:sim.x,right:sim.right},headerBottom:header?.bottom||0,overflow:document.documentElement.scrollWidth>innerWidth+1,bg:getComputedStyle(hero).color};});
+ assert(!m.overflow,JSON.stringify(m));assert(m.cover.y>=m.headerBottom+5,JSON.stringify(m));assert(m.cover.y<=m.headerBottom+35,JSON.stringify(m));assert(m.avatar.y<m.cover.bottom&&m.avatar.bottom>m.cover.bottom,JSON.stringify(m));assert(m.name.y>=m.cover.bottom+8,JSON.stringify(m));assert(m.name.x>=m.avatar.right+7,JSON.stringify(m));assert(m.sim.x>=m.name.right+5,JSON.stringify(m));assert(m.sim.right<=m.cover.right+1,JSON.stringify(m));return m;
+}
+const setTheme=async theme=>{await page.evaluate(theme=>{document.documentElement.classList.toggle('dark',theme==='dark');window.dispatchEvent(new CustomEvent('nvu:theme-change',{detail:theme}));},theme);await page.waitForFunction(theme=>document.documentElement.classList.contains('dark')===(theme==='dark'),theme);await tick();await page.waitForTimeout(450);await tick();};
+const idle=()=>page.getByTestId('driver-idle-panel');
+const rota=()=>page.evaluate(()=>document.documentElement.classList.contains('nvu-rota-home'));
+async function openDashboard(){await go('/driver/profile',{profileTab:'dashboard'});await idle().waitFor();await page.evaluate(()=>document.fonts.ready);await tick();await page.waitForTimeout(120);await tick();}
+// Título no mesmo lugar (centralizado), descrição logo abaixo sem moldura, e nenhum texto novo no cabeçalho do painel.
+async function heading(){
+ return page.evaluate(()=>{const h=document.querySelector('.nvu-idle-heading'),h1=h.querySelector('h1'),p=h.querySelector('p'),a=h1.getBoundingClientRect(),b=p.getBoundingClientRect(),hs=getComputedStyle(h1),ps=getComputedStyle(p);
+  const range=document.createRange();range.selectNodeContents(h1);const text=range.getBoundingClientRect();range.selectNodeContents(p);const desc=range.getBoundingClientRect();
+  return {texts:[...h.children].map(n=>n.textContent),h1Font:hs.fontFamily,h1Align:hs.textAlign,h1Center:(text.left+text.right)/2,descCenter:(desc.left+desc.right)/2,mid:innerWidth/2,gap:b.top-a.bottom,pBorder:ps.borderTopWidth,pBg:ps.backgroundColor,pPad:ps.paddingTop,pColor:ps.color};});
+}
+async function listState(){
+ return page.evaluate(()=>{const l=document.querySelector('.nvu-idle-menu-list'),r=l.getBoundingClientRect(),dock=document.querySelector('.nvu-workspace-dock-region > nav').getBoundingClientRect(),items=[...l.children].map(n=>{const b=n.getBoundingClientRect();return {item:n.dataset.item,top:b.top,bottom:b.bottom};});
+  return {fit:l.dataset.fit||'',more:l.dataset.more||'',max:l.style.maxHeight,top:r.top,bottom:r.bottom,scroll:l.scrollHeight,client:l.clientHeight,overflow:getComputedStyle(l).overflowY,dockTop:dock.top,page:document.scrollingElement.scrollHeight-innerHeight,items};});
+}
+try{
+ await page.goto(origin+'/driver/profile');await openDashboard();
+ await check('Tema Rota só no menu do Painel do motorista (escuro)',async()=>{
+  await setTheme('dark');assert.equal(await rota(),true);
+  const s=await page.evaluate(()=>({body:getComputedStyle(document.body).backgroundColor,surface:getComputedStyle(document.querySelector('.nvu-driver-surface')).backgroundColor,dock:getComputedStyle(document.querySelector('.nvu-driver-dock')).backgroundColor,row:getComputedStyle(document.querySelector('.nvu-idle-menu-item')).backgroundColor,status:getComputedStyle(document.querySelector('.nvu-driver-idle-workspace > .nvu-driver-status-row')).backgroundColor,plate:getComputedStyle(document.querySelector('.nvu-operation-identity')).clipPath,wordmark:getComputedStyle(document.querySelector('.nvu-wordmark')).fontFamily,heading:getComputedStyle(document.querySelector('.nvu-idle-menu-heading'),'::before').backgroundColor}));
+  assert.equal(s.body,'rgb(17, 18, 19)',JSON.stringify(s));assert.equal(s.surface,'rgb(17, 18, 19)',JSON.stringify(s));assert.equal(s.dock,'rgb(25, 27, 29)',JSON.stringify(s));
+  assert.equal(s.row,'rgb(25, 27, 29)',JSON.stringify(s));assert.equal(s.status,'rgb(25, 27, 29)',JSON.stringify(s));assert.match(s.plate,/^polygon/,JSON.stringify(s));assert.match(s.wordmark,/Saira NVU/);assert.equal(s.heading,'rgb(94, 211, 199)');
+ });
+ await check('Título centralizado, descrição logo abaixo sem moldura e sem textos novos',async()=>{
+  const h=await heading();
+  assert.deepEqual(h.texts,['Painel do motorista','Suas operações, no seu ritmo.'],JSON.stringify(h));
+  assert.match(h.h1Font,/Saira NVU/);assert.equal(h.h1Align,'center');assert(Math.abs(h.h1Center-h.mid)<=2,JSON.stringify(h));assert(Math.abs(h.descCenter-h.mid)<=2,JSON.stringify(h));
+  assert(h.gap>=0&&h.gap<=10,JSON.stringify(h));assert.equal(h.pBorder,'0px');assert.equal(h.pBg,'rgba(0, 0, 0, 0)');assert.equal(h.pPad,'0px');
+  const menu=await page.locator('.nvu-idle-menu').innerText();assert.doesNotMatch(menu,/DC Transportes|ativos/i);
+  assert.equal(await page.locator('.nvu-idle-menu-heading').textContent(),'Painel operacional');
+ });
+ await check('Lista do painel acaba acima da barra e rola por dentro até a última opção',async()=>{
+  const l=await listState();
+  assert.equal(l.fit,'true',JSON.stringify(l));assert.equal(l.overflow,'auto');assert(l.scroll>l.client+20,JSON.stringify(l));
+  assert(l.bottom<=l.dockTop-8,JSON.stringify(l));assert(l.page<=2,'A página não rola: '+JSON.stringify(l));assert.equal(l.more,'true');
+  assert.deepEqual(l.items.map(i=>i.item),['current','works','history','wallet','competitions','profile','achievements']);
+  await page.screenshot({path:path.join(output,'motorista-escuro.png')});
+  await page.locator('.nvu-idle-menu-list').evaluate(n=>n.scrollTo({top:n.scrollHeight}));await page.waitForTimeout(80);
+  const end=await listState(),last=end.items.at(-1);
+  assert(last.top>=end.top-1&&last.bottom<=end.bottom+1,JSON.stringify(end));assert.equal(end.more,'false');
+  await page.screenshot({path:path.join(output,'motorista-escuro-fim-da-lista.png')});
+  await page.getByRole('button',{name:/Conquistas/}).click();await page.locator('.nvu-idle-subhead').waitFor();
+  assert.equal(await rota(),false,'Telas internas do painel ficam como estão');
+  await page.getByRole('button',{name:'Voltar ao painel do motorista'}).click();await page.locator('.nvu-idle-menu').waitFor();await tick();
+  assert.equal(await rota(),true);
+ });
+ await check('Outras páginas do motorista não recebem o tema',async()=>{
+  for(const profileTab of ['profile','results','activity']){await go('/driver/profile',{profileTab});await tick();assert.equal(await rota(),false,profileTab);}
+  await openDashboard();assert.equal(await rota(),true);
+ });
+ await check('Tema claro sem mudanças (só a rolagem interna da lista)',async()=>{
+  await setTheme('light');await page.waitForTimeout(80);await tick();
+  const h=await heading();assert.doesNotMatch(h.h1Font,/Saira/);assert.notEqual(h.pBorder,'0px','A descrição do tema claro mantém a moldura');
+  const s=await page.evaluate(()=>({body:getComputedStyle(document.body).backgroundColor,row:getComputedStyle(document.querySelector('.nvu-idle-menu-item')).borderTopWidth,wordmark:getComputedStyle(document.querySelector('.nvu-wordmark')).fontFamily}));
+  assert.notEqual(s.body,'rgb(17, 18, 19)');assert.equal(s.row,'0px');assert.doesNotMatch(s.wordmark,/Saira/);
+  const l=await listState();assert(l.bottom<=l.dockTop-8,JSON.stringify(l));assert(l.page<=2||l.fit==='',JSON.stringify(l));
+  await page.locator('.nvu-idle-menu-list').evaluate(n=>n.scrollTo({top:0}));await page.screenshot({path:path.join(output,'motorista-claro.png')});
+ });
+ await check('Telas baixas e paisagem: a página volta a rolar com a lista inteira',async()=>{
+  await setTheme('dark');
+  await page.setViewportSize({width:360,height:600});await page.waitForTimeout(120);await tick();
+  let l=await listState();assert.equal(l.fit,'',JSON.stringify(l));assert.equal(l.max,'');
+  await page.setViewportSize({width:915,height:412});await page.waitForTimeout(120);await tick();
+  l=await listState();assert.equal(l.fit,'',JSON.stringify(l));
+  await page.setViewportSize({width:360,height:780});await page.waitForTimeout(120);await tick();
+  l=await listState();assert.equal(l.fit,'true',JSON.stringify(l));assert(l.bottom<=l.dockTop-8,JSON.stringify(l));assert(l.page<=2,JSON.stringify(l));
+  await page.screenshot({path:path.join(output,'motorista-escuro-360.png')});
+  await page.setViewportSize({width:412,height:916});await page.waitForTimeout(120);await tick();
+ });
+ await setTheme('dark');await page.setViewportSize({width:412,height:916});await openDashboard();
+ await check('Sem trabalho atual: a opção fica desativada e sem destaque',async()=>{
+  await page.evaluate(()=>window.__scenario({jobState:'none'}));await tick();await page.waitForTimeout(300);await tick();
+  const s=await page.locator('.nvu-idle-menu-item[data-item="current"]').evaluate(n=>({disabled:n.disabled,border:getComputedStyle(n).borderTopColor,text:n.textContent}));
+  assert.equal(s.disabled,true);assert.equal(s.border,'rgb(44, 47, 50)');assert.match(s.text,/Nenhum em andamento/);
+  await page.screenshot({path:path.join(output,'motorista-escuro-sem-trabalho.png')});
+ });
+ assert.deepEqual(errors,[],'Browser exceptions');assert.deepEqual(outbound,[],'Unexpected external access');
+ await fs.mkdir('reports',{recursive:true});await fs.writeFile('reports/home-rota-674-driver-ui.json',JSON.stringify({suite:'home-rota-674-driver-ui',results},null,2));
+ console.log('HOME_ROTA_674_DRIVER_UI_PASS '+results.length+' checks');
+}catch(error){console.error('BROWSER_ERRORS',errors);console.error('CURRENT_ROUTE',await page.evaluate(()=>window.__route));await page.screenshot({path:path.join(output,'failure.png'),fullPage:true});throw error;}
+finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

@@ -1,0 +1,114 @@
+import { useLayoutEffect } from "react";
+import type { RefObject } from "react";
+
+/* Tema Rota (1.0.674) só no Painel do motorista (menu) e na Central de gestão.
+   Enquanto uma dessas páginas está visível, o <html> leva a classe "nvu-rota-home"; o CSS do tema fica todo sob
+   "html.dark.nvu-rota-home", então o tema claro e as outras páginas não mudam. Contagem por referência: as duas
+   páginas ficam montadas ao mesmo tempo (painéis retidos), e só a que está à vista segura a classe. */
+const ROTA_HOME = "nvu-rota-home";
+let holders = 0;
+
+export function useRotaHome(active: boolean) {
+  useLayoutEffect(() => {
+    if (!active || typeof document === "undefined") return;
+    holders += 1;
+    document.documentElement.classList.add(ROTA_HOME);
+    return () => {
+      holders = Math.max(0, holders - 1);
+      if (!holders) document.documentElement.classList.remove(ROTA_HOME);
+    };
+  }, [active]);
+}
+
+/** Espaço livre entre o fim da lista e a barra de navegação (px). */
+const DOCK_AIR = 12;
+/** Mínimo de botões à vista antes de a página voltar a rolar (telas muito baixas). */
+const MIN_ROWS = 3;
+/** Rolagem residual da página que ainda conta como "margem" e não como conteúdo abaixo da lista (px). */
+const TAIL_SLACK = 48;
+
+function scrollerOf(node: HTMLElement): { top: number; bottom: number; offset: number; document: boolean } {
+  for (let parent = node.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+    const { overflowY } = getComputedStyle(parent);
+    if ((overflowY === "auto" || overflowY === "scroll") && parent.scrollHeight > parent.clientHeight) {
+      const rect = parent.getBoundingClientRect();
+      return { top: rect.top, bottom: rect.bottom, offset: parent.scrollTop, document: false };
+    }
+  }
+  return { top: 0, bottom: window.innerHeight, offset: window.scrollY, document: true };
+}
+
+/**
+ * Lista de botões que cabe na área visível: com a página no topo, a lista vai até logo acima da barra de navegação
+ * e rola por dentro para mostrar as demais opções. Só em retrato; o modo paisagem da Central tem a própria grade.
+ * Telas baixas demais para três botões voltam a rolar a página, com a lista inteira.
+ */
+export function useVisibleListFit(ref: RefObject<HTMLElement | null>, enabled: boolean) {
+  useLayoutEffect(() => {
+    const list = ref.current;
+    if (!list || !enabled || typeof window === "undefined") return;
+    let frame = 0;
+    const release = () => {
+      list.style.maxHeight = "";
+      list.removeAttribute("data-fit");
+      list.removeAttribute("data-more");
+    };
+    const mark = () => {
+      if (list.getAttribute("data-fit") !== "true") { list.removeAttribute("data-more"); return; }
+      const more = list.scrollTop + list.clientHeight < list.scrollHeight - 2;
+      list.setAttribute("data-more", more ? "true" : "false");
+    };
+    const fit = () => {
+      frame = 0;
+      if (!list.getClientRects().length) return;
+      const portrait = window.matchMedia?.("(orientation: portrait)").matches ?? window.innerHeight >= window.innerWidth;
+      if (!portrait || list.closest(".nvu-landscape-central")) { release(); return; }
+      const style = getComputedStyle(list);
+      const card = list.parentElement;
+      const cardBottom = card ? parseFloat(getComputedStyle(card).paddingBottom) + parseFloat(getComputedStyle(card).borderBottomWidth) : 0;
+      const scroller = scrollerOf(list);
+      const dock = document.querySelector(".nvu-workspace-dock-region > nav")?.getBoundingClientRect();
+      const limit = Math.min(scroller.bottom, dock && dock.height && dock.top > window.innerHeight / 2 ? dock.top : window.innerHeight);
+      // Posição da lista com a página no topo (sem a rolagem atual).
+      const topAtRest = list.getBoundingClientRect().top + scroller.offset;
+      const rows = [...list.children] as HTMLElement[];
+      const gap = parseFloat(style.rowGap) || 0;
+      const rowHeight = rows.length ? rows[0].getBoundingClientRect().height : 0;
+      const minimum = rowHeight ? rowHeight * MIN_ROWS + gap * (MIN_ROWS - 1) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) : 0;
+      const available = Math.floor(limit - DOCK_AIR - cardBottom - topAtRest);
+      list.style.maxHeight = "";
+      const natural = list.scrollHeight;
+      // Cabe (ou falta menos de meio botão: rolar a lista por tão pouco só atrapalha) ou a tela é baixa demais: lista inteira.
+      if (natural - available < rowHeight / 2 || available < minimum) { release(); return; }
+      list.style.maxHeight = `${available}px`;
+      list.setAttribute("data-fit", "true");
+      // Margens abaixo da lista (cartão, superfície) que ainda fariam a página rolar alguns pixels: a lista encolhe esse
+      // tanto. Conteúdo de verdade abaixo (mais que TAIL_SLACK) continua acessível pela rolagem da página.
+      const page = document.scrollingElement;
+      const overflow = page && scroller.document ? page.scrollHeight - window.innerHeight : 0;
+      if (overflow > 0 && overflow <= TAIL_SLACK && available - overflow >= minimum) list.style.maxHeight = `${available - overflow}px`;
+      mark();
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(fit); };
+    fit();
+    const root = list.closest("[data-testid='driver-idle-panel'], [data-testid='management-dashboard']") || list.parentElement;
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+    if (root) observer?.observe(root);
+    // Avisos que aparecem acima do painel (fora dele) mudam a altura do documento e a posição da lista.
+    observer?.observe(document.body);
+    window.addEventListener("resize", schedule);
+    window.addEventListener("orientationchange", schedule);
+    list.addEventListener("scroll", mark, { passive: true });
+    let disposed = false;
+    document.fonts?.ready.then(() => { if (!disposed) schedule(); });
+    return () => {
+      disposed = true;
+      if (frame) cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("orientationchange", schedule);
+      list.removeEventListener("scroll", mark);
+      release();
+    };
+  }, [ref, enabled]);
+}
