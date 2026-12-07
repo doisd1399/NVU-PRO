@@ -128,7 +128,7 @@ async function open(view, { theme = "dark", viewport = { width: 390, height: 844
   await context.route("**/*", async route => {
     const url = new URL(route.request().url());
     if (url.hostname !== "127.0.0.1") { outbound.push(url.href); return route.abort(); }
-    if (url.pathname.endsWith(".woff2")) return route.fulfill({ contentType: "font/woff2", body: await fs.readFile(path.join(root, "public", url.pathname)).catch(() => Buffer.alloc(0)) });
+    if (url.pathname.endsWith(".woff2")) return route.fulfill({ contentType: "font/woff2", body: await fs.readFile(path.join(root, "public", url.pathname)).catch(() => fs.readFile(path.join(root, "dist", url.pathname))).catch(() => Buffer.alloc(0)) });
     return route.fulfill({ contentType: "text/html", body: html.replace("<html>", `<html${theme === "dark" ? " class=\"dark\"" : ""}>`) });
   });
   const page = await context.newPage();
