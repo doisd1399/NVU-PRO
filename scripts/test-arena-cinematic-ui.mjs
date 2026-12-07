@@ -143,7 +143,7 @@ await test("ciclo: troca EXATA a cada 5 s, crossfade sem tela preta, aproximaç�
   assert.deepEqual(textAfter, textBefore, "título parado durante as trocas"); assert.deepEqual(btnAfter, btnBefore, "botão no mesmo lugar");
   assert.equal(await p.evaluate(() => document.querySelector(".arena-cine .arena-btn").dataset.marker), "same-node", "texto/botão não são recriados nas trocas");
   const btn = await p.evaluate(() => { const b = document.querySelector(".arena-cine .arena-btn"), cs = getComputedStyle(b), r = b.getBoundingClientRect(); return { h: r.height, w: r.width, bg: cs.backgroundColor }; });
-  assert.ok(btn.h >= 44 && btn.h <= 46, `botão com ${btn.h}px de altura`); assert.ok(btn.w < 260, `largura proporcional ao conteúdo (${btn.w}px)`); assert.match(btn.bg, /^rgba\(8, 23, 31, 0\.[1-6]\d*\)$/, "fundo translúcido (sem blur)");
+  assert.ok(btn.h >= 44 && btn.h <= 46, `botão com ${btn.h}px de altura`); assert.ok(btn.w < 260, `largura proporcional ao conteúdo (${btn.w}px)`); assert.match(btn.bg, /^rgba\(10, 11, 12, 0\.[1-6]\d*\)$/, "fundo translúcido grafite neutro (sem blur)");
   // a próxima é carregada só quando chega a vez (não baixa o catálogo inteiro de uma vez)
   const requested = await p.evaluate(() => performance.getEntriesByType("resource").filter(e => /\/img\//.test(e.name)).length);
   assert.ok(requested <= switches.length + 1, `${requested} fotos baixadas para ${switches.length} cenas (só a próxima é pré-carregada)`);
@@ -236,7 +236,7 @@ await test("tema claro: foto integrada ao fundo claro, cabeçalho legível sobre
   const p = await open({ theme: "light" }); await ready(p); await p.waitForTimeout(2200);
   const look = await headerLook(p); assert.equal(look.bg, "rgba(0, 0, 0, 0)"); assert.equal(look.menu, "rgb(255, 255, 255)");
   const ink = await p.evaluate(() => getComputedStyle(document.querySelector(".arena-cine-headline")).color); assert.equal(ink, "rgb(23, 23, 23)", "texto escuro sobre a parte clara");
-  const bottom = await p.evaluate(() => getComputedStyle(document.querySelector(".arena-cine-shade")).backgroundImage); assert.match(bottom, /rgb\(245, 244, 240\)/, "o gradiente termina na cor do fundo claro da Arena");
+  const bottom = await p.evaluate(() => getComputedStyle(document.querySelector(".arena-cine-shade")).backgroundImage); assert.match(bottom, /rgb\(244, 244, 244\)/, "o gradiente termina na cor do fundo claro (neutro) da Arena");
   await shot(p, "cine-390-claro"); await close(p);
 });
 
