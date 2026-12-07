@@ -357,25 +357,15 @@ div.arena-vc-photo { cursor: default; }
 .arena-cine-next .arena-cine-headline { margin: 2px 0 0; }
 .arena-cine-next .arena-cine-text { margin: 4px 0 12px; }
 
-/* 1.0.673: mais respiro e três faixas claras — (1) situação e tempo, (2) quem · quando com o simulador numa etiqueta, separados por um fio,
-   (3) o botão. O título ganha distância do painel e o painel, o traço turquesa no topo (o mesmo das folhas do tema Rota). */
-.arena .arena-cine-title { margin: 0 0 18px; } /* `.arena h1, .arena p { margin: 0 }` vencia as margens do destaque */
-.arena-cine-next { padding: 16px 16px 16px; background-image: linear-gradient(90deg, rgba(94, 211, 199, .95), rgba(94, 211, 199, .28) 36%, rgba(255, 255, 255, 0) 72%);
-  background-size: 100% 1.5px; background-repeat: no-repeat; }
-:root:not(.dark) .arena-cine-next { background-image: linear-gradient(90deg, rgba(15, 118, 128, .95), rgba(15, 118, 128, .26) 36%, rgba(255, 255, 255, 0) 72%);
-  background-size: 100% 1.5px; background-repeat: no-repeat; } /* o atalho `background` do claro (acima) zera tamanho e repetição */
-.arena-cine-top { gap: 14px; min-height: 40px; }
-.arena-cine-clock { gap: 5px; } .arena-cine-clock small { font-size: 10px; } .arena-cine-clock b { font-size: 22px; }
-.arena-cine-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 26px; padding-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, .12); }
-.arena .arena-cine-meta { margin: 14px 0 16px; }
-:root:not(.dark) .arena-cine-meta { border-top-color: rgba(23, 23, 23, .1); }
-.arena-cine-when { min-width: 0; }
-.arena-cine-sim { display: inline-flex; align-items: center; flex: none; height: 26px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, .24); border-radius: 7px;
-  font-family: var(--ar-saira, inherit); font-size: 12.5px; font-style: italic; font-weight: 800; font-stretch: 86%; line-height: 1; letter-spacing: .08em; text-transform: uppercase; color: #fff; }
-:root:not(.dark) .arena-cine-sim { border-color: rgba(23, 23, 23, .2); color: var(--ar-text, #171717); }
-.arena .arena-cine-next .arena-cine-headline { margin: 4px 0 0; }
-.arena .arena-cine-next .arena-cine-text { margin: 6px 0 16px; }
+/* 1.0.673: compacto como na 1.0.672 (situação e tempo · uma linha quem · quando · simulador · botão), agora com respiro de verdade entre as
+   linhas — as margens daqui eram anuladas por `.arena h1, .arena p { margin: 0 }`. Sem traços coloridos no painel. No claro o título fica branco
+   sobre a foto, com uma sombra leve para ler em qualquer cena. */
+.arena .arena-cine-title { margin: 0 0 12px; }
+:root:not(.dark) .arena .arena-cine-title { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 2px 18px rgba(0, 0, 0, .34); }
+.arena-cine-next { padding: 12px 14px; }
+.arena .arena-cine-meta { margin: 8px 0 12px; }
+.arena .arena-cine-next .arena-cine-headline { margin: 2px 0 0; }
+.arena .arena-cine-next .arena-cine-text { margin: 6px 0 12px; }
 
 @media (min-width: 768px) { .arena-cine { --cine-h: clamp(360px, 54vh, 560px); } .arena-cine-body { padding-bottom: 22px; } }
 @media (max-width: 360px) { .arena-cine-title { font-size: 30px; } .arena-cine-headline { font-size: 15px; } }
