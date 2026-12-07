@@ -51,22 +51,23 @@
 
 /* cantos chanfrados (superior esquerdo e inferior direito) em cartões, botões, campos, chips e fotos. Onde o aparelho ainda não desenha o
    chanfro, tudo fica com os cantos arredondados de antes (mesmas cores). Bordas e estados de seleção seguem o desenho. O cartão de veículo
-   da Garagem (`.arena-vc`) continua no formato padrão do app (o mesmo do trabalho atual). */
+   da Garagem (`.arena-vc`) e as fotos do seletor de veículo continuam no formato padrão do app (o mesmo do trabalho atual). */
 @supports (corner-shape: bevel) {
   .arena :where(.arena-card, .arena-tile, .arena-sectile, .arena-next, .arena-match, .arena-progress, .arena-gcard, .arena-vcard, .arena-cover, .arena-clock, .arena-live-person,
     .arena-poster, .arena-empty, .arena-banner, .arena-check, .arena-pick, .arena-passbar, .arena-pickhead, .arena-pickrow, .arena-pk-row, .arena-pk-card, .arena-vp-trigger,
     .arena-vp-row, .arena-tier, .arena-money, .arena-pot, .arena-wallet, .arena-passrow, .arena-prova, .arena-win, .arena-dt-cal, .arena-dt-time, .arena-search,
     .arena-prizes, .buy-qty, .buy-facts, .buy-resume, .buy-file), .arena :is(.arena-sel-list button, .buy-methods > button, .buy-tiers button) { border-radius: 14px 0 14px 0; corner-shape: bevel; }
-  .arena :where(.arena-btn:not([data-v="quiet"]), .buy-cta, .arena-dt-btn, .pass-btn, .arena-input, .arena-select, .arena-textarea, .arena-stepper, .arena-ava, .arena-vp-thumb,
+  .arena :where(.arena-btn:not([data-v="quiet"]), .buy-cta, .arena-dt-btn, .pass-btn, .arena-input, .arena-select, .arena-textarea, .arena-stepper, .arena-ava,
     .arena-thumb, .arena-live-photo), .arena :is(.buy-field input, .arena-hit-acts button, .arena-pk-acts button) { border-radius: 10px 0 10px 0; corner-shape: bevel; }
   .arena :where(.arena-sectile-ic, .arena-title-ic, .arena-regrow-ic, .arena-win-ic, .arena-cover-tag, .arena-gcard-star, .arena-gcard-sync, .arena-tier-pass, .arena-sim-pill, .buy-msg,
-    .buy-env, .arena-env), .arena :is(.arena-chips > button, .arena-chips > button i, .arena-sectile i, .arena-tier-lines span, .arena-dt-quick button, .arena-vp-allowed span,
-    .buy-step button, .cmp-seg > button) { border-radius: 8px 0 8px 0; corner-shape: bevel; }
-  .arena .arena-btn[data-s="sm"] { border-radius: 9px 0 9px 0; }
-  .arena .arena-home .arena-sectile { border-radius: 12px 0 12px 0; }
+    .buy-env, .arena-env), .arena :is(.arena-chips > button, .arena-tier-lines span, .arena-dt-quick button, .arena-vp-allowed span, .buy-step button, .cmp-seg > button) { border-radius: 8px 0 8px 0; corner-shape: bevel; }
+  .arena :is(.arena-chips > button i, .arena-sectile i) { border-radius: 5px 0 5px 0; corner-shape: bevel; }
+  .arena .arena-btn[data-s="sm"], .arena .arena-btn[data-v="glass"] { border-radius: 9px 0 9px 0; }
+  .arena.arena-home .arena-sectile { border-radius: 12px 0 12px 0; }
   .arena .arena-pbanner .arena-ava { border-radius: 18px 0 18px 0; }
   .arena .arena-ava[data-s="sm"] { border-radius: 8px 0 8px 0; } .arena .arena-ava[data-s="lg"] { border-radius: 14px 0 14px 0; }
-  .arena .arena-home .arena-sectile-ic { border-radius: 0; }
+  /* o que continua redondo (fotos de pessoas nas listas) não leva o chanfro */
+  .arena .arena-pk-row .arena-ava, .arena .arena-pk-pick .arena-ava { corner-shape: round; }
 }
 
 /* ═════════════════════════ 2) página do desafio e folha do regulamento ═════════════════════════ */
