@@ -22,8 +22,8 @@ import {
 
 /** One look per situation, all on the same 100 px button: only "Enviar" is the call to action. */
 const APPLY_STATE_BUTTON: Record<CompanyApplyState, string> = {
-  open: "bg-gray-900 dark:bg-[#fafafa] text-white dark:text-[#10151c] hover:bg-black dark:hover:bg-white shadow-[0_2px_10px_-3px_rgba(0,0,0,0.1)] active:scale-95",
-  member: "bg-teal-50 text-teal-700 border border-teal-200 dark:bg-[rgba(36,207,222,.14)] dark:text-[#24cfde] dark:border-[rgba(36,207,222,.34)]",
+  open: "bg-gray-900 dark:bg-[#fafafa] text-white dark:text-[#111213] hover:bg-black dark:hover:bg-white shadow-[0_2px_10px_-3px_rgba(0,0,0,0.1)] active:scale-95",
+  member: "bg-teal-50 text-teal-700 border border-teal-200 dark:bg-[rgba(94, 211, 199,.14)] dark:text-[#5ed3c7] dark:border-[rgba(94, 211, 199,.34)]",
   applied: "bg-amber-50 text-amber-700 border border-amber-200 dark:bg-[#3b2e1f] dark:text-[#ffc16b] dark:border-[rgba(255,193,107,.34)]",
   closed: "bg-slate-100 text-slate-500 border border-slate-200 dark:bg-nvu-strip dark:text-nvu-muted dark:border-nvu-line",
 };
@@ -187,7 +187,7 @@ export default function JoinCompany({ mode = "join", onBack, initialFocus }: { m
           <div className="w-16 h-16 bg-blue-50 dark:bg-blue-500/10 dark:border-blue-500/40 rounded-2xl flex items-center justify-center mx-auto mb-5 text-blue-600 shadow-sm dark:shadow-none border border-blue-100 dark:border-blue-500/20/50">
             <Building2 size={28} strokeWidth={2} />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-nvu-text tracking-tight">
+          <h1 className="nvu-rota-title text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-nvu-text tracking-tight">
             {browse ? "Empresas" : "Encontre sua Frota"}
           </h1>
           <p className="nvu-page-description text-gray-500 dark:text-nvu-muted mt-2 max-w-[280px] sm:max-w-md mx-auto">

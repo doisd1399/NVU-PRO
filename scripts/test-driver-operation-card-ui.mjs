@@ -50,7 +50,7 @@ try {
   await context.route("**/*", async route => {
     const u = new URL(route.request().url());
     assert.equal(u.hostname, "127.0.0.1", "Only isolated local assets are allowed");
-    if (u.pathname.startsWith("/assets/")) return route.fulfill({ body: await fs.readFile(path.join(root, "public", u.pathname)), contentType: "font/woff2" });
+    if (u.pathname.startsWith("/assets/")) { const file = await fs.access(path.join(root, "dist", u.pathname)).then(() => path.join(root, "dist", u.pathname), () => path.join(root, "public", u.pathname)); return route.fulfill({ body: await fs.readFile(file), contentType: "font/woff2" }); }
     return route.fulfill({ body: html, contentType: "text/html" });
   });
   const page = await context.newPage(); page.on("pageerror", error => errors.push(error.message));

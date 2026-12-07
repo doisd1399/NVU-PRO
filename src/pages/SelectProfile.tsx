@@ -154,7 +154,7 @@ const PendingApplicationsAccess = React.memo(function PendingApplicationsAccess(
               >
                 <ArrowLeft size={17} />
               </button>
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-nvu-text tracking-tight">
+              <h1 className="nvu-rota-title text-2xl font-bold text-slate-900 dark:text-nvu-text tracking-tight">
                 Pendências
               </h1>
               <p className="text-sm text-slate-500 dark:text-nvu-muted mt-1">
@@ -672,7 +672,7 @@ export default function SelectProfile() {
           <p className="text-slate-500 dark:text-nvu-muted text-[13px] font-medium mb-1.5 opacity-80 uppercase tracking-wider">
             Bem-vindo(a) de volta
           </p>
-          <h1 className="text-2xl sm:text-[26px] font-semibold text-slate-900 dark:text-nvu-text tracking-tight">
+          <h1 className="nvu-rota-title text-2xl sm:text-[26px] font-semibold text-slate-900 dark:text-nvu-text tracking-tight">
             Selecionar Perfil
           </h1>
         </div>

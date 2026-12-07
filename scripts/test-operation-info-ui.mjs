@@ -59,7 +59,7 @@ async function openWindow(viewport, { mobile = true, userAgent } = {}) {
     const url = new URL(route.request().url());
     if (url.hostname === "cover-qa.test") return route.fulfill({ body: vehicleBytes, contentType: "image/jpeg", headers: { "access-control-allow-origin": "*" } });
     if (url.hostname !== "127.0.0.1") { outbound.push(url.href); return route.abort(); }
-    if (url.pathname.endsWith(".woff2")) return route.fulfill({ contentType: "font/woff2", body: await fs.readFile(path.join(root, "public", url.pathname)) });
+    if (url.pathname.endsWith(".woff2")) return route.fulfill({ contentType: "font/woff2", body: await fs.readFile(await fs.access(path.join(root, "dist", url.pathname)).then(() => path.join(root, "dist", url.pathname), () => path.join(root, "public", url.pathname))) });
     return route.fulfill({ contentType: "text/html", body: html });
   });
   // The fixtures are dated October 2026; the checks must not depend on the day they run.

@@ -1,24 +1,24 @@
 /* Approved assignment flow: shared app colors, compact cards and deliberate spacing. */
 .nvu-assignment-theme, .nvu-assignment-page {
   --assignment-paper: var(--nvu-surface, #fff);
-  --assignment-page: var(--nvu-page, #f7f9fa);
-  --assignment-soft: var(--nvu-strip, #edf1f4);
-  --assignment-text: var(--nvu-text, #182332);
-  --assignment-muted: #5c6c7d;
-  --assignment-line: #d7e0e6;
-  --assignment-control-line: #a7b7c2;
+  --assignment-page: var(--nvu-page, #f7f7f7);
+  --assignment-soft: var(--nvu-strip, #efefef);
+  --assignment-text: var(--nvu-text, #171717);
+  --assignment-muted: #66696c;
+  --assignment-line: #dedfe0;
+  --assignment-control-line: #c4c7ca;
   --assignment-action: #147659;
   --assignment-selected: #edf6f3;
   --assignment-selected-line: #7cae9f;
   color: var(--assignment-text);
 }
 .dark .nvu-assignment-theme, .dark .nvu-assignment-page {
-  --assignment-muted: var(--nvu-muted, #b3c0cb);
-  --assignment-line: var(--nvu-line, #405562);
-  --assignment-control-line: var(--nvu-control-line, #6d8595);
+  --assignment-muted: var(--nvu-muted, #c4c7ca);
+  --assignment-line: var(--nvu-line, #3a3d40);
+  --assignment-control-line: var(--nvu-control-line, #6e7378);
   --assignment-action: #71d5ac;
-  --assignment-selected: var(--nvu-strip, #23353e);
-  --assignment-selected-line: #718e99;
+  --assignment-selected: var(--nvu-strip, #232528);
+  --assignment-selected-line: #6e7378;
 }
 .nvu-assignment-page {
   width: 100%;

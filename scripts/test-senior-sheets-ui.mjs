@@ -267,7 +267,7 @@ try {
     await check(`Guias: um guia por vez com seletor, ícone no título, legenda e etapas; sem manual genérico (${theme}, ${name})`, async () => {
       const { context, page } = await open("manual", { theme, viewport, role: "admin" });
       await page.getByTestId("guides-page").waitFor();
-      assert.equal(await page.locator("h1").innerText(), "Guia do Empresário", "admin sees the company guide first");
+      assert.equal((await page.locator("h1").textContent()).trim(), "Guia do Empresário", "admin sees the company guide first");
       assert.deepEqual(await page.locator('[role="tab"]').allInnerTexts(), ["Motorista", "Empresário"]);
       assert.equal(await page.locator('[role="tab"][aria-selected="true"]').innerText(), "Empresário");
       // ordem aprovada: ícone ao lado do título, legenda, depois os botões Motorista/Empresário, depois o PDF e as etapas
@@ -284,7 +284,7 @@ try {
       assert.equal(await page.locator('[data-guide-card="company"][data-guide-source="bundled"]').count(), 1);
       await shot(page, `guides-company-${theme}-${name}`);
       await page.locator('[data-guide-tab="driver"]').click();
-      assert.equal(await page.locator("h1").innerText(), "Guia do Motorista");
+      assert.equal((await page.locator("h1").textContent()).trim(), "Guia do Motorista");
       assert.equal(await page.locator('[role="tab"][aria-selected="true"]').innerText(), "Motorista");
       assert(await page.getByText("Entre na empresa certa").isVisible());
       assert.equal(await page.getByText("Empresa e simulador").count(), 0, "one guide at a time");
@@ -509,7 +509,7 @@ const norm = text => text.replace(/[\u00a0\u202f]/g, " ");
   await check("Guias: motorista abre no guia do motorista", async () => {
     const { context, page } = await open("manual", { role: "driver" });
     await page.getByTestId("guides-page").waitFor();
-    assert.equal(await page.locator("h1").innerText(), "Guia do Motorista");
+    assert.equal((await page.locator("h1").textContent()).trim(), "Guia do Motorista");
     await context.close();
   });
   await check("Manual: guia enviado pelo Sênior aparece com data e tamanho e o botão baixa o arquivo novo", async () => {

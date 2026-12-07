@@ -258,7 +258,7 @@ export default function Operations() {
       {/* Cabeçalho */}
       <div className="flex flex-row items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-nvu-text tracking-tight">
+          <h1 className="nvu-rota-title text-2xl font-bold text-gray-900 dark:text-nvu-text tracking-tight">
             Operações
           </h1>
           <p className="nvu-page-description text-gray-500 dark:text-nvu-muted mt-1">

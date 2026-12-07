@@ -34,7 +34,7 @@ export default function Diagnostics() {
             <button onClick={() => navigate(-1)} className="p-2 hover:bg-gray-200 dark:hover:bg-nvu-surface rounded-full transition-colors">
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <h1 className="text-2xl font-bold tracking-tight">System Diagnostics</h1>
+            <h1 className="nvu-rota-title text-2xl font-bold tracking-tight">System Diagnostics</h1>
           </div>
           <button
             onClick={performCheck}

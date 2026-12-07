@@ -10,7 +10,7 @@ import { AchievementsSection } from "../achievements/AchievementsPanel";
 import type { CompanyProfile, Contract, Job } from "../../context/AppContext";
 import { resolveOperationContract } from "../../lib/operationResultSummary";
 import { deriveCurrentOperationProgress } from "../../lib/currentOperation";
-import { useRotaHome, useVisibleListFit } from "../../hooks/useRotaHome";
+import { useVisibleListFit } from "../../hooks/useVisibleListFit";
 import "../../styles/HomeRota.css";
 
 export type IdleView = "menu" | "works" | "history" | "achievements";
@@ -47,7 +47,6 @@ export function DriverIdlePanel({ online, suspended, onAvailabilityChange, onPro
   const id = React.useId();
   const listRef = React.useRef<HTMLDivElement>(null);
   // Tema Rota só no menu do painel; as telas internas (Trabalhos, Histórico, Conquistas) ficam como estão.
-  useRotaHome(view === "menu");
   useVisibleListFit(listRef, view === "menu");
   const items: IdleMenuItem[] = [
     { id: "current", label: "Trabalho atual", icon: Truck, hint: current ? [current.name, current.progress].filter(Boolean).join(" · ") : "Nenhum em andamento", disabled: !current, onSelect: onCurrent },

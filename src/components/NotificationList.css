@@ -6,6 +6,6 @@
 .nvu-notif-row-text { min-width: 0; flex: 1; }
 .nvu-notif-dismiss { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 999px; background: transparent; cursor: pointer; }
 .nvu-notif-group-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px; }
-.nvu-notif-item + .nvu-notif-item { border-top: 1px solid rgba(148, 163, 184, .22); }
-.nvu-notif-group-head { border-bottom: 1px solid rgba(148, 163, 184, .22); }
-.nvu-notif-clear { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; padding: 7px 14px; border: 1px solid rgba(148, 163, 184, .35); border-radius: 999px; background: transparent; font-size: 12px; font-weight: 600; cursor: pointer; }
+.nvu-notif-item + .nvu-notif-item { border-top: 1px solid rgba(158, 162, 166, .22); }
+.nvu-notif-group-head { border-bottom: 1px solid rgba(158, 162, 166, .22); }
+.nvu-notif-clear { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; padding: 7px 14px; border: 1px solid rgba(158, 162, 166, .35); border-radius: 999px; background: transparent; font-size: 12px; font-weight: 600; cursor: pointer; }

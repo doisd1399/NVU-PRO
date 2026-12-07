@@ -7,7 +7,7 @@ export function DriverStatusRow({ online, suspended, onChange }: {
   onChange: (online: boolean) => void;
 }) {
   return <div className="nvu-driver-status-row">
-    <span aria-hidden="true" className={cn("nvu-driver-status-dot h-2.5 w-2.5 rounded-full shrink-0", online ? "bg-[#0cb49f]" : "bg-gray-300 dark:bg-nvu-line")} />
+    <span aria-hidden="true" className={cn("nvu-driver-status-dot h-2.5 w-2.5 rounded-full shrink-0", online ? "bg-[#1e9ba6]" : "bg-gray-300 dark:bg-nvu-line")} />
     <span className="nvu-driver-status-label">Status</span>
     <span className="nvu-driver-status-value">{suspended ? "Suspenso" : online ? "Disponível" : "Indisponível"}</span>
     <label className={cn("relative inline-flex items-center shrink-0", suspended ? "cursor-not-allowed opacity-60" : "cursor-pointer")}>

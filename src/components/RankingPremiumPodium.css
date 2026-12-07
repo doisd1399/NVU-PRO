@@ -3,15 +3,15 @@
 @font-face { font-family: "NVU Podium"; src: url("/assets/ranking-podium/fonts/roboto-900.woff2") format("woff2"); font-weight: 800 900; font-style: normal; font-display: swap; }
 
 :where(.nvu-gamer-ranking, .nvu-premium-podium, .nvu-gamer-leaderboard) {
-  --gamer-bg: var(--nvu-page, #f6f9fa);
+  --gamer-bg: var(--nvu-page, #f7f7f7);
   --gamer-panel: #fff;
-  --gamer-panel-soft: #edf3f6;
-  --gamer-text: #172330;
-  --gamer-muted: #6b7d8f;
-  --gamer-border: #e0e8ee;
-  --gamer-accent: #009bb3;
-  --gamer-accent-bright: #0bc4d9;
-  --gamer-accent-soft: #e7f6f8;
+  --gamer-panel-soft: #f4f4f4;
+  --gamer-text: #232528;
+  --gamer-muted: #6e7378;
+  --gamer-border: #eaeaea;
+  --gamer-accent: #1e9ba6;
+  --gamer-accent-bright: #1e9ba6;
+  --gamer-accent-soft: #e2efef;
   --gamer-leader-bg: #fff;
   color-scheme: light;
 }
@@ -29,19 +29,19 @@
   color-scheme: dark;
 }
 .nvu-metal-gold { --rank-metal: #e6a800; --rank-highlight: #fff0ab; --rank-lowlight: #bb8308; }
-.nvu-metal-silver { --rank-metal: #8d9db4; --rank-highlight: #e8edf3; --rank-lowlight: #718198; }
+.nvu-metal-silver { --rank-metal: #9ea2a6; --rank-highlight: #eaeaea; --rank-lowlight: #6e7378; }
 .nvu-metal-bronze { --rank-metal: #cc8756; --rank-highlight: #f6d4b9; --rank-lowlight: #a56b42; }
-.nvu-metal-neutral { --rank-metal: #8194a5; --rank-highlight: #e3eaf0; --rank-lowlight: #65798e; }
+.nvu-metal-neutral { --rank-metal: #9ea2a6; --rank-highlight: #eaeaea; --rank-lowlight: #6e7378; }
 .dark .nvu-metal-gold { --rank-metal: #efc351; --rank-highlight: #fff0bc; --rank-lowlight: #c59329; }
-.dark .nvu-metal-silver { --rank-metal: #b3c2d4; --rank-highlight: #e6edf7; --rank-lowlight: #839ab1; }
+.dark .nvu-metal-silver { --rank-metal: #c4c7ca; --rank-highlight: #eaeaea; --rank-lowlight: #9ea2a6; }
 .dark .nvu-metal-bronze { --rank-metal: #e2a679; --rank-highlight: #f7d3b8; --rank-lowlight: #b37a53; }
 
 /* The approved podium is real layout and gradients, never a screenshot of data. */
 .nvu-premium-podium {
-  --podium-edge: #e5ebee; --podium-front: #f8fafb; --podium-center: #fff;
+  --podium-edge: #eaeaea; --podium-front: #f7f7f7; --podium-center: #fff;
   --podium-deck: #fff; --podium-rim: #ffffffd9;
   width: 100%; max-width: 660px; margin-inline: auto; container-type: inline-size;
-  color: var(--gamer-text); font-family: "NVU Podium", system-ui, sans-serif;
+  color: var(--gamer-text); font-family: "Urbanist", system-ui, sans-serif;
 }
 .nvu-podium-scene {
   display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.08fr) minmax(0,1fr);
@@ -68,7 +68,7 @@
 .nvu-podium-participant:focus-visible { outline: 2px solid var(--gamer-muted); outline-offset: 4px; border-radius: 16px; }
 .nvu-podium-plinth {
   position: absolute; inset: auto 1px 0; height: var(--podium-base-height); z-index: -1;
-  filter: drop-shadow(0 3px 2px #20364614) drop-shadow(0 8px 8px #20364607);
+  filter: drop-shadow(0 3px 2px #2c2f3214) drop-shadow(0 8px 8px #2c2f3207);
 }
 .nvu-podium-plinth svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .nvu-podium-portrait-shell {
@@ -77,7 +77,7 @@
   padding: clamp(7px, 2cqw, 12px); box-sizing: border-box;
   border: 1px solid color-mix(in srgb, var(--gamer-border) 38%, transparent);
   border-radius: clamp(12px, 3.7cqw, 22px); background: var(--gamer-panel);
-  box-shadow: 0 5px 8px #243a4b15, inset 0 1px 0 #ffffffb3;
+  box-shadow: 0 5px 8px #383b3e15, inset 0 1px 0 #ffffffb3;
 }
 /* All three holders use the same neutral edge: no cyan/gold outline on first place. */
 .nvu-podium-photo {
@@ -102,8 +102,8 @@
 .nvu-podium-initials, .nvu-podium-vacancy-photo { display: flex !important; align-items: center; justify-content: center; font-size: clamp(20px, 6cqw, 34px); font-weight: 500; }
 .nvu-podium-vacancy { color: var(--gamer-muted); font-size: clamp(9px, 2.8cqw, 14px); }
 .nvu-gamer-crown { display: block; width: 14px; height: 14px; flex: none; }
-.nvu-gamer-route { width: 13px; height: 13px; flex: none; color: var(--gamer-accent-bright); filter: drop-shadow(0 1px 1px #0e8f9c1f); }
-.dark .nvu-premium-podium { --podium-edge: #1a2532; --podium-front: #253442; --podium-center: #2a3947; --podium-deck: #314150; --podium-rim: #ffffff12; }
+.nvu-gamer-route { width: 13px; height: 13px; flex: none; color: var(--gamer-accent-bright); filter: drop-shadow(0 1px 1px #0f76801f); }
+.dark .nvu-premium-podium { --podium-edge: #232528; --podium-front: #2c2f32; --podium-center: #383b3e; --podium-deck: #3a3d40; --podium-rim: #ffffff12; }
 .dark .nvu-podium-plinth { filter: drop-shadow(0 4px 5px #0003); }
 .dark .nvu-podium-portrait-shell { box-shadow: 0 5px 8px #0003, inset 0 1px 0 #ffffff12; }
 @media (min-width: 620px) {

@@ -305,10 +305,10 @@ export function GlobalMenu({
               )}
               <div className="flex-1 min-w-0 pr-2">
                 <p className="text-sm font-bold text-gray-900 dark:text-nvu-text truncate">{currentUserName}</p>
-                <p className="text-[11px] text-[#0cb49f] dark:text-[#0cb49f] font-semibold truncate leading-tight mt-0.5">{roleLabel}</p>
+                <p className="text-[11px] text-[#1e9ba6] dark:text-[#1e9ba6] font-semibold truncate leading-tight mt-0.5">{roleLabel}</p>
               </div>
             </div>
-            <ChevronDown size={16} className={cn("text-gray-400 transition-transform duration-200", isProfileMenuOpen ? "rotate-180 text-[#0cb49f] dark:text-[#0cb49f]" : "")} />
+            <ChevronDown size={16} className={cn("text-gray-400 transition-transform duration-200", isProfileMenuOpen ? "rotate-180 text-[#1e9ba6] dark:text-[#1e9ba6]" : "")} />
           </div>
         </div>
 
@@ -381,7 +381,7 @@ export function GlobalMenu({
         ) : (
           <nav className="nvu-profile-menu-nav flex-1 px-4 py-6 space-y-2 overflow-y-auto" aria-label="Páginas e recursos">
             {driverItems.map((item) => (
-              <NavLink key={item.path} to={item.path} state={item.state} end={item.exact} onPointerDown={() => { void preloadRoute(item.path).catch(() => undefined); }} onMouseEnter={() => { void preloadRoute(item.path).catch(() => undefined); }} onFocus={() => { void preloadRoute(item.path).catch(() => undefined); }} onClick={(event) => (onNavigate ? onNavigate(event, item.path, item.state) : onClose())} className={({ isActive }) => cn("nvu-profile-menu-item flex items-center gap-3 px-4 py-2.5 rounded-xl text-[13px] font-medium transition-colors", isActive ? "bg-[#0cb49f]/10 dark:bg-[#0cb49f]/10 text-[#0cb49f] dark:text-[#0cb49f]" : "text-gray-600 dark:text-nvu-text-soft hover:bg-gray-50 dark:hover:bg-nvu-strip hover:text-gray-900 dark:hover:text-nvu-text") }>
+              <NavLink key={item.path} to={item.path} state={item.state} end={item.exact} onPointerDown={() => { void preloadRoute(item.path).catch(() => undefined); }} onMouseEnter={() => { void preloadRoute(item.path).catch(() => undefined); }} onFocus={() => { void preloadRoute(item.path).catch(() => undefined); }} onClick={(event) => (onNavigate ? onNavigate(event, item.path, item.state) : onClose())} className={({ isActive }) => cn("nvu-profile-menu-item flex items-center gap-3 px-4 py-2.5 rounded-xl text-[13px] font-medium transition-colors", isActive ? "bg-[#1e9ba6]/10 dark:bg-[#1e9ba6]/10 text-[#1e9ba6] dark:text-[#1e9ba6]" : "text-gray-600 dark:text-nvu-text-soft hover:bg-gray-50 dark:hover:bg-nvu-strip hover:text-gray-900 dark:hover:text-nvu-text") }>
                 <item.icon size={18} />{item.label}
               </NavLink>
             ))}
@@ -397,7 +397,7 @@ export function GlobalMenu({
               </div>
               <span className="text-[13px] font-bold text-gray-900 dark:text-nvu-text">Modo Escuro</span>
             </div>
-            <button type="button" onClick={onToggleTheme} role="switch" aria-checked={theme === "dark"} className={cn("nvu-profile-menu-theme-switch relative w-10 h-6 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#0cb49f] focus:ring-offset-2 dark:focus:ring-offset-nvu-surface", theme === "dark" ? "bg-[#0cb49f]" : "bg-gray-200")} aria-label="Alternar modo escuro">
+            <button type="button" onClick={onToggleTheme} role="switch" aria-checked={theme === "dark"} className={cn("nvu-profile-menu-theme-switch relative w-10 h-6 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#1e9ba6] focus:ring-offset-2 dark:focus:ring-offset-nvu-surface", theme === "dark" ? "bg-[#1e9ba6]" : "bg-gray-200")} aria-label="Alternar modo escuro">
               <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full bg-white dark:bg-nvu-page shadow-sm transition-transform", theme === "dark" ? "translate-x-4" : "")} />
             </button>
           </div>

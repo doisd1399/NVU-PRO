@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-// 1.0.674 — tema Rota (claro e escuro) na Central de gestão. Rotas reais (AdminLayout -> Fleet -> OperationsTab ->
-// ManagementDashboard) com o CSS de produção. Gerado a partir de test-central-gestao-approved-ui.mjs.
+// 1.0.675 — tema Rota (claro e escuro) em todo o app, visto pela empresa: a Central de gestão, as outras abas e Trabalhos
+// ativos. Rotas reais (AdminLayout -> Fleet -> OperationsTab -> ManagementDashboard) com o CSS de produção. Veio de
+// test-home-rota-674-central-ui.mjs (1.0.674, tema só na Central).
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -10,7 +11,7 @@ import { build } from "esbuild";
 // production CSS. Only session/remote adapters and secondary pages are fixtures.
 const root = process.cwd();
 const audit489 = false;
-const output = path.resolve("verification/home-rota-674/central");
+const output = path.resolve("verification/rota-675/central");
 await fs.mkdir(output, { recursive: true });
 let playwright;
 try { playwright = await import("playwright"); }
@@ -120,7 +121,8 @@ async function fresh(reset = true) {
   await page.goto("http://127.0.0.1:43828/"); await ready();
 }
 const setTheme=async theme=>{await page.evaluate(value=>window.dispatchEvent(new CustomEvent("nvu:theme-change",{detail:value})),theme);await page.waitForFunction(theme=>document.documentElement.classList.contains("dark")===(theme==="dark"),theme);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await page.waitForTimeout(450);};
-const rota=()=>page.evaluate(()=>document.documentElement.classList.contains("nvu-rota-home"));
+// O tema não depende mais de uma classe por página (a nvu-rota-home da 1.0.674 saiu): o fundo do app já é o do tema.
+const rota=()=>page.evaluate(()=>{const html=document.documentElement,bg=getComputedStyle(document.body).backgroundColor;return !html.classList.contains("nvu-rota-home")&&bg===(html.classList.contains("dark")?"rgb(17, 18, 19)":"rgb(244, 244, 244)");});
 async function heading(){
   return page.evaluate(()=>{const h=document.querySelector(".nvu-workspace-page-title"),h1=h.querySelector("h1"),p=h.querySelector("p"),a=h1.getBoundingClientRect(),b=p.getBoundingClientRect(),hs=getComputedStyle(h1),ps=getComputedStyle(p);
     const range=document.createRange();range.selectNodeContents(h1);const text=range.getBoundingClientRect();range.selectNodeContents(p);const desc=range.getBoundingClientRect();
@@ -161,17 +163,19 @@ try {
     await page.screenshot({ path: path.join(output, "central-escuro-fim-da-lista.png") });
     await page.locator(".nvu-central-action-list").evaluate(n => n.scrollTo({ top: 0 }));
   });
-  await check("Outras abas da Central e Trabalhos ativos não recebem o tema", async () => {
-    await page.evaluate(() => window.__go("/admin/fleet", { state: { activeTab: "fleet" } })); await page.waitForFunction(() => window.__route.state?.activeTab === "fleet");
-    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-    assert.equal(await rota(), false);
-    await page.evaluate(() => window.__go("/admin/fleet", { state: { activeTab: "operations" } })); await page.getByTestId("management-dashboard").waitFor();
-    await page.waitForFunction(() => document.documentElement.classList.contains("nvu-rota-home"));
-    await page.locator(".nvu-central-action", { hasText: "Trabalhos ativos" }).click();
-    await page.waitForFunction(() => !document.documentElement.classList.contains("nvu-rota-home"));
+  await check("Outras abas da Central e Trabalhos ativos também ficam no tema", async () => {
+    const frame = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await page.evaluate(() => window.__go("/admin/fleet", { state: { activeTab: "fleet" } })); await page.waitForFunction(() => window.__route.state?.activeTab === "fleet"); await frame();
+    assert.equal(await rota(), true, "aba Frota");
+    const fleet = await page.evaluate(() => { const h = [...document.querySelectorAll(".nvu-workspace-page-heading h1")].find(n => n.getClientRects().length); return h && { text: h.textContent, font: getComputedStyle(h).fontFamily, transform: getComputedStyle(h).textTransform }; });
+    assert(fleet, "Frota has its page title"); assert.match(fleet.font, /Saira NVU/); assert.equal(fleet.transform, "uppercase");
+    await page.evaluate(() => window.__go("/admin/fleet", { state: { activeTab: "operations" } })); await page.getByTestId("management-dashboard").waitFor(); await frame();
+    assert.equal(await rota(), true);
+    await page.locator(".nvu-central-action", { hasText: "Trabalhos ativos" }).click(); await frame();
     assert.equal(await page.locator("[data-testid=management-dashboard]:visible").count(), 0);
-    await page.evaluate(() => window.__go("/admin/fleet", { state: { activeTab: "operations" } })); await page.getByTestId("management-dashboard").waitFor();
-    await page.waitForFunction(() => document.documentElement.classList.contains("nvu-rota-home"));
+    assert.equal(await rota(), true, "Trabalhos ativos");
+    await page.evaluate(() => window.__go("/admin/fleet", { state: { activeTab: "operations" } })); await page.getByTestId("management-dashboard").waitFor(); await frame();
+    assert.equal(await rota(), true);
   });
   await check("Tema Rota também no claro: papel branco sobre cinza, placa chanfrada e etiquetas verde-água", async () => {
     await setTheme("light"); assert.equal(await rota(), true);
@@ -204,7 +208,7 @@ try {
     await page.screenshot({ path: path.join(output, "central-escuro-360.png") });
   });
   assert.deepEqual(errors, [], "Browser exceptions"); assert.deepEqual(outbound, [], "Unexpected external access");
-  await fs.mkdir("reports", { recursive: true }); await fs.writeFile("reports/home-rota-674-central-ui.json", JSON.stringify({ suite: "home-rota-674-central-ui", results }, null, 2));
-  console.log("HOME_ROTA_674_CENTRAL_UI_PASS " + results.length + " checks");
+  await fs.mkdir("reports", { recursive: true }); await fs.writeFile("reports/rota-675-central-ui.json", JSON.stringify({ suite: "rota-675-central-ui", results }, null, 2));
+  console.log("ROTA_675_CENTRAL_UI_PASS " + results.length + " checks");
 } catch (error) { console.error("BROWSER_ERRORS", errors); await page.screenshot({ path: path.join(output, "failure.png"), fullPage: true }); throw error; }
 finally { await browser.close(); }

@@ -154,7 +154,7 @@ export default function AuditPage() {
 
   return (
     <div className="p-8 bg-white dark:bg-nvu-page min-h-screen text-black dark:text-white">
-      <h1 className="text-2xl font-bold mb-4">Auditoria</h1>
+      <h1 className="nvu-rota-title text-2xl font-bold mb-4">Auditoria</h1>
       <pre className="whitespace-pre-wrap font-mono text-sm">{report}</pre>
     </div>
   );

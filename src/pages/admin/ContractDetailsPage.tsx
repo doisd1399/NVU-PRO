@@ -233,7 +233,7 @@ export default function ContractDetailsPage() {
             >
               <ArrowLeft size={20} className="text-gray-600 dark:text-nvu-text-soft" />
             </button>
-            <h1 className="text-xl font-bold text-gray-900 dark:text-nvu-text">Detalhes da Operação</h1>
+            <h1 className="nvu-rota-title text-xl font-bold text-gray-900 dark:text-nvu-text">Detalhes da Operação</h1>
           </div>
           
           <div className="flex items-center gap-2">

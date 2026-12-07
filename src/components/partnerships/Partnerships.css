@@ -33,7 +33,7 @@
 
 /* botões compactos */
 .b2p-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 18px; border-radius: 11px; font-size: 14px; font-weight: 650; border: 1px solid transparent; white-space: nowrap; }
-.b2p-btn[data-v="primary"] { background: var(--central-accent); color: #04222a; }
+.b2p-btn[data-v="primary"] { background: var(--central-accent); color: #ffffff; }
 .b2p-btn[data-v="primary"]:disabled { background: color-mix(in srgb, var(--central-accent) 28%, var(--central-soft)); color: var(--central-muted); }
 .b2p-btn[data-v="ghost"] { border-color: var(--central-line); background: var(--central-soft); }
 .b2p-btn[data-v="text"] { padding: 0 10px; color: var(--central-text); font-weight: 600; }

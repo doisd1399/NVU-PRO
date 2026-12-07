@@ -379,7 +379,7 @@ export default function Reports({
             <ArrowLeft size={16} />
           </button>
           <div className="flex flex-col justify-center">
-            <h1 className="text-[16px] sm:text-[18px] font-bold text-slate-900 dark:text-white tracking-tight leading-none">
+            <h1 className="nvu-rota-title text-[16px] sm:text-[18px] font-bold text-slate-900 dark:text-white tracking-tight leading-none">
               Relatórios
             </h1>
             <p className="nvu-page-description text-slate-500 dark:text-nvu-muted mt-1">
@@ -524,7 +524,7 @@ export default function Reports({
 
         {/* Info Notice */}
         <div className="nvu-company-reports-notice mt-5 mb-4">
-          <div className="bg-[#f8fafc] dark:bg-blue-900/10 border border-blue-100 dark:border-blue-800/30 rounded-[12px] p-3.5 flex gap-2.5 shadow-sm">
+          <div className="bg-[#f4f4f4] dark:bg-blue-900/10 border border-blue-100 dark:border-blue-800/30 rounded-[12px] p-3.5 flex gap-2.5 shadow-sm">
             <Info className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" size={18} />
             <p className="text-[12px] text-slate-600 dark:text-nvu-text-soft font-medium leading-relaxed">
               Os dados refletem o histórico oficial e excluem entregas rejeitadas, canceladas ou viagens ainda em andamento.

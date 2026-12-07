@@ -2,7 +2,7 @@ import React, { useId, useLayoutEffect, useRef } from "react";
 import { ArrowRight, BellRing, CalendarDays, ChevronDown, ClipboardPaste, Handshake, Headset, Wallet, List, MapPinned, Pencil, Swords, Truck, UsersRound, Warehouse } from "lucide-react";
 import "./ManagementDashboard.css";
 import "../../../styles/HomeRota.css";
-import { useRotaHome, useVisibleListFit } from "../../../hooks/useRotaHome";
+import { useVisibleListFit } from "../../../hooks/useVisibleListFit";
 
 export type ManagementAction = "operations" | "assign" | "activeJobs" | "teams" | "hr" | "fleet" | "trips" | "partnerships" | "rewards" | "competitions";
 const actions = [
@@ -56,7 +56,6 @@ export function ManagementDashboard({ periodLabel, periodDescription, onPeriod, 
   const id = useId();
   const listRef = useRef<HTMLDivElement>(null);
   // Tema Rota só enquanto a Central de gestão está à vista (o painel fica retido ao trocar de aba).
-  useRotaHome(active);
   useVisibleListFit(listRef, active);
   return <div className="nvu-central-dashboard" data-testid="management-dashboard">
     <section className="nvu-central-section nvu-central-summary" aria-labelledby={`${id}-summary`}>

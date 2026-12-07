@@ -307,7 +307,7 @@ export function OperationResultModal({
               {!isInProgress && onRequestNewJob && <div className="p-3 border-t border-gray-100 dark:border-nvu-line/60 bg-white dark:bg-nvu-surface shrink-0">
                 <button
                   onClick={onRequestNewJob}
-                  className="w-full bg-[#1f242d] hover:bg-[#2a303c] dark:bg-emerald-500 dark:hover:bg-emerald-600 text-white font-bold py-2.5 rounded-xl shadow-md dark:shadow-[0_4px_14px_rgba(16,185,129,0.3)] hover:shadow-lg dark:hover:shadow-[0_6px_20px_rgba(16,185,129,0.4)] transition-all duration-300 flex items-center justify-center text-[14px]"
+                  className="w-full bg-[#232528] hover:bg-[#2c2f32] dark:bg-emerald-500 dark:hover:bg-emerald-600 text-white font-bold py-2.5 rounded-xl shadow-md dark:shadow-[0_4px_14px_rgba(16,185,129,0.3)] hover:shadow-lg dark:hover:shadow-[0_6px_20px_rgba(16,185,129,0.4)] transition-all duration-300 flex items-center justify-center text-[14px]"
                 >
                   Solicitar Novo Trabalho
                 </button>

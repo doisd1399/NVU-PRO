@@ -22,10 +22,10 @@ body .nvu-admin-shell.nvu-landscape-company .nvu-profile-cover-stack { margin-to
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--nvu-line, #dce4e8) transparent;
+  scrollbar-color: var(--nvu-line, #e2e3e4) transparent;
 }
 .nvu-landscape-company .nvu-company-fill::-webkit-scrollbar { width: 6px; }
-.nvu-landscape-company .nvu-company-fill::-webkit-scrollbar-thumb { border-radius: 999px; background: var(--nvu-line, #dce4e8); }
+.nvu-landscape-company .nvu-company-fill::-webkit-scrollbar-thumb { border-radius: 999px; background: var(--nvu-line, #e2e3e4); }
 
 /* ---- Atividade: compact header and one-row trips ------------------------------------------------------------- */
 .nvu-landscape-company .nvu-trip-history-header { align-items: center; margin: 8px 0 8px; padding: 0; }
@@ -38,7 +38,7 @@ body .nvu-admin-shell.nvu-landscape-company .nvu-profile-cover-stack { margin-to
   gap: 0;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--nvu-line, #dce4e8);
+  border: 1px solid var(--nvu-line, #e2e3e4);
   border-radius: 14px;
   background: var(--nvu-surface, #fff);
 }
@@ -51,12 +51,12 @@ body .nvu-admin-shell.nvu-landscape-company .nvu-profile-cover-stack { margin-to
   column-gap: 12px;
   padding: 6px 12px;
   border: 0;
-  border-bottom: 1px solid var(--nvu-line, #e5ebf0);
+  border-bottom: 1px solid var(--nvu-line, #eaeaea);
   border-radius: 0;
   box-shadow: none;
   background: transparent;
 }
-.nvu-landscape-company .nvu-trip-card:hover { background: var(--nvu-strip, #f1f5f8); }
+.nvu-landscape-company .nvu-trip-card:hover { background: var(--nvu-strip, #f4f4f4); }
 .nvu-landscape-company .nvu-trip-card-top,
 .nvu-landscape-company .nvu-trip-card-meta,
 .nvu-landscape-company .nvu-trip-card-foot { display: contents; }
@@ -94,7 +94,7 @@ body .nvu-admin-shell.nvu-landscape-company .nvu-profile-cover-stack { margin-to
 /* The list is one card; each closing is a row of title, earnings, trips and ticket/performance. */
 .nvu-landscape-company .nvu-company-reports-list { --nvu-fill-reserve: 52px; gap: 0; }
 .nvu-landscape-company .nvu-company-reports-list:has(> .nvu-company-report-card) {
-  border: 1px solid var(--nvu-line, #dce4e8);
+  border: 1px solid var(--nvu-line, #e2e3e4);
   border-radius: 14px;
   background: var(--nvu-surface, #fff);
 }
@@ -105,7 +105,7 @@ body .nvu-admin-shell.nvu-landscape-company .nvu-profile-cover-stack { margin-to
   gap: 10px;
   padding: 7px 14px;
   border: 0;
-  border-bottom: 1px solid var(--nvu-line, #e5ebf0);
+  border-bottom: 1px solid var(--nvu-line, #eaeaea);
   border-radius: 0;
   box-shadow: none;
   background: transparent;
@@ -129,7 +129,7 @@ body .nvu-admin-shell.nvu-landscape-company .nvu-profile-cover-stack { margin-to
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--nvu-line, #dce4e8) transparent;
+  scrollbar-color: var(--nvu-line, #e2e3e4) transparent;
 }
 .nvu-landscape-company .nvu-profile-ranking-layout[data-nvu-profile-view="statistics"] > * { margin: 0; min-width: 0; }
 .nvu-landscape-company .nvu-stats-ranking { grid-column: 1; grid-row: 1 / span 2; }

@@ -3,6 +3,8 @@ import App from "./App.tsx";
 import "./index.css";
 import "./styles/workspaceTheme.css";
 import "./styles/darkTheme.css";
+import "./styles/RotaTheme.css";
+import "./styles/HomeRota.css";
 import { installDeployRecovery } from "./lib/deployRecovery";
 import { prepareWebRuntime } from "./lib/webRuntimeRecovery";
 import { AppErrorBoundary } from "./components/common/AppErrorBoundary";

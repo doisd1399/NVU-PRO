@@ -2300,7 +2300,7 @@ export default function TripHistory({
                   <ArrowLeft size={20} className="stroke-[2.5]" />
                 </button>
               )}
-              <h1 className="text-lg md:text-xl font-bold text-gray-900 dark:text-white tracking-tight">
+              <h1 className="nvu-rota-title text-lg md:text-xl font-bold text-gray-900 dark:text-white tracking-tight">
                 Histórico
               </h1>
             </div>

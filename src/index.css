@@ -1,18 +1,23 @@
 @import "tailwindcss";
 
 @theme {
-  --color-blue-50: #f0f6fc;
-  --color-blue-100: #e2ecf8;
-  --color-blue-500: #1b6ec2;
-  --color-blue-600: #13559b;
-  --color-blue-700: #0d3c6d;
-  
+  /* Tema Rota (1.0.675) em todo o app: os cinzas do Tailwind viram o grafite neutro do Rota (sem o tom azulado) e os
+     azuis viram o verde-água do Rota, nos dois temas. Verde, vermelho, âmbar e laranja continuam como cores de estado. */
+  --font-sans: "Urbanist", ui-sans-serif, system-ui, sans-serif;
+  --color-slate-50: #f7f7f7; --color-slate-100: #efefef; --color-slate-200: #e2e3e4; --color-slate-300: #cdd0d2; --color-slate-400: #9ea2a6; --color-slate-500: #6e7378; --color-slate-600: #4f5357; --color-slate-700: #383b3e; --color-slate-800: #232528; --color-slate-900: #191b1d; --color-slate-950: #111213;
+  --color-gray-50: #f7f7f7; --color-gray-100: #efefef; --color-gray-200: #e2e3e4; --color-gray-300: #cdd0d2; --color-gray-400: #9ea2a6; --color-gray-500: #6e7378; --color-gray-600: #4f5357; --color-gray-700: #383b3e; --color-gray-800: #232528; --color-gray-900: #191b1d; --color-gray-950: #111213;
+  --color-zinc-50: #f7f7f7; --color-zinc-100: #efefef; --color-zinc-200: #e2e3e4; --color-zinc-300: #cdd0d2; --color-zinc-400: #9ea2a6; --color-zinc-500: #6e7378; --color-zinc-600: #4f5357; --color-zinc-700: #383b3e; --color-zinc-800: #232528; --color-zinc-900: #191b1d; --color-zinc-950: #111213;
+  --color-neutral-50: #f7f7f7; --color-neutral-100: #efefef; --color-neutral-200: #e2e3e4; --color-neutral-300: #cdd0d2; --color-neutral-400: #9ea2a6; --color-neutral-500: #6e7378; --color-neutral-600: #4f5357; --color-neutral-700: #383b3e; --color-neutral-800: #232528; --color-neutral-900: #191b1d; --color-neutral-950: #111213;
+  --color-stone-50: #f7f7f7; --color-stone-100: #efefef; --color-stone-200: #e2e3e4; --color-stone-300: #cdd0d2; --color-stone-400: #9ea2a6; --color-stone-500: #6e7378; --color-stone-600: #4f5357; --color-stone-700: #383b3e; --color-stone-800: #232528; --color-stone-900: #191b1d; --color-stone-950: #111213;
+  --color-blue-50: #edf7f6; --color-blue-100: #d4eeeb; --color-blue-200: #ade0da; --color-blue-300: #9ae2d9; --color-blue-400: #5ed3c7; --color-blue-500: #1e9ba6; --color-blue-600: #0f7680; --color-blue-700: #0b5961; --color-blue-800: #0a474d; --color-blue-900: #08383d; --color-blue-950: #052a2e;
+  --color-sky-50: #edf7f6; --color-sky-100: #d4eeeb; --color-sky-200: #ade0da; --color-sky-300: #9ae2d9; --color-sky-400: #5ed3c7; --color-sky-500: #1e9ba6; --color-sky-600: #0f7680; --color-sky-700: #0b5961; --color-sky-800: #0a474d; --color-sky-900: #08383d; --color-sky-950: #052a2e;
+  --color-cyan-50: #edf7f6; --color-cyan-100: #d4eeeb; --color-cyan-200: #ade0da; --color-cyan-300: #9ae2d9; --color-cyan-400: #5ed3c7; --color-cyan-500: #1e9ba6; --color-cyan-600: #0f7680; --color-cyan-700: #0b5961; --color-cyan-800: #0a474d; --color-cyan-900: #08383d; --color-cyan-950: #052a2e;
+  --color-teal-50: #edf7f6; --color-teal-100: #d4eeeb; --color-teal-200: #ade0da; --color-teal-300: #9ae2d9; --color-teal-400: #5ed3c7; --color-teal-500: #1e9ba6; --color-teal-600: #0f7680; --color-teal-700: #0b5961; --color-teal-800: #0a474d; --color-teal-900: #08383d; --color-teal-950: #052a2e;
+  --color-indigo-50: #edf7f6; --color-indigo-100: #d4eeeb; --color-indigo-200: #ade0da; --color-indigo-300: #9ae2d9; --color-indigo-400: #5ed3c7; --color-indigo-500: #1e9ba6; --color-indigo-600: #0f7680; --color-indigo-700: #0b5961; --color-indigo-800: #0a474d; --color-indigo-900: #08383d; --color-indigo-950: #052a2e;
   --color-green-500: #10b981;
   --color-green-600: #059669;
-  
   --color-red-500: #e11d48;
   --color-red-600: #be123c;
-
   --color-orange-500: #d97706;
   --color-orange-600: #b45309;
 }
@@ -44,38 +49,47 @@
 }
 
 :root {
-  --nvu-page: #f7f9fa;
-  --nvu-surface: #fff;
-  --nvu-strip: #edf1f4;
-  --nvu-line: #e8ecf0;
-  --nvu-text: #182332;
-  --nvu-muted: #788393;
-  --nvu-accent: #20a9b8;
-  --nvu-accent-soft: #edf9fa;
-  --nvu-on-accent: #10151c;
+  /* Tema Rota, claro: a mesma paleta do Painel Sênior e da Arena no claro. */
+  --nvu-page: #f4f4f4;
+  --nvu-surface: #ffffff;
+  --nvu-strip: #eaeaea;
+  --nvu-elevated: #ffffff;
+  --nvu-line: #dedfe0;
+  --nvu-control-line: #c4c7ca;
+  --nvu-track: #e3e4e5;
+  --nvu-dock: #ffffff;
+  --nvu-dock-line: #dedfe0;
+  --nvu-text: #171717;
+  --nvu-text-soft: #3a3d40;
+  --nvu-muted: #66696c;
+  --nvu-accent: #0f7680;
+  --nvu-accent-soft: #e2efef;
+  --nvu-on-accent: #ffffff;
+  --nvu-info: #0f7680;
+  --nvu-info-soft: #e2efef;
   --nvu-operation-warning: #b8660d;
   color-scheme: light;
 }
 
 :root.dark {
-  /* Single dark palette, including portaled dialogs and lazy-loaded pages. */
-  --nvu-page: #101a20;
-  --nvu-surface: #1a252d;
-  --nvu-strip: #23353e;
-  --nvu-elevated: #24343f;
-  --nvu-line: #405562;
-  --nvu-control-line: #6d8595;
-  --nvu-track: #344c59;
-  --nvu-dock: #23353e;
-  --nvu-dock-line: #526c7b;
-  --nvu-text: #f3f7f9;
-  --nvu-text-soft: #ced8e0;
-  --nvu-muted: #b3c0cb;
-  --nvu-accent: #24cfde;
-  --nvu-accent-soft: #153c45;
-  --nvu-on-accent: #101a20;
-  --nvu-info: #7fc2ff;
-  --nvu-info-soft: #1c354d;
+  /* Single dark palette, including portaled dialogs and lazy-loaded pages. Tema Rota: grafite neutro. */
+  --nvu-page: #111213;
+  --nvu-surface: #191b1d;
+  --nvu-strip: #232528;
+  --nvu-elevated: #232528;
+  --nvu-line: #2c2f32;
+  --nvu-control-line: #4a4f53;
+  --nvu-track: #2c2f32;
+  --nvu-dock: #191b1d;
+  --nvu-dock-line: #2c2f32;
+  --nvu-text: #eef0f1;
+  --nvu-text-soft: #c9ced1;
+  --nvu-muted: #a3a8ac;
+  --nvu-accent: #5ed3c7;
+  --nvu-accent-soft: #1b3432;
+  --nvu-on-accent: #111213;
+  --nvu-info: #5ed3c7;
+  --nvu-info-soft: #1b3432;
   --nvu-warning: #ffc16b;
   --nvu-operation-warning: #ff8800;
   --nvu-warning-soft: #3b2e1f;
@@ -147,11 +161,11 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 
 @layer base {
   body {
-    @apply bg-gray-50 text-gray-900 dark:bg-[#10151c] dark:text-[#fafafa] antialiased text-[15px];
+    @apply bg-nvu-page text-nvu-text antialiased text-[15px];
   }
   
   h1, h2, h3, h4, h5, h6 {
-    @apply tracking-tight font-semibold text-gray-900 dark:text-[#fafafa];
+    @apply tracking-tight font-semibold text-nvu-text;
   }
 
   p, span, div {
@@ -222,7 +236,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   [data-nvu-role-transition] {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
-    background-color: rgba(15, 23, 42, 0.42) !important;
+    background-color: rgba(17, 18, 19, 0.42) !important;
   }
 
   .dark [data-nvu-role-transition],
@@ -360,7 +374,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 /* Profile menu upgrade: compact floating glass card opening from the header downward. */
 .nvu-native-android.nvu-native-profile-route .nvu-native-menu-overlay {
   top: var(--nvu-native-header-height);
-  background: color-mix(in srgb, #07131e 22%, transparent);
+  background: color-mix(in srgb, #111213 22%, transparent);
   backdrop-filter: blur(2px);
   -webkit-backdrop-filter: blur(2px);
   opacity: 0;
@@ -411,7 +425,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .nvu-native-android .nvu-native-sidebar > div:first-child {
   flex: 0 0 auto;
   padding: 0.65rem 0.75rem;
-  border-bottom-color: color-mix(in srgb, #64748b 16%, transparent);
+  border-bottom-color: color-mix(in srgb, #6e7378 16%, transparent);
   background: transparent;
 }
 
@@ -430,7 +444,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .nvu-native-android .nvu-native-sidebar > div:last-child {
   flex: 0 0 auto;
   padding: 0.55rem 0.75rem 0.65rem;
-  border-top-color: color-mix(in srgb, #64748b 16%, transparent);
+  border-top-color: color-mix(in srgb, #6e7378 16%, transparent);
   background: transparent;
 }
 
@@ -472,22 +486,22 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
  * The Android activity is edge-to-edge; the first paint must therefore have the
  * same dark backing as the hero even before the photo layer is ready. */
 .nvu-native-android.nvu-native-profile-route {
-  background-color: #08131f !important;
+  background-color: #111213 !important;
 }
 
 .nvu-native-android.nvu-native-profile-route .nvu-native-shell,
 .nvu-native-android.nvu-native-profile-route .nvu-native-main {
-  background-color: #08131f;
+  background-color: #111213;
 }
 
 .nvu-native-android.nvu-native-profile-route .nvu-native-profile-content {
-  background-color: #f9fafb;
+  background-color: #f4f4f4;
   background-image: linear-gradient(
     180deg,
-    #08131f 0,
-    #08131f calc(300px + var(--nvu-safe-top)),
-    #f9fafb calc(300px + var(--nvu-safe-top)),
-    #f9fafb 100%
+    #111213 0,
+    #111213 calc(300px + var(--nvu-safe-top)),
+    #f4f4f4 calc(300px + var(--nvu-safe-top)),
+    #f4f4f4 100%
   );
 }
 
@@ -495,8 +509,8 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   background-color: var(--nvu-page);
   background-image: linear-gradient(
     180deg,
-    #08131f 0,
-    #08131f calc(300px + var(--nvu-safe-top)),
+    #111213 0,
+    #111213 calc(300px + var(--nvu-safe-top)),
     var(--nvu-page) calc(300px + var(--nvu-safe-top)),
     var(--nvu-page) 100%
   );
@@ -506,9 +520,9 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   height: var(--nvu-native-header-height) !important;
   background: linear-gradient(
     180deg,
-    rgba(8, 19, 31, 0.72) 0%,
-    rgba(8, 19, 31, 0.32) 68%,
-    rgba(8, 19, 31, 0) 100%
+    rgba(17, 18, 19, 0.72) 0%,
+    rgba(17, 18, 19, 0.32) 68%,
+    rgba(17, 18, 19, 0) 100%
   ) !important;
   border-bottom: 0 !important;
   color: #fff;
@@ -538,8 +552,8 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 
 .nvu-native-android.nvu-native-profile-route .nvu-profile-company-bar button {
   min-height: 2.75rem;
-  border-color: rgba(148, 163, 184, 0.28);
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07);
+  border-color: rgba(158, 162, 166, 0.28);
+  box-shadow: 0 4px 14px rgba(17, 18, 19, 0.07);
 }
 
 @media (min-width: 640px) {
@@ -555,8 +569,8 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   min-height: 31rem;
   max-height: calc(100dvh - var(--nvu-native-header-height) - 1rem);
   background: rgba(248, 250, 252, 0.92);
-  border-color: rgba(148, 163, 184, 0.34);
-  box-shadow: 0 22px 54px rgba(15, 23, 42, 0.22), 0 6px 18px rgba(15, 23, 42, 0.12);
+  border-color: rgba(158, 162, 166, 0.34);
+  box-shadow: 0 22px 54px rgba(17, 18, 19, 0.22), 0 6px 18px rgba(17, 18, 19, 0.12);
   backdrop-filter: blur(9px) saturate(120%);
   -webkit-backdrop-filter: blur(9px) saturate(120%);
   transform: translateY(-1.25rem) scale(0.985);
@@ -578,17 +592,17 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .nvu-native-android .nvu-profile-menu-item {
   min-height: 2.45rem;
   padding: 0.52rem 0.75rem;
-  border: 1px solid rgba(100, 116, 139, 0.14);
+  border: 1px solid rgba(110, 115, 120, 0.14);
   background: rgba(255, 255, 255, 0.42);
-  color: #334155;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  color: #3a3d40;
+  box-shadow: 0 1px 2px rgba(17, 18, 19, 0.04);
 }
 
 .nvu-native-android .nvu-profile-menu-item:hover,
 .nvu-native-android .nvu-profile-menu-item:focus-visible {
   background: rgba(255, 255, 255, 0.78);
   border-color: rgba(12, 180, 159, 0.32);
-  color: #0f172a;
+  color: #171717;
 }
 
 .dark .nvu-native-android .nvu-native-sidebar {
@@ -624,7 +638,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .nvu-native-android.nvu-native-profile-route .nvu-native-profile-content {
   padding-top: 0 !important;
   margin-top: 0 !important;
-  background-color: #f9fafb;
+  background-color: #f4f4f4;
   background-image: none;
 }
 
@@ -693,8 +707,8 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   padding: 0.85rem;
   border-radius: 1.5rem;
   background: rgba(248, 250, 252, 0.965);
-  border-color: rgba(148, 163, 184, 0.30);
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24), 0 8px 20px rgba(15, 23, 42, 0.10);
+  border-color: rgba(158, 162, 166, 0.30);
+  box-shadow: 0 24px 60px rgba(17, 18, 19, 0.24), 0 8px 20px rgba(17, 18, 19, 0.10);
   backdrop-filter: blur(10px) saturate(125%);
   -webkit-backdrop-filter: blur(10px) saturate(125%);
   overflow: hidden;
@@ -725,7 +739,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.2rem 0.25rem 0.75rem;
-  border-bottom: 1px solid rgba(100, 116, 139, 0.16);
+  border-bottom: 1px solid rgba(110, 115, 120, 0.16);
 }
 
 .nvu-native-android .nvu-profile-menu-intro-copy {
@@ -735,7 +749,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .nvu-native-android .nvu-profile-menu-eyebrow,
 .nvu-native-android .nvu-profile-menu-section-label {
   margin: 0;
-  color: #64748b;
+  color: #6e7378;
   font-size: 0.62rem;
   font-weight: 800;
   letter-spacing: 0.14em;
@@ -745,7 +759,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 
 .nvu-native-android .nvu-profile-menu-title {
   margin: 0.22rem 0 0;
-  color: #0f172a;
+  color: #171717;
   font-size: 1.02rem;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -754,7 +768,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 
 .nvu-native-android .nvu-profile-menu-description {
   margin: 0.25rem 0 0;
-  color: #64748b;
+  color: #6e7378;
   font-size: 0.72rem;
   line-height: 1.35;
 }
@@ -768,16 +782,16 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   border: 1px solid rgba(12, 180, 159, 0.25);
   border-radius: 0.8rem;
   background: rgba(12, 180, 159, 0.11);
-  color: #0f9f90;
+  color: #1e9ba6;
 }
 
 .nvu-native-android .nvu-profile-menu-account {
   margin-top: 0.7rem;
   padding: 0.55rem;
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  border: 1px solid rgba(158, 162, 166, 0.22);
   border-radius: 1rem;
   background: rgba(255, 255, 255, 0.72);
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 3px 10px rgba(17, 18, 19, 0.06);
 }
 
 .nvu-native-android .nvu-profile-menu-account > div:last-child {
@@ -786,7 +800,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 
 .nvu-native-android .nvu-profile-menu-section-label {
   margin: 0.8rem 0.2rem 0.35rem;
-  color: #94a3b8;
+  color: #9ea2a6;
   letter-spacing: 0.12em;
 }
 
@@ -803,11 +817,11 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .nvu-native-android .nvu-profile-menu-item {
   min-height: 2.7rem;
   padding: 0.58rem 0.72rem;
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  border: 1px solid rgba(158, 162, 166, 0.22);
   border-radius: 0.88rem;
   background: rgba(255, 255, 255, 0.58);
-  color: #334155;
-  box-shadow: 0 2px 7px rgba(15, 23, 42, 0.045);
+  color: #3a3d40;
+  box-shadow: 0 2px 7px rgba(17, 18, 19, 0.045);
   transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
 }
 
@@ -819,30 +833,30 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .nvu-native-android .nvu-profile-menu-item:focus-visible {
   border-color: rgba(12, 180, 159, 0.34);
   background: rgba(255, 255, 255, 0.90);
-  color: #0f172a;
+  color: #171717;
 }
 
 .nvu-native-android .nvu-profile-menu-footer {
   gap: 0.45rem;
   margin-top: 0.7rem;
   padding: 0.7rem 0 0;
-  border-top-color: rgba(100, 116, 139, 0.16);
+  border-top-color: rgba(110, 115, 120, 0.16);
 }
 
 .nvu-native-android .nvu-profile-menu-footer > div {
   margin: 0;
   padding: 0.55rem 0.65rem;
-  border-color: rgba(148, 163, 184, 0.20);
+  border-color: rgba(158, 162, 166, 0.20);
   border-radius: 0.95rem;
   background: rgba(255, 255, 255, 0.72);
 }
 
 .nvu-native-android .nvu-profile-menu-footer > button {
   min-height: 2.6rem;
-  border: 1px solid rgba(148, 163, 184, 0.18);
+  border: 1px solid rgba(158, 162, 166, 0.18);
   border-radius: 0.85rem;
   background: rgba(255, 255, 255, 0.48);
-  color: #475569;
+  color: #4f5357;
   transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease-out, border-color 150ms ease-out;
 }
 
@@ -853,8 +867,8 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .dark .nvu-native-android.nvu-native-profile-route .nvu-native-profile-content {
   background-image: linear-gradient(
     180deg,
-    #08131f 0,
-    #08131f calc(300px + var(--nvu-safe-top)),
+    #111213 0,
+    #111213 calc(300px + var(--nvu-safe-top)),
     var(--nvu-page) calc(300px + var(--nvu-safe-top)),
     var(--nvu-page) 100%
   );
@@ -886,7 +900,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .dark .nvu-native-android .nvu-profile-menu-intro-icon {
   border-color: var(--nvu-line);
   background: rgba(19, 201, 180, 0.12);
-  color: #5eead4;
+  color: #5ed3c7;
 }
 
 .dark .nvu-native-android .nvu-profile-menu-account,
@@ -973,14 +987,14 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .nvu-native-android .nvu-profile-menu-action {
   min-height: 2.35rem;
   padding: 0.46rem 0.68rem;
-  border: 1px solid rgba(148, 163, 184, 0.20);
+  border: 1px solid rgba(158, 162, 166, 0.20);
   border-radius: 0.78rem;
   font-size: 0.78rem;
   font-weight: 700;
   line-height: 1.2;
   background: rgba(255, 255, 255, 0.58);
-  color: #334155;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  color: #3a3d40;
+  box-shadow: 0 2px 6px rgba(17, 18, 19, 0.04);
   transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
 }
 
@@ -1002,7 +1016,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .nvu-native-android .nvu-profile-menu-action:focus-visible {
   border-color: rgba(12, 180, 159, 0.34);
   background: rgba(12, 180, 159, 0.10);
-  color: #0f766e;
+  color: #0f7680;
 }
 
 .nvu-native-android.nvu-native-profile-route .nvu-profile-profile-actions {
@@ -1015,7 +1029,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   flex-direction: column;
   gap: 0.28rem;
   padding: 0.42rem;
-  border: 1px solid rgba(148, 163, 184, 0.18);
+  border: 1px solid rgba(158, 162, 166, 0.18);
   border-radius: 0.88rem;
   background: rgba(255, 255, 255, 0.34);
 }
@@ -1027,7 +1041,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   justify-content: space-between;
   margin: 0;
   padding: 0.08rem 0.16rem 0.12rem;
-  color: #64748b;
+  color: #6e7378;
   font-size: 0.61rem;
   font-weight: 800;
   letter-spacing: 0.11em;
@@ -1048,7 +1062,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   flex-direction: column;
   gap: 0.28rem;
   padding: 0.42rem;
-  border: 1px solid rgba(148, 163, 184, 0.18);
+  border: 1px solid rgba(158, 162, 166, 0.18);
   border-radius: 0.88rem;
   background: rgba(255, 255, 255, 0.34);
 }
@@ -1065,7 +1079,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   justify-content: space-between;
   margin: 0;
   padding: 0.08rem 0.16rem 0.12rem;
-  color: #64748b;
+  color: #6e7378;
   font-size: 0.61rem;
   font-weight: 800;
   letter-spacing: 0.11em;
@@ -1085,9 +1099,9 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   width: 1.8rem;
   height: 1.8rem;
   place-items: center;
-  border: 1px solid rgba(148, 163, 184, 0.18);
+  border: 1px solid rgba(158, 162, 166, 0.18);
   border-radius: 0.62rem;
-  color: #64748b;
+  color: #6e7378;
 }
 
 .nvu-native-android.nvu-native-profile-route .nvu-profile-company-options {
@@ -1150,7 +1164,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .nvu-native-android .nvu-admin-header {
   height: var(--nvu-native-header-height) !important;
   padding-top: var(--nvu-safe-top);
-  background: #08131f !important;
+  background: #111213 !important;
   border-bottom: 0 !important;
   color: #fff;
 }
@@ -1169,7 +1183,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .nvu-native-android .nvu-admin-menu-overlay {
   top: 0 !important;
   background:
-    linear-gradient(180deg, rgba(4, 16, 28, 0.62) 0%, rgba(4, 16, 28, 0.42) 42%, rgba(4, 16, 28, 0.58) 100%),
+    linear-gradient(180deg, rgba(17, 18, 19, 0.62) 0%, rgba(17, 18, 19, 0.42) 42%, rgba(17, 18, 19, 0.58) 100%),
     rgba(7, 19, 31, 0.28) !important;
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
@@ -1187,10 +1201,10 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
     max-height: calc(100dvh - var(--nvu-native-header-height, 0px) - 1.1rem);
     padding: 0.72rem;
     overflow: hidden;
-    border: 1px solid rgba(148, 163, 184, 0.30);
+    border: 1px solid rgba(158, 162, 166, 0.30);
     border-radius: 1.28rem;
     background: rgba(248, 250, 252, 0.965);
-    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24), 0 8px 20px rgba(15, 23, 42, 0.10);
+    box-shadow: 0 24px 60px rgba(17, 18, 19, 0.24), 0 8px 20px rgba(17, 18, 19, 0.10);
     backdrop-filter: blur(10px) saturate(125%);
     -webkit-backdrop-filter: blur(10px) saturate(125%);
     display: flex !important;
@@ -1224,7 +1238,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
     justify-content: space-between;
     gap: 0.75rem;
     padding: 0.12rem 0.18rem 0.52rem;
-    border-bottom: 1px solid rgba(100, 116, 139, 0.16);
+    border-bottom: 1px solid rgba(110, 115, 120, 0.16);
   }
 
   .nvu-admin-menu-intro-copy { min-width: 0; }
@@ -1234,7 +1248,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   .nvu-admin-action-caption,
   .nvu-admin-submenu-heading {
     margin: 0;
-    color: #64748b;
+    color: #6e7378;
     font-size: 0.62rem;
     font-weight: 800;
     letter-spacing: 0.13em;
@@ -1244,7 +1258,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 
   .nvu-admin-menu-title {
     margin: 0.22rem 0 0;
-    color: #0f172a;
+    color: #171717;
     font-size: 0.96rem;
     font-weight: 800;
     letter-spacing: -0.02em;
@@ -1253,7 +1267,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 
   .nvu-admin-menu-description {
     margin: 0.16rem 0 0;
-    color: #64748b;
+    color: #6e7378;
     font-size: 0.68rem;
     line-height: 1.35;
   }
@@ -1264,19 +1278,19 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
     height: 2.1rem;
     flex: 0 0 auto;
     place-items: center;
-    border: 1px solid rgba(37, 99, 235, 0.24);
+    border: 1px solid rgba(15, 118, 128, 0.24);
     border-radius: 0.8rem;
-    background: rgba(37, 99, 235, 0.10);
-    color: #2563eb;
+    background: rgba(15, 118, 128, 0.10);
+    color: #0f7680;
   }
 
   .nvu-admin-menu-account {
     margin-top: 0.48rem;
     padding: 0.42rem !important;
-    border: 1px solid rgba(148, 163, 184, 0.22);
+    border: 1px solid rgba(158, 162, 166, 0.22);
     border-radius: 1rem;
     background: rgba(255, 255, 255, 0.72) !important;
-    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+    box-shadow: 0 3px 10px rgba(17, 18, 19, 0.06);
   }
 
   .nvu-admin-menu-account > div {
@@ -1285,7 +1299,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 
   .nvu-admin-menu-section-label {
     margin: 0.58rem 0.16rem 0.28rem;
-    color: #94a3b8;
+    color: #9ea2a6;
   }
 
   .nvu-admin-menu-nav {
@@ -1304,7 +1318,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   .nvu-admin-group-title {
     margin: 0 0 0.38rem;
     padding: 0 0.18rem;
-    color: #64748b;
+    color: #6e7378;
     font-size: 0.61rem;
     font-weight: 800;
     letter-spacing: 0.12em;
@@ -1321,15 +1335,15 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
     justify-content: space-between;
     gap: 0.65rem;
     padding: 0.46rem 0.68rem;
-    border: 1px solid rgba(148, 163, 184, 0.20);
+    border: 1px solid rgba(158, 162, 166, 0.20);
     border-radius: 0.78rem;
     background: rgba(255, 255, 255, 0.58);
-    color: #334155;
+    color: #3a3d40;
     font-size: 0.78rem;
     font-weight: 700;
     line-height: 1.2;
     text-align: left;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 2px 6px rgba(17, 18, 19, 0.04);
     transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
   }
 
@@ -1344,9 +1358,9 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   .nvu-admin-menu-action.is-selected,
   .nvu-admin-menu-action:hover,
   .nvu-admin-menu-action:focus-visible {
-    border-color: rgba(37, 99, 235, 0.32);
-    background: rgba(37, 99, 235, 0.10);
-    color: #1d4ed8;
+    border-color: rgba(15, 118, 128, 0.32);
+    background: rgba(15, 118, 128, 0.10);
+    color: #0b5961;
   }
 
   .nvu-admin-profile-actions { flex: 0 0 auto; }
@@ -1356,7 +1370,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
     flex-direction: column;
     gap: 0.28rem;
     padding: 0.42rem;
-    border: 1px solid rgba(148, 163, 184, 0.18);
+    border: 1px solid rgba(158, 162, 166, 0.18);
     border-radius: 0.88rem;
     background: rgba(255, 255, 255, 0.34);
   }
@@ -1376,9 +1390,9 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
     width: 1.8rem;
     height: 1.8rem;
     place-items: center;
-    border: 1px solid rgba(148, 163, 184, 0.18);
+    border: 1px solid rgba(158, 162, 166, 0.18);
     border-radius: 0.62rem;
-    color: #64748b;
+    color: #6e7378;
   }
 
   .nvu-admin-company-options {
@@ -1394,7 +1408,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
     gap: 0.34rem !important;
     margin-top: 0.48rem;
     padding: 0.5rem 0 0 !important;
-    border-top-color: rgba(100, 116, 139, 0.16) !important;
+    border-top-color: rgba(110, 115, 120, 0.16) !important;
   }
 
   .nvu-admin-menu-footer > div {
@@ -1406,10 +1420,10 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   .nvu-admin-menu-footer > button:not(.nvu-admin-logout-button) {
     min-height: 2.2rem;
     padding: 0.42rem 0.68rem;
-    border: 1px solid rgba(148, 163, 184, 0.18);
+    border: 1px solid rgba(158, 162, 166, 0.18);
     border-radius: 0.76rem;
     background: rgba(255, 255, 255, 0.48);
-    color: #475569;
+    color: #4f5357;
     font-size: 0.78rem;
   }
 
@@ -1462,8 +1476,8 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 
 .dark .nvu-admin-menu-intro-icon {
   border-color: var(--nvu-line);
-  background: rgba(96, 165, 250, 0.12);
-  color: #93c5fd;
+  background: rgba(94, 211, 199, 0.12);
+  color: #9ae2d9;
 }
 
 .dark .nvu-admin-menu-account,
@@ -1527,8 +1541,8 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 @media (max-width: 1023px), (pointer: coarse) {
   .nvu-admin-shell .nvu-admin-sidebar {
     background: rgba(248, 250, 252, 0.92);
-    border-color: rgba(148, 163, 184, 0.34);
-    box-shadow: 0 22px 54px rgba(15, 23, 42, 0.22), 0 6px 18px rgba(15, 23, 42, 0.12);
+    border-color: rgba(158, 162, 166, 0.34);
+    box-shadow: 0 22px 54px rgba(17, 18, 19, 0.22), 0 6px 18px rgba(17, 18, 19, 0.12);
     backdrop-filter: blur(9px) saturate(120%);
     -webkit-backdrop-filter: blur(9px) saturate(120%);
   }
@@ -1536,15 +1550,15 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   .nvu-admin-shell .nvu-admin-menu-intro-icon {
     border-color: rgba(19, 201, 180, 0.34);
     background: rgba(19, 201, 180, 0.12);
-    color: #0f766e;
+    color: #0f7680;
   }
 
   .nvu-admin-shell .nvu-admin-menu-item,
   .nvu-admin-shell .nvu-admin-menu-action {
-    border-color: rgba(148, 163, 184, 0.22);
+    border-color: rgba(158, 162, 166, 0.22);
     background: rgba(255, 255, 255, 0.58);
-    color: #334155;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    color: #3a3d40;
+    box-shadow: 0 1px 2px rgba(17, 18, 19, 0.04);
   }
 
   .nvu-admin-shell .nvu-admin-menu-item.is-active,
@@ -1555,13 +1569,13 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   .nvu-admin-shell .nvu-admin-menu-action:focus-visible {
     border-color: rgba(12, 180, 159, 0.34);
     background: rgba(12, 180, 159, 0.10);
-    color: #0f766e;
+    color: #0f7680;
   }
 
   .nvu-admin-shell .nvu-admin-menu-footer > button:not(.nvu-admin-logout-button) {
-    border-color: rgba(148, 163, 184, 0.18);
+    border-color: rgba(158, 162, 166, 0.18);
     background: rgba(255, 255, 255, 0.48);
-    color: #475569;
+    color: #4f5357;
   }
 }
 
@@ -1590,7 +1604,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .dark .nvu-admin-shell .nvu-admin-menu-intro-icon {
   border-color: var(--nvu-line);
   background: rgba(19, 201, 180, 0.12);
-  color: #5eead4;
+  color: #5ed3c7;
 }
 
 .dark .nvu-admin-shell .nvu-admin-menu-item,
@@ -1631,16 +1645,16 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 
 /* HF258: the actual /admin/fleet surface uses the same edge-to-edge Hero geometry as Driver Profile. */
 .nvu-native-android.nvu-native-admin-company-route {
-  background: #08131f;
+  background: #111213;
 }
 
 .nvu-native-android.nvu-native-admin-company-route .nvu-admin-header {
   height: var(--nvu-native-header-height) !important;
   background: linear-gradient(
     180deg,
-    rgba(8, 19, 31, 0.72) 0%,
-    rgba(8, 19, 31, 0.32) 68%,
-    rgba(8, 19, 31, 0) 100%
+    rgba(17, 18, 19, 0.72) 0%,
+    rgba(17, 18, 19, 0.32) 68%,
+    rgba(17, 18, 19, 0) 100%
   ) !important;
   border-bottom: 0 !important;
   color: #fff;
@@ -1648,7 +1662,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 
 .nvu-native-android.nvu-native-admin-company-route .nvu-admin-shell-content > main > div:first-child {
   padding-top: 0 !important;
-  background: #08131f;
+  background: #111213;
 }
 
 .nvu-native-android.nvu-native-admin-company-route .nvu-admin-company-hero {
@@ -1674,7 +1688,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 
 .dark .nvu-native-android.nvu-native-admin-company-route,
 .dark .nvu-native-android.nvu-native-admin-company-route .nvu-admin-shell-content > main > div:first-child {
-  background: #08131f;
+  background: #111213;
 }
 
 @media (min-width: 640px) and (max-width: 1023px) {
@@ -1711,7 +1725,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   margin-right: calc(50% - 50vw) !important;
   padding-bottom: 2rem;
   overflow-x: clip;
-  background: #f8fafc;
+  background: #f4f4f4;
 }
 
 .nvu-native-android.nvu-native-admin-company-route .nvu-admin-company-page > div:first-child {
@@ -1739,12 +1753,12 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 
 /* Ranking is rendered in a top-level overlay, not inside either layout shell. */
 .nvu-native-android.nvu-ranking-overlay {
-  background: #f8fafc !important;
+  background: #f4f4f4 !important;
 }
 
 .nvu-native-android.nvu-ranking-overlay .nvu-ranking-page {
   min-height: 100dvh;
-  background: #f8fafc;
+  background: #f4f4f4;
 }
 
 .nvu-native-android.nvu-ranking-overlay .nvu-ranking-header {
@@ -1752,14 +1766,14 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   box-sizing: border-box;
   padding-top: var(--nvu-safe-top) !important;
   padding-bottom: 0.65rem !important;
-  background: #f8fafc !important;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.22) !important;
-  color: #0f172a;
+  background: #f4f4f4 !important;
+  border-bottom: 1px solid rgba(158, 162, 166, 0.22) !important;
+  color: #171717;
 }
 
 .nvu-native-android.nvu-ranking-overlay .nvu-ranking-header button,
 .nvu-native-android.nvu-ranking-overlay .nvu-ranking-header button svg {
-  color: #334155 !important;
+  color: #3a3d40 !important;
 }
 
 .dark .nvu-native-android.nvu-ranking-overlay,
@@ -1808,16 +1822,16 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 /* HF262: non-profile administrative pages follow the active theme instead of
    inheriting the dark Hero chrome. The corporate Hero remains dark by route. */
 .nvu-native-android:not(.nvu-native-admin-company-route) .nvu-admin-header {
-  background: #f8fafc !important;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.22) !important;
-  color: #0f172a !important;
+  background: #f4f4f4 !important;
+  border-bottom: 1px solid rgba(158, 162, 166, 0.22) !important;
+  color: #171717 !important;
 }
 
 .nvu-native-android:not(.nvu-native-admin-company-route) .nvu-admin-header button,
 .nvu-native-android:not(.nvu-native-admin-company-route) .nvu-admin-header button svg,
 .nvu-native-android:not(.nvu-native-admin-company-route) .nvu-admin-header [data-nvu-background-brand],
 .nvu-native-android:not(.nvu-native-admin-company-route) .nvu-admin-header [data-nvu-layout-brand] {
-  color: #334155 !important;
+  color: #3a3d40 !important;
 }
 
 .dark .nvu-native-android:not(.nvu-native-admin-company-route) .nvu-admin-header {
@@ -1844,9 +1858,9 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .nvu-native-android.nvu-native-admin-company-route .nvu-admin-header {
   background: linear-gradient(
     180deg,
-    rgba(8, 19, 31, 0.46) 0%,
-    rgba(8, 19, 31, 0.18) 68%,
-    rgba(8, 19, 31, 0) 100%
+    rgba(17, 18, 19, 0.46) 0%,
+    rgba(17, 18, 19, 0.18) 68%,
+    rgba(17, 18, 19, 0) 100%
   ) !important;
 }
 
@@ -1935,12 +1949,12 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   background-color: rgba(248, 250, 252, var(--nvu-chrome-progress)) !important;
   background-image: linear-gradient(
     180deg,
-    rgba(8, 19, 31, calc((1 - var(--nvu-chrome-progress)) * 0.28)),
-    rgba(8, 19, 31, calc((1 - var(--nvu-chrome-progress)) * 0.08)) 68%,
+    rgba(17, 18, 19, calc((1 - var(--nvu-chrome-progress)) * 0.28)),
+    rgba(17, 18, 19, calc((1 - var(--nvu-chrome-progress)) * 0.08)) 68%,
     transparent 100%
   ) !important;
-  border-bottom-color: rgba(148, 163, 184, calc(var(--nvu-chrome-progress) * 0.24)) !important;
-  color: color-mix(in srgb, #ffffff calc((1 - var(--nvu-chrome-progress)) * 100%), #334155 calc(var(--nvu-chrome-progress) * 100%)) !important;
+  border-bottom-color: rgba(158, 162, 166, calc(var(--nvu-chrome-progress) * 0.24)) !important;
+  color: color-mix(in srgb, #ffffff calc((1 - var(--nvu-chrome-progress)) * 100%), #3a3d40 calc(var(--nvu-chrome-progress) * 100%)) !important;
   transition: background-color 80ms linear, border-color 80ms linear, color 80ms linear;
 }
 
@@ -1952,7 +1966,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .nvu-native-android.nvu-native-admin-company-route .nvu-profile-chrome-header button svg,
 .nvu-native-android.nvu-native-admin-company-route .nvu-profile-chrome-header [data-nvu-background-brand],
 .nvu-native-android.nvu-native-admin-company-route .nvu-profile-chrome-header [data-nvu-layout-brand] {
-  color: color-mix(in srgb, #ffffff calc((1 - var(--nvu-chrome-progress)) * 100%), #334155 calc(var(--nvu-chrome-progress) * 100%)) !important;
+  color: color-mix(in srgb, #ffffff calc((1 - var(--nvu-chrome-progress)) * 100%), #3a3d40 calc(var(--nvu-chrome-progress) * 100%)) !important;
   transition: color 80ms linear;
 }
 
@@ -1961,8 +1975,8 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   background-color: color-mix(in srgb, var(--nvu-page) calc(var(--nvu-chrome-progress) * 100%), transparent) !important;
   background-image: linear-gradient(
     180deg,
-    rgba(8, 19, 31, calc((1 - var(--nvu-chrome-progress)) * 0.22)),
-    rgba(8, 19, 31, calc((1 - var(--nvu-chrome-progress)) * 0.06)) 68%,
+    rgba(17, 18, 19, calc((1 - var(--nvu-chrome-progress)) * 0.22)),
+    rgba(17, 18, 19, calc((1 - var(--nvu-chrome-progress)) * 0.06)) 68%,
     transparent 100%
   ) !important;
   border-bottom-color: rgba(63, 63, 70, calc(var(--nvu-chrome-progress) * 0.78)) !important;
@@ -1987,10 +2001,10 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   .nvu-native-android .nvu-native-sidebar {
     width: min(21rem, calc(75vw - 2.25rem)) !important;
     max-width: 21rem !important;
-    border: 1px solid rgba(148, 163, 184, 0.20) !important;
+    border: 1px solid rgba(158, 162, 166, 0.20) !important;
     border-radius: 1.15rem !important;
     background: rgba(248, 250, 252, 0.94) !important;
-    box-shadow: 0 18px 50px rgba(15, 23, 42, 0.18) !important;
+    box-shadow: 0 18px 50px rgba(17, 18, 19, 0.18) !important;
     backdrop-filter: blur(14px) saturate(1.08);
     -webkit-backdrop-filter: blur(14px) saturate(1.08);
   }
@@ -2005,7 +2019,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   .nvu-native-android.nvu-native-admin-company-route .nvu-admin-menu-intro,
   .nvu-native-android.nvu-native-admin-company-route .nvu-profile-menu-intro,
   .nvu-native-android .nvu-profile-menu-intro {
-    border-bottom-color: rgba(148, 163, 184, 0.24) !important;
+    border-bottom-color: rgba(158, 162, 166, 0.24) !important;
   }
 
   .nvu-native-android.nvu-native-admin-company-route .nvu-admin-menu-item,
@@ -2016,10 +2030,10 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   .nvu-native-android .nvu-profile-menu-action {
     min-height: 2.35rem !important;
     padding: 0.46rem 0.68rem !important;
-    border: 1px solid rgba(148, 163, 184, 0.20) !important;
+    border: 1px solid rgba(158, 162, 166, 0.20) !important;
     border-radius: 0.82rem !important;
     background: rgba(255, 255, 255, 0.72) !important;
-    color: #334155 !important;
+    color: #3a3d40 !important;
     transition: background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out, transform 160ms ease-out;
   }
 
@@ -2031,7 +2045,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   .nvu-native-android .nvu-profile-menu-action.is-selected {
     border-color: rgba(12, 180, 159, 0.34) !important;
     background: rgba(12, 180, 159, 0.11) !important;
-    color: #087f73 !important;
+    color: #0f7680 !important;
   }
 
   .dark .nvu-native-android.nvu-native-admin-company-route .nvu-admin-menu-item,
@@ -2072,7 +2086,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
     inset: 0 !important;
     top: 0 !important;
     z-index: 60 !important;
-    background: linear-gradient(180deg, rgba(15, 23, 42, 0.58), rgba(15, 23, 42, 0.40)) !important;
+    background: linear-gradient(180deg, rgba(17, 18, 19, 0.58), rgba(17, 18, 19, 0.40)) !important;
   }
 
   .dark .nvu-native-android.nvu-native-profile-route .nvu-native-menu-overlay,
@@ -2109,7 +2123,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 /* HF269: single native menu source, theme-aware wordmark and driver/company parity. */
 .nvu-native-android.nvu-native-profile-route .nvu-profile-chrome-header .nvu-profile-wordmark,
 .nvu-native-android.nvu-native-admin-company-route .nvu-profile-chrome-header .nvu-profile-wordmark {
-  color: color-mix(in srgb, #ffffff calc((1 - var(--nvu-chrome-progress, 0)) * 100%), #334155 calc(var(--nvu-chrome-progress, 0) * 100%)) !important;
+  color: color-mix(in srgb, #ffffff calc((1 - var(--nvu-chrome-progress, 0)) * 100%), #3a3d40 calc(var(--nvu-chrome-progress, 0) * 100%)) !important;
   transition: color 80ms linear;
 }
 
@@ -2163,10 +2177,10 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
     max-width: 21rem !important;
     max-height: calc(100dvh - var(--nvu-safe-top) - 5.2rem) !important;
     z-index: 70 !important;
-    border: 1px solid rgba(148, 163, 184, 0.20) !important;
+    border: 1px solid rgba(158, 162, 166, 0.20) !important;
     border-radius: 1.15rem !important;
     background: rgba(248, 250, 252, 0.94) !important;
-    box-shadow: 0 18px 50px rgba(15, 23, 42, 0.18) !important;
+    box-shadow: 0 18px 50px rgba(17, 18, 19, 0.18) !important;
     transform: translate(-50%, -1.5rem) scale(0.985) !important;
     transform-origin: top center !important;
   }
@@ -2238,7 +2252,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
 
 .nvu-native-android .nvu-profile-native-header:not([data-nvu-hero-chrome="active"]) .nvu-profile-wordmark,
 .nvu-native-android .nvu-admin-header:not([data-nvu-hero-chrome="active"]) [data-nvu-layout-brand] {
-  color: var(--nvu-header-foreground, #0f172a) !important;
+  color: var(--nvu-header-foreground, #171717) !important;
 }
 
 .dark .nvu-native-android .nvu-profile-native-header:not([data-nvu-hero-chrome="active"]) .nvu-profile-wordmark,
@@ -2249,7 +2263,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
 /* NVU Pro v1.2 final: notification contrast and portal-safe modal offsets. */
 .nvu-native-android .nvu-notification-trigger,
 .nvu-native-android .nvu-notification-trigger svg {
-  color: #334155 !important;
+  color: #3a3d40 !important;
   stroke: currentColor !important;
 }
 
@@ -2263,7 +2277,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
 .nvu-native-android.nvu-native-profile-route .nvu-profile-chrome-header .nvu-notification-trigger svg,
 .nvu-native-android.nvu-native-admin-company-route .nvu-profile-chrome-header .nvu-notification-trigger,
 .nvu-native-android.nvu-native-admin-company-route .nvu-profile-chrome-header .nvu-notification-trigger svg {
-  color: color-mix(in srgb, #ffffff calc((1 - var(--nvu-chrome-progress, 0)) * 100%), #334155 calc(var(--nvu-chrome-progress, 0) * 100%)) !important;
+  color: color-mix(in srgb, #ffffff calc((1 - var(--nvu-chrome-progress, 0)) * 100%), #3a3d40 calc(var(--nvu-chrome-progress, 0) * 100%)) !important;
   stroke: currentColor !important;
 }
 
@@ -2281,7 +2295,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
 .nvu-native-android .nvu-profile-chrome-header .nvu-notification-trigger svg,
 .nvu-native-android .nvu-profile-chrome-header .nvu-profile-wordmark,
 .nvu-native-android .nvu-profile-chrome-header [data-nvu-layout-brand] {
-  color: #0f172a !important;
+  color: #171717 !important;
   stroke: currentColor !important;
 }
 
@@ -2327,7 +2341,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
 
 /* Notification card icon contrast: never inherit the washed-out light icon from the panel. */
 .nvu-notification-card-icon {
-  color: #334155 !important;
+  color: #3a3d40 !important;
   stroke: currentColor !important;
 }
 
@@ -2337,7 +2351,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
 }
 
 .nvu-native-android .nvu-notification-card-icon {
-  color: #334155 !important;
+  color: #3a3d40 !important;
   stroke: currentColor !important;
 }
 
@@ -2350,8 +2364,8 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
    wins over inherited header/utility colors in both themes. */
 [data-nvu-notification-card-icon],
 [data-nvu-notification-card-icon] * {
-  color: #1e293b !important;
-  stroke: #1e293b !important;
+  color: #232528 !important;
+  stroke: #232528 !important;
   fill: none !important;
   opacity: 1 !important;
   visibility: visible !important;
@@ -2360,7 +2374,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
 .dark [data-nvu-notification-card-icon],
 .dark [data-nvu-notification-card-icon] * {
   color: var(--nvu-text-soft) !important;
-  stroke: #e2e8f0 !important;
+  stroke: #e2e3e4 !important;
   fill: none !important;
   opacity: 1 !important;
   visibility: visible !important;
@@ -2370,7 +2384,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
 @media (min-width: 821px) {
   .nvu-desktop-shell {
     min-height: 100vh;
-    background: #f1f5f9;
+    background: #efefef;
   }
 
   .dark .nvu-desktop-shell { background: var(--nvu-page); }
@@ -2416,7 +2430,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     position: fixed;
     inset: 0;
     z-index: 55;
-    background: rgba(15, 23, 42, 0.18);
+    background: rgba(17, 18, 19, 0.18);
     opacity: 1;
     backdrop-filter: blur(2px);
     -webkit-backdrop-filter: blur(2px);
@@ -2434,9 +2448,9 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     left: 50%;
     width: 24rem;
     max-height: calc(100vh - 5.5rem);
-    border: 1px solid rgba(148, 163, 184, 0.25);
+    border: 1px solid rgba(158, 162, 166, 0.25);
     border-radius: 1.5rem;
-    box-shadow: 0 24px 70px rgba(15, 23, 42, 0.18), 0 5px 18px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 24px 70px rgba(17, 18, 19, 0.18), 0 5px 18px rgba(17, 18, 19, 0.08);
     overflow: hidden;
     transform-origin: top center;
     transition: none;
@@ -2496,7 +2510,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
      settled header; dark theme remains light. */
   .nvu-desktop-shell .nvu-admin-header,
   .nvu-desktop-shell .nvu-native-header {
-    color: #0f172a;
+    color: #171717;
   }
 
   .nvu-desktop-shell .nvu-admin-header button,
@@ -2505,7 +2519,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
   .nvu-desktop-shell .nvu-native-header button svg,
   .nvu-desktop-shell .nvu-admin-header [data-nvu-layout-brand],
   .nvu-desktop-shell .nvu-native-header [data-nvu-layout-brand] {
-    color: #0f172a !important;
+    color: #171717 !important;
     stroke: currentColor;
   }
 
@@ -2556,13 +2570,13 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     min-height: 248px !important;
     margin: 0 auto 1.25rem !important;
     border-radius: 1.5rem !important;
-    background: #0e1d29;
+    background: #191b1d;
     box-shadow: 0 18px 45px rgba(7, 23, 37, 0.18);
   }
 
   .dark .nvu-desktop-shell .nvu-profile-hero,
   .dark .nvu-desktop-shell .nvu-admin-company-hero {
-    background: #111827;
+    background: #191b1d;
     box-shadow: 0 20px 52px rgba(0, 0, 0, 0.34);
   }
 
@@ -2607,15 +2621,15 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
 
 .nvu-native-android [data-nvu-notification-card-icon],
 .nvu-native-android [data-nvu-notification-card-icon] * {
-  color: #1e293b !important;
-  stroke: #1e293b !important;
+  color: #232528 !important;
+  stroke: #232528 !important;
   fill: none !important;
 }
 
 .dark .nvu-native-android [data-nvu-notification-card-icon],
 .dark .nvu-native-android [data-nvu-notification-card-icon] * {
   color: var(--nvu-text-soft) !important;
-  stroke: #e2e8f0 !important;
+  stroke: #e2e3e4 !important;
   fill: none !important;
 }
 
@@ -2627,7 +2641,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     display: inline-flex !important;
     align-items: center;
     justify-content: center;
-    color: #0f172a !important;
+    color: #171717 !important;
   }
 
   .dark .nvu-desktop-shell .nvu-native-menu-button,
@@ -2722,7 +2736,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     position: fixed !important;
     inset: 0 !important;
     z-index: 40 !important;
-    background: rgba(15, 23, 42, 0.42) !important;
+    background: rgba(17, 18, 19, 0.42) !important;
   }
 
   .nvu-native-android .nvu-native-sidebar {
@@ -2735,7 +2749,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     min-height: min(30rem, calc(100dvh - var(--nvu-native-header-height) - 1.1rem)) !important;
     max-height: calc(100dvh - var(--nvu-native-header-height) - 1.1rem) !important;
     margin: 0 !important;
-    border-right: 1px solid rgba(148, 163, 184, 0.30) !important;
+    border-right: 1px solid rgba(158, 162, 166, 0.30) !important;
     border-radius: 1.5rem !important;
     overflow: hidden !important;
     transform: translate(-50%, -1.5rem) scale(0.985) !important;
@@ -2801,7 +2815,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
    no drawer/zoom transition is allowed to fight the WebView layout. */
 @media (max-width: 1023px), (pointer: coarse) {
   .nvu-native-android .nvu-native-sidebar {
-    border-right: 1px solid rgba(148, 163, 184, 0.30) !important;
+    border-right: 1px solid rgba(158, 162, 166, 0.30) !important;
   }
 
   .dark .nvu-native-android .nvu-native-sidebar {
@@ -2823,7 +2837,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     display: block !important;
     position: fixed !important;
     inset: 0 !important;
-    background: rgba(15, 23, 42, 0.42) !important;
+    background: rgba(17, 18, 19, 0.42) !important;
   }
 
   .nvu-native-android [data-nvu-unified-profile-menu] {
@@ -2841,7 +2855,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     opacity: 1 !important;
     visibility: visible !important;
     pointer-events: none !important;
-    border: 1px solid rgba(148, 163, 184, 0.20) !important;
+    border: 1px solid rgba(158, 162, 166, 0.20) !important;
     border-radius: 1.28rem !important;
     margin: 0 !important;
     padding: 0.72rem !important;
@@ -2881,14 +2895,14 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-action {
     min-height: 2.35rem !important;
     padding: 0.46rem 0.68rem !important;
-    border: 1px solid rgba(148, 163, 184, 0.20) !important;
+    border: 1px solid rgba(158, 162, 166, 0.20) !important;
     border-radius: 0.78rem !important;
     font-size: 0.78rem !important;
     font-weight: 700 !important;
     line-height: 1.2 !important;
     background: rgba(255, 255, 255, 0.58) !important;
-    color: #334155 !important;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04) !important;
+    color: #3a3d40 !important;
+    box-shadow: 0 2px 6px rgba(17, 18, 19, 0.04) !important;
   }
 
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-action.is-selected,
@@ -2898,7 +2912,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-item:focus-visible {
     border-color: rgba(12, 180, 159, 0.34) !important;
     background: rgba(12, 180, 159, 0.10) !important;
-    color: #0f766e !important;
+    color: #0f7680 !important;
   }
 
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-role-group {
@@ -2906,7 +2920,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     flex-direction: column !important;
     gap: 0.28rem !important;
     padding: 0.42rem !important;
-    border: 1px solid rgba(148, 163, 184, 0.18) !important;
+    border: 1px solid rgba(158, 162, 166, 0.18) !important;
     border-radius: 0.88rem !important;
     background: rgba(255, 255, 255, 0.34) !important;
   }
@@ -2915,7 +2929,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-submenu-heading {
     margin: 0 !important;
     padding: 0.08rem 0.16rem 0.12rem !important;
-    color: #64748b !important;
+    color: #6e7378 !important;
     font-size: 0.61rem !important;
     font-weight: 800 !important;
     letter-spacing: 0.11em !important;
@@ -2954,7 +2968,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
 
   /* Driver profile wordmark: dark in the light NVU theme, light in dark mode. */
   .nvu-desktop-shell .nvu-profile-native-header .nvu-profile-wordmark {
-    color: #0f172a !important;
+    color: #171717 !important;
   }
 
   .dark .nvu-desktop-shell .nvu-profile-native-header .nvu-profile-wordmark {
@@ -2970,8 +2984,8 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     padding: 0.72rem !important;
     border-radius: 1.28rem !important;
     background: rgba(248, 250, 252, 0.965) !important;
-    border-color: rgba(148, 163, 184, 0.30) !important;
-    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24), 0 8px 20px rgba(15, 23, 42, 0.10) !important;
+    border-color: rgba(158, 162, 166, 0.30) !important;
+    box-shadow: 0 24px 60px rgba(17, 18, 19, 0.24), 0 8px 20px rgba(17, 18, 19, 0.10) !important;
     backdrop-filter: blur(10px) saturate(125%);
     -webkit-backdrop-filter: blur(10px) saturate(125%);
   }
@@ -2982,12 +2996,12 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     justify-content: space-between !important;
     gap: 0.75rem !important;
     padding: 0.12rem 0.18rem 0.52rem !important;
-    border-bottom: 1px solid rgba(100, 116, 139, 0.16) !important;
+    border-bottom: 1px solid rgba(110, 115, 120, 0.16) !important;
   }
 
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-eyebrow,
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-section-label {
-    color: #64748b !important;
+    color: #6e7378 !important;
     font-size: 0.62rem !important;
     font-weight: 800 !important;
     letter-spacing: 0.14em !important;
@@ -2997,7 +3011,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
 
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-title {
     margin: 0.22rem 0 0 !important;
-    color: #0f172a !important;
+    color: #171717 !important;
     font-size: 0.96rem !important;
     font-weight: 800 !important;
     letter-spacing: -0.02em !important;
@@ -3006,7 +3020,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
 
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-description {
     margin: 0.16rem 0 0 !important;
-    color: #64748b !important;
+    color: #6e7378 !important;
     font-size: 0.68rem !important;
     line-height: 1.35 !important;
   }
@@ -3018,16 +3032,16 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     border: 1px solid rgba(12, 180, 159, 0.25) !important;
     border-radius: 0.8rem !important;
     background: rgba(12, 180, 159, 0.11) !important;
-    color: #0f9f90 !important;
+    color: #1e9ba6 !important;
   }
 
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-account {
     margin-top: 0.48rem !important;
     padding: 0.42rem !important;
-    border: 1px solid rgba(148, 163, 184, 0.22) !important;
+    border: 1px solid rgba(158, 162, 166, 0.22) !important;
     border-radius: 1rem !important;
     background: rgba(255, 255, 255, 0.72) !important;
-    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06) !important;
+    box-shadow: 0 3px 10px rgba(17, 18, 19, 0.06) !important;
   }
 
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-account > div {
@@ -3040,7 +3054,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
 
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-section-label {
     margin: 0.58rem 0.16rem 0.28rem !important;
-    color: #94a3b8 !important;
+    color: #9ea2a6 !important;
     letter-spacing: 0.12em !important;
   }
 
@@ -3048,13 +3062,13 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     gap: 0.34rem !important;
     margin-top: 0.48rem !important;
     padding: 0.5rem 0 0 !important;
-    border-top-color: rgba(100, 116, 139, 0.16) !important;
+    border-top-color: rgba(110, 115, 120, 0.16) !important;
   }
 
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-footer > div {
     margin: 0 !important;
     padding: 0.44rem 0.55rem !important;
-    border-color: rgba(148, 163, 184, 0.20) !important;
+    border-color: rgba(158, 162, 166, 0.20) !important;
     border-radius: 0.82rem !important;
     background: rgba(255, 255, 255, 0.72) !important;
   }
@@ -3062,10 +3076,10 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-footer > button {
     min-height: 2.2rem !important;
     padding-block: 0.42rem !important;
-    border: 1px solid rgba(148, 163, 184, 0.18) !important;
+    border: 1px solid rgba(158, 162, 166, 0.18) !important;
     border-radius: 0.76rem !important;
     background: rgba(255, 255, 255, 0.48) !important;
-    color: #475569 !important;
+    color: #4f5357 !important;
     font-size: 0.78rem !important;
   }
 
@@ -3363,12 +3377,12 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
 /* Central de Gestão R4: isolate the compact mobile dashboard from legacy photo-hero chrome. */
 @media (max-width: 767px) {
   .nvu-native-android.nvu-native-admin-company-route .nvu-admin-header {
-    background: #f8fafc !important; color: #0f172a !important;
+    background: #f4f4f4 !important; color: #171717 !important;
     border-bottom: 0 !important;
   }
   .nvu-native-android.nvu-native-admin-company-route .nvu-admin-header button,
   .nvu-native-android.nvu-native-admin-company-route .nvu-admin-header button svg,
-  .nvu-native-android.nvu-native-admin-company-route .nvu-admin-header [data-nvu-layout-brand] { color: #0f172a !important; }
+  .nvu-native-android.nvu-native-admin-company-route .nvu-admin-header [data-nvu-layout-brand] { color: #171717 !important; }
   .dark .nvu-native-android.nvu-native-admin-company-route .nvu-admin-header { background: var(--nvu-page) !important; color: var(--nvu-text) !important; }
   .dark .nvu-native-android.nvu-native-admin-company-route .nvu-admin-header button,
   .dark .nvu-native-android.nvu-native-admin-company-route .nvu-admin-header button svg,
@@ -3389,7 +3403,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
   }
   .nvu-native-android.nvu-native-admin-company-route .nvu-admin-company-page { min-height: 0 !important; }
-  .nvu-native-android.nvu-native-admin-company-route .nvu-admin-header { background: #f8fafc !important; color: #0f172a !important; }
+  .nvu-native-android.nvu-native-admin-company-route .nvu-admin-header { background: #f4f4f4 !important; color: #171717 !important; }
   .dark .nvu-native-android.nvu-native-admin-company-route .nvu-admin-header { background: var(--nvu-page) !important; color: var(--nvu-text) !important; }
 }
 
@@ -3398,7 +3412,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
   .nvu-admin-company-page .nvu-company-stack { min-height: 0 !important; }
   .nvu-admin-company-page .nvu-central-gestao-intro { margin-top: 0 !important; }
   .nvu-native-android.nvu-native-admin-company-route .nvu-admin-header,
-  .nvu-workspace-shell .nvu-admin-header { background-color: #f8fafc !important; }
+  .nvu-workspace-shell .nvu-admin-header { background-color: #f4f4f4 !important; }
   .dark .nvu-native-android.nvu-native-admin-company-route .nvu-admin-header,
   .dark .nvu-workspace-shell .nvu-admin-header { background-color: var(--nvu-page) !important; }
 }
@@ -3434,8 +3448,8 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     top: 3rem; bottom: 0; left: 0; right: auto;
     width: 19rem !important; max-height: calc(100dvh - 3rem) !important; height: calc(100dvh - 3rem) !important;
     display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
-    border: 0; border-right: 1px solid rgba(148, 163, 184, 0.2); border-radius: 0;
-    box-shadow: 18px 0 48px rgba(15, 23, 42, 0.14);
+    border: 0; border-right: 1px solid rgba(158, 162, 166, 0.2); border-radius: 0;
+    box-shadow: 18px 0 48px rgba(17, 18, 19, 0.14);
     transform-origin: left center; transition: transform .2s ease, opacity .16s ease;
   }
   .dark .nvu-desktop-shell [data-nvu-unified-profile-menu].nvu-floating-menu-card { border-right-color: rgba(255, 255, 255, 0.1); box-shadow: 18px 0 52px rgba(0, 0, 0, 0.5); }
@@ -3444,7 +3458,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-intro { padding: 1.25rem 1.25rem 0.9rem; }
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-nav,
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-profile-actions { flex: 0 0 auto; padding: 0 0.9rem 0.9rem; }
-  .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-footer { margin-top: auto !important; padding: 0.75rem 0.9rem 1rem !important; border-top: 1px solid rgba(148, 163, 184, 0.16); }
+  .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-footer { margin-top: auto !important; padding: 0.75rem 0.9rem 1rem !important; border-top: 1px solid rgba(158, 162, 166, 0.16); }
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-section-label { margin: 0.7rem 1.25rem 0.35rem !important; font-size: 0.68rem; text-transform: uppercase; }
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-account { margin: 0 0.9rem !important; }
   /* A tela do Ranking (z-index 2000) não esconde o menu nem o véu. */

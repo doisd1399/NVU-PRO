@@ -463,7 +463,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
       <div className="w-full max-w-lg mx-auto py-8 px-3">
         <div className="bg-white dark:bg-nvu-surface border border-slate-200 dark:border-nvu-line rounded-2xl p-5 text-center">
           <Truck size={28} className="mx-auto text-cyan-600 dark:text-cyan-300 mb-3" />
-          <h1 className="text-base font-bold text-slate-900 dark:text-white">
+          <h1 className="nvu-rota-title text-base font-bold text-slate-900 dark:text-white">
             Trabalho GTO
           </h1>
           <p className="mt-1.5 text-xs text-slate-500 dark:text-nvu-muted">
@@ -1374,7 +1374,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
           <ArrowLeft size={18} />
         </button>
         <div className="flex flex-col min-w-0">
-          <h1 className="text-[16px] sm:text-[17px] font-bold text-gray-900 dark:text-white tracking-tight leading-none mb-0.5">
+          <h1 className="nvu-rota-title text-[16px] sm:text-[17px] font-bold text-gray-900 dark:text-white tracking-tight leading-none mb-0.5">
             Lançar Viagem
           </h1>
           <p className="text-[11px] sm:text-[12px] text-gray-500 dark:text-nvu-muted font-medium leading-none">
@@ -1388,7 +1388,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
         <div className="p-3 sm:p-4">
           {/* Company Header */}
           <div className="flex items-center gap-3 mb-3">
-            <div className="w-10 h-10 bg-[#1BACB3] font-bold text-white tracking-tighter text-lg rounded-xl flex items-center justify-center shrink-0 shadow-sm overflow-hidden">
+            <div className="w-10 h-10 bg-[#1e9ba6] font-bold text-white tracking-tighter text-lg rounded-xl flex items-center justify-center shrink-0 shadow-sm overflow-hidden">
               {companyLogo ? (
                 <CachedImage
                   src={companyLogo}
@@ -1832,7 +1832,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
                 "w-full h-10 flex items-center justify-center gap-1.5 rounded-lg font-bold text-[13px] transition-all active:scale-[0.99]",
                 isContractCompletedState
                   ? "bg-gray-400 dark:bg-nvu-strip text-white cursor-not-allowed"
-                  : "bg-[#1f242d] hover:bg-[#2a303c] active:bg-[#151921] text-white dark:bg-slate-200 dark:hover:bg-slate-300 dark:text-slate-800 shadow-sm dark:shadow-none"
+                  : "bg-[#232528] hover:bg-[#2c2f32] active:bg-[#171717] text-white dark:bg-slate-200 dark:hover:bg-slate-300 dark:text-slate-800 shadow-sm dark:shadow-none"
               )}
             >
               <Send size={14} className="-mt-0.5" />

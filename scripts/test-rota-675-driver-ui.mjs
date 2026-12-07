@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-// 1.0.674 — tema Rota (claro e escuro) no Painel do motorista (menu). Rotas reais (DriverLayout -> Profile -> Dashboard ->
-// DriverIdlePanel) com o CSS de produção; só sessão, Firebase e páginas secundárias são substituídos. Gerado a partir de
-// test-profile-cover-498-ui.mjs (modo 502).
+// 1.0.675 — tema Rota (claro e escuro) em todo o app, visto pelo motorista: o Painel (menu e telas internas) e as outras
+// páginas. Rotas reais (DriverLayout -> Profile -> Dashboard -> DriverIdlePanel) com o CSS de produção; só sessão, Firebase e
+// páginas secundárias são substituídos. Veio de test-home-rota-674-driver-ui.mjs (1.0.674, tema só no Painel).
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import http from 'node:http';
@@ -11,7 +11,7 @@ const approved499=false;
 const approved502=true;
 const approved500=true;
 const approvedProfile=approved499||approved500;
-const root=process.cwd(),output=path.resolve('verification/home-rota-674/motorista');
+const root=process.cwd(),output=path.resolve('verification/rota-675/motorista');
 await fs.mkdir(output,{recursive:true});
 let playwright;try{playwright=await import('playwright');}catch{playwright=await import(pathToFileURL(path.join((process.env.NVU_QA_NODE_MODULES || process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES),'playwright/index.mjs')).href);}
 const avatar='data:image/png;base64,'+(await fs.readFile('scripts/fixtures/central-management/avatar.png')).toString('base64');
@@ -105,7 +105,11 @@ async function assertGeometry(){
 }
 const setTheme=async theme=>{await page.evaluate(theme=>{document.documentElement.classList.toggle('dark',theme==='dark');window.dispatchEvent(new CustomEvent('nvu:theme-change',{detail:theme}));},theme);await page.waitForFunction(theme=>document.documentElement.classList.contains('dark')===(theme==='dark'),theme);await tick();await page.waitForTimeout(450);await tick();};
 const idle=()=>page.getByTestId('driver-idle-panel');
-const rota=()=>page.evaluate(()=>document.documentElement.classList.contains('nvu-rota-home'));
+// O tema não depende mais de uma classe por página (a nvu-rota-home da 1.0.674 saiu): o fundo do app já é o do tema.
+const rota=()=>page.evaluate(()=>{const html=document.documentElement,bg=getComputedStyle(document.body).backgroundColor;return !html.classList.contains('nvu-rota-home')&&bg===(html.classList.contains('dark')?'rgb(17, 18, 19)':'rgb(244, 244, 244)');});
+// Título de página no lugar e com o texto de sempre, em Saira itálica maiúscula; descrição logo abaixo, sem moldura.
+async function pageHeading(){return page.evaluate(()=>{const h=[...document.querySelectorAll('.nvu-driver-page-heading')].find(n=>n.getClientRects().length);if(!h)return null;const h1=h.querySelector('h1'),p=h.querySelector('p'),hs=getComputedStyle(h1),ps=p&&getComputedStyle(p);
+ return {text:h1.textContent,font:hs.fontFamily,style:hs.fontStyle,transform:hs.textTransform,desc:p?.textContent||'',pBorder:ps?.borderTopWidth,pBg:ps?.backgroundColor,pPad:ps?.paddingTop,gap:p?p.getBoundingClientRect().top-h1.getBoundingClientRect().bottom:0};});}
 async function openDashboard(){await go('/driver/profile',{profileTab:'dashboard'});await idle().waitFor();await page.evaluate(()=>document.fonts.ready);await tick();await page.waitForTimeout(120);await tick();}
 // Título no mesmo lugar (centralizado), descrição logo abaixo sem moldura, e nenhum texto novo no cabeçalho do painel.
 async function heading(){
@@ -119,7 +123,7 @@ async function listState(){
 }
 try{
  await page.goto(origin+'/driver/profile');await openDashboard();
- await check('Tema Rota só no menu do Painel do motorista (escuro)',async()=>{
+ await check('Tema Rota no menu do Painel do motorista (escuro)',async()=>{
   await setTheme('dark');assert.equal(await rota(),true);
   const s=await page.evaluate(()=>({body:getComputedStyle(document.body).backgroundColor,surface:getComputedStyle(document.querySelector('.nvu-driver-surface')).backgroundColor,dock:getComputedStyle(document.querySelector('.nvu-driver-dock')).backgroundColor,row:getComputedStyle(document.querySelector('.nvu-idle-menu-item')).backgroundColor,status:getComputedStyle(document.querySelector('.nvu-driver-idle-workspace > .nvu-driver-status-row')).backgroundColor,plate:getComputedStyle(document.querySelector('.nvu-operation-identity')).clipPath,wordmark:getComputedStyle(document.querySelector('.nvu-wordmark')).fontFamily,heading:getComputedStyle(document.querySelector('.nvu-idle-menu-heading'),'::before').backgroundColor}));
   assert.equal(s.body,'rgb(17, 18, 19)',JSON.stringify(s));assert.equal(s.surface,'rgb(17, 18, 19)',JSON.stringify(s));assert.equal(s.dock,'rgb(25, 27, 29)',JSON.stringify(s));
@@ -144,13 +148,22 @@ try{
   assert(last.top>=end.top-1&&last.bottom<=end.bottom+1,JSON.stringify(end));assert.equal(end.more,'false');
   await page.screenshot({path:path.join(output,'motorista-escuro-fim-da-lista.png')});
   await page.getByRole('button',{name:/Conquistas/}).click();await page.locator('.nvu-idle-subhead').waitFor();
-  assert.equal(await rota(),false,'Telas internas do painel ficam como estão');
+  assert.equal(await rota(),true,'Telas internas do painel também ficam no tema');
+  const sub=await page.locator('.nvu-idle-subhead h2').evaluate(n=>({font:getComputedStyle(n).fontFamily,transform:getComputedStyle(n).textTransform,text:n.textContent}));
+  assert.match(sub.font,/Saira NVU/);assert.equal(sub.transform,'uppercase');assert.equal(sub.text,'Conquistas');
   await page.getByRole('button',{name:'Voltar ao painel do motorista'}).click();await page.locator('.nvu-idle-menu').waitFor();await tick();
   assert.equal(await rota(),true);
  });
- await check('Outras páginas do motorista não recebem o tema',async()=>{
-  for(const profileTab of ['profile','results','activity']){await go('/driver/profile',{profileTab});await tick();assert.equal(await rota(),false,profileTab);}
-  await openDashboard();assert.equal(await rota(),true);
+ await check('Outras páginas do motorista também ficam no tema: título Saira no mesmo texto e descrição sem moldura',async()=>{
+  const titles={results:'Resultados',activity:'Atividade'};
+  for(const theme of ['dark','light']){await setTheme(theme);
+   for(const profileTab of ['profile','results','activity']){await go('/driver/profile',{profileTab});await tick();assert.equal(await rota(),true,theme+' '+profileTab);
+    const h=await pageHeading();if(!titles[profileTab])continue;
+    assert(h,profileTab);assert.equal(h.text,titles[profileTab],JSON.stringify(h));assert.match(h.font,/Saira NVU/);assert.equal(h.style,'italic');assert.equal(h.transform,'uppercase');
+    assert.equal(h.pBorder,'0px',JSON.stringify(h));assert.equal(h.pBg,'rgba(0, 0, 0, 0)');assert.equal(h.pPad,'0px');assert(h.gap>=0&&h.gap<=12,JSON.stringify(h));
+    await page.screenshot({path:path.join(output,`motorista-${theme==='dark'?'escuro':'claro'}-${profileTab}.png`)});
+   }}
+  await setTheme('dark');await openDashboard();assert.equal(await rota(),true);
  });
  await check('Tema Rota também no claro: papel branco sobre cinza, títulos grafite e marcador verde-água',async()=>{
   await setTheme('light');await page.waitForTimeout(80);await tick();assert.equal(await rota(),true);
@@ -196,7 +209,7 @@ try{
   await page.screenshot({path:path.join(output,'motorista-claro-sem-trabalho.png')});
  });
  assert.deepEqual(errors,[],'Browser exceptions');assert.deepEqual(outbound,[],'Unexpected external access');
- await fs.mkdir('reports',{recursive:true});await fs.writeFile('reports/home-rota-674-driver-ui.json',JSON.stringify({suite:'home-rota-674-driver-ui',results},null,2));
- console.log('HOME_ROTA_674_DRIVER_UI_PASS '+results.length+' checks');
+ await fs.mkdir('reports',{recursive:true});await fs.writeFile('reports/rota-675-driver-ui.json',JSON.stringify({suite:'rota-675-driver-ui',results},null,2));
+ console.log('ROTA_675_DRIVER_UI_PASS '+results.length+' checks');
 }catch(error){console.error('BROWSER_ERRORS',errors);console.error('CURRENT_ROUTE',await page.evaluate(()=>window.__route));await page.screenshot({path:path.join(output,'failure.png'),fullPage:true});throw error;}
 finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

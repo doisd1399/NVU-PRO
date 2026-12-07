@@ -1,6 +1,6 @@
 /* Assistente: painel da empresa e cartão da operação do motorista. Identidade NVU (azul-petróleo), claro/escuro, botões discretos (tonais). */
-.nvu-ov{--ov-teal:#0e7280;--ov-teal-soft:rgba(14,114,128,.09);--ov-teal-line:rgba(14,114,128,.32);--ov-line:#dbe6e8;--ov-card:#fff;--ov-muted:rgba(23,43,50,.62);--ov-red:#d93a40;--ov-amber:#c98400;--ov-green:#0f9a86;display:grid;gap:10px}
-.dark .nvu-ov{--ov-teal:#7fdde6;--ov-teal-soft:rgba(127,221,230,.09);--ov-teal-line:rgba(127,221,230,.3);--ov-line:#27404a;--ov-card:#0d1a21;--ov-muted:rgba(244,247,246,.62);--ov-red:#ff7a7f;--ov-amber:#ffc266;--ov-green:#62dcd0}
+.nvu-ov{--ov-teal:#0f7680;--ov-teal-soft:rgba(14,114,128,.09);--ov-teal-line:rgba(14,114,128,.32);--ov-line:#e2e3e4;--ov-card:#fff;--ov-muted:rgba(23,43,50,.62);--ov-red:#d93a40;--ov-amber:#c98400;--ov-green:#1e9ba6;display:grid;gap:10px}
+.dark .nvu-ov{--ov-teal:#9ae2d9;--ov-teal-soft:rgba(127,221,230,.09);--ov-teal-line:rgba(127,221,230,.3);--ov-line:#383b3e;--ov-card:#171717;--ov-muted:rgba(244,247,246,.62);--ov-red:#ff7a7f;--ov-amber:#ffc266;--ov-green:#5ed3c7}
 /* Consultas: segmentos sóbrios; o selecionado é só um tom mais forte, sem preenchimento sólido. */
 .nvu-ov-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .nvu-ov-kinds button{min-height:44px;padding:6px;border:1px solid var(--ov-line);border-radius:12px;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:600;line-height:1.2;text-align:center;cursor:pointer}
@@ -60,16 +60,16 @@
 .nvu-ov-tip strong{font-size:13.5px;line-height:1.3}.nvu-ov-tip p{margin:0;font-size:12.5px;line-height:1.45}
 .nvu-ov-tip-actions{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-top:4px}
 /* Controle compacto do assistente (uma linha) e engrenagem de preferências. */
-.nvu-assistant-bar{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 12px;min-height:52px;border:1px solid #dbe6e8;border-radius:14px;background:#fff}
-.dark .nvu-assistant-bar{background:#0d1a21;border-color:#27404a}
-.nvu-assistant-bar-icon{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(14,114,128,.1);color:#0e7280}.dark .nvu-assistant-bar-icon{color:#7fdde6;background:rgba(127,221,230,.1)}
+.nvu-assistant-bar{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 12px;min-height:52px;border:1px solid #e2e3e4;border-radius:14px;background:#fff}
+.dark .nvu-assistant-bar{background:#171717;border-color:#383b3e}
+.nvu-assistant-bar-icon{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(14,114,128,.1);color:#0f7680}.dark .nvu-assistant-bar-icon{color:#9ae2d9;background:rgba(127,221,230,.1)}
 .nvu-assistant-bar-text{flex:1;min-width:0;display:grid;line-height:1.25}.nvu-assistant-bar-text strong{font-size:13px}.nvu-assistant-bar-text small{font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nvu-assistant-gear{flex:none;display:grid;place-items:center;width:44px;height:44px;border:1px solid #dbe6e8;border-radius:12px;background:transparent;color:inherit;cursor:pointer}.dark .nvu-assistant-gear{border-color:#27404a}
+.nvu-assistant-gear{flex:none;display:grid;place-items:center;width:44px;height:44px;border:1px solid #e2e3e4;border-radius:12px;background:transparent;color:inherit;cursor:pointer}.dark .nvu-assistant-gear{border-color:#383b3e}
 /* Preferências: uma seção por assunto; cada categoria de aviso tem o seu cartão. */
 .nvu-pref{display:grid;gap:12px}
-.nvu-pref-section{display:grid;gap:10px;padding:12px;border:1px solid #dbe6e8;border-radius:14px}.dark .nvu-pref-section{border-color:#27404a}
+.nvu-pref-section{display:grid;gap:10px;padding:12px;border:1px solid #e2e3e4;border-radius:14px}.dark .nvu-pref-section{border-color:#383b3e}
 .nvu-pref-section>h3{margin:0;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
-.nvu-pref-cat{display:grid;gap:8px;padding:10px 12px;border:1px solid #e3ecee;border-radius:12px;background:rgba(14,114,128,.04)}.dark .nvu-pref-cat{border-color:#27404a;background:rgba(127,221,230,.04)}
+.nvu-pref-cat{display:grid;gap:8px;padding:10px 12px;border:1px solid #eaeaea;border-radius:12px;background:rgba(14,114,128,.04)}.dark .nvu-pref-cat{border-color:#383b3e;background:rgba(127,221,230,.04)}
 .nvu-pref-cat.is-off{opacity:.62}
 .nvu-pref-cat>header{display:flex;align-items:center;gap:10px}.nvu-pref-cat>header>div{flex:1;min-width:0;display:grid;gap:1px}.nvu-pref-cat strong{font-size:13px}.nvu-pref-cat small{font-size:11.5px;opacity:.72;line-height:1.35}
 .nvu-pref-cat .nvu-voice-volume{margin:0}

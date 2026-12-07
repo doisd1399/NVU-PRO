@@ -367,7 +367,7 @@ export default function RecruitmentApply() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-nvu-surface px-4 text-center">
         <Briefcase size={48} className="text-slate-300 mb-4" />
-        <h1 className="text-xl font-bold text-slate-900 dark:text-nvu-text mb-2">
+        <h1 className="nvu-rota-title text-xl font-bold text-slate-900 dark:text-nvu-text mb-2">
           Empresa não disponível
         </h1>
         <p className="text-slate-500 dark:text-nvu-muted mb-6 max-w-sm">
@@ -397,7 +397,7 @@ export default function RecruitmentApply() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-nvu-surface px-4 text-center">
         <Gamepad2 size={48} className="text-slate-300 mb-4" />
-        <h1 className="text-xl font-bold text-slate-900 dark:text-nvu-text mb-2">
+        <h1 className="nvu-rota-title text-xl font-bold text-slate-900 dark:text-nvu-text mb-2">
           {simulatorsError
             ? "Falha ao carregar simuladores"
             : "Nenhum simulador disponível"}
@@ -416,7 +416,7 @@ export default function RecruitmentApply() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-nvu-surface px-4 text-center">
         <Briefcase size={48} className="text-slate-300 mb-4" />
-        <h1 className="text-xl font-bold text-slate-900 dark:text-nvu-text mb-2">
+        <h1 className="nvu-rota-title text-xl font-bold text-slate-900 dark:text-nvu-text mb-2">
           Falha ao carregar empresas
         </h1>
         <p className="text-slate-500 dark:text-nvu-muted mb-6 max-w-sm">
@@ -432,7 +432,7 @@ export default function RecruitmentApply() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-nvu-surface px-4 text-center">
         <Briefcase size={48} className="text-slate-300 mb-4" />
-        <h1 className="text-xl font-bold text-slate-900 dark:text-nvu-text mb-2">
+        <h1 className="nvu-rota-title text-xl font-bold text-slate-900 dark:text-nvu-text mb-2">
           Nenhuma empresa encontrada
         </h1>
         <p className="text-slate-500 dark:text-nvu-muted mb-6 max-w-sm">
@@ -751,7 +751,7 @@ export default function RecruitmentApply() {
               <ChevronLeft size={20} />
             </button>
             <div>
-              <h1 className="text-[15px] sm:text-[16px] font-bold text-slate-900 dark:text-nvu-text leading-tight tracking-tight">
+              <h1 className="nvu-rota-title text-[15px] sm:text-[16px] font-bold text-slate-900 dark:text-nvu-text leading-tight tracking-tight">
                 NVU
               </h1>
               <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-nvu-muted">
@@ -868,7 +868,7 @@ export default function RecruitmentApply() {
                   <div className="flex flex-col gap-4">
                     <div className="flex items-start gap-4">
                       <div
-                        className={`mt-1 flex-shrink-0 w-3 h-3 rounded-full shadow-[0_0_0_4px_rgba(59,130,246,0.1)] ${step >= 1 ? "bg-blue-500" : "bg-slate-200 dark:bg-nvu-strip"}`}
+                        className={`mt-1 flex-shrink-0 w-3 h-3 rounded-full shadow-[0_0_0_4px_rgba(30,155,166,0.1)] ${step >= 1 ? "bg-blue-500" : "bg-slate-200 dark:bg-nvu-strip"}`}
                       />
                       <p
                         className={`text-[14px] font-medium leading-none ${step >= 1 ? "text-slate-900 dark:text-nvu-text" : "text-slate-500 dark:text-nvu-muted"}`}
@@ -879,7 +879,7 @@ export default function RecruitmentApply() {
                     <div className="w-[2px] h-4 bg-slate-100 dark:bg-nvu-strip ml-1.5 -my-2" />
                     <div className="flex items-start gap-4">
                       <div
-                        className={`mt-1 flex-shrink-0 w-3 h-3 rounded-full shadow-[0_0_0_4px_rgba(59,130,246,0.1)] ${step >= 2 ? "bg-blue-500" : "bg-slate-200 dark:bg-nvu-strip"}`}
+                        className={`mt-1 flex-shrink-0 w-3 h-3 rounded-full shadow-[0_0_0_4px_rgba(30,155,166,0.1)] ${step >= 2 ? "bg-blue-500" : "bg-slate-200 dark:bg-nvu-strip"}`}
                       />
                       <p
                         className={`text-[14px] font-medium leading-none ${step >= 2 ? "text-slate-900 dark:text-nvu-text" : "text-slate-500 dark:text-nvu-muted"}`}
@@ -890,7 +890,7 @@ export default function RecruitmentApply() {
                     <div className="w-[2px] h-4 bg-slate-100 dark:bg-nvu-strip ml-1.5 -my-2" />
                     <div className="flex items-start gap-4">
                       <div
-                        className={`mt-1 flex-shrink-0 w-3 h-3 rounded-full shadow-[0_0_0_4px_rgba(59,130,246,0.1)] ${step >= 3 ? "bg-blue-500" : "bg-slate-200 dark:bg-nvu-strip"}`}
+                        className={`mt-1 flex-shrink-0 w-3 h-3 rounded-full shadow-[0_0_0_4px_rgba(30,155,166,0.1)] ${step >= 3 ? "bg-blue-500" : "bg-slate-200 dark:bg-nvu-strip"}`}
                       />
                       <p
                         className={`text-[14px] font-medium leading-none ${step >= 3 ? "text-slate-900 dark:text-nvu-text" : "text-slate-500 dark:text-nvu-muted"}`}

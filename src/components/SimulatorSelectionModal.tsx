@@ -36,7 +36,7 @@ export function SimulatorSelectionModal({
       }}
     >
       <div
-        className="nvu-simulator-modal w-full max-w-[380px] max-h-[min(72vh,520px)] overflow-y-auto rounded-[28px] border border-slate-200 bg-white p-3 shadow-[0_24px_80px_rgba(15,23,42,0.30)] animate-in fade-in zoom-in-95 dark:border-nvu-line dark:bg-nvu-surface"
+        className="nvu-simulator-modal w-full max-w-[380px] max-h-[min(72vh,520px)] overflow-y-auto rounded-[28px] border border-slate-200 bg-white p-3 shadow-[0_24px_80px_rgba(17,18,19,0.30)] animate-in fade-in zoom-in-95 dark:border-nvu-line dark:bg-nvu-surface"
         role="dialog"
         aria-modal="true"
         aria-labelledby="ranking-simulator-modal-title"

@@ -276,7 +276,7 @@ export default function DriverProfileIsolated() {
                   size={16}
                   className={cn(
                     activeTab === opt.id
-                      ? "text-blue-600 dark:text-[#0cb49f]"
+                      ? "text-blue-600 dark:text-[#1e9ba6]"
                       : "text-slate-500",
                   )}
                 />
@@ -284,7 +284,7 @@ export default function DriverProfileIsolated() {
                   className={cn(
                     "text-[13px] sm:text-[14px] font-semibold",
                     activeTab === opt.id
-                      ? "text-blue-700 dark:text-[#0cb49f]"
+                      ? "text-blue-700 dark:text-[#1e9ba6]"
                       : "text-slate-600 dark:text-nvu-text-soft",
                   )}
                 >
@@ -293,7 +293,7 @@ export default function DriverProfileIsolated() {
                 {activeTab === opt.id && (
                   <Check
                     size={14}
-                    className="ml-auto text-blue-600 dark:text-[#0cb49f]"
+                    className="ml-auto text-blue-600 dark:text-[#1e9ba6]"
                   />
                 )}
               </button>
@@ -505,7 +505,7 @@ export default function DriverProfileIsolated() {
                 <div className="order-3 flex flex-col bg-white dark:bg-nvu-surface rounded-2xl sm:rounded-[24px] shadow-sm dark:shadow-none border border-gray-200 dark:border-nvu-line overflow-hidden mb-3 sm:mb-4">
                   {/* Header */}
                   <div
-                    className="relative overflow-hidden bg-[#1f242d] dark:bg-nvu-page p-3 sm:p-4 w-full cursor-pointer hover:bg-[#252b36] transition-colors"
+                    className="relative overflow-hidden bg-[#232528] dark:bg-nvu-page p-3 sm:p-4 w-full cursor-pointer hover:bg-[#2c2f32] transition-colors"
                     onClick={() => onViewJob(activeJob.id)}
                   >
                     {/* Subtle glow effect */}
@@ -531,8 +531,8 @@ export default function DriverProfileIsolated() {
                             PENDENTE
                           </span>
                         ) : (
-                          <span className="px-1.5 py-0.5 text-[8px] sm:text-[9px] font-semibold border border-[#0cb49f]/20 bg-[#0cb49f]/10 text-[#0cb49f] rounded-full flex items-center gap-1 whitespace-nowrap tracking-wide">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#0cb49f]"></span>
+                          <span className="px-1.5 py-0.5 text-[8px] sm:text-[9px] font-semibold border border-[#1e9ba6]/20 bg-[#1e9ba6]/10 text-[#1e9ba6] rounded-full flex items-center gap-1 whitespace-nowrap tracking-wide">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#1e9ba6]"></span>
                             TRABALHO ATIVO
                           </span>
                         )}

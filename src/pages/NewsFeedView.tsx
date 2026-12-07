@@ -712,7 +712,7 @@ export default function NewsFeedView({
           <div className="flex items-start gap-2">
             <Newspaper size={20} className="mt-0.5 shrink-0 text-blue-600 dark:text-nvu-accent" />
             <div className="min-w-0">
-              <h1 className="text-[22px] font-black leading-none tracking-[-0.04em] text-slate-950 dark:text-nvu-text sm:text-[24px]">
+              <h1 className="nvu-rota-title text-[22px] font-black leading-none tracking-[-0.04em] text-slate-950 dark:text-nvu-text sm:text-[24px]">
                 NVU News
               </h1>
               <p className="nvu-page-description mt-1.5 text-slate-500 dark:text-nvu-muted">

@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 let playwright;try{playwright=await import('playwright');}catch{playwright=await import(pathToFileURL(path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES,'playwright/index.mjs')).href);}
 const root=process.cwd(),out=path.resolve('verification/dark-theme-490');await fs.mkdir(out,{recursive:true});
-const cssPrefixes=['vendor','index','DriverWorkspace','ModalSelect','RankingPeriodModal','OperationsTab','RankingGlobal'];
+const cssPrefixes=['vendor','index','DriverWorkspace','ModalSelect','OptionSelectionModal','RankingPeriodModal','OperationsTab','RankingGlobal'];
 async function styles(dir){const names=await fs.readdir(dir);return (await Promise.all(cssPrefixes.flatMap(pre=>names.filter(n=>n.startsWith(pre+'-')&&n.endsWith('.css'))).map(n=>fs.readFile(path.join(dir,n),'utf8')))).join('\n');}
 const css=await styles('dist/assets');
 const baselineDir=process.env.NVU_DARK_BASELINE_CSS;const baseline=baselineDir?await styles(baselineDir):null;
@@ -41,27 +41,27 @@ const html=`<!doctype html><html><head><meta name='viewport' content='width=devi
 const browser=await playwright.chromium.launch({headless:true,...(process.env.NVU_CHROMIUM_EXECUTABLE?{executablePath:process.env.NVU_CHROMIUM_EXECUTABLE}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});
 const results=[],errors=[];const settle=()=>new Promise(r=>setTimeout(r,15));
 try{
- const ctx=await browser.newContext();await ctx.route('**/*',async route=>{const u=new URL(route.request().url());assert.equal(u.hostname,'127.0.0.1');if(u.pathname.startsWith('/assets/'))return route.fulfill({body:await fs.readFile(path.join(root,'public',u.pathname)),contentType:'font/woff2'});return route.fulfill({body:html,contentType:'text/html'});});
+ const ctx=await browser.newContext();await ctx.route('**/*',async route=>{const u=new URL(route.request().url());assert.equal(u.hostname,'127.0.0.1');if(u.pathname.startsWith('/assets/'))return route.fulfill({body:await fs.readFile(await fs.access(path.join(root,'dist',u.pathname)).then(()=>path.join(root,'dist',u.pathname),()=>path.join(root,'public',u.pathname))),contentType:'font/woff2'});return route.fulfill({body:html,contentType:'text/html'});});
  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:43900/');await page.getByTestId('audit-card').waitFor();
  async function set(config){await page.evaluate(c=>window.__colors(c),config);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await page.evaluate(()=>document.fonts.ready);}
  async function contrast(selector){return page.locator(selector).evaluateAll(nodes=>{
  const context=document.createElement('canvas').getContext('2d',{willReadFrequently:true});const rgba=s=>{if(!s.startsWith('rgb')){context.clearRect(0,0,1,1);context.fillStyle=s;context.fillRect(0,0,1,1);const c=[...context.getImageData(0,0,1,1).data];return [c[0],c[1],c[2],c[3]/255];}const n=s.match(/[\d.]+/g)?.map(Number)||[];return [n[0]||0,n[1]||0,n[2]||0,n.length>3?n[3]:1]};const over=(a,b)=>[0,1,2].map(i=>a[i]*a[3]+b[i]*(1-a[3])).concat(1);
  const lum=c=>c.slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((v,c,i)=>v+c*[.2126,.7152,.0722][i],0);
  const bg=n=>{const p=n.parentElement?bg(n.parentElement):[16,26,32,1];return over(rgba(getComputedStyle(n).backgroundColor),p)};
- const all=[];for(const root of nodes){const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);while(walk.nextNode()){const t=walk.currentNode;if(!t.textContent.trim())continue;const el=t.parentElement,st=getComputedStyle(el),r=el.getBoundingClientRect();if(!r.width||!r.height||st.visibility==='hidden'||el.closest('[disabled],[aria-hidden="true"],.nvu-podium-rank,.nvu-podium-participant'))continue;const a=lum(over(rgba(st.color),bg(el))),b=lum(bg(el));all.push({text:t.textContent.trim().slice(0,90),ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),color:st.color,bg:getComputedStyle(el).backgroundColor});}}return all;
+ const all=[];for(const root of nodes){const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);while(walk.nextNode()){const t=walk.currentNode;if(!t.textContent.trim())continue;const el=t.parentElement,st=getComputedStyle(el),r=el.getBoundingClientRect();if(!r.width||!r.height||st.visibility==='hidden'||el.closest('[disabled],[aria-hidden="true"],.nvu-podium-rank,.nvu-podium-participant'))continue;const clip=st.webkitBackgroundClip==='text'||st.backgroundClip==='text',stops=clip?[...st.backgroundImage.matchAll(/rgba?\([^)]*\)/g)].map(m=>lum(over(rgba(m[0]),bg(el)))):[],b=lum(bg(el)),a=stops.length?stops.reduce((w,x)=>(Math.max(x,b)+.05)/(Math.min(x,b)+.05)<(Math.max(w,b)+.05)/(Math.min(w,b)+.05)?x:w):lum(over(rgba(st.color),bg(el)));all.push({text:t.textContent.trim().slice(0,90),ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),color:st.color,bg:getComputedStyle(el).backgroundColor});}}return all;
  });}
  for(const width of [360,412,768,1280])for(const company of [false,true])for(const screen of ['surfaces','menu','ranking','calendar']){
   await page.setViewportSize({width,height:950});const native=width<1000;const config={dark:true,screen,company,native,account:false};await set(config);assert.deepEqual(errors,[],JSON.stringify(config));
   const selector=screen==='menu'?'[data-nvu-unified-profile-menu]':screen==='calendar'?'.nvu-period-dialog':screen==='ranking'?'.nvu-ranking-page':'[data-testid="audit-surfaces"]';
   if(screen==='menu'){
-   assert.equal(await page.locator(selector).evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(36, 52, 63)','Menu is opaque and follows the shared elevated surface');
+   assert.equal(await page.locator(selector).evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(35, 37, 40)','Menu is opaque and follows the shared elevated surface');
    await page.getByRole('button',{name:company?'Perfil do administrador':'Perfil do motorista',exact:true}).click();await page.getByRole('button',{name:'Editar perfil',exact:true}).waitFor();
   }
   const ratios=await contrast(selector);const failures=ratios.filter(x=>x.ratio<4.49);
   assert.deepEqual(failures,[],`Low-contrast text at ${width}/${company}/${screen}`);
   if(screen==='surfaces'){
-   const c=await page.locator('[data-testid="audit-progress"] > div > div').evaluate(n=>getComputedStyle(n).backgroundColor);assert.equal(c,'rgb(36, 207, 222)','Current-operation progress uses cyan');
-   if(native)assert.equal(await page.locator('header.nvu-profile-chrome-header').evaluate(n=>{const c=document.createElement('canvas').getContext('2d');c.fillStyle=getComputedStyle(n).backgroundColor;c.fillRect(0,0,1,1);return '#'+[...c.getImageData(0,0,1,1).data].slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('');}),'#101a20','Scrolled driver header uses the page palette');
+   const c=await page.locator('[data-testid="audit-progress"] > div > div').evaluate(n=>getComputedStyle(n).backgroundColor);assert.equal(c,'rgb(94, 211, 199)','Current-operation progress uses the theme teal');
+   if(native)assert.equal(await page.locator('header.nvu-profile-chrome-header').evaluate(n=>{const c=document.createElement('canvas').getContext('2d');c.fillStyle=getComputedStyle(n).backgroundColor;c.fillRect(0,0,1,1);return '#'+[...c.getImageData(0,0,1,1).data].slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('');}),'#111213','Scrolled driver header uses the page palette');
   }
   results.push({width,company,screen,textChecks:ratios.length,minContrast:Math.min(...ratios.map(x=>x.ratio))});
   if(width===412&&!company)await page.screenshot({path:path.join(out,screen+'-dark.png'),fullPage:true});
@@ -75,7 +75,7 @@ try{
  for(const width of [360,412,768,1280]){
   await page.setViewportSize({width,height:950});await set({dark:true,screen:'surfaces',company:false,native:width<1000,account:false});
   await page.getByRole('button',{name:'Selecionar simulador',exact:true}).click();await page.locator('.nvu-options-dialog').waitFor();
-  assert.equal(await page.locator('.nvu-options-dialog').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(36, 52, 63)');
+  assert.equal(await page.locator('.nvu-options-dialog').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(35, 37, 40)');
   const ratios=await contrast('.nvu-options-dialog');assert.deepEqual(ratios.filter(x=>x.ratio<4.49),[],'Portaled option contrast');
   results.push({width,company:false,screen:'options',textChecks:ratios.length,minContrast:Math.min(...ratios.map(x=>x.ratio))});
   if(width===412)await page.screenshot({path:path.join(out,'options-dark.png'),fullPage:true});

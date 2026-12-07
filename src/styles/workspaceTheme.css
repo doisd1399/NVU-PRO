@@ -3,9 +3,9 @@
 @font-face { font-family:"NVU Management"; src:url("/assets/ranking-podium/fonts/roboto-700.woff2") format("woff2"); font-weight:600 900; font-style:normal; font-display:swap; }
 /* Shared neutral palette. Semantic success, warning and medal colors stay distinct. */
 :root:root:not(.dark) {
-  --nvu-page:#f5f8fa; --nvu-surface:#ffffff; --nvu-strip:#edf2f5; --nvu-line:#dce5eb;
-  --nvu-dock:#e1eaf0; --nvu-dock-line:#cfdae3;
-  --nvu-text:#182332; --nvu-muted:#65758a; --nvu-accent:#00b9cc; --nvu-accent-soft:#e0f7fa;
+  --nvu-page:#f4f4f4; --nvu-surface:#ffffff; --nvu-strip:#eaeaea; --nvu-line:#dedfe0;
+  --nvu-dock:#ffffff; --nvu-dock-line:#dedfe0;
+  --nvu-text:#171717; --nvu-muted:#66696c; --nvu-accent:#0f7680; --nvu-accent-soft:#e2efef;
 }
 /* Dark colors live in index.css so dialogs outside a workspace use the same
    tokens. Light colors retain this approved workspace palette. */
@@ -22,14 +22,14 @@ body .nvu-gamer-ranking, body .nvu-premium-podium, body .nvu-gamer-leaderboard {
   --gamer-accent:var(--nvu-accent); --gamer-accent-bright:var(--nvu-accent);
   --gamer-accent-soft:var(--nvu-accent-soft); --gamer-leader-bg:var(--nvu-surface);
 }
-:where(:root:not(.dark)) body :is(.nvu-workspace-shell,.nvu-ranking-page) :is([class~="bg-white"],[class~="dark:bg-[#1A1F26]"],[class~="dark:bg-[#1a1f26]"]) { background-color:var(--nvu-surface) !important; }
-:where(:root:not(.dark)) body :is(.nvu-workspace-shell,.nvu-ranking-page) :is([class~="bg-gray-50"],[class~="bg-slate-50"],[class~="dark:bg-[#10151c]"]) { background-color:var(--nvu-page) !important; }
-:where(:root:not(.dark)) body :is(.nvu-workspace-shell,.nvu-ranking-page) :is([class~="bg-slate-100"],[class~="bg-gray-100"],[class~="dark:bg-[#2A2F3A]"]) { background-color:var(--nvu-strip) !important; }
+:where(:root:not(.dark)) body :is(.nvu-workspace-shell,.nvu-ranking-page) :is([class~="bg-white"],[class~="dark:bg-[#191b1d]"],[class~="dark:bg-[#191b1d]"]) { background-color:var(--nvu-surface) !important; }
+:where(:root:not(.dark)) body :is(.nvu-workspace-shell,.nvu-ranking-page) :is([class~="bg-gray-50"],[class~="bg-slate-50"],[class~="dark:bg-[#111213]"]) { background-color:var(--nvu-page) !important; }
+:where(:root:not(.dark)) body :is(.nvu-workspace-shell,.nvu-ranking-page) :is([class~="bg-slate-100"],[class~="bg-gray-100"],[class~="dark:bg-[#2c2f32]"]) { background-color:var(--nvu-strip) !important; }
 :where(:root:not(.dark)) body :is(.nvu-workspace-shell,.nvu-ranking-page) :is([class~="border-slate-200"],[class~="border-gray-200"],[class~="border-gray-100"],[class~="border-slate-100"]) { border-color:var(--nvu-line) !important; }
 :where(:root:not(.dark)) body :is(.nvu-workspace-shell,.nvu-ranking-page) :is([class~="text-slate-900"],[class~="text-gray-900"],[class~="text-slate-950"]) { color:var(--nvu-text) !important; }
 :where(:root:not(.dark)) body :is(.nvu-workspace-shell,.nvu-ranking-page) :is([class~="text-slate-500"],[class~="text-gray-500"],[class~="text-slate-400"]) { color:var(--nvu-muted) !important; }
 body .nvu-wordmark {
-  display:inline-block; font-family:"NVU Management",Roboto,system-ui,sans-serif !important;
+  display:inline-block; font-family: "Urbanist", system-ui, sans-serif !important;
   font-size:18px !important; line-height:1 !important; font-weight:700 !important; letter-spacing:-.025em !important;
   color:inherit;
 }

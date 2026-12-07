@@ -815,7 +815,7 @@ function DashboardComponent({
                 className={cn(
                   "w-full h-9 sm:h-[56px] rounded-lg sm:rounded-[12px] shadow-sm flex items-center justify-center gap-1.5 sm:gap-[12px] transition-colors",
                   myJob && !operationalSuspension.active
-                    ? "bg-[#1f242d] hover:bg-[#2a303c] active:bg-[#151921] text-white dark:bg-slate-200 dark:hover:bg-slate-300 dark:text-slate-800"
+                    ? "bg-[#232528] hover:bg-[#2c2f32] active:bg-[#171717] text-white dark:bg-slate-200 dark:hover:bg-slate-300 dark:text-slate-800"
                     : "bg-gray-400 dark:bg-gray-600 text-white cursor-not-allowed opacity-80",
                 )}
               >
@@ -864,7 +864,7 @@ function DashboardComponent({
                     size={16}
                     className={cn(
                       location.pathname === opt.id
-                        ? "text-blue-600 dark:text-[#0cb49f]"
+                        ? "text-blue-600 dark:text-[#1e9ba6]"
                         : "text-slate-500",
                     )}
                   />
@@ -872,7 +872,7 @@ function DashboardComponent({
                     className={cn(
                       "text-[13px] sm:text-[14px] font-semibold",
                       location.pathname === opt.id
-                        ? "text-blue-700 dark:text-[#0cb49f]"
+                        ? "text-blue-700 dark:text-[#1e9ba6]"
                         : "text-slate-600 dark:text-nvu-text-soft",
                     )}
                   >

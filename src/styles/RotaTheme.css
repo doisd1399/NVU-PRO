@@ -1,0 +1,58 @@
+/* Tema Rota em todo o app (1.0.675), nos temas claro e escuro.
+   O mesmo visual da Arena NVU, do Painel Sênior e do menu: grafite neutro (claro: papel branco sobre cinza #f4f4f4),
+   interface em Urbanist, títulos de página em Saira itálica maiúscula (prateada no escuro, grafite no claro), verde-água
+   só como detalhe. A paleta do app (tokens --nvu-* e as cores do Tailwind) está em index.css; aqui ficam as fontes, os
+   tokens --rh-* usados pelas peças do tema e as regras comuns a todas as páginas. Os títulos ficam no mesmo lugar, as
+   descrições logo abaixo e sem moldura, e nenhum texto muda. */
+@font-face { font-family: "Urbanist"; src: url("../assets/fonts/urbanist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Saira NVU"; src: url("../assets/fonts/saira-latin-standard-normal.woff2") format("woff2"); font-weight: 100 900; font-stretch: 50% 125%; font-style: normal; font-display: swap; }
+@font-face { font-family: "Saira NVU"; src: url("../assets/fonts/saira-latin-standard-italic.woff2") format("woff2"); font-weight: 100 900; font-stretch: 50% 125%; font-style: italic; font-display: swap; }
+
+/* ── tokens do tema (claro, escuro e comuns) ── */
+:root {
+  --rh-bg: #f4f4f4; --rh-panel: #ffffff; --rh-soft: #eaeaea; --rh-line: rgba(23, 23, 23, .12); --rh-line2: rgba(23, 23, 23, .16);
+  --rh-text: #171717; --rh-muted: rgba(23, 23, 23, .62); --rh-acc: #0f7680; --rh-acc-d: rgba(15, 118, 128, .1);
+  --rh-h1: linear-gradient(180deg, #2a2d30, #111213);
+  --rh-tag-t: #ffffff; --rh-solid: linear-gradient(180deg, #2b2e31, #171819); --rh-solid-t: #ffffff;
+  --rh-acc-edge: rgba(15, 118, 128, .3); --rh-acc-wash: rgba(15, 118, 128, .06); --rh-acc-glow: rgba(15, 118, 128, .22);
+  --rh-switch: rgba(15, 118, 128, .14); --rh-switch-ring: rgba(15, 118, 128, .42);
+  --rh-plate: rgba(255, 255, 255, .86); --rh-plate-t: #171717;
+  --rh-dash: rgba(23, 23, 23, .12); --rh-fill: linear-gradient(90deg, #1597a3, #0f7680); --rh-fill-glow: none;
+}
+:root.dark {
+  --rh-bg: #111213; --rh-panel: #191b1d; --rh-soft: #232528; --rh-line: #2c2f32; --rh-line2: rgba(255, 255, 255, .14);
+  --rh-text: #eef0f1; --rh-muted: #a3a8ac; --rh-acc: #5ed3c7; --rh-acc-d: rgba(94, 211, 199, .14);
+  --rh-h1: linear-gradient(180deg, #ffffff, #e6e8ea 55%, #aeb3b7);
+  --rh-tag-t: #0b2523; --rh-solid: linear-gradient(180deg, #f4f5f6, #c9ced1); --rh-solid-t: #111213;
+  --rh-acc-edge: rgba(94, 211, 199, .32); --rh-acc-wash: rgba(94, 211, 199, .08); --rh-acc-glow: rgba(94, 211, 199, .55);
+  --rh-switch: rgba(94, 211, 199, .2); --rh-switch-ring: rgba(94, 211, 199, .55);
+  --rh-plate: rgba(17, 18, 19, .66); --rh-plate-t: #ffffff;
+  --rh-dash: rgba(255, 255, 255, .12); --rh-fill: linear-gradient(90deg, #3fb3a7, #5ed3c7); --rh-fill-glow: 0 0 12px rgba(94, 211, 199, .5);
+}
+:root {
+  --rh-band: #111213;
+  --rh-saira: "Saira NVU", "Urbanist", sans-serif; --rh-ui: "Urbanist", system-ui, sans-serif;
+  --rh-lane: repeating-linear-gradient(90deg, var(--rh-line2) 0 9px, transparent 9px 16px);
+  --rh-marker: polygon(28% 0, 100% 0, 72% 100%, 0 100%);
+}
+
+/* ── títulos de página: mesmo lugar e mesmo texto, em Saira itálica maiúscula ── */
+html:root :is(.nvu-rota-title, .nvu-driver-page-heading h1, .nvu-gamer-ranking .nvu-ranking-header h1, .nvu-guides-title h1, .nvu-assignment-heading h1, .nvu-idle-subhead h2, .nvu-current-back h2) {
+  font-family: var(--rh-saira) !important; font-style: italic; font-weight: 800 !important; font-stretch: 80%; text-transform: uppercase; letter-spacing: .01em !important;
+  padding-right: 2px; background: var(--rh-h1); -webkit-background-clip: text; background-clip: text; color: transparent !important; -webkit-text-fill-color: transparent;
+}
+html:root .nvu-driver-page-heading:not([data-page="dashboard"]) h1 { font-size: 28px; line-height: 1.05; }
+html:root :is(.nvu-idle-subhead h2, .nvu-current-back h2) { font-size: 19px; line-height: 1.1; }
+/* Descrição logo abaixo do título, sem moldura (mesmo tamanho e espaço de antes). */
+html:root :is(.nvu-driver-page-heading p, .nvu-gamer-ranking .nvu-ranking-header p) {
+  padding: 0; border: 0; border-radius: 0; background: none; color: var(--rh-muted); font-family: var(--rh-ui); font-weight: 500; letter-spacing: 0;
+}
+
+/* ── diálogos e folhas: título em Saira (como as folhas do Painel Sênior), fechar em botão quadrado com borda ── */
+html :is(.nvu-central-dialog > header h2, .nvu-options-header h2, .nvu-period-header h2, .nvu-voice-sheet-head h2) {
+  font-family: var(--rh-saira); font-style: italic; font-weight: 800; font-stretch: 80%; text-transform: uppercase; letter-spacing: .02em; color: var(--rh-text);
+}
+html .nvu-central-overlay:not(.nvu-rota) .nvu-central-dialog > header h2 { font-size: 20px; line-height: 1.05; }
+html .nvu-central-overlay:not(.nvu-rota) .nvu-central-dialog.nvu-central-sheet > header h2 { font-size: 17px; }
+html :is(.nvu-options-header h2, .nvu-period-header h2, .nvu-voice-sheet-head h2) { font-size: 18px; line-height: 1.1; }
+html .nvu-central-overlay:not(.nvu-rota) .nvu-central-dialog > header > button { border: 1px solid var(--rh-line2); border-radius: 10px; background: var(--rh-panel); color: var(--rh-text); }

@@ -1,7 +1,7 @@
 /* Previsão da premiação por faixa de inscritos (Arena e Painel Sênior). Usa as cores do tema em volta; não depende de .arena. */
 .pot-forecast { display: grid; gap: 8px; }
 .pot-forecast > div { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
-.pot-forecast > div[data-now="1"] { border-color: var(--ar-accent, #22d3ee); background: color-mix(in srgb, var(--ar-accent, #22d3ee) 10%, transparent); }
+.pot-forecast > div[data-now="1"] { border-color: var(--ar-accent, #5ed3c7); background: color-mix(in srgb, var(--ar-accent, #5ed3c7) 10%, transparent); }
 .pot-forecast header { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
 .pot-forecast header span { opacity: .75; }
 .pot-forecast p { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; font-size: 13.5px; }

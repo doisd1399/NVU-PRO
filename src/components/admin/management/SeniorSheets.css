@@ -44,7 +44,7 @@
 .nvu-senior-guide-actions { display: flex; flex: none; gap: 6px; }
 .nvu-senior-mini { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; padding: 6px 11px; border-radius: 10px; background: var(--central-soft); color: var(--central-text); font-size: 12.5px; font-weight: 500; }
 .nvu-senior-mini[data-tone="danger"] { color: #ff6b6b; }
-.nvu-senior-mini[data-tone="accent"] { background: var(--central-accent); color: #102027; font-weight: 600; }
+.nvu-senior-mini[data-tone="accent"] { background: var(--central-accent); color: #191b1d; font-weight: 600; }
 .nvu-senior-mini:disabled { opacity: .5; }
 @media (max-height: 560px) and (orientation: landscape) {
   .nvu-senior-avatar { width: 44px; height: 44px; }

@@ -61,5 +61,5 @@
 }
 :root.dark :is(input,textarea)::placeholder { color: var(--nvu-muted); opacity: 1; }
 :root.dark :is(.nvu-options-overlay,.nvu-period-overlay,.nvu-ranking-profile-overlay,.nvu-central-overlay) {
-  background-color: rgb(4 10 15 / 64%);
+  background-color: rgb(8 9 10 / 64%);
 }

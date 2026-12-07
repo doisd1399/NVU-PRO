@@ -68,7 +68,7 @@ await context.route("**/*", async route => {
   const url = new URL(route.request().url());
   if (url.hostname !== "127.0.0.1") { external.push(url.href); return route.abort(); }
   if (url.pathname.startsWith("/assets/")) {
-    return route.fulfill({ body: await fs.readFile(path.join(root, "public", url.pathname)), contentType: url.pathname.endsWith("woff2") ? "font/woff2" : "image/png" });
+    return route.fulfill({ body: await fs.readFile(await fs.access(path.join(root, "dist", url.pathname)).then(() => path.join(root, "dist", url.pathname), () => path.join(root, "public", url.pathname))), contentType: url.pathname.endsWith("woff2") ? "font/woff2" : "image/png" });
   }
   return route.fulfill({ body: html, contentType: "text/html" });
 });

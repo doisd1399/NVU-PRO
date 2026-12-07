@@ -1,12 +1,12 @@
-/* "Informações da operação": bottom sheet. Colors come from the app tokens (dark: #1a252d surface, #23353e buttons,
-   #405562 arrow circles, #f3f7f9 / #b3c0cb texts, #24cfde accent, #ff8800 warning). */
+/* "Informações da operação": bottom sheet. Colors come from the app tokens (dark: #191b1d surface, #232528 buttons,
+   #3a3d40 arrow circles, #f7f7f7 / #c4c7ca texts, #5ed3c7 accent, #ff8800 warning). */
 .nvu-central-overlay.nvu-central-overlay-sheet {
   align-items: flex-end;
   justify-content: center;
   padding: 0;
   overscroll-behavior: contain;
   touch-action: none;
-  background: #04101a99;
+  background: #11121399;
 }
 .nvu-central-dialog.nvu-central-sheet {
   display: flex;
@@ -54,7 +54,7 @@
 .nvu-op-sheet-action { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 44px; padding: 4px 8px 4px 14px; border-radius: 14px; text-align: left; color: var(--central-text); background: var(--central-soft); font-size: 15px; }
 .nvu-op-sheet-action > span:first-of-type { flex: 1; min-width: 0; }
 .nvu-op-sheet-action-icon { flex: none; width: 22px; height: 22px; }
-.nvu-op-sheet-arrow { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; color: #f3f7f9; background: var(--central-arrow); }
+.nvu-op-sheet-arrow { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; color: #f7f7f7; background: var(--central-arrow); }
 .nvu-op-sheet-arrow svg { width: 18px; height: 18px; }
 .nvu-op-sheet-action[data-danger="true"] { color: #ff8800; }
 .nvu-op-sheet-action[data-danger="true"] .nvu-op-sheet-arrow { color: #ff8800; }

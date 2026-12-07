@@ -1,13 +1,13 @@
 .nvu-workspace-theme, .nvu-driver-workspace {
-  --driver-page: var(--nvu-page, #f7f9fa);
+  --driver-page: var(--nvu-page, #f7f7f7);
   --driver-paper: var(--nvu-surface, #fff);
-  --driver-strip: #edf1f4;
-  --driver-dock: #eaf0f3;
+  --driver-strip: #efefef;
+  --driver-dock: #efefef;
   --driver-success: #008d6a;
-  --driver-text: #182332;
+  --driver-text: #171717;
   --driver-muted: #788393;
-  --driver-line: #e8ecf0;
-  --driver-accent: #20a9b8;
+  --driver-line: #eaeaea;
+  --driver-accent: #0f7680;
   --driver-gutter: 14px;
   --driver-surface-radius: 16px;
   color: var(--driver-text);
@@ -23,8 +23,8 @@
   --driver-line: var(--nvu-line);
   --driver-accent: var(--nvu-accent);
   /* Quiet tiles for the current operation; other surfaces keep their palette. */
-  --driver-operation-tile: #162228;
-  --driver-operation-tile-line: #2b3c45;
+  --driver-operation-tile: #232528;
+  --driver-operation-tile-line: #383b3e;
   --driver-operation-remaining: var(--nvu-operation-warning, #ff8800);
 }
 .dark .nvu-driver-operation-metrics {
@@ -72,7 +72,7 @@ body .nvu-driver-workspace .nvu-profile-stack .nvu-profile-hero.nvu-driver-hero 
 .nvu-driver-dock-item[aria-current="page"] { color: var(--driver-accent); }
 @media(hover:hover) { .nvu-driver-dock-item:hover { color: var(--driver-accent); } }
 .nvu-driver-dock-item:focus-visible { outline: 2px solid var(--driver-accent); outline-offset: -2px; }
-.nvu-workspace-dock-space { height: var(--nvu-workspace-dock-clearance, calc(62px + env(safe-area-inset-bottom, 0px))); min-height: var(--nvu-workspace-dock-clearance, calc(62px + env(safe-area-inset-bottom, 0px))); display: block; flex: 0 0 auto; background: var(--nvu-page, #f7f9fa); }
+.nvu-workspace-dock-space { height: var(--nvu-workspace-dock-clearance, calc(62px + env(safe-area-inset-bottom, 0px))); min-height: var(--nvu-workspace-dock-clearance, calc(62px + env(safe-area-inset-bottom, 0px))); display: block; flex: 0 0 auto; background: var(--nvu-page, #f7f7f7); }
 .nvu-gamer-ranking .nvu-driver-dock { --driver-page: var(--gamer-bg); --driver-muted: var(--gamer-muted); --driver-accent: var(--gamer-accent); font-family: system-ui, sans-serif; }
 /* The dock's clearance belongs to the page surface, never the hero's navy
    backing. Keep the safe-area clearance so the last row remains reachable. */
@@ -86,12 +86,12 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
   background: var(--nvu-page) !important;
 }
 .nvu-driver-workspace button:focus-visible, .nvu-driver-workspace select:focus-visible { outline: 2px solid var(--driver-accent); outline-offset: 3px; }
-.nvu-driver-disclosure { border-radius: 12px; background: var(--driver-strip, #edf1f4); color: var(--driver-text, #182332); }
+.nvu-driver-disclosure { border-radius: 12px; background: var(--driver-strip, #efefef); color: var(--driver-text, #171717); }
 .nvu-driver-disclosure-toggle { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 10px 12px; text-align: left; border-radius: inherit; }
 .nvu-driver-disclosure-toggle > svg { flex-shrink: 0; color: var(--driver-muted, #788393); }
 .nvu-driver-disclosure-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 550; line-height: 1.35; }
 .nvu-driver-disclosure-summary { color: var(--driver-muted, #788393); font-size: 10px; line-height: 1.3; text-align: right; }
-.nvu-driver-disclosure-content { padding: 12px; border-top: 1px solid var(--driver-line, #e8ecf0); }
+.nvu-driver-disclosure-content { padding: 12px; border-top: 1px solid var(--driver-line, #eaeaea); }
 .nvu-driver-disclosure [hidden] { display: none !important; }
 .nvu-driver-start-work { position: relative; isolation: isolate; overflow: hidden; min-height: 36px; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.23); background: linear-gradient(155deg, rgba(84,100,119,.94) 0%, rgba(44,56,72,.96) 45%, rgba(32,42,56,.98) 100%); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(0,0,0,.16), 0 2px 5px rgba(20,32,46,.1); color: #fff; font-size: 10px; font-weight: 550; white-space: nowrap; transition: filter .2s ease; }
 .nvu-driver-start-work::after { content: ""; position: absolute; z-index: 0; top: -70%; bottom: -70%; left: -60%; width: 45%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.16), rgba(255,255,255,.24), transparent); pointer-events: none; opacity: 0; transform: translateX(0) skewX(-18deg); animation: nvu-driver-glass-reflection 3s ease-in-out infinite; }
@@ -118,8 +118,8 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
 /* The current operation's action: a quiet full-width button with the glass reflection and, below it, the remaining time.
    Scoped overrides keep the queue and work-request buttons on their existing presentation. */
 .nvu-driver-operation-timing {
-  --timing-surface: #f2f5f7;
-  --timing-line: #dce3e9;
+  --timing-surface: #f4f4f4;
+  --timing-line: #e2e3e4;
   --timing-remaining: var(--nvu-operation-warning, #b8660d);
   --timing-reflection: rgb(255 255 255 / .95);
   --timing-reflection-edge: rgb(32 169 184 / .34);
@@ -149,7 +149,7 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
   border: 1px solid var(--timing-line);
   border-radius: 10px;
   background: var(--timing-surface);
-  color: var(--driver-text, #182332);
+  color: var(--driver-text, #171717);
   font-size: 13px;
   font-weight: 600;
   box-shadow: none;
@@ -161,7 +161,7 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
   width: 16px;
   height: 16px;
   flex-shrink: 0;
-  color: var(--driver-accent, #20a9b8);
+  color: var(--driver-accent, #0f7680);
 }
 .nvu-driver-operation-timing > .nvu-driver-start-work > span { min-width: 0; line-height: 1.25; white-space: nowrap; }
 .nvu-driver-operation-timing > .nvu-driver-start-work::after {
@@ -213,11 +213,11 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
 @media (prefers-reduced-motion: reduce) {
   .nvu-driver-operation-timing > .nvu-driver-start-work::after { animation: none; opacity: 0; }
 }
-.nvu-driver-status-row { display: flex; align-items: center; gap: 10px; min-height: 43px; padding: 8px 12px; border-top: 1px solid var(--driver-line, #e8ecf0); }
+.nvu-driver-status-row { display: flex; align-items: center; gap: 10px; min-height: 43px; padding: 8px 12px; border-top: 1px solid var(--driver-line, #eaeaea); }
 .nvu-driver-status-label { font-size: 12px; font-weight: 600; }
-.nvu-driver-status-value { flex: 1; min-width: 0; color: var(--driver-muted, #788393); font-size: 11px; padding-left: 10px; border-left: 1px solid var(--driver-line, #e8ecf0); }
+.nvu-driver-status-value { flex: 1; min-width: 0; color: var(--driver-muted, #788393); font-size: 11px; padding-left: 10px; border-left: 1px solid var(--driver-line, #eaeaea); }
 .nvu-driver-status-row input:focus-visible + div { outline: 2px solid var(--driver-accent); outline-offset: 3px; }
-.nvu-driver-status-row input:checked + .nvu-driver-status-switch { background: #0cb49f; }
+.nvu-driver-status-row input:checked + .nvu-driver-status-switch { background: #1e9ba6; }
 .nvu-driver-activity-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
 .nvu-driver-period-select { display: inline-flex; align-items: center; gap: 8px; min-width: 0; width: auto; max-width: 100%; padding: 8px 10px; min-height: 36px; border: 1px solid var(--driver-line); border-radius: 10px; color: var(--driver-text); background: var(--driver-page); font-size: 12px; font-weight: 550; }
 .nvu-driver-period-select .nvu-modal-select-label { max-width: 210px; }
@@ -238,7 +238,7 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
 .nvu-driver-activity-value { display: flex; flex-direction: column; text-align: right; max-width: 42%; min-width: 0; }
 .nvu-driver-activity-value strong { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
 .nvu-driver-more { display: grid; place-items: center; align-self: stretch; width: 24px; flex-shrink: 0; color: var(--driver-muted); }
-.nvu-driver-trip-actions { position: absolute; right: 12px; top: calc(100% - 8px); z-index: 15; min-width: 160px; padding: 4px; background: var(--driver-paper); color: var(--driver-text); border: 1px solid var(--driver-line); border-radius: 10px; box-shadow: 0 8px 24px #0f172a1c; }
+.nvu-driver-trip-actions { position: absolute; right: 12px; top: calc(100% - 8px); z-index: 15; min-width: 160px; padding: 4px; background: var(--driver-paper); color: var(--driver-text); border: 1px solid var(--driver-line); border-radius: 10px; box-shadow: 0 8px 24px #1717171c; }
 .nvu-driver-trip-actions button { display: flex; gap: 8px; align-items: center; width: 100%; min-height: 40px; padding: 8px; text-align: left; font-size: 12px; border-radius: 6px; }
 .nvu-driver-trip-actions button:hover { background: var(--driver-strip); }
 .nvu-driver-more-trips { width: 100%; padding: 14px; text-align: center; color: var(--driver-accent); font-size: 12px; font-weight: 600; }
@@ -248,7 +248,7 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
 .nvu-driver-result-filters > .nvu-driver-tabs { flex: 1; gap: 14px; margin: 0; }
 .nvu-driver-result-filters .nvu-driver-period-select { max-width: 56%; }
 .nvu-driver-result-filters .nvu-driver-period-select { font-size: 11px; }
-.nvu-driver-paper { padding: 14px; background: var(--driver-paper); border: 1px solid var(--driver-line); border-radius: 12px; box-shadow: 0 1px 2px #18233203; }
+.nvu-driver-paper { padding: 14px; background: var(--driver-paper); border: 1px solid var(--driver-line); border-radius: 12px; box-shadow: 0 1px 2px #23252803; }
 .nvu-driver-paper h2 { color: var(--driver-text); font-size: 15px; font-weight: 600; }
 .nvu-driver-muted { color: var(--driver-muted); font-size: 11px; }
 .nvu-driver-currency-result { padding: 4px 0 10px; }
@@ -301,26 +301,26 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
    surface; the profile banner, dock and current-operation card are unchanged. */
 .nvu-driver-idle-workspace {
   --idle-paper: #fff;
-  --idle-line: #dce5ea;
-  --idle-text: #182332;
-  --idle-muted: #627588;
-  --idle-accent: #286873;
-  --idle-action: #285c64;
+  --idle-line: #dedfe0;
+  --idle-text: #171717;
+  --idle-muted: #66696c;
+  --idle-accent: #0f7680;
+  --idle-action: #0f7680;
   --idle-success: #26745c;
-  --idle-icon-paper: #edf4f5;
+  --idle-icon-paper: #eaeaea;
   --driver-accent: var(--idle-accent);
   gap: 18px;
   color: var(--idle-text);
 }
 .dark .nvu-driver-idle-workspace {
-  --idle-paper: #152127;
-  --idle-line: #2b3b43;
-  --idle-text: #edf2f4;
-  --idle-muted: #b1bec7;
-  --idle-accent: #79b1b9;
-  --idle-action: #285c64;
+  --idle-paper: #191b1d;
+  --idle-line: #2c2f32;
+  --idle-text: #efefef;
+  --idle-muted: #a3a8ac;
+  --idle-accent: #5ed3c7;
+  --idle-action: #0f7680;
   --idle-success: #7fb59f;
-  --idle-icon-paper: #1c3038;
+  --idle-icon-paper: #232528;
 }
 /* Same title and description sizes as the working panel (19px / 10px), a little higher on the page. */
 .nvu-idle-heading { padding: 12px 4px 4px; margin: 0; text-align: center; }
@@ -338,7 +338,7 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
 .nvu-idle-menu-label small { font-size: 10.5px; letter-spacing: 0; color: var(--idle-muted); }
 .nvu-idle-menu-badge, .nvu-idle-menu-soon { flex: none; font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 7px; color: var(--idle-text); background: var(--idle-line); font-variant-numeric: tabular-nums; }
 .nvu-idle-menu-soon { font-weight: 600; color: var(--idle-muted); background: transparent; border: 1px solid var(--idle-line); }
-.nvu-idle-menu-arrow { width: 30px; height: 30px; display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; color: #fff; background: #23343b; }
+.nvu-idle-menu-arrow { width: 30px; height: 30px; display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; color: #fff; background: #232528; }
 .dark .nvu-idle-menu-arrow { background: var(--idle-line); }
 .nvu-idle-menu-item:disabled .nvu-idle-menu-arrow { opacity: .45; }
 .nvu-idle-subhead { display: flex; align-items: center; gap: 10px; padding: 2px 2px 0; }
@@ -348,21 +348,21 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
 .nvu-driver-idle-workspace > .nvu-driver-status-row { border: 1px solid var(--idle-line); border-radius: 12px; padding: 10px 14px; min-height: 48px; background: var(--idle-paper); }
 .nvu-driver-idle-workspace .nvu-driver-status-value { color: var(--idle-muted); border-color: var(--idle-line); }
 .nvu-driver-idle-workspace .nvu-driver-status-row:has(input:checked) > .nvu-driver-status-dot { background: var(--idle-success); }
-.nvu-driver-idle-workspace .nvu-driver-status-row input:checked + div { background: #3f8178 !important; }
+.nvu-driver-idle-workspace .nvu-driver-status-row input:checked + div { background: #6e7378 !important; }
 .nvu-driver-idle-workspace .nvu-idle-work-request { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; justify-content: normal; gap: 8px 14px; padding: 16px; border: 1px solid var(--idle-line); border-radius: 14px; background: var(--idle-paper); color: var(--idle-text); }
 .nvu-idle-request-icon { display: grid; place-items: center; width: 42px; height: 44px; border-radius: 10px; background: var(--idle-icon-paper); color: var(--idle-accent); }
 .nvu-idle-work-request h2 { font-size: 14px; font-weight: 600; line-height: 1.45; margin: 0 0 5px; }
 .nvu-idle-work-request p { color: var(--idle-muted); font-size: 12px; line-height: 1.6; }
 .nvu-work-request.nvu-idle-work-request > button { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 44px; margin-top: 14px; padding: 11px 16px; border-radius: 9px; font-size: 13px; font-weight: 600; }
-.nvu-work-request.nvu-idle-work-request > .nvu-idle-request-action { color: #f1f5f6; background: var(--idle-action); border: 1px solid #3c727a; }
-.nvu-work-request.nvu-idle-work-request > .nvu-idle-request-action:hover:enabled { background: #316c75; }
+.nvu-work-request.nvu-idle-work-request > .nvu-idle-request-action { color: #f4f4f4; background: var(--idle-action); border: 1px solid #66696c; }
+.nvu-work-request.nvu-idle-work-request > .nvu-idle-request-action:hover:enabled { background: #66696c; }
 .nvu-work-request.nvu-idle-work-request > button:disabled { opacity: .55; cursor: not-allowed; }
 .nvu-work-request.nvu-idle-work-request > .nvu-idle-request-cancel { color: var(--idle-accent); border: 1px solid var(--idle-line); background: transparent; }
 .nvu-driver-idle-workspace .nvu-driver-queue { --driver-paper: var(--idle-paper); --driver-text: var(--idle-text); --driver-muted: var(--idle-muted); --driver-line: var(--idle-line); --driver-accent: var(--idle-accent); padding: 12px 12px 4px; border: 1px solid var(--idle-line); background: var(--idle-paper); }
 .nvu-driver-idle-workspace .nvu-queue-heading { padding: 0 0 12px; }
 .nvu-driver-idle-workspace .nvu-queue-next-action { margin-block: 8px; padding: 14px 12px; gap: 10px; }
 .nvu-driver-idle-workspace .nvu-queue-next-information > strong { font-size: 16px; }
-.nvu-driver-idle-workspace .nvu-queue-next-controls .nvu-driver-start-work { color: #f1f5f6; border-color: #3c727a; background: var(--idle-action); }
+.nvu-driver-idle-workspace .nvu-queue-next-controls .nvu-driver-start-work { color: #f4f4f4; border-color: #66696c; background: var(--idle-action); }
 .nvu-driver-idle-workspace .nvu-queue-entries { padding-inline: 0; }
 .nvu-driver-idle-workspace .nvu-queue-feedback { padding-left: 0; }
 .nvu-driver-idle-workspace .nvu-idle-history { color: var(--idle-text); border: 1px solid var(--idle-line); background: var(--idle-paper); }
@@ -486,7 +486,7 @@ body .nvu-admin-company-page.nvu-company-workspace .nvu-company-hero-content { p
 
 /* Selo "Parceria" (B2P) na fila de encaminhamentos. */
 .nvu-idle-partnership-tag { flex-shrink: 0; padding: 1px 7px; border-radius: 999px; font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
-  background: var(--nvu-accent-soft, #e0f7fa); color: var(--nvu-accent, #00899a); }
+  background: var(--nvu-accent-soft, #e2efef); color: var(--nvu-accent, #0f7680); }
 
 
 /* Fila de encaminhamentos: cartões compactos; a oferta de trabalho (com pagamento) ganha destaque, selo e as condições em blocos. */
@@ -506,7 +506,7 @@ body .nvu-admin-company-page.nvu-company-workspace .nvu-company-hero-content { p
 .nvu-queue-facts > div { padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--idle-icon-paper) 85%, transparent); min-width: 0; }
 .nvu-queue-facts dt { margin: 0; font-size: 9.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--idle-muted); }
 .nvu-queue-facts dd { margin: 2px 0 0; font-size: 15px; font-weight: 800; line-height: 1.2; color: var(--idle-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nvu-queue-start { width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 12px; color: #f1f5f6; background: var(--idle-action); font-size: 13.5px; font-weight: 700; }
+.nvu-queue-start { width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 12px; color: #f4f4f4; background: var(--idle-action); font-size: 13.5px; font-weight: 700; }
 .nvu-queue-start:disabled { opacity: .55; cursor: not-allowed; }
 .nvu-queue-facts dd small { font-size: 11px; font-weight: 600; color: var(--idle-muted); }
 .nvu-queue-card[open] .nvu-queue-title small { display: none; } /* aberto, os blocos abaixo já mostram esses dados */
@@ -555,10 +555,10 @@ body .nvu-admin-company-page.nvu-company-workspace .nvu-company-hero-content { p
 .nvu-offer-note svg { flex: none; margin-top: 1px; color: var(--idle-accent); }
 .nvu-offer-note strong { color: var(--offer-gold); font-weight: 800; }
 .nvu-offer-card[data-late="1"] .nvu-offer-note strong { color: #c0392b; }
-.nvu-offer-start { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-top: 1px; padding: 4px 5px 4px 18px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: #052b2a; background: linear-gradient(135deg, #c9fff6, #69e0cf 60%, #3fc1b3); box-shadow: 0 8px 20px rgba(63, 193, 179, .28), inset 0 1px 0 rgba(255, 255, 255, .55); }
-.nvu-offer-start i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #052b2a; color: #c9fff6; }
+.nvu-offer-start { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-top: 1px; padding: 4px 5px 4px 18px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: #052a2e; background: linear-gradient(135deg, #d4eeeb, #5ed3c7 60%, #5ed3c7); box-shadow: 0 8px 20px rgba(63, 193, 179, .28), inset 0 1px 0 rgba(255, 255, 255, .55); }
+.nvu-offer-start i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #052a2e; color: #d4eeeb; }
 
 /* Botão de voltar da tela "Trabalho atual" (a operação aberta pelo menu do painel). */
 .nvu-current-back { display: flex; align-items: center; gap: 10px; padding: 2px 2px 0; }
 .nvu-current-back h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.02em; color: var(--driver-text, inherit); }
-.nvu-current-back button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--driver-line, #dce5ea); color: var(--driver-text, inherit); background: var(--driver-paper, transparent); }
+.nvu-current-back button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--driver-line, #dedfe0); color: var(--driver-text, inherit); background: var(--driver-paper, transparent); }

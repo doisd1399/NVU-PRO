@@ -1995,7 +1995,7 @@ export default function SeniorPanel() {
               return (
               <article
                 key={company.id}
-                className="nvu-senior-company bg-white/95 dark:bg-nvu-surface/95 border border-slate-100 dark:border-nvu-line md:border-transparent md:dark:border-transparent rounded-[20px] sm:rounded-[22px] px-3 py-3 sm:p-5 shadow-[0_10px_35px_-26px_rgba(15,23,42,0.55)] overflow-hidden"
+                className="nvu-senior-company bg-white/95 dark:bg-nvu-surface/95 border border-slate-100 dark:border-nvu-line md:border-transparent md:dark:border-transparent rounded-[20px] sm:rounded-[22px] px-3 py-3 sm:p-5 shadow-[0_10px_35px_-26px_rgba(17,18,19,0.55)] overflow-hidden"
               >
                 <div className="grid grid-cols-[minmax(0,1.28fr)_minmax(128px,.72fr)] sm:grid-cols-[minmax(0,1fr)_300px] gap-2.5 sm:gap-5 items-stretch">
                   <div className="flex gap-2.5 sm:gap-4 min-w-0">

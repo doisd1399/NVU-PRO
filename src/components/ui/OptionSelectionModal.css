@@ -1,11 +1,11 @@
 .nvu-options-overlay {
   --options-paper: #fff;
-  --options-text: #182332;
+  --options-text: #171717;
   --options-muted: #788393;
-  --options-line: #e8ecf0;
-  --options-soft: #f6f9fa;
-  --options-selected: #edf9fa;
-  --options-accent: #1496a6;
+  --options-line: #eaeaea;
+  --options-soft: #f7f7f7;
+  --options-selected: #edf7f6;
+  --options-accent: #1e9ba6;
   position: fixed;
   inset: 0;
   z-index: 12000;
@@ -13,7 +13,7 @@
   align-items: center;
   justify-content: center;
   padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom, 0px));
-  background: rgb(10 21 33 / 38%);
+  background: rgb(17 18 19 / 38%);
   backdrop-filter: blur(3px);
 }
 .dark .nvu-options-overlay {
@@ -37,7 +37,7 @@
   border-radius: 20px;
   background: var(--options-paper);
   color: var(--options-text);
-  box-shadow: 0 20px 72px rgb(10 21 33 / 22%);
+  box-shadow: 0 20px 72px rgb(17 18 19 / 22%);
   outline: none;
   overflow: hidden;
 }
@@ -63,19 +63,19 @@
 .nvu-options-dialog button:focus-visible, .nvu-options-search:focus-within { outline: 2px solid var(--options-accent); outline-offset: -2px; }
 .nvu-modal-select { min-width: 0; }
 .nvu-modal-select-label { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nvu-modal-select-chevron { flex-shrink: 0; color: #8591a0; }
+.nvu-modal-select-chevron { flex-shrink: 0; color: #9ea2a6; }
 @media (max-height: 520px) { .nvu-options-dialog { max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); } }
 @media (prefers-reduced-motion: reduce) { .nvu-options-item { transition: none; } }
 
 /* Multiple choice (MultiOptionSelectionModal): the rows toggle, nothing is applied before "Confirmar". */
 .nvu-options-checkbox { display: grid; place-items: center; width: 22px; height: 22px; flex-shrink: 0; border-radius: 7px; border: 2px solid var(--options-muted); color: transparent; transition: background-color 120ms, border-color 120ms; }
 .nvu-options-item[aria-selected="true"] .nvu-options-checkbox { background: var(--options-accent); border-color: var(--options-accent); color: #fff; }
-.dark .nvu-options-item[aria-selected="true"] .nvu-options-checkbox { color: #06222a; }
+.dark .nvu-options-item[aria-selected="true"] .nvu-options-checkbox { color: #111213; }
 .nvu-options-item[aria-selected="true"] .nvu-options-copy > span { font-weight: 700; }
 .nvu-options-footer { display: flex; align-items: center; gap: 10px; flex-shrink: 0; padding: 12px 14px 14px; border-top: 1px solid var(--options-line); }
 .nvu-options-clear { min-height: 44px; padding: 0 12px; color: var(--options-muted); font-size: 13px; font-weight: 600; }
 .nvu-options-clear:disabled { opacity: .45; cursor: not-allowed; }
 .nvu-options-confirm { flex: 1; min-height: 44px; padding: 0 16px; border-radius: 12px; background: var(--options-accent); color: #fff; font-size: 14px; font-weight: 700; }
-.dark .nvu-options-confirm { color: #06222a; }
+.dark .nvu-options-confirm { color: #111213; }
 .nvu-options-confirm:disabled { opacity: .45; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) { .nvu-options-checkbox { transition: none; } }

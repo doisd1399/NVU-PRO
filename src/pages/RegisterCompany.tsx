@@ -416,7 +416,7 @@ export default function RegisterCompany() {
               />
             </button>
           <div className="text-center">
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-nvu-text tracking-tight mb-1">
+            <h1 className="nvu-rota-title text-2xl sm:text-3xl font-bold text-slate-900 dark:text-nvu-text tracking-tight mb-1">
               NVU
             </h1>
             <p className="text-slate-500 dark:text-nvu-muted text-sm font-medium">

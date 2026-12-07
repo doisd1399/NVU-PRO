@@ -20,7 +20,7 @@ const compiled = await build({ entryPoints: ["scripts/fixtures/driver-idle-panel
 const server = createServer((req, res) => {
   const p = new URL(req.url, "http://127.0.0.1").pathname;
   if (p.endsWith("broken-logo.png")) { res.writeHead(404); return res.end(); }
-  if (p.startsWith("/assets/")) { res.writeHead(200, { "Content-Type": "font/woff2" }); return res.end(fs.readFileSync(path.join(root, "public", p))); }
+  if (p.startsWith("/assets/")) { res.writeHead(200, { "Content-Type": "font/woff2" }); const file = [path.join(root, "dist", p), path.join(root, "public", p)].find(f => fs.existsSync(f)); if (!file) { res.writeHead(404); return res.end(); } return res.end(fs.readFileSync(file)); }
   const [type, body] = p === "/app.js" ? ["text/javascript", compiled.outputFiles[0].text] : p === "/styles.css" ? ["text/css", css]
     : ["text/html", '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script src="/app.js"></script></body></html>'];
   res.writeHead(200, { "Content-Type": type }); res.end(body);
@@ -130,7 +130,8 @@ try {
     assert(geometry.titleGap >= 0 && geometry.descriptionGap >= 4 && geometry.companyGap >= 20, JSON.stringify(geometry));
     assert(geometry.buttonGap >= 6 && geometry.buttonBottom >= 14, JSON.stringify(geometry));
     assert(await page.evaluate(() => { const b = document.querySelector(".nvu-idle-request-action"); return b.classList.contains("nvu-driver-start-work") && b.parentElement.classList.contains("nvu-driver-operation-timing") && getComputedStyle(b, "::after").animationName === "nvu-operation-start-reflection"; }), "Solicitar trabalho has the same style and animated reflection as Iniciar trabalho");
-    assert.equal(geometry.switchBackground, "rgb(63, 129, 120)");
+    // 1.0.675: o tema Rota vale em todo o app; o trilho do interruptor ligado é o verde-água translúcido do tema.
+    assert.equal(geometry.switchBackground, dark ? "rgba(94, 211, 199, 0.2)" : "rgba(15, 118, 128, 0.14)");
     assert.equal(await page.getByRole("button", { name: "Selecionar simulador", exact: true }).count(), 1);
     await page.evaluate(() => document.querySelector(".nvu-idle-request-action").scrollIntoView({ block: "center" }));
     await reset({ dark, view: "menu" }); await page.locator(".nvu-idle-menu-item").last().scrollIntoViewIfNeeded();

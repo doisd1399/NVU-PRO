@@ -299,7 +299,7 @@ export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfil
       onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}
     >
       <section
-        className="nvu-profile-edit-modal nvu-viewport-modal-card flex max-h-[calc(100dvh-32px)] w-full max-w-[440px] flex-col overflow-hidden rounded-[22px] border border-white/70 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.32)] dark:border-white/10 dark:bg-nvu-surface"
+        className="nvu-profile-edit-modal nvu-viewport-modal-card flex max-h-[calc(100dvh-32px)] w-full max-w-[440px] flex-col overflow-hidden rounded-[22px] border border-white/70 bg-white shadow-[0_24px_80px_rgba(17,18,19,0.32)] dark:border-white/10 dark:bg-nvu-surface"
         data-testid="profile-editor"
         data-mode={mode}
         onMouseDown={(event) => event.stopPropagation()}

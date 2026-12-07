@@ -3,22 +3,22 @@
 @font-face { font-family: "NVU Management"; src: url("/assets/ranking-podium/fonts/roboto-500.woff2") format("woff2"); font-weight: 400 500; font-style: normal; font-display: swap; }
 @font-face { font-family: "NVU Management"; src: url("/assets/ranking-podium/fonts/roboto-700.woff2") format("woff2"); font-weight: 600 900; font-style: normal; font-display: swap; }
 .nvu-central-shell, .nvu-central-page, .nvu-central-palette {
-  --central-page: var(--nvu-page, #f5f8fa);
+  --central-page: var(--nvu-page, #f4f4f4);
   --central-paper: var(--nvu-surface, #fff);
-  --central-soft: var(--nvu-strip, #edf2f5);
+  --central-soft: var(--nvu-strip, #eaeaea);
   --central-card: color-mix(in srgb, var(--central-paper) 55%, var(--central-soft));
-  --central-highlight: var(--nvu-accent-soft, #e0f7fa);
-  --central-line: var(--nvu-line, #dce5eb);
-  --central-text: var(--nvu-text, #182332);
-  --central-muted: var(--nvu-muted, #65758a);
-  --central-accent: var(--nvu-accent, #00b9cc);
-  --central-track: #e4eef0;
-  --central-arrow: #23343b;
+  --central-highlight: var(--nvu-accent-soft, #e2efef);
+  --central-line: var(--nvu-line, #dedfe0);
+  --central-text: var(--nvu-text, #171717);
+  --central-muted: var(--nvu-muted, #66696c);
+  --central-accent: var(--nvu-accent, #0f7680);
+  --central-track: #e3e4e5;
+  --central-arrow: #232528;
   --central-warning: var(--nvu-operation-warning, #b8660d);
   /* Vehicle photo of an operation card: the same proportion in "Trabalhos ativos" and in the driver's "Painel do motorista". */
   --central-photo-ratio: 2.3;
   color: var(--central-text);
-  font-family: "NVU Management", Roboto, system-ui, sans-serif;
+  font-family: "Urbanist", system-ui, sans-serif;
 }
 .dark .nvu-central-shell, .dark .nvu-central-page, .dark .nvu-central-palette {
   --central-track: var(--nvu-track);
@@ -64,7 +64,7 @@ body .nvu-central-shell .nvu-admin-shell-content > main > div:first-child { padd
 .nvu-central-company-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; min-height: 32px; }
 .nvu-central-company-name { min-width: 0; border-left: 4px solid var(--central-accent); border-radius: 2px; padding-left: 8px; }
 .nvu-central-company-name h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; font-size: 18px; line-height: 1.3; letter-spacing: -.025em; font-weight: 700; }
-.nvu-central-simulator { display: inline-flex; align-items: center; justify-content: space-between; flex-shrink: 0; gap: 18px; min-height: 32px; max-width: 135px; padding: 5px 12px; border: 1px solid #cad9e0; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--central-text); background: transparent; }
+.nvu-central-simulator { display: inline-flex; align-items: center; justify-content: space-between; flex-shrink: 0; gap: 18px; min-height: 32px; max-width: 135px; padding: 5px 12px; border: 1px solid #cdd0d2; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--central-text); background: transparent; }
 .dark .nvu-central-simulator { border-color: var(--central-line); }
 .nvu-central-simulator > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nvu-central-dashboard { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -150,7 +150,7 @@ body .nvu-central-shell .nvu-admin-shell-content > main > div:first-child { padd
 .nvu-central-photo-empty { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 6px; width: 100%; height: 100%; color: var(--central-muted); font-size: 11px; }
 .nvu-central-operation-info { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; margin-right: -2px; color: var(--central-text); border-radius: 50%; }
 .nvu-central-vehicle-line { display: flex; align-items: center; gap: 10px; min-height: 34px; }
-.nvu-central-paint-button { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px; color: #617181; background: var(--central-soft); }
+.nvu-central-paint-button { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px; color: #6e7378; background: var(--central-soft); }
 .dark .nvu-central-paint-button { color: var(--central-muted); }
 .nvu-central-vehicle-name { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .nvu-central-vehicle-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
@@ -171,7 +171,7 @@ body .nvu-central-shell .nvu-admin-shell-content > main > div:first-child { padd
 .nvu-central-operation-timing strong[data-warning="true"] { color: var(--central-warning); }
 .nvu-central-empty { padding: 18px 6px; text-align: center; color: var(--central-muted); font-size: 12px; }
 .nvu-central-sync-status { margin: 0; color: var(--central-muted); font-size: 11px; text-align: center; }
-.nvu-central-overlay { display: flex; align-items: center; justify-content: center; position: fixed; inset: 0; z-index: 1400; padding: 18px; background: #08131f85; }
+.nvu-central-overlay { display: flex; align-items: center; justify-content: center; position: fixed; inset: 0; z-index: 1400; padding: 18px; background: #11121385; }
 .nvu-central-dialog { width: 100%; max-width: 400px; max-height: calc(100dvh - 36px); overflow-y: auto; border-radius: 16px; padding: 16px; color: var(--central-text); background: var(--central-paper); }
 .nvu-central-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
 .nvu-central-dialog h2 { margin: 0; font-size: 18px; font-weight: 700; }
@@ -182,7 +182,7 @@ body .nvu-central-shell .nvu-admin-shell-content > main > div:first-child { padd
 .nvu-central-dialog-body input { display: block; width: 100%; margin-top: 5px; padding: 10px; border: 1px solid var(--central-line); border-radius: 8px; color: var(--central-text); background: var(--central-soft); font-size: 16px; }
 .nvu-central-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .nvu-central-dialog-actions > button, .nvu-central-dialog-actions > a { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 8px 12px; border: 1px solid var(--central-line); border-radius: 8px; color: var(--central-text); background: var(--central-soft); font-size: 12px; text-decoration: none; }
-.nvu-central-dialog-actions > button[data-primary="true"] { background: var(--central-accent); color: #102027; border-color: transparent; font-weight: 600; }
+.nvu-central-dialog-actions > button[data-primary="true"] { background: var(--central-accent); color: #191b1d; border-color: transparent; font-weight: 600; }
 .nvu-central-dialog-actions > button[data-danger="true"] { color: #cf3d4c; }
 .nvu-central-dialog button:disabled { opacity: .5; }
 .nvu-central-info-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -453,7 +453,7 @@ body .nvu-landscape-central .nvu-central-company-row { grid-column: 1; grid-row:
 .nvu-central-partnership-strip strong { font-weight: 650; color: var(--central-text); }
 /* Selo "Parceria" (B2P) ao lado do nome da operação. */
 .nvu-partnership-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
-  background: var(--central-highlight, #e0f7fa); color: var(--central-accent, #00899a); vertical-align: 1px; }
+  background: var(--central-highlight, #e2efef); color: var(--central-accent, #0f7680); vertical-align: 1px; }
 
 /* Desktop / janela larga (Windows): a foto do veículo aparece inteira, sem faixas cinzas ao redor e com as bordas levemente arredondadas.
    A caixa adota a proporção real da foto (medida ao carregar: --central-photo-natural) e a imagem a preenche por completo; o arredondamento
@@ -467,7 +467,7 @@ body .nvu-landscape-central .nvu-central-company-row { grid-column: 1; grid-row:
 
 /* "Dados salvos · data/hora" não empurra a página: aparece como uma etiqueta flutuante acima da dock (a Central abre já na posição final). */
 .nvu-central-cache-status { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); transform: translateX(-50%); z-index: 35; width: max-content; max-width: calc(100vw - 32px); margin: 0 !important;
-  padding: 5px 14px; border: 1px solid var(--central-line, #dce5eb); border-radius: 999px; background: var(--central-paper, #fff); color: var(--central-muted, #65758a); font-size: 11px; line-height: 1.4; text-align: center; pointer-events: none; box-shadow: 0 6px 18px rgb(0 0 0 / .18); }
+  padding: 5px 14px; border: 1px solid var(--central-line, #dedfe0); border-radius: 999px; background: var(--central-paper, #fff); color: var(--central-muted, #66696c); font-size: 11px; line-height: 1.4; text-align: center; pointer-events: none; box-shadow: 0 6px 18px rgb(0 0 0 / .18); }
 .nvu-landscape-central .nvu-central-cache-status { grid-column: auto; grid-row: auto; }
 
 /* Solicitações de trabalho: foto do motorista à esquerda, nome e há quanto tempo pediu, e as três ações em uma linha. */
@@ -480,5 +480,5 @@ body .nvu-landscape-central .nvu-central-company-row { grid-column: 1; grid-row:
 .nvu-central-request-id small { font-size: 12px; color: var(--central-muted); }
 .nvu-central-request-actions { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 8px; padding-top: 12px; border-top: 1px solid var(--central-line); }
 .nvu-central-request-actions > button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 10px; border: 1px solid var(--central-line); border-radius: 9px; color: var(--central-text); background: transparent; font-size: 13px; cursor: pointer; }
-.nvu-central-request-actions > button[data-primary="true"] { background: var(--central-accent); color: #102027; border-color: transparent; font-weight: 650; }
+.nvu-central-request-actions > button[data-primary="true"] { background: var(--central-accent); color: #191b1d; border-color: transparent; font-weight: 650; }
 .nvu-central-request-actions > button[data-danger="true"] { color: #cf3d4c; }

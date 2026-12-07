@@ -54,7 +54,7 @@ export function PersonalArea({ currentUser, applications, applicationsLoading, a
           className="absolute left-0 top-0 p-2 text-slate-500 hover:text-slate-800 dark:text-nvu-muted dark:hover:text-white bg-white dark:bg-nvu-surface border border-slate-200 dark:border-nvu-line rounded-full shadow-sm">
           <ArrowLeft size={17} />
         </button>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Meu perfil</h1>
+        <h1 className="nvu-rota-title text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Meu perfil</h1>
         <p className="text-sm text-slate-500 dark:text-nvu-muted mt-1">Sem empresa vinculada</p>
       </div>
 
