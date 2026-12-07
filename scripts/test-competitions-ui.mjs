@@ -767,7 +767,7 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     assert.equal(await p.evaluate(() => document.documentElement.style.getPropertyValue("--nvu-page")), "#f4f4f4"); const bg = await p.locator(".arena").evaluate(el => getComputedStyle(el).backgroundColor); assert.equal(bg, "rgb(244, 244, 244)");
     const panelLook = await p.locator(".arena-cine-next").evaluate(el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]); assert.deepEqual(panelLook, ["rgba(255, 255, 255, 0.66)", "rgb(23, 23, 23)"], "painel do destaque no claro: vidro claro e texto escuro");
     const light = await p.evaluate(() => { const t = document.querySelector(".arena-cine-title"); return [getComputedStyle(document.querySelector(".arena-cine-next")).backgroundImage, getComputedStyle(t).color, getComputedStyle(t.querySelector("svg")).color]; });
-    assert.deepEqual(light, ["none", "rgb(255, 255, 255)", "rgb(255, 255, 255)"], "no claro: painel sem efeito colorido; título e ícone da Arena brancos sobre a foto");
+    assert.deepEqual(light, ["none", "rgb(23, 23, 23)", "rgb(23, 23, 23)"], "no claro: painel sem efeito colorido; título e ícone no preto da Arena");
     const btn = await p.locator(".arena-cine .arena-btn").evaluate(el => { const cs = getComputedStyle(el); return [cs.color, cs.backgroundImage]; }); assert.equal(btn[0], "rgb(255, 255, 255)"); assert.match(btn[1], /rgb\(43, 46, 49\)/, "botão grafite no claro"); await shot(p, "23-arena-inicio-claro"); await noSideScroll(p, "claro"); await done(p);
   });
   // ───── Seções, convite com Modo PRO, cartaz e sala pública do evento ─────

@@ -358,10 +358,10 @@ div.arena-vc-photo { cursor: default; }
 .arena-cine-next .arena-cine-text { margin: 4px 0 12px; }
 
 /* 1.0.673: compacto como na 1.0.672 (situação e tempo · uma linha quem · quando · simulador · botão), agora com respiro de verdade entre as
-   linhas — as margens daqui eram anuladas por `.arena h1, .arena p { margin: 0 }`. Sem traços coloridos no painel. No claro o título fica branco
-   sobre a foto, com uma sombra leve para ler em qualquer cena. */
+   linhas — as margens daqui eram anuladas por `.arena h1, .arena p { margin: 0 }`. Sem traços coloridos no painel. Título e ícone brancos no
+   escuro e no preto da Arena no claro. */
 .arena .arena-cine-title { margin: 0 0 12px; }
-:root:not(.dark) .arena .arena-cine-title { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 2px 18px rgba(0, 0, 0, .34); }
+:root:not(.dark) .arena .arena-cine-title { color: var(--ar-text, #171717); text-shadow: none; } /* no claro: título e ícone no preto da Arena */
 .arena-cine-next { padding: 12px 14px; }
 .arena .arena-cine-meta { margin: 8px 0 12px; }
 .arena .arena-cine-next .arena-cine-headline { margin: 2px 0 0; }
