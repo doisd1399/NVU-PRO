@@ -396,7 +396,7 @@ const norm = text => text.replace(/[\u00a0\u202f]/g, " ");
     const none = await open("arena", { seed: { __money: { success: false } } }); await none.page.locator('[data-action="new-event"]').click(); const plain = none.page.getByTestId("arena-event-form"); await plain.waitFor(); await none.page.waitForTimeout(150);
     assert.deepEqual(await plain.getByRole("radiogroup", { name: "Formato" }).getByRole("radio").allInnerTexts(), ["Com passe", "Patrocinado"], "sem os parâmetros do dinheiro a inscrição paga não aparece"); await none.context.close();
   });
-  await check("Arena NVU › Ajustes: só dinheiro (liga/desliga), conta Pix e passes; nada de pote, níveis nem regras para ajustar", async () => {
+  await check("Arena NVU › Ajustes: dinheiro (liga/desliga), conta Pix, passes e patrocínio; nada de pote, níveis nem regras para ajustar", async () => {
     const { context, page } = await open("arena"); await tabBtn(page, "Ajustes").click(); const sheet = page.getByTestId("senior-arena-sheet"); await sheet.getByTestId("arena-money-switch").waitFor();
     const t = await arenaText(page); for (const part of ["Dinheiro nas disputas e eventos", "Desligado", "Conta Pix da NVU", "Venda de passes"]) assert(t.includes(part), "falta: " + part);
     for (const gone of ["Regras do dinheiro", "Mudar valores", "Saque mínimo", "Pilotos", "pote"]) assert(!t.includes(gone), "não deve aparecer: " + gone);
@@ -413,6 +413,19 @@ const norm = text => text.replace(/[\u00a0\u202f]/g, " ");
     assert.equal(await ps.getByLabel("Preço de cada passe (R$)").count(), 0, "não há preço para configurar: as faixas são fixas"); assert.deepEqual((await ps.getByTestId("pass-tiers").locator("li").allInnerTexts()).map(x => x.replace(/\s+/g, " ")), ["Econômico R$ 10,00", "Mediano R$ 15,00", "Lucrativo R$ 20,00"]);
     await ps.getByRole("button", { name: "Salvar passes" }).click(); await pix.page.waitForTimeout(150); const settings = (await pix.page.evaluate(() => window.__calls)).find(c => c.type === "saveSettings"); assert.equal(settings.input.financeMode, "live"); await pix.context.close();
     const live = await open("arena", { seed: { __settings: { passPriceCents: 1500, financeMode: "live", pixReady: false } } }); await tabBtn(live.page, "Ajustes").click(); await live.page.getByText("Cadastre a conta Pix para cobrar de verdade. Até lá, é teste.").waitFor(); await live.context.close();
+  });
+  await check("Arena NVU › Ajustes: contato de patrocínio (veio do antigo cartão Organização da Arena) salva sem mexer nos passes", async () => {
+    const { context, page } = await open("arena", { seed: { __settings: { passPriceCents: 1500, financeMode: "live", pixReady: true, sponsorContact: { label: "Comercial NVU", kind: "whatsapp", value: "+55 21 90000-0000" } } } }); await tabBtn(page, "Ajustes").click();
+    const card = page.getByTestId("arena-sponsor-contact"); await card.waitFor(); await page.waitForTimeout(120);
+    assert.equal(await card.getByRole("heading").innerText(), "Contato de patrocínio"); assert.equal(await card.getByRole("radio", { name: "WhatsApp" }).getAttribute("aria-checked"), "true", "mostra o canal salvo");
+    assert.equal(await card.getByLabel("Contato oficial").inputValue(), "+55 21 90000-0000"); assert.equal(await card.getByLabel("Nome do contato").inputValue(), "Comercial NVU");
+    const save = card.getByRole("button", { name: "Salvar contato" }); assert.equal(await save.isDisabled(), true, "sem mudança não salva");
+    await card.getByRole("radio", { name: "E-mail" }).click(); await card.getByLabel("Contato oficial").fill("  patrocinio@nvu.com.br "); await save.click(); await page.waitForTimeout(150);
+    const sent = (await page.evaluate(() => window.__calls)).filter(c => c.type === "saveSettings"); assert.equal(sent.length, 1);
+    assert.deepEqual(sent[0].input, { passPriceCents: 1500, financeMode: "live", sponsorContact: { label: "Comercial NVU", kind: "email", value: "patrocinio@nvu.com.br" } }, "mantém passes e cobrança como estão");
+    await card.getByLabel("Contato oficial").fill(""); await save.click(); await page.waitForTimeout(150);
+    assert.equal((await page.evaluate(() => window.__calls)).filter(c => c.type === "saveSettings")[1].input.sponsorContact, null, "vazio remove o contato");
+    await card.scrollIntoViewIfNeeded(); await shot(page, "arena-ajustes-patrocinio"); assert.equal(await wide(page), true); await context.close();
   });
   await check("Arena NVU › Resumo: conciliação por ambiente, aviso de diferença e saques recentes; todas as abas sem rolagem lateral nos dois temas", async () => {
     const now = Date.now(), row = (id, competitionId, type, amountCents, environment = "live") => ({ id, competitionId, userId: "u1", type, amountCents, environment, createdAtMs: now - 1_000 });

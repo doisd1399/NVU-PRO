@@ -70,7 +70,11 @@ export function useHeaderOverlay(rootRef: React.RefObject<HTMLElement | null>, e
       if (!mq?.matches) { html.dataset.nvuArenaHero = "inline"; chrome.set(false); return; }
       const header = document.querySelector<HTMLElement>(HEADER_SELECTOR);
       const headerHeight = header?.getBoundingClientRect().height || 56;
-      const next = root.getBoundingClientRect().bottom > headerHeight + 28 ? "photo" : "solid";
+      // Fica sobre a foto só enquanto o conteúdo (título e painel) não chega no cabeçalho: ao rolar, o título não passa por baixo
+      // do cabeçalho transparente (antes ele encavalava com o "NVU"); o cabeçalho volta a ser sólido no instante em que o título encosta.
+      const content = root.querySelector<HTMLElement>(".arena-cine-body");
+      const contentTop = content ? content.getBoundingClientRect().top : root.getBoundingClientRect().bottom;
+      const next = root.getBoundingClientRect().bottom > headerHeight + 28 && contentTop > headerHeight + 6 ? "photo" : "solid";
       if (html.dataset.nvuArenaHero !== next) html.dataset.nvuArenaHero = next;
       chrome.set(next === "photo");
     };

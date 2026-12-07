@@ -23,9 +23,9 @@ w.__catalog = ARENA_CINEMATIC_SCENES;
 function App() {
   const scenes = w.__scenes ? w.__scenes(ARENA_CINEMATIC_SCENES) : ARENA_CINEMATIC_SCENES;
   return <div className="arena arena-home"><ArenaCinematicHero scenes={scenes}><div className="arena-cine-inner">
-    <h1 className="arena-cine-title">Arena NVU</h1><strong className="arena-cine-headline">Nenhuma largada marcada</strong>
+    <h1 className="arena-cine-title">Arena NVU</h1><div className="arena-cine-next" data-testid="arena-next"><strong className="arena-cine-headline">Nenhuma saída marcada</strong>
     <p className="arena-cine-text">Veja o calendário ou chame um rival.</p>
-    <button type="button" className="arena-btn" data-v="glass">Ver calendário<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12h14M13 5l7 7-7 7"/></svg></button>
+    <button type="button" className="arena-btn" data-v="solid">Ver calendário<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12h14M13 5l7 7-7 7"/></svg></button></div>
   </div></ArenaCinematicHero><div className="arena-main" style={{ minHeight: 1400 }}><section className="arena-sec"><div className="arena-sec-head"><h2>Seções</h2></div></section></div></div>;
 }
 let root = createRoot(document.getElementById("root")!); root.render(<App />);
@@ -142,8 +142,9 @@ await test("ciclo: troca EXATA a cada 5 s, crossfade sem tela preta, aproximaç�
   const textAfter = await rectOf(p, ".arena-cine-title"), btnAfter = await rectOf(p, ".arena-cine .arena-btn");
   assert.deepEqual(textAfter, textBefore, "título parado durante as trocas"); assert.deepEqual(btnAfter, btnBefore, "botão no mesmo lugar");
   assert.equal(await p.evaluate(() => document.querySelector(".arena-cine .arena-btn").dataset.marker), "same-node", "texto/botão não são recriados nas trocas");
-  const btn = await p.evaluate(() => { const b = document.querySelector(".arena-cine .arena-btn"), cs = getComputedStyle(b), r = b.getBoundingClientRect(); return { h: r.height, w: r.width, bg: cs.backgroundColor }; });
-  assert.ok(btn.h >= 44 && btn.h <= 46, `botão com ${btn.h}px de altura`); assert.ok(btn.w < 260, `largura proporcional ao conteúdo (${btn.w}px)`); assert.match(btn.bg, /^rgba\(10, 11, 12, 0\.[1-6]\d*\)$/, "fundo translúcido grafite neutro (sem blur)");
+  // 1.0.672: o essencial fica num painel de vidro grafite; o botão ocupa a largura do painel
+  const btn = await p.evaluate(() => { const b = document.querySelector(".arena-cine .arena-btn"), n = document.querySelector(".arena-cine-next"), cs = getComputedStyle(b), r = b.getBoundingClientRect(), nr = n.getBoundingClientRect(); return { h: r.height, w: r.width, pw: nr.width, panel: getComputedStyle(n).backgroundColor, blur: getComputedStyle(n).backdropFilter }; });
+  assert.ok(btn.h >= 44 && btn.h <= 48, `botão com ${btn.h}px de altura`); assert.ok(btn.w > btn.pw - 40, `botão na largura do painel (${btn.w} de ${btn.pw}px)`); assert.match(btn.panel, /^rgba\(17, 18, 19, 0\.5\d*\)$/, "painel de vidro grafite neutro"); assert.match(btn.blur, /blur/, "vidro com desfoque");
   // a próxima é carregada só quando chega a vez (não baixa o catálogo inteiro de uma vez)
   const requested = await p.evaluate(() => performance.getEntriesByType("resource").filter(e => /\/img\//.test(e.name)).length);
   assert.ok(requested <= switches.length + 1, `${requested} fotos baixadas para ${switches.length} cenas (só a próxima é pré-carregada)`);
@@ -223,6 +224,16 @@ await test("sair da página: remove a marca do cabeçalho, cancela animações e
   await close(p);
 });
 
+await test("rolagem: o título nunca passa por baixo do cabeçalho transparente (sólido assim que o título encosta nele)", async () => {
+  const p = await open(); await ready(p);
+  const gap = await p.evaluate(() => document.querySelector(".arena-cine-title").getBoundingClientRect().top - document.querySelector(".nvu-native-header").getBoundingClientRect().bottom);
+  await p.evaluate(y => window.scrollTo(0, y), Math.max(0, Math.round(gap - 40))); await p.waitForTimeout(250);
+  let look = await headerLook(p); assert.equal(look.attr, "photo", "com folga, ainda sobre a foto"); assert.equal(look.bg, "rgba(0, 0, 0, 0)");
+  await p.evaluate(y => window.scrollTo(0, y), Math.round(gap + 4)); await p.waitForTimeout(250);
+  look = await headerLook(p); assert.equal(look.attr, "solid", "o título encostou: cabeçalho sólido"); assert.notEqual(look.bg, "rgba(0, 0, 0, 0)");
+  await close(p);
+});
+
 await test("rolagem: abaixo da foto o cabeçalho volta a ser sólido; voltando ao topo fica transparente de novo", async () => {
   const p = await open(); await ready(p);
   await p.evaluate(() => window.scrollTo(0, 900)); await p.waitForTimeout(250);
@@ -236,6 +247,7 @@ await test("tema claro: foto integrada ao fundo claro, cabeçalho legível sobre
   const p = await open({ theme: "light" }); await ready(p); await p.waitForTimeout(2200);
   const look = await headerLook(p); assert.equal(look.bg, "rgba(0, 0, 0, 0)"); assert.equal(look.menu, "rgb(255, 255, 255)");
   const ink = await p.evaluate(() => getComputedStyle(document.querySelector(".arena-cine-headline")).color); assert.equal(ink, "rgb(23, 23, 23)", "texto escuro sobre a parte clara");
+  assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector(".arena-cine-next")).backgroundColor), "rgba(255, 255, 255, 0.66)", "painel de vidro claro");
   const bottom = await p.evaluate(() => getComputedStyle(document.querySelector(".arena-cine-shade")).backgroundImage); assert.match(bottom, /rgb\(244, 244, 244\)/, "o gradiente termina na cor do fundo claro (neutro) da Arena");
   await shot(p, "cine-390-claro"); await close(p);
 });

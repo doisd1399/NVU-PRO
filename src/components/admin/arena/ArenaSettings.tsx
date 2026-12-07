@@ -103,7 +103,36 @@ function MoneyCard({ settings, passLive, onLoaded }: { settings: MoneySettingsFu
   </section>;
 }
 
-/** Ajustes da Arena: dinheiro, conta Pix, passes e regras. Tudo com o padrão pronto: só mexe quem precisa. */
+/** Contato de patrocínio: aparece no botão "Quero patrocinar" dos eventos. Antes ficava no cartão Organização da Arena. */
+const SPONSOR_KINDS = [["email", "E-mail"], ["whatsapp", "WhatsApp"], ["url", "Link"]] as const;
+const SPONSOR_HINT = { email: "contato@nvu.com.br", whatsapp: "+55 21 90000-0000", url: "https://…" } as const;
+export function SponsorCard({ settings }: { settings: Settings | null }) {
+  const saved = settings?.sponsorContact || null;
+  const [kind, setKind] = useState<"email" | "whatsapp" | "url">(saved?.kind || "email");
+  const [value, setValue] = useState(saved?.value || ""), [label, setLabel] = useState(saved?.label || "Contato oficial NVU");
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [dirty, setDirty] = useState(false);
+  useEffect(() => { if (dirty) return; setKind(saved?.kind || "email"); setValue(saved?.value || ""); setLabel(saved?.label || "Contato oficial NVU"); }, [saved?.kind, saved?.value, saved?.label, dirty]);
+  const save = async () => {
+    setBusy(true); setError("");
+    try {
+      const clean = value.trim();
+      await competitionService.saveSettings({ passPriceCents: settings?.passPriceCents ?? null, financeMode: settings?.financeMode || "test", sponsorContact: clean ? { label: label.trim() || "Contato oficial NVU", kind, value: clean } : null });
+      setDirty(false); toast.success(clean ? "Contato de patrocínio salvo." : "Contato de patrocínio removido.");
+    } catch (e) { setError(e instanceof Error && !("code" in e) ? e.message : competitionErrorMessage(e)); } finally { setBusy(false); }
+  };
+  const edit = (fn: () => void) => { fn(); setDirty(true); setError(""); };
+  return <section className="nvu-senior-form" aria-label="Contato de patrocínio" data-testid="arena-sponsor-contact">
+    <h3>Contato de patrocínio</h3>
+    <p>Usado no botão “Quero patrocinar” da aba Eventos. Sem contato, o botão aparece desativado.</p>
+    <div className="nvu-senior-field"><span>Canal</span><div className="nvu-arena-seg" role="radiogroup" aria-label="Canal do contato">{SPONSOR_KINDS.map(([id, text]) => <button type="button" role="radio" aria-checked={kind === id} data-on={kind === id ? "1" : "0"} key={id} onClick={() => edit(() => setKind(id))}>{text}</button>)}</div></div>
+    <label className="nvu-senior-field"><span>Contato</span><input aria-label="Contato oficial" value={value} maxLength={160} onChange={e => edit(() => setValue(e.target.value))} placeholder={SPONSOR_HINT[kind]} autoComplete="off" inputMode={kind === "whatsapp" ? "tel" : kind === "email" ? "email" : "url"} /></label>
+    <label className="nvu-senior-field"><span>Nome exibido</span><input aria-label="Nome do contato" value={label} maxLength={60} onChange={e => edit(() => setLabel(e.target.value))} placeholder="Contato oficial NVU" /></label>
+    {error ? <p className="nvu-senior-error" role="alert">{error}</p> : null}
+    <button type="button" className="nvu-senior-mini" data-tone="accent" disabled={busy || !dirty} onClick={() => void save()}>{busy ? "Salvando…" : "Salvar contato"}</button>
+  </section>;
+}
+
+/** Ajustes da Arena: dinheiro, conta Pix, passes e contato de patrocínio. Tudo com o padrão pronto: só mexe quem precisa. */
 export function ArenaSettingsTab() {
   const [settings, setSettings] = useState<Settings | null>(null), [receiver, setReceiver] = useState<Receiver | null>(null), [ready, setReady] = useState(false), [money, setMoney] = useState<MoneySettingsFull | null>(null);
   useEffect(() => competitionService.subscribeSettings({ onData: value => setSettings(value), onError: () => undefined }), []);
@@ -114,5 +143,6 @@ export function ArenaSettingsTab() {
     <MoneyCard settings={money} passLive={passLive} onLoaded={setMoney} />
     {ready ? <PixAccount receiver={receiver} onSaved={setReceiver} /> : <div className="nvu-senior-empty">Carregando…</div>}
     <PassCard settings={settings} pixReady={pixReady} />
+    <SponsorCard settings={settings} />
   </>;
 }

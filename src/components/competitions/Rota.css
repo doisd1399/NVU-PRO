@@ -64,6 +64,7 @@
   .arena :is(.arena-chips > button i, .arena-sectile i) { border-radius: 5px 0 5px 0; corner-shape: bevel; }
   .arena .arena-btn[data-s="sm"], .arena .arena-btn[data-v="glass"] { border-radius: 9px 0 9px 0; }
   .arena.arena-home .arena-sectile { border-radius: 12px 0 12px 0; }
+  .arena.arena-home .arena-sectile-ic { border-radius: 9px 0 9px 0; } .arena .arena-cine-next { border-radius: 14px 0 14px 0; corner-shape: bevel; }
   .arena .arena-pbanner .arena-ava { border-radius: 18px 0 18px 0; }
   .arena .arena-ava[data-s="sm"] { border-radius: 8px 0 8px 0; } .arena .arena-ava[data-s="lg"] { border-radius: 14px 0 14px 0; }
   /* o que continua redondo (fotos de pessoas nas listas) não leva o chanfro */

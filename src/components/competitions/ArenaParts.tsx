@@ -49,6 +49,16 @@ export function timeSpan(ms: number): string {
   const days = Math.floor(hours / 24);
   return `${days} d${hours % 24 ? ` ${hours % 24} h` : ""}`;
 }
+/** O mesmo tempo de `timeSpan`, em partes (número, unidade), para mostrar o número grande e a unidade pequena: [["2","d"],["15","h"]]. */
+export function spanParts(ms: number): [string, string][] {
+  const minutes = Math.max(0, Math.round(ms / 60_000));
+  if (minutes < 1) return [["<1", "min"]];
+  if (minutes < 60) return [[String(minutes), "min"]];
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return minutes % 60 ? [[String(hours), "h"], [String(minutes % 60), "min"]] : [[String(hours), "h"]];
+  const days = Math.floor(hours / 24);
+  return hours % 24 ? [[String(days), "d"], [String(hours % 24), "h"]] : [[String(days), "d"]];
+}
 export function clockOf(c: Competition, now: number): { text: string; tone: "live" | "soon" | "idle" } {
   if (c.status === "live") return { text: `Termina em ${timeSpan(c.terms.endsAtMs - now)}`, tone: "live" };
   if (c.status === "invited" || c.status === "confirmed") return c.terms.startsAtMs > now ? { text: `Começa em ${timeSpan(c.terms.startsAtMs - now)}`, tone: "soon" } : { text: "Aguardando o início", tone: "soon" };
@@ -144,7 +154,7 @@ export type SectionItem = { id: string; label: string; hint: string; icon: React
 /** Grade de seções da Arena (Eventos, Desafios, Garagem, Destaques, Transporte, Veículo, Passe, Pagamento). */
 export function SectionTiles({ items }: { items: SectionItem[] }) {
   return <nav aria-label="Seções da Arena NVU"><ul className="arena-sections">{items.map(item => <li key={item.id}><button type="button" className="arena-sectile" data-section={item.id} onClick={item.onClick}>
-    <span className="arena-sectile-ic">{item.icon}</span><strong>{item.label}</strong><small>{item.hint}</small>{item.badge ? <i aria-label={`${item.badge} pendente${item.badge === 1 ? "" : "s"}`}>{item.badge}</i> : null}</button></li>)}</ul></nav>;
+    <span className="arena-sectile-ic">{item.icon}</span><span className="arena-sectile-t"><strong>{item.label}</strong><small>{item.hint}</small></span>{item.badge ? <i aria-label={`${item.badge} pendente${item.badge === 1 ? "" : "s"}`}>{item.badge}</i> : null}</button></li>)}</ul></nav>;
 }
 export const Ava = ({ name, photoURL, uid, size, me }: { name: string; photoURL?: string; uid: string; size?: "sm" | "lg"; me?: boolean }) => <span className="arena-ava" data-s={size} data-me={me ? "1" : "0"}><Person name={name} photoURL={photoURL || ""} uid={uid} /></span>;
 
