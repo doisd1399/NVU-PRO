@@ -30,6 +30,8 @@ async function seed() {
   for (const [id, co] of [["vA1", "A"], ["vB1", "B"]]) await db.doc(`veiculos/${id}`).set({ companyId: co, name: `Caminhão ${id}`, plate: `PL-${id}`, status: "available" });
   for (const id of ["p1", "p2"]) await db.doc(`competition_passes/${id}`).set({ ownerId: "u1", state: "available", competitionId: null, source: "purchase" });
   await db.doc("competition_passes/p3").set({ ownerId: "u2", state: "available", competitionId: null, source: "purchase" });
+  // Quem aceita um desafio sem valor também usa um passe (1.0.678): u2 aceita com o p3b e deixa o p3 para o desafio que ele cria.
+  await db.doc("competition_passes/p3b").set({ ownerId: "u2", state: "available", competitionId: null, source: "purchase" });
 }
 await seed();
 
@@ -38,9 +40,10 @@ try {
     const created = await core.createChallenge(db, ctx("u1"), { requestId: "e1", modality: "duel", opponentIds: ["u2"], terms: terms() }, envAt(NOW));
     const id = created.competitionId; let comp = (await get(`competitions/${id}`)).data(); const pass = comp.passes.u1;
     assert.equal((await get(`competition_passes/${pass}`)).get("state"), "reserved");
-    await core.respondToChallenge(db, ctx("u2"), { competitionId: id, decision: "accept" }, envAt(NOW + 60_000));
+    await core.respondToChallenge(db, ctx("u2"), { competitionId: id, decision: "accept", passId: "p3b" }, envAt(NOW + 60_000));
+    assert.equal((await get("competition_passes/p3b")).get("state"), "reserved", "o convidado também reserva o passe ao aceitar");
     await core.confirmPresence(db, ctx("u1"), { competitionId: id, vehicleId: "vA1" }, envAt(NOW + 70_000)); await core.confirmPresence(db, ctx("u2"), { competitionId: id, vehicleId: "vB1" }, envAt(NOW + 80_000));
-    assert.equal(await core.advanceCompetition(db, id, envAt(NOW + 2 * HOUR)), "live"); assert.equal((await get(`competition_passes/${pass}`)).get("state"), "used");
+    assert.equal(await core.advanceCompetition(db, id, envAt(NOW + 2 * HOUR)), "live"); assert.equal((await get(`competition_passes/${pass}`)).get("state"), "used"); assert.equal((await get("competition_passes/p3b")).get("state"), "used");
     // Chave de recibo ÚNICA por viagem e o recibo pro_receipt_events, como o servidor grava na mesma transação do registro.
     const trip = (driverId, companyId, vehicleId, tid = "") => ({ driverId, companyId, status: "completed", serverValidatedAt: 1, completedAt: NOW + 3 * HOUR, simulatorId: "sim1", vehicleId, source: "gto_auto", simpleAutomation: true, receiptEventKey: `ev_${tid || driverId}`, origem: "Hamburgo", destino: "Berlim", distanciaPercorrida: 289.4 });
     for (const [tid, d, co, v] of [["t1", "u1", "A", "vA1"], ["t2", "u1", "A", "vA1"], ["t3", "u2", "B", "vB1"]]) { const data = trip(d, co, v, tid); await db.doc(`historico_viagens/${tid}`).set(data); await db.doc(`pro_receipt_events/ev_${tid}`).set({ tripId: tid, driverId: d, companyId: co }); await progress.applyTripWrite(db, envAt(NOW + 4 * HOUR), tid, data); await progress.applyTripWrite(db, envAt(NOW + 4 * HOUR), tid, data); }
@@ -72,6 +75,7 @@ try {
   });
   await test("começar duas vezes ao mesmo tempo consome o passe uma vez", async () => {
     const created = await core.createChallenge(db, ctx("u2"), { requestId: "c2", modality: "duel", opponentIds: ["u3"], terms: terms(), passId: "p3" }, envAt(NOW)); const id = created.competitionId;
+    await db.doc("competition_passes/pi3").set({ ownerId: "u3", state: "available", competitionId: null, source: "purchase" });
     await core.respondToChallenge(db, ctx("u3"), { competitionId: id, decision: "accept" }, envAt(NOW + 60_000));
     await core.confirmPresence(db, ctx("u2"), { competitionId: id, vehicleId: "vB1" }, envAt(NOW + 70_000)); await core.confirmPresence(db, ctx("u3"), { competitionId: id, vehicleId: "vA1" }, envAt(NOW + 80_000));
     await Promise.all([1, 2, 3].map(() => core.advanceCompetition(db, id, envAt(NOW + 2 * HOUR))));

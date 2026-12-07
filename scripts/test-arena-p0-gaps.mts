@@ -40,7 +40,7 @@ function world() {
   for (const [uid, companyId] of [["mA", "A"], ["mB", "B"]]) db.seed(`users/${uid}`, { name: `Gestor ${companyId}`, status: "active", role: "admin", companyId });
   db.seed("users/org", { name: "Organização", status: "active", role: "senior" });
   for (const [id, companyId] of [["vA1", "A"], ["vB1", "B"]]) db.seed(`veiculos/${id}`, { companyId, name: `Caminhão ${id}`, plate: `PL-${id}`, status: "available" });
-  for (const [id, owner] of [["p1", "u1"], ["pmA", "mA"]]) db.seed(`competition_passes/${id}`, { ownerId: owner, state: "available", competitionId: null, source: "purchase" });
+  for (const [id, owner] of [["p1", "u1"], ["pmA", "mA"], ["pi2", "u2"], ["pi3", "u3"]]) db.seed(`competition_passes/${id}`, { ownerId: owner, state: "available", competitionId: null, source: "purchase" });
   return db;
 }
 const terms = (extra: Record<string, unknown> = {}) => ({ tripGoal: 0, mode: "trips", startsAtMs: NOW + 2 * HOUR, endsAtMs: NOW + 26 * HOUR, transport: { cargoType: "", notes: "", trailerRule: "any" }, vehicles: { mode: "any", models: [] }, ...extra });

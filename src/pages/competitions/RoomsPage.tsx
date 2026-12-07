@@ -16,6 +16,8 @@ import { VehicleCover, type VehicleSlide } from "../../components/competitions/V
 import { VehiclePicker } from "../../components/competitions/VehiclePicker";
 import { useMyGarage } from "../../components/competitions/garage";
 import { MoneyPayScreen } from "../../components/competitions/MoneyPay";
+import { PassGateScreens, passOrderNote, usePassGate } from "../../components/competitions/PassGate";
+import { useOrganization } from "./useOrganization";
 import { useMoneyConfig } from "./useMoneyConfig";
 import "../../components/VoiceAssistantSettings.css";
 
@@ -30,7 +32,7 @@ export default function RoomsPage() {
   const navigate = useNavigate(), goBack = useArenaBack(), online = useOnline();
   const { currentUser, activeRole } = useSessionStore();
   const uid = String(currentUser?.id || ""), role: "admin" | "driver" = activeRole === "admin" ? "admin" : "driver";
-  const garage = useMyGarage(uid), { config: moneyConfig } = useMoneyConfig(uid);
+  const garage = useMyGarage(uid), { config: moneyConfig } = useMoneyConfig(uid), gate = usePassGate(uid, useOrganization(), true), [buying, setBuying] = useState(false);
   const [filter, setFilter] = useState<Filter>("all"), [state, setState] = useState<{ status: "loading" | "ready" | "error"; rooms: OpenRoom[]; error: string }>(() => { const hit = roomCache.get("all"); return hit ? { status: "ready", rooms: hit, error: "" } : { status: "loading", rooms: [], error: "" }; });
   const [openId, setOpenId] = useState(""), [vehicleId, setVehicleId] = useState(""), [busy, setBusy] = useState(false), [paying, setPaying] = useState<OpenRoom | null>(null);
   const back = () => goBack(() => navigate(`/${role}/competicoes?v=desafios`, { replace: true }));
@@ -44,7 +46,7 @@ export default function RoomsPage() {
   const join = async (room: OpenRoom, paymentId?: string) => {
     if (!isOnlineNow()) { toast.error("Sem conexão. Você NÃO entrou na sala."); return; }
     setBusy(true);
-    try { const result = await competitionService.joinRoom(room.competitionId, vehicleId, paymentId); toast.success(room.money ? "Você entrou na sala. O valor ficou retido até o resultado." : "Você entrou na sala."); navigate(competitionPath(role, result.competitionId || room.competitionId), { replace: true }); }
+    try { const result = await competitionService.joinRoom(room.competitionId, vehicleId, paymentId, room.money ? undefined : gate.pass?.id); toast.success(room.money ? "Você entrou na sala. O valor ficou retido até o resultado." : "Você entrou na sala."); navigate(competitionPath(role, result.competitionId || room.competitionId), { replace: true }); }
     catch (e) { toast.error(competitionErrorMessage(e)); void load(true); } finally { setBusy(false); }
   };
   /** Capa da sala: a foto do veículo de quem abriu (servidor antigo, sem `vehicleId`: a sala segue sem capa, como antes). */
@@ -81,11 +83,14 @@ export default function RoomsPage() {
         {selected ? <div className="arena-field"><span>Seu veículo {cat ? `(${VEHICLE_CATEGORY_LABEL[cat]})` : ""}</span>
           <VehiclePicker title="Seu veículo" subtitle="Escolha da sua Garagem. Pode ser outro modelo que o do adversário." vehicles={mine} value={vehicleId ? [vehicleId] : []} onChange={ids => setVehicleId(ids[0] || "")} viewerId={uid} simulatorId={t.simulatorId} placeholder="Escolher da Garagem" loading={garage.status === "loading"} testId="room-vehicle" />
           {garage.status === "ready" && !mine.length ? <Note tone="warn">Você não tem {cat ? VEHICLE_CATEGORY_LABEL[cat] : "veículo"} na Garagem. Adicione em Arena › Garagem.</Note> : null}
-          <ArenaButton variant="solid" icon="check" disabled={busy || !vehicleId || !online || Boolean(room.money && !moneyConfig.available)} onClick={() => room.money ? setPaying(room) : void join(room)}>{busy ? "Entrando…" : room.money ? `Pagar ${reais(room.money.stakeCents)} e entrar` : "Entrar na sala"}</ArenaButton></div>
+          {!room.money && gate.ready && !gate.pass ? <Note tone="warn">{passOrderNote(gate.order) || "Para entrar você precisa de 1 passe. Obtenha o passe e volte: a sala continua aberta enquanto ninguém ocupar a vaga."}</Note> : null}
+          {!room.money && gate.pass ? <Note>Entrar usa 1 passe seu (você tem {gate.available}). Ele só é consumido quando o desafio começa e volta se ele não acontecer.</Note> : null}
+          <ArenaButton variant="solid" icon="check" disabled={busy || !online || (!room.money && !gate.ready) || (!(!room.money && !gate.pass) && !vehicleId) || Boolean(room.money && !moneyConfig.available)} onClick={() => room.money ? setPaying(room) : gate.pass ? void join(room) : setBuying(true)}>{busy ? "Entrando…" : room.money ? `Pagar ${reais(room.money.stakeCents)} e entrar` : gate.pass ? "Entrar na sala" : gate.order ? "Ver o pagamento do passe" : "Obter passe e entrar"}</ArenaButton></div>
           : <ArenaButton variant="solid" icon="none" onClick={() => { setOpenId(room.competitionId); setVehicleId(""); }}>Entrar</ArenaButton>}
       </div>;
     })}
     <Note>Só aparecem salas do seu simulador. Depois que a sala enche, todos confirmam presença e a disputa começa no horário combinado. Só contam viagens do Modo PRO.</Note>
+    <PassGateScreens gate={gate} open={buying} resume={gate.order} onClose={() => setBuying(false)} backLabel="Voltar à sala" />
     {paying?.money ? <MoneyPayScreen uid={uid} config={moneyConfig} request={{ purpose: "stake", tierId: paying.money.tierId, amountCents: paying.money.stakeCents, label: `Sala de ${paying.creator.name}`, detail: "Fica retido até o resultado. Empate, cancelamento ou desafio que não acontece: volta para a sua carteira." }} onClose={() => setPaying(null)} onPaid={paymentId => { const room = paying; setPaying(null); void join(room, paymentId); }} /> : null}
   </ArenaShell>;
 }

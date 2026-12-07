@@ -54,6 +54,19 @@ await test("sala aberta: nasce só com quem criou, exige veículo da Garagem, va
   const spoof = await room(w, { requestId: "sala-2", vehicleId: "vA1", terms: terms({ vehicleCategory: "bus" }) }); assert.equal(comp(w, spoof.competitionId).terms.vehicleCategory, "truck");
 });
 
+await test("entrar numa sala sem valor usa um passe de quem entra: sem passe a entrada é recusada (a sala continua aberta); com passe reserva e volta se a sala não acontece", async () => {
+  const w = world(); await garage(w, "u1", ["vA1"]); await garage(w, "u2", ["vB1"]);
+  const id = (await room(w)).competitionId as string;
+  for (const doc of w.db.collection("competition_passes").where("ownerId", "==", "u2").run().docs as any[]) await doc.ref.delete();
+  await raises(join(w, "u2", id, "vB1"), /PASS_REQUIRED/);
+  assert.equal(comp(w, id).open, true); assert.deepEqual(comp(w, id).participantIds, ["u1"], "a vaga continua livre enquanto a pessoa obtém o passe");
+  w.db.seed("competition_passes/pnew", { ownerId: "u2", state: "available", competitionId: null, source: "purchase" });
+  assert.equal((await join(w, "u2", id, "vB1")).status, "confirmed");
+  assert.equal(comp(w, id).passes.u2, "pnew"); assert.equal(passState(w, "pnew"), "reserved");
+  assert.equal((await join(w, "u2", id, "vB1")).replayed, true); assert.equal(Object.keys(comp(w, id).passes).length, 2, "entrar de novo não reserva outro passe");
+  assert.equal(await advanceCompetition(w.db as never, id, envAt(NOW + 2 * HOUR + 60 * 60_000)), "cancelled"); assert.equal(passState(w, "pnew"), "available"); assert.equal(passState(w, comp(w, id).passes.u1), "available");
+});
+
 await test("sala vazia não começa: sem adversário ela expira e o passe volta", async () => {
   const w = world(); await garage(w, "u1", ["vA1"]);
   const id = (await room(w)).competitionId as string;

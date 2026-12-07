@@ -255,7 +255,6 @@ export function GlobalMenu({
       >
         <div className={cn("nvu-profile-menu-intro", isCompany && "nvu-admin-menu-intro")}>
           <div className={cn("nvu-profile-menu-intro-copy", isCompany && "nvu-admin-menu-intro-copy")}>
-            <p className={cn("nvu-profile-menu-eyebrow", isCompany && "nvu-admin-menu-eyebrow")}>{copy.menuLabel}</p>
             <h2 className={cn("nvu-profile-menu-title", isCompany && "nvu-admin-menu-title")}>{copy.title}</h2>
             <p className={cn("nvu-profile-menu-description", isCompany && "nvu-admin-menu-description")}>{copy.description}</p>
           </div>

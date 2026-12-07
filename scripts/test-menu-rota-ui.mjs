@@ -63,13 +63,15 @@ const server=http.createServer(async(req,res)=>{if(req.url.split('?')[0].endsWit
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const base='http://127.0.0.1:'+server.address().port+'/driver';
 const browser=await playwright.chromium.launch({headless:true,...(process.env.NVU_CHROMIUM_EXECUTABLE?{executablePath:process.env.NVU_CHROMIUM_EXECUTABLE}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});
+/** Largura do celular (NVU_MENU_ROTA_WIDTH muda: 320, 360, 412…). */
+const VIEW_W=Number(process.env.NVU_MENU_ROTA_WIDTH)||390;
 const errors=[],outbound=[],results=[];
 const check=async(name,fn)=>{await fn();results.push(name);console.log('PASS',name);};
 const rgb=value=>(value.match(/[\d.]+/g)||[]).slice(0,3).map(Number);
 /** Azulado = canal azul bem acima do vermelho (a paleta antiga era #24343f / #1a252d). */
 const bluish=value=>{const [r,g,b]=rgb(value);return b-r>14;};
 async function open(profile,theme,{account=false}={}){
- const context=await browser.newContext({viewport:{width:390,height:867},deviceScaleFactor:2,isMobile:true,hasTouch:true});
+ const context=await browser.newContext({viewport:{width:VIEW_W,height:867},deviceScaleFactor:2,isMobile:true,hasTouch:true});
  await context.route('**/*',route=>{if(new URL(route.request().url()).hostname!=='127.0.0.1'){outbound.push(route.request().url());return route.abort();}return route.continue();});
  const page=await context.newPage();page.on('pageerror',error=>errors.push(String(error)));
  await page.goto(`${base}?profile=${profile}&theme=${theme}${account?'&account=1':''}`);
@@ -80,11 +82,14 @@ async function open(profile,theme,{account=false}={}){
 const probe=page=>page.evaluate(()=>{
  const menu=document.querySelector('[data-nvu-unified-profile-menu]'),cs=(el,pseudo)=>el?getComputedStyle(el,pseudo):null;
  const q=sel=>menu.querySelector(sel),label=q('.nvu-profile-menu-section-label'),item=q('.nvu-profile-menu-item,.nvu-profile-menu-action'),selected=q('.nvu-profile-menu-action.is-selected');
- const logout=q('.nvu-profile-logout-button'),shortcut=q('.nvu-menu-shortcut'),title=q('.nvu-profile-menu-title'),eyebrow=q('.nvu-profile-menu-eyebrow'),intro=q('.nvu-profile-menu-intro-icon'),sw=q('.nvu-profile-menu-theme-switch'),account=q('.nvu-profile-menu-account-trigger');
+ const logout=q('.nvu-profile-logout-button'),shortcut=q('.nvu-menu-shortcut'),title=q('.nvu-profile-menu-title'),desc=q('.nvu-profile-menu-description'),intro=q('.nvu-profile-menu-intro-icon'),sw=q('.nvu-profile-menu-theme-switch'),account=q('.nvu-profile-menu-account-trigger');
+ const lines=el=>{const r=document.createRange();r.selectNodeContents(el);return new Set([...r.getClientRects()].map(b=>Math.round(b.top))).size;};
  const shape=el=>{const s=cs(el);return s.getPropertyValue('corner-top-left-shape')||s.getPropertyValue('corner-shape');};
  return {
   menuBg:cs(menu).backgroundColor,menuFont:cs(menu).fontFamily,menuShape:shape(menu),overflowX:document.documentElement.scrollWidth,
-  titleFont:cs(title).fontFamily,titleStyle:cs(title).fontStyle,titleTransform:cs(title).textTransform,eyebrowColor:cs(eyebrow).color,
+  titleFont:cs(title).fontFamily,titleStyle:cs(title).fontStyle,titleTransform:cs(title).textTransform,titleColor:cs(title).color,
+  eyebrows:menu.querySelectorAll('.nvu-profile-menu-eyebrow,.nvu-admin-menu-eyebrow').length,introTexts:[...q('.nvu-profile-menu-intro-copy').children].map(n=>n.tagName),
+  titleLines:lines(title),descLines:lines(desc),titleFits:title.scrollWidth<=title.clientWidth+1,descFits:desc.scrollWidth<=desc.clientWidth+1,titleSize:parseFloat(cs(title).fontSize),descSize:parseFloat(cs(desc).fontSize),
   introBg:cs(intro).backgroundColor,introColor:cs(intro).color,introShape:shape(intro),
   accountBg:cs(account).backgroundColor,accountShape:shape(account),
   labelMarker:cs(label,'::before').backgroundColor,labelMarkerW:cs(label,'::before').width,labelLane:cs(label,'::after').backgroundImage,labelFont:cs(label).fontFamily,
@@ -107,11 +112,13 @@ try{
     const s=await probe(page);
     await page.screenshot({path:path.join(output,`menu-${name}.png`)});
     if(process.env.NVU_MENU_ROTA_BASELINE){console.log(JSON.stringify(s));await context.close();return;}
-    assert.equal(s.overflowX,390,'sem rolagem lateral');
+    assert.equal(s.overflowX,VIEW_W,'sem rolagem lateral');
     assert(!bluish(s.menuBg),`painel sem azul: ${s.menuBg}`);assert(!bluish(s.accountBg),`conta sem azul: ${s.accountBg}`);
     assert(same(s.menuBg,theme==='dark'?[17,18,19]:[244,244,244]),`painel ${s.menuBg}`);
     assert.match(s.menuFont,/Urbanist/);assert.match(s.titleFont,/Saira NVU/);assert.equal(s.titleStyle,'italic');assert.equal(s.titleTransform,'uppercase');
-    assert(same(s.eyebrowColor,ACC[theme]),`rótulo teal ${s.eyebrowColor}`);assert(same(s.introColor,ACC[theme]),`ícone teal ${s.introColor}`);
+    assert.equal(s.eyebrows,0,'sem o rótulo azul acima do título');assert.deepEqual(s.introTexts,['H2','P'],'só o título e a descrição');assert(!same(s.titleColor,ACC[theme]),`título não é azul ${s.titleColor}`);
+    assert.equal(s.titleLines,1,'título em uma linha');assert.equal(s.descLines,1,'descrição em uma linha');assert(s.titleFits,'título sem corte');assert(s.descFits||VIEW_W<340,'descrição sem corte (só abaixo de 340 px, onde o painel inteiro já abrevia, ela termina em reticências)');assert(s.descSize>=9&&s.titleSize>=11,`tamanhos legíveis ${s.titleSize} / ${s.descSize}`);
+    assert(same(s.introColor,ACC[theme]),`ícone teal ${s.introColor}`);
     assert(same(s.labelMarker,ACC[theme]),`marcador da seção ${s.labelMarker}`);assert.equal(s.labelMarkerW,'3px');assert.match(s.labelLane,/repeating-linear-gradient/);
     if(s.itemBg){assert(!bluish(s.itemBg),`item sem azul ${s.itemBg}`);assert.match(s.itemShape,bevel);}
     if(s.selectedBorder){assert(same(s.selectedBorder,ACC[theme]),`seleção teal ${s.selectedBorder}`);assert(same(s.selectedColor,ACC[theme]));}
@@ -128,7 +135,7 @@ try{
   const {page,context}=await open('driver','dark');
   await page.getByRole('switch',{name:'Alternar modo escuro'}).click();await page.waitForTimeout(120);
   const s=await probe(page);
-  if(!process.env.NVU_MENU_ROTA_BASELINE){assert(same(s.menuBg,[244,244,244]),s.menuBg);assert(same(s.eyebrowColor,ACC.light));}
+  if(!process.env.NVU_MENU_ROTA_BASELINE){assert(same(s.menuBg,[244,244,244]),s.menuBg);assert(same(s.introColor,ACC.light));}
   await context.close();
  });
  assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);

@@ -8,7 +8,7 @@ import { competitionService, type CompetitiveProfile } from "../../services/comp
 import { ACTIVE_STATUSES, OUTCOME_LABEL, PRO_MODE_RULE, competitionErrorMessage, orNotInformed, passCounts, type Competition, type Pass, type PassOrder, formatMoneyCents } from "../../lib/competitions";
 import { fmtDay } from "../../components/partnerships/shared";
 import { useSimulatorLabel } from "../../components/competitions/CompetitionParts";
-import { ArenaButton, CalendarItem, Cover, Empty, Note, Row, Rows, Section, State, Tile, Tiles, clockOf, hourText, sceneFor, whenText } from "../../components/competitions/ArenaParts";
+import { ArenaButton, CalendarItem, Cover, Empty, Note, Row, Rows, Section, State, Tile, Tiles, clockOf, hourText, sceneFor, useNow, whenText } from "../../components/competitions/ArenaParts";
 import { VehicleStrip } from "../../components/competitions/LiveRoom";
 import { FavoritesSheet } from "../../components/competitions/ProfileScreen";
 import { CompetitionPrizesSection } from "../../components/competitions/CompetitionPrizesSection";
@@ -20,7 +20,7 @@ export const SECTION_TITLE: Record<SectionView, { title: string; subtitle: strin
   destaques: { title: "Destaques", subtitle: "Quem está em rota e quem subiu ao pódio." },
   transporte: { title: "Transporte", subtitle: "Carga e reboque exigidos em cada prova sua." },
   veiculo: { title: "Veículo", subtitle: "O veículo permitido e o que você registrou em cada prova." },
-  passe: { title: "Passe", subtitle: "Com ele você organiza um desafio. Convidados não pagam." },
+  passe: { title: "Passe", subtitle: "1 passe vale 1 desafio, para quem cria e para quem aceita." },
   pagamento: { title: "Pagamento", subtitle: "Prêmios, saldo e saque da carteira." },
 };
 const TRAILER_TEXT = { any: "Qualquer", required: "Obrigatório", none: "Não permitido" } as const;
@@ -116,15 +116,29 @@ export function VeiculoView({ rows, uid, onOpen }: { rows: Competition[]; uid: s
 }
 
 /* ───────────────────────── Passe e Pagamento ───────────────────────── */
-export function PasseView({ passes, openOrders = [], onBuy, onResume }: { passes: Pass[]; openOrders?: PassOrder[]; onBuy: () => void; onResume?: (order: PassOrder) => void }) {
-  const counts = passCounts(passes);
+/** Pedido Pix SEM comprovante enviado que passou de 5 minutos some da lista: já não é o que a pessoa está fazendo (o pedido continua guardado e o passe só chega com o pagamento conferido). */
+export const PIX_FRESH_MS = 5 * 60_000;
+/** Pedidos que ainda importam: o Pix em conferência pela NVU (a pessoa espera o passe) e o que acabou de ser gerado. */
+export const visibleOrders = (orders: PassOrder[], now: number): PassOrder[] => orders.filter(order => order.buyerDeclaredAtMs > 0 || now - order.createdAtMs < PIX_FRESH_MS);
+/** Desafios e eventos em que um passe seu está reservado ou em uso: é o que o passe está fazendo agora. */
+export const passesInUse = (competitions: Competition[], uid: string): Competition[] => competitions
+  .filter(c => Boolean(c.passes?.[uid]) && ["invited", "confirmed", "live"].includes(c.status))
+  .sort((a, b) => a.terms.startsAtMs - b.terms.startsAtMs);
+export function PasseView({ passes, openOrders = [], competitions = [], uid = "", onBuy, onResume, onOpen }: { passes: Pass[]; openOrders?: PassOrder[]; competitions?: Competition[]; uid?: string; onBuy: () => void; onResume?: (order: PassOrder) => void; onOpen?: (competition: Competition) => void }) {
+  const counts = passCounts(passes), now = useNow(), orders = visibleOrders(openOrders, now), inUse = passesInUse(competitions, uid).slice(0, 4);
   return <>
     <Tiles n={3}><Tile value={counts.available} label="Disponíveis" /><Tile value={counts.reserved} label="Reservados" /><Tile value={counts.used} label="Usados" /></Tiles>
-    {openOrders.map(order => <div className="arena-passrow" key={order.id} data-testid="open-order">
+    {orders.map(order => <div className="arena-passrow" key={order.id} data-testid="open-order">
       <span className="arena-passrow-t"><strong>{order.buyerDeclaredAtMs ? "Pix em conferência" : "Pix aguardando pagamento"}</strong><small>{formatMoneyCents(order.totalCents)} · {order.quantity === 1 ? "1 passe" : `${order.quantity} passes`}{order.pix ? ` · ${order.pix.reference}` : ""}</small></span>
       {onResume ? <ArenaButton variant="outline" size="sm" icon="none" onClick={() => onResume(order)}>{order.buyerDeclaredAtMs ? "Ver" : "Pagar"}</ArenaButton> : null}
     </div>)}
-    <Note>O passe fica reservado ao enviar os convites e só é usado quando o desafio começa. Se o desafio não acontecer, ele volta para você.</Note>
+    {inUse.length ? <Section title="Passes em desafios">
+      {inUse.map(c => <div className="arena-passrow" key={c.id} data-testid="pass-in-use">
+        <span className="arena-passrow-t"><strong>{c.title}</strong><small>{c.status === "live" ? "Em uso · ao vivo" : `Reservado · começa ${whenText(c.terms.startsAtMs)}`}</small></span>
+        {onOpen ? <ArenaButton variant="outline" size="sm" icon="none" onClick={() => onOpen(c)}>Abrir</ArenaButton> : null}
+      </div>)}
+    </Section> : null}
+    <Note>O passe fica reservado ao enviar o convite ou ao aceitar e só é usado quando o desafio começa. Se o desafio não acontecer, ele volta para você.</Note>
     <ArenaButton variant="solid" icon="none" onClick={onBuy}>Obter passe</ArenaButton>
   </>;
 }

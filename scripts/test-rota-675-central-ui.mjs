@@ -126,11 +126,14 @@ const rota=()=>page.evaluate(()=>{const html=document.documentElement,bg=getComp
 async function heading(){
   return page.evaluate(()=>{const h=document.querySelector(".nvu-workspace-page-title"),h1=h.querySelector("h1"),p=h.querySelector("p"),a=h1.getBoundingClientRect(),b=p.getBoundingClientRect(),hs=getComputedStyle(h1),ps=getComputedStyle(p);
     const range=document.createRange();range.selectNodeContents(h1);const text=range.getBoundingClientRect();range.selectNodeContents(p);const desc=range.getBoundingClientRect();
-    return {texts:[...h.children].map(n=>n.textContent),h1Font:hs.fontFamily,h1Center:(text.left+text.right)/2,descCenter:(desc.left+desc.right)/2,mid:document.querySelector(".nvu-workspace-page-title").getBoundingClientRect().left+document.querySelector(".nvu-workspace-page-title").getBoundingClientRect().width/2,gap:b.top-a.bottom,pBorder:ps.borderTopWidth,pBg:ps.backgroundColor,pPad:ps.paddingTop};});
+    return {texts:[...h.children].map(n=>n.textContent),h1Font:hs.fontFamily,h1Size:parseFloat(hs.fontSize),h1Center:(text.left+text.right)/2,descCenter:(desc.left+desc.right)/2,mid:document.querySelector(".nvu-workspace-page-title").getBoundingClientRect().left+document.querySelector(".nvu-workspace-page-title").getBoundingClientRect().width/2,gap:b.top-a.bottom,pBorder:ps.borderTopWidth,pBg:ps.backgroundColor,pPad:ps.paddingTop};});
 }
+/** Barra de rolagem desenhada pela página: sempre visível, à direita e dentro do cartão, com o marcador no topo da lista. */
+function scrollbarTop(l){const t=l.tr;assert(t,'barra de rolagem visível: '+JSON.stringify(l));assert(t.w>=3&&t.thumbH>=20&&t.thumbH<t.bottom-t.top-10,JSON.stringify(t));assert(Math.abs(t.thumbTop-t.top)<=1,'marcador no topo '+JSON.stringify(t));assert(t.right<=t.secRight,'dentro do cartão '+JSON.stringify(t));assert(t.itemRight<=t.right-t.w-4,'botões não ficam sob a barra '+JSON.stringify(t));assert.notEqual(t.thumbColor,'rgba(0, 0, 0, 0)');assert.equal(t.native,'none','barra nativa escondida');}
+function scrollbarEnd(l){const t=l.tr;assert(t&&Math.abs(t.thumbTop+t.thumbH-t.bottom)<=1,'marcador no fim da lista '+JSON.stringify(t));}
 async function listState(){
   return page.evaluate(()=>{const l=document.querySelector(".nvu-central-action-list"),r=l.getBoundingClientRect(),dock=document.querySelector(".nvu-workspace-dock-region > nav").getBoundingClientRect(),items=[...l.children].map(n=>{const b=n.getBoundingClientRect();return {label:n.querySelector("span").textContent,top:b.top,bottom:b.bottom};});
-    return {fit:l.dataset.fit||"",more:l.dataset.more||"",max:l.style.maxHeight,top:r.top,bottom:r.bottom,scroll:l.scrollHeight,client:l.clientHeight,overflow:getComputedStyle(l).overflowY,dockTop:dock.top,page:document.scrollingElement.scrollHeight-innerHeight,items};});
+    return {tr:(()=>{const t=document.querySelector('[data-testid="list-scrollbar"]');if(!t||t.hidden)return null;const b=t.getBoundingClientRect(),th=t.firstElementChild.getBoundingClientRect(),sec=l.closest('section').getBoundingClientRect();return {top:b.top,bottom:b.bottom,right:b.right,w:b.width,thumbTop:th.top,thumbH:th.height,thumbColor:getComputedStyle(t.firstElementChild).backgroundColor,secRight:sec.right,itemRight:Math.max(...[...l.children].map(n=>n.getBoundingClientRect().right)),native:getComputedStyle(l).scrollbarWidth};})(),fit:l.dataset.fit||"",more:l.dataset.more||"",max:l.style.maxHeight,top:r.top,bottom:r.bottom,scroll:l.scrollHeight,client:l.clientHeight,overflow:getComputedStyle(l).overflowY,dockTop:dock.top,page:document.scrollingElement.scrollHeight-innerHeight,items};});
 }
 try {
   await fresh();
@@ -145,7 +148,7 @@ try {
   await check("Título centralizado, descrição logo abaixo sem moldura e sem textos novos", async () => {
     const h = await heading();
     assert.deepEqual(h.texts, ["Central de gestão", "Resultados e ferramentas da sua empresa."], JSON.stringify(h));
-    assert.match(h.h1Font, /Saira NVU/); assert(Math.abs(h.h1Center - h.mid) <= 2, JSON.stringify(h)); assert(Math.abs(h.descCenter - h.mid) <= 2, JSON.stringify(h));
+    assert.match(h.h1Font, /Saira NVU/); assert(h.h1Size >= 22 && h.h1Size <= 27.5, "título um pouco menor que os 31px antigos: " + JSON.stringify(h)); assert(Math.abs(h.h1Center - h.mid) <= 2, JSON.stringify(h)); assert(Math.abs(h.descCenter - h.mid) <= 2, JSON.stringify(h));
     assert(h.gap >= 0 && h.gap <= 10, JSON.stringify(h)); assert.equal(h.pBorder, "0px"); assert.equal(h.pBg, "rgba(0, 0, 0, 0)"); assert.equal(h.pPad, "0px");
     assert.equal(await page.locator(".nvu-central-actions .nvu-central-section-heading").textContent(), "Gerenciar empresa", "Sem contador ao lado do título");
     assert.equal(await page.locator(".nvu-central-count").first().textContent(), "1", "O contador mostra só o número");
@@ -153,12 +156,12 @@ try {
   });
   await check("Lista de Gerenciar empresa acaba acima da barra e rola por dentro até a última opção", async () => {
     const l = await listState();
-    assert.equal(l.fit, "true", JSON.stringify(l)); assert.equal(l.overflow, "auto"); assert(l.scroll > l.client + 20, JSON.stringify(l));
+    assert.equal(l.fit, "true", JSON.stringify(l)); assert.equal(l.overflow, "auto"); scrollbarTop(l); assert(l.scroll > l.client + 20, JSON.stringify(l));
     assert(l.bottom <= l.dockTop - 8, JSON.stringify(l)); assert(l.page <= 2, "A página não rola: " + JSON.stringify(l)); assert.equal(l.more, "true");
     assert.equal(l.items.length, 10); assert.equal(l.items.at(-1).label, "Arena NVU");
     await page.screenshot({ path: path.join(output, "central-escuro.png") });
     await page.locator(".nvu-central-action-list").evaluate(n => n.scrollTo({ top: n.scrollHeight })); await page.waitForTimeout(80);
-    const end = await listState(), last = end.items.at(-1);
+    const end = await listState(), last = end.items.at(-1); scrollbarEnd(end);
     assert(last.top >= end.top - 1 && last.bottom <= end.bottom + 1, JSON.stringify(end)); assert.equal(end.more, "false");
     await page.screenshot({ path: path.join(output, "central-escuro-fim-da-lista.png") });
     await page.locator(".nvu-central-action-list").evaluate(n => n.scrollTo({ top: 0 }));
@@ -181,7 +184,7 @@ try {
     await setTheme("light"); assert.equal(await rota(), true);
     const h = await heading();
     assert.deepEqual(h.texts, ["Central de gestão", "Resultados e ferramentas da sua empresa."], JSON.stringify(h));
-    assert.match(h.h1Font, /Saira NVU/); assert(Math.abs(h.h1Center - h.mid) <= 2, JSON.stringify(h)); assert(Math.abs(h.descCenter - h.mid) <= 2, JSON.stringify(h));
+    assert.match(h.h1Font, /Saira NVU/); assert(h.h1Size >= 22 && h.h1Size <= 27.5, "título um pouco menor que os 31px antigos: " + JSON.stringify(h)); assert(Math.abs(h.h1Center - h.mid) <= 2, JSON.stringify(h)); assert(Math.abs(h.descCenter - h.mid) <= 2, JSON.stringify(h));
     assert(h.gap >= 0 && h.gap <= 10, JSON.stringify(h)); assert.equal(h.pBorder, "0px"); assert.equal(h.pBg, "rgba(0, 0, 0, 0)"); assert.equal(h.pPad, "0px");
     const s = await page.evaluate(() => { const q = s => document.querySelector(s), cs = s => getComputedStyle(q(s)); return { body: getComputedStyle(document.body).backgroundColor, header: cs(".nvu-admin-header").backgroundColor, dock: cs(".nvu-driver-dock").backgroundColor,
       summary: cs(".nvu-central-summary").clipPath, summaryBg: cs(".nvu-central-summary").backgroundColor, actions: cs(".nvu-central-actions").backgroundColor, row: cs(".nvu-central-action").backgroundColor, arrow: cs(".nvu-central-action-arrow").backgroundColor,

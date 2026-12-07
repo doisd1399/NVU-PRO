@@ -170,7 +170,7 @@ export default function ChallengeCreatePage() {
         {myVehicle ? <Row label="Seu veículo">{myVehicle.name} · {VEHICLE_CATEGORY_LABEL[myVehicle.category]}</Row> : null}<Row label="Transporte">{transport.trim() || "Não informado"}</Row>
         {mode !== "room" || duo ? <Row label="Convites">{invitedCount(mode, mode === "companies" ? 0 : opponents.length, rivals.length, duo)} {invitedCount(mode, mode === "companies" ? 0 : opponents.length, rivals.length, duo) === 1 ? "motorista" : "motoristas"} · limite de 5 a cada 30 min</Row> : null}{tier ? <Row label="Valor do desafio">{tier.label} · {reais(tier.stakeCents)} cada</Row> : null}
       </Rows>
-      {!tier && !chosenPass ? <div className="arena-passbar"><Ticket size={20} aria-hidden="true" /><span className="arena-passbar-t"><b>{passes.available ? `Você não tem passe ${passTierInfo.name}` : "Você precisa de um passe"}</b><small>O passe é usado só quando o desafio começar. Convidados não pagam.</small></span><ArenaButton size="sm" variant="solid" icon="none" onClick={() => setBuying(true)}>Obter passe</ArenaButton></div> : null}
+      {!tier && !chosenPass ? <div className="arena-passbar"><Ticket size={20} aria-hidden="true" /><span className="arena-passbar-t"><b>{passes.available ? `Você não tem passe ${passTierInfo.name}` : "Você precisa de um passe"}</b><small>O passe é usado só quando o desafio começar. Quem aceita também usa um passe.</small></span><ArenaButton size="sm" variant="solid" icon="none" onClick={() => setBuying(true)}>Obter passe</ArenaButton></div> : null}
       <label className="arena-check"><input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} /><span>Li as condições e confirmo. {PRO_MODE_RULE.brief} Empate fica registrado como empate.{minParsed.cents ? ` Viagem abaixo de ${formatGameCents(minParsed.cents, currency)} não conta.` : ""}{tier ? ` Você paga ${reais(tier.stakeCents)} agora: o valor fica retido até o resultado e volta inteiro se houver empate, cancelamento ou se o desafio não acontecer. A taxa da NVU (${percentText(desafio!.feeBps)}) é cobrada só de quem vence. Tenho 18 anos ou mais.` : ""}</span></label>
       {blocked ? <Note tone="warn">{blocked}</Note> : null}
       {error ? <Note tone="bad">{error}</Note> : null}
@@ -221,7 +221,7 @@ export default function ChallengeCreatePage() {
         </> : <>
           <PassTierPicker counts={byTier} value={passTierId} onChange={setPassTier} />
           {chosenPass
-            ? <Note>Usa 1 passe {passTierInfo.name}. Ele fica reservado ao enviar e só é usado quando o desafio começa. Convidados não pagam.</Note>
+            ? <Note>Usa 1 passe {passTierInfo.name}. Ele fica reservado ao enviar e só é usado quando o desafio começa. Quem aceita o convite também usa um passe.</Note>
             : <><Note tone="warn">Você não tem passe {passTierInfo.name} ({reais(passTierInfo.cents)}). Escolha outra faixa ou obtenha um passe.</Note><ArenaButton size="sm" variant="outline" icon="none" onClick={() => setBuying(true)}>Obter passe</ArenaButton></>}
           {desafio && !moneyFits ? <Note>O valor em dinheiro vale em duelo e dupla × dupla, nos modos Mais viagens e Corrida.</Note> : null}
         </>}</div>

@@ -123,7 +123,7 @@ export function PassCheckoutScreen({ settings, passes, resume, onClose, onObtain
         </div>
       </section>
       <ul className="buy-points">
-        <li><Swords size={17} aria-hidden="true" /><span>1 passe organiza 1 desafio. Convidados não pagam.</span></li>
+        <li><Swords size={17} aria-hidden="true" /><span>1 passe vale 1 desafio. Quem cria e quem aceita usam um passe.</span></li>
         <li><CalendarCheck2 size={17} aria-hidden="true" /><span>Só é usado quando o desafio começa.</span></li>
         <li><RotateCcw size={17} aria-hidden="true" /><span>Volta para você se o desafio não acontecer.</span></li>
       </ul>

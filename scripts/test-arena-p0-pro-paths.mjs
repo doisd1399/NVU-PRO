@@ -60,6 +60,7 @@ async function scenario(tag, sim) {
   batch.set(db.doc(`veiculos/${ids.vehicle}`), { companyId: ids.company, name: "Caminhão P0", plate: "P0-0001", status: "available" });
   batch.set(db.doc(`veiculos/${ids.rivalVehicle}`), { companyId: ids.rivalCompany, name: "Caminhão rival", plate: "P0-0002", status: "available" });
   batch.set(db.doc(`competition_passes/${ids.pass}`), { ownerId: ids.driver, state: "available", competitionId: null, source: "purchase" });
+  batch.set(db.doc(`competition_passes/${ids.pass}_rival`), { ownerId: ids.rival, state: "available", competitionId: null, source: "purchase" });
   await batch.commit();
   // Desafio criado "no passado" (relógio simulado) para estar ao vivo agora; as viagens abaixo usam o relógio REAL do servidor.
   const terms = { tripGoal: 0, mode: "trips", startsAtMs: T0 - HOUR, endsAtMs: T0 + 23 * HOUR, transport: { cargoType: "", notes: "", trailerRule: "any" }, vehicles: { mode: "any", models: [] } };

@@ -244,6 +244,25 @@ async function readPasses(tx: Tx, db: DB, c: Data): Promise<PassSnaps> {
   return Promise.all(entries.map(async ([uid, passId]) => ({ uid, passId, snap: await tx.get(passRef(db, passId)) })));
 }
 
+/**
+ * Passe de quem ACEITA um desafio sem valor (1.0.678): o convidado também usa um passe, como o criador. Vale no duelo e na dupla; em empresas
+ * quem responde é o representante e a gestão autoriza, e no desafio com valor o pagamento do nível já cobre a entrada. Sem passe disponível
+ * a resposta é `PASS_REQUIRED` (o app leva a pessoa a obter o passe e voltar ao convite, que continua valendo até o prazo).
+ */
+const inviteeNeedsPass = (c: Data, money: unknown, uid: string): boolean => c.kind === "challenge" && !money && c.modality !== "companies" && !(c.passes || {})[uid];
+async function readInviteePass(tx: Tx, db: DB, uid: string, wanted: unknown): Promise<FirebaseFirestore.DocumentSnapshot> {
+  const chosen = text(wanted);
+  const snap = chosen ? await tx.get(passRef(db, chosen)) : (await tx.get(db.collection(COMPETITION_PASSES).where("ownerId", "==", uid).where("state", "==", "available").limit(1))).docs[0];
+  if (!snap || !snap.exists || text(snap.get("ownerId")) !== uid || snap.get("state") !== "available") fail("failed-precondition", "PASS_REQUIRED: Para aceitar este desafio você precisa de um passe disponível. Obtenha o passe e volte: o convite continua esperando.");
+  return snap;
+}
+/** Reserva o passe de quem aceitou, depois que `settle` decidiu o estado: se o desafio já terminou (prazo vencido), o passe não é tocado. */
+function reserveInviteePass(tx: Tx, env: Env, ref: FirebaseFirestore.DocumentReference, c: Data, uid: string, pass: FirebaseFirestore.DocumentSnapshot, status: Status): void {
+  if (["cancelled", "declined", "expired", "live"].includes(status)) return;
+  writePassMove(tx, pass.ref, pass.data() || {}, "reserve", ref.id, env);
+  tx.update(ref, { passes: { ...(c.passes || {}), [uid]: pass.id } });
+}
+
 /** Aplica a transição natural do estado (aceites, presença, horário, expiração) e mexe nos passes: consome ao começar, libera ao encerrar sem começar. */
 export function settle(tx: Tx, env: Env, ref: FirebaseFirestore.DocumentReference, c: Data, passes: PassSnaps, extra: Data = {}, db?: DB): { status: Status; changed: boolean; reason: string } {
   const merged = { ...c, ...extra }, money = (extra.money ?? c.money) as MoneyDoc | undefined;
@@ -276,7 +295,7 @@ async function announce(db: DB, env: Env, competitionId: string, c: Data, status
   else if (status === "live") await notify(db, env, everyone, { type: "COMPETITION_STARTED", competitionId, title: "Desafio começou", message: `${c.title} começou. Suas viagens válidas já contam.` });
   else if (["cancelled", "declined", "expired"].includes(status)) {
     const why = status === "declined" ? "Um participante recusou." : status === "expired" ? "O prazo para os aceites acabou." : reason === "presence_missing" ? "Nem todos confirmaram presença a tempo." : reason === "below_minimum" ? "O evento não atingiu o mínimo de inscritos." : "A competição foi cancelada.";
-    const back = c.money ? "O valor pago voltou para a sua carteira da Arena." : "O passe do criador foi liberado.";
+    const back = c.money ? "O valor pago voltou para a sua carteira da Arena." : "Os passes reservados foram liberados.";
     await notify(db, env, everyone, { type: "COMPETITION_CANCELLED", competitionId, title: c.kind === "event" ? "Evento cancelado" : "Desafio cancelado", message: `${c.title}: ${why} ${back}` });
   }
 }
@@ -332,9 +351,12 @@ export async function respondToChallenge(db: DB, context: Context, input: unknow
       paySnap = await readPaymentForHold(tx, db, text(raw.paymentId));
       assertPaymentUsable(paySnap, { uid, purpose: "stake", amountCents: Number(money.stakeCents), environment: money.environment });
     }
+    // Sem valor, aceitar usa um passe do convidado (reservado agora, consumido só quando o desafio começa, liberado se ele não acontecer).
+    const ownPass = decision === "accept" && inviteeNeedsPass(c, money, uid) ? await readInviteePass(tx, db, uid, raw.passId) : null;
     const members = { ...c.members, [uid]: { ...me, response: next, acceptedVersion: decision === "accept" ? c.version : me!.acceptedVersion, ...(garage ? { preferredVehicle: preferredOf(garage) } : {}) } };
     const holds: Record<string, Hold> | null = money && paySnap ? { ...money.holds, [uid]: writeHold(tx, db, env, paySnap, competitionId, uid, money.environment) } : null;
     const moved = settle(tx, env, ref, c, passes, { members, ...(money && holds ? { money: { ...money, holds } } : {}) }, db);
+    if (ownPass) reserveInviteePass(tx, env, ref, c, uid, ownPass, moved.status);
     return { ...moved, c: { ...c, members }, replayed: false };
   });
   if (!result.replayed) {
@@ -382,6 +404,7 @@ export async function joinChallengeRoom(db: DB, context: Context, input: unknown
       paySnap = pay;
     }
     const passes = await readPasses(tx, db, c);
+    const ownPass = inviteeNeedsPass(c, money, uid) ? await readInviteePass(tx, db, uid, raw.passId) : null;
     const members: Record<string, Member> = { ...c.members, [uid]: memberFrom(loaded, { ...(duo ? { team: "B" as const } : {}), response: "accepted", acceptedVersion: Number(c.version) || 1, preferredVehicle: preferredOf(garage) }) };
     const participantIds = Object.keys(members), full = participantIds.length >= (Number(c.room?.capacity) || 2);
     const first = (c.members || {})[creator] as Member | undefined;
@@ -389,6 +412,7 @@ export async function joinChallengeRoom(db: DB, context: Context, input: unknown
     if (money && paySnap) extra.money = { ...money, holds: { ...money.holds, [uid]: writeHold(tx, db, env, paySnap, competitionId, uid, money.environment) } };
     for (const write of pairWrites) tx.set(write.ref, { entries: write.entries, updatedAtMs: env.now });
     const moved = settle(tx, env, ref, c, passes, extra, db);
+    if (ownPass) reserveInviteePass(tx, env, ref, c, uid, ownPass, moved.status);
     return { ...moved, c: { ...c, members, title: extra.title }, replayed: false };
   });
   if (!result.replayed) {
@@ -532,8 +556,10 @@ export async function respondToProposal(db: DB, context: Context, input: unknown
     const newCompanyIds = [...new Set(Object.values(members).map(m => m.companyId))];
     const reauth = c.modality === "companies" ? newCompanyIds.filter(companyId => !companyAuth[companyId]) : [];
     const acceptedVersions = [...(c.acceptedVersions || []), { version, atMs: env.now, fingerprint: proposal.fingerprint, terms, acceptedBy: required }];
-    const passes = await readPasses(tx, db, c);
-    const moved = settle(tx, env, ref, c, passes, { version, terms, startsAtMs: terms.startsAtMs, endsAtMs: terms.endsAtMs, members, companyAuth, participantIds, invitedIds: [], proposal: null, acceptedVersions, companyIds: newCompanyIds, lastProposal: { id: proposal.id, status: "applied", by: uid, atMs: env.now } }, db);
+    // Quem sai da disputa pela troca de participante leva o passe de volta (reservado → disponível) e deixa de constar nos passes do desafio.
+    const allPasses = await readPasses(tx, db, c), passes = allPasses.filter(p => !replaced.has(p.uid)), keptPasses: Record<string, string> = {};
+    for (const p of allPasses) if (replaced.has(p.uid)) { if (p.snap.exists && p.snap.get("state") === "reserved") writePassMove(tx, p.snap.ref, p.snap.data() || {}, "release", competitionId, env); } else keptPasses[p.uid] = p.passId;
+    const moved = settle(tx, env, ref, c, passes, { passes: keptPasses, version, terms, startsAtMs: terms.startsAtMs, endsAtMs: terms.endsAtMs, members, companyAuth, participantIds, invitedIds: [], proposal: null, acceptedVersions, companyIds: newCompanyIds, lastProposal: { id: proposal.id, status: "applied", by: uid, atMs: env.now } }, db);
     return { ...moved, c: { ...c, members, version }, applied: true, declined: false, replayed: false, expired: false, reauth };
   });
   if (result.expired) {

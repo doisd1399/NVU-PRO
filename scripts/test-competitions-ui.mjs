@@ -263,7 +263,7 @@ try {
     const c = baseCtx(); c.passes = []; c.settings = { passPriceCents: null, sponsorContact: null };
     const p = await page(c, "/driver/competicoes?v=desafios"); assert.match(await text(p), /0 passes disponíveis/);
     await p.getByRole("button", { name: "Obter passe" }).click(); const buy = p.getByTestId("pass-checkout"); await buy.waitFor(); await p.waitForTimeout(900);
-    has(await inner(buy), ["Obter passe", "Teste", "R$ 10,00", "Passe de organização", "1 passe organiza 1 desafio", "Só é usado quando o desafio começa", "Volta para você", "Quantidade", "Você tem 0 passes", "Total", "Pagar com Pix"], "obter passe");
+    has(await inner(buy), ["Obter passe", "Teste", "R$ 10,00", "Passe de organização", "1 passe vale 1 desafio", "Só é usado quando o desafio começa", "Volta para você", "Quantidade", "Você tem 0 passes", "Total", "Pagar com Pix"], "obter passe");
     assert.doesNotMatch(await buy.innerText(), /Passes de organização/, "tela do passe, não de passes");
     await p.getByRole("button", { name: "Mais um passe" }).click(); await p.getByRole("button", { name: "Mais um passe" }).click();
     assert.equal(await p.getByTestId("buy-qty").innerText(), "3"); assert.equal((await p.getByTestId("buy-sum").innerText()).replace(/\s/g, " "), "R$ 30,00", "total acompanha a quantidade");
@@ -339,9 +339,12 @@ try {
     const pixCode = "00020101021126360014br.gov.bcb.pix0114123456780001995204000053039865405" + "15.005802BR5914NVU TECNOLOGIA6009SAO PAULO62150511NVU9F8E7D6C6304ABCD";
     const c = baseCtx(); c.settings = { passPriceCents: 1500, financeMode: "live", pixReady: true, sponsorContact: null };
     c.openOrders = [{ id: "po_9", ownerId: "u1", quantity: 1, totalCents: 1500, unitCents: 1500, status: "pending", environment: "live", provider: "pix", buyerDeclaredAtMs: 0, createdAtMs: NOW, pix: { code: pixCode, reference: "NVU9F8E7D6C", holder: "NVU Tecnologia", keyMasked: "x" } },
-      { id: "po_8", ownerId: "u1", quantity: 2, totalCents: 3000, unitCents: 1500, status: "pending", environment: "live", provider: "pix", buyerDeclaredAtMs: NOW, createdAtMs: NOW - 1, pix: { code: pixCode, reference: "NVU11112222", holder: "NVU Tecnologia", keyMasked: "x" } }];
+      { id: "po_8", ownerId: "u1", quantity: 2, totalCents: 3000, unitCents: 1500, status: "pending", environment: "live", provider: "pix", buyerDeclaredAtMs: NOW, createdAtMs: NOW - 1, pix: { code: pixCode, reference: "NVU11112222", holder: "NVU Tecnologia", keyMasked: "x" } },
+      // Pix gerado há mais de 5 min e sem comprovante: já não é o que a pessoa está fazendo, então some da lista
+      { id: "po_7", ownerId: "u1", quantity: 1, totalCents: 1500, unitCents: 1500, status: "pending", environment: "live", provider: "pix", buyerDeclaredAtMs: 0, createdAtMs: NOW - 10 * 60_000, pix: { code: pixCode, reference: "NVUVELHO000", holder: "NVU Tecnologia", keyMasked: "x" } }];
+    c.mine = [comp("ch1", "confirmed", { passes: { u1: "p3" }, members: both({ u1: { response: "accepted", acceptedVersion: 1 } }) })];
     const p = await page(c, "/driver/competicoes?v=passe"); await p.getByTestId("open-order").first().waitFor();
-    has(await text(p), ["Pix aguardando pagamento", "1 passe · NVU9F8E7D6C", "Pix em conferência", "2 passes · NVU11112222"], "pedidos em aberto"); await shot(p, "09g-arena-passe-pix-em-aberto");
+    has(await text(p), ["Pix aguardando pagamento", "1 passe · NVU9F8E7D6C", "Pix em conferência", "2 passes · NVU11112222", "Passes em desafios", "Ana × Bia", "Reservado · começa"], "pedidos em aberto e passes em uso"); assert.equal(await p.getByTestId("open-order").count(), 2, "o Pix sem comprovante com mais de 5 min não aparece"); assert.doesNotMatch(await text(p), /NVUVELHO000/); assert.equal(await p.getByTestId("pass-in-use").count(), 1); await shot(p, "09g-arena-passe-pix-em-aberto");
     await p.getByTestId("open-order").first().getByRole("button", { name: "Pagar" }).click(); await p.getByRole("button", { name: "Enviar comprovante" }).waitFor(); assert.equal(await p.locator(".buy-qr svg").count(), 1, "reabre o Pix com o QR"); await p.keyboard.press("Escape"); await p.waitForTimeout(150);
     await p.getByTestId("open-order").nth(1).getByRole("button", { name: "Ver" }).click(); await p.getByText("Comprovante enviado", { exact: true }).waitFor(); await done(p);
     c.orderEnv = "live"; c.orderTotal = 1500; c.orderPix = { code: pixCode, reference: "NVU9F8E7D6C", holder: "NVU Tecnologia", keyMasked: "x" };
@@ -567,7 +570,7 @@ try {
       if (shots) await p.getByTestId("versus").screenshot({ path: path.join(shots, `14b-arena-confronto-${width}.png`) });
     }
     await p.setViewportSize({ width: 390, height: 844 });
-    await p.getByRole("button", { name: "Aceitar", exact: true }).click(); await p.waitForTimeout(100); assert.deepEqual((await calls(p))[0], { name: "respond", args: ["ch1", "accept"] });
+    await p.getByRole("button", { name: "Aceitar", exact: true }).click(); await p.waitForTimeout(100); assert.deepEqual((await calls(p))[0], { name: "respond", args: ["ch1", "accept", undefined, undefined, "p1"] }, "aceitar usa o passe disponível do convidado");
     await p.getByRole("button", { name: "Recusar", exact: true }).click(); await p.waitForTimeout(100); assert.deepEqual((await calls(p))[1], { name: "respond", args: ["ch1", "decline"] });
     await p.getByRole("button", { name: "Propor remarcação" }).click(); await p.getByText("Nada muda até todos aceitarem").waitFor(); assert.equal(await p.getByLabel(/Meta de viagens/).count(), 0, "mais viagens não tem campo de meta");
     await p.getByRole("button", { name: /^Como vence:/ }).click(); await p.getByTestId("pick-sheet").getByRole("option", { name: /^Corrida/ }).click(); assert.equal(await p.locator("select").count(), 0, "sem menu nativo"); await p.getByRole("button", { name: /^Corrida até:/ }).click(); await p.getByTestId("pick-sheet").getByRole("option", { name: "20 viagens" }).click(); await p.getByRole("button", { name: "Definir valor mínimo por viagem" }).click(); await p.getByRole("textbox", { name: "Valor mínimo por viagem" }).fill("12000");
@@ -625,7 +628,7 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     await p.getByTestId("garage-picker").click(); const sheet = p.getByTestId("vehicle-sheet"); await sheet.waitFor(); await p.waitForTimeout(350);
     const rows = await sheet.getByTestId("vehicle-row").allInnerTexts(); assert.equal(rows.length, 2, "só os veículos Truck da Garagem"); assert.ok(rows.every(r => !/Actros|Carreta/.test(r)), "a Carreta fica de fora"); assert.ok(rows.every(r => !/ABC-1D23|placa/i.test(r)), "sem placa");
     await sheet.getByRole("radio", { name: "Scania R450" }).click(); await sheet.waitFor({ state: "detached" }); await p.getByRole("button", { name: "Aceitar", exact: true }).click(); await p.waitForTimeout(100);
-    assert.deepEqual((await calls(p))[0], { name: "respond", args: ["ch1", "accept", undefined, "vA2"] }, "o veículo da Garagem vai ao aceitar"); await done(p);
+    assert.deepEqual((await calls(p))[0], { name: "respond", args: ["ch1", "accept", undefined, "vA2", "p1"] }, "o veículo da Garagem e o passe vão ao aceitar"); await done(p);
     const confirmed = comp("ch1", "confirmed", { version: 1, terms: terms({ vehicleCategory: "carreta" }), members: both({ u1: { response: "accepted", acceptedVersion: 1, preferredVehicle: { vehicleId: "vA5", name: "Mercedes Actros", category: "carreta" } }, u2: { acceptedVersion: 1 } }) });
     const d2 = await detail("ch1", { competitions: { ch1: confirmed } }); has(d2.t, ["Confirme sua presença", "Garagem"], "presença por categoria"); assert.match(await d2.p.getByTestId("vehicle-picker").innerText(), /Mercedes Actros/, "o veículo escolhido ao aceitar já vem marcado");
     await d2.p.getByTestId("vehicle-picker").click(); const s2 = d2.p.getByTestId("vehicle-sheet"); await s2.waitFor(); await d2.p.waitForTimeout(350); assert.equal(await s2.getByTestId("vehicle-row").count(), 1, "só a Carreta da Garagem"); await d2.p.keyboard.press("Escape"); await s2.waitFor({ state: "detached" });
@@ -648,7 +651,7 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     await p.getByRole("radio", { name: "Todas" }).click(); await p.waitForTimeout(100); await shot(p, "18-arena-salas-abertas"); await noSideScroll(p, "salas abertas");
     await p.getByTestId("room-card").first().getByRole("button", { name: "Entrar" }).click(); const trigger = p.getByTestId("room-vehicle"); await trigger.click(); const sheet = p.getByTestId("vehicle-sheet"); await sheet.waitFor(); await p.waitForTimeout(350);
     assert.equal(await sheet.getByTestId("vehicle-row").count(), 2, "só os Truck da Garagem"); await sheet.getByRole("radio", { name: "Volvo FH 540" }).click(); await sheet.waitFor({ state: "detached" });
-    await p.getByRole("button", { name: "Entrar na sala" }).click(); await p.waitForTimeout(150); const join = (await calls(p)).find(call => call.name === "joinRoom"); assert.deepEqual(join, { name: "joinRoom", args: ["rm9", "vA1", undefined] }); assert.match(await p.evaluate(() => window.__path), /^\/driver\/competicoes\/ch_new/, "abre a sala depois de entrar"); await done(p);
+    await p.getByRole("button", { name: "Entrar na sala" }).click(); await p.waitForTimeout(150); const join = (await calls(p)).find(call => call.name === "joinRoom"); assert.deepEqual(join, { name: "joinRoom", args: ["rm9", "vA1", undefined, "p1"] }); assert.match(await p.evaluate(() => window.__path), /^\/driver\/competicoes\/ch_new/, "abre a sala depois de entrar"); await done(p);
     const empty = baseCtx(); empty.rooms = []; const q = await page(empty, "/driver/competicoes/salas"); await q.waitForTimeout(150); has(await text(q), ["Nenhuma sala aberta agora", "Abra a sua"], "sem salas"); await done(q);
     const hub = hubCtx(); const h = await page(hub, "/driver/competicoes"); await tab(h, "Desafios"); await h.getByRole("button", { name: "Salas abertas" }).click(); await h.waitForTimeout(100); assert.match(await h.evaluate(() => window.__path), /^\/driver\/competicoes\/salas$/); await done(h);
   });
@@ -753,6 +756,22 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     has(t.replace(/ /g, " "), ["Gratuito patrocinado", "Prêmio total", "R$ 1.000,00", "Patrocinador X", "1º 60% · 2º 30% · 3º 10%"], "patrocinado"); await p.getByRole("button", { name: /Inscrever-se/ }).click(); assert.match(await p.locator(".nvu-voice-sheet").innerText(), /Gratuita/); await shot(p, "21-arena-evento-patrocinado"); await done(p);
     ({ p, t } = await detail("ev1", { competitions: { ev1: ev("ev1", "sponsored", "invited", { members: { u1: m("u1", "Ana Souza", "A", "DC Transportes"), u3: m("u3", "Caio Lima", "A", "DC Transportes") }, participantIds: ["u1", "u3"] }) } }));
     assert.match(t, /Você está dentro/i); await p.getByRole("button", { name: "Sair do evento" }).click(); await p.waitForTimeout(100); assert.deepEqual((await calls(p))[0], { name: "leave", args: ["ev1"] }); await done(p);
+  });
+  await test("passe de quem aceita: sem passe o convite leva a Obter passe (nada é enviado, o convite continua); com passe, aceitar usa 1 passe; os textos não dizem mais que convidado não paga", async () => {
+    const none = baseCtx(); none.passes = []; none.competitions = { ch1: comp("ch1", "invited") };
+    const p = await page(none, "/driver/competicoes/ch1");
+    has(await text(p), ["Para aceitar você precisa de 1 passe", "este convite continua esperando por você"], "aviso sem passe");
+    assert.equal(await p.getByRole("button", { name: "Aceitar", exact: true }).count(), 0, "sem passe não há Aceitar direto");
+    await p.getByRole("button", { name: "Obter passe e aceitar" }).click(); await p.getByTestId("pass-checkout").waitFor();
+    has(await inner(p.getByTestId("pass-checkout")), ["1 passe vale 1 desafio. Quem cria e quem aceita usam um passe."], "texto do passe sem contradição"); assert.doesNotMatch(await text(p), /Convidados? não pagam?/);
+    assert.deepEqual(await calls(p), [], "abrir o passe não envia nada"); await shot(p, "22b-convite-sem-passe"); await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+    has(await text(p), ["Recusar"], "o convite continua na tela"); await done(p);
+    const withPass = baseCtx(); withPass.competitions = { ch1: comp("ch1", "invited") };
+    const q = await page(withPass, "/driver/competicoes/ch1"); has(await text(q), ["Aceitar usa 1 passe seu (você tem 2)"], "aviso com passe"); await shot(q, "22c-convite-com-passe");
+    await q.getByRole("button", { name: "Aceitar", exact: true }).click(); await q.waitForTimeout(100); assert.deepEqual((await calls(q))[0], { name: "respond", args: ["ch1", "accept", undefined, undefined, "p1"] }); await done(q);
+    const pix = baseCtx(); pix.passes = []; pix.competitions = { ch1: comp("ch1", "invited") };
+    pix.openOrders = [{ id: "po_5", ownerId: "u1", quantity: 1, totalCents: 1500, unitCents: 1500, status: "pending", environment: "live", provider: "pix", buyerDeclaredAtMs: NOW, createdAtMs: NOW - 60_000, pix: { code: "x", reference: "NVU55556666", holder: "NVU Tecnologia", keyMasked: "x" } }];
+    const r = await page(pix, "/driver/competicoes/ch1"); has(await text(r), ["Seu Pix do passe está em conferência pela NVU"], "Pix em conferência no convite"); await r.getByRole("button", { name: "Ver o pagamento do passe" }).waitFor(); await done(r);
   });
   await test("sem conexão: aviso claro e a ação NÃO é enviada", async () => {
     const c = baseCtx(); c.competitions = { ch1: comp("ch1", "invited") };

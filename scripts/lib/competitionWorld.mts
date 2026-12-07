@@ -33,6 +33,8 @@ export function world() {
   vehicle("vA1", "A"); vehicle("vA2", "A"); vehicle("vA3", "A"); vehicle("vA4", "A"); vehicle("vA5", "A", { status: "maintenance" }); vehicle("vB1", "B"); vehicle("vC1", "C"); vehicle("vD1", "D");
   const pass = (id: string, owner: string, extra: Record<string, unknown> = {}) => db.seed(`competition_passes/${id}`, { ownerId: owner, state: "available", competitionId: null, source: "purchase", ...extra });
   pass("p1", "u1"); pass("p2", "u1"); pass("p3", "u2"); pass("pmA", "mA"); pass("pu5", "u5");
+  // Quem ACEITA ou ENTRA numa sala sem valor também usa um passe (1.0.678): os adversários dos testes têm um passe de reserva.
+  pass("p3b", "u2"); pass("pi3", "u3"); pass("pi4", "u4"); pass("p5b", "u5");
   return { db, pass };
 }
 export const terms = (extra: Record<string, unknown> = {}) => ({ tripGoal: 10, startsAtMs: NOW + 2 * HOUR, endsAtMs: NOW + 26 * HOUR, transport: { cargoType: "", notes: "", trailerRule: "any" }, vehicles: { mode: "any", models: [] }, ...extra });

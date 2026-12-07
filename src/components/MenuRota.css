@@ -33,14 +33,22 @@ html.dark body [data-nvu-menu-overlay="true"].nvu-native-menu-overlay { backgrou
 
 /* ── apresentação ── */
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-intro { border-color: var(--mr-line) !important; background: transparent !important; }
-:is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-eyebrow {
-  color: var(--mr-acc) !important; font: 800 10.5px/1.2 var(--mr-ui) !important; letter-spacing: .2em !important; text-transform: uppercase !important; }
+/* Um título só (o rótulo azul "Menu do motorista/corporativo" saiu; o painel continua nomeado pelo aria-label) e uma descrição só, cada um em UMA linha.
+   O título fica ao lado do ícone e a descrição usa a largura inteira do cabeçalho (grade em vez de coluna ao lado do ícone, que deixava o texto com
+   ~150 px). O tamanho só encolhe quando a largura exige: cqw = largura do cabeçalho; 9,3 e 18,6 são as larguras do texto mais longo em "em" de fonte. */
+:is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-intro {
+  display: grid !important; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title icon" "desc desc"; align-items: center; column-gap: 10px; row-gap: 6px;
+  container-type: inline-size; }
+:is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-intro-copy { display: contents !important; }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-title {
-  margin-top: 4px !important; color: var(--mr-text) !important; font-family: var(--mr-saira) !important; font-style: italic !important; font-weight: 800 !important;
-  font-stretch: 82%; font-size: 22px !important; line-height: 1 !important; letter-spacing: .015em !important; text-transform: uppercase !important; }
-:is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-description { margin-top: 5px !important; color: var(--mr-muted) !important; font: 500 13.5px/1.35 var(--mr-ui) !important; }
+  grid-area: title; min-width: 0; margin: 0 !important; color: var(--mr-text) !important; font-family: var(--mr-saira) !important; font-style: italic !important; font-weight: 800 !important;
+  font-stretch: 82%; font-size: min(22px, calc((100cqw - 46px) / 9.3)) !important; line-height: 1.1 !important; letter-spacing: .015em !important; text-transform: uppercase !important;
+  white-space: nowrap !important; overflow: hidden; padding-right: 2px; text-overflow: clip; }
+:is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-description {
+  grid-area: desc; min-width: 0; margin: 0 !important; color: var(--mr-muted) !important; font: 500 max(9px, min(13.5px, calc(100cqw / 18.6)))/1.3 var(--mr-ui) !important;
+  white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-intro-icon {
-  width: 42px !important; height: 42px !important; border: 1px solid var(--mr-acc-l) !important; border-radius: 10px !important; background: var(--mr-acc-d) !important;
+  grid-area: icon; width: 36px !important; height: 36px !important; border: 1px solid var(--mr-acc-l) !important; border-radius: 10px !important; background: var(--mr-acc-d) !important;
   color: var(--mr-acc) !important; box-shadow: none !important; }
 
 /* ── conta ── */

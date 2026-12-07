@@ -25,6 +25,7 @@ import { VehiclePicker, vehicleRuleReason, type FleetVehicle } from "../../compo
 import { useMyGarage } from "../../components/competitions/garage";
 import { OpponentVehicles } from "../../components/competitions/ProfileScreen";
 import { MoneyPayScreen } from "../../components/competitions/MoneyPay";
+import { PassGateScreens, passOrderNote, usePassGate } from "../../components/competitions/PassGate";
 import { ChallengeMoneySummary, MoneyResult, PotPanel } from "../../components/competitions/MoneyParts";
 import { reais, type RematchState } from "../../lib/competitionMoney";
 import { useMoneyConfig } from "./useMoneyConfig";
@@ -79,6 +80,9 @@ export default function CompetitionDetailPage() {
   const [busy, setBusy] = useState(false), [sheet, setSheet] = useState<"" | "propose" | "contest" | "join">(""), [vehicleId, setVehicleId] = useState(""), [rules, setRules] = useState(false), [payFor, setPayFor] = useState<"" | "accept" | "join">("");
   const { config: moneyConfig } = useMoneyConfig(uid), garage = useMyGarage(uid);
   const now = useNow();
+  // Quem ACEITA um desafio sem valor também usa um passe (1.0.678): a página sabe se o passe é necessário antes de qualquer retorno antecipado.
+  const passNeeded = Boolean(comp && comp.kind === "challenge" && comp.modality !== "companies" && !comp.money && comp.members?.[uid]?.response === "pending");
+  const gate = usePassGate(uid, organization, passNeeded), [buying, setBuying] = useState(false);
   useEffect(() => {
     if (!id) return;
     const stops = [
@@ -162,7 +166,7 @@ export default function CompetitionDetailPage() {
         <strong>{roomTitle}</strong></div>}
     <div className="arena-sec" style={{ gap: 8 }}>
       <div className="arena-statusline"><State tone={comp.status === "completed" ? "good" : undefined}>{pillText}</State>{sideClock ? <RotaClock text={sideClock} /> : null}</div>
-      {comp.closedReason ? <Note tone="warn">{comp.status === "expired" ? "Os aceites não foram concluídos a tempo." : comp.closedReason === "presence_missing" ? "Nem todos confirmaram presença a tempo." : comp.status === "declined" ? "Um participante recusou." : "Esta competição foi cancelada."} {comp.money ? "O valor pago voltou para a carteira de cada participante." : "O passe do criador foi liberado."}</Note> : null}
+      {comp.closedReason ? <Note tone="warn">{comp.status === "expired" ? "Os aceites não foram concluídos a tempo." : comp.closedReason === "presence_missing" ? "Nem todos confirmaram presença a tempo." : comp.status === "declined" ? "Um participante recusou." : "Esta competição foi cancelada."} {comp.money ? "O valor pago voltou para a carteira de cada participante." : "Os passes reservados foram liberados."}</Note> : null}
     </div>
     {!isEvent ? <RotaVersus {...stageSlots(comp, uid)} score={showProgress && scoring ? `${scoreOf(sides.left)} × ${scoreOf(sides.right)}` : undefined} caption={showProgress && scoring ? (mode === "revenue" ? "faturamento" : "viagens válidas") : MODALITY_LABEL[comp.modality]} /> : null}
 
@@ -178,7 +182,9 @@ export default function CompetitionDetailPage() {
       {view.canRespond && byGarage ? <div className="arena-field"><span>Seu veículo ({VEHICLE_CATEGORY_LABEL[category as VehicleCategory]})</span>
         <VehiclePicker title="Seu veículo" subtitle={`Este desafio é de ${VEHICLE_CATEGORY_LABEL[category as VehicleCategory]}. Escolha um veículo dessa categoria da sua Garagem: pode ser outro modelo.`} vehicles={myVehicles} value={vehicleId ? [vehicleId] : []} onChange={ids => setVehicleId(ids[0] || "")} viewerId={uid} simulatorId={comp.terms.simulatorId} placeholder="Escolher da Garagem" loading={garage.status === "loading"} testId="garage-picker" />
         {garage.status === "ready" && !myVehicles.length ? <Note tone="warn">Você não tem {VEHICLE_CATEGORY_LABEL[category as VehicleCategory]} na Garagem. Adicione em Arena › Garagem para aceitar.</Note> : null}</div> : null}
-      {view.canRespond ? <div className="arena-btns"><ArenaButton variant="solid" icon="check" disabled={busy || (byGarage && !vehicleId) || Boolean(stakeMoney && !moneyConfig.available)} onClick={() => stakeMoney ? setPayFor("accept") : void act(() => byGarage ? competitionService.respond(comp.id, "accept", undefined, vehicleId) : competitionService.respond(comp.id, "accept"), "Convite aceito.")}>{stakeMoney ? `Pagar ${reais(stakeMoney.stakeCents)} e aceitar` : "Aceitar"}</ArenaButton><ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => competitionService.respond(comp.id, "decline"), "Convite recusado.")}>Recusar</ArenaButton></div> : null}
+      {view.canRespond && passNeeded && gate.ready ? (gate.pass ? <Note>Aceitar usa 1 passe seu (você tem {gate.available}). Ele só é consumido quando o desafio começa e volta se o desafio não acontecer.</Note>
+        : <Note tone="warn">{passOrderNote(gate.order) || "Para aceitar você precisa de 1 passe. Obtenha o passe e volte: este convite continua esperando por você."}</Note>) : null}
+      {view.canRespond ? <div className="arena-btns"><ArenaButton variant="solid" icon="check" disabled={busy || (passNeeded && !gate.ready) || (!(passNeeded && !gate.pass) && byGarage && !vehicleId) || Boolean(stakeMoney && !moneyConfig.available)} onClick={() => stakeMoney ? setPayFor("accept") : passNeeded && !gate.pass ? setBuying(true) : void act(() => byGarage ? competitionService.respond(comp.id, "accept", undefined, vehicleId, gate.pass?.id) : competitionService.respond(comp.id, "accept", undefined, undefined, gate.pass?.id), "Convite aceito.")}>{stakeMoney ? `Pagar ${reais(stakeMoney.stakeCents)} e aceitar` : passNeeded && !gate.pass ? (gate.order ? "Ver o pagamento do passe" : "Obter passe e aceitar") : "Aceitar"}</ArenaButton><ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => competitionService.respond(comp.id, "decline"), "Convite recusado.")}>Recusar</ArenaButton></div> : null}
       {view.managerAuthCompanyIds.map(companyId => <div className="arena-card" key={companyId}><span className="arena-note">Autorize ou recuse a representação da sua empresa neste confronto.</span>
         <div className="arena-btns"><ArenaButton variant="solid" icon="check" disabled={busy} onClick={() => void act(() => competitionService.authorize(comp.id, companyId, "authorize"), "Representação autorizada.")}>Autorizar</ArenaButton>
           <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => competitionService.authorize(comp.id, companyId, "deny"), "Representação recusada.")}>Recusar</ArenaButton></div></div>)}
@@ -197,7 +203,7 @@ export default function CompetitionDetailPage() {
         {view.canPropose && !view.canRespond && !comp.open ? <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => setSheet("propose")}>Propor alteração (horário, condições)</ArenaButton> : null}
         {view.canRespond ? <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => setSheet("propose")}>Propor remarcação</ArenaButton> : null}
         {isEvent && joined && preStart ? <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => competitionService.leave(comp.id), potMoney ? "Você saiu do evento. A inscrição voltou para a sua carteira." : "Você saiu do evento.")}>Sair do evento</ArenaButton> : null}
-        {(view.canCancel || (isEvent && organization && (preStart || comp.status === "draft"))) ? <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => isEvent ? competitionService.cancelEvent(comp.id) : competitionService.cancel(comp.id), money ? "Cancelado. Os valores pagos voltaram para as carteiras." : "Cancelado. O passe foi liberado.")}><RotaX />Cancelar {isEvent ? "evento" : "desafio"}</ArenaButton> : null}
+        {(view.canCancel || (isEvent && organization && (preStart || comp.status === "draft"))) ? <ArenaButton variant="outline" icon="none" disabled={busy} onClick={() => void act(() => isEvent ? competitionService.cancelEvent(comp.id) : competitionService.cancel(comp.id), money ? "Cancelado. Os valores pagos voltaram para as carteiras." : "Cancelado. Os passes foram liberados.")}><RotaX />Cancelar {isEvent ? "evento" : "desafio"}</ArenaButton> : null}
         {isEvent && organization && comp.status === "draft" ? <ArenaButton variant="solid" icon="none" disabled={busy} onClick={() => void act(() => competitionService.publishEvent(comp.id), "Evento publicado.")}>Publicar evento</ArenaButton> : null}
       </div>
     </SuaVez> : null}
@@ -288,6 +294,7 @@ export default function CompetitionDetailPage() {
     {comp.acceptedVersions.length ? <Section title="Versões aceitas"><Rows>{comp.acceptedVersions.map(v => <Row key={v.version} label={`Versão ${v.version}`}>{v.acceptedBy.length} {v.acceptedBy.length === 1 ? "pessoa" : "pessoas"} · {fmtDateTime(v.atMs)}</Row>)}</Rows></Section> : null}
 
     {sheet === "join" ? <ConfirmJoinSheet comp={comp} name={String(currentUser?.name || "Você")} photoURL={String((currentUser as { profilePhotoURL?: string } | null)?.profilePhotoURL || "")} uid={uid} busy={busy} onClose={() => setSheet("")} onConfirm={() => potMoney ? (setSheet(""), setPayFor("join")) : void act(async () => { await competitionService.join(comp.id); setSheet(""); }, "Inscrição feita.")} /> : null}
+    {passNeeded ? <PassGateScreens gate={gate} open={buying} resume={gate.order} onClose={() => setBuying(false)} backLabel="Voltar ao convite" /> : null}
     {payFor === "accept" && stakeMoney ? <MoneyPayScreen uid={uid} config={moneyConfig} request={{ purpose: "stake", tierId: stakeMoney.tierId, amountCents: stakeMoney.stakeCents, label: comp.title, detail: "Fica retido até o resultado. Empate, cancelamento ou desafio que não acontece: volta para a sua carteira." }} onClose={() => setPayFor("")} onPaid={paymentId => { setPayFor(""); void act(() => (byGarage ? competitionService.respond(comp.id, "accept", paymentId, vehicleId) : competitionService.respond(comp.id, "accept", paymentId)), "Convite aceito. O valor ficou retido até o resultado."); }} /> : null}
     {payFor === "join" && potMoney ? <MoneyPayScreen uid={uid} config={moneyConfig} request={{ purpose: "event_entry", entryCents: potMoney.entryCents, amountCents: potMoney.entryCents, label: `Inscrição · ${comp.title}`, detail: "Fica retida até o resultado. Se o evento não chegar ao mínimo de inscritos, volta para a sua carteira." }} onClose={() => setPayFor("")} onPaid={paymentId => { setPayFor(""); void act(() => competitionService.join(comp.id, paymentId), "Inscrição feita. O valor ficou retido até o resultado."); }} /> : null}
     {rules ? <Sheet className="rt-sheet" eyebrow={`${isEvent ? "Evento" : "Desafio"} · ${roomTitle}`} title="Regulamento completo" subtitle="Todas as condições da competição." onClose={() => setRules(false)}>

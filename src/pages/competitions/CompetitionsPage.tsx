@@ -150,7 +150,7 @@ export default function CompetitionsPage() {
       {sectionView === "destaques" ? <DestaquesView events={data.events} now={now} onOpen={open} /> : null}
       {sectionView === "transporte" ? <TransporteView rows={rows} onOpen={open} /> : null}
       {sectionView === "veiculo" ? <VeiculoView rows={rows} uid={uid} onOpen={open} /> : null}
-      {sectionView === "passe" ? <PasseView passes={data.passes} openOrders={openOrders} onBuy={() => { setResume(null); setSheet("passes"); }} onResume={order => { setResume(order); setSheet("passes"); }} /> : null}
+      {sectionView === "passe" ? <PasseView passes={data.passes} openOrders={openOrders} competitions={data.mine} uid={uid} onOpen={open} onBuy={() => { setResume(null); setSheet("passes"); }} onResume={order => { setResume(order); setSheet("passes"); }} /> : null}
       {sectionView === "pagamento" ? <PagamentoView passes={data.passes} onBuy={() => setSheet("passes")} /> : null}
       {sheets}
     </ArenaShell>;

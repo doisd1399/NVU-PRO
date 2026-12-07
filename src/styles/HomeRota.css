@@ -12,7 +12,7 @@ html.dark body .nvu-wordmark { background: var(--rh-h1); -webkit-background-clip
 /* Título da página: mesmo lugar (centralizado), Saira itálica prateada; a descrição fica logo abaixo, sem moldura. */
 html:root :is(.nvu-idle-heading h1, .nvu-workspace-page-heading h1) {
   font-family: var(--rh-saira); font-style: italic; font-weight: 800; font-stretch: 78%; text-transform: uppercase; letter-spacing: .01em;
-  font-size: 31px; line-height: 1.02; background: var(--rh-h1); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  font-size: clamp(22px, 7vw, 27px); line-height: 1.04; background: var(--rh-h1); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
 }
 html:root :is(.nvu-idle-heading p, .nvu-workspace-page-heading .nvu-workspace-page-title > p) {
   display: block; max-width: 100%; margin: 6px auto 0; padding: 0; border: 0; border-radius: 0; background: none;
@@ -190,8 +190,16 @@ html:root body .nvu-driver-dock.nvu-workspace-theme .nvu-driver-dock-item[aria-c
    dentro. O degradê no fim avisa que há mais opções e some ao chegar ao último botão. */
 :is(.nvu-idle-menu-list, .nvu-central-action-list)[data-fit="true"] {
   overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin; scrollbar-color: var(--nvu-line) transparent;
 }
+/* Barra de rolagem sempre visível, à direita e dentro do cartão (1.0.678). A barra nativa das listas internas é "overlay" no Android e some sozinha
+   (a emulação de celular a esconde de vez), então ela fica oculta e o useVisibleListFit desenha a sua (.nvu-list-scrollbar): trilho fino e o
+   marcador verde-água do tema, que sobe e desce com a rolagem. A lista ganha uma folga à direita para a barra não ficar sobre os botões. */
+html:root :is(.nvu-idle-menu, .nvu-central-actions) { position: relative; }
+html:root :is(.nvu-idle-menu-list, .nvu-central-action-list)[data-fit="true"] { padding-right: 12px; scrollbar-width: none; }
+html:root :is(.nvu-idle-menu-list, .nvu-central-action-list)[data-fit="true"]::-webkit-scrollbar { display: none; }
+html:root .nvu-list-scrollbar { position: absolute; width: 4px; border-radius: 999px; background: var(--rh-line2); pointer-events: none; }
+html:root .nvu-list-scrollbar[hidden] { display: none; }
+html:root .nvu-list-scrollbar-thumb { width: 100%; border-radius: inherit; background: var(--rh-acc); will-change: transform; }
 :is(.nvu-idle-menu-list, .nvu-central-action-list)[data-fit="true"] > * { flex-shrink: 0; }
 :is(.nvu-idle-menu-list, .nvu-central-action-list)[data-fit="true"][data-more="true"] {
   -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent);

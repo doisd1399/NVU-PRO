@@ -29,15 +29,42 @@ export function useVisibleListFit(ref: RefObject<HTMLElement | null>, enabled: b
     const list = ref.current;
     if (!list || !enabled || typeof window === "undefined") return;
     let frame = 0;
+    // Barra de rolagem desenhada pela página (1.0.678): no Android a barra nativa das listas internas é "overlay" e some sozinha (e a emulação de
+    // celular a esconde), então a pessoa não percebia que havia mais opções. Esta fica sempre visível, à direita da lista e dentro do cartão.
+    const track = document.createElement("div");
+    track.className = "nvu-list-scrollbar";
+    track.setAttribute("aria-hidden", "true");
+    track.setAttribute("data-testid", "list-scrollbar");
+    track.hidden = true;
+    const thumb = document.createElement("div");
+    thumb.className = "nvu-list-scrollbar-thumb";
+    track.appendChild(thumb);
+    list.insertAdjacentElement("afterend", track);
+    const place = () => {
+      const overflowing = list.getAttribute("data-fit") === "true" && list.scrollHeight > list.clientHeight + 1;
+      track.hidden = !overflowing;
+      if (!overflowing) return;
+      const parent = (track.offsetParent as HTMLElement | null) ?? document.body;
+      const base = parent.getBoundingClientRect(), box = list.getBoundingClientRect();
+      const height = list.clientHeight, thumbHeight = Math.min(height, Math.max(28, Math.round(height * height / list.scrollHeight)));
+      const room = list.scrollHeight - height;
+      track.style.top = `${box.top - base.top}px`;
+      track.style.right = `${Math.max(0, base.right - box.right) + 1}px`;
+      track.style.height = `${height}px`;
+      thumb.style.height = `${thumbHeight}px`;
+      thumb.style.transform = `translateY(${room > 0 ? Math.round((height - thumbHeight) * Math.min(1, Math.max(0, list.scrollTop / room))) : 0}px)`;
+    };
     const release = () => {
       list.style.maxHeight = "";
       list.removeAttribute("data-fit");
       list.removeAttribute("data-more");
+      track.hidden = true;
     };
     const mark = () => {
-      if (list.getAttribute("data-fit") !== "true") { list.removeAttribute("data-more"); return; }
+      if (list.getAttribute("data-fit") !== "true") { list.removeAttribute("data-more"); place(); return; }
       const more = list.scrollTop + list.clientHeight < list.scrollHeight - 2;
       list.setAttribute("data-more", more ? "true" : "false");
+      place();
     };
     const fit = () => {
       frame = 0;
@@ -90,6 +117,7 @@ export function useVisibleListFit(ref: RefObject<HTMLElement | null>, enabled: b
       window.removeEventListener("orientationchange", schedule);
       list.removeEventListener("scroll", mark);
       release();
+      track.remove();
     };
   }, [ref, enabled]);
 }

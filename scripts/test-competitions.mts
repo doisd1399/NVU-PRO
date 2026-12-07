@@ -43,6 +43,8 @@ function world() {
   vehicle("vA1", "A"); vehicle("vA2", "A"); vehicle("vA3", "A"); vehicle("vA4", "A"); vehicle("vA5", "A", { status: "maintenance" }); vehicle("vB1", "B"); vehicle("vC1", "C"); vehicle("vD1", "D");
   const pass = (id: string, owner: string, extra: Record<string, unknown> = {}) => db.seed(`competition_passes/${id}`, { ownerId: owner, state: "available", competitionId: null, source: "purchase", ...extra });
   pass("p1", "u1"); pass("p2", "u1"); pass("p3", "u2"); pass("pmA", "mA"); pass("pu5", "u5");
+  // Quem ACEITA um desafio sem valor também usa um passe (1.0.678): os convidados dos testes têm um passe de reserva.
+  pass("p3b", "u2"); pass("p5b", "u5"); pass("p6", "u6");
   return { db, pass };
 }
 const terms = (extra: Record<string, unknown> = {}) => ({ tripGoal: 10, startsAtMs: NOW + 2 * HOUR, endsAtMs: NOW + 26 * HOUR, transport: { cargoType: "", notes: "", trailerRule: "any" }, vehicles: { mode: "any", models: [] }, ...extra });
@@ -148,6 +150,48 @@ await test("aceite de todos confirma; repetir o aceite é neutro; recusa encerra
   assert.equal(declined.status, "declined"); assert.equal(passState(w2, reserved), "available"); assert.equal((w2.db.read(`competition_passes/${reserved}`) as any).competitionId, null);
   await raises(respondToChallenge(w2.db as never, ctx("u3"), { competitionId: other.competitionId, decision: "accept" }, envAt(NOW)), /não participa/);
 });
+await test("quem ACEITA um desafio sem valor também usa um passe: sem passe a resposta é PASS_REQUIRED e o convite continua esperando; com passe, reserva (aceitar de novo não reserva outro)", async () => {
+  const w = world(); const { competitionId } = await duel(w);
+  const empty = world(); const sem = await duel(empty); empty.db.collection("competition_passes").where("ownerId", "==", "u2").run().docs.forEach((d: any) => d.ref.delete());
+  await raises(respondToChallenge(empty.db as never, ctx("u2"), { competitionId: sem.competitionId, decision: "accept" }, envAt(NOW + 60_000)), /PASS_REQUIRED/);
+  assert.equal(comp(empty, sem.competitionId).members.u2.response, "pending", "sem passe nada muda no convite"); assert.equal(comp(empty, sem.competitionId).status, "invited");
+  // recusar nunca pede passe
+  assert.equal((await respondToChallenge(empty.db as never, ctx("u2"), { competitionId: sem.competitionId, decision: "decline" }, envAt(NOW + 70_000))).status, "declined");
+  // com passe: o passe indicado (faixa escolhida) é o reservado; o convite vira confirmado
+  const out = await respondToChallenge(w.db as never, ctx("u2"), { competitionId, decision: "accept", passId: "p3b" }, envAt(NOW + 60_000));
+  assert.equal(out.status, "confirmed"); const c = comp(w, competitionId);
+  assert.equal(c.passes.u2, "p3b"); assert.equal(passState(w, "p3b"), "reserved"); assert.equal((w.db.read("competition_passes/p3b") as any).competitionId, competitionId); assert.equal(passState(w, "p3"), "available", "só o passe indicado foi reservado");
+  assert.equal((await respondToChallenge(w.db as never, ctx("u2"), { competitionId, decision: "accept", passId: "p3" }, envAt(NOW + 90_000))).replayed, true); assert.equal(passState(w, "p3"), "available", "repetir não reserva outro passe");
+  // passe de outra pessoa ou já usado não vale
+  const w3 = world(); const other = await duel(w3);
+  await raises(respondToChallenge(w3.db as never, ctx("u2"), { competitionId: other.competitionId, decision: "accept", passId: "p2" }, envAt(NOW + 60_000)), /PASS_REQUIRED/);
+  assert.equal(passState(w3, "p2"), "available", "o passe de outra pessoa não é tocado");
+});
+await test("os dois passes (criador e convidado) são consumidos UMA vez quando o desafio começa e voltam se ele não acontece", async () => {
+  const w = world(); const { competitionId } = await duel(w); const own = comp(w, competitionId).passes.u1;
+  await respondToChallenge(w.db as never, ctx("u2"), { competitionId, decision: "accept" }, envAt(NOW + 60_000)); const rival = comp(w, competitionId).passes.u2; assert.ok(rival, "o convidado tem passe reservado");
+  await confirmPresence(w.db as never, ctx("u1"), { competitionId, vehicleId: "vA1" }, envAt(NOW + 70_000)); await confirmPresence(w.db as never, ctx("u2"), { competitionId, vehicleId: "vB1" }, envAt(NOW + 80_000));
+  assert.equal(await advanceCompetition(w.db as never, competitionId, envAt(NOW + 2 * HOUR)), "live");
+  assert.equal(passState(w, own), "used"); assert.equal(passState(w, rival), "used");
+  const usedAt = (w.db.read(`competition_passes/${rival}`) as any).usedAtMs; await advanceCompetition(w.db as never, competitionId, envAt(NOW + 2 * HOUR + 60_000)); assert.equal((w.db.read(`competition_passes/${rival}`) as any).usedAtMs, usedAt, "não consumiu de novo");
+  // não acontece: presença que falta → os dois voltam
+  const w2 = world(); const created = await duel(w2); const id2 = created.competitionId; await respondToChallenge(w2.db as never, ctx("u2"), { competitionId: id2, decision: "accept" }, envAt(NOW + 60_000));
+  const pair = [comp(w2, id2).passes.u1, comp(w2, id2).passes.u2]; pair.forEach(p => assert.equal(passState(w2, p), "reserved"));
+  assert.equal(await advanceCompetition(w2.db as never, id2, envAt(NOW + 2 * HOUR + LIMITS.presenceGraceMs)), "cancelled"); pair.forEach(p => assert.equal(passState(w2, p), "available"));
+  // convidado que recusa depois de aceitar: o desafio encerra e os dois passes voltam
+  const w4 = world(); const dec = await duel(w4); await respondToChallenge(w4.db as never, ctx("u2"), { competitionId: dec.competitionId, decision: "accept" }, envAt(NOW + 60_000));
+  await cancelCompetition(w4.db as never, ctx("u1"), { competitionId: dec.competitionId }, envAt(NOW + 65_000)); ["p1", "p2", "p3", "p3b"].forEach(p => assert.equal(passState(w4, p), "available", `${p} voltou`));
+});
+await test("convite que já venceu não prende o passe de quem tenta aceitar; empresas e desafio com valor não pedem passe do convidado", async () => {
+  const w = world(); const { competitionId } = await duel(w);
+  const late = await respondToChallenge(w.db as never, ctx("u2"), { competitionId, decision: "accept" }, envAt(NOW + 80 * HOUR));
+  assert.ok(["expired", "cancelled"].includes(late.status), `terminou: ${late.status}`); assert.equal(passState(w, "p3"), "available"); assert.equal(passState(w, "p3b"), "available"); assert.equal(comp(w, competitionId).passes.u2, undefined);
+  // empresas: o representante aceita sem passe (a gestão autoriza)
+  const wc = world(); wc.db.collection("competition_passes").where("ownerId", "==", "u5").run().docs.forEach((d: any) => d.ref.delete());
+  const created = await createChallenge(wc.db as never, ctx("mA"), { requestId: "e9", modality: "companies", companyId: "A", representativeId: "u1", companies: [{ companyId: "B", representativeId: "u2" }, { companyId: "C", representativeId: "u5" }], terms: terms() }, envAt(NOW));
+  const done = await respondToChallenge(wc.db as never, ctx("u5"), { competitionId: created.competitionId, decision: "accept" }, envAt(NOW + 60_000));
+  assert.equal(done.status, "invited"); assert.equal(comp(wc, created.competitionId).members.u5.response, "accepted"); assert.equal(comp(wc, created.competitionId).passes.u5, undefined);
+});
 await test("expiração libera o passe; cancelamento do criador libera; depois do início não cancela", async () => {
   const w = world(); const { competitionId } = await duel(w); const reserved = comp(w, competitionId).passes.u1;
   assert.equal(await advanceCompetition(w.db as never, competitionId, envAt(NOW + 2 * HOUR + 1)), "expired"); assert.equal(passState(w, reserved), "available");
@@ -216,6 +260,8 @@ await test("proposta recusada mantém as condições; mudar condição/horário/
   assert.ok(comp(w, competitionId).members.u2, "ainda falta o novo participante aceitar");
   await respondToProposal(w.db as never, ctx("u4"), { competitionId, decision: "accept" }, envAt(NOW + 170_000));
   const c = comp(w, competitionId); assert.deepEqual(c.participantIds.sort(), ["u1", "u4"]); assert.equal(c.version, 2); assert.equal(c.members.u4.acceptedVersion, 2);
+  assert.deepEqual(Object.keys(c.passes), ["u1"], "quem saiu da disputa deixa de constar nos passes");
+  assert.equal(passState(w, "p3"), "available", "o passe reservado de quem foi trocado volta para ele"); assert.equal((w.db.read("competition_passes/p3") as any).competitionId, null);
 });
 
 await test("convites: no máximo 5 motoristas a cada 30 minutos (criar e trocar participante); repetir o pedido não gasta cota; libera após a janela", async () => {
@@ -243,7 +289,7 @@ await test("convites: no máximo 5 motoristas a cada 30 minutos (criar e trocar 
 
 // ───────────────────────── 4. Dupla × dupla e empresas ─────────────────────────
 await test("dupla × dupla: 4 pessoas, equipes A/B; recusa de qualquer uma encerra e libera o passe", async () => {
-  const w = world();
+  const w = world(); w.pass("pi3", "u3");
   const created = await createChallenge(w.db as never, ctx("u1"), { requestId: "d1", modality: "pairs", partnerId: "u3", opponentIds: ["u2", "u4"], terms: terms() }, envAt(NOW));
   const c = comp(w, created.competitionId);
   assert.deepEqual(Object.fromEntries(Object.entries(c.members).map(([k, m]: any) => [k, m.team])), { u1: "A", u3: "A", u2: "B", u4: "B" });
@@ -411,7 +457,7 @@ await test("empate fica registrado como empate (e 0 x 0 também)", async () => {
   assert.deepEqual(comp(w2, id2).result.standing.map((s: any) => s.outcome), ["draw", "draw"]);
 });
 await test("dupla: contribuição individual e total coletivo; vence a dupla com mais viagens válidas", async () => {
-  const w = world();
+  const w = world(); w.pass("pi3", "u3"); w.pass("pi4", "u4");
   const created = await createChallenge(w.db as never, ctx("u1"), { requestId: "dp", modality: "pairs", partnerId: "u3", opponentIds: ["u2", "u4"], terms: terms() }, envAt(NOW)); const id = created.competitionId;
   for (const uid of ["u3", "u2", "u4"]) await respondToChallenge(w.db as never, ctx(uid), { competitionId: id, decision: "accept" }, envAt(NOW + 60_000));
   for (const [uid, veh] of [["u1", "vA1"], ["u3", "vA2"], ["u2", "vB1"], ["u4", "vB1"]] as const) await confirmPresence(w.db as never, ctx(uid), { competitionId: id, vehicleId: veh }, envAt(NOW + 70_000));

@@ -115,11 +115,14 @@ async function openDashboard(){await go('/driver/profile',{profileTab:'dashboard
 async function heading(){
  return page.evaluate(()=>{const h=document.querySelector('.nvu-idle-heading'),h1=h.querySelector('h1'),p=h.querySelector('p'),a=h1.getBoundingClientRect(),b=p.getBoundingClientRect(),hs=getComputedStyle(h1),ps=getComputedStyle(p);
   const range=document.createRange();range.selectNodeContents(h1);const text=range.getBoundingClientRect();range.selectNodeContents(p);const desc=range.getBoundingClientRect();
-  return {texts:[...h.children].map(n=>n.textContent),h1Font:hs.fontFamily,h1Align:hs.textAlign,h1Center:(text.left+text.right)/2,descCenter:(desc.left+desc.right)/2,mid:innerWidth/2,gap:b.top-a.bottom,pBorder:ps.borderTopWidth,pBg:ps.backgroundColor,pPad:ps.paddingTop,pColor:ps.color};});
+  return {texts:[...h.children].map(n=>n.textContent),h1Font:hs.fontFamily,h1Size:parseFloat(hs.fontSize),h1Align:hs.textAlign,h1Center:(text.left+text.right)/2,descCenter:(desc.left+desc.right)/2,mid:innerWidth/2,gap:b.top-a.bottom,pBorder:ps.borderTopWidth,pBg:ps.backgroundColor,pPad:ps.paddingTop,pColor:ps.color};});
 }
+/** Barra de rolagem desenhada pela página: sempre visível, à direita e dentro do cartão, com o marcador no topo da lista. */
+function scrollbarTop(l){const t=l.tr;assert(t,'barra de rolagem visível: '+JSON.stringify(l));assert(t.w>=3&&t.thumbH>=20&&t.thumbH<t.bottom-t.top-10,JSON.stringify(t));assert(Math.abs(t.thumbTop-t.top)<=1,'marcador no topo '+JSON.stringify(t));assert(t.right<=t.secRight,'dentro do cartão '+JSON.stringify(t));assert(t.itemRight<=t.right-t.w-4,'botões não ficam sob a barra '+JSON.stringify(t));assert.notEqual(t.thumbColor,'rgba(0, 0, 0, 0)');assert.equal(t.native,'none','barra nativa escondida');}
+function scrollbarEnd(l){const t=l.tr;assert(t&&Math.abs(t.thumbTop+t.thumbH-t.bottom)<=1,'marcador no fim da lista '+JSON.stringify(t));}
 async function listState(){
  return page.evaluate(()=>{const l=document.querySelector('.nvu-idle-menu-list'),r=l.getBoundingClientRect(),dock=document.querySelector('.nvu-workspace-dock-region > nav').getBoundingClientRect(),items=[...l.children].map(n=>{const b=n.getBoundingClientRect();return {item:n.dataset.item,top:b.top,bottom:b.bottom};});
-  return {fit:l.dataset.fit||'',more:l.dataset.more||'',max:l.style.maxHeight,top:r.top,bottom:r.bottom,scroll:l.scrollHeight,client:l.clientHeight,overflow:getComputedStyle(l).overflowY,dockTop:dock.top,page:document.scrollingElement.scrollHeight-innerHeight,items};});
+  return {tr:(()=>{const t=document.querySelector('[data-testid="list-scrollbar"]');if(!t||t.hidden)return null;const b=t.getBoundingClientRect(),th=t.firstElementChild.getBoundingClientRect(),sec=l.closest('section').getBoundingClientRect();return {top:b.top,bottom:b.bottom,right:b.right,w:b.width,thumbTop:th.top,thumbH:th.height,thumbColor:getComputedStyle(t.firstElementChild).backgroundColor,secRight:sec.right,itemRight:Math.max(...[...l.children].map(n=>n.getBoundingClientRect().right)),native:getComputedStyle(l).scrollbarWidth};})(),fit:l.dataset.fit||'',more:l.dataset.more||'',max:l.style.maxHeight,top:r.top,bottom:r.bottom,scroll:l.scrollHeight,client:l.clientHeight,overflow:getComputedStyle(l).overflowY,dockTop:dock.top,page:document.scrollingElement.scrollHeight-innerHeight,items};});
 }
 try{
  await page.goto(origin+'/driver/profile');await openDashboard();
@@ -132,19 +135,19 @@ try{
  await check('Título centralizado, descrição logo abaixo sem moldura e sem textos novos',async()=>{
   const h=await heading();
   assert.deepEqual(h.texts,['Painel do motorista','Suas operações, no seu ritmo.'],JSON.stringify(h));
-  assert.match(h.h1Font,/Saira NVU/);assert.equal(h.h1Align,'center');assert(Math.abs(h.h1Center-h.mid)<=2,JSON.stringify(h));assert(Math.abs(h.descCenter-h.mid)<=2,JSON.stringify(h));
+  assert.match(h.h1Font,/Saira NVU/);assert(h.h1Size>=22&&h.h1Size<=27.5,"título um pouco menor que os 31px antigos: "+JSON.stringify(h));assert.equal(h.h1Align,'center');assert(Math.abs(h.h1Center-h.mid)<=2,JSON.stringify(h));assert(Math.abs(h.descCenter-h.mid)<=2,JSON.stringify(h));
   assert(h.gap>=0&&h.gap<=10,JSON.stringify(h));assert.equal(h.pBorder,'0px');assert.equal(h.pBg,'rgba(0, 0, 0, 0)');assert.equal(h.pPad,'0px');
   const menu=await page.locator('.nvu-idle-menu').innerText();assert.doesNotMatch(menu,/DC Transportes|ativos/i);
   assert.equal(await page.locator('.nvu-idle-menu-heading').textContent(),'Painel operacional');
  });
  await check('Lista do painel acaba acima da barra e rola por dentro até a última opção',async()=>{
   const l=await listState();
-  assert.equal(l.fit,'true',JSON.stringify(l));assert.equal(l.overflow,'auto');assert(l.scroll>l.client+20,JSON.stringify(l));
+  assert.equal(l.fit,'true',JSON.stringify(l));assert.equal(l.overflow,'auto');scrollbarTop(l);assert(l.scroll>l.client+20,JSON.stringify(l));
   assert(l.bottom<=l.dockTop-8,JSON.stringify(l));assert(l.page<=2,'A página não rola: '+JSON.stringify(l));assert.equal(l.more,'true');
   assert.deepEqual(l.items.map(i=>i.item),['current','works','history','wallet','competitions','profile','achievements']);
   await page.screenshot({path:path.join(output,'motorista-escuro.png')});
   await page.locator('.nvu-idle-menu-list').evaluate(n=>n.scrollTo({top:n.scrollHeight}));await page.waitForTimeout(80);
-  const end=await listState(),last=end.items.at(-1);
+  const end=await listState(),last=end.items.at(-1);scrollbarEnd(end);
   assert(last.top>=end.top-1&&last.bottom<=end.bottom+1,JSON.stringify(end));assert.equal(end.more,'false');
   await page.screenshot({path:path.join(output,'motorista-escuro-fim-da-lista.png')});
   await page.getByRole('button',{name:/Conquistas/}).click();await page.locator('.nvu-idle-subhead').waitFor();
@@ -169,7 +172,7 @@ try{
   await setTheme('light');await page.waitForTimeout(80);await tick();assert.equal(await rota(),true);
   const h=await heading();
   assert.deepEqual(h.texts,['Painel do motorista','Suas operações, no seu ritmo.'],JSON.stringify(h));
-  assert.match(h.h1Font,/Saira NVU/);assert(Math.abs(h.h1Center-h.mid)<=2,JSON.stringify(h));assert(Math.abs(h.descCenter-h.mid)<=2,JSON.stringify(h));
+  assert.match(h.h1Font,/Saira NVU/);assert(h.h1Size>=22&&h.h1Size<=27.5,"título um pouco menor que os 31px antigos: "+JSON.stringify(h));assert(Math.abs(h.h1Center-h.mid)<=2,JSON.stringify(h));assert(Math.abs(h.descCenter-h.mid)<=2,JSON.stringify(h));
   assert(h.gap>=0&&h.gap<=10,JSON.stringify(h));assert.equal(h.pBorder,'0px');assert.equal(h.pBg,'rgba(0, 0, 0, 0)');assert.equal(h.pPad,'0px');
   const s=await page.evaluate(()=>{const q=s=>document.querySelector(s),cs=(s,p)=>getComputedStyle(q(s),p);const item=q('.nvu-idle-menu-item:not([data-item="current"])');
    return {body:getComputedStyle(document.body).backgroundColor,surface:cs('.nvu-driver-surface').backgroundColor,dock:cs('.nvu-driver-dock').backgroundColor,dockClip:cs('.nvu-driver-dock').clipPath,dockActive:cs('.nvu-driver-dock-item[aria-current="page"]','::before').clipPath,row:getComputedStyle(item).backgroundColor,rowBorder:getComputedStyle(item).borderTopWidth,
