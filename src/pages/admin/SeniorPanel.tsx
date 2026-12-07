@@ -106,6 +106,8 @@ import { registerOptionModal } from "../../lib/optionModalStack";
 import { useLiveCalendarReference } from "../../hooks/useLiveCalendarReference";
 import { buildRankingUtcPeriodKey } from "../../lib/rankingPeriods";
 import "./SeniorPanel.css";
+import "../../components/admin/SeniorRota.css";
+import { useRotaPalette } from "../../lib/rotaPalette";
 
 type SeniorTab = "requests" | "approved" | "profile" | "settings";
 
@@ -171,6 +173,8 @@ const getSeniorNavigation = (state: unknown): SeniorNavigation => {
 export default function SeniorPanel() {
   // As funções que o painel usa primeiro e nas ações (ler perfis, remover, suspender) acordam ao abrir a tela.
   useEffect(() => { for (const name of ["readPrivateUserProfiles", "removeDriverFromFleetSenior", "suspendSeniorAccount"]) warmCallableOnIntent(name); }, []);
+  // Visual Rota (1.0.672): enquanto o Painel Sênior está aberto, o app usa a paleta grafite (a mesma da Arena NVU).
+  useRotaPalette();
   const location = useLocation();
   const navigate = useNavigate();
   const {
@@ -1635,11 +1639,12 @@ export default function SeniorPanel() {
       [...activeCompanies, ...registrations],
     ).map(({ value, label }) => ({ id: value, name: label }));
 
+  // No botão do filtro, "Todos" (o menu continua dizendo "Todos os simuladores").
   const selectedSimulatorLabel =
     selectedSimulator === "all"
-      ? "Todos os simuladores"
+      ? "Todos"
       : activeSimulatorOptions.find((option) => option.id === selectedSimulator)?.name ||
-        "Todos os simuladores";
+        "Todos";
 
   const filteredCompanies = activeCompanies.filter((company) => {
     const queryValue = companySearch.trim().toLocaleLowerCase("pt-BR");
@@ -1667,38 +1672,15 @@ export default function SeniorPanel() {
 
 
   return (
-    <div className="nvu-senior-page max-w-[1000px] mx-auto px-3 sm:px-5 lg:px-6 pt-1 sm:pt-2 pb-6 space-y-2.5 sm:space-y-4">
-      {/* Corporate Banner Header */}
-      <div className="relative overflow-hidden bg-white/70 dark:bg-nvu-surface/70 backdrop-blur-xl border border-slate-200/60 dark:border-nvu-line/60 md:border-transparent md:dark:border-transparent rounded-[18px] sm:rounded-[22px] px-5 sm:px-8 py-5 sm:py-6 shadow-[0_4px_24px_-12px_rgba(0,0,0,0.1)] dark:shadow-[0_4px_24px_-12px_rgba(0,0,0,0.5)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-50/50 to-slate-100/30 dark:from-white/[0.02] dark:to-transparent pointer-events-none" />
-        
-        <div className="absolute top-4 right-4 sm:top-5 sm:right-5 z-20">
-          <button
-            onClick={() => setIsSettingsOpen(true)}
-            className="p-2 sm:p-2.5 rounded-full bg-white/80 dark:bg-nvu-surface/80 border border-slate-200/80 dark:border-nvu-line/80 text-slate-700 dark:text-nvu-text-soft hover:bg-slate-50 dark:hover:bg-nvu-strip transition-colors shadow-sm"
-            aria-label="Configurações"
-          >
-            <Settings size={18} />
-          </button>
+    <div className="nvu-senior-page nvu-rota max-w-[1000px] mx-auto px-3 sm:px-5 lg:px-6 pt-1 sm:pt-2 pb-6 space-y-2.5 sm:space-y-4">
+      <header className="nvu-senior-hero">
+        <div className="nvu-senior-kicker">
+          <span><ShieldCheck size={16} strokeWidth={2.1} aria-hidden="true" />Administração</span>
+          <button type="button" className="nvu-senior-sq" onClick={() => setIsSettingsOpen(true)} aria-label="Configurações"><Settings size={19} /></button>
         </div>
-        
-        <div className="relative z-10 flex-1 min-w-0 pr-12">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100/80 dark:bg-nvu-surface/80 backdrop-blur-md border border-slate-200/80 dark:border-nvu-line/80 rounded-md mb-2.5 shadow-sm">
-            <ShieldCheck size={12} className="text-slate-600 dark:text-nvu-text-soft" />
-            <span className="text-[9px] font-bold text-slate-600 dark:text-nvu-text-soft uppercase tracking-widest">ADMINISTRAÇÃO</span>
-          </div>
-          <h1 className="text-[20px] sm:text-[24px] font-semibold text-slate-900 dark:text-white leading-tight tracking-tight mb-0.5">
-            Painel Sênior NVU
-          </h1>
-          <p className="nvu-page-description text-slate-500 dark:text-nvu-muted mt-1">
-            Gestão suprema de empresas parceiras
-          </p>
-        </div>
-
-        <div className="absolute right-0 top-0 bottom-0 w-1/2 sm:w-1/3 opacity-[0.03] dark:opacity-[0.07] pointer-events-none flex items-center justify-end pr-4 sm:pr-8">
-          <ShieldCheck size={120} className="text-slate-900 dark:text-white translate-x-1/4 sm:translate-x-0" strokeWidth={1} />
-        </div>
-      </div>
+        <h1>Painel Sênior</h1>
+        <p>Empresas parceiras, moderação e Arena NVU.</p>
+      </header>
 
       <div className="nvu-senior-summary" role="group" aria-label="Resumo de empresas">
         <button type="button" onClick={() => selectSeniorTab("requests")} aria-pressed={activeTab === "requests"}>
@@ -2013,11 +1995,11 @@ export default function SeniorPanel() {
               return (
               <article
                 key={company.id}
-                className="bg-white/95 dark:bg-nvu-surface/95 border border-slate-100 dark:border-nvu-line md:border-transparent md:dark:border-transparent rounded-[20px] sm:rounded-[22px] px-3 py-3 sm:p-5 shadow-[0_10px_35px_-26px_rgba(15,23,42,0.55)] overflow-hidden"
+                className="nvu-senior-company bg-white/95 dark:bg-nvu-surface/95 border border-slate-100 dark:border-nvu-line md:border-transparent md:dark:border-transparent rounded-[20px] sm:rounded-[22px] px-3 py-3 sm:p-5 shadow-[0_10px_35px_-26px_rgba(15,23,42,0.55)] overflow-hidden"
               >
                 <div className="grid grid-cols-[minmax(0,1.28fr)_minmax(128px,.72fr)] sm:grid-cols-[minmax(0,1fr)_300px] gap-2.5 sm:gap-5 items-stretch">
                   <div className="flex gap-2.5 sm:gap-4 min-w-0">
-                    <div className="w-12 h-12 sm:w-[76px] sm:h-[76px] rounded-[14px] sm:rounded-[18px] bg-slate-100 dark:bg-nvu-surface overflow-hidden flex items-center justify-center shrink-0 border border-slate-100 dark:border-nvu-line md:border-transparent md:dark:border-transparent">
+                    <div className="nvu-senior-company-mark w-12 h-12 sm:w-[76px] sm:h-[76px] rounded-[14px] sm:rounded-[18px] bg-slate-100 dark:bg-nvu-surface overflow-hidden flex items-center justify-center shrink-0 border border-slate-100 dark:border-nvu-line md:border-transparent md:dark:border-transparent">
                       {company.logoUrl ? (
                         <CachedImage src={company.logoUrl} alt={`Logo de ${company.companyName}`} className="w-full h-full object-cover" />
                       ) : (
@@ -2038,12 +2020,12 @@ export default function SeniorPanel() {
                     <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-nvu-line">
                       <div className="pr-2 sm:pr-4 min-w-0">
                         <p className="text-[8px] sm:text-[11px] font-bold uppercase tracking-[0.02em] sm:tracking-wide text-slate-500 dark:text-nvu-muted whitespace-nowrap">Equipe</p>
-                        <p className="text-[22px] sm:text-[28px] font-bold text-slate-950 dark:text-white leading-none mt-1.5 sm:mt-2">{company.totalEmployees}</p>
+                        <p className="nvu-senior-company-num text-[22px] sm:text-[28px] font-bold text-slate-950 dark:text-white leading-none mt-1.5 sm:mt-2">{company.totalEmployees}</p>
                         <p className="text-[9px] sm:text-[12px] text-slate-400 mt-1 truncate">membros</p>
     </div>
                       <div className="pl-2 sm:pl-4 min-w-0">
                         <p className="text-[8px] sm:text-[11px] font-bold uppercase tracking-[0.01em] sm:tracking-wide text-slate-500 dark:text-nvu-muted whitespace-nowrap">Viagens (mês)</p>
-                        <p className="text-[22px] sm:text-[28px] font-bold text-slate-950 dark:text-white leading-none mt-1.5 sm:mt-2">{monthlyMetricLabel}</p>
+                        <p className="nvu-senior-company-num text-[22px] sm:text-[28px] font-bold text-slate-950 dark:text-white leading-none mt-1.5 sm:mt-2">{monthlyMetricLabel}</p>
                         <p className="text-[9px] sm:text-[12px] text-slate-400 mt-1 truncate">{monthlyDataReady ? "realizadas" : monthlyMetricLabel}</p>
     </div>
     </div>
@@ -2054,27 +2036,27 @@ export default function SeniorPanel() {
                         disabled={loadingAction}
                         variant="ghost"
                         aria-label={`Excluir ${company.companyName}`}
-                        className="h-8 w-8 sm:h-9 sm:w-auto sm:px-3 bg-red-50 hover:bg-red-100 dark:bg-red-500/10 dark:hover:bg-red-500/20 text-red-600 rounded-[11px] sm:rounded-[12px] font-semibold p-0 sm:p-3"
+                        className="nvu-senior-company-del h-8 w-8 sm:h-9 sm:w-auto sm:px-3 bg-red-50 hover:bg-red-100 dark:bg-red-500/10 dark:hover:bg-red-500/20 text-red-600 rounded-[11px] sm:rounded-[12px] font-semibold p-0 sm:p-3"
                       >
                         <Trash2 size={14} /> <span className="hidden sm:inline ml-2">Excluir</span>
                       </Button>
                       <Button
                         onClick={() => viewCompanyDashboard(company)}
-                        className="h-8 sm:h-9 min-w-0 px-2 sm:px-4 bg-slate-50 hover:bg-slate-100 text-slate-800 dark:bg-nvu-page dark:hover:bg-nvu-surface dark:text-white rounded-[11px] sm:rounded-[12px] shadow-none font-semibold text-[10px] sm:text-sm whitespace-nowrap"
+                        className="nvu-senior-company-go h-8 sm:h-9 min-w-0 px-2 sm:px-4 bg-slate-50 hover:bg-slate-100 text-slate-800 dark:bg-nvu-page dark:hover:bg-nvu-surface dark:text-white rounded-[11px] sm:rounded-[12px] shadow-none font-semibold text-[10px] sm:text-sm whitespace-nowrap"
                       >
-                        <span className="truncate">Acessar Painel</span><ArrowRight size={14} className="ml-1 shrink-0" />
+                        <span className="truncate">Acessar</span><ArrowRight size={14} className="ml-1 shrink-0" />
                       </Button>
     </div>
     </div>
     </div>
                 <div className="col-span-full border-t border-slate-100 dark:border-nvu-line pt-3 mt-3 sm:mt-4 flex flex-wrap items-center gap-2">
-                  <Button type="button" variant="outline" className="h-9 rounded-xl px-3 text-[11px] sm:text-xs" aria-label={`Ver perfil de ${company.companyName}`} onClick={() => openProfile("company", String(company.id))}>
+                  <Button type="button" variant="outline" className="nvu-senior-company-chip h-9 rounded-xl px-3 text-[11px] sm:text-xs" aria-label={`Ver perfil de ${company.companyName}`} onClick={() => openProfile("company", String(company.id))}>
                     <UserIcon size={14} className="mr-1.5" />Ver perfil
                   </Button>
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-9 rounded-xl px-3 text-[11px] sm:text-xs"
+                    className="nvu-senior-company-chip h-9 rounded-xl px-3 text-[11px] sm:text-xs"
                     aria-expanded={isStaffExpanded}
                     onClick={() =>
                       setExpandedStaffCompanyId((current) =>

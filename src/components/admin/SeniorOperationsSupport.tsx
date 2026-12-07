@@ -7,6 +7,7 @@ import { seniorCancelOperation, seniorChangeOperationVehicle, supportFailureMess
 import "./management/ManagementDashboard.css";
 import "./management/OperationInfoSheet.css";
 import "./management/SeniorSheets.css";
+import "./SeniorRota.css";
 
 type Person = { id: string; firstName?: string; lastName?: string; name?: string };
 type Vehicle = { id: string; companyId?: string; name?: string; plate?: string; status?: string; deleted?: boolean };
@@ -81,7 +82,7 @@ export function SeniorOperationsSupport({ company, jobs, users, vehicles, member
       </div>
 
       {cancelJob && (
-        <ManagementDialog title="Cancelar trabalho" variant="sheet" busy={busy} onClose={close}>
+        <ManagementDialog title="Cancelar trabalho" variant="sheet" skin="rota" busy={busy} onClose={close}>
           <div className="nvu-senior-sheet" data-testid="senior-cancel-sheet">
             <div className="nvu-senior-form">
               <div><h3>{supportJobName(cancelJob)}</h3><p>{driverOf(cancelJob)} · {supportStatusLabel(cancelJob.status)}. As viagens já registradas são preservadas e o veículo é liberado.</p></div>
@@ -96,7 +97,7 @@ export function SeniorOperationsSupport({ company, jobs, users, vehicles, member
       )}
 
       {vehicleJob && (
-        <ManagementDialog title="Trocar veículo" variant="sheet" busy={busy} onClose={close}>
+        <ManagementDialog title="Trocar veículo" variant="sheet" skin="rota" busy={busy} onClose={close}>
           <div className="nvu-senior-sheet" data-testid="senior-vehicle-sheet">
             <div className="nvu-senior-form"><div><h3>{supportJobName(vehicleJob)}</h3><p>Atual: {vehicleOf(vehicleJob)}. Escolha o novo veículo da empresa.</p></div></div>
             {error && <p role="alert" className="nvu-senior-error">{error}</p>}

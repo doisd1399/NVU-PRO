@@ -9,6 +9,7 @@ import { ManagementDialog } from "./management/ManagementDialog";
 import "./management/ManagementDashboard.css";
 import "./management/OperationInfoSheet.css";
 import "./management/SeniorSheets.css";
+import "./SeniorRota.css";
 
 const formatDate = (ms: number | null) => ms ? new Date(ms).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "";
 
@@ -56,7 +57,7 @@ export function AppGuidesManagerModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <ManagementDialog title="Gerenciar guias" variant="sheet" busy={Boolean(busyId)} onClose={onClose}>
+    <ManagementDialog title="Guias" variant="sheet" skin="rota" busy={Boolean(busyId)} onClose={onClose}>
       <div className="nvu-senior-sheet" data-testid="senior-guides-sheet">
         <p className="nvu-senior-note">Os guias aparecem na página Manual de todos os usuários. Enviar um PDF novo substitui o atual na hora, sem precisar de uma nova versão do APK.</p>
         <div className="nvu-senior-guides">

@@ -11,6 +11,7 @@ import { ManagementDialog } from "./management/ManagementDialog";
 import "./management/ManagementDashboard.css";
 import "./management/OperationInfoSheet.css";
 import "./management/SeniorSheets.css";
+import "./SeniorRota.css";
 import {
   deleteSeniorProfile,
   endSeniorOperationalSuspension,
@@ -146,7 +147,7 @@ export function SeniorMemberActions({
         <Button type="button" variant="outline" className={triggerClassName} onClick={() => setOpen(true)} disabled={busy || Boolean(pendingActionId)}>{triggerLabel}</Button>
       </div>
       {open && (
-        <ManagementDialog title="Ações do funcionário" variant="sheet" busy={busy} onClose={close}>
+        <ManagementDialog title="Ações do funcionário" variant="sheet" skin="rota" busy={busy} onClose={close}>
           <div className="nvu-senior-sheet" data-testid="senior-member-actions-sheet">
             <div className="nvu-senior-head">
               <span className="nvu-senior-avatar" aria-hidden="true">{initials}</span>

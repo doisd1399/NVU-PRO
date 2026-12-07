@@ -12,7 +12,7 @@ export function SeniorProfileFinder({ selfId, onOpen }: Props) {
   const result = useDirectorySearch(term, selfId);
   const searching = term.trim().length >= 2;
   const rows = [...result.result.people, ...result.result.companies];
-  return <section className="rounded-[20px] border border-slate-100 bg-white p-3 shadow-sm dark:border-nvu-line dark:bg-nvu-surface sm:p-4" aria-label="Buscar perfil">
+  return <section className="nvu-senior-finder rounded-[20px] border border-slate-100 bg-white p-3 shadow-sm dark:border-nvu-line dark:bg-nvu-surface sm:p-4" aria-label="Buscar perfil">
     <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-nvu-line dark:bg-nvu-page">
       <Search size={15} className="shrink-0 text-slate-400" aria-hidden="true" />
       <input type="search" value={term} onChange={event => setTerm(event.target.value)} placeholder="Buscar perfil de motorista ou empresa" aria-label="Buscar perfil de motorista ou empresa"

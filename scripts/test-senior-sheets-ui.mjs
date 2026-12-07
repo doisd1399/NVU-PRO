@@ -152,8 +152,23 @@ try {
       await page.getByTestId("senior-options-sheet").waitFor();
       await sheetAtBottom(page);
       assert.equal(await page.locator(".nvu-central-sheet > header h2").textContent(), "Opções");
-      for (const label of ["Gerenciar comunicados", "Gerenciar guias", "Arena NVU", "Gerenciar simuladores", "Gerenciar cidades", "Controle de envio de viagens", "Suspensos e bloqueados"]) assert(await page.getByText(label, { exact: true }).isVisible(), label);
-      assert.equal(await page.locator(".nvu-senior-group").count(), 3);
+      for (const label of ["Comunicados", "Guias", "Simuladores", "Cidades", "Envio de viagens", "Suspensos e bloqueados"]) assert(await page.getByText(label, { exact: true }).isVisible(), label);
+      assert.equal(await page.locator('[data-action="arena"] strong').innerText(), "Arena NVU");
+      assert.deepEqual(await page.locator(".nvu-senior-group > h3").allInnerTexts(), ["CONTEÚDO DO APP", "ARENA NVU", "PLATAFORMA", "MODERAÇÃO"], "4 seções com título do Rota (maiúsculas)");
+      // Visual Rota: paleta grafite, título em Saira itálica, linhas em placa com ícone em caixa e seta em caixa.
+      const rota = await page.evaluate(() => {
+        const css = el => getComputedStyle(el), head = document.querySelector(".nvu-central-sheet > header h2"), row = document.querySelector('[data-action="news"]');
+        const icon = row.querySelector(":scope > svg"), arrow = row.querySelector(".nvu-op-sheet-arrow"), group = document.querySelector(".nvu-senior-group > h3");
+        return { overlay: document.querySelector(".nvu-central-overlay").classList.contains("nvu-rota"), sheetBg: css(document.querySelector(".nvu-central-sheet")).backgroundColor,
+          headFont: css(head).fontFamily, headStyle: css(head).fontStyle, rowBg: css(row).backgroundColor, rowShape: css(row).getPropertyValue("corner-top-left-shape") || css(row).getPropertyValue("corner-shape"),
+          icon: [icon.getBoundingClientRect().width, css(icon).backgroundColor], arrow: arrow.getBoundingClientRect().width, marker: getComputedStyle(group, "::before").backgroundColor };
+      });
+      assert.equal(rota.overlay, true, "folha com skin rota");
+      assert.equal(rota.sheetBg, theme === "dark" ? "rgb(17, 18, 19)" : "rgb(244, 244, 244)", "fundo grafite/claro do Rota");
+      assert.match(rota.headFont, /Saira NVU/); assert.equal(rota.headStyle, "italic");
+      assert.equal(rota.rowBg, theme === "dark" ? "rgb(25, 27, 29)" : "rgb(255, 255, 255)", "linha em placa");
+      assert.equal(rota.icon[0], 34, "ícone em caixa de 34px"); assert.equal(rota.icon[1], theme === "dark" ? "rgb(35, 37, 40)" : "rgb(234, 234, 234)");
+      assert.equal(rota.arrow, 30, "seta em caixa de 30px"); assert.equal(rota.marker, theme === "dark" ? "rgb(94, 211, 199)" : "rgb(15, 118, 128)", "marcador verde-água da seção");
       assert.equal(await page.locator(".nvu-central-overlay-sheet").count(), 1, "same overlay as Informações da operação");
       await shot(page, `options-${theme}`);
       await context.close();
@@ -165,7 +180,7 @@ try {
     await page.getByTestId("senior-guides-sheet").waitFor();
     assert.equal(await page.getByTestId("senior-options-sheet").count(), 0, "Opções closed");
     assert.equal(await page.evaluate(() => window.__selected), "guides");
-    await page.getByRole("button", { name: /Fechar gerenciar guias/i }).click();
+    await page.getByRole("button", { name: /Fechar guias/i }).click();
     await page.getByTestId("closed").waitFor();
     await context.close();
   });
@@ -301,13 +316,15 @@ const setStart = async (page, form, { shortcut = "Amanhã", hour = "19", minute 
 };
 const norm = text => text.replace(/[\u00a0\u202f]/g, " ");
   const tabBtn = (page, name) => page.getByRole("tab", { name: new RegExp("^" + name) });
-  const arenaText = async page => norm(await page.getByTestId("senior-arena-sheet").innerText());
+  // Texto como escrito (os títulos do Rota são maiúsculos só no visual: text-transform).
+  const plainText = locator => locator.evaluate(root => { const tag = document.createElement("style"); tag.textContent = "*{text-transform:none!important}"; document.head.append(tag); const text = root.innerText; tag.remove(); return text; });
+  const arenaText = async page => norm(await plainText(page.getByTestId("senior-arena-sheet")));
   await check("Arena NVU: UMA opção no Painel Sênior (substitui Eventos, Pagamentos e Financeiro), abre em Eventos quando nada espera e tem 4 abas", async () => {
     const { context, page } = await open("options"); await page.getByTestId("senior-options-sheet").waitFor();
     for (const old of ["Eventos da Arena", "Pagamentos da Arena", "Financeiro da Arena"]) assert.equal(await page.getByText(old, { exact: true }).count(), 0, old + " não existe mais");
     await page.locator('[data-action="arena"]').click(); await page.getByTestId("senior-arena-sheet").waitFor(); assert.equal(await page.getByTestId("senior-options-sheet").count(), 0, "Opções fechou"); assert.equal(await page.evaluate(() => window.__selected), "arena");
     await sheetAtBottom(page); assert.equal(await page.locator(".nvu-central-sheet > header h2").textContent(), "Arena NVU");
-    assert.deepEqual(await page.getByRole("tab").allInnerTexts(), ["Conferir", "Eventos", "Resumo", "Ajustes"]);
+    assert.deepEqual(await page.getByRole("tab").allTextContents(), ["Conferir", "Eventos", "Resumo", "Ajustes"]);
     assert.equal(await tabBtn(page, "Eventos").getAttribute("aria-selected"), "true", "sem pendências abre em Eventos"); await page.locator('[data-action="new-event"]').waitFor(); await context.close();
   });
   await check("Arena NVU › Conferir: UMA fila para passe, desafio e evento; comprovante, avisos de repetição, aprovar pede conferir, recusar com motivo pronto, saque com código", async () => {
@@ -319,7 +336,7 @@ const norm = text => text.replace(/[\u00a0\u202f]/g, " ");
     const seed = { __orders: orders, __review: review, __recent: recent, __payouts: payouts };
     for (const theme of ["dark", "light"]) {
       const { context, page } = await open("options", { theme, seed }); await page.getByTestId("senior-options-sheet").waitFor(); await page.locator('[data-action="arena"]').click(); const sheet = page.getByTestId("senior-arena-sheet"); await page.getByTestId("arena-inbox").waitFor();
-      assert.equal(await tabBtn(page, "Conferir").getAttribute("aria-selected"), "true", "com pendências abre em Conferir"); assert.deepEqual(await page.getByRole("tab").allInnerTexts(), ["Conferir · 4", "Eventos", "Resumo", "Ajustes"]);
+      assert.equal(await tabBtn(page, "Conferir").getAttribute("aria-selected"), "true", "com pendências abre em Conferir"); assert.deepEqual(await page.getByRole("tab").allTextContents(), ["Conferir · 4", "Eventos", "Resumo", "Ajustes"]);
       const t = await arenaText(page); for (const part of ["Pix para conferir · 3", "Ana Souza · R$ 30,00", "Compra de 2 passes", "Bia Reis · R$ 10,00", "Atenção: este arquivo já foi enviado em outro pagamento.", "Transação informada: E123456", "Sem comprovante: só avisou que pagou.", "2 Pix gerados ainda sem comprovante", "Saques pedidos · 1"]) assert(t.includes(part), "falta: " + part);
       assert.deepEqual(await page.locator("[data-item]").evaluateAll(rows => rows.map(row => row.getAttribute("data-item"))), ["p1", "b", "d"], "mais antigo primeiro"); assert.equal(await sheet.getByRole("button", { name: "Ver comprovante" }).count(), 2, "só quem enviou comprovante");
       await shot(page, `arena-conferir-${theme}`); assert.equal(await wide(page), true, "Conferir sem rolagem lateral");
@@ -340,14 +357,14 @@ const norm = text => text.replace(/[\u00a0\u202f]/g, " ");
     const { context, page } = await open("arena", { seed: { __events: [base("ev1", "invited", "Maratona NVU", { event: { capacity: 5, mode: "fee", title: "Maratona NVU", description: "", prize: null, feeCents: 1000, sponsorName: "", posterUrl: poster }, participantIds: ["a", "b"] })], __drafts: [base("ev2", "draft", "Rascunho de dezembro")] } });
     await page.locator('[data-event="ev1"]').waitFor(); assert.deepEqual(await page.locator("[data-event]").evaluateAll(rows => rows.map(row => [row.getAttribute("data-event"), row.getAttribute("data-status")])), [["ev2", "draft"], ["ev1", "invited"]], "rascunhos primeiro");
     const published = page.locator('[data-event="ev1"]'), draft = page.locator('[data-event="ev2"]');
-    assert((await published.innerText()).includes("2/5 inscritos")); assert.equal(await published.locator("img").count(), 1, "miniatura do cartaz"); assert.equal(await published.getByRole("button", { name: "Editar" }).count(), 0, "com inscritos não edita"); assert.equal(await draft.getByRole("button", { name: "Editar" }).count(), 1);
+    assert((await plainText(published)).includes("2/5 inscritos")); assert.equal(await published.locator("img").count(), 1, "miniatura do cartaz"); assert.equal(await published.getByRole("button", { name: "Editar" }).count(), 0, "com inscritos não edita"); assert.equal(await draft.getByRole("button", { name: "Editar" }).count(), 1);
     await shot(page, "arena-events-list"); await draft.getByRole("button", { name: "Publicar" }).click(); await page.waitForTimeout(100);
     await published.getByRole("button", { name: "Cancelar", exact: true }).click(); await published.getByRole("button", { name: "Confirmar cancelamento" }).click(); await page.waitForTimeout(100);
     assert.deepEqual((await page.evaluate(() => window.__calls)).map(call => [call.type, call.id]), [["publishEvent", "ev2"], ["cancelEvent", "ev1"]]); await context.close();
   });
   await check("Arena NVU › Eventos: formulário simples (cartaz, título, quando, duração em um toque, formato); o resto fica em Mais opções; envio sai certo", async () => {
     const { context, page } = await open("arena"); await page.locator('[data-action="new-event"]').click(); const form = page.getByTestId("arena-event-form"); await form.waitFor();
-    const t0 = norm(await form.innerText()); for (const part of ["Cartaz do evento", "Título", "Início (Brasília)", "Duração", "Como participa", "Mais opções"]) assert(t0.includes(part), "campo " + part);
+    const t0 = norm(await plainText(form)); for (const part of ["Cartaz do evento", "Título", "Início (Brasília)", "Duração", "Como participa", "Mais opções"]) assert(t0.includes(part), "campo " + part);
     assert.deepEqual(await form.getByRole("radiogroup", { name: "Duração" }).getByRole("radio").allInnerTexts(), ["3 horas", "12 horas", "24 horas", "3 dias", "7 dias", "Outra"]); assert.equal(await form.getByRole("radio", { name: "3 horas", exact: true }).getAttribute("aria-checked"), "true", "3 horas por padrão");
     await form.getByRole("radio", { name: "Inscrição paga" }).waitFor(); assert.deepEqual(await form.getByRole("radiogroup", { name: "Formato" }).getByRole("radio").allInnerTexts(), ["Com passe", "Inscrição paga", "Patrocinado"]);
     assert.equal(await form.getByLabel("Descrição").count(), 0, "descrição, simulador e regras só em Mais opções"); assert.equal(await form.getByLabel("Simulador").count(), 0);
@@ -383,7 +400,7 @@ const norm = text => text.replace(/[\u00a0\u202f]/g, " ");
   });
   await check("Arena NVU › Eventos: 'Inscrição paga' usa o padrão da NVU (sem valores nem pote para ajustar); dinheiro desligado salva rascunho mas não publica; ligado, publica", async () => {
     const { context, page } = await open("arena"); await page.locator('[data-action="new-event"]').click(); const form = page.getByTestId("arena-event-form"); await form.waitFor();
-    await form.getByRole("radio", { name: "Inscrição paga" }).click(); const t = norm(await form.innerText());
+    await form.getByRole("radio", { name: "Inscrição paga" }).click(); const t = norm(await plainText(form));
     for (const part of ["Inscrição paga por Pix", "O dinheiro está desligado"]) assert(t.includes(part), "falta: " + part);
     for (const gone of ["Valor da inscrição", "Previsão da premiação", "Com 5 inscritos", "R$ 15,00", "Vagas"]) assert(!t.includes(gone), "não deve aparecer: " + gone);
     assert.equal(await form.getByRole("radiogroup", { name: "Participantes" }).count(), 0, "as vagas vêm do padrão");
@@ -417,7 +434,7 @@ const norm = text => text.replace(/[\u00a0\u202f]/g, " ");
   await check("Arena NVU › Ajustes: contato de patrocínio (veio do antigo cartão Organização da Arena) salva sem mexer nos passes", async () => {
     const { context, page } = await open("arena", { seed: { __settings: { passPriceCents: 1500, financeMode: "live", pixReady: true, sponsorContact: { label: "Comercial NVU", kind: "whatsapp", value: "+55 21 90000-0000" } } } }); await tabBtn(page, "Ajustes").click();
     const card = page.getByTestId("arena-sponsor-contact"); await card.waitFor(); await page.waitForTimeout(120);
-    assert.equal(await card.getByRole("heading").innerText(), "Contato de patrocínio"); assert.equal(await card.getByRole("radio", { name: "WhatsApp" }).getAttribute("aria-checked"), "true", "mostra o canal salvo");
+    assert.equal(await card.getByRole("heading").textContent(), "Contato de patrocínio"); assert.equal(await card.getByRole("radio", { name: "WhatsApp" }).getAttribute("aria-checked"), "true", "mostra o canal salvo");
     assert.equal(await card.getByLabel("Contato oficial").inputValue(), "+55 21 90000-0000"); assert.equal(await card.getByLabel("Nome do contato").inputValue(), "Comercial NVU");
     const save = card.getByRole("button", { name: "Salvar contato" }); assert.equal(await save.isDisabled(), true, "sem mudança não salva");
     await card.getByRole("radio", { name: "E-mail" }).click(); await card.getByLabel("Contato oficial").fill("  patrocinio@nvu.com.br "); await save.click(); await page.waitForTimeout(150);
@@ -435,6 +452,11 @@ const norm = text => text.replace(/[\u00a0\u202f]/g, " ");
     for (const theme of ["dark", "light"]) {
       const { context, page } = await open("arena", { theme, seed }); await tabBtn(page, "Resumo").click(); await page.getByTestId("finance-report").waitFor();
       const t = await arenaText(page); for (const part of ["Conciliação", "Pagamentos confirmados (recebidos)", "Prêmios pagos aos vencedores", "Saques recentes", "Ana Souza · R$ 32,00", "Pago", "Caio Lima · R$ 20,00", "Não pago (devolvido à carteira)"]) assert(t.includes(part), "falta: " + part);
+      const vals = await page.getByTestId("finance-values").locator(".nvu-arena-val").evaluateAll(items => items.map(item => ({ x: Math.round(item.getBoundingClientRect().left), w: item.getBoundingClientRect().width, hl: item.dataset.hl === "1", b: getComputedStyle(item.querySelector("b")).fontFamily })));
+      assert.equal(vals.length, 8); assert.equal(new Set(vals.map(v => v.x)).size, 2, "valores em 2 colunas"); assert(vals.every(v => v.w > 150), "cada valor tem largura confortável");
+      assert.deepEqual(vals.map(v => v.hl), [false, false, false, false, true, false, false, false], "só a receita (taxas) em destaque"); assert.match(vals[0].b, /Saira NVU/, "números em Saira");
+      const tabs = await page.getByRole("tab").evaluateAll(items => items.map(item => ({ on: item.getAttribute("aria-selected") === "true", bg: getComputedStyle(item).backgroundImage, tt: getComputedStyle(item).textTransform })));
+      assert.deepEqual(tabs.map(t => t.on), [false, false, true, false]); assert.match(tabs[2].bg, /linear-gradient/, "aba ativa sólida"); assert.equal(tabs[2].tt, "uppercase"); assert.equal(tabs[0].bg, "none");
       await shot(page, `arena-resumo-${theme}`); for (const name of ["Conferir", "Eventos", "Resumo", "Ajustes"]) { await tabBtn(page, name).click(); await page.waitForTimeout(120); assert.equal(await wide(page), true, `${name} sem rolagem lateral (${theme})`); } await context.close();
     }
   });

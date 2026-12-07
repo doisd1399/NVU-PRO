@@ -32,9 +32,9 @@ function Report({ ledger, payouts, payments, env, onEnv }: { ledger: LedgerRow[]
   const confirmed = payments.filter(p => p.environment === env && ["confirmed", "spent", "refunded"].includes(p.state)).reduce((a, p) => a + p.amountCents, 0);
   return <section className="nvu-senior-form" aria-label="Relatório" data-testid="finance-report">
     <h3>Conciliação</h3><EnvChips env={env} onChange={onEnv} />
-    <div className="nvu-senior-guides">
-      {([["Pagamentos confirmados (recebidos)", confirmed], ["Colocado em disputas (retenções)", sum("hold")], ["Prêmios pagos aos vencedores", sum("prize")], ["Devoluções", sum("refund")], ["Taxas da NVU (receita)", sum("fee")], ["Ainda retido", held], ["Saques pagos", paid], ["Saques pedidos (em aberto)", requested]] as [string, number][]).map(([label, cents]) =>
-        <div className="nvu-senior-guide" key={label}><div><strong>{reais(cents)}</strong><small>{label}</small></div></div>)}
+    <div className="nvu-arena-vals" data-testid="finance-values">
+      {([["Pagamentos confirmados (recebidos)", confirmed], ["Colocado em disputas (retenções)", sum("hold")], ["Prêmios pagos aos vencedores", sum("prize")], ["Devoluções", sum("refund")], ["Taxas da NVU (receita)", sum("fee"), true], ["Ainda retido", held], ["Saques pagos", paid], ["Saques pedidos (em aberto)", requested]] as [string, number, boolean?][]).map(([label, cents, revenue]) =>
+        <div className="nvu-arena-val" data-hl={revenue ? "1" : undefined} key={label}><b>{reais(cents)}</b><small>{label}</small></div>)}
     </div>
     {broken.length ? <p className="nvu-senior-error" role="alert" data-testid="report-broken">{broken.length} {broken.length === 1 ? "disputa" : "disputas"} com diferença no livro-razão (prêmio + devolução + taxa maior que o retido): {broken.slice(0, 3).map(item => item.competitionId.slice(0, 12)).join(", ")}. Investigue antes de pagar.</p> : <p className="nvu-senior-note">Livro-razão fechado: retido = prêmios + devoluções + taxas + ainda retido, em todas as disputas conferidas.</p>}
   </section>;

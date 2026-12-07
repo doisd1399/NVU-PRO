@@ -1,0 +1,254 @@
+/* Painel Sênior no visual Rota (1.0.672): o mesmo tema da Arena NVU — grafite neutro, títulos em Saira itálica maiúscula, seções com
+   marcador verde-água e faixa tracejada, placas chanfradas, botão principal prateado (escuro) / grafite (claro) e etiquetas em paralelogramo.
+   Tudo fica sob .nvu-rota: a página do Painel Sênior (.nvu-senior-page.nvu-rota), as folhas dele (ManagementDialog skin="rota") e a análise
+   de cadastro. Nada aqui muda as outras telas que usam as mesmas folhas. */
+@font-face { font-family: "Urbanist"; src: url("../../assets/fonts/urbanist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Saira NVU"; src: url("../../assets/fonts/saira-latin-standard-normal.woff2") format("woff2"); font-weight: 100 900; font-stretch: 50% 125%; font-style: normal; font-display: swap; }
+@font-face { font-family: "Saira NVU"; src: url("../../assets/fonts/saira-latin-standard-italic.woff2") format("woff2"); font-weight: 100 900; font-stretch: 50% 125%; font-style: italic; font-display: swap; }
+
+/* ── tokens ───────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.nvu-rota {
+  --rt-bg: #f4f4f4; --rt-panel: #ffffff; --rt-soft: #eaeaea; --rt-line: rgba(23, 23, 23, .12); --rt-line2: rgba(23, 23, 23, .16);
+  --rt-text: #171717; --rt-muted: rgba(23, 23, 23, .62); --rt-dim: rgba(23, 23, 23, .45);
+  --rt-acc: #0f7680; --rt-acc-d: rgba(15, 118, 128, .1); --rt-opp: #5b6166; --rt-opp-d: rgba(91, 97, 102, .16); --rt-bad: #c0392b; --rt-warn: #8b6205;
+  --rt-solid: linear-gradient(180deg, #2b2e31, #171819); --rt-solid-t: #ffffff; --rt-tag-t: #ffffff;
+  --rt-h1: linear-gradient(180deg, #2a2d30, #111213);
+  --rt-saira: "Saira NVU", "Urbanist", sans-serif; --rt-ui: "Urbanist", system-ui, sans-serif;
+  --rt-lane: repeating-linear-gradient(90deg, var(--rt-line2) 0 9px, transparent 9px 16px);
+}
+.dark .nvu-rota {
+  --rt-bg: #111213; --rt-panel: #191b1d; --rt-soft: #232528; --rt-line: #2c2f32; --rt-line2: rgba(255, 255, 255, .14);
+  --rt-text: #eef0f1; --rt-muted: #a3a8ac; --rt-dim: #6f757a;
+  --rt-acc: #5ed3c7; --rt-acc-d: rgba(94, 211, 199, .14); --rt-opp: #c9ced1; --rt-opp-d: rgba(201, 206, 209, .18); --rt-bad: #ff7a73; --rt-warn: #e9c46a;
+  --rt-solid: linear-gradient(180deg, #f4f5f6, #c9ced1); --rt-solid-t: #111213; --rt-tag-t: #0b2523;
+  --rt-h1: linear-gradient(180deg, #ffffff, #e6e8ea 55%, #aeb3b7);
+}
+/* As folhas usam os tokens --central-*: aqui eles passam a ser os do Rota. */
+html .nvu-central-palette.nvu-rota {
+  --central-page: var(--rt-bg); --central-paper: var(--rt-bg); --central-soft: var(--rt-soft); --central-card: var(--rt-panel); --central-line: var(--rt-line);
+  --central-text: var(--rt-text); --central-muted: var(--rt-muted); --central-accent: var(--rt-acc); --central-arrow: var(--rt-soft); --central-warning: var(--rt-warn);
+  font-family: var(--rt-ui); color: var(--rt-text);
+}
+
+/* ── peças comuns ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* Cabeçalho de seção: marcador inclinado + título Saira + faixa tracejada (+ contador à direita). */
+html .nvu-rota :is(.nvu-senior-list-heading, .nvu-senior-group > h3, .nvu-arena-sheet > section.nvu-senior-form > h3) { display: flex; align-items: center; gap: 10px; min-width: 0; }
+html .nvu-rota :is(.nvu-senior-list-heading, .nvu-senior-group > h3, .nvu-arena-sheet > section.nvu-senior-form > h3)::before { content: ""; flex: none; width: 4px; height: 16px; background: var(--rt-acc); transform: skewX(-14deg); }
+html .nvu-rota :is(.nvu-senior-list-heading, .nvu-senior-group > h3, .nvu-arena-sheet > section.nvu-senior-form > h3)::after { content: ""; order: 2; flex: 1; min-width: 12px; height: 1px; background: var(--rt-lane); }
+html .nvu-rota :is(.nvu-senior-list-heading h2, .nvu-senior-group > h3, .nvu-arena-sheet > section.nvu-senior-form > h3) {
+  margin: 0; font-family: var(--rt-saira); font-style: italic; font-weight: 800; font-stretch: 84%; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; color: var(--rt-text); }
+html .nvu-rota .nvu-senior-list-heading em { order: 3; font: 700 12px/1 var(--rt-ui); font-style: normal; color: var(--rt-muted); }
+/* Etiqueta em paralelogramo com ponto. */
+html .nvu-rota :is(.nvu-senior-registration-status, .nvu-senior-chip, .nvu-senior-review-status) {
+  display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 12px 0 10px; border: 0; border-radius: 0; background: var(--rt-soft); color: var(--rt-text);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); font-family: var(--rt-saira); font-style: normal; font-weight: 800; font-stretch: 86%; font-size: 11px; line-height: 1; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+html .nvu-rota :is(.nvu-senior-registration-status, .nvu-senior-chip) i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--rt-acc); box-shadow: 0 0 0 3px var(--rt-acc-d); }
+/* Botão principal (prateado no escuro, grafite no claro) e secundário de contorno. */
+html .nvu-rota :is(.nvu-senior-review-approve, .nvu-senior-company-go, .nvu-senior-mini[data-tone="accent"]) {
+  background: var(--rt-solid) !important; color: var(--rt-solid-t) !important; border: 0 !important; box-shadow: none;
+  font-family: var(--rt-saira) !important; font-style: italic; font-weight: 800 !important; font-stretch: 88%; letter-spacing: .06em; text-transform: uppercase; }
+
+/* ── página principal ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
+html .nvu-senior-page.nvu-rota { font-family: var(--rt-ui); color: var(--rt-text); }
+html .nvu-rota .nvu-senior-hero { padding: 10px 2px 2px; }
+html .nvu-rota .nvu-senior-kicker { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+html .nvu-rota .nvu-senior-kicker > span { display: inline-flex; align-items: center; gap: 7px; font: 800 11px/1 var(--rt-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--rt-acc); }
+html .nvu-rota .nvu-senior-sq { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border: 1px solid var(--rt-line2); border-radius: 10px; background: var(--rt-panel); color: var(--rt-text); cursor: pointer; }
+html .nvu-rota .nvu-senior-sq:focus-visible { outline: 2px solid var(--rt-acc); outline-offset: 2px; }
+html .nvu-rota .nvu-senior-hero h1 { width: max-content; max-width: 100%; margin: 6px 0 0; padding-right: 6px; font-family: var(--rt-saira); font-style: italic; font-weight: 800; font-stretch: 76%; font-size: 38px; line-height: 1;
+  letter-spacing: .005em; text-transform: uppercase; background: var(--rt-h1); -webkit-background-clip: text; background-clip: text; color: transparent; }
+html .nvu-rota .nvu-senior-hero p { margin: 6px 0 0; font: 500 14.5px/1.35 var(--rt-ui); color: var(--rt-muted); }
+
+html .nvu-rota .nvu-senior-summary { gap: 10px; margin-top: 16px; border: 0; border-radius: 0; background: transparent; overflow: visible; }
+html .nvu-rota .nvu-senior-summary::after { display: none; }
+html .nvu-rota .nvu-senior-summary > button { gap: 11px; padding: 13px 12px; border: 1px solid var(--rt-line); border-radius: 12px; background: var(--rt-panel); }
+html .nvu-rota .nvu-senior-summary > button:hover { background: var(--rt-panel); border-color: var(--rt-line2); }
+html .nvu-rota .nvu-senior-summary > button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--rt-acc) 55%, var(--rt-line)); background: linear-gradient(var(--rt-acc), var(--rt-acc)) 14px 100% / 22px 2px no-repeat, var(--rt-panel); }
+html .nvu-rota .nvu-senior-summary-icon { width: 34px; height: 34px; border: 0; border-radius: 9px; background: var(--rt-soft); color: var(--rt-text); }
+html .nvu-rota .nvu-senior-summary-icon svg { width: 18px; height: 18px; }
+html .nvu-rota .nvu-senior-summary > button > span:last-child { gap: 6px; }
+html .nvu-rota .nvu-senior-summary > button > span:last-child > span { font: 700 10px/1 var(--rt-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--rt-muted); }
+html .nvu-rota .nvu-senior-summary strong { font-family: var(--rt-saira); font-style: italic; font-weight: 800; font-stretch: 84%; font-size: 28px; line-height: 1; color: var(--rt-text); }
+
+html .nvu-rota .nvu-senior-toolbar { gap: 10px; padding: 2px 0 0; }
+html .nvu-rota :is(.nvu-senior-search, .nvu-senior-simulator) { height: 46px; padding: 0 13px; border: 1px solid var(--rt-line); border-radius: 10px; background: var(--rt-panel); color: var(--rt-muted); }
+html .nvu-rota .nvu-senior-search input { font: 500 14.5px/1 var(--rt-ui); color: var(--rt-text); }
+html .nvu-rota .nvu-senior-search input::placeholder { color: var(--rt-muted); }
+html .nvu-rota .nvu-senior-search:focus-within { outline: 0; border-color: color-mix(in srgb, var(--rt-acc) 60%, var(--rt-line)); }
+html .nvu-rota .nvu-senior-simulator { gap: 8px; color: var(--rt-text); font: 600 13.5px/1 var(--rt-ui); }
+html .nvu-rota .nvu-senior-simulator-menu { border: 1px solid var(--rt-line); border-radius: 12px; background: var(--rt-panel); box-shadow: 0 14px 34px rgba(0, 0, 0, .28); }
+html .nvu-rota .nvu-senior-simulator-menu button { border-radius: 8px; font: 600 14px/1.2 var(--rt-ui); }
+html .nvu-rota .nvu-senior-simulator-menu button:hover, html .nvu-rota .nvu-senior-simulator-menu button[aria-pressed="true"] { background: var(--rt-soft); }
+
+html .nvu-rota .nvu-senior-list-heading { flex-wrap: nowrap; margin: 20px 0 12px; padding: 0; }
+html .nvu-rota .nvu-senior-list-heading h2 { display: block; font-size: 17px; }
+html .nvu-rota .nvu-senior-registration-list { gap: 10px; }
+html .nvu-rota .nvu-senior-registration-row { padding: 12px 12px 0; border: 1px solid var(--rt-line); border-radius: 12px; background: var(--rt-panel); }
+html .nvu-rota .nvu-senior-registration-open { gap: 12px; padding: 0 0 11px; }
+html .nvu-rota .nvu-senior-registration-open:focus-visible { outline-color: var(--rt-acc); }
+html .nvu-rota .nvu-senior-company-logo { width: 46px; height: 46px; border-radius: 10px; background: var(--rt-soft); color: var(--rt-text); font: 800 15px/1 var(--rt-saira); font-style: italic; letter-spacing: .04em; }
+html .nvu-rota .nvu-senior-registration-info { gap: 4px; }
+html .nvu-rota .nvu-senior-registration-info strong { font: 700 15px/1.2 var(--rt-ui); color: var(--rt-text); }
+html .nvu-rota .nvu-senior-registration-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12.5px/1.25 var(--rt-ui); color: var(--rt-muted); }
+html .nvu-rota .nvu-senior-registration-chevron { color: var(--rt-dim); }
+html .nvu-rota .nvu-senior-registration-footer { min-height: 40px; padding: 7px 0; border-top: 1px dashed var(--rt-line2); }
+html .nvu-rota .nvu-senior-submission { gap: 6px; font: 500 12px/1.3 var(--rt-ui); color: var(--rt-muted); }
+html .nvu-rota .nvu-senior-registration-status { height: 22px; font-size: 10.5px; }
+html .nvu-rota .nvu-senior-registration-status.is-pending { background: var(--rt-soft); color: var(--rt-text); }
+html .nvu-rota .nvu-senior-registration-status.is-pending i { background: var(--rt-opp); box-shadow: 0 0 0 3px var(--rt-opp-d); }
+html .nvu-rota .nvu-senior-registration-status.is-rejected { color: var(--rt-bad); }
+html .nvu-rota .nvu-senior-registration-status.is-rejected i { background: var(--rt-bad); box-shadow: none; }
+html .nvu-rota .nvu-senior-delete-registration { margin-left: 0; border-radius: 8px; color: var(--rt-muted); }
+html .nvu-rota .nvu-senior-list-footer { padding: 14px 2px 6px; font: 500 12px/1.3 var(--rt-ui); color: var(--rt-muted); }
+html .nvu-rota .nvu-senior-list-footer button { font: 700 13px/1 var(--rt-ui); color: var(--rt-text); }
+html .nvu-senior-page.nvu-rota .nvu-senior-empty { border: 1px dashed var(--rt-line2); border-radius: 12px; background: transparent; color: var(--rt-muted); }
+html .nvu-senior-page.nvu-rota .nvu-senior-empty h3 { font: 700 15px/1.2 var(--rt-ui); color: var(--rt-text); }
+
+/* Empresas ativas: cartão em placa, números em Saira e "Acessar painel" no botão principal. */
+html .nvu-rota .nvu-senior-finder { border: 1px solid var(--rt-line); border-radius: 12px; background: var(--rt-panel); box-shadow: none; }
+html .nvu-rota .nvu-senior-finder > label { border-color: var(--rt-line); border-radius: 10px; background: var(--rt-bg); }
+html .nvu-rota .nvu-senior-company { border: 1px solid var(--rt-line); border-radius: 14px; background: var(--rt-panel); box-shadow: none; }
+html .nvu-rota .nvu-senior-company h3 { font-family: var(--rt-ui); font-weight: 700; color: var(--rt-text); }
+html .nvu-rota .nvu-senior-company-mark { border: 0; border-radius: 10px; background: var(--rt-soft); }
+html .nvu-rota .nvu-senior-company-num { font-family: var(--rt-saira); font-style: italic; font-weight: 800; font-stretch: 84%; color: var(--rt-text); }
+html .nvu-rota .nvu-senior-company-go { border-radius: 9px; }
+html .nvu-rota .nvu-senior-company-del { border-radius: 9px; background: color-mix(in srgb, var(--rt-bad) 12%, transparent); color: var(--rt-bad); }
+html .nvu-rota .nvu-senior-company-chip { border: 1px solid var(--rt-line2); border-radius: 9px; background: transparent; color: var(--rt-text); font-family: var(--rt-ui); font-weight: 600; box-shadow: none; }
+html .nvu-rota .nvu-senior-company > div:last-child { border-top: 1px dashed var(--rt-line2); }
+html .nvu-senior-page.nvu-rota [data-slot="card"] { border: 1px solid var(--rt-line); border-radius: 14px; background: var(--rt-panel); box-shadow: none; }
+
+/* ── análise de cadastro (tela cheia) ─────────────────────────────────────────────────────────────────────────────────────── */
+html .nvu-senior-review.nvu-rota { background: var(--rt-bg); color: var(--rt-text); font-family: var(--rt-ui); }
+html .nvu-rota .nvu-senior-review-header { border-bottom: 1px solid var(--rt-line); background: var(--rt-bg); }
+html .nvu-rota .nvu-senior-review-header h2 { font-family: var(--rt-saira); font-style: italic; font-weight: 800; font-stretch: 82%; font-size: 16px; letter-spacing: .04em; text-transform: uppercase; }
+html .nvu-rota .nvu-senior-review-header button { font: 700 13px/1 var(--rt-ui); color: var(--rt-muted); }
+html .nvu-rota .nvu-senior-review-status { height: 22px; font-size: 10px; }
+html .nvu-rota .nvu-senior-review-intro h1 { font-family: var(--rt-saira); font-style: italic; font-weight: 800; font-stretch: 78%; font-size: 30px; line-height: 1.02; letter-spacing: .01em; text-transform: uppercase; }
+html .nvu-rota .nvu-senior-review-intro p { font: 500 14px/1.4 var(--rt-ui); color: var(--rt-muted); }
+html .nvu-rota .nvu-senior-review-footer { border-top: 1px solid var(--rt-line); background: var(--rt-bg); }
+html .nvu-rota .nvu-senior-review-footer button { min-height: 46px; border-radius: 10px; font: 700 14px/1 var(--rt-ui); }
+html .nvu-rota .nvu-senior-review-footer button:not(.nvu-senior-review-approve) { border: 1px solid var(--rt-line2); background: transparent; color: var(--rt-text); }
+html .nvu-rota .nvu-senior-review-footer .nvu-senior-review-approve { font-size: 14.5px; }
+html .nvu-rota .nvu-senior-review-card { border: 1px solid var(--rt-line); border-radius: 14px; background: var(--rt-panel); box-shadow: none; }
+
+/* ── folhas (Opções, Arena NVU, Ações do funcionário, Guias, Suporte) ─────────────────────────────────────────────────────── */
+html .nvu-central-overlay.nvu-central-overlay-sheet.nvu-rota { background: rgba(6, 7, 8, .62); }
+html .nvu-rota .nvu-central-dialog { background: var(--rt-bg); color: var(--rt-text); }
+html .nvu-rota .nvu-central-dialog.nvu-central-sheet { padding-top: 8px; border-top: 1px solid var(--rt-line2); background: var(--rt-bg); }
+html .nvu-rota .nvu-central-dialog.nvu-central-sheet::before { content: ""; flex: none; width: 40px; height: 4px; margin: 0 auto 6px; border-radius: 2px; background: var(--rt-line2); }
+html .nvu-rota .nvu-central-dialog > header { min-height: 44px; margin-bottom: 8px; }
+html .nvu-rota .nvu-central-dialog > header h2 { margin: 0; font-family: var(--rt-saira); font-style: italic; font-weight: 800; font-stretch: 80%; font-size: 22px; line-height: 1; letter-spacing: .03em; text-transform: uppercase; color: var(--rt-text); }
+html .nvu-rota .nvu-central-dialog > header > button { width: 38px; height: 38px; border: 1px solid var(--rt-line2); border-radius: 10px; background: var(--rt-panel); color: var(--rt-text); }
+html .nvu-rota .nvu-senior-sheet { gap: 12px; }
+html .nvu-rota .nvu-senior-group { gap: 8px; }
+html .nvu-rota .nvu-senior-group > h3 { margin: 6px 0 2px; font-size: 14.5px; letter-spacing: .04em; }
+/* Linha de opção: placa com ícone em caixa chanfrada, título, dica e seta em caixa. */
+html .nvu-rota .nvu-senior-action { gap: 12px; min-height: 60px; padding: 11px 12px; border: 1px solid var(--rt-line); border-radius: 12px; background: var(--rt-panel); color: var(--rt-text); }
+html .nvu-rota .nvu-senior-action > svg { box-sizing: border-box; width: 34px; height: 34px; padding: 8px; border-radius: 9px; background: var(--rt-soft); }
+html .nvu-rota .nvu-senior-action strong { font: 700 15px/1.2 var(--rt-ui); }
+html .nvu-rota .nvu-senior-action small { font: 500 12.5px/1.3 var(--rt-ui); color: var(--rt-muted); }
+html .nvu-rota .nvu-senior-action[data-tone="danger"] { color: var(--rt-bad); }
+html .nvu-rota .nvu-senior-action[data-tone="warn"] { color: var(--rt-warn); }
+html .nvu-rota .nvu-senior-action[data-tone="accent"] { color: var(--rt-acc); }
+html .nvu-rota .nvu-senior-action .nvu-op-sheet-arrow { width: 30px; height: 30px; border-radius: 7px; background: var(--rt-soft); color: var(--rt-text); }
+html .nvu-rota .nvu-senior-action .nvu-op-sheet-arrow svg { width: 16px; height: 16px; }
+html .nvu-rota .nvu-senior-action:focus-visible { outline-color: var(--rt-acc); }
+html .nvu-rota .nvu-senior-head { border-bottom: 1px dashed var(--rt-line2); }
+html .nvu-rota .nvu-senior-avatar { border-radius: 12px; background: var(--rt-soft); color: var(--rt-text); font: 800 17px/1 var(--rt-saira); font-style: italic; letter-spacing: .04em; }
+html .nvu-rota .nvu-senior-head strong { font: 700 18px/1.2 var(--rt-ui); }
+html .nvu-rota .nvu-senior-chip[data-tone="ok"] { color: var(--rt-text); }
+html .nvu-rota .nvu-senior-chip[data-tone="warn"] { color: var(--rt-warn); }
+html .nvu-rota .nvu-senior-chip[data-tone="warn"] i { background: var(--rt-warn); box-shadow: none; }
+html .nvu-rota .nvu-senior-chip[data-tone="danger"] { color: var(--rt-bad); }
+html .nvu-rota .nvu-senior-chip[data-tone="danger"] i { background: var(--rt-bad); box-shadow: none; }
+html .nvu-rota .nvu-senior-chip:not([data-tone]) i { background: var(--rt-opp); box-shadow: 0 0 0 3px var(--rt-opp-d); }
+
+/* Formulários e controles. */
+html .nvu-rota .nvu-senior-form h3 { font-family: var(--rt-ui); font-weight: 700; font-size: 16px; letter-spacing: 0; }
+html .nvu-rota .nvu-senior-form p, html .nvu-rota .nvu-senior-note { font: 500 12.5px/1.45 var(--rt-ui); color: var(--rt-muted); }
+html .nvu-rota .nvu-senior-field { gap: 8px; }
+html .nvu-rota .nvu-senior-field > span { font: 700 10.5px/1 var(--rt-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--rt-muted); }
+html .nvu-rota :is(.nvu-senior-field input, .nvu-senior-field textarea, .nvu-senior-input) { min-height: 46px; padding: 11px 13px; border: 1px solid var(--rt-line); border-radius: 9px; background: var(--rt-panel); color: var(--rt-text); font: 500 15px/1.2 var(--rt-ui); }
+html .nvu-rota :is(.nvu-senior-field input, .nvu-senior-field textarea, .nvu-senior-input):focus { outline: 0; border-color: color-mix(in srgb, var(--rt-acc) 60%, var(--rt-line)); }
+html .nvu-rota :is(.nvu-senior-field input, .nvu-senior-field textarea, .nvu-senior-input)::placeholder { color: var(--rt-dim); }
+html .nvu-rota .nvu-senior-mini { min-height: 40px; padding: 8px 14px; border: 1px solid var(--rt-line2); border-radius: 8px; background: transparent; color: var(--rt-text); font: 700 13.5px/1.1 var(--rt-ui); }
+html .nvu-rota .nvu-senior-mini[data-tone="danger"] { color: var(--rt-bad); }
+html .nvu-rota .nvu-senior-mini[data-tone="accent"] { min-height: 46px; padding: 8px 16px; border-radius: 10px; font-size: 14px; }
+html .nvu-rota .nvu-senior-mini:disabled { opacity: .45; }
+html .nvu-rota .nvu-senior-error { border-radius: 10px; color: var(--rt-bad); background: color-mix(in srgb, var(--rt-bad) 11%, transparent); font: 600 13px/1.4 var(--rt-ui); }
+html .nvu-rota .nvu-senior-check { border-radius: 10px; border-color: color-mix(in srgb, var(--rt-bad) 45%, transparent); background: color-mix(in srgb, var(--rt-bad) 9%, transparent); color: var(--rt-bad); }
+html .nvu-rota .nvu-senior-back { font: 700 13px/1 var(--rt-ui); color: var(--rt-muted); }
+html .nvu-central-palette.nvu-rota .nvu-senior-empty { border: 1px dashed var(--rt-line2); border-radius: 10px; color: var(--rt-muted); background: transparent; }
+html .nvu-rota .nvu-senior-guide { border: 1px solid var(--rt-line); border-radius: 12px; background: var(--rt-panel); }
+html .nvu-rota .nvu-senior-guide strong { font: 700 14.5px/1.25 var(--rt-ui); }
+html .nvu-rota .nvu-senior-guide small { font: 500 12px/1.35 var(--rt-ui); color: var(--rt-muted); }
+html .nvu-rota .nvu-senior-job { border: 1px solid var(--rt-line); border-radius: 12px; background: var(--rt-panel); }
+html .nvu-rota .nvu-arena-seg { gap: 6px; }
+html .nvu-rota .nvu-arena-seg button { min-height: 36px; padding: 0 14px; border: 1px solid var(--rt-line); border-radius: 8px; background: var(--rt-bg); color: var(--rt-muted); font: 600 14px/1 var(--rt-ui); }
+html .nvu-rota .nvu-arena-seg button[data-on="1"] { border-color: transparent; background: var(--rt-solid); color: var(--rt-solid-t); font-weight: 700; }
+html .nvu-rota .nvu-arena-check { border: 1px solid var(--rt-line); border-radius: 10px; color: var(--rt-muted); }
+html .nvu-rota .nvu-arena-more { border: 1px solid var(--rt-line2); border-radius: 10px; background: transparent; color: var(--rt-text); font: 700 14px/1 var(--rt-ui); }
+html .nvu-rota .nvu-arena-sum { border-radius: 10px; background: var(--rt-soft); font: 500 13px/1.4 var(--rt-ui); }
+html .nvu-rota :is(.nvu-arena-thumb, .nvu-arena-poster) { border-radius: 10px; background: var(--rt-soft); }
+html .nvu-rota .nvu-arena-tiers li { border: 1px solid var(--rt-line); border-radius: 9px; background: var(--rt-bg); }
+html .nvu-rota .nvu-arena-tiers li span { font: 600 12.5px/1.2 var(--rt-ui); color: var(--rt-muted); }
+html .nvu-rota .nvu-arena-tiers li b { font-family: var(--rt-saira); font-style: italic; font-weight: 800; font-stretch: 86%; font-size: 16px; }
+
+/* Arena NVU: abas como chips chanfrados (ativa sólida) e cada parte numa placa com o título de seção por cima. */
+html .nvu-rota .nvu-arena-sheet { --central-accent: var(--rt-acc); gap: 14px; }
+html .nvu-rota .nvu-arena-sheet > .nvu-arena-seg[role="tablist"] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 0; border-radius: 0; background: transparent; }
+html .nvu-rota .nvu-arena-sheet > .nvu-arena-seg[role="tablist"] button { min-height: 38px; padding: 0 4px; border: 1px solid var(--rt-line); border-radius: 8px; background: var(--rt-panel); color: var(--rt-muted); font: 600 14px/1 var(--rt-ui); white-space: nowrap; }
+html .nvu-rota .nvu-arena-sheet > .nvu-arena-seg[role="tablist"] button[data-on="1"] { border-color: transparent; background: var(--rt-solid); color: var(--rt-solid-t); font-family: var(--rt-saira); font-style: italic; font-weight: 800; font-stretch: 88%; font-size: 13.5px; letter-spacing: .05em; text-transform: uppercase; }
+html .nvu-rota .nvu-arena-sheet > section.nvu-senior-form { position: relative; isolation: isolate; gap: 12px; padding: 0 13px 14px; border: 0; border-radius: 0; background: transparent; }
+html .nvu-rota .nvu-arena-sheet > section.nvu-senior-form > h3 { height: 20px; margin: 2px -13px 0; font-size: 14.5px; }
+html .nvu-rota .nvu-arena-sheet > section.nvu-senior-form:has(> h3:first-child)::before { content: ""; position: absolute; z-index: -1; inset: 32px 0 0; border: 1px solid var(--rt-line); border-radius: 12px; background: var(--rt-panel); }
+html .nvu-rota .nvu-arena-sheet > section.nvu-senior-form > h3 + * { margin-top: 12px; }
+html .nvu-rota .nvu-arena-sheet > section.nvu-senior-form:not(:has(> h3:first-child)) { padding: 13px; border: 1px solid var(--rt-line); border-radius: 12px; background: var(--rt-panel); }
+html .nvu-rota .nvu-arena-sheet > section.nvu-senior-form :is(.nvu-senior-field input, .nvu-senior-field textarea, .nvu-senior-input) { background: var(--rt-bg); }
+html .nvu-rota .nvu-arena-sheet > section.nvu-senior-form .nvu-senior-guide { border-radius: 10px; background: var(--rt-bg); }
+html .nvu-rota .nvu-arena-sheet > section.nvu-senior-form .nvu-arena-seg button:not([data-on="1"]) { background: var(--rt-bg); }
+/* Resumo: valores em grade de 2 colunas, direto no fundo da folha (sem placa em volta). */
+html .nvu-rota .nvu-arena-sheet > section.nvu-senior-form:has(> .nvu-arena-vals) { padding: 0; }
+html .nvu-rota .nvu-arena-sheet > section.nvu-senior-form:has(> .nvu-arena-vals)::before { display: none; }
+html .nvu-rota .nvu-arena-sheet > section.nvu-senior-form:has(> .nvu-arena-vals) > h3 { margin-inline: 0; }
+html .nvu-rota .nvu-arena-sheet > section.nvu-senior-form:has(> .nvu-arena-vals) .nvu-arena-seg button:not([data-on="1"]) { background: var(--rt-panel); }
+.nvu-arena-vals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.nvu-arena-val { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 12px 12px 11px; border: 1px solid var(--central-line); border-radius: 12px; background: var(--central-card); }
+.nvu-arena-val b { font-size: 20px; line-height: 1; font-variant-numeric: tabular-nums; }
+.nvu-arena-val small { color: var(--central-muted); font-size: 12px; line-height: 1.25; }
+html .nvu-rota .nvu-arena-val { border-color: var(--rt-line); background: var(--rt-panel); }
+html .nvu-rota .nvu-arena-val b { font-family: var(--rt-saira); font-style: italic; font-weight: 800; font-stretch: 84%; font-size: 21px; }
+html .nvu-rota .nvu-arena-val small { font: 500 12px/1.25 var(--rt-ui); color: var(--rt-muted); }
+html .nvu-rota .nvu-arena-val[data-hl="1"] b { color: var(--rt-acc); }
+
+/* ── chanfros (navegadores com corner-shape; nos outros ficam os cantos arredondados acima) ────────────────────────────────── */
+@supports (corner-shape: bevel) {
+  html .nvu-rota :is(.nvu-senior-summary > button, .nvu-senior-registration-row, .nvu-senior-action, .nvu-senior-guide, .nvu-senior-job, .nvu-arena-val, .nvu-senior-finder,
+    .nvu-arena-sheet > section.nvu-senior-form:not(:has(> h3:first-child)), .nvu-senior-simulator-menu, .nvu-senior-empty) { border-radius: 12px 0 12px 0; corner-shape: bevel; }
+  html .nvu-rota .nvu-arena-sheet > section.nvu-senior-form:has(> h3:first-child)::before { border-radius: 12px 0 12px 0; corner-shape: bevel; }
+  html .nvu-rota .nvu-senior-company { border-radius: 14px 0 14px 0; corner-shape: bevel; }
+  html .nvu-senior-page.nvu-rota [data-slot="card"], html .nvu-rota .nvu-senior-review-card { border-radius: 14px 0 14px 0; corner-shape: bevel; }
+  html .nvu-rota :is(.nvu-senior-sq, .nvu-senior-search, .nvu-senior-simulator, .nvu-senior-company-logo, .nvu-central-dialog > header > button, .nvu-senior-review-footer button,
+    .nvu-senior-mini[data-tone="accent"], .nvu-arena-more, .nvu-senior-avatar, .nvu-senior-company-mark, .nvu-senior-error, .nvu-senior-check, .nvu-arena-check, .nvu-arena-sum,
+    .nvu-arena-thumb, .nvu-arena-poster, .nvu-senior-finder > label) { border-radius: 10px 0 10px 0; corner-shape: bevel; }
+  html .nvu-rota :is(.nvu-senior-field input, .nvu-senior-field textarea, .nvu-senior-input, .nvu-senior-summary-icon, .nvu-senior-action > svg, .nvu-senior-company-go,
+    .nvu-senior-company-del, .nvu-senior-company-chip, .nvu-arena-tiers li) { border-radius: 9px 0 9px 0; corner-shape: bevel; }
+  html .nvu-rota :is(.nvu-senior-mini:not([data-tone="accent"]), .nvu-arena-seg button, .nvu-senior-simulator-menu button, .nvu-senior-delete-registration) { border-radius: 8px 0 8px 0; corner-shape: bevel; }
+  html .nvu-rota .nvu-senior-action .nvu-op-sheet-arrow { border-radius: 7px 0 7px 0; corner-shape: bevel; }
+}
+
+@media (max-width: 350px) {
+  html .nvu-rota .nvu-senior-hero h1 { font-size: 33px; }
+  html .nvu-rota .nvu-senior-summary > button { padding: 12px 10px; gap: 8px; }
+  html .nvu-rota .nvu-senior-summary strong { font-size: 25px; }
+  html .nvu-rota .nvu-arena-sheet > .nvu-arena-seg[role="tablist"] button { font-size: 12.5px; }
+  html .nvu-rota .nvu-arena-sheet > .nvu-arena-seg[role="tablist"] button[data-on="1"] { font-size: 12px; }
+}
+@media (min-width: 640px) {
+  html .nvu-rota .nvu-senior-hero h1 { font-size: 44px; }
+  html .nvu-rota .nvu-senior-summary > button { padding: 16px 18px; gap: 14px; }
+}
+/* No Windows/desktop o Painel Sênior mantém o contorno fino das placas (o Rota depende dele para separar as placas do fundo). */
+@media (min-width: 768px) {
+  html .nvu-rota :is(.nvu-senior-summary > button, .nvu-senior-registration-row, .nvu-senior-company) { border-color: var(--rt-line); }
+}

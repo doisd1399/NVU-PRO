@@ -4,12 +4,14 @@ import { X } from "lucide-react";
 import { registerOptionModal } from "../../../lib/optionModalStack";
 
 /** Shares Android Back, scroll lock and focus ownership with the app's pickers. */
-export function ManagementDialog({ title, onClose, children, variant = "dialog", busy = false }: {
+export function ManagementDialog({ title, onClose, children, variant = "dialog", busy = false, skin }: {
   title: string; onClose: () => void; children: React.ReactNode;
   /** "sheet" anchors the panel to the bottom of the screen; "dialog" keeps it centered. */
   variant?: "dialog" | "sheet";
   /** While a write is running the overlay and Escape/Back keep the panel open. */
   busy?: boolean;
+  /** "rota": visual do Painel Sênior (grafite, títulos Saira, placas chanfradas — SeniorRota.css). */
+  skin?: "rota";
 }) {
   const id = useId();
   const ref = useRef<HTMLElement>(null);
@@ -50,7 +52,7 @@ export function ManagementDialog({ title, onClose, children, variant = "dialog",
     };
   }, []);
   return createPortal(
-    <div className={`nvu-central-palette nvu-central-overlay${variant === "sheet" ? " nvu-central-overlay-sheet" : ""}`} onClick={event => {
+    <div className={`nvu-central-palette nvu-central-overlay${variant === "sheet" ? " nvu-central-overlay-sheet" : ""}${skin === "rota" ? " nvu-rota" : ""}`} onClick={event => {
       if (event.target === event.currentTarget && !busy) onClose();
     }}>
       <section ref={ref} className={`nvu-central-dialog${variant === "sheet" ? " nvu-central-sheet" : ""}`} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}>

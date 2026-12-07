@@ -7,6 +7,7 @@ import { Card, CardContent } from "../../ui/Card";
 import { Button } from "../../ui/Button";
 import { registerOptionModal } from "../../../lib/optionModalStack";
 import { registrationSubmissionLabel } from "../../../lib/registrationSubmission";
+import "../SeniorRota.css";
 
 export function SeniorRegistrationReview({ registration: reg, onClose, onImage, onApprove, onReject, covered }: {
   registration: any; onClose: () => void; onImage: (url: string) => void;
@@ -32,15 +33,15 @@ export function SeniorRegistrationReview({ registration: reg, onClose, onImage, 
     document.addEventListener("keydown", handleKey);
     return () => { document.removeEventListener("keydown", handleKey); modal.dispose(); if (previous?.isConnected) previous.focus({ preventScroll: true }); };
   }, [onClose]);
-  return createPortal(<div ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="senior-review-title" className="nvu-senior-review">
+  return createPortal(<div ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="senior-review-title" className="nvu-senior-review nvu-rota">
     <header className="nvu-senior-review-header">
       <button type="button" onClick={onClose} aria-label="Voltar ao Painel Sênior"><ChevronLeft size={19} /> Voltar</button>
       <h2 id="senior-review-title">Análise de cadastro</h2>
-      <span className="nvu-senior-review-status">{reg.status === "pending" ? "Em análise" : reg.status === "approved" ? "Aprovada" : "Recusada"}</span>
+      <span className="nvu-senior-review-status">{reg.status === "pending" ? "Pendente" : reg.status === "approved" ? "Aprovada" : "Recusada"}</span>
     </header>
     <div className="nvu-senior-review-scroll"><div className="nvu-senior-review-content">
-      <div className="nvu-senior-review-intro"><h1>NVU</h1><p>Dados enviados para análise</p></div>
-                  <Card className="rounded-[16px] border border-slate-200 dark:border-nvu-line shadow-sm bg-white dark:bg-nvu-surface">
+      <div className="nvu-senior-review-intro"><h1>{reg.companyName || "Empresa sem nome"}</h1><p>Dados enviados para análise</p></div>
+                  <Card className="nvu-senior-review-card rounded-[16px] border border-slate-200 dark:border-nvu-line shadow-sm bg-white dark:bg-nvu-surface">
                     <CardContent className="p-4 sm:p-5 space-y-5">
                       
                       <div className="space-y-3">

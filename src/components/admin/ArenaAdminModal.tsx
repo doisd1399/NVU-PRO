@@ -11,6 +11,7 @@ import "./management/ManagementDashboard.css";
 import "./management/OperationInfoSheet.css";
 import "./management/SeniorSheets.css";
 import "./ArenaEventsManager.css";
+import "./SeniorRota.css";
 
 type Tab = "conferir" | "eventos" | "resumo" | "ajustes";
 const TABS: [Tab, string][] = [["conferir", "Conferir"], ["eventos", "Eventos"], ["resumo", "Resumo"], ["ajustes", "Ajustes"]];
@@ -40,7 +41,7 @@ export function ArenaAdminModal({ onClose }: { onClose: () => void }) {
   // Abre onde há trabalho; depois que o usuário escolhe uma aba, ela não muda sozinha.
   const current: Tab = tab ?? (loaded && waiting > 0 ? "conferir" : "eventos");
   const badge = (id: Tab) => id === "conferir" ? waiting : 0;
-  return <ManagementDialog title="Arena NVU" variant="sheet" busy={busy} onClose={onClose}>
+  return <ManagementDialog title="Arena NVU" variant="sheet" skin="rota" busy={busy} onClose={onClose}>
     <div className="nvu-senior-sheet nvu-arena-sheet" data-testid="senior-arena-sheet">
       <div className="nvu-arena-seg" role="tablist" aria-label="Arena NVU">{TABS.map(([id, label]) => <button type="button" role="tab" aria-selected={current === id} data-on={current === id ? "1" : "0"} key={id} onClick={() => setTab(id)}>{label}{badge(id) ? ` · ${badge(id)}` : ""}</button>)}</div>
       {failed ? <p className="nvu-senior-error" role="alert">Não foi possível carregar alguns dados agora.</p> : null}

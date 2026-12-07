@@ -6,6 +6,7 @@ type CardProps = React.ComponentProps<"div">;
 export function Card({ className, ...props }: CardProps) {
   return (
     <div
+      data-slot="card"
       className={cn(
         "bg-white dark:bg-nvu-surface rounded-[16px] shadow-[0_2px_12px_-4px_rgba(0,0,0,0.06)] border border-gray-100 dark:border-nvu-line overflow-hidden flex flex-col",
         className,
