@@ -5,6 +5,7 @@ import { GamerCrown, GamerRouteIcon, rankingMetal } from "./RankingGamerDecor";
 import { rankingCompanyDisplayName, rankingDisplayName } from "../lib/rankingDisplayName";
 import { ChevronRight, ChevronUp } from "lucide-react";
 import "./RankingGamer.css";
+import { Ordinal } from "./Ordinal";
 
 interface Props {
   items: any[];
@@ -85,7 +86,7 @@ export const RankingGamerLeaderboard = memo(function RankingGamerLeaderboard({
           aria-label={showAdditionalParticipants ? "Recolher participantes" : "Ver demais participantes"}
           onClick={onToggleAdditional}>
           <span>{showAdditionalParticipants ? "Recolher participantes" : "Ver demais participantes"}
-            <small>{showAdditionalParticipants ? "Somente o Top 3" : `${additionalCount} a partir do 4º lugar`}</small>
+            <small>{showAdditionalParticipants ? "Somente o Top 3" : <>{additionalCount} a partir do <Ordinal n={4} /> lugar</>}</small>
           </span>
           {showAdditionalParticipants ? <ChevronUp size={17} /> : <ChevronRight size={17} />}
         </button>

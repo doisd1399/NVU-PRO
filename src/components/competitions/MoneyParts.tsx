@@ -3,6 +3,7 @@ import { Ticket } from "lucide-react";
 import { PASS_TIERS, type PassTierId } from "../../lib/competitions";
 import { durationText, eventPot, eventTable, nextBracket, percentText, prizeTable, reais, tierPreview, type MoneyBracket, type MoneyInfo, type MoneyProjection, type MoneyTier } from "../../lib/competitionMoney";
 import "./PotForecast.css";
+import { Ordinal } from "../Ordinal";
 
 /**
  * Níveis do desafio com valor: o que cada lado coloca, quanto recebe se vencer, perde ou empata e o ponto de equilíbrio. Tudo calculado com as
@@ -61,7 +62,7 @@ export function PotForecast({ entryCents, feeBps, brackets, count }: { entryCent
     const pot = eventPot(entryCents, b.from, feeBps), prizes = prizeTable(pot.potCents, b.shares), now = count !== undefined && count >= b.from && count <= b.to;
     return <div key={b.from} data-now={now ? "1" : "0"} data-from={b.from}>
       <header><b>Com {b.from} inscritos</b><span>pote {reais(pot.potCents)}</span></header>
-      <p>{prizes.map((cents, index) => <span key={index}>{index + 1}º <b>{reais(cents)}</b></span>)}</p>
+      <p>{prizes.map((cents, index) => <span key={index}><Ordinal n={index + 1} /> <b>{reais(cents)}</b></span>)}</p>
     </div>;
   })}</div>;
 }

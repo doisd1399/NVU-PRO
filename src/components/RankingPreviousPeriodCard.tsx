@@ -2,6 +2,7 @@ import React, { memo } from "react";
 import { StableImage } from "./common/StableImage";
 import { rankingCompanyDisplayName, rankingDisplayName } from "../lib/rankingDisplayName";
 import type { RankingPodiumItem } from "./RankingPremiumPodium";
+import { Ordinal } from "./Ordinal";
 
 interface Props {
   leader: Pick<RankingPodiumItem, "id" | "name" | "logo" | "trips">;
@@ -34,7 +35,7 @@ export const RankingPreviousPeriodCard = memo(function RankingPreviousPeriodCard
         />
         <div className="nvu-gamer-previous-person">
           <strong title={fullName}>{name}</strong>
-          <small>1º · {earnings} · {Number(leader.trips || 0).toLocaleString("pt-BR")} viagens</small>
+          <small><Ordinal n={1} /> · {earnings} · {Number(leader.trips || 0).toLocaleString("pt-BR")} viagens</small>
         </div>
         <div className="nvu-gamer-previous-delta">
           <span>Atual × anterior</span>

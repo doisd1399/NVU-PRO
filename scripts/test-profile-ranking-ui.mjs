@@ -192,6 +192,18 @@ try {
     "Global real do motorista: posição, ganhos, diferença e proporção",
     async () => {
       await contains("4º de 7 motoristas");
+      // 1.0.677: na fonte do tema o "º" parecia "o"/"0" (2º lido como 20). Fica sobrescrito e sublinhado; o texto continua "4º".
+      const ordinal = await page.evaluate(() => {
+        const sup = document.querySelector("[data-nvu-ranking-position] .nvu-ord > sup");
+        if (!sup) return null;
+        const own = getComputedStyle(sup), base = getComputedStyle(sup.parentElement);
+        return { text: sup.textContent, underline: own.textDecorationLine, ratio: parseFloat(own.fontSize) / parseFloat(base.fontSize), whole: document.querySelector("[data-nvu-ranking-position]").textContent };
+      });
+      assert(ordinal, "ordinal legível ausente na posição");
+      assert.equal(ordinal.text, "º");
+      assert.match(ordinal.underline, /underline/);
+      assert(ordinal.ratio < 0.7, JSON.stringify(ordinal));
+      assert.equal(ordinal.whole, "4º de 7 motoristas");
       await contains("R$ 21.380,00");
       await contains("R$ 104.873,00");
       await absent("Subtotal em BRL");

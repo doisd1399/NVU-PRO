@@ -36,6 +36,7 @@ import { RANKING_TIME_ZONE } from "../lib/rankingPeriods";
 import { resolveSimulatorDisplayLabel } from "../lib/simulatorOptions";
 import type { NormalizedTrip } from "../lib/tripNormalizer";
 import type { RankingAggregatePeriodType } from "../lib/rankingAggregates";
+import { Ordinal, withOrdinals } from "./Ordinal";
 
 const currency = (entry?: { val: number; currency?: string; currencyBreakdown?: { currency: string; value: number }[] } | null) => {
   const groups = entry?.currencyBreakdown || [];
@@ -89,7 +90,7 @@ export function ProfileRankingOverview({
       ? "Sem classificação no período"
       : !summary.hasActivity
         ? "Sem viagens no período"
-        : `${summary.position}º de ${summary.total} ${participantLabel}`;
+        : <><Ordinal n={summary.position ?? 0} /> de {summary.total} {participantLabel}</>;
   const description = !ready
     ? status === "unavailable"
       ? "Não foi possível carregar o ranking agora."
@@ -186,7 +187,7 @@ export function ProfileRankingOverview({
           <div className="flex flex-wrap items-start justify-between gap-2 mt-2">
             <div className="min-w-0">
               <p className="font-semibold text-sm text-slate-900 dark:text-white">
-                {(summary.position || 1) - 1}º · {summary.next.name}
+                <Ordinal n={(summary.position || 1) - 1} /> · {summary.next.name}
               </p>
               {scope === "global" && summary.next.companyName && (
                 <p className="text-xs text-slate-500 dark:text-nvu-muted mt-1">
@@ -364,7 +365,7 @@ function RankingHistoryRow({
           {period.label}{period.current ? " · atual" : ""}
         </p>
         <p className="text-xs text-slate-500 dark:text-nvu-muted mt-1">
-          <span>{model.primary}</span>{model.secondary ? <> · <span data-history-note>{model.secondary}</span></> : null}
+          <span>{withOrdinals(model.primary)}</span>{model.secondary ? <> · <span data-history-note>{model.secondary}</span></> : null}
         </p>
       </div>
       <div className="text-right">

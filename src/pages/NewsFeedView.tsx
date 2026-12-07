@@ -22,6 +22,7 @@ import { StableImage } from "../components/common/StableImage";
 import { cn } from "../lib/utils";
 import { RANKING_TIME_ZONE } from "../lib/rankingPeriods";
 import { formatNewsMoney } from "../lib/newsMoney";
+import { Ordinal } from "../components/Ordinal";
 
 type SimulatorOption = { value: string; label: string };
 
@@ -263,7 +264,7 @@ function RankingRow({
       <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-2.5 dark:border-nvu-line dark:bg-nvu-surface">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 px-1 text-[10px] font-black text-slate-700 dark:border-nvu-line dark:bg-nvu-strip dark:text-nvu-text">
-            {position > 0 ? `${position}º` : "—"}
+            {position > 0 ? <Ordinal n={position} /> : "—"}
           </span>
           <StableImage
             src={photo}
@@ -302,7 +303,7 @@ function RankingRow({
   return (
     <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 dark:border-nvu-line dark:bg-nvu-surface">
       <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 px-1 text-[10px] font-black text-slate-700 dark:border-nvu-line dark:bg-nvu-strip dark:text-nvu-text">
-        {position > 0 ? `${position}º` : "—"}
+        {position > 0 ? <Ordinal n={position} /> : "—"}
       </span>
       <StableImage
         src={photo}

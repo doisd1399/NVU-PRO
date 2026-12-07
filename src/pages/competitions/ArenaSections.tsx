@@ -12,6 +12,7 @@ import { ArenaButton, CalendarItem, Cover, Empty, Note, Row, Rows, Section, Stat
 import { VehicleStrip } from "../../components/competitions/LiveRoom";
 import { FavoritesSheet } from "../../components/competitions/ProfileScreen";
 import { CompetitionPrizesSection } from "../../components/competitions/CompetitionPrizesSection";
+import { Ordinal } from "../../components/Ordinal";
 
 export type SectionView = "garagem" | "destaques" | "transporte" | "veiculo" | "passe" | "pagamento";
 export const SECTION_TITLE: Record<SectionView, { title: string; subtitle: string }> = {
@@ -87,7 +88,7 @@ export function DestaquesView({ events, now, onOpen }: { events: Competition[]; 
     {live.length ? <Section title="Em rota agora">{live.map(c => <div className="arena-sec" key={c.id}><Cover src={sceneFor(c)} ratio="16-10" tag={clockOf(c, now).text} title={c.title} sub={`${c.participantIds.length} participantes · ${label(c.terms.simulatorId) || "Simulador não informado"}`} onClick={() => onOpen(c)} /></div>)}</Section> : null}
     {next.length ? <Section title="Próximas saídas"><div className="arena-list">{next.map(c => <CalendarItem key={c.id} ms={c.terms.startsAtMs} src={sceneFor(c)} title={c.title} meta={`${hourText(c.terms.startsAtMs)} · ${c.participantIds.length}/${c.event?.capacity ?? c.participantIds.length} inscritos`} onOpen={() => onOpen(c)} />)}</div></Section> : null}
     {podiums.length ? <Section title="Pódios recentes">{podiums.map(c => <div className="arena-card" key={c.id} data-testid="podium"><b>{c.title}</b><small className="arena-note">{fmtDay(c.endedAtMs || c.terms.endsAtMs)}</small>
-      <ol className="arena-podium">{c.result!.standing.filter(entry => entry.position <= 3).slice(0, 3).map(entry => <li key={entry.id}><b>{entry.position}º</b><span>{entry.label}</span><em>{entry.valid} {entry.valid === 1 ? "viagem" : "viagens"}{entry.outcome === "win" ? ` · ${OUTCOME_LABEL.win}` : ""}</em></li>)}</ol>
+      <ol className="arena-podium">{c.result!.standing.filter(entry => entry.position <= 3).slice(0, 3).map(entry => <li key={entry.id}><b><Ordinal n={entry.position} /></b><span>{entry.label}</span><em>{entry.valid} {entry.valid === 1 ? "viagem" : "viagens"}{entry.outcome === "win" ? ` · ${OUTCOME_LABEL.win}` : ""}</em></li>)}</ol>
       <ArenaButton size="sm" variant="outline" icon="none" onClick={() => onOpen(c)}>Ver resultado</ArenaButton></div>)}</Section> : null}
   </>;
 }

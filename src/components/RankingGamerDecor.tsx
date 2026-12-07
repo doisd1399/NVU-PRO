@@ -1,4 +1,5 @@
 import React, { useId } from "react";
+import { Ordinal } from "./Ordinal";
 
 export function rankingMetal(rank: number) {
   return rank === 1 ? "gold" : rank === 2 ? "silver" : rank === 3 ? "bronze" : "neutral";
@@ -21,7 +22,7 @@ export function GamerRankBadge({ rank, row = false }: { rank: number; row?: bool
       </svg>
       <span className="nvu-gamer-rank-label">
         {rank === 1 && !row && <GamerCrown />}
-        {row ? String(rank).padStart(2, "0") : <span className="nvu-gamer-ordinal">{rank}<sup>º</sup></span>}
+        {row ? String(rank).padStart(2, "0") : <span className="nvu-gamer-ordinal"><Ordinal n={rank} /></span>}
       </span>
     </span>
   );

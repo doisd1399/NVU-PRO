@@ -22,6 +22,7 @@ import { invalidateRankingPremiumCache, makeRankingPremiumCacheKey, readRankingP
 import { registerOptionModal } from "../lib/optionModalStack";
 import { GamerCrown, GamerRouteIcon, rankingMetal } from "./RankingGamerDecor";
 import "./RankingParticipantPremiumModal.css";
+import { Ordinal, withOrdinals } from "./Ordinal";
 
 type RankingItem = {
   id: string; name: string; logo?: string; val?: number; trips?: number; currency?: string;
@@ -70,7 +71,7 @@ function HistoryRow({ query, period, viewerId, participantId, scope, companyId, 
   useEffect(() => { report(rowKey, !model.visible ? "hidden" : model.kind === "loading" ? "loading" : "shown"); }, [model, report, rowKey]);
   if (!model.visible) return null;
   return <div className="nvu-profile-history-row" data-history-kind={model.kind}>
-    <div><p className="nvu-profile-history-period">{period.label}{period.current ? " · atual" : ""}</p><p className="nvu-profile-history-status"><span>{model.primary}</span>{model.secondary ? <> · <span data-history-note>{model.secondary}</span></> : null}</p></div>
+    <div><p className="nvu-profile-history-period">{period.label}{period.current ? " · atual" : ""}</p><p className="nvu-profile-history-status"><span>{withOrdinals(model.primary)}</span>{model.secondary ? <> · <span data-history-note>{model.secondary}</span></> : null}</p></div>
     <div className="nvu-profile-history-result"><MoneyLines value={summary?.current ? rankingMoney(summary.current) : "—"} />{summary?.current && <p className="nvu-profile-history-status">{summary.current.trips} viagens</p>}</div>
   </div>;
 }
@@ -241,7 +242,7 @@ export default function RankingParticipantPremiumModal({ item, rank, rankingScop
               <h3 title={participantName}>{rankingDisplayName(participantName)}</h3>
               <div className="nvu-profile-ranking-line">
                 <span className={`nvu-profile-position nvu-metal-${rankingMetal(rank)}`} aria-label={`${rank}º lugar`}>
-                  {rank === 1 && <GamerCrown />}<span>{rank}º</span>
+                  {rank === 1 && <GamerCrown />}<span><Ordinal n={rank} /></span>
                 </span>
                 <span className="nvu-profile-scope">{scopeLabel}</span>
               </div>

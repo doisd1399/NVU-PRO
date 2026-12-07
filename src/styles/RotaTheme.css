@@ -56,3 +56,12 @@ html .nvu-central-overlay:not(.nvu-rota) .nvu-central-dialog > header h2 { font-
 html .nvu-central-overlay:not(.nvu-rota) .nvu-central-dialog.nvu-central-sheet > header h2 { font-size: 17px; }
 html :is(.nvu-options-header h2, .nvu-period-header h2, .nvu-voice-sheet-head h2) { font-size: 18px; line-height: 1.1; }
 html .nvu-central-overlay:not(.nvu-rota) .nvu-central-dialog > header > button { border: 1px solid var(--rh-line2); border-radius: 10px; background: var(--rh-panel); color: var(--rh-text); }
+
+/* Ordinal legível (1.0.677): na Urbanist o "º" é só um círculo pequeno e "2º" parecia "20". O componente Ordinal põe o "º" em
+   sobrescrito sublinhado, o que o separa do número em qualquer tamanho; o texto (copiar, leitor de tela, testes) continua "2º". */
+.nvu-ord { white-space: nowrap; }
+.nvu-ord > sup,
+.nvu-podium-place sup {
+  position: static; vertical-align: .72em; font-size: .52em; line-height: 0; margin-left: .1em; font-weight: 700; letter-spacing: 0;
+  text-decoration: underline; text-decoration-thickness: .09em; text-underline-offset: .16em; text-decoration-skip-ink: none;
+}

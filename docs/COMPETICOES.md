@@ -1,4 +1,10 @@
-# Arena NVU — competições (Android 1.0.676 · Web 2.3.327 · Windows 0.2.38)
+# Arena NVU — competições (Android 1.0.677 · Web 2.3.328 · Windows 0.2.38)
+
+## Ordinal legível e conferência das classificações (1.0.677)
+Só o app mudou: **nenhuma função, regra ou índice a publicar**.
+- **Ordinal**: na Urbanist o "º" é só um círculo pequeno e "2º" parecia "20" (e "1º", "1o"). O novo `src/components/Ordinal.tsx` (`Ordinal` e `withOrdinals`) escreve o "º" como **sobrescrito sublinhado** (regra `.nvu-ord` em `RotaTheme.css`); o texto continua "2º" para cópia, leitor de tela e testes. Vale na posição do perfil (Estatísticas: "2º de 3 motoristas" e "Logo acima de você"), no histórico por período, no modal do participante, no Início de notícias, na linha do líder do período anterior, em "a partir do 4º lugar", nas colocações do ranking e das salas da Arena, e nas divisões de prêmio. O pódio ganhou o mesmo sublinhado no sobrescrito que já tinha.
+- **Classificações do perfil (interno e global)**: conferidas contra a página Ranking. O perfil usa o mesmo motor e a mesma ordem (`useProfileRanking` → `buildInternalDriverRankingPageData` / `buildDriverRankingFromAggregate`) e nunca cria pontuação própria: a posição é o índice na lista oficial, "logo acima" é o item anterior e a diferença é `ganhos do de cima − seus ganhos` (no print: R$ 228.827,00 − R$ 53.297,00 = R$ 175.530,00). `test:profile-ranking` (19 cenários, incluindo "Interno tem a mesma população para perfil e página"), `test-ranking-participant-equivalence` (35.954 comparações), `test-ranking-internal-aggregate`, `test-ranking-history-confirmed`, `test-ranking-currency-rebuild` e `test-ranking-companies-settlement` passam.
+- **Testes**: `test-profile-ranking-ui.mjs` confere que o "º" da posição é sobrescrito, sublinhado e que o texto inteiro segue "4º de 7 motoristas".
 
 ## Barra de navegação no tema "Rota" (claro e escuro, 1.0.676)
 Só o app mudou: **nenhuma função, regra ou índice a publicar**.

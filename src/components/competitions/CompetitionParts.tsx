@@ -13,6 +13,7 @@ import {
 } from "../../lib/competitions";
 import { formatGameCents, gameCurrencyOf } from "../../lib/gameCurrency";
 import "./Competitions.css";
+import { Ordinal } from "../Ordinal";
 
 /** Nome do simulador pelo catálogo (o mesmo rótulo do resto do app). */
 export function useSimulatorLabel(): (simulatorId: string) => string {
@@ -106,7 +107,7 @@ export function ProgressList({ c, progress }: { c: Competition; progress: Progre
 
 export function StandingList({ standing, goal, provisional }: { standing: StandingEntry[]; goal: number; provisional?: boolean }) {
   return <div>{standing.map(entry => <div className="cmp-rank" key={entry.id} data-win={entry.outcome === "win" ? "1" : "0"}>
-    <span className="cmp-rank-pos">{entry.position}º</span>
+    <span className="cmp-rank-pos"><Ordinal n={entry.position} /></span>
     <span className="cmp-rank-name"><strong>{entry.label}</strong>
       <small>{provisional ? "Classificação provisória" : OUTCOME_LABEL[entry.outcome]}{entry.contributions && entry.kind === "team" ? ` · ${entry.contributions.map(x => `${x.name.split(" ")[0]} ${x.valid}`).join(" + ")}` : ""}{goal ? ` · meta ${goal}` : ""}</small></span>
     <span className="cmp-rank-val" aria-label={`${entry.valid} viagens válidas`}>{entry.valid}</span>
