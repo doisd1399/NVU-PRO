@@ -7,6 +7,9 @@
 /* Page width, cover and dock are NOT overridden here: the cover (size, crop, container) is the one of the
    Perfil > Resumo page and the dock is the single shared dock (see WorkspaceDock.css). */
 
+/* 1.0.681: estas regras de densidade horizontal valem para janelas e tablets deitados. No celular deitado (tela baixa com toque)
+   a capa fica numa coluna à esquerda e o conteúdo usa a coluna da direita com a densidade do retrato (HomeRota.css). */
+@media not all and (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) {
 /* Cards share the cover's width and sit right under the heading (no extra stack gap). */
 body .nvu-landscape-dashboard .nvu-profile-cover-stack > .nvu-driver-surface { padding-inline: 0; padding-top: 4px; min-height: 0; }
 .nvu-landscape-dashboard .nvu-profile-cover-stack > .nvu-cover-hero { margin-bottom: 0; }
@@ -59,6 +62,7 @@ body .nvu-landscape-dashboard .nvu-profile-cover-stack > .nvu-driver-surface { p
 .nvu-landscape-profile .nvu-driver-op-card > .nvu-driver-status-row { min-height: 36px; padding-top: 8px; }
 .nvu-landscape-profile .nvu-driver-op-card .nvu-driver-status-label { font-size: 13px; }
 .nvu-landscape-profile .nvu-driver-op-card .nvu-driver-status-value { font-size: 12.5px; }
+}
 
 /* ---- Right card: one fixed card with tabs, never collapsible ---- */
 .nvu-landscape-dashboard .nvu-landscape-panel { position: relative; min-width: 0; min-height: 0; }
@@ -152,4 +156,69 @@ body .nvu-landscape-dashboard .nvu-profile-cover-stack > .nvu-driver-surface { p
 /* Desktop and tablet windows (not phones turned sideways): more air between the page description and the cards below. */
 @media (min-width: 768px) and (min-height: 521px) {
   .nvu-landscape-dashboard .nvu-driver-page-heading[data-page="dashboard"] { margin-bottom: 28px; }
+}
+
+/* ════ Celular ou tablet baixo deitado (1.0.681): Painel do motorista com a composição do Windows ════
+   linha 1   esquerda: título e descrição            |  direita: card de Status (na mesma altura do título)
+   linha 2   esquerda: capa, foto, nome e simulador  |  direita: Painel operacional (lista com rolagem interna e barra visível)
+   Vale só para o menu do painel (as telas internas e o Trabalho atual seguem o fluxo normal). Os invólucros entre a página e
+   os blocos viram display: contents, sem mudar a marcação. O trilho lateral e a folga das páginas estão em WorkspaceDock.css. */
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) {
+  :root {
+    --lsx-head: calc(44px + env(safe-area-inset-top, 0px));
+    --lsx-h: calc(100dvh - var(--lsx-head));
+    --lsx-gap: clamp(16px, 3.2vw, 40px);
+    --lsx-top: clamp(20px, 6vh, 40px);
+    --lsx-row-gap: clamp(18px, 5.2vh, 34px);
+  }
+  html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-idle-menu) {
+    display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; grid-template-rows: auto minmax(0, 1fr);
+    row-gap: var(--lsx-row-gap) !important; column-gap: var(--lsx-gap) !important; align-items: start;
+    width: 100%; max-width: 1180px; height: var(--lsx-h); min-height: 0; margin: 0 auto !important;
+    padding: var(--lsx-top) clamp(10px, 1.6vw, 20px) clamp(10px, 3vh, 22px) !important; overflow: hidden;
+  }
+  /* space-y-* do Tailwind põe margem entre os filhos; na grade quem separa é o gap. */
+  html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-idle-menu) > * { margin: 0 !important; }
+  html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-idle-menu) > .nvu-driver-surface,
+  html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-idle-menu) .nvu-ops-card-panel[data-nvu-panel-active="true"],
+  html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-idle-menu) .nvu-driver-idle-workspace { display: contents !important; }
+  html:root body .nvu-landscape-dashboard .nvu-driver-idle-workspace:has(.nvu-idle-menu) > * { grid-column: 2; min-width: 0; }
+
+  html:root body .nvu-landscape-dashboard .nvu-driver-idle-workspace:has(.nvu-idle-menu) > .nvu-idle-heading { grid-column: 1; grid-row: 1; align-self: center; margin: 0 !important; padding: 0 !important; text-align: left !important; }
+  html:root body .nvu-landscape-dashboard .nvu-driver-idle-workspace:has(.nvu-idle-menu) > .nvu-idle-heading h1 { margin: 0 !important; font-size: clamp(17px, 2.2vw, 22px); }
+  html:root body .nvu-landscape-dashboard .nvu-driver-idle-workspace:has(.nvu-idle-menu) > .nvu-idle-heading p { margin: 4px 0 0 !important; text-align: left !important; font-size: clamp(10.5px, 1.2vw, 12px); }
+  html:root body .nvu-landscape-dashboard .nvu-driver-idle-workspace:has(.nvu-idle-menu) > .nvu-driver-status-row {
+    grid-row: 1; align-self: center; margin: 0 !important; min-height: 0 !important; padding: 5px 10px 5px 12px !important; border-radius: 10px;
+  }
+  html:root body .nvu-landscape-dashboard .nvu-driver-idle-workspace:has(.nvu-idle-menu) .nvu-driver-status-label,
+  html:root body .nvu-landscape-dashboard .nvu-driver-idle-workspace:has(.nvu-idle-menu) .nvu-driver-status-value { font-size: 12px !important; }
+  html:root body .nvu-landscape-dashboard .nvu-driver-idle-workspace:has(.nvu-idle-menu) .nvu-driver-status-switch { transform: scale(.84); transform-origin: right center; }
+
+  html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-idle-menu) > .nvu-cover-hero { grid-column: 1; grid-row: 2; align-self: start; min-width: 0; }
+  html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-idle-menu) .nvu-cover-image { max-height: calc(var(--lsx-h) - var(--lsx-top) - var(--lsx-row-gap) - 150px); }
+  html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-idle-menu) .nvu-cover-identity { grid-template-columns: clamp(46px, 7vw, 78px) minmax(0, 1fr) auto; column-gap: 12px; min-height: 48px; padding: 4px 6px 0; }
+  html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-idle-menu) .nvu-cover-avatar { width: clamp(46px, 7vw, 78px); height: clamp(46px, 7vw, 78px); margin-top: calc(clamp(46px, 7vw, 78px) * -0.44); }
+  html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-idle-menu) .nvu-cover-copy h2 { font-size: clamp(15px, 2.1vw, 22px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-idle-menu) .nvu-cover-copy p { font-size: clamp(11px, 1.3vw, 13px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-idle-menu) .nvu-cover-simulator { margin-top: 8px; }
+
+  /* Painel operacional: ocupa a altura que sobra; a lista rola por dentro (useVisibleListFit liga data-fit, a barra visível e o degradê). */
+  html:root body .nvu-landscape-dashboard .nvu-idle-menu { grid-row: 2; align-self: stretch; min-height: 0; display: flex; flex-direction: column; }
+  html:root body .nvu-landscape-dashboard .nvu-idle-menu-heading { flex: none; padding-bottom: 6px !important; font-size: clamp(12px, 1.5vw, 14px) !important; }
+  html:root body .nvu-landscape-dashboard .nvu-idle-menu-list { flex: 1 1 0; min-height: 0; gap: 5px !important; }
+  html:root body .nvu-landscape-dashboard .nvu-idle-menu-item { min-height: clamp(38px, 8.4vh, 46px) !important; padding-block: 3px !important; gap: 10px !important; }
+  html:root body .nvu-landscape-dashboard .nvu-idle-menu-icon { width: 17px !important; height: 17px !important; padding: 6px !important; border-radius: 8px !important; }
+  html:root body .nvu-landscape-dashboard .nvu-idle-menu-label { font-size: clamp(12.5px, 1.45vw, 14px) !important; }
+  html:root body .nvu-landscape-dashboard .nvu-idle-menu-label small { font-size: clamp(10.5px, 1.2vw, 12px) !important; }
+  html:root body .nvu-landscape-dashboard .nvu-idle-menu-arrow { width: 26px !important; height: 26px !important; border-radius: 8px !important; }
+  html:root body .nvu-landscape-dashboard .nvu-idle-menu-arrow svg { width: 15px !important; height: 15px !important; }
+
+  /* Trabalho atual: na coluna da direita o cartão da operação e o painel ficam um embaixo do outro. */
+  html:root body .nvu-landscape-dashboard .nvu-landscape-operation-grid { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  html:root body .nvu-landscape-dashboard .nvu-landscape-panel-card { position: static; min-height: 280px; }
+}
+/* Celulares mais estreitos: menos espaço entre a foto e o nome. */
+@media (orientation: landscape) and (min-width: 640px) and (max-width: 859px) and (max-height: 700px) and (pointer: coarse) {
+  html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-idle-menu) .nvu-cover-identity { column-gap: 10px; }
+  html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-idle-menu) .nvu-cover-simulator { padding-inline: 8px; }
 }

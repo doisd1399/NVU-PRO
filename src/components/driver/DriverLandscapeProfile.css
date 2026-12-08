@@ -5,6 +5,9 @@
    The company profile (AdminLayout adds .nvu-landscape-company on its cover pages under the same condition)
    shares the toolbar, the summary and the identity row with the driver's, so these rules apply to both. */
 
+/* 1.0.681: estas regras de densidade horizontal valem para janelas e tablets deitados. No celular deitado (tela baixa com toque)
+   a capa fica numa coluna à esquerda e o conteúdo usa a coluna da direita com a densidade do retrato (HomeRota.css). */
+@media not all and (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) {
 /* ---- Space under the identity row (photo and name stay exactly where they are) ---- */
 :is(.nvu-landscape-profile, .nvu-landscape-company):not(.nvu-landscape-dashboard) .nvu-cover-identity { min-height: 72px; }
 body :is(.nvu-landscape-profile, .nvu-landscape-company):not(.nvu-landscape-dashboard) .nvu-profile-cover-stack > .nvu-driver-surface { padding-top: 4px; padding-bottom: 4px; min-height: 0; }
@@ -128,4 +131,5 @@ body :is(.nvu-landscape-profile, .nvu-landscape-company):not(.nvu-landscape-dash
 @media (max-width: 899px) {
   :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-surface:is([data-page="activity"], [data-page="operations"]) { grid-template-columns: clamp(280px, 40%, 340px) minmax(0, 1fr); }
   :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-profile-summary-card { column-gap: 14px; padding-inline: 12px; }
+}
 }

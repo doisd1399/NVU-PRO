@@ -123,6 +123,19 @@ html:root .nvu-central-summary::before {
     linear-gradient(135deg, transparent calc(var(--c) * .7071 - .75px), var(--rh-line) calc(var(--c) * .7071 - .75px), var(--rh-line) calc(var(--c) * .7071 + .75px), transparent calc(var(--c) * .7071 + .75px)) top left / calc(var(--c) * 2) calc(var(--c) * 2) no-repeat,
     linear-gradient(-45deg, transparent calc(var(--c) * .7071 - .75px), var(--rh-line) calc(var(--c) * .7071 - .75px), var(--rh-line) calc(var(--c) * .7071 + .75px), transparent calc(var(--c) * .7071 + .75px)) bottom right / calc(var(--c) * 2) calc(var(--c) * 2) no-repeat;
 }
+/* Capa do perfil (motorista e empresa, em todas as páginas e telas) no mesmo formato do Resumo operacional (1.0.681): placa
+   chanfrada, canto alto à esquerda e baixo à direita, com a borda fina também nos cantos cortados. A foto, o enquadramento
+   salvo, a proporção 8:3 e os botões sobre a capa não mudam; só o contorno. */
+html:root .nvu-cover-image {
+  --c: clamp(14px, 2vw, 22px); border: 0; border-radius: 0;
+  clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+}
+html:root .nvu-cover-image::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; box-shadow: inset 0 0 0 1px var(--rh-line);
+  background:
+    linear-gradient(135deg, transparent calc(var(--c) * .7071 - .75px), var(--rh-line) calc(var(--c) * .7071 - .75px), var(--rh-line) calc(var(--c) * .7071 + .75px), transparent calc(var(--c) * .7071 + .75px)) top left / calc(var(--c) * 2) calc(var(--c) * 2) no-repeat,
+    linear-gradient(-45deg, transparent calc(var(--c) * .7071 - .75px), var(--rh-line) calc(var(--c) * .7071 - .75px), var(--rh-line) calc(var(--c) * .7071 + .75px), transparent calc(var(--c) * .7071 + .75px)) bottom right / calc(var(--c) * 2) calc(var(--c) * 2) no-repeat;
+}
 html:root .nvu-central-period { border-radius: 10px; background: var(--rh-soft); color: var(--rh-text); font: 700 12px/1.2 var(--rh-ui); }
 html:root .nvu-central-period svg { color: var(--rh-muted); }
 html:root :is(.nvu-central-financial-metrics > div > span, .nvu-central-goal-top > span) {
@@ -180,7 +193,7 @@ html:root body .nvu-driver-dock.nvu-workspace-theme .nvu-driver-dock-item[aria-c
   clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
   background: linear-gradient(var(--rh-acc), var(--rh-acc)) 50% calc(100% - 4px) / 16px 2px no-repeat, var(--rh-soft);
 }
-@media (orientation: landscape) and (min-width: 1100px), (orientation: landscape) and (min-width: 720px) and (max-height: 520px) and (pointer: coarse) {
+@media (orientation: landscape) and (min-width: 1100px), (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) {
   html:root body .nvu-workspace-dock-region > .nvu-driver-dock.nvu-workspace-theme { --c: 10px; }
   html:root body .nvu-workspace-dock-region .nvu-driver-dock-item[aria-current="page"]::before { inset: 1px; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); background-position: 50% calc(100% - 3px), 0 0; }
 }
@@ -203,4 +216,35 @@ html:root .nvu-list-scrollbar-thumb { width: 100%; border-radius: inherit; backg
 :is(.nvu-idle-menu-list, .nvu-central-action-list)[data-fit="true"] > * { flex-shrink: 0; }
 :is(.nvu-idle-menu-list, .nvu-central-action-list)[data-fit="true"][data-more="true"] {
   -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent);
+}
+
+/* ════ Celular ou tablet baixo deitado (1.0.681): páginas com capa na composição do Painel do motorista ════
+   A capa (foto, nome e simulador) fica na coluna da esquerda e acompanha a rolagem; o conteúdo da página ocupa a coluna da direita,
+   com a densidade do retrato (as regras horizontais de DriverLandscapeProfile.css e CompanyLandscape.css ficam para janelas e tablets).
+   Vale para as abas do perfil, as telas internas do Painel, o Trabalho atual, o perfil da empresa e os perfis de outras pessoas.
+   O menu do Painel do motorista tem a própria grade (DriverLandscape.css). */
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) {
+  :root { --lsx-head: calc(44px + env(safe-area-inset-top, 0px)); --lsx-gap: clamp(16px, 3.2vw, 40px); --lsx-cover-top: clamp(12px, 3.6vh, 24px); }
+  /* O recorte do conteúdo vira "clip": continua cortando o que vaza, mas não cria uma caixa de rolagem, então a capa pode acompanhar a página. */
+  html:root body .nvu-native-content { overflow: clip !important; }
+  html:root body .nvu-profile-cover-stack:not(:has(.nvu-idle-menu)),
+  html:root body :has(> .nvu-workspace-cover ~ [data-nvu-retained-route]) {
+    display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; grid-auto-rows: auto; row-gap: 0 !important; column-gap: var(--lsx-gap) !important;
+    align-items: start; width: 100%; max-width: 1180px; margin-inline: auto !important; padding-top: var(--lsx-cover-top) !important; padding-inline: clamp(10px, 1.6vw, 20px) !important;
+  }
+  html:root body .nvu-profile-cover-stack:not(:has(.nvu-idle-menu)) > *,
+  html:root body :has(> .nvu-workspace-cover ~ [data-nvu-retained-route]) > * { grid-column: 2; min-width: 0; margin: 0 !important; }
+  html:root body .nvu-profile-cover-stack:not(:has(.nvu-idle-menu)) > .nvu-driver-surface { padding-inline: 0 !important; padding-top: 0 !important; }
+  html:root body .nvu-profile-cover-stack:not(:has(.nvu-idle-menu)) > :is(.nvu-cover-hero, .nvu-workspace-cover, .nvu-driver-reference-hero),
+  html:root body :has(> .nvu-workspace-cover ~ [data-nvu-retained-route]) > .nvu-workspace-cover {
+    grid-column: 1; grid-row: 1 / span 12; position: sticky; top: calc(var(--lsx-head) + var(--lsx-cover-top)); z-index: 1;
+    align-self: start; width: auto; max-width: none; padding: 0 !important;
+  }
+  html:root body :has(> .nvu-workspace-cover ~ [data-nvu-retained-route]) > [data-nvu-retained-route] { padding-inline: 0 !important; }
+  /* Foto, nome e simulador com as medidas do Painel. */
+  html:root body :is(.nvu-profile-cover-stack, .nvu-workspace-cover) .nvu-cover-identity { grid-template-columns: clamp(46px, 7vw, 78px) minmax(0, 1fr) auto; column-gap: 12px; min-height: 48px; padding: 4px 6px 0; }
+  html:root body :is(.nvu-profile-cover-stack, .nvu-workspace-cover) .nvu-cover-avatar { width: clamp(46px, 7vw, 78px); height: clamp(46px, 7vw, 78px); margin-top: calc(clamp(46px, 7vw, 78px) * -0.44); }
+  html:root body :is(.nvu-profile-cover-stack, .nvu-workspace-cover) .nvu-cover-copy h2 { font-size: clamp(15px, 2.1vw, 22px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root body :is(.nvu-profile-cover-stack, .nvu-workspace-cover) .nvu-cover-copy p { font-size: clamp(11px, 1.3vw, 13px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root body :is(.nvu-profile-cover-stack, .nvu-workspace-cover) .nvu-cover-simulator { min-width: 0; padding-inline: clamp(8px, 1.1vw, 10px); }
 }

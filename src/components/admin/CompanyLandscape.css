@@ -5,6 +5,9 @@
    inside their own card (useLandscapeFillHeight sets --nvu-fill-h on the shell for the list marked .nvu-company-fill).
    The toolbar, the summary and the identity row come from DriverLandscapeProfile.css, which this class shares. */
 
+/* 1.0.681: estas regras de densidade horizontal valem para janelas e tablets deitados. No celular deitado (tela baixa com toque)
+   a capa fica numa coluna à esquerda e o conteúdo usa a coluna da direita com a densidade do retrato (HomeRota.css). */
+@media not all and (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) {
 /* ---- Cover box ---------------------------------------------------------------------------------------------- */
 body .nvu-admin-shell.nvu-landscape-company .nvu-admin-shell-content { padding-top: 48px !important; }
 body .nvu-admin-shell.nvu-landscape-company:is(.nvu-desktop-shell, .nvu-native-android) .nvu-admin-shell-content > main > div:first-child { padding: 0 16px 0 !important; }
@@ -157,3 +160,4 @@ body .nvu-admin-shell.nvu-landscape-company .nvu-profile-cover-stack { margin-to
 .nvu-landscape-company .nvu-stats-calendar-grid { gap: 4px 4px; max-width: 360px; }
 .nvu-landscape-company .nvu-stats-day { width: 30px; height: 30px; font-size: 11px; }
 .nvu-landscape-company .nvu-stats-calendar > p:last-child { margin-top: 8px; }
+}

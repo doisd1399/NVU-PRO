@@ -1,5 +1,6 @@
 import { useLayoutEffect } from "react";
 import type { RefObject } from "react";
+import { COMPACT_LANDSCAPE_QUERY } from "./useLandscapeWorkspace";
 
 /** Espaço livre entre o fim da lista e a barra de navegação (px). */
 const DOCK_AIR = 12;
@@ -21,7 +22,8 @@ function scrollerOf(node: HTMLElement): { top: number; bottom: number; offset: n
 
 /**
  * Lista de botões que cabe na área visível: com a página no topo, a lista vai até logo acima da barra de navegação
- * e rola por dentro para mostrar as demais opções. Só em retrato; o modo paisagem da Central tem a própria grade.
+ * e rola por dentro para mostrar as demais opções. Em retrato; no celular deitado (COMPACT_LANDSCAPE_QUERY) a altura vem do CSS e aqui só entram a barra e o degradê;
+ * nas janelas largas a Central tem a própria grade.
  * Telas baixas demais para três botões voltam a rolar a página, com a lista inteira.
  */
 export function useVisibleListFit(ref: RefObject<HTMLElement | null>, enabled: boolean) {
@@ -69,6 +71,15 @@ export function useVisibleListFit(ref: RefObject<HTMLElement | null>, enabled: b
     const fit = () => {
       frame = 0;
       if (!list.getClientRects().length) return;
+      // Celular ou tablet pequeno deitado (1.0.681): a altura da lista vem do CSS (ela ocupa o resto da coluna e rola por
+      // dentro); aqui só se liga a barra de rolagem visível e o degradê de "há mais opções" quando a lista não cabe.
+      if (window.matchMedia?.(COMPACT_LANDSCAPE_QUERY).matches) {
+        list.style.maxHeight = "";
+        if (list.scrollHeight > list.clientHeight + 1) list.setAttribute("data-fit", "true");
+        else { list.removeAttribute("data-fit"); list.removeAttribute("data-more"); }
+        mark();
+        return;
+      }
       const portrait = window.matchMedia?.("(orientation: portrait)").matches ?? window.innerHeight >= window.innerWidth;
       if (!portrait || list.closest(".nvu-landscape-central")) { release(); return; }
       const style = getComputedStyle(list);
@@ -102,6 +113,8 @@ export function useVisibleListFit(ref: RefObject<HTMLElement | null>, enabled: b
     const root = list.closest("[data-testid='driver-idle-panel'], [data-testid='management-dashboard']") || list.parentElement;
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
     if (root) observer?.observe(root);
+    // Deitado, o painel pode virar display: contents (sem caixa própria); a lista é observada direto.
+    observer?.observe(list);
     // Avisos que aparecem acima do painel (fora dele) mudam a altura do documento e a posição da lista.
     observer?.observe(document.body);
     window.addEventListener("resize", schedule);

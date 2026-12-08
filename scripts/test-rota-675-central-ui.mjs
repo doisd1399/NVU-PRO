@@ -200,12 +200,14 @@ try {
     await page.screenshot({ path: path.join(output, "central-claro-fim-da-lista.png") });
     await page.locator(".nvu-central-action-list").evaluate(n => n.scrollTo({ top: 0 }));
   });
-  await check("Telas baixas e paisagem: a página volta a rolar com a lista inteira", async () => {
+  await check("Telas baixas: a página volta a rolar; celular deitado (1.0.681): lista com rolagem interna e barra visível, página sem rolar", async () => {
     await setTheme("dark");
     await page.setViewportSize({ width: 360, height: 560 }); await page.waitForTimeout(150);
     let l = await listState(); assert.equal(l.fit, "", JSON.stringify(l)); assert.equal(l.max, "");
-    await page.setViewportSize({ width: 915, height: 412 }); await page.waitForTimeout(150);
-    l = await listState(); assert.equal(l.fit, "", JSON.stringify(l));
+    await page.setViewportSize({ width: 915, height: 412 }); await page.waitForTimeout(200);
+    l = await listState(); assert.equal(l.fit, "true", JSON.stringify(l)); assert.equal(l.max, "", JSON.stringify(l)); assert(l.tr, "barra de rolagem visível: " + JSON.stringify(l));
+    assert(l.bottom <= 412, JSON.stringify(l)); assert(l.page <= 2, JSON.stringify(l));
+    await page.screenshot({ path: path.join(output, "central-escuro-915x412.png") });
     await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(150);
     l = await listState(); assert.equal(l.fit, "true", JSON.stringify(l)); assert(l.bottom <= l.dockTop - 8, JSON.stringify(l)); assert(l.page <= 2, JSON.stringify(l));
     await page.screenshot({ path: path.join(output, "central-escuro-360.png") });
