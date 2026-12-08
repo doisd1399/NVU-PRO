@@ -21,6 +21,13 @@ public final class NativeMenuRuntimeTest {
     static TextView text(View v,String value) {
         return texts(v).stream().filter(t->t.text.equals(value)).findFirst().orElseThrow();
     }
+    static ViewGroup parentOf(View root,View child) {
+        if(root instanceof ViewGroup)for(View c:((ViewGroup)root).children){
+            if(c==child)return (ViewGroup)root;
+            ViewGroup found=parentOf(c,child);if(found!=null)return found;
+        }
+        return null;
+    }
     static View described(View v,String value) {
         if(v!=null&&value.contentEquals(v.description==null?"":v.description))return v;
         if(v instanceof ViewGroup)for(View child:((ViewGroup)v).children){View found=described(child,value);if(found!=null)return found;}
@@ -47,6 +54,21 @@ public final class NativeMenuRuntimeTest {
             &&h.menuView.background instanceof RotaOverlayStyle.ChamferDrawable);
         ck("Idle controls preserved",text(h.menuView,"Iniciar viagem")!=null&&text(h.menuView,"Operação atual")!=null
             &&text(h.menuView,"Histórico da operação")!=null);
+        TextView company=text(h.menuView,"DC Transportes");
+        ViewGroup titleRow=parentOf(h.menuView,company);
+        View headerMarker=titleRow.children.get(0);
+        int wide=View.MeasureSpec.makeMeasureSpec(h.dp(236),View.MeasureSpec.AT_MOST);
+        headerMarker.measure(wide,View.MeasureSpec.makeMeasureSpec(h.dp(200),View.MeasureSpec.AT_MOST));
+        ck("Header marker keeps its own size, so the company title is not squeezed to zero width",
+            headerMarker instanceof RotaOverlayStyle.MarkerView&&headerMarker.getMeasuredWidth()<h.dp(12)
+            &&headerMarker.getMeasuredHeight()<h.dp(20));
+        headerMarker.measure(View.MeasureSpec.makeMeasureSpec(h.dp(14),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(h.dp(26),View.MeasureSpec.EXACTLY));
+        ck("Marker still honours an exact size (bubble health marker)",headerMarker.getMeasuredWidth()==h.dp(14)&&headerMarker.getMeasuredHeight()==h.dp(26));
+        TextView start=text(h.menuView,"Iniciar viagem");
+        ck("Primary half-width button stays on one line and shrinks to fit",start.maxLines==1&&start.ellipsize!=null
+            &&start.autoSizeUnit==android.util.TypedValue.COMPLEX_UNIT_PX&&start.autoSizeMin>0&&start.autoSizeMax>start.autoSizeMin);
+        TextView summaryButton=text(h.menuView,"Operação atual");
+        ck("Its half-width neighbour also stays on one line",summaryButton.maxLines==1&&summaryButton.autoSizeMax>summaryButton.autoSizeMin);
         ck("Menu opens with outside-pass-through flags",(h.menuParams.flags&WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)!=0
             &&(h.menuParams.flags&WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH)!=0);
         ck("Inside menu touch does not dismiss",!h.menuView.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_DOWN))&&h.menuView!=null);

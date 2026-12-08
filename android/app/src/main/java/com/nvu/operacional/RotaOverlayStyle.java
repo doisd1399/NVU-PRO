@@ -23,6 +23,8 @@ import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
+import android.util.DisplayMetrics;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -209,16 +211,19 @@ final class RotaOverlayStyle {
         block.setPadding(dp(context, 2), dp(context, 2), dp(context, 2), 0);
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        View marker = marker(context, palette.accent, 3, 14);
-        LinearLayout.LayoutParams markerParams = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        markerParams.rightMargin = dp(context, 8);
-        row.addView(marker, markerParams);
+        row.setGravity(Gravity.TOP);
         // Nome da empresa sempre completo: quebra em linhas em vez de cortar.
         TextView titleView = new TextView(context);
         styleDisplay(titleView, title, 17f, palette.text);
         titleView.setMaxLines(Integer.MAX_VALUE);
+        View marker = marker(context, palette.accent, 3, 14);
+        LinearLayout.LayoutParams markerParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        markerParams.rightMargin = dp(context, 8);
+        // Marcador na altura da primeira linha (nome longo em várias linhas não o leva para o meio).
+        int markerHeight = marker.getBackground() == null ? 0 : marker.getBackground().getIntrinsicHeight();
+        markerParams.topMargin = Math.max(0, (titleView.getLineHeight() - markerHeight) / 2);
+        row.addView(marker, markerParams);
         row.addView(titleView, new LinearLayout.LayoutParams(0, -2, 1f));
         block.addView(row, new LinearLayout.LayoutParams(-1, -2));
         if (description != null && !description.trim().isEmpty()) {
@@ -261,12 +266,25 @@ final class RotaOverlayStyle {
     }
 
     static View marker(Context context, int color, float widthDp, float heightDp) {
-        View view = new View(context);
-        MarkerDrawable drawable = new MarkerDrawable(dp(context, widthDp), dp(context, heightDp), color);
-        view.setBackground(drawable);
-        view.setMinimumWidth(drawable.getIntrinsicWidth());
-        view.setMinimumHeight(drawable.getIntrinsicHeight());
-        return view;
+        return new MarkerView(context, new MarkerDrawable(dp(context, widthDp), dp(context, heightDp), color));
+    }
+
+    /**
+     * Marcador com o tamanho do próprio desenho. Uma View comum em WRAP_CONTENT ocupa toda a largura
+     * disponível (o título ao lado ficava com largura zero e o marcador sozinho no meio do card).
+     */
+    static final class MarkerView extends View {
+        MarkerView(Context context, MarkerDrawable drawable) {
+            super(context);
+            setBackground(drawable);
+        }
+
+        @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            Drawable drawable = getBackground();
+            int width = drawable == null ? 0 : Math.max(0, drawable.getIntrinsicWidth());
+            int height = drawable == null ? 0 : Math.max(0, drawable.getIntrinsicHeight());
+            setMeasuredDimension(resolveSize(width, widthMeasureSpec), resolveSize(height, heightMeasureSpec));
+        }
     }
 
     /** Aviso com ícone (pendências, erros de captura): placa chanfrada em âmbar ou turquesa. */
@@ -448,6 +466,21 @@ final class RotaOverlayStyle {
         button.setCompoundDrawablesRelative(null, null, null, null);
     }
 
+    /**
+     * Rótulo em uma linha que encolhe até caber (Android 8 ou mais novo, até 9 sp); antes disso, reticências
+     * no fim. Para botões de altura fixa, onde uma segunda linha seria cortada.
+     */
+    static void fitOneLine(TextView view, float maxSp) {
+        view.setMaxLines(1);
+        view.setEllipsize(TextUtils.TruncateAt.END);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            DisplayMetrics metrics = view.getResources().getDisplayMetrics();
+            int min = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 9f, metrics));
+            int max = Math.max(min + 1, Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, maxSp, metrics)));
+            view.setAutoSizeTextTypeUniformWithConfiguration(min, max, 1, TypedValue.COMPLEX_UNIT_PX);
+        }
+    }
+
     /** Botão principal (Iniciar viagem, Finalizar, Tentar novamente): sólido, Saira e marcador. */
     static void stylePrimaryButton(Button button, Palette palette, String label) {
         Context context = button.getContext();
@@ -458,6 +491,9 @@ final class RotaOverlayStyle {
         button.setTypeface(displayFont(context));
         button.setTextSize(13.5f);
         button.setLetterSpacing(0.05f);
+        // Sempre uma linha: em meia largura (Iniciar viagem ao lado de Operação atual) o rótulo encolhe
+        // até caber em vez de quebrar e ser cortado pela altura fixa do botão.
+        fitOneLine(button, 13.5f);
         button.setCompoundDrawablesRelative(null, null, null, null);
         int markerWidth = dp(context, 3), markerHeight = dp(context, 11), gap = dp(context, 7);
         PrimaryPlateDrawable plate = new PrimaryPlateDrawable(button, dp(context, 9), palette.solidTop, palette.solidBottom,

@@ -3958,6 +3958,8 @@ public final class SimpleAutomationService extends Service {
         // O botão principal do estado (Iniciar viagem / Finalizar) fica sólido, como no app.
         if (primaryRight) RotaOverlayStyle.stylePrimaryButton(right, palette, rightText);
         else RotaOverlayStyle.stylePrimaryButton(left, palette, leftText);
+        // O vizinho também fica em uma linha (fonte grande do sistema quebrava "Operação atual").
+        RotaOverlayStyle.fitOneLine(primaryRight ? left : right, 12.5f);
         LinearLayout.LayoutParams rightParams = new LinearLayout.LayoutParams(0, actionHeight, 1f);
         rightParams.leftMargin = dp(6);
         right.setLayoutParams(rightParams);
