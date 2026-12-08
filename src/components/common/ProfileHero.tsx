@@ -3,11 +3,19 @@ import { StableImage } from "./StableImage";
 import "./OperationIdentity.css";
 
 /** Shared geometry and chrome for the personal and company profiles. */
-export function ProfileHero({ scope, name, description, image, viewerId, assetId, simulator, simulatorOpen, onSimulator, compactIdentity = false }: {
+export function ProfileHero({ scope, name, description, image, viewerId, assetId, simulator, simulatorOpen, onSimulator, compactIdentity = false, variant = "photo" }: {
   scope: "driver" | "company"; name: string; description: string; image: string;
   viewerId: string; assetId: string; simulator: string; simulatorOpen: boolean; onSimulator: () => void; compactIdentity?: boolean;
+  /** "strip" (1.0.682): só a placa compacta com o nome e o simulador, sem a foto; para as páginas que não são o perfil. */
+  variant?: "photo" | "strip";
 }) {
   const Icon = scope === "company" ? Building2 : UserRound;
+  const identity = <div className="nvu-operation-identity" data-nvu-operation-identity>
+    <div className="nvu-operation-driver"><span className="nvu-operation-accent" aria-hidden="true"/><Icon aria-hidden="true"/><h2 title={name}>{name}</h2></div>
+    <button type="button" className="nvu-driver-simulator nvu-operation-simulator" aria-label="Selecionar simulador" aria-expanded={simulatorOpen} aria-haspopup="dialog"
+      onClick={event => { event.stopPropagation(); onSimulator(); }}><span>{simulator || "Simulador"}</span><ChevronDown size={15} className={simulatorOpen ? "rotate-180" : ""}/></button>
+  </div>;
+  if (variant === "strip") return <section className="nvu-operation-hero nvu-identity-strip" data-profile-scope={scope} aria-label={name}>{identity}</section>;
   return <section data-nvu-profile-banner data-profile-scope={scope}
     className={`nvu-profile-hero nvu-driver-hero ${compactIdentity ? "nvu-operation-hero" : ""} relative isolate -mx-2 -mt-2 h-[300px] min-h-0 overflow-hidden rounded-b-[18px] bg-[#191b1d] sm:-mx-4 sm:-mt-4 sm:h-[320px]`}
     onClick={() => window.dispatchEvent(new CustomEvent("nvu-profile-banner-tapped", { detail: { scope } }))}>
@@ -19,11 +27,7 @@ export function ProfileHero({ scope, name, description, image, viewerId, assetId
       <div className="absolute inset-y-0 left-0 w-2/3 bg-[linear-gradient(90deg,rgba(17, 18, 19,0.12)_0%,transparent_100%)]" />
     </div>
     <div className="nvu-driver-hero-content relative z-10 flex h-full min-h-0 flex-col justify-end p-4 pb-8 pt-[calc(env(safe-area-inset-top)+3.75rem)] sm:p-6 sm:pb-9">
-      {compactIdentity ? <div className="nvu-operation-identity" data-nvu-operation-identity>
-        <div className="nvu-operation-driver"><span className="nvu-operation-accent" aria-hidden="true"/><Icon aria-hidden="true"/><h2 title={name}>{name}</h2></div>
-        <button type="button" className="nvu-driver-simulator nvu-operation-simulator" aria-label="Selecionar simulador" aria-expanded={simulatorOpen} aria-haspopup="dialog"
-          onClick={event => { event.stopPropagation(); onSimulator(); }}><span>{simulator || "Simulador"}</span><ChevronDown size={15} className={simulatorOpen ? "rotate-180" : ""}/></button>
-      </div> : <div className="flex items-end justify-between gap-4 sm:gap-6">
+      {compactIdentity ? identity : <div className="flex items-end justify-between gap-4 sm:gap-6">
         <div className="flex min-w-0 flex-1 items-end gap-3 sm:gap-4">
           <div className="h-11 w-1 shrink-0 rounded-full bg-[#5ed3c7] sm:h-16" />
           <div className="min-w-0 text-white">

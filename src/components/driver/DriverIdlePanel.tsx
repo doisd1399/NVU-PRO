@@ -48,6 +48,9 @@ export function DriverIdlePanel({ online, suspended, onAvailabilityChange, onPro
   const listRef = React.useRef<HTMLDivElement>(null);
   // Tema Rota só no menu do painel; as telas internas (Trabalhos, Histórico, Conquistas) ficam como estão.
   useVisibleListFit(listRef, view === "menu");
+  // Celular deitado (1.0.682): as telas internas rolam dentro da coluna da direita, com a mesma barra visível da lista.
+  const viewRef = React.useRef<HTMLDivElement>(null);
+  useVisibleListFit(viewRef, view !== "menu", { compactOnly: true });
   const items: IdleMenuItem[] = [
     { id: "current", label: "Trabalho atual", icon: Truck, hint: current ? [current.name, current.progress].filter(Boolean).join(" · ") : "Nenhum em andamento", disabled: !current, onSelect: onCurrent },
     { id: "works", label: "Ver Trabalhos", icon: Briefcase, badge: worksNew > 0 ? `${worksNew} ${worksNew === 1 ? "nova" : "novas"}` : worksCount || undefined, onSelect: () => setView("works") },
@@ -64,6 +67,9 @@ export function DriverIdlePanel({ online, suspended, onAvailabilityChange, onPro
       <p>Suas operações, no seu ritmo.</p>
     </header>
     <DriverStatusRow online={online} suspended={suspended} onChange={onAvailabilityChange} />
+    {/* nvu-idle-body e nvu-idle-view só têm caixa no celular deitado (1.0.682): lá formam a coluna da direita, abaixo do Status.
+        Nas demais telas são display: contents e o painel continua igual. */}
+    <div className="nvu-idle-body">
     {children}
     {view === "menu" ? <section className="nvu-idle-menu" aria-labelledby={`${id}-menu`}>
       <h2 id={`${id}-menu`} className="nvu-idle-menu-heading">Painel operacional</h2>
@@ -75,13 +81,14 @@ export function DriverIdlePanel({ online, suspended, onAvailabilityChange, onPro
           <span className="nvu-idle-menu-arrow" aria-hidden="true"><ArrowRight size={17} strokeWidth={2} /></span>
         </button>)}
       </div>
-    </section> : <>
+    </section> : <div ref={viewRef} className="nvu-idle-view">
       <div className="nvu-idle-subhead">
         <button type="button" className="nvu-idle-back" onClick={() => setView("menu")} aria-label="Voltar ao painel do motorista"><ArrowLeft size={18} aria-hidden="true" /></button>
         <h2>{title}</h2>
       </div>
       {view === "works" ? works : view === "achievements" ? <AchievementsSection kind="driver" subjectId={currentUser?.id} /> : history}
-    </>}
+    </div>}
+    </div>
   </section>;
 }
 

@@ -168,7 +168,9 @@
 /* hero do perfil */
 .arena-id { display: grid; gap: 4px; } .arena-id small { font-size: 13px; color: var(--ar-muted); font-weight: 600; } .arena-id h2 { font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; } .arena-id p { font-size: 14px; color: var(--ar-muted); }
 
-/* navegação inferior */
+/* navegação inferior: desde a 1.0.682 é a dock padrão do NVU (ArenaNav usa o DriverDock); as regras .arena-nav abaixo ficam para telas antigas.
+   O espaço da dock (nvu-workspace-dock-space) já entra no fim da página, então a altura mínima desconta essa faixa. */
+.arena:has(> .nvu-workspace-dock-space) { min-height: calc(100dvh - 56px - var(--nvu-workspace-dock-clearance, 0px)); }
 .arena-nav { position: sticky; bottom: 0; z-index: 4; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin-top: auto; padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--ar-line); background: var(--ar-bg); }
 .arena-nav button { display: grid; justify-items: center; gap: 3px; padding: 4px 0; background: none; border: 0; color: var(--ar-muted); font-size: 11.5px; font-weight: 600; }
 .arena-nav button span { display: grid; place-items: center; width: 54px; height: 30px; border-radius: 15px; } .arena-nav button[data-on="1"] { color: var(--ar-text); font-weight: 700; } .arena-nav button[data-on="1"] span { background: var(--ar-soft); }
@@ -282,10 +284,11 @@ div.arena-vc-photo { cursor: default; }
    A foto começa no topo da tela (atrás do cabeçalho e da barra de status, no celular), sem margens, bordas ou cartão.
    Camadas: fundo de reserva → duas fotos (crossfade) → gradientes (o degradê para a cor da página fica por cima de tudo, sem faixa) → conteúdo parado. */
 .arena-cine {
-  --cine-h: clamp(420px, calc(60svh + var(--nvu-safe-top, 0px)), 720px);
+  /* 1.0.682: a foto do início ocupa metade da tela em pé (antes 60%), para Seções aparecerem sem rolar. */
+  --cine-h: clamp(380px, calc(50svh + var(--nvu-safe-top, 0px)), 640px);
   --cine-bg: 244, 244, 244; --cine-ink: var(--ar-text); --cine-ink-soft: rgba(23, 23, 23, .7); --cine-accent: #4a4d50;
   --cine-petrol: 10, 11, 12;
-  position: relative; isolation: isolate; width: 100%; height: var(--cine-h); min-height: 380px; overflow: hidden; color: var(--cine-ink);
+  position: relative; isolation: isolate; width: 100%; height: var(--cine-h); min-height: 340px; overflow: hidden; color: var(--cine-ink);
   background: radial-gradient(120% 80% at 72% 18%, #2a2d30 0%, #1a1c1e 42%, #101112 100%); /* reserva elegante, se nenhuma foto carregar */
 }
 .dark .arena-cine { --cine-bg: 17, 18, 19; --cine-ink: #fff; --cine-ink-soft: rgba(255, 255, 255, .8); --cine-accent: #d3d7da; }
@@ -327,6 +330,13 @@ div.arena-vc-photo { cursor: default; }
 .arena-home .arena-sec-head h2 { font-size: 16.5px; }
 .arena-home .arena-sections { gap: 10px; }
 .arena-sectile-t { display: grid; gap: 3px; min-width: 0; }
+/* Início no desktop e tablet largo (1.0.682): a coluna fica mais larga e as seis seções cabem em duas linhas de três,
+   para o conteúdo aparecer sem tanta rolagem. Celular deitado usa o layout em duas colunas de LandscapeCompact.css. */
+@media (min-width: 1024px) and (min-height: 701px), (min-width: 1024px) and (pointer: fine) {
+  .arena-home .arena-main { max-width: 760px; }
+  .arena-home .arena-cine-inner { max-width: 728px; }
+  .arena-home .arena-sections { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .arena-home .arena-sectile { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 11px; border-radius: 12px; }
 .arena-home .arena-sectile-ic { display: grid; place-items: center; width: 34px; height: 34px; flex: none; margin: 0; line-height: 0; border-radius: 9px; background: var(--ar-soft); color: var(--ar-text); opacity: 1; }
 .arena-home .arena-sectile-ic svg { width: 18px; height: 18px; }
@@ -566,7 +576,7 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 
 /* Perfil competitivo: a capa vai de ponta a ponta e POR TRÁS do cabeçalho do app, como no início da Arena. No celular o cabeçalho fica transparente
    com ícones brancos (marca data-nvu-arena-hero); --pb-top é a base do cabeçalho (medida no app) e empurra o botão de voltar para baixo dele. */
-.arena-pbanner { --pb-top: 0px; position: relative; isolation: isolate; width: 100%; height: calc(var(--pb-top) + clamp(172px, 26vw, 270px)); margin-bottom: 48px; color: #fff; background: #1a1c1e; }
+.arena-pbanner { --pb-top: 0px; position: relative; isolation: isolate; width: 100%; height: calc(var(--pb-top) + clamp(172px, 26vw, 240px)); margin-bottom: 48px; color: #fff; background: #1a1c1e; }
 .arena-pbanner-media { position: absolute; inset: 0; z-index: -2; overflow: hidden; background: radial-gradient(120% 80% at 72% 18%, #2a2d30 0%, #1a1c1e 46%, #101112 100%); }
 .arena-pbanner-media > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 50%; user-select: none; -webkit-user-drag: none; }
 .arena-pbanner[data-cover="scene"] .arena-pbanner-media > img { object-position: 62% 50%; }

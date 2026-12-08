@@ -106,7 +106,7 @@ try{
  await page.setViewportSize({width:390,height:867});
  await check('Atividade, Resultados e Meu perfil usam a mesma capa nas rotas reais',async()=>{
   for(const profileTab of ['activity','operations','results','profile']){await go('/driver/profile',{profileTab});assert.equal(await hero().count(),1);assert.equal(await hero().getAttribute('data-profile-scope'),'driver');}
-  for(const path of ['/driver/history','/driver/reports','/admin/history','/admin/reports']){await go(path);assert.equal(await hero().count(),1);}
+  for(const path of ['/driver/history','/driver/reports','/admin/history','/admin/reports']){await go(path);assert.equal(await hero().count(),0,'Viagens e Relatórios fora do perfil não mostram a capa');assert.equal(await page.locator('.nvu-workspace-identity .nvu-identity-strip:visible').count(),1,'identificação compacta com nome e simulador');}
   for(const activeTab of ['company','history','reports']){await go('/admin/fleet',{activeTab});assert.equal(await hero().count(),1);}
  });
  await check('Operação atual, Central de gestão, News e Sênior preservam seus banners',async()=>{
@@ -119,7 +119,7 @@ try{
   await go('/driver/profile',{profileTab:'profile'});await poll(()=>page.evaluate(()=>window.__systemBars.filter(value=>value.bar==='StatusBar').at(-1)?.style==='LIGHT'));
  });
  await check('Áreas seguras superiores de 24 e 34 px deixam a capa abaixo do cabeçalho',async()=>{
-  for(const [pathname,state] of [['/driver/profile',{profileTab:'profile'}],['/admin/fleet',{activeTab:'company'}],['/driver/history',{}],['/admin/reports',{}]])for(const safe of [24,34]){await go(pathname,state);await page.evaluate(safe=>{document.querySelector('.nvu-workspace-shell').style.setProperty('--nvu-safe-top',safe+'px');scrollTo(0,0);},safe);await tick();await assertGeometry();await page.evaluate(()=>document.querySelector('.nvu-workspace-shell').style.removeProperty('--nvu-safe-top'));}
+  for(const [pathname,state] of [['/driver/profile',{profileTab:'profile'}],['/admin/fleet',{activeTab:'company'}]])for(const safe of [24,34]){await go(pathname,state);await page.evaluate(safe=>{document.querySelector('.nvu-workspace-shell').style.setProperty('--nvu-safe-top',safe+'px');scrollTo(0,0);},safe);await tick();await assertGeometry();await page.evaluate(()=>document.querySelector('.nvu-workspace-shell').style.removeProperty('--nvu-safe-top'));}
  });
  await check('Desktop sem emulação móvel mantém cabeçalho sólido e capa alinhada nos dois perfis',async()=>{
   const desktop=await browser.newContext({viewport:{width:1280,height:900},isMobile:false,hasTouch:false});

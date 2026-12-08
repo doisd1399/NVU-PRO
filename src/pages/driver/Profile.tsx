@@ -196,6 +196,7 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
   // Horizontal screens use the cover layout of "Painel do motorista"; portrait is untouched.
   const landscapeWorkspace = useLandscapeWorkspace();
   const landscapeDashboard = activeTab === "dashboard" && landscapeWorkspace;
+  const identityStripPage = activeTab === "activity" || activeTab === "results" || activeTab === "operations";
   // Horizontal lists scroll inside their own card: trips, daily results and the operation history.
   const workspaceRef = useRef<HTMLDivElement>(null);
   useLandscapeFillHeight(
@@ -935,13 +936,18 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
         onSelect={handleGtoModeSelect}
       />
 
-      <div className={cn("nvu-profile-stack space-y-3 sm:space-y-4 w-full box-border", (activeTab !== "dashboard" || landscapeDashboard) && "nvu-profile-cover-stack")}>
+      {/* 1.0.682: a capa com os dados do perfil fica no Perfil (e no Painel deitado); Atividade, Resultados e Operações mostram só a
+          placa compacta com o nome e o simulador. */}
+      <div className={cn("nvu-profile-stack space-y-3 sm:space-y-4 w-full box-border", (activeTab !== "dashboard" || landscapeDashboard) && "nvu-profile-cover-stack", identityStripPage && "nvu-identity-stack")}>
         {/* Action Buttons */}
 
         {/* Profile Header — hero visual inspirado na referência; handlers preservados. */}
         {activeTab === "dashboard" && !landscapeDashboard ? <ProfileHero compactIdentity scope="driver" name={currentUser.name} description={currentUser.roles?.includes("admin") ? "Administrador" : "Motorista Parceiro"}
           image={resolveDriverPhoto(currentUser)} viewerId={currentUser.id} assetId={`driver-profile:${currentUser.id}`}
           simulator={getSimulatorLabel(currentActiveCompany)} simulatorOpen={isSimulatorMenuOpen} onSimulator={() => setIsSimulatorMenuOpen(!isSimulatorMenuOpen)} /> :
+          identityStripPage ? <ProfileHero variant="strip" compactIdentity scope="driver" name={currentUser.name} description="Motorista Parceiro"
+            image={resolveDriverPhoto(currentUser)} viewerId={currentUser.id} assetId={`driver-profile:${currentUser.id}`}
+            simulator={getSimulatorLabel(currentActiveCompany)} simulatorOpen={isSimulatorMenuOpen} onSimulator={() => setIsSimulatorMenuOpen(true)} /> :
           <ProfileCoverHero scope="driver" profileId={currentUser.id} profile={currentUser} name={currentUser.name} description="Motorista Parceiro"
             avatar={resolveDriverPhoto(currentUser)} viewerId={currentUser.id} canEdit onEditAvatar={() => setIsEditProfileOpen(true)}
             simulator={getSimulatorLabel(currentActiveCompany)} simulatorOpen={isSimulatorMenuOpen} onSimulator={() => setIsSimulatorMenuOpen(true)} />}

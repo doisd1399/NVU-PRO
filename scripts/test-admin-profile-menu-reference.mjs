@@ -52,7 +52,7 @@ assert.match(profileChrome, /const next = progress >= \.55/);
 assert.match(company, /nvu-company-profile-view/);
 assert.doesNotMatch(company, /companyProfileBanner|bannerLogoUrl|bannerCompanyName|bannerOwnerName|bannerSimulatorName/);
 assert.doesNotMatch(fleet, /nvu-admin-company-hero nvu-profile-hero/);
-assert.match(fleet, /const hasCover = \["company", "history", "reports"\]\.includes\(activeTab\) && Boolean\(activeCompany\)/);
+assert.match(fleet, /const hasCover = activeTab === "company" && Boolean\(activeCompany\)/);
 assert.match(fleet, /\{hasCover && <WorkspaceProfileCover scope="company"\/>\}/);
 assert.doesNotMatch(fleet, /activeCompany\.logoUrl/);
 assert.doesNotMatch(fleet, /Administrador ·/);

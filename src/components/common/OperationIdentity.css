@@ -17,3 +17,20 @@ body .nvu-operation-hero .nvu-operation-identity h2,
 body .nvu-operation-hero .nvu-operation-identity .nvu-operation-simulator { color: var(--operation-identity-text) !important; text-shadow: none; }
 .nvu-operation-hero .nvu-operation-identity .nvu-operation-simulator { border-left-color: var(--operation-identity-line); }
 body .nvu-workspace-shell .nvu-driver-workspace .nvu-profile-hero.nvu-operation-hero > .nvu-driver-hero-content { padding-bottom: calc(var(--driver-surface-radius, 16px) + 6px) !important; }
+
+/* 1.0.682, Painel em pé: nas telas internas (Ver trabalhos, Histórico, Conquistas) fica só esta placa com o nome e o simulador, sem a foto
+   grande por trás; no Trabalho atual nem a placa (DriverOperationCard.css). Sem foto por baixo, o cabeçalho fica sólido, como nas páginas sem capa. */
+.nvu-profile-stack:not(.nvu-profile-cover-stack):has(> .nvu-driver-surface > .nvu-ops-card-panel[data-nvu-panel-active="true"] .nvu-idle-view) > .nvu-operation-hero { height: auto !important; min-height: 0 !important; background: none !important; }
+.nvu-profile-stack:not(.nvu-profile-cover-stack):has(> .nvu-driver-surface > .nvu-ops-card-panel[data-nvu-panel-active="true"] .nvu-idle-view) > .nvu-operation-hero > div:first-child { display: none; }
+body:has(.nvu-profile-stack:not(.nvu-profile-cover-stack) > .nvu-driver-surface > .nvu-ops-card-panel[data-nvu-panel-active="true"] :is(.nvu-idle-view, .nvu-current-op-page)) .nvu-profile-chrome-header {
+  --nvu-chrome-progress: 1 !important; background: var(--nvu-page) !important; border-bottom: 0 !important; box-shadow: none !important; color: var(--nvu-text) !important;
+}
+body:has(.nvu-profile-stack:not(.nvu-profile-cover-stack) > .nvu-driver-surface > .nvu-ops-card-panel[data-nvu-panel-active="true"] :is(.nvu-idle-view, .nvu-current-op-page)) .nvu-profile-chrome-header :is(button, button svg, [data-nvu-background-brand], [data-nvu-layout-brand], .nvu-profile-wordmark) { color: var(--nvu-text) !important; }
+
+/* Placa compacta sozinha (ProfileHero variant="strip"): Atividade, Resultados e Operações. Sem foto, sem altura fixa, sem degradê. */
+html:root .nvu-operation-hero.nvu-identity-strip { position: relative; display: block; width: 100%; height: auto; min-height: 0; margin: 0; padding: 0; overflow: visible; background: none !important; }
+html:root .nvu-operation-hero.nvu-identity-strip > div:first-child::after { content: none; }
+body .nvu-profile-stack.nvu-identity-stack > .nvu-identity-strip + * { margin-top: 10px; }
+/* Viagens e Relatórios fora do perfil (dock da Central, atalhos do motorista): a placa compacta fica no topo do conteúdo,
+   na largura da página, em vez da capa. */
+.nvu-workspace-identity { width: 100%; max-width: 960px; margin: 0 auto 12px; padding: 10px 2px 0; }

@@ -10,12 +10,15 @@ const destinations = [
   { id: "profile", label: "Perfil", icon: UserRound },
 ] as const;
 
-export function DriverDock({ active, onSelect, onIntent, variant = "driver" }: { active: string; onSelect: (id: string) => void; onIntent?: (id: string) => void; variant?: "driver" | "company" }) {
-  const items = variant === "company" ? destinations.map(item => item.id === "dashboard"
+export type DockDestination = { id: string; label: string; icon: React.ComponentType<{ size?: number; strokeWidth?: number; "aria-hidden"?: boolean | "true" | "false" }> };
+
+/** A dock do NVU. `items` e `label` permitem outra área usar a mesma dock (a Arena NVU, desde a 1.0.682) com os próprios destinos. */
+export function DriverDock({ active, onSelect, onIntent, variant = "driver", items: customItems, label: customLabel }: { active: string; onSelect: (id: string) => void; onIntent?: (id: string) => void; variant?: "driver" | "company"; items?: readonly DockDestination[]; label?: string }) {
+  const items: readonly DockDestination[] = customItems ?? (variant === "company" ? destinations.map(item => item.id === "dashboard"
     ? { ...item, label: "Gestão", icon: LayoutGrid }
-    : item.id === "profile" ? { ...item, label: "Empresa", icon: Building2 } : item) : destinations;
+    : item.id === "profile" ? { ...item, label: "Empresa", icon: Building2 } : item) : destinations);
   return (
-    <nav className="nvu-driver-dock nvu-workspace-theme" aria-label={variant === "company" ? "Navegação da empresa" : "Navegação do motorista"}>
+    <nav className="nvu-driver-dock nvu-workspace-theme" style={{ "--nvu-dock-count": items.length } as React.CSSProperties} aria-label={customLabel ?? (variant === "company" ? "Navegação da empresa" : "Navegação do motorista")}>
       {items.map(({ id, label, icon: Icon }) => {
         const selected = active === id || (id === "activity" && active === "operations");
         return <button key={id} type="button" aria-current={selected ? "page" : undefined}

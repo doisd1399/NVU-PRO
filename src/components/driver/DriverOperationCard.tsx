@@ -26,6 +26,12 @@ export type DriverOperationCardProps = {
   sync?: React.ReactNode;
   timing: { remaining: string; disabled: boolean; busy: boolean; onStart: () => void };
   status: { online: boolean; suspended: boolean; onChange: (online: boolean) => void };
+  /**
+   * Trabalho atual (1.0.682): "split" põe a foto e o veículo numa área própria (à esquerda; em cima no retrato) e entrega o resto do
+   * cartão a `side`, que o mostra na área da direita junto das outras telas (fila, rotas, viagens) sem tirar a foto do lugar.
+   */
+  layout?: "stack" | "split";
+  side?: (operation: React.ReactNode, title: React.ReactNode) => React.ReactNode;
 };
 
 /**
@@ -33,9 +39,9 @@ export type DriverOperationCardProps = {
  * styles) minus the driver row: the driver already is on his own page. Order: vehicle photo, vehicle line, figures and
  * progress, start button, remaining time, availability.
  */
-export function DriverOperationCard({ photo, info, finish, notice, partnership, vehicle, progress, sync, timing, status }: DriverOperationCardProps) {
+export function DriverOperationCard({ photo, info, finish, notice, partnership, vehicle, progress, sync, timing, status, layout = "stack", side }: DriverOperationCardProps) {
   const natural = useNaturalPhotoRatio(2.0, 2.63);
-  return <section className="order-3 nvu-driver-op-card nvu-central-palette nvu-central-operation mb-3 sm:mb-4 mt-0" aria-label="Operação atual" data-testid="driver-operation-card">
+  const photoBlock = <>
     <input ref={photo.inputRef} type="file" accept="image/*" className="hidden" onChange={photo.onFileSelected} />
     <button type="button" className="nvu-central-vehicle-photo nvu-driver-op-photo nvu-driver-vehicle-photo" style={natural.style} disabled={photo.busy || !photo.canEdit}
       data-alert={!photo.src && photo.missing ? "1" : undefined}
@@ -52,18 +58,20 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
     </button>
     {photo.error && <p role="alert" className="nvu-driver-op-photo-note" data-tone="error">{photo.error}</p>}
     {photo.pending && !photo.busy && <p role="status" className="nvu-driver-op-photo-note">Foto salva no aparelho. Sincronização pendente; será tentada quando a conexão voltar.</p>}
+  </>;
+  const paintButton = <button type="button" className="nvu-central-paint-button" onClick={vehicle.onPaints} aria-label="Ver pinturas do veículo e reboque" title="Pinturas disponíveis"><Download size={19} strokeWidth={1.7} aria-hidden="true" /></button>;
+  const vehicleName = <div className="nvu-central-vehicle-name"><strong>{vehicle.name}</strong>{vehicle.trailer ? <small>{vehicle.trailer}</small> : null}</div>;
+  const infoButton = <button type="button" className="nvu-central-operation-info" aria-label="Informações da operação em andamento" aria-haspopup="dialog"
+    aria-expanded={info.open} aria-controls={info.id} onClick={info.onOpen}><Info size={18} strokeWidth={1.8} aria-hidden="true" /></button>;
+  const operationName = <span className="nvu-central-operation-name" title={vehicle.operationName}>{vehicle.operationName}{partnership ? <em className="nvu-partnership-tag">Parceria</em> : null}</span>;
+  const figures = <>
     {finish && <div className="nvu-driver-op-finish" data-testid="driver-operation-finish">
       <div><strong>{finish.heading}</strong><span>{finish.description || "Finalize a operação para continuar. O servidor confirmará as entregas."}</span></div>
       <button type="button" onClick={finish.onFinish} disabled={finish.disabled}>{finish.label}</button>
     </div>}
     {notice}
-    <div className="nvu-central-vehicle-line nvu-current-operation-vehicle">
-      <button type="button" className="nvu-central-paint-button" onClick={vehicle.onPaints} aria-label="Ver pinturas do veículo e reboque" title="Pinturas disponíveis"><Download size={19} strokeWidth={1.7} aria-hidden="true" /></button>
-      <div className="nvu-central-vehicle-name"><strong>{vehicle.name}</strong>{vehicle.trailer ? <small>{vehicle.trailer}</small> : null}</div>
-      <button type="button" className="nvu-central-operation-info" aria-label="Informações da operação em andamento" aria-haspopup="dialog"
-        aria-expanded={info.open} aria-controls={info.id} onClick={info.onOpen}><Info size={18} strokeWidth={1.8} aria-hidden="true" /></button>
-      <span className="nvu-central-operation-name" title={vehicle.operationName}>{vehicle.operationName}{partnership ? <em className="nvu-partnership-tag">Parceria</em> : null}</span>
-    </div>
+  </>;
+  const metrics = <>
     <div className="nvu-central-operation-stats">
       <div className="nvu-central-operation-metrics">
         <div><strong>{progress.done}/{progress.total}</strong><span>Entregas</span></div>
@@ -79,5 +87,35 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
     {sync}
     <DriverOperationTiming remaining={timing.remaining} disabled={timing.disabled} busy={timing.busy} onStart={timing.onStart} />
     <DriverStatusRow online={status.online} suspended={status.suspended} onChange={status.onChange} />
+  </>;
+
+  if (layout === "split") {
+    // Esquerda: a foto e o veículo (com as pinturas). Direita: a operação (nome, informações, números, início e status).
+    // Com `side`, o nome da operação e o botão de informações sobem para a linha dos ícones (economiza uma linha).
+    const title = <div className="nvu-current-op-title">{operationName}{infoButton}</div>;
+    const operation = <div className="nvu-current-op-main">
+      {figures}
+      {side ? null : title}
+      {metrics}
+    </div>;
+    return <section className="nvu-driver-op-card nvu-central-palette nvu-central-operation nvu-current-op" data-layout="split" aria-label="Operação atual" data-testid="driver-operation-card">
+      <div className="nvu-current-op-media">
+        {photoBlock}
+        <div className="nvu-central-vehicle-line nvu-current-op-vehicle">{paintButton}{vehicleName}</div>
+      </div>
+      <div className="nvu-current-op-side">{side ? side(operation, title) : operation}</div>
+    </section>;
+  }
+
+  return <section className="order-3 nvu-driver-op-card nvu-central-palette nvu-central-operation mb-3 sm:mb-4 mt-0" aria-label="Operação atual" data-testid="driver-operation-card">
+    {photoBlock}
+    {figures}
+    <div className="nvu-central-vehicle-line nvu-current-operation-vehicle">
+      {paintButton}
+      {vehicleName}
+      {infoButton}
+      {operationName}
+    </div>
+    {metrics}
   </section>;
 }

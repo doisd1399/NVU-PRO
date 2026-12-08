@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "../hooks/useTheme";
 import { WorkspaceProfileCover } from "../components/common/WorkspaceProfileCover";
-import { isProfileCoverPage, isProfileViewPath } from "../lib/profileCover";
+import { isProfileCoverPage, isWorkspaceReportPath } from "../lib/profileCover";
 import { useLandscapeWorkspace } from "../hooks/useLandscapeWorkspace";
 import { useProfileChrome } from "../hooks/useProfileChrome";
 import { isNativeAndroid } from "../lib/gtoObserver";
@@ -88,8 +88,8 @@ export default function DriverLayout() {
   const isCoverPage = isCoverTabRoute || isLandscapeDashboard;
   const isNotificationsRoute = location.pathname.startsWith("/driver/notificacoes");
   const isDriverHeroRoute = location.pathname.startsWith("/driver/profile") && !isCoverPage;
-  // Perfil de outra pessoa/empresa desenha a própria capa: o layout não injeta a capa do usuário logado.
-  const isLegacyCoverPage = isCoverPage && location.pathname !== "/driver/profile" && !isProfileViewPath(location.pathname);
+  // Viagens e Relatórios fora do perfil: só a identificação compacta (nome e simulador), sem a capa.
+  const isReportRoute = isWorkspaceReportPath(location.pathname);
   // Match the APK shell on mobile browsers without pretending that browser
   // APIs can provide native Android permissions or plugins.
   const nativeAndroid = isNativeAndroid() || isMobileWebAndroidLike();
@@ -436,7 +436,7 @@ export default function DriverLayout() {
       )}
     >
       {window.location.pathname.includes("/driver/join") ? (
-        <>{isLegacyCoverPage && <WorkspaceProfileCover scope="driver" onEditProfile={() => setIsProfileModalOpen(true)}/>}<RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:driver`} /></>
+        <>{isReportRoute && <WorkspaceProfileCover scope="driver" compact/>}<RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:driver`} /></>
       ) : (
         <>
           <SimpleAutomationCompletionBridge
@@ -650,7 +650,7 @@ export default function DriverLayout() {
                   isDriverHeroRoute && "nvu-native-profile-content",
                 )}
               >
-                <>{isLegacyCoverPage && <WorkspaceProfileCover scope="driver" onEditProfile={() => setIsProfileModalOpen(true)}/>}<RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:driver`} /></>
+                <>{isReportRoute && <WorkspaceProfileCover scope="driver" compact/>}<RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:driver`} /></>
               </div>
             </main>
           </div>

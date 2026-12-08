@@ -201,41 +201,44 @@ html:root body .nvu-driver-dock.nvu-workspace-theme .nvu-driver-dock-item[aria-c
 /* ── Lista com rolagem interna (os dois temas) ──
    useVisibleListFit limita a altura para a lista acabar logo acima da barra de navegação; as demais opções rolam por
    dentro. O degradê no fim avisa que há mais opções e some ao chegar ao último botão. */
-:is(.nvu-idle-menu-list, .nvu-central-action-list)[data-fit="true"] {
+:is(.nvu-idle-menu-list, .nvu-central-action-list, .nvu-idle-view)[data-fit="true"] {
   overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
 }
 /* Barra de rolagem sempre visível, à direita e dentro do cartão (1.0.678). A barra nativa das listas internas é "overlay" no Android e some sozinha
    (a emulação de celular a esconde de vez), então ela fica oculta e o useVisibleListFit desenha a sua (.nvu-list-scrollbar): trilho fino e o
    marcador verde-água do tema, que sobe e desce com a rolagem. A lista ganha uma folga à direita para a barra não ficar sobre os botões. */
 html:root :is(.nvu-idle-menu, .nvu-central-actions) { position: relative; }
-html:root :is(.nvu-idle-menu-list, .nvu-central-action-list)[data-fit="true"] { padding-right: 12px; scrollbar-width: none; }
-html:root :is(.nvu-idle-menu-list, .nvu-central-action-list)[data-fit="true"]::-webkit-scrollbar { display: none; }
+html:root :is(.nvu-idle-menu-list, .nvu-central-action-list, .nvu-idle-view)[data-fit="true"] { padding-right: 12px; scrollbar-width: none; }
+html:root :is(.nvu-idle-menu-list, .nvu-central-action-list, .nvu-idle-view)[data-fit="true"]::-webkit-scrollbar { display: none; }
 html:root .nvu-list-scrollbar { position: absolute; width: 4px; border-radius: 999px; background: var(--rh-line2); pointer-events: none; }
 html:root .nvu-list-scrollbar[hidden] { display: none; }
 html:root .nvu-list-scrollbar-thumb { width: 100%; border-radius: inherit; background: var(--rh-acc); will-change: transform; }
-:is(.nvu-idle-menu-list, .nvu-central-action-list)[data-fit="true"] > * { flex-shrink: 0; }
-:is(.nvu-idle-menu-list, .nvu-central-action-list)[data-fit="true"][data-more="true"] {
+:is(.nvu-idle-menu-list, .nvu-central-action-list, .nvu-idle-view)[data-fit="true"] > * { flex-shrink: 0; }
+:is(.nvu-idle-menu-list, .nvu-central-action-list, .nvu-idle-view)[data-fit="true"][data-more="true"] {
   -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent);
 }
+
+/* Invólucros do Painel do motorista (1.0.682) que só ganham caixa no celular deitado (DriverLandscape.css); aqui não mudam nada. */
+.nvu-idle-body, .nvu-idle-view { display: contents; }
 
 /* ════ Celular ou tablet baixo deitado (1.0.681): páginas com capa na composição do Painel do motorista ════
    A capa (foto, nome e simulador) fica na coluna da esquerda e acompanha a rolagem; o conteúdo da página ocupa a coluna da direita,
    com a densidade do retrato (as regras horizontais de DriverLandscapeProfile.css e CompanyLandscape.css ficam para janelas e tablets).
    Vale para as abas do perfil, as telas internas do Painel, o Trabalho atual, o perfil da empresa e os perfis de outras pessoas.
-   O menu do Painel do motorista tem a própria grade (DriverLandscape.css). */
+   O Painel do motorista (menu, telas internas e Trabalho atual) tem a própria grade (DriverLandscape.css). */
 @media (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) {
   :root { --lsx-head: calc(44px + env(safe-area-inset-top, 0px)); --lsx-gap: clamp(16px, 3.2vw, 40px); --lsx-cover-top: clamp(12px, 3.6vh, 24px); }
   /* O recorte do conteúdo vira "clip": continua cortando o que vaza, mas não cria uma caixa de rolagem, então a capa pode acompanhar a página. */
   html:root body .nvu-native-content { overflow: clip !important; }
-  html:root body .nvu-profile-cover-stack:not(:has(.nvu-idle-menu)),
+  html:root body .nvu-profile-cover-stack:not(.nvu-identity-stack):not(:has(.nvu-ops-card-panel[data-nvu-panel-active="true"] :is(.nvu-driver-idle-workspace, .nvu-current-op-page))),
   html:root body :has(> .nvu-workspace-cover ~ [data-nvu-retained-route]) {
     display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; grid-auto-rows: auto; row-gap: 0 !important; column-gap: var(--lsx-gap) !important;
     align-items: start; width: 100%; max-width: 1180px; margin-inline: auto !important; padding-top: var(--lsx-cover-top) !important; padding-inline: clamp(10px, 1.6vw, 20px) !important;
   }
-  html:root body .nvu-profile-cover-stack:not(:has(.nvu-idle-menu)) > *,
+  html:root body .nvu-profile-cover-stack:not(.nvu-identity-stack):not(:has(.nvu-ops-card-panel[data-nvu-panel-active="true"] :is(.nvu-driver-idle-workspace, .nvu-current-op-page))) > *,
   html:root body :has(> .nvu-workspace-cover ~ [data-nvu-retained-route]) > * { grid-column: 2; min-width: 0; margin: 0 !important; }
-  html:root body .nvu-profile-cover-stack:not(:has(.nvu-idle-menu)) > .nvu-driver-surface { padding-inline: 0 !important; padding-top: 0 !important; }
-  html:root body .nvu-profile-cover-stack:not(:has(.nvu-idle-menu)) > :is(.nvu-cover-hero, .nvu-workspace-cover, .nvu-driver-reference-hero),
+  html:root body .nvu-profile-cover-stack:not(.nvu-identity-stack):not(:has(.nvu-ops-card-panel[data-nvu-panel-active="true"] :is(.nvu-driver-idle-workspace, .nvu-current-op-page))) > .nvu-driver-surface { padding-inline: 0 !important; padding-top: 0 !important; }
+  html:root body .nvu-profile-cover-stack:not(.nvu-identity-stack):not(:has(.nvu-ops-card-panel[data-nvu-panel-active="true"] :is(.nvu-driver-idle-workspace, .nvu-current-op-page))) > :is(.nvu-cover-hero, .nvu-workspace-cover, .nvu-driver-reference-hero),
   html:root body :has(> .nvu-workspace-cover ~ [data-nvu-retained-route]) > .nvu-workspace-cover {
     grid-column: 1; grid-row: 1 / span 12; position: sticky; top: calc(var(--lsx-head) + var(--lsx-cover-top)); z-index: 1;
     align-self: start; width: auto; max-width: none; padding: 0 !important;

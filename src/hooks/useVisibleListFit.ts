@@ -26,7 +26,10 @@ function scrollerOf(node: HTMLElement): { top: number; bottom: number; offset: n
  * nas janelas largas a Central tem a própria grade.
  * Telas baixas demais para três botões voltam a rolar a página, com a lista inteira.
  */
-export function useVisibleListFit(ref: RefObject<HTMLElement | null>, enabled: boolean) {
+export function useVisibleListFit(ref: RefObject<HTMLElement | null>, enabled: boolean, options: { compactOnly?: boolean } = {}) {
+  // compactOnly (1.0.682): áreas que só rolam por dentro no celular deitado (telas internas do Painel, Trabalho atual). Nas demais
+  // telas a página rola normalmente e o hook não mexe em nada.
+  const compactOnly = Boolean(options.compactOnly);
   useLayoutEffect(() => {
     const list = ref.current;
     if (!list || !enabled || typeof window === "undefined") return;
@@ -73,7 +76,9 @@ export function useVisibleListFit(ref: RefObject<HTMLElement | null>, enabled: b
       if (!list.getClientRects().length) return;
       // Celular ou tablet pequeno deitado (1.0.681): a altura da lista vem do CSS (ela ocupa o resto da coluna e rola por
       // dentro); aqui só se liga a barra de rolagem visível e o degradê de "há mais opções" quando a lista não cabe.
-      if (window.matchMedia?.(COMPACT_LANDSCAPE_QUERY).matches) {
+      const compact = Boolean(window.matchMedia?.(COMPACT_LANDSCAPE_QUERY).matches);
+      if (compactOnly && !compact) { release(); return; }
+      if (compact) {
         list.style.maxHeight = "";
         if (list.scrollHeight > list.clientHeight + 1) list.setAttribute("data-fit", "true");
         else { list.removeAttribute("data-fit"); list.removeAttribute("data-more"); }
@@ -117,6 +122,9 @@ export function useVisibleListFit(ref: RefObject<HTMLElement | null>, enabled: b
     observer?.observe(list);
     // Avisos que aparecem acima do painel (fora dele) mudam a altura do documento e a posição da lista.
     observer?.observe(document.body);
+    // A caixa tem altura fixa no deitado: conteúdo que chega depois (histórico, conquistas) muda só a altura rolável.
+    const mutations = compactOnly && typeof MutationObserver !== "undefined" ? new MutationObserver(schedule) : null;
+    mutations?.observe(list, { childList: true, subtree: true });
     window.addEventListener("resize", schedule);
     window.addEventListener("orientationchange", schedule);
     list.addEventListener("scroll", mark, { passive: true });
@@ -126,11 +134,12 @@ export function useVisibleListFit(ref: RefObject<HTMLElement | null>, enabled: b
       disposed = true;
       if (frame) cancelAnimationFrame(frame);
       observer?.disconnect();
+      mutations?.disconnect();
       window.removeEventListener("resize", schedule);
       window.removeEventListener("orientationchange", schedule);
       list.removeEventListener("scroll", mark);
       release();
       track.remove();
     };
-  }, [ref, enabled]);
+  }, [ref, enabled, compactOnly]);
 }

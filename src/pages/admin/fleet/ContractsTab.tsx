@@ -183,11 +183,11 @@ function ContractsTab({
   };
 
   return (
-      <div className="flex flex-col gap-4 pb-20 sm:gap-6">
+      <div className="nvu-ops-tab flex flex-col gap-4 pb-20 sm:gap-6">
       {queueManager&&<OperationalQueuesManager key={automatic?.scopeKey} initialFolderId={queueManager.folderId} onClose={()=>setQueueManager(null)}
         onCreateOperation={() => { setQueueManager(null); navigate("/admin/contract/new"); }}
         onCreateFolder={() => { setQueueManager(null); setIsSequenceModalOpen(true); }} />}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-nvu-line dark:bg-nvu-surface" aria-label="Envio automático de operações">
+      <section className="nvu-ops-auto rounded-2xl border border-slate-200 bg-white p-4 dark:border-nvu-line dark:bg-nvu-surface" aria-label="Envio automático de operações">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-nvu-text">Envio automático de operações</h2>
           <Button size="sm" variant="outline" onClick={()=>setQueueManager({})}>Filas operacionais</Button>
@@ -196,13 +196,13 @@ function ContractsTab({
         <OperationalQueueGuide />
       </section>
             {successMsg && (
-        <div className="bg-green-50 text-green-700 p-3 rounded-xl border border-green-200 text-sm font-medium animate-in fade-in">
+        <div className="nvu-ops-notice bg-green-50 text-green-700 p-3 rounded-xl border border-green-200 text-sm font-medium animate-in fade-in">
           {successMsg}
         </div>
       )}
 
       {/* Header & Actions */}
-      <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 sm:items-center justify-between">
+      <div className="nvu-ops-toolbar flex flex-col sm:flex-row gap-3 sm:gap-4 sm:items-center justify-between">
         <div className="flex gap-2 w-full sm:w-auto">
           <div className="relative flex-1 sm:w-72">
             <Search
@@ -273,7 +273,7 @@ function ContractsTab({
       </div>
 
       {filteredContracts.length === 0 && sequences.length === 0 && search === "" && trailerFilter === "all" ? (
-        <div className="text-center py-12 bg-white dark:bg-nvu-surface rounded-2xl border border-gray-200 dark:border-nvu-line border-dashed">
+        <div className="nvu-ops-list text-center py-12 bg-white dark:bg-nvu-surface rounded-2xl border border-gray-200 dark:border-nvu-line border-dashed">
           <div className="mx-auto w-16 h-16 bg-gray-50 dark:bg-nvu-surface rounded-full flex items-center justify-center text-gray-400 mb-4">
             <FileText size={24} />
           </div>
@@ -285,7 +285,7 @@ function ContractsTab({
           </p>
         </div>
       ) : (
-        <div className="flex flex-col gap-6">
+        <div className="nvu-ops-list flex flex-col gap-6">
           {groupedContracts.map(group => {
              const isCollapsed = collapsedSequences[group.seq.id];
              if (group.contracts.length === 0 && group.seq.id === "none") return null;
@@ -324,7 +324,7 @@ function ContractsTab({
                  
                  {/* Group Grid */}
                  {!isCollapsed && (
-                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 lg:gap-6 pl-2 sm:pl-4 border-l-2 border-gray-100 dark:border-nvu-line ml-2">
+                   <div className="nvu-ops-cards grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 lg:gap-6 pl-2 sm:pl-4 border-l-2 border-gray-100 dark:border-nvu-line ml-2">
                     {group.contracts.length === 0 ? (
                        <div className="col-span-full text-[13px] text-gray-400 italic py-2">
                          Nenhuma operação encontrada

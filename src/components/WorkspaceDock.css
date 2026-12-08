@@ -106,15 +106,31 @@ html:has(.nvu-workspace-dock-region) {
 }
 
 /* Smartphones and small tablets lying down (short landscape, touch — COMPACT_LANDSCAPE_QUERY in useLandscapeWorkspace.ts):
-   the bottom pill would take a third of the height, so the dock is the lateral rail of the desktop, on the LEFT edge,
-   vertically centered in the area below the app bar (1.0.681). Its size follows the screen height: square buttons of 7.4%
-   of the height (28 to 36px) with the icon at 60% of the button, so on any phone the rail takes at most about half of the
-   height. Every page, cover pages included, keeps the same reserve on both sides and stays centered beside the rail. */
+   the bottom pill would take a third of the height, so the dock is the lateral rail of the desktop, vertically centered in
+   the area below the app bar. Its size follows the screen height: square buttons of 7.4% of the height (28 to 36px) with the
+   icon at 60% of the button.
+   1.0.682: the rail and the pages respect the display cutout (env(safe-area-inset-*)). The rail sits on the LEFT, or on the
+   RIGHT when the camera is on the left (WorkspaceDock sets html[data-nvu-rail-side="right"] when the left inset is the larger
+   one), so it never sits beside the camera. The pages keep 16px of air from the rail and 16px from the other edge (plus that
+   edge's inset): nothing touches or slides under the rail. --nvu-page-left / --nvu-page-right are those two edges; the page
+   layouts (DriverLandscape.css, ManagementDashboard.css, HomeRota.css) add no side padding of their own. */
 @media (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) {
   :root {
     --nvu-workspace-dock-clearance: 0px;
+    --nvu-safe-left: env(safe-area-inset-left, 0px);
+    --nvu-safe-right: env(safe-area-inset-right, 0px);
     --nvu-rail-button: clamp(28px, 7.4vh, 36px);
-    --nvu-rail-reserve: calc(var(--nvu-rail-button) + 26px);
+    --nvu-rail-width: calc(var(--nvu-rail-button) + 8px);
+    --nvu-rail-edge: max(8px, var(--nvu-safe-left));
+    --nvu-rail-air: 16px;
+    --nvu-rail-reserve: calc(var(--nvu-rail-edge) + var(--nvu-rail-width) + var(--nvu-rail-air));
+    --nvu-page-left: var(--nvu-rail-reserve);
+    --nvu-page-right: calc(var(--nvu-safe-right) + 16px);
+  }
+  html[data-nvu-rail-side="right"] {
+    --nvu-rail-edge: max(8px, var(--nvu-safe-right));
+    --nvu-page-left: calc(var(--nvu-safe-left) + 16px);
+    --nvu-page-right: var(--nvu-rail-reserve);
   }
 
   .nvu-workspace-dock-space { display: none; }
@@ -124,9 +140,13 @@ html:has(.nvu-workspace-dock-region) {
     width: auto;
     display: flex;
     align-items: center;
-    padding: calc(44px + env(safe-area-inset-top, 0px)) 0 0 max(8px, env(safe-area-inset-left, 0px));
+    padding: calc(44px + env(safe-area-inset-top, 0px)) 0 env(safe-area-inset-bottom, 0px) var(--nvu-rail-edge);
     background: transparent;
     pointer-events: none;
+  }
+  html[data-nvu-rail-side="right"] body .nvu-workspace-dock-region {
+    inset: 0 0 0 auto;
+    padding: calc(44px + env(safe-area-inset-top, 0px)) var(--nvu-rail-edge) env(safe-area-inset-bottom, 0px) 0;
   }
 
   body .nvu-workspace-dock-region > nav.nvu-driver-dock {
@@ -148,5 +168,5 @@ html:has(.nvu-workspace-dock-region) {
   }
   body .nvu-workspace-dock-region .nvu-driver-dock-item svg { width: calc(var(--nvu-rail-button) * .6); height: calc(var(--nvu-rail-button) * .6); }
 
-  body:has(.nvu-workspace-dock-region) { padding-inline: var(--nvu-rail-reserve); }
+  body:has(.nvu-workspace-dock-region) { padding-left: var(--nvu-page-left); padding-right: var(--nvu-page-right); }
 }

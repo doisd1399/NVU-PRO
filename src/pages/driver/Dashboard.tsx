@@ -17,8 +17,6 @@ import { DriverWorkRequest } from "../../components/driver/DriverWorkRequest";
 import { DriverIdlePanel, PreviousWorkRows, DriverAssignedQueue } from "../../components/driver/DriverIdlePanel";
 import { useOptionalAutomaticOperations } from "../../contexts/AutomaticOperationsProvider";
 import { LandscapeOperationPanel } from "../../components/operations/LandscapeOperationPanel";
-import { useLandscapeWorkspace } from "../../hooks/useLandscapeWorkspace";
-import { useLandscapeBodyHeight } from "../../hooks/useLandscapeBodyHeight";
 import { createPortal } from "react-dom";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { PendingProOperationNotice } from "../../components/PendingProOperationNotice";
@@ -160,8 +158,6 @@ function DashboardComponent({
   const automatic=useOptionalAutomaticOperations();
   const hasAutomaticQueues=Boolean(automatic?.view?.queues.length);
   // Horizontal "Painel do motorista" layout; portrait keeps the original structure.
-  const landscapeWorkspace = useLandscapeWorkspace();
-  const landscapeGridRef = useLandscapeBodyHeight(landscapeWorkspace);
   const { suspension: operationalSuspension } = useOperationalSuspension(
     currentUser as any,
   );
@@ -1176,9 +1172,11 @@ function DashboardComponent({
     }
   };
 
-  const landscapeOperationLayout = landscapeWorkspace && isIntegrated && !operationCardOnly;
-  const controlsAndCard = (
-      <div className="flex flex-col w-full gap-1.5 sm:gap-2" data-testid="operation-controls-and-card">
+  // Trabalho atual aberto no Painel do motorista (1.0.682): foto e veículo numa área, a operação e as outras telas (fila, rotas, viagens)
+  // na outra, trocadas por ícones. A capa e os dados do perfil não aparecem nesta tela (CSS em DriverOperationCard.css).
+  const currentOperationPage = isIntegrated && !operationCardOnly;
+  const operationControls = (
+      <>
         <div className="order-1 sm:order-2 w-full">
           {renderTopControls(true)}
         </div>
@@ -1213,37 +1211,7 @@ function DashboardComponent({
           </div>
         )}
         <DriverRewardsEntry />
-        {/* Main Job Card: the same card as "Trabalhos ativos" (without the driver row). O aviso de foto fica na própria região da foto. */}
-        <DriverOperationCard
-          photo={{ src: displayedVehiclePhoto, busy: vehiclePhotoBusy, canEdit: Boolean(vehicle?.id), error: vehiclePhotoError || undefined, pending: vehiclePhotoPending, missing: vehiclePhotoMissing,
-            inputRef: photoInputRef, onFileSelected: onVehiclePhotoSelected, onPick: () => photoInputRef.current?.click() }}
-          info={{ id: operationInfoId, open: isOperationInfoOpen, onOpen: () => setOperationInfoScope(currentOperationInfoScope) }}
-          finish={operationReadyForManualFinish ? {
-            // "Salvas no aparelho" only while the server still needs those receipts; once it confirmed every delivery, any leftover
-            // local attempt is redundant and the operation simply is complete.
-            heading: localPendingTrips > 0 && realProgress < Number(contract.totalDeliveries || 0) ? "Entregas salvas no aparelho" : "Entregas concluídas!",
-            description: myJob.operationSyncState === "pending_finish" ? "Finalização solicitada. O servidor confirma assim que validar as viagens."
-              : myJob.operationSyncState === "finish_rejected" ? "O servidor não confirmou a finalização. Veja a mensagem abaixo." : undefined,
-            label: myJob.operationSyncState === "pending_finish" ? "Finalização salva" : isFinishing ? "Salvando…" : "Finalizar Operação",
-            disabled: isFinishing || myJob.operationSyncState === "pending_finish", onFinish: handleFinishJob } : null}
-          partnership={Boolean(myJob?.partnershipId)}
-          notice={<PendingProOperationNotice jobId={myJob?.id} driverId={currentUser?.id}
-            companyId={activeCompanyId} confirmed={currentOperationProgress}
-            serverProgress={Number(myJob?.progress || 0)}
-            total={contract?.totalDeliveries || 0}
-            visibleHistoryCount={currentOperationTrips.length}
-            historyReady={Boolean(isIntegrated ? tripHistoryReadyOverride : driverTripsState.historyReady)} />}
-          vehicle={{ name: vehicle?.name || "Veículo não informado", trailer: !trailerlessSimulator ? trailer?.name || "Reboque não informado" : "",
-            operationName: contract.name, onPaints: () => setPaintDialogOpen(true) }}
-          progress={{ done: realProgress, total: contract.totalDeliveries, remaining: Math.max(0, contract.totalDeliveries - realProgress), percent: progressPercent,
-            replayKey: String(progressAnimationKey ?? `${location.key}:${location.pathname}:${myJob.id}`) }}
-          sync={<OperationSyncNotice job={myJob} />}
-          timing={{ remaining: timeRemainingText, onStart: () => void handleTripAction(),
-            disabled: !isTripRecordableJobStatus(myJob.status, realProgress, contract.totalDeliveries) || operationReadyForManualFinish || isWorkModeChecking || isSimpleAutomationStarting,
-            busy: isWorkModeChecking || isSimpleAutomationStarting }}
-          status={{ online: Boolean(currentUser?.isOnline), suspended: operationalSuspension.active, onChange: updateUserOnlineStatus }}
-        />
-      </div>
+      </>
   );
   const contractRoutesCard = (contract.mode === "detailed" &&
     contract.deliveries &&
@@ -1325,9 +1293,51 @@ function DashboardComponent({
           canonicalOperationTripsOverride={currentOperationTrips}
           historyLoadingOverride={tripHistoryLoading} />
   );
+  // Main Job Card: the same card as "Trabalhos ativos" (without the driver row). O aviso de foto fica na própria região da foto.
+  const renderOperationCard = (split: boolean) => (
+        <DriverOperationCard
+          layout={split ? "split" : "stack"}
+          side={split ? (operation, title) => <LandscapeOperationPanel key={`${activeCompanyId}:${myJob.id}`} variant="icons" blocked={operationalSuspension.active}
+            tripCount={currentOperationTrips.length} routes={contractRoutesCard} trips={operationTripHistory} operationTitle={title}
+            operation={<><div className="nvu-current-op-controls" data-testid="operation-controls-and-card">{operationControls}</div>{operation}</>} /> : undefined}
+          photo={{ src: displayedVehiclePhoto, busy: vehiclePhotoBusy, canEdit: Boolean(vehicle?.id), error: vehiclePhotoError || undefined, pending: vehiclePhotoPending, missing: vehiclePhotoMissing,
+            inputRef: photoInputRef, onFileSelected: onVehiclePhotoSelected, onPick: () => photoInputRef.current?.click() }}
+          info={{ id: operationInfoId, open: isOperationInfoOpen, onOpen: () => setOperationInfoScope(currentOperationInfoScope) }}
+          finish={operationReadyForManualFinish ? {
+            // "Salvas no aparelho" only while the server still needs those receipts; once it confirmed every delivery, any leftover
+            // local attempt is redundant and the operation simply is complete.
+            heading: localPendingTrips > 0 && realProgress < Number(contract.totalDeliveries || 0) ? "Entregas salvas no aparelho" : "Entregas concluídas!",
+            description: myJob.operationSyncState === "pending_finish" ? "Finalização solicitada. O servidor confirma assim que validar as viagens."
+              : myJob.operationSyncState === "finish_rejected" ? "O servidor não confirmou a finalização. Veja a mensagem abaixo." : undefined,
+            label: myJob.operationSyncState === "pending_finish" ? "Finalização salva" : isFinishing ? "Salvando…" : "Finalizar Operação",
+            disabled: isFinishing || myJob.operationSyncState === "pending_finish", onFinish: handleFinishJob } : null}
+          partnership={Boolean(myJob?.partnershipId)}
+          notice={<PendingProOperationNotice jobId={myJob?.id} driverId={currentUser?.id}
+            companyId={activeCompanyId} confirmed={currentOperationProgress}
+            serverProgress={Number(myJob?.progress || 0)}
+            total={contract?.totalDeliveries || 0}
+            visibleHistoryCount={currentOperationTrips.length}
+            historyReady={Boolean(isIntegrated ? tripHistoryReadyOverride : driverTripsState.historyReady)} />}
+          vehicle={{ name: vehicle?.name || "Veículo não informado", trailer: !trailerlessSimulator ? trailer?.name || "Reboque não informado" : "",
+            operationName: contract.name, onPaints: () => setPaintDialogOpen(true) }}
+          progress={{ done: realProgress, total: contract.totalDeliveries, remaining: Math.max(0, contract.totalDeliveries - realProgress), percent: progressPercent,
+            replayKey: String(progressAnimationKey ?? `${location.key}:${location.pathname}:${myJob.id}`) }}
+          sync={<OperationSyncNotice job={myJob} />}
+          timing={{ remaining: timeRemainingText, onStart: () => void handleTripAction(),
+            disabled: !isTripRecordableJobStatus(myJob.status, realProgress, contract.totalDeliveries) || operationReadyForManualFinish || isWorkModeChecking || isSimpleAutomationStarting,
+            busy: isWorkModeChecking || isSimpleAutomationStarting }}
+          status={{ online: Boolean(currentUser?.isOnline), suspended: operationalSuspension.active, onChange: updateUserOnlineStatus }}
+        />
+  );
+  const controlsAndCard = (
+      <div className="flex flex-col w-full gap-1.5 sm:gap-2" data-testid="operation-controls-and-card">
+        {operationControls}
+        {renderOperationCard(false)}
+      </div>
+  );
 
   return (
-    <div className="space-y-3 sm:space-y-4 w-full max-w-7xl mx-auto pb-4 pt-0">
+    <div className={cn("space-y-3 sm:space-y-4 w-full max-w-7xl mx-auto pb-4 pt-0", currentOperationPage && "nvu-current-op-page")}>
       {!operationCardOnly && <div className="nvu-current-back" data-testid="current-operation-back">
         <button type="button" onClick={() => setCurrentOpen(false)} aria-label="Voltar ao painel do motorista"><ArrowLeft size={18} aria-hidden="true" /></button>
         <h2>Trabalho atual</h2>
@@ -1380,13 +1390,7 @@ function DashboardComponent({
         resultData={currentOperationInfo}
         status="in_progress"
       />
-      {landscapeOperationLayout ? (
-        <div className="nvu-landscape-operation-grid" data-testid="landscape-operation-grid" ref={landscapeGridRef}>
-          {controlsAndCard}
-          <LandscapeOperationPanel key={`${activeCompanyId}:${myJob.id}`} blocked={operationalSuspension.active}
-            tripCount={currentOperationTrips.length} routes={contractRoutesCard} trips={operationTripHistory} />
-        </div>
-      ) : (
+      {currentOperationPage ? renderOperationCard(true) : (
         <>
           {controlsAndCard}
       <RetainedPanel active={!operationCardOnly} className="space-y-3 sm:space-y-4">

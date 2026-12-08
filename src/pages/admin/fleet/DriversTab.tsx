@@ -316,7 +316,7 @@ function DriversTab() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 md:gap-4 w-full relative">
+          <div className="nvu-team-grid grid grid-cols-1 lg:grid-cols-2 gap-3 md:gap-4 w-full relative">
             {sortedEmployees.map((driver) => {
               const { allDriverJobs, activeJob, totalDeliveries, displayLevel, xpProgress } = driver as any;
 
@@ -400,8 +400,8 @@ function DriversTab() {
                       </div>
                     </div>
 
-                    {/* Cards Internos (Stack Vertical, 12px gap) */}
-                    <div className="flex flex-col gap-2 md:gap-3 mt-1 text-sm md:text-base">
+                    {/* Cards internos: lado a lado quando cada um tem ao menos 200 px (cartão largo); empilhados no celular. */}
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-2 md:gap-3 mt-1 text-sm md:text-base">
                       {activeJob && contracts ? (() => {
                         const contract = contracts.find(c => c.id === activeJob.contractId);
                         const contractTitle = contract?.name || 'Em andamento';

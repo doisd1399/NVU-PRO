@@ -5,6 +5,8 @@ import { MODALITY_LABEL, OUTCOME_LABEL, STATUS_LABEL, type Competition, type Mem
 import { Person, useSimulatorLabel } from "./CompetitionParts";
 import { VehicleCover, challengeSlides } from "./VehicleCover";
 import { CachedImage } from "../common/CachedImage";
+import { DriverDock, type DockDestination } from "../driver/DriverDock";
+import "../WorkspaceDock.css";
 import serra from "../../assets/arena/serra.jpg";
 import patio from "../../assets/arena/patio.jpg";
 import terminal from "../../assets/arena/terminal.jpg";
@@ -79,12 +81,19 @@ export function sceneFor(c: { id: string; event?: object | null } | string): str
 
 /* ───────────── casca da página e navegação ───────────── */
 export type ArenaTab = "inicio" | "calendario" | "desafios" | "perfil";
-const NAV: { id: ArenaTab; label: string; icon: React.ReactNode }[] = [
-  { id: "inicio", label: "Início", icon: <House size={20} aria-hidden="true" /> }, { id: "calendario", label: "Eventos", icon: <CalendarDays size={20} aria-hidden="true" /> },
-  { id: "desafios", label: "Desafios", icon: <Trophy size={20} aria-hidden="true" /> }, { id: "perfil", label: "Perfil", icon: <UserRound size={20} aria-hidden="true" /> },
+/** Destinos da Arena na dock padrão do NVU (1.0.682): mesmo componente, visual e posição da dock do app (pílula embaixo,
+ *  trilho lateral nas telas deitadas), só com as quatro abas da Arena. */
+const ARENA_DOCK: DockDestination[] = [
+  { id: "inicio", label: "Início", icon: House }, { id: "calendario", label: "Eventos", icon: CalendarDays },
+  { id: "desafios", label: "Desafios", icon: Trophy }, { id: "perfil", label: "Perfil", icon: UserRound },
 ];
 export function ArenaNav({ value, onChange }: { value: ArenaTab; onChange: (tab: ArenaTab) => void }) {
-  return <nav className="arena-nav" aria-label="Arena NVU">{NAV.map(item => <button type="button" key={item.id} data-on={value === item.id ? "1" : "0"} aria-current={value === item.id ? "page" : undefined} onClick={() => onChange(item.id)}><span>{item.icon}</span>{item.label}</button>)}</nav>;
+  return <>
+    <div className="nvu-workspace-dock-space" aria-hidden="true" />
+    <div className="nvu-workspace-dock-region nvu-arena-dock-region" data-nvu-swipe-ignore>
+      <DriverDock items={ARENA_DOCK} label="Arena NVU" active={value} onSelect={id => onChange(id as ArenaTab)} />
+    </div>
+  </>;
 }
 export function ArenaShell({ title, subtitle, icon, onBack, backLabel = ARENA_NAME, right, nav, hero, className, children }: { title?: string; subtitle?: string; /** ícone do botão da Arena, ao lado do título */ icon?: React.ReactNode; onBack?: () => void; backLabel?: string; right?: React.ReactNode; nav?: { value: ArenaTab; onChange: (tab: ArenaTab) => void }; /** área de ponta a ponta antes do conteúdo (ex.: ArenaCinematicHero) */ hero?: React.ReactNode; className?: string; children: React.ReactNode }) {
   useArenaTheme();

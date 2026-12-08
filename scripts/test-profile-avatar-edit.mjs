@@ -51,8 +51,8 @@ assert.match(css, /\.nvu-cover-avatar-edit\s*\{[^}]*position:\s*absolute;[^}]*in
 assert.match(css, /\.nvu-cover-avatar-edit:focus-visible/, "foco visível por teclado");
 // Ligação em cada tela que mostra o perfil editável.
 assert.match(read("src/pages/driver/Profile.tsx"), /onEditAvatar=\{\(\) => setIsEditProfileOpen\(true\)\}/, "perfil do motorista");
-assert.match(read("src/layouts/DriverLayout.tsx"), /<WorkspaceProfileCover scope="driver" onEditProfile=\{\(\) => setIsProfileModalOpen\(true\)\}\/>/, "capa do motorista nas páginas de relatório");
-assert.match(read("src/layouts/AdminLayout.tsx"), /<WorkspaceProfileCover scope="company" onEditProfile=\{\(\) => \{ setProfileEditorMode\("company"\); setIsProfileModalOpen\(true\); \}\}\/>/, "capa da empresa nas páginas de relatório");
+assert.match(read("src/layouts/DriverLayout.tsx"), /<WorkspaceProfileCover scope="driver" compact\/>/, "Viagens e Relatórios do motorista: só a identificação compacta, sem a capa");
+assert.match(read("src/layouts/AdminLayout.tsx"), /<WorkspaceProfileCover scope="company" compact\/>/, "Viagens e Relatórios da empresa: só a identificação compacta, sem a capa");
 const fleet = read("src/pages/admin/Fleet.tsx");
 assert.match(fleet, /onEditProfile=\{canEditCompany \? /, "só quem administra a empresa recebe a ação");
 assert.match(fleet, /openCompanyEditor: true/, "nas outras abas leva à aba da empresa com o editor aberto");

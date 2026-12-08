@@ -41,7 +41,7 @@ import { useLandscapeWorkspace } from "../hooks/useLandscapeWorkspace";
 import { useLandscapeFillHeight } from "../hooks/useLandscapeFillHeight";
 import "../components/driver/DriverLandscapeProfile.css";
 import "../components/admin/CompanyLandscape.css";
-import { isProfileViewPath, isProfileCoverPage } from "../lib/profileCover";
+import { isProfileViewPath, isProfileCoverPage, isWorkspaceReportPath } from "../lib/profileCover";
 import { useProfileChrome } from "../hooks/useProfileChrome";
 import { cn } from "../lib/utils";
 import { auth } from "../lib/firebase";
@@ -119,7 +119,8 @@ export default function AdminLayout() {
   const isDriverProfileViewRoute = isProfileViewPath(location.pathname);
   const isCompanyProfileRoute = (isAdminCompanyRoute && fleetTab === "company") || isDriverProfileViewRoute;
   const isCoverPage = isProfileCoverPage(location.pathname, location.state);
-  const isLegacyCoverPage = isCoverPage && !isAdminCompanyRoute && !isDriverProfileViewRoute;
+  // Viagens e Relatórios da dock: só a identificação compacta da empresa (nome e simulador), sem a capa.
+  const isReportRoute = isWorkspaceReportPath(location.pathname);
   // Horizontal screens: the company profile pages (cover pages) share the driver's cover box and keep their content, with
   // lists scrolling inside their own card, in the visible area (CompanyLandscape.css, DriverLandscapeProfile.css).
   const landscapeWorkspace = useLandscapeWorkspace();
@@ -689,7 +690,7 @@ export default function AdminLayout() {
                   </button>
                 </div>
               ) : (
-                <>{isLegacyCoverPage && <WorkspaceProfileCover scope="company" onEditProfile={() => { setProfileEditorMode("company"); setIsProfileModalOpen(true); }}/>}<RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:admin`} /></>
+                <>{isReportRoute && <WorkspaceProfileCover scope="company" compact/>}<RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:admin`} /></>
               )}
             </div>
           </div>

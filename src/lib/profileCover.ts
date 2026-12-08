@@ -22,12 +22,19 @@ export function isProfileViewPath(pathname: string): boolean {
   return isAdminDriverProfileViewPath(pathname) || /^\/(admin|driver)\/(empresa|motorista)\/[^/]+\/?$/.test(pathname);
 }
 
+/**
+ * Viagens e Relatórios abertos pela dock da Central ou por atalhos do motorista (rotas próprias, fora do perfil). Desde 1.0.682
+ * não são páginas de capa: o layout mostra só a identificação compacta (nome e simulador) acima do conteúdo.
+ */
+export function isWorkspaceReportPath(pathname: string): boolean {
+  return ["/admin/history", "/admin/reports", "/driver/history", "/driver/reports"].includes(pathname);
+}
+
 export function isProfileCoverPage(pathname: string, state?: unknown): boolean {
   const navigation = (state || {}) as Record<string, unknown>;
-  if (["/admin/history", "/admin/reports", "/driver/history", "/driver/reports"].includes(pathname)) return true;
   if (isProfileViewPath(pathname)) return true;
   if (pathname === "/driver/profile") return ["activity", "operations", "results", "profile"].includes(String(navigation.profileTab));
-  return pathname === "/admin/fleet" && ["company", "history", "reports"].includes(String(navigation.activeTab));
+  return pathname === "/admin/fleet" && String(navigation.activeTab) === "company";
 }
 
 /** What the device keeps about a cover: the user's own unsent choice, or a cached copy of what the server had. */

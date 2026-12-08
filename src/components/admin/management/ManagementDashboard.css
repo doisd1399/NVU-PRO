@@ -359,11 +359,10 @@ body .nvu-landscape-central .nvu-central-company-row { grid-column: 1; grid-row:
 
 .nvu-central-more-hint { display: none; }
 
-/* ---- Celular ou tablet baixo deitado (1.0.681): a composição do Windows -----------------------------------------
-   topo      título e descrição centrados (como no PC)
-   esquerda  empresa + simulador e Resumo operacional
-   direita   Gerenciar empresa: a mesma lista de linhas do PC, com rolagem interna e barra visível (useVisibleListFit)
-   A página cabe na altura da tela abaixo do cabeçalho; o trilho lateral fica à esquerda (WorkspaceDock.css). */
+/* ---- Celular ou tablet baixo deitado (1.0.682): a mesma hierarquia do Painel do motorista ---------------------------
+   linha 1   esquerda: título e descrição                 |  direita: empresa e simulador (alinhados pela base com o título)
+   linha 2   esquerda: Resumo operacional                 |  direita: Gerenciar empresa, com rolagem interna e barra visível
+   A página cabe na altura da tela abaixo do cabeçalho; o trilho lateral fica do lado oposto à câmera (WorkspaceDock.css). */
 @media (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) {
   .nvu-landscape-central {
     --lsx-head: calc(44px + env(safe-area-inset-top, 0px));
@@ -372,16 +371,23 @@ body .nvu-landscape-central .nvu-central-company-row { grid-column: 1; grid-row:
   }
   html:root body .nvu-landscape-central { min-height: 0 !important; justify-content: flex-start !important; }
   html:root body .nvu-workspace-shell .nvu-landscape-central .nvu-central-stack {
-    display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr);
+    /* 1 título | empresa · 2 aviso offline · 3 resumo | lista · 4 solicitações · 5 sincronização (a lista ocupa 3 a 5) */
+    display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr);
     column-gap: var(--lsx-gap); row-gap: 0; align-content: stretch;
-    width: 100%; max-width: 1120px; height: var(--lsx-h) !important; min-height: 0 !important; margin: 0 auto;
-    padding: clamp(8px, 2.6vh, 20px) clamp(10px, 1.6vw, 20px) !important; overflow: hidden;
+    width: 100%; max-width: 1180px; height: var(--lsx-h) !important; min-height: 0 !important; margin: 0 auto;
+    padding: clamp(12px, 3.8vh, 22px) clamp(6px, 1.1vw, 14px) clamp(10px, 3vh, 18px) !important; overflow: hidden;
   }
-  html:root body .nvu-landscape-central .nvu-workspace-page-heading .nvu-workspace-page-title { grid-column: 1 / -1; grid-row: 1; display: block; padding: 0; margin: 0 0 clamp(8px, 2.4vh, 18px) !important; text-align: center; }
+  html:root body .nvu-landscape-central .nvu-workspace-page-heading .nvu-workspace-page-title { grid-column: 1; grid-row: 1; align-self: end; display: block; padding: 0 !important; margin: 0 0 clamp(10px, 3.2vh, 16px) !important; text-align: left !important; }
+  html:root body .nvu-landscape-central .nvu-central-cache-status { grid-column: 1 / -1; grid-row: 2; margin: 0 0 8px !important; }
+  html:root body .nvu-landscape-central .nvu-workspace-page-heading :is(h1, .nvu-workspace-page-title > p) { text-align: left !important; margin-inline: 0 !important; }
+  html:root body .nvu-landscape-central .nvu-workspace-page-heading .nvu-workspace-page-title > p { margin-top: 3px !important; }
   html:root body .nvu-landscape-central .nvu-workspace-page-heading h1 { font-size: clamp(17px, 2.2vw, 22px) !important; }
   html:root body .nvu-landscape-central .nvu-workspace-page-heading .nvu-workspace-page-title > p { font-size: clamp(10.5px, 1.2vw, 12px) !important; }
-  html:root body .nvu-landscape-central .nvu-central-company-row { grid-column: 1; grid-row: 2; align-self: start; margin: 0 0 8px !important; }
+  html:root body .nvu-landscape-central .nvu-central-company-row { grid-column: 2; grid-row: 1; align-self: end; min-height: 34px; margin: 0 0 clamp(10px, 3.2vh, 16px) !important; }
+  html:root body .nvu-landscape-central .nvu-central-company-name h2 { font-size: clamp(14px, 1.7vw, 16px) !important; }
+  html:root body .nvu-landscape-central .nvu-central-simulator { min-height: 32px; height: 32px; }
   html:root body .nvu-landscape-central .nvu-central-summary { grid-column: 1; grid-row: 3; align-self: start; margin: 0 !important; }
+  html:root body .nvu-landscape-central .nvu-central-dashboard + .nvu-central-section { grid-column: 1; grid-row: 4; margin: 10px 0 0 !important; }
   /* Resumo igual ao do PC: ganhos | viagens, meta embaixo. */
   html:root body .nvu-landscape-central .nvu-central-summary-heading > h2 { font-size: clamp(12px, 1.7vw, 15px) !important; }
   /* Em telas mais estreitas o período desce para baixo do título em vez de vazar do cartão. */
@@ -394,7 +400,7 @@ body .nvu-landscape-central .nvu-central-company-row { grid-column: 1; grid-row:
   html:root body .nvu-landscape-central .nvu-central-goal { padding: 7px 12px 8px !important; }
   html:root body .nvu-landscape-central .nvu-central-goal-values > strong { font-size: clamp(15px, 1.9vw, 18px) !important; }
 
-  html:root body .nvu-landscape-central .nvu-central-actions { grid-column: 2; grid-row: 2 / -1; display: flex !important; flex-direction: column; min-height: 0; }
+  html:root body .nvu-landscape-central .nvu-central-actions { grid-column: 2; grid-row: 3 / -1; align-self: stretch; display: flex !important; flex-direction: column; min-height: 0; }
   html:root body .nvu-landscape-central .nvu-central-actions > .nvu-central-section-heading { flex: none; padding: 0 2px 8px !important; }
   html:root body .nvu-landscape-central .nvu-central-action-list {
     display: flex !important; flex-direction: column; justify-content: flex-start; flex: 1 1 0; min-height: 0; gap: 6px !important; padding: 0 !important;
@@ -407,7 +413,7 @@ body .nvu-landscape-central .nvu-central-company-row { grid-column: 1; grid-row:
   html:root body .nvu-landscape-central .nvu-central-action > span:first-of-type { font: 700 clamp(13px, 1.5vw, 14.5px)/1.2 var(--rh-ui) !important; letter-spacing: 0 !important; }
   html:root body .nvu-landscape-central .nvu-central-action-arrow { width: 30px !important; height: 30px !important; }
   html:root body .nvu-landscape-central .nvu-central-action-arrow svg { width: 17px !important; height: 17px !important; }
-  html:root body .nvu-landscape-central .nvu-central-sync-status { grid-column: 1; grid-row: 3; align-self: end; }
+  html:root body .nvu-landscape-central .nvu-central-sync-status { grid-column: 1; grid-row: 5; align-self: end; }
 }
 
 /* Parcerias B2P: indicador (sino + número) no botão da lista. Âmbar = pede ação; turquesa = novidade. */

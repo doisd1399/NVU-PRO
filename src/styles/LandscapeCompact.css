@@ -1,0 +1,104 @@
+/* ════ Celular ou tablet baixo deitado (1.0.682): páginas de ferramentas, janelas e folhas ════
+   Mesma hierarquia do Painel do motorista em todas as páginas:
+   - faixa do título numa linha só: título e descrição à esquerda, alinhados pela base com o card da direita (empresa e simulador);
+   - conteúdo em duas colunas sempre que houver dois blocos (explicação | lista, cartões lado a lado);
+   - janelas e folhas centralizadas, com a altura da tela e rolagem por dentro (nada cortado embaixo).
+   O trilho lateral e a folga das páginas (--nvu-page-left/right) ficam em WorkspaceDock.css; o Painel do motorista em
+   DriverLandscape.css e a Central de gestão em ManagementDashboard.css. Em retrato e nas janelas largas nada muda. */
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) {
+  :root {
+    --lsx-head: calc(44px + env(safe-area-inset-top, 0px));
+    --lsx-gap: clamp(16px, 2.8vw, 34px);
+    --lsx-band-top: clamp(10px, 3.2vh, 18px);
+  }
+
+  /* ── Faixa do título das páginas de ferramentas (Operações, Trabalhos ativos, Equipes, RH, Frota, Parcerias, Carteira,
+        Notificações, Conversas, Assistente) ── */
+  html:root body .nvu-central-page:not(.nvu-landscape-central) { min-height: 0 !important; }
+  html:root body .nvu-central-page:not(.nvu-landscape-central) .nvu-central-stack {
+    width: 100%; max-width: 1180px; margin-inline: auto; gap: 10px !important;
+    padding: var(--lsx-band-top) clamp(6px, 1.1vw, 14px) 16px !important;
+  }
+  html:root body .nvu-central-page:not(.nvu-landscape-central) .nvu-workspace-page-heading {
+    display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; column-gap: var(--lsx-gap);
+    margin: 0 0 4px !important; padding: 0 !important;
+  }
+  html:root body .nvu-central-page:not(.nvu-landscape-central) .nvu-workspace-page-heading .nvu-workspace-page-title { min-width: 0; margin: 0 !important; padding: 0 !important; text-align: left !important; }
+  html:root body .nvu-central-page:not(.nvu-landscape-central) .nvu-workspace-page-heading h1 { margin: 0 !important; text-align: left !important; font-size: clamp(17px, 2.2vw, 22px) !important; }
+  html:root body .nvu-central-page:not(.nvu-landscape-central) .nvu-workspace-page-heading .nvu-workspace-page-title > p {
+    display: block !important; margin: 3px 0 0 !important; text-align: left !important; font-size: clamp(10.5px, 1.2vw, 12px) !important;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  html:root body .nvu-central-page:not(.nvu-landscape-central) .nvu-workspace-page-heading .nvu-central-company-row { min-width: 0; min-height: 34px; margin: 0 !important; }
+  html:root body .nvu-central-page:not(.nvu-landscape-central) .nvu-workspace-page-heading .nvu-central-company-name h2 { font-size: clamp(14px, 1.7vw, 16px) !important; }
+  html:root body .nvu-central-page:not(.nvu-landscape-central) .nvu-workspace-page-heading .nvu-central-simulator { min-height: 32px; height: 32px; }
+  /* Página sem empresa na faixa (Notificações, Conversas, Assistente): o título ocupa a linha. */
+  html:root body .nvu-central-page:not(.nvu-landscape-central) .nvu-workspace-page-heading:not(:has(.nvu-central-company-row)) { grid-template-columns: minmax(0, 1fr); }
+  /* Voltar (Central, Trabalhos ativos…): linha baixa, logo abaixo da faixa. */
+  html:root body .nvu-central-page .b2p-back { min-height: 30px; margin: 0 !important; padding-block: 0 !important; font-size: 13.5px; }
+
+  /* ── Operações: explicação do envio automático à esquerda (fica parada), filtros e operações à direita ── */
+  html:root body .nvu-ops-tab {
+    display: grid !important; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); align-items: start;
+    column-gap: var(--lsx-gap); row-gap: 10px !important; padding-bottom: 8px !important;
+  }
+  html:root body .nvu-ops-tab > * { grid-column: 2; min-width: 0; margin: 0 !important; }
+  html:root body .nvu-ops-tab > .nvu-ops-auto {
+    grid-column: 1; grid-row: 1 / span 8; position: sticky; top: calc(var(--lsx-head) + 12px);
+    max-height: calc(100dvh - var(--lsx-head) - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px !important;
+  }
+  html:root body .nvu-ops-tab > .nvu-ops-toolbar { flex-direction: column !important; align-items: stretch !important; gap: 8px !important; }
+  html:root body .nvu-ops-tab > .nvu-ops-toolbar > div { width: 100% !important; }
+  html:root body .nvu-ops-tab > .nvu-ops-toolbar > div:last-child { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html:root body .nvu-ops-tab > .nvu-ops-toolbar > div:last-child > button { height: 36px; }
+  html:root body .nvu-ops-tab .nvu-ops-list { gap: 12px !important; }
+  html:root body .nvu-ops-tab .nvu-ops-cards { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; padding-left: 8px !important; margin-left: 4px !important; }
+  html:root body .nvu-ops-tab .nvu-ops-cards > * :is(.p-4, .sm\:p-5) { padding: 12px !important; }
+
+  /* ── Trabalhos ativos (e as operações das Parcerias): cartões lado a lado, mais baixos ── */
+  html:root body .nvu-central-page .nvu-central-jobs .nvu-central-section-toggle { min-height: 0 !important; padding: 2px 0 8px !important; }
+  /* A descrição da seção repete a da página (já na faixa do título). */
+  html:root body .nvu-central-page .nvu-central-jobs .nvu-central-subtitle { display: none !important; }
+  html:root body .nvu-central-page .nvu-central-jobs { padding: 10px 10px 10px !important; }
+  html:root body .nvu-central-page .nvu-central-jobs .nvu-central-jobs-header { padding: 0 4px; }
+  html:root body .nvu-central-page .nvu-central-job-list {
+    display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px !important; padding: 0 !important;
+  }
+  html:root body .nvu-central-page .nvu-central-job-list > .nvu-central-empty { grid-column: 1 / -1; }
+  html:root body .nvu-central-page .nvu-central-job-list > .nvu-central-operation { gap: 7px !important; padding: 10px 12px !important; border-radius: 14px; }
+  html:root body .nvu-central-page .nvu-central-job-list > .nvu-central-operation .nvu-central-driver-row { min-height: 28px; gap: 6px; }
+  html:root body .nvu-central-page .nvu-central-job-list > .nvu-central-operation .nvu-central-operation-stats { gap: 5px; padding: 6px 10px 7px !important; }
+  html:root body .nvu-central-page .nvu-central-job-list > .nvu-central-operation .nvu-central-operation-timing { font-size: 11px; }
+
+  /* ── Equipes: motoristas em duas colunas ── */
+  html:root body .nvu-team-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+
+  /* ── Seletor de simulador: no deitado a folha fica no meio da tela, com a altura que couber, e a lista rola por dentro ── */
+  html:root body :is(.nvu-simulator-modal-overlay.nvu-simulator-modal-overlay-native, .nvu-native-android .nvu-simulator-modal-overlay) {
+    align-items: center !important; justify-content: center !important;
+    padding: calc(env(safe-area-inset-top, 0px) + 10px) calc(env(safe-area-inset-right, 0px) + 12px) calc(env(safe-area-inset-bottom, 0px) + 10px) calc(env(safe-area-inset-left, 0px) + 12px) !important;
+  }
+  html:root body :is(.nvu-simulator-modal-overlay.nvu-simulator-modal-overlay-native, .nvu-native-android .nvu-simulator-modal-overlay) .nvu-simulator-modal {
+    width: min(440px, 100%) !important; max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 20px) !important;
+  }
+
+  /* ── Janelas centralizadas (detalhes, confirmações, formulários): cabem na altura da tela e rolam por dentro ── */
+  html:root body .nvu-viewport-modal-card { max-height: calc(100dvh - 24px) !important; overflow-y: auto; }
+
+  /* ── Arena NVU: a navegação é a dock padrão do NVU (trilho lateral, WorkspaceDock.css); o conteúdo das abas fica mais largo ── */
+  html:root body .arena:has(> .nvu-arena-dock-region) .arena-main { width: 100%; max-width: 720px; padding-bottom: 20px; }
+
+  /* Início da Arena em duas colunas: a foto com o destaque fica parada à esquerda; Seções e Suas competições rolam à direita. */
+  html:root body .arena.arena-home { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--lsx-gap); align-items: start; }
+  html:root body .arena.arena-home > * { grid-column: 2; min-width: 0; }
+  html:root body .arena.arena-home > .arena-cine {
+    grid-column: 1; grid-row: 1 / span 4; position: sticky; top: var(--lsx-head); height: calc(100dvh - var(--lsx-head)); min-height: 0;
+  }
+  html:root body .arena.arena-home > .arena-main { max-width: none; margin: 0; padding: 14px 0 20px; }
+  html:root body .arena.arena-home .arena-cine-body { padding: 0 14px 14px; }
+  html:root body .arena.arena-home .arena-cine-title { margin-bottom: 8px; font-size: clamp(22px, 3vw, 28px); }
+  html:root body .arena.arena-home .arena-cine .arena-btn { min-height: 40px; margin-top: 8px; }
+  /* Perfil competitivo deitado: a capa fica numa faixa baixa (antes ocupava quase a tela toda) e a foto do perfil encosta nela. */
+  html:root body .arena-pbanner { height: calc(var(--pb-top) + clamp(104px, 27vh, 132px)); margin-bottom: 40px; }
+  html:root body .arena-pbanner .arena-ava { width: 68px; height: 68px; bottom: -34px; border-radius: 18px; }
+}

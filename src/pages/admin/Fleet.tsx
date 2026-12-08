@@ -96,7 +96,8 @@ export default function Fleet() {
   };
   const [title, description] = descriptions[activeTab];
   const isProfile = activeTab === "company" && Boolean(activeCompany);
-  const hasCover = ["company", "history", "reports"].includes(activeTab) && Boolean(activeCompany);
+  // 1.0.682: só o perfil da empresa mostra a capa; Viagens e Relatórios usam a faixa de título das ferramentas (empresa e simulador).
+  const hasCover = activeTab === "company" && Boolean(activeCompany);
   const showHeading = activeCompany && !(activeTab === "hr" && recruitmentFormOpen) && !(activeTab === "history" && tripDetailsOpen);
   // Horizontal screens split the management center in two columns of equal height (see ManagementDashboard.css).
   const landscapeWorkspace = useLandscapeWorkspace();

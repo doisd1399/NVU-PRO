@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { createProfileCoverSync } from "../src/services/profileCoverSync";
 import { cacheRemoteProfileCover, getProfileCover, listPendingProfileCovers, profileCoverKey, putProfileCover, type ProfileCoverRecord } from "../src/services/profileCoverStore";
-import { isProfileCoverPage, resolveProfileCover, resolveProfileCoverSource } from "../src/lib/profileCover";
+import { isProfileCoverPage, isWorkspaceReportPath, resolveProfileCover, resolveProfileCoverSource } from "../src/lib/profileCover";
 
 const dom = new JSDOM("", { url: "http://127.0.0.1/cover-test" });
 for (const key of ["window", "localStorage", "navigator", "CustomEvent"]) Object.defineProperty(globalThis, key, { value: (dom.window as any)[key], configurable: true });
@@ -119,10 +119,12 @@ await check("A escolha local ainda não enviada sempre vence a capa remota", () 
   assert.equal(resolveProfileCoverSource({ status: "pending", imageDataUrl: image, remoteUrl: "" }, url), image);
   assert.equal(resolveProfileCoverSource({ status: "pending", removed: true, imageDataUrl: "", remoteUrl: "" }, url), "");
 });
-await check("Escopo de páginas inclui somente Atividade, Resultados e Meu perfil", () => {
+await check("Escopo de páginas inclui somente Atividade, Resultados e Meu perfil; Viagens e Relatórios usam a identificação compacta", () => {
   for (const profileTab of ["activity", "operations", "results", "profile"]) assert(isProfileCoverPage("/driver/profile", { profileTab }));
-  for (const activeTab of ["company", "history", "reports"]) assert(isProfileCoverPage("/admin/fleet", { activeTab }));
-  for (const path of ["/admin/history", "/admin/reports", "/driver/history", "/driver/reports"]) assert(isProfileCoverPage(path));
+  assert(isProfileCoverPage("/admin/fleet", { activeTab: "company" }));
+  for (const activeTab of ["history", "reports"]) assert(!isProfileCoverPage("/admin/fleet", { activeTab }));
+  for (const path of ["/admin/history", "/admin/reports", "/driver/history", "/driver/reports"]) { assert(!isProfileCoverPage(path)); assert(isWorkspaceReportPath(path)); }
+  for (const path of ["/driver/profile", "/admin/fleet", "/admin/news"]) assert(!isWorkspaceReportPath(path));
   assert(!isProfileCoverPage("/driver/profile", { profileTab: "dashboard" }));
   for (const activeTab of ["operations", "fleet", "hr"]) assert(!isProfileCoverPage("/admin/fleet", { activeTab }));
   for (const path of ["/admin/senior", "/ranking", "/driver/news", "/admin/news"]) assert(!isProfileCoverPage(path));
