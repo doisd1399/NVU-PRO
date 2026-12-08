@@ -2,7 +2,9 @@
 const surface=new URLSearchParams(location.search).get('surface')==='notice'?'notice':'panel';
 document.body.dataset.surface=surface;
 const get=id=>document.getElementById(id);
-let state={},busy=false,context='';
+let state={},busy=false,context='',wasOpen=false,lastNotice='';
+// Reinicia a animação de entrada (só aparência): ao abrir o painel e a cada novo aviso.
+const replay=(element,name='enter')=>{element.classList.remove(name);void element.offsetWidth;element.classList.add(name);};
 const money=t=>t.amountCents&&t.currency?new Intl.NumberFormat('pt-BR',{style:'currency',currency:t.currency}).format(t.amountCents/100):'Valor a conferir';
 const formatDistance=(km,unit='km')=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(unit==='mi'?km/1.609344:km)+' '+unit;
 const distance=t=>Number.isFinite(t.distanceKm)&&t.distanceKm>0?formatDistance(t.distanceKm,state.simulatorKey==='ats'?'mi':'km'):'';
@@ -39,17 +41,20 @@ function renderTrips(rows){
 function render(s){
  state=s;document.documentElement.classList.toggle('dark',s.theme==='dark');
  if(surface==='notice'){
-  const n=s.notice;get('notice-card').hidden=!n;if(!n)return;
+  const n=s.notice;get('notice-card').hidden=!n;if(!n){lastNotice='';return;}
+  if(n.id!==lastNotice){lastNotice=n.id;replay(get('notice-card'));}
   get('notice-card').dataset.kind=n.kind;get('notice-symbol').textContent=n.kind==='success'?'✓':n.kind==='warning'?'!':n.kind==='progress'?'↥':'→';
   get('notice-operation').textContent=s.name||'';get('notice-title').textContent=n.title;get('notice-message').textContent=n.message;
   const route=n.trip||n.route;get('notice-route').hidden=!route?.origin||!route?.destination;get('notice-origin').textContent=route?.origin||'';get('notice-destination').textContent=route?.destination||'';
   get('notice-details').hidden=!n.trip;get('notice-amount').textContent=n.trip?money(n.trip):'';get('notice-distance').textContent=n.trip?distance(n.trip):'';get('notice-badge').textContent=n.trip?labels[n.trip.state]||'':'';return;
  }
+ const open=s.expanded!==false;if(open&&!wasOpen)replay(card);wasOpen=open;
  if(context!==s.contextKey){context=s.contextKey;showTab('overview',false);get('feedback').textContent='';}
  const view=s.assistant||{};
  if(!drag){const l=s.panelLayout||{x:12,y:12,width:Math.min(400,innerWidth-24),height:Math.min(560,innerHeight-24)};card.style.left=Math.max(0,Math.min(innerWidth-l.width,l.x))+'px';card.style.top=Math.max(0,Math.min(innerHeight-l.height,l.y))+'px';card.style.width=Math.min(l.width,innerWidth)+'px';card.style.height=Math.min(l.height,innerHeight)+'px';document.body.dataset.density=l.height<490?'tight':l.height<570?'compact':'normal';}
  get('theme').textContent=s.theme==='dark'?'☀':'☾';get('theme').setAttribute('aria-label',s.theme==='dark'?'Alterar para tema claro':'Alterar para tema escuro');get('theme').disabled=busy;
  const hasFreight=!!view.currentFreightId;
+ document.body.dataset.live=String(hasFreight&&!!s.enabled&&!!s.connected);
  get('current-distance').textContent=!hasFreight?'':Number.isFinite(view.remainingDistanceKm)?'Restam '+formatDistance(view.remainingDistanceKm,s.simulatorKey==='ats'?'mi':'km'):Number.isFinite(view.plannedDistanceKm)?'Rota '+formatDistance(view.plannedDistanceKm,s.simulatorKey==='ats'?'mi':'km'):'Distância indisponível';
  get('name').textContent=s.name||'Selecione uma operação';get('name').title=get('name').textContent;
  get('simulator').textContent=s.simulatorKey?.toUpperCase()||'PRO';get('connection-dot').dataset.connected=String(!!s.connected);

@@ -1,4 +1,13 @@
-# Arena NVU — competições (Android 1.0.680 · Web 2.3.331 · Windows 0.2.39)
+# Arena NVU — competições (Android 1.0.680 · Web 2.3.331 · Windows 0.2.40)
+
+## Assistente do Modo PRO do Windows (ETS2 e ATS) no visual "Rota" (Windows 0.2.40)
+O painel do assistente (aberto com Ctrl+N dentro do jogo) e o aviso no topo da tela ganharam o mesmo visual do Modo PRO nativo do Android. Só aparência: nenhum texto, estado, regra de captura ou de registro muda, e o Android continua na 1.0.680.
+- **Formas**: placas com o canto superior esquerdo e o inferior direito cortados (painel, aviso, cartões de viagem, botões), marcador inclinado em verde-água, faixas tracejadas de pista no lugar das linhas e a etiqueta inclinada do simulador (ATS, ETS2 ou PRO) ao lado do nome da operação.
+- **Cores e fontes**: grafite neutro no tema escuro e papel branco no claro (segue o tema escolhido no assistente), verde-água só como detalhe, âmbar para conferência e vermelho em "Encerrar PRO". Títulos em Saira itálica maiúscula e texto em Urbanist, as mesmas fontes do app, copiadas para `desktop/windows/ui/fonts` com as licenças OFL (a janela só carrega arquivos locais: `font-src 'self'`).
+- **Botão principal**: "Ativar PRO", "Pausar assistente" ou "Retomar assistente" vira a placa sólida em degradê com marcador, como o "Iniciar viagem" do Android. A aba escolhida agora fica marcada com a barra inclinada (antes nenhuma aba parecia selecionada ao abrir).
+- **Animações**: o painel surge e os blocos entram em sequência a cada abertura; o aviso desce ao aparecer, com a estrada andando embaixo; a faixa de "Viagem atual" vira estrada andando enquanto há um frete em curso com o assistente ativo e o simulador conectado; o marcador da conexão pulsa quando conectado; a barra de progresso cresce suave. Com "Efeitos de animação" desligados no Windows, tudo fica parado.
+- **Mesmos blocos e mesmos textos**: o teste `overlay-theme.test.cjs` compara todos os textos do HTML com a lista de antes, confere que todo elemento usado pelo `overlay.js` continua lá e que a política da janela segue fechada (sem rede, sem script embutido).
+- **Conferência visual**: o `overlay.html` real foi desenhado no Chromium (o mesmo motor do Electron) com o preload simulado, em 8 situações do assistente (parado, frete pronto no ATS e no ETS2, conferência, aguardando simulador, pausado, meta atingida, erro), nos dois temas e em três alturas de janela (560, 530 e 470 px), e nos 5 tipos de aviso nos dois temas; nenhum texto ficou cortado sem reticências nem fora da placa. Não houve teste dentro do ETS2/ATS nem num Windows de verdade (sem Windows nem simulador neste ambiente).
 
 ## Correções visuais do Modo PRO nativo (1.0.680)
 Corrige o que apareceu no aparelho com o visual Rota da 1.0.679. Só aparência: nenhum texto, estado ou regra muda. Sem mudança no servidor nem no Windows.
