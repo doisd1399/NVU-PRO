@@ -183,7 +183,7 @@ function VehiclesTab() {
                       <div className="flex items-center gap-1.5 text-[12px] text-gray-500 dark:text-nvu-muted"><Users size={12} /><span>Em uso por {usageCount === null ? "—" : usageCount} motorista{usageCount !== null && usageCount !== 1 ? "s" : ""}</span></div>
                     </div>
                   </div>
-                  <div className="flex gap-1">
+                  <div className="nvu-fleet-asset-tools flex gap-1">
                     <button type="button" onClick={() => handleEdit(vehicle.id, vehicle.name, vehicle.paintCode)} className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:bg-blue-500/10 dark:text-nvu-muted dark:hover:text-blue-400" title="Editar veículo"><Pencil size={16} /></button>
                     <button type="button" onClick={() => void handleDelete(vehicle.id)} className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:bg-red-500/10 dark:text-nvu-muted dark:hover:text-red-400" title="Excluir veículo"><Trash2 size={16} /></button>
                   </div>

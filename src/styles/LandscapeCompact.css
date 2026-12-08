@@ -188,7 +188,10 @@
   html:root body .nvu-fleet-asset-card :is([data-nvu-fleet-vehicle-icon], .h-10.w-10) { width: 32px; height: 32px; }
   html:root body .nvu-fleet-asset-card :is([data-nvu-fleet-vehicle-icon], .h-10.w-10) svg { width: 17px; height: 17px; }
   html:root body .nvu-fleet-asset-card h3 { font-size: 13.5px !important; }
-  html:root body .nvu-fleet-asset-card button { padding: 6px !important; }
+  html:root body .nvu-fleet-asset-card button { padding: 5px !important; }
+  /* Editar e excluir no canto do cartão: "Em uso por…" usa a largura toda e não quebra em várias linhas. */
+  html:root body .nvu-fleet-asset-tools { position: absolute; top: 4px; right: 6px; }
+  html:root body .nvu-fleet-asset-card h3 { padding-right: 58px; }
   html:root body .nvu-fleet-empty { padding-block: 18px !important; }
 
   /* ── Equipes: cartões mais baixos (foto menor, operação e tempo restante lado a lado) ── */
