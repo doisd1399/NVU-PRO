@@ -1,4 +1,18 @@
-# Arena NVU — competições (Android 1.0.681 · Web 2.3.332 · Windows 0.2.40)
+# Arena NVU — competições (Android 1.0.683 · Web 2.3.334 · Windows 0.2.40)
+
+## Ajustes visuais no celular deitado (1.0.683; só camada web)
+A partir das capturas do aparelho deitado (914×411 CSS, barra de status de 27 px). Só layout e forma: nenhum texto novo, regra, dado ou permissão muda. Nenhuma alteração nativa; o APK 1.0.683 leva a nova camada web (a OTA continua desligada).
+- **Trabalho atual**: deitado (e em telas largas), o Status do motorista passa para a coluna da esquerda, logo abaixo da foto e do veículo, e preenche o espaço vazio que sobrava ali; em pé continua no fim do cartão. Na Fila operacional, "Ver fila completa" e atualizar ganham uma linha própria à direita, então o título e os ícones não são mais cortados.
+- **Fotos dos veículos no mesmo tamanho**: a caixa da foto usa sempre a proporção compacta padrão (2,3:1, `--central-photo-ratio`) e a imagem é recortada para preenchê-la. Antes, a partir de 768 px, cada caixa adotava a proporção da foto enviada (`useNaturalPhotoRatio`, removido) e os cartões lado a lado (Trabalhos ativos) ficavam com fotos de alturas diferentes.
+- **Visual novo em fotos e cartões** (todas as telas): fotos dos veículos em placa chanfrada (canto alto à esquerda e baixo à direita), como a capa; cartões de Trabalhos ativos, Trabalho atual, Equipes, Frota, Recrutamento, Ranking e Encaminhar trabalho com o mesmo chanfro e a borda acompanhando o corte (`corner-shape: bevel`, onde o WebView suporta; nos outros ficam os cantos arredondados).
+- **Ranking**: título e descrição numa linha; filtros, TOP 3 e pódio (menor) parados à esquerda; Classificação à direita, com linhas mais baixas. O pódio e a classificação ganharam blocos próprios (`.nvu-gamer-top`, `.nvu-gamer-board`); em pé nada muda.
+- **Frota**: Veículos | Reboques e "Veículos disponíveis" na mesma linha; o aviso ao lado de Criar pasta e Registrar veículo; veículos e reboques em três colunas, cartões mais baixos. No computador, os cartões têm largura mínima (duas colunas na coluna de conteúdo), sem cortar o nome nem quebrar "Em uso por…" em várias linhas.
+- **Equipes**: cartões mais baixos (foto 46 px; Operação e Tempo restante lado a lado), mantendo o desenho.
+- **Recursos humanos**: explicação, abas (Candidatos, Página Física) e Portal de Vagas numa linha; Aguardando Avaliação e Histórico Recente lado a lado.
+- **Encaminhar trabalho**: cabeçalho baixo (ícone ao lado do título); Operação e Veículo à esquerda, Motoristas à direita (lista com rolagem interna); o rodapé com Cancelar/Encaminhar fica preso embaixo da tela.
+- **Menu flutuante** (motorista e empresa): mais largo e em duas colunas (título, conta e páginas | atalhos, tema e Sair), na altura da tela; antes era estreito, com o dobro da altura disponível, e parecia cortado.
+- **Arena** (Eventos, Desafios e demais abas): título e descrição numa linha baixa; o conteúdo sobe para a área visível.
+Validação: capturas no navegador com a tela do aparelho emulada (deitado, em pé e janela larga), não no aparelho.
 
 ## Auditoria de layout (1.0.682; só camada web)
 Só layout e organização: nenhum texto novo, regra de negócio, dado, permissão ou integração muda. Nenhuma alteração nativa; o APK 1.0.682 leva só a nova camada web (ver "Distribuição" abaixo).

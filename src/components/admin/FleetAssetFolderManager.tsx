@@ -200,12 +200,12 @@ export function FleetAssetFolderManager<T extends FolderAsset>({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-3 text-[12px] leading-relaxed text-blue-900 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-100">
+    <div className="nvu-fleet-folders space-y-4">
+      <div className="nvu-fleet-hint rounded-2xl border border-blue-100 bg-blue-50/70 p-3 text-[12px] leading-relaxed text-blue-900 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-100">
         {managementHint}
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="nvu-fleet-actions grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Button
           type="button"
           onClick={openCreateFolder}
@@ -225,15 +225,15 @@ export function FleetAssetFolderManager<T extends FolderAsset>({
       </div>
 
       {assets.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-gray-200 bg-white py-12 text-center dark:border-nvu-line dark:bg-nvu-surface">
+        <div className="nvu-fleet-empty rounded-2xl border border-dashed border-gray-200 bg-white py-12 text-center dark:border-nvu-line dark:bg-nvu-surface">
           <p className="mx-auto max-w-sm text-gray-500 dark:text-nvu-muted">{emptyMessage}</p>
         </div>
       ) : (
         groups.map((group) => {
           const collapsed = Boolean(collapsedFolders[group.id]);
           return (
-            <section key={group.id} className="space-y-2">
-              <div className="relative flex items-center justify-between rounded-xl border border-gray-200 bg-white px-3 py-2.5 dark:border-nvu-line dark:bg-nvu-surface">
+            <section key={group.id} className="nvu-fleet-folder space-y-2">
+              <div className="nvu-fleet-folder-head relative flex items-center justify-between rounded-xl border border-gray-200 bg-white px-3 py-2.5 dark:border-nvu-line dark:bg-nvu-surface">
                 <button
                   type="button"
                   onClick={() => setCollapsedFolders((current) => ({ ...current, [group.id]: !current[group.id] }))}
@@ -259,7 +259,7 @@ export function FleetAssetFolderManager<T extends FolderAsset>({
                 )}
               </div>
               {!collapsed && (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                <div className="nvu-fleet-assets grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
                   {group.assets.map((asset) => (
                     <div
                       key={asset.id}

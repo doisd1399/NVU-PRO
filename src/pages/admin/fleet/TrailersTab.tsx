@@ -125,7 +125,7 @@ function TrailersTab() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="nvu-fleet-tab space-y-6">
       {isAdding && (
         <Card className="relative mb-6 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-nvu-line dark:bg-nvu-surface dark:shadow-none">
           <div className="absolute left-0 top-0 h-1 w-full bg-green-500" />
@@ -171,7 +171,7 @@ function TrailersTab() {
         renderAsset={(trailer) => {
           const usageCount = allCompanyMembersReady ? getUsageJobs(trailer.id).length : null;
           return (
-            <Card className="group relative overflow-hidden rounded-xl border border-gray-200 bg-white shadow-none transition-shadow hover:shadow-sm dark:border-nvu-line dark:bg-nvu-surface dark:shadow-none">
+            <Card className="nvu-fleet-asset-card group relative overflow-hidden rounded-xl border border-gray-200 bg-white shadow-none transition-shadow hover:shadow-sm dark:border-nvu-line dark:bg-nvu-surface dark:shadow-none">
               <CardContent className="p-3 md:p-4">
                 <div className="mb-3 flex items-start justify-between">
                   <div className="flex min-w-0 items-center gap-3">

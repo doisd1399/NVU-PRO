@@ -198,6 +198,28 @@ html:root body .nvu-driver-dock.nvu-workspace-theme .nvu-driver-dock-item[aria-c
   html:root body .nvu-workspace-dock-region .nvu-driver-dock-item[aria-current="page"]::before { inset: 1px; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); background-position: 50% calc(100% - 3px), 0 0; }
 }
 
+/* ── Fotos dos veículos e cartões no visual novo (1.0.683, todas as telas e os dois temas) ──
+   Fotos: placa chanfrada (canto alto à esquerda e baixo à direita), como a capa e o Resumo operacional; a foto não tem borda,
+   então o recorte basta. Cartões com borda (Trabalhos ativos, Trabalho atual, Equipes, Frota, Ranking, Encaminhar trabalho):
+   o mesmo chanfro com a borda acompanhando o corte, onde o navegador suporta (nos outros ficam os cantos arredondados). */
+html:root .nvu-central-vehicle-photo {
+  --c: 12px; border-radius: 0 !important;
+  clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+}
+@supports (corner-shape: bevel) {
+  html:root :is(.nvu-central-operation, .nvu-team-card, .nvu-assignment-panel) { border-radius: 16px 0 16px 0 !important; corner-shape: bevel; }
+  html:root :is(.nvu-gamer-leaderboard, .nvu-gamer-previous-leader, .nvu-fleet-asset-card, .nvu-fleet-folder-head, .nvu-fleet-hint, .nvu-fleet-empty,
+    .nvu-fleet-assets-switch, .nvu-rh-pending > div, .nvu-rh-history > div) { border-radius: 12px 0 12px 0 !important; corner-shape: bevel; }
+  html:root :is(.nvu-central-operation-stats, .nvu-team-info > div, .nvu-gamer-row, .nvu-fleet-actions > button, .nvu-fleet-assets-switch button,
+    .nvu-assignment-select, .nvu-assignment-driver, .nvu-assignment-button) { border-radius: 10px 0 10px 0 !important; corner-shape: bevel; }
+  html:root :is(.nvu-team-avatar, .nvu-gamer-row-photo, .nvu-gamer-previous-photo) { border-radius: 8px 0 8px 0 !important; corner-shape: bevel; }
+}
+/* Frota: cartões de veículo e reboque com largura mínima; na coluna do computador (cerca de 660 px) ficam duas colunas,
+   sem cortar o nome nem quebrar "Em uso por…" em três linhas. No celular deitado, LandscapeCompact.css mantém três. */
+@media (min-width: 768px) {
+  html:root .nvu-fleet-assets { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+}
+
 /* ── Lista com rolagem interna (os dois temas) ──
    useVisibleListFit limita a altura para a lista acabar logo acima da barra de navegação; as demais opções rolam por
    dentro. O degradê no fim avisa que há mais opções e some ao chegar ao último botão. */

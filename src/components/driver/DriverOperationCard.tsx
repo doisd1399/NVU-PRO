@@ -3,7 +3,7 @@ import { Download, ImagePlus, Info } from "lucide-react";
 import "../admin/management/ManagementDashboard.css";
 import "./DriverOperationCard.css";
 import { CachedImage } from "../common/CachedImage";
-import { useNaturalPhotoRatio } from "../../hooks/useNaturalPhotoRatio";
+import { useLandscapeWorkspace } from "../../hooks/useLandscapeWorkspace";
 import { OperationProgressBar } from "../common/OperationProgressBar";
 import { DriverOperationTiming } from "./DriverOperationTiming";
 import { DriverStatusRow } from "./DriverStatusRow";
@@ -40,13 +40,14 @@ export type DriverOperationCardProps = {
  * progress, start button, remaining time, availability.
  */
 export function DriverOperationCard({ photo, info, finish, notice, partnership, vehicle, progress, sync, timing, status, layout = "stack", side }: DriverOperationCardProps) {
-  const natural = useNaturalPhotoRatio(2.0, 2.63);
+  // Deitado ou tela larga: o status desce para a coluna da foto. Em pé, continua no fim do cartão.
+  const statusInMedia = useLandscapeWorkspace() && layout === "split";
   const photoBlock = <>
     <input ref={photo.inputRef} type="file" accept="image/*" className="hidden" onChange={photo.onFileSelected} />
-    <button type="button" className="nvu-central-vehicle-photo nvu-driver-op-photo nvu-driver-vehicle-photo" style={natural.style} disabled={photo.busy || !photo.canEdit}
+    <button type="button" className="nvu-central-vehicle-photo nvu-driver-op-photo nvu-driver-vehicle-photo" disabled={photo.busy || !photo.canEdit}
       data-alert={!photo.src && photo.missing ? "1" : undefined}
       aria-label={photo.src ? "Substituir foto do veículo" : "Adicionar foto do veículo"} onClick={photo.onPick}>
-      {photo.src ? <CachedImage src={photo.src} alt="Fotografia cadastrada do veículo" className="h-full w-full object-cover" onLoad={natural.onLoad} />
+      {photo.src ? <CachedImage src={photo.src} alt="Fotografia cadastrada do veículo" className="h-full w-full object-cover" />
         : photo.missing
           ? <span className="nvu-driver-op-photo-empty nvu-driver-op-photo-alert" data-testid="vehicle-photo-alert">
               <ImagePlus size={26} aria-hidden="true" />
@@ -71,6 +72,7 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
     </div>}
     {notice}
   </>;
+  const statusRow = <DriverStatusRow online={status.online} suspended={status.suspended} onChange={status.onChange} />;
   const metrics = <>
     <div className="nvu-central-operation-stats">
       <div className="nvu-central-operation-metrics">
@@ -86,11 +88,12 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
     </div>
     {sync}
     <DriverOperationTiming remaining={timing.remaining} disabled={timing.disabled} busy={timing.busy} onStart={timing.onStart} />
-    <DriverStatusRow online={status.online} suspended={status.suspended} onChange={status.onChange} />
+    {statusInMedia ? null : statusRow}
   </>;
 
   if (layout === "split") {
-    // Esquerda: a foto e o veículo (com as pinturas). Direita: a operação (nome, informações, números, início e status).
+    // Esquerda: a foto, o veículo (com as pinturas) e, deitado, o status do motorista, que preenche a coluna abaixo da foto (1.0.683).
+    // Direita: a operação (nome, informações, números, início e, em pé, o status).
     // Com `side`, o nome da operação e o botão de informações sobem para a linha dos ícones (economiza uma linha).
     const title = <div className="nvu-current-op-title">{operationName}{infoButton}</div>;
     const operation = <div className="nvu-current-op-main">
@@ -102,6 +105,7 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
       <div className="nvu-current-op-media">
         {photoBlock}
         <div className="nvu-central-vehicle-line nvu-current-op-vehicle">{paintButton}{vehicleName}</div>
+        {statusInMedia ? statusRow : null}
       </div>
       <div className="nvu-current-op-side">{side ? side(operation, title) : operation}</div>
     </section>;

@@ -1456,7 +1456,8 @@ export default function RankingGlobal() {
               </div>
             ) : (
             <>
-          {viewType === "podio" && <>
+          {/* Pódio e classificação em blocos próprios: no celular deitado viram duas colunas (LandscapeCompact.css). */}
+          {viewType === "podio" && <div className="nvu-gamer-top">
             <div className="nvu-gamer-top-title"><strong>TOP 3</strong><span>Destaques do período</span></div>
             <RankingPremiumPodium
               items={rankingData}
@@ -1465,7 +1466,8 @@ export default function RankingGlobal() {
               formatCurrency={formatCurrency}
               onOpen={openParticipant}
             />
-          </>}
+          </div>}
+          <div className="nvu-gamer-board">
           <RankingGamerLeaderboard
             items={showAdditionalParticipants ? rankingData : rankingData.slice(0, 3)}
             viewerId={currentUser?.id}
@@ -1489,6 +1491,7 @@ export default function RankingGlobal() {
               comparison={previousLeaderComparison ? `${previousLeaderComparison.delta >= 0 ? "+" : "−"}${formatRankingAmount(Math.abs(previousLeaderComparison.delta), previousLeaderComparison.current.currency)}` : null}
             />
           )}
+          </div>
             </>
             )
           ) : showRankingErrorNotice || showServerRankingUnavailableNotice || rankingDeadlineReached ? (

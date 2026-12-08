@@ -326,7 +326,7 @@ function DriversTab() {
               return (
                 <Card
                   key={driver.id}
-                  className="rounded-[20px] border border-gray-200/60 dark:border-nvu-line shadow-sm hover:shadow-md dark:shadow-none relative bg-white dark:bg-nvu-surface group transition-all duration-200 w-full overflow-visible"
+                  className="nvu-team-card rounded-[20px] border border-gray-200/60 dark:border-nvu-line shadow-sm hover:shadow-md dark:shadow-none relative bg-white dark:bg-nvu-surface group transition-all duration-200 w-full overflow-visible"
                 >
                   <CardContent className="p-3 md:p-4 flex flex-col w-full gap-2.5 md:gap-3">
                     {/* 1. Cabeçalho */}
@@ -337,7 +337,7 @@ function DriversTab() {
                           alt={driver.name}
                           loading="lazy"
                           decoding="async"
-                          wrapperClassName="w-[60px] h-[60px] md:w-[72px] md:h-[72px] rounded-[16px] border border-gray-200 dark:border-nvu-line bg-gray-50 dark:bg-nvu-surface shrink-0"
+                          wrapperClassName="nvu-team-avatar w-[60px] h-[60px] md:w-[72px] md:h-[72px] rounded-[16px] border border-gray-200 dark:border-nvu-line bg-gray-50 dark:bg-nvu-surface shrink-0"
                           className="object-cover"
                           referrerPolicy="no-referrer"
                           fallback={
@@ -347,7 +347,7 @@ function DriversTab() {
                           }
                         />
                       ) : (
-                        <div className="w-[60px] h-[60px] md:w-[72px] md:h-[72px] rounded-[16px] border border-gray-200 dark:border-nvu-line bg-gray-50 dark:bg-nvu-surface text-gray-500 dark:text-nvu-muted flex items-center justify-center font-bold text-xl shrink-0">
+                        <div className="nvu-team-avatar w-[60px] h-[60px] md:w-[72px] md:h-[72px] rounded-[16px] border border-gray-200 dark:border-nvu-line bg-gray-50 dark:bg-nvu-surface text-gray-500 dark:text-nvu-muted flex items-center justify-center font-bold text-xl shrink-0">
                           {driver.name.substring(0, 2).toUpperCase()}
                         </div>
                       )}
@@ -401,7 +401,7 @@ function DriversTab() {
                     </div>
 
                     {/* Cards internos: lado a lado quando cada um tem ao menos 200 px (cartão largo); empilhados no celular. */}
-                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-2 md:gap-3 mt-1 text-sm md:text-base">
+                    <div className="nvu-team-info grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-2 md:gap-3 mt-1 text-sm md:text-base">
                       {activeJob && contracts ? (() => {
                         const contract = contracts.find(c => c.id === activeJob.contractId);
                         const contractTitle = contract?.name || 'Em andamento';

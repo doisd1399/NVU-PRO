@@ -647,9 +647,9 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
   };
 
   return (
-    <div className="space-y-6">
+    <div className="nvu-rh-tab space-y-6">
       {/* Header and Actions */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mt-2">
+      <div className="nvu-rh-intro flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mt-2">
         <p className="text-[13px] text-gray-500 dark:text-nvu-muted font-medium text-center sm:text-left leading-normal w-full sm:w-auto">
           Gerencie novos candidatos<br />e a página de recrutamento.
         </p>
@@ -698,7 +698,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
       )}
 
       {/* Tabs */}
-      <div className="flex items-center gap-6 border-b border-gray-100 dark:border-nvu-line mt-4">
+      <div className="nvu-rh-tabs flex items-center gap-6 border-b border-gray-100 dark:border-nvu-line mt-4">
         <button
           onClick={() => setActiveTab("candidates")}
           className={`pb-3 text-sm font-medium transition-colors relative ${activeTab === "candidates" ? "text-indigo-600" : "text-gray-500 dark:text-nvu-muted hover:text-gray-700 dark:hover:text-nvu-text-soft"}`}
@@ -730,8 +730,8 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
 
       {/* Content */}
       {activeTab === "candidates" && (
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 mt-2">
-          <div className="flex items-center">
+        <div className="nvu-rh-candidates space-y-6 animate-in fade-in slide-in-from-bottom-2 mt-2">
+          <div className="nvu-rh-search flex items-center">
             <div className="relative w-full sm:w-80">
               <Search
                 size={16}
@@ -747,7 +747,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3">
+          <div className="nvu-rh-pending grid grid-cols-1 gap-3">
             <h3 className="font-semibold text-gray-900 dark:text-nvu-text border-b border-gray-100 dark:border-nvu-line pb-2 text-sm">
               Aguardando Avaliação ({pendingApps.length})
             </h3>
@@ -804,7 +804,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 mt-6">
+          <div className="nvu-rh-history grid grid-cols-1 gap-3 mt-6">
             <h3 className="font-semibold text-gray-900 dark:text-nvu-text border-b border-gray-100 dark:border-nvu-line pb-2 text-sm">
               Histórico Recente
             </h3>

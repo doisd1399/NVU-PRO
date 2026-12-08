@@ -432,12 +432,12 @@ body .nvu-landscape-central .nvu-central-company-row { grid-column: 1; grid-row:
 .nvu-partnership-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
   background: var(--central-highlight, #e2efef); color: var(--central-accent, #0f7680); vertical-align: 1px; }
 
-/* Desktop / janela larga (Windows): a foto do veículo aparece inteira, sem faixas cinzas ao redor e com as bordas levemente arredondadas.
-   A caixa adota a proporção real da foto (medida ao carregar: --central-photo-natural) e a imagem a preenche por completo; o arredondamento
-   fica na caixa, que tem a mesma forma da foto. Antes de carregar (e sem foto) vale a proporção padrão. Em celular segue o enquadramento compacto. */
+/* Desktop / janela larga (Windows): a foto do veículo preenche a caixa, sem faixas cinzas ao redor. Todas as fotos têm o mesmo tamanho
+   compacto (1.0.683): a caixa segue a proporção padrão (--central-photo-ratio) em qualquer tela, seja qual for a proporção da foto
+   enviada, e a imagem é recortada para preenchê-la. Antes, cada caixa adotava a proporção da foto e os cartões lado a lado ficavam
+   com fotos de alturas diferentes. */
 @media (min-width: 768px) {
-  .nvu-central-vehicle-photo { background: transparent; border-radius: 12px; overflow: hidden; aspect-ratio: var(--central-photo-natural, var(--central-photo-ratio, 2.3)); }
-  .nvu-central-stack .nvu-central-vehicle-photo { aspect-ratio: var(--central-photo-natural, 1.9); }
+  .nvu-central-vehicle-photo { background: transparent; border-radius: 12px; overflow: hidden; aspect-ratio: var(--central-photo-ratio, 2.3); }
   .nvu-central-vehicle-photo:has(.nvu-central-photo-empty, .nvu-driver-op-photo-empty) { background: var(--central-soft); }
   .nvu-central-vehicle-photo img, .nvu-central-photo-frame img { object-fit: cover !important; border-radius: 0; }
 }

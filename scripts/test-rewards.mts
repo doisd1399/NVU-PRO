@@ -359,8 +359,8 @@ test("Central: Carteira (era Pagamentos), página própria de Trabalhos ativos a
   assert.match(readFileSync("src/pages/admin/ActiveJobs.tsx", "utf8"), /resultsId \? "Resultados" : "Trabalhos ativos"/);
   assert.match(css, /\.nvu-central-cache-status \{ position: fixed;/, "Dados salvos não empurra a Central para baixo");
   const desktop = css.slice(css.indexOf("@media (min-width: 768px) {\n  .nvu-central-vehicle-photo { background: transparent;"));
-  assert.match(desktop, /--central-photo-natural/, "a caixa adota a proporção real da foto"); assert.match(desktop, /border-radius: 12px/); assert.match(desktop, /background: transparent/); assert.match(desktop, /object-fit: cover !important/, "a foto preenche a caixa: sem faixas cinzas");
-  assert.match(card, /useNaturalPhotoRatio/); assert.match(readFileSync("src/components/driver/DriverOperationCard.tsx", "utf8"), /useNaturalPhotoRatio/, "o painel do motorista usa a mesma foto ajustada ao card");
+  assert.match(desktop, /aspect-ratio: var\(--central-photo-ratio, 2\.3\)/, "todas as fotos no mesmo tamanho compacto (1.0.683)"); assert.doesNotMatch(css, /--central-photo-natural/, "a caixa não segue mais a proporção de cada foto"); assert.match(desktop, /border-radius: 12px/); assert.match(desktop, /background: transparent/); assert.match(desktop, /object-fit: cover !important/, "a foto preenche a caixa: sem faixas cinzas");
+  assert.doesNotMatch(card, /useNaturalPhotoRatio/); assert.doesNotMatch(readFileSync("src/components/driver/DriverOperationCard.tsx", "utf8"), /useNaturalPhotoRatio/, "o painel do motorista usa a mesma caixa compacta dos Trabalhos ativos");
   assert.doesNotMatch(css, /nvu-central-stack \.nvu-central-vehicle-photo \{ aspect-ratio: auto/, "a caixa da foto nunca colapsa (as imagens são absolutas): foto some");
 });
 test("Parcerias: o pagamento usa o mesmo método da Carteira (chave, valor, Pix copia e cola e QR Code do valor exato)", () => {
