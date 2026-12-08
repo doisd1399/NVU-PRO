@@ -1,7 +1,7 @@
 # Arena NVU — competições (Android 1.0.681 · Web 2.3.332 · Windows 0.2.40)
 
-## Auditoria de layout (depois da 1.0.681; só camada web, ainda sem versão publicada)
-Só layout e organização: nenhum texto novo, regra de negócio, dado, permissão ou integração muda. Nenhuma alteração nativa: não há APK novo (ver "Distribuição" abaixo).
+## Auditoria de layout (1.0.682; só camada web)
+Só layout e organização: nenhum texto novo, regra de negócio, dado, permissão ou integração muda. Nenhuma alteração nativa; o APK 1.0.682 leva só a nova camada web (ver "Distribuição" abaixo).
 - **Trabalho atual** (`DriverOperationCard` com `layout="split"` + `LandscapeOperationPanel variant="icons"`): sem capa e sem dados do perfil. À esquerda a foto do veículo (proporção preservada) com o nome e a pintura; à direita a operação (contrato, entregas, tempo, início, status). Ícones no topo da área direita trocam o conteúdo por Fila operacional, Rotas do contrato ou Viagens da operação, com botão de voltar à operação; a foto e o estado da página não mudam e nada abre outra página. Em pé o mesmo cartão fica empilhado (foto em cima). O cabeçalho "Painel do motorista" repetido foi retirado dessa tela (fica só "Trabalho atual" com o voltar).
 - **Capa e perfil só nas páginas de perfil**: Viagens e Relatórios (abas da Frota e as rotas `/admin|driver/history|reports` abertas pela dock) deixam de mostrar a capa; no lugar entra a identificação compacta (nome e simulador, `WorkspaceProfileCover compact`). Atividade, Resultados e Operações do motorista e as telas internas do Painel (Ver trabalhos, Histórico, Conquistas) mostram só a placa de identificação, sem a foto grande. A capa completa continua em Perfil (motorista e empresa) e nos perfis de outras pessoas.
 - **Painel em telas internas, deitado**: a área de conteúdo usa a largura toda, em duas colunas (por exemplo Trabalho em andamento | Trabalhos recebidos), sem a capa ao lado.
@@ -9,9 +9,9 @@ Só layout e organização: nenhum texto novo, regra de negócio, dado, permiss�
 - **Listas e cartões**: Operações, Trabalhos ativos, Equipes e Parcerias em duas colunas no celular deitado; em Equipes, Operação e Tempo restante ficam lado a lado quando o cartão é largo.
 - **Dock no celular deitado**: trilho do lado oposto ao recorte da câmera (`html[data-nvu-rail-side]`), sem encostar no conteúdo.
 
-### Distribuição (por que não há APK nem OTA nesta etapa)
+### Distribuição (APK 1.0.682, web 2.3.333)
 - O APK 1.0.681 foi gerado com a OTA desligada (`dist/nvu-build.json`: `otaEnabled: false`, `nativeBundleImmutable: true`; `scripts/android-release.sh` remove as variáveis de OTA). O aplicativo instalado não baixa atualizações da camada web, então estas mudanças só chegam ao Android num APK novo ou depois de habilitar a OTA (manifesto, chave e um APK que aceite OTA).
-- Nenhuma alteração nativa foi necessária. O build web (`npm run build`) passa e o pacote está pronto; a geração do APK ou a publicação dependem de aprovação.
+- Nenhuma alteração nativa foi necessária. Com a aprovação, o APK 1.0.682 foi gerado com o mesmo código nativo da 1.0.681 e a nova camada web dentro; a OTA continua desligada.
 
 ## Android deitado com a composição do Windows (1.0.681)
 Celular ou tablet baixo deitado (tela deitada a partir de 640 px de largura, até 700 px de altura, com toque) passa a usar a composição do Windows aprovada na prévia. Só layout: nenhum texto, regra ou dado muda. Tablets altos, o Windows e o retrato seguem como estavam (a não ser pela capa chanfrada, abaixo). Sem mudança no servidor nem no Windows.
