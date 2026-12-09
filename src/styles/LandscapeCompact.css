@@ -117,22 +117,31 @@
   html:root body .nvu-gamer-ranking .nvu-ranking-header h1 { margin: 0; font-size: clamp(18px, 2.3vw, 21px) !important; line-height: 1.15; text-align: left; }
   html:root body .nvu-gamer-ranking .nvu-ranking-header p { margin: 2px 0 0; font-size: 12px; text-align: left; }
   html:root body .nvu-gamer-ranking .nvu-gamer-content {
-    display: grid; grid-template-columns: minmax(0, 40fr) minmax(0, 60fr); grid-template-rows: auto auto 1fr; align-items: start;
+    position: relative; display: grid; grid-template-columns: minmax(0, 40fr) minmax(0, 60fr); grid-template-rows: auto 1fr; align-items: start;
     column-gap: var(--lsx-gap); row-gap: 8px; max-width: 1180px; padding: 8px 4px 16px;
   }
-  html:root body .nvu-gamer-ranking .nvu-gamer-controls { width: 100%; max-width: none; margin: 0; }
+  /* Filtro (GTO · Global · Mês) à direita, na linha do título; aberto, desce como um painel sobre a classificação. */
+  html:root body .nvu-gamer-ranking .nvu-gamer-controls {
+    position: absolute; top: -40px; right: 4px; z-index: 31; width: min(340px, 50%); max-width: none; margin: 0;
+  }
+  html:root body .nvu-gamer-ranking .nvu-gamer-controls.is-expanded {
+    top: -46px; right: -2px; padding: 6px; border: 1px solid var(--gamer-border, var(--nvu-line)); border-radius: 16px;
+    background: var(--gamer-panel, var(--nvu-surface)); box-shadow: 0 18px 44px rgb(0 0 0 / .32);
+  }
   html:root body .nvu-gamer-ranking .nvu-gamer-filter-summary { width: 100%; justify-content: space-between; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-controls { grid-column: 1; grid-row: 1; }
   html:root body .nvu-gamer-ranking .nvu-gamer-filter-summary { min-height: 34px; padding-block: 6px; }
   html:root body .nvu-gamer-ranking .nvu-gamer-results { display: contents; }
   /* Carregando, vazio ou erro: à direita, na altura do pódio. */
-  html:root body .nvu-gamer-ranking .nvu-gamer-results > * { grid-column: 2; grid-row: 1 / span 3; min-width: 0; margin: 0; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-results > .nvu-gamer-saved-snapshot { position: static; grid-column: 1; grid-row: 2; height: auto; font-size: 11px; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-results > .nvu-gamer-top { grid-column: 1; grid-row: 3; position: sticky; top: calc(var(--lsx-head) + 8px); }
+  html:root body .nvu-gamer-ranking .nvu-gamer-results > * { grid-column: 2; grid-row: 1 / span 2; min-width: 0; margin: 0; }
+  html:root body .nvu-gamer-ranking .nvu-gamer-results > .nvu-gamer-saved-snapshot { position: static; grid-column: 1; grid-row: 1; height: auto; font-size: 11px; }
+  html:root body .nvu-gamer-ranking .nvu-gamer-results > .nvu-gamer-top { grid-column: 1; grid-row: 2; position: sticky; top: calc(var(--lsx-head) + 8px); }
+  html:root body .nvu-gamer-ranking .nvu-gamer-results:not(:has(> .nvu-gamer-saved-snapshot)) > .nvu-gamer-top { grid-row: 1 / span 2; }
   html:root body .nvu-gamer-ranking .nvu-gamer-top-title { margin: 0 0 4px; }
   html:root body .nvu-gamer-ranking .nvu-gamer-top .nvu-premium-podium { max-width: 420px; margin: 0 auto; }
-  html:root body .nvu-gamer-ranking .nvu-podium-scene { padding-top: 10px; }
-  html:root body .nvu-gamer-ranking .nvu-podium-slot { --podium-photo-size: clamp(56px, 19cqw, 84px); --podium-base-height: clamp(70px, 20cqw, 86px); }
+  /* Pódio na altura do cartão Classificação (três linhas), sem faixa vazia embaixo da coluna. */
+  html:root body .nvu-gamer-ranking .nvu-podium-scene { padding-top: 18px; }
+  html:root body .nvu-gamer-ranking .nvu-podium-slot { --podium-photo-size: clamp(56px, 21cqw, 84px); --podium-base-height: clamp(72px, 26cqw, 96px); }
+  html:root body .nvu-gamer-ranking .nvu-podium-slot.nvu-podium-gold { --podium-photo-size: clamp(64px, 24cqw, 96px); --podium-base-height: clamp(84px, 33cqw, 112px); }
   html:root body .nvu-gamer-ranking .nvu-podium-gold { --podium-photo-size: clamp(64px, 21.5cqw, 94px); --podium-base-height: clamp(78px, 23cqw, 98px); }
   /* Posição no alto da base e nome logo abaixo, sem sobrepor. */
   html:root body .nvu-gamer-ranking .nvu-podium-place { top: calc(var(--podium-photo-size) - 12px + var(--podium-base-height) * .14); font-size: clamp(18px, 5.4cqw, 24px); }
