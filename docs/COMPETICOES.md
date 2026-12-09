@@ -1,4 +1,29 @@
-# Arena NVU — competições (Android 1.0.683 · Web 2.3.334 · Windows 0.2.40)
+# Arena NVU — competições (Android 1.0.684 · Web 2.3.335 · Windows 0.2.40)
+
+## Celular deitado organizado (1.0.684; só camada web)
+Continua a 1.0.683 sem desfazer o que funcionou em colunas: as regras novas valem só no celular deitado (`(orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse)`, `src/styles/LandscapeCompact.css` e `DriverLandscape.css`). Nenhum texto novo, regra, dado ou permissão muda. Nenhuma alteração nativa; o APK 1.0.684 leva a nova camada web (a OTA continua desligada).
+- **Em pé, Trabalho atual como na 1.0.681**: o cartão dividido (foto | operação com ícones trocando a área da direita) e a capa escondida eram para o celular deitado e telas largas. Em pé voltam a capa, o cartão inteiro com o código da operação ao lado do veículo e Fila operacional e Viagens da operação como cartões recolhíveis embaixo, com os cantos arredondados de antes. Conferido pixel a pixel contra a 1.0.681 (411×914).
+- **Moldura**: nada sob o trilho lateral nem na faixa da câmera. O Ranking aberto pela dock (camada fixa) passa a ter as mesmas bordas das páginas e a mesma barra do topo; as telas sem trilho (Assistente, Chat, Painel Sênior e as demais) respeitam a área segura dos dois lados.
+- **Barra superior**: mesmo recuo no motorista, na empresa, na Central e no Ranking (menu, logotipo, sino e avatar nas mesmas posições), fora da faixa da câmera; o avatar da empresa passa a ter 36 px, como o do motorista. O aviso de atualização (o único indicador de carregamento fixo no topo) fica abaixo da barra superior, nunca sobre a barra de status.
+- **Início do conteúdo**: o primeiro elemento de cada página fica a 8 px da barra superior (antes variava de 11 a 53 px), inclusive na Central, nas capas de perfil e nas ferramentas.
+- **Trabalho atual (deitado)**: a foto preenche a coluna da esquerda acima do veículo e do Status; à direita o quadro dos números cresce, e o botão de iniciar e o tempo restante ficam na linha do Status, sem vão vazio. Linhas da Fila com 44 px (três operações à vista) e o título da Fila sem corte.
+- **Menu flutuante**: ancorado à esquerda, junto do botão, com até 620 px; cabeçalho na largura toda com o Modo Escuro ao lado do título; conta e páginas à esquerda, atalhos (e Painel Sênior) com Sair no fim à direita; as duas colunas terminam juntas.
+- **Ranking**: título, descrição e filtro à esquerda; pódio (40%) e classificação (60%) com topo e base alinhados.
+- **Seletor de simulador**: folha mais larga, opções em grade de três colunas, todas visíveis sem rolar.
+- **Telas que esticavam de borda a borda**:
+  - cabeçalho padrão com a empresa e o simulador na borda direita (Central fora do painel);
+  - Assistente em duas colunas (controle à esquerda, perguntas rápidas e decisões à direita);
+  - Chat em grade de cartões;
+  - Relatórios, Histórico, Atividade e Resultados com a identificação (motorista ou empresa e simulador) na linha do título, em vez de uma faixa acima dele; Semanal | Mensal (e Da Empresa | Dos Funcionários) como controles segmentados; relatórios, viagens e fechamentos em grade; o botão do resumo dentro da moldura;
+  - Atividade em duas colunas;
+  - NVU News: Notícias | Comunicados na linha do título; busca, simulador e Todas/Semanais/Mensais numa linha; aviso do período compacto; publicações em duas colunas;
+  - Painel Sênior: título na escala compacta, com a engrenagem na mesma linha; resumo compacto; empresas em duas colunas, com os números abaixo dos dados da empresa;
+  - Operações: cartões sem o vazio entre o reboque e "entregas · dias"; Criar pasta e Criar operação mais baixos.
+  - Empresas: cabeçalho compacto, com o ícone ao lado do título e da descrição;
+  - Contrato e Novo motorista: formulários sem a altura mínima de tela cheia;
+  - Assistente: o resumo da barra quebra a linha em vez de cortar.
+- **Em pé, uma correção de leitura**: em NVU News, o "1º lugar" usa o indicador ordinal legível (`Ordinal`), como o resto do app desde a 1.0.677. É a única mudança visível em pé além do Trabalho atual.
+Validação: capturas no navegador com a tela do aparelho emulada (deitado 914×411 com a câmera à esquerda e à direita, em pé 411×914, janela 1366×768), não no aparelho.
 
 ## Ajustes visuais no celular deitado (1.0.683; só camada web)
 A partir das capturas do aparelho deitado (914×411 CSS, barra de status de 27 px). Só layout e forma: nenhum texto novo, regra, dado ou permissão muda. Nenhuma alteração nativa; o APK 1.0.683 leva a nova camada web (a OTA continua desligada).

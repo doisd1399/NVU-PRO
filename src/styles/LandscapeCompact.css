@@ -478,6 +478,8 @@
   }
   html:root body .nvu-admin-header .nvu-admin-avatar-button { padding: 0 !important; }
   html:root body .nvu-admin-header .nvu-admin-avatar-button > * { width: 36px !important; height: 36px !important; }
+  /* O divisor entre o sino e o avatar só existia no motorista e empurrava o sino 25 px: sem ele, o sino fica no mesmo lugar da empresa. */
+  html:root body header.nvu-native-header > div:last-child > .w-px { display: none !important; }
 
   /* ── Início do conteúdo: o primeiro elemento fica a 8 px da barra superior em todas as telas (antes variava de 13 a 59 px):
         Painel do motorista e Trabalho atual, perfis com capa, páginas de ferramentas, Central, Arena, Guia, Empresas e os
