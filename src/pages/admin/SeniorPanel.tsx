@@ -2163,7 +2163,13 @@ export default function SeniorPanel() {
                                               ? { ...item, ...membershipPatch }
                                               : item,
                                           )
-                                        : current,
+                                        : Object.keys(userPatch).length
+                                          ? current.map((item) =>
+                                              item.companyId === company.id && item.userId === member.userId
+                                                ? { ...item, ...userPatch }
+                                                : item,
+                                            )
+                                          : current,
                                   );
                                   void loadSuspendedMembers();
                                 }}
