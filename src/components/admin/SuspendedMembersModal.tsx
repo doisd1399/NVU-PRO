@@ -278,7 +278,7 @@ export function SuspendedMembersModal({
                           <Trash2 size={13} aria-hidden="true" />Remover todas as viagens
                         </button>
                       )}
-                      {userId && companyId && (
+                      {userId && (companyId || blocked) && (
                         <SeniorMemberActions
                           member={member}
                           user={user}

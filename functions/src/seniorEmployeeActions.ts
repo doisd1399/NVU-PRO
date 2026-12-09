@@ -112,6 +112,25 @@ export const reactivateSeniorAccount = functions.region(...CALLABLE_REGIONS).htt
     } });
 });
 
+/** Explicit unblock: never recreates a deleted identity or reattaches a removed fleet. */
+export const recoverSeniorBlockedAccount = functions.region(...CALLABLE_REGIONS).https.onCall(async (data, context) => {
+  const actor = await getActor(context), payload = getPayload(data);
+  const targetUserId = asNonEmptyString(payload.targetUserId, "targetUserId");
+  const reason = asNonEmptyString(payload.reason, "reason");
+  if (reason.length < 5 || reason.length > 500 || payload.confirmation !== true)
+    throw new HttpsError("invalid-argument", "Informe um motivo de 5 a 500 caracteres e confirme a recuperação.");
+  requireTarget(actor, targetUserId);
+  return submitAccountCommand({ action: "RECOVER_BLOCKED_ACCOUNT", actorUid: actor.uid, targetUserId, reason, disabled: false,
+    buildPatch: target => {
+      if (!isBlockedAccount(target) || target.softDeleted === true || [target.status, target.accountStatus].some(v => ["deleted", "inactive", "suspended"].includes(text(v).toLowerCase())) || target.suspension?.active === true)
+        throw new HttpsError("failed-precondition", "A conta não está bloqueada de forma recuperável ou possui outra restrição ativa.");
+      const blocked = (value: unknown) => (BLOCKED_STATUSES as readonly string[]).includes(text(value).toLowerCase());
+      return { ...(blocked(target.accountStatus) ? { accountStatus: "active" } : {}),
+        ...(blocked(target.status) ? { status: target.companyId ? "active" : "pending" } : {}),
+        unblockedAt: new Date().toISOString(), unblockedBy: actor.uid, unblockReason: reason };
+    } });
+});
+
 export const deleteSeniorProfile = functions.region(...CALLABLE_REGIONS).https.onCall(async (data, context) => {
   const actor = await getActor(context), payload = getPayload(data), targetUserId = asNonEmptyString(payload.targetUserId, "targetUserId"), companyId = asNonEmptyString(payload.companyId, "companyId");
   if (payload.confirmation !== true) throw new HttpsError("failed-precondition", "A confirmação visual da exclusão é obrigatória.");

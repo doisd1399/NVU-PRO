@@ -33,7 +33,7 @@ import { useTripHistory } from "../../../hooks/useTripHistory";
 
 function DriversTab() {
   const navigate = useNavigate();
-  const { currentUser } = useSessionStore();
+  const { currentUser, isSeniorAuthenticated, seniorCompanyId } = useSessionStore();
   const {
     activeCompanyId,
     approveDriver,
@@ -536,7 +536,7 @@ function DriversTab() {
         const driver = sortedEmployees.find(item => item.id === optionsDriverId) as any;
         if (!driver) return null;
         const isAdmin = getDriverRoles(driver).includes("admin");
-        const canManageRoles = getDriverRoles(currentUser).includes("admin") || hasSeniorRole;
+        const canManageRoles = getDriverRoles(currentUser).some(role => role === "admin" || role === "owner") || hasSeniorRole || (isSeniorAuthenticated && seniorCompanyId === activeCompanyId);
         const options: DriverOption[] = [
           { id: "profile", label: "Ver Perfil", icon: Eye, onSelect: () => navigate(`/admin/driver/${driver.id}/perfil`, { state: { returnUrl: "/admin/fleet", returnState: { activeTab: "drivers" }, companyId: activeCompanyId } }) },
           { id: "assign", label: "Designar Trabalho", icon: Briefcase, onSelect: () => navigate("/admin/assign", { state: { preselectedDriverId: driver.id } }) },

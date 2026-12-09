@@ -16,6 +16,7 @@ import {
   deleteSeniorProfile,
   endSeniorOperationalSuspension,
   reactivateSeniorAccount,
+  recoverSeniorBlockedAccount,
   removeDriverFromFleetSenior,
   reverseSeniorSuspension,
   suspendSeniorAccount,
@@ -72,8 +73,9 @@ export function SeniorMemberActions({
   const operationalSuspended = member?.suspensionType === "operational" || member?.suspension?.type === "operational" || user?.operationalSuspension?.active === true;
   const accountStatus = user?.accountStatus || member?.accountStatus || user?.status;
   const accountSuspended = accountStatus === "suspended";
+  const accountBlocked = [accountStatus, user?.status, member?.suspensionType].some(value => ["blocked", "disabled"].includes(String(value || "").toLowerCase()));
   const accountDeleted = accountStatus === "deleted" || user?.deleted === true || user?.softDeleted === true;
-  const accountLabel = pendingActionId ? "Ação em processamento" : accountDeleted ? "Perfil excluído" : accountSuspended ? "Conta suspensa" : "Conta ativa";
+  const accountLabel = pendingActionId ? "Ação em processamento" : accountDeleted ? "Perfil excluído" : accountBlocked ? "Conta bloqueada" : accountSuspended ? "Conta suspensa" : "Conta ativa";
 
   const reset = () => { setAction(null); setReason(""); setDuration("indefinite"); setConfirmed(false); };
   const close = () => { if (!busy) { reset(); setOpen(false); } };
@@ -81,7 +83,8 @@ export function SeniorMemberActions({
   const execute = async () => {
     if (!action || busy) return;
     if ((action === "suspend" || action === "delete" || action === "remove") && !reason.trim() && action !== "remove") return;
-    if (action === "delete" && !confirmed) return;
+    if ((action === "delete" || action === "unblock") && !confirmed) return;
+    if (action === "unblock" && (reason.trim().length < 5 || reason.trim().length > 500)) return;
     setBusy(true);
     try {
       const expiresAt = action === "suspend" && duration !== "indefinite"
@@ -102,6 +105,10 @@ export function SeniorMemberActions({
       } else if (action === "reverse") {
         await reverseSeniorSuspension(member.userId, companyId, member?.suspension?.actionId);
         onUpdated?.({ accountStatus: "active", suspension: { ...(user?.suspension || {}), active: false } });
+      } else if (action === "unblock") {
+        await recoverSeniorBlockedAccount(member.userId, reason.trim(), confirmed);
+        onUpdated?.({ accountStatus: "active", ...( ["blocked", "disabled"].includes(String(user?.status || "").toLowerCase()) ? { status: user?.companyId ? "active" : "pending" } : {}) });
+        toast.success("Conta desbloqueada no servidor.");
       } else if (action === "delete") {
         await deleteSeniorProfile(member.userId, reason.trim(), confirmed, companyId);
         onUpdated?.({ accountStatus: "deleted", deleted: true, softDeleted: true });
@@ -116,15 +123,15 @@ export function SeniorMemberActions({
   };
 
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "NV";
-  const needsReason = action === "suspend" || action === "delete";
+  const needsReason = action === "suspend" || action === "delete" || action === "unblock";
   const actionLabel = action === "remove" ? "Remover da frota" : action === "suspend" ? "Suspender conta" : action === "reactivate" ? "Reativar conta"
-    : action === "end-operational" ? "Encerrar suspensão" : action === "reverse" ? "Reverter suspensão" : "Excluir perfil/conta";
+    : action === "end-operational" ? "Encerrar suspensão" : action === "reverse" ? "Reverter suspensão" : action === "unblock" ? "Recuperar conta bloqueada" : "Excluir perfil/conta";
   const actionHint = action === "remove" ? "Remove somente o vínculo desta frota; a conta e o histórico continuam."
     : action === "suspend" ? "Atualiza Authentication, Firestore e sessões do funcionário."
     : action === "reactivate" ? "Reativa a conta pelo backend administrativo."
     : action === "end-operational" ? "Finaliza somente a suspensão operacional ativa."
     : action === "reverse" ? "Reverte a suspensão administrativa registrada."
-    : "Exclusão recuperável: os dados históricos compartilhados são preservados e o acesso é revogado.";
+    : action === "unblock" ? "Restaura o acesso à conta sem recriar vínculos removidos nem alterar viagens." : "Exclusão recuperável: os dados históricos compartilhados são preservados e o acesso é revogado.";
   const danger = action === "delete" || action === "remove";
   const option = (id: string, label: string, hint: string, Icon: LucideIcon, pick: () => void, tone?: "warn" | "danger" | "accent") => (
     <button type="button" key={id} className="nvu-senior-action" data-action={id} data-tone={tone} onClick={pick}>
@@ -159,11 +166,12 @@ export function SeniorMemberActions({
             </div>
             {!action ? (
               <>
-                <section className="nvu-senior-group" aria-label="Frota">
+                {accountBlocked && !accountDeleted && <section className="nvu-senior-group" aria-label="Recuperação de conta"><h3>Recuperação de conta</h3>{option("unblock", "Recuperar conta bloqueada", "Desbloqueia o acesso com motivo e confirmação.", RotateCcw, () => setAction("unblock"), "accent")}</section>}
+                {companyId && <section className="nvu-senior-group" aria-label="Frota">
                   <h3>Frota</h3>
                   {option("remove", "Remover da frota", "Remove somente o vínculo desta frota e preserva a conta e o histórico.", UserMinus, () => setAction("remove"))}
-                </section>
-                {(!operationalSuspended && !accountSuspended && !accountDeleted || operationalSuspended || accountSuspended) && (
+                </section>}
+                {companyId && !accountBlocked && (!operationalSuspended && !accountSuspended && !accountDeleted || operationalSuspended || accountSuspended) && (
                   <section className="nvu-senior-group" aria-label="Conta">
                     <h3>Conta</h3>
                     {!operationalSuspended && !accountSuspended && !accountDeleted && option("suspend", "Suspender conta", "Atualiza Authentication, Firestore e sessões.", ShieldAlert, () => setAction("suspend"), "warn")}
@@ -172,10 +180,10 @@ export function SeniorMemberActions({
                     {accountSuspended && option("reverse", "Reverter suspensão", "Reverte a suspensão administrativa registrada.", RotateCcw, () => setAction("reverse"))}
                   </section>
                 )}
-                <section className="nvu-senior-group" aria-label="Zona de risco">
+                {companyId && <section className="nvu-senior-group" aria-label="Zona de risco">
                   <h3>Zona de risco</h3>
                   {option("delete", "Excluir perfil/conta", "Soft-delete recuperável; dados históricos compartilhados serão preservados.", Trash2, () => setAction("delete"), "danger")}
-                </section>
+                </section>}
               </>
             ) : (
               <div className="nvu-senior-form">
@@ -183,11 +191,12 @@ export function SeniorMemberActions({
                 <div><h3>{actionLabel}</h3><p>{actionHint}</p></div>
                 {needsReason && <label className="nvu-senior-field">Motivo<textarea value={reason} onChange={e => setReason(e.target.value)} rows={3} placeholder="Informe o motivo" /></label>}
                 {action === "suspend" && <label className="nvu-senior-field">Prazo<ModalSelect title="Prazo da suspensão" value={duration} onChange={e => setDuration(e.target.value)} className="nvu-senior-input"><option value="1">1 hora</option><option value="24">1 dia</option><option value="168">7 dias</option><option value="720">30 dias</option><option value="indefinite">Indeterminado</option></ModalSelect></label>}
+                {action === "unblock" && <label className="nvu-senior-check"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />Confirmo a recuperação do acesso desta conta.</label>}
                 {action === "delete" && <label className="nvu-senior-check"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />Confirmo a exclusão recuperável do perfil/conta e entendo que o acesso será revogado.</label>}
                 <div className="nvu-central-dialog-actions">
                   <button type="button" onClick={() => reset()} disabled={busy}>Cancelar</button>
                   <button type="button" data-primary={danger ? undefined : "true"} data-orange={danger ? "true" : undefined} onClick={() => void execute()}
-                    disabled={busy || (action === "delete" && !confirmed) || (needsReason && !reason.trim())}>
+                    disabled={busy || ((action === "delete" || action === "unblock") && !confirmed) || (action === "unblock" && (reason.trim().length < 5 || reason.trim().length > 500)) || (needsReason && !reason.trim())}>
                     {busy ? <><Loader2 className="animate-spin" size={16} aria-hidden="true" />Processando...</> : actionLabel}
                   </button>
                 </div>

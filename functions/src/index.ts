@@ -168,7 +168,7 @@ export { reconstructOperationHistoricalState, simulateNextTrip, simulateReplay, 
 export { getOperationalQueues, configureOperationalQueues, refreshOperationalQueueContract, refreshOperationalQueueFolder, refreshOperationalQueueVehicle, refreshOperationalQueueTrailer } from "./operationalQueues";
 
 // Officially recovered senior administration callables (read-only source recovery).
-export { removeDriverFromFleetSenior, suspendSeniorAccount, reactivateSeniorAccount, deleteSeniorProfile, reverseSeniorSuspension, endSeniorOperationalSuspension, listSeniorSuspendedMembers } from "./seniorEmployeeActions";
+export { removeDriverFromFleetSenior, suspendSeniorAccount, reactivateSeniorAccount, recoverSeniorBlockedAccount, deleteSeniorProfile, reverseSeniorSuspension, endSeniorOperationalSuspension, listSeniorSuspendedMembers } from "./seniorEmployeeActions";
 export { previewSeniorMemberTripRemoval, removeAllMemberTripsSenior } from "./seniorTripRemoval";
 export { updateWorkModeAvailability } from "./workModeAvailability";
 
