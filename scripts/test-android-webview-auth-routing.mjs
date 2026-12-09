@@ -36,10 +36,10 @@ const checks = [
     "keeps Firebase popup fallback in the browser path, after Android selects native auth",
     (() => {
       const start = authSource.indexOf("export async function signInWithGoogleAccount()");
-      const end = authSource.indexOf("\\n}\\n", start);
+      const end = authSource.indexOf("\n}\n", start);
       const body = start >= 0 && end >= 0 ? authSource.slice(start, end) : "";
       const popupStart = authSource.indexOf("async function signInWithWebPopup");
-      const popupEnd = authSource.indexOf("\\n}\\n", popupStart);
+      const popupEnd = authSource.indexOf("\n}\n", popupStart);
       const popupBody = popupStart >= 0 && popupEnd >= 0 ? authSource.slice(popupStart, popupEnd) : "";
       const androidBranch = body.indexOf('if (environment === "android")');
       const browserFallback = body.indexOf("return await signInWithWebPopup(attempt)");
