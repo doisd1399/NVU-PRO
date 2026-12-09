@@ -318,4 +318,93 @@
   html:root body .nvu-simulator-modal [role="option"] { min-height: 42px; padding: 8px 12px !important; border-radius: 12px !important; border-color: var(--nvu-line, rgb(148 163 184 / .35)) !important; }
   html:root body .nvu-simulator-modal [role="option"][aria-selected="true"] { border-color: rgb(45 212 191 / .7) !important; }
   html:root body .nvu-simulator-modal [role="listbox"] > div { grid-column: 1 / -1; }
+
+  /* ══ Fase 3: telas que ainda esticavam de uma borda à outra ══ */
+  :root { --lsx-context-w: clamp(210px, 33vw, 300px); }
+
+  /* Cabeçalho padrão: título e descrição à esquerda; empresa e simulador juntos, encostados na borda direita (o nome da empresa
+     não fica mais solto no meio da linha: Assistente, Chat, Operações e as outras páginas de ferramentas). */
+  html:root body .nvu-central-page:not(.nvu-landscape-central) .nvu-workspace-page-heading:has(.nvu-central-company-row) { grid-template-columns: minmax(0, 1fr) auto; }
+  html:root body .nvu-central-page:not(.nvu-landscape-central) .nvu-workspace-page-heading .nvu-central-company-row { justify-content: flex-end; gap: 12px; max-width: min(440px, 46vw); }
+  html:root body .nvu-central-page:not(.nvu-landscape-central) .nvu-workspace-page-heading .nvu-central-company-name { flex: 0 1 auto; min-width: 0; }
+  html:root body .nvu-central-page:not(.nvu-landscape-central) .nvu-workspace-page-heading .nvu-central-company-name h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Moldura nas páginas sem trilho lateral (Assistente, Chat): o conteúdo não entra na faixa da câmera. */
+  html:root body:not(:has(.nvu-workspace-dock-region)) .nvu-native-android .nvu-native-content:has(> .nvu-central-page) {
+    padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  /* ── Assistente de voz (colunas lista): controle à esquerda; perguntas rápidas e decisões à direita ── */
+  html:root body .nvu-assistant-page .nvu-central-stack {
+    display: grid !important; grid-template-columns: minmax(0, 40fr) minmax(0, 60fr); grid-template-rows: auto auto auto minmax(0, 1fr);
+    align-items: start; column-gap: var(--lsx-gap); row-gap: 10px !important;
+  }
+  html:root body .nvu-assistant-page .nvu-central-stack > * { grid-column: 1; min-width: 0; margin: 0 !important; }
+  html:root body .nvu-assistant-page .nvu-central-stack > .nvu-workspace-page-heading { grid-column: 1 / -1; }
+  html:root body .nvu-assistant-page .nvu-central-stack > .nvu-assistant-body { grid-column: 2; grid-row: 2 / -1; }
+  html:root body .nvu-assistant-page .nvu-assistant-bar { min-height: 0; padding-block: 8px !important; }
+  html:root body .nvu-assistant-page .nvu-voice-choice-type label { min-height: 34px; padding-block: 6px !important; }
+  html:root body .nvu-assistant-page .nvu-voice-hint { margin: 0 !important; font-size: 11.5px; line-height: 1.4; }
+  html:root body .nvu-assistant-page .nvu-ov { gap: 8px !important; }
+  html:root body .nvu-assistant-page .nvu-ov-kinds button { min-height: 36px; padding-block: 4px; }
+  html:root body .nvu-assistant-page .nvu-ov-head { min-height: 38px; }
+  html:root body .nvu-assistant-page .nvu-ov-listen { min-height: 36px; }
+
+  /* ── Chat: conversas e diretório em grade de cartões no desenho do retrato ── */
+  html:root body .nvu-chat-page .nvu-chat-list { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px 10px; }
+  html:root body .nvu-chat-page .nvu-chat-list > li { min-width: 0; }
+
+  /* ── Contexto (motorista ou empresa e simulador) na linha do título, encostado na borda direita: Relatórios, Histórico,
+        Atividade, Resultados e Operações. A placa deixa de ficar acima do título; a página começa a 8 px da barra superior. ── */
+  html:root body :is(.nvu-native-content, .nvu-route-content > div):has(> .nvu-workspace-identity) {
+    display: grid; grid-template-columns: minmax(0, 1fr) var(--lsx-context-w); align-content: start;
+  }
+  html:root body .nvu-native-content:has(> .nvu-workspace-identity) { padding-top: 8px !important; }
+  /* Empresa: a folga de 40 px do conteúdo (AdminLayout, p-10) vira a mesma moldura de 8 px do motorista. */
+  html:root body .nvu-route-content:has(> div > .nvu-workspace-identity) { padding: 8px 8px 16px !important; }
+  html:root body :is(.nvu-native-content, .nvu-route-content > div):has(> .nvu-workspace-identity) > * { grid-column: 1 / -1; min-width: 0; }
+  html:root body :is(.nvu-native-content, .nvu-route-content > div) > .nvu-workspace-identity { grid-column: 2; grid-row: 1; z-index: 3; align-self: start; max-width: none; margin: 0 !important; padding: 0 !important; }
+  html:root body :is(.nvu-native-content, .nvu-route-content > div) > .nvu-workspace-identity ~ * { grid-row: 1; }
+  html:root body .nvu-profile-stack.nvu-identity-stack {
+    display: grid !important; grid-template-columns: minmax(0, 1fr) var(--lsx-context-w); align-content: start; padding-top: 8px !important;
+  }
+  html:root body .nvu-profile-stack.nvu-identity-stack > * { grid-column: 1 / -1; min-width: 0; margin-top: 0 !important; }
+  html:root body .nvu-profile-stack.nvu-identity-stack > .nvu-identity-strip { grid-column: 2; grid-row: 1; z-index: 3; align-self: start; }
+  html:root body .nvu-profile-stack.nvu-identity-stack > .nvu-identity-strip + * { grid-row: 1; padding-top: 0 !important; }
+  html:root body .nvu-profile-stack.nvu-identity-stack .nvu-driver-page-heading { min-height: 38px; margin: 0 0 8px !important; padding-right: calc(var(--lsx-context-w) + 12px); }
+  html:root body .nvu-profile-stack.nvu-identity-stack .nvu-driver-page-heading h1 { font-size: 19px !important; line-height: 1.2 !important; }
+  html:root body .nvu-profile-stack.nvu-identity-stack .nvu-driver-page-heading p { margin-top: 3px !important; font-size: 12px; }
+
+  /* ── Relatórios: título na linha do contexto; Semanal | Mensal (e Da Empresa | Dos Funcionários) como controles segmentados
+        na mesma linha; fechamentos em grade, o primeiro visível na primeira tela ── */
+  html:root body .nvu-company-reports { min-height: 0 !important; padding-bottom: 12px !important; }
+  html:root body .nvu-company-reports-inner { padding-top: 0 !important; gap: 10px !important; }
+  html:root body .nvu-company-reports-inner > * { margin: 0 !important; }
+  html:root body .nvu-company-reports-heading { min-height: 38px; padding: 0 calc(var(--lsx-context-w) + 12px) 0 0 !important; }
+  html:root body .nvu-company-reports-controls { display: flex !important; flex-wrap: wrap; gap: 10px !important; }
+  html:root body .nvu-company-reports-controls > * { margin: 0 !important; }
+  html:root body .nvu-company-reports-toggle { display: inline-flex !important; width: auto !important; gap: 4px !important; }
+  html:root body .nvu-company-reports-toggle > button { flex: none !important; width: auto !important; min-width: 108px; min-height: 34px !important; height: 34px; padding: 0 14px !important; border-radius: 10px !important; font-size: 12.5px; white-space: nowrap; }
+  html:root body .nvu-company-reports-history > div:first-child { margin-bottom: 8px !important; }
+  html:root body .nvu-company-reports-list { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); align-items: start; gap: 10px !important; }
+  html:root body .nvu-company-reports-list > :not(.nvu-company-report-card) { grid-column: 1 / -1; }
+  html:root body .nvu-company-reports-list > .nvu-company-report-card { margin: 0 !important; }
+
+  /* ── Histórico: voltar, título e "Todos os Motoristas" numa linha; ordenar e filtros na mesma linha, antes do contexto;
+        cartões em grade no tamanho do retrato; o botão do resumo fica dentro da moldura (fora do trilho lateral) ── */
+  html:root body .nvu-trip-history > .nvu-trip-history-header { align-items: center !important; gap: 12px; min-height: 38px; margin-bottom: 10px !important; padding-top: 0 !important; }
+  html:root body :is(.nvu-native-content, .nvu-route-content > div):has(> .nvu-workspace-identity) .nvu-trip-history > .nvu-trip-history-header { padding-right: calc(var(--lsx-context-w) + 12px); }
+  html:root body .nvu-trip-history-header > div:first-child { flex-direction: row !important; align-items: center; gap: 12px !important; min-width: 0; }
+  html:root body .nvu-trip-history-header > div:first-child > div + div { margin-top: 0 !important; padding-left: 0 !important; }
+  html:root body .nvu-trip-history-list { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; gap: 10px !important; }
+  html:root body .nvu-trip-history-list > * { margin: 0 !important; }
+  html:root body .nvu-trip-history-list > :not(.nvu-trip-card) { grid-column: 1 / -1; }
+  html:root body:has(.nvu-workspace-dock-region) :is(.nvu-native-content, .nvu-route-content) .fixed.right-4.bottom-6 { right: calc(var(--nvu-page-right) + 8px) !important; }
+
+  /* ── Atividade: viagens em grade de duas colunas (o valor fica perto do texto da linha) ── */
+  html:root body .nvu-driver-activity-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html:root body .nvu-driver-activity-list > :not(.nvu-driver-activity-row) { grid-column: 1 / -1; }
+  html:root body .nvu-driver-activity-list > .nvu-driver-activity-row { min-width: 0; min-height: 60px; padding: 8px 12px; }
+  /* A segunda viagem do dia fica ao lado da primeira: sem a linha de cima (ela seguiria a linha do dia e sairia desalinhada). */
+  html:root body .nvu-driver-activity-list > .nvu-driver-activity-day + .nvu-driver-activity-row + .nvu-driver-activity-row { border-top: 0; }
 }
