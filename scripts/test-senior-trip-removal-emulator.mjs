@@ -35,7 +35,8 @@ for (const uid of ["senior-1", "cheater", "honest", "blocked-user", "blocked-leg
   await auth.createUser({ uid, email: `${uid}@example.test` }).catch(() => undefined);
   await db.doc(`users/${uid}`).set({ name: uid, email: `${uid}@example.test`, status: "active", accountStatus: "active" });
 }
-await db.doc("users/blocked-user").set({ name: "Bloqueado", status: "blocked", accountStatus: "blocked", blockedReason: "Trapaça" });
+await db.doc("users/blocked-user").set({ name: "Bloqueado", status: "blocked", accountStatus: "blocked", companyId: "f1", blockedReason: "Trapaça" });
+await db.doc("companyMembers/blocked-user_f1").set({ userId: "blocked-user", companyId: "f1", status: "active", roles: ["driver"] });
 await auth.updateUser("blocked-user", { disabled: true });
 await db.doc("users/blocked-legacy").set({ name: "Legado", status: "disabled" });
 await db.doc("frotas/f1").set({ companyName: "Frota 1", ownerId: "honest", status: "active" });

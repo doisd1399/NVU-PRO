@@ -58,8 +58,8 @@ npm ci --ignore-scripts --no-audit --no-fund --prefer-offline --cache "$HOME/.np
 npm --prefix functions ci --ignore-scripts --no-audit --no-fund --prefer-offline --cache "$HOME/.npm" --registry=https://registry.npmjs.org/ --strict-ssl=true
 npm --prefix functions run build
 
-# Tests in verify:release use only unit fixtures and Firebase Emulator Suite
-# explicitly pinned to demo-nvu-v36-4-staging. No live production calls are made.
+# The same-commit qa:release report must pass before a production APK can be assembled.
+# QA uses Firebase Emulator Suite and an Android AVD; no live production calls are made.
 export FIREBASE_CLI_DISABLE_TELEMETRY=1
 NVU_RELEASE_TEST_NODE_OPTIONS="${NODE_OPTIONS:-}"
 export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--import=\"$ROOT/scripts/guard-loopback-network.mjs\""
@@ -135,7 +135,7 @@ cat > "$OUT/RELEASE_PROVENANCE.md" <<REPORT
 - versionCode: $NVU_RELEASE_VERSION_CODE
 - applicationId: com.nvu.operacional
 - Firebase Android config project: $EXPECTED_PROJECT
-- Scope: canonical membership/revocation, receipt authorization and offline retention, bounded ranking refresh and confirmed persistent snapshots; approved profile layout preserved
+- Scope: Senior Panel company-role promotion; audited recovery of blocked accounts; audited restoration of server-confirmed trips and operation slots; canonical ranking/competition/reward projections reconciled by existing server triggers
 - Web/native source: no production deploy, backfill, replay, or production data writes
 - APK: $APK_NAME
 - Build identity: ${NVU_BUILD_ID:-local-release}
