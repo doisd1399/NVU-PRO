@@ -67,11 +67,14 @@ jobs:
           cd android
           ./gradlew :app:testQaUnitTest :app:assembleQa --no-daemon --console=plain
           test -s app/build/outputs/apk/qa/app-qa.apk
-      - name: Validar o teste Android antes de iniciar o emulador
+      - name: Validar os testes críticos antes de iniciar o emulador
         run: |
           node --check scripts/qa/android-ui.mjs
           node --check scripts/qa/android-device.mjs
           node --test scripts/qa/android-ui.test.mjs
+          node scripts/test-android-webview-auth-routing.mjs
+          node scripts/test-senior-administration-contract.mjs
+          node scripts/test-senior-moderation-ui.mjs
       - name: Habilitar aceleração KVM do Android quando disponível
         run: |
           if [[ -e /dev/kvm ]]; then
