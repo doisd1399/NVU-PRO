@@ -24,52 +24,81 @@ if(online.length>1&&!process.env.NVU_QA_ANDROID_SERIAL)blocked('Defina NVU_QA_AN
 function run(cmd,args,cwd=root,timeout=120000,encoding='utf8'){
   return spawnSync(cmd,args,{cwd,env,encoding,timeout,maxBuffer:32*1024*1024});
 }
-function call(cmd,args,cwd=root){
-  const r=run(cmd,args,cwd,720000);
+function call(cmd,args,cwd=root,timeout=120000){
+  const r=run(cmd,args,cwd,timeout);
   if(r.error||r.status!==0)throw Error(r.error?.message||r.stderr||r.stdout||('Comando falhou: '+cmd));
   return r.stdout||'';
 }
 function adbCall(args,timeout=120000){
-  return call(adb,['-s',serial,...args],root);
+  return call(adb,['-s',serial,...args],root,timeout);
 }
 const pkg='com.nvu.operacional.qa';
 const activity=pkg+'/com.nvu.operacional.MainActivity';
 const app=path.join(root,'android/app/build/outputs/apk/qa/app-qa.apk');
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
 function diagnostics(name){
+  try{fs.writeFileSync(path.join(dir,name+'-devices.log'),call(adb,['devices','-l'],root,15000));}catch(error){fs.writeFileSync(path.join(dir,name+'-devices-error.log'),String(error));}
   try{fs.writeFileSync(path.join(dir,name+'-logcat.log'),adbCall(['logcat','-d','-v','threadtime'],90000));}catch(error){fs.writeFileSync(path.join(dir,name+'-logcat-error.log'),String(error));}
   for(const [label,args] of [
     ['exit-info',['shell','dumpsys','activity','exit-info',pkg]],
     ['activities',['shell','dumpsys','activity','activities']],
     ['package',['shell','dumpsys','package',pkg]]
   ]){
-    try{fs.writeFileSync(path.join(dir,name+'-'+label+'.log'),adbCall(args,90000));}catch(error){fs.writeFileSync(path.join(dir,name+'-'+label+'-error.log'),String(error));}
+    try{fs.writeFileSync(path.join(dir,name+'-'+label+'.log'),adbCall(args,30000));}catch(error){fs.writeFileSync(path.join(dir,name+'-'+label+'-error.log'),String(error));}
   }
   try{
     const shot=run(adb,['-s',serial,'exec-out','screencap','-p'],root,30000,null);
     if(!shot.error&&shot.status===0&&shot.stdout?.length)fs.writeFileSync(path.join(dir,name+'-screen.png'),shot.stdout);
   }catch{}
-  try{
-    adbCall(['shell','uiautomator','dump','--compressed','/sdcard/nvu-qa-window.xml'],60000);
-    call(adb,['-s',serial,'pull','/sdcard/nvu-qa-window.xml',path.join(dir,name+'-window.xml')]);
-  }catch(error){fs.writeFileSync(path.join(dir,name+'-uiautomator-error.log'),String(error));}
 }
-const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+function blockEnvironment(message){
+  diagnostics('environment');
+  atomicJson(path.join(dir,'result.json'),{status:'BLOCKED',package:pkg,serial,reason:message});
+  console.error('QA_ANDROID_UNAVAILABLE: '+message);
+  process.exit(2);
+}
+
+async function waitForPackageManager(){
+  const deadline=Date.now()+120000;
+  let last='O serviço PackageManager ainda não respondeu.';
+  while(Date.now()<deadline){
+    const state=run(adb,['-s',serial,'get-state'],root,10000);
+    if(!state.error&&state.status===0&&String(state.stdout||'').trim()==='device'){
+      const check=run(adb,['-s',serial,'shell','cmd','package','list','packages'],root,15000);
+      const output=String(check.stdout||'')+'\n'+String(check.stderr||'');
+      if(!check.error&&check.status===0&&/^package:/m.test(output))return;
+      last=output.trim().slice(-1000)||String(check.error||'comando package sem resposta');
+      if(/Can't find service: package/.test(last)){
+        const recent=run(adb,['-s',serial,'logcat','-d','-t','500'],root,12000);
+        const log=String(recent.stdout||'')+'\n'+String(recent.stderr||'');
+        if(/Fatal signal.*system_server|Cmdline: system_server|Process: system_server.*died/i.test(log)){
+          blockEnvironment('O Android Emulator perdeu o system_server/PackageManager antes da instalação. O teste foi interrompido como falha do AVD, não do APK. Última resposta: '+last);
+        }
+      }
+    }else{
+      last=String(state.stdout||'')+' '+String(state.stderr||'')+' '+String(state.error||'device ainda não está online');
+    }
+    await pause(2000);
+  }
+  blockEnvironment('O AVD não disponibilizou o PackageManager em 120 segundos. Última resposta: '+last);
+}
 
 async function openAndVerify(name,restart){
   let previousPid='';
   if(restart){
     try{previousPid=adbCall(['shell','pidof',pkg]).trim();}catch{}
-    adbCall(['shell','am','force-stop',pkg]);
+    adbCall(['shell','am','force-stop',pkg],30000);
     await pause(1500);
   }
-  adbCall(['logcat','-c']);
+  adbCall(['logcat','-c'],30000);
   const started=adbCall(['shell','am','start','-W','-n',activity],90000);
   fs.writeFileSync(path.join(dir,name+'-start.log'),started);
   let resumed=false;
   let activityState='';
   for(let attempt=0;attempt<45;attempt++){
-    activityState=adbCall(['shell','dumpsys','activity','activities'],60000);
+    activityState=adbCall(['shell','dumpsys','activity','activities'],30000);
     const top=activityState.split('\n').find(line=>/mResumedActivity|topResumedActivity|Resumed: ActivityRecord/.test(line))||'';
     if(top.includes(pkg)&&top.includes('MainActivity')){resumed=true;break;}
     await pause(2000);
@@ -78,9 +107,8 @@ async function openAndVerify(name,restart){
     fs.writeFileSync(path.join(dir,name+'-activities-last.log'),activityState);
     diagnostics(name);
     const log=fs.existsSync(path.join(dir,name+'-logcat.log'))?fs.readFileSync(path.join(dir,name+'-logcat.log'),'utf8'):'';
-    if(/ANR in com\.google\.android\.bluetooth|ANR in com\.android\.phone|ANR in system_server/.test(log)){
-      atomicJson(path.join(dir,'result.json'),{status:'BLOCKED',package:pkg,serial,reason:'O AVD apresentou ANR em serviços do próprio Android durante a inicialização do app; teste interrompido como ambiente instável, sem aprovar a liberação.'});
-      process.exit(2);
+    if(/ANR in com\.google\.android\.bluetooth|ANR in com\.android\.phone|ANR in system_server|Fatal signal.*system_server/i.test(log)){
+      blockEnvironment('O AVD travou em um serviço do próprio Android durante a abertura do APK; o teste foi interrompido como falha do ambiente, sem aprovar a liberação.');
     }
     throw Error('A MainActivity não chegou ao estado resumed em 90 segundos: '+name);
   }
@@ -88,9 +116,9 @@ async function openAndVerify(name,restart){
   let xml='';
   for(let attempt=0;attempt<12;attempt++){
     try{
-      adbCall(['shell','uiautomator','dump','--compressed','/sdcard/nvu-qa-window.xml'],60000);
+      adbCall(['shell','uiautomator','dump','--compressed','/sdcard/nvu-qa-window.xml'],30000);
       const local=path.join(dir,name+'-window.xml');
-      call(adb,['-s',serial,'pull','/sdcard/nvu-qa-window.xml',local]);
+      call(adb,['-s',serial,'pull','/sdcard/nvu-qa-window.xml',local],root,30000);
       xml=fs.readFileSync(local,'utf8');
       if(xml.includes('Fazer Login')&&xml.includes('Entrar com Google'))break;
     }catch{}
@@ -113,25 +141,27 @@ async function openAndVerify(name,restart){
 }
 
 try{
-  call(process.execPath,['node_modules/@capacitor/cli/bin/capacitor','sync','android']);
-  call(process.execPath,['scripts/prepare-capacitor-assets.mjs']);
-  const gradle=process.platform==='win32'?'gradlew.bat':'bash';
-  const args=process.platform==='win32'?[]:['./gradlew'];
-  const build=call(gradle,[...args,':app:testQaUnitTest',':app:assembleQa','--no-daemon','--console=plain'],path.join(root,'android'));
-  fs.writeFileSync(path.join(dir,'gradle.log'),build);
-  if(!fs.existsSync(app))throw Error('APK QA não foi gerado: '+app);
+  if(!fs.existsSync(app)||fs.statSync(app).size<1024*1024){
+    throw Error('APK QA pré-compilado não encontrado ou inválido. O workflow deve executar o passo de compilação antes de iniciar o AVD: '+app);
+  }
+  await waitForPackageManager();
   adbCall(['install','-r',app],180000);
-  // This is the isolated .qa package; production app data is never cleared.
-  adbCall(['shell','pm','clear',pkg],60000);
+  const installed=adbCall(['shell','pm','path',pkg],30000);
+  if(!installed.includes('package:'))throw Error('O PackageManager não confirmou a instalação do APK QA.');
+  adbCall(['shell','pm','clear',pkg],30000);
   await openAndVerify('firstBoot',false);
   await openAndVerify('afterProcessRestart',true);
   atomicJson(path.join(dir,'result.json'),{
     status:'PASS',package:pkg,serial,cases:['firstBoot','afterProcessRestart'],
-    coverage:'Instalação do APK QA isolado, abertura real da MainActivity, tela de login visível no WebView por UIAutomator e nova abertura após force-stop. Não declara OAuth nem interação com o jogo GTO como testados.'
+    coverage:'APK QA pré-compilado antes do AVD; instalação real, abertura da MainActivity, tela de login visível no WebView por UIAutomator e nova abertura após force-stop. Não declara OAuth nem interação com o jogo GTO como testados.'
   });
   console.log('QA_ANDROID_PASS',2);
 }catch(error){
+  const message=String(error);
+  if(/Can't find service: package|adb: device offline|device not found|device is offline|device unauthorized/i.test(message)){
+    blockEnvironment('O AVD perdeu a conexão ou o serviço PackageManager durante o teste. '+message);
+  }
   diagnostics('failure');
-  atomicJson(path.join(dir,'result.json'),{status:'FAIL',package:pkg,serial,reason:String(error)});
+  atomicJson(path.join(dir,'result.json'),{status:'FAIL',package:pkg,serial,reason:message});
   throw error;
 }
