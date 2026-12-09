@@ -16,7 +16,7 @@ const stubs = [
   [/\/SeniorMemberActions$/, `export const SeniorMemberActions = () => null;`],
   [/services\/seniorAccountAdministrationService$/, `export const endSeniorOperationalSuspension = async () => {}; export const reverseSeniorSuspension = async () => {};
     export const SENIOR_TRIP_REMOVAL_CONFIRMATION = "REMOVER TODAS AS VIAGENS"; export const previewSeniorMemberTripRemoval = async () => ({ activeTrips: 0, byCompany: [] }); export const removeAllMemberTripsSenior = async () => ({});
-    export const recoverSeniorBlockedAccount = async () => ({ success: true }); export const listSeniorTripRemovalAudits = async () => ({ audits: [] });
+    export const SENIOR_TRIP_RESTORE_CONFIRMATION = "RECUPERAR VIAGENS"; export const recoverSeniorBlockedAccount = async () => ({ success: true }); export const listSeniorTripRemovalAudits = async () => ({ audits: [] });
     export const previewSeniorTripRestore = async () => ({ trips: [], available: 0 }); export const restoreSeniorMemberTrips = async () => ({ success: true, restored: 0 });`],
   [/lib\/simulatorOptions$/, `export const formatSimulatorLabel = v => v || "";`],
   [/lib\/driverDisplayIdentity$/, `export const driverDisplayIdentity = u => ({ name: u.name || "Sem nome", profilePhotoURL: "" });`],
@@ -82,7 +82,7 @@ assert.match(server, /requireActiveSenior\(context\)/, "somente Sênior ativo");
 assert.match(server, /TRIP_REMOVAL_CONFIRMATION = "REMOVER TODAS AS VIAGENS"/);
 const code = server.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "").replace(/walletsUntouched|notificationsSent/g, "");
 assert.ok(!/wallet|saldo|balance|notification|prize|premio/i.test(code), "o servidor não mexe em carteiras/saldos/prêmios nem envia notificações");
-assert.match(read("functions/src/index.ts"), /previewSeniorMemberTripRemoval, removeAllMemberTripsSenior \} from "\.\/seniorTripRemoval"/, "funções exportadas");
+assert.ok(read("functions/src/index.ts").includes("previewSeniorMemberTripRemoval, removeAllMemberTripsSenior, listSeniorTripRemovalAudits, previewSeniorTripRestore, restoreSeniorMemberTrips"));
 assert.ok(server.includes("export const restoreSeniorMemberTrips"));
 assert.ok(server.includes("restorationSlotPatch"));
 assert.ok(read("functions/src/index.ts").includes("listSeniorTripRemovalAudits, previewSeniorTripRestore, restoreSeniorMemberTrips"));

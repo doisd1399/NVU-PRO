@@ -252,7 +252,7 @@ const restorationPatch = (row: RecordLike, item: RestoreItem, auditId: string, d
 };
 const restorationSlotPatch = (slot: FirebaseFirestore.DocumentSnapshot, item: RestoreItem, auditId: string, deletionActorUid: string, uid: string) => {
   if (!item.slotDeleted) return undefined;
-  if (!slot.exists || slot.get("deleted") !== true || slot.get("tripId") !== item.tripId ||
+  if (!slot.exists || slot.get("deleted") !== true || text(slot.get("tripId") || slot.id) !== item.tripId ||
       slot.get("deletedBy") !== deletionActorUid || slot.get("deletionAuditId") !== auditId ||
       slot.get("deletionReason") !== "SENIOR_REMOVE_ALL_MEMBER_TRIPS") return null;
   return { deleted: false, deletedAt: FieldValue.delete(), deletedBy: FieldValue.delete(),
