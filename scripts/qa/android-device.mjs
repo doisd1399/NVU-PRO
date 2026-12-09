@@ -17,7 +17,16 @@ call(adb,['-s',serial,'install','-r',app]);call(adb,['-s',serial,'install','-r',
 const cases=[];
 for(const name of ['firstBoot','afterProcessRestart']){
  if(name==='afterProcessRestart')call(adb,['-s',serial,'shell','am','force-stop',pkg]);
+ call(adb,['-s',serial,'logcat','-c']);
  const output=call(adb,['-s',serial,'shell','am','instrument','-w','-e','class','com.nvu.operacional.QaOfflineSmokeTest#'+name,pkg+'.test/androidx.test.runner.AndroidJUnitRunner']);
- fs.writeFileSync(path.join(dir,name+'.log'),output);if(!/OK \(1 test\)/.test(output)||/FAILURES!!!|INSTRUMENTATION_FAILED/.test(output))throw Error('Falha instrumental: '+name);cases.push(name);
+ fs.writeFileSync(path.join(dir,name+'.log'),output);
+ if(!/OK \\(1 test\\)/.test(output)||/FAILURES!!!|INSTRUMENTATION_FAILED/.test(output)){
+   let diagnostic='';
+   try { diagnostic=call(adb,['-s',serial,'logcat','-d','-v','threadtime']); fs.writeFileSync(path.join(dir,name+'-logcat.log'),diagnostic); } catch(error) { diagnostic=String(error); }
+   try { fs.writeFileSync(path.join(dir,name+'-exit-info.log'),call(adb,['-s',serial,'shell','dumpsys','activity','exit-info',pkg])); } catch {}
+   const relevant=diagnostic.split('\\n').filter(line=>/FATAL EXCEPTION|AndroidRuntime|Process: com\\.nvu|chromium|crash|SIGABRT|SIGSEGV|Fatal signal|INSTRUMENTATION/i.test(line)).slice(-100).join('\\n');
+   throw Error('Falha instrumental: '+name+'\\nSaída: '+output+'\\nDiagnóstico Android: '+relevant);
+ }
+ cases.push(name);
 }
 atomicJson(path.join(dir,'result.json'),{status:'PASS',package:pkg,serial,cases,coverage:'APK real em pacote isolado sem permissão INTERNET, render offline e persistência após am force-stop. OAuth e jogo GTO não são declarados testados.'});console.log('QA_ANDROID_PASS',cases.length);

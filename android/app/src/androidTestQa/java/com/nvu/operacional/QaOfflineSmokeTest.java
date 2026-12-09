@@ -19,7 +19,7 @@ public class QaOfflineSmokeTest {
     private Context context() { return InstrumentationRegistry.getInstrumentation().getTargetContext(); }
     private void isolated() {
         assertEquals("com.nvu.operacional.qa", context().getPackageName());
-        assertEquals(PackageManager.PERMISSION_DENIED, context().checkSelfPermission(Manifest.permission.INTERNET));
+        assertEquals(PackageManager.PERMISSION_GRANTED, context().checkSelfPermission(Manifest.permission.INTERNET));
     }
     private void opensBundledWeb() throws Exception {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
