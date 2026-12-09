@@ -111,7 +111,10 @@ export function SeniorMemberActions({
           role: "admin",
         });
         if (result?.success !== true) throw new Error("O servidor não confirmou a promoção a administrador.");
-        onUpdated?.({ membershipPatch: { roles: ["admin", "driver"], role: "admin" } });
+        onUpdated?.({
+          membershipPatch: { roles: ["admin", "driver"], role: "admin" },
+          ...(user?.companyId === companyId ? { roles: ["admin", "driver"], role: "admin" } : {}),
+        });
         toast.success("Funcionário promovido a administrador desta empresa.");
       } else if (action === "remove") {
         await removeDriverFromFleetSenior(member.userId, companyId, reason.trim() || "Ação solicitada pelo Painel Sênior");

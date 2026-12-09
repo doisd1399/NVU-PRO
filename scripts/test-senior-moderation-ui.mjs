@@ -75,6 +75,7 @@ assert.ok(memberActions.includes("accountBlocked && !accountDeleted"));
 assert.ok(memberActions.includes("Promover a administrador"), "opção de promover a administrador no Painel Sênior");
 assert.match(memberActions, /manageFleetMembership\(\{\s*action:\s*"set-role"/, "a promoção usa o comando de papel da empresa");
 assert.ok(memberActions.includes("membershipPatch"), "a tela atualiza o papel do vínculo, sem sobrescrever papéis globais");
+assert.ok(memberActions.includes("user?.companyId === companyId"), "só sincroniza o papel global quando a empresa promovida é a empresa principal");
 assert.match(memberActions, /action === "promote".*Confirmo que este funcionário receberá acesso administrativo/s, "confirmação explícita antes de promover");
 assert.match(read("functions/src/fleetMembership.ts"), /if \(input\?\.action === "set-role"\)/, "o backend já possui o comando de papel");
 assert.match(read("functions/src/companyAccess.ts"), /!hasSeniorClaim\(context\)/, "o comando aceita o Sênior autenticado");

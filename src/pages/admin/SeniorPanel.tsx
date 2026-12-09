@@ -1935,7 +1935,7 @@ export default function SeniorPanel() {
                               onUpdated={(patch) => {
                                 const { membershipPatch: rawMembershipPatch, ...userPatch } = patch;
                                 const membershipPatch = rawMembershipPatch && typeof rawMembershipPatch === "object"
-                                  ? rawMembershipPatch as Record<string, unknown>
+                                  ? rawMembershipPatch as Partial<typeof member>
                                   : null;
                                 setAllUsers((current) => current.map((item) => item.id === member.userId ? { ...item, ...userPatch } : item));
                                 if (patch.removedFromFleet) {
@@ -2146,7 +2146,7 @@ export default function SeniorPanel() {
                                 onUpdated={(patch) => {
                                   const { membershipPatch: rawMembershipPatch, ...userPatch } = patch;
                                   const membershipPatch = rawMembershipPatch && typeof rawMembershipPatch === "object"
-                                    ? rawMembershipPatch as Record<string, unknown>
+                                    ? rawMembershipPatch as Partial<typeof member>
                                     : null;
                                   setAllUsers((current) =>
                                     current.map((item) =>
