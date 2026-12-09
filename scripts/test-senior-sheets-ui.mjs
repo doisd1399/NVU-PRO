@@ -246,6 +246,27 @@ try {
     await shot(page, "member-actions-suspended");
     await context.close();
   });
+  await check("Ações do funcionário: conta bloqueada oferece recuperação com motivo e confirmação", async () => {
+    const { context, page } = await open("member", { seed: { __qaAccountStatus: "blocked" } });
+    await page.getByRole("button", { name: "Ações", exact: true }).click();
+    await page.getByTestId("senior-member-actions-sheet").waitFor();
+    assert(await page.locator(".nvu-senior-chip", { hasText: "Conta bloqueada" }).isVisible());
+    assert(await page.locator('[data-action="unblock"]').isVisible());
+    assert.equal(await page.locator('[data-action="suspend"]').count(), 0);
+    await page.locator('[data-action="unblock"]').click();
+    const confirm = page.locator(".nvu-central-dialog-actions > button").last();
+    assert.equal(await confirm.isDisabled(), true);
+    await page.locator(".nvu-senior-field textarea").fill("Revisão administrativa");
+    assert.equal(await confirm.isDisabled(), true, "a confirmação explícita também é obrigatória");
+    await page.locator(".nvu-senior-check input").check();
+    assert.equal(await confirm.isDisabled(), false);
+    await confirm.click();
+    await page.getByTestId("senior-member-actions-sheet").waitFor({ state: "detached" });
+    const calls = await page.evaluate(() => window.__calls);
+    assert.equal(calls.length, 1); assert.equal(calls[0].type, "recover-blocked");
+    assert.deepEqual(calls[0].args, ["u1", "Revisão administrativa", true]);
+    await context.close();
+  });
   await check("Gerenciar guias: padrão do app, enviar PDF novo, excluir com confirmação (sem depender do APK)", async () => {
     const { context, page } = await open("guides");
     await page.getByTestId("senior-guides-sheet").waitFor();
