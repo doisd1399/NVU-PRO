@@ -25,8 +25,6 @@ jobs:
   qa-and-release:
     runs-on: ubuntu-latest
     timeout-minutes: 180
-    env:
-      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -66,10 +64,18 @@ jobs:
           cd android
           ./gradlew :app:testQaUnitTest :app:assembleQa --no-daemon --console=plain
           test -s app/build/outputs/apk/qa/app-qa.apk
-      - name: Verificar modo de emulação por software
+      - name: Habilitar aceleração KVM do Android quando disponível
         run: |
-          test "$ANDROID_I_WANT_MY_TCG" = "yes"
-          echo "TCG de software habilitado para o Android Emulator."
+          if [[ -e /dev/kvm ]]; then
+            sudo chmod 666 /dev/kvm
+            if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+              echo "KVM disponível; o Android Emulator poderá usar aceleração de hardware."
+            else
+              echo "::warning::KVM existe, mas não ficou acessível; o emulador seguirá em TCG."
+            fi
+          else
+            echo "::warning::KVM não está disponível neste runner; o emulador seguirá em TCG."
+          fi
       - name: QA release completo (Firebase Emulator + Android AVD)
         uses: reactivecircus/android-emulator-runner@v2
         with:
