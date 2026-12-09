@@ -170,8 +170,8 @@ export default function JoinCompany({ mode = "join", onBack, initialFocus }: { m
   const isSearching = searchTerm.length > 0;
 
   return (
-    <div className="w-full max-w-7xl mx-auto py-4 sm:py-10 px-4 sm:px-6">
-      <div className="max-w-2xl mx-auto w-full mb-6 sm:mb-10">
+    <div className="nvu-join-page w-full max-w-7xl mx-auto py-4 sm:py-10 px-4 sm:px-6">
+      <div className="nvu-join-back max-w-2xl mx-auto w-full mb-6 sm:mb-10">
         <button
           onClick={() => (onBack ? onBack() : browse ? (window.history.length > 1 ? navigate(-1) : navigate("/driver/profile")) : navigate("/select-profile"))}
           className="flex items-center gap-2 text-sm font-semibold text-gray-500 dark:text-nvu-muted hover:text-gray-900 dark:hover:text-nvu-text transition-colors"
@@ -183,7 +183,7 @@ export default function JoinCompany({ mode = "join", onBack, initialFocus }: { m
 
       {/* HERO */}
       {!isSearching && (
-        <div className="text-center mb-10 transition-all duration-300">
+        <div className="nvu-join-hero text-center mb-10 transition-all duration-300">
           <div className="w-16 h-16 bg-blue-50 dark:bg-blue-500/10 dark:border-blue-500/40 rounded-2xl flex items-center justify-center mx-auto mb-5 text-blue-600 shadow-sm dark:shadow-none border border-blue-100 dark:border-blue-500/20/50">
             <Building2 size={28} strokeWidth={2} />
           </div>

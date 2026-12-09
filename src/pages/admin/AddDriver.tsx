@@ -82,7 +82,7 @@ export default function AddDriver() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-64px)] bg-slate-50 dark:bg-nvu-page font-sans pb-8 px-4 pt-4 sm:pt-6 w-full box-border">
+    <div className="nvu-form-page min-h-[calc(100vh-64px)] bg-slate-50 dark:bg-nvu-page font-sans pb-8 px-4 pt-4 sm:pt-6 w-full box-border">
       <div className="max-w-2xl mx-auto flex flex-col">
         <div className="bg-white dark:bg-nvu-surface rounded-[16px] border border-gray-200 dark:border-nvu-line shadow-sm w-full flex flex-col relative overflow-hidden">
           <div className="h-1.5 w-full shrink-0 bg-blue-500"></div>

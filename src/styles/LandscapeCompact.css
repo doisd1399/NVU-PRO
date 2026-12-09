@@ -261,7 +261,7 @@
   html:root body .nvu-rh-candidates :is(.nvu-rh-pending, .nvu-rh-history) > .p-6 { padding: 14px !important; }
 
   /* ── Encaminhar trabalho: cabeçalho baixo (ícone ao lado do título); operação e veículo à esquerda, motoristas à direita ── */
-  html:root body .nvu-assignment-page { min-height: 0; padding: 10px clamp(10px, 1.6vw, 20px) 14px !important; }
+  html:root body .nvu-assignment-page { min-height: 0; padding: 8px clamp(10px, 1.6vw, 20px) 14px !important; }
   html:root body .nvu-assignment-panel { max-width: 1000px; }
   html:root body .nvu-assignment-heading {
     display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px;
@@ -306,7 +306,7 @@
   html:root body:has(.nvu-workspace-dock-region) .nvu-ranking-page > .nvu-ranking-app-header {
     position: sticky; top: 0; box-sizing: border-box; height: calc(2.75rem + env(safe-area-inset-top, 0px)); min-height: 0;
     margin-left: calc(-1 * var(--nvu-page-left)); margin-right: calc(-1 * var(--nvu-page-right));
-    padding: env(safe-area-inset-top, 0px) 12px 0 6px !important;
+    padding: env(safe-area-inset-top, 0px) calc(env(safe-area-inset-right, 0px) + 12px) 0 calc(env(safe-area-inset-left, 0px) + 6px) !important;
   }
 
   /* ── Seletor de simulador: folha mais larga, opções em grade de três colunas, todas visíveis sem rolar ── */
@@ -329,8 +329,10 @@
   html:root body .nvu-central-page:not(.nvu-landscape-central) .nvu-workspace-page-heading .nvu-central-company-name { flex: 0 1 auto; min-width: 0; }
   html:root body .nvu-central-page:not(.nvu-landscape-central) .nvu-workspace-page-heading .nvu-central-company-name h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  /* Moldura nas páginas sem trilho lateral (Assistente, Chat): o conteúdo não entra na faixa da câmera. */
-  html:root body:not(:has(.nvu-workspace-dock-region)) .nvu-native-android .nvu-native-content:has(> .nvu-central-page) {
+  /* Moldura nas páginas sem trilho lateral (Assistente, Chat, Notificações, Empresas, Encaminhar trabalho, Detalhes da operação,
+     Painel Sênior): o corpo ganha a área segura dos dois lados, como nas páginas com trilho (WorkspaceDock.css), e nada entra na
+     faixa da câmera. */
+  html:root body:not(:has(.nvu-workspace-dock-region)) {
     padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
   }
 
@@ -343,6 +345,8 @@
   html:root body .nvu-assistant-page .nvu-central-stack > .nvu-workspace-page-heading { grid-column: 1 / -1; }
   html:root body .nvu-assistant-page .nvu-central-stack > .nvu-assistant-body { grid-column: 2; grid-row: 2 / -1; }
   html:root body .nvu-assistant-page .nvu-assistant-bar { min-height: 0; padding-block: 8px !important; }
+  /* Na coluna de 40% o resumo (modo · voz · nível) quebra em duas linhas em vez de terminar em reticências. */
+  html:root body .nvu-assistant-page .nvu-assistant-bar-text small { white-space: normal; overflow: visible; text-overflow: clip; }
   html:root body .nvu-assistant-page .nvu-voice-choice-type label { min-height: 34px; padding-block: 6px !important; }
   html:root body .nvu-assistant-page .nvu-voice-hint { margin: 0 !important; font-size: 11.5px; line-height: 1.4; }
   html:root body .nvu-assistant-page .nvu-ov { gap: 8px !important; }
@@ -433,10 +437,7 @@
 
   /* ── Painel Sênior: moldura fora da câmera; título na escala, com a engrenagem na mesma linha; Pendentes | Empresas ativas
         compactos lado a lado; busca e filtro na mesma linha; empresas em duas colunas no desenho do retrato ── */
-  html:root body .nvu-route-content:has(> div > .nvu-senior-page) {
-    padding: 8px max(8px, env(safe-area-inset-right, 0px)) 16px max(8px, env(safe-area-inset-left, 0px)) !important;
-  }
-  html:root body:has(.nvu-workspace-dock-region) .nvu-route-content:has(> div > .nvu-senior-page) { padding-inline: 8px !important; }
+  html:root body .nvu-route-content:has(> div > .nvu-senior-page) { padding: 8px 8px 16px !important; }
   html:root body .nvu-senior-page { padding-top: 0 !important; }
   html:root body .nvu-senior-page > * { margin-top: 0 !important; }
   html:root body .nvu-senior-page { display: flex; flex-direction: column; gap: 10px; }
@@ -467,4 +468,38 @@
   html:root body .nvu-ops-tab .nvu-ops-cards > * > .flex-col { gap: 8px !important; }
   html:root body .nvu-ops-tab .nvu-ops-cards > * > .flex-col > div:first-child { margin-bottom: 0 !important; }
   html:root body .nvu-ops-tab > .nvu-ops-toolbar > div:last-child > button { height: 34px; }
+
+  /* ── Barra superior: mesmas posições no motorista, na empresa, na Central e no Ranking (o ícone do menu a 12 px da borda útil,
+        o perfil a 12 px da outra). O menu e o perfil ficam fora da faixa da câmera; a barra continua de ponta a ponta. O avatar da
+        empresa tem o mesmo tamanho do avatar do motorista (36 px). `:not(#nvu-x)` só vence a regra da Central (ManagementDashboard.css). ── */
+  html:root body header:is(.nvu-native-header, .nvu-admin-header):not(#nvu-x) {
+    padding-left: calc(env(safe-area-inset-left, 0px) + 12px) !important; padding-right: calc(env(safe-area-inset-right, 0px) + 12px) !important;
+  }
+  html:root body .nvu-admin-header .nvu-admin-avatar-button { padding: 0 !important; }
+  html:root body .nvu-admin-header .nvu-admin-avatar-button > * { width: 36px !important; height: 36px !important; }
+
+  /* ── Início do conteúdo: o primeiro elemento fica a 8 px da barra superior em todas as telas (antes variava de 13 a 59 px):
+        Painel do motorista e Trabalho atual, perfis com capa, páginas de ferramentas, Central, Arena, Guia, Empresas e os
+        formulários da empresa (Nova operação, Novo motorista, Detalhes da operação). ── */
+  html:root { --lsx-top: 8px; --lsx-cover-top: 8px; --lsx-band-top: 8px; }
+  html:root body .nvu-workspace-shell .nvu-landscape-central .nvu-central-stack.nvu-central-stack { padding-top: 8px !important; }
+  html:root body .nvu-route-content:not(.p-0):has(.nvu-central-page) { padding: 0 8px 16px; }
+  html:root body .nvu-native-content:has(> :is(.nvu-central-page, .nvu-guides, .nvu-join-page)) { padding-top: 0 !important; }
+  html:root body .arena:not(.arena-home):not(.arena-profile) > .arena-main { padding-top: 0; }
+  html:root body .arena.arena-home > .arena-main { padding-top: 8px; }
+  html:root body .nvu-route-content:not(.p-0) { padding: 8px 16px 16px; }
+  html:root body .nvu-form-page { min-height: 0; padding-top: 0 !important; }
+  /* Empresas: voltar, ícone, título e descrição em duas linhas baixas, alinhadas à coluna da lista (sem o bloco centralizado do retrato). */
+  html:root body .nvu-join-page { padding-top: 8px !important; padding-bottom: 16px !important; }
+  html:root body .nvu-join-page > .nvu-join-back { margin-bottom: 6px !important; }
+  html:root body .nvu-join-page > .nvu-join-hero {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; max-width: 42rem; margin: 0 auto 12px !important; text-align: left;
+  }
+  html:root body .nvu-join-page > .nvu-join-hero > div:first-child { grid-row: 1 / span 2; width: 40px; height: 40px; margin: 0 !important; border-radius: 12px; }
+  html:root body .nvu-join-page > .nvu-join-hero > div:first-child svg { width: 20px; height: 20px; }
+  html:root body .nvu-join-page > .nvu-join-hero h1 { font-size: 19px !important; line-height: 1.15 !important; }
+  html:root body .nvu-join-page > .nvu-join-hero p { max-width: none !important; margin: 3px 0 0 !important; font-size: 12px; line-height: 1.4; }
+
+  /* ── Indicador de carregamento (aviso de atualização): abaixo da barra superior, nunca sobre a barra de status ── */
+  html:root body .nvu-live-update-status { top: calc(var(--lsx-head) + 8px); }
 }
