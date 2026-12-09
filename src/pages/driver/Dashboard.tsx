@@ -17,6 +17,7 @@ import { DriverWorkRequest } from "../../components/driver/DriverWorkRequest";
 import { DriverIdlePanel, PreviousWorkRows, DriverAssignedQueue } from "../../components/driver/DriverIdlePanel";
 import { useOptionalAutomaticOperations } from "../../contexts/AutomaticOperationsProvider";
 import { LandscapeOperationPanel } from "../../components/operations/LandscapeOperationPanel";
+import { useLandscapeWorkspace } from "../../hooks/useLandscapeWorkspace";
 import { createPortal } from "react-dom";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { PendingProOperationNotice } from "../../components/PendingProOperationNotice";
@@ -157,6 +158,8 @@ function DashboardComponent({
   } = useCompanyStore();
   const automatic=useOptionalAutomaticOperations();
   const hasAutomaticQueues=Boolean(automatic?.view?.queues.length);
+  // Deitado ou tela larga: Trabalho atual dividido (foto | operação). Em pé fica a composição de sempre.
+  const landscapeWorkspace = useLandscapeWorkspace();
   // Horizontal "Painel do motorista" layout; portrait keeps the original structure.
   const { suspension: operationalSuspension } = useOperationalSuspension(
     currentUser as any,
@@ -1172,9 +1175,10 @@ function DashboardComponent({
     }
   };
 
-  // Trabalho atual aberto no Painel do motorista (1.0.682): foto e veículo numa área, a operação e as outras telas (fila, rotas, viagens)
-  // na outra, trocadas por ícones. A capa e os dados do perfil não aparecem nesta tela (CSS em DriverOperationCard.css).
-  const currentOperationPage = isIntegrated && !operationCardOnly;
+  // Trabalho atual aberto no Painel do motorista, deitado ou em tela larga (1.0.682): foto e veículo numa área, a operação e as outras
+  // telas (fila, rotas, viagens) na outra, trocadas por ícones, sem a capa (CSS em DriverOperationCard.css). Em pé (1.0.684) volta a
+  // composição de antes: capa, o cartão inteiro e Fila operacional e Viagens da operação recolhíveis embaixo.
+  const currentOperationPage = landscapeWorkspace && isIntegrated && !operationCardOnly;
   const operationControls = (
       <>
         <div className="order-1 sm:order-2 w-full">

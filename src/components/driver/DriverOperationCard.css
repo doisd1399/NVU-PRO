@@ -124,3 +124,11 @@
 @media (orientation: landscape) and (min-width: 720px), (min-width: 900px) {
   .nvu-current-op[data-layout="split"] { grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: 14px 20px; padding: 14px; }
 }
+
+/* Trabalho atual em pé (1.0.684): o cartão como era antes da tela deitada — cantos arredondados no cartão, na foto e nos números.
+   O chanfro da 1.0.683 (HomeRota.css) continua deitado, no computador e nos outros cartões. */
+@media (orientation: portrait) {
+  html:root body .nvu-driver-op-card.nvu-central-operation:not([data-layout="split"]) { border-radius: 16px !important; corner-shape: round; }
+  html:root body .nvu-driver-op-card:not([data-layout="split"]) .nvu-central-vehicle-photo { border-radius: 12px !important; clip-path: none; }
+  html:root body .nvu-driver-op-card:not([data-layout="split"]) .nvu-central-operation-stats { border-radius: 12px !important; corner-shape: round; }
+}
