@@ -7,6 +7,7 @@ const required = [
   'src/pages/admin/SeniorPanel.tsx',
   'src/components/admin/SeniorMemberActions.tsx',
   'src/components/admin/SuspendedMembersModal.tsx',
+  'src/components/admin/RestoreMemberTripsPanel.tsx',
   'src/components/admin/WorkModeAvailabilityModal.tsx',
   'src/services/seniorAccountAdministrationService.ts',
   'src/services/workModeAvailabilityService.ts',
@@ -28,8 +29,9 @@ const markers = [
   'Responsável pela empresa', 'Conta ativa', 'Conta suspensa',
   'Controle de envio', 'Suspensos e bloqueados', 'Consulta persistida no servidor', 'Encerrar suspensão',
   'removeDriverFromFleetSenior', 'suspendSeniorAccount', 'reactivateSeniorAccount',
-  'deleteSeniorProfile', 'reverseSeniorSuspension', 'endSeniorOperationalSuspension',
-  'listSeniorSuspendedMembers', 'updateWorkModeAvailability',
+  'deleteSeniorProfile', 'recoverSeniorBlockedAccount', 'reverseSeniorSuspension', 'endSeniorOperationalSuspension',
+  'listSeniorSuspendedMembers', 'recoverSeniorBlockedAccount', 'listSeniorTripRemovalAudits',
+  'previewSeniorTripRestore', 'restoreSeniorMemberTrips', 'SENIOR_TRIP_RESTORE_CONFIRMATION', 'updateWorkModeAvailability',
   '/admin/fleet', '/driver/profile', 'switchRole', 'onSwitchRole',
   'useProfileChrome(isCompanyProfileRoute)', '.nvu-profile-hero, .nvu-cover-hero'
 ];
