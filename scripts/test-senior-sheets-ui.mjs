@@ -33,6 +33,7 @@ export const reactivateSeniorAccount = async (...a) => { calls.push({ type: "rea
 export const reverseSeniorSuspension = async (...a) => { calls.push({ type: "reverse", args: a }); };
 export const endSeniorOperationalSuspension = async (...a) => { calls.push({ type: "end", args: a }); };
 export const deleteSeniorProfile = async (...a) => { calls.push({ type: "delete-profile", args: a }); };
+export const recoverSeniorBlockedAccount = async (...a) => { calls.push({ type: "recover-blocked", args: a }); };
 export const seniorCancelOperation = async (company, job, all) => { calls.push({ type: "support-cancel", company: company.id, job: job.id, others: all.length }); if (window.__supportFail) { const e = new Error("A empresa ainda não foi preparada."); e.code = "functions/failed-precondition"; throw e; } };
 export const seniorChangeOperationVehicle = async (companyId, jobId, vehicleId) => { calls.push({ type: "support-vehicle", companyId, jobId, vehicleId }); };
 export const supportFailureMessage = (error, fallback) => error?.code === "functions/failed-precondition" ? error.message : fallback;

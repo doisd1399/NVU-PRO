@@ -15,7 +15,9 @@ const stubs = [
   [/common\/CachedImage$/, `export const CachedImage = () => null;`],
   [/\/SeniorMemberActions$/, `export const SeniorMemberActions = () => null;`],
   [/services\/seniorAccountAdministrationService$/, `export const endSeniorOperationalSuspension = async () => {}; export const reverseSeniorSuspension = async () => {};
-    export const SENIOR_TRIP_REMOVAL_CONFIRMATION = "REMOVER TODAS AS VIAGENS"; export const previewSeniorMemberTripRemoval = async () => ({ activeTrips: 0, byCompany: [] }); export const removeAllMemberTripsSenior = async () => ({});`],
+    export const SENIOR_TRIP_REMOVAL_CONFIRMATION = "REMOVER TODAS AS VIAGENS"; export const previewSeniorMemberTripRemoval = async () => ({ activeTrips: 0, byCompany: [] }); export const removeAllMemberTripsSenior = async () => ({});
+    export const recoverSeniorBlockedAccount = async () => ({ success: true }); export const listSeniorTripRemovalAudits = async () => ({ audits: [] });
+    export const previewSeniorTripRestore = async () => ({ trips: [], available: 0 }); export const restoreSeniorMemberTrips = async () => ({ success: true, restored: 0 });`],
   [/lib\/simulatorOptions$/, `export const formatSimulatorLabel = v => v || "";`],
   [/lib\/driverDisplayIdentity$/, `export const driverDisplayIdentity = u => ({ name: u.name || "Sem nome", profilePhotoURL: "" });`],
   [/^sonner$/, `export const toast = { error() {}, success() {} };`],
@@ -41,6 +43,7 @@ const first = html({ onViewProfile() {} });
 assert.match(first, /Suspensos e bloqueados/, "título");
 assert.match(first, /data-tab="suspended"[^>]*>Suspensos \(1\)/, "aba de suspensos com contagem");
 assert.match(first, /data-tab="blocked"[^>]*>Contas bloqueadas \(1\)/, "aba de bloqueados com contagem");
+assert.match(first, /data-tab="trips"[^>]*>Viagens excluídas/, "aba de viagens excluídas");
 assert.match(first, /Suspenso Um/, "a aba inicial lista os suspensos");
 assert.ok(!first.includes("Bloqueado Dois"), "bloqueados ficam na outra aba");
 assert.match(first, /data-action="view-profile"/, "Ver perfil para cada participante");
@@ -63,11 +66,26 @@ const panel = read("src/pages/admin/SeniorPanel.tsx");
 assert.match(panel, /onViewProfile=\{\(userId\) =>/, "painel abre o perfil");
 assert.match(panel, /openSuspendedMembers: true/, "voltar reabre a lista");
 assert.match(panel, /profilePath\("admin", \{ kind: "driver", id: userId \}\)/, "mesma rota de perfil usada no resto do app");
+const restorePanel = read("src/components/admin/RestoreMemberTripsPanel.tsx");
+assert.ok(restorePanel.includes("SENIOR_TRIP_RESTORE_CONFIRMATION"));
+assert.ok(restorePanel.includes("restoreSeniorMemberTrips"));
+assert.ok(restorePanel.includes("Selecionar todas desta página"));
+const memberActions = read("src/components/admin/SeniorMemberActions.tsx");
+assert.ok(memberActions.includes("accountBlocked && !accountDeleted"));
+assert.ok(memberActions.includes("recoverSeniorBlockedAccount(member.userId"));
+assert.ok(read("functions/src/seniorEmployeeActions.ts").includes("export const recoverSeniorBlockedAccount"));
+assert.ok(read("src/pages/admin/fleet/DriversTab.tsx").includes("isSeniorAuthenticated && seniorCompanyId === activeCompanyId"));
+assert.ok(read("functions/src/companyAccess.ts").includes("!hasSeniorClaim(context)"));
+
 const server = read("functions/src/seniorTripRemoval.ts");
 assert.match(server, /requireActiveSenior\(context\)/, "somente Sênior ativo");
 assert.match(server, /TRIP_REMOVAL_CONFIRMATION = "REMOVER TODAS AS VIAGENS"/);
 const code = server.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "").replace(/walletsUntouched|notificationsSent/g, "");
 assert.ok(!/wallet|saldo|balance|notification|prize|premio/i.test(code), "o servidor não mexe em carteiras/saldos/prêmios nem envia notificações");
 assert.match(read("functions/src/index.ts"), /previewSeniorMemberTripRemoval, removeAllMemberTripsSenior \} from "\.\/seniorTripRemoval"/, "funções exportadas");
+assert.ok(server.includes("export const restoreSeniorMemberTrips"));
+assert.ok(server.includes("restorationSlotPatch"));
+assert.ok(read("functions/src/index.ts").includes("listSeniorTripRemovalAudits, previewSeniorTripRestore, restoreSeniorMemberTrips"));
+assert.ok(read("functions/src/index.ts").includes("recoverSeniorBlockedAccount"));
 fs.rmSync(dir, { recursive: true, force: true });
 console.log("PASS: Painel Sênior — suspensos/bloqueados, ver perfil e remoção de viagens");

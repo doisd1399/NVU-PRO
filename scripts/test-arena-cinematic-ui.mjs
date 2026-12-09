@@ -97,11 +97,11 @@ const shot = async (p, name) => { if (shots) await p.screenshot({ path: path.joi
 const rectOf = (p, sel) => p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, b: r.bottom }; }, sel);
 const headerLook = p => p.evaluate(() => { const h = document.querySelector(".nvu-native-header"); return { bg: getComputedStyle(h).backgroundColor, menu: getComputedStyle(h.querySelector(".nvu-native-menu-button")).color, brand: getComputedStyle(h.querySelector(".nvu-wordmark")).color, attr: document.documentElement.dataset.nvuArenaHero || "" }; });
 
-await test("celular (escuro): foto de ponta a ponta desde o topo, atrás do cabeçalho transparente; 55–65% da altura; cobrindo sem deformar", async () => {
+await test("celular (escuro): foto de ponta a ponta desde o topo, atrás do cabeçalho transparente; 48–52% da altura; cobrindo sem deformar", async () => {
   const p = await open(); await ready(p);
   const hero = await rectOf(p, "[data-testid=arena-cinematic-hero]");
   assert.equal(hero.x, 0, "sem margem lateral"); assert.equal(hero.y, 0, "começa no topo da tela (atrás do cabeçalho)"); assert.equal(hero.w, 390, "largura total");
-  assert.ok(hero.h / 844 >= .55 && hero.h / 844 <= .66, `altura ${hero.h} = ${(hero.h / 844 * 100).toFixed(0)}% da tela`);
+  assert.ok(hero.h / 844 >= .48 && hero.h / 844 <= .52, `altura ${hero.h} = ${(hero.h / 844 * 100).toFixed(0)}% da tela`);
   const look = await headerLook(p);
   assert.equal(look.attr, "photo"); assert.equal(look.bg, "rgba(0, 0, 0, 0)", "cabeçalho sem fundo sobre a foto"); assert.equal(look.menu, "rgb(255, 255, 255)"); assert.equal(look.brand, "rgb(255, 255, 255)", "logotipo NVU claro sobre a foto");
   // menu e notificações: ícone branco e fundo transparente (sem caixa), mesmo com as regras de tema do Android nativo
@@ -257,7 +257,7 @@ for (const [width, height] of [[360, 740], [412, 915], [768, 1024], [1280, 800]]
     const p = await open({ width, height }); await ready(p); await p.waitForTimeout(1600);
     const hero = await rectOf(p, "[data-testid=arena-cinematic-hero]"), look = await headerLook(p);
     assert.equal(hero.x, 0); assert.equal(hero.w, width, "de ponta a ponta");
-    if (width < 768) { assert.equal(hero.y, 0); assert.equal(look.attr, "photo"); assert.ok(hero.h / height >= .55 && hero.h / height <= .66, `${(hero.h / height * 100).toFixed(0)}% da altura`); }
+    if (width < 768) { assert.equal(hero.y, 0); assert.equal(look.attr, "photo"); assert.ok(hero.h / height >= .48 && hero.h / height <= .52, `${(hero.h / height * 100).toFixed(0)}% da altura`); }
     else { assert.equal(look.attr, "inline", "telas largas: cabeçalho sólido de sempre"); assert.notEqual(look.bg, "rgba(0, 0, 0, 0)"); assert.ok(hero.y >= 44, "a foto começa logo abaixo do cabeçalho"); assert.ok(hero.h >= 360 && hero.h <= 560); }
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "sem rolagem lateral");
     const pos = await p.evaluate(() => [...document.querySelectorAll(".arena-cine-layer")].find(el => Number(getComputedStyle(el).zIndex) === 2)?.style.objectPosition);

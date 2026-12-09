@@ -17,8 +17,9 @@ const admin = require(path.resolve("functions/lib/firebaseAdmin.js"));
 if (!admin.apps.length) admin.initializeApp({ projectId });
 const db = admin.firestore();
 const auth = admin.auth();
-const { previewSeniorMemberTripRemoval, removeAllMemberTripsSenior } = require(path.resolve("functions/lib/seniorTripRemoval.js"));
-const { listSeniorSuspendedMembers } = require(path.resolve("functions/lib/seniorEmployeeActions.js"));
+const { previewSeniorMemberTripRemoval, removeAllMemberTripsSenior, listSeniorTripRemovalAudits, previewSeniorTripRestore, restoreSeniorMemberTrips } = require(path.resolve("functions/lib/seniorTripRemoval.js"));
+const { manageFleetMembership } = require(path.resolve("functions/lib/fleetMembership.js"));
+const { listSeniorSuspendedMembers, recoverSeniorBlockedAccount } = require(path.resolve("functions/lib/seniorEmployeeActions.js"));
 
 const CONFIRM = "REMOVER TODAS AS VIAGENS";
 const checks = [];
@@ -35,18 +36,27 @@ for (const uid of ["senior-1", "cheater", "honest", "blocked-user", "blocked-leg
   await db.doc(`users/${uid}`).set({ name: uid, email: `${uid}@example.test`, status: "active", accountStatus: "active" });
 }
 await db.doc("users/blocked-user").set({ name: "Bloqueado", status: "blocked", accountStatus: "blocked", blockedReason: "Trapaça" });
+await auth.updateUser("blocked-user", { disabled: true });
 await db.doc("users/blocked-legacy").set({ name: "Legado", status: "disabled" });
 await db.doc("frotas/f1").set({ companyName: "Frota 1", ownerId: "honest", status: "active" });
 await db.doc("frotas/f2").set({ companyName: "Frota 2", ownerId: "honest", status: "active" });
 
-const trip = (driverId, companyId, extra = {}) => ({ driverId, companyId, status: "SERVER_CONFIRMED", value: 100, tripNumber: "1", syncVersion: 3, ...extra });
+const trip = (driverId, companyId, extra = {}) => ({ driverId, companyId, status: "SERVER_CONFIRMED", serverValidatedAt: new Date().toISOString(), value: 100, tripNumber: "1", syncVersion: 3, ...extra });
 for (let i = 0; i < 450; i += 1) await db.doc(`historico_viagens/c-${i}`).set(trip("cheater", i % 3 === 0 ? "f2" : "f1", { tripNumber: String(i) }));
 await db.doc("historico_viagens/c-already").set(trip("cheater", "f1", { deleted: true, status: "DELETED" }));
 await db.doc("historico_viagens/c-legacy").set({ motoristaId: "cheater", empresaId: "f1", status: "SERVER_CONFIRMED" });
 for (let i = 0; i < 5; i += 1) await db.doc(`historico_viagens/h-${i}`).set(trip("honest", "f1"));
 await db.doc("trip_operation_slots/c-0").set({ tripId: "c-0", driverId: "cheater", deleted: false });
+await db.doc("companyMembers/cheater_f1").set({ userId: "cheater", companyId: "f1", status: "active", roles: ["driver"] });
 await db.doc("wallets/cheater").set({ balance: 321.5 });
 await db.doc("wallets/honest").set({ balance: 10 });
+
+await check("Sênior pode promover motorista a administrador na empresa selecionada", async () => {
+  const result = await manageFleetMembership.run({ action: "set-role", companyId: "f1", targetUserId: "cheater", role: "admin" }, senior("senior-1"));
+  assert.deepEqual(result.roles, ["admin", "driver"]);
+  assert.deepEqual((await db.doc("companyMembers/cheater_f1").get()).get("roles"), ["admin", "driver"]);
+  assert.equal((await db.doc("simulator_members/cheater_f1").get()).get("role"), "admin");
+});
 
 await check("somente Sênior ativo chama a prévia", async () => {
   await rejects(previewSeniorMemberTripRemoval.run({ targetUserId: "cheater" }, plain("honest")), "permission-denied");
@@ -122,6 +132,26 @@ await check("repetir é idempotente: nada a remover", async () => {
   await rejects(removeAllMemberTripsSenior.run({ targetUserId: "cheater", reason: "Trapaça na competição", expectedCount: 451, confirmation: CONFIRM }, senior("senior-1")), "failed-precondition");
 });
 
+await check("consulta as exclusões auditadas e pré-visualiza apenas viagens com prova de servidor", async () => {
+  const rows = await listSeniorTripRemovalAudits.run({}, senior("senior-1"));
+  assert.ok(rows.audits.some(row => row.auditId === auditId && row.targetUserId === "cheater"));
+  const preview = await previewSeniorTripRestore.run({ auditId }, senior("senior-1"));
+  assert.equal(preview.available, 450, "a viagem legada sem prova de servidor não é restaurada automaticamente");
+  assert.equal(preview.trips.length, 100, "a prévia é paginada com limite seguro");
+});
+
+await check("recupera viagens selecionadas e o slot operacional, com nova auditoria", async () => {
+  const result = await restoreSeniorMemberTrips.run({ auditId, tripIds: ["c-0", "c-1"], reason: "Correção administrativa", confirmation: "RECUPERAR VIAGENS" }, senior("senior-1"));
+  assert.equal(result.success, true); assert.equal(result.restored, 2);
+  const restored = await db.doc("historico_viagens/c-0").get();
+  assert.equal(restored.get("deleted"), false); assert.equal(restored.get("status"), "SERVER_CONFIRMED");
+  assert.equal(restored.get("syncVersion"), 5); assert.equal(restored.get("seniorRestoreAuditId"), auditId);
+  const slot = await db.doc("trip_operation_slots/c-0").get();
+  assert.equal(slot.get("deleted"), false); assert.equal(slot.get("deletedAt"), undefined);
+  assert.equal(slot.get("restorationAuditId"), auditId);
+  const audit = await db.doc(`trip_removal_audits/${auditId}`).get(); assert.equal(audit.get("restoredCount"), 2);
+});
+
 await check("lista do Painel Sênior inclui contas bloqueadas (accountStatus e status legado) com tipo 'blocked'", async () => {
   const result = await listSeniorSuspendedMembers.run({}, senior("senior-1"));
   const blocked = result.members.filter((member) => member.suspensionType === "blocked");
@@ -132,5 +162,15 @@ await check("lista do Painel Sênior inclui contas bloqueadas (accountStatus e s
   assert.ok(!result.members.some((member) => member.userId === "honest"));
 });
 
-console.log(`PASS: ${checks.length} verificações do Painel Sênior (bloqueados + remoção de viagens)`);
+await check("recupera conta bloqueada no Authentication e no perfil, sem reativar contas inativas", async () => {
+  await rejects(recoverSeniorBlockedAccount.run({ targetUserId: "blocked-user", reason: "Revisão administrativa", confirmation: false }, senior("senior-1")), "invalid-argument");
+  await rejects(recoverSeniorBlockedAccount.run({ targetUserId: "honest", reason: "Revisão administrativa", confirmation: true }, senior("senior-1")), "failed-precondition");
+  const result = await recoverSeniorBlockedAccount.run({ targetUserId: "blocked-user", reason: "Revisão administrativa", confirmation: true }, senior("senior-1"));
+  assert.equal(result.success, true); assert.equal((await auth.getUser("blocked-user")).disabled, false);
+  const profile = await db.doc("users/blocked-user").get();
+  assert.equal(profile.get("status"), "active"); assert.equal(profile.get("accountStatus"), "active");
+  assert.equal(profile.get("accountActionState"), "COMPLETED"); assert.equal(profile.get("unblockReason"), "Revisão administrativa");
+});
+
+console.log(`PASS: ${checks.length} verificações do Painel Sênior (promoção, bloqueados e recuperação de viagens)`);
 process.exit(0);
