@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { listSeniorTripRemovalAudits, previewSeniorTripRestore, restoreSeniorMemberTrips } from "../../services/seniorAccountAdministrationService";
+import { SENIOR_TRIP_RESTORE_CONFIRMATION, listSeniorTripRemovalAudits, previewSeniorTripRestore, restoreSeniorMemberTrips } from "../../services/seniorAccountAdministrationService";
 
 type Audit = { auditId: string; name: string; removed: number; reason: string; createdAt: string | null };
 type Trip = { tripId: string; tripNumber: string | null; createdAt: string | null; companyId: string | null; value: number | null; currency: string | null };
@@ -50,8 +50,8 @@ export function RestoreMemberTripsPanel() {
       <button type="button" className="rounded-lg border px-3 py-2" disabled={busy || !trips.length} onClick={() => setSelected(selected.length === trips.length ? [] : trips.map(t => t.tripId))}>{selected.length === trips.length && trips.length ? "Desmarcar todas" : "Selecionar todas desta página"}</button>
       {trips.map(t => <label className="flex items-center gap-2 rounded-xl border p-3" key={t.tripId}><input type="checkbox" disabled={busy} checked={selected.includes(t.tripId)} onChange={e => setSelected(old => e.target.checked ? [...old,t.tripId] : old.filter(id => id !== t.tripId))}/><span>Viagem {t.tripNumber || t.tripId} · {t.createdAt?.slice(0,10)}{t.value !== null ? ` · ${t.currency || ""} ${t.value}` : ""}</span></label>)}
       <label className="block">Motivo<textarea className="mt-1 w-full rounded-xl border p-2 dark:bg-nvu-surface" value={reason} maxLength={500} disabled={busy} onChange={e => setReason(e.target.value)}/></label>
-      <label className="block">Digite RECUPERAR VIAGENS<input className="mt-1 w-full rounded-xl border p-2 dark:bg-nvu-surface" value={confirmation} disabled={busy} onChange={e => setConfirmation(e.target.value)}/></label>
-      <button type="button" className="rounded-xl bg-teal-700 px-3 py-2 font-bold text-white disabled:opacity-50" disabled={busy || !selected.length || reason.trim().length < 5 || confirmation.trim() !== "RECUPERAR VIAGENS"} onClick={() => void restore()}>Recuperar {selected.length} viagem(ns)</button></>}
+      <label className="block">Digite {SENIOR_TRIP_RESTORE_CONFIRMATION}<input className="mt-1 w-full rounded-xl border p-2 dark:bg-nvu-surface" value={confirmation} disabled={busy} onChange={e => setConfirmation(e.target.value)}/></label>
+      <button type="button" className="rounded-xl bg-teal-700 px-3 py-2 font-bold text-white disabled:opacity-50" disabled={busy || !selected.length || reason.trim().length < 5 || confirmation.trim() !== SENIOR_TRIP_RESTORE_CONFIRMATION} onClick={() => void restore()}>Recuperar {selected.length} viagem(ns)</button></>}
     {busy && <p role="status">Consultando servidor...</p>}
   </section>;
 }

@@ -194,7 +194,7 @@ export const removeAllMemberTripsSenior = functions.region(...CALLABLE_REGIONS)
         });
         const slot = slotSnapshots[index];
         const slotHadActive = slot.exists && slot.get("deleted") !== true;
-        if (slotHadActive) batch.update(slot.ref, { deleted: true, deletedAt: FieldValue.serverTimestamp() });
+        if (slotHadActive) batch.update(slot.ref, { deleted: true, deletedAt: FieldValue.serverTimestamp(), deletedBy: actor.uid, deletionReason: "SENIOR_REMOVE_ALL_MEMBER_TRIPS", deletionAuditId: auditRef.id });
         items.push({ ...tripSummary(doc.id, previous), slotDeleted: slotHadActive });
       });
       batch.set(auditRef.collection("batches").doc(String(Date.now()).padStart(15, "0") + `-${batchNumber}`), {
@@ -236,17 +236,29 @@ const restoreAudit = async (auditId: string) => {
   }
   return { ref, audit, items };
 };
-const restorationPatch = (row: RecordLike, item: RestoreItem, auditId: string, uid: string) => {
-  if (row.deleted !== true || text(row.status) !== "DELETED" || row.deletionAuditId !== auditId ||
-      row.deletionReason !== "SENIOR_REMOVE_ALL_MEMBER_TRIPS" ||
+const restorationPatch = (row: RecordLike, item: RestoreItem, auditId: string, deletionActorUid: string, uid: string) => {
+  const restoredRecordStatus = text(row.recordStatus).toUpperCase() === "DELETED" ? item.status : row.recordStatus;
+  if (row.deleted !== true || text(row.status) !== "DELETED" || row.deletedBy !== deletionActorUid ||
+      row.deletionAuditId !== auditId || row.deletionReason !== "SENIOR_REMOVE_ALL_MEMBER_TRIPS" ||
       Number(row.syncVersion) !== Math.max(1, Number(item.syncVersion || 0) + 1) ||
       tripCompanyId(row) !== (item.companyId || "") || text(row.jobId) !== (item.jobId || "") ||
-      !item.status || !isTrustedServerConfirmedTrip({ ...row, deleted: false, status: item.status })) return null;
-  return { deleted: false, status: item.status, deletedAt: FieldValue.delete(), deletedBy: FieldValue.delete(),
-    deletionReason: FieldValue.delete(), deletionAuditId: FieldValue.delete(), syncVersion: Number(row.syncVersion) + 1,
+      !item.status || !isTrustedServerConfirmedTrip({ ...row, deleted: false, status: item.status, ...(restoredRecordStatus ? { recordStatus: restoredRecordStatus } : {}) })) return null;
+  return { deleted: false, status: item.status, ...(restoredRecordStatus ? { recordStatus: restoredRecordStatus } : {}),
+    deletedAt: FieldValue.delete(), deletedBy: FieldValue.delete(), deletionReason: FieldValue.delete(),
+    deletionAuditId: FieldValue.delete(), syncVersion: Number(row.syncVersion) + 1,
     seniorRestoreVersion: Number(row.syncVersion) + 1, seniorRestoredAt: FieldValue.serverTimestamp(),
     seniorRestoredBy: uid, seniorRestoreAuditId: auditId,
     updatedAt: FieldValue.serverTimestamp(), serverUpdatedAt: FieldValue.serverTimestamp(), clientUpdatedAt: new Date().toISOString() };
+};
+const restorationSlotPatch = (slot: FirebaseFirestore.DocumentSnapshot, item: RestoreItem, auditId: string, deletionActorUid: string, uid: string) => {
+  if (!item.slotDeleted) return undefined;
+  if (!slot.exists || slot.get("deleted") !== true || slot.get("tripId") !== item.tripId ||
+      slot.get("deletedBy") !== deletionActorUid || slot.get("deletionAuditId") !== auditId ||
+      slot.get("deletionReason") !== "SENIOR_REMOVE_ALL_MEMBER_TRIPS") return null;
+  return { deleted: false, deletedAt: FieldValue.delete(), deletedBy: FieldValue.delete(),
+    deletionReason: FieldValue.delete(), deletionAuditId: FieldValue.delete(),
+    restoredAt: FieldValue.serverTimestamp(), restoredBy: uid, restorationAuditId: auditId,
+    updatedAt: FieldValue.serverTimestamp() };
 };
 export const listSeniorTripRemovalAudits = functions.region(...CALLABLE_REGIONS).https.onCall(async (_data, context) => {
   await requireActiveSenior(context);
@@ -269,10 +281,13 @@ export const previewSeniorTripRestore = functions.region(...CALLABLE_REGIONS).ht
   const list = [...items.values()];
   for (let start = 0; start < list.length; start += 100) {
     const chunk = list.slice(start, start + 100);
-    const docs = await db.getAll(...chunk.map(item => db.doc(`historico_viagens/${safeId(item.tripId, "tripId", true)}`)));
-    docs.forEach((doc, index) => {
-      const row = doc.data();
-      if (row && tripDriverId(row) === uid && restorationPatch(row, chunk[index], auditId, actor.uid)) candidates.push(chunk[index]);
+    const refs = chunk.flatMap(item => [db.doc(`historico_viagens/${safeId(item.tripId, "tripId", true)}`), db.doc(`trip_operation_slots/${safeId(item.tripId, "tripId", true)}`)]);
+    const docs = await db.getAll(...refs);
+    chunk.forEach((item, index) => {
+      const trip = docs[index * 2], slot = docs[index * 2 + 1], row = trip.data();
+      const tripPatch = row && tripDriverId(row) === uid && restorationPatch(row, item, auditId, text(audit.actorUserId), actor.uid);
+      const slotPatch = restorationSlotPatch(slot, item, auditId, text(audit.actorUserId), actor.uid);
+      if (tripPatch && slotPatch !== null) candidates.push(item);
     });
   }
   return { success: true, trips: candidates.slice(0, RESTORE_LIMIT), available: candidates.length, checked: items.size };
@@ -290,15 +305,23 @@ export const restoreSeniorMemberTrips = functions.region(...CALLABLE_REGIONS).ht
   if (ids.some(id => !items.has(id))) throw new HttpsError("failed-precondition", "Viagem fora da auditoria.");
   const action = ref.collection("restorations").doc();
   await db.runTransaction(async tx => {
-    const snapshots = await Promise.all(ids.map(id => tx.get(db.doc(`historico_viagens/${id}`))));
-    for (const snap of snapshots) {
-      const row = snap.data(), item = items.get(snap.id)!;
-      const patch = row && tripDriverId(row) === uid && restorationPatch(row, item, auditId, actor.uid);
-      if (!patch) throw new HttpsError("failed-precondition", "Uma viagem mudou após a consulta. Atualize a prévia.");
-      tx.update(snap.ref, patch);
+    const reads = await Promise.all(ids.map(async id => {
+      const tripRef = db.doc(`historico_viagens/${id}`), slotRef = db.doc(`trip_operation_slots/${id}`);
+      const [trip, slot] = await Promise.all([tx.get(tripRef), tx.get(slotRef)]);
+      return { trip, slot };
+    }));
+    for (const { trip, slot } of reads) {
+      const row = trip.data(), item = items.get(trip.id)!;
+      const patch = row && tripDriverId(row) === uid && restorationPatch(row, item, auditId, text(audit.actorUserId), actor.uid);
+      const slotPatch = restorationSlotPatch(slot, item, auditId, text(audit.actorUserId), actor.uid);
+      if (!patch || slotPatch === null) throw new HttpsError("failed-precondition", "Uma viagem ou seu vínculo operacional mudou após a consulta. Atualize a prévia.");
+      tx.update(trip.ref, patch);
+      if (slotPatch) tx.update(slot.ref, slotPatch);
     }
     tx.create(action, { actorUid: actor.uid, targetUserId: uid, reason, tripIds: ids,
       action: "RESTORE_MEMBER_TRIPS", createdAt: FieldValue.serverTimestamp() });
+    tx.set(ref, { restoredCount: FieldValue.increment(ids.length), lastRestoredAt: FieldValue.serverTimestamp(),
+      lastRestoredBy: actor.uid, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   });
   return { success: true, restored: ids.length, actionId: action.id };
 });
