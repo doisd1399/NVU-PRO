@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {root,isolatedEnv,atomicJson} from './common.mjs';
+import {findUiNodeCenter} from './android-ui.mjs';
 
 const dir=path.join(root,'qa/results/android');
 fs.mkdirSync(dir,{recursive:true});
@@ -132,16 +133,9 @@ async function openAndVerify(name,restart){
     throw Error('A tela esperada não apareceu no WebView ('+label+'): '+texts.join(', '));
   }
   function tapText(xml,value){
-    const node=(xml.match(/<node\\b[^>]*\\/?>(?:<\\/node>)?/g)||[]).find(item=>{
-      const text=item.match(/\\btext="([^"]*)"/);
-      return text?.[1]===value;
-    });
-    if(!node)throw Error('Botão não encontrado para toque: '+value);
-    const bounds=node.match(/\\bbounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"/);
-    if(!bounds)throw Error('Botão sem limites de toque: '+value);
-    const x=Math.round((Number(bounds[1])+Number(bounds[3]))/2);
-    const y=Math.round((Number(bounds[2])+Number(bounds[4]))/2);
-    adbCall(['shell','input','tap',String(x),String(y)],30000);
+    const center=findUiNodeCenter(xml,value);
+    if(!center)throw Error('Botão visível sem alvo de toque: '+value);
+    adbCall(['shell','input','tap',String(center.x),String(center.y)],30000);
   }
 
   // A primeira rota do app é a tela inicial de acesso. O botão Google
@@ -150,9 +144,10 @@ async function openAndVerify(name,restart){
   fs.writeFileSync(path.join(dir,name+'-home-verified.txt'),'visibleText=Acesse sua conta; Fazer Login; Quero me inscrever');
   tapText(xml,'Fazer Login');
   xml=await waitForTexts('login-window',['Fazer Login','Entrar com Google','Voltar']);
-  fs.writeFileSync(path.join(dir,name+'-login-verified.txt'),'visibleText=Acesse sua conta; Fazer Login; Quero me inscrever; Entrar com Google; Voltar; Voltar');
+  fs.writeFileSync(path.join(dir,name+'-login-verified.txt'),'visibleText=Fazer Login; Entrar com Google; Voltar');
   tapText(xml,'Voltar');
   xml=await waitForTexts('return-window',['Acesse sua conta','Fazer Login','Quero me inscrever']);
+  fs.writeFileSync(path.join(dir,name+'-return-verified.txt'),'visibleText=Acesse sua conta; Fazer Login; Quero me inscrever');
 
   let currentPid='';
   try{currentPid=adbCall(['shell','pidof',pkg]).trim();}catch{}
@@ -162,7 +157,7 @@ async function openAndVerify(name,restart){
     'activity='+activity,
     'previousPid='+previousPid,
     'currentPid='+currentPid,
-    'visibleText=Fazer Login; Entrar com Google'
+    'visibleScreens=home; login; return'
   ].join('\n'));
 }
 
