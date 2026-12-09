@@ -113,21 +113,47 @@ async function openAndVerify(name,restart){
     throw Error('A MainActivity não chegou ao estado resumed em 90 segundos: '+name);
   }
 
-  let xml='';
-  for(let attempt=0;attempt<12;attempt++){
-    try{
-      adbCall(['shell','uiautomator','dump','--compressed','/sdcard/nvu-qa-window.xml'],30000);
-      const local=path.join(dir,name+'-window.xml');
-      call(adb,['-s',serial,'pull','/sdcard/nvu-qa-window.xml',local],root,30000);
-      xml=fs.readFileSync(local,'utf8');
-      if(xml.includes('Fazer Login')&&xml.includes('Entrar com Google'))break;
-    }catch{}
-    await pause(2000);
+  async function readWindow(label){
+    adbCall(['shell','uiautomator','dump','--compressed','/sdcard/nvu-qa-window.xml'],30000);
+    const local=path.join(dir,name+'-'+label+'.xml');
+    call(adb,['-s',serial,'pull','/sdcard/nvu-qa-window.xml',local],root,30000);
+    return fs.readFileSync(local,'utf8');
   }
-  if(!xml.includes('Fazer Login')||!xml.includes('Entrar com Google')){
+  async function waitForTexts(label,texts){
+    let xml='';
+    for(let attempt=0;attempt<15;attempt++){
+      try{
+        xml=await readWindow(label);
+        if(texts.every(value=>xml.includes('text="'+value+'"')))return xml;
+      }catch{}
+      await pause(2000);
+    }
     diagnostics(name);
-    throw Error('O APK abriu a Activity, mas a tela de login do WebView não foi confirmada na árvore de acessibilidade: '+name);
+    throw Error('A tela esperada não apareceu no WebView ('+label+'): '+texts.join(', '));
   }
+  function tapText(xml,value){
+    const node=(xml.match(/<node\\b[^>]*\\/?>(?:<\\/node>)?/g)||[]).find(item=>{
+      const text=item.match(/\\btext="([^"]*)"/);
+      return text?.[1]===value;
+    });
+    if(!node)throw Error('Botão não encontrado para toque: '+value);
+    const bounds=node.match(/\\bbounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"/);
+    if(!bounds)throw Error('Botão sem limites de toque: '+value);
+    const x=Math.round((Number(bounds[1])+Number(bounds[3]))/2);
+    const y=Math.round((Number(bounds[2])+Number(bounds[4]))/2);
+    adbCall(['shell','input','tap',String(x),String(y)],30000);
+  }
+
+  // A primeira rota do app é a tela inicial de acesso. O botão Google
+  // pertence à rota /login e só aparece depois de tocar em "Fazer Login".
+  let xml=await waitForTexts('home-window',['Acesse sua conta','Fazer Login','Quero me inscrever']);
+  fs.writeFileSync(path.join(dir,name+'-home-verified.txt'),'visibleText=Acesse sua conta; Fazer Login; Quero me inscrever');
+  tapText(xml,'Fazer Login');
+  xml=await waitForTexts('login-window',['Fazer Login','Entrar com Google','Voltar']);
+  fs.writeFileSync(path.join(dir,name+'-login-verified.txt'),'visibleText=Acesse sua conta; Fazer Login; Quero me inscrever; Entrar com Google; Voltar; Voltar');
+  tapText(xml,'Voltar');
+  xml=await waitForTexts('return-window',['Acesse sua conta','Fazer Login','Quero me inscrever']);
+
   let currentPid='';
   try{currentPid=adbCall(['shell','pidof',pkg]).trim();}catch{}
   if(restart&&previousPid&&currentPid&&previousPid===currentPid)throw Error('O processo Android não mudou após force-stop e nova abertura.');
@@ -153,7 +179,7 @@ try{
   await openAndVerify('afterProcessRestart',true);
   atomicJson(path.join(dir,'result.json'),{
     status:'PASS',package:pkg,serial,cases:['firstBoot','afterProcessRestart'],
-    coverage:'APK QA pré-compilado antes do AVD; instalação real, abertura da MainActivity, tela de login visível no WebView por UIAutomator e nova abertura após force-stop. Não declara OAuth nem interação com o jogo GTO como testados.'
+    coverage:'APK QA pré-compilado antes do AVD; instalação real, abertura da MainActivity, tela inicial real, navegação para /login, botão Google visível, retorno à tela inicial e nova abertura após force-stop. Não declara OAuth nem interação com o jogo GTO como testados.'
   });
   console.log('QA_ANDROID_PASS',2);
 }catch(error){
