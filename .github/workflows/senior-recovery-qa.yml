@@ -58,6 +58,10 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm run qa:setup
+      - name: Verificar modo de emulação por software
+        run: |
+          test "$ANDROID_I_WANT_MY_TCG" = "yes"
+          echo "TCG de software habilitado para o Android Emulator."
       - name: QA release completo (Firebase Emulator + Android AVD)
         uses: reactivecircus/android-emulator-runner@v2
         with:
