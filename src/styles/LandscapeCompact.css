@@ -414,7 +414,8 @@
 
   /* ── NVU News: Notícias | Comunicados na linha do título; busca, simulador e Todas/Semanais/Mensais numa linha; aviso do
         período compacto; notícias em duas colunas, com o primeiro destaque visível ── */
-  html:root body .nvu-route-content:has(.nvu-news-page) { padding: 8px 8px 16px !important; }
+  /* Só a página visível conta: as páginas guardadas (RetainedWorkspaceOutlet) ficam escondidas com display: none. */
+  html:root body .nvu-route-content:has(.nvu-news-page:not([style*="display: none"] *)) { padding: 8px 8px 16px !important; }
   html:root body .nvu-news-page {
     display: grid; grid-template-columns: minmax(0, 1fr) min(300px, 38%); align-items: center; column-gap: 12px; row-gap: 8px;
     max-width: 1180px; padding: 0 0 16px !important;
@@ -483,7 +484,7 @@
         formulários da empresa (Nova operação, Novo motorista, Detalhes da operação). ── */
   html:root { --lsx-top: 8px; --lsx-cover-top: 8px; --lsx-band-top: 8px; }
   html:root body .nvu-workspace-shell .nvu-landscape-central .nvu-central-stack.nvu-central-stack { padding-top: 8px !important; }
-  html:root body .nvu-route-content:not(.p-0):has(.nvu-central-page) { padding: 0 8px 16px; }
+  html:root body .nvu-route-content:not(.p-0):has(.nvu-central-page:not([style*="display: none"] *)) { padding: 0 8px 16px; }
   html:root body .nvu-native-content:has(> :is(.nvu-central-page, .nvu-guides, .nvu-join-page)) { padding-top: 0 !important; }
   html:root body .arena:not(.arena-home):not(.arena-profile) > .arena-main { padding-top: 0; }
   html:root body .arena.arena-home > .arena-main { padding-top: 8px; }
