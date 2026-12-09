@@ -70,7 +70,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot'
+          emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -cores 4 -memory 4096'
           script: npm run qa:release
       - name: Verificar disponibilidade da assinatura original
         id: signing
