@@ -1,14 +1,30 @@
-name: Senior recovery QA
+name: Senior recovery QA and Android release
 on:
   push:
     branches: ['chatgpt/senior-administration-recovery']
+    paths:
+      - 'src/**'
+      - 'functions/src/**'
+      - 'functions/scripts/**'
+      - 'functions/package*.json'
+      - 'functions/tsconfig.json'
+      - 'android/**'
+      - 'scripts/**'
+      - 'qa/**'
+      - 'package*.json'
+      - 'NVU_RELEASE_METADATA.json'
+      - 'capacitor.config.ts'
+      - 'firestore.rules'
+      - '.github/workflows/senior-recovery-qa.yml'
+      - '.github/workflows/functions-deploy.yml'
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
-  qa:
+  qa-and-release:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,14 +35,91 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: npm ci
-      - run: npm --prefix functions ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run qa:setup
-      - run: npm run qa
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - uses: android-actions/setup-android@v3
         with:
-          name: senior-recovery-qa-report
-          path: qa/results/
+          packages: 'platforms;android-36 build-tools;36.0.0 platform-tools emulator system-images;android-35;google_apis;x86_64'
+      - name: Preparar ferramentas de QA Windows
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++-mingw-w64-x86-64-posix nsis
+      - name: Instalar dependências
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix functions ci --no-audit --no-fund
+          npm --prefix desktop/windows ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - name: Gerar fixtures reais para a suíte Windows
+        run: |
+          NVU_WINDOWS_CROSS=1 npm --prefix desktop/windows run plugin:build
+          cd desktop/windows/tests/fixtures
+          makensis -V2 nsis-crc.nsi
+      - name: Preparar emuladores, OCR, imagens e Chromium
+        run: |
+          npx playwright install --with-deps chromium
+          npm run qa:setup
+      - name: QA release completo (Firebase Emulator + Android AVD)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot'
+          script: npm run qa:release
+      - name: Verificar disponibilidade da assinatura original
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+        run: |
+          if [[ -z "$KEYSTORE_B64" || -z "$STORE_PASSWORD" || -z "$KEY_PASSWORD" || -z "$GOOGLE_SERVICES_JSON" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::QA passou, mas o APK ainda não será assinado. Configure RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, RELEASE_KEY_PASSWORD e ANDROID_GOOGLE_SERVICES_JSON em Settings > Secrets and variables > Actions."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Preparar keystore e Firebase Android
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+        run: |
+          set +x
+          umask 077
+          echo "::add-mask::$STORE_PASSWORD"
+          echo "::add-mask::$KEY_PASSWORD"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release-keystore.jks"
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          chmod 600 "$RUNNER_TEMP/release-keystore.jks" android/app/google-services.json
+          {
+            echo "RELEASE_STORE_FILE=$RUNNER_TEMP/release-keystore.jks"
+            echo "RELEASE_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "RELEASE_KEY_ALIAS=nvukey"
+            echo "RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
+            echo "NVU_BUILD_ENV=github-actions"
+            echo "NVU_BUILD_ID=$GITHUB_RUN_ID"
+          } >> "$GITHUB_ENV"
+      - name: Compilar, assinar e validar APK 1.0.685
+        if: steps.signing.outputs.ready == 'true'
+        run: bash scripts/android-release.sh
+      - name: Resumo quando a assinatura ainda não foi configurada
+        if: steps.signing.outputs.ready != 'true'
+        run: |
+          {
+            echo "## QA concluído; APK aguardando secrets de assinatura"
+            echo "O certificado original e a keystore foram conferidos. Configure os quatro secrets listados no passo anterior e execute novamente este workflow."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Publicar artefatos de QA e APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvu-pro-1.0.685-qa-and-apk
+          path: |
+            qa/results/
+            dist-apk/
           if-no-files-found: warn
+          retention-days: 14
