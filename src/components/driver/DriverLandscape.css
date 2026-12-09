@@ -241,9 +241,41 @@ body .nvu-landscape-dashboard .nvu-profile-cover-stack > .nvu-driver-surface { p
   html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-landscape-panel-body:not([hidden]) {
     flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; padding-right: 4px;
   }
-  html:root body .nvu-landscape-dashboard .nvu-current-op-main > .nvu-driver-operation-timing { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
-  html:root body .nvu-landscape-dashboard .nvu-current-op-main > .nvu-driver-operation-timing > .nvu-driver-start-work { min-height: 34px !important; font-size: 12.5px; }
-  html:root body .nvu-landscape-dashboard .nvu-current-op-main > .nvu-driver-operation-timing > .nvu-driver-remaining-time { margin: 0 !important; max-width: 18ch; font-size: 11px; line-height: 1.25; text-align: right; }
+  /* 1.0.684: as duas colunas cheias, sem vão entre os blocos. Foto e veículo em ~38% e a operação em ~62%. À esquerda a foto ocupa a
+     altura que sobra acima do veículo e do Status; à direita o quadro dos números cresce (números centrados) e o início do trabalho
+     (botão e tempo restante, como em pé) fica na base, na mesma linha do Status. */
+  html:root body .nvu-landscape-dashboard .nvu-current-op-page > .nvu-current-op[data-layout="split"] { grid-template-columns: minmax(0, 38fr) minmax(0, 62fr); }
+  html:root body .nvu-landscape-dashboard .nvu-current-op[data-layout="split"] .nvu-current-op-media { gap: 8px; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op[data-layout="split"] .nvu-current-op-media > .nvu-driver-op-photo { flex: 1 1 0; min-height: 96px; max-height: none; aspect-ratio: auto; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op-media > .nvu-driver-status-row { margin-top: 0; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-current-op-panel:not([hidden]) { overflow: hidden; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op-main { flex: 1 1 auto; gap: 10px; min-height: 0; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op-main > .nvu-central-operation-stats { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; gap: 10px; margin: 0 !important; padding: 10px 14px !important; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op-main > .nvu-central-operation-stats .nvu-central-operation-metrics strong { font-size: 19px; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op-main > .nvu-central-operation-stats .nvu-central-operation-metrics span { font-size: 12px; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op-main > .nvu-central-operation-stats .nvu-driver-op-progress { margin-top: 0; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op-main > :not(.nvu-central-operation-stats) { flex: none; margin: 0 !important; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op-main > .nvu-driver-operation-timing { display: flex !important; flex-direction: column; align-items: stretch; gap: 8px; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op-main > .nvu-driver-operation-timing > .nvu-driver-start-work { min-height: 36px !important; font-size: 13px; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op-main > .nvu-driver-operation-timing > .nvu-driver-remaining-time { margin: 0 !important; font-size: 11.5px; line-height: 1.25; text-align: center; }
+  /* Fila operacional: voltar, título, Ver fila completa, atualizar e os ícones numa linha só; o aviso de progresso mais baixo. */
+  html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-landscape-panel-head { flex-wrap: nowrap; gap: 6px; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-current-op-view-head { flex: 1 1 auto; gap: 6px; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-current-op-view-head h3 { font-size: 13.5px; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-landscape-panel-tools:not([hidden]) { order: 0; flex: none; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-queue-tab-all { min-height: 30px; padding: 0 9px; font-size: 11.5px; white-space: nowrap; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-landscape-tabs { margin-left: 0; flex: none; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-landscape-tabs > button { min-width: 36px; min-height: 30px; padding: 0 7px; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-queue-summary { margin-top: 0 !important; padding: 8px 10px !important; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-queue-summary .nvu-queue-progress { height: 5px; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-queue-summary-text { margin-top: 6px; font-size: 11.5px; line-height: 1.35; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-current-op-view-head h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-landscape-tabs > button { padding: 0 6px; }
+  /* Linhas da fila mais baixas (44px): pelo menos três operações à vista abaixo do aviso. */
+  html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-queue-operation-row > summary { min-height: 44px; gap: 10px; padding: 6px 4px; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-queue-operation-row > summary > span:first-child { width: 28px; height: 28px; border-radius: 8px; font-size: 12px; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-queue-operation-row > summary > span:nth-child(2) { font-size: 14px; }
+  html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-queue-operation-row > summary > span:nth-child(3) { padding: 3px 9px; font-size: 11px; }
 
   /* Cartão da operação compacto: foto à esquerda com o veículo e a operação ao lado; números, horário e status em faixas abaixo. */
   html:root body .nvu-landscape-dashboard .nvu-driver-op-card:not([data-layout="split"]) {
