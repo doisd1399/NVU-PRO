@@ -462,4 +462,9 @@
   html:root body .nvu-senior-company .nvu-senior-company-mark { width: 56px !important; height: 56px !important; }
   html:root body .nvu-senior-company > div:first-child > div:last-child { border-left: 0 !important; padding-left: 0 !important; }
   html:root body .nvu-senior-company .nvu-senior-company-num { font-size: 22px !important; }
+
+  /* ── Operações: cartões sem o vazio entre o reboque e "entregas · dias"; Criar pasta e Criar operação mais baixos ── */
+  html:root body .nvu-ops-tab .nvu-ops-cards > * > .flex-col { gap: 8px !important; }
+  html:root body .nvu-ops-tab .nvu-ops-cards > * > .flex-col > div:first-child { margin-bottom: 0 !important; }
+  html:root body .nvu-ops-tab > .nvu-ops-toolbar > div:last-child > button { height: 34px; }
 }
