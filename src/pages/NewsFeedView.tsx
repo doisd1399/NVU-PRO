@@ -408,7 +408,7 @@ function SpotlightCard({ post, priority, simulators }: { post: FeedItem; priorit
           <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.12em] text-slate-600 dark:border-nvu-accent/30 dark:bg-nvu-accent-soft dark:text-nvu-accent">
             <Award size={12} /> {isSolo ? "Fim da temporada" : `Destaque ${isMonthly ? "mensal" : "semanal"}`}
           </span>
-          <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-slate-400 dark:text-nvu-muted">{isSolo ? "Sem concorrentes" : "1º lugar"}</span>
+          <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-slate-400 dark:text-nvu-muted">{isSolo ? "Sem concorrentes" : <><Ordinal n={1} /> lugar</>}</span>
         </div>
 
         <h3 className="mt-3 text-[18px] font-black leading-tight tracking-[-0.03em] text-slate-950 dark:text-nvu-text sm:text-[21px]">
@@ -707,8 +707,8 @@ export default function NewsFeedView({
     : "Comunicados oficiais publicados manualmente pelo Painel Sênior. Use a busca ou o filtro de simulador para localizar avisos específicos.";
 
   return (
-    <div className="mx-auto w-full max-w-[820px] px-3 pb-10 pt-5 sm:px-4 sm:pt-6 md:px-6 md:pt-7">
-      <div className="flex items-start justify-between gap-3">
+    <div className="nvu-news-page mx-auto w-full max-w-[820px] px-3 pb-10 pt-5 sm:px-4 sm:pt-6 md:px-6 md:pt-7">
+      <div className="nvu-news-head flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-start gap-2">
             <Newspaper size={20} className="mt-0.5 shrink-0 text-blue-600 dark:text-nvu-accent" />
@@ -732,7 +732,7 @@ export default function NewsFeedView({
         </button>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-1 rounded-full border border-slate-200 bg-slate-50 p-1 dark:border-nvu-line dark:bg-nvu-surface">
+      <div className="nvu-news-tabs mt-4 grid grid-cols-2 gap-1 rounded-full border border-slate-200 bg-slate-50 p-1 dark:border-nvu-line dark:bg-nvu-surface">
         {([
           ["noticias", "Notícias", <Newspaper key="noticias-icon" size={14} />],
           ["comunicados", "Comunicados", <Megaphone key="comunicados-icon" size={14} />],
@@ -760,7 +760,7 @@ export default function NewsFeedView({
         ))}
       </div>
 
-      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(126px,168px)] gap-2">
+      <div className="nvu-news-search mt-3 grid grid-cols-[minmax(0,1fr)_minmax(126px,168px)] gap-2">
         <label className="relative block">
           <Search size={14} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-nvu-muted" />
           <input
@@ -790,7 +790,7 @@ export default function NewsFeedView({
       </div>
 
       {activeSection === "noticias" && (
-        <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5">
+        <div className="nvu-news-periods mt-2 flex gap-1.5 overflow-x-auto pb-0.5">
           {([
             ["all", "Todas"],
             ["semana", "Semanais"],
@@ -814,14 +814,14 @@ export default function NewsFeedView({
         </div>
       )}
 
-      <div className="mt-3 rounded-[18px] border border-blue-100 bg-blue-50/80 px-4 py-3 text-[11px] leading-relaxed text-blue-950 dark:border-nvu-line dark:bg-nvu-surface dark:text-nvu-muted">
+      <div className="nvu-news-notice mt-3 rounded-[18px] border border-blue-100 bg-blue-50/80 px-4 py-3 text-[11px] leading-relaxed text-blue-950 dark:border-nvu-line dark:bg-nvu-surface dark:text-nvu-muted">
         <div className="flex items-start gap-2">
           <Clock3 size={12} className="mt-0.5 shrink-0 text-blue-700 dark:text-nvu-accent" />
           <p>{feedNotice}</p>
         </div>
       </div>
 
-      <div className="mt-4 space-y-4">
+      <div className="nvu-news-list mt-4 space-y-4">
         {feedError && filteredPosts.length > 0 && !loading && (
           <div className="flex items-start justify-between gap-3 rounded-[16px] border border-amber-200 bg-amber-50 px-3.5 py-3 text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
             <div className="flex min-w-0 items-start gap-2">
@@ -885,7 +885,7 @@ export default function NewsFeedView({
               const hasCompetition = rankingEntries(post, entity).length > 1;
 
               return (
-                <div key={post.id} className="space-y-4">
+                <div key={post.id} className="nvu-news-item space-y-4">
                   <MemoSpotlightCard post={post} priority={index < 2} simulators={simulators} />
                   {hasCompetition && <MemoClassificationCard post={post} priority={index < 2} simulators={simulators} />}
                 </div>

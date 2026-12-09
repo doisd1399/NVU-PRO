@@ -407,4 +407,59 @@
   html:root body .nvu-driver-activity-list > .nvu-driver-activity-row { min-width: 0; min-height: 60px; padding: 8px 12px; }
   /* A segunda viagem do dia fica ao lado da primeira: sem a linha de cima (ela seguiria a linha do dia e sairia desalinhada). */
   html:root body .nvu-driver-activity-list > .nvu-driver-activity-day + .nvu-driver-activity-row + .nvu-driver-activity-row { border-top: 0; }
+
+  /* ── NVU News: Notícias | Comunicados na linha do título; busca, simulador e Todas/Semanais/Mensais numa linha; aviso do
+        período compacto; notícias em duas colunas, com o primeiro destaque visível ── */
+  html:root body .nvu-route-content:has(.nvu-news-page) { padding: 8px 8px 16px !important; }
+  html:root body .nvu-news-page {
+    display: grid; grid-template-columns: minmax(0, 1fr) min(300px, 38%); align-items: center; column-gap: 12px; row-gap: 8px;
+    max-width: 1180px; padding: 0 0 16px !important;
+  }
+  html:root body .nvu-news-page > * { grid-column: 1 / -1; min-width: 0; margin-top: 0 !important; }
+  html:root body .nvu-news-page > .nvu-news-head { grid-column: 1; grid-row: 1; align-items: center !important; min-height: 38px; }
+  html:root body .nvu-news-head h1 { font-size: 19px !important; line-height: 1.15 !important; }
+  html:root body .nvu-news-head p { margin-top: 3px !important; font-size: 12px; }
+  html:root body .nvu-news-page > .nvu-news-tabs { grid-column: 2; grid-row: 1; }
+  html:root body .nvu-news-tabs > button { height: 30px; }
+  html:root body .nvu-news-page > .nvu-news-search { grid-column: 1; grid-row: 2; }
+  html:root body .nvu-news-page:not(:has(> .nvu-news-periods)) > .nvu-news-search { grid-column: 1 / -1; }
+  html:root body .nvu-news-search :is(input, button) { height: 36px; }
+  html:root body .nvu-news-page > .nvu-news-periods { grid-column: 2; grid-row: 2; justify-content: flex-end; padding-bottom: 0; }
+  html:root body .nvu-news-periods > button { min-height: 30px; padding-inline: 14px; font-size: 10.5px; }
+  html:root body .nvu-news-page > .nvu-news-notice { padding: 6px 12px; border-radius: 12px; font-size: 10.5px; line-height: 1.4; }
+  html:root body .nvu-news-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; }
+  html:root body .nvu-news-list > * { margin: 0 !important; }
+  html:root body .nvu-news-list > :not(article, .nvu-news-item) { grid-column: 1 / -1; }
+
+  /* ── Painel Sênior: moldura fora da câmera; título na escala, com a engrenagem na mesma linha; Pendentes | Empresas ativas
+        compactos lado a lado; busca e filtro na mesma linha; empresas em duas colunas no desenho do retrato ── */
+  html:root body .nvu-route-content:has(> div > .nvu-senior-page) {
+    padding: 8px max(8px, env(safe-area-inset-right, 0px)) 16px max(8px, env(safe-area-inset-left, 0px)) !important;
+  }
+  html:root body:has(.nvu-workspace-dock-region) .nvu-route-content:has(> div > .nvu-senior-page) { padding-inline: 8px !important; }
+  html:root body .nvu-senior-page { padding-top: 0 !important; }
+  html:root body .nvu-senior-page > * { margin-top: 0 !important; }
+  html:root body .nvu-senior-page { display: flex; flex-direction: column; gap: 10px; }
+  html:root body .nvu-rota .nvu-senior-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 0 2px !important; }
+  html:root body .nvu-rota .nvu-senior-hero > .nvu-senior-kicker { display: contents; }
+  html:root body .nvu-rota .nvu-senior-kicker > span { grid-column: 1; grid-row: 1; font-size: 10px; }
+  html:root body .nvu-rota .nvu-senior-kicker > button { grid-column: 2; grid-row: 1 / span 3; width: 38px; height: 38px; }
+  html:root body .nvu-rota .nvu-senior-hero h1 { grid-column: 1; margin: 3px 0 0 !important; font-size: 20px !important; line-height: 1.1 !important; }
+  html:root body .nvu-rota .nvu-senior-hero p { grid-column: 1; margin: 3px 0 0 !important; font-size: 12px !important; }
+  html:root body .nvu-rota .nvu-senior-summary { margin: 0 !important; }
+  html:root body .nvu-rota .nvu-senior-summary > button { min-height: 0; padding: 8px 12px !important; }
+  html:root body .nvu-rota .nvu-senior-summary-icon { width: 28px; height: 28px; }
+  html:root body .nvu-rota .nvu-senior-summary strong { font-size: 21px; }
+  html:root body .nvu-rota .nvu-senior-toolbar > :is(.nvu-senior-search, .nvu-senior-simulator) { min-height: 38px; height: 38px; }
+  html:root body .nvu-senior-page > div:has(> article.nvu-senior-company) {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px;
+  }
+  html:root body .nvu-senior-page > div:has(> article.nvu-senior-company) > * { margin: 0 !important; }
+  html:root body .nvu-senior-page > div:has(> article.nvu-senior-company) > :not(article.nvu-senior-company) { grid-column: 1 / -1; }
+  /* Cartão de empresa na meia largura: dados da empresa em cima, números e ações embaixo (nada cortado). */
+  html:root body .nvu-senior-company { padding: 12px 14px !important; }
+  html:root body .nvu-senior-company > div:first-child { grid-template-columns: minmax(0, 1fr) !important; gap: 10px !important; }
+  html:root body .nvu-senior-company .nvu-senior-company-mark { width: 56px !important; height: 56px !important; }
+  html:root body .nvu-senior-company > div:first-child > div:last-child { border-left: 0 !important; padding-left: 0 !important; }
+  html:root body .nvu-senior-company .nvu-senior-company-num { font-size: 22px !important; }
 }
