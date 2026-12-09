@@ -1933,8 +1933,21 @@ export default function SeniorPanel() {
                               companyName={selectedCompany.companyName}
                               onViewProfile={() => openProfile("driver", String(member.userId || ""))}
                               onUpdated={(patch) => {
-                                setAllUsers((current) => current.map((item) => item.id === member.userId ? { ...item, ...patch } : item));
-                                if (patch.removedFromFleet) { memberRelationsRevisionRef.current += 1; setAllMembers((current) => current.filter((item) => !(item.companyId === member.companyId && item.userId === member.userId))); }
+                                const { membershipPatch: rawMembershipPatch, ...userPatch } = patch;
+                                const membershipPatch = rawMembershipPatch && typeof rawMembershipPatch === "object"
+                                  ? rawMembershipPatch as Record<string, unknown>
+                                  : null;
+                                setAllUsers((current) => current.map((item) => item.id === member.userId ? { ...item, ...userPatch } : item));
+                                if (patch.removedFromFleet) {
+                                  memberRelationsRevisionRef.current += 1;
+                                  setAllMembers((current) => current.filter((item) => !(item.companyId === selectedCompany.id && item.userId === member.userId)));
+                                } else if (membershipPatch) {
+                                  setAllMembers((current) => current.map((item) =>
+                                    item.companyId === selectedCompany.id && item.userId === member.userId
+                                      ? { ...item, ...membershipPatch }
+                                      : item
+                                  ));
+                                }
                               }}
                             />
                             <Button 
@@ -2131,26 +2144,26 @@ export default function SeniorPanel() {
                                 showStatusBadges={false}
                                 triggerClassName="h-8 rounded-lg px-3 text-[11px]"
                                 onUpdated={(patch) => {
+                                  const { membershipPatch: rawMembershipPatch, ...userPatch } = patch;
+                                  const membershipPatch = rawMembershipPatch && typeof rawMembershipPatch === "object"
+                                    ? rawMembershipPatch as Record<string, unknown>
+                                    : null;
                                   setAllUsers((current) =>
                                     current.map((item) =>
-                                      item.id === member.userId ? { ...item, ...patch } : item,
+                                      item.id === member.userId ? { ...item, ...userPatch } : item,
                                     ),
                                   );
                                   if (patch.removedFromFleet) memberRelationsRevisionRef.current += 1;
                                   setAllMembers((current) =>
                                     patch.removedFromFleet
-                                      ? current.filter(
-                                          (item) =>
-                                            !(
-                                              item.companyId === company.id &&
-                                              item.userId === member.userId
-                                            ),
-                                        )
-                                      : current.map((item) =>
-                                          item.userId === member.userId
-                                            ? { ...item, ...patch }
-                                            : item,
-                                        ),
+                                      ? current.filter((item) => !(item.companyId === company.id && item.userId === member.userId))
+                                      : membershipPatch
+                                        ? current.map((item) =>
+                                            item.companyId === company.id && item.userId === member.userId
+                                              ? { ...item, ...membershipPatch }
+                                              : item,
+                                          )
+                                        : current,
                                   );
                                   void loadSuspendedMembers();
                                 }}

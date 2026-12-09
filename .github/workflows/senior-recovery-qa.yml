@@ -21,6 +21,9 @@ on:
 permissions:
   contents: read
   actions: read
+concurrency:
+  group: nvu-senior-recovery-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   qa-and-release:
     runs-on: ubuntu-latest

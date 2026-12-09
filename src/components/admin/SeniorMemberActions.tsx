@@ -5,7 +5,8 @@ import { ModalSelect } from "../ui/ModalSelect";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "../ui/Button";
-import { ArrowRight, ChevronLeft, Loader2, Play, RotateCcw, ShieldAlert, Trash2, UserMinus } from "lucide-react";
+import { manageFleetMembership } from "../../services/fleetMembershipService";
+import { ArrowRight, ChevronLeft, Loader2, Play, RotateCcw, ShieldAlert, ShieldCheck, Trash2, UserMinus } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ManagementDialog } from "./management/ManagementDialog";
 import "./management/ManagementDashboard.css";
@@ -76,6 +77,18 @@ export function SeniorMemberActions({
   const accountBlocked = [accountStatus, user?.status, member?.suspensionType].some(value => ["blocked", "disabled"].includes(String(value || "").toLowerCase()));
   const accountDeleted = accountStatus === "deleted" || user?.deleted === true || user?.softDeleted === true;
   const accountLabel = pendingActionId ? "Ação em processamento" : accountDeleted ? "Perfil excluído" : accountBlocked ? "Conta bloqueada" : accountSuspended ? "Conta suspensa" : "Conta ativa";
+  const membershipRoles = Array.isArray(member?.roles)
+    ? member.roles.map((role: unknown) => String(role).toLowerCase())
+    : [String(member?.role || "").toLowerCase()].filter(Boolean);
+  const memberIsAdmin = membershipRoles.some((role: string) => role === "admin" || role === "owner");
+  const canPromoteToAdmin = Boolean(
+    companyId &&
+    String(member?.status || "").toLowerCase() === "active" &&
+    !memberIsAdmin &&
+    !accountBlocked &&
+    !accountSuspended &&
+    !accountDeleted
+  );
 
   const reset = () => { setAction(null); setReason(""); setDuration("indefinite"); setConfirmed(false); };
   const close = () => { if (!busy) { reset(); setOpen(false); } };
@@ -83,14 +96,24 @@ export function SeniorMemberActions({
   const execute = async () => {
     if (!action || busy) return;
     if ((action === "suspend" || action === "delete" || action === "remove") && !reason.trim() && action !== "remove") return;
-    if ((action === "delete" || action === "unblock") && !confirmed) return;
+    if ((action === "delete" || action === "unblock" || action === "promote") && !confirmed) return;
     if (action === "unblock" && (reason.trim().length < 5 || reason.trim().length > 500)) return;
     setBusy(true);
     try {
       const expiresAt = action === "suspend" && duration !== "indefinite"
         ? new Date(Date.now() + Number(duration) * 60 * 60 * 1000).toISOString()
         : undefined;
-      if (action === "remove") {
+      if (action === "promote") {
+        const result = await manageFleetMembership({
+          action: "set-role",
+          companyId,
+          targetUserId: member.userId,
+          role: "admin",
+        });
+        if (result?.success !== true) throw new Error("O servidor não confirmou a promoção a administrador.");
+        onUpdated?.({ membershipPatch: { roles: ["admin", "driver"], role: "admin" } });
+        toast.success("Funcionário promovido a administrador desta empresa.");
+      } else if (action === "remove") {
         await removeDriverFromFleetSenior(member.userId, companyId, reason.trim() || "Ação solicitada pelo Painel Sênior");
         onUpdated?.({ removedFromFleet: true });
       } else if (action === "suspend") {
@@ -124,9 +147,9 @@ export function SeniorMemberActions({
 
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "NV";
   const needsReason = action === "suspend" || action === "delete" || action === "unblock";
-  const actionLabel = action === "remove" ? "Remover da frota" : action === "suspend" ? "Suspender conta" : action === "reactivate" ? "Reativar conta"
+  const actionLabel = action === "promote" ? "Promover a administrador" : action === "remove" ? "Remover da frota" : action === "suspend" ? "Suspender conta" : action === "reactivate" ? "Reativar conta"
     : action === "end-operational" ? "Encerrar suspensão" : action === "reverse" ? "Reverter suspensão" : action === "unblock" ? "Recuperar conta bloqueada" : "Excluir perfil/conta";
-  const actionHint = action === "remove" ? "Remove somente o vínculo desta frota; a conta e o histórico continuam."
+  const actionHint = action === "promote" ? "Concede acesso administrativo somente nesta empresa; não transfere a propriedade da frota." : action === "remove" ? "Remove somente o vínculo desta frota; a conta e o histórico continuam."
     : action === "suspend" ? "Atualiza Authentication, Firestore e sessões do funcionário."
     : action === "reactivate" ? "Reativa a conta pelo backend administrativo."
     : action === "end-operational" ? "Finaliza somente a suspensão operacional ativa."
@@ -167,6 +190,10 @@ export function SeniorMemberActions({
             {!action ? (
               <>
                 {accountBlocked && !accountDeleted && <section className="nvu-senior-group" aria-label="Recuperação de conta"><h3>Recuperação de conta</h3>{option("unblock", "Recuperar conta bloqueada", "Desbloqueia o acesso com motivo e confirmação.", RotateCcw, () => setAction("unblock"), "accent")}</section>}
+                {canPromoteToAdmin && <section className="nvu-senior-group" aria-label="Permissões da empresa">
+                  <h3>Permissões da empresa</h3>
+                  {option("promote", "Promover a administrador", "Concede acesso administrativo somente nesta empresa.", ShieldCheck, () => setAction("promote"), "accent")}
+                </section>}
                 {companyId && <section className="nvu-senior-group" aria-label="Frota">
                   <h3>Frota</h3>
                   {option("remove", "Remover da frota", "Remove somente o vínculo desta frota e preserva a conta e o histórico.", UserMinus, () => setAction("remove"))}
@@ -192,11 +219,12 @@ export function SeniorMemberActions({
                 {needsReason && <label className="nvu-senior-field">Motivo<textarea value={reason} onChange={e => setReason(e.target.value)} rows={3} placeholder="Informe o motivo" /></label>}
                 {action === "suspend" && <label className="nvu-senior-field">Prazo<ModalSelect title="Prazo da suspensão" value={duration} onChange={e => setDuration(e.target.value)} className="nvu-senior-input"><option value="1">1 hora</option><option value="24">1 dia</option><option value="168">7 dias</option><option value="720">30 dias</option><option value="indefinite">Indeterminado</option></ModalSelect></label>}
                 {action === "unblock" && <label className="nvu-senior-check"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />Confirmo a recuperação do acesso desta conta.</label>}
+                {action === "promote" && <label className="nvu-senior-check"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />Confirmo que este funcionário receberá acesso administrativo nesta empresa.</label>}
                 {action === "delete" && <label className="nvu-senior-check"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />Confirmo a exclusão recuperável do perfil/conta e entendo que o acesso será revogado.</label>}
                 <div className="nvu-central-dialog-actions">
                   <button type="button" onClick={() => reset()} disabled={busy}>Cancelar</button>
                   <button type="button" data-primary={danger ? undefined : "true"} data-orange={danger ? "true" : undefined} onClick={() => void execute()}
-                    disabled={busy || ((action === "delete" || action === "unblock") && !confirmed) || (action === "unblock" && (reason.trim().length < 5 || reason.trim().length > 500)) || (needsReason && !reason.trim())}>
+                    disabled={busy || ((action === "delete" || action === "unblock" || action === "promote") && !confirmed) || (action === "unblock" && (reason.trim().length < 5 || reason.trim().length > 500)) || (needsReason && !reason.trim())}>
                     {busy ? <><Loader2 className="animate-spin" size={16} aria-hidden="true" />Processando...</> : actionLabel}
                   </button>
                 </div>
