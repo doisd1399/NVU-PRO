@@ -34,7 +34,7 @@ type RealtimeDependencies = {
 const clean = (value: unknown) => String(value || "").trim();
 let readGeneration = 0;
 
-const ingestSnapshot = (documents: QueryDocumentSnapshot[]) =>
+const ingestSnapshot = (documents: QueryDocumentSnapshot[], authoritative = false) =>
   canonicalTripRepository.applyServerReadSnapshots(
     documents.map(
       (document) =>
@@ -43,7 +43,7 @@ const ingestSnapshot = (documents: QueryDocumentSnapshot[]) =>
           id: document.id,
           physicalDocumentId: document.id,
         }) as Partial<CanonicalTrip> as CanonicalTrip,
-    ),
+    ), undefined, authoritative,
   );
 
 /** Authorized server listeners; every document is normalized into the repository. */
@@ -170,14 +170,15 @@ export function listenCanonicalTripsForScope(
     // Downgrade coverage before repository subscribers receive this generation.
     emitCoverage();
     try {
+      if (serverConfirmed) ingestSnapshot(snapshot.docs, true);
       const rejected = historyProjection?.replaceSource(source, snapshot.docs.map(document => ({
         id: document.id, data: document.data(), hasPendingWrites: document.metadata?.hasPendingWrites,
       })), snapshot.metadata) || 0;
       state.rejectedRows = rejected;
-      if (historyProjection) {
-        try { ingestSnapshot(snapshot.docs); }
-        catch { commandStorageAvailable = false; }
-      } else ingestSnapshot(snapshot.docs);
+      if (!serverConfirmed) {
+        if (historyProjection) { try { ingestSnapshot(snapshot.docs); } catch { commandStorageAvailable = false; } }
+        else ingestSnapshot(snapshot.docs);
+      }
     } catch (error) {
       failedSources.add(source);
       state.status = "failed";

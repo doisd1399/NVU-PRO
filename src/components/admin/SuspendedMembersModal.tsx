@@ -6,6 +6,7 @@ import { AlertTriangle, Mail, RefreshCw, Trash2, User, X } from "lucide-react";
 import { toast } from "sonner";
 import { SeniorMemberActions } from "./SeniorMemberActions";
 import { RemoveMemberTripsDialog } from "./RemoveMemberTripsDialog";
+import { RestoreMemberTripsPanel } from "./RestoreMemberTripsPanel";
 import {
   endSeniorOperationalSuspension,
   reverseSeniorSuspension,
@@ -60,7 +61,7 @@ export function SuspendedMembersModal({
 }: SuspendedMembersModalProps) {
   const [now, setNow] = useState(() => Date.now());
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
-  const [tab, setTab] = useState<"suspended" | "blocked">("suspended");
+  const [tab, setTab] = useState<"suspended" | "blocked" | "trips">("suspended");
   const [removeTripsTarget, setRemoveTripsTarget] = useState<{ userId: string; name: string } | null>(null);
 
   useEffect(() => {
@@ -152,8 +153,8 @@ export function SuspendedMembersModal({
           </div>
         </header>
 
-        <div className="flex gap-2 border-b border-slate-100 px-5 py-2 dark:border-white/10" role="tablist" aria-label="Seção">
-          {([["suspended", "Suspensos", counts.suspended], ["blocked", "Contas bloqueadas", counts.blocked]] as const).map(([id, label, total]) => (
+        <div className="flex flex-wrap gap-2 border-b border-slate-100 px-5 py-2 dark:border-white/10" role="tablist" aria-label="Seção">
+          {([["suspended", "Suspensos", counts.suspended], ["blocked", "Contas bloqueadas", counts.blocked], ["trips", "Viagens excluídas", null]] as const).map(([id, label, total]) => (
             <button
               key={id}
               type="button"
@@ -163,7 +164,7 @@ export function SuspendedMembersModal({
               onClick={() => setTab(id)}
               className={`rounded-full px-3 py-1.5 text-xs font-bold ${tab === id ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-nvu-text-soft"}`}
             >
-              {label} ({total})
+              {label}{total === null ? "" : ` (${total})`}
             </button>
           ))}
         </div>
@@ -176,7 +177,7 @@ export function SuspendedMembersModal({
             </div>
           )}
 
-          {loading && !sortedRecords.length ? (
+          {tab === "trips" ? <RestoreMemberTripsPanel /> : loading && !sortedRecords.length ? (
             <div className="flex justify-center py-16 text-sm text-slate-500">Consultando suspensos e bloqueados...</div>
           ) : sortedRecords.length ? (
             <div className="grid gap-3 lg:grid-cols-2">

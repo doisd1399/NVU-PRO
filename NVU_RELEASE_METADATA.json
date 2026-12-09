@@ -1,7 +1,7 @@
 {
   "functionalRelease": "NVU-PRO-AUDITORIA-2026-10-27-CANDIDATA",
   "androidVersion": "1.0.684",
-  "androidVersionCode": 663,
+  "androidVersionCode": 684,
   "webVersion": "2.3.335",
   "capacitorRuntime": "local",
   "otaEnabled": false,

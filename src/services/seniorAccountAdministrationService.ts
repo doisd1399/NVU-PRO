@@ -67,3 +67,8 @@ export async function previewSeniorMemberTripRemoval(targetUserId: string, compa
 /** Exclusão lógica (recuperável) de todas as viagens ativas do membro; só confirma com a quantidade da prévia. */
 export const removeAllMemberTripsSenior = (targetUserId: string, reason: string, expectedCount: number, confirmation: string, companyId?: string) =>
   callSenior("removeAllMemberTripsSenior", { targetUserId, reason, expectedCount, confirmation, ...(companyId ? { companyId } : {}) });
+
+export const listSeniorTripRemovalAudits = () => callSenior("listSeniorTripRemovalAudits", {});
+export const previewSeniorTripRestore = (auditId: string) => callSenior("previewSeniorTripRestore", { auditId });
+export const restoreSeniorMemberTrips = (auditId: string, tripIds: string[], reason: string, confirmation: string) =>
+  callSenior("restoreSeniorMemberTrips", { auditId, tripIds, reason, confirmation });

@@ -5,6 +5,7 @@ import {
   filterTombstonedTrips,
   isTripTombstoned,
   markTripTombstoned,
+  clearTripTombstone,
 } from "../lib/tripTombstones";
 import { OfflineDatabase, type OfflineTripRecord } from "../services/offline/OfflineDatabase";
 import { isTrustedServerConfirmedTrip } from "../../functions/src/isCanonicalConfirmedTrip";
@@ -304,11 +305,11 @@ export class CanonicalTripRepository {
    * store. Browsing a large history must not consume storage reserved for local
    * commands, and an observation must never acknowledge a queued command.
    */
-  applyServerReadSnapshots(inputs: CanonicalTrip[], serverUpdatedAt = this.now()): CanonicalTrip[] {
-    return this.applySnapshotBatch(inputs, serverUpdatedAt, true);
+  applyServerReadSnapshots(inputs: CanonicalTrip[], serverUpdatedAt = this.now(), authoritative = false): CanonicalTrip[] {
+    return this.applySnapshotBatch(inputs, serverUpdatedAt, true, authoritative);
   }
 
-  private applySnapshotBatch(inputs: CanonicalTrip[], serverUpdatedAt: string, readObservation: boolean): CanonicalTrip[] {
+  private applySnapshotBatch(inputs: CanonicalTrip[], serverUpdatedAt: string, readObservation: boolean, authoritative = false): CanonicalTrip[] {
     this.hydrateOnce();
     const pendingIds = readObservation
       ? new Set(this.database.list().filter((record) => record.syncStatus !== "SERVER_CONFIRMED").map((record) => idOf(record.trip)))
@@ -316,6 +317,7 @@ export class CanonicalTripRepository {
     const records: OfflineTripRecord[] = [];
     const pendingCandidates: CanonicalTrip[] = [];
     const pendingTombstones: string[] = [];
+    const restorations = new Set<string>();
     const results: CanonicalTrip[] = [];
     const batchWinners = new Map<string, CanonicalTrip>();
     inputs.forEach((input, index) => {
@@ -347,7 +349,11 @@ export class CanonicalTripRepository {
         results.push(local);
         return;
       }
-      if (isTripTombstoned(id) && !isDeleted(trip)) {
+      const serverRestore = authoritative && !isDeleted(trip) && Boolean(trip.seniorRestoreAuditId) &&
+        Number(trip.seniorRestoreVersion) === Number(trip.syncVersion) &&
+        isTrustedServerConfirmedTrip(input as any) && !pendingIds.has(id) &&
+        (!local || Number(trip.syncVersion) > Number(local.syncVersion || 0));
+      if (isTripTombstoned(id) && !isDeleted(trip) && !serverRestore) {
         results.push(local || ({ ...trip, canonicalTripId: id, tripId: id, deleted: true, status: "DELETED" } as CanonicalTrip));
         return;
       }
@@ -375,6 +381,7 @@ export class CanonicalTripRepository {
         ? local
         : confirmed;
       if (accepted !== local) {
+        if (serverRestore) restorations.add(id);
         pendingCandidates.push(accepted);
         records.push({
           trip: accepted,
@@ -393,7 +400,12 @@ export class CanonicalTripRepository {
       // Commands/ACKs remain durable-first. Read observations are re-fetchable
       // and use the separate bounded history cache owned by the read hooks.
       if (!readObservation) this.database.saveMany(records);
-      pendingCandidates.forEach((candidate) => canonicalTripStore.upsert(candidate));
+      else if (restorations.size) this.database.saveMany(records.filter(record => restorations.has(idOf(record.trip))));
+      pendingCandidates.forEach((candidate) => {
+        const id = idOf(candidate);
+        if (restorations.has(id)) { canonicalTripStore.purge(id); clearTripTombstone(id); }
+        canonicalTripStore.upsert(candidate);
+      });
       pendingTombstones.forEach((id) => markTripTombstoned(id));
     } catch (error) {
       this.lastSnapshotIssues.push({ index: -1, error: error instanceof Error ? error.message : String(error) });
