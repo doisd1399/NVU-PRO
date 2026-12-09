@@ -60,6 +60,7 @@ jobs:
           npm run qa:setup
       - name: Compilar APK QA antes de iniciar o AVD
         run: |
+          npm run build
           node node_modules/@capacitor/cli/bin/capacitor sync android
           node scripts/prepare-capacitor-assets.mjs
           cd android
