@@ -25,6 +25,8 @@ jobs:
   qa-and-release:
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    env:
+      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -111,7 +113,7 @@ jobs:
         run: |
           {
             echo "## QA concluído; APK aguardando secrets de assinatura"
-            echo "O certificado original e a keystore foram conferidos. Configure os quatro secrets listados no passo anterior e execute novamente este workflow."
+            echo "Configure os quatro secrets listados no passo anterior e execute novamente este workflow."
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Publicar artefatos de QA e APK
         if: always()
