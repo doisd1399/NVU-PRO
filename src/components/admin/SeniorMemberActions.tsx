@@ -138,7 +138,8 @@ export function SeniorMemberActions({
         await reverseSeniorSuspension(member.userId, companyId, member?.suspension?.actionId);
         onUpdated?.({ accountStatus: "active", suspension: { ...(user?.suspension || {}), active: false } });
       } else if (action === "unblock") {
-        await recoverSeniorBlockedAccount(member.userId, reason.trim(), confirmed, accountDeleted);
+        if (accountDeleted) await recoverSeniorBlockedAccount(member.userId, reason.trim(), confirmed, true);
+        else await recoverSeniorBlockedAccount(member.userId, reason.trim(), confirmed);
         if (accountDeleted) onUpdated?.({ deleted: false, softDeleted: false });
         else onUpdated?.({ accountStatus: "active", ...( ["blocked", "disabled"].includes(String(user?.status || "").toLowerCase()) ? { status: user?.companyId ? "active" : "pending" } : {}) });
         toast.success(accountDeleted ? "Perfil restaurado conforme a auditoria original. Restrições independentes preservadas." : "Conta desbloqueada no servidor.");

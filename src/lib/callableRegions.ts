@@ -40,6 +40,7 @@ export const DUAL_REGION_CALLABLES: readonly string[] = [
   "listSeniorTripRemovalAudits",
   "previewSeniorTripRestore",
   "restoreSeniorMemberTrips",
+  "restoreSeniorMemberAccess",
   "approveDriverRequest",
   "rejectDriverRequest",
   "approveRecruitmentApplication",
