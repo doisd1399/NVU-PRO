@@ -75,6 +75,19 @@ jobs:
               if (audit.get('result') !== 'completed') { add(scope,'audit_not_completed'); continue; }
               if (audit.get('targetUserId') !== uid) { add(scope,'audit_target_mismatch'); continue; }
               const raw = String(previous.accountStatus ?? '').trim();
+              if (norm(raw) === 'deleted') {
+                const original = matching[0], cid = String(original.get('companyId') || '').trim();
+                const sameAudit = cid && audit.get('companyId') === cid && original.get('actorUid') === audit.get('actorUid') &&
+                  original.get('actorUid') === profile.get('deletedBy');
+                if (sameAudit) {
+                  const [company, access] = await Promise.all([db.doc('frotas/'+cid).get(), db.doc('company_access/'+cid+'/members/'+uid).get()]);
+                  const c = company.data() || {};
+                  const usable = company.exists && c.deleted !== true && c.isDeleted !== true && c.active !== false && c.isActive !== false &&
+                    !['deleted','archived','disabled','blocked'].includes(norm(c.status||'active'));
+                  if (usable && String(c.ownerId || c.userId || '') === uid && access.get('status') !== 'removed' && access.get('revokedAt') == null) add(scope,'staged_owner_recovery_precheck_pass');
+                  else add(scope,'staged_owner_recovery_precheck_blocked');
+                } else add(scope,'staged_owner_audit_context_missing');
+              }
               if (!known.includes(raw)) {
                 add(scope,'previous_status_rejected_' + statusClass(raw));
                 if (known.includes(norm(raw))) add(scope,'case_or_whitespace_mismatch');
@@ -151,6 +164,12 @@ jobs:
                       if(!job) bump('slot_job_missing');
                       else if(job!==(i.jobId||'')) bump('slot_job_different');
                       else bump('slot_job_matches');
+                      const legacy = !str(slot.deletedBy) && !str(slot.deletionAuditId) && !str(slot.deletionReason) &&
+                        driver === a.targetUserId && !!company && !!job && company === i.companyId && job === i.jobId &&
+                        (!str(slot.deletedReason) || slot.deletedReason === 'CONFIRMED_HISTORY_REBUILD') &&
+                        slot.deleted === true && str(slot.tripId || i.tripId) === i.tripId;
+                      if (legacy) bump('slot_legacy_precheck_pass');
+                      else bump('slot_legacy_precheck_blocked');
                     }
                   } else if(slot?.deleted===true) fail('slot_unexpected_deleted');
                   if(valid) bump('eligible_current_guard');
