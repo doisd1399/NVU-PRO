@@ -56,6 +56,9 @@ final class ProPendingTripStore {
         editor.putString("receiptCurrency", validated.currency);
         editor.putString("receiptBonusEvidence", validated.bonusEvidence);
         editor.putLong("receiptCapturedAt", source.getLong("receiptCapturedAt", System.currentTimeMillis()));
+        editor.putString("captureProCycleId", source.getString("captureProCycleId", ""));
+        editor.putLong("captureTripStartedAt", source.getLong("captureTripStartedAt", 0L));
+        editor.putLong("captureTripElapsedMs", source.getLong("captureTripElapsedMs", -1L));
         editor.putInt("jobProgress", source.getInt("jobProgress", 0));
         editor.putInt("jobTotalDeliveries", source.getInt("jobTotalDeliveries", 0));
         editor.putInt(CanonicalTripOutboxSchema.KEY_SCHEMA_VERSION, CanonicalTripOutboxSchema.VERSION);
@@ -219,6 +222,11 @@ final class ProPendingTripStore {
             out.writeInt(pending.getInt("receiptSnapshotVersion", 0));
             out.writeInt(pending.getInt("receiptAmountCents", 0));
             out.writeLong(pending.getLong("receiptCapturedAt", 0L));
+            if (!pending.getString("captureProCycleId", "").isEmpty()) {
+                out.writeUTF(pending.getString("captureProCycleId", ""));
+                out.writeLong(pending.getLong("captureTripStartedAt", 0L));
+                out.writeLong(pending.getLong("captureTripElapsedMs", -1L));
+            }
             out.flush();
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray());
             StringBuilder result = new StringBuilder();

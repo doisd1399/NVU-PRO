@@ -896,7 +896,11 @@ public final class SimpleAutomationService extends Service {
         editor.remove("receiptText");
         editor.remove("captureRequestedAt");
         editor.remove("receiptCapturedAt");
-        editor.putLong("routeUpdatedAt", System.currentTimeMillis());
+        long proStart = System.currentTimeMillis();
+        editor.putLong("tripStartedAt", proStart);
+        editor.putLong("tripStartedElapsedAt", SystemClock.elapsedRealtime());
+        editor.putString("proCycleId", java.util.UUID.randomUUID().toString());
+        editor.putLong("routeUpdatedAt", proStart);
         editor.apply();
         if (instance != null) {
             long routeEventId = System.currentTimeMillis();
@@ -988,6 +992,9 @@ public final class SimpleAutomationService extends Service {
             .putString("simpleState", STATE_CAPTURE_PENDING)
             .putString("captureAttemptId", attemptId)
             .putString("captureContextEpoch", captureContextEpoch)
+            .putString("captureProCycleId", preferences.getString("proCycleId", ""))
+            .putLong("captureTripStartedAt", preferences.getLong("tripStartedAt", 0L))
+            .putLong("captureTripStartedElapsedAt", preferences.getLong("tripStartedElapsedAt", 0L))
             .putString("captureSimulatorKey", captureSimulatorKey)
             .putString("captureSimulatorCode", captureSimulatorCode)
             .putString("captureOrigin", captureOrigin)
@@ -2599,11 +2606,16 @@ public final class SimpleAutomationService extends Service {
             + " chars=" + normalized.length()
             + " elapsedMs=" + (SystemClock.elapsedRealtime() - captureStartedElapsedAt));
         long captureEventVersion = prefs.getLong("captureEventVersion", 0L) + (readable ? 1L : 0L);
+        long capturedWall = System.currentTimeMillis();
+        long startElapsed = prefs.getLong("captureTripStartedElapsedAt", 0L);
+        long elapsedNow = SystemClock.elapsedRealtime();
+        long elapsed = startElapsed > 0L && elapsedNow >= startElapsed ? elapsedNow - startElapsed : -1L;
         prefs.edit()
+            .putLong("captureTripElapsedMs", elapsed)
             .putString("captureStage", readable ? "OCR_CAPTURED" : "OCR_REJECTED")
             .putString("simpleState", readable ? "CAPTURE_CAPTURED" : "CAPTURE_ERROR")
             .putString("receiptText", normalized)
-            .putLong("receiptCapturedAt", System.currentTimeMillis())
+            .putLong("receiptCapturedAt", capturedWall)
             .putLong("captureEventVersion", captureEventVersion)
             .putString("nativeSubmissionState", readable ? "CAPTURE_CAPTURED" : "IDLE")
             .putBoolean("nativeSubmissionStarted", false)
@@ -4022,6 +4034,8 @@ public final class SimpleAutomationService extends Service {
                         .putString("destination", city)
                         .putString("simpleState", STATE_TRIP_ACTIVE)
                         .putLong("tripStartedAt", tripStartedAt)
+                        .putLong("tripStartedElapsedAt", SystemClock.elapsedRealtime())
+                        .putString("proCycleId", java.util.UUID.randomUUID().toString())
                         .putString("captureStage", "TRIP_ACTIVE")
                         // Mesma limpeza de setRoute: um recibo/captura da viagem anterior nunca pode valer para a viagem que acabou de começar.
                         .remove("receiptText")

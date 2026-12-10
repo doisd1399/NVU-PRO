@@ -14,6 +14,7 @@ import { isOperationallySuspended, isSupportedReceiptCurrency, proReceiptEventKe
 import { proSubmissionReasonCode } from "./proSubmissionFailure";
 import { CALLABLE_REGIONS } from "./callableRegions";
 import { partnershipTripFields } from "./partnershipPolicy";
+import { proCycleKey, readProCycle, validProCapture, proTimingAudit } from "./proTimingAudit";
 
 type Data = FirebaseFirestore.DocumentData;
 
@@ -137,6 +138,11 @@ export const registerGtoProReceipt = functions.region(...CALLABLE_REGIONS).https
       simulator: "global-truck", epoch, origin, destination, amountCents,
       currencyStatus: currencyEvidenceStatus, currency: canonicalCurrency, suppliedCurrency: suppliedCurrency || String(input.currency).toUpperCase() });
     const eventFingerprint = eventFingerprints[0];
+    const auditNow = Date.now();
+    const capturedAt = validProCapture(input.capturedAt, auditNow);
+    let cycle: ReturnType<typeof readProCycle> = null;
+    try { cycle = readProCycle(input, capturedAt, auditNow); } catch (error) { return fail("failed-precondition", (error as Error).message); }
+    const cycleRef = cycle ? db.collection("pro_receipt_events").doc(proCycleKey(uid, cycle.id)) : null;
     const time = FieldValue.serverTimestamp();
     const storedCurrencyMatches = (row: Data): boolean => {
       if (row.currencyEvidenceVersion === 1) {
@@ -167,7 +173,7 @@ export const registerGtoProReceipt = functions.region(...CALLABLE_REGIONS).https
       // aliases (operationId/trabalhoId) belong to audit/migration paths only, because they let historical rows veto a valid receipt
       // for a new execution. The company-access checks share the user and company reads.
       const userRead = tx.get(userRef), companyRead = tx.get(companyRef);
-      const [attempt, event, old, jobDoc, contractDoc, userDoc, companyDoc, sameJob, claimsByJob, access] = await Promise.all([
+      const [attempt, event, old, jobDoc, contractDoc, userDoc, companyDoc, sameJob, claimsByJob, access, cycleClaim] = await Promise.all([
         tx.get(attemptRef),
         eventRef ? tx.get(eventRef) : Promise.resolve(null),
         oldRef ? tx.get(oldRef) : Promise.resolve(null),
@@ -175,6 +181,7 @@ export const registerGtoProReceipt = functions.region(...CALLABLE_REGIONS).https
         tx.get(db.collection("historico_viagens").where("jobId", "==", jobRef.id)),
         tx.get(db.collection("trip_operation_slots").where("jobId", "==", jobId)),
         readCompanyAccess(db, tx, uid, companyId, companyRead, userRead),
+        cycleRef ? tx.get(cycleRef) : Promise.resolve(null),
       ]);
       if (attempt.exists) {
         const saved = attempt.data() || {};
@@ -328,6 +335,9 @@ export const registerGtoProReceipt = functions.region(...CALLABLE_REGIONS).https
       const other = canonicalRows.filter((doc) => doc.id !== tripId &&
         doc.get("operationSlot") === operationSlot && activeRow(doc.data()));
       if (other.length) return fail("failed-precondition", "Outra viagem ocupa o mesmo slot.");
+      if (cycleClaim?.exists) return fail("failed-precondition", "PRO_CYCLE_ALREADY_USED");
+      const timing = proTimingAudit({ capturedAt, now:auditNow, cycle, origin, destination, amountCents,
+        receiptHash:hash(text), prior:canonicalRows.map(doc=>doc.data()) });
       const confirmedProgress = projection.confirmedTripCount + 1;
       const vehicleId = field(job, "vehicleId", "veiculoId");
       const trailerId = operationTrailerId(job, contract);
@@ -345,8 +355,8 @@ export const registerGtoProReceipt = functions.region(...CALLABLE_REGIONS).https
         valorBloqueadoPorDeteccao: true, status: "concluida", recordStatus: "concluida",
         source: "gto_auto", registroAutomatico: true, automationSource: "simple-native-v1",
         criadoPor: uid, dataLancamento: time, completedAt: time, createdAt: time,
-        ...(typeof input.capturedAt === "number" && input.capturedAt > 0 && input.capturedAt <= Date.now() + 300_000
-          ? { createdAtLocal: new Date(input.capturedAt).toISOString(), completedAtLocal: new Date(input.capturedAt).toISOString() } : {}),
+        ...(capturedAt ? { createdAtLocal: new Date(capturedAt).toISOString(), completedAtLocal: new Date(capturedAt).toISOString() } : {}),
+        proTimingAudit: timing,
         serverValidatedAt: time, serverUpdatedAt: time, uploadedAt: time,
         syncStatus: "synced", offlineSyncStatus: "synced", operationProjectionVersion: 4,
         simulatorKey: "global-truck", simulatorId: "global-truck", simulatorCode: "GTO",
@@ -367,6 +377,7 @@ export const registerGtoProReceipt = functions.region(...CALLABLE_REGIONS).https
         syncVersion: 1, clientUpdatedAt: Date.now(), nativeSubmission: true, nativeSubmissionVersion: 3,
       };
       tx.create(tripRef, trip);
+      if (cycleRef) tx.create(cycleRef, { kind:"pro_cycle_v1", tripId, driverId:uid, companyId, jobId, createdAt:time });
       tx.create(slotRef, { jobId, operationId: jobId, trabalhoId: jobId, driverId: uid, companyId, contractId, operationSlot, tripId, schemaVersion: 4, createdAt: time });
       tx.update(jobRef, {
         ...managedOperationRevisionPatch(job),

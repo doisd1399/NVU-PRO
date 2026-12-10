@@ -722,6 +722,7 @@ const TripListItem = React.memo(({
         </div>
       </div>
 
+      {canSuspend && trip.proTimingAudit?.reviewStatus === "review" && <div className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold px-1 pb-1">⚠ Revisão temporal PRO — consulte os detalhes (não comprova fraude)</div>}
       <div className="nvu-trip-card-rule w-full h-px bg-gray-50 dark:bg-nvu-line" />
 
       {/* Middle Grid Row 1 */}
@@ -2891,6 +2892,15 @@ export default function TripHistory({
                       </div>
                     </div>
 
+                    {(selectedTrip.simpleAutomation === true || selectedTrip.proTimingAudit) && <div className="mb-3 rounded-lg border border-gray-200 dark:border-nvu-line p-2 text-xs space-y-1">
+                      <div className="font-semibold">Auditoria temporal PRO</div>
+                      <div>Início informado: {selectedTrip.proTimingAudit?.startedAt ? new Date(selectedTrip.proTimingAudit.startedAt).toLocaleString("pt-BR") : "Não disponível"}</div>
+                      <div>Captura: {selectedTrip.proTimingAudit?.capturedAt || selectedTrip.simpleReceiptCapturedAt ? new Date(selectedTrip.proTimingAudit?.capturedAt || selectedTrip.simpleReceiptCapturedAt).toLocaleString("pt-BR") : "Não disponível"}</div>
+                      <div>Duração informada: {typeof selectedTrip.proTimingAudit?.durationMs === "number" ? Math.floor(selectedTrip.proTimingAudit.durationMs / 60000) + " min " + Math.floor(selectedTrip.proTimingAudit.durationMs % 60000 / 1000) + " s" : "Não comprovada"}</div>
+                      <div>Confirmação do servidor: {selectedTrip.serverValidatedAt ? formatDate(selectedTrip.serverValidatedAt) + " " + formatTime(selectedTrip.serverValidatedAt) : "Não disponível"}</div>
+                      <div className="text-gray-500 dark:text-nvu-muted">Início e duração informados pelo dispositivo; não são prova independente da condução no jogo.</div>
+                      {isAdminOrSenior && selectedTrip.proTimingAudit?.reviewStatus === "review" && <div className="text-amber-600 dark:text-amber-400">Revisar: {((selectedTrip.proTimingAudit.flags || []) as string[]).map(flag => (({CAPTURE_TIME_MISSING:"captura sem horário", START_NOT_RECORDED:"início ausente", DEVICE_CLOCK_AHEAD:"relógio adiantado", DELAYED_SYNC:"sincronização tardia", LOCAL_TIME_DIFFERS:"datas divergentes", SHORT_REPORTED_DURATION:"duração informada curta", CAPTURES_UNDER_ONE_MINUTE:"capturas em menos de 1 minuto", REPEATED_OCR_NEARBY:"OCR repetido em intervalo curto", CAPTURE_DURING_REPORTED_CYCLE:"sobreposição temporal"} as Record<string,string>)[flag] || flag)).join(" · ")}. Não comprova fraude.</div>}
+                    </div>}
                     <div className="flex flex-col rounded-lg border border-gray-200 dark:border-nvu-line/80 bg-white dark:bg-nvu-surface overflow-hidden shadow-sm">
                       {/* Grid details */}
                       <div className="grid grid-cols-2 relative">

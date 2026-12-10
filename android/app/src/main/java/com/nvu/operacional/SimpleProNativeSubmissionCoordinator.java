@@ -216,6 +216,11 @@ final class SimpleProNativeSubmissionCoordinator {
         trip.put("simpleReceiptBonusEvidence", receipt.bonusEvidence);
         trip.put("simpleReceiptConfidence", 1.0);
         trip.put("simpleReceiptCapturedAt", prefs.getLong("receiptCapturedAt", 0L));
+        if (!prefs.getString("captureProCycleId", "").isEmpty() && prefs.getLong("captureTripElapsedMs", -1L) >= 0L) {
+            trip.put("proCycleId", prefs.getString("captureProCycleId", ""));
+            trip.put("proTripStartedAt", prefs.getLong("captureTripStartedAt", 0L));
+            trip.put("proElapsedMs", prefs.getLong("captureTripElapsedMs", -1L));
+        }
         trip.put("simpleReceiptCaptureAttemptId", attemptId);
         trip.put("simpleReceiptCaptureContextEpoch", contextEpoch);
         trip.put("idempotencyKey", "simple:" + jobId + ":" + driverId + ":" + attemptId);
@@ -329,6 +334,11 @@ final class SimpleProNativeSubmissionCoordinator {
         request.put("bonusEvidence", receipt.bonusEvidence);
         request.put("receiptText", rawReceipt);
         request.put("capturedAt", prefs.getLong("receiptCapturedAt", 0L));
+        if (!prefs.getString("captureProCycleId", "").isEmpty() && prefs.getLong("captureTripElapsedMs", -1L) >= 0L) {
+            request.put("proCycleId", prefs.getString("captureProCycleId", ""));
+            request.put("proTripStartedAt", prefs.getLong("captureTripStartedAt", 0L));
+            request.put("proElapsedMs", prefs.getLong("captureTripElapsedMs", -1L));
+        }
         request.put("previousTripId", clean(prefs.getString("submissionTripId", "")));
         request.put("vehicleName", clean(prefs.getString("vehicleName", "")));
         request.put("trailerName", clean(prefs.getString("trailerName", "")));

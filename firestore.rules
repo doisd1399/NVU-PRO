@@ -1265,7 +1265,7 @@ service cloud.firestore {
       // serverValidatedAt, operation slots, progress or completion. Offline
       // clients may keep a local pending record and retry the callable gateway.
       allow create: if false;
-      allow update: if request.auth != null && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["seniorRestoreVersion", "seniorRestoredAt", "seniorRestoredBy", "seniorRestoreAuditId"]) && (
+      allow update: if request.auth != null && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["seniorRestoreVersion", "seniorRestoredAt", "seniorRestoredBy", "seniorRestoreAuditId", "proTimingAudit"]) && (
         isCanonicalTripDeletion() ||
         (
           preservesTripBinding() &&

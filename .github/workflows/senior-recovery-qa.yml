@@ -75,6 +75,8 @@ jobs:
           node scripts/test-android-webview-auth-routing.mjs
           node scripts/test-senior-administration-contract.mjs
           node scripts/test-senior-moderation-ui.mjs
+          npm --prefix functions run build
+          node scripts/test-pro-timing-audit.mjs
       - name: Habilitar aceleração KVM do Android quando disponível
         run: |
           if [[ -e /dev/kvm ]]; then
