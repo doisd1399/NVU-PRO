@@ -84,6 +84,56 @@ jobs:
               add(scope,'audit_matches_current_guard');
             }
             console.log('READ_ONLY_DIAGNOSTIC ' + JSON.stringify(counters));
+            const trips = {};
+            const bump = (key) => { trips[key] = (trips[key] || 0) + 1; };
+            const confirmed = new Set(['concluida','concluido','completed','finalizado','finalizada','entregue','server_confirmed','history_confirmed']);
+            const pending = new Set(['pending_sync','syncing','created','captured','registered_local','pending','awaiting_connection','uploading','server_received','validation_pending','pending_validation','validation_failed','failed']);
+            const str = v => String(v ?? '').trim();
+            const audits = await db.collection('trip_removal_audits').orderBy('createdAt','desc').limit(100).get();
+            for (const doc of audits.docs) {
+              const a = doc.data();
+              if (a.action !== 'REMOVE_ALL_MEMBER_TRIPS' || !['COMPLETED','PARTIAL'].includes(a.state)) continue;
+              bump('audits');
+              trips.recorded = (trips.recorded || 0) + Number(a.removedCount || 0);
+              const batches = await doc.ref.collection('batches').get();
+              const items = [...new Map(batches.docs.flatMap(d => d.get('items') || []).filter(i => i.tripId).map(i => [i.tripId,i])).values()];
+              if (!items.length) bump('audit_without_items');
+              for (let offset=0; offset<items.length; offset+=100) {
+                const chunk=items.slice(offset,offset+100);
+                const refs=chunk.flatMap(i=>[db.doc('historico_viagens/'+i.tripId),db.doc('trip_operation_slots/'+i.tripId)]);
+                const rows=await db.getAll(...refs);
+                chunk.forEach((i,j)=>{
+                  bump('items');
+                  const r=rows[j*2].data(), slot=rows[j*2+1].data();
+                  if (!r) { bump('trip_document_missing'); return; }
+                  bump('trip_document_present');
+                  let valid=true;
+                  const fail=k=>{bump(k);valid=false;};
+                  if (str(r.driverId || r.motoristaId || r.criadoPor)!==a.targetUserId) fail('driver_mismatch');
+                  if (r.deleted!==true || str(r.status)!=='DELETED') fail('tombstone_not_current');
+                  if (r.deletedBy!==str(a.actorUserId)) fail('actor_mismatch');
+                  if (r.deletionAuditId!==doc.id) fail('audit_id_mismatch');
+                  if (r.deletionReason!=='SENIOR_REMOVE_ALL_MEMBER_TRIPS') fail('reason_mismatch');
+                  if (Number(r.syncVersion)!==Math.max(1,Number(i.syncVersion||0)+1)) fail('version_mismatch');
+                  if (str(r.companyId||r.empresaId)!==(i.companyId||'')) fail('company_mismatch');
+                  if (str(r.jobId)!==(i.jobId||'')) fail('job_mismatch');
+                  const restoredRecord=norm(r.recordStatus)==='deleted'?i.status:r.recordStatus;
+                  const state=norm(restoredRecord||i.status), lifecycle=norm(i.status), sync=norm(r.offlineSyncStatus||r.syncStatus||r.validationStatus);
+                  if (!i.status) fail('missing_original_status');
+                  if (r.softDeleted===true || r.cancelado===true) fail('other_deleted_or_cancelled');
+                  if (!confirmed.has(state)||pending.has(lifecycle)||lifecycle==='deleted'||pending.has(sync)) fail('original_not_confirmed');
+                  const proof=r.serverValidatedAt!=null || (r.serverUpdatedAt!=null && ['synced','validated','server_confirmed','history_confirmed'].includes(sync)) || (['gto_auto','simple_auto'].includes(norm(r.source))&&r.uploadedAt!=null);
+                  if (!proof) fail('server_proof_missing');
+                  if (i.slotDeleted===true) {
+                    if (!slot) fail('slot_missing');
+                    else if (slot.deleted!==true || str(slot.tripId||i.tripId)!==i.tripId || slot.deletedBy!==str(a.actorUserId)||slot.deletionAuditId!==doc.id||slot.deletionReason!=='SENIOR_REMOVE_ALL_MEMBER_TRIPS') fail('slot_conflict');
+                  } else if(slot?.deleted===true) fail('slot_unexpected_deleted');
+                  if(valid) bump('eligible_current_guard');
+                });
+              }
+            }
+            console.log('TRIP_READ_ONLY_DIAGNOSTIC ' + JSON.stringify(trips));
+
           }
           main().catch(e => { console.error('READ_ONLY_DIAGNOSTIC_FAILED', /^[a-zA-Z0-9_/-]{1,80}$/.test(String(e.code||'')) ? e.code : 'unknown'); process.exitCode = 1; });
           NODE
