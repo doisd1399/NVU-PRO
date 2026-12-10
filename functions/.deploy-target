@@ -1,2 +1,2 @@
-functions:listSeniorTripRemovalAudits
-# Publicação seletiva da listagem de viagens pendentes aprovada no QA 48505307755. Preserva auditorias e dados existentes; não altera regras, Storage, OTA ou registros de usuários.
+functions:registerGtoProReceipt,functions:registerCanonicalSimpleTrip
+# QA 48537102011 e 48537101828 aprovados. Publicação seletiva dos dois registros PRO. Sem alteração de regras, Storage, OTA ou histórico existente.
