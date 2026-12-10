@@ -276,7 +276,7 @@ export async function executeFleetMembershipCommand(db: FirebaseFirestore.Firest
       tx.update(target.userSnap.ref,{memberships:{...(target.user.memberships || {}),[companyId]:{roles,role:input.role,status:"active"}},
         ...(target.user.companyId === companyId ? {roles,role:input.role} : {}),updatedAt:now});
       tx.set(db.collection("audit_senior_employee_actions").doc(),{action:"set_fleet_role",actorUid:context.auth!.uid,
-        targetUserId:uid,companyId,roles,createdAt:now});
+        targetUserId:uid,companyId,roles,previousRoles:target.roles,createdAt:now});
       return {success:true,companyId,userId:uid,roles};
     });
   }

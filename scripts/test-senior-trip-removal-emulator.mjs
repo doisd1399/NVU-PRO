@@ -19,7 +19,8 @@ const db = admin.firestore();
 const auth = admin.auth();
 const { previewSeniorMemberTripRemoval, removeAllMemberTripsSenior, listSeniorTripRemovalAudits, previewSeniorTripRestore, restoreSeniorMemberTrips } = require(path.resolve("functions/lib/seniorTripRemoval.js"));
 const { manageFleetMembership } = require(path.resolve("functions/lib/fleetMembership.js"));
-const { listSeniorSuspendedMembers, recoverSeniorBlockedAccount } = require(path.resolve("functions/lib/seniorEmployeeActions.js"));
+const { listSeniorSuspendedMembers, recoverSeniorBlockedAccount, deleteSeniorProfile, removeDriverFromFleetSenior } = require(path.resolve("functions/lib/seniorEmployeeActions.js"));
+const { restoreSeniorMemberAccess } = require(path.resolve("functions/lib/seniorMembershipRecovery.js"));
 
 const CONFIRM = "REMOVER TODAS AS VIAGENS";
 const checks = [];
@@ -183,6 +184,38 @@ await check("bloqueio apenas no Authentication pode ser recuperado, sem remover 
   assert.equal(result.success, true);
   assert.equal((await auth.getUser("auth-only-blocked")).disabled, false);
   assert.equal((await db.doc("users/auth-only-blocked").get()).get("status"), "active");
+});
+await check("exclusão lógica de perfil preserva o UID, vínculos e papel administrativo ao restaurar", async () => {
+  const deleted = await deleteSeniorProfile.run({ targetUserId: "cheater", companyId: "f1", reason: "Teste de reversão de perfil", confirmation: true }, senior("senior-1"));
+  assert.equal(deleted.success, true);
+  assert.equal((await auth.getUser("cheater")).disabled, true);
+  const records = await listSeniorSuspendedMembers.run({}, senior("senior-1"));
+  assert.ok(records.members.some(m => m.userId === "cheater" && m.user.deleted === true));
+  const restored = await recoverSeniorBlockedAccount.run({ targetUserId: "cheater", reason: "Reversão autorizada do perfil", confirmation: true, restoreDeleted: true }, senior("senior-1"));
+  assert.equal(restored.success, true);
+  assert.equal((await auth.getUser("cheater")).disabled, false);
+  assert.equal((await db.doc("users/cheater").get()).get("deleted"), false);
+  assert.deepEqual((await db.doc("companyMembers/cheater_f1").get()).get("roles"), ["admin", "driver"]);
+});
+await check("reverte remoção de vínculo auditado sem inventar papéis ou sobrescrever outra empresa", async () => {
+  await db.doc("users/cheater").update({ companyId: "f1", status: "active", roles: ["admin", "driver"], role: "admin" });
+  const removed = await removeDriverFromFleetSenior.run({ targetUserId: "cheater", companyId: "f1", reason: "Teste de recuperação de vínculo" }, senior("senior-1"));
+  assert.equal(removed.success, true);
+  assert.equal((await db.doc("companyMembers/cheater_f1").get()).exists, false);
+  const audit = await db.doc("company_access/f1/members/cheater").get();
+  const removalId = audit.get("removalActionId");
+  assert.ok(removalId);
+  await db.doc("users/cheater").update({ companyId: "f2", status: "active", role: "driver", roles: ["driver"] });
+  await rejects(restoreSeniorMemberAccess.run({ auditId: removalId, reason: "Reversão do vínculo", confirmation: true }, plain("honest")), "permission-denied");
+  const preview = await previewSeniorTripRestore.run({ auditId }, senior("senior-1"));
+  assert.ok(preview.removals.some(m => m.auditId === removalId && m.recoverable));
+  const result = await restoreSeniorMemberAccess.run({ auditId: removalId, reason: "Reversão do vínculo", confirmation: true }, senior("senior-1"));
+  assert.equal(result.success, true);
+  assert.ok(result.roles.includes("admin"));
+  assert.equal((await db.doc("users/cheater").get()).get("companyId"), "f2");
+  assert.equal((await db.doc("users/cheater").get()).get("role"), "driver");
+  assert.equal((await db.doc("company_access/f1/members/cheater").get()).get("status"), "active");
+  await rejects(restoreSeniorMemberAccess.run({ auditId: removalId, reason: "Reversão duplicada", confirmation: true }, senior("senior-1")), "failed-precondition");
 });
 console.log(`PASS: ${checks.length} verificações do Painel Sênior (promoção, bloqueados e recuperação de viagens)`);
 process.exit(0);

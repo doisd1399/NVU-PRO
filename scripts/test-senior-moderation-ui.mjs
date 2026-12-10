@@ -17,7 +17,7 @@ const stubs = [
   [/services\/seniorAccountAdministrationService$/, `export const endSeniorOperationalSuspension = async () => {}; export const reverseSeniorSuspension = async () => {};
     export const SENIOR_TRIP_REMOVAL_CONFIRMATION = "REMOVER TODAS AS VIAGENS"; export const previewSeniorMemberTripRemoval = async () => ({ activeTrips: 0, byCompany: [] }); export const removeAllMemberTripsSenior = async () => ({});
     export const SENIOR_TRIP_RESTORE_CONFIRMATION = "RECUPERAR VIAGENS"; export const recoverSeniorBlockedAccount = async () => ({ success: true }); export const listSeniorTripRemovalAudits = async () => ({ audits: [] });
-    export const previewSeniorTripRestore = async () => ({ trips: [], available: 0 }); export const restoreSeniorMemberTrips = async () => ({ success: true, restored: 0 });`],
+    export const previewSeniorTripRestore = async () => ({ trips: [], available: 0 }); export const restoreSeniorMemberTrips = async () => ({ success: true, restored: 0 }); export const restoreSeniorMemberAccess = async () => ({success:true});`],
   [/lib\/simulatorOptions$/, `export const formatSimulatorLabel = v => v || "";`],
   [/lib\/driverDisplayIdentity$/, `export const driverDisplayIdentity = u => ({ name: u.name || "Sem nome", profilePhotoURL: "" });`],
   [/^sonner$/, `export const toast = { error() {}, success() {} };`],
