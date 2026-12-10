@@ -437,7 +437,9 @@ export function readRankingAggregateFromServer(sim,key){window.__serverReads.pus
       },
     ],
   });
-  await page.clock.install();
+  // Keep each fixture in its intended calendar period, regardless of the CI date.
+  // October's consolidated history intentionally stops refreshing after 70 days.
+  await page.clock.install({ time: new Date("2026-10-04T12:00:00Z") });
   await page.setContent(
     `<div id="root"></div><script>${aggregateProbe.outputFiles[0].text.replace(/<\/script/gi, "<\\/script")}</script>`,
   );
@@ -446,6 +448,7 @@ export function readRankingAggregateFromServer(sim,key){window.__serverReads.pus
     async () => {
       await page.waitForFunction(() => window.__probe.status === "ready");
       assert.equal(await page.evaluate(() => window.__probe.aggregate.schemaVersion), 4);
+      await page.waitForFunction(() => window.__ensureCalls.length === 1);
       assert.equal(await page.evaluate(() => window.__ensureCalls.length), 1);
       assert.deepEqual(await page.evaluate(() => window.__serverReads), []);
       await page.evaluate(()=>{window.__ensureCalls=[];});
@@ -454,6 +457,7 @@ export function readRankingAggregateFromServer(sim,key){window.__serverReads.pus
   await check(
     "Falha de reconciliação encerra loading mesmo com cache",
     async () => {
+      await page.clock.setSystemTime(new Date("2026-11-04T12:00:00Z"));
       await page.evaluate(() => {window.__probeLegacy=false;window.__setProbeKey("mes_2026-11");});
       await page.waitForFunction(() => window.__ensureCalls.length === 1);
       await page.evaluate(() =>
@@ -466,6 +470,7 @@ export function readRankingAggregateFromServer(sim,key){window.__serverReads.pus
   await check(
     "RPC pendente tem limite e pode recuperar quando o servidor responde",
     async () => {
+      await page.clock.setSystemTime(new Date("2026-12-04T12:00:00Z"));
       await page.evaluate(() => window.__setProbeKey("mes_2026-12"));
       await page.waitForFunction(() => window.__ensureCalls.length === 2);
       await page.clock.runFor(12001);
@@ -478,6 +483,20 @@ export function readRankingAggregateFromServer(sim,key){window.__serverReads.pus
         await page.evaluate(() => window.__probe.aggregate.periodKey),
         "mes_2026-12",
       );
+    },
+  );
+  await check(
+    "Histórico fechado consolidado há mais de 70 dias permanece visível sem novo RPC",
+    async () => {
+      await page.clock.setSystemTime(new Date("2026-12-15T12:00:00Z"));
+      const previous = await page.evaluate(() => window.__ensureCalls.length);
+      const reads = await page.evaluate(() => window.__serverReads.slice());
+      await page.evaluate(() => {window.__probeLegacy=true;window.__setProbeKey("mes_2026-10");});
+      await page.waitForFunction(() => window.__probe.status === "ready" && window.__probe.aggregate?.periodKey === "mes_2026-10");
+      await page.clock.runFor(1000);
+      assert.equal(await page.evaluate(() => window.__probe.refreshing), false);
+      assert.equal(await page.evaluate(() => window.__ensureCalls.length), previous);
+      assert.deepEqual(await page.evaluate(() => window.__serverReads), reads);
     },
   );
   assert.deepEqual(errors, [], "React não pode lançar erros de renderização.");
