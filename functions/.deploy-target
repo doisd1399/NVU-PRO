@@ -1,2 +1,2 @@
-functions:recoverSeniorBlockedAccount,functions:previewSeniorTripRestore,functions:restoreSeniorMemberTrips
-# Publicação restrita às correções de recuperação aprovadas no QA 48498795422 e diagnóstico de produção 48498885306. Sem alteração de regras, Storage, OTA ou registros de usuários; recuperação somente por confirmação do Sênior.
+functions:listSeniorTripRemovalAudits
+# Publicação seletiva da listagem de viagens pendentes aprovada no QA 48505307755. Preserva auditorias e dados existentes; não altera regras, Storage, OTA ou registros de usuários.
