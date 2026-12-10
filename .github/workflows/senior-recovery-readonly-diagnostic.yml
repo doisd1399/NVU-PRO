@@ -126,7 +126,32 @@ jobs:
                   if (!proof) fail('server_proof_missing');
                   if (i.slotDeleted===true) {
                     if (!slot) fail('slot_missing');
-                    else if (slot.deleted!==true || str(slot.tripId||i.tripId)!==i.tripId || slot.deletedBy!==str(a.actorUserId)||slot.deletionAuditId!==doc.id||slot.deletionReason!=='SENIOR_REMOVE_ALL_MEMBER_TRIPS') fail('slot_conflict');
+                    else {
+                      const checks = [
+                        ['slot_not_deleted',slot.deleted!==true],
+                        ['slot_trip_id_mismatch',str(slot.tripId||i.tripId)!==i.tripId],
+                        ['slot_actor_missing',!slot.deletedBy],
+                        ['slot_actor_different',!!slot.deletedBy && slot.deletedBy!==str(a.actorUserId)],
+                        ['slot_audit_missing',!slot.deletionAuditId],
+                        ['slot_audit_different',!!slot.deletionAuditId && slot.deletionAuditId!==doc.id],
+                        ['slot_reason_missing',!slot.deletionReason],
+                        ['slot_reason_different',!!slot.deletionReason && slot.deletionReason!=='SENIOR_REMOVE_ALL_MEMBER_TRIPS'],
+                      ];
+                      for (const [key,mismatch] of checks) if(mismatch) bump(key);
+                      if(checks.some(([,mismatch])=>mismatch)) fail('slot_conflict');
+                      const driver=str(slot.driverId||slot.motoristaId||slot.userId);
+                      const company=str(slot.companyId||slot.empresaId);
+                      if(!driver) bump('slot_driver_missing');
+                      else if(driver!==a.targetUserId) bump('slot_driver_different');
+                      else bump('slot_driver_matches');
+                      if(!company) bump('slot_company_missing');
+                      else if(company!==(i.companyId||'')) bump('slot_company_different');
+                      else bump('slot_company_matches');
+                      const job=str(slot.jobId||slot.operationId||slot.trabalhoId);
+                      if(!job) bump('slot_job_missing');
+                      else if(job!==(i.jobId||'')) bump('slot_job_different');
+                      else bump('slot_job_matches');
+                    }
                   } else if(slot?.deleted===true) fail('slot_unexpected_deleted');
                   if(valid) bump('eligible_current_guard');
                 });
