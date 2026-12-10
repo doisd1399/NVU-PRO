@@ -439,7 +439,7 @@ export const registerCanonicalSimpleTrip = functions.region(...CALLABLE_REGIONS)
         reboqueNome: field(job, "trailerName", "reboqueNome") || field(contract, "trailerName", "reboqueNome") || (trailerMatches ? text(trip.reboqueNome) : ""),
         ...(storageReceiptKey ? { storageReceiptKey } : {}),
         ...(receiptEventKey ? { receiptEventKey } : {}),
-        ...(timing ? { proTimingAudit:timing } : {}),
+        ...(timing ? { proTimingAudit:timing, simpleReceiptCapturedAt:capturedAt || 0 } : {}),
         ...(receiptHash ? { simpleReceiptHash:receiptHash } : {}),
         ...(canonicalCurrency ? { currency: canonicalCurrency } : {}),
         ...(isSimple && canonicalCurrency ? { simpleReceiptCurrency: canonicalCurrency } : {}),

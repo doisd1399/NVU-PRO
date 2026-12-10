@@ -1334,10 +1334,14 @@ export default function TripHistory({
             ? "syncing"
             : (pending.queueStatus === "FAILED" ? "validation_failed" : pending.queueStatus === "AUTH_REQUIRED" ? "auth_required"
               : offline ? "awaiting_connection" : "pending_sync"),
-          createdAt: pending.queuedAt || Date.now(),
-          completedAt: pending.queuedAt || Date.now(),
-          createdAtLocal: new Date(pending.queuedAt || Date.now()).toISOString(),
-          completedAtLocal: new Date(pending.queuedAt || Date.now()).toISOString(),
+          createdAt: pending.receiptCapturedAt || pending.queuedAt || 0,
+          completedAt: pending.receiptCapturedAt || pending.queuedAt || 0,
+          ...(pending.receiptCapturedAt ? {
+            createdAtLocal: new Date(pending.receiptCapturedAt).toISOString(),
+            completedAtLocal: new Date(pending.receiptCapturedAt).toISOString(),
+            simpleReceiptCapturedAt: pending.receiptCapturedAt,
+          } : {}),
+          simpleAutomation: true,
           pendingNativePro: true,
           localPendingRegistration: true,
           historyLocalCommandOnly: true,
@@ -2900,7 +2904,7 @@ export default function TripHistory({
                       <div>Confirmação do servidor: {selectedTrip.serverValidatedAt ? formatDate(selectedTrip.serverValidatedAt) + " " + formatTime(selectedTrip.serverValidatedAt) : "Não disponível"}</div>
                       <div className="text-gray-500 dark:text-nvu-muted">A captura é o horário original informado pelo aparelho, não a hora da sincronização. Início manual e diagnóstico do simulador não impedem o registro.</div>
                       {isAdminOrSenior && selectedTrip.proTimingAudit?.captureDiagnostic && <div>Simulador (diagnóstico): {({identified:"Identificado",divergent:"Divergente",indeterminate:"Indeterminado"} as Record<string,string>)[selectedTrip.proTimingAudit.captureDiagnostic.simulatorObservation] || "Indeterminado"}</div>}
-                      {isAdminOrSenior && selectedTrip.proTimingAudit?.reviewStatus === "review" && <div className="text-amber-600 dark:text-amber-400">Revisar: {((selectedTrip.proTimingAudit.flags || []) as string[]).map(flag => (({CAPTURE_TIME_MISSING:"captura sem horário", START_NOT_RECORDED:"início ausente", DEVICE_CLOCK_AHEAD:"relógio adiantado", DELAYED_SYNC:"sincronização tardia", LOCAL_TIME_DIFFERS:"datas divergentes", SHORT_REPORTED_DURATION:"duração informada curta", CAPTURES_UNDER_ONE_MINUTE:"capturas em menos de 1 minuto", REPEATED_OCR_NEARBY:"OCR repetido em intervalo curto", CAPTURE_DURING_REPORTED_CYCLE:"sobreposição temporal"} as Record<string,string>)[flag] || flag)).join(" · ")}. Não comprova fraude.</div>}
+                      {isAdminOrSenior && selectedTrip.proTimingAudit?.reviewStatus === "review" && <div className="text-amber-600 dark:text-amber-400">Revisar: {((selectedTrip.proTimingAudit.flags || []) as string[]).map(flag => (({CAPTURE_TIME_MISSING:"captura sem horário", START_NOT_RECORDED:"início ausente", DEVICE_CLOCK_AHEAD:"relógio adiantado", DELAYED_SYNC:"sincronização tardia", LOCAL_TIME_DIFFERS:"datas divergentes", SHORT_REPORTED_DURATION:"duração informada curta", CAPTURES_UNDER_ONE_MINUTE:"capturas em menos de 1 minuto", REPEATED_OCR_NEARBY:"texto do valor repetido em intervalo curto", SAME_CAPTURE_IMAGE:"recorte da tela idêntico", VISUALLY_SIMILAR_CAPTURE:"recorte da tela semelhante", SAME_FULL_OCR_EVIDENCE:"texto OCR completo semelhante", LEGACY_GUARD_COVERAGE_INCOMPLETE:"histórico anterior não totalmente verificado", CAPTURE_DURING_REPORTED_CYCLE:"sobreposição temporal"} as Record<string,string>)[flag] || flag)).join(" · ")}. Não comprova fraude.</div>}
                     </div>}
                     <div className="flex flex-col rounded-lg border border-gray-200 dark:border-nvu-line/80 bg-white dark:bg-nvu-surface overflow-hidden shadow-sm">
                       {/* Grid details */}

@@ -1,0 +1,25 @@
+name: PRO integrity targeted QA
+on:
+  push:
+    branches: ['chatgpt/senior-administration-recovery']
+    paths: ['.github/workflows/pro-integrity-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  targeted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm --prefix functions ci --no-audit --no-fund
+      - run: npm --prefix functions run build
+      - run: node scripts/test-pro-timing-audit.mjs
+      - run: node functions/scripts/test-register-gto-pro-receipt.cjs
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run test:simple-pro-fraud-guards
+      - run: npm run test:offline-trip-dates

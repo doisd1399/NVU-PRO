@@ -370,7 +370,7 @@ export const registerGtoProReceipt = functions.region(...CALLABLE_REGIONS).https
         currencyEvidenceVersion: 1, currencyEvidenceStatus, currencyEvidenceSource,
         simpleReceiptResultScreenConfirmed: true,
         simpleReceiptBonusEvidence: input.bonusEvidence, simpleReceiptConfidence: 1,
-        simpleReceiptCapturedAt: Number.isSafeInteger(input.capturedAt) ? input.capturedAt : 0,
+        simpleReceiptCapturedAt: capturedAt || 0,
         simpleReceiptCaptureAttemptId: attemptId, simpleReceiptCaptureContextEpoch: epoch,
         simpleReceiptHash: hash(text), idempotencyKey: `simple:${jobId}:${uid}:${attemptId}`,
         ...(eventKey ? { receiptEventKey: eventKey } : {}),

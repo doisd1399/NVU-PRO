@@ -37,11 +37,14 @@ const db = {
 const firestore = () => db;
 firestore.Timestamp = Timestamp;
 firestore.FieldValue = { serverTimestamp: () => new Timestamp() };
-const mocks = { 'firebase-admin': { firestore }, 'firebase-functions': {
+const functionsMock = {
   firestore: { document: () => ({ onWrite: handler => handler }) },
   region: () => ({ https: { onCall: (handler) => handler } }),
   https: { HttpsError }, logger: { info() {} },
-} };
+};
+const mocks = { 'firebase-admin': { firestore }, 'firebase-admin/app':{getApps:()=>[]},
+  'firebase-admin/firestore':{getFirestore:()=>db,FieldValue:firestore.FieldValue,Timestamp},
+  'firebase-functions':functionsMock,'firebase-functions/v1':functionsMock };
 const load = Module._load;
 Module._load = function(request, parent, isMain) { return mocks[request] || load.call(this, request, parent, isMain); };
 const { registerGtoProReceipt: register } = require('../lib/registerGtoProReceipt.js');

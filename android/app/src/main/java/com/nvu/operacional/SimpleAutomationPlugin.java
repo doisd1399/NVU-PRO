@@ -176,6 +176,7 @@ public class SimpleAutomationPlugin extends Plugin {
                 row.put("amountCents", Math.max(0, entry.getInt("receiptAmountCents", 0)));
                 row.put("currency", safe(entry.getString("receiptCurrency", "")));
                 row.put("queuedAt", Math.max(0L, entry.getLong("queuedAt", 0L)));
+                row.put("receiptCapturedAt", Math.max(0L, entry.getLong("receiptCapturedAt",0L)));
                 row.put("queueClaimedAt", Math.max(0L, entry.getLong("queueClaimedAt", 0L)));
                 row.put("queueStatus", safe(entry.getString("queueStatus", "WAITING")));
                 row.put("retryAllowed", ProPendingTripStore.isRetryAllowed(entry));
@@ -767,6 +768,7 @@ public class SimpleAutomationPlugin extends Plugin {
             pending.put("origin", entry.getString("captureOrigin", ""));
             pending.put("destination", entry.getString("captureDestination", ""));
             pending.put("queuedAt", entry.getLong("queuedAt", 0L));
+            pending.put("receiptCapturedAt",entry.getLong("receiptCapturedAt",0L));
             pending.put("queueClaimedAt", entry.getLong("queueClaimedAt", 0L));
             pending.put("queueStatus", queueStatus);
             pending.put("lastQueueError", entry.getString("lastQueueError", ""));

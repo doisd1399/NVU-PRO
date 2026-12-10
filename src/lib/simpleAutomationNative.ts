@@ -48,6 +48,7 @@ export type SimpleAutomationNativeStatus = {
     amountCents: number;
     currency: string;
     queuedAt: number;
+    receiptCapturedAt?: number;
     queueClaimedAt?: number;
     queueStatus: string;
     retryAllowed?: boolean;
