@@ -39,31 +39,58 @@ export function relativeLabel(deltaMs: number): string {
 
 /** Uma roda de rolagem com encaixe: o item do meio é o escolhido. */
 function Wheel({ label, values, value, onPick, disabled }: { label: string; values: number[]; value: number; onPick: (value: number) => void; disabled?: (value: number) => boolean }) {
-  const ref = useRef<HTMLDivElement>(null), timer = useRef(0), settling = useRef(false);
+  const ref = useRef<HTMLDivElement>(null), timer = useRef(0);
   const index = Math.max(0, values.indexOf(value));
-  // acompanha o valor de fora (calendário, mínimo, toque) sem brigar com o dedo: só rola se a roda não estiver sendo arrastada
+  const current = useRef({ index, value, values, onPick });
+  // A seleção controlada é a autoridade: eventos de scroll de uma seleção anterior
+  // não podem desfazer uma escolha de teclado, toque ou ajuste pelo horário mínimo.
+  const cancelScroll = () => { window.clearTimeout(timer.current); timer.current = 0; };
+  const align = (node: HTMLDivElement, target: number) => {
+    if (Math.abs(node.scrollTop - target) <= 1) return;
+    // Evita que scroll-snap-stop: always interrompa um salto programático.
+    const previous = node.style.scrollSnapType;
+    node.style.scrollSnapType = "none";
+    node.scrollTo({ top: target, behavior: "instant" });
+    node.style.scrollSnapType = previous;
+  };
   useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node || settling.current) return;
-    if (Math.abs(node.scrollTop - index * ROW) > 1) node.scrollTop = index * ROW;
+    current.current = { index, value, values, onPick };
+  });
+  useLayoutEffect(() => {
+    cancelScroll();
+    if (ref.current) align(ref.current, index * ROW);
+    return cancelScroll;
   }, [index]);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
   const onScroll = () => {
     const node = ref.current; if (!node) return;
-    settling.current = true; window.clearTimeout(timer.current);
+    cancelScroll();
+    if (Math.abs(node.scrollTop - current.current.index * ROW) <= 1) return;
+    const origin = current.current.index;
     timer.current = window.setTimeout(() => {
-      settling.current = false;
-      const next = values[Math.min(values.length - 1, Math.max(0, Math.round(node.scrollTop / ROW)))];
-      if (next !== undefined && next !== value) onPick(next);
-      else if (next !== undefined && Math.abs(node.scrollTop - values.indexOf(next) * ROW) > 1) node.scrollTo({ top: values.indexOf(next) * ROW, behavior: "smooth" });
+      timer.current = 0;
+      const latest = current.current;
+      if (latest.index !== origin) return;
+      const nextIndex = Math.min(latest.values.length - 1, Math.max(0, Math.round(node.scrollTop / ROW)));
+      const next = latest.values[nextIndex];
+      if (next !== undefined && next !== latest.value) {
+        latest.onPick(next);
+        // Se o mínimo mantiver o valor anterior, a roda também deve voltar a ele.
+        requestAnimationFrame(() => { if (ref.current === node) align(node, current.current.index * ROW); });
+      } else align(node, latest.index * ROW);
     }, 110);
   };
-  // toque num item: vale o item tocado, mesmo que a roda ainda esteja assentando de uma rolagem anterior
-  const choose = (item: number) => { window.clearTimeout(timer.current); settling.current = false; onPick(item); const node = ref.current; if (node && Math.abs(node.scrollTop - values.indexOf(item) * ROW) > 1) node.scrollTop = values.indexOf(item) * ROW; };
+  const choose = (item: number) => {
+    cancelScroll();
+    const node = ref.current;
+    if (node) align(node, current.current.index * ROW);
+    current.current.onPick(item);
+  };
   const key = (event: React.KeyboardEvent) => {
     const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
     if (!step) return;
-    event.preventDefault(); const next = values[Math.min(values.length - 1, Math.max(0, index + step))]; if (next !== undefined) onPick(next);
+    event.preventDefault();
+    const next = values[Math.min(values.length - 1, Math.max(0, current.current.index + step))];
+    if (next !== undefined) choose(next);
   };
   return <div className="arena-dt-wheel" data-testid={`dt-wheel-${label.toLowerCase()}`}>
     <div className="arena-dt-wheel-list" ref={ref} role="listbox" aria-label={label} tabIndex={0} onScroll={onScroll} onKeyDown={key}>
