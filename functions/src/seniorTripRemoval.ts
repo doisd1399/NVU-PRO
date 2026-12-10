@@ -252,14 +252,31 @@ const restorationPatch = (row: RecordLike, item: RestoreItem, auditId: string, d
     seniorRestoredBy: uid, seniorRestoreAuditId: auditId,
     updatedAt: FieldValue.serverTimestamp(), serverUpdatedAt: FieldValue.serverTimestamp(), clientUpdatedAt: new Date().toISOString() };
 };
-const restorationSlotPatch = (slot: FirebaseFirestore.DocumentSnapshot, item: RestoreItem, auditId: string, deletionActorUid: string, uid: string) => {
+const restorationSlotPatch = (slot: FirebaseFirestore.DocumentSnapshot, item: RestoreItem, auditId: string, deletionActorUid: string, uid: string, targetUid: string) => {
   if (item.slotDeleted !== true) return slot.exists && slot.get("deleted") === true ? null : undefined;
-  if (!slot.exists || slot.get("deleted") !== true || text(slot.get("tripId") || slot.id) !== item.tripId ||
-      slot.get("deletedBy") !== deletionActorUid || slot.get("deletionAuditId") !== auditId ||
-      slot.get("deletionReason") !== "SENIOR_REMOVE_ALL_MEMBER_TRIPS") return null;
+  if (!slot.exists || slot.get("deleted") !== true || text(slot.get("tripId") || slot.id) !== item.tripId) return null;
+  const data = slot.data() || {};
+  const driver = text(data.driverId || data.motoristaId || data.userId);
+  const company = text(data.companyId || data.empresaId);
+  const job = text(data.jobId || data.operationId || data.trabalhoId);
+  // Never overwrite an identity conflict, even for fully attributed slots.
+  if ((driver && driver !== targetUid) || (company && company !== (item.companyId || "")) || (job && job !== (item.jobId || ""))) return null;
+  const exact = data.deletedBy === deletionActorUid && data.deletionAuditId === auditId &&
+    data.deletionReason === "SENIOR_REMOVE_ALL_MEMBER_TRIPS";
+  // Legacy projection rows lost all three redundant markers. The calling
+  // preview/transaction must ALSO prove the original trip's exact tombstone,
+  // version, server confirmation and removal audit. No contradictory or
+  // partially attributed slot is accepted via this compatibility path.
+  const legacy = !text(data.deletedBy) && !text(data.deletionAuditId) && !text(data.deletionReason) &&
+    driver === targetUid && Boolean(company && job && item.companyId && item.jobId) &&
+    company === item.companyId && job === item.jobId &&
+    (!text(data.deletedReason) || data.deletedReason === "CONFIRMED_HISTORY_REBUILD");
+  if (!exact && !legacy) return null;
   return { deleted: false, deletedAt: FieldValue.delete(), deletedBy: FieldValue.delete(),
     deletionReason: FieldValue.delete(), deletionAuditId: FieldValue.delete(),
     restoredAt: FieldValue.serverTimestamp(), restoredBy: uid, restorationAuditId: auditId,
+    restorationEvidence: legacy ? "ORIGINAL_TRIP_AUDIT_AND_SLOT_IDENTITY" : "EXACT_SLOT_AUDIT",
+    ...(legacy && data.deletedReason === "CONFIRMED_HISTORY_REBUILD" ? { deletedReason: FieldValue.delete() } : {}),
     updatedAt: FieldValue.serverTimestamp() };
 };
 export const listSeniorTripRemovalAudits = functions.region(...CALLABLE_REGIONS).https.onCall(async (_data, context) => {
@@ -291,7 +308,7 @@ export const previewSeniorTripRestore = functions.region(...CALLABLE_REGIONS).ht
     chunk.forEach((item, index) => {
       const trip = docs[index * 2], slot = docs[index * 2 + 1], row = trip.data();
       const tripPatch = row && tripDriverId(row) === uid && restorationPatch(row, item, auditId, text(audit.actorUserId), actor.uid);
-      const slotPatch = restorationSlotPatch(slot, item, auditId, text(audit.actorUserId), actor.uid);
+      const slotPatch = restorationSlotPatch(slot, item, auditId, text(audit.actorUserId), actor.uid, uid);
       if (tripPatch && slotPatch !== null) candidates.push(item);
     });
   }
@@ -318,7 +335,7 @@ export const restoreSeniorMemberTrips = functions.region(...CALLABLE_REGIONS).ht
     for (const { trip, slot } of reads) {
       const row = trip.data(), item = items.get(trip.id)!;
       const patch = row && tripDriverId(row) === uid && restorationPatch(row, item, auditId, text(audit.actorUserId), actor.uid);
-      const slotPatch = restorationSlotPatch(slot, item, auditId, text(audit.actorUserId), actor.uid);
+      const slotPatch = restorationSlotPatch(slot, item, auditId, text(audit.actorUserId), actor.uid, uid);
       if (!patch || slotPatch === null) throw new HttpsError("failed-precondition", "Uma viagem ou seu vínculo operacional mudou após a consulta. Atualize a prévia.");
       tx.update(trip.ref, patch);
       if (slotPatch) tx.update(slot.ref, slotPatch);

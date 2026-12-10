@@ -217,5 +217,48 @@ await check("reverte remoção de vínculo auditado sem inventar papéis ou sobr
   assert.equal((await db.doc("company_access/f1/members/cheater").get()).get("status"), "active");
   await rejects(restoreSeniorMemberAccess.run({ auditId: removalId, reason: "Reversão duplicada", confirmation: true }, senior("senior-1")), "failed-precondition");
 });
+await check("restaura slot legado sem os três marcadores somente quando toda a identidade e auditoria coincidem", async () => {
+  const id = "c-2";
+  const trip = (await db.doc(`historico_viagens/${id}`).get()).data();
+  // Add an audit-equivalent legacy slot fixture to a separate test removal.
+  await db.doc("historico_viagens/legacy-slot-recovery").set({ ...trip, deleted: false, status: "SERVER_CONFIRMED",
+    driverId: "honest", companyId: "f1", jobId: "legacy-job", syncVersion: 3 });
+  await db.doc("trip_operation_slots/legacy-slot-recovery").set({ tripId: "legacy-slot-recovery", driverId: "honest", companyId: "f1", jobId: "legacy-job", deleted: false });
+  const count = (await previewSeniorMemberTripRemoval.run({ targetUserId: "honest" }, senior("senior-1"))).activeTrips;
+  const removed = await removeAllMemberTripsSenior.run({ targetUserId: "honest", reason: "Teste compatibilidade de auditoria", expectedCount: count, confirmation: CONFIRM }, senior("senior-1"));
+  const slot = db.doc("trip_operation_slots/legacy-slot-recovery");
+  const del = admin.firestore.FieldValue.delete();
+  await slot.update({ deletedBy: del, deletionAuditId: del, deletionReason: del, deletedReason: "CONFIRMED_HISTORY_REBUILD" });
+  const request = { auditId: removed.auditId, tripIds: ["legacy-slot-recovery"], reason: "Reversão verificada", confirmation: "RECUPERAR VIAGENS" };
+  await slot.update({ driverId: "cheater" });
+  await rejects(restoreSeniorMemberTrips.run(request, senior("senior-1")), "failed-precondition");
+  await slot.update({ driverId: "honest", deletionAuditId: "another-audit" });
+  await rejects(restoreSeniorMemberTrips.run(request, senior("senior-1")), "failed-precondition");
+  await slot.update({ deletionAuditId: del });
+  const restored = await restoreSeniorMemberTrips.run(request, senior("senior-1"));
+  assert.equal(restored.restored, 1);
+  assert.equal((await slot.get()).get("restorationEvidence"), "ORIGINAL_TRIP_AUDIT_AND_SLOT_IDENTITY");
+});
+await check("proprietário com exclusão repetida recupera o perfil sem ativar Authentication automaticamente", async () => {
+  const uid = "legacy-owner";
+  await auth.createUser({ uid, email: uid + "@example.test" });
+  await db.doc(`users/${uid}`).set({ name: uid, status: "active", accountStatus: "active", companyId: "legacy-owner-fleet", role: "admin" });
+  await db.doc("frotas/legacy-owner-fleet").set({ ownerId: uid, status: "active" });
+  const removed = await deleteSeniorProfile.run({ targetUserId: uid, companyId: "legacy-owner-fleet", reason: "Exclusão anterior", confirmation: true }, senior("senior-1"));
+  await db.doc(`audit_senior_employee_actions/${removed.actionId}`).update({ "previousState.accountStatus": "deleted" });
+  const request = { targetUserId: uid, reason: "Revisão de exclusão repetida", confirmation: true, restoreDeleted: true };
+  await db.doc("frotas/legacy-owner-fleet").update({ ownerId: "honest" });
+  await rejects(recoverSeniorBlockedAccount.run(request, senior("senior-1")), "failed-precondition");
+  await db.doc("frotas/legacy-owner-fleet").update({ ownerId: uid });
+  const result = await recoverSeniorBlockedAccount.run(request, senior("senior-1"));
+  assert.equal(result.success, true);
+  assert.equal((await auth.getUser(uid)).disabled, true);
+  const restored = await db.doc(`users/${uid}`).get();
+  assert.equal(restored.get("deleted"), false);
+  assert.equal(restored.get("accountStatus"), "blocked");
+  assert.equal((await db.doc("frotas/legacy-owner-fleet").get()).get("ownerId"), uid);
+  await recoverSeniorBlockedAccount.run({ targetUserId: uid, reason: "Desbloqueio separado autorizado", confirmation: true }, senior("senior-1"));
+  assert.equal((await auth.getUser(uid)).disabled, false);
+});
 console.log(`PASS: ${checks.length} verificações do Painel Sênior (promoção, bloqueados e recuperação de viagens)`);
 process.exit(0);

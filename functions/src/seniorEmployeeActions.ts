@@ -6,6 +6,7 @@ import { HttpsError } from "firebase-functions/v1/https";
 import { CALLABLE_REGIONS, isWarmPing } from "./callableRegions";
 import { requireActiveSenior, submitAccountCommand } from "./seniorAccountCommands";
 import { removeFleetMemberCore } from "./fleetMembership";
+import { accessRef, companyUsable } from "./companyAccess";
 
 if (getApps().length === 0) initializeApp();
 const db = getFirestore();
@@ -153,10 +154,28 @@ export const recoverSeniorBlockedAccount = functions.region(...CALLABLE_REGIONS)
     if (matching.length !== 1) throw new HttpsError("failed-precondition", "Exclusão antiga sem auditoria suficiente; não é seguro recriar o perfil.");
     const original = matching[0], audit = await db.doc(`audit_senior_employee_actions/${original.id}`).get();
     const previous = asRecord(audit.get("previousState"));
-    if (!audit.exists || audit.get("result") !== "completed" || audit.get("targetUserId") !== targetUserId ||
-        !["active", "pending", "blocked", "disabled", "suspended", "inactive"].includes(text(previous.accountStatus)))
+    if (!audit.exists || audit.get("result") !== "completed" || audit.get("targetUserId") !== targetUserId)
       throw new HttpsError("failed-precondition", "Estado original não comprovado na auditoria.");
-    const priorDisabled = ["blocked", "disabled", "suspended", "inactive"].includes(text(previous.accountStatus)) ||
+    const previousStatus = text(previous.accountStatus).toLowerCase();
+    let stagedOwnerRecovery = false;
+    if (previousStatus === "deleted") {
+      // An old repeated delete recorded the already-deleted state. Do not
+      // infer prior active access or restore a role. An existing canonical
+      // owner may recover the same profile into a BLOCKED state only.
+      const companyId = text(original.get("companyId"));
+      if (!companyId || companyId.length > 180 || /[\/\0]/.test(companyId) || [".", ".."].includes(companyId) ||
+          text(audit.get("companyId")) !== companyId || original.get("targetUserId") !== targetUserId ||
+          original.get("actorUid") !== audit.get("actorUid") || original.get("actorUid") !== profile.get("deletedBy"))
+        throw new HttpsError("failed-precondition", "Exclusão repetida sem vínculo auditado suficiente.");
+      const [company, access] = await Promise.all([db.doc(`frotas/${companyId}`).get(), accessRef(db, targetUserId, companyId).get()]);
+      if (!company.exists || !companyUsable(company.data() || {}) || getOwnerId(company.data() || {}) !== targetUserId ||
+          access.get("status") === "removed" || access.get("revokedAt") != null)
+        throw new HttpsError("failed-precondition", "Propriedade atual não comprovada ou vínculo revogado. Recuperação exige revisão de backup.");
+      stagedOwnerRecovery = true;
+    } else if (!["active", "pending", "blocked", "disabled", "suspended", "inactive"].includes(previousStatus)) {
+      throw new HttpsError("failed-precondition", "Estado original não comprovado na auditoria.");
+    }
+    const priorDisabled = stagedOwnerRecovery || ["blocked", "disabled", "suspended", "inactive"].includes(previousStatus) ||
       ["blocked", "disabled", "suspended", "inactive"].includes(text(previous.status || profile.get("status"))) ||
       previous.suspension?.active === true || previous.authDisabled !== false;
     return submitAccountCommand({ action: "RESTORE_DELETED_PROFILE", actorUid: actor.uid, targetUserId, reason, disabled: priorDisabled,
@@ -164,8 +183,14 @@ export const recoverSeniorBlockedAccount = functions.region(...CALLABLE_REGIONS)
         if (!isDeletedAccount(target) || target.deletedAt !== profile.get("deletedAt") || target.deletedBy !== profile.get("deletedBy") ||
             text(target.status) !== text(profile.get("status")) || target.suspension?.active !== profile.get("suspension.active"))
           throw new HttpsError("failed-precondition", "O perfil mudou; atualize a consulta antes de recuperar.");
-        return { accountStatus: previous.accountStatus, deleted: false, softDeleted: false,
-          ...(previous.suspension ? { suspension: previous.suspension } : {}),
+        // Keep a legacy owner's Authentication disabled. A separate explicit
+        // unblock is necessary and still checks independent restrictions.
+        const currentStatus = text(target.status).toLowerCase();
+        const nextAccountStatus = stagedOwnerRecovery ? "blocked" : previousStatus;
+        return { accountStatus: nextAccountStatus, deleted: false, softDeleted: false,
+          ...(stagedOwnerRecovery && currentStatus === "deleted" ? { status: "blocked" } : {}),
+          ...(stagedOwnerRecovery ? { profileRecoveryMode: "VERIFIED_CURRENT_OWNER_KEEP_BLOCKED" } : {}),
+          ...(!stagedOwnerRecovery && previous.suspension ? { suspension: previous.suspension } : {}),
           profileRestoredAt: new Date().toISOString(), profileRestoredBy: actor.uid, profileRestoreReason: reason,
           profileRestoreAuditId: original.id };
       } });
