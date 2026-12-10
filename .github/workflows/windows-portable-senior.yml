@@ -33,10 +33,40 @@ jobs:
           if (-not $cfg.clientId) { throw 'Cliente OAuth público ausente.' }
       - name: Compilar plugin de telemetria x64 (MSVC)
         run: npm run windows:plugin
-      - name: TypeScript e testes Windows
+      - name: Gerar fixture real de CRC e Authenticode (NSIS)
+        working-directory: desktop/windows
+        shell: pwsh
         run: |
-          npm run lint
-          npm run test:windows
+          @'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { spawnSync } = require('node:child_process');
+          const { getMakeNsisPath } = require('app-builder-lib/out/toolsets/windows');
+          (async () => {
+            const tool = await getMakeNsisPath('1.2.1');
+            let exe = tool.path;
+            const env = { ...process.env, ...(tool.env || {}) };
+            if (exe.toLowerCase().endsWith('.cmd')) {
+              const base = path.dirname(exe);
+              exe = ['windows/makensis.exe', 'windows/Bin/makensis.exe', 'Bin/makensis.exe'].map(p => path.join(base, p)).find(p => fs.existsSync(p));
+              if (!exe) throw Error('NSIS_WINDOWS_BINARY_NOT_FOUND');
+              env.NSISDIR = path.join(base, 'windows');
+            }
+            const cwd = path.resolve('tests/fixtures');
+            const fixture = path.join(cwd, 'nsis-crc.exe');
+            fs.rmSync(fixture, { force: true });
+            const r = spawnSync(exe, ['/V2', 'nsis-crc.nsi'], { cwd, env, stdio: 'inherit', shell: false });
+            if (r.error || r.status !== 0) throw r.error || Error('NSIS_FIXTURE_BUILD_FAILED');
+            if (!fs.existsSync(fixture)) throw Error('NSIS_FIXTURE_NOT_GENERATED');
+            require('./tools/nsis-integrity.cjs').verifyNsisInstaller(fs.readFileSync(fixture));
+            console.log('NSIS_FIXTURE_VERIFIED');
+          })().catch(e => { console.error(e.message); process.exitCode = 1; });
+          '@ | node
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar fixture NSIS' }
+      - name: TypeScript
+        run: npm run lint
+      - name: Testes Windows
+        run: npm run test:windows
       - name: Gerar ZIP portátil completo sem instalador
         run: npm run windows:portable
       - name: Extrair e executar o programa em Windows
