@@ -1,6 +1,7 @@
 /** Stable, safe domain codes. These contain no UID, route, receipt or payload. */
 export function proSubmissionReasonCode(message: string): string {
   const checks: Array<[string, string]> = [
+    ["PRO_CONSECUTIVE_VALUE", "PRO_CONSECUTIVE_VALUE"],
     ["OPERATION_RECONCILIATION_REQUIRED", "OPERATION_RECONCILIATION_REQUIRED"],
     ["reserva operacional sem histórico confirmado", "OPERATION_RECONCILIATION_REQUIRED"],
     ["SCOPE_MISMATCH", "OPERATION_SCOPE_MISMATCH"],

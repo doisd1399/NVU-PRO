@@ -55,7 +55,11 @@ final class ProPendingTripStore {
         editor.putInt("receiptAmountCents", validated.amountCents);
         editor.putString("receiptCurrency", validated.currency);
         editor.putString("receiptBonusEvidence", validated.bonusEvidence);
-        editor.putLong("receiptCapturedAt", source.getLong("receiptCapturedAt", System.currentTimeMillis()));
+        editor.putLong("receiptCapturedAt", source.getLong("receiptCapturedAt", 0L));
+        for(String key : new String[]{"captureRequestedAt","captureFrameWallAt","captureOcrAcceptedAt"})
+            editor.putLong(key,source.getLong(key,0L));
+        for(String key : new String[]{"captureSimulatorObservation","captureImageHash","capturePerceptualHash","captureFullOcrHash"})
+            editor.putString(key,source.getString(key,""));
         editor.putString("captureProCycleId", source.getString("captureProCycleId", ""));
         editor.putLong("captureTripStartedAt", source.getLong("captureTripStartedAt", 0L));
         editor.putLong("captureTripElapsedMs", source.getLong("captureTripElapsedMs", -1L));

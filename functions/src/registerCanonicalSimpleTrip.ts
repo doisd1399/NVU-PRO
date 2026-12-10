@@ -22,13 +22,15 @@ import { normalizeSimulatorKey, normalizeWorkModeAvailability, isWorkModeAllowed
 import { assertScsTrip } from "./scsTelemetryEvidence";
 import { CALLABLE_REGIONS, isWarmPing } from "./callableRegions";
 import { partnershipTripFields } from "./partnershipPolicy";
-import { proCycleKey, readProCycle, validProCapture, proTimingAudit } from "./proTimingAudit";
+import { readProCycle, validProCapture, proTimingAudit } from "./proTimingAudit";
+import { checkProConsecutiveValue } from "./proConsecutiveGuard";
 
 type Data = FirebaseFirestore.DocumentData;
 const text = (value: unknown, max = 220): string =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
 const fail = (code: functions.https.FunctionsErrorCode, message: string): never => {
-  const reasonCode = message.startsWith("CANONICAL_TRIP_CURRENCY_CONFLICT") ? "CURRENCY_CONFLICT"
+  const reasonCode = message.startsWith("PRO_CONSECUTIVE_VALUE") ? "PRO_CONSECUTIVE_VALUE"
+    : message.startsWith("CANONICAL_TRIP_CURRENCY_CONFLICT") ? "CURRENCY_CONFLICT"
     : message.startsWith("CANONICAL_TRIP_CURRENCY_UNSUPPORTED") ? "CURRENCY_UNSUPPORTED"
       : code === "permission-denied" ? "AUTHORIZATION_REJECTED"
         : code === "failed-precondition" ? "SERVER_PRECONDITION_REJECTED"
@@ -86,7 +88,7 @@ const allowedFields = new Set([
   "simpleReceiptSourceField", "simpleReceiptResultScreenConfirmed", "simpleReceiptBonusEvidence",
   "simpleReceiptConfidence", "simpleReceiptCapturedAt", "simpleReceiptCaptureAttemptId",
   "simpleReceiptCaptureContextEpoch", "simpleReceiptHash", "simpleDuplicateGuardKey",
-  "proCycleId", "proTripStartedAt", "proElapsedMs",
+  "proCycleId", "proTripStartedAt", "proElapsedMs", "proCaptureDiagnostic",
   "gtoEntryMode", "gtoReceiptAnalyzed", "valorDetectadoAutomaticamente", "valorDeteccaoMetodo",
   "simulatorKey", "simulatorId", "simulatorCode", "simulatorName", "simuladorNome", "simuladorCodigo",
   "veiculoId", "veiculoNome", "veiculoPlaca", "reboqueId", "reboqueNome", "registroAutomatico",
@@ -250,8 +252,7 @@ export const registerCanonicalSimpleTrip = functions.region(...CALLABLE_REGIONS)
     const auditNow = Date.now();
     const capturedAt = isSimple ? validProCapture(trip.simpleReceiptCapturedAt, auditNow) : 0;
     let cycle: ReturnType<typeof readProCycle> = null;
-    try { if (isSimple) cycle = readProCycle(trip, capturedAt, auditNow); } catch (error) { fail("failed-precondition", (error as Error).message); }
-    const cycleRef = cycle ? db.collection("pro_receipt_events").doc(proCycleKey(uid, cycle.id)) : null;
+    try { if (isSimple) cycle = readProCycle(trip, capturedAt, auditNow); } catch { /* Manual start is advisory only. */ }
     let transactionAttempts = 0;
     const result = await db.runTransaction(async (tx) => {
       transactionAttempts++;
@@ -259,7 +260,7 @@ export const registerCanonicalSimpleTrip = functions.region(...CALLABLE_REGIONS)
       const companyRead = tx.get(db.collection("frotas").doc(companyId));
       const userRead = tx.get(db.collection("users").doc(uid));
       const [jobSnapshot, contractSnapshot, companySnapshot, userSnapshot, existingSnapshot, lockSnapshot, attemptSnapshot, eventSnapshot, receiptObjectSnapshot,
-        sameJob, claims, receiptMatches, access, cycleClaim] = await Promise.all([
+        sameJob, claims, receiptMatches, access] = await Promise.all([
         tx.get(jobRef),
         tx.get(db.collection("contratos").doc(contractId)),
         companyRead,
@@ -274,7 +275,6 @@ export const registerCanonicalSimpleTrip = functions.region(...CALLABLE_REGIONS)
         tx.get(db.collection("trip_operation_slots").where("jobId", "==", jobId)),
         trip.imageHash ? tx.get(db.collection("historico_viagens").where("imageHash", "==", trip.imageHash)) : Promise.resolve(null),
         readCompanyAccess(db, tx, uid, companyId, companyRead, userRead),
-        cycleRef ? tx.get(cycleRef) : Promise.resolve(null),
       ]);
       const job = { id: jobId, ...jobSnapshot.data() } as Data;
       const contract = contractSnapshot.data() || {};
@@ -392,13 +392,15 @@ export const registerCanonicalSimpleTrip = functions.region(...CALLABLE_REGIONS)
         ...canonicalClaims.map((doc) => doc.data()),
       ], total);
       if (operationSlot > total) fail("failed-precondition", "Não há slot livre para a operação.");
-      if (cycleClaim?.exists) fail("failed-precondition", "PRO_CYCLE_ALREADY_USED");
+      const guard = isSimple ? await checkProConsecutiveValue(db, tx, {uid,companyId,jobId,contractId,simulator,currency:canonicalCurrency,
+        tripId,attemptKey:text(trip.simpleReceiptCaptureAttemptId,180) || idempotencyKey,capturedAt,receivedAt:auditNow,cents:amountCents,origin,destination}) : null;
+      if (guard?.blocked) return { blockedConsecutive:true as const };
       const receiptHash = isSimple && typeof trip.receiptText === "string" && trip.receiptText.trim() ? hash(trip.receiptText.trim()) : "";
       const timing = isSimple ? proTimingAudit({ capturedAt, now:auditNow, cycle, origin, destination, amountCents,
-        receiptHash, prior:canonicalRows.map(row=>row.data), localDate:trip.completedAtLocal ?? trip.createdAtLocal }) : null;
+        receiptHash, prior:canonicalRows.map(row=>row.data), localDate:trip.completedAtLocal ?? trip.createdAtLocal, diagnostic:trip.proCaptureDiagnostic, legacyIncomplete:guard?.legacyIncomplete }) : null;
       const payload = Object.fromEntries(Object.entries(trip).filter(([key, value]) => value !== undefined && allowedFields.has(key) && !forbiddenFields.has(key)));
       delete payload.receiptText;
-      delete payload.proCycleId; delete payload.proTripStartedAt; delete payload.proElapsedMs;
+      delete payload.proCycleId; delete payload.proTripStartedAt; delete payload.proElapsedMs; delete payload.proCaptureDiagnostic;
       delete payload.gtoReceiptEvidence;
       if (currencyEvidenceStatus !== "known") {
         for (const field of ["currency", "moeda", "simpleReceiptCurrency", "moneyCurrency", "receiptCurrency"]) delete payload[field];
@@ -452,7 +454,6 @@ export const registerCanonicalSimpleTrip = functions.region(...CALLABLE_REGIONS)
       };
       const slotRef = db.collection("trip_operation_slots").doc(tripId);
       tx.create(tripRef, serverTrip);
-      if (cycleRef) tx.create(cycleRef, { kind:"pro_cycle_v1", tripId, driverId:uid, companyId, jobId, createdAt:registeredAt });
       tx.create(slotRef, { jobId, operationId: jobId, trabalhoId: jobId, driverId: uid, companyId, contractId, operationSlot, tripId, schemaVersion: 4, createdAt: admin.firestore.FieldValue.serverTimestamp() });
       tx.create(lockRef, { driverId: uid, companyId, jobId, idempotencyKey, tripId, createdAt: admin.firestore.FieldValue.serverTimestamp() });
       tx.create(attemptRef, { fingerprint, tripId, jobId, driverId: uid, idempotencyKey, createdAt: admin.firestore.FieldValue.serverTimestamp() });
@@ -474,6 +475,7 @@ export const registerCanonicalSimpleTrip = functions.region(...CALLABLE_REGIONS)
       return { registered: true, canonicalAckVersion: 1, confirmedTrip: canonicalTripAck(serverTrip), duplicate: false, tripId, confirmedTripCount: projection.confirmedTripCount + 1, total,
         jobStatus: projection.confirmedTripCount + 1 >= total ? "awaiting_completion" : text(job.status, 50) };
     });
+    if ("blockedConsecutive" in result) return fail("failed-precondition", "PRO_CONSECUTIVE_VALUE: O mesmo valor já foi registrado consecutivamente; viagem preservada para revisão.");
     functions.logger.info("NVU_TRIP_TIMING_520", { elapsedMs: Date.now() - startedAt, preflightMs,
       evidenceMs, transactionMs: Date.now() - startedAt - preflightMs - evidenceMs,
       transactionAttempts, duplicate: result.duplicate });

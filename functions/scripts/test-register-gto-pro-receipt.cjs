@@ -12,14 +12,14 @@ const snap = (path, data) => ({ id: path.split('/').slice(1).join('/'), exists: 
 const db = {
   collection(collection) { return { doc(id) { const path = p(collection, id); return { path, id, collection: nested => db.collection(`${path}/${nested}`), async get() { return snap(path, state.get(path)); } }; },
     where(key, op, value) { assert.equal(op, '=='); const filters = [[key, value]];
-      const query = { collection, filters, where(k, operator, v) { assert.equal(operator, '=='); filters.push([k, v]); return query; } };
+      const query = { collection, filters, max:Infinity, limit(n){query.max=n;return query;}, where(k, operator, v) { assert.equal(operator, '=='); filters.push([k, v]); return query; } };
       return query; } }; },
   async runTransaction(callback) {
     const operations = [];
     const tx = { async get(ref) {
       if (Array.isArray(ref.filters)) return { docs: [...state.entries()]
         .filter(([key, data]) => key.startsWith(`${ref.collection}/`) && ref.filters.every(([k, v]) => data[k] === v))
-        .map(([key, data]) => snap(key, data)) };
+        .map(([key, data]) => snap(key, data)).slice(0,ref.max) };
       return snap(ref.path, state.get(ref.path));
     }, create(ref, data) { operations.push(['create', ref.path, data]); },
     update(ref, data) { operations.push(['update', ref.path, data]); },
@@ -219,5 +219,20 @@ async function rejects(code, input = req, auth = { uid }, reasonCode) {
     'the next slot is rebuilt from confirmed history after a tombstone');
   assert.equal(state.get(p('trabalhos', jobId)).progress, 4,
     'the job projection is rebuilt from the four active confirmed trips');
-  console.log('GTO_PRO_REGISTER_PASS create, replay, prior Print preserved, slot conflict, owner, exact old ACK');
+  seed(0);
+  const capture=Date.now()-600000;
+  const first=await register({...req,capturedAt:capture},{auth:{uid}});
+  const same={...req,attemptId:"pro-1234567890123-same",capturedAt:capture+1000};
+  await assert.rejects(register(same,{auth:{uid}}),e=>e.details.reasonCode==="PRO_CONSECUTIVE_VALUE");
+  assert.equal(state.get(p("trabalhos",jobId)).progress,1);
+  assert.equal([...state.keys()].filter(k=>k.startsWith("pro_integrity_reviews/")).length,1);
+  assert.equal((await register({...req,capturedAt:capture},{auth:{uid}})).tripId,first.tripId);
+  const other={...req,attemptId:"pro-1234567890123-other",capturedAt:capture+2000,amountCents:256301,receiptText:"VALOR A RECEBER R$ 2.563,01"};
+  assert.equal((await register(other,{auth:{uid}})).registered,true,"different amount, even 2 seconds later, must register");
+  assert.equal((await register({...req,attemptId:"pro-1234567890123-after",capturedAt:capture+3000},{auth:{uid}})).registered,true);
+  assert.equal(state.get(p("trabalhos",jobId)).progress,3);
+  // A manual start conflict or missing simulator diagnostic never blocks a different amount.
+  const manual={...other,attemptId:"pro-1234567890123-manual",capturedAt:capture+4000,proCycleId:"invalid",proCaptureDiagnostic:{simulatorObservation:"indeterminate"}};
+  assert.equal((await register(manual,{auth:{uid}})).registered,true);
+  console.log('GTO_PRO_REGISTER_PASS create, replay, prior Print preserved, slot conflict, owner, exact old ACK, consecutive value guard');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

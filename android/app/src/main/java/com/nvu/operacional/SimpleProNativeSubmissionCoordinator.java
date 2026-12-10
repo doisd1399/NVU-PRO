@@ -229,7 +229,8 @@ final class SimpleProNativeSubmissionCoordinator {
         trip.put("nativeSubmission", true);
         trip.put("nativeSubmissionVersion", 3);
         trip.put("receiptText", rawReceipt);
-        trip.put("completedAtClient", prefs.getLong("receiptCapturedAt", System.currentTimeMillis()));
+        trip.put("completedAtClient", prefs.getLong("receiptCapturedAt", 0L));
+        trip.put("proCaptureDiagnostic", captureDiagnostic(prefs));
         Map<String, Object> request = new HashMap<>();
         request.put("trip", trip);
         functions.getHttpsCallable("registerCanonicalSimpleTrip").call(request).addOnCompleteListener(task -> {
@@ -334,6 +335,7 @@ final class SimpleProNativeSubmissionCoordinator {
         request.put("bonusEvidence", receipt.bonusEvidence);
         request.put("receiptText", rawReceipt);
         request.put("capturedAt", prefs.getLong("receiptCapturedAt", 0L));
+        request.put("proCaptureDiagnostic", captureDiagnostic(prefs));
         if (!prefs.getString("captureProCycleId", "").isEmpty() && prefs.getLong("captureTripElapsedMs", -1L) >= 0L) {
             request.put("proCycleId", prefs.getString("captureProCycleId", ""));
             request.put("proTripStartedAt", prefs.getLong("captureTripStartedAt", 0L));
@@ -792,6 +794,18 @@ final class SimpleProNativeSubmissionCoordinator {
         } catch (RuntimeException error) {
             return "";
         }
+    }
+
+    private static Map<String,Object> captureDiagnostic(SharedPreferences prefs) {
+        Map<String,Object> out=new HashMap<>();
+        out.put("requestedAt",prefs.getLong("captureRequestedAt",0L));
+        out.put("frameAt",prefs.getLong("captureFrameWallAt",0L));
+        out.put("ocrAcceptedAt",prefs.getLong("captureOcrAcceptedAt",0L));
+        out.put("simulatorObservation",prefs.getString("captureSimulatorObservation","indeterminate"));
+        out.put("imageHash",prefs.getString("captureImageHash",""));
+        out.put("perceptualHash",prefs.getString("capturePerceptualHash",""));
+        out.put("ocrEvidenceHash",prefs.getString("captureFullOcrHash",""));
+        return out;
     }
 
     private static String fingerprint(String value) {

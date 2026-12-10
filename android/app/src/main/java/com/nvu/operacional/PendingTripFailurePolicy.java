@@ -59,6 +59,7 @@ final class PendingTripFailurePolicy {
             || value.contains("Recibo ou contexto GTO inválido")
             || value.contains("Os vínculos da operação não pertencem ao motorista")
             || value.contains("Simulador Pro incompatível")
+            || value.contains("PRO_CONSECUTIVE_VALUE")
             || value.contains("mesmo valor já foi registrado consecutivamente")
             || value.contains("Operação concluída ou indisponível")
             || value.contains("Operação não iniciada ou não disponível")

@@ -44,6 +44,10 @@ function parseSelectedDate(rawDate: any): Date | null {
 
 /** The one date policy used by historical metrics and the read-only diagnostic. */
 export function getTripMetricDateResult(trip: any): TripMetricDateResult {
+  if (trip?.simpleAutomation === true && trip?.proTimingAudit?.version === 1) {
+    const captured = parseSelectedDate(trip.proTimingAudit.capturedAt);
+    if (captured) return {date:captured,source:"proTimingAudit.capturedAt",valid:true};
+  }
   const localDateCandidates: [string, any][] = [
     ["createdAtLocal", trip?.createdAtLocal],
     ["localCreatedAt", trip?.localCreatedAt],

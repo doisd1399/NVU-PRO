@@ -23,11 +23,28 @@ export function readProCycle(input: Row, capture: number, now: number) {
   return { id: id.toLowerCase(), started, duration: Number(duration) };
 }
 export const proCycleKey = (uid: string, id: string) => hash(JSON.stringify(["pro_cycle_v1",uid,id]));
+export function sanitizeProCaptureDiagnostic(value: any, now: number) {
+  if (!value || typeof value !== "object") return null;
+  const time = (v: unknown) => validProCapture(v, now) || null;
+  const hex = (v: unknown, size: number) => typeof v === "string" && v.length === size && /^[0-9a-f]+$/i.test(v) ? v.toLowerCase() : null;
+  return { requestedAt:time(value.requestedAt), frameAt:time(value.frameAt), ocrAcceptedAt:time(value.ocrAcceptedAt),
+    simulatorObservation:["identified","divergent","indeterminate"].includes(value.simulatorObservation) ? String(value.simulatorObservation) : "indeterminate",
+    imageHash:hex(value.imageHash,64), perceptualHash:hex(value.perceptualHash,16), ocrEvidenceHash:hex(value.ocrEvidenceHash,64),
+    evidenceTrust:"client_reported_diagnostic" };
+}
+export function perceptualDistance(a: string,b: string): number {
+  if (!/^[0-9a-f]{16}$/.test(a) || !/^[0-9a-f]{16}$/.test(b)) return 65;
+  let distance=0;
+  for(let i=0;i<16;i++){let n=parseInt(a[i],16)^parseInt(b[i],16);while(n){distance+=n&1;n>>=1;}}
+  return distance;
+}
 export function proTimingAudit(input: { capturedAt: number; now: number; cycle: ReturnType<typeof readProCycle>;
-  origin: string; destination: string; amountCents: number; receiptHash: string; prior: Row[]; localDate?: unknown }) {
+  origin: string; destination: string; amountCents: number; receiptHash: string; prior: Row[]; localDate?: unknown; diagnostic?: unknown; legacyIncomplete?: boolean }) {
   const { capturedAt, now, cycle, origin, destination, amountCents, receiptHash, prior } = input;
   const flags = new Set<string>();
   let nearest: number | null = null;
+  const diagnostic = sanitizeProCaptureDiagnostic(input.diagnostic,now);
+  if (input.legacyIncomplete) flags.add("LEGACY_GUARD_COVERAGE_INCOMPLETE");
   if (!capturedAt) flags.add("CAPTURE_TIME_MISSING");
   if (!cycle) flags.add("START_NOT_RECORDED");
   if (capturedAt && capturedAt > now + 30000) flags.add("DEVICE_CLOCK_AHEAD");
@@ -44,11 +61,17 @@ export function proTimingAudit(input: { capturedAt: number; now: number; cycle: 
     if (gap < 600000 && receiptHash && receiptHash === row.simpleReceiptHash &&
         normalize(origin) === normalize(row.origem || row.origin) && normalize(destination) === normalize(row.destino || row.destination) &&
         amountCents === Number(row.valorCents ?? Number(row.valor)*100)) flags.add("REPEATED_OCR_NEARBY");
+    const old = row.proTimingAudit?.captureDiagnostic;
+    if (gap < 1800000 && diagnostic && old) {
+      if (diagnostic.imageHash && diagnostic.imageHash===old.imageHash) flags.add("SAME_CAPTURE_IMAGE");
+      if (diagnostic.perceptualHash && old.perceptualHash && perceptualDistance(diagnostic.perceptualHash,old.perceptualHash)<=5) flags.add("VISUALLY_SIMILAR_CAPTURE");
+      if (diagnostic.ocrEvidenceHash && diagnostic.ocrEvidenceHash===old.ocrEvidenceHash) flags.add("SAME_FULL_OCR_EVIDENCE");
+    }
     if (cycle && previous > cycle.started && previous < capturedAt) flags.add("CAPTURE_DURING_REPORTED_CYCLE");
   }
   const review = [...flags].some(f => !["START_NOT_RECORDED","DELAYED_SYNC"].includes(f));
   return { version:1, evidenceTrust: cycle ? "client_reported_route_start" : "client_reported_capture",
     capturedAt: capturedAt || null, startedAt: cycle?.started ?? null, durationMs: cycle?.duration ?? null,
     cycleId: cycle?.id ?? null, receivedAt: now, nearestCaptureGapMs: nearest,
-    flags:[...flags], reviewStatus: review ? "review" : cycle ? "reported" : "unverified" };
+    captureDiagnostic: diagnostic, flags:[...flags], reviewStatus: review ? "review" : cycle ? "reported" : "unverified" };
 }

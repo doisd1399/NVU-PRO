@@ -1007,6 +1007,10 @@ public final class SimpleAutomationService extends Service {
             .putBoolean("captureUiHidden", true)
             .putString("lastEvent", "Captura de recebimento pendente")
             .putLong("captureRequestedAt", System.currentTimeMillis())
+            .remove("captureFrameWallAt").remove("captureImageHash").remove("capturePerceptualHash").remove("captureFullOcrHash")
+            .putString("captureSimulatorObservation", foregroundConfirmed ? "identified" :
+                (!observedPackage.isEmpty() && !"unknown".equals(observedPackage) && !"observed-other".equals(observedPackage)
+                    && !context.getPackageName().equals(observedPackage) ? "divergent" : "indeterminate"))
             .apply();
         // IMPORTANT: never reopen NVU here. Finalization is already initiated by
         // the Pro bubble/session. Relaunch only the configured Pro simulator and
@@ -2214,6 +2218,7 @@ public final class SimpleAutomationService extends Service {
 
             final Bitmap fullFrame = frame;
             final Bitmap modalCrop = createResultModalCrop(frame, width, height);
+            recordCaptureVisualDiagnostic(modalCrop, System.currentTimeMillis());
             // Two nearest-neighbour scales are intentionally used for the monetary
             // field. The old bilinear fast path could soften a 6 into an 8. Agreement
             // between the two dedicated passes prevents that single-glyph error from
@@ -2532,6 +2537,7 @@ public final class SimpleAutomationService extends Service {
             String currency = GtoResultOcrConsensusPolicy.extractCurrency(simulatorKey, merged);
             // TOE 3: the value cell crop carries the currency sign but no label to bind it to.
             if (currency.isEmpty() && "toe-3".equals(simulatorKey)) currency = GtoResultOcrConsensusPolicy.toe3Currency(merged);
+            prefs.edit().putString("captureFullOcrHash", hashDiagnosticText(merged)).apply();
             finishCapture(receipt + canonicalLabel + ": " + currency + " " + canonicalAmount);
             return;
         }
@@ -2595,6 +2601,52 @@ public final class SimpleAutomationService extends Service {
         return GtoResultOcrConsensusPolicy.extractAmountCents(simulatorKey, text) != null;
     }
 
+    private static String hexDiagnostic(byte[] bytes) {
+        StringBuilder result = new StringBuilder();
+        for (byte b : bytes) result.append(String.format(java.util.Locale.ROOT, "%02x", b & 255));
+        return result.toString();
+    }
+
+    private static String hashDiagnosticText(String text) {
+        try {
+            return hexDiagnostic(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(safe(text).trim().replaceAll("\\s+", " ").getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (Exception ignored) { return ""; }
+    }
+
+    // Diagnostic only. No image storage or capture gate; bounded row memory.
+    private void recordCaptureVisualDiagnostic(Bitmap bitmap, long frameAt) {
+        String exact = "", perceptual = "";
+        Bitmap tiny = null;
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            int width = bitmap.getWidth(), height = bitmap.getHeight();
+            int[] row = new int[width];
+            java.nio.ByteBuffer bytes = java.nio.ByteBuffer.allocate(width * 4);
+            md.update(java.nio.ByteBuffer.allocate(8).putInt(width).putInt(height).array());
+            for (int y=0; y<height; y++) {
+                bitmap.getPixels(row,0,width,0,y,width,1);
+                bytes.clear();
+                bytes.asIntBuffer().put(row);
+                md.update(bytes.array());
+            }
+            exact = hexDiagnostic(md.digest());
+            tiny = Bitmap.createScaledBitmap(bitmap,9,8,true);
+            long bits=0L;
+            for(int y=0;y<8;y++) for(int x=0;x<8;x++) {
+                int a=tiny.getPixel(x,y), b=tiny.getPixel(x+1,y);
+                int la=299*android.graphics.Color.red(a)+587*android.graphics.Color.green(a)+114*android.graphics.Color.blue(a);
+                int lb=299*android.graphics.Color.red(b)+587*android.graphics.Color.green(b)+114*android.graphics.Color.blue(b);
+                bits=(bits<<1)|(la>lb?1L:0L);
+            }
+            perceptual=String.format(java.util.Locale.ROOT,"%016x",bits);
+        } catch (Exception ignored) {
+            // Missing visual evidence must never reject a legitimate capture.
+        } finally { if (tiny!=null && tiny!=bitmap) tiny.recycle(); }
+        prefs.edit().putLong("captureFrameWallAt",frameAt).putString("captureImageHash",exact)
+            .putString("capturePerceptualHash",perceptual).apply();
+    }
+
     private void finishCapture(String text) {
         String normalized = text == null ? "" : text.trim();
         prefs.edit().putString("captureStage", "OCR_VALIDATING").apply();
@@ -2606,12 +2658,15 @@ public final class SimpleAutomationService extends Service {
             + " chars=" + normalized.length()
             + " elapsedMs=" + (SystemClock.elapsedRealtime() - captureStartedElapsedAt));
         long captureEventVersion = prefs.getLong("captureEventVersion", 0L) + (readable ? 1L : 0L);
-        long capturedWall = System.currentTimeMillis();
+        long acceptedWall = System.currentTimeMillis();
+        long frameWall = prefs.getLong("captureFrameWallAt", 0L);
+        long capturedWall = frameWall > 0L && frameWall <= acceptedWall ? frameWall : acceptedWall;
         long startElapsed = prefs.getLong("captureTripStartedElapsedAt", 0L);
         long elapsedNow = SystemClock.elapsedRealtime();
         long elapsed = startElapsed > 0L && elapsedNow >= startElapsed ? elapsedNow - startElapsed : -1L;
         prefs.edit()
             .putLong("captureTripElapsedMs", elapsed)
+            .putLong("captureOcrAcceptedAt", acceptedWall)
             .putString("captureStage", readable ? "OCR_CAPTURED" : "OCR_REJECTED")
             .putString("simpleState", readable ? "CAPTURE_CAPTURED" : "CAPTURE_ERROR")
             .putString("receiptText", normalized)

@@ -1265,7 +1265,7 @@ service cloud.firestore {
       // serverValidatedAt, operation slots, progress or completion. Offline
       // clients may keep a local pending record and retry the callable gateway.
       allow create: if false;
-      allow update: if request.auth != null && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["seniorRestoreVersion", "seniorRestoredAt", "seniorRestoredBy", "seniorRestoreAuditId", "proTimingAudit"]) && (
+      allow update: if request.auth != null && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["seniorRestoreVersion", "seniorRestoredAt", "seniorRestoredBy", "seniorRestoreAuditId", "proTimingAudit", "simpleReceiptCapturedAt", "simpleReceiptHash"]) && (
         isCanonicalTripDeletion() ||
         (
           preservesTripBinding() &&
@@ -1316,6 +1316,9 @@ service cloud.firestore {
 
     // The callable owns the idempotency marker; clients must never create or
     // alter one to turn an unconfirmed receipt into a server ACK.
+    match /pro_consecutive_guards/{guardId} { allow read, write: if false; }
+    match /pro_integrity_reviews/{reviewId} { allow read: if isSenior(); allow write: if false; }
+
     match /pro_trip_attempts/{attemptId} {
       allow read, write: if false;
     }
