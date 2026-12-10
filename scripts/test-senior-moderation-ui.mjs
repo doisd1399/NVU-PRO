@@ -56,7 +56,7 @@ assert.ok(!html({ records: [] }).includes('data-action="remove-all-trips"'), "se
 // Ligações entre as camadas.
 const modal = read("src/components/admin/SuspendedMembersModal.tsx");
 assert.match(modal, /!blocked && <button/, "contas bloqueadas não têm 'Encerrar suspensão'");
-assert.match(modal, /Nenhuma conta bloqueada foi encontrada\./);
+assert.match(modal, /Nenhuma conta bloqueada ou perfil excluído foi encontrado\./);
 const dialog = read("src/components/admin/RemoveMemberTripsDialog.tsx");
 assert.match(dialog, /typed\.trim\(\) === SENIOR_TRIP_REMOVAL_CONFIRMATION/, "só habilita com a frase exata");
 assert.match(dialog, /reason\.trim\(\)\.length >= 5/, "motivo obrigatório");

@@ -110,6 +110,14 @@ export async function removeFleetMemberCore(db: FirebaseFirestore.Firestore, con
     if (target.members.docs.length + simulatorMembers.docs.length + revokedApplications.length + revokedRequests.length + openJobs.length * 3 + rewardCleanupWrites(rewards) > 400)
       throw new functions.https.HttpsError("failed-precondition", "O vínculo requer manutenção administrativa antes da remoção.");
     const now = admin.firestore.FieldValue.serverTimestamp(), iso = new Date().toISOString();
+    const removalAudit = db.collection("audit_senior_employee_actions").doc();
+    const formerRoles = target.roles.filter(role => role === "driver" || role === "admin");
+    const previousMembership = !target.revoked && !target.owner && formerRoles.length && !target.members.empty ? {
+      roles: formerRoles, wasPrimary: target.user.companyId === companyId || target.user.empresaId === companyId,
+      member: target.members.docs.find(row => row.id === `${targetUserId}_${companyId}`)?.data() || target.members.docs[0].data(),
+      simulator: simulatorMembers.docs.find(row => row.id === `${targetUserId}_${companyId}`)?.data() || simulatorMembers.docs[0]?.data() || null,
+      profileMembership: target.user.memberships?.[companyId] || null,
+    } : null;
     // Cancelled, never completed: the trips already recorded stay. Without this the driver kept running jobs in a company he no
     // longer belongs to (nobody listed them, the vehicle stayed "in use", and the company still counted them).
     for (const row of openJobs) tx.update(row.ref, { status: "cancelled", cancelledAt: row.get("cancelledAt") || iso, cancelledBy: context.auth!.uid,
@@ -130,6 +138,7 @@ export async function removeFleetMemberCore(db: FirebaseFirestore.Firestore, con
       revokedAt: target.revoked && target.authorization.revokedAt ? target.authorization.revokedAt : now,
       revokedBy: target.revoked && target.authorization.revokedBy ? target.authorization.revokedBy : context.auth!.uid,
       reason: target.revoked && target.authorization.reason ? target.authorization.reason : reason,
+      removalActionId: target.revoked ? (target.authorization.removalActionId || null) : removalAudit.id,
       updatedAt: now });
     for (const row of [...revokedApplications, ...revokedRequests]) tx.update(row.ref, {
       status: "rejected", isCurrent: false, accessRevokedAt: now, accessRevokedReason: "removed_from_fleet", updatedAt: now,
@@ -147,8 +156,8 @@ export async function removeFleetMemberCore(db: FirebaseFirestore.Firestore, con
       });
       tx.update(target.userSnap.ref, patch);
     }
-    tx.create(db.collection("audit_senior_employee_actions").doc(), { action: "remove_from_fleet", actorUid: context.auth!.uid,
-      targetUserId, companyId, result: "completed", reason, cancelledJobIds: openJobs.map(row => row.id), createdAt: now });
+    tx.create(removalAudit, { action: "remove_from_fleet", actorUid: context.auth!.uid,
+      targetUserId, companyId, result: "completed", reason, previousMembership, ownerTransfer: Boolean(replacement), cancelledJobIds: openJobs.map(row => row.id), createdAt: now });
     return { success: true, targetUserId, companyId, removed: true, cancelledJobs: openJobs.length, cancelledJobIds: openJobs.map(row => row.id) };
   });
 }

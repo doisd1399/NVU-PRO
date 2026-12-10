@@ -158,7 +158,7 @@ export const recoverSeniorBlockedAccount = functions.region(...CALLABLE_REGIONS)
       throw new HttpsError("failed-precondition", "Estado original não comprovado na auditoria.");
     const priorDisabled = ["blocked", "disabled", "suspended", "inactive"].includes(text(previous.accountStatus)) ||
       ["blocked", "disabled", "suspended", "inactive"].includes(text(previous.status || profile.get("status"))) ||
-      previous.suspension?.active === true || previous.authDisabled === true;
+      previous.suspension?.active === true || previous.authDisabled !== false;
     return submitAccountCommand({ action: "RESTORE_DELETED_PROFILE", actorUid: actor.uid, targetUserId, reason, disabled: priorDisabled,
       buildPatch: target => {
         if (!isDeletedAccount(target) || target.deletedAt !== profile.get("deletedAt") || target.deletedBy !== profile.get("deletedBy") ||
@@ -186,7 +186,10 @@ export const deleteSeniorProfile = functions.region(...CALLABLE_REGIONS).https.o
   if (payload.confirmation !== true) throw new HttpsError("failed-precondition", "A confirmação visual da exclusão é obrigatória.");
   const reason = asNonEmptyString(payload.reason, "reason"); requireTarget(actor, targetUserId); await requireTargetContext(targetUserId, companyId);
   return submitAccountCommand({ action: "delete_profile_soft", actorUid: actor.uid, targetUserId, companyId, reason, disabled: true,
-    buildPatch: () => ({ accountStatus: "deleted", deleted: true, deletedAt: new Date().toISOString(), deletedBy: actor.uid, deletionReason: reason }) });
+    buildPatch: target => {
+      if (isDeletedAccount(target)) throw new HttpsError("failed-precondition", "O perfil já está excluído; preserve a auditoria original.");
+      return { accountStatus: "deleted", deleted: true, deletedAt: new Date().toISOString(), deletedBy: actor.uid, deletionReason: reason };
+    } });
 });
 
 export const endSeniorOperationalSuspension = functions.region(...CALLABLE_REGIONS).https.onCall(async (data, context) => {

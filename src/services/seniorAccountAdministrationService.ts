@@ -68,6 +68,9 @@ export async function previewSeniorMemberTripRemoval(targetUserId: string, compa
 export const removeAllMemberTripsSenior = (targetUserId: string, reason: string, expectedCount: number, confirmation: string, companyId?: string) =>
   callSenior("removeAllMemberTripsSenior", { targetUserId, reason, expectedCount, confirmation, ...(companyId ? { companyId } : {}) });
 
+export const restoreSeniorMemberAccess = (auditId: string, reason: string, confirmation: boolean) =>
+  callSenior("restoreSeniorMemberAccess", { auditId, reason, confirmation });
+
 export const SENIOR_TRIP_RESTORE_CONFIRMATION = "RECUPERAR VIAGENS";
 export const listSeniorTripRemovalAudits = () => callSenior("listSeniorTripRemovalAudits", {});
 export const previewSeniorTripRestore = (auditId: string) => callSenior("previewSeniorTripRestore", { auditId });

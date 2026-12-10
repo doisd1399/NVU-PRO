@@ -5,6 +5,8 @@ import { HttpsError } from "firebase-functions/v1/https";
 import { CALLABLE_REGIONS, isWarmPing } from "./callableRegions";
 import { requireActiveSenior } from "./seniorAccountCommands";
 import { isTrustedServerConfirmedTrip } from "./isCanonicalConfirmedTrip";
+import { getAuth } from "firebase-admin/auth";
+import { describeSeniorMemberAccess } from "./seniorMembershipRecovery";
 
 if (getApps().length === 0) initializeApp();
 const db = getFirestore();
@@ -276,7 +278,10 @@ export const previewSeniorTripRestore = functions.region(...CALLABLE_REGIONS).ht
   const auditId = safeId(data?.auditId, "auditId", true);
   const { audit, items } = await restoreAudit(auditId);
   const uid = safeId(audit.targetUserId, "targetUserId", true);
-  await requireTargetUser(actor.uid, uid);
+  if (actor.uid === uid) throw new HttpsError("failed-precondition", "Não é permitido executar esta ação na própria conta.");
+  const [profile, identity, access] = await Promise.all([db.doc(`users/${uid}`).get(), getAuth().getUser(uid).catch(error => { if (error.code === "auth/user-not-found") return null; throw error; }), describeSeniorMemberAccess(uid)]);
+  const user = profile.data() || {};
+  const account = { uid, name: text(user.name || user.firstName || identity?.displayName || uid), profileExists: profile.exists, identityExists: Boolean(identity), disabled: identity?.disabled === true, deleted: user.deleted === true || user.softDeleted === true || [user.accountStatus, user.status].some(v => text(v).toLowerCase() === "deleted"), blocked: [user.accountStatus, user.status].some(v => ["blocked", "disabled"].includes(text(v).toLowerCase())), status: text(user.accountStatus || user.status) };
   const candidates: RestoreItem[] = [];
   const list = [...items.values()];
   for (let start = 0; start < list.length; start += 100) {
@@ -290,7 +295,7 @@ export const previewSeniorTripRestore = functions.region(...CALLABLE_REGIONS).ht
       if (tripPatch && slotPatch !== null) candidates.push(item);
     });
   }
-  return { success: true, trips: candidates.slice(0, RESTORE_LIMIT), available: candidates.length, checked: items.size };
+  return { success: true, trips: profile.exists ? candidates.slice(0, RESTORE_LIMIT) : [], available: profile.exists ? candidates.length : 0, checked: items.size, account, ...access };
 });
 export const restoreSeniorMemberTrips = functions.region(...CALLABLE_REGIONS).https.onCall(async (data, context) => {
   const actor = await requireActiveSenior(context), auditId = safeId(data?.auditId, "auditId", true);
