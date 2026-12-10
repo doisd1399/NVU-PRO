@@ -43,10 +43,67 @@ const oauth = (google.client || []).flatMap((c) => c?.oauth_client || []);
 if (!oauth.some((c) => c.client_type === 1 && c.android_info?.package_name === "com.nvu.operacional" && c.android_info?.certificate_hash?.replace(/:/g, "").toLowerCase() === "0b4355b115d8038bb6f10788493a71a02f8035c8")) fail("OAuth Android/package/SHA-1 da keystore release não está alinhado no Firebase de produção");
 if (!oauth.some((c) => c.client_type === 3)) fail("OAuth web client ausente em google-services.json");
 
+// Firebase SDK initialization delegates to a pure, fail-closed TypeScript guard.
+// Exercise the actual guard rather than matching obsolete literals in firebase.ts.
+// Node 22.13+ provides the stripper without npm dependencies or network access.
 const firebaseClient = read("src/lib/firebase.ts");
-if (!firebaseClient.includes('projectId: "vtc-frota-log"') || !firebaseClient.includes('storageBucket: "vtc-frota-log.firebasestorage.app"')) fail("configuração canônica Web/Firebase não corresponde ao projeto de produção");
-if (!firebaseClient.includes('firebaseConfig.projectId === "demo-nvu-v36-4-staging"')) fail("conexão com Firebase Emulator deve aceitar somente o projeto demo explícito");
-if (!firebaseClient.includes("requestedProjectId !== canonicalFirebaseConfig.projectId")) fail("override de projectId não está protegido");
+for (const marker of [
+  'import { resolveFirebaseRuntimeConfig } from "./firebaseConfigGuard"',
+  "resolveFirebaseRuntimeConfig((import.meta.env || {})",
+  "const firebaseConfig = runtimeConfig.firebaseConfig",
+  "const emulatorEndpoints = runtimeConfig.emulators",
+  "initializeApp(firebaseConfig)",
+  "if (emulatorEndpoints)",
+  "connectAuthEmulator(auth, emulatorEndpoints.authUrl",
+  "connectFirestoreEmulator(db, emulatorEndpoints.host, emulatorEndpoints.firestorePort)",
+  "connectStorageEmulator(storage, emulatorEndpoints.host, emulatorEndpoints.storagePort)",
+  "connectFunctionsEmulator(functions, emulatorEndpoints.host, emulatorEndpoints.functionsPort)",
+]) if (!firebaseClient.includes(marker)) fail("inicialização Firebase deixou de usar o guard canônico: " + marker);
+
+let guard;
+try {
+  const { stripTypeScriptTypes } = await import("node:module");
+  const js = stripTypeScriptTypes(read("src/lib/firebaseConfigGuard.ts"), { mode: "strip" });
+  guard = await import("data:text/javascript;base64," + Buffer.from(js, "utf8").toString("base64"));
+} catch {
+  fail("não foi possível carregar o guard Firebase puro; use Node 22.13+ e verifique firebaseConfigGuard.ts");
+}
+const { resolveFirebaseRuntimeConfig: resolveFirebase } = guard;
+if (typeof resolveFirebase !== "function") fail("guard Firebase sem resolvedor canônico");
+const prod = resolveFirebase({});
+const expectedWeb = {
+  projectId: "vtc-frota-log",
+  authDomain: "vtc-frota-log.firebaseapp.com",
+  storageBucket: "vtc-frota-log.firebasestorage.app",
+  messagingSenderId: "451561168694",
+  appId: "1:451561168694:web:edc3202205655abdc45d97",
+};
+if (prod.mode !== "production" || prod.emulators !== null || Object.entries(expectedWeb).some(([key, value]) => prod.firebaseConfig?.[key] !== value) || !/^AIza[\w-]{20,}$/.test(prod.firebaseConfig?.apiKey || "")) {
+  fail("configuração canônica Web/Firebase não corresponde ao projeto de produção");
+}
+const demoId = "demo-nvu-v36-4-staging";
+const demo = resolveFirebase({ VITE_USE_FIREBASE_EMULATORS: "true", VITE_FIREBASE_PROJECT_ID: demoId });
+if (demo.mode !== "emulator" || demo.firebaseConfig?.projectId !== demoId || demo.firebaseConfig?.authDomain !== demoId + ".firebaseapp.com" ||
+    demo.firebaseConfig?.storageBucket !== demoId + ".appspot.com" ||
+    demo.emulators?.host !== "127.0.0.1" || demo.emulators?.authUrl !== "http://127.0.0.1:9099" ||
+    demo.emulators?.firestorePort !== 8085 || demo.emulators?.storagePort !== 9199 || demo.emulators?.functionsPort !== 5001 ||
+    JSON.stringify(demo).includes("vtc-frota-log")) fail("conexão com Firebase Emulator deve aceitar somente o projeto demo explícito e loopback");
+function mustRejectFirebase(env, code) {
+  try { resolveFirebase(env); }
+  catch (error) {
+    if (error?.code === code) return;
+    fail("guard Firebase rejeitou configuração com código inesperado: " + code);
+  }
+  fail("guard Firebase aceitou configuração proibida: " + code);
+}
+mustRejectFirebase({ VITE_FIREBASE_PROJECT_ID: demoId }, "PRODUCTION_PROJECT_REJECTED");
+mustRejectFirebase({ VITE_FIREBASE_PROJECT_ID: "outro-projeto" }, "PRODUCTION_PROJECT_REJECTED");
+mustRejectFirebase({ VITE_USE_FIREBASE_EMULATORS: "true" }, "EMULATOR_PROJECT_MISSING");
+mustRejectFirebase({ VITE_USE_FIREBASE_EMULATORS: "true", VITE_FIREBASE_PROJECT_ID: "vtc-frota-log" }, "EMULATOR_PROJECT_IS_PRODUCTION");
+mustRejectFirebase({ VITE_USE_FIREBASE_EMULATORS: "true", VITE_FIREBASE_PROJECT_ID: "demo-outro" }, "EMULATOR_PROJECT_NOT_ALLOWED");
+mustRejectFirebase({ VITE_USE_FIREBASE_EMULATORS: "true", VITE_FIREBASE_PROJECT_ID: demoId, VITE_FIREBASE_AUTH_DOMAIN: "vtc-frota-log.firebaseapp.com" }, "EMULATOR_FIELD_REJECTED");
+mustRejectFirebase({ VITE_USE_FIREBASE_EMULATORS: "maybe" }, "FLAG_AMBIGUOUS");
+console.log("PREFLIGHT FIREBASE PASS: configuração canônica e isolamento do emulador verificados sem rede.");
 const googleAuth = read("src/services/googleAuthService.ts");
 if (!googleAuth.includes("451561168694-9nldqgb2edr91j2flrl0m7305dd6gbj5.apps.googleusercontent.com")) fail("OAuth Web Client ID original não restaurado");
 
