@@ -1,0 +1,89 @@
+name: Diagnóstico somente leitura - recuperação de perfis
+on:
+  push:
+    branches: ['chatgpt/senior-administration-recovery']
+    paths: ['.github/workflows/senior-recovery-readonly-diagnostic.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: senior-recovery-readonly
+  cancel-in-progress: false
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar SDK existente
+        run: npm --prefix functions ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - name: Diagnóstico agregado sem dados pessoais
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          cd functions
+          node <<'NODE'
+          const { initializeApp, cert } = require('firebase-admin/app');
+          const { getFirestore } = require('firebase-admin/firestore');
+          const { getAuth } = require('firebase-admin/auth');
+          const norm = v => String(v ?? '').trim().toLowerCase();
+          const known = ['active','pending','blocked','disabled','suspended','inactive'];
+          const statusClass = v => {
+            const s = norm(v);
+            if (!s) return 'missing';
+            if ([...known,'approved','accepted','enabled','deleted','rejected','registered','verified','owner','admin','driver','ativo','aprovado','pendente','bloqueado','inativo','suspenso','excluido'].includes(s)) return s;
+            return 'other';
+          };
+          const counters = {};
+          const add = (scope, code) => { const group = counters[scope] ||= {}; group[code] = (group[code] || 0) + 1; };
+          async function main() {
+            if (process.env.FIRESTORE_EMULATOR_HOST || process.env.FIREBASE_AUTH_EMULATOR_HOST) throw Error('unexpected-emulator');
+            const sa = JSON.parse(process.env.FIREBASE_SA || '{}');
+            if (sa.project_id !== 'vtc-frota-log') throw Error('unexpected-project');
+            initializeApp({ credential: cert(sa), projectId: 'vtc-frota-log' });
+            const db = getFirestore(), auth = getAuth(), users = db.collection('users');
+            const snaps = await Promise.all([
+              users.where('accountStatus','==','deleted').get(), users.where('status','==','deleted').get(),
+              users.where('deleted','==',true).get(), users.where('softDeleted','==',true).get()
+            ]);
+            const profiles = [...new Map(snaps.flatMap(s => s.docs).map(d => [d.id,d])).values()];
+            for (const profile of profiles) {
+              const uid = profile.id;
+              const [owners, legacyOwners, memberships, commands, identity] = await Promise.all([
+                db.collection('frotas').where('ownerId','==',uid).get(),
+                db.collection('frotas').where('userId','==',uid).get(),
+                db.collection('companyMembers').where('userId','==',uid).get(),
+                db.collection('senior_account_commands').where('targetUserId','==',uid).get(),
+                auth.getUser(uid).catch(e => { if (e.code === 'auth/user-not-found') return null; throw e; })
+              ]);
+              const owner = !owners.empty || !legacyOwners.empty;
+              const admin = memberships.docs.some(m => m.get('role') === 'admin' || (m.get('roles') || []).includes('admin'));
+              const scope = owner ? 'canonical_owner' : admin ? 'admin_non_owner' : 'other';
+              add(scope,'profiles');
+              if (!identity) { add(scope,'identity_missing'); continue; }
+              if (!identity.disabled) { add(scope,'identity_not_disabled'); continue; }
+              const matching = commands.docs.filter(d => d.get('action') === 'delete_profile_soft' &&
+                d.get('state') === 'COMPLETED' && d.get('finalPatch.deletedAt') === profile.get('deletedAt') &&
+                d.get('finalPatch.deletedBy') === profile.get('deletedBy'));
+              if (matching.length !== 1) { add(scope,'delete_command_missing_or_ambiguous'); continue; }
+              const audit = await db.doc('audit_senior_employee_actions/' + matching[0].id).get();
+              const previous = audit.get('previousState') || {};
+              if (!audit.exists) { add(scope,'audit_missing'); continue; }
+              if (audit.get('result') !== 'completed') { add(scope,'audit_not_completed'); continue; }
+              if (audit.get('targetUserId') !== uid) { add(scope,'audit_target_mismatch'); continue; }
+              const raw = String(previous.accountStatus ?? '').trim();
+              if (!known.includes(raw)) {
+                add(scope,'previous_status_rejected_' + statusClass(raw));
+                if (known.includes(norm(raw))) add(scope,'case_or_whitespace_mismatch');
+                continue;
+              }
+              if (previous.authDisabled !== false) add(scope,'legacy_auth_state_not_proven');
+              add(scope,'audit_matches_current_guard');
+            }
+            console.log('READ_ONLY_DIAGNOSTIC ' + JSON.stringify(counters));
+          }
+          main().catch(e => { console.error('READ_ONLY_DIAGNOSTIC_FAILED', /^[a-zA-Z0-9_/-]{1,80}$/.test(String(e.code||'')) ? e.code : 'unknown'); process.exitCode = 1; });
+          NODE
