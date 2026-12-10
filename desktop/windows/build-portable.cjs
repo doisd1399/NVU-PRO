@@ -26,7 +26,14 @@ async function build() {
   const unpacked = path.join(out, 'win-unpacked'), archive = path.join(unpacked, 'resources/app.asar');
   assert.equal(JSON.parse(asar.extractFile(archive, 'package.json')).version, config.version, 'Rebuild the Windows application before packaging');
   for (const file of ['main.cjs', 'preload.cjs', ...['core', 'ui', 'config'].flatMap(dir => filesIn(path.join(__dirname, dir)).map(file => path.join(dir, file)))])
-    assert.deepEqual(asar.extractFile(archive, file.split(path.sep).join('/')), fs.readFileSync(path.join(__dirname, file)), file);
+    {
+      // ASAR APIs use the host path separator for archive lookups. Keep all
+      // byte-for-byte assertions, including fonts and their license files.
+      const entries = new Set(asar.listPackage(archive).map(p => p.replace(/^[\\/]+/, '').replace(/\\/g, '/')));
+      const normalized = file.split(path.sep).join('/');
+      assert(entries.has(normalized), `Missing app.asar entry: ${normalized}; archived fonts: ${[...entries].filter(p => p.startsWith('ui/fonts/')).join(', ')}`);
+      assert.deepEqual(asar.extractFile(archive, path.normalize(file)), fs.readFileSync(path.join(__dirname, file)), file);
+    }
   for (const file of filesIn(path.join(root, 'dist')))
     assert.deepEqual(fs.readFileSync(path.join(root, 'dist', file)), fs.readFileSync(path.join(unpacked, 'resources/web', file)), file);
   assert.deepEqual(fs.readFileSync(path.join(__dirname, 'plugin/bin/nvu_scs_telemetry.dll')), fs.readFileSync(path.join(unpacked, 'resources/plugin/nvu_scs_telemetry.dll')));

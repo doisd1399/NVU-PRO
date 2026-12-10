@@ -67,6 +67,7 @@ jobs:
         run: npm run lint
       - name: Testes Windows
         run: npm run test:windows
+      # Explicit asset packaging includes all interface fonts; validation remains strict.
       - name: Gerar ZIP portátil completo sem instalador
         run: npm run windows:portable
       - name: Extrair e executar o programa em Windows

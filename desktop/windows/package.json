@@ -31,6 +31,14 @@
       "preload.cjs",
       "core/**",
       "ui/**",
+      "!ui/fonts/**",
+      {
+        "from": "ui/fonts",
+        "to": "ui/fonts",
+        "filter": [
+          "**/*"
+        ]
+      },
       "config/**",
       "node_modules/**"
     ],
@@ -71,7 +79,8 @@
       "pt-BR",
       "en-US"
     ],
-    "executableName": "NVU PRO"
+    "executableName": "NVU PRO",
+    "disableDefaultIgnoredFiles": true
   },
   "nvu": {
     "pluginVersion": "0.2.0"
