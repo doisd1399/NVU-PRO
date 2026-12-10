@@ -279,14 +279,24 @@ const restorationSlotPatch = (slot: FirebaseFirestore.DocumentSnapshot, item: Re
     ...(legacy && data.deletedReason === "CONFIRMED_HISTORY_REBUILD" ? { deletedReason: FieldValue.delete() } : {}),
     updatedAt: FieldValue.serverTimestamp() };
 };
-export const listSeniorTripRemovalAudits = functions.region(...CALLABLE_REGIONS).https.onCall(async (_data, context) => {
+export const listSeniorTripRemovalAudits = functions.region(...CALLABLE_REGIONS).https.onCall(async (data, context) => {
   await requireActiveSenior(context);
+  const includeCompleted = data?.includeCompleted === true;
   const snapshot = await db.collection("trip_removal_audits").orderBy("createdAt", "desc").limit(100).get();
-  const rows = await Promise.all(snapshot.docs.filter(doc => ["COMPLETED", "PARTIAL"].includes(doc.get("state"))).map(async doc => {
+  const counts = (doc: FirebaseFirestore.QueryDocumentSnapshot) => {
+    const totalRemoved = Math.max(0, Number(doc.get("removedCount")) || 0);
+    const restored = Math.min(totalRemoved, Math.max(0, Number(doc.get("restoredCount")) || 0));
+    return { totalRemoved, restored, remaining: totalRemoved - restored };
+  };
+  const rows = await Promise.all(snapshot.docs.filter(doc => ["COMPLETED", "PARTIAL"].includes(doc.get("state")))
+    .filter(doc => includeCompleted || counts(doc).remaining > 0).map(async doc => {
     const uid = text(doc.get("targetUserId"));
     const user = uid ? (await db.doc(`users/${uid}`).get()).data() || {} : {};
+    const { totalRemoved, restored, remaining } = counts(doc);
+    // 'removed' is the visible outstanding count for installed APKs. The
+    // immutable original total remains in Firestore and in totalRemoved.
     return { auditId: doc.id, targetUserId: uid, name: text(user.name || user.firstName || uid),
-      removed: Number(doc.get("removedCount") || 0), reason: text(doc.get("reason")), createdAt: toIso(doc.get("createdAt")) };
+      removed: remaining, totalRemoved, restored, remaining, reason: text(doc.get("reason")), createdAt: toIso(doc.get("createdAt")) };
   }));
   return { success: true, audits: rows };
 });

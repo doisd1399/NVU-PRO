@@ -156,6 +156,21 @@ await check("recupera viagens selecionadas e o slot operacional, com nova audito
   assert.equal(slot.get("deleted"), false); assert.equal(slot.get("deletedAt"), undefined);
   assert.equal(slot.get("restorationAuditId"), auditId);
   const audit = await db.doc(`trip_removal_audits/${auditId}`).get(); assert.equal(audit.get("restoredCount"), 2);
+  const listed = (await listSeniorTripRemovalAudits.run({}, senior("senior-1"))).audits.find(row => row.auditId === auditId);
+  assert.equal(listed.totalRemoved, 451);
+  assert.equal(listed.restored, 2);
+  assert.equal(listed.remaining, 449);
+  assert.equal(listed.removed, 449, "APK instalado recebe somente o saldo pendente");
+  const completed = db.doc("trip_removal_audits/completed-list-fixture");
+  await completed.set({ state: "COMPLETED", targetUserId: "cheater", removedCount: 2, restoredCount: 2, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+  try {
+    const pending = await listSeniorTripRemovalAudits.run({}, senior("senior-1"));
+    assert.ok(!pending.audits.some(row => row.auditId === completed.id));
+    const history = await listSeniorTripRemovalAudits.run({ includeCompleted: true }, senior("senior-1"));
+    const archived = history.audits.find(row => row.auditId === completed.id);
+    assert.equal(archived.remaining, 0); assert.equal(archived.totalRemoved, 2);
+    assert.equal((await completed.get()).exists, true, "auditoria concluída não é apagada");
+  } finally { await completed.delete(); }
 });
 
 await check("lista do Painel Sênior inclui contas bloqueadas (accountStatus e status legado) com tipo 'blocked'", async () => {

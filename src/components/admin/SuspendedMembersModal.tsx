@@ -62,6 +62,7 @@ export function SuspendedMembersModal({
   const [now, setNow] = useState(() => Date.now());
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const [tab, setTab] = useState<"suspended" | "blocked" | "trips">("suspended");
+  const [tripRefreshVersion, setTripRefreshVersion] = useState(0);
   const [removeTripsTarget, setRemoveTripsTarget] = useState<{ userId: string; name: string } | null>(null);
 
   useEffect(() => {
@@ -135,7 +136,7 @@ export function SuspendedMembersModal({
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => void onRefresh()}
+              onClick={() => { if (tab === "trips") setTripRefreshVersion(v => v + 1); else void onRefresh(); }}
               disabled={loading}
               className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-white/5"
               aria-label="Atualizar lista"
@@ -177,7 +178,7 @@ export function SuspendedMembersModal({
             </div>
           )}
 
-          {tab === "trips" ? <RestoreMemberTripsPanel /> : loading && !sortedRecords.length ? (
+          {tab === "trips" ? <RestoreMemberTripsPanel refreshVersion={tripRefreshVersion} /> : loading && !sortedRecords.length ? (
             <div className="flex justify-center py-16 text-sm text-slate-500">Consultando suspensos e bloqueados...</div>
           ) : sortedRecords.length ? (
             <div className="grid gap-3 lg:grid-cols-2">

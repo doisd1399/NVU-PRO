@@ -72,7 +72,7 @@ export const restoreSeniorMemberAccess = (auditId: string, reason: string, confi
   callSenior("restoreSeniorMemberAccess", { auditId, reason, confirmation });
 
 export const SENIOR_TRIP_RESTORE_CONFIRMATION = "RECUPERAR VIAGENS";
-export const listSeniorTripRemovalAudits = () => callSenior("listSeniorTripRemovalAudits", {});
+export const listSeniorTripRemovalAudits = (includeCompleted = false) => callSenior("listSeniorTripRemovalAudits", { includeCompleted });
 export const previewSeniorTripRestore = (auditId: string) => callSenior("previewSeniorTripRestore", { auditId });
 export const restoreSeniorMemberTrips = (auditId: string, tripIds: string[], reason: string, confirmation: string) =>
   callSenior("restoreSeniorMemberTrips", { auditId, tripIds, reason, confirmation });
