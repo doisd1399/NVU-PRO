@@ -1,2 +1,2 @@
-functions:manageFleetMembership,functions:removeDriverFromFleetSenior,functions:recoverSeniorBlockedAccount,functions:deleteSeniorProfile,functions:listSeniorSuspendedMembers,functions:previewSeniorTripRestore,functions:restoreSeniorMemberTrips,functions:restoreSeniorMemberAccess
-# Publicação das correções do Painel Sênior aprovadas pelo QA release 48491159028. Somente funções diretamente relacionadas à recuperação e auditoria de vínculos; não publicar regras, Storage, OTA ou dados. Não executar recuperação em massa.
+functions:recoverSeniorBlockedAccount,functions:previewSeniorTripRestore,functions:restoreSeniorMemberTrips
+# Publicação restrita às correções de recuperação aprovadas no QA 48498795422 e diagnóstico de produção 48498885306. Sem alteração de regras, Storage, OTA ou registros de usuários; recuperação somente por confirmação do Sênior.
