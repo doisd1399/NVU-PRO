@@ -1,0 +1,99 @@
+name: Diagnóstico temporal PRO (somente leitura)
+on:
+  push:
+    branches: ['chatgpt/senior-administration-recovery']
+    paths: ['.github/workflows/pro-timing-readonly.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm --prefix functions ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - name: Comparar captura, sincronização e evidências (somente contadores)
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          cd functions
+          node <<'NODE'
+          const { initializeApp, cert } = require('firebase-admin/app');
+          const { getFirestore } = require('firebase-admin/firestore');
+          const { createHash } = require('node:crypto');
+          const sha = s => createHash('sha256').update(String(s)).digest('hex');
+          const norm = s => String(s ?? '').trim().toLowerCase();
+          const scopeHash = 'deb9e596ec40de1d51f9209aa83850e5b6bdb8cdcd7e9e8d8069b9495132ed32';
+          const start = new Date('2026-12-03T03:00:00Z'), end = new Date('2026-12-10T03:00:00Z');
+          const ms = v => { const n = typeof v?.toMillis === 'function' ? v.toMillis() : typeof v === 'number' ? v : Date.parse(String(v || '')); return Number.isFinite(n) && n > 0 ? n : 0; };
+          const get = (d, keys) => { for (const k of keys) { const n = ms(d[k]); if (n) return [k,n]; } return ['missing',0]; };
+          const display = d => get(d,['createdAtLocal','localCreatedAt','offlineCreatedAt','completedAtLocal','completedAt','serverValidatedAt','dataFechamento','date','dataLancamento','createdAt']);
+          const count = (o,k) => o[k]=(o[k]||0)+1;
+          const bucket = n => n < 0 ? 'negative' : n < 60000 ? 'under_1m' : n < 300000 ? '1_to_5m' : n < 600000 ? '5_to_10m' : n < 900000 ? '10_to_15m' : n < 1800000 ? '15_to_30m' : '30m_plus';
+          async function main() {
+            if (process.env.FIRESTORE_EMULATOR_HOST || process.env.FIREBASE_AUTH_EMULATOR_HOST) throw Error('unexpected-emulator');
+            const sa = JSON.parse(process.env.FIREBASE_SA || '{}');
+            if (sa.project_id !== 'vtc-frota-log') throw Error('unexpected-project');
+            initializeApp({ credential: cert(sa), projectId: sa.project_id });
+            const db = getFirestore(), trips = db.collection('historico_viagens');
+            const companies = await db.collection('frotas').select('companyName','name','nome').limit(5000).get();
+            const ids = new Set(companies.docs.filter(d => ['companyName','name','nome'].some(k => sha(norm(d.get(k))) === scopeHash)).map(d=>d.id));
+            const limit = 10000;
+            const queries = [['createdAt',start,end],['completedAt',start,end],['createdAtLocal',start.toISOString(),end.toISOString()],['completedAtLocal',start.toISOString(),end.toISOString()],['simpleReceiptCapturedAt',+start,+end]];
+            const snaps = await Promise.all(queries.map(([k,a,b])=>trips.where(k,'>=',a).where(k,'<',b).limit(limit).get()));
+            const docs = [...new Map(snaps.flatMap(s=>s.docs).map(d=>[d.id,d])).values()];
+            const totals = {scanned:docs.length, matchedCompanyIds:ids.size, truncated:snaps.some(s=>s.size===limit)||companies.size===5000, matched:0, active:0, gto:0, restored:0};
+            const sources={}, delays={}, captures={}, modes={}, evidence={}, intervals={}, sameRouteIntervals={}, sameValueIntervals={}, receiptHashIntervals={}, captureIntervals={}, serverIntervals={}, crossTiming={}, groups=new Map();
+            for (const snap of docs) {
+              const d=snap.data(), cid=String(d.companyId||d.empresaId||'');
+              if (!ids.has(cid) && sha(norm(d.empresaNome||d.companyName))!==scopeHash) continue;
+              const [source,shown]=display(d);
+              if (shown < +start || shown >= +end) continue;
+              totals.matched++;
+              if (d.deleted===true||d.softDeleted===true||d.deletedAt||['deleted','excluida','excluido','cancelado','cancelada','canceled','cancelled'].includes(norm(d.recordStatus||d.status))) continue;
+              totals.active++;
+              if (!['gto','global-truck','global-truck-online'].some(x=>[d.simulatorKey,d.simulatorCode,d.simuladorCodigo,d.simulatorId,d.simulatorName,d.simuladorNome].map(norm).includes(x))) continue;
+              totals.gto++;
+              if (d.restoredAt||d.restorationAuditId) totals.restored++;
+              const capture=ms(d.simpleReceiptCapturedAt), server=get(d,['serverValidatedAt','uploadedAt','completedAt','createdAt'])[1];
+              count(sources,source);
+              count(modes,d.simpleAutomation===true?'automatic_pro':d.gtoEntryMode==='print'||d.imageHash?'print':'other_or_legacy');
+              count(captures,capture?'present':'absent');
+              if (capture&&server) count(delays,bucket(server-capture));
+              if (capture) count(crossTiming,Math.abs(capture-shown)<1000?'display_matches_capture':'display_differs_from_capture');
+              if (d.simpleReceiptHash) count(evidence,'ocr_hash_present');
+              if (d.imageHash) count(evidence,'image_hash_present');
+              if (d.receiptEventKey) count(evidence,'event_key_present');
+              if (d.gtoReceiptEvidence) count(evidence,'receipt_evidence_present');
+              if (d.scsTelemetry) count(evidence,'telemetry_present');
+              const uid=String(d.driverId||d.motoristaId||''), job=String(d.jobId||d.operationId||d.trabalhoId||'');
+              if (!uid||!job) continue;
+              const key=[cid,uid,job].join('|'), arr=groups.get(key)||[];
+              arr.push({shown,capture,server,route:[norm(d.origem||d.origin),norm(d.destino||d.destination)].join('|'),value:Number(d.valorCents??Number(d.valor)*100),hash:String(d.simpleReceiptHash||''),image:String(d.imageHash||''),event:String(d.receiptEventKey||'')});
+              groups.set(key,arr);
+            }
+            let pairs=0, sameImage=0,sameEvent=0, shortCaptureAndServer=0, shortShownButCaptureLong=0;
+            for(const arr of groups.values()){
+              arr.sort((a,b)=>a.shown-b.shown);
+              for(let i=1;i<arr.length;i++){
+                const a=arr[i-1],b=arr[i], delta=b.shown-a.shown, tag=bucket(delta);pairs++;
+                count(intervals,tag);
+                if(a.route===b.route) count(sameRouteIntervals,tag);
+                if(a.route===b.route&&a.value===b.value&&Number.isFinite(a.value)) count(sameValueIntervals,tag);
+                if(a.hash&&a.hash===b.hash) count(receiptHashIntervals,tag);
+                if(a.image&&a.image===b.image) sameImage++;
+                if(a.event&&a.event===b.event) sameEvent++;
+                if(a.capture&&b.capture) count(captureIntervals,bucket(b.capture-a.capture));
+                if(a.server&&b.server) count(serverIntervals,bucket(b.server-a.server));
+                if(delta<600000&&a.capture&&b.capture&&b.capture-a.capture>=900000) shortShownButCaptureLong++;
+                if(delta<600000&&a.capture&&b.capture&&a.server&&b.server&&b.capture-a.capture>=0&&b.capture-a.capture<600000&&b.server-a.server>=0&&b.server-a.server<600000) shortCaptureAndServer++;
+              }
+            }
+            console.log('PRO_TIMING_READ_ONLY '+JSON.stringify({totals,sources,delays,captures,modes,evidence,groups:groups.size,pairs,intervals,sameRouteIntervals,sameValueIntervals,receiptHashIntervals,captureIntervals,serverIntervals,crossTiming,sameImage,sameEvent,shortCaptureAndServer,shortShownButCaptureLong}));
+          }
+          main().catch(e=>{console.error('DIAGNOSTIC_FAILED '+String(e.code||e.name||'error'));process.exitCode=1});
+          NODE
