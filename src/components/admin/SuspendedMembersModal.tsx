@@ -195,6 +195,8 @@ export function SuspendedMembersModal({
                 const photo = driverDisplayIdentity(user).profilePhotoURL;
                 const type = String(record?.suspensionType || suspension?.type || "account").toLowerCase();
                 const blocked = type === "blocked";
+                const profileDeleted = user?.deleted === true || user?.softDeleted === true || user?.accountStatus === "deleted" || user?.status === "deleted";
+                const profileMissing = record?.profileMissing === true;
                 const member = {
                   ...membership,
                   userId,
@@ -217,7 +219,7 @@ export function SuspendedMembersModal({
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">{memberName(user)}</h3>
                           <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold uppercase text-red-700 dark:bg-red-400/10 dark:text-red-300">
-                            {blocked ? "Bloqueado" : expired ? "Expirada" : "Suspenso"}
+                            {profileMissing ? "Perfil ausente" : profileDeleted ? "Perfil excluído" : blocked ? "Bloqueado" : expired ? "Expirada" : "Suspenso"}
                           </span>
                           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 dark:bg-white/10 dark:text-nvu-text-soft">
                             {blocked ? "Conta bloqueada" : type === "operational" ? "Operacional" : "Conta"}
@@ -259,7 +261,7 @@ export function SuspendedMembersModal({
                     </div>
 
                     <div className="mt-3 flex flex-wrap justify-end gap-2">
-                      {userId && onViewProfile && (
+                      {userId && !profileMissing && onViewProfile && (
                         <button
                           type="button"
                           data-action="view-profile"
@@ -269,7 +271,7 @@ export function SuspendedMembersModal({
                           Ver perfil
                         </button>
                       )}
-                      {userId && (
+                      {userId && !profileMissing && (
                         <button
                           type="button"
                           data-action="remove-all-trips"
@@ -279,7 +281,7 @@ export function SuspendedMembersModal({
                           <Trash2 size={13} aria-hidden="true" />Remover todas as viagens
                         </button>
                       )}
-                      {userId && (companyId || blocked) && (
+                      {userId && !profileMissing && (companyId || blocked) && (
                         <SeniorMemberActions
                           member={member}
                           user={user}
@@ -304,7 +306,7 @@ export function SuspendedMembersModal({
             </div>
           ) : (
             <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center text-sm text-slate-500 dark:border-white/10">
-              {tab === "blocked" ? "Nenhuma conta bloqueada foi encontrada." : "Nenhum membro suspenso gerenciável foi encontrado."}
+              {tab === "blocked" ? "Nenhuma conta bloqueada ou perfil excluído foi encontrado." : "Nenhum membro suspenso gerenciável foi encontrado."}
             </div>
           )}
         </div>

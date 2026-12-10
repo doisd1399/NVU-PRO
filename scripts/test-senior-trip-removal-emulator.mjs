@@ -31,7 +31,7 @@ const rejects = async (promise, code) => {
 const senior = (uid) => ({ auth: { uid, token: { senior: true, auth_time: Math.floor(Date.now() / 1000) } } });
 const plain = (uid) => ({ auth: { uid, token: { auth_time: Math.floor(Date.now() / 1000) } } });
 
-for (const uid of ["senior-1", "cheater", "honest", "blocked-user", "blocked-legacy"]) {
+for (const uid of ["senior-1", "cheater", "honest", "blocked-user", "blocked-legacy", "auth-only-blocked", "auth-only-inactive"]) {
   await auth.createUser({ uid, email: `${uid}@example.test` }).catch(() => undefined);
   await db.doc(`users/${uid}`).set({ name: uid, email: `${uid}@example.test`, status: "active", accountStatus: "active" });
 }
@@ -39,6 +39,10 @@ await db.doc("users/blocked-user").set({ name: "Bloqueado", status: "blocked", a
 await db.doc("companyMembers/blocked-user_f1").set({ userId: "blocked-user", companyId: "f1", status: "active", roles: ["driver"] });
 await auth.updateUser("blocked-user", { disabled: true });
 await db.doc("users/blocked-legacy").set({ name: "Legado", status: "disabled" });
+await db.doc("users/auth-only-blocked").set({ name: "Auth legado", status: "active", accountStatus: "active" });
+await auth.updateUser("auth-only-blocked", { disabled: true });
+await db.doc("users/auth-only-inactive").set({ name: "Inativo independente", status: "inactive" });
+await auth.updateUser("auth-only-inactive", { disabled: true });
 await db.doc("frotas/f1").set({ companyName: "Frota 1", ownerId: "honest", status: "active" });
 await db.doc("frotas/f2").set({ companyName: "Frota 2", ownerId: "honest", status: "active" });
 
@@ -157,7 +161,7 @@ await check("lista do Painel Sênior inclui contas bloqueadas (accountStatus e s
   const result = await listSeniorSuspendedMembers.run({}, senior("senior-1"));
   const blocked = result.members.filter((member) => member.suspensionType === "blocked");
   const ids = blocked.map((member) => member.userId).sort();
-  assert.deepEqual(ids, ["blocked-legacy", "blocked-user"]);
+  assert.deepEqual(ids, ["auth-only-blocked", "auth-only-inactive", "blocked-legacy", "blocked-user"]);
   const sample = blocked.find((member) => member.userId === "blocked-user");
   assert.equal(sample.suspension.reason, "Trapaça");
   assert.ok(!result.members.some((member) => member.userId === "honest"));
@@ -173,5 +177,12 @@ await check("recupera conta bloqueada no Authentication e no perfil, sem reativa
   assert.equal(profile.get("accountActionState"), "COMPLETED"); assert.equal(profile.get("unblockReason"), "Revisão administrativa");
 });
 
+await check("bloqueio apenas no Authentication pode ser recuperado, sem remover uma restrição independente", async () => {
+  await rejects(recoverSeniorBlockedAccount.run({ targetUserId: "auth-only-inactive", reason: "Revisão administrativa", confirmation: true }, senior("senior-1")), "failed-precondition");
+  const result = await recoverSeniorBlockedAccount.run({ targetUserId: "auth-only-blocked", reason: "Revisão administrativa", confirmation: true }, senior("senior-1"));
+  assert.equal(result.success, true);
+  assert.equal((await auth.getUser("auth-only-blocked")).disabled, false);
+  assert.equal((await db.doc("users/auth-only-blocked").get()).get("status"), "active");
+});
 console.log(`PASS: ${checks.length} verificações do Painel Sênior (promoção, bloqueados e recuperação de viagens)`);
 process.exit(0);

@@ -18,8 +18,8 @@ export const suspendSeniorAccount = (targetUserId: string, reason: string, expir
 export const reactivateSeniorAccount = (targetUserId: string, companyId: string) =>
   callSenior("reactivateSeniorAccount", { targetUserId, companyId });
 
-export const recoverSeniorBlockedAccount = (targetUserId: string, reason: string, confirmation: boolean) =>
-  callSenior("recoverSeniorBlockedAccount", { targetUserId, reason, confirmation });
+export const recoverSeniorBlockedAccount = (targetUserId: string, reason: string, confirmation: boolean, restoreDeleted = false) =>
+  callSenior("recoverSeniorBlockedAccount", { targetUserId, reason, confirmation, restoreDeleted });
 
 export const deleteSeniorProfile = (targetUserId: string, reason: string, confirmation: boolean, companyId: string) =>
   callSenior("deleteSeniorProfile", { targetUserId, reason, confirmation, companyId });

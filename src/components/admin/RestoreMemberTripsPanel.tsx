@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { ModalSelect } from "../ui/ModalSelect";
 import { SENIOR_TRIP_RESTORE_CONFIRMATION, listSeniorTripRemovalAudits, previewSeniorTripRestore, restoreSeniorMemberTrips } from "../../services/seniorAccountAdministrationService";
 
 type Audit = { auditId: string; name: string; removed: number; reason: string; createdAt: string | null };
@@ -42,9 +43,9 @@ export function RestoreMemberTripsPanel() {
     <h3 className="font-bold">Recuperação de viagens</h3>
     <p className="text-xs text-slate-500 dark:text-nvu-muted">Somente exclusões coletivas auditadas pelo Sênior, com comprovantes e estado original preservados. Registros incompatíveis não são recuperados automaticamente.</p>
     {error && <p role="alert" className="text-red-500">{error}</p>}
-    <label className="block">Exclusão registrada<select className="mt-1 w-full rounded-xl border p-2 dark:bg-nvu-surface" value={audit} disabled={busy} onChange={e => void preview(e.target.value)}>
-      <option value="">Selecione uma exclusão</option>{audits.map(row => <option key={row.auditId} value={row.auditId}>{row.name} · {row.removed} viagens · {row.createdAt?.slice(0,10)} · {row.reason}</option>)}
-    </select></label>
+    <div className="space-y-1"><span className="block">Exclusão registrada</span><ModalSelect title="Exclusões de viagens" description="Selecione o motorista e a exclusão registrada." searchable className="w-full" value={audit} disabled={busy} onChange={e => void preview(e.target.value)}>
+      <option value="">Selecione uma exclusão</option>{audits.map(row => <option key={row.auditId} value={row.auditId} title={[row.createdAt?.slice(0,10), row.reason].filter(Boolean).join(" · ")}>{row.name} · {row.removed} viagens</option>)}
+    </ModalSelect></div>
     <button type="button" className="rounded-lg border px-3 py-2" disabled={busy} onClick={() => void (audit ? preview(audit) : refresh())}>Atualizar</button>
     {audit && <><p>{available} viagem(ns) recuperável(is). Até 100 por chamada.</p>
       <button type="button" className="rounded-lg border px-3 py-2" disabled={busy || !trips.length} onClick={() => setSelected(selected.length === trips.length ? [] : trips.map(t => t.tripId))}>{selected.length === trips.length && trips.length ? "Desmarcar todas" : "Selecionar todas desta página"}</button>

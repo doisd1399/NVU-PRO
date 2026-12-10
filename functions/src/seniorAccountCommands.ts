@@ -73,6 +73,7 @@ export async function submitAccountCommand(input: {
   action: string; actorUid: string; targetUserId: string; companyId?: string; reason?: string;
   disabled: boolean; requestId?: string; buildPatch: (target: Record<string, any>, actionId: string) => Record<string, any>;
 }) {
+  const previousAuth = input.action === "delete_profile_soft" ? await auth.getUser(input.targetUserId) : null;
   const requestedId = input.requestId && /^[A-Za-z0-9_-]{8,100}$/.test(input.requestId) ? input.requestId : commands().doc().id;
   const actionId = await db.runTransaction(async tx => {
     const targetRef = db.doc(`users/${input.targetUserId}`), target = await tx.get(targetRef);
@@ -91,7 +92,7 @@ export async function submitAccountCommand(input: {
     tx.set(targetRef, { ...(input.disabled ? patch : {}), pendingAccountCommand: requestedId, accountActionState: "PENDING", updatedAt: now() }, { merge: true });
     tx.create(db.doc(`audit_senior_employee_actions/${requestedId}`), { actionId: requestedId, action: input.action, actionType: input.action,
       actorUid: input.actorUid, targetUserId: input.targetUserId, companyId: input.companyId || null, reason: input.reason || "",
-      previousState: { accountStatus: target.get("accountStatus") || "active", suspension: target.get("suspension") || null },
+      previousState: { accountStatus: target.get("accountStatus") || "active", status: target.get("status") || null, deleted: target.get("deleted") === true, suspension: target.get("suspension") || null, ...(previousAuth ? { authDisabled: previousAuth.disabled } : {}) },
       result: "pending", createdAt: now() });
     return requestedId;
   });

@@ -70,6 +70,8 @@ const restorePanel = read("src/components/admin/RestoreMemberTripsPanel.tsx");
 assert.ok(restorePanel.includes("SENIOR_TRIP_RESTORE_CONFIRMATION"));
 assert.ok(restorePanel.includes("restoreSeniorMemberTrips"));
 assert.ok(restorePanel.includes("Selecionar todas desta página"));
+assert.ok(restorePanel.includes("<ModalSelect"), "recuperação usa seletor personalizado");
+assert.ok(!restorePanel.includes("<select"), "não abre seletor genérico Android");
 const memberActions = read("src/components/admin/SeniorMemberActions.tsx");
 assert.ok(memberActions.includes("accountBlocked && !accountDeleted"));
 assert.ok(memberActions.includes("Promover a administrador"), "opção de promover a administrador no Painel Sênior");

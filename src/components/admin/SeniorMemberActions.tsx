@@ -75,7 +75,7 @@ export function SeniorMemberActions({
   const accountStatus = user?.accountStatus || member?.accountStatus || user?.status;
   const accountSuspended = accountStatus === "suspended";
   const accountBlocked = [accountStatus, user?.status, member?.suspensionType].some(value => ["blocked", "disabled"].includes(String(value || "").toLowerCase()));
-  const accountDeleted = accountStatus === "deleted" || user?.deleted === true || user?.softDeleted === true;
+  const accountDeleted = accountStatus === "deleted" || user?.status === "deleted" || user?.deleted === true || user?.softDeleted === true;
   const accountLabel = pendingActionId ? "Ação em processamento" : accountDeleted ? "Perfil excluído" : accountBlocked ? "Conta bloqueada" : accountSuspended ? "Conta suspensa" : "Conta ativa";
   const membershipRoles = Array.isArray(member?.roles)
     ? member.roles.map((role: unknown) => String(role).toLowerCase())
@@ -132,9 +132,10 @@ export function SeniorMemberActions({
         await reverseSeniorSuspension(member.userId, companyId, member?.suspension?.actionId);
         onUpdated?.({ accountStatus: "active", suspension: { ...(user?.suspension || {}), active: false } });
       } else if (action === "unblock") {
-        await recoverSeniorBlockedAccount(member.userId, reason.trim(), confirmed);
-        onUpdated?.({ accountStatus: "active", ...( ["blocked", "disabled"].includes(String(user?.status || "").toLowerCase()) ? { status: user?.companyId ? "active" : "pending" } : {}) });
-        toast.success("Conta desbloqueada no servidor.");
+        await recoverSeniorBlockedAccount(member.userId, reason.trim(), confirmed, accountDeleted);
+        if (accountDeleted) onUpdated?.({ deleted: false, softDeleted: false });
+        else onUpdated?.({ accountStatus: "active", ...( ["blocked", "disabled"].includes(String(user?.status || "").toLowerCase()) ? { status: user?.companyId ? "active" : "pending" } : {}) });
+        toast.success(accountDeleted ? "Perfil restaurado conforme a auditoria original. Restrições independentes preservadas." : "Conta desbloqueada no servidor.");
       } else if (action === "delete") {
         await deleteSeniorProfile(member.userId, reason.trim(), confirmed, companyId);
         onUpdated?.({ accountStatus: "deleted", deleted: true, softDeleted: true });
@@ -151,13 +152,13 @@ export function SeniorMemberActions({
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "NV";
   const needsReason = action === "suspend" || action === "delete" || action === "unblock";
   const actionLabel = action === "promote" ? "Promover a administrador" : action === "remove" ? "Remover da frota" : action === "suspend" ? "Suspender conta" : action === "reactivate" ? "Reativar conta"
-    : action === "end-operational" ? "Encerrar suspensão" : action === "reverse" ? "Reverter suspensão" : action === "unblock" ? "Recuperar conta bloqueada" : "Excluir perfil/conta";
+    : action === "end-operational" ? "Encerrar suspensão" : action === "reverse" ? "Reverter suspensão" : action === "unblock" ? (accountDeleted ? "Restaurar perfil excluído" : "Recuperar conta bloqueada") : "Excluir perfil/conta";
   const actionHint = action === "promote" ? "Concede acesso administrativo somente nesta empresa; não transfere a propriedade da frota." : action === "remove" ? "Remove somente o vínculo desta frota; a conta e o histórico continuam."
     : action === "suspend" ? "Atualiza Authentication, Firestore e sessões do funcionário."
     : action === "reactivate" ? "Reativa a conta pelo backend administrativo."
     : action === "end-operational" ? "Finaliza somente a suspensão operacional ativa."
     : action === "reverse" ? "Reverte a suspensão administrativa registrada."
-    : action === "unblock" ? "Restaura o acesso à conta sem recriar vínculos removidos nem alterar viagens." : "Exclusão recuperável: os dados históricos compartilhados são preservados e o acesso é revogado.";
+    : action === "unblock" ? (accountDeleted ? "Recupera o perfil original e o estado auditado da conta; não recria vínculos revogados." : "Restaura o acesso à conta sem recriar vínculos removidos nem alterar viagens.") : "Exclusão recuperável: os dados históricos compartilhados são preservados e o acesso é revogado.";
   const danger = action === "delete" || action === "remove";
   const option = (id: string, label: string, hint: string, Icon: LucideIcon, pick: () => void, tone?: "warn" | "danger" | "accent") => (
     <button type="button" key={id} className="nvu-senior-action" data-action={id} data-tone={tone} onClick={pick}>
@@ -193,11 +194,12 @@ export function SeniorMemberActions({
             {!action ? (
               <>
                 {accountBlocked && !accountDeleted && <section className="nvu-senior-group" aria-label="Recuperação de conta"><h3>Recuperação de conta</h3>{option("unblock", "Recuperar conta bloqueada", "Desbloqueia o acesso com motivo e confirmação.", RotateCcw, () => setAction("unblock"), "accent")}</section>}
+                {accountDeleted && <section className="nvu-senior-group" aria-label="Recuperação de perfil"><h3>Recuperação de perfil</h3>{option("unblock", "Restaurar perfil excluído", "Recupera o mesmo perfil e a conta quando a auditoria comprovar o estado original.", RotateCcw, () => setAction("unblock"), "accent")}</section>}
                 {canPromoteToAdmin && <section className="nvu-senior-group" aria-label="Permissões da empresa">
                   <h3>Permissões da empresa</h3>
                   {option("promote", "Promover a administrador", "Concede acesso administrativo somente nesta empresa.", ShieldCheck, () => setAction("promote"), "accent")}
                 </section>}
-                {companyId && <section className="nvu-senior-group" aria-label="Frota">
+                {companyId && !accountDeleted && <section className="nvu-senior-group" aria-label="Frota">
                   <h3>Frota</h3>
                   {option("remove", "Remover da frota", "Remove somente o vínculo desta frota e preserva a conta e o histórico.", UserMinus, () => setAction("remove"))}
                 </section>}
@@ -210,7 +212,7 @@ export function SeniorMemberActions({
                     {accountSuspended && option("reverse", "Reverter suspensão", "Reverte a suspensão administrativa registrada.", RotateCcw, () => setAction("reverse"))}
                   </section>
                 )}
-                {companyId && <section className="nvu-senior-group" aria-label="Zona de risco">
+                {companyId && !accountDeleted && <section className="nvu-senior-group" aria-label="Zona de risco">
                   <h3>Zona de risco</h3>
                   {option("delete", "Excluir perfil/conta", "Soft-delete recuperável; dados históricos compartilhados serão preservados.", Trash2, () => setAction("delete"), "danger")}
                 </section>}
