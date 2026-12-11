@@ -1,7 +1,7 @@
 {
   "name": "nvu-operacional",
   "private": true,
-  "version": "2.3.336",
+  "version": "2.3.337",
   "stableReleaseName": "NVU PRO 1.0.685 (candidata)",
   "officialStableRelease": false,
   "selfHostedOtaEnabled": false,
@@ -434,7 +434,8 @@
     "test:voice-bridge": "node scripts/test-voice-bridge.mjs",
     "test:voice-events": "node --import tsx --test scripts/test-voice-events.mts",
     "test:voice-offline": "node scripts/test-voice-offline.mjs",
-    "test:windows-voice": "node --import tsx --test scripts/test-windows-voice.mts"
+    "test:windows-voice": "node --import tsx --test scripts/test-windows-voice.mts",
+    "test:arena-beta-access": "node scripts/test-arena-beta-access.mjs"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.5.1",
