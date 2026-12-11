@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       ensaio:
-        description: 'Ensaio sem segredos: constrói, testa e confere, mas NÃO cria release nem prova de origem (o instalador do ensaio não faz login Google)'
+        description: 'Ensaio sem segredos: usa o ID público Desktop com PKCE, constrói, testa e confere, mas NÃO cria release nem prova de origem'
         type: boolean
         default: false
 permissions:
