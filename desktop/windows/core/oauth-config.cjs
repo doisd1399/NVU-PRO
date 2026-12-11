@@ -16,8 +16,9 @@ function nonEmptyString(value) {
 }
 
 /**
- * A stale, blank user config must not erase the packaged Desktop client settings.
- * Non-empty user values remain supported for local overrides; environment wins last.
+ * Precedence: explicit environment override, credentials packaged with this build,
+ * then a per-user file only as a fallback for older/development builds. A stale
+ * local config must never replace the known-good credentials shipped with NVU.
  */
 function loadOAuthConfig({ packagedPath, userPath, env = process.env }) {
   const packaged = readJson(packagedPath);
