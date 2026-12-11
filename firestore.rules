@@ -643,6 +643,17 @@ service cloud.firestore {
       return documentPath.matches('^arena_access_passes/.*') ||
         documentPath.matches('^arena_access_pass_audits/.*');
     }
+    function canReadArenaCompanyPass(companyId) {
+      return isAuthenticated() && (
+        isCompanyOwner(companyId) ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          'companyId' in getUserData() &&
+          getUserData().companyId == companyId
+        )
+      );
+    }
+
     function validArenaPassPayload(passId) {
       return request.resource.data.keys().hasOnly([
           'id', 'targetType', 'targetId', 'targetName', 'targetEmail',
@@ -687,7 +698,7 @@ service cloud.firestore {
           (resource.data.targetType == 'driver' &&
             resource.data.targetId == request.auth.uid) ||
           (resource.data.targetType == 'company' &&
-            isCompanyMember(resource.data.targetId))
+            canReadArenaCompanyPass(resource.data.targetId))
         )
       );
 
