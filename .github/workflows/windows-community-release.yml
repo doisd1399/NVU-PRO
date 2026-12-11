@@ -1,14 +1,14 @@
 name: NVU Windows - versão da comunidade (SEM assinatura)
-# Gratuito. Constrói no runner Windows (plugin MSVC), injeta o cliente OAuth dos Secrets, instala e confere o resultado e cria um
+# Gratuito. Constrói no runner Windows (plugin MSVC), usa o ID público do cliente OAuth Desktop com PKCE, instala e confere o resultado e cria um
 # RASCUNHO de release com o instalador NÃO assinado, SHA-256, Verificar-NVU.ps1 e a prova de origem (attestation) do GitHub.
 # Não declara "assinado" nem "pronto para produção": o Windows mostrará "Editor desconhecido" (SmartScreen). Quem publica o
 # rascunho decide depois de conferir e de rodar o roteiro nos jogos (desktop/windows/ROTEIRO-TESTE-ETS2-ATS.md).
-# Pré-requisito (uma vez): Settings > Environments > windows-release > Secrets NVU_GOOGLE_DESKTOP_CLIENT_ID e NVU_GOOGLE_DESKTOP_CLIENT_SECRET.
+# Pré-requisito (uma vez): Settings > Environments > windows-release > ID público já configurado em desktop/windows/config/google-oauth.json; client_secret é opcional no fluxo Desktop.
 # COMO DISPARAR (mesmo padrão dos outros fluxos do projeto, que rodam por push na dist-build):
 #   - RELEASE: push (ou merge de PR) na dist-build cujo ÚLTIMO commit traga [win-comunidade] na mensagem. Roda no ambiente
 #     windows-release (aprovação do revisor, se configurada) e termina em RASCUNHO de release. Sem a marca, nada roda.
 #   - ENSAIO (sem segredos, sem release, sem prova de origem): push em claude/** cujo último commit traga [win-community-ensaio].
-#     Roda no ambiente windows-ensaio, que não tem Secrets: um ensaio nunca enxerga o cliente OAuth.
+#     Roda no ambiente windows-ensaio, que não tem Secrets: um ensaio usa o mesmo ID público do cliente Desktop, sem segredo.
 #   - Manual: "Run workflow" (só aparece com este arquivo na branch padrão do repositório).
 on:
   push:
@@ -43,16 +43,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '24', cache: npm }
-      - name: "Cliente OAuth Desktop a partir dos Secrets (o instalador leva o segredo, por isso vai em RASCUNHO e nunca como artefato público)"
+      - name: "Validar cliente OAuth Desktop público (PKCE; sem client_secret)"
         if: env.ENSAIO != 'true'
         shell: pwsh
         env:
           CID: ${{ secrets.NVU_GOOGLE_DESKTOP_CLIENT_ID }}
-          CSEC: ${{ secrets.NVU_GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: |
-          if (-not $env:CID) { Write-Error 'BLOQUEIO: NVU_GOOGLE_DESKTOP_CLIENT_ID ausente no ambiente windows-release.'; exit 78 }
-          if (-not $env:CSEC) { Write-Error 'BLOQUEIO: NVU_GOOGLE_DESKTOP_CLIENT_SECRET ausente no ambiente windows-release (sem ele o login Google nao funciona).'; exit 78 }
-          @{ clientId = $env:CID; clientSecret = $env:CSEC } | ConvertTo-Json | Set-Content -Encoding UTF8 desktop/windows/config/google-oauth.json
+          $cfg = Get-Content desktop/windows/config/google-oauth.json -Raw | ConvertFrom-Json
+          if ($env:CID) { $cfg.clientId = $env:CID }
+          if (-not $cfg.clientId) { Write-Error 'BLOQUEIO: ID do cliente OAuth Desktop ausente.'; exit 78 }
+          $cfg.clientSecret = ''
+          $cfg | ConvertTo-Json | Set-Content -Encoding UTF8 desktop/windows/config/google-oauth.json
       - run: npm ci
       - run: npm --prefix desktop/windows ci
       - name: Plugin (MSVC, CRT estático)
