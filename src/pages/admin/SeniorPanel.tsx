@@ -76,8 +76,9 @@ import { createNotification } from "../../services/notificationService";
 import { isAuthTeardownActive, onAuthTeardown } from "../../lib/authLifecycle";
 import { getFilteredTrips, getMonthlyRange } from "../../lib/metricsEngine";
 import { authenticateSeniorAccess } from "../../services/seniorAccessService";
+import ArenaPassManager from "../../components/admin/ArenaPassManager";
 
-type SeniorTab = "requests" | "approved" | "profile" | "settings";
+type SeniorTab = "requests" | "approved" | "profile" | "settings" | "arenaPasses";
 
 type SeniorNavigation = {
   activeTab: SeniorTab;
@@ -125,6 +126,7 @@ const getSeniorNavigation = (state: unknown): SeniorNavigation => {
     requestedTab === "approved" ||
     requestedTab === "profile" ||
     requestedTab === "settings" ||
+    requestedTab === "arenaPasses" ||
     requestedTab === "requests"
       ? requestedTab
       : "approved";
@@ -1569,7 +1571,7 @@ export default function SeniorPanel() {
       </div>
 
       {/* Resumo real da plataforma */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
         <button
           type="button"
           onClick={() => selectSeniorTab("requests")}
@@ -1601,8 +1603,24 @@ export default function SeniorPanel() {
             <span className="block text-[9px] sm:text-[10px] text-slate-400 leading-none line-clamp-1 sm:truncate">Ativas na plataforma</span>
           </span>
         </button>
+        <button
+          type="button"
+          onClick={() => selectSeniorTab("arenaPasses")}
+          className="min-w-0 bg-white/80 dark:bg-[#121213]/80 backdrop-blur-lg border border-slate-200/60 dark:border-slate-800/60 rounded-[14px] sm:rounded-[16px] px-3 py-2.5 sm:px-3.5 sm:py-3 shadow-sm flex items-center gap-2.5 sm:gap-3 text-left overflow-hidden hover:bg-slate-50/90 dark:hover:bg-[#18181a]/90 transition-all active:scale-[0.98]"
+        >
+          <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-[10px] bg-indigo-50 dark:bg-indigo-500/10 flex items-center justify-center shrink-0 border border-indigo-100 dark:border-indigo-500/20">
+            <ShieldCheck size={16} className="text-indigo-700 dark:text-indigo-300 sm:hidden" strokeWidth={2} />
+            <ShieldCheck size={18} className="text-indigo-700 dark:text-indigo-300 hidden sm:block" strokeWidth={2} />
+          </span>
+          <span className="min-w-0 flex-1 flex flex-col justify-center">
+            <span className="block text-[10px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400 leading-none uppercase tracking-wider mb-0.5">Arena Beta</span>
+            <span className="block text-[15px] sm:text-[18px] font-bold text-slate-900 dark:text-white leading-tight tracking-tight mb-0.5">Passes</span>
+            <span className="block text-[9px] sm:text-[10px] text-slate-400 leading-none line-clamp-1 sm:truncate">Gerenciar acessos</span>
+          </span>
+        </button>
     </div>
 
+      {activeTab === "approved" && (
       {/* Busca e filtro por simulador */}
       <div className="relative bg-white/90 dark:bg-[#121212]/95 border border-slate-100 dark:border-slate-800 rounded-[20px] p-2 shadow-[0_8px_30px_-22px_rgba(15,23,42,0.45)]">
         <div className="flex items-center gap-2">
@@ -1655,6 +1673,10 @@ export default function SeniorPanel() {
     </div>
         )}
     </div>
+
+      )}
+
+      {activeTab === "arenaPasses" && <ArenaPassManager />}
 
       {activeTab === "settings" && (
         <div className="space-y-6 animate-in fade-in duration-300">
