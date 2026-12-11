@@ -17,6 +17,7 @@ try {
     const db = context.firestore();
     await setDoc(doc(db, "users/mA"), { name: "Gestor A", status: "active", role: "admin", companyId: "A" });
     await setDoc(doc(db, "users/u1"), { name: "Motorista A", status: "active", role: "driver", companyId: "A" });
+    await setDoc(doc(db, "users/senior"), { name: "Sênior de teste", status: "active", role: "senior" });
     await setDoc(doc(db, "frotas/A"), { ownerId: "mA", userId: "mA", companyName: "Empresa A", status: "active" });
     await setDoc(doc(db, "frotas/B"), { ownerId: "mB", userId: "mB", companyName: "Empresa B", status: "active" });
     await setDoc(doc(db, "arena_beta_access/driver/targets/u1"), {
