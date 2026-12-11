@@ -22,17 +22,13 @@ function nonEmptyString(value) {
 function loadOAuthConfig({ packagedPath, userPath, env = process.env }) {
   const packaged = readJson(packagedPath);
   const user = userPath ? readJson(userPath, true) : {};
-  const config = {};
+  return {
+    clientId:
+      nonEmptyString(env?.NVU_GOOGLE_DESKTOP_CLIENT_ID) ||
+      nonEmptyString(user.clientId) ||
+      nonEmptyString(packaged.clientId),
+  };
 
-  for (const [key, envKey] of [
-    ['clientId', 'NVU_GOOGLE_DESKTOP_CLIENT_ID'],
-    ['clientSecret', 'NVU_GOOGLE_DESKTOP_CLIENT_SECRET'],
-  ]) {
-    config[key] = nonEmptyString(packaged[key]);
-    if (nonEmptyString(user[key])) config[key] = nonEmptyString(user[key]);
-    if (nonEmptyString(env?.[envKey])) config[key] = nonEmptyString(env[envKey]);
-  }
-  return config;
 }
 
 module.exports = { loadOAuthConfig };
