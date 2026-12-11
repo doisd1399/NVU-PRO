@@ -13,6 +13,8 @@ function classifyTokenFailure(status, body, grantType = '') {
     return ['GOOGLE_TOKEN_REVOKED', 'A sessão do Google expirou ou foi revogada. Entre novamente.'];
   if (oauth === 'redirect_uri_mismatch')
     return ['GOOGLE_REDIRECT_URI_MISMATCH', 'O endereço de retorno do login Google não corresponde ao aplicativo NVU. Atualize o aplicativo.'];
+  if (oauth === 'invalid_request' && /client_secret\\s+is\\s+missing/i.test(String(body?.error_description || '')))
+    return ['GOOGLE_CLIENT_SECRET_REQUIRED', 'O Google exige o segredo do cliente OAuth Desktop nesta configuração. Configure clientSecret no arquivo local de login do NVU e tente novamente.'];
   if (oauth === 'invalid_request')
     return ['GOOGLE_INVALID_REQUEST', 'O Google recusou os parâmetros do login. Atualize o aplicativo e tente novamente.'];
   if (['invalid_client', 'unauthorized_client', 'deleted_client'].includes(oauth))
@@ -39,7 +41,8 @@ class GoogleAuth {
     let response;
     try {
       response = await fetch('https://oauth2.googleapis.com/token', { method: 'POST',
-        body: new URLSearchParams({ ...body, client_id: this.config.clientId }),
+        body: new URLSearchParams({ ...body, client_id: this.config.clientId,
+          ...(this.config.clientSecret ? { client_secret: this.config.clientSecret } : {}) }),
         signal: AbortSignal.timeout(20000) });
     } catch (error) { throw new AuthError('GOOGLE_NETWORK', 'Sem conexão com o Google. Sua sessão está salva neste computador; tentaremos de novo.', error); }
     if (!response.ok) {
