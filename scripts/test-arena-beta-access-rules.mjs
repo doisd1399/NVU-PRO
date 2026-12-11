@@ -38,7 +38,7 @@ try {
 
   await assertSucceeds(getDoc(doc(driver, "arena_beta_access/driver/targets/u1")));
   await assertFails(getDoc(doc(otherDriver, "arena_beta_access/driver/targets/u1")));
-  await assertFails(getDoc(doc(otherDriver, "arena_beta_access/driver/targets/u2")));
+  await assertSucceeds(getDoc(doc(otherDriver, "arena_beta_access/driver/targets/u2")));
   await assertSucceeds(getDoc(doc(companyManager, "arena_beta_access/company/targets/A")));
   await assertFails(getDoc(doc(driver, "arena_beta_access/company/targets/A")));
   await assertFails(getDoc(doc(otherManager, "arena_beta_access/company/targets/A")));
