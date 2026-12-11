@@ -1621,6 +1621,7 @@ export default function SeniorPanel() {
     </div>
 
       {activeTab === "approved" && (
+        <>
       {/* Busca e filtro por simulador */}
       <div className="relative bg-white/90 dark:bg-[#121212]/95 border border-slate-100 dark:border-slate-800 rounded-[20px] p-2 shadow-[0_8px_30px_-22px_rgba(15,23,42,0.45)]">
         <div className="flex items-center gap-2">
@@ -1673,7 +1674,7 @@ export default function SeniorPanel() {
     </div>
         )}
     </div>
-
+        </>
       )}
 
       {activeTab === "arenaPasses" && <ArenaPassManager />}
