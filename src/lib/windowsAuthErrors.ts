@@ -15,6 +15,7 @@ export function classifyWindowsAuthError(error: unknown): WindowsAuthFailure {
     case "GOOGLE_CLIENT_INVALID": return { kind: "client", code, retryable: false, message: "O login Windows foi recusado pelo Google (cliente OAuth). Avise o administrador da NVU." };
     case "GOOGLE_REDIRECT_URI_MISMATCH": return { kind: "client", code, retryable: false, message: "O Google recusou o endereço de retorno do login Windows. Atualize o NVU e tente novamente." };
     case "GOOGLE_AUTH_CODE_REJECTED": return { kind: "client", code, retryable: true, message: "O Google recusou o código desta tentativa. Inicie o login novamente." };
+    case "GOOGLE_CLIENT_SECRET_REQUIRED": return { kind: "client", code, retryable: false, message: "O Google exige a credencial local do cliente OAuth Desktop. Configure o arquivo de login do NVU e tente novamente." };
     case "GOOGLE_INVALID_REQUEST": return { kind: "client", code, retryable: false, message: "O Google recusou os parâmetros do login Windows. Atualize o NVU ou fale com o suporte." };
     case "WINDOWS_CREDENTIAL_STORAGE_UNAVAILABLE": return { kind: "client", code, retryable: false, message: "O Windows não liberou o cofre de credenciais para a NVU. Entre novamente; se persistir, avise o suporte." };
     default: return { kind: "unknown", code, retryable: false, message: "Não foi possível restaurar a sessão do Google. Entre novamente." };
