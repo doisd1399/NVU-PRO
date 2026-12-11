@@ -109,6 +109,7 @@ test('Troca de código inclui o segredo OAuth local quando configurado', async t
 test('Falhas OAuth de redirect e código de autorização têm códigos distintos', () => {
   assert.equal(classifyTokenFailure(400, { error: 'redirect_uri_mismatch' })[0], 'GOOGLE_REDIRECT_URI_MISMATCH');
   assert.equal(classifyTokenFailure(400, { error: 'invalid_request', error_description: 'client_secret is missing.' })[0], 'GOOGLE_CLIENT_SECRET_REQUIRED');
+  assert.equal(classifyTokenFailure(400, { error: 'invalid_request', error_description: 'Missing required parameter: client_secret' })[0], 'GOOGLE_CLIENT_SECRET_REQUIRED');
   assert.equal(classifyTokenFailure(400, { error: 'invalid_request' })[0], 'GOOGLE_INVALID_REQUEST');
   assert.equal(classifyTokenFailure(400, { error: 'invalid_grant' }, 'authorization_code')[0], 'GOOGLE_AUTH_CODE_REJECTED');
   assert.equal(classifyTokenFailure(400, { error: 'invalid_grant' }, 'refresh_token')[0], 'GOOGLE_TOKEN_REVOKED');
