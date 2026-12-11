@@ -1,3 +1,4 @@
+import { ArenaBetaAccessTab } from "./arena/ArenaBetaAccessTab";
 import React, { useEffect, useState } from "react";
 import { competitionService, type LedgerRow, type PayoutRow } from "../../services/competitionService";
 import type { PassOrder } from "../../lib/competitions";
@@ -13,12 +14,11 @@ import "./management/SeniorSheets.css";
 import "./ArenaEventsManager.css";
 import "./SeniorRota.css";
 
-type Tab = "conferir" | "eventos" | "resumo" | "ajustes";
-const TABS: [Tab, string][] = [["conferir", "Conferir"], ["eventos", "Eventos"], ["resumo", "Resumo"], ["ajustes", "Ajustes"]];
+type Tab = "conferir" | "eventos" | "resumo" | "ajustes" | "acesso";
+const TABS: [Tab, string][] = [["conferir", "Conferir"], ["eventos", "Eventos"], ["resumo", "Resumo"], ["ajustes", "Ajustes"], ["acesso", "Acesso Beta"]];
 
 /**
- * Painel Sênior › Arena NVU. Um só lugar, quatro abas: Conferir (Pix e saques que esperam a NVU), Eventos, Resumo (conciliação) e Ajustes
- * (dinheiro, conta Pix, passes e regras). A aba de abertura é Conferir quando há algo esperando, senão Eventos.
+ * Painel Sênior › Arena NVU. Cinco abas: Conferir, Eventos, Resumo, Ajustes (dinheiro, conta Pix e passes de participação) e Acesso Beta (liberação independente de empresas e motoristas). A aba de abertura é Conferir quando há algo esperando, senão Eventos.
  */
 export function ArenaAdminModal({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<Tab | null>(null), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
@@ -49,6 +49,7 @@ export function ArenaAdminModal({ onClose }: { onClose: () => void }) {
       {current === "eventos" ? <ArenaEventsTab onBusy={setBusy} /> : null}
       {current === "resumo" ? <ArenaSummaryTab ledger={ledger} payouts={payouts} payments={recent} /> : null}
       {current === "ajustes" ? <ArenaSettingsTab /> : null}
+      {current === "acesso" ? <ArenaBetaAccessTab onBusy={setBusy} /> : null}
     </div>
   </ManagementDialog>;
 }
