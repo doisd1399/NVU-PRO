@@ -665,37 +665,22 @@ service cloud.firestore {
         request.resource.data.createdAt is timestamp &&
         request.resource.data.grantedAt is timestamp &&
         request.resource.data.grantedBy is string &&
-        request.resource.data.revokedAt == null ||
-        (
-          request.resource.data.keys().hasOnly([
-            'id', 'targetType', 'targetId', 'targetName', 'targetEmail',
-            'environment', 'status', 'createdAt', 'grantedAt', 'grantedBy',
-            'revokedAt', 'revokedBy', 'note', 'updatedAt', 'version'
-          ]) &&
-          request.resource.data.id == passId &&
-          request.resource.data.targetType in ['driver', 'company'] &&
-          request.resource.data.targetId is string &&
-          request.resource.data.targetId.size() > 0 &&
-          request.resource.data.targetName is string &&
-          request.resource.data.targetName.size() > 0 &&
-          request.resource.data.targetName.size() <= 160 &&
-          request.resource.data.targetEmail is string &&
-          request.resource.data.environment == 'beta' &&
-          request.resource.data.status == 'revoked' &&
-          request.resource.data.createdAt is timestamp &&
-          request.resource.data.grantedAt is timestamp &&
-          request.resource.data.grantedBy is string &&
-          request.resource.data.revokedAt is timestamp &&
-          request.resource.data.revokedBy is string &&
-          request.resource.data.note is string &&
-          request.resource.data.note.size() <= 500 &&
-          request.resource.data.updatedAt is timestamp &&
-          request.resource.data.version == 1
-        ) &&
         request.resource.data.note is string &&
         request.resource.data.note.size() <= 500 &&
         request.resource.data.updatedAt is timestamp &&
-        request.resource.data.version == 1;
+        request.resource.data.version == 1 &&
+        (
+          (
+            request.resource.data.status == 'active' &&
+            request.resource.data.revokedAt == null &&
+            request.resource.data.revokedBy == null
+          ) ||
+          (
+            request.resource.data.status == 'revoked' &&
+            request.resource.data.revokedAt is timestamp &&
+            request.resource.data.revokedBy is string
+          )
+        );
     }
 
     match /arena_access_passes/{passId} {
