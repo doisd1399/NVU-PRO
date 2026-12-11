@@ -31,6 +31,7 @@ assert.match(functions, /export const listArenaBetaPasses/);
 assert.match(functions, /export const grantArenaBetaPass/);
 assert.match(functions, /export const revokeArenaBetaPass/);
 assert.match(functions, /export async function requireArenaBetaAccess/);
+assert.doesNotMatch(functions, /expiresAt|expires_at|validUntil/i);
 assert.match(competitions, /requireArenaBetaAccess/);
 assert.match(rules, /match \/arena_beta_access\/\{targetType\}\/targets\/\{targetId\}/);
 assert.match(rules, /allow write: if false;/);
