@@ -19,7 +19,7 @@ assert.match(service, /arena_beta_access/);
 assert.match(service, /getArenaAccessProfile/);
 assert.doesNotMatch(service, /competition_passes/);
 assert.match(gate, /activeRole === "admin" \? "company" : "driver"/);
-assert.match(gate, /Sem vencimento/);
+assert.match(gate, /sem vencimento/i);
 assert.match(gate, /não libera automaticamente/);
 assert.match(tab, /Passes de acesso — Arena Beta/);
 assert.match(tab, /Sem vencimento/);
