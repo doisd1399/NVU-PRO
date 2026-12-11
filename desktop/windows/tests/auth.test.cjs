@@ -77,8 +77,38 @@ test('Login Desktop usa loopback na raiz e envia o mesmo redirect_uri na troca d
   assert.equal(result.idToken, 'qa-id-token');
 });
 
+test('Troca de código inclui o segredo OAuth local quando configurado', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nvu-auth-secret-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const realFetch = globalThis.fetch; t.after(() => { globalThis.fetch = realFetch; });
+  let tokenBody;
+  const auth = new GoogleAuth({
+    config: { clientId: 'qa.apps.googleusercontent.com', clientSecret: 'qa-local-desktop-secret' },
+    vault: path.join(dir, 'google-session.enc'),
+    safeStorage: { isEncryptionAvailable: () => true, encryptString: value => Buffer.from(value) },
+    openExternal: async raw => {
+      const authorizationUrl = new URL(raw);
+      const callback = new URL(authorizationUrl.searchParams.get('redirect_uri'));
+      callback.searchParams.set('code', 'authorization-code-for-test');
+      callback.searchParams.set('state', authorizationUrl.searchParams.get('state'));
+      await new Promise((resolve, reject) => {
+        const request = http.get(callback, response => { response.resume(); response.on('end', resolve); });
+        request.on('error', reject);
+      });
+    },
+  });
+  auth.verify = async idToken => { assert.equal(idToken, 'qa-id-token'); };
+  globalThis.fetch = async (_url, options) => {
+    tokenBody = new URLSearchParams(options.body);
+    return json(200, { id_token: 'qa-id-token' });
+  };
+  await auth.signIn();
+  assert.equal(tokenBody.get('client_secret'), 'qa-local-desktop-secret');
+});
+
 test('Falhas OAuth de redirect e código de autorização têm códigos distintos', () => {
   assert.equal(classifyTokenFailure(400, { error: 'redirect_uri_mismatch' })[0], 'GOOGLE_REDIRECT_URI_MISMATCH');
+  assert.equal(classifyTokenFailure(400, { error: 'invalid_request', error_description: 'client_secret is missing.' })[0], 'GOOGLE_CLIENT_SECRET_REQUIRED');
   assert.equal(classifyTokenFailure(400, { error: 'invalid_request' })[0], 'GOOGLE_INVALID_REQUEST');
   assert.equal(classifyTokenFailure(400, { error: 'invalid_grant' }, 'authorization_code')[0], 'GOOGLE_AUTH_CODE_REJECTED');
   assert.equal(classifyTokenFailure(400, { error: 'invalid_grant' }, 'refresh_token')[0], 'GOOGLE_TOKEN_REVOKED');
