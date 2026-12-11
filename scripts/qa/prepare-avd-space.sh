@@ -21,7 +21,7 @@ du -sh "$HOME/.gradle" android/.gradle android/build android/app/build 2>/dev/nu
 
 # Gradle's project outputs are rebuilt by android-release.sh after QA.
 # Keep global Gradle dependency caches for the final signed release build.
-rm -rf android/.gradle android/build android/app/build
+rm -rf android/.gradle android/build android/app/build dist android/app/src/main/assets/public
 mkdir -p "$(dirname "$QA_APK")"
 cp "$TMP_APK_DIR/app-qa.apk" "$QA_APK"
 rm -rf "$TMP_APK_DIR"
