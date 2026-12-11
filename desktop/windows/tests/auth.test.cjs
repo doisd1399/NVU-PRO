@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { GoogleAuth } = require('../core/google-auth.cjs');
+const http = require('node:http');
+const { GoogleAuth, classifyTokenFailure } = require('../core/google-auth.cjs');
 
 function fixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nvu-auth-')); t.after(() => { fs.rmSync(dir, { recursive: true, force: true }); delete globalThis.__realFetch; });
@@ -31,4 +32,54 @@ test('Sem credencial salva a restauração é silenciosa; cofre do Windows indis
   const f = fixture(t); fs.rmSync(f.vault); assert.equal(await f.auth.restore(), null);
   fs.writeFileSync(f.vault, 'x'); f.auth.safeStorage = { isEncryptionAvailable: () => false };
   await assert.rejects(f.auth.restore(), /WINDOWS_CREDENTIAL_STORAGE_UNAVAILABLE/);
+});
+
+test('Login Desktop usa loopback na raiz e envia o mesmo redirect_uri na troca do código', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nvu-auth-loopback-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const realFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = realFetch; });
+  let authorizationUrl, tokenBody;
+  const auth = new GoogleAuth({
+    config: { clientId: 'qa.apps.googleusercontent.com', clientSecret: '' },
+    vault: path.join(dir, 'google-session.enc'),
+    safeStorage: { isEncryptionAvailable: () => true, encryptString: value => Buffer.from(value) },
+    openExternal: async raw => {
+      authorizationUrl = new URL(raw);
+      const redirect = authorizationUrl.searchParams.get('redirect_uri');
+      assert.match(redirect, /^http:\/\/127\.0\.0\.1:\d+$/, 'redirect Desktop sem caminho adicional');
+      const callback = new URL(redirect);
+      callback.searchParams.set('code', 'authorization-code-for-test');
+      callback.searchParams.set('state', authorizationUrl.searchParams.get('state'));
+      await new Promise((resolve, reject) => {
+        const request = http.get(callback, response => {
+          response.resume();
+          response.on('end', resolve);
+        });
+        request.on('error', reject);
+      });
+    },
+  });
+  auth.verify = async idToken => { assert.equal(idToken, 'qa-id-token'); };
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, 'https://oauth2.googleapis.com/token');
+    tokenBody = new URLSearchParams(options.body);
+    return json(200, { id_token: 'qa-id-token' });
+  };
+  const result = await auth.signIn();
+  const redirect = authorizationUrl.searchParams.get('redirect_uri');
+  assert.equal(new URL(redirect).pathname, '/');
+  assert.equal(tokenBody.get('grant_type'), 'authorization_code');
+  assert.equal(tokenBody.get('redirect_uri'), redirect);
+  assert.equal(tokenBody.get('code'), 'authorization-code-for-test');
+  assert.ok(tokenBody.get('code_verifier')?.length >= 43, 'PKCE verifier enviado');
+  assert.equal(tokenBody.has('client_secret'), false, 'cliente Desktop público não exige segredo embutido');
+  assert.equal(result.idToken, 'qa-id-token');
+});
+
+test('Falhas OAuth de redirect e código de autorização têm códigos distintos', () => {
+  assert.equal(classifyTokenFailure(400, { error: 'redirect_uri_mismatch' })[0], 'GOOGLE_REDIRECT_URI_MISMATCH');
+  assert.equal(classifyTokenFailure(400, { error: 'invalid_request' })[0], 'GOOGLE_INVALID_REQUEST');
+  assert.equal(classifyTokenFailure(400, { error: 'invalid_grant' }, 'authorization_code')[0], 'GOOGLE_AUTH_CODE_REJECTED');
+  assert.equal(classifyTokenFailure(400, { error: 'invalid_grant' }, 'refresh_token')[0], 'GOOGLE_TOKEN_REVOKED');
 });
