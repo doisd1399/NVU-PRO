@@ -1,7 +1,7 @@
 name: NVU Windows portable x64
 # Build the 0.2.41 portable package with the Arena Beta access gate.
 # Windows Google OAuth fix: Desktop loopback redirect + PKCE; optional per-user client_secret is supported but never packaged.
-# Startup QA harness injects a fake OAuth config; public ZIP contains no client_secret; runtime can read a per-user credential.
+# Startup QA harness injects a fake OAuth config; token errors identify a missing client_secret; public ZIP contains no secret; runtime reads a per-user credential.
 on:
   push:
     branches: ['chatgpt/senior-administration-recovery', 'feature/arena-beta-access-2.3.337']
