@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const read = (path) => fs.readFileSync(path, "utf8");
+const service = read("src/services/arenaBetaAccessService.ts");
+const gate = read("src/components/competitions/ArenaBetaAccessGate.tsx");
+const tab = read("src/components/admin/arena/ArenaBetaAccessTab.tsx");
+const modal = read("src/components/admin/ArenaAdminModal.tsx");
+const app = read("src/App.tsx");
+const functions = read("functions/src/arenaBetaAccess.ts");
+const competitions = read("functions/src/competitions.ts");
+const rules = read("firestore.rules");
+const metadata = JSON.parse(read("NVU_RELEASE_METADATA.json"));
+const packageJson = JSON.parse(read("package.json"));
+const desktop = JSON.parse(read("desktop/windows/package.json"));
+const gradle = read("android/app/build.gradle");
+
+assert.match(service, /arena_beta_access/);
+assert.match(service, /getArenaAccessProfile/);
+assert.doesNotMatch(service, /competition_passes/);
+assert.match(gate, /activeRole === "admin" \? "company" : "driver"/);
+assert.match(gate, /Sem vencimento/);
+assert.match(gate, /não libera automaticamente/);
+assert.match(tab, /Passes de acesso — Arena Beta/);
+assert.match(tab, /Sem vencimento/);
+assert.match(tab, /Reativar passe/);
+assert.match(modal, /Acesso Beta/);
+assert.match(app, /ArenaBetaAccessGate/);
+assert.match(functions, /export const searchArenaBetaTargets/);
+assert.match(functions, /export const listArenaBetaPasses/);
+assert.match(functions, /export const grantArenaBetaPass/);
+assert.match(functions, /export const revokeArenaBetaPass/);
+assert.match(functions, /export async function requireArenaBetaAccess/);
+assert.match(competitions, /requireArenaBetaAccess/);
+assert.match(rules, /match \/arena_beta_access\/\{targetType\}\/targets\/\{targetId\}/);
+assert.match(rules, /allow write: if false;/);
+assert.match(packageJson.scripts["test:arena-beta-access"], /test-arena-beta-access\.mjs/);
+assert.equal(packageJson.version, "2.3.337");
+assert.equal(metadata.webVersion, "2.3.337");
+assert.equal(metadata.androidVersion, "1.0.686");
+assert.equal(metadata.androidVersionCode, 686);
+assert.match(gradle, /versionCode 686/);
+assert.match(gradle, /versionName "1\.0\.686"/);
+assert.equal(desktop.version, "0.2.41");
+
+console.log("Arena Beta Access: contratos estáticos validados.");
