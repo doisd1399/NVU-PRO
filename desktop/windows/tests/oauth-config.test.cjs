@@ -11,10 +11,10 @@ test('Config local vazia não apaga o ID do cliente Desktop empacotado', t => {
   const packagedPath = path.join(dir, 'packaged.json');
   const userPath = path.join(dir, 'user.json');
   fs.writeFileSync(packagedPath, JSON.stringify({ clientId: 'packaged.apps.googleusercontent.com' }));
-  fs.writeFileSync(userPath, JSON.stringify({ clientId: '', clientSecret: 'legacy-secret' }));
+  fs.writeFileSync(userPath, JSON.stringify({ clientId: '', clientSecret: 'local-desktop-secret' }));
   const config = loadOAuthConfig({ packagedPath, userPath, env: {} });
   assert.equal(config.clientId, 'packaged.apps.googleusercontent.com');
-  assert.equal(Object.hasOwn(config, 'clientSecret'), false, 'client_secret antigo é ignorado no fluxo Desktop PKCE');
+  assert.equal(config.clientSecret, 'local-desktop-secret', 'segredo local é preservado sem entrar no pacote público');
 });
 
 test('ID local não vazio continua como override e ambiente tem prioridade', t => {
@@ -26,7 +26,8 @@ test('ID local não vazio continua como override e ambiente tem prioridade', t =
   fs.writeFileSync(userPath, JSON.stringify({ clientId: 'old.apps.googleusercontent.com', clientSecret: 'legacy-secret' }));
   const config = loadOAuthConfig({ packagedPath, userPath, env: {} });
   assert.equal(config.clientId, 'old.apps.googleusercontent.com');
-  const overridden = loadOAuthConfig({ packagedPath, userPath, env: { NVU_GOOGLE_DESKTOP_CLIENT_ID: 'env.apps.googleusercontent.com', NVU_GOOGLE_DESKTOP_CLIENT_SECRET: 'ignored-secret' } });
+  assert.equal(config.clientSecret, 'legacy-secret');
+  const overridden = loadOAuthConfig({ packagedPath, userPath, env: { NVU_GOOGLE_DESKTOP_CLIENT_ID: 'env.apps.googleusercontent.com', NVU_GOOGLE_DESKTOP_CLIENT_SECRET: 'env-desktop-secret' } });
   assert.equal(overridden.clientId, 'env.apps.googleusercontent.com');
-  assert.equal(Object.hasOwn(overridden, 'clientSecret'), false);
+  assert.equal(overridden.clientSecret, 'env-desktop-secret');
 });
