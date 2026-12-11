@@ -1,0 +1,125 @@
+name: NVU Windows portable ZIP — feature branch
+
+on:
+  push:
+    branches: ['dist-build']
+    paths: ['.github/workflows/windows-portable-feature-release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nvu-portable-feature-release
+  cancel-in-progress: false
+
+env:
+  FORCE_COLOR: '0'
+  NVU_NO_UPDATE_CHECK: '1'
+  CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+jobs:
+  portable:
+    runs-on: windows-latest
+    environment: windows-release
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/arena-beta-access-2.3.337
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Injetar credencial OAuth Desktop protegida
+        shell: pwsh
+        env:
+          CID: ${{ secrets.NVU_GOOGLE_DESKTOP_CLIENT_ID }}
+          CSEC: ${{ secrets.NVU_GOOGLE_DESKTOP_CLIENT_SECRET }}
+        run: |
+          if (-not $env:CID) { throw 'BLOQUEIO: NVU_GOOGLE_DESKTOP_CLIENT_ID ausente no ambiente windows-release.' }
+          if (-not $env:CSEC) { throw 'BLOQUEIO: NVU_GOOGLE_DESKTOP_CLIENT_SECRET ausente no ambiente windows-release. O ZIP não será gerado sem login funcional.' }
+          if ($env:CID -notmatch '^[0-9]+-[a-z0-9-]+\.apps\.googleusercontent\.com$') { throw 'ID OAuth Desktop inválido.' }
+          $config = @{ clientId = $env:CID; clientSecret = $env:CSEC } | ConvertTo-Json -Compress
+          $configPath = Join-Path $PWD 'desktop/windows/config/google-oauth.json'
+          [System.IO.File]::WriteAllText($configPath, $config, [System.Text.UTF8Encoding]::new($false))
+          Write-Output 'Credencial OAuth Desktop preparada para o pacote; valores ocultos.'
+
+      - name: Dependências
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix desktop/windows ci --no-audit --no-fund
+
+      - name: Validar credencial OAuth Desktop
+        shell: pwsh
+        run: |
+          $cfg = Get-Content desktop/windows/config/google-oauth.json -Raw | ConvertFrom-Json
+          if ($cfg.clientId -notmatch '^[0-9]+-[a-z0-9-]+\.apps\.googleusercontent\.com$') { throw 'ID OAuth Desktop inválido.' }
+          if (-not $cfg.clientSecret) { throw 'A credencial OAuth Desktop não foi incluída na compilação.' }
+          'OAUTH_DESKTOP_CONFIG_READY=true' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Compilar plugin de telemetria x64 (MSVC)
+        run: npm run windows:plugin
+
+      - name: Contrato de acesso Beta da Arena
+        run: npm run test:arena-beta-access
+
+      - name: TypeScript
+        run: npm run lint
+
+      - name: Testes Windows
+        run: npm run test:windows
+
+      - name: Gerar ZIP portátil completo
+        run: npm run windows:portable
+
+      - name: Extrair e executar o EXE do ZIP no Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $v = (Get-Content desktop/windows/package.json -Raw | ConvertFrom-Json).version
+          $zip = Resolve-Path "artifacts/windows/NVU-PRO-Windows-$v-x64-Portable.zip"
+          $dest = Join-Path $env:RUNNER_TEMP 'nvu-portable-extracted'
+          Expand-Archive -LiteralPath $zip -DestinationPath $dest -Force
+          $folder = Join-Path $dest "NVU-PRO-Windows-$v"
+          $exe = Join-Path $folder 'NVU PRO.exe'
+          foreach ($f in @($exe, "$folder\resources\app.asar", "$folder\resources\web\index.html", "$folder\resources\web\nvu-build.json", "$folder\resources\plugin\nvu_scs_telemetry.dll")) {
+            if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { throw "Arquivo ausente: $f" }
+          }
+          $versions = Join-Path $env:RUNNER_TEMP 'portable-versions.json'
+          node -e "require('child_process').execFileSync(process.argv[1], ['--nvu-versions-out=' + process.argv[2]], {timeout: 60000})" "$exe" "$versions"
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao executar o EXE extraído.' }
+          $report = Get-Content $versions -Raw | ConvertFrom-Json
+          if ($report.app.version -ne $v -or $report.app.arch -ne 'x64' -or $report.app.packaged -ne $true -or $report.web.ok -ne $true -or $report.plugin.packaged.consistent -ne $true) { throw 'Versões ou integridade do pacote divergentes.' }
+          $report | ConvertTo-Json -Depth 10 | Set-Content -Encoding utf8 artifacts/windows/portable-versions.json
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
+          if ($hash -ne $expected) { throw 'SHA-256 divergente' }
+          $sig = (Get-AuthenticodeSignature -LiteralPath $exe).Status
+          "PORTABLE_VERIFIED version=$v sha256=$hash signature=$sig oauthClientSecretEmbedded=true pkce=true" | Tee-Object -FilePath artifacts/windows/portable-verification.txt
+          Get-Content artifacts/windows/portable-versions.json
+
+      - name: Criar rascunho restrito com o ZIP pronto para uso
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = (Get-Content desktop/windows/package.json -Raw | ConvertFrom-Json).version
+          $zip = "artifacts/windows/NVU-PRO-Windows-$v-x64-Portable.zip"
+          if (-not (Test-Path -LiteralPath $zip)) { throw 'ZIP portátil não foi gerado.' }
+          $sourceSha = (git rev-parse HEAD).Trim()
+          if (-not $sourceSha) { throw 'Não foi possível identificar a revisão fonte.' }
+          $tag = "windows-portable-v$v-run$($env:GITHUB_RUN_NUMBER)"
+          $notes = @"
+          ## NVU PRO Windows $v — ZIP portátil
+
+          Extraia a pasta completa e abra **NVU PRO.exe**. O login Google já vem configurado; não copie JSON, não edite arquivos e não configure variáveis.
+
+          **Atenção:** este rascunho contém a configuração do cliente OAuth Desktop dentro do aplicativo. Mantenha o release como RASCUNHO e não o publique.
+          "@
+          $notesPath = Join-Path $env:RUNNER_TEMP 'nvu-portable-release-notes.md'
+          [System.IO.File]::WriteAllText($notesPath, $notes, [System.Text.UTF8Encoding]::new($false))
+          gh release create $tag --draft --target $sourceSha --title "NVU PRO Windows $v — ZIP portátil pronto para uso" --notes-file $notesPath $zip "$zip.sha256" artifacts/windows/portable-versions.json artifacts/windows/portable-verification.txt artifacts/windows/zip-delivery.json
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag"
+          "- ZIP pronto para baixar no rascunho restrito: $url" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
