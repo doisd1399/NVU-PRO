@@ -236,7 +236,7 @@ function startupSteps() {
       });
       google = new GoogleAuth({ config, vault: path.join(dataDir, 'google-session.enc'), safeStorage, openExternal: url => shell.openExternal(url) });
       return {
-        clientConfigured: /\\.apps\\.googleusercontent\\.com$/.test(config.clientId || ''),
+        clientConfigured: /\.apps\.googleusercontent\.com$/.test(config.clientId || ''),
         clientSecretConfigured: Boolean(config.clientSecret),
       }; } },
     { id: 'web', title: 'Arquivos da interface', run: async () => {
