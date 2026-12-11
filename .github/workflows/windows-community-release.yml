@@ -52,7 +52,6 @@ jobs:
           $cfg = Get-Content desktop/windows/config/google-oauth.json -Raw | ConvertFrom-Json
           if ($env:CID) { $cfg.clientId = $env:CID }
           if (-not $cfg.clientId) { Write-Error 'BLOQUEIO: ID do cliente OAuth Desktop ausente.'; exit 78 }
-          $cfg.clientSecret = ''
           $cfg | ConvertTo-Json | Set-Content -Encoding UTF8 desktop/windows/config/google-oauth.json
       - run: npm ci
       - run: npm --prefix desktop/windows ci
