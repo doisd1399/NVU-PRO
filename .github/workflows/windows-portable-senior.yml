@@ -1,6 +1,6 @@
 name: NVU Windows portable x64
 # Build the 0.2.41 portable package with the Arena Beta access gate.
-# QA-fix candidate source: 308b233cb51eb4a644b67dd00d9d0f34ae25a4fd.
+# Windows Google OAuth fix: Desktop loopback redirect at http://127.0.0.1:<port> + PKCE; client_secret remains optional.
 on:
   push:
     branches: ['chatgpt/senior-administration-recovery', 'feature/arena-beta-access-2.3.337']
