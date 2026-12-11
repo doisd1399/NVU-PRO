@@ -235,10 +235,7 @@ function startupSteps() {
         env: process.env,
       });
       google = new GoogleAuth({ config, vault: path.join(dataDir, 'google-session.enc'), safeStorage, openExternal: url => shell.openExternal(url) });
-      return {
-        clientConfigured: /\.apps\.googleusercontent\.com$/.test(config.clientId || ''),
-        clientSecretConfigured: Boolean(config.clientSecret),
-      }; } },
+      return { clientConfigured: /\.apps\.googleusercontent\.com$/.test(config.clientId || '') }; } },
     { id: 'web', title: 'Arquivos da interface', run: async () => {
       try { webDir = fs.realpathSync(packaged('web')); } catch (error) { throw new NvuError('NVU-S080', `${packaged('web')}: ${error.code || error.message}`, { cause: error }); }
       let index; try { index = fs.readFileSync(path.join(webDir, 'index.html'), 'utf8'); } catch (error) { throw new NvuError('NVU-S080', `index.html: ${error.code || error.message}`, { cause: error }); }
