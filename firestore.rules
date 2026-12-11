@@ -637,10 +637,137 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Passes Beta da Arena: a exceção precisa ficar antes do fallback geral.
+    // Sem esta exclusão, o allow read/write genérico também liberaria estas coleções.
+    function isArenaPassPath(documentPath) {
+      return documentPath.matches('^(arena_access_passes|arena_access_pass_audits)/.*
+  }
+}
+);
+    }
+
+    function validArenaPassPayload(passId) {
+      return request.resource.data.keys().hasOnly([
+          'id', 'targetType', 'targetId', 'targetName', 'targetEmail',
+          'environment', 'status', 'createdAt', 'grantedAt', 'grantedBy',
+          'revokedAt', 'revokedBy', 'note', 'updatedAt', 'version'
+        ]) &&
+        request.resource.data.id == passId &&
+        request.resource.data.targetType in ['driver', 'company'] &&
+        request.resource.data.targetId is string &&
+        request.resource.data.targetId.size() > 0 &&
+        request.resource.data.targetName is string &&
+        request.resource.data.targetName.size() > 0 &&
+        request.resource.data.targetName.size() <= 160 &&
+        request.resource.data.targetEmail is string &&
+        request.resource.data.environment == 'beta' &&
+        request.resource.data.status in ['active', 'revoked'] &&
+        request.resource.data.createdAt is timestamp &&
+        request.resource.data.grantedAt is timestamp &&
+        request.resource.data.grantedBy is string &&
+        request.resource.data.revokedAt == null ||
+        (
+          request.resource.data.keys().hasOnly([
+            'id', 'targetType', 'targetId', 'targetName', 'targetEmail',
+            'environment', 'status', 'createdAt', 'grantedAt', 'grantedBy',
+            'revokedAt', 'revokedBy', 'note', 'updatedAt', 'version'
+          ]) &&
+          request.resource.data.id == passId &&
+          request.resource.data.targetType in ['driver', 'company'] &&
+          request.resource.data.targetId is string &&
+          request.resource.data.targetId.size() > 0 &&
+          request.resource.data.targetName is string &&
+          request.resource.data.targetName.size() > 0 &&
+          request.resource.data.targetName.size() <= 160 &&
+          request.resource.data.targetEmail is string &&
+          request.resource.data.environment == 'beta' &&
+          request.resource.data.status == 'revoked' &&
+          request.resource.data.createdAt is timestamp &&
+          request.resource.data.grantedAt is timestamp &&
+          request.resource.data.grantedBy is string &&
+          request.resource.data.revokedAt is timestamp &&
+          request.resource.data.revokedBy is string &&
+          request.resource.data.note is string &&
+          request.resource.data.note.size() <= 500 &&
+          request.resource.data.updatedAt is timestamp &&
+          request.resource.data.version == 1
+        ) &&
+        request.resource.data.note is string &&
+        request.resource.data.note.size() <= 500 &&
+        request.resource.data.updatedAt is timestamp &&
+        request.resource.data.version == 1;
+    }
+
+    match /arena_access_passes/{passId} {
+      allow read: if isSenior() || (
+        isAuthenticated() &&
+        (
+          (resource.data.targetType == 'driver' &&
+            resource.data.targetId == request.auth.uid) ||
+          (resource.data.targetType == 'company' &&
+            isCompanyMember(resource.data.targetId))
+        )
+      );
+
+      allow create: if isSenior() &&
+        validArenaPassPayload(passId) &&
+        request.resource.data.status == 'active' &&
+        request.resource.data.grantedBy == request.auth.uid &&
+        request.resource.data.revokedAt == null &&
+        request.resource.data.revokedBy == null;
+
+      allow update: if isSenior() &&
+        validArenaPassPayload(passId) &&
+        request.resource.data.targetType == resource.data.targetType &&
+        request.resource.data.targetId == resource.data.targetId &&
+        request.resource.data.environment == resource.data.environment &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'targetName', 'targetEmail', 'status', 'grantedAt', 'grantedBy',
+          'revokedAt', 'revokedBy', 'note', 'updatedAt'
+        ]) &&
+        (
+          (
+            resource.data.status == 'active' &&
+            request.resource.data.status == 'revoked' &&
+            request.resource.data.revokedBy == request.auth.uid &&
+            request.resource.data.revokedAt is timestamp
+          ) ||
+          (
+            resource.data.status == 'revoked' &&
+            request.resource.data.status == 'active' &&
+            request.resource.data.grantedBy == request.auth.uid &&
+            request.resource.data.grantedAt is timestamp &&
+            request.resource.data.revokedAt == null &&
+            request.resource.data.revokedBy == null
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /arena_access_pass_audits/{auditId} {
+      allow read: if isSenior();
+      allow create: if isSenior() &&
+        request.resource.data.keys().hasOnly([
+          'id', 'passId', 'targetType', 'targetId', 'targetName',
+          'action', 'actorId', 'createdAt'
+        ]) &&
+        request.resource.data.id == auditId &&
+        request.resource.data.passId is string &&
+        request.resource.data.targetType in ['driver', 'company'] &&
+        request.resource.data.targetId is string &&
+        request.resource.data.targetName is string &&
+        request.resource.data.action in ['granted', 'regranted', 'revoked'] &&
+        request.resource.data.actorId == request.auth.uid &&
+        request.resource.data.createdAt is timestamp;
+      allow update, delete: if false;
+    }
+
     // Default fallback
     match /{document=**} {
-      allow read: if isAuthenticated();
-      allow write: if isSenior();
+      allow read: if isAuthenticated() && !isArenaPassPath(document);
+      allow write: if isSenior() && !isArenaPassPath(document);
     }
   }
 }
