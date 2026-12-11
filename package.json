@@ -130,7 +130,8 @@
     "verify:cap-local": "node scripts/verify-capacitor-local.mjs",
     "verify:ota-ready": "node scripts/verify-ota-ready.mjs",
     "ota:bundle": "npm run build && node scripts/package-live-update-bundle.mjs",
-    "ota:netlify:prepare": "npm run build && node scripts/package-live-update-bundle.mjs && node scripts/prepare-netlify-ota.mjs"
+    "ota:netlify:prepare": "npm run build && node scripts/package-live-update-bundle.mjs && node scripts/prepare-netlify-ota.mjs",
+    "test:arena-beta-passes": "node scripts/test-arena-beta-passes.mjs"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.5.1",
