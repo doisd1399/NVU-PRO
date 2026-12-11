@@ -62,6 +62,7 @@ function createWorld(dir, overrides = {}) {
       return fs.readFileSync(p, encoding); } };
   const context = {
     require: name => name === 'electron' ? electron : name === 'node:child_process' ? child : name === 'node:fs' ? fakeFs : name === './core/process-list.cjs' ? processList
+      : name === './core/oauth-config.cjs' ? { loadOAuthConfig: () => { if (state.badOauth) throw Error('OAuth config inválida no teste'); return { clientId: 'qa.apps.googleusercontent.com', clientSecret: '' }; } }
       : name === './core/game-window.cjs' ? { focusGameWindow: async key => { opened.push('focus:' + key); return { found: true, focused: state.focusAllowed }; } } : req(name),
     __dirname: path.dirname(file), URL, Response, Headers, console, Promise,
     process: { platform: 'win32', arch: 'x64', pid: 4242, argv: ['NVU PRO.exe', ...(overrides.argv || [])], execPath: 'C:\\Apps\\NVU PRO\\NVU PRO.exe', versions: { electron: '45.2.1', chrome: '140', node: '24' },
