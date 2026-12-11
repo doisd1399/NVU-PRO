@@ -1,6 +1,7 @@
 import { collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, startAfter, where, type DocumentSnapshot, type Unsubscribe } from "firebase/firestore";
 import { db, functions } from "../lib/firebase";
 import { httpsCallable } from "../lib/regionalCallable";
+import { getArenaAccessProfile } from "./arenaBetaAccessService";
 import {
   ACTIVE_STATUSES, EVENT_VISIBLE_STATUSES, FINISHED_STATUSES, normalizeCompetition, normalizePassOrder, normalizeProgress, normalizeSettings, passTierOf,
   type Competition, type VehicleCategory, type PassOrder, type Modality, type Pass, type Progress, type Settings, type Status, type WalletEntry,
@@ -8,7 +9,7 @@ import {
 import { normalizePayment, type MoneyConfig, type MoneySettingsFull, type PaymentView } from "../lib/competitionMoney";
 
 const call = async <T,>(name: string, data: Record<string, unknown>, timeout = 25_000): Promise<T> => {
-  const result = await httpsCallable<Record<string, unknown>, T>(functions, name, { timeout })(data);
+  const result = await httpsCallable<Record<string, unknown>, T>(functions, name, { timeout })({ ...data, arenaAccessProfile: getArenaAccessProfile() });
   return result.data;
 };
 const newRequestId = (): string => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
