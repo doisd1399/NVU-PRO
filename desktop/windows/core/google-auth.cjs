@@ -5,10 +5,18 @@ const { randomBytes, createHash, timingSafeEqual } = require('node:crypto');
 class AuthError extends Error {
   constructor(code, human, cause) { super(`${code}: ${human}`); this.name = 'AuthError'; this.code = code; if (cause) this.cause = cause; }
 }
-function classifyTokenFailure(status, body) {
+function classifyTokenFailure(status, body, grantType = '') {
   const oauth = String(body?.error || '');
-  if (oauth === 'invalid_grant') return ['GOOGLE_TOKEN_REVOKED', 'A sessão do Google expirou ou foi revogada. Entre novamente.'];
-  if (['invalid_client', 'unauthorized_client'].includes(oauth)) return ['GOOGLE_CLIENT_INVALID', 'O cliente de login Windows foi recusado pelo Google. Avise o administrador da NVU.'];
+  if (oauth === 'invalid_grant' && grantType === 'authorization_code')
+    return ['GOOGLE_AUTH_CODE_REJECTED', 'O Google rejeitou o código de login. Tente novamente; se persistir, envie este código ao suporte NVU.'];
+  if (oauth === 'invalid_grant')
+    return ['GOOGLE_TOKEN_REVOKED', 'A sessão do Google expirou ou foi revogada. Entre novamente.'];
+  if (oauth === 'redirect_uri_mismatch')
+    return ['GOOGLE_REDIRECT_URI_MISMATCH', 'O endereço de retorno do login Google não corresponde ao aplicativo NVU. Atualize o aplicativo.'];
+  if (oauth === 'invalid_request')
+    return ['GOOGLE_INVALID_REQUEST', 'O Google recusou os parâmetros do login. Atualize o aplicativo e tente novamente.'];
+  if (['invalid_client', 'unauthorized_client', 'deleted_client'].includes(oauth))
+    return ['GOOGLE_CLIENT_INVALID', 'O cliente de login Windows foi recusado pelo Google. Avise o administrador da NVU.'];
   if (status >= 500) return ['GOOGLE_UNAVAILABLE', 'O Google está indisponível no momento. Tente novamente em instantes.'];
   return ['GOOGLE_TOKEN_EXCHANGE_FAILED', 'O Google não confirmou o login.'];
 }
@@ -36,7 +44,7 @@ class GoogleAuth {
     } catch (error) { throw new AuthError('GOOGLE_NETWORK', 'Sem conexão com o Google. Sua sessão está salva neste computador; tentaremos de novo.', error); }
     if (!response.ok) {
       let data = null; try { data = await response.json(); } catch { /* body is optional */ }
-      throw new AuthError(...classifyTokenFailure(response.status, data));
+      throw new AuthError(...classifyTokenFailure(response.status, data, body.grant_type));
     }
     const data = await response.json();
     if (!data.id_token) throw new AuthError('GOOGLE_ID_TOKEN_MISSING', 'O Google não devolveu a identidade da conta.');
@@ -70,7 +78,7 @@ class GoogleAuth {
       server = http.createServer((req, res) => {
         const u = new URL(req.url, 'http://127.0.0.1');
         res.setHeader('Content-Security-Policy', "default-src 'none'"); res.setHeader('Cache-Control', 'no-store');
-        if (req.method !== 'GET' || u.pathname !== '/oauth/callback' || !equal(u.searchParams.get('state'), state)) {
+        if (req.method !== 'GET' || u.pathname !== '/' || !equal(u.searchParams.get('state'), state)) {
           res.writeHead(400); res.end('Retorno de login inválido.'); return;
         }
         res.end('Login recebido. Volte ao aplicativo NVU.');
@@ -79,7 +87,7 @@ class GoogleAuth {
         else resolveCode(code);
       });
       await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
-      const redirect = `http://127.0.0.1:${server.address().port}/oauth/callback`;
+      const redirect = `http://127.0.0.1:${server.address().port}`;
       timer = setTimeout(() => rejectCode(Error('GOOGLE_LOGIN_TIMEOUT')), 180000);
       const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
       url.search = new URLSearchParams({ client_id: this.config.clientId, redirect_uri: redirect, response_type: 'code',
