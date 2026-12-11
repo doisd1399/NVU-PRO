@@ -176,7 +176,6 @@
       "legacy-regressions",
       "native-policies",
       "emulators",
-      "windows-core",
       "windows-registry",
       "goal-currency",
       "operation-vehicle",
@@ -1305,7 +1304,6 @@
       "label": "Arena Beta: concessão, independência empresa/motorista, revogação, histórico e ausência de vencimento automático",
       "kind": "controlled",
       "args": [
-        "node",
         "scripts/test-arena-beta-access.mjs"
       ],
       "timeoutMs": 30000
