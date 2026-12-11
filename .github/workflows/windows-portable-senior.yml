@@ -1,4 +1,5 @@
 name: NVU Windows portable x64
+# Build the 0.2.41 portable package with the Arena Beta access gate.
 on:
   push:
     branches: ['chatgpt/senior-administration-recovery', 'feature/arena-beta-access-2.3.337']
