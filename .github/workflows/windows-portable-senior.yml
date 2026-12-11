@@ -1,7 +1,7 @@
 name: NVU Windows portable x64
 on:
   push:
-    branches: ['chatgpt/senior-administration-recovery']
+    branches: ['chatgpt/senior-administration-recovery', 'feature/arena-beta-access-2.3.337']
     paths: ['.github/workflows/windows-portable-senior.yml']
   workflow_dispatch:
 permissions:
@@ -63,6 +63,8 @@ jobs:
           })().catch(e => { console.error(e.message); process.exitCode = 1; });
           '@ | node
           if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar fixture NSIS' }
+      - name: Contrato de acesso Beta da Arena
+        run: npm run test:arena-beta-access
       - name: TypeScript
         run: npm run lint
       - name: Testes Windows
