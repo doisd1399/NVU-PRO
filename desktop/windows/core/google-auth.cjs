@@ -39,7 +39,7 @@ class GoogleAuth {
     let response;
     try {
       response = await fetch('https://oauth2.googleapis.com/token', { method: 'POST',
-        body: new URLSearchParams({ ...body, client_id: this.config.clientId, ...(this.config.clientSecret ? { client_secret: this.config.clientSecret } : {}) }),
+        body: new URLSearchParams({ ...body, client_id: this.config.clientId }),
         signal: AbortSignal.timeout(20000) });
     } catch (error) { throw new AuthError('GOOGLE_NETWORK', 'Sem conexão com o Google. Sua sessão está salva neste computador; tentaremos de novo.', error); }
     if (!response.ok) {
