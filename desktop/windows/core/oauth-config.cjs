@@ -27,23 +27,23 @@ function loadOAuthConfig({ packagedPath, userPath, env = process.env }) {
   const packagedClient = packaged.installed && typeof packaged.installed === 'object' ? packaged.installed : packaged;
   const userClient = user.installed && typeof user.installed === 'object' ? user.installed : user;
   return {
+    // An explicit administrator override wins. Otherwise, prefer the complete
+    // credentials baked into this build so stale per-user files cannot break login.
+    // The per-user file is only a fallback for older or development builds.
     clientId:
       nonEmptyString(env?.NVU_GOOGLE_DESKTOP_CLIENT_ID) ||
+      nonEmptyString(packaged.clientId) ||
+      nonEmptyString(packagedClient.client_id) ||
       nonEmptyString(user.clientId) ||
       nonEmptyString(userClient.client_id) ||
-      nonEmptyString(user.client_id) ||
-      nonEmptyString(packaged.clientId) ||
-      nonEmptyString(packagedClient.client_id),
-    // Google documents this as optional for Desktop clients, but some token
-    // endpoint configurations still reject the exchange without it. Keep it
-    // out of public packages; allow a per-user file or environment override.
+      nonEmptyString(user.client_id),
     clientSecret:
       nonEmptyString(env?.NVU_GOOGLE_DESKTOP_CLIENT_SECRET) ||
+      nonEmptyString(packaged.clientSecret) ||
+      nonEmptyString(packagedClient.client_secret) ||
       nonEmptyString(user.clientSecret) ||
       nonEmptyString(userClient.client_secret) ||
-      nonEmptyString(user.client_secret) ||
-      nonEmptyString(packaged.clientSecret) ||
-      nonEmptyString(packagedClient.client_secret),
+      nonEmptyString(user.client_secret),
   };
 
 }
