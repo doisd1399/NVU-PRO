@@ -254,6 +254,7 @@ export async function grantArenaPass(
   if (!actorId) throw new Error("Sua sessão expirou. Entre novamente.");
 
   const passId = getArenaPassId(target.type, target.id);
+  const targetName = clean(target.name).slice(0, 160) || target.id;
   const passRef = doc(db, PASSES_COLLECTION, passId);
   const auditRef = doc(collection(db, AUDIT_COLLECTION));
 
@@ -271,7 +272,7 @@ export async function grantArenaPass(
       id: passId,
       targetType: target.type,
       targetId: target.id,
-      targetName: target.name,
+      targetName,
       targetEmail: target.email || "",
       environment: "beta",
       status: "active",
@@ -290,7 +291,7 @@ export async function grantArenaPass(
       passId,
       targetType: target.type,
       targetId: target.id,
-      targetName: target.name,
+      targetName,
       action: currentData ? "regranted" : "granted",
       actorId,
       createdAt: serverTimestamp(),
