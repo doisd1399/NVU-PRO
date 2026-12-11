@@ -71,6 +71,19 @@ const isActiveRecord = (data: Record<string, any>) => {
   );
 };
 
+const isDriverRecord = (data: Record<string, any>) => {
+  const role = clean(data.role).toLowerCase();
+  const roles = Array.isArray(data.roles)
+    ? data.roles.map((item: unknown) => clean(item).toLowerCase())
+    : [];
+  // Contas antigas sem campos de papel são motoristas por padrão no NVU.
+  return (
+    role === "driver" ||
+    roles.includes("driver") ||
+    (!role && roles.length === 0)
+  );
+};
+
 const toTarget = (
   type: ArenaPassTargetType,
   id: string,
@@ -129,7 +142,10 @@ export async function searchArenaPassTargets(
   ) => {
     snapshot.docs.forEach((document) => {
       const data = document.data();
-      if (isActiveRecord(data)) {
+      if (
+        isActiveRecord(data) &&
+        (targetType !== "driver" || isDriverRecord(data))
+      ) {
         records.set(document.id, toTarget(targetType, document.id, data));
       }
     });
@@ -158,7 +174,11 @@ export async function searchArenaPassTargets(
 
   if (!term.includes("/")) {
     const exact = await getDoc(doc(db, "users", term));
-    if (exact.exists() && isActiveRecord(exact.data())) {
+    if (
+      exact.exists() &&
+      isActiveRecord(exact.data()) &&
+      isDriverRecord(exact.data())
+    ) {
       records.set(exact.id, toTarget("driver", exact.id, exact.data()));
     }
   }
