@@ -341,12 +341,12 @@ const norm = text => text.replace(/[\u00a0\u202f]/g, " ");
   // Texto como escrito (os títulos do Rota são maiúsculos só no visual: text-transform).
   const plainText = locator => locator.evaluate(root => { const tag = document.createElement("style"); tag.textContent = "*{text-transform:none!important}"; document.head.append(tag); const text = root.innerText; tag.remove(); return text; });
   const arenaText = async page => norm(await plainText(page.getByTestId("senior-arena-sheet")));
-  await check("Arena NVU: UMA opção no Painel Sênior (substitui Eventos, Pagamentos e Financeiro), abre em Eventos quando nada espera e tem 4 abas", async () => {
+  await check("Arena NVU: UMA opção no Painel Sênior (substitui Eventos, Pagamentos e Financeiro), abre em Eventos quando nada espera e tem 5 abas", async () => {
     const { context, page } = await open("options"); await page.getByTestId("senior-options-sheet").waitFor();
     for (const old of ["Eventos da Arena", "Pagamentos da Arena", "Financeiro da Arena"]) assert.equal(await page.getByText(old, { exact: true }).count(), 0, old + " não existe mais");
     await page.locator('[data-action="arena"]').click(); await page.getByTestId("senior-arena-sheet").waitFor(); assert.equal(await page.getByTestId("senior-options-sheet").count(), 0, "Opções fechou"); assert.equal(await page.evaluate(() => window.__selected), "arena");
     await sheetAtBottom(page); assert.equal(await page.locator(".nvu-central-sheet > header h2").textContent(), "Arena NVU");
-    assert.deepEqual(await page.getByRole("tab").allTextContents(), ["Conferir", "Eventos", "Resumo", "Ajustes"]);
+    assert.deepEqual(await page.getByRole("tab").allTextContents(), ["Conferir", "Eventos", "Resumo", "Ajustes", "Acesso Beta"]);
     assert.equal(await tabBtn(page, "Eventos").getAttribute("aria-selected"), "true", "sem pendências abre em Eventos"); await page.locator('[data-action="new-event"]').waitFor(); await context.close();
   });
   await check("Arena NVU › Conferir: UMA fila para passe, desafio e evento; comprovante, avisos de repetição, aprovar pede conferir, recusar com motivo pronto, saque com código", async () => {
