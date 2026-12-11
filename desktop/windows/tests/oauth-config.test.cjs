@@ -17,6 +17,22 @@ test('Config local vazia não apaga o ID do cliente Desktop empacotado', t => {
   assert.equal(config.clientSecret, 'local-desktop-secret', 'segredo local é preservado sem entrar no pacote público');
 });
 
+test('JSON original baixado do Google em formato installed é aceito', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nvu-oauth-downloaded-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const packagedPath = path.join(dir, 'packaged.json');
+  const userPath = path.join(dir, 'google-oauth.json');
+  fs.writeFileSync(packagedPath, JSON.stringify({ clientId: 'packaged.apps.googleusercontent.com' }));
+  fs.writeFileSync(userPath, JSON.stringify({ installed: {
+    client_id: 'downloaded.apps.googleusercontent.com',
+    client_secret: 'downloaded-desktop-secret',
+    redirect_uris: ['http://localhost']
+  } }));
+  const config = loadOAuthConfig({ packagedPath, userPath, env: {} });
+  assert.equal(config.clientId, 'downloaded.apps.googleusercontent.com');
+  assert.equal(config.clientSecret, 'downloaded-desktop-secret');
+});
+
 test('ID local não vazio continua como override e ambiente tem prioridade', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nvu-oauth-config-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
