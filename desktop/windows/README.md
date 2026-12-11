@@ -67,9 +67,10 @@ Aplicativo e jogos rodam com permissões normais. Só quando o Windows nega a gr
 ## Configurações externas (login Google e servidor)
 
 ### Login Google
-- O cliente OAuth é do tipo **Desktop** (público, com PKCE), do projeto Firebase `vtc-frota-log`. Para qualquer pessoa entrar, a tela de consentimento OAuth precisa estar **«Em produção»** (em «Teste» só entram os e-mails cadastrados).
-- Ordem de leitura da configuração: variáveis de ambiente `NVU_GOOGLE_DESKTOP_CLIENT_ID` / `NVU_GOOGLE_DESKTOP_CLIENT_SECRET` → `%APPDATA%\NVU PRO\google-oauth.json` (se existir) → `config/google-oauth.json` empacotado. Confira configurações locais antigas ao atualizar.
-- No Git, `config/google-oauth.json` tem o `clientSecret` **vazio de propósito** (o repositório é público). O instalador com login só sai do fluxo da comunidade, que grava o arquivo a partir dos Secrets do ambiente `windows-release`. Para compilar localmente, preencha `clientId` e `clientSecret` (iguais a `installed.client_id` e `installed.client_secret` do JSON baixado do Google) **sem commitar**.
+- O cliente OAuth é do tipo **Desktop** (`installed`), do projeto Firebase `vtc-frota-log`. O aplicativo usa navegador externo, retorno local e PKCE. Para qualquer pessoa entrar, a tela de consentimento OAuth precisa estar **«Em produção»** (em «Teste» só entram os e-mails cadastrados).
+- Para clientes OAuth Desktop, o Google documenta `client_secret` como **opcional** na troca de código. O ID do cliente é público e já fica em `config/google-oauth.json`; não é necessário embutir um segredo privado no ZIP portátil ou no instalador.
+- O retorno de loopback precisa usar exatamente `http://127.0.0.1:<porta>`, sem caminho adicional. O mesmo URI é enviado na autorização e na troca do código; o fluxo usa PKCE S256.
+- Ordem de leitura da configuração: `config/google-oauth.json` empacotado → valores não vazios em `%APPDATA%\\NVU PRO\\google-oauth.json` (se existir) → variáveis de ambiente `NVU_GOOGLE_DESKTOP_CLIENT_ID` / `NVU_GOOGLE_DESKTOP_CLIENT_SECRET`. Um campo vazio de configuração local antiga não apaga o valor empacotado.
 
 ### Servidor (Firebase `vtc-frota-log`)
 O app Windows depende de três funções, cujo código está em `functions/src`:
