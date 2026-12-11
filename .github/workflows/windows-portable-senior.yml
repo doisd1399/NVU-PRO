@@ -27,7 +27,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm --prefix desktop/windows ci --no-audit --no-fund
-      - name: Assegurar que o artefato público não contém segredo OAuth
+      - name: Validar cliente OAuth Desktop público (PKCE; sem client_secret)
         shell: pwsh
         run: |
           $cfg = Get-Content desktop/windows/config/google-oauth.json -Raw | ConvertFrom-Json
@@ -97,7 +97,7 @@ jobs:
           $expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
           if ($hash -ne $expected) { throw 'SHA-256 divergente' }
           $sig = (Get-AuthenticodeSignature -LiteralPath $exe).Status
-          "PORTABLE_VERIFIED version=$v sha256=$hash signature=$sig oauthEmbedded=false" | Tee-Object -FilePath artifacts/windows/portable-verification.txt
+          "PORTABLE_VERIFIED version=$v sha256=$hash signature=$sig oauthClientSecretEmbedded=false pkce=true" | Tee-Object -FilePath artifacts/windows/portable-verification.txt
           Get-Content artifacts/windows/portable-versions.json
       - uses: actions/upload-artifact@v4
         with:
