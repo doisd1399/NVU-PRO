@@ -70,7 +70,7 @@ Aplicativo e jogos rodam com permissões normais. Só quando o Windows nega a gr
 - O cliente OAuth é do tipo **Desktop** (`installed`), do projeto Firebase `vtc-frota-log`. O aplicativo usa navegador externo, retorno local e PKCE. Para qualquer pessoa entrar, a tela de consentimento OAuth precisa estar **«Em produção»** (em «Teste» só entram os e-mails cadastrados).
 - Para clientes OAuth Desktop, o Google documenta `client_secret` como **opcional** na troca de código. O ID do cliente é público e já fica em `config/google-oauth.json`; não é necessário embutir um segredo privado no ZIP portátil ou no instalador.
 - O retorno de loopback precisa usar exatamente `http://127.0.0.1:<porta>`, sem caminho adicional. O mesmo URI é enviado na autorização e na troca do código; o fluxo usa PKCE S256.
-- Ordem de leitura da configuração: `config/google-oauth.json` empacotado → valores não vazios em `%APPDATA%\NVU PRO\google-oauth.json` (se existir) → variáveis de ambiente `NVU_GOOGLE_DESKTOP_CLIENT_ID` / `NVU_GOOGLE_DESKTOP_CLIENT_SECRET`. Um campo vazio de configuração local antiga não apaga o valor empacotado.
+- Ordem de leitura da configuração: `config/google-oauth.json` empacotado → valores não vazios em `%APPDATA%\NVU PRO\google-oauth.json` (se existir) → variável de ambiente `NVU_GOOGLE_DESKTOP_CLIENT_ID`. Um campo vazio de configuração local antiga não apaga o valor empacotado.
 
 ### Servidor (Firebase `vtc-frota-log`)
 O app Windows depende de três funções, cujo código está em `functions/src`:
