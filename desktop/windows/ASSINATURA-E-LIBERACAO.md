@@ -29,11 +29,11 @@ Uma vez só:
    - **Required reviewers:** você mesmo, para aprovar cada release;
    - **Deployment branches:** apenas `dist-build`;
    - **Environment secret opcional:** `NVU_GOOGLE_DESKTOP_CLIENT_ID` (somente para substituir o ID público já presente em `desktop/windows/config/google-oauth.json`). Não cadastre nem distribua `client_secret` para o cliente Desktop; o fluxo PKCE não depende dele.
-   O ensaio roda num ambiente à parte (`windows-ensaio`), sem Secrets, então nunca enxerga o cliente OAuth.
+   O ensaio roda num ambiente à parte (`windows-ensaio`), sem Secrets; usa o ID público já versionado e PKCE.
 
 A cada versão:
 3. **Dispare** com um commit (ou o merge de um PR) na `dist-build` cuja mensagem traga **`[win-comunidade]`**, como os outros fluxos do projeto, que rodam por push na `dist-build`. Sem a marca nada roda; a marca fora da `dist-build` é ignorada. Alternativa: **Actions → "NVU Windows - versão da comunidade (SEM assinatura)" → Run workflow** (o botão só aparece com o arquivo na branch padrão).
-4. O fluxo espera a **sua aprovação** (se você marcou *Required reviewers*), constrói no Windows, roda os testes, instala e confere o resultado, gera a prova de origem (attestation) do GitHub e cria um **rascunho** de release (o instalador contém apenas o ID público do cliente Desktop e usa PKCE). Se faltar um Secret, ele para com `BLOQUEIO` e não cria nada.
+4. O fluxo espera a **sua aprovação** (se você marcou *Required reviewers*), constrói no Windows, roda os testes, instala e confere o resultado, gera a prova de origem (attestation) do GitHub e cria um **rascunho** de release (o instalador contém apenas o ID público do cliente Desktop e usa PKCE). Se o ID público do cliente Desktop estiver ausente, ele para com `BLOQUEIO` e não cria nada.
 5. Em **Releases**, abra o rascunho, baixe os arquivos, rode `Verificar-NVU.ps1` (deve dar `OK`) e o roteiro `ROTEIRO-TESTE-ETS2-ATS.md` nos dois jogos.
 6. Só então **Publish release**. O texto do rascunho já explica o aviso do SmartScreen e como conferir o arquivo (SHA-256 e `gh attestation verify`).
 
