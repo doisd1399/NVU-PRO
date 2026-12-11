@@ -176,7 +176,7 @@ export async function requireArenaBetaAccess(database: DB, context: Context, raw
   }
 
   const userSnapshot = await database.collection("users").doc(uid).get();
-  if (!userSnapshot.exists || !isActiveAccountRecord(userSnapshot.data() || {})) {
+  if (!userSnapshot.exists || !isActiveAccountRecord(userSnapshot.data() || {}) || !isDriverProfile(userSnapshot.data() || {})) {
     throw new functions.https.HttpsError("permission-denied", "O perfil do motorista não está ativo.");
   }
   const snapshot = await passRef(database, "driver", uid).get();
