@@ -23,8 +23,15 @@ function filesIn(dir, prefix = '') {
 }
 async function build() {
   verifyPlugin(path.join(__dirname, 'plugin/bin/nvu_scs_telemetry.dll'));
+  const oauthConfigPath = path.join(__dirname, 'config/google-oauth.json');
+  const oauthConfig = JSON.parse(fs.readFileSync(oauthConfigPath, 'utf8'));
+  assert.match(String(oauthConfig.clientId || ''), /^[0-9]+-[a-z0-9-]+\.apps\.googleusercontent\.com$/i, 'A valid Google OAuth Desktop client ID is required');
+  assert.ok(typeof oauthConfig.clientSecret === 'string' && oauthConfig.clientSecret.trim(), 'The protected Google OAuth Desktop client secret must be injected before packaging');
   const unpacked = path.join(out, 'win-unpacked'), archive = path.join(unpacked, 'resources/app.asar');
   assert.equal(JSON.parse(asar.extractFile(archive, 'package.json')).version, config.version, 'Rebuild the Windows application before packaging');
+  const archivedOAuth = JSON.parse(asar.extractFile(archive, 'config/google-oauth.json'));
+  assert.equal(archivedOAuth.clientId, oauthConfig.clientId, 'Packaged OAuth client ID must match build input');
+  assert.equal(archivedOAuth.clientSecret, oauthConfig.clientSecret, 'Packaged OAuth Desktop credential must match build input');
   for (const file of ['main.cjs', 'preload.cjs', ...['core', 'ui', 'config'].flatMap(dir => filesIn(path.join(__dirname, dir)).map(file => path.join(dir, file)))])
     {
       // ASAR APIs use the host path separator for archive lookups. Keep all
@@ -53,9 +60,9 @@ async function build() {
   try {
     const appFolder = `NVU-PRO-Windows-${config.version}`;
     fs.cpSync(unpacked, path.join(stage, appFolder), { recursive: true });
-    fs.writeFileSync(path.join(stage, appFolder, 'LEIA-ME.txt'), `NVU PRO Windows ${config.version} — versão sem instalação\r\n\r\nExtraia TODO o ZIP para uma pasta do seu usuário. Abra NVU PRO.exe dentro dessa pasta, mantendo todos os arquivos e a pasta resources juntos.\r\nEntre com a conta Google que já usa na NVU. ${JSON.parse(fs.readFileSync(path.join(__dirname, 'config/google-oauth.json'), 'utf8')).clientSecret ? 'O cliente OAuth Desktop acompanha esta edição.' : 'Edição sem credencial OAuth Desktop embutida: o login Google exige a configuração local já autorizada pelo administrador em %APPDATA%\\\\NVU PRO\\\\google-oauth.json. Não coloque credenciais em arquivos públicos.'}\r\nFeche o simulador, use PRO → Simuladores → Preparar simulador e reabra o jogo. Preserve dados e pendências.\r\nSem botão flutuante. Ctrl+N abre/oculta o assistente. Todas as ações usam mouse. Sol/lua altera o tema. A camada aberta recebe o mouse na área útil do monitor; oculte para retornar aos controles do jogo. Avisos no topo não tomam o foco.\r\nA sessão e as pendências continuam em %APPDATA%\\NVU PRO. Esta edição usa os mesmos dados da aplicação instalada.\r\nSem assinatura digital enquanto não houver certificado configurado.\r\n`);
+    fs.writeFileSync(path.join(stage, appFolder, 'LEIA-ME.txt'), `NVU PRO Windows ${config.version} — versão sem instalação\r\n\r\nExtraia TODO o ZIP para uma pasta do seu usuário. Abra NVU PRO.exe dentro dessa pasta, mantendo todos os arquivos e a pasta resources juntos.\r\nO login Google já vem configurado nesta edição. Basta abrir NVU PRO.exe e entrar com a mesma conta Google usada na NVU. Não copie arquivos, não edite configurações e não configure variáveis.\\r\\nFeche o simulador, use PRO → Simuladores → Preparar simulador e reabra o jogo. Preserve dados e pendências.\r\nSem botão flutuante. Ctrl+N abre/oculta o assistente. Todas as ações usam mouse. Sol/lua altera o tema. A camada aberta recebe o mouse na área útil do monitor; oculte para retornar aos controles do jogo. Avisos no topo não tomam o foco.\r\nA sessão e as pendências continuam em %APPDATA%\\NVU PRO. Esta edição usa os mesmos dados da aplicação instalada.\r\nSem assinatura digital enquanto não houver certificado configurado.\r\n`);
     await zip(`NVU-PRO-Windows-${config.version}-x64-Portable.zip`, appFolder, 5);
-    fs.writeFileSync(path.join(out, 'zip-delivery.json'), JSON.stringify({ version: config.version, note: 'Secondary artifact. The main deliverable is NVU-PRO-Setup-<version>-x64.exe.', files: zipFiles }, null, 2) + '\n');
+    fs.writeFileSync(path.join(out, 'zip-delivery.json'), JSON.stringify({ version: config.version, note: 'Primary deliverable: portable ZIP with Google OAuth Desktop configuration. Distribute only through the restricted draft release.', files: zipFiles }, null, 2) + '\n');
   } finally { fs.rmSync(stage, { recursive: true, force: true }); }
 }
 build().catch(error => { console.error(error.message); process.exitCode = 1; });
