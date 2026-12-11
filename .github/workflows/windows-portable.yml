@@ -39,6 +39,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'NVU production build failed.' }
           if (-not (Test-Path 'dist/index.html')) { throw 'dist/index.html was not generated.' }
 
+      - name: Validate portable launcher
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'windows-portable/Start-NVU.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            throw 'PowerShell launcher syntax validation failed.'
+          }
+          if (-not (Select-String -Path 'windows-portable/Iniciar NVU.bat' -Pattern 'Start-NVU.ps1' -Quiet)) {
+            throw 'Windows launcher does not call Start-NVU.ps1.'
+          }
+
       - name: Package portable Windows application
         shell: pwsh
         run: |
@@ -51,146 +65,8 @@ jobs:
           $appDir = Join-Path $packageDir 'app'
           New-Item -ItemType Directory -Force -Path $appDir | Out-Null
           Copy-Item -Path 'dist\*' -Destination $appDir -Recurse -Force
-
-          $server = @'
-          $ErrorActionPreference = 'Stop'
-          $appRoot = Join-Path $PSScriptRoot 'app'
-          $indexFile = Join-Path $appRoot 'index.html'
-          if (-not (Test-Path -LiteralPath $indexFile -PathType Leaf)) {
-            Write-Host 'Arquivos do NVU não encontrados. Extraia o ZIP inteiro antes de abrir.' -ForegroundColor Red
-            Read-Host 'Pressione ENTER para sair'
-            exit 1
-          }
-
-          function Send-Response {
-            param(
-              [System.Net.Sockets.NetworkStream]$Stream,
-              [string]$Status,
-              [string]$ContentType,
-              [byte[]]$Body,
-              [string]$Method
-            )
-            $headerText = "HTTP/1.1 $Status`r`nContent-Type: $ContentType`r`nContent-Length: $($Body.Length)`r`nCache-Control: no-store`r
-X-Content-Type-Options: nosniff`r`nConnection: close`r
-`r`n"
-            $headerBytes = [System.Text.Encoding]::ASCII.GetBytes($headerText)
-            $Stream.Write($headerBytes, 0, $headerBytes.Length)
-            if ($Method -ne 'HEAD' -and $Body.Length -gt 0) {
-              $Stream.Write($Body, 0, $Body.Length)
-            }
-            $Stream.Flush()
-          }
-
-          $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
-          try {
-            $listener.Start()
-            $port = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port
-            $url = "http://127.0.0.1:$port/"
-            Write-Host ''
-            Write-Host 'NVU Windows portátil iniciado.' -ForegroundColor Green
-            Write-Host "Endereço local: $url"
-            Write-Host 'Mantenha esta janela aberta enquanto usa o NVU.'
-            Write-Host 'Para encerrar, feche esta janela.'
-            Start-Sleep -Milliseconds 400
-            Start-Process $url
-
-            $rootFull = [System.IO.Path]::GetFullPath($appRoot).TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
-            while ($true) {
-              $client = $null
-              $reader = $null
-              try {
-                $client = $listener.AcceptTcpClient()
-                $stream = $client.GetStream()
-                $reader = [System.IO.StreamReader]::new($stream, [System.Text.Encoding]::ASCII, $false, 1024, $true)
-                $requestLine = $reader.ReadLine()
-                if ([string]::IsNullOrWhiteSpace($requestLine)) { continue }
-                $parts = $requestLine -split ' '
-                if ($parts.Count -lt 2) { continue }
-                $method = $parts[0].ToUpperInvariant()
-                if ($method -notin @('GET', 'HEAD')) {
-                  $body = [System.Text.Encoding]::UTF8.GetBytes('Method not allowed')
-                  Send-Response -Stream $stream -Status '405 Method Not Allowed' -ContentType 'text/plain; charset=utf-8' -Body $body -Method $method
-                  continue
-                }
-                $uri = [System.Uri]::new("http://127.0.0.1:$port$($parts[1])")
-                $relative = [System.Uri]::UnescapeDataString($uri.AbsolutePath.TrimStart('/'))
-                if ([string]::IsNullOrWhiteSpace($relative)) { $relative = 'index.html' }
-                $candidate = [System.IO.Path]::GetFullPath((Join-Path $appRoot ($relative -replace '/', [System.IO.Path]::DirectorySeparatorChar)))
-                if (-not $candidate.StartsWith($rootFull, [System.StringComparison]::OrdinalIgnoreCase)) {
-                  $body = [System.Text.Encoding]::UTF8.GetBytes('Forbidden')
-                  Send-Response -Stream $stream -Status '403 Forbidden' -ContentType 'text/plain; charset=utf-8' -Body $body -Method $method
-                  continue
-                }
-                if (Test-Path -LiteralPath $candidate -PathType Container) {
-                  $candidate = Join-Path $candidate 'index.html'
-                }
-                if (-not (Test-Path -LiteralPath $candidate -PathType Leaf)) {
-                  if ([System.IO.Path]::HasExtension($relative)) {
-                    $body = [System.Text.Encoding]::UTF8.GetBytes('Not found')
-                    Send-Response -Stream $stream -Status '404 Not Found' -ContentType 'text/plain; charset=utf-8' -Body $body -Method $method
-                    continue
-                  }
-                  $candidate = $indexFile
-                }
-                $extension = [System.IO.Path]::GetExtension($candidate).ToLowerInvariant()
-                $contentType = switch ($extension) {
-                  '.html' { 'text/html; charset=utf-8' }
-                  '.js' { 'text/javascript; charset=utf-8' }
-                  '.mjs' { 'text/javascript; charset=utf-8' }
-                  '.css' { 'text/css; charset=utf-8' }
-                  '.json' { 'application/json; charset=utf-8' }
-                  '.map' { 'application/json; charset=utf-8' }
-                  '.svg' { 'image/svg+xml' }
-                  '.png' { 'image/png' }
-                  '.jpg' { 'image/jpeg' }
-                  '.jpeg' { 'image/jpeg' }
-                  '.webp' { 'image/webp' }
-                  '.gif' { 'image/gif' }
-                  '.ico' { 'image/x-icon' }
-                  '.woff' { 'font/woff' }
-                  '.woff2' { 'font/woff2' }
-                  '.ttf' { 'font/ttf' }
-                  '.wasm' { 'application/wasm' }
-                  '.gz' { 'application/gzip' }
-                  '.mp3' { 'audio/mpeg' }
-                  '.pdf' { 'application/pdf' }
-                  '.xml' { 'application/xml' }
-                  '.txt' { 'text/plain; charset=utf-8' }
-                  default { 'application/octet-stream' }
-                }
-                $body = [System.IO.File]::ReadAllBytes($candidate)
-                Send-Response -Stream $stream -Status '200 OK' -ContentType $contentType -Body $body -Method $method
-              }
-              catch {
-                Write-Host ("Falha ao atender uma solicitação: " + $_.Exception.Message) -ForegroundColor Yellow
-                if ($null -ne $client -and $client.Connected) {
-                  try {
-                    $stream = $client.GetStream()
-                    $body = [System.Text.Encoding]::UTF8.GetBytes('Internal server error')
-                    Send-Response -Stream $stream -Status '500 Internal Server Error' -ContentType 'text/plain; charset=utf-8' -Body $body -Method 'GET'
-                  } catch {}
-                }
-              }
-              finally {
-                if ($null -ne $reader) { $reader.Dispose() }
-                if ($null -ne $client) { $client.Close() }
-              }
-            }
-          }
-          finally {
-            $listener.Stop()
-          }
-          '@
-          [System.IO.File]::WriteAllText((Join-Path $packageDir 'Start-NVU.ps1'), $server, [System.Text.UTF8Encoding]::new($true))
-
-          $launcher = @'
-          @echo off
-          title NVU - Windows Portatil
-          cd /d "%~dp0"
-          powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0Start-NVU.ps1"
-          if errorlevel 1 pause
-          '@
-          [System.IO.File]::WriteAllText((Join-Path $packageDir 'Iniciar NVU.bat'), $launcher, [System.Text.Encoding]::ASCII)
+          Copy-Item -LiteralPath 'windows-portable/Start-NVU.ps1' -Destination $packageDir
+          Copy-Item -LiteralPath 'windows-portable/Iniciar NVU.bat' -Destination $packageDir
 
           $readme = @"
           NVU WINDOWS PORTATIL
@@ -200,7 +76,7 @@ X-Content-Type-Options: nosniff`r`nConnection: close`r
           RUNTIME: $runtime
 
           COMO ABRIR
-          1. Extraia a pasta NVU-Windows-Portable-$version para um local do computador.
+          1. Extraia o ZIP para uma pasta do computador.
           2. Abra a pasta extraida.
           3. Clique duas vezes em "Iniciar NVU.bat".
           4. O NVU sera aberto no navegador padrao do Windows.
@@ -210,14 +86,14 @@ X-Content-Type-Options: nosniff`r`nConnection: close`r
           - Precisa de internet para login Google, dados e servicos online.
           - Mantenha a janela preta aberta enquanto usa o NVU.
           - Para encerrar, feche a janela preta.
-          - O pacote nao altera nem apaga dados existentes na conta NVU.
-          - Esta versao usa o aplicativo web oficial empacotado localmente e um servidor local restrito ao proprio computador.
+          - O pacote nao apaga nem altera dados existentes na conta NVU.
+          - O aplicativo web fica empacotado no ZIP; a conexao com os servicos online continua sendo feita pela internet.
           "@
           [System.IO.File]::WriteAllText((Join-Path $packageDir 'LEIA-ME.txt'), $readme, [System.Text.UTF8Encoding]::new($true))
 
           $archive = Join-Path $env:GITHUB_WORKSPACE "$folderName.zip"
           if (Test-Path $archive) { Remove-Item $archive -Force }
-          Compress-Archive -Path $packageDir -DestinationPath $archive -CompressionLevel Optimal
+          Compress-Archive -Path (Join-Path $packageDir '*') -DestinationPath $archive -CompressionLevel Optimal
           $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content -Path (Join-Path $env:GITHUB_WORKSPACE "$folderName.sha256.txt") -Value "$hash  $folderName.zip" -Encoding ASCII
           Write-Host "Created $archive"
