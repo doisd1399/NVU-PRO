@@ -13,8 +13,9 @@ function classifyTokenFailure(status, body, grantType = '') {
     return ['GOOGLE_TOKEN_REVOKED', 'A sessão do Google expirou ou foi revogada. Entre novamente.'];
   if (oauth === 'redirect_uri_mismatch')
     return ['GOOGLE_REDIRECT_URI_MISMATCH', 'O endereço de retorno do login Google não corresponde ao aplicativo NVU. Atualize o aplicativo.'];
-  if (oauth === 'invalid_request' && /client_secret\s+is\s+missing/i.test(String(body?.error_description || '')))
-    return ['GOOGLE_CLIENT_SECRET_REQUIRED', 'O Google exige o segredo do cliente OAuth Desktop nesta configuração. Configure clientSecret no arquivo local de login do NVU e tente novamente.'];
+  const detail = String(body?.error_description || '');
+  if (oauth === 'invalid_request' && /(?:client_secret.*(?:missing|required)|(?:missing|required).*client_secret)/i.test(detail))
+    return ['GOOGLE_CLIENT_SECRET_REQUIRED', 'Esta cópia do NVU está sem a credencial OAuth Desktop incluída. Baixe a versão completa corrigida; não é necessário configurar arquivos manualmente.'];
   if (oauth === 'invalid_request')
     return ['GOOGLE_INVALID_REQUEST', 'O Google recusou os parâmetros do login. Atualize o aplicativo e tente novamente.'];
   if (['invalid_client', 'unauthorized_client', 'deleted_client'].includes(oauth))
