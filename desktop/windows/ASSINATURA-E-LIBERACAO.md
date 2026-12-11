@@ -7,13 +7,13 @@ Documento de quem publica a versão. Quem só instala usa o instalador e o `GUIA
 - O instalador sai **sem assinatura**: `release-manifest.json` → `signing.status = unsigned`, `productionReady = false`. Sem certificado nem serviço de assinatura, nada é assinado e o fluxo de release assinado **para** com o bloqueio exato.
 - Assinar troca "Editor desconhecido" pelo nome verificado do editor e deixa a origem comprovável. Mesmo assinado, o SmartScreen pode avisar no começo: a reputação se constrói com o tempo (a Microsoft informa que, desde 2024, nem o certificado EV pula essa etapa).
 - Certificado autoassinado não vale confiança pública. O CI usa um descartável só para provar o encanamento.
-- Configuração externa feita pelo dono do projeto em 03/11/2026: tela de consentimento do Google **Em produção** (tipo Externo, sem escopos sensíveis ou restritos) e ambiente `windows-release` no GitHub com revisor obrigatório, branch `dist-build` e os dois Secrets do cliente OAuth. O que ainda não foi provado até o primeiro release: gravar o segredo no instalador, a prova de origem (attestation) e a criação do rascunho.
+- Configuração externa feita pelo dono do projeto em 03/11/2026: tela de consentimento do Google **Em produção** (tipo Externo, sem escopos sensíveis ou restritos) e ambiente `windows-release` no GitHub com revisor obrigatório e branch `dist-build`. O cliente OAuth é do tipo Desktop e usa PKCE; o `client_secret` é opcional e não precisa ser incluído no artefato. O que ainda não foi provado até o primeiro release: a prova de origem (attestation) e a criação do rascunho.
 
 ## 2. Caminhos SEM custo (pesquisados em 02/11/2026; confira na Microsoft/SignPath antes de decidir)
 
 | Caminho | Custo | O que o usuário vê | Exige | Situação |
 |---|---|---|---|---|
-| **A. Versão da comunidade sem assinatura** (GitHub Releases) | R$ 0 | Tela azul do SmartScreen: *Mais informações → Executar assim mesmo*. PCs de empresa podem bloquear de vez. | Nada além dos Secrets do OAuth | **Pronto agora** (seção 3) |
+| **A. Versão da comunidade sem assinatura** (GitHub Releases) | R$ 0 | Tela azul do SmartScreen: *Mais informações → Executar assim mesmo*. PCs de empresa podem bloquear de vez. | Nenhum segredo OAuth; o cliente Desktop usa PKCE | **Pronto agora** (seção 3) |
 | **B. Microsoft Store com pacote MSIX** | R$ 0 (registro de pessoa física gratuito desde set/2025) | Nenhum aviso: a Microsoft assina o pacote na certificação | Empacotar em MSIX, passar na certificação e adaptar o fluxo de elevação do plugin (pacote da Store tem restrições) | Possível; é trabalho de engenharia (fase 2) |
 | **C. SignPath Foundation** | R$ 0 | Assinado com certificado OV da SignPath Foundation | **Código aberto**: licença aprovada pela OSI em todos os componentes, sem partes proprietárias, projeto ativo e já lançado, MFA, papéis autor/revisor/aprovador, página "Code signing policy". Aceitação é discricionária. | Só se você decidir abrir o código |
 
@@ -28,12 +28,12 @@ Uma vez só:
 2. **GitHub** → Settings → Environments → **`windows-release`** (o GitHub cria sozinho na primeira execução que o cita):
    - **Required reviewers:** você mesmo, para aprovar cada release;
    - **Deployment branches:** apenas `dist-build`;
-   - **Environment secrets:** `NVU_GOOGLE_DESKTOP_CLIENT_ID` e `NVU_GOOGLE_DESKTOP_CLIENT_SECRET` (os valores do cliente OAuth «NVU PRO Windows» no Google Cloud, ou do seu `desktop/windows/config/google-oauth.json` local; o repositório público guarda o segredo vazio de propósito).
+   - **Environment secret opcional:** `NVU_GOOGLE_DESKTOP_CLIENT_ID` (somente para substituir o ID público já presente em `desktop/windows/config/google-oauth.json`). Não cadastre nem distribua `client_secret` para o cliente Desktop; o fluxo PKCE não depende dele.
    O ensaio roda num ambiente à parte (`windows-ensaio`), sem Secrets, então nunca enxerga o cliente OAuth.
 
 A cada versão:
 3. **Dispare** com um commit (ou o merge de um PR) na `dist-build` cuja mensagem traga **`[win-comunidade]`**, como os outros fluxos do projeto, que rodam por push na `dist-build`. Sem a marca nada roda; a marca fora da `dist-build` é ignorada. Alternativa: **Actions → "NVU Windows - versão da comunidade (SEM assinatura)" → Run workflow** (o botão só aparece com o arquivo na branch padrão).
-4. O fluxo espera a **sua aprovação** (se você marcou *Required reviewers*), constrói no Windows, roda os testes, instala e confere o resultado, gera a prova de origem (attestation) do GitHub e cria um **rascunho** de release (o instalador carrega o segredo OAuth, por isso não vai como artefato público). Se faltar um Secret, ele para com `BLOQUEIO` e não cria nada.
+4. O fluxo espera a **sua aprovação** (se você marcou *Required reviewers*), constrói no Windows, roda os testes, instala e confere o resultado, gera a prova de origem (attestation) do GitHub e cria um **rascunho** de release (o instalador contém apenas o ID público do cliente Desktop e usa PKCE). Se faltar um Secret, ele para com `BLOQUEIO` e não cria nada.
 5. Em **Releases**, abra o rascunho, baixe os arquivos, rode `Verificar-NVU.ps1` (deve dar `OK`) e o roteiro `ROTEIRO-TESTE-ETS2-ATS.md` nos dois jogos.
 6. Só então **Publish release**. O texto do rascunho já explica o aviso do SmartScreen e como conferir o arquivo (SHA-256 e `gh attestation verify`).
 
