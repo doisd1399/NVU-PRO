@@ -22,7 +22,7 @@ test('JSON original baixado do Google em formato installed é aceito', t => {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const packagedPath = path.join(dir, 'packaged.json');
   const userPath = path.join(dir, 'google-oauth.json');
-  fs.writeFileSync(packagedPath, JSON.stringify({ clientId: 'packaged.apps.googleusercontent.com' }));
+  fs.writeFileSync(packagedPath, JSON.stringify({}));
   fs.writeFileSync(userPath, JSON.stringify({ installed: {
     client_id: 'downloaded.apps.googleusercontent.com',
     client_secret: 'downloaded-desktop-secret',
@@ -38,11 +38,11 @@ test('ID local não vazio continua como override e ambiente tem prioridade', t =
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const packagedPath = path.join(dir, 'packaged.json');
   const userPath = path.join(dir, 'user.json');
-  fs.writeFileSync(packagedPath, JSON.stringify({ clientId: 'packaged.apps.googleusercontent.com' }));
+  fs.writeFileSync(packagedPath, JSON.stringify({ clientId: 'packaged.apps.googleusercontent.com', clientSecret: 'packaged-desktop-secret' }));
   fs.writeFileSync(userPath, JSON.stringify({ clientId: 'old.apps.googleusercontent.com', clientSecret: 'legacy-secret' }));
   const config = loadOAuthConfig({ packagedPath, userPath, env: {} });
-  assert.equal(config.clientId, 'old.apps.googleusercontent.com');
-  assert.equal(config.clientSecret, 'legacy-secret');
+  assert.equal(config.clientId, 'packaged.apps.googleusercontent.com', 'cliente empacotado vence configuração antiga');
+  assert.equal(config.clientSecret, 'packaged-desktop-secret', 'credencial empacotada vence segredo local antigo');
   const overridden = loadOAuthConfig({ packagedPath, userPath, env: { NVU_GOOGLE_DESKTOP_CLIENT_ID: 'env.apps.googleusercontent.com', NVU_GOOGLE_DESKTOP_CLIENT_SECRET: 'env-desktop-secret' } });
   assert.equal(overridden.clientId, 'env.apps.googleusercontent.com');
   assert.equal(overridden.clientSecret, 'env-desktop-secret');
