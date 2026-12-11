@@ -27,6 +27,13 @@ function loadOAuthConfig({ packagedPath, userPath, env = process.env }) {
       nonEmptyString(env?.NVU_GOOGLE_DESKTOP_CLIENT_ID) ||
       nonEmptyString(user.clientId) ||
       nonEmptyString(packaged.clientId),
+    // Google documents this as optional for Desktop clients, but some token
+    // endpoint configurations still reject the exchange without it. Keep it
+    // out of public packages; allow a per-user file or environment override.
+    clientSecret:
+      nonEmptyString(env?.NVU_GOOGLE_DESKTOP_CLIENT_SECRET) ||
+      nonEmptyString(user.clientSecret) ||
+      nonEmptyString(packaged.clientSecret),
   };
 
 }
