@@ -32,6 +32,20 @@ jobs:
       - run: npm --prefix desktop/windows ci
       - run: npm run windows:plugin
       - run: npm run lint
+      - name: Compile real NSIS CRC test fixture
+        shell: pwsh
+        working-directory: desktop/windows/tests/fixtures
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cmd = Get-Command makensis.exe -ErrorAction SilentlyContinue
+          $nsis = if ($cmd) { $cmd.Source } else { Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe' }
+          if (-not (Test-Path -LiteralPath $nsis)) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'NSIS installation failed' }
+          }
+          if (-not (Test-Path -LiteralPath $nsis)) { throw 'makensis.exe not found' }
+          & $nsis /V2 nsis-crc.nsi
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath 'nsis-crc.exe')) { throw 'NSIS test fixture compilation failed' }
       - run: npm run test:windows
       - run: npm run windows:portable
       - name: Smoke test actual portable executable
