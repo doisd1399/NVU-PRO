@@ -8,8 +8,6 @@ import { Button } from "../components/ui/Button";
 import { StableImage } from "../components/common/StableImage";
 import { repairApprovedMembership } from "../services/recruitmentAccessService";
 import { toast } from "sonner";
-import { db } from "../lib/firebase";
-import { doc, setDoc } from "firebase/firestore";
 import {
   ShieldAlert,
   CheckCircle2,
@@ -47,6 +45,10 @@ export default function ApplicationStatus() {
     const currentApplicationId = String(
       (currentUser as any)?.currentRecruitmentApplicationId || "",
     ).trim();
+    const companyApplicationId = String(currentUser?.currentCompanyRegistrationId || "").trim();
+    // An explicit route is preferred; old company-only records still have the legacy pointer.
+    if (currentApplicationId && currentUser?.currentRecruitmentType !== "company_registration") return currentApplicationId;
+    if (companyApplicationId) return companyApplicationId;
     if (currentApplicationId) return currentApplicationId;
     if (typeof window === "undefined") return "";
     return window.sessionStorage.getItem(PENDING_RECRUITMENT_APPLICATION_ID_KEY)?.trim() || "";
@@ -113,42 +115,8 @@ export default function ApplicationStatus() {
       })
     | null;
 
-  React.useEffect(() => {
-    if (!isCompanyRegistration || !companyRegistration || !currentUser?.id) return;
-    const currentPointer = String(
-      (currentUser as any).currentRecruitmentApplicationId || "",
-    ).trim();
-    const currentStatus = String(
-      (currentUser as any).currentRecruitmentStatus || "",
-    ).trim();
-    if (
-      currentPointer === companyRegistration.id &&
-      currentStatus === companyRegistration.status
-    ) {
-      return;
-    }
-
-    void setDoc(
-      doc(db, "users", currentUser.id),
-      {
-        applicationSubmitted: true,
-        currentRecruitmentApplicationId: companyRegistration.id,
-        currentRecruitmentStatus: companyRegistration.status,
-        currentRecruitmentType: "company_registration",
-        currentRecruitmentSimulatorId: companyRegistration.simulatorId || "",
-      },
-      { merge: true },
-    ).catch((error) => {
-      console.warn(
-        "[NVU Company Registration] Não foi possível persistir o acompanhamento da solicitação.",
-        error,
-      );
-    });
-  }, [
-    companyRegistration,
-    currentUser,
-    isCompanyRegistration,
-  ]);
+  // Status comes from the selected application document. Viewing an old
+  // registration must never overwrite either current tracking pointer.
 
   const handleLogout = async () => {
     if (typeof window !== "undefined") {

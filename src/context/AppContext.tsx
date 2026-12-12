@@ -182,6 +182,10 @@ export interface User {
   currentRecruitmentSimulatorId?: string;
   currentRecruitmentStatus?: "pending" | "approved" | "rejected";
   currentRecruitmentType?: "company_registration" | "driver_application";
+  /** Independent informational pointer; companyMembers remains the authorization source. */
+  currentCompanyRegistrationId?: string;
+  currentCompanyRegistrationStatus?: "pending" | "approved" | "rejected";
+  currentCompanyRegistrationSimulatorId?: string;
   status: "active" | "pending" | "rejected" | "inactive";
   isOnline?: boolean;
   level?: number;

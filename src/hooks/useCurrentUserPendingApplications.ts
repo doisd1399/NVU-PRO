@@ -155,6 +155,7 @@ const normalizePendingApplications = (
 export function useCurrentUserPendingApplications(
   userId?: string | null,
   email?: string | null,
+  retryEpoch = 0,
 ) {
   const cacheKey = useMemo(
     () => buildPendingApplicationsCacheKey(userId, email),
@@ -178,6 +179,7 @@ export function useCurrentUserPendingApplications(
       setApplications([]);
       setLoading(false);
       setQueryError(false);
+      setServerConfirmed(false);
       return;
     }
 
@@ -271,6 +273,8 @@ export function useCurrentUserPendingApplications(
               "[NVU Pending Applications] Falha na consulta pendente por usuário.",
               error,
             );
+            userSucceeded = false;
+            userConfirmed = false;
             userReady = true;
             publish();
           },
@@ -307,6 +311,8 @@ export function useCurrentUserPendingApplications(
               "[NVU Pending Applications] Falha na consulta pendente por e-mail.",
               error,
             );
+            emailSucceeded = false;
+            emailConfirmed = false;
             emailReady = true;
             publish();
           },
@@ -320,7 +326,7 @@ export function useCurrentUserPendingApplications(
       active = false;
       unsubscribers.forEach((unsubscribe) => unsubscribe());
     };
-  }, [cacheKey, email, userId]);
+  }, [cacheKey, email, userId, retryEpoch]);
 
   useEffect(() => {
     const legacyCompanyIds = Array.from(

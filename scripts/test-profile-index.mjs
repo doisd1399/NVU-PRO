@@ -152,4 +152,49 @@ assert.deepEqual(
   ["driver", "admin", "driver"],
 );
 
-console.log("profile-index: PASS 8 cenários");
+
+/* A pending/rejected company registration may overwrite the historical
+ * recruitment pointer, but it must never revoke an active driver membership. */
+for (const currentRecruitmentStatus of ["pending", "approved", "rejected"]) {
+  const driverWithCompanyRequest = buildProfileIndex({
+    uid: user.id,
+    memberships: [baseMembership],
+    membershipsLoaded: true,
+    companies: [company],
+    simulators,
+    currentUser: {
+      ...user,
+      currentRecruitmentApplicationId: "company-registration-2",
+      currentRecruitmentType: "company_registration",
+      currentRecruitmentStatus,
+      currentRecruitmentCompanyId: "legacy-driver-company",
+      currentRecruitmentSimulatorId: "different-simulator",
+    },
+  });
+  assert.equal(driverWithCompanyRequest.status, "ready");
+  assert.deepEqual(driverWithCompanyRequest.profiles.map(p => [p.companyId, p.role]), [["company-1", "driver"]]);
+}
+const ownerWithPendingDriverRequest = buildProfileIndex({
+  uid: user.id,
+  memberships: [{ ...baseMembership, roles: ["admin", "driver"] }],
+  membershipsLoaded: true,
+  companies: [company],
+  simulators,
+  currentUser: { ...user, currentRecruitmentType: "driver_application", currentRecruitmentStatus: "pending" },
+});
+assert.equal(ownerWithPendingDriverRequest.status, "ready");
+assert.deepEqual(ownerWithPendingDriverRequest.profiles.map(p => p.role).sort(), ["admin", "driver"]);
+
+// A recruitment pointer by itself can never grant access to a company.
+const approvedPointerWithoutMembership = buildProfileIndex({
+  uid: user.id,
+  memberships: [],
+  membershipsLoaded: true,
+  companies: [company],
+  simulators,
+  currentUser: { ...user, currentRecruitmentStatus: "approved", currentRecruitmentCompanyId: company.id, role: "admin" },
+});
+assert.equal(approvedPointerWithoutMembership.status, "empty");
+assert.equal(approvedPointerWithoutMembership.profiles.length, 0);
+console.log("profile-index: PASS 13 cenários (incluindo inscrições simultâneas e autorização canônica)");
+

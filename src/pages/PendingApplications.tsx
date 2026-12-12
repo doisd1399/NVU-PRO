@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ClipboardClock, RefreshCw } from "lucide-react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useSessionStore } from "../context/AppContext";
@@ -20,12 +20,13 @@ export default function PendingApplications() {
     refreshSession,
   } = useSessionStore();
   const { companies, allCompanies } = useCompanyStore();
+  const [pendingRetryEpoch, setPendingRetryEpoch] = useState(0);
   const {
     applications: pendingApplications,
     loading: pendingApplicationsLoading,
     queryError: pendingApplicationsQueryError,
     serverConfirmed: pendingServerConfirmed,
-  } = useCurrentUserPendingApplications(currentUser?.id, currentUser?.email);
+  } = useCurrentUserPendingApplications(currentUser?.id, currentUser?.email, pendingRetryEpoch);
   // "Nenhuma pendência" só pode ser afirmado quando o servidor confirmou os vínculos E as inscrições. Em rede fraca o app
   // recebia só o cache local (vazio) e mostrava essa frase como se fosse verdade, sem nenhuma forma de tentar de novo.
   const linkUnconfirmed = !membershipsLoaded || !pendingServerConfirmed;
@@ -42,24 +43,32 @@ export default function PendingApplications() {
     return Array.from(merged.values());
   }, [allCompanies, companies]);
 
-  // Vínculos ainda não confirmados pelo servidor: tenta de novo sozinho (ao voltar a conexão e a cada 10 s, no máximo 8 vezes)
-  // em vez de deixar a pessoa presa nesta tela. Esta rota pausa a recuperação automática da sessão, então o pedido é explícito.
+  // A recuperação de vínculos aguarda 12 s pelo listener e pode fazer três
+  // consultas de 9 s. Não reinicie o ciclo antes de ele poder terminar.
+  // A consulta de inscrições tem seu próprio listener, que também deve ser
+  // recriado em caso de erro ou ausência de confirmação do servidor.
+  const retryStatus = useCallback(() => {
+    if (!membershipsLoaded) refreshSession("manual");
+    setPendingRetryEpoch((epoch) => epoch + 1);
+  }, [membershipsLoaded, refreshSession]);
+
+  const needsRetry = linkUnconfirmed || pendingApplicationsQueryError;
   useEffect(() => {
-    if (!currentUser || membershipsLoaded) return;
+    if (!currentUser?.id || !needsRetry) return;
     let attempts = 0;
     const retry = () => {
       if (typeof navigator !== "undefined" && navigator.onLine === false) return;
       if (attempts >= 8) return;
       attempts += 1;
-      refreshSession("manual");
+      retryStatus();
     };
-    const timer = window.setInterval(retry, 10_000);
+    const timer = window.setInterval(retry, 45_000);
     window.addEventListener("online", retry);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("online", retry);
     };
-  }, [currentUser?.id, membershipsLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentUser?.id, needsRetry, retryStatus]);
 
   const handleLogout = async () => {
     await logOutApp();
@@ -104,7 +113,7 @@ export default function PendingApplications() {
           applicationsLoading={pendingApplicationsLoading}
           applicationsFailed={Boolean(pendingApplicationsQueryError)}
           companies={pendingApplicationCompanies}
-          onRetry={() => refreshSession("pending-applications-retry")}
+          onRetry={retryStatus}
           onLogout={() => void handleLogout()}
           onHome={handleBackToStart}
         />
@@ -172,7 +181,7 @@ export default function PendingApplications() {
               </p>
               <button
                 type="button"
-                onClick={() => refreshSession("pending-applications-retry")}
+                onClick={retryStatus}
                 className="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-nvu-strip hover:bg-slate-200 dark:hover:bg-nvu-strip text-slate-700 dark:text-white font-semibold text-sm transition-colors"
               >
                 Tentar novamente
@@ -187,11 +196,11 @@ export default function PendingApplications() {
                 Confirmando seu vínculo
               </h2>
               <p className="text-sm text-slate-500 dark:text-nvu-muted mb-5">
-                Ainda não foi possível confirmar seus vínculos com o servidor. Isso acontece com internet fraca ou instável. Vamos tentar de novo automaticamente.
+                Ainda não foi possível confirmar seus vínculos ou inscrições com o servidor. A causa pode ser uma falha de conexão, sessão ou sincronização. Seus acessos não serão alterados por esta verificação. Vamos tentar novamente.
               </p>
               <button
                 type="button"
-                onClick={() => refreshSession("manual")}
+                onClick={retryStatus}
                 className="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-nvu-strip hover:bg-slate-200 dark:hover:bg-nvu-strip text-slate-700 dark:text-white font-semibold text-sm transition-colors"
               >
                 Tentar novamente
