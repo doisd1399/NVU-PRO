@@ -335,7 +335,7 @@ export const registerGtoProReceipt = functions.region(...CALLABLE_REGIONS).https
         doc.get("operationSlot") === operationSlot && activeRow(doc.data()));
       if (other.length) return fail("failed-precondition", "Outra viagem ocupa o mesmo slot.");
       const guard = await checkProConsecutiveValue(db, tx, {uid,companyId,jobId,contractId,simulator:"global-truck",
-        currency:canonicalCurrency,tripId,attemptKey:attemptId,capturedAt,receivedAt:auditNow,cents:amountCents,origin,destination});
+        currency:canonicalCurrency,tripId,attemptKey:attemptId,capturedAt,receivedAt:auditNow,cents:amountCents,origin,destination,receiptHash:hash(text.trim()),contextEpoch:epoch,cycle,diagnostic:input.proCaptureDiagnostic});
       if (guard?.blocked) return { blockedConsecutive:true as const };
       const timing = proTimingAudit({ capturedAt, now:auditNow, cycle, origin, destination, amountCents,
         receiptHash:hash(text), prior:canonicalRows.map(doc=>doc.data()), diagnostic:input.proCaptureDiagnostic,
@@ -402,7 +402,7 @@ export const registerGtoProReceipt = functions.region(...CALLABLE_REGIONS).https
       await reconcileFirst();
       result = await registerOnce();
     }
-    if ("blockedConsecutive" in result) return fail("failed-precondition", "PRO_CONSECUTIVE_VALUE: O mesmo valor já foi registrado consecutivamente; viagem preservada para revisão.", "PRO_CONSECUTIVE_VALUE");
+    if ("blockedConsecutive" in result) return fail("failed-precondition", "PRO_CONSECUTIVE_VALUE: Captura com possível duplicidade; comprovante preservado. Consulte a revisão do Sênior e reenvie a mesma tentativa.", "PRO_CONSECUTIVE_VALUE");
     functions.logger.info("gto_pro_registration", { decision: result.duplicate ? "REPLAY" : "CREATED",
       reconciledLegacyPrint: Boolean(result.reconciledLegacyPrint) });
     return result;
