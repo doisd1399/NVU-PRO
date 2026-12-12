@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { presentProPendingTrip, pendingRetryFeedback } from "../src/lib/proPendingPresentation";
+import { presentProPendingTrip, pendingRetryFeedback, canShowProPendingRetry } from "../src/lib/proPendingPresentation";
 
 const rejected = {
   queueStatus: "FAILED", retryAllowed: false,
@@ -22,4 +22,10 @@ assert.equal(pendingRetryFeedback("pending-operation-completed").kind, "info");
 assert.equal(pendingRetryFeedback("unknown-success").kind, "error");
 assert.equal(pendingRetryFeedback(undefined).kind, "error");
 assert.ok(!pendingRetryFeedback("retry-blocked").message.includes("solicitado"));
+const integrity = { ...rejected, driverId:"owner", reasonCode:"PRO_CONSECUTIVE_VALUE" };
+assert.equal(presentProPendingTrip(integrity).integrityReview,true);
+assert.equal(canShowProPendingRetry(integrity,"owner",true),true);
+assert.equal(canShowProPendingRetry(integrity,"other",true),false);
+assert.equal(canShowProPendingRetry(integrity,"owner",false),false);
+assert.equal(canShowProPendingRetry({...integrity,queueStatus:"CONFLICT"},"owner",true),false);
 console.log("pro-pending-presentation: PASS rejected receipt, recoverable old state, safe cause, explicit retry outcomes");
