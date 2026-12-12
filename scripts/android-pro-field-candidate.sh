@@ -78,9 +78,11 @@ npm run prepare:cap-assets
 npm run verify:cap-assets
 npm run verify:cap-local
 
+# Record a separate candidate report, never a full-release QA approval.
+node scripts/qa/pro-field-gate.mjs record
 cd "$NATIVE"
 chmod +x ./gradlew
-./gradlew clean testReleaseUnitTest assembleRelease --no-daemon
+./gradlew clean testReleaseUnitTest assembleRelease -PnvuProFieldCandidate=true --no-daemon
 APK="$(find app/build/outputs/apk -type f -name '*.apk' | grep '/release/' | head -1 || true)"
 if [[ -z "$APK" ]]; then
   echo 'BLOCKED: Release APK não encontrado.' >&2
