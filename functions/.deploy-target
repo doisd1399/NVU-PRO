@@ -1,2 +1,2 @@
-functions:registerGtoProReceipt,functions:registerCanonicalSimpleTrip
-# QA 48537102011 e 48537101828 aprovados. Publicação seletiva dos dois registros PRO. Sem alteração de regras, Storage, OTA ou histórico existente.
+functions:searchArenaBetaTargets,functions:listArenaBetaPasses,functions:grantArenaBetaPass,functions:revokeArenaBetaPass,firestore:rules
+# Source cb153a8fe605734230ed2a6ceee797df0c4c04ee; Android release QA 48903252739 passed. Publish only new beta management callables and additive rules, retaining production rules comparison. No existing competition callable changes in this initial rollout.
