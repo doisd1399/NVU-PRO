@@ -187,14 +187,10 @@ final class ProPendingTripStore {
     /** A review is not an automatic retry. Only an explicit owner request can
      * submit the exact immutable receipt back to the server for re-evaluation. */
     static boolean canRequestIntegrityReviewRetry(SharedPreferences pending) {
-        if (!"FAILED".equals(pending.getString("queueStatus", ""))
-            || !CanonicalTripOutboxSchema.STATE_FAILED.equals(pending.getString(CanonicalTripOutboxSchema.KEY_STATE, ""))
-            || pending.getBoolean("operationClosed", false)) return false;
-        String reason = pending.getString("reasonCode", "");
-        String callable = pending.getString("lastQueueCallable", "");
-        if (!"PRO_CONSECUTIVE_VALUE".equals(reason)
-            || !("registerGtoProReceipt".equals(callable) || "registerCanonicalSimpleTrip".equals(callable))
-            || !"CALLABLE_REGISTRATION".equals(pending.getString("lastFailureStage", ""))) return false;
+        if (pending.getBoolean("operationClosed", false)
+            || !PendingTripFailurePolicy.isIntegrityReviewRecheck(pending.getString("queueStatus", ""),
+                pending.getString(CanonicalTripOutboxSchema.KEY_STATE, ""), pending.getString("reasonCode", ""),
+                pending.getString("lastQueueCallable", ""), pending.getString("lastFailureStage", ""))) return false;
         return !pending.getString("driverId", "").isEmpty()
             && !pending.getString("captureAttemptId", "").isEmpty()
             && validatedReceipt(pending) != null;
