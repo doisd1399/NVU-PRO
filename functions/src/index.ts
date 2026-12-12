@@ -146,6 +146,7 @@ export { syncGtoTripState } from "./gtoState";
 
 export { repairInvalidGtoPrintProgress } from "./repairInvalidGtoPrintProgress";
 export { registerGtoProReceipt } from "./registerGtoProReceipt";
+export { listProIntegrityReviews, decideProIntegrityReview } from "./proIntegrityReviewCommands";
 export { registerCanonicalSimpleTrip } from "./registerCanonicalSimpleTrip";
 export { reconcileOperationTrips } from "./reconcileOperationTrips";
 export { completeCanonicalOperation } from "./completeCanonicalOperation";
