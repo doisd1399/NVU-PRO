@@ -11,7 +11,7 @@ const db = admin.firestore();
 
 type TargetType = "driver" | "company";
 type RecordData = Record<string, any>;
-type Target = { id: string; type: TargetType; name: string; email: string };
+type Target = { id: string; type: TargetType; name: string; email: string; photoURL?: string; companyName?: string; companyId?: string };
 
 const PASS_ROOT = "arena_beta_access";
 const AUDIT_COLLECTION = "arena_beta_access_audits";
@@ -191,6 +191,45 @@ export const searchArenaBetaTargets = functions.region(...CALLABLE_REGIONS).http
   const input = asRecord(raw);
   const type = readTargetType(input.targetType);
   const term = clean(input.query);
+  // The Senior picker can browse without typing. Keep the legacy search
+  // contract intact for already installed clients.
+  if (input.browse === true) {
+    if (term.length > 254) throw new functions.https.HttpsError("invalid-argument", "Pesquisa muito longa.");
+    const cursor = input.cursor ? readTargetId(input.cursor) : "";
+    const fold = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const words = fold(term).split(/\s+/).filter(Boolean);
+    const collection = db.collection(type === "company" ? "frotas" : "users");
+    const targets: Target[] = [];
+    let nextCursor = cursor;
+    let hasMore = false;
+    // Bound reads per request, including when a filter matches no accounts.
+    for (let round = 0; round < (words.length ? 3 : 1); round++) {
+      const ordered = collection.orderBy(admin.firestore.FieldPath.documentId());
+      const page = await (nextCursor ? ordered.startAfter(nextCursor) : ordered).limit(100).get();
+      hasMore = page.size === 100;
+      for (const snapshot of page.docs) {
+        nextCursor = snapshot.id;
+        const data = snapshot.data();
+        if (!(type === "company" ? isActiveCompanyRecord(data) : isActiveAccountRecord(data) && isDriverProfile(data))) continue;
+        const target = targetFromData(type, snapshot.id, data);
+        target.companyId = type === "driver" ? clean(data.companyId) : snapshot.id;
+        target.companyName = type === "driver" ? clean(data.companyName || data.fleetName).slice(0, 160) : target.name;
+        target.photoURL = clean(type === "driver" ? data.profilePhotoURL || data.photoURL : data.logoUrl || data.logoURL || data.companyLogoURL).slice(0, 2048);
+        if (!words.every(word => fold([target.name, target.email, target.id].join(" ")).includes(word))) continue;
+        targets.push(target);
+      }
+      if (!hasMore || targets.length >= 50) break;
+    }
+    // Resolve missing company labels using the authoritative company records.
+    const missing = [...new Set(targets.filter(t => t.type === "driver" && !t.companyName && t.companyId && !/[\/\0]/.test(t.companyId)).map(t => t.companyId!))];
+    if (missing.length) {
+      const companies = await db.getAll(...missing.map(id => db.collection("frotas").doc(id)));
+      const names = new Map(companies.map(row => [row.id, clean(row.data()?.companyName || row.data()?.name).slice(0, 160)]));
+      targets.forEach(t => { if (!t.companyName && t.companyId) t.companyName = names.get(t.companyId) || ""; });
+    }
+    targets.sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }));
+    return { success: true, targets, nextCursor: hasMore ? nextCursor : null };
+  }
   if (term.length < 2) {
     throw new functions.https.HttpsError("invalid-argument", "Digite pelo menos dois caracteres para pesquisar.");
   }
