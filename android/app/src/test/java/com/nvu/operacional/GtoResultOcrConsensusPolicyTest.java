@@ -40,6 +40,15 @@ public class GtoResultOcrConsensusPolicyTest {
     }
 
     @Test
+    public void acceptsTheExactGtoCompletionLayoutWithAdsButtonVisible() {
+        String screenshotText = "Concluído\\nValor a receber: R$ 33.257,00\\nReceber\\nDobrar valor (ADS)";
+        assertTrue(GtoResultOcrConsensusPolicy.isSemanticallyComplete("global-truck", screenshotText));
+        assertEquals(Long.valueOf(3325700L),
+            GtoResultOcrConsensusPolicy.extractAmountCents("global-truck", screenshotText));
+        assertEquals("R$ 33.257,00", GtoMoneyValue.canonical("33.257,00"));
+    }
+
+    @Test
     public void doesNotAcceptTitleWithoutAmount() {
         String text = "Concluído\nValor a receber:\nReceber\nDobrar valor (ADS)";
         assertFalse(GtoResultOcrConsensusPolicy.isSemanticallyComplete("global-truck", text));
