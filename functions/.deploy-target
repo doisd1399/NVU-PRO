@@ -1,2 +1,2 @@
 functions:registerGtoProReceipt,functions:registerCanonicalSimpleTrip,functions:listProIntegrityReviews,functions:decideProIntegrityReview
-# Focused QA 49008090324 passed on da430664f89ce8af03eac69464bd6853d8ab13ea. Deploy only these four functions, both declared regions. No rules, indexes, storage, data migration or client distribution.
+# Temporal false-positive correction: QA 49019006688 passed on integration a44d730646267e6343668c228adbe4eb0f9d72c3; review uses finalization-to-finalization capture intervals only, and a next-trip start may overlap the prior finalization. Deploy only the existing four PRO functions; no rules, indexes, storage or data migration.
