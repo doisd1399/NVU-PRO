@@ -115,36 +115,38 @@ async function openAndVerify(name,restart){
   }
 
   async function readWindow(label){
+    // Never reuse a prior XML after a timed-out UIAutomator dump.
+    adbCall(['shell','rm','-f','/sdcard/nvu-qa-window.xml'],15000);
     adbCall(['shell','uiautomator','dump','--compressed','/sdcard/nvu-qa-window.xml'],30000);
     const local=path.join(dir,name+'-'+label+'.xml');
     call(adb,['-s',serial,'pull','/sdcard/nvu-qa-window.xml',local],root,30000);
     return fs.readFileSync(local,'utf8');
   }
-  let androidUiRecovered=false;
+  let androidUiRecoveries=0;
   async function waitForTexts(label,texts){
-    let xml='';
-    for(let attempt=0;attempt<15;attempt++){
+    for(let attempt=0;attempt<20;attempt++){
+      let xml='';
       try{
         xml=await readWindow(label);
-        if(texts.every(value=>xml.includes('text="'+value+'"')))return xml;
+        if(xml.includes('package="'+pkg+'"')&&texts.every(value=>xml.includes('text="'+value+'"')))return xml;
       }catch{}
-      // Recupera uma única vez uma janela de ANR da interface do próprio Android
-      // (System UI ou Pixel Launcher), nunca um ANR do NVU. A tela real do app
-      // continua obrigatória depois da recuperação.
+      // Let system services recover rather than killing System UI, which can
+      // itself trigger another ANR. Never dismiss an NVU ANR.
       const androidUiAnr = xml.includes('package="android"') &&
         (xml.includes('text="System UI isn\'t responding"') ||
          xml.includes('text="Pixel Launcher isn\'t responding"'));
       if(androidUiAnr){
-        if(androidUiRecovered)blockEnvironment('A interface do próprio Android voltou a travar durante o teste.');
-        diagnostics(name+'-android-ui-anr');
-        const close=findUiNodeCenter(xml,'Close app');
-        if(!close)blockEnvironment('ANR da interface Android sem botão de fechar acessível.');
-        androidUiRecovered=true;
-        adbCall(['shell','input','tap',String(close.x),String(close.y)],30000);
-        await pause(2500);
-        // Reinicia a MainActivity para garantir que a verificação continua
-        // na janela do NVU, não na interface do sistema.
-        adbCall(['shell','am','start','-W','-n',activity],90000);
+        if(androidUiRecoveries>=2)blockEnvironment('A interface do próprio Android voltou a travar durante o teste.');
+        diagnostics(name+'-android-ui-anr-'+androidUiRecoveries);
+        const wait=findUiNodeCenter(xml,'Wait');
+        if(!wait)blockEnvironment('ANR da interface Android sem botão Wait acessível.');
+        androidUiRecoveries++;
+        adbCall(['shell','input','tap',String(wait.x),String(wait.y)],30000);
+        await pause(15000);
+        // Keep the intended screen on login/return; re-open only if displaced.
+        const state=adbCall(['shell','dumpsys','activity','activities'],30000);
+        const top=state.split('\n').find(line=>/mResumedActivity|topResumedActivity|Resumed: ActivityRecord/.test(line))||'';
+        if(!top.includes(pkg))adbCall(['shell','am','start','-W','-n',activity],90000);
       }
       await pause(2000);
     }
