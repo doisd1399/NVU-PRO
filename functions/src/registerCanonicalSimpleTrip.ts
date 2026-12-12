@@ -392,10 +392,10 @@ export const registerCanonicalSimpleTrip = functions.region(...CALLABLE_REGIONS)
         ...canonicalClaims.map((doc) => doc.data()),
       ], total);
       if (operationSlot > total) fail("failed-precondition", "Não há slot livre para a operação.");
-      const guard = isSimple ? await checkProConsecutiveValue(db, tx, {uid,companyId,jobId,contractId,simulator,currency:canonicalCurrency,
-        tripId,attemptKey:text(trip.simpleReceiptCaptureAttemptId,180) || idempotencyKey,capturedAt,receivedAt:auditNow,cents:amountCents,origin,destination}) : null;
-      if (guard?.blocked) return { blockedConsecutive:true as const };
       const receiptHash = isSimple && typeof trip.receiptText === "string" && trip.receiptText.trim() ? hash(trip.receiptText.trim()) : "";
+      const guard = isSimple ? await checkProConsecutiveValue(db, tx, {uid,companyId,jobId,contractId,simulator,currency:canonicalCurrency,
+        tripId,attemptKey:text(trip.simpleReceiptCaptureAttemptId,180) || idempotencyKey,capturedAt,receivedAt:auditNow,cents:amountCents,origin,destination,receiptHash,contextEpoch:text(trip.simpleReceiptCaptureContextEpoch,180),cycle,diagnostic:trip.proCaptureDiagnostic}) : null;
+      if (guard?.blocked) return { blockedConsecutive:true as const };
       const timing = isSimple ? proTimingAudit({ capturedAt, now:auditNow, cycle, origin, destination, amountCents,
         receiptHash, prior:canonicalRows.map(row=>row.data), localDate:trip.completedAtLocal ?? trip.createdAtLocal, diagnostic:trip.proCaptureDiagnostic, legacyIncomplete:guard?.legacyIncomplete }) : null;
       const payload = Object.fromEntries(Object.entries(trip).filter(([key, value]) => value !== undefined && allowedFields.has(key) && !forbiddenFields.has(key)));
@@ -475,7 +475,7 @@ export const registerCanonicalSimpleTrip = functions.region(...CALLABLE_REGIONS)
       return { registered: true, canonicalAckVersion: 1, confirmedTrip: canonicalTripAck(serverTrip), duplicate: false, tripId, confirmedTripCount: projection.confirmedTripCount + 1, total,
         jobStatus: projection.confirmedTripCount + 1 >= total ? "awaiting_completion" : text(job.status, 50) };
     });
-    if ("blockedConsecutive" in result) return fail("failed-precondition", "PRO_CONSECUTIVE_VALUE: O mesmo valor já foi registrado consecutivamente; viagem preservada para revisão.");
+    if ("blockedConsecutive" in result) return fail("failed-precondition", "PRO_CONSECUTIVE_VALUE: Captura com possível duplicidade; comprovante preservado. Consulte a revisão do Sênior e reenvie a mesma tentativa.");
     functions.logger.info("NVU_TRIP_TIMING_520", { elapsedMs: Date.now() - startedAt, preflightMs,
       evidenceMs, transactionMs: Date.now() - startedAt - preflightMs - evidenceMs,
       transactionAttempts, duplicate: result.duplicate });
