@@ -473,6 +473,77 @@ public class GtoObserverService extends Service {
     private long canonicalSyncGeneration = 0L;
     private int canonicalSyncRetryAttempt = 0;
     private long lastActiveTripVisualProbeAt = 0L;
+    private volatile int adaptiveResourceProfile = GtoAdaptiveResourcePolicy.NORMAL;
+    private long lastResourceSampleElapsed = -15000L;
+    private long memoryPressureUntilElapsed = 0L;
+    private long lastAdaptiveDiagnosticAt = 0L;
+
+    private void sampleAdaptiveResources(boolean force) {
+        long elapsed = android.os.SystemClock.elapsedRealtime();
+        if (!force && elapsed - lastResourceSampleElapsed < 15000L) return;
+        lastResourceSampleElapsed = elapsed;
+        try {
+            android.app.ActivityManager manager = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            if (manager == null || prefs == null) return;
+            android.app.ActivityManager.MemoryInfo info = new android.app.ActivityManager.MemoryInfo();
+            manager.getMemoryInfo(info);
+            if (info.lowMemory) memoryPressureUntilElapsed = elapsed + 60000L;
+            int thermal = -1;
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.os.PowerManager power = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+                if (power != null) thermal = power.getCurrentThermalStatus();
+            }
+            boolean pressure = info.lowMemory || elapsed < memoryPressureUntilElapsed;
+            adaptiveResourceProfile = GtoAdaptiveResourcePolicy.profile(manager.isLowRamDevice(), info.totalMem,
+                pressure, thermal >= android.os.PowerManager.THERMAL_STATUS_SEVERE);
+            prefs.edit()
+                .putString("proResourceProfile", GtoAdaptiveResourcePolicy.label(adaptiveResourceProfile))
+                .putLong("proAvailableMemoryMb", info.availMem / (1024L * 1024L))
+                .putLong("proTotalMemoryMb", info.totalMem / (1024L * 1024L))
+                .putBoolean("proMemoryPressure", pressure)
+                .putInt("proThermalStatus", thermal)
+                .putLong("proResourceSampleAt", System.currentTimeMillis()).apply();
+        } catch (RuntimeException ignored) {}
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        // UI_HIDDEN is routine while playing, not a signal of low RAM.
+        if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+            || level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+            || level >= android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE) {
+            memoryPressureUntilElapsed = android.os.SystemClock.elapsedRealtime() + 60000L;
+            adaptiveResourceProfile = GtoAdaptiveResourcePolicy.LIGHT;
+            if (prefs != null) prefs.edit().putInt("proLastTrimLevel", level)
+                .putLong("proLastTrimAt", System.currentTimeMillis()).apply();
+            sampleAdaptiveResources(true);
+        }
+    }
+
+    private boolean adaptiveNonCritical(String state) {
+        return (STATE_IDLE.equals(state) || STATE_CANCELLED.equals(state) || STATE_TRIP_IN_PROGRESS.equals(state))
+            && !selectionProbeActive && !manualFinishCapturePending
+            && !replacementFreightCandidateArmed && !selectionCoordinator.isCriticalWindow();
+    }
+
+    private void readPreviousProcessExit() {
+        if (Build.VERSION.SDK_INT < 30 || prefs == null) return;
+        try {
+            android.app.ActivityManager manager = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            if (manager == null) return;
+            for (android.app.ApplicationExitInfo exit : manager.getHistoricalProcessExitReasons(getPackageName(), 0, 5)) {
+                if (!getPackageName().equals(exit.getProcessName())) continue;
+                if (exit.getTimestamp() > prefs.getLong("proPreviousExitAt", 0L)) {
+                    prefs.edit().putInt("proPreviousExitReason", exit.getReason())
+                        .putLong("proPreviousExitAt", exit.getTimestamp())
+                        .putLong("proPreviousExitPssKb", exit.getPss())
+                        .putLong("proPreviousExitRssKb", exit.getRss()).apply();
+                }
+                break;
+            }
+        } catch (RuntimeException ignored) {}
+    }
     private long lastActiveTripFallbackOcrAt = 0L;
     private long lastPausedResultProbeOcrAt = 0L;
     private long activeTripFreightListSeenSince = 0L;
@@ -887,6 +958,7 @@ public class GtoObserverService extends Service {
             if (observerPermissionsReady) refreshForegroundPackage();
             long now = System.currentTimeMillis();
             persistServiceHeartbeatIfDue(now);
+            sampleAdaptiveResources(false);
             // HF64: a certified terminal delivery is already proven. Progress its local
             // persistence/queue state before consulting volatile foreground ownership so
             // UsageStats lag can never leave the driver on the completed-trip card.
@@ -1866,6 +1938,8 @@ public class GtoObserverService extends Service {
             .remove("startError")
             .apply();
         updateObserverLifecycleStatus(serviceNow);
+        sampleAdaptiveResources(true);
+        new Thread(this::readPreviousProcessExit, "NVU-PRO-exit-diagnostic").start();
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         usageStatsManager = (UsageStatsManager) getSystemService(USAGE_STATS_SERVICE);
         notificationManager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
@@ -7847,7 +7921,12 @@ public class GtoObserverService extends Service {
         );
         captureRuntimeSnapshot.set(next);
         reconcileIndependentStateMachines(now);
-        if (prefs != null) {
+        if (prefs != null && GtoAdaptiveResourcePolicy.publishDiagnostic(now, lastAdaptiveDiagnosticAt,
+                prefs.getLong("captureSnapshotGeneration", -1L) != next.generation
+                    || !next.readerIdentity.equals(prefs.getString("captureSnapshotReaderIdentity", ""))
+                    || !next.recoveryState.equals(prefs.getString("captureRecoveryState", ""))
+                    || prefs.getLong("captureRecoveryStartedAt", -1L) != next.recoveryStartedAt)) {
+            lastAdaptiveDiagnosticAt = now;
             prefs.edit()
                 .putLong("captureSnapshotGeneration", next.generation)
                 .putString("captureSnapshotReaderIdentity", next.readerIdentity)
@@ -7888,7 +7967,18 @@ public class GtoObserverService extends Service {
             transientForegroundSurfaceActive,
             now
         );
-        if (prefs != null) {
+        if (prefs != null && (
+                !transportStateSnapshot.state.equals(prefs.getString("transportState", ""))
+                || prefs.getBoolean("transportHealthy", false) != transportStateSnapshot.healthy
+                || prefs.getLong("transportGeneration", -1L) != transportStateSnapshot.generation
+                || prefs.getLong("transportChangedAt", -1L) != transportStateSnapshot.changedAt
+                || !geometryStateSnapshot.state.equals(prefs.getString("geometryState", ""))
+                || prefs.getBoolean("geometryValid", false) != geometryStateSnapshot.valid
+                || prefs.getLong("geometryGeneration", -1L) != geometryStateSnapshot.generation
+                || !actionStateSnapshot.state.equals(prefs.getString("actionState", ""))
+                || prefs.getBoolean("actionsArmed", false) != actionStateSnapshot.armed
+                || !actionStateSnapshot.reason.equals(prefs.getString("actionBlockedReason", ""))
+                || prefs.getLong("actionGeneration", -1L) != actionStateSnapshot.generation)) {
             prefs.edit()
                 .putString("transportState", transportStateSnapshot.state)
                 .putBoolean("transportHealthy", transportStateSnapshot.healthy)
@@ -10574,7 +10664,10 @@ public class GtoObserverService extends Service {
     }
 
     private boolean captureGeometryMatchesCurrentDisplay(long now) {
-        if (now - lastCaptureGeometryPollAt < CAPTURE_GEOMETRY_POLL_INTERVAL_MS) {
+        if (now - lastCaptureGeometryPollAt < GtoAdaptiveResourcePolicy.geometryInterval(
+                CAPTURE_GEOMETRY_POLL_INTERVAL_MS, adaptiveResourceProfile,
+                lastCaptureGeometryMatched && projectionActive && !projectionSurfacePending
+                    && !screenAnalysisPausedOutsideGto && adaptiveNonCritical(getTripState()))) {
             return lastCaptureGeometryMatched;
         }
         lastCaptureGeometryPollAt = now;
@@ -12100,7 +12193,8 @@ public class GtoObserverService extends Service {
             // HF89: the visual classifier is session-owned, not trip-state-owned. Every
             // valid frame receives a lightweight pass; state reducers decide separately
             // whether a recognized screen may mutate the journey or touch the GTO UI.
-            if (now - lastActiveTripVisualProbeAt >= ACTIVE_TRIP_VISUAL_PROBE_MS) {
+            if (now - lastActiveTripVisualProbeAt >= GtoAdaptiveResourcePolicy.visualInterval(
+                    ACTIVE_TRIP_VISUAL_PROBE_MS, adaptiveResourceProfile, adaptiveNonCritical(state))) {
                 lastActiveTripVisualProbeAt = now;
                 continuousVisualFrame = fastVisualDetector.analyze(
                     image, captureWidth, captureHeight, now
@@ -12612,8 +12706,12 @@ public class GtoObserverService extends Service {
         if (full == null) return;
         int left = freightPanelLeftForButtons(full.getWidth(), current.buttons);
         keepOverlaysClearOfFreightPanel(left, full.getWidth());
-        Bitmap panel = Bitmap.createBitmap(full, left, 0, full.getWidth() - left, full.getHeight());
-        full.recycle();
+        Bitmap panel = null;
+        try {
+            panel = Bitmap.createBitmap(full, left, 0, full.getWidth() - left, full.getHeight());
+        } finally {
+            if (panel != full && !full.isRecycled()) full.recycle();
+        }
 
         synchronized (freightFrameLock) {
             if (latestFreightPanelFrame != null && !latestFreightPanelFrame.isRecycled()) latestFreightPanelFrame.recycle();
@@ -20105,12 +20203,19 @@ public class GtoObserverService extends Service {
         int paddedWidth = width + Math.max(0, rowPadding / Math.max(1, pixelStride));
 
         Bitmap padded = Bitmap.createBitmap(paddedWidth, height, Bitmap.Config.ARGB_8888);
-        padded.copyPixelsFromBuffer(buffer);
-        if (paddedWidth == width) return padded;
-
-        Bitmap cropped = Bitmap.createBitmap(padded, 0, 0, width, height);
-        padded.recycle();
-        return cropped;
+        boolean transferred = false;
+        try {
+            padded.copyPixelsFromBuffer(buffer);
+            if (paddedWidth == width) {
+                transferred = true;
+                return padded;
+            }
+            Bitmap cropped = Bitmap.createBitmap(padded, 0, 0, width, height);
+            transferred = cropped == padded;
+            return cropped;
+        } finally {
+            if (!transferred && !padded.isRecycled()) padded.recycle();
+        }
     }
 
     private boolean ocrLineBelongsToOwnOverlay(Rect lineRect) {
