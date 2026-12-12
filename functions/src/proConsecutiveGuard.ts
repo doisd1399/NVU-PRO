@@ -20,13 +20,13 @@ export function strongCaptureConflict(a:Entry,b:Entry) {
   return Boolean((a.imageHash && a.imageHash===b.imageHash) || (a.cycleId && a.cycleId===b.cycleId));
 }
 export function distinctCaptureEvidence(a:Entry,b:Entry) {
-  const [earlier,later]=a.at<=b.at?[a,b]:[b,a];
   const differentRoute=Boolean(a.origin && a.destination && b.origin && b.destination &&
     (a.origin!==b.origin || a.destination!==b.destination));
   const differentReceipt=Boolean(a.receiptHash && b.receiptHash && a.receiptHash!==b.receiptHash);
+  // A new PRO cycle may begin seconds before the preceding receipt is finalized.
+  // Distinctness therefore relies on separate cycle IDs, separate captured images,
+  // and a changed route or receipt—not on cycle-start ordering versus prior capture.
   return Boolean(a.cycleId && b.cycleId && a.cycleId!==b.cycleId &&
-    earlier.cycleStarted && later.cycleStarted && earlier.cycleStarted<earlier.at &&
-    later.cycleStarted>=earlier.at && later.cycleStarted<later.at &&
     a.imageHash && b.imageHash && a.imageHash!==b.imageHash &&
     (differentRoute || differentReceipt));
 }
