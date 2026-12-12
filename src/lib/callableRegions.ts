@@ -16,6 +16,8 @@ export const DUAL_REGION_CALLABLES: readonly string[] = [
   "configureOperationalQueues",
   "registerCanonicalSimpleTrip",
   "registerGtoProReceipt",
+  "listProIntegrityReviews",
+  "decideProIntegrityReview",
   "completeCanonicalOperation",
   "reconcileOperationTrips",
   "syncGtoTripState",
