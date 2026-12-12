@@ -1,0 +1,55 @@
+name: NVU Windows auth hotfix - portable release
+on:
+  push:
+    branches: ['build/auth-hotfix-20261212']
+    paths: ['.github/workflows/windows-auth-hotfix-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nvu-windows-auth-hotfix-release
+  cancel-in-progress: false
+jobs:
+  windows-portable:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    environment: windows-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24', cache: npm }
+      - name: Validate protected Google Desktop credentials
+        shell: pwsh
+        env:
+          CID: ${{ secrets.NVU_GOOGLE_DESKTOP_CLIENT_ID }}
+          CSEC: ${{ secrets.NVU_GOOGLE_DESKTOP_CLIENT_SECRET }}
+        run: |
+          if (-not $env:CID -or -not $env:CSEC) { throw 'BLOQUEIO: credenciais protegidas do login Google Desktop ausentes; nenhum pacote publicado.' }
+          @{ clientId = $env:CID; clientSecret = $env:CSEC } | ConvertTo-Json -Compress | Set-Content -Encoding utf8NoBOM desktop/windows/config/google-oauth.json
+      - run: npm ci
+      - run: npm --prefix desktop/windows ci
+      - run: npm run windows:plugin
+      - run: npm run lint
+      - run: npm run test:windows
+      - run: npm run windows:portable
+      - name: Smoke test actual portable executable
+        shell: pwsh
+        run: |
+          $exe = 'artifacts/windows/win-unpacked/NVU PRO.exe'
+          if (-not (Test-Path -LiteralPath $exe)) { throw 'Executable missing' }
+          $versions = Join-Path $env:RUNNER_TEMP 'portable-versions.json'
+          node -e "require('child_process').execFileSync(process.argv[1], ['--nvu-versions-out=' + process.argv[2]], {timeout: 60000})" $exe $versions
+          Get-Content $versions -Raw
+      - name: Restricted draft release (not public artifacts)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = (Get-Content desktop/windows/package.json -Raw | ConvertFrom-Json).version
+          $tag = "windows-auth-hotfix-$($env:GITHUB_RUN_ID)"
+          $zip = "artifacts/windows/NVU-PRO-Windows-$v-x64-Portable.zip"
+          if (-not (Test-Path -LiteralPath $zip)) { throw 'Portable ZIP missing' }
+          gh release create $tag --draft --target $env:GITHUB_SHA --title "NVU PRO Windows $v - hotfix autenticacao (nao assinado)" --notes "Candidato de teste, sem assinatura digital. ZIP para extrair e abrir NVU PRO.exe. Distribuicao restrita: contem configuracao OAuth Desktop. Nao publicar automaticamente." $zip "$zip.sha256" artifacts/windows/zip-delivery.json
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao criar rascunho restrito' }
