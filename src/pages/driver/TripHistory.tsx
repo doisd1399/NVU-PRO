@@ -2470,7 +2470,7 @@ export default function TripHistory({
                 }} />}
                 {(trip.queueStatus === "AUTH_REQUIRED" || String(trip.lastQueueError || "").includes("Autenticação nativa não corresponde")) && currentUser?.id === trip.driverId && <ProPendingAuthButton driverId={trip.driverId} attemptIds={[trip.attemptId]} />}
                 {canShowProPendingRetry(trip, currentUser?.id, navigator.onLine)
-                  && <ProPendingRetryButton attemptId={trip.attemptId} recoverContract={presentation.recoveryAvailable} />}
+                  && <ProPendingRetryButton attemptId={trip.attemptId} recoverContract={presentation.recoveryAvailable} integrityReview={presentation.integrityReview} />}
               </div>
             );
           })}
