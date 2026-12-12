@@ -165,6 +165,8 @@
       "web-build",
       "android-device",
       "pro-native-adaptive",
+      "pro-integrity-ui",
+      "pro-integrity-review-emulator",
       "contracts",
       "queue",
       "supervisor",
@@ -1367,6 +1369,30 @@
         "scripts/qa/pro-native-instrumented.mjs"
       ],
       "timeoutMs": 900000
+    },
+    "pro-integrity-review-emulator": {
+      "label": "Modo Pro: revisão autorizada, recuperação legada, concorrência e proteção contra duplicidade nos dois registros",
+      "kind": "integration",
+      "args": [
+        "./node_modules/firebase-tools/lib/bin/firebase.js",
+        "emulators:exec",
+        "--only",
+        "auth,firestore",
+        "--project",
+        "demo-nvu-v36-4-staging",
+        "node --import ./scripts/guard-loopback-network.mjs scripts/test-pro-integrity-review-emulator.mjs"
+      ],
+      "timeoutMs": 240000
+    },
+    "pro-integrity-ui": {
+      "label": "Modo Pro: apresentação de falha, reenvio de tentativa original e isolamento por proprietário",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "scripts/test-pro-pending-presentation.mts"
+      ],
+      "timeoutMs": 30000
     }
   },
   "auditBlockersFile": "qa/audit-blockers.json"
