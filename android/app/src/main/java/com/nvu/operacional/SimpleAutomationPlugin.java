@@ -448,7 +448,8 @@ public class SimpleAutomationPlugin extends Plugin {
                     && nativeUid.equals(safe(entry.getString("driverId", "")))) {
                     matchingAttempt = true;
                     specificContractMismatchAttempt |= ProPendingTripStore.isSpecificGtoContractMismatchCandidate(entry);
-                    retryableAttempt |= ProPendingTripStore.isRetryAllowed(entry);
+                    retryableAttempt |= ProPendingTripStore.isRetryAllowed(entry)
+                        || ProPendingTripStore.canRequestIntegrityReviewRetry(entry);
                     // Do not release the receipt before token refresh succeeds.
                 }
             }
