@@ -19,7 +19,16 @@ assert.ok(audit.flags.includes("REPEATED_OCR_NEARBY"));
 assert.ok(audit.flags.includes("CAPTURES_UNDER_ONE_MINUTE"));
 assert.equal(proTimingAudit({...args,cycle:null,now:now+3600000}).reviewStatus,"unverified");
 assert.equal(proTimingAudit({...args,prior:[{...prior,simpleReceiptCapturedAt:capturedAt+30000}]}).reviewStatus,"review");
-assert.equal(proTimingAudit({...args,cycle:{...cycle,duration:30000}}).reviewStatus,"review");
+const shortCycleAudit=proTimingAudit({...args,cycle:{...cycle,duration:30000}});
+assert.equal(shortCycleAudit.reviewStatus,"reported","a short reported duration is not an interval between trips");
+assert.ok(!shortCycleAudit.flags.includes("SHORT_REPORTED_DURATION"));
+const previousFinalization=capturedAt-6*60*60*1000;
+const nextCycleStartingBeforePreviousFinalization={...cycle,started:previousFinalization-5000,duration:capturedAt-previousFinalization+5000};
+const overlapAudit=proTimingAudit({...args,cycle:nextCycleStartingBeforePreviousFinalization,
+  prior:[{...prior,simpleReceiptCapturedAt:previousFinalization,simpleReceiptHash:"different-receipt"}]});
+assert.equal(overlapAudit.reviewStatus,"reported","the next trip may start before the previous trip is finalized");
+assert.equal(overlapAudit.nearestCaptureGapMs,6*60*60*1000,"only finalization-to-finalization gap is measured");
+assert.ok(!overlapAudit.flags.includes("CAPTURE_DURING_REPORTED_CYCLE"));
 const {consecutiveNeighbors,checkProConsecutiveValue}=require("../functions/lib/proConsecutiveGuard.js");
 const A={id:"a",at:1000,cents:100}, B={id:"b",at:3000,cents:200};
 assert.equal(consecutiveNeighbors([A,B],{id:"c",at:2000,cents:100}).match.id,"a");
@@ -43,7 +52,8 @@ assert.equal((await checkProConsecutiveValue(db,tx,entry({simulator:"toe3",tripI
 // Separate cycles and distinct images/route must not be rejected merely for the same value.
 data.clear();
 const t0=now-600000, cycleA={id:"11111111-2222-4333-8444-555555555555",started:t0-120000,duration:120000};
-const cycleB={id:"22222222-2222-4333-8444-555555555555",started:t0+1000,duration:120000};
+// A distinct next cycle can start 1 second before the preceding trip finalizes.
+const cycleB={id:"22222222-2222-4333-8444-555555555555",started:t0-1000,duration:120000};
 const a=entry({capturedAt:t0,cycle:cycleA,receiptHash:"a".repeat(64),diagnostic:{imageHash:"1".repeat(64)}});
 const b=entry({tripId:"t2",attemptKey:"a2",capturedAt:t0+121000,cycle:cycleB,origin:"C",destination:"D",receiptHash:"b".repeat(64),diagnostic:{imageHash:"2".repeat(64)}});
 assert.equal((await checkProConsecutiveValue(db,tx,a)).blocked,false);
