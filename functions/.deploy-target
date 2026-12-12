@@ -1,2 +1,2 @@
-functions:searchArenaBetaTargets
-# QA 48912599306 approved source d895c0c647d258060c018f495c4fcdd15619fa28; deploy only backward-compatible directory browse callable. Preserve live Firestore rules and all other functions.
+functions:registerGtoProReceipt,functions:registerCanonicalSimpleTrip,functions:listProIntegrityReviews,functions:decideProIntegrityReview
+# Focused QA 49008090324 passed on da430664f89ce8af03eac69464bd6853d8ab13ea. Deploy only these four functions, both declared regions. No rules, indexes, storage, data migration or client distribution.
