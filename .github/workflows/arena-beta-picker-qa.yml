@@ -1,0 +1,53 @@
+name: Arena Beta — seletor de passes QA
+on:
+  push:
+    branches: ['feature/arena-beta-access-2.3.337']
+    paths:
+      - '.github/workflows/arena-beta-picker-qa.yml'
+      - 'src/components/admin/arena/ArenaBetaTargetPicker*'
+      - 'src/components/admin/arena/ArenaBetaAccessTab.tsx'
+      - 'functions/src/arenaBetaAccess.ts'
+      - 'src/services/arenaBetaAccessService.ts'
+      - 'scripts/test-arena-beta-directory-emulator.mjs'
+      - 'scripts/test-senior-sheets-ui.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: arena-beta-picker-qa
+  cancel-in-progress: true
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci --no-audit --no-fund
+      - run: npm --prefix functions ci --no-audit --no-fund
+      - name: TypeScript and Functions
+        run: |
+          npm run lint
+          npm --prefix functions run build
+          npm run test:arena-beta-access
+      - name: Directory permissions and pagination in local emulators
+        run: node node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only auth,firestore --project demo-nvu-v36-4-staging "node --import ./scripts/guard-loopback-network.mjs scripts/test-arena-beta-directory-emulator.mjs"
+      - name: Build and browser UI checks
+        run: |
+          npm run build
+          npx playwright install --with-deps chromium
+          node scripts/test-senior-sheets-ui.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arena-beta-picker-ui-qa
+          path: verification/senior-sheets/
+          if-no-files-found: ignore
+          retention-days: 7

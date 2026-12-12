@@ -630,6 +630,18 @@ public class GtoObserverPlugin extends Plugin {
         status.put("overlayError", prefs.getString("overlayError", ""));
         status.put("overlayErrorAt", prefs.getLong("overlayErrorAt", 0L));
         status.put("overlayFailureCount", prefs.getInt("overlayFailureCount", 0));
+        status.put("proResourceProfile", prefs.getString("proResourceProfile", "NORMAL"));
+        status.put("proAvailableMemoryMb", prefs.getLong("proAvailableMemoryMb", 0L));
+        status.put("proTotalMemoryMb", prefs.getLong("proTotalMemoryMb", 0L));
+        status.put("proMemoryPressure", prefs.getBoolean("proMemoryPressure", false));
+        status.put("proThermalStatus", prefs.getInt("proThermalStatus", -1));
+        status.put("proResourceSampleAt", prefs.getLong("proResourceSampleAt", 0L));
+        status.put("proLastTrimLevel", prefs.getInt("proLastTrimLevel", -1));
+        status.put("proLastTrimAt", prefs.getLong("proLastTrimAt", 0L));
+        status.put("proPreviousExitReason", prefs.getInt("proPreviousExitReason", -1));
+        status.put("proPreviousExitAt", prefs.getLong("proPreviousExitAt", 0L));
+        status.put("proPreviousExitPssKb", prefs.getLong("proPreviousExitPssKb", 0L));
+        status.put("proPreviousExitRssKb", prefs.getLong("proPreviousExitRssKb", 0L));
         status.put("menuOverlayError", prefs.getString("menuOverlayError", ""));
         status.put("menuOverlayErrorAt", prefs.getLong("menuOverlayErrorAt", 0L));
         status.put("statusOverlayError", prefs.getString("statusOverlayError", ""));

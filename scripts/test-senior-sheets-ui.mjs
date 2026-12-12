@@ -62,6 +62,28 @@ export const competitionService = {
   confirmPixOrder: async id => { calls.push({ type: "confirmPixOrder", id }); return { success: true, credited: 1 }; },
   cancelOrder: async (id, reason) => { calls.push({ type: "cancelOrder", id, reason }); return { success: true }; },
 };
+const betaTargets = [
+  {type:"driver",id:"d1",name:"Ana Souza",email:"ana@example.invalid",companyName:"Cooperativa QA"},
+  {type:"driver",id:"d2",name:"Bruno Lima",email:"bruno@example.invalid"},
+  {type:"company",id:"c1",name:"Empresa Alfa",email:"alfa@example.invalid"}
+];
+let betaPasses = [];
+export const arenaBetaAccessService = {
+  list: async () => ({success:true,passes:betaPasses,audits:[]}),
+  browseTargets: async (kind,term="",cursor="") => {
+    calls.push({type:"beta-browse",kind,term,cursor});
+    const rows=betaTargets.filter(t=>t.type===kind && (t.name+" "+t.email+" "+t.id).toLowerCase().includes(term.toLowerCase()));
+    if (!term && kind==="driver") return {success:true,targets:cursor?rows.slice(1):rows.slice(0,1),nextCursor:cursor?null:"next"};
+    return {success:true,targets:rows,nextCursor:null};
+  },
+  grant: async (kind,id,note) => {
+    calls.push({type:"beta-grant",kind,id,note});
+    const t=betaTargets.find(row=>row.type===kind&&row.id===id);
+    betaPasses=[...betaPasses.filter(row=>row.targetId!==id),{id:kind+"_"+id,targetType:kind,targetId:id,targetName:t.name,targetEmail:t.email,status:"active",grantedAtMs:Date.now(),note}];
+    return {success:true,action:"granted",passId:id};
+  },
+  revoke: async (kind,id) => { calls.push({type:"beta-revoke",kind,id}); betaPasses=betaPasses.map(p=>p.targetType===kind&&p.targetId===id?{...p,status:"revoked"}:p); return {success:true}; },
+};
 export const uploadArenaPoster = async (file, uid) => { calls.push({ type: "poster", name: file.name, size: file.size, uid }); return "https://firebasestorage.googleapis.com/v0/b/x/o/arena-posters%2F" + uid + "%2Fp.jpg?alt=media&token=t"; };
 export const useOperationalStore = () => ({ simulators: [{ id: "sim1", name: "GTO" }, { id: "sim2", name: "ETS2" }] });
 export const db = {}; export const auth = {}; export const storage = {};
@@ -69,7 +91,7 @@ export const doc = () => ({}); export const onSnapshot = () => () => {};
 export const functions = {}; export const uploadBytes = async () => ({}); export const uploadBytesResumable = () => ({ on: () => () => {}, then: () => {} });
 export const ref = (_storage, location) => ({ location }); export const getDownloadURL = async reference => "https://firebasestorage.googleapis.com/v0/b/x/o/" + encodeURIComponent(reference.location) + "?alt=media&token=t";
 `;
-const adapters = new Set(["AppContext.tsx", "seniorOperationSupportService.ts", "appGuidesService.ts", "privateUserProfiles.ts", "seniorAccountAdministrationService.ts", "firebase.ts", "competitionService.ts", "arenaPosterService.ts"]);
+const adapters = new Set(["AppContext.tsx", "seniorOperationSupportService.ts", "appGuidesService.ts", "privateUserProfiles.ts", "seniorAccountAdministrationService.ts", "firebase.ts", "competitionService.ts", "arenaPosterService.ts", "arenaBetaAccessService.ts"]);
 const bundle = await build({
   stdin: { resolveDir: root, sourcefile: "senior-sheets-ui.tsx", loader: "tsx", contents: `
 import React, { useState } from "react";import { createRoot } from "react-dom/client";import { MemoryRouter } from "react-router-dom";
@@ -348,6 +370,44 @@ const norm = text => text.replace(/[\u00a0\u202f]/g, " ");
     await sheetAtBottom(page); assert.equal(await page.locator(".nvu-central-sheet > header h2").textContent(), "Arena NVU");
     assert.deepEqual(await page.getByRole("tab").allTextContents(), ["Conferir", "Eventos", "Resumo", "Ajustes", "Acesso Beta"]);
     assert.equal(await tabBtn(page, "Eventos").getAttribute("aria-selected"), "true", "sem pendências abre em Eventos"); await page.locator('[data-action="new-event"]').waitFor(); await context.close();
+  });
+  await check("Arena Beta: lista sem busca, paginação, seletor Rota, seleção e concessão explícita", async () => {
+    for (const theme of ["dark","light"]) {
+      const {context,page}=await open("options",{theme});
+      await page.getByTestId("senior-options-sheet").waitFor();
+      await page.locator('[data-action="arena"]').click();
+      await tabBtn(page,"Acesso Beta").click();
+      const tab=page.getByTestId("arena-beta-access-tab");
+      const grant=tab.getByRole("button",{name:"Conceder passe",exact:true});
+      assert(await grant.isDisabled());
+      assert.equal(await tab.getByRole("button",{name:"Motorista Passe individual"}).getAttribute("aria-pressed"),"true");
+      await tab.getByRole("button",{name:/Escolher motorista/}).click();
+      const picker=page.getByTestId("arena-beta-picker");
+      await picker.getByRole("button",{name:"Escolher Ana Souza"}).waitFor();
+      assert.equal(await picker.getByRole("textbox").inputValue(),"");
+      await picker.getByRole("button",{name:"Carregar mais"}).click();
+      await picker.getByRole("button",{name:"Escolher Bruno Lima"}).waitFor();
+      await picker.getByRole("textbox").fill("Ana");
+      await picker.getByRole("button",{name:"Escolher Bruno Lima"}).waitFor({state:"detached"});
+      await picker.getByRole("button",{name:"Escolher Ana Souza"}).click();
+      await picker.waitFor({state:"detached"});
+      assert.equal(await page.evaluate(()=>window.__calls.filter(c=>c.type==="beta-grant").length),0);
+      await tab.getByRole("button",{name:"Empresa Passe independente"}).click();
+      assert(await grant.isDisabled(),"alterar tipo limpa a seleção");
+      await tab.getByRole("button",{name:/Escolher empresa/}).click();
+      await picker.getByRole("button",{name:"Escolher Empresa Alfa"}).waitFor();
+      await page.keyboard.press("Escape");
+      await picker.waitFor({state:"detached"});
+      await tab.getByRole("button",{name:/Escolher empresa/}).click();
+      await picker.getByRole("button",{name:"Escolher Empresa Alfa"}).click();
+      await picker.waitFor({state:"detached"});
+      await grant.click();
+      await tab.getByText("Empresa Alfa",{exact:true}).waitFor();
+      assert.deepEqual(await page.evaluate(()=>window.__calls.filter(c=>c.type==="beta-grant").map(c=>[c.kind,c.id])),[["company","c1"]]);
+      await shot(page,"arena-beta-selector-"+theme);
+      assert.equal(await wide(page),true);
+      await context.close();
+    }
   });
   await check("Arena NVU › Conferir: UMA fila para passe, desafio e evento; comprovante, avisos de repetição, aprovar pede conferir, recusar com motivo pronto, saque com código", async () => {
     const now = Date.now(), order = (id, extra) => ({ id, ownerId: "u" + id, ownerName: "Motorista " + id, quantity: 1, totalCents: 1500, status: "pending", environment: "live", provider: "pix", createdAtMs: now - 600_000, buyerDeclaredAtMs: 0, pix: { code: "000201x", reference: "NVU" + id.toUpperCase().padEnd(8, "0"), holder: "NVU", keyMasked: "x" }, ...extra });

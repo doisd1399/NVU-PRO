@@ -6,12 +6,13 @@ import {
   Clock3,
   History,
   RefreshCw,
-  Search,
+  ChevronRight,
   ShieldCheck,
   Truck,
   UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
+import { BetaTargetAvatar, BetaTargetPicker } from "./ArenaBetaTargetPicker";
 import {
   arenaBetaAccessService,
   type ArenaBetaAuditRecord,
@@ -43,10 +44,9 @@ export function ArenaBetaAccessTab({ onBusy = () => undefined }: Props) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [targetType, setTargetType] = useState<ArenaBetaTargetType>("driver");
-  const [searchTerm, setSearchTerm] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [selectedTarget, setSelectedTarget] = useState<ArenaBetaTarget | null>(null);
   const [note, setNote] = useState("");
-  const [results, setResults] = useState<ArenaBetaTarget[]>([]);
-  const [searching, setSearching] = useState(false);
   const [busyTarget, setBusyTarget] = useState("");
   const [busyPass, setBusyPass] = useState("");
   const [confirming, setConfirming] = useState("");
@@ -85,25 +85,11 @@ export function ArenaBetaAccessTab({ onBusy = () => undefined }: Props) {
     });
   }, [filter, listSearch, passes]);
 
-  const handleSearch = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (searchTerm.trim().length < 2) {
-      toast.error("Digite pelo menos dois caracteres para pesquisar.");
-      return;
-    }
-    setSearching(true);
-    setResults([]);
-    try {
-      const response = await arenaBetaAccessService.searchTargets(targetType, searchTerm.trim());
-      setResults(response.targets || []);
-      if (!response.targets?.length) {
-        toast.info(targetType === "company" ? "Nenhuma empresa ativa encontrada." : "Nenhum perfil de motorista ativo encontrado.");
-      }
-    } catch (error) {
-      console.error("[NVU Arena Beta] Falha na pesquisa:", error);
-      toast.error(error instanceof Error ? error.message : "Não foi possível pesquisar os cadastros.");
-    } finally {
-      setSearching(false);
+  const selectedPass = selectedTarget ? passes.find(pass => pass.targetType === selectedTarget.type && pass.targetId === selectedTarget.id) : undefined;
+  const isWriting = Boolean(busyTarget || busyPass);
+  const changeType = (type: ArenaBetaTargetType) => {
+    if (type !== targetType) {
+      setTargetType(type); setSelectedTarget(null); setPickerOpen(false);
     }
   };
 
@@ -120,6 +106,7 @@ export function ArenaBetaAccessTab({ onBusy = () => undefined }: Props) {
       const response = await arenaBetaAccessService.grant(target.type, target.id, note);
       toast.success(response.action === "regranted" ? "Passe Beta reativado com sucesso." : "Passe Beta concedido com sucesso.");
       setNote("");
+      setSelectedTarget(null);
       await refresh(true);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível conceder o passe.");
@@ -176,56 +163,33 @@ export function ArenaBetaAccessTab({ onBusy = () => undefined }: Props) {
           <CheckCircle2 size={18} className="text-indigo-600 dark:text-indigo-300" />
           <h3 className="font-bold text-slate-900 dark:text-white">Conceder ou reativar passe</h3>
         </div>
-        <form onSubmit={handleSearch} className="space-y-3">
-          <label className="nvu-senior-field">
-            <span>Perfil que receberá o passe</span>
-            <select value={targetType} onChange={(event) => { setTargetType(event.target.value as ArenaBetaTargetType); setResults([]); }}>
-              <option value="driver">Motorista — passe individual</option>
-              <option value="company">Empresa — passe independente</option>
-            </select>
-          </label>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <label className="nvu-senior-field flex-1">
-              <span>{targetType === "company" ? "Nome ou ID da empresa" : "Nome, e-mail ou ID do motorista"}</span>
-              <input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder={targetType === "company" ? "Pesquisar empresa" : "Pesquisar motorista"} />
-            </label>
-            <button type="submit" disabled={searching} className="nvu-btn nvu-btn-primary self-end">
-              {searching ? <RefreshCw className="animate-spin" size={16} /> : <Search size={16} />}
-              {searching ? "Pesquisando…" : "Pesquisar"}
-            </button>
+        <div className="space-y-3">
+          <div>
+            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Tipo de passe</p>
+            <div className="nvu-beta-type-selector" role="group" aria-label="Tipo de passe">
+              <button type="button" aria-pressed={targetType === "driver"} disabled={isWriting} onClick={() => changeType("driver")}><span className="nvu-beta-type-title"><UserRound size={19} /> Motorista</span><small>Passe individual</small></button>
+              <button type="button" aria-pressed={targetType === "company"} disabled={isWriting} onClick={() => changeType("company")}><span className="nvu-beta-type-title"><Building2 size={19} /> Empresa</span><small>Passe independente</small></button>
+            </div>
           </div>
+          <button type="button" className="nvu-beta-target-card" disabled={isWriting} aria-haspopup="dialog" onClick={() => setPickerOpen(true)}>
+            {selectedTarget ? <BetaTargetAvatar target={selectedTarget} /> : <span className="nvu-beta-avatar">{targetType === "company" ? <Building2 size={23} /> : <UserRound size={23} />}</span>}
+            <span className="nvu-beta-card-text"><strong>{selectedTarget ? selectedTarget.name : targetType === "company" ? "Escolher empresa" : "Escolher motorista"}</strong><small>{selectedTarget ? (selectedTarget.type === "driver" ? selectedTarget.companyName || selectedTarget.email || "Motorista selecionado" : selectedTarget.email || "Empresa selecionada") : "Visualizar lista de cadastros ativos"}</small></span>
+            <ChevronRight size={20} aria-hidden="true" />
+          </button>
+          {selectedTarget && <div className="nvu-beta-target-actions">
+            <button type="button" disabled={isWriting} className="nvu-btn nvu-btn-ghost" onClick={() => setPickerOpen(true)}>Trocar seleção</button>
+            <button type="button" disabled={isWriting} className="nvu-btn nvu-btn-ghost" onClick={() => setSelectedTarget(null)}>Remover seleção</button>
+          </div>}
           <label className="nvu-senior-field">
             <span>Observação administrativa (opcional)</span>
-            <input value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} placeholder="Ex.: grupo inicial de testes da Arena" />
+            <input value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} placeholder="Ex.: grupo inicial de testes da Arena" disabled={isWriting} />
           </label>
-        </form>
-
-        {results.length > 0 && (
-          <div className="mt-4 space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Cadastros encontrados</p>
-            {results.map((target) => {
-              const key = targetKey(target.type, target.id);
-              const existing = passes.find((pass) => pass.targetType === target.type && pass.targetId === target.id);
-              const active = existing?.status === "active";
-              const busy = busyTarget === key;
-              return (
-                <div key={key} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex min-w-0 items-start gap-2.5">
-                    {target.type === "company" ? <Building2 size={18} className="mt-0.5 shrink-0 text-slate-500" /> : <UserRound size={18} className="mt-0.5 shrink-0 text-slate-500" />}
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{target.name}</p>
-                      <p className="break-all text-xs text-slate-500 dark:text-slate-400">{target.email || "Sem e-mail"} · ID: {target.id}</p>
-                    </div>
-                  </div>
-                  <button type="button" disabled={active || busy} onClick={() => void grant(target)} className="nvu-btn nvu-btn-primary shrink-0">
-                    {busy ? <RefreshCw size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
-                    {busy ? "Salvando…" : active ? "Passe ativo" : existing ? "Reativar passe" : "Conceder passe"}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
+          <button type="button" className="nvu-beta-grant" disabled={!selectedTarget || isWriting || loading || Boolean(loadError) || selectedPass?.status === "active"} onClick={() => { if (selectedTarget && !isWriting) void grant(selectedTarget); }}>
+            {busyTarget ? <RefreshCw className="animate-spin" size={18} /> : <CheckCircle2 size={18} />}
+            {busyTarget ? "Salvando…" : selectedPass?.status === "active" ? "Passe ativo" : selectedPass?.status === "revoked" ? "Reativar passe" : "Conceder passe"}
+          </button>
+        </div>
+        {pickerOpen && <BetaTargetPicker kind={targetType} passes={passes} selected={selectedTarget?.id || ""} onClose={() => setPickerOpen(false)} onPick={target => { setSelectedTarget(target); setPickerOpen(false); }} />}
       </section>
 
       <section className="nvu-senior-form">
