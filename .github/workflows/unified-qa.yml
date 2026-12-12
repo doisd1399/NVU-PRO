@@ -22,7 +22,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: nvu-unified-qa-${{ github.ref }}
+  group: nvu-unified-qa-temporal-fix-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   qa-and-release:
