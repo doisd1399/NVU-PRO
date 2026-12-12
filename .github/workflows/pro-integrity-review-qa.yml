@@ -2,7 +2,14 @@ name: NVU Pro integrity review - focused QA
 on:
   push:
     branches: ['integration/nvu-complete-20261212']
-    paths: ['.github/workflows/pro-integrity-review-qa.yml']
+    paths:
+      - '.github/workflows/pro-integrity-review-qa.yml'
+      - 'functions/src/proTimingAudit.ts'
+      - 'functions/src/proConsecutiveGuard.ts'
+      - 'scripts/test-pro-timing-audit.mjs'
+      - 'src/lib/proTimingReview.ts'
+      - 'src/pages/driver/TripHistory.tsx'
+      - 'scripts/test-pro-timing-presentation.mts'
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,6 +32,7 @@ jobs:
       - run: npm --prefix functions run build
       - run: npm run lint
       - run: node scripts/test-pro-timing-audit.mjs
+      - run: node --import tsx scripts/test-pro-timing-presentation.mts
       - run: node functions/scripts/test-register-gto-pro-receipt.cjs
       - run: node --import tsx scripts/test-pro-pending-presentation.mts
       - run: node --import tsx scripts/test-callable-regions.mts
