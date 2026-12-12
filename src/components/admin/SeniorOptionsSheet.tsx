@@ -6,7 +6,7 @@ import "./management/OperationInfoSheet.css";
 import "./management/SeniorSheets.css";
 import "./SeniorRota.css";
 
-export type SeniorOptionId = "news" | "guides" | "arena" | "simulators" | "cities" | "work-mode" | "suspended";
+export type SeniorOptionId = "news" | "guides" | "arena" | "simulators" | "cities" | "work-mode" | "suspended" | "pro-review";
 
 type Option = { id: SeniorOptionId; label: string; hint: string; icon: React.ElementType; tone?: "danger" };
 const GROUPS: { title: string; options: Option[] }[] = [
@@ -23,6 +23,7 @@ const GROUPS: { title: string; options: Option[] }[] = [
     { id: "work-mode", label: "Envio de viagens", hint: "Libere ou bloqueie os modos por simulador.", icon: Wrench },
   ] },
   { title: "Moderação", options: [
+    { id: "pro-review", label: "Revisão de viagens Pro", hint: "Análise individual de possíveis duplicidades.", icon: Wrench },
     { id: "suspended", label: "Suspensos e bloqueados", hint: "Perfis, viagens removidas e contas.", icon: UserX, tone: "danger" },
   ] },
 ];
