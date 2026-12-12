@@ -26,7 +26,7 @@ async function build() {
   const oauthConfigPath = path.join(__dirname, 'config/google-oauth.json');
   const oauthConfig = JSON.parse(fs.readFileSync(oauthConfigPath, 'utf8'));
   assert.match(String(oauthConfig.clientId || ''), /^[0-9]+-[a-z0-9-]+\.apps\.googleusercontent\.com$/i, 'A valid Google OAuth Desktop client ID is required');
-  assert.ok(typeof oauthConfig.clientSecret === 'string' && oauthConfig.clientSecret.trim(), 'The protected Google OAuth Desktop client secret must be injected before packaging');
+  assert.ok(typeof oauthConfig.clientSecret === 'string', 'Google OAuth Desktop clientSecret must be a string; an empty value is valid for the public PKCE flow');
   const unpacked = path.join(out, 'win-unpacked'), archive = path.join(unpacked, 'resources/app.asar');
   assert.equal(JSON.parse(asar.extractFile(archive, 'package.json')).version, config.version, 'Rebuild the Windows application before packaging');
   const archivedOAuth = JSON.parse(asar.extractFile(archive, 'config/google-oauth.json'));
