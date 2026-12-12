@@ -11,10 +11,13 @@ export function presentProPendingTrip(trip: PendingActionSource) {
   const failureMessage = trip.reasonCode === "GTO_SERVER_CONTRACT_MISMATCH"
     ? "O pacote passou pela validação local atual, mas foi recusado pelo servidor. Revise a compatibilidade entre aplicativo e backend."
     : sanitizeProAttemptMessage(trip.serverReason || persistedMessage || trip.lastQueueError || trip.reasonCode);
-  const hint = blocked
+  const integrityReview = status === "FAILED" && trip.reasonCode === "PRO_CONSECUTIVE_VALUE";
+  const hint = integrityReview
+    ? "Possível duplicidade. O comprovante está salvo. Verifique o envio original; se a dúvida persistir, solicite revisão ao Sênior."
+    : blocked
     ? "O recibo continua salvo. Consulte o diagnóstico para revisar o motivo antes de reenviar."
     : "";
-  return { blocked, failureMessage, hint, recoveryAvailable: trip.contractRecoveryAvailable === true };
+  return { blocked, failureMessage, hint, integrityReview, recoveryAvailable: trip.contractRecoveryAvailable === true || integrityReview };
 }
 
 /** Same predicate used by History; an unapproved send stays blocked while the
