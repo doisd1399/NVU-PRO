@@ -211,21 +211,29 @@
     {
       "id": "PRO-01",
       "severity": "P1",
-      "status": "open",
+      "status": "resolved",
       "title": "Registro Pro com valor consecutivo fica retido em revisão sem fluxo de resolução confirmado",
       "evidence": [
         "functions/src/proConsecutiveGuard.ts",
         "functions/src/registerGtoProReceipt.ts",
         "functions/src/registerCanonicalSimpleTrip.ts",
         "firestore.rules",
-        "scripts/test-pro-timing-audit.mjs"
+        "scripts/test-pro-timing-audit.mjs",
+        "functions/src/proIntegrityReviewCommands.ts",
+        "scripts/test-pro-integrity-review-emulator.mjs",
+        "scripts/test-pro-pending-presentation.mts",
+        "android/app/src/test/java/com/nvu/operacional/PendingTripFailurePolicyTest.java",
+        "https://github.com/doisd1399/NVU-PRO/actions/runs/49008090324",
+        "https://github.com/doisd1399/NVU-PRO/actions/runs/49008297107",
+        "https://github.com/doisd1399/NVU-PRO/actions/runs/49008046867"
       ],
       "resolutionCriteria": [
         "Preservar bloqueio de duplicatas e replay idempotente",
         "Distinguir ocorrências legítimas de recapturas com evidência adequada; não usar apenas valor ou horário como prova de viagem distinta",
         "Implementar resolução autorizada e auditável de revisão sem duplicar histórico, progresso ou saldo",
         "Testar os dois fluxos de registro, inclusive reenvios, concorrência e registros entre operações"
-      ]
+      ],
+      "resolutionScope": "Source, isolated Firebase transaction/authorization tests, Android QA unit and instrumented tests passed; the four backend callables deployed in both regions. Existing user-specific receipts require individual review and original client retry after updated APK. This does not waive any Android UI smoke test or other release gate."
     }
   ]
 }
