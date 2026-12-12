@@ -1,0 +1,103 @@
+name: NVU Windows portable ZIP — latest integration
+
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nvu-windows-portable-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FORCE_COLOR: '0'
+  NVU_NO_UPDATE_CHECK: '1'
+  CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+jobs:
+  portable:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[win-portable-ensaio]')
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install root and Windows dependencies
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix desktop/windows ci --no-audit --no-fund
+
+      - name: Validate public Google OAuth Desktop configuration (PKCE)
+        shell: pwsh
+        run: |
+          $cfg = Get-Content desktop/windows/config/google-oauth.json -Raw | ConvertFrom-Json
+          if ($cfg.clientId -notmatch '^[0-9]+-[a-z0-9-]+\.apps\.googleusercontent\.com$') { throw 'Google OAuth Desktop client ID is missing or invalid.' }
+          if ($cfg.clientSecret) { throw 'The portable community ZIP must not embed a client secret; this Desktop OAuth flow uses PKCE.' }
+          'OAUTH_DESKTOP_PUBLIC_CLIENT_PKCE=true' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Build SCS telemetry plugin with MSVC x64
+        run: npm run windows:plugin
+
+      - name: TypeScript validation
+        run: npm run lint
+
+      - name: Windows desktop tests
+        run: npm run test:windows
+
+      - name: Arena Beta access contract
+        run: npm run test:arena-beta-access
+
+      - name: Build portable ZIP
+        run: npm run windows:portable
+
+      - name: Extract, execute and verify the exact ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content desktop/windows/package.json -Raw | ConvertFrom-Json).version
+          $zip = Join-Path (Resolve-Path artifacts/windows) "NVU-PRO-Windows-$version-x64-Portable.zip"
+          if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) { throw "Portable ZIP not found: $zip" }
+          $dest = Join-Path $env:RUNNER_TEMP 'nvu-portable-extracted'
+          Expand-Archive -LiteralPath $zip -DestinationPath $dest -Force
+          $folder = Join-Path $dest "NVU-PRO-Windows-$version"
+          $exe = Join-Path $folder 'NVU PRO.exe'
+          foreach ($f in @($exe, "$folder\resources\app.asar", "$folder\resources\web\index.html", "$folder\resources\web\nvu-build.json", "$folder\resources\plugin\nvu_scs_telemetry.dll", "$folder\LEIA-ME.txt")) {
+            if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { throw "Required file missing from extracted ZIP: $f" }
+          }
+          $versions = Join-Path $env:RUNNER_TEMP 'portable-versions.json'
+          node -e "require('child_process').execFileSync(process.argv[1], ['--nvu-versions-out=' + process.argv[2]], {timeout: 60000, stdio: 'inherit'})" "$exe" "$versions"
+          if ($LASTEXITCODE -ne 0) { throw 'The extracted NVU PRO.exe did not complete its version smoke test.' }
+          $report = Get-Content $versions -Raw | ConvertFrom-Json
+          if ($report.app.version -ne $version -or $report.app.arch -ne 'x64' -or $report.app.packaged -ne $true -or $report.web.ok -ne $true -or $report.plugin.packaged.consistent -ne $true) {
+            throw 'App, web or plugin version/integrity mismatch in the extracted ZIP.'
+          }
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
+          if ($hash -ne $expected) { throw 'Portable ZIP SHA-256 mismatch.' }
+          $signature = (Get-AuthenticodeSignature -LiteralPath $exe).Status
+          $report | ConvertTo-Json -Depth 10 | Set-Content -Encoding utf8 artifacts/windows/portable-versions.json
+          "PORTABLE_VERIFIED version=$version sha256=$hash signature=$signature oauth=public-pkce" | Tee-Object -FilePath artifacts/windows/portable-verification.txt
+          "### Windows portable ZIP" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "- Version: $version (x64)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "- SHA-256: $hash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "- Extracted EXE smoke test: passed" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "- Digital signature: $signature (community build; unsigned is expected)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NVU-PRO-Windows-Portable-${{ github.run_number }}
+          path: |
+            artifacts/windows/NVU-PRO-Windows-*-x64-Portable.zip
+            artifacts/windows/NVU-PRO-Windows-*-x64-Portable.zip.sha256
+            artifacts/windows/zip-delivery.json
+            artifacts/windows/portable-versions.json
+            artifacts/windows/portable-verification.txt
+          if-no-files-found: error
+          retention-days: 14
