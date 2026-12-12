@@ -1,0 +1,203 @@
+name: NVU Auth Hotfix - Android and Windows
+on:
+  push:
+    branches: ['build/auth-hotfix-20261212']
+    paths:
+      - 'src/**'
+      - 'functions/src/**'
+      - 'functions/scripts/**'
+      - 'functions/package*.json'
+      - 'functions/tsconfig.json'
+      - 'android/**'
+      - 'scripts/**'
+      - 'qa/**'
+      - 'package*.json'
+      - 'NVU_RELEASE_METADATA.json'
+      - 'capacitor.config.ts'
+      - 'firestore.rules'
+      - '.github/workflows/auth-hotfix-build.yml'
+      - '.github/workflows/functions-deploy.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: nvu-senior-recovery-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  qa-and-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;36.0.0 platform-tools emulator system-images;android-35;google_apis;x86_64'
+      - name: Preparar ferramentas de QA Windows
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++-mingw-w64-x86-64-posix nsis
+      - name: Instalar dependências
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix functions ci --no-audit --no-fund
+          npm --prefix desktop/windows ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - name: Gerar fixtures reais para a suíte Windows
+        run: |
+          NVU_WINDOWS_CROSS=1 npm --prefix desktop/windows run plugin:build
+          cd desktop/windows/tests/fixtures
+          makensis -V2 nsis-crc.nsi
+      - name: Preparar emuladores, OCR, imagens e Chromium
+        run: |
+          npx playwright install --with-deps chromium
+          npm run qa:setup
+      - name: Compilar APK QA antes de iniciar o AVD
+        run: |
+          npm run build
+          node node_modules/@capacitor/cli/bin/capacitor sync android
+          node scripts/prepare-capacitor-assets.mjs
+          cd android
+          ./gradlew :app:testQaUnitTest :app:assembleQa --no-daemon --console=plain
+          test -s app/build/outputs/apk/qa/app-qa.apk
+      - name: Validar os testes críticos antes de iniciar o emulador
+        run: |
+          node --check scripts/qa/android-ui.mjs
+          node --check scripts/qa/android-device.mjs
+          node --test scripts/qa/android-ui.test.mjs
+          node scripts/test-android-webview-auth-routing.mjs
+          node scripts/test-senior-administration-contract.mjs
+          node scripts/test-senior-moderation-ui.mjs
+          npm --prefix functions run build
+          node scripts/test-pro-timing-audit.mjs
+          node functions/scripts/test-register-gto-pro-receipt.cjs
+      - name: Habilitar aceleração KVM do Android quando disponível
+        run: |
+          if [[ -e /dev/kvm ]]; then
+            sudo chmod 666 /dev/kvm
+            if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+              echo "KVM disponível; o Android Emulator poderá usar aceleração de hardware."
+            else
+              echo "::warning::KVM existe, mas não ficou acessível; o emulador seguirá em TCG."
+            fi
+          else
+            echo "::warning::KVM não está disponível neste runner; o emulador seguirá em TCG."
+          fi
+      - name: QA release completo (Firebase Emulator + Android AVD)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -cores 2 -memory 4096'
+          script: npm run qa:release
+      - name: Verificar disponibilidade da assinatura original
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+        run: |
+          if [[ -z "$KEYSTORE_B64" || -z "$STORE_PASSWORD" || -z "$KEY_PASSWORD" || -z "$GOOGLE_SERVICES_JSON" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::QA passou, mas o APK ainda não será assinado. Configure RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, RELEASE_KEY_PASSWORD e ANDROID_GOOGLE_SERVICES_JSON em Settings > Secrets and variables > Actions."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Preparar keystore e Firebase Android
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+        run: |
+          set +x
+          umask 077
+          echo "::add-mask::$STORE_PASSWORD"
+          echo "::add-mask::$KEY_PASSWORD"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release-keystore.jks"
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          chmod 600 "$RUNNER_TEMP/release-keystore.jks" android/app/google-services.json
+          {
+            echo "RELEASE_STORE_FILE=$RUNNER_TEMP/release-keystore.jks"
+            echo "RELEASE_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "RELEASE_KEY_ALIAS=nvukey"
+            echo "RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
+            echo "NVU_BUILD_ENV=github-actions"
+            echo "NVU_BUILD_ID=$GITHUB_RUN_ID"
+          } >> "$GITHUB_ENV"
+      - name: Compilar, assinar e validar APK 1.0.686 hotfix
+        if: steps.signing.outputs.ready == 'true'
+        run: bash scripts/android-release.sh
+      - name: Resumo quando a assinatura ainda não foi configurada
+        if: steps.signing.outputs.ready != 'true'
+        run: |
+          {
+            echo "## QA concluído; APK aguardando secrets de assinatura"
+            echo "Configure os quatro secrets listados no passo anterior e execute novamente este workflow."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Publicar artefatos de QA e APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvu-pro-1.0.686-auth-hotfix-qa-and-apk
+          path: |
+            qa/results/
+            dist-apk/
+          if-no-files-found: warn
+          retention-days: 14
+
+  windows-portable:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    environment: windows-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24', cache: npm }
+      - name: Validate protected Google Desktop credentials
+        shell: pwsh
+        env:
+          CID: ${{ secrets.NVU_GOOGLE_DESKTOP_CLIENT_ID }}
+          CSEC: ${{ secrets.NVU_GOOGLE_DESKTOP_CLIENT_SECRET }}
+        run: |
+          if (-not $env:CID -or -not $env:CSEC) { throw 'BLOQUEIO: credenciais protegidas do login Google Desktop ausentes; nenhum pacote publicado.' }
+          @{ clientId = $env:CID; clientSecret = $env:CSEC } | ConvertTo-Json -Compress | Set-Content -Encoding utf8NoBOM desktop/windows/config/google-oauth.json
+      - run: npm ci
+      - run: npm --prefix desktop/windows ci
+      - run: npm run windows:plugin
+      - run: npm run lint
+      - run: npm run test:windows
+      - run: npm run windows:portable
+      - name: Smoke test actual portable executable
+        shell: pwsh
+        run: |
+          $exe = 'artifacts/windows/win-unpacked/NVU PRO.exe'
+          if (-not (Test-Path -LiteralPath $exe)) { throw 'Executable missing' }
+          $versions = Join-Path $env:RUNNER_TEMP 'portable-versions.json'
+          node -e "require('child_process').execFileSync(process.argv[1], ['--nvu-versions-out=' + process.argv[2]], {timeout: 60000})" $exe $versions
+          Get-Content $versions -Raw
+      - name: Restricted draft release (not public artifacts)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = (Get-Content desktop/windows/package.json -Raw | ConvertFrom-Json).version
+          $tag = "windows-auth-hotfix-$($env:GITHUB_RUN_ID)"
+          $zip = "artifacts/windows/NVU-PRO-Windows-$v-x64-Portable.zip"
+          if (-not (Test-Path -LiteralPath $zip)) { throw 'Portable ZIP missing' }
+          gh release create $tag --draft --target $env:GITHUB_SHA --title "NVU PRO Windows $v - hotfix autenticacao (nao assinado)" --notes "Candidato de teste, sem assinatura digital. ZIP para extrair e abrir NVU PRO.exe. Distribuicao restrita: contem configuracao OAuth Desktop. Nao publicar automaticamente." $zip "$zip.sha256" artifacts/windows/zip-delivery.json
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao criar rascunho restrito' }
