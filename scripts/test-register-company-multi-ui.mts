@@ -75,7 +75,10 @@ try {
   assert.deepEqual(data.simulatorIds, ["gto", "ats"], "every chosen simulator, in the catalog order");
   assert.deepEqual(data.simulatorNames, ["GTO", "ATS"]);
   assert.equal(data.simulatorId, "gto", "the first one stays in the old single fields"); assert.equal(data.simulatorName, "GTO");
-  assert.equal(recorded.pointers[0].data.currentRecruitmentSimulatorId, "gto");
+  assert.equal(recorded.pointers[0].data.currentCompanyRegistrationSimulatorId, "gto");
+  assert.equal(recorded.pointers[0].data.currentCompanyRegistrationId, "registration-1");
+  assert.equal(recorded.pointers[0].data.currentCompanyRegistrationStatus, "pending");
+  assert.equal(Object.keys(recorded.pointers[0].data).some(key => key.startsWith("currentRecruitment")), false, "company application must preserve driver tracking");
   checks.push("Several simulators: required choice, only active ones offered, the registration keeps every simulator and the first in the old fields");
   await page.close();
 
