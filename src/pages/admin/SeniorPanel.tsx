@@ -1037,10 +1037,9 @@ export default function SeniorPanel() {
             }),
             status: "active",
             applicationSubmitted: true,
-            currentRecruitmentApplicationId: reg.id,
-            currentRecruitmentStatus: "approved",
-            currentRecruitmentType: "company_registration",
-            currentRecruitmentSimulatorId: canonicalSimulatorId || "",
+            currentCompanyRegistrationId: reg.id,
+            currentCompanyRegistrationStatus: "approved",
+            currentCompanyRegistrationSimulatorId: canonicalSimulatorId || "",
           },
           { merge: true },
         );
@@ -1073,10 +1072,9 @@ export default function SeniorPanel() {
             }),
             status: "active",
             applicationSubmitted: true,
-            currentRecruitmentApplicationId: reg.id,
-            currentRecruitmentStatus: "approved",
-            currentRecruitmentType: "company_registration",
-            currentRecruitmentSimulatorId: canonicalSimulatorId || "",
+            currentCompanyRegistrationId: reg.id,
+            currentCompanyRegistrationStatus: "approved",
+            currentCompanyRegistrationSimulatorId: canonicalSimulatorId || "",
           });
 
           const newMemberRef = doc(collection(db, "companyMembers"));
@@ -1105,10 +1103,9 @@ export default function SeniorPanel() {
             // credentials instead of silently leaving an unreachable user.
             authProvisioningRequired: true,
             applicationSubmitted: true,
-            currentRecruitmentApplicationId: reg.id,
-            currentRecruitmentStatus: "approved",
-            currentRecruitmentType: "company_registration",
-            currentRecruitmentSimulatorId: canonicalSimulatorId || "",
+            currentCompanyRegistrationId: reg.id,
+            currentCompanyRegistrationStatus: "approved",
+            currentCompanyRegistrationSimulatorId: canonicalSimulatorId || "",
             createdAt: new Date().toISOString(),
           });
 
@@ -1139,10 +1136,9 @@ export default function SeniorPanel() {
           profilePhotoURL: approvedOwnerPhoto || "",
           authProvisioningRequired: true,
           applicationSubmitted: true,
-          currentRecruitmentApplicationId: reg.id,
-          currentRecruitmentStatus: "approved",
-          currentRecruitmentType: "company_registration",
-          currentRecruitmentSimulatorId: canonicalSimulatorId || "",
+          currentCompanyRegistrationId: reg.id,
+          currentCompanyRegistrationStatus: "approved",
+          currentCompanyRegistrationSimulatorId: canonicalSimulatorId || "",
           createdAt: new Date().toISOString(),
         });
 
@@ -1402,10 +1398,9 @@ export default function SeniorPanel() {
           doc(db, "users", rejectedUserId),
           {
             applicationSubmitted: true,
-            currentRecruitmentApplicationId: id,
-            currentRecruitmentStatus: "rejected",
-            currentRecruitmentType: "company_registration",
-            currentRecruitmentSimulatorId: String(reg?.simulatorId || ""),
+            currentCompanyRegistrationId: id,
+            currentCompanyRegistrationStatus: "rejected",
+            currentCompanyRegistrationSimulatorId: String(reg?.simulatorId || ""),
           },
           { merge: true },
         );
