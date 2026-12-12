@@ -46,12 +46,27 @@ await test("Removal reads only the affected driver's forms/requests and preserve
 });
 
 await test("Parallel removal authorization eliminates one sequential read round under controlled latency", async () => {
-  for (const [version, sources] of [["518", { "fleetMembership.js": baseline }], ["519", undefined]] as const) {
-    const env = makeEnv(seed(), { sources, readDelayMs: 45 });
-    const start = performance.now();
-    await env.load("fleetMembership").manageFleetMembership({ action: "remove", companyId: "company519", targetUserId: "driver519", diagnosticId: "remove-timing-519" }, actor);
-    metrics[version] = { controlledRemovalMs: Math.round(performance.now() - start), reads: env.reads.length };
+  // Alternate the order and measure only the operation, not VM/module loading.
+  // Median of five independent samples retains the original 10% regression gate.
+  const samples: Record<string, number[]> = { "518": [], "519": [] };
+  for (let round = 0; round < 5; round++) {
+    const versions = round % 2 ? ["519", "518"] : ["518", "519"];
+    for (const version of versions) {
+      const sources = version === "518" ? { "fleetMembership.js": baseline } : undefined;
+      const env = makeEnv(seed(), { sources, readDelayMs: 45 });
+      const fleet = env.load("fleetMembership");
+      const start = performance.now();
+      await fleet.manageFleetMembership({ action: "remove", companyId: "company519", targetUserId: "driver519", diagnosticId: "remove-timing-519" }, actor);
+      samples[version].push(performance.now() - start);
+      metrics[version] = { reads: env.reads.length };
+    }
   }
+  for (const version of ["518", "519"]) {
+    const sorted = [...samples[version]].sort((a, b) => a - b);
+    metrics[version].controlledRemovalMs = Math.round(sorted[2]);
+    metrics[version].samplesMs = samples[version].map(n => Math.round(n));
+  }
+  console.log("CONTROLLED_REMOVAL_TIMINGS", JSON.stringify(metrics));
   assert(metrics["519"].controlledRemovalMs < metrics["518"].controlledRemovalMs * 0.9);
 });
 
