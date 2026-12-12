@@ -138,6 +138,7 @@ export function createMembershipRepository<
     subscribe: ({ onSnapshot: handleSnapshot, onError }) =>
       onSnapshot(
         membershipQuery,
+        { includeMetadataChanges: true },
         (snapshot) => {
           handleSnapshot(mapSnapshot(snapshot), snapshot.metadata.fromCache);
         },
