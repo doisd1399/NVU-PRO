@@ -6,6 +6,7 @@
 import * as functions from "firebase-functions/v1";
 import * as admin from "./firebaseAdmin";
 import { CALLABLE_REGIONS, isWarmPing } from "./callableRegions";
+import { requireArenaBetaAccess } from "./arenaBetaAccess";
 import { COMPETITIONS, COMPETITION_PROGRESS, PRE_START, eventTimeMs } from "./competitionPolicy";
 import { liveEnvWith, type Context, type Data, type DB, type Env, type Ports } from "./competitionShared";
 import {
@@ -45,6 +46,7 @@ const liveEnv = (): Env => liveEnvWith(Date.now(), admin.firestore.FieldValue.se
 type Handler = (db: DB, context: Context, input: unknown, env: Env) => Promise<unknown>;
 const call = (handler: Handler) => async (raw: unknown, context: Context) => {
   if (isWarmPing(raw)) return { success: true, warm: true };
+  await requireArenaBetaAccess(admin.firestore(), context, raw);
   return handler(admin.firestore(), context, raw, liveEnv());
 };
 /** Depois de uma ação que pode mudar o relógio da competição (presença, aceite), confere se já é hora de começar/encerrar. */

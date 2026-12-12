@@ -10,7 +10,7 @@ NVU_RELEASE_VERSION_CODE="$(node -e 'const d=require(process.argv[1]);if(!Number
 APK_NAME="NVU-PRO-${NVU_RELEASE_VERSION_NAME}-RELEASE.apk"
 EXPECTED_CERT='806A03EA92B69E7F9A70526E9C4D6A4AE52EC4F9CF7CAC05DDB1AA28084246EA'
 EXPECTED_PROJECT='vtc-frota-log'
-# Release identity marker: 1.0.685 / versionCode 685. The authoritative values
+# Release identity marker: 1.0.686 / versionCode 686. The authoritative values
 # remain read from NVU_RELEASE_METADATA.json immediately above.
 
 # Production release must use the canonical values validated by preflight;
@@ -47,7 +47,7 @@ find "$NATIVE" -type d \( -name build -o -name .gradle \) -prune -exec rm -rf {}
 mkdir -p "$WORK" "$OUT" "$NATIVE/app/src/main/assets/public"
 
 cd "$WEB"
-node scripts/verify-source-685.mjs
+node scripts/verify-source-686.mjs
 node scripts/verify-android-source-integrity.mjs
 node scripts/verify-ota-ready.mjs
 node scripts/preflight-release.mjs

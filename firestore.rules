@@ -1560,6 +1560,23 @@ service cloud.firestore {
 
     // Default deny. A broad authenticated read fallback would override the
     // privacy checks above because Firestore allow rules are additive.
+    // Arena Beta passes are separate from paid competition participation passes.
+    match /arena_beta_access/{targetType}/targets/{targetId} {
+      allow get: if isSenior() || (
+        isAuthenticated() &&
+        (
+          (targetType == 'driver' && targetId == request.auth.uid) ||
+          (targetType == 'company' && isCompanyManager(targetId))
+        )
+      );
+      allow list: if false;
+      allow write: if false;
+    }
+
+    match /arena_beta_access_audits/{auditId} {
+      allow read, write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

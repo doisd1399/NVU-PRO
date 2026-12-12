@@ -62,6 +62,28 @@ export const competitionService = {
   confirmPixOrder: async id => { calls.push({ type: "confirmPixOrder", id }); return { success: true, credited: 1 }; },
   cancelOrder: async (id, reason) => { calls.push({ type: "cancelOrder", id, reason }); return { success: true }; },
 };
+const betaTargets = [
+  {type:"driver",id:"d1",name:"Ana Souza",email:"ana@example.invalid",companyName:"Cooperativa QA"},
+  {type:"driver",id:"d2",name:"Bruno Lima",email:"bruno@example.invalid"},
+  {type:"company",id:"c1",name:"Empresa Alfa",email:"alfa@example.invalid"}
+];
+let betaPasses = [];
+export const arenaBetaAccessService = {
+  list: async () => ({success:true,passes:betaPasses,audits:[]}),
+  browseTargets: async (kind,term="",cursor="") => {
+    calls.push({type:"beta-browse",kind,term,cursor});
+    const rows=betaTargets.filter(t=>t.type===kind && (t.name+" "+t.email+" "+t.id).toLowerCase().includes(term.toLowerCase()));
+    if (!term && kind==="driver") return {success:true,targets:cursor?rows.slice(1):rows.slice(0,1),nextCursor:cursor?null:"next"};
+    return {success:true,targets:rows,nextCursor:null};
+  },
+  grant: async (kind,id,note) => {
+    calls.push({type:"beta-grant",kind,id,note});
+    const t=betaTargets.find(row=>row.type===kind&&row.id===id);
+    betaPasses=[...betaPasses.filter(row=>row.targetId!==id),{id:kind+"_"+id,targetType:kind,targetId:id,targetName:t.name,targetEmail:t.email,status:"active",grantedAtMs:Date.now(),note}];
+    return {success:true,action:"granted",passId:id};
+  },
+  revoke: async (kind,id) => { calls.push({type:"beta-revoke",kind,id}); betaPasses=betaPasses.map(p=>p.targetType===kind&&p.targetId===id?{...p,status:"revoked"}:p); return {success:true}; },
+};
 export const uploadArenaPoster = async (file, uid) => { calls.push({ type: "poster", name: file.name, size: file.size, uid }); return "https://firebasestorage.googleapis.com/v0/b/x/o/arena-posters%2F" + uid + "%2Fp.jpg?alt=media&token=t"; };
 export const useOperationalStore = () => ({ simulators: [{ id: "sim1", name: "GTO" }, { id: "sim2", name: "ETS2" }] });
 export const db = {}; export const auth = {}; export const storage = {};
@@ -69,7 +91,7 @@ export const doc = () => ({}); export const onSnapshot = () => () => {};
 export const functions = {}; export const uploadBytes = async () => ({}); export const uploadBytesResumable = () => ({ on: () => () => {}, then: () => {} });
 export const ref = (_storage, location) => ({ location }); export const getDownloadURL = async reference => "https://firebasestorage.googleapis.com/v0/b/x/o/" + encodeURIComponent(reference.location) + "?alt=media&token=t";
 `;
-const adapters = new Set(["AppContext.tsx", "seniorOperationSupportService.ts", "appGuidesService.ts", "privateUserProfiles.ts", "seniorAccountAdministrationService.ts", "firebase.ts", "competitionService.ts", "arenaPosterService.ts"]);
+const adapters = new Set(["AppContext.tsx", "seniorOperationSupportService.ts", "appGuidesService.ts", "privateUserProfiles.ts", "seniorAccountAdministrationService.ts", "firebase.ts", "competitionService.ts", "arenaPosterService.ts", "arenaBetaAccessService.ts"]);
 const bundle = await build({
   stdin: { resolveDir: root, sourcefile: "senior-sheets-ui.tsx", loader: "tsx", contents: `
 import React, { useState } from "react";import { createRoot } from "react-dom/client";import { MemoryRouter } from "react-router-dom";
@@ -341,13 +363,51 @@ const norm = text => text.replace(/[\u00a0\u202f]/g, " ");
   // Texto como escrito (os títulos do Rota são maiúsculos só no visual: text-transform).
   const plainText = locator => locator.evaluate(root => { const tag = document.createElement("style"); tag.textContent = "*{text-transform:none!important}"; document.head.append(tag); const text = root.innerText; tag.remove(); return text; });
   const arenaText = async page => norm(await plainText(page.getByTestId("senior-arena-sheet")));
-  await check("Arena NVU: UMA opção no Painel Sênior (substitui Eventos, Pagamentos e Financeiro), abre em Eventos quando nada espera e tem 4 abas", async () => {
+  await check("Arena NVU: UMA opção no Painel Sênior (substitui Eventos, Pagamentos e Financeiro), abre em Eventos quando nada espera e tem 5 abas", async () => {
     const { context, page } = await open("options"); await page.getByTestId("senior-options-sheet").waitFor();
     for (const old of ["Eventos da Arena", "Pagamentos da Arena", "Financeiro da Arena"]) assert.equal(await page.getByText(old, { exact: true }).count(), 0, old + " não existe mais");
     await page.locator('[data-action="arena"]').click(); await page.getByTestId("senior-arena-sheet").waitFor(); assert.equal(await page.getByTestId("senior-options-sheet").count(), 0, "Opções fechou"); assert.equal(await page.evaluate(() => window.__selected), "arena");
     await sheetAtBottom(page); assert.equal(await page.locator(".nvu-central-sheet > header h2").textContent(), "Arena NVU");
-    assert.deepEqual(await page.getByRole("tab").allTextContents(), ["Conferir", "Eventos", "Resumo", "Ajustes"]);
+    assert.deepEqual(await page.getByRole("tab").allTextContents(), ["Conferir", "Eventos", "Resumo", "Ajustes", "Acesso Beta"]);
     assert.equal(await tabBtn(page, "Eventos").getAttribute("aria-selected"), "true", "sem pendências abre em Eventos"); await page.locator('[data-action="new-event"]').waitFor(); await context.close();
+  });
+  await check("Arena Beta: lista sem busca, paginação, seletor Rota, seleção e concessão explícita", async () => {
+    for (const theme of ["dark","light"]) {
+      const {context,page}=await open("options",{theme});
+      await page.getByTestId("senior-options-sheet").waitFor();
+      await page.locator('[data-action="arena"]').click();
+      await tabBtn(page,"Acesso Beta").click();
+      const tab=page.getByTestId("arena-beta-access-tab");
+      const grant=tab.getByRole("button",{name:"Conceder passe",exact:true});
+      assert(await grant.isDisabled());
+      assert.equal(await tab.getByRole("button",{name:"Motorista Passe individual"}).getAttribute("aria-pressed"),"true");
+      await tab.getByRole("button",{name:/Escolher motorista/}).click();
+      const picker=page.getByTestId("arena-beta-picker");
+      await picker.getByRole("button",{name:"Escolher Ana Souza"}).waitFor();
+      assert.equal(await picker.getByRole("textbox").inputValue(),"");
+      await picker.getByRole("button",{name:"Carregar mais"}).click();
+      await picker.getByRole("button",{name:"Escolher Bruno Lima"}).waitFor();
+      await picker.getByRole("textbox").fill("Ana");
+      await picker.getByRole("button",{name:"Escolher Bruno Lima"}).waitFor({state:"detached"});
+      await picker.getByRole("button",{name:"Escolher Ana Souza"}).click();
+      await picker.waitFor({state:"detached"});
+      assert.equal(await page.evaluate(()=>window.__calls.filter(c=>c.type==="beta-grant").length),0);
+      await tab.getByRole("button",{name:"Empresa Passe independente"}).click();
+      assert(await grant.isDisabled(),"alterar tipo limpa a seleção");
+      await tab.getByRole("button",{name:/Escolher empresa/}).click();
+      await picker.getByRole("button",{name:"Escolher Empresa Alfa"}).waitFor();
+      await page.keyboard.press("Escape");
+      await picker.waitFor({state:"detached"});
+      await tab.getByRole("button",{name:/Escolher empresa/}).click();
+      await picker.getByRole("button",{name:"Escolher Empresa Alfa"}).click();
+      await picker.waitFor({state:"detached"});
+      await grant.click();
+      await tab.getByText("Empresa Alfa",{exact:true}).waitFor();
+      assert.deepEqual(await page.evaluate(()=>window.__calls.filter(c=>c.type==="beta-grant").map(c=>[c.kind,c.id])),[["company","c1"]]);
+      await shot(page,"arena-beta-selector-"+theme);
+      assert.equal(await wide(page),true);
+      await context.close();
+    }
   });
   await check("Arena NVU › Conferir: UMA fila para passe, desafio e evento; comprovante, avisos de repetição, aprovar pede conferir, recusar com motivo pronto, saque com código", async () => {
     const now = Date.now(), order = (id, extra) => ({ id, ownerId: "u" + id, ownerName: "Motorista " + id, quantity: 1, totalCents: 1500, status: "pending", environment: "live", provider: "pix", createdAtMs: now - 600_000, buyerDeclaredAtMs: 0, pix: { code: "000201x", reference: "NVU" + id.toUpperCase().padEnd(8, "0"), holder: "NVU", keyMasked: "x" }, ...extra });
@@ -358,7 +418,7 @@ const norm = text => text.replace(/[\u00a0\u202f]/g, " ");
     const seed = { __orders: orders, __review: review, __recent: recent, __payouts: payouts };
     for (const theme of ["dark", "light"]) {
       const { context, page } = await open("options", { theme, seed }); await page.getByTestId("senior-options-sheet").waitFor(); await page.locator('[data-action="arena"]').click(); const sheet = page.getByTestId("senior-arena-sheet"); await page.getByTestId("arena-inbox").waitFor();
-      assert.equal(await tabBtn(page, "Conferir").getAttribute("aria-selected"), "true", "com pendências abre em Conferir"); assert.deepEqual(await page.getByRole("tab").allTextContents(), ["Conferir · 4", "Eventos", "Resumo", "Ajustes"]);
+      assert.equal(await tabBtn(page, "Conferir").getAttribute("aria-selected"), "true", "com pendências abre em Conferir"); assert.deepEqual(await page.getByRole("tab").allTextContents(), ["Conferir · 4", "Eventos", "Resumo", "Ajustes", "Acesso Beta"]);
       const t = await arenaText(page); for (const part of ["Pix para conferir · 3", "Ana Souza · R$ 30,00", "Compra de 2 passes", "Bia Reis · R$ 10,00", "Atenção: este arquivo já foi enviado em outro pagamento.", "Transação informada: E123456", "Sem comprovante: só avisou que pagou.", "2 Pix gerados ainda sem comprovante", "Saques pedidos · 1"]) assert(t.includes(part), "falta: " + part);
       assert.deepEqual(await page.locator("[data-item]").evaluateAll(rows => rows.map(row => row.getAttribute("data-item"))), ["p1", "b", "d"], "mais antigo primeiro"); assert.equal(await sheet.getByRole("button", { name: "Ver comprovante" }).count(), 2, "só quem enviou comprovante");
       await shot(page, `arena-conferir-${theme}`); assert.equal(await wide(page), true, "Conferir sem rolagem lateral");
@@ -478,8 +538,8 @@ const norm = text => text.replace(/[\u00a0\u202f]/g, " ");
       assert.equal(vals.length, 8); assert.equal(new Set(vals.map(v => v.x)).size, 2, "valores em 2 colunas"); assert(vals.every(v => v.w > 150), "cada valor tem largura confortável");
       assert.deepEqual(vals.map(v => v.hl), [false, false, false, false, true, false, false, false], "só a receita (taxas) em destaque"); assert.match(vals[0].b, /Saira NVU/, "números em Saira");
       const tabs = await page.getByRole("tab").evaluateAll(items => items.map(item => ({ on: item.getAttribute("aria-selected") === "true", bg: getComputedStyle(item).backgroundImage, tt: getComputedStyle(item).textTransform })));
-      assert.deepEqual(tabs.map(t => t.on), [false, false, true, false]); assert.match(tabs[2].bg, /linear-gradient/, "aba ativa sólida"); assert.equal(tabs[2].tt, "uppercase"); assert.equal(tabs[0].bg, "none");
-      await shot(page, `arena-resumo-${theme}`); for (const name of ["Conferir", "Eventos", "Resumo", "Ajustes"]) { await tabBtn(page, name).click(); await page.waitForTimeout(120); assert.equal(await wide(page), true, `${name} sem rolagem lateral (${theme})`); } await context.close();
+      assert.deepEqual(tabs.map(t => t.on), [false, false, true, false, false]); assert.match(tabs[2].bg, /linear-gradient/, "aba ativa sólida"); assert.equal(tabs[2].tt, "uppercase"); assert.equal(tabs[0].bg, "none");
+      await shot(page, `arena-resumo-${theme}`); for (const name of ["Conferir", "Eventos", "Resumo", "Ajustes", "Acesso Beta"]) { await tabBtn(page, name).click(); await page.waitForTimeout(120); assert.equal(await wide(page), true, `${name} sem rolagem lateral (${theme})`); } await context.close();
     }
   });
   await check("Suporte do Sênior: lista todos os trabalhos em aberto da empresa (inclusive o antigo escondido) e cancela com confirmação", async () => {

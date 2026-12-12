@@ -185,3 +185,5 @@ export { getCompetitiveProfile, setCompetitiveFavorites, createCompetitionChalle
 export { createRewardCampaign, respondRewardOffer, cancelRewardCampaign, updateRewardCampaign, hideRewardCampaign, syncRewardTrips, rewardDeadlineTick } from "./rewards";
 export { setRewardPayDay, setRewardPix, generateRewardPayroll, rewardPayDayTick, markRewardPaid, confirmRewardReceived, contestRewardPayment, cancelRewardPayment } from "./rewardPayments";
 export { updateAchievementsOnTripWrite, updateAchievementsOnJobWrite, achievementRankingTick, rebuildAchievementsCallable } from "./achievements";
+
+export { searchArenaBetaTargets, listArenaBetaPasses, grantArenaBetaPass, revokeArenaBetaPass } from "./arenaBetaAccess";

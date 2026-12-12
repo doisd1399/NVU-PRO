@@ -45,6 +45,7 @@
       "context-bulletin",
       "windows-voice",
       "competitions-policy",
+      "arena-beta-access",
       "competitions-core",
       "competitions-ui",
       "arena-cinematic-ui"
@@ -136,10 +137,12 @@
       "pro-bubble-dialog",
       "personal-area-ui",
       "competitions-policy",
+      "arena-beta-access",
       "competitions-core",
       "competitions-ui",
       "arena-cinematic-ui",
       "competitions-rules-emulator",
+      "arena-beta-access-rules",
       "arena-posters-rules",
       "storage-media-rules",
       "image-uploads-emulator",
@@ -173,7 +176,6 @@
       "legacy-regressions",
       "native-policies",
       "emulators",
-      "windows-core",
       "windows-registry",
       "goal-currency",
       "operation-vehicle",
@@ -242,10 +244,12 @@
       "pro-bubble-dialog",
       "personal-area-ui",
       "competitions-policy",
+      "arena-beta-access",
       "competitions-core",
       "competitions-ui",
       "arena-cinematic-ui",
       "competitions-rules-emulator",
+      "arena-beta-access-rules",
       "arena-posters-rules",
       "image-uploads-emulator",
       "company-logo-ui",
@@ -1293,6 +1297,28 @@
         "--project",
         "demo-nvu-v36-4-staging",
         "node --import ./scripts/guard-loopback-network.mjs scripts/test-competitions-emulator.mjs"
+      ],
+      "timeoutMs": 240000
+    },
+    "arena-beta-access": {
+      "label": "Arena Beta: concessão, independência empresa/motorista, revogação, histórico e ausência de vencimento automático",
+      "kind": "controlled",
+      "args": [
+        "scripts/test-arena-beta-access.mjs"
+      ],
+      "timeoutMs": 30000
+    },
+    "arena-beta-access-rules": {
+      "label": "Arena Beta: regras Firestore (passe individual, passe empresarial, isolamento entre perfis e escrita somente pelo servidor)",
+      "kind": "controlled",
+      "args": [
+        "./node_modules/firebase-tools/lib/bin/firebase.js",
+        "emulators:exec",
+        "--only",
+        "firestore",
+        "--project",
+        "demo-nvu-v36-4-staging",
+        "node --import ./scripts/guard-loopback-network.mjs scripts/test-arena-beta-access-rules.mjs"
       ],
       "timeoutMs": 240000
     }

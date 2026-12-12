@@ -130,7 +130,7 @@ for (const file of [
   "scripts/test-senior-moderation-ui.mjs",
   "scripts/test-senior-trip-removal-emulator.mjs",
   "scripts/test-senior-sheets-ui.mjs",
-  "scripts/verify-source-685.mjs",
+  "scripts/verify-source-686.mjs",
   "scripts/qa/gate.mjs",
   "scripts/android-release.sh",
   "BUILD_ARTIFACT_PROTECTION.md",

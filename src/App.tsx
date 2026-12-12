@@ -1,3 +1,4 @@
+import ArenaBetaAccessGate from "./components/competitions/ArenaBetaAccessGate";
 import { VoiceAssistantEvents } from './components/VoiceAssistantEvents';
 import { VoiceAssistantBridge } from "./components/VoiceAssistantBridge";
 import { VoiceContextBridge } from "./components/VoiceContextBridge";
@@ -835,11 +836,11 @@ function AppRouteContent() {
           <Route path="trabalhos-ativos" element={<LazyRoute><ActiveJobs /></LazyRoute>} />
           <Route path="assistente" element={<LazyRoute><AssistantPage /></LazyRoute>} />
           <Route path="notificacoes" element={<LazyRoute><NotificationsPage /></LazyRoute>} />
-          <Route path="competicoes" element={<LazyRoute><CompetitionsPage /></LazyRoute>} />
-          <Route path="competicoes/novo" element={<LazyRoute><ChallengeCreatePage /></LazyRoute>} />
-          <Route path="competicoes/salas" element={<LazyRoute><RoomsPage /></LazyRoute>} />
-          <Route path="competicoes/perfil/:kind/:id" element={<LazyRoute><CompetitiveProfilePage /></LazyRoute>} />
-          <Route path="competicoes/:id" element={<LazyRoute><CompetitionDetailPage /></LazyRoute>} />
+          <Route path="competicoes" element={<LazyRoute><ArenaBetaAccessGate><CompetitionsPage /></ArenaBetaAccessGate></LazyRoute>} />
+          <Route path="competicoes/novo" element={<LazyRoute><ArenaBetaAccessGate><ChallengeCreatePage /></ArenaBetaAccessGate></LazyRoute>} />
+          <Route path="competicoes/salas" element={<LazyRoute><ArenaBetaAccessGate><RoomsPage /></ArenaBetaAccessGate></LazyRoute>} />
+          <Route path="competicoes/perfil/:kind/:id" element={<LazyRoute><ArenaBetaAccessGate><CompetitiveProfilePage /></ArenaBetaAccessGate></LazyRoute>} />
+          <Route path="competicoes/:id" element={<LazyRoute><ArenaBetaAccessGate><CompetitionDetailPage /></ArenaBetaAccessGate></LazyRoute>} />
           <Route path="chat" element={<LazyRoute><ChatPage /></LazyRoute>} />
           <Route path="chat/:threadId" element={<LazyRoute><ChatPage /></LazyRoute>} />
           <Route path="empresa/:id" element={<LazyRoute><CompanyProfilePage /></LazyRoute>} />
@@ -875,11 +876,11 @@ function AppRouteContent() {
           <Route path="recompensas" element={<LazyRoute><DriverRewards /></LazyRoute>} />
           <Route path="assistente" element={<LazyRoute><AssistantPage /></LazyRoute>} />
           <Route path="notificacoes" element={<LazyRoute><NotificationsPage /></LazyRoute>} />
-          <Route path="competicoes" element={<LazyRoute><CompetitionsPage /></LazyRoute>} />
-          <Route path="competicoes/novo" element={<LazyRoute><ChallengeCreatePage /></LazyRoute>} />
-          <Route path="competicoes/salas" element={<LazyRoute><RoomsPage /></LazyRoute>} />
-          <Route path="competicoes/perfil/:kind/:id" element={<LazyRoute><CompetitiveProfilePage /></LazyRoute>} />
-          <Route path="competicoes/:id" element={<LazyRoute><CompetitionDetailPage /></LazyRoute>} />
+          <Route path="competicoes" element={<LazyRoute><ArenaBetaAccessGate><CompetitionsPage /></ArenaBetaAccessGate></LazyRoute>} />
+          <Route path="competicoes/novo" element={<LazyRoute><ArenaBetaAccessGate><ChallengeCreatePage /></ArenaBetaAccessGate></LazyRoute>} />
+          <Route path="competicoes/salas" element={<LazyRoute><ArenaBetaAccessGate><RoomsPage /></ArenaBetaAccessGate></LazyRoute>} />
+          <Route path="competicoes/perfil/:kind/:id" element={<LazyRoute><ArenaBetaAccessGate><CompetitiveProfilePage /></ArenaBetaAccessGate></LazyRoute>} />
+          <Route path="competicoes/:id" element={<LazyRoute><ArenaBetaAccessGate><CompetitionDetailPage /></ArenaBetaAccessGate></LazyRoute>} />
           <Route path="chat" element={<LazyRoute><ChatPage /></LazyRoute>} />
           <Route path="chat/:threadId" element={<LazyRoute><ChatPage /></LazyRoute>} />
           <Route path="empresa/:id" element={<LazyRoute><CompanyProfilePage /></LazyRoute>} />

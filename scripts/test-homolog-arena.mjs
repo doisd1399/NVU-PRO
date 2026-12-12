@@ -16,6 +16,26 @@ const db = admin.firestore();
 const out = process.env.HOMOLOG_OUT || path.join(process.cwd(), "reports/homolog-arena");
 fs.mkdirSync(out, { recursive: true });
 await seedScenario({ admin });
+const betaStamp = admin.firestore.FieldValue.serverTimestamp();
+for (const [uid, name] of [["murilo", "Murilo"], ["dudu", "Dudu"]]) {
+  await db.doc("arena_beta_access/driver/targets/" + uid).set({
+    schema: "arena_beta_access_v1",
+    targetType: "driver",
+    targetId: uid,
+    targetName: name,
+    targetEmail: uid + "@nvu.test",
+    status: "active",
+    createdAt: betaStamp,
+    grantedAt: betaStamp,
+    grantedBy: "homolog-senior",
+    revokedAt: null,
+    revokedBy: null,
+    revocationNote: "",
+    note: "Homologação automatizada",
+    updatedAt: betaStamp,
+    version: 1,
+  });
+}
 
 const server = await startApp(), browser = await startBrowser();
 const errors = [];

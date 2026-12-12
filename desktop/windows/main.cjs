@@ -11,6 +11,7 @@ const { Session, atomic, sameScope, validScope } = require('./core/session.cjs')
 const { games, realGame } = require('./core/games.cjs');
 const { installPlugin, removePlugin } = require('./core/plugin-install.cjs');
 const { GoogleAuth } = require('./core/google-auth.cjs');
+const { loadOAuthConfig } = require('./core/oauth-config.cjs');
 const { Integration, BridgeReader } = require('./core/integration.cjs');
 const { OverlayController } = require('./core/overlay-controller.cjs');
 const { AutomationCommands } = require('./core/automation-commands.cjs');
@@ -228,15 +229,12 @@ function startupSteps() {
       try { savedBounds = JSON.parse(fs.readFileSync(path.join(dataDir, 'overlay.json'), 'utf8')); } catch { /* initial position */ }
       return { games: integration.games.map(g => ({ key: g.key, root: g.root })) }; } },
     { id: 'oauth-config', title: 'Configuração do login Google', fatal: false, code: 'NVU-S070', run: async () => {
-      let config = {};
-      try {
-        const cfgFile = path.join(dataDir, 'google-oauth.json');
-        config = JSON.parse(fs.readFileSync(fs.existsSync(cfgFile) ? cfgFile : path.join(__dirname, 'config/google-oauth.json'), 'utf8'));
-      } finally {
-        config.clientId = process.env.NVU_GOOGLE_DESKTOP_CLIENT_ID || config.clientId;
-        config.clientSecret = process.env.NVU_GOOGLE_DESKTOP_CLIENT_SECRET || config.clientSecret;
-        google = new GoogleAuth({ config, vault: path.join(dataDir, 'google-session.enc'), safeStorage, openExternal: url => shell.openExternal(url) });
-      }
+      const config = loadOAuthConfig({
+        packagedPath: path.join(__dirname, 'config/google-oauth.json'),
+        userPath: path.join(dataDir, 'google-oauth.json'),
+        env: process.env,
+      });
+      google = new GoogleAuth({ config, vault: path.join(dataDir, 'google-session.enc'), safeStorage, openExternal: url => shell.openExternal(url) });
       return { clientConfigured: /\.apps\.googleusercontent\.com$/.test(config.clientId || '') }; } },
     { id: 'web', title: 'Arquivos da interface', run: async () => {
       try { webDir = fs.realpathSync(packaged('web')); } catch (error) { throw new NvuError('NVU-S080', `${packaged('web')}: ${error.code || error.message}`, { cause: error }); }
