@@ -47,3 +47,12 @@ test('ID local não vazio continua como override e ambiente tem prioridade', t =
   assert.equal(overridden.clientId, 'env.apps.googleusercontent.com');
   assert.equal(overridden.clientSecret, 'env-desktop-secret');
 });
+
+test('Credenciais completas do pacote dispensam até um JSON local corrompido', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nvu-oauth-packaged-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const packagedPath = path.join(dir, 'packaged.json'), userPath = path.join(dir, 'google-oauth.json');
+  fs.writeFileSync(packagedPath, JSON.stringify({ clientId: 'packaged.apps.googleusercontent.com', clientSecret: 'fake-secret-for-test' }));
+  fs.writeFileSync(userPath, '{invalid');
+  assert.deepEqual(loadOAuthConfig({ packagedPath, userPath, env: {} }), { clientId: 'packaged.apps.googleusercontent.com', clientSecret: 'fake-secret-for-test' });
+});
