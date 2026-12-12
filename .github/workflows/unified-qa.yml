@@ -1,0 +1,116 @@
+name: NVU unified 1.0.687 - QA only
+on:
+  push:
+    branches: ['integration/nvu-complete-20261212']
+    paths:
+      - 'src/**'
+      - 'functions/src/**'
+      - 'functions/scripts/**'
+      - 'functions/package*.json'
+      - 'functions/tsconfig.json'
+      - 'android/**'
+      - 'scripts/**'
+      - 'qa/**'
+      - 'package*.json'
+      - 'NVU_RELEASE_METADATA.json'
+      - 'capacitor.config.ts'
+      - 'firestore.rules'
+      - '.github/workflows/unified-qa.yml'
+      - '.github/workflows/functions-deploy.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: nvu-unified-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quality-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;36.0.0 platform-tools emulator system-images;android-35;google_apis;x86_64'
+      - name: Preparar ferramentas de QA Windows
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++-mingw-w64-x86-64-posix nsis
+      - name: Instalar dependências
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix functions ci --no-audit --no-fund
+          npm --prefix desktop/windows ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - name: Gerar fixtures reais para a suíte Windows
+        run: |
+          NVU_WINDOWS_CROSS=1 npm --prefix desktop/windows run plugin:build
+          cd desktop/windows/tests/fixtures
+          makensis -V2 nsis-crc.nsi
+      - name: Preparar emuladores, OCR, imagens e Chromium
+        run: |
+          npx playwright install --with-deps chromium
+          npm run qa:setup
+          node scripts/verify-source-686.mjs
+      - name: Compilar APK QA antes de iniciar o AVD
+        run: |
+          npm run build
+          node node_modules/@capacitor/cli/bin/capacitor sync android
+          node scripts/prepare-capacitor-assets.mjs
+          cd android
+          ./gradlew :app:testQaUnitTest :app:assembleQa --no-daemon --console=plain
+          test -s app/build/outputs/apk/qa/app-qa.apk
+          test -f app/build/test-results/testQaUnitTest/TEST-com.nvu.operacional.GtoAdaptiveResourcePolicyTest.xml
+      - name: Validar os testes críticos antes de iniciar o emulador
+        run: |
+          node --check scripts/qa/android-ui.mjs
+          node --check scripts/qa/android-device.mjs
+          node --test scripts/qa/android-ui.test.mjs
+          node scripts/test-android-webview-auth-routing.mjs
+          node scripts/test-senior-administration-contract.mjs
+          node scripts/test-senior-moderation-ui.mjs
+          npm --prefix functions run build
+          node scripts/test-pro-timing-audit.mjs
+          node functions/scripts/test-register-gto-pro-receipt.cjs
+      - name: Habilitar aceleração KVM do Android quando disponível
+        run: |
+          if [[ -e /dev/kvm ]]; then
+            sudo chmod 666 /dev/kvm
+            if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+              echo "KVM disponível; o Android Emulator poderá usar aceleração de hardware."
+            else
+              echo "::warning::KVM existe, mas não ficou acessível; o emulador seguirá em TCG."
+            fi
+          else
+            echo "::warning::KVM não está disponível neste runner; o emulador seguirá em TCG."
+          fi
+      - name: QA release completo (Firebase Emulator + Android AVD)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -cores 4 -memory 4096'
+          script: |
+            bash -e -c 'adb wait-for-device; adb shell wm size 720x1280; adb shell wm density 320; adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; adb shell svc data disable; adb shell input keyevent 82; sleep 60; adb shell getprop sys.boot_completed; adb shell cmd package list packages >/dev/null; adb shell uiautomator dump /sdcard/nvu-qa-preflight.xml; npm run qa:release && npm run qa:gate'
+      - name: Preserve QA evidence only (no APK release)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvu-1.0.687-unified-qa-evidence
+          path: |
+            qa/results/
+            android/app/build/test-results/testQaUnitTest/
+            android/app/build/outputs/androidTest-results/connected/
+          if-no-files-found: warn
+          retention-days: 14
