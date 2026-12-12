@@ -112,4 +112,54 @@ public class ProAdaptiveStabilityInstrumentationTest {
             inst.runOnMainSync(activity::finish);
         }
     }
+
+    private static long[] detectorWork(android.media.Image frame, int profile, boolean critical) {
+        GtoFastVisualDetector detector = new GtoFastVisualDetector();
+        long last = -1000L, count = 0L;
+        long cpuBefore = Debug.threadCpuTimeNanos();
+        long pssBefore = Debug.getPss();
+        for (long time = 0L; time < 16000L; time += 16L) {
+            if (time - last >= GtoAdaptiveResourcePolicy.visualInterval(32L, profile, !critical)) {
+                detector.analyze(frame, frame.getWidth(), frame.getHeight(), time);
+                count++; last = time;
+            }
+        }
+        return new long[]{count, Debug.threadCpuTimeNanos() - cpuBefore, pssBefore, Debug.getPss()};
+    }
+
+    @Test public void compareActualDetectorWorkUnderAdaptiveCadence() {
+        qaContext();
+        // A repeatable Android ImageReader frame (synthetic scene, not gameplay).
+        // Compare the original 32-ms cadence (NORMAL) with LIGHT, on identical input.
+        try (android.media.ImageReader reader = android.media.ImageReader.newInstance(
+                1280, 720, android.graphics.PixelFormat.RGBA_8888, 2)) {
+            android.view.Surface surface = reader.getSurface();
+            android.graphics.Canvas canvas = surface.lockCanvas(null);
+            try {
+                canvas.drawColor(android.graphics.Color.DKGRAY);
+                android.graphics.Paint paint = new android.graphics.Paint();
+                paint.setColor(0xffff8800);
+                for (int y = 110; y < 630; y += 130) canvas.drawRect(900,y,1100,y+60,paint);
+            } finally { surface.unlockCanvasAndPost(canvas); }
+            android.media.Image image = null;
+            for (int i = 0; i < 50 && image == null; i++) {
+                image = reader.acquireLatestImage();
+                if (image == null) SystemClock.sleep(100);
+            }
+            assertNotNull("Actual Android image frame required", image);
+            try {
+                detectorWork(image, GtoAdaptiveResourcePolicy.NORMAL, false); // warm-up
+                long[] normal = detectorWork(image, GtoAdaptiveResourcePolicy.NORMAL, false);
+                long[] light = detectorWork(image, GtoAdaptiveResourcePolicy.LIGHT, false);
+                long[] critical = detectorWork(image, GtoAdaptiveResourcePolicy.LIGHT, true);
+                assertEquals(500L, normal[0]);
+                assertEquals(250L, light[0]);
+                assertEquals(normal[0], critical[0]);
+                android.util.Log.i("NVU_PRO_QA", "detectorSample normal=" + java.util.Arrays.toString(normal)
+                    + " light=" + java.util.Arrays.toString(light)
+                    + " critical=" + java.util.Arrays.toString(critical)
+                    + " fields=count,threadCpuNs,pssBeforeKb,pssAfterKb");
+            } finally { image.close(); }
+        }
+    }
 }
