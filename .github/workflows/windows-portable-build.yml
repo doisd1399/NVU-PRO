@@ -1,4 +1,5 @@
 name: NVU Windows portable ZIP — latest integration
+# Source: current integrated NVU branch; ZIP contains public OAuth Desktop ID + PKCE only.
 
 on:
   push:
