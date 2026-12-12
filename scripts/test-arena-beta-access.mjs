@@ -38,10 +38,10 @@ assert.match(rules, /allow write: if false;/);
 assert.match(packageJson.scripts["test:arena-beta-access"], /test-arena-beta-access\.mjs/);
 assert.equal(packageJson.version, "2.3.337");
 assert.equal(metadata.webVersion, "2.3.337");
-assert.equal(metadata.androidVersion, "1.0.686");
-assert.equal(metadata.androidVersionCode, 686);
-assert.match(gradle, /versionCode 686/);
-assert.match(gradle, /versionName "1\.0\.686"/);
+assert.equal(metadata.androidVersion, "1.0.687");
+assert.equal(metadata.androidVersionCode, 687);
+assert.match(gradle, /versionCode 687/);
+assert.match(gradle, /versionName "1\.0\.687"/);
 assert.equal(desktop.version, "0.2.41");
 
 console.log("Arena Beta Access: contratos estáticos validados.");
