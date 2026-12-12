@@ -1,10 +1,35 @@
 import { createHash } from "node:crypto";
 import { normalizeSimulatorKey } from "./operationalWorkModePolicy";
 import { isTrustedServerConfirmedTrip } from "./isCanonicalConfirmedTrip";
-import { timingMillis } from "./proTimingAudit";
+import { timingMillis, sanitizeProCaptureDiagnostic, type readProCycle } from "./proTimingAudit";
 
 type Row = FirebaseFirestore.DocumentData;
-type Entry = { id: string; at: number; cents: number };
+type Evidence = { origin?:string; destination?:string; receiptHash?:string; imageHash?:string; cycleId?:string; cycleStarted?:number; contextEpoch?:string };
+type Entry = { id: string; at: number; cents: number } & Evidence;
+const routePart = (v:unknown) => String(v ?? "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ");
+const validHash = (v:unknown) => typeof v==="string" && /^[0-9a-f]{64}$/i.test(v) ? v.toLowerCase() : "";
+function evidenceFromRow(d:Row):Evidence {
+  return {origin:routePart(d.origem || d.origin),destination:routePart(d.destino || d.destination),
+    receiptHash:validHash(d.simpleReceiptHash),imageHash:validHash(d.proTimingAudit?.captureDiagnostic?.imageHash),
+    cycleId:String(d.proTimingAudit?.cycleId || ""),cycleStarted:timingMillis(d.proTimingAudit?.startedAt),
+    contextEpoch:String(d.simpleReceiptCaptureContextEpoch || "")};
+}
+/** Exact image/cycle evidence is a stronger conflict than price. Client evidence is
+ * not proof of movement; automatically distinguish only corroborated separate cycles. */
+export function strongCaptureConflict(a:Entry,b:Entry) {
+  return Boolean((a.imageHash && a.imageHash===b.imageHash) || (a.cycleId && a.cycleId===b.cycleId));
+}
+export function distinctCaptureEvidence(a:Entry,b:Entry) {
+  const [earlier,later]=a.at<=b.at?[a,b]:[b,a];
+  const differentRoute=Boolean(a.origin && a.destination && b.origin && b.destination &&
+    (a.origin!==b.origin || a.destination!==b.destination));
+  const differentReceipt=Boolean(a.receiptHash && b.receiptHash && a.receiptHash!==b.receiptHash);
+  return Boolean(a.cycleId && b.cycleId && a.cycleId!==b.cycleId &&
+    earlier.cycleStarted && later.cycleStarted && earlier.cycleStarted<earlier.at &&
+    later.cycleStarted>=earlier.at && later.cycleStarted<later.at &&
+    a.imageHash && b.imageHash && a.imageHash!==b.imageHash &&
+    (differentRoute || differentReceipt));
+}
 const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 const WINDOW = 256, LEGACY_LIMIT = 1001;
 const knownCurrency = (v: unknown) => ["BRL","EUR","USD"].includes(String(v || "").toUpperCase()) ? String(v).toUpperCase() : "";
@@ -29,6 +54,7 @@ export function consecutiveNeighbors(entries: Entry[], current: Entry) {
 export async function checkProConsecutiveValue(db: FirebaseFirestore.Firestore, tx: FirebaseFirestore.Transaction, input: {
   uid:string; companyId:string; jobId:string; contractId:string; simulator:string; currency:string;
   tripId:string; attemptKey:string; capturedAt:number; receivedAt:number; cents:number; origin:string; destination:string;
+  receiptHash?:string; contextEpoch?:string; cycle?:ReturnType<typeof readProCycle>; diagnostic?:unknown;
 }) {
   const simulator = normalizeSimulatorKey(input.simulator);
   if (!simulator) return null;
@@ -37,13 +63,30 @@ export async function checkProConsecutiveValue(db: FirebaseFirestore.Firestore, 
   const ref = db.collection("pro_consecutive_guards").doc(scope);
   const reviewRef = db.collection("pro_integrity_reviews").doc(hash(JSON.stringify([scope,input.attemptKey])));
   const [snapshot,review] = await Promise.all([tx.get(ref),tx.get(reviewRef)]);
-  const current:Entry={id:input.tripId,at:input.capturedAt || input.receivedAt,cents:input.cents};
+  const diagnostic=sanitizeProCaptureDiagnostic(input.diagnostic,input.receivedAt);
+  const current:Entry={id:input.tripId,at:input.capturedAt || input.receivedAt,cents:input.cents,
+    origin:routePart(input.origin),destination:routePart(input.destination),receiptHash:validHash(input.receiptHash),
+    imageHash:diagnostic?.imageHash || "",cycleId:input.cycle?.id || "",cycleStarted:input.cycle?.started || 0,
+    contextEpoch:input.contextEpoch || ""};
+  // Exclude server-assigned slot/trip ID and receive time: a legitimate replay
+  // may allocate a different slot, but cannot alter the sealed capture.
+  const fingerprint=hash(JSON.stringify([scope,input.attemptKey,input.companyId,input.jobId,input.contractId,
+    input.capturedAt || 0,input.cents,current.origin,current.destination,current.receiptHash,current.imageHash,
+    current.cycleId,current.cycleStarted,current.contextEpoch]));
+  const oldReview=review.data() || {};
+  const reviewMatches=!review.exists || (oldReview.driverId===input.uid && oldReview.companyId===input.companyId &&
+    oldReview.jobId===input.jobId && oldReview.contractId===input.contractId && oldReview.simulator===simulator &&
+    (oldReview.currency || "")===currency && oldReview.amountCents===input.cents &&
+    routePart(oldReview.origin)===current.origin && routePart(oldReview.destination)===current.destination &&
+    Number(oldReview.capturedAt || 0)===(input.capturedAt || 0) &&
+    (!oldReview.fingerprint || oldReview.fingerprint===fingerprint));
+  if(!reviewMatches) return {blocked:true as const};
   const saved = snapshot.data() || {};
   const entries:Entry[] = Array.isArray(saved.entries) ? saved.entries.filter((e:any)=>typeof e?.id==="string" && Number.isSafeInteger(e.at) && Number.isSafeInteger(e.cents)).sort(order) : [];
   let incomplete = saved.legacyIncomplete === true;
   let coverageStart = typeof saved.coverageStart === "number" ? saved.coverageStart : 0;
   let comparison = entries;
-  if (!snapshot.exists || (coverageStart > 0 && current.at < coverageStart)) {
+  if (!snapshot.exists || saved.version !== 2 || (coverageStart > 0 && current.at < coverageStart)) {
     const history = db.collection("historico_viagens");
     const scans = await Promise.all([tx.get(history.where("driverId","==",input.uid).limit(LEGACY_LIMIT)),
       tx.get(history.where("motoristaId","==",input.uid).limit(LEGACY_LIMIT))]);
@@ -55,26 +98,40 @@ export async function checkProConsecutiveValue(db: FirebaseFirestore.Firestore, 
         if (d.simpleAutomation !== true || !isTrustedServerConfirmedTrip(d) ||
           String(d.driverId || d.motoristaId || "")!==input.uid || sim(d)!==simulator || currencyOf(d)!==currency) continue;
         const at=atOf(d), cents=Number(d.valorCents ?? Number(d.valor)*100);
-        if (at && Number.isSafeInteger(cents) && cents>0 && !byId.has(doc.id)) byId.set(doc.id,{id:doc.id,at,cents});
+        if (at && Number.isSafeInteger(cents) && cents>0) byId.set(doc.id,{id:doc.id,at,cents,...evidenceFromRow(d)});
       }
       comparison=[...byId.values()].sort(order);
       coverageStart=0;
     } else if (!snapshot.exists) { comparison=[]; coverageStart=current.at; }
   }
   const outside = incomplete && coverageStart>0 && current.at<coverageStart;
-  const match = outside ? undefined : consecutiveNeighbors(comparison,current).match;
-  if (review.exists || match) {
-    if (!review.exists && match) tx.create(reviewRef,{version:1,status:"pending_review",reason:"PRO_CONSECUTIVE_VALUE",
+  const neighbors=outside ? {prev:undefined,next:undefined} : consecutiveNeighbors(comparison,current);
+  const conflicts=[neighbors.prev,neighbors.next].filter((e):e is Entry=>Boolean(e && e.cents===current.cents));
+  // Check the whole retained window for reused exact capture evidence, including
+  // a retry separated by another confirmed trip. This cannot be overridden.
+  const strong=comparison.find(e=>e.id!==current.id && strongCaptureConflict(e,current));
+  const match=strong || conflicts.find(e=>!distinctCaptureEvidence(e,current));
+  const approved=review.exists && oldReview.status==="approved" && oldReview.fingerprint===fingerprint;
+  const terminalReview=review.exists && ["rejected","registered"].includes(oldReview.status);
+  if (terminalReview || strong || ((match || review.exists) && !approved &&
+      !(review.exists && oldReview.status==="pending_review" && !match && conflicts.length>0))) {
+    if (!review.exists && match) tx.create(reviewRef,{version:2,status:"pending_review",reason:"PRO_CONSECUTIVE_VALUE",
+      fingerprint,strongConflict:Boolean(strong),captureEvidence:current,adjacentEvidence:match,
       driverId:input.uid,companyId:input.companyId,jobId:input.jobId,contractId:input.contractId,simulator,currency:currency || null,
       amountCents:input.cents,origin:input.origin,destination:input.destination,capturedAt:input.capturedAt || null,
       receivedAt:input.receivedAt,adjacentTripId:match.id,adjacentCapturedAt:match.at,
       chronologicalBasis:input.capturedAt?"capture":"server_received_fallback"});
+    else if(review.exists && oldReview.status==="pending_review" && !oldReview.fingerprint)
+      tx.update(reviewRef,{version:2,fingerprint,strongConflict:Boolean(strong),captureEvidence:current,
+        adjacentEvidence:match || null});
     return {blocked:true as const};
   }
+  if(review.exists) tx.update(reviewRef,{status:"registered",registeredTripId:input.tripId,
+    registeredAt:input.receivedAt,resolution:approved?"senior_approved":"distinct_capture_evidence"});
   const all=[...new Map([...comparison,...entries,current].map(e=>[e.id,e])).values()].sort(order);
   const next=all.slice(-WINDOW);
   if (all.length>WINDOW) coverageStart=Math.max(coverageStart,next[0].at);
-  const patch={version:1,entries:next,coverageStart,legacyIncomplete:incomplete,updatedAt:input.receivedAt};
+  const patch={version:2,entries:next,coverageStart,legacyIncomplete:incomplete,updatedAt:input.receivedAt};
   if(snapshot.exists) tx.update(ref,patch); else tx.create(ref,patch);
   return {blocked:false as const,legacyIncomplete:incomplete || outside};
 }
