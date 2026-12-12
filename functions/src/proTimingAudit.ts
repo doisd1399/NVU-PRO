@@ -51,7 +51,6 @@ export function proTimingAudit(input: { capturedAt: number; now: number; cycle: 
   if (capturedAt && now - capturedAt > 600000) flags.add("DELAYED_SYNC");
   const local = timingMillis(input.localDate);
   if (capturedAt && local && Math.abs(local-capturedAt)>1000) flags.add("LOCAL_TIME_DIFFERS");
-  if (cycle && cycle.duration < 60000) flags.add("SHORT_REPORTED_DURATION");
   for (const row of prior) {
     const previous = timingMillis(row.proTimingAudit?.capturedAt || row.simpleReceiptCapturedAt);
     if (!capturedAt || !previous) continue;
@@ -67,10 +66,12 @@ export function proTimingAudit(input: { capturedAt: number; now: number; cycle: 
       if (diagnostic.perceptualHash && old.perceptualHash && perceptualDistance(diagnostic.perceptualHash,old.perceptualHash)<=5) flags.add("VISUALLY_SIMILAR_CAPTURE");
       if (diagnostic.ocrEvidenceHash && diagnostic.ocrEvidenceHash===old.ocrEvidenceHash) flags.add("SAME_FULL_OCR_EVIDENCE");
     }
-    if (cycle && previous > cycle.started && previous < capturedAt) flags.add("CAPTURE_DURING_REPORTED_CYCLE");
   }
   const review = [...flags].some(f => !["START_NOT_RECORDED","DELAYED_SYNC"].includes(f));
-  return { version:1, evidenceTrust: cycle ? "client_reported_route_start" : "client_reported_capture",
+  // Temporal review is based only on the gap between finalization/capture timestamps.
+  // A following trip may legitimately start before the previous trip is finalized;
+  // cycle.started and cycle.duration are retained as diagnostics, never as gap evidence.
+  return { version:2, evidenceTrust: cycle ? "client_reported_cycle" : "client_reported_capture",
     capturedAt: capturedAt || null, startedAt: cycle?.started ?? null, durationMs: cycle?.duration ?? null,
     cycleId: cycle?.id ?? null, receivedAt: now, nearestCaptureGapMs: nearest,
     captureDiagnostic: diagnostic, flags:[...flags], reviewStatus: review ? "review" : cycle ? "reported" : "unverified" };
