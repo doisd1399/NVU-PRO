@@ -5,7 +5,7 @@ import { httpsCallable } from "../lib/regionalCallable";
 export type ArenaBetaTargetType = "driver" | "company";
 export type ArenaBetaPassStatus = "active" | "revoked";
 
-export type ArenaBetaTarget = { id: string; type: ArenaBetaTargetType; name: string; email: string };
+export type ArenaBetaTarget = { id: string; type: ArenaBetaTargetType; name: string; email: string; photoURL?: string; companyName?: string; companyId?: string };
 export type ArenaBetaPassRecord = {
   id: string; targetType: ArenaBetaTargetType; targetId: string; targetName: string; targetEmail: string;
   status: ArenaBetaPassStatus; createdAtMs: number; grantedAtMs: number; grantedBy: string;
@@ -20,7 +20,7 @@ export type ArenaAccessProfile =
   | { type: "company"; companyId: string };
 
 type ListResponse = { success: true; passes: ArenaBetaPassRecord[]; audits: ArenaBetaAuditRecord[] };
-type SearchResponse = { success: true; targets: ArenaBetaTarget[] };
+type SearchResponse = { success: true; targets: ArenaBetaTarget[]; nextCursor?: string | null };
 
 const call = async <T,>(name: string, data: Record<string, unknown>, timeout = 30_000): Promise<T> => {
   const result = await httpsCallable<Record<string, unknown>, T>(functions, name, { timeout })(data);
@@ -79,6 +79,9 @@ export const arenaBetaAccessService = {
   },
   searchTargets(targetType: ArenaBetaTargetType, query: string): Promise<SearchResponse> {
     return call<SearchResponse>("searchArenaBetaTargets", { targetType, query });
+  },
+  browseTargets(targetType: ArenaBetaTargetType, query = "", cursor = ""): Promise<SearchResponse> {
+    return call<SearchResponse>("searchArenaBetaTargets", { targetType, query, browse: true, cursor });
   },
   grant(targetType: ArenaBetaTargetType, targetId: string, note = ""): Promise<{ success: true; action: "granted" | "regranted"; passId: string }> {
     return call("grantArenaBetaPass", { targetType, targetId, note });
