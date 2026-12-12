@@ -71,13 +71,13 @@ export async function checkProConsecutiveValue(db: FirebaseFirestore.Firestore, 
   // Exclude server-assigned slot/trip ID and receive time: a legitimate replay
   // may allocate a different slot, but cannot alter the sealed capture.
   const fingerprint=hash(JSON.stringify([scope,input.attemptKey,input.companyId,input.jobId,input.contractId,
-    input.capturedAt || 0,input.cents,current.origin,current.destination,current.receiptHash,current.imageHash,
+    input.capturedAt || 0,input.cents,input.origin.trim(),input.destination.trim(),current.receiptHash,current.imageHash,
     current.cycleId,current.cycleStarted,current.contextEpoch]));
   const oldReview=review.data() || {};
   const reviewMatches=!review.exists || (oldReview.driverId===input.uid && oldReview.companyId===input.companyId &&
     oldReview.jobId===input.jobId && oldReview.contractId===input.contractId && oldReview.simulator===simulator &&
     (oldReview.currency || "")===currency && oldReview.amountCents===input.cents &&
-    routePart(oldReview.origin)===current.origin && routePart(oldReview.destination)===current.destination &&
+    String(oldReview.origin || "").trim()===input.origin.trim() && String(oldReview.destination || "").trim()===input.destination.trim() &&
     Number(oldReview.capturedAt || 0)===(input.capturedAt || 0) &&
     (!oldReview.fingerprint || oldReview.fingerprint===fingerprint));
   if(!reviewMatches) return {blocked:true as const};
@@ -124,6 +124,9 @@ export async function checkProConsecutiveValue(db: FirebaseFirestore.Firestore, 
     else if(review.exists && oldReview.status==="pending_review" && !oldReview.fingerprint)
       tx.update(reviewRef,{version:2,fingerprint,strongConflict:Boolean(strong),captureEvidence:current,
         adjacentEvidence:match || comparison.find(e=>e.id===oldReview.adjacentTripId) || null});
+    else if(strong && review.exists && ["pending_review","approved"].includes(oldReview.status))
+      tx.update(reviewRef,{status:"pending_review",strongConflict:true,adjacentTripId:strong.id,adjacentCapturedAt:strong.at,
+        adjacentEvidence:strong, ...(approved?{approvalInvalidatedAt:input.receivedAt,approvalInvalidatedReason:"EXACT_CAPTURE_CONFLICT"}:{})});
     return {blocked:true as const};
   }
   if(review.exists) tx.update(reviewRef,{status:"registered",registeredTripId:input.tripId,
