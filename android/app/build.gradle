@@ -90,25 +90,9 @@ tasks.register('verifyReleaseWebBundle', Exec) {
 tasks.matching { it.name == 'preReleaseBuild' }.configureEach {
     dependsOn tasks.named('verifyReleaseWebBundle')
 }
-// A field candidate is not an approved release. Only the explicit internal
-// APK script may select its separate evidence gate; ordinary Gradle releases
-// continue to require the full release QA report.
-def fieldCandidateRequested = project.findProperty('nvuProFieldCandidate')?.toString() == 'true'
-if (fieldCandidateRequested) {
-    def requested = gradle.startParameter.taskNames.collect { it.tokenize(':').last().toLowerCase(Locale.ROOT) }.sort()
-    if (System.getenv('NVU_PRO_FIELD_CANDIDATE') != 'true' ||
-            requested != ['assemblerelease', 'clean', 'testreleaseunittest'] ||
-            !releaseSigningConfigured) {
-        throw new GradleException('Field candidate requires explicit opt-in, signed APK and release JVM tests.')
-    }
-}
 tasks.register('verifyAutomatedQualityGate', Exec) {
     workingDir file('../..')
-    if (fieldCandidateRequested) {
-        commandLine 'node', 'scripts/qa/pro-field-gate.mjs', 'verify'
-    } else {
-        commandLine 'node', 'scripts/qa/gate.mjs'
-    }
+    commandLine 'node', 'scripts/qa/gate.mjs'
 }
 tasks.matching { it.name == 'preReleaseBuild' }.configureEach {
     dependsOn tasks.named('verifyAutomatedQualityGate')
