@@ -26,11 +26,60 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: feature/arena-beta-access-2.3.337
+          ref: cb153a8fe605734230ed2a6ceee797df0c4c04ee
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
+
+      - name: Dependências
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix desktop/windows ci --no-audit --no-fund
+
+      - name: Compilar plugin de telemetria x64 (MSVC)
+        run: npm run windows:plugin
+
+      - name: Gerar fixture real de CRC e Authenticode (NSIS)
+        working-directory: desktop/windows
+        shell: pwsh
+        run: |
+          @'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { spawnSync } = require('node:child_process');
+          const { getMakeNsisPath } = require('app-builder-lib/out/toolsets/windows');
+          (async () => {
+            const tool = await getMakeNsisPath('1.2.1');
+            let exe = tool.path;
+            const env = { ...process.env, ...(tool.env || {}) };
+            if (exe.toLowerCase().endsWith('.cmd')) {
+              const base = path.dirname(exe);
+              exe = ['windows/makensis.exe', 'windows/Bin/makensis.exe', 'Bin/makensis.exe'].map(p => path.join(base, p)).find(p => fs.existsSync(p));
+              if (!exe) throw Error('NSIS_WINDOWS_BINARY_NOT_FOUND');
+              env.NSISDIR = path.join(base, 'windows');
+            }
+            const cwd = path.resolve('tests/fixtures');
+            const fixture = path.join(cwd, 'nsis-crc.exe');
+            fs.rmSync(fixture, { force: true });
+            const r = spawnSync(exe, ['/V2', 'nsis-crc.nsi'], { cwd, env, stdio: 'inherit', shell: false });
+            if (r.error || r.status !== 0) throw r.error || Error('NSIS_FIXTURE_BUILD_FAILED');
+            if (!fs.existsSync(fixture)) throw Error('NSIS_FIXTURE_NOT_GENERATED');
+            require('./tools/nsis-integrity.cjs').verifyNsisInstaller(fs.readFileSync(fixture));
+            console.log('NSIS_FIXTURE_VERIFIED');
+          })().catch(e => { console.error(e.message); process.exitCode = 1; });
+          '@ | node
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar fixture NSIS' }
+
+      - name: Contrato de acesso Beta da Arena
+        run: npm run test:arena-beta-access
+
+      - name: TypeScript
+        run: npm run lint
+
+      - name: Testes Windows
+        run: npm run test:windows
 
       - name: Injetar credencial OAuth Desktop protegida
         shell: pwsh
@@ -46,11 +95,6 @@ jobs:
           [System.IO.File]::WriteAllText($configPath, $config, [System.Text.UTF8Encoding]::new($false))
           Write-Output 'Credencial OAuth Desktop preparada para o pacote; valores ocultos.'
 
-      - name: Dependências
-        run: |
-          npm ci --no-audit --no-fund
-          npm --prefix desktop/windows ci --no-audit --no-fund
-
       - name: Validar credencial OAuth Desktop
         shell: pwsh
         run: |
@@ -58,18 +102,6 @@ jobs:
           if ($cfg.clientId -notmatch '^[0-9]+-[a-z0-9-]+\.apps\.googleusercontent\.com$') { throw 'ID OAuth Desktop inválido.' }
           if (-not $cfg.clientSecret) { throw 'A credencial OAuth Desktop não foi incluída na compilação.' }
           'OAUTH_DESKTOP_CONFIG_READY=true' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
-
-      - name: Compilar plugin de telemetria x64 (MSVC)
-        run: npm run windows:plugin
-
-      - name: Contrato de acesso Beta da Arena
-        run: npm run test:arena-beta-access
-
-      - name: TypeScript
-        run: npm run lint
-
-      - name: Testes Windows
-        run: npm run test:windows
 
       - name: Gerar ZIP portátil completo
         run: npm run windows:portable
@@ -121,5 +153,6 @@ jobs:
           $notesPath = Join-Path $env:RUNNER_TEMP 'nvu-portable-release-notes.md'
           [System.IO.File]::WriteAllText($notesPath, $notes, [System.Text.UTF8Encoding]::new($false))
           gh release create $tag --draft --target $sourceSha --title "NVU PRO Windows $v — ZIP portátil pronto para uso" --notes-file $notesPath $zip "$zip.sha256" artifacts/windows/portable-versions.json artifacts/windows/portable-verification.txt artifacts/windows/zip-delivery.json
+          if ($LASTEXITCODE -ne 0) { throw "Falha ao criar rascunho restrito." }
           $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag"
           "- ZIP pronto para baixar no rascunho restrito: $url" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
