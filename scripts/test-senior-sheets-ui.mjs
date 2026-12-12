@@ -478,8 +478,8 @@ const norm = text => text.replace(/[\u00a0\u202f]/g, " ");
       assert.equal(vals.length, 8); assert.equal(new Set(vals.map(v => v.x)).size, 2, "valores em 2 colunas"); assert(vals.every(v => v.w > 150), "cada valor tem largura confortável");
       assert.deepEqual(vals.map(v => v.hl), [false, false, false, false, true, false, false, false], "só a receita (taxas) em destaque"); assert.match(vals[0].b, /Saira NVU/, "números em Saira");
       const tabs = await page.getByRole("tab").evaluateAll(items => items.map(item => ({ on: item.getAttribute("aria-selected") === "true", bg: getComputedStyle(item).backgroundImage, tt: getComputedStyle(item).textTransform })));
-      assert.deepEqual(tabs.map(t => t.on), [false, false, true, false]); assert.match(tabs[2].bg, /linear-gradient/, "aba ativa sólida"); assert.equal(tabs[2].tt, "uppercase"); assert.equal(tabs[0].bg, "none");
-      await shot(page, `arena-resumo-${theme}`); for (const name of ["Conferir", "Eventos", "Resumo", "Ajustes"]) { await tabBtn(page, name).click(); await page.waitForTimeout(120); assert.equal(await wide(page), true, `${name} sem rolagem lateral (${theme})`); } await context.close();
+      assert.deepEqual(tabs.map(t => t.on), [false, false, true, false, false]); assert.match(tabs[2].bg, /linear-gradient/, "aba ativa sólida"); assert.equal(tabs[2].tt, "uppercase"); assert.equal(tabs[0].bg, "none");
+      await shot(page, `arena-resumo-${theme}`); for (const name of ["Conferir", "Eventos", "Resumo", "Ajustes", "Acesso Beta"]) { await tabBtn(page, name).click(); await page.waitForTimeout(120); assert.equal(await wide(page), true, `${name} sem rolagem lateral (${theme})`); } await context.close();
     }
   });
   await check("Suporte do Sênior: lista todos os trabalhos em aberto da empresa (inclusive o antigo escondido) e cancela com confirmação", async () => {
