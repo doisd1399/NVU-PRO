@@ -1,3 +1,2 @@
-functions:searchArenaBetaTargets,functions:listArenaBetaPasses,functions:grantArenaBetaPass,functions:revokeArenaBetaPass,firestore:rules
-preservar-regras-producao-arena-beta
-# Preserve live Firestore rules; insert only the two reviewed Arena Beta blocks, verify no existing rules are removed, and test on isolated emulator before deploying. No existing competition callable changes in this rollout.
+functions:searchArenaBetaTargets
+# QA 48912599306 approved source d895c0c647d258060c018f495c4fcdd15619fa28; deploy only backward-compatible directory browse callable. Preserve live Firestore rules and all other functions.
