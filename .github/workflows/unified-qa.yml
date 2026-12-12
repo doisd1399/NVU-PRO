@@ -1,4 +1,4 @@
-name: NVU unified 1.0.687 - QA only
+name: NVU unified 1.0.687 - QA and signed Android release
 on:
   push:
     branches: ['integration/nvu-complete-20261212']
@@ -23,9 +23,9 @@ permissions:
   actions: read
 concurrency:
   group: nvu-unified-qa-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
-  quality-only:
+  qa-and-release:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -103,14 +103,73 @@ jobs:
           emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -cores 4 -memory 4096'
           script: |
             bash -e -c 'adb wait-for-device; adb shell wm size 720x1280; adb shell wm density 320; adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; adb shell svc data disable; adb shell input keyevent 82; sleep 60; test "$(adb shell getprop sys.boot_completed | tr -d "\\r")" = 1; adb shell cmd package list packages >/dev/null; adb shell rm -f /sdcard/nvu-qa-preflight.xml; adb shell uiautomator dump /sdcard/nvu-qa-preflight.xml; adb shell test -s /sdcard/nvu-qa-preflight.xml; npm run qa:release && npm run qa:gate'
-      - name: Preserve QA evidence only (no APK release)
+      - name: Confirmar disponibilidade da assinatura original
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+        run: |
+          set +x
+          if [[ -z "$KEYSTORE_B64" || -z "$STORE_PASSWORD" || -z "$KEY_PASSWORD" || -z "$GOOGLE_SERVICES_JSON" ]]; then
+            echo "::error::APK bloqueado: faltam os secrets da assinatura original ou do Firebase Android."
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Preparar keystore e Firebase Android de produção
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+        run: |
+          set +x
+          umask 077
+          echo "::add-mask::$STORE_PASSWORD"
+          echo "::add-mask::$KEY_PASSWORD"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release-keystore.jks"
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          chmod 600 "$RUNNER_TEMP/release-keystore.jks" android/app/google-services.json
+          {
+            echo "RELEASE_STORE_FILE=$RUNNER_TEMP/release-keystore.jks"
+            echo "RELEASE_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "RELEASE_KEY_ALIAS=nvukey"
+            echo "RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
+            echo "NVU_BUILD_ENV=github-actions"
+            echo "NVU_BUILD_ID=$GITHUB_RUN_ID"
+          } >> "$GITHUB_ENV"
+      - name: Compilar, assinar e validar APK release 1.0.687
+        if: steps.signing.outputs.ready == 'true'
+        run: bash scripts/android-release.sh
+      - name: Instalar e abrir o APK release exato no Android AVD
+        if: steps.signing.outputs.ready == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -cores 4 -memory 4096'
+          script: |
+            bash -e -c 'adb wait-for-device; adb shell wm size 720x1280; adb shell wm density 320; adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; adb shell svc data disable; adb shell input keyevent 82; sleep 30; node scripts/qa/android-release-smoke.mjs'
+      - name: Limpar materiais privados de assinatura
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/release-keystore.jks" android/app/google-services.json
+      - name: Publicar APK assinado e evidências
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nvu-1.0.687-unified-qa-evidence
+          name: nvu-pro-1.0.687-signed-release
           path: |
+            dist-apk/NVU-PRO-1.0.687-RELEASE.apk
+            dist-apk/SHA256.txt
+            dist-apk/APKSIGNER_REPORT.txt
+            dist-apk/RELEASE_PROVENANCE.md
             qa/results/
             android/app/build/test-results/testQaUnitTest/
-            android/app/build/outputs/androidTest-results/connected/
           if-no-files-found: warn
           retention-days: 14
