@@ -49,6 +49,37 @@ jobs:
       - name: TypeScript validation
         run: npm run lint
 
+      - name: Generate the real NSIS CRC fixture required by Windows tests
+        working-directory: desktop/windows
+        shell: pwsh
+        run: |
+          @'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { spawnSync } = require('node:child_process');
+          const { getMakeNsisPath } = require('app-builder-lib/out/toolsets/windows');
+          (async () => {
+            const tool = await getMakeNsisPath('1.2.1');
+            let exe = tool.path;
+            const env = { ...process.env, ...(tool.env || {}) };
+            if (exe.toLowerCase().endsWith('.cmd')) {
+              const base = path.dirname(exe);
+              exe = ['windows/makensis.exe', 'windows/Bin/makensis.exe', 'Bin/makensis.exe'].map(p => path.join(base, p)).find(p => fs.existsSync(p));
+              if (!exe) throw Error('NSIS_WINDOWS_BINARY_NOT_FOUND');
+              env.NSISDIR = path.join(base, 'windows');
+            }
+            const cwd = path.resolve('tests/fixtures');
+            const fixture = path.join(cwd, 'nsis-crc.exe');
+            fs.rmSync(fixture, { force: true });
+            const result = spawnSync(exe, ['/V2', 'nsis-crc.nsi'], { cwd, env, stdio: 'inherit', shell: false });
+            if (result.error || result.status !== 0) throw result.error || Error('NSIS_FIXTURE_BUILD_FAILED');
+            if (!fs.existsSync(fixture)) throw Error('NSIS_FIXTURE_NOT_GENERATED');
+            require('./tools/nsis-integrity.cjs').verifyNsisInstaller(fs.readFileSync(fixture));
+            console.log('NSIS_FIXTURE_VERIFIED');
+          })().catch(error => { console.error(error.message); process.exitCode = 1; });
+          '@ | node
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to generate the NSIS CRC fixture.' }
+
       - name: Windows desktop tests
         run: npm run test:windows
 
