@@ -40,4 +40,36 @@ assert.equal((await checkProConsecutiveValue(db,tx,entry({tripId:"t5",attemptKey
 assert.equal((await checkProConsecutiveValue(db,tx,entry({uid:"different",tripId:"t6",attemptKey:"a6"}))).blocked,false);
 assert.equal((await checkProConsecutiveValue(db,tx,entry({currency:"USD",tripId:"t7",attemptKey:"a7"}))).blocked,false);
 assert.equal((await checkProConsecutiveValue(db,tx,entry({simulator:"toe3",tripId:"t8",attemptKey:"a8"}))).blocked,false);
+// Separate cycles and distinct images/route must not be rejected merely for the same value.
+data.clear();
+const t0=now-600000, cycleA={id:"11111111-2222-4333-8444-555555555555",started:t0-120000,duration:120000};
+const cycleB={id:"22222222-2222-4333-8444-555555555555",started:t0+1000,duration:120000};
+const a=entry({capturedAt:t0,cycle:cycleA,receiptHash:"a".repeat(64),diagnostic:{imageHash:"1".repeat(64)}});
+const b=entry({tripId:"t2",attemptKey:"a2",capturedAt:t0+121000,cycle:cycleB,origin:"C",destination:"D",receiptHash:"b".repeat(64),diagnostic:{imageHash:"2".repeat(64)}});
+assert.equal((await checkProConsecutiveValue(db,tx,a)).blocked,false);
+assert.equal((await checkProConsecutiveValue(db,tx,b)).blocked,false,"separate corroborated equal-value capture");
+const duplicate=entry({tripId:"t3",attemptKey:"a3",capturedAt:t0+122000,cents:200,diagnostic:{imageHash:"1".repeat(64)}});
+assert.equal((await checkProConsecutiveValue(db,tx,duplicate)).blocked,true,"same exact image despite different amount");
+const strongKey=[...data.keys()].find(k=>k.startsWith("pro_integrity_reviews/"));
+assert.equal(data.get(strongKey).strongConflict,true);
+data.set(strongKey,{...data.get(strongKey),status:"approved"});
+assert.equal((await checkProConsecutiveValue(db,tx,duplicate)).blocked,true,"approval cannot bypass strong conflict");
+assert.equal(data.get(strongKey).status,"pending_review");
+// Legacy review remains blocked until the original submission binds it.
+data.clear(); await checkProConsecutiveValue(db,tx,entry());
+const pending=entry({tripId:"t2",attemptKey:"a2",capturedAt:now-30000});
+assert.equal((await checkProConsecutiveValue(db,tx,pending)).blocked,true);
+const key=[...data.keys()].find(k=>k.startsWith("pro_integrity_reviews/"));
+const legacy={...data.get(key),version:1};delete legacy.fingerprint;delete legacy.captureEvidence;
+data.set(key,legacy);
+assert.equal((await checkProConsecutiveValue(db,tx,{...pending,origin:"altered"})).blocked,true);
+assert.equal(data.get(key).fingerprint,undefined);
+assert.equal((await checkProConsecutiveValue(db,tx,pending)).blocked,true);
+assert.ok(data.get(key).fingerprint);
+data.set(key,{...data.get(key),status:"approved"});
+assert.equal((await checkProConsecutiveValue(db,tx,{...pending,receiptHash:"f".repeat(64)})).blocked,true,"modified evidence not approved");
+assert.equal((await checkProConsecutiveValue(db,tx,{...pending,tripId:"reallocated-slot"})).blocked,false);
+assert.equal(data.get(key).status,"registered");
+assert.equal(data.get(key).registeredTripId,"reallocated-slot");
+assert.equal((await checkProConsecutiveValue(db,tx,{...pending,tripId:"second-slot"})).blocked,true,"approval consumed");
 console.log("PRO_TIMING_AUDIT_TEST_PASS");
