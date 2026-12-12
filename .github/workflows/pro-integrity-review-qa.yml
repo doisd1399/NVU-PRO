@@ -1,0 +1,37 @@
+name: NVU Pro integrity review - focused QA
+on:
+  push:
+    branches: ['integration/nvu-complete-20261212']
+    paths: ['.github/workflows/pro-integrity-review-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci --no-audit --no-fund
+      - run: npm --prefix functions ci --no-audit --no-fund
+      - run: npm --prefix functions run build
+      - run: npm run lint
+      - run: node scripts/test-pro-timing-audit.mjs
+      - run: node functions/scripts/test-register-gto-pro-receipt.cjs
+      - run: node --import tsx scripts/test-pro-pending-presentation.mts
+      - run: node --import tsx scripts/test-callable-regions.mts
+      - run: npm run test:simple-pro-fraud-guards
+      - name: Real local Firebase transaction and authorization tests
+        env:
+          GCLOUD_PROJECT: demo-nvu-v36-4-staging
+          GOOGLE_CLOUD_PROJECT: demo-nvu-v36-4-staging
+          FIREBASE_CLI_DISABLE_TELEMETRY: '1'
+        run: node node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only auth,firestore --project demo-nvu-v36-4-staging "node --import ./scripts/guard-loopback-network.mjs scripts/test-pro-integrity-review-emulator.mjs"
