@@ -164,6 +164,7 @@
       "functions",
       "web-build",
       "android-device",
+      "pro-native-adaptive",
       "contracts",
       "queue",
       "supervisor",
@@ -243,6 +244,8 @@
       "pro-bubble-choice",
       "pro-bubble-dialog",
       "personal-area-ui",
+      "auth-full-regression",
+      "registration-form-independent",
       "competitions-policy",
       "arena-beta-access",
       "competitions-core",
@@ -250,6 +253,7 @@
       "arena-cinematic-ui",
       "competitions-rules-emulator",
       "arena-beta-access-rules",
+      "arena-beta-directory",
       "arena-posters-rules",
       "image-uploads-emulator",
       "company-logo-ui",
@@ -1321,6 +1325,48 @@
         "node --import ./scripts/guard-loopback-network.mjs scripts/test-arena-beta-access-rules.mjs"
       ],
       "timeoutMs": 240000
+    },
+    "auth-full-regression": {
+      "label": "Autenticação e vínculos: suíte completa, recuperação e perfis independentes",
+      "kind": "controlled",
+      "command": "npm",
+      "args": [
+        "run",
+        "verify:login"
+      ],
+      "timeoutMs": 240000
+    },
+    "registration-form-independent": {
+      "label": "Cadastro de empresa no navegador: não sobrescreve a inscrição de motorista",
+      "kind": "browser-ui",
+      "args": [
+        "--import",
+        "tsx",
+        "scripts/test-register-company-multi-ui.mts"
+      ],
+      "timeoutMs": 120000
+    },
+    "arena-beta-directory": {
+      "label": "Arena Beta: diretório autorizado, listagem, paginação, busca e compatibilidade",
+      "kind": "integration",
+      "args": [
+        "./node_modules/firebase-tools/lib/bin/firebase.js",
+        "emulators:exec",
+        "--only",
+        "auth,firestore",
+        "--project",
+        "demo-nvu-v36-4-staging",
+        "node --import ./scripts/guard-loopback-network.mjs scripts/test-arena-beta-directory-emulator.mjs"
+      ],
+      "timeoutMs": 240000
+    },
+    "pro-native-adaptive": {
+      "label": "Modo Pro no AVD: pressão de RAM simulada, serviço em segundo plano, retry da bolha e amostragem PSS/CPU",
+      "kind": "android-instrumented",
+      "args": [
+        "scripts/qa/pro-native-instrumented.mjs"
+      ],
+      "timeoutMs": 900000
     }
   },
   "auditBlockersFile": "qa/audit-blockers.json"
