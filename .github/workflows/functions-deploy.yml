@@ -72,6 +72,9 @@ jobs:
           [ -n "$RS" ] || { echo "::error::Não foi possível ler a versão publicada das regras. Publicação bloqueada. Resposta: $(printf '%s' "$REL" | jq -c '.error.message // .' | cut -c1-200)"; exit 1; }
           curl -sS -H "Authorization: Bearer $TOKEN" "https://firebaserules.googleapis.com/v1/$RS" | jq -r '.source.files[0].content // empty' > "$RUNNER_TEMP/regras-producao.rules"
           [ -s "$RUNNER_TEMP/regras-producao.rules" ] || { echo "::error::Regras publicadas vazias/ilegíveis; publicação bloqueada."; exit 1; }
+          if [ "$GITHUB_REF_NAME" = "chatgpt/arena-beta-production" ] && grep -qx 'preservar-regras-producao-arena-beta' functions/.deploy-target; then
+            node scripts/qa/merge-arena-beta-production-rules.mjs "$RUNNER_TEMP/regras-producao.rules" firestore.rules
+          fi
           norm() { sed -e 's/[[:space:]]*$//' -e '/^[[:space:]]*$/d' "$1"; }
           norm "$RUNNER_TEMP/regras-producao.rules" > "$RUNNER_TEMP/a.txt"; norm firestore.rules > "$RUNNER_TEMP/b.txt"
           diff "$RUNNER_TEMP/a.txt" "$RUNNER_TEMP/b.txt" > "$RUNNER_TEMP/diff.txt" || true
@@ -81,6 +84,15 @@ jobs:
           if grep -q '^< ' "$RUNNER_TEMP/diff.txt" && ! grep -qi 'aceitar-regras-divergentes' functions/.deploy-target; then
             echo "::error::As regras em produção têm linhas que o repositório não tem. Para publicar mesmo assim, inclua a linha 'aceitar-regras-divergentes' em functions/.deploy-target."; exit 1
           fi
+      - uses: actions/setup-java@v4
+        if: contains(env.ONLY, 'firestore:rules') && github.ref_name == 'chatgpt/arena-beta-production'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Testar regras mescladas da Arena em emulador isolado
+        if: contains(env.ONLY, 'firestore:rules') && github.ref_name == 'chatgpt/arena-beta-production'
+        run: |
+          env -u GOOGLE_APPLICATION_CREDENTIALS -u FIREBASE_TOKEN node node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only firestore --project demo-nvu-v36-4-staging "node --import ./scripts/guard-loopback-network.mjs scripts/test-arena-beta-access-rules.mjs"
       - name: Regras do Storage - comparar com o que está em produção e conferir a permissão entre serviços (nada é gravado aqui)
         if: contains(env.ONLY, 'storage')
         run: |
