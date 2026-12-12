@@ -100,6 +100,14 @@ final class PendingTripFailurePolicy {
                 || "GTO_PRO_REGISTRATION_FAILED:INVALID_ARGUMENT:Recibo ou contexto GTO inválido.".equals(errorCode));
     }
 
+    static boolean isIntegrityReviewRecheck(String queueStatus, String canonicalState, String reasonCode,
+                                            String callable, String stage) {
+        return "FAILED".equals(queueStatus) && "FAILED".equals(canonicalState)
+            && "PRO_CONSECUTIVE_VALUE".equals(reasonCode)
+            && ("registerGtoProReceipt".equals(callable) || "registerCanonicalSimpleTrip".equals(callable))
+            && "CALLABLE_REGISTRATION".equals(stage);
+    }
+
     static boolean canRetry(String queueStatus, String canonicalState, String reason) {
         if (isPermanentRejection(reason) || "CONFLICT".equals(queueStatus)
             || "CONFLICT".equals(canonicalState)) return false;
