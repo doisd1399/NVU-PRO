@@ -40,7 +40,7 @@ jobs:
           java-version: 21
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platforms;android-36 build-tools;36.0.0 platform-tools emulator system-images;android-35;google_apis;x86_64'
+          packages: 'platforms;android-36 build-tools;36.0.0 platform-tools emulator system-images;android-35;default;x86_64'
       - name: Preparar ferramentas de QA Windows
         run: |
           sudo apt-get update
@@ -96,13 +96,13 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_2
           disable-animations: true
           emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -cores 4 -memory 4096'
           script: |
-            bash -e -c 'adb wait-for-device; adb shell wm size 720x1280; adb shell wm density 320; adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; adb shell svc data disable; adb shell input keyevent 82; sleep 60; adb shell getprop sys.boot_completed; adb shell cmd package list packages >/dev/null; adb shell uiautomator dump /sdcard/nvu-qa-preflight.xml; npm run qa:release && npm run qa:gate'
+            bash -e -c 'adb wait-for-device; adb shell wm size 720x1280; adb shell wm density 320; adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; adb shell svc data disable; adb shell input keyevent 82; sleep 60; test "$(adb shell getprop sys.boot_completed | tr -d "\\r")" = 1; adb shell cmd package list packages >/dev/null; adb shell rm -f /sdcard/nvu-qa-preflight.xml; adb shell uiautomator dump /sdcard/nvu-qa-preflight.xml; adb shell test -s /sdcard/nvu-qa-preflight.xml; npm run qa:release && npm run qa:gate'
       - name: Preserve QA evidence only (no APK release)
         if: always()
         uses: actions/upload-artifact@v4
