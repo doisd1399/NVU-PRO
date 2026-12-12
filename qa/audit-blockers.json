@@ -207,6 +207,25 @@
       ],
       "resolutionScope": "backend prerequisites verified in production; client adoption and restricted rules pending",
       "resolvedAt": "2026-10-27T12:11:37.777Z"
+    },
+    {
+      "id": "PRO-01",
+      "severity": "P1",
+      "status": "open",
+      "title": "Registro Pro com valor consecutivo fica retido em revisão sem fluxo de resolução confirmado",
+      "evidence": [
+        "functions/src/proConsecutiveGuard.ts",
+        "functions/src/registerGtoProReceipt.ts",
+        "functions/src/registerCanonicalSimpleTrip.ts",
+        "firestore.rules",
+        "scripts/test-pro-timing-audit.mjs"
+      ],
+      "resolutionCriteria": [
+        "Preservar bloqueio de duplicatas e replay idempotente",
+        "Distinguir ocorrências legítimas de recapturas com evidência adequada; não usar apenas valor ou horário como prova de viagem distinta",
+        "Implementar resolução autorizada e auditável de revisão sem duplicar histórico, progresso ou saldo",
+        "Testar os dois fluxos de registro, inclusive reenvios, concorrência e registros entre operações"
+      ]
     }
   ]
 }
