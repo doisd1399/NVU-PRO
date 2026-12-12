@@ -79,6 +79,7 @@ jobs:
           node scripts/test-senior-moderation-ui.mjs
           npm --prefix functions run build
           node scripts/test-pro-timing-audit.mjs
+          node --import tsx scripts/test-pro-timing-presentation.mts
           node functions/scripts/test-register-gto-pro-receipt.cjs
       - name: Habilitar aceleração KVM do Android quando disponível
         run: |
