@@ -5,8 +5,8 @@ import {
   inspectSystemAnrDialog,
 } from "./android-release-ui-contract.mjs";
 
-const node = (text) => \`<node package="com.nvu.operacional" text="\${text}" />\`;
-const portal = (action) => \`<hierarchy>\${node("Acesse sua conta")}\${node(action)}</hierarchy>\`;
+const node = (text) => '<node package="com.nvu.operacional" text="' + text + '" />';
+const portal = (action) => "<hierarchy>" + node("Acesse sua conta") + node(action) + "</hierarchy>";
 
 test("accepts the fresh unauthenticated portal with Fazer Login", () => {
   assert.equal(inspectPortalUiXml(portal("Fazer Login")).ok, true);
@@ -18,13 +18,14 @@ test("accepts the approved-session portal with Escolher perfil", () => {
   assert.equal(inspectPortalUiXml(portal("Escolher perfil")).ok, true);
 });
 test("rejects a blank or unrelated screen", () => {
-  assert.equal(inspectPortalUiXml("<hierarchy><node package=\\"com.nvu.operacional\\" text=\\"Carregando\\" /></hierarchy>").ok, false);
+  const xml = "<hierarchy><node package=\"com.nvu.operacional\" text=\"Carregando\" /></hierarchy>";
+  assert.equal(inspectPortalUiXml(xml).ok, false);
 });
 test("rejects a portal heading without an actionable entry state", () => {
   assert.equal(inspectPortalUiXml(portal("Quero me inscrever")).ok, false);
 });
 test("recognizes a Quickstep system ANR without mistaking it for the NVU portal", () => {
-  const xml = '<hierarchy><node package="android" text="Quickstep isn\\'t responding" /><node package="android" text="Wait" bounds="[50,668][670,764]" /></hierarchy>';
+  const xml = "<hierarchy><node package=\"android\" text=\"Quickstep isn't responding\" /><node package=\"android\" text=\"Wait\" bounds=\"[50,668][670,764]\" /></hierarchy>";
   const result = inspectSystemAnrDialog(xml);
   assert.equal(result.isSystemAnr, true);
   assert.equal(result.kind, "quickstep");
@@ -32,5 +33,6 @@ test("recognizes a Quickstep system ANR without mistaking it for the NVU portal"
   assert.equal(inspectPortalUiXml(xml).ok, false);
 });
 test("does not classify an ordinary Android screen as a system ANR", () => {
-  assert.equal(inspectSystemAnrDialog("<hierarchy><node text=\\"Carregando\\" /></hierarchy>").isSystemAnr, false);
+  const xml = "<hierarchy><node text=\"Carregando\" /></hierarchy>";
+  assert.equal(inspectSystemAnrDialog(xml).isSystemAnr, false);
 });
