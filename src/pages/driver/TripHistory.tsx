@@ -114,6 +114,7 @@ import { resolveTripTrailerName } from "../../lib/tripTrailer";
 import { resolveProSimulatorCode } from "../../services/pro-universal/proUniversalContracts";
 import { displayTripSimulatorName } from "../../lib/tripSimulatorLabel";
 import { emitHistoryScopeDiagnostic } from "../../lib/historyScopeDiagnostic";
+import { hasActionableProTimingReview, actionableProTimingFlags } from "../../lib/proTimingReview";
 
 
 import {
@@ -722,7 +723,7 @@ const TripListItem = React.memo(({
         </div>
       </div>
 
-      {canSuspend && trip.proTimingAudit?.reviewStatus === "review" && <div className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold px-1 pb-1">⚠ Revisão temporal PRO — consulte os detalhes (não comprova fraude)</div>}
+      {canSuspend && hasActionableProTimingReview(trip.proTimingAudit) && <div className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold px-1 pb-1">⚠ Revisão temporal PRO — consulte os detalhes (não comprova fraude)</div>}
       <div className="nvu-trip-card-rule w-full h-px bg-gray-50 dark:bg-nvu-line" />
 
       {/* Middle Grid Row 1 */}
@@ -2898,13 +2899,13 @@ export default function TripHistory({
 
                     {(selectedTrip.simpleAutomation === true || selectedTrip.proTimingAudit) && <div className="mb-3 rounded-lg border border-gray-200 dark:border-nvu-line p-2 text-xs space-y-1">
                       <div className="font-semibold">Horário original da finalização no PRO</div>
-                      <div>Início informado: {selectedTrip.proTimingAudit?.startedAt ? new Date(selectedTrip.proTimingAudit.startedAt).toLocaleString("pt-BR") : "Não disponível"}</div>
+                      <div>Início informado (diagnóstico): {selectedTrip.proTimingAudit?.startedAt ? new Date(selectedTrip.proTimingAudit.startedAt).toLocaleString("pt-BR") : "Não disponível"}</div>
                       <div>Captura: {selectedTrip.proTimingAudit?.capturedAt || selectedTrip.simpleReceiptCapturedAt ? new Date(selectedTrip.proTimingAudit?.capturedAt || selectedTrip.simpleReceiptCapturedAt).toLocaleString("pt-BR", {dateStyle:"short",timeStyle:"medium"}) : "Não disponível"}</div>
-                      <div>Duração informada: {typeof selectedTrip.proTimingAudit?.durationMs === "number" ? Math.floor(selectedTrip.proTimingAudit.durationMs / 60000) + " min " + Math.floor(selectedTrip.proTimingAudit.durationMs % 60000 / 1000) + " s" : "Não comprovada"}</div>
+                      <div>Duração informada (diagnóstico): {typeof selectedTrip.proTimingAudit?.durationMs === "number" ? Math.floor(selectedTrip.proTimingAudit.durationMs / 60000) + " min " + Math.floor(selectedTrip.proTimingAudit.durationMs % 60000 / 1000) + " s" : "Não comprovada"}</div>
                       <div>Confirmação do servidor: {selectedTrip.serverValidatedAt ? formatDate(selectedTrip.serverValidatedAt) + " " + formatTime(selectedTrip.serverValidatedAt) : "Não disponível"}</div>
-                      <div className="text-gray-500 dark:text-nvu-muted">A captura é o horário original informado pelo aparelho, não a hora da sincronização. Início manual e diagnóstico do simulador não impedem o registro.</div>
+                      <div className="text-gray-500 dark:text-nvu-muted">O início e a duração são dados de diagnóstico, não critérios de revisão temporal. A revisão compara somente o intervalo entre os horários de captura/finalização de viagens consecutivas. A captura é o horário original informado pelo aparelho, não a hora da sincronização.</div>
                       {isAdminOrSenior && selectedTrip.proTimingAudit?.captureDiagnostic && <div>Simulador (diagnóstico): {({identified:"Identificado",divergent:"Divergente",indeterminate:"Indeterminado"} as Record<string,string>)[selectedTrip.proTimingAudit.captureDiagnostic.simulatorObservation] || "Indeterminado"}</div>}
-                      {isAdminOrSenior && selectedTrip.proTimingAudit?.reviewStatus === "review" && <div className="text-amber-600 dark:text-amber-400">Revisar: {((selectedTrip.proTimingAudit.flags || []) as string[]).map(flag => (({CAPTURE_TIME_MISSING:"captura sem horário", START_NOT_RECORDED:"início ausente", DEVICE_CLOCK_AHEAD:"relógio adiantado", DELAYED_SYNC:"sincronização tardia", LOCAL_TIME_DIFFERS:"datas divergentes", SHORT_REPORTED_DURATION:"duração informada curta", CAPTURES_UNDER_ONE_MINUTE:"capturas em menos de 1 minuto", REPEATED_OCR_NEARBY:"texto do valor repetido em intervalo curto", SAME_CAPTURE_IMAGE:"recorte da tela idêntico", VISUALLY_SIMILAR_CAPTURE:"recorte da tela semelhante", SAME_FULL_OCR_EVIDENCE:"texto OCR completo semelhante", LEGACY_GUARD_COVERAGE_INCOMPLETE:"histórico anterior não totalmente verificado", CAPTURE_DURING_REPORTED_CYCLE:"sobreposição temporal"} as Record<string,string>)[flag] || flag)).join(" · ")}. Não comprova fraude.</div>}
+                      {isAdminOrSenior && hasActionableProTimingReview(selectedTrip.proTimingAudit) && <div className="text-amber-600 dark:text-amber-400">Revisar: {actionableProTimingFlags(selectedTrip.proTimingAudit).map(flag => (({CAPTURE_TIME_MISSING:"captura sem horário", START_NOT_RECORDED:"início ausente", DEVICE_CLOCK_AHEAD:"relógio adiantado", DELAYED_SYNC:"sincronização tardia", LOCAL_TIME_DIFFERS:"datas divergentes", SHORT_REPORTED_DURATION:"duração informada curta", CAPTURES_UNDER_ONE_MINUTE:"capturas em menos de 1 minuto", REPEATED_OCR_NEARBY:"texto do valor repetido em intervalo curto", SAME_CAPTURE_IMAGE:"recorte da tela idêntico", VISUALLY_SIMILAR_CAPTURE:"recorte da tela semelhante", SAME_FULL_OCR_EVIDENCE:"texto OCR completo semelhante", LEGACY_GUARD_COVERAGE_INCOMPLETE:"histórico anterior não totalmente verificado", CAPTURE_DURING_REPORTED_CYCLE:"sobreposição temporal"} as Record<string,string>)[flag] || flag)).join(" · ")}. Não comprova fraude.</div>}
                     </div>}
                     <div className="flex flex-col rounded-lg border border-gray-200 dark:border-nvu-line/80 bg-white dark:bg-nvu-surface overflow-hidden shadow-sm">
                       {/* Grid details */}
