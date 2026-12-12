@@ -1,2 +1,3 @@
 functions:searchArenaBetaTargets,functions:listArenaBetaPasses,functions:grantArenaBetaPass,functions:revokeArenaBetaPass,firestore:rules
-# Source cb153a8fe605734230ed2a6ceee797df0c4c04ee; Android release QA 48903252739 passed. Publish only new beta management callables and additive rules, retaining production rules comparison. No existing competition callable changes in this initial rollout.
+preservar-regras-producao-arena-beta
+# Preserve live Firestore rules; insert only the two reviewed Arena Beta blocks, verify no existing rules are removed, and test on isolated emulator before deploying. No existing competition callable changes in this rollout.
