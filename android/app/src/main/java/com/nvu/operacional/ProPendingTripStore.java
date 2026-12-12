@@ -184,6 +184,22 @@ final class ProPendingTripStore {
             pending.getString("submissionTripId", "")).isEmpty();
     }
 
+    /** A review is not an automatic retry. Only an explicit owner request can
+     * submit the exact immutable receipt back to the server for re-evaluation. */
+    static boolean canRequestIntegrityReviewRetry(SharedPreferences pending) {
+        if (!"FAILED".equals(pending.getString("queueStatus", ""))
+            || !CanonicalTripOutboxSchema.STATE_FAILED.equals(pending.getString(CanonicalTripOutboxSchema.KEY_STATE, ""))
+            || pending.getBoolean("operationClosed", false)) return false;
+        String reason = pending.getString("reasonCode", "");
+        String callable = pending.getString("lastQueueCallable", "");
+        if (!"PRO_CONSECUTIVE_VALUE".equals(reason)
+            || !("registerGtoProReceipt".equals(callable) || "registerCanonicalSimpleTrip".equals(callable))
+            || !"CALLABLE_REGISTRATION".equals(pending.getString("lastFailureStage", ""))) return false;
+        return !pending.getString("driverId", "").isEmpty()
+            && !pending.getString("captureAttemptId", "").isEmpty()
+            && validatedReceipt(pending) != null;
+    }
+
     static boolean isRetryAllowed(SharedPreferences pending) {
         if (pending.getBoolean("serverRetryableExplicit", false)
             && !pending.getBoolean("serverRetryable", true)) return false;
@@ -301,7 +317,9 @@ final class ProPendingTripStore {
         SharedPreferences pending = entry(context, id);
         if (uid == null || uid.isEmpty() || !uid.equals(pending.getString("driverId", ""))) return "auth-required";
         if (isCompletionRecorded(index, pending)) return "pending-operation-completed";
-        if (!isRetryAllowed(pending)) return "retry-blocked";
+        boolean integrityReview = canRequestIntegrityReviewRetry(pending);
+        if (!isRetryAllowed(pending) && !integrityReview) return "retry-blocked";
+        if (integrityReview && !id.equals(pending.getString("captureAttemptId", ""))) return "retry-blocked";
         long claimedAt = pending.getLong("queueClaimedAt", 0L);
         boolean sending = "SENDING".equals(pending.getString("queueStatus", ""))
             || CanonicalTripOutboxSchema.STATE_SYNCING.equals(pending.getString(CanonicalTripOutboxSchema.KEY_STATE, ""));
@@ -316,6 +334,13 @@ final class ProPendingTripStore {
             SimpleProNativeSubmissionCoordinator.isPermissionFailureReason(pending.getString("lastQueueErrorCode", ""))) {
             reset.putString("previousQueueErrorCode505", pending.getString("lastQueueErrorCode", ""))
                 .remove("lastQueueErrorCode").remove("lastQueueError");
+        }
+        if (integrityReview) {
+            reset.putString("previousIntegrityReviewReason", pending.getString("reasonCode", ""))
+                .putString("previousIntegrityReviewError", pending.getString("lastQueueError", ""))
+                .putLong("integrityReviewRecheckedAt", System.currentTimeMillis())
+                .remove("reasonCode").remove("lastQueueErrorCode").remove("lastQueueError")
+                .remove("serverRetryableExplicit").remove("serverRetryable");
         }
         if (sending) reset.putInt("nativeAttemptGeneration", pending.getInt("nativeAttemptGeneration", 0) + 1);
         return reset.commit() ? "pending-retry-requested" : "retry-unavailable";
