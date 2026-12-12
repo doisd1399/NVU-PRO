@@ -123,12 +123,12 @@ export async function checkProConsecutiveValue(db: FirebaseFirestore.Firestore, 
       chronologicalBasis:input.capturedAt?"capture":"server_received_fallback"});
     else if(review.exists && oldReview.status==="pending_review" && !oldReview.fingerprint)
       tx.update(reviewRef,{version:2,fingerprint,strongConflict:Boolean(strong),captureEvidence:current,
-        adjacentEvidence:match || null});
+        adjacentEvidence:match || comparison.find(e=>e.id===oldReview.adjacentTripId) || null});
     return {blocked:true as const};
   }
   if(review.exists) tx.update(reviewRef,{status:"registered",registeredTripId:input.tripId,
     registeredAt:input.receivedAt,resolution:approved?"senior_approved":"distinct_capture_evidence"});
-  const all=[...new Map([...comparison,...entries,current].map(e=>[e.id,e])).values()].sort(order);
+  const all=[...new Map([...entries,...comparison,current].map(e=>[e.id,e])).values()].sort(order);
   const next=all.slice(-WINDOW);
   if (all.length>WINDOW) coverageStart=Math.max(coverageStart,next[0].at);
   const patch={version:2,entries:next,coverageStart,legacyIncomplete:incomplete,updatedAt:input.receivedAt};
