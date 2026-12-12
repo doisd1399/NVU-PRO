@@ -31,7 +31,7 @@ async function build() {
   assert.equal(JSON.parse(asar.extractFile(archive, 'package.json')).version, config.version, 'Rebuild the Windows application before packaging');
   const archivedOAuth = JSON.parse(asar.extractFile(archive, 'config/google-oauth.json'));
   assert.equal(archivedOAuth.clientId, oauthConfig.clientId, 'Packaged OAuth client ID must match build input');
-  assert.equal(archivedOAuth.clientSecret, oauthConfig.clientSecret, 'Packaged OAuth Desktop credential must match build input');
+  assert.ok(archivedOAuth.clientSecret === oauthConfig.clientSecret, 'Packaged OAuth Desktop credential must match build input');
   for (const file of ['main.cjs', 'preload.cjs', ...['core', 'ui', 'config'].flatMap(dir => filesIn(path.join(__dirname, dir)).map(file => path.join(dir, file)))])
     {
       // ASAR APIs use the host path separator for archive lookups. Keep all
