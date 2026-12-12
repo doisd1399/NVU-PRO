@@ -1,43 +1,210 @@
 import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {inspectPortalUiXml} from "./android-release-ui-contract.mjs";
-const root=process.cwd();
-const sdk=process.env.ANDROID_HOME||process.env.ANDROID_SDK_ROOT;
-if(!sdk)throw Error("ANDROID_HOME ausente");
-const adb=path.join(sdk,"platform-tools",process.platform==="win32"?"adb.exe":"adb");
-const apk=path.join(root,"dist-apk","NVU-PRO-1.0.687-RELEASE.apk");
-if(!fs.existsSync(apk)||fs.statSync(apk).size<1024*1024)throw Error("APK release ausente/inválido");
-function run(args,timeout=30000){const r=spawnSync(adb,args,{encoding:"utf8",timeout,maxBuffer:8*1024*1024});if(r.error||r.status!==0)throw Error(r.error?.message||r.stderr||r.stdout||"adb falhou");return r.stdout||"";}
-const devices=run(["devices"]).split("\n").filter(x=>/^\S+\s+device$/.test(x.trim()));
-if(!devices.length)throw Error("Nenhum AVD conectado");
-const serial=devices[0].split(/\s/)[0];
-function call(args,timeout=60000){return run(["-s",serial,...args],timeout);}
-call(["install","-r",apk],180000);
-const installed=call(["shell","pm","path","com.nvu.operacional"]);
-if(!installed.includes("package:"))throw Error("PackageManager não confirmou com.nvu.operacional");
-call(["shell","am","force-stop","com.nvu.operacional"]);
-call(["logcat","-c"]);
-const started=call(["shell","am","start","-W","-n","com.nvu.operacional/com.nvu.operacional.MainActivity"],90000);
-if(!started.includes("Status: ok"))throw Error("MainActivity não iniciou: "+started);
-let resumed="";
-for(let i=0;i<30;i++){const state=call(["shell","dumpsys","activity","activities"]);resumed=state.split("\n").find(x=>/mResumedActivity|topResumedActivity|Resumed: ActivityRecord/.test(x))||"";if(resumed.includes("com.nvu.operacional")&&resumed.includes("MainActivity"))break;await new Promise(r=>setTimeout(r,1000));}
-if(!resumed.includes("com.nvu.operacional")||!resumed.includes("MainActivity"))throw Error("MainActivity não permaneceu em primeiro plano: "+resumed);
-const local=path.join(root,"dist-apk","release-window.xml");
-let xml="",inspection=null,lastCaptureError="";
-for(let attempt=0;attempt<45;attempt++){
-  try{
-    call(["shell","rm","-f","/sdcard/nvu-release-window.xml"]);
-    call(["shell","uiautomator","dump","--compressed","/sdcard/nvu-release-window.xml"],45000);
-    const pulled=spawnSync(adb,["-s",serial,"pull","/sdcard/nvu-release-window.xml",local],{encoding:"utf8",timeout:45000});
-    if(pulled.error||pulled.status!==0)throw Error(pulled.stderr||"Não foi possível capturar UI do APK release");
-    xml=fs.readFileSync(local,"utf8");
-    inspection=inspectPortalUiXml(xml);
-    if(inspection.ok)break;
-  }catch(error){lastCaptureError=String(error?.message||error);}
-  await new Promise(r=>setTimeout(r,1000));
+import {
+  inspectPortalUiXml,
+  inspectSystemAnrDialog,
+} from "./android-release-ui-contract.mjs";
+
+const root = process.cwd();
+const outputDir = path.join(root, "dist-apk");
+fs.mkdirSync(outputDir, { recursive: true });
+const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
+if (!sdk) throw Error("ANDROID_HOME ausente");
+const adb = path.join(sdk, "platform-tools", process.platform === "win32" ? "adb.exe" : "adb");
+const apk = path.join(outputDir, "NVU-PRO-1.0.687-RELEASE.apk");
+if (!fs.existsSync(apk) || fs.statSync(apk).size < 1024 * 1024) {
+  throw Error("APK release ausente/inválido");
 }
-if(!inspection?.ok)throw Error("A tela inicial do NVU não confirmou o portal e uma ação válida. Diagnóstico: "+JSON.stringify(inspection)+"; captura: "+lastCaptureError+"; XML: "+xml.slice(0,6000));
-const logs=call(["logcat","-d","-v","brief"],45000);
-if(/FATAL EXCEPTION.*com\.nvu\.operacional|Process: com\.nvu\.operacional.*died|ANR in com\.nvu\.operacional/i.test(logs))throw Error("Crash/ANR detectado no logcat do APK release");
-console.log("ANDROID_RELEASE_SMOKE_PASS: signed production package installed, MainActivity resumed, NVU portal visible with action "+inspection.availableActions.join(", ")+", no app crash/ANR.");
+
+function run(args, timeout = 30000) {
+  const result = spawnSync(adb, args, {
+    encoding: "utf8",
+    timeout,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (result.error || result.status !== 0) {
+    throw Error(result.error?.message || result.stderr || result.stdout || "adb falhou");
+  }
+  return result.stdout || "";
+}
+const devices = run(["devices"]).split("\n").filter((line) => /^\S+\s+device$/.test(line.trim()));
+if (!devices.length) throw Error("Nenhum AVD conectado");
+const serial = devices[0].split(/\s/)[0];
+function call(args, timeout = 60000) {
+  return run(["-s", serial, ...args], timeout);
+}
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+function pull(remote, local) {
+  const result = spawnSync(adb, ["-s", serial, "pull", remote, local], {
+    encoding: "utf8",
+    timeout: 30000,
+    maxBuffer: 4 * 1024 * 1024,
+  });
+  if (result.error || result.status !== 0) {
+    throw Error(result.error?.message || result.stderr || "adb pull falhou");
+  }
+}
+function safeCall(args, timeout = 45000) {
+  try {
+    return call(args, timeout);
+  } catch (error) {
+    return "COMMAND FAILED: " + String(error?.message || error);
+  }
+}
+function captureDiagnostics(label) {
+  const sections = [];
+  const collect = (name, args) => {
+    sections.push("===== " + name + " =====\n" + safeCall(args));
+  };
+  collect("device", ["shell", "getprop"]);
+  collect("resumed activities", ["shell", "dumpsys", "activity", "activities"]);
+  collect("last ANR", ["shell", "dumpsys", "activity", "lastanr"]);
+  collect("focused window", ["shell", "dumpsys", "window", "windows"]);
+  collect("NVU process", ["shell", "pidof", "com.nvu.operacional"]);
+  sections.push("===== logcat =====\n" + safeCall(["logcat", "-d", "-v", "threadtime"], 45000));
+  fs.writeFileSync(path.join(outputDir, "release-diagnostics-" + label + ".txt"), sections.join("\n\n"));
+  try {
+    const remote = "/sdcard/nvu-release-" + label + ".png";
+    call(["shell", "screencap", "-p", remote], 30000);
+    pull(remote, path.join(outputDir, "release-screen-" + label + ".png"));
+  } catch (error) {
+    fs.appendFileSync(
+      path.join(outputDir, "release-diagnostics-" + label + ".txt"),
+      "\n\nScreenshot capture failed: " + String(error?.message || error),
+    );
+  }
+}
+
+call(["shell", "getprop", "sys.boot_completed"]);
+await sleep(20000);
+call(["install", "-r", apk], 180000);
+const installed = call(["shell", "pm", "path", "com.nvu.operacional"]);
+if (!installed.includes("package:")) throw Error("PackageManager não confirmou com.nvu.operacional");
+const packageInfo = call(["shell", "dumpsys", "package", "com.nvu.operacional"]);
+if (!packageInfo.includes("versionName=1.0.687")) {
+  throw Error("Versão instalada não corresponde ao release 1.0.687");
+}
+call(["shell", "am", "force-stop", "com.nvu.operacional"]);
+call(["logcat", "-c"]);
+const started = call(
+  ["shell", "am", "start", "-W", "-n", "com.nvu.operacional/com.nvu.operacional.MainActivity"],
+  90000,
+);
+if (!started.includes("Status: ok")) {
+  captureDiagnostics("launch-failed");
+  throw Error("MainActivity não iniciou: " + started);
+}
+
+async function waitForMainActivity() {
+  let resumed = "";
+  for (let attempt = 0; attempt < 45; attempt++) {
+    const state = call(["shell", "dumpsys", "activity", "activities"]);
+    resumed = state.split("\n").find((line) =>
+      /mResumedActivity|topResumedActivity|Resumed: ActivityRecord/.test(line),
+    ) || "";
+    if (resumed.includes("com.nvu.operacional") && resumed.includes("MainActivity")) return resumed;
+    await sleep(1000);
+  }
+  return resumed;
+}
+
+let resumed = await waitForMainActivity();
+if (!resumed.includes("com.nvu.operacional") || !resumed.includes("MainActivity")) {
+  captureDiagnostics("main-activity-not-resumed");
+  throw Error("MainActivity não permaneceu em primeiro plano: " + resumed);
+}
+
+// Give the WebView and first native frame time to settle before accessibility inspection.
+await sleep(15000);
+const localXml = path.join(outputDir, "release-window.xml");
+let xml = "";
+let inspection = null;
+let lastUiError = "";
+let recoveredSystemAnr = false;
+
+for (let attempt = 0; attempt < 6; attempt++) {
+  try {
+    call(["shell", "rm", "-f", "/sdcard/nvu-release-window.xml"]);
+    call(
+      ["shell", "uiautomator", "dump", "--compressed", "/sdcard/nvu-release-window.xml"],
+      20000,
+    );
+    pull("/sdcard/nvu-release-window.xml", localXml);
+    xml = fs.readFileSync(localXml, "utf8");
+  } catch (error) {
+    lastUiError = String(error?.message || error);
+    await sleep(4000);
+    continue;
+  }
+
+  const systemAnr = inspectSystemAnrDialog(xml);
+  if (systemAnr.isSystemAnr) {
+    captureDiagnostics("system-anr-" + attempt);
+    if (systemAnr.waitTap && attempt < 3) {
+      // The dialog identifies an Android system process, not the NVU package.
+      // Dismiss it with "Wait", then re-check the real foreground activity.
+      call([
+        "shell",
+        "input",
+        "tap",
+        String(systemAnr.waitTap.x),
+        String(systemAnr.waitTap.y),
+      ]);
+      await sleep(10000);
+      resumed = await waitForMainActivity();
+      if (!resumed.includes("com.nvu.operacional") || !resumed.includes("MainActivity")) {
+        call(
+          ["shell", "am", "start", "-W", "-n", "com.nvu.operacional/com.nvu.operacional.MainActivity"],
+          90000,
+        );
+        resumed = await waitForMainActivity();
+      }
+      if (!resumed.includes("com.nvu.operacional") || !resumed.includes("MainActivity")) {
+        captureDiagnostics("main-activity-lost-after-system-anr");
+        throw Error("O Android AVD perdeu a MainActivity após um ANR do sistema.");
+      }
+      recoveredSystemAnr = true;
+      continue;
+    }
+    throw Error(
+      "O Android AVD apresentou ANR do sistema (" + systemAnr.kind +
+      ") durante a captura. Isso não comprova crash do NVU; consulte as evidências release-diagnostics-system-anr-*.",
+    );
+  }
+
+  inspection = inspectPortalUiXml(xml);
+  if (inspection.ok) break;
+  lastUiError = JSON.stringify(inspection);
+  await sleep(4000);
+}
+
+if (!inspection?.ok) {
+  captureDiagnostics("portal-check-failed");
+  throw Error(
+    "A tela inicial do NVU não confirmou o portal e uma ação válida. Diagnóstico: " +
+    lastUiError + "; XML: " + xml.slice(0, 6000),
+  );
+}
+
+const logs = call(["logcat", "-d", "-v", "threadtime"], 45000);
+const hasNvuFatal = /FATAL EXCEPTION/.test(logs) && /Process: com\.nvu\.operacional/.test(logs);
+const hasNvuAnr = /ANR in com\.nvu\.operacional/.test(logs);
+if (hasNvuFatal || hasNvuAnr) {
+  captureDiagnostics("nvu-crash-or-anr");
+  throw Error("Crash/ANR detectado no processo com.nvu.operacional");
+}
+resumed = await waitForMainActivity();
+if (!resumed.includes("com.nvu.operacional") || !resumed.includes("MainActivity")) {
+  captureDiagnostics("main-activity-lost-after-portal");
+  throw Error("MainActivity deixou o primeiro plano após a validação do portal.");
+}
+
+console.log(
+  "ANDROID_RELEASE_SMOKE_PASS: signed production package 1.0.687 installed; MainActivity resumed; NVU portal visible with action " +
+  inspection.availableActions.join(", ") +
+  "; no NVU crash/ANR." +
+  (recoveredSystemAnr ? " A transient Android system ANR was captured and recovered." : ""),
+);
