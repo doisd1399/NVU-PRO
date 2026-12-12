@@ -370,10 +370,9 @@ export default function RegisterCompany() {
           doc(db, "users", authenticatedUid),
           {
             applicationSubmitted: true,
-            currentRecruitmentApplicationId: applicationRef.id,
-            currentRecruitmentStatus: "pending",
-            currentRecruitmentType: "company_registration",
-            currentRecruitmentSimulatorId: formData.simulatorId || "",
+            currentCompanyRegistrationId: applicationRef.id,
+            currentCompanyRegistrationStatus: "pending",
+            currentCompanyRegistrationSimulatorId: formData.simulatorId || "",
           },
           { merge: true },
         );
