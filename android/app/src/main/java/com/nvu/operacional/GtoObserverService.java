@@ -126,8 +126,7 @@ public class GtoObserverService extends Service {
     private static final long SELECTION_PROBE_TIMEOUT_MS = 620L;
     private static final int BUTTON_FRAME_HISTORY_LIMIT = 14;
     private static final long MANUAL_FINISH_MIN_DELAY_MS = 180L;
-    private static final long MANUAL_FINISH_TIMEOUT_MS = 2200L;
-    private static final int MANUAL_FINISH_MAX_ATTEMPTS = 3;
+    private static final long MANUAL_FINISH_TIMEOUT_MS = GtoManualFinishCapturePolicy.TIMEOUT_MS;
     private static final int AUTO_RESULT_FALLBACK_MISSES = 2;
     private static final long AUTO_RESULT_FALLBACK_WINDOW_MS = 2400L;
     private static final long FOREGROUND_POLL_INTERVAL_MS = 350L;
@@ -6764,10 +6763,22 @@ public class GtoObserverService extends Service {
         manualFinishRequestedAt = System.currentTimeMillis();
         manualFinishAttempts = 0;
         lastOcrAt = 0L;
+        final long requestAt = manualFinishRequestedAt;
         prefs.edit()
             .putString("completionStatus", "MANUAL_SCREENSHOT_REQUESTED")
             .putString("lastEvent", "Finalização solicitada; capturando a tela Concluído.")
+            .putInt("manualFinishAttempts", 0)
+            .putLong("manualFinishRequestedAt", requestAt)
             .apply();
+        // Keep retrying fresh OCR frames for a bounded window. The timeout is independent
+        // of ML Kit callbacks, so a stalled/failed OCR task cannot leave this request pending
+        // forever, while a single partial read cannot terminate it prematurely.
+        mainHandler.postDelayed(() -> {
+            if (destroying || !manualFinishCapturePending || manualFinishRequestedAt != requestAt) return;
+            if (System.currentTimeMillis() - requestAt >= MANUAL_FINISH_TIMEOUT_MS) {
+                failManualFinishCapture();
+            }
+        }, MANUAL_FINISH_TIMEOUT_MS + 80L);
         showStatusChip("Confirmando a conclusão da entrega…", 1500L);
     }
 
@@ -20556,9 +20567,27 @@ public class GtoObserverService extends Service {
         }
 
         if (STATE_TRIP_IN_PROGRESS.equals(getTripState()) && manualFinishCapturePending) {
-            manualFinishAttempts++;
+            boolean partialSemanticEvidence = hasPartialResultSemanticEvidence(normalized);
+            manualFinishAttempts = GtoManualFinishCapturePolicy.nextAttemptCount(
+                manualFinishAttempts, partialSemanticEvidence
+            );
             long elapsed = System.currentTimeMillis() - manualFinishRequestedAt;
-            if (manualFinishAttempts >= MANUAL_FINISH_MAX_ATTEMPTS || elapsed >= MANUAL_FINISH_TIMEOUT_MS) {
+            if (partialSemanticEvidence) {
+                // "Concluído" or "Valor a receber" on its own is useful OCR evidence,
+                // not a failed capture. Keep the manual request alive and read a fresh
+                // frame until both semantic anchors and a valid amount can be joined.
+                lastOcrAt = 0L;
+                prefs.edit()
+                    .putBoolean("resultConfirmationFallbackNeeded", false)
+                    .putString("screenState", "RESULT_PARTIAL")
+                    .putInt("manualFinishAttempts", manualFinishAttempts)
+                    .putLong("manualFinishLastPartialEvidenceAt", System.currentTimeMillis())
+                    .putString("lastEvent", "Resultado parcialmente reconhecido · mantendo a leitura automática ativa")
+                    .apply();
+                return;
+            }
+            prefs.edit().putInt("manualFinishAttempts", manualFinishAttempts).apply();
+            if (GtoManualFinishCapturePolicy.shouldFail(manualFinishAttempts, elapsed, false)) {
                 failManualFinishCapture();
             }
             return;
