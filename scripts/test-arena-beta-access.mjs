@@ -39,7 +39,7 @@ assert.match(packageJson.scripts["test:arena-beta-access"], /test-arena-beta-acc
 assert.equal(packageJson.version, "2.3.340");
 assert.equal(metadata.webVersion, "2.3.340");
 assert.equal(metadata.androidVersion, "1.0.690");
-assert.equal(metadata.androidVersionCode, 689);
+assert.equal(metadata.androidVersionCode, 690);
 assert.match(gradle, /versionCode 690/);
 assert.match(gradle, /versionName "1\.0\.689"/);
 assert.equal(desktop.version, "0.2.44");
