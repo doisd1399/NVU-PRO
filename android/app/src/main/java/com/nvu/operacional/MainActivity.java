@@ -40,6 +40,11 @@ public class MainActivity extends BridgeActivity {
         if (getBridge() != null) {
             getBridge().addWebViewListener(new WebViewListener() {
                 @Override
+                public void onPageLoaded(WebView view) {
+                    lastViewportInsets = "";
+                    publishViewportInsets();
+                }
+                @Override
                 public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                     // Android can discard only the WebView renderer while NVU
                     // is in the background. Recreate the bridge once instead of
@@ -90,12 +95,45 @@ public class MainActivity extends BridgeActivity {
         // native default prevents Android's system theme from forcing white icons
         // during login/selector first paint.
         insetsController.setAppearanceLightStatusBars(true);
+        // Read, rather than consume, insets: Capacitor retains ownership of its
+        // own listener. Re-publish after every size/cutout/system-bar change.
+        WebView insetView = getBridge() == null ? null : getBridge().getWebView();
+        if (insetView != null) {
+            insetView.getViewTreeObserver().addOnGlobalLayoutListener(this::publishViewportInsets);
+            insetView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                if (l != ol || t != ot || r != or || b != ob) publishViewportInsets();
+            });
+            insetView.post(this::publishViewportInsets);
+        }
         // Native Google login is mandatory on Android. The generated registry is
         // normally sufficient; this conditional guard repairs installations in
         // which a stale/partial registry omitted FirebaseAuthentication.
         if (getBridge() != null && getBridge().getPlugin("FirebaseAuthentication") == null) {
             getBridge().registerPlugin(FirebaseAuthenticationPlugin.class);
         }
+    }
+
+    private String lastViewportInsets = "";
+
+    private void publishViewportInsets() {
+        WebView view = getBridge() == null ? null : getBridge().getWebView();
+        if (view == null || isFinishing() || isDestroyed()) return;
+        androidx.core.view.WindowInsetsCompat windowInsets = androidx.core.view.ViewCompat.getRootWindowInsets(view);
+        if (windowInsets == null) return;
+        androidx.core.graphics.Insets insets = windowInsets.getInsets(
+            androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+        float density = getResources().getDisplayMetrics().density;
+        String values = Math.round(insets.top / density) + "," + Math.round(insets.right / density)
+            + "," + Math.round(insets.bottom / density) + "," + Math.round(insets.left / density);
+        String geometry = values + ":" + view.getWidth() + ":" + view.getHeight();
+        if (geometry.equals(lastViewportInsets)) return;
+        lastViewportInsets = geometry;
+        String script = "(()=>{const v=[" + values + "];const r=document.documentElement;"
+            + "const active=matchMedia('(orientation: landscape)').matches;"
+            + "['top','right','bottom','left'].forEach((s,i)=>{if(active)r.style.setProperty('--nvu-safe-'+s,v[i]+'px');else r.style.removeProperty('--nvu-safe-'+s);});"
+            + "window.dispatchEvent(new CustomEvent('nvu:viewport-insets'));})()";
+        view.post(() -> view.evaluateJavascript(script, null));
     }
 
     /**

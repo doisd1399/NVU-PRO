@@ -219,9 +219,8 @@ function DashboardComponent({
   const operationInfoId = React.useId();
   const [isSubmittingDemand, setIsSubmittingDemand] = useState(false);
   const [isGtoModeDialogOpen, setIsGtoModeDialogOpen] = useState(false);
-  const [showProInvite, setShowProInvite] = useState(false);
   const [maintenanceMode, setMaintenanceMode] = useState<GtoWorkMode | null>(null);
-  useEffect(() => { if (!landscapeWorkspace) setShowProInvite(false); }, [landscapeWorkspace]);
+  useEffect(() => { setIsGtoModeDialogOpen(false); }, [landscapeWorkspace]);
   const [isSimpleAutomationStarting, setIsSimpleAutomationStarting] = useState(false);
   const [isWorkModeChecking, setIsWorkModeChecking] = useState(false);
   const workModePendingRef = React.useRef(false);
@@ -1304,6 +1303,20 @@ function DashboardComponent({
           historyLoadingOverride={tripHistoryLoading} />
   );
   // Main Job Card: the same card as "Trabalhos ativos" (without the driver row). O aviso de foto fica na própria região da foto.
+  const workModeChooser = (embedded: boolean) => (
+    <GtoWorkModeDialog
+        embedded={embedded}
+        vehiclePhoto={displayedVehiclePhoto}
+        vehicleName={vehicle?.name}
+        vehiclePhotoPending={vehiclePhotoPending}
+        open={isGtoModeDialogOpen}
+        variant={isGtoWork ? "gto" : "simple"}
+        simulatorLabel={simpleAutomationSimulator?.shortLabel}
+        busy={isWorkModeChecking || isSimpleAutomationStarting}
+        onClose={() => setIsGtoModeDialogOpen(false)}
+        onSelect={handleGtoModeSelect}
+      />
+  );
   const renderOperationCard = (split: boolean) => (
         <DriverOperationCard
           layout={split ? "split" : "stack"}
@@ -1312,10 +1325,11 @@ function DashboardComponent({
             operation={<><div className="nvu-current-op-controls" data-testid="operation-controls-and-card">{operationControls}</div>{operation}</>} /> : undefined}
           proInvite={{
             enabled: landscapeWorkspace && (isSimpleAutomationWork || isGtoWork) && !maintenanceMode,
-            open: showProInvite,
-            onToggle: () => setShowProInvite(value => !value),
-            onClose: () => setShowProInvite(false),
-            onOpen: () => { setShowProInvite(false); void handleTripAction(); },
+            open: isGtoModeDialogOpen,
+            content: workModeChooser(true),
+            onToggle: () => setIsGtoModeDialogOpen(value => !value),
+            onClose: () => setIsGtoModeDialogOpen(false),
+            onOpen: () => { void handleTripAction(); },
             maintenanceMessage: landscapeWorkspace && maintenanceMode
               ? "O modo selecionado está indisponível neste simulador no momento."
               : undefined,
@@ -1385,17 +1399,7 @@ function DashboardComponent({
           </section>
         </div>, document.body
       )}
-            <GtoWorkModeDialog
-        open={isGtoModeDialogOpen}
-        variant={isGtoWork ? "gto" : "simple"}
-        simulatorLabel={simpleAutomationSimulator?.shortLabel}
-        busy={isWorkModeChecking || isSimpleAutomationStarting}
-        onClose={() => setIsGtoModeDialogOpen(false)}
-        onSelect={handleGtoModeSelect}
-        vehiclePhoto={displayedVehiclePhoto}
-        vehicleName={vehicle?.name}
-        vehiclePhotoPending={vehiclePhotoPending}
-      />
+      {!landscapeWorkspace && workModeChooser(false)}
       <OperationResultModal
         key={resultScope}
         isOpen={showOperationResultModal && operationResultScope === resultScope}

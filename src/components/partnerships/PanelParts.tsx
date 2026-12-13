@@ -1,3 +1,4 @@
+import { AnimatedMetric } from "../common/AnimatedMetric";
 import React, { useContext, useMemo } from "react";
 import { ArrowDownLeft, ArrowUpRight, Check, ChevronRight, FileText, Trash2 } from "lucide-react";
 import {
@@ -12,10 +13,10 @@ const otherOf = (p: Partnership, me: string) => roleIn(p, me) === "contractor" ?
 export function SummaryBody({ totals, active, toAnswer, done }: { totals: WalletTotals; active: number; toAnswer: number; done: number }) {
   return <>
     <div className="b2p-sum">
-      <div><small>A receber</small><b data-tone={totals.toReceiveCents ? "pos" : undefined}>{formatMoney(totals.toReceiveCents)}</b><em>{totals.forecastGainCents ? `+ ${formatMoney(totals.forecastGainCents)} previsto` : "ganhos em parcerias"}</em></div>
-      <div><small>A pagar</small><b data-tone={totals.toPayCents ? "warn" : undefined}>{formatMoney(totals.toPayCents)}</b><em>{totals.forecastInvestCents ? `+ ${formatMoney(totals.forecastInvestCents)} previsto` : "investimento em parcerias"}</em></div>
+      <div><small>A receber</small><b data-tone={totals.toReceiveCents ? "pos" : undefined}><AnimatedMetric value={formatMoney(totals.toReceiveCents)} /></b><em>{totals.forecastGainCents ? `+ ${formatMoney(totals.forecastGainCents)} previsto` : "ganhos em parcerias"}</em></div>
+      <div><small>A pagar</small><b data-tone={totals.toPayCents ? "warn" : undefined}><AnimatedMetric value={formatMoney(totals.toPayCents)} /></b><em>{totals.forecastInvestCents ? `+ ${formatMoney(totals.forecastInvestCents)} previsto` : "investimento em parcerias"}</em></div>
     </div>
-    <div className="b2p-facts"><div><b>{active}</b><span>Em andamento</span></div><div><b data-warn={toAnswer ? "1" : "0"}>{toAnswer}</b><span>Para responder</span></div><div><b>{done}</b><span>Concluídas</span></div></div>
+    <div className="b2p-facts"><div><b><AnimatedMetric value={active} /></b><span>Em andamento</span></div><div><b data-warn={toAnswer ? "1" : "0"}><AnimatedMetric value={toAnswer} /></b><span>Para responder</span></div><div><b><AnimatedMetric value={done} /></b><span>Concluídas</span></div></div>
   </>;
 }
 

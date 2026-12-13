@@ -1,3 +1,4 @@
+import { AnimatedMetric } from "../../components/common/AnimatedMetric";
 import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ChevronRight, ClipboardList, KeyRound, Pencil, Send, Trophy } from "lucide-react";
@@ -21,7 +22,7 @@ import "../../components/partnerships/Partnerships.css";
 const TONE: Record<CampaignState, string> = { active: "good", scheduled: "warn", ended: "muted", cancelled: "muted", capped: "late" };
 const OFFER_TONE: Record<string, string> = { pending: "warn", accepted: "good", declined: "muted", cancelled: "muted" };
 const offerLabel = (offer: RewardOffer) => offer.status === "pending" && offer.jobId ? "Na fila do motorista" : OFFER_STATE_LABEL[offer.status];
-const Bar = ({ pct, warn }: { pct: number; warn?: boolean }) => <div className="nvu-central-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}><span style={{ width: `${Math.min(100, Math.max(0, pct))}%`, background: warn ? "var(--central-warning)" : undefined }} /></div>;
+const Bar = ({ pct, warn }: { pct: number; warn?: boolean }) => <div className="nvu-central-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}><span className="nvu-premium-progress" key={pct} style={{ width: `${Math.min(100, Math.max(0, pct))}%`, background: warn ? "var(--central-warning)" : undefined }} /></div>;
 const Row = ({ label, value, strong }: { label: string; value: React.ReactNode; strong?: boolean }) => <div data-total={strong ? "1" : undefined}><span>{label}</span><b>{value}</b></div>;
 
 type View = { name: "list" } | { name: "new" } | { name: "edit"; id: string } | { name: "detail"; id: string } | { name: "payment"; id: string; from: Tab };
@@ -99,9 +100,9 @@ export default function Rewards() {
     {error ? <p className="b2p-alert" role="alert">Não foi possível atualizar agora.</p> : null}
     <section className="nvu-central-section b2p-sec">
       <div className="b2p-sec-head"><h2>Investimento</h2></div>
-      <div className="b2p-sum"><div><small>Ganhos acumulados</small><b>{formatMoney(accrued)}</b><em>em andamento</em></div><div><small>Teto das campanhas</small><b>{formatMoney(budget)}</b><em>{budget ? `restam ${formatMoney(Math.max(0, budget - accrued))}` : "sem campanhas ativas"}</em></div></div>
+      <div className="b2p-sum"><div><small>Ganhos acumulados</small><b><AnimatedMetric value={formatMoney(accrued)} /></b><em>em andamento</em></div><div><small>Teto das campanhas</small><b><AnimatedMetric value={formatMoney(budget)} /></b><em>{budget ? `restam ${formatMoney(Math.max(0, budget - accrued))}` : "sem campanhas ativas"}</em></div></div>
       <Bar pct={budget ? accrued / budget * 100 : 0} warn={Boolean(budget) && accrued / budget > 0.9} />
-      <div className="b2p-facts"><div><b>{live.length}</b><span>Campanhas</span></div><div><b>{live.reduce((sum, item) => sum + item.acceptedCount, 0)}</b><span>Motoristas</span></div><div><b>{live.reduce((sum, item) => sum + item.tripsCount, 0)}</b><span>Viagens</span></div></div>
+      <div className="b2p-facts"><div><b><AnimatedMetric value={live.length} /></b><span>Campanhas</span></div><div><b><AnimatedMetric value={live.reduce((sum, item) => sum + item.acceptedCount, 0)} /></b><span>Motoristas</span></div><div><b><AnimatedMetric value={live.reduce((sum, item) => sum + item.tripsCount, 0)} /></b><span>Viagens</span></div></div>
     </section>
     <Section title="Campanhas" count={campaigns.length} action={<button type="button" className="b2p-btn" data-v="ghost" data-size="sm" onClick={() => setView({ name: "new" })}>+ Nova campanha</button>}>
       {campaigns.length ? campaigns.map(campaign => { const state = campaignState(campaign, now);

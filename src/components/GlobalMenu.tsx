@@ -263,7 +263,7 @@ export function GlobalMenu({
             <h2 className={cn("nvu-profile-menu-title", isCompany && "nvu-admin-menu-title")}>{copy.title}</h2>
             <p className={cn("nvu-profile-menu-description", isCompany && "nvu-admin-menu-description")}>{copy.description}</p>
           </div>
-          {horizontal && !isCompany ? <button type="button" className="a3-close" aria-label="Fechar menu lateral" onClick={onClose}><X/></button> :
+          {horizontal ? <button type="button" className="a3-close" aria-label="Fechar menu lateral" onClick={onClose}><X/></button> :
           <div className={cn("nvu-profile-menu-intro-icon", isCompany && "nvu-admin-menu-intro-icon")} aria-hidden="true">
             <IntroIcon size={17} />
           </div>}

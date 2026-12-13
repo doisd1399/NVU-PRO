@@ -18,7 +18,9 @@ for (const name of ["window", "document", "localStorage", "sessionStorage", "Cus
 }
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const baseline = process.argv.includes("--baseline");
-(window as any).matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+// This regression exercises the preserved portrait photo/modal flow. Landscape
+// navigation and the inline mode chooser are covered by check-horizontal-a3.
+(window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 const noop = () => undefined;
 window.scrollTo = noop;
 const fixture: any = {
@@ -103,6 +105,10 @@ const render = async (Component = tested.Profile) => {
     React.createElement(React.Fragment, null, React.createElement(RouteObserver), React.createElement(Component),
       React.createElement(tested.WorkspaceDock, { role: "driver" })))));
   await flush();
+  // The dashboard opens on its menu; enter the real current-work route before
+  // asserting its photo controls (the menu thumbnail is a separate surface).
+  const current = document.querySelector('button[data-item="current"]') as HTMLButtonElement | null;
+  if (current && !current.disabled) { await act(async () => current.click()); await flush(); }
 };
 const button = (text: string) => [...document.querySelectorAll("button")].find(element =>
   element.textContent?.trim() === text || element.getAttribute("aria-label") === text || element.title === text)!;
@@ -115,7 +121,7 @@ if (!baseline) {
   assert.deepEqual([...dock.querySelectorAll("button")].map(item => item.getAttribute("aria-label")),
     ["Trabalho", "Atividade", "Resultados", "NVU News", "Ranking", "Perfil"]);
   const info = document.querySelector('button[aria-label="Informações da operação em andamento"]') as HTMLButtonElement;
-  assert.ok(info.parentElement === cardPhoto.closest("button")?.parentElement, "Info belongs to the vehicle photograph, never the driver banner");
+  assert.ok(info.closest('[data-testid="driver-operation-card"]') === cardPhoto.closest('[data-testid="driver-operation-card"]'), "Info belongs to the vehicle photograph, never the driver banner");
   assert.ok(info.closest("button") !== cardPhoto.closest("button"), "Info and photo-upload controls are independent");
   let uploadOpened = false;
   const fileInput = document.querySelector('input[type="file"][accept="image/*"]') as HTMLInputElement;

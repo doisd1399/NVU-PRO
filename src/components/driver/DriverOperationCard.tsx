@@ -2,6 +2,7 @@ import React from "react";
 import { Download, ImagePlus, Info, X } from "lucide-react";
 import "../admin/management/ManagementDashboard.css";
 import "./DriverOperationCard.css";
+import { AnimatedMetric } from "../common/AnimatedMetric";
 import { CachedImage } from "../common/CachedImage";
 import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 import { OperationProgressBar } from "../common/OperationProgressBar";
@@ -32,6 +33,7 @@ export type DriverOperationCardProps = {
    */
   layout?: "stack" | "split";
   proInvite?: {
+    content?: React.ReactNode;
     enabled: boolean;
     open: boolean;
     onToggle: () => void;
@@ -89,7 +91,7 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
       <p>{proInvite.maintenanceMessage}</p>
       <button type="button" onClick={proInvite?.onCloseMaintenance}>Entendi</button>
     </section>
-  ) : (
+  ) : proInvite?.content || (
     <section className="nvu-pro-invite" role="region" aria-label="Convite do assistente PRO">
       <button type="button" className="nvu-pro-invite-close" aria-label="Fechar convite PRO" onClick={proInvite?.onClose}><X size={16} aria-hidden="true" /></button>
       <strong className="nvu-pro-invite-brand">NVU PRO</strong>
@@ -98,18 +100,15 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
     </section>
   )) : null;
 
-  const proInviteControl = statusInMedia && proInvite?.enabled ? (
-    <button type="button" className="nvu-current-op-pro-trigger" aria-label="Mostrar convite do assistente PRO"
-      aria-pressed={Boolean(proInvite.open)} onClick={proInvite.onToggle}>PRO</button>
-  ) : null;
+  const proInviteControl = null;
 
   const metrics = <>
     {proPanel || <div className="nvu-central-operation-stats">
       {statusInMedia && side && <h3 className="a3-caption">Progresso das entregas</h3>}
       <div className="nvu-central-operation-metrics">
-        <div><strong>{progress.done}/{progress.total}</strong><span>{statusInMedia && side ? "Realizadas" : "Entregas"}</span></div>
-        <div><strong>{progress.remaining}</strong><span>Restantes</span></div>
-        <div><strong>{progress.percent.toFixed(0)}%</strong><span>Concluído</span></div>
+        <div><strong><AnimatedMetric value={progress.done} />/<AnimatedMetric value={progress.total} /></strong><span>{statusInMedia && side ? "Realizadas" : "Entregas"}</span></div>
+        <div><strong><AnimatedMetric value={progress.remaining} /></strong><span>Restantes</span></div>
+        <div><strong><AnimatedMetric value={progress.percent.toFixed(0)} />%</strong><span>Concluído</span></div>
       </div>
       <div className="nvu-driver-op-progress" role="progressbar" aria-label="Progresso da operação" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.percent)}>
         <OperationProgressBar percent={progress.percent} replayKey={progress.replayKey}
@@ -118,7 +117,7 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
       </div>
     </div>}
     {sync}
-    <DriverOperationTiming remaining={timing.remaining} disabled={timing.disabled} busy={timing.busy} onStart={timing.onStart} hideRemaining={showProPanel} />
+    {!(showProPanel && proInvite?.content) && <DriverOperationTiming remaining={timing.remaining} disabled={timing.disabled} busy={timing.busy} onStart={timing.onStart} hideRemaining={showProPanel} />}
     {statusInMedia ? null : statusRow}
   </>;
 

@@ -1,0 +1,153 @@
+/* One owner for landscape geometry. This layer precedes legacy important
+   layers, so lazy page CSS cannot change the safe area or the navigation rail. */
+@layer adaptive-workspace, horizontal-a3;
+@layer adaptive-workspace {
+ @media (orientation: landscape) {
+  :root {
+   --nvu-safe-top: env(safe-area-inset-top, 0px);
+   --nvu-safe-bottom: env(safe-area-inset-bottom, 0px);
+   --nvu-safe-left: env(safe-area-inset-left, 0px);
+   --nvu-safe-right: env(safe-area-inset-right, 0px);
+   --nvu-app-bar: 40px !important;
+   --nvu-rail-button: clamp(28px, calc((100dvh - var(--nvu-safe-top) - var(--nvu-safe-bottom) - 70px) / 7), 38px) !important;
+   --nvu-rail-reserve: calc(var(--nvu-rail-button) + 30px) !important;
+   --nvu-content-top: calc(var(--nvu-safe-top) + var(--nvu-app-bar)) !important;
+   --nvu-content-height: calc(100dvh - var(--nvu-content-top) - var(--nvu-safe-bottom)) !important;
+   --a3-height: var(--nvu-content-height) !important;
+   --a3-row: clamp(110px, calc(var(--nvu-content-height) * .46), 380px) !important;
+   --a3-foot: clamp(36px, calc(var(--nvu-content-height) * .115), 64px) !important;
+   --a3-gap: clamp(6px, calc(var(--nvu-content-height) * .022), 18px) !important;
+  }
+  body:has(.nvu-workspace-shell) { padding: 0 !important; overflow-x: clip !important; }
+  .nvu-workspace-shell { --nvu-safe-top: inherit !important; --nvu-safe-bottom: inherit !important; --nvu-safe-left: inherit !important; --nvu-safe-right: inherit !important; box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; }
+  .nvu-workspace-shell > :is(.nvu-native-header, .nvu-admin-header) {
+   top: var(--nvu-safe-top) !important; left: var(--nvu-safe-left) !important; right: var(--nvu-safe-right) !important;
+   height: var(--nvu-app-bar) !important; min-height: var(--nvu-app-bar) !important;
+   padding: 0 12px !important; background: var(--rh-bg, var(--nvu-page)) !important;
+   color: var(--nvu-text) !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important;
+  }
+  .nvu-workspace-shell > header :is(.nvu-native-menu-button, .nvu-admin-menu-button, .nvu-notification-trigger, .nvu-admin-avatar-button) { width: 32px !important; height: 32px !important; min-height: 32px !important; padding: 0 !important; }
+  .nvu-workspace-shell > header :is(svg) { width: 19px !important; height: 19px !important; }
+  .nvu-workspace-shell > header :is(.nvu-profile-avatar-button, .nvu-admin-avatar-button) > * { width: 30px !important; height: 30px !important; }
+  .nvu-workspace-shell > header .nvu-wordmark { font-size: 23px !important; }
+  .nvu-workspace-shell > :is(.nvu-native-shell, .nvu-admin-shell-content) {
+   box-sizing: border-box !important; width: 100% !important; min-width: 0 !important;
+   padding: var(--nvu-content-top) calc(var(--nvu-safe-right) + var(--nvu-rail-reserve)) var(--nvu-safe-bottom) calc(var(--nvu-safe-left) + 12px) !important;
+   min-height: 100dvh !important; margin: 0 !important;
+  }
+  .nvu-workspace-shell :is(main, .nvu-native-main) { min-width: 0 !important; min-height: 0 !important; width: 100% !important; margin: 0 !important; }
+  .nvu-workspace-shell :is(.nvu-native-content, .nvu-route-content) { min-width: 0 !important; width: 100% !important; max-width: 100% !important; padding: 8px 0 0 !important; overflow: visible !important; }
+  .nvu-workspace-shell .nvu-workspace-dock-space { display: none !important; }
+  .nvu-workspace-shell .nvu-workspace-dock-region {
+   position: fixed !important; inset: var(--nvu-content-top) var(--nvu-safe-right) var(--nvu-safe-bottom) auto !important;
+   width: var(--nvu-rail-reserve) !important; height: auto !important;
+   display: flex !important; align-items: center !important; justify-content: center !important;
+   padding: 6px !important; margin: 0 !important; background: transparent !important; pointer-events: none !important; z-index: 40 !important;
+  }
+  .nvu-workspace-shell .nvu-driver-dock {
+   position: relative !important; inset: auto !important; display: flex !important; flex-direction: column !important;
+   width: auto !important; max-width: 100% !important; height: auto !important; max-height: 100% !important;
+   gap: 4px !important; padding: 4px !important; margin: 0 !important; overflow-y: auto !important;
+   clip-path: none !important; border-radius: 14px !important; pointer-events: auto !important;
+   background: var(--rh-panel, var(--nvu-surface)) !important; border: 1px solid var(--rh-line, var(--nvu-line)) !important;
+  }
+  .nvu-workspace-shell .nvu-driver-dock-item {
+   flex: 0 0 auto !important; width: var(--nvu-rail-button) !important; height: var(--nvu-rail-button) !important;
+   min-width: 0 !important; min-height: 0 !important; padding: 0 !important; border-radius: 9px !important;
+  }
+  .nvu-workspace-shell .nvu-driver-dock-item svg { width: 18px !important; height: 18px !important; }
+  /* An Arena section owns its dock; the retained workspace dock stays mounted. */
+  .nvu-workspace-shell:has(.arena:not(.arena-embed) .nvu-arena-dock-region) > .nvu-workspace-dock-region { display: none !important; }
+  .nvu-workspace-shell .arena:not(.arena-embed):not(.arena-pass):not(.arena-buy):not(.arena-pkpage):not(.arena-dt-overlay) { min-height: var(--nvu-content-height) !important; width: 100% !important; max-width: 100% !important; margin: 0 !important; }
+  .nvu-workspace-shell .arena > :is(.arena-main, .arena-top, .arena-brand) { width: 100% !important; max-width: 1180px !important; margin-inline: auto !important; padding-inline: 8px !important; }
+  .arena .arena-main { gap: 12px !important; }
+  .arena .arena-title h1 { font-size: clamp(22px, 2.8vw, 32px) !important; }
+  .arena :is(.arena-card, .arena-sec, .arena-tile, .arena-match) { min-width: 0 !important; align-self: stretch !important; }
+  .arena:is(.arena-pass, .arena-buy, .arena-pkpage, .arena-dt-overlay) {
+   inset: var(--nvu-safe-top) var(--nvu-safe-right) var(--nvu-safe-bottom) var(--nvu-safe-left) !important;
+   width: auto !important; height: auto !important; max-height: calc(100dvh - var(--nvu-safe-top) - var(--nvu-safe-bottom)) !important;
+  }
+  .nvu-workspace-shell :is(.nvu-profile-cover-stack, .nvu-central-stack) { max-width: 1180px !important; width: 100% !important; left: auto !important; margin-inline: auto !important; padding-top: 4px !important; padding-bottom: 0 !important; }
+  .nvu-workspace-shell :is(.nvu-cover-simulator, .nvu-central-simulator) { position: fixed !important; top: var(--nvu-safe-top) !important; right: calc(var(--nvu-safe-right) + 118px) !important; height: var(--nvu-app-bar) !important; }
+  /* Every drawer is one scroll column; no legacy grid tracks survive rotation. */
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) {
+   position: fixed !important; top: var(--nvu-content-top) !important; bottom: var(--nvu-safe-bottom) !important;
+   left: var(--nvu-safe-left) !important; right: auto !important; width: clamp(224px, 27vw, 320px) !important;
+   max-width: calc(100vw - var(--nvu-safe-left) - var(--nvu-safe-right) - 52px) !important;
+   height: auto !important; max-height: var(--nvu-content-height) !important;
+   grid-template-columns: none !important; grid-template-rows: none !important; grid-template-areas: none !important;
+   flex-direction: column !important; align-items: stretch !important; gap: 6px !important;
+   padding: 10px !important; overflow: auto !important; overscroll-behavior: contain !important;
+   clip-path: none !important; border-radius: 0 14px 14px 0 !important; transform: none !important; z-index: 80 !important;
+   box-shadow: 8px 0 30px #0003 !important;
+  }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu)[data-nvu-menu-open="false"] { display: none !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu)[data-nvu-menu-open="true"] { display: flex !important; animation: nvu-work-reveal 180ms ease-out both; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) > * { grid-area: auto !important; order: 0 !important; width: 100% !important; min-width: 0 !important; margin: 0 !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-intro, .nvu-profile-menu-account, .nvu-profile-menu-nav, .nvu-profile-menu-footer, .nvu-menu-shortcuts) { display: flex !important; flex-direction: column !important; flex: 0 0 auto !important; gap: 5px !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-intro { flex-direction: row !important; align-items: center !important; justify-content: space-between !important; min-height: 30px !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-intro-copy { display: block !important; min-width: 0 !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-description { display: none !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-item, .nvu-profile-menu-action, .nvu-menu-shortcut, .nvu-profile-menu-theme, .nvu-profile-menu-account-trigger) { min-height: 34px !important; height: auto !important; padding: 7px 9px !important; gap: 8px !important; font-size: 12px !important; clip-path: none !important; border-radius: 9px !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-title, .nvu-menu-shortcut-text strong) { font-size: 13px !important; line-height: 1.2 !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-menu-shortcut-text small { font-size: 10px !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-menu-shortcut-icon { width: 26px !important; height: 26px !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-section-label { padding: 4px 6px !important; margin: 0 !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-footer { margin-top: auto !important; }
+  /* Compact page headings and cards without forcing equal stretched heights. */
+  .nvu-workspace-shell :is(.nvu-workspace-page-title, .nvu-driver-page-heading) { padding-block: 4px !important; margin-bottom: 10px !important; }
+  .nvu-workspace-shell :is(.nvu-workspace-page-title h1, .nvu-driver-page-heading h1) { font-size: clamp(19px, 2.5vw, 28px) !important; }
+  .nvu-workspace-shell .nvu-central-intro .nvu-workspace-page-title { padding: 0 !important; margin: 0 !important; }
+  .nvu-workspace-shell :is(.b2p-page, .nvu-rewards-page, .nvu-wallet-page, .nvu-active-jobs-page) { min-width: 0 !important; max-width: 1180px !important; margin-inline: auto !important; padding-top: 0 !important; }
+  .nvu-workspace-shell :is(.b2p-card, .b2p-summary, .nvu-reward-card) { padding: 14px !important; min-height: 0 !important; height: auto !important; }
+  .nvu-workspace-shell .nvu-b2p .nvu-central-stack { display: flex !important; flex-direction: column !important; gap: 12px !important; height: auto !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-sec { padding: 12px !important; gap: 10px !important; min-height: 0 !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-sum > div { padding: 2px 10px !important; gap: 3px !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-sum b { font-size: clamp(21px, 2.6vw, 30px) !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-facts { margin-top: 4px !important; padding: 8px 0 0 !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-tabs { margin: 0 !important; min-height: 34px !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-tabs button { padding: 7px 10px !important; font-size: 12px !important; }
+  .nvu-workspace-shell .nvu-b2p .nvu-central-intro { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; align-items: center !important; gap: 8px !important; margin: 0 !important; padding: 0 !important; }
+  .nvu-workspace-shell .nvu-b2p .nvu-central-company-row { min-height: 28px !important; margin: 0 !important; justify-content: flex-end !important; }
+  .nvu-workspace-shell .nvu-b2p .nvu-central-company-name h2 { font-size: 15px !important; }
+  .nvu-workspace-shell .nvu-b2p .nvu-workspace-page-title p { font-size: 11px !important; margin-top: 2px !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-sec-head { min-height: 24px !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-sec-head h2 { font-size: 16px !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-sum small { font-size: 11px !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-sum em { font-size: 10px !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-facts b { font-size: 15px !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-facts span { font-size: 10px !important; }
+  .nvu-workspace-shell .nvu-idle-view { align-content: start !important; align-items: start !important; height: auto !important; }
+  .nvu-workspace-shell :is(.nvu-idle-empty-queue, .nvu-idle-assigned-queue) { min-height: 0 !important; height: auto !important; padding: 12px !important; }
+  .nvu-workspace-shell .nvu-idle-assigned-queue .nvu-central-operation { padding: 10px !important; }
+  .nvu-current-op-page .nvu-current-op { height: min(380px, calc(var(--nvu-content-height) - 44px)) !important; min-height: 180px !important; }
+  .nvu-current-op .nvu-current-op-side { overflow: auto !important; }
+  .nvu-current-op[data-pro-invite="true"] .nvu-central-operation-stats { display: none !important; }
+  .nvu-inline-work-modes { display: flex; flex-direction: column; min-height: 0; height: 100%; overflow: auto; animation: nvu-work-reveal 240ms cubic-bezier(.2,.8,.2,1) both; }
+  .nvu-inline-work-modes > div { max-width: none !important; max-height: none !important; border: 0 !important; box-shadow: none !important; background: transparent !important; }
+  .nvu-inline-work-modes > div > div:first-child { padding: 8px 10px !important; }
+  .nvu-inline-work-modes > div > div:first-child p { font-size: 11px !important; margin-top: 3px !important; }
+  .nvu-inline-work-modes > div > div:last-child { padding: 8px !important; display: grid; gap: 8px; }
+  .nvu-inline-work-modes button { min-height: 34px; }
+  .nvu-inline-work-modes [data-testid="work-mode-vehicle-card"] { display: none !important; }
+  .nvu-animated-metric { position: relative; display: inline-block; font-variant-numeric: tabular-nums; }
+  .nvu-animated-metric, .nvu-animated-metric > span { font: inherit !important; color: inherit !important; letter-spacing: inherit !important; }
+  .nvu-animated-metric[data-animating="true"] > span { opacity: 0; }
+  .nvu-animated-metric[data-animating="true"]::after { content: attr(data-display-value); position: absolute; inset: 0; white-space: nowrap; color: inherit; }
+  .nvu-premium-progress { transform-origin: left; animation: nvu-progress-reveal 1000ms cubic-bezier(.22,1,.36,1) both; }
+  @keyframes nvu-progress-reveal { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes nvu-work-reveal { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  @media (max-height: 360px) {
+   .nvu-workspace-shell :is(.nvu-native-content, .nvu-route-content) { padding-top: 2px !important; }
+   .nvu-workspace-shell :is(.nvu-profile-cover-stack, .nvu-central-stack) { padding-top: 0 !important; }
+   .nvu-workspace-shell .a3-tracking { gap: 3px !important; }
+   .nvu-workspace-shell .a3-tracking button { min-height: 24px !important; padding-block: 0 !important; }
+   .nvu-workspace-shell .nvu-central-summary-heading { min-height: 18px !important; }
+   .nvu-workspace-shell .nvu-central-summary-body { gap: 0 !important; }
+   .nvu-workspace-shell .nvu-central-goal-values strong { font-size: 14px !important; }
+   .nvu-workspace-shell .nvu-central-period { min-height: 18px !important; }
+   .nvu-workspace-shell .nvu-central-goal-top button { min-height: 18px !important; height: 18px !important; }
+  }
+  @media (prefers-reduced-motion: reduce) { .nvu-inline-work-modes, .nvu-premium-progress, #nvu-profile-floating-menu, #nvu-admin-floating-menu { animation: none !important; } }
+ }
+}
