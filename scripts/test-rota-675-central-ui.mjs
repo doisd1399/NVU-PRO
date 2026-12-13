@@ -1,3 +1,4 @@
+import { checkHorizontal } from "./check-horizontal-a3.mjs";
 import assert from "node:assert/strict";
 // 1.0.675 — tema Rota (claro e escuro) em todo o app, visto pela empresa: a Central de gestão, as outras abas e Trabalhos
 // ativos. Rotas reais (AdminLayout -> Fleet -> OperationsTab -> ManagementDashboard) com o CSS de produção. Veio de
@@ -86,11 +87,11 @@ function Probe(){const location=useLocation(),navigate=useNavigate();window.__ro
 createRoot(document.getElementById("root")).render(<MemoryRouter initialEntries={[{pathname:"/admin/fleet",state:{activeTab:"operations"}}]}><Probe/><WorkspaceScrollMemory scope="qa:driver:dc"/><WorkspaceSwipeNavigation/><Routes><Route path="/admin" element={<AdminLayout/>}><Route path="fleet" element={<TrackedFleet/>}/><Route path="*" element={<div>Destino</div>}/></Route><Route path="*" element={<div>Outra página</div>}/></Routes></MemoryRouter>);
 ` }, bundle: true, write: false, outfile: path.join(output, "fixture.js"), format: "iife", platform: "browser", jsx: "automatic", loader: { ".css": "empty" },
   define: { "process.env.NODE_ENV": '"test"', "import.meta.env.BASE_URL": '"/"', "import.meta.env.PROD": "false" },
-  plugins: [{name:'rota674-firestore-stub',setup(plugin){plugin.onResolve({filter:/^firebase\/firestore$/},args=>/\/src\//.test(args.importer)&&!/\/(OperationsTab|useOperationalGoal)\.tsx?$/.test(args.importer)?{path:'firestore',namespace:'rota674-firestore'}:undefined);plugin.onLoad({filter:/.*/,namespace:'rota674-firestore'},()=>({contents:ROTA674_FIRESTORE,loader:'js'}));}}, { name: "central-remote-adapters", setup(plugin) {
+  plugins: [{name:'rota674-firestore-stub',setup(plugin){plugin.onResolve({filter:/^firebase\/firestore$/},args=>/\/src\//.test(args.importer.split(path.sep).join("/"))&&!/\/(OperationsTab|useOperationalGoal)\.tsx?$/.test(args.importer.split(path.sep).join("/"))?{path:'firestore',namespace:'rota674-firestore'}:undefined);plugin.onLoad({filter:/.*/,namespace:'rota674-firestore'},()=>({contents:ROTA674_FIRESTORE,loader:'js'}));}}, { name: "central-remote-adapters", setup(plugin) {
     plugin.onResolve({ filter: /^central-fixtures$/ }, () => ({ path: "fixtures", namespace: "central-fixture" }));
     plugin.onLoad({ filter: /.*/, namespace: "central-fixture" }, () => ({ contents: fixtures, resolveDir: root, loader: "tsx" }));
-    plugin.onResolve({ filter: /^firebase\/(firestore|auth)$/ }, args => /\/(OperationsTab|useOperationalGoal)\.tsx?$/.test(args.importer) ? { path: "fixtures", namespace: "central-fixture" } : undefined);
-    plugin.onLoad({ filter: /src\/.*\.tsx?$/ }, args => adapters.has(path.basename(args.path)) || secondary.has(path.basename(args.path)) ? { contents: 'export * from "central-fixtures";export {default} from "central-fixtures";', resolveDir: root, loader: "tsx" } : undefined);
+    plugin.onResolve({ filter: /^firebase\/(firestore|auth)$/ }, args => /\/(OperationsTab|useOperationalGoal)\.tsx?$/.test(args.importer.split(path.sep).join("/")) ? { path: "fixtures", namespace: "central-fixture" } : undefined);
+    plugin.onLoad({ filter: /src[\\/].*\.tsx?$/ }, args => adapters.has(path.basename(args.path)) || secondary.has(path.basename(args.path)) ? { contents: 'export * from "central-fixtures";export {default} from "central-fixtures";', resolveDir: root, loader: "tsx" } : undefined);
   } }],
 });
 const js = bundle.outputFiles.find(file => file.path.endsWith(".js")).text;
@@ -200,13 +201,11 @@ try {
     await page.screenshot({ path: path.join(output, "central-claro-fim-da-lista.png") });
     await page.locator(".nvu-central-action-list").evaluate(n => n.scrollTo({ top: 0 }));
   });
-  await check("Telas baixas: a página volta a rolar; celular deitado (1.0.681): lista com rolagem interna e barra visível, página sem rolar", async () => {
+  await check("Telas baixas: a página volta a rolar; A3 em paisagem com duas colunas e retorno ao retrato", async () => {
     await setTheme("dark");
     await page.setViewportSize({ width: 360, height: 560 }); await page.waitForTimeout(150);
     let l = await listState(); assert.equal(l.fit, "", JSON.stringify(l)); assert.equal(l.max, "");
-    await page.setViewportSize({ width: 915, height: 412 }); await page.waitForTimeout(200);
-    l = await listState(); assert.equal(l.fit, "true", JSON.stringify(l)); assert.equal(l.max, "", JSON.stringify(l)); assert(l.tr, "barra de rolagem visível: " + JSON.stringify(l));
-    assert(l.bottom <= 412, JSON.stringify(l)); assert(l.page <= 2, JSON.stringify(l));
+    await checkHorizontal(page, false);
     await page.screenshot({ path: path.join(output, "central-escuro-915x412.png") });
     await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(150);
     l = await listState(); assert.equal(l.fit, "true", JSON.stringify(l)); assert(l.bottom <= l.dockTop - 8, JSON.stringify(l)); assert(l.page <= 2, JSON.stringify(l));

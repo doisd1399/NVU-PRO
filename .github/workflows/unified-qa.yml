@@ -200,3 +200,40 @@ jobs:
     permissions:
       contents: write
     secrets: inherit
+  delivery:
+    needs: [qa-and-release, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nvu-pro-1.0.688-B${{ github.run_number }}-A${{ github.run_attempt }}-signed-release
+          path: signed
+      - name: Verificar e reunir APK e ZIP no mesmo rascunho restrito
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version=1.0.688
+          build="B$GITHUB_RUN_NUMBER-A$GITHUB_RUN_ATTEMPT"
+          tag="windows-$version-$build-$GITHUB_RUN_ID"
+          apk="NVU-PRO-$version-$build-RELEASE.apk"
+          zip="NVU-PRO-$version-$build-Windows-x64-Portable.zip"
+          cd signed/dist-apk
+          sha256sum --check SHA256.txt
+          grep -Fq "$GITHUB_SHA" RELEASE_PROVENANCE.md
+          check_draft() {
+            gh release view "$tag" --json isDraft,targetCommitish,assets,url > ../draft.json
+            jq -e --arg sha "$GITHUB_SHA" --arg zip "$zip" '
+              .isDraft and .targetCommitish == $sha and
+              any(.assets[]; .name == $zip and .size > 0 and .state == "uploaded")' ../draft.json
+          }
+          check_draft
+          gh release upload "$tag" "$apk" SHA256.txt APKSIGNER_REPORT.txt RELEASE_PROVENANCE.md
+          check_draft
+          jq -e --arg apk "$apk" --argjson size "$(stat -c%s "$apk")" '
+            any(.assets[]; .name == $apk and .size == $size and .state == "uploaded")' ../draft.json
+          jq -r .url ../draft.json >> "$GITHUB_STEP_SUMMARY"

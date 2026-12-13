@@ -78,6 +78,12 @@ jobs:
 
       - name: Compilar aplicação Windows sem credenciais privadas (diagnóstico)
         run: npm run build
+      - name: Conferir layout A3 e retorno ao retrato no Chromium do Windows
+        shell: pwsh
+        run: |
+          npx playwright install chromium --only-shell
+          if ($LASTEXITCODE -ne 0) { throw 'Chromium installation failed' }
+          npm run test:rota-675-ui
       - name: Compilar executável de diagnóstico sem publicação
         working-directory: desktop/windows
         run: npx --no-install electron-builder --win --x64 --dir --publish never
