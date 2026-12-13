@@ -16,12 +16,13 @@ type PanelTab = "operation" | "queue" | "routes" | "trips";
  * principal e os ícones trocam só essa área (fila, rotas, viagens); a seta volta para a operação. Tudo fica montado (hidden), então
  * trocar de tela não perde estado nem para o acompanhamento da viagem.
  */
-export function LandscapeOperationPanel({ blocked = false, tripCount, routes = null, trips, operation = null, operationTitle = null, variant = "tabs" }: {
+export function LandscapeOperationPanel({ blocked = false, tripCount, routes = null, trips, operation = null, operationTitle = null, variant = "tabs", proInviteControl = null }: {
   blocked?: boolean;
   /** A operação atual (números, início e status): primeira tela quando existe. */
   operation?: React.ReactNode;
   /** Mostrado na linha dos ícones enquanto a operação está aberta (nome da operação e informações). */
   operationTitle?: React.ReactNode;
+  proInviteControl?: React.ReactNode;
   variant?: "tabs" | "icons";
   tripCount: number;
   /** Detailed contracts only: the existing route card. */
@@ -73,7 +74,7 @@ export function LandscapeOperationPanel({ blocked = false, tripCount, routes = n
             </button>
             <h3>{tabs.find(tab => tab.id === active)?.label}</h3>
           </div>}
-          {icons && active === "operation" && operationTitle}
+          {icons && active === "operation" && <>{operationTitle}{proInviteControl}</>}
           <div className="nvu-landscape-tabs" role="tablist" aria-label="Fila e viagens da operação" onKeyDown={onKeyDown}>
             {tabs.map(tab => {
               const Icon = tab.icon;

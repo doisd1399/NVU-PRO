@@ -45,12 +45,9 @@ html:has(.nvu-workspace-dock-region) {
    on the window, so the dock region keeps the full-width inset above and the bottom pill stays centered
    under the content on every driver, company and ranking page. */
 
-/* Wide landscape windows: the dock becomes a lateral rail, vertically centered on the left edge, with slightly
-   rounded corners. It is the one shared dock, so every page that shows it gets the same rail, and the bottom band
-   is not needed there. The rail sits in the side margins that a window this wide leaves around the page, so the
-   cover, the profile photo and the driver name keep their size and position. Portrait and smaller landscape
-   windows (phones, small tablets) keep the bottom pill. */
-@media (orientation: landscape) and (min-width: 1100px) {
+/* Landscape windows use the shared right-side rail. Compact touch screens use the same side and calculate the
+   reserve from the right safe inset. Portrait keeps the original bottom pill and spacing. */
+@media (orientation: landscape) and (min-width: 768px) {
   :root {
     --nvu-workspace-dock-clearance: 0px;
     --nvu-rail-reserve: 72px;
@@ -59,10 +56,10 @@ html:has(.nvu-workspace-dock-region) {
   .nvu-workspace-dock-space { display: none; }
 
   .nvu-workspace-dock-region {
-    inset: 0 auto 0 0;
+    inset: 0 0 0 auto;
     display: flex;
     align-items: center;
-    padding: 0 0 0 max(12px, env(safe-area-inset-left, 0px));
+    padding: env(safe-area-inset-top, 0px) max(12px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) 0;
     background: transparent;
     pointer-events: none;
   }
@@ -95,24 +92,26 @@ html:has(.nvu-workspace-dock-region) {
 /* Between 1100px and 1279px the pages that hug the window edges (driver news, ranking...) keep clear of the rail with
    equal space on both sides, so they stay centered. Cover pages already have wider margins (their cover must not
    change), and the company layout has its own rule below. */
-@media (orientation: landscape) and (min-width: 1100px) and (max-width: 1279px) {
+@media (orientation: landscape) and (min-width: 768px) and (max-width: 1279px) {
   body:has(.nvu-workspace-dock-region):not(:has(.nvu-cover-page-shell, .nvu-admin-shell-content)) { padding-inline: var(--nvu-rail-reserve); }
 }
 
 /* Company pages are centered on the window (see index.css) and many of them fill the width, so from 1100px up they keep
    clear of the rail at every width, with equal space on both sides. Their cover pages need no reserve. */
-@media (orientation: landscape) and (min-width: 1100px) {
+@media (orientation: landscape) and (min-width: 768px) {
   body:has(.nvu-admin-shell-content):not(:has(.nvu-cover-page-shell)) { padding-inline: var(--nvu-rail-reserve); }
+}
+
+@media (orientation: landscape) and (min-width: 768px) {
+  body:has(.nvu-workspace-dock-region):has(.nvu-cover-page-shell) { padding-inline: var(--nvu-rail-reserve); }
 }
 
 /* Smartphones and small tablets lying down (short landscape, touch — COMPACT_LANDSCAPE_QUERY in useLandscapeWorkspace.ts):
    the bottom pill would take a third of the height, so the dock is the lateral rail of the desktop, vertically centered in
    the area below the app bar. Its size follows the screen height: square buttons of 7.4% of the height (28 to 36px) with the
    icon at 60% of the button.
-   1.0.682: the rail and the pages respect the display cutout (env(safe-area-inset-*)). The rail sits on the LEFT, or on the
-   RIGHT when the camera is on the left (WorkspaceDock sets html[data-nvu-rail-side="right"] when the left inset is the larger
-   one), so it never sits beside the camera. The pages keep 16px of air from the rail and 16px from the other edge (plus that
-   edge's inset): nothing touches or slides under the rail. --nvu-page-left / --nvu-page-right are those two edges; the page
+   1.0.682: the rail and the pages respect the display cutout (env(safe-area-inset-*)). The rail stays on the RIGHT and honors safe-area-inset-right. The pages keep 16px of air from the rail and 16px from the
+   opposite edge (plus that edge's inset): nothing touches or slides under the rail. --nvu-page-left / --nvu-page-right are those two edges; the page
    layouts (DriverLandscape.css, ManagementDashboard.css, HomeRota.css) add no side padding of their own. */
 @media (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) {
   :root {
@@ -121,34 +120,23 @@ html:has(.nvu-workspace-dock-region) {
     --nvu-safe-right: env(safe-area-inset-right, 0px);
     --nvu-rail-button: clamp(28px, 7.4vh, 36px);
     --nvu-rail-width: calc(var(--nvu-rail-button) + 8px);
-    --nvu-rail-edge: max(8px, var(--nvu-safe-left));
+    --nvu-rail-edge: max(8px, var(--nvu-safe-right));
     --nvu-rail-air: 16px;
     --nvu-rail-reserve: calc(var(--nvu-rail-edge) + var(--nvu-rail-width) + var(--nvu-rail-air));
-    --nvu-page-left: var(--nvu-rail-reserve);
-    --nvu-page-right: calc(var(--nvu-safe-right) + 16px);
-  }
-  html[data-nvu-rail-side="right"] {
-    --nvu-rail-edge: max(8px, var(--nvu-safe-right));
     --nvu-page-left: calc(var(--nvu-safe-left) + 16px);
     --nvu-page-right: var(--nvu-rail-reserve);
   }
-
   .nvu-workspace-dock-space { display: none; }
 
   body .nvu-workspace-dock-region {
-    inset: 0 auto 0 0;
+    inset: 0 0 0 auto;
     width: auto;
     display: flex;
     align-items: center;
-    padding: calc(44px + env(safe-area-inset-top, 0px)) 0 env(safe-area-inset-bottom, 0px) var(--nvu-rail-edge);
+    padding: calc(40px + env(safe-area-inset-top, 0px)) var(--nvu-rail-edge) env(safe-area-inset-bottom, 0px) 0;
     background: transparent;
     pointer-events: none;
   }
-  html[data-nvu-rail-side="right"] body .nvu-workspace-dock-region {
-    inset: 0 0 0 auto;
-    padding: calc(44px + env(safe-area-inset-top, 0px)) var(--nvu-rail-edge) env(safe-area-inset-bottom, 0px) 0;
-  }
-
   body .nvu-workspace-dock-region > nav.nvu-driver-dock {
     pointer-events: auto;
     width: auto;
