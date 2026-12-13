@@ -17,7 +17,7 @@ import { DriverWorkRequest } from "../../components/driver/DriverWorkRequest";
 import { DriverIdlePanel, PreviousWorkRows, DriverAssignedQueue } from "../../components/driver/DriverIdlePanel";
 import { useOptionalAutomaticOperations } from "../../contexts/AutomaticOperationsProvider";
 import { LandscapeOperationPanel } from "../../components/operations/LandscapeOperationPanel";
-import { useLandscapeWorkspace } from "../../hooks/useLandscapeWorkspace";
+import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 import { createPortal } from "react-dom";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { PendingProOperationNotice } from "../../components/PendingProOperationNotice";
@@ -159,7 +159,7 @@ function DashboardComponent({
   const automatic=useOptionalAutomaticOperations();
   const hasAutomaticQueues=Boolean(automatic?.view?.queues.length);
   // Deitado ou tela larga: Trabalho atual dividido (foto | operação). Em pé fica a composição de sempre.
-  const landscapeWorkspace = useLandscapeWorkspace();
+  const landscapeWorkspace = useHorizontalLayout();
   // Horizontal "Painel do motorista" layout; portrait keeps the original structure.
   const { suspension: operationalSuspension } = useOperationalSuspension(
     currentUser as any,
@@ -994,6 +994,23 @@ function DashboardComponent({
     );
   }
 
+  const targetDateString = myJob?.dueAt || myJob?.deadlineDate || "";
+  const deadlineDate = new Date(targetDateString);
+  const diffMs = deadlineDate.getTime() - now.getTime();
+  const daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24)); // Replaced differenceInDays
+
+  let timeRemainingText = "Atrasado";
+  const hasValidDeadline = Boolean(targetDateString);
+
+  if (!hasValidDeadline) {
+    timeRemainingText = "Não definido";
+  } else if (diffMs > 0) {
+    const d = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    const h = Math.floor((diffMs / (1000 * 60 * 60)) % 24);
+    const m = Math.floor((diffMs / 1000 / 60) % 60);
+    timeRemainingText = `${d}d · ${h}h · ${m}min`;
+  }
+
   if (!myJob || !contract || (!operationCardOnly && !currentOpen)) {
     if (operationCardOnly) {
       return <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center text-[13px] text-slate-500 dark:border-nvu-line dark:bg-nvu-surface dark:text-nvu-muted">Nenhuma operação em andamento.</div>;
@@ -1028,10 +1045,14 @@ function DashboardComponent({
 
     return (
       <DriverIdlePanel
+        horizontal={isIntegrated && landscapeWorkspace}
         online={Boolean(currentUser?.isOnline)} suspended={operationalSuspension.active}
         onAvailabilityChange={updateUserOnlineStatus}
         onProfile={() => navigate("/driver/profile", { state: { profileTab: "profile" } })} onWallet={() => navigate("/driver/recompensas")} onCompetitions={() => navigate("/driver/competicoes")}
-        current={myJob && contract ? { name: String(contract.name || "Operação"), progress: `${currentOperationProgress}${contract.totalDeliveries ? ` de ${contract.totalDeliveries}` : ""} entregas` } : null}
+        current={myJob && contract ? {
+          vehicleName: vehicle?.name, photo: displayedVehiclePhoto, remaining: timeRemainingText,
+          done: currentOperationProgress, total: contract.totalDeliveries,
+          name: String(contract.name || "Operação"), progress: `${currentOperationProgress}${contract.totalDeliveries ? ` de ${contract.totalDeliveries}` : ""} entregas` } : null}
         onCurrent={() => setCurrentOpen(true)}
         workJobIds={pendingDriverJobs.map(job => job.id)}
         works={<>
@@ -1093,23 +1114,6 @@ function DashboardComponent({
   const operationReadyForManualFinish =
     isAwaitingCompletion || myJob.operationSyncState === "pending_finish" || (Number(contract.totalDeliveries || 0) > 0 &&
     realProgress + localPendingTrips >= Number(contract.totalDeliveries || 0));
-
-  const targetDateString = myJob.dueAt || myJob.deadlineDate;
-  const deadlineDate = new Date(targetDateString);
-  const diffMs = deadlineDate.getTime() - now.getTime();
-  const daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24)); // Replaced differenceInDays
-
-  let timeRemainingText = "Atrasado";
-  const hasValidDeadline = Boolean(targetDateString);
-
-  if (!hasValidDeadline) {
-    timeRemainingText = "Não definido";
-  } else if (diffMs > 0) {
-    const d = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-    const h = Math.floor((diffMs / (1000 * 60 * 60)) % 24);
-    const m = Math.floor((diffMs / 1000 / 60) % 60);
-    timeRemainingText = `${d}d · ${h}h · ${m}min`;
-  }
 
   const assignedAtDate = myJob.assignedAt
     ? new Date(myJob.assignedAt)

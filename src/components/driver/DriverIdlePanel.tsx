@@ -1,3 +1,5 @@
+import { HorizontalActions } from "../common/HorizontalActions";
+import { CachedImage } from "../common/CachedImage";
 import React, { useState } from "react";
 import { ArrowLeft, ArrowRight, Briefcase, CheckCircle2, ChevronDown, ChevronRight, ClipboardList, Clock, History, KeyRound, Package, Route, Swords, Trophy, Truck, UserRound, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -20,7 +22,7 @@ type IdleMenuItem = { id: string; label: string; icon: LucideIcon; hint?: string
  * Painel do motorista sem operação: status no topo e uma lista de opções (mesmo desenho da Central de gestão).
  * "Ver Trabalhos" e "Histórico de operações" abrem a própria tela dentro do painel, com botão de voltar.
  */
-export function DriverIdlePanel({ online, suspended, onAvailabilityChange, onProfile, onWallet, onCompetitions, current = null, onCurrent, workJobIds = [], works, history, defaultView = "menu", children }: {
+export function DriverIdlePanel({ horizontal = false, online, suspended, onAvailabilityChange, onProfile, onWallet, onCompetitions, current = null, onCurrent, workJobIds = [], works, history, defaultView = "menu", children }: {
   online: boolean;
   suspended: boolean;
   onAvailabilityChange: (online: boolean) => void;
@@ -30,7 +32,9 @@ export function DriverIdlePanel({ online, suspended, onAvailabilityChange, onPro
   /** Abre a Arena NVU (desafios, eventos e histórico). Sem o atalho, o item não aparece. */
   onCompetitions?: () => void;
   /** Trabalho em andamento (se houver): a opção "Trabalho atual" abre a tela da operação. */
-  current?: { name: string; progress?: string } | null;
+  horizontal?: boolean;
+  current?: { name: string; progress?: string; vehicleName?: string; photo?: string | null;
+    done?: number; total?: number; remaining?: string } | null;
   onCurrent?: () => void;
   /** Trabalhos recebidos (ids) — conta quantos têm oferta de pagamento nova. */
   workJobIds?: string[];
@@ -47,7 +51,7 @@ export function DriverIdlePanel({ online, suspended, onAvailabilityChange, onPro
   const id = React.useId();
   const listRef = React.useRef<HTMLDivElement>(null);
   // Tema Rota só no menu do painel; as telas internas (Trabalhos, Histórico, Conquistas) ficam como estão.
-  useVisibleListFit(listRef, view === "menu");
+  useVisibleListFit(listRef, view === "menu" && !horizontal);
   // Celular deitado (1.0.682): as telas internas rolam dentro da coluna da direita, com a mesma barra visível da lista.
   const viewRef = React.useRef<HTMLDivElement>(null);
   useVisibleListFit(viewRef, view !== "menu", { compactOnly: true });
@@ -60,6 +64,44 @@ export function DriverIdlePanel({ online, suspended, onAvailabilityChange, onPro
     { id: "profile", label: "Perfil", icon: UserRound, onSelect: onProfile },
     { id: "achievements", label: "Conquistas", icon: Trophy, hint: "Metas do dia, da semana e do mês", onSelect: () => setView("achievements") },
   ];
+  if (horizontal && view === "menu") {
+    const total = current?.total || 0, done = current?.done || 0;
+    const percent = total > 0 ? Math.min(100, Math.round(done / total * 100)) : null;
+    const left = Math.max(0, total - done);
+    return <section className="a3-driver" data-testid="driver-idle-panel" data-view="menu">
+      <h1 className="a3-title">Painel do motorista</h1>
+      <DriverStatusRow online={online} suspended={suspended} onChange={onAvailabilityChange} />
+      {children}
+      <button type="button" className="a3-job" data-item="current" disabled={!current} onClick={onCurrent}>
+        <span className="a3-caption"><Truck/> Trabalho atual {current && <ArrowRight/>}</span>
+        {current ? <>
+          <span className="a3-job-body">
+            <span className="a3-thumb">{current.photo ? <CachedImage src={current.photo} alt="" /> : <Truck/>}</span>
+            <span className="a3-job-copy">
+              <strong>{current.name}</strong>
+              <span>{current.vehicleName}</span>
+              <span className="a3-deadline" data-late={current.remaining === "Atrasado"}><Clock/>{current.remaining}</span>
+            </span>
+          </span>
+          <span className="a3-deliveries">{current.progress}
+            {percent !== null && <><small>·　{left} {left === 1 ? "restante" : "restantes"}</small><b>{percent}%</b></>}
+          </span>
+          {percent !== null && <span className="a3-bar"><span style={{ width: percent + "%" }}/></span>}
+        </> : <span className="a3-empty">Nenhum em andamento</span>}
+      </button>
+      <HorizontalActions>
+        {["works","history","wallet","competitions","achievements","profile"].map(key => {
+          const item = items.find(entry => entry.id === key);
+          if (!item) return null;
+          const { icon: Icon, label, badge, onSelect } = item;
+          return <button key={key} type="button" data-item={key} onClick={onSelect} aria-label={label}>
+            <Icon/><span>{key === "history" ? "Histórico" : label}</span>
+            {badge !== undefined && <em>{badge}</em>}
+          </button>;
+        })}
+      </HorizontalActions>
+    </section>;
+  }
   const title = view === "works" ? "Trabalhos" : view === "achievements" ? "Conquistas" : "Histórico de operações";
   return <section className="nvu-driver-idle-workspace nvu-workspace-theme" data-testid="driver-idle-panel" data-view={view}>
     <header className="nvu-idle-heading">

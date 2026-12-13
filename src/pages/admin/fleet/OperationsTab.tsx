@@ -1,3 +1,4 @@
+import { useNotificationStore } from "../../../context/NotificationsContext";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -81,6 +82,7 @@ export default function OperationsTab({ active = true, view = "central", results
   const { jobDemands } = useActivityStore();
   const { historicoTrips = [], loading: historyLoading, refreshing: historyRefreshing, error: historyError } = useTripHistory(activeCompanyId, { userId: currentUser?.id, companyView: true });
   const navigate = useNavigate();
+  const { notifications } = useNotificationStore();
   const viewerId = auth.currentUser?.uid || currentUser?.id || "";
   const periodStorageKey = `nvu-central-period:${encodeURIComponent(viewerId)}:${encodeURIComponent(activeCompanyId || "")}`;
   const initialPeriod = useMemo(() => savedSummaryPeriod(periodStorageKey, activeCompanyId || ""), [periodStorageKey]);
@@ -339,8 +341,13 @@ export default function OperationsTab({ active = true, view = "central", results
     {(!online || useSaved) && <p className="nvu-central-cache-status" role="status">{validCached ? `${online ? "Dados salvos" : "Offline · dados salvos"} · ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(validCached.savedAt)}` : "Offline · conecte-se para carregar os dados pela primeira vez."}</p>}
     {view === "jobs" && resultsId && resultsOperation ? <OperationResultsPage operation={resultsOperation} trips={resultsTrips as Record<string, unknown>[]} />
       : view === "jobs" ? <ManagementActiveJobs operations={filterIds?.length ? visibleOperations.filter(operation => filterIds.includes(String(operation.id))) : visibleOperations} active={active} loading={!operationalDataReady || historyLoading} onInfo={operation => setInfoId(operation.id)} onDriver={onDriver} onResults={onResults} />
-      : <ManagementDashboard active={active} periodLabel={periodLabel} periodDescription={`${dateFormat.format(range.start)} – ${dateFormat.format(range.end)}`} onPeriod={() => setPeriodOpen(true)} earnings={visibleEarnings} tripCount={visibleTripCount}
-      goal={{ amount: goalTarget ? formatHistoryMoney(goalTarget, goalCurrency, "known") : goalError ? "Consulta pendente" : "Não configurada", progress: goalTarget ? visibleGoalRevenue / goalTarget * 100 : null, error: goalError || (goal.pending ? "Salva neste aparelho · aguardando sincronização" : !online && goal.cached ? "Offline · última meta salva" : ""), loading: goalLoading, canEdit: canManageGoal, onRetry: canManageGoal ? () => void goal.retry() : undefined }}
+      : <ManagementDashboard active={active}
+      unread={notifications.filter(n => !n.lida).length}
+      onNotifications={() => commitNavigation(() => navigate("/admin/notificacoes"))}
+      periodLabel={periodLabel} periodDescription={`${dateFormat.format(range.start)} – ${dateFormat.format(range.end)}`} onPeriod={() => setPeriodOpen(true)} earnings={visibleEarnings} tripCount={visibleTripCount}
+      goal={{ remaining: goalTarget && goalTarget > visibleGoalRevenue && !goalLoading && !goalError && (operationalDataReady || validCached)
+        ? formatHistoryMoney(goalTarget - visibleGoalRevenue, goalCurrency, "known") : undefined,
+        amount: goalTarget ? formatHistoryMoney(goalTarget, goalCurrency, "known") : goalError ? "Consulta pendente" : "Não configurada", progress: goalTarget ? visibleGoalRevenue / goalTarget * 100 : null, error: goalError || (goal.pending ? "Salva neste aparelho · aguardando sincronização" : !online && goal.cached ? "Offline · última meta salva" : ""), loading: goalLoading, canEdit: canManageGoal, onRetry: canManageGoal ? () => void goal.retry() : undefined }}
       onGoal={() => { setGoalDraft(goalTarget ? formatGoalAmount(goalTarget) : ""); setGoalSaveError(""); setGoalOpen(true); }}
       activeJobsCount={visibleOperations.length} partnershipAlert={partnershipAlert} hrPending={hrPending} onAction={onAction} loading={!operationalDataReady && !validCached} refreshing={online && operationalDataRefreshing} />}
     {view !== "jobs" && pendingDemands.length > 0 && <section className="nvu-central-section" style={{ marginTop: 10 }}><button type="button" className="nvu-central-section-toggle" onClick={() => setRequestsOpen(true)}>Solicitações de trabalho <span className="nvu-central-count">{pendingDemands.length}</span></button></section>}

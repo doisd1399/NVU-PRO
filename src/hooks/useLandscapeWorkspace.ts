@@ -25,11 +25,11 @@ export function readLandscapeWorkspace(): boolean {
   }
 }
 
-function subscribeLandscapeWorkspace(onChange: () => void): () => void {
+function subscribeLandscapeWorkspace(onChange: () => void, expression = LANDSCAPE_WORKSPACE_QUERY): () => void {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => undefined;
   let query: MediaQueryList;
   try {
-    query = window.matchMedia(LANDSCAPE_WORKSPACE_QUERY);
+    query = window.matchMedia(expression);
   } catch {
     return () => undefined;
   }
@@ -44,4 +44,12 @@ function subscribeLandscapeWorkspace(onChange: () => void): () => void {
 /** True while the viewport is landscape and at least 720px wide (640px on a short touch screen). */
 export function useLandscapeWorkspace(): boolean {
   return useSyncExternalStore(subscribeLandscapeWorkspace, readLandscapeWorkspace, () => false);
+}
+
+// Only the A3 surfaces opt into the two-column layout on narrow landscape windows.
+const horizontal = "(orientation: landscape)";
+const subscribeHorizontal = (notify: () => void) => subscribeLandscapeWorkspace(notify, horizontal);
+const readHorizontal = () => typeof window !== "undefined" && Boolean(window.matchMedia?.(horizontal).matches);
+export function useHorizontalLayout() {
+  return useSyncExternalStore(subscribeHorizontal, readHorizontal, () => false);
 }

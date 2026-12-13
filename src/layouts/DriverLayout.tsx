@@ -28,7 +28,7 @@ import {
 import { useTheme } from "../hooks/useTheme";
 import { WorkspaceProfileCover } from "../components/common/WorkspaceProfileCover";
 import { isProfileCoverPage, isWorkspaceReportPath } from "../lib/profileCover";
-import { useLandscapeWorkspace } from "../hooks/useLandscapeWorkspace";
+import { useLandscapeWorkspace, useHorizontalLayout } from "../hooks/useLandscapeWorkspace";
 import { useProfileChrome } from "../hooks/useProfileChrome";
 import { isNativeAndroid } from "../lib/gtoObserver";
 import { isMobileWebAndroidLike } from "../lib/mobileWebRuntime";
@@ -82,7 +82,7 @@ export default function DriverLayout() {
   const isCoverTabRoute = isProfileCoverPage(location.pathname, location.state);
   // Horizontal "Painel do motorista": the work tab shares the solid header and
   // cover of the other profile tabs. Portrait keeps the photo hero.
-  const isLandscapeDashboard = landscapeWorkspace && location.pathname === "/driver/profile" && !isCoverTabRoute;
+  const isLandscapeDashboard = useHorizontalLayout() && location.pathname === "/driver/profile" && !isCoverTabRoute;
   // Every tab of the driver profile gets the denser horizontal spacing; portrait is untouched.
   const isLandscapeProfile = landscapeWorkspace && location.pathname === "/driver/profile";
   const isCoverPage = isCoverTabRoute || isLandscapeDashboard;

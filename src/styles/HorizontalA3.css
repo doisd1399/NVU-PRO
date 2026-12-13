@@ -1,0 +1,270 @@
+/* The shared portrait theme uses unlayered !important rules. A separate cascade
+   layer takes priority only on the visible A3 surfaces, regardless of chunk order. */
+@layer horizontal-a3 {
+@media (orientation: landscape) {
+:root {
+ --a3-gap: clamp(9px, min(1.65vw, 2.9dvh), 32px);
+ --a3-pad: clamp(10px, min(2.35vw, 4.1dvh), 46px);
+ --a3-type: clamp(11px, min(1.2vw, 2.15dvh), 22px);
+ --a3-small: clamp(10px, min(1vw, 1.88dvh), 19px);
+ --a3-icon: clamp(16px, min(1.65vw, 3dvh), 30px);
+ --a3-bar: clamp(36px, 8.4dvh, 84px);
+ --a3-cut: polygon(var(--a3-gap) 0,100% 0,100% calc(100% - var(--a3-gap)),calc(100% - var(--a3-gap)) 100%,0 100%,0 var(--a3-gap));
+ --a3-font: italic 800 condensed var(--a3-type)/1.2 var(--rh-saira);
+ --a3-row: clamp(183px, min(29vw, 46dvh), 560px);
+ --a3-foot: clamp(47px, min(8vw, 12.6dvh), 150px);
+ --a3-late: #a75300;
+}
+:root.dark { --a3-late: #ffb557; }
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) { background:var(--rh-bg) !important; }
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) :is(.nvu-native-header,.nvu-admin-header) {
+ height: calc(var(--a3-bar) + env(safe-area-inset-top)) !important; padding:env(safe-area-inset-top) max(2vw, env(safe-area-inset-right)) 0 max(2vw, env(safe-area-inset-left)) !important;
+ background:var(--rh-bg) !important; border:none !important; box-shadow:none !important; backdrop-filter:none !important;
+}
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) :is(.nvu-native-header,.nvu-admin-header) > div { gap:clamp(7px,1.5vw,32px) !important; }
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) .nvu-native-header > div:last-child > .hidden { display:none !important; }
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) :is(.nvu-native-menu-button,.nvu-admin-menu-button,.nvu-notification-trigger) svg { width:var(--a3-icon) !important; height:var(--a3-icon) !important; }
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) .nvu-wordmark { font-size:clamp(19px,2vw,37px) !important; }
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) :is(.nvu-native-shell,.nvu-admin-shell-content) { padding-top:calc(var(--a3-bar) + env(safe-area-inset-top)) !important; }
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) :is(.nvu-native-main,.nvu-native-content,.nvu-driver-workspace,.nvu-central-page,.nvu-route-content) {
+ width:100% !important; max-width:none !important; margin:0 !important; padding:0 !important; height:auto !important; min-height:0 !important; overflow:visible !important;
+}
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) .nvu-workspace-dock-region { width:max(46px,6vw) !important; height:100dvh !important; inset:0 auto 0 env(safe-area-inset-left) !important; display:flex !important; align-items:center !important; justify-content:center !important; }
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) .nvu-driver-dock { flex-direction:column !important; background:transparent !important; border:none !important; box-shadow:none !important; padding:0 !important; clip-path:none !important; gap:clamp(3px,2.7dvh,36px) !important; width:auto !important; height:auto !important; }
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) .nvu-driver-dock::before, :is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) .nvu-driver-dock::after, :is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) .nvu-driver-dock-item::after { display:none !important; }
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) .nvu-driver-dock-item { width:clamp(34px,5.5dvh,60px) !important; height:clamp(34px,5.5dvh,60px) !important; border:0 !important; background:transparent !important; color:var(--rh-muted) !important; }
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) .nvu-driver-dock-item:is([aria-current],:hover) { background:var(--rh-acc-d) !important; color:var(--rh-acc) !important; clip-path:polygon(24% 0,100% 0,100% 76%,76% 100%,0 100%,0 24%) !important; }
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) .nvu-driver-dock-item svg { width:var(--a3-icon) !important; height:var(--a3-icon) !important; }
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) :is(.nvu-cover-simulator,.nvu-central-simulator) {
+ position:fixed !important; inset:env(safe-area-inset-top) calc(3vw + 110px + env(safe-area-inset-right)) auto auto !important; height:var(--a3-bar) !important; z-index:55 !important; min-width:0 !important; margin:0 !important; padding:0 6px !important; gap:8px !important; background:transparent !important; border:none !important; box-shadow:none !important; clip-path:none !important; font-size:var(--a3-small) !important; pointer-events:auto !important;
+}
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) :is(.nvu-cover-simulator,.nvu-central-simulator) span { font-size:inherit !important; }
+.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) .nvu-profile-cover-stack, .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-stack {
+ display:grid !important; grid-template-columns:minmax(0,57fr) minmax(0,41fr) !important; grid-template-rows:auto auto auto !important; grid-template-areas:none !important;
+ align-content:start !important; gap:var(--a3-gap) !important; width:min(87vw,1830px) !important; max-width:calc(100vw - max(64px,10vw) - env(safe-area-inset-left) - env(safe-area-inset-right)) !important;
+ margin:0 auto !important; position:relative !important; left:1.8vw !important; padding:clamp(6px,2.2dvh,36px) 0 max(8px,env(safe-area-inset-bottom)) !important; height:auto !important; min-height:0 !important; overflow:visible !important; color:var(--rh-text) !important;
+}
+.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) :is(.nvu-driver-surface,.nvu-ops-card-panel[data-nvu-panel-active="true"]), .a3-driver,
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) :is(.nvu-central-content,.nvu-central-dashboard,[data-nvu-panel-active="true"]) { display:contents !important; }
+.a3-title, .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-intro, .nvu-current-op-page .nvu-current-back {
+ display:flex !important; grid-area:1/1/2/-1 !important; align-items:center !important; min-height:clamp(32px,7dvh,78px) !important; padding:0 !important; margin:0 !important; gap:var(--a3-gap) !important;
+}
+.a3-title, .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-workspace-page-title h1, .nvu-current-op-page .nvu-current-back h2 {
+ display:flex !important; align-items:center !important; gap:.55em !important; font:var(--a3-font) !important; font-size:clamp(20px,min(2.35vw,4.25dvh),48px) !important; letter-spacing:.015em !important; text-transform:uppercase !important; background:none !important; -webkit-text-fill-color:currentColor !important; color:var(--rh-text) !important; text-shadow:none !important;
+}
+.a3-title::before, .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-workspace-page-title h1::before, .nvu-current-op-page .nvu-current-back h2::before {
+ content:"" !important; display:block !important; width:.32em !important; height:.86em !important; transform:skew(-10deg) !important; border-inline:.095em solid var(--rh-acc) !important; background:none !important; clip-path:none !important;
+}
+.a3-caption, .a3-actions h2, .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-summary-heading h2 { font:var(--a3-font) !important; font-size:clamp(13px,min(1.46vw,2.6dvh),29px) !important; text-transform:uppercase !important; color:var(--rh-text) !important; margin:0 !important; padding:0 !important; }
+.a3-actions { grid-area:3/1/4/-1 !important; min-width:0 !important; margin:clamp(2px,1.8dvh,28px) 0 0 !important; }
+.a3-actions h2 { border-left:3px solid var(--rh-acc) !important; padding-left:.7em !important; margin:0 0 var(--a3-gap) .22em !important; font-size:var(--a3-type) !important; }
+.a3-actions-row, .a3-job,.a3-tracking, .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-summary, .nvu-current-op-page :is(.nvu-current-op-media,.nvu-current-op-side) {
+ border:1px solid var(--rh-line) !important; clip-path:var(--a3-cut) !important; border-radius:0 !important; background:var(--rh-panel) !important; color:var(--rh-text) !important; box-shadow:none !important;
+}
+.a3-actions-row { display:grid !important; grid-auto-flow:column !important; grid-auto-columns:minmax(76px,1fr) !important; overflow-x:auto !important; scrollbar-width:thin !important; }
+.a3-actions-row button { display:flex !important; flex-direction:column !important; align-items:center !important; justify-content:center !important; position:relative !important; gap:.66em !important; line-height:1.15 !important; padding:.4em !important; min-height:clamp(56px,min(8vw,13.6dvh),146px) !important; font-size:var(--a3-type) !important; font-weight:600 !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .a3-actions-row button { font-size:clamp(10.5px,1.09vw,20px) !important; }
+.a3-actions-row button + button::before { content:"" !important; position:absolute !important; inset:30% auto 30% 0 !important; border-left:1px solid var(--rh-line) !important; }
+.a3-actions-row button:hover,.a3-job:enabled:hover,.a3-tracking button:hover { background-color:var(--rh-soft) !important; }
+.a3-actions-row button:focus-visible,.a3-job:focus-visible { outline:2px solid var(--rh-acc) !important; outline-offset:-4px !important; }
+.a3-actions-row svg, .a3-tracking svg,.a3-job svg { width:var(--a3-icon) !important; height:var(--a3-icon) !important; stroke-width:1.6 !important; }
+.a3-actions-row em { position:absolute !important; right:6% !important; top:8% !important; font-size:.8em !important; background:var(--rh-acc) !important; color:var(--rh-tag-t) !important; padding:.2em .5em !important; }
+/* Driver */
+.nvu-profile-cover-stack:has([data-nvu-panel-active="true"] .a3-driver) > .nvu-cover-hero { grid-area:2/1 !important; background:var(--rh-panel) !important; min-width:0 !important; margin:0 !important; align-self:stretch !important; }
+.nvu-profile-cover-stack:has([data-nvu-panel-active="true"] .a3-driver) .nvu-cover-image { width:100% !important; height:calc(var(--a3-row) - var(--a3-foot)) !important; min-height:0 !important; max-height:none !important; clip-path:var(--a3-cut) !important; border:0 !important; border-radius:0 !important; }
+.nvu-profile-cover-stack:has([data-nvu-panel-active="true"] .a3-driver) .nvu-cover-image > img { object-fit:cover !important; }
+.nvu-profile-cover-stack:has([data-nvu-panel-active="true"] .a3-driver) .nvu-cover-identity { display:grid !important; grid-template-columns:auto minmax(0,1fr) !important; height:var(--a3-foot) !important; min-height:0 !important; padding:0 clamp(110px,14vw,282px) 0 1% !important; gap:1.3% !important; align-items:center !important; }
+.nvu-profile-cover-stack:has([data-nvu-panel-active="true"] .a3-driver) .nvu-cover-avatar { align-self:start !important; width:calc(.9 * var(--a3-foot)) !important; height:calc(.9 * var(--a3-foot)) !important; margin-top:calc(-.34 * var(--a3-foot)) !important; border-radius:12% !important; }
+.nvu-profile-cover-stack:has([data-nvu-panel-active="true"] .a3-driver) .nvu-cover-copy { margin:0 !important; padding:0 !important; }
+.nvu-profile-cover-stack:has([data-nvu-panel-active="true"] .a3-driver) .nvu-cover-copy h2 { font-size:clamp(13px,1.68vw,30px) !important; line-height:1.25 !important; }
+.nvu-profile-cover-stack:has([data-nvu-panel-active="true"] .a3-driver) .nvu-cover-copy p { font-size:var(--a3-small) !important; margin:3px 0 0 !important; line-height:1.2 !important; }
+.a3-driver > .nvu-driver-status-row { grid-area:2/1 !important; z-index:1 !important; justify-self:end !important; align-self:end !important; height:var(--a3-foot) !important; width:max-content !important; padding:0 var(--a3-gap) 0 0 !important; margin:0 !important; }
+.a3-driver > .nvu-driver-status-row .nvu-driver-status-label { display:none !important; }
+.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) .nvu-driver-status-row { background:none !important; border:0 !important; box-shadow:none !important; display:flex !important; align-items:center !important; gap:clamp(4px,.65vw,12px) !important; }
+.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) .nvu-driver-status-row:has(:checked:not(:disabled)) .nvu-driver-status-value { color:var(--rh-acc) !important; }
+.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) .nvu-driver-status-value { font-size:var(--a3-type) !important; font-weight:600 !important; flex:none !important; padding:0 !important; }
+.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) .nvu-driver-status-dot { width:.5em !important; height:.5em !important; box-shadow:none !important; }
+.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) .nvu-driver-status-switch, #nvu-profile-floating-menu .nvu-profile-menu-theme-switch { box-shadow:none !important; border:none !important; border-radius:0 !important; width:clamp(30px,3.3vw,60px) !important; height:clamp(16px,1.75vw,32px) !important; clip-path:polygon(14% 0,100% 0,100% 71%,86% 100%,0 100%,0 29%) !important; }
+.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) .nvu-driver-status-switch::after, #nvu-profile-floating-menu .nvu-profile-menu-theme-switch > div { width:40% !important; height:78% !important; left:6% !important; top:11% !important; border-radius:1px !important; box-shadow:none !important; translate:0 !important; transform:none !important; }
+.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) input:checked + .nvu-driver-status-switch::after, #nvu-profile-floating-menu .nvu-profile-menu-theme-switch[aria-checked="true"] > div { left:54% !important; background:var(--rh-acc) !important; }
+.a3-job { grid-area:2/2 !important; text-align:left !important; display:flex !important; flex-direction:column !important; padding:calc(var(--a3-pad) * .82) !important; min-width:0 !important; gap:calc(var(--a3-gap)*.72) !important; min-height:var(--a3-row) !important; font-size:var(--a3-type) !important; }
+.a3-job > .a3-caption { display:flex !important; gap:.65em !important; align-items:center !important; }
+.a3-job > .a3-caption svg:last-child:not(:first-child) { margin-left:auto !important; padding:.32em !important; width:1.9em !important; height:1.9em !important; background:var(--rh-soft) !important; }
+.a3-job-body { display:flex !important; gap:var(--a3-gap) !important; align-items:center !important; flex:1 !important; min-height:0 !important; }
+.a3-thumb { position:relative !important; width:48% !important; flex:none !important; align-self:stretch !important; height:auto !important; background:var(--rh-soft) !important; display:grid !important; place-items:center !important; clip-path:var(--a3-cut) !important; }
+.a3-thumb img { position:absolute !important; inset:0 !important; width:100% !important; height:100% !important; object-fit:cover !important; }
+.a3-job-copy { min-width:0 !important; display:grid !important; gap:.52em !important; color:var(--rh-muted) !important; font-size:var(--a3-small) !important; }
+.a3-job-copy > * { overflow:hidden !important; white-space:nowrap !important; text-overflow:ellipsis !important; }
+.a3-job-copy strong, .nvu-current-op-page .nvu-central-operation-name { font:var(--a3-font) !important; font-size:clamp(18px,min(2.55vw,4.5dvh),54px) !important; color:var(--rh-text) !important; }
+.a3-deadline { display:flex !important; align-items:center !important; gap:.45em !important; font-weight:700 !important; }
+.a3-deadline svg { width:1em !important; height:1em !important; }
+.a3-deadline[data-late=true], .nvu-current-op-page .nvu-driver-remaining-time strong[data-late=true] { color:var(--a3-late) !important; }
+.a3-deliveries { display:flex !important; align-items:center !important; gap:.6em !important; font-weight:600 !important; border-top:1px solid var(--rh-line) !important; padding-top:calc(.75 * var(--a3-gap)) !important; line-height:1 !important; }
+.a3-deliveries small,.a3-empty { color:var(--rh-muted) !important; font-size:var(--a3-small) !important; }
+.a3-empty { margin:auto !important; }
+.a3-deliveries b { margin-left:auto !important; color:var(--rh-acc) !important; font:var(--a3-font) !important; font-size:1.2em !important; }
+.a3-bar, .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-progress, .nvu-current-op-page .nvu-driver-op-progress > div { display:block !important; height:clamp(5px,1.3dvh,16px) !important; background:var(--rh-line2) !important; border-radius:0 !important; transform:skew(-14deg) !important; mask:repeating-linear-gradient(to right,#000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%) !important; }
+.a3-bar > span, .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-progress > span, .nvu-current-op-page .nvu-driver-op-progress > div > div { display:block !important; height:100% !important; border-radius:0 !important; background:var(--rh-acc) !important; box-shadow:none !important; }
+.nvu-profile-cover-stack:has([data-nvu-panel-active="true"] .a3-driver) .nvu-cover-copy { align-self:center !important; }
+.nvu-profile-cover-stack:has([data-nvu-panel-active="true"] .a3-driver) .nvu-cover-identity { overflow:visible !important; transform:none !important; }
+.nvu-profile-cover-stack:has([data-nvu-panel-active="true"] .a3-driver) .nvu-cover-hero { overflow:visible !important; transform:none !important; contain:none !important; }
+.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) .nvu-driver-status-value { border:0 !important; }
+.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) .nvu-driver-status-switch { background:var(--rh-soft) !important; }
+.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) input:checked + .nvu-driver-status-switch { background:var(--rh-switch) !important; }
+.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) .nvu-driver-status-row label { min-height:32px !important; align-items:center !important; }
+.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) .nvu-driver-status-switch { position:relative !important; }
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) .nvu-admin-shell-content > main { padding:0 !important; }
+@media (pointer:coarse) and (max-height:700px) {
+ .nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) .nvu-profile-cover-stack, .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-stack { left:0 !important; width:96% !important; }
+ :is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) :is(.nvu-cover-simulator,.nvu-central-simulator) { z-index:65 !important; }
+}
+/* Management */
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-intro { justify-content:space-between !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) :is(.nvu-workspace-page-title,.nvu-central-company-row) { margin:0 !important; padding:0 !important; width:auto !important; flex:0 1 auto !important; max-width:49% !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-workspace-page-title p, .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-company-name::before, .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-summary::before, .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-summary-heading h2::before, .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-goal::before { display:none !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-company-name h2 { font-size:clamp(13px,1.42vw,30px) !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-summary, .a3-tracking { display:flex !important; flex-direction:column !important; padding:calc(.72 * var(--a3-pad)) var(--a3-pad) !important; margin:0 !important; gap:0 !important; min-width:0 !important; min-height:var(--a3-row) !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-summary { grid-area:2/1 !important; height:auto !important; overflow:visible !important; align-self:stretch !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-summary-heading, .a3-tracking h2 { display:flex !important; align-items:center !important; min-height:clamp(27px,5.6dvh,62px) !important; padding:0 !important; margin:0 !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-period { background:none !important; border:0 !important; box-shadow:none !important; font-size:var(--a3-small) !important; padding:0 !important; height:auto !important; min-height:28px !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-period span { font-size:inherit !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-summary-body { flex:1 !important; display:flex !important; flex-direction:column !important; justify-content:space-around !important; padding:0 !important; gap:0 !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-financial-metrics { grid-template-columns:minmax(0,72fr) minmax(0,28fr) !important; margin:0 !important; padding:0 !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-financial-metrics > div { border:0 !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-financial-metrics > div > span, .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-goal-top > span, .nvu-current-op-page .nvu-driver-status-label { font:700 var(--a3-small)/1.1 var(--rh-ui) !important; letter-spacing:.12em !important; color:var(--rh-muted) !important; text-transform:uppercase !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-financial-metrics strong { font:var(--a3-font) !important; font-size:var(--fitted-amount,clamp(20px,min(3.2vw,5.7dvh),64px)) !important; margin-top:.1em !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-earnings strong { color:var(--rh-acc) !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-goal { padding:clamp(5px,1.6dvh,22px) 0 0 !important; margin:0 !important; background:none !important; border:0 !important; border-top:1px solid var(--rh-line) !important; border-radius:0 !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-goal-top button, .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-goal-values span { font-size:var(--a3-small) !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-goal-values span { color:var(--rh-acc) !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-goal-values strong { font:var(--a3-font) !important; font-size:var(--fitted-amount,clamp(15px,min(2.1vw,3.64dvh),40px)) !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-progress { margin:.5dvh 0 !important; }
+.a3-balance { font-size:var(--a3-small) !important; color:var(--rh-muted) !important; }
+.a3-tracking { grid-area:2/2 !important; }
+.a3-tracking button { display:flex !important; gap:1em !important; align-items:center !important; flex:1 !important; font-size:var(--a3-type) !important; font-weight:650 !important; text-align:left !important; }
+.a3-tracking button + button { border-top:1px solid var(--rh-line) !important; }
+.a3-tracking button svg:last-child { width:1em !important; color:var(--rh-muted) !important; }
+.a3-tracking b { margin-left:auto !important; background:#62ded1 !important; color:#111213 !important; font:var(--a3-font) !important; padding:.23em .78em !important; transform:skew(-12deg) !important; }
+.a3-tracking b[data-tone=hr] { background:#ffdb86 !important; }
+.a3-tracking b[data-tone=notifications] { background:#ff8190 !important; }
+/* Current operation */
+.nvu-current-op-page { display:flex !important; flex-direction:column !important; grid-column:1/-1 !important; grid-row:1/4 !important; max-width:none !important; width:100% !important; height:auto !important; padding:0 !important; margin:0 !important; gap:var(--a3-gap) !important; }
+.nvu-current-op-page .nvu-current-back button { background:none !important; border:none !important; }
+.nvu-current-op-page .nvu-current-op { display:grid !important; grid-template-columns:minmax(0,52fr) minmax(0,46fr) !important; height:clamp(250px,min(47vw,69.2dvh),796px) !important; min-height:0 !important; max-height:none !important; flex:none !important; overflow:visible !important; border:0 !important; border-radius:0 !important; clip-path:none !important; background:none !important; padding:0 !important; margin:0 !important; gap:var(--a3-gap) !important; box-shadow:none !important; }
+.nvu-current-op-page .nvu-current-op::before, .nvu-current-op-page .nvu-current-op::after, .nvu-current-op-page .nvu-driver-start-work::before, .nvu-current-op-page .nvu-driver-start-work::after { display:none !important; }
+.nvu-current-op-page :is(.nvu-current-op-media,.nvu-current-op-side) { display:flex !important; flex-direction:column !important; align-self:stretch !important; gap:0 !important; min-height:0 !important; height:100% !important; padding:0 !important; overflow:auto !important; }
+.nvu-current-op-page .nvu-driver-op-photo { min-height:90px !important; height:auto !important; max-height:none !important; aspect-ratio:auto !important; width:100% !important; flex:1 !important; border-radius:0 !important; clip-path:var(--a3-cut) !important; }
+.nvu-current-op-page .nvu-current-op-vehicle { padding:0 var(--a3-pad) !important; min-height:clamp(52px,12dvh,130px) !important; height:auto !important; flex:none !important; margin:0 !important; }
+.nvu-current-op-page .nvu-central-paint-button { order:2 !important; margin-left:auto !important; }
+.nvu-current-op-page .nvu-central-vehicle-name strong { font-size:clamp(15px,1.6vw,32px) !important; line-height:1.2 !important; }
+.nvu-current-op-page .nvu-central-vehicle-name small { font-size:var(--a3-type) !important; line-height:1.25 !important; }
+.nvu-current-op-page .nvu-driver-status-row { padding:0 !important; margin:0 var(--a3-pad) !important; width:auto !important; align-self:stretch !important; min-height:clamp(38px,9.5dvh,112px) !important; border-top:1px solid var(--rh-line) !important; }
+.nvu-current-op-page .nvu-driver-status-label { order:-1 !important; margin-right:auto !important; }
+.nvu-current-op-page .nvu-current-op-side { padding:0 var(--a3-pad) var(--a3-pad) !important; }
+.nvu-current-op-page :is(.nvu-landscape-panel,.nvu-landscape-panel-card,.nvu-current-op-panel,.nvu-current-op-main) { display:flex !important; flex-direction:column !important; min-height:0 !important; height:auto !important; flex:1 !important; gap:0 !important; padding:0 !important; }
+.nvu-current-op-page .nvu-landscape-panel-head { flex:none !important; min-height:clamp(52px,12.5dvh,150px) !important; padding:0 !important; margin:0 !important; border-bottom:1px solid var(--rh-line) !important; }
+.nvu-current-op-page .nvu-landscape-tabs { background:none !important; margin-left:auto !important; }
+.nvu-current-op-page .nvu-landscape-tabs button[aria-selected=true] { background:var(--rh-acc-d) !important; color:var(--rh-acc) !important; }
+.nvu-current-op-page .nvu-current-op-panel { overflow:auto !important; scrollbar-width:thin !important; }
+.nvu-current-op-page .nvu-current-op-main { flex:1 0 auto !important; justify-content:space-between !important; gap:1.5dvh !important; }
+.nvu-current-op-page .nvu-central-operation-stats { flex:1 !important; display:flex !important; justify-content:space-evenly !important; padding:0 !important; margin:0 !important; background:none !important; border:0 !important; gap:1dvh !important; }
+.nvu-current-op-page .nvu-central-operation-metrics { width:100% !important; }
+.nvu-current-op-page .nvu-central-operation-metrics > div { gap:.4em !important; }
+.nvu-current-op-page .nvu-central-operation-metrics > div:first-child { align-items:start !important; }
+.nvu-current-op-page .nvu-central-operation-metrics > div:last-child { align-items:end !important; }
+.nvu-current-op-page .nvu-central-operation-metrics strong { font:var(--a3-font) !important; font-size:clamp(21px,min(2.95vw,5.15dvh),54px) !important; }
+.nvu-current-op-page .nvu-central-operation-metrics > div:last-child strong { color:var(--rh-acc) !important; }
+.nvu-current-op-page .nvu-central-operation-metrics span { font-size:var(--a3-small) !important; }
+.nvu-current-op-page .nvu-driver-op-progress { height:auto !important; }
+.nvu-current-op-page .nvu-driver-operation-timing { flex:none !important; gap:clamp(9px,3.7dvh,42px) !important; padding:0 !important; }
+.nvu-current-op-page .nvu-driver-remaining-time { order:-1 !important; display:flex !important; align-items:center !important; padding:0 1em !important; min-height:clamp(30px,7.8dvh,90px) !important; margin:0 !important; background:var(--rh-soft) !important; font-size:var(--a3-type) !important; border-radius:6px !important; }
+.nvu-current-op-page .nvu-driver-remaining-time strong { margin-left:auto !important; font-size:inherit !important; color:var(--rh-text) !important; }
+.nvu-current-op-page .nvu-driver-start-work { min-height:clamp(40px,8.6dvh,104px) !important; background:var(--rh-acc) !important; border:0 !important; color:var(--rh-tag-t) !important; box-shadow:none !important; border-radius:0 !important; clip-path:var(--a3-cut) !important; }
+.nvu-current-op-page .nvu-driver-start-work span { font:var(--a3-font) !important; font-size:clamp(14px,1.55vw,29px) !important; text-transform:uppercase !important; color:inherit !important; }
+.nvu-current-op-page .nvu-driver-start-work svg { width:var(--a3-icon) !important; height:var(--a3-icon) !important; color:inherit !important; }
+.nvu-current-op-page .nvu-central-operation-name { padding:0 !important; background:none !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-earnings strong { color:var(--rh-acc) !important; -webkit-text-fill-color:currentColor !important; background:none !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .a3-actions-row button:nth-child(2) { white-space:nowrap !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .a3-actions-row { grid-template-columns:1fr 1.36fr .91fr .91fr .82fr 1.22fr .91fr 1fr !important; min-width:0 !important; }
+@media (max-width:760px) {
+ .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .a3-actions-row { grid-template-columns:none !important; }
+ .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .a3-actions-row button:nth-child(2) { white-space:normal !important; }
+}
+/* Driver drawer — a single scroll region also keeps account switching accessible. */
+#nvu-profile-floating-menu {
+ --menu-gap:clamp(4px,1.15dvh,13px);
+ --menu-height:clamp(34px,8dvh,84px);
+ --menu-space:clamp(9px,1.6vw,34px);
+ top:0 !important; bottom:0 !important; width:clamp(216px,26.7vw,476px) !important; max-width:78vw !important; height:100dvh !important; max-height:100dvh !important; left:0 !important;
+ padding:calc(env(safe-area-inset-top) + 1.6dvh) var(--menu-space) calc(env(safe-area-inset-bottom) + 1.6dvh) max(var(--menu-space),env(safe-area-inset-left)) !important;
+ gap:var(--menu-gap) !important; border:0 !important; background:var(--rh-bg) !important; box-shadow:none !important; clip-path:none !important; overflow-y:auto !important; scrollbar-width:thin !important; z-index:80 !important;
+}
+.nvu-native-shell:has(#nvu-profile-floating-menu[data-nvu-menu-open=true]) [data-nvu-menu-overlay] { z-index:75 !important; background:rgba(5,7,9,.67) !important; backdrop-filter:none !important; inset:0 !important; }
+#nvu-profile-floating-menu :is(.nvu-profile-menu-intro,.nvu-profile-menu-account,.nvu-profile-menu-nav,.nvu-profile-menu-footer,.nvu-menu-shortcuts) {
+ display:flex !important; flex-direction:column !important; flex:none !important; width:100% !important; padding:0 !important; margin:0 !important; overflow:visible !important; border:0 !important; gap:var(--menu-gap) !important; background:none !important; min-height:0 !important;
+}
+#nvu-profile-floating-menu .nvu-profile-menu-intro { flex-direction:row !important; align-items:center !important; justify-content:space-between !important; min-height:clamp(28px,6.5dvh,76px) !important; }
+#nvu-profile-floating-menu .nvu-profile-menu-title { font:var(--a3-font) !important; font-size:clamp(14px,1.7vw,31px) !important; text-overflow:ellipsis !important; white-space:nowrap !important; }
+#nvu-profile-floating-menu .a3-close { flex:none !important; width:clamp(30px,3vw,48px) !important; height:clamp(30px,3vw,48px) !important; display:grid !important; place-items:center !important; color:var(--rh-muted) !important; }
+#nvu-profile-floating-menu .a3-close svg { width:var(--a3-icon) !important; }
+#nvu-profile-floating-menu :is(.nvu-profile-menu-description), #nvu-profile-floating-menu .nvu-profile-menu-section-label::after, #nvu-profile-floating-menu .nvu-profile-menu-footer::before { display:none !important; }
+#nvu-profile-floating-menu :is(.nvu-profile-menu-account-trigger,.nvu-profile-menu-item,.nvu-menu-shortcut,.nvu-profile-menu-theme) {
+ min-height:var(--menu-height) !important; height:auto !important; padding:3px calc(var(--menu-space)*.75) !important; gap:.9em !important; margin:0 !important; box-shadow:none !important; border:0 !important; font-size:var(--a3-type) !important; font-weight:600 !important; width:100% !important; background:var(--rh-panel) !important; flex:none !important;
+}
+#nvu-profile-floating-menu .nvu-profile-menu-account-trigger { min-height:max(45px,12.5dvh) !important; }
+#nvu-profile-floating-menu .nvu-profile-menu-account-trigger > div > :first-child { width:clamp(32px,7.5dvh,80px) !important; height:clamp(32px,7.5dvh,80px) !important; border-radius:14% !important; }
+#nvu-profile-floating-menu .nvu-profile-menu-account-trigger p:first-child { font-size:clamp(13px,1.4vw,26px) !important; line-height:1.18 !important; }
+#nvu-profile-floating-menu .nvu-profile-menu-account-trigger p + p { font-size:clamp(9px,.87vw,17px) !important; line-height:1.18 !important; }
+#nvu-profile-floating-menu :is(.nvu-profile-menu-section-label,.a3-resources) { font:var(--a3-font) !important; font-size:var(--a3-small) !important; padding:0 .6em !important; border-left:2px solid var(--rh-acc) !important; margin:var(--menu-gap) 0 .25em .4em !important; color:var(--rh-muted) !important; text-transform:uppercase !important; }
+#nvu-profile-floating-menu .nvu-profile-menu-section-label::before { display:none !important; }
+#nvu-profile-floating-menu .nvu-profile-menu-item[aria-current] { background:var(--rh-acc-d) !important; color:var(--rh-acc) !important; }
+#nvu-profile-floating-menu .nvu-profile-menu-item::after { content:"›" !important; margin-left:auto !important; display:block !important; font-size:1.2em !important; }
+#nvu-profile-floating-menu :is(.nvu-profile-menu-item,.nvu-menu-shortcut,.nvu-profile-menu-account-trigger,.nvu-profile-menu-theme,.nvu-driver-logout-button) svg,
+#nvu-profile-floating-menu .nvu-menu-shortcut-icon, #nvu-profile-floating-menu .nvu-profile-menu-theme > div > div {
+ width:var(--a3-icon) !important; height:var(--a3-icon) !important; min-width:0 !important; padding:0 !important; border:0 !important; background:none !important; color:inherit !important; clip-path:none !important;
+}
+#nvu-profile-floating-menu :is(.nvu-menu-shortcut-text strong,.nvu-profile-menu-theme span,.nvu-profile-menu-item span) { font-size:var(--a3-type) !important; line-height:1.15 !important; }
+#nvu-profile-floating-menu .nvu-menu-shortcut-text small { font-size:var(--a3-small) !important; line-height:1.15 !important; }
+#nvu-profile-floating-menu .nvu-profile-menu-theme-switch[aria-checked=true] { background:var(--rh-switch) !important; }
+#nvu-profile-floating-menu .nvu-profile-menu-footer { flex:1 0 auto !important; }
+#nvu-profile-floating-menu .nvu-driver-logout-button { min-height:clamp(32px,7dvh,72px) !important; padding:0 .75em !important; margin:auto 0 0 !important; border:0 !important; background:none !important; font-size:var(--a3-type) !important; }
+.nvu-profile-cover-stack:has([data-nvu-panel-active="true"] .a3-driver) > .nvu-cover-hero { position:static !important; z-index:auto !important; }
+#nvu-profile-floating-menu[data-nvu-menu-open="true"] { display:flex !important; flex-direction:column !important; }
+#nvu-profile-floating-menu .nvu-profile-menu-theme { position:static !important; transform:none !important; max-width:100% !important; }
+#nvu-profile-floating-menu .nvu-driver-logout-button { justify-content:flex-start !important; }
+#nvu-profile-floating-menu .nvu-profile-menu-item[aria-current="page"] { color:var(--rh-acc) !important; background:var(--rh-acc-d) !important; }
+#nvu-profile-floating-menu .nvu-profile-menu-nav:not(.nvu-profile-profile-actions) { align-items:stretch !important; }
+@media (max-height:380px) {
+ #nvu-profile-floating-menu { --menu-gap:3px; --menu-height:32px; }
+ #nvu-profile-floating-menu .nvu-profile-menu-account-trigger { min-height:40px !important; }
+ #nvu-profile-floating-menu .nvu-menu-shortcut-text { gap:0 !important; }
+}
+@media (max-height:390px) {
+ :root { --a3-gap:8px; --a3-pad:12px; --a3-row:max(148px,46dvh); --a3-foot:45px; }
+ .nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) .nvu-profile-cover-stack, .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-stack { padding-block:2px max(3px,env(safe-area-inset-bottom)) !important; }
+ .a3-actions { margin:0 !important; }
+ .a3-actions h2 { margin-bottom:5px !important; }
+ .a3-actions-row button { min-height:48px !important; padding:3px !important; gap:3px !important; line-height:1.08 !important; }
+ .a3-actions-row { grid-auto-columns:minmax(63px,1fr) !important; }
+ .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .a3-actions-row button span { line-height:1.1 !important; }
+ .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-summary, .a3-tracking { padding-block:4px !important; }
+ .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-goal { padding-top:2px !important; }
+ .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-goal-top button { height:22px !important; }
+ #nvu-profile-floating-menu { padding-block:calc(env(safe-area-inset-top) + 2px) calc(env(safe-area-inset-bottom) + 2px) !important; }
+ .nvu-current-op-page .nvu-current-op { min-height:225px !important; height:max(225px,70dvh) !important; }
+ .nvu-current-op-page .nvu-driver-start-work { min-height:36px !important; }
+ .nvu-current-op-page .nvu-landscape-panel-head { min-height:42px !important; }
+}
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) .nvu-workspace-dock-space { display:none !important; }
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) .nvu-workspace-dock-region { padding:0 !important; background:transparent !important; pointer-events:none !important; }
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) .nvu-driver-dock { display:flex !important; margin:0 !important; pointer-events:auto !important; max-width:none !important; }
+:is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) .nvu-driver-dock-item { min-height:0 !important; padding:0 !important; }
+#nvu-profile-floating-menu .nvu-profile-menu-item.is-active { color:var(--rh-acc) !important; background:var(--rh-acc-d) !important; }
+.nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) :is(.nvu-central-earnings,.nvu-central-goal-values) strong { overflow:hidden !important; white-space:nowrap !important; max-width:100% !important; }
+@media (min-aspect-ratio: 23/10) {
+ :root { --a3-foot:clamp(42px,11.5dvh,148px); }
+ .nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) .nvu-profile-cover-stack, .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-stack { max-width:215dvh !important; }
+}
+
+}
+}

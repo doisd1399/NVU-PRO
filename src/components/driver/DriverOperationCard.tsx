@@ -3,7 +3,7 @@ import { Download, ImagePlus, Info } from "lucide-react";
 import "../admin/management/ManagementDashboard.css";
 import "./DriverOperationCard.css";
 import { CachedImage } from "../common/CachedImage";
-import { useLandscapeWorkspace } from "../../hooks/useLandscapeWorkspace";
+import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 import { OperationProgressBar } from "../common/OperationProgressBar";
 import { DriverOperationTiming } from "./DriverOperationTiming";
 import { DriverStatusRow } from "./DriverStatusRow";
@@ -41,7 +41,7 @@ export type DriverOperationCardProps = {
  */
 export function DriverOperationCard({ photo, info, finish, notice, partnership, vehicle, progress, sync, timing, status, layout = "stack", side }: DriverOperationCardProps) {
   // Deitado ou tela larga: o status desce para a coluna da foto. Em pé, continua no fim do cartão.
-  const statusInMedia = useLandscapeWorkspace() && layout === "split";
+  const statusInMedia = useHorizontalLayout() && layout === "split";
   const photoBlock = <>
     <input ref={photo.inputRef} type="file" accept="image/*" className="hidden" onChange={photo.onFileSelected} />
     <button type="button" className="nvu-central-vehicle-photo nvu-driver-op-photo nvu-driver-vehicle-photo" disabled={photo.busy || !photo.canEdit}
@@ -75,8 +75,9 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
   const statusRow = <DriverStatusRow online={status.online} suspended={status.suspended} onChange={status.onChange} />;
   const metrics = <>
     <div className="nvu-central-operation-stats">
+      {statusInMedia && side && <h3 className="a3-caption">Progresso das entregas</h3>}
       <div className="nvu-central-operation-metrics">
-        <div><strong>{progress.done}/{progress.total}</strong><span>Entregas</span></div>
+        <div><strong>{progress.done}/{progress.total}</strong><span>{statusInMedia && side ? "Realizadas" : "Entregas"}</span></div>
         <div><strong>{progress.remaining}</strong><span>Restantes</span></div>
         <div><strong>{progress.percent.toFixed(0)}%</strong><span>Concluído</span></div>
       </div>

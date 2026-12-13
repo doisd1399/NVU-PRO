@@ -1,3 +1,5 @@
+import { useHorizontalLayout } from "../hooks/useLandscapeWorkspace";
+import "../styles/HorizontalA3.css";
 import { MenuShortcuts } from "./MenuShortcuts";
 import { preloadRoute } from "../lib/routePreload";
 import { registerOptionModal } from "../lib/optionModalStack";
@@ -9,6 +11,7 @@ import {
   ChevronLeft,
   ChevronDown,
   Crown,
+  X,
   LayoutDashboard,
   LogOut,
   Moon,
@@ -128,8 +131,10 @@ export function GlobalMenu({
 }: GlobalMenuProps) {
   const copy = menuCopy[profile];
   const IntroIcon = copy.icon;
+  const horizontal = useHorizontalLayout();
   const isCompany = profile === "company";
   const location = useLocation();
+  const driverPanel = horizontal && location.pathname === "/driver/profile" && ((location.state as {profileTab?:string} | null)?.profileTab || "dashboard") === "dashboard";
   const itemIsActive = (item: GlobalMenuItem, pathMatches: boolean) => {
     if (!pathMatches || !item.state?.activeTab) return pathMatches;
     const tab = (location.state as { activeTab?: string } | null)?.activeTab;
@@ -258,9 +263,10 @@ export function GlobalMenu({
             <h2 className={cn("nvu-profile-menu-title", isCompany && "nvu-admin-menu-title")}>{copy.title}</h2>
             <p className={cn("nvu-profile-menu-description", isCompany && "nvu-admin-menu-description")}>{copy.description}</p>
           </div>
+          {horizontal && !isCompany ? <button type="button" className="a3-close" aria-label="Fechar menu lateral" onClick={onClose}><X/></button> :
           <div className={cn("nvu-profile-menu-intro-icon", isCompany && "nvu-admin-menu-intro-icon")} aria-hidden="true">
             <IntroIcon size={17} />
-          </div>
+          </div>}
         </div>
 
         <div className={cn("nvu-profile-menu-account p-2 border-b border-gray-100 dark:border-nvu-line relative", isCompany && "nvu-admin-menu-account")}>
@@ -312,7 +318,7 @@ export function GlobalMenu({
         </div>
 
         <div className={cn("nvu-profile-menu-section-label", isCompany && "nvu-admin-menu-section-label")}>
-          {isProfileMenuOpen ? (showCompanySwitch ? "Escolha a empresa" : copy.actionsAriaLabel) : "Páginas e recursos"}
+          {isProfileMenuOpen ? (showCompanySwitch ? "Escolha a empresa" : copy.actionsAriaLabel) : horizontal && !isCompany ? "Páginas" : "Páginas e recursos"}
         </div>
 
         {isProfileMenuOpen ? (
@@ -380,7 +386,7 @@ export function GlobalMenu({
         ) : (
           <nav className="nvu-profile-menu-nav flex-1 px-4 py-6 space-y-2 overflow-y-auto" aria-label="Páginas e recursos">
             {driverItems.map((item) => (
-              <NavLink key={item.path} to={item.path} state={item.state} end={item.exact} onPointerDown={() => { void preloadRoute(item.path).catch(() => undefined); }} onMouseEnter={() => { void preloadRoute(item.path).catch(() => undefined); }} onFocus={() => { void preloadRoute(item.path).catch(() => undefined); }} onClick={(event) => (onNavigate ? onNavigate(event, item.path, item.state) : onClose())} className={({ isActive }) => cn("nvu-profile-menu-item flex items-center gap-3 px-4 py-2.5 rounded-xl text-[13px] font-medium transition-colors", isActive ? "bg-[#1e9ba6]/10 dark:bg-[#1e9ba6]/10 text-[#1e9ba6] dark:text-[#1e9ba6]" : "text-gray-600 dark:text-nvu-text-soft hover:bg-gray-50 dark:hover:bg-nvu-strip hover:text-gray-900 dark:hover:text-nvu-text") }>
+              <NavLink key={item.path} to={item.path} state={item.state} end={item.exact} onPointerDown={() => { void preloadRoute(item.path).catch(() => undefined); }} onMouseEnter={() => { void preloadRoute(item.path).catch(() => undefined); }} onFocus={() => { void preloadRoute(item.path).catch(() => undefined); }} onClick={(event) => (onNavigate ? onNavigate(event, item.path, item.state) : onClose())} className={({ isActive }) => cn("nvu-profile-menu-item flex items-center gap-3 px-4 py-2.5 rounded-xl text-[13px] font-medium transition-colors", driverPanel && item.path === "/driver" && "is-active", isActive ? "bg-[#1e9ba6]/10 dark:bg-[#1e9ba6]/10 text-[#1e9ba6] dark:text-[#1e9ba6]" : "text-gray-600 dark:text-nvu-text-soft hover:bg-gray-50 dark:hover:bg-nvu-strip hover:text-gray-900 dark:hover:text-nvu-text") }>
                 <item.icon size={18} />{item.label}
               </NavLink>
             ))}
@@ -388,6 +394,7 @@ export function GlobalMenu({
         )}
 
         <div className={cn("nvu-profile-menu-footer p-4 border-t border-gray-100 dark:border-nvu-line flex flex-col gap-2 relative", isCompany && "nvu-admin-menu-footer")}>
+          {horizontal && !isCompany && driverItems.length > 0 && <h3 className="a3-resources">Recursos</h3>}
           {(isCompany || driverItems.length > 0) && <MenuShortcuts base={isCompany ? "/admin" : "/driver"} onNavigate={onClose} />}
           <div className="nvu-profile-menu-theme mx-2 mb-1 p-3 bg-white dark:bg-nvu-page border border-gray-100 dark:border-nvu-line/80 shadow-sm dark:shadow-none rounded-2xl flex items-center justify-between">
             <div className="flex items-center gap-3">

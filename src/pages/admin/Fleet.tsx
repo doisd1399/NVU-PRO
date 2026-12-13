@@ -12,7 +12,7 @@ import { isTrailerlessSimulator } from "../../lib/resolveSimulator";
 import { commitNavigation } from "../../lib/navigationTransition";
 import { PanelLoading } from "../../components/common/RetainedPanel";
 import OperationsTab from "./fleet/OperationsTab";
-import { useLandscapeWorkspace } from "../../hooks/useLandscapeWorkspace";
+import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 import "../../components/driver/DriverWorkspace.css";
 import { DriverProfileToolbar } from "../../components/driver/DriverProfileToolbar";
 import type { DriverProfileView } from "../../components/driver/DriverProfileSummary";
@@ -100,7 +100,7 @@ export default function Fleet() {
   const hasCover = activeTab === "company" && Boolean(activeCompany);
   const showHeading = activeCompany && !(activeTab === "hr" && recruitmentFormOpen) && !(activeTab === "history" && tripDetailsOpen);
   // Horizontal screens split the management center in two columns of equal height (see ManagementDashboard.css).
-  const landscapeWorkspace = useLandscapeWorkspace();
+  const landscapeWorkspace = useHorizontalLayout();
   const landscapeCentral = landscapeWorkspace && activeTab === "operations" && !hasCover && Boolean(activeCompanyId);
   const selectAsset = (tab: "vehicles" | "trailers") => {
     if (tab === activeFleetTab) return;

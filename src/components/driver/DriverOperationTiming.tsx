@@ -16,7 +16,7 @@ export function DriverOperationTiming({ remaining, disabled, busy, onStart }: {
     <p className="nvu-driver-remaining-time" data-testid="driver-remaining-time">
       <Clock size={16} strokeWidth={1.8} aria-hidden="true" />
       <span>Tempo restante:</span>
-      <strong>{remaining}</strong>
+      <strong data-late={remaining === "Atrasado"}>{remaining}</strong>
     </p>
   </div>;
 }

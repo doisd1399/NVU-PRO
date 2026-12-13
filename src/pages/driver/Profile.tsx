@@ -10,7 +10,7 @@ import { WorkModeMaintenanceDialog } from "../../components/WorkModeMaintenanceD
 import { resolveDriverPhoto } from '../../lib/resolveDriverPhoto';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useLandscapeWorkspace } from "../../hooks/useLandscapeWorkspace";
+import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 import { useLandscapeFillHeight } from "../../hooks/useLandscapeFillHeight";
 import Dashboard from "./Dashboard";
 import TripHistory from "./TripHistory";
@@ -194,7 +194,7 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
   const [isPageSelectorOpen, setIsPageSelectorOpen] = useState(false);
   const activeTab = getDriverProfileTab(location.state);
   // Horizontal screens use the cover layout of "Painel do motorista"; portrait is untouched.
-  const landscapeWorkspace = useLandscapeWorkspace();
+  const landscapeWorkspace = useHorizontalLayout();
   const landscapeDashboard = activeTab === "dashboard" && landscapeWorkspace;
   const identityStripPage = activeTab === "activity" || activeTab === "results" || activeTab === "operations";
   // Horizontal lists scroll inside their own card: trips, daily results and the operation history.
