@@ -1,0 +1,86 @@
+name: NVU Windows portable - Android 1.0.687 build 45
+on:
+  push:
+    branches: ['integration/nvu-complete-20261212']
+    paths: ['.github/workflows/windows-matched-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nvu-windows-matched-release
+  cancel-in-progress: false
+jobs:
+  windows-portable:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    environment: windows-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4f0405be8ffd2194c42d8de6735ca67b692506b8
+      - uses: actions/setup-node@v4
+        with: { node-version: '24', cache: npm }
+      - name: Validate protected Google Desktop credentials
+        shell: pwsh
+        env:
+          CID: ${{ secrets.NVU_GOOGLE_DESKTOP_CLIENT_ID }}
+          CSEC: ${{ secrets.NVU_GOOGLE_DESKTOP_CLIENT_SECRET }}
+        run: |
+          if (-not $env:CID -or -not $env:CSEC) { throw 'BLOQUEIO: credenciais protegidas do login Google Desktop ausentes; nenhum pacote publicado.' }
+          @{ clientId = $env:CID; clientSecret = $env:CSEC } | ConvertTo-Json -Compress | Set-Content -Encoding utf8NoBOM desktop/windows/config/google-oauth.json
+      - run: npm ci
+      - run: npm --prefix desktop/windows ci
+      - run: npm run windows:plugin
+      - run: npm run lint
+      - name: Compile real NSIS CRC test fixture
+        shell: pwsh
+        working-directory: desktop/windows/tests/fixtures
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cmd = Get-Command makensis.exe -ErrorAction SilentlyContinue
+          $nsis = if ($cmd) { $cmd.Source } else { Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe' }
+          if (-not (Test-Path -LiteralPath $nsis)) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'NSIS installation failed' }
+          }
+          if (-not (Test-Path -LiteralPath $nsis)) { throw 'makensis.exe not found' }
+          & $nsis /V2 nsis-crc.nsi
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath 'nsis-crc.exe')) { throw 'NSIS test fixture compilation failed' }
+      - run: npm run test:windows
+      - run: npm run windows:portable
+      - name: Smoke test actual portable executable
+        shell: pwsh
+        run: |
+          $v = (Get-Content desktop/windows/package.json -Raw | ConvertFrom-Json).version
+          $zip = "artifacts/windows/NVU-PRO-Windows-$v-x64-Portable.zip"
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
+          if ($hash -ne $expected) { throw 'Portable ZIP SHA-256 mismatch' }
+          $dest = Join-Path $env:RUNNER_TEMP 'nvu-extracted'
+          Expand-Archive -LiteralPath $zip -DestinationPath $dest -Force
+          $exe = Join-Path $dest "NVU-PRO-Windows-$v\NVU PRO.exe"
+          if (-not (Test-Path -LiteralPath $exe)) { throw 'Executable missing' }
+          $versions = Join-Path $env:RUNNER_TEMP 'portable-versions.json'
+          node -e "require('child_process').execFileSync(process.argv[1], ['--nvu-versions-out=' + process.argv[2]], {timeout: 60000})" $exe $versions
+          if ($LASTEXITCODE -ne 0) { throw 'Extracted EXE smoke test failed' }
+          $report = Get-Content $versions -Raw | ConvertFrom-Json
+          if ($report.app.version -ne $v -or $report.app.arch -ne 'x64' -or $report.app.packaged -ne $true -or $report.web.ok -ne $true -or $report.plugin.packaged.consistent -ne $true) { throw 'Portable version or integrity mismatch' }
+      - name: Restricted draft release (not public artifacts)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = (Get-Content desktop/windows/package.json -Raw | ConvertFrom-Json).version
+          $tag = "windows-1.0.687-android-b45-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)"
+          $zip = "artifacts/windows/NVU-PRO-Windows-$v-x64-Portable.zip"
+          if (-not (Test-Path -LiteralPath $zip)) { throw 'Portable ZIP missing' }
+          $name = "NVU-PRO-Windows-1.0.687-B45-W$($env:GITHUB_RUN_NUMBER)-A$($env:GITHUB_RUN_ATTEMPT)-x64-Portable.zip"
+          $namedZip = Join-Path 'artifacts/windows' $name
+          Move-Item -LiteralPath $zip -Destination $namedZip
+          $hash = (Get-FileHash -LiteralPath $namedZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("$namedZip.sha256", "$hash  $name`n", [Text.UTF8Encoding]::new($false))
+          @{ androidVersion = '1.0.687'; androidBuild = 45; windowsVersion = $v; sourceCommit = '4f0405be8ffd2194c42d8de6735ca67b692506b8'; windowsRun = $env:GITHUB_RUN_ID; windowsAttempt = $env:GITHUB_RUN_ATTEMPT; file = $name; sha256 = $hash } | ConvertTo-Json | Set-Content -Encoding utf8 artifacts/windows/matched-release.json
+          gh release create $tag --draft --target 4f0405be8ffd2194c42d8de6735ca67b692506b8 --title "NVU PRO Windows - 1.0.687 B45 ($v, nao assinado)" --notes "Mesma fonte da build Android 45. ZIP para extrair e abrir NVU PRO.exe. Distribuicao restrita: contem configuracao OAuth Desktop. Nao publicar automaticamente." $namedZip "$namedZip.sha256" artifacts/windows/matched-release.json
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao criar rascunho restrito' }
