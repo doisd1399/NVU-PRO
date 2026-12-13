@@ -385,6 +385,21 @@ div.arena-vc-photo { cursor: default; }
 /* computador: a coluna central do app (1080 px) é liberada só aqui, para a foto ir de ponta a ponta; o conteúdo da Arena segue em 560 px */
 html[data-nvu-arena-hero] body .nvu-desktop-shell .nvu-native-main { width: 100% !important; max-width: none !important; margin-left: 0 !important; margin-right: 0 !important; }
 html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { padding: 0 !important; width: 100% !important; max-width: none !important; margin-inline: 0 !important; overflow: visible !important; overflow-x: clip !important; }
+/* 1.0.691: em telas largas deitadas, AdaptiveWorkspace.css reserva 12 px à esquerda e o trilho da dock à direita no contêiner da página.
+   Só a foto sai dessa reserva (de ponta a ponta, por baixo do trilho, como antes); o conteúdo da Arena continua dentro dela.
+   O celular deitado (LandscapeCompact.css) mantém a foto parada na coluna da esquerda. */
+@media (orientation: landscape) and (min-width: 768px) and (pointer: fine), (orientation: landscape) and (min-width: 768px) and (min-height: 701px) {
+  html[data-nvu-arena-hero] body .nvu-workspace-shell .arena.arena-home > .arena-cine {
+    margin-left: calc(-1 * (var(--nvu-safe-left, 0px) + 12px));
+    width: calc(100% + var(--nvu-safe-left, 0px) + 12px + var(--nvu-safe-right, 0px) + var(--nvu-rail-reserve, 0px));
+    max-width: none;
+  }
+  /* o texto sobre a foto fica na mesma coluna do conteúdo abaixo (e fora do trilho da dock) */
+  html[data-nvu-arena-hero] body .nvu-workspace-shell .arena.arena-home > .arena-cine .arena-cine-body {
+    padding-left: calc(16px + var(--nvu-safe-left, 0px) + 12px);
+    padding-right: calc(16px + var(--nvu-safe-right, 0px) + var(--nvu-rail-reserve, 0px));
+  }
+}
 @media (max-width: 767px) {
   html:is([data-nvu-arena-hero="photo"], [data-nvu-arena-hero="solid"]) body :is(.nvu-native-shell, .nvu-admin-shell-content) { padding-top: 0 !important; }
   /* só ao rolar para baixo da foto o fundo do cabeçalho aparece suavemente; ao abrir a Arena ele já entra transparente (sem piscar) */
