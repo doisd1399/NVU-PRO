@@ -25,6 +25,8 @@ assert.match(history, /nvu-trip-history-filter-panel/);
 assert.match(history, /nvu-trip-history-summary/);
 assert.match(history, /data-nvu-trip-modal="details"/);
 assert.match(history, /periodCatalogTrips/);
+assert.match(history, /if \(horizontalHistoryLayout\)/, "period-scoped driver options must be horizontal-only");
+assert.match(history, /const activeDriverIds = new Set/, "portrait driver dropdown must retain the original member/history catalog");
 assert.match(history, /filterAndSortTripHistory\(identityNormalizedHistoryTrips, \{[\s\S]*periodPreset: appliedFilters\.periodoPreset/);
 assert.match(card, /nvu-pro-invite/);
 assert.match(card, /hideRemaining=\{showProPanel\}/);

@@ -11,6 +11,7 @@ import { mergePendingHistoryTrips, isPendingHistoryTrip } from "../../lib/pendin
 import { isDefinitelyOffline } from "../../lib/connectivity";
 import { driverDateLabel, driverDayKey, driverMonthOptions, driverMonthRange, groupDriverTripsByDay } from "../../lib/driverWorkspace";
 import { useNavigate } from "react-router-dom";
+import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 import { handleSafeRouteBack } from "../../lib/safeBackNavigation";
 import { PhotoProvider, PhotoView } from 'react-photo-view';
 import 'react-photo-view/dist/react-photo-view.css';
@@ -1146,6 +1147,7 @@ export default function TripHistory({
   historyLoadingOverride?: boolean;
   historyErrorOverride?: unknown;
 } = {}) {
+  const horizontalHistoryLayout = useHorizontalLayout();
   const navigate = useNavigate();
   useEffect(() => {
     const onEditRejected = (event: Event) => {
@@ -1791,23 +1793,55 @@ export default function TripHistory({
 
   const uniqueMotoristas = React.useMemo(() => {
     const uniqueMap = new Map<string, string>();
-    periodCatalogTrips.forEach((trip) => {
-      const driverId = getCanonicalTripDriverId(trip) || "";
-      const driverName = getCanonicalTripDriverName(trip) || "";
-      if (driverId && driverName && driverName !== "-") uniqueMap.set(driverId, driverName);
-    });
 
-    // Preserve the selected option if the period changes while a driver is selected.
-    if (appliedFilters.motoristaId && !uniqueMap.has(appliedFilters.motoristaId)) {
-      const selectedUser = users.find((user) => user.id === appliedFilters.motoristaId);
-      const selectedName = selectedUser?.name || appliedFilters.motorista;
-      if (selectedName) uniqueMap.set(appliedFilters.motoristaId, selectedName);
+    if (horizontalHistoryLayout) {
+      // Landscape: the dropdown catalog follows the applied period, not the selected driver.
+      periodCatalogTrips.forEach((trip) => {
+        const driverId = getCanonicalTripDriverId(trip) || "";
+        const driverName = getCanonicalTripDriverName(trip) || "";
+        if (driverId && driverName && driverName !== "-") uniqueMap.set(driverId, driverName);
+      });
+
+      // Preserve the selected option if the period changes while a driver is selected.
+      if (appliedFilters.motoristaId && !uniqueMap.has(appliedFilters.motoristaId)) {
+        const selectedUser = users.find((user) => user.id === appliedFilters.motoristaId);
+        const selectedName = selectedUser?.name || appliedFilters.motorista;
+        if (selectedName) uniqueMap.set(appliedFilters.motoristaId, selectedName);
+      }
+    } else {
+      // Portrait: retain the previous member + full-history catalog exactly as before R2.
+      const activeDriverIds = new Set(
+        (allCompanyMembers || [])
+          .filter((member) => {
+            const hasDriverRole = member?.roles?.includes?.("driver");
+            return member?.companyId === activeCompanyId &&
+              member?.status === "active" &&
+              hasDriverRole &&
+              member?.userId;
+          })
+          .map((member) => member.userId),
+      );
+
+      users.forEach((user) => {
+        if (activeDriverIds.has(user.id) && user.name) uniqueMap.set(user.id, user.name);
+      });
+
+      companyHistoryTrips
+        .map((trip) => normalizeTrip(trip as any))
+        .filter((trip) => trip.isValid)
+        .forEach((trip) => {
+          const historyDriverId = getCanonicalTripDriverId(trip) || "";
+          const historyDriverName = getCanonicalTripDriverName(trip) || "";
+          if (historyDriverId && historyDriverName && historyDriverName !== "-" && !uniqueMap.has(historyDriverId)) {
+            uniqueMap.set(historyDriverId, historyDriverName);
+          }
+        });
     }
 
     return Array.from(uniqueMap.entries())
       .map(([id, name]) => ({ id, name }))
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [periodCatalogTrips, appliedFilters.motorista, appliedFilters.motoristaId, users]);
+  }, [horizontalHistoryLayout, periodCatalogTrips, appliedFilters.motorista, appliedFilters.motoristaId, activeCompanyId, allCompanyMembers, companyHistoryTrips, users]);
 
   const companiesMap = React.useMemo(
     () => new Map(companies.map((company) => [company.id, company])),
