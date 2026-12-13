@@ -1,4 +1,4 @@
-name: NVU Windows portable - Android 1.0.687 build 45
+name: NVU Windows B47-A1 - diagnóstico e release portátil
 on:
   push:
     branches: ['integration/nvu-complete-20261212']
@@ -10,77 +10,226 @@ concurrency:
   group: nvu-windows-matched-release
   cancel-in-progress: false
 jobs:
-  windows-portable:
+  windows-preflight:
     runs-on: windows-latest
-    timeout-minutes: 90
-    environment: windows-release
+    timeout-minutes: 75
     permissions:
-      contents: write
+      contents: read
+    env:
+      FORCE_COLOR: '0'
+      NVU_NO_UPDATE_CHECK: '1'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4f0405be8ffd2194c42d8de6735ca67b692506b8
+          ref: 58538fa8c55a7b568968f975bf9e813c369dcdb1
+      - name: Confirmar fonte do Android B47-A1
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD).Trim() -ne '58538fa8c55a7b568968f975bf9e813c369dcdb1') { throw 'Source mismatch' }
       - uses: actions/setup-node@v4
-        with: { node-version: '24', cache: npm }
-      - name: Validate protected Google Desktop credentials
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install root and Windows dependencies
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix desktop/windows ci --no-audit --no-fund
+
+      - name: Build SCS telemetry plugin with MSVC x64
+        run: npm run windows:plugin
+
+      - name: TypeScript validation
+        run: npm run lint
+
+      - name: Generate the real NSIS CRC fixture required by Windows tests
+        working-directory: desktop/windows
+        shell: pwsh
+        run: |
+          @'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { spawnSync } = require('node:child_process');
+          const { getMakeNsisPath } = require('app-builder-lib/out/toolsets/windows');
+          (async () => {
+            const tool = await getMakeNsisPath('1.2.1');
+            let exe = tool.path;
+            const env = { ...process.env, ...(tool.env || {}) };
+            if (exe.toLowerCase().endsWith('.cmd')) {
+              const base = path.dirname(exe);
+              exe = ['windows/makensis.exe', 'windows/Bin/makensis.exe', 'Bin/makensis.exe'].map(p => path.join(base, p)).find(p => fs.existsSync(p));
+              if (!exe) throw Error('NSIS_WINDOWS_BINARY_NOT_FOUND');
+              env.NSISDIR = path.join(base, 'windows');
+            }
+            const cwd = path.resolve('tests/fixtures');
+            const fixture = path.join(cwd, 'nsis-crc.exe');
+            fs.rmSync(fixture, { force: true });
+            const result = spawnSync(exe, ['/V2', 'nsis-crc.nsi'], { cwd, env, stdio: 'inherit', shell: false });
+            if (result.error || result.status !== 0) throw result.error || Error('NSIS_FIXTURE_BUILD_FAILED');
+            if (!fs.existsSync(fixture)) throw Error('NSIS_FIXTURE_NOT_GENERATED');
+            require('./tools/nsis-integrity.cjs').verifyNsisInstaller(fs.readFileSync(fixture));
+            console.log('NSIS_FIXTURE_VERIFIED');
+          })().catch(error => { console.error(error.message); process.exitCode = 1; });
+          '@ | node
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to generate the NSIS CRC fixture.' }
+
+      - name: Windows desktop tests
+        run: npm run test:windows
+
+      - name: Arena Beta access contract
+        run: npm run test:arena-beta-access
+
+      - name: Compilar aplicação Windows sem credenciais privadas (diagnóstico)
+        run: npm run build
+      - name: Compilar executável de diagnóstico sem publicação
+        working-directory: desktop/windows
+        run: npx --no-install electron-builder --win --x64 --dir --publish never
+      - name: Validar executável de diagnóstico
+        shell: pwsh
+        run: |
+          $exe = 'artifacts/windows/win-unpacked/NVU PRO.exe'
+          $versions = Join-Path $env:RUNNER_TEMP 'portable-versions.json'
+          if (-not (Test-Path -LiteralPath $exe)) { throw 'Executable missing' }
+          node -e "require('child_process').execFileSync(process.argv[1], ['--nvu-versions-out=' + process.argv[2]], {timeout: 60000})" $exe $versions
+          if ($LASTEXITCODE -ne 0) { throw 'Diagnostic executable failed' }
+          $report = Get-Content $versions -Raw | ConvertFrom-Json
+          if ($report.app.packaged -ne $true -or $report.web.ok -ne $true -or $report.plugin.packaged.consistent -ne $true) { throw 'Diagnostic executable integrity mismatch' }
+          'Preflight aprovado. ZIP final exige ambiente windows-release autorizado e credenciais protegidas; este diagnóstico não gera pacote distribuível.' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+  windows-portable:
+    needs: windows-preflight
+    environment: windows-release
+    permissions:
+      contents: write
+    env:
+      FORCE_COLOR: '0'
+      NVU_NO_UPDATE_CHECK: '1'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 58538fa8c55a7b568968f975bf9e813c369dcdb1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install root and Windows dependencies
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix desktop/windows ci --no-audit --no-fund
+
+      - name: Configurar login Google Desktop protegido
         shell: pwsh
         env:
           CID: ${{ secrets.NVU_GOOGLE_DESKTOP_CLIENT_ID }}
           CSEC: ${{ secrets.NVU_GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: |
-          if (-not $env:CID -or -not $env:CSEC) { throw 'BLOQUEIO: credenciais protegidas do login Google Desktop ausentes; nenhum pacote publicado.' }
+          if (-not $env:CID -or -not $env:CSEC) { throw 'BLOQUEIO: credenciais protegidas do Google Desktop ausentes; nenhum pacote publicado.' }
+          if ($env:CID -notmatch '^[0-9]+-[a-z0-9-]+\.apps\.googleusercontent\.com$') { throw 'Google Desktop client ID invalid.' }
           @{ clientId = $env:CID; clientSecret = $env:CSEC } | ConvertTo-Json -Compress | Set-Content -Encoding utf8NoBOM desktop/windows/config/google-oauth.json
-      - run: npm ci
-      - run: npm --prefix desktop/windows ci
-      - run: npm run windows:plugin
-      - run: npm run lint
-      - name: Compile real NSIS CRC test fixture
+
+      - name: Build SCS telemetry plugin with MSVC x64
+        run: npm run windows:plugin
+
+      - name: TypeScript validation
+        run: npm run lint
+
+      - name: Generate the real NSIS CRC fixture required by Windows tests
+        working-directory: desktop/windows
         shell: pwsh
-        working-directory: desktop/windows/tests/fixtures
+        run: |
+          @'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { spawnSync } = require('node:child_process');
+          const { getMakeNsisPath } = require('app-builder-lib/out/toolsets/windows');
+          (async () => {
+            const tool = await getMakeNsisPath('1.2.1');
+            let exe = tool.path;
+            const env = { ...process.env, ...(tool.env || {}) };
+            if (exe.toLowerCase().endsWith('.cmd')) {
+              const base = path.dirname(exe);
+              exe = ['windows/makensis.exe', 'windows/Bin/makensis.exe', 'Bin/makensis.exe'].map(p => path.join(base, p)).find(p => fs.existsSync(p));
+              if (!exe) throw Error('NSIS_WINDOWS_BINARY_NOT_FOUND');
+              env.NSISDIR = path.join(base, 'windows');
+            }
+            const cwd = path.resolve('tests/fixtures');
+            const fixture = path.join(cwd, 'nsis-crc.exe');
+            fs.rmSync(fixture, { force: true });
+            const result = spawnSync(exe, ['/V2', 'nsis-crc.nsi'], { cwd, env, stdio: 'inherit', shell: false });
+            if (result.error || result.status !== 0) throw result.error || Error('NSIS_FIXTURE_BUILD_FAILED');
+            if (!fs.existsSync(fixture)) throw Error('NSIS_FIXTURE_NOT_GENERATED');
+            require('./tools/nsis-integrity.cjs').verifyNsisInstaller(fs.readFileSync(fixture));
+            console.log('NSIS_FIXTURE_VERIFIED');
+          })().catch(error => { console.error(error.message); process.exitCode = 1; });
+          '@ | node
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to generate the NSIS CRC fixture.' }
+
+      - name: Windows desktop tests
+        run: npm run test:windows
+
+      - name: Arena Beta access contract
+        run: npm run test:arena-beta-access
+
+      - name: Build portable ZIP
+        run: npm run windows:portable
+
+      - name: Extract, execute and verify the exact ZIP
+        shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $cmd = Get-Command makensis.exe -ErrorAction SilentlyContinue
-          $nsis = if ($cmd) { $cmd.Source } else { Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe' }
-          if (-not (Test-Path -LiteralPath $nsis)) {
-            choco install nsis -y --no-progress
-            if ($LASTEXITCODE -ne 0) { throw 'NSIS installation failed' }
+          $version = (Get-Content desktop/windows/package.json -Raw | ConvertFrom-Json).version
+          $zip = Join-Path (Resolve-Path artifacts/windows) "NVU-PRO-Windows-$version-x64-Portable.zip"
+          if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) { throw "Portable ZIP not found: $zip" }
+          $dest = Join-Path $env:RUNNER_TEMP 'nvu-portable-extracted'
+          Expand-Archive -LiteralPath $zip -DestinationPath $dest -Force
+          $folder = Join-Path $dest "NVU-PRO-Windows-$version"
+          $exe = Join-Path $folder 'NVU PRO.exe'
+          foreach ($f in @($exe, "$folder\resources\app.asar", "$folder\resources\web\index.html", "$folder\resources\web\nvu-build.json", "$folder\resources\plugin\nvu_scs_telemetry.dll", "$folder\LEIA-ME.txt")) {
+            if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { throw "Required file missing from extracted ZIP: $f" }
           }
-          if (-not (Test-Path -LiteralPath $nsis)) { throw 'makensis.exe not found' }
-          & $nsis /V2 nsis-crc.nsi
-          if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath 'nsis-crc.exe')) { throw 'NSIS test fixture compilation failed' }
-      - run: npm run test:windows
-      - run: npm run windows:portable
-      - name: Smoke test actual portable executable
-        shell: pwsh
-        run: |
-          $v = (Get-Content desktop/windows/package.json -Raw | ConvertFrom-Json).version
-          $zip = "artifacts/windows/NVU-PRO-Windows-$v-x64-Portable.zip"
+          $versions = Join-Path $env:RUNNER_TEMP 'portable-versions.json'
+          node -e "require('child_process').execFileSync(process.argv[1], ['--nvu-versions-out=' + process.argv[2]], {timeout: 60000, stdio: 'inherit'})" "$exe" "$versions"
+          if ($LASTEXITCODE -ne 0) { throw 'The extracted NVU PRO.exe did not complete its version smoke test.' }
+          $report = Get-Content $versions -Raw | ConvertFrom-Json
+          if ($report.app.version -ne $version -or $report.app.arch -ne 'x64' -or $report.app.packaged -ne $true -or $report.web.ok -ne $true -or $report.plugin.packaged.consistent -ne $true) {
+            throw 'App, web or plugin version/integrity mismatch in the extracted ZIP.'
+          }
           $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           $expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
-          if ($hash -ne $expected) { throw 'Portable ZIP SHA-256 mismatch' }
-          $dest = Join-Path $env:RUNNER_TEMP 'nvu-extracted'
-          Expand-Archive -LiteralPath $zip -DestinationPath $dest -Force
-          $exe = Join-Path $dest "NVU-PRO-Windows-$v\NVU PRO.exe"
-          if (-not (Test-Path -LiteralPath $exe)) { throw 'Executable missing' }
-          $versions = Join-Path $env:RUNNER_TEMP 'portable-versions.json'
-          node -e "require('child_process').execFileSync(process.argv[1], ['--nvu-versions-out=' + process.argv[2]], {timeout: 60000})" $exe $versions
-          if ($LASTEXITCODE -ne 0) { throw 'Extracted EXE smoke test failed' }
-          $report = Get-Content $versions -Raw | ConvertFrom-Json
-          if ($report.app.version -ne $v -or $report.app.arch -ne 'x64' -or $report.app.packaged -ne $true -or $report.web.ok -ne $true -or $report.plugin.packaged.consistent -ne $true) { throw 'Portable version or integrity mismatch' }
-      - name: Restricted draft release (not public artifacts)
+          if ($hash -ne $expected) { throw 'Portable ZIP SHA-256 mismatch.' }
+          $signature = (Get-AuthenticodeSignature -LiteralPath $exe).Status
+          $report | ConvertTo-Json -Depth 10 | Set-Content -Encoding utf8 artifacts/windows/portable-versions.json
+          "PORTABLE_VERIFIED version=$version sha256=$hash signature=$signature oauth=protected-desktop" | Tee-Object -FilePath artifacts/windows/portable-verification.txt
+          "### Windows portable ZIP" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "- Version: $version (x64)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "- SHA-256: $hash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "- Extracted EXE smoke test: passed" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "- Digital signature: $signature (community build; unsigned is expected)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Publicar ZIP em rascunho restrito com a mesma numeração Android
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          $ErrorActionPreference = 'Stop'
           $v = (Get-Content desktop/windows/package.json -Raw | ConvertFrom-Json).version
-          $tag = "windows-1.0.687-android-b45-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)"
-          $zip = "artifacts/windows/NVU-PRO-Windows-$v-x64-Portable.zip"
-          if (-not (Test-Path -LiteralPath $zip)) { throw 'Portable ZIP missing' }
-          $name = "NVU-PRO-Windows-1.0.687-B45-W$($env:GITHUB_RUN_NUMBER)-A$($env:GITHUB_RUN_ATTEMPT)-x64-Portable.zip"
-          $namedZip = Join-Path 'artifacts/windows' $name
-          Move-Item -LiteralPath $zip -Destination $namedZip
-          $hash = (Get-FileHash -LiteralPath $namedZip -Algorithm SHA256).Hash.ToLowerInvariant()
-          [IO.File]::WriteAllText("$namedZip.sha256", "$hash  $name`n", [Text.UTF8Encoding]::new($false))
-          @{ androidVersion = '1.0.687'; androidBuild = 45; windowsVersion = $v; sourceCommit = '4f0405be8ffd2194c42d8de6735ca67b692506b8'; windowsRun = $env:GITHUB_RUN_ID; windowsAttempt = $env:GITHUB_RUN_ATTEMPT; file = $name; sha256 = $hash } | ConvertTo-Json | Set-Content -Encoding utf8 artifacts/windows/matched-release.json
-          gh release create $tag --draft --target 4f0405be8ffd2194c42d8de6735ca67b692506b8 --title "NVU PRO Windows - 1.0.687 B45 ($v, nao assinado)" --notes "Mesma fonte da build Android 45. ZIP para extrair e abrir NVU PRO.exe. Distribuicao restrita: contem configuracao OAuth Desktop. Nao publicar automaticamente." $namedZip "$namedZip.sha256" artifacts/windows/matched-release.json
+          $a = (Get-Content NVU_RELEASE_METADATA.json -Raw | ConvertFrom-Json).androidVersion
+          $build = "B47-A1-W$($env:GITHUB_RUN_NUMBER)-A$($env:GITHUB_RUN_ATTEMPT)"
+          $old = "artifacts/windows/NVU-PRO-Windows-$v-x64-Portable.zip"
+          $zip = "artifacts/windows/NVU-PRO-$a-$build-Windows-x64-Portable.zip"
+          Move-Item -LiteralPath $old -Destination $zip
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("$zip.sha256", "$hash  $([IO.Path]::GetFileName($zip))`n", [Text.UTF8Encoding]::new($false))
+          $delivery = @{ androidVersion = $a; windowsVersion = $v; build = $build; commit = '58538fa8c55a7b568968f975bf9e813c369dcdb1'; files = @(@{ name = [IO.Path]::GetFileName($zip); bytes = (Get-Item -LiteralPath $zip).Length; sha256 = $hash }) }
+          $delivery | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8NoBOM artifacts/windows/zip-delivery.json
+          $tag = "windows-$a-$build-$($env:GITHUB_RUN_ID)"
+          gh release create $tag --draft --target 58538fa8c55a7b568968f975bf9e813c369dcdb1 --title "NVU PRO $a $build Windows (desktop $v, sem assinatura)" --notes "ZIP para extrair e abrir NVU PRO.exe. Candidato sem assinatura digital. Commit 58538fa8c55a7b568968f975bf9e813c369dcdb1. Configuração OAuth Desktop protegida: distribuição restrita, não publicar automaticamente." $zip "$zip.sha256" artifacts/windows/zip-delivery.json artifacts/windows/portable-verification.txt
           if ($LASTEXITCODE -ne 0) { throw 'Falha ao criar rascunho restrito' }
+      - name: Limpar configuração OAuth do runner
+        if: always()
+        shell: pwsh
+        run: git restore -- desktop/windows/config/google-oauth.json
