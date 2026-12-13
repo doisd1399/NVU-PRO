@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useState } from "react";
 import { cn } from "../../lib/utils";
+import { NVU_METRIC_MOTION_MS } from "./AnimatedMetric";
 
 type OperationProgressBarProps = {
   percent: number;
@@ -19,7 +20,7 @@ export function OperationProgressBar({
   percent,
   replayKey = "operation-progress",
   minimumVisiblePercent = 3,
-  durationMs = 850,
+  durationMs = NVU_METRIC_MOTION_MS,
   trackClassName,
   fillClassName,
 }: OperationProgressBarProps) {

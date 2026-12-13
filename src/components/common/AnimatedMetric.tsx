@@ -3,6 +3,9 @@ import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 
 /** Visual-only count-up: the final value remains in the DOM/accessibility tree
  * throughout, so finance values, copying and assistive readers stay exact. */
+/** Duração da contagem dos números e do preenchimento das barras (1.0.691: mais calma, era 900/850 ms). */
+export const NVU_METRIC_MOTION_MS = 1400;
+
 export function AnimatedMetric({ value }: { value: string | number }) {
   const text = String(value);
   const horizontal = useHorizontalLayout();
@@ -21,7 +24,7 @@ export function AnimatedMetric({ value }: { value: string | number }) {
     let frame = 0, started: number | null = null;
     const tick = (time: number) => {
       started ??= time;
-      const progress = Math.min(1, (time - started) / 900);
+      const progress = Math.min(1, (time - started) / NVU_METRIC_MOTION_MS);
       setDisplay(progress === 1 ? text : text.replace(match[0], format.format(number * (1 - (1 - progress) ** 3))));
       if (progress < 1) frame = requestAnimationFrame(tick);
     };

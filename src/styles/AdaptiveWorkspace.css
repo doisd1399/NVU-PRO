@@ -26,6 +26,13 @@
    padding: 0 12px !important; background: var(--rh-bg, var(--nvu-page)) !important;
    color: var(--nvu-text) !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important;
   }
+  /* The bar sits below the Android status bar: paint that strip with the bar's own
+     surface so scrolled content never shows behind the status icons. */
+  .nvu-workspace-shell > :is(.nvu-native-header, .nvu-admin-header)::before {
+   content: "" !important; position: absolute !important; bottom: 100% !important;
+   left: calc(-1 * var(--nvu-safe-left)) !important; right: calc(-1 * var(--nvu-safe-right)) !important;
+   height: var(--nvu-safe-top) !important; background: inherit !important; pointer-events: none !important;
+  }
   .nvu-workspace-shell > header :is(.nvu-native-menu-button, .nvu-admin-menu-button, .nvu-notification-trigger, .nvu-admin-avatar-button) { width: 32px !important; height: 32px !important; min-height: 32px !important; padding: 0 !important; }
   .nvu-workspace-shell > header :is(svg) { width: 19px !important; height: 19px !important; }
   .nvu-workspace-shell > header :is(.nvu-profile-avatar-button, .nvu-admin-avatar-button) > * { width: 30px !important; height: 30px !important; }
@@ -134,7 +141,7 @@
   .nvu-animated-metric, .nvu-animated-metric > span { font: inherit !important; color: inherit !important; letter-spacing: inherit !important; }
   .nvu-animated-metric[data-animating="true"] > span { opacity: 0; }
   .nvu-animated-metric[data-animating="true"]::after { content: attr(data-display-value); position: absolute; inset: 0; white-space: nowrap; color: inherit; }
-  .nvu-premium-progress { transform-origin: left; animation: nvu-progress-reveal 1000ms cubic-bezier(.22,1,.36,1) both; }
+  .nvu-premium-progress { transform-origin: left; animation: nvu-progress-reveal 1500ms cubic-bezier(.22,1,.36,1) both; }
   @keyframes nvu-progress-reveal { from { transform: scaleX(0); } to { transform: scaleX(1); } }
   @keyframes nvu-work-reveal { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
   @media (max-height: 360px) {
