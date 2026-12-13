@@ -12,7 +12,7 @@ fs.mkdirSync(outputDir, { recursive: true });
 const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
 if (!sdk) throw Error("ANDROID_HOME ausente");
 const adb = path.join(sdk, "platform-tools", process.platform === "win32" ? "adb.exe" : "adb");
-const apk = path.join(outputDir, "NVU-PRO-1.0.687-RELEASE.apk");
+const apk = path.join(outputDir, "NVU-PRO-1.0.688-RELEASE.apk");
 if (!fs.existsSync(apk) || fs.statSync(apk).size < 1024 * 1024) {
   throw Error("APK release ausente/inválido");
 }
@@ -84,8 +84,8 @@ call(["install", "-r", apk], 180000);
 const installed = call(["shell", "pm", "path", "com.nvu.operacional"]);
 if (!installed.includes("package:")) throw Error("PackageManager não confirmou com.nvu.operacional");
 const packageInfo = call(["shell", "dumpsys", "package", "com.nvu.operacional"]);
-if (!packageInfo.includes("versionName=1.0.687")) {
-  throw Error("Versão instalada não corresponde ao release 1.0.687");
+if (!packageInfo.includes("versionName=1.0.688")) {
+  throw Error("Versão instalada não corresponde ao release 1.0.688");
 }
 call(["shell", "am", "force-stop", "com.nvu.operacional"]);
 call(["logcat", "-c"]);
@@ -203,7 +203,7 @@ if (!resumed.includes("com.nvu.operacional") || !resumed.includes("MainActivity"
 }
 
 console.log(
-  "ANDROID_RELEASE_SMOKE_PASS: signed production package 1.0.687 installed; MainActivity resumed; NVU portal visible with action " +
+  "ANDROID_RELEASE_SMOKE_PASS: signed production package 1.0.688 installed; MainActivity resumed; NVU portal visible with action " +
   inspection.availableActions.join(", ") +
   "; no NVU crash/ANR." +
   (recoveredSystemAnr ? " A transient Android system ANR was captured and recovered." : ""),
