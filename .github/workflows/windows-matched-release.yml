@@ -1,9 +1,6 @@
-name: NVU Windows B47-A1 - diagnóstico e release portátil
+name: NVU Windows - validar e empacotar o mesmo commit do Android
 on:
-  push:
-    branches: ['integration/nvu-complete-20261212']
-    paths: ['.github/workflows/windows-matched-release.yml']
-  workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 concurrency:
@@ -22,11 +19,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 58538fa8c55a7b568968f975bf9e813c369dcdb1
-      - name: Confirmar fonte do Android B47-A1
+          ref: ${{ github.sha }}
+      - name: Confirmar fonte do Android
         shell: pwsh
         run: |
-          if ((git rev-parse HEAD).Trim() -ne '58538fa8c55a7b568968f975bf9e813c369dcdb1') { throw 'Source mismatch' }
+          if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Source mismatch' }
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -110,19 +107,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 58538fa8c55a7b568968f975bf9e813c369dcdb1
+          ref: ${{ github.sha }}
       - name: Validar autorização e reservar rascunho restrito antes do build
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.NVU_WINDOWS_RELEASE_TOKEN || github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          if ((git rev-parse HEAD).Trim() -ne '58538fa8c55a7b568968f975bf9e813c369dcdb1') { throw 'Source mismatch' }
+          if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Source mismatch' }
           $v = (Get-Content desktop/windows/package.json -Raw | ConvertFrom-Json).version
           $a = (Get-Content NVU_RELEASE_METADATA.json -Raw | ConvertFrom-Json).androidVersion
-          $build = "B47-A1-W$($env:GITHUB_RUN_NUMBER)-A$($env:GITHUB_RUN_ATTEMPT)"
+          $build = "B$($env:GITHUB_RUN_NUMBER)-A$($env:GITHUB_RUN_ATTEMPT)"
           $tag = "windows-$a-$build-$($env:GITHUB_RUN_ID)"
-          gh release create $tag --draft --target 58538fa8c55a7b568968f975bf9e813c369dcdb1 --title "NVU PRO $a $build Windows (desktop $v, sem assinatura)" --notes "Candidato restrito, ainda em validação. ZIP para extrair e abrir NVU PRO.exe. Commit 58538fa8c55a7b568968f975bf9e813c369dcdb1. Não publicar automaticamente."
+          gh release create $tag --draft --target $env:GITHUB_SHA --title "NVU PRO $a $build Windows (desktop $v, sem assinatura)" --notes "Candidato restrito, ainda em validação. ZIP para extrair e abrir NVU PRO.exe. Commit $env:GITHUB_SHA. Não publicar automaticamente."
           if ($LASTEXITCODE -ne 0) { throw 'BLOQUEIO: criação de rascunho negada. Verifique NVU_WINDOWS_RELEASE_TOKEN no ambiente windows-release (Contents: write; Workflows: write quando exigido pelo commit). Nenhum ZIP com OAuth será publicado.' }
           $draft = gh release view $tag --json isDraft | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0 -or $draft.isDraft -ne $true) { throw 'Release não confirmado como rascunho restrito.' }
@@ -234,13 +231,13 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $v = (Get-Content desktop/windows/package.json -Raw | ConvertFrom-Json).version
           $a = (Get-Content NVU_RELEASE_METADATA.json -Raw | ConvertFrom-Json).androidVersion
-          $build = "B47-A1-W$($env:GITHUB_RUN_NUMBER)-A$($env:GITHUB_RUN_ATTEMPT)"
+          $build = "B$($env:GITHUB_RUN_NUMBER)-A$($env:GITHUB_RUN_ATTEMPT)"
           $old = "artifacts/windows/NVU-PRO-Windows-$v-x64-Portable.zip"
           $zip = "artifacts/windows/NVU-PRO-$a-$build-Windows-x64-Portable.zip"
           Move-Item -LiteralPath $old -Destination $zip
           $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           [IO.File]::WriteAllText("$zip.sha256", "$hash  $([IO.Path]::GetFileName($zip))`n", [Text.UTF8Encoding]::new($false))
-          $delivery = @{ androidVersion = $a; windowsVersion = $v; build = $build; commit = '58538fa8c55a7b568968f975bf9e813c369dcdb1'; files = @(@{ name = [IO.Path]::GetFileName($zip); bytes = (Get-Item -LiteralPath $zip).Length; sha256 = $hash }) }
+          $delivery = @{ androidVersion = $a; windowsVersion = $v; build = $build; commit = $env:GITHUB_SHA; files = @(@{ name = [IO.Path]::GetFileName($zip); bytes = (Get-Item -LiteralPath $zip).Length; sha256 = $hash }) }
           $delivery | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8NoBOM artifacts/windows/zip-delivery.json
           $tag = $env:NVU_WINDOWS_DRAFT_TAG
           if ($tag -ne "windows-$a-$build-$($env:GITHUB_RUN_ID)") { throw "Draft tag mismatch" }
