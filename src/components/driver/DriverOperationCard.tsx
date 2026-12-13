@@ -87,7 +87,7 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
     <section className="nvu-pro-maintenance" role="status" aria-label="Modo de envio em manutenção">
       <span className="nvu-pro-maintenance-eyebrow">ENVIO EM MANUTENÇÃO</span>
       <p>{proInvite.maintenanceMessage}</p>
-      <button type="button" onClick={proInvite.onCloseMaintenance}>Entendi</button>
+      <button type="button" onClick={proInvite?.onCloseMaintenance}>Entendi</button>
     </section>
   ) : (
     <section className="nvu-pro-invite" role="region" aria-label="Convite do assistente PRO">

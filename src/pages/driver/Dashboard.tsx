@@ -160,7 +160,6 @@ function DashboardComponent({
   const hasAutomaticQueues=Boolean(automatic?.view?.queues.length);
   // Deitado ou tela larga: Trabalho atual dividido (foto | operação). Em pé fica a composição de sempre.
   const landscapeWorkspace = useHorizontalLayout();
-  useEffect(() => { if (!landscapeWorkspace) setShowProInvite(false); }, [landscapeWorkspace]);
   // Horizontal "Painel do motorista" layout; portrait keeps the original structure.
   const { suspension: operationalSuspension } = useOperationalSuspension(
     currentUser as any,
@@ -222,6 +221,7 @@ function DashboardComponent({
   const [isGtoModeDialogOpen, setIsGtoModeDialogOpen] = useState(false);
   const [showProInvite, setShowProInvite] = useState(false);
   const [maintenanceMode, setMaintenanceMode] = useState<GtoWorkMode | null>(null);
+  useEffect(() => { if (!landscapeWorkspace) setShowProInvite(false); }, [landscapeWorkspace]);
   const [isSimpleAutomationStarting, setIsSimpleAutomationStarting] = useState(false);
   const [isWorkModeChecking, setIsWorkModeChecking] = useState(false);
   const workModePendingRef = React.useRef(false);
