@@ -22,7 +22,6 @@ import {
 import { cn } from "../lib/utils";
 import { StableImage } from "./common/StableImage";
 import "./MenuRota.css";
-import "../styles/HorizontalR2.css";
 
 export type GlobalMenuProfile = "driver" | "company";
 
