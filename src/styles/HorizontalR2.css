@@ -141,10 +141,14 @@
     .nvu-pro-maintenance-eyebrow { color: #f0c77a; font-size: 10px; font-weight: 850; letter-spacing: .13em; }
     .nvu-pro-maintenance { border-color: rgba(240, 199, 122, .42); }
 
-    .nvu-landscape-dashboard .nvu-idle-menu-list { gap: 5px !important; }
-    .nvu-landscape-dashboard .nvu-idle-menu-item { min-height: 38px !important; padding: 5px 9px !important; gap: 8px !important; border-radius: 10px !important; }
-    .nvu-landscape-dashboard .nvu-idle-menu-item svg { width: 16px !important; height: 16px !important; }
-    .nvu-landscape-dashboard .nvu-idle-menu-item span { font-size: 11px !important; }
+    .nvu-driver-idle-workspace .nvu-idle-menu-heading { padding-bottom: 7px !important; font-size: 12px !important; }
+    .nvu-driver-idle-workspace .nvu-idle-menu-list { gap: 4px !important; }
+    .nvu-driver-idle-workspace .nvu-idle-menu-item { min-height: 38px !important; padding: 5px 8px !important; gap: 7px !important; border-radius: 9px !important; }
+    .nvu-driver-idle-workspace .nvu-idle-menu-icon { width: 17px !important; height: 17px !important; }
+    .nvu-driver-idle-workspace .nvu-idle-menu-label { gap: 2px !important; font-size: 11.5px !important; line-height: 1.2 !important; }
+    .nvu-driver-idle-workspace .nvu-idle-menu-label small { font-size: 9.5px !important; line-height: 1.15 !important; }
+    .nvu-driver-idle-workspace .nvu-idle-menu-arrow { width: 26px !important; height: 26px !important; border-radius: 8px !important; }
+    .nvu-driver-idle-workspace .nvu-idle-menu-arrow svg { width: 14px !important; height: 14px !important; }
 
     .nvu-admin-shell-content:has(.nvu-trip-history) .nvu-trip-history { display: flex !important; flex-direction: column !important; min-height: 0 !important; height: calc(100dvh - 64px) !important; max-height: calc(100dvh - 64px) !important; overflow: hidden !important; padding-bottom: 8px !important; }
     .nvu-trip-history[data-nvu-history-mode="trips"] { max-width: none !important; }
@@ -159,8 +163,10 @@
     .nvu-trip-history-period-options button { min-height: 30px !important; padding: 5px 9px !important; font-size: 10.5px !important; }
     .nvu-trip-history-date-range { grid-column: 2 !important; grid-row: 1 / span 2 !important; align-self: stretch !important; max-width: 260px !important; }
     .nvu-trip-history-filter-apply { grid-column: 2 !important; min-width: 110px !important; min-height: 31px !important; padding: 5px 10px !important; font-size: 11px !important; }
-    .nvu-trip-history-list { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-items: start !important; align-content: start !important; gap: 10px !important; flex: 1 1 auto !important; min-height: 0 !important; max-height: calc(100dvh - 170px) !important; overflow-y: auto !important; overscroll-behavior: contain; padding-bottom: 96px !important; }
+    .nvu-trip-history-list { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-items: start !important; align-content: start !important; gap: 10px !important; flex: 1 1 auto !important; min-height: 0 !important; max-height: calc(100dvh - 170px) !important; overflow-y: auto !important; overscroll-behavior: contain; padding-bottom: 14px !important; }
     .nvu-admin-shell-content:has(.nvu-trip-history) .nvu-trip-history-list { max-height: none !important; }
+    .nvu-trip-history[data-nvu-history-summary="visible"] .nvu-trip-history-list { padding-bottom: 96px !important; }
+    .nvu-trip-history[data-nvu-history-summary="hidden"] .nvu-trip-history-list { padding-bottom: 14px !important; }
     .nvu-trip-history-list > :not(.nvu-trip-card) { grid-column: 1 / -1 !important; }
     .nvu-trip-card { display: flex !important; flex-direction: column !important; min-width: 0 !important; min-height: 148px !important; padding: 10px !important; border-radius: 12px !important; box-shadow: 0 2px 8px rgba(15, 23, 42, .045) !important; }
     .nvu-trip-card-top { display: flex !important; align-items: flex-start !important; gap: 8px !important; padding-bottom: 6px !important; }

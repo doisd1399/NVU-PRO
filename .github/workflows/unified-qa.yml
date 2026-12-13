@@ -190,7 +190,7 @@ jobs:
             dist-apk/SHA256.txt
             dist-apk/APKSIGNER_REPORT.txt
             dist-apk/RELEASE_PROVENANCE.md
-            dist-apk/release-window.xml
+            dist-apk/release-window*.xml
             dist-apk/release-screen-*.png
             dist-apk/release-diagnostics-*.txt
             qa/results/

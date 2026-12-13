@@ -2285,6 +2285,7 @@ export default function TripHistory({
   return (
     <div
       data-nvu-history-mode={compactDriverView ? "activity" : "trips"}
+      data-nvu-history-summary={hideFloatingSummary || compactDriverView ? "hidden" : "visible"}
       className={cn(
         "nvu-trip-history flex flex-col w-full relative",
         compactDriverView || hideFloatingSummary ? "pb-0" : !embeddedJob && !isInsideAdminTab

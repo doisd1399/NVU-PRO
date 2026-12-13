@@ -12,7 +12,7 @@ fs.mkdirSync(outputDir, { recursive: true });
 const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
 if (!sdk) throw Error("ANDROID_HOME ausente");
 const adb = path.join(sdk, "platform-tools", process.platform === "win32" ? "adb.exe" : "adb");
-const apk = path.join(outputDir, "NVU-PRO-1.0.689-RELEASE.apk");
+const apk = path.join(outputDir, "NVU-PRO-1.0.690-RELEASE.apk");
 if (!fs.existsSync(apk) || fs.statSync(apk).size < 1024 * 1024) {
   throw Error("APK release ausente/inválido");
 }
@@ -78,14 +78,74 @@ function captureDiagnostics(label) {
   }
 }
 
+async function captureOrientation(label, rotation, expected) {
+  call(["shell", "settings", "put", "system", "accelerometer_rotation", "0"]);
+  call(["shell", "settings", "put", "system", "user_rotation", String(rotation)]);
+  await sleep(6500);
+
+  const remoteXml = "/sdcard/nvu-release-" + label + ".xml";
+  const localXml = path.join(outputDir, "release-window-" + label + ".xml");
+  let xml = "";
+  let inspection = null;
+  let lastError = "";
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      call(["shell", "rm", "-f", remoteXml]);
+      call(["shell", "uiautomator", "dump", "--compressed", remoteXml], 20000);
+      pull(remoteXml, localXml);
+      xml = fs.readFileSync(localXml, "utf8");
+
+      const bounds = [...xml.matchAll(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)]
+        .map((match) => ({
+          width: Number(match[3]) - Number(match[1]),
+          height: Number(match[4]) - Number(match[2]),
+        }))
+        .sort((a, b) => (b.width * b.height) - (a.width * a.height))[0];
+      if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
+        throw Error("Não foi possível ler os limites da janela após a rotação.");
+      }
+      const orientationMatches = expected === "landscape"
+        ? bounds.width > bounds.height
+        : bounds.height > bounds.width;
+      if (!orientationMatches) {
+        throw Error("A janela não entrou em " + expected + ": " + bounds.width + "x" + bounds.height);
+      }
+
+      inspection = inspectPortalUiXml(xml);
+      if (inspection.ok) break;
+      lastError = JSON.stringify(inspection);
+    } catch (error) {
+      lastError = String(error?.message || error);
+    }
+    await sleep(2500);
+  }
+
+  if (!inspection?.ok) {
+    captureDiagnostics("orientation-" + label + "-failed");
+    throw Error("Falha ao validar NVU em " + expected + ". " + lastError);
+  }
+
+  const remotePng = "/sdcard/nvu-release-" + label + ".png";
+  call(["shell", "screencap", "-p", remotePng], 30000);
+  pull(remotePng, path.join(outputDir, "release-screen-" + label + ".png"));
+
+  const resumedState = await waitForMainActivity();
+  if (!resumedState.includes("com.nvu.operacional") || !resumedState.includes("MainActivity")) {
+    captureDiagnostics("orientation-" + label + "-activity-lost");
+    throw Error("MainActivity saiu do primeiro plano após rotação para " + expected);
+  }
+  return inspection;
+}
+
 call(["shell", "getprop", "sys.boot_completed"]);
 await sleep(20000);
 call(["install", "-r", apk], 180000);
 const installed = call(["shell", "pm", "path", "com.nvu.operacional"]);
 if (!installed.includes("package:")) throw Error("PackageManager não confirmou com.nvu.operacional");
 const packageInfo = call(["shell", "dumpsys", "package", "com.nvu.operacional"]);
-if (!packageInfo.includes("versionName=1.0.689")) {
-  throw Error("Versão instalada não corresponde ao release 1.0.689");
+if (!packageInfo.includes("versionName=1.0.690")) {
+  throw Error("Versão instalada não corresponde ao release 1.0.690");
 }
 call(["shell", "am", "force-stop", "com.nvu.operacional"]);
 call(["logcat", "-c"]);
@@ -189,6 +249,10 @@ if (!inspection?.ok) {
   );
 }
 
+await captureOrientation("landscape", 1, "landscape");
+await captureOrientation("portrait-return", 0, "portrait");
+call(["shell", "settings", "put", "system", "accelerometer_rotation", "1"]);
+
 const logs = call(["logcat", "-d", "-v", "threadtime"], 45000);
 const hasNvuFatal = /FATAL EXCEPTION/.test(logs) && /Process: com\.nvu\.operacional/.test(logs);
 const hasNvuAnr = /ANR in com\.nvu\.operacional/.test(logs);
@@ -203,8 +267,8 @@ if (!resumed.includes("com.nvu.operacional") || !resumed.includes("MainActivity"
 }
 
 console.log(
-  "ANDROID_RELEASE_SMOKE_PASS: signed production package 1.0.689 installed; MainActivity resumed; NVU portal visible with action " +
+  "ANDROID_RELEASE_SMOKE_PASS: signed production package 1.0.690 installed; MainActivity resumed; NVU portal visible with action " +
   inspection.availableActions.join(", ") +
-  "; no NVU crash/ANR." +
+  "; landscape + portrait-return layouts verified; no NVU crash/ANR." +
   (recoveredSystemAnr ? " A transient Android system ANR was captured and recovered." : ""),
 );
