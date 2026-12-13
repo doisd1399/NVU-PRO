@@ -11,6 +11,7 @@ import { mergePendingHistoryTrips, isPendingHistoryTrip } from "../../lib/pendin
 import { isDefinitelyOffline } from "../../lib/connectivity";
 import { driverDateLabel, driverDayKey, driverMonthOptions, driverMonthRange, groupDriverTripsByDay } from "../../lib/driverWorkspace";
 import { useNavigate } from "react-router-dom";
+import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 import { handleSafeRouteBack } from "../../lib/safeBackNavigation";
 import { PhotoProvider, PhotoView } from 'react-photo-view';
 import 'react-photo-view/dist/react-photo-view.css';
@@ -1146,6 +1147,7 @@ export default function TripHistory({
   historyLoadingOverride?: boolean;
   historyErrorOverride?: unknown;
 } = {}) {
+  const horizontalHistoryLayout = useHorizontalLayout();
   const navigate = useNavigate();
   useEffect(() => {
     const onEditRejected = (event: Event) => {
@@ -1777,53 +1779,69 @@ export default function TripHistory({
     return () => observer.disconnect();
   }, [canonicalHistoryTrips.length, hasMore, loading, compactDriverView]);
 
-  // Motoristas disponíveis = membros atuais + qualquer motorista que tenha
-  // viagem válida no histórico. Assim ex-membros continuam selecionáveis.
+  // The dropdown catalog follows the applied period, but the actual history list
+  // remains governed by canonicalHistoryTrips and is never truncated by this catalog.
+  const periodCatalogTrips = React.useMemo(
+    () => filterAndSortTripHistory(identityNormalizedHistoryTrips, {
+      includePending: true,
+      periodPreset: appliedFilters.periodoPreset,
+      customStartDate: appliedFilters.periodoInicio,
+      customEndDate: appliedFilters.periodoFim,
+    }),
+    [identityNormalizedHistoryTrips, appliedFilters.periodoFim, appliedFilters.periodoInicio, appliedFilters.periodoPreset],
+  );
+
   const uniqueMotoristas = React.useMemo(() => {
     const uniqueMap = new Map<string, string>();
 
-    const activeDriverIds = new Set(
-      (allCompanyMembers || [])
-        .filter((member) => {
-          const hasDriverRole =
-            member?.roles?.includes?.("driver");
-          return (
-            member?.companyId === activeCompanyId &&
-            member?.status === "active" &&
-            hasDriverRole &&
-            member?.userId
-          );
-        })
-        .map((member) => member.userId),
-    );
-
-    users.forEach((user) => {
-      if (activeDriverIds.has(user.id) && user.name) {
-        uniqueMap.set(user.id, user.name);
-      }
-    });
-
-    companyHistoryTrips
-      .map((trip) => normalizeTrip(trip as any))
-      .filter((trip) => trip.isValid)
-      .forEach((trip) => {
-        const historyDriverId = getCanonicalTripDriverId(trip) || "";
-        const historyDriverName = getCanonicalTripDriverName(trip) || "";
-
-        if (
-          historyDriverId &&
-          historyDriverName &&
-          historyDriverName !== "-" &&
-          !uniqueMap.has(historyDriverId)
-        ) {
-          uniqueMap.set(historyDriverId, historyDriverName);
-        }
+    if (horizontalHistoryLayout) {
+      // Landscape: the dropdown catalog follows the applied period, not the selected driver.
+      periodCatalogTrips.forEach((trip) => {
+        const driverId = getCanonicalTripDriverId(trip) || "";
+        const driverName = getCanonicalTripDriverName(trip) || "";
+        if (driverId && driverName && driverName !== "-") uniqueMap.set(driverId, driverName);
       });
+
+      // Preserve the selected option if the period changes while a driver is selected.
+      if (appliedFilters.motoristaId && !uniqueMap.has(appliedFilters.motoristaId)) {
+        const selectedUser = users.find((user) => user.id === appliedFilters.motoristaId);
+        const selectedName = selectedUser?.name || appliedFilters.motorista;
+        if (selectedName) uniqueMap.set(appliedFilters.motoristaId, selectedName);
+      }
+    } else {
+      // Portrait: retain the previous member + full-history catalog exactly as before R2.
+      const activeDriverIds = new Set(
+        (allCompanyMembers || [])
+          .filter((member) => {
+            const hasDriverRole = member?.roles?.includes?.("driver");
+            return member?.companyId === activeCompanyId &&
+              member?.status === "active" &&
+              hasDriverRole &&
+              member?.userId;
+          })
+          .map((member) => member.userId),
+      );
+
+      users.forEach((user) => {
+        if (activeDriverIds.has(user.id) && user.name) uniqueMap.set(user.id, user.name);
+      });
+
+      companyHistoryTrips
+        .map((trip) => normalizeTrip(trip as any))
+        .filter((trip) => trip.isValid)
+        .forEach((trip) => {
+          const historyDriverId = getCanonicalTripDriverId(trip) || "";
+          const historyDriverName = getCanonicalTripDriverName(trip) || "";
+          if (historyDriverId && historyDriverName && historyDriverName !== "-" && !uniqueMap.has(historyDriverId)) {
+            uniqueMap.set(historyDriverId, historyDriverName);
+          }
+        });
+    }
 
     return Array.from(uniqueMap.entries())
       .map(([id, name]) => ({ id, name }))
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [activeCompanyId, allCompanyMembers, companyHistoryTrips, users]);
+  }, [horizontalHistoryLayout, periodCatalogTrips, appliedFilters.motorista, appliedFilters.motoristaId, activeCompanyId, allCompanyMembers, companyHistoryTrips, users]);
 
   const companiesMap = React.useMemo(
     () => new Map(companies.map((company) => [company.id, company])),
@@ -2266,6 +2284,8 @@ export default function TripHistory({
 
   return (
     <div
+      data-nvu-history-mode={compactDriverView ? "activity" : "trips"}
+      data-nvu-history-summary={hideFloatingSummary || compactDriverView ? "hidden" : "visible"}
       className={cn(
         "nvu-trip-history flex flex-col w-full relative",
         compactDriverView || hideFloatingSummary ? "pb-0" : !embeddedJob && !isInsideAdminTab
@@ -2311,7 +2331,7 @@ export default function TripHistory({
               </h1>
             </div>
             {!hideDriverFilter && (
-              <div className="flex items-center pl-8 mt-1.5">
+              <div className="nvu-trip-history-driver-filter flex items-center pl-8 mt-1.5">
                 <div className="flex items-center bg-transparent border border-gray-200 dark:border-nvu-line rounded-lg px-2 py-0.5 hover:bg-gray-50 dark:hover:bg-nvu-surface transition-colors max-w-[160px] sm:max-w-[200px]">
                   <ModalSelect title="Filtrar por motorista"
                     value={pendingFilters.motoristaId}
@@ -2343,7 +2363,7 @@ export default function TripHistory({
           </div>
         )}
         {!hideHeaderActions && (
-        <div className="flex items-center gap-4 mt-1 mr-2">
+        <div className="nvu-trip-history-header-actions flex items-center gap-4 mt-1 mr-2">
           <button
             onClick={() => {
               if (expandedTrips.size > 0) {
@@ -2381,8 +2401,8 @@ export default function TripHistory({
 
       {/* Filter Card inline */}
       {showFilters && !embeddedJob && (
-        <div className="bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line rounded-xl p-3 mb-5 shadow-sm flex flex-col gap-3 animate-in fade-in slide-in-from-top-2 duration-200">
-          <div>
+        <div className="nvu-trip-history-filter-panel bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line rounded-xl p-3 mb-5 shadow-sm flex flex-col gap-3 animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="nvu-trip-history-period-options">
             <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1 block">
               Período
             </label>
@@ -2413,7 +2433,7 @@ export default function TripHistory({
           </div>
 
           {pendingFilters.periodoPreset === "data" && (
-            <div className="pt-2 animate-in fade-in duration-200 flex justify-center">
+            <div className="nvu-trip-history-date-range pt-2 animate-in fade-in duration-200 flex justify-center">
               <DateRangeCalendar
                 startDate={
                   pendingFilters.periodoInicio
@@ -2442,7 +2462,7 @@ export default function TripHistory({
               setAppliedFilters(pendingFilters);
               setShowFilters(false);
             }}
-            className="w-full mt-2 bg-blue-600 hover:bg-blue-700 text-white text-[13px] font-semibold py-2 px-4 rounded-lg transition-colors flex items-center justify-center gap-2"
+            className="nvu-trip-history-filter-apply w-full mt-2 bg-blue-600 hover:bg-blue-700 text-white text-[13px] font-semibold py-2 px-4 rounded-lg transition-colors flex items-center justify-center gap-2"
           >
             Aplicar Filtros
           </button>
@@ -2573,7 +2593,7 @@ export default function TripHistory({
 
       {/* Fixed Bottom Summary Bar */}
       {!hideFloatingSummary && !compactDriverView && (!hideHeader || embeddedJob || isInsideAdminTab) && (
-        <div className="fixed bottom-6 md:bottom-8 z-30 flex flex-col items-end pointer-events-none right-4 md:right-8 pb-[env(safe-area-inset-bottom,0px)]">
+        <div className="nvu-trip-history-summary fixed bottom-6 md:bottom-8 z-30 flex flex-col items-end pointer-events-none right-4 md:right-8 pb-[env(safe-area-inset-bottom,0px)]">
           {operationSummaryJob && (
             <OperationResultModal
               id={summaryId}
@@ -2709,7 +2729,7 @@ export default function TripHistory({
           return (
             <ModalPortal label="Detalhes da viagem" onClose={() => { setSelectedTrip(null); }}><div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 md:p-4 bg-gray-900/40 backdrop-blur-sm sm:pb-8">
               <div
-                className="nvu-viewport-modal-card bg-white dark:bg-nvu-surface w-full max-w-md rounded-t-3xl sm:rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]"
+                data-nvu-trip-modal="details" className="nvu-viewport-modal-card bg-white dark:bg-nvu-surface w-full max-w-md rounded-t-3xl sm:rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]"
                 style={{ touchAction: "pan-y" }}
                 onTouchStart={handleTouchStart}
                 onTouchMove={handleTouchMove}

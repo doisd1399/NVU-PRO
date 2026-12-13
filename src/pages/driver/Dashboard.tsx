@@ -219,7 +219,9 @@ function DashboardComponent({
   const operationInfoId = React.useId();
   const [isSubmittingDemand, setIsSubmittingDemand] = useState(false);
   const [isGtoModeDialogOpen, setIsGtoModeDialogOpen] = useState(false);
+  const [showProInvite, setShowProInvite] = useState(false);
   const [maintenanceMode, setMaintenanceMode] = useState<GtoWorkMode | null>(null);
+  useEffect(() => { if (!landscapeWorkspace) setShowProInvite(false); }, [landscapeWorkspace]);
   const [isSimpleAutomationStarting, setIsSimpleAutomationStarting] = useState(false);
   const [isWorkModeChecking, setIsWorkModeChecking] = useState(false);
   const workModePendingRef = React.useRef(false);
@@ -1305,9 +1307,20 @@ function DashboardComponent({
   const renderOperationCard = (split: boolean) => (
         <DriverOperationCard
           layout={split ? "split" : "stack"}
-          side={split ? (operation, title) => <LandscapeOperationPanel key={`${activeCompanyId}:${myJob.id}`} variant="icons" blocked={operationalSuspension.active}
-            tripCount={currentOperationTrips.length} routes={contractRoutesCard} trips={operationTripHistory} operationTitle={title}
+          side={split ? (operation, title, proInviteControl) => <LandscapeOperationPanel key={`${activeCompanyId}:${myJob.id}`} variant="icons" blocked={operationalSuspension.active}
+            tripCount={currentOperationTrips.length} routes={contractRoutesCard} trips={operationTripHistory} operationTitle={title} proInviteControl={proInviteControl}
             operation={<><div className="nvu-current-op-controls" data-testid="operation-controls-and-card">{operationControls}</div>{operation}</>} /> : undefined}
+          proInvite={{
+            enabled: landscapeWorkspace && (isSimpleAutomationWork || isGtoWork) && !maintenanceMode,
+            open: showProInvite,
+            onToggle: () => setShowProInvite(value => !value),
+            onClose: () => setShowProInvite(false),
+            onOpen: () => { setShowProInvite(false); void handleTripAction(); },
+            maintenanceMessage: landscapeWorkspace && maintenanceMode
+              ? "O modo selecionado está indisponível neste simulador no momento."
+              : undefined,
+            onCloseMaintenance: () => setMaintenanceMode(null),
+          }}
           photo={{ src: displayedVehiclePhoto, busy: vehiclePhotoBusy, canEdit: Boolean(vehicle?.id), error: vehiclePhotoError || undefined, pending: vehiclePhotoPending, missing: vehiclePhotoMissing,
             inputRef: photoInputRef, onFileSelected: onVehiclePhotoSelected, onPick: () => photoInputRef.current?.click() }}
           info={{ id: operationInfoId, open: isOperationInfoOpen, onOpen: () => setOperationInfoScope(currentOperationInfoScope) }}
@@ -1332,7 +1345,7 @@ function DashboardComponent({
             replayKey: String(progressAnimationKey ?? `${location.key}:${location.pathname}:${myJob.id}`) }}
           sync={<OperationSyncNotice job={myJob} />}
           timing={{ remaining: timeRemainingText, onStart: () => void handleTripAction(),
-            disabled: !isTripRecordableJobStatus(myJob.status, realProgress, contract.totalDeliveries) || operationReadyForManualFinish || isWorkModeChecking || isSimpleAutomationStarting,
+            disabled: !isTripRecordableJobStatus(myJob.status, realProgress, contract.totalDeliveries) || operationReadyForManualFinish || isWorkModeChecking || isSimpleAutomationStarting || (landscapeWorkspace && Boolean(maintenanceMode)),
             busy: isWorkModeChecking || isSimpleAutomationStarting }}
           status={{ online: Boolean(currentUser?.isOnline), suspended: operationalSuspension.active, onChange: updateUserOnlineStatus }}
         />
@@ -1350,7 +1363,7 @@ function DashboardComponent({
         <button type="button" onClick={() => setCurrentOpen(false)} aria-label="Voltar ao painel do motorista"><ArrowLeft size={18} aria-hidden="true" /></button>
         <h2>Trabalho atual</h2>
       </div>}
-      {maintenanceMode && (
+      {maintenanceMode && !landscapeWorkspace && (
         <WorkModeMaintenanceDialog
           mode={maintenanceMode === "simple" ? "pro" : maintenanceMode}
           simulator={isGtoWork ? "GTO" : simpleAutomationSimulator?.key || "GTO"}

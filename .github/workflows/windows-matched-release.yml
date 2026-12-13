@@ -83,7 +83,10 @@ jobs:
         run: |
           npx playwright install chromium --only-shell
           if ($LASTEXITCODE -ne 0) { throw 'Chromium installation failed' }
+          npm run test:horizontal-r2
+          if ($LASTEXITCODE -ne 0) { throw 'Horizontal R2 contract failed' }
           npm run test:rota-675-ui
+          if ($LASTEXITCODE -ne 0) { throw 'Route 675 UI contract failed' }
       - name: Compilar executável de diagnóstico sem publicação
         working-directory: desktop/windows
         run: npx --no-install electron-builder --win --x64 --dir --publish never

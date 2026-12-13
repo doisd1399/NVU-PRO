@@ -1,5 +1,5 @@
 import React from "react";
-import { Download, ImagePlus, Info } from "lucide-react";
+import { Download, ImagePlus, Info, X } from "lucide-react";
 import "../admin/management/ManagementDashboard.css";
 import "./DriverOperationCard.css";
 import { CachedImage } from "../common/CachedImage";
@@ -31,7 +31,16 @@ export type DriverOperationCardProps = {
    * cartão a `side`, que o mostra na área da direita junto das outras telas (fila, rotas, viagens) sem tirar a foto do lugar.
    */
   layout?: "stack" | "split";
-  side?: (operation: React.ReactNode, title: React.ReactNode) => React.ReactNode;
+  proInvite?: {
+    enabled: boolean;
+    open: boolean;
+    onToggle: () => void;
+    onClose: () => void;
+    onOpen: () => void;
+    maintenanceMessage?: string;
+    onCloseMaintenance?: () => void;
+  };
+  side?: (operation: React.ReactNode, title: React.ReactNode, proInviteControl?: React.ReactNode) => React.ReactNode;
 };
 
 /**
@@ -39,7 +48,7 @@ export type DriverOperationCardProps = {
  * styles) minus the driver row: the driver already is on his own page. Order: vehicle photo, vehicle line, figures and
  * progress, start button, remaining time, availability.
  */
-export function DriverOperationCard({ photo, info, finish, notice, partnership, vehicle, progress, sync, timing, status, layout = "stack", side }: DriverOperationCardProps) {
+export function DriverOperationCard({ photo, info, finish, notice, partnership, vehicle, progress, sync, timing, status, layout = "stack", side, proInvite }: DriverOperationCardProps) {
   // Deitado ou tela larga: o status desce para a coluna da foto. Em pé, continua no fim do cartão.
   const statusInMedia = useHorizontalLayout() && layout === "split";
   const photoBlock = <>
@@ -73,8 +82,29 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
     {notice}
   </>;
   const statusRow = <DriverStatusRow online={status.online} suspended={status.suspended} onChange={status.onChange} />;
+  const showProPanel = statusInMedia && Boolean(proInvite?.open || proInvite?.maintenanceMessage);
+  const proPanel = showProPanel ? (proInvite?.maintenanceMessage ? (
+    <section className="nvu-pro-maintenance" role="status" aria-label="Modo de envio em manutenção">
+      <span className="nvu-pro-maintenance-eyebrow">ENVIO EM MANUTENÇÃO</span>
+      <p>{proInvite.maintenanceMessage}</p>
+      <button type="button" onClick={proInvite?.onCloseMaintenance}>Entendi</button>
+    </section>
+  ) : (
+    <section className="nvu-pro-invite" role="region" aria-label="Convite do assistente PRO">
+      <button type="button" className="nvu-pro-invite-close" aria-label="Fechar convite PRO" onClick={proInvite?.onClose}><X size={16} aria-hidden="true" /></button>
+      <strong className="nvu-pro-invite-brand">NVU PRO</strong>
+      <p>Abra o assistente PRO para acompanhar esta viagem.</p>
+      <button type="button" className="nvu-pro-invite-open" onClick={proInvite?.onOpen}>Abrir modo PRO</button>
+    </section>
+  )) : null;
+
+  const proInviteControl = statusInMedia && proInvite?.enabled ? (
+    <button type="button" className="nvu-current-op-pro-trigger" aria-label="Mostrar convite do assistente PRO"
+      aria-pressed={Boolean(proInvite.open)} onClick={proInvite.onToggle}>PRO</button>
+  ) : null;
+
   const metrics = <>
-    <div className="nvu-central-operation-stats">
+    {proPanel || <div className="nvu-central-operation-stats">
       {statusInMedia && side && <h3 className="a3-caption">Progresso das entregas</h3>}
       <div className="nvu-central-operation-metrics">
         <div><strong>{progress.done}/{progress.total}</strong><span>{statusInMedia && side ? "Realizadas" : "Entregas"}</span></div>
@@ -86,9 +116,9 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
           trackClassName="h-[5px] bg-[color-mix(in_srgb,var(--central-text)_12%,transparent)] dark:bg-[color-mix(in_srgb,var(--central-text)_12%,transparent)]"
           fillClassName="bg-[var(--central-accent)] dark:bg-[var(--central-accent)]" />
       </div>
-    </div>
+    </div>}
     {sync}
-    <DriverOperationTiming remaining={timing.remaining} disabled={timing.disabled} busy={timing.busy} onStart={timing.onStart} />
+    <DriverOperationTiming remaining={timing.remaining} disabled={timing.disabled} busy={timing.busy} onStart={timing.onStart} hideRemaining={showProPanel} />
     {statusInMedia ? null : statusRow}
   </>;
 
@@ -102,13 +132,13 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
       {side ? null : title}
       {metrics}
     </div>;
-    return <section className="nvu-driver-op-card nvu-central-palette nvu-central-operation nvu-current-op" data-layout="split" aria-label="Operação atual" data-testid="driver-operation-card">
+    return <section className="nvu-driver-op-card nvu-central-palette nvu-central-operation nvu-current-op" data-layout="split" data-pro-invite={showProPanel ? "true" : "false"} aria-label="Operação atual" data-testid="driver-operation-card">
       <div className="nvu-current-op-media">
         {photoBlock}
         <div className="nvu-central-vehicle-line nvu-current-op-vehicle">{paintButton}{vehicleName}</div>
         {statusInMedia ? statusRow : null}
       </div>
-      <div className="nvu-current-op-side">{side ? side(operation, title) : operation}</div>
+      <div className="nvu-current-op-side">{side ? side(operation, title, proInviteControl) : operation}</div>
     </section>;
   }
 
