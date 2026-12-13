@@ -83,6 +83,7 @@ jobs:
         run: |
           npx playwright install chromium --only-shell
           if ($LASTEXITCODE -ne 0) { throw 'Chromium installation failed' }
+          npm run test:horizontal-r2
           npm run test:rota-675-ui
       - name: Compilar executável de diagnóstico sem publicação
         working-directory: desktop/windows
