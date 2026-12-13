@@ -12,7 +12,11 @@ fs.mkdirSync(outputDir, { recursive: true });
 const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
 if (!sdk) throw Error("ANDROID_HOME ausente");
 const adb = path.join(sdk, "platform-tools", process.platform === "win32" ? "adb.exe" : "adb");
-const apk = path.join(outputDir, "NVU-PRO-1.0.690-RELEASE.apk");
+// A versão vem de NVU_RELEASE_METADATA.json, a mesma fonte de scripts/android-release.sh (que nomeia o APK).
+const release = JSON.parse(fs.readFileSync(path.join(root, "NVU_RELEASE_METADATA.json"), "utf8"));
+const version = String(release.androidVersion || "");
+if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error("androidVersion inválido em NVU_RELEASE_METADATA.json");
+const apk = path.join(outputDir, `NVU-PRO-${version}-RELEASE.apk`);
 if (!fs.existsSync(apk) || fs.statSync(apk).size < 1024 * 1024) {
   throw Error("APK release ausente/inválido");
 }
@@ -144,8 +148,11 @@ call(["install", "-r", apk], 180000);
 const installed = call(["shell", "pm", "path", "com.nvu.operacional"]);
 if (!installed.includes("package:")) throw Error("PackageManager não confirmou com.nvu.operacional");
 const packageInfo = call(["shell", "dumpsys", "package", "com.nvu.operacional"]);
-if (!packageInfo.includes("versionName=1.0.690")) {
-  throw Error("Versão instalada não corresponde ao release 1.0.690");
+if (!packageInfo.includes(`versionName=${version}`)) {
+  throw Error(`Versão instalada não corresponde ao release ${version}`);
+}
+if (!packageInfo.includes(`versionCode=${release.androidVersionCode} `)) {
+  throw Error(`versionCode instalado não corresponde ao release ${release.androidVersionCode}`);
 }
 call(["shell", "am", "force-stop", "com.nvu.operacional"]);
 call(["logcat", "-c"]);
@@ -267,7 +274,7 @@ if (!resumed.includes("com.nvu.operacional") || !resumed.includes("MainActivity"
 }
 
 console.log(
-  "ANDROID_RELEASE_SMOKE_PASS: signed production package 1.0.690 installed; MainActivity resumed; NVU portal visible with action " +
+  `ANDROID_RELEASE_SMOKE_PASS: signed production package ${version} (versionCode ${release.androidVersionCode}) installed;` + " MainActivity resumed; NVU portal visible with action " +
   inspection.availableActions.join(", ") +
   "; landscape + portrait-return layouts verified; no NVU crash/ANR." +
   (recoveredSystemAnr ? " A transient Android system ANR was captured and recovered." : ""),
