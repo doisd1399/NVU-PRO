@@ -55,16 +55,38 @@ export async function checkHorizontal(page, driver) {
     await page.locator(".a3-job").click();
     const start = page.locator(".nvu-current-op-page .nvu-driver-start-work");
     await start.waitFor();
-    assert(await start.evaluate(el=>{
-      const cs=getComputedStyle(el),reflection=getComputedStyle(el,"::after");
-      return cs.backgroundColor!=="rgb(94, 211, 199)" && reflection.display!=="none" && reflection.animationName==="nvu-operation-start-reflection";
-    }));
+    // R2 uses the approved neutral button without the former A3 reflection.
+    const startStyle = await start.evaluate(el => {
+      const cs = getComputedStyle(el), reflection = getComputedStyle(el, "::after");
+      return { background: cs.backgroundColor, color: cs.color,
+        reflection: reflection.display, animation: reflection.animationName };
+    });
+    assert.deepEqual(startStyle, { background: "rgb(37, 43, 48)", color: "rgb(255, 255, 255)",
+      reflection: "none", animation: "none" });
     assert(await start.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+    const media = page.locator(".nvu-current-op-media");
+    const mediaBefore = await media.boundingBox();
+    const mediaContent = await media.innerHTML();
+    const startBefore = await start.boundingBox();
+    await page.getByRole("button", { name: "Mostrar convite do assistente PRO" }).click();
+    const invite = page.getByRole("region", { name: "Convite do assistente PRO" });
+    await invite.waitFor();
+    assert(await invite.evaluate(el => Boolean(el.closest(".nvu-current-op-side"))), "PRO stays in the right column");
+    assert.deepEqual(await media.boundingBox(), mediaBefore, "PRO must preserve the left column geometry");
+    assert.equal(await media.innerHTML(), mediaContent, "PRO must preserve the left column controls");
+    const inviteBox = await invite.boundingBox(), startWithInvite = await start.boundingBox();
+    assert(inviteBox.y + inviteBox.height <= startWithInvite.y + 1, "PRO stays above Start Work");
+    assert(Math.abs(startWithInvite.y - startBefore.y) <= 1, "Start Work remains in place");
+    await page.getByRole("button", { name: "Fechar convite PRO" }).click();
+    await invite.waitFor({ state: "detached" });
+    await page.getByRole("progressbar", { name: "Progresso da operação" }).waitFor();
+    await page.getByRole("button", { name: "Mostrar convite do assistente PRO" }).click();
     await page.setViewportSize({width:412,height:915});
     await page.locator(".nvu-current-op-page").waitFor({state:"detached"});
     await page.getByTestId("current-operation-back").waitFor();
     await page.setViewportSize({width:915,height:412});
     await start.waitFor();
+    assert.equal(await invite.count(), 0, "Returning from portrait resets the PRO invitation");
     await page.locator(".nvu-current-back button").click();
     await page.locator(".a3-job").waitFor();
   }
