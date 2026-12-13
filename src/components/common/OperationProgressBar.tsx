@@ -26,13 +26,18 @@ export function OperationProgressBar({
   const safePercent = Number.isFinite(percent) ? percent : 0;
   const targetPercent = Math.min(
     100,
-    Math.max(minimumVisiblePercent, safePercent),
+    safePercent <= 0 ? 0 : Math.max(minimumVisiblePercent, safePercent),
   );
   const [displayedPercent, setDisplayedPercent] = useState(0);
 
   useLayoutEffect(() => {
     let firstFrame = 0;
     let secondFrame = 0;
+
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      setDisplayedPercent(targetPercent);
+      return;
+    }
 
     // Paint one committed frame at zero. A second animation frame is required
     // so Chromium/WebView cannot coalesce the initial and final transforms.
@@ -58,7 +63,7 @@ export function OperationProgressBar({
     >
       <div
         className={cn(
-          "h-full w-full origin-left rounded-full bg-slate-800 dark:bg-nvu-accent [transform:translateZ(0)]",
+          "h-full w-full origin-left rounded-full bg-slate-800 dark:bg-nvu-accent [transform:translateZ(0)] motion-reduce:transition-none",
           fillClassName,
         )}
         style={{

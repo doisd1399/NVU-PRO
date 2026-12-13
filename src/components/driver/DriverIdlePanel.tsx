@@ -86,7 +86,7 @@ export function DriverIdlePanel({ horizontal = false, online, suspended, onAvail
           <span className="a3-deliveries">{current.progress}
             {percent !== null && <><small>·　{left} {left === 1 ? "restante" : "restantes"}</small><b>{percent}%</b></>}
           </span>
-          {percent !== null && <span className="a3-bar"><span style={{ width: percent + "%" }}/></span>}
+          {percent !== null && <span className="a3-bar"><span key={current.progress} className="nvu-premium-progress" style={{ width: percent + "%" }}/></span>}
         </> : <span className="a3-empty">Nenhum em andamento</span>}
       </button>
       <HorizontalActions>

@@ -36,9 +36,11 @@ assert.match(history, /filterAndSortTripHistory\(identityNormalizedHistoryTrips,
 assert.match(card, /nvu-pro-invite/);
 assert.match(card, /hideRemaining=\{showProPanel\}/);
 assert.match(card, /side\(operation, title, proInviteControl\)/);
+assert.match(card, /const proInviteControl = null/);
 assert.match(timing, /hideRemaining = false/);
 assert.match(panel, /proInviteControl\?: React\.ReactNode/);
-assert.match(dashboard, /onOpen: \(\) => \{ setShowProInvite\(false\); void handleTripAction\(\); \}/);
+assert.match(dashboard, /content: workModeChooser\(true\)/);
+assert.match(dashboard, /!landscapeWorkspace && workModeChooser\(false\)/);
 assert.ok(androidSmoke.includes('captureOrientation("landscape", 1, "landscape")'), "Android AVD must exercise landscape");
 assert.ok(androidSmoke.includes('captureOrientation("portrait-return", 0, "portrait")'), "Android AVD must return to portrait");
 assert.match(dashboard, /maintenanceMode && !landscapeWorkspace/);

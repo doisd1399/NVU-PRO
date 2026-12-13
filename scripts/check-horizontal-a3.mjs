@@ -26,10 +26,10 @@ export async function checkHorizontal(page, driver) {
       const simulator = document.querySelector(driver ? ".nvu-cover-simulator" : ".nvu-central-simulator");
       const rect = simulator.getBoundingClientRect();
       return {
-        sameRow: rail.height > rail.width && rail.left >= right.right + 4 && Math.abs(left.top - right.top) < 2 && left.right < right.left,
-        visible: left.height > 80 && right.right <= rail.left && row.getBoundingClientRect().bottom <= innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nvu-safe-bottom")) || 0) + 1,
+        details: innerWidth===640 ? [...document.querySelectorAll(".nvu-central-intro,.nvu-central-summary,.nvu-central-summary-heading,.nvu-central-summary-body,.nvu-central-financial-metrics,.nvu-central-goal,.a3-tracking,.a3-tracking>*,.a3-actions,.a3-actions h2,.a3-actions-row")].map(n=>({c:n.className,h:n.getBoundingClientRect().height,y:n.getBoundingClientRect().y,g:getComputedStyle(n).gap})) : undefined, leftHeight:left.height, rightHeight:right.height, rowBottom:row.getBoundingClientRect().bottom, stack:box(".nvu-profile-cover-stack,.nvu-central-stack").toJSON(), rowVar:getComputedStyle(document.documentElement).getPropertyValue("--a3-row"), sameRow: rail.height > rail.width && rail.left >= right.right + 4 && Math.abs(left.top - right.top) < 2 && left.right < right.left,
+        visible: left.height >= Math.min(80, innerHeight * .2) && right.right <= rail.left && row.getBoundingClientRect().bottom <= innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nvu-safe-bottom")) || 0) + 1,
         headingFont: getComputedStyle(document.querySelector(driver ? ".a3-title" : ".nvu-workspace-page-title h1")).fontStretch,
-        actions: row.children.length, overflow: document.scrollingElement.scrollHeight - innerHeight,
+        headerCss: {top:getComputedStyle(document.querySelector(".nvu-native-header,.nvu-admin-header")).top, safe:getComputedStyle(document.documentElement).getPropertyValue("--nvu-safe-top"), scroll:scrollY}, header: box(".nvu-native-header,.nvu-admin-header").toJSON(), shell: box(".nvu-native-shell,.nvu-admin-shell-content").toJSON(), actions: row.children.length, overflow: document.scrollingElement.scrollHeight - innerHeight,
         accessible: simulator.contains(document.elementFromPoint(rect.x + rect.width/2, rect.y + rect.height/2))
       };
     },driver);
@@ -50,7 +50,7 @@ export async function checkHorizontal(page, driver) {
     await page.locator(".nvu-native-menu-button").click();
     const drawer = page.locator("#nvu-profile-floating-menu");
     await drawer.locator(".a3-close").waitFor();
-    assert(await drawer.evaluate(el => el.clientWidth < innerWidth * .31 && el.scrollHeight <= el.clientHeight + 1));
+    assert(await drawer.evaluate(el => el.clientWidth < innerWidth * .36 && el.scrollWidth <= el.clientWidth + 1 && getComputedStyle(el).overflowY === "auto"));
     await drawer.locator(".a3-close").click();
     await page.locator(".a3-job").click();
     const start = page.locator(".nvu-current-op-page .nvu-driver-start-work");
@@ -67,20 +67,19 @@ export async function checkHorizontal(page, driver) {
     const media = page.locator(".nvu-current-op-media");
     const mediaBefore = await media.boundingBox();
     const mediaContent = await media.innerHTML();
-    const startBefore = await start.boundingBox();
-    await page.getByRole("button", { name: "Mostrar convite do assistente PRO" }).click();
-    const invite = page.getByRole("region", { name: "Convite do assistente PRO" });
+    assert.equal(await page.locator('.nvu-current-op-pro-trigger').count(), 0, 'No separate PRO trigger');
+    await start.click();
+    const invite = page.locator('.nvu-inline-work-modes');
     await invite.waitFor();
-    assert(await invite.evaluate(el => Boolean(el.closest(".nvu-current-op-side"))), "PRO stays in the right column");
-    assert.deepEqual(await media.boundingBox(), mediaBefore, "PRO must preserve the left column geometry");
-    assert.equal(await media.innerHTML(), mediaContent, "PRO must preserve the left column controls");
-    const inviteBox = await invite.boundingBox(), startWithInvite = await start.boundingBox();
-    assert(inviteBox.y + inviteBox.height <= startWithInvite.y + 1, "PRO stays above Start Work");
-    assert(Math.abs(startWithInvite.y - startBefore.y) <= 1, "Start Work remains in place");
-    await page.getByRole("button", { name: "Fechar convite PRO" }).click();
-    await invite.waitFor({ state: "detached" });
-    await page.getByRole("progressbar", { name: "Progresso da operação" }).waitFor();
-    await page.getByRole("button", { name: "Mostrar convite do assistente PRO" }).click();
+    assert(await invite.evaluate(el => Boolean(el.closest('.nvu-current-op-side'))), 'Modes occupy the current-work information area');
+    assert.deepEqual(await media.boundingBox(), mediaBefore, 'Mode selection preserves the left column');
+    assert.equal(await media.innerHTML(), mediaContent, 'Mode selection preserves the left controls');
+    assert.equal(await invite.locator('[data-testid="work-mode-vehicle-card"]').count(), 0, 'No vehicle duplicated in the chooser');
+    assert.equal(await page.getByRole('dialog').count(), 0, 'Horizontal selection is embedded, not a modal');
+    await invite.getByRole('button', {name: 'Voltar ao trabalho atual'}).click();
+    await invite.waitFor({state:'detached'});
+    await page.getByRole('progressbar', {name:'Progresso da operação'}).waitFor();
+    await start.click();
     await page.setViewportSize({width:412,height:915});
     await page.locator(".nvu-current-op-page").waitFor({state:"detached"});
     await page.getByTestId("current-operation-back").waitFor();

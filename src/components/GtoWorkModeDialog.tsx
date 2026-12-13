@@ -1,6 +1,6 @@
 import { isWindowsDesktop } from "../lib/windowsAutomation";
 import { CachedImage } from "./common/CachedImage";
-import { Camera, CircleDot, Sparkles, X, Settings2, MonitorPlay } from "lucide-react";
+import { ArrowLeft, Camera, CircleDot, Sparkles, X, Settings2, MonitorPlay } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { isSimpleAutomationNativeAvailable, SimpleAutomation } from "../lib/simpleAutomationNative";
@@ -30,6 +30,7 @@ type WorkModeDialogVariant = "gto" | "simple";
 
 interface GtoWorkModeDialogProps {
   open: boolean;
+  embedded?: boolean;
   variant: WorkModeDialogVariant;
   simulatorLabel?: string;
   busy?: boolean;
@@ -42,6 +43,7 @@ interface GtoWorkModeDialogProps {
 
 export function GtoWorkModeDialog({
   open,
+  embedded = false,
   variant,
   simulatorLabel,
   busy = false,
@@ -211,11 +213,11 @@ export function GtoWorkModeDialog({
     temporaryAvailable: isProOverlayProbeAvailable(),
   });
 
-  return createPortal(
+  const content = (
     <div
-      className="fixed inset-0 z-[140] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-[2px] p-3 sm:p-5"
-      role="dialog"
-      aria-modal="true"
+      className={embedded ? "nvu-inline-work-modes" : "fixed inset-0 z-[140] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-[2px] p-3 sm:p-5"}
+      role={embedded ? "region" : "dialog"}
+      aria-modal={embedded ? undefined : true}
       aria-labelledby="work-mode-title"
       onMouseDown={(event) => {
         if (event.currentTarget === event.target) onClose();
@@ -243,15 +245,15 @@ export function GtoWorkModeDialog({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar"
-            className="h-8 w-8 shrink-0 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5"
+            aria-label={embedded ? "Voltar ao trabalho atual" : "Fechar"}
+            className={embedded ? "nvu-work-mode-back h-8 shrink-0 rounded-lg flex items-center justify-center gap-1 px-2 text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5" : "h-8 w-8 shrink-0 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5"}
           >
-            <X size={17} />
+            {embedded ? <><ArrowLeft size={16} /><span>Voltar</span></> : <X size={17} />}
           </button>
         </div>
 
         <div className="p-3 space-y-2.5">
-          {effectiveVehiclePhoto && !vehiclePhotoFailed && !proStep && !maxStep ? (
+          {!embedded && effectiveVehiclePhoto && !vehiclePhotoFailed && !proStep && !maxStep ? (
             <div data-testid="work-mode-vehicle-card" className="overflow-hidden rounded-xl border border-slate-200 dark:border-white/10">
               <CachedImage
                 src={effectiveVehiclePhoto}
@@ -263,7 +265,7 @@ export function GtoWorkModeDialog({
               {vehicleName && <p className="px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white">{vehicleName}</p>}
               {vehiclePhotoPending && <p role="status" className="px-3 pb-2 text-[11px] text-slate-500 dark:text-nvu-muted">Foto salva no aparelho; sincronização pendente.</p>}
             </div>
-          ) : effectiveVehiclePhoto && !proStep && !maxStep ? (
+          ) : !embedded && effectiveVehiclePhoto && !proStep && !maxStep ? (
             <div role="status" className="w-full h-36 rounded-xl bg-slate-100 dark:bg-white/5 flex items-center justify-center px-4 text-center text-xs text-slate-500 dark:text-nvu-muted">
               Não foi possível carregar a fotografia agora.
             </div>
@@ -410,7 +412,7 @@ export function GtoWorkModeDialog({
           )}
         </div>
       </div>
-    </div>,
-    document.body,
+    </div>
   );
+  return embedded ? content : createPortal(content, document.body);
 }
