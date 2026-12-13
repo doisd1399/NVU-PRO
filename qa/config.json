@@ -55,6 +55,7 @@
       "types",
       "functions",
       "web-build",
+      "horizontal-layout",
       "contracts",
       "queue",
       "supervisor",
@@ -163,6 +164,7 @@
       "types",
       "functions",
       "web-build",
+      "horizontal-layout",
       "android-device",
       "pro-native-adaptive",
       "pro-integrity-ui",
@@ -1393,6 +1395,14 @@
         "scripts/test-pro-pending-presentation.mts"
       ],
       "timeoutMs": 30000
+    },
+    "horizontal-layout": {
+      "label": "Paisagem com dock direita, insets Android, tipografia original e retorno ao retrato",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/check-horizontal-suite.mjs"
+      ],
+      "timeoutMs": 240000
     }
   },
   "auditBlockersFile": "qa/audit-blockers.json"
