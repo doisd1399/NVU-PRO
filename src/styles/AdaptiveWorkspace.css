@@ -19,7 +19,7 @@
  /* Barras de meta/progresso: o mesmo preenchimento calmo em pé e deitado. */
  /* 1.0.692: mesma duração e curva da contagem dos números (2000 ms, saída suave), a cada visita. A barra espera
     ficar à vista (data-motion="wait") e, com a página aberta, um valor novo cresce a partir do anterior. */
- .nvu-premium-progress { transform-origin: left; animation: nvu-progress-reveal 2000ms cubic-bezier(.61,1,.88,1) both; }
+ .nvu-premium-progress { transform-origin: left; animation: nvu-progress-reveal 1500ms cubic-bezier(.61,1,.88,1) both; }
  .nvu-premium-progress[data-motion="wait"] { animation-play-state: paused; }
  @keyframes nvu-progress-reveal { from { transform: scaleX(var(--nvu-progress-from, 0)); } to { transform: scaleX(1); } }
  @keyframes nvu-work-reveal { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
