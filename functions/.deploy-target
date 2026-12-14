@@ -1,2 +1,2 @@
-functions:searchArenaBetaTargets
-# QA 48912599306 approved source d895c0c647d258060c018f495c4fcdd15619fa28; deploy only backward-compatible directory browse callable. Preserve live Firestore rules and all other functions.
+functions:registerGtoProReceipt,functions:registerCanonicalSimpleTrip
+# Autorizado pelo usuário ("Pode publicar"). Fonte 0ee930c, QA focada 49301870840 aprovada. Só as duas funções de registro PRO: rota repetida com o mesmo valor deixa de ser retida; recaptura da mesma tela em menos de 1 min devolve a viagem já registrada. Sem regras, Storage, OTA ou dados alterados.
