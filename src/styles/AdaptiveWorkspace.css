@@ -4,10 +4,15 @@
 @layer adaptive-workspace {
  /* Números animados (AnimatedMetric) em pé e deitado: o valor herda a fonte do número que o envolve. Sem isto, as regras
     antigas de rótulo (ex.: ".nvu-central-operation-metrics span { font-size: 10.5px }") encolhiam os números em pé. */
- .nvu-animated-metric { position: relative; display: inline-block; font-variant-numeric: tabular-nums; }
+ /* 1.0.693: o valor da contagem e o final ficam na mesma célula de grade, no fluxo do texto (não sobrepostos com
+    position:absolute). Assim o texto em degradê (background-clip: text) dos ganhos e viagens da Central também pinta a
+    contagem; antes o degradê só "via" o valor final e a contagem não aparecia. O final fica com visibility:hidden
+    (opacity:0 ainda entrava na máscara do degradê). */
+ .nvu-animated-metric { position: relative; display: inline-grid; font-variant-numeric: tabular-nums; }
  .nvu-animated-metric, .nvu-animated-metric > span { font: inherit !important; color: inherit !important; letter-spacing: inherit !important; text-transform: inherit !important; }
- .nvu-animated-metric[data-animating="true"] > span { opacity: 0; }
- .nvu-animated-metric[data-animating="true"]::after { content: attr(data-display-value); position: absolute; inset: 0; white-space: nowrap; color: inherit; }
+ .nvu-animated-metric > span { grid-area: 1 / 1; }
+ .nvu-animated-metric[data-animating="true"] > span { visibility: hidden; }
+ .nvu-animated-metric[data-animating="true"]::after { content: attr(data-display-value); grid-area: 1 / 1; white-space: nowrap; color: inherit; }
  /* Barras de meta/progresso: o mesmo preenchimento calmo em pé e deitado. */
  /* 1.0.692: mesma duração e curva da contagem dos números (2000 ms, saída suave), a cada visita. A barra espera
     ficar à vista (data-motion="wait") e, com a página aberta, um valor novo cresce a partir do anterior. */

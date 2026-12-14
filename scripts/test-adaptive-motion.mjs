@@ -40,6 +40,14 @@ reduced=false;horizontal=false;await render(42);assert.equal(metric().dataset.di
 assert.equal(metric().dataset.animating,'true');
 await step(0);await step(1000);assert.equal(metric().dataset.displayValue,'30','portrait uses the same calm timing');
 await step(2000);assert.equal(metric().dataset.displayValue,'42');assert.equal(metric().dataset.animating,'false');assert.equal(frames.size,0);
+// 1.0.693: in portrait the Central numbers use gradient text (background-clip:text). An absolutely positioned ::after is left out of that
+// clip and the count-up became invisible, so the count and the final value must share one in-flow grid cell and the final value hides with visibility.
+{const css=await fs.readFile(path.resolve('src/styles/AdaptiveWorkspace.css'),'utf8');
+ const rule=sel=>(css.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*\\{([^}]*)\\}'))||[])[1]||'';
+ assert.match(rule('.nvu-animated-metric {'.slice(0,-2)),/display:\s*inline-grid/,'metric is an inline grid');
+ assert.match(rule('.nvu-animated-metric[data-animating="true"] > span'),/visibility:\s*hidden/,'final value hides with visibility, not opacity');
+ const after=rule('.nvu-animated-metric[data-animating="true"]::after');
+ assert.match(after,/grid-area:\s*1\s*\/\s*1/,'count shares the final value cell');assert.doesNotMatch(after,/position:\s*absolute/,'count stays in flow so gradient text paints it');}
 await render(50);assert.equal(metric().dataset.displayValue,'42','a new value in the same visit counts from the one on screen, not from zero');
 await step(0);await step(1000);assert.equal(metric().dataset.displayValue,'48');await step(2000);assert.equal(metric().dataset.displayValue,'50');
 await act(async()=>root.render(React.createElement('div',null)));
@@ -65,4 +73,4 @@ assert.equal(premium().dataset.motion,'run');assert.equal(premium().style.getPro
 await act(async()=>root.render(React.createElement(PremiumProgress,{percent:80})));
 assert.equal(premium().style.getPropertyValue('--nvu-progress-from'),String(58/80),'the goal bar grows from the previous value in the same visit');
 await act(async()=>root.unmount());assert.equal(frames.size,0);dom.window.close();
-console.log('ADAPTIVE_MOTION_PASS: 2000 ms sine count-up; per-visit replay; in-visit continuation; reduced motion; portrait; bars without backwards slide; goal bar; cleanup.');
+console.log('ADAPTIVE_MOTION_PASS: 2000 ms sine count-up; per-visit replay; in-visit continuation; reduced motion; portrait; gradient-safe count; bars without backwards slide; goal bar; cleanup.');

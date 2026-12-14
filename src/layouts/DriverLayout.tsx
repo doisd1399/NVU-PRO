@@ -317,14 +317,16 @@ export default function DriverLayout() {
     notifications?.filter((n) => !n.lida && n.userId === currentUser?.id) || [];
   const pendingCount = unreadNotifications.length;
 
-  const handleSwitchRole = (newRole: "admin" | "driver") => {
+  /** `destination`: 1.0.693, atalho da logo do cabeçalho (abre direto o perfil da empresa em vez da Central). */
+  const handleSwitchRole = (newRole: "admin" | "driver", destination?: { path: string; state: unknown }) => {
     setIsMobileMenuOpen(false);
     setIsProfileMenuOpen(false);
-    const target = newRole === "admin" ? "/admin/fleet" : "/driver/profile";
+    const target = destination?.path ?? (newRole === "admin" ? "/admin/fleet" : "/driver/profile");
+    const targetState = destination ? { state: destination.state } : target === "/driver/profile" ? { state: driverPanelMenuState() } : {};
     if (activeRole === newRole) {
       commitRoleVisualTransition(newRole, () => {
         void switchRole(newRole, activeCompanyId || undefined);
-        navigate(target, { replace: true, ...(target === "/driver/profile" ? { state: driverPanelMenuState() } : {}) });
+        navigate(target, { replace: true, ...targetState });
       });
       return;
     }
@@ -349,9 +351,20 @@ export default function DriverLayout() {
 
     commitRoleVisualTransition(newRole, () => {
       void switchRole(newRole, activeCompanyId || undefined);
-      navigate(target, { replace: true, ...(target === "/driver/profile" ? { state: driverPanelMenuState() } : {}) });
+      navigate(target, { replace: true, ...targetState });
     });
     void preloadRoute(target).catch(() => undefined);
+  };
+
+  // 1.0.693: a imagem do cabeçalho troca de perfil num toque. Logo da empresa + admin/proprietário: abre o perfil da
+  // empresa (gestão). Caso contrário (foto do motorista, ou motorista sem gestão): abre o perfil do motorista.
+  const headerOpensCompany = Boolean(currentActiveCompany && canUseAdminProfile);
+  const openHeaderProfile = () => {
+    if (headerOpensCompany) {
+      handleSwitchRole("admin", { path: "/admin/fleet", state: { activeTab: "company" } });
+      return;
+    }
+    navigate("/driver/profile", { state: { profileTab: "profile" } });
   };
 
   const handleCompanySwitch = (companyId: string, roles: string[]) => {
@@ -551,7 +564,10 @@ export default function DriverLayout() {
               )}></div>
 
               <button
-                onClick={() => navigate("/driver/profile")}
+                type="button"
+                data-nvu-header-profile
+                onClick={openHeaderProfile}
+                aria-label={headerOpensCompany ? "Trocar para o perfil da empresa" : "Abrir perfil do motorista"}
                 className={cn(
                   "flex items-center gap-2 focus:outline-none hover:opacity-80 transition-opacity",
                   isDriverHeroRoute && "ring-1 ring-white/35 rounded-full",
