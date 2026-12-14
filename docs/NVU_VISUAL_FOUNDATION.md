@@ -1,0 +1,23 @@
+# NVU — evolução estrutural (preview isolado)
+
+Base oficial: 8e7f47e451971f53bd3f98c95814f46987589618. R5 é uma proposta independente ainda em validação; não incorporar suas alterações automaticamente.
+
+## Contrato visual
+
+- Preservar identidade, fontes, paleta, conteúdo, ações e comportamento aprovado em retrato.
+- Quatro densidades horizontais: ultracompacta (até 480 px de altura), compacta (481–700), padrão, expandida (altura acima de 900 e largura de pelo menos 1440). Limiares iniciais para avaliação, não especificação final. A área útil deve descontar barras e insets.
+- Mesmo arranjo sem distinção por marca ou tipo de ponteiro. Controles de toque mantêm área interativa adequada. Em dimensões extremas, permitir fluxo e rolagem acessível em vez de cortar ou ocultar dados.
+- Não usar zoom, scale global, alturas artificiais para preencher tela, margens negativas para encaixar ações, nem esconder overflow como correção.
+- Um proprietário para geometria da shell; tokens compartilhados e componentes opt-in. Remover regra antiga ao migrar uma página, sem acumular camadas de !important.
+
+## Etapas
+
+1. Fundação: tokens de densidade e superfícies, integração à shell horizontal existente, frota como piloto, inventário estático CSS e teste em Chromium com dados fictícios. Revisão humana das capturas obrigatória.
+2. Migrar cabeçalhos, Central, painel do motorista, trabalho atual, ranking e demais rotas, uma a uma. Comparar retrato e paisagem, estados vazios, longos, carregando e com erros. Preservar Arena, Parcerias e Carteira. Remover animação de contagem apenas de ganhos e viagens na Central, manter meta.
+3. Laboratório visual: reutilizar fixtures reais e bloquear rede por padrão no ambiente de demonstração; navegação e controle de viewport, temas e dados de teste. Não publicar como versão oficial.
+4. Performance: medir primeiro tempo de renderização, tarefas longas, uso de memória, listeners, retenção de rotas e estabilidade do PRO. Não alterar regras operacionais nem persistência sem escopo e aprovação específicos. Verificar em Android emulado e aparelho real quando disponível.
+5. QA visual: comparar imagens com referência aprovada, checar hit-testing, recortes internos, contraste, foco, rolagem, densidade, resize/rotação e funcionalidades. Baseline visual só após aprovação humana. Um teste automatizado verde não prova ausência de todos os defeitos.
+
+## Segurança
+
+Somente branch preview. Sem deploy, credenciais, Firebase de produção, alterações de backend, APK ou Windows. Sem commit de resultados de QA. Nenhum push à integração sem autorização expressa. Artefatos de diagnóstico somente no Actions. Não declarar release pronta sem as verificações do HANDOFF.
