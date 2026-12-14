@@ -47,13 +47,13 @@ assert.ok(androidSmoke.includes('captureOrientation("portrait-return", 0, "portr
 assert.match(dashboard, /maintenanceMessage: maintenanceMode\r?\n/, "1.0.691: the maintenance notice is inline in both orientations");
 assert.doesNotMatch(dashboard, /<WorkModeMaintenanceDialog/);
 assert.equal(pkg.scripts["test:horizontal-r2"], "node scripts/test-horizontal-r2.mjs");
-// 1.0.691: deitado, o Ranking fica parado e só a classificação rola; os Relatórios deslizam com indicador.
+// Foundation: pódio fixo e classificação com rolagem própria; relatórios mantêm o carrossel.
 const ranking = read("src/pages/RankingGlobal.tsx");
 const reports = read("src/pages/admin/Reports.tsx");
 const carousel = read("src/components/admin/ReportCarousel.tsx");
 const adaptive = read("src/styles/AdaptiveWorkspace.css");
 assert.match(ranking, /const horizontalRanking = useLandscapeWorkspace\(\)/, "landscape ranking follows the shared landscape workspace query");
-assert.match(ranking, /viewType === "podio" && !horizontalRanking/, "landscape ranking hides the podium");
+assert.match(ranking, /viewType === "podio" \|\| horizontalRanking/, "landscape ranking preserves the podium");
 assert.match(ranking, /showAdditionalParticipants \|\| horizontalRanking \? rankingData/, "landscape ranking lists every participant");
 assert.match(adaptive, /\.nvu-gamer-ranking\[data-horizontal="true"\] \{[^}]*height: 100dvh !important;[^}]*overflow: hidden !important;/s, "landscape ranking page does not scroll");
 assert.match(adaptive, /\.nvu-gamer-results > \.nvu-gamer-board \{[^}]*overflow-y: auto;/s, "landscape ranking list scrolls inside its board");

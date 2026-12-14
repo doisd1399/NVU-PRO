@@ -395,7 +395,7 @@ export default function RankingGlobal() {
     profileRankingType || (activeRole === "admin" ? "entre" : "global"),
   );
   const [viewType, setViewType] = useRestorableState<"podio" | "lista">("view", "podio");
-  // Deitado (1.0.691): ranking estático, só a classificação completa, rolando por dentro (sem pódio e sem rolar a página).
+  // Foundation: deitado mantém o pódio e a classificação completa, com rolagem no quadro da classificação.
   // Mesmo critério das outras telas deitadas (useLandscapeWorkspace); em pé e em janelas estreitas o pódio continua.
   const horizontalRanking = useLandscapeWorkspace();
   const [selectedCompanyId, setSelectedCompanyId] = useRestorableState<string>("company", profileIntent?.companyId || "");
@@ -1457,7 +1457,7 @@ export default function RankingGlobal() {
             ) : (
             <>
           {/* Pódio e classificação em blocos próprios: no celular deitado viram duas colunas (LandscapeCompact.css). */}
-          {viewType === "podio" && !horizontalRanking && <div className="nvu-gamer-top">
+          {(viewType === "podio" || horizontalRanking) && <div className="nvu-gamer-top">
             <div className="nvu-gamer-top-title"><strong>TOP 3</strong><span>Destaques do período</span></div>
             <RankingPremiumPodium
               items={rankingData}

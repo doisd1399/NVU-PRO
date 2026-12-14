@@ -146,6 +146,14 @@ try {
     assert.equal(s.body, "rgb(17, 18, 19)", JSON.stringify(s)); assert.equal(s.header, "rgb(17, 18, 19)", JSON.stringify(s)); assert.equal(s.dock, "rgb(25, 27, 29)", JSON.stringify(s));
     assert.match(s.summary, /^polygon/); assert.equal(s.actions, "rgba(0, 0, 0, 0)"); assert.equal(s.row, "rgb(25, 27, 29)"); assert.match(s.progress, /^polygon/); assert.match(s.earnings, /Saira NVU/); assert.match(s.wordmark, /Saira NVU/);
   });
+  await check("Ganhos e viagens estáticos; meta mantém animação", async () => {
+    const dashboard=page.getByTestId("management-dashboard");
+    assert.equal(await dashboard.locator(".nvu-central-financial-metrics .nvu-animated-metric").count(),0);
+    assert.ok((await dashboard.locator(".nvu-central-earnings strong").first().innerText()).trim().length>0);
+    assert.match(await dashboard.locator(".nvu-central-trip-count").innerText(),/\d/);
+    assert.equal(await dashboard.locator(".nvu-central-goal .nvu-premium-progress").count(),1);
+    assert.ok(await dashboard.locator(".nvu-central-goal .nvu-animated-metric").count()>0);
+  });
   await check("Título centralizado, descrição logo abaixo sem moldura e sem textos novos", async () => {
     const h = await heading();
     assert.deepEqual(h.texts, ["Central de gestão", "Resultados e ferramentas da sua empresa."], JSON.stringify(h));

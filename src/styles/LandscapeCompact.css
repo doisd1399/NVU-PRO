@@ -107,57 +107,7 @@
    Ranking com o pódio à esquerda e a classificação à direita; Frota, Equipes e RH com seletores, avisos e botões numa linha e
    cartões mais baixos; Encaminhar trabalho com cabeçalho baixo e os campos em duas colunas. Sem textos novos. */
 @media (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) {
-  /* ── Ranking: título e descrição numa linha; filtros, TOP 3 e pódio parados à esquerda; Classificação à direita ── */
-  /* 1.0.684: título com a descrição embaixo, à esquerda, na mesma borda do filtro, do TOP 3 e da Classificação. */
-  html:root body .nvu-gamer-ranking.nvu-ranking-page .nvu-ranking-header.nvu-ranking-header-centered {
-    justify-content: flex-start !important; max-width: 1180px; margin-inline: auto; padding: 8px 4px 0 !important; text-align: left;
-  }
-  html:root body .nvu-gamer-ranking .nvu-ranking-title-lockup { width: 100%; justify-content: flex-start; text-align: left; }
-  html:root body .nvu-gamer-ranking .nvu-ranking-title-copy { display: block; text-align: left; }
-  html:root body .nvu-gamer-ranking .nvu-ranking-header h1 { margin: 0; font-size: clamp(18px, 2.3vw, 21px) !important; line-height: 1.15; text-align: left; }
-  html:root body .nvu-gamer-ranking .nvu-ranking-header p { margin: 2px 0 0; font-size: 12px; text-align: left; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-content {
-    position: relative; display: grid; grid-template-columns: minmax(0, 40fr) minmax(0, 60fr); grid-template-rows: auto 1fr; align-items: start;
-    column-gap: var(--lsx-gap); row-gap: 8px; max-width: 1180px; padding: 8px 4px 16px;
-  }
-  /* Filtro (GTO · Global · Mês) à direita, na linha do título; aberto, desce como um painel sobre a classificação. */
-  html:root body .nvu-gamer-ranking .nvu-gamer-controls {
-    position: absolute; top: -40px; right: 4px; z-index: 31; width: min(340px, 50%); max-width: none; margin: 0;
-  }
-  html:root body .nvu-gamer-ranking .nvu-gamer-controls.is-expanded {
-    top: -46px; right: -2px; padding: 6px; border: 1px solid var(--gamer-border, var(--nvu-line)); border-radius: 16px;
-    background: var(--gamer-panel, var(--nvu-surface)); box-shadow: 0 18px 44px rgb(0 0 0 / .32);
-  }
-  html:root body .nvu-gamer-ranking .nvu-gamer-filter-summary { width: 100%; justify-content: space-between; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-filter-summary { min-height: 34px; padding-block: 6px; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-results { display: contents; }
-  /* Carregando, vazio ou erro: à direita, na altura do pódio. */
-  html:root body .nvu-gamer-ranking .nvu-gamer-results > * { grid-column: 2; grid-row: 1 / span 2; min-width: 0; margin: 0; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-results > .nvu-gamer-saved-snapshot { position: static; grid-column: 1; grid-row: 1; height: auto; font-size: 11px; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-results > .nvu-gamer-top { grid-column: 1; grid-row: 2; position: sticky; top: calc(var(--lsx-head) + 8px); }
-  html:root body .nvu-gamer-ranking .nvu-gamer-results:not(:has(> .nvu-gamer-saved-snapshot)) > .nvu-gamer-top { grid-row: 1 / span 2; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-top-title { margin: 0 0 4px; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-top .nvu-premium-podium { max-width: 420px; margin: 0 auto; }
-  /* Pódio na altura do cartão Classificação (três linhas), sem faixa vazia embaixo da coluna. */
-  html:root body .nvu-gamer-ranking .nvu-podium-scene { padding-top: 18px; }
-  html:root body .nvu-gamer-ranking .nvu-podium-slot { --podium-photo-size: clamp(56px, 21cqw, 84px); --podium-base-height: clamp(72px, 26cqw, 96px); }
-  html:root body .nvu-gamer-ranking .nvu-podium-slot.nvu-podium-gold { --podium-photo-size: clamp(64px, 24cqw, 96px); --podium-base-height: clamp(84px, 33cqw, 112px); }
-  html:root body .nvu-gamer-ranking .nvu-podium-gold { --podium-photo-size: clamp(64px, 21.5cqw, 94px); --podium-base-height: clamp(78px, 23cqw, 98px); }
-  /* Posição no alto da base e nome logo abaixo, sem sobrepor. */
-  html:root body .nvu-gamer-ranking .nvu-podium-place { top: calc(var(--podium-photo-size) - 12px + var(--podium-base-height) * .14); font-size: clamp(18px, 5.4cqw, 24px); }
-  html:root body .nvu-gamer-ranking .nvu-podium-name { bottom: 7px; min-height: 0; max-height: 2.3em; font-size: clamp(10.5px, 3cqw, 12.5px); }
-  /* Classificação: linhas baixas, foto menor, valores numa coluna à direita. */
-  html:root body .nvu-gamer-ranking .nvu-gamer-leaderboard { padding: 8px 8px 6px; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-section-heading { margin-bottom: 6px; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-section-title { font-size: 15px; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-participant-count { font-size: 10.5px; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-rows { gap: 5px; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-row { min-height: 44px; padding: 5px 10px; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-row-photo { width: 32px; height: 32px; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-row-position { width: 20px; font-size: 12px; }
-  html:root body .nvu-gamer-ranking :is(.nvu-gamer-row-name, .nvu-gamer-money) { font-size: 13px; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-trips { font-size: 11px; }
-  html:root body .nvu-gamer-ranking .nvu-gamer-previous-leader { margin-top: 8px; padding: 8px 10px; }
+  /* Ranking horizontal migrado para AdaptiveWorkspace.css (uma composição para mouse e toque). */
 
   /* ── Menu flutuante (motorista e empresa), 1.0.684: ancorado à esquerda, junto do botão que o abre, com até 620px ──
         Cabeçalho na largura toda, com o Modo Escuro à direita do título; esquerda: conta e páginas; direita: atalhos (e Painel Sênior)
@@ -273,16 +223,7 @@
    Organiza o que a 1.0.683 já pôs em colunas (sem desfazer): nada sob o trilho lateral nem na faixa da câmera, conteúdo a 8 px
    da barra superior, títulos com a descrição embaixo, e o seletor de simulador em grade. Sem textos novos. */
 @media (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) {
-  /* ── Moldura: o Ranking aberto pela dock é uma camada fixa (App.tsx) e não herdava a folga do corpo da página; agora tem
-        as mesmas bordas (--nvu-page-left/right, WorkspaceDock.css): o trilho e a câmera ficam fora da classificação. ── */
-  html:root body .nvu-ranking-overlay:has(.nvu-workspace-dock-region) { padding-left: var(--nvu-page-left); padding-right: var(--nvu-page-right); }
-  /* Barra do topo do Ranking igual à das outras páginas, aberto pela dock (camada) ou direto: de ponta a ponta, abaixo da barra de
-     status e com o menu e o perfil nas mesmas posições. */
-  html:root body:has(.nvu-workspace-dock-region) .nvu-ranking-page > .nvu-ranking-app-header {
-    position: sticky; top: 0; box-sizing: border-box; height: calc(2.75rem + env(safe-area-inset-top, 0px)); min-height: 0;
-    margin-left: calc(-1 * var(--nvu-page-left)); margin-right: calc(-1 * var(--nvu-page-right));
-    padding: env(safe-area-inset-top, 0px) calc(env(safe-area-inset-right, 0px) + 12px) 0 calc(env(safe-area-inset-left, 0px) + 6px) !important;
-  }
+  /* Moldura e cabeçalho do Ranking migrados para AdaptiveWorkspace.css. */
 
   /* ── Seletor de simulador: folha mais larga, opções em grade de três colunas, todas visíveis sem rolar ── */
   html:root body :is(.nvu-simulator-modal-overlay.nvu-simulator-modal-overlay-native, .nvu-native-android .nvu-simulator-modal-overlay) .nvu-simulator-modal {

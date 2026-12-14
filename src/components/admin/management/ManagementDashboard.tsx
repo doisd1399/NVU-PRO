@@ -23,7 +23,7 @@ const actions = [
 ] as const;
 
 /** Keep a full currency amount on one line, also with large real totals. */
-function FittedAmount({ children }: { children: string }) {
+function FittedAmount({ children, animate = true }: { children: string; animate?: boolean }) {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const node = ref.current;
@@ -44,7 +44,7 @@ function FittedAmount({ children }: { children: string }) {
     document.fonts?.ready.then(() => { if (!disposed) fit(); });
     return () => { disposed = true; observer?.disconnect(); };
   }, [children]);
-  return <strong ref={ref}><AnimatedMetric value={children} /></strong>;
+  return <strong ref={ref}>{animate ? <AnimatedMetric value={children} /> : children}</strong>;
 }
 
 export function ManagementDashboard({ periodLabel, periodDescription, onPeriod, earnings, tripCount,
@@ -75,8 +75,8 @@ export function ManagementDashboard({ periodLabel, periodDescription, onPeriod, 
       </div>
       <div id={`${id}-summary-body`} className="nvu-central-summary-body">
         <div className="nvu-central-financial-metrics">
-          <div><span>Ganhos do período</span><div className="nvu-central-earnings">{earnings.map((amount, i) => <FittedAmount key={i}>{amount}</FittedAmount>)}</div></div>
-          <div><span>Viagens</span><strong className="nvu-central-trip-count"><AnimatedMetric value={tripCount} /></strong></div>
+          <div><span>Ganhos do período</span><div className="nvu-central-earnings">{earnings.map((amount, i) => <FittedAmount key={i} animate={false}>{amount}</FittedAmount>)}</div></div>
+          <div><span>Viagens</span><strong className="nvu-central-trip-count">{tripCount.toLocaleString("pt-BR")}</strong></div>
         </div>
         <div className="nvu-central-goal" aria-busy={goal.loading}>
           <div className="nvu-central-goal-top"><span>Meta do período</span>{goal.canEdit && <button type="button" onClick={onGoal} disabled={goal.loading} aria-label="Ajustar meta financeira"><Pencil size={16} strokeWidth={1.7} />Ajustar</button>}</div>

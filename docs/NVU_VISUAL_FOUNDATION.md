@@ -21,3 +21,7 @@ Base oficial: 8e7f47e451971f53bd3f98c95814f46987589618. R5 é uma proposta indep
 ## Segurança
 
 Somente branch preview. Sem deploy, credenciais, Firebase de produção, alterações de backend, APK ou Windows. Sem commit de resultados de QA. Nenhum push à integração sem autorização expressa. Artefatos de diagnóstico somente no Actions. Não declarar release pronta sem as verificações do HANDOFF.
+
+## Migração 2 — Ranking e Central
+
+Pódio horizontal à esquerda e classificação completa à direita, com rolagem própria; removido o bloco de geometria duplicado do LandscapeCompact. Filtros no fluxo, com rolagem acessível quando expandidos ou em altura extrema. Ganhos e viagens da Central passam a ser estáticos nas duas orientações; meta e demais animações preservadas. Validação adicional em cinco resoluções horizontais e retorno ao retrato, além das regressões existentes. Revisão visual e emulador ainda necessários.

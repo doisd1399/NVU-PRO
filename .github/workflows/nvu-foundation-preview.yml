@@ -2,7 +2,7 @@ name: NVU Foundation - motor responsivo e piloto
 on:
   push:
     branches: ['preview/nvu-foundation-20261214']
-    paths: ['src/styles/**', 'scripts/test-nvu-foundation-fleet.mjs', 'scripts/audit-nvu-visual-css.mjs', 'scripts/test-ranking-approved-visual.mjs', '.github/workflows/nvu-foundation-preview.yml']
+    paths: ['src/styles/**', 'src/pages/RankingGlobal.tsx', 'src/components/admin/management/ManagementDashboard.tsx', 'scripts/test-horizontal-r2.mjs', 'scripts/test-rota-675-central-ui.mjs', 'scripts/test-nvu-foundation-fleet.mjs', 'scripts/audit-nvu-visual-css.mjs', 'scripts/test-ranking-approved-visual.mjs', '.github/workflows/nvu-foundation-preview.yml']
   workflow_dispatch:
 permissions:
   contents: read

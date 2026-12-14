@@ -362,29 +362,74 @@
  .nvu-report-carousel-arrows > button:not(:disabled):active { transform: scale(.94); }
  @media (prefers-reduced-motion: reduce) { .nvu-report-carousel-dot::before, .nvu-report-carousel-bar > span { transition: none; } }
 
- /* ── Ranking deitado (1.0.691): página parada, sem pódio; só a classificação, que rola dentro do quadro ──
-    RankingGlobal marca data-horizontal="true" com useLandscapeWorkspace(). Desfaz as duas colunas do LandscapeCompact.css
-    (pódio à esquerda) e dá à lista toda a altura que sobra abaixo do título. O título da lista fica parado no topo do
-    quadro enquanto as linhas rolam; o líder do período anterior vem no fim da mesma rolagem. */
+ /* Ranking horizontal: a mesma composição para mouse e toque. Pódio fixo,
+    classificação com rolagem própria; filtros permanecem no fluxo, sem offsets negativos. */
  .nvu-gamer-ranking[data-horizontal="true"] {
    display: flex !important; flex-direction: column !important; box-sizing: border-box;
    height: 100dvh !important; min-height: 0 !important; overflow: hidden !important; padding-bottom: 0 !important;
  }
- .nvu-gamer-ranking[data-horizontal="true"] > :is(.nvu-ranking-app-header, .nvu-ranking-header) { flex: 0 0 auto; }
- .nvu-gamer-ranking[data-horizontal="true"] > .nvu-ranking-header { align-self: stretch; box-sizing: border-box; width: 100%; }
- .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-content {
-   position: relative; flex: 1 1 auto; min-height: 0 !important; display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 8px;
-   box-sizing: border-box; width: 100%; max-width: 980px !important; margin-inline: auto; padding: 8px 4px calc(10px + var(--nvu-safe-bottom, 0px)) !important;
+ .nvu-ranking-overlay .nvu-gamer-ranking[data-horizontal="true"] {
+   padding-inline: max(12px,var(--nvu-safe-left,0px)) calc(var(--nvu-ds-rail-reserve,72px) + var(--nvu-safe-right,0px)) !important;
  }
- .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-results { display: flex !important; flex-direction: column; align-items: stretch; flex: 1 1 auto; min-height: 0; gap: 6px; margin: 0 !important; }
- .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-results > * { grid-column: auto !important; grid-row: auto !important; flex: 0 0 auto; }
+ .nvu-gamer-ranking[data-horizontal="true"] > .nvu-ranking-app-header {
+   flex: 0 0 auto; min-height: var(--nvu-ds-bar) !important; height: auto !important;
+   padding-block: 4px !important;
+ }
+ .nvu-gamer-ranking[data-horizontal="true"] > .nvu-ranking-header {
+   flex: 0 0 auto; align-self: stretch; box-sizing: border-box; width: 100%;
+   max-width: 1440px !important; padding: var(--nvu-ds-gap) 0 0 !important;
+ }
+ .nvu-gamer-ranking[data-horizontal="true"] .nvu-ranking-header h1 {
+   font-size: var(--nvu-ds-title) !important; line-height: 1.1 !important;
+ }
+ .nvu-gamer-ranking[data-horizontal="true"] .nvu-ranking-header p { font-size: var(--nvu-ds-caption) !important; }
+ .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-content {
+   position: relative; flex: 1 1 auto; min-height: 0 !important; display: flex !important;
+   flex-direction: column !important; align-items: stretch !important; gap: var(--nvu-ds-gap) !important;
+   box-sizing: border-box; width: 100%; max-width: 1440px !important; margin-inline: auto;
+   padding: var(--nvu-ds-gap) 4px calc(var(--nvu-ds-gap) + var(--nvu-safe-bottom, 0px)) !important;
+ }
+ .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-controls { flex: none; position: static; margin-inline: auto; }
+ .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-filter-summary { min-height: 32px; padding-block: 4px; }
+ .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-results {
+   display: grid !important; grid-template-columns: minmax(0, 42fr) minmax(0, 58fr) !important;
+   grid-template-rows: minmax(0,1fr) !important; align-items: start !important;
+   flex: 1 1 auto; min-height: 0; gap: var(--nvu-ds-gap) !important; margin: 0 !important;
+ }
+ .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-results > * { min-width: 0; grid-column: 1/-1 !important; grid-row: 1 !important; }
+ .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-results > .nvu-gamer-top {
+   grid-column: 1 !important; position: static; align-self: start; padding: 0 4px;
+ }
  .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-results > .nvu-gamer-board {
-   flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+   grid-column: 2 !important; align-self: stretch; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
    scrollbar-width: thin; scrollbar-color: var(--rh-line, rgb(148 163 184 / .5)) transparent;
  }
+ .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-top-title { margin-bottom: var(--nvu-ds-gap) !important; }
+ .nvu-gamer-ranking[data-horizontal="true"] .nvu-premium-podium { max-width: 540px; margin: 0 auto !important; }
+ .nvu-gamer-ranking[data-horizontal="true"] .nvu-podium-slot {
+   --podium-photo-size: clamp(52px,min(20cqw,18dvh),116px) !important;
+   --podium-base-height: clamp(66px,min(22cqw,19dvh),104px) !important;
+ }
+ .nvu-gamer-ranking[data-horizontal="true"] .nvu-podium-slot.nvu-podium-gold {
+   --podium-photo-size: clamp(60px,min(23cqw,21dvh),128px) !important;
+   --podium-base-height: clamp(76px,min(25cqw,22dvh),122px) !important;
+ }
+ .nvu-gamer-ranking[data-horizontal="true"] .nvu-podium-name { font-size: clamp(10px,3cqw,15px); }
  .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-leaderboard { padding-top: 0 !important; }
  .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-section-heading {
    position: sticky; top: 0; z-index: 2; margin: 0 !important; padding: 8px 6px 6px !important;
    background: color-mix(in srgb, var(--gamer-panel-soft, #1f2023) 65%, var(--gamer-bg, #111214));
+ }
+ .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-row {
+   min-height: clamp(44px,7dvh,58px) !important; padding: 5px 8px !important;
+ }
+ .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-rows { gap: max(4px,calc(var(--nvu-ds-gap) / 2)); }
+ /* Only when controls are expanded or the viewport is exceptionally short:
+    keep every control reachable instead of clipping the podium or filters. */
+ .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-content:has(.nvu-gamer-controls.is-expanded) { overflow-y: auto; }
+ .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-content:has(.nvu-gamer-controls.is-expanded) .nvu-gamer-results { min-height: 240px; }
+ @media (max-height: 340px) {
+   .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-content { overflow-y: auto; }
+   .nvu-gamer-ranking[data-horizontal="true"] .nvu-gamer-results { min-height: 200px; }
  }
 }

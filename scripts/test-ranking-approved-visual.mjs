@@ -371,6 +371,41 @@ try {
     await page.getByRole("button", { name: "Abrir menu do aplicativo" }).click();
     assert.equal(await page.evaluate(() => window.__menuOpened), 1);
   }, {independent:true});
+  // Fresh company fixture, independent from the preceding profile/menu interaction.
+  await page.goto("http://127.0.0.1:43821/");
+  await ready();
+  for (const [width,height] of [[915,412],[964,434],[1280,720],[1366,600],[1920,1080]]) {
+    await page.setViewportSize({width,height});
+    await page.locator('.nvu-gamer-ranking[data-horizontal="true"]').waitFor({timeout:5000});
+    await check(`Foundation horizontal podium and board: ${width}×${height}`,async()=>{
+      const g=await page.evaluate(()=>{
+        const q=s=>document.querySelector(s),box=s=>q(s).getBoundingClientRect().toJSON();
+        const board=q(".nvu-gamer-board"),top=q(".nvu-gamer-top"),results=q(".nvu-gamer-results");
+        return {podium:box(".nvu-gamer-top"),board:box(".nvu-gamer-board"),results:box(".nvu-gamer-results"),
+          grid:getComputedStyle(results).display,overflow:getComputedStyle(board).overflowY,client:board.clientHeight,scroll:board.scrollHeight,
+          pageWidth:document.documentElement.scrollWidth,topScroll:top.scrollHeight,topClient:top.clientHeight,rows:board.querySelectorAll(".nvu-gamer-row").length};
+      });
+      console.log("FOUNDATION_RANKING_GEOMETRY",JSON.stringify({width,height,...g}));
+      assert.equal(g.grid,"grid");assert.equal(g.overflow,"auto");assert.equal(g.rows,5);
+      assert.ok(g.podium.right<=g.board.left+1 && Math.abs(g.podium.top-g.board.top)<=2,JSON.stringify(g));
+      assert.ok(g.podium.bottom<=height+1 && g.board.bottom<=height+1 && g.board.right<=width+1,JSON.stringify(g));
+      assert.ok(g.board.height>=100 && g.pageWidth<=width+1,JSON.stringify(g));
+      if(g.scroll>g.client+2){
+        await page.locator(".nvu-gamer-board").evaluate(n=>n.scrollTop=n.scrollHeight);
+        assert.ok(await page.locator(".nvu-gamer-board").evaluate(n=>n.scrollTop>0));
+        const after=await page.locator(".nvu-gamer-top").boundingBox();
+        assert.ok(Math.abs(after.y-g.podium.y)<=1,"podium remains fixed during list scrolling");
+        await page.locator(".nvu-gamer-board").evaluate(n=>n.scrollTop=0);
+      }
+      await page.screenshot({path:path.join(output,`foundation-ranking-${width}x${height}.png`),animations:"disabled"});
+    },{independent:true});
+  }
+  await page.setViewportSize({width:390,height:867});
+  await page.locator('.nvu-gamer-ranking[data-horizontal="false"]').waitFor({timeout:5000});
+  await check("Rotation back preserves portrait podium and collapsed list",async()=>{
+    assert.equal(await page.getByTestId("ranking-premium-podium").count(),1);
+    assert.equal(await page.locator(".nvu-gamer-row").count(),3);
+  },{independent:true});
   await page.goto("http://127.0.0.1:43821/?edge");
   await ready();
   await page.setViewportSize({ width: 320, height: 800 });
