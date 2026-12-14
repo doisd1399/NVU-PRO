@@ -82,4 +82,57 @@ assert.equal((await checkProConsecutiveValue(db,tx,{...pending,tripId:"reallocat
 assert.equal(data.get(key).status,"registered");
 assert.equal(data.get(key).registeredTripId,"reallocated-slot");
 assert.equal((await checkProConsecutiveValue(db,tx,{...pending,tripId:"second-slot"})).blocked,true,"approval consumed");
+// Dec/2026 production case: the same GTO route repeated minutes later pays the same
+// value and renders the same receipt text. It is a separate delivery, never a review.
+const guardKey=()=>[...data.keys()].find(k=>k.startsWith("pro_consecutive_guards/"));
+const reviews=()=>[...data.keys()].filter(k=>k.startsWith("pro_integrity_reviews/"));
+data.clear();
+const same={receiptHash:"c".repeat(64)};
+assert.equal((await checkProConsecutiveValue(db,tx,entry({...same,capturedAt:now-900000}))).blocked,false);
+assert.equal((await checkProConsecutiveValue(db,tx,entry({...same,tripId:"r2",attemptKey:"r2",capturedAt:now-600000}))).blocked,false,"same route, value and OCR text 5 min later");
+assert.equal((await checkProConsecutiveValue(db,tx,entry({...same,tripId:"r3",attemptKey:"r3",capturedAt:now-540000}))).blocked,false,"exactly one minute later is a separate trip");
+assert.equal(reviews().length,0,"no review for legitimate repeated routes");
+assert.equal(data.get(guardKey()).entries.length,3);
+// A re-capture of the same result screen seconds later is answered with the original trip.
+const merged=await checkProConsecutiveValue(db,tx,entry({...same,tripId:"r4",attemptKey:"r4",capturedAt:now-520000,isMergeableDuplicate:id=>id==="r3"}));
+assert.deepEqual([merged.blocked,merged.duplicateOf],[false,"r3"],"sub-minute same-route capture merges into the confirmed trip");
+assert.equal(data.get(guardKey()).entries.length,3,"merged capture never counts as a new trip");
+assert.equal(reviews().length,0);
+assert.equal((await checkProConsecutiveValue(db,tx,entry({...same,tripId:"r5",attemptKey:"r5",capturedAt:now-520000,isMergeableDuplicate:()=>false}))).blocked,true,"without a replayable original it is held for review");
+assert.equal((await checkProConsecutiveValue(db,tx,entry({...same,tripId:"r6",attemptKey:"r6",capturedAt:now-525000,origin:"X",destination:"Y",isMergeableDuplicate:()=>true}))).blocked,true,"another route within a minute is never merged");
+// Same PRO cycle (one route selection) is the same delivery even minutes later.
+data.clear();
+const sameCycle={id:"33333333-2222-4333-8444-555555555555",started:now-1300000,duration:100000};
+await checkProConsecutiveValue(db,tx,entry({capturedAt:now-1200000,cycle:sameCycle}));
+const cycleMerge=await checkProConsecutiveValue(db,tx,entry({tripId:"c2",attemptKey:"c2",capturedAt:now-900000,cycle:{...sameCycle,duration:400000},isMergeableDuplicate:()=>true}));
+assert.equal(cycleMerge.duplicateOf,"t1","same cycle, route and value merge");
+assert.equal((await checkProConsecutiveValue(db,tx,entry({tripId:"c3",attemptKey:"c3",cents:999,capturedAt:now-800000,cycle:{...sameCycle,duration:500000},isMergeableDuplicate:()=>true}))).blocked,true,"same cycle with another value stays held");
+// Reviews created by the previous rule are resolved by resending the same attempt.
+data.clear();
+await checkProConsecutiveValue(db,tx,entry({...same,capturedAt:now-60000}));
+const held=entry({...same,tripId:"h2",attemptKey:"h2",capturedAt:now-30000});
+assert.equal((await checkProConsecutiveValue(db,tx,held)).blocked,true);
+const heldKey=reviews()[0];
+const guard=data.get(guardKey());
+data.set(guardKey(),{...guard,entries:guard.entries.map(e=>({...e,at:now-420000}))});
+const released=await checkProConsecutiveValue(db,tx,held);
+assert.equal(released.blocked,false,"held attempt is released once the rule sees separate deliveries");
+assert.equal(data.get(heldKey).status,"registered");
+assert.equal(data.get(heldKey).resolution,"distinct_capture_evidence");
+data.clear();
+await checkProConsecutiveValue(db,tx,entry({...same,capturedAt:now-60000}));
+const neighbour=entry({...same,tripId:"n2",attemptKey:"n2",capturedAt:now-30000});
+assert.equal((await checkProConsecutiveValue(db,tx,neighbour)).blocked,true);
+const g2=data.get(guardKey());
+data.set(guardKey(),{...g2,entries:g2.entries.map(e=>({...e,cents:555}))});
+assert.equal((await checkProConsecutiveValue(db,tx,neighbour)).blocked,false,"pending review without any remaining conflict is released");
+data.clear();
+await checkProConsecutiveValue(db,tx,entry({...same,capturedAt:now-60000}));
+const rejected=entry({...same,tripId:"x2",attemptKey:"x2",capturedAt:now-30000});
+await checkProConsecutiveValue(db,tx,rejected);
+const rejectedKey=reviews()[0];
+data.set(rejectedKey,{...data.get(rejectedKey),status:"rejected"});
+const g3=data.get(guardKey());
+data.set(guardKey(),{...g3,entries:g3.entries.map(e=>({...e,at:now-420000}))});
+assert.equal((await checkProConsecutiveValue(db,tx,{...rejected,isMergeableDuplicate:()=>true})).blocked,true,"a Senior rejection stays final");
 console.log("PRO_TIMING_AUDIT_TEST_PASS");

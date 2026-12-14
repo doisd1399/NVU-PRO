@@ -15,7 +15,7 @@ import { proSubmissionReasonCode } from "./proSubmissionFailure";
 import { CALLABLE_REGIONS } from "./callableRegions";
 import { partnershipTripFields } from "./partnershipPolicy";
 import { readProCycle, validProCapture, proTimingAudit } from "./proTimingAudit";
-import { checkProConsecutiveValue } from "./proConsecutiveGuard";
+import { checkProConsecutiveValue, PRO_CONSECUTIVE_MESSAGE } from "./proConsecutiveGuard";
 
 type Data = FirebaseFirestore.DocumentData;
 
@@ -334,9 +334,27 @@ export const registerGtoProReceipt = functions.region(...CALLABLE_REGIONS).https
       const other = canonicalRows.filter((doc) => doc.id !== tripId &&
         doc.get("operationSlot") === operationSlot && activeRow(doc.data()));
       if (other.length) return fail("failed-precondition", "Outra viagem ocupa o mesmo slot.");
+      // A second capture of the same result screen is answered with the trip that
+      // already counts it, so the driver's queue clears without a second delivery.
+      const mergeable = new Map(canonicalRows.filter((doc) => {
+        const data = doc.data();
+        const originalAttemptId = data.simpleReceiptCaptureAttemptId;
+        return (doc.id.startsWith("nvu_") || doc.id.startsWith("simple_")) && typeof originalAttemptId === "string" &&
+          originalAttemptId !== attemptId && matches(data, doc.id, uid, jobId, companyId, contractId, originalAttemptId, amountCents) &&
+          storedCurrencyMatches(data);
+      }).map((doc) => [doc.id, String(doc.get("simpleReceiptCaptureAttemptId"))]));
       const guard = await checkProConsecutiveValue(db, tx, {uid,companyId,jobId,contractId,simulator:"global-truck",
-        currency:canonicalCurrency,tripId,attemptKey:attemptId,capturedAt,receivedAt:auditNow,cents:amountCents,origin,destination,receiptHash:hash(text.trim()),contextEpoch:epoch,cycle,diagnostic:input.proCaptureDiagnostic});
+        currency:canonicalCurrency,tripId,attemptKey:attemptId,capturedAt,receivedAt:auditNow,cents:amountCents,origin,destination,receiptHash:hash(text.trim()),contextEpoch:epoch,cycle,diagnostic:input.proCaptureDiagnostic,
+        isMergeableDuplicate:(id) => mergeable.has(id)});
       if (guard?.blocked) return { blockedConsecutive:true as const };
+      if (guard && "duplicateOf" in guard && guard.duplicateOf && mergeable.has(guard.duplicateOf)) {
+        const originalTripId = guard.duplicateOf;
+        tx.create(attemptRef, { fingerprint, tripId: originalTripId, jobId, driverId: uid,
+          originalAttemptId: mergeable.get(originalTripId), duplicateCapture: true,
+          progress: projection.confirmedTripCount, createdAt: time });
+        return { registered: true, duplicate: true, duplicateCapture: true, tripId: originalTripId,
+          progress: projection.confirmedTripCount, total, jobStatus: field(job, "status") };
+      }
       const timing = proTimingAudit({ capturedAt, now:auditNow, cycle, origin, destination, amountCents,
         receiptHash:hash(text), prior:canonicalRows.map(doc=>doc.data()), diagnostic:input.proCaptureDiagnostic,
         legacyIncomplete:guard?.legacyIncomplete });
@@ -402,8 +420,8 @@ export const registerGtoProReceipt = functions.region(...CALLABLE_REGIONS).https
       await reconcileFirst();
       result = await registerOnce();
     }
-    if ("blockedConsecutive" in result) return fail("failed-precondition", "PRO_CONSECUTIVE_VALUE: Captura com possível duplicidade; comprovante preservado. Consulte a revisão do Sênior e reenvie a mesma tentativa.", "PRO_CONSECUTIVE_VALUE");
-    functions.logger.info("gto_pro_registration", { decision: result.duplicate ? "REPLAY" : "CREATED",
+    if ("blockedConsecutive" in result) return fail("failed-precondition", PRO_CONSECUTIVE_MESSAGE, "PRO_CONSECUTIVE_VALUE");
+    functions.logger.info("gto_pro_registration", { decision: "duplicateCapture" in result ? "DUPLICATE_CAPTURE_MERGED" : result.duplicate ? "REPLAY" : "CREATED",
       reconciledLegacyPrint: Boolean(result.reconciledLegacyPrint) });
     return result;
   },

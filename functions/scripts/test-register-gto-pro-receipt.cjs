@@ -226,14 +226,27 @@ async function rejects(code, input = req, auth = { uid }, reasonCode) {
   const capture=Date.now()-600000;
   const first=await register({...req,capturedAt:capture},{auth:{uid}});
   const same={...req,attemptId:"pro-1234567890123-same",capturedAt:capture+1000};
-  await assert.rejects(register(same,{auth:{uid}}),e=>e.details.reasonCode==="PRO_CONSECUTIVE_VALUE");
+  // The same result screen captured again a second later is the same delivery:
+  // the driver gets the confirmed trip back, nothing is counted twice, no review.
+  const merged=await register(same,{auth:{uid}});
+  assert.deepEqual([merged.registered,merged.duplicate,merged.duplicateCapture,merged.tripId,merged.progress],
+    [true,true,true,first.tripId,1]);
+  assert.ok(merged.tripId.startsWith("nvu_"),"native GTO ACK accepts the original trip id");
+  assert.equal((await register(same,{auth:{uid}})).tripId,first.tripId,"merged attempt replays idempotently");
   assert.equal(state.get(p("trabalhos",jobId)).progress,1);
-  assert.equal([...state.keys()].filter(k=>k.startsWith("pro_integrity_reviews/")).length,1);
+  assert.equal([...state.keys()].filter(k=>k.startsWith("pro_integrity_reviews/")).length,0);
   assert.equal((await register({...req,capturedAt:capture},{auth:{uid}})).tripId,first.tripId);
   const other={...req,attemptId:"pro-1234567890123-other",capturedAt:capture+2000,amountCents:256301,receiptText:"VALOR A RECEBER R$ 2.563,01"};
   assert.equal((await register(other,{auth:{uid}})).registered,true,"different amount, even 2 seconds later, must register");
   assert.equal((await register({...req,attemptId:"pro-1234567890123-after",capturedAt:capture+3000},{auth:{uid}})).registered,true);
   assert.equal(state.get(p("trabalhos",jobId)).progress,3);
+  // Production case: the same route repeated minutes later pays the same value and
+  // renders the same receipt text. It is a new delivery and registers normally.
+  const repeated=await register({...req,attemptId:"pro-1234567890123-repeat",capturedAt:capture+300000},{auth:{uid}});
+  assert.equal(repeated.registered,true,"same route and value five minutes later registers");
+  assert.equal(repeated.duplicate,false);
+  assert.equal(state.get(p("trabalhos",jobId)).progress,4);
+  assert.equal([...state.keys()].filter(k=>k.startsWith("pro_integrity_reviews/")).length,0);
   // A manual start conflict or missing simulator diagnostic never blocks a different amount.
   const manual={...other,attemptId:"pro-1234567890123-manual",capturedAt:capture+4000,proCycleId:"invalid",proCaptureDiagnostic:{simulatorObservation:"indeterminate"}};
   assert.equal((await register(manual,{auth:{uid}})).registered,true);

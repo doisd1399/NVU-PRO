@@ -8,16 +8,20 @@ export function presentProPendingTrip(trip: PendingActionSource) {
     || (trip.retryAllowed === undefined && ["FAILED", "CONFLICT"].includes(status));
   const persistedMessage = String(trip.lastQueueErrorCode || "")
     .match(/^(?:SIMPLE_REGISTRATION_FAILED|GTO_PRO_REGISTRATION_FAILED):[A-Z_]+:([\s\S]+)$/)?.[1];
-  const failureMessage = trip.reasonCode === "GTO_SERVER_CONTRACT_MISMATCH"
+  const integrityReview = status === "FAILED" && trip.reasonCode === "PRO_CONSECUTIVE_VALUE";
+  // The server's integrity code is internal; repeated routes legitimately share a value.
+  const failureMessage = integrityReview
+    ? "Mesmo valor da viagem anterior."
+    : trip.reasonCode === "GTO_SERVER_CONTRACT_MISMATCH"
     ? "O pacote passou pela validação local atual, mas foi recusado pelo servidor. Revise a compatibilidade entre aplicativo e backend."
     : sanitizeProAttemptMessage(trip.serverReason || persistedMessage || trip.lastQueueError || trip.reasonCode);
-  const integrityReview = status === "FAILED" && trip.reasonCode === "PRO_CONSECUTIVE_VALUE";
   const hint = integrityReview
-    ? "Possível duplicidade. O comprovante está salvo. Verifique o envio original; se a dúvida persistir, solicite revisão ao Sênior."
+    ? "O comprovante está salvo e o app reenvia esta viagem automaticamente para nova avaliação."
     : blocked
     ? "O recibo continua salvo. Consulte o diagnóstico para revisar o motivo antes de reenviar."
     : "";
-  return { blocked, failureMessage, hint, integrityReview, recoveryAvailable: trip.contractRecoveryAvailable === true || integrityReview };
+  const label = integrityReview ? "Em nova avaliação; recibo preservado" : blocked ? "Envio bloqueado; recibo preservado" : "";
+  return { blocked, failureMessage, hint, integrityReview, label, recoveryAvailable: trip.contractRecoveryAvailable === true || integrityReview };
 }
 
 /** Same predicate used by History; an unapproved send stays blocked while the

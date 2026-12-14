@@ -41,7 +41,8 @@ assert.equal(first.registered,true);
 const second={...base,attemptId:"qa-attempt-second",origin:"Origem C",destination:"Destino D",capturedAt:t+121000,
   proCycleId:"22222222-2222-4333-8444-555555555555",proTripStartedAt:t+1000,proCaptureDiagnostic:{imageHash:"2".repeat(64)}};
 assert.equal((await registerCanonicalSimpleTrip.run(asCanonical(second,"qa-trip-second"),context)).registered,true);
-const uncertain={...base,attemptId:"qa-attempt-uncertain",capturedAt:t+240000};
+// Same value 30 s after another route, with no capture evidence: held for the Senior.
+const uncertain={...base,attemptId:"qa-attempt-uncertain",capturedAt:t+151000};
 delete uncertain.proCycleId;delete uncertain.proTripStartedAt;delete uncertain.proElapsedMs;delete uncertain.proCaptureDiagnostic;
 await assert.rejects(registerGtoProReceipt.run(uncertain,context),e=>e.details?.reasonCode==="PRO_CONSECUTIVE_VALUE");
 const pending=(await db.collection("pro_integrity_reviews").where("driverId","==",uid).get()).docs;
@@ -72,5 +73,20 @@ const strong=(await db.collection("pro_integrity_reviews").where("driverId","=="
 assert.ok(strong);
 await assert.rejects(decideProIntegrityReview.run({...decision,reviewId:strong.id},seniorContext),e=>e.code==="failed-precondition");
 assert.equal((await db.doc("trabalhos/"+jobId).get()).get("progress"),3);
-console.log("PRO_INTEGRITY_EMULATOR_PASS: both writers, equal-value distinct capture, legacy recovery, scoped senior approval, concurrent replay, exact duplicate rejection");
+// Production case: the same route again minutes later, same value and receipt text.
+const again={...base,attemptId:"qa-attempt-again",capturedAt:t+420000,proCycleId:"44444444-2222-4333-8444-555555555555",
+  proTripStartedAt:t+300000,proElapsedMs:120000,proCaptureDiagnostic:{imageHash:"4".repeat(64)}};
+const againAck=await registerGtoProReceipt.run(again,context);
+assert.equal(againAck.registered,true);assert.equal(againAck.duplicate,false,"repeated route registers as a new delivery");
+assert.equal((await db.doc("trabalhos/"+jobId).get()).get("progress"),4);
+// The same result screen captured again 10 s later returns the confirmed trip.
+const dupe={...again,attemptId:"qa-attempt-again-dup",capturedAt:t+430000,proCycleId:"55555555-2222-4333-8444-555555555555",
+  proTripStartedAt:t+425000,proElapsedMs:5000,proCaptureDiagnostic:{imageHash:"5".repeat(64)}};
+const dupeAck=await registerGtoProReceipt.run(dupe,context);
+assert.deepEqual([dupeAck.registered,dupeAck.duplicate,dupeAck.duplicateCapture,dupeAck.tripId],[true,true,true,againAck.tripId]);
+assert.equal((await registerGtoProReceipt.run(dupe,context)).tripId,againAck.tripId,"merged attempt replays");
+assert.equal((await db.doc("trabalhos/"+jobId).get()).get("progress"),4,"a merged capture is never counted twice");
+assert.equal((await db.collection("historico_viagens").where("jobId","==",jobId).get()).size,4);
+assert.equal((await db.collection("pro_integrity_reviews").where("driverId","==",uid).get()).size,2,"no review for repeated routes or merged captures");
+console.log("PRO_INTEGRITY_EMULATOR_PASS: both writers, equal-value distinct capture, legacy recovery, scoped senior approval, concurrent replay, exact duplicate rejection, repeated route accepted, re-capture merged");
 await db.terminate();

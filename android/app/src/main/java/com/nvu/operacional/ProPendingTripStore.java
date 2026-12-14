@@ -184,8 +184,9 @@ final class ProPendingTripStore {
             pending.getString("submissionTripId", "")).isEmpty();
     }
 
-    /** A review is not an automatic retry. Only an explicit owner request can
-     * submit the exact immutable receipt back to the server for re-evaluation. */
+    /** The exact immutable receipt held by the consecutive-value review may be
+     * submitted again for server re-evaluation: by an explicit owner request, or
+     * by the bounded automatic schedule below. The server remains authoritative. */
     static boolean canRequestIntegrityReviewRetry(SharedPreferences pending) {
         if (pending.getBoolean("operationClosed", false)
             || !PendingTripFailurePolicy.isIntegrityReviewRecheck(pending.getString("queueStatus", ""),
@@ -396,6 +397,30 @@ final class ProPendingTripStore {
             && !PendingTripFailurePolicy.isPermanentRejection(pending.getString("reasonCode", "") + ":" + pending.getString("lastQueueErrorCode", ""));
     }
 
+    /** Re-evaluation schedule for receipts held by the consecutive-value review:
+     * right away after an update, then with growing spacing (about four days in
+     * total), so a rule corrected on the server releases saved trips by itself. */
+    static final long[] INTEGRITY_AUTO_RECHECK_DELAYS_MS = {0L, 30L * 60_000L, 2L * 3_600_000L,
+        6L * 3_600_000L, 12L * 3_600_000L, 24L * 3_600_000L, 24L * 3_600_000L, 24L * 3_600_000L};
+
+    static boolean isIntegrityAutoRecheckDue(int count, long lastAt, long now) {
+        if (count < 0 || count >= INTEGRITY_AUTO_RECHECK_DELAYS_MS.length) return false;
+        return count == 0 || lastAt <= 0L || now - lastAt >= INTEGRITY_AUTO_RECHECK_DELAYS_MS[count];
+    }
+
+    private static boolean requestIntegrityAutoRecheck(Context context, SharedPreferences index, String id,
+        String uid, SharedPreferences pending) {
+        long now = System.currentTimeMillis();
+        int count = pending.getInt("integrityAutoRecheckCount", 0);
+        if (!canRequestIntegrityReviewRetry(pending)
+            || !isIntegrityAutoRecheckDue(count, pending.getLong("integrityAutoRecheckAt", 0L), now)
+            || !pending.edit().putInt("integrityAutoRecheckCount", count + 1)
+                .putLong("integrityAutoRecheckAt", now).commit()) return false;
+        if (!"pending-retry-requested".equals(requestRetry(context, index, id, uid))) return false;
+        ProPendingTripJobService.scheduleImmediate(context);
+        return true;
+    }
+
     /** Only a matching owner plus recognized recoverable error can be released.
      * Exact old GTO contract failures additionally require a live capability ACK. */
     static synchronized void recoverAutomatically(Context context, SharedPreferences index) {
@@ -405,6 +430,7 @@ final class ProPendingTripStore {
         for (String id : ids(index)) {
             SharedPreferences pending = entry(context, id);
             if (!uid.equals(pending.getString("driverId", "")) || isCompletionRecorded(index, pending)) continue;
+            if (requestIntegrityAutoRecheck(context, index, id, uid, pending)) continue;
             if (isRecoverablePermissionPause(pending) && validatedReceipt(pending) != null) {
                 ProPendingTripJobService.schedulePermissionRecovery(context);
                 if (pending.getLong("autoAccessProbeAt505", 0L) + 300_000L <= System.currentTimeMillis()) {

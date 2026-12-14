@@ -14,12 +14,29 @@ function evidenceFromRow(d:Row):Evidence {
     cycleId:String(d.proTimingAudit?.cycleId || ""),cycleStarted:timingMillis(d.proTimingAudit?.startedAt),
     contextEpoch:String(d.simpleReceiptCaptureContextEpoch || "")};
 }
-/** Exact image/cycle evidence is a stronger conflict than price. Client evidence is
- * not proof of movement; automatically distinguish only corroborated separate cycles. */
+/** Exact image/cycle evidence is a stronger conflict than price. */
 export function strongCaptureConflict(a:Entry,b:Entry) {
   return Boolean((a.imageHash && a.imageHash===b.imageHash) || (a.cycleId && a.cycleId===b.cycleId));
 }
+/** Two receipts captured less than this apart cannot be two drives. Production
+ * history (Dec/2026) showed legitimate repeated GTO deliveries on the same route,
+ * with the same value and often the same OCR text, 1 to 10 minutes apart; only
+ * the sub-minute pairs were re-captures of one result screen. */
+export const MIN_SEPARATE_TRIP_MS = 60_000;
+/** Kept with its code prefix: older apps classify the rejection by it. */
+export const PRO_CONSECUTIVE_MESSAGE = "PRO_CONSECUTIVE_VALUE: Esta captura repete a viagem anterior " +
+  "(mesmo valor em menos de 1 minuto ou a mesma imagem). O comprovante foi preservado para revisão do Sênior.";
+const sameRoute = (a:Entry,b:Entry) => Boolean(a.origin && a.destination && a.origin===b.origin && a.destination===b.destination);
+export function separatedInTime(a:Entry,b:Entry) {
+  return Number.isSafeInteger(a.at) && Number.isSafeInteger(b.at) && a.at>0 && b.at>0 &&
+    Math.abs(a.at-b.at)>=MIN_SEPARATE_TRIP_MS;
+}
 export function distinctCaptureEvidence(a:Entry,b:Entry) {
+  if (strongCaptureConflict(a,b)) return false;
+  // A repeated route pays the same value and usually renders the same receipt
+  // text, so equal value alone is never evidence of a duplicate once the
+  // captures are far enough apart to be separate deliveries.
+  if (separatedInTime(a,b)) return true;
   const differentRoute=Boolean(a.origin && a.destination && b.origin && b.destination &&
     (a.origin!==b.origin || a.destination!==b.destination));
   const differentReceipt=Boolean(a.receiptHash && b.receiptHash && a.receiptHash!==b.receiptHash);
@@ -29,6 +46,12 @@ export function distinctCaptureEvidence(a:Entry,b:Entry) {
   return Boolean(a.cycleId && b.cycleId && a.cycleId!==b.cycleId &&
     a.imageHash && b.imageHash && a.imageHash!==b.imageHash &&
     (differentRoute || differentReceipt));
+}
+/** The same delivery captured twice: same route and value, and either the exact
+ * same capture/cycle or less than a minute apart. Such an attempt is a replay of
+ * the confirmed trip, never a second trip and never a user-facing error. */
+export function sameDeliveryCapture(a:Entry,b:Entry) {
+  return a.cents===b.cents && sameRoute(a,b) && (strongCaptureConflict(a,b) || !separatedInTime(a,b));
 }
 const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 const WINDOW = 256, LEGACY_LIMIT = 1001;
@@ -55,7 +78,10 @@ export async function checkProConsecutiveValue(db: FirebaseFirestore.Firestore, 
   uid:string; companyId:string; jobId:string; contractId:string; simulator:string; currency:string;
   tripId:string; attemptKey:string; capturedAt:number; receivedAt:number; cents:number; origin:string; destination:string;
   receiptHash?:string; contextEpoch?:string; cycle?:ReturnType<typeof readProCycle>; diagnostic?:unknown;
-}) {
+  /** Caller-owned: true only for a confirmed trip of this same operation whose
+   * acknowledgement can be replayed for this attempt. */
+  isMergeableDuplicate?:(tripId:string)=>boolean;
+}):Promise<null | {blocked:true} | {blocked:false; legacyIncomplete:boolean; duplicateOf?:string}> {
   const simulator = normalizeSimulatorKey(input.simulator);
   if (!simulator) return null;
   const currency = knownCurrency(input.currency);
@@ -113,8 +139,17 @@ export async function checkProConsecutiveValue(db: FirebaseFirestore.Firestore, 
   const match=strong || conflicts.find(e=>!distinctCaptureEvidence(e,current));
   const approved=review.exists && oldReview.status==="approved" && oldReview.fingerprint===fingerprint;
   const terminalReview=review.exists && ["rejected","registered"].includes(oldReview.status);
-  if (terminalReview || strong || ((match || review.exists) && !approved &&
-      !(review.exists && oldReview.status==="pending_review" && !match && conflicts.length>0))) {
+  const duplicateOf=!terminalReview && match && (!approved || strong) && sameDeliveryCapture(match,current) &&
+    input.isMergeableDuplicate?.(match.id) ? match : undefined;
+  if (duplicateOf) {
+    // Nothing new is counted: the window and history keep only the original.
+    if(review.exists) tx.update(reviewRef,{status:"registered",registeredTripId:duplicateOf.id,
+      registeredAt:input.receivedAt,resolution:"duplicate_capture_merged"});
+    return {blocked:false as const,legacyIncomplete:incomplete || outside,duplicateOf:duplicateOf.id};
+  }
+  // A pending review whose conflict no longer holds (the neighbours changed or the
+  // rule now recognizes separate deliveries) is resolved by the same attempt.
+  if (terminalReview || strong || (match && !approved)) {
     if (!review.exists && match) tx.create(reviewRef,{version:2,status:"pending_review",reason:"PRO_CONSECUTIVE_VALUE",
       fingerprint,strongConflict:Boolean(strong),captureEvidence:current,adjacentEvidence:match,
       driverId:input.uid,companyId:input.companyId,jobId:input.jobId,contractId:input.contractId,simulator,currency:currency || null,

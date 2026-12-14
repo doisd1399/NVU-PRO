@@ -35,6 +35,9 @@ try {
   const automatic = spawnSync("java", ["-cp", join(dir, "classes"), "com.nvu.operacional.AutoRecovery505Harness"], { encoding: "utf8" });
   assert.equal(automatic.status, 0, automatic.stderr);
   console.log(automatic.stdout.trim());
+  const integrity = spawnSync("java", ["-cp", join(dir, "classes"), "com.nvu.operacional.IntegrityAutoRecheckHarness"], { encoding: "utf8" });
+  assert.equal(integrity.status, 0, integrity.stderr);
+  console.log(integrity.stdout.trim());
   const lines = run.stdout.trim().split("\n");
   assert.deepEqual(JSON.parse(lines.at(-1)!), receipts.map(readGtoReceiptAmountCents), "Android/server amount validation parity");
   console.log(lines[0]);

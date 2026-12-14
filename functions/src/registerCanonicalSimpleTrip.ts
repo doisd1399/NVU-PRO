@@ -23,7 +23,7 @@ import { assertScsTrip } from "./scsTelemetryEvidence";
 import { CALLABLE_REGIONS, isWarmPing } from "./callableRegions";
 import { partnershipTripFields } from "./partnershipPolicy";
 import { readProCycle, validProCapture, proTimingAudit } from "./proTimingAudit";
-import { checkProConsecutiveValue } from "./proConsecutiveGuard";
+import { checkProConsecutiveValue, PRO_CONSECUTIVE_MESSAGE } from "./proConsecutiveGuard";
 
 type Data = FirebaseFirestore.DocumentData;
 const text = (value: unknown, max = 220): string =>
@@ -475,7 +475,7 @@ export const registerCanonicalSimpleTrip = functions.region(...CALLABLE_REGIONS)
       return { registered: true, canonicalAckVersion: 1, confirmedTrip: canonicalTripAck(serverTrip), duplicate: false, tripId, confirmedTripCount: projection.confirmedTripCount + 1, total,
         jobStatus: projection.confirmedTripCount + 1 >= total ? "awaiting_completion" : text(job.status, 50) };
     });
-    if ("blockedConsecutive" in result) return fail("failed-precondition", "PRO_CONSECUTIVE_VALUE: Captura com possível duplicidade; comprovante preservado. Consulte a revisão do Sênior e reenvie a mesma tentativa.");
+    if ("blockedConsecutive" in result) return fail("failed-precondition", PRO_CONSECUTIVE_MESSAGE);
     functions.logger.info("NVU_TRIP_TIMING_520", { elapsedMs: Date.now() - startedAt, preflightMs,
       evidenceMs, transactionMs: Date.now() - startedAt - preflightMs - evidenceMs,
       transactionAttempts, duplicate: result.duplicate });
