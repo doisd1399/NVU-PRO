@@ -274,7 +274,11 @@ try {
     await selectDay("2026-09-30");
     await periodDialog().getByRole("button", { name: "Ir para o próximo mês", exact: true }).click();
     await selectDay("2026-10-03");
-    assert.equal(await periodDialog().locator(".rdp-range_start").count(), 0); // Start remains in previous month.
+    // The calendar intentionally shows adjacent-month days. September 30 is
+    // visible in the first October week and must retain its selected start.
+    assert.equal(await periodDialog().locator(".rdp-range_start:not([data-outside])").count(), 0);
+    assert.equal(await periodDialog().locator('[data-day="2026-09-30"][data-outside].rdp-range_start').count(), 1);
+    assert.equal(await day("2026-10-03").locator("..").evaluate(node=>node.classList.contains("rdp-range_end")),true);
     assert.match(await periodDialog().getByRole("status").last().innerText(), /30.*set.*2026.*03.*out.*2026/);
     await periodDialog().getByRole("button", { name: "Aplicar filtro" }).click();
     assert.match(await filterSummary.getAttribute("aria-label"), /30\/09\/2026.*03\/10\/2026/);
