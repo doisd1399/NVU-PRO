@@ -1,0 +1,108 @@
+name: NVU R5 - densidade e revisao por pagina
+on:
+  push:
+    branches: ['preview/r5-density-20261214']
+    paths: ['.github/workflows/r5-density-preview.yml', 'scripts/preview-r5/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nvu-r5-density-preview
+  cancel-in-progress: true
+jobs:
+  capture:
+    if: github.ref == 'refs/heads/preview/r5-density-20261214'
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Dependencias de renderizacao
+        run: |
+          npm ci --no-audit --no-fund
+          npm run prepare:photo-assets
+          test -s public/vendor/browser-image-compression.js
+          npx playwright install --with-deps chromium
+          python -m pip install reportlab pillow
+          sudo apt-get update -qq
+          sudo apt-get install -y poppler-utils
+          command -v pdfinfo
+          command -v pdftoppm
+      - name: Validar scripts e aplicar base R4
+        run: |
+          node --check scripts/preview-r5/capture.mjs
+          node --check scripts/preview-r5/apply.mjs
+          node --check scripts/preview-r5/capture-core.mjs
+          node scripts/preview-r3/apply.mjs
+          node scripts/preview-r4/apply.mjs
+          git diff --stat
+          test "$(git diff --name-only | wc -l)" -eq 3
+      - name: Compilar base R4
+        run: npx vite build
+      - name: Capturas base R4
+        id: before
+        continue-on-error: true
+        run: |
+          set +e
+          node scripts/preview-r5/capture.mjs before
+          secondary=$?
+          node scripts/preview-r5/capture-core.mjs before
+          core=$?
+          test "$secondary" -eq 0 && test "$core" -eq 0
+      - name: Aplicar proposta R5 apenas na copia temporaria
+        run: |
+          node scripts/preview-r5/apply.mjs
+          git diff --stat
+          test "$(git diff --name-only | wc -l)" -eq 3
+      - name: Compilar proposta R5
+        run: npx vite build
+      - name: Capturas proposta R5
+        id: after
+        continue-on-error: true
+        run: |
+          set +e
+          node scripts/preview-r5/capture.mjs after
+          secondary=$?
+          node scripts/preview-r5/capture-core.mjs after
+          core=$?
+          test "$secondary" -eq 0 && test "$core" -eq 0
+      - name: Montar PDF e diagnostico
+        id: report
+        if: always()
+        continue-on-error: true
+        run: python scripts/preview-r5/report.py
+      - name: Verificar renderizacao do PDF
+        id: pdfcheck
+        if: always()
+        run: |
+          if test -s verification/r5/NVU-R5-preview-real.pdf; then
+            pdfinfo verification/r5/NVU-R5-preview-real.pdf
+            pdftoppm -f 1 -l 1 -r 90 -png verification/r5/NVU-R5-preview-real.pdf verification/r5/cover
+            test -s verification/r5/cover-001.png || test -s verification/r5/cover-01.png || test -s verification/r5/cover-1.png
+          else
+            exit 1
+          fi
+      - name: Entregar PDF, capturas e medidas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NVU-R5-preview-real
+          path: verification/r5/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Sinalizar capturas incompletas
+        if: always()
+        env:
+          BEFORE: ${{ steps.before.outcome }}
+          AFTER: ${{ steps.after.outcome }}
+          REPORT: ${{ steps.report.outcome }}
+          PDFCHECK: ${{ steps.pdfcheck.outcome }}
+        run: test "$BEFORE" = success && test "$AFTER" = success && test "$REPORT" = success && test "$PDFCHECK" = success
