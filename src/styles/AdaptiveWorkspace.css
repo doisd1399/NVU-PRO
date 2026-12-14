@@ -1,3 +1,4 @@
+@import "./NvuDesignFoundation.css";
 /* One owner for landscape geometry. This layer precedes legacy important
    layers, so lazy page CSS cannot change the safe area or the navigation rail. */
 @layer adaptive-workspace, horizontal-a3;
@@ -75,15 +76,15 @@
    --nvu-safe-bottom: env(safe-area-inset-bottom, 0px);
    --nvu-safe-left: env(safe-area-inset-left, 0px);
    --nvu-safe-right: env(safe-area-inset-right, 0px);
-   --nvu-app-bar: 40px !important;
-   --nvu-rail-button: clamp(28px, calc((100dvh - var(--nvu-safe-top) - var(--nvu-safe-bottom) - 70px) / 7), 38px) !important;
-   --nvu-rail-reserve: calc(var(--nvu-rail-button) + 30px) !important;
+   --nvu-app-bar: var(--nvu-ds-bar, 40px) !important;
+   --nvu-rail-button: var(--nvu-ds-rail-item, 38px) !important;
+   --nvu-rail-reserve: var(--nvu-ds-rail-reserve, calc(var(--nvu-rail-button) + 30px)) !important;
    --nvu-content-top: calc(var(--nvu-safe-top) + var(--nvu-app-bar)) !important;
    --nvu-content-height: calc(100dvh - var(--nvu-content-top) - var(--nvu-safe-bottom)) !important;
    --a3-height: var(--nvu-content-height) !important;
    --a3-row: clamp(110px, calc(var(--nvu-content-height) * .46), 380px) !important;
    --a3-foot: clamp(36px, calc(var(--nvu-content-height) * .115), 64px) !important;
-   --a3-gap: clamp(6px, calc(var(--nvu-content-height) * .022), 18px) !important;
+   --a3-gap: var(--nvu-ds-gap, 10px) !important;
   }
   body:has(.nvu-workspace-shell) { padding: 0 !important; overflow-x: clip !important; }
   .nvu-workspace-shell { --nvu-safe-top: inherit !important; --nvu-safe-bottom: inherit !important; --nvu-safe-left: inherit !important; --nvu-safe-right: inherit !important; box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; }
