@@ -1443,11 +1443,7 @@ export default function RankingGlobal() {
         />
 
         <div className="nvu-gamer-results">
-          {rankingReady && (rankingAggregateState.stale || aggregateCompaniesRefreshing || aggregateCompaniesError || !rankingSourcesReady) && (
-            <p role="status" data-testid="ranking-saved-snapshot" className="nvu-gamer-saved-snapshot text-slate-500 dark:text-nvu-muted">
-              Último resultado salvo · {rankingAggregateState.refreshing || aggregateCompaniesRefreshing ? "atualizando" : "aguardando atualização"}
-            </p>
-          )}
+          {/* 1.0.692: sem aviso de resultado salvo no aparelho; o último resultado aparece normalmente e se atualiza sozinho. */}
           {rankingReady ? (
             rankingData.length === 0 ? (
               <div data-testid="ranking-empty-state" role="status" className="text-center py-10 bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line rounded-2xl shadow-sm">

@@ -103,7 +103,7 @@ export default function Login() {
           </p>
         </div>
 
-        <Card className="rounded-3xl border border-slate-200/60 dark:border-nvu-line shadow-xl dark:shadow-none overflow-hidden bg-white dark:bg-nvu-surface">
+        <Card className="nvu-rota-plate rounded-3xl border border-slate-200/60 dark:border-nvu-line shadow-xl dark:shadow-none overflow-hidden bg-white dark:bg-nvu-surface">
           <CardContent className="p-8">
             <h2 className="text-lg font-bold text-slate-900 dark:text-nvu-text mb-6 text-center">
               Fazer Login

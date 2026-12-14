@@ -141,7 +141,7 @@ export default function PendingApplications() {
           </p>
         </div>
 
-        <div className="bg-white dark:bg-nvu-surface rounded-3xl border border-slate-100 dark:border-nvu-line shadow-xl dark:shadow-none p-5 sm:p-6">
+        <div className="nvu-rota-plate bg-white dark:bg-nvu-surface rounded-3xl border border-slate-100 dark:border-nvu-line shadow-xl dark:shadow-none p-5 sm:p-6">
           {pendingApplications.length > 0 ? (
             <>
               <div className="w-12 h-12 bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-300 rounded-2xl flex items-center justify-center mx-auto mb-5 border border-amber-100 dark:border-amber-500/20">

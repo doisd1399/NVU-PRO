@@ -183,9 +183,9 @@ try {
       if(scenario==="loading")assert.match(await dialog().innerText(),/2\.486\.272,00/,"Already-known ranking values do not wait for a remote query");
     });await close();
   }
-  await check("Offline snapshot remains readable and shows local status",async()=>{
+  await check("Offline snapshot remains readable without a saved-data notice",async()=>{
     await page.evaluate(()=>{window.__setScenario("normal");Object.defineProperty(navigator,"onLine",{configurable:true,value:false});});
-    await open();assert.match(await dialog().innerText(),/Última versão salva no aparelho/);assert.match(await dialog().innerText(),/2\.486\.272,00/);await close();
+    await open();assert.doesNotMatch(await dialog().innerText(),/salva no aparelho/);assert.match(await dialog().innerText(),/2\.486\.272,00/);await close();
   });
   await check("Low landscape viewport keeps close action visible and content scrollable",async()=>{
     await page.setViewportSize({width:640,height:360});await open();await history().click();

@@ -338,7 +338,8 @@ export default function OperationsTab({ active = true, view = "central", results
   const monthLabel = monthFormat.format(now).replace(" de ", " ");
   const periodLabel = resumoPeriod === "mensal" ? monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1) : resumoPeriod === "semana" ? "Semana atual" : `${dayFormat.format(range.start)} – ${dayFormat.format(range.end)}`;
   return <>
-    {(!online || useSaved) && <p className="nvu-central-cache-status" role="status">{validCached ? `${online ? "Dados salvos" : "Offline · dados salvos"} · ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(validCached.savedAt)}` : "Offline · conecte-se para carregar os dados pela primeira vez."}</p>}
+    {/* 1.0.692: sem aviso de "dados salvos"; os números salvos aparecem como os demais. Só avisa quando não há o que mostrar. */}
+    {!online && !validCached && <p className="nvu-central-cache-status" role="status">Sem conexão · conecte-se para carregar os dados pela primeira vez.</p>}
     {view === "jobs" && resultsId && resultsOperation ? <OperationResultsPage operation={resultsOperation} trips={resultsTrips as Record<string, unknown>[]} />
       : view === "jobs" ? <ManagementActiveJobs operations={filterIds?.length ? visibleOperations.filter(operation => filterIds.includes(String(operation.id))) : visibleOperations} active={active} loading={!operationalDataReady || historyLoading} onInfo={operation => setInfoId(operation.id)} onDriver={onDriver} onResults={onResults} />
       : <ManagementDashboard active={active}

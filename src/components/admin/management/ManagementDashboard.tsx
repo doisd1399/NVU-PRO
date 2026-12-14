@@ -1,5 +1,6 @@
 import { HorizontalActions } from "../../common/HorizontalActions";
 import { AnimatedMetric } from "../../common/AnimatedMetric";
+import { PremiumProgress } from "../../common/PremiumProgress";
 import { useHorizontalLayout } from "../../../hooks/useLandscapeWorkspace";
 import React, { useId, useLayoutEffect, useRef } from "react";
 import { ArrowRight, Bell, ChevronRight, BellRing, CalendarDays, ChevronDown, ClipboardPaste, Handshake, Headset, Wallet, List, MapPinned, Pencil, Swords, Truck, UsersRound, Warehouse } from "lucide-react";
@@ -79,9 +80,9 @@ export function ManagementDashboard({ periodLabel, periodDescription, onPeriod, 
         </div>
         <div className="nvu-central-goal" aria-busy={goal.loading}>
           <div className="nvu-central-goal-top"><span>Meta do período</span>{goal.canEdit && <button type="button" onClick={onGoal} disabled={goal.loading} aria-label="Ajustar meta financeira"><Pencil size={16} strokeWidth={1.7} />Ajustar</button>}</div>
-          <div className="nvu-central-goal-values"><FittedAmount>{goal.loading ? "Carregando…" : goal.amount}</FittedAmount>{goal.progress !== null && <span>{goal.progress.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% atingido</span>}</div>
+          <div className="nvu-central-goal-values"><FittedAmount>{goal.loading ? "Carregando…" : goal.amount}</FittedAmount>{goal.progress !== null && <span><AnimatedMetric value={`${goal.progress.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% atingido`} /></span>}</div>
           <div className="nvu-central-progress" role="progressbar" aria-label="Meta financeira do período" aria-valuemin={0} aria-valuemax={100} aria-valuenow={goal.progress === null ? undefined : Math.min(100, goal.progress)} aria-valuetext={goal.progress === null ? goal.amount : undefined}>
-            <span key={`${periodLabel}:${goal.amount}:${goal.progress}`} className="nvu-premium-progress" style={{ width: `${goal.progress === null ? 0 : Math.min(100, Math.max(0, goal.progress))}%` }} />
+            <PremiumProgress percent={goal.progress === null ? 0 : goal.progress} />
           </div>
           {horizontal && goal.remaining && <p className="a3-balance">Faltam {goal.remaining} para atingir a meta</p>}
           {goal.error && <div className="nvu-central-goal-feedback"><p className="nvu-central-goal-error" role="status">{goal.error}</p>{goal.onRetry && <button type="button" onClick={goal.onRetry} disabled={goal.loading}>Atualizar meta</button>}</div>}

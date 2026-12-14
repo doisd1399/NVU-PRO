@@ -1097,7 +1097,7 @@ export default function NewsFeed() {
   const fetchPosts = useCallback(async (loadMore = false, silent = false): Promise<void> => {
     if (!currentUser?.id || !simulatorReady || !activeQueryKey) return;
     if (!isOnline()) {
-      setFeedError(postsRef.current.length ? "Offline · conteúdo salvo neste aparelho." : "Sem publicações salvas para este filtro. Conecte-se para carregar.");
+      setFeedError(postsRef.current.length ? null : "Sem conexão · conecte-se para carregar as publicações.");
       setLoading(false); setLoadingMore(false); setRefreshing(false); setFeedReady(true);
       return;
     }
@@ -1346,7 +1346,7 @@ export default function NewsFeed() {
       hydrateCachedFeed(cached);
       const fresh = Date.now() - cached.savedAt < NEWS_CACHE_FRESH_MS;
       if (!isOnline()) {
-        setFeedError("Offline · conteúdo salvo neste aparelho.");
+        setFeedError(null);
         return;
       }
       if (!fresh) void fetchPosts(false, true);
@@ -1669,7 +1669,7 @@ export default function NewsFeed() {
       requestRef.current += 1;
       loadingMoreRef.current = false;
       setLoading(false); setLoadingMore(false); setRefreshing(false); setSearching(false);
-      setFeedError(postsRef.current.length ? "Offline · conteúdo salvo neste aparelho." : "Sem publicações salvas para este filtro. Conecte-se para carregar.");
+      setFeedError(postsRef.current.length ? null : "Sem conexão · conecte-se para carregar as publicações.");
     } else if (activeQueryKey && isReadFresh(readFeedCache(activeQueryKey)?.savedAt)) setFeedError(null);
   }, [online, activeQueryKey]);
 

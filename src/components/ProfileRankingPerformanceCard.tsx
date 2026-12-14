@@ -115,7 +115,6 @@ export function ProfileRankingOverview({
       aria-live="polite"
       aria-busy={status === "loading"}
     >
-      {ready && result.stale && <p role="status" className="text-xs text-slate-500 dark:text-nvu-muted">Último resultado salvo · aguardando atualização</p>}
       <div className="nvu-stats-hero rounded-[20px] border border-teal-500/15 bg-teal-50 dark:bg-nvu-accent-soft p-4 sm:p-5">
         <div className="flex items-center gap-2 text-teal-700 dark:text-teal-400 mb-3">
           <Trophy size={19} aria-hidden="true" />

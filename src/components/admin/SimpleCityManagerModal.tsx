@@ -64,7 +64,7 @@ export function SimpleCityManagerModal({ isOpen, onClose }: SimpleCityManagerMod
       } catch (error) {
         if (cancelled) return;
         console.error("[NVU] Falha ao carregar cidades do Modo Pro", error);
-        toast.error("Sem conexão com o servidor. Exibindo cidades salvas neste aparelho.");
+        toast.error("Não foi possível atualizar as cidades agora.");
       } finally {
         if (!cancelled) setIsLoading(false);
       }

@@ -9,10 +9,35 @@
  .nvu-animated-metric[data-animating="true"] > span { opacity: 0; }
  .nvu-animated-metric[data-animating="true"]::after { content: attr(data-display-value); position: absolute; inset: 0; white-space: nowrap; color: inherit; }
  /* Barras de meta/progresso: o mesmo preenchimento calmo em pé e deitado. */
- .nvu-premium-progress { transform-origin: left; animation: nvu-progress-reveal 1500ms cubic-bezier(.22,1,.36,1) both; }
- @keyframes nvu-progress-reveal { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+ /* 1.0.692: mesma duração e curva da contagem dos números (2000 ms, saída suave), a cada visita. A barra espera
+    ficar à vista (data-motion="wait") e, com a página aberta, um valor novo cresce a partir do anterior. */
+ .nvu-premium-progress { transform-origin: left; animation: nvu-progress-reveal 2000ms cubic-bezier(.61,1,.88,1) both; }
+ .nvu-premium-progress[data-motion="wait"] { animation-play-state: paused; }
+ @keyframes nvu-progress-reveal { from { transform: scaleX(var(--nvu-progress-from, 0)); } to { transform: scaleX(1); } }
  @keyframes nvu-work-reveal { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
  @media (prefers-reduced-motion: reduce) { .nvu-premium-progress { animation: none !important; } }
+ /* Listas de opções do Painel do motorista e da Central de gestão (em pé e deitado), 1.0.692: os itens entram em cascata,
+    devagar, a cada visita. Ao trocar de aba a página fica oculta (display: none) e, ao voltar, o navegador reinicia a animação.
+    Durante a abertura do app ela espera (pausada), para não acontecer por baixo da tela de abertura. Só no início: depois
+    da entrada o item volta às próprias regras (fill-mode backwards). */
+ :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button, .a3-job) {
+   animation: nvu-list-enter 620ms cubic-bezier(.22,1,.36,1) backwards; animation-delay: calc(90ms + var(--nvu-enter-i, 0) * 70ms);
+ }
+ :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(2) { --nvu-enter-i: 1; }
+ :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(3) { --nvu-enter-i: 2; }
+ :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(4) { --nvu-enter-i: 3; }
+ :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(5) { --nvu-enter-i: 4; }
+ :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(6) { --nvu-enter-i: 5; }
+ :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(7) { --nvu-enter-i: 6; }
+ :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(8) { --nvu-enter-i: 7; }
+ :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(9) { --nvu-enter-i: 8; }
+ :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(10) { --nvu-enter-i: 9; }
+ :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(n+11) { --nvu-enter-i: 10; }
+ .a3-actions-row > button { animation-name: nvu-list-enter-side; }
+ html.nvu-initial-boot-active :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button, .a3-job) { animation-play-state: paused; }
+ @keyframes nvu-list-enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+ @keyframes nvu-list-enter-side { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: translateX(0); } }
+ @media (prefers-reduced-motion: reduce) { :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button, .a3-job) { animation: none !important; } }
  /* Escolha do modo ("Iniciar trabalho") dentro do cartão do Trabalho atual, em pé e deitado (1.0.691): sem moldura de janela,
     título no estilo das seções, "Voltar" discreto e os dois modos lado a lado em cartões compactos. */
  .nvu-inline-work-modes { display: flex; flex-direction: column; min-height: 0; animation: nvu-work-reveal 240ms cubic-bezier(.2,.8,.2,1) both; }

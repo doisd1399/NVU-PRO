@@ -91,7 +91,7 @@ export const GROUP_ITEM_IDS: ReadonlySet<string> = new Set(['candidate|group']);
 export const tierCueOf = (p: number | null): ContextCueId => p == null || p <= 0 ? 'ctx_driver_current_zero' : p < 25 ? 'ctx_driver_current_early' : p < 50 ? 'ctx_driver_current_quarter' : p < 75 ? 'ctx_driver_current_middle' : p < 90 ? 'ctx_driver_current_advanced' : 'ctx_driver_current_final';
 
 // ───────────────────────── Peças de texto ─────────────────────────
-const syncNoteOf = (i: BriefInput): string | null => !i.online ? 'Sem conexão: mostrando os últimos dados conhecidos.' : !i.synchronized ? 'Há dados ainda sem confirmação do servidor.' : null;
+const syncNoteOf = (i: BriefInput): string | null => !i.online ? 'Sem conexão no momento.' : !i.synchronized ? 'Há dados ainda sem confirmação do servidor.' : null;
 const dueMeta = (job: Row, now: number): string | null => { const { dueMs } = workTiming(job); return dueMs == null ? null : now > dueMs ? `Venceu há ${formatSpan(now - dueMs)}` : `Prazo em ${formatSpan(dueMs - now)}`; };
 /** "Prazo · em 3 h" / "Prazo · vencido há 6 d". */
 const dueFactOf = (job: Row, now: number): Fact | null => { const { dueMs } = workTiming(job); return dueMs == null ? null : now > dueMs ? { label: 'Prazo', value: `vencido há ${formatSpan(now - dueMs)}`, tone: 'urgent' } : { label: 'Prazo', value: `em ${formatSpan(dueMs - now)}` }; };

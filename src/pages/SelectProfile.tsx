@@ -53,7 +53,7 @@ const SessionDiagnosticCard = ({
   onRetry: () => void;
 }) => (
   <div className="min-h-screen bg-slate-50 dark:bg-nvu-page flex items-center justify-center p-4 font-sans">
-    <div className="w-full max-w-md rounded-3xl bg-white dark:bg-nvu-surface border border-amber-200 dark:border-amber-500/20 shadow-xl dark:shadow-none p-7">
+    <div className="nvu-rota-plate w-full max-w-md rounded-3xl bg-white dark:bg-nvu-surface border border-amber-200 dark:border-amber-500/20 shadow-xl dark:shadow-none p-7">
       <div className="mx-auto mb-4 w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-300 flex items-center justify-center">
         <Building2 size={28} />
       </div>
@@ -162,7 +162,7 @@ const PendingApplicationsAccess = React.memo(function PendingApplicationsAccess(
               </p>
             </div>
 
-            <div className="bg-white dark:bg-nvu-surface rounded-3xl border border-slate-100 dark:border-nvu-line shadow-xl dark:shadow-none p-5 sm:p-6">
+            <div className="nvu-rota-plate bg-white dark:bg-nvu-surface rounded-3xl border border-slate-100 dark:border-nvu-line shadow-xl dark:shadow-none p-5 sm:p-6">
               <div className="w-12 h-12 bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-300 rounded-2xl flex items-center justify-center mx-auto mb-5 border border-amber-100 dark:border-amber-500/20">
                 <ClipboardClock size={24} />
               </div>
@@ -455,7 +455,7 @@ export default function SelectProfile() {
   if (profileIndex.status === "error") {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-nvu-page flex items-center justify-center p-4 font-sans">
-        <div className="w-full max-w-md rounded-3xl bg-white dark:bg-nvu-surface border border-amber-200 dark:border-amber-500/20 shadow-xl dark:shadow-none p-7 text-center">
+        <div className="nvu-rota-plate w-full max-w-md rounded-3xl bg-white dark:bg-nvu-surface border border-amber-200 dark:border-amber-500/20 shadow-xl dark:shadow-none p-7 text-center">
           <div className="mx-auto mb-4 w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-300 flex items-center justify-center">
             <Building2 size={28} />
           </div>
@@ -493,7 +493,7 @@ export default function SelectProfile() {
   if (profileGateState === "identity-failed") {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-nvu-page flex items-center justify-center p-4 font-sans">
-        <div className="w-full max-w-md rounded-3xl bg-white dark:bg-nvu-surface border border-amber-200 dark:border-amber-500/20 shadow-xl dark:shadow-none p-7 text-center">
+        <div className="nvu-rota-plate w-full max-w-md rounded-3xl bg-white dark:bg-nvu-surface border border-amber-200 dark:border-amber-500/20 shadow-xl dark:shadow-none p-7 text-center">
           <div className="mx-auto mb-4 w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-300 flex items-center justify-center">
             <Building2 size={28} />
           </div>
@@ -548,7 +548,7 @@ export default function SelectProfile() {
   if (pendingApplicationsQueryError && pendingApplications.length === 0) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-nvu-page flex items-center justify-center p-4 font-sans">
-        <div className="w-full max-w-md rounded-3xl bg-white dark:bg-nvu-surface border border-amber-200 dark:border-amber-500/20 shadow-xl dark:shadow-none p-7 text-center">
+        <div className="nvu-rota-plate w-full max-w-md rounded-3xl bg-white dark:bg-nvu-surface border border-amber-200 dark:border-amber-500/20 shadow-xl dark:shadow-none p-7 text-center">
           <div className="mx-auto mb-4 w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-300 flex items-center justify-center">
             <Building2 size={28} />
           </div>
@@ -575,7 +575,7 @@ export default function SelectProfile() {
   if (profileGateState === "empty" && serverEmptyConfirmed) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-nvu-page flex flex-col items-center justify-center p-4 font-sans">
-        <div className="w-full max-w-md bg-white dark:bg-nvu-surface p-6 sm:p-8 rounded-3xl shadow-xl dark:shadow-none border border-slate-100 dark:border-nvu-line text-center">
+        <div className="nvu-rota-plate w-full max-w-md bg-white dark:bg-nvu-surface p-6 sm:p-8 rounded-3xl shadow-xl dark:shadow-none border border-slate-100 dark:border-nvu-line text-center">
           <div className="w-14 h-14 bg-blue-50 dark:bg-nvu-accent-soft text-blue-600 dark:text-nvu-accent rounded-2xl flex items-center justify-center mx-auto mb-5">
             <Building2 size={28} />
           </div>
@@ -737,7 +737,7 @@ export default function SelectProfile() {
               onPointerDown={() => { void preloadRoute("/admin/fleet").catch(() => undefined); }}
               onFocus={() => { void preloadRoute("/admin/fleet").catch(() => undefined); }}
               onClick={() => handleSelect("admin", activeCompany!.companyId)}
-              className="group relative flex items-center justify-between bg-white dark:bg-nvu-surface border border-slate-200 dark:border-nvu-line hover:border-slate-300 dark:hover:border-nvu-accent/60 rounded-[20px] p-4 sm:p-5 hover:shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] dark:hover:shadow-none transition-all duration-200 text-left outline-none dark:hover:bg-nvu-strip focus-visible:ring-2 focus-visible:ring-slate-300 dark:focus-visible:ring-nvu-accent/60"
+              className="nvu-rota-plate nvu-rota-plate-sm group relative flex items-center justify-between bg-white dark:bg-nvu-surface border border-slate-200 dark:border-nvu-line hover:border-slate-300 dark:hover:border-nvu-accent/60 rounded-[20px] p-4 sm:p-5 hover:shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] dark:hover:shadow-none transition-all duration-200 text-left outline-none dark:hover:bg-nvu-strip focus-visible:ring-2 focus-visible:ring-slate-300 dark:focus-visible:ring-nvu-accent/60"
             >
               <div className="flex items-center gap-4">
                 <div className="w-[46px] h-[46px] rounded-[14px] bg-slate-50 dark:bg-nvu-strip border border-slate-100 dark:border-nvu-line flex items-center justify-center text-slate-500 dark:text-nvu-muted group-hover:bg-indigo-50 group-hover:text-indigo-600 dark:group-hover:bg-nvu-accent-soft dark:group-hover:text-nvu-accent group-hover:border-indigo-100 dark:group-hover:border-nvu-accent/30 transition-all duration-300 overflow-hidden">
@@ -794,7 +794,7 @@ export default function SelectProfile() {
               onPointerDown={() => { void preloadRoute("/driver/profile").catch(() => undefined); }}
               onFocus={() => { void preloadRoute("/driver/profile").catch(() => undefined); }}
               onClick={() => handleSelect("driver", activeCompany!.companyId)}
-              className="group relative flex items-center justify-between bg-white dark:bg-nvu-surface border border-slate-200 dark:border-nvu-line hover:border-slate-300 dark:hover:border-nvu-accent/60 rounded-[20px] p-4 sm:p-5 hover:shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] dark:hover:shadow-none transition-all duration-200 text-left outline-none dark:hover:bg-nvu-strip focus-visible:ring-2 focus-visible:ring-slate-300 dark:focus-visible:ring-nvu-accent/60"
+              className="nvu-rota-plate nvu-rota-plate-sm group relative flex items-center justify-between bg-white dark:bg-nvu-surface border border-slate-200 dark:border-nvu-line hover:border-slate-300 dark:hover:border-nvu-accent/60 rounded-[20px] p-4 sm:p-5 hover:shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] dark:hover:shadow-none transition-all duration-200 text-left outline-none dark:hover:bg-nvu-strip focus-visible:ring-2 focus-visible:ring-slate-300 dark:focus-visible:ring-nvu-accent/60"
             >
               <div className="flex items-center gap-4">
                 <div className="w-[46px] h-[46px] rounded-[14px] bg-slate-50 dark:bg-nvu-strip border border-slate-100 dark:border-nvu-line flex items-center justify-center text-slate-500 dark:text-nvu-muted group-hover:bg-blue-50 group-hover:text-blue-600 dark:group-hover:bg-nvu-accent-soft dark:group-hover:text-nvu-accent group-hover:border-blue-100 dark:group-hover:border-nvu-accent/30 transition-all duration-300 overflow-hidden">

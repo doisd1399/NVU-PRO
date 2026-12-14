@@ -261,7 +261,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
   const loadRecruitmentHistory = React.useCallback(
     async (reset = false) => {
       if (!activeCompanyId || !historyKey || historyLoadingRef.current) return;
-      if (!isOnline()) { setHistoryLoading(false); setHistoryError("Offline · exibindo dados salvos neste aparelho."); return; }
+      if (!isOnline()) { setHistoryLoading(false); setHistoryError(null); return; }
 
       historyLoadingRef.current = true;
       setHistoryError(null);
@@ -341,7 +341,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
 
       } catch (error) {
         if (requestId !== historyRequestRef.current || currentScopeRef.current !== historyKey) return;
-        setHistoryError("Não foi possível atualizar o histórico. Os dados salvos continuam disponíveis.");
+        setHistoryError("Não foi possível atualizar o histórico agora.");
         if (isPermissionFailure(error)) {
           removePageSnapshot(historyKey); historyRowsRef.current = []; setHistoryApplications([]); setHistoryHasMore(false);
           setHistoryError("Seu acesso a este histórico não está disponível.");
@@ -387,7 +387,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
     };
     if (!online) {
       historyRequestRef.current += 1; historyLoadingRef.current = false; setHistoryLoading(false);
-      setHistoryError("Offline · exibindo dados salvos neste aparelho.");
+      setHistoryError(null);
     } else { setHistoryError(null); refreshIfStale(); }
     window.addEventListener("focus", refreshIfStale);
     document.addEventListener("visibilitychange", refreshIfStale);
@@ -816,7 +816,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
               </div>
             ) : historyApps.length === 0 ? (
               <div className="bg-gray-50 dark:bg-nvu-surface rounded-xl p-6 text-center text-gray-500 dark:text-nvu-muted border border-gray-100 dark:border-nvu-line text-sm">
-                {historyError ? "Nenhum histórico salvo neste aparelho para esta empresa." : "Nenhum histórico disponível."}
+                {!online && !historyError ? "Sem conexão · conecte-se para carregar o histórico." : "Nenhum histórico disponível."}
               </div>
             ) : (
               <div className="space-y-2">

@@ -424,7 +424,7 @@ export default function RegisterCompany() {
           </div>
         </div>
 
-        <Card className="rounded-[24px] border border-slate-200/60 dark:border-nvu-line shadow-xl shadow-slate-200/40 dark:shadow-none bg-white dark:bg-nvu-surface overflow-hidden">
+        <Card className="nvu-rota-plate rounded-[24px] border border-slate-200/60 dark:border-nvu-line shadow-xl shadow-slate-200/40 dark:shadow-none bg-white dark:bg-nvu-surface overflow-hidden">
           <CardContent className="p-5 sm:p-7">
             {!auth.currentUser?.uid ? (
               <div className="flex flex-col items-center text-center py-6 sm:py-8">

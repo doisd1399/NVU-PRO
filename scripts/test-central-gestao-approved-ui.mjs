@@ -391,7 +391,7 @@ try {
   await check("Offline restart restores summary, operations and goal; edit queues until reconnect",async()=>{
     await page.evaluate(()=>{localStorage.setItem("__qa-offline","true");Object.defineProperty(navigator,"onLine",{value:false,configurable:true});window.dispatchEvent(new Event("offline"));window.__scenario({empty:true});});
     assert.equal(await page.locator(".nvu-central-operation").count(),1);
-    assert.match(await page.locator(".nvu-central-cache-status").innerText(),/Offline.*dados salvos/);
+    assert.equal(await page.locator(".nvu-central-cache-status").count(),0,"no saved-data notice (1.0.692)");
     await page.getByRole("button",{name:"Ajustar meta financeira"}).click();
     await page.getByRole("textbox").fill("300000");await page.getByRole("button",{name:"Salvar meta"}).click();
     assert.match(await page.locator(".nvu-central-goal").innerText(),/300.000,00/);

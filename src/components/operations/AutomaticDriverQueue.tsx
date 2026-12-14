@@ -194,9 +194,6 @@ export function DriverQueuePanel({
           </button>
           {!feedbackVisible && refreshControl}
         </div>}
-        {offlineAvailable && <p className="nvu-queue-saved-at">Fila salva neste aparelho · {new Date(view.generatedAt).toLocaleString("pt-BR", {
-          day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
-        })}</p>}
       </div>
       {tab && toolsSlot && createPortal(
         <div className="nvu-queue-tab-tools">

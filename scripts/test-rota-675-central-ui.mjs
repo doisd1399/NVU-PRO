@@ -193,7 +193,7 @@ try {
       earnings: cs(".nvu-central-earnings strong").fontFamily, wordmark: cs(".nvu-admin-header .nvu-wordmark:not([hidden])").fontFamily, marker: getComputedStyle(q(".nvu-central-company-name"), "::before").backgroundColor }; });
     assert.equal(s.body, "rgb(244, 244, 244)", JSON.stringify(s)); assert.equal(s.header, "rgb(244, 244, 244)", JSON.stringify(s)); assert.equal(s.dock, "rgb(255, 255, 255)", JSON.stringify(s));
     assert.match(s.summary, /^polygon/); assert.equal(s.summaryBg, "rgb(255, 255, 255)"); assert.equal(s.actions, "rgba(0, 0, 0, 0)"); assert.equal(s.row, "rgb(255, 255, 255)"); assert.equal(s.arrow, "rgb(234, 234, 234)");
-    assert.match(s.count, /^polygon/); assert.equal(s.countBg, "rgb(15, 118, 128)"); assert.equal(s.countText, "rgb(255, 255, 255)"); assert.match(s.progress, /^polygon/);
+    assert.match(s.count, /^polygon/); assert.equal(s.countBg, "rgb(234, 234, 234)", "contador discreto, sem cor (1.0.692)"); assert.equal(s.countText, "rgb(23, 23, 23)"); assert.match(s.progress, /^polygon/);
     assert.match(s.earnings, /Saira NVU/); assert.match(s.wordmark, /Saira NVU/); assert.equal(s.marker, "rgb(15, 118, 128)");
     const l = await listState(); assert.equal(l.fit, "true", JSON.stringify(l)); assert(l.bottom <= l.dockTop - 8, JSON.stringify(l)); assert(l.page <= 2, JSON.stringify(l));
     await page.screenshot({ path: path.join(output, "central-claro.png") });

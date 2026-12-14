@@ -7,6 +7,8 @@ export async function checkHorizontal(page, driver) {
     await page.setViewportSize({width,height});
     await page.locator(".a3-actions-row").waitFor();
     await page.evaluate(() => document.fonts.ready);
+    // 1.0.692: list items enter with a short slide; measure the settled layout, not a frame of that entrance.
+    await page.evaluate(() => Promise.all(document.getAnimations().filter(a => /^nvu-list-enter/.test(a.animationName || "")).map(a => a.finished.catch(() => {}))));
     for (const insets of [null, {top:24,bottom:24,left:28,right:0}, {top:24,bottom:24,left:0,right:28}]) {
     await page.evaluate(insets => {
       const root=document.documentElement;

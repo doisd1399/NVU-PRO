@@ -790,7 +790,7 @@ export default function RecruitmentApply() {
               </p>
             </div>
 
-            <div className="bg-white dark:bg-nvu-surface p-6 sm:p-7 rounded-[24px] border border-slate-200/60 dark:border-nvu-line shadow-xl shadow-slate-200/40 dark:shadow-none space-y-5">
+            <div className="nvu-rota-plate bg-white dark:bg-nvu-surface p-6 sm:p-7 rounded-[24px] border border-slate-200/60 dark:border-nvu-line shadow-xl shadow-slate-200/40 dark:shadow-none space-y-5">
               <div className="space-y-1.5">
                 <label className="text-[13px] font-semibold text-slate-700 dark:text-nvu-text-soft ml-1">
                   Simulador
@@ -839,7 +839,7 @@ export default function RecruitmentApply() {
           <div className="flex flex-col lg:flex-row gap-6 sm:gap-8 items-start w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
             {/* Left Column (Info / Progression) */}
             <div className="w-full lg:w-[320px] shrink-0 space-y-4">
-              <div className="bg-white dark:bg-nvu-surface rounded-2xl border border-slate-200 shadow-sm dark:shadow-none overflow-hidden pb-4">
+              <div className="nvu-rota-plate bg-white dark:bg-nvu-surface rounded-2xl border border-slate-200 shadow-sm dark:shadow-none overflow-hidden pb-4">
                 <div className="px-5 py-4 border-b border-slate-100 dark:border-nvu-line bg-slate-50/50 dark:bg-nvu-page/20">
                   <h3 className="font-semibold text-slate-800 dark:text-nvu-text flex items-center gap-2">
                     <Briefcase size={16} className="text-slate-500" /> Vagas
@@ -857,7 +857,7 @@ export default function RecruitmentApply() {
                 </div>
               </div>
 
-              <div className="bg-white dark:bg-nvu-surface rounded-2xl border border-slate-200 shadow-sm dark:shadow-none overflow-hidden pb-4">
+              <div className="nvu-rota-plate bg-white dark:bg-nvu-surface rounded-2xl border border-slate-200 shadow-sm dark:shadow-none overflow-hidden pb-4">
                 <div className="px-5 py-4 border-b border-slate-100 dark:border-nvu-line bg-slate-50/50 dark:bg-nvu-page/20">
                   <h3 className="font-semibold text-slate-800 dark:text-nvu-text flex items-center gap-2">
                     <Navigation2 size={16} className="text-slate-500" /> Como
@@ -910,7 +910,7 @@ export default function RecruitmentApply() {
                   {company ? (
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-500">
                       {!hasSettings ? (
-                        <div className="bg-white dark:bg-nvu-surface p-8 sm:p-12 rounded-2xl border border-slate-200 shadow-sm dark:shadow-none text-center flex flex-col items-center">
+                        <div className="nvu-rota-plate bg-white dark:bg-nvu-surface p-8 sm:p-12 rounded-2xl border border-slate-200 shadow-sm dark:shadow-none text-center flex flex-col items-center">
                           <div className="w-16 h-16 bg-slate-50 dark:bg-nvu-surface border border-slate-100 dark:border-nvu-line/50 rounded-2xl mb-6 flex items-center justify-center">
                             <FileText
                               size={28}
@@ -953,7 +953,7 @@ export default function RecruitmentApply() {
                       ) : (
                         <div className="space-y-4 sm:space-y-6">
                           {recruitmentSettings.about && (
-                            <div className="bg-white dark:bg-nvu-surface p-6 sm:p-7 rounded-2xl border border-slate-200 shadow-sm dark:shadow-none">
+                            <div className="nvu-rota-plate bg-white dark:bg-nvu-surface p-6 sm:p-7 rounded-2xl border border-slate-200 shadow-sm dark:shadow-none">
                               <h2 className="text-[16px] font-bold text-slate-900 dark:text-nvu-text mb-4 flex items-center gap-2">
                                 <Info size={18} className="text-slate-400" />{" "}
                                 Sobre a Empresa
@@ -964,7 +964,7 @@ export default function RecruitmentApply() {
                             </div>
                           )}
                           {recruitmentSettings.rules && (
-                            <div className="bg-white dark:bg-nvu-surface p-6 sm:p-7 rounded-2xl border border-slate-200 shadow-sm dark:shadow-none">
+                            <div className="nvu-rota-plate bg-white dark:bg-nvu-surface p-6 sm:p-7 rounded-2xl border border-slate-200 shadow-sm dark:shadow-none">
                               <h2 className="text-[16px] font-bold text-slate-900 dark:text-nvu-text mb-4 flex items-center gap-2">
                                 <CheckCircle2
                                   size={18}
@@ -978,7 +978,7 @@ export default function RecruitmentApply() {
                             </div>
                           )}
                           {recruitmentSettings.howItWorks && (
-                            <div className="bg-white dark:bg-nvu-surface p-6 sm:p-7 rounded-2xl border border-slate-200 shadow-sm dark:shadow-none">
+                            <div className="nvu-rota-plate bg-white dark:bg-nvu-surface p-6 sm:p-7 rounded-2xl border border-slate-200 shadow-sm dark:shadow-none">
                               <h2 className="text-[16px] font-bold text-slate-900 dark:text-nvu-text mb-4 flex items-center gap-2">
                                 <Navigation2
                                   size={18}
@@ -994,7 +994,7 @@ export default function RecruitmentApply() {
                             </div>
                           )}
                           {recruitmentSettings.benefits && (
-                            <div className="bg-white dark:bg-nvu-surface p-6 sm:p-7 rounded-2xl border border-slate-200 shadow-sm dark:shadow-none">
+                            <div className="nvu-rota-plate bg-white dark:bg-nvu-surface p-6 sm:p-7 rounded-2xl border border-slate-200 shadow-sm dark:shadow-none">
                               <h2 className="text-[16px] font-bold text-slate-900 dark:text-nvu-text mb-4 flex items-center gap-2">
                                 <Star size={18} className="text-slate-400" />{" "}
                                 Benefícios
@@ -1018,7 +1018,7 @@ export default function RecruitmentApply() {
               )}
 
               {step === 2 && (
-                <div className="bg-white dark:bg-nvu-surface p-6 sm:p-8 rounded-[24px] border border-slate-200/60 dark:border-nvu-line shadow-xl shadow-slate-200/40 dark:shadow-none animate-in fade-in slide-in-from-bottom-2 duration-500">
+                <div className="nvu-rota-plate bg-white dark:bg-nvu-surface p-6 sm:p-8 rounded-[24px] border border-slate-200/60 dark:border-nvu-line shadow-xl shadow-slate-200/40 dark:shadow-none animate-in fade-in slide-in-from-bottom-2 duration-500">
                   <div className="mb-6 border-b border-slate-100 dark:border-nvu-line/50 pb-4">
                     <h2 className="text-xl font-bold text-slate-900 dark:text-nvu-text tracking-tight">
                       Complete seu perfil
@@ -1271,7 +1271,7 @@ export default function RecruitmentApply() {
               )}
 
               {step === 3 && (
-                <div className="bg-white dark:bg-nvu-surface p-8 sm:p-12 rounded-[24px] border border-slate-200/60 dark:border-nvu-line shadow-xl shadow-slate-200/40 dark:shadow-none text-center flex flex-col items-center animate-in fade-in slide-in-from-bottom-2 duration-500">
+                <div className="nvu-rota-plate bg-white dark:bg-nvu-surface p-8 sm:p-12 rounded-[24px] border border-slate-200/60 dark:border-nvu-line shadow-xl shadow-slate-200/40 dark:shadow-none text-center flex flex-col items-center animate-in fade-in slide-in-from-bottom-2 duration-500">
                   <div className="w-16 h-16 bg-emerald-50 dark:bg-emerald-500/10 rounded-2xl flex items-center justify-center mb-6 border border-emerald-100 dark:border-emerald-500/20">
                     <CheckCircle2 size={32} className="text-emerald-500" />
                   </div>

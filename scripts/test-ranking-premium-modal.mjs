@@ -32,7 +32,6 @@ mustContain(modal, [
   "useVehiclePhoto",
   "operationProgressReconciled !== false",
   "Indisponível para este participante",
-  "Última versão salva no aparelho",
   "event.key === \"Escape\"",
   "backButton",
   "makeRankingPremiumCacheKey",

@@ -65,3 +65,27 @@ html .nvu-central-overlay:not(.nvu-rota) .nvu-central-dialog > header > button {
   position: static; vertical-align: .72em; font-size: .52em; line-height: 0; margin-left: .1em; font-weight: 700; letter-spacing: 0;
   text-decoration: underline; text-decoration-thickness: .09em; text-underline-offset: .16em; text-decoration-skip-ink: none;
 }
+
+/* ── Cartões das telas de entrada (1.0.692): Início, Login, Escolher perfil, Inscrição de motorista, Cadastro de empresa e
+   Status usam a mesma placa chanfrada do app (Resumo operacional, dock): cantos cortados no alto à esquerda e embaixo à
+   direita, borda fina que acompanha o corte e o filete verde-água que nasce no chanfro e se apaga ao longo do topo.
+   Sem sombra (o corte a recortaria) e sem cantos arredondados. Conteúdo, textos e ações não mudam. */
+html:root .nvu-rota-plate {
+  --c: 18px; --plate-edge: var(--rh-line2);
+  position: relative; isolation: isolate; border-color: transparent !important; border-radius: 0 !important; box-shadow: none !important;
+  background: var(--rh-panel) !important;
+  clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+}
+html:root .nvu-rota-plate.nvu-rota-plate-sm { --c: 13px; }
+html:root .nvu-rota-plate::before {
+  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; transition: box-shadow .2s ease;
+  box-shadow: inset 1px 0 0 var(--plate-edge), inset -1px 0 0 var(--plate-edge), inset 0 -1px 0 var(--plate-edge);
+  background:
+    linear-gradient(135deg, transparent calc(var(--c) * .7071 - .75px), var(--rh-acc) calc(var(--c) * .7071 - .75px), var(--rh-acc) calc(var(--c) * .7071 + .75px), transparent calc(var(--c) * .7071 + .75px)) top left / calc(var(--c) * 2) calc(var(--c) * 2) no-repeat,
+    linear-gradient(-45deg, transparent calc(var(--c) * .7071 - .75px), var(--plate-edge) calc(var(--c) * .7071 - .75px), var(--plate-edge) calc(var(--c) * .7071 + .75px), transparent calc(var(--c) * .7071 + .75px)) bottom right / calc(var(--c) * 2) calc(var(--c) * 2) no-repeat,
+    linear-gradient(90deg, var(--rh-acc), color-mix(in srgb, var(--rh-acc) 35%, var(--plate-edge)) 34%, var(--plate-edge) 62%) top left / 100% 1px no-repeat;
+}
+/* Cartões que são botões (Escolher perfil): ao passar/tocar a borda ganha o verde-água discreto; o foco do teclado fica visível. */
+html:root :is(button, a).nvu-rota-plate:hover { --plate-edge: var(--rh-acc-edge); background: linear-gradient(var(--rh-acc-wash), var(--rh-acc-wash)), var(--rh-panel) !important; }
+html:root :is(button, a).nvu-rota-plate:focus-visible { outline: none; }
+html:root :is(button, a).nvu-rota-plate:focus-visible::before { box-shadow: inset 0 0 0 2px var(--rh-acc); }

@@ -261,7 +261,7 @@ export default function ApplicationStatus() {
           </p>
         </div>
 
-        <div className="bg-white dark:bg-nvu-surface rounded-3xl border border-slate-200 dark:border-nvu-line shadow-xl dark:shadow-none overflow-hidden text-center p-8">
+        <div className="nvu-rota-plate bg-white dark:bg-nvu-surface rounded-3xl border border-slate-200 dark:border-nvu-line shadow-xl dark:shadow-none overflow-hidden text-center p-8">
           {isRejected ? (
             // Rejected
             <div className="flex flex-col items-center">

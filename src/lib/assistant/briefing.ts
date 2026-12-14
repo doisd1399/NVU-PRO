@@ -37,7 +37,7 @@ export type BriefInput = {
 export const FIRST_USE_NOTE = 'Primeira consulta: a partir de agora acompanho as novidades e mostro o que mudar. Não invento o que aconteceu antes.';
 const DAY = 86_400_000;
 const TITLE: Record<BriefKind, string> = { happened: 'O que aconteceu?', status: 'Como está o andamento?', next: 'O que faço agora?' };
-const syncNoteOf = (i: BriefInput): string | undefined => !i.online ? 'Sem conexão: mostrando os últimos dados conhecidos.' : !i.synchronized ? 'Há dados ainda sem confirmação do servidor.' : undefined;
+const syncNoteOf = (i: BriefInput): string | undefined => !i.online ? 'Sem conexão no momento.' : !i.synchronized ? 'Há dados ainda sem confirmação do servidor.' : undefined;
 
 // ───────────────────────── O que faço agora? ─────────────────────────
 /** Classe de prioridade (1 = exige intervenção … 5 = informação). A urgência vem antes da novidade; nada rotineiro encobre uma finalização. */

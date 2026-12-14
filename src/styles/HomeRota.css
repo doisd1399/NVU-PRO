@@ -39,13 +39,14 @@ html:root :is(.nvu-idle-menu-icon, .nvu-central-action-icon) {
 }
 html:root :is(.nvu-idle-menu-arrow, .nvu-central-action-arrow) { width: 30px; height: 30px; border-radius: 9px; background: var(--rh-soft); color: var(--rh-text); }
 html:root :is(.nvu-idle-menu-arrow, .nvu-central-action-arrow) svg { width: 17px; height: 17px; }
-/* Contadores em etiqueta de paralelogramo. */
+/* Contadores em etiqueta de paralelogramo. 1.0.692: discretos e neutros (mesmo fundo dos ícones da lista, texto da página),
+   sem cor de destaque; o número e a etiqueta já dizem o que há. Vale para Trabalhos ativos, Recursos Humanos e Parcerias. */
 html:root :is(.nvu-idle-menu-badge, .nvu-central-count) {
   display: inline-flex; align-items: center; justify-content: center; min-width: 0; height: 22px; padding: 0 11px 0 10px; border: 0; border-radius: 0;
-  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); background: var(--rh-acc); color: var(--rh-tag-t);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); background: var(--rh-soft); color: var(--rh-text);
   font-family: var(--rh-saira); font-style: italic; font-weight: 800; font-stretch: 86%; font-size: 12.5px; line-height: 1; letter-spacing: .06em; text-transform: uppercase;
 }
-html:root .nvu-central-count-warn { background: #e9c46a; color: #2b2205; }
+html:root .nvu-central-count-warn { background: var(--rh-soft); color: var(--rh-text); }
 html:root .nvu-idle-menu-soon { border-color: var(--rh-line2); color: var(--rh-muted); }
 
 /* ── Painel do motorista ── */
@@ -167,7 +168,8 @@ html:root .nvu-central-actions > .nvu-central-section-heading { padding: 8px 2px
 html:root .nvu-central-action-list { gap: 6px; padding: 0; }
 html:root .nvu-central-action { min-height: 46px; }
 html:root .nvu-central-action > span:first-of-type { font: 700 14.5px/1.2 var(--rh-ui); letter-spacing: 0; }
-html:root .nvu-central-action-alert { border-radius: 0; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); padding-inline: 10px 11px; }
+html:root .nvu-central-action-alert, html:root .nvu-central-action-alert[data-tone] { border: 0; border-radius: 0; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); padding-inline: 10px 11px;
+  background: var(--rh-soft); color: var(--rh-text); }
 html:root .nvu-landscape-central .nvu-central-action-list { padding: 0 0 2px; }
 /* ── Barra de navegação (dock) no visual Rota (1.0.676) ──
    Placa chanfrada como as demais placas do tema: cantos cortados (alto à esquerda e baixo à direita), borda fina também

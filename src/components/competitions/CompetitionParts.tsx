@@ -41,7 +41,7 @@ export function Banner({ tone, children }: { tone?: "test" | "offline"; children
   return <p className="cmp-banner" data-tone={tone} role="status">{tone === "offline" ? <WifiOff size={16} aria-hidden="true" /> : null}<span>{children}</span></p>;
 }
 export const TestEnvironmentBanner = () => <Banner tone="test"><b>Ambiente de testes.</b> Nenhum pagamento real é feito ou recebido: valores, passes e saques aqui são simulados até haver um provedor de pagamento aprovado.</Banner>;
-export const OfflineBanner = () => <Banner tone="offline">Sem conexão ou dados salvos no aparelho. O que aparece pode estar desatualizado e nenhuma ação é enviada até voltar a conexão.</Banner>;
+export const OfflineBanner = () => <Banner tone="offline">Sem conexão. Nenhuma ação é enviada até a conexão voltar.</Banner>;
 
 export function Person({ name, photoURL, uid, size }: { name: string; photoURL: string; uid: string; size?: "lg" | "xl" }) {
   return <StableImage src={photoURL} alt="" loading="lazy" decoding="async" wrapperClassName="cmp-avatar" className="object-cover" referrerPolicy="no-referrer"

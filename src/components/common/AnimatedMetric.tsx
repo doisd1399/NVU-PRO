@@ -1,37 +1,59 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
+import { NVU_METRIC_MOTION_MS, nvuMetricEase, prefersReducedMotion, whenMotionVisible } from "./metricMotion";
+
+export { NVU_METRIC_MOTION_MS } from "./metricMotion";
+
+type ParsedMetric = { raw: string; number: number; digits: number; grouped: boolean; prefix: string; suffix: string };
+export function parseMetric(text: string): ParsedMetric | null {
+  const match = text.match(/-?\d[\d.]*(?:,\d+)?/);
+  if (!match || match.index === undefined) return null;
+  const number = Number(match[0].replace(/\./g, "").replace(",", "."));
+  if (!Number.isFinite(number)) return null;
+  return { raw: match[0], number, digits: match[0].split(",")[1]?.length ?? 0, grouped: match[0].includes("."),
+    prefix: text.slice(0, match.index), suffix: text.slice(match.index + match[0].length) };
+}
 
 /** Visual-only count-up: the final value remains in the DOM/accessibility tree
  * throughout, so finance values, copying and assistive readers stay exact.
- * 1.0.691: conta em pé e deitado; girar a tela repete a contagem. */
-/** Duração da contagem dos números e do preenchimento das barras (1.0.691: mais calma, era 900/850 ms). */
-export const NVU_METRIC_MOTION_MS = 1400;
-
+ * 1.0.692: conta a cada visita (e ao girar a tela), mas só quando o número está à vista; um valor que
+ * muda com a página aberta conta a partir do valor mostrado, sem voltar a zero. */
 export function AnimatedMetric({ value }: { value: string | number }) {
   const text = String(value);
-  // Só para repetir a contagem quando a tela gira (o layout muda de lugar).
   const horizontal = useHorizontalLayout();
+  const ref = useRef<HTMLSpanElement>(null);
+  const shown = useRef<string | null>(null);
+  const live = useRef<number | null>(null);
+  const orientation = useRef(horizontal);
   const [display, setDisplay] = useState(text);
+  // Sair da página (ou a página ficar oculta) encerra a visita: a próxima conta de novo desde o início.
+  useLayoutEffect(() => () => { shown.current = null; live.current = null; }, []);
   useLayoutEffect(() => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      setDisplay(text); return;
-    }
-    const match = text.match(/-?\d[\d.]*(?:,\d+)?/);
-    if (!match) { setDisplay(text); return; }
-    const number = Number(match[0].replace(/\./g, "").replace(",", "."));
-    if (!Number.isFinite(number)) { setDisplay(text); return; }
-    const digits = match[0].split(",")[1]?.length ?? 0;
-    const format = new Intl.NumberFormat("pt-BR", { useGrouping: match[0].includes("."), minimumFractionDigits: digits, maximumFractionDigits: digits });
-    setDisplay(text.replace(match[0], format.format(0)));
-    let frame = 0, started: number | null = null;
-    const tick = (time: number) => {
-      started ??= time;
-      const progress = Math.min(1, (time - started) / NVU_METRIC_MOTION_MS);
-      setDisplay(progress === 1 ? text : text.replace(match[0], format.format(number * (1 - (1 - progress) ** 3))));
-      if (progress < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    if (orientation.current !== horizontal) { orientation.current = horizontal; shown.current = null; live.current = null; }
+    const node = ref.current;
+    const target = parseMetric(text);
+    const settle = () => { live.current = null; shown.current = text; setDisplay(text); };
+    if (!node || !target || prefersReducedMotion() || shown.current === text) { settle(); return; }
+    const from = shown.current ? parseMetric(shown.current) : null;
+    const compatible = Boolean(from && from.digits === target.digits && from.prefix === target.prefix && from.suffix === target.suffix);
+    const start = live.current ?? (compatible ? from!.number : 0);
+    const format = new Intl.NumberFormat("pt-BR", { useGrouping: target.grouped, minimumFractionDigits: target.digits, maximumFractionDigits: target.digits });
+    const render = (n: number) => text.replace(target.raw, format.format(n));
+    setDisplay(render(start));
+    let frame = 0;
+    const stop = whenMotionVisible(node, () => {
+      let started: number | null = null;
+      const tick = (time: number) => {
+        started ??= time;
+        const progress = Math.min(1, (time - started) / NVU_METRIC_MOTION_MS);
+        if (progress >= 1) { settle(); return; }
+        live.current = start + (target.number - start) * nvuMetricEase(progress);
+        setDisplay(render(live.current));
+        frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    });
+    return () => { stop(); cancelAnimationFrame(frame); };
   }, [text, horizontal]);
-  return <span className="nvu-animated-metric" aria-label={text} data-animating={display !== text ? "true" : "false"} data-display-value={display}><span aria-hidden="true">{text}</span></span>;
+  return <span ref={ref} className="nvu-animated-metric" aria-label={text} data-animating={display !== text ? "true" : "false"} data-display-value={display}><span aria-hidden="true">{text}</span></span>;
 }

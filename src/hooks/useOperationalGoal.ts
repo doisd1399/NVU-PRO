@@ -114,7 +114,7 @@ function listen(entry: Entry) {
     if (permissionError(error)) {
       entry.managed = true;
       void readManaged(entry, true);
-    } else publish(entry, { loading: false, error: "Consulta pendente. Os dados salvos foram preservados." });
+    } else publish(entry, { loading: false, error: entry.state.cached ? "" : "Não foi possível consultar a meta agora." });
   });
 }
 function subscribe(entry: Entry | null, notify: () => void) {

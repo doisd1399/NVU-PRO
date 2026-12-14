@@ -74,7 +74,7 @@
 .a3-actions-row button:hover,.a3-job:enabled:hover,.a3-tracking button:hover { background-color:var(--rh-soft) !important; }
 .a3-actions-row button:focus-visible,.a3-job:focus-visible { outline:2px solid var(--rh-acc) !important; outline-offset:-4px !important; }
 .a3-actions-row svg, .a3-tracking svg,.a3-job svg { width:var(--a3-icon) !important; height:var(--a3-icon) !important; stroke-width:1.6 !important; }
-.a3-actions-row em { position:absolute !important; right:6% !important; top:8% !important; font-size:.8em !important; background:var(--rh-acc) !important; color:var(--rh-tag-t) !important; padding:.2em .5em !important; }
+.a3-actions-row em { position:absolute !important; right:6% !important; top:8% !important; font-size:.8em !important; background:var(--rh-soft) !important; color:var(--rh-text) !important; padding:.2em .5em !important; }
 /* Driver */
 .nvu-profile-cover-stack:has([data-nvu-panel-active="true"] .a3-driver) > .nvu-cover-hero { grid-area:2/1 !important; background:var(--rh-panel) !important; min-width:0 !important; margin:0 !important; align-self:stretch !important; }
 .nvu-profile-cover-stack:has([data-nvu-panel-active="true"] .a3-driver) .nvu-cover-image { width:100% !important; height:calc(var(--a3-row) - var(--a3-foot)) !important; min-height:0 !important; max-height:none !important; clip-path:var(--a3-cut) !important; border:0 !important; border-radius:0 !important; }

@@ -2,7 +2,7 @@ import { CachedImage } from "./common/CachedImage";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { driverDisplayIdentity } from "../lib/driverDisplayIdentity";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronUp, History, Loader2, MessageCircle, UserRound, WifiOff, X } from "lucide-react";
+import { ChevronDown, ChevronUp, History, Loader2, MessageCircle, UserRound, X } from "lucide-react";
 import { useProfileRanking, type ProfileRankingQuery } from "../hooks/useProfileRanking";
 import { useVehiclePhoto } from "../hooks/useVehiclePhoto";
 import { useRankingParticipantVehicle } from "../hooks/useRankingParticipantVehicle";
@@ -252,8 +252,6 @@ export default function RankingParticipantPremiumModal({ item, rank, rankingScop
             {onViewProfile && <button type="button" className="nvu-profile-action" onClick={onViewProfile}><UserRound size={15} aria-hidden="true" />Ver perfil</button>}
             {onMessage && <button type="button" className="nvu-profile-action is-primary" onClick={onMessage}><MessageCircle size={15} aria-hidden="true" />Mensagem</button>}
           </div>}
-          {!online && <p className="nvu-profile-notice" role="status"><WifiOff size={14} aria-hidden="true" />Última versão salva no aparelho</p>}
-          {vehiclePhoto.src && !vehicleImageFailed && vehiclePhoto.cacheStatus === "error" && <p className="nvu-profile-photo-notice" role="status">{vehiclePhoto.src.startsWith("data:") ? "Última fotografia salva; atualização pendente." : "Fotografia disponível online; cópia offline pendente."}</p>}
           <section className="nvu-profile-summary" data-testid="ranking-profile-summary" aria-label="Resultados do período e empresa atual">
             <div className="nvu-profile-results" aria-busy={summaryPending}>
               <div className="nvu-profile-earnings-group">

@@ -1,5 +1,7 @@
 import { HorizontalActions } from "../common/HorizontalActions";
 import { CachedImage } from "../common/CachedImage";
+import { PremiumProgress } from "../common/PremiumProgress";
+import { AnimatedMetric } from "../common/AnimatedMetric";
 import React, { useState } from "react";
 import { ArrowLeft, ArrowRight, Briefcase, CheckCircle2, ChevronDown, ChevronRight, ClipboardList, Clock, History, KeyRound, Package, Route, Swords, Trophy, Truck, UserRound, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -84,9 +86,9 @@ export function DriverIdlePanel({ horizontal = false, online, suspended, onAvail
             </span>
           </span>
           <span className="a3-deliveries">{current.progress}
-            {percent !== null && <><small>·　{left} {left === 1 ? "restante" : "restantes"}</small><b>{percent}%</b></>}
+            {percent !== null && <><small>·　<AnimatedMetric value={left} /> {left === 1 ? "restante" : "restantes"}</small><b><AnimatedMetric value={`${percent}%`} /></b></>}
           </span>
-          {percent !== null && <span className="a3-bar"><span key={current.progress} className="nvu-premium-progress" style={{ width: percent + "%" }}/></span>}
+          {percent !== null && <span className="a3-bar"><PremiumProgress percent={percent} /></span>}
         </> : <span className="a3-empty">Nenhum em andamento</span>}
       </button>
       <HorizontalActions>
