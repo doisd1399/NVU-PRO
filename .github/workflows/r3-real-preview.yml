@@ -1,0 +1,71 @@
+name: NVU R3 - preview visual isolado
+on:
+  push:
+    branches: ['preview/r3-real-layout-20261214']
+    paths: ['.github/workflows/r3-real-preview.yml', 'scripts/preview-r3/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nvu-r3-real-preview
+  cancel-in-progress: true
+jobs:
+  capture:
+    if: github.ref == 'refs/heads/preview/r3-real-layout-20261214'
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Dependencias de renderizacao
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          python -m pip install reportlab pillow
+      - name: Validar scripts de preview
+        run: |
+          node --check scripts/preview-r3/capture.mjs
+          node --check scripts/preview-r3/apply.mjs
+      - name: Compilar CSS original
+        run: npx vite build
+      - name: Capturas originais (Chromium, fixtures offline)
+        id: before
+        continue-on-error: true
+        run: node scripts/preview-r3/capture.mjs before
+      - name: Aplicar proposta somente nesta copia temporaria
+        run: |
+          node scripts/preview-r3/apply.mjs
+          git diff --stat
+          git diff --name-only
+          test "$(git diff --name-only | wc -l)" -eq 3
+      - name: Compilar CSS da proposta
+        run: npx vite build
+      - name: Capturas da proposta (Chromium, fixtures offline)
+        id: after
+        continue-on-error: true
+        run: node scripts/preview-r3/capture.mjs after
+      - name: Montar PDF de comparacao
+        if: always()
+        run: python scripts/preview-r3/report.py
+      - name: Entregar PDF, capturas e medidas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NVU-R3-preview-real
+          path: verification/r3/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Sinalizar capturas incompletas
+        if: always()
+        env:
+          BEFORE: ${{ steps.before.outcome }}
+          AFTER: ${{ steps.after.outcome }}
+        run: test "$BEFORE" = success && test "$AFTER" = success
