@@ -132,9 +132,9 @@ async function openAndVerify(name,restart){
       }catch{}
       // Let system services recover rather than killing System UI, which can
       // itself trigger another ANR. Never dismiss an NVU ANR.
+      // Quickstep is the launcher of the CI AVD image (same names as android-release-ui-contract.mjs).
       const androidUiAnr = xml.includes('package="android"') &&
-        (xml.includes('text="System UI isn\'t responding"') ||
-         xml.includes('text="Pixel Launcher isn\'t responding"'));
+        /text="(System UI|Pixel Launcher|Quickstep) (isn't responding|não está respondendo)"/.test(xml);
       if(androidUiAnr){
         if(androidUiRecoveries>=2)blockEnvironment('A interface do próprio Android voltou a travar durante o teste.');
         diagnostics(name+'-android-ui-anr-'+androidUiRecoveries);
