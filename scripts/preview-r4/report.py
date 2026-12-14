@@ -62,4 +62,20 @@ for phase,suites in summary.items():
                 issues.append({'phase':phase,'suite':suite['suite'],'filename':record.get('filename'),'documentWidth':geo['documentWidth'],'viewport':geo['viewport'],'outside':geo.get('outside',[])})
 (root/'geometry-review.json').write_text(json.dumps(issues,ensure_ascii=False,indent=2))
 print('PDF generated:',len(names),'comparison pages; geometry review flags:',len(issues),'(manual review required).')
-if not before or not after or before.keys()!=after.keys():raise SystemExit('Preview incomplete: missing comparison pairs')
+expected_suites={'fleet','reports','assignment','chat','trips','senior'}
+expected_modes={'desktop':8,'touch':10}
+expected_pairs=len(expected_suites)*sum(expected_modes.values())
+missing=[]
+for phase,suites in summary.items():
+    found={(s['suite'],s['mode']):s for s in suites}
+    for suite in sorted(expected_suites):
+        for mode,count in expected_modes.items():
+            data=found.get((suite,mode),{})
+            records=data.get('records',[])
+            captures=sum(bool(r.get('filename')) for r in records)
+            if captures!=count or data.get('errors') or any(r.get('error') for r in records):
+                missing.append({'phase':phase,'suite':suite,'mode':mode,'expected':count,'captured':captures,'errors':data.get('errors',[]),'capture_errors':[r['error'] for r in records if 'error' in r]})
+(root/'capture-completeness.json').write_text(json.dumps({'expected_pairs':expected_pairs,'actual_pairs':len(before.keys()&after.keys()),'incomplete':missing},ensure_ascii=False,indent=2))
+if missing or len(before)!=expected_pairs or before.keys()!=after.keys():
+    raise SystemExit(f'Preview incomplete: {len(before.keys()&after.keys())}/{expected_pairs} pairs, {len(missing)} incomplete suite/mode/phase combinations')
+print(f'R4_CAPTURE_COMPLETENESS_PASS {expected_pairs} pairs')
