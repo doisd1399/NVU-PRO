@@ -2,7 +2,7 @@ name: NVU Foundation - motor responsivo e piloto
 on:
   push:
     branches: ['preview/nvu-foundation-20261214']
-    paths: ['src/styles/**', 'src/pages/RankingGlobal.tsx', 'src/components/admin/management/ManagementDashboard.tsx', 'scripts/test-horizontal-r2.mjs', 'scripts/test-rota-675-central-ui.mjs', 'scripts/test-nvu-foundation-fleet.mjs', 'scripts/audit-nvu-visual-css.mjs', 'scripts/test-ranking-approved-visual.mjs', '.github/workflows/nvu-foundation-preview.yml']
+    paths: ['src/styles/**', 'src/components/admin/AssignmentWorkspace.css', 'scripts/test-nvu-foundation-assignment.mjs', 'scripts/lib/visual-production-css.mjs', 'src/pages/RankingGlobal.tsx', 'src/components/admin/management/ManagementDashboard.tsx', 'scripts/test-horizontal-r2.mjs', 'scripts/test-rota-675-central-ui.mjs', 'scripts/test-nvu-foundation-fleet.mjs', 'scripts/audit-nvu-visual-css.mjs', 'scripts/test-ranking-approved-visual.mjs', '.github/workflows/nvu-foundation-preview.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
           npm run test:horizontal-r2
           node scripts/test-adaptive-motion.mjs
       - name: Compilar frontend isolado
-        run: npx vite build
+        run: npx vite build --manifest
       - name: Frota real - densidade, toque, mouse, rotacao, temas
         id: pilot
         continue-on-error: true
@@ -48,6 +48,14 @@ jobs:
         id: ranking
         continue-on-error: true
         run: npm run test:ranking-approved-ui
+      - name: Encaminhamento real - estilos compilados, geometria e controles
+        id: assignment
+        continue-on-error: true
+        run: |
+          status=0
+          NVU_VISUAL_INPUT=mouse node scripts/test-nvu-foundation-assignment.mjs || status=1
+          NVU_VISUAL_INPUT=touch node scripts/test-nvu-foundation-assignment.mjs || status=1
+          exit "$status"
       - name: Entregar auditoria e capturas
         if: always()
         uses: actions/upload-artifact@v4
@@ -66,4 +74,5 @@ jobs:
           PILOT: ${{ steps.pilot.outcome }}
           REGRESSION: ${{ steps.regression.outcome }}
           RANKING: ${{ steps.ranking.outcome }}
-        run: test "$PILOT" = success && test "$REGRESSION" = success && test "$RANKING" = success
+          ASSIGNMENT: ${{ steps.assignment.outcome }}
+        run: test "$PILOT" = success && test "$REGRESSION" = success && test "$RANKING" = success && test "$ASSIGNMENT" = success

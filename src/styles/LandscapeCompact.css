@@ -185,38 +185,7 @@
   html:root body .nvu-rh-candidates :is(.nvu-rh-pending, .nvu-rh-history) { gap: 8px !important; }
   html:root body .nvu-rh-candidates :is(.nvu-rh-pending, .nvu-rh-history) > .p-6 { padding: 14px !important; }
 
-  /* ── Encaminhar trabalho: cabeçalho baixo (ícone ao lado do título); operação e veículo à esquerda, motoristas à direita ── */
-  html:root body .nvu-assignment-page { min-height: 0; padding: 8px clamp(10px, 1.6vw, 20px) 14px !important; }
-  html:root body .nvu-assignment-panel { max-width: 1000px; }
-  html:root body .nvu-assignment-heading {
-    display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px;
-    padding: 10px 56px 10px 16px !important; text-align: left; border-bottom: 1px solid var(--assignment-line);
-  }
-  html:root body .nvu-assignment-heading > .nvu-assignment-hero { grid-row: 1 / span 2; width: 40px; height: 40px; margin: 0; border-radius: 10px; }
-  html:root body .nvu-assignment-heading > .nvu-assignment-hero > svg:first-child { width: 24px; height: 24px; }
-  html:root body .nvu-assignment-heading > .nvu-assignment-hero > .nvu-assignment-hero-send { right: 4px; bottom: 4px; width: 15px; height: 15px; }
-  html:root body .nvu-assignment-heading h1 { font-size: 19px !important; line-height: 1.2; }
-  html:root body .nvu-assignment-heading > p { max-width: none; margin: 2px 0 0; font-size: 12px; line-height: 1.35; }
-  html:root body .nvu-assignment-heading > .nvu-assignment-close { top: 50%; transform: translateY(-50%); }
-  html:root body .nvu-assignment-content { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; column-gap: var(--lsx-gap); row-gap: 12px; padding: 12px 18px !important; }
-  html:root body .nvu-assignment-content > * { grid-column: 1; }
-  html:root body .nvu-assignment-content > .nvu-assignment-drivers { grid-column: 2; grid-row: 1 / span 8; padding-top: 0; border-top: 0; }
-  html:root body .nvu-assignment-field h2, html:root body .nvu-assignment-drivers-heading h2 { margin-bottom: 6px; font-size: 14px; }
-  html:root body .nvu-assignment-select { min-height: 44px; padding: 9px 12px; }
-  html:root body .nvu-assignment-help { margin: 2px 0 8px; }
-  html:root body .nvu-assignment-driver-list { gap: 6px; max-height: max(150px, calc(100dvh - var(--lsx-head) - 250px)); overflow-y: auto; overscroll-behavior: contain; }
-  html:root body .nvu-assignment-driver { min-height: 50px; padding: 6px 12px; }
-  html:root body .nvu-assignment-avatar { width: 32px; height: 32px; }
-  /* Rodapé (aviso e Cancelar/Encaminhar) preso embaixo da tela enquanto o formulário rola; "clip" no painel mantém o recorte
-     dos cantos sem criar uma caixa de rolagem (que impediria o rodapé de ficar preso). */
-  html:root body .nvu-assignment-panel { overflow: clip; }
-  html:root body .nvu-assignment-footer {
-    position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 14px; padding: 10px 18px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
-    background: var(--assignment-paper);
-  }
-  html:root body .nvu-assignment-footer > p { flex: 1; min-width: 0; margin: 0 !important; }
-  html:root body .nvu-assignment-footer-actions { flex: none; width: min(440px, 52%); }
-  html:root body .nvu-assignment-footer-actions > button { min-height: 40px; }
+  /* Encaminhar trabalho: geometria migrada para AssignmentWorkspace.css, comum a mouse e toque. */
 }
 
 /* ════ Celular deitado (1.0.684): moldura, cabeçalhos e seletores iguais em todas as telas ════

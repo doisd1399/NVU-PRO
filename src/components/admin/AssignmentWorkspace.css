@@ -181,3 +181,61 @@
   .nvu-assign-picker-selection { margin-top: 6px; }
   .nvu-assignment-picker-footer { padding-block: 10px; }
 }
+
+/* Foundation: identical two-column hierarchy on horizontal touch and desktop.
+   Keep the original portrait layout and all controls; use document scrolling
+   for a long form rather than clipping the footer or hiding selected drivers. */
+@media (orientation: landscape) and (min-width: 640px) {
+  html:root body .nvu-assignment-page {
+    min-height: 0; padding: var(--nvu-ds-gap) clamp(10px,1.6vw,24px) calc(var(--nvu-ds-gap) + env(safe-area-inset-bottom,0px)) !important;
+  }
+  html:root body .nvu-assignment-page > .nvu-assignment-panel {
+    max-width: 1000px; overflow: clip;
+  }
+  html:root body .nvu-assignment-page .nvu-assignment-heading {
+    display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center;
+    column-gap: var(--nvu-ds-gap); padding: var(--nvu-ds-pad) 54px var(--nvu-ds-pad) var(--nvu-ds-pad);
+    text-align: left; border-bottom: 1px solid var(--assignment-line);
+  }
+  html:root body .nvu-assignment-page .nvu-assignment-hero {
+    grid-row: 1/span 2; width: 40px; height: 40px; margin: 0; border-radius: 10px;
+  }
+  html:root body .nvu-assignment-page .nvu-assignment-hero > svg:first-child { width: 24px; height: 24px; }
+  html:root body .nvu-assignment-page .nvu-assignment-hero-send { right: 4px; bottom: 4px; width: 15px; height: 15px; }
+  html:root body .nvu-assignment-page .nvu-assignment-heading h1 { font-size: var(--nvu-ds-title); line-height: 1.2; }
+  html:root body .nvu-assignment-page .nvu-assignment-heading p { max-width: none; margin: 2px 0 0; font-size: var(--nvu-ds-caption); line-height: 1.4; }
+  html:root body .nvu-assignment-page .nvu-assignment-close { top: 50%; transform: translateY(-50%); }
+  html:root body .nvu-assignment-content {
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: start;
+    gap: var(--nvu-ds-gap); padding: var(--nvu-ds-pad) !important;
+  }
+  html:root body .nvu-assignment-content > * { grid-column: 1; }
+  html:root body .nvu-assignment-content > .nvu-assignment-drivers {
+    grid-column: 2; grid-row: 1/span 3; padding: 0; border: 0;
+  }
+  html:root body .nvu-assignment-field h2, html:root body .nvu-assignment-drivers-heading h2 { font-size: var(--nvu-ds-body); margin-bottom: 4px; }
+  html:root body .nvu-assignment-select { min-height: var(--nvu-ds-control); padding: 6px 10px; }
+  html:root body .nvu-assignment-select-copy strong { font-size: var(--nvu-ds-body); }
+  html:root body .nvu-assignment-help { margin: 2px 0 6px; }
+  html:root body .nvu-assignment-driver-list { gap: max(4px,calc(var(--nvu-ds-gap) / 2)); max-height: max(116px,calc(100dvh - 250px)); overflow-y: auto; overscroll-behavior: contain; }
+  html:root body .nvu-assignment-driver { min-height: 44px; padding: 6px 10px; }
+  html:root body .nvu-assignment-avatar { width: 32px; height: 32px; }
+  html:root body .nvu-assignment-footer {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--nvu-ds-gap); padding: var(--nvu-ds-pad) !important;
+    background: var(--assignment-paper);
+  }
+  html:root body .nvu-assignment-footer > p { flex: 1 1 180px; margin: 0; min-width: 0; }
+  html:root body .nvu-assignment-footer-actions { flex: 1 1 280px; max-width: 440px; width: 100%; margin-left: auto; }
+  html:root body .nvu-assignment-button { min-height: var(--nvu-ds-control); padding: 6px 10px; }
+  html:root body .nvu-assign-picker-overlay { padding: var(--nvu-ds-gap) max(var(--nvu-ds-pad),env(safe-area-inset-right,0px)) max(var(--nvu-ds-gap),env(safe-area-inset-bottom,0px)) max(var(--nvu-ds-pad),env(safe-area-inset-left,0px)); }
+  html:root body .nvu-assign-picker-dialog { max-width: 760px; min-height: 0; }
+  html:root body .nvu-assign-picker-heading { padding: var(--nvu-ds-pad) 52px var(--nvu-ds-gap); }
+  html:root body .nvu-assign-picker-heading .nvu-assignment-hero { width: 36px; height: 36px; margin-bottom: 6px; }
+  html:root body .nvu-assign-picker-heading h2 { font-size: var(--nvu-ds-title); }
+  html:root body .nvu-assign-picker-search-area { padding-bottom: var(--nvu-ds-gap); }
+  html:root body .nvu-assign-picker-search { min-height: var(--nvu-ds-control); padding-block: 5px; }
+  html:root body .nvu-assign-picker-list { flex: 1 1 auto; min-height: 0; }
+  html:root body .nvu-assignment-folder-cards { gap: var(--nvu-ds-gap); }
+  html:root body .nvu-assignment-choice { min-height: 54px; padding: var(--nvu-ds-pad); }
+  html:root body .nvu-assignment-picker-footer { padding: var(--nvu-ds-gap) var(--nvu-ds-pad); }
+}

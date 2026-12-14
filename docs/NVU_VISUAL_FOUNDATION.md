@@ -25,3 +25,7 @@ Somente branch preview. Sem deploy, credenciais, Firebase de produção, altera�
 ## Migração 2 — Ranking e Central
 
 Pódio horizontal à esquerda e classificação completa à direita, com rolagem própria; removido o bloco de geometria duplicado do LandscapeCompact. Filtros no fluxo, com rolagem acessível quando expandidos ou em altura extrema. Ganhos e viagens da Central passam a ser estáticos nas duas orientações; meta e demais animações preservadas. Validação adicional em cinco resoluções horizontais e retorno ao retrato, além das regressões existentes. Revisão visual e emulador ainda necessários.
+
+## Migração 3 — Encaminhar trabalho e contrato visual
+
+A captura R4 mostrou o formulário sem formatação. A causa provável no fixture era seleção de CSS por nome de chunk, não comprovação de falha no app distribuído. O novo teste resolve a dependência de CSS pelo manifesto Vite e não injeta CSS-fonte para mascarar ausência de asset. Controle negativo desativa as folhas e exige rejeição do formulário sem estilo. Testes de mouse/toque, temas, 10 tamanhos/retorno, seleção real dos dois pickers, envio em fixture local, geometria e screenshots. O formulário horizontal usa a mesma composição em duas colunas e tokens Foundation, com rolagem natural quando necessário. Retrato preservado. A cobertura ainda não inclui todas as rotas nem WebView real; expansão do contrato e revisão visual são obrigatórias antes da entrega.
