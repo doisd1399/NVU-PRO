@@ -210,32 +210,7 @@
   html:root body .arena .arena-main > .arena-title .arena-title-ic { width: 34px; height: 34px; border-radius: 10px; }
   html:root body .arena .arena-main > .arena-title .arena-title-ic svg { width: 20px; height: 20px; }
 
-  /* ── Frota: Veículos | Reboques e "Veículos disponíveis" na mesma linha; aviso ao lado dos botões; recursos em três colunas ── */
-  html:root body .nvu-fleet-assets-switch { box-sizing: border-box; width: min(380px, calc(100% - 200px)); height: 38px; min-height: 0; margin: 0 0 8px !important; padding: 3px; }
-  html:root body .nvu-fleet-assets-switch button { min-height: 0; height: 30px; padding: 0 10px; font-size: 12.5px; }
-  html:root body .nvu-fleet-assets-switch button svg { width: 15px; height: 15px; }
-  /* Sobe para a linha do seletor (38 px de altura e 8 px de margem) sem empurrar o conteúdo. */
-  html:root body .nvu-fleet-tab > .nvu-fleet-available { position: relative; top: -46px; height: 38px; margin-bottom: -38px; align-items: center; pointer-events: none; }
-  html:root body .nvu-fleet-tab > .nvu-fleet-available > * { pointer-events: auto; }
-  html:root body .nvu-fleet-tab > * + * { margin-top: 10px !important; }
-  html:root body .nvu-fleet-folders { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 14px; }
-  html:root body .nvu-fleet-folders > * { grid-column: 1 / -1; min-width: 0; margin: 0 !important; }
-  html:root body .nvu-fleet-folders > .nvu-fleet-hint { grid-column: 1; padding: 7px 11px; font-size: 11px; line-height: 1.45; }
-  html:root body .nvu-fleet-folders > .nvu-fleet-actions { grid-column: 2; display: flex !important; gap: 8px; }
-  html:root body .nvu-fleet-actions > button { height: 36px; padding-inline: 14px; }
-  html:root body .nvu-fleet-folder > * + * { margin-top: 8px !important; }
-  html:root body .nvu-fleet-folder-head { padding: 6px 10px !important; }
-  html:root body .nvu-fleet-assets { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
-  html:root body .nvu-fleet-asset-card > div { padding: 8px 10px !important; }
-  html:root body .nvu-fleet-asset-card > div > div { margin-bottom: 0 !important; }
-  html:root body .nvu-fleet-asset-card :is([data-nvu-fleet-vehicle-icon], .h-10.w-10) { width: 32px; height: 32px; }
-  html:root body .nvu-fleet-asset-card :is([data-nvu-fleet-vehicle-icon], .h-10.w-10) svg { width: 17px; height: 17px; }
-  html:root body .nvu-fleet-asset-card h3 { font-size: 13.5px !important; }
-  html:root body .nvu-fleet-asset-card button { padding: 5px !important; }
-  /* Editar e excluir no canto do cartão: "Em uso por…" usa a largura toda e não quebra em várias linhas. */
-  html:root body .nvu-fleet-asset-tools { position: absolute; top: 4px; right: 6px; }
-  html:root body .nvu-fleet-asset-card h3 { padding-right: 58px; }
-  html:root body .nvu-fleet-empty { padding-block: 18px !important; }
+  /* Frota: migrada para NvuDesignFoundation.css; mesma geometria para mouse e toque. */
 
   /* ── Equipes: cartões mais baixos (foto menor, operação e tempo restante lado a lado) ── */
   html:root body .nvu-team-card > div { gap: 8px !important; padding: 10px 12px !important; }
