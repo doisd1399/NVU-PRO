@@ -36,12 +36,12 @@ assert.match(competitions, /requireArenaBetaAccess/);
 assert.match(rules, /match \/arena_beta_access\/\{targetType\}\/targets\/\{targetId\}/);
 assert.match(rules, /allow write: if false;/);
 assert.match(packageJson.scripts["test:arena-beta-access"], /test-arena-beta-access\.mjs/);
-assert.equal(packageJson.version, "2.3.343");
-assert.equal(metadata.webVersion, "2.3.343");
-assert.equal(metadata.androidVersion, "1.0.693");
-assert.equal(metadata.androidVersionCode, 693);
+assert.equal(packageJson.version, "2.3.344");
+assert.equal(metadata.webVersion, "2.3.344");
+assert.equal(metadata.androidVersion, "1.0.694");
+assert.equal(metadata.androidVersionCode, 694);
 assert.equal(Number(gradle.match(/versionCode\s+(\d+)/)?.[1]), metadata.androidVersionCode);
 assert.equal(gradle.match(/versionName\s+"([^"]+)"/)?.[1], metadata.androidVersion);
-assert.equal(desktop.version, "0.2.47");
+assert.equal(desktop.version, "0.2.48");
 
 console.log("Arena Beta Access: contratos estáticos validados.");

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
-import { NVU_METRIC_MOTION_MS, nvuMetricEase, prefersReducedMotion, whenMotionVisible } from "./metricMotion";
+import { NVU_METRIC_MAX_FRAME_STEP_MS, NVU_METRIC_MOTION_MS, nvuMetricEase, prefersReducedMotion, whenMotionVisible } from "./metricMotion";
 
 export { NVU_METRIC_MOTION_MS } from "./metricMotion";
 
@@ -42,13 +42,17 @@ export function AnimatedMetric({ value }: { value: string | number }) {
     setDisplay(render(start));
     let frame = 0;
     const stop = whenMotionVisible(node, () => {
-      let started: number | null = null;
+      // 1.0.694: o tempo da contagem anda no máximo um quadro curto por vez (um quadro atrasado vira pausa, não
+      // salto) e o número é escrito direto no atributo, sem renderizar o React a cada quadro.
+      let previous: number | null = null;
+      let elapsed = 0;
       const tick = (time: number) => {
-        started ??= time;
-        const progress = Math.min(1, (time - started) / NVU_METRIC_MOTION_MS);
+        if (previous !== null) elapsed += Math.min(NVU_METRIC_MAX_FRAME_STEP_MS, Math.max(0, time - previous));
+        previous = time;
+        const progress = Math.min(1, elapsed / NVU_METRIC_MOTION_MS);
         if (progress >= 1) { settle(); return; }
         live.current = start + (target.number - start) * nvuMetricEase(progress);
-        setDisplay(render(live.current));
+        node.dataset.displayValue = render(live.current);
         frame = requestAnimationFrame(tick);
       };
       frame = requestAnimationFrame(tick);

@@ -259,18 +259,16 @@ export default function AdminLayout() {
     return list;
   }, [memberships, companies, currentUser]);
 
-  /** `destination`: 1.0.693, atalho da foto do cabeçalho (abre direto o perfil do motorista em vez do menu do Painel). */
-  const handleSwitchRole = (newRole: "admin" | "driver", destination?: { path: string; state: unknown }) => {
+  const handleSwitchRole = (newRole: "admin" | "driver") => {
     setIsMobileMenuOpen(false);
     setIsProfileMenuOpen(false);
-    const target = destination?.path ?? (newRole === "admin" ? "/admin/fleet" : "/driver/profile");
-    const targetState = destination ? { state: destination.state } : target === "/driver/profile" ? { state: driverPanelMenuState() } : {};
+    const target = newRole === "admin" ? "/admin/fleet" : "/driver/profile";
     if (activeRole === newRole) {
       // Also cancel a still-pending switch away from the currently visible
       // profile. Navigation alone would leave its queued role update alive.
       commitRoleVisualTransition(newRole, () => {
         void switchRole(newRole, activeCompanyId || undefined);
-        navigate(target, { replace: true, ...targetState });
+        navigate(target, { replace: true, ...(target === "/driver/profile" ? { state: driverPanelMenuState() } : {}) });
       });
       return;
     }
@@ -301,20 +299,20 @@ export default function AdminLayout() {
 
     commitRoleVisualTransition(newRole, () => {
       void switchRole(newRole, activeCompanyId || undefined);
-      navigate(target, { replace: true, ...targetState });
+      navigate(target, { replace: true, ...(target === "/driver/profile" ? { state: driverPanelMenuState() } : {}) });
     });
     void preloadRoute(target).catch(() => undefined);
   };
 
-  // 1.0.693: a foto do cabeçalho é o atalho para o perfil de motorista (troca de perfil e abre o perfil do motorista).
-  // Sem perfil de motorista nesta empresa, continua abrindo o editor do próprio perfil, como antes.
-  const canOpenDriverProfile = membershipHasRole(
+  // 1.0.693/1.0.694: a foto do cabeçalho troca de perfil num toque, pelo mesmo caminho do menu: vai para o Painel do
+  // motorista. Sem perfil de motorista nesta empresa, continua abrindo o editor do próprio perfil, como antes.
+  const canSwitchToDriver = membershipHasRole(
     memberships.find((m) => m.companyId === activeCompanyId && m.status === "active"),
     "driver",
   );
   const openHeaderProfile = () => {
-    if (canOpenDriverProfile) {
-      handleSwitchRole("driver", { path: "/driver/profile", state: { profileTab: "profile" } });
+    if (canSwitchToDriver) {
+      handleSwitchRole("driver");
       return;
     }
     setProfileEditorMode("driver");
@@ -548,7 +546,7 @@ export default function AdminLayout() {
                   : "text-gray-700 dark:text-nvu-text-soft hover:text-gray-950 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-nvu-strip",
               )}
           />
-          <button type="button" data-nvu-header-profile aria-label={canOpenDriverProfile ? "Trocar para o perfil de motorista" : "Abrir perfil do administrador"} onClick={openHeaderProfile} className={cn(
+          <button type="button" data-nvu-header-profile aria-label={canSwitchToDriver ? "Trocar para o Painel do motorista" : "Abrir perfil do administrador"} onClick={openHeaderProfile} className={cn(
             "nvu-admin-avatar-button lg:hidden p-1.5 rounded-lg shrink-0",
             nativeAndroid && isCompanyProfileRoute
               ? "text-white hover:bg-white/10"

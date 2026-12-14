@@ -317,16 +317,14 @@ export default function DriverLayout() {
     notifications?.filter((n) => !n.lida && n.userId === currentUser?.id) || [];
   const pendingCount = unreadNotifications.length;
 
-  /** `destination`: 1.0.693, atalho da logo do cabeçalho (abre direto o perfil da empresa em vez da Central). */
-  const handleSwitchRole = (newRole: "admin" | "driver", destination?: { path: string; state: unknown }) => {
+  const handleSwitchRole = (newRole: "admin" | "driver") => {
     setIsMobileMenuOpen(false);
     setIsProfileMenuOpen(false);
-    const target = destination?.path ?? (newRole === "admin" ? "/admin/fleet" : "/driver/profile");
-    const targetState = destination ? { state: destination.state } : target === "/driver/profile" ? { state: driverPanelMenuState() } : {};
+    const target = newRole === "admin" ? "/admin/fleet" : "/driver/profile";
     if (activeRole === newRole) {
       commitRoleVisualTransition(newRole, () => {
         void switchRole(newRole, activeCompanyId || undefined);
-        navigate(target, { replace: true, ...targetState });
+        navigate(target, { replace: true, ...(target === "/driver/profile" ? { state: driverPanelMenuState() } : {}) });
       });
       return;
     }
@@ -351,20 +349,20 @@ export default function DriverLayout() {
 
     commitRoleVisualTransition(newRole, () => {
       void switchRole(newRole, activeCompanyId || undefined);
-      navigate(target, { replace: true, ...targetState });
+      navigate(target, { replace: true, ...(target === "/driver/profile" ? { state: driverPanelMenuState() } : {}) });
     });
     void preloadRoute(target).catch(() => undefined);
   };
 
-  // 1.0.693: a imagem do cabeçalho troca de perfil num toque. Logo da empresa + admin/proprietário: abre o perfil da
-  // empresa (gestão). Caso contrário (foto do motorista, ou motorista sem gestão): abre o perfil do motorista.
-  const headerOpensCompany = Boolean(currentActiveCompany && canUseAdminProfile);
+  // 1.0.693/1.0.694: a logo da empresa no cabeçalho troca de perfil num toque, pelo mesmo caminho do menu: admin ou
+  // proprietário vai para a Central de gestão. Motorista sem gestão continua abrindo o próprio perfil, como antes.
+  const headerSwitchesToCentral = Boolean(currentActiveCompany && canUseAdminProfile);
   const openHeaderProfile = () => {
-    if (headerOpensCompany) {
-      handleSwitchRole("admin", { path: "/admin/fleet", state: { activeTab: "company" } });
+    if (headerSwitchesToCentral) {
+      handleSwitchRole("admin");
       return;
     }
-    navigate("/driver/profile", { state: { profileTab: "profile" } });
+    navigate("/driver/profile");
   };
 
   const handleCompanySwitch = (companyId: string, roles: string[]) => {
@@ -567,7 +565,7 @@ export default function DriverLayout() {
                 type="button"
                 data-nvu-header-profile
                 onClick={openHeaderProfile}
-                aria-label={headerOpensCompany ? "Trocar para o perfil da empresa" : "Abrir perfil do motorista"}
+                aria-label={headerSwitchesToCentral ? "Trocar para a Central de gestão" : "Abrir perfil do motorista"}
                 className={cn(
                   "flex items-center gap-2 focus:outline-none hover:opacity-80 transition-opacity",
                   isDriverHeroRoute && "ring-1 ring-white/35 rounded-full",
