@@ -119,7 +119,16 @@ try {
     assert.ok(badge.y + badge.height <= name.y + 1);
     assert.equal(await page.locator(".nvu-gamer-frame,.nvu-gamer-rank,.nvu-gamer-columns").count(), 0);
     assert.equal(await page.locator(".nvu-gamer-more-inline > span").evaluate(node => node.getBoundingClientRect().height < 26), true);
-    assert.equal(await page.locator("[data-testid='ranking-row-1']").isDisabled(), true);
+    // Own-company ranking cards are intentionally interactive in the official base.
+    // Preserve the profile handoff instead of expecting the old disabled button.
+    const ownCompany = page.getByTestId("ranking-row-1");
+    assert.equal(await ownCompany.isEnabled(), true);
+    await ownCompany.click();
+    const ownProfile = page.getByTestId("profile-handoff");
+    await ownProfile.waitFor();
+    assert.match(await ownProfile.innerText(), /matecom \/ 1/);
+    await page.getByRole("button", { name: "Fechar perfil" }).click();
+    await ownProfile.waitFor({ state: "detached" });
   });
   await check("Ranking uses the exact management wordmark",async()=>{
     const wordmark=await page.locator('.nvu-ranking-app-header .nvu-wordmark').evaluate(n=>{const s=getComputedStyle(n);return [s.fontSize,s.fontWeight,s.letterSpacing];});
