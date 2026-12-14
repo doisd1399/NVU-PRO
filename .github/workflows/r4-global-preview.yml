@@ -1,0 +1,85 @@
+name: NVU R4 - padronizacao visual isolada
+on:
+  push:
+    branches: ['preview/r4-global-layout-20261214']
+    paths: ['.github/workflows/r4-global-preview.yml', 'scripts/preview-r4/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nvu-r4-global-preview
+  cancel-in-progress: true
+jobs:
+  capture:
+    if: github.ref == 'refs/heads/preview/r4-global-layout-20261214'
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Dependencias de renderizacao
+        run: |
+          npm ci --no-audit --no-fund
+          npm run prepare:photo-assets
+          test -s public/vendor/browser-image-compression.js
+          npx playwright install --with-deps chromium
+          python -m pip install reportlab pillow
+      - name: Validar scripts e aplicar base R3
+        run: |
+          node --check scripts/preview-r4/capture.mjs
+          node --check scripts/preview-r4/apply.mjs
+          node scripts/preview-r3/apply.mjs
+          git diff --stat
+          test "$(git diff --name-only | wc -l)" -eq 3
+      - name: Compilar base R3
+        run: npx vite build
+      - name: Capturas base R3
+        id: before
+        continue-on-error: true
+        run: node scripts/preview-r4/capture.mjs before
+      - name: Aplicar proposta R4 apenas na copia temporaria
+        run: |
+          node scripts/preview-r4/apply.mjs
+          git diff --stat
+          test "$(git diff --name-only | wc -l)" -eq 3
+      - name: Compilar proposta R4
+        run: npx vite build
+      - name: Capturas proposta R4
+        id: after
+        continue-on-error: true
+        run: node scripts/preview-r4/capture.mjs after
+      - name: Montar PDF e diagnostico
+        id: report
+        if: always()
+        continue-on-error: true
+        run: python scripts/preview-r4/report.py
+      - name: Verificar renderizacao do PDF
+        if: always()
+        run: |
+          if test -s verification/r4/NVU-R4-preview-real.pdf; then
+            pdfinfo verification/r4/NVU-R4-preview-real.pdf
+            pdftoppm -f 1 -l 1 -r 90 -png verification/r4/NVU-R4-preview-real.pdf verification/r4/cover
+          fi
+      - name: Entregar PDF, capturas e medidas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NVU-R4-preview-real
+          path: verification/r4/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Sinalizar capturas incompletas
+        if: always()
+        env:
+          BEFORE: ${{ steps.before.outcome }}
+          AFTER: ${{ steps.after.outcome }}
+          REPORT: ${{ steps.report.outcome }}
+        run: test "$BEFORE" = success && test "$AFTER" = success && test "$REPORT" = success
