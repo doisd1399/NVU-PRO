@@ -84,7 +84,8 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
     {notice}
   </>;
   const statusRow = <DriverStatusRow online={status.online} suspended={status.suspended} onChange={status.onChange} />;
-  const showProPanel = statusInMedia && Boolean(proInvite?.open || proInvite?.maintenanceMessage);
+  // Escolha do modo ("Iniciar trabalho") e aviso de manutenção aparecem dentro do próprio cartão, em pé e deitado (1.0.691).
+  const showProPanel = (statusInMedia || layout === "stack") && Boolean(proInvite?.open || proInvite?.maintenanceMessage);
   const proPanel = showProPanel ? (proInvite?.maintenanceMessage ? (
     <section className="nvu-pro-maintenance" role="status" aria-label="Modo de envio em manutenção">
       <span className="nvu-pro-maintenance-eyebrow">ENVIO EM MANUTENÇÃO</span>
@@ -141,7 +142,7 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
     </section>;
   }
 
-  return <section className="order-3 nvu-driver-op-card nvu-central-palette nvu-central-operation mb-3 sm:mb-4 mt-0" aria-label="Operação atual" data-testid="driver-operation-card">
+  return <section className="order-3 nvu-driver-op-card nvu-central-palette nvu-central-operation mb-3 sm:mb-4 mt-0" data-pro-invite={showProPanel ? "true" : "false"} aria-label="Operação atual" data-testid="driver-operation-card">
     {photoBlock}
     {figures}
     <div className="nvu-central-vehicle-line nvu-current-operation-vehicle">

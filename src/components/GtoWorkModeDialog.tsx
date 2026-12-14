@@ -64,6 +64,7 @@ export function GtoWorkModeDialog({
   const [probeStatus, setProbeStatus] = useState<ProOverlayProbeStatus | null>(null);
   const [probeBusy, setProbeBusy] = useState(false);
   const overlayReadyRef = useRef(false);
+  const inlineRef = useRef<HTMLDivElement | null>(null);
   const waitingPermanentRef = useRef(false);
   const [vehiclePhotoFailed, setVehiclePhotoFailed] = useState(false);
   // The dashboard supplies the same locally persisted bytes used by its vehicle card.
@@ -82,6 +83,13 @@ export function GtoWorkModeDialog({
       waitingPermanentRef.current = false; setWaitingPermanent(false); setAutoStart(null);
     } else void preloadRoute("/driver/trip").catch(() => undefined);
   }, [open]);
+
+  // Dentro do cartão (em pé ou deitado), a escolha aparece onde o motorista tocou: garante que ela fique à vista.
+  useEffect(() => {
+    if (!open || !embedded) return;
+    const frame = window.requestAnimationFrame(() => inlineRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }));
+    return () => window.cancelAnimationFrame(frame);
+  }, [open, embedded]);
 
   useEffect(() => {
     setVehiclePhotoFailed(false);
@@ -215,6 +223,7 @@ export function GtoWorkModeDialog({
 
   const content = (
     <div
+      ref={embedded ? inlineRef : undefined}
       className={embedded ? "nvu-inline-work-modes" : "fixed inset-0 z-[140] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-[2px] p-3 sm:p-5"}
       role={embedded ? "region" : "dialog"}
       aria-modal={embedded ? undefined : true}
@@ -307,6 +316,7 @@ export function GtoWorkModeDialog({
             <>
               <button
                 type="button"
+                data-work-mode="print"
                 onClick={() => void onSelect("print")}
                 disabled={busy}
                 className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-nvu-surface hover:bg-slate-100 dark:hover:bg-nvu-strip disabled:opacity-60 active:scale-[0.995] transition-all p-3.5 text-left"
@@ -328,6 +338,7 @@ export function GtoWorkModeDialog({
 
               <button
                 type="button"
+                data-work-mode="pro"
                 onClick={() => { if (isWindowsDesktop()) void onSelect("simple"); else { setProStep(true); setProError(""); } }}
                 disabled={busy}
                 className="w-full rounded-xl border border-cyan-200/80 dark:border-cyan-400/20 bg-cyan-50/70 dark:bg-cyan-400/5 hover:bg-cyan-50 dark:hover:bg-cyan-400/10 disabled:opacity-60 active:scale-[0.995] transition-all p-3.5 text-left"

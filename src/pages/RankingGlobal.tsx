@@ -28,6 +28,7 @@ import { useRankingCompaniesByIds } from "../hooks/useRankingCompaniesByIds";
 import { useLiveCalendarReference } from "../hooks/useLiveCalendarReference";
 import { clampRangeToToday } from "../lib/rankingHistoryPeriods";
 import { useRankingAggregate } from "../hooks/useRankingAggregate";
+import { useLandscapeWorkspace } from "../hooks/useLandscapeWorkspace";
 import {
   warmRankingPhotosForIds,
   warmRankingUserProfiles,
@@ -394,6 +395,9 @@ export default function RankingGlobal() {
     profileRankingType || (activeRole === "admin" ? "entre" : "global"),
   );
   const [viewType, setViewType] = useRestorableState<"podio" | "lista">("view", "podio");
+  // Deitado (1.0.691): ranking estático, só a classificação completa, rolando por dentro (sem pódio e sem rolar a página).
+  // Mesmo critério das outras telas deitadas (useLandscapeWorkspace); em pé e em janelas estreitas o pódio continua.
+  const horizontalRanking = useLandscapeWorkspace();
   const [selectedCompanyId, setSelectedCompanyId] = useRestorableState<string>("company", profileIntent?.companyId || "");
   const [selectedParticipant, setSelectedParticipant] = useState<{ item: any; rank: number } | null>(null);
   const [showAdditionalParticipants, setShowAdditionalParticipants] = useState(false);
@@ -1332,7 +1336,7 @@ export default function RankingGlobal() {
 
 
   return (
-    <div className="nvu-ranking-page nvu-gamer-ranking min-h-screen bg-gray-50 dark:bg-nvu-surface text-gray-900 dark:text-nvu-text font-sans pb-10">
+    <div data-horizontal={horizontalRanking ? "true" : "false"} className="nvu-ranking-page nvu-gamer-ranking min-h-screen bg-gray-50 dark:bg-nvu-surface text-gray-900 dark:text-nvu-text font-sans pb-10">
       <header className="nvu-ranking-app-header flex items-center justify-between px-4 z-30 bg-white dark:bg-nvu-page border-b border-gray-100 dark:border-nvu-line md:border-b-0 text-gray-900 dark:text-white">
         <div className="flex items-center gap-3">
           <button
@@ -1457,7 +1461,7 @@ export default function RankingGlobal() {
             ) : (
             <>
           {/* Pódio e classificação em blocos próprios: no celular deitado viram duas colunas (LandscapeCompact.css). */}
-          {viewType === "podio" && <div className="nvu-gamer-top">
+          {viewType === "podio" && !horizontalRanking && <div className="nvu-gamer-top">
             <div className="nvu-gamer-top-title"><strong>TOP 3</strong><span>Destaques do período</span></div>
             <RankingPremiumPodium
               items={rankingData}
@@ -1469,7 +1473,7 @@ export default function RankingGlobal() {
           </div>}
           <div className="nvu-gamer-board">
           <RankingGamerLeaderboard
-            items={showAdditionalParticipants ? rankingData : rankingData.slice(0, 3)}
+            items={showAdditionalParticipants || horizontalRanking ? rankingData : rankingData.slice(0, 3)}
             viewerId={currentUser?.id}
             assetType={rankingType === "entre" ? "company" : "driver"}
             showPhotos
@@ -1478,8 +1482,8 @@ export default function RankingGlobal() {
             onOpen={openParticipant}
             additionalCount={additionalRankingData.length}
             participantCount={rankingData.length}
-            showAdditionalParticipants={showAdditionalParticipants}
-            onToggleAdditional={() => setShowAdditionalParticipants((open) => !open)}
+            showAdditionalParticipants={showAdditionalParticipants || horizontalRanking}
+            onToggleAdditional={horizontalRanking ? undefined : () => setShowAdditionalParticipants((open) => !open)}
           />
           {previousPeriodLeader && currentPeriodLeader && (
             <RankingPreviousPeriodCard

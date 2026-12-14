@@ -2,16 +2,18 @@ import { useLayoutEffect, useState } from "react";
 import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 
 /** Visual-only count-up: the final value remains in the DOM/accessibility tree
- * throughout, so finance values, copying and assistive readers stay exact. */
+ * throughout, so finance values, copying and assistive readers stay exact.
+ * 1.0.691: conta em pé e deitado; girar a tela repete a contagem. */
 /** Duração da contagem dos números e do preenchimento das barras (1.0.691: mais calma, era 900/850 ms). */
 export const NVU_METRIC_MOTION_MS = 1400;
 
 export function AnimatedMetric({ value }: { value: string | number }) {
   const text = String(value);
+  // Só para repetir a contagem quando a tela gira (o layout muda de lugar).
   const horizontal = useHorizontalLayout();
   const [display, setDisplay] = useState(text);
   useLayoutEffect(() => {
-    if (!horizontal || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       setDisplay(text); return;
     }
     const match = text.match(/-?\d[\d.]*(?:,\d+)?/);
@@ -31,5 +33,5 @@ export function AnimatedMetric({ value }: { value: string | number }) {
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [text, horizontal]);
-  return <span className="nvu-animated-metric" aria-label={text} data-animating={horizontal && display !== text ? "true" : "false"} data-display-value={display}><span aria-hidden="true">{text}</span></span>;
+  return <span className="nvu-animated-metric" aria-label={text} data-animating={display !== text ? "true" : "false"} data-display-value={display}><span aria-hidden="true">{text}</span></span>;
 }

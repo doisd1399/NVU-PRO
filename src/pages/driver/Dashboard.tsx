@@ -87,7 +87,7 @@ import {
 import { resolveTripSimulatorCode } from "../../lib/tripDistance";
 import { assertWorkModeEntryAllowed, prefetchWorkModeAvailability } from "../../services/workModeAvailabilityService";
 import { isWorkModeMaintenanceError } from "../../lib/workModeMaintenanceError";
-import { WorkModeMaintenanceDialog } from "../../components/WorkModeMaintenanceDialog";
+import { getSimulatorLabel } from "../../lib/workModeAvailability";
 import { isTrailerlessSimulator } from "../../lib/resolveSimulator";
 import { launchGtoWork } from "../../services/gtoWorkLauncher";
 import { GtoWorkModeDialog, type GtoWorkMode } from "../../components/GtoWorkModeDialog";
@@ -1324,14 +1324,15 @@ function DashboardComponent({
             tripCount={currentOperationTrips.length} routes={contractRoutesCard} trips={operationTripHistory} operationTitle={title} proInviteControl={proInviteControl}
             operation={<><div className="nvu-current-op-controls" data-testid="operation-controls-and-card">{operationControls}</div>{operation}</>} /> : undefined}
           proInvite={{
-            enabled: landscapeWorkspace && (isSimpleAutomationWork || isGtoWork) && !maintenanceMode,
+            enabled: (isSimpleAutomationWork || isGtoWork) && !maintenanceMode,
             open: isGtoModeDialogOpen,
             content: workModeChooser(true),
             onToggle: () => setIsGtoModeDialogOpen(value => !value),
             onClose: () => setIsGtoModeDialogOpen(false),
             onOpen: () => { void handleTripAction(); },
-            maintenanceMessage: landscapeWorkspace && maintenanceMode
-              ? "O modo selecionado está indisponível neste simulador no momento."
+            // Em pé e deitado o aviso aparece no próprio cartão, no lugar da escolha do modo (1.0.691).
+            maintenanceMessage: maintenanceMode
+              ? `Modo ${maintenanceMode === "max" ? "automático" : maintenanceMode === "simple" ? "pro" : maintenanceMode} · ${getSimulatorLabel(isGtoWork ? "GTO" : simpleAutomationSimulator?.key || "GTO")}: o envio de viagens está temporariamente pausado para manutenção. Novas operações não podem ser iniciadas enquanto ela estiver ativa.`
               : undefined,
             onCloseMaintenance: () => setMaintenanceMode(null),
           }}
@@ -1359,7 +1360,7 @@ function DashboardComponent({
             replayKey: String(progressAnimationKey ?? `${location.key}:${location.pathname}:${myJob.id}`) }}
           sync={<OperationSyncNotice job={myJob} />}
           timing={{ remaining: timeRemainingText, onStart: () => void handleTripAction(),
-            disabled: !isTripRecordableJobStatus(myJob.status, realProgress, contract.totalDeliveries) || operationReadyForManualFinish || isWorkModeChecking || isSimpleAutomationStarting || (landscapeWorkspace && Boolean(maintenanceMode)),
+            disabled: !isTripRecordableJobStatus(myJob.status, realProgress, contract.totalDeliveries) || operationReadyForManualFinish || isWorkModeChecking || isSimpleAutomationStarting || Boolean(maintenanceMode),
             busy: isWorkModeChecking || isSimpleAutomationStarting }}
           status={{ online: Boolean(currentUser?.isOnline), suspended: operationalSuspension.active, onChange: updateUserOnlineStatus }}
         />
@@ -1377,13 +1378,6 @@ function DashboardComponent({
         <button type="button" onClick={() => setCurrentOpen(false)} aria-label="Voltar ao painel do motorista"><ArrowLeft size={18} aria-hidden="true" /></button>
         <h2>Trabalho atual</h2>
       </div>}
-      {maintenanceMode && !landscapeWorkspace && (
-        <WorkModeMaintenanceDialog
-          mode={maintenanceMode === "simple" ? "pro" : maintenanceMode}
-          simulator={isGtoWork ? "GTO" : simpleAutomationSimulator?.key || "GTO"}
-          onClose={() => setMaintenanceMode(null)}
-        />
-      )}
         {paintDialogOpen && createPortal(
         <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/70 p-3" onClick={() => setPaintDialogOpen(false)}>
           <section role="dialog" aria-modal="true" aria-label="Pinturas disponíveis" className="w-full max-w-md max-h-[85dvh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-nvu-line bg-white dark:bg-nvu-surface p-5 text-slate-900 dark:text-white shadow-2xl" onClick={e => e.stopPropagation()}>
@@ -1399,7 +1393,6 @@ function DashboardComponent({
           </section>
         </div>, document.body
       )}
-      {!landscapeWorkspace && workModeChooser(false)}
       <OperationResultModal
         key={resultScope}
         isOpen={showOperationResultModal && operationResultScope === resultScope}

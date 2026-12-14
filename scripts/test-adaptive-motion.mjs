@@ -34,7 +34,10 @@ assert.equal(frames.size,0,'no animation loop remains after completion');
 await render(29);assert.equal(metric().dataset.displayValue,'0');
 await step(0);await step(1400);assert.equal(metric().dataset.displayValue,'29');
 reduced=true;await render('R$ 24,90');assert.equal(metric().dataset.displayValue,'R$ 24,90');assert.equal(frames.size,0);
-reduced=false;horizontal=false;await render(42);assert.equal(metric().dataset.displayValue,'42','portrait has no count-up');
+reduced=false;horizontal=false;await render(42);assert.equal(metric().dataset.displayValue,'0','portrait counts up too (1.0.691)');
+assert.equal(metric().dataset.animating,'true');
+await step(0);await step(700);assert.equal(metric().dataset.displayValue,'37','portrait uses the same calm timing');
+await step(1400);assert.equal(metric().dataset.displayValue,'42');assert.equal(metric().dataset.animating,'false');assert.equal(frames.size,0);
 await act(async()=>root.render(React.createElement(OperationProgressBar,{percent:0})));
 await step(0);await step(16);
 assert.match(document.querySelector('#root > div > div').style.transform,/scaleX\(0\)/,'zero deliveries must show an empty bar');
@@ -43,4 +46,4 @@ assert.match(document.querySelector('#root > div > div').style.transform,/scaleX
 await step(0);await step(16);
 assert.match(document.querySelector('#root > div > div').style.transform,/scaleX\(0.8\)/);
 await act(async()=>root.unmount());assert.equal(frames.size,0);dom.window.close();
-console.log('ADAPTIVE_MOTION_PASS: zero, intermediate and final amounts; integer totals; reduced motion; portrait; empty/progressive bars; cleanup.');
+console.log('ADAPTIVE_MOTION_PASS: zero, intermediate and final amounts; integer totals; reduced motion; portrait count-up; empty/progressive bars; cleanup.');

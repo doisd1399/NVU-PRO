@@ -31,6 +31,8 @@ import { HistoryReadCoverageNotice } from "../../components/common/HistoryReadCo
 import { HistoryMoneySummary } from "../../components/common/HistoryMoneySummary";
 
 import { buildTripReportHistory, type ReportPeriod, type ReportHistoryItem } from "../../lib/tripReportHistory";
+import { ReportCarousel } from "../../components/admin/ReportCarousel";
+import { useLandscapeWorkspace } from "../../hooks/useLandscapeWorkspace";
 
 type ReportTrip = ReturnType<typeof normalizeTrip> & { parsedDate: Date };
 
@@ -74,6 +76,7 @@ export default function Reports({
     initialDriverId,
   );
   const [visibleItems, setVisibleItems] = useState(5);
+  const landscapeReports = useLandscapeWorkspace();
 
   useEffect(() => {
     if (!isDriverView) return;
@@ -278,6 +281,57 @@ export default function Reports({
     setVisibleItems(5);
   };
 
+  const renderReportCard = (item: ReportHistoryItem) => (
+    <div key={item.id} className="nvu-company-report-card bg-white dark:bg-nvu-surface border border-slate-200 dark:border-nvu-line rounded-[12px] shadow-sm p-3.5 flex flex-col gap-3">
+      <div className="nvu-company-report-heading flex flex-col gap-0.5">
+        <span className="text-[15px] font-semibold text-slate-900 dark:text-white leading-tight">
+          {item.title}
+        </span>
+        <span className="text-[12px] font-normal text-slate-500 dark:text-nvu-muted leading-none">
+          {item.subTitle.includes(' até ') ? (
+            `${item.subTitle.split(' até ')[0]} até ${item.subTitle.split(' até ')[1]}`
+          ) : (
+            item.subTitle
+          )}
+        </span>
+      </div>
+      
+      <div className="nvu-company-report-tiles grid grid-cols-2 gap-2">
+        <div className="bg-slate-50 dark:bg-black/20 rounded-[8px] p-2 flex flex-col items-center justify-center border border-slate-100 dark:border-nvu-line/50 text-center">
+          <span className="text-[11px] font-medium text-slate-500 dark:text-nvu-muted mb-1 flex items-center leading-none uppercase tracking-wider break-normal">Ganhos</span>
+          <div className="text-[13px] sm:text-[14px] leading-tight">
+            <HistoryMoneySummary groups={item.moneyGroups} />
+          </div>
+        </div>
+        
+        <div className="bg-slate-50 dark:bg-black/20 rounded-[8px] p-2 flex flex-col items-center justify-center border border-slate-100 dark:border-nvu-line/50 text-center">
+          <span className="text-[11px] font-medium text-slate-500 dark:text-nvu-muted mb-1 flex items-center leading-none uppercase tracking-wider break-normal">Viagens</span>
+          <span className="text-[13px] sm:text-[14px] font-bold text-slate-800 dark:text-nvu-text leading-tight break-words flex flex-wrap items-center justify-center">
+            {item.tripCount} <span className="text-[12px] font-medium ml-1">viagens</span>
+          </span>
+        </div>
+      </div>
+
+      <div className="nvu-company-report-foot pt-2 border-t border-slate-100 dark:border-nvu-line flex justify-between items-center">
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] font-medium text-slate-500 dark:text-nvu-muted leading-none mt-0.5">Ticket Médio:</span>
+          <span className="text-[12px] font-semibold text-slate-800 dark:text-nvu-text leading-none">{item.currencySummaries.length === 1 && item.unknownCurrencySummaries.length === 0 && item.currencySummaries[0].avgTicket !== null ? `${formatCurrency(item.currencySummaries[0].avgTicket, item.currencySummaries[0].currency)}` : "Separado por moeda"}</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] font-medium text-slate-500 dark:text-nvu-muted leading-none mt-0.5">Desempenho:</span>
+          {item.hasPrevious ? (
+            <div className={cn("flex items-center gap-0.5 text-[12px] font-semibold leading-none", item.variation > 0 ? "text-emerald-600 dark:text-emerald-400" : item.variation < 0 ? "text-red-600 dark:text-red-400" : "text-slate-600 dark:text-nvu-muted")}>
+              {item.variation > 0 ? <ArrowUpRight size={14} className="shrink-0" /> : item.variation < 0 ? <ArrowDownRight size={14} className="shrink-0" /> : <Minus size={14} className="shrink-0" />}
+              {Math.abs(item.variation).toFixed(1)}%
+            </div>
+          ) : (
+            <span className="text-[12px] font-medium text-slate-400 dark:text-nvu-muted leading-none">-</span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
   const renderHistoryList = (list: ReportHistoryItem[]) => {
     if (tripsLoading && list.length === 0) {
       return (
@@ -299,58 +353,18 @@ export default function Reports({
       );
     }
     
+    // Deitado (1.0.691): todos os fechamentos deslizam na horizontal, com contador, indicador de página e setas.
+    if (landscapeReports) {
+      return (
+        <ReportCarousel count={list.length} label={`Histórico ${period}`}>
+          {list.map(renderReportCard)}
+        </ReportCarousel>
+      );
+    }
+
     return (
         <div className="nvu-company-reports-list nvu-company-fill space-y-2.5">
-          {list.slice(0, visibleItems).map((item) => (
-            <div key={item.id} className="nvu-company-report-card bg-white dark:bg-nvu-surface border border-slate-200 dark:border-nvu-line rounded-[12px] shadow-sm p-3.5 flex flex-col gap-3">
-              <div className="nvu-company-report-heading flex flex-col gap-0.5">
-                <span className="text-[15px] font-semibold text-slate-900 dark:text-white leading-tight">
-                  {item.title}
-                </span>
-                <span className="text-[12px] font-normal text-slate-500 dark:text-nvu-muted leading-none">
-                  {item.subTitle.includes(' até ') ? (
-                    `${item.subTitle.split(' até ')[0]} até ${item.subTitle.split(' até ')[1]}`
-                  ) : (
-                    item.subTitle
-                  )}
-                </span>
-              </div>
-              
-              <div className="nvu-company-report-tiles grid grid-cols-2 gap-2">
-                <div className="bg-slate-50 dark:bg-black/20 rounded-[8px] p-2 flex flex-col items-center justify-center border border-slate-100 dark:border-nvu-line/50 text-center">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-nvu-muted mb-1 flex items-center leading-none uppercase tracking-wider break-normal">Ganhos</span>
-                  <div className="text-[13px] sm:text-[14px] leading-tight">
-                    <HistoryMoneySummary groups={item.moneyGroups} />
-                  </div>
-                </div>
-                
-                <div className="bg-slate-50 dark:bg-black/20 rounded-[8px] p-2 flex flex-col items-center justify-center border border-slate-100 dark:border-nvu-line/50 text-center">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-nvu-muted mb-1 flex items-center leading-none uppercase tracking-wider break-normal">Viagens</span>
-                  <span className="text-[13px] sm:text-[14px] font-bold text-slate-800 dark:text-nvu-text leading-tight break-words flex flex-wrap items-center justify-center">
-                    {item.tripCount} <span className="text-[12px] font-medium ml-1">viagens</span>
-                  </span>
-                </div>
-              </div>
-
-              <div className="nvu-company-report-foot pt-2 border-t border-slate-100 dark:border-nvu-line flex justify-between items-center">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-nvu-muted leading-none mt-0.5">Ticket Médio:</span>
-                  <span className="text-[12px] font-semibold text-slate-800 dark:text-nvu-text leading-none">{item.currencySummaries.length === 1 && item.unknownCurrencySummaries.length === 0 && item.currencySummaries[0].avgTicket !== null ? `${formatCurrency(item.currencySummaries[0].avgTicket, item.currencySummaries[0].currency)}` : "Separado por moeda"}</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-nvu-muted leading-none mt-0.5">Desempenho:</span>
-                  {item.hasPrevious ? (
-                    <div className={cn("flex items-center gap-0.5 text-[12px] font-semibold leading-none", item.variation > 0 ? "text-emerald-600 dark:text-emerald-400" : item.variation < 0 ? "text-red-600 dark:text-red-400" : "text-slate-600 dark:text-nvu-muted")}>
-                      {item.variation > 0 ? <ArrowUpRight size={14} className="shrink-0" /> : item.variation < 0 ? <ArrowDownRight size={14} className="shrink-0" /> : <Minus size={14} className="shrink-0" />}
-                      {Math.abs(item.variation).toFixed(1)}%
-                    </div>
-                  ) : (
-                    <span className="text-[12px] font-medium text-slate-400 dark:text-nvu-muted leading-none">-</span>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
+          {list.slice(0, visibleItems).map(renderReportCard)}
 
           {visibleItems < list.length && (
             <button 
