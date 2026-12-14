@@ -44,7 +44,7 @@ assert.doesNotMatch(dashboard, /workModeChooser\(false\)/, "1.0.691: portrait al
 assert.match(card, /showProPanel = \(statusInMedia \|\| layout === "stack"\)/, "the inline chooser serves both card layouts");
 assert.ok(androidSmoke.includes('captureOrientation("landscape", 1, "landscape")'), "Android AVD must exercise landscape");
 assert.ok(androidSmoke.includes('captureOrientation("portrait-return", 0, "portrait")'), "Android AVD must return to portrait");
-assert.match(dashboard, /maintenanceMessage: maintenanceMode\n/, "1.0.691: the maintenance notice is inline in both orientations");
+assert.match(dashboard, /maintenanceMessage: maintenanceMode\r?\n/, "1.0.691: the maintenance notice is inline in both orientations");
 assert.doesNotMatch(dashboard, /<WorkModeMaintenanceDialog/);
 assert.equal(pkg.scripts["test:horizontal-r2"], "node scripts/test-horizontal-r2.mjs");
 // 1.0.691: deitado, o Ranking fica parado e só a classificação rola; os Relatórios deslizam com indicador.
