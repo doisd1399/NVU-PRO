@@ -232,6 +232,24 @@ try {
   const filterSummary = page.getByRole("button", { name: /^Filtros do ranking:/ });
   const periodDialog = () => page.getByRole("dialog", { name: "Filtrar por período" });
   const day = key => periodDialog().locator(`[data-day="${key}"]:not([data-outside]) button`);
+  // Keep the fixture at 18 October so current/previous period data remain deterministic.
+  // Historical selections must respect the production future-date guard.
+  const selectDay = async key => {
+    const button = day(key);
+    await button.waitFor({timeout:5000});
+    assert.equal(await button.isEnabled(),true,"Expected selectable historical date: "+key);
+    await button.click({timeout:5000});
+  };
+  await check("Calendar blocks future dates without changing the applied filter", async () => {
+    const before = await filterSummary.getAttribute("aria-label");
+    await periodButton.click();
+    assert.equal(await day("2026-10-18").isEnabled(),true);
+    assert.equal(await day("2026-10-19").isDisabled(),true);
+    assert.equal(await day("2026-10-25").isDisabled(),true);
+    assert.equal(await periodDialog().getByRole("button",{name:"Ir para o próximo mês",exact:true}).isDisabled(),true);
+    await periodDialog().getByRole("button",{name:"Cancelar",exact:true}).click();
+    assert.equal(await filterSummary.getAttribute("aria-label"),before);
+  });
   await check("Period edits are drafts; Escape, Cancel and backdrop preserve applied filter and focus", async () => {
     const before = await filterSummary.getAttribute("aria-label");
     await periodButton.click();
@@ -241,7 +259,7 @@ try {
     assert.equal(await page.getByRole("dialog").count(), 0);
     assert.equal(await periodButton.evaluate(node => node === document.activeElement), true);
     await periodButton.click();
-    await day("2026-10-25").click();
+    await selectDay("2026-10-12");
     assert.equal(await periodDialog().getByRole("button", { name: "Aplicar filtro" }).isDisabled(), true);
     await periodDialog().getByRole("button", { name: "Cancelar", exact: true }).click();
     assert.equal(await filterSummary.getAttribute("aria-label"), before);
@@ -252,37 +270,39 @@ try {
   });
   await check("Range crosses months, reverse clicks normalize, apply persists endpoints on reopen", async () => {
     await periodButton.click();
-    await day("2026-10-30").click();
+    await periodDialog().getByRole("button", { name: "Ir para o mês anterior", exact: true }).click();
+    await selectDay("2026-09-30");
     await periodDialog().getByRole("button", { name: "Ir para o próximo mês", exact: true }).click();
-    await day("2026-11-03").click();
+    await selectDay("2026-10-03");
     assert.equal(await periodDialog().locator(".rdp-range_start").count(), 0); // Start remains in previous month.
-    assert.match(await periodDialog().getByRole("status").last().innerText(), /30.*out.*2026.*03.*nov.*2026/);
+    assert.match(await periodDialog().getByRole("status").last().innerText(), /30.*set.*2026.*03.*out.*2026/);
     await periodDialog().getByRole("button", { name: "Aplicar filtro" }).click();
-    assert.match(await filterSummary.getAttribute("aria-label"), /30\/10\/2026.*03\/11\/2026/);
+    assert.match(await filterSummary.getAttribute("aria-label"), /30\/09\/2026.*03\/10\/2026/);
     await periodButton.click();
-    assert.equal(await day("2026-10-30").locator("..").getAttribute("aria-selected"), "true");
-    await day("2026-10-20").click();
-    await day("2026-10-18").click();
-    assert.equal(await day("2026-10-18").locator("..").evaluate(node => node.classList.contains("rdp-range_start")), true);
-    assert.equal(await day("2026-10-20").locator("..").evaluate(node => node.classList.contains("rdp-range_end")), true);
+    assert.equal(await day("2026-09-30").locator("..").getAttribute("aria-selected"), "true");
+    await periodDialog().getByRole("button", { name: "Ir para o próximo mês", exact: true }).click();
+    await selectDay("2026-10-15");
+    await selectDay("2026-10-12");
+    assert.equal(await day("2026-10-12").locator("..").evaluate(node => node.classList.contains("rdp-range_start")), true);
+    assert.equal(await day("2026-10-15").locator("..").evaluate(node => node.classList.contains("rdp-range_end")), true);
     await periodDialog().getByRole("button", { name: "Aplicar filtro" }).click();
-    assert.match(await filterSummary.getAttribute("aria-label"), /18\/10\/2026.*20\/10\/2026/);
+    assert.match(await filterSummary.getAttribute("aria-label"), /12\/10\/2026.*15\/10\/2026/);
   });
   await check("Same-day range, keyboard dates, presets, historical year and modal focus trap", async () => {
     await periodButton.click();
-    await day("2026-10-18").click();
+    await selectDay("2026-10-12");
     await page.keyboard.press("Enter");
     assert.equal(await periodDialog().getByRole("button", { name: "Aplicar filtro" }).isEnabled(), true);
-    await day("2026-10-18").focus();
+    await day("2026-10-12").focus();
     await page.keyboard.press("ArrowRight");
-    assert.equal(await day("2026-10-19").evaluate(node => node === document.activeElement), true);
+    assert.equal(await day("2026-10-13").evaluate(node => node === document.activeElement), true);
     await periodDialog().getByRole("button", { name: "Aplicar filtro" }).click();
-    assert.match(await filterSummary.getAttribute("aria-label"), /18\/10\/2026.*18\/10\/2026/);
+    assert.match(await filterSummary.getAttribute("aria-label"), /12\/10\/2026.*12\/10\/2026/);
     await periodButton.click();
     await periodDialog().getByRole("combobox", { name: "Escolha o ano" }).selectOption("2024");
     await periodDialog().getByRole("combobox", { name: "Escolha o mês" }).selectOption("1");
-    await day("2024-02-29").click();
-    await day("2024-02-29").click();
+    await selectDay("2024-02-29");
+    await selectDay("2024-02-29");
     await periodDialog().getByRole("button", { name: "Semana atual", exact: true }).click();
     assert.equal(await periodDialog().getByRole("button", { name: "Semana atual", exact: true }).getAttribute("aria-pressed"), "true");
     assert.equal(await day("2026-10-18").locator("..").evaluate(node => node.classList.contains("rdp-range_start")), true);
