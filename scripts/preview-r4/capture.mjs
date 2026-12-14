@@ -12,7 +12,7 @@ const specs=[
 }`,modify:'fleet'},
  {name:'reports',source:'scripts/test-rota-675-driver-ui.mjs',marker:"try{\n await page.goto(origin+'/driver/profile');",setup:"await page.goto(origin+'/driver/profile'); await go('/admin/reports'); await page.locator('.nvu-company-reports-inner').waitFor();",close:'await browser.close(); await new Promise(resolve=>server.close(resolve));',body:"await snap(page,'reports'); await page.getByRole('button',{name:'Dos Funcionários'}).click(); await snap(page,'reports-drivers'); await page.getByRole('button',{name:'Da Empresa'}).click();"},
  {name:'assignment',source:'scripts/test-assignment-approved-493-ui.mjs',marker:'  await run("Operation search, selection preview, explicit confirm and cancel"',setup:'await reset();',close:'await browser.close(); await new Promise(resolve=>server.close(resolve));',body:"await reset(); await snap(page,'assignment'); await open('contract'); await snap(page,'assignment-picker'); await page.getByRole('button',{name:'Cancelar',exact:true}).last().click();",insideTry:true},
- {name:'chat',source:'scripts/test-chat-ui.mjs',marker:'try {\n  const viewport = { width: 390, height: 780 };',setup:"const {page,errors}=await open('admin',{width:390,height:780});",close:'await browser.close(); await new Promise(resolve=>server.close(resolve)); fs.rmSync(tmp,{recursive:true,force:true});',body:"await page.locator('.nvu-chat-thread-row').first().waitFor(); await snap(page,'chat-list'); await page.locator('.nvu-chat-thread-row').first().click(); await page.getByRole('log',{name:'Mensagens'}).waitFor(); await page.getByText('Pode atualizar o BLS?').waitFor(); await snap(page,'chat-thread'); await page.goto(origin+'/?role=admin');",modify:'chat'},
+ {name:'chat',source:'scripts/test-chat-ui.mjs',marker:'try {\n  const viewport = { width: 390, height: 780 };',setup:"const opened=await open('admin',{width:390,height:780}); const page=opened.page; localErrors=opened.errors;",close:'await browser.close(); await new Promise(resolve=>server.close(resolve)); fs.rmSync(tmp,{recursive:true,force:true});',body:"await page.locator('.nvu-chat-thread-row').first().waitFor(); await snap(page,'chat-list'); await page.locator('.nvu-chat-thread-row').first().click(); await page.getByRole('log',{name:'Mensagens'}).waitFor(); await page.getByText('Pode atualizar o BLS?').waitFor(); await snap(page,'chat-thread'); await page.goto(origin+'/?role=admin');",modify:'chat'},
  {name:'trips',source:'scripts/test-trip-history-neutral-493-ui.mjs',marker:" assert.equal(await page.getByRole('button',{name:'Expandir detalhes da viagem',exact:true}).count(),30);",setup:'',close:'await browser.close();',body:"await snap(page,'trips'); await page.getByRole('button',{name:'Expandir detalhes da viagem',exact:true}).first().click(); await snap(page,'trip-expanded'); await page.getByRole('button',{name:'Recolher detalhes da viagem',exact:true}).first().click();",insideTry:true,modify:'trips'},
  {name:'senior',source:'scripts/test-senior-rota-ui.mjs',marker:"try{\n await page.goto(url);",setup:"await page.goto(url); await page.locator('.nvu-senior-registration-row').first().waitFor();",close:'await browser.close(); await new Promise(resolve=>server.close(resolve));',body:"await snap(page,'senior'); await openFirst(); await review().waitFor(); await snap(page,'senior-review'); await page.goto(url); await page.locator('.nvu-senior-registration-row').first().waitFor();"}
 ];
@@ -20,7 +20,7 @@ const helper=String.raw`
 const dest=process.env.NVU_R4_OUT, mode=process.env.NVU_R4_MODE, suite=process.env.NVU_R4_SUITE;
 const sizes=mode==='touch'?[[393,873],[915,412],[1280,720],[393,873]]:[[1280,720],[1920,1080],[800,900]];
 const records=[];
-let viewport,theme,cycle;
+let viewport,theme,cycle,localErrors=[];
 async function snap(page,name){
  await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(350);
  const filename=name+'-'+mode+'-'+viewport[0]+'x'+viewport[1]+'-'+theme+'-'+cycle+'.png';
@@ -50,10 +50,10 @@ try {
  }
 } catch(e){records.push({error:String(e)});console.error('CAPTURE_INCOMPLETE',suite,String(e));}
 finally{
- await import('node:fs/promises').then(fs=>fs.writeFile(dest+'/'+suite+'-'+mode+'.json',JSON.stringify({suite,mode,records,errors},null,2)));
+ await import('node:fs/promises').then(fs=>fs.writeFile(dest+'/'+suite+'-'+mode+'.json',JSON.stringify({suite,mode,records,errors:typeof errors==='undefined'?localErrors:errors},null,2)));
  CLOSE
 }
-if(!records.some(r=>r.filename)||records.some(r=>r.error)||errors.length)process.exitCode=1;
+if(!records.some(r=>r.filename)||records.some(r=>r.error)||(typeof errors==='undefined'?localErrors:errors).length)process.exitCode=1;
 `;
 let failed=false;
 for(const spec of specs){
