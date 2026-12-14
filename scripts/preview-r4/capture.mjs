@@ -11,10 +11,10 @@ const specs=[
  await snap(page,'fleet-'+name);
 }`,modify:'fleet'},
  {name:'reports',source:'scripts/test-rota-675-driver-ui.mjs',marker:"try{\n await page.goto(origin+'/driver/profile');",setup:"await page.goto(origin+'/driver/profile'); await go('/admin/reports'); await page.locator('.nvu-company-reports-inner').waitFor();",close:'await browser.close(); await new Promise(resolve=>server.close(resolve));',body:"await snap(page,'reports'); await page.getByRole('button',{name:'Dos Funcionários'}).click(); await snap(page,'reports-drivers'); await page.getByRole('button',{name:'Da Empresa'}).click();"},
- {name:'assignment',source:'scripts/test-assignment-approved-493-ui.mjs',marker:'  await run("Operation search, selection preview, explicit confirm and cancel"',setup:'await reset();',close:'await browser.close(); await new Promise(resolve=>server.close(resolve));',body:"await reset(); await snap(page,'assignment'); await open('contract'); await snap(page,'assignment-picker'); await page.getByRole('button',{name:'Cancelar',exact:true}).last().click();",insideTry:true},
+ {name:'assignment',source:'scripts/test-assignment-approved-493-ui.mjs',marker:'  await run("Operation search, selection preview, explicit confirm and cancel"',setup:'await reset();',close:'await browser.close(); await new Promise(resolve=>server.close(resolve));',body:"await reset({dark:theme==='dark'}); await snap(page,'assignment'); await open('contract'); await snap(page,'assignment-picker'); await page.getByRole('button',{name:'Cancelar',exact:true}).last().click(); await page.getByRole('dialog').waitFor({state:'detached'});",insideTry:true},
  {name:'chat',source:'scripts/test-chat-ui.mjs',marker:'try {\n  const viewport = { width: 390, height: 780 };',setup:"const opened=await open('admin',{width:390,height:780}); const page=opened.page; localErrors=opened.errors;",close:'await browser.close(); await new Promise(resolve=>server.close(resolve)); fs.rmSync(tmp,{recursive:true,force:true});',body:"await page.locator('.nvu-chat-thread-row').first().waitFor(); await snap(page,'chat-list'); await page.locator('.nvu-chat-thread-row').first().click(); await page.getByRole('log',{name:'Mensagens'}).waitFor(); await page.getByText('Pode atualizar o BLS?').waitFor(); await snap(page,'chat-thread'); await page.goto(origin+'/?role=admin');",modify:'chat'},
  {name:'trips',source:'scripts/test-trip-history-neutral-493-ui.mjs',marker:" assert.equal(await page.getByRole('button',{name:'Expandir detalhes da viagem',exact:true}).count(),30);",setup:'',close:'await browser.close();',body:"await snap(page,'trips'); await page.getByRole('button',{name:'Expandir detalhes da viagem',exact:true}).first().click(); await snap(page,'trip-expanded'); await page.getByRole('button',{name:'Recolher detalhes da viagem',exact:true}).first().click();",insideTry:true,modify:'trips'},
- {name:'senior',source:'scripts/test-senior-rota-ui.mjs',marker:"try{\n await page.goto(url);",setup:"await page.goto(url); await page.locator('.nvu-senior-registration-row').first().waitFor();",close:'await browser.close(); await new Promise(resolve=>server.close(resolve));',body:"await snap(page,'senior'); await openFirst(); await review().waitFor(); await snap(page,'senior-review'); await page.goto(url); await page.locator('.nvu-senior-registration-row').first().waitFor();"}
+ {name:'senior',source:'scripts/test-senior-rota-ui.mjs',marker:"try{\n await page.goto(url);",setup:"await page.goto(url); await page.locator('.nvu-senior-registration-row').first().waitFor();",close:'await browser.close(); await new Promise(resolve=>server.close(resolve));',body:"await requests().click(); await page.locator('.nvu-senior-registration-row').first().waitFor(); await snap(page,'senior'); await openFirst(); await review().waitFor(); await snap(page,'senior-review'); await page.getByRole('button',{name:'Voltar ao Painel Sênior'}).click(); await review().waitFor({state:'detached'}); await page.locator('.nvu-senior-registration-row').first().waitFor();"}
 ];
 const helper=String.raw`
 const dest=process.env.NVU_R4_OUT, mode=process.env.NVU_R4_MODE, suite=process.env.NVU_R4_SUITE;
@@ -53,7 +53,10 @@ finally{
  await import('node:fs/promises').then(fs=>fs.writeFile(dest+'/'+suite+'-'+mode+'.json',JSON.stringify({suite,mode,records,errors:typeof errors==='undefined'?localErrors:errors},null,2)));
  CLOSE
 }
-if(!records.some(r=>r.filename)||records.some(r=>r.error)||(typeof errors==='undefined'?localErrors:errors).length)process.exitCode=1;
+const expected=(mode==='touch'?5:4)*2;
+const captured=records.filter(r=>r.filename).length;
+console.log('R4_CAPTURE_SUMMARY',suite,mode,captured,'/',expected,'errors',JSON.stringify(typeof errors==='undefined'?localErrors:errors));
+if(captured!==expected||records.some(r=>r.error)||(typeof errors==='undefined'?localErrors:errors).length)process.exitCode=1;
 `;
 let failed=false;
 for(const spec of specs){
@@ -66,8 +69,33 @@ for(const spec of specs){
   s=s.replace('const audit489 = false;','const audit489 = true;');
   s=s.replace('if(audit489) secondary.delete("VehiclesTab.tsx");','if(audit489) { secondary.delete("VehiclesTab.tsx"); secondary.delete("TrailersTab.tsx"); }');
  }
+ if(spec.name==='assignment'){
+  const anchor='return response.end(fs.readFileSync(path.join(root, "public", pathname)));';
+  if(!s.includes(anchor))throw Error('Assignment font anchor missing');
+  s=s.replace(anchor,'const file=path.join(root,"dist",pathname); const fallback=path.join(root,"public",pathname); if(fs.existsSync(file))return response.end(fs.readFileSync(file)); if(fs.existsSync(fallback))return response.end(fs.readFileSync(fallback)); response.statusCode=404;return response.end();');
+ }
+ if(spec.name==='senior')s=s.replace("const page=await context.newPage();","const page=await context.newPage();page.setDefaultTimeout(10000);");
  if(spec.modify==='chat')s=s.replace('browser.newPage({ viewport })',"browser.newPage({ viewport,isMobile:process.env.NVU_R4_MODE==='touch',hasTouch:process.env.NVU_R4_MODE==='touch' })");
- if(spec.modify==='trips')s=s.replace('browser.newPage({viewport:{width:390,height:844}})',"browser.newPage({viewport:{width:390,height:844},isMobile:process.env.NVU_R4_MODE==='touch',hasTouch:process.env.NVU_R4_MODE==='touch'})");
+ if(spec.modify==='trips'){
+  const anchor='export const db={};export const doc=()=>({});';
+  if(!s.includes(anchor))throw Error('Trip fixture export anchor missing');
+  s=s.replace(anchor,`export const db={},storage={},functions={},auth={currentUser:{uid:'driver',getIdToken:async()=>'fixture-token'}};
+export const doc=()=>({}),serverTimestamp=()=>null;
+const missing=()=>({exists:()=>false,data:()=>undefined,metadata:{fromCache:false}});
+export const getDoc=async()=>missing(),getDocFromServer=getDoc;
+export const onSnapshot=(ref,...args)=>{const next=args.find(a=>typeof a==='function');if(next)queueMicrotask(()=>next(missing()));return()=>{};};
+export const runTransaction=async()=>{throw Error('Preview: writes blocked');};`);
+  s=s.replace('browser.newPage({viewport:{width:390,height:844}})',"browser.newPage({viewport:{width:390,height:844},isMobile:process.env.NVU_R4_MODE==='touch',hasTouch:process.env.NVU_R4_MODE==='touch'})");
+  s=s.replace("await page.route('**/*',route=>route.fulfill({body:html,contentType:'text/html'}));",`await page.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    if(url.hostname!=='127.0.0.1')return route.abort();
+    if(url.pathname.startsWith('/assets/')){
+      const filename=path.join(root,'dist',url.pathname);
+      try{return route.fulfill({body:await fs.readFile(filename),contentType:url.pathname.endsWith('.woff2')?'font/woff2':'application/octet-stream'});}catch{return route.abort();}
+    }
+    return route.fulfill({body:html,contentType:'text/html'});
+  });`);
+ }
  const tmp='scripts/.r4-preview-'+spec.name+'.mjs';await fs.writeFile(tmp,s);
  for(const mode of ['desktop','touch']){
   const r=spawnSync(process.execPath,[tmp],{stdio:'inherit',timeout:240000,env:{...process.env,NVU_R4_OUT:out,NVU_R4_MODE:mode,NVU_R4_SUITE:spec.name}});
