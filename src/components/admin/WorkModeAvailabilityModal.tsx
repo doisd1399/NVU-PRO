@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Check,
+  Eye,
+  EyeOff,
   Loader2,
   Power,
   PowerOff,
@@ -155,6 +157,7 @@ export function WorkModeAvailabilityModal({
       const willEnable = current.simulators[key] === false;
       const simulatorsState = { ...current.simulators, [key]: willEnable };
       return {
+        ...current,
         enabled: WORK_MODE_SIMULATORS[mode].some(
           (simulatorKey) => simulatorsState[simulatorKey] !== false,
         ),
@@ -200,6 +203,7 @@ export function WorkModeAvailabilityModal({
         const simulatorsState = { ...current.simulators };
         for (const key of affected) simulatorsState[key] = false;
         return {
+          ...current,
           enabled: WORK_MODE_SIMULATORS[mode].some(
             (key) => simulatorsState[key] !== false,
           ),
@@ -210,12 +214,26 @@ export function WorkModeAvailabilityModal({
     setPendingModeToggle(null);
   };
 
+  const togglePrintVisibility = () => {
+    updateMode("print", (current) => ({
+      ...current,
+      driverVisible: current.driverVisible === false,
+    }));
+  };
+
   const save = async () => {
     if (!value || saving || !dirty) return;
     setSaving(true);
     try {
-      await updateWorkModeAvailability(value, value.version);
-      toast.success("Controle de envio atualizado.");
+      const result = await updateWorkModeAvailability(value, value.version);
+      if (result.printVisibilityApplied === false) {
+        // The server stored the rest but predates the display option.
+        toast.warning(
+          "Controle salvo, mas o servidor ainda não guarda a exibição do Modo Print. A opção passa a valer depois da atualização das funções do servidor.",
+        );
+      } else {
+        toast.success("Controle de envio atualizado.");
+      }
       onClose();
     } catch (reason) {
       toast.error(
@@ -333,6 +351,46 @@ export function WorkModeAvailabilityModal({
                         />
                       </button>
                     </div>
+
+                    {mode === "print" && (
+                      <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-white/10 dark:bg-nvu-surface">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          {modeValue.driverVisible !== false ? (
+                            <Eye size={17} className="shrink-0 text-emerald-600 dark:text-emerald-300" />
+                          ) : (
+                            <EyeOff size={17} className="shrink-0 text-amber-600 dark:text-amber-300" />
+                          )}
+                          <div className="min-w-0">
+                            <p id="print-driver-visibility-label" className="text-[13px] font-bold text-slate-800 dark:text-nvu-text">
+                              Exibir no painel do motorista
+                            </p>
+                            <p className="text-[11px] leading-snug text-slate-500 dark:text-nvu-muted">
+                              {modeValue.driverVisible !== false
+                                ? "O Modo print aparece na escolha do modo de trabalho."
+                                : "Oculto na escolha do modo de trabalho. O envio não é pausado."}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          data-testid="print-driver-visibility"
+                          aria-labelledby="print-driver-visibility-label"
+                          aria-checked={modeValue.driverVisible !== false}
+                          onClick={togglePrintVisibility}
+                          disabled={saving}
+                          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full p-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60 ${
+                            modeValue.driverVisible !== false ? "bg-emerald-500" : "bg-slate-300 dark:bg-nvu-strip"
+                          }`}
+                        >
+                          <span
+                            className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                              modeValue.driverVisible !== false ? "translate-x-5" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    )}
 
                     <div className="mt-4 flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-nvu-muted">

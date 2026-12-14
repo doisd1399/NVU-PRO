@@ -26,6 +26,9 @@ const sanitizeMode = (mode: WorkMode, value: unknown, previousValue?: unknown): 
   const source = asRecord(value);
   const previous = asRecord(previousValue);
   if (source.enabled !== undefined && !isBoolean(source.enabled)) throw new HttpsError("invalid-argument", `${mode}.enabled inválido.`);
+  if (source.driverVisible !== undefined && !isBoolean(source.driverVisible)) {
+    throw new HttpsError("invalid-argument", `${mode}.driverVisible inválido.`);
+  }
   const sourceSimulators = asRecord(source.simulators);
   const previousSimulators = asRecord(previous.simulators);
   const simulators: Record<string, boolean> = {};
@@ -41,6 +44,8 @@ const sanitizeMode = (mode: WorkMode, value: unknown, previousValue?: unknown): 
   return {
     enabled: (source.enabled === undefined ? previous.enabled : source.enabled) !== false,
     simulators,
+    // Display only (driver chooser). Older clients omit it: keep the stored choice.
+    driverVisible: (source.driverVisible === undefined ? previous.driverVisible : source.driverVisible) !== false,
   };
 };
 
@@ -54,17 +59,19 @@ const sanitizeAvailability = (value: Record<string, unknown>, version: number, p
 const changedKeys = (previous: Record<string, unknown>, next: Record<string, unknown>) => {
   const modes: WorkMode[] = [];
   const simulators: string[] = [];
+  const visibility: WorkMode[] = [];
   for (const mode of ["print", "pro", "max"] as const) {
     const previousMode = asRecord(previous[mode]);
     const nextMode = asRecord(next[mode]);
     if (previousMode.enabled !== nextMode.enabled) modes.push(mode);
+    if ((previousMode.driverVisible !== false) !== (nextMode.driverVisible !== false)) visibility.push(mode);
     const previousSimulators = asRecord(previousMode.simulators);
     const nextSimulators = asRecord(nextMode.simulators);
     for (const simulator of supported[mode]) {
       if (previousSimulators[simulator] !== nextSimulators[simulator]) simulators.push(`${mode}:${simulator}`);
     }
   }
-  return { modes, simulators };
+  return { modes, simulators, visibility };
 };
 
 export const updateWorkModeAvailability = functions.region(...CALLABLE_REGIONS).https.onCall(async (data, context) => {
@@ -106,6 +113,7 @@ export const updateWorkModeAvailability = functions.region(...CALLABLE_REGIONS).
       newState: next,
       changedModes: changes.modes,
       changedSimulators: changes.simulators,
+      changedVisibility: changes.visibility,
       createdAt: FieldValue.serverTimestamp(),
     });
   });

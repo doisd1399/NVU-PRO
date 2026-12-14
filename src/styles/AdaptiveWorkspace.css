@@ -32,8 +32,26 @@
  .nvu-inline-work-modes [data-work-mode] .font-bold { font-size: 13.5px !important; line-height: 1.2 !important; color: var(--rh-text, inherit) !important; }
  .nvu-inline-work-modes [data-work-mode] p { margin-top: 3px !important; font-size: 11px !important; line-height: 1.35 !important; color: var(--rh-muted, #64748b) !important; }
  .nvu-inline-work-modes [data-work-mode]:active { transform: scale(.985); }
- .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) { padding: 10px !important; border-radius: 12px !important; }
+ /* Modo Pro, 1.0.691 R3: cartões das bolhas compactos para o passo inteiro caber na área visível (ícone e selo menores,
+    descrição em até duas linhas; o texto completo continua no elemento e o passo a passo detalha cada tela). */
+ .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) { padding: 8px 10px !important; border-radius: 12px !important; }
+ .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) > div { gap: 9px !important; }
+ .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) > div > svg { width: 18px !important; height: 18px !important; margin-top: 1px !important; }
+ /* Título sozinho na 1ª linha; a ação e o selo dividem a última (o selo não empurra o título para duas linhas). */
+ .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) > div > div.min-w-0 { flex: 1 1 auto !important; display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; grid-template-areas: "title title" "desc desc" "action badge" !important; align-items: center !important; column-gap: 8px !important; }
+ .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) > div > div.min-w-0 > div:first-child { display: contents !important; }
+ .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) > div > div.min-w-0 > div:first-child > .font-bold { grid-area: title !important; }
+ .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) > div > div.min-w-0 > div:first-child > .rounded-full { grid-area: badge !important; justify-self: end !important; margin-top: 3px !important; white-space: nowrap !important; }
+ .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) > div > div.min-w-0 > p { grid-area: desc !important; }
+ .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) > div > div.min-w-0 > div:last-child { grid-area: action !important; min-width: 0 !important; }
+ .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) .font-bold { font-size: 13px !important; line-height: 1.25 !important; color: var(--rh-text, inherit) !important; }
+ .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) .rounded-full { padding: 1px 6px !important; font-size: 9.5px !important; line-height: 1.45 !important; }
+ .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) p { margin-top: 2px !important; font-size: 11px !important; line-height: 1.35 !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden !important; }
+ .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) > div > div > div:last-child { margin-top: 3px !important; font-size: 11.5px !important; line-height: 1.3 !important; }
+ .nvu-inline-work-modes[data-step="pro"] > div > div:last-child { gap: 6px !important; padding-top: 8px !important; }
  .nvu-inline-work-modes [data-testid="work-mode-vehicle-card"] { display: none !important; }
+ /* Em pé a barra de navegação fica por cima do fim da página: ao rolar a escolha para a vista, ela para acima da barra. */
+ @media (orientation: portrait) { .nvu-inline-work-modes { scroll-margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); } }
  /* Aviso de manutenção no lugar da escolha (em pé; deitado, HorizontalR2.css dá o mesmo aviso no painel). */
  .nvu-driver-op-card .nvu-pro-maintenance { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid rgba(217, 140, 30, .45); background: rgba(217, 140, 30, .08); color: var(--rh-text, inherit); animation: nvu-work-reveal 240ms cubic-bezier(.2,.8,.2,1) both; }
  .nvu-driver-op-card .nvu-pro-maintenance-eyebrow { font-size: 10px; font-weight: 800; letter-spacing: .13em; color: #b76e00; }
@@ -183,36 +201,62 @@
   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-account-trigger p + p { font-size: 9.5px !important; line-height: 1.18 !important; }
   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-menu-shortcut-icon { width: 26px !important; height: 26px !important; }
   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-section-label, .a3-resources) { padding: 2px 6px !important; margin: 4px 0 0 !important; }
-  /* Celular deitado (altura curta): linhas um pouco mais baixas para o menu inteiro caber sem rolar quando possível. */
+  /* Celular deitado (altura curta), 1.0.691 R3: botões compactos que acompanham a altura da tela, para o menu inteiro caber
+     sem rolar. --nvu-drawer-row (altura de cada linha), --nvu-drawer-gap (entre linhas) e --nvu-drawer-group (antes de cada
+     grupo) crescem um pouco em telas mais altas e encolhem nas baixas; atalhos com o subtítulo na mesma linha. */
   @media (max-height: 460px) {
-   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) { gap: 4px !important; --nvu-drawer-foot: calc(44px + var(--nvu-safe-bottom)); width: calc(clamp(248px, 28vw, 320px) + var(--nvu-safe-left)) !important; }
-   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-intro { min-height: calc(var(--nvu-safe-top) + 40px) !important; padding-top: calc(var(--nvu-safe-top) + 3px) !important; padding-bottom: 3px !important; }
-   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-item, .nvu-profile-menu-action, .nvu-profile-menu-theme) { min-height: 32px !important; padding-block: 3px !important; }
-   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-menu-shortcut { min-height: 36px !important; padding-block: 3px !important; }
-   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-account-trigger { min-height: 42px !important; padding-block: 3px !important; }
-   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-account, .nvu-profile-menu-nav, .nvu-menu-shortcuts, .nvu-profile-menu-nav :is(.space-y-1, .space-y-2, .space-y-6)) { gap: 4px !important; }
-   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-section-label, .a3-resources) { margin-top: 2px !important; }
+   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) {
+    --nvu-drawer-row: clamp(30px, 8vh, 34px); --nvu-drawer-gap: clamp(3px, 0.9vh, 5px); --nvu-drawer-group: clamp(4px, 1.8vh, 10px);
+    gap: var(--nvu-drawer-gap) !important; --nvu-drawer-foot: calc(44px + var(--nvu-safe-bottom)); width: calc(clamp(248px, 28vw, 320px) + var(--nvu-safe-left)) !important;
+   }
+   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-intro { min-height: calc(var(--nvu-safe-top) + 38px) !important; padding-top: calc(var(--nvu-safe-top) + 2px) !important; padding-bottom: 2px !important; }
+   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .a3-close { width: 32px !important; height: 32px !important; }
+   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-item, .nvu-profile-menu-action, .nvu-profile-menu-theme, .nvu-menu-shortcut) { min-height: var(--nvu-drawer-row) !important; height: var(--nvu-drawer-row) !important; padding-block: 0 !important; }
+   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-account { margin-top: var(--nvu-drawer-gap) !important; }
+   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-account-trigger { min-height: calc(var(--nvu-drawer-row) + 8px) !important; height: calc(var(--nvu-drawer-row) + 8px) !important; padding-block: 0 !important; }
+   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-account-trigger > div > span:first-child:is(:has(> img), :has(> span)),
+   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-account-trigger > div > span:first-child:is(:has(> img), :has(> span)) > * { width: 28px !important; height: 28px !important; min-width: 28px !important; }
+   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-account, .nvu-profile-menu-nav, .nvu-menu-shortcuts, .nvu-profile-menu-nav :is(.space-y-1, .space-y-2, .space-y-6)) { gap: var(--nvu-drawer-gap) !important; }
+   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-section-label, .a3-resources) { margin-top: var(--nvu-drawer-group) !important; padding-block: 0 !important; line-height: 14px !important; min-height: 14px !important; }
+   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-menu-shortcut-icon { width: 24px !important; height: 24px !important; }
+   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-menu-shortcut-text { display: flex !important; flex-direction: row !important; align-items: baseline !important; gap: 7px !important; min-width: 0 !important; }
+   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-menu-shortcut-text strong { flex: 0 0 auto !important; white-space: nowrap !important; }
+   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-menu-shortcut-text small { flex: 1 1 auto !important; min-width: 0 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
    /* Rodapé numa linha só: Modo Escuro à esquerda e Sair à direita, presos embaixo (os dois com o mesmo "bottom", então
       ficam alinhados); a faixa de fundo vem das sombras sólidas, que também apagam as linhas que rolam por baixo. */
    :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-theme {
     align-self: flex-start !important; width: calc(100% - 86px) !important; bottom: calc(var(--nvu-safe-bottom) + 8px) !important;
     padding-inline: 10px 8px !important; gap: 6px !important;
-    box-shadow: 0 0 0 8px var(--nvu-drawer-bg), 0 -16px 14px -4px var(--nvu-drawer-bg) !important;
+    box-shadow: 0 0 0 6px var(--nvu-drawer-bg), 0 -10px 8px -6px var(--nvu-drawer-bg) !important;
    }
    /* Sem o ícone decorativo (lua/sol): a chave já diz o estado e o texto cabe numa linha ao lado do Sair. */
    :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-theme > div:first-child > div:first-child { display: none !important; }
    :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-theme span { white-space: nowrap !important; }
    :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-theme-switch { flex: 0 0 auto !important; }
    :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-logout-button {
-    align-self: flex-end !important; width: 78px !important; min-height: 32px !important; height: 32px !important;
-    margin: -36px 0 0 !important; padding: 0 10px !important; bottom: calc(var(--nvu-safe-bottom) + 8px) !important;
+    align-self: flex-end !important; width: 78px !important; min-height: var(--nvu-drawer-row) !important; height: var(--nvu-drawer-row) !important;
+    margin: calc(-1 * (var(--nvu-drawer-row) + var(--nvu-drawer-gap))) 0 0 !important; padding: 0 10px !important; bottom: calc(var(--nvu-safe-bottom) + 8px) !important;
     justify-content: center !important; gap: 6px !important; border: 1px solid var(--rh-line, var(--nvu-line)) !important; border-radius: 10px !important;
-    box-shadow: 0 0 0 8px var(--nvu-drawer-bg), 0 -16px 14px -4px var(--nvu-drawer-bg) !important;
+    box-shadow: 0 0 0 6px var(--nvu-drawer-bg), 0 -10px 8px -6px var(--nvu-drawer-bg) !important;
    }
   }
+  /* Tela bem baixa (até 340 px): linhas de 28 px e grupos mais juntos, ainda sem rolagem. */
+  @media (max-height: 340px) {
+   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) { --nvu-drawer-row: 28px; --nvu-drawer-gap: 3px; --nvu-drawer-group: 3px; }
+   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-intro { min-height: calc(var(--nvu-safe-top) + 34px) !important; }
+   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-account-trigger { min-height: calc(var(--nvu-drawer-row) + 6px) !important; height: calc(var(--nvu-drawer-row) + 6px) !important; }
+  }
   /* Escolha do modo numa tela bem baixa: sem a frase de apoio do título e com a descrição de cada modo em até três linhas. */
+  /* Celular deitado: no passo do Modo Pro a frase de apoio do título sai (as duas bolhas já se explicam). */
+  @media (max-height: 460px) {
+   .nvu-inline-work-modes[data-step="pro"] > div > div:first-child p { display: none !important; }
+  }
   @media (max-height: 400px) {
    .nvu-inline-work-modes > div > div:first-child p { display: none !important; }
+   .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) { padding-block: 7px !important; }
+   .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) p { -webkit-line-clamp: 1; }
+   .nvu-inline-work-modes[data-step="pro"] > div > div:first-child { padding-bottom: 6px !important; }
+   .nvu-inline-work-modes[data-step="pro"] > div > div:last-child { padding-top: 6px !important; }
    .nvu-inline-work-modes [data-work-mode] { padding: 8px 10px !important; }
    .nvu-inline-work-modes [data-work-mode] > div { gap: 6px !important; }
    .nvu-inline-work-modes [data-work-mode] > div > div:first-child { width: 28px !important; height: 28px !important; }

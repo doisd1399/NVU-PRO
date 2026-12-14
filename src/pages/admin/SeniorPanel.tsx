@@ -1711,7 +1711,7 @@ export default function SeniorPanel() {
                 <div className="w-full flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-nvu-line bg-white dark:bg-nvu-page/40 p-4">
                   <div>
                     <h3 className="font-bold text-gray-900 dark:text-white text-[16px]">Controle de envio de viagens</h3>
-                    <p className="text-sm text-gray-500 dark:text-nvu-muted">Gerencie a liberação de novas viagens por modo e simulador.</p>
+                    <p className="text-sm text-gray-500 dark:text-nvu-muted">Gerencie a liberação de novas viagens por modo e simulador e a exibição do Modo print.</p>
                   </div>
                   <Button type="button" onClick={() => setIsWorkModeAvailabilityOpen(true)} className="h-10 rounded-xl">Gerenciar controle de envio</Button>
                 </div>

@@ -20,7 +20,7 @@ const GROUPS: { title: string; options: Option[] }[] = [
   { title: "Plataforma", options: [
     { id: "simulators", label: "Simuladores", hint: "Disponíveis para as empresas.", icon: Gamepad2 },
     { id: "cities", label: "Cidades", hint: "Usadas nas operações.", icon: Navigation },
-    { id: "work-mode", label: "Envio de viagens", hint: "Libere ou bloqueie os modos por simulador.", icon: Wrench },
+    { id: "work-mode", label: "Envio de viagens", hint: "Modos por simulador e exibição do Print.", icon: Wrench },
   ] },
   { title: "Moderação", options: [
     { id: "pro-review", label: "Revisão de viagens Pro", hint: "Análise individual de possíveis duplicidades.", icon: Wrench },

@@ -65,6 +65,7 @@ import { firebaseTripSyncAdapter } from "../../services/sync/FirebaseTripSyncAda
 import { launchGtoWork } from "../../services/gtoWorkLauncher";
 import { ensureOperationIntegrity } from "../../services/operationIntegrityGuard";
 import { useDriverTrips } from "../../hooks/useDriverTrips";
+import { usePrintModeVisible } from "../../hooks/usePrintModeVisible";
 import { PrintFailureDiagnostic, usePrintFailureDiagnostic } from "../../components/PrintFailureDiagnostic";
 import { deriveCurrentOperationProgress, selectCanonicalOperationTrips, selectCurrentOperationJob } from "../../lib/currentOperation";
 
@@ -122,6 +123,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
   } = useOperationalStore();
   const driverTripState = useDriverTrips(currentUser?.id);
 
+  const printModeVisible = usePrintModeVisible();
   const [origem, setOrigem] = useState("");
   const [destino, setDestino] = useState("");
   const [valor, setValor] = useState("");
@@ -470,6 +472,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
             Escolha o frete no GTO e faça a rota normalmente. Ao chegar ao destino, a NVU identificará a conclusão e registrará a viagem automaticamente.
           </p>
           <div className="mt-4 space-y-2">
+            {printModeVisible && (
             <button
               type="button"
               onClick={() => navigate("/driver/trip?mode=print", { replace: true })}
@@ -477,6 +480,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
             >
               Modo print
             </button>
+            )}
             <button
               type="button"
               onClick={() => void startGto()}

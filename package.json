@@ -199,6 +199,7 @@
     "ota:netlify:prepare": "npm run build && node scripts/package-live-update-bundle.mjs && node scripts/prepare-netlify-ota.mjs",
     "test:profile-menu-navigation-root-cause": "node scripts/test-profile-menu-navigation-root-cause.mjs",
     "test:senior-administration-contract": "node scripts/test-senior-administration-contract.mjs",
+    "test:print-mode-visibility": "node --import tsx scripts/test-print-mode-visibility.mjs",
     "verify:android-source-integrity": "node scripts/verify-android-source-integrity.mjs",
     "verify:android-source": "node scripts/verify-android-source-integrity.mjs",
     "verify:android-ota": "node scripts/verify-ota-ready.mjs",

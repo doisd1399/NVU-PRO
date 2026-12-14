@@ -1,6 +1,8 @@
 export type WorkMode = "print" | "pro" | "max";
 export type SimulatorKey = "gto" | "wtds" | "wbds" | "toe3" | string;
-export interface WorkModeAvailabilityMode { enabled: boolean; simulators: Record<string, boolean>; }
+// driverVisible only controls whether the mode card is shown in the driver's work-mode chooser.
+// It never pauses a mode: maintenance stays on enabled/simulators (isWorkModeAllowed).
+export interface WorkModeAvailabilityMode { enabled: boolean; simulators: Record<string, boolean>; driverVisible?: boolean; }
 export interface WorkModeAvailability {
   version: number;
   print: WorkModeAvailabilityMode;
@@ -48,7 +50,7 @@ function normalizeMode(value: any, simulatorKeys: string[]): WorkModeAvailabilit
     const key = normalizeSimulatorKey(rawKey);
     if (key) normalized[key] = normalized[key] !== false && enabled !== false;
   }
-  return { enabled: source.enabled !== false, simulators: normalized };
+  return { enabled: source.enabled !== false, simulators: normalized, driverVisible: source.driverVisible !== false };
 }
 export function normalizeWorkModeAvailability(value: any, simulatorKeys: string[] = ["gto", "wtds", "wbds", "toe3", "ets2", "ats", "pbs"]): WorkModeAvailability {
   const source = value?.workModeAvailability && typeof value.workModeAvailability === "object" ? value.workModeAvailability : (value || {});
@@ -71,4 +73,8 @@ export const WORK_MODE_SIMULATORS: Record<WorkMode, string[]> = {
 export function isWorkModeAllowed(value: WorkModeAvailability, mode: WorkMode, simulator: unknown): boolean {
   const key = normalizeSimulatorKey(simulator);
   return Boolean(key && WORK_MODE_SIMULATORS[mode].includes(key) && value[mode].enabled && value[mode].simulators[key] !== false);
+}
+/** Whether the driver's work-mode chooser shows this mode. Missing means visible (older documents). */
+export function isWorkModeVisibleToDrivers(value: WorkModeAvailability | null | undefined, mode: WorkMode): boolean {
+  return value?.[mode]?.driverVisible !== false;
 }

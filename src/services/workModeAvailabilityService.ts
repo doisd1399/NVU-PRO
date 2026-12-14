@@ -1,34 +1,18 @@
 import { getDocFromServer, doc } from "firebase/firestore";
 import { httpsCallable } from "../lib/regionalCallable";
 import { db, auth, functions } from "../lib/firebase";
-import { normalizeWorkModeAvailability, isWorkModeAllowed, type WorkModeAvailability, type WorkMode } from "../lib/workModeAvailability";
+import { normalizeWorkModeAvailability, isWorkModeAllowed, isWorkModeVisibleToDrivers, type WorkModeAvailability, type WorkMode } from "../lib/workModeAvailability";
 import { isConnectivityError, isDefinitelyOffline } from "../lib/connectivity";
+import { readCachedWorkModeAvailability, storeWorkModeAvailability } from "./workModeAvailabilityCache";
 export * from "../lib/workModeAvailability";
+export { onWorkModeAvailabilityChange, readCachedWorkModeAvailability } from "./workModeAvailabilityCache";
 // Open the chooser while this server request is in flight. A very short reuse
 // window removes the redundant round trip on a prompt selection; older data
 // must always be checked again before entering a mode.
 let pendingAvailability: Promise<WorkModeAvailability> | null = null;
 let recentAvailability: { value: WorkModeAvailability; at: number } | null = null;
-const OFFLINE_AVAILABILITY_KEY = "nvu.work-mode-availability.v1";
-
-const readCachedAvailability = (): WorkModeAvailability | null => {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(OFFLINE_AVAILABILITY_KEY);
-    return raw ? normalizeWorkModeAvailability(JSON.parse(raw)) : null;
-  } catch {
-    return null;
-  }
-};
-
-const persistAvailability = (value: WorkModeAvailability) => {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(OFFLINE_AVAILABILITY_KEY, JSON.stringify(value));
-  } catch {
-    // Best effort: availability remains in the short-lived in-memory cache.
-  }
-};
+const readCachedAvailability = readCachedWorkModeAvailability;
+const persistAvailability = storeWorkModeAvailability;
 
 const offlineAvailability = () => {
   const cached = readCachedAvailability();
@@ -114,11 +98,24 @@ export async function updateWorkModeAvailability(availability: WorkModeAvailabil
     throw new Error("O servidor não confirmou a atualização do controle de envio.");
   }
 
-  const cached = normalizeWorkModeAvailability(availability);
-  cached.version = response.data.version;
-  persistAvailability(cached);
-  recentAvailability = { value: cached, at: Date.now() };
-  return response.data;
+  const requested = normalizeWorkModeAvailability(availability);
+  requested.version = response.data.version;
+  // Read back what the server stored: a server that predates driverVisible drops it
+  // silently, and the Senior must not see a choice that drivers will never get.
+  let confirmed: WorkModeAvailability | null = null;
+  try {
+    const snapshot = await getDocFromServer(doc(db, "settings", "system"));
+    confirmed = normalizeWorkModeAvailability(snapshot.data()?.workModeAvailability);
+  } catch {
+    confirmed = null;
+  }
+  const stored = confirmed || requested;
+  recentAvailability = { value: stored, at: Date.now() };
+  persistAvailability(stored);
+  const printVisibilityApplied = confirmed
+    ? isWorkModeVisibleToDrivers(confirmed, "print") === isWorkModeVisibleToDrivers(requested, "print")
+    : null;
+  return { ...response.data, printVisibilityApplied };
 }
 
 // Offline entry uses the last server-confirmed maintenance snapshot. If the app has

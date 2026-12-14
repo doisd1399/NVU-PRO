@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { isSimpleAutomationNativeAvailable, SimpleAutomation } from "../lib/simpleAutomationNative";
 import { preloadRoute } from "../lib/routePreload";
+import { usePrintModeVisible } from "../hooks/usePrintModeVisible";
 import {
   isProOverlayProbeAvailable,
   ProOverlayProbe,
@@ -73,6 +74,8 @@ export function GtoWorkModeDialog({
   // Max remains implemented and callable through the existing onSelect contract,
   // but its card is intentionally hidden from the standard "Iniciar trabalho" chooser.
   const showMaxMode = false;
+  // Painel Sênior › Controle de envio de viagens can hide the print card for drivers.
+  const showPrintMode = usePrintModeVisible(open);
   const title = isGto
     ? "Iniciar trabalho GTO"
     : `Iniciar trabalho ${simulatorLabel || "do simulador"}`;
@@ -87,9 +90,10 @@ export function GtoWorkModeDialog({
   // Dentro do cartão (em pé ou deitado), a escolha aparece onde o motorista tocou: garante que ela fique à vista.
   useEffect(() => {
     if (!open || !embedded) return;
+    // Também ao trocar de passo (Modo Pro), que muda a altura da escolha.
     const frame = window.requestAnimationFrame(() => inlineRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }));
     return () => window.cancelAnimationFrame(frame);
-  }, [open, embedded]);
+  }, [open, embedded, proStep, maxStep]);
 
   useEffect(() => {
     setVehiclePhotoFailed(false);
@@ -224,6 +228,7 @@ export function GtoWorkModeDialog({
   const content = (
     <div
       ref={embedded ? inlineRef : undefined}
+      data-step={proStep ? "pro" : maxStep ? "max" : "modes"}
       className={embedded ? "nvu-inline-work-modes" : "fixed inset-0 z-[140] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-[2px] p-3 sm:p-5"}
       role={embedded ? "region" : "dialog"}
       aria-modal={embedded ? undefined : true}
@@ -253,8 +258,10 @@ export function GtoWorkModeDialog({
           </div>
           <button
             type="button"
-            onClick={onClose}
-            aria-label={embedded ? "Voltar ao trabalho atual" : "Fechar"}
+            // Embutido no cartão, o Voltar do topo desfaz um passo: do Modo Pro volta à escolha do modo; da escolha, ao trabalho atual.
+            onClick={embedded && proStep ? () => setProStep(false) : onClose}
+            disabled={embedded && proStep && probeBusy}
+            aria-label={embedded ? (proStep ? "Voltar à escolha do modo" : "Voltar ao trabalho atual") : "Fechar"}
             className={embedded ? "nvu-work-mode-back h-8 shrink-0 rounded-lg flex items-center justify-center gap-1 px-2 text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5" : "h-8 w-8 shrink-0 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5"}
           >
             {embedded ? <><ArrowLeft size={16} /><span>Voltar</span></> : <X size={17} />}
@@ -310,10 +317,11 @@ export function GtoWorkModeDialog({
               {probeBusy && probeStatus && <p role="status" className="text-xs text-slate-600 dark:text-nvu-text-soft">{describeProbeStage(probeStatus.stage, { permanentReady: overlayReady }).text}</p>}
               {proError && <p role="alert" className="text-xs text-rose-600">{proError}</p>}
               {proError && probeStatus?.detail && <p className="text-[10px] text-slate-400 dark:text-nvu-muted">Detalhe técnico: {probeStatus.detail}</p>}
-              <button type="button" disabled={probeBusy} onClick={() => setProStep(false)} className="text-xs font-semibold text-slate-600 dark:text-nvu-text-soft p-2">Voltar</button>
+              {!embedded && <button type="button" disabled={probeBusy} onClick={() => setProStep(false)} className="text-xs font-semibold text-slate-600 dark:text-nvu-text-soft p-2">Voltar</button>}
             </>
           ) : !maxStep ? (
             <>
+              {showPrintMode && (
               <button
                 type="button"
                 data-work-mode="print"
@@ -335,6 +343,7 @@ export function GtoWorkModeDialog({
                   </div>
                 </div>
               </button>
+              )}
 
               <button
                 type="button"
