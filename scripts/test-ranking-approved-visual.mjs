@@ -329,12 +329,32 @@ try {
       assert.equal(await periodDialog().evaluate(node => node.scrollWidth <= node.clientWidth), true);
       const apply = await periodDialog().getByRole("button", { name: "Aplicar filtro" }).boundingBox();
       assert.ok(apply.y >= 0 && apply.y + apply.height <= height);
-      const colors = await periodDialog().evaluate(node => ({ panel: getComputedStyle(node).backgroundColor, text: getComputedStyle(node).color }));
-      assert.equal(colors.panel, theme === "dark" ? "rgb(36, 52, 63)" : "rgb(255, 255, 255)");
-      assert.notEqual(colors.panel, colors.text);
+      const colors = await periodDialog().evaluate(node => {
+        const style = getComputedStyle(node);
+        const probe = document.createElement("span");
+        probe.style.backgroundColor = "var(--nvu-elevated)";
+        probe.style.color = "var(--nvu-text)";
+        node.append(probe);
+        const token = getComputedStyle(probe);
+        const result = {panel:style.backgroundColor,text:style.color,tokenPanel:token.backgroundColor,tokenText:token.color};
+        probe.remove();
+        return result;
+      });
+      console.log("RANKING_PERIOD_THEME",JSON.stringify({width,height,theme,...colors}));
+      // The current Rota theme replaced the former blue-gray elevated surface.
+      assert.equal(colors.panel, theme === "dark" ? "rgb(35, 37, 40)" : "rgb(255, 255, 255)");
+      assert.equal(colors.panel, colors.tokenPanel,"Calendar surface must match the shared elevated token");
+      if (theme === "dark") assert.equal(colors.text,colors.tokenText,"Dark calendar text must match the shared text token");
+      const luminance = rgb => {
+        const channels=rgb.match(/\d+(?:\.\d+)?/g).slice(0,3).map(Number).map(n=>{const v=n/255;return v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4;});
+        return channels[0]*0.2126+channels[1]*0.7152+channels[2]*0.0722;
+      };
+      const levels=[luminance(colors.panel),luminance(colors.text)].sort((a,b)=>a-b);
+      assert.ok((levels[1]+0.05)/(levels[0]+0.05)>=4.5,"Calendar text contrast must meet 4.5:1");
       if (width === 390) await page.screenshot({ path: path.join(output, `period-${theme}-390.png`), animations: "disabled" });
-    });
+    }, {independent:true});
     await page.keyboard.press("Escape");
+    await periodDialog().waitFor({state:"detached",timeout:5000});
   }
   await page.setViewportSize({ width: 390, height: 867 });
   await page.evaluate(() => document.documentElement.className = "");
@@ -350,7 +370,7 @@ try {
     await page.getByRole("button", { name: "Fechar perfil" }).click();
     await page.getByRole("button", { name: "Abrir menu do aplicativo" }).click();
     assert.equal(await page.evaluate(() => window.__menuOpened), 1);
-  });
+  }, {independent:true});
   await page.goto("http://127.0.0.1:43821/?edge");
   await ready();
   await page.setViewportSize({ width: 320, height: 800 });
