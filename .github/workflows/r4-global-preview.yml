@@ -32,6 +32,10 @@ jobs:
           test -s public/vendor/browser-image-compression.js
           npx playwright install --with-deps chromium
           python -m pip install reportlab pillow
+          sudo apt-get update -qq
+          sudo apt-get install -y poppler-utils
+          command -v pdfinfo
+          command -v pdftoppm
       - name: Validar scripts e aplicar base R3
         run: |
           node --check scripts/preview-r4/capture.mjs
@@ -62,11 +66,15 @@ jobs:
         continue-on-error: true
         run: python scripts/preview-r4/report.py
       - name: Verificar renderizacao do PDF
+        id: pdfcheck
         if: always()
         run: |
           if test -s verification/r4/NVU-R4-preview-real.pdf; then
             pdfinfo verification/r4/NVU-R4-preview-real.pdf
             pdftoppm -f 1 -l 1 -r 90 -png verification/r4/NVU-R4-preview-real.pdf verification/r4/cover
+            test -s verification/r4/cover-001.png || test -s verification/r4/cover-01.png || test -s verification/r4/cover-1.png
+          else
+            exit 1
           fi
       - name: Entregar PDF, capturas e medidas
         if: always()
@@ -82,4 +90,5 @@ jobs:
           BEFORE: ${{ steps.before.outcome }}
           AFTER: ${{ steps.after.outcome }}
           REPORT: ${{ steps.report.outcome }}
-        run: test "$BEFORE" = success && test "$AFTER" = success && test "$REPORT" = success
+          PDFCHECK: ${{ steps.pdfcheck.outcome }}
+        run: test "$BEFORE" = success && test "$AFTER" = success && test "$REPORT" = success && test "$PDFCHECK" = success
