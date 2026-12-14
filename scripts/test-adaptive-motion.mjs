@@ -41,11 +41,13 @@ assert.equal(metric().dataset.animating,'true');
 await step(0);await step(1000);assert.equal(metric().dataset.displayValue,'30','portrait uses the same calm timing');
 await step(2000);assert.equal(metric().dataset.displayValue,'42');assert.equal(metric().dataset.animating,'false');assert.equal(frames.size,0);
 // 1.0.693: in portrait the Central numbers use gradient text (background-clip:text). An absolutely positioned ::after is left out of that
-// clip and the count-up became invisible, so the count and the final value must share one in-flow grid cell and the final value hides with visibility.
+// clip and the count-up became invisible, so the count and the final value must share one in-flow grid cell. The final value stays in the page
+// text (innerText/copy) but with font-size 0, so it leaves the gradient mask; an invisible ::before with the same value reserves the width.
 {const css=await fs.readFile(path.resolve('src/styles/AdaptiveWorkspace.css'),'utf8');
  const rule=sel=>(css.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*\\{([^}]*)\\}'))||[])[1]||'';
  assert.match(rule('.nvu-animated-metric {'.slice(0,-2)),/display:\s*inline-grid/,'metric is an inline grid');
- assert.match(rule('.nvu-animated-metric[data-animating="true"] > span'),/visibility:\s*hidden/,'final value hides with visibility, not opacity');
+ const fin=rule('.nvu-animated-metric[data-animating="true"] > span');assert.match(fin,/font-size:\s*0/,'final value leaves the gradient mask with font-size 0');assert.doesNotMatch(fin,/visibility|display:\s*none/,'final value stays in the page text while counting');
+ const reserve=rule('.nvu-animated-metric[data-animating="true"]::before');assert.match(reserve,/content:\s*attr\(aria-label\)/);assert.match(reserve,/visibility:\s*hidden/);assert.match(reserve,/grid-area:\s*1\s*\/\s*1/,'final width reserved in the same cell');
  const after=rule('.nvu-animated-metric[data-animating="true"]::after');
  assert.match(after,/grid-area:\s*1\s*\/\s*1/,'count shares the final value cell');assert.doesNotMatch(after,/position:\s*absolute/,'count stays in flow so gradient text paints it');}
 await render(50);assert.equal(metric().dataset.displayValue,'42','a new value in the same visit counts from the one on screen, not from zero');
