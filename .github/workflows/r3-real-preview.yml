@@ -28,6 +28,8 @@ jobs:
       - name: Dependencias de renderizacao
         run: |
           npm ci --no-audit --no-fund
+          npm run prepare:photo-assets
+          test -s public/vendor/browser-image-compression.js
           npx playwright install --with-deps chromium
           python -m pip install reportlab pillow
       - name: Validar scripts de preview
