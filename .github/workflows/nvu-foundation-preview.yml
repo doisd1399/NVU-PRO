@@ -1,0 +1,67 @@
+name: NVU Foundation - motor responsivo e piloto
+on:
+  push:
+    branches: ['preview/nvu-foundation-20261214']
+    paths: ['src/styles/**', 'scripts/test-nvu-foundation-fleet.mjs', 'scripts/audit-nvu-visual-css.mjs', '.github/workflows/nvu-foundation-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nvu-foundation-preview
+  cancel-in-progress: true
+jobs:
+  foundation:
+    if: github.ref == 'refs/heads/preview/nvu-foundation-20261214'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Dependencias
+        run: |
+          npm ci --no-audit --no-fund
+          npm run prepare:photo-assets
+          npx playwright install --with-deps chromium
+      - name: Auditoria estatica CSS
+        run: node scripts/audit-nvu-visual-css.mjs
+      - name: TypeScript e contratos R2
+        run: |
+          npm run lint
+          npm run test:horizontal-r2
+          node scripts/test-adaptive-motion.mjs
+      - name: Compilar frontend isolado
+        run: npx vite build
+      - name: Frota real - densidade, toque, mouse, rotacao, temas
+        id: pilot
+        continue-on-error: true
+        run: node scripts/test-nvu-foundation-fleet.mjs
+      - name: Regressao Central e Painel do Motorista
+        id: regression
+        continue-on-error: true
+        run: npm run test:rota-675-ui
+      - name: Regressao Ranking
+        id: ranking
+        continue-on-error: true
+        run: npm run test:ranking-approved-ui
+      - name: Entregar auditoria e capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NVU-foundation-visual-review
+          path: |
+            verification/foundation/
+            verification/rota-675/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Gate do piloto
+        if: always()
+        env:
+          PILOT: ${{ steps.pilot.outcome }}
+          REGRESSION: ${{ steps.regression.outcome }}
+          RANKING: ${{ steps.ranking.outcome }}
+        run: test "$PILOT" = success && test "$REGRESSION" = success && test "$RANKING" = success
