@@ -23,31 +23,8 @@
  .nvu-inline-work-modes .nvu-work-mode-back { height: 30px !important; padding: 0 10px !important; border-radius: 9px !important; border: 1px solid var(--rh-line, rgba(127,127,127,.25)) !important; font-weight: 600 !important; color: var(--rh-text, inherit) !important; background: transparent !important; }
  .nvu-inline-work-modes > div > div:last-child { display: grid !important; gap: 8px !important; padding: 10px 0 0 !important; }
  .nvu-inline-work-modes > div > div:last-child > * { margin: 0 !important; }
- .nvu-inline-work-modes > div > div:last-child:has(> [data-work-mode]) { grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)) !important; align-items: stretch !important; }
- .nvu-inline-work-modes [data-work-mode] { display: flex !important; flex-direction: column !important; justify-content: flex-start !important; align-items: stretch !important; min-height: 0 !important; padding: 10px !important; border-radius: 12px !important; border: 1px solid var(--rh-line, rgba(127,127,127,.25)) !important; background: color-mix(in srgb, var(--rh-text, #111) 4%, transparent) !important; box-shadow: none !important; }
- .nvu-inline-work-modes [data-work-mode="pro"] { border-color: color-mix(in srgb, var(--rh-acc, #0f7680) 55%, transparent) !important; background: color-mix(in srgb, var(--rh-acc, #0f7680) 10%, transparent) !important; }
- .nvu-inline-work-modes [data-work-mode] > div { flex-direction: column !important; gap: 8px !important; }
- .nvu-inline-work-modes [data-work-mode] > div > div:first-child { width: 32px !important; height: 32px !important; border-radius: 9px !important; }
- .nvu-inline-work-modes [data-work-mode] > div > div:first-child svg { width: 17px !important; height: 17px !important; }
- .nvu-inline-work-modes [data-work-mode] .font-bold { font-size: 13.5px !important; line-height: 1.2 !important; color: var(--rh-text, inherit) !important; }
- .nvu-inline-work-modes [data-work-mode] p { margin-top: 3px !important; font-size: 11px !important; line-height: 1.35 !important; color: var(--rh-muted, #64748b) !important; }
- .nvu-inline-work-modes [data-work-mode]:active { transform: scale(.985); }
- /* Modo Pro, 1.0.691 R3: cartões das bolhas compactos para o passo inteiro caber na área visível (ícone e selo menores,
-    descrição em até duas linhas; o texto completo continua no elemento e o passo a passo detalha cada tela). */
- .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) { padding: 8px 10px !important; border-radius: 12px !important; }
- .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) > div { gap: 9px !important; }
- .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) > div > svg { width: 18px !important; height: 18px !important; margin-top: 1px !important; }
- /* Título sozinho na 1ª linha; a ação e o selo dividem a última (o selo não empurra o título para duas linhas). */
- .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) > div > div.min-w-0 { flex: 1 1 auto !important; display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; grid-template-areas: "title title" "desc desc" "action badge" !important; align-items: center !important; column-gap: 8px !important; }
- .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) > div > div.min-w-0 > div:first-child { display: contents !important; }
- .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) > div > div.min-w-0 > div:first-child > .font-bold { grid-area: title !important; }
- .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) > div > div.min-w-0 > div:first-child > .rounded-full { grid-area: badge !important; justify-self: end !important; margin-top: 3px !important; white-space: nowrap !important; }
- .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) > div > div.min-w-0 > p { grid-area: desc !important; }
- .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) > div > div.min-w-0 > div:last-child { grid-area: action !important; min-width: 0 !important; }
- .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) .font-bold { font-size: 13px !important; line-height: 1.25 !important; color: var(--rh-text, inherit) !important; }
- .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) .rounded-full { padding: 1px 6px !important; font-size: 9.5px !important; line-height: 1.45 !important; }
- .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) p { margin-top: 2px !important; font-size: 11px !important; line-height: 1.35 !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden !important; }
- .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) > div > div > div:last-child { margin-top: 3px !important; font-size: 11.5px !important; line-height: 1.3 !important; }
+ /* 1.0.691 R4: os cartões (Modo PRO em destaque, Modo print secundário e as bolhas) têm o próprio visual em WorkModeCards.css;
+    aqui fica só a lista: uma coluna, com o mesmo respiro em pé e deitado. */
  .nvu-inline-work-modes[data-step="pro"] > div > div:last-child { gap: 6px !important; padding-top: 8px !important; }
  .nvu-inline-work-modes [data-testid="work-mode-vehicle-card"] { display: none !important; }
  /* Em pé a barra de navegação fica por cima do fim da página: ao rolar a escolha para a vista, ela para acima da barra. */
@@ -246,21 +223,16 @@
    :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-intro { min-height: calc(var(--nvu-safe-top) + 34px) !important; }
    :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-account-trigger { min-height: calc(var(--nvu-drawer-row) + 6px) !important; height: calc(var(--nvu-drawer-row) + 6px) !important; }
   }
-  /* Escolha do modo numa tela bem baixa: sem a frase de apoio do título e com a descrição de cada modo em até três linhas. */
-  /* Celular deitado: no passo do Modo Pro a frase de apoio do título sai (as duas bolhas já se explicam). */
+  /* Celular deitado: no passo do Modo Pro a frase de apoio do título sai (as duas bolhas já se explicam) e os cartões ficam
+     a 6 px um do outro; numa tela bem baixa a frase de apoio sai também da escolha do modo. */
   @media (max-height: 460px) {
    .nvu-inline-work-modes[data-step="pro"] > div > div:first-child p { display: none !important; }
+   .nvu-inline-work-modes > div > div:last-child { gap: 6px !important; }
   }
   @media (max-height: 400px) {
    .nvu-inline-work-modes > div > div:first-child p { display: none !important; }
-   .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) { padding-block: 7px !important; }
-   .nvu-inline-work-modes :is([data-testid="pro-bubble-permanent"], [data-testid="pro-bubble-temporary"]) p { -webkit-line-clamp: 1; }
    .nvu-inline-work-modes[data-step="pro"] > div > div:first-child { padding-bottom: 6px !important; }
    .nvu-inline-work-modes[data-step="pro"] > div > div:last-child { padding-top: 6px !important; }
-   .nvu-inline-work-modes [data-work-mode] { padding: 8px 10px !important; }
-   .nvu-inline-work-modes [data-work-mode] > div { gap: 6px !important; }
-   .nvu-inline-work-modes [data-work-mode] > div > div:first-child { width: 28px !important; height: 28px !important; }
-   .nvu-inline-work-modes [data-work-mode] p { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden !important; }
   }
   /* Compact page headings and cards without forcing equal stretched heights. */
   .nvu-workspace-shell :is(.nvu-workspace-page-title, .nvu-driver-page-heading) { padding-block: 4px !important; margin-bottom: 10px !important; }

@@ -8,6 +8,7 @@ import "./styles/RotaTheme.css";
 import "./styles/HomeRota.css";
 import "./styles/LandscapeCompact.css";
 import "./styles/HorizontalR2.css";
+import "./styles/WorkModeCards.css";
 import { installDeployRecovery } from "./lib/deployRecovery";
 import { prepareWebRuntime } from "./lib/webRuntimeRecovery";
 import { AppErrorBoundary } from "./components/common/AppErrorBoundary";

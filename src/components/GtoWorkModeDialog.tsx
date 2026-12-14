@@ -1,7 +1,7 @@
 import { isWindowsDesktop } from "../lib/windowsAutomation";
 import { CachedImage } from "./common/CachedImage";
-import { ArrowLeft, Camera, CircleDot, Sparkles, X, Settings2, MonitorPlay } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Camera, ChevronRight, CircleDot, Sparkles, X, Settings2, MonitorPlay } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { isSimpleAutomationNativeAvailable, SimpleAutomation } from "../lib/simpleAutomationNative";
 import { preloadRoute } from "../lib/routePreload";
@@ -17,13 +17,10 @@ import {
   isProProbeFailureStage,
   PRO_AUTO_START_SECONDS,
   type ProBubbleBadgeTone,
+  type ProBubbleOption,
 } from "../lib/proBubbleOptions";
 
-const BADGE_TONE_CLASS: Record<ProBubbleBadgeTone, string> = {
-  ok: "bg-emerald-100 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
-  action: "bg-amber-100 text-amber-800 dark:bg-amber-400/10 dark:text-amber-300",
-  info: "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-nvu-muted",
-};
+const BADGE_TONE_CLASS: Record<ProBubbleBadgeTone, string> = { ok: "is-ok", action: "is-action", info: "is-info" };
 
 export type GtoWorkMode = "print" | "simple" | "max";
 
@@ -206,7 +203,7 @@ export function GtoWorkModeDialog({
           throw new Error(describeProbeStage(result.stage, { permanentReady }).text);
         }
       }
-      throw new Error("A autorização demorou. Toque de novo para tentar outra vez ou use a bolha permanente (opção 1).");
+      throw new Error("A autorização demorou. Toque de novo para tentar outra vez ou use a bolha permanente (opção 2).");
     } catch (error) {
       if (startedHere) await ProOverlayProbe.stop().catch(() => undefined);
       setProError(error instanceof Error ? error.message : "Não foi possível iniciar a bolha temporária.");
@@ -268,7 +265,7 @@ export function GtoWorkModeDialog({
           </button>
         </div>
 
-        <div className="p-3 space-y-2.5">
+        <div className="nvu-wm-scope p-3 space-y-2.5">
           {!embedded && effectiveVehiclePhoto && !vehiclePhotoFailed && !proStep && !maxStep ? (
             <div data-testid="work-mode-vehicle-card" className="overflow-hidden rounded-xl border border-slate-200 dark:border-white/10">
               <CachedImage
@@ -294,26 +291,27 @@ export function GtoWorkModeDialog({
                   <button type="button" onClick={() => setAutoStart(null)} className="font-semibold underline">Cancelar</button>
                 </div>
               )}
-              <button type="button" data-testid="pro-bubble-permanent" disabled={busy || probeBusy || bubbleOptions.permanent.disabled} onClick={startPermanentBubble} className="w-full rounded-xl border border-cyan-300 dark:border-cyan-400/30 bg-cyan-50 dark:bg-cyan-400/5 p-3.5 text-left disabled:opacity-60">
-                <div className="flex items-start gap-3"><Settings2 size={20} className="text-cyan-600 shrink-0" /><div className="min-w-0">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="font-bold text-[14px] text-slate-900 dark:text-white">1 · Bolha permanente</div>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${BADGE_TONE_CLASS[bubbleOptions.permanent.badgeTone]}`}>{bubbleOptions.permanent.badge}</span>
-                  </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-nvu-muted">{bubbleOptions.permanent.description}</p>
-                  <div className="mt-2 text-xs font-semibold text-cyan-700 dark:text-cyan-300">{waitingPermanent && !overlayReady ? "Aguardando você concluir no Android…" : bubbleOptions.permanent.action}</div>
-                </div></div>
-              </button>
-              <button type="button" data-testid="pro-bubble-temporary" disabled={busy || probeBusy || bubbleOptions.temporary.disabled} onClick={() => void startWithTemporaryBubble()} className="w-full rounded-xl border border-blue-300 dark:border-blue-400/30 bg-blue-50 dark:bg-blue-400/5 p-3.5 text-left disabled:opacity-60">
-                <div className="flex items-start gap-3"><MonitorPlay size={20} className="text-blue-600 shrink-0" /><div className="min-w-0">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="font-bold text-[14px] text-slate-900 dark:text-white">2 · Bolha temporária</div>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${BADGE_TONE_CLASS[bubbleOptions.temporary.badgeTone]}`}>{bubbleOptions.temporary.badge}</span>
-                  </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-nvu-muted">{bubbleOptions.temporary.description}</p>
-                  <div className="mt-2 text-xs font-semibold text-blue-700 dark:text-blue-300">{bubbleOptions.temporary.action}</div>
-                </div></div>
-              </button>
+              {/* 1.0.691 R4: a temporária vem primeiro (01, em destaque) e a permanente abaixo (02); textos curtos em proBubbleOptions.ts. */}
+              <ProBubbleCard
+                data-testid="pro-bubble-temporary"
+                order="01"
+                title="Bolha temporária"
+                icon={<MonitorPlay aria-hidden="true" />}
+                option={bubbleOptions.temporary}
+                disabled={busy || probeBusy || bubbleOptions.temporary.disabled}
+                onClick={() => void startWithTemporaryBubble()}
+                first
+              />
+              <ProBubbleCard
+                data-testid="pro-bubble-permanent"
+                order="02"
+                title="Bolha permanente"
+                icon={<Settings2 aria-hidden="true" />}
+                option={bubbleOptions.permanent}
+                action={waitingPermanent && !overlayReady ? "Aguardando o Android…" : undefined}
+                disabled={busy || probeBusy || bubbleOptions.permanent.disabled}
+                onClick={startPermanentBubble}
+              />
               {probeBusy && probeStatus && <p role="status" className="text-xs text-slate-600 dark:text-nvu-text-soft">{describeProbeStage(probeStatus.stage, { permanentReady: overlayReady }).text}</p>}
               {proError && <p role="alert" className="text-xs text-rose-600">{proError}</p>}
               {proError && probeStatus?.detail && <p className="text-[10px] text-slate-400 dark:text-nvu-muted">Detalhe técnico: {probeStatus.detail}</p>}
@@ -321,55 +319,53 @@ export function GtoWorkModeDialog({
             </>
           ) : !maxStep ? (
             <>
+              {/* 1.0.691 R4: o Modo PRO é o cartão em destaque (placa chanfrada, tema claro e escuro); o cartão inteiro é o botão. */}
+              <div className="nvu-wm-pro-wrap">
+                <button
+                  type="button"
+                  data-work-mode="pro"
+                  onClick={() => { if (isWindowsDesktop()) void onSelect("simple"); else { setProStep(true); setProError(""); } }}
+                  disabled={busy}
+                  className="nvu-wm-chamfer nvu-wm-pro"
+                >
+                  <span className="nvu-wm-pro-stripes" aria-hidden="true" />
+                  <span className="nvu-wm-pro-sheen" aria-hidden="true" />
+                  <span className="nvu-wm-pro-in">
+                    <span className="nvu-wm-emblem" aria-hidden="true"><Sparkles strokeWidth={1.9} /></span>
+                    <span className="nvu-wm-copy">
+                      <span className="nvu-wm-title"><span className="nvu-wm-title-modo">Modo</span> <span className="nvu-wm-tag">pro</span></span>
+                      <span className="nvu-wm-desc">
+                        {isWindowsDesktop()
+                          ? "Ativa o assistente de viagem no jogo (Ctrl+N para abrir ou ocultar) e acompanha as entregas pela telemetria do simulador."
+                          : "Seu assistente de viagem dentro do simulador."}
+                      </span>
+                      {/* Deitado, o convite fica sob a descrição e a seta ao lado (o cartão cabe na área da direita). */}
+                      <span className="nvu-wm-cta-inline" aria-hidden="true"><span className="nvu-wm-dot" />Toque para iniciar</span>
+                    </span>
+                    <span className="nvu-wm-cta">
+                      <span className="nvu-wm-dot" aria-hidden="true" />
+                      <span className="nvu-wm-cta-text">Toque para iniciar</span>
+                      <span className="nvu-wm-go" aria-hidden="true"><ArrowRight strokeWidth={2.4} /></span>
+                    </span>
+                  </span>
+                </button>
+              </div>
+
               {showPrintMode && (
               <button
                 type="button"
                 data-work-mode="print"
                 onClick={() => void onSelect("print")}
                 disabled={busy}
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-nvu-surface hover:bg-slate-100 dark:hover:bg-nvu-strip disabled:opacity-60 active:scale-[0.995] transition-all p-3.5 text-left"
+                className="nvu-wm-chamfer nvu-wm-print"
               >
-                <div className="flex items-start gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                    <Camera size={20} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-bold text-[14px] text-slate-900 dark:text-white">
-                      Modo print
-                    </div>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500 dark:text-nvu-muted">
-                      Abre o lançamento manual de viagem para informar origem, destino e enviar a captura do recebimento.
-                    </p>
-                  </div>
-                </div>
+                <span className="nvu-wm-print-in">
+                  <span className="nvu-wm-print-ic" aria-hidden="true"><Camera /></span>
+                  <span className="nvu-wm-print-copy"><b>Modo print</b><small>Lançamento manual.</small></span>
+                  <ChevronRight aria-hidden="true" />
+                </span>
               </button>
               )}
-
-              <button
-                type="button"
-                data-work-mode="pro"
-                onClick={() => { if (isWindowsDesktop()) void onSelect("simple"); else { setProStep(true); setProError(""); } }}
-                disabled={busy}
-                className="w-full rounded-xl border border-cyan-200/80 dark:border-cyan-400/20 bg-cyan-50/70 dark:bg-cyan-400/5 hover:bg-cyan-50 dark:hover:bg-cyan-400/10 disabled:opacity-60 active:scale-[0.995] transition-all p-3.5 text-left"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-cyan-600 text-white flex items-center justify-center shrink-0">
-                    <Sparkles size={19} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-bold text-[14px] text-slate-900 dark:text-white">
-                      Modo pro
-                    </div>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500 dark:text-nvu-muted">
-                      {isWindowsDesktop()
-                        ? "Ativa o assistente de viagem no jogo (Ctrl+N para abrir ou ocultar) e acompanha as entregas pela telemetria do simulador."
-                        : isGto
-                        ? "Escolha como ativar a bolha NVU e registre a viagem no simulador."
-                        : "Escolha como ativar a bolha NVU e registre a viagem no simulador."}
-                    </p>
-                  </div>
-                </div>
-              </button>
 
               {isGto && showMaxMode && (
                 <button
@@ -435,4 +431,35 @@ export function GtoWorkModeDialog({
     </div>
   );
   return embedded ? content : createPortal(content, document.body);
+}
+
+/** One of the two Pro bubble choices: numbered chamfered plate, short description, action and state badge. */
+function ProBubbleCard({ "data-testid": testId, order, title, icon, option, action, disabled, onClick, first = false }: {
+  "data-testid": string;
+  order: string;
+  title: string;
+  icon: ReactNode;
+  option: ProBubbleOption;
+  /** Replaces the option's action while the driver finishes a step in Android settings. */
+  action?: string;
+  disabled: boolean;
+  onClick: () => void;
+  first?: boolean;
+}) {
+  const actionText = action ?? option.action;
+  return (
+    <button type="button" data-testid={testId} disabled={disabled} onClick={onClick} className={`nvu-wm-chamfer nvu-wm-bubble ${first ? "is-first" : "is-second"}`}>
+      <span className="nvu-wm-bubble-in">
+        <span className="nvu-wm-plate" aria-hidden="true">{icon}</span>
+        <span className="nvu-wm-bubble-body">
+          <span className="nvu-wm-bubble-title"><span className="nvu-wm-num">{order}</span> {title}</span>
+          <span className="nvu-wm-bubble-desc">{option.description}</span>
+          <span className="nvu-wm-bubble-foot">
+            {actionText && <span className="nvu-wm-act">{actionText}<ArrowRight aria-hidden="true" strokeWidth={2.4} /></span>}
+            <span className={`nvu-wm-badge ${BADGE_TONE_CLASS[option.badgeTone]}`}>{option.badge}</span>
+          </span>
+        </span>
+      </span>
+    </button>
+  );
 }

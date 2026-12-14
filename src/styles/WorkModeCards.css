@@ -1,0 +1,155 @@
+/* Escolha do modo de trabalho (GtoWorkModeDialog), 1.0.691 R4: cartão Modo PRO em destaque, Modo print como linha
+   secundária e as duas bolhas do Modo Pro (temporária primeiro). Vale no cartão do Trabalho atual (em pé e deitado) e na
+   janela aberta pelo Perfil. Placas chanfradas com borda em degradê: o botão é a borda e ::before é o painel.
+   Os tokens ficam no contêiner da lista (.nvu-wm-scope) para cada peça poder trocar a borda e o painel por variáveis. */
+:root.dark .nvu-wm-scope {
+  --wm-edge: linear-gradient(135deg, rgba(94,211,199,.85), rgba(94,211,199,.16) 38%, rgba(255,255,255,.07) 64%, rgba(94,211,199,.5));
+  --wm-panel: radial-gradient(130% 120% at 100% 0%, rgba(94,211,199,.2), transparent 58%), linear-gradient(165deg, #23282b, #171a1c 55%, #121415);
+  --wm-glow: rgba(94,211,199,.16); --wm-acc: #5ed3c7; --wm-acc-2: #2fa497; --wm-on-acc: #0b2523;
+  --wm-title: linear-gradient(180deg, #ffffff, #e6e8ea 55%, #aeb3b7); --wm-text: #eef0f1; --wm-desc: #c9ced1; --wm-muted: #a3a8ac;
+  --wm-lane: rgba(94,211,199,.3); --wm-stripes: rgba(94,211,199,.07); --wm-sheen: rgba(255,255,255,.11);
+  --wm-tile-edge: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.05) 50%, rgba(94,211,199,.28));
+  --wm-tile: linear-gradient(165deg, #202427, #181a1c); --wm-tile-hi: linear-gradient(165deg, #1d2a2a, #171b1c);
+  --wm-plate: linear-gradient(160deg, #2b3134, #1c1f21); --wm-plate-t: #5ed3c7;
+  --wm-info: rgba(255,255,255,.11); --wm-info-t: #c9ced1; --wm-warn: rgba(255,193,107,.16); --wm-warn-t: #ffc16b;
+}
+:root:not(.dark) .nvu-wm-scope {
+  --wm-edge: linear-gradient(135deg, rgba(15,118,128,.75), rgba(15,118,128,.18) 40%, rgba(23,23,23,.1) 66%, rgba(15,118,128,.45));
+  --wm-panel: radial-gradient(130% 120% at 100% 0%, rgba(21,151,163,.13), transparent 58%), linear-gradient(165deg, #ffffff, #f6f8f8 60%, #eef3f3);
+  --wm-glow: rgba(15,118,128,.14); --wm-acc: #0f7680; --wm-acc-2: #1597a3; --wm-on-acc: #ffffff;
+  --wm-title: linear-gradient(180deg, #2a2d30, #111213); --wm-text: #171717; --wm-desc: rgba(23,23,23,.68); --wm-muted: rgba(23,23,23,.55);
+  --wm-lane: rgba(15,118,128,.28); --wm-stripes: rgba(15,118,128,.06); --wm-sheen: rgba(255,255,255,.7);
+  --wm-tile-edge: linear-gradient(135deg, rgba(23,23,23,.16), rgba(23,23,23,.08) 50%, rgba(15,118,128,.3));
+  --wm-tile: linear-gradient(165deg, #ffffff, #f7f8f8); --wm-tile-hi: linear-gradient(165deg, #f3f9f9, #ffffff);
+  --wm-plate: linear-gradient(160deg, #eef3f3, #e2ecec); --wm-plate-t: #0f7680;
+  --wm-info: rgba(23,23,23,.09); --wm-info-t: rgba(23,23,23,.7); --wm-warn: rgba(184,102,13,.14); --wm-warn-t: #8a4b07;
+}
+
+.nvu-wm-chamfer {
+  --wm-c: 14px; position: relative; isolation: isolate; display: block; width: 100%; margin: 0; padding: 1px; border: 0; border-radius: 0;
+  background: var(--wm-edge); color: var(--wm-text); font-family: var(--rh-ui, "Urbanist", system-ui, sans-serif); text-align: left;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform 120ms ease, opacity 160ms ease;
+  clip-path: polygon(var(--wm-c) 0, 100% 0, 100% calc(100% - var(--wm-c)), calc(100% - var(--wm-c)) 100%, 0 100%, 0 var(--wm-c));
+}
+.nvu-wm-chamfer::before {
+  content: ""; position: absolute; inset: 1px; z-index: -1; background: var(--wm-panel);
+  clip-path: polygon(calc(var(--wm-c) - .6px) 0, 100% 0, 100% calc(100% - var(--wm-c) + .6px), calc(100% - var(--wm-c) + .6px) 100%, 0 100%, 0 calc(var(--wm-c) - .6px));
+}
+.nvu-wm-chamfer :where(svg) { display: block; flex: none; }
+.nvu-wm-scope .nvu-wm-chamfer:focus-visible { outline: none; padding: 2px; --wm-edge: var(--wm-acc); }
+.nvu-wm-chamfer:not(:disabled):active { transform: scale(.985); }
+.nvu-wm-chamfer:disabled { cursor: default; opacity: .62; }
+
+/* ── cartão Modo PRO ── */
+.nvu-wm-pro-wrap { filter: drop-shadow(0 12px 22px var(--wm-glow)); animation: nvu-wm-rise 420ms cubic-bezier(.2,.8,.2,1) backwards; }
+.nvu-wm-pro { overflow: hidden; }
+.nvu-wm-pro-in { position: relative; display: grid; grid-template-columns: 50px minmax(0, 1fr); grid-template-areas: "emblem copy" "cta cta"; column-gap: 13px; row-gap: 10px; padding: 13px 14px 11px; }
+.nvu-wm-pro-stripes { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: repeating-linear-gradient(115deg, var(--wm-stripes) 0 2px, transparent 2px 11px);
+  -webkit-mask-image: linear-gradient(to left, #000 0%, transparent 55%); mask-image: linear-gradient(to left, #000 0%, transparent 55%); }
+.nvu-wm-pro-sheen { position: absolute; inset: -20% -40%; z-index: 2; pointer-events: none;
+  background: linear-gradient(105deg, transparent 40%, var(--wm-sheen) 50%, transparent 60%);
+  transform: translateX(-70%); animation: nvu-wm-sheen 5.2s cubic-bezier(.4,0,.2,1) 700ms infinite; }
+.nvu-wm-emblem { grid-area: emblem; align-self: start; width: 50px; height: 50px; display: grid; place-items: center; color: var(--wm-on-acc);
+  background: linear-gradient(150deg, var(--wm-acc), var(--wm-acc-2)); box-shadow: inset 0 1px 0 rgba(255,255,255,.35);
+  clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px); }
+.nvu-wm-emblem svg { width: 24px; height: 24px; }
+.nvu-wm-copy { grid-area: copy; min-width: 0; display: grid; gap: 5px; align-content: center; }
+.nvu-wm-title { display: flex; align-items: center; gap: 8px; font-family: var(--rh-saira, "Saira NVU", sans-serif); font-style: italic; font-weight: 800;
+  font-stretch: 80%; text-transform: uppercase; font-size: 25px; line-height: 1; letter-spacing: .01em; }
+.nvu-wm-title-modo { padding-right: 2px; background: var(--wm-title); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+.nvu-wm-tag { display: inline-block; padding: 3px 14px 2px; font-size: 18px; line-height: 1; color: var(--wm-on-acc);
+  background: linear-gradient(150deg, var(--wm-acc), var(--wm-acc-2)); clip-path: polygon(22% 0, 100% 0, 78% 100%, 0 100%); }
+.nvu-wm-desc { font-size: 13px; line-height: 1.38; font-weight: 500; color: var(--wm-desc); text-wrap: balance; }
+.nvu-wm-cta { grid-area: cta; display: flex; align-items: center; gap: 9px; padding-top: 9px;
+  background: repeating-linear-gradient(90deg, var(--wm-lane) 0 10px, transparent 10px 18px) top / 100% 1px no-repeat; }
+.nvu-wm-cta-text { flex: 1; font-family: var(--rh-saira, "Saira NVU", sans-serif); font-style: italic; font-weight: 700; font-stretch: 85%;
+  text-transform: uppercase; font-size: 12.5px; letter-spacing: .09em; color: var(--wm-acc); }
+.nvu-wm-dot { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--wm-acc); flex: none; }
+.nvu-wm-dot::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 1.5px solid var(--wm-acc); opacity: 0;
+  animation: nvu-wm-ping 2.4s ease-out 900ms infinite; }
+.nvu-wm-go { width: 30px; height: 30px; display: grid; place-items: center; flex: none; color: var(--wm-on-acc);
+  background: linear-gradient(150deg, var(--wm-acc), var(--wm-acc-2)); clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.nvu-wm-go svg { width: 18px; height: 18px; animation: nvu-wm-nudge 2.4s ease-in-out 1.2s infinite; }
+.nvu-wm-cta-inline { display: none; align-items: center; gap: 6px; margin-top: 1px; font-family: var(--rh-saira, "Saira NVU", sans-serif); font-style: italic;
+  font-weight: 700; font-stretch: 85%; text-transform: uppercase; font-size: 10.5px; letter-spacing: .08em; color: var(--wm-acc); }
+.nvu-wm-cta-inline .nvu-wm-dot { width: 6px; height: 6px; }
+
+/* ── Modo print: linha secundária (só quando o Painel Sênior o exibe) ── */
+.nvu-wm-print { --wm-c: 9px; --wm-edge: var(--wm-tile-edge); --wm-panel: var(--wm-tile); animation: nvu-wm-rise 420ms cubic-bezier(.2,.8,.2,1) 70ms backwards; }
+.nvu-wm-print-in { display: flex; align-items: center; gap: 11px; padding: 9px 12px 9px 10px; }
+.nvu-wm-print-ic { width: 32px; height: 32px; display: grid; place-items: center; flex: none; color: var(--wm-plate-t); background: var(--wm-plate);
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); }
+.nvu-wm-print-ic svg { width: 17px; height: 17px; }
+.nvu-wm-print-copy { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.nvu-wm-print-copy b { font-weight: 700; font-size: 13.5px; color: var(--wm-text); }
+.nvu-wm-print-copy small { font-size: 11.5px; color: var(--wm-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nvu-wm-print-in > svg { width: 18px; height: 18px; color: var(--wm-muted); }
+
+/* ── bolhas do Modo Pro (temporária primeiro, em destaque) ── */
+.nvu-wm-bubble { --wm-c: 11px; --wm-edge: var(--wm-tile-edge); --wm-panel: var(--wm-tile); animation: nvu-wm-rise 380ms cubic-bezier(.2,.8,.2,1) backwards; }
+.nvu-wm-bubble.is-second { animation-delay: 70ms; }
+.nvu-wm-bubble.is-first { --wm-edge: linear-gradient(135deg, var(--wm-acc), transparent 45%, transparent 70%, var(--wm-acc)); --wm-panel: var(--wm-tile-hi); }
+.nvu-wm-bubble-in { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 11px; padding: 11px 12px 10px 11px; }
+.nvu-wm-plate { width: 40px; height: 40px; display: grid; place-items: center; color: var(--wm-plate-t); background: var(--wm-plate);
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }
+.nvu-wm-plate svg { width: 20px; height: 20px; }
+.nvu-wm-bubble.is-first .nvu-wm-plate { color: var(--wm-on-acc); background: linear-gradient(150deg, var(--wm-acc), var(--wm-acc-2)); }
+.nvu-wm-bubble-body { min-width: 0; display: grid; gap: 3px; }
+.nvu-wm-bubble-title { display: flex; align-items: baseline; gap: 7px; font-weight: 700; font-size: 14px; line-height: 1.2; color: var(--wm-text); }
+.nvu-wm-num { font-family: var(--rh-saira, "Saira NVU", sans-serif); font-style: italic; font-weight: 800; font-stretch: 80%; font-size: 15px; color: var(--wm-acc); letter-spacing: .02em; }
+.nvu-wm-bubble-desc { font-size: 12px; line-height: 1.35; color: var(--wm-desc); text-wrap: balance; }
+.nvu-wm-bubble-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; min-width: 0; }
+.nvu-wm-bubble-foot:has(> .nvu-wm-badge:only-child) { justify-content: flex-start; }
+.nvu-wm-act { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-weight: 700; font-size: 12.5px; color: var(--wm-acc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nvu-wm-act svg { width: 14px; height: 14px; }
+.nvu-wm-badge { flex: none; padding: 3px 10px 2px; font-family: var(--rh-saira, "Saira NVU", sans-serif); font-style: italic; font-weight: 700; font-stretch: 85%;
+  text-transform: uppercase; font-size: 10px; letter-spacing: .06em; line-height: 1.2; white-space: nowrap; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+.nvu-wm-badge.is-ok { color: var(--wm-on-acc); background: var(--wm-acc); }
+.nvu-wm-badge.is-action { color: var(--wm-warn-t); background: var(--wm-warn); }
+.nvu-wm-badge.is-info { color: var(--wm-info-t); background: var(--wm-info); }
+
+/* ── celular deitado: a escolha ocupa a área da direita do Trabalho atual (≈ 298 × 188 px) ── */
+@media (orientation: landscape) and (max-height: 460px) {
+  .nvu-wm-chamfer { line-height: 1.2; }
+  .nvu-wm-pro { --wm-c: 12px; }
+  .nvu-wm-pro-in { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "emblem copy go"; column-gap: 10px; padding: 8px 10px 8px 9px; align-items: center; }
+  .nvu-wm-emblem { width: 40px; height: 40px; align-self: center; clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }
+  .nvu-wm-emblem svg { width: 20px; height: 20px; }
+  .nvu-wm-copy { gap: 3px; }
+  .nvu-wm-title { font-size: 19px; line-height: 19px; gap: 6px; }
+  .nvu-wm-tag { font-size: 14px; padding: 2px 11px 1px; }
+  .nvu-wm-desc { font-size: 11px; line-height: 14px; }
+  .nvu-wm-cta { display: contents; }
+  .nvu-wm-cta > .nvu-wm-dot, .nvu-wm-cta-text { display: none; }
+  .nvu-wm-go { grid-area: go; }
+  .nvu-wm-cta-inline { display: flex; line-height: 14px; }
+  .nvu-wm-print-in { padding: 3px 10px 3px 6px; gap: 9px; }
+  .nvu-wm-print-ic { width: 24px; height: 24px; }
+  .nvu-wm-print-ic svg { width: 15px; height: 15px; }
+  .nvu-wm-print-copy { display: flex; align-items: baseline; gap: 6px; }
+  .nvu-wm-print-copy b { font-size: 12.5px; flex: none; line-height: 16px; }
+  .nvu-wm-print-copy small { font-size: 11px; line-height: 16px; }
+  .nvu-wm-bubble-in { grid-template-columns: 30px minmax(0, 1fr); column-gap: 9px; padding: 5px 9px 5px 8px; align-items: center; }
+  .nvu-wm-plate { width: 30px; height: 30px; }
+  .nvu-wm-plate svg { width: 17px; height: 17px; }
+  .nvu-wm-bubble-body { gap: 2px; }
+  .nvu-wm-bubble-title { font-size: 13px; line-height: 16px; }
+  .nvu-wm-num { font-size: 14px; line-height: 16px; }
+  .nvu-wm-bubble-desc { font-size: 11px; line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nvu-wm-bubble-foot { margin-top: 0; height: 16px; }
+  .nvu-wm-act { font-size: 11.5px; line-height: 16px; }
+  .nvu-wm-act svg { width: 13px; height: 13px; }
+  .nvu-wm-badge { font-size: 9px; line-height: 12px; padding: 2px 9px; }
+}
+
+/* Só o ponto de partida: a entrada termina no valor do próprio cartão (desligado fica a .62) e não prende o toque. */
+@keyframes nvu-wm-rise { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+@keyframes nvu-wm-sheen { 0% { transform: translateX(-70%); } 32%, 100% { transform: translateX(70%); } }
+@keyframes nvu-wm-ping { 0% { opacity: .7; transform: scale(.5); } 70%, 100% { opacity: 0; transform: scale(1.35); } }
+@keyframes nvu-wm-nudge { 0%, 70%, 100% { transform: translateX(0); } 82% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) {
+  .nvu-wm-scope :is(.nvu-wm-pro-wrap, .nvu-wm-chamfer, .nvu-wm-pro-sheen, .nvu-wm-dot, .nvu-wm-go svg),
+  .nvu-wm-scope .nvu-wm-dot::after { animation: none !important; }
+  .nvu-wm-pro-sheen { display: none; }
+}

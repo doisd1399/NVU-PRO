@@ -70,8 +70,14 @@ check("diálogo continua sozinho depois que a permissão é liberada", dialog.in
 check("diálogo só atualiza a permissão ao voltar do Android", dialog.includes('window.addEventListener("focus"') && dialog.includes('document.addEventListener("visibilitychange"'));
 
 // --- copy -----------------------------------------------------------------------------------------------
-check("textos explicam as duas bolhas e as configurações restritas", options.includes("Permitir configurações restritas")
-  && options.includes("Também pode ser usada com a bolha permanente ativada") && options.includes("ao finalizar cada viagem"));
+// 1.0.691 R4: textos curtos; o detalhe de cada tela do Android (inclusive “Permitir configurações restritas”) fica no guia.
+check("textos curtos explicam as duas bolhas", options.includes("Uma autorização vale até encerrar o Modo Pro.")
+  && options.includes("Sempre ativa; captura pedida a cada viagem.") && options.includes("Libere “Sobrepor a outros apps” uma vez.")
+  && options.includes('action: "Abrir guia"'));
+check("temporária primeiro (01) e permanente abaixo (02)", dialog.indexOf('data-testid="pro-bubble-temporary"') > 0
+  && dialog.indexOf('data-testid="pro-bubble-temporary"') < dialog.indexOf('data-testid="pro-bubble-permanent"')
+  && /order="01"[\s\S]{0,80}Bolha temporária/.test(dialog) && /order="02"[\s\S]{0,80}Bolha permanente/.test(dialog)
+  && !dialog.includes("(opção 1)") && options.includes("(opção 2)"));
 check("nenhum código interno de estado é mostrado ao motorista", !dialog.includes("Resultado: {probeStatus.stage}")
   && !dialog.includes("Testar captura autorizada") && dialog.includes("describeProbeStage"));
 check("testes unitários Java existem", fs.existsSync(path.join(root, "android/app/src/test/java/com/nvu/operacional/ProOverlaySetupPolicyTest.java"))

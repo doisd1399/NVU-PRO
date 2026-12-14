@@ -139,8 +139,14 @@ await openProStep({ persistent: true });
 assert.equal(byTestId("pro-bubble-permanent")!.disabled, false);
 assert.match(byTestId("pro-bubble-permanent")!.textContent || "", /Pronta/);
 assert.equal(byTestId("pro-bubble-temporary")!.disabled, false, "a bolha temporária deve aparecer e poder ser tocada com a permanente ativa");
-assert.match(byTestId("pro-bubble-temporary")!.textContent || "", /Autorizar captura e iniciar/);
-assert.match(byTestId("pro-bubble-temporary")!.textContent || "", /Também pode ser usada com a bolha permanente ativada/);
+assert.match(byTestId("pro-bubble-temporary")!.textContent || "", /Autorizar e iniciar/);
+assert.match(byTestId("pro-bubble-temporary")!.textContent || "", /Uma autorização vale até encerrar o Modo Pro/);
+assert.match(byTestId("pro-bubble-temporary")!.textContent || "", /Sem ajustes/);
+// 1.0.691 R4: a temporária vem primeiro (01) e a permanente logo abaixo (02).
+assert.ok(byTestId("pro-bubble-temporary")!.compareDocumentPosition(byTestId("pro-bubble-permanent")!) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
+  "a bolha temporária aparece antes da permanente");
+assert.match(byTestId("pro-bubble-temporary")!.textContent || "", /^01\s*Bolha temporária/);
+assert.match(byTestId("pro-bubble-permanent")!.textContent || "", /^02\s*Bolha permanente/);
 await click(byTestId("pro-bubble-temporary"));
 assert.equal(native.runCalls.length, 1, "a captura deve ser pedida mesmo com a permanente ativa");
 assert.deepEqual(native.runCalls[0], { allowPersistentOverlay: true });
@@ -160,7 +166,7 @@ await click(byTestId("pro-bubble-temporary"));
 await waitFor(() => !!document.querySelector('[role="alert"]'), 8000, "mensagem de captura recusada");
 const denied = document.querySelector('[role="alert"]')!.textContent || "";
 assert.match(denied, /não foi autorizada/);
-assert.match(denied, /bolha permanente \(opção 1\)/, "oferece a bolha permanente que já está pronta");
+assert.match(denied, /bolha permanente \(opção 2\)/, "oferece a bolha permanente que já está pronta");
 assert.ok(!/DENIED/.test(text()));
 assert.deepEqual(selections, []);
 assert.equal(native.stopCalls, 1, "a tentativa recusada não deixa captura pendente");
@@ -191,12 +197,12 @@ await closeAll();
 // ---- 5. permanent not ready: guide opens, then Pro starts by itself when the driver comes back --
 await openProStep({ persistent: false });
 assert.equal(byTestId("pro-bubble-permanent")!.disabled, false);
-assert.match(byTestId("pro-bubble-permanent")!.textContent || "", /Requer liberar no Android/);
-assert.match(byTestId("pro-bubble-permanent")!.textContent || "", /Abrir passo a passo/);
-assert.match(byTestId("pro-bubble-permanent")!.textContent || "", /configurações restritas/);
+assert.match(byTestId("pro-bubble-permanent")!.textContent || "", /Requer permissão/);
+assert.match(byTestId("pro-bubble-permanent")!.textContent || "", /Abrir guia/);
+assert.match(byTestId("pro-bubble-permanent")!.textContent || "", /Sobrepor a outros apps/);
 await click(byTestId("pro-bubble-permanent"));
 assert.equal(native.openOverlayCalls, 1);
-assert.match(byTestId("pro-bubble-permanent")!.textContent || "", /Aguardando você concluir no Android/);
+assert.match(byTestId("pro-bubble-permanent")!.textContent || "", /Aguardando o Android/);
 assert.deepEqual(selections, [], "não inicia antes de a permissão existir");
 native.persistent = true;                      // the driver finished the Android steps and came back
 dom.window.dispatchEvent(new dom.window.Event("focus"));
@@ -241,8 +247,17 @@ for (const stage of ["DENIED", "NOT_GRANTED", "CAPTURE_FAILED", "SERVICE_ERROR",
   assert.ok(!message.text.includes(stage), `${stage} não pode aparecer cru`);
   assert.ok(message.text.length > 20);
 }
-assert.match(describeProbeStage("NOT_GRANTED", { permanentReady: false }).text, /passo a passo/);
-assert.match(describeProbeStage("NOT_GRANTED", { permanentReady: true }).text, /bolha permanente \(opção 1\)/);
+assert.match(describeProbeStage("NOT_GRANTED", { permanentReady: false }).text, /pelo guia \(opção 2\)/);
+assert.match(describeProbeStage("NOT_GRANTED", { permanentReady: true }).text, /bolha permanente \(opção 2\)/);
+// Textos curtos (1.0.691 R4): cada descrição cabe numa linha deitado / duas em pé; sem ação repetindo o selo.
+for (const permanentReady of [true, false]) for (const temporaryActive of [true, false]) for (const temporaryAvailable of [true, false]) {
+  const options = getProBubbleOptions({ permanentReady, temporaryActive, temporaryBusy: false, temporaryAvailable });
+  for (const option of [options.permanent, options.temporary]) {
+    assert.ok(option.description.length <= 52, `descrição curta: ${option.description}`);
+    assert.ok(option.action !== option.badge, `ação não repete o selo: ${option.badge}`);
+  }
+}
+assert.equal(noPlugin.temporary.action, "", "sem captura no aparelho não há ação para tocar");
 
 dom.window.close();
-console.log("PASS diálogo do Modo Pro: duas bolhas sempre oferecidas, temporária pede a captura mesmo com a permanente pronta, recusa tratada, continuação automática com cancelamento, estados sem códigos internos.");
+console.log("PASS diálogo do Modo Pro: duas bolhas sempre oferecidas (temporária primeiro), temporária pede a captura mesmo com a permanente pronta, recusa tratada, continuação automática com cancelamento, estados sem códigos internos.");

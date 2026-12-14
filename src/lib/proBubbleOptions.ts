@@ -8,7 +8,9 @@
  *   session and the receipt of every trip is read from that same capture. It needs no restricted
  *   setting and can be used whether or not the permanent permission is on.
  *
- * Kept free of React so the dialog and the tests read the same rules.
+ * Kept free of React so the dialog and the tests read the same rules. The dialog shows the temporary bubble first
+ * (01) and the permanent one below (02); the copy is short on purpose (1.0.691 R4) and the step-by-step guide on
+ * Android explains each settings screen in detail.
  */
 
 export type ProBubbleBadgeTone = "ok" | "action" | "info";
@@ -17,6 +19,7 @@ export interface ProBubbleOption {
   badge: string;
   badgeTone: ProBubbleBadgeTone;
   description: string;
+  /** Next step for the driver; empty when there is nothing to tap. */
   action: string;
   disabled: boolean;
 }
@@ -44,9 +47,7 @@ export function getProBubbleOptions(input: ProBubbleOptionsInput): ProBubbleOpti
     ? {
         badge: "Pronta",
         badgeTone: "ok",
-        description:
-          "A sobreposição já está autorizada. A bolha fica disponível o tempo todo; ao finalizar cada viagem, "
-          + "o Android pede a autorização de captura do recebimento.",
+        description: "Sempre ativa; captura pedida a cada viagem.",
         action: "Iniciar Modo Pro",
         disabled: false,
       }
@@ -54,19 +55,17 @@ export function getProBubbleOptions(input: ProBubbleOptionsInput): ProBubbleOpti
       ? {
           badge: "Indisponível agora",
           badgeTone: "info",
-          description:
-            "Há uma captura autorizada ativa e, enquanto ela durar, o Android não permite confirmar esta permissão. "
-            + "Para configurar a bolha permanente, encerre antes o Modo Pro pela notificação.",
-          action: "Encerre a captura para configurar",
+          // Enquanto a captura dura o Android não deixa confirmar a sobreposição; encerra-se o Modo Pro pela notificação.
+          description: "Encerre a captura ativa para configurar.",
+          action: "",
           disabled: true,
         }
       : {
-          badge: "Requer liberar no Android",
+          badge: "Requer permissão",
           badgeTone: "action",
-          description:
-            "Autorize “Sobrepor a outros apps” para a NVU. Em APK instalado fora da loja, o Android pode exigir antes "
-            + "“Permitir configurações restritas”: o passo a passo leva a cada tela e o Modo Pro inicia sozinho quando você terminar.",
-          action: "Abrir passo a passo",
+          // O guia leva a cada tela (inclusive “Permitir configurações restritas”) e o Modo Pro inicia sozinho no fim.
+          description: "Libere “Sobrepor a outros apps” uma vez.",
+          action: "Abrir guia",
           disabled: false,
         };
 
@@ -74,27 +73,25 @@ export function getProBubbleOptions(input: ProBubbleOptionsInput): ProBubbleOpti
     ? {
         badge: "Indisponível",
         badgeTone: "info",
-        description: "A captura autorizada não está disponível neste aparelho.",
-        action: "Indisponível",
+        description: "Captura não disponível neste aparelho.",
+        action: "",
         disabled: true,
       }
     : temporaryActive
       ? {
           badge: "Captura ativa",
           badgeTone: "ok",
-          description:
-            "Já existe uma captura autorizada. Toque para continuar o Modo Pro sem pedir a autorização de novo.",
+          description: "Captura já autorizada; continue sem novo pedido.",
           action: temporaryBusy ? "Abrindo…" : "Continuar Modo Pro",
           disabled: false,
         }
       : {
-          badge: "Sem configurações restritas",
+          // Uma autorização de captura vale para o Modo Pro inteiro, sem ajuste nas configurações do Android, e
+          // também pode ser usada com a bolha permanente ativada.
+          badge: "Sem ajustes",
           badgeTone: "info",
-          description:
-            "Uma única autorização de captura de tela vale para todo o Modo Pro: a bolha aparece sem liberar nada nas "
-            + "configurações do Android e o recebimento de cada viagem é lido na mesma captura, sem novo pedido. "
-            + "Também pode ser usada com a bolha permanente ativada. Termina ao encerrar o Modo Pro.",
-          action: temporaryBusy ? "Aguardando autorização…" : "Autorizar captura e iniciar",
+          description: "Uma autorização vale até encerrar o Modo Pro.",
+          action: temporaryBusy ? "Autorizando…" : "Autorizar e iniciar",
           disabled: false,
         };
 
@@ -117,8 +114,8 @@ export const isProProbeFailureStage = (stage: string): boolean => FAILURE_STAGES
 /** Friendly text for a stage reported by the native capture session (never the raw stage code). */
 export function describeProbeStage(stage: string, ctx: { permanentReady: boolean }): ProProbeMessage {
   const fallback = ctx.permanentReady
-    ? " Você pode iniciar com a bolha permanente (opção 1)."
-    : " Você pode liberar a bolha permanente pelo passo a passo (opção 1).";
+    ? " Você pode iniciar com a bolha permanente (opção 2)."
+    : " Você pode liberar a bolha permanente pelo guia (opção 2).";
   switch (stage) {
     case "WAITING_CONSENT":
       return { tone: "progress", text: "Aguardando a sua autorização de captura no Android…" };
