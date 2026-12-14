@@ -62,10 +62,10 @@ const bundle = await build({
   stdin: { sourcefile: "ranking-approved-qa.tsx", resolveDir: root, loader: "tsx", contents: `
 import React,{useState} from "react";import {createRoot} from "react-dom/client";import {MemoryRouter} from "react-router-dom";
 import RankingGlobal from "./src/pages/RankingGlobal";import RankingPremiumPodium from "./src/components/RankingPremiumPodium";import {RankingGamerLeaderboard} from "./src/components/RankingGamerLeaderboard";import {RankingPreviousPeriodCard} from "./src/components/RankingPreviousPeriodCard";
-import {companies} from "ranking-fixtures";
+import {companies} from "ranking-fixtures";import {NvuWordmark} from "./src/components/common/NvuWordmark";
 window.__rawCompanyNames=companies.map(c=>c.name);window.__menuOpened=0;addEventListener("nvu-open-shell-menu",()=>window.__menuOpened++);
 function Edge(){const [scenario,setScenario]=useState("long");window.__setRankingScenario=setScenario;const base=companies.slice(0,3).map((c,i)=>({...c,trips:[193,90,55][i],logo:c.logoUrl,val:9999999999.99}));const items=scenario==="single"?base.slice(0,1):scenario==="missing"?base.map(c=>({...c,logo:""})):base;const money=()=>scenario==="mixed"?"R$ 1.234.567,89 · € 98.765,43":"R$ 9.999.999.999,99";return <div className="nvu-gamer-ranking nvu-ranking-page"><div className="nvu-gamer-content"><RankingPremiumPodium items={items} viewerId="edge" assetType="company" formatCurrency={money} onOpen={()=>{}}/><RankingGamerLeaderboard items={items} viewerId="edge" assetType="company" showPhotos criticalLimit={3} formatCurrency={money} onOpen={()=>{}}/><RankingPreviousPeriodCard leader={base[0]} viewerId="edge" assetType="company" periodLabel="Mês anterior" earnings={money()} comparison={null}/></div></div>;}
-const edge=location.search.includes("edge");createRoot(document.getElementById("root")).render(edge?<Edge/>:<MemoryRouter initialEntries={[{pathname:"/ranking",state:{profileRanking:{type:"entre",simulatorId:"gto",periodType:"mes"}}}]}><div className="nvu-native-android nvu-ranking-overlay" style={{position:"fixed",inset:0,overflowY:"auto"}}><RankingGlobal/></div></MemoryRouter>);
+const edge=location.search.includes("edge");createRoot(document.getElementById("root")).render(edge?<Edge/>:<MemoryRouter initialEntries={[{pathname:"/ranking",state:{profileRanking:{type:"entre",simulatorId:"gto",periodType:"mes"}}}]}><div className="nvu-native-android nvu-ranking-overlay" style={{position:"fixed",inset:0,overflowY:"auto"}}><RankingGlobal/><header className="nvu-admin-header" data-testid="management-wordmark-reference" aria-hidden="true" style={{position:"fixed",visibility:"hidden",pointerEvents:"none"}}><NvuWordmark/></header></div></MemoryRouter>);
 ` },
   bundle: true, write: false, outfile: path.join(output, "fixture.js"), format: "iife", platform: "browser", jsx: "automatic", loader: { ".css": "empty" },
   define: { "process.env.NODE_ENV": '"test"', "import.meta.env.BASE_URL": '"/"' },
@@ -93,7 +93,15 @@ await context.route("**/*", async route => {
 });
 const page = await context.newPage();
 page.on("pageerror", error => errors.push(error.message));
-async function check(name, run) { await run(); results.push({ name, pass: true }); console.log("PASS " + name); }
+async function check(name, run, { independent = false } = {}) {
+  try { await run(); results.push({ name, pass: true }); console.log("PASS " + name); }
+  catch (error) {
+    results.push({ name, pass: false, error: String(error), stack: error.stack });
+    console.error("FAIL " + name, error);
+    await page.screenshot({ path: path.join(output, "failure-" + results.length + ".png"), animations: "disabled" }).catch(() => {});
+    if (!independent) throw error;
+  }
+}
 async function ready() {
   await page.getByTestId("ranking-premium-podium").waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -131,9 +139,20 @@ try {
     await ownProfile.waitFor({ state: "detached" });
   });
   await check("Ranking uses the exact management wordmark",async()=>{
-    const wordmark=await page.locator('.nvu-ranking-app-header .nvu-wordmark').evaluate(n=>{const s=getComputedStyle(n);return [s.fontSize,s.fontWeight,s.letterSpacing];});
-    assert.deepEqual(wordmark,["18px","700","-0.45px"]);
-  });
+    const typography = node => {
+      const s=getComputedStyle(node);
+      return {family:s.fontFamily,size:s.fontSize,weight:s.fontWeight,style:s.fontStyle,stretch:s.fontStretch,spacing:s.letterSpacing,lineHeight:s.lineHeight};
+    };
+    const wordmark=await page.locator('.nvu-ranking-app-header .nvu-wordmark').evaluate(typography);
+    const reference=await page.getByTestId("management-wordmark-reference").locator(".nvu-wordmark").evaluate(typography);
+    console.log("RANKING_WORDMARK",JSON.stringify({wordmark,reference}));
+    assert.deepEqual(wordmark,reference,"Ranking and management must share the same wordmark");
+    assert.match(reference.family,/Saira/i,"Preserve the current HomeRota identity");
+    assert.equal(reference.size,"22px");
+    assert.equal(reference.weight,"800");
+    assert.equal(reference.style,"italic");
+    assert.equal(reference.spacing,"0.88px");
+  }, {independent:true});
   for (const width of [320, 360, 390, 412, 768]) for (const theme of ["light", "dark"]) {
     await page.setViewportSize({ width, height: Math.round(width * 1536 / 691) });
     await page.evaluate(value => { document.documentElement.className = value === "dark" ? "dark" : ""; }, theme);
@@ -164,7 +183,7 @@ try {
       assert.ok(geometry.podium.every(item => Math.abs(item.seatOffset - .25) < .01), JSON.stringify(geometry.podium));
       assert.equal(new Set(geometry.borders).size, 1, "Winner must have the same neutral edge as the other holders");
       assert.equal(await page.locator(".nvu-podium-gold .nvu-gamer-frame").count(), 0);
-    });
+    }, {independent:true});
     if (width === 390) {
       await page.screenshot({ path: path.join(output, `ranking-${theme}-390.png`), animations: "disabled" });
     }
@@ -321,10 +340,15 @@ try {
       if (scenario === "single") assert.equal(await page.locator(".nvu-podium-vacancy").count(), 2);
       if (scenario === "missing") assert.equal(await page.locator(".nvu-podium-initials").count(), 3);
       assert.match(await page.getByTestId("ranking-previous-leader-card").innerText(), /Diferença indisponível/);
-    });
+    }, {independent:true});
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
+  assert.ok(results.every(r=>r.pass), "Independent visual checks failed; see results.json and failure screenshots");
   await fs.writeFile(path.join(output, "results.json"), JSON.stringify({ pass: true, checks: results.length, results, errors, externalRequests: external, limitations: ["Remote/session adapters and profile-modal boundary are fixtures; production Firebase and a physical Android device were not accessed.", "The screenshots use the real RankingGlobal components, generated production CSS and bundled fonts. Native system bars are supplied by Android, outside this WebView fixture."] }, null, 2));
   console.log(`RANKING_APPROVED_VISUAL_PASS (${results.length} checks)`);
+} catch (error) {
+  await fs.writeFile(path.join(output,"results.json"),JSON.stringify({pass:false,checks:results.length,results,errors,externalRequests:external,fatal:String(error),stack:error.stack},null,2));
+  await page.screenshot({path:path.join(output,"failure-final.png"),animations:"disabled"}).catch(()=>{});
+  throw error;
 } finally { await browser.close(); }
