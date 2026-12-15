@@ -158,6 +158,7 @@ export function useVehiclePhoto(identity: VehiclePhotoIdentity | null, companyId
     }
   }
   return {
+    identityKey: key,
     src: state.key === key ? state.src : poster?.src || null,
     pending: state.key === key ? state.pending : poster?.pending || false,
     remoteStatus: remoteStatus?.key === key ? remoteStatus.value : (identity ? "loading" : "missing"),

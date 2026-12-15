@@ -31,7 +31,7 @@ public final class ProOverlayProbeService extends Service {
     private final Handler main = new Handler(Looper.getMainLooper());
     private MediaProjection projection;
     private VirtualDisplay display;
-    private ImageReader reader;
+    private volatile ImageReader reader;
     private HandlerThread frameThread;
     private Handler frameHandler;
     private int frameWidth;
@@ -85,9 +85,17 @@ public final class ProOverlayProbeService extends Service {
     private synchronized void rebindSurface(SimpleAutomationService owner) {
         if (receiptOwner != owner || finished || display == null || reader == null) return;
         try {
-            android.view.Surface surface = reader.getSurface();
+            ImageReader expected = reader;
             display.setSurface(null);
-            display.setSurface(surface);
+            // Separate the two display updates so Android cannot coalesce them
+            // into a no-op on a static receipt. Never reattach a retired reader.
+            owner.getReceiptCaptureHandler().postDelayed(() -> {
+                synchronized (ProOverlayProbeService.this) {
+                    if (receiptOwner != owner || finished || display == null || reader != expected) return;
+                    try { display.setSurface(expected.getSurface()); }
+                    catch (Exception error) { android.util.Log.w("NVU-Pro", "Falha ao religar o leitor", error); }
+                }
+            }, 60L);
         } catch (Exception error) {
             android.util.Log.w("NVU-Pro", "Falha ao pedir novo quadro", error);
         }
@@ -102,7 +110,7 @@ public final class ProOverlayProbeService extends Service {
         if (owner == null || finished || reader == null || display == null || projection == null) return false;
         if (receiptOwner != null && receiptOwner != owner) return false;
         try {
-            return installReceiptReader(owner, false);
+            return installReceiptReader(owner, true);
         } catch (Exception error) {
             receiptOwner = null;
             if (reader != null) reader.setOnImageAvailableListener(this::discardFrame, frameHandler);
@@ -119,24 +127,41 @@ public final class ProOverlayProbeService extends Service {
         windows.getDefaultDisplay().getRealMetrics(metrics);
         int width = Math.max(1, metrics.widthPixels);
         int height = Math.max(1, metrics.heightPixels);
-        if (forceNewReader || width != frameWidth || height != frameHeight) {
-            ImageReader next = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2);
-            ImageReader previous = reader;
-            display.resize(width, height, Math.max(1, metrics.densityDpi));
-            display.setSurface(next.getSurface());
+        if (!forceNewReader && width == frameWidth && height == frameHeight) return true;
+        // A static result may be composed exactly once. Subscribe before binding the
+        // surface, and never reuse the idle reader (it may still have discard callbacks).
+        ImageReader next = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2);
+        ImageReader previous = reader;
+        SimpleAutomationService previousOwner = receiptOwner;
+        try {
+            next.setOnImageAvailableListener(source -> {
+                if (reader == source && receiptOwner == owner && !finished) {
+                    owner.consumeTemporaryCaptureFrame(source, width, height);
+                } else discardFrame(source);
+            }, owner.getReceiptCaptureHandler());
+            if (width != frameWidth || height != frameHeight) {
+                display.resize(width, height, Math.max(1, metrics.densityDpi));
+            }
+            receiptOwner = owner;
             reader = next;
-            frameWidth = width;
-            frameHeight = height;
-            previous.setOnImageAvailableListener(null, null);
-            previous.close();
+            display.setSurface(next.getSurface());
+        } catch (RuntimeException error) {
+            reader = previous;
+            receiptOwner = previousOwner;
+            next.close();
+            throw error;
         }
-        receiptOwner = owner;
-        reader.setOnImageAvailableListener(source -> {
-            SimpleAutomationService current = receiptOwner;
-            if (current == owner && !finished) current.consumeTemporaryCaptureFrame(source, frameWidth, frameHeight);
-            else discardFrame(source);
-        }, owner.getReceiptCaptureHandler());
+        frameWidth = width;
+        frameHeight = height;
+        previous.setOnImageAvailableListener(null, null);
+        previous.close();
         return true;
+    }
+
+    private synchronized void resizeReceiptReader(SimpleAutomationService owner) {
+        if (finished || receiptOwner != owner || display == null) return;
+        try { installReceiptReader(owner, false); }
+        catch (RuntimeException error) { android.util.Log.w("NVU-Pro", "Falha ao redimensionar captura", error); }
     }
 
     private synchronized void detachReceiptReader(SimpleAutomationService owner) {
@@ -191,6 +216,12 @@ public final class ProOverlayProbeService extends Service {
             projection = manager.getMediaProjection(intent.getIntExtra("resultCode", 0), data);
             if (projection == null) throw new IllegalStateException("Captura não iniciada");
             projection.registerCallback(new MediaProjection.Callback() {
+                @Override public void onCapturedContentResize(int width, int height) {
+                    SimpleAutomationService owner = receiptOwner;
+                    if (owner != null && width > 0 && height > 0) {
+                        owner.getReceiptCaptureHandler().post(() -> resizeReceiptReader(owner));
+                    }
+                }
                 @Override public void onStop() {
                     ready = false;
                     main.post(() -> finish("STOPPED", "Captura encerrada pelo Android"));
@@ -209,6 +240,7 @@ public final class ProOverlayProbeService extends Service {
             display = projection.createVirtualDisplay("NVU Pro temporary overlay",
                 width, height, Math.max(1, metrics.densityDpi),
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.getSurface(), null, main);
+            if (display == null) throw new IllegalStateException("Tela virtual indisponível");
             boolean granted = Settings.canDrawOverlays(this);
             if (!granted) {
                 finish("NOT_GRANTED", "O Android não concedeu sobreposição temporária nesta instalação");
@@ -241,7 +273,7 @@ public final class ProOverlayProbeService extends Service {
         stopSelf();
     }
 
-    @Override public void onDestroy() {
+    @Override public synchronized void onDestroy() {
         if (active == this) active = null;
         finished = true;
         ready = false;

@@ -125,10 +125,38 @@
   .nvu-current-op[data-layout="split"] { grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: 14px 20px; padding: 14px; }
 }
 
-/* Trabalho atual em pé (1.0.684): o cartão como era antes da tela deitada — cantos arredondados no cartão, na foto e nos números.
-   O chanfro da 1.0.683 (HomeRota.css) continua deitado, no computador e nos outros cartões. */
+/* The inner photo and counters keep the compact portrait treatment. */
 @media (orientation: portrait) {
-  html:root body .nvu-driver-op-card.nvu-central-operation:not([data-layout="split"]) { border-radius: 16px !important; corner-shape: round; }
   html:root body .nvu-driver-op-card:not([data-layout="split"]) .nvu-central-vehicle-photo { border-radius: 12px !important; clip-path: none; }
   html:root body .nvu-driver-op-card:not([data-layout="split"]) .nvu-central-operation-stats { border-radius: 12px !important; corner-shape: round; }
+}
+
+/* Reuse the two diagonal cuts of Resumo operacional, scoped to the driver's card. */
+html:root body .nvu-driver-op-card.nvu-central-operation,
+.nvu-work-dialog {
+  --work-cut: clamp(13px, 1.65vmin, 17px);
+  clip-path: polygon(var(--work-cut) 0,100% 0,100% calc(100% - var(--work-cut)),calc(100% - var(--work-cut)) 100%,0 100%,0 var(--work-cut));
+  border-radius: 0 !important;
+  border: 1px solid var(--central-line);
+  background-image: linear-gradient(135deg,var(--central-accent) 0 calc(var(--work-cut)*.707),transparent calc(var(--work-cut)*.707 + 1px)),
+    linear-gradient(-45deg,var(--central-line) 0 calc(var(--work-cut)*.707),transparent calc(var(--work-cut)*.707 + 1px));
+}
+.nvu-current-back .nvu-work-tools { margin-inline-start:auto; display:flex; gap:6px; flex:none; align-items:center; }
+html:root body .nvu-current-back .nvu-work-tools button {
+  border-radius: 9px; width: 38px; height: 38px; color:var(--driver-text);
+  background:color-mix(in srgb,currentColor 6%,transparent); border:1px solid color-mix(in srgb,currentColor 10%,transparent);
+}
+.nvu-current-back .nvu-work-tools button:is(:active,:focus-visible) { color:#22b8ae; }
+.nvu-work-dialog { display:flex; flex-direction:column; width:min(100%,720px); color:var(--central-text); background-color:var(--central-paper); padding:16px; gap:14px; }
+.dark .nvu-work-dialog { background-color:var(--central-card,#191b1d); }
+.nvu-work-dialog[data-panel="photo"] { width:min(100%,400px); }
+.nvu-work-dialog > header, .nvu-work-dialog[data-panel="photo"] footer { display:flex; gap:10px; align-items:center; justify-content:space-between; }
+.nvu-work-dialog > header h2 { font-size:18px; font-weight:700; border-inline-start:3px solid var(--central-accent); padding-inline-start:10px; }
+.nvu-work-dialog > header button { padding:8px; }
+.nvu-work-dialog[data-panel="photo"] footer { margin-top:18px; justify-content:flex-end; flex-wrap:wrap; }
+.nvu-work-dialog[data-panel="photo"] footer button { padding:10px 14px; border-radius:8px; font-weight:600; }
+.nvu-work-dialog[data-panel="photo"] footer button:last-child { background:#5ed3c7; color:#102123; }
+@media (max-width:360px) {
+  html:root body .nvu-current-back { gap:5px; }
+  html:root body .nvu-current-back h2 { font-size:16px; }
 }

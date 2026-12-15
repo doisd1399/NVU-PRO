@@ -81,10 +81,10 @@ if(audit489) secondary.delete("VehiclesTab.tsx");
 const bundle = await build({
   stdin: { resolveDir: root, sourcefile: "central-ui-qa.tsx", loader: "tsx", contents: `
 import React from "react";import {createRoot} from "react-dom/client";import {MemoryRouter,Routes,Route,useLocation,useNavigate} from "react-router-dom";
-import AdminLayout from "./src/layouts/AdminLayout";import Fleet from "./src/pages/admin/Fleet";import {WorkspaceSwipeNavigation} from "./src/components/WorkspaceSwipeNavigation";import {WorkspaceScrollMemory} from "./src/components/common/WorkspaceScrollMemory";
+import {ActivityIndicator} from "./src/components/common/ActivityIndicator";import {beginActivity} from "./src/lib/activity";window.qaBegin=beginActivity;import AdminLayout from "./src/layouts/AdminLayout";import Fleet from "./src/pages/admin/Fleet";import {WorkspaceSwipeNavigation} from "./src/components/WorkspaceSwipeNavigation";import {WorkspaceScrollMemory} from "./src/components/common/WorkspaceScrollMemory";
 function TrackedFleet(){React.useState(()=>++window.__fleetMounts);return <Fleet/>;}
 function Probe(){const location=useLocation(),navigate=useNavigate();window.__route={pathname:location.pathname,state:location.state};window.__go=navigate;return null;}
-createRoot(document.getElementById("root")).render(<MemoryRouter initialEntries={[{pathname:"/admin/fleet",state:{activeTab:"operations"}}]}><Probe/><WorkspaceScrollMemory scope="qa:driver:dc"/><WorkspaceSwipeNavigation/><Routes><Route path="/admin" element={<AdminLayout/>}><Route path="fleet" element={<TrackedFleet/>}/><Route path="*" element={<div>Destino</div>}/></Route><Route path="*" element={<div>Outra página</div>}/></Routes></MemoryRouter>);
+createRoot(document.getElementById("root")).render(<MemoryRouter initialEntries={[{pathname:"/admin/fleet",state:{activeTab:"operations"}}]}><ActivityIndicator/><Probe/><WorkspaceScrollMemory scope="qa:driver:dc"/><WorkspaceSwipeNavigation/><Routes><Route path="/admin" element={<AdminLayout/>}><Route path="fleet" element={<TrackedFleet/>}/><Route path="*" element={<div>Destino</div>}/></Route><Route path="*" element={<div>Outra página</div>}/></Routes></MemoryRouter>);
 ` }, bundle: true, write: false, outfile: path.join(output, "fixture.js"), format: "iife", platform: "browser", jsx: "automatic", loader: { ".css": "empty" },
   define: { "process.env.NODE_ENV": '"test"', "import.meta.env.BASE_URL": '"/"', "import.meta.env.PROD": "false" },
   plugins: [{name:'rota674-firestore-stub',setup(plugin){plugin.onResolve({filter:/^firebase\/firestore$/},args=>/\/src\//.test(args.importer.split(path.sep).join("/"))&&!/\/(OperationsTab|useOperationalGoal)\.tsx?$/.test(args.importer.split(path.sep).join("/"))?{path:'firestore',namespace:'rota674-firestore'}:undefined);plugin.onLoad({filter:/.*/,namespace:'rota674-firestore'},()=>({contents:ROTA674_FIRESTORE,loader:'js'}));}}, { name: "central-remote-adapters", setup(plugin) {
@@ -138,6 +138,47 @@ async function listState(){
 }
 try {
   await fresh();
+await check("Arrasto visível antes de soltar; reversão e cancelamento", async () => {
+ const run=async(type,dx,dy=0)=>page.evaluate(({type,dx,dy})=>{
+   const node=document.querySelector(".nvu-central-intro")||document.querySelector("main");
+   const touch=new Touch({identifier:1,target:node,clientX:210+dx,clientY:270+dy});
+   const ev=new TouchEvent(type,{bubbles:true,cancelable:true,touches:type==="touchend"?[]:[touch],changedTouches:[touch]});
+   node.dispatchEvent(ev);
+   const drag=document.querySelector(".nvu-swiping");
+   return {prevented:ev.defaultPrevented,x:drag?getComputedStyle(drag).translate:"",route:window.__route.pathname,preview:!!document.querySelector(".nvu-swipe-preview")};
+ },{type,dx,dy});
+ await run("touchstart",0);
+ const first=await run("touchmove",-8);
+ console.log("first",first);
+ assert(first.prevented && first.x.startsWith("-8px") && first.preview && first.route==="/admin/fleet");
+ assert((await run("touchmove",-103)).x.startsWith("-103px"));
+ assert((await run("touchmove",-18)).x.startsWith("-18px"));
+ await run("touchcancel",-18);
+ assert.equal(await page.locator(".nvu-swiping,.nvu-swipe-preview").count(),0);
+ await run("touchstart",0);
+ assert.equal((await run("touchmove",-13,96)).prevented,false);
+ await run("touchend",-13,96);
+ assert.equal((await run("touchstart",0)).route,"/admin/fleet");
+ await run("touchmove",-125);
+ await page.waitForTimeout(850);
+ await run("touchend",-125);
+ await page.waitForFunction(()=>window.__route.pathname==="/admin/history",null,{timeout:3500});
+ await page.waitForTimeout(300);
+ assert.equal(await page.locator(".nvu-swiping,.nvu-swipe-preview").count(),0);
+ await page.evaluate(()=>window.__go(-1));await ready();
+});
+await check("Indicador à esquerda do sino, sem salto e sem sobreposição",async()=>{
+ const bell=page.locator(".nvu-notification-trigger").first();
+ const before=await bell.boundingBox();
+ await page.evaluate(()=>{window.end=window.qaBegin()});
+ const ind=page.locator(".nvu-activity.is-on");
+ await ind.waitFor({timeout:2500});
+ const a=await ind.boundingBox(),b=await bell.boundingBox();
+ console.log({a,b}); assert.equal(a.width,14);assert(a.x+a.width<b.x);assert(Math.abs(a.y+a.height/2-b.y-b.height/2)<1);assert.deepEqual(before,b);
+ await page.evaluate(()=>window.end());
+ await ind.waitFor({state:"detached",timeout:2500});
+});
+
   await check("Tema Rota na Central de gestão (escuro)", async () => {
     await setTheme("dark"); assert.equal(await rota(), true);
     const s = await page.evaluate(() => ({ body: getComputedStyle(document.body).backgroundColor, header: getComputedStyle(document.querySelector(".nvu-admin-header")).backgroundColor, dock: getComputedStyle(document.querySelector(".nvu-driver-dock")).backgroundColor,
@@ -146,9 +187,12 @@ try {
     assert.equal(s.body, "rgb(17, 18, 19)", JSON.stringify(s)); assert.equal(s.header, "rgb(17, 18, 19)", JSON.stringify(s)); assert.equal(s.dock, "rgb(25, 27, 29)", JSON.stringify(s));
     assert.match(s.summary, /^polygon/); assert.equal(s.actions, "rgba(0, 0, 0, 0)"); assert.equal(s.row, "rgb(25, 27, 29)"); assert.match(s.progress, /^polygon/); assert.match(s.earnings, /Saira NVU/); assert.match(s.wordmark, /Saira NVU/);
   });
-  await check("Ganhos e viagens estáticos; meta mantém animação", async () => {
+  await check("Ganhos, viagens e meta animados com valores finais exatos", async () => {
     const dashboard=page.getByTestId("management-dashboard");
-    assert.equal(await dashboard.locator(".nvu-central-financial-metrics .nvu-animated-metric").count(),0);
+    const metrics = dashboard.locator(".nvu-central-financial-metrics .nvu-animated-metric");
+    assert.equal(await metrics.count(), 2);
+    await page.waitForFunction(() => [...document.querySelectorAll(".nvu-central-financial-metrics .nvu-animated-metric")]
+      .every(node => node.dataset.animating === "false" && node.dataset.displayValue === node.getAttribute("aria-label")), null, {timeout: 6000});
     assert.ok((await dashboard.locator(".nvu-central-earnings strong").first().innerText()).trim().length>0);
     assert.match(await dashboard.locator(".nvu-central-trip-count").innerText(),/\d/);
     assert.equal(await dashboard.locator(".nvu-central-goal .nvu-premium-progress").count(),1);

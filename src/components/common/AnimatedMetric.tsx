@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
 import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 import { NVU_METRIC_MAX_FRAME_STEP_MS, NVU_METRIC_MOTION_MS, nvuMetricEase, prefersReducedMotion, whenMotionVisible } from "./metricMotion";
 
@@ -18,7 +18,7 @@ export function parseMetric(text: string): ParsedMetric | null {
  * throughout, so finance values, copying and assistive readers stay exact.
  * 1.0.692: conta a cada visita (e ao girar a tela), mas só quando o número está à vista; um valor que
  * muda com a página aberta conta a partir do valor mostrado, sem voltar a zero. */
-export function AnimatedMetric({ value }: { value: string | number }) {
+export const AnimatedMetric = memo(function AnimatedMetric({ value }: { value: string | number }) {
   const text = String(value);
   const horizontal = useHorizontalLayout();
   const ref = useRef<HTMLSpanElement>(null);
@@ -33,7 +33,7 @@ export function AnimatedMetric({ value }: { value: string | number }) {
     const node = ref.current;
     const target = parseMetric(text);
     const settle = () => { live.current = null; shown.current = text; setDisplay(text); };
-    if (!node || !target || prefersReducedMotion() || shown.current === text) { settle(); return; }
+    if (!node || !target || (target.number === 0 && !shown.current && live.current === null) || prefersReducedMotion() || shown.current === text) { settle(); return; }
     const from = shown.current ? parseMetric(shown.current) : null;
     const compatible = Boolean(from && from.digits === target.digits && from.prefix === target.prefix && from.suffix === target.suffix);
     const start = live.current ?? (compatible ? from!.number : 0);
@@ -60,4 +60,4 @@ export function AnimatedMetric({ value }: { value: string | number }) {
     return () => { stop(); cancelAnimationFrame(frame); };
   }, [text, horizontal]);
   return <span ref={ref} className="nvu-animated-metric" aria-label={text} data-animating={display !== text ? "true" : "false"} data-display-value={display}><span aria-hidden="true">{text}</span></span>;
-}
+});

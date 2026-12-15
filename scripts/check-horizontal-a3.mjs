@@ -57,15 +57,36 @@ export async function checkHorizontal(page, driver) {
     await page.locator(".a3-job").click();
     const start = page.locator(".nvu-current-op-page .nvu-driver-start-work");
     await start.waitFor();
-    // R2 uses the approved neutral button without the former A3 reflection.
+    // Keep the neutral fill and use the same reflection as the portrait button.
     const startStyle = await start.evaluate(el => {
       const cs = getComputedStyle(el), reflection = getComputedStyle(el, "::after");
       return { background: cs.backgroundColor, color: cs.color,
         reflection: reflection.display, animation: reflection.animationName };
     });
     assert.deepEqual(startStyle, { background: "rgb(37, 43, 48)", color: "rgb(255, 255, 255)",
-      reflection: "none", animation: "none" });
+      reflection: "block", animation: "nvu-operation-start-reflection" });
     assert(await start.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+    const tools = page.locator(".nvu-current-back .nvu-work-tools");
+    assert.equal(await tools.getByRole("button").count(), 2);
+    await tools.getByRole("button", {name:"Ver fila operacional"}).click();
+    await page.getByRole("dialog", {name:"Fila operacional"}).waitFor();
+    await page.getByRole("button", {name:"Fechar",exact:true}).first().click();
+    await tools.getByRole("button", {name:/Ver histórico de viagens/}).click();
+    const history = page.getByRole("dialog", {name:"Viagens da operação"});
+    await history.waitFor();
+    await history.getByRole("button", {name:"Fechar",exact:true}).click();
+    await page.evaluate(() => window.__scenario({noPhoto:true}));
+    await page.getByTestId("vehicle-photo-alert").waitFor();
+    await start.click();
+    const blocked = page.getByRole("dialog", {name:"Foto do veículo obrigatória"});
+    await blocked.waitFor();
+    assert.match(await blocked.innerText(), /Adicione a foto do veículo em Trabalho atual para iniciar os trabalhos/);
+    assert.equal(await page.locator(".nvu-inline-work-modes").count(),0);
+    const file = page.waitForEvent("filechooser");
+    await blocked.getByRole("button",{name:"Adicionar foto"}).click();
+    await (await file).setFiles([]);
+    await page.evaluate(() => window.__scenario({noPhoto:false}));
+    await page.getByTestId("vehicle-photo-alert").waitFor({state:"detached"});
     const media = page.locator(".nvu-current-op-media");
     const mediaBefore = await media.boundingBox();
     const mediaContent = await media.innerHTML();
@@ -88,7 +109,7 @@ export async function checkHorizontal(page, driver) {
     await page.setViewportSize({width:915,height:412});
     await start.waitFor();
     assert.equal(await invite.count(), 0, "Returning from portrait resets the PRO invitation");
-    await page.locator(".nvu-current-back button").click();
+    await page.getByRole("button",{name:"Voltar ao painel do motorista",exact:true}).click();
     await page.locator(".a3-job").waitFor();
   }
 }

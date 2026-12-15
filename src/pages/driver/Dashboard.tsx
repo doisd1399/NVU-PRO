@@ -54,7 +54,7 @@ import {
   User as UserIcon,
   ChevronDown,
   Lock,
-  History,
+  History, ListOrdered,
   Activity,
   Award,
   Check,
@@ -97,7 +97,8 @@ import { launchSimpleAutomation, simpleAutomationStatusMessage } from "../../ser
 import { ensureOperationIntegrity } from "../../services/operationIntegrityGuard";
 import { useVehiclePhoto, type VehiclePhotoController } from "../../hooks/useVehiclePhoto";
 import { VehiclePhotoReminder } from "../../components/driver/VehiclePhotoReminder";
-import { resolveVehiclePhotoOperationSimulatorId } from "../../lib/vehiclePhotoIdentity";
+import { workPhotoGate } from "../../lib/workPhotoGate";
+import { resolveVehiclePhotoOperationSimulatorId, vehiclePhotoKey } from "../../lib/vehiclePhotoIdentity";
 import GtoObserverSetup from "../../components/GtoObserverSetup";
 
 import { cn, getNomeContratoHistorico } from "../../lib/utils";
@@ -367,10 +368,13 @@ function DashboardComponent({
     [companies, myJob?.companyId, activeCompanyId],
   );
   const currentOperationInfoScope = `${resultScope}|${myJob?.id || ""}|${location.key}|${operationCardOnly}`;
+  const [workPanel, setWorkPanel] = useState<"photo" | "queue" | "trips" | null>(null);
   const isOperationInfoOpen = operationInfoScope === currentOperationInfoScope;
   useEffect(() => {
     setOperationInfoScope(null);
-  }, [currentOperationInfoScope]);
+    setWorkPanel(null);
+    setIsGtoModeDialogOpen(false);
+  }, [currentOperationInfoScope, myJob?.vehicleId]);
   const currentOperationInfo = useMemo(() => myJob && contract
     ? buildInProgressOperationSummary({
         job: myJob, contract, trips: currentOperationTrips, companies, now,
@@ -401,7 +405,18 @@ function DashboardComponent({
   const needsVehiclePhoto = Boolean(!vehiclePhotoOverride && myJob && vehicle?.id && ownVehiclePhoto.remoteStatus === "missing" && !displayedVehiclePhoto && !vehiclePhotoPending && !vehiclePhotoBusy);
   const showVehiclePhotoReminder = needsVehiclePhoto && photoReminderLater !== myJob?.id;
   // O aviso dentro da região da foto não depende de "Depois": a operação só começa de verdade depois dela, e o aviso some quando a foto é adicionada.
-  const vehiclePhotoMissing = Boolean(!vehiclePhotoOverride && vehicle?.id && ownVehiclePhoto.remoteStatus === "missing" && !displayedVehiclePhoto && !vehiclePhotoPending && !vehiclePhotoBusy);
+  const operationPhoto = vehiclePhotoOverride || ownVehiclePhoto;
+  const photoGate = workPhotoGate(activeVehiclePhotoIdentity ? vehiclePhotoKey(activeVehiclePhotoIdentity) : "", operationPhoto);
+  const vehiclePhotoMissing = photoGate === "missing";
+  const requireWorkPhoto = () => {
+    if (photoGate === "ready") return true;
+    setIsGtoModeDialogOpen(false);
+    if (photoGate === "identity") toast.message("Aguarde a identificação do veículo da operação.");
+    else if (photoGate === "saving") toast.message("Aguarde o salvamento da foto do veículo.");
+    else if (photoGate === "loading") toast.message("Verificando a foto do veículo. Tente novamente em instantes.");
+    else setWorkPanel("photo");
+    return false;
+  };
   const postponeVehiclePhotoReminder = () => { const id = myJob?.id || ""; setPhotoReminderLater(id); try { sessionStorage.setItem("nvu:vehicle-photo-later", id); } catch { /* sem armazenamento: vale só nesta tela */ } };
 
   const onVehiclePhotoSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -512,6 +527,7 @@ function DashboardComponent({
       return;
     }
 
+    if (!requireWorkPhoto()) return;
     if (isSimpleAutomationWork || isGtoWork) {
       prefetchWorkModeAvailability();
       setIsGtoModeDialogOpen(true);
@@ -686,7 +702,7 @@ function DashboardComponent({
   };
 
   const handleGtoModeSelect = async (mode: GtoWorkMode) => {
-    if (workModePendingRef.current) return;
+    if (workModePendingRef.current || !requireWorkPhoto()) return;
     workModePendingRef.current = true;
     setIsWorkModeChecking(true);
     try { await selectWorkMode(mode); }
@@ -1327,7 +1343,7 @@ function DashboardComponent({
             enabled: (isSimpleAutomationWork || isGtoWork) && !maintenanceMode,
             open: isGtoModeDialogOpen,
             content: workModeChooser(true),
-            onToggle: () => setIsGtoModeDialogOpen(value => !value),
+            onToggle: () => { if (isGtoModeDialogOpen) setIsGtoModeDialogOpen(false); else void handleTripAction(); },
             onClose: () => setIsGtoModeDialogOpen(false),
             onOpen: () => { void handleTripAction(); },
             // Em pé e deitado o aviso aparece no próprio cartão, no lugar da escolha do modo (1.0.691).
@@ -1336,7 +1352,7 @@ function DashboardComponent({
               : undefined,
             onCloseMaintenance: () => setMaintenanceMode(null),
           }}
-          photo={{ src: displayedVehiclePhoto, busy: vehiclePhotoBusy, canEdit: Boolean(vehicle?.id), error: vehiclePhotoError || undefined, pending: vehiclePhotoPending, missing: vehiclePhotoMissing,
+          photo={{ onLoad: operationPhoto.onImageLoad, onError: operationPhoto.onImageError, src: displayedVehiclePhoto, busy: vehiclePhotoBusy, canEdit: Boolean(vehicle?.id), error: vehiclePhotoError || undefined, pending: vehiclePhotoPending, missing: vehiclePhotoMissing,
             inputRef: photoInputRef, onFileSelected: onVehiclePhotoSelected, onPick: () => photoInputRef.current?.click() }}
           info={{ id: operationInfoId, open: isOperationInfoOpen, onOpen: () => setOperationInfoScope(currentOperationInfoScope) }}
           finish={operationReadyForManualFinish ? {
@@ -1377,7 +1393,29 @@ function DashboardComponent({
       {!operationCardOnly && <div className="nvu-current-back" data-testid="current-operation-back">
         <button type="button" onClick={() => setCurrentOpen(false)} aria-label="Voltar ao painel do motorista"><ArrowLeft size={18} aria-hidden="true" /></button>
         <h2>Trabalho atual</h2>
+        <div className="nvu-work-tools">
+          <button type="button" title="Fila operacional" aria-label="Ver fila operacional" onClick={() => setWorkPanel("queue")}><ListOrdered size={19} /></button>
+          <button type="button" title="Viagens da operação" aria-label="Ver histórico de viagens da operação atual" onClick={() => setWorkPanel("trips")}><History size={19} /></button>
+        </div>
       </div>}
+      {workPanel && <ModalPortal label={workPanel === "photo" ? "Foto do veículo obrigatória" : workPanel === "queue" ? "Fila operacional" : "Viagens da operação"} onClose={() => setWorkPanel(null)}>
+        <div className="fixed inset-0 grid place-items-center bg-black/65 p-3" onClick={e => { if (e.target === e.currentTarget) setWorkPanel(null); }}>
+          <section className="nvu-work-dialog nvu-central-palette nvu-viewport-modal-card" data-panel={workPanel}>
+            <header><h2>{workPanel === "photo" ? "Foto do veículo obrigatória" : workPanel === "queue" ? "Fila operacional" : "Viagens da operação"}</h2>
+              <button type="button" aria-label="Fechar" onClick={() => setWorkPanel(null)}><X size={20}/></button>
+            </header>
+            <div className="nvu-modal-body">
+              {workPanel === "photo" ? <>
+                <p role="alert">{photoGate === "unavailable" ? "Não foi possível conferir a foto salva. Verifique a conexão ou escolha outra foto." : "Adicione a foto do veículo em Trabalho atual para iniciar os trabalhos."}</p>
+                <footer><button type="button" onClick={() => setWorkPanel(null)}>Voltar</button>
+                  <button type="button" onClick={() => { setWorkPanel(null); photoInputRef.current?.click(); }}>Adicionar foto</button></footer>
+              </> : workPanel === "trips" ? operationTripHistory : hasAutomaticQueues
+                ? <AutomaticDriverQueue variant="tab" blocked={operationalSuspension.active}/>
+                : <p>{automatic?.loading ? "Carregando fila…" : automatic?.error ? "Não foi possível carregar a fila." : "Nenhuma operação na fila."}</p>}
+            </div>
+          </section>
+        </div>
+      </ModalPortal>}
         {paintDialogOpen && createPortal(
         <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/70 p-3" onClick={() => setPaintDialogOpen(false)}>
           <section role="dialog" aria-modal="true" aria-label="Pinturas disponíveis" className="w-full max-w-md max-h-[85dvh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-nvu-line bg-white dark:bg-nvu-surface p-5 text-slate-900 dark:text-white shadow-2xl" onClick={e => e.stopPropagation()}>

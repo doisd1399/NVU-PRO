@@ -964,7 +964,7 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
         {renderWorkspaceHeading()}
 
         {(visitedTabs.has("activity") || activeTab === "activity") &&
-          <RetainedPanel active={activeTab === "activity"}>
+          <RetainedPanel swipeTab="activity" active={activeTab === "activity"}>
             <HistoryReadCoverageNotice coverage={driverTripState.coverage} hasError={Boolean(driverTripState.error)} error={driverTripState.error} readCoverage={driverTripState.readCoverage} />
             <TripHistory key={`${currentUser.id}:${activeCompanyId}:activity`}
               compactDriverView hideHeader hideHeaderActions hideDriverFilter mode="driver"
@@ -974,7 +974,7 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
           </RetainedPanel>}
 
         {(visitedTabs.has("results") || activeTab === "results") &&
-          <RetainedPanel active={activeTab === "results"}>
+          <RetainedPanel swipeTab="results" active={activeTab === "results"}>
             <HistoryReadCoverageNotice coverage={driverTripState.coverage} hasError={Boolean(driverTripState.error)} error={driverTripState.error} readCoverage={driverTripState.readCoverage} />
             <DriverResults key={`${currentUser.id}:${activeCompanyId}:results`} trips={resultTrips}
               loading={driverTripsLoading} onTripsReport={() => selectProfilePage("reports")}
@@ -982,7 +982,7 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
           </RetainedPanel>}
 
         {(visitedTabs.has("profile") || activeTab === "profile") && (
-          <RetainedPanel active={activeTab === "profile"} className="space-y-6 sm:space-y-8">
+          <RetainedPanel swipeTab="profile" active={activeTab === "profile"} className="space-y-6 sm:space-y-8">
             <HistoryReadCoverageNotice coverage={driverTripState.coverage} hasError={Boolean(driverTripState.error)} error={driverTripState.error} readCoverage={driverTripState.readCoverage} />
             {/* Driver Details Info Card */}
             {isInfoOpen && (
@@ -1171,7 +1171,7 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
         )}
 
         {(visitedTabs.has("dashboard") || activeTab === "dashboard" || visitedTabs.has("operations") || activeTab === "operations") && (
-          <RetainedPanel active={activeTab === "dashboard" || activeTab === "operations"} className="nvu-ops-card-panel">
+          <RetainedPanel swipeTab="dashboard" active={activeTab === "dashboard" || activeTab === "operations"} className="nvu-ops-card-panel">
             {showSecondary && <>
               {activeTab === "operations" && <h2 className="nvu-driver-section-title">Operação ativa</h2>}
               <Dashboard

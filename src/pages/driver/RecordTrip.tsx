@@ -62,6 +62,9 @@ import { SyncManager } from "../../services/syncManager";
 import { isConnectivityError, isDefinitelyOffline } from "../../lib/connectivity";
 import { persistOfflineReceipt, removeOfflineReceipt } from "../../lib/offlineReceiptStore";
 import { firebaseTripSyncAdapter } from "../../services/sync/FirebaseTripSyncAdapter";
+import { workPhotoGate } from "../../lib/workPhotoGate";
+import { useVehiclePhoto } from "../../hooks/useVehiclePhoto";
+import { resolveVehiclePhotoOperationSimulatorId, vehiclePhotoKey } from "../../lib/vehiclePhotoIdentity";
 import { launchGtoWork } from "../../services/gtoWorkLauncher";
 import { ensureOperationIntegrity } from "../../services/operationIntegrityGuard";
 import { useDriverTrips } from "../../hooks/useDriverTrips";
@@ -219,6 +222,13 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
   useEffect(() => {
     printDiagnostic.clear();
   }, [currentUser?.id, activeCompanyId, activeJob?.id, printDiagnostic.clear]);
+  // A direct launch from the legacy GTO chooser must respect the same rule.
+  // Existing receipt uploads and in-flight trips are never gated here.
+  const photoSimulator = activeJob && resolvedSimulatorCode === "GTO" && !isGtoPrintMode
+    ? resolveVehiclePhotoOperationSimulatorId(activeJob, currentCompany, "", simulators as any[], companies as any[], [activeContract]) : "";
+  const photoIdentity = photoSimulator && activeJob?.vehicleId && currentUser?.id
+    ? { userId: currentUser.id, simulatorId: photoSimulator, vehicleId: activeJob.vehicleId } : null;
+  const launchPhoto = useVehiclePhoto(photoIdentity, activeCompanyId || "");
   const activeJobPendingOffline = activeJob ? SyncManager.getPendingRegistrationCount(activeJob.id) : 0;
   const activeJobProgress = activeJob
     ? deriveCurrentOperationProgress(activeJob as any, driverTripState.trips, currentUser?.id)
@@ -420,6 +430,15 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
 
   if (resolvedSimulatorCode === "GTO" && !isGtoPrintMode) {
     const startGto = async () => {
+      const gate = workPhotoGate(photoIdentity ? vehiclePhotoKey(photoIdentity) : "", launchPhoto);
+      if (gate !== "ready") {
+        if (gate === "loading" || gate === "saving") toast.message("Verificando a foto do veículo. Aguarde um instante.");
+        else {
+          toast.error("Adicione a foto do veículo em Trabalho atual para iniciar os trabalhos.");
+          navigate("/driver/profile?current=1", { state: { profileTab: "dashboard" } });
+        }
+        return;
+      }
       try {
         const result = await launchGtoWork({
           driverId: currentUser.id,

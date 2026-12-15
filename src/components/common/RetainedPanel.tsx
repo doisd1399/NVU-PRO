@@ -12,15 +12,15 @@ export function PanelLoading() {
 
 /** Retain drafts/filters while pausing hidden effects. The page's established
  * Suspense boundary owns loading, so a new panel cannot flash a fresh fallback. */
-export function RetainedPanel({ active, children, className, keepEffects = false }: {
-  active: boolean; children: ReactNode; className?: string; keepEffects?: boolean;
+export function RetainedPanel({ active, children, className, swipeTab, keepEffects = false }: {
+  active: boolean; children: ReactNode; className?: string; swipeTab?: string; keepEffects?: boolean;
 }) {
   if (keepEffects) return <div hidden={!active} inert={!active} className={className} data-nvu-panel-active={active ? "true" : "false"}>
     {children}
   </div>;
   return (
     <Activity mode={active ? "visible" : "hidden"}>
-      <div className={className} data-nvu-panel-active={active ? "true" : "false"}>
+      <div className={className} data-swipe-tab={swipeTab} data-nvu-panel-active={active ? "true" : "false"}>
         {children}
       </div>
     </Activity>

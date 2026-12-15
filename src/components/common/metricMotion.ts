@@ -57,9 +57,13 @@ export function whenMotionVisible(node: Element, start: () => void): () => void 
     watchLongTasks();
     let first: number | null = null;
     let previous: number | null = null;
+    // Cold-start summaries share a short settling window even before the
+    // first long-task observer delivery. Other counters keep their normal cadence.
+    const summary = node.closest?.(".nvu-central-summary");
     let lastSlow = Number.NEGATIVE_INFINITY;
     let calm = 0;
     const wait = (time: number) => {
+      if (first === null && summary) lastSlow = time;
       first ??= time;
       if (previous !== null) {
         const delta = time - previous;

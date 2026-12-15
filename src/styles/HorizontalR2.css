@@ -122,7 +122,7 @@
       padding: 10px 12px !important;
     }
     .nvu-current-op .nvu-driver-start-work { min-height: 38px !important; height: 38px !important; border: 1px solid rgba(255, 255, 255, .14) !important; border-radius: 10px !important; background: #252b30 !important; background-image: none !important; color: #fff !important; box-shadow: 0 4px 12px rgba(0, 0, 0, .14) !important; }
-    .nvu-current-op .nvu-driver-start-work::after { display: none !important; animation: none !important; }
+    /* The shared button owns the reflection, including busy and reduced-motion states. */
     .nvu-current-op .nvu-driver-remaining-time { margin-top: 4px !important; font-size: 10px !important; }
     .nvu-landscape-panel-head { align-items: center !important; gap: 6px !important; }
     .nvu-current-op-title { display: flex !important; flex: 1 1 auto !important; align-items: center !important; gap: 8px !important; min-width: 0 !important; }

@@ -1,11 +1,7 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { activityStore, createBusyVisibility } from "../../lib/activity";
 import "./ActivityIndicator.css";
 
-/**
- * Ícone discreto de "carregando": um pequeno círculo girando, fixo no topo e centralizado (na altura da barra do app),
- * acima de janelas e menus. Aparece quando qualquer ação (excluir, editar, confirmar, enviar…) está esperando o servidor.
- */
 export function ActivityIndicator() {
   const busy = useSyncExternalStore(activityStore.subscribe, activityStore.getSnapshot, activityStore.getServerSnapshot);
   const [visible, setVisible] = useState(false);
@@ -17,7 +13,37 @@ export function ActivityIndicator() {
     return () => { created.dispose(); gate.current = null; };
   }, []);
   useEffect(() => { gate.current?.busy(busy); }, [busy]);
-  return <div className={`nvu-activity${visible ? " is-on" : ""}`} role="status" aria-live="polite" aria-atomic="true" data-testid="activity-indicator" data-busy={visible ? "true" : "false"}>
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!visible || !root.current) return;
+    const node = root.current;
+    // Ranking is an overlay and can have a second header above the retained workspace.
+    const place = () => {
+      const bell = Array.from(document.querySelectorAll<HTMLElement>(".nvu-notification-trigger"))
+        .reverse().find(el => el.getClientRects().length && !el.closest("[hidden],[inert]"));
+      const rect = bell?.getBoundingClientRect();
+      if (rect && rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 22) {
+        node.style.setProperty("--activity-x", (rect.left - 12) + "px");
+        node.style.setProperty("--activity-y", (rect.top + rect.height / 2) + "px");
+      } else {
+        node.style.removeProperty("--activity-x");
+        node.style.removeProperty("--activity-y");
+      }
+    };
+    place();
+    let frame = 0;
+    const request = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; place(); }); };
+    const observer = new MutationObserver(request);
+    observer.observe(document.body, { childList:true, subtree:true });
+    window.addEventListener("resize", request);
+    window.addEventListener("scroll", request, true);
+    return () => {
+      observer.disconnect(); cancelAnimationFrame(frame);
+      window.removeEventListener("resize", request);
+      window.removeEventListener("scroll", request, true);
+    };
+  }, [visible]);
+  return <div ref={root} className={`nvu-activity${visible ? " is-on" : ""}`} role="status" aria-live="polite" aria-atomic="true" data-testid="activity-indicator" data-busy={visible ? "true" : "false"}>
     {visible && <><span className="nvu-activity-spinner" aria-hidden="true" /><span className="nvu-activity-label">Processando…</span></>}
   </div>;
 }

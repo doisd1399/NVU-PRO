@@ -4,6 +4,19 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 
+// The same gate protects the driver card and the alternate GTO entry point.
+const gateModule = await build({entryPoints:["src/lib/workPhotoGate.ts"], bundle:true, write:false, format:"esm", platform:"node"});
+const {workPhotoGate} = await import("data:text/javascript;base64," + Buffer.from(gateModule.outputFiles[0].contents).toString("base64"));
+const saved = {identityKey:"driver:gto:vehicle", src:"data:image/png;base64,AA==", imageStatus:"ready", busy:false, remoteStatus:"ready"};
+for (const [expected, change] of [
+  ["ready", {}], ["ready", {remoteStatus:"error",pending:true}],
+  ["identity", {identityKey:"other:gto:vehicle"}], ["identity", {identityKey:"driver:gto:other"}],
+  ["saving", {busy:true}], ["saving", {src:"blob:preview"}],
+  ["loading", {src:null,remoteStatus:"loading"}], ["missing", {src:null,remoteStatus:"missing"}],
+  ["unavailable", {imageStatus:"error"}], ["unavailable", {src:null,remoteStatus:"error"}],
+]) assert.equal(workPhotoGate(saved.identityKey, {...saved,...change}),expected,JSON.stringify(change));
+assert.equal(workPhotoGate("",saved),"identity");
+
 // The driver's current-operation card ("Painel do motorista"): the real component with the built production stylesheets.
 // It must look like the "Trabalhos ativos" card (same classes/styles) minus the driver row, be visible in the light theme,
 // and its start button keeps the reflection and takes the colour of the figures card.
@@ -79,6 +92,11 @@ try {
     });
     const tag = `${dark ? "dark" : "light"} ${width}`;
     assert.equal(m.driverRow, 0, `${tag}: no driver photo, name, situation or collapse arrow in the card`);
+    const cut = await page.getByTestId("driver-operation-card").evaluate(el => {
+      const style = getComputedStyle(el); return [style.clipPath, style.borderRadius];
+    });
+    assert.match(cut[0], /^polygon/, tag);
+    assert.equal(cut[1], "0px", tag);
     const b = m.boxes;
     assert(b.photo.top < b.line.top && b.line.top < b.stats.top && b.stats.top < b.button.top && b.button.top < b.time.top && b.time.top < b.status.top, `${tag}: order photo > vehicle > figures > start > time > status`);
     assert(b.time.top >= b.button.bottom - .5 && b.time.top - b.button.bottom <= 16, `${tag}: the remaining time sits below the start button`);

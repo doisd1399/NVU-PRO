@@ -59,4 +59,19 @@ assert.match(reset, /captureReaderRebuilds = 0/);
 // 7) Acesso ao leitor/tela da sessão única serializado.
 for (const sig of ["private synchronized boolean attachReceiptReader(", "private synchronized boolean rebuildReader(", "private synchronized void rebindSurface(", "private synchronized void detachReceiptReader("]) assert.ok(probe.includes(sig), sig);
 
+// 8) O primeiro quadro estático precisa chegar ao leitor correto, inclusive após girar a tela.
+const install = body(probe, "private boolean installReceiptReader(");
+assert.match(install, /next\.setOnImageAvailableListener[\s\S]*display\.setSurface\(next\.getSurface\(\)\)/);
+assert.match(install, /reader == source && receiptOwner == owner && !finished/);
+assert.match(probe, /onCapturedContentResize[\s\S]*resizeReceiptReader\(owner\)/);
+assert.match(body(probe, "private synchronized void rebindSurface("), /setSurface\(null\)[\s\S]*postDelayed[\s\S]*reader != expected[\s\S]*expected\.getSurface/);
+assert.match(body(service, "private void beginCaptureFromTemporaryProjection("), /postDelayed[\s\S]*captureStartedElapsedAt == captureId[\s\S]*attachTemporaryReceiptCapture\(2\)[\s\S]*CAPTURE_FRAME_WARMUP_MS/);
+
+// 9) Após esgotar as recuperações sem quadro, apenas nova ação do motorista pede consentimento.
+const retry = body(service, "private void retryCaptureFrame(");
+assert.match(retry, /temporaryReceiptCapture && captureFramesSeen == 0 && captureOcrAttempts == 0[\s\S]*captureReaderRebuilds >= CAPTURE_MAX_READER_REBUILDS[\s\S]*renewReceiptConsent = true/);
+assert.doesNotMatch(retry, /startActivity|getMediaProjection|beginCaptureConsent/);
+assert.match(body(service, "private void beginCaptureConsent("), /!renewReceiptConsent && ProOverlayProbeService.isActive/);
+assert.match(body(service, "public static void cancelTrip("), /renewReceiptConsent = false/);
+
 console.log("PASS: Modo Pro — captura sem quadros: reenvio desde o início, leitor refeito na mesma tela e diagnóstico no aviso");

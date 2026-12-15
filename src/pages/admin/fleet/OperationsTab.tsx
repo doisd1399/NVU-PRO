@@ -137,13 +137,16 @@ export default function OperationsTab({ active = true, view = "central", results
   const range = useMemo(() => resumoPeriod === "semana" ? getWeeklyRange(now) : resumoPeriod === "mensal" ? getMonthlyRange(now) : getRankingUtcCustomRange(resumoStartDate, resumoEndDate), [resumoPeriod, resumoStartDate, resumoEndDate, businessDay]);
   const normalizedTrips = useMemo(() => historicoTrips.map((trip: any) => normalizeTrip({ ...trip, id: trip.id || trip.idViagem })), [historicoTrips]);
   const metrics = useMemo(() => calculateWeeklyMetrics(normalizedTrips, range.start, range.end, activeCompanyId, selectedSimulatorId, companies, undefined, simulators), [normalizedTrips, range, activeCompanyId, selectedSimulatorId, companies, simulators]);
-  const earnings = metrics.moneyGroups.filter(group => group.currencyStatus === "known" && group.currency).map(group => formatHistoryMoney(group.value, group.currency, group.currencyStatus));
-  const unresolvedTrips = metrics.moneyGroups.filter(group => group.currencyStatus !== "known").reduce((count, group) => count + group.tripCount, 0);
-  if (unresolvedTrips) earnings.push(`${unresolvedTrips} ${unresolvedTrips === 1 ? "viagem" : "viagens"} sem moeda`);
   // Moeda do jogo do simulador da empresa (ETS2 €, ATS US$, demais R$), também para o zero e a meta de um período sem viagens.
   const selectedSimulator = (simulators as Record<string, unknown>[]).find(item => String(item.id ?? "") === selectedSimulatorId);
   const nativeCurrency = gameCurrencyOf(selectedSimulatorId, selectedSimulator?.code, selectedSimulator?.slug, selectedSimulator?.key, selectedSimulator?.name, (activeCompany as Record<string, unknown> | undefined)?.simulatorName);
-  if (!earnings.length) earnings.push(formatHistoryMoney(0, nativeCurrency, "known"));
+  const earnings = useMemo(() => {
+    const earnings = metrics.moneyGroups.filter(group => group.currencyStatus === "known" && group.currency).map(group => formatHistoryMoney(group.value, group.currency, group.currencyStatus));
+    const unresolvedTrips = metrics.moneyGroups.filter(group => group.currencyStatus !== "known").reduce((count, group) => count + group.tripCount, 0);
+    if (unresolvedTrips) earnings.push(`${unresolvedTrips} ${unresolvedTrips === 1 ? "viagem" : "viagens"} sem moeda`);
+    if (!earnings.length) earnings.push(formatHistoryMoney(0, nativeCurrency, "known"));
+    return earnings;
+  }, [metrics, nativeCurrency]);
   // The goal is in the currency the company really earns in this period (US$ for ATS, € for ETS2, R$ for receipts); other currencies never inflate its progress.
   const goalCurrency = resolveGoalCurrency(selectedSimulatorId, metrics.moneyGroups, nativeCurrency);
   const goalRevenue = goalRevenueIn(metrics.moneyGroups, goalCurrency);
@@ -171,6 +174,16 @@ export default function OperationsTab({ active = true, view = "central", results
   const partnershipState = usePartnerships(activeCompanyId);
   // Foto do motorista de OUTRA empresa (contratante vendo a operação executada): vem do perfil público.
   const partnershipDrivers = useVisibleDriverIdentity(partnershipState.rows.map(row => row.driverId || ""), Boolean(activeCompanyId));
+  // Build this index once per history update, independently of roster, clock and fleet changes.
+  const tripsByJob = useMemo(() => {
+    const tripsByJob = new Map<string, any[]>();
+    for (const trip of historicoTrips) {
+      for (const key of new Set([trip.jobId, trip.operationId].map(value => String(value || "")).filter(Boolean))) {
+        const group = tripsByJob.get(key) || []; group.push(trip); tripsByJob.set(key, group);
+      }
+    }
+    return tripsByJob;
+  }, [historicoTrips]);
   const jobOperations = useMemo<ManagementOperation[]>(() => {
     const partnershipById = new Map(partnershipState.rows.map(row => [row.id, row] as const));
     const partnershipInfo = (id: string, role: "contractor" | "executor") => {
@@ -180,12 +193,6 @@ export default function OperationsTab({ active = true, view = "central", results
     const userMap = new Map(users.map(user => [user.id, user]));
     const vehicleMap = new Map(vehicles.map(vehicle => [vehicle.id, vehicle]));
     const trailerMap = new Map(trailers.map(trailer => [trailer.id, trailer]));
-    const tripsByJob = new Map<string, any[]>();
-    for (const trip of historicoTrips) {
-      for (const key of new Set([trip.jobId, trip.operationId].map(value => String(value || "")).filter(Boolean))) {
-        const group = tripsByJob.get(key) || []; group.push(trip); tripsByJob.set(key, group);
-      }
-    }
     // Todo trabalho pendente ou em execução da empresa, não só o "atual" de cada motorista: um trabalho em andamento que nenhuma tela
     // lista, mas que o servidor conta, impede o motorista de iniciar outro e ninguém consegue cancelá-lo.
     return jobs.filter(job => job.companyId === activeCompanyId && (job.status === "pending" || isRunningJobStatus(job.status)) && (job as any).deleted !== true).map(job => {
@@ -218,7 +225,7 @@ export default function OperationsTab({ active = true, view = "central", results
         ...(snapshot.partnershipId ? { partnership: partnershipInfo(String(snapshot.partnershipId), "executor") } : {}),
       };
     });
-  }, [activeCompany, activeCompanyId, allCompanyMembers, allCompanyMembersReady, companies, contracts, historicoTrips, jobs, now, partnershipState.rows, selectedSimulatorId, simulators, trailers, users, vehicles]);
+  }, [activeCompany, activeCompanyId, allCompanyMembers, allCompanyMembersReady, companies, contracts, tripsByJob, jobs, now, partnershipState.rows, selectedSimulatorId, simulators, trailers, users, vehicles]);
   // Contratante: a operação executada por outra empresa aparece em "Trabalhos ativos" lida do documento da parceria (somente leitura).
   // O mesmo mapeamento e o mesmo card são usados na página de Parcerias B2P.
   const partnershipOperations = useMemo<ManagementOperation[]>(() => partnershipState.rows
@@ -235,7 +242,9 @@ export default function OperationsTab({ active = true, view = "central", results
   const diskSnapshot = useMemo(() => readManagementCache<CentralSnapshot>("summary", cacheScope), [summaryKey]);
   const cached = lastSnapshot?.key === summaryKey ? lastSnapshot : diskSnapshot;
   const validCached = cached && Array.isArray(cached.value.earnings) && Array.isArray(cached.value.operations) && Number.isFinite(cached.value.tripCount) ? cached : null;
-  const snapshotSignature = JSON.stringify({ earnings, tripCount: metrics.filteredTrips.length, goalRevenue, operations });
+  const snapshotSignature = useMemo(() => JSON.stringify({
+    earnings, tripCount: metrics.filteredTrips.length, goalRevenue, operations,
+  }), [earnings, metrics.filteredTrips.length, goalRevenue, operations]);
   useEffect(() => {
     if (!summaryKey || !online || !operationalDataReady || operationalDataRefreshing || historyLoading || historyRefreshing || historyError) return;
     const value = JSON.parse(snapshotSignature) as CentralSnapshot;

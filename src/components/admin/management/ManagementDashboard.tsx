@@ -23,28 +23,32 @@ const actions = [
 ] as const;
 
 /** Keep a full currency amount on one line, also with large real totals. */
-function FittedAmount({ children, animate = true }: { children: string; animate?: boolean }) {
+function FittedAmount({ children }: { children: string }) {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
-    const fit = () => {
+    let lastWidth = -1;
+    const fit = (force = false) => {
+      const parentWidth = node.parentElement?.clientWidth || 0;
+      if (!parentWidth || (!force && lastWidth === parentWidth)) return;
+      lastWidth = parentWidth;
       node.style.fontSize = "";
       node.style.removeProperty("--fitted-amount");
-      const range = document.createRange(); range.selectNodeContents(node);
-      const width = range.getBoundingClientRect().width;
+      // The metric reserves the final label with ::before even at zero.
+      const width = node.firstElementChild?.getBoundingClientRect().width || 0;
       const available = node.clientWidth;
       if (width > available && available > 0) node.style.fontSize = `${parseFloat(getComputedStyle(node).fontSize) * available / width}px`;
       if (node.style.fontSize) node.style.setProperty("--fitted-amount", node.style.fontSize);
     };
     fit();
-    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(fit) : null;
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => fit()) : null;
     observer?.observe(node.parentElement!);
     let disposed = false;
-    document.fonts?.ready.then(() => { if (!disposed) fit(); });
+    document.fonts?.ready.then(() => { if (!disposed) fit(true); });
     return () => { disposed = true; observer?.disconnect(); };
   }, [children]);
-  return <strong ref={ref}>{animate ? <AnimatedMetric value={children} /> : children}</strong>;
+  return <strong ref={ref}><AnimatedMetric value={children} /></strong>;
 }
 
 export function ManagementDashboard({ periodLabel, periodDescription, onPeriod, earnings, tripCount,
@@ -75,8 +79,8 @@ export function ManagementDashboard({ periodLabel, periodDescription, onPeriod, 
       </div>
       <div id={`${id}-summary-body`} className="nvu-central-summary-body">
         <div className="nvu-central-financial-metrics">
-          <div><span>Ganhos do período</span><div className="nvu-central-earnings">{earnings.map((amount, i) => <FittedAmount key={i} animate={false}>{amount}</FittedAmount>)}</div></div>
-          <div><span>Viagens</span><strong className="nvu-central-trip-count">{tripCount.toLocaleString("pt-BR")}</strong></div>
+          <div><span>Ganhos do período</span><div className="nvu-central-earnings">{earnings.map((amount, i) => <FittedAmount key={i}>{amount}</FittedAmount>)}</div></div>
+          <div><span>Viagens</span><strong className="nvu-central-trip-count"><AnimatedMetric value={tripCount.toLocaleString("pt-BR")} /></strong></div>
         </div>
         <div className="nvu-central-goal" aria-busy={goal.loading}>
           <div className="nvu-central-goal-top"><span>Meta do período</span>{goal.canEdit && <button type="button" onClick={onGoal} disabled={goal.loading} aria-label="Ajustar meta financeira"><Pencil size={16} strokeWidth={1.7} />Ajustar</button>}</div>

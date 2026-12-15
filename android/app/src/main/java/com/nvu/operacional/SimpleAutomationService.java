@@ -1779,7 +1779,11 @@ public final class SimpleAutomationService extends Service {
             .remove("origin")
             .remove("destination")
             .apply();
-        if (instance != null) instance.refreshMenuContents();
+        SimpleAutomationService service = instance;
+        if (service != null) {
+            service.renewReceiptConsent = false;
+            service.refreshMenuContents();
+        }
     }
 
     private static void recordProDiagnostic(Context context, String attemptId, String stage, String decision, String failureCode, String observedPackage) {
@@ -2012,14 +2016,17 @@ public final class SimpleAutomationService extends Service {
         }
     }
 
+    private volatile boolean renewReceiptConsent;
+
     private void beginCaptureConsent() {
         if (captureFrameRequested || !STATE_CAPTURE_PENDING.equals(prefs.getString("simpleState", DEFAULT_STATE))) return;
         // The temporary bubble already owns an authorized virtual display. Reuse
         // its frames only now, after the driver requested receipt capture.
-        if (ProOverlayProbeService.isActive()) {
+        if (!renewReceiptConsent && ProOverlayProbeService.isActive()) {
             beginCaptureFromTemporaryProjection();
             return;
         }
+        renewReceiptConsent = false;
         long consentStartedElapsedAt = SystemClock.elapsedRealtime();
         prefs.edit().putString("captureStage", "CONSENT_LAUNCHING")
             .putLong("captureConsentStartedElapsedAt", consentStartedElapsedAt)
@@ -2061,7 +2068,12 @@ public final class SimpleAutomationService extends Service {
             .putLong("captureWarmupUntil", captureStartedAt + CAPTURE_FRAME_WARMUP_MS)
             .putLong("captureStartedElapsedAt", captureStartedElapsedAt)
             .apply();
-        attachTemporaryReceiptCapture(2);
+        // Wait for the overlay to disappear BEFORE connecting the result reader.
+        // Otherwise warm-up can discard the only frame of a static receipt.
+        final long captureId = captureStartedElapsedAt;
+        captureHandler.postDelayed(() -> {
+            if (captureStartedElapsedAt == captureId) attachTemporaryReceiptCapture(2);
+        }, CAPTURE_FRAME_WARMUP_MS);
     }
 
     private void attachTemporaryReceiptCapture(int retriesRemaining) {
@@ -2073,7 +2085,10 @@ public final class SimpleAutomationService extends Service {
             return;
         }
         if (retriesRemaining > 0 && ProOverlayProbeService.isActive()) {
-            captureHandler.postDelayed(() -> attachTemporaryReceiptCapture(retriesRemaining - 1), 300L);
+            final long captureId = captureStartedElapsedAt;
+            captureHandler.postDelayed(() -> {
+                if (captureStartedElapsedAt == captureId) attachTemporaryReceiptCapture(retriesRemaining - 1);
+            }, 300L);
             return;
         }
         mainHandlerPost(() -> {
@@ -2183,7 +2198,7 @@ public final class SimpleAutomationService extends Service {
             if (image == null) return;
             captureFramesSeen += 1;
             long warmupUntil = prefs.getLong("captureWarmupUntil", captureStartedAt + CAPTURE_FRAME_WARMUP_MS);
-            if (System.currentTimeMillis() < warmupUntil) return;
+            if (!temporaryReceiptCapture && System.currentTimeMillis() < warmupUntil) return;
             Image.Plane[] planes = image.getPlanes();
             if (planes == null || planes.length == 0) return;
             java.nio.ByteBuffer buffer = planes[0].getBuffer();
@@ -2379,6 +2394,19 @@ public final class SimpleAutomationService extends Service {
                 // Nothing was read yet: after a few silent seconds rebuild the reader before asking again.
                 if (before > 0 || !rebuildCaptureReaderIfSilent()) requestFreshCaptureFrame();
             }
+        }
+        // After both reader replacements, offer a *new* Android consent on
+        // explicit retry. Never replay a token or submit a receipt without OCR.
+        if (temporaryReceiptCapture && captureFramesSeen == 0 && captureOcrAttempts == 0
+                && captureReaderRebuilds >= CAPTURE_MAX_READER_REBUILDS
+                && SystemClock.elapsedRealtime() - captureId >= 10000L) {
+            mainHandlerPost(() -> {
+                if (!captureFrameRequested || !temporaryReceiptCapture || captureStartedElapsedAt != captureId
+                        || captureFramesSeen != 0 || captureOcrInFlight) return;
+                renewReceiptConsent = true;
+                failCapture("A captura não enviou imagens. Mantenha o resultado aberto e toque em Tentar novamente para autorizar uma nova captura. Viagem preservada.");
+            });
+            return;
         }
         scheduleCaptureRetry(captureId);
     }

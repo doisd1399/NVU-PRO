@@ -1,0 +1,9 @@
+.nvu-swiping { translate:var(--drag-x) 0; will-change:translate; transition:none !important; }
+.nvu-swipe-preview {
+  position:fixed; inset:0; z-index:40; overflow:hidden; pointer-events:none; contain:strict;
+  padding:clamp(48px,9vh,90px) 18px 16px; background:var(--nvu-page,#f5f6f7);
+  color:var(--nvu-text,#191b1d); will-change:translate;
+}
+.nvu-swipe-preview > strong { display:block; text-align:center; font:italic 800 22px "Saira NVU",sans-serif; text-transform:uppercase; margin-bottom:20px; }
+.nvu-swipe-preview > i { display:block; height:26vh; background:var(--nvu-surface,#fff); border-top:2px solid var(--nvu-accent,#5ed3c7); clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px); }
+.nvu-driver-dock-item[style*="--drag-progress"] { color:color-mix(in srgb,var(--driver-accent,#5ed3c7) calc(var(--drag-progress)*100%),var(--driver-muted,#999)) !important; }

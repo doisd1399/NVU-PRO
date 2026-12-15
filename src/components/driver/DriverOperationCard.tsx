@@ -13,7 +13,7 @@ export type DriverOperationCardProps = {
   photo: {
     src?: string | null; busy: boolean; canEdit: boolean; error?: string; pending: boolean;
     /** Confirmado que o veículo não tem foto: a própria região da foto vira o aviso para adicioná-la antes de começar. */
-    missing?: boolean;
+    missing?: boolean; onLoad?: () => void; onError?: () => void;
     inputRef: React.Ref<HTMLInputElement>; onFileSelected: (event: React.ChangeEvent<HTMLInputElement>) => void; onPick: () => void;
   };
   info: { id: string; open: boolean; onOpen: () => void };
@@ -58,7 +58,7 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
     <button type="button" className="nvu-central-vehicle-photo nvu-driver-op-photo nvu-driver-vehicle-photo" disabled={photo.busy || !photo.canEdit}
       data-alert={!photo.src && photo.missing ? "1" : undefined}
       aria-label={photo.src ? "Substituir foto do veículo" : "Adicionar foto do veículo"} onClick={photo.onPick}>
-      {photo.src ? <CachedImage src={photo.src} alt="Fotografia cadastrada do veículo" className="h-full w-full object-cover" />
+      {photo.src ? <CachedImage src={photo.src} onLoad={photo.onLoad} onError={photo.onError} alt="Fotografia cadastrada do veículo" className="h-full w-full object-cover" />
         : photo.missing
           ? <span className="nvu-driver-op-photo-empty nvu-driver-op-photo-alert" data-testid="vehicle-photo-alert">
               <ImagePlus size={26} aria-hidden="true" />

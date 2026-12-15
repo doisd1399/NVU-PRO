@@ -17,6 +17,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useNa
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { Toaster } from "sonner";
+import { beginActivity } from "./lib/activity";
 import { ActivityIndicator } from "./components/common/ActivityIndicator";
 import NotificationNavigationListener from "./components/NotificationNavigationListener";
 import NotificationToastListener from "./components/NotificationToastListener";
@@ -135,9 +136,11 @@ const RouteLoading = ({
 }) => {
   useLayoutEffect(() => {
     markProfilePerf("T8_ROUTE_LOADING_START", { reason });
+    const stopActivity = beginActivity();
     updateRouteLoadingRootClass(1);
     return () => {
       markProfilePerf("T8_ROUTE_LOADING_END", { reason });
+      stopActivity();
       updateRouteLoadingRootClass(-1);
     };
   }, [reason]);
