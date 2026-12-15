@@ -16,45 +16,76 @@ export const COMPACT_LANDSCAPE_QUERY = "(orientation: landscape) and (min-width:
  */
 export const LANDSCAPE_WORKSPACE_QUERY = `(orientation: landscape) and (min-width: 720px), ${COMPACT_LANDSCAPE_QUERY}`;
 
-export function readLandscapeWorkspace(): boolean {
+// Share one browser subscription per media query until the last route unmounts.
+// A resize burst needs only one frame and one delayed Android recheck per query.
+type ViewportGroup = {
+  query: MediaQueryList;
+  subscribers: Set<() => void>;
+  dispose: () => void;
+};
+const groups = new Map<string, ViewportGroup>();
+
+function readQuery(expression: string): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
   try {
-    return window.matchMedia(LANDSCAPE_WORKSPACE_QUERY).matches;
+    return (groups.get(expression)?.query ?? window.matchMedia(expression)).matches;
   } catch {
     return false;
   }
 }
 
-function subscribeLandscapeWorkspace(onChange: () => void, expression = LANDSCAPE_WORKSPACE_QUERY): () => void {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => undefined;
+export function readLandscapeWorkspace(): boolean {
+  return readQuery(LANDSCAPE_WORKSPACE_QUERY);
+}
+
+function attachViewport(expression: string): ViewportGroup | undefined {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
   let query: MediaQueryList;
-  try {
-    query = window.matchMedia(expression);
-  } catch {
-    return () => undefined;
-  }
-  let frame = 0, settle = 0;
+  try { query = window.matchMedia(expression); } catch { return; }
+  const viewport = window.visualViewport;
+  const subscribers = new Set<() => void>();
+  let frame: number | undefined, settle: number | undefined;
+  const notify = () => {
+    for (const fn of Array.from(subscribers)) if (subscribers.has(fn)) fn();
+  };
   const refresh = () => {
-    window.cancelAnimationFrame(frame);
-    frame = window.requestAnimationFrame(onChange);
-    window.clearTimeout(settle);
+    if (frame === undefined) frame = window.requestAnimationFrame(() => {
+      frame = undefined;
+      notify();
+    });
+    if (settle !== undefined) window.clearTimeout(settle);
     // Android can update the CSS viewport after the orientation event itself.
-    settle = window.setTimeout(onChange, 220);
+    settle = window.setTimeout(() => { settle = undefined; notify(); }, 220);
   };
   if (typeof query.addEventListener === "function") query.addEventListener("change", refresh);
   else query.addListener(refresh);
   window.addEventListener("resize", refresh);
   window.addEventListener("orientationchange", refresh);
   window.addEventListener("nvu:viewport-insets", refresh);
-  window.visualViewport?.addEventListener("resize", refresh);
-  return () => {
+  viewport?.addEventListener("resize", refresh);
+  const dispose = () => {
     if (typeof query.removeEventListener === "function") query.removeEventListener("change", refresh);
     else query.removeListener(refresh);
     window.removeEventListener("resize", refresh);
     window.removeEventListener("orientationchange", refresh);
     window.removeEventListener("nvu:viewport-insets", refresh);
-    window.visualViewport?.removeEventListener("resize", refresh);
-    window.cancelAnimationFrame(frame); window.clearTimeout(settle);
+    viewport?.removeEventListener("resize", refresh);
+    if (frame !== undefined) window.cancelAnimationFrame(frame);
+    if (settle !== undefined) window.clearTimeout(settle);
+  };
+  return { query, subscribers, dispose };
+}
+
+function subscribeLandscapeWorkspace(onChange: () => void, expression = LANDSCAPE_WORKSPACE_QUERY): () => void {
+  const group = groups.get(expression) ?? attachViewport(expression);
+  if (!group) return () => undefined;
+  groups.set(expression, group);
+  const listener = () => onChange();
+  group.subscribers.add(listener);
+  return () => {
+    if (!group.subscribers.delete(listener) || group.subscribers.size) return;
+    group.dispose();
+    groups.delete(expression);
   };
 }
 
@@ -66,7 +97,7 @@ export function useLandscapeWorkspace(): boolean {
 // Only the A3 surfaces opt into the two-column layout on narrow landscape windows.
 const horizontal = "(orientation: landscape)";
 const subscribeHorizontal = (notify: () => void) => subscribeLandscapeWorkspace(notify, horizontal);
-const readHorizontal = () => typeof window !== "undefined" && Boolean(window.matchMedia?.(horizontal).matches);
+const readHorizontal = () => readQuery(horizontal);
 export function useHorizontalLayout() {
   return useSyncExternalStore(subscribeHorizontal, readHorizontal, () => false);
 }
