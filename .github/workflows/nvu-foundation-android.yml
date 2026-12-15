@@ -5,6 +5,7 @@ on:
     paths:
       - 'src/**'
       - 'android/**'
+      - '.github/workflows/nvu-foundation-android.yml'
       - 'scripts/qa/*android*.mjs'
       - 'scripts/qa/pro-native-instrumented.mjs'
       - 'package*.json'
@@ -34,6 +35,17 @@ jobs:
       - name: Preparar recursos do aplicativo de teste
         run: |
           npm ci --no-audit --no-fund
+      - name: Usar espelho do Maven Central no runner de teste
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/nvu-qa.gradle" <<'GRADLE'
+          beforeProject { project ->
+            [project.buildscript.repositories, project.repositories].each { repos ->
+              repos.google()
+              repos.maven { url = project.uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+            }
+          }
+          GRADLE
       - name: Compilar APK QA antes de iniciar o AVD
         run: |
           npm run build
