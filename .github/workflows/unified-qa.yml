@@ -1,4 +1,4 @@
-name: NVU unified 1.0.695 - QA, signed APK and portable Windows
+name: NVU unified 1.0.696 - QA, signed APK and portable Windows
 on:
   push:
     branches: ['integration/nvu-complete-20261212']
@@ -62,6 +62,17 @@ jobs:
           npx playwright install --with-deps chromium
           npm run qa:setup
           node scripts/verify-source-686.mjs
+      - name: Usar espelho do Maven Central no runner de teste
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/nvu-qa.gradle" <<'GRADLE'
+          beforeProject { project ->
+            [project.buildscript.repositories, project.repositories].each { repos ->
+              repos.google()
+              repos.maven { url = project.uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+            }
+          }
+          GRADLE
       - name: Compilar APK QA antes de iniciar o AVD
         run: |
           npm run build
@@ -144,7 +155,7 @@ jobs:
             echo "NVU_BUILD_ENV=github-actions"
             echo "NVU_BUILD_ID=$GITHUB_RUN_ID"
           } >> "$GITHUB_ENV"
-      - name: Compilar, assinar e validar APK release 1.0.695
+      - name: Compilar, assinar e validar APK release 1.0.696
         if: steps.signing.outputs.ready == 'true'
         run: bash scripts/android-release.sh
       - name: Validar contrato visual horizontal R2
@@ -184,7 +195,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nvu-pro-1.0.695-B${{ github.run_number }}-A${{ github.run_attempt }}-signed-release
+          name: nvu-pro-1.0.696-B${{ github.run_number }}-A${{ github.run_attempt }}-signed-release
           path: |
             dist-apk/NVU-PRO-*-B${{ github.run_number }}-A${{ github.run_attempt }}-RELEASE.apk
             dist-apk/SHA256.txt
@@ -211,7 +222,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: nvu-pro-1.0.695-B${{ github.run_number }}-A${{ github.run_attempt }}-signed-release
+          name: nvu-pro-1.0.696-B${{ github.run_number }}-A${{ github.run_attempt }}-signed-release
           path: signed
       - name: Verificar e reunir APK e ZIP no mesmo rascunho restrito
         env:
@@ -219,7 +230,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          version=1.0.695
+          version=1.0.696
           build="B$GITHUB_RUN_NUMBER-A$GITHUB_RUN_ATTEMPT"
           tag="windows-$version-$build-$GITHUB_RUN_ID"
           apk="NVU-PRO-$version-$build-RELEASE.apk"

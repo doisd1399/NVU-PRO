@@ -1,8 +1,8 @@
 {
   "name": "nvu-operacional",
   "private": true,
-  "version": "2.3.345",
-  "stableReleaseName": "NVU PRO 1.0.695 (candidata)",
+  "version": "2.3.346",
+  "stableReleaseName": "NVU PRO 1.0.696 (candidata)",
   "officialStableRelease": false,
   "selfHostedOtaEnabled": false,
   "otaManifestUrl": "",

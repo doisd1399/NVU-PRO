@@ -66,7 +66,10 @@ jobs:
             b2p)
               both_inputs b2p
               ;;
-            arena) both_inputs arena ;;
+            arena)
+              SHOT_DIR=verification/foundation/cinematic node scripts/test-arena-cinematic-ui.mjs || status=1
+              both_inputs arena
+              ;;
             *) exit 2 ;;
           esac
           exit "$status"

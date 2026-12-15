@@ -53,6 +53,7 @@ jobs:
           npx playwright install --with-deps chromium
           npm run qa:setup
           node scripts/verify-source-686.mjs
+          node scripts/test-arena-beta-access.mjs
       - name: QA Web e Firebase local
         run: npm run qa
       - name: Guardar evidências de teste
