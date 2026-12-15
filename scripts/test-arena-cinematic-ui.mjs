@@ -253,10 +253,23 @@ await test("tema claro: foto integrada ao fundo claro, cabeçalho legível sobre
 });
 
 for (const [width, height] of [[360, 740], [412, 915], [768, 1024], [1280, 800]]) {
-  await test(`resolução ${width}×${height}: ocupa toda a largura, proporção certa, sem rolagem lateral`, async () => {
+  await test(`resolução ${width}×${height}: geometria da capa, proporção e ausência de rolagem lateral`, async () => {
     const p = await open({ width, height }); await ready(p); await p.waitForTimeout(1600);
     const hero = await rectOf(p, "[data-testid=arena-cinematic-hero]"), look = await headerLook(p);
-    assert.equal(hero.x, 0); assert.equal(hero.w, width, "de ponta a ponta");
+    if (width > height) {
+      // Foundation 5C reserves a column for sections and the right navigation rail.
+      const area = await rectOf(p, ".arena-home"), main = await rectOf(p, ".arena-main");
+      const bar = await rectOf(p, ".nvu-native-header");
+      const geometry = JSON.stringify({ hero, area, main, bar });
+      assert.ok(area.x >= 0 && area.x + area.w <= width, geometry);
+      assert.ok(Math.abs(hero.x - area.x) <= 1, geometry);
+      assert.ok(Math.abs(hero.w - Math.min(area.w * .4, 480)) <= 1, geometry);
+      assert.ok(hero.y >= bar.b && hero.b <= height, geometry);
+      assert.ok(hero.x + hero.w < main.x && main.w >= area.w * .5, geometry);
+      assert.ok(main.x + main.w <= area.x + area.w + 1 && main.x + main.w < width, geometry);
+    } else {
+      assert.equal(hero.x, 0); assert.equal(hero.w, width, "retrato de ponta a ponta");
+    }
     if (width < 768) { assert.equal(hero.y, 0); assert.equal(look.attr, "photo"); assert.ok(hero.h / height >= .48 && hero.h / height <= .52, `${(hero.h / height * 100).toFixed(0)}% da altura`); }
     else { assert.equal(look.attr, "inline", "telas largas: cabeçalho sólido de sempre"); assert.notEqual(look.bg, "rgba(0, 0, 0, 0)"); assert.ok(hero.y >= 44, "a foto começa logo abaixo do cabeçalho"); assert.ok(hero.h >= 360 && hero.h <= 560); }
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "sem rolagem lateral");
