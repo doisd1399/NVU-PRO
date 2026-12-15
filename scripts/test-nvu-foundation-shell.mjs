@@ -13,6 +13,9 @@ if(!cssLine)throw Error("missing CSS anchor");
 source=source.replace(cssLine,'const css=(await Promise.all('+JSON.stringify(assets)+'.map(name=>fs.readFile("dist/"+name,"utf8")))).join("\\n");');
 source=source.replace("isMobile:true,hasTouch:true,deviceScaleFactor:2","isMobile:mode==='touch',hasTouch:mode==='touch',deviceScaleFactor:1");
 source=source.replace("verification/rota-675/motorista","verification/foundation/shell-"+process.env.NVU_VISUAL_INPUT);
+const emptyNotifications="export function useNotificationStore(){return {notifications:empty,markNotificationAsRead:load};}";
+if(!source.includes(emptyNotifications))throw Error("missing notification fixture anchor");
+source=source.replace(emptyNotifications,"const shellNotifications=Array.from({length:3},(_,i)=>({id:'shell-unread-'+i,read:false,lida:false,title:'Teste de notificação',message:'Fixture local'}));export function useNotificationStore(){return {notifications:shellNotifications,markNotificationAsRead:load};}");
 source="const mode=process.env.NVU_VISUAL_INPUT;\n"+source;
 source+=`
 try{
@@ -46,8 +49,18 @@ try{
    assert.match(geo.brand,/Saira NVU/);
    if(w>h){assert(geo.dock.left>w/2&&geo.dock.top>=geo.header.bottom-2&&geo.navScroll<=2,JSON.stringify(geo));}
    else assert(geo.dock.bottom<=h+1&&geo.dock.top>h/2,JSON.stringify(geo));
+   const bell=header.getByRole("button",{name:"Abrir notificações"});
+   await bell.click({trial:true});
+   const count=bell.locator(".nvu-notification-count");
+   assert.equal(await count.innerText(),"3");
+   if(w>h){
+    const cb=await count.boundingBox(),bb=await bell.boundingBox();
+    assert(cb&&bb&&cb.x>=bb.x-1&&cb.y>=bb.y-1&&cb.x+cb.width<=bb.x+bb.width+1&&cb.y+cb.height<=bb.y+bb.height+1,JSON.stringify({cb,bb}));
+   }
+   const opener=header.locator(role==="driver"?".nvu-native-menu-button":".nvu-admin-menu-button");
+   await opener.waitFor({state:"visible"});
    await page.screenshot({path:path.join(output,name+"-shell.png"),animations:"disabled"});
-   await header.locator(role==="driver"?".nvu-native-menu-button":".nvu-admin-menu-button").click();
+   await opener.click();
    const menu=page.locator(role==="driver"?"#nvu-profile-floating-menu":"#nvu-admin-floating-menu");
    await menu.waitFor();await page.waitForTimeout(220);
    const mg=await menu.evaluate(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,overflow:n.scrollWidth-n.clientWidth,title:n.querySelector(".nvu-profile-menu-title").textContent};});
@@ -57,6 +70,13 @@ try{
    await logout.scrollIntoViewIfNeeded();await logout.click({trial:true});
    const tg=await themeSwitch.boundingBox(),lg=await logout.boundingBox();assert(tg&&lg&&!(Math.min(tg.x+tg.width,lg.x+lg.width)-Math.max(tg.x,lg.x)>2&&Math.min(tg.y+tg.height,lg.y+lg.height)-Math.max(tg.y,lg.y)>2),JSON.stringify({tg,lg}));
    await page.screenshot({path:path.join(output,name+"-menu.png"),animations:"disabled"});
+   if(w>h){
+    const overlay=page.locator('[data-nvu-menu-overlay="true"]:visible');
+    await overlay.waitFor();
+    await menu.getByRole("button",{name:"Fechar menu lateral"}).click();
+    await menu.waitFor({state:"hidden"});
+    await opener.click();await menu.waitFor();
+   }
    await page.keyboard.press("Escape");await menu.waitFor({state:"hidden"});
   });
   // Reset even after a failed assertion, so subsequent cases are independent.

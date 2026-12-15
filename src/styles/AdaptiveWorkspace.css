@@ -109,6 +109,27 @@
    min-width: 0 !important; min-height: 0 !important; flex-shrink: 0 !important; padding: 0 !important; margin: 0 !important;
    align-items: center !important; justify-content: center !important;
   }
+  /* The bell's inline baseline previously enlarged its wrapper's line box
+     and lifted the 40px button above the 40px corporate header. A flex
+     wrapper and button share one exact height, independent of font metrics. */
+  .nvu-workspace-shell > header .nvu-notification-control {
+   display: flex !important; align-items: center !important; justify-content: center !important;
+   flex: 0 0 auto !important; width: min(40px,var(--nvu-app-bar)) !important;
+   height: min(40px,var(--nvu-app-bar)) !important; min-height: 0 !important;
+   line-height: 1 !important; padding: 0 !important; margin: 0 !important;
+  }
+  .nvu-workspace-shell > header .nvu-notification-trigger {
+   display: inline-flex !important; position: relative !important; inset: auto !important;
+   align-self: center !important; box-sizing: border-box !important; line-height: 1 !important;
+  }
+  .nvu-workspace-shell > header .nvu-notification-count {
+   top: 0 !important; right: 0 !important; max-width: 100% !important;
+  }
+  /* Large touch screens use the same drawer as desktop. Tailwind's lg:hidden
+     must not remove its only opening control in a landscape workspace. */
+  .nvu-workspace-shell > header :is(.nvu-native-menu-button,.nvu-admin-menu-button) {
+   display: inline-flex !important;
+  }
   .nvu-workspace-shell > header :is(svg) { width: 19px !important; height: 19px !important; }
   .nvu-workspace-shell > header :is(.nvu-profile-avatar-button, .nvu-admin-avatar-button,[data-nvu-header-profile]) > :is(span,img,div) { width: 30px !important; height: 30px !important; }
   .nvu-workspace-shell > header .nvu-wordmark { font-size: 22px !important; }
@@ -172,6 +193,9 @@
    clip-path: none !important; border-radius: 0 16px 16px 0 !important; transform: none !important; z-index: 80 !important;
    box-shadow: 10px 0 32px #0004 !important;
    scroll-padding-top: calc(var(--nvu-safe-top) + 52px);
+  }
+  .nvu-workspace-shell [data-nvu-menu-overlay="true"] {
+   display: block !important; position: fixed !important; inset: 0 !important; z-index: 70 !important;
   }
   :is(#nvu-profile-floating-menu,#nvu-admin-floating-menu)[data-nvu-menu-open="false"] { display: none !important; }
   :is(#nvu-profile-floating-menu,#nvu-admin-floating-menu)[data-nvu-menu-open="true"] { display: flex !important; animation: nvu-drawer-in var(--nvu-ds-motion-fast) var(--nvu-ds-motion-ease) both; }

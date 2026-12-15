@@ -15,7 +15,7 @@ export function NotificationCenter({ notifications, pagePath, buttonClassName }:
   const navigate = useNavigate();
   const unread = React.useMemo(() => notifications.filter((n) => !(n.read ?? n.lida)).length, [notifications]);
   return (
-    <div className="relative">
+    <div className="relative nvu-notification-control">
       <button
         type="button"
         onClick={() => {
@@ -27,7 +27,7 @@ export function NotificationCenter({ notifications, pagePath, buttonClassName }:
       >
         <Bell size={20} />
         {unread > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center border-2 border-white dark:border-nvu-page">
+          <span className="nvu-notification-count absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center border-2 border-white dark:border-nvu-page">
             {unread > 99 ? "99+" : unread}
           </span>
         )}
