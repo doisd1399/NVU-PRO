@@ -51,6 +51,20 @@ try{
     assert(g.items.length===4&&g.items.every(e=>e.left>=-1&&e.right<=w+1&&e.top>=-1&&e.bottom<=h+1),JSON.stringify(g));
     if(w>h){assert(g.main.right<=g.dock.left-3&&g.dock.left>w/2&&g.dockScroll<=2,JSON.stringify(g));if(g.hero&&w>=640&&h>300)assert(g.hero.right<=g.main.left+2&&g.heroBody.top>=g.hero.top-2&&g.heroBody.bottom<=g.hero.bottom+2,JSON.stringify(g));}
     for(const button of await nav.getByRole("button").all())await button.click({trial:true});
+    // Fixed rails in a full-page capture can sit halfway down the image.
+    // Also capture the actual viewport and verify every home destination
+    // after scrolling, including the last row above the bottom dock.
+    if(view==="inicio"){
+     await p.screenshot({path:path.join(shots,name+"-viewport.png"),animations:"disabled"});
+     const tiles=p.locator(".arena-home .arena-sectile");
+     assert.equal(await tiles.count(),6);
+     for(const tile of await tiles.all()){
+      await tile.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+      await tile.click({trial:true,timeout:5000});
+     }
+     await p.screenshot({path:path.join(shots,name+"-last-row.png"),animations:"disabled"});
+     await p.locator(".arena-home").evaluate(el=>el.scrollIntoView({block:"start",behavior:"instant"}));
+    }
     await shot(p,name);cases.push({name,result:"PASS",geometry:g});console.log("FOUNDATION_ARENA_PASS",mode,name);
    }catch(e){cases.push({name,result:"FAIL",error:String(e)});console.error("FOUNDATION_ARENA_FAIL",mode,name,String(e));await shot(p,name+"-failure").catch(()=>{});}
   }

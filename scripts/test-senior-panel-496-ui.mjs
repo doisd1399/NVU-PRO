@@ -86,7 +86,7 @@ await context.addInitScript(()=>{
  Object.defineProperty(navigator,'onLine',{get:()=>sessionStorage.getItem('__offline')!=='true',configurable:true});
 });
 await context.route('**/*',route=>{if(new URL(route.request().url()).hostname!=='127.0.0.1'){outbound.push(route.request().url());return route.abort();}return route.continue();});
-const page=await context.newPage();page.on('pageerror',error=>errors.push(String(error)));
+const page=await context.newPage();page.setDefaultTimeout(12000);page.on('pageerror',error=>errors.push(String(error)));
 const check=async(name,fn)=>{await fn();results.push(name);console.log('PASS',name);};
 const requests=()=>page.getByRole('button',{name:/Pendentes/});
 const approved=()=>page.getByRole('button',{name:/Empresas ativas/});
@@ -95,7 +95,8 @@ const review=()=>page.getByRole('dialog',{name:'Análise de cadastro'});
 const matecom=()=>page.locator('article').filter({has:page.getByText('MATECOM',{exact:true})});
 const waitForCount=async count=>{await page.waitForFunction(n=>{const row=[...document.querySelectorAll('article')].find(row=>row.textContent.includes('MATECOM'));return row?.textContent.includes(String(n));},count);};
 try{
- await page.goto(url);await page.getByRole('heading',{name:'Cadastros recebidos'}).waitFor();
+ await page.goto(url);await page.getByRole('heading',{name:'Solicitações',exact:true}).waitFor();
+ await page.locator('.nvu-senior-registration-row').nth(3).waitFor();
  const fast=process.env.NVU_SENIOR_QA_FAST==='1';
  for(const theme of fast?['dark']:['light','dark'])for(const width of fast?[390]:[320,360,390,412,768,1280]){
   await check('Lista, indicadores conectados e formulário seguro '+width+' '+theme,async()=>{
@@ -109,7 +110,7 @@ try{
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await openFirst();await review().waitFor();
    const geometry=await review().evaluate(root=>({parent:root.parentElement.tagName,focus:document.activeElement===root,header:root.querySelector('header').getBoundingClientRect().top,headerBottom:root.querySelector('header').getBoundingClientRect().bottom,intro:root.querySelector('.nvu-senior-review-intro').getBoundingClientRect().top,scroll:root.scrollWidth,client:root.clientWidth}));
-   assert.equal(geometry.parent,'BODY');assert(geometry.focus);assert(geometry.header>=23.5);assert(geometry.intro>=geometry.headerBottom+15);assert(geometry.scroll<=geometry.client+1);
+   console.log("REVIEW_GEOMETRY",width,theme,geometry);assert.equal(geometry.parent,'BODY');assert(geometry.focus);assert(geometry.header>=23.5);assert(geometry.intro>=geometry.headerBottom+15);assert(geometry.scroll<=geometry.client+1);
    if(width===390)await page.screenshot({path:path.join(output,'review-'+theme+'.png')});
    await page.getByRole('button',{name:'Voltar ao Painel Sênior'}).click();await review().waitFor({state:'detached'});
    if(width===390)await page.screenshot({path:path.join(output,'list-'+theme+'.png'),fullPage:true});

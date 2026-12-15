@@ -1,0 +1,49 @@
+name: NVU Foundation - Perfil e Painel Sênior
+on:
+  push:
+    branches: ['preview/nvu-foundation-20261214']
+    paths: ['src/**', 'scripts/test-profile-modal-integration.mts', 'scripts/test-profile-avatar-edit.mjs', 'scripts/test-senior-panel-496-ui.mjs', 'scripts/test-senior-moderation-ui.mjs', '.github/workflows/nvu-foundation-extra.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nvu-foundation-extra
+  cancel-in-progress: true
+jobs:
+  foundation:
+    if: github.ref == 'refs/heads/preview/nvu-foundation-20261214'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Dependencias
+        run: |
+          npm ci --no-audit --no-fund
+          npm run prepare:photo-assets
+          npx playwright install --with-deps chromium
+      - name: Compilar frontend isolado
+        run: npx vite build --manifest
+      - name: Verificar Perfil e Painel Sênior com dados fictícios
+        run: |
+          status=0
+          npm run test:profile-avatar-edit || status=1
+          npm run test:profile-modal-integration || status=1
+          npm run test:senior-moderation-ui || status=1
+          npm run test:senior-panel-496-ui || status=1
+          exit "$status"
+      - name: Capturas e resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: foundation-extra-${{ github.run_attempt }}
+          path: |
+            verification/senior-496/
+            reports/senior-panel-496-ui.json
+          if-no-files-found: error
+          retention-days: 14
