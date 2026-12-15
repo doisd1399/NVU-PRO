@@ -55,6 +55,7 @@ const outfile = path.resolve("node_modules/.cache/nvu-audit/profile-integration.
 await fs.mkdir(path.dirname(outfile), { recursive: true });
 await build({
   stdin: { contents: `export {default as Profile} from './src/pages/driver/Profile';
+    export {GtoWorkModeDialog} from './src/components/GtoWorkModeDialog';
     export {default as Dashboard} from './src/pages/driver/Dashboard';
     export {putVehiclePhotoRecord,getVehiclePhotoRecord} from './src/services/vehiclePhotoStore';
     export {vehiclePhotoService} from './src/services/vehiclePhotoService';
@@ -178,36 +179,59 @@ if (baseline) {
   assert.equal(modalPhoto, null, "443 reproduces the missing photo in the real Profile modal");
   console.log("BASELINE 443 REPRODUCED: integrated Dashboard displays the photo; Profile's Iniciar trabalho modal has no vehicle image.");
 } else {
-  assert.equal(modalPhoto?.src, cardPhoto.src, "Profile modal uses exactly the integrated card's local bytes");
-  const printButton = [...document.querySelectorAll("button")].find(element => element.textContent?.trim().startsWith("Modo print"))!;
-  assert.ok(modalPhoto.compareDocumentPosition(printButton) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
-  await act(async () => (document.querySelector('button[aria-label="Fechar"]') as HTMLElement).click());
+  // The current-work card owns the offline photo. The inline chooser has
+  // no duplicate vehicle image. Exercise the separate dialog below as well.
+  const savedPhoto = () => document.querySelector('[data-testid="driver-operation-card"] button[aria-label="Substituir foto do veículo"] img');
+  const verifyInline = async () => {
+    await flush();
+    const region = document.querySelector('[data-testid="driver-operation-card"] .nvu-inline-work-modes');
+    assert.ok(region, "Iniciar trabalho opens the inline choices in the actual card");
+    assert.ok(region.querySelector('button[data-work-mode="print"]'));
+    assert.ok(region.querySelector('button[data-work-mode="pro"]'));
+    assert.equal(region.querySelector('[data-testid="work-mode-vehicle-card"]'), null);
+    await act(async () => button("Voltar ao trabalho atual").click());
+    await flush();
+    assert.equal(document.querySelector(".nvu-inline-work-modes"), null);
+    assert.equal(savedPhoto()?.getAttribute("src"), photo, "Back restores the same local bytes");
+  };
+  assert.equal(modalPhoto,null);
+  await verifyInline();
   await act(async () => button("Iniciar trabalho").click());
-  assert.equal(document.querySelector('[data-testid="work-mode-vehicle-card"] img')?.getAttribute("src"), photo);
+  await verifyInline();
   fixture.operational.jobs = fixture.operational.jobs.map((job: any) => ({ ...job, id: "future-operation-same-vehicle" }));
   await render();
-  assert.equal(document.querySelector('[data-testid="work-mode-vehicle-card"] img')?.getAttribute("src"), photo, "future assignment reuses the user's saved vehicle photo");
+  assert.equal(savedPhoto()?.getAttribute("src"), photo, "future assignment reuses the user's saved vehicle photo");
   fixture.session.currentUser = { ...fixture.session.currentUser, id: "another-user" };
   fixture.operational.jobs = fixture.operational.jobs.map((job: any) => ({ ...job, driverId: "another-user" }));
   await render();
-  assert.equal(document.querySelector('[data-testid="work-mode-vehicle-card"] img'), null, "no photo leaks to another account");
+  assert.equal(savedPhoto(), null, "no photo leaks to another account");
   fixture.session.currentUser = { ...fixture.session.currentUser, id: "profile-user" };
   fixture.operational.jobs = fixture.operational.jobs.map((job: any) => ({ ...job, driverId: "profile-user" }));
   fixture.company.companies = [{ ...fixture.company.companies[0], simulatorId: "ets2", simulatorName: "ETS2" }];
   await render();
-  assert.equal(document.querySelector('[data-testid="work-mode-vehicle-card"] img'), null, "no photo leaks to another simulator");
+  assert.equal(savedPhoto(), null, "no photo leaks to another simulator");
   fixture.company.companies = [{ ...fixture.company.companies[0], simulatorId: "gto", simulatorName: "GTO" }];
   await act(async () => root.unmount());
   root = createRoot(document.getElementById("root")!);
   localStorage.clear();
   await render();
   await act(async () => button("Iniciar trabalho").click());
-  assert.equal(document.querySelector('[data-testid="work-mode-vehicle-card"] img')?.getAttribute("src"), photo, "fresh Profile root restores full IndexedDB bytes without posters/network");
+  await verifyInline();
+  assert.equal(savedPhoto()?.getAttribute("src"), photo, "fresh Profile root restores full IndexedDB bytes without posters/network");
   await act(async () => root.unmount());
   root = createRoot(document.getElementById("root")!);
   await render(tested.Dashboard);
   await act(async () => button("Iniciar trabalho").click());
-  assert.equal(document.querySelector('[data-testid="work-mode-vehicle-card"] img')?.getAttribute("src"), photo, "standalone Dashboard caller also remains functional");
+  await verifyInline();
+  assert.equal(savedPhoto()?.getAttribute("src"), photo, "standalone Dashboard caller also remains functional");
+  await act(async () => root.render(React.createElement(tested.GtoWorkModeDialog, {
+    open: true, variant: "gto", vehiclePhoto: cardPhoto.src, onClose: noop, onSelect: noop
+  })));
+  await flush();
+  const separatePhoto = document.querySelector('[data-testid="work-mode-vehicle-card"] img') as HTMLImageElement;
+  assert.equal(separatePhoto?.src, photo);
+  const printButton = document.querySelector('button[data-work-mode="print"]')!;
+  assert.ok(separatePhoto.compareDocumentPosition(printButton) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
   console.log("PASS real Profile + Dashboard: actual buttons in both callers, local image before Print, shared bytes, close/reopen, future assignment, account/simulator isolation and fresh-root offline rehydration.");
 }
 await act(async () => root.unmount());

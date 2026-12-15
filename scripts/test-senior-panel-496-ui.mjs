@@ -39,6 +39,9 @@ export function httpsCallable(_functions,name){return async()=>{
 export function collection(_db,name){return {name};}export function doc(_db,name,id){return {name,id};}export function query(ref,...constraints){return {...ref,constraints};}
 export const where=(...args)=>args,orderBy=(...args)=>args,limit=(...args)=>args,startAfter=(...args)=>args,documentId=()=>'id';
 const snapshot=values=>({metadata:{fromCache:!navigator.onLine},docs:values.map(value=>({id:value.id,data:()=>value,exists:()=>true}))});
+export const getFunctions=()=>functions;
+export const getDocsFromServer=ref=>getDocs(ref);
+export const deleteCompanyCanonical=async()=>{throw Error("Unexpected deletion in read-only fixture");};
 export async function getDocs(ref){if(ref.name==='frotas'&&window.__catalogEmptyCache)return {metadata:{fromCache:true},docs:[]};return snapshot(ref.name==='frotas'?companies:ref.name==='companyMembers'?members:ref.name==='users'?users:[]);}
 export async function getDoc(ref){return {id:ref.id,exists:()=>false,data:()=>null};}export const getDocFromServer=getDoc;
 export async function getCountFromServer(){return {data:()=>({count:13})};}

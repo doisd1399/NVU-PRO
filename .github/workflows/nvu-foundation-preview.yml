@@ -2,7 +2,7 @@ name: NVU Foundation - motor responsivo e piloto
 on:
   push:
     branches: ['preview/nvu-foundation-20261214']
-    paths: ['vite.config.ts', 'src/**', 'scripts/test-nvu-*.mjs', 'scripts/lib/*.mjs', 'scripts/test-rota-675-*.mjs', 'scripts/test-horizontal-r2.mjs', 'scripts/test-ranking-approved-visual.mjs', 'scripts/audit-nvu-visual-css.mjs', '.github/workflows/nvu-foundation-preview.yml']
+    paths: ['vite.config.ts', 'src/**', 'scripts/test-nvu-*.mjs', 'scripts/test-profile-modal-integration.mts', 'scripts/test-senior-panel-496-ui.mjs', 'scripts/lib/*.mjs', 'scripts/test-rota-675-*.mjs', 'scripts/test-horizontal-r2.mjs', 'scripts/test-ranking-approved-visual.mjs', 'scripts/audit-nvu-visual-css.mjs', '.github/workflows/nvu-foundation-preview.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [core, navigation, b2p, arena]
+        suite: [core, navigation, b2p, arena, extra]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -65,6 +65,10 @@ jobs:
               ;;
             b2p)
               both_inputs b2p
+              ;;
+            extra)
+              mkdir -p verification/extra
+              echo "$GITHUB_SHA" > verification/extra/source.txt
               npm run test:profile-avatar-edit || status=1
               npm run test:profile-modal-integration || status=1
               npm run test:senior-moderation-ui || status=1
@@ -83,6 +87,7 @@ jobs:
             verification/foundation/
             verification/senior-496/
             reports/senior-panel-496-ui.json
+            verification/extra/
             dist/.vite/manifest.json
             dist/.vite/nvu-visual-modules.json
             verification/rota-675/
