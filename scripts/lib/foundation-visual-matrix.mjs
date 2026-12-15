@@ -13,7 +13,7 @@ export async function visualMatrix({page,suite,mode,manifest,errors,outbound,bod
   const g=await page.evaluate(({selector,min,carousel,maxWidth,requireBorder,expectedDisplay})=>{
    const b=n=>n.getBoundingClientRect(),visible=n=>{const r=b(n);return r.width>0&&r.height>0&&getComputedStyle(n).visibility!=="hidden"&&!n.closest("[inert],[hidden]");};
    const nodes=[...document.querySelectorAll(selector)].filter(visible),failures=[];
-   const cards=nodes.slice(0,8).map(n=>{const r=b(n),s=getComputedStyle(n);return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height,display:s.display,background:s.backgroundColor,border:parseFloat(s.borderTopWidth),radius:parseFloat(s.borderTopLeftRadius),overflow:n.scrollWidth-n.clientWidth};});
+   const cards=nodes.slice(0,8).map(n=>{const r=b(n),s=getComputedStyle(n);return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height,display:s.display,background:s.backgroundColor,border:parseFloat(s.borderTopWidth),radius:parseFloat(s.borderTopLeftRadius),overflow:n.scrollWidth-n.clientWidth,overflowDetails:n.scrollWidth-n.clientWidth>4?[...n.querySelectorAll("*")].filter(visible).map(el=>{const q=b(el),cs=getComputedStyle(el);return {tag:el.tagName,classes:el.getAttribute("class"),left:q.left,right:q.right,width:q.width,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,display:cs.display,whiteSpace:cs.whiteSpace};}).filter(el=>el.right>r.right+2||el.left<r.left-2||el.scrollWidth-el.clientWidth>4).slice(0,20):[]};});
    const dock=document.querySelector(".nvu-workspace-dock-region > nav"),d=dock&&b(dock);
    if(nodes.length<min)failures.push("missing cards");
    if(document.documentElement.scrollWidth>innerWidth+2)failures.push("document overflow");
@@ -29,6 +29,7 @@ export async function visualMatrix({page,suite,mode,manifest,errors,outbound,bod
   },{selector,min,carousel,maxWidth,requireBorder,expectedDisplay});
   await page.screenshot({path:out+"/"+name+".png",animations:"disabled"});
   records.push({name,...g});console.log("FOUNDATION_VISUAL_CASE",suite,mode,name,JSON.stringify(g.failures));
+  if(g.failures.length)console.error("FOUNDATION_VISUAL_GEOMETRY",suite,mode,name,JSON.stringify(g));
  }
  const sizes=[[393,873],[740,390],[915,412],[964,434],[1366,600],[1280,720],[1920,1080],[393,873]];
  for(const [i,[w,h]] of sizes.entries())for(const theme of ["light","dark"]){

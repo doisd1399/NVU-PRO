@@ -137,12 +137,39 @@
   html:root body .nvu-company-reports-list > button { grid-column: 1/-1; }
   html:root body .nvu-company-reports-notice > div { padding: var(--nvu-ds-pad); border-radius: var(--nvu-ds-radius); }
   html:root body [data-testid="management-active-jobs"] .nvu-central-job-list {
-    display: grid !important; grid-template-columns: repeat(auto-fill,minmax(min(100%,310px),1fr)) !important;
+    display: grid !important; grid-template-columns: repeat(auto-fill,minmax(min(100%,360px),1fr)) !important;
     align-items: start; align-content: start; gap: var(--nvu-ds-gap) !important; padding: var(--nvu-ds-gap) !important;
   }
   html:root body [data-testid="management-active-jobs"] .nvu-central-job-list > .nvu-central-operation {
-    min-width: 0; max-width: 480px; min-height: 0; height: auto; align-self: start;
+    box-sizing: border-box; width: 100%; min-width: 0; max-width: 480px; min-height: 0; height: auto; align-self: start;
     padding: var(--nvu-ds-pad) !important; gap: var(--nvu-ds-gap) !important;
+  }
+  /* The desktop grid must not force a row's intrinsic content outside the
+     card when a new column fits. Keep the actions and text in normal flow. */
+  html:root body [data-testid="management-active-jobs"] .nvu-central-operation > * { min-width: 0; max-width: 100%; }
+  html:root body [data-testid="management-active-jobs"] .nvu-central-operation :is(.nvu-central-driver-row,.nvu-central-vehicle-line) {
+    flex-wrap: wrap; gap: clamp(5px, .7vw, 9px); min-width: 0; min-height: 0;
+  }
+  html:root body [data-testid="management-active-jobs"] .nvu-central-driver { flex: 1 1 110px; min-width: 0; max-width: 100%; }
+  html:root body [data-testid="management-active-jobs"] .nvu-central-driver > strong,
+  html:root body [data-testid="management-active-jobs"] .nvu-central-vehicle-name :is(strong,small) {
+    min-width: 0; white-space: normal; overflow-wrap: anywhere;
+  }
+  html:root body [data-testid="management-active-jobs"] .nvu-central-job-status {
+    flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+  }
+  html:root body [data-testid="management-active-jobs"] .nvu-central-job-status i { flex-shrink: 0; }
+  html:root body [data-testid="management-active-jobs"] :is(.nvu-central-operation-toggle,.nvu-central-operation-info) { margin-right: 0; }
+  html:root body [data-testid="management-active-jobs"] .nvu-central-vehicle-name { flex: 1 1 96px; min-width: 0; }
+  html:root body [data-testid="management-active-jobs"] .nvu-central-operation-name {
+    flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+  }
+  html:root body [data-testid="management-active-jobs"] .nvu-central-operation-stats { min-width: 0; padding-inline: var(--nvu-ds-gap); }
+  html:root body [data-testid="management-active-jobs"] .nvu-central-operation-metrics :is(strong,span) {
+    min-width: 0; max-width: 100%; text-align: center; overflow-wrap: anywhere;
+  }
+  html:root body [data-testid="management-active-jobs"] .nvu-central-operation-timing :is(strong,span) {
+    min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere;
   }
   html:root body [data-testid="management-active-jobs"] .nvu-central-empty { grid-column: 1/-1; }
   html:root body [data-testid="management-active-jobs"] .nvu-central-jobs { min-height: 0; height: auto; }

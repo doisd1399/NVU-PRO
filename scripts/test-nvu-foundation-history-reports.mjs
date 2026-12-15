@@ -36,10 +36,14 @@ for(const spec of suites){
    s=replace(s,'import Fleet from "./src/pages/admin/Fleet";','import Fleet from "./src/pages/admin/Fleet";import ActiveJobs from "./src/pages/admin/ActiveJobs";');
    s=replace(s,'<Route path="fleet" element={<TrackedFleet/>}/>','<Route path="fleet" element={<TrackedFleet/>}/><Route path="trabalhos-ativos" element={<ActiveJobs/>}/>');
    s+=["try{await fresh();",
-    "await visualMatrix({page,suite,mode,manifest:visualManifest,errors,outbound,expected:16,body:async({name,theme,inspect})=>{",
+    "await visualMatrix({page,suite,mode,manifest:visualManifest,errors,outbound,expected:32,body:async({name,theme,inspect})=>{",
     "await fresh();await setTheme(theme);await page.evaluate(()=>window.__scenario({many:true}));",
     "await page.getByTestId('management-dashboard').getByRole('button',{name:/Trabalhos ativos/i}).click();await page.waitForFunction(()=>window.__route.pathname==='/admin/trabalhos-ativos');await page.getByTestId('management-active-jobs').waitFor();",
     "await inspect(name+'-jobs',\"[data-testid='management-active-jobs'] .nvu-central-operation\",2,{requireBorder:false,expectedDisplay:'flex'});",
+    "const operation=page.getByTestId('management-active-jobs').locator('.nvu-central-operation').first();",
+    "await operation.getByRole('button',{name:/Expandir operação de/}).click();await operation.locator('.nvu-central-vehicle-photo').waitFor();",
+    "await inspect(name+'-expanded',\"[data-testid='management-active-jobs'] .nvu-central-operation\",2,{requireBorder:false,expectedDisplay:'flex'});",
+    "await operation.getByRole('button',{name:/Minimizar operação de/}).click();await operation.locator('.nvu-central-vehicle-photo').waitFor({state:'detached'});",
     "}});}finally{await browser.close();}"].join("\n");
  }else{
    s=replace(s,'export const db={};export const doc=()=>({});',[

@@ -37,3 +37,7 @@ Densidade compartilhada, cartões com largura limitada, carrossel de relatórios
 ### Correção do gate 4
 
 A primeira execução aprovou 96 verificações de relatórios, mas o fixture Central não registrava a rota real `/admin/trabalhos-ativos` e buscava uma classe exclusiva do retrato. O teste agora monta ActiveJobs sob AdminLayout e usa o nome acessível do botão nas duas orientações. O manifesto diagnóstico, habilitado apenas no build de preview, mapeia módulos de origem aos chunks reais, incluindo módulos agrupados por Rollup. Não há fallback para CSS-fonte nem aprovação quando o mapa é ausente ou ambíguo. Cards de operação são intencionalmente sem borda: seu contrato exige fundo não transparente, raio e flex, além da geometria. Nenhuma regra operacional foi alterada. A aprovação depende de nova execução completa.
+
+### Ajuste geométrico de Trabalhos ativos
+
+A execução 49449931994 aprovou 96/96 relatórios, 64/64 viagens e 28/32 trabalhos ativos; as quatro falhas foram overflow interno em 1920×1080 (mouse/toque, claro/escuro). A grade horizontal agora reserva 360px por coluna quando houver espaço e mantém cartões limitados a 480px; linhas de motorista, veículo e etiquetas podem quebrar naturalmente, sem ocultar controles ou reduzir a fonte global. Retrato não recebe estas regras. O gate mantém o limite de overflow anterior, registra os descendentes causadores e acrescenta 32 verificações do estado expandido com foto e retorno ao estado recolhido. A causa exata por descendente ainda depende dos novos resultados; não há aprovação antes do gate completo.
