@@ -2,7 +2,7 @@ name: NVU Foundation - motor responsivo e piloto
 on:
   push:
     branches: ['preview/nvu-foundation-20261214']
-    paths: ['vite.config.ts', 'src/styles/**', 'src/components/admin/AssignmentWorkspace.css', 'src/components/NotificationCenter.tsx', 'scripts/test-nvu-foundation-assignment.mjs', 'scripts/lib/visual-production-css.mjs', 'scripts/lib/foundation-visual-matrix.mjs', 'scripts/test-nvu-foundation-history-reports.mjs', 'scripts/test-nvu-foundation-shell.mjs', 'src/pages/RankingGlobal.tsx', 'src/components/admin/management/ManagementDashboard.tsx', 'scripts/test-horizontal-r2.mjs', 'scripts/test-rota-675-central-ui.mjs', 'scripts/test-nvu-foundation-fleet.mjs', 'scripts/audit-nvu-visual-css.mjs', 'scripts/test-ranking-approved-visual.mjs', '.github/workflows/nvu-foundation-preview.yml']
+    paths: ['vite.config.ts', 'src/styles/**', 'src/components/admin/AssignmentWorkspace.css', 'src/components/NotificationCenter.tsx', 'scripts/test-nvu-foundation-assignment.mjs', 'scripts/lib/visual-production-css.mjs', 'scripts/lib/foundation-visual-matrix.mjs', 'scripts/test-nvu-foundation-history-reports.mjs', 'scripts/test-nvu-foundation-shell.mjs', 'scripts/test-nvu-foundation-profiles.mjs', 'src/pages/RankingGlobal.tsx', 'src/components/admin/management/ManagementDashboard.tsx', 'scripts/test-horizontal-r2.mjs', 'scripts/test-rota-675-central-ui.mjs', 'scripts/test-nvu-foundation-fleet.mjs', 'scripts/audit-nvu-visual-css.mjs', 'scripts/test-ranking-approved-visual.mjs', '.github/workflows/nvu-foundation-preview.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -68,6 +68,14 @@ jobs:
           NVU_VISUAL_INPUT=mouse node scripts/test-nvu-foundation-shell.mjs || status=1
           NVU_VISUAL_INPUT=touch node scripts/test-nvu-foundation-shell.mjs || status=1
           exit "$status"
+      - name: Perfis reais - resumo e estatisticas, densidade e rotacao
+        id: profiles
+        continue-on-error: true
+        run: |
+          status=0
+          NVU_VISUAL_INPUT=mouse node scripts/test-nvu-foundation-profiles.mjs || status=1
+          NVU_VISUAL_INPUT=touch node scripts/test-nvu-foundation-profiles.mjs || status=1
+          exit "$status"
       - name: Entregar auditoria e capturas
         if: always()
         uses: actions/upload-artifact@v4
@@ -91,4 +99,5 @@ jobs:
           ASSIGNMENT: ${{ steps.assignment.outcome }}
           HISTORY: ${{ steps.history.outcome }}
           SHELL: ${{ steps.shell.outcome }}
-        run: test "$PILOT" = success && test "$REGRESSION" = success && test "$RANKING" = success && test "$ASSIGNMENT" = success && test "$HISTORY" = success && test "$SHELL" = success
+          PROFILES: ${{ steps.profiles.outcome }}
+        run: test "$PILOT" = success && test "$REGRESSION" = success && test "$RANKING" = success && test "$ASSIGNMENT" = success && test "$HISTORY" = success && test "$SHELL" = success && test "$PROFILES" = success
