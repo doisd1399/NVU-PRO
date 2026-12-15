@@ -58,3 +58,7 @@ Gate 5B aprovado em 49517221033 (144/144 e regressões). Arena horizontal manté
 
 ### Etapa 6 — assinaturas de orientação
 Um grupo por consulta de mídia compartilha os eventos de janela, viewport e insets. A última saída cancela o frame, a confirmação Android de 220 ms e todos os ouvintes. O ensaio controlado de 120 consumidores e 100 eventos compara 600 ouvintes e 120 frames pendentes na base com 10 ouvintes e dois frames pendentes. O teste repete a desmontagem por 20 ciclos. O resultado mede agendamentos simulados, sem inferir consumo real de RAM. A prévia executa QA Web e instrumentação no pacote isolado com Android virtual, sem assinatura de distribuição ou publicação. A validação visual 5C é acompanhada separadamente.
+
+### Revisão 5C e auditoria complementar
+Execução 49519440251: Parcerias/Carteira 276/288, Arena 244/252. Em paisagem foram 300/300. Exceção autorizada em retrato somente para encaixe do resumo e dos tipos de chave Pix na Carteira de parcerias e dos cards de Início e Passe da Arena. Os limites geométricos dos testes foram mantidos. A fonte horizontal de rótulos em Parcerias agora exclui os números animados para evitar exibir o número final junto do intermediário.
+O fluxo visual separa quatro grupos com falhas independentes e artefatos por tentativa. Inclui navegação de leitura em detalhes, amostras do Chromium, capa de outro usuário, editor e verificações do Sênior. Os testes de capa não enviam alterações. O diagnóstico não constitui autorização para integrar ou distribuir.

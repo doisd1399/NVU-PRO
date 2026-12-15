@@ -15,6 +15,8 @@ source=source.replace('deviceScaleFactor: 2, hasTouch: true','deviceScaleFactor:
 // The real Arena routes are mounted in a representative workspace wrapper;
 // full AdminLayout/DriverLayout and the competing dock are tested separately.
 source=source.replace('<body class="nvu-workspace-theme"><div id="root"></div>','<body class="nvu-workspace-theme"><div class="nvu-workspace-shell nvu-desktop-shell nvu-desktop-driver-shell"><div class="nvu-native-shell"><main class="nvu-native-main"><div class="nvu-native-content"><div id="root"></div></div></main></div></div>');
+// Block outbound traffic from the first navigation, including fonts and covers.
+source=source.replace('await p.goto(', 'await p.route("**/*",route=>{const url=new URL(route.request().url());if(url.origin==="http://127.0.0.1:"+port||url.protocol==="data:"||url.protocol==="blob:")return route.continue();errors.push("blocked "+url.origin);return route.abort();});await p.goto(');
 source='const mode=process.env.NVU_VISUAL_INPUT;\n'+source;
 source+=`
 try{
@@ -25,7 +27,6 @@ try{
   const c=hubCtx();c.money=MONEY({walletCents:3200});
   c.competitions=Object.fromEntries([...c.mine,...c.events,...c.history].map(x=>[x.id,x]));
   const p=await page(c,"/driver/competicoes",{width:w,height:h});
-  const external=[];await p.route("**/*",route=>{const u=route.request().url();if(u.startsWith("http://127.0.0.1:"+port)||u.startsWith("data:")||u.startsWith("blob:"))return route.continue();external.push(u);return route.abort();});
   await p.evaluate(theme=>document.documentElement.classList.toggle("dark",theme==="dark"),theme);
   for(const view of views){
    const name=w+"x"+h+"-"+i+"-"+theme+"-"+view;
@@ -53,7 +54,7 @@ try{
     await shot(p,name);cases.push({name,result:"PASS",geometry:g});console.log("FOUNDATION_ARENA_PASS",mode,name);
    }catch(e){cases.push({name,result:"FAIL",error:String(e)});console.error("FOUNDATION_ARENA_FAIL",mode,name,String(e));await shot(p,name+"-failure").catch(()=>{});}
   }
-  assert.deepEqual(external,[]);await done(p);
+  await done(p);
  }
  fs.writeFileSync(path.join(shots,"results.json"),JSON.stringify({mode,cases,manifests:${JSON.stringify(manifests)}},null,2));
  assert.equal(cases.length,126);assert(cases.every(c=>c.result==="PASS"),"Arena visual gate failed");

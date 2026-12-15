@@ -46,6 +46,16 @@ try{
   assert(g.elements.filter(e=>String(e.className).split(" ").includes("b2p-row")).every(e=>e.display==="grid"&&e.radius>=8),JSON.stringify(g));
   assert(g.rails.length===1,JSON.stringify(g));
   if(w>h)assert(g.root.right<=g.rails[0].left-3,JSON.stringify(g));
+  if(w>h && name.endsWith("parcerias-Painel")){
+   const counters=root.locator(".b2p-facts .nvu-animated-metric");
+   assert.equal(await counters.count(),3);
+   assert(await counters.evaluateAll(nodes=>nodes.every(n=>n.dataset.animating!=="true"||parseFloat(getComputedStyle(n.firstElementChild).fontSize)===0)),"duplicate counter text");
+  }
+  if(name.endsWith("parcerias-Carteira")){
+   const pix=root.getByRole("group",{name:"Tipo da chave Pix"});
+   await pix.waitFor();
+   assert(await pix.evaluate(el=>el.scrollWidth<=el.clientWidth+2),"Pix controls clipped");
+  }
   await page.screenshot({path:path.join(output,name+".png"),animations:"disabled"});
   return g;
  };
@@ -84,6 +94,9 @@ try{
  assert.equal(cases.length,144);assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
  assert(cases.every(c=>c.result==="PASS"),"B2P visual gate failed");
  console.log("FOUNDATION_B2P_MATRIX_PASS",mode,cases.length);
+ const {reviewDetails}=await import("./lib/foundation-detail-review.mjs");
+ await reviewDetails({page,output,go,tick,setTheme,mode});
+ assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 `;
 const temp="scripts/.foundation-b2p.mjs";await fs.writeFile(temp,source);

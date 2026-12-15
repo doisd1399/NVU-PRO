@@ -128,7 +128,7 @@ export function Chips<T extends string>({ value, onChange, items, label }: { val
   return <div className="arena-chips" role="radiogroup" aria-label={label}>{items.map(item => <button type="button" role="radio" aria-checked={value === item.id} key={item.id} data-on={value === item.id ? "1" : "0"} onClick={() => onChange(item.id)}>{item.label}{item.count ? <i>{item.count}</i> : null}</button>)}</div>;
 }
 export const Tile = ({ icon, value, label }: { icon?: React.ReactNode; value: React.ReactNode; label: string }) => <div className="arena-tile">{icon}<b>{typeof value === "string" || typeof value === "number" ? <AnimatedMetric value={value} /> : value}</b><span>{label}</span></div>;
-export const Tiles = ({ children, n }: { children: React.ReactNode; n?: 3 | 4 }) => <div className="arena-tiles" data-n={n}>{children}</div>;
+export const Tiles = ({ children, n, passCounts }: { children: React.ReactNode; n?: 3 | 4; passCounts?: boolean }) => <div className="arena-tiles" data-n={n} data-pass-counts={passCounts || undefined}>{children}</div>;
 export const Empty = ({ title, children }: { title: string; children?: React.ReactNode }) => <div className="arena-empty"><strong>{title}</strong>{children ? <p>{children}</p> : null}</div>;
 
 export function Cover({ src, ratio = "16-10", tag, title, sub, onClick, onError, below }: { src: string; ratio?: "16-10" | "4-3" | "2-1" | "3-1" | "8-3"; tag?: string; title?: string; sub?: string; onClick?: () => void; /** a imagem não carregou (ex.: sem rede): quem chama escolhe outra */ onError?: () => void; /** título e linha de apoio ficam ABAIXO da imagem, menores, em vez de sobre ela */ below?: boolean }) {

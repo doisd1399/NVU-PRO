@@ -70,6 +70,26 @@ try{
  assert.equal(cases.length,72);assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
  assert(cases.every(c=>c.result==="PASS"),"Profile visual gate failed");
  console.log("FOUNDATION_PROFILE_MATRIX_PASS",mode,cases.length);
+ await go('/driver/profile',{profileTab:'profile'});
+ const viewer=await context.newPage();viewer.on('pageerror',error=>errors.push(String(error)));
+ await viewer.goto(origin+'/view-driver');
+ for(const [width,height] of [[740,390],[1366,600],[393,873]]){
+  await page.setViewportSize({width,height});await viewer.setViewportSize({width,height});
+  const other=viewer.locator('.nvu-cover-hero:visible');
+  await other.waitFor();
+  assert.equal(await other.getByRole('button',{name:/Editar capa|Mostrar opções da capa/}).count(),0);
+  assert(await other.evaluate(n=>n.scrollWidth<=n.clientWidth+2));
+  await hero().waitFor();await tick();await openCoverEditor();
+  const modal=page.getByRole('dialog',{name:'Capa do perfil'});
+  await modal.waitFor();await page.waitForTimeout(320);
+  const box=await modal.boundingBox();
+  await page.screenshot({path:path.join(output,width+'-cover-editor.png'),animations:'disabled'});
+  assert(box&&box.x>=-1&&box.y>=-1&&box.x+box.width<=width+1&&box.y+box.height<=height+1,JSON.stringify(box));
+  await page.keyboard.press('Escape');await modal.waitFor({state:'hidden'});
+ }
+ await viewer.close();
+ assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
+ console.log("COVER_ACCESS_PASS",mode,3);
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 `;
 const temp="scripts/.foundation-profiles.mjs";await fs.writeFile(temp,source);

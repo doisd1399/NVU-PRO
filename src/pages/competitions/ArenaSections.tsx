@@ -127,7 +127,7 @@ export const passesInUse = (competitions: Competition[], uid: string): Competiti
 export function PasseView({ passes, openOrders = [], competitions = [], uid = "", onBuy, onResume, onOpen }: { passes: Pass[]; openOrders?: PassOrder[]; competitions?: Competition[]; uid?: string; onBuy: () => void; onResume?: (order: PassOrder) => void; onOpen?: (competition: Competition) => void }) {
   const counts = passCounts(passes), now = useNow(), orders = visibleOrders(openOrders, now), inUse = passesInUse(competitions, uid).slice(0, 4);
   return <>
-    <Tiles n={3}><Tile value={counts.available} label="Disponíveis" /><Tile value={counts.reserved} label="Reservados" /><Tile value={counts.used} label="Usados" /></Tiles>
+    <Tiles n={3} passCounts><Tile value={counts.available} label="Disponíveis" /><Tile value={counts.reserved} label="Reservados" /><Tile value={counts.used} label="Usados" /></Tiles>
     {orders.map(order => <div className="arena-passrow" key={order.id} data-testid="open-order">
       <span className="arena-passrow-t"><strong>{order.buyerDeclaredAtMs ? "Pix em conferência" : "Pix aguardando pagamento"}</strong><small>{formatMoneyCents(order.totalCents)} · {order.quantity === 1 ? "1 passe" : `${order.quantity} passes`}{order.pix ? ` · ${order.pix.reference}` : ""}</small></span>
       {onResume ? <ArenaButton variant="outline" size="sm" icon="none" onClick={() => onResume(order)}>{order.buyerDeclaredAtMs ? "Ver" : "Pagar"}</ArenaButton> : null}

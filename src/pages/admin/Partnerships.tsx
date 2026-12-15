@@ -177,7 +177,7 @@ export default function Partnerships() {
         : <p className="b2p-empty">{offerTab === "recebidas" ? "Nenhuma oferta recebida." : "Nenhuma oferta enviada aguardando resposta."}</p>}
     </Section> : null}
 
-    {tab === "carteira" ? <Section title="Carteira de parcerias">
+    {tab === "carteira" ? <Section id="nvu-partnership-wallet" title="Carteira de parcerias">
       <WalletView entries={entries} totals={totals} busy={busy} onOpen={id => open(id)} onPay={payEntry} />
       <CompanyPixCard saved={savedPix} busy={busy} onSave={saveCompanyPix} />
     </Section> : null}
