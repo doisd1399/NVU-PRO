@@ -3,14 +3,17 @@ import {spawnSync} from "node:child_process";
 import {productionCss} from "./lib/visual-production-css.mjs";
 const suites=[
  {name:"reports",route:"src/pages/admin/Reports.tsx",source:"scripts/test-rota-675-driver-ui.mjs",marker:"try{\n await page.goto(origin+'/driver/profile');"},
- {name:"active-jobs",route:"src/pages/admin/Fleet.tsx",source:"scripts/test-rota-675-central-ui.mjs",marker:"try {\n  await fresh();"},
+ {name:"active-jobs",route:"src/pages/admin/ActiveJobs.tsx",source:"scripts/test-rota-675-central-ui.mjs",marker:"try {\n  await fresh();"},
  {name:"trips",route:"src/pages/driver/TripHistory.tsx",source:"scripts/test-trip-history-neutral-493-ui.mjs",marker:" assert.equal(await page.getByRole('button',{name:'Expandir detalhes da viagem',exact:true}).count(),30);"}
 ];
 function replace(s,a,b){if(!s.includes(a))throw Error("Missing fixture anchor "+a.slice(0,90));return s.replace(a,b);}
 let failed=false;
 for(const spec of suites){
- const manifest=productionCss(spec.route);
- const assets=spec.name==="reports"?[...new Set([...productionCss("src/pages/admin/Fleet.tsx").assets,...manifest.assets])]:manifest.assets;
+ let manifest;
+ try{manifest=productionCss(spec.route);}
+ catch(e){failed=true;console.error("FOUNDATION_VISUAL_MANIFEST_FAILED",spec.name,String(e));continue;}
+ const assets=spec.name==="reports"||spec.name==="active-jobs"?[...new Set([...productionCss("src/pages/admin/Fleet.tsx").assets,...manifest.assets])]:manifest.assets;
+ console.log("FOUNDATION_VISUAL_MANIFEST",spec.name,JSON.stringify({...manifest,assets}));
  let s=await fs.readFile(spec.source,"utf8"),i=s.indexOf(spec.marker);
  if(i<0)throw Error("Missing fixture marker "+spec.name);
  s="import {visualMatrix} from './lib/foundation-visual-matrix.mjs';\nconst suite="+JSON.stringify(spec.name)+",mode=process.env.NVU_VISUAL_INPUT,visualManifest="+JSON.stringify({...manifest,assets})+";\n"+s.slice(0,i);
@@ -28,11 +31,15 @@ for(const spec of suites){
     "}});}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}"].join("\n");
  }else if(spec.name==="active-jobs"){
    s=replace(s,s.split("\n").find(l=>l.startsWith("const css = ")),css);
+   // The Central fixture used to route the real action into a generic stub.
+   // Mount the same page component and route used by App.tsx.
+   s=replace(s,'import Fleet from "./src/pages/admin/Fleet";','import Fleet from "./src/pages/admin/Fleet";import ActiveJobs from "./src/pages/admin/ActiveJobs";');
+   s=replace(s,'<Route path="fleet" element={<TrackedFleet/>}/>','<Route path="fleet" element={<TrackedFleet/>}/><Route path="trabalhos-ativos" element={<ActiveJobs/>}/>');
    s+=["try{await fresh();",
     "await visualMatrix({page,suite,mode,manifest:visualManifest,errors,outbound,expected:16,body:async({name,theme,inspect})=>{",
     "await fresh();await setTheme(theme);await page.evaluate(()=>window.__scenario({many:true}));",
-    "await page.locator('.nvu-central-action',{hasText:'Trabalhos ativos'}).click();await page.getByTestId('management-active-jobs').waitFor();",
-    "await inspect(name+'-jobs',\"[data-testid='management-active-jobs'] .nvu-central-operation\",2);",
+    "await page.getByTestId('management-dashboard').getByRole('button',{name:/Trabalhos ativos/i}).click();await page.waitForFunction(()=>window.__route.pathname==='/admin/trabalhos-ativos');await page.getByTestId('management-active-jobs').waitFor();",
+    "await inspect(name+'-jobs',\"[data-testid='management-active-jobs'] .nvu-central-operation\",2,{requireBorder:false,expectedDisplay:'flex'});",
     "}});}finally{await browser.close();}"].join("\n");
  }else{
    s=replace(s,'export const db={};export const doc=()=>({});',[
@@ -50,9 +57,9 @@ for(const spec of suites){
     "return route.fulfill({body:html,contentType:'text/html'});});"].join("\n"));
    s+=["await visualMatrix({page,suite,mode,manifest:visualManifest,errors,expected:32,body:async({name,theme,inspect})=>{",
     "await page.evaluate(t=>document.documentElement.classList.toggle('dark',t==='dark'),theme);",
-    "await inspect(name+'-trips','.nvu-trip-card',30);",
+    "await inspect(name+'-trips','.nvu-trip-card',30,{expectedDisplay:'flex'});",
     "await page.getByRole('button',{name:'Expandir detalhes da viagem',exact:true}).first().click();",
-    "await inspect(name+'-expanded','.nvu-trip-card',30);",
+    "await inspect(name+'-expanded','.nvu-trip-card',30,{expectedDisplay:'flex'});",
     "await page.getByRole('button',{name:'Recolher detalhes da viagem',exact:true}).first().click();",
     "}});await page.evaluate(()=>window.__more());await page.waitForFunction(()=>document.querySelectorAll('[aria-label=\"Expandir detalhes da viagem\"]').length===60);",
     "}finally{await browser.close();}"].join("\n");

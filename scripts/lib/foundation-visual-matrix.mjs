@@ -4,19 +4,21 @@ export async function visualMatrix({page,suite,mode,manifest,errors,outbound,bod
  const out="verification/foundation/"+suite+"-"+mode;
  await fs.mkdir(out,{recursive:true});
  const records=[];
- async function inspect(name,selector,min,{carousel=false,maxWidth=480}={}){
+ page.setDefaultTimeout(7000);
+ page.setDefaultNavigationTimeout(15000);
+ async function inspect(name,selector,min,{carousel=false,maxWidth=480,requireBorder=true,expectedDisplay=null}={}){
   await page.evaluate(()=>document.fonts.ready);
   await page.locator(selector+":visible").first().waitFor({timeout:6000});
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-  const g=await page.evaluate(({selector,min,carousel,maxWidth})=>{
+  const g=await page.evaluate(({selector,min,carousel,maxWidth,requireBorder,expectedDisplay})=>{
    const b=n=>n.getBoundingClientRect(),visible=n=>{const r=b(n);return r.width>0&&r.height>0&&getComputedStyle(n).visibility!=="hidden"&&!n.closest("[inert],[hidden]");};
    const nodes=[...document.querySelectorAll(selector)].filter(visible),failures=[];
-   const cards=nodes.slice(0,8).map(n=>{const r=b(n),s=getComputedStyle(n);return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height,display:s.display,border:parseFloat(s.borderTopWidth),radius:parseFloat(s.borderTopLeftRadius),overflow:n.scrollWidth-n.clientWidth};});
+   const cards=nodes.slice(0,8).map(n=>{const r=b(n),s=getComputedStyle(n);return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height,display:s.display,background:s.backgroundColor,border:parseFloat(s.borderTopWidth),radius:parseFloat(s.borderTopLeftRadius),overflow:n.scrollWidth-n.clientWidth};});
    const dock=document.querySelector(".nvu-workspace-dock-region > nav"),d=dock&&b(dock);
    if(nodes.length<min)failures.push("missing cards");
    if(document.documentElement.scrollWidth>innerWidth+2)failures.push("document overflow");
    for(const c of cards){
-    if(c.border<1||c.radius<6||c.display==="block"||c.height<30)failures.push("missing card styles");
+    if((requireBorder&&c.border<1)||c.radius<6||c.display==="block"||(expectedDisplay&&c.display!==expectedDisplay)||c.height<30||(!requireBorder&&["transparent","rgba(0, 0, 0, 0)"].includes(c.background)))failures.push("missing card styles");
     if(c.overflow>4)failures.push("card internal overflow");
     if(innerWidth>innerHeight&&c.width>maxWidth+2)failures.push("stretched card");
     if(!carousel&&(c.left< -2||c.right>innerWidth+2))failures.push("card outside viewport");
@@ -24,7 +26,7 @@ export async function visualMatrix({page,suite,mode,manifest,errors,outbound,bod
    }
    for(let i=0;i<cards.length;i++)for(let j=i+1;j<cards.length;j++){const a=cards[i],b=cards[j];if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2)failures.push("card overlap");}
    return {count:nodes.length,cards,failures:[...new Set(failures)],width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};
-  },{selector,min,carousel,maxWidth});
+  },{selector,min,carousel,maxWidth,requireBorder,expectedDisplay});
   await page.screenshot({path:out+"/"+name+".png",animations:"disabled"});
   records.push({name,...g});console.log("FOUNDATION_VISUAL_CASE",suite,mode,name,JSON.stringify(g.failures));
  }

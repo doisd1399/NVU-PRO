@@ -2,8 +2,31 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import fs from "node:fs";
 import path from "path";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { qaEmulatorCspPlugin } from "./scripts/lib/qaEmulatorCsp";
+
+// Preview-only diagnostic: Vite's standard manifest identifies chunks, not
+// every source module that Rollup may have merged into a shared chunk.
+function visualModuleManifest(): Plugin {
+  return {
+    name: "nvu-visual-module-manifest",
+    apply: "build",
+    enforce: "post",
+    generateBundle(_options, bundle) {
+      const modules: Record<string, string[]> = {};
+      for (const output of Object.values(bundle)) {
+        if (output.type !== "chunk") continue;
+        for (const id of Object.keys(output.modules)) {
+          const relative = path.relative(__dirname, id.split("?")[0]).split(path.sep).join("/");
+          if (!relative.startsWith("src/")) continue;
+          const files = modules[relative] ??= [];
+          if (!files.includes(output.fileName)) files.push(output.fileName);
+        }
+      }
+      this.emitFile({ type: "asset", fileName: ".vite/nvu-visual-modules.json", source: JSON.stringify(modules, null, 2) });
+    },
+  };
+}
 
 export default defineConfig(() => {
   const packageJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, "package.json"), "utf8"));
@@ -31,7 +54,7 @@ export default defineConfig(() => {
       "import.meta.env.VITE_NVU_OTA_MANIFEST_URL": JSON.stringify(otaManifestUrl),
       "import.meta.env.VITE_NVU_EMBEDDED_BUNDLE_ID": JSON.stringify(otaEmbeddedBundleId),
     },
-    plugins: [react(), tailwindcss(), qaEmulatorCspPlugin()],
+    plugins: [react(), tailwindcss(), qaEmulatorCspPlugin(), ...(process.env.NVU_VISUAL_MANIFEST === "1" ? [visualModuleManifest()] : [])],
     resolve: {
       alias: [
         { find: "@", replacement: path.resolve(__dirname, ".") },

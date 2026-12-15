@@ -33,3 +33,7 @@ A captura R4 mostrou o formulário sem formatação. A causa provável no fixtur
 ## Migração 4 — Viagens, relatórios e trabalhos ativos
 
 Densidade compartilhada, cartões com largura limitada, carrossel de relatórios preservado e histórico com rolagem natural para não cortar filtros ou detalhes. Gate de componentes reais com fixtures locais e CSS compilado do manifesto; geometria, temas, mouse/toque, expansão de viagens, paginação e seleção de relatórios. Sem alteração de cálculos ou dados. Revisão visual e emulador ainda pendentes.
+
+### Correção do gate 4
+
+A primeira execução aprovou 96 verificações de relatórios, mas o fixture Central não registrava a rota real `/admin/trabalhos-ativos` e buscava uma classe exclusiva do retrato. O teste agora monta ActiveJobs sob AdminLayout e usa o nome acessível do botão nas duas orientações. O manifesto diagnóstico, habilitado apenas no build de preview, mapeia módulos de origem aos chunks reais, incluindo módulos agrupados por Rollup. Não há fallback para CSS-fonte nem aprovação quando o mapa é ausente ou ambíguo. Cards de operação são intencionalmente sem borda: seu contrato exige fundo não transparente, raio e flex, além da geometria. Nenhuma regra operacional foi alterada. A aprovação depende de nova execução completa.

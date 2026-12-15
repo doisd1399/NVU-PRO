@@ -2,7 +2,7 @@ name: NVU Foundation - motor responsivo e piloto
 on:
   push:
     branches: ['preview/nvu-foundation-20261214']
-    paths: ['src/styles/**', 'src/components/admin/AssignmentWorkspace.css', 'scripts/test-nvu-foundation-assignment.mjs', 'scripts/lib/visual-production-css.mjs', 'scripts/lib/foundation-visual-matrix.mjs', 'scripts/test-nvu-foundation-history-reports.mjs', 'src/pages/RankingGlobal.tsx', 'src/components/admin/management/ManagementDashboard.tsx', 'scripts/test-horizontal-r2.mjs', 'scripts/test-rota-675-central-ui.mjs', 'scripts/test-nvu-foundation-fleet.mjs', 'scripts/audit-nvu-visual-css.mjs', 'scripts/test-ranking-approved-visual.mjs', '.github/workflows/nvu-foundation-preview.yml']
+    paths: ['vite.config.ts', 'src/styles/**', 'src/components/admin/AssignmentWorkspace.css', 'scripts/test-nvu-foundation-assignment.mjs', 'scripts/lib/visual-production-css.mjs', 'scripts/lib/foundation-visual-matrix.mjs', 'scripts/test-nvu-foundation-history-reports.mjs', 'src/pages/RankingGlobal.tsx', 'src/components/admin/management/ManagementDashboard.tsx', 'scripts/test-horizontal-r2.mjs', 'scripts/test-rota-675-central-ui.mjs', 'scripts/test-nvu-foundation-fleet.mjs', 'scripts/audit-nvu-visual-css.mjs', 'scripts/test-ranking-approved-visual.mjs', '.github/workflows/nvu-foundation-preview.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
           npm run test:horizontal-r2
           node scripts/test-adaptive-motion.mjs
       - name: Compilar frontend isolado
-        run: npx vite build --manifest
+        run: NVU_VISUAL_MANIFEST=1 npx vite build --manifest
       - name: Frota real - densidade, toque, mouse, rotacao, temas
         id: pilot
         continue-on-error: true
@@ -67,6 +67,8 @@ jobs:
           name: NVU-foundation-visual-review
           path: |
             verification/foundation/
+            dist/.vite/manifest.json
+            dist/.vite/nvu-visual-modules.json
             verification/rota-675/
             verification/ranking-approved/*.png
             verification/ranking-approved/results.json
