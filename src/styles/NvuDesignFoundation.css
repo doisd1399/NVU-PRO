@@ -113,3 +113,38 @@
   html:root body .nvu-fleet-folders { grid-template-columns: minmax(0,1fr); }
   html:root body .nvu-fleet-folders > :is(.nvu-fleet-hint,.nvu-fleet-actions) { grid-column: 1; }
 }
+
+/* Reports and active jobs: common landscape composition, bounded cards. */
+@media (orientation: landscape) {
+  html:root body .nvu-company-reports { min-height: 0 !important; padding-bottom: var(--nvu-ds-pad) !important; }
+  html:root body .nvu-company-reports-inner {
+    width: 100%; max-width: 1280px !important; min-width: 0;
+    padding: var(--nvu-ds-gap) var(--nvu-ds-pad) !important; gap: var(--nvu-ds-gap) !important;
+  }
+  html:root body .nvu-company-reports-inner > * { margin-block: 0 !important; min-width: 0; }
+  html:root body .nvu-company-reports-heading { min-height: var(--nvu-ds-control); padding: 0 !important; }
+  html:root body .nvu-company-reports-heading h1 { font-size: var(--nvu-ds-title); line-height: 1.15; }
+  html:root body .nvu-company-reports-heading p { font-size: var(--nvu-ds-caption); line-height: 1.35; }
+  html:root body .nvu-company-reports-controls { display: flex !important; flex-wrap: wrap; align-items: center; gap: var(--nvu-ds-gap) !important; }
+  html:root body .nvu-company-reports-controls > * { margin: 0 !important; }
+  html:root body .nvu-company-reports-toggle { display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)); width: auto !important; flex: 0 1 320px; min-width: 0; gap: 5px !important; }
+  html:root body .nvu-company-reports-toggle > button { min-width: 0; min-height: var(--nvu-ds-control) !important; height: auto; padding: 6px 10px !important; font-size: var(--nvu-ds-body); white-space: normal; }
+  html:root body .nvu-company-reports-history { min-width: 0; }
+  html:root body .nvu-company-reports-history-title { margin-bottom: var(--nvu-ds-gap) !important; }
+  html:root body .nvu-company-reports-history-title h2 { font-size: var(--nvu-ds-body); }
+  html:root body .nvu-company-reports-list { display: grid !important; grid-template-columns: repeat(auto-fill,minmax(min(100%,260px),1fr)); align-items: start; gap: var(--nvu-ds-gap) !important; }
+  html:root body .nvu-company-reports-list > * { margin: 0 !important; min-width: 0; max-width: 420px; }
+  html:root body .nvu-company-reports-list > button { grid-column: 1/-1; }
+  html:root body .nvu-company-reports-notice > div { padding: var(--nvu-ds-pad); border-radius: var(--nvu-ds-radius); }
+  html:root body [data-testid="management-active-jobs"] .nvu-central-job-list {
+    display: grid !important; grid-template-columns: repeat(auto-fill,minmax(min(100%,310px),1fr)) !important;
+    align-items: start; align-content: start; gap: var(--nvu-ds-gap) !important; padding: var(--nvu-ds-gap) !important;
+  }
+  html:root body [data-testid="management-active-jobs"] .nvu-central-job-list > .nvu-central-operation {
+    min-width: 0; max-width: 480px; min-height: 0; height: auto; align-self: start;
+    padding: var(--nvu-ds-pad) !important; gap: var(--nvu-ds-gap) !important;
+  }
+  html:root body [data-testid="management-active-jobs"] .nvu-central-empty { grid-column: 1/-1; }
+  html:root body [data-testid="management-active-jobs"] .nvu-central-jobs { min-height: 0; height: auto; }
+  html:root body [data-testid="management-active-jobs"] .nvu-central-section-toggle { min-height: 0 !important; padding: var(--nvu-ds-pad) !important; }
+}

@@ -319,8 +319,8 @@
     Central da empresa, onde CompanyLandscape.css transforma a lista vertical em linhas de tabela. */
  .nvu-report-carousel { container-type: inline-size; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
  .nvu-report-carousel-track {
-   --per: 2; --gap: 10px;
-   display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - var(--gap) * (var(--per) - 1)) / var(--per)); gap: var(--gap);
+   --per: 2; --gap: var(--nvu-ds-gap);
+   display: grid; grid-auto-flow: column; grid-auto-columns: min(440px, calc((100% - var(--gap) * (var(--per) - 1)) / var(--per))); gap: var(--gap); align-items: start;
    overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
    padding: 1px; margin: -1px; border-radius: 14px; outline: none; -webkit-overflow-scrolling: touch;
  }
@@ -330,7 +330,7 @@
  @container (min-width: 960px) { .nvu-report-carousel-track { --per: 3; } }
  .nvu-report-carousel-track > .nvu-company-report-card {
    scroll-snap-align: start; scroll-snap-stop: always; min-width: 0; margin: 0 !important;
-   display: flex !important; flex-direction: column !important; gap: 8px !important; padding: 10px 12px !important;
+   display: flex !important; flex-direction: column !important; gap: var(--nvu-ds-gap) !important; padding: var(--nvu-ds-pad) !important; height: auto !important;
  }
  .nvu-report-carousel .nvu-company-report-heading { display: flex !important; flex-direction: column; gap: 3px !important; }
  .nvu-report-carousel .nvu-company-report-heading > span:first-child { font-size: 14px !important; }
@@ -339,7 +339,7 @@
  .nvu-report-carousel .nvu-company-report-tiles > div { padding: 6px 8px !important; }
  .nvu-report-carousel .nvu-company-report-foot {
    display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between !important;
-   gap: 8px !important; padding: 6px 0 0 !important; border-top: 1px solid var(--rh-line, rgb(148 163 184 / .25)) !important;
+   flex-wrap: wrap; gap: 6px !important; padding: 6px 0 0 !important; border-top: 1px solid var(--rh-line, rgb(148 163 184 / .25)) !important;
  }
  .nvu-report-carousel-nav { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; min-height: 30px; }
  .nvu-report-carousel-count { justify-self: start; font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--rh-muted, #64748b); white-space: nowrap; }
