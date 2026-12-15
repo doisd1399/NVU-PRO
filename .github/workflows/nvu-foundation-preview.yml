@@ -2,7 +2,7 @@ name: NVU Foundation - motor responsivo e piloto
 on:
   push:
     branches: ['preview/nvu-foundation-20261214']
-    paths: ['vite.config.ts', 'src/styles/**', 'src/components/admin/AssignmentWorkspace.css', 'src/components/NotificationCenter.tsx', 'scripts/test-nvu-foundation-assignment.mjs', 'scripts/lib/visual-production-css.mjs', 'scripts/lib/foundation-visual-matrix.mjs', 'scripts/test-nvu-foundation-history-reports.mjs', 'scripts/test-nvu-foundation-shell.mjs', 'scripts/test-nvu-foundation-profiles.mjs', 'src/pages/RankingGlobal.tsx', 'src/components/admin/management/ManagementDashboard.tsx', 'scripts/test-horizontal-r2.mjs', 'scripts/test-rota-675-central-ui.mjs', 'scripts/test-nvu-foundation-fleet.mjs', 'scripts/audit-nvu-visual-css.mjs', 'scripts/test-ranking-approved-visual.mjs', '.github/workflows/nvu-foundation-preview.yml']
+    paths: ['vite.config.ts', 'src/styles/**', 'src/components/admin/AssignmentWorkspace.css', 'src/components/NotificationCenter.tsx', 'scripts/test-nvu-foundation-assignment.mjs', 'scripts/lib/visual-production-css.mjs', 'scripts/lib/foundation-visual-matrix.mjs', 'scripts/test-nvu-foundation-history-reports.mjs', 'scripts/test-nvu-foundation-shell.mjs', 'scripts/test-nvu-foundation-profiles.mjs', 'scripts/test-nvu-foundation-b2p.mjs', 'scripts/test-nvu-foundation-arena.mjs', 'src/pages/RankingGlobal.tsx', 'src/components/admin/management/ManagementDashboard.tsx', 'scripts/test-horizontal-r2.mjs', 'scripts/test-rota-675-central-ui.mjs', 'scripts/test-nvu-foundation-fleet.mjs', 'scripts/audit-nvu-visual-css.mjs', 'scripts/test-ranking-approved-visual.mjs', '.github/workflows/nvu-foundation-preview.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -76,6 +76,22 @@ jobs:
           NVU_VISUAL_INPUT=mouse node scripts/test-nvu-foundation-profiles.mjs || status=1
           NVU_VISUAL_INPUT=touch node scripts/test-nvu-foundation-profiles.mjs || status=1
           exit "$status"
+      - name: Parcerias e Carteira - dados locais e controles reais
+        id: b2p
+        continue-on-error: true
+        run: |
+          status=0
+          NVU_VISUAL_INPUT=mouse node scripts/test-nvu-foundation-b2p.mjs || status=1
+          NVU_VISUAL_INPUT=touch node scripts/test-nvu-foundation-b2p.mjs || status=1
+          exit "$status"
+      - name: Arena real - secoes, dock e hero
+        id: arena
+        continue-on-error: true
+        run: |
+          status=0
+          NVU_VISUAL_INPUT=mouse node scripts/test-nvu-foundation-arena.mjs || status=1
+          NVU_VISUAL_INPUT=touch node scripts/test-nvu-foundation-arena.mjs || status=1
+          exit "$status"
       - name: Entregar auditoria e capturas
         if: always()
         uses: actions/upload-artifact@v4
@@ -100,4 +116,6 @@ jobs:
           HISTORY: ${{ steps.history.outcome }}
           SHELL: ${{ steps.shell.outcome }}
           PROFILES: ${{ steps.profiles.outcome }}
-        run: test "$PILOT" = success && test "$REGRESSION" = success && test "$RANKING" = success && test "$ASSIGNMENT" = success && test "$HISTORY" = success && test "$SHELL" = success && test "$PROFILES" = success
+          B2P: ${{ steps.b2p.outcome }}
+          ARENA: ${{ steps.arena.outcome }}
+        run: test "$PILOT" = success && test "$REGRESSION" = success && test "$RANKING" = success && test "$ASSIGNMENT" = success && test "$HISTORY" = success && test "$SHELL" = success && test "$PROFILES" = success && test "$B2P" = success && test "$ARENA" = success

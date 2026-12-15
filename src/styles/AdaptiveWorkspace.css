@@ -520,3 +520,89 @@
   }
  }
 }
+
+/* Foundation 5C: Arena, partnerships and wallet use the same available-area
+   contract. Keep the cinematic hero, financial labels and existing actions. */
+@layer adaptive-workspace {
+ @media (orientation: landscape) {
+  .nvu-workspace-shell .arena.arena-home {
+   display: grid !important; grid-template-columns: minmax(0, min(40%,480px)) minmax(0,1fr) !important;
+   align-items: start !important; align-content: start !important; gap: var(--nvu-ds-gap) !important;
+   max-width: 1280px !important; margin-inline: auto !important;
+  }
+  .nvu-workspace-shell .arena.arena-home > .arena-cine {
+   grid-column: 1 !important; grid-row: 1 !important; position: sticky !important;
+   top: calc(var(--nvu-content-top) + 8px) !important;
+   width: 100% !important; max-width: none !important; min-width: 0 !important;
+   margin: 0 !important; height: clamp(240px,calc(var(--nvu-content-height) - 20px),480px) !important;
+   min-height: 0 !important; border-radius: 16px !important;
+  }
+  .nvu-workspace-shell .arena.arena-home > .arena-main {
+   grid-column: 2 !important; grid-row: 1 !important; min-width: 0 !important;
+   padding: 0 0 var(--nvu-ds-pad) !important; margin: 0 !important; max-width: none !important;
+  }
+  .nvu-workspace-shell .arena.arena-home > .arena-cine .arena-cine-body {
+   padding: var(--nvu-ds-pad) !important;
+  }
+  .nvu-workspace-shell .arena.arena-home .arena-cine-inner { max-width: 100% !important; min-width: 0 !important; }
+  .nvu-workspace-shell .arena.arena-home .arena-cine-title { font-size: clamp(22px,3.2dvh,32px) !important; margin-bottom: 8px !important; }
+  .nvu-workspace-shell .arena.arena-home .arena-cine-top { flex-wrap: wrap !important; gap: 4px !important; }
+  .nvu-workspace-shell .arena.arena-home .arena-cine-pill { max-width: 100%; height: auto !important; min-height: 26px; white-space: normal !important; }
+  .nvu-workspace-shell .arena.arena-home .arena-cine-meta { margin: 6px 0 !important; }
+  .nvu-workspace-shell .arena > .arena-main { container: nvu-arena-content / inline-size; gap: var(--nvu-ds-gap) !important; padding-bottom: var(--nvu-ds-pad) !important; }
+  .nvu-workspace-shell .arena .arena-sec { gap: var(--nvu-ds-gap) !important; align-content: start !important; }
+  .nvu-workspace-shell .arena :is(.arena-card,.arena-match,.arena-next,.arena-tile,.arena-sectile) {
+   min-width: 0 !important; min-height: 0 !important; height: auto !important; align-self: start !important;
+  }
+  .nvu-workspace-shell .arena :is(.arena-card,.arena-match-body,.arena-tile,.arena-sectile) { padding: var(--nvu-ds-pad) !important; gap: var(--nvu-ds-gap) !important; }
+  .nvu-workspace-shell .arena .arena-sections { grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: var(--nvu-ds-gap) !important; align-items: start !important; }
+  .nvu-workspace-shell .arena .arena-sectile { min-height: 64px !important; grid-template-columns: 32px minmax(0,1fr) !important; grid-template-rows: auto auto !important; align-content: center !important; gap: 3px 8px !important; }
+  .nvu-workspace-shell .arena .arena-sectile-ic { grid-row: 1 / span 2; width: 32px !important; height: 32px !important; margin: 0 !important; align-self: center; }
+  .nvu-workspace-shell .arena .arena-sectile :is(strong,small) { min-width: 0; overflow-wrap: anywhere; grid-column: 2; }
+  .nvu-workspace-shell .arena .arena-sectile:has(i) strong { padding-right: 18px; }
+  .nvu-workspace-shell .arena .arena-sectile i { top: 5px; right: 5px; min-width: 18px; height: 18px; }
+  .nvu-workspace-shell .arena :is(.arena-btn,.arena-input,.arena-select,.arena-search) { min-height: var(--nvu-ds-control) !important; min-width: 0 !important; max-width: 100% !important; }
+  .nvu-workspace-shell .arena .arena-btn { height: auto !important; white-space: normal !important; padding-block: 7px !important; }
+  .nvu-workspace-shell .arena :is(.arena-sec-head,.arena-passbar,.arena-match-versus,.arena-row,.arena-vcard-body) { flex-wrap: wrap !important; gap: 6px !important; }
+  .nvu-workspace-shell .arena .arena-item { grid-template-columns: 40px clamp(52px,8vw,84px) minmax(0,1fr) auto !important; gap: 8px !important; padding-block: 8px !important; }
+  .nvu-workspace-shell .arena .arena-thumb { width: 100% !important; height: auto !important; aspect-ratio: 7 / 5; }
+  .nvu-workspace-shell .arena :is(.arena-item-body strong,.arena-person-id strong,.arena-person-id small,.arena-hit-id strong,.arena-match-versus > span,.arena-pick-id strong) { white-space: normal !important; overflow-wrap: anywhere !important; text-overflow: clip !important; }
+  .nvu-workspace-shell .arena .arena-garage[data-v="grid"] { grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); align-items: start; }
+  .nvu-workspace-shell .arena .arena-vcard { max-width: 420px; }
+  .nvu-workspace-shell .arena .arena-cover { max-height: 240px; }
+  .nvu-workspace-shell .arena .arena-pkpage-body { max-width: 960px; }
+  @container nvu-arena-content (min-width: 560px) {
+   .nvu-workspace-shell .arena .arena-sections { grid-template-columns: repeat(3,minmax(0,1fr)) !important; }
+  }
+  @media (max-width: 639px), (max-height: 300px) {
+   .nvu-workspace-shell .arena.arena-home { grid-template-columns: minmax(0,1fr) !important; }
+   .nvu-workspace-shell .arena.arena-home > .arena-cine { position: relative !important; top: auto !important; height: 260px !important; }
+   .nvu-workspace-shell .arena.arena-home > .arena-main { grid-column: 1 !important; grid-row: 2 !important; }
+  }
+  /* Corporate finance and partnership lists: use intrinsic heights and wrap
+     labels, never hide a payment amount or a financial condition. */
+  .nvu-workspace-shell .nvu-b2p .nvu-central-stack { max-width: 1180px !important; gap: var(--nvu-ds-gap) !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-sec { container: nvu-b2p-section / inline-size; padding: var(--nvu-ds-pad) !important; gap: var(--nvu-ds-gap) !important; }
+  .nvu-workspace-shell .nvu-b2p :is(.b2p-tabs,.b2p-subtabs,.b2p-sec-head,.b2p-row-head,.b2p-label-row,.b2p-actions,.b2p-wactions,.b2p-pix-row) { flex-wrap: wrap !important; gap: 6px !important; min-width: 0 !important; }
+  .nvu-workspace-shell .nvu-b2p :is(.b2p-tabs,.b2p-subtabs) button { min-height: var(--nvu-ds-control) !important; white-space: normal !important; min-width: 0 !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-sum { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-facts { grid-template-columns: repeat(3,minmax(0,1fr)) !important; }
+  .nvu-workspace-shell .nvu-b2p :is(.b2p-sum,.b2p-facts,.b2p-summary,.b2p-settle) > div { min-width: 0 !important; overflow-wrap: anywhere; }
+  .nvu-workspace-shell .nvu-b2p .b2p-rows { display: grid !important; grid-template-columns: repeat(auto-fit,minmax(min(100%,340px),1fr)) !important; gap: var(--nvu-ds-gap) !important; align-items: start !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-row { max-width: 520px !important; height: auto !important; min-width: 0 !important; padding: var(--nvu-ds-pad) !important; }
+  .nvu-workspace-shell .nvu-b2p :is(.b2p-row-title,.b2p-row-sub,.b2p-pill,.b2p-label-row .b2p-hint,.b2p-label-row .b2p-label) { white-space: normal !important; overflow-wrap: anywhere !important; text-overflow: clip !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-row-status { flex: 0 1 auto !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-oplist { display: grid !important; grid-template-columns: repeat(auto-fit,minmax(min(100%,360px),1fr)) !important; align-items: start !important; gap: var(--nvu-ds-gap) !important; margin-inline: 0 !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-oplist > * { min-width: 0 !important; max-width: 480px !important; height: auto !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-wrow { flex-wrap: wrap !important; gap: 8px !important; padding-block: 8px !important; min-width: 0 !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-wrow > div { flex: 1 1 140px !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-amt { flex: 0 1 auto !important; min-width: 0 !important; max-width: 100% !important; overflow-wrap: anywhere; margin-left: auto; }
+  .nvu-workspace-shell .nvu-b2p .b2p-wactions { margin-top: 0 !important; padding: 4px 0 8px !important; justify-content: flex-end !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-form { width: 100% !important; max-width: 780px !important; margin-inline: auto !important; gap: var(--nvu-ds-gap) !important; }
+  .nvu-workspace-shell .nvu-b2p :is(.b2p-input,.b2p-btn) { min-width: 0 !important; max-width: 100% !important; min-height: var(--nvu-ds-control) !important; height: auto !important; white-space: normal !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-btn { padding-block: 6px !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-pix { max-width: 780px; width: 100%; align-self: center; padding: var(--nvu-ds-pad) !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-pix-code { max-height: none !important; overflow: visible !important; }
+  .nvu-workspace-shell .nvu-b2p .b2p-qr { width: min(180px,100%) !important; }
+ }
+}
