@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useWorkspaceNavigation } from "../hooks/useWorkspaceNavigation";
-import { workspaceDockTarget } from "../lib/workspaceDock";
 import "./WorkspaceSwipeNavigation.css";
 
 const pages = ["dashboard", "activity", "results", "news", "ranking", "profile"];
@@ -22,77 +21,53 @@ export function WorkspaceSwipeNavigation() {
   const navigation = useWorkspaceNavigation();
   const latest = useRef(navigation);
   latest.current = navigation;
-  const finish = useRef<(() => void) | null>(null);
-  useLayoutEffect(() => { finish.current?.(); }, [navigation.active, navigation.role, navigation.currentUser?.id]);
+  const pending = useRef<{ id: string; direction: number } | null>(null);
+  const running = useRef<Animation | null>(null);
+  const cancelGesture = useRef<(() => void) | null>(null);
+
+  useLayoutEffect(() => {
+    cancelGesture.current?.();
+    running.current?.cancel();
+    running.current = null;
+    const arrival = pending.current;
+    pending.current = null;
+    if (!arrival || arrival.id !== navigation.active || reduced()) return;
+    const node = surface(navigation.active === "ranking");
+    if (node?.animate) running.current = node.animate(
+      [{ translate: (-arrival.direction * 24) + "px 0", opacity: .96 }, { translate: "0 0", opacity: 1 }],
+      { duration: 120, easing: "cubic-bezier(.2,.8,.2,1)" }
+    );
+  }, [navigation.active, navigation.role, navigation.currentUser?.id]);
 
   useEffect(() => {
-    let start: { x: number; y: number; at: number; width: number; node: HTMLElement } | null = null;
-    let next = "", recognized = false, suppressUntil = 0, dx = 0, timer = 0;
-    let preview: HTMLElement | null = null, dock: HTMLElement | undefined;
-    let animation: Animation | undefined;
+    let start: { x: number; y: number; at: number; width: number; node: HTMLElement; index: number; active: string } | null = null;
+    let recognized = false, suppressUntil = 0, dx = 0, frame = 0;
     const reset = () => {
-      clearTimeout(timer);
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
       start?.node.classList.remove("nvu-swiping");
       start?.node.style.removeProperty("--drag-x");
-      preview?.remove(); preview = null;
-      dock?.style.removeProperty("--drag-progress");
-      dock = undefined; start = null; next = ""; recognized = false; dx = 0;
-      finish.current = null;
+      start = null; recognized = false; dx = 0;
     };
-    const settle = (commit: boolean) => {
-      if (!start) return;
-      const distance = commit ? dx - Math.sign(dx) * start.width : dx;
-      const node = commit ? surface(latest.current.active === "ranking") : start.node;
-      reset();
-      if (!reduced() && distance && node?.animate) {
-        animation = node.animate([{ translate: distance + "px 0" }, { translate: "0 0" }],
-          { duration: commit ? 175 : 145, easing: "cubic-bezier(.2,.8,.2,1)" });
-      }
-    };
-    const prepare = (id: string) => {
-      preview?.remove(); preview = null;
-      dock?.style.removeProperty("--drag-progress");
-      next = id;
-      const index = pages.indexOf(id);
-      const nav = latest.current;
-      const bar = Array.from(document.querySelectorAll<HTMLElement>(".nvu-driver-dock")).reverse().find(el => el.getClientRects().length);
-      dock = bar?.querySelectorAll<HTMLElement>(".nvu-driver-dock-item")[index];
-      if (!id || !start) return;
-      nav.prepare(id);
-      preview = document.createElement("div");
-      preview.className = "nvu-swipe-preview";
-      preview.inert = true;
-      preview.setAttribute("aria-hidden","true");
-      preview.style.top = Math.max(0, start.node.getBoundingClientRect().top) + "px";
-      const title = document.createElement("strong");
-      title.textContent = dock?.getAttribute("aria-label") || "NVU";
-      preview.appendChild(title);
-      // Only preview an already mounted destination in this workspace. Never
-      // activate hidden effects, copy forms or mount a second Firebase listener.
-      const target = workspaceDockTarget(nav.role, id);
-      const key = target?.pathname;
-      const retained = key === "/driver/profile"
-        ? document.querySelector<HTMLElement>(`[data-swipe-tab="${id}"][data-nvu-panel-active="false"]`)
-        : key && key !== "/admin/fleet" && key !== "/ranking"
-          ? document.querySelector<HTMLElement>(`[data-nvu-retained-route="${key}"]`) : null;
-      if (retained && !retained.getClientRects().length && !retained.querySelector("input,textarea,select,iframe,video,audio,canvas")
-          && retained.getElementsByTagName("*").length < 450) {
-        const copy = retained.cloneNode(true) as HTMLElement;
-        copy.removeAttribute("data-nvu-retained-route");
-        copy.removeAttribute("data-swipe-tab");
-        copy.style.display = "block";
-        copy.querySelectorAll("[id],[data-testid]").forEach(el => { el.removeAttribute("id"); el.removeAttribute("data-testid"); });
-        preview.appendChild(copy);
-      } else preview.appendChild(document.createElement("i"));
-      (start.node.closest(".nvu-ranking-page") ?? document.body).appendChild(preview);
+    cancelGesture.current = reset;
+    const paint = () => {
+      frame = 0;
+      if (!start || !recognized || reduced()) return;
+      const limit = Math.min(96, start.width * .2);
+      start.node.style.setProperty("--drag-x", Math.max(-limit, Math.min(limit, dx)) + "px");
+      start.node.classList.add("nvu-swiping");
     };
     const onStart = (event: TouchEvent) => {
-      animation?.cancel(); reset();
-      if (!latest.current.currentUser || !latest.current.active || event.touches.length !== 1 || hasDialog() || ignore(event.target)) return;
+      reset();
+      running.current?.cancel();
+      running.current = null;
+      const nav = latest.current;
+      if (!nav.currentUser || !nav.active || event.touches.length !== 1 || hasDialog() || ignore(event.target)) return;
       const touch = event.touches[0];
       if (touch.clientX < 20 || touch.clientX > innerWidth - 20) return;
-      const node = surface(latest.current.active === "ranking");
-      if (node) start = { x: touch.clientX, y: touch.clientY, at: performance.now(), width: innerWidth, node };
+      const node = surface(nav.active === "ranking");
+      const index = pages.indexOf(nav.active);
+      if (node && index >= 0) start = { x: touch.clientX, y: touch.clientY, at: performance.now(), width: innerWidth, node, index, active: nav.active };
     };
     const onMove = (event: TouchEvent) => {
       if (!start || event.touches.length !== 1 || !start.node.isConnected) { reset(); return; }
@@ -103,24 +78,31 @@ export function WorkspaceSwipeNavigation() {
         recognized = true;
       }
       if (event.cancelable) event.preventDefault();
-      const index = pages.indexOf(latest.current.active || "");
-      const id = pages[index + (x < 0 ? 1 : -1)] || "";
-      if (id !== next) prepare(id);
-      dx = id ? x : x * .12;
-      start.node.style.setProperty("--drag-x", dx + "px");
-      start.node.classList.add("nvu-swiping");
-      if (preview) preview.style.translate = (dx - Math.sign(x || 1) * start.width) + "px 0";
-      dock?.style.setProperty("--drag-progress", String(Math.min(1, Math.abs(dx) / start.width * 3)));
+      const id = pages[start.index + (x < 0 ? 1 : -1)];
+      dx = x * (id ? .55 : .12);
+      // During touchmove there are no DOM copies, route preloads, layout reads
+      // or synchronous React updates. One compositor write per rendered frame.
+      if (!frame) frame = requestAnimationFrame(paint);
     };
     const onEnd = (event: TouchEvent) => {
       if (!start || !recognized || !event.changedTouches.length) { reset(); return; }
-      suppressUntil = performance.now() + 220;
-      const distance = event.changedTouches[0].clientX - start.x;
-      const fast = Math.abs(distance) >= 32 && Math.abs(distance) / Math.max(1, performance.now() - start.at) >= .45;
-      if (!next || distance * dx <= 0 || (!fast && Math.abs(distance) < start.width * .25) || hasDialog()) { settle(false); return; }
-      finish.current = () => settle(true);
-      timer = window.setTimeout(() => settle(false), 650);
-      latest.current.select(next);
+      const { x, at, width, node, index, active } = start;
+      const distance = event.changedTouches[0].clientX - x;
+      const next = pages[index + (distance < 0 ? 1 : -1)];
+      const fast = Math.abs(distance) >= 32 && Math.abs(distance) / Math.max(1, performance.now() - at) >= .45;
+      const offset = dx;
+      suppressUntil = performance.now() + 120;
+      const commit = Boolean(next && distance * dx > 0 && (fast || Math.abs(distance) >= width * .18) && active === latest.current.active && !hasDialog());
+      // Never leave a translated page or a timer waiting for route preparation.
+      reset();
+      if (commit) {
+        pending.current = { id: next, direction: Math.sign(distance) };
+        latest.current.select(next);
+      } else if (!reduced() && offset && node.isConnected && node.animate) {
+        const limit = Math.min(96, width * .2);
+        running.current = node.animate([{ translate: Math.max(-limit, Math.min(limit, offset)) + "px 0" }, { translate: "0 0" }],
+          { duration: 100, easing: "ease-out" });
+      }
     };
     const onClick = (event: MouseEvent) => { if (event.detail && performance.now() < suppressUntil) { event.preventDefault(); event.stopImmediatePropagation(); } };
     document.addEventListener("touchstart", onStart, { passive: true });
@@ -130,10 +112,10 @@ export function WorkspaceSwipeNavigation() {
     document.addEventListener("click", onClick, true);
     window.addEventListener("resize", reset);
     return () => {
-      reset(); animation?.cancel();
+      reset(); cancelGesture.current = null; pending.current = null; running.current?.cancel();
       document.removeEventListener("touchstart", onStart); document.removeEventListener("touchmove", onMove);
       document.removeEventListener("touchend", onEnd); document.removeEventListener("touchcancel", reset);
-      document.removeEventListener("click", onClick, true); window.removeEventListener("resize",reset);
+      document.removeEventListener("click", onClick, true); window.removeEventListener("resize", reset);
     };
   }, []);
   return null;
