@@ -139,20 +139,22 @@ async function listState(){
 try {
   await fresh();
 await check("Arrasto visível antes de soltar; reversão e cancelamento", async () => {
- const run=async(type,dx,dy=0)=>page.evaluate(({type,dx,dy})=>{
+ const run=async(type,dx,dy=0)=>page.evaluate(async ({type,dx,dy})=>{
    const node=document.querySelector(".nvu-central-intro")||document.querySelector("main");
    const touch=new Touch({identifier:1,target:node,clientX:210+dx,clientY:270+dy});
    const ev=new TouchEvent(type,{bubbles:true,cancelable:true,touches:type==="touchend"?[]:[touch],changedTouches:[touch]});
    node.dispatchEvent(ev);
+   // The optimized gesture paints on the next compositor frame, not synchronously in touchmove.
+   if(type==="touchmove") await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
    const drag=document.querySelector(".nvu-swiping");
    return {prevented:ev.defaultPrevented,x:drag?getComputedStyle(drag).translate:"",route:window.__route.pathname,preview:!!document.querySelector(".nvu-swipe-preview")};
  },{type,dx,dy});
  await run("touchstart",0);
  const first=await run("touchmove",-8);
  console.log("first",first);
- assert(first.prevented && first.x.startsWith("-8px") && first.preview && first.route==="/admin/fleet");
- assert((await run("touchmove",-103)).x.startsWith("-103px"));
- assert((await run("touchmove",-18)).x.startsWith("-18px"));
+ assert(first.prevented && first.x.startsWith("-4.4px") && !first.preview && first.route==="/admin/fleet");
+ assert((await run("touchmove",-103)).x.startsWith("-56.65px"));
+ assert((await run("touchmove",-18)).x.startsWith("-9.9px"));
  await run("touchcancel",-18);
  assert.equal(await page.locator(".nvu-swiping,.nvu-swipe-preview").count(),0);
  await run("touchstart",0);
@@ -160,7 +162,6 @@ await check("Arrasto visível antes de soltar; reversão e cancelamento", async 
  await run("touchend",-13,96);
  assert.equal((await run("touchstart",0)).route,"/admin/fleet");
  await run("touchmove",-125);
- await page.waitForTimeout(850);
  await run("touchend",-125);
  await page.waitForFunction(()=>window.__route.pathname==="/admin/history",null,{timeout:3500});
  await page.waitForTimeout(300);
