@@ -1,4 +1,4 @@
-name: NVU 1.0.697 - previa Android e PRO
+name: NVU 1.0.697 - prévia Android e PRO
 on:
   push:
     branches: ['preview/nvu-697-work-pro-20261215']
@@ -38,10 +38,12 @@ jobs:
             }
           }
           GRADLE
-      - name: Compilar APK QA antes de iniciar o AVD
+      - name: Verificar a recuperação da captura e a retomada da bolha PRO
         run: |
           node scripts/test-pro-capture-no-frame-recovery.mjs
           node scripts/test-pro-temporary-resume-capture.mjs
+      - name: Compilar APK QA antes de iniciar o AVD
+        run: |
           npm run build
           node node_modules/@capacitor/cli/bin/capacitor sync android
           node scripts/prepare-capacitor-assets.mjs
