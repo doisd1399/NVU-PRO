@@ -18,6 +18,19 @@ export function freeHeightBelow(target: HTMLElement): number {
   return Math.floor(window.innerHeight - dockBand - (rect.top + window.scrollY) - trailing - bottom);
 }
 
+let fontsSettled = false;
+let fontsReady: Promise<void> | null = null;
+/**
+ * Measures again once the web fonts finish loading. Reading `document.fonts.ready` forces the pending style
+ * recalculation (seen in the CPU profile on every tab change in landscape), so it is read once per app; after the
+ * fonts settle, later size changes are caught by the ResizeObservers.
+ */
+export function afterFontsReady(callback: () => void): void {
+  if (fontsSettled || typeof document === "undefined" || !document.fonts) return;
+  fontsReady ??= document.fonts.ready.then(() => { fontsSettled = true; }, () => { fontsSettled = true; });
+  void fontsReady.then(callback);
+}
+
 /**
  * Sizes the two-column body of the horizontal "Painel do motorista" so it ends above the bottom of the window
  * (or of the bottom dock band) while the page is at scroll 0. The height is written to `--ls-body-h` on the grid;
@@ -39,7 +52,7 @@ export function useLandscapeBodyHeight(enabled: boolean, min = 372, max = 392) {
     const observer = typeof ResizeObserver === "function" ? new ResizeObserver(schedule) : null;
     if (node.parentElement) observer?.observe(node.parentElement);
     observer?.observe(document.body);
-    void document.fonts?.ready.then(schedule);
+    afterFontsReady(schedule);
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
       window.removeEventListener("resize", schedule);

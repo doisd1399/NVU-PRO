@@ -1,5 +1,5 @@
-import { useLayoutEffect, type RefObject } from "react";
-import { freeHeightBelow } from "./useLandscapeBodyHeight";
+import { useLayoutEffect, useRef, type RefObject } from "react";
+import { afterFontsReady, freeHeightBelow } from "./useLandscapeBodyHeight";
 
 /**
  * Lists of the horizontal driver profile (trips, daily results, operation history) scroll inside their own
@@ -15,10 +15,18 @@ export function useLandscapeFillHeight(
 ) {
   // `refresh` re-measures when a retained page becomes the visible one without any node being added or removed.
   const { min = 240, alignTo, refresh } = options;
+  const runs = useRef(0);
   useLayoutEffect(() => {
     const workspace = root.current;
-    if (!enabled || !workspace || !selector) return;
+    if (!enabled || !workspace) return;
+    const run = ++runs.current;
+    // Removing the height and writing it back on the next tab restyled the whole workspace twice per tab change.
+    // It is only removed when no newer run took over: unmount or horizontal layout off. A tab without a list keeps
+    // the last value, which only sizes the lists of the hidden panels.
+    const release = () => queueMicrotask(() => { if (runs.current === run) workspace.style.removeProperty("--nvu-fill-h"); });
+    if (!selector) return release;
     let frame = 0;
+    let live = true;
     const apply = () => {
       frame = 0;
       // The active retained panel first; pages that are not in a RetainedPanel (retained routes) use the visible match.
@@ -31,9 +39,12 @@ export function useLandscapeFillHeight(
       // Optionally end on the same line as a neighbouring card (the operation card beside the history).
       const neighbour = alignTo ? workspace.querySelector<HTMLElement>(`[data-nvu-panel-active="true"] ${alignTo}`) : null;
       if (neighbour) free = Math.min(free, Math.floor(neighbour.getBoundingClientRect().bottom - target.getBoundingClientRect().top));
-      workspace.style.setProperty("--nvu-fill-h", `${Math.max(min, free)}px`);
+      // The property is inherited by the whole workspace: writing it restyles every node below, so only write a change.
+      const next = `${Math.max(min, free)}px`;
+      if (workspace.style.getPropertyValue("--nvu-fill-h") !== next) workspace.style.setProperty("--nvu-fill-h", next);
     };
-    const schedule = () => { if (!frame) frame = window.requestAnimationFrame(apply); };
+    // The fonts promise can settle after this run ended; a finished run must not write the height again.
+    const schedule = () => { if (live && !frame) frame = window.requestAnimationFrame(apply); };
     apply();
     window.addEventListener("resize", schedule);
     window.visualViewport?.addEventListener("resize", schedule);
@@ -43,14 +54,15 @@ export function useLandscapeFillHeight(
     // Lists mount after their data arrives; childList changes alone cannot move the list's top edge.
     const mutations = new MutationObserver(schedule);
     mutations.observe(workspace, { childList: true, subtree: true });
-    void document.fonts?.ready.then(schedule);
+    afterFontsReady(schedule);
     return () => {
+      live = false;
       if (frame) window.cancelAnimationFrame(frame);
       window.removeEventListener("resize", schedule);
       window.visualViewport?.removeEventListener("resize", schedule);
       resize?.disconnect();
       mutations.disconnect();
-      workspace.style.removeProperty("--nvu-fill-h");
+      release();
     };
   }, [enabled, root, selector, min, alignTo, refresh]);
 }

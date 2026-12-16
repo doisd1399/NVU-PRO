@@ -46,6 +46,7 @@ Versão desta candidata: Android 1.0.699 (699), web 2.3.349, Windows 0.2.53.
 | M3 | 30–37 ms em datas e ~100 ms em valores do histórico | Um `Intl.DateTimeFormat`/`NumberFormat` novo a cada chamada. | novo `src/lib/intlCache.ts`, `src/lib/driverWorkspace.ts`, `src/lib/tripMoneyPresentation.ts` | Formatadores reaproveitados por idioma e opções. |
 | M4 | Histórico e Resultados renderizados de novo (~95 ms) a cada troca de aba | Componentes sem `memo` e callbacks recriados no Perfil. | `src/pages/driver/TripHistory.tsx`, `src/components/driver/DriverResults.tsx`, `src/pages/driver/Profile.tsx` | `memo` e callbacks estáveis. |
 | M5 | Tocar em "Gestão" na dock dentro das ferramentas da Central não fazia nada | A ferramenta não era tratada como subpágina da Central. | `src/lib/workspaceDock.ts`, `src/hooks/useWorkspaceNavigation.ts` | `isCentralToolView` marca essas telas como subpágina; o toque volta para a Central. |
+| M6 | Horizontal: travada de 200–850 ms ao voltar de Trabalho para Atividade (quase todo ciclo) | `useLandscapeFillHeight` removia `--nvu-fill-h` do espaço de trabalho ao sair da aba e escrevia de novo na aba seguinte. A propriedade é herdada, então cada escrita recalculava o estilo de todo o espaço de trabalho (82 ms no perfil, na leitura seguinte de `getComputedStyle`); além disso, cada troca lia `document.fonts.ready`, que força o recálculo pendente (38–55 ms). | `src/hooks/useLandscapeFillHeight.ts`, `src/hooks/useLandscapeBodyHeight.ts` | A altura só é removida quando o espaço de trabalho sai do layout deitado; troca de aba só escreve se o valor mudou. `document.fonts.ready` é lido uma vez por app (`afterFontsReady`); depois disso os `ResizeObserver` já cobrem mudanças de tamanho. Conferido em 19 pontos (motorista e gestor, deitado) que a altura e a `max-height` de cada lista visível são idênticas às de antes. |
 
 ### Baixa
 
@@ -122,8 +123,27 @@ também piorou), então compare na mesma coluna.
 | Toques perdidos | 0 | 0 | 0 | 0 |
 
 - Nas duas orientações e nos dois temas, nenhuma tela de carregamento apareceu na 1.0.699.
-- Na horizontal o tempo total travado caiu 23–31%, mas **o pico isolado não caiu** (436–623 ms, contra
-  436–510 ms na base). Ele aparece nos ciclos rápidos e ainda não foi identificado (ver seção 5).
+- Na horizontal o tempo total travado caiu 23–31%, mas o pico isolado não tinha caído (436–623 ms, contra
+  436–510 ms na base). A tabela acima é da primeira versão das correções; o pico foi investigado em seguida.
+
+**Pico na horizontal (M6).** Atribuindo cada tarefa longa ao toque anterior, quase todas as tarefas acima de
+200 ms dos ciclos deitados vinham do toque em Atividade logo depois de Trabalho, na base e na branch. O perfil de
+CPU mostrou o recálculo de estilo do espaço de trabalho inteiro provocado por `useLandscapeFillHeight` (ver M6).
+Com a correção, 20 ciclos rápidos deitados (914×411), em quatro rodadas alternando a ordem dos builds:
+
+| Rodada | Antes: tarefas > 200 ms (de Trabalho → Atividade) | Depois | Antes: maior tarefa | Depois | Antes: tempo total em tarefas longas | Depois |
+|---|---|---|---|---|---|---|
+| 1 (antes = branch sem M6) | 13 (10) | 3 (3) | 855 ms | 422 ms | 16.962 ms | 10.878 ms |
+| 2 (antes = branch sem M6) | 9 (8) | 7 (4) | 454 ms | 382 ms | 11.882 ms | 14.195 ms |
+| 3 (antes = base `aa409b7`) | 20 (19) | 0 (0) | 360 ms | 184 ms | 12.589 ms | 7.346 ms |
+| 4 (antes = base, ordem invertida) | 21 (19) | 6 (5) | 267 ms | 305 ms | 13.904 ms | 11.018 ms |
+
+  O número de travadas acima de 200 ms caiu em todas as rodadas (63 → 16 no total). O tempo total e a maior
+  tarefa variam muito entre rodadas nesta máquina (a rodada 2 e o pico da rodada 4 ficaram piores), então a
+  medida mais estável é a contagem. Ainda sobram algumas tarefas de 200–420 ms nesse toque, ligadas à
+  renderização da lista de Atividade.
+- A primeira abertura de Atividade deitado (frio) variou de 209 a 597 ms nos dois builds, sem diferença
+  consistente; o perfil de CPU dá custo igual (353 contra 390 ms).
 - O gesto "deslizar → Resultados" na horizontal mediu 247 / 312 ms contra 165 / 149 ms da base nas duas
   primeiras execuções. Uma terceira execução com perfil de CPU deu 166 ms contra 198 ms da base, e o perfil da
   1.0.699 já não mostra `scrollTo`, `driverDateLabel` nem `tripReportHistory`. A conclusão é que foi variação
@@ -157,6 +177,11 @@ confere essa declaração e que `App.tsx` não importa os layouts diretamente. A
    `/driver/profile` e confere que o push de outra conta não muda essa rota. A intenção foi mantida: um push de
    outra conta que levasse à gestão (`/admin/fleet`) continua reprovando.
 
+**Teste fora do CI:** `test-company-landscape-ui.mjs` (não faz parte do QA do CI) falha do mesmo jeito na base
+e na branch: primeiro por falta de uma fonte em `public/assets` e, com a fonte copiada, por tempo esgotado
+esperando `.nvu-cover-hero` visível. Como falha igual na base, não tem relação com esta branch; não foi alterado.
+`check-horizontal-suite` (etapa horizontal-layout do CI) passou com a correção M6.
+
 Com isso, a suíte `qa:web` local (107 etapas, tudo menos o aparelho Android) passou em 105. As 2 restantes dependem
 do ambiente local e passaram no CI: `windows-core` (falta o instalador de teste gerado pelo `qa:setup`) e
 `native-policies` (falta o JUnit do `qa:setup`).
@@ -171,7 +196,9 @@ navegação), dialogs-506 (stub do Firebase sem `auth`), operation-info-ui (temp
 na base.
 
 O CI ("NVU unified 1.0.699") roda a suíte de QA, gera o APK assinado, faz o teste no emulador Android e gera o
-Windows portátil.
+Windows portátil. A segunda rodada (run #78, commit `b578ed2`) passou no QA completo (perfil release, com o
+aparelho Android emulado) e gerou o APK assinado com o certificado oficial. A correção M6 veio depois e vai na
+rodada seguinte.
 
 ## 5. O que ainda fica acima da meta
 
@@ -182,8 +209,8 @@ Windows portátil.
   custo de renderização continua.
 - Troca de aba do motorista (Atividade, Resultados, Trabalho): resposta de 88–488 ms com CPU 4×, acima dos
   100 ms desejados.
-- Horizontal: pico isolado de 436–623 ms durante os ciclos rápidos (também existe na base, 436–510 ms). Ainda
-  não identificado.
+- Horizontal: a causa principal do pico foi corrigida (M6), mas ainda aparecem algumas tarefas de 200–420 ms
+  ao abrir Atividade deitado, pela renderização da lista; a primeira abertura deitado fica entre 209 e 597 ms.
 - `WorkspaceSwipeNavigation` usa um ouvinte de `touchmove` não passivo (necessário para o gesto; não foi
   alterado).
 - Validação em aparelho real (medição com o APK instalado) e no Windows ainda depende do CI e de teste manual.
