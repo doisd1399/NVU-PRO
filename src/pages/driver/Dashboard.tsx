@@ -369,6 +369,9 @@ function DashboardComponent({
   );
   const currentOperationInfoScope = `${resultScope}|${myJob?.id || ""}|${location.key}|${operationCardOnly}`;
   const [workPanel, setWorkPanel] = useState<"photo" | "queue" | "trips" | null>(null);
+  const [workQueueTools, setWorkQueueTools] = useState<HTMLDivElement | null>(null);
+  const workDetail = workPanel === "queue" || workPanel === "trips";
+  useEffect(() => { if (!currentOpen) setWorkPanel(null); }, [currentOpen]);
   const isOperationInfoOpen = operationInfoScope === currentOperationInfoScope;
   useEffect(() => {
     setOperationInfoScope(null);
@@ -1391,31 +1394,48 @@ function DashboardComponent({
   return (
     <div className={cn("space-y-3 sm:space-y-4 w-full max-w-7xl mx-auto pb-4 pt-0", currentOperationPage && "nvu-current-op-page")}>
       {!operationCardOnly && <div className="nvu-current-back" data-testid="current-operation-back">
-        <button type="button" onClick={() => setCurrentOpen(false)} aria-label="Voltar ao painel do motorista"><ArrowLeft size={18} aria-hidden="true" /></button>
+        <button type="button" onClick={() => { if (workDetail) setWorkPanel(null); else setCurrentOpen(false); }} aria-label={workDetail ? "Voltar ao trabalho atual" : "Voltar ao painel do motorista"}><ArrowLeft size={18} aria-hidden="true" /></button>
         <h2>Trabalho atual</h2>
         <div className="nvu-work-tools">
-          <button type="button" title="Fila operacional" aria-label="Ver fila operacional" onClick={() => setWorkPanel("queue")}><ListOrdered size={19} /></button>
-          <button type="button" title="Viagens da operação" aria-label="Ver histórico de viagens da operação atual" onClick={() => setWorkPanel("trips")}><History size={19} /></button>
+          <button type="button" title="Fila operacional" aria-label="Ver fila operacional" aria-pressed={workPanel === "queue"} aria-controls={workPanel === "queue" ? "nvu-work-detail" : undefined} onClick={() => setWorkPanel("queue")}><ListOrdered size={19} /></button>
+          <button type="button" title="Viagens da operação" aria-label="Ver histórico de viagens da operação atual" aria-pressed={workPanel === "trips"} aria-controls={workPanel === "trips" ? "nvu-work-detail" : undefined} onClick={() => setWorkPanel("trips")}><History size={19} /></button>
         </div>
       </div>}
-      {workPanel && <ModalPortal label={workPanel === "photo" ? "Foto do veículo obrigatória" : workPanel === "queue" ? "Fila operacional" : "Viagens da operação"} onClose={() => setWorkPanel(null)}>
+      {workPanel === "photo" && <ModalPortal label="Foto do veículo obrigatória" onClose={() => setWorkPanel(null)}>
         <div className="fixed inset-0 grid place-items-center bg-black/65 p-3" onClick={e => { if (e.target === e.currentTarget) setWorkPanel(null); }}>
-          <section className="nvu-work-dialog nvu-central-palette nvu-viewport-modal-card" data-panel={workPanel}>
-            <header><h2>{workPanel === "photo" ? "Foto do veículo obrigatória" : workPanel === "queue" ? "Fila operacional" : "Viagens da operação"}</h2>
+          <section className="nvu-work-dialog nvu-central-palette nvu-viewport-modal-card" data-panel="photo">
+            <header><h2>Foto do veículo obrigatória</h2>
               <button type="button" aria-label="Fechar" onClick={() => setWorkPanel(null)}><X size={20}/></button>
             </header>
             <div className="nvu-modal-body">
-              {workPanel === "photo" ? <>
-                <p role="alert">{photoGate === "unavailable" ? "Não foi possível conferir a foto salva. Verifique a conexão ou escolha outra foto." : "Adicione a foto do veículo em Trabalho atual para iniciar os trabalhos."}</p>
-                <footer><button type="button" onClick={() => setWorkPanel(null)}>Voltar</button>
-                  <button type="button" onClick={() => { setWorkPanel(null); photoInputRef.current?.click(); }}>Adicionar foto</button></footer>
-              </> : workPanel === "trips" ? operationTripHistory : hasAutomaticQueues
-                ? <AutomaticDriverQueue variant="tab" blocked={operationalSuspension.active}/>
-                : <p>{automatic?.loading ? "Carregando fila…" : automatic?.error ? "Não foi possível carregar a fila." : "Nenhuma operação na fila."}</p>}
+              <p role="alert">{photoGate === "unavailable" ? "Não foi possível conferir a foto salva. Verifique a conexão ou escolha outra foto." : "Adicione a foto do veículo em Trabalho atual para iniciar os trabalhos."}</p>
+              <footer><button type="button" onClick={() => setWorkPanel(null)}>Voltar</button>
+                <button type="button" onClick={() => { setWorkPanel(null); photoInputRef.current?.click(); }}>Adicionar foto</button></footer>
             </div>
           </section>
         </div>
       </ModalPortal>}
+      {workDetail && <section id="nvu-work-detail" className="nvu-work-detail nvu-central-palette" aria-labelledby="nvu-work-detail-title" data-testid="work-detail-panel">
+        <header className="nvu-work-detail-header">
+          <h3 id="nvu-work-detail-title">{workPanel === "queue" ? "Fila operacional" : "Viagens da operação"}</h3>
+          {workPanel === "queue" && <div ref={setWorkQueueTools} className="nvu-work-detail-tools" />}
+        </header>
+        {workPanel === "trips" ? operationTripHistory : <>
+          {hasAutomaticQueues
+            ? <AutomaticDriverQueue variant="tab" blocked={operationalSuspension.active} toolsSlot={workQueueTools} initialShowAll />
+            : <p className="nvu-work-detail-empty">{automatic?.loading ? "Carregando fila…" : automatic?.error ? "Não foi possível carregar a fila." : "Nenhuma operação automática na fila."}</p>}
+          {pendingDriverJobs.length > 0 && <DriverAssignedQueue jobs={pendingDriverJobs} contracts={contracts}
+            companyName={currentCompany?.companyName || currentCompany?.name} suspended={operationalSuspension.active}
+            trailers={trailers} vehicles={vehicles} trailerless={trailerlessSimulator} startingJobId={startingJobId}
+            onStart={() => toast.error("Finalize o trabalho atual antes de iniciar outro.")} />}
+          <section className="nvu-idle-history-view" aria-label="Resultados das operações concluídas" data-testid="work-completed-results">
+            <h3>Operações concluídas · resultados</h3>
+            <PreviousWorkRows key={`work-results:${resultScope}`} jobs={completedJobs} contracts={contracts} trips={historicoTrips}
+              driverId={String(currentUser?.id || "")} historyReady={Boolean(isIntegrated ? tripHistoryReadyOverride : driverTripsState.historyReady)}
+              onReview={reviewPreviousWork} />
+          </section>
+        </>}
+      </section>}
         {paintDialogOpen && createPortal(
         <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/70 p-3" onClick={() => setPaintDialogOpen(false)}>
           <section role="dialog" aria-modal="true" aria-label="Pinturas disponíveis" className="w-full max-w-md max-h-[85dvh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-nvu-line bg-white dark:bg-nvu-surface p-5 text-slate-900 dark:text-white shadow-2xl" onClick={e => e.stopPropagation()}>
@@ -1446,6 +1466,7 @@ function DashboardComponent({
         resultData={currentOperationInfo}
         status="in_progress"
       />
+      <div className="nvu-current-work-body" hidden={workDetail} inert={workDetail}>
       {currentOperationPage ? renderOperationCard(true) : (
         <>
           {controlsAndCard}
@@ -1463,6 +1484,8 @@ function DashboardComponent({
       </RetainedPanel>
         </>
       )}
+
+      </div>
 
       {isContractModalOpen && (
         <ModalPortal label="Detalhes do contrato" onClose={() => setIsContractModalOpen(false)} busy={false}><div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 min-h-[100dvh]">
