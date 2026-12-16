@@ -160,3 +160,15 @@ html:root body .nvu-current-back .nvu-work-tools button {
   html:root body .nvu-current-back { gap:5px; }
   html:root body .nvu-current-back h2 { font-size:16px; }
 }
+
+/* Os atalhos são páginas internas, não modais. A operação permanece montada para manter o acompanhamento. */
+.nvu-current-work-body:not([hidden]) { display: contents; }
+.nvu-current-work-body[hidden] { display: none !important; }
+.nvu-current-back .nvu-work-tools button[aria-pressed="true"] { color: var(--central-accent, #5ed3c7); }
+.nvu-work-detail { display:flex; flex-direction:column; gap:12px; min-width:0; padding:12px; border:1px solid var(--central-line); border-radius:12px; background:var(--central-paper); color:var(--central-text); }
+.nvu-work-detail-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.nvu-work-detail-header h3, .nvu-work-detail > .nvu-idle-history-view > h3 { font-size:15px; font-weight:700; margin:0; }
+.nvu-work-detail-tools { min-width:0; }
+.nvu-work-detail > * { min-width:0; }
+.nvu-work-detail-empty { font-size:13px; color:var(--central-muted); }
+.nvu-work-detail > .nvu-idle-history-view { display:flex; flex-direction:column; gap:8px; }
