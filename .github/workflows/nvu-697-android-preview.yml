@@ -1,12 +1,12 @@
-name: NVU 1.0.697 - prévia Android e PRO
+name: NVU 1.0.698 - prévia Android e PRO
 on:
   push:
-    branches: ['preview/nvu-697-work-pro-20261215']
+    branches: ['fix/nvu-698-work-shortcuts-swipe']
 permissions:
   contents: read
 jobs:
   android:
-    if: github.ref == 'refs/heads/preview/nvu-697-work-pro-20261215'
+    if: github.ref == 'refs/heads/fix/nvu-698-work-shortcuts-swipe'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -42,9 +42,19 @@ jobs:
         run: |
           node scripts/test-pro-capture-no-frame-recovery.mjs
           node scripts/test-pro-temporary-resume-capture.mjs
-      - name: Compilar APK QA antes de iniciar o AVD
+      - name: Verificar tipagem, versão e contratos antes da compilação
+        run: |
+          npm run lint
+          node scripts/verify-source-686.mjs
+          node scripts/test-arena-beta-access.mjs
+      - name: Compilar web e validar atalhos e layout no Chromium
         run: |
           npm run build
+          npx playwright install --with-deps chromium
+          node scripts/test-driver-operation-card-ui.mjs
+          node scripts/test-rota-675-driver-ui.mjs
+      - name: Compilar APK QA antes de iniciar o AVD
+        run: |
           node node_modules/@capacitor/cli/bin/capacitor sync android
           node scripts/prepare-capacitor-assets.mjs
           cd android
@@ -78,7 +88,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nvu697-qa-${{ github.job }}-${{ github.run_attempt }}
+          name: nvu698-qa-${{ github.job }}-${{ github.run_attempt }}
           path: |
             qa/results/
             android/app/build/test-results/testQaUnitTest/
