@@ -145,6 +145,22 @@ emuladores).
 `App.tsx`. Os layouts continuam sob demanda, só que declarados em `src/lib/lazyPages.ts`; o teste agora
 confere essa declaração e que `App.tsx` não importa os layouts diretamente. A intenção do teste foi mantida.
 
+**Primeira rodada do CI (run #77) e correção:** a etapa de QA falhou em dois pontos, os dois por causa desta branch.
+
+1. `rewards` (verificação de código): o teste exige a chamada explícita `navigate("/admin/trabalhos-ativos")` na
+   Central. Eu tinha trocado as chamadas por um mapa de rotas. As cinco chamadas explícitas foram restauradas
+   (mesmo comportamento); o mapa ficou só para o pré-carregamento. O teste não foi alterado.
+2. `emulators › app-shell`: depois do toque na notificação de nova operação, o app abre `/driver`, que
+   redireciona para `/driver/profile` (rota índice). Antes, o layout do motorista suspendia na primeira
+   renderização e o endereço ficava em `/driver` por mais de 150 ms; o teste contava com isso. Agora o layout já
+   pré-carregado renderiza na hora e o redirecionamento é imediato. O teste passou a esperar a rota final
+   `/driver/profile` e confere que o push de outra conta não muda essa rota. A intenção foi mantida: um push de
+   outra conta que levasse à gestão (`/admin/fleet`) continua reprovando.
+
+Com isso, a suíte `qa:web` local (107 etapas, tudo menos o aparelho Android) passou em 105. As 2 restantes dependem
+do ambiente local e passaram no CI: `windows-core` (falta o instalador de teste gerado pelo `qa:setup`) e
+`native-policies` (falta o JUnit do `qa:setup`).
+
 **Falhas que já existiam na base** (falham do mesmo jeito em `aa409b7`, sem relação com esta branch):
 driver-workspace-477 (posição da dock), central-gestao-ui (tempo esgotado), dock-497-ui (altura da
 navegação), dialogs-506 (stub do Firebase sem `auth`), operation-info-ui (tempo esgotado) e workspace-475

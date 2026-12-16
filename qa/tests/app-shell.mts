@@ -35,9 +35,11 @@ try{
  await db.doc('users/'+driver).update({name:'Nome editado QA',profileNameSource:'user_edit'});await require(path.resolve('functions/lib/userProfiles.js')).refreshPublicUser(db,driver);
  await page.getByRole('button',{name:'Ações de Nome editado QA',exact:true}).waitFor({timeout:30000});assert.deepEqual((await db.doc('users/'+driver).get()).get('roles'),['driver']);checks.push('Edição pública do nome aparece em Equipes sem alterar permissões');
  await page.evaluate(({owner,company})=>window.dispatchEvent(new CustomEvent('nvu-push-opened',{detail:{notification:{data:{userId:owner,companyId:company,type:'NEW_OPERATION',targetProfile:'driver'}}}})),{owner,company});
- await page.waitForURL(/\/driver$/,{timeout:30000});checks.push('Toque push seleciona perfil motorista antes de abrir sua operação');
+ // 1.0.699: /driver redireciona para /driver/profile (rota índice). Com o layout já pré-carregado o redirecionamento é imediato,
+ // então a verificação espera a rota final do motorista em vez de contar com /driver parado por 150 ms.
+ await page.waitForURL(/\/driver\/profile$/,{timeout:30000});checks.push('Toque push seleciona perfil motorista antes de abrir sua operação');
  await page.evaluate(({company})=>window.dispatchEvent(new CustomEvent('nvu-push-opened',{detail:{notification:{data:{userId:'another-account',companyId:company,type:'RH_APPLICATION',targetProfile:'corporate'}}}})),{company});
- await page.waitForTimeout(150);assert.match(page.url(),/\/driver$/);checks.push('Push antigo de outra conta não navega nem troca o perfil');
+ await page.waitForTimeout(150);assert.match(page.url(),/\/driver\/profile$/);checks.push('Push antigo de outra conta não navega nem troca o perfil');
  await page.evaluate(({owner,company})=>window.dispatchEvent(new CustomEvent('nvu-notification-open',{detail:{userId:owner,companyId:company,type:'RH_APPLICATION',targetProfile:'corporate'}})),{owner,company});
  await page.waitForURL(/\/admin\/fleet/,{timeout:30000});checks.push('Aviso interno seleciona perfil administrador antes de abrir a gestão');
  await page.evaluate(({owner,second})=>window.dispatchEvent(new CustomEvent('nvu-push-opened',{detail:{notification:{data:{userId:owner,companyId:second,type:'SYSTEM',targetProfile:'corporate'}}}})),{owner,second});

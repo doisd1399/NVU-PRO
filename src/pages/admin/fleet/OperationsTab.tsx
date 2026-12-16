@@ -72,7 +72,7 @@ function requestedAgo(value: unknown): string {
 }
 const driverInitials = (name: string) => name.split(/\s+/).map(word => word[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
 
-/** Opções da Central que abrem outra página, e o painel da Frota que cada opção interna mostra. */
+/** Pré-carregamento: página que cada opção da Central abre (a navegação continua explícita em onAction) e painel da Frota das opções internas. */
 const managementRoutes: Partial<Record<ManagementAction, string>> = {
   assign: "/admin/assign", activeJobs: "/admin/trabalhos-ativos", partnerships: "/admin/parcerias", rewards: "/admin/recompensas", competitions: "/admin/competicoes",
 };
@@ -345,8 +345,11 @@ export default function OperationsTab({ active = true, view = "central", results
     navigate(`/admin/driver/${operation.driverId}/perfil`, { state: view === "jobs" ? { returnUrl: "/admin/trabalhos-ativos", companyId: operation.companyId } : { returnUrl: "/admin/fleet", returnState: { activeTab: "operations" }, companyId: operation.companyId } });
   };
   const onAction = (action: ManagementAction) => {
-    const route = managementRoutes[action];
-    if (route) { commitNavigation(() => navigate(route)); return; }
+    if (action === "assign") { commitNavigation(() => navigate("/admin/assign")); return; }
+    if (action === "activeJobs") { commitNavigation(() => navigate("/admin/trabalhos-ativos")); return; }
+    if (action === "partnerships") { commitNavigation(() => navigate("/admin/parcerias")); return; }
+    if (action === "rewards") { commitNavigation(() => navigate("/admin/recompensas")); return; }
+    if (action === "competitions") { commitNavigation(() => navigate("/admin/competicoes")); return; }
     const state = action === "hr" ? { activeTab: "hr" } : action === "trips" ? { activeTab: "history" } : { activeTab: "fleet", activeFleetTab: action === "operations" ? "contracts" : action === "teams" ? "drivers" : "vehicles" };
     commitNavigation(() => navigate("/admin/fleet", { state }));
   };
