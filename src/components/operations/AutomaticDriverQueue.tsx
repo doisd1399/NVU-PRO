@@ -23,11 +23,12 @@ type Confirmation = {
   vehicles: QueueVehicle[];
   scopeKey: string;
 };
-export function AutomaticDriverQueue({ blocked = false, variant = "section", toolsSlot = null }: {
+export function AutomaticDriverQueue({ blocked = false, variant = "section", toolsSlot = null, initialShowAll = false }: {
   blocked?: boolean;
   /** "tab" is the always-open body of the horizontal Painel do motorista card. */
   variant?: "section" | "tab";
   toolsSlot?: HTMLElement | null;
+  initialShowAll?: boolean;
 }) {
   const api = useAutomaticOperations(),
     { startAutomaticOperation, jobs } = useOperationalStore(),
@@ -41,6 +42,7 @@ export function AutomaticDriverQueue({ blocked = false, variant = "section", too
       blocked={blocked}
       variant={variant}
       toolsSlot={toolsSlot}
+      initialShowAll={initialShowAll}
     />
   );
 }
@@ -50,6 +52,7 @@ export function DriverQueuePanel({
   blocked = false,
   variant = "section",
   toolsSlot = null,
+  initialShowAll = false,
 }: {
   api: Pick<
     import("../../contexts/AutomaticOperationsProvider").AutomaticOperationsStore,
@@ -67,6 +70,7 @@ export function DriverQueuePanel({
   blocked?: boolean;
   variant?: "section" | "tab";
   toolsSlot?: HTMLElement | null;
+  initialShowAll?: boolean;
 }) {
   const {
     view,
@@ -85,7 +89,7 @@ export function DriverQueuePanel({
   const submitting = useRef(false);
   const regionId = useId();
   const [expanded, setExpanded] = useState<boolean | null>(null);
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useState(initialShowAll);
   if (!view?.queues.length) return null;
   const presentation = driverQueuePresentation(view);
   const { next, done, count, percent } = presentation;
@@ -127,6 +131,7 @@ export function DriverQueuePanel({
   return (
     <section className={tab ? "nvu-driver-queue nvu-driver-queue--tab nvu-workspace-theme" : "nvu-driver-queue nvu-workspace-theme"} data-testid="automatic-driver-queue" aria-label="Fila operacional automática">
       {tab ? <header className="nvu-queue-summary">
+        {initialShowAll && <p className="nvu-queue-summary-text">{done}/{count} operações realizadas</p>}
         <div className="nvu-queue-progress" role="progressbar" aria-label="Progresso da fila operacional"
           aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`${done} de ${count} realizadas`}>
           <span style={{ width: `${percent}%` }} />
