@@ -4,12 +4,13 @@ import { getMonthlyRange, getWeeklyRange } from "./metricsEngine";
 import { RANKING_TIME_ZONE } from "./rankingPeriods";
 import type { NormalizedTrip } from "./tripNormalizer";
 import { summarizeTripMoney } from "./tripMoneySummary";
+import { cachedDateTimeFormat } from "./intlCache";
 
 const dayKeyFormatter = new Intl.DateTimeFormat("en-CA", { timeZone: RANKING_TIME_ZONE,
   year: "numeric", month: "2-digit", day: "2-digit" });
 
 export function driverDateLabel(date: Date, options: Intl.DateTimeFormatOptions) {
-  return new Intl.DateTimeFormat("pt-BR", { ...options, timeZone: RANKING_TIME_ZONE }).format(date);
+  return cachedDateTimeFormat("pt-BR", { ...options, timeZone: RANKING_TIME_ZONE }).format(date);
 }
 
 export function driverDayKey(date: Date) {

@@ -39,6 +39,7 @@ import { isAuthTeardownActive, onAuthTeardown } from "./lib/authLifecycle";
 import { preloadImages } from "./lib/imageCache";
 import { resolveProfilePhoto } from "./lib/resolveProfilePhoto";
 import { preloadRoleRoutes, preloadRoute } from "./lib/routePreload";
+import { lazyPages } from "./lib/lazyPages";
 import { membershipHasRole } from "./lib/membershipRoles";
 import { writeBatch, doc } from "firebase/firestore";
 import { db } from "./lib/firebase";
@@ -55,57 +56,14 @@ import { handleSafeAppBack } from "./lib/safeBackNavigation";
 import { cn } from "./lib/utils";
 
 // Placeholders for Pages
-const Portal = lazy(() => import("./pages/Portal"));
-const NewsFeed = lazy(() => import("./pages/NewsFeed"));
-const AssistantPage = lazy(() => import("./pages/AssistantPage"));
-const NotificationsPage = lazy(() => import("./pages/NotificationsPage"));
-const CompetitionsPage = lazy(() => import("./pages/competitions/CompetitionsPage"));
-const CompetitionDetailPage = lazy(() => import("./pages/competitions/CompetitionDetailPage"));
-const CompetitiveProfilePage = lazy(() => import("./pages/competitions/CompetitiveProfilePage"));
-const ChallengeCreatePage = lazy(() => import("./pages/competitions/ChallengeCreatePage"));
-const RoomsPage = lazy(() => import("./pages/competitions/RoomsPage"));
-const ChatPage = lazy(() => import("./pages/ChatPage"));
-const CompanyProfilePage = lazy(() => import("./pages/profile/CompanyProfilePage"));
-const DriverProfilePage = lazy(() => import("./pages/profile/DriverProfilePage"));
-const AdminLayout = lazy(() => import("./layouts/AdminLayout"));
-const DriverLayout = lazy(() => import("./layouts/DriverLayout"));
+// Páginas sob demanda com pré-carregamento que conta na renderização (src/lib/lazyPages.ts).
+const { Portal, NewsFeed, AssistantPage, NotificationsPage, CompetitionsPage, CompetitionDetailPage, CompetitiveProfilePage, ChallengeCreatePage, RoomsPage, ChatPage, CompanyProfilePage, DriverProfilePage, AdminLayout, DriverLayout, AdminFleet, DriverProfile, RankingGlobal, PublicProfile, SeniorPanel, DriverProfileIsolated, RecordTrip, RecruitmentApply, AuditPage, Diagnostics, ApplicationStatus, Manual, TripHistory, JoinCompany, RegisterCompany, AssignJob, Partnerships, Rewards, ActiveJobs, DriverRewards, AddDriver, ManageContract, ContractDetailsPage, Reports } = lazyPages;
 
-const AdminFleet = lazy(() => import("./pages/admin/Fleet"));
-const DriverProfile = lazy(() => import("./pages/driver/Profile"));
-const RankingGlobal = lazy(() => import("./pages/RankingGlobal"));
 // Keep the trip/ranking engines out of the first JavaScript bundle while still
 // requesting this warm-up chunk immediately when the app mounts.
 const RankingStartupWarmup = lazy(
   () => import("./components/common/RankingStartupWarmup"),
 );
-const PublicProfile = lazy(() => import("./pages/PublicProfile"));
-
-const SeniorPanel = lazy(() => import("./pages/admin/SeniorPanel"));
-const DriverProfileIsolated = lazy(() => import("./pages/admin/DriverProfileIsolated"));
-
-const RecordTrip = lazy(() => import("./pages/driver/RecordTrip"));
-const RecruitmentApply = lazy(() => import("./pages/RecruitmentApply"));
-const AuditPage = lazy(() => import("./pages/AuditPage"));
-const Diagnostics = lazy(() => import("./pages/Diagnostics"));
-const ApplicationStatus = lazy(() => import("./pages/ApplicationStatus"));
-const Manual = lazy(() => import("./pages/Manual"));
-
-const TripHistory = lazy(() => import("./pages/driver/TripHistory"));
-const JoinCompany = lazy(() => import("./pages/driver/JoinCompany"));
-
-
-const RegisterCompany = lazy(() => import("./pages/RegisterCompany"));
-
-const AssignJob = lazy(() => import("./pages/admin/AssignJob"));
-const Partnerships = lazy(() => import("./pages/admin/Partnerships"));
-const Rewards = lazy(() => import("./pages/admin/Rewards"));
-const ActiveJobs = lazy(() => import("./pages/admin/ActiveJobs"));
-const DriverRewards = lazy(() => import("./pages/driver/Rewards"));
-const AddDriver = lazy(() => import("./pages/admin/AddDriver"));
-const ManageContract = lazy(() => import("./pages/admin/ManageContract"));
-const ContractDetailsPage = lazy(() => import("./pages/admin/ContractDetailsPage"));
-const Reports = lazy(() => import("./pages/admin/Reports"));
-
 
 const ROUTE_LOADING_ROOT_CLASS = "nvu-route-loading-active";
 const ROUTE_LOADING_COUNT_ATTRIBUTE = "data-nvu-route-loading-count";
@@ -169,17 +127,24 @@ const RouteLoading = ({
   );
 };
 
+/**
+ * Páginas de tela cheia (login, seleção de perfil, layouts) têm o próprio limite de carregamento.
+ * Páginas dentro do painel (Admin/Driver) NÃO criam um limite novo: um Suspense novo mostra a tela
+ * de carregamento mesmo numa transição (e o React a mantém por ~300 ms). Sem ele, a espera fica no
+ * limite já visível do RetainedWorkspaceOutlet e a navegação (sempre em transição) mantém a tela
+ * anterior até o código da página chegar.
+ */
 const LazyRoute = ({
   children,
   fullPage = false,
 }: {
   children: React.ReactNode;
   fullPage?: boolean;
-}) => (
-  <Suspense fallback={<RouteLoading fullPage={fullPage} reason="lazy-chunk-pending" />}>
+}) => fullPage ? (
+  <Suspense fallback={<RouteLoading fullPage reason="lazy-chunk-pending" />}>
     {children}
   </Suspense>
-);
+) : <>{children}</>;
 
 
 /**

@@ -2,14 +2,15 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { commitNavigation } from "../lib/navigationTransition";
 import { useSessionStore } from "../context/AppContext";
 import { preloadFleetPanel, preloadRoute } from "../lib/routePreload";
-import { isWorkspaceSubpage, workspaceDockActive, workspaceDockRole, workspaceDockTarget, type WorkspaceDockRole } from "../lib/workspaceDock";
+import { isCentralToolView, isWorkspaceSubpage, workspaceDockActive, workspaceDockRole, workspaceDockTarget, type WorkspaceDockRole } from "../lib/workspaceDock";
 
 export function useWorkspaceNavigation(requestedRole?: WorkspaceDockRole) {
   const { currentUser, activeRole } = useSessionStore();
   const location = useLocation(), navigate = useNavigate();
   const role = requestedRole || workspaceDockRole(location.pathname, location.state, activeRole);
   const active = workspaceDockActive(location.pathname, location.state, role);
-  const subpage = isWorkspaceSubpage(location.pathname, role); // estando numa subpágina, o item ativo leva de volta à raiz dele
+  // Estando numa subpágina (ou numa ferramenta da Central), o item ativo leva de volta à raiz dele.
+  const subpage = isWorkspaceSubpage(location.pathname, role) || isCentralToolView(location.pathname, location.state, role);
   const prepare = (id: string) => {
     const target = workspaceDockTarget(role, id);
     if (!target || (id === active && !subpage)) return;

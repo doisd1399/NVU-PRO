@@ -2,7 +2,7 @@ import { CachedImage } from "../../components/common/CachedImage";
 import { ModalPortal } from "../../components/ui/ModalPortal";
 import "../../components/common/TripHistoryCard.css";
 import { ModalSelect } from "../../components/ui/ModalSelect";
-import React, { useState, useEffect } from "react";
+import React, { memo, useState, useEffect } from "react";
 import { DriverActivityRow } from "../../components/driver/DriverActivityRow";
 import { TripSendStatus } from "../../components/driver/TripSendStatus";
 import { useLocalTripHistory } from "../../hooks/useLocalTripHistory";
@@ -1105,7 +1105,7 @@ const TripHistorySkeleton = () => (
   </div>
 );
 
-export default function TripHistory({
+function TripHistory({
   embeddedJob,
   hideHeader = false,
   hideHeaderActions = false,
@@ -3476,3 +3476,7 @@ export default function TripHistory({
     </div>
   );
 }
+
+// Memorizado: as abas do painel (Trabalho, Atividade, Resultados, Perfil) ficam retidas e o pai renderiza de novo
+// a cada troca de aba; sem memo, a lista inteira era recalculada e redesenhada a cada toque na dock.
+export default memo(TripHistory);

@@ -312,6 +312,11 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
       }
     );
   };
+  // Atalhos dos Resultados com identidade estável (a aba memorizada não renderiza de novo a cada troca).
+  const selectProfilePageRef = useRef(selectProfilePage);
+  useLayoutEffect(() => { selectProfilePageRef.current = selectProfilePage; });
+  const openTripsReport = useCallback(() => selectProfilePageRef.current("reports"), []);
+  const openOperationReport = useCallback(() => selectProfilePageRef.current("operations"), []);
 
   const contractsMap = useMemo(
     () => new Map(contracts.map((contract) => [contract.id, contract])),
@@ -885,11 +890,13 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
     ? new Date((currentMembership as any).joinedAt).toLocaleDateString("pt-BR")
     : "Recente";
 
+  // Depende só de "Resultados já foi aberto": trocar de aba não recria a lista (DriverResults é memorizado).
+  const resultsOpened = visitedTabs.has("results") || activeTab === "results";
   const resultTrips = useMemo(() =>
-    visitedTabs.has("results") || activeTab === "results"
+    resultsOpened
       ? filterAndSortTripHistory(historicoTrips, { periodPreset: "todos" })
           .map(trip => applySimulatorCurrencyContext(trip, companies, simulators))
-      : [], [activeTab, visitedTabs, historicoTrips, companies, simulators]);
+      : [], [resultsOpened, historicoTrips, companies, simulators]);
 
   // Resultados card of the Resumo: the same trips as the Resultados page, computed only when the card is opened.
   const getSummaryResultTrips = useCallback(() => filterAndSortTripHistory(historicoTrips, { periodPreset: "todos" })
@@ -977,8 +984,8 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
           <RetainedPanel swipeTab="results" active={activeTab === "results"}>
             <HistoryReadCoverageNotice coverage={driverTripState.coverage} hasError={Boolean(driverTripState.error)} error={driverTripState.error} readCoverage={driverTripState.readCoverage} />
             <DriverResults key={`${currentUser.id}:${activeCompanyId}:results`} trips={resultTrips}
-              loading={driverTripsLoading} onTripsReport={() => selectProfilePage("reports")}
-              onOperationReport={() => selectProfilePage("operations")} />
+              loading={driverTripsLoading} onTripsReport={openTripsReport}
+              onOperationReport={openOperationReport} />
           </RetainedPanel>}
 
         {(visitedTabs.has("profile") || activeTab === "profile") && (

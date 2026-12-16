@@ -23,6 +23,13 @@ export function isWorkspaceSubpage(pathname: string, role: WorkspaceDockRole): b
   return isProfileViewPath(pathname) || pathname === `${prefix}/recompensas` || (role === "admin" && (pathname === "/admin/parcerias" || pathname.startsWith("/admin/parcerias/") || pathname === "/admin/trabalhos-ativos"));
 }
 
+/** Ferramentas da Central (Operações, Equipes, Frota, Recursos Humanos) abertas dentro de /admin/fleet:
+ * a dock destaca "Gestão", e tocar nela volta para a Central (antes o toque era ignorado). */
+export function isCentralToolView(pathname: string, state: unknown, role: WorkspaceDockRole): boolean {
+  const tab = stateRecord(state).activeTab;
+  return role === "admin" && pathname === "/admin/fleet" && (tab === "fleet" || tab === "hr" || ["drivers", "contracts", "vehicles", "trailers"].includes(String(tab)));
+}
+
 export function workspaceDockActive(pathname: string, state: unknown, role: WorkspaceDockRole): WorkspaceDockId | null {
   if (pathname === "/ranking") return "ranking";
   const prefix = role === "admin" ? "/admin" : "/driver";

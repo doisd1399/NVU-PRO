@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { KeyRound, Container } from "lucide-react";
 import { useOperationalStore, useSessionStore } from "../../context/AppContext";
@@ -10,7 +10,7 @@ import { SimulatorSelectionModal } from "../../components/SimulatorSelectionModa
 import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
 import { isTrailerlessSimulator } from "../../lib/resolveSimulator";
 import { commitNavigation } from "../../lib/navigationTransition";
-import { PanelLoading } from "../../components/common/RetainedPanel";
+import { fleetPanels } from "../../lib/fleetPanels";
 import OperationsTab from "./fleet/OperationsTab";
 import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 import "../../components/driver/DriverWorkspace.css";
@@ -18,13 +18,13 @@ import { DriverProfileToolbar } from "../../components/driver/DriverProfileToolb
 import type { DriverProfileView } from "../../components/driver/DriverProfileSummary";
 import { canManageCompanyProfile } from "../../lib/companyProfileDescription";
 
+// Painéis sob demanda (src/lib/fleetPanels.ts): o aquecimento abaixo e o pré-carregamento da dock usam o
+// mesmo carregador da renderização, então um painel já baixado abre sem suspender.
+const { CompanyTab, RecruitmentTab, TripHistory, DriversTab, ContractsTab, VehiclesTab, TrailersTab, Reports } = fleetPanels;
 const loaders = {
-  company: () => import("./fleet/CompanyTab"), hr: () => import("./fleet/RecruitmentTab"), history: () => import("../driver/TripHistory"),
-  drivers: () => import("./fleet/DriversTab"), contracts: () => import("./fleet/ContractsTab"),
-  vehicles: () => import("./fleet/VehiclesTab"), trailers: () => import("./fleet/TrailersTab"), reports: () => import("./Reports"),
+  company: CompanyTab.preload, hr: RecruitmentTab.preload, history: TripHistory.preload, drivers: DriversTab.preload,
+  contracts: ContractsTab.preload, vehicles: VehiclesTab.preload, trailers: TrailersTab.preload, reports: Reports.preload,
 };
-const CompanyTab = lazy(loaders.company), RecruitmentTab = lazy(loaders.hr), TripHistory = lazy(loaders.history);
-const DriversTab = lazy(loaders.drivers), ContractsTab = lazy(loaders.contracts), VehiclesTab = lazy(loaders.vehicles), TrailersTab = lazy(loaders.trailers), Reports = lazy(loaders.reports);
 type Tab = "operations" | "company" | "fleet" | "hr" | "history" | "reports";
 type FleetTab = "drivers" | "contracts" | "vehicles" | "trailers";
 const tabs: readonly string[] = ["operations", "company", "fleet", "hr", "history", "reports"];
@@ -109,7 +109,10 @@ export default function Fleet() {
   };
   const simulatorItems = companies.filter(company => company.ownerId === currentUser?.id || company.userId === currentUser?.id || memberships?.some(member => member.companyId === company.id && member.status === "active" && (member.roles?.includes("admin") || member.roles?.includes("owner" as any))));
 
-  return <Suspense fallback={<PanelLoading />}><div className={hasCover ? "nvu-company-profile-page nvu-driver-workspace nvu-workspace-theme" : `nvu-central-page nvu-company-tools-page${landscapeCentral ? " nvu-landscape-central" : ""}`}>
+  // Sem Suspense próprio: um limite aqui dentro, numa página retida que volta a aparecer, é tratado pelo
+  // React como conteúdo novo e mostrava "Abrindo conteúdo…" no lugar da tela anterior. A espera fica no
+  // limite do RetainedWorkspaceOutlet, que numa transição mantém a tela atual visível.
+  return <div className={hasCover ? "nvu-company-profile-page nvu-driver-workspace nvu-workspace-theme" : `nvu-central-page nvu-company-tools-page${landscapeCentral ? " nvu-landscape-central" : ""}`}>
     <div className={hasCover ? "nvu-profile-stack nvu-profile-cover-stack" : "nvu-central-stack"}>
       {hasCover && <WorkspaceProfileCover scope="company" onEditProfile={canEditCompany ? () => { if (activeTab === "company") setEditing(true); else commitNavigation(() => navigate("/admin/fleet", { state: { activeTab: "company", openCompanyEditor: true } })); } : undefined}/>}
       {showHeading && !hasCover && <WorkspacePageHeader key="tool-heading" title={title} description={description} companyName={activeCompany.companyName || "Empresa"} simulator={simulatorLabel(activeCompany)} onSimulator={() => setSimulatorOpen(true)} />}
@@ -136,5 +139,5 @@ export default function Fleet() {
         </>}
       </div>
     </div>
-  </div></Suspense>;
+  </div>;
 }

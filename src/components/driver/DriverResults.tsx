@@ -1,6 +1,6 @@
 import { ModalSelect } from "../ui/ModalSelect";
 import { AnimatedMetric } from "../common/AnimatedMetric";
-import React, { useMemo, useState } from "react";
+import React, { memo, useMemo, useState } from "react";
 import { CalendarDays, ChevronRight } from "lucide-react";
 import { driverDailyResults, driverDateLabel, driverResultPeriods } from "../../lib/driverWorkspace";
 import { formatHistoryMoney } from "../../lib/tripMoneyPresentation";
@@ -8,7 +8,8 @@ import type { NormalizedTrip } from "../../lib/tripNormalizer";
 import type { ReportPeriod } from "../../lib/tripReportHistory";
 import { getMonthlyRange, getWeeklyRange } from "../../lib/metricsEngine";
 
-export function DriverResults({ trips, loading, onTripsReport, onOperationReport }: {
+/** Memorizado pelo mesmo motivo do TripHistory: a aba fica retida e o pai renderiza de novo a cada troca. */
+export const DriverResults = memo(function DriverResults({ trips, loading, onTripsReport, onOperationReport }: {
   trips: NormalizedTrip[]; loading: boolean; onTripsReport?: () => void; onOperationReport?: () => void;
 }) {
   const [period, setPeriod] = useState<ReportPeriod>("mensal");
@@ -74,4 +75,4 @@ export function DriverResults({ trips, loading, onTripsReport, onOperationReport
       <button type="button" onClick={onOperationReport}><span><strong>Resumo por operação</strong><small>Resultados agrupados</small></span><ChevronRight size={18} /></button>
     </section>}
   </div>;
-}
+});

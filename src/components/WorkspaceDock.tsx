@@ -22,27 +22,35 @@ function readSideInsets(): { left: number; right: number } {
  * Phones lying down show the dock as a lateral rail (WorkspaceDock.css). When the camera cutout is on the left edge, the rail
  * moves to the right edge, so it never sits beside the camera; html[data-nvu-rail-side] carries that choice to the stylesheet.
  */
+let railSideUsers = 0, stopRailSide: (() => void) | null = null;
 function useRailSide() {
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const root = document.documentElement;
-    const update = () => {
-      const { left, right } = readSideInsets();
-      if (left > right + 4) root.dataset.nvuRailSide = "right";
-      else delete root.dataset.nvuRailSide;
-    };
-    let timer = 0;
-    // After a rotation the WebView reports the new insets a moment later, so read them again shortly after.
-    const schedule = () => { update(); window.clearTimeout(timer); timer = window.setTimeout(update, 300); };
-    update();
-    window.addEventListener("resize", schedule);
-    window.addEventListener("orientationchange", schedule);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("resize", schedule);
-      window.removeEventListener("orientationchange", schedule);
-    };
+    // Uma escolha da janela inteira: um único leitor para todas as docks. O Ranking abre a própria dock sobre a
+    // página; ler as margens de novo a cada abertura recalculava o estilo da página inteira (~100 ms com CPU lenta).
+    if (railSideUsers++ === 0) stopRailSide = watchRailSide();
+    return () => { if (--railSideUsers === 0) { stopRailSide?.(); stopRailSide = null; } };
   }, []);
+}
+
+function watchRailSide() {
+  const root = document.documentElement;
+  const update = () => {
+    const { left, right } = readSideInsets();
+    if (left > right + 4) root.dataset.nvuRailSide = "right";
+    else delete root.dataset.nvuRailSide;
+  };
+  let timer = 0;
+  // After a rotation the WebView reports the new insets a moment later, so read them again shortly after.
+  const schedule = () => { update(); window.clearTimeout(timer); timer = window.setTimeout(update, 300); };
+  update();
+  window.addEventListener("resize", schedule);
+  window.addEventListener("orientationchange", schedule);
+  return () => {
+    window.clearTimeout(timer);
+    window.removeEventListener("resize", schedule);
+    window.removeEventListener("orientationchange", schedule);
+  };
 }
 
 export function WorkspaceDock({ role: requestedRole }: { role?: WorkspaceDockRole }) {

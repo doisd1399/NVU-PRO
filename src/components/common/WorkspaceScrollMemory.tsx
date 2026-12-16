@@ -10,17 +10,25 @@ export function WorkspaceScrollMemory({ scope }: { scope: string }) {
   if (previousScope.current !== scope) { positions.current.clear(); previousScope.current = scope; }
   const key = `${scope}:${workspacePageIdentity(location.pathname, location.search, location.state)}`;
   const previousKey = useRef(key);
+  // Última posição conhecida, atualizada pelo evento de rolagem (inclui o ajuste quando a página é mais curta).
+  const lastKnown = useRef<number | null>(null);
   useLayoutEffect(() => {
     const original = history.scrollRestoration;
     history.scrollRestoration = "manual";
     return () => { history.scrollRestoration = original; };
   }, []);
   useLayoutEffect(() => {
-    const target = previousKey.current === key ? window.scrollY : positions.current.get(key) || 0;
+    if (lastKnown.current === null) lastKnown.current = window.scrollY;
+    const target = previousKey.current === key ? null : positions.current.get(key) || 0;
     previousKey.current = key;
-    window.scrollTo({ top: target, behavior: "auto" });
-    let visibleOffset = window.scrollY;
-    const record = () => { visibleOffset = window.scrollY; };
+    // Ler ou mudar a rolagem aqui força o layout da página nova inteira dentro do commit (até ~190 ms com
+    // CPU lenta, medido no Ranking). Só rola quando a posição muda de fato.
+    if (target !== null && target !== lastKnown.current) {
+      window.scrollTo({ top: target, behavior: "auto" });
+      lastKnown.current = target;
+    }
+    let visibleOffset = lastKnown.current;
+    const record = () => { visibleOffset = lastKnown.current = window.scrollY; };
     window.addEventListener("scroll", record, { passive: true });
     return () => {
       window.removeEventListener("scroll", record);

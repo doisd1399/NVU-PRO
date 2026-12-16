@@ -1,4 +1,5 @@
 import { parseTripMoneyRecord, resolveTripCurrency, type TripCurrencyStatus } from "./tripNormalizer";
+import { cachedNumberFormat } from "./intlCache";
 
 export function formatHistoryMoney(value: number | null, currency?: string, status?: TripCurrencyStatus): string {
   const resolved = resolveTripCurrency({ currency });
@@ -7,7 +8,7 @@ export function formatHistoryMoney(value: number | null, currency?: string, stat
   if (effectiveStatus === "missing") return "Moeda ausente · valor não comparado";
   if (effectiveStatus === "unknown" || resolved.currencyStatus !== "known") return "Moeda desconhecida · valor não comparado";
   if (value === null || !Number.isFinite(value)) return "Valor indisponível";
-  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: resolved.currency! }).format(value);
+  return cachedNumberFormat("pt-BR", { style: "currency", currency: resolved.currency! }).format(value);
 }
 
 /** Read presentation only; backend financial policy is deliberately unchanged. */

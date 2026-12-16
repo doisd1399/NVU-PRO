@@ -37,6 +37,7 @@ import { formatGoalAmount, formatGoalDraft, parseGoalAmount } from "../../../lib
 import { goalCurrencySymbol, goalRevenueIn, resolveGoalCurrency } from "../../../lib/goalCurrency";
 import { gameCurrencyOf } from "../../../lib/gameCurrency";
 import { commitNavigation } from "../../../lib/navigationTransition";
+import { preloadFleetPanel, preloadRoute } from "../../../lib/routePreload";
 import { canManageCompanyOperations, isDriverOutsideCompany } from "../../../lib/seniorOperationSupport";
 import { isRunningJobStatus } from "../../../lib/jobStatus";
 import { usePartnerships } from "../../../hooks/usePartnerships";
@@ -70,6 +71,18 @@ function requestedAgo(value: unknown): string {
   const days = Math.round(hours / 24); return `há ${days} ${days === 1 ? "dia" : "dias"}`;
 }
 const driverInitials = (name: string) => name.split(/\s+/).map(word => word[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+
+/** Opções da Central que abrem outra página, e o painel da Frota que cada opção interna mostra. */
+const managementRoutes: Partial<Record<ManagementAction, string>> = {
+  assign: "/admin/assign", activeJobs: "/admin/trabalhos-ativos", partnerships: "/admin/parcerias", rewards: "/admin/recompensas", competitions: "/admin/competicoes",
+};
+const managementPanels: Partial<Record<ManagementAction, string>> = { operations: "contracts", teams: "drivers", fleet: "vehicles", hr: "hr", trips: "history" };
+/** Ao tocar numa opção: o código do destino começa a carregar antes do clique terminar. */
+const prepareManagementAction = (action: ManagementAction) => {
+  const route = managementRoutes[action], panel = managementPanels[action];
+  if (route) void preloadRoute(route).catch(() => undefined);
+  if (panel) void preloadFleetPanel(panel).catch(() => undefined);
+};
 
 export default function OperationsTab({ active = true, view = "central", resultsId: controlledResultsId, onResultsChange, filterIds }: {
   /** Abertura vinda do assistente de voz: mostra só os trabalhos citados no aviso. */ filterIds?: readonly string[] | null;
@@ -332,11 +345,8 @@ export default function OperationsTab({ active = true, view = "central", results
     navigate(`/admin/driver/${operation.driverId}/perfil`, { state: view === "jobs" ? { returnUrl: "/admin/trabalhos-ativos", companyId: operation.companyId } : { returnUrl: "/admin/fleet", returnState: { activeTab: "operations" }, companyId: operation.companyId } });
   };
   const onAction = (action: ManagementAction) => {
-    if (action === "assign") { commitNavigation(() => navigate("/admin/assign")); return; }
-    if (action === "activeJobs") { commitNavigation(() => navigate("/admin/trabalhos-ativos")); return; }
-    if (action === "partnerships") { commitNavigation(() => navigate("/admin/parcerias")); return; }
-    if (action === "rewards") { commitNavigation(() => navigate("/admin/recompensas")); return; }
-    if (action === "competitions") { commitNavigation(() => navigate("/admin/competicoes")); return; }
+    const route = managementRoutes[action];
+    if (route) { commitNavigation(() => navigate(route)); return; }
     const state = action === "hr" ? { activeTab: "hr" } : action === "trips" ? { activeTab: "history" } : { activeTab: "fleet", activeFleetTab: action === "operations" ? "contracts" : action === "teams" ? "drivers" : "vehicles" };
     commitNavigation(() => navigate("/admin/fleet", { state }));
   };
@@ -359,7 +369,7 @@ export default function OperationsTab({ active = true, view = "central", results
         ? formatHistoryMoney(goalTarget - visibleGoalRevenue, goalCurrency, "known") : undefined,
         amount: goalTarget ? formatHistoryMoney(goalTarget, goalCurrency, "known") : goalError ? "Consulta pendente" : "Não configurada", progress: goalTarget ? visibleGoalRevenue / goalTarget * 100 : null, error: goalError || (goal.pending ? "Salva neste aparelho · aguardando sincronização" : !online && goal.cached ? "Offline · última meta salva" : ""), loading: goalLoading, canEdit: canManageGoal, onRetry: canManageGoal ? () => void goal.retry() : undefined }}
       onGoal={() => { setGoalDraft(goalTarget ? formatGoalAmount(goalTarget) : ""); setGoalSaveError(""); setGoalOpen(true); }}
-      activeJobsCount={visibleOperations.length} partnershipAlert={partnershipAlert} hrPending={hrPending} onAction={onAction} loading={!operationalDataReady && !validCached} refreshing={online && operationalDataRefreshing} />}
+      activeJobsCount={visibleOperations.length} partnershipAlert={partnershipAlert} hrPending={hrPending} onAction={onAction} onIntent={prepareManagementAction} loading={!operationalDataReady && !validCached} refreshing={online && operationalDataRefreshing} />}
     {view !== "jobs" && pendingDemands.length > 0 && <section className="nvu-central-section" style={{ marginTop: 10 }}><button type="button" className="nvu-central-section-toggle" onClick={() => setRequestsOpen(true)}>Solicitações de trabalho <span className="nvu-central-count">{pendingDemands.length}</span></button></section>}
     {periodOpen && <RankingPeriodModal preset={resumoPeriod === "mensal" ? "mes" : resumoPeriod === "semana" ? "semana" : "custom"} startDate={resumoStartDate} endDate={resumoEndDate} referenceDate={now} onApply={onPeriodApply} onClose={() => setPeriodOpen(false)} />}
     {goalOpen && <ManagementDialog title="Ajustar meta financeira" onClose={() => { if (!goalSaving) setGoalOpen(false); }}>

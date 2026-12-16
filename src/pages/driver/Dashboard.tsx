@@ -10,7 +10,6 @@ import { RewardStartSheet } from "../../components/driver/RewardStartSheet";
 import { getDriverRewardOffers, useKeepDriverRewards } from "../../hooks/useRewards";
 import type { RewardOffer } from "../../lib/rewards";
 import { rewardService } from "../../services/rewardService";
-import { DiscreetDisclosure } from "../../components/common/DiscreetDisclosure";
 import { RetainedPanel } from "../../components/common/RetainedPanel";
 import { AutomaticDriverQueue } from "../../components/operations/AutomaticDriverQueue";
 import { DriverWorkRequest } from "../../components/driver/DriverWorkRequest";
@@ -1315,6 +1314,8 @@ function DashboardComponent({
           </Card>
         )
     : null);
+  const tripsWaitingUpload = localPendingTrips > 0 && realProgress < Number(contract.totalDeliveries || 0) ? localPendingTrips : 0;
+  const operationTripsSummary = `${currentOperationTrips.length} registradas${tripsWaitingUpload ? ` · ${tripsWaitingUpload} aguardando envio` : ""}`;
   const operationTripHistory = (
         <TripHistory embeddedJob={myJob} hideHeader hideHeaderActions hideFloatingSummary
           historicoTripsOverride={historicoTrips}
@@ -1398,7 +1399,7 @@ function DashboardComponent({
         <h2>Trabalho atual</h2>
         <div className="nvu-work-tools">
           <button type="button" title="Fila operacional" aria-label="Ver fila operacional" aria-pressed={workPanel === "queue"} aria-controls={workPanel === "queue" ? "nvu-work-detail" : undefined} onClick={() => setWorkPanel("queue")}><ListOrdered size={19} /></button>
-          <button type="button" title="Viagens da operação" aria-label="Ver histórico de viagens da operação atual" aria-pressed={workPanel === "trips"} aria-controls={workPanel === "trips" ? "nvu-work-detail" : undefined} onClick={() => setWorkPanel("trips")}><History size={19} /></button>
+          <button type="button" title={`Viagens da operação · ${operationTripsSummary}`} aria-label={`Ver histórico de viagens da operação atual (${operationTripsSummary})`} aria-pressed={workPanel === "trips"} aria-controls={workPanel === "trips" ? "nvu-work-detail" : undefined} onClick={() => setWorkPanel("trips")}><History size={19} />{tripsWaitingUpload > 0 && <span className="nvu-work-tool-badge" data-testid="trips-waiting-upload" aria-hidden="true">{tripsWaitingUpload}</span>}</button>
         </div>
       </div>}
       {workPanel === "photo" && <ModalPortal label="Foto do veículo obrigatória" onClose={() => setWorkPanel(null)}>
@@ -1418,6 +1419,7 @@ function DashboardComponent({
       {workDetail && <section id="nvu-work-detail" className="nvu-work-detail nvu-central-palette" aria-labelledby="nvu-work-detail-title" data-testid="work-detail-panel">
         <header className="nvu-work-detail-header">
           <h3 id="nvu-work-detail-title">{workPanel === "queue" ? "Fila operacional" : "Viagens da operação"}</h3>
+          {workPanel === "trips" && <span className="nvu-work-detail-summary" data-testid="operation-trips-summary">{operationTripsSummary}</span>}
           {workPanel === "queue" && <div ref={setWorkQueueTools} className="nvu-work-detail-tools" />}
         </header>
         {workPanel === "trips" ? operationTripHistory : <>
@@ -1470,17 +1472,11 @@ function DashboardComponent({
       {currentOperationPage ? renderOperationCard(true) : (
         <>
           {controlsAndCard}
+      {/* 1.0.699: a Fila operacional e as Viagens da operação abrem pelos ícones do topo do Trabalho atual;
+          os cartões recolhíveis que repetiam as duas abaixo do cartão saíram. */}
       <RetainedPanel active={!operationCardOnly} className="space-y-3 sm:space-y-4">
-      {hasAutomaticQueues&&<AutomaticDriverQueue blocked={operationalSuspension.active}/>}
-
       {/* Contract Routes (Detailed Mode) */}
       {contractRoutesCard}
-
-      {/* Collapse the whole history, not only each trip's expanded details. */}
-      <DiscreetDisclosure key={`${activeCompanyId}:${myJob.id}`} title="Viagens da operação" icon={History}
-        summary={`${currentOperationTrips.length} registradas${localPendingTrips > 0 && realProgress < Number(contract.totalDeliveries || 0) ? ` · ${localPendingTrips} aguardando envio` : ""}`} testId="operation-trips-disclosure">
-        {operationTripHistory}
-      </DiscreetDisclosure>
       </RetainedPanel>
         </>
       )}

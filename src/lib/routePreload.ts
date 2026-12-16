@@ -2,6 +2,8 @@ import { getRuntimePerformanceProfile } from "./runtimePerformance";
 import { Capacitor } from "@capacitor/core";
 
 import { markProfilePerf } from "./profilePerformanceTelemetry";
+// Mesmo carregador da renderização: uma página pré-carregada abre sem suspender (ver lazyPages.ts).
+import { lazyPages } from "./lazyPages";
 
 type Loader = () => Promise<unknown>;
 
@@ -11,64 +13,74 @@ const routeLoaders: Record<string, Loader[]> = {
   // without creating redundant dynamic-import work during a click.
   "/login": [],
   "/select-profile": [],
-  "/apply": [() => import("../pages/RecruitmentApply")],
-  "/register-company": [() => import("../pages/RegisterCompany")],
-  "/status": [() => import("../pages/ApplicationStatus")],
+  "/apply": [lazyPages.RecruitmentApply.preload],
+  "/register-company": [lazyPages.RegisterCompany.preload],
+  "/status": [lazyPages.ApplicationStatus.preload],
   "/pending-applications": [],
-  "/audit": [() => import("../pages/AuditPage")],
+  "/audit": [lazyPages.AuditPage.preload],
   "/admin": [
-    () => import("../layouts/AdminLayout"),
-    () => import("../pages/admin/Fleet"),
+    lazyPages.AdminLayout.preload,
+    lazyPages.AdminFleet.preload,
     () => import("../pages/admin/fleet/OperationsTab"),
   ],
   "/admin/fleet": [
     // The layout is a separate lazy boundary in App.tsx. Warm it together
     // with the fleet page so selecting the company profile never has to fetch
     // the shell after the route has already changed.
-    () => import("../layouts/AdminLayout"),
-    () => import("../pages/admin/Fleet"),
+    lazyPages.AdminLayout.preload,
+    lazyPages.AdminFleet.preload,
     () => import("../pages/admin/fleet/OperationsTab"),
   ],
-  "/admin/history": [() => import("../pages/driver/TripHistory")],
-  "/admin/reports": [() => import("../pages/admin/Reports")],
-  "/admin/news": [() => import("../pages/NewsFeed")],
-  "/admin/manual": [() => import("../pages/Manual")],
-  "/admin/senior": [() => import("../pages/admin/SeniorPanel")],
-  "/admin/assign": [() => import("../pages/admin/AssignJob")],
-  "/admin/parcerias": [() => import("../pages/admin/Partnerships")],
-  "/admin/recompensas": [() => import("../pages/admin/Rewards")],
-  "/admin/trabalhos-ativos": [() => import("../pages/admin/ActiveJobs")],
-  "/driver/recompensas": [() => import("../pages/driver/Rewards")],
-  "/admin/add-driver": [() => import("../pages/admin/AddDriver")],
+  "/admin/history": [lazyPages.TripHistory.preload],
+  "/admin/reports": [lazyPages.Reports.preload],
+  "/admin/news": [lazyPages.NewsFeed.preload],
+  "/admin/manual": [lazyPages.Manual.preload],
+  "/admin/senior": [lazyPages.SeniorPanel.preload],
+  "/admin/assign": [lazyPages.AssignJob.preload],
+  "/admin/parcerias": [lazyPages.Partnerships.preload],
+  "/admin/recompensas": [lazyPages.Rewards.preload],
+  "/admin/trabalhos-ativos": [lazyPages.ActiveJobs.preload],
+  "/driver/recompensas": [lazyPages.DriverRewards.preload],
+  "/admin/add-driver": [lazyPages.AddDriver.preload],
   "/driver": [
-    () => import("../layouts/DriverLayout"),
-    () => import("../pages/driver/Profile"),
+    lazyPages.DriverLayout.preload,
+    lazyPages.DriverProfile.preload,
   ],
   "/driver/profile": [
     // Keep the driver shell and its first page in the same warm-up lane. The
     // previous registry warmed only Profile, leaving DriverLayout to load on
     // the click from SelectProfile.
-    () => import("../layouts/DriverLayout"),
-    () => import("../pages/driver/Profile"),
+    lazyPages.DriverLayout.preload,
+    lazyPages.DriverProfile.preload,
   ],
-  "/driver/trip": [() => import("../pages/driver/RecordTrip")],
-  "/driver/history": [() => import("../pages/driver/TripHistory")],
-  "/driver/reports": [() => import("../pages/admin/Reports")],
-  "/driver/news": [() => import("../pages/NewsFeed")],
-  "/driver/manual": [() => import("../pages/Manual")],
-  "/driver/join": [() => import("../pages/driver/JoinCompany")],
-  "/ranking": [() => import("../pages/RankingGlobal")],
+  "/driver/trip": [lazyPages.RecordTrip.preload],
+  "/driver/history": [lazyPages.TripHistory.preload],
+  "/driver/reports": [lazyPages.Reports.preload],
+  "/driver/news": [lazyPages.NewsFeed.preload],
+  "/driver/manual": [lazyPages.Manual.preload],
+  "/driver/join": [lazyPages.JoinCompany.preload],
+  "/ranking": [lazyPages.RankingGlobal.preload],
+  // Destinos do menu e da Central que antes não tinham pré-carregamento (abriam com tela de carregamento).
+  "/admin/competicoes": [lazyPages.CompetitionsPage.preload],
+  "/driver/competicoes": [lazyPages.CompetitionsPage.preload],
+  "/admin/notificacoes": [lazyPages.NotificationsPage.preload],
+  "/driver/notificacoes": [lazyPages.NotificationsPage.preload],
+  "/admin/chat": [lazyPages.ChatPage.preload],
+  "/driver/chat": [lazyPages.ChatPage.preload],
+  "/admin/assistente": [lazyPages.AssistantPage.preload],
+  "/driver/assistente": [lazyPages.AssistantPage.preload],
+  "/driver/companies": [lazyPages.JoinCompany.preload],
 };
 
 const fleetPanelLoaders: Record<string, Loader> = {
   operations: () => import("../pages/admin/fleet/OperationsTab"),
-  company: () => import("../pages/admin/fleet/CompanyTab"),
-  hr: () => import("../pages/admin/fleet/RecruitmentTab"),
-  history: () => import("../pages/driver/TripHistory"),
-  drivers: () => import("../pages/admin/fleet/DriversTab"),
-  contracts: () => import("../pages/admin/fleet/ContractsTab"),
-  vehicles: () => import("../pages/admin/fleet/VehiclesTab"),
-  trailers: () => import("../pages/admin/fleet/TrailersTab"),
+  company: lazyPages.CompanyTab.preload,
+  hr: lazyPages.RecruitmentTab.preload,
+  history: lazyPages.TripHistory.preload,
+  drivers: lazyPages.DriversTab.preload,
+  contracts: lazyPages.ContractsTab.preload,
+  vehicles: lazyPages.VehiclesTab.preload,
+  trailers: lazyPages.TrailersTab.preload,
 };
 
 // Cache by destination rather than by function identity. This also deduplicates
@@ -146,25 +158,25 @@ export function preloadRoute(path: string): Promise<void> {
 
   if (normalized.startsWith("/apply/")) {
     dynamicKey = "/apply/:companyId";
-    dynamicLoaders = [() => import("../pages/RecruitmentApply")];
+    dynamicLoaders = [lazyPages.RecruitmentApply.preload];
   } else if (/^\/admin\/driver\/[^/]+\/perfil$/.test(normalized) || /^\/(admin|driver)\/motorista\/[^/]+$/.test(normalized)) {
     dynamicKey = "/profile/driver/:id";
-    dynamicLoaders = [() => import("../pages/profile/DriverProfilePage"), () => import("../pages/profile/ForeignDriverProfile"), () => import("../pages/admin/DriverProfileReference")];
+    dynamicLoaders = [lazyPages.DriverProfilePage.preload, () => import("../pages/profile/ForeignDriverProfile"), () => import("../pages/admin/DriverProfileReference")];
   } else if (/^\/(admin|driver)\/empresa\/[^/]+$/.test(normalized)) {
     dynamicKey = "/profile/company/:id";
-    dynamicLoaders = [() => import("../pages/profile/CompanyProfilePage")];
+    dynamicLoaders = [lazyPages.CompanyProfilePage.preload];
   } else if (normalized.startsWith("/admin/driver/")) {
     dynamicKey = "/admin/driver/:id";
-    dynamicLoaders = [() => import("../pages/admin/DriverProfileIsolated")];
+    dynamicLoaders = [lazyPages.DriverProfileIsolated.preload];
   } else if (normalized === "/admin/contract/new") {
     dynamicKey = "/admin/contract/new";
-    dynamicLoaders = [() => import("../pages/admin/ManageContract")];
+    dynamicLoaders = [lazyPages.ManageContract.preload];
   } else if (/^\/admin\/contract\/[^/]+\/edit$/.test(normalized)) {
     dynamicKey = "/admin/contract/:id/edit";
-    dynamicLoaders = [() => import("../pages/admin/ManageContract")];
+    dynamicLoaders = [lazyPages.ManageContract.preload];
   } else if (/^\/admin\/contract\/[^/]+$/.test(normalized)) {
     dynamicKey = "/admin/contract/:id";
-    dynamicLoaders = [() => import("../pages/admin/ContractDetailsPage")];
+    dynamicLoaders = [lazyPages.ContractDetailsPage.preload];
   }
 
   const loaders = routeLoaders[normalized] ?? dynamicLoaders;

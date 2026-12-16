@@ -125,7 +125,7 @@ export function normalizeTrip(trip: RawTrip): NormalizedTrip {
   const assessment = getTripMetricAssessment(trip);
   const money = parseTripMoneyRecord(trip as Record<string, unknown>);
 
-  return {
+  const normalized: NormalizedTrip = {
     ...trip,
     isValid: assessment.eligible,
     metricDate: assessment.date,
@@ -134,4 +134,9 @@ export function normalizeTrip(trip: RawTrip): NormalizedTrip {
     currencyStatus: money.currencyStatus,
     currencySource: money.currencySource,
   };
+  // O cache era consultado mas nunca preenchido: cada render normalizava de novo
+  // todas as viagens. O resultado depende só do próprio objeto (que não é alterado
+  // depois de lido do Firestore), então guardar pela identidade é seguro.
+  if (typeof trip === "object" && trip !== null) normalizationCache.set(trip, normalized);
+  return normalized;
 }
