@@ -228,7 +228,7 @@ body .nvu-landscape-dashboard .nvu-profile-cover-stack > .nvu-driver-surface { p
   html:root body .nvu-landscape-dashboard .nvu-current-op-page > .nvu-current-back { flex: none; gap: 10px; min-height: 34px; padding: 0 !important; }
   html:root body .nvu-landscape-dashboard .nvu-current-op-page > .nvu-current-back button { width: 34px; height: 34px; }
   html:root body .nvu-landscape-dashboard .nvu-current-op-page > .nvu-current-back h2 { font-size: clamp(15px, 1.9vw, 18px); }
-  html:root body .nvu-landscape-dashboard .nvu-current-op-page > .nvu-current-op {
+  html:root body .nvu-landscape-dashboard .nvu-current-op-page > .nvu-current-work-body > .nvu-current-op {
     flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; column-gap: var(--lsx-gap); padding: 12px !important; border-radius: 14px; overflow: hidden;
   }
   html:root body .nvu-landscape-dashboard .nvu-current-op-media { min-height: 0; overflow: hidden; }
@@ -244,7 +244,7 @@ body .nvu-landscape-dashboard .nvu-profile-cover-stack > .nvu-driver-surface { p
   /* 1.0.684: as duas colunas cheias, sem vão entre os blocos. Foto e veículo em ~38% e a operação em ~62%. À esquerda a foto ocupa a
      altura que sobra acima do veículo e do Status; à direita o quadro dos números cresce (números centrados) e o início do trabalho
      (botão e tempo restante, como em pé) fica na base, na mesma linha do Status. */
-  html:root body .nvu-landscape-dashboard .nvu-current-op-page > .nvu-current-op[data-layout="split"] { grid-template-columns: minmax(0, 38fr) minmax(0, 62fr); }
+  html:root body .nvu-landscape-dashboard .nvu-current-op-page > .nvu-current-work-body > .nvu-current-op[data-layout="split"] { grid-template-columns: minmax(0, 38fr) minmax(0, 62fr); }
   html:root body .nvu-landscape-dashboard .nvu-current-op[data-layout="split"] .nvu-current-op-media { gap: 8px; }
   html:root body .nvu-landscape-dashboard .nvu-current-op[data-layout="split"] .nvu-current-op-media > .nvu-driver-op-photo { flex: 1 1 0; min-height: 96px; max-height: none; aspect-ratio: auto; }
   html:root body .nvu-landscape-dashboard .nvu-current-op-media > .nvu-driver-status-row { margin-top: 0; }
@@ -311,3 +311,6 @@ body .nvu-landscape-dashboard .nvu-profile-cover-stack > .nvu-driver-surface { p
   html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack .nvu-cover-simulator { padding-inline: 8px; }
   html:root body .nvu-landscape-dashboard .nvu-driver-op-card:not([data-layout="split"]) { grid-template-columns: minmax(0, 40%) minmax(0, 1fr); }
 }
+
+/* Apenas a área de conteúdo dos atalhos rola, sem cobrir o cabeçalho nem o dock. */
+html:root body .nvu-landscape-dashboard .nvu-current-op-page > .nvu-work-detail { flex:1 1 0; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
