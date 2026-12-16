@@ -197,8 +197,19 @@ na base.
 
 O CI ("NVU unified 1.0.699") roda a suíte de QA, gera o APK assinado, faz o teste no emulador Android e gera o
 Windows portátil. A segunda rodada (run #78, commit `b578ed2`) passou no QA completo (perfil release, com o
-aparelho Android emulado) e gerou o APK assinado com o certificado oficial. A correção M6 veio depois e vai na
+aparelho Android emulado) e gerou o APK assinado com o certificado oficial. A correção M6 veio depois e foi na
 rodada seguinte.
+
+Run #79 (commit `1a183d1`, com M6): na 1ª tentativa o QA completo passou e o APK foi assinado, mas o último passo
+(instalar e abrir o APK no Android AVD) parou porque o launcher do sistema do emulador (QuickstepLauncher)
+travou com "não está respondendo"; nas 4 capturas a MainActivity do NVU estava aberta e visível, e o emulador
+registrou erros gráficos (`Failed to find ColorBuffer`) ao iniciar. O job foi reexecutado uma única vez e a 2ª
+tentativa passou em tudo (QA, APK assinado com o certificado oficial, abertura no AVD em retrato e paisagem).
+
+**Windows:** o job `windows-portable` não roda a partir desta branch: o ambiente `windows-release` só aceita
+branches liberadas nas regras de proteção ("Branch claude/nvu-perf-audit-698 is not allowed to deploy to
+windows-release"). A regra não foi alterada. O Windows desta versão sai quando a branch for integrada na
+oficial ou se o responsável liberar esta branch no ambiente.
 
 ## 5. O que ainda fica acima da meta
 
@@ -213,4 +224,5 @@ rodada seguinte.
   ao abrir Atividade deitado, pela renderização da lista; a primeira abertura deitado fica entre 209 e 597 ms.
 - `WorkspaceSwipeNavigation` usa um ouvinte de `touchmove` não passivo (necessário para o gesto; não foi
   alterado).
-- Validação em aparelho real (medição com o APK instalado) e no Windows ainda depende do CI e de teste manual.
+- Validação em aparelho real (medição com o APK instalado) ainda depende de teste manual; o Windows desta versão
+  ainda não foi gerado (ver seção 4).
