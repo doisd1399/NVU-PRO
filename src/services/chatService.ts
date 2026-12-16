@@ -1,8 +1,13 @@
-import { collection, doc, limit, onSnapshot, orderBy, query, updateDoc, type Unsubscribe } from "firebase/firestore";
+import { collection, doc, limit, onSnapshot as firestoreOnSnapshot, orderBy, query, updateDoc, type Unsubscribe } from "firebase/firestore";
 import { auth, db, functions } from "../lib/firebase";
 import { httpsCallable } from "../lib/regionalCallable";
 import { normalizeInboxThread, normalizeMessage, type ChatMessage, type InboxThread } from "../lib/chat";
 import { openSavedRows } from "../lib/savedRows";
+import { subscribeAfterBoot } from "../lib/bootScheduler";
+
+/** Na abertura do app esta escuta espera a primeira tela (ver bootScheduler); a última lista salva aparece na hora. */
+const onSnapshot: typeof firestoreOnSnapshot = ((...args: unknown[]) =>
+  subscribeAfterBoot("chat", () => (firestoreOnSnapshot as (...a: unknown[]) => () => void)(...args))) as unknown as typeof firestoreOnSnapshot;
 
 export type SendChatInput = { kind: "company_driver" | "company_company" | "driver_driver"; companyId?: string; driverId?: string; otherCompanyId?: string; targetUserId?: string; text: string; jobId?: string };
 export type SendChatResult = { ok: boolean; threadId: string; message: string; code: string };

@@ -20,6 +20,7 @@ import {
 import { reconcileTrips } from "../lib/tripReconciliationEngine";
 import type { TripReadCoverage, TripReadCoverageStatus } from "../lib/tripReadCoverage";
 import { getCanonicalTripId } from "../lib/tripCanonicalStore";
+import { afterBootSettled, isBootSettled } from "../lib/bootScheduler";
 
 type TripHistoryState = {
   trips: any[];
@@ -243,6 +244,21 @@ function scheduleHistoryRetry(entry: TripHistoryCacheEntry) {
 
 function subscribeEntry(entry: TripHistoryCacheEntry) {
   if (isAuthTeardownActive() || entry.unsubscribe) return;
+  // Com a cópia local já na tela, as escutas da empresa inteira (companyId e empresaId, sem limite) esperam a primeira
+  // tela da abertura. Sem cópia local a escuta abre na hora.
+  if (!isBootSettled() && entry.historyReady && entry.subscriptionGeneration === 0) {
+    let cancelDeferred: (() => void) | null = null;
+    const pending = () => { cancelDeferred?.(); cancelDeferred = null; };
+    entry.unsubscribe = pending;
+    cancelDeferred = afterBootSettled("company-trips", () => {
+      cancelDeferred = null;
+      if (entry.unsubscribe !== pending) return;
+      entry.unsubscribe = null;
+      if (isAuthTeardownActive() || tripHistoryCache.get(entry.key) !== entry) return;
+      subscribeEntry(entry);
+    });
+    return;
+  }
   const generation = ++entry.subscriptionGeneration;
   const isCurrent = () => !isAuthTeardownActive() &&
     tripHistoryCache.get(entry.key) === entry && generation === entry.subscriptionGeneration;

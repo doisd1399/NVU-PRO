@@ -21,8 +21,10 @@ import { SyncManager } from "./services/syncManager";
 import { vehiclePhotoService } from "./services/vehiclePhotoService";
 import { createRuntimeStartup } from "./lib/runtimeStartup";
 import { StartupRecovery } from "./components/common/StartupRecovery";
+import { startPerfTelemetry } from "./lib/perfTelemetry";
 
 const startRuntime = createRuntimeStartup([
+  () => { try { startPerfTelemetry(String(import.meta.env.VITE_NVU_RUNTIME_REVISION || "")); } catch { /* medição opcional */ } },
   prepareWebRuntime,
   () => { installDeployRecovery(); },
   () => {

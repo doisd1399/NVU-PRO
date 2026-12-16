@@ -1,11 +1,17 @@
 import { emitVoiceObservation } from '../lib/voiceEventSource';
-import { collection, getDocs, limit, onSnapshot, query, where, type Unsubscribe } from "firebase/firestore";
+import { collection, getDocs, limit, onSnapshot as firestoreOnSnapshot, query, where, type Unsubscribe } from "firebase/firestore";
 import { auth, db, functions } from "../lib/firebase";
 import { httpsCallable } from "../lib/regionalCallable";
-import { doc, onSnapshot as watchDoc } from "firebase/firestore";
+import { doc } from "firebase/firestore";
 import { normalizeCampaign, normalizeOffer, type RewardCampaign, type RewardOffer } from "../lib/rewards";
 import { normalizePayment, type RewardPayment } from "../lib/rewardPayments";
 import { openSavedRows } from "../lib/savedRows";
+import { subscribeAfterBoot } from "../lib/bootScheduler";
+
+/** Na abertura do app esta escuta espera a primeira tela (ver bootScheduler); a última lista salva aparece na hora. */
+const onSnapshot: typeof firestoreOnSnapshot = ((...args: unknown[]) =>
+  subscribeAfterBoot("rewards", () => (firestoreOnSnapshot as (...a: unknown[]) => () => void)(...args))) as unknown as typeof firestoreOnSnapshot;
+const watchDoc = onSnapshot;
 
 const call = async <T,>(name: string, data: Record<string, unknown>, timeout = 30_000): Promise<T> => (await httpsCallable<Record<string, unknown>, T>(functions, name, { timeout })(data)).data;
 export type CampaignPayload = { companyId: string; contractId: string; vehicleId: string; name: string; startDate?: string; endDate?: string; perTripCents: number; goalCents: number; audience: "all" | "selected"; driverIds: string[]; requestId: string };

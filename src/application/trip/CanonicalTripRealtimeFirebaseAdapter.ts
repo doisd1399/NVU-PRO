@@ -17,6 +17,15 @@ import type { TripReadCoverageHandler, TripReadSourceStatus } from "../../lib/tr
 import { historyReadFailureCode } from "../../lib/historyReadFailure";
 import { inspectLocalTripSync } from "../../lib/localTripSyncDiagnostic";
 import { ScopedHistoryReadProjection } from "../../lib/scopedHistoryReadProjection";
+import { isWithinLaunchWindow } from "../../lib/bootScheduler";
+
+/**
+ * Na abertura do app as escutas de apelidos (driverId, motoristaId, userId, criadoPor…) devolvem em grande parte as
+ * mesmas viagens. Abertas juntas, as respostas chegavam juntas e eram processadas numa tarefa única de 0,6–1 s.
+ * Só na janela da abertura, cada fonte abre LAUNCH_SOURCE_STAGGER_MS depois da anterior; fora dela, todas abrem na hora.
+ * A cobertura continua exigindo todas as fontes: nada é dado como completo antes de todas responderem.
+ */
+const LAUNCH_SOURCE_STAGGER_MS = 220;
 
 export type CanonicalTripReadScope = {
   driverId?: string;
@@ -239,6 +248,16 @@ export function listenCanonicalTripsForScope(
 
   emitCoverage();
 
+  const staggerSources = isWithinLaunchWindow();
+  let sourceIndex = 0;
+  const openSource = (start: () => Unsubscribe): Unsubscribe => {
+    const delay = staggerSources ? sourceIndex++ * LAUNCH_SOURCE_STAGGER_MS : 0;
+    if (delay === 0) return start();
+    let stop: Unsubscribe | null = null;
+    const timer = setTimeout(() => { if (!closed) stop = start(); }, delay);
+    return () => { clearTimeout(timer); stop?.(); stop = null; };
+  };
+
   if (driverId) {
     if (!getCurrentUser() || getCurrentUser()!.uid !== driverId) {
       onError?.(new Error("CANONICAL_TRIP_DRIVER_SCOPE_MISMATCH"));
@@ -247,7 +266,7 @@ export function listenCanonicalTripsForScope(
     // Each query uses one identity field so Firestore Rules can prove the
     // owner boundary even for legacy documents with different aliases.
     for (const driverField of driverFields) {
-      unsubs.push(
+      unsubs.push(openSource(() =>
         onSnapshot(
           query(
             collection(firestore, "historico_viagens"),
@@ -257,12 +276,12 @@ export function listenCanonicalTripsForScope(
             (snapshot) => handle(`driver:${driverField}:${driverId}`, snapshot),
             (error) => fail(`driver:${driverField}:${driverId}`, error),
           ),
-      );
+      ));
     }
   }
   for (const companyId of companyIds) {
     for (const companyField of ["companyId", "empresaId"]) {
-      unsubs.push(
+      unsubs.push(openSource(() =>
         onSnapshot(
           query(
             collection(firestore, "historico_viagens"),
@@ -273,7 +292,7 @@ export function listenCanonicalTripsForScope(
             handle(`company:${companyField}:${companyId}`, snapshot),
             (error) => fail(`company:${companyField}:${companyId}`, error),
           ),
-      );
+      ));
     }
   }
   if (!unsubs.length) {

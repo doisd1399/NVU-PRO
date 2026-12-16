@@ -16,12 +16,32 @@ import { buildOperationProjection } from "../operation/OperationProjectionEngine
 import { isCanonicalConfirmedTrip } from "../../../functions/src/isCanonicalConfirmedTrip";
 
 type Dependencies = { firestore?: Firestore; getCurrentUser?: () => { uid: string } | null };
+/**
+ * Ritmo das consultas de apelidos. `paced` = conferência de fundo (abertura do app): as consultas saem em lotes de 2,
+ * e cada resposta é processada numa tarefa curta em vez de uma única tarefa longa que trava a tela. Se uma tela pedir a
+ * mesma conferência com urgência enquanto ela roda, `paced` vira false e o restante sai de uma vez.
+ */
+export type OperationReadPacing = { paced: boolean };
+const PACED_BATCH = 2;
+async function runQueries<T>(tasks: Array<() => Promise<T>>, pacing?: OperationReadPacing): Promise<T[]> {
+  if (!pacing?.paced) return Promise.all(tasks.map((task) => task()));
+  const results: T[] = new Array(tasks.length);
+  let next = 0;
+  while (next < tasks.length) {
+    const base = next;
+    const size = pacing.paced ? PACED_BATCH : tasks.length - base;
+    next = base + size;
+    await Promise.all(tasks.slice(base, base + size).map((task, offset) => task().then((value) => { results[base + offset] = value; })));
+  }
+  return results;
+}
 const clean = (value: unknown) => String(value ?? "").trim();
 
 /** Estado operacional autoritativo: somente documentos confirmados no servidor. */
 export class CanonicalTripOperationService {
   private readonly firestore: Firestore;
   private readonly getCurrentUser: () => { uid: string } | null;
+  private readonly integrityPacing = new Map<string, OperationReadPacing>();
   private readonly integrityInFlight = new Map<string, Promise<Awaited<ReturnType<CanonicalTripOperationService["readAuthoritativeOperationState"]>>>>();
 
   constructor(dependencies: Dependencies = {}) {
@@ -29,7 +49,7 @@ export class CanonicalTripOperationService {
     this.getCurrentUser = dependencies.getCurrentUser || (() => auth.currentUser);
   }
 
-  async readAuthoritativeOperationState(operationId: string, totalDeliveries = 0, allowRepair = true) {
+  async readAuthoritativeOperationState(operationId: string, totalDeliveries = 0, allowRepair = true, pacing?: OperationReadPacing) {
     const jobId = String(operationId || "").trim();
     const uid = this.getCurrentUser()?.uid || "";
     if (!jobId || !uid) throw new Error("CANONICAL_OPERATION_AUTH_REQUIRED");
@@ -49,13 +69,13 @@ export class CanonicalTripOperationService {
     // Jobs created by the v4 canonical writer have always written these two
     // fields. Legacy/recovered jobs retain all alias queries and their audit.
     const canonicalOnly = job.operationProjectionSource === "new-operation-v4" && Number(job.operationReconciliationVersion) >= 4;
-    const tripSnapshots = [canonicalSnapshot, ...await Promise.all([
+    const tripSnapshots = [canonicalSnapshot, ...await runQueries([
       ...(canonicalOnly ? [] : ["driverId", "motoristaId", "userId", "criadoPor"]).flatMap((driverField) =>
         ["jobId", "operationId", "trabalhoId"].filter(operationField =>
           operationField !== "jobId" || driverField !== "driverId")
-          .map(operationField => getDocsFromServer(query(tripsCollection,
+          .map(operationField => () => getDocsFromServer(query(tripsCollection,
             where(operationField, "==", jobId), where(driverField, "==", uid))))),
-    ])];
+    ], pacing)];
     if (this.getCurrentUser()?.uid !== uid) throw new Error("CANONICAL_OPERATION_AUTH_CHANGED");
     const tripsById = new Map<string, Record<string, any>>();
     tripSnapshots.forEach((snapshot) => snapshot.docs.forEach((document) => {
@@ -99,7 +119,7 @@ export class CanonicalTripOperationService {
         const response = await reconcile({ jobId });
         if (this.getCurrentUser()?.uid !== uid) throw new Error("CANONICAL_OPERATION_AUTH_CHANGED");
         if (response.data?.status === "repaired" || needsLifecycleSettlement) {
-          return this.readAuthoritativeOperationState(jobId, totalDeliveries, false);
+          return this.readAuthoritativeOperationState(jobId, totalDeliveries, false, pacing);
         }
         if (response.data?.status === "conflict") {
           reconciliationConflict = String(response.data?.reason || "OPERATION_RECONCILIATION_CONFLICT");
@@ -151,14 +171,20 @@ export class CanonicalTripOperationService {
   }
 
   /** Operation Integrity Guard: every entry/resume/capture path converges here. */
-  async ensureOperationIntegrity(operationId: string, totalDeliveries = 0) {
+  async ensureOperationIntegrity(operationId: string, totalDeliveries = 0, options: { background?: boolean } = {}) {
     const jobId = String(operationId || "").trim();
     if (!jobId) throw new Error("CANONICAL_OPERATION_REQUIRED");
     const key = `${this.getCurrentUser()?.uid || ""}:${jobId}`;
     const existing = this.integrityInFlight.get(key);
-    if (existing) return existing;
-    const run = this.readAuthoritativeOperationState(jobId, totalDeliveries)
-      .finally(() => this.integrityInFlight.delete(key));
+    if (existing) {
+      // Uma tela pediu a conferência com urgência: a conferência de fundo em andamento passa a velocidade total.
+      if (!options.background) { const pacing = this.integrityPacing.get(key); if (pacing) pacing.paced = false; }
+      return existing;
+    }
+    const pacing: OperationReadPacing = { paced: options.background === true };
+    this.integrityPacing.set(key, pacing);
+    const run = this.readAuthoritativeOperationState(jobId, totalDeliveries, true, pacing)
+      .finally(() => { this.integrityInFlight.delete(key); this.integrityPacing.delete(key); });
     this.integrityInFlight.set(key, run);
     return run;
   }

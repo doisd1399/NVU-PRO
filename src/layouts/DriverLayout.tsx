@@ -4,6 +4,7 @@ import { NvuWordmark } from "../components/common/NvuWordmark";
 import { resolveNewsSessionSimulator } from "../lib/newsSimulator";
 import { resolveDriverPhoto } from '../lib/resolveDriverPhoto';
 import React, { useState } from "react";
+import { markBootFirstScreen } from "../lib/bootScheduler";
 import { Outlet, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   useOperationalStore,
@@ -69,6 +70,8 @@ import {
 } from "../lib/rankingPhotoWarmup";
 
 export default function DriverLayout() {
+  // Primeira tela útil montada: libera, num momento ocioso, as escutas secundárias adiadas da abertura.
+  React.useEffect(() => { markBootFirstScreen(); }, []);
   const { currentUser, switchRole, activeRole, logOutApp } = useSessionStore();
   const { companies, activeCompanyId, setActiveCompanyId, memberships } = useCompanyStore();
   const { notifications, markNotificationAsRead } = useNotificationStore();

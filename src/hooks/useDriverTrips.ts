@@ -9,6 +9,7 @@ import { filterTombstonedTrips } from "../lib/tripTombstones";
 import { onCanonicalTripUpdated } from "../lib/CanonicalTripUpdateEvent";
 import type { TripReadCoverage, TripReadCoverageStatus } from "../lib/tripReadCoverage";
 import { fitHistoryCacheBudget } from "../lib/boundedHistoryCache";
+import { afterBootSettled, isBootSettled } from "../lib/bootScheduler";
 
 type DriverTripsState = {
   trips: any[];
@@ -204,6 +205,21 @@ function scheduleRetry(driverId: string, entry: DriverTripsEntry) {
 
 function subscribeEntry(driverId: string, entry: DriverTripsEntry) {
   if (isAuthTeardownActive() || entry.unsubscribe) return;
+  // Com a cópia local já na tela, as 4 escutas do histórico (uma por campo de identidade, sem limite) esperam a
+  // primeira tela da abertura. Sem cópia local (primeira vez neste aparelho) a escuta abre na hora.
+  if (!isBootSettled() && entry.historyReady && entry.subscriptionGeneration === 0 && entry.retryAttempt === 0) {
+    let cancelDeferred: (() => void) | null = null;
+    const pending = () => { cancelDeferred?.(); cancelDeferred = null; };
+    entry.unsubscribe = pending;
+    cancelDeferred = afterBootSettled("driver-trips", () => {
+      cancelDeferred = null;
+      if (entry.unsubscribe !== pending) return;
+      entry.unsubscribe = null;
+      if (isAuthTeardownActive() || cache.get(driverId) !== entry) return;
+      subscribeEntry(driverId, entry);
+    });
+    return;
+  }
   const generation = ++entry.subscriptionGeneration;
   const isCurrent = () => !isAuthTeardownActive() &&
     cache.get(driverId) === entry && generation === entry.subscriptionGeneration;

@@ -4,6 +4,7 @@ import { RetainedWorkspaceOutlet } from "../components/common/RetainedWorkspaceO
 import { NvuWordmark } from "../components/common/NvuWordmark";
 import { resolveNewsSessionSimulator } from "../lib/newsSimulator";
 import React, { useState } from "react";
+import { markBootFirstScreen } from "../lib/bootScheduler";
 import { Outlet, NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
   useActivityStore,
@@ -72,6 +73,8 @@ import {
 } from "../lib/rankingPhotoWarmup";
 
 export default function AdminLayout() {
+  // Primeira tela útil montada: libera, num momento ocioso, as escutas secundárias adiadas da abertura.
+  React.useEffect(() => { markBootFirstScreen(); }, []);
   const {
     currentUser,
     switchRole,

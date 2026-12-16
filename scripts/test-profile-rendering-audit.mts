@@ -41,7 +41,14 @@ function IntegrityHarness() {
   useInitialOperationIntegrity({ uid, enabled: true, jobs, contracts, check });
   return React.createElement("p", null, jobs[0]?.progress);
 }
+const bootScheduler = await import("../src/lib/bootScheduler");
+bootScheduler.resetBootSchedulerForTests({ settled: false });
 await act(async () => root.render(React.createElement(IntegrityHarness)));
+for (let index = 0; index < 20; index++) await tick();
+assert.equal(integrityCalls, 0, "during app launch the initial audit waits for the first screen");
+await act(async () => { bootScheduler.markBootFirstScreen(); });
+for (let index = 0; index < 120 && !bootScheduler.isBootSettled(); index++) await tick();
+assert.equal(bootScheduler.isBootSettled(), true, "the first screen releases the deferred launch work");
 for (let index = 0; index < 20; index++) await tick();
 assert.equal(integrityCalls, 1, "an identical response must not cause another server audit");
 const stableRenderCount = renders;

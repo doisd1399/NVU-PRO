@@ -67,6 +67,7 @@ import {
   documentId,
 } from "firebase/firestore";
 import { toast } from "sonner";
+import { exportPerfReport } from "../../lib/perfTelemetry";
 import { syncSingleSimulatorMember, removeSimulatorMember } from "../../lib/syncSimulatorMembers";
 import { cn } from "../../lib/utils";
 import { SimulatorManagerModal } from "../../components/admin/SimulatorManagerModal";
@@ -1714,6 +1715,18 @@ export default function SeniorPanel() {
                     <p className="text-sm text-gray-500 dark:text-nvu-muted">Gerencie a liberação de novas viagens por modo e simulador e a exibição do Modo print.</p>
                   </div>
                   <Button type="button" onClick={() => setIsWorkModeAvailabilityOpen(true)} className="h-10 rounded-xl">Gerenciar controle de envio</Button>
+                </div>
+                <div className="w-full flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-nvu-line bg-white dark:bg-nvu-page/40 p-4">
+                  <div>
+                    <h3 className="font-bold text-gray-900 dark:text-white text-[16px]">Medições de desempenho deste aparelho</h3>
+                    <p className="text-sm text-gray-500 dark:text-nvu-muted">Abertura, volta ao app e travadas das últimas sessões. Só fica neste aparelho; nada é enviado.</p>
+                  </div>
+                  <Button type="button" variant="outline" data-testid="senior-copy-perf-report" onClick={() => {
+                    const report = exportPerfReport();
+                    void (navigator.clipboard ? navigator.clipboard.writeText(report) : Promise.reject(new Error("clipboard")))
+                      .then(() => toast.success("Medições copiadas."))
+                      .catch(() => { console.info("[NVU perf]", report); toast.error("Não foi possível copiar; as medições foram gravadas no console."); });
+                  }} className="h-10 rounded-xl">Copiar medições</Button>
                 </div>
                 <div className="space-y-2">
                   <h3 className="font-bold text-gray-900 dark:text-white text-[16px] flex items-center gap-2">

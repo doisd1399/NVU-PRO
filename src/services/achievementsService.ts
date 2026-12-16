@@ -1,6 +1,11 @@
-import { collection, doc, limit, onSnapshot, orderBy, query } from "firebase/firestore";
+import { collection, doc, limit, onSnapshot as firestoreOnSnapshot, orderBy, query } from "firebase/firestore";
 import { db } from "../lib/firebase";
+import { subscribeAfterBoot } from "../lib/bootScheduler";
 import type { AchievementKind } from "../../functions/src/achievementsCatalog";
+
+/** Na abertura do app esta escuta espera a primeira tela (ver bootScheduler); a última lista salva aparece na hora. */
+const onSnapshot: typeof firestoreOnSnapshot = ((...args: unknown[]) =>
+  subscribeAfterBoot("achievements", () => (firestoreOnSnapshot as (...a: unknown[]) => () => void)(...args))) as unknown as typeof firestoreOnSnapshot;
 
 /** Perfil de conquistas (público para quem está logado; só o servidor grava). Cópia local para abrir na hora, mesmo sem rede. */
 export const achievementProfileId = (kind: AchievementKind, id: string): string => `${kind}_${id}`;

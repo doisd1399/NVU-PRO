@@ -1,12 +1,14 @@
 import { useEffect, useMemo } from "react";
 import { canonicalTripOperationService } from "../application/trip/CanonicalTripOperationService";
 import { isAuthTeardownActive } from "../lib/authLifecycle";
+import { afterBootSettled } from "../lib/bootScheduler";
 import { normalizeJobStatus } from "../lib/jobStatus";
 
 type IntegrityJob = { id: string; driverId: string; contractId: string; companyId?: string; status?: string; operationSyncState?: string };
 type IntegrityContract = { id: string; totalDeliveries?: number };
 type CheckIntegrity = (jobId: string, total: number) => Promise<unknown>;
-const defaultCheck: CheckIntegrity = (jobId, total) => canonicalTripOperationService.ensureOperationIntegrity(jobId, total);
+// Conferência de fundo: consultas em lotes pequenos para não travar a tela (ver OperationReadPacing).
+const defaultCheck: CheckIntegrity = (jobId, total) => canonicalTripOperationService.ensureOperationIntegrity(jobId, total, { background: true });
 
 /** Initial/online audit follows operation identity, not object references or
  * the progress projection produced by its own response. Capture/submission
@@ -34,8 +36,10 @@ export function useInitialOperationIntegrity({ uid, enabled, jobs, contracts, ch
         });
       }
     };
-    reconcile();
+    // Na abertura, a conferência (até 13 consultas ao servidor por operação legada) espera a primeira tela;
+    // depois dela roda na hora. Captura e envio continuam com as próprias conferências autoritativas.
+    const cancelInitial = operations.length ? afterBootSettled("operation-integrity", reconcile) : () => undefined;
     window.addEventListener("online", reconcile);
-    return () => window.removeEventListener("online", reconcile);
+    return () => { cancelInitial(); window.removeEventListener("online", reconcile); };
   }, [check, enabled, signature, uid]);
 }
