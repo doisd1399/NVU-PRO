@@ -314,3 +314,16 @@ body .nvu-landscape-dashboard .nvu-profile-cover-stack > .nvu-driver-surface { p
 
 /* Apenas a área de conteúdo dos atalhos rola, sem cobrir o cabeçalho nem o dock. */
 html:root body .nvu-landscape-dashboard .nvu-current-op-page > .nvu-work-detail { flex:1 1 0; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+
+/* Perfil compacto acima de Trabalho atual em paisagem: mantém os atalhos no mesmo cabeçalho, sem a capa grande. */
+html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-ops-card-panel[data-nvu-panel-active="true"] .nvu-current-op-page) > .nvu-cover-hero {
+  display:flex !important; flex:none; width:100%; margin:0 0 4px !important; padding:0 !important; min-height:0; height:auto !important;
+}
+html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-current-op-page) > .nvu-cover-hero > :is(.nvu-cover-image,.nvu-cover-sync) { display:none !important; }
+html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-current-op-page) > .nvu-cover-hero > .nvu-cover-identity { display:flex !important; align-items:center; width:100%; gap:8px; padding:0 !important; margin:0 !important; min-height:0 !important; }
+html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-current-op-page) > .nvu-cover-hero .nvu-cover-avatar { position:relative !important; inset:auto !important; transform:none !important; margin:0 !important; width:36px !important; height:36px !important; flex:none; }
+html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-current-op-page) > .nvu-cover-hero .nvu-cover-copy { flex:1 1 auto; min-width:0; margin:0 !important; }
+html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-current-op-page) > .nvu-cover-hero .nvu-cover-copy h2 { font-size:14px !important; margin:0 !important; }
+html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-current-op-page) > .nvu-cover-hero .nvu-cover-copy p { font-size:11px !important; margin:0 !important; }
+html:root body .nvu-landscape-dashboard .nvu-profile-cover-stack:has(.nvu-current-op-page) > .nvu-cover-hero .nvu-cover-simulator { margin:0 !important; min-height:30px; }
+html:root body .nvu-landscape-dashboard .nvu-current-op .nvu-current-op-panel:not([hidden]) { overflow-y:auto; }
