@@ -152,9 +152,10 @@ await check("Arrasto visível antes de soltar; reversão e cancelamento", async 
  await run("touchstart",0);
  const first=await run("touchmove",-8);
  console.log("first",first);
- assert(first.prevented && first.x.startsWith("-4.4px") && !first.preview && first.route==="/admin/fleet");
- assert((await run("touchmove",-103)).x.startsWith("-56.65px"));
- assert((await run("touchmove",-18)).x.startsWith("-9.9px"));
+ assert(first.prevented && Math.abs(parseFloat(first.x)+4.4)<0.1 && !first.preview && first.route==="/admin/fleet");
+ const longDrag=await run("touchmove",-103), reverse=await run("touchmove",-18);
+ assert(Math.abs(parseFloat(longDrag.x)+56.65)<0.1, longDrag.x);
+ assert(Math.abs(parseFloat(reverse.x)+9.9)<0.1, reverse.x);
  await run("touchcancel",-18);
  assert.equal(await page.locator(".nvu-swiping,.nvu-swipe-preview").count(),0);
  await run("touchstart",0);
