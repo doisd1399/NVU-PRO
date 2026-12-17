@@ -148,9 +148,9 @@ function gridShape(g){
  assert(current.bottom<=works.top&&Math.abs(current.left-works.left)<=1&&Math.abs(current.right-history.right)<=1,'Trabalho atual em largura integral: '+JSON.stringify(g));
  const u=Math.min(1,g.vw/412);
  assert(g.statusHeight>=Math.max(36,38*u)-1&&g.statusHeight<=Math.max(36,38*u)+1,'Status compacto');
- assert(g.current.height>=76*u-1&&g.current.height<=108*u+1,'altura Trabalho atual controlada');
- assert(g.feature.height>=78*u-1&&g.feature.height<=110*u+1,'altura dos cartões horizontais controlada');
- assert(g.shortcuts.height>=82*u-1&&g.shortcuts.height<=114*u+1,'altura dos quatro atalhos controlada');
+ assert(g.current.height>=76*u-1&&g.current.height<=114*u+1,'altura Trabalho atual controlada');
+ assert(g.feature.height>=78*u-1&&g.feature.height<=116*u+1,'altura dos cartões horizontais controlada');
+ assert(g.shortcuts.height>=82*u-1&&g.shortcuts.height<=120*u+1,'altura dos quatro atalhos controlada');
  const lead=g.heading.top-g.statusBottom,gap1=g.current.top-g.heading.bottom,gap2=g.feature.top-g.current.bottom,gap3=g.shortcuts.top-g.feature.bottom,tail=g.dockTop-g.shortcuts.bottom;
  const space=JSON.stringify({u,lead,gap1,gap2,gap3,tail,page:g.page});
  assert(lead>=14*u-1.5&&lead<=22*u+2,'respiro Status → título: '+space);

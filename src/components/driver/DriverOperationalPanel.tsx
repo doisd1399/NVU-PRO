@@ -142,7 +142,7 @@ function useOperationalSpacing(ref: React.RefObject<HTMLElement | null>) {
 
       const scale = Math.min(1, window.innerWidth / 412);
       const baseComposition = 322 * scale;
-      const growth = Math.max(0, Math.min(32 * scale, (room - baseComposition) / 4));
+      const growth = Math.max(0, Math.min(38 * scale, (room - baseComposition) / 4));
 
       setPx("--opg-room", room);
       setPx("--opg-grow", growth);
