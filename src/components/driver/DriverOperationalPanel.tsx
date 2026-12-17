@@ -142,13 +142,13 @@ function useOperationalSpacing(ref: React.RefObject<HTMLElement | null>) {
 
       const scale = Math.min(1, window.innerWidth / 412);
       const baseComposition = 322 * scale;
-      const growth = Math.max(0, Math.min(32 * scale, (room - baseComposition) / 4 - 2.25 * scale));
+      const growth = Math.max(0, Math.min(32 * scale, (room - baseComposition) / 4));
 
       setPx("--opg-room", room);
       setPx("--opg-grow", growth);
       setPx("--opg-top-gap", 14 * scale + growth * 0.2);
       setPx("--opg-gap", 12 * scale + growth * 0.2);
-      setPx("--opg-bottom-gap", 14 * scale + growth * 0.2);
+      setPx("--opg-bottom-gap", Math.max(6 * scale, 14 * scale + growth * 0.2 - 7 * scale));
       setPx("--opg-current-height", 76 * scale + growth);
       setPx("--opg-feature-height", 78 * scale + growth);
       setPx("--opg-shortcut-height", 82 * scale + growth);
