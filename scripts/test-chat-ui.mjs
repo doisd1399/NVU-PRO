@@ -40,7 +40,7 @@ const bundled = await build({ stdin: { contents: source, loader: 'tsx', resolveD
   plugins: [{ name: 'controlled-transports', setup(b) {
     b.onResolve({ filter: /routePreload$/ }, () => ({ path: 'preload', namespace: 'chat-test' }));
     b.onResolve({ filter: /common\/StableImage$/ }, () => ({ path: 'image', namespace: 'chat-test' }));
-    b.onLoad({ filter: /.*/, namespace: 'chat-test' }, args => ({ loader: 'tsx', resolveDir: root, contents: args.path === 'preload' ? 'export const preloadRoute=async()=>{};' : 'import React from "react";export const StableImage=({alt})=><span>{alt}</span>;' }));
+    b.onLoad({ filter: /.*/, namespace: 'chat-test' }, args => ({ loader: 'tsx', resolveDir: root, contents: args.path === 'preload' ? 'export const preloadRoute=async()=>{};export const preloadWorkspacePage=async()=>{};' : 'import React from "react";export const StableImage=({alt})=><span>{alt}</span>;' }));
   } }] });
 const js = bundled.outputFiles[0].text;
 const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style><body><div id="root"></div><script>${js.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;

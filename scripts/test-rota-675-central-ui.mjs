@@ -64,7 +64,7 @@ const tokenListeners=new Set();
 export const auth={currentUser:{uid:"driver",getIdToken:async()=>"fixture-token"}},db={},storage={},functions={};
 export function onIdTokenChanged(auth,fn){tokenListeners.add(fn);queueMicrotask(()=>fn(auth.currentUser));return()=>tokenListeners.delete(fn);}
 window.__goalAuth=(ready)=>{auth.currentUser=ready?{uid:"driver",getIdToken:async()=>"fixture-token"}:null;tokenListeners.forEach(fn=>fn(auth.currentUser));};
-export const preloadRoute=load,preloadFleetPanel=load,warmRegisteredRankingPhotos=load,waitForRankingWarmup=load,beginRankingWarmupSession=noop;
+export const preloadRoute=load,preloadFleetPanel=load,preloadWorkspacePage=load,warmRegisteredRankingPhotos=load,waitForRankingWarmup=load,beginRankingWarmupSession=noop;
 export function CompactProfileEditorModal({open,onClose}){return open?<div role="dialog"><button onClick={onClose}>Fechar perfil</button></div>:null;}
 export function GlobalMenu({open,onClose,onSwitchRole}){window.__switchFromMenu=onSwitchRole;return open?<div data-testid="shell-menu"><button onClick={onClose}>Fechar menu</button></div>:null;}
 export function doc(db,collection,id){return {collection,id};}
@@ -138,26 +138,35 @@ async function listState(){
 }
 try {
   await fresh();
-await check("Arrasto visível antes de soltar; reversão e cancelamento", async () => {
+// Swipe fluido: a página atual e a vizinha (pré-renderizada) acompanham o dedo 1:1 desde o primeiro quadro, lado a lado;
+// antes a página andava 55% do dedo (no máximo 96 px) e a vizinha só existia depois de soltar.
+await check("Arrasto 1:1 com a vizinha visível; reversão e cancelamento", async () => {
+ await page.waitForSelector('[data-nvu-retained-route="/admin/history"]',{state:"attached",timeout:15000});
  const run=async(type,dx,dy=0)=>page.evaluate(async ({type,dx,dy})=>{
    const node=document.querySelector(".nvu-central-intro")||document.querySelector("main");
    const touch=new Touch({identifier:1,target:node,clientX:210+dx,clientY:270+dy});
    const ev=new TouchEvent(type,{bubbles:true,cancelable:true,touches:type==="touchend"?[]:[touch],changedTouches:[touch]});
    node.dispatchEvent(ev);
-   // The optimized gesture paints on the next compositor frame, not synchronously in touchmove.
+   // O gesto pinta no próximo quadro, não dentro do touchmove.
    if(type==="touchmove") await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
-   const drag=document.querySelector(".nvu-swiping");
-   return {prevented:ev.defaultPrevented,x:drag?getComputedStyle(drag).translate:"",route:window.__route.pathname,preview:!!document.querySelector(".nvu-swipe-preview")};
+   const cur=document.querySelector('[data-nvu-retained-route="/admin/fleet"]'),next=document.querySelector('[data-nvu-retained-route="/admin/history"]');
+   // Deslocamento efetivo (o arraste usa animação pausada, sem reescrever o atributo style a cada quadro).
+   const at=n=>{const t=n?getComputedStyle(n).translate:"none";return t==="none"?"":t;};
+   return {prevented:ev.defaultPrevented,x:at(cur),nx:at(next),nextShown:!!next?.getClientRects().length,route:window.__route.pathname,width:(cur?.closest("main")||document.documentElement).clientWidth};
  },{type,dx,dy});
  await run("touchstart",0);
  const first=await run("touchmove",-8);
- console.log("first",first);
- assert(first.prevented && Math.abs(parseFloat(first.x)+4.4)<0.1 && !first.preview && first.route==="/admin/fleet");
+ assert(first.prevented && first.route==="/admin/fleet", JSON.stringify(first));
+ assert.equal(parseFloat(first.x),-8,"a página segue o dedo 1:1 desde o início");
+ assert(first.nextShown,"a vizinha já aparece no primeiro quadro do arraste");
+ assert.equal(parseFloat(first.nx),-8+first.width,"a vizinha encosta na página atual");
  const longDrag=await run("touchmove",-103), reverse=await run("touchmove",-18);
- assert(Math.abs(parseFloat(longDrag.x)+56.65)<0.1, longDrag.x);
- assert(Math.abs(parseFloat(reverse.x)+9.9)<0.1, reverse.x);
+ assert.equal(parseFloat(longDrag.x),-103,longDrag.x);assert.equal(parseFloat(longDrag.nx),-103+longDrag.width,longDrag.nx);
+ assert.equal(parseFloat(reverse.x),-18,reverse.x);assert.equal(parseFloat(reverse.nx),-18+reverse.width,reverse.nx);
+ assert.equal(reverse.route,"/admin/fleet","nada navega durante o arraste");
  await run("touchcancel",-18);
- assert.equal(await page.locator(".nvu-swiping,.nvu-swipe-preview").count(),0);
+ await page.waitForFunction(()=>!document.documentElement.classList.contains("nvu-pager-active")&&getComputedStyle(document.querySelector('[data-nvu-retained-route="/admin/fleet"]')).translate==="none",null,{timeout:2000});
+ assert.equal(await page.evaluate(()=>document.querySelector('[data-nvu-retained-route="/admin/history"]').getClientRects().length),0,"cancelar devolve a vizinha ao estado oculto");
  await run("touchstart",0);
  assert.equal((await run("touchmove",-13,96)).prevented,false);
  await run("touchend",-13,96);
@@ -166,7 +175,8 @@ await check("Arrasto visível antes de soltar; reversão e cancelamento", async 
  await run("touchend",-125);
  await page.waitForFunction(()=>window.__route.pathname==="/admin/history",null,{timeout:3500});
  await page.waitForTimeout(300);
- assert.equal(await page.locator(".nvu-swiping,.nvu-swipe-preview").count(),0);
+ assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll("[data-nvu-swipe-page]")].map(n=>n.style.translate||(getComputedStyle(n).translate==="none"?"":getComputedStyle(n).translate)).filter(Boolean)),[],"nenhum deslocamento sobra depois da troca");
+ assert.equal(await page.evaluate(()=>document.documentElement.classList.contains("nvu-pager-active")),false);
  await page.evaluate(()=>window.__go(-1));await ready();
 });
 await check("Indicador à esquerda do sino, sem salto e sem sobreposição",async()=>{

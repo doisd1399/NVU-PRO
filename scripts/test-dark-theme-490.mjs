@@ -34,7 +34,7 @@ return <div className={'nvu-workspace-shell nvu-workspace-theme nvu-driver-works
 </div>;}
 createRoot(document.getElementById('root')).render(<MemoryRouter initialEntries={['/driver/profile']}><App/></MemoryRouter>);
 `},bundle:true,write:false,format:'iife',platform:'browser',jsx:'automatic',loader:{'.css':'empty'},define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'isolated-remote-ports',setup(b){
- b.onLoad({filter:/src\/lib\/routePreload\.ts$/},()=>({contents:'export const preloadRoute=async()=>{};',loader:'ts'}));
+ b.onLoad({filter:/src\/lib\/routePreload\.ts$/},()=>({contents:'export const preloadRoute=async()=>{};export const preloadWorkspacePage=async()=>{};',loader:'ts'}));
  b.onLoad({filter:/src\/components\/common\/StableImage\.tsx$/},()=>({contents:'import React from "react";export function StableImage({wrapperClassName,fallback}){return <span className={wrapperClassName}>{fallback}</span>}',loader:'tsx',resolveDir:root}));
 }}]});
 const html=`<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style id='production-css'>${css}</style><style>*,*::before,*::after{animation:none!important;transition-duration:0s!important}</style></head><body><div id='root'></div><script>${bundle.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')}</script></body></html>`;

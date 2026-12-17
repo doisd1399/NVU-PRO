@@ -25,6 +25,7 @@ export function useChatInbox(){return {unread:0,threads:[]};}
 export const auth={currentUser:{uid:'menu-qa'}},db={},functions={},storage={};
 export function StableImage({src,alt,wrapperClassName,className}){return <span className={wrapperClassName} style={{display:'inline-block',overflow:'hidden'}}><img src={src} alt={alt||''} className={className} style={{width:'100%',height:'100%'}}/></span>;}
 export const preloadRoute=async()=>{};
+export const preloadWorkspacePage=async()=>{};
 `;
 const adapters=new Set(['voiceAssistant.ts','runtime.ts','useChatInbox.ts','firebase.ts','StableImage.tsx','routePreload.ts']);
 const bundle=await build({stdin:{resolveDir:root,sourcefile:'menu-ui-qa.tsx',loader:'tsx',contents:`

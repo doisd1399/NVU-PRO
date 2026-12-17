@@ -4,6 +4,7 @@ import { VoiceAssistantBridge } from "./components/VoiceAssistantBridge";
 import { VoiceContextBridge } from "./components/VoiceContextBridge";
 import { WindowsAutomationBridge } from "./components/WindowsAutomationBridge";
 import { WorkspaceSwipeNavigation } from "./components/WorkspaceSwipeNavigation";
+import { RetainedRankingOverlay } from "./components/common/RetainedRankingOverlay";
 import { cacheProfileCover, startProfileCoverSync } from "./services/profileCoverService";
 import { getProfileCover } from "./services/profileCoverStore";
 import { resolveProfileCover } from "./lib/profileCover";
@@ -671,6 +672,7 @@ function AppRouteContent() {
   const { currentUser, profileIndex } = useSessionStore();
   const { activeRole } = useProfileSession();
   const { activeCompanyId } = useMembershipSession();
+  const rankingScope = currentUser?.id ? `${currentUser.id}:${activeCompanyId || ""}:${activeRole || ""}` : "";
   const isOnboardingSurface =
     location.pathname === "/select-profile" ||
     location.pathname === "/status" ||
@@ -939,23 +941,16 @@ function AppRouteContent() {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      {backgroundLocation && (
-        <Routes>
-          <Route
-            path="/ranking"
-            element={
-              <Suspense fallback={null}>
-                <div className={cn(
-                  "nvu-ranking-overlay fixed inset-0 z-[2000] overflow-y-auto overscroll-contain bg-gray-50 dark:bg-nvu-page",
-                  (Capacitor.isNativePlatform() || isMobileWebAndroidLike()) && "nvu-native-android",
-                )}>
-                  <RankingGlobal />
-                </div>
-              </Suspense>
-            }
-          />
-        </Routes>
-      )}
+      {/* Ranking: página da dock retida e pré-renderizada (entra junto com o dedo no arraste lateral). */}
+      <RetainedRankingOverlay
+        open={Boolean(backgroundLocation) && location.pathname === "/ranking"}
+        scope={rankingScope}
+        activeRole={activeRole}
+        className={cn(
+          "nvu-ranking-overlay fixed inset-0 z-[2000] overflow-y-auto overscroll-contain bg-gray-50 dark:bg-nvu-page",
+          (Capacitor.isNativePlatform() || isMobileWebAndroidLike()) && "nvu-native-android",
+        )}
+      />
     </>
   );
 }

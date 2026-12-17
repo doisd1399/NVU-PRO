@@ -30,7 +30,7 @@ export const OperationRecoveryContext=React.createContext(null);
 export function useMissingOperationTrip(){return {};}
 export function SimpleAutomationCompletionBridge(){return null;}
 export const auth={currentUser:{uid:'driver',getIdToken:async()=>'fixture-token'}},db={},storage={},functions={};
-export const preloadRoute=load,preloadFleetPanel=load,warmRegisteredRankingPhotos=load,waitForRankingWarmup=load,beginRankingWarmupSession=noop;
+export const preloadRoute=load,preloadFleetPanel=load,preloadWorkspacePage=load,warmRegisteredRankingPhotos=load,waitForRankingWarmup=load,beginRankingWarmupSession=noop;
 export function useProfileCover(){return {src:"",pending:false,failed:false,retry:()=>{}};}
 export function usePersistentRankingImage(src){return {src,onLoad:noop,onError:noop};}
 export function StableImage({src,alt,className}){return <img src={src||avatar} alt={alt||''} className={className}/>;}

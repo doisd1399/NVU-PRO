@@ -46,7 +46,7 @@ export const authPersistenceReady=Promise.resolve();
 export const auth={currentUser:{uid:location.pathname==='/view-driver'?'viewer':'driver',getIdToken:async()=>'fixture-token'},authStateReady:load},db={},storage={},functions={};
 window.__systemBars=[];export const SystemBarsStyle={Dark:'DARK',Light:'LIGHT'},SystemBarType={StatusBar:'StatusBar',NavigationBar:'NavigationBar'};export const SystemBars={setStyle:async value=>{window.__systemBars.push(value);}};export const isNativeAndroid=()=>true;
 export function onAuthStateChanged(auth,next){queueMicrotask(()=>next(auth.currentUser));return noop;}
-export const preloadRoute=load,preloadFleetPanel=load,preloadRoleRoutes=load,warmRegisteredRankingPhotos=load,waitForRankingWarmup=load,beginRankingWarmupSession=noop;
+export const preloadRoute=load,preloadFleetPanel=load,preloadRoleRoutes=load,preloadWorkspacePage=load,warmRegisteredRankingPhotos=load,waitForRankingWarmup=load,beginRankingWarmupSession=noop;
 export function usePersistentRankingImage(src){return {src,onLoad:noop,onError:noop};}
 export function CompactProfileEditorModal({open,onClose}){return open?<section role='dialog' aria-label='Editar perfil'><button onClick={onClose}>Fechar perfil</button></section>:null;}export function GlobalMenu(){return null;}export function NotificationCenter(){return null;}
 export function useVehiclePhoto(identity){useFixture();return {

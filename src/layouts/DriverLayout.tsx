@@ -52,7 +52,7 @@ import { RewardCompletionPrompt } from "../components/driver/RewardCompletionPro
 import { WorkspaceDock } from "../components/WorkspaceDock";
 import { WindowsBackButton } from "../components/WindowsBackButton";
 import { useWindowsBack } from "../hooks/useWindowsBack";
-import { preloadRoute } from "../lib/routePreload";
+import { preloadRoute, preloadWorkspacePage } from "../lib/routePreload";
 import { chatNotificationPath } from "../lib/notificationNavigation";
 import {
   commitRoleVisualTransition,
@@ -68,6 +68,9 @@ import {
   waitForRankingWarmup,
   warmRegisteredRankingPhotos,
 } from "../lib/rankingPhotoWarmup";
+
+/** Placa compacta (nome e simulador) das páginas de Histórico e Relatórios: fica dentro da página para deslizar com ela. */
+const driverReportIdentity = (pathname: string) => isWorkspaceReportPath(pathname) ? <WorkspaceProfileCover scope="driver" compact/> : null;
 
 export default function DriverLayout() {
   // Primeira tela útil montada: libera, num momento ocioso, as escutas secundárias adiadas da abertura.
@@ -92,7 +95,6 @@ export default function DriverLayout() {
   const isNotificationsRoute = location.pathname.startsWith("/driver/notificacoes");
   const isDriverHeroRoute = location.pathname.startsWith("/driver/profile") && !isCoverPage;
   // Viagens e Relatórios fora do perfil: só a identificação compacta (nome e simulador), sem a capa.
-  const isReportRoute = isWorkspaceReportPath(location.pathname);
   // Match the APK shell on mobile browsers without pretending that browser
   // APIs can provide native Android permissions or plugins.
   const nativeAndroid = isNativeAndroid() || isMobileWebAndroidLike();
@@ -450,7 +452,7 @@ export default function DriverLayout() {
       )}
     >
       {window.location.pathname.includes("/driver/join") ? (
-        <>{isReportRoute && <WorkspaceProfileCover scope="driver" compact/>}<RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:driver`} /></>
+        <RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:driver`} role="driver" preload={preloadWorkspacePage} leading={driverReportIdentity} />
       ) : (
         <>
           <SimpleAutomationCompletionBridge
@@ -667,7 +669,7 @@ export default function DriverLayout() {
                   isDriverHeroRoute && "nvu-native-profile-content",
                 )}
               >
-                <>{isReportRoute && <WorkspaceProfileCover scope="driver" compact/>}<RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:driver`} /></>
+                <RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:driver`} role="driver" preload={preloadWorkspacePage} leading={driverReportIdentity} />
               </div>
             </main>
           </div>

@@ -244,16 +244,18 @@
   html:root body .nvu-chat-page .nvu-chat-list > li { min-width: 0; }
 
   /* ── Contexto (motorista ou empresa e simulador) na linha do título, encostado na borda direita: Relatórios, Histórico,
-        Atividade, Resultados e Operações. A placa deixa de ficar acima do título; a página começa a 8 px da barra superior. ── */
-  html:root body :is(.nvu-native-content, .nvu-route-content > div):has(> .nvu-workspace-identity) {
+        Atividade, Resultados e Operações. A placa deixa de ficar acima do título; a página começa a 8 px da barra superior.
+        Swipe fluido: a placa fica dentro da página retida; a vizinha mostrada no arraste (position: absolute) não muda a
+        moldura da página atual. ── */
+  html:root body :is(.nvu-native-content, .nvu-route-content > div, [data-nvu-retained-route]):has(> .nvu-workspace-identity) {
     display: grid; grid-template-columns: minmax(0, 1fr) var(--lsx-context-w); align-content: start;
   }
-  html:root body .nvu-native-content:has(> .nvu-workspace-identity) { padding-top: 8px !important; }
+  html:root body .nvu-native-content:is(:has(> .nvu-workspace-identity), :has(> [data-nvu-retained-route]:not([style*="display: none"], [style*="position: absolute"]) > .nvu-workspace-identity)) { padding-top: 8px !important; }
   /* Empresa: a folga de 40 px do conteúdo (AdminLayout, p-10) vira a mesma moldura de 8 px do motorista. */
-  html:root body .nvu-route-content:has(> div > .nvu-workspace-identity) { padding: 8px 8px 16px !important; }
-  html:root body :is(.nvu-native-content, .nvu-route-content > div):has(> .nvu-workspace-identity) > * { grid-column: 1 / -1; min-width: 0; }
-  html:root body :is(.nvu-native-content, .nvu-route-content > div) > .nvu-workspace-identity { grid-column: 2; grid-row: 1; z-index: 3; align-self: start; max-width: none; margin: 0 !important; padding: 0 !important; }
-  html:root body :is(.nvu-native-content, .nvu-route-content > div) > .nvu-workspace-identity ~ * { grid-row: 1; }
+  html:root body .nvu-route-content:is(:has(> div > .nvu-workspace-identity), :has(> div > [data-nvu-retained-route]:not([style*="display: none"], [style*="position: absolute"]) > .nvu-workspace-identity)) { padding: 8px 8px 16px !important; }
+  html:root body :is(.nvu-native-content, .nvu-route-content > div, [data-nvu-retained-route]):has(> .nvu-workspace-identity) > * { grid-column: 1 / -1; min-width: 0; }
+  html:root body :is(.nvu-native-content, .nvu-route-content > div, [data-nvu-retained-route]) > .nvu-workspace-identity { grid-column: 2; grid-row: 1; z-index: 3; align-self: start; max-width: none; margin: 0 !important; padding: 0 !important; }
+  html:root body :is(.nvu-native-content, .nvu-route-content > div, [data-nvu-retained-route]) > .nvu-workspace-identity ~ * { grid-row: 1; }
   html:root body .nvu-profile-stack.nvu-identity-stack {
     display: grid !important; grid-template-columns: minmax(0, 1fr) var(--lsx-context-w); align-content: start; padding-top: 8px !important;
   }
@@ -269,7 +271,7 @@
   /* ── Histórico: voltar, título e "Todos os Motoristas" numa linha; ordenar e filtros na mesma linha, antes do contexto;
         cartões em grade no tamanho do retrato; o botão do resumo fica dentro da moldura (fora do trilho lateral) ── */
   html:root body .nvu-trip-history > .nvu-trip-history-header { align-items: center !important; gap: 12px; min-height: 38px; margin-bottom: 10px !important; padding-top: 0 !important; }
-  html:root body :is(.nvu-native-content, .nvu-route-content > div):has(> .nvu-workspace-identity) .nvu-trip-history > .nvu-trip-history-header { padding-right: calc(var(--lsx-context-w) + 12px); }
+  html:root body :is(.nvu-native-content, .nvu-route-content > div, [data-nvu-retained-route]):has(> .nvu-workspace-identity) .nvu-trip-history > .nvu-trip-history-header { padding-right: calc(var(--lsx-context-w) + 12px); }
   html:root body .nvu-trip-history-header > div:first-child { flex-direction: row !important; align-items: center; gap: 12px !important; min-width: 0; }
   html:root body .nvu-trip-history-header > div:first-child > div + div { margin-top: 0 !important; padding-left: 0 !important; }
   html:root body:has(.nvu-workspace-dock-region) :is(.nvu-native-content, .nvu-route-content) .fixed.right-4.bottom-6 { right: calc(var(--nvu-page-right) + 8px) !important; }

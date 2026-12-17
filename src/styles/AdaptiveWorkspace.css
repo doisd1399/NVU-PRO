@@ -22,11 +22,13 @@
     ficar à vista (data-motion="wait") e, com a página aberta, um valor novo cresce a partir do anterior. */
  .nvu-premium-progress { transform-origin: left; animation: nvu-progress-reveal 1500ms cubic-bezier(.61,1,.88,1) both; }
  .nvu-premium-progress[data-motion="wait"] { animation-play-state: paused; }
+ /* Swipe fluido: preenchida uma vez, não repete ao voltar à página (sair do display: none reiniciaria a animação). */
+ .nvu-premium-progress[data-motion="done"] { animation: none; }
  @keyframes nvu-progress-reveal { from { transform: scaleX(var(--nvu-progress-from, 0)); } to { transform: scaleX(1); } }
  @keyframes nvu-work-reveal { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
  @media (prefers-reduced-motion: reduce) { .nvu-premium-progress { animation: none !important; } }
  /* Listas de opções do Painel do motorista e da Central de gestão (em pé e deitado), 1.0.692: os itens entram em cascata,
-    devagar, a cada visita. Ao trocar de aba a página fica oculta (display: none) e, ao voltar, o navegador reinicia a animação.
+    devagar, na primeira exibição (ver data-nvu-entered abaixo).
     Durante a abertura do app ela espera (pausada), para não acontecer por baixo da tela de abertura. Só no início: depois
     da entrada o item volta às próprias regras (fill-mode backwards). */
  :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button, .a3-job) {
@@ -44,6 +46,10 @@
  :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(n+11) { --nvu-enter-i: 10; }
  .a3-actions-row > button { animation-name: nvu-list-enter-side; }
  html.nvu-initial-boot-active :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button, .a3-job) { animation-play-state: paused; }
+ /* Swipe fluido: a entrada toca uma vez por item (data-nvu-entered, marcado ao terminar) e não toca numa página
+    pré-renderizada, que aparece pronta já durante o arraste. Voltar a uma página não repete a cascata. */
+ [data-nvu-prerendered] :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button, .a3-job),
+ :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button, .a3-job)[data-nvu-entered] { animation: none; }
  @keyframes nvu-list-enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
  @keyframes nvu-list-enter-side { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: translateX(0); } }
  @media (prefers-reduced-motion: reduce) { :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button, .a3-job) { animation: none !important; } }

@@ -1,1 +1,7 @@
-.nvu-swiping { translate:var(--drag-x) 0; will-change:translate; transition:none !important; }
+/* Arraste lateral (WorkspaceSwipeNavigation): as páginas são movidas só com `translate`, escrito direto no elemento.
+   Ranking entrando: a dock da página atual continua por cima até concluir (a dock do Ranking aparece com ele). */
+html.nvu-pager-ranking .nvu-ranking-overlay .nvu-workspace-dock-region { visibility: hidden; }
+html.nvu-pager-ranking .nvu-workspace-dock-region { z-index: 2001; }
+/* Durante o arraste a página não rola na vertical nem seleciona texto. */
+html.nvu-pager-active, html.nvu-pager-active body { overscroll-behavior-x: none; }
+html.nvu-pager-active [data-nvu-swipe-page] { user-select: none; -webkit-user-select: none; }

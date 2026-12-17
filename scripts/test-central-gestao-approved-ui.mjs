@@ -58,7 +58,7 @@ const tokenListeners=new Set();
 export const auth={currentUser:{uid:"driver",getIdToken:async()=>"fixture-token"}},db={},storage={},functions={};
 export function onIdTokenChanged(auth,fn){tokenListeners.add(fn);queueMicrotask(()=>fn(auth.currentUser));return()=>tokenListeners.delete(fn);}
 window.__goalAuth=(ready)=>{auth.currentUser=ready?{uid:"driver",getIdToken:async()=>"fixture-token"}:null;tokenListeners.forEach(fn=>fn(auth.currentUser));};
-export const preloadRoute=load,preloadFleetPanel=load,warmRegisteredRankingPhotos=load,waitForRankingWarmup=load,beginRankingWarmupSession=noop;
+export const preloadRoute=load,preloadFleetPanel=load,preloadWorkspacePage=load,warmRegisteredRankingPhotos=load,waitForRankingWarmup=load,beginRankingWarmupSession=noop;
 export function CompactProfileEditorModal({open,onClose}){return open?<div role="dialog"><button onClick={onClose}>Fechar perfil</button></div>:null;}
 export function GlobalMenu({open,onClose,onSwitchRole}){window.__switchFromMenu=onSwitchRole;return open?<div data-testid="shell-menu"><button onClick={onClose}>Fechar menu</button></div>:null;}
 export function doc(db,collection,id){return {collection,id};}

@@ -633,7 +633,7 @@ export default function DriverProfileIsolated() {
                               )
                             : 0
                         }
-                        replayKey={`${location.key}:${driverId ?? "driver"}:${activeJob.id}`}
+                        replayKey={`${driverId ?? "driver"}:${activeJob.id}`}
                       />
                       <p className="text-[8px] uppercase tracking-wider font-semibold text-gray-400 dark:text-nvu-muted text-center">
                         Progresso da operação

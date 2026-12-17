@@ -298,7 +298,10 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
     void prepareAndCommitNavigation(
       () => {},
       () => {
-        setVisitedTabs((previous) =>
+        // Cada página da dock (Trabalho, Atividade, Resultados, Perfil) tem a própria instância retida; só Viagens e
+        // Operações dividem a mesma (Atividade). Marcar aqui só o que esta instância vai mostrar.
+        const dockPage = (tab: string) => tab === "operations" ? "activity" : tab;
+        if (dockPage(nextTab) === dockPage(activeTab)) setVisitedTabs((previous) =>
           previous.has(nextTab) ? previous : new Set(previous).add(nextTab),
         );
         navigate(location.pathname, {
@@ -1187,7 +1190,7 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
                 tripHistoryOverride={driverTripState.trips}
                 tripHistoryLoadingOverride={driverTripsLoading}
                 tripHistoryReadyOverride={driverTripState.historyReady}
-                progressAnimationKey={`${location.key}:${activeTab}:dashboard`}
+                progressAnimationKey={`${activeTab}:dashboard`}
                 vehiclePhotoOverride={vehiclePhoto}
               />
             </>}

@@ -240,3 +240,8 @@ export function preloadRoleRoutes(role: "admin" | "driver"): Promise<void> {
     Array.from({ length: workerCount }, () => worker()),
   ).then(() => undefined);
 }
+
+/** Código de uma página da dock antes de pré-renderizá-la oculta (o Perfil da empresa também carrega o painel). */
+export function preloadWorkspacePage(pathname: string, id: string, role: "admin" | "driver"): Promise<unknown> {
+  return Promise.all([preloadRoute(pathname), role === "admin" && id === "profile" ? preloadFleetPanel("company") : Promise.resolve()]);
+}

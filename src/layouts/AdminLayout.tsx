@@ -54,7 +54,7 @@ import { GlobalMenu } from "../components/GlobalMenu";
 import { WorkspaceDock } from "../components/WorkspaceDock";
 import { WindowsBackButton } from "../components/WindowsBackButton";
 import { useWindowsBack } from "../hooks/useWindowsBack";
-import { preloadRoute } from "../lib/routePreload";
+import { preloadRoute, preloadWorkspacePage } from "../lib/routePreload";
 import {
   commitRoleVisualTransition,
   finishRoleVisualTransition,
@@ -71,6 +71,9 @@ import {
   waitForRankingWarmup,
   warmRegisteredRankingPhotos,
 } from "../lib/rankingPhotoWarmup";
+
+/** Placa compacta (nome e simulador) das páginas de Histórico e Relatórios: fica dentro da página para deslizar com ela. */
+const adminReportIdentity = (pathname: string) => isWorkspaceReportPath(pathname) ? <WorkspaceProfileCover scope="company" compact/> : null;
 
 export default function AdminLayout() {
   // Primeira tela útil montada: libera, num momento ocioso, as escutas secundárias adiadas da abertura.
@@ -123,7 +126,6 @@ export default function AdminLayout() {
   const isCompanyProfileRoute = (isAdminCompanyRoute && fleetTab === "company") || isDriverProfileViewRoute;
   const isCoverPage = isProfileCoverPage(location.pathname, location.state);
   // Viagens e Relatórios da dock: só a identificação compacta da empresa (nome e simulador), sem a capa.
-  const isReportRoute = isWorkspaceReportPath(location.pathname);
   // Horizontal screens: the company profile pages (cover pages) share the driver's cover box and keep their content, with
   // lists scrolling inside their own card, in the visible area (CompanyLandscape.css, DriverLandscapeProfile.css).
   const landscapeWorkspace = useLandscapeWorkspace();
@@ -708,7 +710,7 @@ export default function AdminLayout() {
                   </button>
                 </div>
               ) : (
-                <>{isReportRoute && <WorkspaceProfileCover scope="company" compact/>}<RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:admin`} /></>
+                <RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:admin`} role="admin" preload={preloadWorkspacePage} leading={adminReportIdentity} />
               )}
             </div>
           </div>

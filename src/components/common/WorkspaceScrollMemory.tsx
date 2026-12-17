@@ -2,12 +2,22 @@ import { useLayoutEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { workspacePageIdentity } from "../../lib/workspacePageIdentity";
 
+let activeMemory: { scope: string; positions: Map<string, number> } | null = null;
+
+/** Posição em que a página vai abrir (a mesma regra do efeito abaixo): usada pelo arraste lateral para mostrar a página
+ * vizinha já na altura em que ela vai ficar, sem salto ao concluir. */
+export function readWorkspaceScrollPosition(pathname: string, search: string, state: unknown): number {
+  if (!activeMemory) return 0;
+  return activeMemory.positions.get(`${activeMemory.scope}:${workspacePageIdentity(pathname, search, state)}`) || 0;
+}
+
 /** Keep the last visible offset before a shorter destination can clamp it. */
 export function WorkspaceScrollMemory({ scope }: { scope: string }) {
   const location = useLocation();
   const positions = useRef(new Map<string, number>());
   const previousScope = useRef(scope);
   if (previousScope.current !== scope) { positions.current.clear(); previousScope.current = scope; }
+  activeMemory = { scope, positions: positions.current };
   const key = `${scope}:${workspacePageIdentity(location.pathname, location.search, location.state)}`;
   const previousKey = useRef(key);
   // Última posição conhecida, atualizada pelo evento de rolagem (inclui o ajuste quando a página é mais curta).

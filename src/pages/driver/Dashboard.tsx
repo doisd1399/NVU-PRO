@@ -1377,7 +1377,7 @@ function DashboardComponent({
           vehicle={{ name: vehicle?.name || "Veículo não informado", trailer: !trailerlessSimulator ? trailer?.name || "Reboque não informado" : "",
             operationName: contract.name, onPaints: () => setPaintDialogOpen(true) }}
           progress={{ done: realProgress, total: contract.totalDeliveries, remaining: Math.max(0, contract.totalDeliveries - realProgress), percent: progressPercent,
-            replayKey: String(progressAnimationKey ?? `${location.key}:${location.pathname}:${myJob.id}`) }}
+            replayKey: `${progressAnimationKey ?? location.pathname}:${myJob.id}` }}
           sync={<OperationSyncNotice job={myJob} />}
           timing={{ remaining: timeRemainingText, onStart: () => void handleTripAction(),
             disabled: !isTripRecordableJobStatus(myJob.status, realProgress, contract.totalDeliveries) || operationReadyForManualFinish || isWorkModeChecking || isSimpleAutomationStarting || Boolean(maintenanceMode),

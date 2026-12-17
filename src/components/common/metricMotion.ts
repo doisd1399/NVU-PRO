@@ -11,6 +11,29 @@ export const prefersReducedMotion = () =>
 
 const BOOT_CLASS = "nvu-initial-boot-active";
 
+/** Um único laço de quadros para todas as contagens e barras da tela (antes cada número tinha o próprio laço).
+ * `step` recebe o tempo do quadro e devolve `false` quando terminou. */
+const frameSteps = new Set<(time: number) => boolean>();
+let sharedFrame = 0;
+function runSharedFrame(time: number) {
+  sharedFrame = 0;
+  for (const step of [...frameSteps]) {
+    let keep = false;
+    try { keep = step(time); } catch { keep = false; }
+    if (!keep) frameSteps.delete(step);
+  }
+  // Um passo novo registrado durante este quadro já pediu o próximo; não pedir dois.
+  if (frameSteps.size && !sharedFrame) sharedFrame = requestAnimationFrame(runSharedFrame);
+}
+export function onSharedFrame(step: (time: number) => boolean): () => void {
+  frameSteps.add(step);
+  if (!sharedFrame && typeof requestAnimationFrame !== "undefined") sharedFrame = requestAnimationFrame(runSharedFrame);
+  return () => {
+    frameSteps.delete(step);
+    if (!frameSteps.size && sharedFrame) { cancelAnimationFrame(sharedFrame); sharedFrame = 0; }
+  };
+}
+
 /** A contagem anda no máximo este tanto por quadro. Um quadro atrasado vira um passo curto em vez de um salto do número.
  * 1.0.694 usava 34 ms, o que esticava a animação inteira a cada pausa; 1.0.695: 100 ms (passo pequeno, sem arrastar). */
 export const NVU_METRIC_MAX_FRAME_STEP_MS = 100;
@@ -45,7 +68,7 @@ export function whenMotionVisible(node: Element, start: () => void): () => void 
   if (typeof document === "undefined") { start(); return () => undefined; }
   let inView = typeof IntersectionObserver === "undefined";
   let done = false;
-  let frame = 0;
+  let cancelWait: (() => void) | null = null;
   const io = typeof IntersectionObserver === "undefined" ? null
     : new IntersectionObserver((entries) => { inView = entries.some(entry => entry.isIntersecting); check(); });
   const mo = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => check());
@@ -72,14 +95,14 @@ export function whenMotionVisible(node: Element, start: () => void): () => void 
       }
       previous = time;
       const quietFor = time - Math.max(lastSlow, lastLongTaskEnd);
-      if ((calm >= QUIET_FRAMES && quietFor >= QUIET_MAIN_MS) || time - first >= QUIET_MAX_WAIT_MS) { frame = 0; start(); return; }
-      frame = requestAnimationFrame(wait);
+      if ((calm >= QUIET_FRAMES && quietFor >= QUIET_MAIN_MS) || time - first >= QUIET_MAX_WAIT_MS) { cancelWait = null; start(); return false; }
+      return true;
     };
-    frame = requestAnimationFrame(wait);
+    cancelWait = onSharedFrame(wait);
   }
   io?.observe(node);
   mo?.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   document.addEventListener("visibilitychange", check);
   check();
-  return () => { done = true; stop(); if (frame) cancelAnimationFrame(frame); frame = 0; };
+  return () => { done = true; stop(); cancelWait?.(); cancelWait = null; };
 }
