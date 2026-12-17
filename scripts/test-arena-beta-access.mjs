@@ -36,10 +36,15 @@ assert.match(competitions, /requireArenaBetaAccess/);
 assert.match(rules, /match \/arena_beta_access\/\{targetType\}\/targets\/\{targetId\}/);
 assert.match(rules, /allow write: if false;/);
 assert.match(packageJson.scripts["test:arena-beta-access"], /test-arena-beta-access\.mjs/);
-assert.equal(packageJson.version, "2.3.349");
-assert.equal(metadata.webVersion, "2.3.349");
-assert.equal(metadata.androidVersion, "1.0.699");
-assert.equal(metadata.androidVersionCode, 699);
+// Release metadata is the single source of truth; these checks must remain valid
+// when the app version advances without changing the Arena Beta contract.
+assert.match(packageJson.version, /^\d+\.\d+\.\d+$/);
+assert.equal(packageJson.version, metadata.webVersion, "package.json and release webVersion must match");
+assert.match(metadata.androidVersion, /^\d+\.\d+\.\d+$/);
+assert.ok(
+  Number.isInteger(metadata.androidVersionCode) && metadata.androidVersionCode > 0,
+  "androidVersionCode must be a positive integer"
+);
 assert.equal(Number(gradle.match(/versionCode\s+(\d+)/)?.[1]), metadata.androidVersionCode);
 assert.equal(gradle.match(/versionName\s+"([^"]+)"/)?.[1], metadata.androidVersion);
 assert.equal(desktop.version, "0.2.53");
