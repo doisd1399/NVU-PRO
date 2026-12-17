@@ -147,7 +147,7 @@ function useOperationalSpacing(ref: React.RefObject<HTMLElement | null>) {
       setPx("--opg-room", room);
       setPx("--opg-grow", growth);
       setPx("--opg-top-gap", 14 * scale + growth * 0.2);
-      setPx("--opg-gap", 12 * scale + growth * 0.2);
+      setPx("--opg-gap", Math.max(8 * scale, 12 * scale + growth * 0.2 - 1.2 * scale));
       setPx("--opg-bottom-gap", Math.max(6 * scale, 14 * scale + growth * 0.2 - 7 * scale));
       setPx("--opg-current-height", 76 * scale + growth);
       setPx("--opg-feature-height", 78 * scale + growth);
