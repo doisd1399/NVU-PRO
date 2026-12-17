@@ -1,4 +1,5 @@
 name: NVU Driver Operational Panel - visual QA
+# Execução renovada após atualizar os seletores da composição 1+2+4.
 on:
   push:
     branches:
