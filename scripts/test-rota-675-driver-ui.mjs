@@ -122,7 +122,7 @@ async function heading(){
   const range=document.createRange();range.selectNodeContents(h1);const text=range.getBoundingClientRect();range.selectNodeContents(p);const desc=range.getBoundingClientRect();
   return {texts:[...h.children].map(n=>n.textContent),h1Font:hs.fontFamily,h1Size:parseFloat(hs.fontSize),h1Align:hs.textAlign,h1Center:(text.left+text.right)/2,descCenter:(desc.left+desc.right)/2,mid:innerWidth/2,gap:b.top-a.bottom,pBorder:ps.borderTopWidth,pBg:ps.backgroundColor,pPad:ps.paddingTop,pColor:ps.color};});
 }
-// Painel operacional em pé (2026-12): Trabalho atual e grade 3×2 nas medidas da referência (tela de 412 dp), sem rolagem interna.
+// Painel operacional em pé (2026-12): composição aprovada 1 + 2 + 4, sem rolagem interna.
 async function gridState(){
  return page.evaluate(()=>{
   const sec=document.querySelector('.nvu-opg'),dock=document.querySelector('.nvu-workspace-dock-region > nav').getBoundingClientRect();
@@ -177,9 +177,9 @@ try{
   const menu=await page.locator('.nvu-opg').innerText();assert.doesNotMatch(menu,/DC Transportes|ativos/i);
   assert.equal(await page.locator('.nvu-opg-heading').count(),1,'título PAINEL OPERACIONAL visível');assert.equal((await page.locator('.nvu-opg-heading').innerText()).toLowerCase(),'painel operacional');
  });
- await check('Painel operacional: composição 1 + 2 + 4 proporcional, completa e próxima da dock
+ await check('Painel operacional: composição 1 + 2 + 4 proporcional, completa e próxima da dock',async()=>{
   const g=await gridState();gridShape(g);
-  assert(g.bottom<=g.dockTop-8,JSON.stringify(g));assert(g.page<=2,'A página não rola: '+JSON.stringify(g));
+  assert(g.shortcuts.bottom<=g.dockTop-8,JSON.stringify(g));assert(g.page<=2,'A página não rola: '+JSON.stringify(g));
   await page.screenshot({path:path.join(output,'motorista-escuro.png')});
   await page.getByRole('button',{name:/Conquistas/}).click();await page.locator('.nvu-idle-subhead').waitFor();
   assert.equal(await rota(),true,'Telas internas do painel também ficam no tema');
@@ -231,7 +231,7 @@ try{
   assert.match(s.card,/rgb\(255, 255, 255\)/,JSON.stringify(s));assert.match(s.edge,/rgb\(15, 118, 128\)/,JSON.stringify(s));assert.equal(s.go,'rgb(15, 118, 128)');assert.equal(s.status,'rgb(255, 255, 255)');
   assert.match(s.plate,/^polygon/);assert.match(s.wordmark,/Saira NVU/);assert.notEqual(s.wordmarkFill,'rgba(0, 0, 0, 0)','No claro a marca mantém a cor do cabeçalho (branca sobre a foto)');
   assert.match(s.h1Fill,/rgb\(42, 45, 48\)/);
-  const g=await gridState();gridShape(g);assert(g.bottom<=g.dockTop-8,JSON.stringify(g));assert(g.page<=2,JSON.stringify(g));
+  const g=await gridState();gridShape(g);assert(g.shortcuts.bottom<=g.dockTop-8,JSON.stringify(g));assert(g.page<=2,JSON.stringify(g));
   await page.screenshot({path:path.join(output,'motorista-claro.png')});
  });
  await check('Telas baixas: a página volta a rolar; A3 em paisagem com duas colunas e retorno ao retrato',async()=>{
@@ -242,7 +242,7 @@ try{
   await checkHorizontal(page, true);
   await page.screenshot({path:path.join(output,'motorista-escuro-915x412.png')});
   await page.setViewportSize({width:360,height:780});await page.waitForTimeout(120);await tick();
-  g=await gridState();gridShape(g);assert(g.bottom<=g.dockTop-8,JSON.stringify(g));assert(g.page<=2,JSON.stringify(g));
+  g=await gridState();gridShape(g);assert(g.shortcuts.bottom<=g.dockTop-8,JSON.stringify(g));assert(g.page<=2,JSON.stringify(g));
   await page.screenshot({path:path.join(output,'motorista-escuro-360.png')});
   await page.setViewportSize({width:412,height:916});await page.waitForTimeout(120);await tick();
  });
