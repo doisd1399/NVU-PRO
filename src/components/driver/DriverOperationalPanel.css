@@ -1,0 +1,164 @@
+/* Painel operacional do Painel do motorista em pé (DriverOperationalPanel.tsx): cartão "Trabalho atual" e grade 3×2, logo abaixo do Status
+   (sem título próprio desde a rodada 3).
+   Duas responsabilidades separadas:
+   - Tamanho dos componentes: fixo, nas medidas da referência aprovada (tela de 412 dp), proporcional à largura (unidade --u):
+     Trabalho atual 68 dp e cartões 81,5 dp. A altura da tela nunca muda um cartão.
+   - Espaços entre eles: calculados a partir da área útil real (--opg-room, medida no componente entre o fim do Status e o topo da barra
+     de navegação). Os intervalos entre as linhas variam de 10 a 20 dp; o que sobra fica dividido igualmente acima (Status → Trabalho
+     atual) e abaixo (grade → barra), como na referência (38 e 42 dp). Em telas baixas tudo fica no mínimo e a página rola.
+   Só vale para estas peças e para a altura do Status no painel em pé: nada aqui toca cabeçalho, capa, placa, título da página ou a barra. */
+
+html:root .nvu-opg {
+  --opg-acc: #0f7680;
+  --opg-acc-soft: rgba(15, 118, 128, .32);
+  --opg-edge: rgba(23, 23, 23, .14);
+  --opg-text: #171717;
+  --opg-muted: rgba(23, 23, 23, .66);
+  --opg-fill: linear-gradient(180deg, #ffffff, #fafafa);
+  --opg-sheen: rgba(15, 118, 128, .09);
+  --opg-sheen-soft: rgba(15, 118, 128, .03);
+  --opg-current-edge: linear-gradient(90deg, rgba(15, 118, 128, .75), rgba(15, 118, 128, .5) 62%, rgba(15, 118, 128, .62));
+  --opg-current-side: radial-gradient(120% 95% at 0 100%, rgba(15, 118, 128, .16), transparent 60%), linear-gradient(160deg, #e6f2f2, #d8eaea);
+  --opg-current-fill: linear-gradient(90deg, #ffffff 30%, #eef6f6 100%);
+  --opg-go-fill: rgba(15, 118, 128, .08);
+  --opg-road: rgba(15, 118, 128, .2);
+  /* Unidade da referência: 1 px numa tela de 412 dp; telas mais estreitas reduzem as medidas na mesma proporção. */
+  --u: min(1px, calc(100vw / 412));
+  /* Distribuição vertical. Sem medida (antes do primeiro quadro), vale a área da referência: 231 dp de cartões + 105 dp de espaços. */
+  --opg-fixed: calc(231 * var(--u));
+  --opg-free: calc(var(--opg-room, calc(336 * var(--u))) - var(--opg-fixed));
+  --opg-gap: clamp(calc(10 * var(--u)), calc(var(--opg-free) * .12), calc(20 * var(--u)));
+  --opg-spare: calc(var(--opg-free) - 2 * var(--opg-gap));
+  --opg-top: max(calc(20 * var(--u)), calc(var(--opg-spare) / 2 - var(--opg-trim, 0px)));
+  min-width: 0; margin-top: calc(var(--opg-top) - var(--opg-lead, 12px)); font-family: var(--rh-ui);
+}
+html.dark:root .nvu-opg {
+  --opg-acc: #17c4b7;
+  --opg-acc-soft: rgba(23, 196, 183, .38);
+  --opg-edge: rgba(255, 255, 255, .15);
+  --opg-text: #f1f3f4;
+  --opg-muted: #b9bfc3;
+  --opg-fill: linear-gradient(180deg, #13181a, #0f1315);
+  --opg-sheen: rgba(23, 196, 183, .19);
+  --opg-sheen-soft: rgba(23, 196, 183, .07);
+  --opg-current-edge: linear-gradient(90deg, rgba(36, 214, 199, .95), rgba(29, 206, 192, .62) 62%, rgba(29, 206, 192, .78));
+  --opg-current-side: radial-gradient(115% 90% at 0 100%, rgba(23, 196, 183, .24), transparent 58%), radial-gradient(circle at 44% 50%, rgba(23, 196, 183, .12), transparent 62%), #061a1a;
+  --opg-current-fill: linear-gradient(90deg, #0d1315 32%, #0b2123 74%, #0b2a2b 100%);
+  --opg-go-fill: rgba(23, 196, 183, .1);
+  --opg-road: rgba(140, 230, 220, .2);
+}
+
+/* Área dos cartões: Trabalho atual em cima (três colunas) e a grade 3×2, nas alturas da referência; o conteúdo nunca é cortado. */
+html:root .nvu-opg-body {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; align-content: start;
+  gap: var(--opg-gap) calc(12 * var(--u));
+}
+
+/* Status no painel em pé: altura compacta e fixa (a referência tem cerca de 32 dp; o interruptor de 24 px define o mínimo de 36-38 px).
+   O conteúdo, as cores e o comportamento são os mesmos; nas demais telas o Status continua como antes. */
+html:root .nvu-driver-idle-workspace[data-opg-layout] > .nvu-driver-status-row {
+  --u: min(1px, calc(100vw / 412));
+  flex: none; box-sizing: border-box; min-height: 0; height: max(36px, calc(38 * var(--u))); padding-block: 0;
+}
+html:root .nvu-opg-body > button { -webkit-tap-highlight-color: transparent; }
+
+/* ── Trabalho atual ── cantos arredondados e um chanfro pequeno embaixo à direita; contorno de 1 px. */
+html:root .nvu-opg-current {
+  --c: 6px; --r: 8px;
+  position: relative; isolation: isolate; grid-column: 1 / -1; display: flex; align-items: center; min-width: 0; min-height: calc(68 * var(--u)); margin: 0;
+  padding: 2px calc(13 * var(--u)) 0 31.5%;
+  border: 0; border-radius: var(--r) var(--r) 0 var(--r); color: var(--opg-text); text-align: left; overflow: hidden;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%);
+  background: var(--opg-current-edge);
+}
+/* Fundo grafite (1 px dentro do contorno) e o painel do ícone à esquerda, separado pela diagonal verde-água. */
+html:root .nvu-opg-current::before {
+  content: ""; position: absolute; inset: 1px; z-index: -2; border-radius: calc(var(--r) - 1px) calc(var(--r) - 1px) 0 calc(var(--r) - 1px);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--c) + .4px), calc(100% - var(--c) + .4px) 100%, 0 100%);
+  background: var(--opg-current-fill);
+}
+html:root .nvu-opg-current-side {
+  position: absolute; inset: 1px auto 1px 1px; width: 28.4%; z-index: -1; display: grid; place-items: center; padding-right: 6%;
+  border-radius: calc(var(--r) - 1px) 0 0 calc(var(--r) - 1px);
+  clip-path: polygon(0 0, 100% 0, 72% 100%, 0 100%);
+  background: var(--opg-current-side);
+}
+html:root .nvu-opg-current::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--opg-acc);
+  clip-path: polygon(calc(28.4% + 1px) 0, calc(28.4% + 2.6px) 0, calc(20.4% + 2.6px) 100%, calc(20.4% + 1px) 100%);
+}
+html:root .nvu-opg-current-icon { width: calc(47 * var(--u)); height: calc(45 * var(--u)); color: var(--opg-text); }
+html:root .nvu-opg-road {
+  position: absolute; right: 0; bottom: 0; z-index: -1; width: 62%; height: 100%; pointer-events: none; stroke: var(--opg-road);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 40%); mask-image: linear-gradient(90deg, transparent, #000 40%);
+}
+html:root .nvu-opg-road-mid { stroke: var(--opg-acc-soft); }
+html:root .nvu-opg-current-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(5 * var(--u)); }
+html:root .nvu-opg-current-copy strong {
+  font-family: var(--rh-saira); font-style: italic; font-weight: 800; font-stretch: 80%; font-size: clamp(17px, 4.85vw, 20px); line-height: 1;
+  letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html:root .nvu-opg-current-copy small {
+  font: 500 clamp(9.3px, 2.37vw, 9.75px)/1.2 var(--rh-ui); letter-spacing: 0; color: var(--opg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html:root .nvu-opg-current-go {
+  flex: none; display: grid; place-items: center; width: 35px; height: 34px; margin: -2px 0 0 8px; border: 1.5px solid var(--opg-acc); border-radius: 7px;
+  background: var(--opg-go-fill); color: var(--opg-text);
+}
+html:root .nvu-opg-current-go svg { width: 20px; height: 20px; }
+html:root .nvu-opg-current:not(:disabled):active::before { filter: brightness(1.12); }
+/* Sem trabalho em andamento: o cartão fica no lugar, apagado e sem ação (como antes). */
+html:root .nvu-opg-current:disabled { cursor: not-allowed; background: var(--opg-edge); }
+html:root .nvu-opg-current:disabled :is(.nvu-opg-current-side, .nvu-opg-current-copy, .nvu-opg-road) { opacity: .5; }
+html:root .nvu-opg-current:disabled::after { background: var(--opg-edge); }
+html:root .nvu-opg-current:disabled .nvu-opg-current-go { border-color: var(--opg-edge); background: none; color: var(--opg-muted); }
+html:root .nvu-opg-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── Grade 3×2 ── chanfro alto à esquerda e baixo à direita (iguais nos seis), cantos arredondados nos outros dois. */
+html:root .nvu-opg-card {
+  --c: 9.5px; --r: 8px;
+  position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: calc(81.5 * var(--u));
+  margin: 0; padding: calc(4 * var(--u)) 2px calc(6.5 * var(--u)); border: 0; border-radius: 0 var(--r) 0 var(--r); color: var(--opg-text); text-align: center;
+  clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  /* Borda fina: chanfros verde-água (alto à esquerda e baixo à direita) que se apagam ao longo das bordas. */
+  background:
+    linear-gradient(135deg, var(--opg-acc) calc(var(--c) * .7071 + 1px), transparent calc(var(--c) * .7071 + 11px)),
+    linear-gradient(315deg, var(--opg-acc) calc(var(--c) * .7071 + 1px), transparent calc(var(--c) * .7071 + 11px)),
+    var(--opg-edge);
+}
+html:root .nvu-opg-card::before {
+  content: ""; position: absolute; inset: 1px; z-index: -1; border-radius: 0 calc(var(--r) - 1px) 0 calc(var(--r) - 1px);
+  clip-path: polygon(calc(var(--c) - .4px) 0, 100% 0, 100% calc(100% - var(--c) + .4px), calc(100% - var(--c) + .4px) 100%, 0 100%, 0 calc(var(--c) - .4px));
+  background: var(--opg-fill);
+}
+/* Reflexo diagonal discreto nos cartões Carteira e Arena NVU, como na referência: faixa de borda nítida no alto, à esquerda. */
+html:root .nvu-opg-card:is([data-item="wallet"], [data-item="competitions"])::before {
+  background: linear-gradient(118deg, var(--opg-sheen) 0, var(--opg-sheen-soft) 27%, transparent 27.5%), var(--opg-fill);
+}
+/* Marca verde-água curta e fixa embaixo, à esquerda (elemento gráfico, não indicador). */
+html:root .nvu-opg-card::after {
+  content: ""; position: absolute; left: 8%; bottom: 0; width: 19%; height: 3.5px; pointer-events: none;
+  clip-path: polygon(3.5px 0, 100% 0, 100% 100%, 0 100%); background: var(--opg-acc);
+}
+html:root .nvu-opg-card:active::before { filter: brightness(1.18); }
+html:root .nvu-opg-icon { flex: none; width: calc(31 * var(--u)); height: calc(31 * var(--u)); margin-bottom: calc(2 * var(--u)); color: var(--opg-text); }
+html:root .nvu-opg-card strong {
+  display: block; max-width: 100%; font-family: var(--rh-saira); font-style: italic; font-weight: 800; font-stretch: 80%;
+  font-size: clamp(12px, 3.38vw, 13.9px); line-height: 1.05; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html:root .nvu-opg-card small {
+  display: block; max-width: 100%; margin-top: calc(2.5 * var(--u)); font: 500 clamp(7.8px, 2.04vw, 8.4px)/1.2 var(--rh-ui); letter-spacing: 0; color: var(--opg-muted);
+  text-wrap: balance;
+}
+/* Ofertas de pagamento novas em Trabalhos (mesma informação da lista antiga), no canto do cartão. */
+html:root .nvu-opg-badge {
+  position: absolute; top: 6px; right: 6px; display: inline-flex; align-items: center; height: 18px; padding: 0 8px 0 7px; font-style: normal;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); background: var(--opg-acc); color: #071514;
+  font-family: var(--rh-saira); font-weight: 800; font-stretch: 86%; font-size: 10.5px; line-height: 1; letter-spacing: .05em; text-transform: uppercase;
+}
+html:root:not(.dark) .nvu-opg-badge { color: #ffffff; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:root :is(.nvu-opg-card, .nvu-opg-current)::before { transition: filter .12s ease; }
+}

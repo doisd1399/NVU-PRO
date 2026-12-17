@@ -38,6 +38,7 @@ try {
   const reset = async options => { await page.evaluate(o => window.__idle492.reset(o), options); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); };
   const calls = () => page.evaluate(() => window.__idle492.calls());
   const test = async (name, fn) => { await fn(); results.push({ name, result: "PASS" }); console.log(`PASS ${name}`); };
+  // Janela larga deitada (1280×720, viewport padrão): a lista de opções de sempre. Em pé vale o Painel operacional em cartões (teste seguinte).
   await test("Menu: sem card de empresa; opções na ordem pedida (sem Solicitar trabalho), Carteira e Perfil abrem as páginas e Conquistas está disponível", async () => {
     await reset({});
     assert.equal(await page.locator(".nvu-idle-company").count(), 0); assert.equal(await page.getByText("Empresa vinculada").count(), 0);
@@ -55,6 +56,44 @@ try {
     assert.equal(await page.locator('.nvu-idle-menu-item[data-item="request"]').count(), 0, "Solicitar trabalho fica só dentro de Ver Trabalhos");
     await page.locator('.nvu-idle-menu-item[data-item="works"]').click(); assert(await page.getByRole("button", { name: "Solicitar trabalho", exact: true }).isVisible());
     await page.getByRole("button", { name: "Voltar ao painel do motorista" }).click(); assert(await page.locator(".nvu-idle-menu").isVisible());
+  });
+  await test("Em pé: painel operacional com composição 1 + 2 + 4, destinos preservados e contador de Trabalhos", async () => {
+    await page.setViewportSize({ width: 390, height: 844 }); await reset({});
+    assert.equal(await page.locator(".nvu-idle-menu-item").count(), 0, "em pé a lista antiga não aparece");
+    assert.equal(await page.locator(".nvu-opg-heading").count(), 1);
+    assert.equal((await page.locator(".nvu-opg-heading").innerText()).toLowerCase(), "painel operacional");
+    assert.equal(await page.locator(".nvu-opg").getAttribute("aria-label"), "Painel operacional");
+    assert.deepEqual(await page.locator(".nvu-opg [data-item]").evaluateAll(n => n.map(e => e.dataset.item)),
+      ["current", "works", "history", "wallet", "profile", "achievements"], "sem atalho da Arena o cartão não aparece");
+    assert.deepEqual(await page.locator(".nvu-opg-card strong").allTextContents(),
+      ["Trabalhos", "Histórico", "Carteira", "Perfil", "Conquistas"]);
+    assert.deepEqual(await page.locator(".nvu-opg-feature small").allTextContents(),
+      ["Gerencie suas operações", "Consulte operações realizadas"]);
+    assert.equal(await page.locator(".nvu-opg-feature-row > button").count(), 2);
+    assert.equal(await page.locator(".nvu-opg-shortcuts > button").count(), 3);
+    assert(await page.evaluate(() => document.querySelector(".nvu-opg").getBoundingClientRect().top >= document.querySelector(".nvu-driver-status-row").getBoundingClientRect().bottom), "abaixo do Status");
+    const current = page.locator('.nvu-opg-current[data-item="current"]');
+    assert(await current.isDisabled(), "sem trabalho atual o cartão fica desabilitado");
+    assert.match(await current.textContent(), /Acesso à operação em andamento[\s\S]*Nenhum em andamento/);
+    await page.locator('.nvu-opg-card[data-item="wallet"]').click();
+    await page.locator('.nvu-opg-card[data-item="profile"]').click();
+    assert.deepEqual((await calls()).map(c => c.action), ["wallet", "profile"]);
+    await reset({ current: true });
+    assert(await current.isEnabled());
+    await current.click();
+    assert.deepEqual((await calls()).map(c => c.action), ["current"]);
+    assert.doesNotMatch(await current.innerText(), /BLS - 30|entregas/, "o cartão não mostra dados da viagem");
+    for (const [item, heading] of [["works", "Trabalhos"], ["history", "Histórico de operações"], ["achievements", "Conquistas"]]) {
+      await page.locator('.nvu-opg-card[data-item="' + item + '"]').click();
+      assert(await page.getByRole("heading", { name: heading, exact: true }).isVisible(), item);
+      await page.getByRole("button", { name: "Voltar ao painel do motorista" }).click();
+      assert(await page.locator(".nvu-opg").isVisible());
+    }
+    await reset({ manual: true });
+    assert.equal(await page.locator('.nvu-opg-card[data-item="works"] .nvu-opg-badge').textContent(), "1");
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await reset({});
+    assert.equal(await page.locator(".nvu-opg").count(), 0, "deitado volta à lista original");
   });
   await test("Ver Trabalhos reúne solicitar trabalho, trabalhos recebidos e fila operacional; Histórico abre a própria tela", async () => {
     await reset({ manual: true }); assert.match(await page.locator('.nvu-idle-menu-item[data-item="works"]').innerText(), /1/);
@@ -134,8 +173,8 @@ try {
     assert.equal(geometry.switchBackground, dark ? "rgba(94, 211, 199, 0.2)" : "rgba(15, 118, 128, 0.14)");
     assert.equal(await page.getByRole("button", { name: "Selecionar simulador", exact: true }).count(), 1);
     await page.evaluate(() => document.querySelector(".nvu-idle-request-action").scrollIntoView({ block: "center" }));
-    await reset({ dark, view: "menu" }); await page.locator(".nvu-idle-menu-item").last().scrollIntoViewIfNeeded();
-    const clear = await page.evaluate(() => { const h = document.querySelector(".nvu-idle-menu").getBoundingClientRect(), d = document.querySelector(".nvu-driver-dock").getBoundingClientRect(); return { fits: h.bottom <= d.top, overflow: document.documentElement.scrollWidth > innerWidth }; });
+    await reset({ dark, view: "menu" }); await page.locator(".nvu-idle-menu-item, .nvu-opg-card").last().scrollIntoViewIfNeeded();
+    const clear = await page.evaluate(() => { const h = document.querySelector(".nvu-idle-menu, .nvu-opg").getBoundingClientRect(), d = document.querySelector(".nvu-driver-dock").getBoundingClientRect(); return { fits: h.bottom <= d.top, overflow: document.documentElement.scrollWidth > innerWidth }; });
     assert(clear.fits && !clear.overflow, "Dock must leave the last option accessible: " + JSON.stringify({ width, dark, clear }));
     results.push({ width, dark, result: "PASS", geometry });
     if (width === 390) { fs.mkdirSync("verification/driver-idle-492", { recursive: true }); await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: `verification/driver-idle-492/${dark ? "dark" : "light"}-menu.png`, fullPage: true }); await reset({ dark, view: "works" }); await page.screenshot({ path: `verification/driver-idle-492/${dark ? "dark" : "light"}.png`, fullPage: true }); }

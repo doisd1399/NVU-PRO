@@ -122,45 +122,81 @@ async function heading(){
   const range=document.createRange();range.selectNodeContents(h1);const text=range.getBoundingClientRect();range.selectNodeContents(p);const desc=range.getBoundingClientRect();
   return {texts:[...h.children].map(n=>n.textContent),h1Font:hs.fontFamily,h1Size:parseFloat(hs.fontSize),h1Align:hs.textAlign,h1Center:(text.left+text.right)/2,descCenter:(desc.left+desc.right)/2,mid:innerWidth/2,gap:b.top-a.bottom,pBorder:ps.borderTopWidth,pBg:ps.backgroundColor,pPad:ps.paddingTop,pColor:ps.color};});
 }
-/** Barra de rolagem desenhada pela página: sempre visível, à direita e dentro do cartão, com o marcador no topo da lista. */
-function scrollbarTop(l){const t=l.tr;assert(t,'barra de rolagem visível: '+JSON.stringify(l));assert(t.w>=3&&t.thumbH>=20&&t.thumbH<t.bottom-t.top-10,JSON.stringify(t));assert(Math.abs(t.thumbTop-t.top)<=1,'marcador no topo '+JSON.stringify(t));assert(t.right<=t.secRight,'dentro do cartão '+JSON.stringify(t));assert(t.itemRight<=t.right-t.w-4,'botões não ficam sob a barra '+JSON.stringify(t));assert.notEqual(t.thumbColor,'rgba(0, 0, 0, 0)');assert.equal(t.native,'none','barra nativa escondida');}
-function scrollbarEnd(l){const t=l.tr;assert(t&&Math.abs(t.thumbTop+t.thumbH-t.bottom)<=1,'marcador no fim da lista '+JSON.stringify(t));}
-async function listState(){
- return page.evaluate(()=>{const l=document.querySelector('.nvu-idle-menu-list'),r=l.getBoundingClientRect(),dock=document.querySelector('.nvu-workspace-dock-region > nav').getBoundingClientRect(),items=[...l.children].map(n=>{const b=n.getBoundingClientRect();return {item:n.dataset.item,top:b.top,bottom:b.bottom};});
-  return {tr:(()=>{const t=document.querySelector('[data-testid="list-scrollbar"]');if(!t||t.hidden)return null;const b=t.getBoundingClientRect(),th=t.firstElementChild.getBoundingClientRect(),sec=l.closest('section').getBoundingClientRect();return {top:b.top,bottom:b.bottom,right:b.right,w:b.width,thumbTop:th.top,thumbH:th.height,thumbColor:getComputedStyle(t.firstElementChild).backgroundColor,secRight:sec.right,itemRight:Math.max(...[...l.children].map(n=>n.getBoundingClientRect().right)),native:getComputedStyle(l).scrollbarWidth};})(),fit:l.dataset.fit||'',more:l.dataset.more||'',max:l.style.maxHeight,top:r.top,bottom:r.bottom,scroll:l.scrollHeight,client:l.clientHeight,overflow:getComputedStyle(l).overflowY,dockTop:dock.top,page:document.scrollingElement.scrollHeight-innerHeight,items};});
+// Painel operacional em pé (2026-12): Trabalho atual e grade 3×2 nas medidas da referência (tela de 412 dp), sem rolagem interna.
+async function gridState(){
+ return page.evaluate(()=>{const sec=document.querySelector('.nvu-opg'),body=sec.querySelector('.nvu-opg-body'),r=body.getBoundingClientRect(),dock=document.querySelector('.nvu-workspace-dock-region > nav').getBoundingClientRect();
+  const items=[...body.children].map(n=>{const b=n.getBoundingClientRect();return {item:n.dataset.item,top:Math.round(b.top),bottom:b.bottom,left:b.left,right:b.right,height:b.height};});
+  const inner=[sec,...sec.querySelectorAll('*')].filter(n=>{const o=getComputedStyle(n).overflowY;return (o==='auto'||o==='scroll')&&n.scrollHeight>n.clientHeight+1;}).length;
+  const st=document.querySelector('.nvu-driver-idle-workspace > .nvu-driver-status-row').getBoundingClientRect();
+  return {vw:innerWidth,titles:sec.querySelectorAll('h2,h3,.nvu-opg-heading').length,label:sec.getAttribute('aria-label'),statusTop:st.top,statusBottom:st.bottom,statusHeight:st.height,top:r.top,bottom:r.bottom,dockTop:dock.top,page:document.scrollingElement.scrollHeight-innerHeight,inner,items,scrollbar:document.querySelectorAll('[data-testid="list-scrollbar"]:not([hidden])').length,overflowX:document.documentElement.scrollWidth-innerWidth};});
+}
+function gridShape(g){
+ assert.deepEqual(g.items.map(i=>i.item),['current','works','history','wallet','competitions','profile','achievements'],JSON.stringify(g));
+ const [current,...cards]=g.items,rows=[...new Set(cards.map(c=>c.top))];
+ assert.equal(rows.length,2,'grade em duas linhas: '+JSON.stringify(g));assert(rows.every(top=>cards.filter(c=>c.top===top).length===3),JSON.stringify(g));
+ assert(current.bottom<=rows[0]+1&&Math.abs(current.left-cards[0].left)<=1&&Math.abs(current.right-cards[2].right)<=1,'Trabalho atual em toda a largura, acima da grade: '+JSON.stringify(g));
+ // Sem título próprio (rodada 3): o Trabalho atual vem logo depois do Status.
+ assert.equal(g.titles,0,'Painel operacional sem título, marcador ou linha: '+JSON.stringify(g));assert.equal(g.label,'Painel operacional');
+ // Tamanhos fixos da referência aprovada (412 dp), proporcionais à largura e nunca à altura da tela: Status compacto (38 dp, mínimo de
+ // 36 px pelo interruptor), Trabalho atual 68 dp, cartões 81,5 dp (nunca acima de 84).
+ const u=Math.min(1,g.vw/412),near=(v,ref,tol=1)=>Math.abs(v-ref)<=tol;
+ assert(near(g.statusHeight,Math.max(36,38*u)),'Status compacto: '+JSON.stringify({u,statusHeight:g.statusHeight}));
+ assert(near(current.height,68*u),'Trabalho atual com 68 dp (proporcional): '+JSON.stringify({u,current}));
+ assert(cards.every(c=>near(c.height,81.5*u)&&c.height<=84),'Cartões com 81,5 dp (proporcional), no máximo 84: '+JSON.stringify({u,cards}));
+ // Espaços: os dois entre as linhas são iguais e ficam entre 10 e 20 dp; o que sobra vai igualmente para cima (Status → Trabalho atual)
+ // e para baixo (grade → barra), nunca todo embaixo; em telas baixas tudo fica no mínimo e a página rola.
+ const lead=current.top-g.statusBottom,gap1=rows[0]-current.bottom,gap2=rows[1]-rows[0]-cards[0].height,tail=g.dockTop-g.bottom;
+ const space=JSON.stringify({u,lead,gap1,gap2,tail,page:g.page});
+ assert(near(gap1,gap2,2)&&Math.min(gap1,gap2)>=10*u-1.5&&Math.max(gap1,gap2)<=20*u+1.5,'Espaços iguais entre as linhas, de 10 a 20 dp: '+space);
+ assert(lead>=20*u-1,'Respiro mínimo entre Status e Trabalho atual: '+space);
+ if(g.page<=2)assert(near(lead,tail,2)&&tail>=20*u-1,'Conjunto centralizado entre o Status e a barra (sem vazio concentrado embaixo): '+space);
+ else assert(near(lead,20*u,1.5)&&near(gap1,10*u,1.5),'Tela baixa: espaços mínimos e rolagem normal da página: '+space);
+ assert.equal(g.inner,0,'nada rola por dentro');assert.equal(g.scrollbar,0,'sem barra de rolagem desenhada');assert(g.overflowX<=1,JSON.stringify(g));
 }
 try{
  await page.goto(origin+'/driver/profile',{waitUntil:'domcontentloaded',timeout:30000});await openDashboard();
  await check('Tema Rota no menu do Painel do motorista (escuro)',async()=>{
   await setTheme('dark');assert.equal(await rota(),true);
-  const s=await page.evaluate(()=>({body:getComputedStyle(document.body).backgroundColor,surface:getComputedStyle(document.querySelector('.nvu-driver-surface')).backgroundColor,dock:getComputedStyle(document.querySelector('.nvu-driver-dock')).backgroundColor,dockClip:getComputedStyle(document.querySelector('.nvu-driver-dock')).clipPath,dockActive:getComputedStyle(document.querySelector('.nvu-driver-dock-item[aria-current="page"]'),'::before').clipPath,row:getComputedStyle(document.querySelector('.nvu-idle-menu-item')).backgroundColor,status:getComputedStyle(document.querySelector('.nvu-driver-idle-workspace > .nvu-driver-status-row')).backgroundColor,plate:getComputedStyle(document.querySelector('.nvu-operation-identity')).clipPath,wordmark:getComputedStyle(document.querySelector('.nvu-wordmark')).fontFamily,heading:getComputedStyle(document.querySelector('.nvu-idle-menu-heading'),'::before').backgroundColor}));
+  const s=await page.evaluate(()=>({body:getComputedStyle(document.body).backgroundColor,surface:getComputedStyle(document.querySelector('.nvu-driver-surface')).backgroundColor,dock:getComputedStyle(document.querySelector('.nvu-driver-dock')).backgroundColor,dockClip:getComputedStyle(document.querySelector('.nvu-driver-dock')).clipPath,dockActive:getComputedStyle(document.querySelector('.nvu-driver-dock-item[aria-current="page"]'),'::before').clipPath,card:getComputedStyle(document.querySelector('.nvu-opg-card'),'::before').backgroundImage,status:getComputedStyle(document.querySelector('.nvu-driver-idle-workspace > .nvu-driver-status-row')).backgroundColor,plate:getComputedStyle(document.querySelector('.nvu-operation-identity')).clipPath,wordmark:getComputedStyle(document.querySelector('.nvu-wordmark')).fontFamily}));
   assert.equal(s.body,'rgb(17, 18, 19)',JSON.stringify(s));assert.equal(s.surface,'rgb(17, 18, 19)',JSON.stringify(s));assert.equal(s.dock,'rgb(25, 27, 29)',JSON.stringify(s));assert.match(s.dockClip,/^polygon\(/,'Barra de navegação chanfrada (1.0.676): '+JSON.stringify(s));assert.match(s.dockActive,/^polygon\(/,'Aba ativa em placa inclinada: '+JSON.stringify(s));
-  assert.equal(s.row,'rgb(25, 27, 29)',JSON.stringify(s));assert.equal(s.status,'rgb(25, 27, 29)',JSON.stringify(s));assert.match(s.plate,/^polygon/,JSON.stringify(s));assert.match(s.wordmark,/Saira NVU/);assert.equal(s.heading,'rgb(94, 211, 199)');
+  assert.match(s.card,/rgb\(19, 24, 26\)/,JSON.stringify(s));assert.equal(s.status,'rgb(25, 27, 29)',JSON.stringify(s));assert.match(s.plate,/^polygon/,JSON.stringify(s));assert.match(s.wordmark,/Saira NVU/);
  });
  await check('Título centralizado, descrição logo abaixo sem moldura e sem textos novos',async()=>{
   const h=await heading();
   assert.deepEqual(h.texts,['Painel do motorista','Suas operações, no seu ritmo.'],JSON.stringify(h));
   assert.match(h.h1Font,/Saira NVU/);assert(h.h1Size>=22&&h.h1Size<=27.5,"título um pouco menor que os 31px antigos: "+JSON.stringify(h));assert.equal(h.h1Align,'center');assert(Math.abs(h.h1Center-h.mid)<=2,JSON.stringify(h));assert(Math.abs(h.descCenter-h.mid)<=2,JSON.stringify(h));
   assert(h.gap>=0&&h.gap<=10,JSON.stringify(h));assert.equal(h.pBorder,'0px');assert.equal(h.pBg,'rgba(0, 0, 0, 0)');assert.equal(h.pPad,'0px');
-  const menu=await page.locator('.nvu-idle-menu').innerText();assert.doesNotMatch(menu,/DC Transportes|ativos/i);
-  assert.equal(await page.locator('.nvu-idle-menu-heading').textContent(),'Painel operacional');
+  const menu=await page.locator('.nvu-opg').innerText();assert.doesNotMatch(menu,/DC Transportes|ativos/i);
+  assert.equal(await page.locator('.nvu-opg-heading').count(),0,'sem o título "Painel operacional"');
  });
- await check('Lista do painel acaba acima da barra e rola por dentro até a última opção',async()=>{
-  const l=await listState();
-  assert.equal(l.fit,'true',JSON.stringify(l));assert.equal(l.overflow,'auto');scrollbarTop(l);assert(l.scroll>l.client+20,JSON.stringify(l));
-  assert(l.bottom<=l.dockTop-8,JSON.stringify(l));assert(l.page<=2,'A página não rola: '+JSON.stringify(l));assert.equal(l.more,'true');
-  assert.deepEqual(l.items.map(i=>i.item),['current','works','history','wallet','competitions','profile','achievements']);
+ await check('Painel operacional: Trabalho atual e grade 3×2 inteiros acima da barra, sem rolagem interna nem da página',async()=>{
+  const g=await gridState();gridShape(g);
+  assert(g.bottom<=g.dockTop-8,JSON.stringify(g));assert(g.page<=2,'A página não rola: '+JSON.stringify(g));
   await page.screenshot({path:path.join(output,'motorista-escuro.png')});
-  await page.locator('.nvu-idle-menu-list').evaluate(n=>n.scrollTo({top:n.scrollHeight}));await page.waitForTimeout(80);
-  const end=await listState(),last=end.items.at(-1);scrollbarEnd(end);
-  assert(last.top>=end.top-1&&last.bottom<=end.bottom+1,JSON.stringify(end));assert.equal(end.more,'false');
-  await page.screenshot({path:path.join(output,'motorista-escuro-fim-da-lista.png')});
   await page.getByRole('button',{name:/Conquistas/}).click();await page.locator('.nvu-idle-subhead').waitFor();
   assert.equal(await rota(),true,'Telas internas do painel também ficam no tema');
   const sub=await page.locator('.nvu-idle-subhead h2').evaluate(n=>({font:getComputedStyle(n).fontFamily,transform:getComputedStyle(n).textTransform,text:n.textContent}));
   assert.match(sub.font,/Saira NVU/);assert.equal(sub.transform,'uppercase');assert.equal(sub.text,'Conquistas');
-  await page.getByRole('button',{name:'Voltar ao painel do motorista'}).click();await page.locator('.nvu-idle-menu').waitFor();await tick();
+  await page.getByRole('button',{name:'Voltar ao painel do motorista'}).click();await page.locator('.nvu-opg').waitFor();await tick();
   assert.equal(await rota(),true);
+ });
+ await check('Os sete acessos levam aos mesmos destinos de antes; Status e barra de navegação continuam funcionando',async()=>{
+  const back=async()=>{await page.getByRole('button',{name:'Voltar ao painel do motorista'}).first().click();await page.locator('.nvu-opg').waitFor();await tick();};
+  await page.locator('.nvu-opg-current').click();await page.getByTestId('current-operation-back').waitFor();await back();
+  for(const [item,title] of [['works','Trabalhos'],['history','Histórico de operações'],['achievements','Conquistas']]){
+   await page.locator(`.nvu-opg-card[data-item="${item}"]`).click();assert.equal(await page.locator('.nvu-idle-subhead h2').textContent(),title,item);await back();}
+  for(const [item,pathname,state] of [['wallet','/driver/recompensas'],['competitions','/driver/competicoes'],['profile','/driver/profile',{profileTab:'profile'}]]){
+   await page.locator(`.nvu-opg-card[data-item="${item}"]`).click();
+   await page.waitForFunction(({pathname,state})=>window.__route.pathname===pathname&&Object.entries(state||{}).every(([k,v])=>window.__route.state?.[k]===v),{pathname,state});
+   await openDashboard();}
+  const status=page.getByRole('checkbox',{name:'Disponível para fretes'});assert(await status.isEnabled());
+  // Status sem mudança de código (DriverStatusRow): continua no lugar, livre para o toque (a troca em si é coberta pelo test-driver-idle-panel-492).
+  await page.locator('.nvu-driver-idle-workspace .nvu-driver-status-row label').click({trial:true});
+  const dock=page.locator('.nvu-workspace-dock-region > nav .nvu-driver-dock-item'),labels=await dock.evaluateAll(n=>n.map(e=>e.getAttribute('aria-label')));
+  assert(labels.length>=5,JSON.stringify(labels));const visited=new Set();
+  for(const label of labels){await openDashboard();await page.locator('.nvu-workspace-dock-region > nav').getByRole('button',{name:label,exact:true}).click();await tick();await page.waitForTimeout(120);visited.add(await page.evaluate(()=>window.__route.pathname+':'+(window.__route.state?.profileTab||'')));}
+  assert(visited.size>=labels.length-1,'cada botão da barra leva a uma página: '+JSON.stringify([...visited]));
+  await openDashboard();assert(await page.locator('.nvu-opg').isVisible());
  });
  await check('Outras páginas do motorista também ficam no tema: título Saira no mesmo texto e descrição sem moldura',async()=>{
   const titles={results:'Resultados',activity:'Atividade'};
@@ -173,33 +209,32 @@ try{
    }}
   await setTheme('dark');await openDashboard();assert.equal(await rota(),true);
  });
- await check('Tema Rota também no claro: papel branco sobre cinza, títulos grafite e marcador verde-água',async()=>{
+ await check('Tema Rota também no claro: papel branco sobre cinza, títulos grafite e contornos verde-água',async()=>{
   await setTheme('light');await page.waitForTimeout(80);await tick();assert.equal(await rota(),true);
   const h=await heading();
   assert.deepEqual(h.texts,['Painel do motorista','Suas operações, no seu ritmo.'],JSON.stringify(h));
   assert.match(h.h1Font,/Saira NVU/);assert(h.h1Size>=22&&h.h1Size<=27.5,"título um pouco menor que os 31px antigos: "+JSON.stringify(h));assert(Math.abs(h.h1Center-h.mid)<=2,JSON.stringify(h));assert(Math.abs(h.descCenter-h.mid)<=2,JSON.stringify(h));
   assert(h.gap>=0&&h.gap<=10,JSON.stringify(h));assert.equal(h.pBorder,'0px');assert.equal(h.pBg,'rgba(0, 0, 0, 0)');assert.equal(h.pPad,'0px');
-  const s=await page.evaluate(()=>{const q=s=>document.querySelector(s),cs=(s,p)=>getComputedStyle(q(s),p);const item=q('.nvu-idle-menu-item:not([data-item="current"])');
-   return {body:getComputedStyle(document.body).backgroundColor,surface:cs('.nvu-driver-surface').backgroundColor,dock:cs('.nvu-driver-dock').backgroundColor,dockClip:cs('.nvu-driver-dock').clipPath,dockActive:cs('.nvu-driver-dock-item[aria-current="page"]','::before').clipPath,row:getComputedStyle(item).backgroundColor,rowBorder:getComputedStyle(item).borderTopWidth,
-    arrow:getComputedStyle(item.querySelector('.nvu-idle-menu-arrow')).backgroundColor,status:cs('.nvu-driver-idle-workspace > .nvu-driver-status-row').backgroundColor,plate:cs('.nvu-operation-identity').clipPath,
-    wordmark:cs('.nvu-wordmark').fontFamily,wordmarkFill:cs('.nvu-wordmark').webkitTextFillColor,marker:cs('.nvu-idle-menu-heading','::before').backgroundColor,h1Fill:cs('.nvu-idle-heading h1').backgroundImage};});
+  const s=await page.evaluate(()=>{const q=s=>document.querySelector(s),cs=(s,p)=>getComputedStyle(q(s),p);const item=q('.nvu-opg-card');
+   return {body:getComputedStyle(document.body).backgroundColor,surface:cs('.nvu-driver-surface').backgroundColor,dock:cs('.nvu-driver-dock').backgroundColor,dockClip:cs('.nvu-driver-dock').clipPath,dockActive:cs('.nvu-driver-dock-item[aria-current="page"]','::before').clipPath,card:getComputedStyle(item,'::before').backgroundImage,edge:getComputedStyle(q('.nvu-opg-shortcut-accent')).backgroundColor,
+    go:getComputedStyle(q('.nvu-opg-current-go')).borderTopColor,status:cs('.nvu-driver-idle-workspace > .nvu-driver-status-row').backgroundColor,plate:cs('.nvu-operation-identity').clipPath,
+    wordmark:cs('.nvu-wordmark').fontFamily,wordmarkFill:cs('.nvu-wordmark').webkitTextFillColor,h1Fill:cs('.nvu-idle-heading h1').backgroundImage};});
   assert.equal(s.body,'rgb(244, 244, 244)',JSON.stringify(s));assert.equal(s.surface,'rgb(244, 244, 244)',JSON.stringify(s));assert.equal(s.dock,'rgb(255, 255, 255)',JSON.stringify(s));assert.match(s.dockClip,/^polygon\(/,'Barra de navegação chanfrada (1.0.676): '+JSON.stringify(s));assert.match(s.dockActive,/^polygon\(/,'Aba ativa em placa inclinada: '+JSON.stringify(s));
-  assert.equal(s.row,'rgb(255, 255, 255)',JSON.stringify(s));assert.equal(s.rowBorder,'1px');assert.equal(s.arrow,'rgb(234, 234, 234)');assert.equal(s.status,'rgb(255, 255, 255)');
+  assert.match(s.card,/rgb\(255, 255, 255\)/,JSON.stringify(s));assert.match(s.edge,/rgb\(15, 118, 128\)/,JSON.stringify(s));assert.equal(s.go,'rgb(15, 118, 128)');assert.equal(s.status,'rgb(255, 255, 255)');
   assert.match(s.plate,/^polygon/);assert.match(s.wordmark,/Saira NVU/);assert.notEqual(s.wordmarkFill,'rgba(0, 0, 0, 0)','No claro a marca mantém a cor do cabeçalho (branca sobre a foto)');
-  assert.equal(s.marker,'rgb(15, 118, 128)');assert.match(s.h1Fill,/rgb\(42, 45, 48\)/);
-  const l=await listState();assert.equal(l.fit,'true',JSON.stringify(l));assert(l.bottom<=l.dockTop-8,JSON.stringify(l));assert(l.page<=2,JSON.stringify(l));
-  await page.locator('.nvu-idle-menu-list').evaluate(n=>n.scrollTo({top:0}));await page.screenshot({path:path.join(output,'motorista-claro.png')});
-  await page.locator('.nvu-idle-menu-list').evaluate(n=>n.scrollTo({top:n.scrollHeight}));await page.waitForTimeout(80);
-  await page.screenshot({path:path.join(output,'motorista-claro-fim-da-lista.png')});await page.locator('.nvu-idle-menu-list').evaluate(n=>n.scrollTo({top:0}));
+  assert.match(s.h1Fill,/rgb\(42, 45, 48\)/);
+  const g=await gridState();gridShape(g);assert(g.bottom<=g.dockTop-8,JSON.stringify(g));assert(g.page<=2,JSON.stringify(g));
+  await page.screenshot({path:path.join(output,'motorista-claro.png')});
  });
  await check('Telas baixas: a página volta a rolar; A3 em paisagem com duas colunas e retorno ao retrato',async()=>{
   await setTheme('dark');
   await page.setViewportSize({width:360,height:600});await page.waitForTimeout(120);await tick();
-  let l=await listState();assert.equal(l.fit,'',JSON.stringify(l));assert.equal(l.max,'');
+  // Tela baixa demais: os cartões ficam no tamanho mínimo e a página rola normalmente (nada rola por dentro).
+  let g=await gridState();gridShape(g);assert(g.page>0,JSON.stringify(g));
   await checkHorizontal(page, true);
   await page.screenshot({path:path.join(output,'motorista-escuro-915x412.png')});
   await page.setViewportSize({width:360,height:780});await page.waitForTimeout(120);await tick();
-  l=await listState();assert.equal(l.fit,'true',JSON.stringify(l));assert(l.bottom<=l.dockTop-8,JSON.stringify(l));assert(l.page<=2,JSON.stringify(l));
+  g=await gridState();gridShape(g);assert(g.bottom<=g.dockTop-8,JSON.stringify(g));assert(g.page<=2,JSON.stringify(g));
   await page.screenshot({path:path.join(output,'motorista-escuro-360.png')});
   await page.setViewportSize({width:412,height:916});await page.waitForTimeout(120);await tick();
  });
@@ -226,14 +261,14 @@ try{
  await setTheme('dark');await page.setViewportSize({width:412,height:916});await openDashboard();
  await check('Sem trabalho atual: a opção fica desativada e sem destaque',async()=>{
   await page.evaluate(()=>window.__scenario({jobState:'none'}));await tick();await page.waitForTimeout(300);await tick();
-  const s=await page.locator('.nvu-idle-menu-item[data-item="current"]').evaluate(n=>({disabled:n.disabled,border:getComputedStyle(n).borderTopColor,text:n.textContent}));
-  assert.equal(s.disabled,true);assert.equal(s.border,'rgb(44, 47, 50)');assert.match(s.text,/Nenhum em andamento/);
+  const s=await page.locator('.nvu-opg-current').evaluate(n=>({disabled:n.disabled,edge:getComputedStyle(n).backgroundColor,go:getComputedStyle(n.querySelector('.nvu-opg-current-go')).borderTopColor,text:n.textContent}));
+  assert.equal(s.disabled,true);assert.equal(s.edge,'rgba(255, 255, 255, 0.15)',JSON.stringify(s));assert.equal(s.go,'rgba(255, 255, 255, 0.15)');assert.match(s.text,/Nenhum em andamento/);
   await page.screenshot({path:path.join(output,'motorista-escuro-sem-trabalho.png')});
  });
  await check('Sem trabalho atual no claro: desativada, borda fina e sem destaque',async()=>{
   await setTheme('light');
-  const s=await page.locator('.nvu-idle-menu-item[data-item="current"]').evaluate(n=>({disabled:n.disabled,bg:getComputedStyle(n).backgroundColor,border:getComputedStyle(n).borderTopWidth}));
-  assert.equal(s.disabled,true);assert.equal(s.bg,'rgb(255, 255, 255)');assert.equal(s.border,'1px');
+  const s=await page.locator('.nvu-opg-current').evaluate(n=>({disabled:n.disabled,edge:getComputedStyle(n).backgroundColor,fill:getComputedStyle(n,'::before').backgroundImage}));
+  assert.equal(s.disabled,true);assert.equal(s.edge,'rgba(23, 23, 23, 0.14)',JSON.stringify(s));assert.match(s.fill,/rgb\(255, 255, 255\)/);
   await page.screenshot({path:path.join(output,'motorista-claro-sem-trabalho.png')});
  });
  assert.deepEqual(errors,[],'Browser exceptions');assert.deepEqual(outbound,[],'Unexpected external access');

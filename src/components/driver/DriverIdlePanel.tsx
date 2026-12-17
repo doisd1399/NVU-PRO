@@ -15,6 +15,9 @@ import type { CompanyProfile, Contract, Job } from "../../context/AppContext";
 import { resolveOperationContract } from "../../lib/operationResultSummary";
 import { deriveCurrentOperationProgress } from "../../lib/currentOperation";
 import { useVisibleListFit } from "../../hooks/useVisibleListFit";
+import { useLandscapeWorkspace } from "../../hooks/useLandscapeWorkspace";
+import { DriverOperationalPanel } from "./DriverOperationalPanel";
+import type { OperationalAccess } from "./DriverOperationalPanel";
 import "../../styles/HomeRota.css";
 
 export type IdleView = "menu" | "works" | "history" | "achievements";
@@ -52,8 +55,12 @@ export function DriverIdlePanel({ horizontal = false, online, suspended, onAvail
   const worksCount = workJobIds.length, worksNew = offers.filter(offer => offer.status === "pending" && offer.jobId && workJobIds.includes(offer.jobId)).length;
   const id = React.useId();
   const listRef = React.useRef<HTMLDivElement>(null);
+  // Em pé (2026-12) o menu é o Painel operacional em cartões (DriverOperationalPanel), sem rolagem interna; a lista com rolagem
+  // continua no celular deitado e nas janelas largas, onde o layout não mudou.
+  const landscape = useLandscapeWorkspace();
+  const cards = !horizontal && !landscape;
   // Tema Rota só no menu do painel; as telas internas (Trabalhos, Histórico, Conquistas) ficam como estão.
-  useVisibleListFit(listRef, view === "menu" && !horizontal);
+  useVisibleListFit(listRef, view === "menu" && !horizontal && !cards);
   // Celular deitado (1.0.682): as telas internas rolam dentro da coluna da direita, com a mesma barra visível da lista.
   const viewRef = React.useRef<HTMLDivElement>(null);
   useVisibleListFit(viewRef, view !== "menu", { compactOnly: true });
@@ -105,7 +112,7 @@ export function DriverIdlePanel({ horizontal = false, online, suspended, onAvail
     </section>;
   }
   const title = view === "works" ? "Trabalhos" : view === "achievements" ? "Conquistas" : "Histórico de operações";
-  return <section className="nvu-driver-idle-workspace nvu-workspace-theme" data-testid="driver-idle-panel" data-view={view}>
+  return <section className="nvu-driver-idle-workspace nvu-workspace-theme" data-testid="driver-idle-panel" data-view={view} data-opg-layout={view === "menu" && cards ? "" : undefined}>
     <header className="nvu-idle-heading">
       <h1>Painel do motorista</h1>
       <p>Suas operações, no seu ritmo.</p>
@@ -115,7 +122,10 @@ export function DriverIdlePanel({ horizontal = false, online, suspended, onAvail
         Nas demais telas são display: contents e o painel continua igual. */}
     <div className="nvu-idle-body">
     {children}
-    {view === "menu" ? <section className="nvu-idle-menu" aria-labelledby={`${id}-menu`}>
+    {view === "menu" && cards ? <DriverOperationalPanel hasCurrent={Boolean(current)} onCurrent={onCurrent}
+      accesses={items.filter((item): item is IdleMenuItem & { id: OperationalAccess["id"] } => item.id !== "current")
+        .map(({ id: itemId, badge, onSelect }) => ({ id: itemId, badge, onSelect }))} />
+    : view === "menu" ? <section className="nvu-idle-menu" aria-labelledby={`${id}-menu`}>
       <h2 id={`${id}-menu`} className="nvu-idle-menu-heading">Painel operacional</h2>
       <div ref={listRef} className="nvu-idle-menu-list">
         {items.map(({ id: itemId, label, icon: Icon, hint, badge, soon, disabled, onSelect }) => <button type="button" key={itemId} className="nvu-idle-menu-item" data-item={itemId} disabled={disabled} onClick={onSelect}>

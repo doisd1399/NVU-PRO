@@ -1,0 +1,65 @@
+name: NVU Driver Operational Panel - visual QA
+on:
+  push:
+    branches:
+      - claude/nvu-painel-operacional
+    paths:
+      - 'src/components/driver/**'
+      - 'src/layouts/DriverLayout.tsx'
+      - 'scripts/test-driver-idle-panel-492.mjs'
+      - 'scripts/test-rota-675-driver-ui.mjs'
+      - 'package*.json'
+      - '.github/workflows/nvu-driver-operational-panel-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nvu-driver-panel-visual-qa
+  cancel-in-progress: true
+jobs:
+  visual-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Instalar dependências e preparar recursos de QA
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix functions ci --no-audit --no-fund
+          npm run qa:setup
+          npx playwright install --with-deps chromium
+      - name: Typecheck, lint e build Web
+        run: |
+          npx tsc --noEmit -p .
+          npm run lint
+          npm run build
+      - name: QA completo da fonte atual (sem APK e sem release)
+        run: npm run qa
+      - name: Testes específicos do Painel do Motorista
+        env:
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8085
+          FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+          FIREBASE_STORAGE_EMULATOR_HOST: 127.0.0.1:9199
+          GCLOUD_PROJECT: demo-nvu-v36-4-staging
+        run: |
+          node scripts/test-driver-idle-panel-492.mjs
+          node scripts/test-rota-675-driver-ui.mjs
+      - name: Guardar relatórios e capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvu-driver-panel-visual-qa
+          path: |
+            qa/results/
+            verification/rota-675/
+            verification/driver-idle-panel-492/
+          if-no-files-found: warn
+          retention-days: 14
