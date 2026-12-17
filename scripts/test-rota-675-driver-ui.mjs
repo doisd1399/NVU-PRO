@@ -124,40 +124,48 @@ async function heading(){
 }
 // Painel operacional em pé (2026-12): Trabalho atual e grade 3×2 nas medidas da referência (tela de 412 dp), sem rolagem interna.
 async function gridState(){
- return page.evaluate(()=>{const sec=document.querySelector('.nvu-opg'),body=sec.querySelector('.nvu-opg-body'),r=body.getBoundingClientRect(),dock=document.querySelector('.nvu-workspace-dock-region > nav').getBoundingClientRect();
-  const items=[...body.children].map(n=>{const b=n.getBoundingClientRect();return {item:n.dataset.item,top:Math.round(b.top),bottom:b.bottom,left:b.left,right:b.right,height:b.height};});
+ return page.evaluate(()=>{
+  const sec=document.querySelector('.nvu-opg'),dock=document.querySelector('.nvu-workspace-dock-region > nav').getBoundingClientRect();
+  const heading=sec.querySelector('.nvu-opg-heading').getBoundingClientRect(),current=sec.querySelector('.nvu-opg-current').getBoundingClientRect();
+  const feature=sec.querySelector('.nvu-opg-feature-row').getBoundingClientRect(),shortcuts=sec.querySelector('.nvu-opg-shortcuts').getBoundingClientRect();
+  const read=n=>{const b=n.getBoundingClientRect();return {item:n.dataset.item,top:Math.round(b.top),bottom:b.bottom,left:b.left,right:b.right,height:b.height};};
+  const items=[...sec.querySelectorAll('[data-item]')].map(read);
   const inner=[sec,...sec.querySelectorAll('*')].filter(n=>{const o=getComputedStyle(n).overflowY;return (o==='auto'||o==='scroll')&&n.scrollHeight>n.clientHeight+1;}).length;
   const st=document.querySelector('.nvu-driver-idle-workspace > .nvu-driver-status-row').getBoundingClientRect();
-  return {vw:innerWidth,titles:sec.querySelectorAll('h2,h3,.nvu-opg-heading').length,label:sec.getAttribute('aria-label'),statusTop:st.top,statusBottom:st.bottom,statusHeight:st.height,top:r.top,bottom:r.bottom,dockTop:dock.top,page:document.scrollingElement.scrollHeight-innerHeight,inner,items,scrollbar:document.querySelectorAll('[data-testid="list-scrollbar"]:not([hidden])').length,overflowX:document.documentElement.scrollWidth-innerWidth};});
+  return {vw:innerWidth,vh:innerHeight,titles:sec.querySelectorAll('.nvu-opg-heading').length,headingText:sec.querySelector('.nvu-opg-heading').textContent.trim(),label:sec.getAttribute('aria-label'),statusBottom:st.bottom,statusHeight:st.height,heading:{top:heading.top,bottom:heading.bottom},current:{top:current.top,bottom:current.bottom,left:current.left,right:current.right,height:current.height},feature:{top:feature.top,bottom:feature.bottom,left:feature.left,right:feature.right,height:feature.height},shortcuts:{top:shortcuts.top,bottom:shortcuts.bottom,height:shortcuts.height},featureItems:sec.querySelectorAll('.nvu-opg-feature-row > button').length,shortcutItems:sec.querySelectorAll('.nvu-opg-shortcuts > button').length,dockTop:dock.top,page:document.scrollingElement.scrollHeight-innerHeight,inner,items,scrollbar:document.querySelectorAll('[data-testid="list-scrollbar"]:not([hidden])').length,overflowX:document.documentElement.scrollWidth-innerWidth};
+ });
 }
 function gridShape(g){
  assert.deepEqual(g.items.map(i=>i.item),['current','works','history','wallet','competitions','profile','achievements'],JSON.stringify(g));
- const [current,...cards]=g.items,rows=[...new Set(cards.map(c=>c.top))];
- assert.equal(rows.length,2,'grade em duas linhas: '+JSON.stringify(g));assert(rows.every(top=>cards.filter(c=>c.top===top).length===3),JSON.stringify(g));
- assert(current.bottom<=rows[0]+1&&Math.abs(current.left-cards[0].left)<=1&&Math.abs(current.right-cards[2].right)<=1,'Trabalho atual em toda a largura, acima da grade: '+JSON.stringify(g));
- // Sem título próprio (rodada 3): o Trabalho atual vem logo depois do Status.
- assert.equal(g.titles,0,'Painel operacional sem título, marcador ou linha: '+JSON.stringify(g));assert.equal(g.label,'Painel operacional');
- // Tamanhos fixos da referência aprovada (412 dp), proporcionais à largura e nunca à altura da tela: Status compacto (38 dp, mínimo de
- // 36 px pelo interruptor), Trabalho atual 68 dp, cartões 81,5 dp (nunca acima de 84).
- const u=Math.min(1,g.vw/412),near=(v,ref,tol=1)=>Math.abs(v-ref)<=tol;
- assert(near(g.statusHeight,Math.max(36,38*u)),'Status compacto: '+JSON.stringify({u,statusHeight:g.statusHeight}));
- assert(near(current.height,68*u),'Trabalho atual com 68 dp (proporcional): '+JSON.stringify({u,current}));
- assert(cards.every(c=>near(c.height,81.5*u)&&c.height<=84),'Cartões com 81,5 dp (proporcional), no máximo 84: '+JSON.stringify({u,cards}));
- // Espaços: os dois entre as linhas são iguais e ficam entre 10 e 20 dp; o que sobra vai igualmente para cima (Status → Trabalho atual)
- // e para baixo (grade → barra), nunca todo embaixo; em telas baixas tudo fica no mínimo e a página rola.
- const lead=current.top-g.statusBottom,gap1=rows[0]-current.bottom,gap2=rows[1]-rows[0]-cards[0].height,tail=g.dockTop-g.bottom;
- const space=JSON.stringify({u,lead,gap1,gap2,tail,page:g.page});
- assert(near(gap1,gap2,2)&&Math.min(gap1,gap2)>=10*u-1.5&&Math.max(gap1,gap2)<=20*u+1.5,'Espaços iguais entre as linhas, de 10 a 20 dp: '+space);
- assert(lead>=20*u-1,'Respiro mínimo entre Status e Trabalho atual: '+space);
- if(g.page<=2)assert(near(lead,tail,2)&&tail>=20*u-1,'Conjunto centralizado entre o Status e a barra (sem vazio concentrado embaixo): '+space);
- else assert(near(lead,20*u,1.5)&&near(gap1,10*u,1.5),'Tela baixa: espaços mínimos e rolagem normal da página: '+space);
- assert.equal(g.inner,0,'nada rola por dentro');assert.equal(g.scrollbar,0,'sem barra de rolagem desenhada');assert(g.overflowX<=1,JSON.stringify(g));
+ const [current,works,history,wallet,arena,profile,achievements]=g.items;
+ assert.equal(g.titles,1,'título PAINEL OPERACIONAL visível: '+JSON.stringify(g));
+ assert.equal(g.headingText.toLowerCase(),'painel operacional');
+ assert.equal(g.label,'Painel operacional');
+ assert.equal(g.featureItems,2,'primeira linha com Trabalhos e Histórico');
+ assert.equal(g.shortcutItems,4,'segunda linha com quatro atalhos');
+ assert(works.top===history.top&&Math.abs(works.height-history.height)<=1,'Trabalhos e Histórico alinhados: '+JSON.stringify(g));
+ assert([wallet,arena,profile,achievements].every(c=>c.top===wallet.top&&Math.abs(c.height-wallet.height)<=1),'quatro atalhos alinhados: '+JSON.stringify(g));
+ assert(current.bottom<=works.top&&Math.abs(current.left-works.left)<=1&&Math.abs(current.right-history.right)<=1,'Trabalho atual em largura integral: '+JSON.stringify(g));
+ const u=Math.min(1,g.vw/412);
+ assert(g.statusHeight>=Math.max(36,38*u)-1&&g.statusHeight<=Math.max(36,38*u)+1,'Status compacto');
+ assert(g.current.height>=76*u-1&&g.current.height<=108*u+1,'altura Trabalho atual controlada');
+ assert(g.feature.height>=78*u-1&&g.feature.height<=110*u+1,'altura dos cartões horizontais controlada');
+ assert(g.shortcuts.height>=82*u-1&&g.shortcuts.height<=114*u+1,'altura dos quatro atalhos controlada');
+ const lead=g.heading.top-g.statusBottom,gap1=g.current.top-g.heading.bottom,gap2=g.feature.top-g.current.bottom,gap3=g.shortcuts.top-g.feature.bottom,tail=g.dockTop-g.shortcuts.bottom;
+ const space=JSON.stringify({u,lead,gap1,gap2,gap3,tail,page:g.page});
+ assert(lead>=14*u-1.5&&lead<=22*u+2,'respiro Status → título: '+space);
+ for(const [name,value] of [['título → Trabalho atual',gap1],['Trabalho atual → linha horizontal',gap2],['linha horizontal → atalhos',gap3]]) assert(value>=12*u-1.5&&value<=20*u+2,name+': '+space);
+ assert(tail>=26*u-1.5&&tail<=48*u+2,'respiro final até a dock: '+space);
+ if(g.vh>650)assert(g.page<=2&&g.shortcuts.bottom<=g.dockTop-8,'telas úteis cabem acima da dock: '+space);
+ else assert(g.page>0,'tela baixa permite rolagem natural: '+space);
+ assert.equal(g.inner,0,'sem rolagem interna');assert.equal(g.scrollbar,0,'sem barra decorativa');assert(g.overflowX<=1,JSON.stringify(g));
 }
+
 try{
  await page.goto(origin+'/driver/profile',{waitUntil:'domcontentloaded',timeout:30000});await openDashboard();
  await check('Tema Rota no menu do Painel do motorista (escuro)',async()=>{
   await setTheme('dark');assert.equal(await rota(),true);
-  const s=await page.evaluate(()=>({body:getComputedStyle(document.body).backgroundColor,surface:getComputedStyle(document.querySelector('.nvu-driver-surface')).backgroundColor,dock:getComputedStyle(document.querySelector('.nvu-driver-dock')).backgroundColor,dockClip:getComputedStyle(document.querySelector('.nvu-driver-dock')).clipPath,dockActive:getComputedStyle(document.querySelector('.nvu-driver-dock-item[aria-current="page"]'),'::before').clipPath,card:getComputedStyle(document.querySelector('.nvu-opg-card'),'::before').backgroundImage,status:getComputedStyle(document.querySelector('.nvu-driver-idle-workspace > .nvu-driver-status-row')).backgroundColor,plate:getComputedStyle(document.querySelector('.nvu-operation-identity')).clipPath,wordmark:getComputedStyle(document.querySelector('.nvu-wordmark')).fontFamily}));
+  const s=await page.evaluate(()=>({body:getComputedStyle(document.body).backgroundColor,surface:getComputedStyle(document.querySelector('.nvu-driver-surface')).backgroundColor,dock:getComputedStyle(document.querySelector('.nvu-driver-dock')).backgroundColor,dockClip:getComputedStyle(document.querySelector('.nvu-driver-dock')).clipPath,dockActive:getComputedStyle(document.querySelector('.nvu-driver-dock-item[aria-current="page"]'),'::before').clipPath,card:getComputedStyle(document.querySelector('.nvu-opg-shortcut'),'::before').backgroundImage,status:getComputedStyle(document.querySelector('.nvu-driver-idle-workspace > .nvu-driver-status-row')).backgroundColor,plate:getComputedStyle(document.querySelector('.nvu-operation-identity')).clipPath,wordmark:getComputedStyle(document.querySelector('.nvu-wordmark')).fontFamily}));
   assert.equal(s.body,'rgb(17, 18, 19)',JSON.stringify(s));assert.equal(s.surface,'rgb(17, 18, 19)',JSON.stringify(s));assert.equal(s.dock,'rgb(25, 27, 29)',JSON.stringify(s));assert.match(s.dockClip,/^polygon\(/,'Barra de navegação chanfrada (1.0.676): '+JSON.stringify(s));assert.match(s.dockActive,/^polygon\(/,'Aba ativa em placa inclinada: '+JSON.stringify(s));
   assert.match(s.card,/rgb\(19, 24, 26\)/,JSON.stringify(s));assert.equal(s.status,'rgb(25, 27, 29)',JSON.stringify(s));assert.match(s.plate,/^polygon/,JSON.stringify(s));assert.match(s.wordmark,/Saira NVU/);
  });
@@ -167,9 +175,9 @@ try{
   assert.match(h.h1Font,/Saira NVU/);assert(h.h1Size>=22&&h.h1Size<=27.5,"título um pouco menor que os 31px antigos: "+JSON.stringify(h));assert.equal(h.h1Align,'center');assert(Math.abs(h.h1Center-h.mid)<=2,JSON.stringify(h));assert(Math.abs(h.descCenter-h.mid)<=2,JSON.stringify(h));
   assert(h.gap>=0&&h.gap<=10,JSON.stringify(h));assert.equal(h.pBorder,'0px');assert.equal(h.pBg,'rgba(0, 0, 0, 0)');assert.equal(h.pPad,'0px');
   const menu=await page.locator('.nvu-opg').innerText();assert.doesNotMatch(menu,/DC Transportes|ativos/i);
-  assert.equal(await page.locator('.nvu-opg-heading').count(),0,'sem o título "Painel operacional"');
+  assert.equal(await page.locator('.nvu-opg-heading').count(),1,'título PAINEL OPERACIONAL visível');assert.equal((await page.locator('.nvu-opg-heading').innerText()).toLowerCase(),'painel operacional');
  });
- await check('Painel operacional: Trabalho atual e grade 3×2 inteiros acima da barra, sem rolagem interna nem da página',async()=>{
+ await check('Painel operacional: composição 1 + 2 + 4 proporcional, completa e próxima da dock
   const g=await gridState();gridShape(g);
   assert(g.bottom<=g.dockTop-8,JSON.stringify(g));assert(g.page<=2,'A página não rola: '+JSON.stringify(g));
   await page.screenshot({path:path.join(output,'motorista-escuro.png')});
@@ -215,7 +223,7 @@ try{
   assert.deepEqual(h.texts,['Painel do motorista','Suas operações, no seu ritmo.'],JSON.stringify(h));
   assert.match(h.h1Font,/Saira NVU/);assert(h.h1Size>=22&&h.h1Size<=27.5,"título um pouco menor que os 31px antigos: "+JSON.stringify(h));assert(Math.abs(h.h1Center-h.mid)<=2,JSON.stringify(h));assert(Math.abs(h.descCenter-h.mid)<=2,JSON.stringify(h));
   assert(h.gap>=0&&h.gap<=10,JSON.stringify(h));assert.equal(h.pBorder,'0px');assert.equal(h.pBg,'rgba(0, 0, 0, 0)');assert.equal(h.pPad,'0px');
-  const s=await page.evaluate(()=>{const q=s=>document.querySelector(s),cs=(s,p)=>getComputedStyle(q(s),p);const item=q('.nvu-opg-card');
+  const s=await page.evaluate(()=>{const q=s=>document.querySelector(s),cs=(s,p)=>getComputedStyle(q(s),p);const item=q('.nvu-opg-shortcut');
    return {body:getComputedStyle(document.body).backgroundColor,surface:cs('.nvu-driver-surface').backgroundColor,dock:cs('.nvu-driver-dock').backgroundColor,dockClip:cs('.nvu-driver-dock').clipPath,dockActive:cs('.nvu-driver-dock-item[aria-current="page"]','::before').clipPath,card:getComputedStyle(item,'::before').backgroundImage,edge:getComputedStyle(q('.nvu-opg-shortcut-accent')).backgroundColor,
     go:getComputedStyle(q('.nvu-opg-current-go')).borderTopColor,status:cs('.nvu-driver-idle-workspace > .nvu-driver-status-row').backgroundColor,plate:cs('.nvu-operation-identity').clipPath,
     wordmark:cs('.nvu-wordmark').fontFamily,wordmarkFill:cs('.nvu-wordmark').webkitTextFillColor,h1Fill:cs('.nvu-idle-heading h1').backgroundImage};});
