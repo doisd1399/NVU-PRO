@@ -1,4 +1,4 @@
-name: NVU unified 1.0.699 - QA, signed APK and portable Windows
+name: NVU unified 1.0.700 - QA, signed APK and portable Windows
 on:
   push:
     branches: ['integration/nvu-complete-20261212']
@@ -155,7 +155,7 @@ jobs:
             echo "NVU_BUILD_ENV=github-actions"
             echo "NVU_BUILD_ID=$GITHUB_RUN_ID"
           } >> "$GITHUB_ENV"
-      - name: Compilar, assinar e validar APK release 1.0.699
+      - name: Compilar, assinar e validar APK release 1.0.700
         if: steps.signing.outputs.ready == 'true'
         run: bash scripts/android-release.sh
       - name: Validar contrato visual horizontal R2
@@ -195,7 +195,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nvu-pro-1.0.699-B${{ github.run_number }}-A${{ github.run_attempt }}-signed-release
+          name: nvu-pro-1.0.700-B${{ github.run_number }}-A${{ github.run_attempt }}-signed-release
           path: |
             dist-apk/NVU-PRO-*-B${{ github.run_number }}-A${{ github.run_attempt }}-RELEASE.apk
             dist-apk/SHA256.txt
@@ -222,7 +222,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: nvu-pro-1.0.699-B${{ github.run_number }}-A${{ github.run_attempt }}-signed-release
+          name: nvu-pro-1.0.700-B${{ github.run_number }}-A${{ github.run_attempt }}-signed-release
           path: signed
       - name: Verificar e reunir APK e ZIP no mesmo rascunho restrito
         env:
@@ -230,7 +230,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          version=1.0.699
+          version=1.0.700
           build="B$GITHUB_RUN_NUMBER-A$GITHUB_RUN_ATTEMPT"
           tag="windows-$version-$build-$GITHUB_RUN_ID"
           apk="NVU-PRO-$version-$build-RELEASE.apk"
