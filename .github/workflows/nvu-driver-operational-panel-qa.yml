@@ -37,6 +37,14 @@ jobs:
           npm --prefix functions ci --no-audit --no-fund
           npm run qa:setup
           npx playwright install --with-deps chromium
+      - name: Preparar plugin e fixtures Windows exigidos pela suíte completa
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++-mingw-w64-x86-64-posix nsis
+          npm --prefix desktop/windows ci --omit=dev --ignore-scripts --no-audit --no-fund
+          NVU_WINDOWS_CROSS=1 npm --prefix desktop/windows run plugin:build
+          cd desktop/windows/tests/fixtures
+          makensis -V2 nsis-crc.nsi
       - name: Typecheck, lint e build Web
         run: |
           npx tsc --noEmit -p .

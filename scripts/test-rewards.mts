@@ -322,8 +322,12 @@ test("Painel do motorista: sem card de empresa; lista de opções (Trabalho atua
   const grid = readFileSync("src/components/driver/DriverOperationalPanel.tsx", "utf8");
   assert.match(panel, /const cards = !horizontal && !landscape;/); assert.match(panel, /<DriverStatusRow[\s\S]*<DriverOperationalPanel/, "em pé, os cartões ficam abaixo do status");
   assert.match(panel, /\.map\(\(\{ id: itemId, badge, onSelect \}\) => \(\{ id: itemId, badge, onSelect \}\)\)/, "cada cartão usa o onSelect do item da lista");
-  for (const [id, title, description] of [["works", "Trabalhos", "Gerenciar tarefas"], ["history", "Histórico", "Operações realizadas"], ["wallet", "Carteira", "Financeiro e recebimentos"], ["competitions", "Arena NVU", "Desafios e eventos"], ["profile", "Perfil", "Seus dados e conta"], ["achievements", "Conquistas", "Metas e resultados"]])
-    assert.match(grid, new RegExp(`${id}: \\{ title: "${title}", description: "${description}"`), id);
+  assert.match(grid, /works:\\s*\\{\\s*title: "Trabalhos",\\s*description: "Gerencie suas operações"/, "Trabalhos usa a descrição aprovada no novo cartão horizontal");
+  assert.match(grid, /history:\\s*\\{\\s*title: "Histórico",\\s*description: "Consulte operações realizadas"/, "Histórico usa a descrição aprovada no novo cartão horizontal");
+  for (const [id, title] of [["wallet", "Carteira"], ["competitions", "Arena NVU"], ["profile", "Perfil"], ["achievements", "Conquistas"]]) {
+    assert.match(grid, new RegExp(`${id}:\\s*\\{\\s*title: "${title}"`), id);
+    assert.doesNotMatch(grid, new RegExp(`${id}:\\s*\\{[^}]*description:`), `${id} permanece compacto, sem descrição`);
+  }
   assert.match(panel, /<span>Trabalhos recebidos<\/span>/); assert.doesNotMatch(panel, /Encaminhamentos da empresa/);
   assert.match(dash, /works=\{<>[\s\S]*solicitarTrabalhoCard[\s\S]*filaOperacionalSection[\s\S]*Fila operacional/);
   assert.match(ws, /\.nvu-idle-menu-item \{/); assert.match(ws, /\.nvu-idle-menu-arrow \{/);
