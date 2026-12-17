@@ -38,7 +38,10 @@ for (const [name, text] of [["serviço", body(service, "private boolean rebuildD
 assert.match(body(probe, "private boolean installReceiptReader("), /display\.setSurface\(next\.getSurface\(\)\)/);
 assert.match(body(service, "private boolean rebuildDirectCaptureReader()"), /virtualDisplay\.setSurface\(next\.getSurface\(\)\)/);
 assert.match(body(service, "private boolean rebuildDirectCaptureReader()"), /next\.close\(\);\s*throw error;/, "não vaza o leitor novo se falhar");
-assert.match(probe, /public static boolean rebuildReceiptReader\(SimpleAutomationService owner\)/);
+// O dono do leitor é a interface do recibo; o serviço de captura a implementa e chama a reconstrução.
+assert.match(probe, /public static boolean rebuildReceiptReader\(ProReceiptFrameSink owner\)/);
+assert.match(service, /public (?:final )?class SimpleAutomationService extends [A-Za-z.]+ implements ProReceiptFrameSink/);
+assert.match(body(service, "private boolean rebuildCaptureReaderIfSilent()"), /ProOverlayProbeService\.rebuildReceiptReader\(this\)/);
 
 // 4) Orçamentos separados: os pedidos feitos sem nenhuma leitura não gastam os das novas tentativas do OCR.
 const fresh = body(service, "private void requestFreshCaptureFrame()");
