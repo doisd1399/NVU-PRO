@@ -322,8 +322,8 @@ test("Painel do motorista: sem card de empresa; lista de opções (Trabalho atua
   const grid = readFileSync("src/components/driver/DriverOperationalPanel.tsx", "utf8");
   assert.match(panel, /const cards = !horizontal && !landscape;/); assert.match(panel, /<DriverStatusRow[\s\S]*<DriverOperationalPanel/, "em pé, os cartões ficam abaixo do status");
   assert.match(panel, /\.map\(\(\{ id: itemId, badge, onSelect \}\) => \(\{ id: itemId, badge, onSelect \}\)\)/, "cada cartão usa o onSelect do item da lista");
-  assert.match(grid, /works:\\s*\\{\\s*title: "Trabalhos",\\s*description: "Gerencie suas operações"/, "Trabalhos usa a descrição aprovada no novo cartão horizontal");
-  assert.match(grid, /history:\\s*\\{\\s*title: "Histórico",\\s*description: "Consulte operações realizadas"/, "Histórico usa a descrição aprovada no novo cartão horizontal");
+  assert.match(grid, /works:\s*\{\s*title: "Trabalhos",\s*description: "Gerencie suas operações"/, "Trabalhos usa a descrição aprovada no novo cartão horizontal");
+  assert.match(grid, /history:\s*\{\s*title: "Histórico",\s*description: "Consulte operações realizadas"/, "Histórico usa a descrição aprovada no novo cartão horizontal");
   for (const [id, title] of [["wallet", "Carteira"], ["competitions", "Arena NVU"], ["profile", "Perfil"], ["achievements", "Conquistas"]]) {
     assert.match(grid, new RegExp(`${id}:\\s*\\{\\s*title: "${title}"`), id);
     assert.doesNotMatch(grid, new RegExp(`${id}:\\s*\\{[^}]*description:`), `${id} permanece compacto, sem descrição`);
