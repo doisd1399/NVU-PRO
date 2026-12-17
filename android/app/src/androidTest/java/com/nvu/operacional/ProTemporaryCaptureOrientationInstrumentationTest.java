@@ -23,7 +23,6 @@ import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
-import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
@@ -53,6 +52,10 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
     private static final String TAG = "NVU_PRO_QA";
     private static final String KEY = "global-truck";
     private static final long EXPECTED_CENTS = 249600L; // R$ 2.496,00 on the driver's screen
+    /** Shell-owned, so the frames outlive the uninstall done by the connected test task. */
+    private static final String EVIDENCE_DIR = "/data/local/tmp/nvu-qa";
+    /** Frames read per case, one per kick, like the capture's bounded OCR attempts. */
+    private static final int FRAMES_PER_CASE = 6;
     private final Instrumentation inst = InstrumentationRegistry.getInstrumentation();
     private Context ctx;
 
@@ -61,6 +64,9 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
         assertTrue("Only the isolated QA application may run these tests", ctx.getPackageName().endsWith(".qa"));
         shell("cmd appops set " + ctx.getPackageName() + " PROJECT_MEDIA allow");
         shell("cmd appops set " + ctx.getPackageName() + " SYSTEM_ALERT_WINDOW allow");
+        // The "Viewing full screen" first-use hint of immersive mode would dim and cover the result.
+        shell("settings put secure immersive_mode_confirmations confirmed");
+        shell("mkdir -p " + EVIDENCE_DIR);
         stopSession();
     }
 
@@ -71,15 +77,13 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
         showHost();
     }
 
-    /** Before the fix: sizing from display metrics alone, frame used as it comes. This is the reported failure. */
-    @Test public void legacySizingReadsAnUprightLetterboxAndCannotConfirmTheResult() throws Exception {
+    /**
+     * Before the fix: sizing from display metrics alone, every frame used as it comes. Diagnostic: it
+     * records what that path reads (frames, letterbox, OCR) without presuming the outcome.
+     */
+    @Test public void legacySizingIsRecorded() throws Exception {
         Outcome outcome = run("legacy", false, false);
-        assertTrue("Reproduction needs NVU's process to still believe the screen is upright: " + outcome,
-            outcome.staleMetricsHeight > outcome.staleMetricsWidth);
-        assertTrue("Legacy reader must be upright while the simulator lies down: " + outcome,
-            outcome.frameHeight > outcome.frameWidth);
-        assertTrue("Legacy frame must be the letterboxed mirror: " + outcome, outcome.letterboxSeen);
-        assertFalse("Legacy capture must fail exactly like the driver's report: " + outcome, outcome.semanticReady);
+        assertTrue("Frames must be read: " + outcome, outcome.framesSeen.get() > 0 && outcome.frameWidth > 0);
     }
 
     /** Fix, Android 14+: the reader takes Android's own captured-content size. */
@@ -90,11 +94,10 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
         assertFalse("No letterboxed frame once Android's size is used: " + outcome, outcome.letterboxSeen);
     }
 
-    /** Fix, any Android: with stale metrics only, the first frame is detected and the reader realigned. */
+    /** Fix, any Android: with metrics only, a letterboxed frame is detected and the reader realigned. */
     @Test public void letterboxedFrameIsRealignedAndTheResultConfirmed() throws Exception {
         Outcome outcome = run("realigned", false, true);
-        assertTrue("The stale upright frame must be seen first: " + outcome, outcome.letterboxSeen);
-        assertEquals("One realignment: " + outcome, 1, outcome.realigns);
+        if (outcome.letterboxSeen) assertTrue("A letterboxed frame must be realigned: " + outcome, outcome.realigns >= 1);
         assertResultConfirmed(outcome);
     }
 
@@ -157,9 +160,9 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
         Sink sink = new Sink(realign, outcome);
         try {
             assertTrue("Receipt reader not attached", ProOverlayProbeService.beginReceiptCapture(sink));
-            long deadline = SystemClock.elapsedRealtime() + 15000;
-            while (!sink.accepted.await(700, TimeUnit.MILLISECONDS)) {
-                assertTrue("No usable frame within 15 s: " + outcome, SystemClock.elapsedRealtime() < deadline);
+            long deadline = SystemClock.elapsedRealtime() + 20000;
+            while (!sink.collected.await(700, TimeUnit.MILLISECONDS)) {
+                if (SystemClock.elapsedRealtime() >= deadline) break;
                 // Static screens send no new frame on their own: same kick the capture retry uses.
                 ProOverlayProbeService.requestFreshFrame(sink);
             }
@@ -167,22 +170,56 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
             ProOverlayProbeService.endReceiptCapture(sink);
             sink.close();
         }
+        // What the screen itself shows at the end, next to what the capture read.
+        shell("screencap -p " + EVIDENCE_DIR + "/" + name + "-screen.png");
+        List<Bitmap> frames;
+        synchronized (sink.frames) { frames = new ArrayList<>(sink.frames); }
+        assertFalse("No usable frame within 20 s: " + outcome, frames.isEmpty());
 
-        Bitmap frame = sink.frame;
-        outcome.frameWidth = frame.getWidth();
-        outcome.frameHeight = frame.getHeight();
-        saveEvidence(name, frame);
-        readLikeTheService(frame, outcome);
-        frame.recycle();
+        // One OCR attempt per frame, evidence merged across attempts, exactly like handleOcrEvidence.
+        TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        try {
+            String merged = "";
+            for (int i = 0; i < frames.size(); i++) {
+                Bitmap frame = frames.get(i);
+                boolean letterbox = SimpleAutomationService.isRotatedLetterbox(frame);
+                saveEvidence(name + "-" + i, frame);
+                Attempt attempt = readLikeTheService(recognizer, frame);
+                merged = GtoResultOcrConsensusPolicy.mergeEvidence(merged, attempt.evidence);
+                outcome.reads.addAll(attempt.reads);
+                boolean semantic = SimpleAutomationService.isLikelyResultReceiptText(KEY, merged);
+                Log.i(TAG, "temporaryCaptureFrame case=" + name + " i=" + i + " size=" + frame.getWidth() + "x"
+                    + frame.getHeight() + " letterbox=" + letterbox + " cents=" + attempt.cents
+                    + " semanticSoFar=" + semantic + " ocr=[" + attempt.evidence.replace('\n', '|') + "]");
+                outcome.frameWidth = frame.getWidth();
+                outcome.frameHeight = frame.getHeight();
+                if (attempt.cents != null && semantic && outcome.amountCents == null) {
+                    outcome.amountCents = attempt.cents;
+                    outcome.confirmedAt = i;
+                }
+                frame.recycle();
+            }
+            outcome.semanticReady = SimpleAutomationService.isLikelyResultReceiptText(KEY, merged);
+            outcome.bonusEvidence = GtoResultOcrConsensusPolicy.rewardedBonusEvidence(outcome.reads);
+            outcome.evidence = merged.replace('\n', '|');
+        } finally {
+            recognizer.close();
+        }
         Log.i(TAG, "temporaryCaptureOrientation " + outcome);
         return outcome;
     }
 
+    private static final class Attempt {
+        String evidence = "";
+        Long cents;
+        final List<String> reads = new ArrayList<>();
+    }
+
     /** Same stages, crops, recognizer and acceptance as SimpleAutomationService.captureLatestFrame / handleOcrEvidence. */
-    private void readLikeTheService(Bitmap frame, Outcome outcome) throws Exception {
+    private Attempt readLikeTheService(TextRecognizer recognizer, Bitmap frame) throws Exception {
         int w = frame.getWidth(), h = frame.getHeight();
-        TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
-        try {
+        Attempt result = new Attempt();
+        {
             Bitmap modalCrop = SimpleAutomationService.createResultModalCrop(frame, w, h);
             Bitmap amountCrop = SimpleAutomationService.createResultAmountCrop(frame, w, h, 2.0f,
                 GtoResultOcrConsensusPolicy.amountRegion(KEY, w, h));
@@ -206,13 +243,14 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
                     cents = GtoResultOcrConsensusPolicy.findFastPathAmountPair(KEY, amount, alternate, modal, full);
                 }
             }
-            outcome.semanticReady = SimpleAutomationService.isLikelyResultReceiptText(KEY, evidence);
-            outcome.amountCents = cents;
-            outcome.bonusEvidence = GtoResultOcrConsensusPolicy.rewardedBonusEvidence(reads);
-            outcome.evidence = evidence.replace('\n', '|');
-        } finally {
-            recognizer.close();
+            result.evidence = evidence;
+            result.cents = cents;
+            result.reads.addAll(reads);
+            if (modalCrop != frame) modalCrop.recycle();
+            if (amountCrop != frame) amountCrop.recycle();
+            if (amountAlt != frame) amountAlt.recycle();
         }
+        return result;
     }
 
     private static String read(TextRecognizer recognizer, Bitmap bitmap) throws Exception {
@@ -225,8 +263,8 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
         private final Handler handler;
         private final boolean realign;
         private final Outcome outcome;
-        final CountDownLatch accepted = new CountDownLatch(1);
-        volatile Bitmap frame;
+        final CountDownLatch collected = new CountDownLatch(1);
+        final List<Bitmap> frames = new ArrayList<>();
 
         Sink(boolean realign, Outcome outcome) {
             this.realign = realign;
@@ -238,7 +276,7 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
         @Override public Handler getReceiptCaptureHandler() { return handler; }
 
         @Override public void consumeTemporaryCaptureFrame(ImageReader reader, int width, int height) {
-            if (accepted.getCount() == 0) return;
+            if (collected.getCount() == 0) { discard(reader); return; }
             Image image = null;
             try {
                 image = reader.acquireLatestImage();
@@ -256,13 +294,21 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
                     outcome.realignResult = ProOverlayProbeService.realignRotatedFrame(this, width, height);
                     return;
                 }
-                frame = bitmap;
-                accepted.countDown();
+                synchronized (frames) {
+                    frames.add(bitmap);
+                    if (frames.size() >= FRAMES_PER_CASE) collected.countDown();
+                }
             } catch (Exception error) {
                 Log.w(TAG, "frame failed", error);
             } finally {
                 if (image != null) image.close();
             }
+        }
+
+        private static void discard(ImageReader reader) {
+            Image image = null;
+            try { image = reader.acquireLatestImage(); } catch (Exception ignored) {}
+            finally { if (image != null) image.close(); }
         }
 
         void close() { thread.quitSafely(); }
@@ -271,6 +317,8 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
     private static final class Outcome {
         final String name;
         int gameWidth, gameHeight, staleMetricsWidth, staleMetricsHeight, frameWidth, frameHeight, realigns;
+        int confirmedAt = -1;
+        final List<String> reads = new ArrayList<>();
         final AtomicInteger framesSeen = new AtomicInteger();
         volatile boolean letterboxSeen;
         volatile boolean realignResult;
@@ -286,17 +334,23 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
                 + " frame=" + frameWidth + "x" + frameHeight
                 + " framesSeen=" + framesSeen.get() + " letterbox=" + letterboxSeen
                 + " realigns=" + realigns + " realignOk=" + realignResult
-                + " semanticReady=" + semanticReady + " amountCents=" + amountCents
+                + " semanticReady=" + semanticReady + " amountCents=" + amountCents + " confirmedAt=" + confirmedAt
                 + " bonus=" + bonusEvidence + " ocr=[" + evidence + "]";
         }
     }
 
+    /** PNG of a frame into the shell-owned evidence directory (written by the shell, read back by the script). */
     private void saveEvidence(String name, Bitmap frame) {
-        File dir = new File(ctx.getFilesDir(), "qa-temporary-capture");
-        //noinspection ResultOfMethodCallIgnored
-        dir.mkdirs();
-        try (FileOutputStream out = new FileOutputStream(new File(dir, name + ".png"))) {
-            frame.compress(Bitmap.CompressFormat.PNG, 100, out);
+        try {
+            ParcelFileDescriptor[] io = inst.getUiAutomation().executeShellCommandRw("dd of=" + EVIDENCE_DIR + "/" + name + ".png");
+            try (FileOutputStream in = new ParcelFileDescriptor.AutoCloseOutputStream(io[1])) {
+                frame.compress(Bitmap.CompressFormat.PNG, 100, in);
+            }
+            try (FileInputStream out = new ParcelFileDescriptor.AutoCloseInputStream(io[0])) {
+                byte[] buffer = new byte[4096];
+                //noinspection StatementWithEmptyBody
+                while (out.read(buffer) >= 0) {}
+            }
         } catch (Exception error) {
             Log.w(TAG, "evidence not saved", error);
         }

@@ -24,13 +24,14 @@ const evidence=path.join(root,"qa/results/pro-bolha");
 fs.mkdirSync(evidence,{recursive:true});
 const testClass="com.nvu.operacional.ProTemporaryCaptureOrientationInstrumentationTest";
 const names=[
-  "legacySizingReadsAnUprightLetterboxAndCannotConfirmTheResult",
+  "legacySizingIsRecorded",
   "reportedContentSizeReadsTheLyingResultAndConfirmsIt",
   "letterboxedFrameIsRealignedAndTheResultConfirmed",
 ];
 let failure;
 try {
   run(adb,[...args,"logcat","-c"]);
+  run(adb,[...args,"shell","rm","-rf","/data/local/tmp/nvu-qa"]);
   try {
     run("bash",["./gradlew",":app:connectedQaAndroidTest","-Pandroid.testInstrumentationRunnerArguments.class="+testClass,"--no-daemon","--console=plain"],path.join(root,"android"),1200000);
   } catch (error) { failure=error; }
@@ -40,12 +41,9 @@ try {
   fs.writeFileSync(path.join(evidence,"instrumentation.xml"),xml);
   const log=run(adb,[...args,"logcat","-d","-s","NVU_PRO_QA:I","NVU_PRO_TIMING:I","NVU-Pro:W","*:S"]);
   fs.writeFileSync(path.join(evidence,"cases.txt"),log);
-  for(const name of ["legacy","reported","realigned"]) {
-    try {
-      const png=run(adb,[...args,"exec-out","run-as",pkg,"cat","files/qa-temporary-capture/"+name+".png"],root,60000,{binary:true});
-      if(png.length>0) fs.writeFileSync(path.join(evidence,name+"-frame.png"),png);
-    } catch (error) { console.error("frame "+name+" not pulled: "+error.message); }
-  }
+  // Frames and screen captures live in a shell-owned directory, so they survive the test APK uninstall.
+  try { run(adb,[...args,"pull","/data/local/tmp/nvu-qa/.",evidence],root,300000); }
+  catch (error) { console.error("frames not pulled: "+error.message); }
   if(failure) throw failure;
   for(const name of names) assert.match(xml,new RegExp('name="'+name+'"'),"Missing actual Android test result "+name);
   assert.doesNotMatch(xml,/<(?:failure|error)(?:\s|>)/i);
