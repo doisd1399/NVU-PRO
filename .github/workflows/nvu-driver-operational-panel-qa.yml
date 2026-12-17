@@ -41,8 +41,16 @@ jobs:
           npx tsc --noEmit -p .
           npm run lint
           npm run build
-      - name: QA completo da fonte atual (sem APK e sem release)
-        run: npm run qa
+      - name: Iniciar emuladores Firebase para os testes visuais
+        run: |
+          nohup npx firebase emulators:start --config firebase.e2e.json --only auth,firestore,storage,functions --project demo-nvu-v36-4-staging > "$RUNNER_TEMP/nvu-firebase-emulators.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/nvu-firebase-emulators.pid"
+          ready=0
+          for attempt in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8085/ >/dev/null 2>&1 && curl -fsS http://127.0.0.1:9099/ >/dev/null 2>&1; then ready=1; break; fi
+            sleep 2
+          done
+          if [[ "$ready" != 1 ]]; then cat "$RUNNER_TEMP/nvu-firebase-emulators.log"; exit 1; fi
       - name: Testes específicos do Painel do Motorista
         env:
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8085
@@ -52,6 +60,13 @@ jobs:
         run: |
           node scripts/test-driver-idle-panel-492.mjs
           node scripts/test-rota-675-driver-ui.mjs
+      - name: Encerrar emuladores de teste
+        if: always()
+        run: |
+          if [[ -f "$RUNNER_TEMP/nvu-firebase-emulators.pid" ]]; then kill "$(cat "$RUNNER_TEMP/nvu-firebase-emulators.pid")" 2>/dev/null || true; fi
+          pkill -f 'firebase emulators:start' 2>/dev/null || true
+      - name: QA completo da fonte atual (sem APK e sem release)
+        run: npm run qa
       - name: Guardar relatórios e capturas
         if: always()
         uses: actions/upload-artifact@v4
