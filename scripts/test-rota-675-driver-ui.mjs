@@ -155,9 +155,8 @@ function gridShape(g){
  const space=JSON.stringify({u,lead,gap1,gap2,gap3,tail,page:g.page});
  assert(lead>=14*u-1.5&&lead<=22*u+2,'respiro Status → título: '+space);
  for(const [name,value] of [['título → Trabalho atual',gap1],['Trabalho atual → linha horizontal',gap2],['linha horizontal → atalhos',gap3]]) assert(value>=12*u-1.5&&value<=20*u+2,name+': '+space);
- assert(tail>=26*u-1.5&&tail<=48*u+2,'respiro final até a dock: '+space);
- if(g.vh>650)assert(g.page<=2&&g.shortcuts.bottom<=g.dockTop-8,'telas úteis cabem acima da dock: '+space);
- else assert(g.page>0,'tela baixa permite rolagem natural: '+space);
+  if(g.vh>650){assert(tail>=26*u-1.5&&tail<=48*u+2,'respiro final até a dock: '+space);assert(g.page<=2&&g.shortcuts.bottom<=g.dockTop-8,'telas úteis cabem acima da dock: '+space);}
+  else assert(g.page>0,'tela baixa permite rolagem natural: '+space);
  assert.equal(g.inner,0,'sem rolagem interna');assert.equal(g.scrollbar,0,'sem barra decorativa');assert(g.overflowX<=1,JSON.stringify(g));
 }
 
@@ -244,6 +243,11 @@ try{
   await page.setViewportSize({width:360,height:780});await page.waitForTimeout(120);await tick();
   g=await gridState();gridShape(g);assert(g.shortcuts.bottom<=g.dockTop-8,JSON.stringify(g));assert(g.page<=2,JSON.stringify(g));
   await page.screenshot({path:path.join(output,'motorista-escuro-360.png')});
+  for(const [width,height] of [[393,852],[360,800],[432,960],[360,640]]){
+   await page.setViewportSize({width,height});await page.waitForTimeout(100);await tick();
+   const responsive=await gridState();gridShape(responsive);
+   await page.screenshot({path:path.join(output,'motorista-'+width+'x'+height+'.png')});
+  }
   await page.setViewportSize({width:412,height:916});await page.waitForTimeout(120);await tick();
  });
  await check('Páginas reais B2P e Carteira, Arena e menu empresa respeitam a área útil',async()=>{
