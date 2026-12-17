@@ -1,0 +1,82 @@
+name: NVU PRO - bolha temporária no AVD (resultado deitado)
+on:
+  push:
+    branches: ['claude/nvu-pro-bolha-conclusao']
+    paths:
+      - 'android/**'
+      - 'scripts/qa/pro-bolha-orientation-instrumented.mjs'
+      - '.github/workflows/nvu-pro-bolha-android.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;36.0.0 platform-tools emulator system-images;android-35;default;x86_64'
+      - name: Preparar recursos do aplicativo de teste
+        run: npm ci --no-audit --no-fund
+      - name: Usar espelho do Maven Central no runner de teste
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/nvu-qa.gradle" <<'GRADLE'
+          beforeProject { project ->
+            [project.buildscript.repositories, project.repositories].each { repos ->
+              repos.google()
+              repos.maven { url = project.uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+            }
+          }
+          GRADLE
+      - name: Compilar APK QA e testes de unidade
+        run: |
+          npm run build
+          node node_modules/@capacitor/cli/bin/capacitor sync android
+          node scripts/prepare-capacitor-assets.mjs
+          cd android
+          ./gradlew :app:testQaUnitTest :app:assembleQa :app:assembleQaAndroidTest --no-daemon --console=plain
+          test -s app/build/outputs/apk/qa/app-qa.apk
+          test -f app/build/test-results/testQaUnitTest/TEST-com.nvu.operacional.ProCaptureGeometryTest.xml
+          test -f app/build/test-results/testQaUnitTest/TEST-com.nvu.operacional.GtoResultOcrConsensusPolicyTest.xml
+      - name: Habilitar aceleração KVM do Android quando disponível
+        run: |
+          if [[ -e /dev/kvm ]]; then
+            sudo chmod 666 /dev/kvm
+          else
+            echo "::warning::KVM não está disponível neste runner; o emulador seguirá em TCG."
+          fi
+      - name: Bolha temporária com NVU em pé e simulador deitado (tela 1220x2712 como a do motorista)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_7_pro
+          disable-animations: true
+          emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -cores 4 -memory 4096'
+          script: |
+            bash -e -c 'adb wait-for-device; sleep 45; test "$(adb shell getprop sys.boot_completed | tr -d "\\r")" = 1; adb shell wm size 1220x2712; adb shell wm density 440; adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0; adb shell input keyevent 82; sleep 5; adb shell wm size; node scripts/qa/pro-bolha-orientation-instrumented.mjs'
+      - name: Guardar evidências de teste
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pro-bolha-qa-${{ github.run_attempt }}
+          path: |
+            qa/results/pro-bolha/
+            android/app/build/test-results/testQaUnitTest/
+            android/app/build/outputs/androidTest-results/
+          if-no-files-found: error
+          retention-days: 14

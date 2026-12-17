@@ -36,7 +36,15 @@ public final class ProOverlayProbeService extends Service {
     private Handler frameHandler;
     private int frameWidth;
     private int frameHeight;
-    private volatile SimpleAutomationService receiptOwner;
+    // Size of the captured screen as Android reports it (Android 14+), and the size chosen after a
+    // frame proved the reader's orientation wrong. Both beat the process's display metrics.
+    private volatile int capturedContentWidth;
+    private volatile int capturedContentHeight;
+    private volatile int realignedWidth;
+    private volatile int realignedHeight;
+    /** Isolated Android QA only: false reproduces the sizing from display metrics alone. */
+    static volatile boolean useCapturedContentSize = true;
+    private volatile ProReceiptFrameSink receiptOwner;
     private volatile boolean finished;
     private volatile boolean ready;
     private static volatile ProOverlayProbeService active;
@@ -47,7 +55,7 @@ public final class ProOverlayProbeService extends Service {
      */
     public static boolean isSessionLive() { return active != null && !active.finished; }
     /** Consume receipt frames from the existing authorized virtual display. */
-    public static boolean beginReceiptCapture(SimpleAutomationService owner) {
+    public static boolean beginReceiptCapture(ProReceiptFrameSink owner) {
         ProOverlayProbeService session = active;
         return session != null && session.ready && session.attachReceiptReader(owner);
     }
@@ -57,7 +65,7 @@ public final class ProOverlayProbeService extends Service {
      * result screen therefore never sends a second frame; re-binding the output surface
      * makes the display compose again so a failed read can be retried on fresh pixels.
      */
-    public static void requestFreshFrame(SimpleAutomationService owner) {
+    public static void requestFreshFrame(ProReceiptFrameSink owner) {
         ProOverlayProbeService session = active;
         if (session != null) session.rebindSurface(owner);
     }
@@ -67,12 +75,12 @@ public final class ProOverlayProbeService extends Service {
      * screen size and bind it to the SAME virtual display. A second createVirtualDisplay on one
      * MediaProjection is refused by Android 14+, so the display and the grant are never recreated.
      */
-    public static boolean rebuildReceiptReader(SimpleAutomationService owner) {
+    public static boolean rebuildReceiptReader(ProReceiptFrameSink owner) {
         ProOverlayProbeService session = active;
         return session != null && session.rebuildReader(owner);
     }
 
-    private synchronized boolean rebuildReader(SimpleAutomationService owner) {
+    private synchronized boolean rebuildReader(ProReceiptFrameSink owner) {
         if (owner == null || receiptOwner != owner || finished || display == null || projection == null) return false;
         try {
             return installReceiptReader(owner, true);
@@ -82,7 +90,7 @@ public final class ProOverlayProbeService extends Service {
         }
     }
 
-    private synchronized void rebindSurface(SimpleAutomationService owner) {
+    private synchronized void rebindSurface(ProReceiptFrameSink owner) {
         if (receiptOwner != owner || finished || display == null || reader == null) return;
         try {
             ImageReader expected = reader;
@@ -101,12 +109,12 @@ public final class ProOverlayProbeService extends Service {
         }
     }
 
-    public static void endReceiptCapture(SimpleAutomationService owner) {
+    public static void endReceiptCapture(ProReceiptFrameSink owner) {
         ProOverlayProbeService session = active;
         if (session != null) session.detachReceiptReader(owner);
     }
 
-    private synchronized boolean attachReceiptReader(SimpleAutomationService owner) {
+    private synchronized boolean attachReceiptReader(ProReceiptFrameSink owner) {
         if (owner == null || finished || reader == null || display == null || projection == null) return false;
         if (receiptOwner != null && receiptOwner != owner) return false;
         try {
@@ -119,20 +127,50 @@ public final class ProOverlayProbeService extends Service {
         }
     }
 
+    /**
+     * The frame just read holds the screen turned the other way (see {@link ProCaptureGeometry}): the
+     * reader was sized from a stale orientation. Rebuild it once with the two sides swapped, on the
+     * same display and grant. The caller must drop that frame and stop polling the previous reader.
+     */
+    public static boolean realignRotatedFrame(ProReceiptFrameSink owner, int frameWidth, int frameHeight) {
+        ProOverlayProbeService session = active;
+        return session != null && session.realign(owner, frameWidth, frameHeight);
+    }
+
+    private synchronized boolean realign(ProReceiptFrameSink owner, int width, int height) {
+        if (owner == null || receiptOwner != owner || finished || display == null || projection == null) return false;
+        if (width != frameWidth || height != frameHeight) return false; // already replaced
+        try {
+            realignedWidth = height;
+            realignedHeight = width;
+            return installReceiptReader(owner, true);
+        } catch (Exception error) {
+            realignedWidth = 0;
+            realignedHeight = 0;
+            android.util.Log.w("NVU-Pro", "Falha ao alinhar a captura à tela", error);
+            return false;
+        }
+    }
+
     /** Points the shared display at a reader of the current screen size, optionally forcing a new reader. */
-    private boolean installReceiptReader(SimpleAutomationService owner, boolean forceNewReader) {
+    private boolean installReceiptReader(ProReceiptFrameSink owner, boolean forceNewReader) {
         DisplayMetrics metrics = new DisplayMetrics();
         WindowManager windows = (WindowManager) getSystemService(WINDOW_SERVICE);
         if (windows == null) return false;
+        // Metrics alone can keep the orientation NVU was left in (see ProCaptureGeometry).
         windows.getDefaultDisplay().getRealMetrics(metrics);
-        int width = Math.max(1, metrics.widthPixels);
-        int height = Math.max(1, metrics.heightPixels);
+        boolean reported = useCapturedContentSize;
+        int[] size = ProCaptureGeometry.receiptFrameSize(
+            reported ? capturedContentWidth : 0, reported ? capturedContentHeight : 0,
+            realignedWidth, realignedHeight, metrics.widthPixels, metrics.heightPixels);
+        int width = size[0];
+        int height = size[1];
         if (!forceNewReader && width == frameWidth && height == frameHeight) return true;
         // A static result may be composed exactly once. Subscribe before binding the
         // surface, and never reuse the idle reader (it may still have discard callbacks).
         ImageReader next = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2);
         ImageReader previous = reader;
-        SimpleAutomationService previousOwner = receiptOwner;
+        ProReceiptFrameSink previousOwner = receiptOwner;
         try {
             next.setOnImageAvailableListener(source -> {
                 if (reader == source && receiptOwner == owner && !finished) {
@@ -158,15 +196,18 @@ public final class ProOverlayProbeService extends Service {
         return true;
     }
 
-    private synchronized void resizeReceiptReader(SimpleAutomationService owner) {
+    private synchronized void resizeReceiptReader(ProReceiptFrameSink owner) {
         if (finished || receiptOwner != owner || display == null) return;
         try { installReceiptReader(owner, false); }
         catch (RuntimeException error) { android.util.Log.w("NVU-Pro", "Falha ao redimensionar captura", error); }
     }
 
-    private synchronized void detachReceiptReader(SimpleAutomationService owner) {
+    private synchronized void detachReceiptReader(ProReceiptFrameSink owner) {
         if (receiptOwner != owner) return;
         receiptOwner = null;
+        // A realignment belongs to one receipt; the next one starts from Android's report again.
+        realignedWidth = 0;
+        realignedHeight = 0;
         if (!finished && reader != null) reader.setOnImageAvailableListener(this::discardFrame, frameHandler);
     }
 
@@ -217,7 +258,14 @@ public final class ProOverlayProbeService extends Service {
             if (projection == null) throw new IllegalStateException("Captura não iniciada");
             projection.registerCallback(new MediaProjection.Callback() {
                 @Override public void onCapturedContentResize(int width, int height) {
-                    SimpleAutomationService owner = receiptOwner;
+                    // Android's own size of the captured screen, in its current orientation. Kept
+                    // even with no receipt running: the simulator usually turns the screen long
+                    // before the driver finishes the trip.
+                    if (width > 0 && height > 0) {
+                        capturedContentWidth = width;
+                        capturedContentHeight = height;
+                    }
+                    ProReceiptFrameSink owner = receiptOwner;
                     if (owner != null && width > 0 && height > 0) {
                         owner.getReceiptCaptureHandler().post(() -> resizeReceiptReader(owner));
                     }

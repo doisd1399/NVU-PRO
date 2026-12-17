@@ -10,5 +10,12 @@
         4. fake native Firebase resources (res/values/qa-firebase.xml, no production key or sender id).
       This file only exists in the qa source set: release and debug variants are not affected.
     -->
-    <application android:networkSecurityConfig="@xml/qa_network_security_config" />
+    <application android:networkSecurityConfig="@xml/qa_network_security_config">
+        <!-- QA only: NVU left upright in the background (ProTemporaryCaptureOrientationInstrumentationTest). -->
+        <activity
+            android:name=".QaPortraitHostActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppTheme.NoActionBar" />
+    </application>
 </manifest>

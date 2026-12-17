@@ -76,7 +76,7 @@ import java.util.Set;
  * a local simple-mode session snapshot and the one-shot MediaProjection receipt
  * capture flow used after the driver finishes a route.
  */
-public final class SimpleAutomationService extends Service {
+public final class SimpleAutomationService extends Service implements ProReceiptFrameSink {
     // Responsibility boundary: capture/permission and overlay lifecycle are
     // explicit collaborators; receipt submission remains an adapter.
     private final GtoServiceBoundaries serviceBoundaries = new GtoServiceBoundaries();
@@ -283,6 +283,9 @@ public final class SimpleAutomationService extends Service {
     private final java.util.concurrent.atomic.AtomicBoolean captureRetryScheduled = new java.util.concurrent.atomic.AtomicBoolean(false);
     private volatile Long captureToe3PreviousAmount;
     private volatile String captureOcrDebug = "";
+    // Frames dropped because they held the screen turned the other way (see ProCaptureGeometry).
+    private volatile int captureRotationRealigns;
+    private static final int CAPTURE_MAX_ROTATION_REALIGNS = 2;
     private long captureStartedAt;
     private volatile long captureStartedElapsedAt;
     private static final long CAPTURE_FRAME_WARMUP_MS = 250L;
@@ -2044,9 +2047,9 @@ public final class SimpleAutomationService extends Service {
         }
     }
 
-    Handler getReceiptCaptureHandler() { return captureHandler; }
+    @Override public Handler getReceiptCaptureHandler() { return captureHandler; }
 
-    void consumeTemporaryCaptureFrame(ImageReader reader, int width, int height) {
+    @Override public void consumeTemporaryCaptureFrame(ImageReader reader, int width, int height) {
         if (temporaryReceiptCapture) captureLatestFrame(reader, width, height);
     }
 
@@ -2199,18 +2202,27 @@ public final class SimpleAutomationService extends Service {
             captureFramesSeen += 1;
             long warmupUntil = prefs.getLong("captureWarmupUntil", captureStartedAt + CAPTURE_FRAME_WARMUP_MS);
             if (!temporaryReceiptCapture && System.currentTimeMillis() < warmupUntil) return;
-            Image.Plane[] planes = image.getPlanes();
-            if (planes == null || planes.length == 0) return;
-            java.nio.ByteBuffer buffer = planes[0].getBuffer();
-            int pixelStride = planes[0].getPixelStride();
-            int rowStride = planes[0].getRowStride();
-            int rowPadding = Math.max(0, rowStride - pixelStride * width);
-            int bitmapWidth = width + (pixelStride == 0 ? 0 : rowPadding / pixelStride);
-            Bitmap bitmap = Bitmap.createBitmap(bitmapWidth, height, Bitmap.Config.ARGB_8888);
-            buffer.rewind();
-            bitmap.copyPixelsFromBuffer(buffer);
-            Bitmap frame = bitmapWidth == width ? bitmap : Bitmap.createBitmap(bitmap, 0, 0, width, height);
-            if (frame != bitmap) bitmap.recycle();
+            Bitmap frame = frameBitmap(image, width, height);
+            if (frame == null) return;
+            // Temporary capture: the reader may have been sized upright while the simulator lies
+            // down (stale process orientation). Android then letterboxes the whole screen into a
+            // thin band and the result text is too small to read. Drop that frame and rebuild the
+            // reader with the real orientation instead of spending an OCR attempt on it.
+            if (temporaryReceiptCapture && captureRotationRealigns < CAPTURE_MAX_ROTATION_REALIGNS
+                    && isRotatedLetterbox(frame)) {
+                captureRotationRealigns += 1;
+                frame.recycle();
+                // Release the frame before its reader is replaced (and closed) below.
+                image.close();
+                image = null;
+                boolean realigned = ProOverlayProbeService.realignRotatedFrame(this, width, height);
+                // The previous reader is closed on success; never poll it again.
+                if (realigned) lastFrameReader = null;
+                android.util.Log.i(PRO_TIMING_TAG, "stage=frame_rotated_letterbox realigned=" + realigned
+                    + " frame=" + width + "x" + height + " n=" + captureRotationRealigns
+                    + " elapsedMs=" + (SystemClock.elapsedRealtime() - captureStartedElapsedAt));
+                return;
+            }
 
             captureOcrInFlight = true;
             captureOcrAttempts += 1;
@@ -2297,6 +2309,38 @@ public final class SimpleAutomationService extends Service {
         }
     }
 
+    /** RGBA frame of a projection reader as a bitmap of exactly width x height (row padding removed). */
+    static Bitmap frameBitmap(Image image, int width, int height) {
+        Image.Plane[] planes = image.getPlanes();
+        if (planes == null || planes.length == 0) return null;
+        java.nio.ByteBuffer buffer = planes[0].getBuffer();
+        int pixelStride = planes[0].getPixelStride();
+        int rowStride = planes[0].getRowStride();
+        int rowPadding = Math.max(0, rowStride - pixelStride * width);
+        int bitmapWidth = width + (pixelStride == 0 ? 0 : rowPadding / pixelStride);
+        Bitmap bitmap = Bitmap.createBitmap(bitmapWidth, height, Bitmap.Config.ARGB_8888);
+        buffer.rewind();
+        bitmap.copyPixelsFromBuffer(buffer);
+        Bitmap frame = bitmapWidth == width ? bitmap : Bitmap.createBitmap(bitmap, 0, 0, width, height);
+        if (frame != bitmap) bitmap.recycle();
+        return frame;
+    }
+
+    /** {@link ProCaptureGeometry#isRotatedLetterbox} on a uniform sample of about 160 px on the short side. */
+    static boolean isRotatedLetterbox(Bitmap frame) {
+        if (frame == null || frame.isRecycled()) return false;
+        int width = frame.getWidth(), height = frame.getHeight();
+        int step = Math.max(1, Math.min(width, height) / 160);
+        int sampleWidth = (width + step - 1) / step, sampleHeight = (height + step - 1) / step;
+        int[] row = new int[width];
+        int[] sample = new int[sampleWidth * sampleHeight];
+        for (int sy = 0; sy < sampleHeight; sy++) {
+            frame.getPixels(row, 0, width, 0, Math.min(height - 1, sy * step), width, 1);
+            for (int sx = 0; sx < sampleWidth; sx++) sample[sy * sampleWidth + sx] = row[Math.min(width - 1, sx * step)];
+        }
+        return ProCaptureGeometry.isRotatedLetterbox(sample, sampleWidth, sampleHeight);
+    }
+
     /**
      * TOE 3 result read. Three crops run together (label+value row, the white value
      * cell alone, the modal) and the full frame only when they do not agree. A value
@@ -2365,6 +2409,7 @@ public final class SimpleAutomationService extends Service {
         captureRetryScheduled.set(false);
         captureToe3PreviousAmount = null;
         captureOcrDebug = "";
+        captureRotationRealigns = 0;
     }
 
     /**
@@ -2482,7 +2527,7 @@ public final class SimpleAutomationService extends Service {
         }
     }
 
-    private Bitmap createResultAmountCrop(Bitmap frame, int width, int height, float scaleFactor, float[] region) {
+    static Bitmap createResultAmountCrop(Bitmap frame, int width, int height, float scaleFactor, float[] region) {
         if (frame == null || width <= 0 || height <= 0) return frame;
         // Dedicated monetary region: includes both the earnings label and the
         // amount while excluding most gameplay/HUD. Upscaling improves OCR on
@@ -2511,7 +2556,7 @@ public final class SimpleAutomationService extends Service {
         if (fullFrame != null && !fullFrame.isRecycled()) fullFrame.recycle();
     }
 
-    private Bitmap createResultModalCrop(Bitmap frame, int width, int height) {
+    static Bitmap createResultModalCrop(Bitmap frame, int width, int height) {
         if (frame == null || width <= 0 || height <= 0) return frame;
         // Wide enough for every supported result modal, narrow enough to exclude the
         // simulator HUD. The screenshot regression that motivated this fix has the
@@ -2603,13 +2648,19 @@ public final class SimpleAutomationService extends Service {
     }
 
     private boolean isLikelyResultReceiptText(String text) {
+        String simulatorKey = safe(prefs.getString("captureSimulatorKey", prefs.getString("simulatorKey", "")));
+        return isLikelyResultReceiptText(simulatorKey, text);
+    }
+
+    /** Result-screen evidence for the simulator of the capture (same rule the capture applies). */
+    static boolean isLikelyResultReceiptText(String simulatorKey, String text) {
+        simulatorKey = safe(simulatorKey);
         String normalized = Normalizer.normalize(safe(text), Normalizer.Form.NFD)
             .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
             .toUpperCase(Locale.ROOT)
             .replaceAll("\\s+", " ")
             .trim();
         String compact = normalized.replace(" ", "");
-        String simulatorKey = safe(prefs.getString("captureSimulatorKey", prefs.getString("simulatorKey", "")));
         if ("global-truck".equals(simulatorKey)) {
             return compact.contains("CONCLUIDO") && compact.contains("VALORARECEBER");
         }

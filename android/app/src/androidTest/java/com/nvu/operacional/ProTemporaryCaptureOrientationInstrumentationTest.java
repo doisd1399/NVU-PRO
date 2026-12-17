@@ -1,0 +1,337 @@
+package com.nvu.operacional;
+
+import android.app.Instrumentation;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.Bitmap;
+import android.media.Image;
+import android.media.ImageReader;
+import android.os.Build;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
+import android.util.DisplayMetrics;
+import android.util.Log;
+import android.view.WindowManager;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import com.google.android.gms.tasks.Tasks;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import static org.junit.Assert.*;
+
+/**
+ * Isolated Android QA only (emulator, QA package, no GTO, no production data).
+ *
+ * Reproduces the driver's report of the temporary bubble on the GTO result screen ("A tela de
+ * conclusão não foi confirmada"): NVU is left upright in the background, the temporary capture is
+ * authorized there (real MediaProjection, real AUTO_MIRROR virtual display of ProOverlayProbeService),
+ * then a lying "simulator" in another process shows the driver's real result screen. The receipt is
+ * then read through the same service path (beginReceiptCapture / requestFreshFrame /
+ * realignRotatedFrame), the same frame decoding, crops, ML Kit recognizer and acceptance rules as
+ * SimpleAutomationService.
+ */
+@RunWith(AndroidJUnit4.class)
+public class ProTemporaryCaptureOrientationInstrumentationTest {
+    private static final String TAG = "NVU_PRO_QA";
+    private static final String KEY = "global-truck";
+    private static final long EXPECTED_CENTS = 249600L; // R$ 2.496,00 on the driver's screen
+    private final Instrumentation inst = InstrumentationRegistry.getInstrumentation();
+    private Context ctx;
+
+    @Before public void setUp() throws Exception {
+        ctx = inst.getTargetContext();
+        assertTrue("Only the isolated QA application may run these tests", ctx.getPackageName().endsWith(".qa"));
+        shell("cmd appops set " + ctx.getPackageName() + " PROJECT_MEDIA allow");
+        shell("cmd appops set " + ctx.getPackageName() + " SYSTEM_ALERT_WINDOW allow");
+        stopSession();
+    }
+
+    @After public void tearDown() throws Exception {
+        ProOverlayProbeService.useCapturedContentSize = true;
+        stopSession();
+        shell("cmd appops set " + ctx.getPackageName() + " PROJECT_MEDIA default");
+        showHost();
+    }
+
+    /** Before the fix: sizing from display metrics alone, frame used as it comes. This is the reported failure. */
+    @Test public void legacySizingReadsAnUprightLetterboxAndCannotConfirmTheResult() throws Exception {
+        Outcome outcome = run("legacy", false, false);
+        assertTrue("Reproduction needs NVU's process to still believe the screen is upright: " + outcome,
+            outcome.staleMetricsHeight > outcome.staleMetricsWidth);
+        assertTrue("Legacy reader must be upright while the simulator lies down: " + outcome,
+            outcome.frameHeight > outcome.frameWidth);
+        assertTrue("Legacy frame must be the letterboxed mirror: " + outcome, outcome.letterboxSeen);
+        assertFalse("Legacy capture must fail exactly like the driver's report: " + outcome, outcome.semanticReady);
+    }
+
+    /** Fix, Android 14+: the reader takes Android's own captured-content size. */
+    @Test public void reportedContentSizeReadsTheLyingResultAndConfirmsIt() throws Exception {
+        assertTrue("The captured-content size is reported from Android 14 on", Build.VERSION.SDK_INT >= 34);
+        Outcome outcome = run("reported", true, false);
+        assertResultConfirmed(outcome);
+        assertFalse("No letterboxed frame once Android's size is used: " + outcome, outcome.letterboxSeen);
+    }
+
+    /** Fix, any Android: with stale metrics only, the first frame is detected and the reader realigned. */
+    @Test public void letterboxedFrameIsRealignedAndTheResultConfirmed() throws Exception {
+        Outcome outcome = run("realigned", false, true);
+        assertTrue("The stale upright frame must be seen first: " + outcome, outcome.letterboxSeen);
+        assertEquals("One realignment: " + outcome, 1, outcome.realigns);
+        assertResultConfirmed(outcome);
+    }
+
+    private void assertResultConfirmed(Outcome outcome) {
+        assertTrue("Reader must lie down like the simulator: " + outcome, outcome.frameWidth > outcome.frameHeight);
+        assertTrue("CONCLUIDO + VALOR A RECEBER must be read: " + outcome, outcome.semanticReady);
+        assertEquals("R$ 2.496,00 must be confirmed: " + outcome, Long.valueOf(EXPECTED_CENTS), outcome.amountCents);
+        assertNull("The visible 'Dobrar valor (ADS)' button is not a consumed bonus: " + outcome, outcome.bonusEvidence);
+    }
+
+    private Outcome run(String name, boolean useReportedSize, boolean realign) throws Exception {
+        ProOverlayProbeService.useCapturedContentSize = useReportedSize;
+        Outcome outcome = new Outcome(name);
+
+        // 1. NVU open and upright.
+        showHost();
+        waitFor("host upright", 10000, () -> QaPortraitHostActivity.resumed && QaPortraitHostActivity.current != null
+            && QaPortraitHostActivity.current.getWindow().getDecorView().getHeight()
+                > QaPortraitHostActivity.current.getWindow().getDecorView().getWidth());
+
+        // 2. The driver starts the temporary bubble there (real consent path, granted by appops on the emulator).
+        QaPortraitHostActivity host = QaPortraitHostActivity.current;
+        inst.runOnMainSync(() -> host.startActivity(new Intent(host, ProOverlayProbeActivity.class)
+            .putExtra(ProOverlayProbeActivity.EXTRA_ALLOW_PERSISTENT_OVERLAY, true)));
+        waitFor("temporary capture session", 20000, ProOverlayProbeService::isActive);
+        waitFor("host back in front", 10000, () -> QaPortraitHostActivity.resumed);
+
+        // 3. The simulator comes to the front, lying down, in another process.
+        CountDownLatch drawn = new CountDownLatch(1);
+        int[] gameSize = new int[2];
+        BroadcastReceiver receiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                int w = intent.getIntExtra("width", 0), h = intent.getIntExtra("height", 0);
+                if (w > h) { gameSize[0] = w; gameSize[1] = h; drawn.countDown(); }
+            }
+        };
+        IntentFilter filter = new IntentFilter(FakeLandscapeGameActivity.ACTION_DRAWN);
+        if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
+        else ctx.registerReceiver(receiver, filter);
+        try {
+            Intent game = new Intent().setClassName(inst.getContext().getPackageName(),
+                    FakeLandscapeGameActivity.class.getName())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            inst.runOnMainSync(() -> host.startActivity(game));
+            assertTrue("Lying simulator never drew", drawn.await(20, TimeUnit.SECONDS));
+        } finally {
+            ctx.unregisterReceiver(receiver);
+        }
+        SystemClock.sleep(1500); // rotation and the projection's resize report settle
+        outcome.gameWidth = gameSize[0];
+        outcome.gameHeight = gameSize[1];
+
+        // What NVU's process believes now (the source of the old reader size).
+        DisplayMetrics metrics = new DisplayMetrics();
+        ((WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(metrics);
+        outcome.staleMetricsWidth = metrics.widthPixels;
+        outcome.staleMetricsHeight = metrics.heightPixels;
+
+        // 4. Finish pressed: read the receipt from the shared temporary display.
+        Sink sink = new Sink(realign, outcome);
+        try {
+            assertTrue("Receipt reader not attached", ProOverlayProbeService.beginReceiptCapture(sink));
+            long deadline = SystemClock.elapsedRealtime() + 15000;
+            while (!sink.accepted.await(700, TimeUnit.MILLISECONDS)) {
+                assertTrue("No usable frame within 15 s: " + outcome, SystemClock.elapsedRealtime() < deadline);
+                // Static screens send no new frame on their own: same kick the capture retry uses.
+                ProOverlayProbeService.requestFreshFrame(sink);
+            }
+        } finally {
+            ProOverlayProbeService.endReceiptCapture(sink);
+            sink.close();
+        }
+
+        Bitmap frame = sink.frame;
+        outcome.frameWidth = frame.getWidth();
+        outcome.frameHeight = frame.getHeight();
+        saveEvidence(name, frame);
+        readLikeTheService(frame, outcome);
+        frame.recycle();
+        Log.i(TAG, "temporaryCaptureOrientation " + outcome);
+        return outcome;
+    }
+
+    /** Same stages, crops, recognizer and acceptance as SimpleAutomationService.captureLatestFrame / handleOcrEvidence. */
+    private void readLikeTheService(Bitmap frame, Outcome outcome) throws Exception {
+        int w = frame.getWidth(), h = frame.getHeight();
+        TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        try {
+            Bitmap modalCrop = SimpleAutomationService.createResultModalCrop(frame, w, h);
+            Bitmap amountCrop = SimpleAutomationService.createResultAmountCrop(frame, w, h, 2.0f,
+                GtoResultOcrConsensusPolicy.amountRegion(KEY, w, h));
+            Bitmap amountAlt = SimpleAutomationService.createResultAmountCrop(frame, w, h, 3.0f,
+                GtoResultOcrConsensusPolicy.amountAltRegion(KEY, w, h));
+            String modal = read(recognizer, modalCrop);
+            String amount = read(recognizer, amountCrop);
+            List<String> reads = new ArrayList<>();
+            reads.add(modal); reads.add(amount);
+            String evidence = GtoResultOcrConsensusPolicy.mergeEvidence(modal, amount);
+            Long cents = GtoResultOcrConsensusPolicy.findConsensusAmount(KEY, modal, amount);
+            if (cents == null || !SimpleAutomationService.isLikelyResultReceiptText(KEY, evidence)) {
+                String alternate = read(recognizer, amountAlt);
+                reads.add(alternate);
+                evidence = GtoResultOcrConsensusPolicy.mergeEvidence(evidence, alternate);
+                cents = GtoResultOcrConsensusPolicy.findFastPathAmountPair(KEY, amount, alternate, modal);
+                if (cents == null || !SimpleAutomationService.isLikelyResultReceiptText(KEY, evidence)) {
+                    String full = read(recognizer, frame);
+                    reads.add(full);
+                    evidence = GtoResultOcrConsensusPolicy.mergeEvidence(evidence, full);
+                    cents = GtoResultOcrConsensusPolicy.findFastPathAmountPair(KEY, amount, alternate, modal, full);
+                }
+            }
+            outcome.semanticReady = SimpleAutomationService.isLikelyResultReceiptText(KEY, evidence);
+            outcome.amountCents = cents;
+            outcome.bonusEvidence = GtoResultOcrConsensusPolicy.rewardedBonusEvidence(reads);
+            outcome.evidence = evidence.replace('\n', '|');
+        } finally {
+            recognizer.close();
+        }
+    }
+
+    private static String read(TextRecognizer recognizer, Bitmap bitmap) throws Exception {
+        return Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)), 30, TimeUnit.SECONDS).getText();
+    }
+
+    /** Frame reader standing in for SimpleAutomationService during the receipt (same decoding and realignment). */
+    private static final class Sink implements ProReceiptFrameSink {
+        private final HandlerThread thread = new HandlerThread("nvu-qa-receipt");
+        private final Handler handler;
+        private final boolean realign;
+        private final Outcome outcome;
+        final CountDownLatch accepted = new CountDownLatch(1);
+        volatile Bitmap frame;
+
+        Sink(boolean realign, Outcome outcome) {
+            this.realign = realign;
+            this.outcome = outcome;
+            thread.start();
+            handler = new Handler(thread.getLooper());
+        }
+
+        @Override public Handler getReceiptCaptureHandler() { return handler; }
+
+        @Override public void consumeTemporaryCaptureFrame(ImageReader reader, int width, int height) {
+            if (accepted.getCount() == 0) return;
+            Image image = null;
+            try {
+                image = reader.acquireLatestImage();
+                if (image == null) return;
+                outcome.framesSeen.incrementAndGet();
+                Bitmap bitmap = SimpleAutomationService.frameBitmap(image, width, height);
+                image.close();
+                image = null;
+                if (bitmap == null) return;
+                boolean letterbox = SimpleAutomationService.isRotatedLetterbox(bitmap);
+                if (letterbox) outcome.letterboxSeen = true;
+                if (letterbox && realign && outcome.realigns < 2) {
+                    outcome.realigns++;
+                    bitmap.recycle();
+                    outcome.realignResult = ProOverlayProbeService.realignRotatedFrame(this, width, height);
+                    return;
+                }
+                frame = bitmap;
+                accepted.countDown();
+            } catch (Exception error) {
+                Log.w(TAG, "frame failed", error);
+            } finally {
+                if (image != null) image.close();
+            }
+        }
+
+        void close() { thread.quitSafely(); }
+    }
+
+    private static final class Outcome {
+        final String name;
+        int gameWidth, gameHeight, staleMetricsWidth, staleMetricsHeight, frameWidth, frameHeight, realigns;
+        final AtomicInteger framesSeen = new AtomicInteger();
+        volatile boolean letterboxSeen;
+        volatile boolean realignResult;
+        boolean semanticReady;
+        Long amountCents;
+        String bonusEvidence;
+        String evidence = "";
+        Outcome(String name) { this.name = name; }
+        @Override public String toString() {
+            return "case=" + name + " sdk=" + Build.VERSION.SDK_INT
+                + " game=" + gameWidth + "x" + gameHeight
+                + " nvuMetrics=" + staleMetricsWidth + "x" + staleMetricsHeight
+                + " frame=" + frameWidth + "x" + frameHeight
+                + " framesSeen=" + framesSeen.get() + " letterbox=" + letterboxSeen
+                + " realigns=" + realigns + " realignOk=" + realignResult
+                + " semanticReady=" + semanticReady + " amountCents=" + amountCents
+                + " bonus=" + bonusEvidence + " ocr=[" + evidence + "]";
+        }
+    }
+
+    private void saveEvidence(String name, Bitmap frame) {
+        File dir = new File(ctx.getFilesDir(), "qa-temporary-capture");
+        //noinspection ResultOfMethodCallIgnored
+        dir.mkdirs();
+        try (FileOutputStream out = new FileOutputStream(new File(dir, name + ".png"))) {
+            frame.compress(Bitmap.CompressFormat.PNG, 100, out);
+        } catch (Exception error) {
+            Log.w(TAG, "evidence not saved", error);
+        }
+    }
+
+    private void showHost() {
+        Intent intent = new Intent(ctx, QaPortraitHostActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        ctx.startActivity(intent);
+        SystemClock.sleep(800);
+    }
+
+    private void stopSession() {
+        ProOverlayProbeService.stopSession(ctx);
+        long deadline = SystemClock.elapsedRealtime() + 5000;
+        while (ProOverlayProbeService.isSessionLive() && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(100);
+        SystemClock.sleep(300);
+    }
+
+    private interface Condition { boolean holds(); }
+
+    private static void waitFor(String what, long timeoutMs, Condition condition) {
+        long deadline = SystemClock.elapsedRealtime() + timeoutMs;
+        while (!condition.holds()) {
+            assertTrue("Timed out waiting for " + what, SystemClock.elapsedRealtime() < deadline);
+            SystemClock.sleep(100);
+        }
+    }
+
+    private void shell(String command) throws Exception {
+        ParcelFileDescriptor pfd = inst.getUiAutomation().executeShellCommand(command);
+        try (FileInputStream in = new ParcelFileDescriptor.AutoCloseInputStream(pfd)) {
+            byte[] buffer = new byte[4096];
+            //noinspection StatementWithEmptyBody
+            while (in.read(buffer) >= 0) {}
+        }
+    }
+}
