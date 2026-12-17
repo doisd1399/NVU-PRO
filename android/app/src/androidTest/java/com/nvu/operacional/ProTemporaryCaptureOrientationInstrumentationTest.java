@@ -177,6 +177,7 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
             ctx.unregisterReceiver(receiver);
         }
         SystemClock.sleep(1500); // rotation and the projection's resize report settle
+        dismissNotRespondingDialogs();
         outcome.gameWidth = gameSize[0];
         outcome.gameHeight = gameSize[1];
 
@@ -194,6 +195,7 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
             while (!sink.collected.await(700, TimeUnit.MILLISECONDS)) {
                 if (SystemClock.elapsedRealtime() >= deadline) break;
                 // Static screens send no new frame on their own: same kick the capture retry uses.
+                dismissNotRespondingDialogs();
                 ProOverlayProbeService.requestFreshFrame(sink);
             }
         } finally {
@@ -402,6 +404,41 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         ctx.startActivity(intent);
         SystemClock.sleep(800);
+    }
+
+    /**
+     * Emulator noise only: a system app that stalls under software rendering ("Quickstep isn't
+     * responding") covers the result. Answer "Wait" like a driver would; never touches the simulator.
+     */
+    private void dismissNotRespondingDialogs() {
+        try {
+            android.app.UiAutomation automation = inst.getUiAutomation();
+            android.accessibilityservice.AccessibilityServiceInfo info = automation.getServiceInfo();
+            if ((info.flags & android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS) == 0) {
+                info.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+                automation.setServiceInfo(info);
+            }
+            for (int round = 0; round < 3; round++) {
+                boolean clicked = false;
+                for (android.view.accessibility.AccessibilityWindowInfo window : automation.getWindows()) {
+                    android.view.accessibility.AccessibilityNodeInfo root = window.getRoot();
+                    if (root == null) continue;
+                    for (android.view.accessibility.AccessibilityNodeInfo node
+                            : root.findAccessibilityNodeInfosByViewId("android:id/aerr_wait")) {
+                        android.view.accessibility.AccessibilityNodeInfo target = node;
+                        while (target != null && !target.isClickable()) target = target.getParent();
+                        if (target != null && target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) {
+                            clicked = true;
+                            Log.i(TAG, "dismissed a not-responding dialog");
+                        }
+                    }
+                }
+                if (!clicked) return;
+                SystemClock.sleep(700);
+            }
+        } catch (Exception error) {
+            Log.w(TAG, "dialog check failed", error);
+        }
     }
 
     private void stopSession() {
