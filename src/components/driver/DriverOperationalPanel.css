@@ -9,7 +9,7 @@ html:root .nvu-opg {
   --opg-text: #171717;
   --opg-muted: #666d71;
   --opg-surface: linear-gradient(145deg, #ffffff, #f7f9f9);
-  --opg-current-fill: linear-gradient(105deg, #f9ffff 0%, #edf6f6 45%, #e8f1f1 100%);
+  --opg-current-fill: linear-gradient(105deg, #ffffff 0%, #edf6f6 45%, #e8f1f1 100%);
   --opg-current-side: radial-gradient(120% 95% at 0 100%, rgba(15, 118, 128, .16), transparent 60%), linear-gradient(160deg, #e8f5f4, #d8eaea);
   --opg-feature-fill: linear-gradient(145deg, #ffffff, #f5f8f8);
   --opg-shortcut-fill: linear-gradient(155deg, #ffffff, #f4f7f7);
