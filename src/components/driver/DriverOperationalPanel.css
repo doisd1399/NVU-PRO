@@ -5,7 +5,7 @@ html:root .nvu-opg {
   --u: min(1px, calc(100vw / 412));
   --opg-acc: #0f7680;
   --opg-acc-soft: rgba(15, 118, 128, .28);
-  --opg-edge: rgba(23, 23, 23, .18);
+  --opg-edge: rgba(23, 23, 23, .14);
   --opg-text: #171717;
   --opg-muted: #666d71;
   --opg-surface: linear-gradient(145deg, #ffffff, #f7f9f9);
