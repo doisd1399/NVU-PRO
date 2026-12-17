@@ -8,6 +8,7 @@ on:
       - 'src/components/driver/**'
       - 'src/layouts/DriverLayout.tsx'
       - 'scripts/test-driver-idle-panel-492.mjs'
+      - 'scripts/fixtures/driver-idle-panel-492.tsx'
       - 'scripts/test-rota-675-driver-ui.mjs'
       - 'scripts/test-arena-beta-access.mjs'
       - 'scripts/test-rewards.mts'
@@ -89,5 +90,6 @@ jobs:
             qa/results/
             verification/rota-675/
             verification/driver-idle-panel-492/
+            reports/driver-idle-panel-492.json
           if-no-files-found: warn
           retention-days: 14

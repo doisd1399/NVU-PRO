@@ -63,6 +63,7 @@ try {
     assert.equal(await page.locator(".nvu-opg-heading").count(), 1);
     assert.equal((await page.locator(".nvu-opg-heading").innerText()).toLowerCase(), "painel operacional");
     assert.equal(await page.locator(".nvu-opg").getAttribute("aria-label"), "Painel operacional");
+    assert.equal(await page.locator(".nvu-workspace-dock-region > nav.nvu-driver-dock").count(), 1, "a medição usa a mesma moldura da dock de produção");
     assert.deepEqual(await page.locator(".nvu-opg [data-item]").evaluateAll(n => n.map(e => e.dataset.item)),
       ["current", "works", "history", "wallet", "competitions", "profile", "achievements"], "a composição mantém os sete acessos, incluindo a Arena NVU");
     assert.deepEqual(await page.locator(".nvu-opg-card strong").allTextContents(),

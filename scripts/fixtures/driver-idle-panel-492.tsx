@@ -53,8 +53,10 @@ function App() {
         </DriverIdlePanel>
       </main>
     </div>
-    <div className="nvu-workspace-dock-space" />
-    <DriverDock active="dashboard" onSelect={id => calls.push({ action: "navigate", id })} />
+    <div className="nvu-workspace-dock-space" aria-hidden="true" />
+    <div className="nvu-workspace-dock-region" data-nvu-swipe-ignore>
+      <DriverDock active="dashboard" onSelect={id => calls.push({ action: "navigate", id })} />
+    </div>
     <output id="idle-fixture-ready" hidden>{generation}</output>
   </div>;
 }
