@@ -459,3 +459,11 @@ body .nvu-landscape-central .nvu-central-company-row { grid-column: 1; grid-row:
 .nvu-central-request-actions > button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 10px; border: 1px solid var(--central-line); border-radius: 9px; color: var(--central-text); background: transparent; font-size: 13px; cursor: pointer; }
 .nvu-central-request-actions > button[data-primary="true"] { background: var(--central-accent); color: #191b1d; border-color: transparent; font-weight: 650; }
 .nvu-central-request-actions > button[data-danger="true"] { color: #cf3d4c; }
+
+/* Números da Central sem contagem: o valor confirmado aparece direto, na mesma caixa e tipografia (herdada do número). */
+.nvu-metric-value { display: inline-grid; font: inherit !important; color: inherit !important; letter-spacing: inherit !important; text-transform: inherit !important; }
+/* Antes da primeira carga completa: um marcador discreto e estático no lugar do número (nunca R$ 0,00 provisório). */
+.nvu-metric-value.nvu-metric-pending { width: 5.5ch; height: .72em; vertical-align: -.02em; border-radius: 3px; background: color-mix(in srgb, var(--central-muted, #8a8f94) 24%, transparent); }
+.nvu-central-trip-count .nvu-metric-pending { width: 1.8ch; }
+/* Meta: a barra continua preenchendo, em no máximo 200 ms. */
+.nvu-central-goal .nvu-premium-progress { animation-duration: 200ms; }

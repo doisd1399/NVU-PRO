@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "path";
 import { defineConfig, type Plugin } from "vite";
 import { qaEmulatorCspPlugin } from "./scripts/lib/qaEmulatorCsp";
+import { workspaceFrameScope } from "./src/lib/workspaceFrameScope";
 
 // Preview-only diagnostic: Vite's standard manifest identifies chunks, not
 // every source module that Rollup may have merged into a shared chunk.
@@ -55,6 +56,8 @@ export default defineConfig(() => {
       "import.meta.env.VITE_NVU_EMBEDDED_BUNDLE_ID": JSON.stringify(otaEmbeddedBundleId),
     },
     plugins: [react(), tailwindcss(), qaEmulatorCspPlugin(), ...(process.env.NVU_VISUAL_MANIFEST === "1" ? [visualModuleManifest()] : [])],
+    // As regras de CSS que dependem da moldura do layout valem pela moldura da própria página (arraste lateral sem salto).
+    css: { postcss: { plugins: [workspaceFrameScope()] } },
     resolve: {
       alias: [
         { find: "@", replacement: path.resolve(__dirname, ".") },

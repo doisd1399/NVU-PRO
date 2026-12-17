@@ -164,12 +164,23 @@ export const normalizeCompanyProfile = (
   companyName: String(raw.companyName || raw.fleetName || "Sem Nome"),
 } as CompanyProfile);
 
+const sameCompanyField = (left: unknown, right: unknown): boolean => {
+  if (left === right) return true;
+  if (!left || !right || typeof left !== "object" || typeof right !== "object") return false;
+  try { return JSON.stringify(left) === JSON.stringify(right); } catch { return false; }
+};
+
 export const mergeCompanyProfile = (
   current: CompanyProfile[],
   incoming: CompanyProfile,
 ): CompanyProfile[] => {
   const index = current.findIndex((company) => company.id === incoming.id);
   if (index < 0) return [...current, incoming];
+  // O mesmo documento costuma chegar mais de uma vez com o mesmo conteúdo (cópia local, cache do Firestore e
+  // servidor). Sem nada novo, a lista continua a mesma: quem depende do catálogo (resumos da Central, histórico,
+  // relatórios) não refaz os cálculos.
+  const existing = current[index] as unknown as Record<string, unknown>;
+  if (Object.entries(incoming).every(([key, value]) => sameCompanyField(existing[key], value))) return current;
   const next = [...current];
   next[index] = { ...current[index], ...incoming };
   return next;

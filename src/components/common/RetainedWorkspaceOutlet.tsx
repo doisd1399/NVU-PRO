@@ -54,9 +54,11 @@ export function requestWorkspacePrerender(): void {
  * neighbour page under the finger from the first frame. */
 /** `preload` carrega o código da página antes da pré-renderização (os layouts passam o routePreload; fica fora deste
  * módulo para ele não depender de todas as páginas do app). */
-export function RetainedWorkspaceOutlet({ scope, role, leading, preload }: {
+export function RetainedWorkspaceOutlet({ scope, role, leading, preload, frame }: {
   scope: string; role?: WorkspaceDockRole; leading?: (pathname: string) => ReactNode;
   preload?: (pathname: string, id: string, role: WorkspaceDockRole) => Promise<unknown>;
+  /** Moldura da página (as classes de moldura que o layout daria a esta rota): vai em `data-nvu-frame` (lib/workspaceFrame). */
+  frame?: (pathname: string, state: unknown) => string;
 }) {
   const outlet = useOutlet(), location = useLocation();
   const locationContext = useContext(UNSAFE_LocationContext);
@@ -118,7 +120,8 @@ export function RetainedWorkspaceOutlet({ scope, role, leading, preload }: {
         <UNSAFE_RouteContext.Provider value={parent}>
           <UNSAFE_LocationContext.Provider value={active ? locationContext : entry.context}>
             <WorkspacePageHiddenContext.Provider value={!active}>
-              <div data-nvu-retained-route={entry.path} data-nvu-swipe-page={entry.dock || undefined} data-nvu-prerendered={entry.prerendered ? "" : undefined}>
+              <div data-nvu-retained-route={entry.path} data-nvu-swipe-page={entry.dock || undefined} data-nvu-prerendered={entry.prerendered ? "" : undefined}
+                data-nvu-frame={frame ? frame(entry.path, (active ? locationContext : entry.context).location.state) : undefined}>
                 {leading?.(entry.path)}
                 <EntryRoutes routes={routes} />
               </div>

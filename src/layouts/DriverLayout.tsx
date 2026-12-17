@@ -28,7 +28,8 @@ import {
 } from "lucide-react";
 import { useTheme } from "../hooks/useTheme";
 import { WorkspaceProfileCover } from "../components/common/WorkspaceProfileCover";
-import { isProfileCoverPage, isWorkspaceReportPath } from "../lib/profileCover";
+import { isWorkspaceReportPath } from "../lib/profileCover";
+import { driverFrameClasses, driverWorkspaceFrame } from "../lib/workspaceFrame";
 import { useLandscapeWorkspace, useHorizontalLayout } from "../hooks/useLandscapeWorkspace";
 import { useProfileChrome } from "../hooks/useProfileChrome";
 import { isNativeAndroid } from "../lib/gtoObserver";
@@ -85,15 +86,20 @@ export default function DriverLayout() {
   const windowsBack = useWindowsBack("/driver/profile", { profileTab: "dashboard" });
   const isNewsRoute = location.pathname.includes("/driver/news");
   const landscapeWorkspace = useLandscapeWorkspace();
-  const isCoverTabRoute = isProfileCoverPage(location.pathname, location.state);
+  const horizontalLayout = useHorizontalLayout();
+  // Moldura da rota (foto sob o cabeçalho, capa, Painel deitado). A mesma função dá a moldura de cada página retida
+  // (data-nvu-frame), para a página vizinha do arraste lateral já aparecer na própria moldura.
   // Horizontal "Painel do motorista": the work tab shares the solid header and
   // cover of the other profile tabs. Portrait keeps the photo hero.
-  const isLandscapeDashboard = useHorizontalLayout() && location.pathname === "/driver/profile" && !isCoverTabRoute;
   // Every tab of the driver profile gets the denser horizontal spacing; portrait is untouched.
-  const isLandscapeProfile = landscapeWorkspace && location.pathname === "/driver/profile";
-  const isCoverPage = isCoverTabRoute || isLandscapeDashboard;
+  const frameOptions = { horizontal: horizontalLayout, landscape: landscapeWorkspace };
+  const routeFrame = driverWorkspaceFrame(location.pathname, location.state, frameOptions);
+  const pageFrame = (pathname: string, state: unknown) => driverFrameClasses(driverWorkspaceFrame(pathname, state, frameOptions));
+  const isLandscapeDashboard = routeFrame.landscapeDashboard;
+  const isLandscapeProfile = routeFrame.landscapeProfile;
+  const isCoverPage = routeFrame.cover;
   const isNotificationsRoute = location.pathname.startsWith("/driver/notificacoes");
-  const isDriverHeroRoute = location.pathname.startsWith("/driver/profile") && !isCoverPage;
+  const isDriverHeroRoute = routeFrame.hero;
   // Viagens e Relatórios fora do perfil: só a identificação compacta (nome e simulador), sem a capa.
   // Match the APK shell on mobile browsers without pretending that browser
   // APIs can provide native Android permissions or plugins.
@@ -452,7 +458,7 @@ export default function DriverLayout() {
       )}
     >
       {window.location.pathname.includes("/driver/join") ? (
-        <RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:driver`} role="driver" preload={preloadWorkspacePage} leading={driverReportIdentity} />
+        <RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:driver`} role="driver" preload={preloadWorkspacePage} leading={driverReportIdentity} frame={pageFrame} />
       ) : (
         <>
           <SimpleAutomationCompletionBridge
@@ -669,7 +675,7 @@ export default function DriverLayout() {
                   isDriverHeroRoute && "nvu-native-profile-content",
                 )}
               >
-                <RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:driver`} role="driver" preload={preloadWorkspacePage} leading={driverReportIdentity} />
+                <RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:driver`} role="driver" preload={preloadWorkspacePage} leading={driverReportIdentity} frame={pageFrame} />
               </div>
             </main>
           </div>

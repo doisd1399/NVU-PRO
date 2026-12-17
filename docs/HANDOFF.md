@@ -78,6 +78,14 @@ Em redes com proxy, rode sem `HTTP_PROXY`/`HTTPS_PROXY` e com `NO_PROXY=127.0.0.
 - **1.0.695:** a contagem espera a página ficar quieta e dura 1500 ms. Está em `src/components/common/metricMotion.ts`
   (`NVU_METRIC_MOTION_MS`, `NVU_METRIC_MAX_FRAME_STEP_MS`, `whenMotionVisible`). O teste `scripts/test-adaptive-motion.mjs` cobre quadro lento, tarefa longa e o limite de 1800 ms.
   Foi medido só em emulação; falta confirmar no aparelho do dono.
+- **1.0.699 (branch `claude/nvu-swipe-fluid`, ainda não integrada):** a Central de gestão **não conta mais** ganhos,
+  viagens e "% atingido": mostra o valor final direto (`MetricValue` em `ManagementDashboard.tsx`). Enquanto o histórico
+  ou as parcerias não responderam, aparece um marcador neutro no lugar do número, nunca `R$ 0,00`/`0`
+  (`metricsPending` em `OperationsTab.tsx`). A barra da meta anima em 200 ms. `AnimatedMetric`/`metricMotion.ts`
+  continuam valendo para as outras telas. Detalhes e medições: `docs/CENTRAL-NUMEROS-SEM-CONTAGEM.md`.
+- **1.0.699, swipe:** cada página retida usa a moldura da própria rota (`data-nvu-frame`; as classes da moldura são
+  reescritas no build por `src/lib/workspaceFrameScope.ts`, ligado em `vite.config.ts`). Teste:
+  `npm run test:workspace-frame-scope`. Detalhes: `docs/SWIPE-FLUIDO-E-NUMEROS.md` §9.
 
 ## 7. Pendências
 

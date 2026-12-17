@@ -5,3 +5,20 @@ html.nvu-pager-ranking .nvu-workspace-dock-region { z-index: 2001; }
 /* Durante o arraste a página não rola na vertical nem seleciona texto. */
 html.nvu-pager-active, html.nvu-pager-active body { overscroll-behavior-x: none; }
 html.nvu-pager-active [data-nvu-swipe-page] { user-select: none; -webkit-user-select: none; }
+
+/* Cabeçalho no arraste entre páginas com cabeçalhos diferentes (foto sob o cabeçalho transparente x cabeçalho opaco):
+   o cabeçalho fica sem fundo e o fundo de cada página (.nvu-swipe-chrome) desliza com ela; a cor dos ícones e da marca
+   acompanha o arraste. Os seletores repetem o atributo para valer sobre as regras de cada moldura (também !important). */
+@property --nvu-swipe-ink { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --nvu-swipe-brand { syntax: "<color>"; inherits: true; initial-value: transparent; }
+.nvu-swipe-chrome { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow-x: clip; }
+html body header[data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome] {
+  background: transparent !important; border-bottom-color: transparent !important; box-shadow: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; transition: none !important;
+}
+html body header[data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome] :is(button, button svg) {
+  color: var(--nvu-swipe-ink) !important; transition: none !important;
+}
+html body header[data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome] :is([data-nvu-layout-brand], [data-nvu-background-brand], .nvu-profile-wordmark, .nvu-wordmark) {
+  color: var(--nvu-swipe-brand) !important; transition: none !important;
+}

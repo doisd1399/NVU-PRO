@@ -1,5 +1,4 @@
 import { HorizontalActions } from "../../common/HorizontalActions";
-import { AnimatedMetric } from "../../common/AnimatedMetric";
 import { PremiumProgress } from "../../common/PremiumProgress";
 import { useHorizontalLayout } from "../../../hooks/useLandscapeWorkspace";
 import React, { useId, useLayoutEffect, useRef } from "react";
@@ -22,8 +21,15 @@ const actions = [
   { id: "competitions", label: "Arena NVU", icon: Swords },
 ] as const;
 
+/** Número da Central: o valor confirmado, direto, sem contagem nem transição. Enquanto a primeira carga completa não
+ * chegou, um marcador discreto ocupa o lugar (nunca um zero provisório). */
+function MetricValue({ value, pending = false }: { value: string; pending?: boolean }) {
+  return pending ? <span className="nvu-metric-value nvu-metric-pending" role="status" aria-label="Carregando" />
+    : <span className="nvu-metric-value">{value}</span>;
+}
+
 /** Keep a full currency amount on one line, also with large real totals. */
-function FittedAmount({ children }: { children: string }) {
+function FittedAmount({ children, pending = false }: { children: string; pending?: boolean }) {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const node = ref.current;
@@ -47,15 +53,15 @@ function FittedAmount({ children }: { children: string }) {
     let disposed = false;
     document.fonts?.ready.then(() => { if (!disposed) fit(true); });
     return () => { disposed = true; observer?.disconnect(); };
-  }, [children]);
-  return <strong ref={ref}><AnimatedMetric value={children} /></strong>;
+  }, [children, pending]);
+  return <strong ref={ref}><MetricValue value={children} pending={pending} /></strong>;
 }
 
-export function ManagementDashboard({ periodLabel, periodDescription, onPeriod, earnings, tripCount,
+export function ManagementDashboard({ periodLabel, periodDescription, onPeriod, earnings, tripCount, metricsPending = false,
   unread, onNotifications, goal, onGoal, activeJobsCount, onAction, onIntent, loading, refreshing, active = true, partnershipAlert, hrPending = 0,
 }: {
   periodLabel: string; periodDescription: string; onPeriod: () => void;
-  earnings: string[]; tripCount: number;
+  earnings: string[]; tripCount: number; /** Ganhos e viagens ainda sem a primeira carga completa. */ metricsPending?: boolean;
   unread?: number; onNotifications?: () => void;
   goal: { remaining?: string; amount: string; progress: number | null; loading: boolean; error: string; canEdit: boolean; onRetry?: () => void };
   onGoal: () => void; /** Quantidade na opção "Trabalhos ativos" (a lista agora é uma página própria). */ activeJobsCount: number;
@@ -79,14 +85,14 @@ export function ManagementDashboard({ periodLabel, periodDescription, onPeriod, 
           <CalendarDays size={17} strokeWidth={1.8} /><span>{periodLabel}</span><ChevronDown size={16} />
         </button>
       </div>
-      <div id={`${id}-summary-body`} className="nvu-central-summary-body">
+      <div id={`${id}-summary-body`} className="nvu-central-summary-body" aria-busy={metricsPending}>
         <div className="nvu-central-financial-metrics">
-          <div><span>Ganhos do período</span><div className="nvu-central-earnings">{earnings.map((amount, i) => <FittedAmount key={i}>{amount}</FittedAmount>)}</div></div>
-          <div><span>Viagens</span><strong className="nvu-central-trip-count"><AnimatedMetric value={tripCount.toLocaleString("pt-BR")} /></strong></div>
+          <div><span>Ganhos do período</span><div className="nvu-central-earnings">{metricsPending ? <FittedAmount pending>{""}</FittedAmount> : earnings.map((amount, i) => <FittedAmount key={i}>{amount}</FittedAmount>)}</div></div>
+          <div><span>Viagens</span><strong className="nvu-central-trip-count"><MetricValue value={tripCount.toLocaleString("pt-BR")} pending={metricsPending} /></strong></div>
         </div>
         <div className="nvu-central-goal" aria-busy={goal.loading}>
           <div className="nvu-central-goal-top"><span>Meta do período</span>{goal.canEdit && <button type="button" onClick={onGoal} disabled={goal.loading} aria-label="Ajustar meta financeira"><Pencil size={16} strokeWidth={1.7} />Ajustar</button>}</div>
-          <div className="nvu-central-goal-values"><FittedAmount>{goal.loading ? "Carregando…" : goal.amount}</FittedAmount>{goal.progress !== null && <span><AnimatedMetric value={`${goal.progress.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% atingido`} /></span>}</div>
+          <div className="nvu-central-goal-values"><FittedAmount>{goal.loading ? "Carregando…" : goal.amount}</FittedAmount>{goal.progress !== null && <span><MetricValue value={`${goal.progress.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% atingido`} /></span>}</div>
           <div className="nvu-central-progress" role="progressbar" aria-label="Meta financeira do período" aria-valuemin={0} aria-valuemax={100} aria-valuenow={goal.progress === null ? undefined : Math.min(100, goal.progress)} aria-valuetext={goal.progress === null ? goal.amount : undefined}>
             <PremiumProgress percent={goal.progress === null ? 0 : goal.progress} />
           </div>

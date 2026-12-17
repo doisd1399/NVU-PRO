@@ -42,7 +42,8 @@ import { useLandscapeWorkspace } from "../hooks/useLandscapeWorkspace";
 import { useLandscapeFillHeight } from "../hooks/useLandscapeFillHeight";
 import "../components/driver/DriverLandscapeProfile.css";
 import "../components/admin/CompanyLandscape.css";
-import { isProfileViewPath, isProfileCoverPage, isWorkspaceReportPath } from "../lib/profileCover";
+import { isWorkspaceReportPath } from "../lib/profileCover";
+import { adminFrameClasses, adminWorkspaceFrame } from "../lib/workspaceFrame";
 import { useProfileChrome } from "../hooks/useProfileChrome";
 import { cn } from "../lib/utils";
 import { auth } from "../lib/firebase";
@@ -122,14 +123,16 @@ export default function AdminLayout() {
   const isNotificationsRoute = location.pathname.startsWith("/admin/notificacoes");
   const fleetTab = (location.state as { activeTab?: string } | null)?.activeTab;
   const isCentralManagementRoute = isAdminCompanyRoute && (!fleetTab || fleetTab === "operations");
-  const isDriverProfileViewRoute = isProfileViewPath(location.pathname);
-  const isCompanyProfileRoute = (isAdminCompanyRoute && fleetTab === "company") || isDriverProfileViewRoute;
-  const isCoverPage = isProfileCoverPage(location.pathname, location.state);
   // Viagens e Relatórios da dock: só a identificação compacta da empresa (nome e simulador), sem a capa.
   // Horizontal screens: the company profile pages (cover pages) share the driver's cover box and keep their content, with
   // lists scrolling inside their own card, in the visible area (CompanyLandscape.css, DriverLandscapeProfile.css).
   const landscapeWorkspace = useLandscapeWorkspace();
-  const isLandscapeCompany = landscapeWorkspace && isCoverPage;
+  // Moldura da rota; a mesma função dá a moldura de cada página retida (data-nvu-frame) para o arraste lateral.
+  const routeFrame = adminWorkspaceFrame(location.pathname, location.state, { landscape: landscapeWorkspace });
+  const isDriverProfileViewRoute = routeFrame.driverProfileView;
+  const isCompanyProfileRoute = routeFrame.companyProfile;
+  const isCoverPage = routeFrame.cover;
+  const isLandscapeCompany = routeFrame.landscapeCompany;
   const shellRef = React.useRef<HTMLDivElement>(null);
   useLandscapeFillHeight(isLandscapeCompany, shellRef,
     ".nvu-company-fill, .nvu-company-profile-view .nvu-profile-ranking-layout[data-nvu-profile-view=\"statistics\"]",
@@ -145,6 +148,7 @@ export default function AdminLayout() {
   // Mobile web intentionally reuses the APK visual shell. This flag is only
   // for layout/chrome classes; native plugins still use isNativeAndroid().
   const nativeAndroid = isNativeAndroid() || isMobileWebAndroidLike();
+  const pageFrame = (pathname: string, state: unknown) => adminFrameClasses(adminWorkspaceFrame(pathname, state, { landscape: landscapeWorkspace }), nativeAndroid);
 
   const warmRankingAssets = React.useCallback(() => {
     beginRankingWarmupSession(currentUser?.id || "");
@@ -710,7 +714,7 @@ export default function AdminLayout() {
                   </button>
                 </div>
               ) : (
-                <RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:admin`} role="admin" preload={preloadWorkspacePage} leading={adminReportIdentity} />
+                <RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:admin`} role="admin" preload={preloadWorkspacePage} leading={adminReportIdentity} frame={pageFrame} />
               )}
             </div>
           </div>

@@ -199,16 +199,19 @@ await check("Indicador à esquerda do sino, sem salto e sem sobreposição",asyn
     assert.equal(s.body, "rgb(17, 18, 19)", JSON.stringify(s)); assert.equal(s.header, "rgb(17, 18, 19)", JSON.stringify(s)); assert.equal(s.dock, "rgb(25, 27, 29)", JSON.stringify(s));
     assert.match(s.summary, /^polygon/); assert.equal(s.actions, "rgba(0, 0, 0, 0)"); assert.equal(s.row, "rgb(25, 27, 29)"); assert.match(s.progress, /^polygon/); assert.match(s.earnings, /Saira NVU/); assert.match(s.wordmark, /Saira NVU/);
   });
-  await check("Ganhos, viagens e meta animados com valores finais exatos", async () => {
+  await check("Ganhos, viagens e meta com o valor final direto, sem contagem", async () => {
     const dashboard=page.getByTestId("management-dashboard");
-    const metrics = dashboard.locator(".nvu-central-financial-metrics .nvu-animated-metric");
-    assert.equal(await metrics.count(), 2);
-    await page.waitForFunction(() => [...document.querySelectorAll(".nvu-central-financial-metrics .nvu-animated-metric")]
-      .every(node => node.dataset.animating === "false" && node.dataset.displayValue === node.getAttribute("aria-label")), null, {timeout: 6000});
+    await page.waitForFunction(() => !document.querySelector(".nvu-central-summary .nvu-metric-pending"), null, {timeout: 6000});
+    assert.equal(await dashboard.locator(".nvu-central-financial-metrics .nvu-metric-value").count(), 2);
+    assert.equal(await dashboard.locator(".nvu-central-summary .nvu-animated-metric").count(), 0, "a Central não usa mais a contagem");
+    // O número pintado não muda de um quadro para o outro (nada de valores intermediários).
+    const frames = await page.evaluate(() => new Promise(resolve => { const seen = []; const read = () => [...document.querySelectorAll(".nvu-central-summary .nvu-metric-value")].map(n => n.textContent).join("|");
+      const step = () => { seen.push(read()); if (seen.length < 20) requestAnimationFrame(step); else resolve(seen); }; requestAnimationFrame(step); }));
+    assert.equal(new Set(frames).size, 1, `valores intermediários: ${[...new Set(frames)].join(" → ")}`);
     assert.ok((await dashboard.locator(".nvu-central-earnings strong").first().innerText()).trim().length>0);
     assert.match(await dashboard.locator(".nvu-central-trip-count").innerText(),/\d/);
     assert.equal(await dashboard.locator(".nvu-central-goal .nvu-premium-progress").count(),1);
-    assert.ok(await dashboard.locator(".nvu-central-goal .nvu-animated-metric").count()>0);
+    assert.ok(await dashboard.locator(".nvu-central-goal .nvu-metric-value").count()>0);
   });
   await check("Título centralizado, descrição logo abaixo sem moldura e sem textos novos", async () => {
     const h = await heading();

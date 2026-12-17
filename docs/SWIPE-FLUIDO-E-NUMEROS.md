@@ -179,3 +179,45 @@ Falhas que **já existem na base oficial** (`aa409b7`, conferido numa cópia lim
 ## 8. Entrega
 - Vídeos (antes e depois, motorista e gestor, e deitado): gravados pelo mesmo roteiro de toques.
 - Branch `claude/nvu-swipe-fluid`; o commit e a execução do CI vão na mensagem de entrega.
+
+## 9. Moldura de cada página durante o arraste (vídeo de 17/12)
+
+### O que aparecia
+No vídeo, a página vizinha surgia durante o arraste **na posição e com o cabeçalho da página atual**. Ao soltar,
+quando a rota mudava, ela pulava para o lugar certo: 44 px em pé, até 316 px deitado (Atividade ↔ Trabalho atual). O
+cabeçalho também trocava de uma vez (transparente sobre a capa → sólido).
+
+### Por que acontecia
+As classes de moldura (`nvu-native-profile-route`, `nvu-cover-page-shell` etc.: onde a página começa, se fica sob o
+cabeçalho transparente, colunas deitado) eram calculadas **uma vez, pela rota atual**, e aplicadas na casca do
+layout. Todas as páginas retidas (inclusive a vizinha que aparece no arraste) herdavam a moldura da página atual, e
+só ganhavam a própria quando a rota mudava, já no fim do gesto.
+
+### Correção
+- Cada página retida recebe a sua moldura em `data-nvu-frame` (`RetainedWorkspaceOutlet` + `src/lib/workspaceFrame.ts`,
+  usado por `DriverLayout` e `AdminLayout`).
+- As regras de CSS existentes **não foram reescritas à mão**: no build, `src/lib/workspaceFrameScope.ts` (plugin do
+  PostCSS em `vite.config.ts`) gera, para cada seletor com uma classe de moldura, a forma da casca (que não vale dentro de
+  uma página com outra moldura) e a forma da página (`[data-nvu-frame~="..."]`). Sem `data-nvu-frame`, tudo funciona
+  como antes.
+- O cabeçalho acompanha o dedo: fundo e cor dos ícones interpolam entre a moldura de origem e a de destino
+  (`@property --nvu-swipe-ink/--nvu-swipe-brand`, fundos dentro do próprio cabeçalho, sem cobrir os ícones).
+- A posição em repouso de cada página é aprendida e guardada no aparelho (`nvu.workspace.swipe-rest.v1`). O que
+  ainda sobrar ao soltar é levado ao lugar em 220 ms (FLIP), sem salto.
+
+### Resultado (deslocamento entre o meio do arraste e a posição final; emulação 412×915 e 915×412)
+| Gesto | Antes | Depois (1ª passada) | Depois (2ª passada) |
+|---|---|---|---|
+| Atividade → Trabalho atual (em pé) | −44 px | 0 | 0 |
+| Atividade → Trabalho atual (deitado) | −316 px | 0 | 0 |
+| NVU News → Resultados | −8 px | 0 | 0 |
+| Trabalho atual → Atividade (em pé) | 58 px | 44 px* | 0 |
+| Gestão → Atividade (gestor) | 16 px | 16 px* | 0 |
+| Partindo do Ranking (→ News / → Perfil) | 8 / −10 px | 8 / −4 px | 8 / −4 px** |
+
+\* Primeira vez que a página aparece: a posição dela ainda não foi aprendida; o FLIP de 220 ms leva ao lugar.
+\*\* Saindo do Ranking (tela cheia por cima do layout) a página de fundo fica presa sob ele e não serve de referência,
+então a posição aprendida não é aplicada; o resto (4–8 px) é levado ao lugar pelo FLIP ao concluir.
+
+Teste: `npm run test:workspace-frame-scope` (saída exata do PostCSS para 10 seletores e estilos calculados no
+Chromium: página atual, vizinha, moldura com capa e casca legada).

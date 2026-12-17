@@ -41,6 +41,7 @@ import { preloadFleetPanel, preloadRoute } from "../../../lib/routePreload";
 import { canManageCompanyOperations, isDriverOutsideCompany } from "../../../lib/seniorOperationSupport";
 import { isRunningJobStatus } from "../../../lib/jobStatus";
 import { usePartnerships } from "../../../hooks/usePartnerships";
+import { usePartnershipTripsReady } from "../../../hooks/usePartnershipTrips";
 import { useVisibleDriverIdentity } from "../../../hooks/useVisibleDriverIdentity";
 import { usePartnershipAlerts } from "../../../hooks/usePartnershipAlerts";
 import { partnershipOperation } from "../../../lib/partnershipOperation";
@@ -258,12 +259,22 @@ export default function OperationsTab({ active = true, view = "central", results
   const snapshotSignature = useMemo(() => JSON.stringify({
     earnings, tripCount: metrics.filteredTrips.length, goalRevenue, operations,
   }), [earnings, metrics.filteredTrips.length, goalRevenue, operations]);
+  // Ganhos e viagens vêm de fontes que respondem separadas: as duas escutas do histórico (companyId e empresaId) e o
+  // livro das parcerias. Os números só valem quando todas responderam; antes disso a Central mostra a última foto
+  // completa (cache) ou o estado de carregamento — nunca um zero provisório nem um total parcial.
+  const partnershipTripsReady = usePartnershipTripsReady(activeCompanyId || "");
+  const historyComplete = !historyLoading && !historyRefreshing && !historyError && partnershipTripsReady;
   useEffect(() => {
-    if (!summaryKey || !online || !operationalDataReady || operationalDataRefreshing || historyLoading || historyRefreshing || historyError) return;
+    if (!summaryKey || !online || !operationalDataReady || operationalDataRefreshing || !historyComplete) return;
     const value = JSON.parse(snapshotSignature) as CentralSnapshot;
-    if (writeManagementCache("summary", cacheScope, value)) setLastSnapshot({ key: summaryKey, value, savedAt: Date.now() });
-  }, [summaryKey, snapshotSignature, online, operationalDataReady, operationalDataRefreshing, historyLoading, historyRefreshing, historyError]);
-  const useSaved = Boolean(validCached && (!online || !operationalDataReady || historyLoading || historyRefreshing || historyError));
+    // A foto em memória vale mesmo se o armazenamento do aparelho recusar a gravação: uma atualização posterior
+    // (cobertura volta a "parcial" por um instante) mostra a última foto completa, sem voltar ao carregamento.
+    writeManagementCache("summary", cacheScope, value);
+    setLastSnapshot({ key: summaryKey, value, savedAt: Date.now() });
+  }, [summaryKey, snapshotSignature, online, operationalDataReady, operationalDataRefreshing, historyComplete]);
+  const useSaved = Boolean(validCached && (!online || !operationalDataReady || !historyComplete));
+  // Sem foto completa ainda: carregando (offline ou com erro mostra o que houver, para não ficar preso no carregamento).
+  const metricsPending = !useSaved && online && !historyComplete && !historyError;
   const partnershipAlert = usePartnershipAlerts(partnershipState.rows, activeCompanyId, currentUser?.id);
   const hrPending = useMemo(() => { const pending = pendingRecruitment(activeCompanyId, recruitmentApplications as any[], driverRequests as any[]); return pending.applications + pending.legacyRequests; }, [activeCompanyId, recruitmentApplications, driverRequests]);
   const visibleOperations = useMemo(() => useSaved ? validCached!.value.operations.map(operation => {
@@ -367,12 +378,12 @@ export default function OperationsTab({ active = true, view = "central", results
       : <ManagementDashboard active={active}
       unread={notifications.filter(n => !n.lida).length}
       onNotifications={() => commitNavigation(() => navigate("/admin/notificacoes"))}
-      periodLabel={periodLabel} periodDescription={`${dateFormat.format(range.start)} – ${dateFormat.format(range.end)}`} onPeriod={() => setPeriodOpen(true)} earnings={visibleEarnings} tripCount={visibleTripCount}
-      goal={{ remaining: goalTarget && goalTarget > visibleGoalRevenue && !goalLoading && !goalError && (operationalDataReady || validCached)
+      periodLabel={periodLabel} periodDescription={`${dateFormat.format(range.start)} – ${dateFormat.format(range.end)}`} onPeriod={() => setPeriodOpen(true)} earnings={visibleEarnings} tripCount={visibleTripCount} metricsPending={metricsPending}
+      goal={{ remaining: goalTarget && goalTarget > visibleGoalRevenue && !goalLoading && !goalError && !metricsPending && (operationalDataReady || validCached)
         ? formatHistoryMoney(goalTarget - visibleGoalRevenue, goalCurrency, "known") : undefined,
-        amount: goalTarget ? formatHistoryMoney(goalTarget, goalCurrency, "known") : goalError ? "Consulta pendente" : "Não configurada", progress: goalTarget ? visibleGoalRevenue / goalTarget * 100 : null, error: goalError || (goal.pending ? "Salva neste aparelho · aguardando sincronização" : !online && goal.cached ? "Offline · última meta salva" : ""), loading: goalLoading, canEdit: canManageGoal, onRetry: canManageGoal ? () => void goal.retry() : undefined }}
+        amount: goalTarget ? formatHistoryMoney(goalTarget, goalCurrency, "known") : goalError ? "Consulta pendente" : "Não configurada", progress: goalTarget && !metricsPending ? visibleGoalRevenue / goalTarget * 100 : null, error: goalError || (goal.pending ? "Salva neste aparelho · aguardando sincronização" : !online && goal.cached ? "Offline · última meta salva" : ""), loading: goalLoading, canEdit: canManageGoal, onRetry: canManageGoal ? () => void goal.retry() : undefined }}
       onGoal={() => { setGoalDraft(goalTarget ? formatGoalAmount(goalTarget) : ""); setGoalSaveError(""); setGoalOpen(true); }}
-      activeJobsCount={visibleOperations.length} partnershipAlert={partnershipAlert} hrPending={hrPending} onAction={onAction} onIntent={prepareManagementAction} loading={!operationalDataReady && !validCached} refreshing={online && operationalDataRefreshing} />}
+      activeJobsCount={visibleOperations.length} partnershipAlert={partnershipAlert} hrPending={hrPending} onAction={onAction} onIntent={prepareManagementAction} loading={(!operationalDataReady && !validCached) || metricsPending} refreshing={online && operationalDataRefreshing} />}
     {view !== "jobs" && pendingDemands.length > 0 && <section className="nvu-central-section" style={{ marginTop: 10 }}><button type="button" className="nvu-central-section-toggle" onClick={() => setRequestsOpen(true)}>Solicitações de trabalho <span className="nvu-central-count">{pendingDemands.length}</span></button></section>}
     {periodOpen && <RankingPeriodModal preset={resumoPeriod === "mensal" ? "mes" : resumoPeriod === "semana" ? "semana" : "custom"} startDate={resumoStartDate} endDate={resumoEndDate} referenceDate={now} onApply={onPeriodApply} onClose={() => setPeriodOpen(false)} />}
     {goalOpen && <ManagementDialog title="Ajustar meta financeira" onClose={() => { if (!goalSaving) setGoalOpen(false); }}>

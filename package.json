@@ -321,6 +321,7 @@
     "test:pending-history-rows": "node --import tsx scripts/test-pending-history-rows.mts",
     "test:driver-idle-heading-ui": "node scripts/test-driver-idle-heading-ui.mjs",
     "test:rota-675-ui": "node scripts/test-rota-675-driver-ui.mjs && node scripts/test-rota-675-central-ui.mjs",
+    "test:workspace-frame-scope": "node scripts/test-workspace-frame-scope.mjs",
     "test:ranking-no-layout-shift-ui": "node scripts/test-ranking-no-layout-shift-ui.mjs",
     "test:ranking-default-view": "node scripts/test-ranking-default-view.mjs",
     "test:driver-operation-card-ui": "node scripts/test-driver-operation-card-ui.mjs",
