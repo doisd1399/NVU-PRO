@@ -52,6 +52,12 @@ assert.match(app, /direct refresh\/deep link keeps its explicit URL/);
 // 10. The route memory records valid routes but never forces a startup redirect.
 assert.match(app, /writeSessionResumeRoute\(/);
 assert.doesNotMatch(app, /readSessionResumeRoute\(uid\)/);
+// 10b. Única exceção (Fase 2 de desempenho): o Android encerrou o app em segundo plano e ele
+// reabriu na raiz em até 30 min. Só para o perfil que já estava em uso (único, ou o ativo gravado e
+// ainda válido), no mesmo espaço do destino dele; sem perfil em uso o seletor aparece como antes, e
+// /login ou /select-profile explícitos nunca são desviados.
+assert.match(app, /resumeProfileDestination &&\s+location\.pathname === "\/" &&\s+Capacitor\.isNativePlatform\(\)/);
+assert.match(app, /resolveBackgroundResumeTarget\(\{/);
 // 11. Capacitor/Android and Web share the same route source and Auth persistence.
 assert.match(app, /Capacitor\.isNativePlatform\(\)/);
 assert.match(app, /CapacitorApp\.addListener\("appStateChange"/);

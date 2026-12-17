@@ -50,8 +50,11 @@ import { markSessionBootEvent } from "./lib/sessionBootTelemetry";
 import { markProfilePerf } from "./lib/profilePerformanceTelemetry";
 import {
   canResumeRoute,
+  markSessionResumeHidden,
+  resolveBackgroundResumeTarget,
   writeSessionResumeRoute,
 } from "./lib/sessionResumeRoute";
+import { notePerfRouteRestored } from "./lib/perfTelemetry";
 import { handleSafeAppBack } from "./lib/safeBackNavigation";
 import { cn } from "./lib/utils";
 
@@ -147,6 +150,12 @@ const LazyRoute = ({
 ) : <>{children}</>;
 
 
+/** Aba do painel do motorista, que fica no estado da navegação (não no endereço). */
+const readProfileTabState = (state: unknown): unknown =>
+  state && typeof state === "object" && "profileTab" in state
+    ? (state as { profileTab?: unknown }).profileTab
+    : undefined;
+
 /**
  * Persists the last valid in-app section and restores it only after the current
  * Firebase session and canonical memberships are ready. A direct refresh of a
@@ -167,14 +176,48 @@ const SessionRouteMemory = () => {
       currentUser.id,
       location.pathname,
       location.search,
+      readProfileTabState(location.state),
     );
   }, [
     authInitialized,
     currentUser?.id,
     location.pathname,
     location.search,
+    location.state,
     sessionUiReady,
   ]);
+
+  // Marca a saída para segundo plano na tela atual. Se o Android encerrar o app enquanto ele
+  // está fora, a reabertura logo em seguida volta para esta tela (ver resolveBackgroundResumeTarget).
+  // Ao voltar com o app vivo, a marca é desfeita regravando a rota.
+  const uid = currentUser?.id || "";
+  const resumable = Boolean(authInitialized && sessionUiReady && uid && canResumeRoute(location.pathname));
+  useEffect(() => {
+    if (!resumable) return;
+    const markHidden = () => markSessionResumeHidden(uid);
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") markHidden();
+      else writeSessionResumeRoute(uid, location.pathname, location.search, readProfileTabState(location.state));
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("pagehide", markHidden);
+    let nativeListener: { remove: () => Promise<void> } | null = null;
+    let disposed = false;
+    if (Capacitor.isNativePlatform()) {
+      void CapacitorApp.addListener("appStateChange", ({ isActive }) => {
+        if (!isActive) markHidden();
+      }).then((listener) => {
+        if (disposed) void listener.remove();
+        else nativeListener = listener;
+      }).catch(() => undefined);
+    }
+    return () => {
+      disposed = true;
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("pagehide", markHidden);
+      void nativeListener?.remove();
+    };
+  }, [location.pathname, location.search, location.state, resumable, uid]);
 
   return null;
 };
@@ -627,6 +670,7 @@ function AppRouteContent() {
   const navigate = useNavigate();
   const { currentUser, profileIndex } = useSessionStore();
   const { activeRole } = useProfileSession();
+  const { activeCompanyId } = useMembershipSession();
   const isOnboardingSurface =
     location.pathname === "/select-profile" ||
     location.pathname === "/status" ||
@@ -724,15 +768,49 @@ function AppRouteContent() {
     if (profileIndex.status === "resolving") return;
 
     initialSessionSelectorRedirectRef.current = true;
-    const targetPath =
+    const singleProfileDestination =
       profileIndex.status === "ready" && profileIndex.profiles.length === 1
         ? profileIndex.profiles[0].destination
+        : null;
+    // Android encerrou o app em segundo plano e ele reabriu na raiz: volta para a tela em que a
+    // pessoa estava, como numa recarga da própria tela. Vale só para o perfil que já estava em uso
+    // (o único perfil, ou o perfil ativo gravado desta conta e ainda válido no índice); sem ele, o
+    // seletor aparece como antes. /login e /select-profile explícitos nunca são desviados.
+    const activeProfileDestination =
+      profileIndex.status === "ready" && profileIndex.profiles.length > 1
+        ? profileIndex.profiles.find(
+            (profile) =>
+              profile.valid &&
+              profile.role === activeRole &&
+              profile.companyId === activeCompanyId,
+          )?.destination || null
+        : null;
+    const resumeProfileDestination =
+      singleProfileDestination || activeProfileDestination;
+    const backgroundResumeTarget =
+      resumeProfileDestination &&
+      location.pathname === "/" &&
+      Capacitor.isNativePlatform()
+        ? resolveBackgroundResumeTarget({
+            uid: currentUser.id,
+            destination: resumeProfileDestination,
+          })
+        : null;
+    const targetPath = backgroundResumeTarget
+      ? backgroundResumeTarget.path
+      : singleProfileDestination
+        ? singleProfileDestination
         : "/select-profile";
+    if (backgroundResumeTarget) notePerfRouteRestored();
     void preloadRoute(targetPath).catch(() => undefined);
     navigate(targetPath, {
       replace: true,
       state: {
         nvuNativeSessionResume: true,
+        nvuBackgroundRouteResume: Boolean(backgroundResumeTarget),
+        ...(backgroundResumeTarget?.profileTab
+          ? { profileTab: backgroundResumeTarget.profileTab }
+          : {}),
         profileIndexStatus: profileIndex.status,
       },
     });
@@ -747,6 +825,7 @@ function AppRouteContent() {
       "ROUTE_RESTORED",
     );
   }, [
+    activeCompanyId,
     activeRole,
     currentUser?.id,
     location.pathname,

@@ -34,6 +34,8 @@ export type PerfSessionRecord = {
   deviceMemoryGb: number | null;
   cpuCores: number | null;
   resumes: PerfResumeRecord[];
+  /** A reabertura voltou para a última tela (app encerrado pelo Android em segundo plano). */
+  restoredRoute?: boolean;
 };
 
 const STORAGE_KEY = "nvu.perf.sessions.v1";
@@ -102,6 +104,13 @@ function detectLaunch(): { kind: PerfLaunchKind; navigationType: string; hiddenB
       : "cold";
   try { window.sessionStorage.setItem(SESSION_MARKER, "1"); } catch { /* sem sessionStorage */ }
   return { kind, navigationType, hiddenBeforeLaunchMs };
+}
+
+/** Registra que esta abertura voltou para a última tela em vez da tela inicial do perfil. */
+export function notePerfRouteRestored(): void {
+  if (!current) return;
+  current.restoredRoute = true;
+  persist();
 }
 
 /** Inicia a medição desta sessão. Seguro para chamar mais de uma vez. */
