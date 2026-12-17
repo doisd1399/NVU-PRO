@@ -44,6 +44,8 @@ public final class ProOverlayProbeService extends Service {
     private volatile int realignedHeight;
     /** Isolated Android QA only: false reproduces the sizing from display metrics alone. */
     static volatile boolean useCapturedContentSize = true;
+    /** Isolated Android QA only: false reproduces the resize without the surface rebind. */
+    static volatile boolean rebindAfterResize = true;
     private volatile ProReceiptFrameSink receiptOwner;
     private volatile boolean finished;
     private volatile boolean ready;
@@ -171,6 +173,7 @@ public final class ProOverlayProbeService extends Service {
         ImageReader next = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2);
         ImageReader previous = reader;
         ProReceiptFrameSink previousOwner = receiptOwner;
+        boolean resized = false;
         try {
             next.setOnImageAvailableListener(source -> {
                 if (reader == source && receiptOwner == owner && !finished) {
@@ -179,6 +182,7 @@ public final class ProOverlayProbeService extends Service {
             }, owner.getReceiptCaptureHandler());
             if (width != frameWidth || height != frameHeight) {
                 display.resize(width, height, Math.max(1, metrics.densityDpi));
+                resized = true;
             }
             receiptOwner = owner;
             reader = next;
@@ -193,6 +197,12 @@ public final class ProOverlayProbeService extends Service {
         frameHeight = height;
         previous.setOnImageAvailableListener(null, null);
         previous.close();
+        // Android fits the mirrored screen into the display's surface when the display changes, and
+        // the resize above happens while the previous reader (of the old size) is still attached. The
+        // mirror then keeps the old scale and offset: the screen arrives shrunk into a corner of a
+        // mostly black frame (ContentRecorder.updateMirroredSurface). Detaching and reattaching the
+        // new surface restarts the mirror with the new surface's size.
+        if (resized && rebindAfterResize) rebindSurface(owner);
         return true;
     }
 

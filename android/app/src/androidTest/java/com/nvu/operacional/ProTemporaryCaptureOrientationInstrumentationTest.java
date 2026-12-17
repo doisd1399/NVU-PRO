@@ -66,12 +66,15 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
         shell("cmd appops set " + ctx.getPackageName() + " SYSTEM_ALERT_WINDOW allow");
         // The "Viewing full screen" first-use hint of immersive mode would dim and cover the result.
         shell("settings put secure immersive_mode_confirmations confirmed");
+        // A slow emulator can raise "isn't responding" dialogs of system apps over the result.
+        shell("settings put global hide_error_dialogs 1");
         shell("mkdir -p " + EVIDENCE_DIR);
         stopSession();
     }
 
     @After public void tearDown() throws Exception {
         ProOverlayProbeService.useCapturedContentSize = true;
+        ProOverlayProbeService.rebindAfterResize = true;
         stopSession();
         shell("cmd appops set " + ctx.getPackageName() + " PROJECT_MEDIA default");
         showHost();
@@ -82,8 +85,35 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
      * records what that path reads (frames, letterbox, OCR) without presuming the outcome.
      */
     @Test public void legacySizingIsRecorded() throws Exception {
+        ProOverlayProbeService.rebindAfterResize = false;
         Outcome outcome = run("legacy", false, false);
         assertTrue("Frames must be read: " + outcome, outcome.framesSeen.get() > 0 && outcome.frameWidth > 0);
+    }
+
+    /**
+     * The driver's own result screen, read straight by the production crops, recognizer and rules:
+     * whatever the projection does, these pixels must be confirmed as R$ 2.496,00.
+     */
+    @Test public void driverResultScreenIsConfirmedByTheProductionReader() throws Exception {
+        Bitmap screen;
+        try (java.io.InputStream in = inst.getContext().getAssets().open("gto-result-2712x1220.png")) {
+            screen = android.graphics.BitmapFactory.decodeStream(in);
+        }
+        TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        try {
+            Attempt attempt = readLikeTheService(recognizer, screen);
+            boolean semantic = SimpleAutomationService.isLikelyResultReceiptText(KEY, attempt.evidence);
+            String detail = "semantic=" + semantic + " cents=" + attempt.cents
+                + " bonus=" + GtoResultOcrConsensusPolicy.rewardedBonusEvidence(attempt.reads)
+                + " ocr=[" + attempt.evidence.replace('\n', '|') + "]";
+            Log.i(TAG, "driverResultScreen " + detail);
+            assertTrue("CONCLUIDO + VALOR A RECEBER must be read: " + detail, semantic);
+            assertEquals("R$ 2.496,00 must be confirmed: " + detail, Long.valueOf(EXPECTED_CENTS), attempt.cents);
+            assertNull("No bonus: " + detail, GtoResultOcrConsensusPolicy.rewardedBonusEvidence(attempt.reads));
+        } finally {
+            recognizer.close();
+            screen.recycle();
+        }
     }
 
     /** Fix, Android 14+: the reader takes Android's own captured-content size. */
@@ -189,7 +219,7 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
                 outcome.reads.addAll(attempt.reads);
                 boolean semantic = SimpleAutomationService.isLikelyResultReceiptText(KEY, merged);
                 Log.i(TAG, "temporaryCaptureFrame case=" + name + " i=" + i + " size=" + frame.getWidth() + "x"
-                    + frame.getHeight() + " letterbox=" + letterbox + " cents=" + attempt.cents
+                    + frame.getHeight() + " letterbox=" + letterbox + " black=" + blackFraction(frame) + " cents=" + attempt.cents
                     + " semanticSoFar=" + semantic + " ocr=[" + attempt.evidence.replace('\n', '|') + "]");
                 outcome.frameWidth = frame.getWidth();
                 outcome.frameHeight = frame.getHeight();
@@ -207,6 +237,17 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
         }
         Log.i(TAG, "temporaryCaptureOrientation " + outcome);
         return outcome;
+    }
+
+    /** Share of near-black pixels (sampled): a mirror left at the old scale fills most of the frame with black. */
+    private static String blackFraction(Bitmap frame) {
+        int step = Math.max(1, Math.min(frame.getWidth(), frame.getHeight()) / 120), black = 0, total = 0;
+        for (int y = 0; y < frame.getHeight(); y += step) for (int x = 0; x < frame.getWidth(); x += step) {
+            int c = frame.getPixel(x, y);
+            if (Math.max(Math.max((c >> 16) & 255, (c >> 8) & 255), c & 255) <= 16) black++;
+            total++;
+        }
+        return String.format(java.util.Locale.ROOT, "%.2f", total == 0 ? 0f : black / (float) total);
     }
 
     private static final class Attempt {

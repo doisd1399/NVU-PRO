@@ -25,6 +25,7 @@ fs.mkdirSync(evidence,{recursive:true});
 const testClass="com.nvu.operacional.ProTemporaryCaptureOrientationInstrumentationTest";
 const names=[
   "legacySizingIsRecorded",
+  "driverResultScreenIsConfirmedByTheProductionReader",
   "reportedContentSizeReadsTheLyingResultAndConfirmsIt",
   "letterboxedFrameIsRealignedAndTheResultConfirmed",
 ];
@@ -48,6 +49,7 @@ try {
   for(const name of names) assert.match(xml,new RegExp('name="'+name+'"'),"Missing actual Android test result "+name);
   assert.doesNotMatch(xml,/<(?:failure|error)(?:\s|>)/i);
   assert.match(log,/temporaryCaptureOrientation case=legacy/);
+  assert.match(log,/driverResultScreen semantic=true/);
   assert.match(log,/temporaryCaptureOrientation case=reported/);
   assert.match(log,/temporaryCaptureOrientation case=realigned/);
   console.log("PASS: temporary bubble capture reads the lying GTO result (reported size and realignment); legacy sizing reproduces the failure");

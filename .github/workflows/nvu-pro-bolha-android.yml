@@ -68,7 +68,7 @@ jobs:
           disable-animations: true
           emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -cores 4 -memory 4096'
           script: |
-            bash -e -c 'adb wait-for-device; sleep 45; test "$(adb shell getprop sys.boot_completed | tr -d "\\r")" = 1; adb shell wm size 1220x2712; adb shell wm density 440; adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0; adb shell input keyevent 82; sleep 5; adb shell wm size; node scripts/qa/pro-bolha-orientation-instrumented.mjs'
+            bash -e -c 'adb wait-for-device; sleep 45; test "$(adb shell getprop sys.boot_completed | tr -d "\\r")" = 1; adb shell wm size 1220x2712; adb shell wm density 440; adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0; adb shell settings put global hide_error_dialogs 1; adb shell settings put secure immersive_mode_confirmations confirmed; adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0; adb shell input keyevent 82; sleep 5; adb shell wm size; node scripts/qa/pro-bolha-orientation-instrumented.mjs'
       - name: Guardar evidências de teste
         if: always()
         uses: actions/upload-artifact@v4
