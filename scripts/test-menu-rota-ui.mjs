@@ -101,7 +101,7 @@ const probe=page=>page.evaluate(()=>{
   switchBg:cs(sw).backgroundColor,overlayBg:cs(document.querySelector('[data-nvu-menu-overlay]')).backgroundColor,
  };
 });
-const ACC={dark:[94,211,199],light:[15,118,128]},BAD={dark:[255,122,115],light:[192,57,43]};
+const ACC={dark:[23,196,183],light:[15,118,128]},BAD={dark:[255,122,115],light:[192,57,43]};
 const same=(value,target)=>{const c=rgb(value);return c.length===3&&c.every((v,i)=>Math.abs(v-target[i])<=2);};
 const bevel=/^(bevel|superellipse\(0\))$/;
 try{

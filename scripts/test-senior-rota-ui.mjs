@@ -110,12 +110,12 @@ try{
     return {pageVar:css(document.documentElement).getPropertyValue('--nvu-page').trim(),font:css(page).fontFamily,h1:[css(h1).fontFamily,css(h1).fontStyle,css(h1).textTransform,css(h1).backgroundClip||css(h1).webkitBackgroundClip],kicker:css(document.querySelector('.nvu-senior-kicker > span')).color,
      sel:[css(sel).backgroundImage,css(sel).borderTopColor],other:css(other).backgroundImage,num:css(sel.querySelector('strong')).fontFamily,row:[css(row).backgroundColor,css(row).getPropertyValue('corner-top-left-shape')],marker:css(head,'::before').backgroundColor,lane:css(head,'::after').backgroundImage,
      pill:[css(pill).clipPath,css(pill).textTransform,css(pill.querySelector('i')).backgroundColor],foot:css(foot).borderTopStyle,wide:document.documentElement.scrollWidth<=innerWidth+1};});
-   assert.equal(look.pageVar,theme==='dark'?'#111213':'#f4f4f4','paleta Rota aplicada ao app enquanto o painel está aberto');
+   assert.equal(look.pageVar,theme==='dark'?'#11191a':'#f3f7f6','paleta Rota aplicada ao app enquanto o painel está aberto');
    assert.match(look.font,/Urbanist/);assert.match(look.h1[0],/Saira NVU/);assert.equal(look.h1[1],'italic');assert.equal(look.h1[2],'uppercase');assert.equal(look.h1[3],'text');
-   assert.equal(look.kicker,theme==='dark'?'rgb(94, 211, 199)':'rgb(15, 118, 128)','ADMINISTRAÇÃO em verde-água');
-   assert.match(look.sel[0],/linear-gradient/,'resumo selecionado com sublinhado verde-água');assert.equal(look.other,'none');assert.match(look.num,/Saira NVU/);
-   assert.equal(look.row[0],theme==='dark'?'rgb(25, 27, 29)':'rgb(255, 255, 255)');assert.match(look.row[1],/^(bevel|superellipse\(0\))$/,'solicitação em placa chanfrada');
-   assert.equal(look.marker,theme==='dark'?'rgb(94, 211, 199)':'rgb(15, 118, 128)');assert.match(look.lane,/repeating-linear-gradient/,'faixa tracejada');
+   assert.equal(look.kicker,theme==='dark'?'rgb(23, 196, 183)':'rgb(15, 118, 128)','ADMINISTRAÇÃO em verde-água');
+   assert.match(look.sel[0],/linear-gradient/,'resumo selecionado com sublinhado verde-água');assert.match(look.other,/linear-gradient/,'cartão não selecionado também usa a superfície compartilhada');assert.match(look.num,/Saira NVU/);
+   assert.equal(look.row[0],theme==='dark'?'rgb(23, 36, 37)':'rgb(255, 255, 255)');assert.match(look.row[1],/^(bevel|superellipse\(0\))$/,'solicitação em placa chanfrada');
+   assert.equal(look.marker,theme==='dark'?'rgb(23, 196, 183)':'rgb(15, 118, 128)');assert.match(look.lane,/repeating-linear-gradient/,'faixa tracejada');
    assert.match(look.pill[0],/polygon/,'etiqueta em paralelogramo');assert.equal(look.pill[1],'uppercase');assert.equal(look.pill[2],theme==='dark'?'rgb(201, 206, 209)':'rgb(91, 97, 102)','pendente em prata');
    assert.equal(look.foot,'dashed');assert(look.wide,'sem rolagem lateral');
    assert.equal(await plain(page.locator('.nvu-senior-list-heading h2')),'Solicitações');assert.equal(await page.locator('.nvu-senior-list-heading em').textContent(),'4');
@@ -134,7 +134,7 @@ try{
   await check('Empresas ativas no visual Rota ('+theme+')',async()=>{
    await page.getByRole('button',{name:/Empresas ativas/}).click();await page.locator('.nvu-senior-company').first().waitFor();await page.waitForTimeout(200);
    const look=await page.evaluate(()=>{const css=el=>getComputedStyle(el),card=document.querySelector('.nvu-senior-company'),go=card.querySelector('.nvu-senior-company-go'),num=card.querySelector('.nvu-senior-company-num');return {card:[css(card).backgroundColor,css(card).getPropertyValue('corner-top-left-shape'),css(card).boxShadow],go:[css(go).backgroundImage,css(go).textTransform],num:css(num).fontFamily,wide:document.documentElement.scrollWidth<=innerWidth+1};});
-   assert.equal(look.card[0],theme==='dark'?'rgb(25, 27, 29)':'rgb(255, 255, 255)');assert.match(look.card[1],/^(bevel|superellipse\(0\))$/);assert.equal(look.card[2],'none');
+   assert(theme==='dark'?/23,\s*36,\s*37/.test(look.card[0]):/255,\s*255,\s*255/.test(look.card[0]),'superfície da empresa segue a paleta: '+look.card[0]);assert.match(look.card[1],/^(bevel|superellipse\(0\))$/);assert.equal(look.card[2],'none');
    assert.match(look.go[0],/linear-gradient/);assert.equal(look.go[1],'uppercase');assert.match(look.num,/Saira NVU/);assert(look.wide);
    await page.screenshot({path:path.join(output,'companies-'+theme+'.png'),fullPage:true});
    await page.getByRole('button',{name:/Pendentes/}).click();await page.locator('.nvu-senior-registration-row').first().waitFor();

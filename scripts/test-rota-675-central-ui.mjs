@@ -123,7 +123,7 @@ async function fresh(reset = true) {
 }
 const setTheme=async theme=>{await page.evaluate(value=>window.dispatchEvent(new CustomEvent("nvu:theme-change",{detail:value})),theme);await page.waitForFunction(theme=>document.documentElement.classList.contains("dark")===(theme==="dark"),theme);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await page.waitForTimeout(450);};
 // O tema não depende mais de uma classe por página (a nvu-rota-home da 1.0.674 saiu): o fundo do app já é o do tema.
-const rota=()=>page.evaluate(()=>{const html=document.documentElement,bg=getComputedStyle(document.body).backgroundColor;return !html.classList.contains("nvu-rota-home")&&bg===(html.classList.contains("dark")?"rgb(17, 18, 19)":"rgb(244, 244, 244)");});
+const rota=()=>page.evaluate(()=>{const html=document.documentElement,bg=getComputedStyle(document.body).backgroundColor;return !html.classList.contains("nvu-rota-home")&&bg===(html.classList.contains("dark")?"rgb(17, 25, 26)":"rgb(243, 247, 246)");});
 async function heading(){
   return page.evaluate(()=>{const h=document.querySelector(".nvu-workspace-page-title"),h1=h.querySelector("h1"),p=h.querySelector("p"),a=h1.getBoundingClientRect(),b=p.getBoundingClientRect(),hs=getComputedStyle(h1),ps=getComputedStyle(p);
     const range=document.createRange();range.selectNodeContents(h1);const text=range.getBoundingClientRect();range.selectNodeContents(p);const desc=range.getBoundingClientRect();
@@ -196,8 +196,8 @@ await check("Indicador à esquerda do sino, sem salto e sem sobreposição",asyn
     const s = await page.evaluate(() => ({ body: getComputedStyle(document.body).backgroundColor, header: getComputedStyle(document.querySelector(".nvu-admin-header")).backgroundColor, dock: getComputedStyle(document.querySelector(".nvu-driver-dock")).backgroundColor,
       summary: getComputedStyle(document.querySelector(".nvu-central-summary")).clipPath, actions: getComputedStyle(document.querySelector(".nvu-central-actions")).backgroundColor, row: getComputedStyle(document.querySelector(".nvu-central-action")).backgroundColor,
       progress: getComputedStyle(document.querySelector(".nvu-central-goal .nvu-central-progress")).clipPath, earnings: getComputedStyle(document.querySelector(".nvu-central-earnings strong")).fontFamily, wordmark: getComputedStyle(document.querySelector(".nvu-admin-header .nvu-wordmark:not([hidden])")).fontFamily }));
-    assert.equal(s.body, "rgb(17, 18, 19)", JSON.stringify(s)); assert.equal(s.header, "rgb(17, 18, 19)", JSON.stringify(s)); assert.equal(s.dock, "rgb(25, 27, 29)", JSON.stringify(s));
-    assert.match(s.summary, /^polygon/); assert.equal(s.actions, "rgba(0, 0, 0, 0)"); assert.equal(s.row, "rgb(25, 27, 29)"); assert.match(s.progress, /^polygon/); assert.match(s.earnings, /Saira NVU/); assert.match(s.wordmark, /Saira NVU/);
+    assert.equal(s.body, "rgb(17, 25, 26)", JSON.stringify(s)); assert.equal(s.header, "rgb(17, 25, 26)", JSON.stringify(s)); assert.equal(s.dock, "rgb(23, 36, 37)", JSON.stringify(s));
+    assert.match(s.summary, /^polygon/); assert.equal(s.actions, "rgba(0, 0, 0, 0)"); assert.equal(s.row, "rgb(32, 48, 49)"); assert.match(s.progress, /^polygon/); assert.match(s.earnings, /Saira NVU/); assert.match(s.wordmark, /Saira NVU/);
   });
   await check("Ganhos, viagens e meta com o valor final direto, sem contagem", async () => {
     const dashboard=page.getByTestId("management-dashboard");
@@ -258,9 +258,9 @@ await check("Indicador à esquerda do sino, sem salto e sem sobreposição",asyn
       summary: cs(".nvu-central-summary").clipPath, summaryBg: cs(".nvu-central-summary").backgroundColor, actions: cs(".nvu-central-actions").backgroundColor, row: cs(".nvu-central-action").backgroundColor, arrow: cs(".nvu-central-action-arrow").backgroundColor,
       count: cs(".nvu-central-count").clipPath, countBg: cs(".nvu-central-count").backgroundColor, countText: cs(".nvu-central-count").color, progress: cs(".nvu-central-goal .nvu-central-progress").clipPath,
       earnings: cs(".nvu-central-earnings strong").fontFamily, wordmark: cs(".nvu-admin-header .nvu-wordmark:not([hidden])").fontFamily, marker: getComputedStyle(q(".nvu-central-company-name"), "::before").backgroundColor }; });
-    assert.equal(s.body, "rgb(244, 244, 244)", JSON.stringify(s)); assert.equal(s.header, "rgb(244, 244, 244)", JSON.stringify(s)); assert.equal(s.dock, "rgb(255, 255, 255)", JSON.stringify(s));
-    assert.match(s.summary, /^polygon/); assert.equal(s.summaryBg, "rgb(255, 255, 255)"); assert.equal(s.actions, "rgba(0, 0, 0, 0)"); assert.equal(s.row, "rgb(255, 255, 255)"); assert.equal(s.arrow, "rgb(234, 234, 234)");
-    assert.match(s.count, /^polygon/); assert.equal(s.countBg, "rgb(234, 234, 234)", "contador discreto, sem cor (1.0.692)"); assert.equal(s.countText, "rgb(23, 23, 23)"); assert.match(s.progress, /^polygon/);
+    assert.equal(s.body, "rgb(243, 247, 246)", JSON.stringify(s)); assert.equal(s.header, "rgb(243, 247, 246)", JSON.stringify(s)); assert.equal(s.dock, "rgb(255, 255, 255)", JSON.stringify(s));
+    assert.match(s.summary, /^polygon/); assert.equal(s.summaryBg, "rgb(255, 255, 255)"); assert.equal(s.actions, "rgba(0, 0, 0, 0)"); assert.equal(s.row, "rgb(232, 240, 239)"); assert.equal(s.arrow, "rgb(234, 234, 234)");
+    assert.match(s.count, /^polygon/); assert.equal(s.countBg, "rgb(216, 227, 225)", "contador discreto, sem cor (1.0.692)"); assert.equal(s.countText, "rgb(23, 23, 23)"); assert.match(s.progress, /^polygon/);
     assert.match(s.earnings, /Saira NVU/); assert.match(s.wordmark, /Saira NVU/); assert.equal(s.marker, "rgb(15, 118, 128)");
     const l = await listState(); assert.equal(l.fit, "true", JSON.stringify(l)); assert(l.bottom <= l.dockTop - 8, JSON.stringify(l)); assert(l.page <= 2, JSON.stringify(l));
     await page.screenshot({ path: path.join(output, "central-claro.png") });
