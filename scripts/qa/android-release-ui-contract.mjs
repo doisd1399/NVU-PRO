@@ -17,13 +17,21 @@ export function inspectPortalUiXml(xml) {
 
 export function inspectSystemAnrDialog(xml) {
   const source = String(xml || "");
-  const kind = /Quickstep isn't responding|Quickstep não está respondendo/i.test(source)
+  const hasAndroidSystemWindow = /<node\b[^>]*\bpackage="android"/i.test(source);
+  const kind = hasAndroidSystemWindow && /Quickstep isn't responding|Quickstep não está respondendo/i.test(source)
     ? "quickstep"
-    : /System UI isn't responding|System UI não está respondendo/i.test(source)
-      ? "system-ui"
-      : /Android System isn't responding|O sistema Android não está respondendo/i.test(source)
-        ? "android-system"
-        : null;
+    : hasAndroidSystemWindow && /Pixel Launcher isn't responding|Pixel Launcher não está respondendo/i.test(source)
+      ? "pixel-launcher"
+      : hasAndroidSystemWindow && /System UI isn't responding|System UI não está respondendo/i.test(source)
+        ? "system-ui"
+        : hasAndroidSystemWindow && /Android System isn't responding|O sistema Android não está respondendo/i.test(source)
+          ? "android-system"
+          : null;
+  const launcherPackage = kind === "quickstep"
+    ? "com.android.launcher3"
+    : kind === "pixel-launcher"
+      ? "com.google.android.apps.nexuslauncher"
+      : null;
   const waitNode = source.match(/<node\b[^>]*\btext="Wait"[^>]*>/i)
     || source.match(/<node\b[^>]*\btext="Aguardar"[^>]*>/i);
   const bounds = waitNode?.[0].match(/\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
@@ -33,5 +41,5 @@ export function inspectSystemAnrDialog(xml) {
         y: Math.round((Number(bounds[2]) + Number(bounds[4])) / 2),
       }
     : null;
-  return { isSystemAnr: Boolean(kind), kind, waitTap };
+  return { isSystemAnr: Boolean(kind), kind, launcherPackage, waitTap };
 }

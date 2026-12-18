@@ -114,8 +114,9 @@ jobs:
           target: default
           arch: x86_64
           profile: pixel_2
+          cores: 4
           disable-animations: true
-          emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -cores 4 -memory 4096'
+          emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader -feature -Vulkan -no-snapshot -memory 4096'
           script: |
             bash -e -c 'adb wait-for-device; adb shell wm size 720x1280; adb shell wm density 320; adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; adb shell svc data disable; adb shell input keyevent 82; sleep 60; test "$(adb shell getprop sys.boot_completed | tr -d "\\r")" = 1; adb shell cmd package list packages >/dev/null; adb shell rm -f /sdcard/nvu-qa-preflight.xml; adb shell uiautomator dump /sdcard/nvu-qa-preflight.xml; adb shell test -s /sdcard/nvu-qa-preflight.xml; npm run qa:release && npm run qa:gate'
       - name: Confirmar disponibilidade da assinatura original
@@ -169,7 +170,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -cores 2 -memory 3072'
+          emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader -feature -Vulkan -no-snapshot -memory 4096'
           script: |
             bash -e -c 'adb wait-for-device; adb shell wm size 720x1280; adb shell wm density 320; adb shell input keyevent 82; sleep 25; test "$(adb shell getprop sys.boot_completed | tr -d "\\r")" = 1; node scripts/qa/android-release-smoke.mjs'
       - name: Identificar APK aprovado com numero unico da build

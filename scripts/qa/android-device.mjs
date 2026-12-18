@@ -3,6 +3,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {root,isolatedEnv,atomicJson} from './common.mjs';
 import {findUiNodeCenter} from './android-ui.mjs';
+import {inspectSystemAnrDialog} from './android-release-ui-contract.mjs';
 
 const dir=path.join(root,'qa/results/android');
 fs.mkdirSync(dir,{recursive:true});
@@ -130,19 +131,31 @@ async function openAndVerify(name,restart){
         xml=await readWindow(label);
         if(xml.includes('package="'+pkg+'"')&&texts.every(value=>xml.includes('text="'+value+'"')))return xml;
       }catch{}
-      // Let system services recover rather than killing System UI, which can
-      // itself trigger another ANR. Never dismiss an NVU ANR.
-      // Quickstep is the launcher of the CI AVD image (same names as android-release-ui-contract.mjs).
-      const androidUiAnr = xml.includes('package="android"') &&
-        /text="(System UI|Pixel Launcher|Quickstep) (isn't responding|não está respondendo)"/.test(xml);
-      if(androidUiAnr){
+      // Headless CI can leave Quickstep/Pixel Launcher stuck while NVU is
+      // already resumed. Stop only that launcher process; never kill System UI
+      // or the NVU process. For other Android system ANRs, use the safe Wait action.
+      const androidUiAnr = inspectSystemAnrDialog(xml);
+      if(androidUiAnr.isSystemAnr){
         if(androidUiRecoveries>=2)blockEnvironment('A interface do próprio Android voltou a travar durante o teste.');
         diagnostics(name+'-android-ui-anr-'+androidUiRecoveries);
-        const wait=findUiNodeCenter(xml,'Wait');
-        if(!wait)blockEnvironment('ANR da interface Android sem botão Wait acessível.');
         androidUiRecoveries++;
-        adbCall(['shell','input','tap',String(wait.x),String(wait.y)],30000);
-        await pause(15000);
+        let recovered=false;
+        if(androidUiAnr.launcherPackage){
+          const launcher=run(adb,['-s',serial,'shell','pm','path',androidUiAnr.launcherPackage],root,15000);
+          if(!launcher.error&&launcher.status===0&&/^package:/m.test(String(launcher.stdout||''))){
+            adbCall(['shell','am','force-stop',androidUiAnr.launcherPackage],30000);
+            fs.writeFileSync(path.join(dir,name+'-launcher-recovery-'+androidUiRecoveries+'.txt'),
+              'launcher='+androidUiAnr.launcherPackage+'\nrecovery=force-stop-launcher-only\n');
+            await pause(5000);
+            recovered=true;
+          }
+        }
+        if(!recovered){
+          const wait=androidUiAnr.waitTap||findUiNodeCenter(xml,'Wait');
+          if(!wait)blockEnvironment('ANR da interface Android sem botão Wait acessível.');
+          adbCall(['shell','input','tap',String(wait.x),String(wait.y)],30000);
+          await pause(15000);
+        }
         // Keep the intended screen on login/return; re-open only if displaced.
         const state=adbCall(['shell','dumpsys','activity','activities'],30000);
         const top=state.split('\n').find(line=>/mResumedActivity|topResumedActivity|Resumed: ActivityRecord/.test(line))||'';

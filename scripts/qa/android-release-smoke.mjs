@@ -210,17 +210,28 @@ for (let attempt = 0; attempt < 6; attempt++) {
   const systemAnr = inspectSystemAnrDialog(xml);
   if (systemAnr.isSystemAnr) {
     captureDiagnostics("system-anr-" + attempt);
-    if (systemAnr.waitTap && attempt < 3) {
-      // The dialog identifies an Android system process, not the NVU package.
-      // Dismiss it with "Wait", then re-check the real foreground activity.
-      call([
-        "shell",
-        "input",
-        "tap",
-        String(systemAnr.waitTap.x),
-        String(systemAnr.waitTap.y),
-      ]);
-      await sleep(10000);
+    if (attempt < 3 && (systemAnr.launcherPackage || systemAnr.waitTap)) {
+      // A launcher ANR is isolated to the AVD: stop only the launcher package.
+      // System UI and the NVU process are never force-stopped here.
+      let recovered = false;
+      if (systemAnr.launcherPackage) {
+        const launcherPath = safeCall(["shell", "pm", "path", systemAnr.launcherPackage]);
+        if (launcherPath.includes("package:")) {
+          call(["shell", "am", "force-stop", systemAnr.launcherPackage]);
+          await sleep(5000);
+          recovered = true;
+        }
+      }
+      if (!recovered && systemAnr.waitTap) {
+        call([
+          "shell",
+          "input",
+          "tap",
+          String(systemAnr.waitTap.x),
+          String(systemAnr.waitTap.y),
+        ]);
+        await sleep(10000);
+      }
       resumed = await waitForMainActivity();
       if (!resumed.includes("com.nvu.operacional") || !resumed.includes("MainActivity")) {
         call(

@@ -29,10 +29,23 @@ test("recognizes a Quickstep system ANR without mistaking it for the NVU portal"
   const result = inspectSystemAnrDialog(xml);
   assert.equal(result.isSystemAnr, true);
   assert.equal(result.kind, "quickstep");
+  assert.equal(result.launcherPackage, "com.android.launcher3");
   assert.deepEqual(result.waitTap, { x: 360, y: 716 });
   assert.equal(inspectPortalUiXml(xml).ok, false);
 });
 test("does not classify an ordinary Android screen as a system ANR", () => {
   const xml = "<hierarchy><node text=\"Carregando\" /></hierarchy>";
+  assert.equal(inspectSystemAnrDialog(xml).isSystemAnr, false);
+});
+
+test("maps a Pixel Launcher ANR to its own package without targeting System UI", () => {
+  const xml = `<hierarchy><node package="android" text="Pixel Launcher isn't responding" /><node package="android" text="Wait" bounds="[50,668][670,764]" /></hierarchy>`;
+  const result = inspectSystemAnrDialog(xml);
+  assert.equal(result.kind, "pixel-launcher");
+  assert.equal(result.launcherPackage, "com.google.android.apps.nexuslauncher");
+});
+
+test("does not classify an app-owned imitation of a system ANR as Android UI", () => {
+  const xml = `<hierarchy><node package="com.nvu.operacional" text="Quickstep isn't responding" /></hierarchy>`;
   assert.equal(inspectSystemAnrDialog(xml).isSystemAnr, false);
 });
