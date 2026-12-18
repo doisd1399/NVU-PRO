@@ -30,7 +30,7 @@ html:root :is(.nvu-idle-menu-heading, .nvu-central-dashboard .nvu-central-sectio
 }
 /* Botões da lista: cartão grafite, ícone em quadro, seta em quadro. */
 html:root :is(.nvu-idle-menu-item, .nvu-central-action) {
-  gap: 13px; padding: 5px 8px 5px 7px; border: 1px solid var(--rh-line); border-radius: 12px; background: var(--rh-panel); color: var(--rh-text);
+  gap: 13px; padding: 5px 8px 5px 7px; border: 1px solid var(--rh-line); border-radius: 12px; background: var(--nvu-card-gradient) var(--rh-panel); color: var(--rh-text);
   transition: border-color .15s ease, background-color .15s ease;
 }
 html:root :is(.nvu-idle-menu-item, .nvu-central-action):not(:disabled):active { border-color: var(--rh-line2); background: var(--rh-soft); }
@@ -39,19 +39,19 @@ html:root :is(.nvu-idle-menu-icon, .nvu-central-action-icon) {
 }
 html:root :is(.nvu-idle-menu-arrow, .nvu-central-action-arrow) { width: 30px; height: 30px; border-radius: 9px; background: var(--rh-soft); color: var(--rh-text); }
 html:root :is(.nvu-idle-menu-arrow, .nvu-central-action-arrow) svg { width: 17px; height: 17px; }
-/* Contadores em etiqueta de paralelogramo. 1.0.692: discretos e neutros (mesmo fundo dos ícones da lista, texto da página),
+/* Contadores em etiqueta de paralelogramo. 1.0.692: discretos e neutros (cor da borda dos cartões, texto da página),
    sem cor de destaque; o número e a etiqueta já dizem o que há. Vale para Trabalhos ativos, Recursos Humanos e Parcerias. */
 html:root :is(.nvu-idle-menu-badge, .nvu-central-count) {
   display: inline-flex; align-items: center; justify-content: center; min-width: 0; height: 22px; padding: 0 11px 0 10px; border: 0; border-radius: 0;
-  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); background: var(--rh-soft); color: var(--rh-text);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); background: var(--nvu-line); color: var(--rh-text);
   font-family: var(--rh-saira); font-style: italic; font-weight: 800; font-stretch: 86%; font-size: 12.5px; line-height: 1; letter-spacing: .06em; text-transform: uppercase;
 }
-html:root .nvu-central-count-warn { background: var(--rh-soft); color: var(--rh-text); }
+html:root .nvu-central-count-warn { background: var(--nvu-line); color: var(--rh-text); }
 html:root .nvu-idle-menu-soon { border-color: var(--rh-line2); color: var(--rh-muted); }
 
 /* ── Painel do motorista ── */
 html:root .nvu-driver-idle-workspace {
-  --idle-paper: var(--rh-panel); --idle-line: var(--rh-line); --idle-text: var(--rh-text); --idle-muted: var(--rh-muted);
+  --idle-text: var(--rh-text); --idle-muted: var(--rh-muted);
   --idle-accent: var(--rh-acc); --idle-success: var(--rh-acc); --idle-icon-paper: var(--rh-soft);
   font-family: var(--rh-ui);
 }
@@ -77,8 +77,7 @@ html:root body .nvu-operation-hero .nvu-operation-identity .nvu-operation-simula
   border-radius: 0; font-family: var(--rh-saira); font-style: italic; font-weight: 800; font-stretch: 86%; letter-spacing: .06em; text-transform: uppercase;
 }
 html:root .nvu-operation-hero .nvu-operation-simulator svg { color: var(--rh-muted); }
-/* Status: cartão grafite, rótulo em Saira, ponto e chave verde-água. */
-html:root .nvu-driver-idle-workspace > .nvu-driver-status-row { border-color: var(--rh-line); border-radius: 12px; background: var(--rh-panel); }
+/* O cartão de Status herda a superfície e o degradê de DriverWorkspace.css. */
 html:root .nvu-driver-idle-workspace .nvu-driver-status-label {
   font-family: var(--rh-saira); font-style: italic; font-weight: 800; font-stretch: 86%; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--rh-text);
 }
@@ -115,7 +114,7 @@ html:root .nvu-central-simulator {
 html:root .nvu-central-simulator svg { color: var(--rh-muted); }
 /* Resumo operacional: placa chanfrada com borda fina (também nos cantos cortados). */
 html:root .nvu-central-summary {
-  --c: 16px; position: relative; border-radius: 0; background: var(--rh-panel);
+  --c: 16px; position: relative; border-radius: 0; background: var(--nvu-card-gradient) var(--rh-panel);
   clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
 }
 html:root .nvu-central-summary::before {
@@ -166,7 +165,7 @@ html:root .nvu-central-goal .nvu-central-progress > span {
 html:root .nvu-central-actions { border-radius: 0; background: transparent; overflow: visible; }
 html:root .nvu-central-actions > .nvu-central-section-heading { padding: 8px 2px 11px; }
 html:root .nvu-central-action-list { gap: 6px; padding: 0; }
-html:root .nvu-central-action { min-height: 46px; }
+html:root .nvu-central-action { min-height: 46px; background: var(--nvu-strip-gradient) var(--nvu-strip); }
 html:root .nvu-central-action > span:first-of-type { font: 700 14.5px/1.2 var(--rh-ui); letter-spacing: 0; }
 html:root .nvu-central-action-alert, html:root .nvu-central-action-alert[data-tone] { border: 0; border-radius: 0; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); padding-inline: 10px 11px;
   background: var(--rh-soft); color: var(--rh-text); }

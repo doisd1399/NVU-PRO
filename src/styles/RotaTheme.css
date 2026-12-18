@@ -1,5 +1,5 @@
 /* Tema Rota em todo o app (1.0.675), nos temas claro e escuro.
-   O mesmo visual da Arena NVU, do Painel Sênior e do menu: grafite neutro (claro: papel branco sobre cinza #f4f4f4),
+   O mesmo visual da Arena NVU, do Painel Sênior e do menu: superfícies compartilhadas,
    interface em Urbanist, títulos de página em Saira itálica maiúscula (prateada no escuro, grafite no claro), verde-água
    só como detalhe. A paleta do app (tokens --nvu-* e as cores do Tailwind) está em index.css; aqui ficam as fontes, os
    tokens --rh-* usados pelas peças do tema e as regras comuns a todas as páginas. Os títulos ficam no mesmo lugar, as
@@ -10,7 +10,8 @@
 
 /* ── tokens do tema (claro, escuro e comuns) ── */
 :root {
-  --rh-bg: #f4f4f4; --rh-panel: #ffffff; --rh-soft: #eaeaea; --rh-line: rgba(23, 23, 23, .12); --rh-line2: rgba(23, 23, 23, .16);
+  --rh-bg: var(--nvu-page); --rh-panel: var(--nvu-surface); --rh-soft: var(--nvu-strip); --rh-line: var(--nvu-line);
+  --rh-line2: rgba(23, 23, 23, .16);
   --rh-text: #171717; --rh-muted: rgba(23, 23, 23, .62); --rh-acc: #0f7680; --rh-acc-d: rgba(15, 118, 128, .1);
   --rh-h1: linear-gradient(180deg, #2a2d30, #111213);
   --rh-tag-t: #ffffff; --rh-solid: linear-gradient(180deg, #2b2e31, #171819); --rh-solid-t: #ffffff;
@@ -20,7 +21,7 @@
   --rh-dash: rgba(23, 23, 23, .12); --rh-fill: linear-gradient(90deg, #1597a3, #0f7680); --rh-fill-glow: none;
 }
 :root.dark {
-  --rh-bg: #111213; --rh-panel: #191b1d; --rh-soft: #232528; --rh-line: #2c2f32; --rh-line2: rgba(255, 255, 255, .14);
+  --rh-line2: rgba(255, 255, 255, .14);
   --rh-text: #eef0f1; --rh-muted: #a3a8ac; --rh-acc: #5ed3c7; --rh-acc-d: rgba(94, 211, 199, .14);
   --rh-h1: linear-gradient(180deg, #ffffff, #e6e8ea 55%, #aeb3b7);
   --rh-tag-t: #0b2523; --rh-solid: linear-gradient(180deg, #f4f5f6, #c9ced1); --rh-solid-t: #111213;
