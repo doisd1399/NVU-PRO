@@ -519,3 +519,161 @@ html:root .nvu-opg-card:active::before {
     transition: none;
   }
 }
+
+
+/* ── NVU PRO 1.0.700: acabamento premium e movimento discreto do painel ──
+   O fundo é aplicado somente à superfície que contém o painel operacional.
+   Cabeçalho, foto/banner, identificação e dock não entram neste escopo. */
+@media (orientation: portrait) {
+  html:root body .nvu-driver-surface:has(.nvu-driver-idle-workspace[data-opg-layout]) {
+    background-color: #f3f6f5 !important;
+    background-image:
+      radial-gradient(ellipse 88% 20% at 50% 0%, rgba(15, 118, 128, .065), transparent 72%),
+      radial-gradient(ellipse 70% 24% at 100% 78%, rgba(15, 118, 128, .035), transparent 76%),
+      linear-gradient(180deg, #f5f7f6 0%, #eff3f2 54%, #edf1f0 100%) !important;
+  }
+
+  html.dark:root body .nvu-driver-surface:has(.nvu-driver-idle-workspace[data-opg-layout]) {
+    background-color: #101719 !important;
+    background-image:
+      radial-gradient(ellipse 92% 20% at 50% 0%, rgba(23, 196, 183, .075), transparent 74%),
+      radial-gradient(ellipse 78% 24% at 100% 78%, rgba(23, 196, 183, .045), transparent 78%),
+      linear-gradient(180deg, #121a1c 0%, #101719 56%, #0e1618 100%) !important;
+  }
+}
+
+/* Três barras acendem em sequência: referência visual da Arena, sem efeito neon excessivo. */
+html:root .nvu-opg-heading-slashes {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: calc(3 * var(--u));
+  background: none;
+}
+
+html:root .nvu-opg-heading-slashes > span {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  background: var(--opg-acc);
+  clip-path: polygon(32% 0, 100% 0, 68% 100%, 0 100%);
+  opacity: .62;
+  transform: scaleY(.9);
+  transform-origin: center;
+  animation: nvu-opg-slash-ignite 3.9s ease-in-out infinite;
+}
+
+html:root .nvu-opg-heading-slashes > span:nth-child(2) { animation-delay: .18s; }
+html:root .nvu-opg-heading-slashes > span:nth-child(3) { animation-delay: .36s; }
+
+/* Um único reflexo percorre a linha e retorna ao repouso antes do próximo ciclo. */
+html:root .nvu-opg-heading-rule {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+}
+
+html:root .nvu-opg-heading-rule::after {
+  content: "";
+  position: absolute;
+  inset: -1px auto -1px 0;
+  width: 24%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.62) 42%, var(--opg-acc) 68%, transparent);
+  opacity: 0;
+  transform: translate3d(-160%, 0, 0);
+  animation: nvu-opg-line-sweep 5.2s cubic-bezier(.4,0,.2,1) infinite;
+  pointer-events: none;
+}
+
+/* Entrada única, curta e escalonada: somente opacity/translate, sem reflow. */
+html:root .nvu-opg-heading {
+  animation: nvu-opg-panel-enter .44s cubic-bezier(.2,.7,.2,1) both;
+}
+
+html:root .nvu-opg-current {
+  animation: nvu-opg-panel-enter .5s cubic-bezier(.2,.7,.2,1) .06s both;
+}
+
+html:root .nvu-opg-feature {
+  animation: nvu-opg-panel-enter .46s cubic-bezier(.2,.7,.2,1) both;
+}
+
+html:root .nvu-opg-feature:nth-child(1) { animation-delay: .16s; }
+html:root .nvu-opg-feature:nth-child(2) { animation-delay: .23s; }
+
+html:root .nvu-opg-shortcut {
+  animation: nvu-opg-panel-enter .46s cubic-bezier(.2,.7,.2,1) both;
+}
+
+html:root .nvu-opg-shortcut:nth-child(1) { animation-delay: .30s; }
+html:root .nvu-opg-shortcut:nth-child(2) { animation-delay: .36s; }
+html:root .nvu-opg-shortcut:nth-child(3) { animation-delay: .42s; }
+html:root .nvu-opg-shortcut:nth-child(4) { animation-delay: .48s; }
+
+/* Feedback tátil visual: movimento de poucos pixels, sem aumentar os cartões. */
+html:root .nvu-opg-current-go,
+html:root .nvu-opg-feature-go,
+html:root .nvu-opg-shortcut-accent {
+  transition: translate .18s cubic-bezier(.2,.7,.2,1), transform .18s cubic-bezier(.2,.7,.2,1),
+    background-color .18s ease, box-shadow .18s ease, opacity .18s ease;
+}
+
+html:root .nvu-opg-current:not(:disabled):active .nvu-opg-current-go,
+html:root .nvu-opg-feature:active .nvu-opg-feature-go {
+  translate: 2px 0;
+}
+
+html:root .nvu-opg-shortcut:active .nvu-opg-shortcut-accent {
+  transform: scaleX(1.08);
+  box-shadow: 0 0 11px var(--opg-acc-soft);
+}
+
+@media (hover: hover) {
+  html:root .nvu-opg-feature:hover:not(:disabled) {
+    border-color: var(--opg-acc-soft);
+  }
+
+  html:root .nvu-opg-current:not(:disabled):hover .nvu-opg-current-go,
+  html:root .nvu-opg-feature:hover .nvu-opg-feature-go {
+    translate: 2px 0;
+  }
+}
+
+@keyframes nvu-opg-slash-ignite {
+  0%, 10%, 100% { opacity: .56; transform: scaleY(.9); }
+  18%, 34% { opacity: 1; transform: scaleY(1); }
+}
+
+@keyframes nvu-opg-line-sweep {
+  0%, 18% { opacity: 0; transform: translate3d(-160%, 0, 0); }
+  26% { opacity: .82; }
+  52% { opacity: .72; transform: translate3d(520%, 0, 0); }
+  62%, 100% { opacity: 0; transform: translate3d(520%, 0, 0); }
+}
+
+@keyframes nvu-opg-panel-enter {
+  from { opacity: 0; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:root .nvu-opg-heading,
+  html:root .nvu-opg-heading-slashes > span,
+  html:root .nvu-opg-heading-rule::after,
+  html:root .nvu-opg-current,
+  html:root .nvu-opg-feature,
+  html:root .nvu-opg-shortcut {
+    animation: none !important;
+    translate: none !important;
+  }
+
+  html:root .nvu-opg-current-go,
+  html:root .nvu-opg-feature-go,
+  html:root .nvu-opg-shortcut-accent {
+    transition: none !important;
+    translate: none !important;
+    transform: none !important;
+  }
+}

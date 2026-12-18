@@ -3,7 +3,7 @@ name: NVU Driver Operational Panel - visual QA
 on:
   push:
     branches:
-      - claude/nvu-painel-operacional
+      - claude/nvu-painel-operacional\n      - claude/nvu-driver-premium-polish
     paths:
       - 'src/components/driver/**'
       - 'src/layouts/DriverLayout.tsx'

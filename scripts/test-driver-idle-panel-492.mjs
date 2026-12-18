@@ -10,7 +10,7 @@ try { playwright = await import(process.env.NVU_PLAYWRIGHT_MODULE || "playwright
 catch { playwright = await import(pathToFileURL(path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES, "playwright/index.mjs"))); }
 const root = process.cwd(), results = [], errors = [];
 const names = fs.readdirSync("dist/assets");
-const css = ["vendor", "index", "DriverWorkspace", "Profile"].flatMap(p => names.filter(n => n.startsWith(p + "-") && n.endsWith(".css")))
+const css = ["vendor", "index", "DriverWorkspace", "Profile", "DriverOperationalPanel"].flatMap(p => names.filter(n => n.startsWith(p + "-") && n.endsWith(".css")))
   .map(n => fs.readFileSync(path.join("dist/assets", n), "utf8")).join("\n");
 const compiled = await build({ entryPoints: ["scripts/fixtures/driver-idle-panel-492.tsx"], bundle: true, write: false, loader: { ".css": "empty" }, jsx: "automatic", platform: "browser", format: "iife",
   define: { "process.env.NODE_ENV": '"development"' }, plugins: [{ name: "no-production-ports", setup(b) {
@@ -196,6 +196,40 @@ try {
       featureCount: 2,
       shortcutCount: 4,
     }, "a composição 1 + 2 + 4 permanece intacta em cada resolução");
+    const polish = await page.evaluate(() => {
+      const style = node => getComputedStyle(node);
+      const surface = document.querySelector(".nvu-driver-surface");
+      const bars = Array.from(document.querySelectorAll(".nvu-opg-heading-slashes > span"));
+      return {
+        backgroundImage: style(surface).backgroundImage,
+        slashCount: bars.length,
+        slashAnimations: bars.map(node => style(node).animationName),
+        slashDelays: bars.map(node => style(node).animationDelay),
+        lineAnimation: style(document.querySelector(".nvu-opg-heading-rule"), "::after").animationName,
+        entranceAnimations: [
+          style(document.querySelector(".nvu-opg-heading")).animationName,
+          style(document.querySelector(".nvu-opg-current")).animationName,
+          style(document.querySelector(".nvu-opg-feature")).animationName,
+          style(document.querySelector(".nvu-opg-shortcut")).animationName,
+        ],
+      };
+    });
+    assert.match(polish.backgroundImage, /radial-gradient/i, "a superfície ganha iluminação ambiente discreta");
+    assert.match(polish.backgroundImage, /linear-gradient/i, "o fundo mantém uma base tonal uniforme");
+    assert.equal(polish.slashCount, 3, "o título operacional mantém as três barras da identidade NVU");
+    assert.deepEqual(polish.slashAnimations, ["nvu-opg-slash-ignite", "nvu-opg-slash-ignite", "nvu-opg-slash-ignite"]);
+    assert.deepEqual(polish.slashDelays, ["0s", "0.18s", "0.36s"], "as barras acendem em sequência");
+    assert.equal(polish.lineAnimation, "nvu-opg-line-sweep", "a linha recebe uma passagem luminosa sutil");
+    assert.deepEqual(polish.entranceAnimations, Array(4).fill("nvu-opg-panel-enter"), "os grupos entram com movimento curto e escalonado");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const reducedMotion = await page.evaluate(() => [
+      getComputedStyle(document.querySelector(".nvu-opg-heading-slashes > span")).animationName,
+      getComputedStyle(document.querySelector(".nvu-opg-heading-rule"), "::after").animationName,
+      getComputedStyle(document.querySelector(".nvu-opg-current")).animationName,
+      getComputedStyle(document.querySelector(".nvu-opg-feature")).animationName,
+    ]);
+    assert.deepEqual(reducedMotion, ["none", "none", "none", "none"], "prefers-reduced-motion desativa as animações");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.locator(".nvu-opg-card").last().scrollIntoViewIfNeeded();
     const clear = await page.evaluate(() => { const h = document.querySelector(".nvu-idle-menu, .nvu-opg").getBoundingClientRect(), d = document.querySelector(".nvu-driver-dock").getBoundingClientRect(); return { fits: h.bottom <= d.top, overflow: document.documentElement.scrollWidth > innerWidth }; });
     assert(clear.fits && !clear.overflow, "Dock must leave the last option accessible: " + JSON.stringify({ width, dark, clear }));
