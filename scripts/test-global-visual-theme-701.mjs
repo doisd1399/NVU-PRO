@@ -25,6 +25,7 @@ assert.match(dark, /\[data-nvu-unified-profile-menu\][\s\S]*?background-image:\s
 assert.match(workspace, /\.nvu-profile-menu-item,.nvu-profile-menu-action[\s\S]*?background-image:\s*var\(--nvu-strip-gradient\)/);
 assert.match(foundation, /\.nvu-ds-card\s*\{[\s\S]*?background-image:\s*var\(--nvu-card-gradient\)/);
 assert.match(driver, /\.nvu-driver-surface\s*\{[\s\S]*?background-image:\s*var\(--nvu-page-gradient\)/);
+assert.match(driver, /body \.nvu-workspace-shell main[\s\S]*?background-image:\s*var\(--nvu-page-gradient\)/);
 assert.match(driver, /\.nvu-driver-idle-workspace\s*>\s*\.nvu-driver-status-row\s*\{[\s\S]*?background-image:\s*var\(--nvu-card-gradient\)/);
 assert.match(driver, /\.dark \.nvu-driver-idle-workspace\s*\{[\s\S]*?--idle-paper:\s*var\(--nvu-surface\)/);
 assert.match(dock, /\.nvu-workspace-dock-region\s*\{[\s\S]*?background-image:\s*var\(--nvu-page-gradient\)/);

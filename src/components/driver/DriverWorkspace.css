@@ -90,6 +90,7 @@ body .nvu-workspace-shell,
 body .nvu-workspace-shell.nvu-native-android,
 body .nvu-workspace-shell .nvu-native-shell,
 body .nvu-workspace-shell .nvu-native-main,
+body .nvu-workspace-shell main,
 body .nvu-workspace-shell .nvu-native-profile-content,
 body .nvu-workspace-shell .nvu-admin-shell-content,
 body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
