@@ -4,17 +4,16 @@
 @font-face { font-family: "Urbanist"; src: url("../../assets/fonts/urbanist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
 
 .arena {
-  --ar-bg: #f4f4f4; --ar-panel: #ffffff; --ar-text: #171717; --ar-muted: rgba(23, 23, 23, .62); --ar-line: rgba(23, 23, 23, .12); --ar-soft: #eaeaea;
+  --ar-bg: var(--nvu-page); --ar-panel: var(--nvu-surface); --ar-text: #171717; --ar-muted: var(--nvu-muted); --ar-line: var(--nvu-line); --ar-soft: var(--nvu-strip);
   --ar-state: #3d4246; --ar-state-bg: rgba(23, 23, 23, .07); --ar-accent: #0f7680; --ar-action: #171717; --ar-action-ink: #ffffff; --ar-good: #1f6b4a; --ar-bad: #a3262f; --ar-shadow: 0 1px 0 rgba(23, 23, 23, .04);
-  position: relative; display: flex; flex-direction: column; min-height: calc(100dvh - 56px); color: var(--ar-text); background: var(--ar-bg);
+  position: relative; display: flex; flex-direction: column; min-height: calc(100dvh - 56px); color: var(--ar-text); background: var(--ar-bg); background-image: var(--nvu-page-gradient);
   font-family: "Urbanist", "NVU Management", Roboto, system-ui, sans-serif; font-weight: 500; font-size: 15px; line-height: 1.4; letter-spacing: 0;
   /* as classes herdadas (cmp-*, b2p-*) dentro da arena leem as mesmas cores */
   --central-accent: var(--ar-text); --central-text: var(--ar-text); --central-muted: var(--ar-muted); --central-line: var(--ar-line); --central-soft: var(--ar-soft); --central-warning: var(--ar-state);
 }
-/* Escuro = grafite neutro da Arena. Enquanto a Arena está na tela, `useArenaTheme` põe a mesma paleta nos tokens do app (cabeçalho, folhas),
-   então página, cabeçalho e folhas ficam na mesma cor. Os estados ("Procurando adversário", contadores) ficam em prata, sem âmbar. */
+/* A Arena herda as superfícies da página, preservando os estados e botões em prata. */
 .dark .arena {
-  --ar-bg: #111213; --ar-panel: #191b1d; --ar-text: #eef0f1; --ar-muted: #a3a8ac; --ar-line: #2c2f32; --ar-soft: #232528;
+  --ar-text: var(--nvu-text);
   --ar-state: #d3d7da; --ar-state-bg: #26292c; --ar-accent: #5ed3c7; --ar-action: #eceeef; --ar-action-ink: #111213; --ar-good: #7fd6a8; --ar-bad: var(--nvu-danger); --ar-shadow: none;
 }
 .arena *, .arena *::before, .arena *::after { box-sizing: border-box; }
@@ -44,7 +43,7 @@
 .arena-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 46px; padding: 9px 0; border-bottom: 1px solid var(--ar-line); font-size: 14.5px; }
 .arena-row > span:first-child { color: var(--ar-muted); } .arena-row > :last-child { font-weight: 700; text-align: right; min-width: 0; overflow-wrap: anywhere; }
 .arena-row[data-wide="1"] { align-items: flex-start; flex-direction: column; gap: 4px; } .arena-row[data-wide="1"] > :last-child { text-align: left; font-weight: 600; }
-.arena-card { display: grid; gap: 12px; padding: 14px; border-radius: 16px; border: 1px solid var(--ar-line); background: var(--ar-panel); box-shadow: var(--ar-shadow); min-width: 0; }
+.arena-card { display: grid; gap: 12px; padding: 14px; border-radius: 16px; border: 1px solid var(--ar-line); background: var(--ar-panel); background-image: var(--nvu-card-gradient); box-shadow: var(--ar-shadow); min-width: 0; }
 .arena-card[data-tone="state"] { border-color: color-mix(in srgb, var(--ar-state) 45%, var(--ar-line)); }
 
 /* botões: a ação é preto (claro) ou branco (escuro); secundário só com contorno */
@@ -92,7 +91,7 @@
 /* números */
 .arena-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .arena-tiles[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); } .arena-tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.arena-tile { display: grid; gap: 14px; align-content: space-between; min-height: 104px; padding: 12px; border-radius: 14px; border: 1px solid var(--ar-line); background: var(--ar-panel); }
+.arena-tile { display: grid; gap: 14px; align-content: space-between; min-height: 104px; padding: 12px; border-radius: 14px; border: 1px solid var(--ar-line); background: var(--ar-panel); background-image: var(--nvu-card-gradient); }
 .arena-tiles[data-n="4"] .arena-tile { min-height: 84px; gap: 8px; padding: 10px; } .arena-tiles[data-n="3"] .arena-tile { min-height: 84px; gap: 8px; }
 .arena-tile svg { color: var(--ar-muted); } .arena-tile b { font-size: 30px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; } .arena-tiles[data-n="4"] .arena-tile b, .arena-tiles[data-n="3"] .arena-tile b { font-size: 26px; }
 .arena-tile span { font-size: 12.5px; color: var(--ar-muted); font-weight: 600; }
