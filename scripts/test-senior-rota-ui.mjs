@@ -142,7 +142,12 @@ try{
   });
  }
  await check('Ao sair do Painel Sênior a paleta do app volta ao normal',async()=>{
-  await page.evaluate(()=>window.__go('/admin/fleet'));await page.getByTestId('central-destination').waitFor();
+  await page.evaluate(()=>window.__go('/admin/fleet'));
+  // O outlet mantém cópias inativas da rota para a navegação lateral.
+  const central=page.locator('[data-testid="central-destination"]:visible');
+  await central.waitFor();
+  assert.equal(await central.count(),1,'Somente uma Central de gestão visível');
+  assert.equal(await page.locator('.nvu-senior-page:visible').count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.style.getPropertyValue('--nvu-page')),'');await page.goBack();await page.locator('.nvu-senior-registration-row').first().waitFor();
  });
  assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
