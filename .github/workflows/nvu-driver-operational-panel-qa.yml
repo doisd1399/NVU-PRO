@@ -11,6 +11,8 @@ on:
       - 'src/components/admin/**'
       - 'src/layouts/DriverLayout.tsx'
       - 'src/styles/**'
+      - 'src/lib/rotaPalette.ts'
+      - 'src/pages/admin/SeniorPanel.*'
       - 'src/index.css'
       - 'scripts/test-global-visual-theme-701.mjs'
       - 'scripts/test-rota-675-central-ui.mjs'
@@ -114,6 +116,7 @@ jobs:
             qa/results/
             verification/rota-675/
             verification/dock-502/
+            verification/senior-rota/
             verification/driver-idle-panel-492/
             reports/driver-idle-panel-492.json
           if-no-files-found: warn

@@ -111,6 +111,7 @@ try{
      sel:[css(sel).backgroundImage,css(sel).borderTopColor],other:css(other).backgroundImage,num:css(sel.querySelector('strong')).fontFamily,row:[css(row).backgroundColor,css(row).getPropertyValue('corner-top-left-shape')],marker:css(head,'::before').backgroundColor,lane:css(head,'::after').backgroundImage,
      pill:[css(pill).clipPath,css(pill).textTransform,css(pill.querySelector('i')).backgroundColor],foot:css(foot).borderTopStyle,wide:document.documentElement.scrollWidth<=innerWidth+1};});
    assert.equal(look.pageVar,theme==='dark'?'#11191a':'#f3f7f6','paleta Rota aplicada ao app enquanto o painel está aberto');
+   assert.equal(await page.evaluate(()=>document.documentElement.style.getPropertyValue('--nvu-page')),'','A página não deve sobrescrever a paleta global');
    assert.match(look.font,/Urbanist/);assert.match(look.h1[0],/Saira NVU/);assert.equal(look.h1[1],'italic');assert.equal(look.h1[2],'uppercase');assert.equal(look.h1[3],'text');
    assert.equal(look.kicker,theme==='dark'?'rgb(23, 196, 183)':'rgb(15, 118, 128)','ADMINISTRAÇÃO em verde-água');
    assert.match(look.sel[0],/linear-gradient/,'resumo selecionado com sublinhado verde-água');assert.match(look.other,/linear-gradient/,'cartão não selecionado também usa a superfície compartilhada');assert.match(look.num,/Saira NVU/);

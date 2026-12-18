@@ -75,7 +75,12 @@ async function assertRail(tag='',clearance=true){
  const band=await page.evaluate(()=>{
   const region=document.querySelector('.nvu-workspace-dock-region'),nav=region.querySelector('nav'),box=region.getBoundingClientRect(),dock=nav.getBoundingClientRect(),style=getComputedStyle(nav),cx=dock.left+dock.width/2;
   const outside=[[cx,Math.max(2,dock.top/2)],[cx,(dock.bottom+innerHeight)/2]],leaves=[...document.querySelectorAll('main *')].filter(el=>!region.contains(el)&&[...el.childNodes].some(node=>node.nodeType===3&&node.textContent.trim())&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
-  return {rail:true,position:getComputedStyle(region).position,background:getComputedStyle(region).backgroundColor,regionEvents:getComputedStyle(region).pointerEvents,navEvents:style.pointerEvents,gradient:style.backgroundImage,region:{right:box.right,top:box.top,bottom:box.bottom},nav:{left:dock.left,right:dock.right,top:dock.top,bottom:dock.bottom,width:dock.width,height:dock.height},radius:parseFloat(style.borderTopLeftRadius),clip:style.clipPath,direction:style.flexDirection,spacer:document.querySelector('.nvu-workspace-dock-space').getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1,passThrough:outside.every(([x,y])=>!region.contains(document.elementFromPoint(x,y))),hit:nav.contains(document.elementFromPoint(cx,dock.top+dock.height/2)),contentRight:leaves.length?Math.max(...leaves.map(el=>el.getBoundingClientRect().right)):null,viewport:{width:innerWidth,height:innerHeight}};
+  return {rail:true,position:getComputedStyle(region).position,background:getComputedStyle(region).backgroundColor,regionEvents:getComputedStyle(region).pointerEvents,navEvents:style.pointerEvents,gradient:style.backgroundImage,region:{right:box.right,top:box.top,bottom:box.bottom},nav:{left:dock.left,right:dock.right,top:dock.top,bottom:dock.bottom,width:dock.width,height:dock.height},radius:parseFloat(style.borderTopLeftRadius),clip:style.clipPath,direction:style.flexDirection,spacer:document.querySelector('.nvu-workspace-dock-space').getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1,passThrough:outside.every(([x,y])=>!region.contains(document.elementFromPoint(x,y))),hit:nav.contains(document.elementFromPoint(cx,dock.top+dock.height/2)),contentRight:leaves.length?Math.max(...leaves.map(el=>{
+    const track=el.closest('.nvu-report-carousel-track');
+    const right=el.getBoundingClientRect().right;
+    return track&&['auto','scroll','hidden','clip'].includes(getComputedStyle(track).overflowX)
+     ? Math.min(right,track.getBoundingClientRect().right) : right;
+   })):null,viewport:{width:innerWidth,height:innerHeight}};
  });
  const info=tag+JSON.stringify(band);
  assert.equal(band.position,'fixed',info);assert.equal(band.region.right,band.viewport.width,info);assert(band.region.top>=40&&band.region.top<=48,info);assert.equal(band.region.bottom,band.viewport.height,info);
@@ -99,7 +104,20 @@ try{
    if(width===390||width===1280)await page.screenshot({path:path.join(output,'middle-'+role+'-'+theme+'-'+width+'.png')});
    await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));await tick();const band=await assertDock();
    const notice=await page.getByText('Os dados refletem o histórico oficial e excluem entregas rejeitadas, canceladas ou viagens ainda em andamento.').boundingBox();if(band.rail)assert(notice.y+notice.height<=band.viewport.height&&notice.x+notice.width<=band.nav.left,JSON.stringify({notice,band}));else assert(notice.y+notice.height<=band.nav.top-7,JSON.stringify({notice,band}));
+   if(band.rail){
+    const track=page.locator('.nvu-report-carousel-track:visible').first();
+    const rect=await track.boundingBox();
+    assert(rect&&rect.x+rect.width<=band.nav.left,'O carrossel não pode alcançar a dock');
+    const next=page.getByRole('button',{name:'Próximos',exact:true}).first();
+    await next.click();
+    await page.waitForFunction(()=>document.querySelector('.nvu-report-carousel-track').scrollLeft>0);
+    await track.evaluate(el=>el.scrollTo({left:el.scrollWidth,behavior:'instant'}));
+    await tick();
+    assert(await track.evaluate(el=>el.lastElementChild.getBoundingClientRect().right<=el.getBoundingClientRect().right+1),'Último registro acessível no carrossel');
+    await assertDock();
+   }else{
    const load=page.getByRole('button',{name:'Carregar mais registros',exact:true});assert(await load.isVisible());const before=await page.getByText(/Semana de /).count();await load.click();assert(await page.getByText(/Semana de /).count()>before);await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));await tick();await assertDock();
+   }
    // Reset the report's paging state without changing the shared layout.
    await page.getByRole('button',{name:'Mensal',exact:true}).click();await page.getByRole('button',{name:'Semanal',exact:true}).click();
   });
