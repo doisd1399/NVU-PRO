@@ -24,6 +24,9 @@ export function useOperationalStore(){return {simulators:[{id:'gto',name:'GTO'}]
 export function useActivityStore(){return {jobDemands:empty};}
 export function useNotificationStore(){return {notifications:empty,markNotificationAsRead:load};}
 export function useTripHistory(){return {historicoTrips:trips,loading:false,error:null,coverage:'complete',historyReady:true};}
+// No pending reward dialog in the local report fixtures.
+export function useDriverRewards(){return {offers:empty,ready:true};}
+export function useDriverPayments(){return {pix:null,ready:true};}
 export function useDriverTrips(){return {trips,loading:false,historyReady:true};}
 export const OperationRecoveryContext=React.createContext(null);
 export function useMissingOperationTrip(){return {};}
@@ -36,7 +39,7 @@ export function StableImage({src,alt,className}){return <img src={src||avatar} a
 export function CompactProfileEditorModal(){return null;}export function GlobalMenu(){return null;}export function NotificationCenter(){return null;}
 export default function Secondary(){return null;}
 `;
-const adapters=new Set(['AppContext.tsx','CompanyContext.tsx','NotificationsContext.tsx','firebase.ts','routePreload.ts','rankingPhotoWarmup.ts','usePersistentRankingImage.ts','useProfileCover.ts','useTripHistory.ts','useDriverTrips.ts','useMissingOperationTrip.ts','SimpleAutomationCompletionBridge.tsx','CompactProfileEditorModal.tsx','GlobalMenu.tsx','NotificationCenter.tsx','StableImage.tsx']);
+const adapters=new Set(['AppContext.tsx','CompanyContext.tsx','NotificationsContext.tsx','firebase.ts','routePreload.ts','rankingPhotoWarmup.ts','usePersistentRankingImage.ts','useProfileCover.ts','useTripHistory.ts','useDriverTrips.ts','useRewards.ts','useMissingOperationTrip.ts','SimpleAutomationCompletionBridge.tsx','CompactProfileEditorModal.tsx','GlobalMenu.tsx','NotificationCenter.tsx','StableImage.tsx']);
 const bundle=await build({stdin:{resolveDir:root,sourcefile:'dock-ui-qa.tsx',loader:'tsx',contents:`
 import React from 'react';import {createRoot} from 'react-dom/client';import {BrowserRouter,Routes,Route,useLocation,useNavigate} from 'react-router-dom';
 import AdminLayout from './src/layouts/AdminLayout';import DriverLayout from './src/layouts/DriverLayout';import Reports from './src/pages/admin/Reports';import {WorkspaceDock} from './src/components/WorkspaceDock';import {WorkspaceScrollMemory} from './src/components/common/WorkspaceScrollMemory';import {WorkspaceSwipeNavigation} from './src/components/WorkspaceSwipeNavigation';
@@ -57,7 +60,7 @@ const origin='http://127.0.0.1:'+server.address().port;
 const browser=await playwright.chromium.launch({headless:true,...(process.env.NVU_CHROMIUM_EXECUTABLE?{executablePath:process.env.NVU_CHROMIUM_EXECUTABLE}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});
 const context=await browser.newContext({viewport:{width:390,height:867},deviceScaleFactor:1,isMobile:true,hasTouch:true,timezoneId:'America/Sao_Paulo'});
 await context.addInitScript(()=>{const RealDate=Date,fixed=new RealDate('2026-10-22T12:00:00Z').getTime();window.Date=class extends RealDate{constructor(...args){super(...(args.length?args:[fixed]));}static now(){return fixed;}};});
-const page=await context.newPage(),results=[],errors=[],outbound=[];page.on('pageerror',error=>errors.push(String(error)));page.setDefaultTimeout(10000);
+const page=await context.newPage(),results=[],errors=[],outbound=[];page.on('pageerror',error=>errors.push(error.stack||String(error)));page.setDefaultTimeout(10000);
 await context.route('**/*',route=>{if(new URL(route.request().url()).origin!==origin){outbound.push(route.request().url());return route.abort();}return route.continue();});
 const tick=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
 const check=async(name,fn)=>{await fn();results.push(name);console.log('PASS',name);};
