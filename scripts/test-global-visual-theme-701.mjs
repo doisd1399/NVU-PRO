@@ -14,7 +14,7 @@ const [root, workspace, dark, foundation, driver, operational, dock, central, se
   read("src/components/admin/SeniorRota.css"),
 ]);
 
-for (const token of ["--nvu-page-gradient", "--nvu-card-gradient", "--nvu-strip-gradient", "--nvu-menu-gradient", "--nvu-dock-gradient"]) {
+for (const token of ["--nvu-page-gradient", "--nvu-card-gradient", "--nvu-strip-gradient", "--nvu-menu-gradient", "--nvu-dock-gradient", "--nvu-success", "--nvu-success-soft"]) {
   assert(root.includes(token), `Missing shared theme token: ${token}`);
 }
 assert.match(root, /html,\s*body,\s*#root\s*\{[\s\S]*?background-image:\s*var\(--nvu-page-gradient\)/);

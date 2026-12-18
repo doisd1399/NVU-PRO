@@ -68,6 +68,8 @@
   --nvu-on-accent: #ffffff;
   --nvu-info: #0f7680;
   --nvu-info-soft: #e2efed;
+  --nvu-success: #16845b;
+  --nvu-success-soft: #dff5ea;
   --nvu-operation-warning: #b8660d;
   --nvu-page-gradient:
     radial-gradient(ellipse 110% 40% at 50% 0%, rgba(15,118,128,.075), transparent 72%),
@@ -104,6 +106,8 @@
   --nvu-warning-soft: #3b2e1f;
   --nvu-danger: #ff8fa8;
   --nvu-danger-soft: #422530;
+  --nvu-success: #7fb59f;
+  --nvu-success-soft: #203a31;
   --nvu-page-gradient:
     radial-gradient(ellipse 108% 42% at 50% 0%, rgba(39,137,129,.17) 0%, transparent 72%),
     radial-gradient(ellipse 82% 48% at 100% 70%, rgba(20,106,100,.12) 0%, transparent 76%),
