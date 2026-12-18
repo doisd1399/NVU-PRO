@@ -1,13 +1,13 @@
 .nvu-workspace-theme, .nvu-driver-workspace {
-  --driver-page: var(--nvu-page, #f7f7f7);
+  --driver-page: var(--nvu-page, #f3f7f6);
   --driver-paper: var(--nvu-surface, #fff);
-  --driver-strip: #efefef;
-  --driver-dock: #efefef;
-  --driver-success: #008d6a;
-  --driver-text: #171717;
-  --driver-muted: #788393;
-  --driver-line: #eaeaea;
-  --driver-accent: #0f7680;
+  --driver-strip: var(--nvu-strip, #e8f0ef);
+  --driver-dock: var(--nvu-dock, #fff);
+  --driver-success: var(--nvu-success, #16845b);
+  --driver-text: var(--nvu-text, #17201f);
+  --driver-muted: var(--nvu-muted, #687875);
+  --driver-line: var(--nvu-line, #d8e3e1);
+  --driver-accent: var(--nvu-accent, #0f7680);
   --driver-gutter: 14px;
   --driver-surface-radius: 16px;
   color: var(--driver-text);
@@ -16,15 +16,15 @@
   --driver-page: var(--nvu-page);
   --driver-paper: var(--nvu-surface);
   --driver-strip: var(--nvu-strip);
-  --driver-dock: var(--nvu-strip);
-  --driver-success: #51d5ad;
+  --driver-dock: var(--nvu-dock);
+  --driver-success: var(--nvu-success);
   --driver-text: var(--nvu-text);
   --driver-muted: var(--nvu-muted);
   --driver-line: var(--nvu-line);
   --driver-accent: var(--nvu-accent);
-  /* Quiet tiles for the current operation; other surfaces keep their palette. */
-  --driver-operation-tile: #232528;
-  --driver-operation-tile-line: #383b3e;
+  /* Current-operation metrics remain one shade deeper than the shared card surface. */
+  --driver-operation-tile: var(--nvu-strip);
+  --driver-operation-tile-line: var(--nvu-line);
   --driver-operation-remaining: var(--nvu-operation-warning, #ff8800);
 }
 .dark .nvu-driver-operation-metrics {

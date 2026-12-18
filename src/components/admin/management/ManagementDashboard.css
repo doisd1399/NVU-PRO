@@ -13,7 +13,7 @@
   --central-muted: var(--nvu-muted, #66696c);
   --central-accent: var(--nvu-accent, #0f7680);
   --central-track: #e3e4e5;
-  --central-arrow: #232528;
+  --central-arrow: var(--nvu-strip);
   --central-warning: var(--nvu-operation-warning, #b8660d);
   /* Vehicle photo of an operation card: the same proportion in "Trabalhos ativos" and in the driver's "Painel do motorista". */
   --central-photo-ratio: 2.3;
