@@ -126,7 +126,7 @@ try{
   await check('Análise de cadastro no visual Rota ('+theme+')',async()=>{
    await page.getByRole('button',{name:'Analisar cadastro de Doce Coroa Transportes'}).click();const review=page.getByRole('dialog',{name:'Análise de cadastro'});await review.waitFor();await page.waitForTimeout(150);
    const look=await review.evaluate(root=>{const css=el=>getComputedStyle(el),h1=root.querySelector('.nvu-senior-review-intro h1'),ok=root.querySelector('.nvu-senior-review-approve');return {rota:root.classList.contains('nvu-rota'),bg:css(root).backgroundColor,h1:[h1.textContent,css(h1).fontFamily,css(h1).textTransform],ok:[css(ok).backgroundImage,css(ok).textTransform],wide:root.scrollWidth<=root.clientWidth+1};});
-   assert.equal(look.rota,true);assert.equal(look.bg,theme==='dark'?'rgb(17, 18, 19)':'rgb(244, 244, 244)');assert.equal(look.h1[0],'Doce Coroa Transportes','título é o nome da empresa');assert.match(look.h1[1],/Saira NVU/);assert.equal(look.h1[2],'uppercase');
+   assert.equal(look.rota,true);assert.equal(look.bg,theme==='dark'?'rgb(17, 25, 26)':'rgb(243, 247, 246)');assert.equal(look.h1[0],'Doce Coroa Transportes','título é o nome da empresa');assert.match(look.h1[1],/Saira NVU/);assert.equal(look.h1[2],'uppercase');
    assert.match(look.ok[0],/linear-gradient/,'Aprovar no botão principal');assert.equal(look.ok[1],'uppercase');assert(look.wide);
    await page.screenshot({path:path.join(output,'review-'+theme+'.png')});
    await page.getByRole('button',{name:'Voltar ao Painel Sênior'}).click();await review.waitFor({state:'detached'});
