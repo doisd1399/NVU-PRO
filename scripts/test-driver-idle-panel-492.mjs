@@ -10,8 +10,11 @@ try { playwright = await import(process.env.NVU_PLAYWRIGHT_MODULE || "playwright
 catch { playwright = await import(pathToFileURL(path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES, "playwright/index.mjs"))); }
 const root = process.cwd(), results = [], errors = [];
 const names = fs.readdirSync("dist/assets");
-const css = ["vendor", "index", "DriverWorkspace", "Profile"].flatMap(p => names.filter(n => n.startsWith(p + "-") && n.endsWith(".css")))
+const css = ["vendor", "index", "DriverWorkspace", "DriverOperationalPanel", "Profile"].flatMap(p => names.filter(n => n.startsWith(p + "-") && n.endsWith(".css")))
   .map(n => fs.readFileSync(path.join("dist/assets", n), "utf8")).join("\n");
+for (const token of ["nvu-opg-rule-sweep", "nvu-opg-slash-signal", "data-driver-operational-theme"]) {
+  assert(css.includes(token), `Painel Operacional deve incluir o acabamento visual e o movimento: ${token}`);
+}
 const compiled = await build({ entryPoints: ["scripts/fixtures/driver-idle-panel-492.tsx"], bundle: true, write: false, loader: { ".css": "empty" }, jsx: "automatic", platform: "browser", format: "iife",
   define: { "process.env.NODE_ENV": '"development"' }, plugins: [{ name: "no-production-ports", setup(b) {
     b.onResolve({ filter: /\/(?:context\/AppContext|contexts\/AutomaticOperationsProvider)$/ }, () => ({ path: path.join(root, "scripts/fixtures/workspace-475-ports.ts") }));
@@ -186,6 +189,16 @@ try {
     assert.equal(await page.getByRole("button", { name: "Selecionar simulador", exact: true }).count(), 1);
     await page.evaluate(() => document.querySelector(".nvu-idle-request-action").scrollIntoView({ block: "center" }));
     await reset({ dark, view: "menu" });
+    const backdrop = await page.locator(".nvu-driver-surface").evaluate(el => getComputedStyle(el).backgroundImage);
+    assert.match(backdrop, /radial-gradient/, "o fundo ambiente deve estar ativo sem substituir o banner");
+    const headingMotion = await page.locator(".nvu-opg-heading").evaluate(node => ({
+      slashCount: node.querySelectorAll(".nvu-opg-heading-slashes > span").length,
+      line: getComputedStyle(node.querySelector(".nvu-opg-heading-rule"), "::after").animationName,
+      slashes: Array.from(node.querySelectorAll(".nvu-opg-heading-slashes > span")).map(el => getComputedStyle(el).animationName),
+    }));
+    assert.equal(headingMotion.slashCount, 3, "as três barras ciano são elementos independentes");
+    assert.equal(headingMotion.line, "nvu-opg-rule-sweep", "a linha recebe o feixe de luz discreto");
+    assert.deepEqual(headingMotion.slashes, ["nvu-opg-slash-signal", "nvu-opg-slash-signal", "nvu-opg-slash-signal"]);
     const structure = await page.locator(".nvu-opg").evaluate(panel => ({
       items: Array.from(panel.querySelectorAll("[data-item]")).map(node => node.dataset.item),
       featureCount: panel.querySelectorAll(".nvu-opg-feature-row > button").length,
@@ -208,6 +221,14 @@ try {
       await page.screenshot({ path: `verification/driver-idle-panel-492/${dark ? "dark" : "light"}-393x852-works.png`, fullPage: true });
     }
   }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const reducedMotion = await page.locator(".nvu-opg-heading").evaluate(node => ({
+    line: getComputedStyle(node.querySelector(".nvu-opg-heading-rule"), "::after").animationName,
+    slashes: Array.from(node.querySelectorAll(".nvu-opg-heading-slashes > span")).map(el => getComputedStyle(el).animationName),
+  }));
+  assert.equal(reducedMotion.line, "none", "movimento decorativo respeita prefers-reduced-motion");
+  assert.deepEqual(reducedMotion.slashes, ["none", "none", "none"]);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   assert.deepEqual(errors, []); assert.equal(remoteBlocked, 0);
   fs.mkdirSync("reports", { recursive: true }); fs.writeFileSync("reports/driver-idle-panel-492.json", JSON.stringify({ result: "PASS", browser: browser.version(), productionAccess: false, results }, null, 2) + "\n");
   console.log(`DRIVER_IDLE_PANEL_492_PASS (${results.length} checks)`);

@@ -75,25 +75,51 @@ html:root .nvu-opg-heading::before {
 }
 
 html:root .nvu-opg-heading-rule {
+  position: relative;
   display: block;
   flex: 1;
   min-width: 12px;
   height: 1px;
-  background: linear-gradient(90deg, var(--opg-acc), var(--opg-acc-soft));
-  opacity: .85;
+  overflow: hidden;
+  background: linear-gradient(90deg, var(--opg-acc-soft), var(--opg-acc) 52%, var(--opg-acc-soft));
+  opacity: .9;
+}
+
+html:root .nvu-opg-heading-rule::after {
+  content: "";
+  position: absolute;
+  inset: -1px auto -1px 0;
+  width: 18%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.82), transparent);
+  transform: translateX(-140%) skewX(-18deg);
+  opacity: 0;
+  animation: nvu-opg-rule-sweep 5.2s 1s ease-in-out infinite;
 }
 
 html:root .nvu-opg-heading-slashes {
-  display: block;
+  display: flex;
   flex: none;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: calc(5 * var(--u));
   width: calc(34 * var(--u));
   height: calc(17 * var(--u));
-  background: linear-gradient(110deg,
-    transparent 0 10%, var(--opg-acc) 10% 27%,
-    transparent 27% 41%, var(--opg-acc) 41% 58%,
-    transparent 58% 72%, var(--opg-acc) 72% 89%,
-    transparent 89% 100%);
 }
+
+html:root .nvu-opg-heading-slashes > span {
+  display: block;
+  flex: none;
+  width: calc(5 * var(--u));
+  height: 100%;
+  background: var(--opg-acc);
+  clip-path: polygon(32% 0, 100% 0, 68% 100%, 0 100%);
+  opacity: .68;
+  animation: nvu-opg-slash-signal 2.6s ease-in-out infinite;
+}
+
+html:root .nvu-opg-heading-slashes > span:nth-child(2) { animation-delay: .18s; }
+html:root .nvu-opg-heading-slashes > span:nth-child(3) { animation-delay: .36s; }
 
 html:root .nvu-opg-body {
   display: flex;
@@ -513,9 +539,109 @@ html:root .nvu-opg-card:active::before {
   }
 }
 
+/* Fundo ambiente exclusivo do Painel Operacional em pé. O banner, a placa e a dock ficam fora desta camada. */
+html:root .nvu-driver-surface[data-driver-operational-theme="true"]:has(.nvu-opg) {
+  background-color: #f1f5f4;
+  background-image:
+    radial-gradient(ellipse 100% 34% at 50% 0%, rgba(15,118,128,.10), transparent 72%),
+    radial-gradient(ellipse 78% 44% at 100% 72%, rgba(15,118,128,.055), transparent 76%),
+    linear-gradient(155deg, #f4f7f6 0%, #eef2f1 54%, #f3f5f4 100%);
+  background-repeat: no-repeat;
+}
+
+html.dark:root .nvu-driver-surface[data-driver-operational-theme="true"]:has(.nvu-opg) {
+  background-color: #111819;
+  background-image:
+    radial-gradient(ellipse 96% 34% at 50% 0%, rgba(41,136,128,.18), transparent 72%),
+    radial-gradient(ellipse 78% 46% at 100% 70%, rgba(18,92,88,.13), transparent 76%),
+    radial-gradient(ellipse 72% 38% at 0% 100%, rgba(31,111,105,.09), transparent 75%),
+    linear-gradient(155deg, #171d1f 0%, #131a1b 48%, #111719 100%);
+  background-repeat: no-repeat;
+}
+
+/* Entrada contida, com a cadência de movimento usada na Arena NVU. */
+html:root .nvu-opg-heading,
+html:root .nvu-opg-current,
+html:root .nvu-opg-feature,
+html:root .nvu-opg-shortcut {
+  animation-name: nvu-opg-enter;
+  animation-duration: .62s;
+  animation-timing-function: cubic-bezier(.2,.8,.2,1);
+  animation-fill-mode: both;
+}
+
+html:root .nvu-opg-heading { animation-delay: .02s; }
+html:root .nvu-opg-current { animation-delay: .08s; }
+html:root .nvu-opg-feature:nth-child(1) { animation-delay: .17s; }
+html:root .nvu-opg-feature:nth-child(2) { animation-delay: .25s; }
+html:root .nvu-opg-shortcut:nth-child(1) { animation-delay: .33s; }
+html:root .nvu-opg-shortcut:nth-child(2) { animation-delay: .39s; }
+html:root .nvu-opg-shortcut:nth-child(3) { animation-delay: .45s; }
+html:root .nvu-opg-shortcut:nth-child(4) { animation-delay: .51s; }
+
+html:root .nvu-opg-feature,
+html:root .nvu-opg-shortcut,
+html:root .nvu-opg-current {
+  transition: transform .18s cubic-bezier(.2,.8,.2,1), border-color .18s ease, filter .18s ease;
+}
+
+html:root .nvu-opg-feature:not(:disabled):active,
+html:root .nvu-opg-shortcut:not(:disabled):active,
+html:root .nvu-opg-current:not(:disabled):active {
+  transform: translateY(1px) scale(.99);
+}
+
+html:root .nvu-opg-feature-go svg,
+html:root .nvu-opg-current-go svg {
+  transition: transform .2s cubic-bezier(.2,.8,.2,1);
+}
+
+@media (hover: hover) {
+  html:root .nvu-opg-feature:hover .nvu-opg-feature-go svg,
+  html:root .nvu-opg-current:not(:disabled):hover .nvu-opg-current-go svg {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes nvu-opg-rule-sweep {
+  0%, 14% { transform: translateX(-140%) skewX(-18deg); opacity: 0; }
+  24% { opacity: .78; }
+  52%, 100% { transform: translateX(620%) skewX(-18deg); opacity: 0; }
+}
+
+@keyframes nvu-opg-slash-signal {
+  0%, 100% { opacity: .58; filter: brightness(.92); }
+  38% { opacity: 1; filter: brightness(1.32) drop-shadow(0 0 3px var(--opg-acc-soft)); }
+  68% { opacity: .76; filter: brightness(1.06); }
+}
+
+@keyframes nvu-opg-enter {
+  from { opacity: 0; transform: translate3d(0, 9px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* A página retida não mantém animações rodando enquanto outra aba está ativa. */
+html:root .nvu-ops-card-panel[data-nvu-panel-active="false"] .nvu-opg-heading-rule::after,
+html:root .nvu-ops-card-panel[data-nvu-panel-active="false"] .nvu-opg-heading-slashes > span,
+html:root .nvu-ops-card-panel[data-nvu-panel-active="false"] .nvu-opg-heading,
+html:root .nvu-ops-card-panel[data-nvu-panel-active="false"] .nvu-opg-current,
+html:root .nvu-ops-card-panel[data-nvu-panel-active="false"] .nvu-opg-feature,
+html:root .nvu-ops-card-panel[data-nvu-panel-active="false"] .nvu-opg-shortcut {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html:root .nvu-opg-card::before,
   html:root .nvu-opg-current::before {
     transition: none;
+  }
+  html:root .nvu-opg-heading-rule::after,
+  html:root .nvu-opg-heading-slashes > span,
+  html:root .nvu-opg-heading,
+  html:root .nvu-opg-current,
+  html:root .nvu-opg-feature,
+  html:root .nvu-opg-shortcut {
+    animation: none !important;
+    transition: none !important;
   }
 }

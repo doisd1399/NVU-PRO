@@ -266,7 +266,7 @@ export function DriverOperationalPanel({ hasCurrent, onCurrent, accesses }: {
       <h2 className="nvu-opg-heading">
         <span>Painel operacional</span>
         <i className="nvu-opg-heading-rule" aria-hidden="true" />
-        <i className="nvu-opg-heading-slashes" aria-hidden="true" />
+        <i className="nvu-opg-heading-slashes" aria-hidden="true"><span /><span /><span /></i>
       </h2>
       <div className="nvu-opg-body">
         <button

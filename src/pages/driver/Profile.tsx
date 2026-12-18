@@ -970,7 +970,7 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
           onClose={() => setIsSimulatorMenuOpen(false)}
         />
 
-        <div className="nvu-driver-surface" data-page={activeTab}>
+        <div className="nvu-driver-surface" data-page={activeTab} data-driver-operational-theme={activeTab === "dashboard" && !landscapeDashboard ? "true" : undefined}>
         {renderWorkspaceHeading()}
 
         {(visitedTabs.has("activity") || activeTab === "activity") &&

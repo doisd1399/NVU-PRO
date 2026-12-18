@@ -34,7 +34,7 @@ function App() {
     <div className="nvu-profile-stack">
       <ProfileHero scope="driver" name="Motorista de validação" description="Motorista Parceiro" image={image}
         viewerId="driver" assetId="qa-banner" simulator="WBDS" simulatorOpen={false} onSimulator={() => calls.push({ action: "simulator" })} />
-      <main className="nvu-driver-surface" data-page="dashboard">
+      <main className="nvu-driver-surface" data-page="dashboard" data-driver-operational-theme="true">
         <DriverIdlePanel key={`panel:${generation}`} defaultView={config.view || "menu"} online={config.online !== false} suspended={Boolean(config.suspended)}
           onAvailabilityChange={online => { calls.push({ action: "availability", online }); setConfig((v: any) => ({ ...v, online })); }}
           current={config.current ? { name: "BLS - 30", progress: "3 de 12 entregas" } : null} onCurrent={() => calls.push({ action: "current" })} onProfile={() => calls.push({ action: "profile" })} onWallet={() => calls.push({ action: "wallet" })} onCompetitions={() => calls.push({ action: "competitions" })} workJobIds={config.manual ? [manual.id] : []}
