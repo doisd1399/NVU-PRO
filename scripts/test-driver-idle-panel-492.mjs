@@ -197,7 +197,7 @@ try {
       shortcutCount: 4,
     }, "a composição 1 + 2 + 4 permanece intacta em cada resolução");
     const polish = await page.evaluate(() => {
-      const style = node => getComputedStyle(node);
+      const style = (node, pseudo) => getComputedStyle(node, pseudo);
       const surface = document.querySelector(".nvu-driver-surface");
       const bars = Array.from(document.querySelectorAll(".nvu-opg-heading-slashes > span"));
       return {
