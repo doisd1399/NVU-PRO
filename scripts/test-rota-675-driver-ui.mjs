@@ -115,7 +115,7 @@ const rota=()=>page.evaluate(()=>{const html=document.documentElement,bg=getComp
 // Título de página no lugar e com o texto de sempre, em Saira itálica maiúscula; descrição logo abaixo, sem moldura.
 async function pageHeading(){return page.evaluate(()=>{const h=[...document.querySelectorAll('.nvu-driver-page-heading')].find(n=>n.getClientRects().length);if(!h)return null;const h1=h.querySelector('h1'),p=h.querySelector('p'),hs=getComputedStyle(h1),ps=p&&getComputedStyle(p);
  return {text:h1.textContent,font:hs.fontFamily,style:hs.fontStyle,transform:hs.textTransform,desc:p?.textContent||'',pBorder:ps?.borderTopWidth,pBg:ps?.backgroundColor,pPad:ps?.paddingTop,gap:p?p.getBoundingClientRect().top-h1.getBoundingClientRect().bottom:0};});}
-async function openDashboard(){await go('/driver/profile',{profileTab:'dashboard'});await idle().waitFor();await page.evaluate(()=>document.fonts.ready);await tick();await page.waitForTimeout(560);await tick();}
+async function openDashboard(){await go('/driver/profile',{profileTab:'dashboard'});await idle().waitFor();await page.evaluate(()=>document.fonts.ready);await tick();await page.waitForTimeout(800);await tick();}
 // Título no mesmo lugar (centralizado), descrição logo abaixo sem moldura, e nenhum texto novo no cabeçalho do painel.
 async function heading(){
  return page.evaluate(()=>{const h=document.querySelector('.nvu-idle-heading'),h1=h.querySelector('h1'),p=h.querySelector('p'),a=h1.getBoundingClientRect(),b=p.getBoundingClientRect(),hs=getComputedStyle(h1),ps=getComputedStyle(p);
@@ -235,20 +235,20 @@ try{
  });
  await check('Telas baixas: a página volta a rolar; A3 em paisagem com duas colunas e retorno ao retrato',async()=>{
   await setTheme('dark');
-  await page.setViewportSize({width:360,height:600});await page.waitForTimeout(600);await tick();
+  await page.setViewportSize({width:360,height:600});await page.waitForTimeout(800);await tick();
   // Tela baixa demais: os cartões ficam no tamanho mínimo e a página rola normalmente (nada rola por dentro).
   let g=await gridState();gridShape(g);assert(g.page>0,JSON.stringify(g));
-  await checkHorizontal(page, true);await page.waitForTimeout(600);await tick();
+  await checkHorizontal(page, true);await page.waitForTimeout(800);await tick();
   await page.screenshot({path:path.join(output,'motorista-escuro-915x412.png')});
-  await page.setViewportSize({width:360,height:780});await page.waitForTimeout(600);await tick();
+  await page.setViewportSize({width:360,height:780});await page.waitForTimeout(800);await tick();
   g=await gridState();gridShape(g);assert(g.shortcuts.bottom<=g.dockTop-8,JSON.stringify(g));assert(g.page<=2,JSON.stringify(g));
   await page.screenshot({path:path.join(output,'motorista-escuro-360.png')});
   for(const [width,height] of [[393,852],[360,800],[432,960],[360,640]]){
-   await page.setViewportSize({width,height});await page.waitForTimeout(600);await tick();
+   await page.setViewportSize({width,height});await page.waitForTimeout(800);await tick();
    const responsive=await gridState();gridShape(responsive);
    await page.screenshot({path:path.join(output,'motorista-'+width+'x'+height+'.png')});
   }
-  await page.setViewportSize({width:412,height:916});await page.waitForTimeout(600);await tick();
+  await page.setViewportSize({width:412,height:916});await page.waitForTimeout(800);await tick();
  });
  await check('Páginas reais B2P e Carteira, Arena e menu empresa respeitam a área útil',async()=>{
   await page.setViewportSize({width:915,height:412});

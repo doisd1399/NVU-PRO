@@ -236,7 +236,7 @@ try {
     results.push({ width, height, dark, result: "PASS", geometry, structure });
     fs.mkdirSync("verification/driver-idle-panel-492", { recursive: true });
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(560); // aguarda a entrada escalonada dos cartões terminar antes da captura.
+    await page.waitForTimeout(800); // aguarda a entrada escalonada dos cartões terminar antes da captura.
     await page.screenshot({ path: `verification/driver-idle-panel-492/${dark ? "dark" : "light"}-${width}x${height}-menu.png`, fullPage: true });
     if (width === 393) {
       await reset({ dark, view: "works" });
