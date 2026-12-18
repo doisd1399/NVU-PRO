@@ -235,20 +235,20 @@ try{
  });
  await check('Telas baixas: a página volta a rolar; A3 em paisagem com duas colunas e retorno ao retrato',async()=>{
   await setTheme('dark');
-  await page.setViewportSize({width:360,height:600});await page.waitForTimeout(120);await tick();
+  await page.setViewportSize({width:360,height:600});await page.waitForTimeout(600);await tick();
   // Tela baixa demais: os cartões ficam no tamanho mínimo e a página rola normalmente (nada rola por dentro).
   let g=await gridState();gridShape(g);assert(g.page>0,JSON.stringify(g));
-  await checkHorizontal(page, true);
+  await checkHorizontal(page, true);await page.waitForTimeout(600);await tick();
   await page.screenshot({path:path.join(output,'motorista-escuro-915x412.png')});
-  await page.setViewportSize({width:360,height:780});await page.waitForTimeout(120);await tick();
+  await page.setViewportSize({width:360,height:780});await page.waitForTimeout(600);await tick();
   g=await gridState();gridShape(g);assert(g.shortcuts.bottom<=g.dockTop-8,JSON.stringify(g));assert(g.page<=2,JSON.stringify(g));
   await page.screenshot({path:path.join(output,'motorista-escuro-360.png')});
   for(const [width,height] of [[393,852],[360,800],[432,960],[360,640]]){
-   await page.setViewportSize({width,height});await page.waitForTimeout(100);await tick();
+   await page.setViewportSize({width,height});await page.waitForTimeout(600);await tick();
    const responsive=await gridState();gridShape(responsive);
    await page.screenshot({path:path.join(output,'motorista-'+width+'x'+height+'.png')});
   }
-  await page.setViewportSize({width:412,height:916});await page.waitForTimeout(120);await tick();
+  await page.setViewportSize({width:412,height:916});await page.waitForTimeout(600);await tick();
  });
  await check('Páginas reais B2P e Carteira, Arena e menu empresa respeitam a área útil',async()=>{
   await page.setViewportSize({width:915,height:412});
