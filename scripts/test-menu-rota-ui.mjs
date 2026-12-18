@@ -87,12 +87,12 @@ const probe=page=>page.evaluate(()=>{
  const lines=el=>{const r=document.createRange();r.selectNodeContents(el);return new Set([...r.getClientRects()].map(b=>Math.round(b.top))).size;};
  const shape=el=>{const s=cs(el);return s.getPropertyValue('corner-top-left-shape')||s.getPropertyValue('corner-shape');};
  return {
-  menuBg:cs(menu).backgroundColor,menuFont:cs(menu).fontFamily,menuShape:shape(menu),overflowX:document.documentElement.scrollWidth,
+  menuBg:cs(menu).backgroundColor,menuImage:cs(menu).backgroundImage,menuFont:cs(menu).fontFamily,menuShape:shape(menu),overflowX:document.documentElement.scrollWidth,
   titleFont:cs(title).fontFamily,titleStyle:cs(title).fontStyle,titleTransform:cs(title).textTransform,titleColor:cs(title).color,
   eyebrows:menu.querySelectorAll('.nvu-profile-menu-eyebrow,.nvu-admin-menu-eyebrow').length,introTexts:[...q('.nvu-profile-menu-intro-copy').children].map(n=>n.tagName),
   titleLines:lines(title),descLines:lines(desc),titleFits:title.scrollWidth<=title.clientWidth+1,descFits:desc.scrollWidth<=desc.clientWidth+1,titleSize:parseFloat(cs(title).fontSize),descSize:parseFloat(cs(desc).fontSize),
   introBg:cs(intro).backgroundColor,introColor:cs(intro).color,introShape:shape(intro),
-  accountBg:cs(account).backgroundColor,accountShape:shape(account),
+  accountBg:cs(account).backgroundColor,accountImage:cs(account).backgroundImage,accountShape:shape(account),
   labelMarker:cs(label,'::before').backgroundColor,labelMarkerW:cs(label,'::before').width,labelLane:cs(label,'::after').backgroundImage,labelFont:cs(label).fontFamily,
   itemBg:item&&cs(item).backgroundColor,itemBorder:item&&cs(item).borderTopColor,itemShape:item&&shape(item),itemColor:item&&cs(item).color,
   selectedBorder:selected&&cs(selected).borderTopColor,selectedColor:selected&&cs(selected).color,
@@ -114,16 +114,18 @@ try{
     await page.screenshot({path:path.join(output,`menu-${name}.png`)});
     if(process.env.NVU_MENU_ROTA_BASELINE){console.log(JSON.stringify(s));await context.close();return;}
     assert.equal(s.overflowX,VIEW_W,'sem rolagem lateral');
-    assert(!bluish(s.menuBg),`painel sem azul: ${s.menuBg}`);assert(!bluish(s.accountBg),`conta sem azul: ${s.accountBg}`);
-    assert(same(s.menuBg,theme==='dark'?[17,18,19]:[244,244,244]),`painel ${s.menuBg}`);
+    const panel=theme==='dark'?[23,36,37]:[255,255,255],strip=theme==='dark'?[32,48,49]:[232,240,239];
+    assert(same(s.menuBg,theme==='dark'?[27,43,44]:[251,253,253]),`painel ${s.menuBg}`);
+    assert.match(s.menuImage,/linear-gradient/);assert.match(s.accountImage,/linear-gradient/);
+    assert(same(s.accountBg,panel),`conta ${s.accountBg}`);
     assert.match(s.menuFont,/Urbanist/);assert.match(s.titleFont,/Saira NVU/);assert.equal(s.titleStyle,'italic');assert.equal(s.titleTransform,'uppercase');
     assert.equal(s.eyebrows,0,'sem o rótulo azul acima do título');assert.deepEqual(s.introTexts,['H2','P'],'só o título e a descrição');assert(!same(s.titleColor,ACC[theme]),`título não é azul ${s.titleColor}`);
     assert.equal(s.titleLines,1,'título em uma linha');assert.equal(s.descLines,1,'descrição em uma linha');assert(s.titleFits,'título sem corte');assert(s.descFits||VIEW_W<340,'descrição sem corte (só abaixo de 340 px, onde o painel inteiro já abrevia, ela termina em reticências)');assert(s.descSize>=9&&s.titleSize>=11,`tamanhos legíveis ${s.titleSize} / ${s.descSize}`);
     assert(same(s.introColor,ACC[theme]),`ícone teal ${s.introColor}`);
     assert(same(s.labelMarker,ACC[theme]),`marcador da seção ${s.labelMarker}`);assert.equal(s.labelMarkerW,'3px');assert.match(s.labelLane,/repeating-linear-gradient/);
-    if(s.itemBg){assert(!bluish(s.itemBg),`item sem azul ${s.itemBg}`);assert.match(s.itemShape,bevel);}
+    if(s.itemBg){assert(same(s.itemBg,strip)||same(s.itemBg,panel),`item fora do tema ${s.itemBg}`);assert.match(s.itemShape,bevel);}
     if(s.selectedBorder){assert(same(s.selectedBorder,ACC[theme]),`seleção teal ${s.selectedBorder}`);assert(same(s.selectedColor,ACC[theme]));}
-    if(s.shortcutBg){assert(!bluish(s.shortcutBg),`atalho sem azul ${s.shortcutBg}`);assert.match(s.shortcutShape,bevel);assert(same(s.shortcutIconColor,ACC[theme]));}
+    if(s.shortcutBg){assert(same(s.shortcutBg,panel),`atalho fora do tema ${s.shortcutBg}`);assert.match(s.shortcutShape,bevel);assert(same(s.shortcutIconColor,ACC[theme]));}
     assert(same(s.logoutColor,BAD[theme]),`Sair em vermelho ${s.logoutColor}`);assert.match(s.logoutShape,bevel);assert.match(s.menuShape,bevel);assert.match(s.introShape,bevel);
     if(theme==='dark')assert(same(s.switchBg,ACC.dark),`interruptor ligado em teal ${s.switchBg}`);
     assert(!bluish(s.overlayBg),`fundo do menu sem azul ${s.overlayBg}`);
@@ -136,7 +138,7 @@ try{
   const {page,context}=await open('driver','dark');
   await page.getByRole('switch',{name:'Alternar modo escuro'}).click();await page.waitForTimeout(120);
   const s=await probe(page);
-  if(!process.env.NVU_MENU_ROTA_BASELINE){assert(same(s.menuBg,[244,244,244]),s.menuBg);assert(same(s.introColor,ACC.light));}
+  if(!process.env.NVU_MENU_ROTA_BASELINE){assert(same(s.menuBg,[251,253,253]),s.menuBg);assert(same(s.introColor,ACC.light));}
   await context.close();
  });
  assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);

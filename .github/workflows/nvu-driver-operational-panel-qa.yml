@@ -7,6 +7,7 @@ on:
     paths:
       - 'src/components/driver/**'
       - 'src/components/WorkspaceDock.css'
+      - 'src/components/MenuRota.css'
       - 'src/components/admin/**'
       - 'src/layouts/DriverLayout.tsx'
       - 'src/styles/**'
@@ -79,14 +80,23 @@ jobs:
           FIREBASE_STORAGE_EMULATOR_HOST: 127.0.0.1:9199
           GCLOUD_PROJECT: demo-nvu-v36-4-staging
         run: |
-          node scripts/test-arena-beta-access.mjs
-          node scripts/test-driver-idle-panel-492.mjs
-          node scripts/test-rota-675-driver-ui.mjs
-          node scripts/test-global-visual-theme-701.mjs
-          node scripts/test-rota-675-central-ui.mjs
-          node scripts/test-senior-rota-ui.mjs
-          node scripts/test-menu-rota-ui.mjs
-          node scripts/test-dock-497-ui.mjs
+          failed=0
+          for suite in scripts/test-arena-beta-access.mjs \
+                       scripts/test-driver-idle-panel-492.mjs \
+                       scripts/test-rota-675-driver-ui.mjs \
+                       scripts/test-global-visual-theme-701.mjs \
+                       scripts/test-rota-675-central-ui.mjs \
+                       scripts/test-senior-rota-ui.mjs \
+                       scripts/test-menu-rota-ui.mjs \
+                       scripts/test-dock-497-ui.mjs; do
+            echo "::group::$suite"
+            if ! node "$suite"; then
+              echo "::error file=$suite::Falha em $suite"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$failed"
       - name: Encerrar emuladores de teste
         if: always()
         run: |

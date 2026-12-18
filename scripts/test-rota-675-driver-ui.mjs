@@ -169,6 +169,34 @@ try{
   assert.equal(s.body,'rgb(17, 25, 26)',JSON.stringify(s));assert.equal(s.surface,'rgb(17, 25, 26)',JSON.stringify(s));assert.match(s.surfaceImage,/radial-gradient/,'O fundo grafite recebe a iluminação verde-petróleo do novo painel');assert.equal(s.dock,'rgb(23, 36, 37)',JSON.stringify(s));assert.match(s.dockClip,/^polygon\(/,'Barra de navegação chanfrada (1.0.676): '+JSON.stringify(s));assert.match(s.dockActive,/^polygon\(/,'Aba ativa em placa inclinada: '+JSON.stringify(s));
   assert.match(s.card,/rgb\(26, 42, 43\)/,JSON.stringify(s));assert.equal(s.status,'rgb(23, 36, 37)',JSON.stringify(s));assert.match(s.statusImage,/linear-gradient/,'O cartão de Status precisa manter o degradê do tema');assert.match(s.plate,/^polygon/,JSON.stringify(s));assert.match(s.wordmark,/Saira NVU/);
  });
+ await check('Entrada do painel: título e sete acessos mantêm posição e tamanho durante a animação',async()=>{
+  await page.evaluate(()=>document.fonts.ready);
+  await waitOperationalEntrance();
+  const motion=await page.locator('.nvu-opg').evaluate(panel=>{
+   const nodes=[...panel.querySelectorAll('.nvu-opg-heading,.nvu-opg-current,.nvu-opg-card')];
+   const entrances=nodes.map(node=>node.getAnimations().find(a=>a.animationName==='nvu-opg-enter'));
+   const decorations=panel.getAnimations({subtree:true}).filter(a=>a.animationName==='nvu-opg-rule-sweep'||a.animationName==='nvu-opg-slash-signal');
+   const snapshots=[0,.5,1].map(progress=>{
+    for(const a of entrances) if(a){
+     const {delay,duration}=a.effect.getTiming();
+     a.pause();a.currentTime=delay+duration*progress;
+    }
+    return nodes.map(node=>{
+     const {x,y,width,height}=node.getBoundingClientRect();
+     return {box:[x,y,width,height],opacity:Number(getComputedStyle(node).opacity)};
+    });
+   });
+   for(const a of entrances) if(a) a.finish();
+   return {count:entrances.filter(Boolean).length,decorations:decorations.map(a=>a.playState),snapshots};
+  });
+  assert.equal(motion.count,8);
+  assert.deepEqual(motion.decorations,Array(4).fill('running'));
+  const [start,mid,end]=motion.snapshots;
+  for(let i=0;i<8;i++){
+   assert.deepEqual(start[i].box,mid[i].box);assert.deepEqual(mid[i].box,end[i].box);
+   assert.equal(start[i].opacity,0);assert(mid[i].opacity>0&&mid[i].opacity<1);assert.equal(end[i].opacity,1);
+  }
+ });
  await check('Título centralizado, descrição logo abaixo sem moldura e sem textos novos',async()=>{
   const h=await heading();
   assert.deepEqual(h.texts,['Painel do motorista','Suas operações, no seu ritmo.'],JSON.stringify(h));
@@ -275,7 +303,15 @@ try{
  await check('Sem trabalho atual: a opção fica desativada e sem destaque',async()=>{
   await page.evaluate(()=>window.__scenario({jobState:'none'}));await tick();await page.waitForTimeout(300);await tick();
   const s=await page.locator('.nvu-opg-current').evaluate(n=>({disabled:n.disabled,edge:getComputedStyle(n).backgroundColor,go:getComputedStyle(n.querySelector('.nvu-opg-current-go')).borderTopColor,text:n.textContent}));
-  assert.equal(s.disabled,true);assert.equal(s.edge,'rgba(255, 255, 255, 0.15)',JSON.stringify(s));assert.equal(s.go,'rgba(255, 255, 255, 0.15)');assert.match(s.text,/Nenhum em andamento/);
+  const neutralEdge=await page.evaluate(()=>{
+   const sample=document.createElement('span');
+   sample.style.color='color-mix(in srgb, #304344 82%, transparent)';
+   document.body.append(sample);
+   const color=getComputedStyle(sample).color;
+   sample.remove();
+   return color;
+  });
+  assert.equal(s.disabled,true);assert.equal(s.edge,neutralEdge,JSON.stringify(s));assert.equal(s.go,neutralEdge);assert.match(s.text,/Nenhum em andamento/);
   await page.screenshot({path:path.join(output,'motorista-escuro-sem-trabalho.png')});
  });
  await check('Sem trabalho atual no claro: desativada, borda fina e sem destaque',async()=>{

@@ -564,16 +564,10 @@ html:root .nvu-opg-shortcut:nth-child(2) { animation-delay: .26s; }
 html:root .nvu-opg-shortcut:nth-child(3) { animation-delay: .31s; }
 html:root .nvu-opg-shortcut:nth-child(4) { animation-delay: .36s; }
 
-html:root .nvu-opg-feature,
-html:root .nvu-opg-shortcut,
-html:root .nvu-opg-current {
-  transition: transform .18s cubic-bezier(.2,.8,.2,1), border-color .18s ease, filter .18s ease;
-}
-
-html:root .nvu-opg-feature:not(:disabled):active,
-html:root .nvu-opg-shortcut:not(:disabled):active,
-html:root .nvu-opg-current:not(:disabled):active {
-  transform: translateY(1px) scale(.99);
+/* O toque ilumina o fundo sem mover a caixa, inclusive ao iniciar um gesto lateral. */
+html:root .nvu-opg-card::before,
+html:root .nvu-opg-current::before {
+  transition: filter .14s ease;
 }
 
 html:root .nvu-opg-feature-go svg,
@@ -581,7 +575,7 @@ html:root .nvu-opg-current-go svg {
   transition: transform .2s cubic-bezier(.2,.8,.2,1);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
   html:root .nvu-opg-feature:hover .nvu-opg-feature-go svg,
   html:root .nvu-opg-current:not(:disabled):hover .nvu-opg-current-go svg {
     transform: translateX(2px);

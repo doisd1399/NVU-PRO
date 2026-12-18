@@ -6,16 +6,15 @@
 @font-face { font-family: "Saira NVU"; src: url("../assets/fonts/saira-latin-standard-italic.woff2") format("woff2"); font-weight: 100 900; font-stretch: 50% 125%; font-style: italic; font-display: swap; }
 
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) {
-  --mr-bg: #f4f4f4; --mr-panel: #ffffff; --mr-soft: #eaeaea; --mr-line: rgba(23, 23, 23, .12); --mr-line2: rgba(23, 23, 23, .18);
-  --mr-text: #171717; --mr-muted: rgba(23, 23, 23, .62); --mr-acc: #0f7680; --mr-acc-d: rgba(15, 118, 128, .1); --mr-acc-l: rgba(15, 118, 128, .45);
+  --mr-bg: var(--nvu-elevated); --mr-panel: var(--nvu-surface); --mr-soft: var(--nvu-strip); --mr-line: var(--nvu-line); --mr-line2: rgba(23, 23, 23, .18);
+  --mr-text: var(--nvu-text); --mr-muted: var(--nvu-muted); --mr-acc: var(--nvu-accent); --mr-acc-d: var(--nvu-accent-soft); --mr-acc-l: color-mix(in srgb, var(--mr-acc) 45%, transparent);
   --mr-bad: #c0392b; --mr-bad-d: rgba(192, 57, 43, .07); --mr-bad-l: rgba(192, 57, 43, .4); --mr-knob: #ffffff; --mr-knob-on: #ffffff;
   --mr-shadow: 0 22px 56px rgba(17, 18, 19, .2), 0 2px 8px rgba(17, 18, 19, .08);
   --mr-saira: "Saira NVU", "Urbanist", sans-serif; --mr-ui: "Urbanist", system-ui, sans-serif;
   --mr-lane: repeating-linear-gradient(90deg, var(--mr-line2) 0 9px, transparent 9px 16px);
 }
 :root.dark :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) {
-  --mr-bg: #111213; --mr-panel: #191b1d; --mr-soft: #232528; --mr-line: #2c2f32; --mr-line2: rgba(255, 255, 255, .14);
-  --mr-text: #eef0f1; --mr-muted: #a3a8ac; --mr-acc: #5ed3c7; --mr-acc-d: rgba(94, 211, 199, .12); --mr-acc-l: rgba(94, 211, 199, .5);
+  --mr-line2: rgba(255, 255, 255, .14);
   --mr-bad: #ff7a73; --mr-bad-d: rgba(255, 122, 115, .08); --mr-bad-l: rgba(255, 122, 115, .42); --mr-knob: #a3a8ac; --mr-knob-on: #111213;
   --mr-shadow: 0 24px 64px rgba(0, 0, 0, .62), 0 0 0 1px rgba(255, 255, 255, .03);
 }
@@ -26,7 +25,7 @@ html.dark body [data-nvu-menu-overlay="true"].nvu-native-menu-overlay { backgrou
 
 /* ── painel ── */
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) {
-  background: var(--mr-bg) !important; border: 1px solid var(--mr-line) !important; border-radius: 18px !important; box-shadow: var(--mr-shadow) !important;
+  background: var(--nvu-menu-gradient) var(--mr-bg) !important; border: 1px solid var(--mr-line) !important; border-radius: 18px !important; box-shadow: var(--mr-shadow) !important;
   color: var(--mr-text) !important; font-family: var(--mr-ui) !important; -webkit-font-smoothing: antialiased;
 }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(button, a, p, h2, h3, span, strong, small) { font-family: inherit; }
@@ -54,7 +53,7 @@ html.dark body [data-nvu-menu-overlay="true"].nvu-native-menu-overlay { backgrou
 /* ── conta ── */
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-account { background: transparent !important; border: 0 !important; box-shadow: none !important; }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-account-trigger {
-  border: 1px solid var(--mr-line) !important; border-radius: 12px !important; background: var(--mr-panel) !important; box-shadow: none !important; color: var(--mr-text) !important; }
+  border: 1px solid var(--mr-line) !important; border-radius: 12px !important; background: var(--nvu-card-gradient) var(--mr-panel) !important; box-shadow: none !important; color: var(--mr-text) !important; }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-account-trigger[aria-expanded="true"] { border-color: var(--mr-acc-l) !important; }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-account-trigger p:first-child { color: var(--mr-text) !important; font: 700 15.5px/1.2 var(--mr-ui) !important; }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-account-trigger p + p {
@@ -78,16 +77,16 @@ html.dark body [data-nvu-menu-overlay="true"].nvu-native-menu-overlay { backgrou
   background: transparent !important; border: 0 !important; box-shadow: none !important; }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-role-group { padding: 0 !important; }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-submenu-back {
-  border: 1px solid var(--mr-line) !important; border-radius: 8px !important; background: var(--mr-panel) !important; color: var(--mr-text) !important; }
+  border: 1px solid var(--mr-line) !important; border-radius: 8px !important; background: var(--nvu-card-gradient) var(--mr-panel) !important; color: var(--mr-text) !important; }
 
 /* ── itens: placa com caixa de ícone ── */
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-item, .nvu-profile-menu-action) {
-  min-height: 46px !important; border: 1px solid var(--mr-line) !important; border-radius: 12px !important; background: var(--mr-panel) !important;
+  min-height: 46px !important; border: 1px solid var(--mr-line) !important; border-radius: 12px !important; background: var(--nvu-strip-gradient) var(--mr-soft) !important;
   box-shadow: none !important; color: var(--mr-text) !important; font: 700 14.5px/1.2 var(--mr-ui) !important; letter-spacing: 0 !important; }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-item, .nvu-profile-menu-action) svg:first-child {
   box-sizing: content-box; flex: none; padding: 6px; border-radius: 7px; background: var(--mr-soft); color: var(--mr-muted); }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-item, .nvu-profile-menu-action) > svg:last-child:not(:first-child) { color: var(--mr-muted) !important; }
-:is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-item, .nvu-profile-menu-action):hover { border-color: var(--mr-line2) !important; background: var(--mr-panel) !important; color: var(--mr-text) !important; }
+:is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-item, .nvu-profile-menu-action):hover { border-color: var(--mr-line2) !important; background: var(--nvu-card-gradient) var(--mr-panel) !important; color: var(--mr-text) !important; }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-item, .nvu-profile-menu-action):is(.is-selected, .is-active, [aria-current="page"]) {
   border-color: var(--mr-acc) !important; background: linear-gradient(var(--mr-acc-d), var(--mr-acc-d)), var(--mr-panel) !important; color: var(--mr-acc) !important; }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-item, .nvu-profile-menu-action):is(.is-selected, .is-active, [aria-current="page"]) svg { color: var(--mr-acc) !important; }
@@ -99,7 +98,7 @@ html.dark body [data-nvu-menu-overlay="true"].nvu-native-menu-overlay { backgrou
 /* ── atalhos: Assistente de voz e Chat ── */
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-menu-shortcuts { gap: 8px !important; padding: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-menu-shortcut {
-  min-height: 56px; padding: 9px 12px !important; border: 1px solid var(--mr-line) !important; border-radius: 12px !important; background: var(--mr-panel) !important;
+  min-height: 56px; padding: 9px 12px !important; border: 1px solid var(--mr-line) !important; border-radius: 12px !important; background: var(--nvu-card-gradient) var(--mr-panel) !important;
   box-shadow: none !important; color: var(--mr-text) !important; }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-menu-shortcut-icon {
   width: 34px !important; height: 34px !important; border-radius: 9px !important; background: var(--mr-acc-d) !important; color: var(--mr-acc) !important; }
@@ -117,7 +116,7 @@ html.dark body [data-nvu-menu-overlay="true"].nvu-native-menu-overlay { backgrou
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-menu-shortcuts, .nvu-profile-menu-theme) { margin-left: 0 !important; margin-right: 0 !important; }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-account, .nvu-profile-menu-section-label) { padding-left: 0 !important; padding-right: 0 !important; }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-theme {
-  min-height: 56px; border: 1px solid var(--mr-line) !important; border-radius: 12px !important; background: var(--mr-panel) !important; box-shadow: none !important; }
+  min-height: 56px; border: 1px solid var(--mr-line) !important; border-radius: 12px !important; background: var(--nvu-card-gradient) var(--mr-panel) !important; box-shadow: none !important; }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-theme > div > div {
   width: 32px !important; height: 32px !important; border: 0 !important; border-radius: 8px !important; background: var(--mr-soft) !important; color: var(--mr-muted) !important; }
 :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-theme > div > span { color: var(--mr-text) !important; font: 700 14.5px/1.2 var(--mr-ui) !important; }
