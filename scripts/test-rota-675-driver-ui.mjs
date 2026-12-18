@@ -115,7 +115,7 @@ const rota=()=>page.evaluate(()=>{const html=document.documentElement,bg=getComp
 // Título de página no lugar e com o texto de sempre, em Saira itálica maiúscula; descrição logo abaixo, sem moldura.
 async function pageHeading(){return page.evaluate(()=>{const h=[...document.querySelectorAll('.nvu-driver-page-heading')].find(n=>n.getClientRects().length);if(!h)return null;const h1=h.querySelector('h1'),p=h.querySelector('p'),hs=getComputedStyle(h1),ps=p&&getComputedStyle(p);
  return {text:h1.textContent,font:hs.fontFamily,style:hs.fontStyle,transform:hs.textTransform,desc:p?.textContent||'',pBorder:ps?.borderTopWidth,pBg:ps?.backgroundColor,pPad:ps?.paddingTop,gap:p?p.getBoundingClientRect().top-h1.getBoundingClientRect().bottom:0};});}
-async function openDashboard(){await go('/driver/profile',{profileTab:'dashboard'});await idle().waitFor();await page.evaluate(()=>document.fonts.ready);await tick();await page.waitForTimeout(120);await tick();}
+async function openDashboard(){await go('/driver/profile',{profileTab:'dashboard'});await idle().waitFor();await page.evaluate(()=>document.fonts.ready);await tick();await page.waitForTimeout(560);await tick();}
 // Título no mesmo lugar (centralizado), descrição logo abaixo sem moldura, e nenhum texto novo no cabeçalho do painel.
 async function heading(){
  return page.evaluate(()=>{const h=document.querySelector('.nvu-idle-heading'),h1=h.querySelector('h1'),p=h.querySelector('p'),a=h1.getBoundingClientRect(),b=p.getBoundingClientRect(),hs=getComputedStyle(h1),ps=getComputedStyle(p);
