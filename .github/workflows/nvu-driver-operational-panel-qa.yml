@@ -15,6 +15,7 @@ on:
       - 'scripts/test-rota-675-central-ui.mjs'
       - 'scripts/test-senior-rota-ui.mjs'
       - 'scripts/test-menu-rota-ui.mjs'
+      - 'scripts/test-rota-675-driver-ui.mjs'
       - 'scripts/test-driver-idle-panel-492.mjs'
       - 'scripts/fixtures/driver-idle-panel-492.tsx'
       - 'scripts/test-rota-675-driver-ui.mjs'
