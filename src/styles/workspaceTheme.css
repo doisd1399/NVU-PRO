@@ -116,3 +116,24 @@ body [data-nvu-unified-profile-menu] :is(.nvu-profile-menu-account,.nvu-profile-
   background-image: var(--nvu-card-gradient) !important;
   border-color: var(--nvu-line) !important;
 }
+
+
+/* Cards legados com superfície clara/escura também recebem o acabamento compartilhado.
+   O seletor exige uma geometria de cartão para não repintar campos e controles simples. */
+body :is(.nvu-workspace-shell,.nvu-ranking-page)
+  :is(.rounded-lg,.rounded-xl,.rounded-2xl)
+  :is([class~="bg-white"],[class*="bg-white/"],[class*="dark:bg-nvu-surface"],[class*="dark:bg-nvu-strip"],[class*="dark:bg-nvu-elevated"]) {
+  background-image: var(--nvu-card-gradient) !important;
+  border-color: var(--nvu-line) !important;
+}
+body [data-nvu-unified-profile-menu] :is(.nvu-profile-menu-item,.nvu-profile-menu-action) {
+  background-color: var(--nvu-strip) !important;
+  background-image: var(--nvu-strip-gradient) !important;
+  border-color: var(--nvu-line) !important;
+}
+body [data-nvu-unified-profile-menu] :is(.nvu-profile-menu-item,.nvu-profile-menu-action):is(:hover,:focus-visible,.is-selected,.is-active,[aria-current="page"]) {
+  background-color: var(--nvu-accent-soft) !important;
+  background-image: none !important;
+  border-color: var(--nvu-accent) !important;
+  color: var(--nvu-accent) !important;
+}

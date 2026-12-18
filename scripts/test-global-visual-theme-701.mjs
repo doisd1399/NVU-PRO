@@ -20,7 +20,9 @@ for (const token of ["--nvu-page-gradient", "--nvu-card-gradient", "--nvu-strip-
 assert.match(root, /html,\s*body,\s*#root\s*\{[\s\S]*?background-image:\s*var\(--nvu-page-gradient\)/);
 assert.match(workspace, /\.nvu-workspace-shell[\s\S]*?background-image:\s*var\(--nvu-page-gradient\)/);
 assert.match(workspace, /\[data-slot="card"\][\s\S]*?background-image:\s*var\(--nvu-card-gradient\)/);
+assert.match(workspace, /\.rounded-lg,.rounded-xl,.rounded-2xl[\s\S]*?background-image:\s*var\(--nvu-card-gradient\)/);
 assert.match(dark, /\[data-nvu-unified-profile-menu\][\s\S]*?background-image:\s*var\(--nvu-menu-gradient\)/);
+assert.match(workspace, /\.nvu-profile-menu-item,.nvu-profile-menu-action[\s\S]*?background-image:\s*var\(--nvu-strip-gradient\)/);
 assert.match(foundation, /\.nvu-ds-card\s*\{[\s\S]*?background-image:\s*var\(--nvu-card-gradient\)/);
 assert.match(driver, /\.nvu-driver-surface\s*\{[\s\S]*?background-image:\s*var\(--nvu-page-gradient\)/);
 assert.match(driver, /\.nvu-driver-idle-workspace\s*>\s*\.nvu-driver-status-row\s*\{[\s\S]*?background-image:\s*var\(--nvu-card-gradient\)/);
