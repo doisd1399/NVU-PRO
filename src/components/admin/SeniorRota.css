@@ -8,18 +8,18 @@
 
 /* ── tokens ───────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .nvu-rota {
-  --rt-bg: #f4f4f4; --rt-panel: #ffffff; --rt-soft: #eaeaea; --rt-line: rgba(23, 23, 23, .12); --rt-line2: rgba(23, 23, 23, .16);
-  --rt-text: #171717; --rt-muted: rgba(23, 23, 23, .62); --rt-dim: rgba(23, 23, 23, .45);
-  --rt-acc: #0f7680; --rt-acc-d: rgba(15, 118, 128, .1); --rt-opp: #5b6166; --rt-opp-d: rgba(91, 97, 102, .16); --rt-bad: #c0392b; --rt-warn: #8b6205;
+  --rt-bg: var(--nvu-page, #f4f4f4); --rt-panel: var(--nvu-surface, #ffffff); --rt-soft: var(--nvu-strip, #eaeaea); --rt-line: var(--nvu-line, rgba(23, 23, 23, .12)); --rt-line2: color-mix(in srgb, var(--nvu-line) 78%, transparent);
+  --rt-text: var(--nvu-text, #171717); --rt-muted: var(--nvu-muted, rgba(23, 23, 23, .62)); --rt-dim: color-mix(in srgb, var(--rt-muted) 72%, transparent);
+  --rt-acc: var(--nvu-accent, #0f7680); --rt-acc-d: var(--nvu-accent-soft, rgba(15, 118, 128, .1)); --rt-opp: #5b6166; --rt-opp-d: rgba(91, 97, 102, .16); --rt-bad: #c0392b; --rt-warn: #8b6205;
   --rt-solid: linear-gradient(180deg, #2b2e31, #171819); --rt-solid-t: #ffffff; --rt-tag-t: #ffffff;
   --rt-h1: linear-gradient(180deg, #2a2d30, #111213);
   --rt-saira: "Saira NVU", "Urbanist", sans-serif; --rt-ui: "Urbanist", system-ui, sans-serif;
   --rt-lane: repeating-linear-gradient(90deg, var(--rt-line2) 0 9px, transparent 9px 16px);
 }
 .dark .nvu-rota {
-  --rt-bg: #111213; --rt-panel: #191b1d; --rt-soft: #232528; --rt-line: #2c2f32; --rt-line2: rgba(255, 255, 255, .14);
-  --rt-text: #eef0f1; --rt-muted: #a3a8ac; --rt-dim: #6f757a;
-  --rt-acc: #5ed3c7; --rt-acc-d: rgba(94, 211, 199, .14); --rt-opp: #c9ced1; --rt-opp-d: rgba(201, 206, 209, .18); --rt-bad: #ff7a73; --rt-warn: #e9c46a;
+  --rt-bg: var(--nvu-page, #11191a); --rt-panel: var(--nvu-surface, #172425); --rt-soft: var(--nvu-strip, #203031); --rt-line: var(--nvu-line, #304344); --rt-line2: color-mix(in srgb, var(--nvu-line) 78%, transparent);
+  --rt-text: var(--nvu-text, #eef4f3); --rt-muted: var(--nvu-muted, #a2b1b0); --rt-dim: color-mix(in srgb, var(--rt-muted) 68%, transparent);
+  --rt-acc: var(--nvu-accent, #17c4b7); --rt-acc-d: var(--nvu-accent-soft, rgba(23, 196, 183, .14)); --rt-opp: #c9ced1; --rt-opp-d: rgba(201, 206, 209, .18); --rt-bad: #ff7a73; --rt-warn: #e9c46a;
   --rt-solid: linear-gradient(180deg, #f4f5f6, #c9ced1); --rt-solid-t: #111213; --rt-tag-t: #0b2523;
   --rt-h1: linear-gradient(180deg, #ffffff, #e6e8ea 55%, #aeb3b7);
 }
@@ -49,7 +49,13 @@ html .nvu-rota :is(.nvu-senior-review-approve, .nvu-senior-company-go, .nvu-seni
   font-family: var(--rt-saira) !important; font-style: italic; font-weight: 800 !important; font-stretch: 88%; letter-spacing: .06em; text-transform: uppercase; }
 
 /* ── página principal ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
-html .nvu-senior-page.nvu-rota { font-family: var(--rt-ui); color: var(--rt-text); }
+html .nvu-senior-page.nvu-rota {
+  font-family: var(--rt-ui); color: var(--rt-text);
+  background-color: var(--rt-bg);
+  background-image: var(--nvu-page-gradient);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
 html .nvu-rota .nvu-senior-hero { padding: 10px 2px 2px; }
 html .nvu-rota .nvu-senior-kicker { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 html .nvu-rota .nvu-senior-kicker > span { display: inline-flex; align-items: center; gap: 7px; font: 800 11px/1 var(--rt-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--rt-acc); }
@@ -251,4 +257,23 @@ html .nvu-rota .nvu-arena-val[data-hl="1"] b { color: var(--rt-acc); }
 /* No Windows/desktop o Painel Sênior mantém o contorno fino das placas (o Rota depende dele para separar as placas do fundo). */
 @media (min-width: 768px) {
   html .nvu-rota :is(.nvu-senior-summary > button, .nvu-senior-registration-row, .nvu-senior-company) { border-color: var(--rt-line); }
+}
+
+
+/* Superfícies do Painel Sênior: mesmo fundo, cartões e acento do workspace. */
+html .nvu-rota :is(.nvu-senior-sq, .nvu-senior-company, .nvu-senior-registration-row, .nvu-senior-empty, .nvu-senior-search, .nvu-senior-simulator, .nvu-senior-simulator-menu, .nvu-senior-finder, .nvu-senior-action, .nvu-senior-guide, .nvu-senior-job, .nvu-arena-val) {
+  background-image: var(--nvu-card-gradient);
+}
+html .nvu-rota .nvu-senior-summary > button:not([aria-pressed="true"]) {
+  background-image: var(--nvu-card-gradient);
+}
+html .nvu-rota .nvu-senior-summary > button[aria-pressed="true"] {
+  background-image: linear-gradient(var(--rt-acc), var(--rt-acc)) 14px 100% / 22px 2px no-repeat, var(--nvu-card-gradient);
+}
+html .nvu-rota .nvu-senior-review {
+  background-color: var(--rt-bg);
+  background-image: var(--nvu-page-gradient);
+}
+html .nvu-rota :is(.nvu-senior-review-header, .nvu-senior-review-footer) {
+  background-image: var(--nvu-card-gradient);
 }

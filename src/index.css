@@ -50,52 +50,69 @@
 }
 
 :root {
-  /* Tema Rota, claro: a mesma paleta do Painel Sênior e da Arena no claro. */
-  --nvu-page: #f4f4f4;
+  /* Fundo ambiental compartilhado: profundidade discreta, sem competir com o conteúdo. */
+  --nvu-page: #f3f7f6;
   --nvu-surface: #ffffff;
-  --nvu-strip: #eaeaea;
-  --nvu-elevated: #ffffff;
-  --nvu-line: #dedfe0;
-  --nvu-control-line: #c4c7ca;
-  --nvu-track: #e3e4e5;
+  --nvu-strip: #e8f0ef;
+  --nvu-elevated: #fbfdfd;
+  --nvu-line: #d8e3e1;
+  --nvu-control-line: #bdcbc8;
+  --nvu-track: #e0eae8;
   --nvu-dock: #ffffff;
-  --nvu-dock-line: #dedfe0;
-  --nvu-text: #171717;
-  --nvu-text-soft: #3a3d40;
-  --nvu-muted: #66696c;
+  --nvu-dock-line: #d8e3e1;
+  --nvu-text: #17201f;
+  --nvu-text-soft: #3b4a48;
+  --nvu-muted: #687875;
   --nvu-accent: #0f7680;
-  --nvu-accent-soft: #e2efef;
+  --nvu-accent-soft: #e2efed;
   --nvu-on-accent: #ffffff;
   --nvu-info: #0f7680;
-  --nvu-info-soft: #e2efef;
+  --nvu-info-soft: #e2efed;
   --nvu-operation-warning: #b8660d;
+  --nvu-page-gradient:
+    radial-gradient(ellipse 110% 40% at 50% 0%, rgba(15,118,128,.075), transparent 72%),
+    radial-gradient(ellipse 80% 46% at 100% 70%, rgba(15,118,128,.045), transparent 76%),
+    linear-gradient(155deg, #f5f8f7 0%, #edf3f1 52%, #f3f6f5 100%);
+  --nvu-card-gradient: linear-gradient(145deg, #ffffff 0%, #f2f7f6 100%);
+  --nvu-strip-gradient: linear-gradient(145deg, #edf4f2 0%, #e5eeec 100%);
+  --nvu-menu-gradient: linear-gradient(160deg, #ffffff 0%, #f1f6f5 100%);
+  --nvu-dock-gradient: linear-gradient(160deg, #ffffff 0%, #f0f6f4 100%);
   color-scheme: light;
 }
 
 :root.dark {
-  /* Single dark palette, including portaled dialogs and lazy-loaded pages. Tema Rota: grafite neutro. */
-  --nvu-page: #111213;
-  --nvu-surface: #191b1d;
-  --nvu-strip: #232528;
-  --nvu-elevated: #232528;
-  --nvu-line: #2c2f32;
-  --nvu-control-line: #4a4f53;
-  --nvu-track: #2c2f32;
-  --nvu-dock: #191b1d;
-  --nvu-dock-line: #2c2f32;
-  --nvu-text: #eef0f1;
-  --nvu-text-soft: #c9ced1;
-  --nvu-muted: #a3a8ac;
-  --nvu-accent: #5ed3c7;
-  --nvu-accent-soft: #1b3432;
-  --nvu-on-accent: #111213;
-  --nvu-info: #5ed3c7;
-  --nvu-info-soft: #1b3432;
+  /* Grafite com profundidade verde-petróleo, mantendo contraste e hierarquia. */
+  --nvu-page: #11191a;
+  --nvu-surface: #172425;
+  --nvu-strip: #203031;
+  --nvu-elevated: #1b2b2c;
+  --nvu-line: #304344;
+  --nvu-control-line: #4a5b5c;
+  --nvu-track: #293a3b;
+  --nvu-dock: #172425;
+  --nvu-dock-line: #304344;
+  --nvu-text: #eef4f3;
+  --nvu-text-soft: #c6d1d0;
+  --nvu-muted: #a2b1b0;
+  --nvu-accent: #17c4b7;
+  --nvu-accent-soft: #1a3a38;
+  --nvu-on-accent: #0b1918;
+  --nvu-info: #17c4b7;
+  --nvu-info-soft: #1a3a38;
   --nvu-warning: #ffc16b;
   --nvu-operation-warning: #ff8800;
   --nvu-warning-soft: #3b2e1f;
   --nvu-danger: #ff8fa8;
   --nvu-danger-soft: #422530;
+  --nvu-page-gradient:
+    radial-gradient(ellipse 108% 42% at 50% 0%, rgba(39,137,129,.17) 0%, transparent 72%),
+    radial-gradient(ellipse 82% 48% at 100% 70%, rgba(20,106,100,.12) 0%, transparent 76%),
+    radial-gradient(ellipse 78% 42% at 0% 100%, rgba(28,111,104,.09) 0%, transparent 76%),
+    linear-gradient(155deg, #182425 0%, #141f20 52%, #11191a 100%);
+  --nvu-card-gradient: linear-gradient(145deg, #1a2a2b 0%, #142122 100%);
+  --nvu-strip-gradient: linear-gradient(145deg, #203233 0%, #1b2a2b 100%);
+  --nvu-menu-gradient: linear-gradient(160deg, #1c2c2d 0%, #152223 100%);
+  --nvu-dock-gradient: linear-gradient(160deg, #19292a 0%, #142122 100%);
   color-scheme: dark;
 }
 
@@ -105,7 +122,10 @@ body,
 #root {
   min-height: 100%;
   min-height: 100dvh;
-  background: var(--nvu-page);
+  background-color: var(--nvu-page);
+  background-image: var(--nvu-page-gradient);
+  background-repeat: no-repeat;
+  background-size: cover;
 }
 
 .dark html,
@@ -114,7 +134,10 @@ body,
 html.dark,
 html.dark body,
 html.dark #root {
-  background: var(--nvu-page);
+  background-color: var(--nvu-page);
+  background-image: var(--nvu-page-gradient);
+  background-repeat: no-repeat;
+  background-size: cover;
 }
 
 #root {

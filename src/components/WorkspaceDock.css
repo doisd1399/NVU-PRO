@@ -14,7 +14,11 @@
   /* The compact pill keeps 44px touch targets. Six pixels separate it
      from the opaque band edge; the system bottom inset stays unchanged. */
   padding: 6px 14px calc(10px + var(--nvu-workspace-dock-safe-bottom));
-  background: var(--nvu-page, #f7f7f7);
+  background-color: var(--nvu-page, #f7f7f7);
+  background-image: var(--nvu-page-gradient);
+  background-repeat: no-repeat;
+  background-size: 100vw 100dvh;
+  background-position: center bottom;
 }
 
 /* Keep the approved pill, icons, spacing and bottom position. The footer,

@@ -3,9 +3,9 @@
 @font-face { font-family:"NVU Management"; src:url("/assets/ranking-podium/fonts/roboto-700.woff2") format("woff2"); font-weight:600 900; font-style:normal; font-display:swap; }
 /* Shared neutral palette. Semantic success, warning and medal colors stay distinct. */
 :root:root:not(.dark) {
-  --nvu-page:#f4f4f4; --nvu-surface:#ffffff; --nvu-strip:#eaeaea; --nvu-line:#dedfe0;
-  --nvu-dock:#ffffff; --nvu-dock-line:#dedfe0;
-  --nvu-text:#171717; --nvu-muted:#66696c; --nvu-accent:#0f7680; --nvu-accent-soft:#e2efef;
+  --nvu-page:#f3f7f6; --nvu-surface:#ffffff; --nvu-strip:#e8f0ef; --nvu-line:#d8e3e1;
+  --nvu-dock:#ffffff; --nvu-dock-line:#d8e3e1;
+  --nvu-text:#17201f; --nvu-muted:#687875; --nvu-accent:#0f7680; --nvu-accent-soft:#e2efed;
 }
 /* Dark colors live in index.css so dialogs outside a workspace use the same
    tokens. Light colors retain this approved workspace palette. */
@@ -15,7 +15,12 @@ body .nvu-workspace-theme, body .nvu-driver-workspace, body .nvu-workspace-shell
   --driver-line:var(--nvu-line); --driver-accent:var(--nvu-accent);
   color:var(--nvu-text);
 }
-body .nvu-workspace-shell, body .nvu-ranking-page, body .nvu-driver-workspace { background-color:var(--nvu-page) !important; }
+body .nvu-workspace-shell, body .nvu-ranking-page, body .nvu-driver-workspace {
+  background-color: var(--nvu-page) !important;
+  background-image: var(--nvu-page-gradient) !important;
+  background-repeat: no-repeat !important;
+  background-size: cover !important;
+}
 body .nvu-gamer-ranking, body .nvu-premium-podium, body .nvu-gamer-leaderboard {
   --gamer-bg:var(--nvu-page); --gamer-panel:var(--nvu-surface); --gamer-panel-soft:var(--nvu-strip);
   --gamer-text:var(--nvu-text); --gamer-muted:var(--nvu-muted); --gamer-border:var(--nvu-line);
@@ -62,7 +67,12 @@ body .nvu-workspace-shell.nvu-company-profile-route .nvu-admin-header {
 body .nvu-company-profile-route .nvu-admin-header :is(button,svg,[data-nvu-layout-brand],.nvu-wordmark) { color:var(--profile-header-color) !important; }
 body .nvu-company-profile-route .nvu-admin-header > div > button { background:transparent !important; }
 body .nvu-company-profile-page .nvu-profile-hero { margin-top:0 !important; }
-html, body, #root { background:var(--nvu-page) !important; }
+html, body, #root {
+  background-color: var(--nvu-page) !important;
+  background-image: var(--nvu-page-gradient) !important;
+  background-repeat: no-repeat !important;
+  background-size: cover !important;
+}
 
 body .nvu-workspace-shell .nvu-driver-workspace .nvu-profile-stack .nvu-profile-hero { margin-top:0 !important; }
 
@@ -73,7 +83,9 @@ body .nvu-workspace-shell.nvu-native-android:not(.nvu-company-profile-route):not
 body .nvu-simulator-modal { background-color:var(--nvu-surface); color:var(--nvu-text); }
 
 body :is(.nvu-workspace-shell,.nvu-ranking-page) .nvu-driver-dock.nvu-workspace-theme {
-  background:var(--nvu-dock) !important; border:1px solid var(--nvu-dock-line); box-shadow:none;
+  background-color: var(--nvu-dock) !important;
+  background-image: var(--nvu-dock-gradient) !important;
+  border: 1px solid var(--nvu-dock-line); box-shadow:none;
 }
 /* The shell owns the single clearance for the fixed dock. */
 body .nvu-workspace-shell .nvu-admin-shell-content > main { min-height:0; }
@@ -86,3 +98,21 @@ body .nvu-workspace-shell .nvu-central-jobs .nvu-central-subtitle { margin-top:5
 .nvu-central-goal-feedback { display:flex; align-items:center; gap:8px 10px; margin-top:8px; }
 .nvu-central-goal-feedback > .nvu-central-goal-error { flex:1; min-width:0; margin:0; }
 .nvu-central-goal-feedback > button { flex:none; margin-left:auto; min-height:28px; padding:4px 8px; color:var(--nvu-text); border:1px solid var(--nvu-line); border-radius:7px; background:var(--nvu-surface); font-size:10px; line-height:1.3; }
+
+
+/* Cartões compartilhados adotam a mesma profundidade cromática do novo painel. */
+body :is(.nvu-workspace-shell,.nvu-ranking-page) [data-slot="card"],
+body :is(.nvu-workspace-shell,.nvu-ranking-page) .nvu-ds-card {
+  background-color: var(--nvu-surface) !important;
+  background-image: var(--nvu-card-gradient) !important;
+  border-color: var(--nvu-line) !important;
+}
+body [data-nvu-unified-profile-menu] {
+  background-color: var(--nvu-elevated) !important;
+  background-image: var(--nvu-menu-gradient) !important;
+}
+body [data-nvu-unified-profile-menu] :is(.nvu-profile-menu-account,.nvu-profile-menu-theme,.nvu-profile-role-group,.nvu-profile-menu-account-trigger) {
+  background-color: var(--nvu-surface) !important;
+  background-image: var(--nvu-card-gradient) !important;
+  border-color: var(--nvu-line) !important;
+}

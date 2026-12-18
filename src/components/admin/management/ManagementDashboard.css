@@ -27,7 +27,10 @@
 }
 body .nvu-central-shell {
   --central-header-height: calc(44px + var(--nvu-safe-top, env(safe-area-inset-top, 0px)));
-  background: var(--central-page) !important;
+  background-color: var(--central-page) !important;
+  background-image: var(--nvu-page-gradient) !important;
+  background-repeat: no-repeat !important;
+  background-size: cover !important;
 }
 .dark body .nvu-central-shell.nvu-native-android .nvu-admin-header,
 body .nvu-central-shell.nvu-native-android .nvu-admin-header,
@@ -56,7 +59,13 @@ body .nvu-central-shell .nvu-admin-header .nvu-notification-trigger { background
 body .nvu-central-shell .nvu-admin-shell-content { padding-top: var(--central-header-height) !important; }
 body .nvu-central-shell .nvu-admin-shell-content > main { min-height: 0; }
 body .nvu-central-shell .nvu-admin-shell-content > main > div:first-child { padding: 0 !important; }
-.nvu-central-page { width: 100%; min-width: 0; background: var(--central-page); }
+.nvu-central-page {
+  width: 100%; min-width: 0;
+  background-color: var(--central-page);
+  background-image: var(--nvu-page-gradient);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
 .nvu-central-stack { width: 100%; max-width: 700px; margin: 0 auto; padding: 8px 14px calc(94px + env(safe-area-inset-bottom, 0px)); }
 .nvu-central-intro { margin: 0 0 10px; padding: 0 2px; }
 .nvu-central-intro h1 { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -.035em; }
@@ -68,7 +77,7 @@ body .nvu-central-shell .nvu-admin-shell-content > main > div:first-child { padd
 .dark .nvu-central-simulator { border-color: var(--central-line); }
 .nvu-central-simulator > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nvu-central-dashboard { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.nvu-central-section { min-width: 0; border: 0; border-radius: 11px; background: var(--central-paper); box-shadow: none; overflow: hidden; }
+.nvu-central-section { min-width: 0; border: 0; border-radius: 11px; background: var(--central-paper); background-image: var(--nvu-card-gradient); box-shadow: none; overflow: hidden; }
 .nvu-central-section-toggle { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; min-height: 40px; padding: 7px 11px; text-align: left; color: var(--central-text); background: transparent; }
 .nvu-central-section-toggle > span:first-child { min-width: 0; }
 .nvu-central-section h2 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.25; letter-spacing: -.035em; }
@@ -128,7 +137,7 @@ body .nvu-central-shell .nvu-admin-shell-content > main > div:first-child { padd
 .nvu-central-job-list { display: flex; flex-direction: column; gap: 10px; padding: 0 10px 10px; }
 /* One card per operation on the surface of the "Trabalhos ativos" container: own background and rounded corners,
    no horizontal or vertical divider lines; the spacing between cards is the gap of the list. */
-.nvu-central-operation { display: flex; flex-direction: column; gap: 9px; padding: 14px; border-radius: 16px; background: var(--central-card); }
+.nvu-central-operation { display: flex; flex-direction: column; gap: 9px; padding: 14px; border-radius: 16px; background: var(--central-card); background-image: var(--nvu-card-gradient); }
 .nvu-central-driver-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; }
 .nvu-central-driver { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; text-align: left; min-width: 0; }
 .nvu-central-operation-toggle { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; margin-right: -6px; border-radius: 50%; color: var(--central-text); }
@@ -172,7 +181,7 @@ body .nvu-central-shell .nvu-admin-shell-content > main > div:first-child { padd
 .nvu-central-empty { padding: 18px 6px; text-align: center; color: var(--central-muted); font-size: 12px; }
 .nvu-central-sync-status { margin: 0; color: var(--central-muted); font-size: 11px; text-align: center; }
 .nvu-central-overlay { display: flex; align-items: center; justify-content: center; position: fixed; inset: 0; z-index: 1400; padding: 18px; background: #11121385; }
-.nvu-central-dialog { width: 100%; max-width: 400px; max-height: calc(100dvh - 36px); overflow-y: auto; border-radius: 16px; padding: 16px; color: var(--central-text); background: var(--central-paper); }
+.nvu-central-dialog { width: 100%; max-width: 400px; max-height: calc(100dvh - 36px); overflow-y: auto; border-radius: 16px; padding: 16px; color: var(--central-text); background: var(--central-paper); background-image: var(--nvu-card-gradient); }
 .nvu-central-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
 .nvu-central-dialog h2 { margin: 0; font-size: 18px; font-weight: 700; }
 .nvu-central-dialog > header > button { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; background: var(--central-soft); }
@@ -467,3 +476,11 @@ body .nvu-landscape-central .nvu-central-company-row { grid-column: 1; grid-row:
 .nvu-central-trip-count .nvu-metric-pending { width: 1.8ch; }
 /* Meta: a barra continua preenchendo, em no máximo 200 ms. */
 .nvu-central-goal .nvu-premium-progress { animation-duration: 200ms; }
+
+
+/* Superfícies internas da Central compartilham a mesma profundidade cromática. */
+.nvu-central-action:not([data-accent="true"]),
+.nvu-central-operation-stats,
+.nvu-central-request {
+  background-image: var(--nvu-strip-gradient);
+}

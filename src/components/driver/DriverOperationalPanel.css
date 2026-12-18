@@ -24,17 +24,17 @@ html:root .nvu-opg {
 }
 
 html.dark:root .nvu-opg {
-  --opg-acc: #17c4b7;
-  --opg-acc-soft: rgba(23, 196, 183, .34);
-  --opg-edge: rgba(255, 255, 255, .15);
-  --opg-text: #f1f4f4;
-  --opg-muted: #b6c0c2;
-  --opg-surface: linear-gradient(145deg, #13191b, #0e1416);
-  --opg-current-fill: linear-gradient(105deg, #0d181a 0%, #0b2022 48%, #0b292a 100%);
-  --opg-current-side: radial-gradient(115% 90% at 0 100%, rgba(23, 196, 183, .25), transparent 58%), radial-gradient(circle at 44% 50%, rgba(23, 196, 183, .12), transparent 62%), #061a1a;
-  --opg-feature-fill: linear-gradient(145deg, #13181a, #0d1517);
-  --opg-shortcut-fill: linear-gradient(155deg, #13181a, #0d1517);
-  --opg-sheen: rgba(23, 196, 183, .16);
+  --opg-acc: var(--nvu-accent, #17c4b7);
+  --opg-acc-soft: color-mix(in srgb, var(--nvu-accent) 28%, transparent);
+  --opg-edge: color-mix(in srgb, var(--nvu-line) 82%, transparent);
+  --opg-text: var(--nvu-text);
+  --opg-muted: var(--nvu-muted);
+  --opg-surface: var(--nvu-card-gradient);
+  --opg-current-fill: linear-gradient(105deg, #102122 0%, #122729 48%, #102425 100%);
+  --opg-current-side: radial-gradient(115% 90% at 0 100%, rgba(23,196,183,.25), transparent 58%), radial-gradient(circle at 44% 50%, rgba(23,196,183,.12), transparent 62%), #0b1b1c;
+  --opg-feature-fill: var(--nvu-card-gradient);
+  --opg-shortcut-fill: var(--nvu-card-gradient);
+  --opg-sheen: rgba(23,196,183,.13);
 }
 
 html:root .nvu-driver-idle-workspace[data-opg-layout] > .nvu-driver-status-row {
@@ -539,45 +539,30 @@ html:root .nvu-opg-card:active::before {
   }
 }
 
-/* Fundo ambiente exclusivo do Painel Operacional em pé. O banner, a placa e a dock ficam fora desta camada. */
+/* O painel usa o mesmo fundo ambiental do workspace; a dock recebe a mesma camada no rodapé. */
 html:root .nvu-driver-surface[data-driver-operational-theme="true"]:has(.nvu-opg) {
-  background-color: #f1f5f4;
-  background-image:
-    radial-gradient(ellipse 100% 34% at 50% 0%, rgba(15,118,128,.10), transparent 72%),
-    radial-gradient(ellipse 78% 44% at 100% 72%, rgba(15,118,128,.055), transparent 76%),
-    linear-gradient(155deg, #f4f7f6 0%, #eef2f1 54%, #f3f5f4 100%);
+  background-color: var(--nvu-page);
+  background-image: var(--nvu-page-gradient);
   background-repeat: no-repeat;
+  background-size: 100% 100%;
 }
 
-html.dark:root .nvu-driver-surface[data-driver-operational-theme="true"]:has(.nvu-opg) {
-  background-color: #111819;
-  background-image:
-    radial-gradient(ellipse 96% 34% at 50% 0%, rgba(41,136,128,.18), transparent 72%),
-    radial-gradient(ellipse 78% 46% at 100% 70%, rgba(18,92,88,.13), transparent 76%),
-    radial-gradient(ellipse 72% 38% at 0% 100%, rgba(31,111,105,.09), transparent 75%),
-    linear-gradient(155deg, #171d1f 0%, #131a1b 48%, #111719 100%);
-  background-repeat: no-repeat;
-}
-
-/* Entrada contida, com a cadência de movimento usada na Arena NVU. */
+/* Entrada em cascata sem translate: mantém a geometria dos cartões estável durante a navegação lateral. */
 html:root .nvu-opg-heading,
 html:root .nvu-opg-current,
 html:root .nvu-opg-feature,
 html:root .nvu-opg-shortcut {
-  animation-name: nvu-opg-enter;
-  animation-duration: .62s;
-  animation-timing-function: cubic-bezier(.2,.8,.2,1);
-  animation-fill-mode: both;
+  animation: nvu-opg-enter .36s cubic-bezier(.22,1,.36,1) both;
 }
 
 html:root .nvu-opg-heading { animation-delay: .02s; }
-html:root .nvu-opg-current { animation-delay: .08s; }
-html:root .nvu-opg-feature:nth-child(1) { animation-delay: .17s; }
-html:root .nvu-opg-feature:nth-child(2) { animation-delay: .25s; }
-html:root .nvu-opg-shortcut:nth-child(1) { animation-delay: .33s; }
-html:root .nvu-opg-shortcut:nth-child(2) { animation-delay: .39s; }
-html:root .nvu-opg-shortcut:nth-child(3) { animation-delay: .45s; }
-html:root .nvu-opg-shortcut:nth-child(4) { animation-delay: .51s; }
+html:root .nvu-opg-current { animation-delay: .06s; }
+html:root .nvu-opg-feature:nth-child(1) { animation-delay: .11s; }
+html:root .nvu-opg-feature:nth-child(2) { animation-delay: .16s; }
+html:root .nvu-opg-shortcut:nth-child(1) { animation-delay: .21s; }
+html:root .nvu-opg-shortcut:nth-child(2) { animation-delay: .26s; }
+html:root .nvu-opg-shortcut:nth-child(3) { animation-delay: .31s; }
+html:root .nvu-opg-shortcut:nth-child(4) { animation-delay: .36s; }
 
 html:root .nvu-opg-feature,
 html:root .nvu-opg-shortcut,
@@ -601,6 +586,10 @@ html:root .nvu-opg-current-go svg {
   html:root .nvu-opg-current:not(:disabled):hover .nvu-opg-current-go svg {
     transform: translateX(2px);
   }
+  html:root .nvu-opg-feature:hover,
+  html:root .nvu-opg-shortcut:hover {
+    filter: brightness(1.035);
+  }
 }
 
 @keyframes nvu-opg-rule-sweep {
@@ -616,17 +605,14 @@ html:root .nvu-opg-current-go svg {
 }
 
 @keyframes nvu-opg-enter {
-  from { opacity: 0; transform: translate3d(0, 9px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-/* A página retida não mantém animações rodando enquanto outra aba está ativa. */
+/* Apenas efeitos decorativos contínuos pausam fora da página visível.
+   As entradas dos cartões sempre concluem, mesmo com a aba retida inativa. */
 html:root .nvu-ops-card-panel[data-nvu-panel-active="false"] .nvu-opg-heading-rule::after,
-html:root .nvu-ops-card-panel[data-nvu-panel-active="false"] .nvu-opg-heading-slashes > span,
-html:root .nvu-ops-card-panel[data-nvu-panel-active="false"] .nvu-opg-heading,
-html:root .nvu-ops-card-panel[data-nvu-panel-active="false"] .nvu-opg-current,
-html:root .nvu-ops-card-panel[data-nvu-panel-active="false"] .nvu-opg-feature,
-html:root .nvu-ops-card-panel[data-nvu-panel-active="false"] .nvu-opg-shortcut {
+html:root .nvu-ops-card-panel[data-nvu-panel-active="false"] .nvu-opg-heading-slashes > span {
   animation-play-state: paused;
 }
 

@@ -58,7 +58,7 @@
 .nvu-ds-card {
   box-sizing: border-box; min-inline-size: 0; inline-size: 100%; max-inline-size: var(--nvu-ds-card-max, 440px);
   align-self: start; padding: var(--nvu-ds-pad); border: 1px solid var(--nvu-ds-border);
-  border-radius: var(--nvu-ds-radius); background: var(--nvu-ds-surface); color: var(--nvu-ds-text);
+  border-radius: var(--nvu-ds-radius); background: var(--nvu-ds-surface); background-image: var(--nvu-card-gradient); color: var(--nvu-ds-text);
   overflow-wrap: anywhere;
 }
 .nvu-ds-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--nvu-ds-gap); min-inline-size: 0; }

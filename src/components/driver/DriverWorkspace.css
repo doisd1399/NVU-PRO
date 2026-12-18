@@ -39,13 +39,14 @@ body .nvu-driver-workspace .nvu-profile-stack .nvu-profile-hero.nvu-driver-hero 
 body .nvu-driver-workspace .nvu-profile-stack { padding-inline: var(--driver-gutter) !important; }
 body .nvu-driver-workspace .nvu-profile-stack .nvu-profile-hero.nvu-driver-hero { width: calc(100% + 2 * var(--driver-gutter)) !important; margin-inline: calc(-1 * var(--driver-gutter)) !important; margin-bottom: 0 !important; }
 .nvu-driver-surface {
-  position: relative;
-  z-index: 1;
-  /* Keep the entire top curve over the photo, including its antialiased edge. */
+  position: relative; z-index: 1;
   margin: calc(-1 * var(--driver-surface-radius) - 1px) calc(-1 * var(--driver-gutter)) 0 !important;
   padding: 20px var(--driver-gutter) 12px;
   border-radius: var(--driver-surface-radius) var(--driver-surface-radius) 0 0;
-  background: var(--driver-page);
+  background-color: var(--driver-page);
+  background-image: var(--nvu-page-gradient);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
   min-height: 50dvh;
 }
 .nvu-driver-page-heading { margin: 0 0 18px; }
@@ -72,7 +73,16 @@ body .nvu-driver-workspace .nvu-profile-stack .nvu-profile-hero.nvu-driver-hero 
 .nvu-driver-dock-item[aria-current="page"] { color: var(--driver-accent); }
 @media(hover:hover) { .nvu-driver-dock-item:hover { color: var(--driver-accent); } }
 .nvu-driver-dock-item:focus-visible { outline: 2px solid var(--driver-accent); outline-offset: -2px; }
-.nvu-workspace-dock-space { height: var(--nvu-workspace-dock-clearance, calc(62px + env(safe-area-inset-bottom, 0px))); min-height: var(--nvu-workspace-dock-clearance, calc(62px + env(safe-area-inset-bottom, 0px))); display: block; flex: 0 0 auto; background: var(--nvu-page, #f7f7f7); }
+.nvu-workspace-dock-space {
+  height: var(--nvu-workspace-dock-clearance, calc(62px + env(safe-area-inset-bottom, 0px)));
+  min-height: var(--nvu-workspace-dock-clearance, calc(62px + env(safe-area-inset-bottom, 0px)));
+  display: block; flex: 0 0 auto;
+  background-color: var(--nvu-page, #f7f7f7);
+  background-image: var(--nvu-page-gradient);
+  background-repeat: no-repeat;
+  background-size: 100vw 100dvh;
+  background-position: center bottom;
+}
 .nvu-gamer-ranking .nvu-driver-dock { --driver-page: var(--gamer-bg); --driver-muted: var(--gamer-muted); --driver-accent: var(--gamer-accent); font-family: system-ui, sans-serif; }
 /* The dock's clearance belongs to the page surface, never the hero's navy
    backing. Keep the safe-area clearance so the last row remains reachable. */
@@ -83,7 +93,10 @@ body .nvu-workspace-shell .nvu-native-main,
 body .nvu-workspace-shell .nvu-native-profile-content,
 body .nvu-workspace-shell .nvu-admin-shell-content,
 body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
-  background: var(--nvu-page) !important;
+  background-color: var(--nvu-page) !important;
+  background-image: var(--nvu-page-gradient) !important;
+  background-repeat: no-repeat !important;
+  background-size: cover !important;
 }
 .nvu-driver-workspace button:focus-visible, .nvu-driver-workspace select:focus-visible { outline: 2px solid var(--driver-accent); outline-offset: 3px; }
 .nvu-driver-disclosure { border-radius: 12px; background: var(--driver-strip, #efefef); color: var(--driver-text, #171717); }
@@ -313,14 +326,14 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
   color: var(--idle-text);
 }
 .dark .nvu-driver-idle-workspace {
-  --idle-paper: #191b1d;
-  --idle-line: #2c2f32;
-  --idle-text: #efefef;
-  --idle-muted: #a3a8ac;
-  --idle-accent: #5ed3c7;
-  --idle-action: #0f7680;
-  --idle-success: #7fb59f;
-  --idle-icon-paper: #232528;
+  --idle-paper: var(--nvu-surface);
+  --idle-line: var(--nvu-line);
+  --idle-text: var(--nvu-text);
+  --idle-muted: var(--nvu-muted);
+  --idle-accent: var(--nvu-accent);
+  --idle-action: var(--nvu-accent);
+  --idle-success: var(--nvu-accent);
+  --idle-icon-paper: var(--nvu-strip);
 }
 /* Same title and description sizes as the working panel (19px / 10px), a little higher on the page. */
 .nvu-idle-heading { padding: 12px 4px 4px; margin: 0; text-align: center; }
@@ -345,10 +358,16 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
 .nvu-idle-subhead h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.02em; color: var(--idle-text); }
 .nvu-idle-back { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--idle-line); color: var(--idle-text); background: var(--idle-paper); }
 .nvu-idle-history-view { border: 1px solid var(--idle-line); border-radius: 14px; background: var(--idle-paper); padding: 0 12px; }
-.nvu-driver-idle-workspace > .nvu-driver-status-row { border: 1px solid var(--idle-line); border-radius: 12px; padding: 10px 14px; min-height: 48px; background: var(--idle-paper); }
+.nvu-driver-idle-workspace > .nvu-driver-status-row {
+  border: 1px solid var(--idle-line); border-radius: 12px; padding: 10px 14px; min-height: 48px;
+  background-color: var(--idle-paper); background-image: var(--nvu-card-gradient);
+}
 .nvu-driver-idle-workspace .nvu-driver-status-value { color: var(--idle-muted); border-color: var(--idle-line); }
 .nvu-driver-idle-workspace .nvu-driver-status-row:has(input:checked) > .nvu-driver-status-dot { background: var(--idle-success); }
-.nvu-driver-idle-workspace .nvu-driver-status-row input:checked + div { background: #6e7378 !important; }
+.nvu-driver-idle-workspace .nvu-driver-status-row input:checked + div {
+  background: color-mix(in srgb, var(--idle-accent) 24%, var(--idle-paper)) !important;
+  border-color: color-mix(in srgb, var(--idle-accent) 58%, var(--idle-line));
+}
 .nvu-driver-idle-workspace .nvu-idle-work-request { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; justify-content: normal; gap: 8px 14px; padding: 16px; border: 1px solid var(--idle-line); border-radius: 14px; background: var(--idle-paper); color: var(--idle-text); }
 .nvu-idle-request-icon { display: grid; place-items: center; width: 42px; height: 44px; border-radius: 10px; background: var(--idle-icon-paper); color: var(--idle-accent); }
 .nvu-idle-work-request h2 { font-size: 14px; font-weight: 600; line-height: 1.45; margin: 0 0 5px; }
@@ -468,7 +487,13 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
 
 /* Company profile follows the driver surface: straight photo edge, raised
    identity/transparent simulator and a small top curve on the content. */
-body .nvu-admin-company-page.nvu-company-workspace { background: var(--driver-page) !important; color: var(--driver-text); }
+body .nvu-admin-company-page.nvu-company-workspace {
+  background-color: var(--driver-page) !important;
+  background-image: var(--nvu-page-gradient) !important;
+  background-repeat: no-repeat !important;
+  background-size: cover !important;
+  color: var(--driver-text);
+}
 /* Beat the legacy native company selector (four classes). Its 12px gap
    used to lift the curve out of the photo and expose white corners. */
 body .nvu-workspace-shell .nvu-admin-company-page.nvu-company-workspace > .nvu-company-stack { padding: 0 var(--driver-gutter) !important; gap: 0 !important; }
@@ -480,7 +505,17 @@ body .nvu-admin-company-page.nvu-company-workspace .nvu-admin-company-hero > div
 body .nvu-admin-company-page.nvu-company-workspace .nvu-admin-company-hero > div:first-child > * { border-radius: 0 !important; }
 body .nvu-admin-company-page.nvu-company-workspace .nvu-company-hero-content { padding-bottom: 32px !important; }
 .nvu-company-hero-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nvu-company-surface { position: relative; z-index: 1; margin: calc(-1 * var(--driver-surface-radius) - 1px) calc(-1 * var(--driver-gutter)) 0 !important; padding: 18px var(--driver-gutter) 12px; border-radius: var(--driver-surface-radius) var(--driver-surface-radius) 0 0; background: var(--driver-page); display: flex; flex-direction: column; gap: 12px; min-height: 50dvh; }
+.nvu-company-surface {
+  position: relative; z-index: 1;
+  margin: calc(-1 * var(--driver-surface-radius) - 1px) calc(-1 * var(--driver-gutter)) 0 !important;
+  padding: 18px var(--driver-gutter) 12px;
+  border-radius: var(--driver-surface-radius) var(--driver-surface-radius) 0 0;
+  background-color: var(--driver-page);
+  background-image: var(--nvu-page-gradient);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  display: flex; flex-direction: column; gap: 12px; min-height: 50dvh;
+}
 .nvu-company-surface-flat { margin-top: 0 !important; border-radius: 0; }
 @media(min-width:640px) { body .nvu-admin-company-page.nvu-company-workspace .nvu-company-hero-content { padding-bottom: 36px !important; } }
 

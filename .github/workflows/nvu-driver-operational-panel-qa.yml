@@ -6,7 +6,12 @@ on:
       - claude/nvu-painel-operacional
     paths:
       - 'src/components/driver/**'
+      - 'src/components/WorkspaceDock.css'
+      - 'src/components/admin/**'
       - 'src/layouts/DriverLayout.tsx'
+      - 'src/styles/**'
+      - 'src/index.css'
+      - 'scripts/test-global-visual-theme-701.mjs'
       - 'scripts/test-driver-idle-panel-492.mjs'
       - 'scripts/fixtures/driver-idle-panel-492.tsx'
       - 'scripts/test-rota-675-driver-ui.mjs'
@@ -74,6 +79,11 @@ jobs:
           node scripts/test-arena-beta-access.mjs
           node scripts/test-driver-idle-panel-492.mjs
           node scripts/test-rota-675-driver-ui.mjs
+          node scripts/test-global-visual-theme-701.mjs
+          node scripts/test-rota-675-central-ui.mjs
+          node scripts/test-senior-rota-ui.mjs
+          node scripts/test-menu-rota-ui.mjs
+          node scripts/test-dock-497-ui.mjs
       - name: Encerrar emuladores de teste
         if: always()
         run: |
