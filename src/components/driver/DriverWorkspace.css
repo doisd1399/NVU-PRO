@@ -313,14 +313,14 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
 /* Approved no-current-operation panel. All palette changes stay inside this
    surface; the profile banner, dock and current-operation card are unchanged. */
 .nvu-driver-idle-workspace {
-  --idle-paper: #fff;
-  --idle-line: #dedfe0;
-  --idle-text: #171717;
-  --idle-muted: #66696c;
-  --idle-accent: #0f7680;
-  --idle-action: #0f7680;
-  --idle-success: #26745c;
-  --idle-icon-paper: #eaeaea;
+  --idle-paper: var(--nvu-surface);
+  --idle-line: var(--nvu-line);
+  --idle-text: var(--nvu-text);
+  --idle-muted: var(--nvu-muted);
+  --idle-accent: var(--nvu-accent);
+  --idle-action: var(--nvu-accent);
+  --idle-success: var(--nvu-success);
+  --idle-icon-paper: var(--nvu-strip);
   --driver-accent: var(--idle-accent);
   gap: 18px;
   color: var(--idle-text);
@@ -332,7 +332,7 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
   --idle-muted: var(--nvu-muted);
   --idle-accent: var(--nvu-accent);
   --idle-action: var(--nvu-accent);
-  --idle-success: var(--nvu-accent);
+  --idle-success: var(--nvu-success);
   --idle-icon-paper: var(--nvu-strip);
 }
 /* Same title and description sizes as the working panel (19px / 10px), a little higher on the page. */
@@ -351,7 +351,7 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
 .nvu-idle-menu-label small { font-size: 10.5px; letter-spacing: 0; color: var(--idle-muted); }
 .nvu-idle-menu-badge, .nvu-idle-menu-soon { flex: none; font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 7px; color: var(--idle-text); background: var(--idle-line); font-variant-numeric: tabular-nums; }
 .nvu-idle-menu-soon { font-weight: 600; color: var(--idle-muted); background: transparent; border: 1px solid var(--idle-line); }
-.nvu-idle-menu-arrow { width: 30px; height: 30px; display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; color: #fff; background: #232528; }
+.nvu-idle-menu-arrow { width: 30px; height: 30px; display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; color: var(--idle-text); background: var(--idle-icon-paper); border: 1px solid var(--idle-line); }
 .dark .nvu-idle-menu-arrow { background: var(--idle-line); }
 .nvu-idle-menu-item:disabled .nvu-idle-menu-arrow { opacity: .45; }
 .nvu-idle-subhead { display: flex; align-items: center; gap: 10px; padding: 2px 2px 0; }
@@ -597,3 +597,12 @@ body .nvu-admin-company-page.nvu-company-workspace .nvu-company-hero-content { p
 .nvu-current-back { display: flex; align-items: center; gap: 10px; padding: 2px 2px 0; }
 .nvu-current-back h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.02em; color: var(--driver-text, inherit); }
 .nvu-current-back button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--driver-line, #dedfe0); color: var(--driver-text, inherit); background: var(--driver-paper, transparent); }
+
+
+/* Cartões do painel legado e da fila preservam a geometria, mas compartilham a nova pele. */
+.nvu-driver-idle-workspace :is(.nvu-idle-heading p, .nvu-idle-menu, .nvu-idle-history-view, .nvu-idle-work-request, .nvu-driver-queue) {
+  background-image: var(--nvu-card-gradient);
+}
+.nvu-driver-idle-workspace .nvu-idle-menu-item {
+  background-image: var(--nvu-strip-gradient);
+}
