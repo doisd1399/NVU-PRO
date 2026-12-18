@@ -1,5 +1,5 @@
 name: NVU Driver Operational Panel - visual QA
-# Ajuste fino de 9px na distribuição vertical após a primeira medição de tela.
+# QA visual do tema compartilhado, do Painel Operacional e das páginas integradas.
 on:
   push:
     branches:
@@ -18,7 +18,6 @@ on:
       - 'scripts/test-rota-675-driver-ui.mjs'
       - 'scripts/test-driver-idle-panel-492.mjs'
       - 'scripts/fixtures/driver-idle-panel-492.tsx'
-      - 'scripts/test-rota-675-driver-ui.mjs'
       - 'scripts/test-arena-beta-access.mjs'
       - 'scripts/test-rewards.mts'
       - 'NVU_RELEASE_METADATA.json'
@@ -32,7 +31,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   visual-qa:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
