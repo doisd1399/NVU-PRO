@@ -247,6 +247,8 @@ try{
  });
  await check('Tema Rota também no claro: papel branco sobre cinza, títulos grafite e contornos verde-água',async()=>{
   await setTheme('light');await page.waitForTimeout(80);await tick();assert.equal(await rota(),true);
+  const menuButton=await page.locator('.nvu-native-menu-button:visible').first().evaluate(button=>getComputedStyle(button).backgroundImage);
+  assert.equal(menuButton,'none','O ícone branco sobre a capa não pode receber o degradê claro de cartão');
   const h=await heading();
   assert.deepEqual(h.texts,['Painel do motorista','Suas operações, no seu ritmo.'],JSON.stringify(h));
   assert.match(h.h1Font,/Saira NVU/);assert(h.h1Size>=22&&h.h1Size<=27.5,"título um pouco menor que os 31px antigos: "+JSON.stringify(h));assert(Math.abs(h.h1Center-h.mid)<=2,JSON.stringify(h));assert(Math.abs(h.descCenter-h.mid)<=2,JSON.stringify(h));

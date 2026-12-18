@@ -4,8 +4,7 @@ import path from 'node:path';
 import http from 'node:http';
 import {pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
-const compact=process.env.NVU_DOCK_502_UI==='true';
-const root=process.cwd(),output=path.resolve(compact?'verification/dock-502':'verification/dock-497');
+const root=process.cwd(),output=path.resolve('verification/dock-502');
 await fs.mkdir(output,{recursive:true});
 let playwright;try{playwright=await import('playwright');}catch{playwright=await import(pathToFileURL(path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES,'playwright/index.mjs')).href);}
 const avatar='data:image/png;base64,'+(await fs.readFile('scripts/fixtures/central-management/avatar.png')).toString('base64');
@@ -66,26 +65,26 @@ async function assertBottomBand(){
  const band=await page.evaluate(()=>{
   const region=document.querySelector('.nvu-workspace-dock-region'),nav=region.querySelector('nav'),rect=region.getBoundingClientRect(),dock=nav.getBoundingClientRect();
   const xs=[rect.left+2,rect.left+rect.width*.25,rect.left+rect.width*.5,rect.right-2],ys=[rect.top+2,dock.top+2,(dock.bottom+innerHeight)/2,innerHeight-2];
-  return {background:getComputedStyle(region).backgroundColor,page:getComputedStyle(document.body).backgroundColor,bottom:rect.bottom,height:rect.height,nav:{left:dock.left,right:dock.right,top:dock.top,bottom:dock.bottom,height:dock.height},spacer:document.querySelector('.nvu-workspace-dock-space').getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1,blocked:xs.every(x=>ys.every(y=>region.contains(document.elementFromPoint(x,y))))};
+  return {gradient:getComputedStyle(region).backgroundImage,background:getComputedStyle(region).backgroundColor,page:getComputedStyle(document.body).backgroundColor,bottom:rect.bottom,height:rect.height,nav:{left:dock.left,right:dock.right,top:dock.top,bottom:dock.bottom,height:dock.height},spacer:document.querySelector('.nvu-workspace-dock-space').getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1,blocked:xs.every(x=>ys.every(y=>region.contains(document.elementFromPoint(x,y))))};
  });
- assert.equal(band.background,band.page,JSON.stringify(band));assert.equal(band.bottom,await page.evaluate(()=>innerHeight));assert(band.blocked,'Page content must not be painted or clickable in footer band: '+JSON.stringify(band));assert(!band.overflow);assert(band.spacer>=band.height-1);assert(band.nav.height>=(compact?44:50)&&band.nav.height<=(compact?48:54),JSON.stringify(band));assert.equal(await page.locator('.nvu-driver-dock button').count(),6);const viewportWidth=await page.evaluate(()=>innerWidth);if(viewportWidth>=768)assert(band.nav.right-band.nav.left<=441,'Tablet and desktop: the bottom pill is shorter than the phone width: '+JSON.stringify(band.nav));return band;
+ assert.match(band.gradient,/radial-gradient/);assert.equal(band.background,band.page,JSON.stringify(band));assert.equal(band.bottom,await page.evaluate(()=>innerHeight));assert(band.blocked,'Page content must not be painted or clickable in footer band: '+JSON.stringify(band));assert(!band.overflow);assert(band.spacer>=band.height-1);assert(band.nav.height>=44&&band.nav.height<=48,JSON.stringify(band));assert.equal(await page.locator('.nvu-driver-dock button').count(),6);const viewportWidth=await page.evaluate(()=>innerWidth);if(viewportWidth>=768)assert(band.nav.right-band.nav.left<=441,'Tablet and desktop: the bottom pill is shorter than the phone width: '+JSON.stringify(band.nav));return band;
 }
-const landscapeRail=()=>page.evaluate(()=>matchMedia('(orientation: landscape) and (min-width: 1100px)').matches);
+const landscapeRail=()=>page.evaluate(()=>matchMedia('(orientation: landscape)').matches);
 // Wide landscape windows: the same shared dock becomes a lateral rail, vertically centered, with slightly rounded corners.
 async function assertRail(tag='',clearance=true){
  const band=await page.evaluate(()=>{
   const region=document.querySelector('.nvu-workspace-dock-region'),nav=region.querySelector('nav'),box=region.getBoundingClientRect(),dock=nav.getBoundingClientRect(),style=getComputedStyle(nav),cx=dock.left+dock.width/2;
   const outside=[[cx,Math.max(2,dock.top/2)],[cx,(dock.bottom+innerHeight)/2]],leaves=[...document.querySelectorAll('main *')].filter(el=>!region.contains(el)&&[...el.childNodes].some(node=>node.nodeType===3&&node.textContent.trim())&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
-  return {rail:true,position:getComputedStyle(region).position,background:getComputedStyle(region).backgroundColor,regionEvents:getComputedStyle(region).pointerEvents,navEvents:style.pointerEvents,region:{left:box.left,top:box.top,bottom:box.bottom},nav:{left:dock.left,right:dock.right,top:dock.top,bottom:dock.bottom,width:dock.width,height:dock.height},radius:parseFloat(style.borderTopLeftRadius),clip:style.clipPath,direction:style.flexDirection,spacer:document.querySelector('.nvu-workspace-dock-space').getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1,passThrough:outside.every(([x,y])=>!region.contains(document.elementFromPoint(x,y))),hit:nav.contains(document.elementFromPoint(cx,dock.top+dock.height/2)),contentLeft:leaves.length?Math.min(...leaves.map(el=>el.getBoundingClientRect().left)):null,viewport:{width:innerWidth,height:innerHeight}};
+  return {rail:true,position:getComputedStyle(region).position,background:getComputedStyle(region).backgroundColor,regionEvents:getComputedStyle(region).pointerEvents,navEvents:style.pointerEvents,gradient:style.backgroundImage,region:{right:box.right,top:box.top,bottom:box.bottom},nav:{left:dock.left,right:dock.right,top:dock.top,bottom:dock.bottom,width:dock.width,height:dock.height},radius:parseFloat(style.borderTopLeftRadius),clip:style.clipPath,direction:style.flexDirection,spacer:document.querySelector('.nvu-workspace-dock-space').getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1,passThrough:outside.every(([x,y])=>!region.contains(document.elementFromPoint(x,y))),hit:nav.contains(document.elementFromPoint(cx,dock.top+dock.height/2)),contentRight:leaves.length?Math.max(...leaves.map(el=>el.getBoundingClientRect().right)):null,viewport:{width:innerWidth,height:innerHeight}};
  });
  const info=tag+JSON.stringify(band);
- assert.equal(band.position,'fixed',info);assert.equal(band.region.left,0,info);assert.equal(band.region.top,0,info);assert.equal(band.region.bottom,band.viewport.height,info);
+ assert.equal(band.position,'fixed',info);assert.equal(band.region.right,band.viewport.width,info);assert(band.region.top>=40&&band.region.top<=48,info);assert.equal(band.region.bottom,band.viewport.height,info);
  assert.equal(band.background,'rgba(0, 0, 0, 0)',info);assert.equal(band.regionEvents,'none',info);assert.equal(band.navEvents,'auto',info);assert(band.passThrough,'The empty space around the rail must not block the page: '+info);assert(band.hit,info);
- assert.equal(band.direction,'column',info);assert(band.radius===0&&/^polygon\(/.test(band.clip),'Tema Rota (1.0.676): o trilho é uma placa chanfrada: '+info);
- assert(Math.abs((band.nav.top+band.nav.bottom)/2-band.viewport.height/2)<=1,'Rail must be vertically centered: '+info);
- assert(band.nav.left>=8&&band.nav.left<=24,info);assert(band.nav.width>=46&&band.nav.width<=52,'The rail is a little narrower: '+info);assert(band.nav.top>=0&&band.nav.bottom<=band.viewport.height,'The whole rail must stay inside the viewport: '+info);
+ assert.equal(band.direction,'column',info);assert.equal(band.radius,14,info);assert.equal(band.clip,'none',info);assert.match(band.gradient,/linear-gradient/,info);
+ assert(Math.abs((band.nav.top+band.nav.bottom)/2-(band.region.top+band.region.bottom)/2)<=1,'Rail must be vertically centered: '+info);
+ assert(band.viewport.width-band.nav.right>=8&&band.viewport.width-band.nav.right<=24,info);assert(band.nav.width>=46&&band.nav.width<=52,'The rail is a little narrower: '+info);assert(band.nav.top>=0&&band.nav.bottom<=band.viewport.height,'The whole rail must stay inside the viewport: '+info);
  assert.equal(band.spacer,0,'The landscape rail needs no bottom spacer: '+info);assert(!band.overflow,info);
- if(clearance)assert(band.contentLeft===null||band.contentLeft>=band.nav.right,'Page content must stay clear of the rail: '+info);
+ if(clearance)assert(band.contentRight===null||band.contentRight<=band.nav.left,'Page content must stay clear of the rail: '+info);
  assert.equal(await page.locator('.nvu-driver-dock button').count(),6);return band;
 }
 const assertDock=async()=>(await landscapeRail())?assertRail():assertBottomBand();
@@ -99,14 +98,14 @@ try{
    await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight*.4));await tick();await assertDock();
    if(width===390||width===1280)await page.screenshot({path:path.join(output,'middle-'+role+'-'+theme+'-'+width+'.png')});
    await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));await tick();const band=await assertDock();
-   const notice=await page.getByText('Os dados refletem o histórico oficial e excluem entregas rejeitadas, canceladas ou viagens ainda em andamento.').boundingBox();if(band.rail)assert(notice.y+notice.height<=band.viewport.height&&notice.x>=band.nav.right,JSON.stringify({notice,band}));else assert(notice.y+notice.height<=band.nav.top-7,JSON.stringify({notice,band}));
+   const notice=await page.getByText('Os dados refletem o histórico oficial e excluem entregas rejeitadas, canceladas ou viagens ainda em andamento.').boundingBox();if(band.rail)assert(notice.y+notice.height<=band.viewport.height&&notice.x+notice.width<=band.nav.left,JSON.stringify({notice,band}));else assert(notice.y+notice.height<=band.nav.top-7,JSON.stringify({notice,band}));
    const load=page.getByRole('button',{name:'Carregar mais registros',exact:true});assert(await load.isVisible());const before=await page.getByText(/Semana de /).count();await load.click();assert(await page.getByText(/Semana de /).count()>before);await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));await tick();await assertDock();
    // Reset the report's paging state without changing the shared layout.
    await page.getByRole('button',{name:'Mensal',exact:true}).click();await page.getByRole('button',{name:'Semanal',exact:true}).click();
   });
  }
  const railRoutes=[['/admin/reports'],['/admin/history'],['/admin/news'],['/driver/reports'],['/driver/profile'],['/driver/news'],['/ranking',{state:{workspaceDockRole:'admin'}}]];
- for(const [width,height] of [[1100,700],[1180,820],[1280,867],[1366,768],[1911,947]])await check('Uma única dock lateral centralizada em todas as páginas '+width+'x'+height,async()=>{
+ for(const [width,height] of [[1024,768],[1099,700],[1100,700],[1180,820],[1280,867],[1366,768],[1911,947]])await check('Uma única dock lateral centralizada em todas as páginas '+width+'x'+height,async()=>{
   await page.setViewportSize({width,height});await page.evaluate(()=>document.documentElement.style.setProperty('--nvu-workspace-dock-safe-bottom','0px'));
   const seen=[];
   for(const [route,options] of railRoutes){
@@ -117,20 +116,20 @@ try{
   }
   assert.equal(new Set(seen).size,1,'The dock must have one size and position on every page: '+seen.join(' | '));
  });
- await check('Dock lateral só aparece em janelas horizontais largas: retrato e telas menores mantêm a pílula inferior',async()=>{
-  for(const [width,height] of [[390,844],[768,1024],[700,400],[320,568],[1024,768],[1099,700]]){await page.setViewportSize({width,height});await page.evaluate(()=>window.__go('/admin/reports'));await tick();assert.equal((await assertDock()).rail,undefined,width+'x'+height);}
+ await check('Em retrato, a dock mantém a posição inferior após girar a tela',async()=>{
+  for(const [width,height] of [[390,844],[768,1024],[320,568]]){await page.setViewportSize({width,height});await page.evaluate(()=>window.__go('/admin/reports'));await tick();assert.equal((await assertDock()).rail,undefined,width+'x'+height);}
  });
  await check('Smartphones na horizontal (tela baixa, toque): a mesma dock vira uma coluna compacta, centralizada, no lado direito',async()=>{
-  for(const [width,height] of [[720,360],[844,390],[915,412],[986,444],[1200,260]])for(const route of ['/admin/reports','/driver/reports']){
+  for(const [width,height] of [[700,400],[720,360],[844,390],[915,412],[986,444],[1200,260]])for(const route of ['/admin/reports','/driver/reports']){
    await page.setViewportSize({width,height});await page.evaluate(route=>window.__go(route),route);await tick();
-   const band=await page.evaluate(()=>{const region=document.querySelector('.nvu-workspace-dock-region'),nav=region.querySelector('nav'),box=nav.getBoundingClientRect();return {position:getComputedStyle(region).position,background:getComputedStyle(region).backgroundColor,events:[getComputedStyle(region).pointerEvents,getComputedStyle(nav).pointerEvents],direction:getComputedStyle(nav).flexDirection,spacer:document.querySelector('.nvu-workspace-dock-space').getBoundingClientRect().height,nav:{left:box.left,right:box.right,top:box.top,bottom:box.bottom,width:box.width},overflow:document.documentElement.scrollWidth>innerWidth+1,w:innerWidth,h:innerHeight,buttons:nav.querySelectorAll('button').length};});
+   const band=await page.evaluate(()=>{const region=document.querySelector('.nvu-workspace-dock-region'),nav=region.querySelector('nav'),box=nav.getBoundingClientRect();return {header:region.getBoundingClientRect().top,position:getComputedStyle(region).position,background:getComputedStyle(region).backgroundColor,events:[getComputedStyle(region).pointerEvents,getComputedStyle(nav).pointerEvents],direction:getComputedStyle(nav).flexDirection,spacer:document.querySelector('.nvu-workspace-dock-space').getBoundingClientRect().height,nav:{left:box.left,right:box.right,top:box.top,bottom:box.bottom,width:box.width},overflow:document.documentElement.scrollWidth>innerWidth+1,w:innerWidth,h:innerHeight,buttons:nav.querySelectorAll('button').length};});
    const info=width+'x'+height+' '+route+' '+JSON.stringify(band);
    assert.equal(band.position,'fixed',info);assert.equal(band.background,'rgba(0, 0, 0, 0)',info);assert.deepEqual(band.events,['none','auto'],info);assert.equal(band.direction,'column',info);assert.equal(band.spacer,0,info);assert(!band.overflow,info);assert.equal(band.buttons,6,info);
-   assert(band.nav.left>band.w/2&&band.nav.right<=band.w&&band.nav.width<=46,'Compact rail on the right: '+info);assert(Math.abs((band.nav.top+band.nav.bottom)/2-band.h/2)<=1&&band.nav.top>=0&&band.nav.bottom<=band.h,'Centered and inside the window: '+info);
+   assert(band.nav.left>band.w/2&&band.nav.right<=band.w&&band.nav.width>=36&&band.nav.width<=48,'Compact rail on the right: '+info);assert(Math.abs((band.nav.top+band.nav.bottom)/2-(band.h+band.header)/2)<=1&&band.nav.top>=band.header&&band.nav.bottom<=band.h,'Centered and inside the window: '+info);
   }
  });
  for(const role of ['admin','driver'])for(const safe of [24,34])await check('Área segura e último item '+role+' '+safe+'px',async()=>{
-  await page.setViewportSize({width:390,height:867});await page.evaluate(({role,safe})=>{window.__go('/'+role+'/reports');document.documentElement.style.setProperty('--nvu-workspace-dock-safe-bottom',safe+'px');},{role,safe});await tick();await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));await tick();const band=await assertBottomBand();assert(band.height>=(compact?62:82)+safe);assert.equal(Math.round(867-band.nav.bottom),10+safe);
+  await page.setViewportSize({width:390,height:867});await page.evaluate(({role,safe})=>{window.__go('/'+role+'/reports');document.documentElement.style.setProperty('--nvu-workspace-dock-safe-bottom',safe+'px');},{role,safe});await tick();await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));await tick();const band=await assertBottomBand();assert(band.height>=62+safe);assert.equal(Math.round(867-band.nav.bottom),10+safe);
  });
  await check('Página curta mantém a dock e não cria rolagem vazia',async()=>{await page.evaluate(()=>{document.documentElement.style.setProperty('--nvu-workspace-dock-safe-bottom','0px');window.__go('/admin/history');});await page.getByTestId('short-page').waitFor();await tick();assert(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1));await assertBottomBand();});
  await check('Área inferior não permite clique em conteúdo encoberto',async()=>{await page.evaluate(()=>{const button=document.createElement('button');button.id='under-footer';button.textContent='Não clicar através da dock';button.style.cssText='position:fixed;bottom:0;left:0;width:100%;height:100px;z-index:1;background:red';button.onclick=()=>window.__underClicked=true;document.querySelector('main').append(button);});await page.mouse.click(3,864);assert.equal(await page.evaluate(()=>Boolean(window.__underClicked)),false);await page.evaluate(()=>document.getElementById('under-footer').remove());});
@@ -145,5 +144,5 @@ try{
  await check('Ranking recebe a mesma proteção inferior ao rolar',async()=>{await page.evaluate(()=>window.__go('/ranking',{state:{workspaceDockRole:'admin'}}));await page.getByRole('heading',{name:'Ranking — superfície de teste'}).waitFor();await page.evaluate(()=>scrollTo(0,innerHeight));await tick();await assertBottomBand();await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));await tick();const band=await assertBottomBand();const last=await page.getByTestId('last-action').boundingBox();assert(last.y+last.height<=band.nav.top-7);});
  await check('Sobreposições de diálogo permanecem acima da dock',async()=>{await page.evaluate(()=>{const overlay=document.createElement('div');overlay.id='qa-overlay';overlay.setAttribute('role','dialog');overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:60';document.body.append(overlay);});assert(await page.evaluate(()=>document.elementFromPoint(innerWidth/2,innerHeight-20).id==='qa-overlay'));await page.evaluate(()=>document.getElementById('qa-overlay').remove());});
  assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
- await fs.mkdir('reports',{recursive:true});await fs.writeFile(compact?'reports/dock-502-ui.json':'reports/dock-497-ui.json',JSON.stringify({pass:true,checks:results.length,results,pageErrors:errors,outboundRequests:outbound},null,2)+'\n');console.log('DOCK_497_UI_PASS',results.length,'checks');
+ await fs.mkdir('reports',{recursive:true});await fs.writeFile('reports/dock-502-ui.json',JSON.stringify({pass:true,checks:results.length,results,pageErrors:errors,outboundRequests:outbound},null,2)+'\n');console.log('DOCK_497_UI_PASS',results.length,'checks');
 }catch(error){await page.screenshot({path:path.join(output,'failure.png'),fullPage:true}).catch(()=>{});console.error('PAGE_ERRORS',errors,'OUTBOUND',outbound);throw error;}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

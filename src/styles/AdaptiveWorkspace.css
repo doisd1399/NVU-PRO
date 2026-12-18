@@ -146,26 +146,26 @@
   }
   .nvu-workspace-shell :is(main, .nvu-native-main) { min-width: 0 !important; min-height: 0 !important; width: 100% !important; margin: 0 !important; }
   .nvu-workspace-shell :is(.nvu-native-content, .nvu-route-content) { min-width: 0 !important; width: 100% !important; max-width: 100% !important; padding: 8px 0 0 !important; overflow: visible !important; }
-  .nvu-workspace-shell .nvu-workspace-dock-space { display: none !important; }
-  .nvu-workspace-shell .nvu-workspace-dock-region {
+  :is(.nvu-workspace-shell, .nvu-ranking-page) .nvu-workspace-dock-space { display: none !important; }
+  :is(.nvu-workspace-shell, .nvu-ranking-page) .nvu-workspace-dock-region {
    position: fixed !important; inset: var(--nvu-content-top) var(--nvu-safe-right) var(--nvu-safe-bottom) auto !important;
    width: var(--nvu-rail-reserve) !important; height: auto !important;
    display: flex !important; align-items: center !important; justify-content: center !important;
    padding: 6px !important; margin: 0 !important; background: transparent !important; pointer-events: none !important; z-index: 40 !important;
   }
-  .nvu-workspace-shell .nvu-driver-dock {
+  :is(.nvu-workspace-shell, .nvu-ranking-page) .nvu-driver-dock {
    position: relative !important; inset: auto !important; display: flex !important; flex-direction: column !important;
    width: auto !important; max-width: 100% !important; height: auto !important; max-height: 100% !important;
    gap: var(--nvu-ds-rail-gap) !important; padding: 4px !important; margin: 0 !important; overflow-y: auto !important; overflow-x: hidden !important; box-sizing: border-box !important;
    clip-path: none !important; border-radius: 14px !important; pointer-events: auto !important;
-   background: var(--rh-panel, var(--nvu-surface)) !important; border: 1px solid var(--rh-line, var(--nvu-line)) !important;
+   background: var(--nvu-dock-gradient) var(--nvu-dock) !important; border: 1px solid var(--rh-line, var(--nvu-line)) !important;
   }
-  .nvu-workspace-shell .nvu-driver-dock-item {
+  :is(.nvu-workspace-shell, .nvu-ranking-page) .nvu-driver-dock-item {
    --nvu-dock-fit: max(26px, min(var(--nvu-rail-button), calc((var(--nvu-content-height) - 24px - (var(--nvu-dock-count, 6) - 1) * var(--nvu-ds-rail-gap)) / var(--nvu-dock-count, 6))));
    flex: 0 0 auto !important; width: var(--nvu-dock-fit) !important; height: var(--nvu-dock-fit) !important;
    min-width: 0 !important; min-height: 0 !important; padding: 0 !important; border-radius: 9px !important;
   }
-  .nvu-workspace-shell .nvu-driver-dock-item svg { width: 18px !important; height: 18px !important; }
+  :is(.nvu-workspace-shell, .nvu-ranking-page) .nvu-driver-dock-item svg { width: 18px !important; height: 18px !important; }
   /* An Arena section owns its dock; the retained workspace dock stays mounted. */
   .nvu-workspace-shell:has(.arena:not(.arena-embed) .nvu-arena-dock-region) > .nvu-workspace-dock-region { display: none !important; }
   .nvu-workspace-shell .arena:not(.arena-embed):not(.arena-pass):not(.arena-buy):not(.arena-pkpage):not(.arena-dt-overlay) { min-height: var(--nvu-content-height) !important; width: 100% !important; max-width: 100% !important; margin: 0 !important; }

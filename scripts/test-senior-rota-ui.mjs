@@ -50,7 +50,7 @@ export const updateDoc=load,deleteDoc=load,setDoc=load,serverTimestamp=noop,dele
 export const writeBatch=()=>({set:noop,update:noop,delete:noop,commit:load}),runTransaction=load;
 export class Timestamp{static fromDate(d){return {toDate:()=>d,seconds:d.getTime()/1000};}}
 export const syncSingleSimulatorMember=load,removeSimulatorMember=load,createNotification=load,authenticateSeniorAccess=load,listSeniorSuspendedMembers=async()=>[];
-export const preloadRoute=load,preloadFleetPanel=load,warmRegisteredRankingPhotos=load,waitForRankingWarmup=load,beginRankingWarmupSession=noop;
+export const preloadRoute=load,preloadWorkspacePage=load,preloadFleetPanel=load,warmRegisteredRankingPhotos=load,waitForRankingWarmup=load,beginRankingWarmupSession=noop;
 export function useProfileCover(){return {src:"",pending:false,failed:false,retry:()=>{}};}
 export function usePersistentRankingImage(src){return {src,onLoad:noop,onError:noop};}
 export function onCanonicalTripUpdated(handler){const listener=event=>handler(event.detail);window.addEventListener('nvu:canonical-trip-updated',listener);return()=>window.removeEventListener('nvu:canonical-trip-updated',listener);}
