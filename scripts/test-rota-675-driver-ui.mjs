@@ -99,6 +99,7 @@ let blockRemote=false;const outbound=[],errors=[],results=[];
 await context.route('**/*',async route=>{const url=route.request().url();if(new URL(url).origin===origin)return route.continue();if(url.startsWith('https://cover-qa.test/')){if(blockRemote)return route.abort();const data=await route.request().frame().evaluate(url=>localStorage.getItem('qa-upload:'+url),url);if(data){const [,type,bytes]=data.match(/^data:([^;]+);base64,(.+)$/);return route.fulfill({body:Buffer.from(bytes,'base64'),contentType:type,headers:{'access-control-allow-origin':'*'}});}return route.fulfill({body:vehicle,contentType:'image/jpeg',headers:{'access-control-allow-origin':'*'}});}outbound.push(url);return route.abort();});
 const page=await context.newPage();page.on('pageerror',error=>errors.push(String(error)));page.setDefaultTimeout(12000);
 const tick=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+const waitOperationalEntrance=()=>page.evaluate(()=>Promise.all(document.getAnimations().filter(animation=>animation.animationName==="nvu-opg-enter").map(animation=>animation.finished.catch(()=>{}))));
 const check=async(name,run)=>{await run();results.push(name);console.log('PASS',name);};
 const hero=()=>page.locator('.nvu-cover-hero:visible');
 async function openCoverEditor(){if(!await hero().getByRole('button',{name:'Editar capa do perfil'}).count())await hero().getByRole('button',{name:'Mostrar opções da capa do perfil'}).click();await hero().getByRole('button',{name:'Editar capa do perfil'}).click();}
@@ -235,16 +236,16 @@ try{
  });
  await check('Telas baixas: a página volta a rolar; A3 em paisagem com duas colunas e retorno ao retrato',async()=>{
   await setTheme('dark');
-  await page.setViewportSize({width:360,height:600});await page.waitForTimeout(120);await tick();
+  await page.setViewportSize({width:360,height:600});await page.waitForTimeout(120);await tick();await waitOperationalEntrance();
   // Tela baixa demais: os cartões ficam no tamanho mínimo e a página rola normalmente (nada rola por dentro).
   let g=await gridState();gridShape(g);assert(g.page>0,JSON.stringify(g));
   await checkHorizontal(page, true);
   await page.screenshot({path:path.join(output,'motorista-escuro-915x412.png')});
-  await page.setViewportSize({width:360,height:780});await page.waitForTimeout(120);await tick();
+  await page.setViewportSize({width:360,height:780});await page.waitForTimeout(120);await tick();await waitOperationalEntrance();
   g=await gridState();gridShape(g);assert(g.shortcuts.bottom<=g.dockTop-8,JSON.stringify(g));assert(g.page<=2,JSON.stringify(g));
   await page.screenshot({path:path.join(output,'motorista-escuro-360.png')});
   for(const [width,height] of [[393,852],[360,800],[432,960],[360,640]]){
-   await page.setViewportSize({width,height});await page.waitForTimeout(100);await tick();
+   await page.setViewportSize({width,height});await page.waitForTimeout(100);await tick();await waitOperationalEntrance();
    const responsive=await gridState();gridShape(responsive);
    await page.screenshot({path:path.join(output,'motorista-'+width+'x'+height+'.png')});
   }
