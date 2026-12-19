@@ -18,7 +18,7 @@ function App() {
   const ref = useRef(null); const [file, setFile] = useState(null); const [ratio, setRatio] = useState(1);
   window.__setFile = (next, aspect) => { setRatio(aspect); setFile(next); };
   window.__export = async () => { const out = await ref.current.exportFile(); window.__exported = out; return { name: out.name, type: out.type, size: out.size }; };
-  return <div style={{ width: 300, padding: 20 }}>{file && <BannerPhotoCrop ref={ref} file={file} aspectRatio={ratio} onReplace={() => { window.__replaceClicks = (window.__replaceClicks || 0) + 1; }} exportName="teste" />}</div>;
+  return <div style={{ width: 300, padding: 20 }}>{file && <BannerPhotoCrop ref={ref} file={file} aspectRatio={ratio} onReplace={() => { window.__replaceClicks = (window.__replaceClicks || 0) + 1; }} exportName={file.name === "perfil.png" ? "perfil" : "teste"} maxWidth={file.name === "perfil.png" ? 230 : undefined} />}</div>;
 }
 createRoot(document.getElementById("root")).render(<App />);` },
   bundle: true, write: false, format: "iife", platform: "browser", jsx: "automatic", loader: { ".css": "empty" },
@@ -178,6 +178,23 @@ try {
     const s = await sample(); assert.ok(Math.abs(s.width / s.height - 8 / 3) < 0.02, `arquivo ${s.width}×${s.height}`);
     const meta = await page.evaluate(() => window.__export());
     assert.equal(meta.type, "image/webp"); assert.match(meta.name, /^teste-\d+\.webp$/);
+  });
+
+  await check("foto do perfil preserva o recorte da fonte sem ampliar originais pequenos", async () => {
+    for (const size of [1920, 1220, 300]) {
+      await page.evaluate(async size => {
+        const c = document.createElement("canvas"); c.width = size; c.height = size;
+        const g = c.getContext("2d"); g.fillStyle = "#ff0000"; g.fillRect(0,0,size/2,size);
+        g.fillStyle = "#0000ff"; g.fillRect(size/2,0,size/2,size);
+        const blob = await new Promise(resolve => c.toBlob(resolve, "image/png"));
+        window.__setFile(new File([blob], "perfil.png", { type: "image/png" }), 1);
+      }, size);
+      await page.waitForFunction(size => document.querySelector("[data-testid=photo-crop-viewport] img")?.naturalWidth === size, size);
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const result = await sample();
+      assert.equal(result.width, Math.min(1600, size));
+      assert.equal(result.width, result.height);
+    }
   });
 
   assert.deepEqual(errors, [], "sem erros na página");

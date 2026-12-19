@@ -77,6 +77,8 @@ jobs:
           GCLOUD_PROJECT: demo-nvu-v36-4-staging
         run: |
           node scripts/test-arena-beta-access.mjs
+          node scripts/test-banner-crop-integrity.mjs
+          node scripts/test-profile-crop-gestures-ui.mjs
           node scripts/test-driver-idle-panel-492.mjs
           node scripts/test-rota-675-driver-ui.mjs
       - name: Conferir capturas do tema durante o QA

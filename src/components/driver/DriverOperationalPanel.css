@@ -838,7 +838,7 @@ html.dark:root body .nvu-driver-surface[data-driver-operational-theme=true] .nvu
   background-image: radial-gradient(ellipse 12% 80% at 4% 50%,#00f5e710,transparent),var(--panel-glass);
 }
 html.dark:root body .nvu-driver-surface[data-driver-operational-theme=true] .nvu-driver-status-row input:checked:enabled + .nvu-driver-status-switch {
-  background: rgba(11,222,210,.24) !important;
+  background: var(--rh-switch) !important;
   box-shadow: inset 0 0 0 1px #0de9df82,inset 0 0 7px #16ecdc36;
 }
 html.dark:root body .nvu-driver-surface[data-driver-operational-theme=true] .nvu-driver-status-row:has(input:checked:enabled) .nvu-driver-status-dot {

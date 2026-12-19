@@ -10,7 +10,9 @@ assert.match(crop, /BANNER_WIDTH = viewportWidth/);
 assert.match(crop, /BANNER_HEIGHT = viewportWidth \/ aspectRatio/);
 assert.match(crop, /aspectRatio: `\$\{BANNER_WIDTH\} \/ \$\{BANNER_HEIGHT\}`/);
 assert.match(crop, /EXPORT_SCALE = 4/);
-assert.match(crop, /context\.scale\(scale, scale\)/);
+assert.match(crop, /context\.scale\(canvas.width \/ BANNER_WIDTH, canvas.height \/ BANNER_HEIGHT\)/);
+assert.match(crop, /image\.naturalWidth \/ displayedWidth/);
+assert.match(crop, /image\.naturalHeight \/ displayedHeight/);
 assert.match(crop, /Math\.min\(EXPORT_SCALE, MAX_EXPORT_WIDTH/);
 // Interface: gestos + barra; sem botões de confirmar/cancelar o recorte.
 assert.match(crop, /Aproximar ou afastar/);

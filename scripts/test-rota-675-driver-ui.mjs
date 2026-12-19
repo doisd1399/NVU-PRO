@@ -78,10 +78,11 @@ const bundle=await build({stdin:{resolveDir:root,sourcefile:'cover-ui-qa.tsx',lo
 import React from 'react';import {createRoot} from 'react-dom/client';import {BrowserRouter,Routes,Route,useLocation,useNavigate} from 'react-router-dom';
 import Partnerships from './src/pages/admin/Partnerships';import Rewards from './src/pages/admin/Rewards';import {ArenaShell,Tile} from './src/components/competitions/ArenaParts';import NvuStatusBarController from './src/components/common/NvuStatusBarController';import AdminLayout from './src/layouts/AdminLayout';import DriverLayout from './src/layouts/DriverLayout';import Fleet from './src/pages/admin/Fleet';import Profile from './src/pages/driver/Profile';import Reports from './src/pages/admin/Reports';import {ProfileCoverHero} from './src/components/common/ProfileCoverHero';import {WorkspaceScrollMemory} from './src/components/common/WorkspaceScrollMemory';import {startProfileCoverSync} from './src/services/profileCoverService';import {startCompanyDescriptionSync} from './src/services/companyDescriptionService';import {getProfileCover,profileCoverKey} from './src/services/profileCoverStore';
 window.__getCover=getProfileCover;window.__coverKey=profileCoverKey;const stop=startProfileCoverSync();${approved502?'startCompanyDescriptionSync();':''}
+import {WorkspaceSwipeNavigation} from './src/components/WorkspaceSwipeNavigation';
 function Probe(){const location=useLocation(),navigate=useNavigate();window.__go=navigate;window.__route={pathname:location.pathname,state:location.state};return null;}
 function Page(){return <section style={{minHeight:300}}><h1>Conteúdo da página</h1></section>;}
 function Viewer(){return <main style={{padding:16}}><ProfileCoverHero scope='driver' profileId='driver' profile={{}} name='David Canto' description='Motorista Parceiro' avatar='' viewerId='viewer' simulator='GTO' simulatorOpen={false} onSimulator={()=>{}}/></main>;}
-createRoot(document.getElementById('root')).render(<BrowserRouter><NvuStatusBarController/><Probe/><WorkspaceScrollMemory scope='cover-qa'/><Routes><Route path='/admin' element={<AdminLayout/>}><Route path='parcerias' element={<Partnerships/>}/><Route path='recompensas' element={<Rewards/>}/><Route path='fleet' element={<Fleet/>}/><Route path='reports' element={<Reports/>}/><Route path='history' element={<Page/>}/><Route path='news' element={<Page/>}/><Route path='senior' element={<Page/>}/></Route><Route path='/driver' element={<DriverLayout/>}><Route path='arena-review' element={<ArenaShell title='Arena NVU' nav={{value:'inicio',onChange:()=>{}}}><Tile label='Viagens' value={29}/></ArenaShell>}/><Route path='profile' element={<Profile/>}/><Route path='reports' element={<Reports/>}/><Route path='history' element={<Page/>}/><Route path='news' element={<Page/>}/></Route><Route path='/view-driver' element={<Viewer/>}/></Routes></BrowserRouter>);
+createRoot(document.getElementById('root')).render(<BrowserRouter><NvuStatusBarController/><Probe/><WorkspaceSwipeNavigation/><WorkspaceScrollMemory scope='cover-qa'/><Routes><Route path='/admin' element={<AdminLayout/>}><Route path='parcerias' element={<Partnerships/>}/><Route path='recompensas' element={<Rewards/>}/><Route path='fleet' element={<Fleet/>}/><Route path='reports' element={<Reports/>}/><Route path='history' element={<Page/>}/><Route path='news' element={<Page/>}/><Route path='senior' element={<Page/>}/></Route><Route path='/driver' element={<DriverLayout/>}><Route path='arena-review' element={<ArenaShell title='Arena NVU' nav={{value:'inicio',onChange:()=>{}}}><Tile label='Viagens' value={29}/></ArenaShell>}/><Route path='profile' element={<Profile/>}/><Route path='reports' element={<Reports/>}/><Route path='history' element={<Page/>}/><Route path='news' element={<Page/>}/></Route><Route path='/view-driver' element={<Viewer/>}/></Routes></BrowserRouter>);
 `},bundle:true,write:false,outfile:path.join(output,'fixture.js'),format:'iife',platform:'browser',jsx:'automatic',loader:{'.css':'empty','.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.svg':'dataurl'},define:{'process.env.NODE_ENV':'"test"','import.meta.env.BASE_URL':'"/"','import.meta.env.PROD':'false','import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID':'""'},plugins:[{name:'rota674-firestore-stub',setup(plugin){plugin.onResolve({filter:/^firebase\/firestore$/},args=>/\/src\//.test(args.importer.split(path.sep).join("/"))&&!/\/(profileCoverService|companyDescriptionService|useCompanyDescription|CompanyTab)\.tsx?$/.test(args.importer.split(path.sep).join("/"))?{path:'firestore',namespace:'rota674-firestore'}:undefined);plugin.onLoad({filter:/.*/,namespace:'rota674-firestore'},()=>({contents:ROTA674_FIRESTORE,loader:'js'}));}},{name:'cover-remote-adapters',setup(plugin){
 plugin.onResolve({filter:/^cover-fixtures$/},()=>({path:'fixtures',namespace:'cover-fixture'}));plugin.onLoad({filter:/.*/,namespace:'cover-fixture'},()=>({contents:fixtures,resolveDir:root,loader:'tsx'}));
 plugin.onResolve({filter:/(@capacitor\/core|gtoObserver)$/},args=>args.importer.split(path.sep).join("/").endsWith('/NvuStatusBarController.tsx')?{path:'fixtures',namespace:'cover-fixture'}:undefined);
@@ -228,6 +229,8 @@ try{
   await checkLighting('.nvu-opg-current');
   await page.locator('.nvu-opg-current').click();await page.getByTestId('current-operation-back').waitFor();
   await checkLighting('.nvu-work-portrait .nvu-driver-op-card');
+  const digits=await page.locator('.nvu-work-portrait .nvu-central-operation-metrics strong').evaluateAll(ns=>ns.map(n=>getComputedStyle(n).color));
+  assert(digits.length>=3 && digits.every(c=>c==='rgb(255, 255, 255)'),JSON.stringify(digits));
   await page.screenshot({path:path.join(output,'trabalho-atual-escuro.png')});
   await page.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await page.locator('.nvu-work-portrait .nvu-driver-op-card > .nvu-edge-light').evaluate(n=>getComputedStyle(n,'::before').animationName),'none');
@@ -247,6 +250,32 @@ try{
   for(const label of labels){await openDashboard();await page.locator('.nvu-workspace-dock-region > nav').getByRole('button',{name:label,exact:true}).click();await tick();await page.waitForTimeout(120);visited.add(await page.evaluate(()=>window.__route.pathname+':'+(window.__route.state?.profileTab||'')));}
   assert(visited.size>=labels.length-1,'cada botão da barra leva a uma página: '+JSON.stringify([...visited]));
   await openDashboard();assert(await page.locator('.nvu-opg').isVisible());
+ });
+ await check('Gesto entre Painel e Atividade mantém a altura durante o arraste e na chegada',async()=>{
+  await go('/driver/profile',{profileTab:'activity'});await tick();await openDashboard();
+  const rects=()=>page.evaluate(()=>Object.fromEntries(['dashboard','activity'].map(id=>{
+    const root=document.querySelector('[data-nvu-swipe-page="'+id+'"]');
+    const n=root.querySelector(id==='dashboard'?'.nvu-idle-heading':'.nvu-driver-page-heading');
+    const {top,left,width}=n.getBoundingClientRect();
+    return [id,{top,left,width}];
+  })));
+  const touch=async(type,x)=>page.evaluate(({type,x})=>{
+    const target=document.querySelector('[data-nvu-swipe-page]:not([style*="display: none"])');
+    const t=new Touch({identifier:1,target,clientX:x,clientY:320});
+    target.dispatchEvent(new TouchEvent(type,{touches:type==='touchend'?[]:[t],changedTouches:[t],bubbles:true,cancelable:true}));
+  },{type,x});
+  for(const [from,to,x0,x1] of [['dashboard','activity',360,100],['activity','dashboard',60,320]]){
+    const before=await rects();
+    await touch('touchstart',x0); await touch('touchmove',x1); await tick();
+    const during=await rects();
+    assert(during[to].width>0 && Math.abs(during[from].left-before[from].left)>180,JSON.stringify({before,during}));
+    assert(Math.abs(during[from].top-before[from].top)<2,JSON.stringify({before,during}));
+    await page.screenshot({path:path.join(output,'arraste-'+to+'.png')});
+    await touch('touchend',x1);
+    await page.waitForFunction(to=>window.__route.state?.profileTab===to&&!document.documentElement.classList.contains('nvu-pager-active'),to);
+    await tick();const after=await rects();
+    assert(Math.abs(during[to].top-after[to].top)<2 && Math.abs(during[to].width-after[to].width)<2,JSON.stringify({during,after}));
+  }
  });
  await check('Outras páginas do motorista também ficam no tema: título Saira no mesmo texto e descrição sem moldura',async()=>{
   const titles={results:'Resultados',activity:'Atividade'};
