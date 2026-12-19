@@ -34,3 +34,6 @@ html.nvu-pager-active [data-nvu-swipe-page] .nvu-opg-heading-slashes > span {
   animation-play-state: paused !important;
 }
 html.nvu-pager-active .nvu-workspace-shell header.nvu-native-header { transition: none !important; }
+html.nvu-pager-active body header[data-nvu-swipe-chrome] .nvu-native-menu-button {
+  background: transparent !important;
+}

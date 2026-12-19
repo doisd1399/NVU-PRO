@@ -1,3 +1,4 @@
+import { measureOperationalSpacing } from "../../lib/operationalSpacing";
 import React, { useLayoutEffect } from "react";
 import { ArrowRight, ClipboardList, History, UserRound, Wallet } from "lucide-react";
 import "./DriverOperationalPanel.css";
@@ -112,59 +113,9 @@ function useOperationalSpacing(ref: React.RefObject<HTMLElement | null>) {
     if (!node || typeof window === "undefined") return;
 
     let frame = 0;
-    let measuredRoom: number | null = null;
-
-    const setPx = (name: string, value: number) => {
-      const rounded = Math.round(value * 10) / 10;
-      node.style.setProperty(name, String(rounded) + "px");
-    };
-
-    const findScroller = () => {
-      for (let parent = node.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
-        const style = window.getComputedStyle(parent);
-        if ((style.overflowY === "auto" || style.overflowY === "scroll") && parent.scrollHeight > parent.clientHeight + 1) {
-          return parent as HTMLElement;
-        }
-      }
-      return document.scrollingElement as HTMLElement | null;
-    };
-
     const measure = () => {
       frame = 0;
-      if (!node.isConnected || !node.getClientRects().length) return;
-
-      const panel = node.closest("[data-testid='driver-idle-panel']") as HTMLElement | null;
-      const status = panel?.querySelector(":scope > .nvu-driver-status-row") as HTMLElement | null;
-      const dock = document.querySelector(".nvu-workspace-dock-region > nav") as HTMLElement | null;
-      if (!panel || !status || !dock) return;
-
-      const scroller = findScroller();
-      if (scroller && scroller.scrollTop > 1 && measuredRoom !== null) return;
-
-      const statusRect = status.getBoundingClientRect();
-      const dockRect = dock.getBoundingClientRect();
-      const surface = node.closest(".nvu-driver-surface") as HTMLElement | null;
-      const panelBottom = parseFloat(window.getComputedStyle(panel).paddingBottom) || 0;
-      const surfaceBottom = surface ? (parseFloat(window.getComputedStyle(surface).paddingBottom) || 0) : 0;
-      const room = Math.max(0, dockRect.top - statusRect.bottom - panelBottom - surfaceBottom);
-      if (room > 0) measuredRoom = room;
-
-      const scale = Math.min(1, window.innerWidth / 412);
-      const baseComposition = 322 * scale;
-      const growth = Math.max(0, Math.min(38 * scale, (room - baseComposition) / 4));
-
-      setPx("--opg-room", room);
-      setPx("--opg-grow", growth);
-      setPx("--opg-top-gap", 14 * scale + growth * 0.2);
-      setPx("--opg-gap", Math.max(8 * scale, 12 * scale + growth * 0.2 - 1.2 * scale));
-      setPx("--opg-bottom-gap", Math.max(6 * scale, 14 * scale + growth * 0.2 - 7 * scale));
-      setPx("--opg-current-height", 76 * scale + growth);
-      setPx("--opg-feature-height", 78 * scale + growth);
-      setPx("--opg-shortcut-height", 82 * scale + growth);
-
-      // Remove apenas o gap natural do contêiner; a distância final passa a ser a medida acima.
-      const naturalTop = node.getBoundingClientRect().top - (parseFloat(window.getComputedStyle(node).marginTop) || 0);
-      setPx("--opg-lead", naturalTop - statusRect.bottom);
+      if (!document.documentElement.classList.contains("nvu-pager-active")) measureOperationalSpacing(node);
     };
 
     const schedule = () => {
@@ -195,17 +146,8 @@ function useOperationalSpacing(ref: React.RefObject<HTMLElement | null>) {
       window.removeEventListener("resize", schedule);
       window.removeEventListener("orientationchange", schedule);
       window.visualViewport?.removeEventListener("resize", schedule);
-      for (const name of [
-        "--opg-room",
-        "--opg-grow",
-        "--opg-top-gap",
-        "--opg-gap",
-        "--opg-bottom-gap",
-        "--opg-current-height",
-        "--opg-feature-height",
-        "--opg-shortcut-height",
-        "--opg-lead",
-      ]) node.style.removeProperty(name);
+      // Activity suspende os efeitos ao ocultar a página, mas mantém o DOM.
+      // Preservar os tamanhos para o próximo arraste até a próxima medição.
     };
   }, [ref]);
 }

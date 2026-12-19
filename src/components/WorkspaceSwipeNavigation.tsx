@@ -1,3 +1,4 @@
+import { measureOperationalSpacing } from "../lib/operationalSpacing";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useWorkspaceNavigation } from "../hooks/useWorkspaceNavigation";
 import { workspaceDockTarget, type WorkspaceDockRole } from "../lib/workspaceDock";
@@ -189,7 +190,6 @@ export function WorkspaceSwipeNavigation() {
       /** Repouso da página atual (medido no reconhecimento) e da vizinha (registro anterior), em coordenadas do documento. */
       rest: Rest | null;
       chromeFrom: Chrome | null; slide: ChromeSlide | null;
-      /** Onde a vizinha estava na tela ao terminar a conclusão (antes de a rota mudar). */
     };
     let gesture: Gesture | null = null;
     let settling: Gesture | null = null;
@@ -313,7 +313,7 @@ export function WorkspaceSwipeNavigation() {
         // No lugar em que a vizinha fica quando é a página ativa (a moldura dela pode ser outra: foto sob o cabeçalho,
         // capa abaixo dele, margens); sem registro, no lugar da página atual.
         // Referência: o repouso da página atual. Saindo do Ranking a página de fundo está presa sob ele (sem referência):
-        // a vizinha fica no lugar dela e, se precisar, desliza até o lugar ao concluir.
+        // a vizinha usa a posição da página de fundo.
         const rest = anchor ? knownRest(g.role, id, node) ?? measureDriverFrame(node) : null;
         const base = rest && anchor && g.active !== "ranking" ? g.rest : null;
         node.style.position = "absolute";
@@ -326,6 +326,8 @@ export function WorkspaceSwipeNavigation() {
       if (id !== "ranking") {
         const target = workspaceDockTarget(g.role, id);
         const saved = target ? readWorkspaceScrollPosition(target.pathname, "", target.state) : 0;
+        const grid = node.querySelector<HTMLElement>(".nvu-opg");
+        if (grid) measureOperationalSpacing(grid);
         const below = document.documentElement.scrollHeight - (inFlow || !outletAnchor ? 0 : outletAnchor.offsetHeight) + (inFlow ? 0 : node.offsetHeight);
         const opensAt = Math.max(0, Math.min(saved, below - innerHeight));
         g.offsetY = window.scrollY - opensAt;

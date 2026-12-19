@@ -890,3 +890,14 @@ html.dark:root body .nvu-driver-workspace .nvu-driver-operation-metrics strong {
 html:root .nvu-opg[data-swipe-revealed] :is(.nvu-opg-heading,.nvu-opg-current,.nvu-opg-feature,.nvu-opg-shortcut) {
   animation-name: none;
 }
+html.dark:root body .nvu-driver-surface .nvu-opg .nvu-opg-current:disabled {
+  --opg-edge: rgba(255,255,255,.15);
+  background-image: none;
+}
+html.dark:root .nvu-opg .nvu-opg-current:enabled .nvu-opg-road {
+  filter: drop-shadow(0 0 2px #00e7e0bb) drop-shadow(0 0 5px #04d6d1aa);
+}
+html.dark:root .nvu-opg .nvu-opg-heading-rule::after {
+  background: radial-gradient(ellipse at center,#fff 0,#33fffb 16%,#00f7f4 36%,transparent 71%);
+  animation-timing-function: ease-in-out;
+}

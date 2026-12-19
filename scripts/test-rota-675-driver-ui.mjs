@@ -257,7 +257,11 @@ try{
     const root=document.querySelector('[data-nvu-swipe-page="'+id+'"]');
     const n=root.querySelector(id==='dashboard'?'.nvu-idle-heading':'.nvu-driver-page-heading');
     const {top,left,width}=n.getBoundingClientRect();
-    return [id,{top,left,width}];
+    const cards=Array.from(root.querySelectorAll('.nvu-opg-current,.nvu-opg-feature,.nvu-opg-shortcut'),el=>{
+      const {top,height}=el.getBoundingClientRect();
+      return [top,height];
+    });
+    return [id,{top,left,width,cards}];
   })));
   const touch=async(type,x)=>page.evaluate(({type,x})=>{
     const target=document.querySelector('[data-nvu-swipe-page]:not([style*="display: none"])');
@@ -274,6 +278,9 @@ try{
     await touch('touchend',x1);
     await page.waitForFunction(to=>window.__route.state?.profileTab===to&&!document.documentElement.classList.contains('nvu-pager-active'),to);
     await tick();const after=await rects();
+    const stable=to==='dashboard'?after:before;
+    assert.equal(during.dashboard.cards.length,7);
+    assert(during.dashboard.cards.every((pair,i)=>pair.every((v,k)=>Math.abs(v-stable.dashboard.cards[i][k])<2)),JSON.stringify({during,stable}));
     assert(Math.abs(during[to].top-after[to].top)<2 && Math.abs(during[to].width-after[to].width)<2,JSON.stringify({during,after}));
   }
  });
