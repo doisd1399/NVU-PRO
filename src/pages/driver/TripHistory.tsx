@@ -11,6 +11,8 @@ import { mergePendingHistoryTrips, isPendingHistoryTrip } from "../../lib/pendin
 import { isDefinitelyOffline } from "../../lib/connectivity";
 import { driverDateLabel, driverDayKey, driverMonthOptions, driverMonthRange, groupDriverTripsByDay } from "../../lib/driverWorkspace";
 import { useLocation, useNavigate } from "react-router-dom";
+import { GestaoThemeMarker, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
+import "../../styles/GestaoPortrait.css";
 import { WorkspaceProfileCover } from "../../components/common/WorkspaceProfileCover";
 import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 import { handleSafeRouteBack } from "../../lib/safeBackNavigation";
@@ -1151,6 +1153,7 @@ function TripHistory({
   const horizontalHistoryLayout = useHorizontalLayout();
   const navigate = useNavigate();
   const companyHistory = useLocation().pathname === "/admin/history" && !isInsideAdminTab && !embeddedJob && !hideHeader;
+  const gestaoPortrait = useGestaoPortrait(companyHistory);
   useEffect(() => {
     const onEditRejected = (event: Event) => {
       const detail = (event as CustomEvent<{ tripId?: string; reason?: string }>).detail;
@@ -2290,11 +2293,13 @@ function TripHistory({
       data-nvu-history-summary={hideFloatingSummary || compactDriverView ? "hidden" : "visible"}
       className={cn(
         "nvu-trip-history flex flex-col w-full relative",
+        gestaoPortrait && "nvu-gx-scope",
         compactDriverView || hideFloatingSummary ? "pb-0" : !embeddedJob && !isInsideAdminTab
           ? "w-full max-w-7xl mx-auto min-h-[calc(100vh-64px)] bg-gray-50/50 dark:bg-nvu-page pb-6"
           : "pb-24" // Extra padding for the fixed footer in tab view
       )}
     >
+      {gestaoPortrait && <GestaoThemeMarker />}
       {compactDriverView && <div className="nvu-driver-activity-controls">
         <ModalSelect title="Período das viagens" description="Escolha um mês ou consulte todo o histórico."
           className="nvu-driver-period-select" icon={<CalendarIcon size={16} aria-hidden="true" />}

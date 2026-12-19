@@ -1,5 +1,8 @@
 import { ModalSelect } from "../components/ui/ModalSelect";
 import React from "react";
+import { useLocation } from "react-router-dom";
+import { GestaoThemeMarker, useGestaoPortrait } from "../components/common/GestaoThemeMarker";
+import "../styles/GestaoPortrait.css";
 import {
   AlertCircle,
   Award,
@@ -702,12 +705,14 @@ export default function NewsFeedView({
   onSimulatorChange,
   onLoadMore,
 }: Props) {
+  const gestaoPortrait = useGestaoPortrait(useLocation().pathname.startsWith("/admin"));
   const feedNotice = activeSection === "noticias"
     ? FeedNotice()
     : "Comunicados oficiais publicados manualmente pelo Painel Sênior. Use a busca ou o filtro de simulador para localizar avisos específicos.";
 
   return (
-    <div className="nvu-news-page mx-auto w-full max-w-[820px] px-3 pb-10 pt-5 sm:px-4 sm:pt-6 md:px-6 md:pt-7">
+    <div className={`nvu-news-page mx-auto w-full max-w-[820px] px-3 pb-10 pt-5 sm:px-4 sm:pt-6 md:px-6 md:pt-7${gestaoPortrait ? " nvu-gx-scope" : ""}`}>
+      {gestaoPortrait && <GestaoThemeMarker />}
       <div className="nvu-news-head flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-start gap-2">

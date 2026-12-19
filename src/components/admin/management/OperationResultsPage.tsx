@@ -16,7 +16,7 @@ export function OperationResultsPage({ operation, trips }: { operation: Manageme
   const money = (cents: number) => formatHistoryMoney(cents / 100, r.currency, r.currencyStatus);
   const percent = required ? r.percent : 0;
   return <section className="nvu-central-section b2p-sec" data-testid="operation-results"><div className="b2p-form">
-    <p className="b2p-hint">{operation.name} · {shortName(operation.driverName)}</p>
+    <p className="b2p-hint b2p-who"><span className="b2p-who-op">{operation.name}</span> · <span className="b2p-who-driver">{shortName(operation.driverName)}</span></p>
     <div className="b2p-gauge">
       <svg width="96" height="96" viewBox="0 0 96 96" role="img" aria-label={`Execução ${percent}%`}><circle className="b2p-g-bg" cx="48" cy="48" r="38" />
         <circle className="b2p-g-fg" cx="48" cy="48" r="38" strokeDasharray={r1} strokeDashoffset={r1 * (1 - percent / 100)} transform="rotate(-90 48 48)" />

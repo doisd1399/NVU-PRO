@@ -8,6 +8,8 @@ import { countFleetAssetUsage } from "../../lib/fleetUsage";
 import AssignJobAssetPicker from "../../components/admin/AssignJobAssetPicker";
 import { StableImage } from "../../components/common/StableImage";
 import { useLocation, useNavigate } from "react-router-dom";
+import { GestaoThemeMarker, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
+import "../../styles/GestaoPortrait.css";
 import { toast } from "sonner";
 import { operationalRequestId } from "../../lib/operationalRequestId";
 import { ClipboardList, X, Send, KeyRound, Users, CalendarClock, Search, Package, Truck } from "lucide-react";
@@ -16,6 +18,7 @@ import "../../components/admin/AssignmentWorkspace.css";
 export default function AssignJob() {
   const navigate = useNavigate();
   const location = useLocation();
+  const gestaoPortrait = useGestaoPortrait();
   const state = location.state as {
     preselectedDriverId?: string;
     preselectedContractId?: string;
@@ -198,7 +201,8 @@ export default function AssignJob() {
   const canAssign = Boolean(selectedContract && selectedDrivers.length && selectedVehicle && !isAssigning);
 
   return (
-    <div className="nvu-assignment-page">
+    <div className={"nvu-assignment-page" + (gestaoPortrait ? " nvu-gx-scope" : "")}>
+      {gestaoPortrait && <GestaoThemeMarker />}
       <section className="nvu-assignment-panel" aria-labelledby="assign-work-title" aria-busy={isAssigning}>
         <header className="nvu-assignment-heading">
           <button type="button" onClick={() => navigate(-1)} disabled={isAssigning}

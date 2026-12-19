@@ -17,6 +17,8 @@ import "../../components/driver/DriverWorkspace.css";
 import { DriverProfileToolbar } from "../../components/driver/DriverProfileToolbar";
 import type { DriverProfileView } from "../../components/driver/DriverProfileSummary";
 import { canManageCompanyProfile } from "../../lib/companyProfileDescription";
+import { GestaoThemeMarker } from "../../components/common/GestaoThemeMarker";
+import "../../styles/GestaoPortrait.css";
 
 // Painéis sob demanda (src/lib/fleetPanels.ts): o aquecimento abaixo e o pré-carregamento da dock usam o
 // mesmo carregador da renderização, então um painel já baixado abre sem suspender.
@@ -113,11 +115,12 @@ export default function Fleet() {
   // React como conteúdo novo e mostrava "Abrindo conteúdo…" no lugar da tela anterior. A espera fica no
   // limite do RetainedWorkspaceOutlet, que numa transição mantém a tela atual visível.
   return <div className={hasCover ? "nvu-company-profile-page nvu-driver-workspace nvu-workspace-theme" : `nvu-central-page nvu-company-tools-page${landscapeCentral ? " nvu-landscape-central" : ""}`}>
+    <GestaoThemeMarker />
     <div className={hasCover ? "nvu-profile-stack nvu-profile-cover-stack" : "nvu-central-stack"}>
       {hasCover && <WorkspaceProfileCover scope="company" onEditProfile={canEditCompany ? () => { if (activeTab === "company") setEditing(true); else commitNavigation(() => navigate("/admin/fleet", { state: { activeTab: "company", openCompanyEditor: true } })); } : undefined}/>}
       {showHeading && !hasCover && <WorkspacePageHeader key="tool-heading" title={title} description={description} companyName={activeCompany.companyName || "Empresa"} simulator={simulatorLabel(activeCompany)} onSimulator={() => setSimulatorOpen(true)} />}
       <SimulatorSelectionModal open={simulatorOpen} items={simulatorItems.map(company => ({ id: company.id, label: simulatorLabel(company) }))} selectedId={activeCompanyId || ""} onSelect={setActiveCompanyId} onClose={() => setSimulatorOpen(false)} description="Escolha o ambiente da empresa." />
-      <div key="company-content" className={hasCover ? "nvu-driver-surface" : "nvu-central-content"} data-page={isProfile ? "profile" : activeTab}>
+      <div key="company-content" className={hasCover ? "nvu-driver-surface" : "nvu-central-content"} data-page={isProfile ? "profile" : activeTab} data-fleet-tab={activeTab === "fleet" ? activeFleetTab : undefined}>
         {isProfile && !editing && <DriverProfileToolbar company view={profileView} onViewChange={setProfileView} infoOpen={viewing}
           onInfo={() => setViewing(value => !value)} onEdit={() => setEditing(true)} canEdit={canEditCompany}/>}
         {activeTab === "fleet" && (activeFleetTab === "vehicles" || activeFleetTab === "trailers") && <div role="group" aria-label="Tipo de frota" className="nvu-fleet-assets-switch" data-nvu-swipe-ignore>

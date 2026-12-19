@@ -256,7 +256,8 @@ await check("Indicador à esquerda do sino, sem salto e sem sobreposição",asyn
     const frame = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     await page.evaluate(() => window.__go("/admin/fleet", { state: { activeTab: "fleet" } })); await page.waitForFunction(() => window.__route.state?.activeTab === "fleet"); await frame();
     assert.equal(await rota(), true, "aba Frota");
-    assert.equal((await shellBg()).header, "rgb(14, 16, 17)", "o tema da Central em pé fica só na Central");
+    // 1.0.706: as telas de gestão aprovadas (Frota incluída) usam em pé o mesmo piso petróleo da Central.
+    assert.equal((await shellBg()).header, "rgb(1, 20, 22)", "a Frota em pé usa o tema aprovado da gestão");
     const fleet = await page.evaluate(() => { const h = [...document.querySelectorAll(".nvu-workspace-page-heading h1")].find(n => n.getClientRects().length); return h && { text: h.textContent, font: getComputedStyle(h).fontFamily, transform: getComputedStyle(h).textTransform }; });
     assert(fleet, "Frota has its page title"); assert.match(fleet.font, /Saira NVU/); assert.equal(fleet.transform, "uppercase");
     await page.evaluate(() => window.__go("/admin/fleet", { state: { activeTab: "operations" } })); await page.getByTestId("management-dashboard").waitFor(); await frame();

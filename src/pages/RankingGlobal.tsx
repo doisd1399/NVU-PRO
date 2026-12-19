@@ -11,6 +11,8 @@ import React, {
 } from "react";
 import { Trophy, ChevronDown, Building2, Users, Globe2, ChevronRight, Calendar, Menu, ChevronUp, Gamepad2 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { GestaoThemeMarker, useGestaoPortrait } from "../components/common/GestaoThemeMarker";
+import "../styles/GestaoPortrait.css";
 import { useOperationalStore, useRankingFilterStore, useSessionStore } from "../context/AppContext";
 import { useNotificationStore } from "../context/NotificationsContext";
 import { useCompanyStore } from "../context/CompanyContext";
@@ -249,6 +251,7 @@ export function preloadLastRankingSnapshotImages(): Promise<void> {
 
 export default function RankingGlobal() {
   const location = useLocation();
+  const gestaoPortrait = useGestaoPortrait();
   const profileIntent = (location.state as { profileRanking?: {
     type?: "entre" | "interno" | "global"; simulatorId?: string; companyId?: string;
     periodType?: "semana" | "mes";
@@ -1336,7 +1339,8 @@ export default function RankingGlobal() {
 
 
   return (
-    <div data-horizontal={horizontalRanking ? "true" : "false"} className="nvu-ranking-page nvu-gamer-ranking min-h-screen bg-gray-50 dark:bg-nvu-surface text-gray-900 dark:text-nvu-text font-sans pb-10">
+    <div data-horizontal={horizontalRanking ? "true" : "false"} className={`nvu-ranking-page nvu-gamer-ranking min-h-screen bg-gray-50 dark:bg-nvu-surface text-gray-900 dark:text-nvu-text font-sans pb-10${gestaoPortrait ? " nvu-gx-scope" : ""}`}>
+      {gestaoPortrait && <GestaoThemeMarker />}
       <header className="nvu-ranking-app-header flex items-center justify-between px-4 z-30 bg-white dark:bg-nvu-page border-b border-gray-100 dark:border-nvu-line md:border-b-0 text-gray-900 dark:text-white">
         <div className="flex items-center gap-3">
           <button
