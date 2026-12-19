@@ -57,10 +57,10 @@ html:root .nvu-driver-idle-workspace {
 }
 /* Foto do topo: tons neutros no lugar do azul (sem mudar altura nem posição); grafite nos dois temas, por baixo do cabeçalho branco. */
 html:root .nvu-operation-hero { background-color: var(--rh-band); }
-html:root .nvu-operation-hero span[class*="bg-[radial-gradient"] { background: radial-gradient(circle at 72% 22%, #34383b 0%, #1d1f21 46%, #111213 100%) !important; }
+html:root .nvu-operation-hero span[class*="bg-[radial-gradient"] { background: radial-gradient(circle at 72% 22%, #34383b 0%, #1d1f21 46%, #020c0e 100%) !important; }
 html:root .nvu-operation-hero > div:first-child::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(180deg, rgba(17, 18, 19, .32) 0, rgba(17, 18, 19, 0) 30%, rgba(17, 18, 19, 0) 58%, rgba(17, 18, 19, .5) 100%);
+  background: linear-gradient(180deg, rgba(2, 12, 14, .32) 0, rgba(2, 12, 14, 0) 30%, rgba(2, 12, 14, 0) 58%, rgba(2, 12, 14, .5) 100%);
 }
 /* Placa do motorista: chanfrada, vidro grafite, marcador verde-água e simulador em Saira. */
 html:root .nvu-operation-hero {

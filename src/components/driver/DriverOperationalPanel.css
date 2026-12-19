@@ -32,8 +32,8 @@ html.dark:root .nvu-opg {
   --opg-surface: linear-gradient(145deg, #13191b, #0e1416);
   --opg-current-fill: linear-gradient(105deg, #0d181a 0%, #0b2022 48%, #0b292a 100%);
   --opg-current-side: radial-gradient(115% 90% at 0 100%, rgba(23, 196, 183, .25), transparent 58%), radial-gradient(circle at 44% 50%, rgba(23, 196, 183, .12), transparent 62%), #061a1a;
-  --opg-feature-fill: linear-gradient(145deg, #13181a, #0d1517);
-  --opg-shortcut-fill: linear-gradient(155deg, #13181a, #0d1517);
+  --opg-feature-fill: linear-gradient(145deg, #092a2b, #0d1517);
+  --opg-shortcut-fill: linear-gradient(155deg, #092a2b, #0d1517);
   --opg-sheen: rgba(23, 196, 183, .16);
 }
 
@@ -542,7 +542,7 @@ html:root .nvu-opg-card:active::before {
 /* A mesma faixa opaca atravessa a superfície, a reserva da dock e a área de gestos.
    Só o brilho superior varia em altura. Não depende de background-attachment:fixed no WebView. */
 html:root .nvu-driver-surface[data-driver-operational-theme="true"],
-html:root .nvu-workspace-shell[data-driver-hero="true"] {
+html:root .nvu-workspace-shell {
   --panel-floor: linear-gradient(90deg, #ebf3f3, #f1f5f4 54%, #e9f2f2);
   --panel-base: #f1f5f4;
   --panel-halo: rgba(15,118,128,.11);
@@ -554,16 +554,16 @@ html:root .nvu-workspace-shell[data-driver-hero="true"] {
   --panel-button: linear-gradient(105deg,#d2efef,#e6f8f8);
 }
 html.dark:root .nvu-driver-surface[data-driver-operational-theme="true"],
-html.dark:root .nvu-workspace-shell[data-driver-hero="true"] {
-  --panel-floor: linear-gradient(90deg,#112022,#111819 54%,#102023);
-  --panel-base: #111819;
-  --panel-halo: rgba(41,155,151,.19);
-  --panel-light: #72f5fa;
-  --panel-glow: rgba(50,227,240,.29);
-  --panel-stroke: rgba(113,226,231,.26);
-  --panel-glass: linear-gradient(115deg,#113034,#101e21 52%,#10282b);
-  --panel-inset: linear-gradient(130deg,#14272a,#0c191c);
-  --panel-button: linear-gradient(105deg,#104349,#103038 62%,#123d41);
+html.dark:root .nvu-workspace-shell {
+  --panel-floor: linear-gradient(90deg,#021113,#020c0e 54%,#021012);
+  --panel-base: #020c0e;
+  --panel-halo: rgba(0,100,94,.19);
+  --panel-light: #12e0da;
+  --panel-glow: rgba(0,238,228,.45);
+  --panel-stroke: rgba(62,216,208,.20);
+  --panel-glass: linear-gradient(115deg,#082527,#07191b 52%,#092527);
+  --panel-inset: linear-gradient(130deg,#072527,#031315);
+  --panel-button: linear-gradient(105deg,#075053,#042a2c 62%,#054244);
 }
 
 html:root .nvu-driver-surface[data-driver-operational-theme="true"]:has(.nvu-opg, .nvu-work-portrait) {
@@ -584,7 +584,7 @@ html.dark:root .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-op
   --opg-acc: var(--panel-light);
   --opg-acc-soft: var(--panel-glow);
   --opg-sheen: rgba(44,201,212,.13);
-  --opg-current-fill: linear-gradient(108deg,#0c1a1d,#0e292d 54%,#103137);
+  --opg-current-fill: linear-gradient(108deg,#032728,#011b1d 54%,#023233);
 }
 html:root .nvu-driver-surface[data-driver-operational-theme="true"] :is(.nvu-driver-idle-workspace[data-opg-layout],.nvu-work-portrait) .nvu-driver-status-row {
   position: relative;
@@ -644,7 +644,7 @@ html:root body .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-wo
   border-color: var(--panel-stroke);
   box-shadow: inset 0 0 0 1px var(--panel-stroke);
 }
-html:root body .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-work-portrait :is(.nvu-current-back button svg,.nvu-central-paint-button svg,.nvu-central-operation-info svg,.nvu-driver-start-work:enabled svg,.nvu-central-operation-metrics > div:last-child strong) {
+html:root body .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-work-portrait :is(.nvu-current-back button svg,.nvu-central-paint-button svg,.nvu-central-operation-info svg,.nvu-driver-start-work:enabled svg) {
   color: var(--panel-light);
   filter: drop-shadow(0 0 4px var(--panel-glow));
 }
@@ -794,4 +794,99 @@ html:root .nvu-ops-card-panel[data-nvu-panel-active="false"] .nvu-opg-shortcut {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Iluminação da referência. A imagem fica inteira atrás do cabeçalho e a margem
+   fica dentro da moldura, sem modificar o espaço medido pelo painel. */
+@media (orientation: portrait) {
+  html.dark:root body .nvu-driver-workspace .nvu-profile-stack .nvu-profile-hero.nvu-driver-hero > div:first-child {
+    inset-inline: clamp(5px,2vw,12px);
+    bottom: calc(var(--driver-surface-radius) + 1px);
+    border-radius: 0 0 18px 18px !important;
+  }
+  html.dark:root body .nvu-driver-workspace .nvu-profile-stack .nvu-profile-hero.nvu-driver-hero {
+    background: var(--nvu-ocean) !important;
+  }
+  html.dark:root body .nvu-driver-surface[data-driver-operational-theme=true] { border-radius: 0; }
+}
+html.dark:root .nvu-driver-workspace .nvu-idle-heading h1 {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  background: none;
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+}
+html.dark:root .nvu-driver-workspace .nvu-idle-heading p { color: #effafa; }
+@media (min-width: 350px) {
+  html.dark:root .nvu-driver-idle-workspace[data-opg-layout] .nvu-idle-heading h1::before,
+  html.dark:root .nvu-driver-idle-workspace[data-opg-layout] .nvu-idle-heading h1::after {
+    content: ""; position: absolute; top: 14%; height: 90%; width: 4px;
+    background: #11e2dc; box-shadow: 0 0 5px #00ede0b3,0 0 13px #00ddd88a;
+    right: calc(100% + 18px); transform: skewX(31deg); pointer-events: none;
+  }
+  html.dark:root .nvu-driver-idle-workspace[data-opg-layout] .nvu-idle-heading h1::after {
+    left: calc(100% + 18px); right: auto; transform: skewX(-31deg);
+  }
+}
+html.dark:root body .nvu-driver-surface[data-driver-operational-theme=true] .nvu-driver-status-row {
+  border-color: rgba(82,222,220,.13);
+  box-shadow: inset 0 1px 0 #ceffff0c,0 0 6px #00ddce0a !important;
+}
+html.dark:root body .nvu-driver-surface[data-driver-operational-theme=true] .nvu-driver-status-row:has(input:enabled:checked) {
+  background-image: radial-gradient(ellipse 12% 80% at 4% 50%,#00f5e710,transparent),var(--panel-glass);
+}
+html.dark:root body .nvu-driver-surface[data-driver-operational-theme=true] .nvu-driver-status-row input:checked:enabled + .nvu-driver-status-switch {
+  background: rgba(11,222,210,.24) !important;
+  box-shadow: inset 0 0 0 1px #0de9df82,inset 0 0 7px #16ecdc36;
+}
+html.dark:root body .nvu-driver-surface[data-driver-operational-theme=true] .nvu-driver-status-row:has(input:checked:enabled) .nvu-driver-status-dot {
+  box-shadow: 0 0 5px #00e6dfaa,0 0 12px #00e6df80;
+}
+html.dark:root body .nvu-driver-surface .nvu-opg {
+  --opg-text: #fff;
+  --opg-muted: #d7e7e6;
+  --opg-edge: #104444;
+  --opg-feature-fill: linear-gradient(135deg,#072526,#021416 67%,#031a1c);
+  --opg-shortcut-fill: linear-gradient(155deg,#092a2b,#021315 74%);
+  --opg-current-side: radial-gradient(ellipse at 24% 110%,#00655e,transparent 62%),linear-gradient(130deg,#032223,#002f2f);
+}
+html.dark:root body .nvu-driver-surface[data-driver-operational-theme=true] .nvu-opg :is(.nvu-opg-feature-go,.nvu-opg-current:enabled .nvu-opg-current-go,.nvu-opg-current:enabled .nvu-opg-current-icon) {
+  color: #fff;
+}
+html.dark:root body .nvu-opg .nvu-opg-current:enabled {
+  background-image: linear-gradient(100deg,#006f6a,#06d1c6 32%,#005b59 72%,#0a3e40);
+  box-shadow: 0 0 9px #00dbcd28;
+  border-radius: 12px; clip-path: none;
+}
+html.dark:root body .nvu-opg .nvu-opg-current:enabled::before {
+  border-radius: 11px; clip-path: none;
+  background: radial-gradient(ellipse 66% 50% at 50% -9%,#00eee72e,transparent),var(--opg-current-fill);
+}
+html.dark:root .nvu-opg-road { color: #14f6e7; filter: drop-shadow(0 0 2px #00e7e0bb); }
+html.dark:root .nvu-opg-current:enabled .nvu-opg-current-go {
+  border: 1px solid #1dfdf1;
+  box-shadow: 0 0 4px #10f6eb,0 0 12px #00e6d86b,inset 0 0 9px #00e6d850;
+  background: #032324b8;
+}
+html.dark:root .nvu-opg .nvu-opg-feature:enabled {
+  border-left-color: #0ae7dc;
+  box-shadow: inset 2px 0 5px #0ce8df44,0 0 6px #14e9de26;
+}
+html.dark:root .nvu-opg .nvu-opg-shortcut-accent {
+  box-shadow: 0 0 5px #00e6dd,0 -1px 10px #00e6ddaa;
+  clip-path: none; transform: skewX(-27deg);
+}
+html.dark:root .nvu-opg-shortcuts { filter: drop-shadow(0 2px 3px #00d4cb44); }
+html.dark:root .nvu-opg-heading-slashes > span { width: calc(6 * var(--u)); clip-path: none; transform: skewX(-22deg); }
+html.dark:root .nvu-opg-heading-rule::after { width: 20%; background: linear-gradient(90deg,transparent,#11f6ea,#fff,#11f6ea,transparent); }
+html.dark:root body .nvu-driver-surface .nvu-opg-heading-rule { filter: drop-shadow(0 0 3px #04eee9); }
+html.dark:root body .nvu-driver-workspace .nvu-central-operation .nvu-central-operation-metrics strong,
+html.dark:root body .nvu-driver-workspace .nvu-driver-operation-metrics strong {
+  color: #fff !important; -webkit-text-fill-color: #fff; filter: none;
+}
+
+html:root .nvu-opg[data-swipe-revealed] :is(.nvu-opg-heading,.nvu-opg-current,.nvu-opg-feature,.nvu-opg-shortcut) {
+  animation-name: none;
 }

@@ -9,19 +9,19 @@
   --mr-bg: #f4f4f4; --mr-panel: #ffffff; --mr-soft: #eaeaea; --mr-line: rgba(23, 23, 23, .12); --mr-line2: rgba(23, 23, 23, .18);
   --mr-text: #171717; --mr-muted: rgba(23, 23, 23, .62); --mr-acc: #0f7680; --mr-acc-d: rgba(15, 118, 128, .1); --mr-acc-l: rgba(15, 118, 128, .45);
   --mr-bad: #c0392b; --mr-bad-d: rgba(192, 57, 43, .07); --mr-bad-l: rgba(192, 57, 43, .4); --mr-knob: #ffffff; --mr-knob-on: #ffffff;
-  --mr-shadow: 0 22px 56px rgba(17, 18, 19, .2), 0 2px 8px rgba(17, 18, 19, .08);
+  --mr-shadow: 0 22px 56px rgba(2, 12, 14, .2), 0 2px 8px rgba(2, 12, 14, .08);
   --mr-saira: "Saira NVU", "Urbanist", sans-serif; --mr-ui: "Urbanist", system-ui, sans-serif;
   --mr-lane: repeating-linear-gradient(90deg, var(--mr-line2) 0 9px, transparent 9px 16px);
 }
 :root.dark :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) {
-  --mr-bg: #111213; --mr-panel: #191b1d; --mr-soft: #232528; --mr-line: #2c2f32; --mr-line2: rgba(255, 255, 255, .14);
-  --mr-text: #eef0f1; --mr-muted: #a3a8ac; --mr-acc: #5ed3c7; --mr-acc-d: rgba(94, 211, 199, .12); --mr-acc-l: rgba(94, 211, 199, .5);
-  --mr-bad: #ff7a73; --mr-bad-d: rgba(255, 122, 115, .08); --mr-bad-l: rgba(255, 122, 115, .42); --mr-knob: #a3a8ac; --mr-knob-on: #111213;
+  --mr-bg: #020c0e; --mr-panel: #071d1e; --mr-soft: #0d282a; --mr-line: #18393b; --mr-line2: rgba(255, 255, 255, .14);
+  --mr-text: #eef0f1; --mr-muted: #a3a8ac; --mr-acc: #12e0da; --mr-acc-d: rgba(18, 224, 218, .12); --mr-acc-l: rgba(18, 224, 218, .5);
+  --mr-bad: #ff7a73; --mr-bad-d: rgba(255, 122, 115, .08); --mr-bad-l: rgba(255, 122, 115, .42); --mr-knob: #a3a8ac; --mr-knob-on: #020c0e;
   --mr-shadow: 0 24px 64px rgba(0, 0, 0, .62), 0 0 0 1px rgba(255, 255, 255, .03);
 }
 
 /* ── fundo atrás do menu ── */
-html body [data-nvu-menu-overlay="true"].nvu-native-menu-overlay { background: rgba(17, 18, 19, .4) !important; }
+html body [data-nvu-menu-overlay="true"].nvu-native-menu-overlay { background: rgba(2, 12, 14, .4) !important; }
 html.dark body [data-nvu-menu-overlay="true"].nvu-native-menu-overlay { background: rgba(5, 6, 7, .66) !important; }
 
 /* ── painel ── */

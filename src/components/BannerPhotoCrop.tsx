@@ -172,19 +172,24 @@ export const BannerPhotoCrop = React.forwardRef<BannerPhotoCropHandle, {
     async exportFile() {
       const image = imageRef.current;
       if (!image?.naturalWidth || !image.naturalHeight) throw new Error("A imagem ainda está carregando. Tente novamente.");
-      const scale = Math.min(EXPORT_SCALE, MAX_EXPORT_WIDTH / Math.max(1, BANNER_WIDTH));
+      // A foto quadrada também ocupa a largura da tela no painel. O tamanho do
+      // editor não limita a resolução do recorte e o zoom não cria pixels.
+      const profile = exportName === "perfil";
+      const scale = profile
+        ? Math.min(image.naturalWidth / displayedWidth, image.naturalHeight / displayedHeight, 1600 / BANNER_WIDTH)
+        : Math.min(EXPORT_SCALE, MAX_EXPORT_WIDTH / Math.max(1, BANNER_WIDTH));
       const canvas = document.createElement("canvas");
-      canvas.width = Math.round(BANNER_WIDTH * scale);
-      canvas.height = Math.round(BANNER_HEIGHT * scale);
+      canvas.width = Math.max(1, Math.round(BANNER_WIDTH * scale));
+      canvas.height = Math.max(1, Math.round(BANNER_HEIGHT * scale));
       const context = canvas.getContext("2d");
       if (!context) throw new Error("Não foi possível preparar a imagem.");
       context.imageSmoothingEnabled = true;
       context.imageSmoothingQuality = "high";
       // O canvas é a geometria CSS multiplicada pela escala: desenhar em coordenadas CSS depois de `scale` mantém o recorte
       // idêntico ao que a janela mostra.
-      context.scale(scale, scale);
+      context.scale(canvas.width / BANNER_WIDTH, canvas.height / BANNER_HEIGHT);
       context.drawImage(image, (BANNER_WIDTH - displayedWidth) / 2 + x, (BANNER_HEIGHT - displayedHeight) / 2 + y, displayedWidth, displayedHeight);
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.92));
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", profile ? 0.95 : 0.92));
       if (!blob) throw new Error("Não foi possível preparar a imagem.");
       return new File([blob], `${exportName}-${Date.now()}.webp`, { type: "image/webp" });
     },

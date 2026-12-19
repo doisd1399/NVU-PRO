@@ -55,12 +55,21 @@ function MedalStar({ className }: IconProps) {
 
 /** Grafismo de estrada em perspectiva, discreto e integrado ao fundo do acesso principal. */
 function RoadLines() {
+  const id = React.useId().replace(/:/g, "");
   return (
-    <svg className="nvu-opg-road" viewBox="0 0 240 80" preserveAspectRatio="xMaxYMax slice" fill="none" aria-hidden="true">
-      <path d="M18 80C73 73 111 59 143 37S188 7 238 0" strokeWidth="1.1" />
-      <path d="M70 80C112 70 143 56 164 37S203 10 240 5" strokeWidth=".8" className="nvu-opg-road-mid" />
-      <path d="M126 80C154 69 176 54 189 37S214 16 240 13" strokeWidth=".7" />
-      <path d="M190 80C190 62 194 48 204 37S225 22 240 20" strokeWidth=".7" className="nvu-opg-road-mid" />
+    <svg className="nvu-opg-road" viewBox="0 0 240 80" preserveAspectRatio="none" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={id} x1="0" x2="1" y1="0" y2="0">
+          <stop stopColor="currentColor" stopOpacity="0"/>
+          <stop offset=".66" stopColor="currentColor" stopOpacity=".16"/>
+          <stop offset=".84" stopColor="currentColor" stopOpacity=".68"/>
+          <stop offset="1" stopColor="currentColor" stopOpacity=".04"/>
+        </linearGradient>
+      </defs>
+      <path d="M0 80Q85 77 141 37T240 0Q191 6 156 38T42 80Z" fill={`url(#${id})`} stroke="none" opacity=".22"/>
+      <path d="M0 80Q85 77 141 37T240 0M43 80C151 70 149 9 240 6" stroke={`url(#${id})`} strokeWidth=".85"/>
+      <path d="M139 80Q177 78 184 58Q197 14 240 13V80Z" fill={`url(#${id})`} stroke="none" opacity=".32"/>
+      <path d="M139 80Q177 78 184 58Q197 14 240 13" stroke={`url(#${id})`} strokeWidth="1.3"/>
     </svg>
   );
 }

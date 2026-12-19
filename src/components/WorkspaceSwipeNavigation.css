@@ -22,3 +22,15 @@ html body header[data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-ch
 html body header[data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome] :is([data-nvu-layout-brand], [data-nvu-background-brand], .nvu-profile-wordmark, .nvu-wordmark) {
   color: var(--nvu-swipe-brand) !important; transition: none !important;
 }
+
+/* O recorte horizontal fica no main. A página da foto começa acima do
+   preenchimento da rota vizinha e precisa alcançar a área de status. */
+html.nvu-pager-active body .nvu-workspace-shell .nvu-native-main > .nvu-native-content {
+  overflow: visible !important;
+}
+html.nvu-pager-active [data-nvu-swipe-page] :is(.nvu-edge-light,.nvu-opg-heading-rule)::before,
+html.nvu-pager-active [data-nvu-swipe-page] .nvu-opg-heading-rule::after,
+html.nvu-pager-active [data-nvu-swipe-page] .nvu-opg-heading-slashes > span {
+  animation-play-state: paused !important;
+}
+html.nvu-pager-active .nvu-workspace-shell header.nvu-native-header { transition: none !important; }

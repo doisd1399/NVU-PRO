@@ -142,8 +142,8 @@ try {
     assert.match(await p.locator("[data-section=desafios]").innerText(), /1/, "o Desafios avisa o convite pendente");
     const t = await text(p); has(t, ["Você × Caio", "Em andamento", "termina em", "Acompanhar", "Suas competições", "Concluídas", "Aguardando sua resposta", "Sua resposta", "Responder", "2 disponíveis", "Criar desafio"], "início"); assert.equal(await p.locator(".arena-passbar").count(), 0, "o passe tem a própria seção: sem barra repetida no Início");
     assert.match(await p.locator(".arena-tile").first().innerText(), /^1\s+Em andamento/); assert.match(await p.locator(".arena-tile").nth(1).innerText(), /^8\s+Concluídas/, "concluídas vêm do perfil homologado");
-    assert.equal(await p.evaluate(() => document.documentElement.style.getPropertyValue("--nvu-page")), "#111213", "no escuro a Arena usa o grafite neutro (tema Rota) também no cabeçalho do app");
-    assert.deepEqual(await p.locator(".arena").evaluate(el => { const s = getComputedStyle(el); return [s.backgroundColor, s.color]; }), ["rgb(17, 18, 19)", "rgb(238, 240, 241)"], "fundo grafite #111213 e texto #eef0f1 (sem o tom azulado)");
+    assert.equal(await p.evaluate(() => document.documentElement.style.getPropertyValue("--nvu-page")), "#020c0e", "no escuro a Arena usa o petróleo (tema Rota) também no cabeçalho do app");
+    assert.deepEqual(await p.locator(".arena").evaluate(el => { const s = getComputedStyle(el); return [s.backgroundColor, s.color]; }), ["rgb(2, 12, 14)", "rgb(238, 240, 241)"], "fundo grafite #020c0e e texto #eef0f1 (com luz ciano)");
     await shot(p, "01-arena-inicio"); await noSideScroll(p, "início"); await p.setViewportSize({ width: 360, height: 800 }); await noSideScroll(p, "início 360"); await p.setViewportSize({ width: 390, height: 844 });
     await p.getByRole("button", { name: "Responder" }).click(); await p.waitForTimeout(150); assert.match(await p.evaluate(() => window.__path), /^\/driver\/competicoes\/ch1$/); await done(p);
     const empty = baseCtx(); const q = await page(empty, "/driver/competicoes"); const et = await text(q); has(et, ["Nenhuma saída marcada", "Ver calendário"], "sem largada"); await q.getByRole("button", { name: "Ver calendário" }).click(); await q.waitForTimeout(150); assert.equal(await q.getByRole("heading", { name: "Eventos", level: 1 }).count(), 1); await done(q);
@@ -618,7 +618,7 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
     assert.equal(await p.getByRole("button", { name: /Propor/ }).count(), 0, "sala aberta não tem proposta de alteração"); assert.doesNotMatch(t, /Placa|ABC-1D23|Reboque/, "sem placa nem reboque");
     await shot(p, "17-arena-sala-aberta"); await noSideScroll(p, "sala aberta");
     await p.evaluate(() => document.documentElement.classList.remove("dark")); await p.waitForTimeout(120); await shot(p, "17b-arena-sala-aberta-claro"); await noSideScroll(p, "sala aberta (claro)");
-    const accent = await p.evaluate(() => getComputedStyle(document.querySelector(".rt-mk")).backgroundImage); assert.match(accent, /rgb\(15, 118, 128\)/, "no tema claro o turquesa é mais escuro (legível no fundo claro)"); assert.doesNotMatch(accent, /rgb\(94, 211, 199\)/);
+    const accent = await p.evaluate(() => getComputedStyle(document.querySelector(".rt-mk")).backgroundImage); assert.match(accent, /rgb\(15, 118, 128\)/, "no tema claro o turquesa é mais escuro (legível no fundo claro)"); assert.doesNotMatch(accent, /rgb\(18, 224, 218\)/);
     await p.setViewportSize({ width: 360, height: 800 }); await p.waitForTimeout(120); await noSideScroll(p, "sala aberta 360"); await p.getByRole("button", { name: "Cancelar desafio" }).click(); await p.waitForTimeout(100); assert.deepEqual((await calls(p))[0], { name: "cancel", args: ["rm1"] });
     await p.getByTestId("room-cover-cap").getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(80); assert.match(await p.evaluate(() => window.__path), /^\/driver\/competicoes(\||$)/, "o voltar leva para a Arena"); await done(p);
   });
@@ -813,7 +813,7 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
       assert.notEqual(look.close, "rgb(29, 51, 64)", `${theme}: botão Fechar sem o azul das folhas do assistente`);
       assert.ok(look.bg[2] - look.bg[0] <= 14, `${theme}: folha Sua Garagem sem azul (${look.bg})`);
       assert.match(String(look.chipBg), /linear-gradient/, `${theme}: categoria marcada em placa sólida`); assert.equal(look.offBg, "rgba(0, 0, 0, 0)", `${theme}: categorias não marcadas só com contorno`);
-      assert.deepEqual(look.chipInk, theme === "dark" ? [17, 18, 19] : [255, 255, 255], `${theme}: texto da categoria marcada contrasta com a placa`);
+      assert.deepEqual(look.chipInk, theme === "dark" ? [2, 12, 14] : [255, 255, 255], `${theme}: texto da categoria marcada contrasta com a placa`);
       await shot(p, `24b-arena-sua-garagem-${theme}`); await noSideScroll(p, `sua garagem (${theme})`);
     }
     await p.evaluate(() => document.documentElement.classList.add("dark")); await p.keyboard.press("Escape"); await fav.waitFor({ state: "detached" }).catch(() => {}); await back();

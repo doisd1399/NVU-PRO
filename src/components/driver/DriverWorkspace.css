@@ -23,7 +23,7 @@
   --driver-line: var(--nvu-line);
   --driver-accent: var(--nvu-accent);
   /* Quiet tiles for the current operation; other surfaces keep their palette. */
-  --driver-operation-tile: #232528;
+  --driver-operation-tile: #0d282a;
   --driver-operation-tile-line: #383b3e;
   --driver-operation-remaining: var(--nvu-operation-warning, #ff8800);
 }
@@ -313,14 +313,14 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
   color: var(--idle-text);
 }
 .dark .nvu-driver-idle-workspace {
-  --idle-paper: #191b1d;
-  --idle-line: #2c2f32;
+  --idle-paper: #071d1e;
+  --idle-line: #18393b;
   --idle-text: #efefef;
   --idle-muted: #a3a8ac;
-  --idle-accent: #5ed3c7;
+  --idle-accent: #12e0da;
   --idle-action: #0f7680;
   --idle-success: #7fb59f;
-  --idle-icon-paper: #232528;
+  --idle-icon-paper: #0d282a;
 }
 /* Same title and description sizes as the working panel (19px / 10px), a little higher on the page. */
 .nvu-idle-heading { padding: 12px 4px 4px; margin: 0; text-align: center; }
@@ -338,7 +338,7 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
 .nvu-idle-menu-label small { font-size: 10.5px; letter-spacing: 0; color: var(--idle-muted); }
 .nvu-idle-menu-badge, .nvu-idle-menu-soon { flex: none; font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 7px; color: var(--idle-text); background: var(--idle-line); font-variant-numeric: tabular-nums; }
 .nvu-idle-menu-soon { font-weight: 600; color: var(--idle-muted); background: transparent; border: 1px solid var(--idle-line); }
-.nvu-idle-menu-arrow { width: 30px; height: 30px; display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; color: #fff; background: #232528; }
+.nvu-idle-menu-arrow { width: 30px; height: 30px; display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; color: #fff; background: #0d282a; }
 .dark .nvu-idle-menu-arrow { background: var(--idle-line); }
 .nvu-idle-menu-item:disabled .nvu-idle-menu-arrow { opacity: .45; }
 .nvu-idle-subhead { display: flex; align-items: center; gap: 10px; padding: 2px 2px 0; }
@@ -555,7 +555,7 @@ body .nvu-admin-company-page.nvu-company-workspace .nvu-company-hero-content { p
 .nvu-offer-note svg { flex: none; margin-top: 1px; color: var(--idle-accent); }
 .nvu-offer-note strong { color: var(--offer-gold); font-weight: 800; }
 .nvu-offer-card[data-late="1"] .nvu-offer-note strong { color: #c0392b; }
-.nvu-offer-start { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-top: 1px; padding: 4px 5px 4px 18px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: #052a2e; background: linear-gradient(135deg, #d4eeeb, #5ed3c7 60%, #5ed3c7); box-shadow: 0 8px 20px rgba(63, 193, 179, .28), inset 0 1px 0 rgba(255, 255, 255, .55); }
+.nvu-offer-start { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-top: 1px; padding: 4px 5px 4px 18px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: #052a2e; background: linear-gradient(135deg, #d4eeeb, #12e0da 60%, #12e0da); box-shadow: 0 8px 20px rgba(63, 193, 179, .28), inset 0 1px 0 rgba(255, 255, 255, .55); }
 .nvu-offer-start i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #052a2e; color: #d4eeeb; }
 
 /* Botão de voltar da tela "Trabalho atual" (a operação aberta pelo menu do painel). */

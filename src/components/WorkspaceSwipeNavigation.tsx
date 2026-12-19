@@ -47,7 +47,7 @@ type Saved = { node: HTMLElement; props: Array<[string, string, string]> };
  */
 type Chrome = { background: string; border: string; shadow: string; filter: string; ink: string; brand: string };
 type Rest = { top: number; left: number; width: number; chrome?: Partial<Record<"light" | "dark", Chrome>> };
-const REST_STORAGE = "nvu.workspace.swipe-rest.v1";
+const REST_STORAGE = "nvu.workspace.swipe-rest.v2";
 let restMemory: Record<string, Rest> | null = null;
 let restSaveTimer = 0;
 const restStore = (): Record<string, Rest> => {
@@ -61,7 +61,7 @@ const saveRest = () => {
   restSaveTimer = window.setTimeout(() => { try { localStorage.setItem(REST_STORAGE, JSON.stringify(restMemory ?? {})); } catch { /* armazenamento cheio ou bloqueado: vale só nesta sessão */ } }, 400);
 };
 const themeKey = (): "light" | "dark" => (document.documentElement.classList.contains("dark") ? "dark" : "light");
-const viewKey = () => `${innerWidth}${innerWidth > innerHeight ? "l" : "p"}`;
+const viewKey = () => `${innerWidth}${innerHeight}`;
 const pageKey = (role: string, id: string) => `${role}:${id}:${viewKey()}`;
 const frameKey = (role: string, frame: string) => `${role}:#${frame}:${viewKey()}`;
 const pageFrame = (node: HTMLElement) => node.getAttribute("data-nvu-frame") ?? "";
@@ -71,7 +71,7 @@ function readChrome(header: HTMLElement): Chrome {
   const button = header.querySelector<HTMLElement>("button");
   const brand = header.querySelector<HTMLElement>("[data-nvu-layout-brand]:not(.hidden), [data-nvu-background-brand]");
   return {
-    background: `${style.backgroundImage === "none" ? "" : style.backgroundImage + ", "}${style.backgroundColor}`.replace(/^, /, ""),
+    background: style.background || `${style.backgroundImage === "none" ? "" : style.backgroundImage + ", "}${style.backgroundColor}`.replace(/^, /, ""),
     border: `${style.borderBottomWidth} ${style.borderBottomStyle} ${style.borderBottomColor}`,
     shadow: style.boxShadow, filter: style.backdropFilter || "none",
     ink: button ? getComputedStyle(button).color : style.color,
@@ -91,6 +91,46 @@ function recordRest(role: string, id: string, node: HTMLElement): Rest {
   return rest;
 }
 const knownRest = (role: string, id: string, node: HTMLElement): Rest | undefined => restStore()[pageKey(role, id)] ?? restStore()[frameKey(role, pageFrame(node))];
+// Primeira visita: medir só as caixas vazias, com as classes da rota de destino.
+// Sem duplicar as telas, carregar imagens ou mudar a moldura que está visível.
+function measureDriverFrame(node: HTMLElement): Rest | null {
+  const shell = node.closest<HTMLElement>(".nvu-workspace-shell");
+  const content = node.parentElement;
+  const main = content?.parentElement;
+  const wrap = main?.parentElement;
+  const header = appHeader();
+  if (!shell || !content || !main || !wrap?.classList.contains("nvu-native-shell") || !header) return null;
+  const frame = pageFrame(node).split(" ");
+  const hero = frame.includes("nvu-native-profile-route");
+  const shallow = (original: HTMLElement) => {
+    const copy = original.cloneNode(false) as HTMLElement;
+    copy.removeAttribute("id");
+    return copy;
+  };
+  const probe = shallow(shell), top = shallow(header), body = shallow(wrap), area = shallow(main), inner = shallow(content);
+  for (const name of ["nvu-native-profile-route", "nvu-cover-page-shell", "nvu-landscape-dashboard", "nvu-landscape-profile"])
+    probe.classList.toggle(name, frame.includes(name));
+  if (hero) { probe.dataset.driverHero = "true"; top.dataset.nvuHeroChrome = "settled"; }
+  else { delete probe.dataset.driverHero; delete top.dataset.nvuHeroChrome; }
+  body.classList.toggle("nvu-native-profile-shell", hero);
+  body.classList.toggle("pt-0", hero);
+  body.classList.toggle("pt-11", !hero);
+  body.classList.toggle("md:pt-12", !hero);
+  inner.classList.toggle("nvu-native-profile-content", hero);
+  for (const name of ["bg-transparent","border-transparent","text-white"]) top.classList.toggle(name, hero);
+  for (const name of ["bg-white","dark:bg-nvu-page","border-b","border-gray-100","dark:border-nvu-line","md:border-b-0"]) top.classList.toggle(name, !hero);
+  for (const el of header.querySelectorAll<HTMLElement>("button, [data-nvu-layout-brand], [data-nvu-background-brand]")) top.append(shallow(el));
+  const page = document.createElement("div");
+  page.dataset.nvuFrame = pageFrame(node);
+  inner.append(page); area.append(inner); body.append(area); probe.append(top, body);
+  probe.inert = true;
+  Object.assign(probe.style, { position: "fixed", top: "0", left: shell.getBoundingClientRect().left+"px", width: shell.offsetWidth+"px", visibility: "hidden", pointerEvents: "none" });
+  shell.after(probe);
+  try {
+    const box = page.getBoundingClientRect();
+    return { top: box.top, left: box.left, width: box.width, chrome: { [themeKey()]: readChrome(top) } };
+  } finally { probe.remove(); }
+}
 const sameChrome = (a: Chrome, b: Chrome) => a.background === b.background && a.border === b.border && a.shadow === b.shadow && a.filter === b.filter && a.ink === b.ink && a.brand === b.brand;
 const backdrop = (chrome: Chrome) => {
   const layer = document.createElement("div");
@@ -103,7 +143,6 @@ const backdrop = (chrome: Chrome) => {
 };
 /** Fundo do cabeçalho de cada página: durante o arraste o cabeçalho fica sem fundo e cada página leva o próprio. */
 type ChromeSlide = { box: HTMLElement; current: HTMLElement; neighbor: HTMLElement; ink: Animation | null; header: HTMLElement };
-let landingFlip: Animation | null = null;
 
 /**
  * Navegação lateral interativa entre as páginas da dock.
@@ -148,10 +187,9 @@ export function WorkspaceSwipeNavigation() {
        * reavaliaria os seletores `[style*=...]` (`:has` do layout deitado) na página inteira, ~50 ms por quadro. */
       drag: Map<HTMLElement, Animation>;
       /** Repouso da página atual (medido no reconhecimento) e da vizinha (registro anterior), em coordenadas do documento. */
-      rest: Rest | null; neighborRest: Rest | null;
+      rest: Rest | null;
       chromeFrom: Chrome | null; slide: ChromeSlide | null;
       /** Onde a vizinha estava na tela ao terminar a conclusão (antes de a rota mudar). */
-      landing: DOMRect | null;
     };
     let gesture: Gesture | null = null;
     let settling: Gesture | null = null;
@@ -260,6 +298,9 @@ export function WorkspaceSwipeNavigation() {
       save(g, node, ["display", "position", "top", "left", "width", "translate", "will-change", "z-index", "visibility"]);
       node.style.removeProperty("display");
       node.style.setProperty("visibility", "visible");
+      // Um painel retido já está aberto quando entra pelo gesto. Não repetir
+      // a entrada dos cartões ao reativar o React Activity.
+      node.querySelector(".nvu-opg")?.setAttribute("data-swipe-revealed", "");
       guardNeighbor(g, node);
       g.offsetY = 0;
       if (id !== "ranking" && !inFlow) {
@@ -273,9 +314,8 @@ export function WorkspaceSwipeNavigation() {
         // capa abaixo dele, margens); sem registro, no lugar da página atual.
         // Referência: o repouso da página atual. Saindo do Ranking a página de fundo está presa sob ele (sem referência):
         // a vizinha fica no lugar dela e, se precisar, desliza até o lugar ao concluir.
-        const rest = anchor ? knownRest(g.role, id, node) ?? null : null;
+        const rest = anchor ? knownRest(g.role, id, node) ?? measureDriverFrame(node) : null;
         const base = rest && anchor && g.active !== "ranking" ? g.rest : null;
-        g.neighborRest = base ? rest : null;
         node.style.position = "absolute";
         node.style.top = (anchor ? anchor.offsetTop + (rest && base ? rest.top - base.top : 0) : parent ? parseFloat(getComputedStyle(parent).paddingTop) || 0 : 0) + "px";
         node.style.left = (anchor ? anchor.offsetLeft + (rest && base ? rest.left - base.left : 0) : 0) + "px";
@@ -301,7 +341,6 @@ export function WorkspaceSwipeNavigation() {
       unguard(g);
       stopDrag(g, node);
       endChrome(g);
-      g.neighborRest = null;
       const entry = g.saved.find(item => item.node === node);
       if (entry) {
         for (const [name, value, priority] of entry.props) if (value) node.style.setProperty(name, value, priority); else node.style.removeProperty(name);
@@ -313,29 +352,6 @@ export function WorkspaceSwipeNavigation() {
       }
       g.neighbor = null; g.neighborId = null;
       document.documentElement.classList.remove("nvu-pager-ranking");
-    };
-
-    /** A rota mudou e a página nova assumiu a moldura dela. Se ela não estava exatamente nesse lugar (primeira vez,
-     * sem registro), desliza até ele em vez de pular; e o cabeçalho anterior se desfaz suavemente. */
-    const landed = (node: HTMLElement | null, landing: DOMRect | null, chrome: Chrome | null) => {
-      if (!node || !landing || reduced() || typeof node.animate !== "function") return;
-      const now = node.getBoundingClientRect();
-      const dx = landing.left - now.left, dy = landing.top - now.top;
-      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
-        landingFlip?.cancel();
-        const flip = node.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }], { duration: 220, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
-        landingFlip = flip;
-        void flip.finished.catch(() => undefined).then(() => { if (landingFlip === flip) landingFlip = null; });
-      }
-      const header = appHeader();
-      if (chrome && header && !sameChrome(chrome, readChrome(header))) {
-        const box = document.createElement("div");
-        box.className = "nvu-swipe-chrome";
-        box.append(backdrop(chrome));
-        header.prepend(box);
-        const fade = box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: "ease-out", fill: "forwards" });
-        void fade.finished.catch(() => undefined).then(() => box.remove());
-      }
     };
 
     const position = (g: Gesture, dx: number) => {
@@ -384,7 +400,6 @@ export function WorkspaceSwipeNavigation() {
       // Um toque durante a conclusão a termina na hora (a página nova assume) e não inicia outro gesto.
       if (pending.current) return;
       if (settling) { for (const animation of settling.animations) animation.finish(); return; }
-      landingFlip?.finish();
       if (gesture) end(true);
       const nav = latest.current;
       if (!nav.currentUser || !nav.active || event.touches.length !== 1 || hasDialog() || ignore(event.target)) return;
@@ -397,7 +412,7 @@ export function WorkspaceSwipeNavigation() {
         x: touch.clientX, y: touch.clientY, width: innerWidth, active: nav.active, role: nav.role,
         current, surface, recognized: false, samples: [{ x: touch.clientX, t: event.timeStamp }], dx: 0,
         neighborId: null, neighbor: null, offsetY: 0, inFlow: false, saved: [], animations: [], dock: null, clip: null, guard: null,
-        area: innerWidth, drag: new Map(), rest: null, neighborRest: null, chromeFrom: null, slide: null, landing: null,
+        area: innerWidth, drag: new Map(), rest: null, chromeFrom: null, slide: null,
       };
     };
 
@@ -504,14 +519,10 @@ export function WorkspaceSwipeNavigation() {
         return;
       }
       const finish = () => {
-        const arriving = g.neighbor, landing = g.landing, predicted = Boolean(g.neighborRest), from = g.chromeFrom;
         restore(g, node => node === g.neighbor || node === g.current);
-        landed(arriving, landing, predicted ? null : from);
       };
       void settle(g, true, velocity).then(() => {
         if (latest.current.active !== g.active) { finish(); return; }
-        // Onde a vizinha está agora, ainda na moldura da página atual (a rota muda logo abaixo).
-        g.landing = g.neighbor && g.neighborId !== "ranking" ? g.neighbor.getBoundingClientRect() : null;
         pending.current = {
           id: nextId,
           finish,

@@ -1,5 +1,5 @@
 // Menu flutuante no visual Rota (1.0.673): GlobalMenu real (motorista e empresa) no shell Android, nos temas claro e escuro.
-// Confere painel grafite/claro neutro sem o tom azulado, títulos em Saira, rótulos com marcador teal, itens em placas, seleção teal,
+// Confere painel grafite/claro neutro com luz ciano, títulos em Saira, rótulos com marcador teal, itens em placas, seleção teal,
 // Sair em vermelho e o interruptor do tema, sem rolagem lateral. Usa o CSS de dist (rode `npx vite build` antes).
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -69,8 +69,8 @@ const VIEW_W=Number(process.env.NVU_MENU_ROTA_WIDTH)||390;
 const errors=[],outbound=[],results=[];
 const check=async(name,fn)=>{await fn();results.push(name);console.log('PASS',name);};
 const rgb=value=>(value.match(/[\d.]+/g)||[]).slice(0,3).map(Number);
-/** Azulado = canal azul bem acima do vermelho (a paleta antiga era #24343f / #1a252d). */
-const bluish=value=>{const [r,g,b]=rgb(value);return b-r>14;};
+/** Azulado = canal azul acima de verde e vermelho (a paleta antiga era #24343f / #1a252d). */
+const bluish=value=>{const [r,g,b]=rgb(value);return b-Math.max(r,g)>8;};
 async function open(profile,theme,{account=false}={}){
  const context=await browser.newContext({viewport:{width:VIEW_W,height:867},deviceScaleFactor:2,isMobile:true,hasTouch:true});
  await context.route('**/*',route=>{if(new URL(route.request().url()).hostname!=='127.0.0.1'){outbound.push(route.request().url());return route.abort();}return route.continue();});
@@ -101,7 +101,7 @@ const probe=page=>page.evaluate(()=>{
   switchBg:cs(sw).backgroundColor,overlayBg:cs(document.querySelector('[data-nvu-menu-overlay]')).backgroundColor,
  };
 });
-const ACC={dark:[94,211,199],light:[15,118,128]},BAD={dark:[255,122,115],light:[192,57,43]};
+const ACC={dark:[18,224,218],light:[15,118,128]},BAD={dark:[255,122,115],light:[192,57,43]};
 const same=(value,target)=>{const c=rgb(value);return c.length===3&&c.every((v,i)=>Math.abs(v-target[i])<=2);};
 const bevel=/^(bevel|superellipse\(0\))$/;
 try{
@@ -115,7 +115,7 @@ try{
     if(process.env.NVU_MENU_ROTA_BASELINE){console.log(JSON.stringify(s));await context.close();return;}
     assert.equal(s.overflowX,VIEW_W,'sem rolagem lateral');
     assert(!bluish(s.menuBg),`painel sem azul: ${s.menuBg}`);assert(!bluish(s.accountBg),`conta sem azul: ${s.accountBg}`);
-    assert(same(s.menuBg,theme==='dark'?[17,18,19]:[244,244,244]),`painel ${s.menuBg}`);
+    assert(same(s.menuBg,theme==='dark'?[2,12,14]:[244,244,244]),`painel ${s.menuBg}`);
     assert.match(s.menuFont,/Urbanist/);assert.match(s.titleFont,/Saira NVU/);assert.equal(s.titleStyle,'italic');assert.equal(s.titleTransform,'uppercase');
     assert.equal(s.eyebrows,0,'sem o rótulo azul acima do título');assert.deepEqual(s.introTexts,['H2','P'],'só o título e a descrição');assert(!same(s.titleColor,ACC[theme]),`título não é azul ${s.titleColor}`);
     assert.equal(s.titleLines,1,'título em uma linha');assert.equal(s.descLines,1,'descrição em uma linha');assert(s.titleFits,'título sem corte');assert(s.descFits||VIEW_W<340,'descrição sem corte (só abaixo de 340 px, onde o painel inteiro já abrevia, ela termina em reticências)');assert(s.descSize>=9&&s.titleSize>=11,`tamanhos legíveis ${s.titleSize} / ${s.descSize}`);

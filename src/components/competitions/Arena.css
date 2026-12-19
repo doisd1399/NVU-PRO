@@ -1,4 +1,4 @@
-/* ARENA NVU — tema "Rota" (1.0.671, variação A): grafite neutro (sem o tom azulado), o turquesa só como detalhe e os estados em prata;
+/* ARENA NVU — tema "Rota" (1.0.671, variação A): petróleo (com luz ciano), o turquesa só como detalhe e os estados em prata;
    fotografia como contexto e a ação em grafite (claro) ou prata (escuro). Segue o tema claro/escuro do app. Tipografia Urbanist (texto) e
    Saira (títulos, em `Rota.css`), arquivos locais, sem depender de rede. A camada de desenho (cantos chanfrados, títulos) fica em `Rota.css`. */
 @font-face { font-family: "Urbanist"; src: url("../../assets/fonts/urbanist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
@@ -11,11 +11,11 @@
   /* as classes herdadas (cmp-*, b2p-*) dentro da arena leem as mesmas cores */
   --central-accent: var(--ar-text); --central-text: var(--ar-text); --central-muted: var(--ar-muted); --central-line: var(--ar-line); --central-soft: var(--ar-soft); --central-warning: var(--ar-state);
 }
-/* Escuro = grafite neutro da Arena. Enquanto a Arena está na tela, `useArenaTheme` põe a mesma paleta nos tokens do app (cabeçalho, folhas),
+/* Escuro = petróleo da Arena. Enquanto a Arena está na tela, `useArenaTheme` põe a mesma paleta nos tokens do app (cabeçalho, folhas),
    então página, cabeçalho e folhas ficam na mesma cor. Os estados ("Procurando adversário", contadores) ficam em prata, sem âmbar. */
 .dark .arena {
-  --ar-bg: #111213; --ar-panel: #191b1d; --ar-text: #eef0f1; --ar-muted: #a3a8ac; --ar-line: #2c2f32; --ar-soft: #232528;
-  --ar-state: #d3d7da; --ar-state-bg: #26292c; --ar-accent: #5ed3c7; --ar-action: #eceeef; --ar-action-ink: #111213; --ar-good: #7fd6a8; --ar-bad: var(--nvu-danger); --ar-shadow: none;
+  --ar-bg: #020c0e; --ar-panel: #071d1e; --ar-text: #eef0f1; --ar-muted: #a3a8ac; --ar-line: #18393b; --ar-soft: #0d282a;
+  --ar-state: #d3d7da; --ar-state-bg: #26292c; --ar-accent: #12e0da; --ar-action: #eceeef; --ar-action-ink: #020c0e; --ar-good: #7fd6a8; --ar-bad: var(--nvu-danger); --ar-shadow: none;
 }
 .arena *, .arena *::before, .arena *::after { box-sizing: border-box; }
 .arena button { font: inherit; color: inherit; cursor: pointer; }
@@ -79,7 +79,7 @@
 .arena-cover-cap strong { font-size: 17px; line-height: 1.25; font-weight: 700; letter-spacing: -.005em; color: var(--ar-text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .arena-cover-cap small { font-size: 12.5px; line-height: 1.35; font-weight: 600; color: var(--ar-muted); }
 .arena-match .arena-cover-wrap { gap: 0; } .arena-match .arena-cover-cap { padding: 12px 14px 0; }
-.arena-cover-tag { position: absolute; top: 12px; left: 12px; z-index: 1; height: 26px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 8px; background: rgba(17, 18, 19, .74); color: #fff; font-size: 12px; font-weight: 700; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.arena-cover-tag { position: absolute; top: 12px; left: 12px; z-index: 1; height: 26px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 8px; background: rgba(2, 12, 14, .74); color: #fff; font-size: 12px; font-weight: 700; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .arena-cover[data-r="4-3"] { aspect-ratio: 4 / 3; } .arena-cover[data-r="16-10"] { aspect-ratio: 16 / 10; } .arena-cover[data-r="2-1"] { aspect-ratio: 2 / 1; } .arena-cover[data-r="3-1"] { aspect-ratio: 3 / 1; } .arena-cover[data-r="8-3"] { aspect-ratio: 8 / 3; }
 
 /* cartão da próxima largada */
@@ -227,7 +227,7 @@
 .arena-opp { display: grid; gap: 10px; padding-top: 4px; }
 .arena-gcard { display: grid; border-radius: 16px; border: 1px solid var(--ar-line); background: var(--ar-panel); overflow: hidden; min-width: 0; }
 .arena-gcard-photo { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--ar-soft); color: var(--ar-muted); font-size: 12.5px; } .arena-gcard-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.arena-gcard-star, .arena-gcard-sync { position: absolute; top: 10px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border-radius: 8px; background: rgba(17, 18, 19, .74); color: #fff; font-style: normal; font-size: 12px; font-weight: 700; } .arena-gcard-star { left: 10px; } .arena-gcard-sync { right: 10px; }
+.arena-gcard-star, .arena-gcard-sync { position: absolute; top: 10px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border-radius: 8px; background: rgba(2, 12, 14, .74); color: #fff; font-style: normal; font-size: 12px; font-weight: 700; } .arena-gcard-star { left: 10px; } .arena-gcard-sync { right: 10px; }
 .arena-gcard-body { display: grid; gap: 8px; padding: 12px 14px 14px; justify-items: start; } .arena-gcard-body strong { font-size: 16px; font-weight: 700; } .arena-gcard-body small { font-size: 12.5px; color: var(--ar-muted); }
 .arena-gcard-body .arena-btn { width: auto; }
 .arena-podium { list-style: none; margin: 0; padding: 0; display: grid; } .arena-podium > li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--ar-line); } .arena-podium b { font-size: 16px; font-weight: 800; } .arena-podium span { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .arena-podium em { font-style: normal; font-size: 12.5px; color: var(--ar-muted); font-weight: 600; }
@@ -291,7 +291,7 @@ div.arena-vc-photo { cursor: default; }
   position: relative; isolation: isolate; width: 100%; height: var(--cine-h); min-height: 340px; overflow: hidden; color: var(--cine-ink);
   background: radial-gradient(120% 80% at 72% 18%, #2a2d30 0%, #1a1c1e 42%, #101112 100%); /* reserva elegante, se nenhuma foto carregar */
 }
-.dark .arena-cine { --cine-bg: 17, 18, 19; --cine-ink: #fff; --cine-ink-soft: rgba(255, 255, 255, .8); --cine-accent: #d3d7da; }
+.dark .arena-cine { --cine-bg: 2, 12, 14; --cine-ink: #fff; --cine-ink-soft: rgba(255, 255, 255, .8); --cine-accent: #d3d7da; }
 .arena-cine-media { position: absolute; inset: 0; z-index: 0; overflow: hidden; contain: strict; } /* isola a área: a troca das fotos não repinta o resto da página */
 .arena-cine-layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 50%; opacity: 0; transform: scale(1); transform-origin: 50% 50%; will-change: transform, opacity; backface-visibility: hidden; user-select: none; pointer-events: none; }
 .arena-cine[data-fallback="1"] .arena-cine-layer { display: none; }
@@ -346,7 +346,7 @@ div.arena-vc-photo { cursor: default; }
 :root:not(.dark) .arena-home .arena-sectile i { color: #fff; }
 
 /* Destaque do início (1.0.672): o título e UM painel com o essencial — a situação e o tempo, uma linha (quem · quando · simulador) e o botão */
-.arena-cine-next { display: grid; width: 100%; padding: 12px 12px 12px 14px; border: 1px solid rgba(255, 255, 255, .15); border-radius: 14px; background: rgba(17, 18, 19, .52);
+.arena-cine-next { display: grid; width: 100%; padding: 12px 12px 12px 14px; border: 1px solid rgba(255, 255, 255, .15); border-radius: 14px; background: rgba(2, 12, 14, .52);
   -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1); color: #fff; text-shadow: none; }
 :root:not(.dark) .arena-cine-next { background: rgba(255, 255, 255, .66); border-color: rgba(23, 23, 23, .12); color: var(--ar-text); }
 .arena-cine-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; }
@@ -354,7 +354,7 @@ div.arena-vc-photo { cursor: default; }
   background: rgba(255, 255, 255, .09); font-family: var(--ar-saira, inherit); font-size: 11.5px; font-weight: 800; font-stretch: 86%; line-height: 1; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 :root:not(.dark) .arena-cine-pill { background: rgba(23, 23, 23, .07); }
 .arena-cine-pill b { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #c9ced1; box-shadow: 0 0 0 3px rgba(201, 206, 209, .18); }
-.arena-cine-pill[data-tone="on"] b { background: #5ed3c7; box-shadow: 0 0 0 3px rgba(94, 211, 199, .16); }
+.arena-cine-pill[data-tone="on"] b { background: #12e0da; box-shadow: 0 0 0 3px rgba(18, 224, 218, .16); }
 :root:not(.dark) .arena-cine-pill b { background: #5b6166; box-shadow: 0 0 0 3px rgba(91, 97, 102, .14); }
 :root:not(.dark) .arena-cine-pill[data-tone="on"] b { background: #0f7680; box-shadow: 0 0 0 3px rgba(15, 118, 128, .14); }
 .arena-cine-clock { display: grid; justify-items: end; gap: 3px; flex: none; }
@@ -431,7 +431,7 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 .pass-slab, .pass-face { position: absolute; inset: 0; border-radius: 18px; }
 .pass-slab { background: #0c0d0e; -webkit-mask-image: radial-gradient(circle at 0 71%, #0000 12px, #000 12.5px), radial-gradient(circle at 100% 71%, #0000 12px, #000 12.5px); -webkit-mask-composite: source-in;
   mask-image: radial-gradient(circle at 0 71%, #0000 12px, #000 12.5px), radial-gradient(circle at 100% 71%, #0000 12px, #000 12.5px); mask-composite: intersect; } /* os entalhes atravessam todas as camadas */
-.pass-slab[data-d="1"] { transform: translateZ(-2px); background: #141516; } .pass-slab[data-d="2"] { transform: translateZ(-4px); background: #111213; } .pass-slab[data-d="3"] { transform: translateZ(-6px); background: #0a0b0c; }
+.pass-slab[data-d="1"] { transform: translateZ(-2px); background: #141516; } .pass-slab[data-d="2"] { transform: translateZ(-4px); background: #020c0e; } .pass-slab[data-d="3"] { transform: translateZ(-6px); background: #0a0b0c; }
 .pass-face { overflow: hidden; display: grid; grid-template-rows: auto auto auto auto; align-content: start; padding: 18px 20px 0; color: #f1f2f3; transform: translateZ(0);
   background:
     repeating-linear-gradient(135deg, rgba(255, 255, 255, .022) 0 1px, transparent 1px 7px),
@@ -785,12 +785,12 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
    da capa do início). Sobre a foto: o papel e o nome do veículo, sempre em branco sobre um degradê escuro (nos dois temas). */
 .arena-vcov-media, .arena-vcov-single { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
 .arena-vcov-single { width: 100%; height: 100%; object-fit: cover; display: block; }
-.arena-vcov[data-mode="loading"] { background: var(--ar-soft, #232528); }
+.arena-vcov[data-mode="loading"] { background: var(--ar-soft, #0d282a); }
 .arena-vcov-shade { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, .6) 100%); }
 .arena-vcov-label { position: absolute; left: 12px; bottom: 10px; max-width: calc(100% - 96px); display: grid; gap: 1px; color: #fff; pointer-events: none;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .7), 0 0 12px rgba(0, 0, 0, .45); animation: arena-vcov-in .6s ease-out both; }
 .arena-vcov-label small { font-size: 10px; line-height: 1.3; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .84); }
-.arena-vcov-label[data-side="challenger"] small { color: #5ed3c7; }
+.arena-vcov-label[data-side="challenger"] small { color: #12e0da; }
 .arena-vcov-label b { font-size: 14px; line-height: 1.25; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .arena-vcov-dots { position: absolute; right: 12px; bottom: 14px; display: flex; gap: 4px; pointer-events: none; }
 .arena-vcov-dots i { width: 12px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .4); transition: width .5s ease, background-color .5s ease; }

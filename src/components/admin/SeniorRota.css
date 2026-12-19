@@ -1,4 +1,4 @@
-/* Painel Sênior no visual Rota (1.0.672): o mesmo tema da Arena NVU — grafite neutro, títulos em Saira itálica maiúscula, seções com
+/* Painel Sênior no visual Rota (1.0.672): o mesmo tema da Arena NVU — petróleo, títulos em Saira itálica maiúscula, seções com
    marcador verde-água e faixa tracejada, placas chanfradas, botão principal prateado (escuro) / grafite (claro) e etiquetas em paralelogramo.
    Tudo fica sob .nvu-rota: a página do Painel Sênior (.nvu-senior-page.nvu-rota), as folhas dele (ManagementDialog skin="rota") e a análise
    de cadastro. Nada aqui muda as outras telas que usam as mesmas folhas. */
@@ -12,15 +12,15 @@
   --rt-text: #171717; --rt-muted: rgba(23, 23, 23, .62); --rt-dim: rgba(23, 23, 23, .45);
   --rt-acc: #0f7680; --rt-acc-d: rgba(15, 118, 128, .1); --rt-opp: #5b6166; --rt-opp-d: rgba(91, 97, 102, .16); --rt-bad: #c0392b; --rt-warn: #8b6205;
   --rt-solid: linear-gradient(180deg, #2b2e31, #171819); --rt-solid-t: #ffffff; --rt-tag-t: #ffffff;
-  --rt-h1: linear-gradient(180deg, #2a2d30, #111213);
+  --rt-h1: linear-gradient(180deg, #2a2d30, #020c0e);
   --rt-saira: "Saira NVU", "Urbanist", sans-serif; --rt-ui: "Urbanist", system-ui, sans-serif;
   --rt-lane: repeating-linear-gradient(90deg, var(--rt-line2) 0 9px, transparent 9px 16px);
 }
 .dark .nvu-rota {
-  --rt-bg: #111213; --rt-panel: #191b1d; --rt-soft: #232528; --rt-line: #2c2f32; --rt-line2: rgba(255, 255, 255, .14);
+  --rt-bg: #020c0e; --rt-panel: #071d1e; --rt-soft: #0d282a; --rt-line: #18393b; --rt-line2: rgba(255, 255, 255, .14);
   --rt-text: #eef0f1; --rt-muted: #a3a8ac; --rt-dim: #6f757a;
-  --rt-acc: #5ed3c7; --rt-acc-d: rgba(94, 211, 199, .14); --rt-opp: #c9ced1; --rt-opp-d: rgba(201, 206, 209, .18); --rt-bad: #ff7a73; --rt-warn: #e9c46a;
-  --rt-solid: linear-gradient(180deg, #f4f5f6, #c9ced1); --rt-solid-t: #111213; --rt-tag-t: #0b2523;
+  --rt-acc: #12e0da; --rt-acc-d: rgba(18, 224, 218, .14); --rt-opp: #c9ced1; --rt-opp-d: rgba(201, 206, 209, .18); --rt-bad: #ff7a73; --rt-warn: #e9c46a;
+  --rt-solid: linear-gradient(180deg, #f4f5f6, #c9ced1); --rt-solid-t: #020c0e; --rt-tag-t: #0b2523;
   --rt-h1: linear-gradient(180deg, #ffffff, #e6e8ea 55%, #aeb3b7);
 }
 /* As folhas usam os tokens --central-*: aqui eles passam a ser os do Rota. */

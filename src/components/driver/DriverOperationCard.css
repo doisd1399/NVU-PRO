@@ -148,14 +148,14 @@ html:root body .nvu-current-back .nvu-work-tools button {
 }
 .nvu-current-back .nvu-work-tools button:is(:active,:focus-visible) { color:#22b8ae; }
 .nvu-work-dialog { display:flex; flex-direction:column; width:min(100%,720px); color:var(--central-text); background-color:var(--central-paper); padding:16px; gap:14px; }
-.dark .nvu-work-dialog { background-color:var(--central-card,#191b1d); }
+.dark .nvu-work-dialog { background-color:var(--central-card,#071d1e); }
 .nvu-work-dialog[data-panel="photo"] { width:min(100%,400px); }
 .nvu-work-dialog > header, .nvu-work-dialog[data-panel="photo"] footer { display:flex; gap:10px; align-items:center; justify-content:space-between; }
 .nvu-work-dialog > header h2 { font-size:18px; font-weight:700; border-inline-start:3px solid var(--central-accent); padding-inline-start:10px; }
 .nvu-work-dialog > header button { padding:8px; }
 .nvu-work-dialog[data-panel="photo"] footer { margin-top:18px; justify-content:flex-end; flex-wrap:wrap; }
 .nvu-work-dialog[data-panel="photo"] footer button { padding:10px 14px; border-radius:8px; font-weight:600; }
-.nvu-work-dialog[data-panel="photo"] footer button:last-child { background:#5ed3c7; color:#102123; }
+.nvu-work-dialog[data-panel="photo"] footer button:last-child { background:#12e0da; color:#102123; }
 @media (max-width:360px) {
   html:root body .nvu-current-back { gap:5px; }
   html:root body .nvu-current-back h2 { font-size:16px; }
@@ -164,7 +164,7 @@ html:root body .nvu-current-back .nvu-work-tools button {
 /* Os atalhos são páginas internas, não modais. A operação permanece montada para manter o acompanhamento. */
 .nvu-current-work-body:not([hidden]) { display: contents; }
 .nvu-current-work-body[hidden] { display: none !important; }
-.nvu-current-back .nvu-work-tools button[aria-pressed="true"] { color: var(--central-accent, #5ed3c7); }
+.nvu-current-back .nvu-work-tools button[aria-pressed="true"] { color: var(--central-accent, #12e0da); }
 .nvu-work-detail { display:flex; flex-direction:column; gap:12px; min-width:0; padding:12px; border:1px solid var(--central-line); border-radius:12px; background:var(--central-paper); color:var(--central-text); }
 .nvu-work-detail-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
 .nvu-work-detail-header h3, .nvu-work-detail > .nvu-idle-history-view > h3 { font-size:15px; font-weight:700; margin:0; }

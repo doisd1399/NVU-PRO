@@ -73,24 +73,24 @@
 }
 
 :root.dark {
-  /* Single dark palette, including portaled dialogs and lazy-loaded pages. Tema Rota: grafite neutro. */
-  --nvu-page: #111213;
-  --nvu-surface: #191b1d;
-  --nvu-strip: #232528;
-  --nvu-elevated: #232528;
-  --nvu-line: #2c2f32;
-  --nvu-control-line: #4a4f53;
-  --nvu-track: #2c2f32;
-  --nvu-dock: #191b1d;
-  --nvu-dock-line: #2c2f32;
+  /* Single dark palette, including portaled dialogs and lazy-loaded pages. Tema Rota: petróleo. */
+  --nvu-page: #020c0e;
+  --nvu-surface: #071d1e;
+  --nvu-strip: #0d282a;
+  --nvu-elevated: #0d282a;
+  --nvu-line: #18393b;
+  --nvu-control-line: #356366;
+  --nvu-track: #18393b;
+  --nvu-dock: #071d1e;
+  --nvu-dock-line: #18393b;
   --nvu-text: #eef0f1;
   --nvu-text-soft: #c9ced1;
   --nvu-muted: #a3a8ac;
-  --nvu-accent: #5ed3c7;
-  --nvu-accent-soft: #1b3432;
-  --nvu-on-accent: #111213;
-  --nvu-info: #5ed3c7;
-  --nvu-info-soft: #1b3432;
+  --nvu-accent: #12e0da;
+  --nvu-accent-soft: #073737;
+  --nvu-on-accent: #020c0e;
+  --nvu-info: #12e0da;
+  --nvu-info-soft: #073737;
   --nvu-warning: #ffc16b;
   --nvu-operation-warning: #ff8800;
   --nvu-warning-soft: #3b2e1f;
@@ -237,7 +237,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   [data-nvu-role-transition] {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
-    background-color: rgba(17, 18, 19, 0.42) !important;
+    background-color: rgba(2, 12, 14, 0.42) !important;
   }
 
   .dark [data-nvu-role-transition],
@@ -375,7 +375,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 /* Profile menu upgrade: compact floating glass card opening from the header downward. */
 .nvu-native-android.nvu-native-profile-route .nvu-native-menu-overlay {
   top: var(--nvu-native-header-height);
-  background: color-mix(in srgb, #111213 22%, transparent);
+  background: color-mix(in srgb, #020c0e 22%, transparent);
   backdrop-filter: blur(2px);
   -webkit-backdrop-filter: blur(2px);
   opacity: 0;
@@ -487,20 +487,20 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
  * The Android activity is edge-to-edge; the first paint must therefore have the
  * same dark backing as the hero even before the photo layer is ready. */
 .nvu-native-android.nvu-native-profile-route {
-  background-color: #111213 !important;
+  background-color: #020c0e !important;
 }
 
 .nvu-native-android.nvu-native-profile-route .nvu-native-shell,
 .nvu-native-android.nvu-native-profile-route .nvu-native-main {
-  background-color: #111213;
+  background-color: #020c0e;
 }
 
 .nvu-native-android.nvu-native-profile-route .nvu-native-profile-content {
   background-color: #f4f4f4;
   background-image: linear-gradient(
     180deg,
-    #111213 0,
-    #111213 calc(300px + var(--nvu-safe-top)),
+    #020c0e 0,
+    #020c0e calc(300px + var(--nvu-safe-top)),
     #f4f4f4 calc(300px + var(--nvu-safe-top)),
     #f4f4f4 100%
   );
@@ -510,8 +510,8 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   background-color: var(--nvu-page);
   background-image: linear-gradient(
     180deg,
-    #111213 0,
-    #111213 calc(300px + var(--nvu-safe-top)),
+    #020c0e 0,
+    #020c0e calc(300px + var(--nvu-safe-top)),
     var(--nvu-page) calc(300px + var(--nvu-safe-top)),
     var(--nvu-page) 100%
   );
@@ -521,9 +521,9 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   height: var(--nvu-native-header-height) !important;
   background: linear-gradient(
     180deg,
-    rgba(17, 18, 19, 0.72) 0%,
-    rgba(17, 18, 19, 0.32) 68%,
-    rgba(17, 18, 19, 0) 100%
+    rgba(2, 12, 14, 0.72) 0%,
+    rgba(2, 12, 14, 0.32) 68%,
+    rgba(2, 12, 14, 0) 100%
   ) !important;
   border-bottom: 0 !important;
   color: #fff;
@@ -554,7 +554,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .nvu-native-android.nvu-native-profile-route .nvu-profile-company-bar button {
   min-height: 2.75rem;
   border-color: rgba(158, 162, 166, 0.28);
-  box-shadow: 0 4px 14px rgba(17, 18, 19, 0.07);
+  box-shadow: 0 4px 14px rgba(2, 12, 14, 0.07);
 }
 
 @media (min-width: 640px) {
@@ -571,7 +571,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   max-height: calc(100dvh - var(--nvu-native-header-height) - 1rem);
   background: rgba(248, 250, 252, 0.92);
   border-color: rgba(158, 162, 166, 0.34);
-  box-shadow: 0 22px 54px rgba(17, 18, 19, 0.22), 0 6px 18px rgba(17, 18, 19, 0.12);
+  box-shadow: 0 22px 54px rgba(2, 12, 14, 0.22), 0 6px 18px rgba(2, 12, 14, 0.12);
   backdrop-filter: blur(9px) saturate(120%);
   -webkit-backdrop-filter: blur(9px) saturate(120%);
   transform: translateY(-1.25rem) scale(0.985);
@@ -596,7 +596,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   border: 1px solid rgba(110, 115, 120, 0.14);
   background: rgba(255, 255, 255, 0.42);
   color: #3a3d40;
-  box-shadow: 0 1px 2px rgba(17, 18, 19, 0.04);
+  box-shadow: 0 1px 2px rgba(2, 12, 14, 0.04);
 }
 
 .nvu-native-android .nvu-profile-menu-item:hover,
@@ -709,7 +709,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   border-radius: 1.5rem;
   background: rgba(248, 250, 252, 0.965);
   border-color: rgba(158, 162, 166, 0.30);
-  box-shadow: 0 24px 60px rgba(17, 18, 19, 0.24), 0 8px 20px rgba(17, 18, 19, 0.10);
+  box-shadow: 0 24px 60px rgba(2, 12, 14, 0.24), 0 8px 20px rgba(2, 12, 14, 0.10);
   backdrop-filter: blur(10px) saturate(125%);
   -webkit-backdrop-filter: blur(10px) saturate(125%);
   overflow: hidden;
@@ -792,7 +792,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   border: 1px solid rgba(158, 162, 166, 0.22);
   border-radius: 1rem;
   background: rgba(255, 255, 255, 0.72);
-  box-shadow: 0 3px 10px rgba(17, 18, 19, 0.06);
+  box-shadow: 0 3px 10px rgba(2, 12, 14, 0.06);
 }
 
 .nvu-native-android .nvu-profile-menu-account > div:last-child {
@@ -822,7 +822,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   border-radius: 0.88rem;
   background: rgba(255, 255, 255, 0.58);
   color: #3a3d40;
-  box-shadow: 0 2px 7px rgba(17, 18, 19, 0.045);
+  box-shadow: 0 2px 7px rgba(2, 12, 14, 0.045);
   transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
 }
 
@@ -868,8 +868,8 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .dark .nvu-native-android.nvu-native-profile-route .nvu-native-profile-content {
   background-image: linear-gradient(
     180deg,
-    #111213 0,
-    #111213 calc(300px + var(--nvu-safe-top)),
+    #020c0e 0,
+    #020c0e calc(300px + var(--nvu-safe-top)),
     var(--nvu-page) calc(300px + var(--nvu-safe-top)),
     var(--nvu-page) 100%
   );
@@ -901,7 +901,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .dark .nvu-native-android .nvu-profile-menu-intro-icon {
   border-color: var(--nvu-line);
   background: rgba(19, 201, 180, 0.12);
-  color: #5ed3c7;
+  color: #12e0da;
 }
 
 .dark .nvu-native-android .nvu-profile-menu-account,
@@ -995,7 +995,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   line-height: 1.2;
   background: rgba(255, 255, 255, 0.58);
   color: #3a3d40;
-  box-shadow: 0 2px 6px rgba(17, 18, 19, 0.04);
+  box-shadow: 0 2px 6px rgba(2, 12, 14, 0.04);
   transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
 }
 
@@ -1165,7 +1165,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .nvu-native-android .nvu-admin-header {
   height: var(--nvu-native-header-height) !important;
   padding-top: var(--nvu-safe-top);
-  background: #111213 !important;
+  background: #020c0e !important;
   border-bottom: 0 !important;
   color: #fff;
 }
@@ -1184,7 +1184,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .nvu-native-android .nvu-admin-menu-overlay {
   top: 0 !important;
   background:
-    linear-gradient(180deg, rgba(17, 18, 19, 0.62) 0%, rgba(17, 18, 19, 0.42) 42%, rgba(17, 18, 19, 0.58) 100%),
+    linear-gradient(180deg, rgba(2, 12, 14, 0.62) 0%, rgba(2, 12, 14, 0.42) 42%, rgba(2, 12, 14, 0.58) 100%),
     rgba(7, 19, 31, 0.28) !important;
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
@@ -1205,7 +1205,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
     border: 1px solid rgba(158, 162, 166, 0.30);
     border-radius: 1.28rem;
     background: rgba(248, 250, 252, 0.965);
-    box-shadow: 0 24px 60px rgba(17, 18, 19, 0.24), 0 8px 20px rgba(17, 18, 19, 0.10);
+    box-shadow: 0 24px 60px rgba(2, 12, 14, 0.24), 0 8px 20px rgba(2, 12, 14, 0.10);
     backdrop-filter: blur(10px) saturate(125%);
     -webkit-backdrop-filter: blur(10px) saturate(125%);
     display: flex !important;
@@ -1291,7 +1291,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
     border: 1px solid rgba(158, 162, 166, 0.22);
     border-radius: 1rem;
     background: rgba(255, 255, 255, 0.72) !important;
-    box-shadow: 0 3px 10px rgba(17, 18, 19, 0.06);
+    box-shadow: 0 3px 10px rgba(2, 12, 14, 0.06);
   }
 
   .nvu-admin-menu-account > div {
@@ -1344,7 +1344,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
     font-weight: 700;
     line-height: 1.2;
     text-align: left;
-    box-shadow: 0 2px 6px rgba(17, 18, 19, 0.04);
+    box-shadow: 0 2px 6px rgba(2, 12, 14, 0.04);
     transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
   }
 
@@ -1477,7 +1477,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 
 .dark .nvu-admin-menu-intro-icon {
   border-color: var(--nvu-line);
-  background: rgba(94, 211, 199, 0.12);
+  background: rgba(18, 224, 218, 0.12);
   color: #9ae2d9;
 }
 
@@ -1543,7 +1543,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   .nvu-admin-shell .nvu-admin-sidebar {
     background: rgba(248, 250, 252, 0.92);
     border-color: rgba(158, 162, 166, 0.34);
-    box-shadow: 0 22px 54px rgba(17, 18, 19, 0.22), 0 6px 18px rgba(17, 18, 19, 0.12);
+    box-shadow: 0 22px 54px rgba(2, 12, 14, 0.22), 0 6px 18px rgba(2, 12, 14, 0.12);
     backdrop-filter: blur(9px) saturate(120%);
     -webkit-backdrop-filter: blur(9px) saturate(120%);
   }
@@ -1559,7 +1559,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
     border-color: rgba(158, 162, 166, 0.22);
     background: rgba(255, 255, 255, 0.58);
     color: #3a3d40;
-    box-shadow: 0 1px 2px rgba(17, 18, 19, 0.04);
+    box-shadow: 0 1px 2px rgba(2, 12, 14, 0.04);
   }
 
   .nvu-admin-shell .nvu-admin-menu-item.is-active,
@@ -1605,7 +1605,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .dark .nvu-admin-shell .nvu-admin-menu-intro-icon {
   border-color: var(--nvu-line);
   background: rgba(19, 201, 180, 0.12);
-  color: #5ed3c7;
+  color: #12e0da;
 }
 
 .dark .nvu-admin-shell .nvu-admin-menu-item,
@@ -1646,16 +1646,16 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 
 /* HF258: the actual /admin/fleet surface uses the same edge-to-edge Hero geometry as Driver Profile. */
 .nvu-native-android.nvu-native-admin-company-route {
-  background: #111213;
+  background: #020c0e;
 }
 
 .nvu-native-android.nvu-native-admin-company-route .nvu-admin-header {
   height: var(--nvu-native-header-height) !important;
   background: linear-gradient(
     180deg,
-    rgba(17, 18, 19, 0.72) 0%,
-    rgba(17, 18, 19, 0.32) 68%,
-    rgba(17, 18, 19, 0) 100%
+    rgba(2, 12, 14, 0.72) 0%,
+    rgba(2, 12, 14, 0.32) 68%,
+    rgba(2, 12, 14, 0) 100%
   ) !important;
   border-bottom: 0 !important;
   color: #fff;
@@ -1663,7 +1663,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 
 .nvu-native-android.nvu-native-admin-company-route .nvu-admin-shell-content > main > div:first-child {
   padding-top: 0 !important;
-  background: #111213;
+  background: #020c0e;
 }
 
 .nvu-native-android.nvu-native-admin-company-route .nvu-admin-company-hero {
@@ -1689,7 +1689,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 
 .dark .nvu-native-android.nvu-native-admin-company-route,
 .dark .nvu-native-android.nvu-native-admin-company-route .nvu-admin-shell-content > main > div:first-child {
-  background: #111213;
+  background: #020c0e;
 }
 
 @media (min-width: 640px) and (max-width: 1023px) {
@@ -1859,9 +1859,9 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 .nvu-native-android.nvu-native-admin-company-route .nvu-admin-header {
   background: linear-gradient(
     180deg,
-    rgba(17, 18, 19, 0.46) 0%,
-    rgba(17, 18, 19, 0.18) 68%,
-    rgba(17, 18, 19, 0) 100%
+    rgba(2, 12, 14, 0.46) 0%,
+    rgba(2, 12, 14, 0.18) 68%,
+    rgba(2, 12, 14, 0) 100%
   ) !important;
 }
 
@@ -1950,8 +1950,8 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   background-color: rgba(248, 250, 252, var(--nvu-chrome-progress)) !important;
   background-image: linear-gradient(
     180deg,
-    rgba(17, 18, 19, calc((1 - var(--nvu-chrome-progress)) * 0.28)),
-    rgba(17, 18, 19, calc((1 - var(--nvu-chrome-progress)) * 0.08)) 68%,
+    rgba(2, 12, 14, calc((1 - var(--nvu-chrome-progress)) * 0.28)),
+    rgba(2, 12, 14, calc((1 - var(--nvu-chrome-progress)) * 0.08)) 68%,
     transparent 100%
   ) !important;
   border-bottom-color: rgba(158, 162, 166, calc(var(--nvu-chrome-progress) * 0.24)) !important;
@@ -1976,8 +1976,8 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   background-color: color-mix(in srgb, var(--nvu-page) calc(var(--nvu-chrome-progress) * 100%), transparent) !important;
   background-image: linear-gradient(
     180deg,
-    rgba(17, 18, 19, calc((1 - var(--nvu-chrome-progress)) * 0.22)),
-    rgba(17, 18, 19, calc((1 - var(--nvu-chrome-progress)) * 0.06)) 68%,
+    rgba(2, 12, 14, calc((1 - var(--nvu-chrome-progress)) * 0.22)),
+    rgba(2, 12, 14, calc((1 - var(--nvu-chrome-progress)) * 0.06)) 68%,
     transparent 100%
   ) !important;
   border-bottom-color: rgba(63, 63, 70, calc(var(--nvu-chrome-progress) * 0.78)) !important;
@@ -2005,7 +2005,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
     border: 1px solid rgba(158, 162, 166, 0.20) !important;
     border-radius: 1.15rem !important;
     background: rgba(248, 250, 252, 0.94) !important;
-    box-shadow: 0 18px 50px rgba(17, 18, 19, 0.18) !important;
+    box-shadow: 0 18px 50px rgba(2, 12, 14, 0.18) !important;
     backdrop-filter: blur(14px) saturate(1.08);
     -webkit-backdrop-filter: blur(14px) saturate(1.08);
   }
@@ -2087,7 +2087,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
     inset: 0 !important;
     top: 0 !important;
     z-index: 60 !important;
-    background: linear-gradient(180deg, rgba(17, 18, 19, 0.58), rgba(17, 18, 19, 0.40)) !important;
+    background: linear-gradient(180deg, rgba(2, 12, 14, 0.58), rgba(2, 12, 14, 0.40)) !important;
   }
 
   .dark .nvu-native-android.nvu-native-profile-route .nvu-native-menu-overlay,
@@ -2181,7 +2181,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
     border: 1px solid rgba(158, 162, 166, 0.20) !important;
     border-radius: 1.15rem !important;
     background: rgba(248, 250, 252, 0.94) !important;
-    box-shadow: 0 18px 50px rgba(17, 18, 19, 0.18) !important;
+    box-shadow: 0 18px 50px rgba(2, 12, 14, 0.18) !important;
     transform: translate(-50%, -1.5rem) scale(0.985) !important;
     transform-origin: top center !important;
   }
@@ -2365,8 +2365,8 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
    wins over inherited header/utility colors in both themes. */
 [data-nvu-notification-card-icon],
 [data-nvu-notification-card-icon] * {
-  color: #232528 !important;
-  stroke: #232528 !important;
+  color: #0d282a !important;
+  stroke: #0d282a !important;
   fill: none !important;
   opacity: 1 !important;
   visibility: visible !important;
@@ -2431,7 +2431,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     position: fixed;
     inset: 0;
     z-index: 55;
-    background: rgba(17, 18, 19, 0.18);
+    background: rgba(2, 12, 14, 0.18);
     opacity: 1;
     backdrop-filter: blur(2px);
     -webkit-backdrop-filter: blur(2px);
@@ -2451,7 +2451,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     max-height: calc(100vh - 5.5rem);
     border: 1px solid rgba(158, 162, 166, 0.25);
     border-radius: 1.5rem;
-    box-shadow: 0 24px 70px rgba(17, 18, 19, 0.18), 0 5px 18px rgba(17, 18, 19, 0.08);
+    box-shadow: 0 24px 70px rgba(2, 12, 14, 0.18), 0 5px 18px rgba(2, 12, 14, 0.08);
     overflow: hidden;
     transform-origin: top center;
     transition: none;
@@ -2571,13 +2571,13 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     min-height: 248px !important;
     margin: 0 auto 1.25rem !important;
     border-radius: 1.5rem !important;
-    background: #191b1d;
+    background: #071d1e;
     box-shadow: 0 18px 45px rgba(7, 23, 37, 0.18);
   }
 
   .dark .nvu-desktop-shell .nvu-profile-hero,
   .dark .nvu-desktop-shell .nvu-admin-company-hero {
-    background: #191b1d;
+    background: #071d1e;
     box-shadow: 0 20px 52px rgba(0, 0, 0, 0.34);
   }
 
@@ -2622,8 +2622,8 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
 
 .nvu-native-android [data-nvu-notification-card-icon],
 .nvu-native-android [data-nvu-notification-card-icon] * {
-  color: #232528 !important;
-  stroke: #232528 !important;
+  color: #0d282a !important;
+  stroke: #0d282a !important;
   fill: none !important;
 }
 
@@ -2737,7 +2737,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     position: fixed !important;
     inset: 0 !important;
     z-index: 40 !important;
-    background: rgba(17, 18, 19, 0.42) !important;
+    background: rgba(2, 12, 14, 0.42) !important;
   }
 
   .nvu-native-android .nvu-native-sidebar {
@@ -2838,7 +2838,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     display: block !important;
     position: fixed !important;
     inset: 0 !important;
-    background: rgba(17, 18, 19, 0.42) !important;
+    background: rgba(2, 12, 14, 0.42) !important;
   }
 
   .nvu-native-android [data-nvu-unified-profile-menu] {
@@ -2903,7 +2903,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     line-height: 1.2 !important;
     background: rgba(255, 255, 255, 0.58) !important;
     color: #3a3d40 !important;
-    box-shadow: 0 2px 6px rgba(17, 18, 19, 0.04) !important;
+    box-shadow: 0 2px 6px rgba(2, 12, 14, 0.04) !important;
   }
 
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-action.is-selected,
@@ -2986,7 +2986,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     border-radius: 1.28rem !important;
     background: rgba(248, 250, 252, 0.965) !important;
     border-color: rgba(158, 162, 166, 0.30) !important;
-    box-shadow: 0 24px 60px rgba(17, 18, 19, 0.24), 0 8px 20px rgba(17, 18, 19, 0.10) !important;
+    box-shadow: 0 24px 60px rgba(2, 12, 14, 0.24), 0 8px 20px rgba(2, 12, 14, 0.10) !important;
     backdrop-filter: blur(10px) saturate(125%);
     -webkit-backdrop-filter: blur(10px) saturate(125%);
   }
@@ -3042,7 +3042,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     border: 1px solid rgba(158, 162, 166, 0.22) !important;
     border-radius: 1rem !important;
     background: rgba(255, 255, 255, 0.72) !important;
-    box-shadow: 0 3px 10px rgba(17, 18, 19, 0.06) !important;
+    box-shadow: 0 3px 10px rgba(2, 12, 14, 0.06) !important;
   }
 
   .nvu-desktop-shell [data-nvu-unified-profile-menu] .nvu-profile-menu-account > div {
@@ -3450,7 +3450,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
     width: 19rem !important; max-height: calc(100dvh - 3rem) !important; height: calc(100dvh - 3rem) !important;
     display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
     border: 0; border-right: 1px solid rgba(158, 162, 166, 0.2); border-radius: 0;
-    box-shadow: 18px 0 48px rgba(17, 18, 19, 0.14);
+    box-shadow: 18px 0 48px rgba(2, 12, 14, 0.14);
     transform-origin: left center; transition: transform .2s ease, opacity .16s ease;
   }
   .dark .nvu-desktop-shell [data-nvu-unified-profile-menu].nvu-floating-menu-card { border-right-color: rgba(255, 255, 255, 0.1); box-shadow: 18px 0 52px rgba(0, 0, 0, 0.5); }
@@ -3465,4 +3465,87 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
   /* A tela do Ranking (z-index 2000) não esconde o menu nem o véu. */
   body:has(.nvu-ranking-overlay) .nvu-desktop-shell .nvu-native-menu-overlay,
   body:has(.nvu-ranking-overlay) .nvu-native-menu-overlay { z-index: 2090 !important; }
+}
+
+/* Mesma base em repouso e durante a troca de moldura. A faixa inferior continua até a área de gestos. */
+html.dark:root {
+  --nvu-ocean: linear-gradient(90deg,#021113,#020c0e 54%,#021012);
+  --nvu-halo: radial-gradient(ellipse 95% 420px at 8% 0,rgba(0,126,119,.14),transparent 94%);
+  --nvu-glass: radial-gradient(ellipse 86% 98px at 6% 0,rgba(0,230,216,.08),transparent),
+    linear-gradient(122deg,rgba(6,43,44,.72),rgba(3,20,22,.88) 70%);
+  --nvu-rim: inset 0 1px 0 rgba(88,255,247,.12),inset 0 -1px 0 rgba(0,215,203,.1),0 2px 9px rgba(0,0,0,.12);
+  --color-slate-800: var(--nvu-strip); --color-slate-900: var(--nvu-surface); --color-slate-950: var(--nvu-page);
+  --color-gray-800: var(--nvu-strip); --color-gray-900: var(--nvu-surface); --color-gray-950: var(--nvu-page);
+  --color-blue-400: var(--nvu-accent); --color-sky-400: var(--nvu-accent); --color-cyan-400: var(--nvu-accent);
+}
+html.dark:root body :is(.nvu-workspace-shell,.nvu-native-android .nvu-native-content,.nvu-driver-workspace,.nvu-native-main,.nvu-native-shell) {
+  background-image: var(--nvu-ocean) !important;
+}
+html.dark:root body :is(.nvu-driver-surface:not([data-driver-operational-theme=true]),.nvu-news-page,.nvu-central-page,
+  .nvu-gamer-ranking,.nvu-ranking-page,.nvu-rota.nvu-senior,.min-h-screen.dark\:bg-nvu-page:not(.nvu-workspace-shell)) {
+  background-image: var(--nvu-halo),var(--nvu-ocean);
+}
+@media (orientation: portrait) {
+  html.dark:root body .nvu-workspace-shell > :is(.nvu-workspace-dock-space,.nvu-workspace-dock-region) {
+    background-image: var(--nvu-ocean) !important;
+  }
+}
+/* O cabeçalho nativo mantém as medidas e os recuos do sistema. O fundo móvel fica sob os ícones. */
+html.dark:root body .nvu-workspace-shell header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]) {
+  background-image: linear-gradient(90deg,transparent,rgba(0,238,229,.32),transparent),var(--nvu-ocean) !important;
+  background-size: 100% 1px,100% 100% !important;
+  background-position: bottom !important;
+  background-repeat: no-repeat !important;
+}
+html.dark:root body :is(.nvu-native-header,.nvu-admin-header) :is(.nvu-wordmark,[data-nvu-layout-brand],button > svg) {
+  filter: drop-shadow(0 1px 3px #001010);
+}
+html.dark:root body .nvu-workspace-shell .nvu-driver-dock.nvu-workspace-theme,
+html.dark:root body .nvu-workspace-dock-region nav.nvu-driver-dock {
+  --dock-edge: #215054;
+  background-image: radial-gradient(ellipse at bottom right,#0b292c,transparent 32%),linear-gradient(105deg,#102528,#0a1418 46%,#0a191b) !important;
+  box-shadow: inset 0 0 0 1px #1a3538, inset 0 -1px 6px #00dbce14;
+}
+html.dark:root body .nvu-workspace-dock-region .nvu-driver-dock-item[aria-current=page]::before {
+  background-image: linear-gradient(#22f3ec,#0ce1dd),radial-gradient(ellipse at 50% 110%,#00e6df47,transparent 64%),linear-gradient(110deg,#102327,#1a2b30);
+  background-size: 16px 2px,100% 100%,100% 100%;
+  background-position: 50% calc(100% - 4px),center,center;
+  background-repeat: no-repeat;
+}
+html.dark:root body .nvu-workspace-dock-region .nvu-driver-dock-item[aria-current=page] svg {
+  color: white; filter: drop-shadow(0 0 4px #11ede85c);
+}
+html.dark:root body .nvu-workspace-dock-region .nvu-driver-dock-item:active svg { filter: drop-shadow(0 0 5px #12e0da); }
+
+/* Cartões de dados, páginas internas, cadastro, menus, gestão e folhas abertas por portal. */
+html.dark:root body :is(.nvu-driver-activity-list,.nvu-driver-paper,.nvu-driver-disclosure,.nvu-news-item,.nvu-news-notice,
+  .nvu-central-section,.nvu-central-summary,.nvu-central-action,.nvu-idle-menu-item,.nvu-senior-summary > button:not([aria-pressed=true]),
+  .nvu-senior-search,.nvu-senior-simulator,.nvu-senior-sq,.nvu-gamer-calendar,.nvu-gamer-simulator,.nvu-ranking-card,
+  .nvu-rota-plate,.nvu-rota-plate-sm,.nvu-inline-work-modes > div,.dark\:bg-nvu-surface:is(section,article,form,div,button),
+  [role=dialog].dark\:bg-nvu-page,[data-nvu-unified-profile-menu] .nvu-profile-menu-account) {
+  background-image: var(--nvu-glass);
+  box-shadow: var(--nvu-rim);
+}
+html.dark:root body :is(.nvu-central-section,.nvu-senior-summary,.nvu-driver-paper,.nvu-news-page,.nvu-rota-plate,.nvu-workspace-theme,
+ .nvu-wm-scope,.nvu-rota,.nvu-gamer-ranking,[data-nvu-unified-profile-menu]) :is(button,[role=tab]):is(:focus-visible,[aria-pressed=true],[aria-selected=true]) > svg {
+  filter: drop-shadow(0 0 4px #00e7dd66);
+}
+html.dark:root body :is(input:not([type=checkbox]):not([type=radio]),select,textarea):focus-visible {
+  border-color: var(--nvu-accent); box-shadow: 0 0 0 2px #0ff4df2b;
+}
+html.dark:root body :is(button,a).dark\:bg-nvu-accent:enabled,
+html.dark:root body .nvu-wm-scope .nvu-wm-chamfer:enabled {
+  filter: drop-shadow(0 0 4px #00ddd72b);
+}
+html.dark:root body .nvu-gamer-ranking {
+  --gamer-bg: var(--nvu-page); --gamer-panel: var(--nvu-surface); --gamer-panel-soft: var(--nvu-strip);
+  --gamer-accent: var(--nvu-accent); --gamer-border: var(--nvu-line);
+}
+html:root body .nvu-identity-stack > .nvu-driver-surface {
+  margin-top: 0 !important; padding-top: 0; border-radius: 0;
+}
+html:root body .nvu-identity-stack .nvu-driver-page-heading { margin-bottom: 10px; }
+html:root body .nvu-identity-stack .nvu-driver-page-heading + .nvu-identity-strip { margin-bottom: 14px; }
+html.dark:root body .nvu-identity-strip .nvu-operation-identity {
+  background-image: var(--nvu-glass); box-shadow: var(--nvu-rim);
 }

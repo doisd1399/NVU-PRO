@@ -185,7 +185,7 @@ try {
     assert(geometry.buttonGap >= 6 && geometry.buttonBottom >= 14, JSON.stringify(geometry));
     assert(await page.evaluate(() => { const b = document.querySelector(".nvu-idle-request-action"); return b.classList.contains("nvu-driver-start-work") && b.parentElement.classList.contains("nvu-driver-operation-timing") && getComputedStyle(b, "::after").animationName === "nvu-operation-start-reflection"; }), "Solicitar trabalho has the same style and animated reflection as Iniciar trabalho");
     // 1.0.675: o tema Rota vale em todo o app; o trilho do interruptor ligado é o verde-água translúcido do tema.
-    assert.equal(geometry.switchBackground, dark ? "rgba(94, 211, 199, 0.2)" : "rgba(15, 118, 128, 0.14)");
+    assert.equal(geometry.switchBackground, dark ? "rgba(18, 224, 218, 0.2)" : "rgba(15, 118, 128, 0.14)");
     assert.equal(await page.getByRole("button", { name: "Selecionar simulador", exact: true }).count(), 1);
     await page.evaluate(() => document.querySelector(".nvu-idle-request-action").scrollIntoView({ block: "center" }));
     await reset({ dark, view: "menu" });

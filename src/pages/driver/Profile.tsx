@@ -917,6 +917,9 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
           {(activeTab === "activity" || activeTab === "operations") && <p>Suas viagens e operações</p>}
         </div>
       </header>}
+      {identityStripPage && <ProfileHero variant="strip" compactIdentity scope="driver" name={currentUser.name} description="Motorista Parceiro"
+            image={resolveDriverPhoto(currentUser)} viewerId={currentUser.id} assetId={`driver-profile:${currentUser.id}`}
+            simulator={getSimulatorLabel(currentActiveCompany)} simulatorOpen={isSimulatorMenuOpen} onSimulator={() => setIsSimulatorMenuOpen(true)} />}
       {(activeTab === "activity" || activeTab === "operations") &&
         <div className="nvu-driver-tabs" aria-label="Tipo de atividade">
           <button type="button" aria-pressed={activeTab === "activity"} onClick={() => selectProfilePage("activity")}>Viagens</button>
@@ -955,9 +958,7 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
         {activeTab === "dashboard" && !landscapeDashboard ? <ProfileHero compactIdentity scope="driver" name={currentUser.name} description={currentUser.roles?.includes("admin") ? "Administrador" : "Motorista Parceiro"}
           image={resolveDriverPhoto(currentUser)} viewerId={currentUser.id} assetId={`driver-profile:${currentUser.id}`}
           simulator={getSimulatorLabel(currentActiveCompany)} simulatorOpen={isSimulatorMenuOpen} onSimulator={() => setIsSimulatorMenuOpen(!isSimulatorMenuOpen)} /> :
-          identityStripPage ? <ProfileHero variant="strip" compactIdentity scope="driver" name={currentUser.name} description="Motorista Parceiro"
-            image={resolveDriverPhoto(currentUser)} viewerId={currentUser.id} assetId={`driver-profile:${currentUser.id}`}
-            simulator={getSimulatorLabel(currentActiveCompany)} simulatorOpen={isSimulatorMenuOpen} onSimulator={() => setIsSimulatorMenuOpen(true)} /> :
+          identityStripPage ? null :
           <ProfileCoverHero scope="driver" profileId={currentUser.id} profile={currentUser} name={currentUser.name} description="Motorista Parceiro"
             avatar={resolveDriverPhoto(currentUser)} viewerId={currentUser.id} canEdit onEditAvatar={() => setIsEditProfileOpen(true)}
             simulator={getSimulatorLabel(currentActiveCompany)} simulatorOpen={isSimulatorMenuOpen} onSimulator={() => setIsSimulatorMenuOpen(true)} />}

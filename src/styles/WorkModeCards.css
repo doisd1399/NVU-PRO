@@ -3,21 +3,21 @@
    janela aberta pelo Perfil. Placas chanfradas com borda em degradê: o botão é a borda e ::before é o painel.
    Os tokens ficam no contêiner da lista (.nvu-wm-scope) para cada peça poder trocar a borda e o painel por variáveis. */
 :root.dark .nvu-wm-scope {
-  --wm-edge: linear-gradient(135deg, rgba(94,211,199,.85), rgba(94,211,199,.16) 38%, rgba(255,255,255,.07) 64%, rgba(94,211,199,.5));
-  --wm-panel: radial-gradient(130% 120% at 100% 0%, rgba(94,211,199,.2), transparent 58%), linear-gradient(165deg, #23282b, #171a1c 55%, #121415);
-  --wm-glow: rgba(94,211,199,.16); --wm-acc: #5ed3c7; --wm-acc-2: #2fa497; --wm-on-acc: #0b2523;
+  --wm-edge: linear-gradient(135deg, rgba(18,224,218,.85), rgba(18,224,218,.16) 38%, rgba(255,255,255,.07) 64%, rgba(18,224,218,.5));
+  --wm-panel: radial-gradient(130% 120% at 100% 0%, rgba(18,224,218,.2), transparent 58%), linear-gradient(165deg, #093536, #062022 55%, #041517);
+  --wm-glow: rgba(18,224,218,.16); --wm-acc: #12e0da; --wm-acc-2: #2fa497; --wm-on-acc: #0b2523;
   --wm-title: linear-gradient(180deg, #ffffff, #e6e8ea 55%, #aeb3b7); --wm-text: #eef0f1; --wm-desc: #c9ced1; --wm-muted: #a3a8ac;
-  --wm-lane: rgba(94,211,199,.3); --wm-stripes: rgba(94,211,199,.07); --wm-sheen: rgba(255,255,255,.11);
-  --wm-tile-edge: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.05) 50%, rgba(94,211,199,.28));
-  --wm-tile: linear-gradient(165deg, #202427, #181a1c); --wm-tile-hi: linear-gradient(165deg, #1d2a2a, #171b1c);
-  --wm-plate: linear-gradient(160deg, #2b3134, #1c1f21); --wm-plate-t: #5ed3c7;
+  --wm-lane: rgba(18,224,218,.3); --wm-stripes: rgba(18,224,218,.07); --wm-sheen: rgba(255,255,255,.11);
+  --wm-tile-edge: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.05) 50%, rgba(18,224,218,.28));
+  --wm-tile: linear-gradient(165deg, #0c3133, #061c1d); --wm-tile-hi: linear-gradient(165deg, #104342, #072325);
+  --wm-plate: linear-gradient(160deg, #104143, #08292b); --wm-plate-t: #12e0da;
   --wm-info: rgba(255,255,255,.11); --wm-info-t: #c9ced1; --wm-warn: rgba(255,193,107,.16); --wm-warn-t: #ffc16b;
 }
 :root:not(.dark) .nvu-wm-scope {
   --wm-edge: linear-gradient(135deg, rgba(15,118,128,.75), rgba(15,118,128,.18) 40%, rgba(23,23,23,.1) 66%, rgba(15,118,128,.45));
   --wm-panel: radial-gradient(130% 120% at 100% 0%, rgba(21,151,163,.13), transparent 58%), linear-gradient(165deg, #ffffff, #f6f8f8 60%, #eef3f3);
   --wm-glow: rgba(15,118,128,.14); --wm-acc: #0f7680; --wm-acc-2: #1597a3; --wm-on-acc: #ffffff;
-  --wm-title: linear-gradient(180deg, #2a2d30, #111213); --wm-text: #171717; --wm-desc: rgba(23,23,23,.68); --wm-muted: rgba(23,23,23,.55);
+  --wm-title: linear-gradient(180deg, #2a2d30, #020c0e); --wm-text: #171717; --wm-desc: rgba(23,23,23,.68); --wm-muted: rgba(23,23,23,.55);
   --wm-lane: rgba(15,118,128,.28); --wm-stripes: rgba(15,118,128,.06); --wm-sheen: rgba(255,255,255,.7);
   --wm-tile-edge: linear-gradient(135deg, rgba(23,23,23,.16), rgba(23,23,23,.08) 50%, rgba(15,118,128,.3));
   --wm-tile: linear-gradient(165deg, #ffffff, #f7f8f8); --wm-tile-hi: linear-gradient(165deg, #f3f9f9, #ffffff);
