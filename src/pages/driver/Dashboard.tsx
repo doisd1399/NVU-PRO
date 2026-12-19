@@ -1393,7 +1393,7 @@ function DashboardComponent({
   );
 
   return (
-    <div className={cn("space-y-3 sm:space-y-4 w-full max-w-7xl mx-auto pb-4 pt-0", currentOperationPage && "nvu-current-op-page")}>
+    <div className={cn("space-y-3 sm:space-y-4 w-full max-w-7xl mx-auto pb-4 pt-0", currentOperationPage && "nvu-current-op-page", isIntegrated && !operationCardOnly && !landscapeWorkspace && "nvu-work-portrait")}>
       {!operationCardOnly && <div className="nvu-current-back" data-testid="current-operation-back">
         <button type="button" onClick={() => { if (workDetail) setWorkPanel(null); else setCurrentOpen(false); }} aria-label={workDetail ? "Voltar ao trabalho atual" : "Voltar ao painel do motorista"}><ArrowLeft size={18} aria-hidden="true" /></button>
         <h2>Trabalho atual</h2>

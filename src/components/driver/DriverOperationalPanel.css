@@ -118,8 +118,8 @@ html:root .nvu-opg-heading-slashes > span {
   animation: nvu-opg-slash-signal 2.6s ease-in-out infinite;
 }
 
-html:root .nvu-opg-heading-slashes > span:nth-child(2) { animation-delay: .18s; }
-html:root .nvu-opg-heading-slashes > span:nth-child(3) { animation-delay: .36s; }
+html:root .nvu-opg-heading-slashes > span:nth-child(2) { animation-delay: 54ms; }
+html:root .nvu-opg-heading-slashes > span:nth-child(3) { animation-delay: 108ms; }
 
 html:root .nvu-opg-body {
   display: flex;
@@ -539,24 +539,173 @@ html:root .nvu-opg-card:active::before {
   }
 }
 
-/* Fundo ambiente exclusivo do Painel Operacional em pé. O banner, a placa e a dock ficam fora desta camada. */
-html:root .nvu-driver-surface[data-driver-operational-theme="true"]:has(.nvu-opg) {
-  background-color: #f1f5f4;
-  background-image:
-    radial-gradient(ellipse 100% 34% at 50% 0%, rgba(15,118,128,.10), transparent 72%),
-    radial-gradient(ellipse 78% 44% at 100% 72%, rgba(15,118,128,.055), transparent 76%),
-    linear-gradient(155deg, #f4f7f6 0%, #eef2f1 54%, #f3f5f4 100%);
-  background-repeat: no-repeat;
+/* A mesma faixa opaca atravessa a superfície, a reserva da dock e a área de gestos.
+   Só o brilho superior varia em altura. Não depende de background-attachment:fixed no WebView. */
+html:root .nvu-driver-surface[data-driver-operational-theme="true"],
+html:root .nvu-workspace-shell[data-driver-hero="true"] {
+  --panel-floor: linear-gradient(90deg, #ebf3f3, #f1f5f4 54%, #e9f2f2);
+  --panel-base: #f1f5f4;
+  --panel-halo: rgba(15,118,128,.11);
+  --panel-light: #0f7680;
+  --panel-glow: rgba(15,118,128,.18);
+  --panel-stroke: rgba(15,118,128,.28);
+  --panel-glass: linear-gradient(115deg,#e7f6f6,#fff 56%,#f1f8f8);
+  --panel-inset: linear-gradient(130deg,#fff,#edf6f6);
+  --panel-button: linear-gradient(105deg,#d2efef,#e6f8f8);
+}
+html.dark:root .nvu-driver-surface[data-driver-operational-theme="true"],
+html.dark:root .nvu-workspace-shell[data-driver-hero="true"] {
+  --panel-floor: linear-gradient(90deg,#112022,#111819 54%,#102023);
+  --panel-base: #111819;
+  --panel-halo: rgba(41,155,151,.19);
+  --panel-light: #72f5fa;
+  --panel-glow: rgba(50,227,240,.29);
+  --panel-stroke: rgba(113,226,231,.26);
+  --panel-glass: linear-gradient(115deg,#113034,#101e21 52%,#10282b);
+  --panel-inset: linear-gradient(130deg,#14272a,#0c191c);
+  --panel-button: linear-gradient(105deg,#104349,#103038 62%,#123d41);
 }
 
-html.dark:root .nvu-driver-surface[data-driver-operational-theme="true"]:has(.nvu-opg) {
-  background-color: #111819;
-  background-image:
-    radial-gradient(ellipse 96% 34% at 50% 0%, rgba(41,136,128,.18), transparent 72%),
-    radial-gradient(ellipse 78% 46% at 100% 70%, rgba(18,92,88,.13), transparent 76%),
-    radial-gradient(ellipse 72% 38% at 0% 100%, rgba(31,111,105,.09), transparent 75%),
-    linear-gradient(155deg, #171d1f 0%, #131a1b 48%, #111719 100%);
+html:root .nvu-driver-surface[data-driver-operational-theme="true"]:has(.nvu-opg, .nvu-work-portrait) {
+  background-color: var(--panel-base);
+  background-image: radial-gradient(ellipse 96% 45% at 50% 0%,var(--panel-halo),transparent 86%), var(--panel-floor);
   background-repeat: no-repeat;
+}
+@media (orientation: portrait) {
+  html:root body .nvu-workspace-shell[data-driver-hero="true"]:has(.nvu-driver-surface[data-driver-operational-theme="true"] :is(.nvu-opg,.nvu-work-portrait)),
+  html:root body .nvu-workspace-shell[data-driver-hero="true"]:has(.nvu-driver-surface[data-driver-operational-theme="true"] :is(.nvu-opg,.nvu-work-portrait)) > :is(.nvu-workspace-dock-space,.nvu-workspace-dock-region) {
+    background-image: var(--panel-floor) !important;
+  }
+}
+
+/* A luz acompanha o estado real. A chave desligada e o acesso sem operação ficam neutros. */
+html.dark:root .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-opg {
+  --opg-acc: var(--panel-light);
+  --opg-acc-soft: var(--panel-glow);
+  --opg-sheen: rgba(44,201,212,.13);
+  --opg-current-fill: linear-gradient(108deg,#0c1a1d,#0e292d 54%,#103137);
+}
+html:root .nvu-driver-surface[data-driver-operational-theme="true"] :is(.nvu-driver-idle-workspace[data-opg-layout],.nvu-work-portrait) .nvu-driver-status-row {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  border-color: var(--panel-stroke);
+  background-image: var(--panel-glass);
+  box-shadow: inset 3px 0 var(--panel-stroke),inset 0 0 0 1px var(--panel-stroke);
+}
+html:root .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-work-portrait .nvu-driver-op-card > .nvu-driver-status-row {
+  padding: 3px 11px;
+  min-height: 34px;
+  border: 0;
+}
+html:root .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-work-portrait .nvu-driver-status-label {
+  font: italic 800 12px/1 var(--rh-saira);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+html:root .nvu-driver-surface[data-driver-operational-theme="true"] :is(.nvu-driver-idle-workspace[data-opg-layout],.nvu-work-portrait) .nvu-driver-status-row:has(input:checked:enabled) {
+  box-shadow: inset 3px 0 var(--panel-light),inset 0 0 0 1px var(--panel-stroke);
+}
+html:root .nvu-driver-surface[data-driver-operational-theme="true"] :is(.nvu-driver-idle-workspace[data-opg-layout],.nvu-work-portrait) .nvu-driver-status-row:has(input:checked:enabled) .nvu-driver-status-dot,
+html:root .nvu-driver-surface[data-driver-operational-theme="true"] :is(.nvu-driver-idle-workspace[data-opg-layout],.nvu-work-portrait) .nvu-driver-status-row input:checked:enabled + .nvu-driver-status-switch::after {
+  background: var(--panel-light) !important;
+  border-color: transparent !important;
+  box-shadow: 0 0 0 3px var(--panel-glow),0 0 10px var(--panel-glow);
+}
+html:root .nvu-driver-surface[data-driver-operational-theme="true"] :is(.nvu-driver-idle-workspace[data-opg-layout],.nvu-work-portrait) .nvu-driver-status-row input:checked:enabled + .nvu-driver-status-switch {
+  background: var(--panel-glow) !important;
+  box-shadow: inset 0 0 0 1px var(--panel-stroke);
+}
+
+html:root .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-opg :is(.nvu-opg-feature-go,.nvu-opg-current:enabled .nvu-opg-current-go,.nvu-opg-current:enabled .nvu-opg-current-icon) {
+  color: var(--panel-light);
+  filter: drop-shadow(0 0 4px var(--panel-glow));
+}
+html:root .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-opg-heading-slashes,
+html:root .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-opg-heading-rule {
+  filter: drop-shadow(0 0 3px var(--panel-glow));
+}
+html:root .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-opg-current:enabled,
+html:root .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-opg-shortcut {
+  background-image: linear-gradient(135deg,var(--panel-stroke),transparent 48%,var(--panel-stroke));
+}
+
+/* Trabalho atual conserva a foto, a hierarquia das ações e as cores de aviso. */
+html:root body .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-work-portrait .nvu-driver-op-card.nvu-central-operation {
+  position: relative;
+  --central-accent: var(--panel-light);
+  border-color: var(--panel-stroke);
+  background-image: linear-gradient(135deg,var(--panel-light) 0 calc(var(--work-cut)*.707),transparent calc(var(--work-cut)*.707 + 1px)),
+    linear-gradient(-45deg,var(--panel-light) 0 calc(var(--work-cut)*.707),transparent calc(var(--work-cut)*.707 + 1px)),var(--panel-inset);
+}
+html:root body .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-work-portrait :is(.nvu-current-back button,.nvu-central-paint-button,.nvu-central-operation-name,.nvu-central-operation-stats,.nvu-work-detail) {
+  background-image: var(--panel-glass);
+  border-color: var(--panel-stroke);
+  box-shadow: inset 0 0 0 1px var(--panel-stroke);
+}
+html:root body .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-work-portrait :is(.nvu-current-back button svg,.nvu-central-paint-button svg,.nvu-central-operation-info svg,.nvu-driver-start-work:enabled svg,.nvu-central-operation-metrics > div:last-child strong) {
+  color: var(--panel-light);
+  filter: drop-shadow(0 0 4px var(--panel-glow));
+}
+html:root body .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-work-portrait .nvu-current-back h2 {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 10px;
+}
+html:root body .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-work-portrait .nvu-current-back h2::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg,var(--panel-light),transparent);
+  box-shadow: 0 0 5px var(--panel-glow);
+}
+html:root .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-work-portrait .nvu-driver-start-work:enabled {
+  background: var(--panel-button);
+  border-color: var(--panel-light);
+  box-shadow: inset 0 0 10px var(--panel-glow),0 0 6px var(--panel-glow);
+}
+
+/* O reflexo ocupa só uma faixa de 1px. O conteúdo mantém suas coordenadas. */
+.nvu-edge-light { display: none; }
+.nvu-driver-surface[data-driver-operational-theme="true"] .nvu-edge-light {
+  display: block;
+  position: absolute;
+  pointer-events: none;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  overflow: hidden;
+  opacity: .68;
+}
+.nvu-driver-surface[data-driver-operational-theme="true"] :is(button:disabled,.nvu-driver-status-row:not(:has(input:checked:enabled))) > .nvu-edge-light { display: none; }
+.nvu-driver-surface[data-driver-operational-theme="true"] .nvu-edge-light::before {
+  content: "";
+  display: block;
+  width: 30%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--panel-light), transparent);
+  transform: translateX(95%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-ops-card-panel[data-nvu-panel-active="true"] :is(button:enabled,.nvu-driver-op-card,.nvu-driver-status-row:has(input:checked:enabled)) > .nvu-edge-light::before {
+    animation: nvu-edge-travel 7.6s ease-in-out infinite;
+    animation-delay: var(--glint-delay,0s);
+  }
+  .nvu-opg-feature-row { --glint-delay: 1s; }
+  .nvu-opg-shortcuts { --glint-delay: 2s; }
+  .nvu-opg-card:nth-child(2) { --glint-delay: 1.5s; }
+  .nvu-opg-shortcut:nth-child(2) { --glint-delay: 2.25s; }
+  .nvu-opg-shortcut:nth-child(3) { --glint-delay: 2.5s; }
+  .nvu-opg-shortcut:nth-child(4) { --glint-delay: 3s; }
+  .nvu-driver-status-row { --glint-delay: -1s; }
+}
+@keyframes nvu-edge-travel {
+  0%, 43%, 100% { opacity: 0; }
+  0% { transform: translateX(-100%); }
+  14%, 27% { opacity: 1; }
+  43%, 100% { transform: translateX(335%); }
 }
 
 /* Entrada contida, com a cadência de movimento usada na Arena NVU. */
@@ -565,19 +714,19 @@ html:root .nvu-opg-current,
 html:root .nvu-opg-feature,
 html:root .nvu-opg-shortcut {
   animation-name: nvu-opg-enter;
-  animation-duration: .62s;
+  animation-duration: .32s;
   animation-timing-function: cubic-bezier(.2,.8,.2,1);
   animation-fill-mode: both;
 }
 
-html:root .nvu-opg-heading { animation-delay: .02s; }
-html:root .nvu-opg-current { animation-delay: .08s; }
-html:root .nvu-opg-feature:nth-child(1) { animation-delay: .17s; }
-html:root .nvu-opg-feature:nth-child(2) { animation-delay: .25s; }
-html:root .nvu-opg-shortcut:nth-child(1) { animation-delay: .33s; }
-html:root .nvu-opg-shortcut:nth-child(2) { animation-delay: .39s; }
-html:root .nvu-opg-shortcut:nth-child(3) { animation-delay: .45s; }
-html:root .nvu-opg-shortcut:nth-child(4) { animation-delay: .51s; }
+html:root .nvu-opg-heading { animation-delay: 6ms; }
+html:root .nvu-opg-current { animation-delay: 24ms; }
+html:root .nvu-opg-feature:nth-child(1) { animation-delay: 51ms; }
+html:root .nvu-opg-feature:nth-child(2) { animation-delay: 75ms; }
+html:root .nvu-opg-shortcut:nth-child(1) { animation-delay: 99ms; }
+html:root .nvu-opg-shortcut:nth-child(2) { animation-delay: 117ms; }
+html:root .nvu-opg-shortcut:nth-child(3) { animation-delay: 135ms; }
+html:root .nvu-opg-shortcut:nth-child(4) { animation-delay: 153ms; }
 
 html:root .nvu-opg-feature,
 html:root .nvu-opg-shortcut,
@@ -588,7 +737,7 @@ html:root .nvu-opg-current {
 html:root .nvu-opg-feature:not(:disabled):active,
 html:root .nvu-opg-shortcut:not(:disabled):active,
 html:root .nvu-opg-current:not(:disabled):active {
-  transform: translateY(1px) scale(.99);
+  filter: brightness(1.08);
 }
 
 html:root .nvu-opg-feature-go svg,
@@ -610,14 +759,14 @@ html:root .nvu-opg-current-go svg {
 }
 
 @keyframes nvu-opg-slash-signal {
-  0%, 100% { opacity: .58; filter: brightness(.92); }
-  38% { opacity: 1; filter: brightness(1.32) drop-shadow(0 0 3px var(--opg-acc-soft)); }
-  68% { opacity: .76; filter: brightness(1.06); }
+  0%, 100% { opacity: .54; }
+  38% { opacity: 1; }
+  68% { opacity: .76; }
 }
 
 @keyframes nvu-opg-enter {
-  from { opacity: 0; transform: translate3d(0, 9px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
+  from { opacity: .55; }
+  to { opacity: 1; }
 }
 
 /* A página retida não mantém animações rodando enquanto outra aba está ativa. */

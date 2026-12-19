@@ -446,6 +446,7 @@ export default function DriverLayout() {
   return (
     <OperationRecoveryContext.Provider value={operationRecovery}>
     <div
+      data-driver-hero={isDriverHeroRoute ? "true" : undefined}
       data-nvu-native-android={nativeAndroid ? "true" : "false"}
       className={cn(
         "nvu-workspace-shell min-h-screen bg-gray-50 dark:bg-nvu-page flex flex-col text-gray-900 dark:text-nvu-text font-sans",

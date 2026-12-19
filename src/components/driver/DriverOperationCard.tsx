@@ -143,6 +143,7 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
   }
 
   return <section className="order-3 nvu-driver-op-card nvu-central-palette nvu-central-operation mb-3 sm:mb-4 mt-0" data-pro-invite={showProPanel ? "true" : "false"} aria-label="Operação atual" data-testid="driver-operation-card">
+    <span className="nvu-edge-light" aria-hidden="true" />
     {photoBlock}
     {figures}
     <div className="nvu-central-vehicle-line nvu-current-operation-vehicle">

@@ -227,6 +227,7 @@ export function DriverOperationalPanel({ hasCurrent, onCurrent, accesses }: {
         aria-label={item.description ? item.title + ". " + item.description : item.title}
         onClick={access.onSelect}
       >
+        <span className="nvu-edge-light" aria-hidden="true" />
         <span className="nvu-opg-feature-icon" aria-hidden="true"><Icon className="nvu-opg-feature-icon-svg" /></span>
         <span className="nvu-opg-feature-copy">
           <span className="nvu-opg-feature-title">
@@ -254,6 +255,7 @@ export function DriverOperationalPanel({ hasCurrent, onCurrent, accesses }: {
         aria-label={item.title}
         onClick={access.onSelect}
       >
+        <span className="nvu-edge-light" aria-hidden="true" />
         <span className="nvu-opg-shortcut-icon" aria-hidden="true"><Icon className="nvu-opg-shortcut-icon-svg" /></span>
         <strong>{item.title}</strong>
         <span className="nvu-opg-shortcut-accent" aria-hidden="true" />
@@ -277,6 +279,7 @@ export function DriverOperationalPanel({ hasCurrent, onCurrent, accesses }: {
           disabled={!hasCurrent}
           onClick={onCurrent}
         >
+          <span className="nvu-edge-light" aria-hidden="true" />
           <span className="nvu-opg-current-side" aria-hidden="true">
             <RouteMarks className="nvu-opg-current-icon" />
           </span>

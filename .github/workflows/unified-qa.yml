@@ -1,7 +1,7 @@
-name: NVU unified 1.0.700 - QA, signed APK and portable Windows
+name: NVU unified 1.0.702 - QA, signed APK and portable Windows
 on:
   push:
-    branches: ['integration/nvu-complete-20261212']
+    branches: ['integration/nvu-complete-20261212', 'fix/nvu-b91-ciano-702']
     paths:
       - 'src/**'
       - 'functions/src/**'
@@ -27,7 +27,79 @@ concurrency:
   group: nvu-unified-qa-temporal-fix-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  visual-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Instalar dependências e preparar recursos de QA
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix functions ci --no-audit --no-fund
+          npm run qa:setup
+          npx playwright install --with-deps chromium
+      - name: Preparar plugin e fixtures Windows exigidos pela suíte completa
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++-mingw-w64-x86-64-posix nsis
+          npm --prefix desktop/windows ci --omit=dev --ignore-scripts --no-audit --no-fund
+          NVU_WINDOWS_CROSS=1 npm --prefix desktop/windows run plugin:build
+          cd desktop/windows/tests/fixtures
+          makensis -V2 nsis-crc.nsi
+      - name: Typecheck, lint e build Web
+        run: |
+          npx tsc --noEmit -p .
+          npm run lint
+          npm run build
+      - name: Iniciar emuladores Firebase para os testes visuais
+        run: |
+          nohup npx firebase emulators:start --config firebase.e2e.json --only auth,firestore,storage,functions --project demo-nvu-v36-4-staging > "$RUNNER_TEMP/nvu-firebase-emulators.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/nvu-firebase-emulators.pid"
+          ready=0
+          for attempt in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8085/ >/dev/null 2>&1 && curl -fsS http://127.0.0.1:9099/ >/dev/null 2>&1; then ready=1; break; fi
+            sleep 2
+          done
+          if [[ "$ready" != 1 ]]; then cat "$RUNNER_TEMP/nvu-firebase-emulators.log"; exit 1; fi
+      - name: Testes específicos do Painel do Motorista
+        env:
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8085
+          FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+          FIREBASE_STORAGE_EMULATOR_HOST: 127.0.0.1:9199
+          GCLOUD_PROJECT: demo-nvu-v36-4-staging
+        run: |
+          node scripts/test-arena-beta-access.mjs
+          node scripts/test-driver-idle-panel-492.mjs
+          node scripts/test-rota-675-driver-ui.mjs
+      - name: Encerrar emuladores de teste
+        if: always()
+        run: |
+          if [[ -f "$RUNNER_TEMP/nvu-firebase-emulators.pid" ]]; then kill "$(cat "$RUNNER_TEMP/nvu-firebase-emulators.pid")" 2>/dev/null || true; fi
+          pkill -f 'firebase emulators:start' 2>/dev/null || true
+      - name: QA completo da fonte atual (sem APK e sem release)
+        run: npm run qa
+      - name: Guardar relatórios e capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvu-driver-panel-visual-qa
+          path: |
+            qa/results/
+            verification/rota-675/
+            verification/driver-idle-panel-492/
+            reports/driver-idle-panel-492.json
+          if-no-files-found: warn
+          retention-days: 14
   qa-and-release:
+    needs: visual-qa
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -156,7 +228,7 @@ jobs:
             echo "NVU_BUILD_ENV=github-actions"
             echo "NVU_BUILD_ID=$GITHUB_RUN_ID"
           } >> "$GITHUB_ENV"
-      - name: Compilar, assinar e validar APK release 1.0.700
+      - name: Compilar, assinar e validar APK release 1.0.702
         if: steps.signing.outputs.ready == 'true'
         run: bash scripts/android-release.sh
       - name: Validar contrato visual horizontal R2
@@ -196,7 +268,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nvu-pro-1.0.700-B${{ github.run_number }}-A${{ github.run_attempt }}-signed-release
+          name: nvu-pro-1.0.702-B${{ github.run_number }}-A${{ github.run_attempt }}-signed-release
           path: |
             dist-apk/NVU-PRO-*-B${{ github.run_number }}-A${{ github.run_attempt }}-RELEASE.apk
             dist-apk/SHA256.txt
@@ -210,6 +282,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
   windows:
+    if: github.ref == 'refs/heads/integration/nvu-complete-20261212'
     uses: ./.github/workflows/windows-matched-release.yml
     permissions:
       contents: write
@@ -223,7 +296,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: nvu-pro-1.0.700-B${{ github.run_number }}-A${{ github.run_attempt }}-signed-release
+          name: nvu-pro-1.0.702-B${{ github.run_number }}-A${{ github.run_attempt }}-signed-release
           path: signed
       - name: Verificar e reunir APK e ZIP no mesmo rascunho restrito
         env:
@@ -231,7 +304,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          version=1.0.700
+          version=1.0.702
           build="B$GITHUB_RUN_NUMBER-A$GITHUB_RUN_ATTEMPT"
           tag="windows-$version-$build-$GITHUB_RUN_ID"
           apk="NVU-PRO-$version-$build-RELEASE.apk"

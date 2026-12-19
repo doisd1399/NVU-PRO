@@ -190,7 +190,30 @@ try{
  });
  await check('Os sete acessos levam aos mesmos destinos de antes; Status e barra de navegação continuam funcionando',async()=>{
   const back=async()=>{await page.getByRole('button',{name:'Voltar ao painel do motorista'}).first().click();await page.locator('.nvu-opg').waitFor();await tick();};
-  await page.locator('.nvu-opg-current').click();await page.getByTestId('current-operation-back').waitFor();await back();
+  const checkLighting=async selector=>{
+   const state=await page.evaluate(selector=>{
+    const surface=document.querySelector('.nvu-driver-surface[data-driver-operational-theme="true"]');
+    const footer=document.querySelector('.nvu-workspace-shell[data-driver-hero="true"] > .nvu-workspace-dock-region');
+    const card=surface.querySelector(selector);
+    const strip=card.querySelector(':scope > .nvu-edge-light');
+    return {floor:getComputedStyle(footer).backgroundImage,surface:getComputedStyle(surface).backgroundImage,
+     status:getComputedStyle(surface.querySelector('.nvu-driver-status-row')).backgroundImage,
+     motion:getComputedStyle(strip,'::before').animationName,events:getComputedStyle(strip).pointerEvents};
+   },selector);
+   assert.match(state.floor,/linear-gradient/);
+   assert(state.surface.endsWith(state.floor),JSON.stringify(state));
+   assert.match(state.status,/linear-gradient/);
+   assert.equal(state.events,'none');
+   assert.equal(state.motion,'nvu-edge-travel');
+  };
+  await checkLighting('.nvu-opg-current');
+  await page.locator('.nvu-opg-current').click();await page.getByTestId('current-operation-back').waitFor();
+  await checkLighting('.nvu-work-portrait .nvu-driver-op-card');
+  await page.screenshot({path:path.join(output,'trabalho-atual-escuro.png')});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await page.locator('.nvu-work-portrait .nvu-driver-op-card > .nvu-edge-light').evaluate(n=>getComputedStyle(n,'::before').animationName),'none');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await back();
   for(const [item,title] of [['works','Trabalhos'],['history','Histórico de operações'],['achievements','Conquistas']]){
    await page.locator(`.nvu-opg-card[data-item="${item}"]`).click();assert.equal(await page.locator('.nvu-idle-subhead h2').textContent(),title,item);await back();}
   for(const [item,pathname,state] of [['wallet','/driver/recompensas'],['competitions','/driver/competicoes'],['profile','/driver/profile',{profileTab:'profile'}]]){
