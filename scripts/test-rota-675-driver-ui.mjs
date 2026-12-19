@@ -205,6 +205,25 @@ try{
    assert.match(state.status,/linear-gradient/);
    assert.equal(state.events,'none');
    assert.equal(state.motion,'nvu-edge-travel');
+   // O espaço que sobra após uma operação curta também precisa continuar a cor da dock.
+   const shot=await page.screenshot({scale:'css'});
+   const seam=await page.evaluate(async png=>{
+    const image=new Image();
+    image.src='data:image/png;base64,'+png;
+    await image.decode();
+    const canvas=document.createElement('canvas');
+    canvas.width=image.width;canvas.height=image.height;
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(image,0,0);
+    const y=Math.round(document.querySelector('.nvu-workspace-shell[data-driver-hero="true"] > .nvu-workspace-dock-region').getBoundingClientRect().top);
+    const sample=(x,row)=>[...ctx.getImageData(x,row,1,1).data].slice(0,3);
+    return [4,image.width-5].map(x=>{
+     const floor=sample(x,y+2);
+     const delta=Math.max(...Array.from({length:48},(_,i)=>Math.max(...sample(x,y-i-1).map((v,k)=>Math.abs(v-floor[k])))));
+     return {x,y,floor,delta};
+    });
+   },shot.toString('base64'));
+   assert(seam.every(side=>side.delta<=4),JSON.stringify(seam));
   };
   await checkLighting('.nvu-opg-current');
   await page.locator('.nvu-opg-current').click();await page.getByTestId('current-operation-back').waitFor();

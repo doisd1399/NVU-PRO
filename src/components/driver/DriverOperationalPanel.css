@@ -573,7 +573,8 @@ html:root .nvu-driver-surface[data-driver-operational-theme="true"]:has(.nvu-opg
 }
 @media (orientation: portrait) {
   html:root body .nvu-workspace-shell[data-driver-hero="true"]:has(.nvu-driver-surface[data-driver-operational-theme="true"] :is(.nvu-opg,.nvu-work-portrait)),
-  html:root body .nvu-workspace-shell[data-driver-hero="true"]:has(.nvu-driver-surface[data-driver-operational-theme="true"] :is(.nvu-opg,.nvu-work-portrait)) > :is(.nvu-workspace-dock-space,.nvu-workspace-dock-region) {
+  html:root body .nvu-workspace-shell[data-driver-hero="true"]:has(.nvu-driver-surface[data-driver-operational-theme="true"] :is(.nvu-opg,.nvu-work-portrait)) > :is(.nvu-workspace-dock-space,.nvu-workspace-dock-region),
+  html:root body .nvu-workspace-shell[data-driver-hero="true"] :is(.nvu-native-content,.nvu-driver-workspace[data-profile-page="dashboard"]):has(.nvu-driver-surface[data-driver-operational-theme="true"] :is(.nvu-opg,.nvu-work-portrait)) {
     background-image: var(--panel-floor) !important;
   }
 }
