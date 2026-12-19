@@ -1,12 +1,12 @@
 {
-  "functionalRelease": "NVU-PRO-RELIABILITY-1.0.704",
-  "androidVersion": "1.0.704",
-  "androidVersionCode": 704,
-  "webVersion": "2.3.354",
+  "functionalRelease": "NVU-PRO-RELIABILITY-1.0.705",
+  "androidVersion": "1.0.705",
+  "androidVersionCode": 705,
+  "webVersion": "2.3.355",
   "capacitorRuntime": "local",
   "otaEnabled": false,
   "otaManifestUrl": "",
-  "otaChannelPolicy": "production-704 (OTA disabled)",
+  "otaChannelPolicy": "production-705 (OTA disabled)",
   "netlifyUrl": "",
   "nativeBundleImmutable": true
 }

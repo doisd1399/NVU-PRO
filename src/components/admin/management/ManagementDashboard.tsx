@@ -6,6 +6,7 @@ import { ArrowRight, Bell, ChevronRight, BellRing, CalendarDays, ChevronDown, Cl
 import "./ManagementDashboard.css";
 import "../../../styles/HomeRota.css";
 import { useVisibleListFit } from "../../../hooks/useVisibleListFit";
+import { CentralPortrait } from "./CentralPortrait";
 
 export type ManagementAction = "operations" | "assign" | "activeJobs" | "teams" | "hr" | "fleet" | "trips" | "partnerships" | "rewards" | "competitions";
 const actions = [
@@ -76,7 +77,14 @@ export function ManagementDashboard({ periodLabel, periodDescription, onPeriod, 
   const listRef = useRef<HTMLDivElement>(null);
   // Tema Rota só enquanto a Central de gestão está à vista (o painel fica retido ao trocar de aba).
   const horizontal = useHorizontalLayout() && !!onNotifications;
-  useVisibleListFit(listRef, active && !horizontal);
+  useVisibleListFit(listRef, false);
+  // Em pé: o layout aprovado da 1.0.705 (CentralPortrait). Deitado continua o layout R2 abaixo.
+  if (!horizontal) return <div className="nvu-central-dashboard" data-testid="management-dashboard" data-horizontal={false} data-cg="portrait">
+    <CentralPortrait periodLabel={periodLabel} periodDescription={periodDescription} onPeriod={onPeriod} earnings={earnings} tripCount={tripCount}
+      metricsPending={metricsPending} goal={goal} onGoal={onGoal} activeJobsCount={activeJobsCount} onAction={onAction} onIntent={onIntent}
+      partnershipAlert={partnershipAlert} hrPending={hrPending} active={active} />
+    {(loading || refreshing) && <p role="status" className="nvu-central-sync-status">Atualizando dados da empresa…</p>}
+  </div>;
   return <div className="nvu-central-dashboard" data-testid="management-dashboard" data-horizontal={horizontal}>
     <section className="nvu-central-section nvu-central-summary" aria-labelledby={`${id}-summary`}>
       <div className="nvu-central-section-heading nvu-central-summary-heading">

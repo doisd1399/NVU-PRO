@@ -1,0 +1,344 @@
+/* Central de gestão em pé (1.0.705): layout aprovado no tema do Painel do motorista.
+   Tudo aqui vale só para o novo layout (.nvu-cg / data-cg="portrait"); o layout deitado (R2/A3) e as outras páginas
+   não mudam. Animações só com transform/opacity, sem mexer em medidas; a estrutura da página é estática. */
+
+/* ── tokens ── */
+.nvu-central-dashboard[data-cg] {
+  --cg-teal: #19e3d6; --cg-teal2: #0fb8ad; --cg-text: #f2f7f7; --cg-muted: #a9bdbd; --cg-soft: #d6e6e5;
+  --cg-edge: rgba(40,205,195,.32); --cg-edge-strong: rgba(40,205,195,.38); --cg-glow: rgba(25,227,214,.6);
+  --cg-frame-a: #073c3d; --cg-frame-b: #04292b; --cg-frame-c: #031d20; --cg-frame-sheen: rgba(10,95,95,.55);
+  --cg-frame-line: rgba(30,220,208,.6); --cg-frame-halo: rgba(25,227,214,.12);
+  --cg-goal-edge: rgba(40,205,195,.26);
+  --cg-goal-fill: radial-gradient(80% 90% at 0 0,rgba(14,88,88,.18),transparent 70%),linear-gradient(180deg,#042326,#031c1e);
+  --cg-track: rgba(255,255,255,.07);
+  --cg-bar: linear-gradient(90deg,#11b3a8,#19e3d6); --cg-bar-glow: 0 0 10px rgba(25,227,214,.8);
+  --cg-wide-fill: radial-gradient(80% 100% at 0 0,rgba(10,80,80,.45),transparent 70%),linear-gradient(160deg,#052a2c,#021619);
+  --cg-tile-fill: radial-gradient(90% 70% at 0 0,rgba(12,80,80,.55),transparent 70%),linear-gradient(165deg,#042628,#021518);
+  --cg-go-fill: rgba(2,30,32,.8); --cg-go-edge: rgba(40,205,195,.22);
+  --cg-press: rgba(120,255,247,.09); --cg-glint: rgba(150,255,250,.5);
+  --cg-badge-text: #032224; --cg-curve: 25,227,214; --cg-value-shadow: 0 0 16px rgba(25,227,214,.18);
+  --cg-saira: var(--rh-saira, "Saira NVU", "Saira", system-ui, sans-serif);
+  --cg-ui: var(--rh-ui, "Urbanist", system-ui, sans-serif);
+  gap: 0;
+}
+html:not(.dark) .nvu-central-dashboard[data-cg] {
+  --cg-teal: #0f7680; --cg-teal2: #0f8a8f; --cg-text: #0b2a2c; --cg-muted: #4f6d6e; --cg-soft: #31504f;
+  --cg-edge: rgba(15,118,128,.26); --cg-edge-strong: rgba(15,118,128,.34); --cg-glow: rgba(15,118,128,.32);
+  --cg-frame-a: #e2f0ef; --cg-frame-b: #ecf5f4; --cg-frame-c: #f4f8f7; --cg-frame-sheen: rgba(18,170,165,.14);
+  --cg-frame-line: rgba(15,118,128,.5); --cg-frame-halo: rgba(15,118,128,.07);
+  --cg-goal-edge: rgba(15,118,128,.24);
+  --cg-goal-fill: radial-gradient(80% 90% at 0 0,rgba(18,170,165,.09),transparent 70%),linear-gradient(180deg,#f6fafa,#eef6f5);
+  --cg-track: rgba(15,118,128,.12);
+  --cg-bar: linear-gradient(90deg,#0f8a8f,#14b3ab); --cg-bar-glow: 0 0 6px rgba(20,179,171,.35);
+  --cg-wide-fill: radial-gradient(80% 100% at 0 0,rgba(18,170,165,.12),transparent 70%),linear-gradient(160deg,#eef6f5,#f8fbfa);
+  --cg-tile-fill: radial-gradient(90% 70% at 0 0,rgba(18,170,165,.13),transparent 70%),linear-gradient(165deg,#edf5f4,#f8fbfa);
+  --cg-go-fill: #ffffff; --cg-go-edge: rgba(15,118,128,.22);
+  --cg-press: rgba(15,118,128,.07); --cg-glint: rgba(15,150,150,.35);
+  --cg-badge-text: #ffffff; --cg-curve: 15,118,128; --cg-value-shadow: none;
+}
+
+/* ── página (título, descrição, empresa e simulador) ── */
+html:root body .nvu-central-page:has(.nvu-cg[data-cg-active="true"]) {
+  --cg-page-text: #ffffff; --cg-page-muted: #dfe9e9; --cg-page-acc: #19e3d6; --cg-page-edge: rgba(40,205,195,.38);
+}
+html:root:not(.dark) body .nvu-central-page:has(.nvu-cg[data-cg-active="true"]) {
+  --cg-page-text: #0b2a2c; --cg-page-muted: #3f5e5f; --cg-page-acc: #0f7680; --cg-page-edge: rgba(15,118,128,.34);
+}
+html:root body .nvu-central-page:has(.nvu-cg[data-cg-active="true"]) .nvu-workspace-page-title { padding: clamp(10px, 2dvh, 17px) 0 0 !important; }
+html:root body .nvu-central-page:has(.nvu-cg[data-cg-active="true"]) .nvu-workspace-page-heading h1 {
+  font: italic 800 26.5px/1 var(--rh-saira, "Saira NVU", "Saira", sans-serif); font-stretch: 80%; letter-spacing: .2px; text-transform: uppercase;
+  background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--cg-page-text); -webkit-text-fill-color: currentColor;
+  text-shadow: 0 0 18px rgba(25,227,214,.12);
+}
+html:root:not(.dark) body .nvu-central-page:has(.nvu-cg[data-cg-active="true"]) .nvu-workspace-page-heading h1 { text-shadow: none; }
+html:root body .nvu-central-page:has(.nvu-cg[data-cg-active="true"]) .nvu-workspace-page-heading .nvu-workspace-page-title > p {
+  margin-top: 8px; color: var(--cg-page-muted); font: 500 14px/1.2 var(--rh-ui, "Urbanist", sans-serif);
+}
+html:root body .nvu-central-page:has(.nvu-cg[data-cg-active="true"]) .nvu-central-company-row {
+  display: flex; align-items: center; gap: 12px; min-height: 40px; margin: clamp(10px, 2dvh, 18px) 0 0;
+}
+html:root body .nvu-central-page:has(.nvu-cg[data-cg-active="true"]) .nvu-central-company-name { gap: 12px; }
+html:root body .nvu-central-page:has(.nvu-cg[data-cg-active="true"]) .nvu-central-company-name::before {
+  width: 5px; height: 21px; clip-path: none; background: var(--cg-page-acc); box-shadow: 0 0 8px rgba(25,227,214,.6);
+}
+html:root body .nvu-central-page:has(.nvu-cg[data-cg-active="true"]) .nvu-central-company-name h2 {
+  overflow: hidden; color: var(--cg-page-text); font: 700 18.5px/1.1 var(--rh-ui, "Urbanist", sans-serif); letter-spacing: -.2px; text-overflow: ellipsis; white-space: nowrap;
+}
+html:root body .nvu-central-page:has(.nvu-cg[data-cg-active="true"]) .nvu-central-simulator {
+  display: flex; align-items: center; gap: 12px; height: 34px; min-height: 34px; margin-left: auto; padding: 0 10px 0 14px;
+  border: 1px solid var(--cg-page-edge) !important; border-radius: 10px; background: transparent !important; box-shadow: none !important;
+  color: var(--cg-page-text); font: italic 800 15px/1 var(--rh-saira, "Saira NVU", "Saira", sans-serif); font-stretch: 86%; letter-spacing: .6px;
+  -webkit-tap-highlight-color: transparent; transition: transform 90ms ease-out;
+}
+html:root body .nvu-central-page:has(.nvu-cg[data-cg-active="true"]) .nvu-central-simulator svg { color: var(--cg-page-muted); }
+html:root body .nvu-central-page:has(.nvu-cg[data-cg-active="true"]) .nvu-central-simulator:active { transform: scale(.96); }
+html:root body .nvu-central-page:has(.nvu-cg[data-cg-active="true"]) .nvu-central-stack { padding-inline: 14px; }
+
+/* ── fundo da página, cabeçalho e dock (tema do Painel do motorista, só com a Central à vista) ── */
+html.dark:root body :is(.nvu-workspace-shell:has([data-nvu-active-route] .nvu-cg[data-cg-active="true"]),
+  .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(.nvu-cg[data-cg-active="true"])) {
+  background:
+    radial-gradient(120% 380px at 50% 110px, rgba(6,62,62,.40), transparent 70%) no-repeat,
+    radial-gradient(110% 240px at 50% 100%, rgba(5,48,50,.27), transparent 75%) no-repeat,
+    linear-gradient(180deg,#011416 0,#011315 150px,#011113 420px,#011113 700px,#011012 100%) !important;
+}
+html.dark:root body :is(.nvu-workspace-shell:has([data-nvu-active-route] .nvu-cg[data-cg-active="true"]),
+  .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(.nvu-cg[data-cg-active="true"])) :is(.nvu-native-main,.nvu-native-shell,.nvu-native-content,.nvu-admin-shell-content,.nvu-route-content,.nvu-central-page) {
+  background: transparent !important;
+}
+html.dark:root body :is(.nvu-workspace-shell:has([data-nvu-active-route] .nvu-cg[data-cg-active="true"]),
+  .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(.nvu-cg[data-cg-active="true"])) [data-nvu-retained-route] :is(.nvu-central-page) {
+  background: transparent !important;
+}
+html.dark:root body :is(.nvu-workspace-shell:has([data-nvu-active-route] .nvu-cg[data-cg-active="true"]),
+  .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(.nvu-cg[data-cg-active="true"])) > :is(.nvu-workspace-dock-space,.nvu-workspace-dock-region),
+html.dark:root body :is(.nvu-workspace-shell:has([data-nvu-active-route] .nvu-cg[data-cg-active="true"]),
+  .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(.nvu-cg[data-cg-active="true"])) .nvu-workspace-dock-region {
+  background: linear-gradient(180deg,#011214,#021719) !important;
+}
+/* Cabeçalho: o mesmo fundo do topo da página, opaco (o conteúdo rola por baixo). */
+html.dark:root:not([data-nvu-arena-hero=photo]) body :is(.nvu-workspace-shell:has([data-nvu-active-route] .nvu-cg[data-cg-active="true"]),
+  .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(.nvu-cg[data-cg-active="true"])) header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]) {
+  background: radial-gradient(120% 380px at 50% 110px, rgba(6,62,62,.40), transparent 70%) 0 0 / 100% 100vh no-repeat, #011416 !important;
+  border-bottom-color: transparent !important; box-shadow: none !important;
+}
+/* Dock: a mesma do Painel do motorista (petróleo). */
+html.dark:root body :is(.nvu-workspace-shell:has([data-nvu-active-route] .nvu-cg[data-cg-active="true"]),
+  .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(.nvu-cg[data-cg-active="true"])) .nvu-workspace-dock-region nav.nvu-driver-dock {
+  --dock-edge: #215054;
+  background: radial-gradient(ellipse at bottom right,#0b292c,transparent 32%),linear-gradient(105deg,#102528,#0a1418 46%,#0a191b) !important;
+  box-shadow: inset 0 0 0 1px #1a3538, inset 0 -1px 6px #00dbce14 !important;
+}
+html.dark:root body :is(.nvu-workspace-shell:has([data-nvu-active-route] .nvu-cg[data-cg-active="true"]),
+  .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(.nvu-cg[data-cg-active="true"])) .nvu-driver-dock-item[aria-current=page]::before {
+  background: radial-gradient(ellipse at 50% 110%,#00e6df47,transparent 64%),linear-gradient(110deg,#102327,#1a2b30) !important;
+  background-image: linear-gradient(#22f3ec,#0ce1dd),radial-gradient(ellipse at 50% 110%,#00e6df47,transparent 64%),linear-gradient(110deg,#102327,#1a2b30) !important;
+  background-size: 16px 2px,100% 100%,100% 100% !important;
+  background-position: 50% calc(100% - 4px),center,center !important;
+  background-repeat: no-repeat !important;
+}
+html.dark:root body :is(.nvu-workspace-shell:has([data-nvu-active-route] .nvu-cg[data-cg-active="true"]),
+  .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(.nvu-cg[data-cg-active="true"])) .nvu-driver-dock-item[aria-current=page] svg {
+  color: white; filter: drop-shadow(0 0 4px #11ede85c);
+}
+/* Claro: o piso claro do Painel do motorista, também sob o cabeçalho. */
+html:root:not(.dark) body :is(.nvu-workspace-shell:has([data-nvu-active-route] .nvu-cg[data-cg-active="true"]),
+  .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(.nvu-cg[data-cg-active="true"])) {
+  background: linear-gradient(90deg,#ebf3f3,#f1f5f4 54%,#e9f2f2) !important;
+}
+html:root:not(.dark) body :is(.nvu-workspace-shell:has([data-nvu-active-route] .nvu-cg[data-cg-active="true"]),
+  .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(.nvu-cg[data-cg-active="true"])) :is(.nvu-native-main,.nvu-native-shell,.nvu-native-content,.nvu-admin-shell-content,.nvu-route-content,.nvu-central-page) {
+  background: transparent !important;
+}
+html:root:not(.dark):not([data-nvu-arena-hero=photo]) body :is(.nvu-workspace-shell:has([data-nvu-active-route] .nvu-cg[data-cg-active="true"]),
+  .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(.nvu-cg[data-cg-active="true"])) header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]) {
+  background: linear-gradient(90deg,#ebf3f3,#f1f5f4 54%,#e9f2f2) !important; border-bottom-color: transparent !important; box-shadow: none !important;
+}
+
+/* ── estrutura ── */
+.nvu-cg { display: flex; flex-direction: column; min-width: 0; color: var(--cg-text); font-family: var(--cg-ui); }
+.nvu-cg button { -webkit-tap-highlight-color: transparent; font: inherit; color: inherit; }
+.nvu-cg :is(button, [role=progressbar]):focus-visible { outline: 2px solid var(--cg-teal); outline-offset: 2px; }
+
+/* Cabeçalhos de seção: marcador reto + título Saira + linha (Gerenciar empresa ganha as ///). */
+.nvu-cg-heading { display: flex; align-items: center; gap: 10px; min-width: 0; height: 22px; margin: 0; }
+.nvu-cg-heading::before { content: ""; flex: none; width: 5px; height: 19px; background: var(--cg-teal); box-shadow: 0 0 8px var(--cg-glow); }
+.nvu-cg-heading > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--cg-text); font: italic 800 17.5px/1.15 var(--cg-saira); font-size: clamp(13px, 4.25vw, 17.5px); font-stretch: 80%; letter-spacing: .2px; text-transform: uppercase; white-space: nowrap; }
+.nvu-cg-heading-rule { flex: 1; min-width: 14px; height: 1.5px; margin: 0 2px; background: linear-gradient(90deg,var(--cg-teal2),rgba(25,227,214,.55)); box-shadow: 0 0 6px rgba(25,227,214,.45); }
+.nvu-cg-slashes { display: flex; flex: none; gap: 4px; padding-right: 2px; }
+.nvu-cg-slashes > b { width: 7px; height: 16px; background: var(--cg-teal); transform: skewX(-24deg); box-shadow: 0 0 8px rgba(25,227,214,.7); }
+
+/* ── Resumo operacional: cartão chanfrado com a aba do período encaixada ── */
+.nvu-cg-summary { position: relative; isolation: isolate; margin-top: clamp(4px, 1.3dvh, 12px); }
+.nvu-cg-frame { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.nvu-cg-frame-stop-a { stop-color: var(--cg-frame-a); }
+.nvu-cg-frame-stop-b { stop-color: var(--cg-frame-b); }
+.nvu-cg-frame-stop-c { stop-color: var(--cg-frame-c); }
+.nvu-cg-frame-sheen { stop-color: var(--cg-frame-sheen); }
+.nvu-cg-frame-sheen-end { stop-color: var(--cg-frame-sheen); stop-opacity: 0; }
+.nvu-cg-frame-halo { fill: none; stroke: var(--cg-frame-halo); stroke-width: 7; stroke-linejoin: round; }
+.nvu-cg-frame-line { fill: none; stroke: var(--cg-frame-line); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.nvu-cg-summary-head { display: flex; align-items: center; height: 32px; }
+.nvu-cg-summary-head .nvu-cg-heading { flex: 1; padding-right: 12px; }
+.nvu-cg-period {
+  display: flex; flex: none; align-items: center; justify-content: center; gap: 8px; min-width: 150px; max-width: 58%; height: 32px; margin: 0; padding: 0 10px 0 12px;
+  border: 0; background: transparent; color: var(--cg-text); cursor: pointer;
+  font: italic 800 13px/1 var(--cg-saira) !important; font-stretch: 80% !important; letter-spacing: .4px; text-transform: uppercase; white-space: nowrap;
+  transition: transform 90ms ease-out;
+}
+.nvu-cg-period > span { overflow: hidden; text-overflow: ellipsis; }
+.nvu-cg-period > svg:first-child { flex: none; color: var(--cg-teal); }
+.nvu-cg-period > svg:last-child { flex: none; color: var(--cg-soft); }
+.nvu-cg-period:active { transform: scale(.96); }
+.nvu-cg-summary-body {
+  position: relative; display: flex; flex-direction: column; gap: 11px; min-width: 0; padding: 17px 16px 12px; overflow: hidden;
+  clip-path: polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,10px 100%,0 calc(100% - 10px),0 16px);
+}
+.nvu-cg-curves { position: absolute; top: -6px; right: -10px; width: min(260px, 68%); height: 150px; pointer-events: none; }
+.nvu-cg-curves path { fill: none; }
+.nvu-cg-curve-wide { stroke: rgba(var(--cg-curve),.12); stroke-width: 10; }
+.nvu-cg-curve-a { stroke: rgba(var(--cg-curve),.35); stroke-width: 1.4; }
+.nvu-cg-curve-b { stroke: rgba(var(--cg-curve),.22); stroke-width: 1.2; }
+.nvu-cg-curve-c { stroke: rgba(var(--cg-curve),.14); stroke-width: 1; }
+.nvu-cg-metrics { position: relative; display: flex; align-items: stretch; min-width: 0; height: 62px; }
+.nvu-cg-metric { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; padding-bottom: 2px; }
+.nvu-cg-metric-money { flex: 0 1 auto; max-width: 72%; }
+.nvu-cg-metric-trips { flex: 1 1 auto; }
+.nvu-cg-metric > span, .nvu-cg-goal-top > span {
+  overflow: hidden; color: var(--cg-muted); font: 600 10.5px/1.3 var(--cg-ui); letter-spacing: 2.2px; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap;
+}
+.nvu-cg-values { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
+.nvu-cg-value {
+  display: block; min-width: 0; color: var(--cg-text); font: italic 800 33px/1 var(--cg-saira); font-stretch: 80%; letter-spacing: .2px;
+  text-shadow: var(--cg-value-shadow); white-space: nowrap;
+}
+.nvu-cg-values > .nvu-cg-value + .nvu-cg-value { font-size: 20px; margin-top: 2px; }
+.nvu-cg-metrics:has(.nvu-cg-value + .nvu-cg-value) .nvu-cg-value:first-child { font-size: 26px; }
+.nvu-cg-divider { flex: none; width: 2px; height: 64px; margin: -2px 20px 0 18px; background: linear-gradient(var(--cg-teal),rgba(25,227,214,.35)); transform: skewX(-18deg); box-shadow: 0 0 8px var(--cg-glow); }
+.nvu-cg .nvu-metric-pending { display: inline-block; width: 64px; height: 26px; vertical-align: bottom; border-radius: 6px; background: linear-gradient(90deg,rgba(var(--cg-curve),.10),rgba(var(--cg-curve),.20),rgba(var(--cg-curve),.10)); }
+.nvu-cg .nvu-metric-pending[data-wide] { width: min(190px, 100%); }
+
+/* Meta do período: placa chanfrada interna (tom intermediário aprovado). */
+.nvu-cg-goal {
+  --k: 10px; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 88px; margin: 0 -4px; padding: 12px 14px 14px;
+  clip-path: polygon(var(--k) 0,100% 0,100% calc(100% - var(--k)),calc(100% - var(--k)) 100%,0 100%,0 var(--k));
+  background: var(--cg-goal-edge);
+}
+.nvu-cg-goal::before {
+  content: ""; position: absolute; inset: 1px; z-index: 0;
+  clip-path: polygon(calc(var(--k) - .4px) 0,100% 0,100% calc(100% - var(--k) + .4px),calc(100% - var(--k) + .4px) 100%,0 100%,0 calc(var(--k) - .4px));
+  background: var(--cg-goal-fill);
+}
+.nvu-cg-goal > * { position: relative; z-index: 1; }
+.nvu-cg-goal-top { display: flex; align-items: center; gap: 10px; min-height: 16px; }
+.nvu-cg-goal-top > button {
+  display: flex; flex: none; align-items: center; gap: 6px; margin: -8px -6px -8px auto; padding: 8px 6px; border: 0; background: transparent;
+  color: var(--cg-text); cursor: pointer; font: 700 13px/1 var(--cg-ui); transition: transform 90ms ease-out;
+}
+.nvu-cg-goal-top > button svg { color: var(--cg-teal); }
+.nvu-cg-goal-top > button:active { transform: scale(.95); }
+.nvu-cg-goal-top > button:disabled { opacity: .55; }
+.nvu-cg-goal-values { display: flex; align-items: baseline; gap: 12px; min-width: 0; margin-top: 9px; }
+.nvu-cg-goal-amount { flex: 1 1 auto; min-width: 0; color: var(--cg-text); font: italic 800 23px/1 var(--cg-saira); font-stretch: 80%; white-space: nowrap; }
+.nvu-cg-goal-percent { flex: none; color: var(--cg-soft); font: 600 13px/1 var(--cg-ui); white-space: nowrap; }
+.nvu-cg-goal-percent > b { color: var(--cg-teal); font-weight: 800; }
+.nvu-cg-progress { position: relative; height: 7px; margin-top: 12px; overflow: hidden; border-radius: 4px; background: var(--cg-track); }
+.nvu-cg-progress > .nvu-premium-progress { display: block; height: 100%; max-width: 100%; border-radius: 4px; background: var(--cg-bar); box-shadow: var(--cg-bar-glow); }
+.nvu-cg-goal-feedback { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; color: var(--cg-soft); font: 600 12px/1.3 var(--cg-ui); }
+.nvu-cg-goal-feedback > p { margin: 0; }
+.nvu-cg-goal-feedback > button { flex: none; padding: 6px 10px; border: 1px solid var(--cg-edge-strong); border-radius: 8px; background: transparent; color: var(--cg-text); font: 700 12px/1 var(--cg-ui); }
+
+/* ── Gerenciar empresa ── */
+.nvu-cg-actions { display: flex; flex-direction: column; min-width: 0; margin-top: clamp(14px, 2.4dvh, 21px); }
+.nvu-cg-wide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: clamp(10px, 1.6dvh, 13px); }
+.nvu-cg-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 10px; margin-top: clamp(11px, 1.8dvh, 15px); }
+.nvu-cg-card { position: relative; isolation: isolate; min-width: 0; margin: 0; padding: 0; border: 0; cursor: pointer; text-align: left; transition: transform 110ms cubic-bezier(.2,.8,.3,1); }
+.nvu-cg-card::after { content: ""; position: absolute; inset: 0; z-index: 2; background: var(--cg-press); opacity: 0; pointer-events: none; transition: opacity 140ms ease-out; }
+.nvu-cg-card:active { transform: scale(.97); transition-duration: 60ms; }
+.nvu-cg-card:active::after { opacity: 1; transition-duration: 40ms; }
+
+.nvu-cg-wide-card {
+  display: flex; align-items: center; gap: clamp(6px, 2vw, 8px); height: 70px; padding: 0 7px 0 clamp(11px, 3.6vw, 15px); overflow: hidden;
+  border: 1px solid var(--cg-edge); border-radius: 14px; background: var(--cg-wide-fill); box-shadow: 0 0 14px rgba(25,227,214,.1);
+}
+.nvu-cg-wide-card::before { content: ""; position: absolute; top: 6px; bottom: 6px; left: 0; width: 3.5px; border-radius: 0 3px 3px 0; background: var(--cg-teal); box-shadow: 0 0 10px rgba(25,227,214,.9); }
+.nvu-cg-wide-card::after { border-radius: 13px; }
+.nvu-cg-icon { position: relative; display: grid; flex: none; place-items: center; color: var(--cg-text); }
+.nvu-cg-wide-card[data-action="operations"] { --cg-fit-title: 3.7; --cg-fit-detail: 5.1; }
+.nvu-cg-wide-card .nvu-cg-icon > svg { width: clamp(22px, 6.3vw, 26px); height: clamp(22px, 6.3vw, 26px); }
+.nvu-cg-wide-copy { display: flex; flex: 1 1 0; flex-direction: column; gap: 6px; min-width: 0; container-type: inline-size; }
+/* O rótulo cabe inteiro na largura do cartão (a fonte acompanha a largura disponível, sem reticências). */
+.nvu-cg-wide-card .nvu-cg-label { overflow: hidden; margin-block: -2px; font: italic 800 14.2px/1.2 var(--cg-saira); font-size: min(14.2px, calc(100cqi / var(--cg-fit-title, 6.2))); font-stretch: 74%; letter-spacing: 0; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.nvu-cg-wide-copy > small { overflow: hidden; margin-block: -1px; color: var(--cg-muted); font: 500 10.5px/1.2 var(--cg-ui); font-size: min(10.5px, calc(100cqi / var(--cg-fit-detail, 7.1))); letter-spacing: .05px; text-overflow: ellipsis; white-space: nowrap; }
+html.dark .nvu-cg-wide-copy > small { color: #b9cccb; }
+.nvu-cg-go { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border: 1px solid var(--cg-go-edge); border-radius: 50%; background: var(--cg-go-fill); color: var(--cg-text); }
+
+.nvu-cg-tile {
+  --k: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; height: 98px; padding: 0 4px 6px;
+  clip-path: polygon(var(--k) 0,100% 0,100% calc(100% - var(--k)),calc(100% - var(--k)) 100%,0 100%,0 var(--k));
+  background: var(--cg-edge-strong); color: var(--cg-text); text-align: center;
+}
+.nvu-cg-tile::before {
+  content: ""; position: absolute; inset: 1px; z-index: -1;
+  clip-path: polygon(calc(var(--k) - .4px) 0,100% 0,100% calc(100% - var(--k) + .4px),calc(100% - var(--k) + .4px) 100%,0 100%,0 calc(var(--k) - .4px));
+  background: var(--cg-tile-fill);
+}
+.nvu-cg-tile .nvu-cg-label { display: block; max-width: 100%; font: italic 800 clamp(11px, 3.06vw, 12.6px)/1.05 var(--cg-saira); font-stretch: 80%; letter-spacing: .15px; overflow-wrap: anywhere; text-transform: uppercase; }
+.nvu-cg-tile-svg { width: 28px; height: 28px; }
+.nvu-cg-tile-accent { position: absolute; bottom: 1px; left: 15%; width: 62%; height: 3.5px; background: var(--cg-teal); transform: skewX(-30deg); box-shadow: 0 0 8px rgba(25,227,214,.9); }
+
+.nvu-cg-badge {
+  position: absolute; top: -9px; left: -10px; z-index: 3; display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 18px; height: 17px; padding: 0 5px;
+  border-radius: 5px; background: var(--cg-teal); color: var(--cg-badge-text); font: italic 800 12.5px/1 var(--cg-saira); transform: skewX(-10deg); box-shadow: 0 0 8px var(--cg-glow);
+}
+.nvu-cg-badge[data-tone="warn"] { background: #f5b83d; color: #2a1a00; box-shadow: 0 0 8px rgba(245,184,61,.55); }
+.nvu-cg-badge[data-tone="info"] { background: var(--cg-teal); }
+.nvu-cg-tile .nvu-cg-badge { top: -7px; left: auto; right: -14px; }
+
+/* ── brilho discreto nos cartões: uma faixa de 1 px que anda por transform ── */
+.nvu-cg-glint { position: absolute; top: 0; right: 14px; left: 14px; z-index: 1; height: 1px; overflow: hidden; pointer-events: none; }
+.nvu-cg-glint::before {
+  content: ""; position: absolute; inset: 0; width: 30%;
+  background: linear-gradient(90deg,transparent,var(--cg-glint),transparent);
+  transform: translateX(-100%); opacity: 0; will-change: transform, opacity;
+  animation: nvu-cg-glint 7.6s cubic-bezier(.45,.05,.35,1) infinite; animation-delay: var(--cg-glint-delay, 0s);
+}
+.nvu-cg-wide-card:nth-child(1) { --cg-glint-delay: .6s; }
+.nvu-cg-wide-card:nth-child(2) { --cg-glint-delay: 2.1s; }
+.nvu-cg-tile:nth-child(1) { --cg-glint-delay: 1.1s; }
+.nvu-cg-tile:nth-child(2) { --cg-glint-delay: 3.4s; }
+.nvu-cg-tile:nth-child(3) { --cg-glint-delay: 5.2s; }
+.nvu-cg-tile:nth-child(4) { --cg-glint-delay: 2.7s; }
+.nvu-cg-tile:nth-child(5) { --cg-glint-delay: 4.4s; }
+.nvu-cg-tile:nth-child(6) { --cg-glint-delay: 6.3s; }
+.nvu-cg-tile:nth-child(7) { --cg-glint-delay: 1.8s; }
+.nvu-cg-tile:nth-child(8) { --cg-glint-delay: 3.9s; }
+@keyframes nvu-cg-glint {
+  0% { transform: translateX(-100%); opacity: 0; }
+  6% { opacity: 1; }
+  30% { transform: translateX(335%); opacity: 0; }
+  100% { transform: translateX(335%); opacity: 0; }
+}
+.nvu-cg[data-cg-active="false"] .nvu-cg-glint::before { animation-play-state: paused; }
+
+/* ── entrada: só opacidade, uma vez por montagem ── */
+.nvu-cg[data-cg-enter="run"] :is(.nvu-cg-summary, .nvu-cg-actions > .nvu-cg-heading, .nvu-cg-card) { animation: nvu-cg-enter .32s ease-out both; }
+.nvu-cg[data-cg-enter="run"] .nvu-cg-actions > .nvu-cg-heading { animation-delay: 40ms; }
+.nvu-cg[data-cg-enter="run"] .nvu-cg-wide-card { animation-delay: 70ms; }
+.nvu-cg[data-cg-enter="run"] .nvu-cg-tile:nth-child(-n+4) { animation-delay: 100ms; }
+.nvu-cg[data-cg-enter="run"] .nvu-cg-tile:nth-child(n+5) { animation-delay: 130ms; }
+@keyframes nvu-cg-enter { from { opacity: .55; } to { opacity: 1; } }
+[data-swipe-revealed] .nvu-cg[data-cg-enter="run"] :is(.nvu-cg-summary, .nvu-cg-actions > .nvu-cg-heading, .nvu-cg-card) { animation: none; }
+
+/* ── telas estreitas e baixas ── */
+@media (max-width: 359px) {
+  .nvu-cg-value { font-size: 29px; }
+  .nvu-cg-divider { margin-inline: 12px 14px; }
+  .nvu-cg-wide-card .nvu-cg-icon svg { width: 22px; height: 22px; }
+  .nvu-cg-go { width: 22px; height: 22px; }
+  .nvu-cg-go > svg { width: 14px; height: 14px; }
+  .nvu-cg-wide-card { padding-right: 5px; }
+  .nvu-cg-grid { gap: 10px 8px; }
+  .nvu-cg-tile { height: 92px; }
+  .nvu-cg-tile-svg { width: 25px; height: 25px; }
+  .nvu-cg-heading > span { font-size: 16px; }
+}
+@media (max-width: 359px) {
+  .nvu-cg-summary-head .nvu-cg-heading-rule { display: none; }
+  .nvu-cg-period { min-width: 0; gap: 6px; padding-inline: 10px 8px; }
+  .nvu-cg-period > svg:first-child { display: none; }
+}
+@media (min-width: 600px) {
+  .nvu-cg-tile { height: 108px; }
+  .nvu-cg-wide-card { height: 76px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nvu-cg-glint { display: none; }
+  .nvu-cg[data-cg-enter] :is(.nvu-cg-summary, .nvu-cg-actions > .nvu-cg-heading, .nvu-cg-card) { animation: none !important; }
+  .nvu-cg-card, .nvu-cg-card::after, .nvu-cg-period, .nvu-cg-goal-top > button { transition: none; }
+}
+
+/* Contagem sem deslocar nada: a largura é sempre a do valor final (::before); o número intermediário é desenhado por cima,
+   fora do fluxo. Os dígitos da Saira são proporcionais, então um valor intermediário pode ser 1–4 px mais largo que o final. */
+.nvu-cg .nvu-animated-metric[data-animating="true"]::after { position: absolute; top: 0; left: 0; }

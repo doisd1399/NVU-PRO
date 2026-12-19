@@ -1,6 +1,6 @@
 import { checkHorizontal } from "./check-horizontal-a3.mjs";
 import assert from "node:assert/strict";
-// 1.0.675 — tema Rota (claro e escuro) em todo o app, visto pela empresa: a Central de gestão, as outras abas e Trabalhos
+// 1.0.675 — tema Rota (claro e escuro) em todo o app, visto pela empresa (1.0.705: a Central em pé no layout aprovado): a Central de gestão, as outras abas e Trabalhos
 // ativos. Rotas reais (AdminLayout -> Fleet -> OperationsTab -> ManagementDashboard) com o CSS de produção. Veio de
 // test-home-rota-674-central-ui.mjs (1.0.674, tema só na Central).
 import fs from "node:fs/promises";
@@ -129,13 +129,6 @@ async function heading(){
     const range=document.createRange();range.selectNodeContents(h1);const text=range.getBoundingClientRect();range.selectNodeContents(p);const desc=range.getBoundingClientRect();
     return {texts:[...h.children].map(n=>n.textContent),h1Font:hs.fontFamily,h1Size:parseFloat(hs.fontSize),h1Center:(text.left+text.right)/2,descCenter:(desc.left+desc.right)/2,mid:document.querySelector(".nvu-workspace-page-title").getBoundingClientRect().left+document.querySelector(".nvu-workspace-page-title").getBoundingClientRect().width/2,gap:b.top-a.bottom,pBorder:ps.borderTopWidth,pBg:ps.backgroundColor,pPad:ps.paddingTop};});
 }
-/** Barra de rolagem desenhada pela página: sempre visível, à direita e dentro do cartão, com o marcador no topo da lista. */
-function scrollbarTop(l){const t=l.tr;assert(t,'barra de rolagem visível: '+JSON.stringify(l));assert(t.w>=3&&t.thumbH>=20&&t.thumbH<t.bottom-t.top-10,JSON.stringify(t));assert(Math.abs(t.thumbTop-t.top)<=1,'marcador no topo '+JSON.stringify(t));assert(t.right<=t.secRight,'dentro do cartão '+JSON.stringify(t));assert(t.itemRight<=t.right-t.w-4,'botões não ficam sob a barra '+JSON.stringify(t));assert.notEqual(t.thumbColor,'rgba(0, 0, 0, 0)');assert.equal(t.native,'none','barra nativa escondida');}
-function scrollbarEnd(l){const t=l.tr;assert(t&&Math.abs(t.thumbTop+t.thumbH-t.bottom)<=1,'marcador no fim da lista '+JSON.stringify(t));}
-async function listState(){
-  return page.evaluate(()=>{const l=document.querySelector(".nvu-central-action-list"),r=l.getBoundingClientRect(),dock=document.querySelector(".nvu-workspace-dock-region > nav").getBoundingClientRect(),items=[...l.children].map(n=>{const b=n.getBoundingClientRect();return {label:n.querySelector("span").textContent,top:b.top,bottom:b.bottom};});
-    return {tr:(()=>{const t=document.querySelector('[data-testid="list-scrollbar"]');if(!t||t.hidden)return null;const b=t.getBoundingClientRect(),th=t.firstElementChild.getBoundingClientRect(),sec=l.closest('section').getBoundingClientRect();return {top:b.top,bottom:b.bottom,right:b.right,w:b.width,thumbTop:th.top,thumbH:th.height,thumbColor:getComputedStyle(t.firstElementChild).backgroundColor,secRight:sec.right,itemRight:Math.max(...[...l.children].map(n=>n.getBoundingClientRect().right)),native:getComputedStyle(l).scrollbarWidth};})(),fit:l.dataset.fit||"",more:l.dataset.more||"",max:l.style.maxHeight,top:r.top,bottom:r.bottom,scroll:l.scrollHeight,client:l.clientHeight,overflow:getComputedStyle(l).overflowY,dockTop:dock.top,page:document.scrollingElement.scrollHeight-innerHeight,items};});
-}
 try {
   await fresh();
 // Swipe fluido: a página atual e a vizinha (pré-renderizada) acompanham o dedo 1:1 desde o primeiro quadro, lado a lado;
@@ -191,91 +184,117 @@ await check("Indicador à esquerda do sino, sem salto e sem sobreposição",asyn
  await ind.waitFor({state:"detached",timeout:2500});
 });
 
-  await check("Tema Rota na Central de gestão (escuro)", async () => {
-    await setTheme("dark"); assert.equal(await rota(), true);
-    const s = await page.evaluate(() => ({ body: getComputedStyle(document.body).backgroundColor, header: getComputedStyle(document.querySelector(".nvu-admin-header")).backgroundColor, dock: getComputedStyle(document.querySelector(".nvu-driver-dock")).backgroundColor,
-      summary: getComputedStyle(document.querySelector(".nvu-central-summary")).clipPath, actions: getComputedStyle(document.querySelector(".nvu-central-actions")).backgroundColor, row: getComputedStyle(document.querySelector(".nvu-central-action")).backgroundColor,
-      progress: getComputedStyle(document.querySelector(".nvu-central-goal .nvu-central-progress")).clipPath, earnings: getComputedStyle(document.querySelector(".nvu-central-earnings strong")).fontFamily, wordmark: getComputedStyle(document.querySelector(".nvu-admin-header .nvu-wordmark:not([hidden])")).fontFamily }));
-    assert.equal(s.body, "rgb(14, 16, 17)", JSON.stringify(s)); assert.equal(s.header, "rgb(14, 16, 17)", JSON.stringify(s)); assert.equal(s.dock, "rgb(26, 28, 29)", JSON.stringify(s));
-    assert.match(s.summary, /^polygon/); assert.equal(s.actions, "rgba(0, 0, 0, 0)"); assert.equal(s.row, "rgb(25, 27, 28)"); assert.match(s.progress, /^polygon/); assert.match(s.earnings, /Saira NVU/); assert.match(s.wordmark, /Saira NVU/);
+  // 1.0.705 — Central de gestão em pé no layout aprovado, no tema do Painel do motorista (petróleo); deitado continua A3.
+  const shellBg = () => page.evaluate(() => { const cs = n => getComputedStyle(document.querySelector(n)); return { body: getComputedStyle(document.body).backgroundColor, shell: cs(".nvu-workspace-shell").backgroundImage,
+    header: cs(".nvu-admin-header").backgroundColor, headerImage: cs(".nvu-admin-header").backgroundImage, dock: cs(".nvu-driver-dock").backgroundImage, dockColor: cs(".nvu-driver-dock").backgroundColor }; });
+  const cgLayout = () => page.evaluate(() => {
+    const box = n => { const r = (typeof n === "string" ? document.querySelector(n) : n).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height }; };
+    const clipped = n => n.scrollWidth > n.clientWidth + 1;
+    return { wide: [...document.querySelectorAll(".nvu-cg-wide-card")].map(n => ({ action: n.dataset.action, label: n.querySelector(".nvu-cg-label").textContent, detail: n.querySelector("small").textContent, box: box(n), clipped: clipped(n.querySelector(".nvu-cg-label")) || clipped(n.querySelector("small")) })),
+      tiles: [...document.querySelectorAll(".nvu-cg-tile")].map(n => ({ action: n.dataset.action, label: n.querySelector(".nvu-cg-label").textContent, box: box(n), clipped: clipped(n.querySelector(".nvu-cg-label")) })),
+      summary: box(".nvu-cg-summary"), tab: box(".nvu-cg-period"), heading: box(".nvu-cg-summary-head .nvu-cg-heading > span"), dock: box(".nvu-workspace-dock-region nav"),
+      path: document.querySelector(".nvu-cg-frame-line").getAttribute("d"), viewBox: document.querySelector(".nvu-cg-frame").getAttribute("viewBox"),
+      page: document.documentElement.scrollHeight - innerHeight, overflowX: document.documentElement.scrollWidth - innerWidth, legacyList: document.querySelectorAll(".nvu-cg .nvu-central-action, .nvu-cg [data-fit]").length };
   });
-  await check("Ganhos, viagens e meta com o valor final direto, sem contagem", async () => {
-    const dashboard=page.getByTestId("management-dashboard");
-    await page.waitForFunction(() => !document.querySelector(".nvu-central-summary .nvu-metric-pending"), null, {timeout: 6000});
-    assert.equal(await dashboard.locator(".nvu-central-financial-metrics .nvu-metric-value").count(), 2);
-    assert.equal(await dashboard.locator(".nvu-central-summary .nvu-animated-metric").count(), 0, "a Central não usa mais a contagem");
-    // O número pintado não muda de um quadro para o outro (nada de valores intermediários).
-    const frames = await page.evaluate(() => new Promise(resolve => { const seen = []; const read = () => [...document.querySelectorAll(".nvu-central-summary .nvu-metric-value")].map(n => n.textContent).join("|");
-      const step = () => { seen.push(read()); if (seen.length < 20) requestAnimationFrame(step); else resolve(seen); }; requestAnimationFrame(step); }));
-    assert.equal(new Set(frames).size, 1, `valores intermediários: ${[...new Set(frames)].join(" → ")}`);
-    assert.ok((await dashboard.locator(".nvu-central-earnings strong").first().innerText()).trim().length>0);
-    assert.match(await dashboard.locator(".nvu-central-trip-count").innerText(),/\d/);
-    assert.equal(await dashboard.locator(".nvu-central-goal .nvu-premium-progress").count(),1);
-    assert.ok(await dashboard.locator(".nvu-central-goal .nvu-metric-value").count()>0);
+  const readMetrics = () => page.evaluate(() => [...document.querySelectorAll(".nvu-cg .nvu-animated-metric")].map(n => ({ final: n.getAttribute("aria-label"), shown: n.dataset.animating === "true" ? n.dataset.displayValue : n.getAttribute("aria-label"), animating: n.dataset.animating })));
+  await check("Tema do Painel do motorista na Central em pé (escuro): fundo sob o cabeçalho, dock petróleo e cartão do resumo encaixado na aba", async () => {
+    await setTheme("dark"); assert.equal(await rota(), true);
+    const s = await shellBg();
+    assert.equal(s.header, "rgb(1, 20, 22)", JSON.stringify(s)); assert.match(s.headerImage, /radial-gradient/, JSON.stringify(s));
+    assert.match(s.shell, /rgb\(1, 20, 22\)/, "o fundo da página é o petróleo do Painel: " + JSON.stringify(s)); assert.match(s.dock, /linear-gradient\(105deg/, JSON.stringify(s));
+    const l = await cgLayout();
+    assert.match(l.path, /^M16 /, JSON.stringify(l)); assert.equal(l.viewBox, `-1 -1 ${l.summary.width} ${l.summary.height}`);
+    assert(Math.abs(l.tab.top - l.summary.top) <= 1 && Math.abs(l.tab.right - l.summary.right) <= 1, "aba do período encaixada no canto do cartão: " + JSON.stringify(l));
+    assert(l.heading.right <= l.tab.left, "título do resumo não encosta na aba: " + JSON.stringify(l));
+    const t = await page.evaluate(() => { const h1 = document.querySelector(".nvu-workspace-page-title h1"), m = getComputedStyle(document.querySelector(".nvu-central-company-name"), "::before"), cs = n => getComputedStyle(document.querySelector(n));
+      return { before: getComputedStyle(h1, "::before").content, after: getComputedStyle(h1, "::after").content, h1Color: getComputedStyle(h1).color, marker: [m.clipPath, m.height, m.backgroundColor],
+        simulator: [cs(".nvu-central-simulator").backgroundColor, cs(".nvu-central-simulator").borderTopColor], earnings: cs(".nvu-cg-value").fontFamily, wordmark: cs(".nvu-admin-header .nvu-wordmark:not([hidden])").fontFamily }; });
+    assert.equal(t.before, "none", "sem barras decorativas ao lado do título"); assert.equal(t.after, "none"); assert.equal(t.h1Color, "rgb(255, 255, 255)");
+    assert.deepEqual(t.marker, ["none", "21px", "rgb(25, 227, 214)"], "marcador reto do nome da empresa"); assert.equal(t.simulator[0], "rgba(0, 0, 0, 0)", "simulador com fundo transparente");
+    assert.match(t.earnings, /Saira NVU/); assert.match(t.wordmark, /Saira NVU/);
+  });
+  await check("Contagem uma vez até o valor final, sem mudar medidas, e sem recomeçar em novas renderizações", async () => {
+    await fresh();
+    const run = await page.evaluate(() => new Promise(resolve => { const frames = []; const start = performance.now();
+      const rects = () => [...document.querySelectorAll(".nvu-cg-summary,.nvu-cg-metrics,.nvu-cg-goal,.nvu-cg-card,.nvu-cg-value,.nvu-cg-goal-amount")].map(n => { const r = n.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(v => v.toFixed(1)).join(","); }).join("|");
+      const step = () => { const m = [...document.querySelectorAll(".nvu-cg .nvu-animated-metric")]; if (m.length === 3) frames.push({ rects: rects(), shown: m.map(n => n.dataset.animating === "true" ? n.dataset.displayValue : n.getAttribute("aria-label")), animating: m.some(n => n.dataset.animating === "true") });
+        if (performance.now() - start < 4200) requestAnimationFrame(step); else resolve(frames); }; requestAnimationFrame(step); }));
+    const num = v => Number(String(v).replace(/[^\d,]/g, "").replace(",", "."));
+    const counted = run.filter(f => f.animating);
+    assert(counted.length >= 20, "os números contam (" + counted.length + " quadros)");
+    assert.equal(new Set(run.map(f => f.rects)).size, 1, "nenhuma medida muda durante a contagem");
+    for (let k = 0; k < 3; k++) assert(run.every((f, i) => i === 0 || num(f.shown[k]) >= num(run[i - 1].shown[k])), "contagem só sobe: " + k);
+    const finals = await readMetrics(); assert(finals.every(m => m.animating === "false" && m.shown === m.final), JSON.stringify(finals));
+    assert.equal(await page.locator(".nvu-cg-progress .nvu-premium-progress").getAttribute("data-motion"), "done");
+    await setTheme("light"); await setTheme("dark"); await page.setViewportSize({ width: 393, height: 852 }); await page.setViewportSize({ width: 412, height: 916 });
+    const again = await page.evaluate(() => new Promise(resolve => { let seen = false, n = 0; const step = () => { seen ||= !!document.querySelector('.nvu-cg .nvu-animated-metric[data-animating="true"]'); if (++n < 30) requestAnimationFrame(step); else resolve(seen); }; requestAnimationFrame(step); }));
+    assert.equal(again, false, "uma nova renderização com os mesmos valores não reinicia a contagem");
+    assert.equal(await page.locator(".nvu-cg-progress .nvu-premium-progress").getAttribute("data-motion"), "done", "a barra não volta a encher");
   });
   await check("Título centralizado, descrição logo abaixo sem moldura e sem textos novos", async () => {
     const h = await heading();
     assert.deepEqual(h.texts, ["Central de gestão", "Resultados e ferramentas da sua empresa."], JSON.stringify(h));
-    assert.match(h.h1Font, /Saira NVU/); assert(h.h1Size >= 22 && h.h1Size <= 27.5, "título um pouco menor que os 31px antigos: " + JSON.stringify(h)); assert(Math.abs(h.h1Center - h.mid) <= 2, JSON.stringify(h)); assert(Math.abs(h.descCenter - h.mid) <= 2, JSON.stringify(h));
+    assert.match(h.h1Font, /Saira NVU/); assert(h.h1Size >= 22 && h.h1Size <= 27.5, JSON.stringify(h)); assert(Math.abs(h.h1Center - h.mid) <= 2, JSON.stringify(h)); assert(Math.abs(h.descCenter - h.mid) <= 2, JSON.stringify(h));
     assert(h.gap >= 0 && h.gap <= 10, JSON.stringify(h)); assert.equal(h.pBorder, "0px"); assert.equal(h.pBg, "rgba(0, 0, 0, 0)"); assert.equal(h.pPad, "0px");
-    assert.equal(await page.locator(".nvu-central-actions .nvu-central-section-heading").textContent(), "Gerenciar empresa", "Sem contador ao lado do título");
-    assert.equal(await page.locator(".nvu-central-count").first().textContent(), "1", "O contador mostra só o número");
+    assert.equal(await page.locator(".nvu-cg-actions > h2").textContent(), "Gerenciar empresa", "Sem contador ao lado do título");
+    assert.equal(await page.locator('.nvu-cg-card[data-action="activeJobs"] .nvu-cg-badge').textContent(), "1", "O contador mostra só o número");
     assert.doesNotMatch(await page.locator(".nvu-central-intro").innerText(), /GESTÃO DA EMPRESA|ativos/i);
   });
-  await check("Lista de Gerenciar empresa acaba acima da barra e rola por dentro até a última opção", async () => {
-    const l = await listState();
-    assert.equal(l.fit, "true", JSON.stringify(l)); assert.equal(l.overflow, "auto"); scrollbarTop(l); assert(l.scroll > l.client + 20, JSON.stringify(l));
-    assert(l.bottom <= l.dockTop - 8, JSON.stringify(l)); assert(l.page <= 2, "A página não rola: " + JSON.stringify(l)); assert.equal(l.more, "true");
-    assert.equal(l.items.length, 10); assert.equal(l.items.at(-1).label, "Arena NVU");
+  await check("Gerenciar empresa: 2 cartões largos e grade 4×2 inteiros acima da dock, sem lista com rolagem interna", async () => {
+    for (const [width, height] of [[412, 916], [393, 852]]) {
+      await page.setViewportSize({ width, height }); await page.waitForTimeout(150);
+      const l = await cgLayout(), info = JSON.stringify({ width, height, l });
+      assert.deepEqual(l.wide.map(w => [w.action, w.label, w.detail]), [["operations", "Operações", "Visão geral"], ["activeJobs", "Trabalhos ativos", "Em andamento"]], info);
+      assert.deepEqual(l.tiles.map(t => t.label), ["Designar Trabalhos", "Equipes", "Recursos Humanos", "Frota", "Viagens", "Parcerias B2P", "Carteira", "Arena NVU"], info);
+      assert.equal(l.legacyList, 0, info); assert(l.page <= 2, "a página não rola: " + info); assert(l.overflowX <= 0, info);
+      assert([...l.wide, ...l.tiles].every(c => !c.clipped && c.box.bottom <= l.dock.top - 8), "nada cortado nem sob a dock: " + info);
+      assert(new Set(l.tiles.map(t => t.box.height.toFixed(1))).size === 1 && new Set(l.tiles.map(t => t.box.width.toFixed(1))).size === 1, "grade proporcional: " + info);
+    }
     await page.screenshot({ path: path.join(output, "central-escuro.png") });
-    await page.locator(".nvu-central-action-list").evaluate(n => n.scrollTo({ top: n.scrollHeight })); await page.waitForTimeout(80);
-    const end = await listState(), last = end.items.at(-1); scrollbarEnd(end);
-    assert(last.top >= end.top - 1 && last.bottom <= end.bottom + 1, JSON.stringify(end)); assert.equal(end.more, "false");
-    await page.screenshot({ path: path.join(output, "central-escuro-fim-da-lista.png") });
-    await page.locator(".nvu-central-action-list").evaluate(n => n.scrollTo({ top: 0 }));
   });
-  await check("Outras abas da Central e Trabalhos ativos também ficam no tema", async () => {
+  await check("Outras abas da Central e Trabalhos ativos continuam no tema delas", async () => {
     const frame = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     await page.evaluate(() => window.__go("/admin/fleet", { state: { activeTab: "fleet" } })); await page.waitForFunction(() => window.__route.state?.activeTab === "fleet"); await frame();
     assert.equal(await rota(), true, "aba Frota");
+    assert.equal((await shellBg()).header, "rgb(14, 16, 17)", "o tema da Central em pé fica só na Central");
     const fleet = await page.evaluate(() => { const h = [...document.querySelectorAll(".nvu-workspace-page-heading h1")].find(n => n.getClientRects().length); return h && { text: h.textContent, font: getComputedStyle(h).fontFamily, transform: getComputedStyle(h).textTransform }; });
     assert(fleet, "Frota has its page title"); assert.match(fleet.font, /Saira NVU/); assert.equal(fleet.transform, "uppercase");
     await page.evaluate(() => window.__go("/admin/fleet", { state: { activeTab: "operations" } })); await page.getByTestId("management-dashboard").waitFor(); await frame();
-    assert.equal(await rota(), true);
-    await page.locator(".nvu-central-action", { hasText: "Trabalhos ativos" }).click(); await frame();
+    assert.equal(await rota(), true); assert.equal((await shellBg()).header, "rgb(1, 20, 22)");
+    await page.locator(".nvu-cg-card", { hasText: "Trabalhos ativos" }).click(); await frame();
     assert.equal(await page.locator("[data-testid=management-dashboard]:visible").count(), 0);
     assert.equal(await rota(), true, "Trabalhos ativos");
     await page.evaluate(() => window.__go("/admin/fleet", { state: { activeTab: "operations" } })); await page.getByTestId("management-dashboard").waitFor(); await frame();
     assert.equal(await rota(), true);
+    assert((await readMetrics()).every(m => m.animating === "false"), "voltar à Central não reinicia a contagem");
+    assert.equal(await page.evaluate(() => document.getAnimations().filter(a => a.animationName === "nvu-cg-enter").length), 0, "voltar à Central não repete a entrada");
+    assert.equal(await page.locator(".nvu-cg").getAttribute("data-cg-enter"), "done");
   });
-  await check("Tema Rota também no claro: papel branco sobre cinza, placa chanfrada e etiquetas verde-água", async () => {
+  await check("Também no claro: piso claro do Painel, cartões verde-água e marcador verde", async () => {
     await setTheme("light"); assert.equal(await rota(), true);
     const h = await heading();
     assert.deepEqual(h.texts, ["Central de gestão", "Resultados e ferramentas da sua empresa."], JSON.stringify(h));
-    assert.match(h.h1Font, /Saira NVU/); assert(h.h1Size >= 22 && h.h1Size <= 27.5, "título um pouco menor que os 31px antigos: " + JSON.stringify(h)); assert(Math.abs(h.h1Center - h.mid) <= 2, JSON.stringify(h)); assert(Math.abs(h.descCenter - h.mid) <= 2, JSON.stringify(h));
-    assert(h.gap >= 0 && h.gap <= 10, JSON.stringify(h)); assert.equal(h.pBorder, "0px"); assert.equal(h.pBg, "rgba(0, 0, 0, 0)"); assert.equal(h.pPad, "0px");
-    const s = await page.evaluate(() => { const q = s => document.querySelector(s), cs = s => getComputedStyle(q(s)); return { body: getComputedStyle(document.body).backgroundColor, header: cs(".nvu-admin-header").backgroundColor, dock: cs(".nvu-driver-dock").backgroundColor,
-      summary: cs(".nvu-central-summary").clipPath, summaryBg: cs(".nvu-central-summary").backgroundColor, actions: cs(".nvu-central-actions").backgroundColor, row: cs(".nvu-central-action").backgroundColor, arrow: cs(".nvu-central-action-arrow").backgroundColor,
-      count: cs(".nvu-central-count").clipPath, countBg: cs(".nvu-central-count").backgroundColor, countText: cs(".nvu-central-count").color, progress: cs(".nvu-central-goal .nvu-central-progress").clipPath,
-      earnings: cs(".nvu-central-earnings strong").fontFamily, wordmark: cs(".nvu-admin-header .nvu-wordmark:not([hidden])").fontFamily, marker: getComputedStyle(q(".nvu-central-company-name"), "::before").backgroundColor }; });
-    assert.equal(s.body, "rgb(244, 244, 244)", JSON.stringify(s)); assert.equal(s.header, "rgb(244, 244, 244)", JSON.stringify(s)); assert.equal(s.dock, "rgb(255, 255, 255)", JSON.stringify(s));
-    assert.match(s.summary, /^polygon/); assert.equal(s.summaryBg, "rgb(255, 255, 255)"); assert.equal(s.actions, "rgba(0, 0, 0, 0)"); assert.equal(s.row, "rgb(255, 255, 255)"); assert.equal(s.arrow, "rgb(234, 234, 234)");
-    assert.match(s.count, /^polygon/); assert.equal(s.countBg, "rgb(234, 234, 234)", "contador discreto, sem cor (1.0.692)"); assert.equal(s.countText, "rgb(23, 23, 23)"); assert.match(s.progress, /^polygon/);
-    assert.match(s.earnings, /Saira NVU/); assert.match(s.wordmark, /Saira NVU/); assert.equal(s.marker, "rgb(15, 118, 128)");
-    const l = await listState(); assert.equal(l.fit, "true", JSON.stringify(l)); assert(l.bottom <= l.dockTop - 8, JSON.stringify(l)); assert(l.page <= 2, JSON.stringify(l));
+    assert(Math.abs(h.h1Center - h.mid) <= 2, JSON.stringify(h)); assert.equal(h.pBorder, "0px"); assert.equal(h.pBg, "rgba(0, 0, 0, 0)");
+    const s = await page.evaluate(() => { const q = s => document.querySelector(s), cs = s => getComputedStyle(q(s)); return { shell: cs(".nvu-workspace-shell").backgroundImage, header: cs(".nvu-admin-header").backgroundImage,
+      h1: cs(".nvu-workspace-page-title h1").color, marker: getComputedStyle(q(".nvu-central-company-name"), "::before").backgroundColor, frame: cs(".nvu-cg-frame-line").stroke, tile: cs(".nvu-cg-tile").clipPath,
+      badge: cs(".nvu-cg-badge").backgroundColor, value: cs(".nvu-cg-value").color }; });
+    assert.match(s.shell, /rgb\(235, 243, 243\)/, JSON.stringify(s)); assert.match(s.header, /rgb\(235, 243, 243\)/, JSON.stringify(s));
+    assert.equal(s.h1, "rgb(11, 42, 44)"); assert.equal(s.marker, "rgb(15, 118, 128)"); assert.match(s.frame, /rgba\(15, 118, 128/); assert.match(s.tile, /^polygon/); assert.equal(s.badge, "rgb(15, 118, 128)"); assert.equal(s.value, "rgb(11, 42, 44)");
+    const l = await cgLayout(); assert(l.page <= 2 && [...l.wide, ...l.tiles].every(c => !c.clipped && c.box.bottom <= l.dock.top - 8), JSON.stringify(l));
     await page.screenshot({ path: path.join(output, "central-claro.png") });
-    await page.locator(".nvu-central-action-list").evaluate(n => n.scrollTo({ top: n.scrollHeight })); await page.waitForTimeout(80);
-    await page.screenshot({ path: path.join(output, "central-claro-fim-da-lista.png") });
-    await page.locator(".nvu-central-action-list").evaluate(n => n.scrollTo({ top: 0 }));
   });
-  await check("Telas baixas: a página volta a rolar; A3 em paisagem com duas colunas e retorno ao retrato", async () => {
+  await check("Telas estreitas e baixas: a página rola sem cortes; A3 em paisagem igual e retorno ao retrato", async () => {
     await setTheme("dark");
-    await page.setViewportSize({ width: 360, height: 560 }); await page.waitForTimeout(150);
-    let l = await listState(); assert.equal(l.fit, "", JSON.stringify(l)); assert.equal(l.max, "");
+    for (const [width, height] of [[320, 640], [360, 560]]) {
+      await page.setViewportSize({ width, height }); await page.waitForTimeout(150);
+      const l = await cgLayout(), info = JSON.stringify({ width, height, l });
+      assert(l.page > 0 && l.overflowX <= 0, "rola só na vertical: " + info); assert(l.heading.right <= l.tab.left + 1, info);
+      assert([...l.wide, ...l.tiles].every(c => !c.clipped), "nenhum rótulo cortado: " + info);
+    }
     await checkHorizontal(page, false);
     await page.screenshot({ path: path.join(output, "central-escuro-915x412.png") });
     await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(150);
-    l = await listState(); assert.equal(l.fit, "true", JSON.stringify(l)); assert(l.bottom <= l.dockTop - 8, JSON.stringify(l)); assert(l.page <= 2, JSON.stringify(l));
+    const l = await cgLayout(); assert.equal(await page.locator('.nvu-central-dashboard[data-cg="portrait"]').count(), 1); assert(l.overflowX <= 0 && l.tiles.length === 8, JSON.stringify(l));
     await page.screenshot({ path: path.join(output, "central-escuro-360.png") });
   });
   assert.deepEqual(errors, [], "Browser exceptions"); assert.deepEqual(outbound, [], "Unexpected external access");
