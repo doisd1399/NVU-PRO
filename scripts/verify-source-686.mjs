@@ -6,12 +6,12 @@ const metadata = JSON.parse(fs.readFileSync(path.join(root, "NVU_RELEASE_METADAT
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const gradle = fs.readFileSync(path.join(root, "android/app/build.gradle"), "utf8");
 const capacitor = fs.readFileSync(path.join(root, "capacitor.config.ts"), "utf8");
-const fail = message => { console.error("SOURCE_700_FAIL: " + message); process.exit(1); };
-if (metadata.androidVersion !== "1.0.700" || metadata.androidVersionCode !== 700 || metadata.webVersion !== "2.3.350") fail("release metadata must be Android 1.0.700/code 700 and Web 2.3.350");
+const fail = message => { console.error("SOURCE_701_FAIL: " + message); process.exit(1); };
+if (metadata.androidVersion !== "1.0.701" || metadata.androidVersionCode !== 701 || metadata.webVersion !== "2.3.351") fail("release metadata must be Android 1.0.701/code 701 and Web 2.3.351");
 if (pkg.version !== metadata.webVersion) fail("package.json and webVersion differ");
-if (metadata.functionalRelease !== "NVU-PRO-RELIABILITY-1.0.700") fail("functional release identifier mismatch");
+if (metadata.functionalRelease !== "NVU-PRO-RELIABILITY-1.0.701") fail("functional release identifier mismatch");
 if (metadata.otaEnabled !== false || metadata.otaManifestUrl !== "" || pkg.selfHostedOtaEnabled !== false) fail("OTA must remain disabled");
-if (!gradle.includes("versionCode 700") || !gradle.includes('versionName "1.0.700"')) fail("Gradle native version mismatch");
-if (!capacitor.includes('process.env.NVU_NATIVE_CHANNEL || "production-700"')) fail("Capacitor native channel mismatch");
+if (!gradle.includes("versionCode 701") || !gradle.includes('versionName "1.0.701"')) fail("Gradle native version mismatch");
+if (!capacitor.includes('process.env.NVU_NATIVE_CHANNEL || "production-701"')) fail("Capacitor native channel mismatch");
 const fingerprint = await computeSourceFingerprint(root);
-console.log("SOURCE_700_PASS", fingerprint);
+console.log("SOURCE_701_PASS", fingerprint);
