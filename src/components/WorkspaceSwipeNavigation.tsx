@@ -207,7 +207,7 @@ export function WorkspaceSwipeNavigation() {
       samples: Array<{ x: number; t: number }>; dx: number;
       neighborId: string | null; neighbor: HTMLElement | null; offsetY: number; inFlow: boolean;
       saved: Saved[]; animations: Animation[]; dock: HTMLElement | null; clip: HTMLElement | null;
-      cancelled: boolean;
+      cancelled: boolean; previewWatch: MutationObserver | null;
       /** Largura da área das páginas (no celular deitado a dock lateral fica fora dela). */
       area: number;
       /** Posição de arraste de cada elemento, aplicada por animação pausada: mudar o atributo `style` a cada quadro
@@ -241,8 +241,23 @@ export function WorkspaceSwipeNavigation() {
       document.documentElement.classList.remove("nvu-pager-active", "nvu-pager-ranking", "nvu-pager-ranking-out");
     };
 
-    // O React continua dono de display. O CSS de prévia só vale até o fim do gesto.
-    const unguard = (g: Gesture) => { g.neighbor?.removeAttribute("data-nvu-preview"); };
+    const unguard = (g: Gesture) => {
+      g.previewWatch?.disconnect();
+      g.previewWatch = null;
+      g.neighbor?.removeAttribute("data-nvu-preview");
+    };
+    // Activity escreve display:none!important na raiz. Liberar só a raiz já preparada,
+    // mantendo as abas internas inativas. No cancelamento volta inclusive a prioridade.
+    const preview = (g: Gesture, node: HTMLElement) => {
+      save(g, node, ["display"]);
+      node.setAttribute("data-nvu-preview", "");
+      const show = () => {
+        if (node.hasAttribute("data-nvu-preview") && node.style.display === "none") node.style.removeProperty("display");
+      };
+      show();
+      g.previewWatch = new MutationObserver(show);
+      g.previewWatch.observe(node, {attributes:true, attributeFilter:["style"]});
+    };
 
     /** Deslocamento de arraste sem tocar no atributo `style`: só o elemento movido recalcula, nenhum seletor da página. */
     const moveTo = (g: Gesture, node: HTMLElement, value: string) => {
@@ -314,7 +329,7 @@ export function WorkspaceSwipeNavigation() {
       const outletAnchor = visibleOutletPage();
       const inFlow = node === outletAnchor && g.active === "ranking";
       save(g, node, ["position", "top", "left", "width", "translate", "will-change", "z-index", "visibility"]);
-      if (!inFlow) node.setAttribute("data-nvu-preview", "");
+      if (!inFlow) preview(g, node);
       node.style.setProperty("visibility", "visible");
       // Um painel retido já está aberto quando entra pelo gesto. Não repetir
       // a entrada dos cartões ao reativar o React Activity.
@@ -445,7 +460,7 @@ export function WorkspaceSwipeNavigation() {
       gesture = {
         x: touch.clientX, y: touch.clientY, width: innerWidth, active: nav.active, role: nav.role,
         current, surface, recognized: false, samples: [{ x: touch.clientX, t: event.timeStamp }], dx: 0,
-        neighborId: null, neighbor: null, offsetY: 0, inFlow: false, saved: [], animations: [], dock: null, clip: null, cancelled: false,
+        neighborId: null, neighbor: null, offsetY: 0, inFlow: false, saved: [], animations: [], dock: null, clip: null, cancelled: false, previewWatch: null,
         area: innerWidth, drag: new Map(), rest: null, chromeFrom: null, slide: null,
       };
     };

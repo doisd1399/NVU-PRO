@@ -38,7 +38,7 @@ html.nvu-pager-active body header[data-nvu-swipe-chrome] .nvu-native-menu-button
   background: transparent !important;
 }
 
-/* Prévia da árvore já preparada. O display gerenciado pelo Activity é preservado. */
+/* Prévia da árvore já preparada, sem interação até a seleção. */
 html.nvu-pager-active [data-nvu-swipe-page][data-nvu-preview] {
   display: block !important; pointer-events: none; overflow-anchor: none;
 }
