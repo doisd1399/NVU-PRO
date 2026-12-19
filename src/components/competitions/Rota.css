@@ -118,28 +118,28 @@
   --rt-ic-a: #1597a3; --rt-ic-b: #0f7680; --rt-ic-c: #0b5961; --rt-ic-fa: rgba(15, 118, 128, .26); --rt-ic-fb: rgba(15, 118, 128, .04);
 }
 .dark .arena-sala, .dark .rt-sheet {
-  --rt-acc: #5ed3c7; --rt-acc-l: #b5f3ec; --rt-acc-2: #23867e; --rt-good: #7fd6a8;
+  --rt-acc: #12e0da; --rt-acc-l: #b5f3ec; --rt-acc-2: #23867e; --rt-good: #7fd6a8;
   --rt-opp: #c9ced1; --rt-opp-l: #ffffff; --rt-opp-s: rgba(201, 206, 209, .32);
-  --rt-text: #eef0f1; --rt-muted: #a3a8ac; --rt-dim: #6f757a; --rt-line: rgba(255, 255, 255, .075); --rt-line2: rgba(255, 255, 255, .14); --rt-ink: #111213;
-  --rt-fill: linear-gradient(180deg, #1b1d1f, #17191b 46%, #141617);
-  --rt-fill-ghost: linear-gradient(180deg, #151617, #121314);
-  --rt-fill-tile: linear-gradient(180deg, #222427, #1b1d1f);
+  --rt-text: #eef0f1; --rt-muted: #a3a8ac; --rt-dim: #6f757a; --rt-line: rgba(255, 255, 255, .075); --rt-line2: rgba(255, 255, 255, .14); --rt-ink: #020c0e;
+  --rt-fill: linear-gradient(180deg, #09292b, #061e20 46%, #041517);
+  --rt-fill-ghost: linear-gradient(180deg, #04181a, #021012);
+  --rt-fill-tile: linear-gradient(180deg, #0b3133, #09292b);
   --rt-bd: linear-gradient(162deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, .07) 34%, rgba(255, 255, 255, .055) 68%, rgba(255, 255, 255, .12));
   --rt-ea: rgba(255, 255, 255, .42); --rt-eb: rgba(255, 255, 255, .16);
   --rt-metal: linear-gradient(180deg, #ffffff, #e6e8ea 55%, #aeb3b7); --rt-metal2: linear-gradient(180deg, #ffffff, #d2d6d9); --rt-shine: rgba(255, 255, 255, .9);
   --rt-hi: inset 0 1px 0 rgba(255, 255, 255, .04);
-  --rt-pill: linear-gradient(180deg, #232527, #1c1e20); --rt-pill-t: #e6e9eb; --rt-pill-hi: inset 0 1px 0 rgba(255, 255, 255, .07), inset 0 -1px 0 rgba(201, 206, 209, .32);
-  --rt-seg: linear-gradient(180deg, #25272a 0 50%, #1d1f21 50%); --rt-seam: rgba(0, 0, 0, .7);
+  --rt-pill: linear-gradient(180deg, #0d282a, #072123); --rt-pill-t: #e6e9eb; --rt-pill-hi: inset 0 1px 0 rgba(255, 255, 255, .07), inset 0 -1px 0 rgba(201, 206, 209, .32);
+  --rt-seg: linear-gradient(180deg, #0b3133 0 50%, #062022 50%); --rt-seam: rgba(0, 0, 0, .7);
   --rt-glow: rgba(255, 255, 255, .028);
   --rt-ring-a: rgba(255, 255, 255, .55); --rt-ring-b: rgba(255, 255, 255, .4);
-  --rt-vs-fill: linear-gradient(180deg, #1c1e20, #161819); --rt-vs-a: rgba(94, 211, 199, .05); --rt-vs-b: rgba(255, 255, 255, .025); --rt-hair: rgba(255, 255, 255, .018); --rt-seam-c: #ffffff; --rt-flare: rgba(255, 255, 255, .1);
-  --rt-slot-in: radial-gradient(circle at 50% 50%, #1e2022, #141516 70%); --rt-haz1: #9da3a7; --rt-haz2: #1c1e20;
-  --rt-win: radial-gradient(200px 120px at 0 0, rgba(94, 211, 199, .08), transparent 70%), linear-gradient(180deg, #1b1d1f, #141617); --rt-win-text: #c9cdd0; --rt-win-wm: rgba(255, 255, 255, .05);
+  --rt-vs-fill: linear-gradient(180deg, #072123, #041719); --rt-vs-a: rgba(18, 224, 218, .05); --rt-vs-b: rgba(255, 255, 255, .025); --rt-hair: rgba(255, 255, 255, .018); --rt-seam-c: #ffffff; --rt-flare: rgba(255, 255, 255, .1);
+  --rt-slot-in: radial-gradient(circle at 50% 50%, #1e2022, #141516 70%); --rt-haz1: #9da3a7; --rt-haz2: #072123;
+  --rt-win: radial-gradient(200px 120px at 0 0, rgba(18, 224, 218, .08), transparent 70%), linear-gradient(180deg, #09292b, #041517); --rt-win-text: #c9cdd0; --rt-win-wm: rgba(255, 255, 255, .05);
   --rt-lane-c: rgba(255, 255, 255, .22); --rt-n-c: rgba(255, 255, 255, .35); --rt-sheen: rgba(255, 255, 255, .045);
-  --rt-map-st: rgba(255, 255, 255, .028); --rt-map-rb: rgba(255, 255, 255, .075); --rt-map-rc: rgba(255, 255, 255, .3); --rt-map-org: #121314; --rt-map-dst-f: rgba(255, 255, 255, .08); --rt-map-dst-s: rgba(255, 255, 255, .55);
+  --rt-map-st: rgba(255, 255, 255, .028); --rt-map-rb: rgba(255, 255, 255, .075); --rt-map-rc: rgba(255, 255, 255, .3); --rt-map-org: #021012; --rt-map-dst-f: rgba(255, 255, 255, .08); --rt-map-dst-s: rgba(255, 255, 255, .55);
   --rt-chip-bd: rgba(255, 255, 255, .22); --rt-chip-bg: rgba(255, 255, 255, .04); --rt-chip-t: #dadddf; --rt-art-p: #b4b9bd; --rt-sheet-bg: #151718;
   --rt-noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .03 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  --rt-ic-a: #b5f3ec; --rt-ic-b: #5ed3c7; --rt-ic-c: #2e9f95; --rt-ic-fa: rgba(94, 211, 199, .36); --rt-ic-fb: rgba(94, 211, 199, .04);
+  --rt-ic-a: #b5f3ec; --rt-ic-b: #12e0da; --rt-ic-c: #2e9f95; --rt-ic-fa: rgba(18, 224, 218, .36); --rt-ic-fb: rgba(18, 224, 218, .04);
 }
 .arena.arena-sala { --ar-accent: var(--rt-acc); --rt-ease: cubic-bezier(.2, .8, .2, 1); background: radial-gradient(420px 260px at 50% 230px, var(--rt-glow), transparent 70%), var(--rt-noise), var(--ar-bg); }
 .rt-defs { position: absolute; width: 0; height: 0; overflow: hidden; }

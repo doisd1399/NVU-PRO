@@ -22,9 +22,9 @@ body .nvu-gamer-ranking, body .nvu-premium-podium, body .nvu-gamer-leaderboard {
   --gamer-accent:var(--nvu-accent); --gamer-accent-bright:var(--nvu-accent);
   --gamer-accent-soft:var(--nvu-accent-soft); --gamer-leader-bg:var(--nvu-surface);
 }
-:where(:root:not(.dark)) body :is(.nvu-workspace-shell,.nvu-ranking-page) :is([class~="bg-white"],[class~="dark:bg-[#071d1e]"],[class~="dark:bg-[#071d1e]"]) { background-color:var(--nvu-surface) !important; }
-:where(:root:not(.dark)) body :is(.nvu-workspace-shell,.nvu-ranking-page) :is([class~="bg-gray-50"],[class~="bg-slate-50"],[class~="dark:bg-[#020c0e]"]) { background-color:var(--nvu-page) !important; }
-:where(:root:not(.dark)) body :is(.nvu-workspace-shell,.nvu-ranking-page) :is([class~="bg-slate-100"],[class~="bg-gray-100"],[class~="dark:bg-[#18393b]"]) { background-color:var(--nvu-strip) !important; }
+:where(:root:not(.dark)) body :is(.nvu-workspace-shell,.nvu-ranking-page) :is([class~="bg-white"],[class~="dark:bg-[#191b1d]"],[class~="dark:bg-[#191b1d]"]) { background-color:var(--nvu-surface) !important; }
+:where(:root:not(.dark)) body :is(.nvu-workspace-shell,.nvu-ranking-page) :is([class~="bg-gray-50"],[class~="bg-slate-50"],[class~="dark:bg-[#111213]"]) { background-color:var(--nvu-page) !important; }
+:where(:root:not(.dark)) body :is(.nvu-workspace-shell,.nvu-ranking-page) :is([class~="bg-slate-100"],[class~="bg-gray-100"],[class~="dark:bg-[#2c2f32]"]) { background-color:var(--nvu-strip) !important; }
 :where(:root:not(.dark)) body :is(.nvu-workspace-shell,.nvu-ranking-page) :is([class~="border-slate-200"],[class~="border-gray-200"],[class~="border-gray-100"],[class~="border-slate-100"]) { border-color:var(--nvu-line) !important; }
 :where(:root:not(.dark)) body :is(.nvu-workspace-shell,.nvu-ranking-page) :is([class~="text-slate-900"],[class~="text-gray-900"],[class~="text-slate-950"]) { color:var(--nvu-text) !important; }
 :where(:root:not(.dark)) body :is(.nvu-workspace-shell,.nvu-ranking-page) :is([class~="text-slate-500"],[class~="text-gray-500"],[class~="text-slate-400"]) { color:var(--nvu-muted) !important; }

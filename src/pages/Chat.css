@@ -1,6 +1,6 @@
 /* Chat, diretório e página do assistente (1.0.607): mesmo padrão visual da Central (cartões claros, destaque verde-água, modo escuro). */
 .nvu-chat-page,.nvu-assistant-page,.nvu-voice-sheet{--chat-line:#eaeaea;--chat-soft:#f7f7f7;--chat-text:#232528;--chat-muted:#6e7378;--chat-accent:#1e9ba6;--chat-accent-text:#0f7680;--chat-mine:#1e9ba6;--chat-mine-text:#fff;--chat-other:#f4f4f4}
-.dark .nvu-chat-page,.dark .nvu-assistant-page,.dark .nvu-voice-sheet{--chat-line:#3a3d40;--chat-soft:#171717;--chat-text:#f4f7f6;--chat-muted:#9ea2a6;--chat-accent-text:#5ed3c7;--chat-other:#232528}
+.dark .nvu-chat-page,.dark .nvu-assistant-page,.dark .nvu-voice-sheet{--chat-line:var(--nvu-line);--chat-soft:var(--nvu-surface);--chat-text:#f4f7f6;--chat-muted:var(--nvu-muted);--chat-accent-text:var(--nvu-accent);--chat-other:var(--nvu-strip)}
 .nvu-chat-hint{margin:6px 2px;font-size:12px;line-height:1.45;color:var(--chat-muted)}
 .nvu-chat-error{margin:6px 2px;font-size:12px;color:#c2282e}.dark .nvu-chat-error{color:#ff8a8d}
 .nvu-chat-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:6px 12px;border:1px solid var(--chat-accent);border-radius:10px;background:var(--chat-accent);color:#fff;font:inherit;font-size:12px;font-weight:650;cursor:pointer;-webkit-tap-highlight-color:transparent}

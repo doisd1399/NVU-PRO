@@ -14,6 +14,6 @@
 .nvu-activity-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 @keyframes nvu-activity-spin { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion:reduce) { .nvu-activity-spinner { animation:none; border-bottom-color:currentColor; } }
-:root[data-theme="dark"] .nvu-activity, .dark .nvu-activity { color:#5ed3c7; }
+:root[data-theme="dark"] .nvu-activity, .dark .nvu-activity { color:var(--nvu-accent); }
 html:root body .nvu-workspace-shell > header .nvu-notification-control,
 html:root body .nvu-notification-control { margin-inline-start:20px !important; }

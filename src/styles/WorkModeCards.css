@@ -17,7 +17,7 @@
   --wm-edge: linear-gradient(135deg, rgba(15,118,128,.75), rgba(15,118,128,.18) 40%, rgba(23,23,23,.1) 66%, rgba(15,118,128,.45));
   --wm-panel: radial-gradient(130% 120% at 100% 0%, rgba(21,151,163,.13), transparent 58%), linear-gradient(165deg, #ffffff, #f6f8f8 60%, #eef3f3);
   --wm-glow: rgba(15,118,128,.14); --wm-acc: #0f7680; --wm-acc-2: #1597a3; --wm-on-acc: #ffffff;
-  --wm-title: linear-gradient(180deg, #2a2d30, #020c0e); --wm-text: #171717; --wm-desc: rgba(23,23,23,.68); --wm-muted: rgba(23,23,23,.55);
+  --wm-title: linear-gradient(180deg, #2a2d30, #111213); --wm-text: #171717; --wm-desc: rgba(23,23,23,.68); --wm-muted: rgba(23,23,23,.55);
   --wm-lane: rgba(15,118,128,.28); --wm-stripes: rgba(15,118,128,.06); --wm-sheen: rgba(255,255,255,.7);
   --wm-tile-edge: linear-gradient(135deg, rgba(23,23,23,.16), rgba(23,23,23,.08) 50%, rgba(15,118,128,.3));
   --wm-tile: linear-gradient(165deg, #ffffff, #f7f8f8); --wm-tile-hi: linear-gradient(165deg, #f3f9f9, #ffffff);

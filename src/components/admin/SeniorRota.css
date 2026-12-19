@@ -12,7 +12,7 @@
   --rt-text: #171717; --rt-muted: rgba(23, 23, 23, .62); --rt-dim: rgba(23, 23, 23, .45);
   --rt-acc: #0f7680; --rt-acc-d: rgba(15, 118, 128, .1); --rt-opp: #5b6166; --rt-opp-d: rgba(91, 97, 102, .16); --rt-bad: #c0392b; --rt-warn: #8b6205;
   --rt-solid: linear-gradient(180deg, #2b2e31, #171819); --rt-solid-t: #ffffff; --rt-tag-t: #ffffff;
-  --rt-h1: linear-gradient(180deg, #2a2d30, #020c0e);
+  --rt-h1: linear-gradient(180deg, #2a2d30, #111213);
   --rt-saira: "Saira NVU", "Urbanist", sans-serif; --rt-ui: "Urbanist", system-ui, sans-serif;
   --rt-lane: repeating-linear-gradient(90deg, var(--rt-line2) 0 9px, transparent 9px 16px);
 }

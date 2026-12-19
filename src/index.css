@@ -3482,7 +3482,7 @@ html.dark:root body :is(.nvu-workspace-shell,.nvu-native-android .nvu-native-con
   background-image: var(--nvu-ocean) !important;
 }
 html.dark:root body :is(.nvu-driver-surface:not([data-driver-operational-theme=true]),.nvu-news-page,.nvu-central-page,
-  .nvu-gamer-ranking,.nvu-ranking-page,.nvu-rota.nvu-senior,.min-h-screen.dark\:bg-nvu-page:not(.nvu-workspace-shell)) {
+  .nvu-gamer-ranking,.nvu-ranking-page,.nvu-senior-page.nvu-rota,.min-h-screen.dark\:bg-nvu-page:not(.nvu-workspace-shell)) {
   background-image: var(--nvu-halo),var(--nvu-ocean);
 }
 @media (orientation: portrait) {
@@ -3519,6 +3519,9 @@ html.dark:root body .nvu-workspace-dock-region .nvu-driver-dock-item:active svg 
 
 /* Cartões de dados, páginas internas, cadastro, menus, gestão e folhas abertas por portal. */
 html.dark:root body :is(.nvu-driver-activity-list,.nvu-driver-paper,.nvu-driver-disclosure,.nvu-news-item,.nvu-news-notice,
+  .nvu-profile-summary-card,.nvu-profile-company-card,.nvu-profile-ranking-layout .nvu-profile-history,
+  .nvu-senior-registration-row,.nvu-senior-review-card,.nvu-senior-job,.nvu-senior-page [data-slot=card],
+  .nvu-gamer-row,.nvu-gamer-controls.is-expanded,.nvu-central-dialog,.nvu-voice-settings,.nvu-options-dialog,
   .nvu-central-section,.nvu-central-summary,.nvu-central-action,.nvu-idle-menu-item,.nvu-senior-summary > button:not([aria-pressed=true]),
   .nvu-senior-search,.nvu-senior-simulator,.nvu-senior-sq,.nvu-gamer-calendar,.nvu-gamer-simulator,.nvu-ranking-card,
   .nvu-rota-plate,.nvu-rota-plate-sm,.nvu-inline-work-modes > div,.dark\:bg-nvu-surface:is(section,article,form,div,button),

@@ -12,7 +12,7 @@
 :root {
   --rh-bg: #f4f4f4; --rh-panel: #ffffff; --rh-soft: #eaeaea; --rh-line: rgba(23, 23, 23, .12); --rh-line2: rgba(23, 23, 23, .16);
   --rh-text: #171717; --rh-muted: rgba(23, 23, 23, .62); --rh-acc: #0f7680; --rh-acc-d: rgba(15, 118, 128, .1);
-  --rh-h1: linear-gradient(180deg, #2a2d30, #020c0e);
+  --rh-h1: linear-gradient(180deg, #2a2d30, #111213);
   --rh-tag-t: #ffffff; --rh-solid: linear-gradient(180deg, #2b2e31, #171819); --rh-solid-t: #ffffff;
   --rh-acc-edge: rgba(15, 118, 128, .3); --rh-acc-wash: rgba(15, 118, 128, .06); --rh-acc-glow: rgba(15, 118, 128, .22);
   --rh-switch: rgba(15, 118, 128, .14); --rh-switch-ring: rgba(15, 118, 128, .42);
@@ -20,6 +20,7 @@
   --rh-dash: rgba(23, 23, 23, .12); --rh-fill: linear-gradient(90deg, #1597a3, #0f7680); --rh-fill-glow: none;
 }
 :root.dark {
+  --rh-band: #020c0e;
   --rh-bg: #020c0e; --rh-panel: #071d1e; --rh-soft: #0d282a; --rh-line: #18393b; --rh-line2: rgba(255, 255, 255, .14);
   --rh-text: #eef0f1; --rh-muted: #a3a8ac; --rh-acc: #12e0da; --rh-acc-d: rgba(18, 224, 218, .14);
   --rh-h1: linear-gradient(180deg, #ffffff, #e6e8ea 55%, #aeb3b7);
@@ -30,7 +31,7 @@
   --rh-dash: rgba(255, 255, 255, .12); --rh-fill: linear-gradient(90deg, #3fb3a7, #12e0da); --rh-fill-glow: 0 0 12px rgba(18, 224, 218, .5);
 }
 :root {
-  --rh-band: #020c0e;
+  --rh-band: #111213;
   --rh-saira: "Saira NVU", "Urbanist", sans-serif; --rh-ui: "Urbanist", system-ui, sans-serif;
   --rh-lane: repeating-linear-gradient(90deg, var(--rh-line2) 0 9px, transparent 9px 16px);
   --rh-marker: polygon(28% 0, 100% 0, 72% 100%, 0 100%);
