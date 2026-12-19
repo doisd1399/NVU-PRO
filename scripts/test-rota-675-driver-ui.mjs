@@ -25,7 +25,7 @@ const fixtures=`
 import React,{useSyncExternalStore} from 'react';import {useLocation} from 'react-router-dom';
 const noop=()=>{},load=async()=>{},empty=[];let version=0;const listeners=new Set();
 const avatar=${JSON.stringify(avatar)},company={id:'dc',companyName:'DC Transportes',ownerId:'driver',userId:'driver',simulatorId:'gto',simulatorName:'GTO',status:'active',logoUrl:avatar,companyLogoURL:avatar};
-const user={id:'driver',name:'David Canto',email:'driver@example.test',profilePhotoURL:avatar,photoURL:avatar,isOnline:true,status:'active',role:'driver',roles:['driver','admin']};
+const user={id:'driver',name:'David Canto',email:'driver@example.test',profilePhotoURL:localStorage.getItem("qa-driver-photo")||avatar,photoURL:localStorage.getItem("qa-driver-photo")||avatar,isOnline:true,status:'active',role:'driver',roles:['driver','admin']};
 const companies=[company,{...company,id:'second',companyName:'Outra Empresa',simulatorName:'WBDS',simulatorId:'wbds'}];
 const loadCatalog=async()=>companies,loadById=async id=>companies.find(c=>c.id===id);
 const memberships=companies.map(c=>({id:'driver_'+c.id,companyId:c.id,userId:'driver',status:'active',roles:['admin','driver']}));
@@ -388,6 +388,57 @@ try{
   const s=await page.locator('.nvu-opg-current').evaluate(n=>({disabled:n.disabled,edge:getComputedStyle(n).backgroundColor,fill:getComputedStyle(n,'::before').backgroundImage}));
   assert.equal(s.disabled,true);assert.equal(s.edge,'rgba(23, 23, 23, 0.14)',JSON.stringify(s));assert.match(s.fill,/rgb\(255, 255, 255\)/);
   await page.screenshot({path:path.join(output,'motorista-claro-sem-trabalho.png')});
+ });
+ await check('Capa grande em alta resolução, troca de revisão e leitura offline sem miniatura',async()=>{
+  const samples=[], payloads=[];
+  for(const width of [1600,1440]){
+   const base64=await page.evaluate(w=>{
+    const c=document.createElement('canvas');c.width=w;c.height=1200;
+    const g=c.getContext('2d');g.fillStyle='#191b1c';g.fillRect(0,0,w,c.height);
+    g.fillStyle='#4adfd4';for(let i=0;i<w;i+=4)g.fillRect(i,0,1,c.height);
+    g.fillStyle='white';for(let y=0;y<c.height;y+=7)g.fillRect(0,y,w,1);
+    return c.toDataURL('image/png').split(',')[1];
+   },width);
+   payloads.push(Buffer.from(base64,'base64'));
+  }
+  let blocked=false;
+  await page.route('https://cover-qa.test/full-detail-*.png',async route=>{
+   if(blocked)return route.abort();
+   const id=Number(route.request().url().match(/full-detail-([01])/)[1]);
+   return route.fulfill({body:payloads[id],contentType:'image/png',headers:{'access-control-allow-origin':'*','cache-control':'no-store'}});
+  });
+  const testLoad=async (stage,revision,offline)=>{
+   blocked=offline;
+   await page.evaluate(({revision,offline})=>{
+    localStorage.setItem('qa-driver-photo','https://cover-qa.test/full-detail-'+revision+'.png');
+    localStorage.setItem('qa-offline',String(offline));
+   },{revision,offline});
+   await page.goto(origin+'/driver/profile',{waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>typeof window.__go==='function');
+   await openDashboard();
+   const selector='img[data-driver-cover="original"]';
+   await page.waitForFunction(sel=>[...document.querySelectorAll(sel)].some(i=>i.getClientRects().length && i.complete && i.naturalWidth>0 && i.currentSrc.startsWith('blob:')),selector);
+   const info=await page.locator(selector+':visible').first().evaluate(async i=>{
+    await i.decode();
+    const r=i.getBoundingClientRect(), f=i.closest('[data-nvu-profile-banner]').getBoundingClientRect();
+    const bytes=await (await fetch(i.currentSrc)).arrayBuffer();
+    return {width:i.naturalWidth,height:i.naturalHeight,source:new URL(i.currentSrc).protocol,bytes:bytes.byteLength,
+     hash:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))),
+     css:[r.width,r.height],dpr:devicePixelRatio,edges:[r.left-f.left,r.right-f.right,r.top-f.top,r.bottom-f.bottom],
+     ratio:Math.max(r.width/i.naturalWidth,r.height/i.naturalHeight)*devicePixelRatio};
+   });
+   const hash=(await import('node:crypto')).createHash('sha256').update(payloads[revision]).digest();
+   samples.push({stage,revision,offline,...info,hash:Buffer.from(info.hash).toString('hex')});
+   await fs.writeFile(path.join(output,'cover-detail.json'),JSON.stringify(samples,null,2));
+   assert.deepEqual(info.hash,[...hash],'arquivo original preservado');
+   assert.equal(info.width,[1600,1440][revision]);assert.equal(info.height,1200);
+   assert(info.edges.every(v=>Math.abs(v)<=1) && info.ratio<=1,JSON.stringify(info));
+  };
+  await page.setViewportSize({width:412,height:916});
+  await testLoad('inicial',0,false);
+  await testLoad('reabertura sem rede para a foto',0,true);
+  await testLoad('nova imagem',1,false);
+  await page.evaluate(()=>{localStorage.removeItem('qa-driver-photo');localStorage.removeItem('qa-offline');});
  });
  assert.deepEqual(errors,[],'Browser exceptions');assert.deepEqual(outbound,[],'Unexpected external access');
  await fs.mkdir('reports',{recursive:true});await fs.writeFile('reports/rota-675-driver-ui.json',JSON.stringify({suite:'rota-675-driver-ui',results},null,2));

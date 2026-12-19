@@ -813,7 +813,7 @@ assert.equal(await p.locator("select").count(), 0, "sem menu nativo: seletor vis
       assert.notEqual(look.close, "rgb(29, 51, 64)", `${theme}: botão Fechar sem o azul das folhas do assistente`);
       assert.ok(look.bg[2] - look.bg[0] <= 14, `${theme}: folha Sua Garagem sem azul (${look.bg})`);
       assert.match(String(look.chipBg), /linear-gradient/, `${theme}: categoria marcada em placa sólida`); assert.equal(look.offBg, "rgba(0, 0, 0, 0)", `${theme}: categorias não marcadas só com contorno`);
-      assert.deepEqual(look.chipInk, theme === "dark" ? [2, 12, 14] : [255, 255, 255], `${theme}: texto da categoria marcada contrasta com a placa`);
+      assert.deepEqual(look.chipInk, theme === "dark" ? [14, 16, 17] : [255, 255, 255], `${theme}: texto da categoria marcada contrasta com a placa`);
       await shot(p, `24b-arena-sua-garagem-${theme}`); await noSideScroll(p, `sua garagem (${theme})`);
     }
     await p.evaluate(() => document.documentElement.classList.add("dark")); await p.keyboard.press("Escape"); await fav.waitFor({ state: "detached" }).catch(() => {}); await back();

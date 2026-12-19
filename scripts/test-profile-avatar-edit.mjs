@@ -52,7 +52,16 @@ assert.match(css, /\.nvu-cover-avatar-edit:focus-visible/, "foco visível por te
 // Ligação em cada tela que mostra o perfil editável.
 assert.match(read("src/pages/driver/Profile.tsx"), /onEditAvatar=\{\(\) => setIsEditProfileOpen\(true\)\}/, "perfil do motorista");
 assert.match(read("src/layouts/DriverLayout.tsx"), /<WorkspaceProfileCover scope="driver" compact\/>/, "Viagens e Relatórios do motorista: só a identificação compacta, sem a capa");
-assert.match(read("src/layouts/AdminLayout.tsx"), /<WorkspaceProfileCover scope="company" compact\/>/, "Viagens e Relatórios da empresa: só a identificação compacta, sem a capa");
+assert.doesNotMatch(read("src/layouts/AdminLayout.tsx"), /<WorkspaceProfileCover scope="company" compact\/>/, "o layout não duplica a barra da empresa acima do título");
+for (const [file, description, controls] of [
+  ["src/pages/driver/TripHistory.tsx", "Consulte as viagens da sua empresa.", "nvu-trip-history-driver-filter"],
+  ["src/pages/admin/Reports.tsx", "Fechamento de entregas e ganhos", "nvu-company-reports-controls"],
+]) {
+  const source = read(file), tag = '<WorkspaceProfileCover scope="company" compact/>';
+  const at = source.indexOf(tag), desc = source.indexOf(description);
+  assert.equal(source.split(tag).length, 2, file + " deve ter uma única barra compacta");
+  assert.ok(desc > 0 && desc < at && source.indexOf(controls, at) > at, file + " deve identificar a empresa após a descrição e antes dos filtros");
+}
 const fleet = read("src/pages/admin/Fleet.tsx");
 assert.match(fleet, /onEditProfile=\{canEditCompany \? /, "só quem administra a empresa recebe a ação");
 assert.match(fleet, /openCompanyEditor: true/, "nas outras abas leva à aba da empresa com o editor aberto");

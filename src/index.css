@@ -3594,7 +3594,7 @@ html.dark:root body :is(.nvu-ranking-overlay,.nvu-ranking-page,.nvu-ranking-head
   background: #0e1011 !important;
 }
 html.dark:root body [data-nvu-retained-route]:not([data-nvu-panel]) :is(.nvu-driver-activity-list,.nvu-driver-paper,.nvu-driver-disclosure,.nvu-news-item,.nvu-news-notice,.nvu-driver-filter-toggle,.nvu-operation-identity,.nvu-profile-summary-card,.nvu-profile-company-card,.nvu-central-action,.nvu-central-summary),
-html.dark:root body :is(.nvu-gamer-row,.nvu-gamer-controls,.nvu-voice-settings,.nvu-ranking-card,.nvu-central-dialog,.nvu-senior-review-card,.nvu-senior-registration-row) {
+html.dark:root body :is(.nvu-gamer-row,.nvu-gamer-controls,.nvu-voice-settings,.nvu-ranking-card,.nvu-central-dialog:not(.nvu-central-sheet),.nvu-senior-review-card,.nvu-senior-registration-row) {
   background: #191b1c !important; border-color:#323637 !important; box-shadow:none;
 }
 html.dark:root body .nvu-wm-scope {
