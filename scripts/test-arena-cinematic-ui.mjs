@@ -142,9 +142,9 @@ await test("ciclo: troca EXATA a cada 5 s, crossfade sem tela preta, aproximaç�
   const textAfter = await rectOf(p, ".arena-cine-title"), btnAfter = await rectOf(p, ".arena-cine .arena-btn");
   assert.deepEqual(textAfter, textBefore, "título parado durante as trocas"); assert.deepEqual(btnAfter, btnBefore, "botão no mesmo lugar");
   assert.equal(await p.evaluate(() => document.querySelector(".arena-cine .arena-btn").dataset.marker), "same-node", "texto/botão não são recriados nas trocas");
-  // 1.0.672: o essencial fica num painel de vidro grafite; o botão ocupa a largura do painel
+  // 1.0.703: o essencial fica num painel de vidro petróleo; o botão ocupa a largura do painel
   const btn = await p.evaluate(() => { const b = document.querySelector(".arena-cine .arena-btn"), n = document.querySelector(".arena-cine-next"), cs = getComputedStyle(b), r = b.getBoundingClientRect(), nr = n.getBoundingClientRect(); return { h: r.height, w: r.width, pw: nr.width, panel: getComputedStyle(n).backgroundColor, blur: getComputedStyle(n).backdropFilter }; });
-  assert.ok(btn.h >= 44 && btn.h <= 48, `botão com ${btn.h}px de altura`); assert.ok(btn.w > btn.pw - 40, `botão na largura do painel (${btn.w} de ${btn.pw}px)`); assert.match(btn.panel, /^rgba\(17, 18, 19, 0\.5\d*\)$/, "painel de vidro grafite neutro"); assert.match(btn.blur, /blur/, "vidro com desfoque");
+  assert.ok(btn.h >= 44 && btn.h <= 48, `botão com ${btn.h}px de altura`); assert.ok(btn.w > btn.pw - 40, `botão na largura do painel (${btn.w} de ${btn.pw}px)`); assert.equal(btn.panel, "rgba(2, 12, 14, 0.52)", "vidro petróleo com a transparência do painel preservada"); assert.match(btn.blur, /blur/, "vidro com desfoque");
   // a próxima é carregada só quando chega a vez (não baixa o catálogo inteiro de uma vez)
   const requested = await p.evaluate(() => performance.getEntriesByType("resource").filter(e => /\/img\//.test(e.name)).length);
   assert.ok(requested <= switches.length + 1, `${requested} fotos baixadas para ${switches.length} cenas (só a próxima é pré-carregada)`);

@@ -3491,7 +3491,7 @@ html.dark:root body :is(.nvu-driver-surface:not([data-driver-operational-theme=t
   }
 }
 /* O cabeçalho nativo mantém as medidas e os recuos do sistema. O fundo móvel fica sob os ícones. */
-html.dark:root body .nvu-workspace-shell header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]) {
+html.dark:root:not([data-nvu-arena-hero=photo]) body .nvu-workspace-shell header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]) {
   background-image: linear-gradient(90deg,transparent,rgba(0,238,229,.32),transparent),var(--nvu-ocean) !important;
   background-size: 100% 1px,100% 100% !important;
   background-position: bottom !important;
