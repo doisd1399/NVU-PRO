@@ -14,8 +14,8 @@
 /* Escuro = petróleo da Arena. Enquanto a Arena está na tela, `useArenaTheme` põe a mesma paleta nos tokens do app (cabeçalho, folhas),
    então página, cabeçalho e folhas ficam na mesma cor. Os estados ("Procurando adversário", contadores) ficam em prata, sem âmbar. */
 .dark .arena {
-  --ar-bg: #020c0e; --ar-panel: #071d1e; --ar-text: #eef0f1; --ar-muted: #a3a8ac; --ar-line: #18393b; --ar-soft: #0d282a;
-  --ar-state: #d3d7da; --ar-state-bg: #26292c; --ar-accent: #12e0da; --ar-action: #eceeef; --ar-action-ink: #020c0e; --ar-good: #7fd6a8; --ar-bad: var(--nvu-danger); --ar-shadow: none;
+  --ar-bg: #0e1011; --ar-panel: #191b1c; --ar-text: #eef0f1; --ar-muted: #a3a8ac; --ar-line: #323637; --ar-soft: #222526;
+  --ar-state: #d3d7da; --ar-state-bg: #26292c; --ar-accent: #12e0da; --ar-action: #eceeef; --ar-action-ink: #0e1011; --ar-good: #7fd6a8; --ar-bad: var(--nvu-danger); --ar-shadow: none;
 }
 .arena *, .arena *::before, .arena *::after { box-sizing: border-box; }
 .arena button { font: inherit; color: inherit; cursor: pointer; }
@@ -291,7 +291,7 @@ div.arena-vc-photo { cursor: default; }
   position: relative; isolation: isolate; width: 100%; height: var(--cine-h); min-height: 340px; overflow: hidden; color: var(--cine-ink);
   background: radial-gradient(120% 80% at 72% 18%, #2a2d30 0%, #1a1c1e 42%, #101112 100%); /* reserva elegante, se nenhuma foto carregar */
 }
-.dark .arena-cine { --cine-bg: 2, 12, 14; --cine-ink: #fff; --cine-ink-soft: rgba(255, 255, 255, .8); --cine-accent: #d3d7da; }
+.dark .arena-cine { --cine-bg: 14, 16, 17; --cine-ink: #fff; --cine-ink-soft: rgba(255, 255, 255, .8); --cine-accent: #d3d7da; }
 .arena-cine-media { position: absolute; inset: 0; z-index: 0; overflow: hidden; contain: strict; } /* isola a área: a troca das fotos não repinta o resto da página */
 .arena-cine-layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 50%; opacity: 0; transform: scale(1); transform-origin: 50% 50%; will-change: transform, opacity; backface-visibility: hidden; user-select: none; pointer-events: none; }
 .arena-cine[data-fallback="1"] .arena-cine-layer { display: none; }
@@ -346,7 +346,7 @@ div.arena-vc-photo { cursor: default; }
 :root:not(.dark) .arena-home .arena-sectile i { color: #fff; }
 
 /* Destaque do início (1.0.672): o título e UM painel com o essencial — a situação e o tempo, uma linha (quem · quando · simulador) e o botão */
-.arena-cine-next { display: grid; width: 100%; padding: 12px 12px 12px 14px; border: 1px solid rgba(255, 255, 255, .15); border-radius: 14px; background: rgba(2, 12, 14, .52);
+.arena-cine-next { display: grid; width: 100%; padding: 12px 12px 12px 14px; border: 1px solid rgba(255, 255, 255, .15); border-radius: 14px; background: rgba(14, 16, 17, .52);
   -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1); color: #fff; text-shadow: none; }
 :root:not(.dark) .arena-cine-next { background: rgba(255, 255, 255, .66); border-color: rgba(23, 23, 23, .12); color: var(--ar-text); }
 .arena-cine-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; }
@@ -431,7 +431,7 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 .pass-slab, .pass-face { position: absolute; inset: 0; border-radius: 18px; }
 .pass-slab { background: #0c0d0e; -webkit-mask-image: radial-gradient(circle at 0 71%, #0000 12px, #000 12.5px), radial-gradient(circle at 100% 71%, #0000 12px, #000 12.5px); -webkit-mask-composite: source-in;
   mask-image: radial-gradient(circle at 0 71%, #0000 12px, #000 12.5px), radial-gradient(circle at 100% 71%, #0000 12px, #000 12.5px); mask-composite: intersect; } /* os entalhes atravessam todas as camadas */
-.pass-slab[data-d="1"] { transform: translateZ(-2px); background: #141516; } .pass-slab[data-d="2"] { transform: translateZ(-4px); background: #020c0e; } .pass-slab[data-d="3"] { transform: translateZ(-6px); background: #0a0b0c; }
+.pass-slab[data-d="1"] { transform: translateZ(-2px); background: #141516; } .pass-slab[data-d="2"] { transform: translateZ(-4px); background: #0e1011; } .pass-slab[data-d="3"] { transform: translateZ(-6px); background: #0a0b0c; }
 .pass-face { overflow: hidden; display: grid; grid-template-rows: auto auto auto auto; align-content: start; padding: 18px 20px 0; color: #f1f2f3; transform: translateZ(0);
   background:
     repeating-linear-gradient(135deg, rgba(255, 255, 255, .022) 0 1px, transparent 1px 7px),
@@ -785,7 +785,7 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
    da capa do início). Sobre a foto: o papel e o nome do veículo, sempre em branco sobre um degradê escuro (nos dois temas). */
 .arena-vcov-media, .arena-vcov-single { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
 .arena-vcov-single { width: 100%; height: 100%; object-fit: cover; display: block; }
-.arena-vcov[data-mode="loading"] { background: var(--ar-soft, #0d282a); }
+.arena-vcov[data-mode="loading"] { background: var(--ar-soft, #222526); }
 .arena-vcov-shade { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, .6) 100%); }
 .arena-vcov-label { position: absolute; left: 12px; bottom: 10px; max-width: calc(100% - 96px); display: grid; gap: 1px; color: #fff; pointer-events: none;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .7), 0 0 12px rgba(0, 0, 0, .45); animation: arena-vcov-in .6s ease-out both; }

@@ -37,3 +37,14 @@ html.nvu-pager-active .nvu-workspace-shell header.nvu-native-header { transition
 html.nvu-pager-active body header[data-nvu-swipe-chrome] .nvu-native-menu-button {
   background: transparent !important;
 }
+
+/* Prévia da árvore já preparada. O display gerenciado pelo Activity é preservado. */
+html.nvu-pager-active [data-nvu-swipe-page][data-nvu-preview] {
+  display: block !important; pointer-events: none; overflow-anchor: none;
+}
+html.nvu-pager-active [data-nvu-swipe-page] { overflow-anchor: none; transition: none !important; }
+html.nvu-pager-active .nvu-ranking-overlay { overflow-anchor: none; }
+html.nvu-pager-ranking-out .nvu-workspace-shell .nvu-workspace-dock-region { visibility: hidden; }
+html.nvu-pager-active [data-nvu-swipe-page] :is(.nvu-content-auto,.nvu-content-auto-lg) {
+  content-visibility: visible;
+}

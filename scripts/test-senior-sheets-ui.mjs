@@ -187,11 +187,11 @@ try {
           icon: [icon.getBoundingClientRect().width, css(icon).backgroundColor], arrow: arrow.getBoundingClientRect().width, marker: getComputedStyle(group, "::before").backgroundColor };
       });
       assert.equal(rota.overlay, true, "folha com skin rota");
-      assert.equal(rota.sheetBg, theme === "dark" ? "rgb(2, 12, 14)" : "rgb(244, 244, 244)", "fundo grafite/claro do Rota");
+      assert.equal(rota.sheetBg, theme === "dark" ? "rgb(14, 16, 17)" : "rgb(244, 244, 244)", "fundo grafite/claro do Rota");
       assert.match(rota.headFont, /Saira NVU/); assert.equal(rota.headStyle, "italic");
-      assert.equal(rota.rowBg, theme === "dark" ? "rgb(7, 29, 30)" : "rgb(255, 255, 255)", "linha em placa");
-      assert.equal(rota.icon[0], 34, "ícone em caixa de 34px"); assert.equal(rota.icon[1], theme === "dark" ? "rgb(13, 40, 42)" : "rgb(234, 234, 234)");
-      assert.equal(rota.arrow, 30, "seta em caixa de 30px"); assert.equal(rota.marker, theme === "dark" ? "rgb(18, 224, 218)" : "rgb(15, 118, 128)", "marcador verde-água da seção");
+      assert.equal(rota.rowBg, theme === "dark" ? "rgb(25, 27, 28)" : "rgb(255, 255, 255)", "linha em placa");
+      assert.equal(rota.icon[0], 34, "ícone em caixa de 34px"); assert.equal(rota.icon[1], theme === "dark" ? "rgb(34, 37, 38)" : "rgb(234, 234, 234)");
+      assert.equal(rota.arrow, 30, "seta em caixa de 30px"); assert.equal(rota.marker, theme === "dark" ? "rgb(74, 223, 212)" : "rgb(15, 118, 128)", "marcador verde-água da seção");
       assert.equal(await page.locator(".nvu-central-overlay-sheet").count(), 1, "same overlay as Informações da operação");
       await shot(page, `options-${theme}`);
       await context.close();

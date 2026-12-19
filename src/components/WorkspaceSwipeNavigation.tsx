@@ -48,7 +48,7 @@ type Saved = { node: HTMLElement; props: Array<[string, string, string]> };
  */
 type Chrome = { background: string; border: string; shadow: string; filter: string; ink: string; brand: string };
 type Rest = { top: number; left: number; width: number; chrome?: Partial<Record<"light" | "dark", Chrome>> };
-const REST_STORAGE = "nvu.workspace.swipe-rest.v2";
+const REST_STORAGE = "nvu.workspace.swipe-rest.v3";
 let restMemory: Record<string, Rest> | null = null;
 let restSaveTimer = 0;
 const restStore = (): Record<string, Rest> => {
@@ -62,7 +62,7 @@ const saveRest = () => {
   restSaveTimer = window.setTimeout(() => { try { localStorage.setItem(REST_STORAGE, JSON.stringify(restMemory ?? {})); } catch { /* armazenamento cheio ou bloqueado: vale só nesta sessão */ } }, 400);
 };
 const themeKey = (): "light" | "dark" => (document.documentElement.classList.contains("dark") ? "dark" : "light");
-const viewKey = () => `${innerWidth}${innerHeight}`;
+const viewKey = () => `${innerWidth}x${innerHeight}:${devicePixelRatio}:${themeKey()}`;
 const pageKey = (role: string, id: string) => `${role}:${id}:${viewKey()}`;
 const frameKey = (role: string, frame: string) => `${role}:#${frame}:${viewKey()}`;
 const pageFrame = (node: HTMLElement) => node.getAttribute("data-nvu-frame") ?? "";
@@ -132,6 +132,32 @@ function measureDriverFrame(node: HTMLElement): Rest | null {
     return { top: box.top, left: box.left, width: box.width, chrome: { [themeKey()]: readChrome(top) } };
   } finally { probe.remove(); }
 }
+// O admin tem um nível a mais no contêiner e espaçamento próprio para cada destino.
+function measureAdminFrame(node: HTMLElement): Rest | null {
+  const shell = node.closest<HTMLElement>(".nvu-workspace-shell");
+  const inner = node.parentElement, content = inner?.parentElement, main = content?.parentElement;
+  const body = main?.parentElement, header = appHeader();
+  if (!shell || !inner || !content || !main || !body?.classList.contains("nvu-admin-shell-content") || !header) return null;
+  const clone = (el: HTMLElement) => el.cloneNode(false) as HTMLElement;
+  const probe = clone(shell), top = clone(header), wrap = clone(body), area = clone(main), box = clone(content), pad = clone(inner);
+  const frame = pageFrame(node).split(" "), fleet = node.dataset.nvuRetainedRoute === "/admin/fleet";
+  for (const name of ["nvu-central-shell","nvu-company-profile-route","nvu-native-profile-route","nvu-cover-page-shell","nvu-landscape-company"])
+    probe.classList.toggle(name, frame.includes(name));
+  wrap.classList.toggle("nvu-admin-company-content", frame.includes("nvu-admin-company-content"));
+  box.className = "nvu-route-content flex-1 " + (fleet && shell.classList.contains("nvu-native-android") ? "p-0"
+    : node.dataset.nvuSwipePage === "news" ? "p-2 sm:p-4 md:p-6" : "p-4 sm:p-6 md:p-10");
+  pad.className = fleet ? "w-full" : "w-full max-w-6xl mx-auto";
+  const page = document.createElement("div");
+  page.dataset.nvuFrame = pageFrame(node);
+  pad.append(page); box.append(pad); area.append(box); wrap.append(area); probe.append(top, wrap);
+  probe.inert = true;
+  Object.assign(probe.style, {position:"fixed", top:"0", left:shell.getBoundingClientRect().left+"px", width:shell.offsetWidth+"px", visibility:"hidden", pointerEvents:"none"});
+  shell.after(probe);
+  try {
+    const rect = page.getBoundingClientRect();
+    return { top:rect.top, left:rect.left, width:rect.width, chrome: { [themeKey()]: readChrome(header) } };
+  } finally { probe.remove(); }
+}
 const sameChrome = (a: Chrome, b: Chrome) => a.background === b.background && a.border === b.border && a.shadow === b.shadow && a.filter === b.filter && a.ink === b.ink && a.brand === b.brand;
 const backdrop = (chrome: Chrome) => {
   const layer = document.createElement("div");
@@ -181,7 +207,7 @@ export function WorkspaceSwipeNavigation() {
       samples: Array<{ x: number; t: number }>; dx: number;
       neighborId: string | null; neighbor: HTMLElement | null; offsetY: number; inFlow: boolean;
       saved: Saved[]; animations: Animation[]; dock: HTMLElement | null; clip: HTMLElement | null;
-      guard: MutationObserver | null;
+      cancelled: boolean;
       /** Largura da área das páginas (no celular deitado a dock lateral fica fora dela). */
       area: number;
       /** Posição de arraste de cada elemento, aplicada por animação pausada: mudar o atributo `style` a cada quadro
@@ -212,20 +238,11 @@ export function WorkspaceSwipeNavigation() {
         if (value) node.style.setProperty(name, value, priority); else node.style.removeProperty(name);
       }
       g.saved = []; g.clip = null;
-      document.documentElement.classList.remove("nvu-pager-active", "nvu-pager-ranking");
+      document.documentElement.classList.remove("nvu-pager-active", "nvu-pager-ranking", "nvu-pager-ranking-out");
     };
 
-    /** Enquanto a vizinha está na tela, o React pode concluir trabalho adiado da página oculta (logo depois de outra
-     * navegação) e reaplicar o `display: none` dela no meio do gesto: a vizinha sumiria e deixaria a borda vazia.
-     * Até o gesto terminar, a vizinha continua visível; o React decide de novo no commit da rota. */
-    const guardNeighbor = (g: Gesture, node: HTMLElement) => {
-      unguard(g);
-      if (typeof MutationObserver !== "function") return;
-      g.guard = new MutationObserver(() => { if (node.style.display === "none") node.style.removeProperty("display"); });
-      g.guard.observe(node, { attributes: true, attributeFilter: ["style"] });
-    };
-    // Antes de devolver o display salvo; desligar descarta também os registros pendentes.
-    const unguard = (g: Gesture) => { g.guard?.disconnect(); g.guard = null; };
+    // O React continua dono de display. O CSS de prévia só vale até o fim do gesto.
+    const unguard = (g: Gesture) => { g.neighbor?.removeAttribute("data-nvu-preview"); };
 
     /** Deslocamento de arraste sem tocar no atributo `style`: só o elemento movido recalcula, nenhum seletor da página. */
     const moveTo = (g: Gesture, node: HTMLElement, value: string) => {
@@ -292,16 +309,17 @@ export function WorkspaceSwipeNavigation() {
      * gesto (no reconhecimento ou na inversão), nunca por quadro. */
     const showNeighbor = (g: Gesture, id: string): HTMLElement | null => {
       const node = neighborPage(g.role, id);
-      if (!node || node === g.current) return null;
+      if (!node || node === g.current || !node.isConnected || !node.firstElementChild) return null;
+      if (id === "ranking" && !node.querySelector(".nvu-ranking-page")) return null;
       const outletAnchor = visibleOutletPage();
       const inFlow = node === outletAnchor && g.active === "ranking";
-      save(g, node, ["display", "position", "top", "left", "width", "translate", "will-change", "z-index", "visibility"]);
-      node.style.removeProperty("display");
+      save(g, node, ["position", "top", "left", "width", "translate", "will-change", "z-index", "visibility"]);
+      if (!inFlow) node.setAttribute("data-nvu-preview", "");
       node.style.setProperty("visibility", "visible");
       // Um painel retido já está aberto quando entra pelo gesto. Não repetir
       // a entrada dos cartões ao reativar o React Activity.
       node.querySelector(".nvu-opg")?.setAttribute("data-swipe-revealed", "");
-      guardNeighbor(g, node);
+
       g.offsetY = 0;
       if (id !== "ranking" && !inFlow) {
         clipPages(g, node);
@@ -314,8 +332,8 @@ export function WorkspaceSwipeNavigation() {
         // capa abaixo dele, margens); sem registro, no lugar da página atual.
         // Referência: o repouso da página atual. Saindo do Ranking a página de fundo está presa sob ele (sem referência):
         // a vizinha usa a posição da página de fundo.
-        const rest = anchor ? knownRest(g.role, id, node) ?? measureDriverFrame(node) : null;
-        const base = rest && anchor && g.active !== "ranking" ? g.rest : null;
+        const rest = anchor ? measureDriverFrame(node) ?? measureAdminFrame(node) ?? knownRest(g.role, id, node) : null;
+        const base = rest && anchor ? g.rest ?? { top: anchor.getBoundingClientRect().top + window.scrollY, left: anchor.getBoundingClientRect().left + window.scrollX } : null;
         node.style.position = "absolute";
         node.style.top = (anchor ? anchor.offsetTop + (rest && base ? rest.top - base.top : 0) : parent ? parseFloat(getComputedStyle(parent).paddingTop) || 0 : 0) + "px";
         node.style.left = (anchor ? anchor.offsetLeft + (rest && base ? rest.left - base.left : 0) : 0) + "px";
@@ -348,7 +366,7 @@ export function WorkspaceSwipeNavigation() {
         for (const [name, value, priority] of entry.props) if (value) node.style.setProperty(name, value, priority); else node.style.removeProperty(name);
         g.saved = g.saved.filter(item => item !== entry);
       }
-      for (const item of [...g.saved]) if (item.node !== g.current && item.node !== g.surface && item.node !== node.parentElement && item.node !== g.clip) {
+      for (const item of [...g.saved]) if (item.node !== g.current && item.node !== g.surface && item.node !== g.dock && item.node !== node.parentElement && item.node !== g.clip) {
         for (const [name, value, priority] of item.props) if (value) item.node.style.setProperty(name, value, priority); else item.node.style.removeProperty(name);
         g.saved = g.saved.filter(saved => saved !== item);
       }
@@ -396,7 +414,21 @@ export function WorkspaceSwipeNavigation() {
       gesture = null;
       if (g && restoreAll) restore(g, () => false);
     };
-    abortGesture.current = () => end(true);
+    const interrupt = () => {
+      end(true);
+      if (settling) {
+        const old = settling;
+        settling = null;
+        old.cancelled = true;
+        restore(old, () => false);
+      }
+      if (pending.current) {
+        window.clearTimeout(pending.current.timer);
+        pending.current.finish();
+        pending.current = null;
+      }
+    };
+    abortGesture.current = interrupt;
 
     const onStart = (event: TouchEvent) => {
       // Um toque durante a conclusão a termina na hora (a página nova assume) e não inicia outro gesto.
@@ -413,7 +445,7 @@ export function WorkspaceSwipeNavigation() {
       gesture = {
         x: touch.clientX, y: touch.clientY, width: innerWidth, active: nav.active, role: nav.role,
         current, surface, recognized: false, samples: [{ x: touch.clientX, t: event.timeStamp }], dx: 0,
-        neighborId: null, neighbor: null, offsetY: 0, inFlow: false, saved: [], animations: [], dock: null, clip: null, guard: null,
+        neighborId: null, neighbor: null, offsetY: 0, inFlow: false, saved: [], animations: [], dock: null, clip: null, cancelled: false,
         area: innerWidth, drag: new Map(), rest: null, chromeFrom: null, slide: null,
       };
     };
@@ -439,6 +471,7 @@ export function WorkspaceSwipeNavigation() {
           g.chromeFrom = g.rest.chrome?.[themeKey()] ?? null;
         }
         if (g.active === "ranking") {
+          document.documentElement.classList.add("nvu-pager-ranking-out");
           g.dock = g.surface.querySelector<HTMLElement>(".nvu-workspace-dock-region");
           if (g.dock) save(g, g.dock, ["translate"]);
         }
@@ -511,19 +544,23 @@ export function WorkspaceSwipeNavigation() {
         && (interactive || Math.abs(raw) >= span(g) * 0.18 || Math.abs(velocity) >= 0.45);
       if (!commit || !nextId) {
         // Volta: as duas páginas retornam juntas e a vizinha é ocultada de novo.
-        void settle(g, false, velocity).then(() => restore(g, () => false));
+        void settle(g, false, velocity).then(() => { if (!g.cancelled) restore(g, () => false); });
         return;
       }
       if (!interactive) {
         // Vizinha ainda não pronta: a página atual volta e a navegação segue normalmente.
-        void settle(g, false, 0).then(() => restore(g, () => false));
-        latest.current.select(nextId);
+        void settle(g, false, 0).then(() => {
+          if (g.cancelled) return;
+          restore(g, () => false);
+          if (latest.current.active === g.active && !hasDialog()) latest.current.select(nextId);
+        });
         return;
       }
       const finish = () => {
         restore(g, node => node === g.neighbor || node === g.current);
       };
       void settle(g, true, velocity).then(() => {
+        if (g.cancelled) return;
         if (latest.current.active !== g.active) { finish(); return; }
         pending.current = {
           id: nextId,
@@ -540,11 +577,10 @@ export function WorkspaceSwipeNavigation() {
       if (!g) return;
       gesture = null;
       if (frame) { cancelAnimationFrame(frame); frame = 0; }
-      if (g.recognized) void settle(g, false, 0).then(() => restore(g, () => false));
-      else restore(g, () => false);
+      restore(g, () => false);
     };
     const onClick = (event: MouseEvent) => { if (event.detail && performance.now() < suppressUntil) { event.preventDefault(); event.stopImmediatePropagation(); } };
-    const onResize = () => end(true);
+    const onResize = interrupt;
     document.addEventListener("touchstart", onStart, { passive: true });
     document.addEventListener("touchmove", onMove, { passive: false });
     document.addEventListener("touchend", onEnd, { passive: true });
@@ -552,7 +588,7 @@ export function WorkspaceSwipeNavigation() {
     document.addEventListener("click", onClick, true);
     window.addEventListener("resize", onResize);
     return () => {
-      end(true); abortGesture.current = null;
+      interrupt(); abortGesture.current = null;
       document.removeEventListener("touchstart", onStart); document.removeEventListener("touchmove", onMove);
       document.removeEventListener("touchend", onEnd); document.removeEventListener("touchcancel", onCancel);
       document.removeEventListener("click", onClick, true); window.removeEventListener("resize", onResize);

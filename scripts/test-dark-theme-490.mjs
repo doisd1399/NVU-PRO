@@ -54,14 +54,14 @@ try{
   await page.setViewportSize({width,height:950});const native=width<1000;const config={dark:true,screen,company,native,account:false};await set(config);assert.deepEqual(errors,[],JSON.stringify(config));
   const selector=screen==='menu'?'[data-nvu-unified-profile-menu]':screen==='calendar'?'.nvu-period-dialog':screen==='ranking'?'.nvu-ranking-page':'[data-testid="audit-surfaces"]';
   if(screen==='menu'){
-   assert.equal(await page.locator(selector).evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(13, 40, 42)','Menu is opaque and follows the shared elevated surface');
+   assert.equal(await page.locator(selector).evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(34, 37, 38)','Menu is opaque and follows the shared elevated surface');
    await page.getByRole('button',{name:company?'Perfil do administrador':'Perfil do motorista',exact:true}).click();await page.getByRole('button',{name:'Editar perfil',exact:true}).waitFor();
   }
   const ratios=await contrast(selector);const failures=ratios.filter(x=>x.ratio<4.49);
   assert.deepEqual(failures,[],`Low-contrast text at ${width}/${company}/${screen}`);
   if(screen==='surfaces'){
-   const c=await page.locator('[data-testid="audit-progress"] > div > div').evaluate(n=>getComputedStyle(n).backgroundColor);assert.equal(c,'rgb(18, 224, 218)','Current-operation progress uses the theme teal');
-   if(native)assert.equal(await page.locator('header.nvu-profile-chrome-header').evaluate(n=>{const c=document.createElement('canvas').getContext('2d');c.fillStyle=getComputedStyle(n).backgroundColor;c.fillRect(0,0,1,1);return '#'+[...c.getImageData(0,0,1,1).data].slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('');}),'#020c0e','Scrolled driver header uses the page palette');
+   const c=await page.locator('[data-testid="audit-progress"] > div > div').evaluate(n=>getComputedStyle(n).backgroundColor);assert.equal(c,'rgb(74, 223, 212)','Current-operation progress uses the theme teal');
+   if(native)assert.equal(await page.locator('header.nvu-profile-chrome-header').evaluate(n=>{const c=document.createElement('canvas').getContext('2d');c.fillStyle=getComputedStyle(n).backgroundColor;c.fillRect(0,0,1,1);return '#'+[...c.getImageData(0,0,1,1).data].slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('');}),'#0e1011','Scrolled driver header uses the page palette');
   }
   results.push({width,company,screen,textChecks:ratios.length,minContrast:Math.min(...ratios.map(x=>x.ratio))});
   if(width===412&&!company)await page.screenshot({path:path.join(out,screen+'-dark.png'),fullPage:true});
@@ -75,7 +75,7 @@ try{
  for(const width of [360,412,768,1280]){
   await page.setViewportSize({width,height:950});await set({dark:true,screen:'surfaces',company:false,native:width<1000,account:false});
   await page.getByRole('button',{name:'Selecionar simulador',exact:true}).click();await page.locator('.nvu-options-dialog').waitFor();
-  assert.equal(await page.locator('.nvu-options-dialog').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(13, 40, 42)');
+  assert.equal(await page.locator('.nvu-options-dialog').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(34, 37, 38)');
   const ratios=await contrast('.nvu-options-dialog');assert.deepEqual(ratios.filter(x=>x.ratio<4.49),[],'Portaled option contrast');
   results.push({width,company:false,screen:'options',textChecks:ratios.length,minContrast:Math.min(...ratios.map(x=>x.ratio))});
   if(width===412)await page.screenshot({path:path.join(out,'options-dark.png'),fullPage:true});

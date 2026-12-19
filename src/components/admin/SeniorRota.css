@@ -17,10 +17,10 @@
   --rt-lane: repeating-linear-gradient(90deg, var(--rt-line2) 0 9px, transparent 9px 16px);
 }
 .dark .nvu-rota {
-  --rt-bg: #020c0e; --rt-panel: #071d1e; --rt-soft: #0d282a; --rt-line: #18393b; --rt-line2: rgba(255, 255, 255, .14);
+  --rt-bg: #0e1011; --rt-panel: #191b1c; --rt-soft: #222526; --rt-line: #323637; --rt-line2: rgba(255, 255, 255, .14);
   --rt-text: #eef0f1; --rt-muted: #a3a8ac; --rt-dim: #6f757a;
-  --rt-acc: #12e0da; --rt-acc-d: rgba(18, 224, 218, .14); --rt-opp: #c9ced1; --rt-opp-d: rgba(201, 206, 209, .18); --rt-bad: #ff7a73; --rt-warn: #e9c46a;
-  --rt-solid: linear-gradient(180deg, #f4f5f6, #c9ced1); --rt-solid-t: #020c0e; --rt-tag-t: #0b2523;
+  --rt-acc: #4adfd4; --rt-acc-d: rgba(18, 224, 218, .14); --rt-opp: #c9ced1; --rt-opp-d: rgba(201, 206, 209, .18); --rt-bad: #ff7a73; --rt-warn: #e9c46a;
+  --rt-solid: linear-gradient(180deg, #f4f5f6, #c9ced1); --rt-solid-t: #0e1011; --rt-tag-t: #0b2523;
   --rt-h1: linear-gradient(180deg, #ffffff, #e6e8ea 55%, #aeb3b7);
 }
 /* As folhas usam os tokens --central-*: aqui eles passam a ser os do Rota. */

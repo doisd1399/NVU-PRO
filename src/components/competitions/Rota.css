@@ -121,9 +121,9 @@
   --rt-acc: #12e0da; --rt-acc-l: #b5f3ec; --rt-acc-2: #23867e; --rt-good: #7fd6a8;
   --rt-opp: #c9ced1; --rt-opp-l: #ffffff; --rt-opp-s: rgba(201, 206, 209, .32);
   --rt-text: #eef0f1; --rt-muted: #a3a8ac; --rt-dim: #6f757a; --rt-line: rgba(255, 255, 255, .075); --rt-line2: rgba(255, 255, 255, .14); --rt-ink: #020c0e;
-  --rt-fill: linear-gradient(180deg, #09292b, #061e20 46%, #041517);
-  --rt-fill-ghost: linear-gradient(180deg, #04181a, #021012);
-  --rt-fill-tile: linear-gradient(180deg, #0b3133, #09292b);
+  --rt-fill: #191b1c;
+  --rt-fill-ghost: #121415;
+  --rt-fill-tile: #222526;
   --rt-bd: linear-gradient(162deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, .07) 34%, rgba(255, 255, 255, .055) 68%, rgba(255, 255, 255, .12));
   --rt-ea: rgba(255, 255, 255, .42); --rt-eb: rgba(255, 255, 255, .16);
   --rt-metal: linear-gradient(180deg, #ffffff, #e6e8ea 55%, #aeb3b7); --rt-metal2: linear-gradient(180deg, #ffffff, #d2d6d9); --rt-shine: rgba(255, 255, 255, .9);

@@ -37,12 +37,10 @@ import {
   Check,
 } from "lucide-react";
 import { useTheme } from "../hooks/useTheme";
-import { WorkspaceProfileCover } from "../components/common/WorkspaceProfileCover";
 import { useLandscapeWorkspace } from "../hooks/useLandscapeWorkspace";
 import { useLandscapeFillHeight } from "../hooks/useLandscapeFillHeight";
 import "../components/driver/DriverLandscapeProfile.css";
 import "../components/admin/CompanyLandscape.css";
-import { isWorkspaceReportPath } from "../lib/profileCover";
 import { adminFrameClasses, adminWorkspaceFrame } from "../lib/workspaceFrame";
 import { useProfileChrome } from "../hooks/useProfileChrome";
 import { cn } from "../lib/utils";
@@ -74,7 +72,6 @@ import {
 } from "../lib/rankingPhotoWarmup";
 
 /** Placa compacta (nome e simulador) das páginas de Histórico e Relatórios: fica dentro da página para deslizar com ela. */
-const adminReportIdentity = (pathname: string) => isWorkspaceReportPath(pathname) ? <WorkspaceProfileCover scope="company" compact/> : null;
 
 export default function AdminLayout() {
   // Primeira tela útil montada: libera, num momento ocioso, as escutas secundárias adiadas da abertura.
@@ -714,7 +711,7 @@ export default function AdminLayout() {
                   </button>
                 </div>
               ) : (
-                <RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:admin`} role="admin" preload={preloadWorkspacePage} leading={adminReportIdentity} frame={pageFrame} />
+                <RetainedWorkspaceOutlet scope={`${currentUser?.id || ""}:${activeCompanyId || ""}:admin`} role="admin" preload={preloadWorkspacePage} frame={pageFrame} />
               )}
             </div>
           </div>

@@ -796,16 +796,15 @@ html:root .nvu-ops-card-panel[data-nvu-panel-active="false"] .nvu-opg-shortcut {
   }
 }
 
-/* Iluminação da referência. A imagem fica inteira atrás do cabeçalho e a margem
-   fica dentro da moldura, sem modificar o espaço medido pelo painel. */
+/* A foto ocupa toda a área original, sem mudar as medidas do painel. */
 @media (orientation: portrait) {
   html.dark:root body .nvu-driver-workspace .nvu-profile-stack .nvu-profile-hero.nvu-driver-hero > div:first-child {
-    inset-inline: clamp(5px,2vw,12px);
-    bottom: calc(var(--driver-surface-radius) + 1px);
-    border-radius: 0 0 18px 18px !important;
+    inset: 0;
+    border-radius: 0 !important;
   }
   html.dark:root body .nvu-driver-workspace .nvu-profile-stack .nvu-profile-hero.nvu-driver-hero {
     background: var(--nvu-ocean) !important;
+    border-radius: 0 !important;
   }
   html.dark:root body .nvu-driver-surface[data-driver-operational-theme=true] { border-radius: 0; }
 }

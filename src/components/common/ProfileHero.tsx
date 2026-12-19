@@ -1,4 +1,5 @@
 import { Building2, ChevronDown, UserRound } from "lucide-react";
+import { CachedImage } from "./CachedImage";
 import { StableImage } from "./StableImage";
 import "./OperationIdentity.css";
 
@@ -20,9 +21,20 @@ export function ProfileHero({ scope, name, description, image, viewerId, assetId
     className={`nvu-profile-hero nvu-driver-hero ${compactIdentity ? "nvu-operation-hero" : ""} relative isolate -mx-2 -mt-2 h-[300px] min-h-0 overflow-hidden rounded-b-[18px] bg-[#191b1d] sm:-mx-4 sm:-mt-4 sm:h-[320px]`}
     onClick={() => window.dispatchEvent(new CustomEvent("nvu-profile-banner-tapped", { detail: { scope } }))}>
     <div className="absolute inset-0 overflow-hidden">
-      <StableImage src={image} persistentViewerId={viewerId} persistentAssetId={assetId} alt="" loading="eager" decoding="async" fetchPriority="high"
+      {/* A capa usa os bytes originais de displayImageStore (conta + URL versionada).
+          O cache de miniaturas do ranking é reservado a imagens pequenas. */}
+      {scope === "driver" && image ? (
+        <span className="absolute inset-0 inline-flex overflow-hidden isolate">
+          <span aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(circle_at_72%_22%,#1a5362_0%,#102839_46%,#07131e_100%)]"/>
+          <CachedImage key={JSON.stringify([viewerId, assetId, image])} data-driver-cover="original"
+            src={image} alt="" referrerPolicy="no-referrer" loading="eager" decoding="async" fetchPriority="high"
+            draggable={false} className="absolute inset-0 z-10 w-full h-full object-cover object-center"
+            onError={e => { e.currentTarget.style.visibility = "hidden"; }}
+            onLoad={e => { e.currentTarget.style.removeProperty("visibility"); }} />
+        </span>
+      ) : <StableImage src={image} persistentViewerId={viewerId} persistentAssetId={assetId} alt="" loading="eager" decoding="async" fetchPriority="high"
         wrapperClassName="absolute inset-0 h-full w-full" className="object-cover object-center" referrerPolicy="no-referrer"
-        fallback={<span className="h-full w-full bg-[radial-gradient(circle_at_72%_22%,#1a5362_0%,#102839_46%,#07131e_100%)]" />} />
+        fallback={<span className="h-full w-full bg-[radial-gradient(circle_at_72%_22%,#1a5362_0%,#102839_46%,#07131e_100%)]" />} />}
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(17, 18, 19,0.18)_0%,rgba(17, 18, 19,0.04)_38%,rgba(17, 18, 19,0.10)_78%,rgba(17, 18, 19,0.40)_100%)]" />
       <div className="absolute inset-y-0 left-0 w-2/3 bg-[linear-gradient(90deg,rgba(17, 18, 19,0.12)_0%,transparent_100%)]" />
     </div>

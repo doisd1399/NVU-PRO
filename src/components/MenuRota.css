@@ -14,9 +14,9 @@
   --mr-lane: repeating-linear-gradient(90deg, var(--mr-line2) 0 9px, transparent 9px 16px);
 }
 :root.dark :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) {
-  --mr-bg: #020c0e; --mr-panel: #071d1e; --mr-soft: #0d282a; --mr-line: #18393b; --mr-line2: rgba(255, 255, 255, .14);
+  --mr-bg: #0e1011; --mr-panel: #191b1c; --mr-soft: #222526; --mr-line: #323637; --mr-line2: rgba(255, 255, 255, .14);
   --mr-text: #eef0f1; --mr-muted: #a3a8ac; --mr-acc: #12e0da; --mr-acc-d: rgba(18, 224, 218, .12); --mr-acc-l: rgba(18, 224, 218, .5);
-  --mr-bad: #ff7a73; --mr-bad-d: rgba(255, 122, 115, .08); --mr-bad-l: rgba(255, 122, 115, .42); --mr-knob: #a3a8ac; --mr-knob-on: #020c0e;
+  --mr-bad: #ff7a73; --mr-bad-d: rgba(255, 122, 115, .08); --mr-bad-l: rgba(255, 122, 115, .42); --mr-knob: #a3a8ac; --mr-knob-on: #0e1011;
   --mr-shadow: 0 24px 64px rgba(0, 0, 0, .62), 0 0 0 1px rgba(255, 255, 255, .03);
 }
 

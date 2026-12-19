@@ -4,7 +4,7 @@ import { useEffect } from "react";
    Vale para a página, o cabeçalho e as folhas do app enquanto a tela está aberta. */
 const THEME_KEYS = ["--nvu-page", "--nvu-surface", "--nvu-strip", "--nvu-line", "--nvu-text", "--nvu-muted"] as const;
 const LIGHT = ["#f4f4f4", "#ffffff", "#eaeaea", "rgba(23,23,23,.12)", "#171717", "rgba(23,23,23,.62)"] as const;
-const DARK = ["#020c0e", "#071d1e", "#0d282a", "#18393b", "#eef0f1", "#a3a8ac"] as const;
+const DARK = ["#0e1011", "#191b1c", "#222526", "#323637", "#eef0f1", "#a3a8ac"] as const;
 
 /** Enquanto a tela está montada, o fundo, o cabeçalho e o texto do app usam a paleta Rota (claro ou escuro, seguindo o app) e voltam ao normal ao sair. */
 export function useRotaPalette(): void {

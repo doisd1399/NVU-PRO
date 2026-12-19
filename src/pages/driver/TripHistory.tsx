@@ -10,7 +10,8 @@ import { useLocalTripReceipt } from "../../hooks/useLocalTripReceipt";
 import { mergePendingHistoryTrips, isPendingHistoryTrip } from "../../lib/pendingHistoryTrips";
 import { isDefinitelyOffline } from "../../lib/connectivity";
 import { driverDateLabel, driverDayKey, driverMonthOptions, driverMonthRange, groupDriverTripsByDay } from "../../lib/driverWorkspace";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { WorkspaceProfileCover } from "../../components/common/WorkspaceProfileCover";
 import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 import { handleSafeRouteBack } from "../../lib/safeBackNavigation";
 import { PhotoProvider, PhotoView } from 'react-photo-view';
@@ -1149,6 +1150,7 @@ function TripHistory({
 } = {}) {
   const horizontalHistoryLayout = useHorizontalLayout();
   const navigate = useNavigate();
+  const companyHistory = useLocation().pathname === "/admin/history" && !isInsideAdminTab && !embeddedJob && !hideHeader;
   useEffect(() => {
     const onEditRejected = (event: Event) => {
       const detail = (event as CustomEvent<{ tripId?: string; reason?: string }>).detail;
@@ -2310,7 +2312,7 @@ function TripHistory({
       </div>}
       {/* Header Section */}
       {(!hideHeader || !hideHeaderActions) && (
-      <div className={cn("nvu-trip-history-header flex items-start mb-4 pt-2", hideHeader ? "justify-end" : "justify-between")}>
+      <div className={cn(companyHistory && "nvu-company-history-heading", "nvu-trip-history-header flex items-start mb-4 pt-2", hideHeader ? "justify-end" : "justify-between")}>
         {!hideHeader && (
           <div className="flex flex-col gap-0.5">
             <div className="flex items-center gap-2">
@@ -2330,6 +2332,10 @@ function TripHistory({
                 Histórico
               </h1>
             </div>
+            {companyHistory && <>
+              <p className="nvu-page-description text-slate-500 dark:text-nvu-muted">Consulte as viagens da sua empresa.</p>
+              <div className="nvu-company-report-identity"><WorkspaceProfileCover scope="company" compact/></div>
+            </>}
             {!hideDriverFilter && (
               <div className="nvu-trip-history-driver-filter flex items-center pl-8 mt-1.5">
                 <div className="flex items-center bg-transparent border border-gray-200 dark:border-nvu-line rounded-lg px-2 py-0.5 hover:bg-gray-50 dark:hover:bg-nvu-surface transition-colors max-w-[160px] sm:max-w-[200px]">

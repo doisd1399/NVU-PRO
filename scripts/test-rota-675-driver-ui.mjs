@@ -113,7 +113,7 @@ async function assertGeometry(){
 const setTheme=async theme=>{await page.evaluate(theme=>{document.documentElement.classList.toggle('dark',theme==='dark');window.dispatchEvent(new CustomEvent('nvu:theme-change',{detail:theme}));},theme);await page.waitForFunction(theme=>document.documentElement.classList.contains('dark')===(theme==='dark'),theme);await tick();await page.waitForTimeout(450);await tick();};
 const idle=()=>page.getByTestId('driver-idle-panel');
 // O tema não depende mais de uma classe por página (a nvu-rota-home da 1.0.674 saiu): o fundo do app já é o do tema.
-const rota=()=>page.evaluate(()=>{const html=document.documentElement,bg=getComputedStyle(document.body).backgroundColor;return !html.classList.contains('nvu-rota-home')&&bg===(html.classList.contains('dark')?'rgb(2, 12, 14)':'rgb(244, 244, 244)');});
+const rota=()=>page.evaluate(()=>{const html=document.documentElement,bg=getComputedStyle(document.body).backgroundColor;return !html.classList.contains('nvu-rota-home')&&bg===(html.classList.contains('dark')?(document.querySelector('[data-nvu-panel][data-nvu-active-route]')?'rgb(2, 12, 14)':'rgb(14, 16, 17)'):'rgb(244, 244, 244)');});
 // Título de página no lugar e com o texto de sempre, em Saira itálica maiúscula; descrição logo abaixo, sem moldura.
 async function pageHeading(){return page.evaluate(()=>{const h=[...document.querySelectorAll('.nvu-driver-page-heading')].find(n=>n.getClientRects().length);if(!h)return null;const h1=h.querySelector('h1'),p=h.querySelector('p'),hs=getComputedStyle(h1),ps=p&&getComputedStyle(p);
  return {text:h1.textContent,font:hs.fontFamily,style:hs.fontStyle,transform:hs.textTransform,desc:p?.textContent||'',pBorder:ps?.borderTopWidth,pBg:ps?.backgroundColor,pPad:ps?.paddingTop,gap:p?p.getBoundingClientRect().top-h1.getBoundingClientRect().bottom:0};});}
@@ -167,6 +167,15 @@ try{
  await check('Tema Rota no menu do Painel do motorista (escuro)',async()=>{
   await setTheme('dark');assert.equal(await rota(),true);
   const s=await page.evaluate(()=>({body:getComputedStyle(document.body).backgroundColor,surface:getComputedStyle(document.querySelector('.nvu-driver-surface')).backgroundColor,surfaceImage:getComputedStyle(document.querySelector('.nvu-driver-surface')).backgroundImage,dock:getComputedStyle(document.querySelector('.nvu-driver-dock')).backgroundColor,dockClip:getComputedStyle(document.querySelector('.nvu-driver-dock')).clipPath,dockActive:getComputedStyle(document.querySelector('.nvu-driver-dock-item[aria-current="page"]'),'::before').clipPath,card:getComputedStyle(document.querySelector('.nvu-opg-shortcut'),'::before').backgroundImage,status:getComputedStyle(document.querySelector('.nvu-driver-idle-workspace > .nvu-driver-status-row')).backgroundColor,plate:getComputedStyle(document.querySelector('.nvu-operation-identity')).clipPath,wordmark:getComputedStyle(document.querySelector('.nvu-wordmark')).fontFamily}));
+  const photo=await page.locator('img[data-driver-cover="original"]:visible').first().evaluate(async img=>{
+    await img.decode();
+    const frame=img.closest('[data-nvu-profile-banner]').getBoundingClientRect();
+    const r=img.getBoundingClientRect();
+    return {width:img.naturalWidth,height:img.naturalHeight,dpr:devicePixelRatio,cssWidth:r.width,cssHeight:r.height,
+      edges:[r.left-frame.left,r.right-frame.right,r.bottom-frame.bottom,r.top-frame.top],fit:getComputedStyle(img).objectFit};
+  });
+  assert.equal(photo.fit,'cover');assert(photo.width>0 && photo.height>0 && photo.edges.every(x=>Math.abs(x)<=1),JSON.stringify(photo));
+  await fs.writeFile(path.join(output,'cover-metrics.json'),JSON.stringify(photo));
   assert.equal(s.body,'rgb(2, 12, 14)',JSON.stringify(s));assert.equal(s.surface,'rgb(2, 12, 14)',JSON.stringify(s));assert.match(s.surfaceImage,/radial-gradient/,'O fundo grafite recebe a iluminação verde-petróleo do novo painel');assert.equal(s.dock,'rgb(7, 29, 30)',JSON.stringify(s));assert.match(s.dockClip,/^polygon\(/,'Barra de navegação chanfrada (1.0.676): '+JSON.stringify(s));assert.match(s.dockActive,/^polygon\(/,'Aba ativa em placa inclinada: '+JSON.stringify(s));
   assert.match(s.card,/rgb\(9, 42, 43\)/,JSON.stringify(s));assert.equal(s.status,'rgb(7, 29, 30)',JSON.stringify(s));assert.match(s.plate,/^polygon/,JSON.stringify(s));assert.match(s.wordmark,/Saira NVU/);
  });
@@ -270,7 +279,13 @@ try{
   },{type,x});
   for(const [from,to,x0,x1] of [['dashboard','activity',360,100],['activity','dashboard',60,320]]){
     const before=await rects();
-    await touch('touchstart',x0); await touch('touchmove',x1); await tick();
+    await touch('touchstart',x0);
+    const trace=[];
+    for(const part of [.25,.50,.75,1]){
+      await touch('touchmove',x0+(x1-x0)*part);await tick();
+      const frame=await rects();trace.push({part,frame});
+      assert(Math.abs(frame[from].top-before[from].top)<=1,JSON.stringify(frame));
+    }
     const during=await rects();
     assert(during[to].width>0 && Math.abs(during[from].left-before[from].left)>180,JSON.stringify({before,during}));
     assert(Math.abs(during[from].top-before[from].top)<2,JSON.stringify({before,during}));
@@ -278,6 +293,14 @@ try{
     await touch('touchend',x1);
     await page.waitForFunction(to=>window.__route.state?.profileTab===to&&!document.documentElement.classList.contains('nvu-pager-active'),to);
     await tick();const after=await rects();
+    const started=Date.now();
+    for(const ms of [100,300,700,1500,2000]){
+      await page.waitForTimeout(Math.max(0,ms-(Date.now()-started)));
+      const frame=await rects();trace.push({ms,frame});
+      for(const key of ['left','top','width'])assert(Math.abs(frame[to][key]-after[to][key])<=1,JSON.stringify({ms,frame,after}));
+      if(to==='dashboard')assert(frame.dashboard.cards.every((pair,i)=>pair.every((v,k)=>Math.abs(v-after.dashboard.cards[i][k])<=1)));
+    }
+    await fs.writeFile(path.join(output,'trace-'+to+'.json'),JSON.stringify(trace));
     const stable=to==='dashboard'?after:before;
     assert.equal(during.dashboard.cards.length,7);
     assert(during.dashboard.cards.every((pair,i)=>pair.every((v,k)=>Math.abs(v-stable.dashboard.cards[i][k])<2)),JSON.stringify({during,stable}));

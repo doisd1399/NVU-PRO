@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { WorkspaceProfileCover } from "../../components/common/WorkspaceProfileCover";
 import { 
   Calendar, 
   Building2, 
@@ -48,6 +49,7 @@ export default function Reports({
   companyId?: string;
 } = {}) {
   const navigate = useNavigate();
+  const companyReport = useLocation().pathname === "/admin/reports";
   const { activeRole, currentUser } = useSessionStore();
   const { activeCompanyId: sessionCompanyId, allCompanyMembers, companies } = useCompanyStore();
   const activeCompanyId = companyId || sessionCompanyId;
@@ -403,6 +405,7 @@ export default function Reports({
         </div>
         )}
 
+        {companyReport && !hideHeader && <div className="nvu-company-report-identity"><WorkspaceProfileCover scope="company" compact/></div>}
         <div className="nvu-company-reports-controls space-y-3">
           {/* Period Selector */}
           <div className="nvu-company-reports-toggle grid grid-cols-2 gap-2.5">

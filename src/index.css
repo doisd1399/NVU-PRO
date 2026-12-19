@@ -3552,3 +3552,97 @@ html:root body .nvu-identity-stack .nvu-driver-page-heading + .nvu-identity-stri
 html.dark:root body .nvu-identity-strip .nvu-operation-identity {
   background-image: var(--nvu-glass); box-shadow: var(--nvu-rim);
 }
+
+/* 704. As superfícies retidas têm paletas próprias, mesmo quando o shell é compartilhado. */
+html.dark:root:not(:has([data-nvu-panel][data-nvu-active-route])),
+html.dark:root body [data-nvu-retained-route]:not([data-nvu-panel]),
+html.dark:root body :is(.nvu-ranking-overlay,.nvu-gamer-ranking,.nvu-senior-page,.nvu-central-overlay,.nvu-options-dialog,.nvu-wm-scope,.nvu-native-sidebar,.nvu-admin-sidebar) {
+  --nvu-page: #0e1011 !important; --nvu-surface: #191b1c !important;
+  --nvu-strip: #222526 !important; --nvu-elevated: #222526;
+  --nvu-line: #323637 !important; --nvu-control-line: #505657; --nvu-track: #34393a;
+  --nvu-dock: #1a1c1d; --nvu-dock-line: #363b3c;
+  --nvu-accent: #4adfd4; --nvu-accent-soft: #163331;
+  --nvu-info: #4adfd4; --nvu-info-soft: #163331;
+  --nvu-ocean: none; --nvu-halo: none; --nvu-glass: none; --nvu-rim: none;
+  --rh-bg: #0e1011; --rh-panel: #191b1c; --rh-soft: #222526; --rh-line: #323637;
+  --rh-acc: #4adfd4; --rh-band: #0e1011; --rh-acc-glow: transparent;
+  --color-nvu-page: #0e1011; --color-nvu-surface: #191b1c; --color-nvu-strip: #222526;
+  --color-nvu-line: #323637; --color-nvu-accent: #4adfd4;
+  --color-slate-800: #222526; --color-slate-900: #191b1c; --color-slate-950: #0e1011;
+  --color-gray-800: #222526; --color-gray-900: #191b1c; --color-gray-950: #0e1011;
+}
+html.dark:root:has([data-nvu-panel][data-nvu-active-route]) {
+  --nvu-page: #020c0e !important; --nvu-surface: #071d1e !important;
+  --nvu-strip: #0d282a !important; --nvu-line: #18393b !important;
+}
+html.dark:root body [data-nvu-panel] {
+  --nvu-page:#020c0e; --nvu-surface:#071d1e; --nvu-strip:#0d282a; --nvu-line:#18393b;
+  --nvu-elevated:#0d282a; --nvu-control-line:#356366; --nvu-track:#18393b;
+  --nvu-accent:#12e0da; --nvu-accent-soft:#073737; --nvu-info:#12e0da; --nvu-info-soft:#073737;
+  --color-nvu-page:#020c0e; --color-nvu-surface:#071d1e; --color-nvu-strip:#0d282a; --color-nvu-accent:#12e0da; --color-nvu-line:#18393b;
+  --rh-bg:#020c0e; --rh-panel:#071d1e; --rh-soft:#0d282a; --rh-line:#18393b; --rh-acc:#12e0da;
+  --rh-acc-glow:rgba(18,224,218,.55);
+  --nvu-ocean:linear-gradient(90deg,#021113,#020c0e 54%,#021012);
+  --nvu-halo:radial-gradient(ellipse 95% 420px at 8% 0,rgba(0,126,119,.14),transparent 94%);
+  --nvu-glass:radial-gradient(ellipse 86% 98px at 6% 0,rgba(0,230,216,.08),transparent),linear-gradient(122deg,rgba(6,43,44,.72),rgba(3,20,22,.88) 70%);
+  --nvu-rim:inset 0 1px 0 rgba(88,255,247,.12),inset 0 -1px 0 rgba(0,215,203,.1),0 2px 9px rgba(0,0,0,.12);
+}
+html.dark:root body .nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])),
+html.dark:root body .nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])) :is(.nvu-native-main,.nvu-native-shell,.nvu-native-content,.nvu-workspace-dock-region),
+html.dark:root body [data-nvu-retained-route]:not([data-nvu-panel]) :is(.nvu-driver-workspace,.nvu-driver-surface,.nvu-news-page,.nvu-central-page),
+html.dark:root body :is(.nvu-ranking-overlay,.nvu-ranking-page,.nvu-ranking-header,.nvu-senior-page.nvu-rota) {
+  background: #0e1011 !important;
+}
+html.dark:root body [data-nvu-retained-route]:not([data-nvu-panel]) :is(.nvu-driver-activity-list,.nvu-driver-paper,.nvu-driver-disclosure,.nvu-news-item,.nvu-news-notice,.nvu-driver-filter-toggle,.nvu-operation-identity,.nvu-profile-summary-card,.nvu-profile-company-card,.nvu-central-action,.nvu-central-summary),
+html.dark:root body :is(.nvu-gamer-row,.nvu-gamer-controls,.nvu-voice-settings,.nvu-ranking-card,.nvu-central-dialog,.nvu-senior-review-card,.nvu-senior-registration-row) {
+  background: #191b1c !important; border-color:#323637 !important; box-shadow:none;
+}
+html.dark:root body .nvu-wm-scope {
+  --wm-glow:transparent; --wm-acc:#4adfd4; --wm-panel:#191b1c; --wm-edge:#465252;
+  --wm-tile:#191b1c; --wm-tile-edge:#3a4142; --wm-tile-hi:#242829; --wm-plate:#222526; --wm-plate-t:#4adfd4;
+}
+html.dark:root body .nvu-wm-scope .nvu-wm-chamfer:enabled { filter:none; }
+html.dark:root body :is(.nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])),.nvu-ranking-page,.nvu-ranking-overlay) .nvu-workspace-dock-region nav.nvu-driver-dock {
+  --dock-edge:#373c3d; background:#1a1c1d !important; box-shadow:inset 0 0 0 1px #363b3c !important;
+}
+html.dark:root body :is(.nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])),.nvu-ranking-page) .nvu-driver-dock-item[aria-current=page]::before {
+  background:#252829 linear-gradient(#4adfd4,#4adfd4) center calc(100% - 4px) / 16px 2px no-repeat !important;
+}
+html.dark:root body :is(.nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])),.nvu-ranking-page) .nvu-driver-dock-item[aria-current=page] svg { filter:none; }
+html.dark:root body .nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])) header:is(.nvu-native-header,.nvu-admin-header),
+html.dark:root body .nvu-ranking-page :is(.nvu-ranking-app-header,.nvu-ranking-header) {
+  border-bottom-color: transparent !important; box-shadow:none !important; background-image:none !important;
+}
+html.dark:root:not([data-nvu-arena-hero=photo]) body .nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])) header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]),
+html.dark:root body .nvu-ranking-page .nvu-ranking-app-header { background:#0e1011 !important; }
+html.dark:root body .nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])) header:is(.nvu-native-header,.nvu-admin-header) :is(.nvu-wordmark,[data-nvu-layout-brand],button > svg) {
+  filter:none; text-shadow:none;
+}
+html.dark:root body .nvu-gamer-ranking .nvu-premium-podium {
+  --podium-edge:#181b1c; --podium-front:#242729; --podium-center:#2b2f31; --podium-deck:#363b3c;
+}
+html body .nvu-ranking-overlay { overflow-x:clip; overscroll-behavior-x:none; }
+html body .nvu-ranking-page[data-horizontal=false] :is(.nvu-gamer-content,.nvu-premium-podium,.nvu-podium-scene,.nvu-gamer-leaderboard) {
+  box-sizing:border-box; width:100%; max-width:100%; min-width:0;
+}
+html body .nvu-ranking-page[data-horizontal=false] .nvu-premium-podium { max-width:min(100%,660px); }
+html body .nvu-ranking-page[data-horizontal=false] .nvu-gamer-content { max-width:min(100%,820px); }
+html body .nvu-ranking-page[data-horizontal=false] .nvu-podium-scene { grid-template-columns:minmax(0,1fr) minmax(0,1.08fr) minmax(0,1fr); }
+html body .nvu-ranking-page[data-horizontal=false] .nvu-podium-slot { min-inline-size:0; overflow-wrap:anywhere; }
+html body .nvu-ranking-page .nvu-gamer-row { content-visibility:visible; }
+
+/* A posição de itens prontos não depende do instante em que a rota volta a ficar visível. */
+html:root body :is(.nvu-central-action,.nvu-idle-menu-item,.a3-actions-row > button,.a3-tracking > button,.a3-job,.nvu-inline-work-modes,.nvu-wm-pro-wrap,.nvu-wm-print,.nvu-wm-bubble,.nvu-driver-op-card .nvu-pro-maintenance),
+html:root body [data-nvu-swipe-page] :is(.nvu-opg-heading,.nvu-opg-current,.nvu-opg-feature,.nvu-opg-shortcut,.animate-in:not([role=dialog])),
+html:root body [data-nvu-retained-route] :is(.nvu-content-auto,.nvu-content-auto-lg) {
+  animation-name:none !important; content-visibility:visible;
+}
+html:root body .nvu-trip-history > .nvu-trip-history-header.nvu-company-history-heading {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:8px; align-items:start !important;
+}
+html:root body .nvu-trip-history > .nvu-trip-history-header.nvu-company-history-heading > div:first-child {
+  flex-direction:column !important; align-items:stretch; gap:6px !important; min-width:0;
+}
+html:root body .nvu-company-history-heading .nvu-trip-history-header-actions { justify-self:end; margin:0; }
+html:root body .nvu-company-report-identity { width:100%; min-width:0; margin:4px 0 12px; }
+html:root body .nvu-company-report-identity > .nvu-workspace-identity { position:static; width:100%; max-width:none; margin:0; }

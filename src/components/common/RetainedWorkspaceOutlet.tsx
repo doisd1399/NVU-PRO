@@ -120,7 +120,9 @@ export function RetainedWorkspaceOutlet({ scope, role, leading, preload, frame }
         <UNSAFE_RouteContext.Provider value={parent}>
           <UNSAFE_LocationContext.Provider value={active ? locationContext : entry.context}>
             <WorkspacePageHiddenContext.Provider value={!active}>
-              <div data-nvu-retained-route={entry.path} data-nvu-swipe-page={entry.dock || undefined} data-nvu-prerendered={entry.prerendered ? "" : undefined}
+              <div data-nvu-active-route={active ? "true" : undefined}
+                data-nvu-panel={entry.path === "/driver/profile" && entry.dock === "dashboard" ? "driver" : undefined}
+                data-nvu-retained-route={entry.path} data-nvu-swipe-page={entry.dock || undefined} data-nvu-prerendered={entry.prerendered ? "" : undefined}
                 data-nvu-frame={frame ? frame(entry.path, (active ? locationContext : entry.context).location.state) : undefined}>
                 {leading?.(entry.path)}
                 <EntryRoutes routes={routes} />

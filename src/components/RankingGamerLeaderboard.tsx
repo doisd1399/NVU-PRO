@@ -44,7 +44,6 @@ const RankingGamerRow = memo(function RankingGamerRow({ item, rank, critical, vi
     <li className={`nvu-gamer-row-wrap nvu-metal-${rankingMetal(rank)}`}>
       <button type="button" data-testid={`ranking-row-${rank}`} data-participant-id={item.id}
         className={`nvu-gamer-row${rank === 1 ? " nvu-gamer-leader" : ""}${showPhoto ? " nvu-gamer-row-with-photo" : ""}`}
-        style={rank > 3 ? { contentVisibility: "auto", containIntrinsicSize: "80px" } : undefined}
         aria-label={`${rank}º lugar: ${fullName}, ${money}, ${item.trips} viagens. Ver perfil.`}
         onClick={() => onOpen(item, rank)}>
         <span className="nvu-gamer-row-person">

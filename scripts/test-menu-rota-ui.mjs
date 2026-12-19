@@ -115,7 +115,7 @@ try{
     if(process.env.NVU_MENU_ROTA_BASELINE){console.log(JSON.stringify(s));await context.close();return;}
     assert.equal(s.overflowX,VIEW_W,'sem rolagem lateral');
     assert(!bluish(s.menuBg),`painel sem azul: ${s.menuBg}`);assert(!bluish(s.accountBg),`conta sem azul: ${s.accountBg}`);
-    assert(same(s.menuBg,theme==='dark'?[2,12,14]:[244,244,244]),`painel ${s.menuBg}`);
+    assert(same(s.menuBg,theme==='dark'?[14,16,17]:[244,244,244]),`painel ${s.menuBg}`);
     assert.match(s.menuFont,/Urbanist/);assert.match(s.titleFont,/Saira NVU/);assert.equal(s.titleStyle,'italic');assert.equal(s.titleTransform,'uppercase');
     assert.equal(s.eyebrows,0,'sem o rótulo azul acima do título');assert.deepEqual(s.introTexts,['H2','P'],'só o título e a descrição');assert(!same(s.titleColor,ACC[theme]),`título não é azul ${s.titleColor}`);
     assert.equal(s.titleLines,1,'título em uma linha');assert.equal(s.descLines,1,'descrição em uma linha');assert(s.titleFits,'título sem corte');assert(s.descFits||VIEW_W<340,'descrição sem corte (só abaixo de 340 px, onde o painel inteiro já abrevia, ela termina em reticências)');assert(s.descSize>=9&&s.titleSize>=11,`tamanhos legíveis ${s.titleSize} / ${s.descSize}`);
