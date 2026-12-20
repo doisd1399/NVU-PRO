@@ -487,7 +487,7 @@ export default function AdminLayout() {
               "nvu-admin-menu-button lg:hidden p-1.5 -ml-1.5 rounded-lg",
               nativeAndroid && isCompanyProfileRoute
                 ? "text-white hover:bg-white/10"
-                : "text-gray-600 dark:text-nvu-text-soft hover:bg-gray-50 dark:bg-nvu-page dark:hover:bg-nvu-strip",
+                : "text-gray-600 dark:text-nvu-text-soft bg-transparent hover:bg-gray-50 dark:bg-transparent dark:hover:bg-nvu-strip",
             )}
           >
             <Menu size={24} />
@@ -556,7 +556,7 @@ export default function AdminLayout() {
             "nvu-admin-avatar-button lg:hidden p-1.5 rounded-lg shrink-0",
             nativeAndroid && isCompanyProfileRoute
               ? "text-white hover:bg-white/10"
-              : "text-gray-500 dark:text-nvu-muted hover:bg-gray-50 dark:bg-nvu-page dark:hover:bg-nvu-strip",
+              : "text-gray-500 dark:text-nvu-muted bg-transparent hover:bg-gray-50 dark:bg-transparent dark:hover:bg-nvu-strip",
           )}>
             {resolveProfilePhoto(currentUser) ? (
               <StableImage

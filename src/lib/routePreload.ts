@@ -215,7 +215,13 @@ export function preloadRoleRoutes(role: "admin" | "driver"): Promise<void> {
   // Native assets are local. Warm only the current role's dock destinations,
   // one module per idle slice, without mounting pages or fetching their data.
   // Mobile web keeps the smaller speculative network budget.
-  const paths = localBundle ? desktopPaths : runtime.mobileViewport
+  // 1.0.707: no app nativo, depois das páginas da dock, também o código das funções abertas pela Central/Painel
+  // (cadastros da frota, trabalhos ativos, parcerias, notificações…), para abrirem na hora. Só código local.
+  const secondaryPaths =
+    role === "admin"
+      ? ["/admin/trabalhos-ativos", "/admin/parcerias", "/admin/recompensas", "/admin/notificacoes", "/admin/chat", "/admin/manual", "/admin/competicoes"]
+      : ["/driver/history", "/driver/reports", "/driver/recompensas", "/driver/notificacoes", "/driver/chat", "/driver/manual", "/driver/competicoes"];
+  const paths = localBundle ? [...desktopPaths, ...secondaryPaths] : runtime.mobileViewport
     ? desktopPaths.filter((path) => path.includes("ranking") || path.includes("news"))
     : desktopPaths;
   const workerCount = localBundle || runtime.mobileViewport ? 1 : 2;
@@ -238,7 +244,16 @@ export function preloadRoleRoutes(role: "admin" | "driver"): Promise<void> {
 
   return Promise.all(
     Array.from({ length: workerCount }, () => worker()),
-  ).then(() => undefined);
+  ).then(async () => {
+    if (!localBundle || role !== "admin") return;
+    for (const panel of ["contracts", "drivers", "vehicles", "trailers", "hr", "company"]) {
+      if (typeof window !== "undefined") await new Promise<void>(resolve => {
+        if ("requestIdleCallback" in window) window.requestIdleCallback(() => resolve(), { timeout: 4000 });
+        else setTimeout(resolve, 50);
+      });
+      try { await preloadFleetPanel(panel); } catch { /* melhor esforço */ }
+    }
+  });
 }
 
 /** Código de uma página da dock antes de pré-renderizá-la oculta (o Perfil da empresa também carrega o painel). */

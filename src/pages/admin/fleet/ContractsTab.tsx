@@ -368,13 +368,29 @@ function ContractsTab({
                                   >
                                     <MoreVertical size={18} />
                                   </button>
-                                  {openDropdownId === contract.id && (
-                                    <>
+                                  {/* 1.0.707: o menu de opções vai para o corpo da página (portal), centralizado na tela;
+                                      dentro do card ele ficava preso ao card (cortado e sobreposto). */}
+                                  {openDropdownId === contract.id && createPortal(
+                                    <div className="nvu-gx-portal nvu-contract-options-layer">
                                       <div
                                         className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[1px] transition-opacity"
                                         onClick={() => setOpenDropdownId(null)}
                                       ></div>
-                                      <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[85vw] max-w-[300px] bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line rounded-2xl shadow-2xl dark:shadow-none z-50 py-2 origin-center animate-in fade-in zoom-in-95 duration-200">
+                                      {/* 1.0.707: centralizado por uma camada flex (sem translate), com o título da operação no topo. */}
+                                      <div className="fixed inset-0 z-50 flex items-center justify-center p-5 pointer-events-none">
+                                      <div role="menu" aria-label={`Opções da operação ${contract.name}`} className="nvu-contract-options pointer-events-auto relative w-full max-w-[340px] bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line rounded-2xl shadow-2xl dark:shadow-none pb-2 origin-center animate-in fade-in zoom-in-95 duration-200">
+                                        <div className="nvu-contract-options-head flex items-start gap-3 px-5 pt-4 pb-3 mb-1 border-b border-gray-100 dark:border-nvu-line">
+                                          <div className="min-w-0 flex-1">
+                                            <p className="nvu-contract-options-kicker text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-nvu-muted">Opções da operação</p>
+                                            <h3 className="nvu-contract-options-title mt-1 truncate text-[17px] font-bold leading-tight text-gray-900 dark:text-nvu-text">{contract.name}</h3>
+                                            <p className="nvu-contract-options-meta mt-1 truncate text-[12.5px] text-gray-500 dark:text-nvu-muted">
+                                              {contractTrailer ? contractTrailer.name : "Qualquer reboque"} · {contract.totalDeliveries} entregas · {contract.deadlineDays} dias
+                                            </p>
+                                          </div>
+                                          <button type="button" aria-label="Fechar" onClick={() => setOpenDropdownId(null)} className="nvu-contract-options-close -mr-1 flex h-8 w-8 flex-none items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:text-nvu-muted dark:hover:bg-nvu-strip">
+                                            <X size={16} />
+                                          </button>
+                                        </div>
                                         <button
                                           onClick={() => {
                                             setOpenDropdownId(null);
@@ -444,7 +460,9 @@ function ContractsTab({
                                           Excluir Operação
                                         </button>
                                       </div>
-                                    </>
+                                      </div>
+                                    </div>,
+                                    document.body,
                                   )}
                                 </div>
                               </div>

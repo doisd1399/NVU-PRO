@@ -1,4 +1,5 @@
 import React from "react";
+import "../../styles/GestaoPortrait.css";
 import { Building2, Check, ClipboardCheck, Clock, Crown, Flame, Handshake, Hourglass, Lock, Medal, Route, Target, Trophy, Users, Zap } from "lucide-react";
 import type { AchievementKind } from "../../../functions/src/achievementsCatalog";
 import { CATEGORY_LABEL } from "../../lib/achievements/catalog";
@@ -87,6 +88,6 @@ export function ProfileAchievementsCard({ kind, subjectId }: { kind: Achievement
       ? <ul className="nvu-ach-medals">{top.map(card => <li key={card.id} title={`${card.title} · ${card.tierLabel}`}><AchievementMedal card={card} size={42} /><small>{card.title}</small></li>)}</ul>
       : <p className="nvu-ach-empty">{status === "loading" ? "Carregando conquistas…" : "Nenhuma conquista ainda."}</p>}
     <button type="button" className="nvu-ach-more" onClick={() => setOpen(true)}>Ver todas as conquistas e metas</button>
-    {open && <Sheet title="Conquistas" subtitle={kind === "company" ? "Conquistas e metas da empresa" : "Conquistas e metas do motorista"} onClose={() => setOpen(false)}><AchievementsPanel view={view} kind={kind} /></Sheet>}
+    {open && <Sheet className="nvu-gx-sheet" title="Conquistas" subtitle={kind === "company" ? "Conquistas e metas da empresa" : "Conquistas e metas do motorista"} onClose={() => setOpen(false)}><AchievementsPanel view={view} kind={kind} /></Sheet>}
   </section>;
 }

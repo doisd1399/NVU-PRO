@@ -1,6 +1,5 @@
 import { ModalSelect } from "../components/ui/ModalSelect";
 import React from "react";
-import { useLocation } from "react-router-dom";
 import { GestaoThemeMarker, useGestaoPortrait } from "../components/common/GestaoThemeMarker";
 import "../styles/GestaoPortrait.css";
 import {
@@ -705,7 +704,7 @@ export default function NewsFeedView({
   onSimulatorChange,
   onLoadMore,
 }: Props) {
-  const gestaoPortrait = useGestaoPortrait(useLocation().pathname.startsWith("/admin"));
+  const gestaoPortrait = useGestaoPortrait();
   const feedNotice = activeSection === "noticias"
     ? FeedNotice()
     : "Comunicados oficiais publicados manualmente pelo Painel Sênior. Use a busca ou o filtro de simulador para localizar avisos específicos.";

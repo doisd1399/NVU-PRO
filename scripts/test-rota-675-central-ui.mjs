@@ -213,22 +213,24 @@ await check("Indicador à esquerda do sino, sem salto e sem sobreposição",asyn
     assert.deepEqual(t.marker, ["none", "21px", "rgb(25, 227, 214)"], "marcador reto do nome da empresa"); assert.equal(t.simulator[0], "rgba(0, 0, 0, 0)", "simulador com fundo transparente");
     assert.match(t.earnings, /Saira NVU/); assert.match(t.wordmark, /Saira NVU/);
   });
-  await check("Contagem uma vez até o valor final, sem mudar medidas, e sem recomeçar em novas renderizações", async () => {
+  await check("1.0.707: ganhos e viagens aparecem direto no valor final (sem contagem), sem mudar medidas; a meta conta uma vez", async () => {
     await fresh();
     const run = await page.evaluate(() => new Promise(resolve => { const frames = []; const start = performance.now();
       const rects = () => [...document.querySelectorAll(".nvu-cg-summary,.nvu-cg-metrics,.nvu-cg-goal,.nvu-cg-card,.nvu-cg-value,.nvu-cg-goal-amount")].map(n => { const r = n.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(v => v.toFixed(1)).join(","); }).join("|");
-      const step = () => { const m = [...document.querySelectorAll(".nvu-cg .nvu-animated-metric")]; if (m.length === 3) frames.push({ rects: rects(), shown: m.map(n => n.dataset.animating === "true" ? n.dataset.displayValue : n.getAttribute("aria-label")), animating: m.some(n => n.dataset.animating === "true") });
+      const step = () => { const s = [...document.querySelectorAll(".nvu-cg-metrics .nvu-cg-static-metric")].map(n => n.textContent);
+        if (s.length === 2) frames.push({ rects: rects(), shown: s, counting: document.querySelectorAll(".nvu-cg-metrics .nvu-animated-metric").length });
         if (performance.now() - start < 4200) requestAnimationFrame(step); else resolve(frames); }; requestAnimationFrame(step); }));
-    const num = v => Number(String(v).replace(/[^\d,]/g, "").replace(",", "."));
-    const counted = run.filter(f => f.animating);
-    assert(counted.length >= 20, "os números contam (" + counted.length + " quadros)");
-    assert.equal(new Set(run.map(f => f.rects)).size, 1, "nenhuma medida muda durante a contagem");
-    for (let k = 0; k < 3; k++) assert(run.every((f, i) => i === 0 || num(f.shown[k]) >= num(run[i - 1].shown[k])), "contagem só sobe: " + k);
+    assert(run.length >= 20, "ganhos e viagens na tela (" + run.length + " quadros)");
+    assert(run.every(f => f.counting === 0), "ganhos e viagens sem contagem");
+    assert.equal(new Set(run.map(f => JSON.stringify(f.shown))).size, 1, "o valor mostrado é o final desde o primeiro quadro: " + JSON.stringify(run[0]?.shown));
+    assert.equal(new Set(run.map(f => f.rects)).size, 1, "nenhuma medida muda");
+    const summaryAnim = await page.evaluate(() => document.querySelector(".nvu-cg-summary").getAnimations().map(a => a.animationName));
+    assert.deepEqual(summaryAnim, [], "o resumo não esmaece na entrada");
     const finals = await readMetrics(); assert(finals.every(m => m.animating === "false" && m.shown === m.final), JSON.stringify(finals));
     assert.equal(await page.locator(".nvu-cg-progress .nvu-premium-progress").getAttribute("data-motion"), "done");
     await setTheme("light"); await setTheme("dark"); await page.setViewportSize({ width: 393, height: 852 }); await page.setViewportSize({ width: 412, height: 916 });
     const again = await page.evaluate(() => new Promise(resolve => { let seen = false, n = 0; const step = () => { seen ||= !!document.querySelector('.nvu-cg .nvu-animated-metric[data-animating="true"]'); if (++n < 30) requestAnimationFrame(step); else resolve(seen); }; requestAnimationFrame(step); }));
-    assert.equal(again, false, "uma nova renderização com os mesmos valores não reinicia a contagem");
+    assert.equal(again, false, "uma nova renderização com os mesmos valores não reinicia a meta");
     assert.equal(await page.locator(".nvu-cg-progress .nvu-premium-progress").getAttribute("data-motion"), "done", "a barra não volta a encher");
   });
   await check("Título centralizado, descrição logo abaixo sem moldura e sem textos novos", async () => {

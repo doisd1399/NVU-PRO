@@ -3646,3 +3646,6 @@ html:root body .nvu-trip-history > .nvu-trip-history-header.nvu-company-history-
 html:root body .nvu-company-history-heading .nvu-trip-history-header-actions { justify-self:end; margin:0; }
 html:root body .nvu-company-report-identity { width:100%; min-width:0; margin:4px 0 12px; }
 html:root body .nvu-company-report-identity > .nvu-workspace-identity { position:static; width:100%; max-width:none; margin:0; }
+
+/* 1.0.707: aberturas imediatas — janelas, menus e listas com entrada (animate-in) aparecem em até 90 ms, sem atraso escalonado. */
+html:root body .animate-in { animation-duration: 90ms !important; animation-delay: 0s !important; }

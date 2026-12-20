@@ -498,7 +498,7 @@ export default function DriverLayout() {
                   "nvu-native-menu-button md:hidden p-1.5 -ml-1.5 rounded-lg transition-colors",
                   isDriverHeroRoute
                     ? "text-white hover:bg-white/10"
-                    : "text-gray-600 dark:text-nvu-text-soft hover:bg-gray-50 dark:bg-nvu-page dark:hover:bg-nvu-strip",
+                    : "text-gray-600 dark:text-nvu-text-soft bg-transparent hover:bg-gray-50 dark:bg-transparent dark:hover:bg-nvu-strip",
                 )}
               >
                 <svg

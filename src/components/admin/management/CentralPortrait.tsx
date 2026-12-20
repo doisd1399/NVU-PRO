@@ -10,6 +10,7 @@ import "./CentralPortrait.css";
  * Central de gestão em pé (1.0.705): o layout aprovado, no tema do Painel do motorista.
  *
  * Estabilidade (o que as versões anteriores erravam):
+ * - 1.0.707: ganhos e viagens aparecem direto no valor final, sem contagem nem esmaecer.
  * - Nenhuma medida depende da animação. Números contam por cima do valor final já reservado (AnimatedMetric), a barra
  *   cresce por transform (PremiumProgress) e o brilho dos cartões anda numa faixa de 1 px por transform.
  * - A contagem só começa com o total completo (metricsPending), não reinicia quando o Firebase reenvia o mesmo valor
@@ -174,12 +175,12 @@ export function CentralPortrait({ periodLabel, periodDescription, onPeriod, earn
           <div className="nvu-cg-metric nvu-cg-metric-money">
             <span>Ganhos do período</span>
             <div className="nvu-cg-values">{metricsPending ? <FitLine className="nvu-cg-value"><Pending wide /></FitLine>
-              : earnings.map((amount, i) => <FitLine key={i} className="nvu-cg-value"><AnimatedMetric value={amount} /></FitLine>)}</div>
+              : earnings.map((amount, i) => <FitLine key={i} className="nvu-cg-value"><span className="nvu-cg-static-metric">{amount}</span></FitLine>)}</div>
           </div>
           <i className="nvu-cg-divider" aria-hidden="true" />
           <div className="nvu-cg-metric nvu-cg-metric-trips">
             <span>Viagens</span>
-            <div className="nvu-cg-values"><FitLine className="nvu-cg-value">{metricsPending ? <Pending /> : <AnimatedMetric value={tripCount.toLocaleString("pt-BR")} />}</FitLine></div>
+            <div className="nvu-cg-values"><FitLine className="nvu-cg-value">{metricsPending ? <Pending /> : <span className="nvu-cg-static-metric">{tripCount.toLocaleString("pt-BR")}</span>}</FitLine></div>
           </div>
         </div>
         <div className="nvu-cg-goal" aria-busy={goal.loading}>

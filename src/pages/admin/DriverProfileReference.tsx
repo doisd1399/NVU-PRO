@@ -24,6 +24,8 @@ import { resolveVehiclePhotoOperationSimulatorId } from "../../lib/vehiclePhotoI
 import type { RankingAggregatePeriodType } from "../../lib/rankingAggregates";
 import { formatDriverName } from "../../lib/utils";
 import "./DriverProfileReference.css";
+import { GestaoThemeMarker, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
+import "../../styles/GestaoPortrait.css";
 
 type ReturnState = { returnUrl?: string; returnState?: unknown; companyId?: string };
 
@@ -36,6 +38,7 @@ export default function DriverProfileReference({ companyIdOverride }: { companyI
   const { id: driverId = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
+  const gestaoPortrait = useGestaoPortrait();
   const state = (location.state || {}) as ReturnState;
   const { currentUser } = useSessionStore();
   const { companies, allCompanies, activeCompanyId, allCompanyMembers } = useCompanyStore();
@@ -76,6 +79,7 @@ export default function DriverProfileReference({ companyIdOverride }: { companyI
   }
   const name = formatDriverName(driver.name || "Motorista");
   return <div className="nvu-company-profile-page nvu-driver-workspace nvu-workspace-theme nvu-driver-reference" data-profile-page="profile" data-driver-id={driverId}>
+    {gestaoPortrait && <GestaoThemeMarker />}
     <div className="nvu-profile-stack nvu-profile-cover-stack">
       <div className="nvu-driver-reference-hero">
         <ProfileCoverHero key={driverId} scope="driver" profileId={driverId} profile={driver} name={name} description="Motorista Parceiro" avatar={resolveDriverPhoto(driver)}

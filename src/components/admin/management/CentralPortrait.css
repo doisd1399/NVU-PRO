@@ -314,7 +314,8 @@ html.dark .nvu-cg-wide-copy > small { color: #b9cccb; }
 .nvu-cg[data-cg-active="false"] .nvu-cg-glint::before { animation-play-state: paused; }
 
 /* ── entrada: só opacidade, uma vez por montagem ── */
-.nvu-cg[data-cg-enter="run"] :is(.nvu-cg-summary, .nvu-cg-actions > .nvu-cg-heading, .nvu-cg-card) { animation: nvu-cg-enter .32s ease-out both; }
+/* 1.0.707: o resumo (ganhos e viagens) aparece imediato, sem esmaecer na entrada. */
+.nvu-cg[data-cg-enter="run"] :is(.nvu-cg-actions > .nvu-cg-heading, .nvu-cg-card) { animation: nvu-cg-enter .32s ease-out both; }
 .nvu-cg[data-cg-enter="run"] .nvu-cg-actions > .nvu-cg-heading { animation-delay: 40ms; }
 .nvu-cg[data-cg-enter="run"] .nvu-cg-wide-card { animation-delay: 70ms; }
 .nvu-cg[data-cg-enter="run"] .nvu-cg-tile:nth-child(-n+4) { animation-delay: 100ms; }

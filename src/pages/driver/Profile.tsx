@@ -114,6 +114,8 @@ import {
   readActiveOperationSnapshot,
   writeActiveOperationSnapshot,
 } from "../../lib/activeOperationSnapshot";
+import { GestaoThemeMarker, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
+import "../../styles/GestaoPortrait.css";
 
 type DriverProfileTab = "dashboard" | "profile" | "operations" | "activity" | "results";
 
@@ -193,6 +195,8 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
   const location = useLocation();
   const [isPageSelectorOpen, setIsPageSelectorOpen] = useState(false);
   const activeTab = getDriverProfileTab(location.state);
+  // 1.0.707: Atividade, Resultados, Operações e Perfil em pé usam o visual da gestão (o Painel tem o tema próprio).
+  const gestaoPortrait = useGestaoPortrait(activeTab !== "dashboard");
   // Horizontal screens use the cover layout of "Painel do motorista"; portrait is untouched.
   const landscapeWorkspace = useHorizontalLayout();
   const landscapeDashboard = activeTab === "dashboard" && landscapeWorkspace;
@@ -929,7 +933,8 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
   );
 
   return (
-    <div ref={workspaceRef} className="nvu-driver-workspace w-full flex flex-col gap-3 sm:gap-4" data-profile-page={activeTab} data-landscape-dashboard={landscapeDashboard ? "true" : undefined}>
+    <div ref={workspaceRef} className={cn("nvu-driver-workspace w-full flex flex-col gap-3 sm:gap-4", gestaoPortrait && "nvu-gx-scope")} data-profile-page={activeTab} data-landscape-dashboard={landscapeDashboard ? "true" : undefined}>
+      {gestaoPortrait && <GestaoThemeMarker />}
       {maintenanceMode && (
         <WorkModeMaintenanceDialog
           mode={maintenanceMode === "simple" ? "pro" : maintenanceMode}

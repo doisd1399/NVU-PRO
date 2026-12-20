@@ -6,6 +6,8 @@ import { useCompanyStore } from "../../context/CompanyContext";
 import { isTrailerlessSimulator } from "../../lib/resolveSimulator";
 import { Button } from "../../components/ui/Button";
 import { X, Trash2, Plus } from "lucide-react";
+import { GestaoThemeMarker, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
+import "../../styles/GestaoPortrait.css";
 
 export default function ManageContract() {
   const navigate = useNavigate();
@@ -22,6 +24,9 @@ export default function ManageContract() {
   } = useOperationalStore();
   
   const activeCompany = companies.find((c) => c.id === activeCompanyId);
+  // 1.0.707: em pé, o formulário usa o visual da gestão e mostra no topo qual operação está sendo editada.
+  const gestaoPortrait = useGestaoPortrait();
+  const editingContract = id ? contracts.find((contract) => contract.id === id) : undefined;
 
   // Form state
   const [name, setName] = useState("");
@@ -144,16 +149,22 @@ export default function ManageContract() {
   };
 
   return (
-    <div className="nvu-form-page min-h-[calc(100vh-64px)] bg-slate-50 dark:bg-nvu-page font-sans pb-8 px-4 pt-4 sm:pt-6 w-full box-border">
+    <div className="nvu-form-page nvu-contract-form nvu-gx-scope min-h-[calc(100vh-64px)] bg-slate-50 dark:bg-nvu-page font-sans pb-8 px-4 pt-4 sm:pt-6 w-full box-border">
+      {gestaoPortrait && <GestaoThemeMarker />}
       <div className="max-w-3xl mx-auto flex flex-col">
-        <div className="bg-white dark:bg-nvu-surface rounded-[16px] border border-gray-200 dark:border-nvu-line shadow-sm w-full flex flex-col relative overflow-hidden">
-          <div className="h-1.5 w-full shrink-0 bg-blue-500"></div>
+        <div className="nvu-contract-form-card bg-white dark:bg-nvu-surface rounded-[16px] border border-gray-200 dark:border-nvu-line shadow-sm w-full flex flex-col relative overflow-hidden">
+          <div className="nvu-contract-form-accent h-1.5 w-full shrink-0 bg-blue-500"></div>
 
           {/* Header */}
-          <div className="shrink-0 p-4 sm:p-5 border-b border-gray-100 dark:border-nvu-line flex items-center justify-between bg-white dark:bg-nvu-surface z-10">
-            <h2 className="text-[19px] font-semibold tracking-tight text-gray-900 dark:text-nvu-text">
-              {id ? "Editar Operação" : "Nova Operação"}
-            </h2>
+          <div className="nvu-contract-form-head shrink-0 p-4 sm:p-5 border-b border-gray-100 dark:border-nvu-line flex items-center justify-between gap-3 bg-white dark:bg-nvu-surface z-10">
+            <div className="min-w-0">
+              <p className="nvu-contract-form-kicker text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-nvu-muted">
+                {id ? "Editar operação" : "Operações"}
+              </p>
+              <h2 className="nvu-contract-form-title mt-0.5 truncate text-[19px] font-semibold tracking-tight text-gray-900 dark:text-nvu-text">
+                {id ? editingContract?.name || name || "Operação" : "Nova Operação"}
+              </h2>
+            </div>
             <button
               type="button"
               onClick={() => navigate("/admin/fleet", { state: { activeTab: "contracts" } })}
@@ -383,7 +394,7 @@ export default function ManageContract() {
               </Button>
               <Button
                 type="submit"
-                className="w-full sm:w-auto h-10 px-6 text-[14px] bg-blue-600 hover:bg-blue-700 text-white shadow-sm"
+                className="nvu-contract-form-save w-full sm:w-auto h-10 px-6 text-[14px] bg-blue-600 hover:bg-blue-700 text-white shadow-sm"
                 disabled={!name.trim() || isSubmitting}
               >
                  {isSubmitting ? "Salvando..." : (id ? "Salvar" : "Criar")}

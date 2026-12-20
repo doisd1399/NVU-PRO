@@ -1,4 +1,5 @@
 import { CachedImage } from "./common/CachedImage";
+import "../styles/GestaoPortrait.css";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { driverDisplayIdentity } from "../lib/driverDisplayIdentity";
 import { createPortal } from "react-dom";

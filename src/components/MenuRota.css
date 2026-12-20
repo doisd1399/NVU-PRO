@@ -147,3 +147,28 @@ html.dark body [data-nvu-menu-overlay="true"].nvu-native-menu-overlay { backgrou
   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-theme-switch { border-radius: 8px 0 8px 0 !important; corner-shape: bevel; }
   :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-theme-switch > div { border-radius: 5px 0 5px 0 !important; corner-shape: bevel; }
 }
+
+/* 1.0.707 — em pé, o menu flutuante (motorista e empresa) usa o visual aprovado da Central de gestão: piso petróleo, placas
+   petróleo com borda verde-água e o título de seção com a faixa e as três barras do Painel operacional. Deitado não muda. */
+@media (orientation: portrait) {
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) {
+    --mr-bg: radial-gradient(120% 55% at 0 0, rgba(18,170,165,.12), transparent 62%), linear-gradient(170deg, #eef6f5, #f8fbfa);
+    --mr-panel: #ffffff; --mr-soft: #e3f1f0; --mr-line: rgba(15,118,128,.2); --mr-line2: rgba(15,118,128,.32);
+    --mr-text: #0b2a2c; --mr-muted: #4f6d6e; --mr-acc: #0f7680; --mr-acc-d: rgba(15,118,128,.1); --mr-acc-l: rgba(15,118,128,.45);
+    --mr-shadow: 0 22px 56px rgba(2,40,42,.2), 0 2px 8px rgba(2,40,42,.08);
+    --mr-slashes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='28' viewBox='0 0 48 28'%3E%3Cfilter id='g' x='-60%' y='-60%' width='220%' height='220%'%3E%3CfeDropShadow dx='0' dy='0' stdDeviation='1.6' flood-color='rgba(15,118,128,.32)'/%3E%3C/filter%3E%3Cg fill='%230f7680' filter='url(%23g)'%3E%3Canimate attributeName='opacity' values='.82;1;.9;.82' keyTimes='0;.38;.68;1' dur='2.6s' repeatCount='indefinite'/%3E%3Cpath d='M13.12 6H20.12L13 22H6z M24.12 6H31.12L24 22H17z M35.12 6H42.12L35 22H28z'/%3E%3C/g%3E%3C/svg%3E");
+  }
+  :root.dark :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) {
+    --mr-bg: radial-gradient(120% 55% at 0 0, rgba(10,95,95,.4), transparent 62%), linear-gradient(170deg, #052a2c, #031b1e 58%, #021517);
+    --mr-panel: #062326; --mr-soft: #0a3032; --mr-line: rgba(40,205,195,.2); --mr-line2: rgba(40,205,195,.34);
+    --mr-text: #f2f7f7; --mr-muted: #a9bdbd; --mr-acc: #19e3d6; --mr-acc-d: rgba(25,227,214,.12); --mr-acc-l: rgba(40,205,195,.5);
+    --mr-knob: #a9bdbd; --mr-knob-on: #031b1e;
+    --mr-shadow: 0 24px 64px rgba(0,0,0,.62), 0 0 0 1px rgba(25,227,214,.06), 0 0 32px rgba(25,227,214,.06);
+    --mr-slashes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='28' viewBox='0 0 48 28'%3E%3Cfilter id='g' x='-60%' y='-60%' width='220%' height='220%'%3E%3CfeDropShadow dx='0' dy='0' stdDeviation='2.8' flood-color='rgba(25,227,214,.9)'/%3E%3C/filter%3E%3Cg fill='%2319e3d6' filter='url(%23g)'%3E%3Canimate attributeName='opacity' values='.8;1;.9;.8' keyTimes='0;.38;.68;1' dur='2.6s' repeatCount='indefinite'/%3E%3Cpath d='M13.12 6H20.12L13 22H6z M24.12 6H31.12L24 22H17z M35.12 6H42.12L35 22H28z'/%3E%3C/g%3E%3C/svg%3E");
+  }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-section-label::before {
+    width: 4px; height: 14px; transform: none; box-shadow: 0 0 8px color-mix(in srgb, var(--mr-acc) 60%, transparent); }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-section-label::after {
+    height: 24px; margin-block: -4px; background: linear-gradient(90deg, var(--mr-acc), color-mix(in srgb, var(--mr-acc) 30%, transparent)) left center / calc(100% - 44px) 1px no-repeat,
+      var(--mr-slashes) right center / 41px 24px no-repeat; }
+}

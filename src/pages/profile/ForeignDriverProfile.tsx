@@ -21,6 +21,8 @@ import type { ProfileViewState } from "./profileViewShared";
 import { ProfileStatus } from "./ProfileStatus";
 import "../../components/driver/DriverWorkspace.css";
 import "../admin/DriverProfileReference.css";
+import { GestaoThemeMarker, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
+import "../../styles/GestaoPortrait.css";
 
 const NO_TRIPS: any[] = [];
 const noop = () => undefined;
@@ -32,6 +34,7 @@ const noop = () => undefined;
  */
 export default function ForeignDriverProfile({ driverId }: { driverId: string }) {
   const navigate = useNavigate(), location = useLocation();
+  const gestaoPortrait = useGestaoPortrait();
   const state = (location.state || {}) as ProfileViewState;
   const { currentUser, activeRole } = useSessionStore();
   const { allCompanies, companies, activeCompanyId } = useCompanyStore();
@@ -74,6 +77,7 @@ export default function ForeignDriverProfile({ driverId }: { driverId: string })
   const canMessage = message.canMessage(target);
   const companyView = company ? { id: String(company.id || driverCompanyId), name: String(company.companyName || company.name || "Empresa"), logo: String(company.logoUrl || company.logoURL || company.companyLogoURL || company.logo || "") } : null;
   return <div className="nvu-company-profile-page nvu-driver-workspace nvu-workspace-theme nvu-driver-reference" data-profile-page="profile" data-profile-view="driver" data-driver-id={driverId}>
+    {gestaoPortrait && <GestaoThemeMarker />}
     <div className="nvu-profile-stack nvu-profile-cover-stack">
       <div className="nvu-driver-reference-hero">
         <ProfileCoverHero key={driverId} scope="driver" profileId={driverId} profile={driver} name={name} description="Motorista Parceiro" avatar={resolveDriverPhoto(driver as any)}
