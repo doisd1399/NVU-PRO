@@ -4,10 +4,10 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useOperationalStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
 import { isTrailerlessSimulator } from "../../lib/resolveSimulator";
-import { Button } from "../../components/ui/Button";
-import { X, Trash2, Plus } from "lucide-react";
+import { X, Trash2, Plus, Lock, Pencil, Package, Folder, ListChecks, Route, Minus, Target, Check } from "lucide-react";
 import { GestaoThemeMarker, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
 import "../../styles/GestaoPortrait.css";
+import "./ManageContract.css";
 
 export default function ManageContract() {
   const navigate = useNavigate();
@@ -148,261 +148,169 @@ export default function ManageContract() {
     }
   };
 
-  return (
-    <div className="nvu-form-page nvu-contract-form nvu-gx-scope min-h-[calc(100vh-64px)] bg-slate-50 dark:bg-nvu-page font-sans pb-8 px-4 pt-4 sm:pt-6 w-full box-border">
-      {gestaoPortrait && <GestaoThemeMarker />}
-      <div className="max-w-3xl mx-auto flex flex-col">
-        <div className="nvu-contract-form-card bg-white dark:bg-nvu-surface rounded-[16px] border border-gray-200 dark:border-nvu-line shadow-sm w-full flex flex-col relative overflow-hidden">
-          <div className="nvu-contract-form-accent h-1.5 w-full shrink-0 bg-blue-500"></div>
+  const closeForm = () => navigate("/admin/fleet", { state: { activeTab: "contracts" } });
+  const validRoutes = deliveries.filter((d) => d.origin && d.destination).length;
+  const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+  const goalText = mode === "simple"
+    ? `${plural(totalDeliveries || 0, "entrega", "entregas")} em até ${plural(deadlineDays || 0, "dia", "dias")}, sem rota fixa.`
+    : `${plural(validRoutes, "rota definida", "rotas definidas")} em até ${plural(deadlineDays || 0, "dia", "dias")}.`;
 
-          {/* Header */}
-          <div className="nvu-contract-form-head shrink-0 p-4 sm:p-5 border-b border-gray-100 dark:border-nvu-line flex items-center justify-between gap-3 bg-white dark:bg-nvu-surface z-10">
-            <div className="min-w-0">
-              <p className="nvu-contract-form-kicker text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-nvu-muted">
-                {id ? "Editar operação" : "Operações"}
-              </p>
-              <h2 className="nvu-contract-form-title mt-0.5 truncate text-[19px] font-semibold tracking-tight text-gray-900 dark:text-nvu-text">
-                {id ? editingContract?.name || name || "Operação" : "Nova Operação"}
-              </h2>
+  const stepper = (
+    label: string,
+    value: number,
+    setValue: (next: number) => void,
+    testId: string,
+  ) => (
+    <div className="nvu-opf-field">
+      <span className="nvu-opf-label" id={`${testId}-label`}>{label}</span>
+      <div className="nvu-opf-stepper" role="group" aria-labelledby={`${testId}-label`}>
+        <button type="button" aria-label={`Diminuir ${label.toLowerCase()}`} disabled={value <= 1}
+          onClick={() => setValue(Math.max(1, (value || 1) - 1))}><Minus size={20} strokeWidth={1.8} /></button>
+        <input type="number" inputMode="numeric" required min={1} value={value || ""} data-testid={testId}
+          aria-labelledby={`${testId}-label`} onChange={(e) => setValue(Number(e.target.value))} />
+        <button type="button" aria-label={`Aumentar ${label.toLowerCase()}`}
+          onClick={() => setValue((value || 0) + 1)}><Plus size={20} strokeWidth={1.8} /></button>
+      </div>
+    </div>
+  );
+
+  // 1.0.707: layout aprovado — cabeçalho com o simulador, campos em cartões chanfrados,
+  // modo em botões segmentados, contadores de prazo/entregas e resumo da meta.
+  return (
+    <div className="nvu-form-page nvu-contract-form nvu-gx-scope nvu-opf min-h-[calc(100vh-64px)] font-sans pb-8 w-full box-border">
+      {gestaoPortrait && <GestaoThemeMarker />}
+      <form onSubmit={handleSubmit} className="nvu-opf-wrap" aria-label={id ? `Editar operação ${editingContract?.name || name}` : "Nova operação"}>
+        <header className="nvu-opf-hero nvu-opf-card">
+          <svg className="nvu-opf-map" viewBox="0 0 220 120" aria-hidden="true" preserveAspectRatio="xMaxYMid slice">
+            <g className="nvu-opf-map-streets" fill="none" strokeWidth="1">
+              <path d="M20 120 L120 0 M70 120 L170 0 M120 120 L220 0 M0 30 L220 70 M0 80 L220 120 M40 0 L220 40" />
+              <path d="M95 20 h28 v18 h-28z M150 62 h24 v16 h-24z M60 70 h22 v20 h-22z M168 18 h20 v14 h-20z" />
+            </g>
+            <path className="nvu-opf-map-route" d="M84 96 C104 96 110 78 128 72 C146 66 152 68 162 60 C172 52 176 42 188 34" fill="none" strokeWidth="2.2" strokeDasharray="5 6" strokeLinecap="round" />
+            <circle className="nvu-opf-map-dot" cx="84" cy="96" r="6" fill="none" strokeWidth="2.2" />
+            <circle className="nvu-opf-map-dot-in" cx="84" cy="96" r="2" />
+            <path className="nvu-opf-map-pin" d="M190 6 c-8 0 -14 6 -14 14 c0 10 14 22 14 22 s14 -12 14 -22 c0 -8 -6 -14 -14 -14z" fill="none" strokeWidth="2.2" />
+            <circle className="nvu-opf-map-pin" cx="190" cy="20" r="4.5" fill="none" strokeWidth="2.2" />
+          </svg>
+          <div className="nvu-opf-hero-text">
+            <h1 className="nvu-opf-title">{id ? "Editar operação" : "Nova operação"}</h1>
+            <p className="nvu-opf-sim">
+              <Lock size={17} strokeWidth={1.8} aria-hidden="true" />
+              <strong>{simulator}</strong>
+              <span aria-hidden="true">·</span>
+              <span>Simulador automático</span>
+            </p>
+          </div>
+          <button type="button" className="nvu-opf-close" aria-label="Fechar" onClick={closeForm}>
+            <X size={24} strokeWidth={1.8} />
+          </button>
+        </header>
+
+        <section className="nvu-opf-card nvu-opf-section">
+          <label className="nvu-opf-field">
+            <span className="nvu-opf-label">Nome da operação</span>
+            <span className="nvu-opf-input">
+              <input type="text" required value={name} onChange={(e) => setName(e.target.value)}
+                placeholder="Ex: Entrega de Grãos Safra 2024" />
+              <Pencil size={20} strokeWidth={1.6} aria-hidden="true" />
+            </span>
+          </label>
+          <div className={`nvu-opf-grid${trailerlessSimulator ? " is-single" : ""}`}>
+            {!trailerlessSimulator && (
+              <div className="nvu-opf-field">
+                <span className="nvu-opf-label">Reboque padrão</span>
+                <ModalSelect title="Reboque padrão" className="nvu-opf-select"
+                  icon={<Package size={20} strokeWidth={1.6} aria-hidden="true" />}
+                  value={trailerId} onChange={(e) => setTrailerId(e.target.value)}>
+                  <option value="">Nenhum</option>
+                  {trailers.map((t) => (
+                    <option key={t.id} value={t.id}>{t.name}</option>
+                  ))}
+                </ModalSelect>
+              </div>
+            )}
+            <div className="nvu-opf-field">
+              <span className="nvu-opf-label">Pasta</span>
+              <ModalSelect title="Pasta da operação" className="nvu-opf-select"
+                icon={<Folder size={20} strokeWidth={1.6} aria-hidden="true" />}
+                value={selectedSequenceId} onChange={(e) => setSelectedSequenceId(e.target.value)}>
+                <option value="">Sem pasta</option>
+                {sequences.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </ModalSelect>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate("/admin/fleet", { state: { activeTab: "contracts" } })}
-              className="w-8 h-8 rounded-full bg-gray-100 dark:bg-nvu-surface text-gray-500 dark:text-nvu-muted flex items-center justify-center hover:bg-gray-200 dark:hover:bg-white/10 transition-colors shrink-0"
-            >
-              <X size={18} />
-            </button>
+          </div>
+        </section>
+
+        <section className="nvu-opf-card nvu-opf-section">
+          <div className="nvu-opf-field">
+            <span className="nvu-opf-label" id="nvu-opf-mode-label">Modo da operação</span>
+            <div className="nvu-opf-seg" role="radiogroup" aria-labelledby="nvu-opf-mode-label">
+              <button type="button" role="radio" aria-checked={mode === "simple"} onClick={() => setMode("simple")}>
+                <ListChecks size={21} strokeWidth={1.7} aria-hidden="true" /> Simples
+              </button>
+              <button type="button" role="radio" aria-checked={mode === "detailed"} onClick={() => setMode("detailed")}>
+                <Route size={21} strokeWidth={1.7} aria-hidden="true" /> Detalhado
+              </button>
+            </div>
+          </div>
+          <div className={`nvu-opf-grid${mode === "detailed" ? " is-single" : ""}`}>
+            {stepper("Prazo (dias)", deadlineDays, setDeadlineDays, "nvu-opf-deadline")}
+            {mode === "simple" && stepper("Entregas exigidas", totalDeliveries, setTotalDeliveries, "nvu-opf-deliveries")}
           </div>
 
-          <form onSubmit={handleSubmit} className="flex flex-col flex-1">
-            <div className="p-5 sm:p-6 space-y-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          {mode === "detailed" && (
+            <div className="nvu-opf-routes">
+              <div className="nvu-opf-routes-head">
                 <div>
-                  <label className="block text-[13px] font-semibold text-gray-700 dark:text-nvu-text-soft mb-1.5">
-                    Nome da Operação
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Ex: Entrega de Grãos Safra 2024"
-                    className="w-full bg-white dark:bg-nvu-page border border-gray-200 dark:border-nvu-line rounded-xl px-3.5 py-2.5 text-[14px] text-gray-900 dark:text-nvu-text focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-shadow transition-colors"
-                  />
+                  <h2>Rotas da operação ({deliveries.length})</h2>
+                  <p>O motorista deverá completar estas viagens específicas.</p>
                 </div>
-                <div>
-                  <label className="block text-[13px] font-semibold text-gray-700 dark:text-nvu-text-soft mb-1.5">
-                    Simulador Alvo (Automático)
-                  </label>
-                  <input
-                    type="text"
-                    value={simulator}
-                    disabled
-                    className="w-full bg-gray-50 dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line rounded-xl px-3.5 py-2.5 text-[14px] text-gray-500 dark:text-nvu-muted cursor-not-allowed"
-                  />
-                </div>
+                <button type="button" className="nvu-opf-ghost" onClick={handleAddDelivery}>
+                  <Plus size={16} aria-hidden="true" /> Adicionar rota
+                </button>
               </div>
-
-              <div className={`grid grid-cols-1 ${trailerlessSimulator ? "sm:grid-cols-1" : "sm:grid-cols-2"} gap-5`}>
-                {!trailerlessSimulator && (
-                  <div>
-                    <label className="block text-[13px] font-semibold text-gray-700 dark:text-nvu-text-soft mb-1.5">
-                      Reboque Padrão (Opcional)
-                    </label>
-                    <ModalSelect title="Reboque padrão"
-                      value={trailerId}
-                      onChange={(e) => setTrailerId(e.target.value)}
-                      className="w-full bg-white dark:bg-nvu-page border border-gray-200 dark:border-nvu-line rounded-xl px-3.5 py-2.5 text-[14px] text-gray-900 dark:text-nvu-text focus:outline-none focus:ring-2 focus:ring-blue-500/50 appearance-none transition-shadow transition-colors"
-                    >
-                      <option value="">Nenhum reboque</option>
-                      {trailers.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
-                        </option>
-                      ))}
-                    </ModalSelect>
+              {deliveries.map((delivery, index) => (
+                <div key={index} className="nvu-opf-route">
+                  <div className="nvu-opf-route-head">
+                    <span>{index + 1}. Viagem</span>
+                    {deliveries.length > 1 && (
+                      <button type="button" aria-label={`Remover viagem ${index + 1}`} onClick={() => handleRemoveDelivery(index)}>
+                        <Trash2 size={16} />
+                      </button>
+                    )}
                   </div>
-                )}
-                
-                <div>
-                  <label className="block text-[13px] font-semibold text-gray-700 dark:text-nvu-text-soft mb-1.5">
-                    Adicionar à pasta (Opcional)
-                  </label>
-                  <ModalSelect title="Pasta da operação"
-                    value={selectedSequenceId}
-                    onChange={(e) => setSelectedSequenceId(e.target.value)}
-                    className="w-full bg-white dark:bg-nvu-page border border-gray-200 dark:border-nvu-line rounded-xl px-3.5 py-2.5 text-[14px] text-gray-900 dark:text-nvu-text focus:outline-none focus:ring-2 focus:ring-blue-500/50 appearance-none transition-shadow transition-colors"
-                  >
-                    <option value="">Sem pasta</option>
-                    {sequences.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </ModalSelect>
+                  <span className="nvu-opf-input">
+                    <input type="text" value={delivery.origin} placeholder="Origem (Ex: São Paulo)"
+                      onChange={(e) => handleUpdateDelivery(index, "origin", e.target.value)} />
+                  </span>
+                  <span className="nvu-opf-input">
+                    <input type="text" value={delivery.destination} placeholder="Destino (Ex: Rio de Janeiro)"
+                      onChange={(e) => handleUpdateDelivery(index, "destination", e.target.value)} />
+                  </span>
                 </div>
-                <div>
-                  <label className="block text-[13px] font-semibold text-gray-700 dark:text-nvu-text-soft mb-1.5">
-                    Prazo (Dias)
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    value={deadlineDays || ""}
-                    onChange={(e) => setDeadlineDays(Number(e.target.value))}
-                    min={1}
-                    className="w-full bg-white dark:bg-nvu-page border border-gray-200 dark:border-nvu-line rounded-xl px-3.5 py-2.5 text-[14px] text-gray-900 dark:text-nvu-text focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-shadow transition-colors"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-4 pt-2">
-                <label className="block text-[13px] font-semibold text-gray-700 dark:text-nvu-text-soft">
-                  Modo da Operação
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className="flex items-center gap-3 cursor-pointer bg-white dark:bg-nvu-page px-4 py-3 rounded-xl border border-gray-200 dark:border-nvu-line hover:border-blue-500/50 dark:hover:border-blue-500/50 transition-colors shadow-sm dark:shadow-none">
-                    <input
-                      type="radio"
-                      checked={mode === "simple"}
-                      onChange={() => setMode("simple")}
-                      className="w-4 h-4 text-blue-600 focus:ring-blue-500 focus:ring-offset-0 border-gray-300 dark:border-nvu-line bg-gray-50 dark:bg-nvu-surface"
-                    />
-                    <span className="font-medium text-[14px] text-gray-900 dark:text-nvu-text">
-                      Simples (Qtd)
-                    </span>
-                  </label>
-                  <label className="flex items-center gap-3 cursor-pointer bg-white dark:bg-nvu-page px-4 py-3 rounded-xl border border-gray-200 dark:border-nvu-line hover:border-blue-500/50 dark:hover:border-blue-500/50 transition-colors shadow-sm dark:shadow-none">
-                    <input
-                      type="radio"
-                      checked={mode === "detailed"}
-                      onChange={() => setMode("detailed")}
-                      className="w-4 h-4 text-blue-600 focus:ring-blue-500 focus:ring-offset-0 border-gray-300 dark:border-nvu-line bg-gray-50 dark:bg-nvu-surface"
-                    />
-                    <span className="font-medium text-[14px] text-gray-900 dark:text-nvu-text">
-                      Detalhado
-                    </span>
-                  </label>
-                </div>
-              </div>
-
-              {mode === "simple" && (
-                <div className="bg-blue-50/50 dark:bg-blue-900/10 p-5 rounded-xl border border-blue-100 dark:border-blue-900/20">
-                  <label className="block text-[13px] font-semibold text-gray-700 dark:text-nvu-text-soft mb-1.5">
-                    Quantidade de Entregas Exigidas
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={totalDeliveries || ""}
-                    onChange={(e) => setTotalDeliveries(Number(e.target.value))}
-                    className="w-full max-w-[200px] bg-white dark:bg-nvu-page border border-gray-200 dark:border-nvu-line rounded-xl px-3.5 py-2.5 text-[14px] text-gray-900 dark:text-nvu-text focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-shadow transition-colors"
-                  />
-                  <p className="text-[12px] text-gray-500 dark:text-nvu-muted mt-2">
-                    O motorista precisará completar este número de trabalhos
-                    para finalizar a operação. Não há rotas predefinidas.
-                  </p>
-                </div>
-              )}
-
-              {mode === "detailed" && (
-                <div className="bg-gray-50/50 dark:bg-nvu-page p-5 rounded-xl border border-gray-200 dark:border-nvu-line space-y-4">
-                  <div className="flex flex-col gap-3 mb-2">
-                    <div>
-                      <h4 className="text-[14px] font-semibold text-gray-900 dark:text-nvu-text">
-                        Rotas da Operação ({deliveries.length})
-                      </h4>
-                      <p className="text-[12px] text-gray-500 dark:text-nvu-muted mt-1">
-                        O motorista deverá completar estas viagens específicas.
-                      </p>
-                    </div>
-                    <div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleAddDelivery}
-                        className="gap-1.5 text-[12px] h-8 px-4 bg-white dark:bg-nvu-surface border-gray-200 dark:border-nvu-line text-gray-700 dark:text-nvu-text-soft hover:bg-gray-50 dark:hover:bg-nvu-strip shadow-sm w-full sm:w-auto flex justify-center"
-                      >
-                        <Plus size={14} /> Adicionar Rota
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3">
-                    {deliveries.map((delivery, index) => (
-                      <div
-                        key={index}
-                        className="flex flex-col bg-white dark:bg-nvu-surface p-4 rounded-[12px] border border-gray-200 dark:border-nvu-line shadow-sm dark:shadow-none transition-all focus-within:ring-2 focus-within:ring-blue-500/20 relative"
-                      >
-                        <div className="flex items-center justify-between mb-3 pb-2 border-b border-gray-100 dark:border-nvu-line">
-                          <span className="text-[12px] font-bold text-gray-500 dark:text-nvu-muted uppercase tracking-wider">
-                            {index + 1}. Viagem
-                          </span>
-                          {deliveries.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveDelivery(index)}
-                              className="text-gray-400 hover:text-red-600 p-1 rounded-md hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          )}
-                        </div>
-                        
-                        <div className="flex flex-col gap-3">
-                          <input
-                            type="text"
-                            value={delivery.origin}
-                            onChange={(e) =>
-                              handleUpdateDelivery(index, "origin", e.target.value)
-                            }
-                            placeholder="Origem (Ex: São Paulo)"
-                            className="w-full bg-gray-50 dark:bg-nvu-page border border-gray-200 dark:border-nvu-line rounded-lg px-3 py-2 text-[13px] text-gray-900 dark:text-nvu-text focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder:text-gray-400/80 dark:placeholder:text-nvu-muted"
-                          />
-                          <input
-                            type="text"
-                            value={delivery.destination}
-                            onChange={(e) =>
-                              handleUpdateDelivery(
-                                index,
-                                "destination",
-                                e.target.value
-                              )
-                            }
-                            placeholder="Destino (Ex: Rio de Janeiro)"
-                            className="w-full bg-gray-50 dark:bg-nvu-page border border-gray-200 dark:border-nvu-line rounded-lg px-3 py-2 text-[13px] text-gray-900 dark:text-nvu-text focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder:text-gray-400/80 dark:placeholder:text-nvu-muted"
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              ))}
             </div>
+          )}
+        </section>
 
-            {/* Footer */}
-            <div className="shrink-0 p-4 border-t border-gray-100 dark:border-nvu-line bg-gray-50/50 dark:bg-nvu-surface flex justify-end gap-3 z-10">
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full sm:w-auto h-10 px-5 text-[14px] bg-white dark:bg-nvu-surface border-gray-200 dark:border-nvu-line text-gray-700 dark:text-nvu-text-soft"
-                onClick={() => navigate("/admin/fleet", { state: { activeTab: "contracts" } })}
-                disabled={isSubmitting}
-              >
-                 Cancelar
-              </Button>
-              <Button
-                type="submit"
-                className="nvu-contract-form-save w-full sm:w-auto h-10 px-6 text-[14px] bg-blue-600 hover:bg-blue-700 text-white shadow-sm"
-                disabled={!name.trim() || isSubmitting}
-              >
-                 {isSubmitting ? "Salvando..." : (id ? "Salvar" : "Criar")}
-              </Button>
-            </div>
-          </form>
+        <section className="nvu-opf-card nvu-opf-goal" aria-live="polite">
+          <Target size={34} strokeWidth={1.7} aria-hidden="true" />
+          <div>
+            <h2>Meta da operação</h2>
+            <p>{goalText}</p>
+          </div>
+        </section>
+
+        <div className="nvu-opf-actions">
+          <button type="button" className="nvu-opf-cancel" onClick={closeForm} disabled={isSubmitting}>Cancelar</button>
+          <button type="submit" className="nvu-opf-save nvu-contract-form-save" disabled={!name.trim() || isSubmitting}>
+            <Check size={20} strokeWidth={2} aria-hidden="true" />
+            {isSubmitting ? "Salvando..." : (id ? "Salvar" : "Criar")}
+          </button>
         </div>
-      </div>
+      </form>
     </div>
   );
 }

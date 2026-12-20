@@ -1,0 +1,183 @@
+/* 1.0.707: formulário Nova/Editar operação no layout aprovado (claro e escuro).
+   Cartões chanfrados (canto superior esquerdo e inferior direito), campos com
+   ícones, modo em botões segmentados, contadores e resumo da meta. */
+html:root body .nvu-opf {
+  --opf-cut: 18px;
+  --opf-text: #f2f7f7; --opf-muted: #a9bdbd; --opf-teal: #2fd9cb; --opf-teal-soft: rgba(47,217,203,.16);
+  --opf-edge: rgba(120,235,228,.13); --opf-edge-acc: rgba(47,217,203,.42);
+  --opf-fill: radial-gradient(90% 120% at 0 0,rgba(16,104,104,.22),transparent 70%),linear-gradient(170deg,#06292b,#041e20);
+  --opf-hero: radial-gradient(70% 140% at 100% 0,rgba(20,140,135,.22),transparent 70%),linear-gradient(170deg,#073133,#04211f);
+  --opf-in: rgba(0,10,11,.34); --opf-in-edge: rgba(120,235,228,.12);
+  --opf-street: rgba(140,235,228,.11);
+  --opf-save: linear-gradient(180deg,rgba(47,217,203,.22),rgba(47,217,203,.13)); --opf-save-text: #6ff3e7;
+  background: linear-gradient(180deg,#011416,#011012);
+  color: var(--opf-text);
+}
+html:root:not(.dark) body .nvu-opf {
+  --opf-text: #0b2a2c; --opf-muted: #4f6d6e; --opf-teal: #0f7680; --opf-teal-soft: rgba(15,118,128,.10);
+  --opf-edge: rgba(15,118,128,.17); --opf-edge-acc: rgba(15,118,128,.36);
+  --opf-fill: linear-gradient(180deg,#ffffff,#f6faf9);
+  --opf-hero: radial-gradient(70% 140% at 100% 0,rgba(18,170,165,.14),transparent 70%),linear-gradient(180deg,#ffffff,#eef6f5);
+  --opf-in: #f3f8f8; --opf-in-edge: rgba(15,118,128,.16);
+  --opf-street: rgba(15,118,128,.10);
+  --opf-save: linear-gradient(180deg,#14a69e,#0f7f86); --opf-save-text: #ffffff;
+  background: linear-gradient(90deg,#ebf3f3,#f1f5f4 54%,#e9f2f2);
+}
+
+html:root body .nvu-opf .nvu-opf-wrap {
+  max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px;
+}
+
+/* cartões chanfrados com borda fina também nos cortes */
+html:root body .nvu-opf .nvu-opf-card {
+  position: relative; border: 1px solid var(--opf-edge); border-radius: 0;
+  clip-path: polygon(var(--opf-cut) 0,100% 0,100% calc(100% - var(--opf-cut)),calc(100% - var(--opf-cut)) 100%,0 100%,0 var(--opf-cut));
+  background:
+    linear-gradient(135deg,transparent calc(50% - .75px),var(--opf-edge) 0 calc(50% + .75px),transparent 0) 0 0 / var(--opf-cut) var(--opf-cut) no-repeat border-box,
+    linear-gradient(135deg,transparent calc(50% - .75px),var(--opf-edge) 0 calc(50% + .75px),transparent 0) 100% 100% / var(--opf-cut) var(--opf-cut) no-repeat border-box,
+    var(--opf-fill) border-box;
+}
+
+/* cabeçalho: título, simulador travado e mapa com a rota */
+html:root body .nvu-opf .nvu-opf-hero {
+  display: flex; align-items: center; gap: 12px; min-height: 104px; padding: 18px 8px 18px 16px; overflow: hidden;
+  background:
+    linear-gradient(135deg,transparent calc(50% - .75px),var(--opf-edge) 0 calc(50% + .75px),transparent 0) 0 0 / var(--opf-cut) var(--opf-cut) no-repeat border-box,
+    linear-gradient(135deg,transparent calc(50% - .75px),var(--opf-edge) 0 calc(50% + .75px),transparent 0) 100% 100% / var(--opf-cut) var(--opf-cut) no-repeat border-box,
+    var(--opf-hero) border-box;
+}
+html:root body .nvu-opf .nvu-opf-map {
+  position: absolute; inset: 0 0 0 auto; width: 54%; height: 100%; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg,transparent 0,#000 46%); mask-image: linear-gradient(90deg,transparent 0,#000 46%);
+}
+html:root body .nvu-opf .nvu-opf-map-streets { stroke: var(--opf-street); }
+html:root body .nvu-opf :is(.nvu-opf-map-route, .nvu-opf-map-dot, .nvu-opf-map-pin) { stroke: var(--opf-teal); opacity: .8; }
+html:root body .nvu-opf .nvu-opf-map-dot-in { fill: var(--opf-teal); }
+html:root body .nvu-opf .nvu-opf-hero-text { position: relative; z-index: 1; flex: 1 1 auto; min-width: 0; }
+html:root body .nvu-opf .nvu-opf-title {
+  margin: 0; color: var(--opf-text);
+  font: italic 800 clamp(23px, 7.2vw, 32px)/1.05 var(--rh-saira, "Saira NVU", "Saira", sans-serif); font-stretch: 82%;
+  text-transform: uppercase; letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html:root body .nvu-opf .nvu-opf-sim {
+  display: flex; align-items: center; gap: 7px; margin: 8px 0 0; min-width: 0;
+  color: var(--opf-muted); font-size: 15px; line-height: 1.2;
+}
+html:root body .nvu-opf .nvu-opf-sim > svg { flex: none; color: var(--opf-muted); }
+html:root body .nvu-opf .nvu-opf-sim > strong { color: var(--opf-teal); font-weight: 800; letter-spacing: .3px; white-space: nowrap; }
+html:root body .nvu-opf .nvu-opf-sim > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:root body .nvu-opf .nvu-opf-close {
+  position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px;
+  border: 0; background: transparent; color: var(--opf-text); cursor: pointer;
+}
+html:root body .nvu-opf .nvu-opf-close:focus-visible { outline: 2px solid var(--opf-teal); outline-offset: -4px; }
+
+/* seções e campos */
+html:root body .nvu-opf .nvu-opf-section { display: flex; flex-direction: column; gap: 18px; padding: 20px 16px 22px; }
+html:root body .nvu-opf .nvu-opf-field { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+html:root body .nvu-opf .nvu-opf-label { color: var(--opf-text); font-size: 15px; font-weight: 500; line-height: 1.2; }
+html:root body .nvu-opf .nvu-opf-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+html:root body .nvu-opf .nvu-opf-grid.is-single { grid-template-columns: minmax(0,1fr); }
+
+html:root body .nvu-opf .nvu-opf-input {
+  display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px;
+  border: 1px solid var(--opf-in-edge); border-radius: 10px; background: var(--opf-in); color: var(--opf-muted);
+}
+html:root body .nvu-opf .nvu-opf-input:focus-within { border-color: var(--opf-edge-acc); box-shadow: 0 0 0 2px var(--opf-teal-soft); }
+html:root body .nvu-opf .nvu-opf-input > input {
+  flex: 1 1 auto; min-width: 0; height: 50px; padding: 0; border: 0 !important; outline: 0; box-shadow: none !important;
+  background: transparent !important; color: var(--opf-text); font-size: 16px; font-weight: 500;
+}
+html:root body .nvu-opf .nvu-opf-input > input::placeholder { color: var(--opf-muted); opacity: .75; }
+html:root body .nvu-opf .nvu-opf-input > svg { flex: none; }
+
+html:root body .nvu-opf .nvu-opf-select.nvu-modal-select {
+  min-height: 52px; gap: 10px; padding: 0 14px; border: 1px solid var(--opf-in-edge); border-radius: 10px;
+  background: var(--opf-in); color: var(--opf-text); font-size: 16px; font-weight: 500;
+}
+html:root body .nvu-opf .nvu-opf-select.nvu-modal-select > svg:first-child { flex: none; color: var(--opf-muted); }
+html:root body .nvu-opf .nvu-opf-select .nvu-modal-select-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:root body .nvu-opf .nvu-opf-select .nvu-modal-select-chevron { flex: none; width: 18px; height: 18px; color: var(--opf-muted); }
+html:root body .nvu-opf .nvu-opf-select:focus-visible { border-color: var(--opf-edge-acc); box-shadow: 0 0 0 2px var(--opf-teal-soft); }
+
+/* modo: botões segmentados, o escolhido com fundo teal e sublinhado */
+html:root body .nvu-opf .nvu-opf-seg {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px;
+  border: 1px solid var(--opf-in-edge); border-radius: 10px; background: var(--opf-in);
+}
+html:root body .nvu-opf .nvu-opf-seg > button {
+  --opf-seg-cut: 12px; position: relative; display: flex; align-items: center; justify-content: center; gap: 9px;
+  min-height: 50px; border: 0; background: transparent; color: var(--opf-muted); font-size: 16px; font-weight: 500; cursor: pointer;
+  clip-path: polygon(var(--opf-seg-cut) 0,100% 0,100% calc(100% - var(--opf-seg-cut)),calc(100% - var(--opf-seg-cut)) 100%,0 100%,0 var(--opf-seg-cut));
+}
+html:root body .nvu-opf .nvu-opf-seg > button > svg { color: var(--opf-teal); }
+html:root body .nvu-opf .nvu-opf-seg > button[aria-checked="true"] { background: var(--opf-teal-soft); color: var(--opf-text); font-weight: 600; }
+html:root body .nvu-opf .nvu-opf-seg > button[aria-checked="true"]::after {
+  content: ""; position: absolute; left: 9%; right: 9%; bottom: 2px; height: 3px; background: var(--opf-teal);
+  box-shadow: 0 0 8px var(--opf-teal);
+}
+html:root body .nvu-opf .nvu-opf-seg > button:focus-visible { outline: 2px solid var(--opf-teal); outline-offset: -2px; }
+
+/* contadores de prazo e entregas */
+html:root body .nvu-opf .nvu-opf-stepper {
+  display: grid; grid-template-columns: 46px minmax(0,1fr) 46px; align-items: center; min-height: 52px;
+  border: 1px solid var(--opf-in-edge); border-radius: 10px; background: var(--opf-in);
+}
+html:root body .nvu-opf .nvu-opf-stepper:focus-within { border-color: var(--opf-edge-acc); }
+html:root body .nvu-opf .nvu-opf-stepper > button {
+  display: grid; place-items: center; height: 50px; border: 0; background: transparent; color: var(--opf-muted); cursor: pointer;
+}
+html:root body .nvu-opf .nvu-opf-stepper > button:disabled { opacity: .35; cursor: default; }
+html:root body .nvu-opf .nvu-opf-stepper > button:not(:disabled):active { color: var(--opf-teal); }
+html:root body .nvu-opf .nvu-opf-stepper > input {
+  width: 100%; min-width: 0; height: 50px; padding: 0; border: 0 !important; outline: 0; box-shadow: none !important;
+  background: transparent !important; color: var(--opf-text); text-align: center; font-size: 21px; font-weight: 600;
+  -moz-appearance: textfield; appearance: textfield;
+}
+html:root body .nvu-opf .nvu-opf-stepper > input::-webkit-outer-spin-button,
+html:root body .nvu-opf .nvu-opf-stepper > input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* rotas do modo detalhado */
+html:root body .nvu-opf .nvu-opf-routes { display: flex; flex-direction: column; gap: 12px; }
+html:root body .nvu-opf .nvu-opf-routes-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+html:root body .nvu-opf .nvu-opf-routes-head h2 { margin: 0; color: var(--opf-text); font-size: 15px; font-weight: 600; }
+html:root body .nvu-opf .nvu-opf-routes-head p { margin: 4px 0 0; color: var(--opf-muted); font-size: 13px; }
+html:root body .nvu-opf .nvu-opf-ghost {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px;
+  border: 1px solid var(--opf-edge-acc); border-radius: 8px; background: var(--opf-teal-soft); color: var(--opf-text); font-size: 13px; font-weight: 600; cursor: pointer;
+}
+html:root body .nvu-opf .nvu-opf-route {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--opf-in-edge); border-radius: 10px; background: var(--opf-in);
+}
+html:root body .nvu-opf .nvu-opf-route .nvu-opf-input { min-height: 44px; background: transparent; }
+html:root body .nvu-opf .nvu-opf-route .nvu-opf-input > input { height: 42px; font-size: 14px; }
+html:root body .nvu-opf .nvu-opf-route-head { display: flex; align-items: center; justify-content: space-between; color: var(--opf-muted); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+html:root body .nvu-opf .nvu-opf-route-head > button { display: grid; place-items: center; width: 34px; height: 34px; border: 0; background: transparent; color: var(--opf-muted); cursor: pointer; }
+html:root body .nvu-opf .nvu-opf-route-head > button:active { color: #e5485d; }
+
+/* meta da operação */
+html:root body .nvu-opf .nvu-opf-goal { display: flex; align-items: center; gap: 14px; padding: 22px 16px; }
+html:root body .nvu-opf .nvu-opf-goal > svg { flex: none; color: var(--opf-teal); filter: drop-shadow(0 0 6px var(--opf-teal-soft)); }
+html:root body .nvu-opf .nvu-opf-goal h2 {
+  margin: 0; color: var(--opf-text);
+  font: italic 800 19px/1.1 var(--rh-saira, "Saira NVU", "Saira", sans-serif); font-stretch: 82%; text-transform: uppercase; letter-spacing: .3px;
+}
+html:root body .nvu-opf .nvu-opf-goal p { margin: 6px 0 0; color: var(--opf-text); opacity: .86; font-size: 15px; line-height: 1.35; }
+
+/* ações */
+html:root body .nvu-opf .nvu-opf-actions { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); gap: 14px; }
+html:root body .nvu-opf :is(.nvu-opf-cancel, .nvu-opf-save) {
+  --opf-btn-cut: 14px; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px;
+  border-radius: 0; font-size: 17px; font-weight: 600; cursor: pointer;
+  clip-path: polygon(0 0,100% 0,100% calc(100% - var(--opf-btn-cut)),calc(100% - var(--opf-btn-cut)) 100%,0 100%);
+}
+html:root body .nvu-opf .nvu-opf-cancel { border: 1px solid var(--opf-edge); background: var(--opf-fill); color: var(--opf-text); }
+html:root body .nvu-opf .nvu-opf-save { border: 1px solid var(--opf-edge-acc); background: var(--opf-save); color: var(--opf-save-text); }
+html:root body .nvu-opf :is(.nvu-opf-cancel, .nvu-opf-save):disabled { opacity: .5; cursor: default; }
+html:root body .nvu-opf :is(.nvu-opf-cancel, .nvu-opf-save):focus-visible { outline: 2px solid var(--opf-teal); outline-offset: 2px; }
+
+@media (max-width: 359px) {
+  html:root body .nvu-opf .nvu-opf-section { padding: 18px 14px 20px; }
+  html:root body .nvu-opf .nvu-opf-stepper { grid-template-columns: 38px minmax(0,1fr) 38px; }
+  html:root body .nvu-opf .nvu-opf-seg > button { gap: 6px; font-size: 15px; }
+}
