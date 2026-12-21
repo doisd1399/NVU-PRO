@@ -55,6 +55,7 @@ export function inferNotificationTargetProfile(
     case "OPERATION_COMPLETED":
     case "COMPANY_APPROVED":
     case "COMPANY_REJECTED":
+    case "COMPANY_REGISTERED":
       return "corporate";
   }
 

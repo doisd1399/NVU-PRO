@@ -10,6 +10,7 @@ import { CALLABLE_REGIONS } from "./callableRegions";
 export { manageFleetMembership } from "./fleetMembership";
 export { manageCompanyGroup } from "./companyGroups";
 export { ensureCompanyAccess, syncCompanyAccessOnMembershipWrite, syncCompanyPublicProfile, syncCompanyAccessOnUserWrite } from "./companyAccess";
+export { notifySeniorsOnCompanyCreated } from "./companyRegistrationNotice";
 export { classifyRemainingDebt } from "./remainingDebtClassifier";
 export { noticeManagersOnRecruitmentApplication, noticeManagersOnJoinRequest, noticeManagersOnJobDemand } from "./managerNotices";
 export { manageOperationalGoal } from "./operationalGoals";
