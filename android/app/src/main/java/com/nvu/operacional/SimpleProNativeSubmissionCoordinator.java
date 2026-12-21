@@ -233,7 +233,7 @@ final class SimpleProNativeSubmissionCoordinator {
         trip.put("proCaptureDiagnostic", captureDiagnostic(prefs));
         Map<String, Object> request = new HashMap<>();
         request.put("trip", trip);
-        functions.getHttpsCallable("registerCanonicalSimpleTrip").call(request).addOnCompleteListener(task -> {
+        NativeRegionalCallable.call(context, "registerCanonicalSimpleTrip", request).addOnCompleteListener(task -> {
             if (!isCurrentAttempt(context, prefs, generation)) return;
             if (!task.isSuccessful()) {
                 Exception error = task.getException();
@@ -344,7 +344,7 @@ final class SimpleProNativeSubmissionCoordinator {
         request.put("previousTripId", clean(prefs.getString("submissionTripId", "")));
         request.put("vehicleName", clean(prefs.getString("vehicleName", "")));
         request.put("trailerName", clean(prefs.getString("trailerName", "")));
-        functions.getHttpsCallable("registerGtoProReceipt").call(request).addOnCompleteListener(task -> {
+        NativeRegionalCallable.call(context, "registerGtoProReceipt", request).addOnCompleteListener(task -> {
             if (!isCurrentAttempt(context, prefs, generation)) return;
             if (!task.isSuccessful()) {
                 Exception error = task.getException();
@@ -384,7 +384,7 @@ final class SimpleProNativeSubmissionCoordinator {
                     prefs.edit().putInt("nativeOperationReconciliationGeneration", generation).apply();
                     Map<String, Object> repair = new HashMap<>();
                     repair.put("jobId", jobId);
-                    functions.getHttpsCallable("reconcileOperationTrips").call(repair).addOnCompleteListener(reconciled -> {
+                    NativeRegionalCallable.call(context, "reconcileOperationTrips", repair).addOnCompleteListener(reconciled -> {
                         if (!isCurrentAttempt(context, prefs, generation)) return;
                         if (reconciled.isSuccessful()) {
                             submitGtoReceipt(context, prefs, rawReceipt, receipt, driverId, jobId,

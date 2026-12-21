@@ -23,6 +23,7 @@ const db = {
       return snap(ref.path, state.get(ref.path));
     }, create(ref, data) { operations.push(['create', ref.path, data]); },
     update(ref, data) { operations.push(['update', ref.path, data]); },
+    set(ref, data, options) { operations.push([options?.merge ? 'update' : 'set', ref.path, data]); },
     delete(ref) { operations.push(['delete', ref.path]); } };
     const result = await callback(tx);
     for (const [op, key, data] of operations) {
@@ -40,7 +41,7 @@ firestore.FieldValue = { serverTimestamp: () => new Timestamp() };
 const functionsMock = {
   firestore: { document: () => ({ onWrite: handler => handler }) },
   region: () => ({ https: { onCall: (handler) => handler } }),
-  https: { HttpsError }, logger: { info() {} },
+  https: { HttpsError }, logger: { info() {}, warn() {} },
 };
 const mocks = { 'firebase-admin': { firestore }, 'firebase-admin/app':{getApps:()=>[]},
   'firebase-admin/firestore':{getFirestore:()=>db,FieldValue:firestore.FieldValue,Timestamp},
@@ -250,5 +251,44 @@ async function rejects(code, input = req, auth = { uid }, reasonCode) {
   // A manual start conflict or missing simulator diagnostic never blocks a different amount.
   const manual={...other,attemptId:"pro-1234567890123-manual",capturedAt:capture+4000,proCycleId:"invalid",proCaptureDiagnostic:{simulatorObservation:"indeterminate"}};
   assert.equal((await register(manual,{auth:{uid}})).registered,true);
-  console.log('GTO_PRO_REGISTER_PASS create, replay, prior Print preserved, slot conflict, owner, exact old ACK, consecutive value guard');
+  // 1.0.713 — Pro decides capacity with the same rules as the GTO Print path.
+  // a) The target comes from the frozen contract snapshot when the job has no top-level total.
+  seed();
+  { const job = state.get(p('trabalhos', jobId)); delete job.totalDeliveries; job.contractSnapshot = { totalDeliveries: 12 }; }
+  state.set(p('contratos', contractId), { companyId });
+  const fromSnapshot = await register({ ...req, attemptId: 'pro-1234567890123-snap' }, { auth: { uid } });
+  assert.equal(fromSnapshot.registered, true, 'contractSnapshot.totalDeliveries is a valid target (as in Print)');
+  assert.equal(fromSnapshot.total, 12);
+  // b) Status casing/spaces never turn a running operation into "encerrada".
+  seed();
+  state.get(p('trabalhos', jobId)).status = ' Active ';
+  assert.equal((await register({ ...req, attemptId: 'pro-1234567890123-case' }, { auth: { uid } })).registered, true);
+  // c) A genuinely full operation is refused with the numbers the rule used.
+  seed(12, 12);
+  { const before = writes;
+    await assert.rejects(register({ ...req, attemptId: 'pro-1234567890123-full' }, { auth: { uid } }), (error) => {
+      assert.equal(error.code, 'failed-precondition');
+      assert.equal(error.details.reasonCode, 'OPERATION_LIMIT_REACHED');
+      assert.equal(error.details.rule, 'OPERATION_FULL');
+      assert.equal(error.details.confirmedTripCount, 12);
+      assert.equal(error.details.storedProgress, 12);
+      assert.equal(error.details.total, 12);
+      return true; });
+    assert.equal(writes, before, 'a full operation is refused without writes'); }
+  // d) Not running: the evidence names the status instead of a generic "sem entregas".
+  seed();
+  state.get(p('trabalhos', jobId)).status = 'completed';
+  await assert.rejects(register({ ...req, attemptId: 'pro-1234567890123-done' }, { auth: { uid } }),
+    (error) => error.details.rule === 'OPERATION_NOT_RUNNING' && error.details.jobStatus === 'completed');
+  // e) History full but stored counter with room (drift): the reconciler runs before any refusal.
+  seed(11, 12);
+  await assert.rejects(register({ ...req, attemptId: 'pro-1234567890123-drift' }, { auth: { uid } }), (error) => {
+    // After convergence the history is authoritative: 12 confirmed of 12 is full, and the evidence says so.
+    assert.equal(error.details.reasonCode, 'OPERATION_LIMIT_REACHED', String(error.message));
+    assert.equal(error.details.confirmedTripCount, 12);
+    assert.equal(error.details.storedProgress, 12, 'the refusal is decided after the stored counter converged');
+    return true; });
+  assert.equal(state.get(p('trabalhos', jobId)).progress, 12, 'the reconciler really ran and converged the stored counter');
+  assert.equal([...state.keys()].some(k => k.startsWith(`historico_viagens/nvu_${jobId}`)), false, 'no 13th trip was created');
+  console.log('GTO_PRO_REGISTER_PASS create, replay, prior Print preserved, slot conflict, owner, exact old ACK, consecutive value guard, snapshot target, status casing, full/not-running evidence, drift reconcile');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

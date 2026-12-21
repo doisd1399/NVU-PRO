@@ -1,5 +1,5 @@
 import { assertCompanyDriver, readCompanyAccess } from "./companyAccess";
-import { operationContractName, operationTrailerId, managedOperationRevisionPatch } from "./operationSnapshotFields";
+import { operationContractName, operationTrailerId, managedOperationRevisionPatch, operationTarget } from "./operationSnapshotFields";
 import * as admin from "./firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
@@ -167,6 +167,7 @@ export const registerGtoProReceipt = functions.region(...CALLABLE_REGIONS).https
         return fail("failed-precondition", `OPERATION_RECONCILIATION_REQUIRED:${reconciliation.reason}`);
       }
     };
+    let capacityReconciled = false;
     const registerOnce = () => db.runTransaction(async (tx) => {
       // One round trip for everything the transaction may need: the three replay lookups and the whole operational context (they are
       // independent reads; the checks below keep their order). Live authorization is scoped strictly by the physical jobId: legacy
@@ -286,11 +287,29 @@ export const registerGtoProReceipt = functions.region(...CALLABLE_REGIONS).https
       });
       // A previous Print is an independent trip. Price and entry mode do not
       // reject a new receipt or authorize deletion of confirmed history.
-      const total = Number(job.totalDeliveries ?? contract.totalDeliveries);
-      if (!Number.isInteger(total) || total < 1 ||
-          projection.confirmedTripCount >= total ||
-          !["active", "delayed", "awaiting_completion"].includes(String(job.status)))
-        return fail("failed-precondition", "Operação encerrada ou sem entregas disponíveis.");
+      // Same target as the GTO Print path (registerGtoTrip): the frozen contract snapshot wins over the
+      // live contract, so editing a contract never makes the two entry modes disagree about capacity.
+      const total = operationTarget(job, contract);
+      const jobStatus = String(job.status ?? "").trim().toLowerCase();
+      const storedProgress = Number(job.progress);
+      const running = ["active", "delayed", "awaiting_completion"].includes(jobStatus);
+      // The canonical history says the operation is full but the stored counter still has room: the two
+      // drifted (the Print path trusts the counter). Converge them through the reconciler first and decide
+      // again, instead of refusing a valid receipt the Print path would accept.
+      if (running && Number.isInteger(total) && total >= 1 && projection.confirmedTripCount >= total &&
+          Number.isFinite(storedProgress) && storedProgress < total && !capacityReconciled)
+        return fail("failed-precondition", "OPERATION_RECONCILIATION_REQUIRED");
+      if (!Number.isInteger(total) || total < 1 || projection.confirmedTripCount >= total || !running) {
+        // Evidence for the driver's diagnostic and the logs: which rule refused, with the numbers it used.
+        const evidence = { confirmedTripCount: projection.confirmedTripCount, storedProgress: Number.isFinite(storedProgress) ? storedProgress : null,
+          total: Number.isFinite(total) ? total : null, jobStatus: jobStatus.slice(0, 40),
+          rule: !running ? "OPERATION_NOT_RUNNING" : !Number.isInteger(total) || total < 1 ? "OPERATION_TARGET_INVALID" : "OPERATION_FULL" };
+        functions.logger.warn("gto_pro_registration_rejected", { jobId, ...evidence });
+        throw new functions.https.HttpsError("failed-precondition", "Operação encerrada ou sem entregas disponíveis.", {
+          reasonCode: "OPERATION_LIMIT_REACHED", stage: "CALLABLE_REGISTRATION", callable: "registerGtoProReceipt",
+          validationVersion: 2, ...evidence,
+        });
+      }
 
       const operationSlot = allocateOperationSlot([
         ...canonicalRows.map((doc) => doc.data()), ...canonicalClaims.map((doc) => doc.data()),
@@ -418,6 +437,7 @@ export const registerGtoProReceipt = functions.region(...CALLABLE_REGIONS).https
       // Only the bare marker asks for a migration; the transaction has already ruled out every replay at that point.
       if (!(error instanceof functions.https.HttpsError) || error.message !== "OPERATION_RECONCILIATION_REQUIRED") throw error;
       await reconcileFirst();
+      capacityReconciled = true;
       result = await registerOnce();
     }
     if ("blockedConsecutive" in result) return fail("failed-precondition", PRO_CONSECUTIVE_MESSAGE, "PRO_CONSECUTIVE_VALUE");
