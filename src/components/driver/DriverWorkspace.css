@@ -225,9 +225,8 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
 .nvu-driver-operation-filters { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-bottom: 14px; }
 .nvu-driver-section-title { color: var(--driver-muted); font-size: 12px; font-weight: 550; margin: 0 0 10px; }
 .nvu-driver-filter-toggle { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 8px 12px; border-radius: 9px; border: 1px solid var(--driver-line); font-size: 12px; }
-.nvu-driver-activity-list { background: var(--driver-paper); border: 1px solid var(--driver-line); border-radius: 12px; }
-.nvu-driver-activity-day { padding: 8px 12px; font-size: 10px; font-weight: 600; text-transform: uppercase; color: var(--driver-muted); border-bottom: 1px solid var(--driver-line); }
-.nvu-driver-activity-day:not(:first-child) { border-top: 1px solid var(--driver-line); }
+/* 1.0.712: a Atividade usa os cards do Histórico de Viagens (cada card tem a própria moldura). */
+.nvu-driver-activity-cards > .nvu-trip-card { margin: 0; }
 .nvu-driver-activity-row { position: relative; display: flex; align-items: center; gap: 10px; min-height: 72px; padding: 12px; }
 .nvu-driver-activity-row + .nvu-driver-activity-row { border-top: 1px solid var(--driver-line); }
 .nvu-driver-company-mark { height: 34px; width: 34px; flex-shrink: 0; border-radius: 10px; background: var(--driver-strip); color: var(--driver-accent); font-size: 12px; font-weight: 600; }

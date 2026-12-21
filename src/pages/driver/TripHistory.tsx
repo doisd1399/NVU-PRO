@@ -3,13 +3,12 @@ import { ModalPortal } from "../../components/ui/ModalPortal";
 import "../../components/common/TripHistoryCard.css";
 import { ModalSelect } from "../../components/ui/ModalSelect";
 import React, { memo, useState, useEffect } from "react";
-import { DriverActivityRow } from "../../components/driver/DriverActivityRow";
 import { TripSendStatus } from "../../components/driver/TripSendStatus";
 import { useLocalTripHistory } from "../../hooks/useLocalTripHistory";
 import { useLocalTripReceipt } from "../../hooks/useLocalTripReceipt";
 import { mergePendingHistoryTrips, isPendingHistoryTrip } from "../../lib/pendingHistoryTrips";
 import { isDefinitelyOffline } from "../../lib/connectivity";
-import { driverDateLabel, driverDayKey, driverMonthOptions, driverMonthRange, groupDriverTripsByDay } from "../../lib/driverWorkspace";
+import { driverDayKey, driverMonthOptions, driverMonthRange } from "../../lib/driverWorkspace";
 import { useLocation, useNavigate } from "react-router-dom";
 import { GestaoThemeMarker, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
 import "../../styles/GestaoPortrait.css";
@@ -599,6 +598,7 @@ const TripListItem = React.memo(({
   distanceKm,
   showTrailer,
   trailerName,
+  showSendStatus = false,
 }: {
   trip: TripRecord;
   comp: any;
@@ -619,6 +619,8 @@ const TripListItem = React.memo(({
   distanceKm?: number;
   showTrailer: boolean;
   trailerName: string;
+  /** Atividade do motorista: mostra também "Enviada" nas viagens confirmadas, como a lista antiga fazia. */
+  showSendStatus?: boolean;
 }) => {
   const getCompanyColor = (name: string) => {
     const colors = [
@@ -889,6 +891,7 @@ const TripListItem = React.memo(({
             {formatTripHistoryMoney(trip)}
           </span>
         </div>
+        {showSendStatus && !isPendingHistoryTrip(trip) && <TripSendStatus trip={trip} showConfirmed />}
         {(trip as any).editPending === true && (
           <span className="text-[10px] text-amber-700 dark:text-amber-300" title="Aguardando confirmação do servidor">
             Edição pendente{Number.isFinite(Number((trip as any).pendingEditValue))
@@ -2281,7 +2284,6 @@ function TripHistory({
   const activityMonths = React.useMemo(() => compactDriverView
     ? driverMonthOptions(filterAndSortTripHistory(identityNormalizedHistoryTrips, { periodPreset: "todos", includePending: true }), new Date(), { includePending: true }) : [],
     [compactDriverView, identityNormalizedHistoryTrips]);
-  const activityDays = React.useMemo(() => compactDriverView ? groupDriverTripsByDay(finalTrips, { includePending: true }) : [], [compactDriverView, finalTrips]);
   const currentMonth = driverDayKey(new Date()).slice(0, 7);
   const appliedMonth = appliedFilters.periodoInicio.slice(0, 7);
   const appliedMonthRange = driverMonthRange(appliedMonth);
@@ -2289,6 +2291,56 @@ function TripHistory({
     : appliedFilters.periodoPreset === "todos" ? "all"
     : appliedFilters.periodoPreset === "data" && appliedMonthRange?.start === appliedFilters.periodoInicio && appliedMonthRange?.end === appliedFilters.periodoFim
       ? appliedMonth : "custom";
+
+  // 1.0.712: o mesmo card do Histórico de Viagens na Atividade do motorista e no Histórico da empresa (antes a Atividade tinha uma lista própria).
+  const renderTripCard = (trip: (typeof finalTrips)[number]) => {
+    const tripCompanyId =
+      trip.empresaId ||
+      (trip as any).companyId ||
+      (trip as any).company_id;
+    const comp = companiesMap.get(tripCompanyId);
+    const tripTrailerlessSimulator =
+      isTrailerlessSimulator(trip, simulators as unknown[]) ||
+      isTrailerlessSimulator(comp, simulators as unknown[]);
+    const isExpanded = expandedTrips.has(trip.id);
+
+    return (
+      <TripListItem
+        key={trip.id}
+        trip={trip as any}
+        comp={comp}
+        isExpanded={isExpanded}
+        toggleExpand={toggleExpand}
+        setSelectedTrip={setSelectedTrip}
+        setEditingTrip={setEditingTrip}
+        setDeletingTrip={(targetTrip) => {
+          resetModerationForm();
+          setDeletingTrip(targetTrip);
+        }}
+        setSuspendingTrip={(targetTrip) => {
+          resetModerationForm();
+          setSuspendingTrip(targetTrip);
+        }}
+        canEdit={canEditTrip(trip as any)}
+        canDelete={canDeleteTrip(trip as any)}
+        canSuspend={canSuspendTripDriver(trip as any)}
+        formatCurrency={formatCurrency}
+        formatDate={formatDate}
+        formatTime={formatTime}
+        tripNumber={tripNumberById.get(String(trip.id))}
+        operationCounterLabel={operationCounterById.get(String(trip.id))?.label}
+        distanceKm={getVisibleTripDistance(trip as any)}
+        showTrailer={!tripTrailerlessSimulator}
+        trailerName={resolveTripTrailerName({
+          trip: trip as any,
+          trailers: trailers as unknown[],
+          jobs: jobs as unknown[],
+          contracts: contracts as unknown[],
+        })}
+        showSendStatus={compactDriverView}
+      />
+    );
+  };
 
   return (
     <div
@@ -2537,65 +2589,12 @@ function TripHistory({
               : "Nenhum histórico de viagens encontrado."}
           </div>
         ) : compactDriverView ? (
-          <div className="nvu-driver-activity-list">
-            {activityDays.map(day => <React.Fragment key={day.id}>
-              <h2 className="nvu-driver-activity-day">{driverDateLabel(day.date, { day: "numeric", month: "short" })}</h2>
-              {day.trips.map(trip => <DriverActivityRow key={trip.id} trip={trip}
-                company={companiesMap.get(String(trip.empresaId || (trip as any).companyId || (trip as any).company_id || ""))}
-                number={tripNumberById.get(String(trip.id))} onDetails={() => setSelectedTrip(trip as any)}
-                onEdit={canEditTrip(trip as any) ? () => setEditingTrip(trip as any) : undefined}
-                onDelete={canDeleteTrip(trip as any) ? () => { resetModerationForm(); setDeletingTrip(trip as any); } : undefined} />)}
-            </React.Fragment>)}
+          <div className="nvu-driver-activity-cards flex flex-col gap-3">
+            {finalTrips.map(trip => renderTripCard(trip))}
           </div>
         ) : (
           <>
-            {finalTrips.map((trip, index) => {
-              const tripCompanyId =
-                trip.empresaId ||
-                (trip as any).companyId ||
-                (trip as any).company_id;
-              const comp = companiesMap.get(tripCompanyId);
-              const tripTrailerlessSimulator =
-                isTrailerlessSimulator(trip, simulators as unknown[]) ||
-                isTrailerlessSimulator(comp, simulators as unknown[]);
-              const isExpanded = expandedTrips.has(trip.id);
-
-              return (
-                <TripListItem
-                  key={trip.id}
-                  trip={trip as any}
-                  comp={comp}
-                  isExpanded={isExpanded}
-                  toggleExpand={toggleExpand}
-                  setSelectedTrip={setSelectedTrip}
-                  setEditingTrip={setEditingTrip}
-                  setDeletingTrip={(targetTrip) => {
-                    resetModerationForm();
-                    setDeletingTrip(targetTrip);
-                  }}
-                  setSuspendingTrip={(targetTrip) => {
-                    resetModerationForm();
-                    setSuspendingTrip(targetTrip);
-                  }}
-                  canEdit={canEditTrip(trip as any)}
-                  canDelete={canDeleteTrip(trip as any)}
-                  canSuspend={canSuspendTripDriver(trip as any)}
-                  formatCurrency={formatCurrency}
-                  formatDate={formatDate}
-                  formatTime={formatTime}
-                  tripNumber={tripNumberById.get(String(trip.id))}
-                  operationCounterLabel={operationCounterById.get(String(trip.id))?.label}
-                  distanceKm={getVisibleTripDistance(trip as any)}
-                  showTrailer={!tripTrailerlessSimulator}
-                  trailerName={resolveTripTrailerName({
-                    trip: trip as any,
-                    trailers: trailers as unknown[],
-                    jobs: jobs as unknown[],
-                    contracts: contracts as unknown[],
-                  })}
-                />
-              );
-            })}
+            {finalTrips.map(trip => renderTripCard(trip))}
           </>
         )}
         {compactDriverView ? <>

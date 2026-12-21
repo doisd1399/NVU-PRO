@@ -45,7 +45,6 @@ body :is(.nvu-landscape-profile, .nvu-landscape-company):not(.nvu-landscape-dash
 
 /* ---- Atividade: denser trip list ---- */
 :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-activity-controls { margin-bottom: 8px; }
-:is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-activity-day { padding: 5px 12px; }
 :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-activity-row { min-height: 52px; padding: 8px 12px; gap: 12px; }
 :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-activity-value { display: grid; grid-template-columns: auto auto; justify-content: end; align-items: center; column-gap: 8px; row-gap: 0; max-width: 46%; }
 :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-activity-value > strong { grid-column: 1 / -1; text-align: right; }
@@ -71,7 +70,7 @@ body :is(.nvu-landscape-profile, .nvu-landscape-company):not(.nvu-landscape-dash
 :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-report-links > h2 { padding-bottom: 4px; }
 :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-report-links > button { padding: 8px 0; }
 
-:is(.nvu-landscape-profile, .nvu-landscape-company) div:has(> .nvu-driver-activity-list) { gap: 2px; }
+:is(.nvu-landscape-profile, .nvu-landscape-company) div:has(> .nvu-driver-activity-cards) { gap: 2px; }
 :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-more-trips { padding: 4px 14px; font-size: 12px; }
 :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-trip-count { margin: 0; font-size: 11px; line-height: 1.3; }
 /* ---- Atividade / Operações: title and tabs share one row ---- */
@@ -107,7 +106,7 @@ body :is(.nvu-landscape-profile, .nvu-landscape-company):not(.nvu-landscape-dash
 .dark :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-surface[data-page="operations"] .nvu-ops-card-panel [data-testid="operation-controls-and-card"] > .order-3 { box-shadow: none; }
 
 /* ---- Lists scroll inside their own card (useLandscapeFillHeight sets --nvu-fill-h) ---- */
-:is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-activity-list,
+:is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-activity-cards,
 :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-ops-history-list,
 :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-daily-list {
   overflow-y: auto;
@@ -115,14 +114,13 @@ body :is(.nvu-landscape-profile, .nvu-landscape-company):not(.nvu-landscape-dash
   scrollbar-width: thin;
   scrollbar-color: var(--driver-line) transparent;
 }
-:is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-activity-list::-webkit-scrollbar,
+:is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-activity-cards::-webkit-scrollbar,
 :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-ops-history-list::-webkit-scrollbar,
 :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-daily-list::-webkit-scrollbar { width: 6px; }
-:is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-activity-list::-webkit-scrollbar-thumb,
+:is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-activity-cards::-webkit-scrollbar-thumb,
 :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-ops-history-list::-webkit-scrollbar-thumb,
 :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-daily-list::-webkit-scrollbar-thumb { border-radius: 999px; background: var(--driver-line); }
-:is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-activity-list { max-height: var(--nvu-fill-h, none); }
-:is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-activity-day { position: sticky; top: 0; z-index: 1; background: var(--driver-paper); }
+:is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-activity-cards { max-height: var(--nvu-fill-h, none); }
 :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-ops-history-list { max-height: var(--nvu-fill-h, none); padding: 2px 6px 2px 2px; margin-right: -6px; }
 :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-daily-results { display: flex; flex-direction: column; max-height: var(--nvu-fill-h, none); }
 :is(.nvu-landscape-profile, .nvu-landscape-company) .nvu-driver-daily-list { flex: 1 1 auto; min-height: 0; margin-right: -8px; padding-right: 8px; }

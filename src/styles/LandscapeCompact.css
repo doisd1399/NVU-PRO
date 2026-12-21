@@ -276,12 +276,9 @@
   html:root body .nvu-trip-history-header > div:first-child > div + div { margin-top: 0 !important; padding-left: 0 !important; }
   html:root body:has(.nvu-workspace-dock-region) :is(.nvu-native-content, .nvu-route-content) .fixed.right-4.bottom-6 { right: calc(var(--nvu-page-right) + 8px) !important; }
 
-  /* ── Atividade: viagens em grade de duas colunas (o valor fica perto do texto da linha) ── */
-  html:root body .nvu-driver-activity-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  html:root body .nvu-driver-activity-list > :not(.nvu-driver-activity-row) { grid-column: 1 / -1; }
-  html:root body .nvu-driver-activity-list > .nvu-driver-activity-row { min-width: 0; min-height: 60px; padding: 8px 12px; }
-  /* A segunda viagem do dia fica ao lado da primeira: sem a linha de cima (ela seguiria a linha do dia e sairia desalinhada). */
-  html:root body .nvu-driver-activity-list > .nvu-driver-activity-day + .nvu-driver-activity-row + .nvu-driver-activity-row { border-top: 0; }
+  /* ── Atividade: os cards do Histórico em grade de duas colunas (1.0.712) ── */
+  html:root body .nvu-driver-activity-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; align-items: start; }
+  html:root body .nvu-driver-activity-cards > * { min-width: 0; }
 
   /* ── NVU News: Notícias | Comunicados na linha do título; busca, simulador e Todas/Semanais/Mensais numa linha; aviso do
         período compacto; notícias em duas colunas, com o primeiro destaque visível ── */
