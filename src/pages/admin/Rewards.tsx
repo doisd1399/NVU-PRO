@@ -9,9 +9,8 @@ import { useGameCurrency } from "../../hooks/useGameCurrency";
 import { rewardService } from "../../services/rewardService";
 import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
 import { centsToMasked, formatMoney, maskMoney, parseMoneyToCents } from "../../lib/partnerships";
-import { CAMPAIGN_GROUP_LABEL, CAMPAIGN_GROUP_ORDER, CAMPAIGN_STATE_LABEL, OFFER_STATE_LABEL, campaignGroup, campaignState, goalEstimate, goalOf, rewardErrorMessage, rewardOfferDeadline, termText, timeLeftText, type CampaignState, type RewardCampaign, type RewardOffer } from "../../lib/rewards";
-import { DEADLINE_LABEL, DEADLINE_TONE, countDeadlines } from "../../lib/deadlineStatus";
-import { DeadlineChips } from "../../components/partnerships/DeadlineChips";
+import { CAMPAIGN_GROUP_LABEL, CAMPAIGN_GROUP_ORDER, CAMPAIGN_STATE_LABEL, OFFER_STATE_LABEL, campaignExecution, campaignGroup, campaignState, goalEstimate, goalOf, rewardErrorMessage, rewardOfferDeadline, termText, timeLeftText, type CampaignState, type RewardCampaign, type RewardOffer } from "../../lib/rewards";
+import { DEADLINE_LABEL, DEADLINE_TONE, type DeadlineStatus } from "../../lib/deadlineStatus";
 import { GestaoThemeMarker } from "../../components/common/GestaoThemeMarker";
 import { BackLink, PageHeader, Section, Tabs } from "../../components/partnerships/shared";
 import { PayrollTab, PaymentDetail, TransfersTab } from "./RewardPayroll";
@@ -34,6 +33,8 @@ const offerStatus = (offer: RewardOffer, now: number) => {
   return { text: DEADLINE_LABEL[deadline], tone: DEADLINE_TONE[deadline] };
 };
 const Bar = ({ pct, warn }: { pct: number; warn?: boolean }) => <div className="nvu-central-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}><span className="nvu-premium-progress" key={pct} style={{ width: `${Math.min(100, Math.max(0, pct))}%`, background: warn ? "var(--central-warning)" : undefined }} /></div>;
+/** Situação da execução da operação (prazo), na mesma pílula das demais telas. */
+const ExecutionPill = ({ status }: { status: DeadlineStatus | null }) => status ? <span className="b2p-pill b2p-row-status" data-tone={DEADLINE_TONE[status]} data-execution={status}><i aria-hidden="true" />{status === "waiting" ? "Aguardando" : DEADLINE_LABEL[status]}</span> : null;
 const Row = ({ label, value, strong }: { label: string; value: React.ReactNode; strong?: boolean }) => <div data-total={strong ? "1" : undefined}><span>{label}</span><b>{value}</b></div>;
 
 type View = { name: "list" } | { name: "new" } | { name: "edit"; id: string } | { name: "detail"; id: string } | { name: "payment"; id: string; from: Tab };
@@ -106,32 +107,31 @@ export default function Rewards() {
   const tabs = <Tabs<Tab> label="Seções de pagamentos" value={tab} onChange={setTab} items={[{ id: "campaigns", label: "Operações" }, { id: "payroll", label: "Folha", count: toPay, warn: true }, { id: "transfers", label: "Transferências" }]} />;
   if (tab === "payroll") return shell("Carteira", "Pague os motoristas.", <>{tabs}<PayrollTab companyId={me} payments={payments} offers={offers} payDay={payDay} ready={paymentsReady} now={now} onOpen={id => setView({ name: "payment", id, from: "payroll" })} /></>);
   if (tab === "transfers") return shell("Carteira", "Pague os motoristas.", <>{tabs}<TransfersTab payments={payments} ready={paymentsReady} onOpen={id => setView({ name: "payment", id, from: "transfers" })} /></>);
-  // 1.0.712: situação de prazo de cada motorista, por operação (aguardando, no prazo, vencida, concluída no prazo ou fora).
+  // 1.0.712: situação da execução de cada operação (aguardando, no prazo, vencida, concluída no prazo ou fora).
   const offersByCampaign = new Map<string, RewardOffer[]>();
   for (const offer of offers) { const list = offersByCampaign.get(offer.campaignId); if (list) list.push(offer); else offersByCampaign.set(offer.campaignId, [offer]); }
-  const deadlinesOf = (id: string) => countDeadlines((offersByCampaign.get(id) || []).map(offer => rewardOfferDeadline(offer, now)));
   const grouped = CAMPAIGN_GROUP_ORDER.map(group => [group, campaigns.filter(item => campaignGroup(campaignState(item, now)) === group)] as const).filter(([, list]) => list.length);
-  const allDeadlines = countDeadlines(campaigns.filter(item => campaignState(item, now) !== "cancelled").flatMap(item => (offersByCampaign.get(item.id) || []).map(offer => rewardOfferDeadline(offer, now))));
+  const usedPct = budget ? Math.round(accrued / budget * 100) : 0;
   return shell("Carteira", "Pague os motoristas.", <>
     {tabs}
     {error ? <p className="b2p-alert" role="alert">Não foi possível atualizar agora.</p> : null}
-    <section className="nvu-central-section b2p-sec">
+    {/* 1.0.712: card de investimento sem status — valores, uso do teto e números das operações ativas, nessa ordem. */}
+    <section className="nvu-central-section b2p-sec b2p-invest">
       <div className="b2p-sec-head"><h2>Investimento</h2></div>
-      <div className="b2p-sum"><div><small>Ganhos acumulados</small><b><AnimatedMetric value={formatMoney(accrued)} /></b><em>em andamento</em></div><div><small>Teto das operações</small><b><AnimatedMetric value={formatMoney(budget)} /></b><em>{budget ? `restam ${formatMoney(Math.max(0, budget - accrued))}` : "sem operações ativas"}</em></div></div>
+      <div className="b2p-sum"><div><small>Ganhos acumulados</small><b><AnimatedMetric value={formatMoney(accrued)} /></b></div><div><small>Teto das operações</small><b><AnimatedMetric value={formatMoney(budget)} /></b></div></div>
       <Bar pct={budget ? accrued / budget * 100 : 0} warn={Boolean(budget) && accrued / budget > 0.9} />
-      <div className="b2p-facts"><div><b><AnimatedMetric value={live.length} /></b><span>Operações</span></div><div><b><AnimatedMetric value={live.reduce((sum, item) => sum + item.acceptedCount, 0)} /></b><span>Motoristas</span></div><div><b><AnimatedMetric value={live.reduce((sum, item) => sum + item.tripsCount, 0)} /></b><span>Viagens</span></div></div>
-      <DeadlineChips counts={allDeadlines} label="Prazos dos motoristas" />
+      <div className="b2p-invest-scale"><span>{budget ? `${usedPct}% do teto usado` : "Sem operações ativas"}</span>{budget ? <span>Restam <b>{formatMoney(Math.max(0, budget - accrued))}</b></span> : null}</div>
+      <div className="b2p-facts"><div><b><AnimatedMetric value={live.length} /></b><span>Operações ativas</span></div><div><b><AnimatedMetric value={live.reduce((sum, item) => sum + item.acceptedCount, 0)} /></b><span>Motoristas</span></div><div><b><AnimatedMetric value={live.reduce((sum, item) => sum + item.tripsCount, 0)} /></b><span>Viagens</span></div></div>
     </section>
     <Section title="Operações" count={campaigns.length} action={<button type="button" className="b2p-btn" data-v="ghost" data-size="sm" onClick={() => setView({ name: "new" })}>+ Nova operação</button>}>
       {grouped.length ? grouped.map(([group, list]) => <div key={group} className="b2p-group" data-group={group}><h3 className="b2p-group-h">{CAMPAIGN_GROUP_LABEL[group]}<small>{list.length}</small></h3>
-        <div className="b2p-rows">{list.map(campaign => { const state = campaignState(campaign, now), deadlines = deadlinesOf(campaign.id);
+        <div className="b2p-rows">{list.map(campaign => { const state = campaignState(campaign, now), execution = campaignExecution(campaign, offersByCampaign.get(campaign.id) || [], now);
           return <button type="button" className="b2p-row" key={campaign.id} onClick={() => setView({ name: "detail", id: campaign.id })} aria-label={`${campaign.name}, ${CAMPAIGN_STATE_LABEL[state]}`}>
             <span className="nvu-central-avatar b2p-logo" style={{ display: "inline-grid", placeItems: "center", width: 44, height: 44 }}><Trophy size={20} aria-hidden="true" /></span>
-            {/* O grupo já diz a situação; a pílula só aparece quando diz algo a mais (teto atingido). */}
-            <span className="b2p-row-head"><strong className="b2p-row-title">{campaign.name}</strong>{state === "capped" ? <span className="b2p-pill b2p-row-status" data-tone={TONE[state]}><i aria-hidden="true" />{CAMPAIGN_STATE_LABEL[state]}</span> : null}</span>
+            {/* O grupo diz a fase; a pílula diz como está a execução da operação (prazo) e, se for o caso, o teto atingido. */}
+            <span className="b2p-row-head"><strong className="b2p-row-title">{campaign.name}</strong><ExecutionPill status={execution} />{state === "capped" ? <span className="b2p-pill b2p-row-status" data-tone={TONE[state]}><i aria-hidden="true" />{CAMPAIGN_STATE_LABEL[state]}</span> : null}</span>
             <span className="b2p-row-sub">{campaign.contractName && campaign.contractName !== campaign.name ? `${campaign.contractName} · ` : ""}{formatMoney(campaign.perTripCents)}/viagem · {termText(campaign)}</span>
             <span className="b2p-row-facts"><span>{formatMoney(campaign.accruedCents)}</span><span>{campaign.tripsCount} {campaign.tripsCount === 1 ? "viagem" : "viagens"}</span><span>{campaign.acceptedCount} de {campaign.driversCount} aceitaram</span></span>
-            {state !== "cancelled" ? <DeadlineChips counts={deadlines} className="b2p-row-deadlines" /> : null}
             <ChevronRight className="b2p-row-chev" size={18} aria-hidden="true" />
           </button>; })}</div></div>)
         : <p className="b2p-empty">{ready ? "Nenhuma operação ainda." : "Carregando operações…"}</p>}
@@ -212,7 +212,7 @@ function CampaignDetail({ campaign, offers, now, busy, onBack, onEdit, onHide, o
   return <>
     <BackLink label="Carteira" onClick={onBack} />
     <section className="nvu-central-section b2p-sec">
-      <div className="b2p-sec-head"><h2>{campaign.name}</h2><span className="b2p-pill" data-tone={TONE[state]}><i aria-hidden="true" />{CAMPAIGN_STATE_LABEL[state]}</span></div>
+      <div className="b2p-sec-head"><h2>{campaign.name}</h2><span className="b2p-head-pills"><span className="b2p-pill" data-tone={TONE[state]}><i aria-hidden="true" />{CAMPAIGN_STATE_LABEL[state]}</span><ExecutionPill status={campaignExecution(campaign, offers, now)} /></span></div>
       <div className="b2p-sum"><div><small>Ganhos acumulados</small><b>{formatMoney(campaign.accruedCents)}</b><em>{campaign.tripsCount} {campaign.tripsCount === 1 ? "viagem" : "viagens"}</em></div><div><small>Teto</small><b>{formatMoney(campaign.budgetCents)}</b><em>restam {formatMoney(Math.max(0, campaign.budgetCents - campaign.accruedCents))}</em></div></div>
       <Bar pct={campaign.budgetCents ? campaign.accruedCents / campaign.budgetCents * 100 : 0} warn={campaign.capped} />
       <div className="b2p-settle">
@@ -222,7 +222,6 @@ function CampaignDetail({ campaign, offers, now, busy, onBack, onEdit, onHide, o
         <Row label="Aceitaram" value={`${campaign.acceptedCount} de ${campaign.driversCount}`} />
       </div>
       {campaign.capped ? <p className="b2p-note-box" data-tone="warn">Teto atingido.</p> : null}
-      {state !== "cancelled" ? <DeadlineChips counts={countDeadlines(offers.map(offer => rewardOfferDeadline(offer, now)))} label="Prazos dos motoristas" /> : null}
     </section>
     <Section title="Motoristas" count={offers.length}>
       {offers.length ? [...offers].sort((a, b) => b.totalCents - a.totalCents || a.driverName.localeCompare(b.driverName)).map((offer, index) => <div className="b2p-wrow" key={offer.id} style={index ? undefined : { borderTop: 0 }}>

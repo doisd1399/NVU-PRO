@@ -20,8 +20,6 @@ import { CompanyPixCard, WalletView } from "../../components/partnerships/Wallet
 import { LogoContext, PageHeader, Section, Tabs } from "../../components/partnerships/shared";
 import { useScrollTopOnViewChange } from "../../hooks/useScrollTopOnViewChange";
 import { GestaoThemeMarker } from "../../components/common/GestaoThemeMarker";
-import { DeadlineChips } from "../../components/partnerships/DeadlineChips";
-import { countDeadlines } from "../../lib/deadlineStatus";
 
 type View = { name: "list" } | { name: "new"; partnerId?: string; from?: Partnership } | { name: "offer" | "designate" | "detail" | "results"; id: string };
 type Tab = "painel" | "ofertas" | "carteira" | "historico";
@@ -83,7 +81,6 @@ export default function Partnerships() {
   const sent = rows.filter(row => roleIn(row, me) === "contractor" && row.status === "pending");
   const history = rows.filter(row => ["completed", "declined", "cancelled"].includes(row.status));
   // 1.0.712: situação de prazo (aguardando, no prazo, vencida, concluída no prazo ou fora) para os contadores e a ordem das listas.
-  const deadlines = useMemo(() => countDeadlines(rows.map(row => partnershipDeadline(row, now))), [rows, now]);
   const runningLate = groups.running.filter(row => partnershipDeadline(row, now) === "overdue"), runningOnTime = groups.running.filter(row => partnershipDeadline(row, now) !== "overdue");
   const historyDone = history.filter(row => row.status === "completed"), historyClosed = history.filter(row => row.status !== "completed");
   const entries = useMemo(() => walletEntries(rows, me), [rows, me]);
@@ -164,7 +161,7 @@ export default function Partnerships() {
       { id: "painel", label: "Painel" }, { id: "ofertas", label: "Ofertas", count: toAnswer, warn: true }, { id: "carteira", label: "Carteira" }, { id: "historico", label: "Histórico" }]} />
 
     {tab === "painel" ? <>
-      <section className="nvu-central-section b2p-sec"><SummaryBody totals={totals} active={groups.running.length} toAnswer={toAnswer} done={groups.done.length} /><DeadlineChips counts={deadlines} label="Prazos das parcerias" /></section>
+      <section className="nvu-central-section b2p-sec"><SummaryBody totals={totals} active={groups.running.length} toAnswer={toAnswer} done={groups.done.length} /></section>
       <Section title="Parcerias ativas" count={groups.running.length} action={newButton}>
         {groups.running.length ? ([["Vencidas", runningLate], ["Dentro do prazo", runningOnTime]] as [string, Partnership[]][]).filter(([, list]) => list.length).map(([label, list]) =>
           <div key={label} className="b2p-group"><h3 className="b2p-group-h">{label}<small>{list.length}</small></h3>

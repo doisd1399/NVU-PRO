@@ -1,8 +1,8 @@
 // 1.0.712: situação de prazo nas listas de Carteira e Parcerias (aguardando, dentro do prazo, vencida, concluída no prazo ou fora do prazo).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { countDeadlines, deadlineStatus, deadlineSummary } from "../src/lib/deadlineStatus";
-import { campaignGroup, campaignState, normalizeCampaign, normalizeOffer, rewardOfferDeadline } from "../src/lib/rewards";
+import { deadlineStatus } from "../src/lib/deadlineStatus";
+import { campaignExecution, campaignGroup, campaignState, normalizeCampaign, normalizeOffer, rewardOfferDeadline } from "../src/lib/rewards";
 import { normalizePartnership, partnershipDeadline } from "../src/lib/partnerships";
 
 const NOW = Date.parse("2026-10-20T12:00:00Z"), DAY = 86_400_000;
@@ -55,10 +55,21 @@ test("Parcerias: oferta, designação, andamento e conclusão", () => {
     settlement: { agreedCents: 1000, late: true, penaltyPercent: 25, discountCents: 250, finalCents: 750, deadlineMs: NOW - 2 * DAY, completedAtMs: NOW - DAY } }), "done_late");
 });
 
-test("contadores compactos na ordem de urgência", () => {
-  const counts = countDeadlines(["on_time", "overdue", "overdue", null, "done_late", "waiting", undefined]);
-  assert.deepEqual(deadlineSummary(counts).map(item => item.text), ["2 vencidas", "1 no prazo", "1 aguardando", "1 fora do prazo"]);
-  assert.deepEqual(deadlineSummary({}), []);
+test("status da execução da operação (não das viagens) e card de investimento sem status", () => {
+  const camp = (extra: any = {}) => ({ status: "active", startMs: NOW - DAY, endMs: NOW + 5 * DAY, capped: false, ...extra }) as any;
+  const offer = (extra: any) => ({ status: "accepted", expired: false, goalMissed: false, deadlineMs: NOW + DAY, completedAtMs: 0, trips: 0, maxTripsPerDriver: 3, totalCents: 0, ...extra }) as any;
+  assert.equal(campaignExecution(camp({ startMs: NOW + DAY }), [], NOW), "waiting", "operação que ainda não começou");
+  assert.equal(campaignExecution(camp(), [offer({ status: "pending" })], NOW), "waiting", "sem motorista executando ainda");
+  assert.equal(campaignExecution(camp(), [offer({ trips: 1 }), offer({ trips: 3, completedAtMs: NOW - 1 })], NOW), "on_time");
+  assert.equal(campaignExecution(camp(), [offer({ trips: 1 }), offer({ expired: true })], NOW), "overdue", "um motorista perdeu o prazo");
+  assert.equal(campaignExecution(camp({ endMs: NOW - 1 }), [offer({ trips: 3, completedAtMs: NOW - DAY, deadlineMs: NOW })], NOW), "done_on_time");
+  assert.equal(campaignExecution(camp({ endMs: NOW - 1 }), [offer({ trips: 3, completedAtMs: NOW - DAY, deadlineMs: NOW - 2 * DAY })], NOW), "done_late");
+  assert.equal(campaignExecution(camp({ status: "cancelled" }), [offer({ trips: 1 })], NOW), null);
+  const rewards = readFileSync("src/pages/admin/Rewards.tsx", "utf8");
+  const invest = rewards.slice(rewards.indexOf('className="nvu-central-section b2p-sec b2p-invest"'), rewards.indexOf("</section>", rewards.indexOf("b2p-invest\"")));
+  assert.ok(invest.length > 100, "card de investimento encontrado");
+  assert.doesNotMatch(invest, /b2p-pill|ExecutionPill|Prazo|status/i, "o card de investimento não mostra status");
+  assert.match(rewards, /<ExecutionPill status=\{execution\} \/>/, "cada operação mostra a situação da execução");
 });
 
 test("textos: Carteira fala em Operações (não Campanhas) e as duas páginas usam o visual da gestão", () => {

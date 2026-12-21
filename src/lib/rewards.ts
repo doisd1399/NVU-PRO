@@ -96,6 +96,20 @@ export function rewardOfferDeadline(offer: Pick<RewardOffer, "status" | "expired
   const done = offer.goalMissed || offerCompleted(offer) || (offer.maxTripsPerDriver > 0 && offer.trips >= offer.maxTripsPerDriver);
   return deadlineStatus({ done, deadlineMs: offer.deadlineMs, finishedAtMs: offer.completedAtMs }, now);
 }
+/**
+ * 1.0.712: situação da EXECUÇÃO da operação (não das viagens): aguardando início ou aceite, dentro do prazo, vencida
+ * (algum motorista perdeu o prazo), concluída no prazo ou fora dele. Usa só o que o servidor já gravou nas ofertas.
+ */
+export function campaignExecution(campaign: Pick<RewardCampaign, "status" | "startMs" | "endMs" | "capped">, offers: Parameters<typeof rewardOfferDeadline>[0][], now: number): DeadlineStatus | null {
+  const state = campaignState(campaign, now);
+  if (state === "cancelled") return null;
+  if (state === "scheduled") return "waiting";
+  const running = offers.map(offer => rewardOfferDeadline(offer, now)).filter((item): item is DeadlineStatus => Boolean(item) && item !== "waiting");
+  if (!running.length) return state === "ended" ? null : "waiting";
+  if (running.includes("overdue")) return "overdue";
+  if (running.every(item => item === "done_on_time" || item === "done_late")) return running.includes("done_late") ? "done_late" : "done_on_time";
+  return "on_time";
+}
 /** Texto do motivo da perda do pagamento: prazo vencido ou meta de ganhos não atingida. */
 export const lostLabel = (offer: { goalMissed?: boolean }) => offer.goalMissed ? "Meta não atingida" : "Prazo perdido";
 export const PHASE_LABEL: Record<OfferPhase, string> = { pending: "Responder", active: "Em andamento", done: "Concluída", expired: "Prazo perdido", declined: "Recusada", cancelled: "Cancelada" };
