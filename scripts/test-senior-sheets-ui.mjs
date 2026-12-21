@@ -63,8 +63,10 @@ export const competitionService = {
   cancelOrder: async (id, reason) => { calls.push({ type: "cancelOrder", id, reason }); return { success: true }; },
 };
 const betaTargets = [
-  {type:"driver",id:"d1",name:"Ana Souza",email:"ana@example.invalid",companyName:"Cooperativa QA"},
-  {type:"driver",id:"d2",name:"Bruno Lima",email:"bruno@example.invalid"},
+  {type:"driver",id:"d1",name:"Ana Souza",email:"ana@example.invalid",companyId:"c9",companyName:"Cooperativa QA"},
+  {type:"driver",id:"d2",name:"Bruno Lima",email:"bruno@example.invalid",companyId:"c1",companyName:"Empresa Alfa"},
+  // Sem vínculo com empresa: um servidor anterior à 1.0.712 ainda o envia; o seletor não pode listá-lo.
+  {type:"driver",id:"d3",name:"Caio Avulso",email:"caio@example.invalid"},
   {type:"company",id:"c1",name:"Empresa Alfa",email:"alfa@example.invalid"}
 ];
 let betaPasses = [];
@@ -387,6 +389,7 @@ const norm = text => text.replace(/[\u00a0\u202f]/g, " ");
       assert.equal(await picker.getByRole("textbox").inputValue(),"");
       await picker.getByRole("button",{name:"Carregar mais"}).click();
       await picker.getByRole("button",{name:"Escolher Bruno Lima"}).waitFor();
+      assert.equal(await picker.getByRole("button",{name:"Escolher Caio Avulso"}).count(),0,"motorista sem empresa não aparece");
       await picker.getByRole("textbox").fill("Ana");
       await picker.getByRole("button",{name:"Escolher Bruno Lima"}).waitFor({state:"detached"});
       await picker.getByRole("button",{name:"Escolher Ana Souza"}).click();
