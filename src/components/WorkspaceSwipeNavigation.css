@@ -1,7 +1,7 @@
 /* Arraste lateral (WorkspaceSwipeNavigation): as páginas são movidas só com `translate`, escrito direto no elemento.
-   Ranking entrando: a dock da página atual continua por cima até concluir (a dock do Ranking aparece com ele). */
+   Ranking entrando: a dock da página atual continua por cima (é a mesma dock com o Ranking aberto). */
 html.nvu-pager-ranking .nvu-ranking-overlay .nvu-workspace-dock-region { visibility: hidden; }
-html.nvu-pager-ranking .nvu-workspace-dock-region { z-index: 2001; }
+html:is(.nvu-pager-ranking, .nvu-ranking-open) .nvu-workspace-dock-region { z-index: 2001; }
 /* Durante o arraste a página não rola na vertical nem seleciona texto. */
 html.nvu-pager-active, html.nvu-pager-active body { overscroll-behavior-x: none; }
 html.nvu-pager-active [data-nvu-swipe-page] { user-select: none; -webkit-user-select: none; }
@@ -44,7 +44,7 @@ html.nvu-pager-active [data-nvu-swipe-page][data-nvu-preview] {
 }
 html.nvu-pager-active [data-nvu-swipe-page] { overflow-anchor: none; transition: none !important; }
 html.nvu-pager-active .nvu-ranking-overlay { overflow-anchor: none; }
-html.nvu-pager-ranking-out .nvu-workspace-shell .nvu-workspace-dock-region { visibility: hidden; }
+/* Dock única: com o Ranking aberto sobre uma página, a dock do layout fica por cima e não se move no arraste. */
 html.nvu-pager-active [data-nvu-swipe-page] :is(.nvu-content-auto,.nvu-content-auto-lg) {
   content-visibility: visible;
 }

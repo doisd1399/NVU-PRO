@@ -1,6 +1,8 @@
 import { coalescePageRead, isOnline, isPermissionFailure, isReadFresh, pageCacheKey, readPageSnapshot, removePageSnapshot, writePageSnapshot, withReadDeadline } from "../../../lib/pageReadCache";
 import { useOnlineStatus } from "../../../hooks/useOnlineStatus";
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
+import "./RecruitmentApplicationModal.css";
 import { useNavigate } from "react-router-dom";
 import {
   collection,
@@ -1019,164 +1021,103 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
         </div>
       )}
 
-      {selectedHistoryApp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-nvu-surface rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col shadow-xl animate-in zoom-in-95 slide-in-from-bottom-2 duration-300">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between p-5 border-b border-gray-100 dark:border-nvu-line">
-              <div className="flex items-center gap-3">
-                <CandidateAvatar
-                  name={selectedHistoryApp.fullName}
-                  srcCandidates={getCandidatePhotoCandidates(selectedHistoryApp)}
-                  wrapperClassName="w-12 h-12 rounded-full shadow-sm dark:shadow-none bg-gray-50 dark:bg-nvu-surface border border-gray-100 dark:border-nvu-line"
-                />
-                <div>
-                  <h2 className="text-lg font-bold text-gray-900 dark:text-nvu-text leading-tight">
-                    {selectedHistoryApp.fullName}
-                  </h2>
-                  <div className="flex items-center gap-2 mt-1 flex-wrap">
-                    {selectedHistoryApp.status === "pending" && (
-                      <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 dark:bg-amber-500/10 text-amber-700 border border-amber-200 dark:border-amber-500/30/50">
-                        {selectedHistoryApp.isCurrent === false ? "Substituída" : "Pendente"}
-                      </span>
-                    )}
-                    {selectedHistoryApp.status === "approved" && (
-                      <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/50">
-                        Aprovado
-                      </span>
-                    )}
-                    {selectedHistoryApp.status === "rejected" && (
-                      <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-rose-50 text-rose-700 border border-rose-200/50">
-                        Recusado
-                      </span>
-                    )}
-                    {selectedHistoryApp.status === "withdrawn" && (
-                      <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-gray-50 text-gray-600 border border-gray-200">
-                        Retirada pelo candidato
-                      </span>
-                    )}
-                    <span className="text-[11px] text-gray-500 dark:text-nvu-muted font-medium tracking-wide">
-                      &middot; Há {getTimeSince(selectedHistoryApp.createdAt)}
+      {selectedHistoryApp && createPortal(
+        <div className="nvu-rap-layer fixed inset-0 z-[1200] flex items-end sm:items-center justify-center sm:p-4 animate-in fade-in duration-150" onMouseDown={(event) => { if (event.target === event.currentTarget) handleSetSelectedHistoryApp(null); }}>
+          <div className="nvu-rap" role="dialog" aria-modal="true" aria-labelledby="nvu-rap-name">
+            {/* Cabeçalho: candidato, situação e fechar */}
+            <div className="nvu-rap-head">
+              <CandidateAvatar
+                name={selectedHistoryApp.fullName}
+                srcCandidates={getCandidatePhotoCandidates(selectedHistoryApp)}
+                wrapperClassName="nvu-rap-avatar w-11 h-11 rounded-full shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <h2 id="nvu-rap-name" className="nvu-rap-name">{selectedHistoryApp.fullName}</h2>
+                <div className="nvu-rap-meta">
+                  {selectedHistoryApp.status === "pending" && (
+                    <span className="nvu-rap-status" data-tone="pending">
+                      {selectedHistoryApp.isCurrent === false ? "Substituída" : "Pendente"}
                     </span>
-                  </div>
+                  )}
+                  {selectedHistoryApp.status === "approved" && <span className="nvu-rap-status" data-tone="approved">Aprovado</span>}
+                  {selectedHistoryApp.status === "rejected" && <span className="nvu-rap-status" data-tone="rejected">Recusado</span>}
+                  {selectedHistoryApp.status === "withdrawn" && <span className="nvu-rap-status" data-tone="withdrawn">Retirada pelo candidato</span>}
+                  <span className="nvu-rap-since">Há {getTimeSince(selectedHistoryApp.createdAt)}</span>
                 </div>
               </div>
-              <button
-                onClick={() => handleSetSelectedHistoryApp(null)}
-                className="p-1.5 text-gray-400 hover:text-gray-600 dark:text-nvu-text-soft dark:hover:text-nvu-muted hover:bg-gray-100 dark:bg-nvu-strip dark:hover:bg-nvu-strip/50 rounded-lg transition-colors self-start shrink-0"
-              >
+              <button type="button" className="nvu-rap-close" aria-label="Fechar" onClick={() => handleSetSelectedHistoryApp(null)}>
                 <X size={18} />
               </button>
             </div>
 
-            {/* Modal Body */}
-            <div className="flex-1 overflow-y-auto p-5 pb-8 space-y-5 bg-gray-50 dark:bg-nvu-surface">
-              {/* Contato e Jogo */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="bg-white dark:bg-nvu-surface p-3.5 rounded-xl border border-gray-100 dark:border-nvu-line shadow-sm dark:shadow-none flex flex-col gap-1.5">
-                  <div className="flex items-center gap-2 text-gray-500 dark:text-nvu-muted">
-                    <Mail size={14} />
-                    <p className="text-[11px] font-semibold uppercase tracking-wider">
-                      Email
-                    </p>
+            {/* Corpo: contato, informações operacionais e motivo, compactos */}
+            <div className="nvu-rap-body">
+              <div className="nvu-rap-contact">
+                <div className="nvu-rap-field nvu-rap-field-wide">
+                  <Mail size={15} aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="nvu-rap-label">Email</p>
+                    <p className="nvu-rap-value nvu-rap-break" title={selectedHistoryApp.email}>{selectedHistoryApp.email || "Não informado"}</p>
                   </div>
-                  <p
-                    className="text-[13px] font-medium text-gray-900 dark:text-nvu-text truncate"
-                    title={selectedHistoryApp.email}
-                  >
-                    {selectedHistoryApp.email}
-                  </p>
                 </div>
-                <div className="bg-white dark:bg-nvu-surface p-3.5 rounded-xl border border-gray-100 dark:border-nvu-line shadow-sm dark:shadow-none flex flex-col gap-1.5">
-                  <div className="flex items-center gap-2 text-gray-500 dark:text-nvu-muted">
-                    <Phone size={14} />
-                    <p className="text-[11px] font-semibold uppercase tracking-wider">
-                      WhatsApp
-                    </p>
+                <div className="nvu-rap-field">
+                  <Phone size={15} aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="nvu-rap-label">WhatsApp</p>
+                    <p className="nvu-rap-value truncate" title={selectedHistoryApp.whatsapp}>{selectedHistoryApp.whatsapp || "Não informado"}</p>
                   </div>
-                  <p
-                    className="text-[13px] font-medium text-gray-900 dark:text-nvu-text truncate"
-                    title={selectedHistoryApp.whatsapp}
-                  >
-                    {selectedHistoryApp.whatsapp}
-                  </p>
                 </div>
-                <div className="bg-white dark:bg-nvu-surface p-3.5 rounded-xl border border-gray-100 dark:border-nvu-line shadow-sm dark:shadow-none flex flex-col gap-1.5">
-                  <div className="flex items-center gap-2 text-gray-500 dark:text-nvu-muted">
-                    <Gamepad2 size={14} />
-                    <p className="text-[11px] font-semibold uppercase tracking-wider">
-                      Simulador
-                    </p>
-                  </div>
-                  <p className="text-[13px] font-medium text-gray-900 dark:text-nvu-text truncate">
-                    {activeCompany?.simulatorName || "-"}
-                  </p>
-                </div>
-              </div>
-
-              {/* Informações Operacionais */}
-              <div className="bg-white dark:bg-nvu-surface rounded-xl border border-gray-100 dark:border-nvu-line shadow-sm dark:shadow-none">
-                <div className="px-4 py-3 border-b border-gray-50 dark:border-nvu-line flex items-center gap-2">
-                  <Target
-                    size={14}
-                    className="text-indigo-600 dark:text-indigo-400"
-                  />
-                  <h3 className="font-semibold text-gray-900 dark:text-nvu-text text-[13px]">
-                    Informações Operacionais
-                  </h3>
-                </div>
-                <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-y-4 gap-x-6">
-                  <div>
-                    <p className="text-[11px] font-semibold text-gray-500 dark:text-nvu-muted uppercase tracking-widest mb-1">
-                      Objetivo Logístico
-                    </p>
-                    <p className="text-[13px] text-gray-900 dark:text-nvu-text font-medium">
-                      {selectedHistoryApp.objective}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-semibold text-gray-500 dark:text-nvu-muted uppercase tracking-widest mb-1">
-                      Margem de Viagens
-                    </p>
-                    <div className="flex items-center gap-1.5 text-[13px] font-medium text-gray-900 dark:text-nvu-text">
-                      <Clock size={14} className="text-gray-400" />{" "}
-                      {selectedHistoryApp.deliveriesPerWeek}{" "}
-                      <span className="text-gray-500 dark:text-nvu-muted text-xs font-normal">
-                        viagens/semana
-                      </span>
-                    </div>
-                  </div>
-                  <div className="sm:col-span-2 pt-2">
-                    <div className="bg-slate-50 dark:bg-nvu-surface p-3 rounded-lg border border-slate-100 dark:border-nvu-line">
-                      <p className="text-[11px] font-semibold text-slate-500 dark:text-nvu-muted uppercase tracking-widest mb-1.5">
-                        Experiência Prévia
-                      </p>
-                      <p className="text-[13px] text-slate-900 dark:text-nvu-text font-medium">
-                        {selectedHistoryApp.hasExperience
-                          ? "Sim, possui experiência com outras empresas (VTC)."
-                          : "Não, primeira vez operando de forma organizada."}
-                      </p>
-                    </div>
+                <div className="nvu-rap-field">
+                  <Gamepad2 size={15} aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="nvu-rap-label">Simulador</p>
+                    <p className="nvu-rap-value nvu-rap-clamp">{selectedHistoryApp.simulatorName || activeCompany?.simulatorName || "-"}</p>
                   </div>
                 </div>
               </div>
 
-              {/* Análise do Candidato */}
-              <div className="bg-white dark:bg-nvu-surface rounded-xl border border-indigo-100 dark:border-indigo-500/30 shadow-sm dark:shadow-none relative overflow-hidden">
-                <div className="absolute top-0 left-0 w-1 h-full bg-indigo-50 dark:bg-indigo-500"></div>
-                <div className="px-5 py-4">
-                  <p className="text-[11px] font-bold text-indigo-500 uppercase tracking-wider mb-2">
-                    Por que devemos aprovar sua inscrição?
-                  </p>
-                  <p className="text-[13px] text-gray-800 dark:text-nvu-text-soft italic leading-relaxed">
-                    "{selectedHistoryApp.reason}"
-                  </p>
-                </div>
-              </div>
+              <section className="nvu-rap-section" aria-labelledby="nvu-rap-ops">
+                <h3 id="nvu-rap-ops" className="nvu-rap-section-title">
+                  <Target size={14} aria-hidden="true" /> Informações Operacionais
+                </h3>
+                <dl className="nvu-rap-facts">
+                  {/* Objetivo e margem de viagens só vêm das inscrições antigas; o formulário atual não pergunta mais. */}
+                  {selectedHistoryApp.objective?.trim() && (
+                    <div>
+                      <dt>Objetivo Logístico</dt>
+                      <dd>{selectedHistoryApp.objective}</dd>
+                    </div>
+                  )}
+                  {selectedHistoryApp.deliveriesPerWeek?.toString().trim() && (
+                    <div>
+                      <dt>Margem de Viagens</dt>
+                      <dd className="flex items-center gap-1.5">
+                        <Clock size={13} aria-hidden="true" /> {selectedHistoryApp.deliveriesPerWeek}
+                        <span className="nvu-rap-unit">viagens/semana</span>
+                      </dd>
+                    </div>
+                  )}
+                  <div className="nvu-rap-facts-wide">
+                    <dt>Experiência Prévia</dt>
+                    <dd>
+                      {selectedHistoryApp.hasExperience
+                        ? "Sim, possui experiência com outras empresas (VTC)."
+                        : "Não, primeira vez operando de forma organizada."}
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+
+              <section className="nvu-rap-section nvu-rap-reason" aria-labelledby="nvu-rap-reason">
+                <h3 id="nvu-rap-reason" className="nvu-rap-section-title">Por que devemos aprovar sua inscrição?</h3>
+                <p className="nvu-rap-quote">
+                  {selectedHistoryApp.reason?.trim() ? `"${selectedHistoryApp.reason}"` : "Não informado"}
+                </p>
+              </section>
             </div>
 
-            {/* Modal Footer / Actions */}
-            <div className="p-4 border-t border-gray-100 dark:border-nvu-line bg-white dark:bg-nvu-surface flex flex-col sm:flex-row gap-2">
+            {/* Ações sempre visíveis no rodapé */}
+            <div className="nvu-rap-actions">
               {selectedHistoryApp.status === "pending" && selectedHistoryApp.isCurrent !== false ? (
                 <>
                   <Button
@@ -1187,7 +1128,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
                         true,
                       );
                     }}
-                    className="w-full sm:w-1/2 bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line text-gray-700 dark:text-nvu-text hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 py-2 h-auto text-sm shadow-sm dark:shadow-none"
+                    className="nvu-rap-btn nvu-rap-btn-ghost"
                   >
                     <XCircle size={16} className="mr-2" /> Recusar Inscrição
                   </Button>
@@ -1199,7 +1140,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
                         true,
                       );
                     }}
-                    className="w-full sm:w-1/2 bg-emerald-600 hover:bg-emerald-700 text-white py-2 h-auto text-sm shadow-sm dark:shadow-none"
+                    className="nvu-rap-btn nvu-rap-btn-primary"
                   >
                     {processingApplications.has(selectedHistoryApp.id)
                       ? <><Loader2 size={16} className="mr-2 animate-spin" /> Aprovando…</>
@@ -1210,81 +1151,62 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
                 <>
                   <Button
                     onClick={() => handleSetSelectedHistoryApp(null)}
-                    className="w-full sm:w-1/3 bg-gray-50 dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line text-gray-700 dark:text-nvu-text hover:bg-gray-100 dark:hover:bg-nvu-strip py-2 h-auto text-sm"
+                    className="nvu-rap-btn nvu-rap-btn-ghost"
                   >
                     Fechar
                   </Button>
                   {selectedHistoryApp.status === "rejected" && (
-                    <>
-                      <div className="flex-1">
-                        <Button
-                          disabled={!online || processingApplications.has(selectedHistoryApp.id)}
-                          onClick={() => {
-                            void handleApproveApplication(
-                              selectedHistoryApp.id,
-                            );
-                          }}
-                          className="w-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 py-2 h-auto border-none text-sm"
-                        >
-                          {processingApplications.has(selectedHistoryApp.id)
-                            ? <><Loader2 size={16} className="mr-2 animate-spin" /> Aprovando…</>
-                            : <><CheckCircle2 size={16} className="mr-2" /> Mudar para Aprovado</>}
-                        </Button>
-                      </div>
-                      <div className="flex-none">
-                        <Button
-                          onClick={() => {
-                            setAppToDelete(selectedHistoryApp.id);
-                            handleSetSelectedHistoryApp(null);
-                          }}
-                          className="w-full bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 py-2 h-auto border-none"
-                          title="Excluir do Histórico"
-                        >
-                          <Trash2 size={16} />
-                        </Button>
-                      </div>
-                    </>
+                    <Button
+                      disabled={!online || processingApplications.has(selectedHistoryApp.id)}
+                      onClick={() => {
+                        void handleApproveApplication(
+                          selectedHistoryApp.id,
+                        );
+                      }}
+                      className="nvu-rap-btn nvu-rap-btn-approve"
+                    >
+                      {processingApplications.has(selectedHistoryApp.id)
+                        ? <><Loader2 size={16} className="mr-2 animate-spin" /> Aprovando…</>
+                        : <><CheckCircle2 size={16} className="mr-2" /> Mudar para Aprovado</>}
+                    </Button>
                   )}
                   {selectedHistoryApp.status === "approved" && (
-                    <>
-                      <div className="flex-1">
-                        <Button
-                          disabled={!online || processingApplications.has(selectedHistoryApp.id)}
-                          onClick={() => {
-                            void handleRejectApplication(
-                              selectedHistoryApp.id,
-                            );
-                          }}
-                          className="w-full bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 py-2 h-auto border-none text-sm"
-                        >
-                          <XCircle size={16} className="mr-2" /> Revogar
-                          Aprovação
-                        </Button>
-                      </div>
-                      <div className="flex-none">
-                        <Button
-                          onClick={() => {
-                            setAppToDelete(selectedHistoryApp.id);
-                            handleSetSelectedHistoryApp(null);
-                          }}
-                          className="w-full bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 py-2 h-auto border-none"
-                          title="Excluir do Histórico"
-                        >
-                          <Trash2 size={16} />
-                        </Button>
-                      </div>
-                    </>
+                    <Button
+                      disabled={!online || processingApplications.has(selectedHistoryApp.id)}
+                      onClick={() => {
+                        void handleRejectApplication(
+                          selectedHistoryApp.id,
+                        );
+                      }}
+                      className="nvu-rap-btn nvu-rap-btn-danger"
+                    >
+                      <XCircle size={16} className="mr-2" /> Revogar Aprovação
+                    </Button>
+                  )}
+                  {(selectedHistoryApp.status === "rejected" || selectedHistoryApp.status === "approved") && (
+                    <Button
+                      onClick={() => {
+                        setAppToDelete(selectedHistoryApp.id);
+                        handleSetSelectedHistoryApp(null);
+                      }}
+                      className="nvu-rap-btn nvu-rap-btn-delete"
+                      title="Excluir do Histórico"
+                      aria-label="Excluir do Histórico"
+                    >
+                      <Trash2 size={16} className="mr-1.5" /> Excluir
+                    </Button>
                   )}
                 </>
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {appToDelete && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-nvu-surface rounded-2xl w-full max-w-sm overflow-hidden flex flex-col shadow-xl animate-in zoom-in-95 duration-200">
+        <div className="nvu-rap-layer fixed inset-0 z-[1210] flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="nvu-rap-confirm bg-white dark:bg-nvu-surface rounded-2xl w-full max-w-sm overflow-hidden flex flex-col shadow-xl animate-in zoom-in-95 duration-200">
             <div className="p-6 text-center">
               <div className="w-12 h-12 rounded-full bg-rose-100 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto mb-4">
                 <Trash2 size={24} />

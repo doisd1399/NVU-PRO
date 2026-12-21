@@ -1,0 +1,92 @@
+/* 1.0.708: ficha da inscrição (Recursos Humanos) compacta e na área visível.
+   Contato em uma grade (email inteiro; WhatsApp e simulador lado a lado), informações operacionais em linhas curtas,
+   motivo em destaque discreto e as ações fixas no rodapé, todas com rótulo. Grafite no escuro, neutro no claro,
+   verde-água só nos ícones e marcadores. */
+.nvu-rap-layer {
+  --rap-bg: #ffffff; --rap-panel: #f5f6f6; --rap-edge: rgba(20,28,30,.12); --rap-text: #181b1c; --rap-muted: #5a6264;
+  --rap-acc: #0f7680; --rap-scrim: rgba(12,15,16,.46);
+  --rap-btn: linear-gradient(180deg,#323a3d,#202527); --rap-btn-text: #ffffff;
+  --rap-ok: #3f7a12; --rap-ok-fill: rgba(91,140,28,.1); --rap-bad: #b42335; --rap-bad-fill: rgba(220,38,38,.07); --rap-warn: #a15c07;
+  background: var(--rap-scrim); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+}
+:root.dark .nvu-rap-layer {
+  --rap-bg: #171a1b; --rap-panel: #1e2223; --rap-edge: rgba(255,255,255,.085); --rap-text: #f1f3f3; --rap-muted: #a9b1b2;
+  --rap-acc: #19e3d6; --rap-scrim: rgba(4,6,7,.66);
+  --rap-btn: linear-gradient(180deg,#eef1f1,#d2d8d8); --rap-btn-text: #121617;
+  --rap-ok: #a6cc3c; --rap-ok-fill: rgba(166,204,60,.1); --rap-bad: #ff8a95; --rap-bad-fill: rgba(255,92,108,.1); --rap-warn: #ffb45c;
+}
+
+.nvu-rap {
+  display: flex; flex-direction: column; width: 100%; max-width: 560px;
+  max-height: calc(100dvh - max(env(safe-area-inset-top, 0px), 12px) - 12px);
+  background: var(--rap-bg); color: var(--rap-text);
+  border: 1px solid var(--rap-edge); border-bottom: 0; border-radius: 18px 18px 0 0;
+  box-shadow: 0 -18px 48px rgba(0,0,0,.35); overflow: hidden;
+  animation: nvu-rap-in .18s cubic-bezier(.2,.8,.2,1);
+}
+@media (min-width: 640px) { .nvu-rap { border-bottom: 1px solid var(--rap-edge); border-radius: 18px; max-height: min(86dvh, 760px); } }
+@keyframes nvu-rap-in { from { transform: translateY(14px); opacity: .6; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .nvu-rap { animation: none; } }
+
+.nvu-rap-head { display: flex; align-items: center; gap: 12px; padding: 14px 14px 12px 16px; border-bottom: 1px solid var(--rap-edge); }
+.nvu-rap-avatar { border: 1px solid var(--rap-edge); background: var(--rap-panel); }
+.nvu-rap-name { margin: 0; font: 700 17px/1.2 var(--rh-ui, "Urbanist", sans-serif); color: var(--rap-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nvu-rap-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 4px; }
+.nvu-rap-status { padding: 1px 8px; border-radius: 6px; font: 600 11.5px/18px var(--rh-ui, "Urbanist", sans-serif); border: 1px solid currentColor; }
+.nvu-rap-status[data-tone="pending"] { color: var(--rap-warn); }
+.nvu-rap-status[data-tone="approved"] { color: var(--rap-ok); background: var(--rap-ok-fill); }
+.nvu-rap-status[data-tone="rejected"] { color: var(--rap-bad); background: var(--rap-bad-fill); }
+.nvu-rap-status[data-tone="withdrawn"] { color: var(--rap-muted); }
+.nvu-rap-since { font: 500 12px/1 var(--rh-ui, "Urbanist", sans-serif); color: var(--rap-muted); }
+.nvu-rap-close { flex: none; align-self: flex-start; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: var(--rap-muted); background: transparent; }
+.nvu-rap-close:hover, .nvu-rap-close:focus-visible { color: var(--rap-text); background: var(--rap-panel); outline: none; }
+
+.nvu-rap-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+.nvu-rap-contact { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nvu-rap-field { display: flex; align-items: flex-start; gap: 9px; min-width: 0; padding: 9px 11px; border: 1px solid var(--rap-edge); border-radius: 12px; background: var(--rap-panel); }
+.nvu-rap-field > svg { flex: none; margin-top: 2px; color: var(--rap-acc); }
+.nvu-rap-field-wide { grid-column: 1 / -1; }
+.nvu-rap-label { margin: 0 0 2px; font: 700 10.5px/1.2 var(--rh-ui, "Urbanist", sans-serif); letter-spacing: .1em; text-transform: uppercase; color: var(--rap-muted); }
+.nvu-rap-value { margin: 0; font: 600 14px/1.3 var(--rh-ui, "Urbanist", sans-serif); color: var(--rap-text); }
+.nvu-rap-break { overflow-wrap: anywhere; }
+.nvu-rap-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+.nvu-rap-section { padding: 11px 12px 12px; border: 1px solid var(--rap-edge); border-radius: 12px; background: var(--rap-panel); }
+.nvu-rap-section-title { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font: 700 13px/1.2 var(--rh-ui, "Urbanist", sans-serif); color: var(--rap-text); }
+.nvu-rap-section-title > svg { color: var(--rap-acc); }
+.nvu-rap-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 0; }
+.nvu-rap-facts > div { min-width: 0; }
+.nvu-rap-facts-wide { grid-column: 1 / -1; }
+.nvu-rap-facts dt { margin: 0 0 2px; font: 700 10.5px/1.2 var(--rh-ui, "Urbanist", sans-serif); letter-spacing: .1em; text-transform: uppercase; color: var(--rap-muted); }
+.nvu-rap-facts dd { margin: 0; font: 500 13.5px/1.35 var(--rh-ui, "Urbanist", sans-serif); color: var(--rap-text); overflow-wrap: anywhere; }
+.nvu-rap-facts dd > svg { color: var(--rap-muted); }
+.nvu-rap-unit { font-size: 12px; color: var(--rap-muted); }
+.nvu-rap-reason { border-left: 3px solid var(--rap-acc); border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
+.nvu-rap-reason .nvu-rap-section-title { margin-bottom: 5px; }
+.nvu-rap-quote { margin: 0; font: italic 500 13.5px/1.5 var(--rh-ui, "Urbanist", sans-serif); color: var(--rap-text); overflow-wrap: anywhere; white-space: pre-line; }
+
+.nvu-rap-actions {
+  display: flex; gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--rap-edge); background: var(--rap-bg);
+}
+html:root body .nvu-rap .nvu-rap-btn {
+  flex: 1 1 0; min-width: 0; height: 46px; padding: 0 12px; border-radius: 12px; white-space: nowrap;
+  font: 700 14px/1 var(--rh-ui, "Urbanist", sans-serif); box-shadow: none; border: 1px solid var(--rap-edge); overflow: hidden; text-overflow: ellipsis;
+  background: var(--rap-panel); color: var(--rap-text);
+}
+html:root body .nvu-rap .nvu-rap-btn:hover:not(:disabled) { filter: brightness(1.06); }
+html:root body .nvu-rap .nvu-rap-btn-ghost { flex: 0 1 auto; min-width: 96px; background: transparent; }
+html:root body .nvu-rap .nvu-rap-actions > .nvu-rap-btn-ghost:only-child { flex: 1 1 0; }
+html:root body .nvu-rap .nvu-rap-btn-primary { flex: 1.4 1 0; border-color: transparent; background: var(--rap-btn); color: var(--rap-btn-text); }
+html:root body .nvu-rap .nvu-rap-btn-approve { color: var(--rap-ok); border-color: color-mix(in srgb, var(--rap-ok) 40%, transparent); background: var(--rap-ok-fill); }
+html:root body .nvu-rap .nvu-rap-btn-danger { color: var(--rap-bad); border-color: color-mix(in srgb, var(--rap-bad) 38%, transparent); background: var(--rap-bad-fill); }
+html:root body .nvu-rap .nvu-rap-btn-delete { flex: 0 0 auto; color: var(--rap-bad); background: transparent; border-color: color-mix(in srgb, var(--rap-bad) 30%, transparent); }
+@media (max-width: 380px) {
+  .nvu-rap-contact { grid-template-columns: 1fr; }
+  html:root body .nvu-rap .nvu-rap-btn { font-size: 13px; padding: 0 9px; }
+  html:root body .nvu-rap .nvu-rap-btn-ghost { min-width: 78px; }
+}
+
+/* Confirmação de exclusão sobre a ficha, nas mesmas cores. */
+:root.dark .nvu-rap-confirm { background: #171a1b !important; border: 1px solid rgba(255,255,255,.085); }
+:root.dark .nvu-rap-confirm > div:last-child { background: #1e2223 !important; }

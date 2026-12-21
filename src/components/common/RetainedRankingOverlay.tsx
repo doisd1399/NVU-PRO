@@ -1,10 +1,11 @@
-import { Activity, Suspense, startTransition, useContext, useEffect, useRef, useState, type ContextType } from "react";
+import { Activity, Suspense, startTransition, useContext, useEffect, useLayoutEffect, useRef, useState, type ContextType } from "react";
 import { UNSAFE_LocationContext, useLocation, type Location } from "react-router-dom";
 import { afterBootSettled } from "../../lib/bootScheduler";
 import { WorkspacePageHiddenContext } from "./workspacePageVisibility";
 import { lazyPages } from "../../lib/lazyPages";
 import { preloadRoute } from "../../lib/routePreload";
 import { workspaceDockActive, workspaceDockRole } from "../../lib/workspaceDock";
+import { RankingOverlayDockContext } from "../../lib/realLocation";
 
 type LocationValue = ContextType<typeof UNSAFE_LocationContext>;
 const { RankingGlobal } = lazyPages;
@@ -47,13 +48,23 @@ export function RetainedRankingOverlay({ open, scope, activeRole, className }: {
     return () => { cancelled = true; cancelBoot(); cancelIdle?.(); };
   }, [scope, onDockPage, role, locationContext.navigationType]);
 
+  // Ranking aberto: a dock única do layout sobe acima da sobreposição (WorkspaceSwipeNavigation.css).
+  useLayoutEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    root.classList.add("nvu-ranking-open");
+    return () => root.classList.remove("nvu-ranking-open");
+  }, [open]);
+
   if (!held.current) return null;
   return <Activity mode={open ? "visible" : "hidden"}>
     <UNSAFE_LocationContext.Provider value={open ? locationContext : held.current.context}>
       <Suspense fallback={null}>
         <WorkspacePageHiddenContext.Provider value={!open}>
           <div className={className} data-nvu-swipe-page="ranking">
-            <RankingGlobal />
+            <RankingOverlayDockContext.Provider value={true}>
+              <RankingGlobal />
+            </RankingOverlayDockContext.Provider>
           </div>
         </WorkspacePageHiddenContext.Provider>
       </Suspense>

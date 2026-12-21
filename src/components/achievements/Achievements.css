@@ -1,6 +1,6 @@
 /* Conquistas (motorista e empresa): claro/escuro, identidade NVU. */
-.nvu-ach{--ach-teal:#0f7680;--ach-soft:rgba(14,114,128,.09);--ach-line:#e2e3e4;--ach-card:#fff;--ach-muted:rgba(23,43,50,.62);--ach-ok:#157347;display:grid;gap:16px;color:inherit}
-.dark .nvu-ach{--ach-teal:#9ae2d9;--ach-soft:rgba(127,221,230,.09);--ach-line:#383b3e;--ach-card:#171717;--ach-muted:rgba(244,250,251,.62);--ach-ok:#5fd39a}
+.nvu-ach{--ach-teal:#0f7680;--ach-soft:rgba(14,114,128,.09);--ach-line:#e2e3e4;--ach-card:#fff;--ach-muted:rgba(39,43,44,.62);--ach-ok:#157347;display:grid;gap:16px;color:inherit}
+.dark .nvu-ach{--ach-teal:#9ae2d9;--ach-soft:rgba(127,221,230,.09);--ach-line:#383b3e;--ach-card:#171717;--ach-muted:rgba(247,248,248,.62);--ach-ok:#5fd39a}
 .nvu-ach-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .nvu-ach-tiles>div{display:grid;gap:2px;justify-items:center;padding:12px 6px;border:1px solid var(--ach-line);border-radius:14px;background:var(--ach-card)}
 .nvu-ach-tiles b{font-size:22px;line-height:1.1;font-weight:800}.nvu-ach-tiles b small{font-size:12px;font-weight:600;color:var(--ach-muted)}.nvu-ach-tiles span{font-size:11px;color:var(--ach-muted)}

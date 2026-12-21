@@ -9,3 +9,9 @@
 }
 .nvu-trip-card .nvu-trip-action:hover { background: var(--nvu-elevated, #eaeaea); border-color: var(--nvu-control-line, #c4c7ca); }
 .nvu-trip-card .nvu-trip-action:focus-visible { outline: 2px solid var(--nvu-control-line, #c4c7ca); outline-offset: 2px; }
+
+/* 1.0.708: ganhos da viagem em verde abacate em todo histórico (motorista, operação, deitado), igual à gestão. */
+html:root body .nvu-trip-card-money { background: rgba(90, 125, 15, .07); border-color: rgba(90, 125, 15, .22); }
+html:root body .nvu-trip-card-money > span, html:root body .nvu-trip-card-money .nvu-trip-money-icon, html:root body .nvu-trip-card-money .nvu-trip-money-icon svg { color: #5a7d0f; }
+html.dark:root body .nvu-trip-card-money { background: rgba(166, 204, 60, .07); border-color: rgba(166, 204, 60, .2); }
+html.dark:root body .nvu-trip-card-money > span, html.dark:root body .nvu-trip-card-money .nvu-trip-money-icon, html.dark:root body .nvu-trip-card-money .nvu-trip-money-icon svg { color: #a6cc3c; }

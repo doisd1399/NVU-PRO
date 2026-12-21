@@ -1,27 +1,27 @@
-/* 1.0.707: formulário Nova/Editar operação no layout aprovado (claro e escuro).
+/* 1.0.707: formulário Nova/Editar operação no layout aprovado (claro e escuro); 1.0.708: grafite e botão neutro.
    Cartões chanfrados (canto superior esquerdo e inferior direito), campos com
    ícones, modo em botões segmentados, contadores e resumo da meta. */
 html:root body .nvu-opf {
   --opf-cut: 18px;
-  --opf-text: #f2f7f7; --opf-muted: #a9bdbd; --opf-teal: #2fd9cb; --opf-teal-soft: rgba(47,217,203,.16);
-  --opf-edge: rgba(120,235,228,.13); --opf-edge-acc: rgba(47,217,203,.42);
-  --opf-fill: radial-gradient(90% 120% at 0 0,rgba(16,104,104,.22),transparent 70%),linear-gradient(170deg,#06292b,#041e20);
-  --opf-hero: radial-gradient(70% 140% at 100% 0,rgba(20,140,135,.22),transparent 70%),linear-gradient(170deg,#073133,#04211f);
-  --opf-in: rgba(0,10,11,.34); --opf-in-edge: rgba(120,235,228,.12);
+  --opf-text: #f4f5f5; --opf-muted: #afb6b7; --opf-teal: #2fd9cb; --opf-teal-soft: rgba(255,255,255,.07);
+  --opf-edge: rgba(255,255,255,.085); --opf-edge-acc: rgba(47,217,203,.34);
+  --opf-fill: radial-gradient(90% 120% at 0 0,rgba(56,64,65,.22),transparent 70%),linear-gradient(170deg,#1d2122,#181b1c);
+  --opf-hero: radial-gradient(70% 140% at 100% 0,rgba(20,140,135,.22),transparent 70%),linear-gradient(170deg,#212526,#191c1d);
+  --opf-in: rgba(15,17,17,.34); --opf-in-edge: rgba(255,255,255,.09);
   --opf-street: rgba(140,235,228,.11);
-  --opf-save: linear-gradient(180deg,rgba(47,217,203,.22),rgba(47,217,203,.13)); --opf-save-text: #6ff3e7;
-  background: linear-gradient(180deg,#011416,#011012);
+  --opf-save: linear-gradient(180deg,#eef1f1,#d2d8d8); --opf-save-text: #121617;
+  background: linear-gradient(180deg,#131616,#121415);
   color: var(--opf-text);
 }
 html:root:not(.dark) body .nvu-opf {
-  --opf-text: #0b2a2c; --opf-muted: #4f6d6e; --opf-teal: #0f7680; --opf-teal-soft: rgba(15,118,128,.10);
-  --opf-edge: rgba(15,118,128,.17); --opf-edge-acc: rgba(15,118,128,.36);
-  --opf-fill: linear-gradient(180deg,#ffffff,#f6faf9);
-  --opf-hero: radial-gradient(70% 140% at 100% 0,rgba(18,170,165,.14),transparent 70%),linear-gradient(180deg,#ffffff,#eef6f5);
-  --opf-in: #f3f8f8; --opf-in-edge: rgba(15,118,128,.16);
+  --opf-text: #202424; --opf-muted: #5a6263; --opf-teal: #0f7680; --opf-teal-soft: rgba(20,28,30,.06);
+  --opf-edge: rgba(20,28,30,.12); --opf-edge-acc: rgba(15,118,128,.32);
+  --opf-fill: linear-gradient(180deg,#ffffff,#f7f8f9);
+  --opf-hero: radial-gradient(70% 140% at 100% 0,rgba(18,170,165,.14),transparent 70%),linear-gradient(180deg,#ffffff,#f1f3f3);
+  --opf-in: #f5f6f6; --opf-in-edge: rgba(20,28,30,.13);
   --opf-street: rgba(15,118,128,.10);
-  --opf-save: linear-gradient(180deg,#14a69e,#0f7f86); --opf-save-text: #ffffff;
-  background: linear-gradient(90deg,#ebf3f3,#f1f5f4 54%,#e9f2f2);
+  --opf-save: linear-gradient(180deg,#323a3d,#202527); --opf-save-text: #ffffff;
+  background: linear-gradient(90deg,#eef0f0,#f2f4f4 54%,#eceeef);
 }
 
 html:root body .nvu-opf .nvu-opf-wrap {
@@ -172,7 +172,7 @@ html:root body .nvu-opf :is(.nvu-opf-cancel, .nvu-opf-save) {
   clip-path: polygon(0 0,100% 0,100% calc(100% - var(--opf-btn-cut)),calc(100% - var(--opf-btn-cut)) 100%,0 100%);
 }
 html:root body .nvu-opf .nvu-opf-cancel { border: 1px solid var(--opf-edge); background: var(--opf-fill); color: var(--opf-text); }
-html:root body .nvu-opf .nvu-opf-save { border: 1px solid var(--opf-edge-acc); background: var(--opf-save); color: var(--opf-save-text); }
+html:root body .nvu-opf .nvu-opf-save { border: 1px solid transparent; background: var(--opf-save); color: var(--opf-save-text); }
 html:root body .nvu-opf :is(.nvu-opf-cancel, .nvu-opf-save):disabled { opacity: .5; cursor: default; }
 html:root body .nvu-opf :is(.nvu-opf-cancel, .nvu-opf-save):focus-visible { outline: 2px solid var(--opf-teal); outline-offset: 2px; }
 

@@ -23,7 +23,7 @@
   --driver-line: var(--nvu-line);
   --driver-accent: var(--nvu-accent);
   /* Quiet tiles for the current operation; other surfaces keep their palette. */
-  --driver-operation-tile: #0d282a;
+  --driver-operation-tile: #202424;
   --driver-operation-tile-line: #383b3e;
   --driver-operation-remaining: var(--nvu-operation-warning, #ff8800);
 }
@@ -313,14 +313,14 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
   color: var(--idle-text);
 }
 .dark .nvu-driver-idle-workspace {
-  --idle-paper: #071d1e;
-  --idle-line: #18393b;
+  --idle-paper: #191c1d;
+  --idle-line: #2a3031;
   --idle-text: #efefef;
   --idle-muted: #a3a8ac;
   --idle-accent: #12e0da;
   --idle-action: #0f7680;
-  --idle-success: #7fb59f;
-  --idle-icon-paper: #0d282a;
+  --idle-success: #959d9f;
+  --idle-icon-paper: #202424;
 }
 /* Same title and description sizes as the working panel (19px / 10px), a little higher on the page. */
 .nvu-idle-heading { padding: 12px 4px 4px; margin: 0; text-align: center; }
@@ -338,7 +338,7 @@ body .nvu-workspace-shell .nvu-admin-shell-content > main > div:first-child {
 .nvu-idle-menu-label small { font-size: 10.5px; letter-spacing: 0; color: var(--idle-muted); }
 .nvu-idle-menu-badge, .nvu-idle-menu-soon { flex: none; font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 7px; color: var(--idle-text); background: var(--idle-line); font-variant-numeric: tabular-nums; }
 .nvu-idle-menu-soon { font-weight: 600; color: var(--idle-muted); background: transparent; border: 1px solid var(--idle-line); }
-.nvu-idle-menu-arrow { width: 30px; height: 30px; display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; color: #fff; background: #0d282a; }
+.nvu-idle-menu-arrow { width: 30px; height: 30px; display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; color: #fff; background: #202424; }
 .dark .nvu-idle-menu-arrow { background: var(--idle-line); }
 .nvu-idle-menu-item:disabled .nvu-idle-menu-arrow { opacity: .45; }
 .nvu-idle-subhead { display: flex; align-items: center; gap: 10px; padding: 2px 2px 0; }
@@ -486,7 +486,7 @@ body .nvu-admin-company-page.nvu-company-workspace .nvu-company-hero-content { p
 
 /* Selo "Parceria" (B2P) na fila de encaminhamentos. */
 .nvu-idle-partnership-tag { flex-shrink: 0; padding: 1px 7px; border-radius: 999px; font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
-  background: var(--nvu-accent-soft, #e2efef); color: var(--nvu-accent, #0f7680); }
+  background: var(--nvu-accent-soft, #e7eaea); color: var(--nvu-accent, #0f7680); }
 
 
 /* Fila de encaminhamentos: cartões compactos; a oferta de trabalho (com pagamento) ganha destaque, selo e as condições em blocos. */
@@ -529,7 +529,7 @@ body .nvu-admin-company-page.nvu-company-workspace .nvu-company-hero-content { p
 .nvu-received-meta { color: var(--idle-text); }
 .nvu-received-line svg, .nvu-received-meta svg { flex-shrink: 0; color: var(--idle-muted); }
 /* Oferta de trabalho (layout "Compacto"): números menores, respiro entre as faixas, altura baixa. */
-.nvu-offer-card { --offer-gold: #b7791f; display: grid; gap: 13px; padding: 14px; border-radius: 20px; border: 1px solid color-mix(in srgb, var(--idle-accent) 35%, var(--idle-line)); background: linear-gradient(155deg, color-mix(in srgb, var(--idle-accent) 14%, var(--idle-paper)), var(--idle-paper) 62%, color-mix(in srgb, #6b57d6 7%, var(--idle-paper))); box-shadow: 0 10px 28px rgba(15, 35, 42, .10), inset 0 1px 0 rgba(255, 255, 255, .5); }
+.nvu-offer-card { --offer-gold: #b7791f; display: grid; gap: 13px; padding: 14px; border-radius: 20px; border: 1px solid color-mix(in srgb, var(--idle-accent) 35%, var(--idle-line)); background: linear-gradient(155deg, color-mix(in srgb, var(--idle-accent) 14%, var(--idle-paper)), var(--idle-paper) 62%, color-mix(in srgb, #6b57d6 7%, var(--idle-paper))); box-shadow: 0 10px 28px rgba(32,36,37, .10), inset 0 1px 0 rgba(255, 255, 255, .5); }
 .dark .nvu-offer-card { --offer-gold: #ffd98a; box-shadow: 0 14px 34px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .10); }
 .nvu-offer-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .nvu-offer-badge { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 4px; border-radius: 999px; background: color-mix(in srgb, var(--idle-accent) 14%, transparent); color: var(--idle-text); font-size: 9.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
@@ -555,8 +555,8 @@ body .nvu-admin-company-page.nvu-company-workspace .nvu-company-hero-content { p
 .nvu-offer-note svg { flex: none; margin-top: 1px; color: var(--idle-accent); }
 .nvu-offer-note strong { color: var(--offer-gold); font-weight: 800; }
 .nvu-offer-card[data-late="1"] .nvu-offer-note strong { color: #c0392b; }
-.nvu-offer-start { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-top: 1px; padding: 4px 5px 4px 18px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: #052a2e; background: linear-gradient(135deg, #d4eeeb, #12e0da 60%, #12e0da); box-shadow: 0 8px 20px rgba(63, 193, 179, .28), inset 0 1px 0 rgba(255, 255, 255, .55); }
-.nvu-offer-start i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #052a2e; color: #d4eeeb; }
+.nvu-offer-start { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-top: 1px; padding: 4px 5px 4px 18px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: #1e2223; background: linear-gradient(135deg, #dfe3e3, #12e0da 60%, #12e0da); box-shadow: 0 8px 20px rgba(63, 193, 179, .28), inset 0 1px 0 rgba(255, 255, 255, .55); }
+.nvu-offer-start i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #1e2223; color: #dfe3e3; }
 
 /* Botão de voltar da tela "Trabalho atual" (a operação aberta pelo menu do painel). */
 .nvu-current-back { display: flex; align-items: center; gap: 10px; padding: 2px 2px 0; }

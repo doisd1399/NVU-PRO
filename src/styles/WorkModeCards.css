@@ -4,24 +4,24 @@
    Os tokens ficam no contêiner da lista (.nvu-wm-scope) para cada peça poder trocar a borda e o painel por variáveis. */
 :root.dark .nvu-wm-scope {
   --wm-edge: linear-gradient(135deg, rgba(18,224,218,.85), rgba(18,224,218,.16) 38%, rgba(255,255,255,.07) 64%, rgba(18,224,218,.5));
-  --wm-panel: radial-gradient(130% 120% at 100% 0%, rgba(18,224,218,.2), transparent 58%), linear-gradient(165deg, #093536, #062022 55%, #041517);
-  --wm-glow: rgba(18,224,218,.16); --wm-acc: #12e0da; --wm-acc-2: #2fa497; --wm-on-acc: #0b2523;
+  --wm-panel: radial-gradient(130% 120% at 100% 0%, rgba(18,224,218,.2), transparent 58%), linear-gradient(165deg, #232728, #1a1d1e 55%, #151818);
+  --wm-glow: rgba(18,224,218,.16); --wm-acc: #12e0da; --wm-acc-2: #2fa497; --wm-on-acc: #1d2121;
   --wm-title: linear-gradient(180deg, #ffffff, #e6e8ea 55%, #aeb3b7); --wm-text: #eef0f1; --wm-desc: #c9ced1; --wm-muted: #a3a8ac;
   --wm-lane: rgba(18,224,218,.3); --wm-stripes: rgba(18,224,218,.07); --wm-sheen: rgba(255,255,255,.11);
   --wm-tile-edge: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.05) 50%, rgba(18,224,218,.28));
-  --wm-tile: linear-gradient(165deg, #0c3133, #061c1d); --wm-tile-hi: linear-gradient(165deg, #104342, #072325);
-  --wm-plate: linear-gradient(160deg, #104143, #08292b); --wm-plate-t: #12e0da;
+  --wm-tile: linear-gradient(165deg, #232728, #181b1c); --wm-tile-hi: linear-gradient(165deg, #2a3031, #1b1f20);
+  --wm-plate: linear-gradient(160deg, #2a3031, #1e2223); --wm-plate-t: #12e0da;
   --wm-info: rgba(255,255,255,.11); --wm-info-t: #c9ced1; --wm-warn: rgba(255,193,107,.16); --wm-warn-t: #ffc16b;
 }
 :root:not(.dark) .nvu-wm-scope {
   --wm-edge: linear-gradient(135deg, rgba(15,118,128,.75), rgba(15,118,128,.18) 40%, rgba(23,23,23,.1) 66%, rgba(15,118,128,.45));
-  --wm-panel: radial-gradient(130% 120% at 100% 0%, rgba(21,151,163,.13), transparent 58%), linear-gradient(165deg, #ffffff, #f6f8f8 60%, #eef3f3);
+  --wm-panel: radial-gradient(130% 120% at 100% 0%, rgba(21,151,163,.13), transparent 58%), linear-gradient(165deg, #ffffff, #f6f7f8 60%, #eff1f2);
   --wm-glow: rgba(15,118,128,.14); --wm-acc: #0f7680; --wm-acc-2: #1597a3; --wm-on-acc: #ffffff;
   --wm-title: linear-gradient(180deg, #2a2d30, #111213); --wm-text: #171717; --wm-desc: rgba(23,23,23,.68); --wm-muted: rgba(23,23,23,.55);
   --wm-lane: rgba(15,118,128,.28); --wm-stripes: rgba(15,118,128,.06); --wm-sheen: rgba(255,255,255,.7);
   --wm-tile-edge: linear-gradient(135deg, rgba(23,23,23,.16), rgba(23,23,23,.08) 50%, rgba(15,118,128,.3));
-  --wm-tile: linear-gradient(165deg, #ffffff, #f7f8f8); --wm-tile-hi: linear-gradient(165deg, #f3f9f9, #ffffff);
-  --wm-plate: linear-gradient(160deg, #eef3f3, #e2ecec); --wm-plate-t: #0f7680;
+  --wm-tile: linear-gradient(165deg, #ffffff, #f7f8f8); --wm-tile-hi: linear-gradient(165deg, #f5f6f7, #ffffff);
+  --wm-plate: linear-gradient(160deg, #eff1f2, #e5e8e9); --wm-plate-t: #0f7680;
   --wm-info: rgba(23,23,23,.09); --wm-info-t: rgba(23,23,23,.7); --wm-warn: rgba(184,102,13,.14); --wm-warn-t: #8a4b07;
 }
 

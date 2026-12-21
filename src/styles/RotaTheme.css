@@ -20,14 +20,14 @@
   --rh-dash: rgba(23, 23, 23, .12); --rh-fill: linear-gradient(90deg, #1597a3, #0f7680); --rh-fill-glow: none;
 }
 :root.dark {
-  --rh-band: #020c0e;
-  --rh-bg: #020c0e; --rh-panel: #071d1e; --rh-soft: #0d282a; --rh-line: #18393b; --rh-line2: rgba(255, 255, 255, .14);
+  --rh-band: #111313;
+  --rh-bg: #111313; --rh-panel: #191c1d; --rh-soft: #202424; --rh-line: #2a3031; --rh-line2: rgba(255, 255, 255, .14);
   --rh-text: #eef0f1; --rh-muted: #a3a8ac; --rh-acc: #12e0da; --rh-acc-d: rgba(18, 224, 218, .14);
   --rh-h1: linear-gradient(180deg, #ffffff, #e6e8ea 55%, #aeb3b7);
-  --rh-tag-t: #0b2523; --rh-solid: linear-gradient(180deg, #f4f5f6, #c9ced1); --rh-solid-t: #020c0e;
+  --rh-tag-t: #1d2121; --rh-solid: linear-gradient(180deg, #f4f5f6, #c9ced1); --rh-solid-t: #111313;
   --rh-acc-edge: rgba(18, 224, 218, .32); --rh-acc-wash: rgba(18, 224, 218, .08); --rh-acc-glow: rgba(18, 224, 218, .55);
   --rh-switch: rgba(18, 224, 218, .2); --rh-switch-ring: rgba(18, 224, 218, .55);
-  --rh-plate: rgba(2, 12, 14, .66); --rh-plate-t: #ffffff;
+  --rh-plate: rgba(17,19,19, .66); --rh-plate-t: #ffffff;
   --rh-dash: rgba(255, 255, 255, .12); --rh-fill: linear-gradient(90deg, #3fb3a7, #12e0da); --rh-fill-glow: 0 0 12px rgba(18, 224, 218, .5);
 }
 :root {

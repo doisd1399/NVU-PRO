@@ -8,11 +8,11 @@ html:root .nvu-opg {
   --opg-edge: rgba(23, 23, 23, .14);
   --opg-text: #171717;
   --opg-muted: #666d71;
-  --opg-surface: linear-gradient(145deg, #ffffff, #f7f9f9);
-  --opg-current-fill: linear-gradient(105deg, #ffffff 0%, #edf6f6 45%, #e8f1f1 100%);
-  --opg-current-side: radial-gradient(120% 95% at 0 100%, rgba(15, 118, 128, .16), transparent 60%), linear-gradient(160deg, #e8f5f4, #d8eaea);
-  --opg-feature-fill: linear-gradient(145deg, #ffffff, #f5f8f8);
-  --opg-shortcut-fill: linear-gradient(155deg, #ffffff, #f4f7f7);
+  --opg-surface: linear-gradient(145deg, #ffffff, #f7f8f9);
+  --opg-current-fill: linear-gradient(105deg, #ffffff 0%, #f0f2f3 45%, #ebedee 100%);
+  --opg-current-side: radial-gradient(120% 95% at 0 100%, rgba(15, 118, 128, .16), transparent 60%), linear-gradient(160deg, #edeff0, #dfe3e3);
+  --opg-feature-fill: linear-gradient(145deg, #ffffff, #f6f7f7);
+  --opg-shortcut-fill: linear-gradient(155deg, #ffffff, #f5f6f6);
   --opg-sheen: rgba(15, 118, 128, .1);
   display: flex;
   flex-direction: column;
@@ -27,13 +27,13 @@ html.dark:root .nvu-opg {
   --opg-acc: #17c4b7;
   --opg-acc-soft: rgba(23, 196, 183, .34);
   --opg-edge: rgba(255, 255, 255, .15);
-  --opg-text: #f1f4f4;
+  --opg-text: #f1f3f4;
   --opg-muted: #b6c0c2;
-  --opg-surface: linear-gradient(145deg, #13191b, #0e1416);
-  --opg-current-fill: linear-gradient(105deg, #0d181a 0%, #0b2022 48%, #0b292a 100%);
-  --opg-current-side: radial-gradient(115% 90% at 0 100%, rgba(23, 196, 183, .25), transparent 58%), radial-gradient(circle at 44% 50%, rgba(23, 196, 183, .12), transparent 62%), #061a1a;
-  --opg-feature-fill: linear-gradient(145deg, #092a2b, #0d1517);
-  --opg-shortcut-fill: linear-gradient(155deg, #092a2b, #0d1517);
+  --opg-surface: linear-gradient(145deg, #1c2020, #181b1c);
+  --opg-current-fill: linear-gradient(105deg, #1a1d1d 0%, #1c1f20 48%, #1f2324 100%);
+  --opg-current-side: radial-gradient(115% 90% at 0 100%, rgba(23, 196, 183, .25), transparent 58%), radial-gradient(circle at 44% 50%, rgba(23, 196, 183, .12), transparent 62%), #171a1a;
+  --opg-feature-fill: linear-gradient(145deg, #1e2223, #181b1c);
+  --opg-shortcut-fill: linear-gradient(155deg, #1e2223, #181b1c);
   --opg-sheen: rgba(23, 196, 183, .16);
 }
 
@@ -416,7 +416,7 @@ html:root .nvu-opg-badge {
   height: 17px;
   padding: 0 5px;
   clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
-  color: #071514;
+  color: #151819;
   background: var(--opg-acc);
   font-family: var(--rh-saira);
   font-size: 9px;
@@ -543,27 +543,27 @@ html:root .nvu-opg-card:active::before {
    Só o brilho superior varia em altura. Não depende de background-attachment:fixed no WebView. */
 html:root .nvu-driver-surface[data-driver-operational-theme="true"],
 html:root .nvu-workspace-shell {
-  --panel-floor: linear-gradient(90deg, #ebf3f3, #f1f5f4 54%, #e9f2f2);
-  --panel-base: #f1f5f4;
-  --panel-halo: rgba(15,118,128,.11);
+  --panel-floor: linear-gradient(90deg, #eef0f0, #f2f4f4 54%, #eceeef);
+  --panel-base: #f2f4f4;
+  --panel-halo: rgba(20,28,30,.04);
   --panel-light: #0f7680;
   --panel-glow: rgba(15,118,128,.18);
-  --panel-stroke: rgba(15,118,128,.28);
-  --panel-glass: linear-gradient(115deg,#e7f6f6,#fff 56%,#f1f8f8);
-  --panel-inset: linear-gradient(130deg,#fff,#edf6f6);
-  --panel-button: linear-gradient(105deg,#d2efef,#e6f8f8);
+  --panel-stroke: rgba(20,28,30,.14);
+  --panel-glass: linear-gradient(115deg,#edeff0,#fff 56%,#f4f5f5);
+  --panel-inset: linear-gradient(130deg,#fff,#f0f2f3);
+  --panel-button: linear-gradient(105deg,#dee2e3,#eef0f0);
 }
 html.dark:root .nvu-driver-surface[data-driver-operational-theme="true"],
 html.dark:root .nvu-workspace-shell {
-  --panel-floor: linear-gradient(90deg,#021113,#020c0e 54%,#021012);
-  --panel-base: #020c0e;
-  --panel-halo: rgba(0,100,94,.19);
+  --panel-floor: linear-gradient(90deg,#131515,#111313 54%,#121515);
+  --panel-base: #111313;
+  --panel-halo: rgba(255,255,255,.035);
   --panel-light: #12e0da;
-  --panel-glow: rgba(0,238,228,.45);
-  --panel-stroke: rgba(62,216,208,.20);
-  --panel-glass: linear-gradient(115deg,#082527,#07191b 52%,#092527);
-  --panel-inset: linear-gradient(130deg,#072527,#031315);
-  --panel-button: linear-gradient(105deg,#075053,#042a2c 62%,#054244);
+  --panel-glow: rgba(0,238,228,.26);
+  --panel-stroke: rgba(255,255,255,.1);
+  --panel-glass: linear-gradient(115deg,#1d2021,#181b1b 52%,#1d2121);
+  --panel-inset: linear-gradient(130deg,#1c2020,#141617);
+  --panel-button: linear-gradient(105deg,#2a3032,#1d2121 62%,#272b2c);
 }
 
 html:root .nvu-driver-surface[data-driver-operational-theme="true"]:has(.nvu-opg, .nvu-work-portrait) {
@@ -583,8 +583,8 @@ html:root .nvu-driver-surface[data-driver-operational-theme="true"]:has(.nvu-opg
 html.dark:root .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-opg {
   --opg-acc: var(--panel-light);
   --opg-acc-soft: var(--panel-glow);
-  --opg-sheen: rgba(44,201,212,.13);
-  --opg-current-fill: linear-gradient(108deg,#032728,#011b1d 54%,#023233);
+  --opg-sheen: rgba(44,201,212,.06);
+  --opg-current-fill: linear-gradient(108deg,#1b1e1f,#161919 54%,#1f2324);
 }
 html:root .nvu-driver-surface[data-driver-operational-theme="true"] :is(.nvu-driver-idle-workspace[data-opg-layout],.nvu-work-portrait) .nvu-driver-status-row {
   position: relative;
@@ -663,8 +663,9 @@ html:root body .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-wo
 }
 html:root .nvu-driver-surface[data-driver-operational-theme="true"] .nvu-work-portrait .nvu-driver-start-work:enabled {
   background: var(--panel-button);
-  border-color: var(--panel-light);
-  box-shadow: inset 0 0 10px var(--panel-glow),0 0 6px var(--panel-glow);
+  /* 1.0.708: botão neutro (sem contorno/brilho azul-claro); o teal fica só na seta. */
+  border-color: color-mix(in srgb, currentColor 24%, transparent);
+  box-shadow: 0 2px 8px rgba(0,0,0,.22);
 }
 
 /* O reflexo ocupa só uma faixa de 1px. O conteúdo mantém suas coordenadas. */
@@ -817,21 +818,11 @@ html.dark:root .nvu-driver-workspace .nvu-idle-heading h1 {
   color: #fff;
   -webkit-text-fill-color: #fff;
 }
-html.dark:root .nvu-driver-workspace .nvu-idle-heading p { color: #effafa; }
-@media (min-width: 350px) {
-  html.dark:root .nvu-driver-idle-workspace[data-opg-layout] .nvu-idle-heading h1::before,
-  html.dark:root .nvu-driver-idle-workspace[data-opg-layout] .nvu-idle-heading h1::after {
-    content: ""; position: absolute; top: 14%; height: 90%; width: 4px;
-    background: #11e2dc; box-shadow: 0 0 5px #00ede0b3,0 0 13px #00ddd88a;
-    right: calc(100% + 18px); transform: skewX(31deg); pointer-events: none;
-  }
-  html.dark:root .nvu-driver-idle-workspace[data-opg-layout] .nvu-idle-heading h1::after {
-    left: calc(100% + 18px); right: auto; transform: skewX(-31deg);
-  }
-}
+html.dark:root .nvu-driver-workspace .nvu-idle-heading p { color: #f4f5f5; }
+/* 1.0.708: sem as duas barras ao lado do título "Painel do motorista" (pedido do usuário). */
 html.dark:root body .nvu-driver-surface[data-driver-operational-theme=true] .nvu-driver-status-row {
   border-color: rgba(82,222,220,.13);
-  box-shadow: inset 0 1px 0 #ceffff0c,0 0 6px #00ddce0a !important;
+  box-shadow: inset 0 1px 0 #e5e8e80c,0 0 6px #00ddce0a !important;
 }
 html.dark:root body .nvu-driver-surface[data-driver-operational-theme=true] .nvu-driver-status-row:has(input:enabled:checked) {
   background-image: radial-gradient(ellipse 12% 80% at 4% 50%,#00f5e710,transparent),var(--panel-glass);
@@ -845,39 +836,39 @@ html.dark:root body .nvu-driver-surface[data-driver-operational-theme=true] .nvu
 }
 html.dark:root body .nvu-driver-surface .nvu-opg {
   --opg-text: #fff;
-  --opg-muted: #d7e7e6;
-  --opg-edge: #104444;
-  --opg-feature-fill: linear-gradient(135deg,#072526,#021416 67%,#031a1c);
-  --opg-shortcut-fill: linear-gradient(155deg,#092a2b,#021315 74%);
-  --opg-current-side: radial-gradient(ellipse at 24% 110%,#00655e,transparent 62%),linear-gradient(130deg,#032223,#002f2f);
+  --opg-muted: #dce1e2;
+  --opg-edge: #2b3031;
+  --opg-feature-fill: linear-gradient(135deg,#1c1f20,#141617 67%,#16191a);
+  --opg-shortcut-fill: linear-gradient(155deg,#1e2223,#131616 74%);
+  --opg-current-side: radial-gradient(ellipse at 24% 110%,rgba(0,101,94,.42),transparent 62%),linear-gradient(130deg,#191c1d,#1d2021);
 }
 html.dark:root body .nvu-driver-surface[data-driver-operational-theme=true] .nvu-opg :is(.nvu-opg-feature-go,.nvu-opg-current:enabled .nvu-opg-current-go,.nvu-opg-current:enabled .nvu-opg-current-icon) {
   color: #fff;
 }
 html.dark:root body .nvu-opg .nvu-opg-current:enabled {
-  background-image: linear-gradient(100deg,#006f6a,#06d1c6 32%,#005b59 72%,#0a3e40);
-  box-shadow: 0 0 9px #00dbcd28;
+  background-image: linear-gradient(100deg,#3a4244,#5f6a6c 32%,#2f3537 72%,#272c2d);
+  box-shadow: 0 2px 10px rgba(0,0,0,.3);
   border-radius: 12px; clip-path: none;
 }
 html.dark:root body .nvu-opg .nvu-opg-current:enabled::before {
   border-radius: 11px; clip-path: none;
-  background: radial-gradient(ellipse 66% 50% at 50% -9%,#00eee72e,transparent),var(--opg-current-fill);
+  background: radial-gradient(ellipse 66% 50% at 50% -9%,#00eee714,transparent),var(--opg-current-fill);
 }
 html.dark:root .nvu-opg-road { color: #14f6e7; filter: drop-shadow(0 0 2px #00e7e0bb); }
 html.dark:root .nvu-opg-current:enabled .nvu-opg-current-go {
   border: 1px solid #1dfdf1;
-  box-shadow: 0 0 4px #10f6eb,0 0 12px #00e6d86b,inset 0 0 9px #00e6d850;
-  background: #032324b8;
+  box-shadow: 0 0 4px #10f6eb80,inset 0 0 6px #00e6d830;
+  background: #1a1d1db8;
 }
 html.dark:root .nvu-opg .nvu-opg-feature:enabled {
   border-left-color: #0ae7dc;
-  box-shadow: inset 2px 0 5px #0ce8df44,0 0 6px #14e9de26;
+  box-shadow: inset 2px 0 4px #0ce8df2a;
 }
 html.dark:root .nvu-opg .nvu-opg-shortcut-accent {
   box-shadow: 0 0 5px #00e6dd,0 -1px 10px #00e6ddaa;
   clip-path: none; transform: skewX(-27deg);
 }
-html.dark:root .nvu-opg-shortcuts { filter: drop-shadow(0 2px 3px #00d4cb44); }
+html.dark:root .nvu-opg-shortcuts { filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
 html.dark:root .nvu-opg-heading-slashes > span { width: calc(6 * var(--u)); clip-path: none; transform: skewX(-22deg); }
 html.dark:root .nvu-opg-heading-rule::after { width: 20%; background: linear-gradient(90deg,transparent,#11f6ea,#fff,#11f6ea,transparent); }
 html.dark:root body .nvu-driver-surface .nvu-opg-heading-rule { filter: drop-shadow(0 0 3px #04eee9); }

@@ -200,8 +200,8 @@ await check("Indicador à esquerda do sino, sem salto e sem sobreposição",asyn
   await check("Tema do Painel do motorista na Central em pé (escuro): fundo sob o cabeçalho, dock petróleo e cartão do resumo encaixado na aba", async () => {
     await setTheme("dark"); assert.equal(await rota(), true);
     const s = await shellBg();
-    assert.equal(s.header, "rgb(1, 20, 22)", JSON.stringify(s)); assert.match(s.headerImage, /radial-gradient/, JSON.stringify(s));
-    assert.match(s.shell, /rgb\(1, 20, 22\)/, "o fundo da página é o petróleo do Painel: " + JSON.stringify(s)); assert.match(s.dock, /linear-gradient\(105deg/, JSON.stringify(s));
+    assert.equal(s.header, "rgb(19, 22, 22)", JSON.stringify(s)); assert.match(s.headerImage, /radial-gradient/, JSON.stringify(s));
+    assert.match(s.shell, /rgb\(19, 22, 22\)/, "o fundo da página é o grafite do Painel: " + JSON.stringify(s)); assert.match(s.dock, /linear-gradient\(105deg/, JSON.stringify(s));
     const l = await cgLayout();
     assert.match(l.path, /^M16 /, JSON.stringify(l)); assert.equal(l.viewBox, `-1 -1 ${l.summary.width} ${l.summary.height}`);
     assert(Math.abs(l.tab.top - l.summary.top) <= 1 && Math.abs(l.tab.right - l.summary.right) <= 1, "aba do período encaixada no canto do cartão: " + JSON.stringify(l));
@@ -259,11 +259,11 @@ await check("Indicador à esquerda do sino, sem salto e sem sobreposição",asyn
     await page.evaluate(() => window.__go("/admin/fleet", { state: { activeTab: "fleet" } })); await page.waitForFunction(() => window.__route.state?.activeTab === "fleet"); await frame();
     assert.equal(await rota(), true, "aba Frota");
     // 1.0.706: as telas de gestão aprovadas (Frota incluída) usam em pé o mesmo piso petróleo da Central.
-    assert.equal((await shellBg()).header, "rgb(1, 20, 22)", "a Frota em pé usa o tema aprovado da gestão");
+    assert.equal((await shellBg()).header, "rgb(19, 22, 22)", "a Frota em pé usa o tema aprovado da gestão");
     const fleet = await page.evaluate(() => { const h = [...document.querySelectorAll(".nvu-workspace-page-heading h1")].find(n => n.getClientRects().length); return h && { text: h.textContent, font: getComputedStyle(h).fontFamily, transform: getComputedStyle(h).textTransform }; });
     assert(fleet, "Frota has its page title"); assert.match(fleet.font, /Saira NVU/); assert.equal(fleet.transform, "uppercase");
     await page.evaluate(() => window.__go("/admin/fleet", { state: { activeTab: "operations" } })); await page.getByTestId("management-dashboard").waitFor(); await frame();
-    assert.equal(await rota(), true); assert.equal((await shellBg()).header, "rgb(1, 20, 22)");
+    assert.equal(await rota(), true); assert.equal((await shellBg()).header, "rgb(19, 22, 22)");
     await page.locator(".nvu-cg-card", { hasText: "Trabalhos ativos" }).click(); await frame();
     assert.equal(await page.locator("[data-testid=management-dashboard]:visible").count(), 0);
     assert.equal(await rota(), true, "Trabalhos ativos");
@@ -281,8 +281,8 @@ await check("Indicador à esquerda do sino, sem salto e sem sobreposição",asyn
     const s = await page.evaluate(() => { const q = s => document.querySelector(s), cs = s => getComputedStyle(q(s)); return { shell: cs(".nvu-workspace-shell").backgroundImage, header: cs(".nvu-admin-header").backgroundImage,
       h1: cs(".nvu-workspace-page-title h1").color, marker: getComputedStyle(q(".nvu-central-company-name"), "::before").backgroundColor, frame: cs(".nvu-cg-frame-line").stroke, tile: cs(".nvu-cg-tile").clipPath,
       badge: cs(".nvu-cg-badge").backgroundColor, value: cs(".nvu-cg-value").color }; });
-    assert.match(s.shell, /rgb\(235, 243, 243\)/, JSON.stringify(s)); assert.match(s.header, /rgb\(235, 243, 243\)/, JSON.stringify(s));
-    assert.equal(s.h1, "rgb(11, 42, 44)"); assert.equal(s.marker, "rgb(15, 118, 128)"); assert.match(s.frame, /rgba\(15, 118, 128/); assert.match(s.tile, /^polygon/); assert.equal(s.badge, "rgb(15, 118, 128)"); assert.equal(s.value, "rgb(11, 42, 44)");
+    assert.match(s.shell, /rgb\(242, 244, 244\)/, JSON.stringify(s)); assert.match(s.header, /rgb\(242, 244, 244\)/, JSON.stringify(s));
+    assert.equal(s.h1, "rgb(32, 36, 36)"); assert.equal(s.marker, "rgb(15, 118, 128)"); assert.match(s.frame, /rgba\(15, 118, 128/); assert.match(s.tile, /^polygon/); assert.equal(s.badge, "rgb(44, 51, 54)"); assert.equal(s.value, "rgb(32, 36, 36)");
     const l = await cgLayout(); assert(l.page <= 2 && [...l.wide, ...l.tiles].every(c => !c.clipped && c.box.bottom <= l.dock.top - 8), JSON.stringify(l));
     await page.screenshot({ path: path.join(output, "central-claro.png") });
   });

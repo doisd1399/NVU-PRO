@@ -7,13 +7,13 @@
   --central-paper: var(--nvu-surface, #fff);
   --central-soft: var(--nvu-strip, #eaeaea);
   --central-card: color-mix(in srgb, var(--central-paper) 55%, var(--central-soft));
-  --central-highlight: var(--nvu-accent-soft, #e2efef);
+  --central-highlight: var(--nvu-accent-soft, #e7eaea);
   --central-line: var(--nvu-line, #dedfe0);
   --central-text: var(--nvu-text, #171717);
   --central-muted: var(--nvu-muted, #66696c);
   --central-accent: var(--nvu-accent, #0f7680);
   --central-track: #e3e4e5;
-  --central-arrow: #0d282a;
+  --central-arrow: #202424;
   --central-warning: var(--nvu-operation-warning, #b8660d);
   /* Vehicle photo of an operation card: the same proportion in "Trabalhos ativos" and in the driver's "Painel do motorista". */
   --central-photo-ratio: 2.3;
@@ -182,7 +182,7 @@ body .nvu-central-shell .nvu-admin-shell-content > main > div:first-child { padd
 .nvu-central-dialog-body input { display: block; width: 100%; margin-top: 5px; padding: 10px; border: 1px solid var(--central-line); border-radius: 8px; color: var(--central-text); background: var(--central-soft); font-size: 16px; }
 .nvu-central-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .nvu-central-dialog-actions > button, .nvu-central-dialog-actions > a { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 8px 12px; border: 1px solid var(--central-line); border-radius: 8px; color: var(--central-text); background: var(--central-soft); font-size: 12px; text-decoration: none; }
-.nvu-central-dialog-actions > button[data-primary="true"] { background: var(--central-accent); color: #071d1e; border-color: transparent; font-weight: 600; }
+.nvu-central-dialog-actions > button[data-primary="true"] { background: var(--central-accent); color: #191c1d; border-color: transparent; font-weight: 600; }
 .nvu-central-dialog-actions > button[data-danger="true"] { color: #cf3d4c; }
 .nvu-central-dialog button:disabled { opacity: .5; }
 .nvu-central-info-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -430,7 +430,7 @@ body .nvu-landscape-central .nvu-central-company-row { grid-column: 1; grid-row:
 .nvu-central-partnership-strip strong { font-weight: 650; color: var(--central-text); }
 /* Selo "Parceria" (B2P) ao lado do nome da operação. */
 .nvu-partnership-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
-  background: var(--central-highlight, #e2efef); color: var(--central-accent, #0f7680); vertical-align: 1px; }
+  background: var(--central-highlight, #e7eaea); color: var(--central-accent, #0f7680); vertical-align: 1px; }
 
 /* Desktop / janela larga (Windows): a foto do veículo preenche a caixa, sem faixas cinzas ao redor. Todas as fotos têm o mesmo tamanho
    compacto (1.0.683): a caixa segue a proporção padrão (--central-photo-ratio) em qualquer tela, seja qual for a proporção da foto
@@ -457,7 +457,7 @@ body .nvu-landscape-central .nvu-central-company-row { grid-column: 1; grid-row:
 .nvu-central-request-id small { font-size: 12px; color: var(--central-muted); }
 .nvu-central-request-actions { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 8px; padding-top: 12px; border-top: 1px solid var(--central-line); }
 .nvu-central-request-actions > button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 10px; border: 1px solid var(--central-line); border-radius: 9px; color: var(--central-text); background: transparent; font-size: 13px; cursor: pointer; }
-.nvu-central-request-actions > button[data-primary="true"] { background: var(--central-accent); color: #071d1e; border-color: transparent; font-weight: 650; }
+.nvu-central-request-actions > button[data-primary="true"] { background: var(--central-accent); color: #191c1d; border-color: transparent; font-weight: 650; }
 .nvu-central-request-actions > button[data-danger="true"] { color: #cf3d4c; }
 
 /* Números da Central sem contagem: o valor confirmado aparece direto, na mesma caixa e tipografia (herdada do número). */

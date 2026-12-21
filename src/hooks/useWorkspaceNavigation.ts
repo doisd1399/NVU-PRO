@@ -1,4 +1,6 @@
+import { useContext } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { RealLocationContext } from "../lib/realLocation";
 import { commitNavigation } from "../lib/navigationTransition";
 import { useSessionStore } from "../context/AppContext";
 import { preloadFleetPanel, preloadRoute } from "../lib/routePreload";
@@ -6,7 +8,9 @@ import { isCentralToolView, isWorkspaceSubpage, workspaceDockActive, workspaceDo
 
 export function useWorkspaceNavigation(requestedRole?: WorkspaceDockRole) {
   const { currentUser, activeRole } = useSessionStore();
-  const location = useLocation(), navigate = useNavigate();
+  // Local real (com o Ranking aberto as rotas desenham o fundo): a dock única marca o Ranking como ativo.
+  const routed = useLocation(), real = useContext(RealLocationContext), navigate = useNavigate();
+  const location = real ?? routed;
   const role = requestedRole || workspaceDockRole(location.pathname, location.state, activeRole);
   const active = workspaceDockActive(location.pathname, location.state, role);
   // Estando numa subpágina (ou numa ferramenta da Central), o item ativo leva de volta à raiz dele.

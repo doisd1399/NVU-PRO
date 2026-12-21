@@ -5,75 +5,81 @@
 
 /* ── tokens ── */
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) {
-  --gx-teal: #19e3d6; --gx-teal2: #0fb8ad; --gx-text: #f2f7f7; --gx-muted: #a9bdbd; --gx-soft: #d6e6e5;
-  --gx-edge: rgba(40,205,195,.17); --gx-edge-acc: rgba(40,205,195,.36); --gx-glow: rgba(25,227,214,.6);
-  /* 1.0.707: cartões petróleo (nunca preto/grafite), na mesma família dos blocos da Central de gestão. */
-  --gx-fill: radial-gradient(85% 95% at 0 0,rgba(16,104,104,.3),transparent 70%),linear-gradient(170deg,#073133,#042325);
+  --gx-teal: #19e3d6; --gx-teal2: #0fb8ad; --gx-text: #f4f5f5; --gx-muted: #afb6b7; --gx-soft: #dbe0e1;
+  --gx-edge: rgba(255,255,255,.085); --gx-edge-acc: rgba(40,205,195,.3); --gx-glow: rgba(25,227,214,.6);
+  /* 1.0.708: cartões grafite (não preto) com o verde-água só nos acentos; antes petróleo, que deixava tudo azul. */
+  --gx-fill: radial-gradient(85% 95% at 0 0,rgba(56,64,65,.3),transparent 70%),linear-gradient(170deg,#212526,#1a1e1e);
   --gx-slashes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='28' viewBox='0 0 48 28'%3E%3Cfilter id='g' x='-60%' y='-60%' width='220%' height='220%'%3E%3CfeDropShadow dx='0' dy='0' stdDeviation='2.8' flood-color='rgba(25,227,214,.9)'/%3E%3C/filter%3E%3Cg fill='%2319e3d6' filter='url(%23g)'%3E%3Canimate attributeName='opacity' values='.8;1;.9;.8' keyTimes='0;.38;.68;1' dur='2.6s' repeatCount='indefinite'/%3E%3Cpath d='M13.12 6H20.12L13 22H6z M24.12 6H31.12L24 22H17z M35.12 6H42.12L35 22H28z'/%3E%3C/g%3E%3C/svg%3E");
-  /* 1.0.707: a paleta grafite das rotas retidas (#0e1011/#191b1c) não vale aqui: página transparente sobre o piso petróleo, superfícies petróleo. */
+  /* Página transparente sobre o piso grafite da gestão. */
   --nvu-page: transparent; --color-nvu-page: transparent; --driver-text: var(--gx-text); --driver-muted: var(--gx-muted); --driver-line: var(--gx-edge); --driver-accent: var(--gx-teal); --rh-bg: transparent; --rh-band: transparent;
-  --gx-fill-in: rgba(120,235,228,.05);
-  --gx-fill-acc: radial-gradient(90% 70% at 0 0,rgba(12,80,80,.45),transparent 70%),linear-gradient(165deg,#062a2c,#031719);
-  --gx-seg: rgba(255,255,255,.04); --gx-seg-on: radial-gradient(90% 90% at 0 0,rgba(14,110,110,.55),transparent 75%),#04302f;
-  --gx-btn: linear-gradient(180deg,#2af0e2,#12bdb1); --gx-btn-text: #032224; --gx-btn-glow: 0 0 14px rgba(25,227,214,.3);
+  --gx-fill-in: rgba(255,255,255,.035);
+  --gx-fill-acc: radial-gradient(90% 70% at 0 0,rgba(46,51,53,.45),transparent 70%),linear-gradient(165deg,#1e2122,#151819);
+  --gx-seg: rgba(255,255,255,.04); --gx-seg-on: linear-gradient(180deg,#2b3133,#222729);
+  --gx-btn: linear-gradient(180deg,#eef1f1,#d2d8d8); --gx-btn-text: #121617; --gx-btn-glow: 0 2px 10px rgba(0,0,0,.35);
+  /* 1.0.708: valores de ganhos em verde abacate. */
+  --gx-money: #a6cc3c; --gx-chip: #dde3e3; --gx-chip-text: #121617;
   --gx-track: rgba(255,255,255,.07); --gx-bar: linear-gradient(90deg,#11b3a8,#19e3d6);
   --gx-warn: #ffb45c; --gx-warn-edge: rgba(255,159,46,.45); --gx-warn-fill: rgba(255,159,46,.07);
   --gx-k: 11px;
 }
 html:root:not(.dark) body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) {
-  --gx-teal: #0f7680; --gx-teal2: #0f8a8f; --gx-text: #0b2a2c; --gx-muted: #4f6d6e; --gx-soft: #31504f;
-  --gx-edge: rgba(15,118,128,.17); --gx-edge-acc: rgba(15,118,128,.32); --gx-glow: rgba(15,118,128,.3);
-  --gx-fill: linear-gradient(180deg,#ffffff,#f6faf9);
+  --gx-teal: #0f7680; --gx-teal2: #0f8a8f; --gx-text: #181b1c; --gx-muted: #596163; --gx-soft: #3a4244;
+  --gx-edge: rgba(20,28,30,.12); --gx-edge-acc: rgba(15,118,128,.3); --gx-glow: rgba(15,118,128,.3);
+  --gx-fill: linear-gradient(180deg,#ffffff,#f7f8f9);
   --gx-slashes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='28' viewBox='0 0 48 28'%3E%3Cfilter id='g' x='-60%' y='-60%' width='220%' height='220%'%3E%3CfeDropShadow dx='0' dy='0' stdDeviation='1.6' flood-color='rgba(15,118,128,.32)'/%3E%3C/filter%3E%3Cg fill='%230f7680' filter='url(%23g)'%3E%3Canimate attributeName='opacity' values='.82;1;.9;.82' keyTimes='0;.38;.68;1' dur='2.6s' repeatCount='indefinite'/%3E%3Cpath d='M13.12 6H20.12L13 22H6z M24.12 6H31.12L24 22H17z M35.12 6H42.12L35 22H28z'/%3E%3C/g%3E%3C/svg%3E");
   --nvu-page: transparent; --color-nvu-page: transparent; --driver-text: var(--gx-text); --driver-muted: var(--gx-muted); --driver-line: var(--gx-edge); --driver-accent: var(--gx-teal); --rh-bg: transparent; --rh-band: transparent;
-  --gx-fill-in: rgba(15,118,128,.045);
-  --gx-fill-acc: radial-gradient(90% 70% at 0 0,rgba(18,170,165,.12),transparent 70%),linear-gradient(165deg,#eef6f5,#f8fbfa);
-  --gx-seg: rgba(15,118,128,.06); --gx-seg-on: radial-gradient(90% 90% at 0 0,rgba(18,170,165,.18),transparent 75%),#e3f1f0;
-  --gx-btn: linear-gradient(180deg,#14a69e,#0f7f86); --gx-btn-text: #ffffff; --gx-btn-glow: 0 2px 8px rgba(15,118,128,.22);
+  --gx-fill-in: rgba(20,28,30,.035);
+  --gx-fill-acc: radial-gradient(90% 70% at 0 0,rgba(20,28,30,.04),transparent 70%),linear-gradient(165deg,#f1f3f3,#f9fafa);
+  --gx-seg: rgba(20,28,30,.05); --gx-seg-on: linear-gradient(180deg,#ffffff,#eceff0);
+  --gx-btn: linear-gradient(180deg,#323a3d,#202527); --gx-btn-text: #ffffff; --gx-btn-glow: 0 2px 8px rgba(0,0,0,.18);
+  --gx-money: #5a7d0f; --gx-chip: #2c3336; --gx-chip-text: #ffffff;
   --gx-track: rgba(15,118,128,.12); --gx-bar: linear-gradient(90deg,#0f8a8f,#14b3ab);
   --gx-warn: #b45309; --gx-warn-edge: rgba(217,119,6,.4); --gx-warn-fill: rgba(245,158,11,.08);
 }
-/* 1.0.707: superfícies petróleo só no escuro (no claro ficam as do tema claro). */
+/* 1.0.708: superfícies grafite só no escuro (no claro ficam as do tema claro). */
 html.dark:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) {
-  --nvu-surface: #062124; --color-nvu-surface: #062124; --rh-panel: #062124; --color-slate-900: #062124; --color-gray-900: #062124;
-  --nvu-strip: #0a2b2d; --color-nvu-strip: #0a2b2d; --nvu-elevated: #0a2b2d; --rh-soft: #0a2b2d; --color-slate-800: #0a2b2d; --color-gray-800: #0a2b2d;
-  --color-slate-950: #031719; --color-gray-950: #031719;
-  --nvu-line: #18393b; --color-nvu-line: #18393b; --rh-line: #18393b; --nvu-control-line: #2f5a5c; --nvu-track: #18393b;
+  --nvu-surface: #1b1e1f; --color-nvu-surface: #1b1e1f; --rh-panel: #1b1e1f; --color-slate-900: #1b1e1f; --color-gray-900: #1b1e1f;
+  --nvu-strip: #202424; --color-nvu-strip: #202424; --nvu-elevated: #202424; --rh-soft: #202424; --color-slate-800: #202424; --color-gray-800: #202424;
+  --color-slate-950: #151819; --color-gray-950: #151819;
+  --nvu-line: #2a3031; --color-nvu-line: #2a3031; --rh-line: #2a3031; --nvu-control-line: #3b4244; --nvu-track: #2a3031;
 }
 html:root body:has(:is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope) > [data-gx="portrait"]:is([data-nvu-active-route="true"] *, :not([data-nvu-retained-route] *))) > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) {
-  --gx-teal: #19e3d6; --gx-teal2: #0fb8ad; --gx-text: #f2f7f7; --gx-muted: #a9bdbd; --gx-soft: #d6e6e5;
-  --gx-edge: rgba(40,205,195,.17); --gx-edge-acc: rgba(40,205,195,.36); --gx-glow: rgba(25,227,214,.6);
-  /* 1.0.707: cartões petróleo (nunca preto/grafite), na mesma família dos blocos da Central de gestão. */
-  --gx-fill: radial-gradient(85% 95% at 0 0,rgba(16,104,104,.3),transparent 70%),linear-gradient(170deg,#073133,#042325);
+  --gx-teal: #19e3d6; --gx-teal2: #0fb8ad; --gx-text: #f4f5f5; --gx-muted: #afb6b7; --gx-soft: #dbe0e1;
+  --gx-edge: rgba(255,255,255,.085); --gx-edge-acc: rgba(40,205,195,.3); --gx-glow: rgba(25,227,214,.6);
+  /* 1.0.708: cartões grafite (não preto) com o verde-água só nos acentos; antes petróleo, que deixava tudo azul. */
+  --gx-fill: radial-gradient(85% 95% at 0 0,rgba(56,64,65,.3),transparent 70%),linear-gradient(170deg,#212526,#1a1e1e);
   --gx-slashes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='28' viewBox='0 0 48 28'%3E%3Cfilter id='g' x='-60%' y='-60%' width='220%' height='220%'%3E%3CfeDropShadow dx='0' dy='0' stdDeviation='2.8' flood-color='rgba(25,227,214,.9)'/%3E%3C/filter%3E%3Cg fill='%2319e3d6' filter='url(%23g)'%3E%3Canimate attributeName='opacity' values='.8;1;.9;.8' keyTimes='0;.38;.68;1' dur='2.6s' repeatCount='indefinite'/%3E%3Cpath d='M13.12 6H20.12L13 22H6z M24.12 6H31.12L24 22H17z M35.12 6H42.12L35 22H28z'/%3E%3C/g%3E%3C/svg%3E");
-  /* 1.0.707: a paleta grafite das rotas retidas (#0e1011/#191b1c) não vale aqui: página transparente sobre o piso petróleo, superfícies petróleo. */
+  /* Página transparente sobre o piso grafite da gestão. */
   --nvu-page: transparent; --color-nvu-page: transparent; --driver-text: var(--gx-text); --driver-muted: var(--gx-muted); --driver-line: var(--gx-edge); --driver-accent: var(--gx-teal); --rh-bg: transparent; --rh-band: transparent;
-  --gx-fill-in: rgba(120,235,228,.05);
-  --gx-fill-acc: radial-gradient(90% 70% at 0 0,rgba(12,80,80,.45),transparent 70%),linear-gradient(165deg,#062a2c,#031719);
-  --gx-seg: rgba(255,255,255,.04); --gx-seg-on: radial-gradient(90% 90% at 0 0,rgba(14,110,110,.55),transparent 75%),#04302f;
-  --gx-btn: linear-gradient(180deg,#2af0e2,#12bdb1); --gx-btn-text: #032224; --gx-btn-glow: 0 0 14px rgba(25,227,214,.3);
+  --gx-fill-in: rgba(255,255,255,.035);
+  --gx-fill-acc: radial-gradient(90% 70% at 0 0,rgba(46,51,53,.45),transparent 70%),linear-gradient(165deg,#1e2122,#151819);
+  --gx-seg: rgba(255,255,255,.04); --gx-seg-on: linear-gradient(180deg,#2b3133,#222729);
+  --gx-btn: linear-gradient(180deg,#eef1f1,#d2d8d8); --gx-btn-text: #121617; --gx-btn-glow: 0 2px 10px rgba(0,0,0,.35);
+  /* 1.0.708: valores de ganhos em verde abacate. */
+  --gx-money: #a6cc3c; --gx-chip: #dde3e3; --gx-chip-text: #121617;
   --gx-track: rgba(255,255,255,.07); --gx-bar: linear-gradient(90deg,#11b3a8,#19e3d6);
   --gx-warn: #ffb45c; --gx-warn-edge: rgba(255,159,46,.45); --gx-warn-fill: rgba(255,159,46,.07);
   --gx-k: 11px;
 }
 html:root:not(.dark) body:has(:is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope) > [data-gx="portrait"]:is([data-nvu-active-route="true"] *, :not([data-nvu-retained-route] *))) > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) {
-  --gx-teal: #0f7680; --gx-teal2: #0f8a8f; --gx-text: #0b2a2c; --gx-muted: #4f6d6e; --gx-soft: #31504f;
-  --gx-edge: rgba(15,118,128,.17); --gx-edge-acc: rgba(15,118,128,.32); --gx-glow: rgba(15,118,128,.3);
-  --gx-fill: linear-gradient(180deg,#ffffff,#f6faf9);
+  --gx-teal: #0f7680; --gx-teal2: #0f8a8f; --gx-text: #181b1c; --gx-muted: #596163; --gx-soft: #3a4244;
+  --gx-edge: rgba(20,28,30,.12); --gx-edge-acc: rgba(15,118,128,.3); --gx-glow: rgba(15,118,128,.3);
+  --gx-fill: linear-gradient(180deg,#ffffff,#f7f8f9);
   --gx-slashes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='28' viewBox='0 0 48 28'%3E%3Cfilter id='g' x='-60%' y='-60%' width='220%' height='220%'%3E%3CfeDropShadow dx='0' dy='0' stdDeviation='1.6' flood-color='rgba(15,118,128,.32)'/%3E%3C/filter%3E%3Cg fill='%230f7680' filter='url(%23g)'%3E%3Canimate attributeName='opacity' values='.82;1;.9;.82' keyTimes='0;.38;.68;1' dur='2.6s' repeatCount='indefinite'/%3E%3Cpath d='M13.12 6H20.12L13 22H6z M24.12 6H31.12L24 22H17z M35.12 6H42.12L35 22H28z'/%3E%3C/g%3E%3C/svg%3E");
   --nvu-page: transparent; --color-nvu-page: transparent; --driver-text: var(--gx-text); --driver-muted: var(--gx-muted); --driver-line: var(--gx-edge); --driver-accent: var(--gx-teal); --rh-bg: transparent; --rh-band: transparent;
-  --gx-fill-in: rgba(15,118,128,.045);
-  --gx-fill-acc: radial-gradient(90% 70% at 0 0,rgba(18,170,165,.12),transparent 70%),linear-gradient(165deg,#eef6f5,#f8fbfa);
-  --gx-seg: rgba(15,118,128,.06); --gx-seg-on: radial-gradient(90% 90% at 0 0,rgba(18,170,165,.18),transparent 75%),#e3f1f0;
-  --gx-btn: linear-gradient(180deg,#14a69e,#0f7f86); --gx-btn-text: #ffffff; --gx-btn-glow: 0 2px 8px rgba(15,118,128,.22);
+  --gx-fill-in: rgba(20,28,30,.035);
+  --gx-fill-acc: radial-gradient(90% 70% at 0 0,rgba(20,28,30,.04),transparent 70%),linear-gradient(165deg,#f1f3f3,#f9fafa);
+  --gx-seg: rgba(20,28,30,.05); --gx-seg-on: linear-gradient(180deg,#ffffff,#eceff0);
+  --gx-btn: linear-gradient(180deg,#323a3d,#202527); --gx-btn-text: #ffffff; --gx-btn-glow: 0 2px 8px rgba(0,0,0,.18);
+  --gx-money: #5a7d0f; --gx-chip: #2c3336; --gx-chip-text: #ffffff;
   --gx-track: rgba(15,118,128,.12); --gx-bar: linear-gradient(90deg,#0f8a8f,#14b3ab);
   --gx-warn: #b45309; --gx-warn-edge: rgba(217,119,6,.4); --gx-warn-fill: rgba(245,158,11,.08);
 }
 html.dark:root body:has(:is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope) > [data-gx="portrait"]:is([data-nvu-active-route="true"] *, :not([data-nvu-retained-route] *))) > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) {
-  --nvu-surface: #062124; --color-nvu-surface: #062124; --rh-panel: #062124; --color-slate-900: #062124; --color-gray-900: #062124;
-  --nvu-strip: #0a2b2d; --color-nvu-strip: #0a2b2d; --nvu-elevated: #0a2b2d; --rh-soft: #0a2b2d; --color-slate-800: #0a2b2d; --color-gray-800: #0a2b2d;
-  --color-slate-950: #031719; --color-gray-950: #031719;
-  --nvu-line: #18393b; --color-nvu-line: #18393b; --rh-line: #18393b; --nvu-control-line: #2f5a5c; --nvu-track: #18393b;
+  --nvu-surface: #1b1e1f; --color-nvu-surface: #1b1e1f; --rh-panel: #1b1e1f; --color-slate-900: #1b1e1f; --color-gray-900: #1b1e1f;
+  --nvu-strip: #202424; --color-nvu-strip: #202424; --nvu-elevated: #202424; --rh-soft: #202424; --color-slate-800: #202424; --color-gray-800: #202424;
+  --color-slate-950: #151819; --color-gray-950: #151819;
+  --nvu-line: #2a3031; --color-nvu-line: #2a3031; --rh-line: #2a3031; --nvu-control-line: #3b4244; --nvu-track: #2a3031;
 }
 
 /* ── títulos de seção: marcador, Saira itálica em caixa alta e faixa com traços ── */
@@ -178,7 +184,7 @@ html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-fleet-folder-head > button > span.truncate::before { content: ""; flex: none; width: 5px; height: 19px; background: var(--gx-teal); box-shadow: 0 0 8px var(--gx-glow); margin-right: 10px; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-fleet-folder-head > button > span.rounded-full {
   min-width: 22px; height: 20px; padding: 0 6px !important; border-radius: 5px !important; transform: skewX(-10deg);
-  background: var(--gx-teal) !important; color: var(--gx-btn-text) !important; font: italic 800 13px/20px var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; text-align: center;
+  background: var(--gx-chip) !important; color: var(--gx-chip-text) !important; font: italic 800 13px/20px var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; text-align: center;
 }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-fleet-asset-card .grid.h-10.w-10 { --gx-cut: 8px; border-radius: 0 !important; clip-path: polygon(var(--gx-cut) 0,100% 0,100% calc(100% - var(--gx-cut)),calc(100% - var(--gx-cut)) 100%,0 100%,0 var(--gx-cut)); background: var(--gx-fill-in) !important; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-fleet-asset-card :is(p, h3, span).font-bold, html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-fleet-asset-card .font-semibold { color: var(--gx-text); }
@@ -193,10 +199,10 @@ html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):
   color: var(--gx-text) !important; font: italic 800 17px/1.15 var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; font-stretch: 82%;
   letter-spacing: .2px; text-transform: uppercase;
 }
-/* contador em faixa inclinada verde-água (pastas, conquistas) */
+/* contador em faixa inclinada neutra (pastas, conquistas) */
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) :is(.nvu-gx-chip, .nvu-ops-list > div > div:first-child span[class*="rounded-full"]) {
   min-width: 22px; height: 20px; padding: 0 6px !important; border-radius: 5px !important; transform: skewX(-10deg);
-  background: var(--gx-teal) !important; color: var(--gx-btn-text) !important; font: italic 800 13px/20px var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; text-align: center;
+  background: var(--gx-chip) !important; color: var(--gx-chip-text) !important; font: italic 800 13px/20px var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; text-align: center;
 }
 
 /* ── Operações ── */
@@ -205,7 +211,7 @@ html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-ops-auto > p { color: var(--gx-muted) !important; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-ops-auto > div:first-child > button { min-height: 34px; padding: 0 12px !important; font-size: 13px !important; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-ops-auto details summary { color: var(--gx-text) !important; }
-html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-ops-auto details ol li > span:first-child { border-radius: 0 !important; transform: skewX(-10deg); background: var(--gx-teal) !important; color: var(--gx-btn-text) !important; font-family: var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; font-style: italic; font-weight: 800 !important; }
+html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-ops-auto details ol li > span:first-child { border-radius: 0 !important; transform: skewX(-10deg); background: var(--gx-chip) !important; color: var(--gx-chip-text) !important; font-family: var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; font-style: italic; font-weight: 800 !important; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-ops-auto details :is(div, p).rounded-lg, html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-ops-auto details p.rounded-lg { border-radius: 0 !important; background: var(--gx-fill-in) !important; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-ops-toolbar input, html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-ops-toolbar .nvu-modal-select { height: 44px !important; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-ops-toolbar > .grid { grid-template-columns: 1fr 1.25fr !important; }
@@ -234,9 +240,9 @@ html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-trip-card-meta span[class*="text-[11px]"] { font-size: 13.5px !important; font-weight: 700 !important; color: var(--gx-text) !important; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-trip-card-number > div { color: var(--gx-text) !important; font: italic 800 18px/1 var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; background: transparent !important; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-trip-card-divider { background: var(--gx-edge) !important; }
-html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-trip-card-money { --gx-cut: 6px; padding: 3px 9px !important; border: 1px solid var(--gx-edge-acc); background: var(--gx-fill-in);
+html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-trip-card-money { --gx-cut: 6px; padding: 3px 9px !important; border: 1px solid color-mix(in srgb,var(--gx-money) 38%,transparent); background: color-mix(in srgb,var(--gx-money) 7%,transparent);
   clip-path: polygon(var(--gx-cut) 0,100% 0,100% calc(100% - var(--gx-cut)),calc(100% - var(--gx-cut)) 100%,0 100%,0 var(--gx-cut)); }
-html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-trip-card-money > span { color: var(--gx-teal) !important; font: italic 800 14px/1.2 var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; }
+html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-trip-card-money > span { color: var(--gx-money) !important; font: italic 800 14px/1.2 var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-trip-card-actions > div:first-child { background: transparent !important; border: 0 !important; color: var(--gx-text) !important; font: italic 800 14px/24px var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-trip-action { --gx-cut: 5px; width: 30px !important; height: 28px !important; border: 1px solid var(--gx-edge) !important; border-radius: 0 !important; background: var(--gx-fill-in) !important;
   clip-path: polygon(var(--gx-cut) 0,100% 0,100% calc(100% - var(--gx-cut)),calc(100% - var(--gx-cut)) 100%,0 100%,0 var(--gx-cut)); }
@@ -253,7 +259,7 @@ html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-company-report-tiles > div { padding: 9px 11px !important; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-company-report-tiles > div > :first-child { letter-spacing: 1.6px; text-transform: uppercase; color: var(--gx-muted) !important; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-company-report-tiles > div :is([class*="emerald"], [class*="font-bold"]) { font-family: var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; font-style: italic; font-weight: 800 !important; font-size: 19px !important; }
-html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-company-report-tiles > div [class*="emerald"] { color: var(--gx-teal) !important; }
+html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-company-report-tiles > div [class*="emerald"] { color: var(--gx-money) !important; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-company-report-foot { border-color: var(--gx-edge) !important; }
 
 /* ── Perfil da empresa ── */
@@ -271,22 +277,22 @@ html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):
 
 /* ── Ranking (pódio com o formato original; só cores, molduras, números e lista) ── */
 html.dark:root body .nvu-ranking-page.nvu-gx-scope:has(> [data-gx="portrait"]) {
-  background: radial-gradient(120% 380px at 50% 110px, rgba(6,62,62,.40), transparent 70%) no-repeat,
-    radial-gradient(90% 260px at 50% 330px, rgba(8,80,80,.18), transparent 72%) no-repeat,
-    linear-gradient(180deg,#011416 0,#011315 150px,#011113 420px,#011012 100%) !important;
+  background: radial-gradient(120% 380px at 50% 110px, rgba(37,41,42,.40), transparent 70%) no-repeat,
+    radial-gradient(90% 260px at 50% 330px, rgba(44,50,51,.18), transparent 72%) no-repeat,
+    linear-gradient(180deg,#131616 0,#131516 150px,#121515 420px,#121415 100%) !important;
 }
 html.dark:root body .nvu-ranking-page.nvu-gx-scope:has(> [data-gx="portrait"]) :is(.nvu-ranking-app-header, .nvu-ranking-header) {
-  background: radial-gradient(120% 380px at 50% 110px, rgba(6,62,62,.40), transparent 70%) 0 0 / 100% 100vh no-repeat, #011416 !important; border-bottom-color: transparent !important;
+  background: radial-gradient(120% 380px at 50% 110px, rgba(37,41,42,.40), transparent 70%) 0 0 / 100% 100vh no-repeat, #131616 !important; border-bottom-color: transparent !important;
 }
 html.dark:root body .nvu-ranking-page.nvu-gx-scope:has(> [data-gx="portrait"]) .nvu-ranking-header { background: transparent !important; }
 html.dark:root body .nvu-ranking-page.nvu-gx-scope:has(> [data-gx="portrait"]) .nvu-workspace-dock-region nav.nvu-driver-dock {
-  --dock-edge: #215054;
-  background: radial-gradient(ellipse at bottom right,#0b292c,transparent 32%),linear-gradient(105deg,#102528,#0a1418 46%,#0a191b) !important;
-  box-shadow: inset 0 0 0 1px #1a3538, inset 0 -1px 6px #00dbce14 !important;
+  --dock-edge: #373e40;
+  background: radial-gradient(ellipse at bottom right,#202424,transparent 32%),linear-gradient(105deg,#202425,#181b1b 46%,#191c1d) !important;
+  box-shadow: inset 0 0 0 1px #2a2f30, inset 0 -1px 6px #00dbce14 !important;
 }
 html:root:not(.dark) body .nvu-ranking-page.nvu-gx-scope:has(> [data-gx="portrait"]),
 html:root:not(.dark) body .nvu-ranking-page.nvu-gx-scope:has(> [data-gx="portrait"]) .nvu-ranking-app-header {
-  background: linear-gradient(90deg,#ebf3f3,#f1f5f4 54%,#e9f2f2) !important; border-bottom-color: transparent !important;
+  background: linear-gradient(90deg,#eef0f0,#f2f4f4 54%,#eceeef) !important; border-bottom-color: transparent !important;
 }
 html:root:not(.dark) body .nvu-ranking-page.nvu-gx-scope:has(> [data-gx="portrait"]) .nvu-ranking-header { background: transparent !important; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-ranking-title-copy h1 { font: italic 800 26.5px/1 var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; font-stretch: 80%; letter-spacing: .2px; text-transform: uppercase; color: var(--gx-text) !important; }
@@ -314,7 +320,7 @@ html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-gamer-leaderboard, html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-gamer-previous-leader { border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; }
 /* pódio: o mesmo desenho, em petróleo escuro e sem o traço da borda */
 html.dark:root body .nvu-ranking-page.nvu-gx-scope:has(> [data-gx="portrait"]) .nvu-premium-podium {
-  --podium-edge: #061718; --podium-front: #0e2a2b; --podium-center: #1a4443; --podium-deck: #24524f; --podium-rim: transparent;
+  --podium-edge: #161919; --podium-front: #202425; --podium-center: #2f3436; --podium-deck: #383f40; --podium-rim: transparent;
 }
 html:root:not(.dark) body .nvu-ranking-page.nvu-gx-scope:has(> [data-gx="portrait"]) .nvu-premium-podium { --podium-rim: transparent; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-podium-portrait-shell { border-radius: 12px !important; border: 1px solid var(--gx-edge) !important; background: var(--gx-fill) !important; }
@@ -368,7 +374,7 @@ html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"])[data-gx-page] .nvu-central-title-count > h2 { color: var(--gx-text) !important; font: italic 800 17px/1.1 var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; font-stretch: 80%; text-transform: uppercase; letter-spacing: .2px; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"])[data-gx-page] .nvu-central-count {
   min-width: 22px; height: 20px; padding: 0 6px !important; border: 0 !important; border-radius: 5px !important; transform: skewX(-10deg);
-  background: var(--gx-teal) !important; color: var(--gx-btn-text) !important; font: italic 800 13px/20px var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; text-align: center;
+  background: var(--gx-chip) !important; color: var(--gx-chip-text) !important; font: italic 800 13px/20px var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; text-align: center;
 }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"])[data-gx-page] .nvu-central-subtitle { color: var(--gx-muted) !important; padding-left: 15px; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"])[data-gx-page] .nvu-central-job-list { gap: 10px !important; }
@@ -731,11 +737,11 @@ html:root body:has(:is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-sco
   clip-path: polygon(var(--gx-cut) 0,100% 0,100% calc(100% - var(--gx-cut)),calc(100% - var(--gx-cut)) 100%,0 100%,0 var(--gx-cut)); }
 
 /* 1.0.707: a faixa atrás da dock (região da dock do shell) segue o piso petróleo da página, sem o preto do shell */
-html.dark:root body:has(:is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope) > [data-gx="portrait"]:is([data-nvu-active-route="true"] *, :not([data-nvu-retained-route] *))) :is(.nvu-workspace-shell, .nvu-ranking-page) .nvu-workspace-dock-region { background: linear-gradient(180deg,#011315,#011012) !important; }
+html.dark:root body:has(:is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope) > [data-gx="portrait"]:is([data-nvu-active-route="true"] *, :not([data-nvu-retained-route] *))) :is(.nvu-workspace-shell, .nvu-ranking-page) .nvu-workspace-dock-region { background: linear-gradient(180deg,#131516,#121415) !important; }
 
 /* 1.0.707: formulário de operação (nova/editar) no visual da gestão, com a operação no topo */
 html.dark:root body .nvu-contract-form.nvu-gx-scope:has(> [data-gx="portrait"]) {
-  background: radial-gradient(120% 380px at 50% 60px, rgba(6,62,62,.40), transparent 70%) no-repeat, linear-gradient(180deg,#011416 0,#011113 420px,#011012 100%) !important;
+  background: radial-gradient(120% 380px at 50% 60px, rgba(37,41,42,.40), transparent 70%) no-repeat, linear-gradient(180deg,#131616 0,#121515 420px,#121415 100%) !important;
 }
-html:root:not(.dark) body .nvu-contract-form.nvu-gx-scope:has(> [data-gx="portrait"]) { background: linear-gradient(90deg,#ebf3f3,#f1f5f4 54%,#e9f2f2) !important; }
-html:root body:has(:is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope) > [data-gx="portrait"]:is([data-nvu-active-route="true"] *, :not([data-nvu-retained-route] *))) > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) .nvu-contract-options-layer > .fixed.inset-0:first-child { background: rgba(0,8,10,.62) !important; backdrop-filter: blur(2px); }
+html:root:not(.dark) body .nvu-contract-form.nvu-gx-scope:has(> [data-gx="portrait"]) { background: linear-gradient(90deg,#eef0f0,#f2f4f4 54%,#eceeef) !important; }
+html:root body:has(:is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope) > [data-gx="portrait"]:is([data-nvu-active-route="true"] *, :not([data-nvu-retained-route] *))) > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) .nvu-contract-options-layer > .fixed.inset-0:first-child { background: rgba(14,16,17,.62) !important; backdrop-filter: blur(2px); }

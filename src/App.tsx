@@ -5,6 +5,7 @@ import { VoiceContextBridge } from "./components/VoiceContextBridge";
 import { WindowsAutomationBridge } from "./components/WindowsAutomationBridge";
 import { WorkspaceSwipeNavigation } from "./components/WorkspaceSwipeNavigation";
 import { RetainedRankingOverlay } from "./components/common/RetainedRankingOverlay";
+import { RealLocationContext } from "./lib/realLocation";
 import { cacheProfileCover, startProfileCoverSync } from "./services/profileCoverService";
 import { getProfileCover } from "./services/profileCoverStore";
 import { resolveProfileCover } from "./lib/profileCover";
@@ -837,7 +838,7 @@ function AppRouteContent() {
   ]);
 
   return (
-    <>
+    <RealLocationContext.Provider value={location}>
       <WindowsAutomationBridge />
       <VoiceAssistantBridge />
       <VoiceAssistantEvents />
@@ -951,7 +952,7 @@ function AppRouteContent() {
           (Capacitor.isNativePlatform() || isMobileWebAndroidLike()) && "nvu-native-android",
         )}
       />
-    </>
+    </RealLocationContext.Provider>
   );
 }
 

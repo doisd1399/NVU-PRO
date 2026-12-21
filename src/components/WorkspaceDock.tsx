@@ -1,6 +1,7 @@
-import React, { useEffect } from "react";
+import React, { useContext, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { useWorkspaceNavigation } from "../hooks/useWorkspaceNavigation";
 import type { WorkspaceDockRole } from "../lib/workspaceDock";
+import { RankingOverlayDockContext } from "../lib/realLocation";
 import { DriverDock } from "./driver/DriverDock";
 import "./driver/DriverWorkspace.css";
 import "./WorkspaceDock.css";
@@ -53,10 +54,29 @@ function watchRailSide() {
   };
 }
 
+// Docks dos layouts (motorista/empresa) montadas e visíveis. Enquanto houver uma, ela é a dock única do app.
+let hostDocks = 0;
+const hostListeners = new Set<() => void>();
+const subscribeHosts = (listener: () => void) => { hostListeners.add(listener); return () => { hostListeners.delete(listener); }; };
+const readHosts = () => hostDocks;
+function useHostDock(enabled: boolean) {
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    hostDocks += 1; hostListeners.forEach(listener => listener());
+    return () => { hostDocks -= 1; hostListeners.forEach(listener => listener()); };
+  }, [enabled]);
+}
+
 export function WorkspaceDock({ role: requestedRole }: { role?: WorkspaceDockRole }) {
   const { currentUser, role, active, prepare, select } = useWorkspaceNavigation(requestedRole);
+  const inRankingOverlay = useContext(RankingOverlayDockContext);
+  const hosts = useSyncExternalStore(subscribeHosts, readHosts, readHosts);
   useRailSide();
+  useHostDock(!inRankingOverlay && Boolean(currentUser && active));
   if (!currentUser || !active) return null;
+  // Ranking sobre uma página com dock: a dock do layout continua sendo a única (fica por cima do Ranking);
+  // aqui só o espaço reservado, para o fim da lista não ficar sob ela.
+  if (inRankingOverlay && hosts > 0) return <div className="nvu-workspace-dock-space" aria-hidden="true" />;
   return <>
     <div className="nvu-workspace-dock-space" aria-hidden="true" />
     <div className="nvu-workspace-dock-region" data-nvu-swipe-ignore>

@@ -4,45 +4,45 @@
 
 /* ── tokens ── */
 .nvu-central-dashboard[data-cg] {
-  --cg-teal: #19e3d6; --cg-teal2: #0fb8ad; --cg-text: #f2f7f7; --cg-muted: #a9bdbd; --cg-soft: #d6e6e5;
+  --cg-teal: #19e3d6; --cg-teal2: #0fb8ad; --cg-text: #f4f5f5; --cg-muted: #afb6b7; --cg-soft: #dbe0e1;
   --cg-edge: rgba(40,205,195,.32); --cg-edge-strong: rgba(40,205,195,.38); --cg-glow: rgba(25,227,214,.6);
-  --cg-frame-a: #073c3d; --cg-frame-b: #04292b; --cg-frame-c: #031d20; --cg-frame-sheen: rgba(10,95,95,.55);
+  --cg-frame-a: #25292a; --cg-frame-b: #1d2021; --cg-frame-c: #181b1c; --cg-frame-sheen: rgba(51,57,58,.55);
   --cg-frame-line: rgba(30,220,208,.6); --cg-frame-halo: rgba(25,227,214,.12);
   --cg-goal-edge: rgba(40,205,195,.26);
-  --cg-goal-fill: radial-gradient(80% 90% at 0 0,rgba(14,88,88,.18),transparent 70%),linear-gradient(180deg,#042326,#031c1e);
+  --cg-goal-fill: radial-gradient(80% 90% at 0 0,rgba(50,56,57,.18),transparent 70%),linear-gradient(180deg,#1b1e1f,#171a1b);
   --cg-track: rgba(255,255,255,.07);
   --cg-bar: linear-gradient(90deg,#11b3a8,#19e3d6); --cg-bar-glow: 0 0 10px rgba(25,227,214,.8);
-  --cg-wide-fill: radial-gradient(80% 100% at 0 0,rgba(10,80,80,.45),transparent 70%),linear-gradient(160deg,#052a2c,#021619);
-  --cg-tile-fill: radial-gradient(90% 70% at 0 0,rgba(12,80,80,.55),transparent 70%),linear-gradient(165deg,#042628,#021518);
-  --cg-go-fill: rgba(2,30,32,.8); --cg-go-edge: rgba(40,205,195,.22);
+  --cg-wide-fill: radial-gradient(80% 100% at 0 0,rgba(45,51,52,.45),transparent 70%),linear-gradient(160deg,#1d2122,#151818);
+  --cg-tile-fill: radial-gradient(90% 70% at 0 0,rgba(46,51,53,.55),transparent 70%),linear-gradient(165deg,#1b1f20,#151718);
+  --cg-go-fill: rgba(24,27,27,.8); --cg-go-edge: rgba(40,205,195,.22);
   --cg-press: rgba(120,255,247,.09); --cg-glint: rgba(150,255,250,.5);
-  --cg-badge-text: #032224; --cg-curve: 25,227,214; --cg-value-shadow: 0 0 16px rgba(25,227,214,.18);
+  --cg-badge: #dde3e3; --cg-badge-text: #121617; --cg-curve: 25,227,214; --cg-value-shadow: 0 0 16px rgba(25,227,214,.18);
   --cg-saira: var(--rh-saira, "Saira NVU", "Saira", system-ui, sans-serif);
   --cg-ui: var(--rh-ui, "Urbanist", system-ui, sans-serif);
   gap: 0;
 }
 html:not(.dark) .nvu-central-dashboard[data-cg] {
-  --cg-teal: #0f7680; --cg-teal2: #0f8a8f; --cg-text: #0b2a2c; --cg-muted: #4f6d6e; --cg-soft: #31504f;
+  --cg-teal: #0f7680; --cg-teal2: #0f8a8f; --cg-text: #202424; --cg-muted: #5a6263; --cg-soft: #31504f;
   --cg-edge: rgba(15,118,128,.26); --cg-edge-strong: rgba(15,118,128,.34); --cg-glow: rgba(15,118,128,.32);
-  --cg-frame-a: #e2f0ef; --cg-frame-b: #ecf5f4; --cg-frame-c: #f4f8f7; --cg-frame-sheen: rgba(18,170,165,.14);
+  --cg-frame-a: #e7eaeb; --cg-frame-b: #eff1f2; --cg-frame-c: #f5f6f7; --cg-frame-sheen: rgba(18,170,165,.14);
   --cg-frame-line: rgba(15,118,128,.5); --cg-frame-halo: rgba(15,118,128,.07);
   --cg-goal-edge: rgba(15,118,128,.24);
-  --cg-goal-fill: radial-gradient(80% 90% at 0 0,rgba(18,170,165,.09),transparent 70%),linear-gradient(180deg,#f6fafa,#eef6f5);
+  --cg-goal-fill: radial-gradient(80% 90% at 0 0,rgba(18,170,165,.09),transparent 70%),linear-gradient(180deg,#f7f8f9,#f1f3f3);
   --cg-track: rgba(15,118,128,.12);
   --cg-bar: linear-gradient(90deg,#0f8a8f,#14b3ab); --cg-bar-glow: 0 0 6px rgba(20,179,171,.35);
-  --cg-wide-fill: radial-gradient(80% 100% at 0 0,rgba(18,170,165,.12),transparent 70%),linear-gradient(160deg,#eef6f5,#f8fbfa);
-  --cg-tile-fill: radial-gradient(90% 70% at 0 0,rgba(18,170,165,.13),transparent 70%),linear-gradient(165deg,#edf5f4,#f8fbfa);
+  --cg-wide-fill: radial-gradient(80% 100% at 0 0,rgba(18,170,165,.12),transparent 70%),linear-gradient(160deg,#f1f3f3,#f9fafa);
+  --cg-tile-fill: radial-gradient(90% 70% at 0 0,rgba(18,170,165,.13),transparent 70%),linear-gradient(165deg,#f0f2f2,#f9fafa);
   --cg-go-fill: #ffffff; --cg-go-edge: rgba(15,118,128,.22);
   --cg-press: rgba(15,118,128,.07); --cg-glint: rgba(15,150,150,.35);
-  --cg-badge-text: #ffffff; --cg-curve: 15,118,128; --cg-value-shadow: none;
+  --cg-badge: #2c3336; --cg-badge-text: #ffffff; --cg-curve: 15,118,128; --cg-value-shadow: none;
 }
 
 /* ── página (título, descrição, empresa e simulador) ── */
 html:root body .nvu-central-page:has(:is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])) {
-  --cg-page-text: #ffffff; --cg-page-muted: #dfe9e9; --cg-page-acc: #19e3d6; --cg-page-edge: rgba(40,205,195,.38);
+  --cg-page-text: #ffffff; --cg-page-muted: #e2e5e6; --cg-page-acc: #19e3d6; --cg-page-edge: rgba(40,205,195,.38);
 }
 html:root:not(.dark) body .nvu-central-page:has(:is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])) {
-  --cg-page-text: #0b2a2c; --cg-page-muted: #3f5e5f; --cg-page-acc: #0f7680; --cg-page-edge: rgba(15,118,128,.34);
+  --cg-page-text: #202424; --cg-page-muted: #4b5253; --cg-page-acc: #0f7680; --cg-page-edge: rgba(15,118,128,.34);
 }
 html:root body .nvu-central-page:has(:is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])) .nvu-workspace-page-title { padding: clamp(10px, 2dvh, 17px) 0 0 !important; }
 html:root body .nvu-central-page:has(:is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])) .nvu-workspace-page-heading h1 {
@@ -79,9 +79,9 @@ html.dark:root body :is(.nvu-workspace-shell:has([data-nvu-active-route] :is(.nv
   .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(:is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
   .nvu-workspace-shell:has([data-gx="portrait"]:not([data-nvu-retained-route] *))) {
   background:
-    radial-gradient(120% 380px at 50% 110px, rgba(6,62,62,.40), transparent 70%) no-repeat,
-    radial-gradient(110% 240px at 50% 100%, rgba(5,48,50,.27), transparent 75%) no-repeat,
-    linear-gradient(180deg,#011416 0,#011315 150px,#011113 420px,#011113 700px,#011012 100%) !important;
+    radial-gradient(120% 380px at 50% 110px, rgba(37,41,42,.40), transparent 70%) no-repeat,
+    radial-gradient(110% 240px at 50% 100%, rgba(32,36,36,.27), transparent 75%) no-repeat,
+    linear-gradient(180deg,#131616 0,#131516 150px,#121515 420px,#121515 700px,#121415 100%) !important;
 }
 html.dark:root body :is(.nvu-workspace-shell:has([data-nvu-active-route] :is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
   .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(:is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
@@ -99,28 +99,28 @@ html.dark:root body :is(.nvu-workspace-shell:has([data-nvu-active-route] :is(.nv
 html.dark:root body :is(.nvu-workspace-shell:has([data-nvu-active-route] :is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
   .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(:is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
   .nvu-workspace-shell:has([data-gx="portrait"]:not([data-nvu-retained-route] *))) .nvu-workspace-dock-region {
-  background: linear-gradient(180deg,#011214,#021719) !important;
+  background: linear-gradient(180deg,#131515,#151818) !important;
 }
 /* Cabeçalho: o mesmo fundo do topo da página, opaco (o conteúdo rola por baixo). */
 html.dark:root:not([data-nvu-arena-hero=photo]) body :is(.nvu-workspace-shell:has([data-nvu-active-route] :is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
   .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(:is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
   .nvu-workspace-shell:has([data-gx="portrait"]:not([data-nvu-retained-route] *))) header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]) {
-  background: radial-gradient(120% 380px at 50% 110px, rgba(6,62,62,.40), transparent 70%) 0 0 / 100% 100vh no-repeat, #011416 !important;
+  background: radial-gradient(120% 380px at 50% 110px, rgba(37,41,42,.40), transparent 70%) 0 0 / 100% 100vh no-repeat, #131616 !important;
   border-bottom-color: transparent !important; box-shadow: none !important;
 }
 /* Dock: a mesma do Painel do motorista (petróleo). */
 html.dark:root body :is(.nvu-workspace-shell:has([data-nvu-active-route] :is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
   .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(:is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
   .nvu-workspace-shell:has([data-gx="portrait"]:not([data-nvu-retained-route] *))) .nvu-workspace-dock-region nav.nvu-driver-dock {
-  --dock-edge: #215054;
-  background: radial-gradient(ellipse at bottom right,#0b292c,transparent 32%),linear-gradient(105deg,#102528,#0a1418 46%,#0a191b) !important;
-  box-shadow: inset 0 0 0 1px #1a3538, inset 0 -1px 6px #00dbce14 !important;
+  --dock-edge: #373e40;
+  background: radial-gradient(ellipse at bottom right,#202424,transparent 32%),linear-gradient(105deg,#202425,#181b1b 46%,#191c1d) !important;
+  box-shadow: inset 0 0 0 1px #2a2f30, inset 0 -1px 6px #00dbce14 !important;
 }
 html.dark:root body :is(.nvu-workspace-shell:has([data-nvu-active-route] :is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
   .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(:is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
   .nvu-workspace-shell:has([data-gx="portrait"]:not([data-nvu-retained-route] *))) .nvu-driver-dock-item[aria-current=page]::before {
-  background: radial-gradient(ellipse at 50% 110%,#00e6df47,transparent 64%),linear-gradient(110deg,#102327,#1a2b30) !important;
-  background-image: linear-gradient(#22f3ec,#0ce1dd),radial-gradient(ellipse at 50% 110%,#00e6df47,transparent 64%),linear-gradient(110deg,#102327,#1a2b30) !important;
+  background: radial-gradient(ellipse at 50% 110%,#00e6df47,transparent 64%),linear-gradient(110deg,#202424,#272c2d) !important;
+  background-image: linear-gradient(#22f3ec,#0ce1dd),radial-gradient(ellipse at 50% 110%,#00e6df47,transparent 64%),linear-gradient(110deg,#202424,#272c2d) !important;
   background-size: 16px 2px,100% 100%,100% 100% !important;
   background-position: 50% calc(100% - 4px),center,center !important;
   background-repeat: no-repeat !important;
@@ -134,7 +134,7 @@ html.dark:root body :is(.nvu-workspace-shell:has([data-nvu-active-route] :is(.nv
 html:root:not(.dark) body :is(.nvu-workspace-shell:has([data-nvu-active-route] :is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
   .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(:is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
   .nvu-workspace-shell:has([data-gx="portrait"]:not([data-nvu-retained-route] *))) {
-  background: linear-gradient(90deg,#ebf3f3,#f1f5f4 54%,#e9f2f2) !important;
+  background: linear-gradient(90deg,#eef0f0,#f2f4f4 54%,#eceeef) !important;
 }
 html:root:not(.dark) body :is(.nvu-workspace-shell:has([data-nvu-active-route] :is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
   .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(:is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
@@ -144,7 +144,7 @@ html:root:not(.dark) body :is(.nvu-workspace-shell:has([data-nvu-active-route] :
 html:root:not(.dark):not([data-nvu-arena-hero=photo]) body :is(.nvu-workspace-shell:has([data-nvu-active-route] :is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
   .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(:is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
   .nvu-workspace-shell:has([data-gx="portrait"]:not([data-nvu-retained-route] *))) header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]) {
-  background: linear-gradient(90deg,#ebf3f3,#f1f5f4 54%,#e9f2f2) !important; border-bottom-color: transparent !important; box-shadow: none !important;
+  background: linear-gradient(90deg,#eef0f0,#f2f4f4 54%,#eceeef) !important; border-bottom-color: transparent !important; box-shadow: none !important;
 }
 
 /* ── estrutura ── */
@@ -192,12 +192,13 @@ html:root:not(.dark):not([data-nvu-arena-hero=photo]) body :is(.nvu-workspace-sh
 .nvu-cg-curve-a { stroke: rgba(var(--cg-curve),.35); stroke-width: 1.4; }
 .nvu-cg-curve-b { stroke: rgba(var(--cg-curve),.22); stroke-width: 1.2; }
 .nvu-cg-curve-c { stroke: rgba(var(--cg-curve),.14); stroke-width: 1; }
-.nvu-cg-metrics { position: relative; display: flex; align-items: stretch; min-width: 0; height: 62px; }
+.nvu-cg-metrics { position: relative; display: flex; align-items: stretch; min-width: 0; height: 63px; }
 .nvu-cg-metric { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; padding-bottom: 2px; }
 .nvu-cg-metric-money { flex: 0 1 auto; max-width: 72%; }
 .nvu-cg-metric-trips { flex: 1 1 auto; }
+/* 1.0.708: o rótulo não encolhe (antes a coluna de 62 px o espremia até cortar o texto ao meio). */
 .nvu-cg-metric > span, .nvu-cg-goal-top > span {
-  overflow: hidden; color: var(--cg-muted); font: 600 10.5px/1.3 var(--cg-ui); letter-spacing: 2.2px; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap;
+  flex: none; overflow: hidden; color: var(--cg-muted); font: 600 10.5px/14px var(--cg-ui); letter-spacing: 2.2px; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap;
 }
 .nvu-cg-values { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
 .nvu-cg-value {
@@ -262,7 +263,7 @@ html:root:not(.dark):not([data-nvu-arena-hero=photo]) body :is(.nvu-workspace-sh
 /* O rótulo cabe inteiro na largura do cartão (a fonte acompanha a largura disponível, sem reticências). */
 .nvu-cg-wide-card .nvu-cg-label { overflow: hidden; margin-block: -2px; font: italic 800 14.2px/1.2 var(--cg-saira); font-size: min(14.2px, calc(100cqi / var(--cg-fit-title, 6.2))); font-stretch: 74%; letter-spacing: 0; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
 .nvu-cg-wide-copy > small { overflow: hidden; margin-block: -1px; color: var(--cg-muted); font: 500 10.5px/1.2 var(--cg-ui); font-size: min(10.5px, calc(100cqi / var(--cg-fit-detail, 7.1))); letter-spacing: .05px; text-overflow: ellipsis; white-space: nowrap; }
-html.dark .nvu-cg-wide-copy > small { color: #b9cccb; }
+html.dark .nvu-cg-wide-copy > small { color: #bfc5c6; }
 .nvu-cg-go { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border: 1px solid var(--cg-go-edge); border-radius: 50%; background: var(--cg-go-fill); color: var(--cg-text); }
 
 .nvu-cg-tile {
@@ -281,10 +282,10 @@ html.dark .nvu-cg-wide-copy > small { color: #b9cccb; }
 
 .nvu-cg-badge {
   position: absolute; top: -9px; left: -10px; z-index: 3; display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 18px; height: 17px; padding: 0 5px;
-  border-radius: 5px; background: var(--cg-teal); color: var(--cg-badge-text); font: italic 800 12.5px/1 var(--cg-saira); transform: skewX(-10deg); box-shadow: 0 0 8px var(--cg-glow);
+  border-radius: 5px; background: var(--cg-badge); color: var(--cg-badge-text); font: italic 800 12.5px/1 var(--cg-saira); transform: skewX(-10deg); box-shadow: 0 1px 4px rgba(0,0,0,.3);
 }
 .nvu-cg-badge[data-tone="warn"] { background: #f5b83d; color: #2a1a00; box-shadow: 0 0 8px rgba(245,184,61,.55); }
-.nvu-cg-badge[data-tone="info"] { background: var(--cg-teal); }
+.nvu-cg-badge[data-tone="info"] { background: var(--cg-badge); }
 .nvu-cg-tile .nvu-cg-badge { top: -7px; left: auto; right: -14px; }
 
 /* ── brilho discreto nos cartões: uma faixa de 1 px que anda por transform ── */
