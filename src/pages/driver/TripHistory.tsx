@@ -11,6 +11,7 @@ import { isDefinitelyOffline } from "../../lib/connectivity";
 import { driverDayKey, driverMonthOptions, driverMonthRange } from "../../lib/driverWorkspace";
 import { useLocation, useNavigate } from "react-router-dom";
 import { GestaoThemeMarker, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
+import { CompanyOperationHistory } from "../../components/admin/CompanyOperationHistory";
 import "../../styles/GestaoPortrait.css";
 import { WorkspaceProfileCover } from "../../components/common/WorkspaceProfileCover";
 import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
@@ -1158,7 +1159,12 @@ function TripHistory({
 } = {}) {
   const horizontalHistoryLayout = useHorizontalLayout();
   const navigate = useNavigate();
-  const companyHistory = useLocation().pathname === "/admin/history" && !isInsideAdminTab && !embeddedJob && !hideHeader;
+  const routeLocation = useLocation();
+  const companyHistory = routeLocation.pathname === "/admin/history" && !isInsideAdminTab && !embeddedJob && !hideHeader;
+  // 1.0.712: na empresa esta página é a "Atividade": Viagens (o Histórico de sempre) e Operações (histórico com o motorista).
+  const [companyActivityView, setCompanyActivityView] = useState<"trips" | "operations">(
+    () => (routeLocation.state as { activityTab?: string } | null)?.activityTab === "operations" ? "operations" : "trips");
+  const companyOperationsView = companyHistory && companyActivityView === "operations";
   const gestaoPortrait = useGestaoPortrait(companyHistory);
   useEffect(() => {
     const onEditRejected = (event: Event) => {
@@ -1858,6 +1864,21 @@ function TripHistory({
     () => new Map(companies.map((company) => [company.id, company])),
     [companies],
   );
+  // Motoristas para o filtro e para o nome em cada operação: os do Histórico mais os donos de operações da empresa.
+  const companyDriverNames = React.useMemo(() => {
+    const names = new Map<string, string>(uniqueMotoristas.map(item => [item.id, item.name]));
+    if (!companyHistory) return names;
+    for (const job of jobs as any[]) {
+      const id = String(job.driverId || "");
+      if (!id || job.companyId !== activeCompanyId || names.has(id)) continue;
+      const name = users.find(user => user.id === id)?.name || job.driverName || job.motoristaName;
+      if (name) names.set(id, name);
+    }
+    return names;
+  }, [uniqueMotoristas, companyHistory, jobs, activeCompanyId, users]);
+  const driverFilterOptions = React.useMemo(() => companyOperationsView
+    ? [...companyDriverNames.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
+    : uniqueMotoristas, [companyOperationsView, companyDriverNames, uniqueMotoristas]);
 
   const getTripCompany = React.useCallback(
     (trip: TripRecord) =>
@@ -2389,12 +2410,16 @@ function TripHistory({
                 </button>
               )}
               <h1 className="nvu-rota-title text-lg md:text-xl font-bold text-gray-900 dark:text-white tracking-tight">
-                Histórico
+                {companyHistory ? "Atividade" : "Histórico"}
               </h1>
             </div>
             {companyHistory && <>
-              <p className="nvu-page-description text-slate-500 dark:text-nvu-muted">Consulte as viagens da sua empresa.</p>
+              <p className="nvu-page-description text-slate-500 dark:text-nvu-muted">Viagens e operações da sua empresa.</p>
               <div className="nvu-company-report-identity"><WorkspaceProfileCover scope="company" compact/></div>
+              <div className="nvu-driver-tabs nvu-company-activity-tabs" aria-label="Tipo de atividade">
+                <button type="button" aria-pressed={companyActivityView === "trips"} onClick={() => setCompanyActivityView("trips")}>Viagens</button>
+                <button type="button" aria-pressed={companyActivityView === "operations"} onClick={() => setCompanyActivityView("operations")}>Operações</button>
+              </div>
             </>}
             {!hideDriverFilter && (
               <div className="nvu-trip-history-driver-filter flex items-center pl-8 mt-1.5">
@@ -2403,7 +2428,7 @@ function TripHistory({
                     value={pendingFilters.motoristaId}
                     onChange={(e) => {
                       const selectedId = e.target.value;
-                      const selectedMotorista = uniqueMotoristas.find(m => m.id === selectedId);
+                      const selectedMotorista = driverFilterOptions.find(m => m.id === selectedId);
                       const selectedName = selectedMotorista ? selectedMotorista.name : "";
                       setPendingFilters({ ...pendingFilters, motoristaId: selectedId, motorista: selectedName });
                       setAppliedFilters({ ...appliedFilters, motoristaId: selectedId, motorista: selectedName });
@@ -2413,7 +2438,7 @@ function TripHistory({
                     <option value="" className="bg-white dark:bg-nvu-surface">
                       Todos os Motoristas
                     </option>
-                    {uniqueMotoristas.map((m) => (
+                    {driverFilterOptions.map((m) => (
                       <option
                         key={m.id}
                         value={m.id}
@@ -2430,7 +2455,7 @@ function TripHistory({
         )}
         {!hideHeaderActions && (
         <div className="nvu-trip-history-header-actions flex items-center gap-4 mt-1 mr-2">
-          <button
+          {!companyOperationsView && <button
             onClick={() => {
               if (expandedTrips.size > 0) {
                 setExpandedTrips(new Set());
@@ -2446,7 +2471,7 @@ function TripHistory({
             ) : (
               <ChevronsUpDown size={18} className="stroke-[2.5]" />
             )}
-          </button>
+          </button>}
           {!embeddedJob && (
             <button
               onClick={() => setShowFilters(!showFilters)}
@@ -2535,6 +2560,11 @@ function TripHistory({
         </div>
       )}
 
+      {companyOperationsView ? (
+        <CompanyOperationHistory companyId={String(activeCompanyId || "")} trips={companyHistoryTrips as any[]}
+          driverId={appliedFilters.motoristaId || undefined} driverNames={companyDriverNames}
+          period={{ periodPreset: appliedFilters.periodoPreset, customStartDate: appliedFilters.periodoInicio, customEndDate: appliedFilters.periodoFim }} />
+      ) : <>
       {/* List Section */}
       {pendingProTrips.some(trip => ["FAILED", "AUTH_REQUIRED", "PERMISSION_PAUSED"].includes(trip.queueStatus)) && (
         <section className="mb-4 rounded-2xl border border-amber-300/70 bg-amber-50 p-4 text-slate-800 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-nvu-text" aria-label="Viagens Pro salvas neste aparelho">
@@ -2605,7 +2635,9 @@ function TripHistory({
       </div>
 
       {/* Fixed Bottom Summary Bar */}
-      {!hideFloatingSummary && !compactDriverView && (!hideHeader || embeddedJob || isInsideAdminTab) && (
+      </>}
+
+      {!hideFloatingSummary && !compactDriverView && !companyOperationsView && (!hideHeader || embeddedJob || isInsideAdminTab) && (
         <div className="nvu-trip-history-summary fixed bottom-6 md:bottom-8 z-30 flex flex-col items-end pointer-events-none right-4 md:right-8 pb-[env(safe-area-inset-bottom,0px)]">
           {operationSummaryJob && (
             <OperationResultModal

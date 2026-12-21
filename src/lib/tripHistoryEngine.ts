@@ -63,6 +63,14 @@ function resolveRange(input: TripHistoryFilterInput): {
   return {};
 }
 
+/** 1.0.712: o mesmo período do Histórico aplicado a outra data (operações na Atividade da empresa). */
+export function isWithinHistoryPeriod(ms: number, input: Pick<TripHistoryFilterInput, "periodPreset" | "customStartDate" | "customEndDate">): boolean {
+  const { startDate, endDate } = resolveRange(input);
+  if (!startDate && !endDate) return true;
+  if (!Number.isFinite(ms) || ms <= 0) return false;
+  return (!startDate || ms >= startDate.getTime()) && (!endDate || ms <= endDate.getTime());
+}
+
 export function belongsToEmbeddedJob(trip: NormalizedTrip, embeddedJob: any): boolean {
   if (!embeddedJob) return true;
 

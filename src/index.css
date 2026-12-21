@@ -3646,6 +3646,12 @@ html:root body .nvu-trip-history > .nvu-trip-history-header.nvu-company-history-
 html:root body .nvu-company-history-heading .nvu-trip-history-header-actions { justify-self:end; margin:0; }
 html:root body .nvu-company-report-identity { width:100%; min-width:0; margin:4px 0 12px; }
 html:root body .nvu-company-report-identity > .nvu-workspace-identity { position:static; width:100%; max-width:none; margin:0; }
+/* 1.0.712: Atividade da empresa — Viagens | Operações, as mesmas abas da Atividade do motorista (que podem não estar carregadas aqui). */
+.nvu-company-activity-tabs { display:flex; gap:20px; margin:0 0 2px; border-bottom:1px solid var(--nvu-line, #e2e3e4); }
+.nvu-company-activity-tabs button { position:relative; min-height:40px; padding:8px 10px 11px; color:var(--nvu-text-soft, #6b7280); font-size:13px; font-weight:600; }
+.nvu-company-activity-tabs button[aria-pressed="true"] { color:var(--nvu-text, #111827); }
+.nvu-company-activity-tabs button[aria-pressed="true"]::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:3px; border-radius:2px; background:var(--nvu-accent, #0f766e); }
+.nvu-company-ops-history { padding-bottom:16px; }
 
 /* 1.0.707: aberturas imediatas — janelas, menus e listas com entrada (animate-in) aparecem em até 90 ms, sem atraso escalonado. */
 html:root body .animate-in { animation-duration: 90ms !important; animation-delay: 0s !important; }

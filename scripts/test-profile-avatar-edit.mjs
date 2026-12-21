@@ -54,7 +54,7 @@ assert.match(read("src/pages/driver/Profile.tsx"), /onEditAvatar=\{\(\) => setIs
 assert.match(read("src/layouts/DriverLayout.tsx"), /<WorkspaceProfileCover scope="driver" compact\/>/, "Viagens e Relatórios do motorista: só a identificação compacta, sem a capa");
 assert.doesNotMatch(read("src/layouts/AdminLayout.tsx"), /<WorkspaceProfileCover scope="company" compact\/>/, "o layout não duplica a barra da empresa acima do título");
 for (const [file, description, controls] of [
-  ["src/pages/driver/TripHistory.tsx", "Consulte as viagens da sua empresa.", "nvu-trip-history-driver-filter"],
+  ["src/pages/driver/TripHistory.tsx", "Viagens e operações da sua empresa.", "nvu-trip-history-driver-filter"],
   ["src/pages/admin/Reports.tsx", "Fechamento de entregas e ganhos", "nvu-company-reports-controls"],
 ]) {
   const source = read(file), tag = '<WorkspaceProfileCover scope="company" compact/>';
