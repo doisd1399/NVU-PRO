@@ -113,3 +113,18 @@
 .nvu-central-dialog.nvu-central-sheet:focus, .nvu-central-dialog.nvu-central-sheet:focus-visible { outline: none; }
 /* condições do acordo (parcerias B2P): nota neutra, não o aviso de atenção. Fica aqui porque a folha também abre na Central, sem o CSS da página de Parcerias. */
 .nvu-op-sheet-note.b2p-cond { border-color: var(--central-line); background: var(--central-soft); color: var(--central-text); font-size: 13px; line-height: 1.5; }
+
+/* 1.0.712: Carteira — seções da folha de informações (Ganhos, Ganhos por motorista) no mesmo desenho da lista. */
+.nvu-op-sheet-heading { margin: 2px 0 -6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--central-muted); }
+.nvu-op-sheet-earnings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; overflow: hidden; border-radius: 16px; background: var(--central-line); }
+.nvu-op-sheet-earnings > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; background: var(--central-soft); }
+.nvu-op-sheet-earnings small { font-size: 11.5px; color: var(--central-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nvu-op-sheet-earnings b { font-size: 16px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nvu-op-sheet-earnings b[data-tone="pos"] { color: var(--gx-money, #5a7d0f); }
+.nvu-op-sheet-earnings em { font-size: 11.5px; font-style: normal; color: var(--central-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dark .nvu-op-sheet-earnings b[data-tone="pos"], [data-theme="dark"] .nvu-op-sheet-earnings b[data-tone="pos"] { color: var(--gx-money, #a6cc3c); }
+/* Em pé as duas colunas somem (mesma sequência da folha); deitado, operação à esquerda e ganhos à direita. */
+.nvu-op-sheet-col { display: contents; }
+@media (max-height: 560px) and (orientation: landscape) {
+  .nvu-op-sheet-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+}

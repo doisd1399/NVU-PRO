@@ -1,7 +1,7 @@
 import { AnimatedMetric } from "../../components/common/AnimatedMetric";
 import React, { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ChevronRight, ClipboardList, KeyRound, Pencil, Send, Trophy } from "lucide-react";
+import { ChevronRight, ClipboardList, KeyRound, Pencil, Send } from "lucide-react";
 import { useOperationalStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
 import { useCompanyPayments, useCompanyRewards } from "../../hooks/useRewards";
@@ -9,7 +9,7 @@ import { useGameCurrency } from "../../hooks/useGameCurrency";
 import { rewardService } from "../../services/rewardService";
 import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
 import { centsToMasked, formatMoney, maskMoney, parseMoneyToCents } from "../../lib/partnerships";
-import { CAMPAIGN_GROUP_LABEL, CAMPAIGN_GROUP_ORDER, CAMPAIGN_STATE_LABEL, OFFER_STATE_LABEL, campaignExecution, campaignGroup, campaignState, goalEstimate, goalOf, rewardErrorMessage, rewardOfferDeadline, termText, timeLeftText, type CampaignState, type RewardCampaign, type RewardOffer } from "../../lib/rewards";
+import { CAMPAIGN_GROUP_LABEL, CAMPAIGN_GROUP_ORDER, CAMPAIGN_STATE_LABEL, OFFER_STATE_LABEL, campaignExecution, campaignGroup, campaignState, goalEstimate, goalOf, normalizeOffer, rewardErrorMessage, rewardOfferDeadline, termText, timeLeftText, type CampaignState, type RewardCampaign, type RewardOffer } from "../../lib/rewards";
 import { DEADLINE_LABEL, DEADLINE_TONE, type DeadlineStatus } from "../../lib/deadlineStatus";
 import { GestaoThemeMarker } from "../../components/common/GestaoThemeMarker";
 import { BackLink, PageHeader, Section, Tabs } from "../../components/partnerships/shared";
@@ -19,6 +19,9 @@ import { resolveDriverPhoto } from "../../lib/resolveDriverPhoto";
 import AssignJobAssetPicker, { OperationCardBody } from "../../components/admin/AssignJobAssetPicker";
 import { countFleetAssetUsage } from "../../lib/fleetUsage";
 import { DriverAvatar, DriverPhotosContext } from "../../components/rewards/DriverAvatar";
+import { ManagementOperationCard } from "../../components/admin/management/ManagementOperationCard";
+import { RewardOperationInfoSheet } from "../../components/rewards/RewardOperationInfoSheet";
+import { REWARD_OPERATION_GROUP_LABEL, REWARD_OPERATION_GROUP_ORDER, rewardOfferOperation, rewardOfferStatus, rewardOperationGroup } from "../../lib/rewardOperation";
 import "../../components/partnerships/Partnerships.css";
 import { useScrollTopOnViewChange } from "../../hooks/useScrollTopOnViewChange";
 
@@ -52,6 +55,7 @@ export default function Rewards() {
   const [view, setView] = useState<View>({ name: "list" });
   const [tab, setTab] = useState<Tab>("campaigns");
   const [busy, setBusy] = useState(false);
+  const [infoId, setInfoId] = useState("");
   const now = useMemo(() => Date.now(), [campaigns, view]);
   useScrollTopOnViewChange(view.name);
   const header = (title: string, description: string) => <PageHeader title={title} description={description} companyName={String(ownCompany?.companyName || ownCompany?.fleetName || "")} simulator={ownCompany ? resolveSimulatorDisplayLabel(ownCompany, simulators as any[], allCompanies) : ""} />;
@@ -110,8 +114,24 @@ export default function Rewards() {
   // 1.0.712: situação da execução de cada operação (aguardando, no prazo, vencida, concluída no prazo ou fora).
   const offersByCampaign = new Map<string, RewardOffer[]>();
   for (const offer of offers) { const list = offersByCampaign.get(offer.campaignId); if (list) list.push(offer); else offersByCampaign.set(offer.campaignId, [offer]); }
-  const grouped = CAMPAIGN_GROUP_ORDER.map(group => [group, campaigns.filter(item => campaignGroup(campaignState(item, now)) === group)] as const).filter(([, list]) => list.length);
   const usedPct = budget ? Math.round(accrued / budget * 100) : 0;
+  const companyName = String(ownCompany?.companyName || ownCompany?.fleetName || "Empresa"), simulatorLabel = ownCompany ? resolveSimulatorDisplayLabel(ownCompany, simulators as any[], allCompanies) : "";
+  const byId = (rows: any[], id: string | null | undefined) => id ? rows.find(row => String(row.id) === String(id)) : undefined;
+  // 1.0.712: cada motorista é uma operação individual (o mesmo card de Trabalhos ativos); nada é somado entre motoristas.
+  // Operação sem nenhuma oferta (ninguém recebeu) continua aparecendo, sem motorista.
+  const items = campaigns.flatMap(campaign => {
+    const list = offersByCampaign.get(campaign.id);
+    return (list?.length ? list : [normalizeOffer(`none:${campaign.id}`, { campaignId: campaign.id, companyId: me, driverName: "Sem motorista", status: "pending" })]).map(offer => {
+      const contract = byId(contracts as any[], campaign.contractId);
+      const status = rewardOfferStatus(campaign, offer, now);
+      const operation = rewardOfferOperation(campaign, offer, { companyId: me, companyName, simulatorLabel, now,
+        simulatorId: String(contract?.simulatorId || (ownCompany as any)?.simulatorId || ""), contract, trailer: byId(trailers as any[], contract?.trailerId),
+        vehicle: byId(vehicles as any[], offer.vehicleId || campaign.vehicleId), driverPhoto: id => photos.get(id) });
+      return { campaign, offer, status, operation };
+    });
+  });
+  const grouped = REWARD_OPERATION_GROUP_ORDER.map(group => [group, items.filter(item => rewardOperationGroup(item.status) === group)] as const).filter(([, list]) => list.length);
+  const info = infoId ? items.find(item => item.offer.id === infoId) : undefined;
   return shell("Carteira", "Pague os motoristas.", <>
     {tabs}
     {error ? <p className="b2p-alert" role="alert">Não foi possível atualizar agora.</p> : null}
@@ -123,19 +143,16 @@ export default function Rewards() {
       <div className="b2p-invest-scale"><span>{budget ? `${usedPct}% do teto usado` : "Sem operações ativas"}</span>{budget ? <span>Restam <b>{formatMoney(Math.max(0, budget - accrued))}</b></span> : null}</div>
       <div className="b2p-facts"><div><b><AnimatedMetric value={live.length} /></b><span>Operações ativas</span></div><div><b><AnimatedMetric value={live.reduce((sum, item) => sum + item.acceptedCount, 0)} /></b><span>Motoristas</span></div><div><b><AnimatedMetric value={live.reduce((sum, item) => sum + item.tripsCount, 0)} /></b><span>Viagens</span></div></div>
     </section>
-    <Section title="Operações" count={campaigns.length} action={<button type="button" className="b2p-btn" data-v="ghost" data-size="sm" onClick={() => setView({ name: "new" })}>+ Nova operação</button>}>
-      {grouped.length ? grouped.map(([group, list]) => <div key={group} className="b2p-group" data-group={group}><h3 className="b2p-group-h">{CAMPAIGN_GROUP_LABEL[group]}<small>{list.length}</small></h3>
-        <div className="b2p-rows">{list.map(campaign => { const state = campaignState(campaign, now), execution = campaignExecution(campaign, offersByCampaign.get(campaign.id) || [], now);
-          return <button type="button" className="b2p-row" key={campaign.id} onClick={() => setView({ name: "detail", id: campaign.id })} aria-label={`${campaign.name}, ${CAMPAIGN_STATE_LABEL[state]}`}>
-            <span className="nvu-central-avatar b2p-logo" style={{ display: "inline-grid", placeItems: "center", width: 44, height: 44 }}><Trophy size={20} aria-hidden="true" /></span>
-            {/* O grupo diz a fase; a pílula diz como está a execução da operação (prazo) e, se for o caso, o teto atingido. */}
-            <span className="b2p-row-head"><strong className="b2p-row-title">{campaign.name}</strong><ExecutionPill status={execution} />{state === "capped" ? <span className="b2p-pill b2p-row-status" data-tone={TONE[state]}><i aria-hidden="true" />{CAMPAIGN_STATE_LABEL[state]}</span> : null}</span>
-            <span className="b2p-row-sub">{campaign.contractName && campaign.contractName !== campaign.name ? `${campaign.contractName} · ` : ""}{formatMoney(campaign.perTripCents)}/viagem · {termText(campaign)}</span>
-            <span className="b2p-row-facts"><span>{formatMoney(campaign.accruedCents)}</span><span>{campaign.tripsCount} {campaign.tripsCount === 1 ? "viagem" : "viagens"}</span><span>{campaign.acceptedCount} de {campaign.driversCount} aceitaram</span></span>
-            <ChevronRight className="b2p-row-chev" size={18} aria-hidden="true" />
-          </button>; })}</div></div>)
+    <Section title="Operações" count={items.length} action={<button type="button" className="b2p-btn" data-v="ghost" data-size="sm" onClick={() => setView({ name: "new" })}>+ Nova operação</button>}>
+      {grouped.length ? grouped.map(([group, list]) => <div key={group} className="b2p-group" data-group={group}><h3 className="b2p-group-h">{REWARD_OPERATION_GROUP_LABEL[group]}<small>{list.length}</small></h3>
+        {/* O MESMO card de Trabalhos ativos, um por motorista; a situação é a da execução dele. ⓘ abre as informações e os ganhos dele, com o acesso aos resultados da operação. */}
+        <div className="nvu-central-job-list b2p-oplist">{list.map(({ campaign, offer, operation }) => <ManagementOperationCard key={offer.id} operation={operation}
+          onInfo={() => setInfoId(offer.id)} onDriver={() => setInfoId(offer.id)} />)}</div></div>)
         : <p className="b2p-empty">{ready ? "Nenhuma operação ainda." : "Carregando operações…"}</p>}
     </Section>
+    {info ? <RewardOperationInfoSheet campaign={info.campaign} offer={info.offer} operation={info.operation} status={info.status}
+      onResults={() => setView({ name: "detail", id: info.campaign.id })}
+      onEdit={info.campaign.status === "active" && info.campaign.endMs >= now ? () => setView({ name: "edit", id: info.campaign.id }) : undefined} onClose={() => setInfoId("")} /> : null}
   </>);
 }
 

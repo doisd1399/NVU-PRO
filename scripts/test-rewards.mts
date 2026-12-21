@@ -282,8 +282,12 @@ test("Viagens de parceria: ranking credita a contratante e o motorista; fora da 
 test("Pagamentos (empresa): descrição curta sem repetir texto e foto do motorista nas listas", () => {
   assert.equal(termText({ openEnded: true, deadlineDays: 1, startMs: 0, endMs: 0 }), "1 dia"); assert.equal(termText({ openEnded: true, deadlineDays: 0, startMs: 0, endMs: 0 }), "prazo da operação");
   const page = readFileSync("src/pages/admin/Rewards.tsx", "utf8"), payroll = readFileSync("src/pages/admin/RewardPayroll.tsx", "utf8"), avatar = readFileSync("src/components/rewards/DriverAvatar.tsx", "utf8");
-  assert.match(page, /campaign\.contractName !== campaign\.name \? `\$\{campaign\.contractName\} · `/, "o nome da operação só aparece quando difere do nome da campanha");
-  assert.match(page, /\{formatMoney\(campaign\.perTripCents\)\}\/viagem · \{termText\(campaign\)\}/); assert.doesNotMatch(page, /por viagem<\/span>/);
+  // 1.0.712: a lista usa o card de Trabalhos ativos (nome da operação da Carteira); a operação cadastrada aparece nas informações só quando difere.
+  const sheet = readFileSync("src/components/rewards/RewardOperationInfoSheet.tsx", "utf8");
+  assert.match(readFileSync("src/lib/rewardOperation.ts", "utf8"), /name: campaign\.name \|\| campaign\.contractName/, "o card mostra o nome da operação da Carteira");
+  assert.match(sheet, /campaign\.contractName && campaign\.contractName !== campaign\.name \? <div><dt>Operação cadastrada<\/dt>/, "o nome da operação cadastrada só aparece quando difere do nome da campanha");
+  // Valor por viagem e prazo agora ficam nas informações da operação (folha), não numa linha do card.
+  assert.match(sheet, /<small>Por viagem<\/small><b>\{formatMoney\(money\.perTrip\)\}<\/b>/); assert.match(sheet, /<dt>Prazo<\/dt><dd>\{termText\(campaign\)\}/); assert.doesNotMatch(page, /por viagem<\/span>/);
   assert.match(page, /<DriverPhotosContext\.Provider value=\{photos\}>/); assert.match(page, /<DriverAvatar id=\{offer\.driverId\}/);
   assert.equal((payroll.match(/<DriverAvatar /g) || []).length >= 3, true, "folha, em andamento, prontos e detalhe"); assert.doesNotMatch(payroll, /initials\(/);
   assert.match(avatar, /<StableImage src=\{photo\}/); assert.match(avatar, /initials\(name\)/, "sem foto, iniciais");
