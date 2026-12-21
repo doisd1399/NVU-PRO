@@ -26,6 +26,14 @@
 @keyframes nvu-cos-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes nvu-cos-sheet { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @keyframes nvu-cos-rise { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: translateY(0); } }
+/* 1.0.712: formulários (pasta, veículo, reboque) dentro da mesma folha. */
+.nvu-sheet-form { display: grid; gap: 14px; padding: 8px 20px 6px; }
+.nvu-sheet-field { display: block; font-size: 13px; font-weight: 600; color: #374151; }
+.dark .nvu-sheet-field { color: var(--nvu-text-soft); }
+.nvu-sheet-field > :is(input, textarea) { margin-top: 6px; }
+.nvu-sheet-hint { margin: -6px 0 0; font-size: 12px; line-height: 1.35; color: #6b7280; }
+.dark .nvu-sheet-hint { color: var(--nvu-muted); }
+.nvu-sheet-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 2px; }
 @media (max-height: 520px) {
   .nvu-contract-options { max-height: calc(100dvh - 96px - env(safe-area-inset-top, 0px)); }
   .nvu-contract-options-preview { padding: 10px 14px; }

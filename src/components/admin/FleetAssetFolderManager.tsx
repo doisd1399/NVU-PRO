@@ -14,6 +14,7 @@ import {
 import type { Sequence } from "../../context/AppContext";
 import { Button } from "../ui/Button";
 import { Card, CardContent } from "../ui/Card";
+import { BottomSheet } from "../ui/BottomSheet";
 
 type FolderScope = "operations" | "vehicles" | "trailers";
 
@@ -303,40 +304,40 @@ export function FleetAssetFolderManager<T extends FolderAsset>({
         </div>
       )}
 
+      {/* 1.0.712: criar/editar pasta como folha inferior no padrão de "Opções da operação" */}
       {folderModalOpen && (
-        <div className="fixed inset-0 z-[1800] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]">
-          <Card className="max-h-[88vh] w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-nvu-surface">
-            <CardContent className="max-h-[88vh] overflow-y-auto p-5 sm:p-6">
-              <div className="mb-5 flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-600">Gerenciamento administrativo</p>
-                  <h2 className="mt-1 text-lg font-bold text-gray-900 dark:text-white">{editFolderId ? "Editar pasta" : "Criar pasta"}</h2>
-                  <p className="mt-1 text-xs text-gray-500 dark:text-nvu-muted">Esta pasta organiza somente {assetLabel.toLowerCase()}.</p>
-                </div>
-                <button type="button" onClick={resetFolderForm} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-nvu-strip" aria-label="Fechar formulário de pasta"><X size={18} /></button>
+        <BottomSheet
+          kicker={editFolderId ? "Editar pasta" : "Criar pasta"}
+          ariaLabel={editFolderId ? `Editar pasta de ${assetLabel.toLowerCase()}` : `Criar pasta de ${assetLabel.toLowerCase()}`}
+          closeLabel="Fechar formulário de pasta"
+          onClose={() => { if (!busy) resetFolderForm(); }}
+          preview={{
+            icon: <Folder size={20} strokeWidth={1.8} />,
+            title: folderName.trim() || (editFolderId ? "Editar pasta" : "Nova pasta"),
+            meta: <span>Pasta de {assetLabel.toLowerCase()} · {selectedAssetIds.length} selecionado{selectedAssetIds.length === 1 ? "" : "s"}</span>,
+          }}
+        >
+          <form onSubmit={(event) => void saveFolder(event)} className="nvu-sheet-form">
+            <p className="nvu-sheet-hint" style={{ margin: 0 }}>Esta pasta organiza somente {assetLabel.toLowerCase()}.</p>
+            <label className="nvu-sheet-field">Nome da pasta<input value={folderName} onChange={(event) => setFolderName(event.target.value)} autoFocus required className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm font-normal text-gray-900 outline-none focus:border-blue-500 dark:border-nvu-line dark:bg-nvu-surface dark:text-white" /></label>
+            <label className="nvu-sheet-field">Descrição <span className="font-normal text-gray-400">(opcional)</span><textarea value={folderDescription} onChange={(event) => setFolderDescription(event.target.value)} rows={2} className="w-full resize-none rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm font-normal text-gray-900 outline-none focus:border-blue-500 dark:border-nvu-line dark:bg-nvu-surface dark:text-white" /></label>
+            <div>
+              <p className="nvu-sheet-field mb-2">{assetLabel} na pasta</p>
+              <div className="nvu-sheet-list max-h-48 space-y-2 overflow-y-auto rounded-xl border border-gray-200 p-3 dark:border-nvu-line">
+                {assets.map((asset) => (
+                  <label key={asset.id} className="flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-nvu-text-soft">
+                    <input type="checkbox" checked={selectedAssetIds.includes(asset.id)} onChange={(event) => setSelectedAssetIds((current) => event.target.checked ? [...current, asset.id] : current.filter((id) => id !== asset.id))} />
+                    <span className="truncate">{asset.name}</span>
+                  </label>
+                ))}
               </div>
-              <form onSubmit={(event) => void saveFolder(event)} className="space-y-4">
-                <label className="block text-sm font-semibold text-gray-700 dark:text-nvu-text-soft">Nome da pasta<input value={folderName} onChange={(event) => setFolderName(event.target.value)} autoFocus required className="mt-1.5 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 dark:border-nvu-line dark:bg-nvu-surface dark:text-white" /></label>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-nvu-text-soft">Descrição <span className="font-normal text-gray-400">(opcional)</span><textarea value={folderDescription} onChange={(event) => setFolderDescription(event.target.value)} rows={2} className="mt-1.5 w-full resize-none rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 dark:border-nvu-line dark:bg-nvu-surface dark:text-white" /></label>
-                <div>
-                  <p className="mb-2 text-sm font-semibold text-gray-700 dark:text-nvu-text-soft">{assetLabel} na pasta</p>
-                  <div className="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-gray-200 p-3 dark:border-nvu-line">
-                    {assets.map((asset) => (
-                      <label key={asset.id} className="flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-nvu-text-soft">
-                        <input type="checkbox" checked={selectedAssetIds.includes(asset.id)} onChange={(event) => setSelectedAssetIds((current) => event.target.checked ? [...current, asset.id] : current.filter((id) => id !== asset.id))} />
-                        <span className="truncate">{asset.name}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-                <div className="flex justify-end gap-2 pt-2">
-                  <Button type="button" variant="ghost" onClick={resetFolderForm}>Cancelar</Button>
-                  <Button type="submit" disabled={busy} className="bg-blue-600 text-white hover:bg-blue-700">{busy ? "Salvando…" : "Salvar pasta"}</Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
-        </div>
+            </div>
+            <div className="nvu-sheet-actions">
+              <Button type="button" variant="ghost" onClick={resetFolderForm}>Cancelar</Button>
+              <Button type="submit" disabled={busy} className="bg-blue-600 text-white hover:bg-blue-700">{busy ? "Salvando…" : "Salvar pasta"}</Button>
+            </div>
+          </form>
+        </BottomSheet>
       )}
 
       {selectedAsset && renderAssetDetails && (

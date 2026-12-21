@@ -5,8 +5,7 @@ import { OperationalQueueGuide } from "../../../components/admin/OperationalQueu
 import { useOptionalAutomaticOperations } from "../../../contexts/AutomaticOperationsProvider";
 import { orderOperationalContracts, orderOperationalFolders } from "../../../lib/operationalQueueOrder";
 import React, { useState, useMemo } from "react";
-import { createPortal } from "react-dom";
-import "./ContractOptionsSheet.css";
+import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { useNavigate } from "react-router-dom";
 import { useOperationalStore } from "../../../context/AppContext";
 import { useCompanyStore } from "../../../context/CompanyContext";
@@ -372,32 +371,23 @@ function ContractsTab({
                                   {/* 1.0.707: o menu de opções vai para o corpo da página (portal); dentro do card ele ficava preso ao card.
                                       1.0.710: folha que sobe da parte inferior da tela (não mais centralizada), com a operação
                                       apresentada num cartão acima das opções. */}
-                                  {openDropdownId === contract.id && createPortal(
-                                    <div className="nvu-gx-portal nvu-contract-options-layer">
-                                      <div
-                                        className="nvu-contract-options-scrim fixed inset-0"
-                                        onClick={() => setOpenDropdownId(null)}
-                                      ></div>
-                                      <div className="nvu-contract-options-dock fixed inset-x-0 bottom-0 flex flex-col items-center pointer-events-none">
-                                      <section className="nvu-contract-options-preview pointer-events-auto w-full" aria-label={`Operação ${contract.name}`}>
-                                        <span className="nvu-contract-options-preview-icon" aria-hidden="true"><FileText size={20} strokeWidth={1.8} /></span>
-                                        <div className="min-w-0 flex-1">
-                                          <h3 className="nvu-contract-options-title truncate">{contract.name}</h3>
-                                          <p className="nvu-contract-options-meta">
-                                            <span><Truck size={13} aria-hidden="true" />{contractTrailer ? contractTrailer.name : "Qualquer reboque"}</span>
-                                            <span><MapPin size={13} aria-hidden="true" />{contract.totalDeliveries} entregas</span>
-                                            <span>{contract.deadlineDays} dias</span>
-                                          </p>
-                                        </div>
-                                      </section>
-                                      <div role="menu" aria-label={`Opções da operação ${contract.name}`} className="nvu-contract-options pointer-events-auto relative w-full bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line shadow-2xl dark:shadow-none">
-                                        <span className="nvu-contract-options-grip" aria-hidden="true" />
-                                        <div className="nvu-contract-options-head flex items-center gap-3 px-5 pt-2 pb-2.5 mb-1 border-b border-gray-100 dark:border-nvu-line">
-                                          <p className="nvu-contract-options-kicker min-w-0 flex-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-nvu-muted">Opções da operação</p>
-                                          <button type="button" aria-label="Fechar" onClick={() => setOpenDropdownId(null)} className="nvu-contract-options-close -mr-1 flex h-8 w-8 flex-none items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:text-nvu-muted dark:hover:bg-nvu-strip">
-                                            <X size={16} />
-                                          </button>
-                                        </div>
+                                  {openDropdownId === contract.id && (
+                                    <BottomSheet
+                                      role="menu"
+                                      kicker="Opções da operação"
+                                      ariaLabel={`Opções da operação ${contract.name}`}
+                                      onClose={() => setOpenDropdownId(null)}
+                                      preview={{
+                                        ariaLabel: `Operação ${contract.name}`,
+                                        icon: <FileText size={20} strokeWidth={1.8} />,
+                                        title: contract.name,
+                                        meta: (<>
+                                          <span><Truck size={13} aria-hidden="true" />{contractTrailer ? contractTrailer.name : "Qualquer reboque"}</span>
+                                          <span><MapPin size={13} aria-hidden="true" />{contract.totalDeliveries} entregas</span>
+                                          <span>{contract.deadlineDays} dias</span>
+                                        </>),
+                                      }}
+                                    >
                                         <button
                                           onClick={() => {
                                             setOpenDropdownId(null);
@@ -466,10 +456,7 @@ function ContractsTab({
                                           <Trash size={14} className="text-red-500" />
                                           Excluir Operação
                                         </button>
-                                      </div>
-                                      </div>
-                                    </div>,
-                                    document.body,
+                                    </BottomSheet>
                                   )}
                                 </div>
                               </div>
@@ -550,98 +537,76 @@ function ContractsTab({
         </div>
       )}
 
-      {/* Sequence Modal */}
+      {/* Sequence Modal — 1.0.712: folha inferior no padrão de "Opções da operação" */}
       {isSequenceModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-nvu-surface rounded-2xl shadow-xl w-full max-w-lg flex flex-col max-h-[90vh]">
-             <div className="flex items-center justify-between p-5 sm:p-6 border-b border-gray-100 dark:border-nvu-line">
-                <h3 className="text-lg font-bold text-gray-900 dark:text-nvu-text">
-                  {editSequenceId ? "Editar Pasta" : "Nova Pasta"}
-                </h3>
-                <button
-                  onClick={closeSequenceModal}
-                  className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-nvu-text-soft rounded-full hover:bg-gray-100 dark:hover:bg-nvu-strip transition-colors"
-                >
-                  <X size={20} />
-                </button>
-             </div>
-             <div className="p-5 sm:p-6 flex-1 overflow-y-auto">
-               <div className="space-y-4">
-                 <div>
-                   <label className="block text-sm font-medium text-gray-700 dark:text-nvu-text-soft mb-1">
-                     Nome da pasta *
-                   </label>
-                   <input
-                     type="text"
-                     placeholder="Ex: Operações Noturnas"
-                     value={sequenceName}
-                     onChange={e => setSequenceName(e.target.value)}
-                     className="w-full h-10 px-3 rounded-lg border border-gray-200 dark:border-nvu-line bg-white dark:bg-nvu-page text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all dark:text-white"
-                   />
-                 </div>
-                 <div>
-                   <label className="block text-sm font-medium text-gray-700 dark:text-nvu-text-soft mb-1">
-                     Descrição (opcional)
-                   </label>
-                   <textarea
-                     placeholder="Detalhes sobre a pasta"
-                     value={sequenceDesc}
-                     onChange={e => setSequenceDesc(e.target.value)}
-                     className="w-full h-20 p-3 rounded-lg border border-gray-200 dark:border-nvu-line bg-white dark:bg-nvu-page text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all dark:text-white resize-none"
-                   />
-                 </div>
-                 
-                 {editSequenceId && (
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-nvu-text-soft mb-2 mt-4">
-                        Operações na pasta
+        <BottomSheet
+          kicker={editSequenceId ? "Editar pasta" : "Nova pasta"}
+          ariaLabel={editSequenceId ? "Editar pasta de operações" : "Nova pasta de operações"}
+          closeLabel="Fechar formulário de pasta"
+          onClose={closeSequenceModal}
+          preview={{
+            icon: <Folder size={20} strokeWidth={1.8} />,
+            title: sequenceName.trim() || (editSequenceId ? "Editar pasta" : "Nova pasta"),
+            meta: <span>Pasta de operações{editSequenceId ? ` · ${selectedContracts.length} operaç${selectedContracts.length === 1 ? "ão" : "ões"}` : ""}</span>,
+          }}
+        >
+          <form className="nvu-sheet-form" onSubmit={(event) => { event.preventDefault(); if (sequenceName.trim()) void handleCreateSequence(); }}>
+            <label className="nvu-sheet-field">
+              Nome da pasta *
+              <input
+                type="text"
+                placeholder="Ex: Operações Noturnas"
+                value={sequenceName}
+                onChange={e => setSequenceName(e.target.value)}
+                autoFocus
+                className="w-full h-10 px-3 rounded-lg border border-gray-200 dark:border-nvu-line bg-white dark:bg-nvu-page text-sm font-normal focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all dark:text-white"
+              />
+            </label>
+            <label className="nvu-sheet-field">
+              Descrição (opcional)
+              <textarea
+                placeholder="Detalhes sobre a pasta"
+                value={sequenceDesc}
+                onChange={e => setSequenceDesc(e.target.value)}
+                className="w-full h-20 p-3 rounded-lg border border-gray-200 dark:border-nvu-line bg-white dark:bg-nvu-page text-sm font-normal focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all dark:text-white resize-none"
+              />
+            </label>
+
+            {editSequenceId && (
+              <div>
+                <p className="nvu-sheet-field mb-2">Operações na pasta</p>
+                {automatic?.settings?.queues.some(q=>q.folderId===editSequenceId&&q.state!=="archived")&&<p className="nvu-sheet-hint mb-2">A sequência dos trabalhos é organizada em Filas operacionais. Novas operações entram ao final da fila.</p>}
+                <div className="nvu-sheet-list flex flex-col gap-2 max-h-48 overflow-y-auto bg-gray-50 dark:bg-nvu-page p-3 rounded-xl border border-gray-100 dark:border-nvu-line">
+                  {contracts.filter(c => !isPartnershipContract(c as any)).length === 0 ? (
+                     <p className="text-xs text-gray-500">Nenhuma operação criada.</p>
+                  ) : (
+                    contracts.filter(c => !isPartnershipContract(c as any)).map(c => (
+                      <label key={c.id} className="flex items-center gap-3 p-2 hover:bg-white dark:hover:bg-nvu-surface rounded-lg cursor-pointer transition-colors border border-transparent hover:border-gray-200 dark:hover:border-nvu-line">
+                        <input
+                          type="checkbox"
+                          className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                          checked={selectedContracts.includes(c.id)}
+                          onChange={(e) => {
+                            if (e.target.checked) setSelectedContracts(prev => [...prev, c.id]);
+                            else setSelectedContracts(prev => prev.filter(id => id !== c.id));
+                          }}
+                        />
+                        <div className="flex flex-col">
+                          <span className="text-sm font-medium text-gray-900 dark:text-nvu-text">{c.name}</span>
+                          <span className="text-[11px] text-gray-500">{c.simulator}</span>
+                        </div>
                       </label>
-                      {automatic?.settings?.queues.some(q=>q.folderId===editSequenceId&&q.state!=="archived")&&<p className="mb-2 text-xs text-gray-500 dark:text-nvu-muted">A sequência dos trabalhos é organizada em Filas operacionais. Novas operações entram ao final da fila.</p>}
-                      <div className="flex flex-col gap-2 max-h-48 overflow-y-auto bg-gray-50 dark:bg-nvu-page p-3 rounded-xl border border-gray-100 dark:border-nvu-line">
-                        {contracts.filter(c => !isPartnershipContract(c as any)).length === 0 ? (
-                           <p className="text-xs text-gray-500">Nenhuma operação criada.</p>
-                        ) : (
-                          contracts.filter(c => !isPartnershipContract(c as any)).map(c => (
-                            <label key={c.id} className="flex items-center gap-3 p-2 hover:bg-white dark:hover:bg-nvu-surface rounded-lg cursor-pointer transition-colors border border-transparent hover:border-gray-200 dark:hover:border-nvu-line">
-                              <input 
-                                type="checkbox" 
-                                className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500" 
-                                checked={selectedContracts.includes(c.id)}
-                                onChange={(e) => {
-                                  if (e.target.checked) setSelectedContracts(prev => [...prev, c.id]);
-                                  else setSelectedContracts(prev => prev.filter(id => id !== c.id));
-                                }}
-                              />
-                              <div className="flex flex-col">
-                                <span className="text-sm font-medium text-gray-900 dark:text-nvu-text">{c.name}</span>
-                                <span className="text-[11px] text-gray-500">{c.simulator}</span>
-                              </div>
-                            </label>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                 )}
-               </div>
-             </div>
-             <div className="p-5 sm:p-6 border-t border-gray-100 dark:border-nvu-line bg-gray-50/50 dark:bg-nvu-surface flex justify-end gap-3 rounded-b-2xl">
-               <Button
-                 variant="outline"
-                 onClick={closeSequenceModal}
-                 className="px-5 text-sm"
-               >
-                 Cancelar
-               </Button>
-               <Button
-                 onClick={handleCreateSequence}
-                 disabled={!sequenceName.trim()}
-                 className="px-6 bg-blue-600 hover:bg-blue-700 text-white text-sm"
-               >
-                 Salvar
-               </Button>
-             </div>
-          </div>
-         </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+            <div className="nvu-sheet-actions">
+              <Button type="button" variant="outline" onClick={closeSequenceModal} className="px-5 text-sm">Cancelar</Button>
+              <Button type="submit" disabled={!sequenceName.trim()} className="px-6 bg-blue-600 hover:bg-blue-700 text-white text-sm">Salvar</Button>
+            </div>
+          </form>
+        </BottomSheet>
       )}
       
       {/* Move to sequence modal */}

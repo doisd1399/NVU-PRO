@@ -3,6 +3,7 @@ import { useOperationalStore } from "../../../context/AppContext";
 import { useCompanyStore } from "../../../context/CompanyContext";
 import { Card, CardContent } from "../../../components/ui/Card";
 import { Button } from "../../../components/ui/Button";
+import { BottomSheet } from "../../../components/ui/BottomSheet";
 import FleetAssetFolderManager from "../../../components/admin/FleetAssetFolderManager";
 import {
   resolveCurrentFleetUsageJobs,
@@ -126,30 +127,32 @@ function TrailersTab() {
 
   return (
     <div className="nvu-fleet-tab space-y-6">
+      {/* 1.0.712: cadastro/edição como folha inferior no padrão de "Opções da operação" */}
       {isAdding && (
-        <Card className="relative mb-6 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-nvu-line dark:bg-nvu-surface dark:shadow-none">
-          <div className="absolute left-0 top-0 h-1 w-full bg-green-500" />
-          <CardContent className="p-6">
-            <div className="mb-6 flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-nvu-text">{editingId ? "Editar Reboque" : "Novo Reboque"}</h2>
-              <button type="button" onClick={resetForm} className="text-gray-400 hover:text-gray-900 dark:text-nvu-text dark:hover:text-nvu-text"><X size={20} /></button>
+        <BottomSheet
+          kicker={editingId ? "Editar reboque" : "Novo reboque"}
+          ariaLabel={editingId ? "Editar reboque" : "Registrar reboque"}
+          closeLabel="Fechar formulário de reboque"
+          onClose={() => { if (!isSubmitting) resetForm(); }}
+          preview={{
+            icon: <Container size={20} strokeWidth={1.8} />,
+            title: name.trim() || (editingId ? "Editar reboque" : "Novo reboque"),
+            meta: paintCode.trim() ? <span>Pintura {paintCode.trim()}</span> : <span>Reboque da frota</span>,
+          }}
+        >
+          <form onSubmit={(event) => void handleSubmit(event)} className="nvu-sheet-form">
+            <label className="nvu-sheet-field">Tipo / Nome do Reboque
+              <input type="text" value={name} onChange={(event) => setName(event.target.value)} placeholder="Ex: Baú Seco 30m³" autoFocus className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-normal text-gray-900 transition-colors focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-500 dark:border-nvu-line dark:bg-nvu-surface dark:text-nvu-text dark:focus:bg-nvu-strip" required />
+            </label>
+            <label className="nvu-sheet-field">Código da Pintura <span className="font-normal text-gray-400">(Opcional)</span>
+              <input type="text" value={paintCode} onChange={(event) => setPaintCode(event.target.value)} placeholder="Ex: #00FF00 ou Verde Folha" className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-normal text-gray-900 transition-colors focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-500 dark:border-nvu-line dark:bg-nvu-surface dark:text-nvu-text dark:focus:bg-nvu-strip" />
+            </label>
+            <div className="nvu-sheet-actions">
+              <Button type="button" variant="ghost" disabled={isSubmitting} onClick={resetForm} className="text-gray-600 dark:text-nvu-text-soft">Cancelar</Button>
+              <Button type="submit" disabled={isSubmitting} className="border-none bg-green-600 text-white shadow-sm hover:bg-green-700">{editingId ? "Salvar Alterações" : "Salvar Reboque"}</Button>
             </div>
-            <form onSubmit={(event) => void handleSubmit(event)} className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="md:col-span-2">
-                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-nvu-text-soft">Tipo / Nome do Reboque</label>
-                <input type="text" value={name} onChange={(event) => setName(event.target.value)} placeholder="Ex: Baú Seco 30m³" className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 transition-colors focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-500 dark:border-nvu-line dark:bg-nvu-surface dark:text-nvu-text dark:focus:bg-nvu-strip" required />
-              </div>
-              <div className="md:col-span-2">
-                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-nvu-text-soft">Código da Pintura <span className="font-normal text-gray-400">(Opcional)</span></label>
-                <input type="text" value={paintCode} onChange={(event) => setPaintCode(event.target.value)} placeholder="Ex: #00FF00 ou Verde Folha" className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 transition-colors focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-500 dark:border-nvu-line dark:bg-nvu-surface dark:text-nvu-text dark:focus:bg-nvu-strip" />
-              </div>
-              <div className="mt-4 flex justify-end gap-3 md:col-span-2">
-                <Button type="button" variant="ghost" disabled={isSubmitting} onClick={resetForm} className="text-gray-600 dark:text-nvu-text-soft">Cancelar</Button>
-                <Button type="submit" disabled={isSubmitting} className="border-none bg-green-600 text-white shadow-sm hover:bg-green-700">{editingId ? "Salvar Alterações" : "Salvar Reboque"}</Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+          </form>
+        </BottomSheet>
       )}
 
       <FleetAssetFolderManager
