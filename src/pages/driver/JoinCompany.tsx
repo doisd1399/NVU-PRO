@@ -11,7 +11,7 @@ import { useCurrentUserPendingApplications } from "../../hooks/useCurrentUserPen
 import { loadMembershipCapabilities, withdrawApplication } from "../../services/applicationWithdrawService";
 import { withdrawFailureMessage } from "../../services/applicationWithdrawCore";
 import { applyRoute } from "../../lib/applyReturn";
-import { APPLY_STATE_LABEL, companyApplyState, isCompanyListable, shortCompanyName, toApplicationDate, type CompanyApplyState } from "../../lib/companyCatalog";
+import { APPLY_STATE_LABEL, companyApplyState, isCompanyListable, resolveCompanyLogo, shortCompanyName, toApplicationDate, type CompanyApplyState } from "../../lib/companyCatalog";
 import {
   UserCog,
   Building2,
@@ -284,9 +284,9 @@ export default function JoinCompany({ mode = "join", onBack, initialFocus }: { m
               <div className="flex-1 flex items-center gap-3 sm:gap-4 min-w-0 pr-4">
                 {/* AVATAR */}
                 <div className="flex flex-col items-center gap-1.5 shrink-0">
-                  {company.logoUrl ? (
+                  {resolveCompanyLogo(company) ? (
                     <StableImage
-                      src={company.logoUrl}
+                      src={resolveCompanyLogo(company)}
                       alt="Logo"
                       loading="lazy"
                       decoding="async"

@@ -1,6 +1,7 @@
 import { collection, getDocs, limit, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import type { ChatTarget } from "../lib/chat";
+import { isCompanyListable, resolveCompanyLogo } from "../lib/companyCatalog";
 
 /** Chave de busca (mesma regra do servidor): sem acento, minúscula, prefixo da PRIMEIRA palavra digitada (2 a 10 letras). */
 export function directorySearchKey(term: string): string {
@@ -26,10 +27,11 @@ export async function searchDirectory(term: string, selfId = ""): Promise<Direct
       getDocs(query(collection(db, "public_companies"), where("searchKeys", "array-contains", key), limit(20))),
     ]);
     const value: DirectoryResult = {
-      people: users.docs.filter(row => row.get("deleted") !== true && !INACTIVE.includes(String(row.get("status") || "").toLowerCase()) && String(row.get("name") || "").trim())
+      // Only drivers linked to a company and business accounts are listed (accounts without a company are not offered).
+      people: users.docs.filter(row => row.get("deleted") !== true && !INACTIVE.includes(String(row.get("status") || "").toLowerCase()) && String(row.get("name") || "").trim() && String(row.get("companyId") || "").trim())
         .map(row => ({ kind: "driver" as const, id: row.id, name: String(row.get("name")), photoURL: String(row.get("profilePhotoURL") || ""), subtitle: "Motorista" })),
-      companies: companies.docs.filter(row => row.get("deleted") !== true && !INACTIVE.includes(String(row.get("status") || "active").toLowerCase()))
-        .map(row => ({ kind: "company" as const, id: row.id, name: String(row.get("companyName") || row.get("name") || "Empresa"), photoURL: String(row.get("logoUrl") || row.get("logoURL") || row.get("companyLogoURL") || ""), subtitle: "Empresa" })),
+      companies: companies.docs.filter(row => isCompanyListable(row.data()))
+        .map(row => ({ kind: "company" as const, id: row.id, name: String(row.get("companyName") || row.get("name") || "Empresa"), photoURL: resolveCompanyLogo(row.data()), subtitle: "Empresa" })),
     };
     cache.set(key, { at: Date.now(), value });
     return value;

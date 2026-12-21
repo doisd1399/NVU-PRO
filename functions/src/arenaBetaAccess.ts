@@ -5,6 +5,7 @@ import { hasSeniorClaim } from "./authorization";
 import { accountUsable, companyUsable, requireCompanyManager } from "./companyAccess";
 import { requireActiveSenior } from "./seniorAccountCommands";
 import type { Context, DB } from "./competitionShared";
+import { driverDisplayIdentity } from "./driverDisplayIdentity";
 
 if (!admin.apps.length) admin.initializeApp();
 const db = admin.firestore();
@@ -61,6 +62,24 @@ function isDriverProfile(data: RecordData): boolean {
   const role = clean(data.role).toLowerCase();
   const roles = Array.isArray(data.roles) ? data.roles.map((item: unknown) => clean(item).toLowerCase()) : [];
   return data.driverProfileEnabled === true || role === "driver" || roles.includes("driver") || Boolean(clean(data.companyId));
+}
+
+/** Listing rule of the Senior picker: "Empresas ativas" of the Painel Sênior (explicit active/approved status). */
+function isListedCompanyRecord(data: RecordData): boolean {
+  return isActiveCompanyRecord(data) && ["active", "approved", "ativo"].includes(clean(data.status || data.situacao || data.state || "active").toLowerCase());
+}
+
+/** Only drivers linked to a company are listed; granting and access checks keep their own rules. */
+function isListedDriverRecord(data: RecordData): boolean {
+  return isActiveAccountRecord(data) && isDriverProfile(data) && Boolean(clean(data.companyId));
+}
+
+/** Same photo the public profile shows (approved identity photo first), https only. */
+function displayPhoto(type: TargetType, id: string, data: RecordData): string {
+  const photo = type === "driver"
+    ? driverDisplayIdentity({ ...data, id }).profilePhotoURL
+    : clean(data.logoUrl || data.logoURL || data.companyLogoURL || data.companyLogoUrl || data.logo);
+  return /^https:\/\//i.test(photo) ? photo.slice(0, 2048) : "";
 }
 
 function targetFromData(type: TargetType, id: string, data: RecordData): Target {
@@ -210,11 +229,11 @@ export const searchArenaBetaTargets = functions.region(...CALLABLE_REGIONS).http
       for (const snapshot of page.docs) {
         nextCursor = snapshot.id;
         const data = snapshot.data();
-        if (!(type === "company" ? isActiveCompanyRecord(data) : isActiveAccountRecord(data) && isDriverProfile(data))) continue;
+        if (!(type === "company" ? isListedCompanyRecord(data) : isListedDriverRecord(data))) continue;
         const target = targetFromData(type, snapshot.id, data);
         target.companyId = type === "driver" ? clean(data.companyId) : snapshot.id;
         target.companyName = type === "driver" ? clean(data.companyName || data.fleetName).slice(0, 160) : target.name;
-        target.photoURL = clean(type === "driver" ? data.profilePhotoURL || data.photoURL : data.logoUrl || data.logoURL || data.companyLogoURL).slice(0, 2048);
+        target.photoURL = displayPhoto(type, snapshot.id, data);
         if (!words.every(word => fold([target.name, target.email, target.id].join(" ")).includes(word))) continue;
         targets.push(target);
       }
@@ -237,18 +256,18 @@ export const searchArenaBetaTargets = functions.region(...CALLABLE_REGIONS).http
   const results = new Map<string, Target>();
   const addCompany = (snapshot: FirebaseFirestore.QueryDocumentSnapshot) => {
     const data = snapshot.data();
-    if (isActiveCompanyRecord(data)) results.set(snapshot.id, targetFromData("company", snapshot.id, data));
+    if (isListedCompanyRecord(data)) results.set(snapshot.id, { ...targetFromData("company", snapshot.id, data), photoURL: displayPhoto("company", snapshot.id, data) });
   };
   const addDriver = (snapshot: FirebaseFirestore.QueryDocumentSnapshot) => {
     const data = snapshot.data();
-    if (isActiveAccountRecord(data) && isDriverProfile(data)) results.set(snapshot.id, targetFromData("driver", snapshot.id, data));
+    if (isListedDriverRecord(data)) results.set(snapshot.id, { ...targetFromData("driver", snapshot.id, data), companyId: clean(data.companyId), photoURL: displayPhoto("driver", snapshot.id, data) });
   };
 
   if (type === "company") {
     if (!term.includes("/")) {
       const exact = await db.collection("frotas").doc(term).get();
-      if (exact.exists && isActiveCompanyRecord(exact.data() || {})) {
-        results.set(exact.id, targetFromData("company", exact.id, exact.data() || {}));
+      if (exact.exists && isListedCompanyRecord(exact.data() || {})) {
+        results.set(exact.id, { ...targetFromData("company", exact.id, exact.data() || {}), photoURL: displayPhoto("company", exact.id, exact.data() || {}) });
       }
     }
     const byName = await db.collection("frotas").orderBy("companyName").startAt(term).endAt(term + "\uf8ff").limit(15).get();
@@ -259,8 +278,8 @@ export const searchArenaBetaTargets = functions.region(...CALLABLE_REGIONS).http
   } else {
     if (!term.includes("/")) {
       const exact = await db.collection("users").doc(term).get();
-      if (exact.exists && isActiveAccountRecord(exact.data() || {}) && isDriverProfile(exact.data() || {})) {
-        results.set(exact.id, targetFromData("driver", exact.id, exact.data() || {}));
+      if (exact.exists && isListedDriverRecord(exact.data() || {})) {
+        results.set(exact.id, { ...targetFromData("driver", exact.id, exact.data() || {}), companyId: clean(exact.get("companyId")), photoURL: displayPhoto("driver", exact.id, exact.data() || {}) });
       }
     }
     const [byName, byFirstName] = await Promise.all([

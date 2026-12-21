@@ -37,6 +37,8 @@ export function BetaTargetPicker({ kind, passes, selected, onPick, onClose }: {
   const noun = company ? "empresas" : "motoristas";
   const single = company ? "empresa" : "motorista";
   const sort = (a: ArenaBetaTarget, b: ArenaBetaTarget) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" });
+  // Only business accounts and drivers linked to a company can receive a pass (servers older than 1.0.712 still send the rest).
+  const linked = (target: ArenaBetaTarget) => company || Boolean(String(target.companyId || "").trim());
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     const modal = registerOptionModal(() => close.current());
@@ -67,7 +69,7 @@ export function BetaTargetPicker({ kind, passes, selected, onPick, onClose }: {
       try {
         const response = await arenaBetaAccessService.browseTargets(kind, term.trim());
         if (id !== request.current) return;
-        setRows([...response.targets].sort(sort)); setNext(response.nextCursor || null);
+        setRows(response.targets.filter(linked).sort(sort)); setNext(response.nextCursor || null);
       } catch {
         if (id === request.current) setError("Não foi possível carregar os cadastros. Tente novamente.");
       } finally {
@@ -84,7 +86,7 @@ export function BetaTargetPicker({ kind, passes, selected, onPick, onClose }: {
     try {
       const response = await arenaBetaAccessService.browseTargets(kind, term.trim(), next);
       if (id !== request.current) return;
-      setRows(previous => [...new Map([...previous, ...response.targets].map(row => [row.id, row])).values()].sort(sort));
+      setRows(previous => [...new Map([...previous, ...response.targets.filter(linked)].map(row => [row.id, row])).values()].sort(sort));
       setNext(response.nextCursor || null);
     } catch {
       if (id === request.current) setError("Não foi possível carregar mais cadastros. Tente novamente.");

@@ -2,13 +2,35 @@
 type CompanyLike = Record<string, any>;
 
 const NOT_LISTED_STATUS = new Set(["deleted", "archived", "disabled", "blocked", "pending", "rejected", "suspended", "inactive"]);
+const ACTIVE_STATUS = new Set(["active", "approved", "ativo"]);
+const DELETED_STATUS = new Set(["deleted", "excluida", "excluido", "removed", "removida", "removido"]);
+
+/**
+ * "Empresas ativas" of the Painel Sênior: an explicit active/approved status (absent means active) and no deletion mark.
+ * The Senior count, the driver enrollment list and the other company lists share this one rule.
+ */
+export function isActiveCompanyRecord(company: CompanyLike | null | undefined): boolean {
+  if (!company) return false;
+  const status = String(company.status || company.situacao || company.state || "active").trim().toLowerCase();
+  const deleted = company.deleted === true || company.softDeleted === true || company.isDeleted === true ||
+    company.excluida === true || company.excluido === true || DELETED_STATUS.has(status);
+  return ACTIVE_STATUS.has(status) && !deleted;
+}
 
 /** A company that is deleted, archived, suspended, not yet approved or inactive is never offered to candidates. */
 export function isCompanyListable(company: CompanyLike | null | undefined): boolean {
-  if (!company) return false;
-  if (company.deleted === true || company.isDeleted === true || company.softDeleted === true) return false;
-  if (company.active === false || company.isActive === false) return false;
-  return !NOT_LISTED_STATUS.has(String(company.status || "active").trim().toLowerCase());
+  if (!isActiveCompanyRecord(company)) return false;
+  if (company!.active === false || company!.isActive === false) return false;
+  return !NOT_LISTED_STATUS.has(String(company!.status || "active").trim().toLowerCase());
+}
+
+/** The public company profile may carry the logo in any of these fields (see PUBLIC_COMPANY_FIELDS on the server). */
+export function resolveCompanyLogo(company: CompanyLike | null | undefined): string {
+  for (const key of ["logoUrl", "logoURL", "companyLogoURL", "companyLogoUrl", "logo"]) {
+    const value = typeof company?.[key] === "string" ? company[key].trim() : "";
+    if (/^(https:\/\/|data:image\/)/i.test(value)) return value;
+  }
+  return "";
 }
 
 /** Same default as the public application page: recruiting is open unless the company switched it off. */

@@ -1,5 +1,6 @@
 import { collection, getDocs, limit, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
+import { isCompanyListable, resolveCompanyLogo } from "../lib/companyCatalog";
 
 /** Quem pode ser convidado: motorista (com a empresa dele) ou empresa. Só dados públicos (perfis públicos). */
 export type InviteEntry = { kind: "driver" | "company"; id: string; name: string; photoURL: string; companyId: string; companyName: string; /** linha de apoio da empresa (descrição pública), quando existe */ subtitle?: string };
@@ -19,9 +20,9 @@ export async function loadInviteDirectory(cacheKey: string, sameSimulator: (comp
   const key = `${cacheKey}|${selfId}`, hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
   const snapshot = await getDocs(query(collection(db, "public_companies"), limit(SCAN_COMPANIES)));
-  const matching = snapshot.docs.filter(row => usable(row, "active") && sameSimulator(row.data())).map(row => ({
+  const matching = snapshot.docs.filter(row => isCompanyListable(row.data()) && sameSimulator(row.data())).map(row => ({
     kind: "company" as const, id: row.id, name: String(row.get("companyName") || row.get("name") || row.get("fleetName") || "Empresa"),
-    photoURL: String(row.get("logoUrl") || row.get("logoURL") || row.get("companyLogoURL") || ""), companyId: row.id, companyName: String(row.get("companyName") || row.get("name") || row.get("fleetName") || "Empresa"), subtitle: String(row.get("profileDescription") || "").trim().slice(0, 120),
+    photoURL: resolveCompanyLogo(row.data()), companyId: row.id, companyName: String(row.get("companyName") || row.get("name") || row.get("fleetName") || "Empresa"), subtitle: String(row.get("profileDescription") || "").trim().slice(0, 120),
   })).sort(byName);
   const companies = matching.slice(0, MAX_COMPANIES), nameOf = new Map(companies.map(item => [item.id, item]));
   const ids = companies.map(item => item.id), drivers: InviteEntry[] = [];

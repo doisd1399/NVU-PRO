@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { companyApplyState, isCompanyListable, isRecruitmentOpen, toApplicationDate } from "../src/lib/companyCatalog";
+import { companyApplyState, isActiveCompanyRecord, isCompanyListable, isRecruitmentOpen, resolveCompanyLogo, toApplicationDate } from "../src/lib/companyCatalog";
 
 const co = (extra: Record<string, unknown> = {}) => ({ id: "c1", companyName: "X", ...extra });
 let checks = 0;
@@ -12,6 +12,23 @@ check("Only usable companies are listed", () => {
     { status: "deleted" }, { status: "Archived" }, { status: "pending" }, { status: "rejected" }, { status: "suspended" }, { status: "blocked" }])
     assert.equal(isCompanyListable(co(bad)), false, JSON.stringify(bad));
   assert.equal(isCompanyListable(null), false);
+});
+check("Enrollment follows the Senior 'Empresas ativas' rule", () => {
+  for (const ok of [{}, { status: "active" }, { status: "Approved" }, { status: "ativo" }, { situacao: "active" }])
+    assert.equal(isActiveCompanyRecord(co(ok)), true, JSON.stringify(ok));
+  for (const bad of [{ status: "trial" }, { status: "removida" }, { excluida: true }, { state: "inactive" }])
+    assert.equal(isActiveCompanyRecord(co(bad)), false, JSON.stringify(bad));
+  // Listed companies are always Senior-active companies.
+  assert.equal(isCompanyListable(co({ status: "trial" })), false);
+});
+check("The logo is read from every public logo field", () => {
+  assert.equal(resolveCompanyLogo(co({ logoUrl: "https://a/l.png" })), "https://a/l.png");
+  assert.equal(resolveCompanyLogo(co({ logoURL: "https://a/L.png" })), "https://a/L.png");
+  assert.equal(resolveCompanyLogo(co({ companyLogoURL: "https://a/c.png" })), "https://a/c.png");
+  assert.equal(resolveCompanyLogo(co({ logo: "https://a/o.png" })), "https://a/o.png");
+  assert.equal(resolveCompanyLogo(co({ logoUrl: "  ", logoURL: "https://a/second.png" })), "https://a/second.png");
+  assert.equal(resolveCompanyLogo(co({ logoUrl: "companies/c1/logo.png" })), "", "a storage path is not an image address");
+  assert.equal(resolveCompanyLogo(null), "");
 });
 check("Recruiting is open unless the company turned it off", () => {
   assert.equal(isRecruitmentOpen(co()), true);

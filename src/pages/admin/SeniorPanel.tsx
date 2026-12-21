@@ -110,6 +110,7 @@ import { buildRankingUtcPeriodKey } from "../../lib/rankingPeriods";
 import "./SeniorPanel.css";
 import "../../components/admin/SeniorRota.css";
 import { useRotaPalette } from "../../lib/rotaPalette";
+import { isActiveCompanyRecord } from "../../lib/companyCatalog";
 
 type SeniorTab = "requests" | "approved" | "profile" | "settings";
 
@@ -121,19 +122,6 @@ type SeniorNavigation = {
 
 const SENIOR_COMPANY_PAGE_SIZE = 20;
 const FIRESTORE_IN_QUERY_CHUNK = 10;
-
-const isActiveCompanyRecord = (company: any): boolean => {
-  const status = String(
-    company?.status || company?.situacao || company?.state || "active",
-  ).trim().toLowerCase();
-  const isDeleted =
-    company?.deleted === true ||
-    company?.softDeleted === true ||
-    company?.excluida === true ||
-    company?.excluido === true ||
-    ["deleted", "excluida", "excluido", "removed", "removida", "removido"].includes(status);
-  return ["active", "approved", "ativo"].includes(status) && !isDeleted;
-};
 
 const mergeRecordsById = (current: any[], incoming: any[]) => {
   const records = new Map<string, any>();
