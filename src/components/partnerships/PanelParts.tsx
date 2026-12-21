@@ -2,10 +2,11 @@ import { AnimatedMetric } from "../common/AnimatedMetric";
 import React, { useContext, useMemo } from "react";
 import { ArrowDownLeft, ArrowUpRight, Check, ChevronRight, FileText, Trash2 } from "lucide-react";
 import {
-  formatDays, formatGameMoney, formatMoney, formatPixMoney, resultsOf, roleIn, WALLET_STATUS_LABEL, type Partnership, type WalletEntry, type WalletTotals, shortName } from "../../lib/partnerships";
+  formatDays, formatGameMoney, formatMoney, formatPixMoney, partnershipDeadline, resultsOf, roleIn, WALLET_STATUS_LABEL, type Partnership, type WalletEntry, type WalletTotals, shortName } from "../../lib/partnerships";
 import { partnershipOperation } from "../../lib/partnershipOperation";
 import { ManagementOperationCard } from "../admin/management/ManagementOperationCard";
 import { Avatar, fmtDay, LogoContext } from "./shared";
+import { DEADLINE_LABEL, DEADLINE_TONE } from "../../lib/deadlineStatus";
 
 const otherOf = (p: Partnership, me: string) => roleIn(p, me) === "contractor" ? { name: shortName(p.executorName), id: p.executorCompanyId } : { name: shortName(p.contractorName), id: p.contractorCompanyId };
 
@@ -62,12 +63,15 @@ export function OfferRow({ p, me, now, onOpen }: { p: Partnership; me: string; n
 }
 
 /** Linha do histórico (concluída, recusada ou cancelada). */
-export function HistoryRow({ p, me, onOpen, onDelete, busy }: { p: Partnership; me: string; onOpen: () => void; onDelete?: () => void; busy?: boolean }) {
+export function HistoryRow({ p, me, now, onOpen, onDelete, busy }: { p: Partnership; me: string; now?: number; onOpen: () => void; onDelete?: () => void; busy?: boolean }) {
   const other = otherOf(p, me), results = resultsOf(p);
   const label = p.status === "completed" ? "Concluída" : p.status === "declined" ? "Recusada" : "Cancelada";
+  // 1.0.712: concluída no prazo ou fora do prazo (o atraso gravado no acerto vale).
+  const deadline = p.status === "completed" ? partnershipDeadline(p, now ?? Date.now()) : null;
   const row = <button type="button" className="b2p-wrow" onClick={onOpen} aria-label={`Abrir ${p.operationName}`}>
     <span className="b2p-wico" data-k={p.status === "completed" ? "ganho" : "investimento"} style={p.status === "completed" ? undefined : { background: "var(--central-soft)", color: "var(--central-muted)" }}>{p.status === "completed" ? <Check size={17} aria-hidden="true" /> : <FileText size={17} aria-hidden="true" />}</span>
-    <div><b>{p.operationName}</b><small>{other.name} · {fmtDay(p.updatedAtMs)}</small></div>
+    <div><b>{p.operationName}</b><small>{other.name} · {fmtDay(p.updatedAtMs)}</small>
+      {deadline ? <span className="b2p-pill" data-tone={DEADLINE_TONE[deadline]} data-deadline={deadline} style={{ padding: "1px 9px", fontSize: 11, marginTop: 4, width: "fit-content" }}><i aria-hidden="true" />{DEADLINE_LABEL[deadline]}</span> : null}</div>
     <span className="b2p-amt"><strong data-k="x">{p.status === "completed" ? `${p.progress}/${p.totalTrips}` : label}</strong><span>{p.status === "completed" ? (p.settlement ? formatPixMoney(p.settlement.finalCents) : formatGameMoney(results.earningsCents, p)) : "—"}</span></span>
   </button>;
   // Cancelada ou recusada pode ser excluída da lista da empresa.

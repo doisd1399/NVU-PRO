@@ -50,7 +50,7 @@ export const receiptText = (payment: RewardPayment): string => {
   const r = payment.receipt;
   if (!r) return "";
   return [`COMPROVANTE DE PAGAMENTO ${r.number}`, `Pago em: ${dateTimeText(r.paidAtMs)}`, `Valor: ${formatMoney(r.amountCents)}`, `Pagador: ${r.payerName}`, `Recebedor: ${r.payeeName}`,
-    r.pixKeyMasked ? `Chave Pix: ${r.pixKeyMasked}` : "", r.e2eId ? `Código da transação Pix: ${r.e2eId}` : "", r.campaigns.length ? `Campanhas: ${r.campaigns.join(", ")}` : "",
+    r.pixKeyMasked ? `Chave Pix: ${r.pixKeyMasked}` : "", r.e2eId ? `Código da transação Pix: ${r.e2eId}` : "", r.campaigns.length ? `Operações: ${r.campaigns.join(", ")}` : "",
     "Registro feito no NVU a partir da informação da empresa. O NVU não processa nem confirma o pagamento no banco."].filter(Boolean).join("\n");
 };
 /** Comprovante: registro do pagamento que a empresa informou, visto pelas duas partes. Não é um comprovante bancário. */
@@ -62,7 +62,7 @@ export function ReceiptCard({ payment }: { payment: RewardPayment }) {
     <div className="b2p-settle">
       <Row label="Pago em" value={dateTimeText(r.paidAtMs)} /><Row label="Valor" value={formatMoney(r.amountCents)} strong /><Row label="Pagador" value={r.payerName} /><Row label="Recebedor" value={r.payeeName} />
       {r.pixKeyMasked ? <Row label="Chave Pix" value={r.pixKeyMasked} /> : null}{r.e2eId ? <Row label="Código da transação" value={r.e2eId} /> : null}
-      {r.campaigns.length ? <Row label="Campanhas" value={r.campaigns.join(", ")} /> : null}
+      {r.campaigns.length ? <Row label="Operações" value={r.campaigns.join(", ")} /> : null}
       {payment.receivedAtMs ? <Row label="Recebimento confirmado" value={dateTimeText(payment.receivedAtMs)} /> : null}
     </div>
     {r.proof ? <ProofLine proof={r.proof} label={`${PROOF_LABEL[r.proof.check]}.`} /> : null}

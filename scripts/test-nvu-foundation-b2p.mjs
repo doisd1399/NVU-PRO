@@ -85,7 +85,7 @@ try{
   });
   await go("/admin/recompensas");
   const rewards=page.getByRole("tablist",{name:"Seções de pagamentos"});
-  for(const label of ["Campanhas","Folha","Transferências"]){
+  for(const label of ["Operações","Folha","Transferências"]){
    const name=w+"x"+h+"-"+i+"-"+theme+"-carteira-"+label;
    await check(name,async()=>{await rewards.getByRole("tab",{name:new RegExp("^"+label)}).click();return inspect(name,w,h);});
   }

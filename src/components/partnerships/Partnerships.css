@@ -229,3 +229,10 @@
 .b2p-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .b2p-steps li { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.4; }
 .b2p-steps li span { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--central-soft); color: var(--central-text); }
+
+/* 1.0.712: situação dos prazos (aguardando, no prazo, vencida, concluída no prazo ou fora) em contadores compactos. */
+.b2p-deadlines { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.b2p-deadlines .b2p-pill { padding: 2px 9px; font-size: 11.5px; gap: 5px; }
+.b2p-deadlines .b2p-pill i { width: 6px; height: 6px; }
+.b2p-row > .b2p-row-deadlines { grid-column: 2; grid-row: 4; margin-top: 4px; }
+.b2p-row > .nvu-central-avatar, .b2p-row > .b2p-row-chev { grid-row: 1 / span 4; }

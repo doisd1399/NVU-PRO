@@ -10,7 +10,7 @@ import { partnershipService } from "../../services/partnershipService";
 import { partnerCandidates } from "../../lib/partnerCandidates";
 import { markPartnershipsSeen } from "../../lib/partnershipSeen";
 import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
-import { partnershipErrorMessage, roleIn, sectionFor, walletEntries, walletTotals, type Partnership, type PixType, type WalletEntry } from "../../lib/partnerships";
+import { partnershipDeadline, partnershipErrorMessage, roleIn, sectionFor, walletEntries, walletTotals, type Partnership, type PixType, type WalletEntry } from "../../lib/partnerships";
 import { NewOfferScreen } from "../../components/partnerships/NewOfferScreen";
 import { DesignateScreen } from "../../components/partnerships/DesignateScreen";
 import { Detail, OfferDetail, Results } from "../../components/partnerships/DetailScreens";
@@ -19,6 +19,9 @@ import { PartnershipInfoSheet } from "../../components/partnerships/PartnershipI
 import { CompanyPixCard, WalletView } from "../../components/partnerships/WalletScreen";
 import { LogoContext, PageHeader, Section, Tabs } from "../../components/partnerships/shared";
 import { useScrollTopOnViewChange } from "../../hooks/useScrollTopOnViewChange";
+import { GestaoThemeMarker } from "../../components/common/GestaoThemeMarker";
+import { DeadlineChips } from "../../components/partnerships/DeadlineChips";
+import { countDeadlines } from "../../lib/deadlineStatus";
 
 type View = { name: "list" } | { name: "new"; partnerId?: string; from?: Partnership } | { name: "offer" | "designate" | "detail" | "results"; id: string };
 type Tab = "painel" | "ofertas" | "carteira" | "historico";
@@ -79,6 +82,10 @@ export default function Partnerships() {
   const received = rows.filter(row => roleIn(row, me) === "executor" && (row.status === "pending" || (row.status === "accepted" && !row.jobId)));
   const sent = rows.filter(row => roleIn(row, me) === "contractor" && row.status === "pending");
   const history = rows.filter(row => ["completed", "declined", "cancelled"].includes(row.status));
+  // 1.0.712: situação de prazo (aguardando, no prazo, vencida, concluída no prazo ou fora) para os contadores e a ordem das listas.
+  const deadlines = useMemo(() => countDeadlines(rows.map(row => partnershipDeadline(row, now))), [rows, now]);
+  const runningLate = groups.running.filter(row => partnershipDeadline(row, now) === "overdue"), runningOnTime = groups.running.filter(row => partnershipDeadline(row, now) !== "overdue");
+  const historyDone = history.filter(row => row.status === "completed"), historyClosed = history.filter(row => row.status !== "completed");
   const entries = useMemo(() => walletEntries(rows, me), [rows, me]);
   const totals = useMemo(() => walletTotals(entries), [entries]);
   const toAnswer = groups.action.length;
@@ -123,7 +130,7 @@ export default function Partnerships() {
     detail: ["Parceria", "Acompanhe a operação e o pagamento."], results: ["Resultados", "Ganhos e ritmo da operação."],
   };
   const header = <PageHeader title={TITLES[view.name][0]} description={TITLES[view.name][1]} companyName={companyName} simulator={simulatorLabel} />;
-  const shell = (children: React.ReactNode) => <LogoContext.Provider value={logoValue}><div className="nvu-central-page nvu-b2p"><div className="nvu-central-stack">{header}{children}</div>{infoRow ? <PartnershipInfoSheet p={infoRow} me={me} driverPhoto={infoRow.driverId ? driverIdentities[infoRow.driverId]?.profilePhotoURL : undefined} onResults={() => setView({ name: "results", id: infoRow.id })} onRepeat={() => setView({ name: "new", from: infoRow })} onClose={() => setInfoId("")} /> : null}</div></LogoContext.Provider>;
+  const shell = (children: React.ReactNode) => <LogoContext.Provider value={logoValue}><div className="nvu-central-page nvu-b2p" data-gx-page={view.name === "results" ? "results" : "partnerships"}><GestaoThemeMarker /><div className="nvu-central-stack">{header}{children}</div>{infoRow ? <PartnershipInfoSheet p={infoRow} me={me} driverPhoto={infoRow.driverId ? driverIdentities[infoRow.driverId]?.profilePhotoURL : undefined} onResults={() => setView({ name: "results", id: infoRow.id })} onRepeat={() => setView({ name: "new", from: infoRow })} onClose={() => setInfoId("")} /> : null}</div></LogoContext.Provider>;
   if (!me) return shell(<p className="b2p-empty">Selecione uma empresa para ver as parcerias.</p>);
   const current = "id" in view ? byId.get(view.id) : undefined;
   const goList = () => setView({ name: "list" });
@@ -157,9 +164,11 @@ export default function Partnerships() {
       { id: "painel", label: "Painel" }, { id: "ofertas", label: "Ofertas", count: toAnswer, warn: true }, { id: "carteira", label: "Carteira" }, { id: "historico", label: "Histórico" }]} />
 
     {tab === "painel" ? <>
-      <section className="nvu-central-section b2p-sec"><SummaryBody totals={totals} active={groups.running.length} toAnswer={toAnswer} done={groups.done.length} /></section>
+      <section className="nvu-central-section b2p-sec"><SummaryBody totals={totals} active={groups.running.length} toAnswer={toAnswer} done={groups.done.length} /><DeadlineChips counts={deadlines} label="Prazos das parcerias" /></section>
       <Section title="Parcerias ativas" count={groups.running.length} action={newButton}>
-        {groups.running.length ? <div className="nvu-central-job-list b2p-oplist">{groups.running.map(p => <PartnershipOperationCard key={p.id} p={p} me={me} now={now} company={company} onInfo={() => setInfoId(p.id)} onDriver={openDriver(p)} />)}</div>
+        {groups.running.length ? ([["Vencidas", runningLate], ["Dentro do prazo", runningOnTime]] as [string, Partnership[]][]).filter(([, list]) => list.length).map(([label, list]) =>
+          <div key={label} className="b2p-group"><h3 className="b2p-group-h">{label}<small>{list.length}</small></h3>
+            <div className="nvu-central-job-list b2p-oplist">{list.map(p => <PartnershipOperationCard key={p.id} p={p} me={me} now={now} company={company} onInfo={() => setInfoId(p.id)} onDriver={openDriver(p)} />)}</div></div>)
           : <p className="b2p-empty">{ready ? "Nenhuma parceria ativa no momento." : "Carregando parcerias…"}</p>}
         <div className="b2p-linkrow"><button type="button" className="b2p-link" onClick={() => setTab("ofertas")}>Ver ofertas<ChevronRight size={18} aria-hidden="true" /></button></div>
       </Section>
@@ -184,7 +193,10 @@ export default function Partnerships() {
     </Section> : null}
 
     {tab === "historico" ? <Section title="Histórico" count={history.length}>
-      {history.length ? history.map(p => <HistoryRow key={p.id} p={p} me={me} busy={busy} onOpen={() => open(p.id)} onDelete={() => hide(p)} />) : <p className="b2p-empty">Nenhuma parceria concluída, recusada ou cancelada.</p>}
+      {history.length ? ([["Concluídas", historyDone], ["Recusadas e canceladas", historyClosed]] as [string, Partnership[]][]).filter(([, list]) => list.length).map(([label, list]) =>
+        <div key={label} className="b2p-group"><h3 className="b2p-group-h">{label}<small>{list.length}</small></h3>
+          {list.map(p => <HistoryRow key={p.id} p={p} me={me} now={now} busy={busy} onOpen={() => open(p.id)} onDelete={() => hide(p)} />)}</div>)
+        : <p className="b2p-empty">Nenhuma parceria concluída, recusada ou cancelada.</p>}
     </Section> : null}
   </>);
 }

@@ -1,4 +1,5 @@
 import { PIX_CURRENCY, gameCurrencyOf } from "./gameCurrency";
+import { deadlineStatus, type DeadlineStatus } from "./deadlineStatus";
 /**
  * Parcerias B2P — tipos e regras puras do cliente (sem Firebase), testadas isoladamente.
  * Uma empresa (contratante) envia uma oferta de operação a outra (executora); a executora aceita e designa um motorista
@@ -106,6 +107,18 @@ export function sectionFor(p: Pick<Partnership, "status" | "jobId" | "contractor
   if (p.status === "pending") return role === "executor" ? "action" : "waiting";
   if (p.status === "accepted" && !p.jobId) return role === "executor" ? "action" : "waiting";
   return "running";
+}
+
+/**
+ * 1.0.712: situação de prazo da parceria. Aguardando (oferta sem resposta ou motorista ainda não designado), dentro do prazo,
+ * vencida, concluída no prazo ou fora do prazo (o atraso gravado no acerto vale; sem acerto, conclusão depois do prazo).
+ * Recusadas e canceladas não têm prazo (null).
+ */
+export function partnershipDeadline(p: Pick<Partnership, "status" | "jobId" | "deadlineMs" | "completedAtMs" | "settlement">, now: number): DeadlineStatus | null {
+  if (p.status === "declined" || p.status === "cancelled") return null;
+  if (p.status === "pending" || (p.status === "accepted" && !p.jobId)) return "waiting";
+  const done = p.status === "completed";
+  return deadlineStatus({ done, deadlineMs: p.settlement?.deadlineMs || p.deadlineMs, finishedAtMs: p.settlement?.completedAtMs || p.completedAtMs, late: done && p.settlement ? p.settlement.late : undefined }, now);
 }
 
 export const STATUS_LABEL: Record<PartnershipStatus, string> = {

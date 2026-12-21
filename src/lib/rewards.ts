@@ -1,4 +1,5 @@
 /** Recompensas (cliente): tipos, leitura defensiva dos documentos e contas do simulador (iguais às do servidor). */
+import { deadlineStatus, type DeadlineStatus } from "./deadlineStatus";
 export type RewardCampaignStatus = "active" | "cancelled";
 export type RewardCampaign = {
   id: string; companyId: string; name: string; startMs: number; endMs: number; perTripCents: number; bonusCents: number; bonusGoalTrips: number; budgetCents: number;
@@ -33,7 +34,12 @@ export type CampaignState = "active" | "scheduled" | "ended" | "cancelled" | "ca
 export function campaignState(c: Pick<RewardCampaign, "status" | "startMs" | "endMs" | "capped">, now: number): CampaignState {
   if (c.status === "cancelled") return "cancelled"; if (c.capped) return "capped"; if (now > c.endMs) return "ended"; if (now < c.startMs) return "scheduled"; return "active";
 }
-export const CAMPAIGN_STATE_LABEL: Record<CampaignState, string> = { active: "Ativa", scheduled: "Agendada", ended: "Encerrada", cancelled: "Cancelada", capped: "Teto atingido" };
+export const CAMPAIGN_STATE_LABEL: Record<CampaignState, string> = { active: "Em andamento", scheduled: "Aguardando início", ended: "Concluída", cancelled: "Cancelada", capped: "Teto atingido" };
+/** 1.0.712: grupos da lista da Carteira, na ordem em que aparecem (em andamento primeiro; canceladas por último). */
+export type CampaignGroup = "running" | "waiting" | "done" | "cancelled";
+export const CAMPAIGN_GROUP_LABEL: Record<CampaignGroup, string> = { running: "Em andamento", waiting: "Aguardando início", done: "Concluídas", cancelled: "Canceladas" };
+export const CAMPAIGN_GROUP_ORDER: CampaignGroup[] = ["running", "waiting", "done", "cancelled"];
+export const campaignGroup = (state: CampaignState): CampaignGroup => state === "cancelled" ? "cancelled" : state === "scheduled" ? "waiting" : state === "ended" ? "done" : "running";
 export const OFFER_STATE_LABEL: Record<RewardOfferStatus, string> = { pending: "Aguardando", accepted: "Aceitou", declined: "Recusou", cancelled: "Cancelada" };
 
 /** Custo máximo estimado (igual ao do servidor): cada motorista faz `tripsPerDriver` viagens e, se houver bônus, bate a meta. */
@@ -78,6 +84,18 @@ export const offerPhase = (offer: RewardOffer): OfferPhase => {
   if (offer.status === "pending") return "pending"; if (offer.status === "declined") return "declined"; if (offer.status === "cancelled") return "cancelled";
   if (offer.expired || offer.goalMissed) return "expired"; return offerCompleted(offer) ? "done" : "active";
 };
+/**
+ * 1.0.712: situação de prazo da operação de um motorista. Aguardando (oferta sem resposta), dentro do prazo, vencida (o servidor
+ * marcou `expired`, ou o prazo já passou e a operação não foi concluída), concluída no prazo ou fora do prazo (`completedAtMs`
+ * depois de `deadlineMs`). Recusadas e canceladas não têm prazo (null).
+ */
+export function rewardOfferDeadline(offer: Pick<RewardOffer, "status" | "expired" | "goalMissed" | "deadlineMs" | "completedAtMs" | "trips" | "maxTripsPerDriver" | "totalCents">, now: number): DeadlineStatus | null {
+  if (offer.status === "declined" || offer.status === "cancelled") return null;
+  if (offer.status === "pending") return "waiting";
+  if (offer.expired) return "overdue";
+  const done = offer.goalMissed || offerCompleted(offer) || (offer.maxTripsPerDriver > 0 && offer.trips >= offer.maxTripsPerDriver);
+  return deadlineStatus({ done, deadlineMs: offer.deadlineMs, finishedAtMs: offer.completedAtMs }, now);
+}
 /** Texto do motivo da perda do pagamento: prazo vencido ou meta de ganhos não atingida. */
 export const lostLabel = (offer: { goalMissed?: boolean }) => offer.goalMissed ? "Meta não atingida" : "Prazo perdido";
 export const PHASE_LABEL: Record<OfferPhase, string> = { pending: "Responder", active: "Em andamento", done: "Concluída", expired: "Prazo perdido", declined: "Recusada", cancelled: "Cancelada" };

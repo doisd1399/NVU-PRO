@@ -439,7 +439,7 @@ test("Parcerias B2P usa o MESMO card de Trabalhos ativos: recolhível, com foto 
   const parts = readFileSync("src/components/partnerships/PanelParts.tsx", "utf8"), page = readFileSync("src/pages/admin/Partnerships.tsx", "utf8");
   assert.match(parts, /<ManagementOperationCard operation=\{operation\}/); assert.doesNotMatch(parts, /<article|nvu-central-operation-toggle|b2p-foot|b2p-ico/, "nada de card próprio");
   assert.doesNotMatch(parts, /Você contratou|Você executa|Pontuação para|Pontua para|Contratado por/, "textos antigos do card não voltam");
-  assert.match(page, /<div className="nvu-central-job-list b2p-oplist">\{groups\.running\.map\(p => <PartnershipOperationCard/, "lista de parcerias ativas no desenho da lista de Trabalhos ativos");
+  assert.match(page, /<div className="nvu-central-job-list b2p-oplist">\{list\.map\(p => <PartnershipOperationCard/, "lista de parcerias ativas (vencidas e dentro do prazo) no desenho da lista de Trabalhos ativos"); assert.match(page, /\[\["Vencidas", runningLate\], \["Dentro do prazo", runningOnTime\]\]/);
   assert.doesNotMatch(page, /onOpen=\{\(\) => open\(p\.id\)\} onInfo/, "o toque no card não navega: o chevron recolhe e expande");
   const css = readFileSync("src/components/partnerships/Partnerships.css", "utf8");
   assert.doesNotMatch(css, /\.nvu-b2p \.nvu-central-operation\s*\{/, "sem tamanho/espaçamento próprio do card"); assert.doesNotMatch(css, /\.nvu-b2p \.nvu-central-driver strong\s*\{/, "o nome do motorista tem o tamanho da Central");
