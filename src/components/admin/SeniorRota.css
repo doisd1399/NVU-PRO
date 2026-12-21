@@ -252,3 +252,12 @@ html .nvu-rota .nvu-arena-val[data-hl="1"] b { color: var(--rt-acc); }
 @media (min-width: 768px) {
   html .nvu-rota :is(.nvu-senior-summary > button, .nvu-senior-registration-row, .nvu-senior-company) { border-color: var(--rt-line); }
 }
+
+/* 1.0.712: o Painel Sênior continua o fundo do cabeçalho. A moldura (shell) já desenha o mesmo fundo do cabeçalho em
+   todas as páginas (grafite com brilho no topo no escuro, #f4f4f4 no claro); a página do Painel Sênior pintava um bloco
+   #0e1011 próprio por cima e o cabeçalho tinha uma linha divisória. Agora a página fica transparente sobre a moldura e o
+   cabeçalho não tem linha nesta rota — sem faixa nem degrau entre cabeçalho e conteúdo, em pé e deitado. */
+html.dark:root body .nvu-senior-route .nvu-senior-page.nvu-rota,
+html body .nvu-senior-route .nvu-senior-page.nvu-rota { background: transparent !important; }
+/* Especificidade acima das regras de cabeçalho da moldura nativa (body .nvu-workspace-shell.nvu-native-android:not(...):not(...) :is(...)). */
+html body .nvu-admin-shell.nvu-senior-route.nvu-senior-route.nvu-senior-route .nvu-admin-header.nvu-admin-header { border-bottom-color: transparent !important; box-shadow: none !important; }

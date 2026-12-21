@@ -469,6 +469,8 @@ export default function AdminLayout() {
       isCoverPage && "nvu-cover-page-shell",
       isLandscapeCompany && "nvu-landscape-company",
       isAdminCompanyRoute && !isCompanyProfileRoute && "nvu-central-shell",
+      // 1.0.712: Painel Sênior com o fundo do cabeçalho contínuo ao da página (SeniorRota.css).
+      isSeniorPanelRoute && "nvu-senior-route",
     )}>
       {/* Top Bar fixed at the top */}
       <header className={cn(
