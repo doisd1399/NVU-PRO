@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { KeyRound, Container } from "lucide-react";
 import { useOperationalStore, useSessionStore } from "../../context/AppContext";
@@ -109,6 +109,17 @@ export default function Fleet() {
     commitNavigation(() => navigate("/admin/fleet", { state: { activeTab: "fleet", activeFleetTab: tab } }));
     void loaders[tab]().catch(() => undefined);
   };
+  // 1.0.711: cada painel retido recebe o mesmo elemento enquanto as suas props não mudam. Trocar de aba (Central →
+  // Operações → Viagens…) renderiza só o painel que aparece e o que sai, não todos os painéis já visitados.
+  const operationsActive = activeTab === "operations";
+  const operationsPanel = useMemo(() => <OperationsTab active={operationsActive} />, [operationsActive]);
+  const recruitmentPanel = useMemo(() => <RecruitmentTab onFormOpen={setRecruitmentFormOpen} />, []);
+  const historyPanel = useMemo(() => <TripHistory isInsideAdminTab onTripDetailsOpen={setTripDetailsOpen} mode="company" companyId={activeCompanyId || undefined} />, [activeCompanyId]);
+  const reportsPanel = useMemo(() => <Reports />, []);
+  const driversPanel = useMemo(() => <DriversTab />, []);
+  const contractsPanel = useMemo(() => <ContractsTab editContractId={editContractId} onEditComplete={editComplete} />, [editContractId, editComplete]);
+  const vehiclesPanel = useMemo(() => <VehiclesTab />, []);
+  const trailersPanel = useMemo(() => <TrailersTab />, []);
   const simulatorItems = companies.filter(company => company.ownerId === currentUser?.id || company.userId === currentUser?.id || memberships?.some(member => member.companyId === company.id && member.status === "active" && (member.roles?.includes("admin") || member.roles?.includes("owner" as any))));
 
   // Sem Suspense próprio: um limite aqui dentro, numa página retida que volta a aparecer, é tratado pelo
@@ -128,16 +139,16 @@ export default function Fleet() {
           {!trailerless && <button type="button" aria-pressed={activeFleetTab === "trailers"} onClick={() => selectAsset("trailers")} onPointerDown={() => void loaders.trailers()}><Container size={17} />Reboques</button>}
         </div>}
         {!activeCompanyId ? <CompanyTab /> : <>
-          {visited.current.has("operations") && <RetainedPanel active={activeTab === "operations"} keepEffects><OperationsTab active={activeTab === "operations"} /></RetainedPanel>}
+          {visited.current.has("operations") && <RetainedPanel active={operationsActive} keepEffects>{operationsPanel}</RetainedPanel>}
           {visited.current.has("company") && <RetainedPanel active={activeTab === "company"}><CompanyTab key={activeCompanyId} profileView={profileView} isEditingProp={editing} setIsEditingProp={setEditing} isViewingProp={viewing} setIsViewingProp={setViewing} /></RetainedPanel>}
-          {visited.current.has("hr") && <RetainedPanel active={activeTab === "hr"}><RecruitmentTab onFormOpen={setRecruitmentFormOpen} /></RetainedPanel>}
-          {visited.current.has("history") && <RetainedPanel active={activeTab === "history"}><TripHistory isInsideAdminTab onTripDetailsOpen={setTripDetailsOpen} mode="company" companyId={activeCompanyId || undefined} /></RetainedPanel>}
-          {visited.current.has("reports") && <RetainedPanel active={activeTab === "reports"}><Reports /></RetainedPanel>}
+          {visited.current.has("hr") && <RetainedPanel active={activeTab === "hr"}>{recruitmentPanel}</RetainedPanel>}
+          {visited.current.has("history") && <RetainedPanel active={activeTab === "history"}>{historyPanel}</RetainedPanel>}
+          {visited.current.has("reports") && <RetainedPanel active={activeTab === "reports"}>{reportsPanel}</RetainedPanel>}
           {visited.current.has("fleet") && <RetainedPanel active={activeTab === "fleet"}>
-            {visitedFleet.current.has("drivers") && <RetainedPanel active={activeFleetTab === "drivers"}><DriversTab /></RetainedPanel>}
-            {visitedFleet.current.has("contracts") && <RetainedPanel active={activeFleetTab === "contracts"}><ContractsTab editContractId={editContractId} onEditComplete={editComplete} /></RetainedPanel>}
-            {visitedFleet.current.has("vehicles") && <RetainedPanel active={activeFleetTab === "vehicles"}><VehiclesTab /></RetainedPanel>}
-            {!trailerless && visitedFleet.current.has("trailers") && <RetainedPanel active={activeFleetTab === "trailers"}><TrailersTab /></RetainedPanel>}
+            {visitedFleet.current.has("drivers") && <RetainedPanel active={activeFleetTab === "drivers"}>{driversPanel}</RetainedPanel>}
+            {visitedFleet.current.has("contracts") && <RetainedPanel active={activeFleetTab === "contracts"}>{contractsPanel}</RetainedPanel>}
+            {visitedFleet.current.has("vehicles") && <RetainedPanel active={activeFleetTab === "vehicles"}>{vehiclesPanel}</RetainedPanel>}
+            {!trailerless && visitedFleet.current.has("trailers") && <RetainedPanel active={activeFleetTab === "trailers"}>{trailersPanel}</RetainedPanel>}
           </RetainedPanel>}
         </>}
       </div>

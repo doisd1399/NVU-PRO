@@ -18,6 +18,7 @@ import { HistoryRow, OfferRow, PartnershipOperationCard, SummaryBody } from "../
 import { PartnershipInfoSheet } from "../../components/partnerships/PartnershipInfoSheet";
 import { CompanyPixCard, WalletView } from "../../components/partnerships/WalletScreen";
 import { LogoContext, PageHeader, Section, Tabs } from "../../components/partnerships/shared";
+import { useScrollTopOnViewChange } from "../../hooks/useScrollTopOnViewChange";
 
 type View = { name: "list" } | { name: "new"; partnerId?: string; from?: Partnership } | { name: "offer" | "designate" | "detail" | "results"; id: string };
 type Tab = "painel" | "ofertas" | "carteira" | "historico";
@@ -54,7 +55,7 @@ export default function Partnerships() {
   const now = useMemo(() => Date.now(), [rows, view, tick]);
   const openedFromState = useRef(false);
   useEffect(() => { void loadCompanyCatalog().catch(() => []); }, [loadCompanyCatalog]);
-  useEffect(() => { window.scrollTo?.({ top: 0 }); }, [view.name]);
+  useScrollTopOnViewChange(view.name);
   // Abrir a lista zera o indicador de novidades da Central (ofertas para responder continuam aparecendo até serem respondidas).
   useEffect(() => { if (view.name === "list" && ready && me && viewerId) markPartnershipsSeen(viewerId, me); }, [view.name, ready, rows, me, viewerId]);
   useEffect(() => {

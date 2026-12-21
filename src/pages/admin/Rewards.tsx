@@ -1,5 +1,5 @@
 import { AnimatedMetric } from "../../components/common/AnimatedMetric";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ChevronRight, ClipboardList, KeyRound, Pencil, Send, Trophy } from "lucide-react";
 import { useOperationalStore } from "../../context/AppContext";
@@ -18,6 +18,7 @@ import AssignJobAssetPicker, { OperationCardBody } from "../../components/admin/
 import { countFleetAssetUsage } from "../../lib/fleetUsage";
 import { DriverAvatar, DriverPhotosContext } from "../../components/rewards/DriverAvatar";
 import "../../components/partnerships/Partnerships.css";
+import { useScrollTopOnViewChange } from "../../hooks/useScrollTopOnViewChange";
 
 const TONE: Record<CampaignState, string> = { active: "good", scheduled: "warn", ended: "muted", cancelled: "muted", capped: "late" };
 const OFFER_TONE: Record<string, string> = { pending: "warn", accepted: "good", declined: "muted", cancelled: "muted" };
@@ -41,7 +42,7 @@ export default function Rewards() {
   const [tab, setTab] = useState<Tab>("campaigns");
   const [busy, setBusy] = useState(false);
   const now = useMemo(() => Date.now(), [campaigns, view]);
-  useEffect(() => { window.scrollTo?.({ top: 0 }); }, [view.name]);
+  useScrollTopOnViewChange(view.name);
   const header = (title: string, description: string) => <PageHeader title={title} description={description} companyName={String(ownCompany?.companyName || ownCompany?.fleetName || "")} simulator={ownCompany ? resolveSimulatorDisplayLabel(ownCompany, simulators as any[], allCompanies) : ""} />;
   // Fotos dos motoristas nas listas de Pagamentos (campanha, folha e transferências).
   const photos = useMemo(() => new Map((users as any[]).map(user => [String(user.id), resolveDriverPhoto(user) || ""] as [string, string]).filter(([, photo]) => photo)), [users]);

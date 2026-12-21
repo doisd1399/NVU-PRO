@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useOperationalStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
@@ -8,6 +8,7 @@ import OperationsTab from "./fleet/OperationsTab";
 import "../../components/partnerships/Partnerships.css";
 import { GestaoThemeMarker } from "../../components/common/GestaoThemeMarker";
 import "../../styles/GestaoPortrait.css";
+import { useScrollTopOnViewChange } from "../../hooks/useScrollTopOnViewChange";
 
 /** Trabalhos ativos (Central de gestão): página própria com as operações em andamento da empresa, com o card de cada uma. */
 export default function ActiveJobs() {
@@ -19,7 +20,7 @@ export default function ActiveJobs() {
   const [filterIds, setFilterIds] = useState<string[] | null>(() => { const ids = (location.state as { filterIds?: unknown } | null)?.filterIds; return Array.isArray(ids) && ids.length ? ids.map(String) : null; });
   const me = activeCompanyId || "", ownCompany = companies.find(item => item.id === me) || allCompanies.find(item => item.id === me);
   const [resultsId, setResultsId] = useState<string | null>(null);
-  useEffect(() => { window.scrollTo?.({ top: 0 }); }, [resultsId]);
+  useScrollTopOnViewChange(resultsId);
   return <div className="nvu-central-page nvu-b2p" data-gx-page={resultsId ? "results" : "jobs"}><GestaoThemeMarker /><div className="nvu-central-stack">
     <PageHeader title={resultsId ? "Resultados" : "Trabalhos ativos"} description={resultsId ? "Ganhos e ritmo da operação." : "Operações em andamento."} companyName={String(ownCompany?.companyName || ownCompany?.fleetName || "")}
       simulator={ownCompany ? resolveSimulatorDisplayLabel(ownCompany, simulators as any[], allCompanies) : ""} />

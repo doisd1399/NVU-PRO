@@ -47,6 +47,6 @@ assert.ok(
 );
 assert.equal(Number(gradle.match(/versionCode\s+(\d+)/)?.[1]), metadata.androidVersionCode);
 assert.equal(gradle.match(/versionName\s+"([^"]+)"/)?.[1], metadata.androidVersion);
-assert.equal(desktop.version, "0.2.53");
+assert.equal(desktop.version, "0.2.54");
 
 console.log("Arena Beta Access: contratos estáticos validados.");

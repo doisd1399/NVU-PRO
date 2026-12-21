@@ -148,3 +148,14 @@ test('OAuth usa browser externo, loopback, state e PKCE; estado errado não conc
   assert.equal(requestUrl.searchParams.get('code_challenge_method'), 'S256');
   assert.equal(createHash('sha256').update(body.code_verifier).digest('base64url'), requestUrl.searchParams.get('code_challenge'));
 });
+
+test('Janela principal em pé: a página nunca fica deitada (mesmo visual do Android em pé)', () => {
+  const { mainWindowBounds } = require('../core/main-window.cjs');
+  for (const area of [{ x: 0, y: 0, width: 1920, height: 1040 }, { x: 0, y: 0, width: 1366, height: 728 }, { x: 1920, y: 0, width: 1280, height: 680 }, { x: 0, y: 0, width: 800, height: 560 }, undefined]) {
+    const b = mainWindowBounds(area);
+    assert(b.width < b.height, 'a janela abre em pé');
+    assert(b.maxWidth + 40 < b.minHeight, 'nenhum redimensionamento deixa a área da página deitada');
+    assert(b.minWidth <= b.width && b.width <= b.maxWidth && b.minHeight <= b.height);
+    if (area) { assert(b.x >= area.x && b.x + b.width <= area.x + area.width); assert(b.y >= area.y && b.y + b.height <= area.y + area.height); }
+  }
+});

@@ -14,6 +14,7 @@ const { GoogleAuth } = require('./core/google-auth.cjs');
 const { loadOAuthConfig } = require('./core/oauth-config.cjs');
 const { Integration, BridgeReader } = require('./core/integration.cjs');
 const { OverlayController } = require('./core/overlay-controller.cjs');
+const { mainWindowBounds } = require('./core/main-window.cjs');
 const { AutomationCommands } = require('./core/automation-commands.cjs');
 const { assistantView, AssistantNotices } = require('./core/assistant.cjs');
 const { TELEMETRY_PLUGIN_VERSION } = require('./core/telemetry-version.cjs');
@@ -267,7 +268,8 @@ function startupSteps() {
       session.defaultSession.setPermissionRequestHandler((_, __, callback) => callback(false));
       session.defaultSession.setPermissionCheckHandler(() => false); } },
     { id: 'window', title: 'Janela principal', run: async () => {
-      main = new BrowserWindow({ width: 1200, height: 800, minWidth: 800, minHeight: 560, backgroundColor: '#102e39',
+      const display = (typeof screen.getPrimaryDisplay === 'function' ? screen.getPrimaryDisplay() : screen.getAllDisplays()[0]) || {};
+      main = new BrowserWindow({ ...mainWindowBounds(display.workArea), maximizable: false, fullscreenable: false, backgroundColor: '#121515',
         webPreferences: { preload: path.join(__dirname, 'preload.cjs'), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, backgroundThrottling: false } });
       main.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
       main.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(`${appURL}/`)) e.preventDefault(); });

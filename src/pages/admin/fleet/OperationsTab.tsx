@@ -130,8 +130,11 @@ export default function OperationsTab({ active = true, view = "central", results
   }, [active]);
   useEffect(() => {
     if (!active) return;
-    setNow(new Date());
-    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    // 1.0.711: o relógio da Central tem precisão de minuto. Voltar à Central no mesmo minuto mantém o mesmo valor e,
+    // com ele, as listas e os cálculos já prontos (antes, cada volta refazia todos os cartões das operações).
+    const tick = () => setNow(current => Math.floor(current.getTime() / 60_000) === Math.floor(Date.now() / 60_000) ? current : new Date());
+    tick();
+    const timer = window.setInterval(tick, 60_000);
     return () => window.clearInterval(timer);
   }, [active]);
   useEffect(() => {
@@ -149,7 +152,10 @@ export default function OperationsTab({ active = true, view = "central", results
   const selectedSimulatorId = useMemo(() => activeCompany ? resolveSimulatorId(activeCompany, simulators, companies) : "", [activeCompany, simulators, companies]);
   const businessDay = dateKey(now);
   const range = useMemo(() => resumoPeriod === "semana" ? getWeeklyRange(now) : resumoPeriod === "mensal" ? getMonthlyRange(now) : getRankingUtcCustomRange(resumoStartDate, resumoEndDate), [resumoPeriod, resumoStartDate, resumoEndDate, businessDay]);
-  const normalizedTrips = useMemo(() => historicoTrips.map((trip: any) => normalizeTrip({ ...trip, id: trip.id || trip.idViagem })), [historicoTrips]);
+  // 1.0.711: ganhos, viagens e meta só aparecem na Central. A página Trabalhos ativos (view "jobs") usa a mesma lógica das
+  // operações, mas não recalcula as métricas de todo o histórico a cada abertura (era o maior custo ao abrir a página).
+  const summaryView = view !== "jobs";
+  const normalizedTrips = useMemo(() => summaryView ? historicoTrips.map((trip: any) => normalizeTrip({ ...trip, id: trip.id || trip.idViagem })) : [], [historicoTrips, summaryView]);
   const metrics = useMemo(() => calculateWeeklyMetrics(normalizedTrips, range.start, range.end, activeCompanyId, selectedSimulatorId, companies, undefined, simulators), [normalizedTrips, range, activeCompanyId, selectedSimulatorId, companies, simulators]);
   // Moeda do jogo do simulador da empresa (ETS2 €, ATS US$, demais R$), também para o zero e a meta de um período sem viagens.
   const selectedSimulator = (simulators as Record<string, unknown>[]).find(item => String(item.id ?? "") === selectedSimulatorId);
@@ -171,7 +177,7 @@ export default function OperationsTab({ active = true, view = "central", results
   const seniorAccess = (() => { try { return sessionStorage.getItem("seniorAccess") === "true"; } catch { return false; } })();
   const canManageOperations = canManageCompanyOperations({ viewerIds: identities, company: activeCompany, members: allCompanyMembers as any[], seniorCompanyId, seniorAccess });
   const cacheScope = { viewerId, companyId: activeCompanyId || "", simulatorId: selectedSimulatorId, periodId: goalDocumentId };
-  const goal = useOperationalGoal(cacheScope, goalDocumentId, canManageGoal);
+  const goal = useOperationalGoal(cacheScope, goalDocumentId, summaryView && canManageGoal);
   const { target: goalTarget, loading: goalLoading, error: goalError } = goal;
   const online = useNetworkOnline();
   const saveOperationalGoal = async () => {
@@ -198,6 +204,17 @@ export default function OperationsTab({ active = true, view = "central", results
     }
     return tripsByJob;
   }, [historicoTrips]);
+  // Viagens feitas de cada trabalho: depende só dos trabalhos, das operações e do histórico (não do relógio), então a
+  // atualização de minuto dos prazos não percorre o histórico de novo.
+  const completedByJob = useMemo(() => {
+    const completedByJob = new Map<string, number>();
+    for (const job of jobs) {
+      if (job.companyId !== activeCompanyId || !(job.status === "pending" || isRunningJobStatus(job.status)) || (job as any).deleted === true) continue;
+      const operationTrips = [...(tripsByJob.get(job.id) || []), ...(job.operationId && job.operationId !== job.id ? tripsByJob.get(job.operationId) || [] : [])];
+      completedByJob.set(job.id, deriveCurrentOperationProgress(job, operationTrips, job.driverId));
+    }
+    return completedByJob;
+  }, [jobs, activeCompanyId, tripsByJob]);
   const jobOperations = useMemo<ManagementOperation[]>(() => {
     const partnershipById = new Map(partnershipState.rows.map(row => [row.id, row] as const));
     const partnershipInfo = (id: string, role: "contractor" | "executor") => {
@@ -220,8 +237,7 @@ export default function OperationsTab({ active = true, view = "central", results
       const simulator = simulators.find(value => String(value.id) === String(simulatorId || selectedSimulatorId));
       const due = operationDateMs(job.dueAt || job.deadlineDate);
       const diff = due - now.getTime();
-      const operationTrips = [...(tripsByJob.get(job.id) || []), ...(job.operationId && job.operationId !== job.id ? tripsByJob.get(job.operationId) || [] : [])];
-      const completed = deriveCurrentOperationProgress(job, operationTrips, job.driverId);
+      const completed = completedByJob.get(job.id) ?? 0;
       const required = Math.max(0, Number(contract?.totalDeliveries) || 0);
       const state = job.status === "pending" ? "pending" : job.status === "awaiting_completion" ? "ready" : job.status === "delayed" || (due > 0 && diff < 0) ? "overdue" : "active";
       return {
@@ -239,7 +255,7 @@ export default function OperationsTab({ active = true, view = "central", results
         ...(snapshot.partnershipId ? { partnership: partnershipInfo(String(snapshot.partnershipId), "executor") } : {}),
       };
     });
-  }, [activeCompany, activeCompanyId, allCompanyMembers, allCompanyMembersReady, companies, contracts, tripsByJob, jobs, now, partnershipState.rows, selectedSimulatorId, simulators, trailers, users, vehicles]);
+  }, [activeCompany, activeCompanyId, allCompanyMembers, allCompanyMembersReady, companies, contracts, completedByJob, jobs, now, partnershipState.rows, selectedSimulatorId, simulators, trailers, users, vehicles]);
   // Contratante: a operação executada por outra empresa aparece em "Trabalhos ativos" lida do documento da parceria (somente leitura).
   // O mesmo mapeamento e o mesmo card são usados na página de Parcerias B2P.
   const partnershipOperations = useMemo<ManagementOperation[]>(() => partnershipState.rows
@@ -256,22 +272,23 @@ export default function OperationsTab({ active = true, view = "central", results
   const diskSnapshot = useMemo(() => readManagementCache<CentralSnapshot>("summary", cacheScope), [summaryKey]);
   const cached = lastSnapshot?.key === summaryKey ? lastSnapshot : diskSnapshot;
   const validCached = cached && Array.isArray(cached.value.earnings) && Array.isArray(cached.value.operations) && Number.isFinite(cached.value.tripCount) ? cached : null;
-  const snapshotSignature = useMemo(() => JSON.stringify({
+  const snapshotSignature = useMemo(() => summaryView ? JSON.stringify({
     earnings, tripCount: metrics.filteredTrips.length, goalRevenue, operations,
-  }), [earnings, metrics.filteredTrips.length, goalRevenue, operations]);
+  }) : "", [summaryView, earnings, metrics.filteredTrips.length, goalRevenue, operations]);
   // Ganhos e viagens vêm de fontes que respondem separadas: as duas escutas do histórico (companyId e empresaId) e o
   // livro das parcerias. Os números só valem quando todas responderam; antes disso a Central mostra a última foto
   // completa (cache) ou o estado de carregamento — nunca um zero provisório nem um total parcial.
   const partnershipTripsReady = usePartnershipTripsReady(activeCompanyId || "");
   const historyComplete = !historyLoading && !historyRefreshing && !historyError && partnershipTripsReady;
   useEffect(() => {
-    if (!summaryKey || !online || !operationalDataReady || operationalDataRefreshing || !historyComplete) return;
+    // Só a Central grava a foto do resumo: em Trabalhos ativos as métricas não são calculadas (gravaria ganhos zerados).
+    if (!summaryView || !summaryKey || !online || !operationalDataReady || operationalDataRefreshing || !historyComplete) return;
     const value = JSON.parse(snapshotSignature) as CentralSnapshot;
     // A foto em memória vale mesmo se o armazenamento do aparelho recusar a gravação: uma atualização posterior
     // (cobertura volta a "parcial" por um instante) mostra a última foto completa, sem voltar ao carregamento.
     writeManagementCache("summary", cacheScope, value);
     setLastSnapshot({ key: summaryKey, value, savedAt: Date.now() });
-  }, [summaryKey, snapshotSignature, online, operationalDataReady, operationalDataRefreshing, historyComplete]);
+  }, [summaryView, summaryKey, snapshotSignature, online, operationalDataReady, operationalDataRefreshing, historyComplete]);
   const useSaved = Boolean(validCached && (!online || !operationalDataReady || !historyComplete));
   // Sem foto completa ainda: carregando (offline ou com erro mostra o que houver, para não ficar preso no carregamento).
   const metricsPending = !useSaved && online && !historyComplete && !historyError;
