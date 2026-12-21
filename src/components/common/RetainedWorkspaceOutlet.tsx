@@ -63,8 +63,8 @@ export function RetainedWorkspaceOutlet({ scope, role, leading, preload, frame }
   const outlet = useOutlet(), location = useLocation();
   const locationContext = useContext(UNSAFE_LocationContext);
   const routeContext = useContext(UNSAFE_RouteContext);
-  const cache = useRef({ scope, entries: new Map<string, Entry>(), routes: null as RouteObject[] | null, parent: null as RouteValue | null });
-  if (cache.current.scope !== scope) cache.current = { scope, entries: new Map(), routes: null, parent: null };
+  const cache = useRef({ scope, entries: new Map<string, Entry>(), routes: null as RouteObject[] | null, parent: null as RouteValue | null, seen: new Set<string>(), last: "" });
+  if (cache.current.scope !== scope) cache.current = { scope, entries: new Map(), routes: null, parent: null, seen: new Set(), last: "" };
   // As rotas filhas e o contexto do layout são capturados uma vez por escopo (as rotas do App são estáticas); assim as
   // entradas ocultas não renderizam de novo a cada navegação.
   if (!cache.current.routes) {
@@ -81,6 +81,13 @@ export function RetainedWorkspaceOutlet({ scope, role, leading, preload, frame }
     context: locationContext,
     prerendered: cache.current.entries.get(currentKey)?.prerendered,
   });
+
+  // 1.0.709: uma página que já foi vista não repete a entrada dos cartões ao voltar (sair do display: none reinicia as
+  // animações de entrada e os cartões piscavam a cada visita). Marcada quando deixa de ser a página visível.
+  if (retained && cache.current.last !== currentKey) {
+    if (cache.current.last) cache.current.seen.add(cache.current.last);
+    cache.current.last = currentKey;
+  }
 
   // Pré-renderização: uma página por vez, em tempo ocioso, depois da abertura; a mais próxima da atual primeiro.
   const [prerenderTick, setPrerenderTick] = useState(0);
@@ -123,6 +130,7 @@ export function RetainedWorkspaceOutlet({ scope, role, leading, preload, frame }
               <div data-nvu-active-route={active ? "true" : undefined}
                 data-nvu-panel={entry.path === "/driver/profile" && entry.dock === "dashboard" ? "driver" : undefined}
                 data-nvu-retained-route={entry.path} data-nvu-swipe-page={entry.dock || undefined} data-nvu-prerendered={entry.prerendered ? "" : undefined}
+                data-nvu-revisit={cache.current.seen.has(key) ? "" : undefined}
                 data-nvu-frame={frame ? frame(entry.path, (active ? locationContext : entry.context).location.state) : undefined}>
                 {leading?.(entry.path)}
                 <EntryRoutes routes={routes} />

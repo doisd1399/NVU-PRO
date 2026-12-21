@@ -3649,3 +3649,22 @@ html:root body .nvu-company-report-identity > .nvu-workspace-identity { position
 
 /* 1.0.707: aberturas imediatas — janelas, menus e listas com entrada (animate-in) aparecem em até 90 ms, sem atraso escalonado. */
 html:root body .animate-in { animation-duration: 90ms !important; animation-delay: 0s !important; }
+
+/* 1.0.709: um só fundo para as páginas da dock no escuro. As páginas sem o tema da Gestão (Atividade, Histórico,
+   perfis etc.) ficavam com fundo, cabeçalho e faixa da dock em #0e1011 enquanto Resultados, News, Central e Ranking
+   usam o grafite com brilho no topo: no arraste entre elas (e ao rolar) aparecia uma faixa preta. Agora a moldura
+   (shell) desenha o mesmo fundo para todas e as páginas ficam transparentes sobre ela; o Painel do motorista mantém
+   a superfície própria. */
+html.dark:root body .nvu-workspace-shell.nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])) {
+  background:
+    radial-gradient(120% 380px at 50% 110px, rgba(37,41,42,.40), transparent 70%) no-repeat,
+    radial-gradient(110% 240px at 50% 100%, rgba(32,36,36,.27), transparent 75%) no-repeat,
+    linear-gradient(180deg,#131616 0,#131516 150px,#121515 420px,#121515 700px,#121415 100%) !important;
+}
+html.dark:root body .nvu-workspace-shell.nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])) :is(.nvu-native-main,.nvu-native-shell,.nvu-native-content,.nvu-admin-shell-content,.nvu-route-content,.nvu-workspace-dock-space,.nvu-workspace-dock-region),
+html.dark:root body [data-nvu-retained-route][data-nvu-retained-route]:not([data-nvu-panel]) :is(.nvu-driver-workspace,.nvu-driver-surface,.nvu-news-page,.nvu-central-page) {
+  background: transparent !important;
+}
+html.dark:root:not([data-nvu-arena-hero=photo]) body .nvu-workspace-shell.nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])) header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]) {
+  background: radial-gradient(120% 380px at 50% 110px, rgba(37,41,42,.40), transparent 70%) 0 0 / 100% 100vh no-repeat, #131616 !important;
+}

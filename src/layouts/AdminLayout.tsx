@@ -43,6 +43,7 @@ import "../components/driver/DriverLandscapeProfile.css";
 import "../components/admin/CompanyLandscape.css";
 import { adminFrameClasses, adminWorkspaceFrame } from "../lib/workspaceFrame";
 import { useProfileChrome } from "../hooks/useProfileChrome";
+import { RealLocationContext } from "../lib/realLocation";
 import { cn } from "../lib/utils";
 import { auth } from "../lib/firebase";
 import { CompactProfileEditorModal, type CompactProfileEditorMode } from "../components/CompactProfileEditorModal";
@@ -142,6 +143,11 @@ export default function AdminLayout() {
   const [isHeaderEditRevealed, setIsHeaderEditRevealed] = React.useState(false);
   const [showCompanySwitch, setShowCompanySwitch] = React.useState(false);
   const { headerRef, heroChromeActive } = useProfileChrome(isCompanyProfileRoute);
+  // Ranking aberto sobre esta página: o cabeçalho do layout é o cabeçalho do Ranking (opaco, sem a foto por baixo).
+  const realLocation = React.useContext(RealLocationContext);
+  const rankingOverPage = realLocation?.pathname === "/ranking" && location.pathname !== "/ranking";
+  const heroHeader = isCompanyProfileRoute && !rankingOverPage;
+  const heroChromeShown = heroChromeActive && !rankingOverPage;
   // Mobile web intentionally reuses the APK visual shell. This flag is only
   // for layout/chrome classes; native plugins still use isNativeAndroid().
   const nativeAndroid = isNativeAndroid() || isMobileWebAndroidLike();
@@ -467,13 +473,14 @@ export default function AdminLayout() {
       {/* Top Bar fixed at the top */}
       <header className={cn(
         "nvu-admin-header fixed top-0 left-0 right-0 h-11 md:h-12 flex items-center px-4 md:px-6 justify-between z-50",
-        isCompanyProfileRoute && "nvu-profile-chrome-header",
-        nativeAndroid && isCompanyProfileRoute
+        heroHeader && "nvu-profile-chrome-header",
+        nativeAndroid && heroHeader
           ? "bg-transparent border-transparent text-white"
           : cn("bg-white dark:bg-nvu-page border-b border-gray-100 dark:border-nvu-line md:border-b-0", isNotificationsRoute && "border-b-0"),
       )}
         ref={headerRef}
-        data-nvu-hero-chrome={isCompanyProfileRoute ? (heroChromeActive ? "active" : "settled") : undefined}
+        data-nvu-ranking-chrome={rankingOverPage ? "" : undefined}
+        data-nvu-hero-chrome={heroHeader ? (heroChromeShown ? "active" : "settled") : undefined}
       >
         <div className="flex items-center gap-3 md:gap-4">
           {windowsBack.canGoBack ? <WindowsBackButton onClick={windowsBack.goBack} className="-ml-1.5" /> : null}
@@ -485,7 +492,7 @@ export default function AdminLayout() {
             aria-label={isMobileMenuOpen ? "Fechar menu corporativo" : "Abrir menu corporativo"}
             className={cn(
               "nvu-admin-menu-button lg:hidden p-1.5 -ml-1.5 rounded-lg",
-              nativeAndroid && isCompanyProfileRoute
+              nativeAndroid && heroHeader
                 ? "text-white hover:bg-white/10"
                 : "text-gray-600 dark:text-nvu-text-soft bg-transparent hover:bg-gray-50 dark:bg-transparent dark:hover:bg-nvu-strip",
             )}
@@ -509,7 +516,7 @@ export default function AdminLayout() {
         </div>
 
         {/* Right Box: Bell and User */}
-        <div className={cn("flex items-center gap-1.5 md:gap-4", nativeAndroid && isCompanyProfileRoute && "text-white")}>
+        <div className={cn("flex items-center gap-1.5 md:gap-4", nativeAndroid && heroHeader && "text-white")}>
 
           {isSeniorCompanyPreview && (
             <button
@@ -534,7 +541,7 @@ export default function AdminLayout() {
               title="Editar empresa"
               className={cn(
                 "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full p-2 transition-colors focus:outline-none focus:ring-2 focus:ring-white/40",
-                heroChromeActive
+                heroChromeShown
                   ? "text-white/95 hover:bg-white/10 hover:text-white"
                   : "text-gray-700 dark:text-nvu-text-soft hover:bg-gray-100 dark:hover:bg-nvu-strip/50",
               )}
@@ -547,14 +554,14 @@ export default function AdminLayout() {
             pagePath="/admin/notificacoes"
             buttonClassName={cn(
                 "relative p-2 rounded-lg transition-colors",
-                nativeAndroid && isCompanyProfileRoute && heroChromeActive
+                nativeAndroid && heroHeader && heroChromeShown
                   ? "text-white/90 hover:text-white hover:bg-white/10"
                   : "text-gray-700 dark:text-nvu-text-soft hover:text-gray-950 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-nvu-strip",
               )}
           />
           <button type="button" data-nvu-header-profile aria-label={canSwitchToDriver ? "Trocar para o Painel do motorista" : "Abrir perfil do administrador"} onClick={openHeaderProfile} className={cn(
             "nvu-admin-avatar-button lg:hidden p-1.5 rounded-lg shrink-0",
-            nativeAndroid && isCompanyProfileRoute
+            nativeAndroid && heroHeader
               ? "text-white hover:bg-white/10"
               : "text-gray-500 dark:text-nvu-muted bg-transparent hover:bg-gray-50 dark:bg-transparent dark:hover:bg-nvu-strip",
           )}>
@@ -584,7 +591,7 @@ export default function AdminLayout() {
             onClick={handleLogout}
             className={cn(
               "hidden lg:flex p-2",
-              nativeAndroid && isCompanyProfileRoute
+              nativeAndroid && heroHeader
                 ? "text-white/85 hover:text-white"
                 : "text-gray-400 hover:text-gray-600 dark:text-nvu-text-soft dark:hover:text-nvu-muted",
             )}

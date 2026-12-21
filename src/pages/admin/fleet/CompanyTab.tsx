@@ -120,7 +120,9 @@ function CompanyTab({
       setResolvedCompany(null);
     }
     if (activeCompany) {
-      setCompanyResolution({ companyId, status: "ready" });
+      // Mesmo resultado: mantém o objeto atual para não renderizar de novo (um efeito que grava um objeto novo a cada
+      // execução vira um laço de renderizações se uma dependência deixar de ser estável).
+      setCompanyResolution((current) => current.companyId === companyId && current.status === "ready" ? current : { companyId, status: "ready" });
       return;
     }
 

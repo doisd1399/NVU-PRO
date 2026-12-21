@@ -70,7 +70,8 @@ import { profilePath, resolveTarget, type ChatTarget } from "../lib/chat";
 import { useRestorableState } from "../hooks/useRestorableState";
 import { SimulatorSelectionModal } from "../components/SimulatorSelectionModal";
 import { rankingCompanyDisplayName } from "../lib/rankingDisplayName";
-import { WorkspaceDock } from "../components/WorkspaceDock";
+import { WorkspaceDock, useHostDockCount } from "../components/WorkspaceDock";
+import { RankingOverlayDockContext } from "../lib/realLocation";
 import { useRankingVehiclePhotoPrefetch } from "../hooks/useRankingVehiclePhotoPrefetch";
 
 const freezeRankingSnapshot = (items: any[]) =>
@@ -252,6 +253,10 @@ export function preloadLastRankingSnapshotImages(): Promise<void> {
 export default function RankingGlobal() {
   const location = useLocation();
   const gestaoPortrait = useGestaoPortrait();
+  // Sobreposição sobre um layout com dock: o cabeçalho e a dock são os do layout (um só para todas as páginas da dock).
+  const inRankingOverlay = React.useContext(RankingOverlayDockContext);
+  const hostDocks = useHostDockCount();
+  const hostChrome = inRankingOverlay && hostDocks > 0;
   const profileIntent = (location.state as { profileRanking?: {
     type?: "entre" | "interno" | "global"; simulatorId?: string; companyId?: string;
     periodType?: "semana" | "mes";
@@ -1341,60 +1346,66 @@ export default function RankingGlobal() {
   return (
     <div data-horizontal={horizontalRanking ? "true" : "false"} className={`nvu-ranking-page nvu-gamer-ranking min-h-screen bg-gray-50 dark:bg-nvu-surface text-gray-900 dark:text-nvu-text font-sans pb-10${gestaoPortrait ? " nvu-gx-scope" : ""}`}>
       {gestaoPortrait && <GestaoThemeMarker />}
-      <header className="nvu-ranking-app-header flex items-center justify-between px-4 z-30 bg-white dark:bg-nvu-page border-b border-gray-100 dark:border-nvu-line md:border-b-0 text-gray-900 dark:text-white">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new CustomEvent("nvu-open-shell-menu"))}
-            aria-label="Abrir menu do aplicativo"
-            className="rounded-lg p-1.5 text-gray-600 transition-colors hover:bg-gray-100 dark:text-nvu-text dark:hover:bg-white/10"
-          >
-            <Menu size={24} />
-          </button>
-          <NvuWordmark />
-        </div>
-        <div className="flex items-center gap-2 sm:gap-4">
-          <NotificationCenter
-            notifications={notifications}
-            pagePath={activeRole === "admin" ? "/admin/notificacoes" : "/driver/notificacoes"}
-            buttonClassName="relative rounded-full p-2 text-gray-600 transition-colors hover:bg-gray-100 dark:text-nvu-text dark:hover:bg-white/10"
-          />
-          <button
-            type="button"
-            onClick={() => navigate(activeRole === "admin" ? "/admin/fleet" : "/driver/profile")}
-            aria-label="Abrir perfil"
-            className="flex items-center rounded-full transition-opacity hover:opacity-80"
-          >
-            {headerCompany?.logoUrl ? (
-              <StableImage
-                src={headerCompany.logoUrl}
-                alt="Perfil da empresa"
-                loading="eager"
-                decoding="async"
-                fetchPriority="high"
-                wrapperClassName="h-9 w-9 shrink-0 rounded-full border border-gray-200 bg-gray-100 dark:border-nvu-line dark:bg-nvu-surface"
-                className="object-cover"
-                referrerPolicy="no-referrer"
-                fallback={<span className="flex h-full w-full items-center justify-center bg-slate-900 text-xs font-bold text-white">NV</span>}
-              />
-            ) : resolveDriverPhoto(currentUser) ? (
-              <StableImage
-                src={resolveDriverPhoto(currentUser)}
-                alt="Perfil do usuário"
-                loading="eager"
-                decoding="async"
-                fetchPriority="high"
-                wrapperClassName="h-9 w-9 shrink-0 rounded-full border border-gray-200 bg-gray-100 dark:border-nvu-line dark:bg-nvu-surface"
-                className="object-cover"
-                referrerPolicy="no-referrer"
-                fallback={<span className="flex h-full w-full items-center justify-center bg-slate-900 text-xs font-bold text-white">NV</span>}
-              />
-            ) : (
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white dark:bg-nvu-surface">{String(currentUser?.name || "NV").slice(0, 2).toUpperCase()}</span>
-            )}
-          </button>
-        </div>
-      </header>
+      {/* Sobre uma página com o layout (perfil do motorista ou da empresa), o cabeçalho do layout é o do Ranking:
+          aqui fica só o espaço dele, para a página não subir. Fora disso (rota direta), o cabeçalho próprio. */}
+      {hostChrome ? (
+        <div className="nvu-ranking-app-header nvu-ranking-host-chrome z-30" aria-hidden="true" />
+      ) : (
+        <header className="nvu-ranking-app-header flex items-center justify-between px-4 z-30 bg-white dark:bg-nvu-page border-b border-gray-100 dark:border-nvu-line md:border-b-0 text-gray-900 dark:text-white">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent("nvu-open-shell-menu"))}
+              aria-label="Abrir menu do aplicativo"
+              className="rounded-lg p-1.5 text-gray-600 transition-colors hover:bg-gray-100 dark:text-nvu-text dark:hover:bg-white/10"
+            >
+              <Menu size={24} />
+            </button>
+            <NvuWordmark />
+          </div>
+          <div className="flex items-center gap-2 sm:gap-4">
+            <NotificationCenter
+              notifications={notifications}
+              pagePath={activeRole === "admin" ? "/admin/notificacoes" : "/driver/notificacoes"}
+              buttonClassName="relative rounded-full p-2 text-gray-600 transition-colors hover:bg-gray-100 dark:text-nvu-text dark:hover:bg-white/10"
+            />
+            <button
+              type="button"
+              onClick={() => navigate(activeRole === "admin" ? "/admin/fleet" : "/driver/profile")}
+              aria-label="Abrir perfil"
+              className="flex items-center rounded-full transition-opacity hover:opacity-80"
+            >
+              {headerCompany?.logoUrl ? (
+                <StableImage
+                  src={headerCompany.logoUrl}
+                  alt="Perfil da empresa"
+                  loading="eager"
+                  decoding="async"
+                  fetchPriority="high"
+                  wrapperClassName="h-9 w-9 shrink-0 rounded-full border border-gray-200 bg-gray-100 dark:border-nvu-line dark:bg-nvu-surface"
+                  className="object-cover"
+                  referrerPolicy="no-referrer"
+                  fallback={<span className="flex h-full w-full items-center justify-center bg-slate-900 text-xs font-bold text-white">NV</span>}
+                />
+              ) : resolveDriverPhoto(currentUser) ? (
+                <StableImage
+                  src={resolveDriverPhoto(currentUser)}
+                  alt="Perfil do usuário"
+                  loading="eager"
+                  decoding="async"
+                  fetchPriority="high"
+                  wrapperClassName="h-9 w-9 shrink-0 rounded-full border border-gray-200 bg-gray-100 dark:border-nvu-line dark:bg-nvu-surface"
+                  className="object-cover"
+                  referrerPolicy="no-referrer"
+                  fallback={<span className="flex h-full w-full items-center justify-center bg-slate-900 text-xs font-bold text-white">NV</span>}
+                />
+              ) : (
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white dark:bg-nvu-surface">{String(currentUser?.name || "NV").slice(0, 2).toUpperCase()}</span>
+              )}
+            </button>
+          </div>
+        </header>
+      )}
 
       {/* Ranking title bar */}
       <div className="nvu-ranking-header nvu-ranking-header-centered flex items-center justify-center bg-gray-50 px-4 pb-4 pt-3 transition-colors dark:bg-nvu-surface">

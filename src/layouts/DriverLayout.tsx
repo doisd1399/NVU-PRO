@@ -32,6 +32,7 @@ import { isWorkspaceReportPath } from "../lib/profileCover";
 import { driverFrameClasses, driverWorkspaceFrame } from "../lib/workspaceFrame";
 import { useLandscapeWorkspace, useHorizontalLayout } from "../hooks/useLandscapeWorkspace";
 import { useProfileChrome } from "../hooks/useProfileChrome";
+import { RealLocationContext } from "../lib/realLocation";
 import { isNativeAndroid } from "../lib/gtoObserver";
 import { isMobileWebAndroidLike } from "../lib/mobileWebRuntime";
 import { cn } from "../lib/utils";
@@ -112,6 +113,11 @@ export default function DriverLayout() {
   const [isNotificationsOpen, setIsNotificationsOpen] = React.useState(false);
   const [showCompanySwitch, setShowCompanySwitch] = React.useState(false);
   const { headerRef, heroChromeActive } = useProfileChrome(isDriverHeroRoute);
+  // Ranking aberto sobre esta página: o cabeçalho do layout é o cabeçalho do Ranking (opaco, sem a foto por baixo).
+  const realLocation = React.useContext(RealLocationContext);
+  const rankingOverPage = realLocation?.pathname === "/ranking" && location.pathname !== "/ranking";
+  const heroHeader = isDriverHeroRoute && !rankingOverPage;
+  const heroChromeShown = heroChromeActive && !rankingOverPage;
 
   const warmRankingAssets = React.useCallback(() => {
     beginRankingWarmupSession(currentUser?.id || "");
@@ -479,15 +485,16 @@ export default function DriverLayout() {
           <header
             className={cn(
               "nvu-native-header nvu-profile-native-header nvu-profile-chrome-header fixed top-0 left-0 right-0 h-11 md:h-12 flex items-center px-4 md:px-6 justify-between z-50",
-              isDriverHeroRoute
+              heroHeader
                 ? "bg-transparent border-transparent text-white"
                 : cn("bg-white dark:bg-nvu-page border-b border-gray-100 dark:border-nvu-line md:border-b-0", isNotificationsRoute && "border-b-0"),
             )}
             ref={headerRef}
-            data-nvu-hero-chrome={isDriverHeroRoute ? (heroChromeActive ? "active" : "settled") : undefined}
+            data-nvu-ranking-chrome={rankingOverPage ? "" : undefined}
+            data-nvu-hero-chrome={heroHeader ? (heroChromeShown ? "active" : "settled") : undefined}
           >
             <div className="flex items-center gap-3 md:gap-4">
-              {windowsBack.canGoBack ? <WindowsBackButton onClick={windowsBack.goBack} className={isDriverHeroRoute ? "-ml-1.5 !text-white hover:!bg-white/10" : "-ml-1.5"} /> : null}
+              {windowsBack.canGoBack ? <WindowsBackButton onClick={windowsBack.goBack} className={heroHeader ? "-ml-1.5 !text-white hover:!bg-white/10" : "-ml-1.5"} /> : null}
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen((open) => !open)}
@@ -496,7 +503,7 @@ export default function DriverLayout() {
                 aria-label={isMobileMenuOpen ? "Fechar menu" : "Abrir menu"}
                 className={cn(
                   "nvu-native-menu-button md:hidden p-1.5 -ml-1.5 rounded-lg transition-colors",
-                  isDriverHeroRoute
+                  heroHeader
                     ? "text-white hover:bg-white/10"
                     : "text-gray-600 dark:text-nvu-text-soft bg-transparent hover:bg-gray-50 dark:bg-transparent dark:hover:bg-nvu-strip",
                 )}
@@ -522,7 +529,7 @@ export default function DriverLayout() {
                 data-nvu-layout-brand
                 className={cn(
                   "nvu-native-desktop-brand hidden md:flex items-center",
-                  isDriverHeroRoute && "nvu-profile-wordmark",
+                  heroHeader && "nvu-profile-wordmark",
                 )}
               >
                 <NvuWordmark />
@@ -532,7 +539,7 @@ export default function DriverLayout() {
                 data-nvu-layout-brand
                 className={cn(
                   "nvu-native-mobile-brand md:hidden flex items-center font-bold leading-none",
-                  isDriverHeroRoute ? "nvu-profile-wordmark text-white" : "text-lg text-gray-900 dark:text-nvu-text",
+                  heroHeader ? "nvu-profile-wordmark text-white" : "text-lg text-gray-900 dark:text-nvu-text",
                 )}
               >
                 <NvuWordmark />
@@ -540,7 +547,7 @@ export default function DriverLayout() {
             </div>
 
             <div className="flex items-center gap-2 sm:gap-4">
-              {isDriverHeroRoute && isHeaderEditRevealed && (
+              {heroHeader && isHeaderEditRevealed && (
                 <button
                   type="button"
                   data-nvu-header-edit-button
@@ -549,7 +556,7 @@ export default function DriverLayout() {
                   title="Editar perfil"
                   className={cn(
                     "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full p-2 transition-colors focus:outline-none focus:ring-2 focus:ring-white/40",
-                    heroChromeActive
+                    heroChromeShown
                       ? "text-white/95 hover:bg-white/10 hover:text-white"
                       : "text-gray-700 dark:text-nvu-text-soft hover:bg-gray-100 dark:hover:bg-nvu-strip/50",
                   )}
@@ -562,7 +569,7 @@ export default function DriverLayout() {
                 pagePath="/driver/notificacoes"
                 buttonClassName={cn(
                   "relative p-2 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/20",
-                  heroChromeActive
+                  heroChromeShown
                     ? "text-white/90 hover:text-white hover:bg-white/10"
                     : "text-gray-700 dark:text-nvu-text-soft hover:text-gray-950 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-nvu-strip/50",
                 )}
@@ -570,7 +577,7 @@ export default function DriverLayout() {
 
               <div className={cn(
                 "hidden sm:block h-6 w-px mx-1",
-                isDriverHeroRoute ? "hidden" : "bg-gray-200 dark:bg-nvu-strip",
+                heroHeader ? "hidden" : "bg-gray-200 dark:bg-nvu-strip",
               )}></div>
 
               <button
@@ -580,7 +587,7 @@ export default function DriverLayout() {
                 aria-label={headerSwitchesToCentral ? "Trocar para a Central de gestão" : "Abrir perfil do motorista"}
                 className={cn(
                   "flex items-center gap-2 focus:outline-none hover:opacity-80 transition-opacity",
-                  isDriverHeroRoute && "ring-1 ring-white/35 rounded-full",
+                  heroHeader && "ring-1 ring-white/35 rounded-full",
                 )}
               >
                 {currentActiveCompany?.logoUrl ? (

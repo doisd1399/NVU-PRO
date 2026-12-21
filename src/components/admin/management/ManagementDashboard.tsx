@@ -7,6 +7,7 @@ import "./ManagementDashboard.css";
 import "../../../styles/HomeRota.css";
 import { useVisibleListFit } from "../../../hooks/useVisibleListFit";
 import { CentralPortrait } from "./CentralPortrait";
+import { afterFontsReady } from "../../../hooks/useLandscapeBodyHeight";
 
 export type ManagementAction = "operations" | "assign" | "activeJobs" | "teams" | "hr" | "fleet" | "trips" | "partnerships" | "rewards" | "competitions";
 const actions = [
@@ -52,7 +53,7 @@ function FittedAmount({ children, pending = false }: { children: string; pending
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => fit()) : null;
     observer?.observe(node.parentElement!);
     let disposed = false;
-    document.fonts?.ready.then(() => { if (!disposed) fit(true); });
+    afterFontsReady(() => { if (!disposed) fit(true); });
     return () => { disposed = true; observer?.disconnect(); };
   }, [children, pending]);
   return <strong ref={ref}><MetricValue value={children} pending={pending} /></strong>;

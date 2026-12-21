@@ -86,3 +86,17 @@ body .nvu-workspace-shell .nvu-central-jobs .nvu-central-subtitle { margin-top:5
 .nvu-central-goal-feedback { display:flex; align-items:center; gap:8px 10px; margin-top:8px; }
 .nvu-central-goal-feedback > .nvu-central-goal-error { flex:1; min-width:0; margin:0; }
 .nvu-central-goal-feedback > button { flex:none; margin-left:auto; min-height:28px; padding:4px 8px; color:var(--nvu-text); border:1px solid var(--nvu-line); border-radius:7px; background:var(--nvu-surface); font-size:10px; line-height:1.3; }
+
+/* 1.0.709: no perfil da empresa (escuro) o cabeçalho sólido usa o fundo da página (grafite com o brilho do topo),
+   não um bloco #0e1011 mais escuro que a página; sobre a capa continua transparente (progresso 0). */
+html.dark:root body .nvu-workspace-shell.nvu-company-profile-route header.nvu-admin-header:not([data-nvu-ranking-chrome]) {
+  background:
+    radial-gradient(120% 380px at 50% 110px, rgba(37,41,42,calc(.4 * var(--nvu-chrome-progress,0))), transparent 70%) 0 0 / 100% 100vh no-repeat,
+    color-mix(in srgb, #131616 calc(var(--nvu-chrome-progress,0) * 100%), transparent) !important;
+}
+html:root:not(.dark) body .nvu-workspace-shell.nvu-company-profile-route header.nvu-admin-header:not([data-nvu-ranking-chrome]) {
+  background: linear-gradient(90deg,
+    color-mix(in srgb, #eef0f0 calc(var(--nvu-chrome-progress,0) * 100%), transparent),
+    color-mix(in srgb, #f2f4f4 calc(var(--nvu-chrome-progress,0) * 100%), transparent) 54%,
+    color-mix(in srgb, #eceeef calc(var(--nvu-chrome-progress,0) * 100%), transparent)) !important;
+}

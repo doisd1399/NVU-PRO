@@ -11,7 +11,7 @@ const Row = ({ label, value }: { label: string; value: React.ReactNode }) => <di
  * Resultados de uma operação da empresa (ícone ao lado da situação do card): o mesmo desenho dos resultados da parceria, adaptado —
  * operação comum não tem meta de ganhos, então a porcentagem é a execução das viagens (feitas ÷ previstas).
  */
-export function OperationResultsPage({ operation, trips }: { operation: ManagementOperation; trips: Record<string, unknown>[] }) {
+export function OperationResultsPage({ operation, trips }: { operation: Pick<ManagementOperation, "name" | "driverName" | "required">; trips: Record<string, unknown>[] }) {
   const required = operation.required || 0, r = buildOperationResults(trips, required), r1 = 2 * Math.PI * 38;
   const money = (cents: number) => formatHistoryMoney(cents / 100, r.currency, r.currencyStatus);
   const percent = required ? r.percent : 0;

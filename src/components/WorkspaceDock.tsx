@@ -59,6 +59,8 @@ let hostDocks = 0;
 const hostListeners = new Set<() => void>();
 const subscribeHosts = (listener: () => void) => { hostListeners.add(listener); return () => { hostListeners.delete(listener); }; };
 const readHosts = () => hostDocks;
+/** Quantas docks de layout estão visíveis (com uma, o layout também mostra o cabeçalho único do app). */
+export const useHostDockCount = () => useSyncExternalStore(subscribeHosts, readHosts, readHosts);
 function useHostDock(enabled: boolean) {
   useLayoutEffect(() => {
     if (!enabled) return;
@@ -70,7 +72,7 @@ function useHostDock(enabled: boolean) {
 export function WorkspaceDock({ role: requestedRole }: { role?: WorkspaceDockRole }) {
   const { currentUser, role, active, prepare, select } = useWorkspaceNavigation(requestedRole);
   const inRankingOverlay = useContext(RankingOverlayDockContext);
-  const hosts = useSyncExternalStore(subscribeHosts, readHosts, readHosts);
+  const hosts = useHostDockCount();
   useRailSide();
   useHostDock(!inRankingOverlay && Boolean(currentUser && active));
   if (!currentUser || !active) return null;

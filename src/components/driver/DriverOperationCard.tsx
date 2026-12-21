@@ -1,8 +1,7 @@
 import React from "react";
-import { Download, ImagePlus, Info, X } from "lucide-react";
+import { ChartNoAxesColumnIncreasing, Download, ImagePlus, Info, X } from "lucide-react";
 import "../admin/management/ManagementDashboard.css";
 import "./DriverOperationCard.css";
-import { AnimatedMetric } from "../common/AnimatedMetric";
 import { CachedImage } from "../common/CachedImage";
 import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 import { OperationProgressBar } from "../common/OperationProgressBar";
@@ -17,6 +16,8 @@ export type DriverOperationCardProps = {
     inputRef: React.Ref<HTMLInputElement>; onFileSelected: (event: React.ChangeEvent<HTMLInputElement>) => void; onPick: () => void;
   };
   info: { id: string; open: boolean; onOpen: () => void };
+  /** Resultados da operação (1.0.709): o mesmo ícone dos cards de Trabalhos ativos da empresa, ao lado das informações. */
+  results?: { open: boolean; onOpen: () => void };
   /** Only when every delivery is done and the operation waits for the driver to finish it. */
   finish: null | { heading: string; description?: string; label: string; disabled: boolean; onFinish: () => void };
   notice?: React.ReactNode;
@@ -50,7 +51,7 @@ export type DriverOperationCardProps = {
  * styles) minus the driver row: the driver already is on his own page. Order: vehicle photo, vehicle line, figures and
  * progress, start button, remaining time, availability.
  */
-export function DriverOperationCard({ photo, info, finish, notice, partnership, vehicle, progress, sync, timing, status, layout = "stack", side, proInvite }: DriverOperationCardProps) {
+export function DriverOperationCard({ photo, info, results, finish, notice, partnership, vehicle, progress, sync, timing, status, layout = "stack", side, proInvite }: DriverOperationCardProps) {
   // Deitado ou tela larga: o status desce para a coluna da foto. Em pé, continua no fim do cartão.
   const statusInMedia = useHorizontalLayout() && layout === "split";
   const photoBlock = <>
@@ -75,6 +76,8 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
   const vehicleName = <div className="nvu-central-vehicle-name"><strong>{vehicle.name}</strong>{vehicle.trailer ? <small>{vehicle.trailer}</small> : null}</div>;
   const infoButton = <button type="button" className="nvu-central-operation-info" aria-label="Informações da operação em andamento" aria-haspopup="dialog"
     aria-expanded={info.open} aria-controls={info.id} onClick={info.onOpen}><Info size={18} strokeWidth={1.8} aria-hidden="true" /></button>;
+  const resultsButton = results ? <button type="button" className="nvu-central-results-button" aria-label="Ver resultados da operação em andamento" title="Resultados"
+    aria-pressed={results.open} onClick={results.onOpen} data-testid="driver-operation-results"><ChartNoAxesColumnIncreasing size={18} strokeWidth={1.9} aria-hidden="true" /></button> : null;
   const operationName = <span className="nvu-central-operation-name" title={vehicle.operationName}>{vehicle.operationName}{partnership ? <em className="nvu-partnership-tag">Parceria</em> : null}</span>;
   const figures = <>
     {finish && <div className="nvu-driver-op-finish" data-testid="driver-operation-finish">
@@ -107,9 +110,9 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
     {proPanel || <div className="nvu-central-operation-stats">
       {statusInMedia && side && <h3 className="a3-caption">Progresso das entregas</h3>}
       <div className="nvu-central-operation-metrics">
-        <div><strong><AnimatedMetric value={progress.done} />/<AnimatedMetric value={progress.total} /></strong><span>{statusInMedia && side ? "Realizadas" : "Entregas"}</span></div>
-        <div><strong><AnimatedMetric value={progress.remaining} /></strong><span>Restantes</span></div>
-        <div><strong><AnimatedMetric value={progress.percent.toFixed(0)} />%</strong><span>Concluído</span></div>
+        <div><strong>{progress.done}/{progress.total}</strong><span>{statusInMedia && side ? "Realizadas" : "Entregas"}</span></div>
+        <div><strong>{progress.remaining}</strong><span>Restantes</span></div>
+        <div><strong>{progress.percent.toFixed(0)}%</strong><span>Concluído</span></div>
       </div>
       <div className="nvu-driver-op-progress" role="progressbar" aria-label="Progresso da operação" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.percent)}>
         <OperationProgressBar percent={progress.percent} replayKey={progress.replayKey}
@@ -126,7 +129,7 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
     // Esquerda: a foto, o veículo (com as pinturas) e, deitado, o status do motorista, que preenche a coluna abaixo da foto (1.0.683).
     // Direita: a operação (nome, informações, números, início e, em pé, o status).
     // Com `side`, o nome da operação e o botão de informações sobem para a linha dos ícones (economiza uma linha).
-    const title = <div className="nvu-current-op-title">{operationName}{infoButton}</div>;
+    const title = <div className="nvu-current-op-title" data-results={resultsButton ? "" : undefined}>{operationName}{infoButton}{resultsButton}</div>;
     const operation = <div className="nvu-current-op-main">
       {figures}
       {side ? null : title}
@@ -150,6 +153,7 @@ export function DriverOperationCard({ photo, info, finish, notice, partnership, 
       {paintButton}
       {vehicleName}
       {infoButton}
+      {resultsButton}
       {operationName}
     </div>
     {metrics}

@@ -2,6 +2,7 @@ import { measureOperationalSpacing } from "../../lib/operationalSpacing";
 import React, { useLayoutEffect } from "react";
 import { ArrowRight, ClipboardList, History, UserRound, Wallet } from "lucide-react";
 import "./DriverOperationalPanel.css";
+import { afterFontsReady } from "../../hooks/useLandscapeBodyHeight";
 
 export type OperationalAccess = {
   id: "works" | "history" | "wallet" | "competitions" | "profile" | "achievements";
@@ -135,7 +136,7 @@ function useOperationalSpacing(ref: React.RefObject<HTMLElement | null>) {
     window.addEventListener("orientationchange", schedule);
     window.visualViewport?.addEventListener("resize", schedule);
     let disposed = false;
-    document.fonts?.ready.then(() => {
+    afterFontsReady(() => {
       if (!disposed) schedule();
     });
 

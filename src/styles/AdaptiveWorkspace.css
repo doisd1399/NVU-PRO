@@ -649,3 +649,12 @@
   .arena .arena-tiles[data-pass-counts] .arena-tile > span { font-size: 11.5px !important; overflow-wrap: anywhere; }
  }
 }
+
+/* 1.0.709: páginas da dock já vistas (data-nvu-revisit) ou pré-renderizadas aparecem prontas: sem a entrada dos cartões
+   do Painel, da Central e dos modos de trabalho, que reiniciava a cada volta à página e fazia os cartões piscarem.
+   Só as animações de entrada; brilhos e contínuas ficam. */
+:is([data-nvu-revisit],[data-nvu-prerendered]) :is(.nvu-opg-heading,.nvu-opg-current,.nvu-opg-feature,.nvu-opg-shortcut,
+  .nvu-cg-summary,.nvu-cg-actions > .nvu-cg-heading,.nvu-cg-card,.nvu-wm-pro-wrap,.nvu-wm-print,.nvu-wm-bubble,.nvu-inline-work-modes,
+  .nvu-idle-menu-item,.nvu-central-action,.a3-actions-row > button,.a3-tracking > button,.a3-job) {
+  animation-name: none !important;
+}

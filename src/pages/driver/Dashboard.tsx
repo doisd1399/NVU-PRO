@@ -4,6 +4,7 @@ import { useLocalOperationPending } from "../../hooks/useLocalOperationPending";
 import { toast } from "sonner";
 import { OperationSyncNotice } from "../../components/OperationSyncNotice";
 import { DriverOperationCard } from "../../components/driver/DriverOperationCard";
+import { OperationResultsPage } from "../../components/admin/management/OperationResultsPage";
 import { PartnershipStartSheet } from "../../components/driver/PartnershipStartSheet";
 import { DriverRewardsEntry } from "../../components/driver/DriverRewardsEntry";
 import { RewardStartSheet } from "../../components/driver/RewardStartSheet";
@@ -367,9 +368,9 @@ function DashboardComponent({
     [companies, myJob?.companyId, activeCompanyId],
   );
   const currentOperationInfoScope = `${resultScope}|${myJob?.id || ""}|${location.key}|${operationCardOnly}`;
-  const [workPanel, setWorkPanel] = useState<"photo" | "queue" | "trips" | null>(null);
+  const [workPanel, setWorkPanel] = useState<"photo" | "queue" | "trips" | "results" | null>(null);
   const [workQueueTools, setWorkQueueTools] = useState<HTMLDivElement | null>(null);
-  const workDetail = workPanel === "queue" || workPanel === "trips";
+  const workDetail = workPanel === "queue" || workPanel === "trips" || workPanel === "results";
   useEffect(() => { if (!currentOpen) setWorkPanel(null); }, [currentOpen]);
   const isOperationInfoOpen = operationInfoScope === currentOperationInfoScope;
   useEffect(() => {
@@ -1359,6 +1360,7 @@ function DashboardComponent({
           photo={{ onLoad: operationPhoto.onImageLoad, onError: operationPhoto.onImageError, src: displayedVehiclePhoto, busy: vehiclePhotoBusy, canEdit: Boolean(vehicle?.id), error: vehiclePhotoError || undefined, pending: vehiclePhotoPending, missing: vehiclePhotoMissing,
             inputRef: photoInputRef, onFileSelected: onVehiclePhotoSelected, onPick: () => photoInputRef.current?.click() }}
           info={{ id: operationInfoId, open: isOperationInfoOpen, onOpen: () => setOperationInfoScope(currentOperationInfoScope) }}
+          results={{ open: workPanel === "results", onOpen: () => setWorkPanel(workPanel === "results" ? null : "results") }}
           finish={operationReadyForManualFinish ? {
             // "Salvas no aparelho" only while the server still needs those receipts; once it confirmed every delivery, any leftover
             // local attempt is redundant and the operation simply is complete.
@@ -1418,11 +1420,14 @@ function DashboardComponent({
       </ModalPortal>}
       {workDetail && <section id="nvu-work-detail" className="nvu-work-detail nvu-central-palette" aria-labelledby="nvu-work-detail-title" data-testid="work-detail-panel">
         <header className="nvu-work-detail-header">
-          <h3 id="nvu-work-detail-title">{workPanel === "queue" ? "Fila operacional" : "Viagens da operação"}</h3>
+          <h3 id="nvu-work-detail-title">{workPanel === "queue" ? "Fila operacional" : workPanel === "results" ? "Resultados da operação" : "Viagens da operação"}</h3>
           {workPanel === "trips" && <span className="nvu-work-detail-summary" data-testid="operation-trips-summary">{operationTripsSummary}</span>}
           {workPanel === "queue" && <div ref={setWorkQueueTools} className="nvu-work-detail-tools" />}
+          {operationCardOnly && <button type="button" className="nvu-work-detail-close" aria-label="Fechar" onClick={() => setWorkPanel(null)}><X size={18} aria-hidden="true" /></button>}
         </header>
-        {workPanel === "trips" ? operationTripHistory : <>
+        {workPanel === "results" ? <OperationResultsPage operation={{ name: contract.name || "Operação atual", driverName: String(currentUser?.name || ""), required: Number(contract.totalDeliveries || 0) }}
+            trips={currentOperationTrips as unknown as Record<string, unknown>[]} />
+        : workPanel === "trips" ? operationTripHistory : <>
           {hasAutomaticQueues
             ? <AutomaticDriverQueue variant="tab" blocked={operationalSuspension.active} toolsSlot={workQueueTools} initialShowAll />
             : <p className="nvu-work-detail-empty">{automatic?.loading ? "Carregando fila…" : automatic?.error ? "Não foi possível carregar a fila." : "Nenhuma operação automática na fila."}</p>}

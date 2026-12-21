@@ -5,6 +5,7 @@ import { PremiumProgress } from "../../common/PremiumProgress";
 import { WorkspacePageHiddenContext } from "../../common/workspacePageVisibility";
 import type { ManagementAction } from "./ManagementDashboard";
 import "./CentralPortrait.css";
+import { afterFontsReady } from "../../../hooks/useLandscapeBodyHeight";
 
 /**
  * Central de gestão em pé (1.0.705): o layout aprovado, no tema do Painel do motorista.
@@ -57,26 +58,29 @@ export function summaryFramePath(width: number, height: number, tabWidth: number
 function SummaryFrame() {
   const svgRef = useRef<SVGSVGElement>(null);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  // 1.0.709: a última medida sobrevive ao display: none da página retida; ao voltar com o mesmo tamanho nada é reescrito.
+  const lastKey = useRef("");
   useLayoutEffect(() => {
     // A seção e a aba vêm do próprio SVG: as refs do pai só são ligadas depois deste efeito.
     const svg = svgRef.current, section = svg?.parentElement, tab = section?.querySelector<HTMLElement>(".nvu-cg-period");
     if (!svg || !section || !tab) return;
-    let last = "";
     const draw = () => {
       const w = section.offsetWidth, h = section.offsetHeight;
       if (!w || !h) return; // oculta (display: none): desenha quando aparecer
       const key = `${w}x${h}:${tab.offsetWidth}x${tab.offsetHeight}`;
-      if (key === last) return;
-      last = key;
+      if (key === lastKey.current) return;
+      lastKey.current = key;
       // Escrito direto no DOM: o ResizeObserver entrega antes da pintura, então o cartão nunca aparece sem moldura.
       svg.setAttribute("viewBox", `-1 -1 ${w} ${h}`);
       const d = summaryFramePath(w - 2, h - 2, tab.offsetWidth, tab.offsetHeight);
       svg.querySelectorAll("path").forEach(path => path.setAttribute("d", d));
     };
-    draw();
-    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(draw) : null;
-    observer?.observe(section); observer?.observe(tab);
-    return () => observer?.disconnect();
+    // 1.0.709: sem medir dentro do commit (forçava um layout síncrono a cada abertura da Central). A primeira entrega
+    // do ResizeObserver vem depois do layout e antes da pintura, então a moldura continua presente no primeiro quadro.
+    if (typeof ResizeObserver === "undefined") { draw(); return; }
+    const observer = new ResizeObserver(draw);
+    observer.observe(section); observer.observe(tab);
+    return () => observer.disconnect();
   }, []);
   return <svg ref={svgRef} className="nvu-cg-frame" aria-hidden="true" focusable="false" preserveAspectRatio="none">
     <defs>
@@ -98,24 +102,35 @@ function SummaryFrame() {
  * dele), então o tamanho não muda durante a animação. */
 function FitLine({ children, className }: { children: React.ReactNode; className?: string }) {
   const ref = useRef<HTMLElement>(null);
+  // 1.0.709: mede só quando a largura disponível ou o texto mudam. Antes o efeito rodava a cada render (sem deps),
+  // zerava a fonte e lia scrollWidth — um layout forçado por valor em toda renderização da Central.
+  const measured = useRef({ width: -1, text: null as string | null });
+  const fitRef = useRef<(force?: boolean) => void>(() => undefined);
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
-    let lastWidth = -1;
     const fit = (force = false) => {
       const available = node.parentElement?.clientWidth || 0;
-      if (!available || (!force && available === lastWidth)) return;
-      lastWidth = available;
+      const text = node.textContent;
+      if (!available || (!force && available === measured.current.width && text === measured.current.text)) return;
+      measured.current = { width: available, text };
       node.style.fontSize = "";
       const width = node.scrollWidth;
       if (width > available) node.style.fontSize = `${parseFloat(getComputedStyle(node).fontSize) * available / width}px`;
     };
-    fit();
-    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => fit()) : null;
-    if (node.parentElement) observer?.observe(node.parentElement);
+    fitRef.current = fit;
     let disposed = false;
-    document.fonts?.ready.then(() => { if (!disposed) fit(true); });
-    return () => { disposed = true; observer?.disconnect(); };
+    afterFontsReady(() => { if (!disposed) fit(true); });
+    // A primeira entrega do observador acontece após o layout e antes da pintura: o valor já aparece ajustado.
+    if (typeof ResizeObserver === "undefined") { fit(); return () => { disposed = true; }; }
+    const observer = new ResizeObserver(() => fit());
+    if (node.parentElement) observer.observe(node.parentElement);
+    return () => { disposed = true; observer.disconnect(); };
+  }, []);
+  // Valor novo (período, contagem): reajusta só se o texto realmente mudou.
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (node && measured.current.text !== null && node.textContent !== measured.current.text) fitRef.current();
   });
   return <strong ref={ref} className={className}>{children}</strong>;
 }

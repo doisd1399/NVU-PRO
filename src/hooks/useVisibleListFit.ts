@@ -1,6 +1,7 @@
 import { useLayoutEffect } from "react";
 import type { RefObject } from "react";
 import { COMPACT_LANDSCAPE_QUERY } from "./useLandscapeWorkspace";
+import { afterFontsReady } from "./useLandscapeBodyHeight";
 
 /** Espaço livre entre o fim da lista e a barra de navegação (px). */
 const DOCK_AIR = 12;
@@ -129,7 +130,7 @@ export function useVisibleListFit(ref: RefObject<HTMLElement | null>, enabled: b
     window.addEventListener("orientationchange", schedule);
     list.addEventListener("scroll", mark, { passive: true });
     let disposed = false;
-    document.fonts?.ready.then(() => { if (!disposed) schedule(); });
+    afterFontsReady(() => { if (!disposed) schedule(); });
     return () => {
       disposed = true;
       if (frame) cancelAnimationFrame(frame);

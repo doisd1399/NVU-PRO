@@ -48,3 +48,41 @@ html.nvu-pager-active .nvu-ranking-overlay { overflow-anchor: none; }
 html.nvu-pager-active [data-nvu-swipe-page] :is(.nvu-content-auto,.nvu-content-auto-lg) {
   content-visibility: visible;
 }
+
+/* 1.0.709: cabeçalho único. Com o Ranking sobre uma página (e no arraste até ele), o cabeçalho do layout fica por cima,
+   como a dock; o Ranking só reserva o espaço. Aberto, o cabeçalho do perfil fica sólido (sem a foto por baixo). */
+html:is(.nvu-pager-ranking, .nvu-ranking-open) body header:is(.nvu-native-header, .nvu-admin-header) { z-index: 2002 !important; }
+html body header[data-nvu-ranking-chrome]:is(.nvu-native-header, .nvu-admin-header) { --nvu-chrome-progress: 1 !important; }
+/* O espaço do cabeçalho no Ranking é só reserva: mostra o fundo da própria página (o cabeçalho do layout fica por cima). */
+.nvu-ranking-overlay:not(.nvu-native-android) .nvu-ranking-host-chrome { min-height: 2.75rem; height: 2.75rem; }
+html body .nvu-ranking-page.nvu-ranking-page.nvu-ranking-page.nvu-ranking-page > .nvu-ranking-host-chrome.nvu-ranking-host-chrome {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+}
+/* Mesmo fundo das outras páginas da dock: sem a faixa escura no espaço da dock nem o fundo #0e1011 da sobreposição
+   aparecendo no fim da lista ou ao puxar além do limite. */
+html body .nvu-ranking-page.nvu-ranking-page.nvu-ranking-page.nvu-ranking-page > .nvu-workspace-dock-space { background: transparent !important; }
+html.dark:root body .nvu-ranking-overlay.nvu-ranking-overlay.nvu-ranking-overlay { background: #121415 !important; }
+html:root:not(.dark) body .nvu-ranking-overlay.nvu-ranking-overlay.nvu-ranking-overlay { background: #eff1f1 !important; }
+/* Cabeçalho do layout sobre o Ranking com o mesmo fundo que ele tem nas outras páginas da dock (não um bloco mais escuro). */
+html.dark:root body header[data-nvu-ranking-chrome][data-nvu-ranking-chrome][data-nvu-ranking-chrome]:is(.nvu-native-header, .nvu-admin-header) {
+  background: radial-gradient(120% 380px at 50% 110px, rgba(37,41,42,.40), transparent 70%) 0 0 / 100% 100vh no-repeat, #131616 !important;
+  border-bottom-color: transparent !important; box-shadow: none !important;
+}
+html:root:not(.dark) body header[data-nvu-ranking-chrome][data-nvu-ranking-chrome][data-nvu-ranking-chrome]:is(.nvu-native-header, .nvu-admin-header) {
+  background: linear-gradient(90deg,#eef0f0,#f2f4f4 54%,#eceeef) !important; border-bottom-color: transparent !important; box-shadow: none !important;
+}
+
+/* 1.0.709: o item ativo da dock tem o mesmo efeito de luz em todas as páginas (antes o Painel do motorista ficava só
+   com o traço, sem o brilho de baixo). */
+html.dark:root body .nvu-workspace-dock-region nav.nvu-driver-dock .nvu-driver-dock-item.nvu-driver-dock-item.nvu-driver-dock-item[aria-current=page]::before {
+  background-color: transparent !important;
+  background-image: linear-gradient(#22f3ec,#0ce1dd), radial-gradient(ellipse at 50% 110%,#00e6df47,transparent 64%), linear-gradient(110deg,#202424,#272c2d) !important;
+  background-size: 16px 2px, 100% 100%, 100% 100% !important;
+  background-position: 50% calc(100% - 4px), center, center !important;
+  background-repeat: no-repeat !important;
+}
+@media (orientation: landscape) and (min-width: 1100px), (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) {
+  html.dark:root body .nvu-workspace-dock-region nav.nvu-driver-dock .nvu-driver-dock-item.nvu-driver-dock-item.nvu-driver-dock-item[aria-current=page]::before {
+    background-position: 50% calc(100% - 3px), center, center !important;
+  }
+}
