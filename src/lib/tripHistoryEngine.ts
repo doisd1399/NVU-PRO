@@ -7,6 +7,7 @@ import {
 import { normalizeTrip, NormalizedTrip } from "./tripNormalizer";
 import { summarizeTripMoney } from "./tripMoneySummary";
 import { isPendingHistoryTrip } from "./pendingHistoryTrips";
+import { getTripMetricAssessment } from "./tripMetricPolicy";
 import {
   getCanonicalTripDriverId,
   getCanonicalTripDriverName,
@@ -133,4 +134,53 @@ export function summarizeTripHistory(trips: NormalizedTrip[]) {
 
 export function getTripDisplayDate(trip: any): Date {
   return normalizeTrip(trip).metricDate;
+}
+
+/* 1.0.712: card de horário do histórico PRO — horário de finalização e intervalo desde a finalização anterior. */
+function toEpochMs(value: any): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "number") return Number.isFinite(value) && value > 0 ? value : null;
+  if (value instanceof Date) { const t = value.getTime(); return Number.isFinite(t) && t > 0 ? t : null; }
+  if (typeof value?.toMillis === "function") { const t = value.toMillis(); return Number.isFinite(t) && t > 0 ? t : null; }
+  if (typeof value?.seconds === "number") return value.seconds * 1000 + Math.floor((value.nanoseconds || 0) / 1e6);
+  if (typeof value === "string") { const t = Date.parse(value); return Number.isFinite(t) && t > 0 ? t : null; }
+  return null;
+}
+
+/** Horário de finalização: no PRO é a captura original do recibo (relógio do aparelho); nas demais, a data da viagem. */
+export function getTripFinishedAtMs(trip: any): number | null {
+  const captured = toEpochMs(trip?.proTimingAudit?.capturedAt) ?? toEpochMs(trip?.simpleReceiptCapturedAt);
+  if (captured) return captured;
+  try { return toEpochMs(getTripDisplayDate(trip)); } catch { return null; }
+}
+
+/** Finalização imediatamente anterior do mesmo motorista (pendentes e a própria viagem ficam de fora). */
+export function findPreviousTripFinish(trips: readonly any[], trip: any): { trip: any; finishedAtMs: number } | null {
+  const current = getTripFinishedAtMs(trip);
+  const driverId = getCanonicalTripDriverId(trip);
+  if (!current || !driverId) return null;
+  const currentId = String(trip?.id || "");
+  let best: { trip: any; finishedAtMs: number } | null = null;
+  for (const candidate of trips) {
+    if (!candidate || String(candidate.id || "") === currentId) continue;
+    if (isPendingHistoryTrip(candidate) || candidate.localPendingRegistration === true) continue;
+    if (getTripMetricAssessment(candidate).deletedOrCanceled) continue;
+    if (getCanonicalTripDriverId(candidate) !== driverId) continue;
+    const at = getTripFinishedAtMs(candidate);
+    if (!at || at >= current) continue;
+    if (!best || at > best.finishedAtMs) best = { trip: candidate, finishedAtMs: at };
+  }
+  return best;
+}
+
+export function formatFinishInterval(ms: number): string {
+  const total = Math.max(0, Math.round(ms / 1000));
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  if (days > 0) return `${days} d ${hours} h ${minutes} min`;
+  if (hours > 0) return `${hours} h ${minutes} min`;
+  if (minutes > 0) return `${minutes} min ${seconds} s`;
+  return `${seconds} s`;
 }

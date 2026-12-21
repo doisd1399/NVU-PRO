@@ -394,6 +394,7 @@
     "verify:source-513": "python3 scripts/verify-source-513.py",
     "test:fleet-reliability-513": "node --import tsx scripts/test-fleet-reliability-513.ts",
     "test:trip-history-513": "node --import tsx scripts/test-trip-history-513.ts",
+    "test:pro-finish-interval-712": "node --import tsx scripts/test-pro-finish-interval-712.ts",
     "test:history-browser-513": "node scripts/test-history-browser-513.mjs",
     "verify:source-515": "python3 scripts/verify-source-515.py",
     "verify:release-515": "node scripts/verify-release-515.mjs",
