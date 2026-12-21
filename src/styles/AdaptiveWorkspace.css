@@ -24,6 +24,8 @@
  .nvu-premium-progress[data-motion="wait"] { animation-play-state: paused; }
  /* Swipe fluido: preenchida uma vez, não repete ao voltar à página (sair do display: none reiniciaria a animação). */
  .nvu-premium-progress[data-motion="done"] { animation: none; }
+ /* 1.0.710: preenchimento pelo compositor (PremiumProgress anima transform via Web Animations). */
+ .nvu-premium-progress[data-motion="waapi"] { animation: none; will-change: transform; }
  @keyframes nvu-progress-reveal { from { transform: scaleX(var(--nvu-progress-from, 0)); } to { transform: scaleX(1); } }
  @keyframes nvu-work-reveal { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
  @media (prefers-reduced-motion: reduce) { .nvu-premium-progress { animation: none !important; } }

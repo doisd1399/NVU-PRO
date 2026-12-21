@@ -202,7 +202,7 @@ export function CentralPortrait({ periodLabel, periodDescription, onPeriod, earn
           <div className="nvu-cg-goal-top"><span>Meta do período</span>{goal.canEdit && <button type="button" onClick={onGoal} disabled={goal.loading} aria-label="Ajustar meta financeira"><Pencil size={15} strokeWidth={1.9} aria-hidden="true" />Ajustar</button>}</div>
           <div className="nvu-cg-goal-values">
             <FitLine className="nvu-cg-goal-amount">{goal.loading ? "Carregando…" : goal.amount}</FitLine>
-            {progress !== null && <span className="nvu-cg-goal-percent"><b><AnimatedMetric value={percentText} /></b> atingido</span>}
+            {progress !== null && <span className="nvu-cg-goal-percent"><b><AnimatedMetric value={percentText} pace="wall" /></b> atingido</span>}
           </div>
           <div className="nvu-cg-progress" role="progressbar" aria-label="Meta financeira do período" aria-valuemin={0} aria-valuemax={100}
             aria-valuenow={progress === null ? undefined : Math.min(100, progress)} aria-valuetext={progress === null ? goal.amount : undefined}>

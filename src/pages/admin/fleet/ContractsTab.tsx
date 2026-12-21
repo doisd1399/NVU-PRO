@@ -6,6 +6,7 @@ import { useOptionalAutomaticOperations } from "../../../contexts/AutomaticOpera
 import { orderOperationalContracts, orderOperationalFolders } from "../../../lib/operationalQueueOrder";
 import React, { useState, useMemo } from "react";
 import { createPortal } from "react-dom";
+import "./ContractOptionsSheet.css";
 import { useNavigate } from "react-router-dom";
 import { useOperationalStore } from "../../../context/AppContext";
 import { useCompanyStore } from "../../../context/CompanyContext";
@@ -368,25 +369,31 @@ function ContractsTab({
                                   >
                                     <MoreVertical size={18} />
                                   </button>
-                                  {/* 1.0.707: o menu de opções vai para o corpo da página (portal), centralizado na tela;
-                                      dentro do card ele ficava preso ao card (cortado e sobreposto). */}
+                                  {/* 1.0.707: o menu de opções vai para o corpo da página (portal); dentro do card ele ficava preso ao card.
+                                      1.0.710: folha que sobe da parte inferior da tela (não mais centralizada), com a operação
+                                      apresentada num cartão acima das opções. */}
                                   {openDropdownId === contract.id && createPortal(
                                     <div className="nvu-gx-portal nvu-contract-options-layer">
                                       <div
-                                        className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[1px] transition-opacity"
+                                        className="nvu-contract-options-scrim fixed inset-0"
                                         onClick={() => setOpenDropdownId(null)}
                                       ></div>
-                                      {/* 1.0.707: centralizado por uma camada flex (sem translate), com o título da operação no topo. */}
-                                      <div className="fixed inset-0 z-50 flex items-center justify-center p-5 pointer-events-none">
-                                      <div role="menu" aria-label={`Opções da operação ${contract.name}`} className="nvu-contract-options pointer-events-auto relative w-full max-w-[340px] bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line rounded-2xl shadow-2xl dark:shadow-none pb-2 origin-center animate-in fade-in zoom-in-95 duration-200">
-                                        <div className="nvu-contract-options-head flex items-start gap-3 px-5 pt-4 pb-3 mb-1 border-b border-gray-100 dark:border-nvu-line">
-                                          <div className="min-w-0 flex-1">
-                                            <p className="nvu-contract-options-kicker text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-nvu-muted">Opções da operação</p>
-                                            <h3 className="nvu-contract-options-title mt-1 truncate text-[17px] font-bold leading-tight text-gray-900 dark:text-nvu-text">{contract.name}</h3>
-                                            <p className="nvu-contract-options-meta mt-1 truncate text-[12.5px] text-gray-500 dark:text-nvu-muted">
-                                              {contractTrailer ? contractTrailer.name : "Qualquer reboque"} · {contract.totalDeliveries} entregas · {contract.deadlineDays} dias
-                                            </p>
-                                          </div>
+                                      <div className="nvu-contract-options-dock fixed inset-x-0 bottom-0 flex flex-col items-center pointer-events-none">
+                                      <section className="nvu-contract-options-preview pointer-events-auto w-full" aria-label={`Operação ${contract.name}`}>
+                                        <span className="nvu-contract-options-preview-icon" aria-hidden="true"><FileText size={20} strokeWidth={1.8} /></span>
+                                        <div className="min-w-0 flex-1">
+                                          <h3 className="nvu-contract-options-title truncate">{contract.name}</h3>
+                                          <p className="nvu-contract-options-meta">
+                                            <span><Truck size={13} aria-hidden="true" />{contractTrailer ? contractTrailer.name : "Qualquer reboque"}</span>
+                                            <span><MapPin size={13} aria-hidden="true" />{contract.totalDeliveries} entregas</span>
+                                            <span>{contract.deadlineDays} dias</span>
+                                          </p>
+                                        </div>
+                                      </section>
+                                      <div role="menu" aria-label={`Opções da operação ${contract.name}`} className="nvu-contract-options pointer-events-auto relative w-full bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line shadow-2xl dark:shadow-none">
+                                        <span className="nvu-contract-options-grip" aria-hidden="true" />
+                                        <div className="nvu-contract-options-head flex items-center gap-3 px-5 pt-2 pb-2.5 mb-1 border-b border-gray-100 dark:border-nvu-line">
+                                          <p className="nvu-contract-options-kicker min-w-0 flex-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-nvu-muted">Opções da operação</p>
                                           <button type="button" aria-label="Fechar" onClick={() => setOpenDropdownId(null)} className="nvu-contract-options-close -mr-1 flex h-8 w-8 flex-none items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:text-nvu-muted dark:hover:bg-nvu-strip">
                                             <X size={16} />
                                           </button>

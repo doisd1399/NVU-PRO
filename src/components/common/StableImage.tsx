@@ -8,6 +8,7 @@ import {
 } from "../../lib/imageCache";
 import { cn } from "../../lib/utils";
 import { usePersistentRankingImage } from "../../hooks/usePersistentRankingImage";
+import { displayImageViewer, readDisplayImage } from "../../services/displayImageStore";
 
 interface StableImageProps
   extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, "src"> {
@@ -90,8 +91,11 @@ export function StableImage({
 
   const fallbackHidden =
     !failed && (loaded || (hideFallbackWhenCached && isImageReady(normalizedSrc)));
+  // 1.0.710: com a cópia local já na memória a foto aparece em poucos milissegundos; mostrar as iniciais
+  // nesse intervalo só produzia a piscada iniciais -> foto no primeiro acesso depois de abrir o app.
+  const hasLocalCopy = Boolean(normalizedSrc) && !failed && /^https?:\/\//i.test(normalizedSrc) && Boolean(readDisplayImage(displayImageViewer(), normalizedSrc));
   const fallbackVisibilityHidden =
-    fallbackHidden ||
+    fallbackHidden || hasLocalCopy ||
     (hideFallbackWhileLoading && Boolean(normalizedSrc) && !failed);
 
   return (

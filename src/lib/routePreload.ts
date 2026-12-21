@@ -226,6 +226,27 @@ export function preloadRoleRoutes(role: "admin" | "driver"): Promise<void> {
     : desktopPaths;
   const workerCount = localBundle || runtime.mobileViewport ? 1 : 2;
 
+  // 1.0.710: na partida a frio, o primeiro toque na Central costuma ser Operações, Trabalhos ativos, Designar, Equipes,
+  // RH ou Frota. Antes esse código vinha por último na fila ociosa (até 4 s de espera por item) e o primeiro toque
+  // esperava baixar e compilar a página. Agora ele é aquecido primeiro, logo depois da primeira tela.
+  const idle = (timeout: number) => new Promise<void>(resolve => {
+    if (typeof window === "undefined") return resolve();
+    if ("requestIdleCallback" in window) window.requestIdleCallback(() => resolve(), { timeout });
+    else setTimeout(resolve, 50);
+  });
+  const priority: Array<() => Promise<void>> = localBundle
+    ? role === "admin"
+      ? [() => preloadRoute("/admin/fleet"), () => preloadFleetPanel("contracts"), () => preloadRoute("/admin/trabalhos-ativos"), () => preloadRoute("/admin/assign"),
+          () => preloadFleetPanel("drivers"), () => preloadFleetPanel("hr"), () => preloadFleetPanel("vehicles")]
+      : [() => preloadRoute("/driver/profile"), () => preloadRoute("/driver/history"), () => preloadRoute("/driver/trip")]
+    : [];
+  const warmPriority = async () => {
+    for (const load of priority) {
+      await idle(1200);
+      try { await load(); } catch { /* melhor esforço: o toque carrega de novo */ }
+    }
+  };
+
   let cursor = 0;
   const worker = async () => {
     while (cursor < paths.length) {
@@ -242,9 +263,9 @@ export function preloadRoleRoutes(role: "admin" | "driver"): Promise<void> {
     }
   };
 
-  return Promise.all(
+  return warmPriority().then(() => Promise.all(
     Array.from({ length: workerCount }, () => worker()),
-  ).then(async () => {
+  )).then(async () => {
     if (!localBundle || role !== "admin") return;
     for (const panel of ["contracts", "drivers", "vehicles", "trailers", "hr", "company"]) {
       if (typeof window !== "undefined") await new Promise<void>(resolve => {

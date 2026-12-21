@@ -61,12 +61,26 @@ export function subscribeDisplayImage(viewerId: string, url: string, listener: (
   set.add(listener); listeners.set(key, set);
   return () => { set.delete(listener); if (!set.size) listeners.delete(key); };
 }
-export async function hydrateDisplayImages(viewerId: string): Promise<void> {
+const hydrations = new Map<string, Promise<void>>();
+/** Resolves once the persisted copies of this viewer are in memory (or storage proved unavailable). */
+export function displayImagesHydrated(viewerId: string): Promise<void> {
+  return hydrations.get(viewerId || "public") || hydrateDisplayImages(viewerId || "public");
+}
+export function hydrateDisplayImages(viewerId: string): Promise<void> {
+  // 1.0.710: uma única leitura do disco por usuário. Antes cada chamada repetia o getAll de até 192 imagens.
+  const running = hydrations.get(viewerId);
+  if (running) return running;
+  const task = readPersistedImages(viewerId).then(ok => { if (!ok && hydrations.get(viewerId) === task) hydrations.delete(viewerId); });
+  hydrations.set(viewerId, task);
+  return task;
+}
+async function readPersistedImages(viewerId: string): Promise<boolean> {
   try {
     const rows = await access<Record[]>("readonly", (store, done) => { store.index("viewer").getAll(viewerId, MAX_ROWS).onsuccess = e => done((e.target as IDBRequest).result); });
-    if (viewer !== viewerId) return;
+    if (viewer !== viewerId) return false;
     rows.forEach(row => { if (valid(row, row.key)) remember(row); });
-  } catch { /* Rendering works even when persistent storage is unavailable. */ }
+    return true;
+  } catch { return false; /* Rendering works even when persistent storage is unavailable. */ }
 }
 export function activateDisplayViewer(viewerId: string) {
   const next = viewerId || "public";
@@ -74,6 +88,8 @@ export function activateDisplayViewer(viewerId: string) {
     viewer = next;
     // Bytes stay on disk under the original owner; a new account cannot select them.
     for (const [key, row] of memory) if (row.viewerId !== next) { URL.revokeObjectURL(row.src); memory.delete(key); }
+    // A memória do usuário anterior foi descartada; uma volta futura a ele precisa ler o disco de novo.
+    for (const id of hydrations.keys()) if (id !== next) hydrations.delete(id);
     viewerListeners.forEach(listener => listener());
   }
   void hydrateDisplayImages(next);

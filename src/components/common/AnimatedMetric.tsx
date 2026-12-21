@@ -20,7 +20,9 @@ export function parseMetric(text: string): ParsedMetric | null {
  * exibição e depois só quando o valor muda de verdade, a partir do valor mostrado. Voltar à página, girar a tela
  * ou renderizar de novo não reinicia a contagem; uma página pré-renderizada (montada oculta) já aparece com o valor
  * final. Todas as contagens andam no mesmo laço de quadros (onSharedFrame). */
-export const AnimatedMetric = memo(function AnimatedMetric({ value }: { value: string | number }) {
+/** `pace="wall"` (1.0.710, meta da Central): o número segue o relógio real, como a barra que anda no compositor.
+ * Um quadro atrasado não vira pausa; o número alcança a barra no quadro seguinte e os dois terminam juntos. */
+export const AnimatedMetric = memo(function AnimatedMetric({ value, pace = "frame" }: { value: string | number; pace?: "frame" | "wall" }) {
   const text = String(value);
   const hiddenAtMount = useContext(WorkspacePageHiddenContext);
   const ref = useRef<HTMLSpanElement>(null);
@@ -46,7 +48,7 @@ export const AnimatedMetric = memo(function AnimatedMetric({ value }: { value: s
       let previous: number | null = null;
       let elapsed = 0;
       stopFrames = onSharedFrame((time) => {
-        if (previous !== null) elapsed += Math.min(NVU_METRIC_MAX_FRAME_STEP_MS, Math.max(0, time - previous));
+        if (previous !== null) elapsed += pace === "wall" ? Math.max(0, time - previous) : Math.min(NVU_METRIC_MAX_FRAME_STEP_MS, Math.max(0, time - previous));
         previous = time;
         const progress = Math.min(1, elapsed / NVU_METRIC_MOTION_MS);
         if (progress >= 1) { stopFrames = null; settle(); return false; }
@@ -56,6 +58,6 @@ export const AnimatedMetric = memo(function AnimatedMetric({ value }: { value: s
       });
     });
     return () => { stop(); stopFrames?.(); stopFrames = null; };
-  }, [text]);
+  }, [text, pace]);
   return <span ref={ref} className="nvu-animated-metric" aria-label={text} data-animating={display !== text ? "true" : "false"} data-display-value={display}><span aria-hidden="true">{text}</span></span>;
 });

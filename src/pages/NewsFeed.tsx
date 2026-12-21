@@ -2,7 +2,7 @@ import { coalescePageRead, isOnline, isReadFresh, PAGE_READ_FRESH_MS, withReadDe
 import { resolveProfilePhoto } from "../lib/resolveProfilePhoto";
 import { getAuthTeardownGeneration, onAuthTeardown } from "../lib/authLifecycle";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   collection,
   doc,
@@ -1293,7 +1293,9 @@ export default function NewsFeed() {
     }
   }, [currentUser?.id, processDocuments, selectedSimulator, selectedSimulatorAliases, simulatorReady]);
 
-  useEffect(() => {
+  // 1.0.710: layout effect para a cópia salva entrar antes da primeira pintura. Com useEffect a página pintava o
+  // esqueleto de carregamento e, no quadro seguinte, os cards salvos (a piscada dos cards no primeiro acesso).
+  useLayoutEffect(() => {
     if (!simulatorReady || !activeQueryKey || remoteSearchActiveRef.current) return;
     if (normalizeLookup(searchTerm).length >= 3) return;
     if (lastQueryKeyRef.current === activeQueryKey) return;
