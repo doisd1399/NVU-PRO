@@ -467,3 +467,8 @@ body .nvu-landscape-central .nvu-central-company-row { grid-column: 1; grid-row:
 .nvu-central-trip-count .nvu-metric-pending { width: 1.8ch; }
 /* Meta: a barra continua preenchendo, em no máximo 200 ms. */
 .nvu-central-goal .nvu-premium-progress { animation-duration: 200ms; }
+
+/* 1.0.712: deitado, a Central responde ao toque na hora (pointerdown) e mostra "abrindo" até a página nova aparecer
+ * (usePressFeedback). filter, e não opacity, porque a animação de entrada dos botões fixa a opacidade. */
+.nvu-central-dashboard[data-horizontal="true"] button:is([data-pressed="true"], [data-pending="true"]) { filter: brightness(.82); transition: filter 60ms ease-out; }
+.dark .nvu-central-dashboard[data-horizontal="true"] button:is([data-pressed="true"], [data-pending="true"]) { filter: brightness(1.28); }

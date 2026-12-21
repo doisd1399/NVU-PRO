@@ -249,6 +249,15 @@ html:root:not(.dark):not([data-nvu-arena-hero=photo]) body :is(.nvu-workspace-sh
 .nvu-cg-card::after { content: ""; position: absolute; inset: 0; z-index: 2; background: var(--cg-press); opacity: 0; pointer-events: none; transition: opacity 140ms ease-out; }
 .nvu-cg-card:active { transform: scale(.97); transition-duration: 60ms; }
 .nvu-cg-card:active::after { opacity: 1; transition-duration: 40ms; }
+/* 1.0.712: o mesmo "pressionado" já no pointerdown (o :active do Android espera descartar a rolagem) e, depois do toque,
+ * "abrindo" até a página nova aparecer, também quando o código ou os dados do destino ainda carregam (usePressFeedback). */
+.nvu-cg-card[data-pressed="true"] { transform: scale(.97); transition-duration: 60ms; }
+.nvu-cg-card:is([data-pressed="true"], [data-pending="true"])::after { opacity: 1; transition-duration: 40ms; }
+.nvu-cg-card[data-pending="true"] .nvu-cg-go { animation: nvu-cg-opening 760ms ease-in-out infinite; }
+.nvu-cg-card[data-pending="true"] .nvu-cg-tile-accent { animation: nvu-cg-opening-accent 760ms ease-in-out infinite; }
+@keyframes nvu-cg-opening { 50% { transform: translateX(3px); opacity: .55; } }
+@keyframes nvu-cg-opening-accent { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .nvu-cg-card[data-pending="true"] :is(.nvu-cg-go, .nvu-cg-tile-accent) { animation: none; } }
 
 .nvu-cg-wide-card {
   display: flex; align-items: center; gap: clamp(6px, 2vw, 8px); height: 70px; padding: 0 7px 0 clamp(11px, 3.6vw, 15px); overflow: hidden;

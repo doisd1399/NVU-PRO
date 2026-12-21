@@ -41,6 +41,7 @@ import { preloadFleetPanel, preloadRoute } from "../../../lib/routePreload";
 import { canManageCompanyOperations, isDriverOutsideCompany } from "../../../lib/seniorOperationSupport";
 import { isRunningJobStatus } from "../../../lib/jobStatus";
 import { usePartnerships } from "../../../hooks/usePartnerships";
+import { warmCompanyRewards } from "../../../hooks/useRewards";
 import { usePartnershipTripsReady } from "../../../hooks/usePartnershipTrips";
 import { useVisibleDriverIdentity } from "../../../hooks/useVisibleDriverIdentity";
 import { usePartnershipAlerts } from "../../../hooks/usePartnershipAlerts";
@@ -372,6 +373,12 @@ export default function OperationsTab({ active = true, view = "central", results
     setInfoId(null);
     navigate(`/admin/driver/${operation.driverId}/perfil`, { state: view === "jobs" ? { returnUrl: "/admin/trabalhos-ativos", companyId: operation.companyId } : { returnUrl: "/admin/fleet", returnState: { activeTab: "operations" }, companyId: operation.companyId } });
   };
+  /** Toque numa opção: código do destino e, na Carteira, as escutas da empresa já começam (dados prontos ou a caminho
+   * quando a página abre; as Parcerias a Central já escuta). Nada disso segura a navegação. */
+  const onIntent = (action: ManagementAction) => {
+    prepareManagementAction(action);
+    if (action === "rewards") warmCompanyRewards(activeCompanyId);
+  };
   const onAction = (action: ManagementAction) => {
     if (action === "assign") { commitNavigation(() => navigate("/admin/assign")); return; }
     if (action === "activeJobs") { commitNavigation(() => navigate("/admin/trabalhos-ativos")); return; }
@@ -400,7 +407,7 @@ export default function OperationsTab({ active = true, view = "central", results
         ? formatHistoryMoney(goalTarget - visibleGoalRevenue, goalCurrency, "known") : undefined,
         amount: goalTarget ? formatHistoryMoney(goalTarget, goalCurrency, "known") : goalError ? "Consulta pendente" : "Não configurada", progress: goalTarget && !metricsPending ? visibleGoalRevenue / goalTarget * 100 : null, error: goalError || (goal.pending ? "Salva neste aparelho · aguardando sincronização" : !online && goal.cached ? "Offline · última meta salva" : ""), loading: goalLoading, canEdit: canManageGoal, onRetry: canManageGoal ? () => void goal.retry() : undefined }}
       onGoal={() => { setGoalDraft(goalTarget ? formatGoalAmount(goalTarget) : ""); setGoalSaveError(""); setGoalOpen(true); }}
-      activeJobsCount={visibleOperations.length} partnershipAlert={partnershipAlert} hrPending={hrPending} onAction={onAction} onIntent={prepareManagementAction} loading={(!operationalDataReady && !validCached) || metricsPending} refreshing={online && operationalDataRefreshing} />}
+      activeJobsCount={visibleOperations.length} partnershipAlert={partnershipAlert} hrPending={hrPending} onAction={onAction} onIntent={onIntent} loading={(!operationalDataReady && !validCached) || metricsPending} refreshing={online && operationalDataRefreshing} />}
     {view !== "jobs" && pendingDemands.length > 0 && <section className="nvu-central-section" style={{ marginTop: 10 }}><button type="button" className="nvu-central-section-toggle" onClick={() => setRequestsOpen(true)}>Solicitações de trabalho <span className="nvu-central-count">{pendingDemands.length}</span></button></section>}
     {periodOpen && <RankingPeriodModal preset={resumoPeriod === "mensal" ? "mes" : resumoPeriod === "semana" ? "semana" : "custom"} startDate={resumoStartDate} endDate={resumoEndDate} referenceDate={now} onApply={onPeriodApply} onClose={() => setPeriodOpen(false)} />}
     {goalOpen && <ManagementDialog title="Ajustar meta financeira" onClose={() => { if (!goalSaving) setGoalOpen(false); }}>

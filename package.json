@@ -396,6 +396,7 @@
     "test:trip-history-513": "node --import tsx scripts/test-trip-history-513.ts",
     "test:pro-finish-interval-712": "node --import tsx scripts/test-pro-finish-interval-712.ts",
     "test:deadline-status-712": "node --import tsx scripts/test-deadline-status-712.ts",
+    "test:central-touch-712": "node --import tsx scripts/test-central-touch-712.ts",
     "test:company-registration-notice-emulator": "firebase emulators:exec --only auth,firestore --project demo-nvu-v36-4-staging \"node --import ./scripts/guard-loopback-network.mjs scripts/test-company-registration-notice-emulator.mjs\"",
     "test:history-browser-513": "node scripts/test-history-browser-513.mjs",
     "verify:source-515": "python3 scripts/verify-source-515.py",

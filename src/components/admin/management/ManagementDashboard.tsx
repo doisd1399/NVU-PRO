@@ -8,6 +8,7 @@ import "../../../styles/HomeRota.css";
 import { useVisibleListFit } from "../../../hooks/useVisibleListFit";
 import { CentralPortrait } from "./CentralPortrait";
 import { afterFontsReady } from "../../../hooks/useLandscapeBodyHeight";
+import { usePressFeedback } from "../../../hooks/usePressFeedback";
 
 export type ManagementAction = "operations" | "assign" | "activeJobs" | "teams" | "hr" | "fleet" | "trips" | "partnerships" | "rewards" | "competitions";
 const actions = [
@@ -79,14 +80,17 @@ export function ManagementDashboard({ periodLabel, periodDescription, onPeriod, 
   // Tema Rota só enquanto a Central de gestão está à vista (o painel fica retido ao trocar de aba).
   const horizontal = useHorizontalLayout() && !!onNotifications;
   useVisibleListFit(listRef, false);
+  // Toque: resposta na hora (pressionado e "abrindo") em pé e deitado, também quando o destino ainda carrega.
+  const rootRef = useRef<HTMLDivElement>(null);
+  usePressFeedback(rootRef, active);
   // Em pé: o layout aprovado da 1.0.705 (CentralPortrait). Deitado continua o layout R2 abaixo.
-  if (!horizontal) return <div className="nvu-central-dashboard" data-testid="management-dashboard" data-horizontal={false} data-cg="portrait">
+  if (!horizontal) return <div ref={rootRef} className="nvu-central-dashboard" data-testid="management-dashboard" data-horizontal={false} data-cg="portrait">
     <CentralPortrait periodLabel={periodLabel} periodDescription={periodDescription} onPeriod={onPeriod} earnings={earnings} tripCount={tripCount}
       metricsPending={metricsPending} goal={goal} onGoal={onGoal} activeJobsCount={activeJobsCount} onAction={onAction} onIntent={onIntent}
       partnershipAlert={partnershipAlert} hrPending={hrPending} active={active} />
     {(loading || refreshing) && <p role="status" className="nvu-central-sync-status">Atualizando dados da empresa…</p>}
   </div>;
-  return <div className="nvu-central-dashboard" data-testid="management-dashboard" data-horizontal={horizontal}>
+  return <div ref={rootRef} className="nvu-central-dashboard" data-testid="management-dashboard" data-horizontal={horizontal}>
     <section className="nvu-central-section nvu-central-summary" aria-labelledby={`${id}-summary`}>
       <div className="nvu-central-section-heading nvu-central-summary-heading">
         <h2 id={`${id}-summary`}>Resumo operacional</h2>
@@ -114,17 +118,17 @@ export function ManagementDashboard({ periodLabel, periodDescription, onPeriod, 
       <section className="a3-tracking">
         <h2 className="a3-caption">Acompanhamento</h2>
         {actions.filter(a => a.id === "activeJobs" || a.id === "hr").map(({id, label, icon: Icon}) =>
-          <button type="button" key={id} onPointerDown={() => onIntent?.(id)} onClick={() => onAction(id)}>
+          <button type="button" key={id} data-action={id} onPointerDown={() => onIntent?.(id)} onClick={() => onAction(id)}>
             <Icon/>{label}<b data-tone={id}>{id === "hr" ? hrPending : activeJobsCount}</b><ChevronRight/>
           </button>)}
-        <button type="button" onClick={onNotifications}>
+        <button type="button" data-action="notifications" onClick={onNotifications}>
           <Bell/>Notificações<b data-tone="notifications">{unread}</b><ChevronRight/>
         </button>
       </section>
       <HorizontalActions>
         {["operations","assign","trips","teams","fleet","partnerships","rewards","competitions"].map(key => {
           const {id, label, icon: Icon} = actions.find(item => item.id === key)!;
-          return <button type="button" key={id} onPointerDown={() => onIntent?.(id)} onClick={() => onAction(id)}>
+          return <button type="button" key={id} data-action={id} onPointerDown={() => onIntent?.(id)} onClick={() => onAction(id)}>
             <Icon/><span>{label}</span>
             {id === "partnerships" && !!partnershipAlert?.total &&
               <em title={partnershipAlert.label} aria-label={partnershipAlert.label}>{partnershipAlert.total}</em>}
@@ -134,7 +138,7 @@ export function ManagementDashboard({ periodLabel, periodDescription, onPeriod, 
     </> : <section className="nvu-central-section nvu-central-actions" aria-labelledby={`${id}-actions`}>
       <div className="nvu-central-section-heading"><h2 id={`${id}-actions`}>Gerenciar empresa</h2></div>
       <div ref={listRef} id={`${id}-actions-body`} className="nvu-central-action-list">
-        {actions.map(({ id: actionId, label, icon: Icon }) => <button type="button" key={actionId} className="nvu-central-action" onPointerDown={() => onIntent?.(actionId)} onClick={() => onAction(actionId)}>
+        {actions.map(({ id: actionId, label, icon: Icon }) => <button type="button" key={actionId} className="nvu-central-action" data-action={actionId} onPointerDown={() => onIntent?.(actionId)} onClick={() => onAction(actionId)}>
           <Icon className="nvu-central-action-icon" size={24} strokeWidth={1.7} aria-hidden="true" /><span>{label}</span>{actionId === "hr" && hrPending > 0 ? <span className="nvu-central-count nvu-central-count-warn" aria-label={`${hrPending} aguardando análise`}>{hrPending > 99 ? "99+" : hrPending}</span> : null}{actionId === "activeJobs" && activeJobsCount > 0 ? <span className="nvu-central-count" aria-label={`${activeJobsCount} em andamento`}>{activeJobsCount}</span> : null}{actionId === "partnerships" && partnershipAlert?.total ? <span className="nvu-central-action-alert" data-tone={partnershipAlert.toAnswer ? "warn" : "info"} role="status" title={partnershipAlert.label}
             aria-label={`Parcerias B2P: ${partnershipAlert.label}`}><BellRing size={13} strokeWidth={2.2} aria-hidden="true" /><b>{partnershipAlert.total > 9 ? "9+" : partnershipAlert.total}</b></span> : null}<span className="nvu-central-action-arrow"><ArrowRight size={20} strokeWidth={1.8} /></span>
         </button>)}

@@ -1,34 +1,37 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { rewardService } from "../services/rewardService";
+import { createSharedListener } from "../lib/sharedListener";
 import type { RewardCampaign, RewardOffer } from "../lib/rewards";
 import type { RewardPayment } from "../lib/rewardPayments";
 
 const EMPTY_C: RewardCampaign[] = [], EMPTY_O: RewardOffer[] = [];
 /** Campanhas e ofertas da empresa (gestão), em tempo real. */
+/** Escutas da gestão (campanhas e ofertas; pagamentos e dia de pagamento) compartilhadas por empresa e mantidas por 60 s:
+ * voltar à Carteira mostra a lista na hora, e o toque na Central começa a escuta antes da página abrir. */
+type CompanyRewards = { campaigns: RewardCampaign[]; offers: RewardOffer[] };
+const companyRewards = createSharedListener<CompanyRewards>({ campaigns: EMPTY_C, offers: EMPTY_O }, (companyId, emit) =>
+  rewardService.subscribeCompany(companyId, (campaigns, offers) => emit({ value: { campaigns, offers }, ready: true, error: false }), () => emit({ ready: true, error: true })));
 export function useCompanyRewards(companyId: string | null | undefined) {
-  const [state, setState] = useState<{ key: string; campaigns: RewardCampaign[]; offers: RewardOffer[]; ready: boolean; error: boolean }>({ key: "", campaigns: EMPTY_C, offers: EMPTY_O, ready: false, error: false });
-  useEffect(() => {
-    if (!companyId) return;
-    return rewardService.subscribeCompany(companyId, (campaigns, offers) => setState({ key: companyId, campaigns, offers, ready: true, error: false }),
-      () => setState(current => ({ ...current, key: companyId, ready: true, error: true })));
-  }, [companyId]);
-  return !companyId ? { campaigns: EMPTY_C, offers: EMPTY_O, ready: true, error: false } : state.key === companyId ? state : { campaigns: EMPTY_C, offers: EMPTY_O, ready: false, error: false };
+  const snap = companyRewards.use(companyId);
+  return useMemo(() => ({ campaigns: snap.value.campaigns, offers: snap.value.offers, ready: snap.ready, error: snap.error }), [snap]);
 }
 const EMPTY_P: RewardPayment[] = [];
+type CompanyPayments = { payments: RewardPayment[]; payDay: number | null };
+const companyPayments = createSharedListener<CompanyPayments>({ payments: EMPTY_P, payDay: null }, (companyId, emit) => {
+  let value: CompanyPayments = { payments: EMPTY_P, payDay: null };
+  const stops = [
+    rewardService.subscribeCompanyPayments(companyId, payments => { value = { ...value, payments }; emit({ value, ready: true, error: false }); }, () => emit({ ready: true, error: true })),
+    rewardService.subscribePayDay(companyId, payDay => { value = { ...value, payDay }; emit({ value }); }, () => undefined),
+  ];
+  return () => stops.forEach(stop => stop());
+});
 /** Pagamentos da folha da empresa (gestão), em tempo real, e o dia de pagamento combinado. */
 export function useCompanyPayments(companyId: string | null | undefined) {
-  const [state, setState] = useState<{ key: string; payments: RewardPayment[]; payDay: number | null; ready: boolean; error: boolean }>({ key: "", payments: EMPTY_P, payDay: null, ready: false, error: false });
-  useEffect(() => {
-    if (!companyId) return;
-    const fail = () => setState(current => ({ ...current, key: companyId, ready: true, error: true }));
-    const stops = [
-      rewardService.subscribeCompanyPayments(companyId, payments => setState(current => ({ ...current, key: companyId, payments, ready: true, error: false })), fail),
-      rewardService.subscribePayDay(companyId, payDay => setState(current => ({ ...current, key: companyId, payDay })), () => undefined),
-    ];
-    return () => stops.forEach(stop => stop());
-  }, [companyId]);
-  return !companyId ? { payments: EMPTY_P, payDay: null as number | null, ready: true, error: false } : state.key === companyId ? state : { payments: EMPTY_P, payDay: null as number | null, ready: false, error: false };
+  const snap = companyPayments.use(companyId);
+  return useMemo(() => ({ payments: snap.value.payments, payDay: snap.value.payDay, ready: snap.ready, error: snap.error }), [snap]);
 }
+/** O toque em Carteira na Central começa as escutas da empresa antes da página abrir. */
+export function warmCompanyRewards(companyId: string | null | undefined) { companyRewards.warm(companyId); companyPayments.warm(companyId); }
 
 /**
  * Escutas do motorista (ofertas, recebimentos e chave Pix) COMPARTILHADAS: várias telas usam os mesmos dados (painel, menu, aviso de conclusão, página
