@@ -68,3 +68,13 @@ html:root:not(.dark) body .nvu-ranking-page.nvu-ranking-page :is(.nvu-ranking-ti
 html:root:not(.dark) body .nvu-ranking-page.nvu-ranking-page .nvu-ranking-title-copy h1 {
   background-image: linear-gradient(#768082, #5b6466) !important; -webkit-background-clip: text; background-clip: text;
 }
+/*
+ * 1.0.715: os títulos TOP 3 e Classificação ficam sempre por cima do fundo do pódio (antes a imagem do fundo
+ * passava por cima deles e os escurecia; quando a foto do veículo entrava, o fundo sumia e eles clareavam).
+ * Mais respiro entre os títulos e o pódio/foto: o bloco do pódio desce e se afasta da Classificação.
+ */
+.nvu-gamer-ranking:not([data-horizontal="true"]) :is(.nvu-gamer-top-title, .nvu-gamer-section-heading) {
+  position: relative; z-index: 3;
+}
+.nvu-gamer-ranking:not([data-horizontal="true"]) .nvu-gamer-top > .nvu-gamer-top-title { margin-bottom: 28px; }
+.nvu-gamer-ranking:not([data-horizontal="true"]) .nvu-gamer-top > .nvu-premium-podium { margin-bottom: 30px; }
