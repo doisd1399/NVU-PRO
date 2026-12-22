@@ -8,7 +8,9 @@ import { readRankingParticipantVehicle, type ParticipantVehicleContext } from ".
 
 export type PodiumPhoto = { src: string; name: string; revision: string };
 
-/** Warm the loaded ranking in the background, two participants at a time.
+/** Warm the loaded ranking: the top 3 first and at once (the podium slides need them),
+ * then the rest one at a time while the device is idle, so the background downloads
+ * never compete with the first slides, the scroll or the navigation.
  * Persist bytes and the same scoped identity used by the modal before offline use.
  */
 export function useRankingVehiclePhotoPrefetch(
@@ -33,7 +35,7 @@ export function useRankingVehiclePhotoPrefetch(
       setPodium(undefined);
       return;
     }
-    let cancelled = false, cursor = 0;
+    let cancelled = false;
     const scope = latest.current;
     const publish = (id: string, record?: VehiclePhotoRecord | null, name?: string) => {
       if (cancelled) return;
@@ -48,26 +50,23 @@ export function useRankingVehiclePhotoPrefetch(
         return { scope: scopeKey, photos };
       });
     };
-    const worker = async () => {
-      while (!cancelled && cursor < participants.length) {
-        const top = cursor < 3;
-        const participant = participants[cursor++];
+    const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    const process = async (participant: { id: string; companyId?: string }, top: boolean) => {
         const key = JSON.stringify([participant.id, participant.companyId, scope.viewerId, scope.simulatorId]);
         try {
-          if (navigator.onLine === false || (warmed.current.get(key) || 0) > Date.now()) {
-            if (top) {
-              const cached = readVehiclePhotoIdentitySnapshot(participant.id, participant.companyId || "", scope);
-              if (cached) publish(participant.id, await getVehiclePhotoRecord(cached), cached.vehicleName);
-            }
-            if (!top && navigator.onLine === false) return;
-            continue;
-          }
+          // Pódio: mostra na hora a cópia salva no aparelho (mesma identidade escopada do modo offline)
+          // e só depois confere no servidor; se mudou, a foto nova substitui a antiga.
+          const cached = top ? readVehiclePhotoIdentitySnapshot(participant.id, participant.companyId || "", scope) : null;
+          const local = cached ? await getVehiclePhotoRecord(cached) : null;
+          if (cached && local) publish(participant.id, local, cached.vehicleName);
+          if (cancelled) return;
+          if (navigator.onLine === false || (warmed.current.get(key) || 0) > Date.now()) return;
           const result = await readRankingParticipantVehicle(participant.id, participant.companyId || "", scope);
           if (cancelled) return;
           if (!result.operation) {
             if (top && result.authoritative) publish(participant.id, null);
             if (result.authoritative) clearVehiclePhotoIdentitySnapshot(participant.id, participant.companyId || "", scope);
-            continue;
+            return;
           }
           const job = result.operation;
           const companies = scope.companies || [], simulators = scope.simulators || [];
@@ -78,7 +77,7 @@ export function useRankingVehiclePhotoPrefetch(
           const vehicleId = String(job.vehicleId || job.veiculoId || "").trim();
           if (!simulatorId || !vehicleId) {
             if (top) publish(participant.id, null);
-            continue;
+            return;
           }
           const identity = { userId: participant.id, simulatorId, vehicleId, vehicleName: String(result.vehicle?.name || job.vehicleName || "Veículo atual") };
           writeVehiclePhotoIdentitySnapshot({ ...identity, companyId: participant.companyId || "all", operationCompanyId: String(job.companyId || job.empresaId || ""), companyName: String(company?.name || company?.companyName || ""), companyLogo: String(company?.logoUrl || company?.logoURL || company?.companyLogoURL || ""), operationId: job.id, evidenceAt: operationAssignmentTimestamp(job), source: "last-used" }, scope);
@@ -90,10 +89,23 @@ export function useRankingVehiclePhotoPrefetch(
             warmed.current.set(key, Date.now() + 60_000);
           }
         } catch { /* Keep the modal available; failed rows retry on reconnection. */ }
-        await new Promise((resolve) => setTimeout(resolve, 50));
+    };
+    const rest = async () => {
+      for (const participant of participants.slice(3)) {
+        if (cancelled || navigator.onLine === false) return;
+        // Em segundo plano, fora do caminho da tela: espera o app ficar ocioso e visível.
+        while (!cancelled && document.hidden) await pause(1000);
+        await new Promise<void>((resolve) => {
+          const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+          if (idle) idle(() => resolve(), { timeout: 2000 }); else setTimeout(resolve, 200);
+        });
+        if (cancelled) return;
+        await process(participant, false);
+        await pause(250);
       }
     };
-    const timer = setTimeout(() => { void worker(); void worker(); }, 800);
+    void Promise.all(participants.slice(0, 3).map((participant) => process(participant, true)));
+    const timer = setTimeout(() => { void rest(); }, 6000);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [scopeKey, signature, context.viewerId, context.simulatorId, enabled, onlineEpoch, context.companies?.length, context.simulators?.length]);
   return enabled && podium?.scope === scopeKey ? podium.photos : undefined;

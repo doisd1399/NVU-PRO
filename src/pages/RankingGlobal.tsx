@@ -19,6 +19,7 @@ import { useCompanyStore } from "../context/CompanyContext";
 import { useTripsRealtime } from "../hooks/useTripsRealtime";
 import { groupMetricsByCompany, filterTripsBySimulator } from "../lib/metricsEngine";
 import { preloadRankingImages } from "../services/preloadRankingImages";
+import { RANKING_PERSISTED_CACHE_PREFIX } from "../lib/rankingAvatarHydration";
 import { auth } from "../lib/firebase";
 import { StableImage } from "../components/common/StableImage";
 import { NotificationCenter } from "../components/NotificationCenter";
@@ -139,7 +140,6 @@ type RankingSnapshotCacheEntry = {
 // while avoiding the blank/skeleton cycle on every app restart.
 const RANKING_CACHE_TTL_MS = 2 * 60 * 1000;
 const RANKING_PERSISTED_CACHE_TTL_MS = 15 * 60 * 1000;
-const RANKING_PERSISTED_CACHE_PREFIX = "nvu.ranking.snapshot.v4.";
 const RANKING_CACHE_LIMIT = 16;
 const rankingSnapshotCache = new Map<string, RankingSnapshotCacheEntry>();
 let lastRankingSnapshot: RankingSnapshotCacheEntry | null = null;

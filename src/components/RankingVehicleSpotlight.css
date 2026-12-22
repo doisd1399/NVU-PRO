@@ -50,11 +50,11 @@ html.dark:root body .nvu-ranking-page.nvu-gamer-ranking .nvu-premium-podium[data
 html:root:not(.dark) .nvu-spotlight { --spot-edge: #eff1f1; }
 /* Esconde o pódio por trás da foto só depois da cortina passar (as reflexões não aparecem nas bordas). */
 .nvu-premium-podium:has(.nvu-spotlight-slide[data-phase="show"]) .nvu-podium-scene {
-  visibility: hidden; transition: visibility 0s .6s;
+  visibility: hidden; transition: visibility 0s .56s;
 }
 .nvu-spotlight-slide {
   position: absolute; top: 0; bottom: 0; left: calc(-300 * var(--u)); right: calc(-300 * var(--u));
-  overflow: hidden; visibility: hidden; pointer-events: none; color: white; text-align: left; --reveal: .62s;
+  overflow: hidden; visibility: hidden; pointer-events: none; color: white; text-align: left; --reveal: .56s;
   transform: translate3d(var(--wipe), 0, 0) skewX(-31deg); backface-visibility: hidden;
 }
 .nvu-spotlight-frame {
@@ -95,7 +95,7 @@ html:root:not(.dark) .nvu-spotlight { --spot-edge: #eff1f1; }
   object-fit: cover; object-position: center 58%; transform-origin: 60% 55%; backface-visibility: hidden;
 }
 .nvu-spotlight-slide[data-portrait] .nvu-spotlight-vehicle { left: auto; right: 0; width: 57%; object-fit: contain; object-position: right center; }
-.nvu-spotlight-slide:not([data-phase="waiting"]) .nvu-spotlight-vehicle { animation: ranking-dolly 5.2s ease-in-out both; will-change: transform; }
+.nvu-spotlight-slide:not([data-phase="waiting"]) .nvu-spotlight-vehicle { animation: ranking-dolly 4.7s ease-in-out both; will-change: transform; }
 @keyframes ranking-dolly { from { transform: scale(1); } to { transform: scale(1.03); } }
 /* Bordas de cima e de baixo se fundem com a página; um véu leve só atrás da colocação. Tudo estático. */
 .nvu-spotlight-frame::after {

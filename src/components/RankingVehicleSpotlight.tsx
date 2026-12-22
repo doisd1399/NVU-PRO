@@ -13,10 +13,13 @@ interface SpotlightProps {
   onOpen: (item: RankingPodiumItem, rank: number) => void;
 }
 
-const OPENING = 5000;
-const BETWEEN = 3000;
-const REVEAL = 600;
-const HOLD = 4000;
+// 1.0.715: o pódio aparece por pouco tempo e os veículos entram logo.
+// OPENING conta a partir de quando o Ranking fica visível (não de quando a foto termina de carregar).
+const OPENING = 1600;
+const BETWEEN = 1400;
+const LOOP = 3000;
+const REVEAL = 560;
+const HOLD = 3600;
 
 type Frame = { phase: "podium" | "show" | "exit"; index: number };
 const initial: Frame = { phase: "podium", index: -1 };
@@ -37,6 +40,8 @@ export function RankingVehicleSpotlight({ items, photos, viewerId, onOpen }: Spo
   });
   const playable = useRef(available);
   playable.current = available;
+  const visibleSince = useRef(0);
+  const cycled = useRef(false);
 
   useEffect(() => {
     const node = host.current!;
@@ -58,6 +63,15 @@ export function RankingVehicleSpotlight({ items, photos, viewerId, onOpen }: Spo
     };
   }, []);
 
+  // Uma classificação nova (outra conta ou outro pódio) volta a mostrar o pódio por OPENING;
+  // fotos que só chegam depois, para o mesmo pódio, não reiniciam a espera.
+  const podiumKey = JSON.stringify([viewerId || "", drivers.map((item) => item.id)]);
+  useEffect(() => {
+    if (!visible) return;
+    visibleSince.current = performance.now();
+    cycled.current = false;
+  }, [visible, podiumKey]);
+
   const hasPhoto = available.some(Boolean);
   const showing = visible && !!available[active];
   useEffect(() => {
@@ -69,13 +83,17 @@ export function RankingVehicleSpotlight({ items, photos, viewerId, onOpen }: Spo
     if (paused) return;
     const delay = frame.phase === "show" ? REVEAL + HOLD
       : frame.phase === "exit" ? REVEAL
-      : frame.index < 0 ? OPENING : BETWEEN;
+      : frame.index >= 0 ? BETWEEN
+      : cycled.current ? LOOP
+      // A foto que fica pronta depois da abertura entra na hora, sem somar outra espera.
+      : Math.max(0, OPENING - (performance.now() - visibleSince.current));
     const timer = window.setTimeout(() => {
       if (frame.phase === "show") {
         setFrame({ phase: "exit", index: frame.index });
       } else if (frame.phase === "exit") {
-        setFrame(playable.current.slice(frame.index + 1).some(Boolean)
-          ? { phase: "podium", index: frame.index } : initial);
+        const more = playable.current.slice(frame.index + 1).some(Boolean);
+        if (!more) cycled.current = true;
+        setFrame(more ? { phase: "podium", index: frame.index } : initial);
       } else {
         const index = playable.current.findIndex((ok, i) => ok && i > frame.index);
         setFrame(index < 0 ? initial : { phase: "show", index });

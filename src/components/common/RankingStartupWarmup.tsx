@@ -19,6 +19,7 @@ import {
   warmRankingUserProfiles,
 } from "../../lib/rankingPhotoWarmup";
 import { getRuntimePerformanceProfile } from "../../lib/runtimePerformance";
+import { hydratePersistedRankingAvatars } from "../../lib/rankingAvatarHydration";
 import { resolveCompanySimulatorFilterValue } from "../../lib/simulatorOptions";
 import { buildRankingAggregatePeriodKey, isRankingEligibleCompany } from "../../lib/rankingAggregates";
 import {
@@ -181,7 +182,15 @@ export default function RankingStartupWarmup() {
     if (!enabled || !uid) return;
     beginRankingWarmupSession(uid);
     void preloadRoute("/ranking").catch(() => undefined);
-  }, [enabled, uid]);
+    // Fotos do pódio e do topo da lista: a cópia do aparelho já em memória antes do primeiro toque.
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void });
+    let idleId: number | null = null;
+    const timer = window.setTimeout(() => {
+      const run = () => void hydratePersistedRankingAvatars(uid, runtime.constrained ? 6 : 12).catch(() => undefined);
+      if (idle.requestIdleCallback) idleId = idle.requestIdleCallback(run, { timeout: 2500 }); else run();
+    }, 900);
+    return () => { window.clearTimeout(timer); if (idleId !== null) idle.cancelIdleCallback?.(idleId); };
+  }, [enabled, uid, runtime.constrained]);
 
   const photoUrls = useMemo(() => {
     const urls = new Set<string>();
