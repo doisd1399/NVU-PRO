@@ -7,6 +7,18 @@ html:root body .nvu-wordmark {
   font-family: var(--rh-saira) !important; font-style: italic; font-weight: 800 !important; font-stretch: 80%; font-size: 22px !important; letter-spacing: .04em !important; padding-right: 3px;
 }
 html.dark body .nvu-wordmark { background: var(--rh-h1); -webkit-background-clip: text; background-clip: text; color: transparent !important; -webkit-text-fill-color: transparent; }
+/* 1.0.714: no claro, a marca NVU fica cinza em todas as páginas (como os títulos do Ranking).
+   Sobre foto (capa do perfil, perfil da empresa, Arena) continua herdando o branco do cabeçalho. */
+html:root:not(.dark) body .nvu-wordmark { color: #656e70 !important; }
+html:root:not(.dark) body :is(.nvu-profile-chrome-header, [data-nvu-hero-chrome="active"], .nvu-company-profile-route .nvu-admin-header) .nvu-wordmark { color: inherit !important; }
+html[data-nvu-arena-hero="photo"]:root:not(.dark) body :is(.nvu-native-header, .nvu-admin-header) .nvu-wordmark { color: #fff !important; }
+html:root:not(.dark) body .nvu-native-android .nvu-profile-chrome-header .nvu-profile-wordmark { color: #656e70 !important; }
+html:root:not(.dark) body .nvu-native-android:is(.nvu-native-profile-route, .nvu-native-admin-company-route) .nvu-profile-chrome-header .nvu-profile-wordmark {
+  color: color-mix(in srgb, #ffffff calc((1 - var(--nvu-chrome-progress, 0)) * 100%), #656e70 calc(var(--nvu-chrome-progress, 0) * 100%)) !important;
+}
+html:root:not(.dark) body .nvu-company-profile-route .nvu-admin-header .nvu-wordmark {
+  color: color-mix(in srgb, #fff calc((1 - var(--nvu-chrome-progress, 0)) * 100%), #656e70) !important;
+}
 
 /* ── peças comuns ── */
 /* Título da página: mesmo lugar (centralizado), Saira itálica prateada; a descrição fica logo abaixo, sem moldura. */

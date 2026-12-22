@@ -76,7 +76,8 @@ function readChrome(header: HTMLElement): Chrome {
     border: `${style.borderBottomWidth} ${style.borderBottomStyle} ${style.borderBottomColor}`,
     shadow: style.boxShadow, filter: style.backdropFilter || "none",
     ink: button ? getComputedStyle(button).color : style.color,
-    brand: brand ? getComputedStyle(brand).color : style.color,
+    // A cor visível é a da marca (.nvu-wordmark), que no claro é cinza e não herda do contêiner.
+    brand: brand ? getComputedStyle(brand.querySelector<HTMLElement>(".nvu-wordmark") ?? brand).color : style.color,
   };
 }
 /** Registra a página atual em repouso (antes de ela se mover). */
