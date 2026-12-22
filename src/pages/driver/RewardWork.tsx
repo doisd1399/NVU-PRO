@@ -12,7 +12,7 @@ const title = (offer: RewardOffer) => offer.contractName || offer.name;
 export function ActiveTab({ offers, ready, now, onOpen }: { offers: RewardOffer[]; ready: boolean; now: number; onOpen: (id: string) => void }) {
   const pending = offers.filter(offer => offerPhase(offer) === "pending" && offer.endMs >= now), active = offers.filter(offer => offerPhase(offer) === "active");
   return <>
-    <section className="nvu-central-section b2p-sec"><div className="b2p-sum"><div><small>Em andamento</small><b>{active.length}</b><em>{active.length === 1 ? "trabalho" : "trabalhos"}</em></div><div><small>Ofertas novas</small><b data-tone={pending.length ? "warn" : undefined}>{pending.length}</b><em>para responder</em></div></div></section>
+    <section className="nvu-central-section b2p-sec"><div className="b2p-sec-head"><h2>Resumo</h2></div><div className="b2p-sum"><div><small>Em andamento</small><b>{active.length}</b><em>{active.length === 1 ? "trabalho" : "trabalhos"}</em></div><div><small>Ofertas novas</small><b data-tone={pending.length ? "warn" : undefined}>{pending.length}</b><em>para responder</em></div></div></section>
     {pending.length ? <Section title={pending.every(offer => offer.jobId) ? "Na sua fila" : "Para responder"} count={pending.length}>
       {pending.map((offer, index) => <button type="button" className="b2p-wrow" key={offer.id} onClick={() => onOpen(offer.id)} style={{ width: "100%", textAlign: "left", ...(index ? {} : { borderTop: 0 }) }}>
         <span className="b2p-wico" data-k="ganho"><Trophy size={18} aria-hidden="true" /></span><div><b>{title(offer)}</b><small>{offer.companyName} · {termText(offer)}</small>{offer.changedAtMs ? <small style={{ color: "var(--central-warning)" }}>Atualizado pela empresa</small> : null}</div>
@@ -34,7 +34,7 @@ export function HistoryTab({ offers, payments, ready, onOpen }: { offers: Reward
   const finished = offers.filter(offer => ["done", "expired", "declined", "cancelled"].includes(offerPhase(offer))).sort((a, b) => (b.completedAtMs || b.expiredAtMs || b.createdAtMs) - (a.completedAtMs || a.expiredAtMs || a.createdAtMs));
   const done = finished.filter(offer => offerPhase(offer) === "done").length, lost = finished.filter(offer => offerPhase(offer) === "expired"), received = payments.filter(item => item.status === "received").reduce((sum, item) => sum + item.amountCents, 0);
   return <>
-    <section className="nvu-central-section b2p-sec"><div className="b2p-facts" style={{ borderTop: 0 }}>
+    <section className="nvu-central-section b2p-sec"><div className="b2p-sec-head"><h2>Resultados</h2></div><div className="b2p-facts" style={{ borderTop: 0 }}>
       <div><b>{done}</b><span>Concluídas</span></div><div><b data-tone={lost.length ? "late" : undefined}>{lost.length}</b><span>Sem pagamento</span></div><div><b>{formatMoney(received)}</b><span>Recebido</span></div>
     </div></section>
     <Section title="Histórico" count={finished.length}>

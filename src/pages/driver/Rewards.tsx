@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { useSessionStore } from "../../context/AppContext";
+import { useOperationalStore, useSessionStore } from "../../context/AppContext";
+import { useCompanyStore } from "../../context/CompanyContext";
 import { useDriverPayments, useDriverRewards } from "../../hooks/useRewards";
 import { rewardService } from "../../services/rewardService";
 import { offerPhase, rewardErrorMessage, type RewardOffer } from "../../lib/rewards";
-import { BackLink, Tabs } from "../../components/partnerships/shared";
+import { PageHeader, Tabs } from "../../components/partnerships/shared";
+import { GestaoThemeMarker } from "../../components/common/GestaoThemeMarker";
+import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
 import { ReceiptDetail, ReceiptsTab } from "./RewardPayments";
 import { InfoTab } from "./RewardInfo";
 import { ActiveTab, HistoryTab } from "./RewardWork";
@@ -14,10 +16,14 @@ import "../../components/partnerships/Partnerships.css";
 
 type Tab = "active" | "receipts" | "history" | "info";
 
-/** Carteira do motorista (opção do Painel operacional): trabalhos ativos com prazo e ganhos, recebimentos, histórico de conclusões e resultados, e como funciona. */
+/** Carteira do motorista (opção do Painel operacional): trabalhos ativos com prazo e ganhos, recebimentos, histórico de conclusões e resultados, e como funciona.
+ *  1.0.713: o mesmo visual da Carteira da empresa — cabeçalho com a empresa e o simulador, abas sublinhadas e seções com título. */
 export default function DriverRewards() {
   const { currentUser } = useSessionStore();
-  const navigate = useNavigate();
+  const { activeCompanyId, companies, allCompanies } = useCompanyStore();
+  const { simulators } = useOperationalStore();
+  const company = (companies as any[]).find(item => item.id === activeCompanyId) || (allCompanies as any[]).find(item => item.id === activeCompanyId);
+  const companyName = String(company?.companyName || company?.fleetName || ""), simulatorLabel = company ? resolveSimulatorDisplayLabel(company, simulators as any[], allCompanies as any[]) || String(company?.simulatorName || "") : "";
   const { offers, ready, error } = useDriverRewards(currentUser?.id);
   const { payments, pix, ready: paymentsReady } = useDriverPayments(currentUser?.id);
   const [openId, setOpenId] = useState(""), [busy, setBusy] = useState(false), [tab, setTab] = useState<Tab>("active"), [paymentId, setPaymentId] = useState("");
@@ -28,7 +34,7 @@ export default function DriverRewards() {
     try { await rewardService.respond(offer.id, decision); toast[decision === "accept" ? "success" : "message"](decision === "accept" ? "Oferta aceita." : "Oferta recusada."); setOpenId(""); }
     catch (reason) { toast.error(rewardErrorMessage(reason, "Não foi possível responder.")); } finally { setBusy(false); }
   };
-  const shell = (title: string, description: string, children: React.ReactNode) => <div className="nvu-central-page nvu-b2p"><div className="nvu-central-stack"><header className="nvu-central-intro nvu-workspace-page-heading"><div className="nvu-workspace-page-title"><h1>{title}</h1><p>{description}</p></div></header>{children}</div></div>;
+  const shell = (title: string, description: string, children: React.ReactNode) => <div className="nvu-central-page nvu-b2p" data-gx-page="rewards" data-wallet="driver"><GestaoThemeMarker /><div className="nvu-central-stack"><PageHeader title={title} description={description} companyName={companyName} simulator={simulatorLabel} />{children}</div></div>;
   if (paymentId) return shell("Recebimento", "Pagamento e comprovante.", <ReceiptDetail payment={payments.find(item => item.id === paymentId)} pix={pix} onBack={() => setPaymentId("")} />);
   if (open) return shell(offerPhase(open) === "pending" ? "Oferta" : "Trabalho", "Prazo, ganhos e pagamento.", <OfferDetail offer={open} now={now} busy={busy} onBack={() => setOpenId("")} onRespond={decision => void respond(open, decision)} />);
   const pending = offers.filter(offer => offerPhase(offer) === "pending" && offer.endMs >= now).length, toConfirm = payments.filter(item => item.status === "paid").length;
@@ -38,7 +44,6 @@ export default function DriverRewards() {
     : tab === "info" ? <InfoTab offers={offers} payments={payments} />
     : <ActiveTab offers={offers} ready={ready} now={now} onOpen={setOpenId} />;
   return shell("Carteira", tab === "receipts" ? "Recebimentos e chave Pix." : tab === "history" ? "Conclusões e resultados." : tab === "info" ? "Como funciona." : "Seus trabalhos e ofertas.", <>
-    <BackLink label="Painel" onClick={() => navigate("/driver/profile")} />
     {tabs}
     {error ? <p className="b2p-alert" role="alert">Não foi possível atualizar agora.</p> : null}
     {body}

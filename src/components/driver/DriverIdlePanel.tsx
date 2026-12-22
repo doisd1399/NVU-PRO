@@ -218,32 +218,35 @@ export function AssignedQueueView({ jobs, contracts, suspended, startingJobId, o
         // Ônibus (WBDS): sem reboque e a contagem é de viagens, não de entregas.
         const unit = trailerless ? "viagens" : "entregas";
         const facts = [deliveries ? `${deliveries} ${unit}` : `${trailerless ? "Viagens" : "Entregas"} a definir`, days ? `${days} ${days === 1 ? "dia" : "dias"}` : ""].filter(Boolean).join(" · ");
+        // Nomes do reboque e do veículo do trabalho (os mesmos do cartão de operação abaixo).
+        const trailerId = contract?.trailerId || job.trailerId, trailerName = trailerId ? trailers?.find(item => item.id === trailerId)?.name : "";
+        const trailerLabel = trailerName || "Qualquer reboque", vehicleName = job.vehicleId ? vehicles?.find(item => item.id === job.vehicleId)?.name : "";
         if (reward) {
           const trips = reward.maxTripsPerDriver || deliveries || 0, cap = trips ? reward.perTripCents * trips : 0, left = reward.deadlineMs ? remainingLabel(reward.deadlineMs, now) : "";
           const late = Boolean(reward.deadlineMs) && !left, subtitle = [companyName, contract?.simulator].filter(Boolean).join(" · ");
-          return <article key={job.id} className="nvu-offer-card nvu-idle-assigned-row" data-state={reward.status} data-late={late ? "1" : undefined}>
-            <header className="nvu-offer-top">
-              <span className="nvu-offer-badge"><i><Wallet size={13} aria-hidden="true" /></i>Oferta de trabalho</span>
-              <em className="nvu-offer-tag">{reward.status === "pending" ? "Nova" : "Aceita"}</em>
-            </header>
-            <div className="nvu-offer-head">
-              <div><strong>{contract?.name || "Operação atribuída"}</strong>{subtitle ? <small>{subtitle}</small> : null}</div>
-              <div className="nvu-offer-price"><b>{formatMoney(reward.perTripCents)}</b><small>por viagem</small></div>
+          const due = reward.deadlineMs ? deadlineParts(reward.deadlineMs) : null;
+          // 1.0.713: a oferta usa o mesmo desenho do cartão de operação para iniciar (ícone, nome, linhas com ícones e o mesmo botão),
+          // com o selo da oferta, o valor por viagem, o teto e o prazo em linhas — nenhuma informação a menos.
+          return <article key={job.id} className="nvu-received-card nvu-idle-assigned-row" data-offer="1" data-testid="received-offer-card" data-state={reward.status} data-late={late ? "1" : undefined}>
+            <div className="nvu-received-main">
+              <span className="nvu-received-symbol" aria-hidden="true"><Wallet size={23} strokeWidth={1.65} /></span>
+              <strong className="nvu-received-name">{contract?.name || "Operação atribuída"}<em className="nvu-offer-tag">{reward.status === "pending" ? "Nova" : "Aceita"}</em>{job.partnershipId ? <em className="nvu-queue-chip">Parceria</em> : null}</strong>
+              <span className="nvu-offer-badge"><i><Wallet size={13} aria-hidden="true" /></i>Oferta de trabalho{subtitle ? <small>{subtitle}</small> : null}</span>
+              {trailerless ? null : <span className="nvu-received-line"><Truck size={14} strokeWidth={1.7} aria-hidden="true" />{trailerLabel}</span>}
+              {vehicleName ? <span className="nvu-received-line"><KeyRound size={14} strokeWidth={1.7} aria-hidden="true" />{vehicleName}</span> : null}
+              <span className="nvu-received-meta"><Package size={15} strokeWidth={1.7} aria-hidden="true" />{trips ? `${trips} ${trips === 1 ? "viagem" : "viagens"}` : "Viagens a definir"}{days ? ` · ${days} ${days === 1 ? "dia" : "dias"}` : ""}</span>
+              <span className="nvu-received-line nvu-offer-pay" data-k="pay"><Wallet size={14} strokeWidth={1.7} aria-hidden="true" /><b>{formatMoney(reward.perTripCents)}</b> por viagem · Teto <b>{cap ? formatMoney(cap) : "—"}</b></span>
+              <span className="nvu-received-line nvu-offer-due" data-k="deadline"><Clock size={14} strokeWidth={1.7} aria-hidden="true" />Prazo <b>{due ? `${due.day} ${due.time}` : days ? `${days} d` : "—"}</b>{late ? <strong>Prazo encerrado</strong> : left ? <strong>Restam {left}</strong> : null}</span>
             </div>
-            <dl className="nvu-offer-facts">
-              <div><dt>Viagens</dt><dd>{trips || "—"}</dd></div>
-              <div><dt>Teto</dt><dd>{cap ? formatMoney(cap) : "—"}</dd></div>
-              <div data-k="deadline"><dt>Prazo</dt><dd>{reward.deadlineMs ? <>{deadlineParts(reward.deadlineMs).day} <small>{deadlineParts(reward.deadlineMs).time}</small></> : days ? `${days} d` : "—"}</dd></div>
-            </dl>
-            <p className="nvu-offer-note"><Clock size={14} aria-hidden="true" /><span>{late ? <strong>Prazo encerrado.</strong> : left ? <strong>Restam {left}.</strong> : null} Fora do prazo você finaliza, mas não recebe.</span></p>
-            <button type="button" className="nvu-queue-start nvu-offer-start nvu-idle-assigned-start" onClick={() => onStart(job)} disabled={suspended || Boolean(startingJobId)}>
-              <span>{startingJobId === job.id ? "Iniciando operação…" : reward.status === "pending" ? "Ver condições e iniciar" : "Iniciar operação"}</span><i><ArrowRight size={16} aria-hidden="true" /></i>
-            </button>
+            <p className="nvu-offer-note">Fora do prazo você finaliza, mas não recebe.</p>
+            <div className="nvu-driver-operation-timing nvu-idle-start-timing">
+              <button type="button" className="nvu-driver-start-work nvu-idle-assigned-start" onClick={() => onStart(job)} disabled={suspended || Boolean(startingJobId)} aria-busy={startingJobId === job.id}>
+                <ArrowRight size={15} aria-hidden="true" /><span>{startingJobId === job.id ? "Iniciando operação…" : reward.status === "pending" ? "Ver condições e iniciar" : "Iniciar operação"}</span>
+              </button>
+            </div>
           </article>;
         }
         // Mesmo desenho do cartão de operação de "Encaminhar trabalho": ícone, nome, reboque, veículo, entregas e prazo.
-        const trailerId = contract?.trailerId || job.trailerId, trailerName = trailerId ? trailers?.find(item => item.id === trailerId)?.name : "";
-        const trailerLabel = trailerName || "Qualquer reboque", vehicleName = job.vehicleId ? vehicles?.find(item => item.id === job.vehicleId)?.name : "";
         return <article key={job.id} className="nvu-received-card nvu-idle-assigned-row" data-testid="received-job-card" data-open={defaultOpenId === job.id || undefined}>
           <div className="nvu-received-main">
             <span className="nvu-received-symbol" aria-hidden="true"><ClipboardList size={23} strokeWidth={1.65} /></span>
