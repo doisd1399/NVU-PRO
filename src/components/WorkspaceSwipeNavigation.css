@@ -63,12 +63,14 @@ html body .nvu-ranking-page.nvu-ranking-page.nvu-ranking-page.nvu-ranking-page >
 html body .nvu-ranking-page.nvu-ranking-page.nvu-ranking-page.nvu-ranking-page > .nvu-workspace-dock-space { background: transparent !important; }
 html.dark:root body .nvu-ranking-overlay.nvu-ranking-overlay.nvu-ranking-overlay { background: #121415 !important; }
 html:root:not(.dark) body .nvu-ranking-overlay.nvu-ranking-overlay.nvu-ranking-overlay { background: #eff1f1 !important; }
-/* Cabeçalho do layout sobre o Ranking com o mesmo fundo que ele tem nas outras páginas da dock (não um bloco mais escuro). */
-html.dark:root body header[data-nvu-ranking-chrome][data-nvu-ranking-chrome][data-nvu-ranking-chrome]:is(.nvu-native-header, .nvu-admin-header) {
+/* Cabeçalho do layout sobre o Ranking com o mesmo fundo que ele tem nas outras páginas da dock (não um bloco mais escuro).
+   1.0.715: um seletor de atributo a mais — a regra do cabeçalho escuro da 1.0.704 (index.css, background-image: none)
+   empatava com esta e, por vir depois, tirava a imagem do fundo no cabeçalho da empresa (ficava só a cor, preto chapado). */
+html.dark:root body header[data-nvu-ranking-chrome][data-nvu-ranking-chrome][data-nvu-ranking-chrome][data-nvu-ranking-chrome]:is(.nvu-native-header, .nvu-admin-header) {
   background: var(--ranking-wall) !important;
   border-bottom-color: transparent !important; box-shadow: none !important;
 }
-html:root:not(.dark) body header[data-nvu-ranking-chrome][data-nvu-ranking-chrome][data-nvu-ranking-chrome]:is(.nvu-native-header, .nvu-admin-header) {
+html:root:not(.dark) body header[data-nvu-ranking-chrome][data-nvu-ranking-chrome][data-nvu-ranking-chrome][data-nvu-ranking-chrome]:is(.nvu-native-header, .nvu-admin-header) {
   background: linear-gradient(90deg,#eef0f0,#f2f4f4 54%,#eceeef) !important; border-bottom-color: transparent !important; box-shadow: none !important;
 }
 
