@@ -57,9 +57,10 @@ function PodiumPlinth() {
           <stop offset="1" stopColor="var(--podium-edge)" />
         </linearGradient>
       </defs>
+      {/* 1.0.714: a borda de cima do bloco segue a elipse da tampa (antes ficava abaixo dela nas laterais). */}
       <ellipse cx="100" cy="21" rx="99" ry="20" fill={`url(#${id}-deck)`} />
-      <path className="nvu-podium-front" d="M1 21 C1 34 23 43 44 43 C61 43 61 25 79 24 Q100 21 121 24 C139 25 139 43 156 43 C177 43 199 34 199 21 L199 78 Q199 98 165 98 L35 98 Q1 98 1 78 Z" fill={`url(#${id}-front)`} />
-      <path d="M2 24 C5 36 25 43 44 43 C61 43 61 25 79 24 Q100 21 121 24 C139 25 139 43 156 43 C175 43 195 36 198 24" fill="none" stroke="var(--podium-rim)" strokeWidth="1.2" />
+      <path className="nvu-podium-front" d="M1 21 L4 25.9 L8 28.4 L12 30.2 L17 31.9 L22 33.3 L28 34.7 L34 35.9 L40 36.9 L46 37.8 L52 38.5 C62 38.8 61 25 79 24 Q100 21 121 24 C139 25 138 38.8 148 38.5 L154 37.8 L160 36.9 L166 35.9 L172 34.7 L178 33.3 L183 31.9 L188 30.2 L192 28.4 L196 25.9 L199 21 L199 78 Q199 98 165 98 L35 98 Q1 98 1 78 Z" fill={`url(#${id}-front)`} />
+      <path d="M1 21 L4 25.9 L8 28.4 L12 30.2 L17 31.9 L22 33.3 L28 34.7 L34 35.9 L40 36.9 L46 37.8 L52 38.5 C62 38.8 61 25 79 24 Q100 21 121 24 C139 25 138 38.8 148 38.5 L154 37.8 L160 36.9 L166 35.9 L172 34.7 L178 33.3 L183 31.9 L188 30.2 L192 28.4 L196 25.9 L199 21" fill="none" stroke="var(--podium-rim)" strokeWidth="1.2" />
     </svg>
   </span>;
 }
