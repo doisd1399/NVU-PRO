@@ -13,13 +13,14 @@ interface SpotlightProps {
   onOpen: (item: RankingPodiumItem, rank: number) => void;
 }
 
-// 1.0.715: o pódio fica 2,3 s (na abertura e entre veículos) e os veículos entram logo.
+// 1.0.715: o pódio fica 3,2 s (na abertura, entre veículos e entre voltas); cada veículo fica 3,2 s inteiro na tela,
+// com uma transição suave de 0,9 s para entrar e para sair.
 // OPENING conta a partir de quando o Ranking fica visível (não de quando a foto termina de carregar).
-const OPENING = 2300;
-const BETWEEN = 2300;
-const LOOP = 3000;
-const REVEAL = 560;
-const HOLD = 3600;
+const OPENING = 3200;
+const BETWEEN = 3200;
+const LOOP = 3200;
+const REVEAL = 900;
+const HOLD = 3200;
 
 type Frame = { phase: "podium" | "show" | "exit"; index: number };
 const initial: Frame = { phase: "podium", index: -1 };
