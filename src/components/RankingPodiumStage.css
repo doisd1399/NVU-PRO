@@ -8,8 +8,8 @@
   --backdrop-h: calc(var(--backdrop-w) * 550 / 842);
   display: block; position: absolute; z-index: -1; pointer-events: none; overflow: visible;
   left: calc(-1 * var(--stage-gutter, 0px)); right: calc(-1 * var(--stage-gutter, 0px));
-  /* A linha do chão do desenho (78% da altura) fica na base dos pedestais (4px acima do fim da cena). */
-  top: auto; bottom: calc(4px - var(--backdrop-h) * .22); height: var(--backdrop-h);
+  /* A luz do chão do desenho (~80% da altura) encosta na base dos pedestais, colada às bordas de baixo. */
+  top: auto; bottom: calc(12px - var(--backdrop-h) * .22); height: var(--backdrop-h);
   background: url("/assets/ranking-podium/backdrop-light.webp") 50% 50% / 100% 100% no-repeat;
   mask-image: none; -webkit-mask-image: none;
 }
