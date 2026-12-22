@@ -1,6 +1,6 @@
 import { Activity, Suspense, startTransition, useContext, useEffect, useLayoutEffect, useRef, useState, type ContextType } from "react";
 import { UNSAFE_LocationContext, useLocation, type Location } from "react-router-dom";
-import { afterBootSettled } from "../../lib/bootScheduler";
+import { scheduleBackgroundWork } from "../../lib/backgroundWork";
 import { WorkspacePageHiddenContext } from "./workspacePageVisibility";
 import { lazyPages } from "../../lib/lazyPages";
 import { preloadRoute } from "../../lib/routePreload";
@@ -28,24 +28,14 @@ export function RetainedRankingOverlay({ open, scope, activeRole, className }: {
   useEffect(() => {
     if (!scope || held.current || !onDockPage) return;
     let cancelled = false;
-    let cancelIdle: (() => void) | null = null;
-    const cancelBoot = afterBootSettled("ranking-prerender", () => {
-      const request = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
-      const run = () => void preloadRoute("/ranking").then(() => {
-        if (cancelled || held.current) return;
-        const prerendered: Location = { pathname: "/ranking", search: "", hash: "", state: { workspaceDockRole: role }, key: "nvu-prerender-ranking" };
-        held.current = { scope, context: { location: prerendered, navigationType: locationContext.navigationType } };
-        startTransition(() => setPrerendered(value => value + 1));
-      }, () => undefined);
-      if (request) {
-        const id = request(run, { timeout: 2500 });
-        cancelIdle = () => (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
-      } else {
-        const timer = window.setTimeout(run, 400);
-        cancelIdle = () => window.clearTimeout(timer);
-      }
-    });
-    return () => { cancelled = true; cancelBoot(); cancelIdle?.(); };
+    // 1.0.716: pelo organizador único do trabalho de fundo (sem tempo-limite que force a montagem durante um toque).
+    const cancel = scheduleBackgroundWork("ranking-prerender", () => preloadRoute("/ranking").then(() => {
+      if (cancelled || held.current) return;
+      const prerendered: Location = { pathname: "/ranking", search: "", hash: "", state: { workspaceDockRole: role }, key: "nvu-prerender-ranking" };
+      held.current = { scope, context: { location: prerendered, navigationType: locationContext.navigationType } };
+      startTransition(() => setPrerendered(value => value + 1));
+    }, () => undefined), { priority: "normal" });
+    return () => { cancelled = true; cancel(); };
   }, [scope, onDockPage, role, locationContext.navigationType]);
 
   // Ranking aberto: a dock única do layout sobe acima da sobreposição (WorkspaceSwipeNavigation.css).

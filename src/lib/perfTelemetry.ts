@@ -1,4 +1,5 @@
 import { onBootPhase, readBootSchedulerState } from "./bootScheduler";
+import { readBackgroundWorkState, type BackgroundWorkEntry } from "./backgroundWork";
 
 /**
  * Medições de desempenho NO APARELHO (somente locais; nada é enviado a servidor).
@@ -7,6 +8,8 @@ import { onBootPhase, readBootSchedulerState } from "./bootScheduler";
  *  - a abertura foi um início a frio, uma recarga ou a volta de um app que o Android encerrou em segundo plano?
  *  - quanto tempo até a primeira tela e até a abertura terminar?
  *  - quantas tarefas longas (> 50 ms) travaram a tela na abertura e a cada volta ao app?
+ *  - 1.0.716: quanto cada toque esperou até a tela responder (Event Timing), quando cada tarefa longa aconteceu
+ *    e o que o trabalho de fundo fez nos primeiros segundos (backgroundWork).
  * O Painel Sênior › Ajustes copia o registro das últimas sessões para análise.
  */
 export type PerfLaunchKind = "cold" | "reload" | "restored-after-background";
@@ -18,6 +21,9 @@ export type PerfResumeRecord = {
   firstFrameMs: number | null;
   longTasks: LongTaskWindow;
 };
+
+/** Um toque: espera até o app começar a tratar (inputDelayMs) e até a próxima tela pintada (durationMs). */
+export type PerfInteractionRecord = { atMs: number; type: string; target: string; inputDelayMs: number; durationMs: number };
 
 export type PerfSessionRecord = {
   id: string;
@@ -36,6 +42,12 @@ export type PerfSessionRecord = {
   resumes: PerfResumeRecord[];
   /** A reabertura voltou para a última tela (app encerrado pelo Android em segundo plano). */
   restoredRoute?: boolean;
+  /** 1.0.716: [início, duração] de cada tarefa longa dos primeiros 20 s. */
+  longTaskTimeline?: Array<[number, number]>;
+  /** 1.0.716: toques com resposta acima de 16 ms (os 40 primeiros e, depois, só os acima de 100 ms). */
+  interactions?: PerfInteractionRecord[];
+  /** 1.0.716: o que o organizador do trabalho de fundo rodou nos primeiros 20 s. */
+  backgroundWork?: BackgroundWorkEntry[];
 };
 
 const STORAGE_KEY = "nvu.perf.sessions.v1";
@@ -46,6 +58,9 @@ const MAX_RESUMES = 30;
 const BOOT_WINDOW_MS = 12_000;
 const RESUME_WINDOW_MS = 4_000;
 const RESTORED_WINDOW_MS = 30 * 60 * 1000;
+const TIMELINE_WINDOW_MS = 20_000;
+const MAX_TIMELINE = 60;
+const MAX_INTERACTIONS = 60;
 
 let current: PerfSessionRecord | null = null;
 let started = false;
@@ -142,11 +157,38 @@ export function startPerfTelemetry(appVersion: string): void {
         if (!current) return;
         if (bootWindowOpen && entry.startTime <= BOOT_WINDOW_MS) addLongTask(current.bootLongTasks, entry.duration);
         if (activeResume) addLongTask(activeResume.longTasks, entry.duration);
+        if (entry.startTime <= TIMELINE_WINDOW_MS) {
+          const timeline = current.longTaskTimeline || (current.longTaskTimeline = []);
+          if (timeline.length < MAX_TIMELINE) timeline.push([Math.round(entry.startTime), Math.round(entry.duration)]);
+        }
       }
     });
     observer.observe({ type: "longtask", buffered: true } as PerformanceObserverInit);
   } catch {
     // WebView sem Long Tasks API: os demais números continuam válidos.
+  }
+
+  try {
+    const interactions = new PerformanceObserver((list) => {
+      for (const raw of list.getEntries()) {
+        if (!current) return;
+        const entry = raw as PerformanceEntry & { processingStart?: number; target?: Element | null; interactionId?: number };
+        if (!/^(click|pointerup|keydown)$/.test(entry.name)) continue;
+        const record: PerfInteractionRecord = {
+          atMs: Math.round(entry.startTime),
+          type: entry.name,
+          target: describeTarget(entry.target),
+          inputDelayMs: Math.round(Math.max(0, (entry.processingStart ?? entry.startTime) - entry.startTime)),
+          durationMs: Math.round(entry.duration),
+        };
+        const stored = current.interactions || (current.interactions = []);
+        if (stored.length < 40 || record.durationMs >= 100) stored.push(record);
+        if (stored.length > MAX_INTERACTIONS) stored.splice(40, stored.length - MAX_INTERACTIONS);
+      }
+    });
+    interactions.observe({ type: "event", buffered: true, durationThreshold: 16 } as PerformanceObserverInit);
+  } catch {
+    // WebView sem Event Timing: os demais números continuam válidos.
   }
 
   onBootPhase((event) => {
@@ -164,6 +206,12 @@ export function startPerfTelemetry(appVersion: string): void {
     try { current.domNodes = document.getElementsByTagName("*").length; } catch { /* opcional */ }
     persist();
   }, BOOT_WINDOW_MS);
+
+  setTimeout(() => {
+    if (!current) return;
+    current.backgroundWork = readBackgroundWorkState().ran.filter(entry => entry.startedAt <= TIMELINE_WINDOW_MS);
+    persist();
+  }, TIMELINE_WINDOW_MS);
 
   document.addEventListener("visibilitychange", () => {
     if (!current) return;
@@ -192,6 +240,18 @@ export function startPerfTelemetry(appVersion: string): void {
   try { (window as Window & { __nvuPerfReport?: () => string }).__nvuPerfReport = exportPerfReport; } catch { /* opcional */ }
 }
 
+/** Só rótulos fixos da interface (item da dock, ação da Central, tipo do elemento): nunca textos com nomes ou dados. */
+function describeTarget(target: Element | null | undefined): string {
+  if (!target || typeof target.closest !== "function") return "?";
+  const dock = target.closest(".nvu-driver-dock-item");
+  if (dock) return `dock:${dock.getAttribute("aria-label") || "?"}`;
+  const action = target.closest("[data-action]");
+  if (action) return `action:${action.getAttribute("data-action")}`;
+  const page = target.closest("[data-nvu-swipe-page]");
+  const element = target.closest("button, a, input, [role='button'], [role='tab']") || target;
+  return `${page ? `${page.getAttribute("data-nvu-swipe-page")}:` : ""}${element.tagName.toLowerCase()}`;
+}
+
 export function readPerfSessions(): PerfSessionRecord[] {
   if (typeof window === "undefined") return [];
   persist();
@@ -204,6 +264,7 @@ export function exportPerfReport(): string {
     exportedAt: new Date().toISOString(),
     userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "",
     boot: readBootSchedulerState(),
+    backgroundWork: readBackgroundWorkState(),
     sessions: readPerfSessions(),
   }, null, 2);
 }

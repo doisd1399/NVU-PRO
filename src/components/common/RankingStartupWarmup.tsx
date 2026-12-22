@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
+import { scheduleBackgroundWork } from "../../lib/backgroundWork";
 import {
   useOperationalStore,
   useRankingFilterStore,
@@ -183,13 +184,12 @@ export default function RankingStartupWarmup() {
     beginRankingWarmupSession(uid);
     void preloadRoute("/ranking").catch(() => undefined);
     // Fotos do pódio e do topo da lista: a cópia do aparelho já em memória antes do primeiro toque.
-    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void });
-    let idleId: number | null = null;
+    // 1.0.716: pelo organizador único do trabalho de fundo (pausa enquanto a pessoa toca/rola).
+    let cancelWork: (() => void) | null = null;
     const timer = window.setTimeout(() => {
-      const run = () => void hydratePersistedRankingAvatars(uid, runtime.constrained ? 6 : 12).catch(() => undefined);
-      if (idle.requestIdleCallback) idleId = idle.requestIdleCallback(run, { timeout: 2500 }); else run();
+      cancelWork = scheduleBackgroundWork("ranking-avatars", () => hydratePersistedRankingAvatars(uid, runtime.constrained ? 6 : 12).catch(() => undefined), { priority: "normal" });
     }, 900);
-    return () => { window.clearTimeout(timer); if (idleId !== null) idle.cancelIdleCallback?.(idleId); };
+    return () => { window.clearTimeout(timer); cancelWork?.(); };
   }, [enabled, uid, runtime.constrained]);
 
   const photoUrls = useMemo(() => {

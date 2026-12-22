@@ -41,6 +41,7 @@ import { isAuthTeardownActive, onAuthTeardown } from "./lib/authLifecycle";
 import { preloadImages } from "./lib/imageCache";
 import { resolveProfilePhoto } from "./lib/resolveProfilePhoto";
 import { preloadRoleRoutes, preloadRoute } from "./lib/routePreload";
+import { scheduleBackgroundWork } from "./lib/backgroundWork";
 import { lazyPages } from "./lib/lazyPages";
 import { membershipHasRole } from "./lib/membershipRoles";
 import { writeBatch, doc } from "firebase/firestore";
@@ -371,31 +372,15 @@ const RouteWarmup = ({ pathname }: { pathname: string }) => {
         runtime.backgroundImageConcurrency,
         "low",
       );
-    const idleApi = window as Window & {
-      requestIdleCallback?: (
-        callback: () => void,
-        options?: { timeout: number },
-      ) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
+    // 1.0.716: pelo organizador único do trabalho de fundo (pausa enquanto a pessoa toca/rola).
+    let cancelWork: (() => void) | null = null;
     const timer = window.setTimeout(() => {
-      if (idleApi.requestIdleCallback) {
-        const idleId = idleApi.requestIdleCallback(warmLogos, {
-          timeout: runtime.mobileViewport ? 3200 : 1400,
-        });
-        backgroundLogoSignatureRef.current = `${signature}#idle:${idleId}`;
-        return;
-      }
-      warmLogos();
+      cancelWork = scheduleBackgroundWork("company-logos", warmLogos, { priority: "low" });
     }, runtime.backgroundWarmupDelayMs);
 
     return () => {
       window.clearTimeout(timer);
-      const marker = backgroundLogoSignatureRef.current.match(/#idle:(\d+)$/);
-      if (marker) idleApi.cancelIdleCallback?.(Number(marker[1]));
-      if (backgroundLogoSignatureRef.current.startsWith(signature)) {
-        backgroundLogoSignatureRef.current = signature;
-      }
+      cancelWork?.();
     };
   }, [
     activeRole,
@@ -422,28 +407,11 @@ const RouteWarmup = ({ pathname }: { pathname: string }) => {
     const warmRoutes = () => {
       void preloadRoleRoutes(activeRole || "driver");
     };
-    const idleApi = window as Window & {
-      requestIdleCallback?: (
-        callback: () => void,
-        options?: { timeout: number },
-      ) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-
-    let idleId: number | null = null;
-    const timer = window.setTimeout(() => {
-      if (idleApi.requestIdleCallback) {
-        idleId = idleApi.requestIdleCallback(warmRoutes, {
-          timeout: runtime.mobileViewport ? 4200 : 1800,
-        });
-        return;
-      }
-      warmRoutes();
-    }, nativeLocalCode ? 150 : runtime.mobileViewport ? 3200 : 1400);
+    // 1.0.716: cada módulo já passa pelo organizador único do trabalho de fundo (routePreload).
+    const timer = window.setTimeout(warmRoutes, nativeLocalCode ? 150 : runtime.mobileViewport ? 3200 : 1400);
 
     return () => {
       window.clearTimeout(timer);
-      if (idleId !== null) idleApi.cancelIdleCallback?.(idleId);
     };
   }, [
     authInitialized,
@@ -496,28 +464,16 @@ const DeferredRankingWarmup = ({ pathname }: { pathname: string }) => {
     // entry; the ranking page owns its visible reads and persistent snapshot.
     if (!runtime.allowRankingWarmup) { setEnabled(false); return; }
 
-    const idleApi = window as Window & {
-      requestIdleCallback?: (
-        callback: () => void,
-        options?: { timeout: number },
-      ) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    let idleId: number | null = null;
+    // 1.0.716: pelo organizador único do trabalho de fundo (pausa enquanto a pessoa toca/rola).
+    let cancelWork: (() => void) | null = null;
     const timer = window.setTimeout(() => {
-      if (runtime.allowRankingWarmup && idleApi.requestIdleCallback) {
-        idleId = idleApi.requestIdleCallback(enable, {
-          timeout: runtime.mobileViewport ? 5200 : 2600,
-        });
-      } else {
-        enable();
-      }
+      cancelWork = scheduleBackgroundWork("ranking-warmup", enable, { priority: "low" });
     }, runtime.rankingWarmupDelayMs);
 
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
-      if (idleId !== null) idleApi.cancelIdleCallback?.(idleId);
+      cancelWork?.();
     };
   }, [
     activeRole,

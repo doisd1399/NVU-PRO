@@ -1,4 +1,5 @@
 import { NvuWordmark } from "../components/common/NvuWordmark";
+import { scheduleBackgroundWork } from "../lib/backgroundWork";
 import { emitRankingObservation } from "../lib/voiceEventSource";
 import { ModalSelect } from "../components/ui/ModalSelect";
 import React, {
@@ -1213,33 +1214,20 @@ export default function RankingGlobal() {
       ;
     if (deferredItems.length === 0) return;
 
-    const idleApi = window as Window & {
-      requestIdleCallback?: (
-        callback: () => void,
-        options?: { timeout: number },
-      ) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    let idleId: number | null = null;
+    // 1.0.716: pelo organizador único do trabalho de fundo (pausa enquanto a pessoa toca/rola).
+    let cancelWork: (() => void) | null = null;
     const timer = window.setTimeout(() => {
-      const warm = () =>
+      cancelWork = scheduleBackgroundWork("ranking-deferred-images", () =>
         void preloadRankingImages(
           deferredItems, currentUser?.id || "", rankingType === "entre" ? "company" : "driver",
           rankingImageConfig.mobileViewport ? 2 : 3,
           "low",
-        );
-      if (idleApi.requestIdleCallback) {
-        idleId = idleApi.requestIdleCallback(warm, {
-          timeout: rankingImageConfig.mobileViewport ? 4200 : 1600,
-        });
-      } else {
-        warm();
-      }
+        ), { priority: "low" });
     }, rankingImageConfig.mobileViewport ? 2600 : 450);
 
     return () => {
       window.clearTimeout(timer);
-      if (idleId !== null) idleApi.cancelIdleCallback?.(idleId);
+      cancelWork?.();
     };
   }, [rankingData, rankingImageConfig, rankingReady]);
 

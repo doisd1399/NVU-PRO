@@ -11,6 +11,7 @@ import { canonicalTripRepository } from "../repositories/CanonicalTripRepository
 import { operationOutbox, OPERATION_OUTBOX_CHANGED, mirrorOperationStart, mirrorOperationCapturePause, pendingOperationTripCount } from "../services/operationOutbox";
 import { automaticOperationJobId } from "../application/operation/DurableOperationOutbox";
 import { hasPendingApplicationForCompany } from "../lib/companyCatalog";
+import { scheduleBackgroundWork } from "../lib/backgroundWork";
 import { needsSessionReconnect, nextSessionGeneration } from "../lib/sessionRefreshPolicy";
 import { operationalRequestId } from "../lib/operationalRequestId";
 import { automaticQueueScope, readOperationalQueueCache } from "../lib/operationalQueueCache";
@@ -3049,14 +3050,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     }
     deferredPhotoWarmSignatureRef.current = signature;
 
-    const idleApi = window as Window & {
-      requestIdleCallback?: (
-        callback: () => void,
-        options?: { timeout: number },
-      ) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    let idleId: number | null = null;
+    let cancelWork: (() => void) | null = null;
     const warmDeferredPhotos = () => {
       if (!runtime.mobileViewport) {
         void warmRankingUserProfiles(deferredUsers, 6);
@@ -3067,19 +3061,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         "low",
       );
     };
+    // 1.0.716: pelo organizador único do trabalho de fundo (pausa enquanto a pessoa toca/rola).
     const timer = window.setTimeout(() => {
-      if (idleApi.requestIdleCallback) {
-        idleId = idleApi.requestIdleCallback(warmDeferredPhotos, {
-          timeout: runtime.mobileViewport ? 4800 : 2800,
-        });
-      } else {
-        warmDeferredPhotos();
-      }
+      cancelWork = scheduleBackgroundWork("deferred-member-photos", warmDeferredPhotos, { priority: "low" });
     }, runtime.mobileViewport ? 3600 : 1800);
 
     return () => {
       window.clearTimeout(timer);
-      if (idleId !== null) idleApi.cancelIdleCallback?.(idleId);
+      cancelWork?.();
     };
   }, [
     interactionFirstRoute,

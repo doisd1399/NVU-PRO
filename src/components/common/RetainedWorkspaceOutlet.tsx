@@ -2,7 +2,7 @@ import { Activity, Suspense, memo, startTransition, useContext, useEffect, useRe
 import { UNSAFE_LocationContext, UNSAFE_RouteContext, useLocation, useOutlet, useRoutes, type Location, type RouteObject } from "react-router-dom";
 import { PanelLoading } from "./RetainedPanel";
 import { WorkspacePageHiddenContext } from "./workspacePageVisibility";
-import { afterBootSettled } from "../../lib/bootScheduler";
+import { scheduleBackgroundWork } from "../../lib/backgroundWork";
 import { workspaceDockActive, type WorkspaceDockRole } from "../../lib/workspaceDock";
 import { WORKSPACE_RETAINED_SUBPAGES, workspaceEntryKey, workspacePrerenderQueue } from "../../lib/workspacePager";
 
@@ -31,16 +31,6 @@ function watchListEntrances() {
 const EntryRoutes = memo(function EntryRoutes({ routes }: { routes: RouteObject[] }) {
   return useRoutes(routes);
 });
-
-const idle = (run: () => void) => {
-  const request = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
-  if (request) {
-    const id = request(run, { timeout: 1500 });
-    return () => (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
-  }
-  const timer = window.setTimeout(run, 120);
-  return () => window.clearTimeout(timer);
-};
 
 /** Pede a pré-renderização imediata (ex.: o arraste começou antes de a página vizinha ficar pronta). */
 export function requestWorkspacePrerender(): void {
@@ -107,17 +97,19 @@ export function RetainedWorkspaceOutlet({ scope, role, leading, preload, frame }
       cache.current.entries.set(next.key, { path: next.pathname, dock: next.id, context: { location: prerendered, navigationType: locationContext.navigationType }, prerendered: true });
       startTransition(() => setPrerenderTick(value => value + 1));
     };
-    const prepare = () => {
-      cancelIdle = idle(() => {
-        if (cancelled) return;
-        // O código da página precisa estar carregado: uma entrada oculta não deve suspender a tela visível.
-        void (preload ? preload(next.pathname, next.id, resolvedRole) : Promise.resolve()).then(add, () => undefined);
-      });
+    // 1.0.716: pelo organizador único do trabalho de fundo (sem tempo-limite que force a montagem durante um toque).
+    // As duas primeiras da fila (vizinhas da página atual) vêm antes; as demais esperam mais silêncio.
+    const prerenderedCount = [...cache.current.entries.values()].filter(entry => entry.prerendered).length;
+    const load = () => {
+      if (cancelled) return undefined;
+      // O código da página precisa estar carregado: uma entrada oculta não deve suspender a tela visível.
+      return (preload ? preload(next.pathname, next.id, resolvedRole) : Promise.resolve()).then(add, () => undefined);
     };
-    const cancelBoot = afterBootSettled("workspace-prerender", prepare);
-    const now = () => { cancelIdle?.(); cancelIdle = null; prepare(); };
+    cancelIdle = scheduleBackgroundWork(`workspace-prerender:${next.pathname}`, load, { priority: prerenderedCount < 2 ? "normal" : "low" });
+    // Arraste começou antes de a vizinha ficar pronta: monta já (a pessoa está esperando essa página).
+    const now = () => { cancelIdle?.(); cancelIdle = null; void load(); };
     window.addEventListener("nvu:workspace-prerender", now);
-    return () => { cancelled = true; cancelBoot(); cancelIdle?.(); window.removeEventListener("nvu:workspace-prerender", now); };
+    return () => { cancelled = true; cancelIdle?.(); window.removeEventListener("nvu:workspace-prerender", now); };
   }, [retained, resolvedRole, activeDock, scope, prerenderTick, locationContext.navigationType, preload]);
 
   const routes = cache.current.routes;

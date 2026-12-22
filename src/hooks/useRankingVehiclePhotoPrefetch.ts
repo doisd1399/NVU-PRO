@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { runInBackground } from "../lib/backgroundWork";
 import { resolveVehiclePhotoOperationSimulatorId } from "../lib/vehiclePhotoIdentity";
 import { operationAssignmentTimestamp } from "../lib/currentOperation";
 import { vehiclePhotoService } from "../services/vehiclePhotoService";
@@ -95,12 +96,9 @@ export function useRankingVehiclePhotoPrefetch(
         if (cancelled || navigator.onLine === false) return;
         // Em segundo plano, fora do caminho da tela: espera o app ficar ocioso e visível.
         while (!cancelled && document.hidden) await pause(1000);
-        await new Promise<void>((resolve) => {
-          const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
-          if (idle) idle(() => resolve(), { timeout: 2000 }); else setTimeout(resolve, 200);
-        });
+        // 1.0.716: cada veículo é uma tarefa do organizador único do trabalho de fundo (pausa enquanto a pessoa toca/rola).
+        await runInBackground("ranking-vehicle-photo", () => (cancelled ? undefined : process(participant, false)), { priority: "low" });
         if (cancelled) return;
-        await process(participant, false);
         await pause(250);
       }
     };

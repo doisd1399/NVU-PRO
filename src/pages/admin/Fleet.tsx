@@ -10,7 +10,7 @@ import { SimulatorSelectionModal } from "../../components/SimulatorSelectionModa
 import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
 import { isTrailerlessSimulator } from "../../lib/resolveSimulator";
 import { commitNavigation } from "../../lib/navigationTransition";
-import { afterBootSettled } from "../../lib/bootScheduler";
+import { scheduleBackgroundWork } from "../../lib/backgroundWork";
 import { fleetPanels } from "../../lib/fleetPanels";
 import OperationsTab from "./fleet/OperationsTab";
 import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
@@ -72,22 +72,15 @@ export default function Fleet() {
     if (connection?.saveData) return;
     const queue: FleetTab[] = (["contracts", "drivers", "vehicles"] as FleetTab[]).filter(tab => !visitedFleet.current.has(tab) && !prerenderedFleet.has(tab));
     if (!queue.length) return;
-    let stopped = false, cancelIdle: (() => void) | null = null;
-    const idle = (run: () => void) => {
-      const api = window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
-      if (api.requestIdleCallback) { const id = api.requestIdleCallback(run, { timeout: 1500 }); return () => api.cancelIdleCallback?.(id); }
-      const timer = window.setTimeout(run, 120); return () => window.clearTimeout(timer);
-    };
+    let stopped = false;
     const tab = queue[0];
-    const cancelBoot = afterBootSettled("fleet-panel-prerender", () => {
-      cancelIdle = idle(() => {
-        // O código precisa estar carregado: um painel oculto não pode suspender a Central visível.
-        void loaders[tab]().then(() => {
-          if (!stopped) startTransition(() => setPrerenderedFleet(current => new Set(current).add(tab)));
-        }, () => undefined);
-      });
-    });
-    return () => { stopped = true; cancelBoot(); cancelIdle?.(); };
+    // 1.0.716: pelo organizador único do trabalho de fundo (pausa enquanto a pessoa toca/rola).
+    const cancel = scheduleBackgroundWork(`fleet-panel-prerender:${tab}`, () =>
+      // O código precisa estar carregado: um painel oculto não pode suspender a Central visível.
+      loaders[tab]().then(() => {
+        if (!stopped) startTransition(() => setPrerenderedFleet(current => new Set(current).add(tab)));
+      }, () => undefined), { priority: "normal" });
+    return () => { stopped = true; cancel(); };
   }, [centralVisible, prerenderedFleet]);
   const fleetMounted = (tab: FleetTab) => visitedFleet.current.has(tab) || prerenderedFleet.has(tab);
   const [simulatorOpen, setSimulatorOpen] = useState(false);

@@ -1,4 +1,5 @@
 import { getRuntimePerformanceProfile } from "./runtimePerformance";
+import { runInBackground } from "./backgroundWork";
 import { Capacitor } from "@capacitor/core";
 
 import { markProfilePerf } from "./profilePerformanceTelemetry";
@@ -229,37 +230,28 @@ export function preloadRoleRoutes(role: "admin" | "driver"): Promise<void> {
   // 1.0.710: na partida a frio, o primeiro toque na Central costuma ser Operações, Trabalhos ativos, Designar, Equipes,
   // RH ou Frota. Antes esse código vinha por último na fila ociosa (até 4 s de espera por item) e o primeiro toque
   // esperava baixar e compilar a página. Agora ele é aquecido primeiro, logo depois da primeira tela.
-  const idle = (timeout: number) => new Promise<void>(resolve => {
-    if (typeof window === "undefined") return resolve();
-    if ("requestIdleCallback" in window) window.requestIdleCallback(() => resolve(), { timeout });
-    else setTimeout(resolve, 50);
-  });
-  const priority: Array<() => Promise<void>> = localBundle
+  // 1.0.716: cada módulo é uma tarefa do organizador único do trabalho de fundo (uma por vez, em tempo ocioso, pausando
+  // enquanto a pessoa toca/rola). Antes eram três filas próprias com tempo-limite (1,2 s e 4 s) que forçavam a
+  // compilação dos módulos mesmo durante um toque, disputando a thread com as pré-renderizações das páginas.
+  const priority: Array<[string, () => Promise<void>]> = localBundle
     ? role === "admin"
-      ? [() => preloadRoute("/admin/fleet"), () => preloadFleetPanel("contracts"), () => preloadRoute("/admin/trabalhos-ativos"), () => preloadRoute("/admin/assign"),
-          () => preloadFleetPanel("drivers"), () => preloadFleetPanel("hr"), () => preloadFleetPanel("vehicles")]
-      : [() => preloadRoute("/driver/profile"), () => preloadRoute("/driver/history"), () => preloadRoute("/driver/trip")]
+      ? [["/admin/fleet", () => preloadRoute("/admin/fleet")], ["fleet:contracts", () => preloadFleetPanel("contracts")],
+          ["/admin/trabalhos-ativos", () => preloadRoute("/admin/trabalhos-ativos")], ["/admin/assign", () => preloadRoute("/admin/assign")],
+          ["fleet:drivers", () => preloadFleetPanel("drivers")], ["fleet:hr", () => preloadFleetPanel("hr")], ["fleet:vehicles", () => preloadFleetPanel("vehicles")]]
+      : [["/driver/profile", () => preloadRoute("/driver/profile")], ["/driver/history", () => preloadRoute("/driver/history")], ["/driver/trip", () => preloadRoute("/driver/trip")]]
     : [];
+  // Melhor esforço: se falhar, o toque carrega de novo.
+  const warm = (label: string, load: () => Promise<void>, level: "high" | "low") =>
+    runInBackground(`code:${label}`, () => load().catch(() => undefined), { priority: level });
   const warmPriority = async () => {
-    for (const load of priority) {
-      await idle(1200);
-      try { await load(); } catch { /* melhor esforço: o toque carrega de novo */ }
-    }
+    for (const [label, load] of priority) await warm(label, load, "high");
   };
 
   let cursor = 0;
   const worker = async () => {
     while (cursor < paths.length) {
       const path = paths[cursor++];
-      if (localBundle && typeof window !== "undefined") await new Promise<void>(resolve => {
-        if ("requestIdleCallback" in window) window.requestIdleCallback(() => resolve(), { timeout: 4000 });
-        else setTimeout(resolve, 50);
-      });
-      try {
-        await preloadRoute(path);
-      } catch {
-        // Preloading is best-effort; click navigation can retry.
-      }
+      await warm(path, () => preloadRoute(path), "low");
     }
   };
 
@@ -268,11 +260,7 @@ export function preloadRoleRoutes(role: "admin" | "driver"): Promise<void> {
   )).then(async () => {
     if (!localBundle || role !== "admin") return;
     for (const panel of ["contracts", "drivers", "vehicles", "trailers", "hr", "company"]) {
-      if (typeof window !== "undefined") await new Promise<void>(resolve => {
-        if ("requestIdleCallback" in window) window.requestIdleCallback(() => resolve(), { timeout: 4000 });
-        else setTimeout(resolve, 50);
-      });
-      try { await preloadFleetPanel(panel); } catch { /* melhor esforço */ }
+      await warm(`fleet:${panel}`, () => preloadFleetPanel(panel), "low");
     }
   });
 }
