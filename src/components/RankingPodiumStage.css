@@ -48,13 +48,13 @@ html:root:not(.dark) body .nvu-ranking-page :is(.nvu-gamer-leader .nvu-gamer-row
 html:root:not(.dark) body .nvu-ranking-page :is(.nvu-gamer-route, .nvu-gamer-more > svg:last-child, .nvu-gamer-controls svg, .nvu-gamer-period-summary svg) {
   filter: drop-shadow(0 0 3px rgba(17,189,178,.3));
 }
-/* Molduras das fotos do pódio iguais às do escuro (vidro grafite; 1º lugar com borda luminosa). */
+/* Molduras das fotos do pódio no acabamento de vidro do escuro, em tom claro (1º lugar com borda luminosa). */
 html:root:not(.dark) body .nvu-ranking-page.nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-slot .nvu-podium-portrait-shell {
   border-radius: clamp(12px,3.65cqw,22px) !important;
   clip-path: none !important;
-  background: linear-gradient(145deg,#d9f9fa80 0%,#334646a6 9%,#181f20af 44%,#455a5b94 83%,#dfffff42) !important;
-  border-color: #cee9ec50 !important;
-  box-shadow: inset 1px 1px 2px #fff8,inset -1px -1px 2px #dfffff75,inset 0 0 7px #000a,0 4px 7px #0006 !important;
+  background: linear-gradient(145deg,#ffffffe6 0%,#e4eaeb 9%,#c9d2d3 44%,#dde5e6 83%,#ffffffcc) !important;
+  border-color: #ffffffb3 !important;
+  box-shadow: inset 1px 1px 2px #fff,inset -1px -1px 2px #ffffffb0,inset 0 0 6px #0000001f,0 4px 8px #00000024 !important;
 }
 html:root:not(.dark) body .nvu-ranking-page.nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-slot.nvu-podium-gold .nvu-podium-portrait-shell {
   border-color: #2fd3c8 !important;
@@ -62,3 +62,5 @@ html:root:not(.dark) body .nvu-ranking-page.nvu-gamer-ranking .nvu-premium-podiu
 }
 /* Claro: faixas de luz atrás do pódio mais suaves. */
 html:root:not(.dark) body .nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-backdrop { opacity: .68; }
+/* Claro: título da página em cinza-escuro em vez de preto. */
+html:root:not(.dark) body .nvu-ranking-page.nvu-ranking-page .nvu-ranking-title-copy h1 { color: #464e50 !important; }
