@@ -594,19 +594,52 @@ export function WorkspaceSwipeNavigation() {
       if (frame) { cancelAnimationFrame(frame); frame = 0; }
       restore(g, () => false);
     };
+    /**
+     * 1.0.714: o elemento sob o dedo pode sair do documento no meio do gesto (slides do pódio, números e cartões que o
+     * React troca). Os eventos seguintes do toque continuam indo para ele, mas sem chegar ao `document`: o arraste ficava
+     * parado no meio, com as duas páginas deslocadas. O alvo do toque também ouve o gesto, só enquanto estiver fora do
+     * documento (dentro dele o evento já sobe até o `document`, sem tratar duas vezes).
+     */
+    let touchTarget: EventTarget | null = null;
+    const detached = (event: Event) => event.currentTarget instanceof Node && !event.currentTarget.isConnected;
+    const onTargetMove = (event: Event) => { if (detached(event)) onMove(event as TouchEvent); };
+    const onTargetEnd = (event: Event) => { if (detached(event)) { onEnd(event as TouchEvent); release(); } };
+    const onTargetCancel = (event: Event) => { if (detached(event)) { onCancel(); release(); } };
+    const release = () => {
+      if (!touchTarget) return;
+      touchTarget.removeEventListener("touchmove", onTargetMove);
+      touchTarget.removeEventListener("touchend", onTargetEnd);
+      touchTarget.removeEventListener("touchcancel", onTargetCancel);
+      touchTarget = null;
+    };
+    const follow = (event: TouchEvent) => {
+      release();
+      if (!gesture || !event.target || event.target === document) return;
+      touchTarget = event.target;
+      touchTarget.addEventListener("touchmove", onTargetMove, { passive: false });
+      touchTarget.addEventListener("touchend", onTargetEnd, { passive: true });
+      touchTarget.addEventListener("touchcancel", onTargetCancel, { passive: true });
+    };
+    const onStartFollow = (event: TouchEvent) => { onStart(event); follow(event); };
+    const onEndRelease = (event: TouchEvent) => { onEnd(event); if (!event.touches.length) release(); };
+    const onCancelRelease = () => { onCancel(); release(); };
+    // App em segundo plano no meio do gesto: o fim do toque não chega; as páginas voltam para o lugar.
+    const onHidden = () => { if (document.hidden) { release(); interrupt(); } };
     const onClick = (event: MouseEvent) => { if (event.detail && performance.now() < suppressUntil) { event.preventDefault(); event.stopImmediatePropagation(); } };
     const onResize = interrupt;
-    document.addEventListener("touchstart", onStart, { passive: true });
+    document.addEventListener("touchstart", onStartFollow, { passive: true });
     document.addEventListener("touchmove", onMove, { passive: false });
-    document.addEventListener("touchend", onEnd, { passive: true });
-    document.addEventListener("touchcancel", onCancel, { passive: true });
+    document.addEventListener("touchend", onEndRelease, { passive: true });
+    document.addEventListener("touchcancel", onCancelRelease, { passive: true });
     document.addEventListener("click", onClick, true);
+    document.addEventListener("visibilitychange", onHidden);
     window.addEventListener("resize", onResize);
     return () => {
-      interrupt(); abortGesture.current = null;
-      document.removeEventListener("touchstart", onStart); document.removeEventListener("touchmove", onMove);
-      document.removeEventListener("touchend", onEnd); document.removeEventListener("touchcancel", onCancel);
-      document.removeEventListener("click", onClick, true); window.removeEventListener("resize", onResize);
+      release(); interrupt(); abortGesture.current = null;
+      document.removeEventListener("touchstart", onStartFollow); document.removeEventListener("touchmove", onMove);
+      document.removeEventListener("touchend", onEndRelease); document.removeEventListener("touchcancel", onCancelRelease);
+      document.removeEventListener("click", onClick, true); document.removeEventListener("visibilitychange", onHidden);
+      window.removeEventListener("resize", onResize);
     };
   }, []);
   return null;

@@ -3,6 +3,7 @@ import { StableImage } from "./common/StableImage";
 import { GamerCrown, rankingMetal } from "./RankingGamerDecor";
 import { rankingCompanyDisplayName, rankingDisplayName } from "../lib/rankingDisplayName";
 import "./RankingPremiumPodium.css";
+import "./RankingPodiumStage.css";
 import { RankingVehicleSpotlight } from "./RankingVehicleSpotlight";
 import type { PodiumPhoto } from "../hooks/useRankingVehiclePhotoPrefetch";
 
@@ -22,6 +23,15 @@ interface RankingPremiumPodiumProps {
   assetType: "driver" | "company";
   formatCurrency: (item: RankingPodiumItem) => string;
   onOpen: (item: RankingPodiumItem, rank: number) => void;
+}
+// Decodifica o fundo do pódio junto com o módulo do Ranking: ele aparece pronto, sem surgir depois das molduras.
+if (typeof Image !== "undefined") {
+  const dark = document.documentElement.classList.contains("dark");
+  for (const src of dark ? ["/assets/ranking-podium/backdrop-dark.webp", "/assets/ranking-podium/wall-dark.webp"] : ["/assets/ranking-podium/backdrop-light.webp"]) {
+    const image = new Image();
+    image.decoding = "async";
+    image.src = src;
+  }
 }
 const slots = [
   { rank: 2, index: 1 },

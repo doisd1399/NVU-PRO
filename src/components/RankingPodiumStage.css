@@ -1,0 +1,24 @@
+/*
+ * 1.0.714: o pódio original (molduras, pedestais e coroa) continua o mesmo. Aqui só:
+ * 1) o fundo atrás dele ganha o detalhe da prévia (faixas de luz, névoa e luz do chão), em versão escura e clara;
+ * 2) os pedestais laterais encostam no do 1º lugar e entram por baixo dele, fechando a brecha entre os blocos.
+ */
+.nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-backdrop {
+  --backdrop-w: calc(100cqw + 2 * var(--stage-gutter, 0px));
+  --backdrop-h: calc(var(--backdrop-w) * 550 / 842);
+  display: block; position: absolute; z-index: -1; pointer-events: none; overflow: visible;
+  left: calc(-1 * var(--stage-gutter, 0px)); right: calc(-1 * var(--stage-gutter, 0px));
+  /* A linha do chão do desenho (78% da altura) fica na base dos pedestais (4px acima do fim da cena). */
+  top: auto; bottom: calc(4px - var(--backdrop-h) * .22); height: var(--backdrop-h);
+  background: url("/assets/ranking-podium/backdrop-light.webp") 50% 50% / 100% 100% no-repeat;
+  mask-image: none; -webkit-mask-image: none;
+}
+.dark .nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-backdrop {
+  background-image: url("/assets/ranking-podium/backdrop-dark.webp");
+}
+.nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-backdrop i { display: none; }
+
+/* Encaixe: os laterais andam até o 1º lugar; o 1º (z-index 1) cobre a junção, sem vão entre as bases. */
+.nvu-premium-podium .nvu-podium-silver { transform: translateX(var(--podium-fit, 5.5%)); }
+.nvu-premium-podium .nvu-podium-bronze { transform: translateX(calc(-1 * var(--podium-fit, 5.5%))); }
+.nvu-premium-podium :is(.nvu-podium-silver, .nvu-podium-bronze) .nvu-podium-plinth { inset-inline: 0; }

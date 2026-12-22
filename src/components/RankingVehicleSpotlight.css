@@ -36,69 +36,91 @@ html.dark:root body .nvu-ranking-page.nvu-gamer-ranking .nvu-premium-podium[data
   border-color: #62fff7 !important;
   box-shadow: inset 1px 1px 2px white,inset 0 0 9px #00ffeeae,0 3px 16px #0effee69 !important;
 }
+/*
+ * 1.0.714: apresentação dos veículos só com transformações (compositor). A cortina diagonal é um par de camadas:
+ * a de fora anda e inclina (corta em paralelogramo com overflow hidden); a de dentro desfaz exatamente o mesmo
+ * movimento, então a foto fica parada enquanto a borda passa. Nada de clip-path, máscara ou filtro animados:
+ * nenhum quadro depende da thread principal. A foto aparece clara (sem os degradês escuros por cima).
+ */
 .nvu-spotlight {
+  --u: calc(100cqw / 842); --spot-edge: #131718; --wipe: calc(1500 * var(--u));
   pointer-events: none; position: absolute; inset: -11px calc(-1 * var(--stage-gutter, 0px)) -11px; z-index: 2;
-  overflow: hidden; isolation: isolate;
-  mask-image: linear-gradient(transparent,black 5% 93%, transparent);
+  overflow: hidden; isolation: isolate; contain: layout paint;
 }
-/* Hide the crown and floor reflections behind the feathered photo edges after the wipe. */
+html:root:not(.dark) .nvu-spotlight { --spot-edge: #eff1f1; }
+/* Esconde o pódio por trás da foto só depois da cortina passar (as reflexões não aparecem nas bordas). */
 .nvu-premium-podium:has(.nvu-spotlight-slide[data-phase="show"]) .nvu-podium-scene {
   visibility: hidden; transition: visibility 0s .6s;
 }
 .nvu-spotlight-slide {
-  position: absolute; inset: 0; visibility: hidden;
-  background: linear-gradient(180deg,#142629,#0b171a 60%,#101819);
-  color: white; text-align: left; --reveal: .6s;
+  position: absolute; top: 0; bottom: 0; left: calc(-300 * var(--u)); right: calc(-300 * var(--u));
+  overflow: hidden; visibility: hidden; pointer-events: none; color: white; text-align: left; --reveal: .62s;
+  transform: translate3d(var(--wipe), 0, 0) skewX(-31deg); backface-visibility: hidden;
 }
-.nvu-spotlight-slide:not([data-phase="waiting"]) { visibility: visible; pointer-events: auto; }
-.nvu-spotlight-slide[data-phase="show"] { animation: ranking-open var(--reveal) ease-in-out both; }
-.nvu-spotlight-slide[data-phase="exit"] { animation: ranking-close var(--reveal) ease-in-out both; }
-.nvu-spotlight-slide::after {
-  content: ""; position: absolute; inset: 0 auto 0 0; width: 5%;
-  background: linear-gradient(90deg,#0b2025bd,#26ffed6b,transparent);
-  box-shadow: -2cqw 0 #0be4d721,2cqw 0 #0be4d72e;
+.nvu-spotlight-frame {
+  position: absolute; top: 0; bottom: 0; left: calc(300 * var(--u)); right: calc(300 * var(--u));
+  background: linear-gradient(180deg,#18292c,#0f1b1d 60%,#121a1b);
+  transform: skewX(31deg) translate3d(calc(-1 * var(--wipe)), 0, 0); backface-visibility: hidden;
+}
+/* Borda de luz na frente da cortina: anda junto com a camada de fora. */
+.nvu-spotlight-slide::before {
+  content: ""; position: absolute; z-index: 3; top: 0; bottom: 0; left: 0; width: calc(5 * var(--u));
+  background: linear-gradient(90deg,#9ffff8,#26ffed80 45%,transparent); box-shadow: 0 0 calc(18 * var(--u)) #1fe6da99;
   pointer-events: none;
 }
-.nvu-spotlight-slide[data-phase="show"]::after { animation: ranking-sweep var(--reveal) ease-in-out both; }
-.nvu-spotlight-slide[data-phase="exit"]::after { animation: ranking-return var(--reveal) ease-in-out both; }
-@keyframes ranking-open {
-  from { clip-path: polygon(132% 0,132% 0,101% 100%,101% 100%); }
-  to { clip-path: polygon(0 0,132% 0,101% 100%,-31% 100%); }
+.nvu-spotlight-slide:not([data-phase="waiting"]) { visibility: visible; pointer-events: auto; will-change: transform; }
+.nvu-spotlight-slide:not([data-phase="waiting"]) > .nvu-spotlight-frame { will-change: transform; }
+.nvu-spotlight-slide[data-phase="show"] { animation: ranking-wipe-in var(--reveal) cubic-bezier(.45,0,.2,1) both; }
+.nvu-spotlight-slide[data-phase="show"] > .nvu-spotlight-frame { animation: ranking-wipe-in-hold var(--reveal) cubic-bezier(.45,0,.2,1) both; }
+.nvu-spotlight-slide[data-phase="exit"] { animation: ranking-wipe-out var(--reveal) cubic-bezier(.45,0,.2,1) both; }
+.nvu-spotlight-slide[data-phase="exit"] > .nvu-spotlight-frame { animation: ranking-wipe-out-hold var(--reveal) cubic-bezier(.45,0,.2,1) both; }
+@keyframes ranking-wipe-in {
+  from { transform: translate3d(var(--wipe), 0, 0) skewX(-31deg); }
+  to { transform: translate3d(0, 0, 0) skewX(-31deg); }
 }
-@keyframes ranking-close {
-  from { clip-path: polygon(0 0,132% 0,101% 100%,-31% 100%); }
-  to { clip-path: polygon(132% 0,132% 0,101% 100%,101% 100%); }
+@keyframes ranking-wipe-in-hold {
+  from { transform: skewX(31deg) translate3d(calc(-1 * var(--wipe)), 0, 0); }
+  to { transform: skewX(31deg) translate3d(0, 0, 0); }
 }
-@keyframes ranking-return {
-  from { transform: translateX(-510%) skewX(-31deg); }
-  to { transform: translateX(2300%) skewX(-31deg); }
+@keyframes ranking-wipe-out {
+  from { transform: translate3d(0, 0, 0) skewX(-31deg); }
+  to { transform: translate3d(calc(-1 * var(--wipe)), 0, 0) skewX(-31deg); }
 }
-@keyframes ranking-sweep {
-  from { transform: translateX(2300%) skewX(-31deg); }
-  to { transform: translateX(-510%) skewX(-31deg); }
+@keyframes ranking-wipe-out-hold {
+  from { transform: skewX(31deg) translate3d(0, 0, 0); }
+  to { transform: skewX(31deg) translate3d(var(--wipe), 0, 0); }
 }
 .nvu-spotlight-vehicle {
-  display: block; position: absolute; right: 0; width: auto; max-width: none; height: 100%;
-  object-fit: contain; object-position: right center;
-  mask-image: linear-gradient(transparent, #0002 6%, #000b 17%, black 29% 80%,transparent),
-    linear-gradient(to right,transparent,black 16%);
-  mask-composite: intersect;
+  display: block; position: absolute; inset: 0; width: 100%; height: 100%; max-width: none;
+  object-fit: cover; object-position: center 58%; transform-origin: 60% 55%; backface-visibility: hidden;
 }
-.nvu-spotlight-slide[data-portrait] .nvu-spotlight-vehicle { right: 0; max-width: 57%; }
-.nvu-spotlight-slide:not([data-phase="waiting"]) .nvu-spotlight-vehicle {
-  animation: ranking-dolly 5.2s ease-in-out both; transform-origin: 67% center;
+.nvu-spotlight-slide[data-portrait] .nvu-spotlight-vehicle { left: auto; right: 0; width: 57%; object-fit: contain; object-position: right center; }
+.nvu-spotlight-slide:not([data-phase="waiting"]) .nvu-spotlight-vehicle { animation: ranking-dolly 5.2s ease-in-out both; will-change: transform; }
+@keyframes ranking-dolly { from { transform: scale(1); } to { transform: scale(1.03); } }
+/* Bordas de cima e de baixo se fundem com a página; um véu leve só atrás da colocação. Tudo estático. */
+.nvu-spotlight-frame::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg,var(--spot-edge) 0,transparent 7% 88%,var(--spot-edge) 100%),
+    radial-gradient(ellipse 34% 26% at 0 0,#060b0c8c,transparent 72%),
+    radial-gradient(ellipse 52% 46% at 0 100%,#060b0ca6,transparent 72%);
 }
-@keyframes ranking-dolly { from { transform: scale(1); } to { transform: scale(1.025); } }
-.nvu-spotlight-toggle {
-  position: absolute; inset: 0; width: 100%; cursor: pointer;
-  background: linear-gradient(90deg,#071214 1%,#081517b5 22%,transparent 56%),
-    radial-gradient(ellipse 58% 58% at 10% 94%,#05090afc,#081012c9 50%,transparent);
-}
+.nvu-spotlight-toggle { position: absolute; inset: 0; width: 100%; cursor: pointer; background: transparent; }
 .nvu-spotlight-slide:has([aria-pressed="true"]) .nvu-spotlight-vehicle { animation-play-state: paused; }
+/* Motorista e veículo no canto inferior esquerdo (posição de antes). */
 .nvu-spotlight-driver {
-  position: absolute; left: max(4%,var(--stage-gutter,0px)); bottom: 10%; width: 44%; min-height: 44px; display: flex;
-  gap: 1.4cqw; align-items: center; text-align: left; padding: 0; color: #fff;
+  position: absolute; z-index: 2; left: max(4%, var(--stage-gutter, 0px)); bottom: 10%; width: 44%; min-height: 44px;
+  display: flex; gap: 1.4cqw; align-items: center; text-align: left; padding: 0; color: #fff;
   text-shadow: 0 1px 4px #000; cursor: pointer;
+}
+/* Só a colocação no canto superior esquerdo da foto, com respiro em volta. */
+.nvu-spotlight-place {
+  position: absolute; z-index: 2; left: max(4%, var(--stage-gutter, 0px)); top: calc(34 * var(--u));
+  display: flex; align-items: center; gap: .5cqw; padding: calc(8 * var(--u)) calc(14 * var(--u));
+  color: #4dfff1; text-transform: uppercase; letter-spacing: .06em; text-shadow: 0 1px 5px #000c; pointer-events: none;
+  font: italic 700 clamp(11px, calc(27 * var(--u)), 16px)/1 var(--rh-saira, "Saira NVU", "Urbanist", sans-serif); font-stretch: 90%;
+}
+.nvu-spotlight-place .nvu-gamer-crown {
+  width: 1em; height: 1em; --rank-metal: currentColor; --rank-lowlight: currentColor; --rank-highlight: currentColor;
 }
 .nvu-spotlight-avatar {
   display: grid; place-items: center; flex: none; width: 11cqw; height: 11cqw;

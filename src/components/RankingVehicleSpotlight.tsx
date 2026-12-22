@@ -104,10 +104,14 @@ export function RankingVehicleSpotlight({ items, photos, viewerId, onOpen }: Spo
             data-phase={current ? (leaving ? "exit" : "show") : "waiting"}
             data-portrait={ready[i]?.ratio < 1.15 || undefined}
             aria-hidden={!current}>
+            <div className="nvu-spotlight-frame">
             <img className="nvu-spotlight-vehicle" src={photo.src} alt="" decoding="async"
               onLoad={({ currentTarget: image }) => {
                 const ratio = image.naturalWidth / image.naturalHeight;
-                setReady(old => ({ ...old, [i]: { revision: photo.revision, ratio } }));
+                // Só entra na apresentação depois de decodificada: a cortina nunca espera a imagem no meio do quadro.
+                const mark = () => setReady(old => ({ ...old, [i]: { revision: photo.revision, ratio } }));
+                if (typeof image.decode === "function") image.decode().then(mark, mark);
+                else mark();
               }}
               onError={() => setReady(old => {
                 const copy = { ...old };
@@ -118,6 +122,8 @@ export function RankingVehicleSpotlight({ items, photos, viewerId, onOpen }: Spo
               <button type="button" className="nvu-spotlight-toggle"
                 aria-label={paused ? "Retomar apresentação" : "Pausar apresentação"}
                 aria-pressed={paused} onClick={() => { if (!leaving) setPaused(value => !value); }} />
+              {/* Só a colocação fica no canto superior esquerdo da foto; motorista e veículo continuam embaixo. */}
+              <span className="nvu-spotlight-place" aria-hidden="true">{i === 0 && <GamerCrown />}{i + 1}º lugar</span>
               <button type="button" className="nvu-spotlight-driver"
                 aria-label={`${i + 1}º lugar: ${item.name}, ${photo.name}. Ver perfil.`}
                 onClick={() => onOpen(item, i + 1)}>
@@ -125,12 +131,12 @@ export function RankingVehicleSpotlight({ items, photos, viewerId, onOpen }: Spo
                   alt="" wrapperClassName="nvu-spotlight-avatar" className="object-cover"
                   fallback={<span>{name.slice(0, 2)}</span>} />
                 <span className="nvu-spotlight-caption">
-                  <span>{i === 0 && <GamerCrown />}{i + 1}º lugar</span>
                   <strong>{name}</strong>
                   <span>{photo.name}</span>
                 </span>
               </button>
             </>}
+            </div>
           </div>
         );
       })}

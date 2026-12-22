@@ -104,7 +104,7 @@ html.dark:root body :is(.nvu-workspace-shell:has([data-nvu-active-route] :is(.nv
 /* Cabeçalho: o mesmo fundo do topo da página, opaco (o conteúdo rola por baixo). */
 html.dark:root:not([data-nvu-arena-hero=photo]) body :is(.nvu-workspace-shell:has([data-nvu-active-route] :is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
   .nvu-workspace-shell:not(:has([data-nvu-retained-route])):has(:is(.nvu-cg[data-cg-active="true"],[data-gx="portrait"])),
-  .nvu-workspace-shell:has([data-gx="portrait"]:not([data-nvu-retained-route] *))) header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]) {
+  .nvu-workspace-shell:has([data-gx="portrait"]:not([data-nvu-retained-route] *))) header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]):not([data-nvu-ranking-chrome]) {
   background: radial-gradient(120% 380px at 50% 110px, rgba(37,41,42,.40), transparent 70%) 0 0 / 100% 100vh no-repeat, #131616 !important;
   border-bottom-color: transparent !important; box-shadow: none !important;
 }
