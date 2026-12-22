@@ -199,6 +199,14 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   }
 }
 
+/* 1.0.713: cartões de Trabalhos ativos. Ao abrir a página (ou torná-la visível, retida), só os cartões perto da tela
+ * passam por estilo, layout e pintura; antes todos passavam no toque, e com dezenas de operações isso era a travada
+ * entre o toque e a página. "auto" guarda a altura real de cada cartão depois de desenhado. */
+.nvu-central-job-list > .nvu-central-operation {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 205px;
+}
+
 .nvu-live-update-status {
   top: max(0.75rem, env(safe-area-inset-top));
   will-change: opacity;

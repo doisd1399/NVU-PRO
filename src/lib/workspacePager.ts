@@ -41,6 +41,25 @@ export function workspacePrerenderOrder(role: WorkspaceDockRole, active: string 
     });
 }
 
+/** 1.0.713: destinos da Central retidos como as páginas da dock. Antes, cada toque em Trabalhos ativos ou na Carteira
+ * montava a página inteira (renderização, estilo e layout de todos os cartões) no próprio toque, e ela era desmontada na
+ * volta; no aparelho isso era a "travada" entre o toque e a página. Retidas e pré-renderizadas ocultas em tempo ocioso,
+ * o toque só torna visível uma árvore pronta. Ficam fora as páginas que dependem do estado de cada abertura (Atribuir,
+ * um formulário; Parcerias, que abre um item pelo estado da rota). */
+export const WORKSPACE_RETAINED_SUBPAGES: Readonly<Record<WorkspaceDockRole, readonly string[]>> = {
+  admin: ["/admin/trabalhos-ativos", "/admin/recompensas"],
+  driver: [],
+};
+
+/** Ordem da pré-renderização: na Central, a página vizinha do arraste primeiro, depois os destinos mais tocados da Central
+ * e então o resto da dock; nas outras páginas, as subpáginas por último. */
+export function workspacePrerenderQueue(role: WorkspaceDockRole, active: string | null | undefined): WorkspacePrerenderTarget[] {
+  const dock = workspacePrerenderOrder(role, active);
+  const subpages = WORKSPACE_RETAINED_SUBPAGES[role].map(pathname => ({ id: "dashboard" as WorkspaceDockId, pathname, key: workspaceEntryKey(pathname, null, role) }));
+  if (active !== "dashboard" || !subpages.length) return [...dock, ...subpages];
+  return [...dock.slice(0, 2), ...subpages, ...dock.slice(2)];
+}
+
 /** Velocidade (px/ms) do dedo nos últimos ~100 ms de movimento; positiva para a direita. `releasedAt` é o instante em
  * que o dedo saiu da tela: se ele ficou parado antes de soltar (mais de 100 ms sem mover), a velocidade é zero. */
 export function releaseVelocity(samples: ReadonlyArray<{ x: number; t: number }>, releasedAt?: number, windowMs = 100): number {

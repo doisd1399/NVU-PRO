@@ -45,7 +45,7 @@ html.nvu-pager-active [data-nvu-swipe-page][data-nvu-preview] {
 html.nvu-pager-active [data-nvu-swipe-page] { overflow-anchor: none; transition: none !important; }
 html.nvu-pager-active .nvu-ranking-overlay { overflow-anchor: none; }
 /* Dock única: com o Ranking aberto sobre uma página, a dock do layout fica por cima e não se move no arraste. */
-html.nvu-pager-active [data-nvu-swipe-page] :is(.nvu-content-auto,.nvu-content-auto-lg) {
+html.nvu-pager-active [data-nvu-swipe-page] :is(.nvu-content-auto,.nvu-content-auto-lg,.nvu-central-job-list > .nvu-central-operation) {
   content-visibility: visible;
 }
 

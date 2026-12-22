@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useOperationalStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
@@ -20,6 +20,16 @@ export default function ActiveJobs() {
   const [filterIds, setFilterIds] = useState<string[] | null>(() => { const ids = (location.state as { filterIds?: unknown } | null)?.filterIds; return Array.isArray(ids) && ids.length ? ids.map(String) : null; });
   const me = activeCompanyId || "", ownCompany = companies.find(item => item.id === me) || allCompanies.find(item => item.id === me);
   const [resultsId, setResultsId] = useState<string | null>(null);
+  // 1.0.713: a página fica retida (e pré-renderizada) entre as visitas. Cada navegação nova até ela começa como uma
+  // abertura: a lista completa, ou só os trabalhos do aviso quando o assistente de voz os enviou no estado da rota.
+  const openedKey = useRef(location.key);
+  useEffect(() => {
+    if (openedKey.current === location.key) return;
+    openedKey.current = location.key;
+    const ids = (location.state as { filterIds?: unknown } | null)?.filterIds;
+    setFilterIds(Array.isArray(ids) && ids.length ? ids.map(String) : null);
+    setResultsId(null);
+  }, [location.key]);
   useScrollTopOnViewChange(resultsId);
   return <div className="nvu-central-page nvu-b2p" data-gx-page={resultsId ? "results" : "jobs"}><GestaoThemeMarker /><div className="nvu-central-stack">
     <PageHeader title={resultsId ? "Resultados" : "Trabalhos ativos"} description={resultsId ? "Ganhos e ritmo da operação." : "Operações em andamento."} companyName={String(ownCompany?.companyName || ownCompany?.fleetName || "")}

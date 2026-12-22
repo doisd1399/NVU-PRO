@@ -52,7 +52,9 @@ type SummaryPeriod = "semana" | "mensal" | "personalizado";
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" });
 const dayFormat = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
 const monthFormat = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", month: "long", year: "numeric" });
-const dateKey = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+// 1.0.713: um formatador só (criar um Intl.DateTimeFormat a cada chamada custava vários ms por render da Central no aparelho).
+const dateKeyFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" });
+const dateKey = (date: Date) => dateKeyFormat.format(date);
 
 function savedSummaryPeriod(key: string, companyId: string) {
   try {

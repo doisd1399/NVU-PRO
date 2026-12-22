@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { KeyRound, Container } from "lucide-react";
 import { useOperationalStore, useSessionStore } from "../../context/AppContext";
@@ -10,6 +10,7 @@ import { SimulatorSelectionModal } from "../../components/SimulatorSelectionModa
 import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
 import { isTrailerlessSimulator } from "../../lib/resolveSimulator";
 import { commitNavigation } from "../../lib/navigationTransition";
+import { afterBootSettled } from "../../lib/bootScheduler";
 import { fleetPanels } from "../../lib/fleetPanels";
 import OperationsTab from "./fleet/OperationsTab";
 import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
@@ -60,6 +61,35 @@ export default function Fleet() {
   const visited = useRef(new Set<Tab>()), visitedFleet = useRef(new Set<FleetTab>());
   visited.current.add(activeTab);
   if (activeTab === "fleet") visitedFleet.current.add(activeFleetTab);
+  // 1.0.713: as ferramentas mais tocadas da Central (Operações, Equipes, Frota) são montadas ocultas em tempo ocioso, uma
+  // por vez, depois da abertura. O toque só torna visível um painel pronto; antes, o primeiro toque montava o painel inteiro
+  // no próprio toque. Painéis ocultos não rodam efeitos (sem escutas a mais) até aparecerem.
+  const [prerenderedFleet, setPrerenderedFleet] = useState<ReadonlySet<FleetTab>>(() => new Set());
+  const centralVisible = activeTab === "operations" && Boolean(activeCompanyId);
+  useEffect(() => {
+    if (!centralVisible) return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (connection?.saveData) return;
+    const queue: FleetTab[] = (["contracts", "drivers", "vehicles"] as FleetTab[]).filter(tab => !visitedFleet.current.has(tab) && !prerenderedFleet.has(tab));
+    if (!queue.length) return;
+    let stopped = false, cancelIdle: (() => void) | null = null;
+    const idle = (run: () => void) => {
+      const api = window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+      if (api.requestIdleCallback) { const id = api.requestIdleCallback(run, { timeout: 1500 }); return () => api.cancelIdleCallback?.(id); }
+      const timer = window.setTimeout(run, 120); return () => window.clearTimeout(timer);
+    };
+    const tab = queue[0];
+    const cancelBoot = afterBootSettled("fleet-panel-prerender", () => {
+      cancelIdle = idle(() => {
+        // O código precisa estar carregado: um painel oculto não pode suspender a Central visível.
+        void loaders[tab]().then(() => {
+          if (!stopped) startTransition(() => setPrerenderedFleet(current => new Set(current).add(tab)));
+        }, () => undefined);
+      });
+    });
+    return () => { stopped = true; cancelBoot(); cancelIdle?.(); };
+  }, [centralVisible, prerenderedFleet]);
+  const fleetMounted = (tab: FleetTab) => visitedFleet.current.has(tab) || prerenderedFleet.has(tab);
   const [simulatorOpen, setSimulatorOpen] = useState(false);
   const [recruitmentFormOpen, setRecruitmentFormOpen] = useState(false);
   const [tripDetailsOpen, setTripDetailsOpen] = useState(false);
@@ -144,10 +174,10 @@ export default function Fleet() {
           {visited.current.has("hr") && <RetainedPanel active={activeTab === "hr"}>{recruitmentPanel}</RetainedPanel>}
           {visited.current.has("history") && <RetainedPanel active={activeTab === "history"}>{historyPanel}</RetainedPanel>}
           {visited.current.has("reports") && <RetainedPanel active={activeTab === "reports"}>{reportsPanel}</RetainedPanel>}
-          {visited.current.has("fleet") && <RetainedPanel active={activeTab === "fleet"}>
-            {visitedFleet.current.has("drivers") && <RetainedPanel active={activeFleetTab === "drivers"}>{driversPanel}</RetainedPanel>}
-            {visitedFleet.current.has("contracts") && <RetainedPanel active={activeFleetTab === "contracts"}>{contractsPanel}</RetainedPanel>}
-            {visitedFleet.current.has("vehicles") && <RetainedPanel active={activeFleetTab === "vehicles"}>{vehiclesPanel}</RetainedPanel>}
+          {(visited.current.has("fleet") || prerenderedFleet.size > 0) && <RetainedPanel active={activeTab === "fleet"}>
+            {fleetMounted("drivers") && <RetainedPanel active={activeFleetTab === "drivers"}>{driversPanel}</RetainedPanel>}
+            {fleetMounted("contracts") && <RetainedPanel active={activeFleetTab === "contracts"}>{contractsPanel}</RetainedPanel>}
+            {fleetMounted("vehicles") && <RetainedPanel active={activeFleetTab === "vehicles"}>{vehiclesPanel}</RetainedPanel>}
             {!trailerless && visitedFleet.current.has("trailers") && <RetainedPanel active={activeFleetTab === "trailers"}>{trailersPanel}</RetainedPanel>}
           </RetainedPanel>}
         </>}

@@ -4,9 +4,10 @@ import { PanelLoading } from "./RetainedPanel";
 import { WorkspacePageHiddenContext } from "./workspacePageVisibility";
 import { afterBootSettled } from "../../lib/bootScheduler";
 import { workspaceDockActive, type WorkspaceDockRole } from "../../lib/workspaceDock";
-import { workspaceEntryKey, workspacePrerenderOrder } from "../../lib/workspacePager";
+import { WORKSPACE_RETAINED_SUBPAGES, workspaceEntryKey, workspacePrerenderQueue } from "../../lib/workspacePager";
 
-const retainedPaths = new Set(["/admin/fleet", "/admin/history", "/admin/reports", "/admin/news", "/driver/profile", "/driver/history", "/driver/reports", "/driver/news"]);
+const retainedPaths = new Set(["/admin/fleet", "/admin/history", "/admin/reports", "/admin/news", "/driver/profile", "/driver/history", "/driver/reports", "/driver/news",
+  ...WORKSPACE_RETAINED_SUBPAGES.admin, ...WORKSPACE_RETAINED_SUBPAGES.driver]);
 
 type LocationValue = ContextType<typeof UNSAFE_LocationContext>;
 type RouteValue = ContextType<typeof UNSAFE_RouteContext>;
@@ -51,7 +52,8 @@ export function requestWorkspacePrerender(): void {
  * Each inactive entry sees its own location, never another page's route state.
  * 1.0.699+: one entry per dock page (the driver Painel tabs and the company Central/Perfil are separate pages) and the
  * dock pages are pre-rendered in hidden Activity after the opening, nearest first, so the lateral swipe can show the
- * neighbour page under the finger from the first frame. */
+ * neighbour page under the finger from the first frame.
+ * 1.0.713: the Central destinations listed in WORKSPACE_RETAINED_SUBPAGES are retained and pre-rendered the same way. */
 /** `preload` carrega o código da página antes da pré-renderização (os layouts passam o routePreload; fica fora deste
  * módulo para ele não depender de todas as páginas do app). */
 export function RetainedWorkspaceOutlet({ scope, role, leading, preload, frame }: {
@@ -95,13 +97,13 @@ export function RetainedWorkspaceOutlet({ scope, role, leading, preload, frame }
   const activeDock = workspaceDockActive(location.pathname, location.state, resolvedRole);
   useEffect(() => {
     if (!retained || !cache.current.routes) return;
-    const next = workspacePrerenderOrder(resolvedRole, activeDock).find(target => retainedPaths.has(target.pathname) && !cache.current.entries.has(target.key));
+    const next = workspacePrerenderQueue(resolvedRole, activeDock).find(target => retainedPaths.has(target.pathname) && !cache.current.entries.has(target.key));
     if (!next) return;
     let cancelled = false;
     let cancelIdle: (() => void) | null = null;
     const add = () => {
       if (cancelled || cache.current.entries.has(next.key)) return;
-      const prerendered: Location = { pathname: next.pathname, search: "", hash: "", state: next.state ?? null, key: `nvu-prerender-${next.id}` };
+      const prerendered: Location = { pathname: next.pathname, search: "", hash: "", state: next.state ?? null, key: `nvu-prerender-${next.key}` };
       cache.current.entries.set(next.key, { path: next.pathname, dock: next.id, context: { location: prerendered, navigationType: locationContext.navigationType }, prerendered: true });
       startTransition(() => setPrerenderTick(value => value + 1));
     };
