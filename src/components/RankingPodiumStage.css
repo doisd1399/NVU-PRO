@@ -62,5 +62,9 @@ html:root:not(.dark) body .nvu-ranking-page.nvu-gamer-ranking .nvu-premium-podiu
 }
 /* Claro: faixas de luz atrás do pódio mais suaves. */
 html:root:not(.dark) body .nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-backdrop { opacity: .68; }
-/* Claro: título da página em cinza-escuro em vez de preto. */
-html:root:not(.dark) body .nvu-ranking-page.nvu-ranking-page .nvu-ranking-title-copy h1 { color: #464e50 !important; }
+/* Claro: título da página e títulos de seção em cinza (não preto), ainda legíveis sobre o fundo claro. */
+html:root:not(.dark) body .nvu-ranking-page.nvu-ranking-page :is(.nvu-ranking-title-copy h1, .nvu-gamer-top-title > strong, .nvu-gamer-section-title, .nvu-gamer-previous-heading > h2) { color: #656e70 !important; }
+/* O título é pintado por degradê (texto recortado): no claro o degradê também fica cinza. */
+html:root:not(.dark) body .nvu-ranking-page.nvu-ranking-page .nvu-ranking-title-copy h1 {
+  background-image: linear-gradient(#768082, #5b6466) !important; -webkit-background-clip: text; background-clip: text;
+}
