@@ -3,6 +3,8 @@ import { StableImage } from "./common/StableImage";
 import { GamerCrown, rankingMetal } from "./RankingGamerDecor";
 import { rankingCompanyDisplayName, rankingDisplayName } from "../lib/rankingDisplayName";
 import "./RankingPremiumPodium.css";
+import { RankingVehicleSpotlight } from "./RankingVehicleSpotlight";
+import type { PodiumPhoto } from "../hooks/useRankingVehiclePhotoPrefetch";
 
 export interface RankingPodiumItem {
   id: string;
@@ -13,6 +15,9 @@ export interface RankingPodiumItem {
 }
 interface RankingPremiumPodiumProps {
   items: RankingPodiumItem[];
+  photos?: ReadonlyMap<string, PodiumPhoto>;
+  scopeKey?: string;
+  suspended?: boolean;
   viewerId?: string;
   assetType: "driver" | "company";
   formatCurrency: (item: RankingPodiumItem) => string;
@@ -49,13 +54,14 @@ function PodiumPlinth() {
   </span>;
 }
 
-/** Theme-aware sculpted bases and live participant images, with no winner outline. */
+/** Theme-aware sculpted bases and live participant images, with the original three positions. */
 const RankingPremiumPodium = memo(function RankingPremiumPodium({
-  items, viewerId, assetType, formatCurrency, onOpen,
+  items, viewerId, assetType, formatCurrency, onOpen, photos, scopeKey, suspended,
 }: RankingPremiumPodiumProps) {
   return (
-    <div className="nvu-premium-podium" data-testid="ranking-premium-podium" role="group" aria-label="Pódio do ranking">
+    <div className="nvu-premium-podium" data-asset={assetType} data-testid="ranking-premium-podium" role="group" aria-label="Pódio do ranking">
       <div className="nvu-podium-scene">
+        {assetType === "driver" && <div className="nvu-podium-backdrop" aria-hidden="true"><i /><i /><i /></div>}
         {slots.map(({ rank, index }) => {
           const item = items[index];
           const fullName = String(item?.name || "");
@@ -103,6 +109,12 @@ const RankingPremiumPodium = memo(function RankingPremiumPodium({
           );
         })}
       </div>
+      {assetType === "driver" && !suspended && (
+        <RankingVehicleSpotlight
+          key={JSON.stringify([scopeKey, viewerId, ...items.slice(0, 3).map(item => [item.id, item.companyId])])}
+          items={items} photos={photos} viewerId={viewerId} onOpen={onOpen}
+        />
+      )}
     </div>
   );
 });

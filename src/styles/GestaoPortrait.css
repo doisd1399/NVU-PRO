@@ -277,12 +277,10 @@ html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):
 
 /* ── Ranking (pódio com o formato original; só cores, molduras, números e lista) ── */
 html.dark:root body .nvu-ranking-page.nvu-gx-scope:has(> [data-gx="portrait"]) {
-  background: radial-gradient(120% 380px at 50% 110px, rgba(37,41,42,.40), transparent 70%) no-repeat,
-    radial-gradient(90% 260px at 50% 330px, rgba(44,50,51,.18), transparent 72%) no-repeat,
-    linear-gradient(180deg,#131616 0,#131516 150px,#121515 420px,#121415 100%) !important;
+  background: var(--ranking-wall) !important;
 }
 html.dark:root body .nvu-ranking-page.nvu-gx-scope:has(> [data-gx="portrait"]) :is(.nvu-ranking-app-header, .nvu-ranking-header) {
-  background: radial-gradient(120% 380px at 50% 110px, rgba(37,41,42,.40), transparent 70%) 0 0 / 100% 100vh no-repeat, #131616 !important; border-bottom-color: transparent !important;
+  background: var(--ranking-wall) !important; border-bottom-color: transparent !important;
 }
 html.dark:root body .nvu-ranking-page.nvu-gx-scope:has(> [data-gx="portrait"]) .nvu-ranking-header { background: transparent !important; }
 html.dark:root body .nvu-ranking-page.nvu-gx-scope:has(> [data-gx="portrait"]) .nvu-workspace-dock-region nav.nvu-driver-dock {
@@ -297,8 +295,6 @@ html:root:not(.dark) body .nvu-ranking-page.nvu-gx-scope:has(> [data-gx="portrai
 html:root:not(.dark) body .nvu-ranking-page.nvu-gx-scope:has(> [data-gx="portrait"]) .nvu-ranking-header { background: transparent !important; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-ranking-title-copy h1 { font: italic 800 26.5px/1 var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; font-stretch: 80%; letter-spacing: .2px; text-transform: uppercase; color: var(--gx-text) !important; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-ranking-title-copy p { color: var(--gx-muted) !important; font: 500 14px/1.2 var(--rh-ui, "Urbanist", sans-serif) !important; }
-html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-gamer-filter-summary { --gx-cut: 8px; border: 1px solid var(--gx-edge) !important; border-radius: 0 !important; background: var(--gx-fill-in) !important; color: var(--gx-text) !important;
-  clip-path: polygon(var(--gx-cut) 0,100% 0,100% calc(100% - var(--gx-cut)),calc(100% - var(--gx-cut)) 100%,0 100%,0 var(--gx-cut)); }
 /* títulos de seção: TOP 3 · Classificação · Período concluído */
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) :is(.nvu-gamer-top-title, .nvu-gamer-section-heading, .nvu-gamer-previous-heading) { display: flex !important; align-items: center; gap: 10px; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) :is(.nvu-gamer-top-title, .nvu-gamer-section-heading, .nvu-gamer-previous-heading)::before {

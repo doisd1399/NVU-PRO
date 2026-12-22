@@ -65,7 +65,7 @@ html.dark:root body .nvu-ranking-overlay.nvu-ranking-overlay.nvu-ranking-overlay
 html:root:not(.dark) body .nvu-ranking-overlay.nvu-ranking-overlay.nvu-ranking-overlay { background: #eff1f1 !important; }
 /* Cabeçalho do layout sobre o Ranking com o mesmo fundo que ele tem nas outras páginas da dock (não um bloco mais escuro). */
 html.dark:root body header[data-nvu-ranking-chrome][data-nvu-ranking-chrome][data-nvu-ranking-chrome]:is(.nvu-native-header, .nvu-admin-header) {
-  background: radial-gradient(120% 380px at 50% 110px, rgba(37,41,42,.40), transparent 70%) 0 0 / 100% 100vh no-repeat, #131616 !important;
+  background: var(--ranking-wall) !important;
   border-bottom-color: transparent !important; box-shadow: none !important;
 }
 html:root:not(.dark) body header[data-nvu-ranking-chrome][data-nvu-ranking-chrome][data-nvu-ranking-chrome]:is(.nvu-native-header, .nvu-admin-header) {

@@ -1136,7 +1136,7 @@ export default function RankingGlobal() {
   // A newly calculated subset must wait for complete comparative sources;
   // otherwise a partial company read can falsely appear as a first place.
   const rankingReady = rankingData.length > 0 || preparedLiveRanking;
-  useRankingVehiclePhotoPrefetch(rankingData, {
+  const podiumPhotos = useRankingVehiclePhotoPrefetch(rankingData, {
     viewerId: currentUser?.id, simulatorId: simulator,
     companies: companies as Record<string, any>[], simulators: simulators as unknown as Record<string, any>[],
   }, rankingReady && rankingType !== "entre");
@@ -1475,6 +1475,9 @@ export default function RankingGlobal() {
           {(viewType === "podio" || horizontalRanking) && <div className="nvu-gamer-top">
             <div className="nvu-gamer-top-title"><strong>TOP 3</strong><span>Destaques do período</span></div>
             <RankingPremiumPodium
+              scopeKey={rankingCacheKey}
+              photos={podiumPhotos}
+              suspended={filtersExpanded || !!selectedParticipant || isSimulatorModalOpen}
               items={rankingData}
               viewerId={currentUser?.id}
               assetType={rankingType === "entre" ? "company" : "driver"}

@@ -1,0 +1,139 @@
+import React, { useEffect, useRef, useState } from "react";
+import type { PodiumPhoto } from "../hooks/useRankingVehiclePhotoPrefetch";
+import { rankingDisplayName } from "../lib/rankingDisplayName";
+import { StableImage } from "./common/StableImage";
+import { GamerCrown } from "./RankingGamerDecor";
+import type { RankingPodiumItem } from "./RankingPremiumPodium";
+import "./RankingVehicleSpotlight.css";
+
+interface SpotlightProps {
+  items: RankingPodiumItem[];
+  photos?: ReadonlyMap<string, PodiumPhoto>;
+  viewerId?: string;
+  onOpen: (item: RankingPodiumItem, rank: number) => void;
+}
+
+const OPENING = 5000;
+const BETWEEN = 3000;
+const REVEAL = 600;
+const HOLD = 4000;
+
+type Frame = { phase: "podium" | "show" | "exit"; index: number };
+const initial: Frame = { phase: "podium", index: -1 };
+
+// The podium stays mounted as the layout anchor. No timeouts or network work per frame.
+export function RankingVehicleSpotlight({ items, photos, viewerId, onOpen }: SpotlightProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [ready, setReady] = useState<Record<number, { revision: string; ratio: number }>>({});
+  const [frame, setFrame] = useState(initial);
+  const active = frame.phase === "podium" ? -1 : frame.index;
+  const leaving = frame.phase === "exit";
+  const [paused, setPaused] = useState(false);
+  const drivers = items.slice(0, 3);
+  const available = drivers.map((item, i) => {
+    const photo = photos?.get(item.id);
+    return !!photo && photo.revision === ready[i]?.revision;
+  });
+  const playable = useRef(available);
+  playable.current = available;
+
+  useEffect(() => {
+    const node = host.current!;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)");
+    let inView = true;
+    const sync = () => setVisible(inView && !document.hidden && !motion.matches);
+    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      sync();
+    });
+    observer?.observe(node);
+    motion.addEventListener("change", sync);
+    document.addEventListener("visibilitychange", sync);
+    sync();
+    return () => {
+      observer?.disconnect();
+      motion.removeEventListener("change", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, []);
+
+  const hasPhoto = available.some(Boolean);
+  const showing = visible && !!available[active];
+  useEffect(() => {
+    if (!visible || !hasPhoto || (active >= 0 && !showing)) {
+      setFrame(initial);
+      setPaused(false);
+      return;
+    }
+    if (paused) return;
+    const delay = frame.phase === "show" ? REVEAL + HOLD
+      : frame.phase === "exit" ? REVEAL
+      : frame.index < 0 ? OPENING : BETWEEN;
+    const timer = window.setTimeout(() => {
+      if (frame.phase === "show") {
+        setFrame({ phase: "exit", index: frame.index });
+      } else if (frame.phase === "exit") {
+        setFrame(playable.current.slice(frame.index + 1).some(Boolean)
+          ? { phase: "podium", index: frame.index } : initial);
+      } else {
+        const index = playable.current.findIndex((ok, i) => ok && i > frame.index);
+        setFrame(index < 0 ? initial : { phase: "show", index });
+      }
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [visible, hasPhoto, frame, active, showing, paused]);
+
+  useEffect(() => {
+    const podium = host.current?.previousElementSibling;
+    if (!showing || !(podium instanceof HTMLElement)) return;
+    podium.inert = true;
+    return () => { podium.inert = false; };
+  }, [showing]);
+
+  return (
+    <div ref={host} className="nvu-spotlight" data-showing={showing || undefined}>
+      {visible && drivers.map((item, i) => {
+        const photo = photos?.get(item.id);
+        if (!photo) return null;
+        const current = showing && i === active;
+        const name = rankingDisplayName(item.name);
+        return (
+          <div key={JSON.stringify([item.id, photo.revision])}
+            className="nvu-spotlight-slide"
+            data-phase={current ? (leaving ? "exit" : "show") : "waiting"}
+            data-portrait={ready[i]?.ratio < 1.15 || undefined}
+            aria-hidden={!current}>
+            <img className="nvu-spotlight-vehicle" src={photo.src} alt="" decoding="async"
+              onLoad={({ currentTarget: image }) => {
+                const ratio = image.naturalWidth / image.naturalHeight;
+                setReady(old => ({ ...old, [i]: { revision: photo.revision, ratio } }));
+              }}
+              onError={() => setReady(old => {
+                const copy = { ...old };
+                delete copy[i];
+                return copy;
+              })} />
+            {current && <>
+              <button type="button" className="nvu-spotlight-toggle"
+                aria-label={paused ? "Retomar apresentação" : "Pausar apresentação"}
+                aria-pressed={paused} onClick={() => { if (!leaving) setPaused(value => !value); }} />
+              <button type="button" className="nvu-spotlight-driver"
+                aria-label={`${i + 1}º lugar: ${item.name}, ${photo.name}. Ver perfil.`}
+                onClick={() => onOpen(item, i + 1)}>
+                <StableImage src={item.logo} persistentViewerId={viewerId} persistentAssetId={`driver:${item.id}`}
+                  alt="" wrapperClassName="nvu-spotlight-avatar" className="object-cover"
+                  fallback={<span>{name.slice(0, 2)}</span>} />
+                <span className="nvu-spotlight-caption">
+                  <span>{i === 0 && <GamerCrown />}{i + 1}º lugar</span>
+                  <strong>{name}</strong>
+                  <span>{photo.name}</span>
+                </span>
+              </button>
+            </>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

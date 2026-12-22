@@ -1,0 +1,121 @@
+/* Only the TOP 3 is composited. The grid and its original buttons define the height. */
+.nvu-premium-podium[data-asset="driver"] { position: relative; isolation: isolate; }
+/* Match the outer gutter without bleeding into the landscape leaderboard. */
+.nvu-gamer-content { --stage-gutter: 14px; }
+@media (max-width: 380px) { .nvu-gamer-content { --stage-gutter: 10px; } }
+@media (min-width: 620px) { .nvu-gamer-content { --stage-gutter: 0px; } }
+.nvu-podium-backdrop { display: none; }
+.dark .nvu-gamer-ranking .nvu-podium-backdrop {
+  display: flex; position: absolute; inset: 0 calc(-1 * var(--stage-gutter, 0px)) -13px; z-index: -1;
+  justify-content: flex-end; overflow: hidden; pointer-events: none;
+  mask-image: linear-gradient(black 86%, transparent);
+  background: radial-gradient(ellipse at 50% 89%, #00eee439, transparent 63%),
+    radial-gradient(ellipse 60% 8% at 50% 92%, #21d6d338, transparent);
+}
+.nvu-podium-backdrop i {
+  flex: 0 0 16%; height: 86%; margin-right: 8%;
+  transform: skewX(-34deg) translateX(-30%); transform-origin: center top;
+  background: linear-gradient(144deg,#132c2c 0%,#071718ec 39%,#0f3433a8 70%,transparent);
+  border-top: 1px solid #7ffbfbb3;
+  border-left: 1px solid #31ffef9e;
+  box-shadow: inset 2px 1px 6px #00ffeb33, 5px 5px 9px #0008;
+  mask-image: linear-gradient(black 43%,transparent);
+}
+.nvu-podium-backdrop i:last-child { margin-right: 0; }
+.dark .nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-gold {
+  --podium-deck: #18817f;
+}
+html.dark:root body .nvu-ranking-page.nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-slot .nvu-podium-portrait-shell {
+  border-radius: clamp(12px,3.65cqw,22px) !important;
+  clip-path: none !important;
+  background: linear-gradient(145deg,#d9f9fa80 0%,#334646a6 9%,#181f20af 44%,#455a5b94 83%,#dfffff42) !important;
+  border-color: #cee9ec50 !important;
+  box-shadow: inset 1px 1px 2px #fff8,inset -1px -1px 2px #dfffff75,inset 0 0 7px #000a,0 4px 7px #0006 !important;
+}
+html.dark:root body .nvu-ranking-page.nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-slot.nvu-podium-gold .nvu-podium-portrait-shell {
+  border-color: #62fff7 !important;
+  box-shadow: inset 1px 1px 2px white,inset 0 0 9px #00ffeeae,0 3px 16px #0effee69 !important;
+}
+.nvu-spotlight {
+  pointer-events: none; position: absolute; inset: -11px calc(-1 * var(--stage-gutter, 0px)) -11px; z-index: 2;
+  overflow: hidden; isolation: isolate;
+  mask-image: linear-gradient(transparent,black 5% 93%, transparent);
+}
+/* Hide the crown and floor reflections behind the feathered photo edges after the wipe. */
+.nvu-premium-podium:has(.nvu-spotlight-slide[data-phase="show"]) .nvu-podium-scene {
+  visibility: hidden; transition: visibility 0s .6s;
+}
+.nvu-spotlight-slide {
+  position: absolute; inset: 0; visibility: hidden;
+  background: linear-gradient(180deg,#142629,#0b171a 60%,#101819);
+  color: white; text-align: left; --reveal: .6s;
+}
+.nvu-spotlight-slide:not([data-phase="waiting"]) { visibility: visible; pointer-events: auto; }
+.nvu-spotlight-slide[data-phase="show"] { animation: ranking-open var(--reveal) ease-in-out both; }
+.nvu-spotlight-slide[data-phase="exit"] { animation: ranking-close var(--reveal) ease-in-out both; }
+.nvu-spotlight-slide::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 5%;
+  background: linear-gradient(90deg,#0b2025bd,#26ffed6b,transparent);
+  box-shadow: -2cqw 0 #0be4d721,2cqw 0 #0be4d72e;
+  pointer-events: none;
+}
+.nvu-spotlight-slide[data-phase="show"]::after { animation: ranking-sweep var(--reveal) ease-in-out both; }
+.nvu-spotlight-slide[data-phase="exit"]::after { animation: ranking-return var(--reveal) ease-in-out both; }
+@keyframes ranking-open {
+  from { clip-path: polygon(132% 0,132% 0,101% 100%,101% 100%); }
+  to { clip-path: polygon(0 0,132% 0,101% 100%,-31% 100%); }
+}
+@keyframes ranking-close {
+  from { clip-path: polygon(0 0,132% 0,101% 100%,-31% 100%); }
+  to { clip-path: polygon(132% 0,132% 0,101% 100%,101% 100%); }
+}
+@keyframes ranking-return {
+  from { transform: translateX(-510%) skewX(-31deg); }
+  to { transform: translateX(2300%) skewX(-31deg); }
+}
+@keyframes ranking-sweep {
+  from { transform: translateX(2300%) skewX(-31deg); }
+  to { transform: translateX(-510%) skewX(-31deg); }
+}
+.nvu-spotlight-vehicle {
+  display: block; position: absolute; right: 0; width: auto; max-width: none; height: 100%;
+  object-fit: contain; object-position: right center;
+  mask-image: linear-gradient(transparent, #0002 6%, #000b 17%, black 29% 80%,transparent),
+    linear-gradient(to right,transparent,black 16%);
+  mask-composite: intersect;
+}
+.nvu-spotlight-slide[data-portrait] .nvu-spotlight-vehicle { right: 0; max-width: 57%; }
+.nvu-spotlight-slide:not([data-phase="waiting"]) .nvu-spotlight-vehicle {
+  animation: ranking-dolly 5.2s ease-in-out both; transform-origin: 67% center;
+}
+@keyframes ranking-dolly { from { transform: scale(1); } to { transform: scale(1.025); } }
+.nvu-spotlight-toggle {
+  position: absolute; inset: 0; width: 100%; cursor: pointer;
+  background: linear-gradient(90deg,#071214 1%,#081517b5 22%,transparent 56%),
+    radial-gradient(ellipse 58% 58% at 10% 94%,#05090afc,#081012c9 50%,transparent);
+}
+.nvu-spotlight-slide:has([aria-pressed="true"]) .nvu-spotlight-vehicle { animation-play-state: paused; }
+.nvu-spotlight-driver {
+  position: absolute; left: max(4%,var(--stage-gutter,0px)); bottom: 10%; width: 44%; min-height: 44px; display: flex;
+  gap: 1.4cqw; align-items: center; text-align: left; padding: 0; color: #fff;
+  text-shadow: 0 1px 4px #000; cursor: pointer;
+}
+.nvu-spotlight-avatar {
+  display: grid; place-items: center; flex: none; width: 11cqw; height: 11cqw;
+  border-radius: 1.6cqw; border: 1px solid #2df3e7; background: #132323; overflow: hidden;
+}
+.nvu-spotlight-caption {
+  display: grid; flex: 1; min-width: 0; gap: .45cqw;
+  text-transform: uppercase; color: #4dfff1;
+  font: italic 700 clamp(10px,2.95cqw,15px)/1.12 var(--rh-saira,"Saira NVU","Urbanist",sans-serif);
+  font-stretch: 90%;
+}
+.nvu-spotlight-caption > * { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.nvu-spotlight-caption > span:first-child { display: flex; align-items: center; gap: .5cqw; letter-spacing: .06em; }
+.nvu-spotlight-caption strong { color: white; font-size: clamp(13px,3.85cqw,20px); font-weight: 800; }
+.nvu-spotlight-caption .nvu-gamer-crown {
+  width: 1em; height: 1em; --rank-metal: currentColor; --rank-lowlight: currentColor; --rank-highlight: currentColor;
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .nvu-spotlight { display: none; }
+}

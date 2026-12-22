@@ -54,6 +54,7 @@ export const auth={currentUser:{uid:users[0].id}},db={},functions={};
 export const warmRankingPhotosForIds=load,warmRankingUserProfiles=load;
 export function useRankingVehiclePhotoPrefetch(){}
 export function NotificationCenter(){return <button aria-label="Notificações"><Bell size={21}/></button>;}
+export function useHostDockCount(){return 0;}
 export function WorkspaceDock(){return <><div className="nvu-workspace-dock-space"/><DriverDock active="ranking" onSelect={id=>window.__dockSelected=id}/></>;}
 export default function Modal({item,rank,onClose}){return <div role="dialog" data-testid="profile-handoff"><span>{item.id} / {rank}</span><button onClick={onClose}>Fechar perfil</button></div>;}
 `;
@@ -341,8 +342,8 @@ try {
         return result;
       });
       console.log("RANKING_PERIOD_THEME",JSON.stringify({width,height,theme,...colors}));
-      // The current Rota theme replaced the former blue-gray elevated surface.
-      assert.equal(colors.panel, theme === "dark" ? "rgb(35, 37, 40)" : "rgb(255, 255, 255)");
+      // Ranking uses the graphite elevated surface defined by the shared theme in index.css.
+      assert.equal(colors.panel, theme === "dark" ? "rgb(34, 37, 38)" : "rgb(255, 255, 255)");
       assert.equal(colors.panel, colors.tokenPanel,"Calendar surface must match the shared elevated token");
       if (theme === "dark") assert.equal(colors.text,colors.tokenText,"Dark calendar text must match the shared text token");
       const luminance = rgb => {
