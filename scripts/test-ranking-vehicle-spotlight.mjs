@@ -83,9 +83,9 @@ try {
   assert.equal(await page.locator(".nvu-gamer-filter-summary").evaluate(el=>getComputedStyle(el).clipPath),"none");
   await advance(1100);
   await page.locator(".nvu-spotlight-vehicle").last().waitFor({state:"attached",timeout:3000});
-  // 1.0.715: pódio por 1,6 s a partir da abertura, 1,4 s entre veículos, 3 s entre voltas; cada veículo 0,56 + 3,6 s.
+  // 1.0.715: pódio por 2,3 s na abertura e entre veículos, 3 s entre voltas; cada veículo 0,56 + 3,6 s.
   for(const rank of [1,2,3]){
-    await advance(rank===1?600:1450,rank);
+    await advance(rank===1?1300:2350,rank);
     await advance(4600);
     await advance(650);
     assert.equal(await podium.locator(".nvu-podium-scene").evaluate(el=>el.inert),false);
@@ -96,15 +96,15 @@ try {
   await current.locator(".nvu-spotlight-toggle").evaluate(el=>el.click());
   await advance(4700);
   await advance(650);
-  await advance(1450,2);
+  await advance(2350,2);
   await current.locator(".nvu-spotlight-driver").evaluate(el=>el.click());
   await advance(1000);
   assert.deepEqual(await page.evaluate(()=>window.opened),["2",2]);
   await change("broken");
-  await advance(600,1);
+  await advance(1300,1);
   await advance(4600);
   await advance(650);
-  await advance(1450,3);
+  await advance(2350,3);
   assert.equal(await current.getAttribute("data-portrait"),"true");
   await page.emulateMedia({reducedMotion:"reduce"});
   await advance(9000);

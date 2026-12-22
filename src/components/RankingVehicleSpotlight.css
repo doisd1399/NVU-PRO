@@ -129,12 +129,12 @@ html:root:not(.dark) .nvu-spotlight { --spot-edge: #eff1f1; }
 .nvu-spotlight-caption {
   display: grid; flex: 1; min-width: 0; gap: .45cqw;
   text-transform: uppercase; color: #4dfff1;
-  font: italic 700 clamp(10px,2.95cqw,15px)/1.12 var(--rh-saira,"Saira NVU","Urbanist",sans-serif);
+  font: italic 700 clamp(9px,2.5cqw,13px)/1.12 var(--rh-saira,"Saira NVU","Urbanist",sans-serif);
   font-stretch: 90%;
 }
 .nvu-spotlight-caption > * { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .nvu-spotlight-caption > span:first-child { display: flex; align-items: center; gap: .5cqw; letter-spacing: .06em; }
-.nvu-spotlight-caption strong { color: white; font-size: clamp(13px,3.85cqw,20px); font-weight: 800; }
+.nvu-spotlight-caption strong { color: white; font-size: clamp(11px,3.3cqw,17px); font-weight: 800; }
 .nvu-spotlight-caption .nvu-gamer-crown {
   width: 1em; height: 1em; --rank-metal: currentColor; --rank-lowlight: currentColor; --rank-highlight: currentColor;
 }
