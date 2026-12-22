@@ -1,7 +1,7 @@
 name: NVU unified 1.0.713 - QA, signed APK and portable Windows
 on:
   push:
-    branches: ['integration/nvu-complete-20261212', 'fix/nvu-b91-ciano-702']
+    branches: ['integration/nvu-complete-20261212', 'fix/nvu-b91-ciano-702', 'test/nvu-ranking-713']
     paths:
       - 'src/**'
       - 'functions/src/**'
