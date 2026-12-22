@@ -1,2 +1,2 @@
-functions:registerGtoProReceipt,functions:registerCanonicalSimpleTrip
-# Autorizado pelo usuário ("Pode publicar"). Fonte 0ee930c, QA focada 49301870840 aprovada. Só as duas funções de registro PRO: rota repetida com o mesmo valor deixa de ser retida; recaptura da mesma tela em menos de 1 min devolve a viagem já registrada. Sem regras, Storage, OTA ou dados alterados.
+functions:registerGtoProReceipt,functions:registerCanonicalSimpleTrip,functions:searchArenaBetaTargets,functions:notifySeniorsOnCompanyCreated
+# Autorizado pelo usuário ("Sim, pode publicar as Functions"). Fonte claude/nvu-gestao-713 (a46f67d), CI unificado #116 aprovado. 1.0.713: registro PRO com as mesmas regras de capacidade do Print (total do trabalho, status sem diferenciar maiúsculas, progresso reconciliado). 1.0.712: seletor da Arena só com empresas ativas e motoristas vinculados, aviso de nova empresa ao Painel Sênior. Sem regras, índices, Storage, OTA ou dados alterados.
