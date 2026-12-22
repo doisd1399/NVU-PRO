@@ -22,3 +22,10 @@
 .nvu-premium-podium .nvu-podium-silver { transform: translateX(var(--podium-fit, 5.5%)); }
 .nvu-premium-podium .nvu-podium-bronze { transform: translateX(calc(-1 * var(--podium-fit, 5.5%))); }
 .nvu-premium-podium :is(.nvu-podium-silver, .nvu-podium-bronze) .nvu-podium-plinth { inset-inline: 0; }
+
+/* Nome do motorista centralizado na face do bloco, no espaço entre o número e a base. */
+.nvu-premium-podium .nvu-podium-name {
+  top: calc(var(--podium-photo-size) - 12px + var(--podium-base-height) * .25 + clamp(22px, 6.4cqw, 30px) * 1.12);
+  bottom: 5px; max-height: none; min-height: 0; margin-block: 0; text-align: center;
+}
+@media (min-width: 620px) { .nvu-premium-podium .nvu-podium-name { bottom: 8px; min-height: 0; } }
