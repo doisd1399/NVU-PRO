@@ -4,6 +4,7 @@ import {
   query,
   where,
   type Firestore,
+  type Query,
   type QueryDocumentSnapshot,
   type QuerySnapshot,
   type Unsubscribe,
@@ -16,8 +17,13 @@ import { tripMatchesReadScope } from "../../lib/tripReadScope";
 import type { TripReadCoverageHandler, TripReadSourceStatus } from "../../lib/tripReadCoverage";
 import { historyReadFailureCode } from "../../lib/historyReadFailure";
 import { inspectLocalTripSync } from "../../lib/localTripSyncDiagnostic";
-import { ScopedHistoryReadProjection } from "../../lib/scopedHistoryReadProjection";
+import {
+  ScopedHistoryReadProjection,
+  normalizeHistoryReadSource,
+  type NormalizedHistorySource,
+} from "../../lib/scopedHistoryReadProjection";
 import { isWithinLaunchWindow } from "../../lib/bootScheduler";
+import { notePerfDataSnapshot } from "../../lib/perfTelemetry";
 
 /**
  * Na abertura do app as escutas de apelidos (driverId, motoristaId, userId, criadoPor…) devolvem em grande parte as
@@ -54,6 +60,123 @@ const ingestSnapshot = (documents: QueryDocumentSnapshot[], authoritative = fals
         }) as Partial<CanonicalTrip> as CanonicalTrip,
     ), undefined, authoritative,
   );
+
+type SharedSourceMeta = { fromCache: boolean; hasPendingWrites: boolean; ids: Set<string> };
+type SharedSourceResult = {
+  docCount: number;
+  normalized: NormalizedHistorySource;
+  /** The authoritative repository ingestion failed: the response is not usable. */
+  ingestError?: unknown;
+  /** A non-authoritative ingestion failed: the history view still works, local commands are unavailable. */
+  storageUnavailable: boolean;
+};
+type SharedSourceConsumer = {
+  begin: (meta: SharedSourceMeta) => boolean;
+  finish: (result: SharedSourceResult) => void;
+  fail: (error: unknown) => void;
+};
+type SharedSource = {
+  consumers: Set<SharedSourceConsumer>;
+  last: { meta: SharedSourceMeta; result: SharedSourceResult } | null;
+  stop: Unsubscribe | null;
+};
+const EMPTY_NORMALIZED: NormalizedHistorySource = { rows: new Map(), rejected: new Set() };
+const sharedHistorySources = new WeakMap<Firestore, Map<string, SharedSource>>();
+
+/**
+ * Central, Operações, Frota, Relatórios e o Ranking leem o mesmo histórico da empresa. Cada leitor abria a própria escuta
+ * e cada resposta era convertida e gravada no repositório uma vez POR LEITOR (no aparelho: ~0,5 s por leitor, com o toque
+ * esperando). Aqui uma única escuta por fonte (usuário + campo + valor) converte e grava cada resposta uma vez e entrega o
+ * resultado a todos os leitores. Um leitor que chega depois recebe a última resposta já pronta, sem refazer o trabalho.
+ * Cada leitor continua dono da própria cobertura e da própria união de fontes; nada é dado como completo antes.
+ */
+function processHistorySourceSnapshot(snapshot: QuerySnapshot): SharedSourceResult {
+  const { fromCache, hasPendingWrites } = snapshot.metadata;
+  const serverConfirmed = !fromCache && !hasPendingWrites;
+  const documents = snapshot.docs.map((document) => ({
+    id: document.id, data: document.data(), hasPendingWrites: document.metadata?.hasPendingWrites,
+  }));
+  const trips = () => documents.map((document) =>
+    ({ ...document.data, id: document.id, physicalDocumentId: document.id }) as Partial<CanonicalTrip> as CanonicalTrip);
+  let ingestError: unknown;
+  let storageUnavailable = false;
+  if (serverConfirmed) {
+    try { canonicalTripRepository.applyServerReadSnapshots(trips(), undefined, true); }
+    catch (error) { ingestError = error ?? new Error("CANONICAL_TRIP_INGEST_FAILED"); }
+  }
+  const normalized = ingestError === undefined
+    ? normalizeHistoryReadSource(documents, { fromCache, hasPendingWrites })
+    : EMPTY_NORMALIZED;
+  if (!serverConfirmed) {
+    try { canonicalTripRepository.applyServerReadSnapshots(trips()); }
+    catch { storageUnavailable = true; }
+  }
+  return { docCount: documents.length, normalized, ingestError, storageUnavailable };
+}
+
+function attachSharedHistorySource(
+  firestore: Firestore, key: string, label: string, buildQuery: () => Query, consumer: SharedSourceConsumer,
+): Unsubscribe {
+  let registry = sharedHistorySources.get(firestore);
+  if (!registry) { registry = new Map(); sharedHistorySources.set(firestore, registry); }
+  const sources = registry;
+  let entry = sources.get(key);
+  if (!entry) {
+    const created: SharedSource = { consumers: new Set(), last: null, stop: null };
+    entry = created;
+    sources.set(key, created);
+    created.stop = onSnapshot(
+      buildQuery(),
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        if (sources.get(key) !== created) return;
+        const meta: SharedSourceMeta = {
+          fromCache: snapshot.metadata.fromCache,
+          hasPendingWrites: snapshot.metadata.hasPendingWrites,
+          ids: new Set(snapshot.docs.map((document) => document.id)),
+        };
+        // Every reader downgrades its coverage before the repository receives this response (same order as before).
+        const accepted = [...created.consumers].filter((reader) => reader.begin(meta));
+        if (!accepted.length) { created.last = null; return; }
+        const startedAt = performance.now();
+        const result = processHistorySourceSnapshot(snapshot);
+        notePerfDataSnapshot(label, result.docCount, performance.now() - startedAt, accepted.length);
+        const last = { meta, result };
+        created.last = last;
+        // Each reader finishes in its own task, so a tap can be handled between readers instead of after all of them.
+        // A newer response supersedes this one; that response already started every reader again.
+        accepted.forEach((reader) => setTimeout(() => {
+          if (created.last === last && created.consumers.has(reader)) reader.finish(result);
+        }, 0));
+      },
+      (error) => {
+        if (sources.get(key) === created) sources.delete(key);
+        created.last = null;
+        const readers = [...created.consumers];
+        created.consumers.clear();
+        readers.forEach((reader) => reader.fail(error));
+      },
+    );
+  }
+  const current = entry;
+  current.consumers.add(consumer);
+  if (current.last) {
+    const last = current.last;
+    // Delivered asynchronously, like a Firestore listener served from its in-memory view.
+    setTimeout(() => {
+      if (!current.consumers.has(consumer) || current.last !== last) return;
+      if (consumer.begin(last.meta)) consumer.finish(last.result);
+    }, 0);
+  }
+  return () => {
+    if (!current.consumers.delete(consumer)) return;
+    if (current.consumers.size) return;
+    if (sources.get(key) === current) sources.delete(key);
+    current.last = null;
+    current.stop?.();
+    current.stop = null;
+  };
+}
 
 /** Authorized server listeners; every document is normalized into the repository. */
 export function listenCanonicalTripsForScope(
@@ -222,6 +345,79 @@ export function listenCanonicalTripsForScope(
     if (failedSources.has(source)) state.status = "failed";
     emitCoverage();
   };
+  const beginShared = (source: string, meta: SharedSourceMeta): boolean => {
+    if (closed) return false;
+    if (clean(getCurrentUser()?.uid) !== authenticatedUserId) {
+      fail(source, new Error("CANONICAL_TRIP_AUTH_SCOPE_CHANGED"));
+      return false;
+    }
+    const state = sourceStates.get(source)!;
+    state.ids = meta.ids;
+    state.fromCache = meta.fromCache;
+    state.hasPendingWrites = meta.hasPendingWrites;
+    state.status = !meta.fromCache && !meta.hasPendingWrites ? "server" : meta.hasPendingWrites ? "pending" : "cache";
+    state.rejectedRows = 0;
+    state.errorCode = undefined;
+    confirmedSources.delete(source);
+    onServerConfirmed?.(false);
+    emitCoverage();
+    return true;
+  };
+  const finishShared = (source: string, meta: SharedSourceMeta, result: SharedSourceResult) => {
+    if (closed || !historyProjection) return;
+    const state = sourceStates.get(source)!;
+    const serverConfirmed = !meta.fromCache && !meta.hasPendingWrites;
+    if (result.ingestError !== undefined) {
+      failedSources.add(source);
+      state.status = "failed";
+      state.errorCode = historyReadFailureCode(result.ingestError);
+      state.rejectedRows = result.docCount;
+      onServerConfirmed?.(false);
+      emitCoverage();
+      onError?.(result.ingestError);
+      return;
+    }
+    state.rejectedRows = historyProjection.replaceNormalizedSource(source, result.normalized);
+    if (result.storageUnavailable) commandStorageAvailable = false;
+    emit();
+    if (state.rejectedRows) {
+      failedSources.add(source);
+      state.status = "failed";
+      state.errorCode = "CANONICAL_TRIP_SNAPSHOT_PARTIAL";
+      onServerConfirmed?.(false);
+      emitCoverage();
+      onError?.(new Error("CANONICAL_TRIP_SNAPSHOT_PARTIAL"));
+      return;
+    }
+    if (transportFailedSources.has(source) && result.docCount === 0) failedSources.add(source);
+    else {
+      transportFailedSources.delete(source);
+      failedSources.delete(source);
+    }
+    if (serverConfirmed && !failedSources.has(source)) confirmedSources.add(source);
+    if (confirmedSources.size === expectedSourcesNow() && failedSources.size === 0)
+      onServerConfirmed?.(true);
+    if (failedSources.has(source)) state.status = "failed";
+    emitCoverage();
+  };
+  const listenSource = (source: string, buildQuery: () => Query): Unsubscribe => {
+    const label = `historico_viagens:${source.split(":").slice(0, 2).join(":")}`;
+    if (historyProjection) {
+      let lastMeta: SharedSourceMeta | null = null;
+      // The key carries the authenticated user: readers of different accounts never share a response.
+      return attachSharedHistorySource(firestore, `${authenticatedUserId}|${source}`, label, buildQuery, {
+        begin: (meta) => { const ok = beginShared(source, meta); lastMeta = ok ? meta : null; return ok; },
+        finish: (result) => { if (lastMeta) finishShared(source, lastMeta, result); },
+        fail: (error) => fail(source, error),
+      });
+    }
+    return onSnapshot(
+      buildQuery(),
+      { includeMetadataChanges: true },
+      (snapshot) => handle(source, snapshot),
+      (error) => fail(source, error),
+    );
+  };
   const fail = (source: string, error: unknown) => {
     if (closed) return;
     const code = historyReadFailureCode(error);
@@ -266,33 +462,22 @@ export function listenCanonicalTripsForScope(
     // Each query uses one identity field so Firestore Rules can prove the
     // owner boundary even for legacy documents with different aliases.
     for (const driverField of driverFields) {
-      unsubs.push(openSource(() =>
-        onSnapshot(
-          query(
-            collection(firestore, "historico_viagens"),
-            where(driverField, "==", driverId),
-          ),
-            { includeMetadataChanges: true },
-            (snapshot) => handle(`driver:${driverField}:${driverId}`, snapshot),
-            (error) => fail(`driver:${driverField}:${driverId}`, error),
-          ),
-      ));
+      unsubs.push(openSource(() => listenSource(`driver:${driverField}:${driverId}`, () =>
+        query(
+          collection(firestore, "historico_viagens"),
+          where(driverField, "==", driverId),
+        ),
+      )));
     }
   }
   for (const companyId of companyIds) {
     for (const companyField of ["companyId", "empresaId"]) {
-      unsubs.push(openSource(() =>
-        onSnapshot(
-          query(
-            collection(firestore, "historico_viagens"),
-            where(companyField, "==", companyId),
-          ),
-          { includeMetadataChanges: true },
-            (snapshot) =>
-            handle(`company:${companyField}:${companyId}`, snapshot),
-            (error) => fail(`company:${companyField}:${companyId}`, error),
-          ),
-      ));
+      unsubs.push(openSource(() => listenSource(`company:${companyField}:${companyId}`, () =>
+        query(
+          collection(firestore, "historico_viagens"),
+          where(companyField, "==", companyId),
+        ),
+      )));
     }
   }
   if (!unsubs.length) {

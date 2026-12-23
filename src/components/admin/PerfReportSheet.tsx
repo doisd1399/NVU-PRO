@@ -48,6 +48,9 @@ export function PerfReportSheet({ onClose }: { onClose: () => void }) {
   const frames = (session?.longFrames || []).slice().sort((a, b) => b.durationMs - a.durationMs).slice(0, 6);
   const work = session?.backgroundWork || [];
   const workMs = work.reduce((total, item) => total + item.totalMs, 0);
+  const data = session?.dataSnapshots || [];
+  const dataMs = data.reduce((total, item) => total + item.ms, 0);
+  const dataDocs = data.reduce((max, item) => Math.max(max, item.docs), 0);
 
   return (
     <ManagementDialog title="Medições de desempenho" variant="sheet" skin="rota" onClose={onClose}>
@@ -63,6 +66,7 @@ export function PerfReportSheet({ onClose }: { onClose: () => void }) {
               <div><dt>Abertura concluída</dt><dd>{session.settledMs != null ? seconds(session.settledMs) : "—"}</dd></div>
               <div><dt>Travadas (12 s)</dt><dd>{session.bootLongTasks.count} · {session.bootLongTasks.totalMs} ms · maior {session.bootLongTasks.maxMs} ms</dd></div>
               <div><dt>Aparelho</dt><dd>{session.cpuCores ?? "?"} núcleos · {session.deviceMemoryGb ?? "?"} GB</dd></div>
+              <div><dt>Histórico de viagens</dt><dd>{data.length ? `${dataDocs} viagens · ${data.length} respostas · ${dataMs} ms` : "—"}</dd></div>
               <div><dt>Trabalho de fundo</dt><dd>{session.backgroundPaused ? "pausado (teste)" : `${work.length} tarefas · ${workMs} ms`}</dd></div>
             </dl>
           </section>

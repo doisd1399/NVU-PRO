@@ -52,7 +52,13 @@ export type PerfSessionRecord = {
   longFrames?: PerfLongFrameRecord[];
   /** O teste "pausar trabalho em segundo plano" estava ligado nesta sessão. */
   backgroundPaused?: boolean;
+  /** 1.0.716 B136: respostas do histórico de viagens: fonte (campo, nunca o id), quantas viagens, quanto custou e para quantas telas. */
+  dataSnapshots?: PerfDataSnapshotRecord[];
 };
+
+/** Uma resposta de dados processada no app. `label` nomeia só a coleção e o campo; nenhum dado ou id é guardado. */
+export type PerfDataSnapshotRecord = { atMs: number; label: string; docs: number; ms: number; readers: number };
+const MAX_DATA_SNAPSHOTS = 40;
 
 /** Um quadro longo: quando, quanto durou, quanto bloqueou o toque e o que rodou (arquivo e função do app, nunca dados). */
 export type PerfLongFrameRecord = {
@@ -304,10 +310,19 @@ function describeTarget(target: Element | null | undefined): string {
 }
 
 /** Apaga as medições guardadas (para medir um teste do zero). A sessão atual recomeça vazia. */
+/** Registra o custo de processar uma resposta de dados (fica na sessão; gravado junto com o restante da medição). */
+export function notePerfDataSnapshot(label: string, docs: number, ms: number, readers: number): void {
+  if (!current) return;
+  const stored = current.dataSnapshots || (current.dataSnapshots = []);
+  if (stored.length >= MAX_DATA_SNAPSHOTS) return;
+  stored.push({ atMs: Math.round(safeNow()), label: label.slice(0, 60), docs, ms: Math.round(ms), readers });
+  if (stored.length === 1 || stored.length % 8 === 0) persist();
+}
+
 export function clearPerfSessions(): void {
   try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* opcional */ }
   if (current) {
-    current = { ...current, bootLongTasks: emptyWindow(), resumes: [], longTaskTimeline: [], interactions: [], longFrames: [], backgroundWork: [] };
+    current = { ...current, bootLongTasks: emptyWindow(), resumes: [], longTaskTimeline: [], interactions: [], longFrames: [], backgroundWork: [], dataSnapshots: [] };
     persist();
   }
 }

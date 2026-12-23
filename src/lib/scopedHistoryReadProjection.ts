@@ -35,6 +35,22 @@ export function normalizeHistoryReadDocument(
   } satisfies HistoryReadEvidence };
 }
 
+export type NormalizedHistorySource = { rows: ReadonlyMap<string, CanonicalTrip>; rejected: ReadonlySet<string> };
+
+/** Normalizes one query response. The returned rows are read-only: readers filter them, never mutate them. */
+export function normalizeHistoryReadSource(
+  documents: Array<{ id: string; data: Record<string, unknown>; hasPendingWrites?: boolean }>,
+  metadata: { fromCache: boolean; hasPendingWrites: boolean },
+): NormalizedHistorySource {
+  const rows = new Map<string, CanonicalTrip>(), rejected = new Set<string>();
+  for (const document of documents) {
+    try { rows.set(document.id, normalizeHistoryReadDocument(document.id, document.data,
+      { ...metadata, hasPendingWrites: document.hasPendingWrites ?? metadata.hasPendingWrites })); }
+    catch { rejected.add(document.id); }
+  }
+  return { rows, rejected };
+}
+
 function hasIdentityConflict(trip: CanonicalTrip): boolean {
   return [[trip.companyId, trip.empresaId], [trip.driverId, trip.motoristaId]]
     .some(([a, b]) => clean(a) && clean(b) && clean(a) !== clean(b));
@@ -46,23 +62,34 @@ function hasIdentityConflict(trip: CanonicalTrip): boolean {
  * command, writing an ACK, or mutating another reader's projection.
  */
 export class ScopedHistoryReadProjection {
-  private readonly sources = new Map<string, Map<string, CanonicalTrip>>();
-  private readonly rejected = new Map<string, Set<string>>();
+  private readonly sources = new Map<string, ReadonlyMap<string, CanonicalTrip>>();
+  private readonly rejected = new Map<string, ReadonlySet<string>>();
 
   replaceSource(source: string, documents: Array<{ id: string; data: Record<string, unknown>; hasPendingWrites?: boolean }>,
     metadata: { fromCache: boolean; hasPendingWrites: boolean }): number {
-    const rows = new Map<string, CanonicalTrip>(), rejected = new Set<string>();
-    for (const document of documents) {
-      try { rows.set(document.id, normalizeHistoryReadDocument(document.id, document.data,
-        { ...metadata, hasPendingWrites: document.hasPendingWrites ?? metadata.hasPendingWrites })); }
-      catch { rejected.add(document.id); }
-    }
-    this.sources.set(source, rows);
-    this.rejected.set(source, rejected);
-    return rejected.size;
+    return this.replaceNormalizedSource(source, normalizeHistoryReadSource(documents, metadata));
   }
 
+  /**
+   * Same as replaceSource, with rows already normalized once for this query response. Several readers of the same
+   * Firestore query share one normalization; each reader still owns its own union of sources.
+   */
+  replaceNormalizedSource(source: string, normalized: NormalizedHistorySource): number {
+    this.sources.set(source, normalized.rows);
+    this.rejected.set(source, normalized.rejected);
+    this.unionCache = null;
+    return normalized.rejected.size;
+  }
+
+  /** The union depends only on the stored sources; list/assess still apply scope and tombstones on every call. */
+  private unionCache: CanonicalTrip[] | null = null;
+
   private union(): CanonicalTrip[] {
+    if (!this.unionCache) this.unionCache = this.computeUnion();
+    return this.unionCache;
+  }
+
+  private computeUnion(): CanonicalTrip[] {
     const rows = new Map<string, CanonicalTrip>();
     const revision = (trip: CanonicalTrip) => Number(trip.syncVersion || 0) * 1e12 +
       (Date.parse(String(trip.updatedAt || trip.clientUpdatedAt || trip.createdAt || "")) || 0);
