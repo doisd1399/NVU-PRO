@@ -38,6 +38,7 @@ export const DUAL_REGION_CALLABLES: readonly string[] = [
   "listSeniorSuspendedMembers",
   "previewSeniorMemberTripRemoval",
   "removeAllMemberTripsSenior",
+  "backfillTripMetricAt",
   "recoverSeniorBlockedAccount",
   "listSeniorTripRemovalAudits",
   "previewSeniorTripRestore",
