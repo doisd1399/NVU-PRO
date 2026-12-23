@@ -1,3 +1,5 @@
+import { isRendered } from "./rendered";
+
 /** A mesma geometria para a página ativa e a pré-renderizada (sem efeitos React enquanto oculta). */
 export function measureOperationalSpacing(node: HTMLElement) {
   const setPx = (name: string, value: number) => {
@@ -15,7 +17,7 @@ export function measureOperationalSpacing(node: HTMLElement) {
     return document.scrollingElement as HTMLElement | null;
   };
 
-  if (!node.isConnected || !node.getClientRects().length) return;
+  if (!isRendered(node)) return;
 
   const panel = node.closest("[data-testid='driver-idle-panel']") as HTMLElement | null;
   const status = panel?.querySelector(":scope > .nvu-driver-status-row") as HTMLElement | null;

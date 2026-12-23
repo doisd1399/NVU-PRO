@@ -1,3 +1,4 @@
+import { isRendered } from "../lib/rendered";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { UNSAFE_LocationContext } from "react-router-dom";
 
@@ -20,7 +21,7 @@ export function useProfileChrome(enabled: boolean) {
     let missing = 0;
     const update = () => {
       frame = 0;
-      const hero = Array.from(document.querySelectorAll<HTMLElement>(".nvu-profile-hero, .nvu-cover-hero")).find(node => node.getClientRects().length > 0);
+      const hero = Array.from(document.querySelectorAll<HTMLElement>(".nvu-profile-hero, .nvu-cover-hero")).find(node => isRendered(node));
       if (!hero || !headerRef.current) {
         // 1.0.716: o perfil ainda não montou (rota carregando) ou acabou de voltar a aparecer: tenta de novo nos próximos
         // quadros, em vez de deixar o cabeçalho com a transparência de antes até a primeira rolagem.

@@ -74,6 +74,16 @@ final class RotaOverlayStyle {
         }
     }
 
+    /** Tema gravado pelo app, ou null antes da primeira gravação (o app abre no claro). */
+    static String savedTheme(Context context) {
+        if (context == null) return null;
+        try {
+            return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_THEME, null);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
     static Palette palette(Context context) { return new Palette(isDark(context)); }
 
     static final class Palette {

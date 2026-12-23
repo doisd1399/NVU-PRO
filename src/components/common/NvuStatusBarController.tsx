@@ -1,3 +1,4 @@
+import { isRendered } from "../../lib/rendered";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SystemBars, SystemBarsStyle, SystemBarType } from "@capacitor/core";
 import { useLocation } from "react-router-dom";
@@ -74,10 +75,10 @@ export default function NvuStatusBarController() {
     const readChromeState = () => {
       frame = 0;
       if (disposed) return;
-      const header = Array.from(document.querySelectorAll<HTMLElement>("[data-nvu-hero-chrome]")).find(node => node.getClientRects().length > 0);
+      const header = Array.from(document.querySelectorAll<HTMLElement>("[data-nvu-hero-chrome]")).find(node => isRendered(node));
       const settled = header?.dataset.nvuHeroChrome === "settled";
       setProfileChromeSettled((current) => current === settled ? current : settled);
-      const hero = Array.from(document.querySelectorAll<HTMLElement>(".nvu-profile-hero, .nvu-cover-hero")).find(node => node.getClientRects().length > 0);
+      const hero = Array.from(document.querySelectorAll<HTMLElement>(".nvu-profile-hero, .nvu-cover-hero")).find(node => isRendered(node));
       const under = hero ? hero.getBoundingClientRect().top < statusBarZone() : true;
       setHeroUnderStatusBar((current) => current === under ? current : under);
       // The banner may mount after this first read (lazy page): look again shortly, a bounded number of times.

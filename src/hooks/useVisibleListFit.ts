@@ -1,3 +1,4 @@
+import { isRendered } from "../lib/rendered";
 import { useLayoutEffect } from "react";
 import type { RefObject } from "react";
 import { COMPACT_LANDSCAPE_QUERY } from "./useLandscapeWorkspace";
@@ -74,7 +75,7 @@ export function useVisibleListFit(ref: RefObject<HTMLElement | null>, enabled: b
     };
     const fit = () => {
       frame = 0;
-      if (!list.getClientRects().length) return;
+      if (!isRendered(list)) return;
       // Celular ou tablet pequeno deitado (1.0.681): a altura da lista vem do CSS (ela ocupa o resto da coluna e rola por
       // dentro); aqui só se liga a barra de rolagem visível e o degradê de "há mais opções" quando a lista não cabe.
       const compact = Boolean(window.matchMedia?.(COMPACT_LANDSCAPE_QUERY).matches);

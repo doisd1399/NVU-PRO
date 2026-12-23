@@ -1,3 +1,4 @@
+import { isRendered } from "../../lib/rendered";
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { activityStore, createBusyVisibility } from "../../lib/activity";
 import "./ActivityIndicator.css";
@@ -20,7 +21,7 @@ export function ActivityIndicator() {
     // Ranking is an overlay and can have a second header above the retained workspace.
     const place = () => {
       const bell = Array.from(document.querySelectorAll<HTMLElement>(".nvu-notification-trigger"))
-        .reverse().find(el => el.getClientRects().length && !el.closest("[hidden],[inert]"));
+        .reverse().find(el => isRendered(el) && !el.closest("[hidden],[inert]"));
       const rect = bell?.getBoundingClientRect();
       if (rect && rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 22) {
         node.style.setProperty("--activity-x", (rect.left - 12) + "px");

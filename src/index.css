@@ -3688,3 +3688,18 @@ html.dark:root body [data-nvu-retained-route][data-nvu-retained-route]:not([data
 html.dark:root:not([data-nvu-arena-hero=photo]) body .nvu-workspace-shell.nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])) header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]):not([data-nvu-ranking-chrome]) {
   background: radial-gradient(120% 380px at 50% 110px, rgba(37,41,42,.40), transparent 70%) 0 0 / 100% 100vh no-repeat, #131616 !important;
 }
+
+/* 1.0.716: páginas retidas guardadas fora da tela (lib/workspaceParking). A prévia do arraste (data-nvu-preview)
+   mostra uma página guardada com o próprio posicionamento inline. */
+[data-nvu-park="ready"]:not([data-nvu-preview]) {
+  content-visibility: hidden;
+}
+[data-nvu-park="warm"]:not([data-nvu-preview]) {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: var(--nvu-park-width, 100%) !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  translate: 0 -100%;
+}

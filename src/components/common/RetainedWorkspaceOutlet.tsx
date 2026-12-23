@@ -1,10 +1,11 @@
-import { Activity, Suspense, memo, startTransition, useContext, useEffect, useRef, useState, type ContextType, type ReactNode } from "react";
+import { Activity, Suspense, memo, startTransition, useContext, useEffect, useLayoutEffect, useRef, useState, type ContextType, type ReactNode } from "react";
 import { UNSAFE_LocationContext, UNSAFE_RouteContext, useLocation, useOutlet, useRoutes, type Location, type RouteObject } from "react-router-dom";
 import { PanelLoading } from "./RetainedPanel";
 import { WorkspacePageHiddenContext } from "./workspacePageVisibility";
 import { scheduleBackgroundWork } from "../../lib/backgroundWork";
 import { workspaceDockActive, type WorkspaceDockRole } from "../../lib/workspaceDock";
 import { WORKSPACE_RETAINED_SUBPAGES, workspaceEntryKey, workspaceNeighbor, workspacePrerenderQueue } from "../../lib/workspacePager";
+import { syncWorkspaceParking } from "../../lib/workspaceParking";
 
 const retainedPaths = new Set(["/admin/fleet", "/admin/history", "/admin/reports", "/admin/news", "/driver/profile", "/driver/history", "/driver/reports", "/driver/news",
   ...WORKSPACE_RETAINED_SUBPAGES.admin, ...WORKSPACE_RETAINED_SUBPAGES.driver]);
@@ -118,6 +119,10 @@ export function RetainedWorkspaceOutlet({ scope, role, leading, preload, frame }
     return () => { cancelled = true; cancelIdle(); window.removeEventListener("nvu:workspace-prerender", now); };
   }, [retained, resolvedRole, activeDock, scope, prerenderTick, locationContext.navigationType, preload]);
 
+  // Hidden entries stay laid out (content-visibility) instead of display:none, so showing one again does not rebuild
+  // the whole page in a frame. Runs after every commit, before paint: the entry shown now is never parked.
+  useLayoutEffect(() => { syncWorkspaceParking(scope, retained ? currentKey : ""); });
+
   const routes = cache.current.routes;
   const parent = cache.current.parent;
   return <Suspense fallback={<PanelLoading />}>
@@ -127,7 +132,7 @@ export function RetainedWorkspaceOutlet({ scope, role, leading, preload, frame }
         <UNSAFE_RouteContext.Provider value={parent}>
           <UNSAFE_LocationContext.Provider value={active ? locationContext : entry.context}>
             <WorkspacePageHiddenContext.Provider value={!active}>
-              <div data-nvu-active-route={active ? "true" : undefined}
+              <div data-nvu-active-route={active ? "true" : undefined} data-nvu-entry={key} data-nvu-entry-scope={scope}
                 data-nvu-panel={entry.path === "/driver/profile" && entry.dock === "dashboard" ? "driver" : undefined}
                 data-nvu-retained-route={entry.path} data-nvu-swipe-page={entry.dock || undefined} data-nvu-prerendered={entry.prerendered ? "" : undefined}
                 data-nvu-revisit={cache.current.seen.has(key) ? "" : undefined}

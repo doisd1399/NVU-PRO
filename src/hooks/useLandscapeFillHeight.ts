@@ -1,3 +1,4 @@
+import { isRendered } from "../lib/rendered";
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { afterFontsReady, freeHeightBelow } from "./useLandscapeBodyHeight";
 
@@ -31,7 +32,7 @@ export function useLandscapeFillHeight(
       frame = 0;
       // The active retained panel first; pages that are not in a RetainedPanel (retained routes) use the visible match.
       const target = workspace.querySelector<HTMLElement>(`[data-nvu-panel-active="true"] ${selector}`)
-        ?? Array.from(workspace.querySelectorAll<HTMLElement>(selector)).find(node => node.getClientRects().length > 0) ?? null;
+        ?? Array.from(workspace.querySelectorAll<HTMLElement>(selector)).find(node => isRendered(node)) ?? null;
       if (!target) { workspace.style.removeProperty("--nvu-fill-h"); return; }
       // A page keeps room for what follows the list (a notice, a footer) through --nvu-fill-reserve on the list itself.
       const reserve = Number.parseFloat(getComputedStyle(target).getPropertyValue("--nvu-fill-reserve")) || 0;

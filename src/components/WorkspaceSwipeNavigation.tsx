@@ -1,3 +1,5 @@
+import { isRendered } from "../lib/rendered";
+import { scheduleBackgroundWork } from "../lib/backgroundWork";
 import { measureOperationalSpacing } from "../lib/operationalSpacing";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useWorkspaceNavigation } from "../hooks/useWorkspaceNavigation";
@@ -7,9 +9,9 @@ import { requestWorkspacePrerender } from "./common/RetainedWorkspaceOutlet";
 import { readWorkspaceScrollPosition } from "./common/WorkspaceScrollMemory";
 import "./WorkspaceSwipeNavigation.css";
 
-const hasDialog = () => Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"],[aria-modal="true"]')).some(node => node.getClientRects().length);
+const hasDialog = () => Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"],[aria-modal="true"]')).some(node => isRendered(node));
 const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const shown = (node: Element | null): node is HTMLElement => node instanceof HTMLElement && node.getClientRects().length > 0;
+const shown = (node: Element | null): node is HTMLElement => node instanceof HTMLElement && isRendered(node);
 
 function ignore(node: EventTarget | null) {
   if (!(node instanceof Element) || node.closest('input,textarea,select,[contenteditable="true"],[role="slider"],[data-nvu-swipe-ignore],.nvu-driver-dock,[role="menu"],aside')) return true;
@@ -92,27 +94,81 @@ function recordRest(role: string, id: string, node: HTMLElement): Rest {
   saveRest();
   return rest;
 }
-/** A moldura medida (caixas vazias com as classes da rota) só muda com a tela, o tema ou a moldura da rota: medida uma
- * vez por combinação. O cabeçalho do admin é o real (pode mudar com a rolagem): a cor dele é lida a cada gesto. */
-const frameMeasurements = new Map<string, { rest: Rest | null; admin: boolean }>();
-function measuredFrame(role: string, node: HTMLElement): Rest | null {
+/** A moldura medida (caixas vazias com as classes da rota) só muda com a tela, o tema, a moldura da rota ou o CSS do app.
+ * O cabeçalho do admin é o real (pode mudar com a rolagem): a cor dele é lida a cada gesto.
+ *
+ * 1.0.716: medida em lote no ocioso (todas as páginas da dock de uma vez) e guardada no aparelho por versão do CSS.
+ * Inserir e retirar a sonda faz os seletores `:has()` do `body` reavaliarem o documento inteiro (laboratório, CPU 4×:
+ * ~190 ms cada, duas vezes no primeiro quadro do arraste até cada página); agora isso acontece no máximo uma vez por
+ * versão, tela e tema, fora do gesto. */
+type FrameEntry = { rest: Rest | null; admin: boolean };
+type FrameProbe = { shell: HTMLElement; probe: HTMLElement; admin: boolean; read: () => Rest };
+const FRAME_STORAGE = "nvu.workspace.swipe-frame.v1";
+let frameMemory: { css: string; entries: Record<string, FrameEntry> } | null = null;
+let frameSaveTimer = 0;
+const cssRevision = () => {
+  const sheet = document.querySelector<HTMLLinkElement>('link[rel="stylesheet"][href*="assets/index-"]');
+  return `${import.meta.env?.VITE_NVU_RUNTIME_REVISION || ""}|${sheet?.getAttribute("href") ?? "dev"}`;
+};
+const frameStore = (): Record<string, FrameEntry> => {
+  const css = cssRevision();
+  if (frameMemory?.css === css) return frameMemory.entries;
+  let entries: Record<string, FrameEntry> = {};
+  try {
+    const saved = JSON.parse(localStorage.getItem(FRAME_STORAGE) || "null") as { css?: string; entries?: Record<string, FrameEntry> } | null;
+    if (saved?.css === css && saved.entries && typeof saved.entries === "object") entries = saved.entries;
+  } catch { /* registro corrompido: medir de novo */ }
+  frameMemory = { css, entries };
+  return entries;
+};
+const saveFrames = () => {
+  window.clearTimeout(frameSaveTimer);
+  frameSaveTimer = window.setTimeout(() => {
+    try { localStorage.setItem(FRAME_STORAGE, JSON.stringify(frameMemory ?? {})); } catch { /* só nesta sessão */ }
+  }, 400);
+};
+const frameCacheKey = (role: string, node: HTMLElement) => {
   const shell = node.closest<HTMLElement>(".nvu-workspace-shell");
-  const key = `${frameKey(role, pageFrame(node))}|${shell?.className ?? ""}|${node.dataset.nvuRetainedRoute ?? ""}|${node.dataset.nvuSwipePage ?? ""}`;
-  const cached = frameMeasurements.get(key);
-  if (!cached) {
-    const driver = measureDriverFrame(node);
-    const rest = driver ?? measureAdminFrame(node);
-    if (frameMeasurements.size > 64) frameMeasurements.clear();
-    frameMeasurements.set(key, { rest, admin: !driver && Boolean(rest) });
-    return rest;
+  return `${frameKey(role, pageFrame(node))}|${shell?.className ?? ""}|${node.dataset.nvuRetainedRoute ?? ""}|${node.dataset.nvuSwipePage ?? ""}`;
+};
+/** Mede de uma vez as molduras que faltam: monta todas as sondas, insere todas, lê todas e retira todas (um só
+ * recálculo do documento para inserir e outro para retirar, em vez de dois por página). */
+function measureFrames(role: string, nodes: HTMLElement[]) {
+  const store = frameStore();
+  const probes: Array<[string, FrameProbe]> = [];
+  const seen = new Set<string>();
+  for (const node of nodes) {
+    const key = frameCacheKey(role, node);
+    if (store[key] || seen.has(key)) continue;
+    seen.add(key);
+    const probe = driverFrameProbe(node) ?? adminFrameProbe(node);
+    if (probe) probes.push([key, probe]); else store[key] = { rest: null, admin: false };
   }
+  if (!probes.length) return;
+  for (const [, item] of probes) item.shell.after(item.probe);
+  try { for (const [key, item] of probes) store[key] = { rest: item.read(), admin: item.admin }; }
+  finally { for (const [, item] of probes) item.probe.remove(); }
+  if (Object.keys(store).length > 96) { for (const key of Object.keys(store).slice(0, 32)) delete store[key]; }
+  saveFrames();
+}
+function measuredFrame(role: string, node: HTMLElement): Rest | null {
+  const key = frameCacheKey(role, node);
+  if (!frameStore()[key]) measureFrames(role, [node]);
+  const cached = frameStore()[key];
+  if (!cached) return null;
   const header = cached.admin && cached.rest ? appHeader() : null;
   return header && cached.rest ? { ...cached.rest, chrome: { [themeKey()]: readChrome(header) } } : cached.rest;
+}
+/** No ocioso, depois de a página assentar: deixa medidas as molduras de todas as páginas da dock já montadas. */
+export function prewarmWorkspaceFrames(role: string) {
+  if (typeof document === "undefined") return;
+  const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-nvu-retained-route][data-nvu-swipe-page]")).filter(node => node.firstElementChild);
+  if (nodes.length) measureFrames(role, nodes);
 }
 const knownRest = (role: string, id: string, node: HTMLElement): Rest | undefined => restStore()[pageKey(role, id)] ?? restStore()[frameKey(role, pageFrame(node))];
 // Primeira visita: medir só as caixas vazias, com as classes da rota de destino.
 // Sem duplicar as telas, carregar imagens ou mudar a moldura que está visível.
-function measureDriverFrame(node: HTMLElement): Rest | null {
+function driverFrameProbe(node: HTMLElement): FrameProbe | null {
   const shell = node.closest<HTMLElement>(".nvu-workspace-shell");
   const content = node.parentElement;
   const main = content?.parentElement;
@@ -144,14 +200,13 @@ function measureDriverFrame(node: HTMLElement): Rest | null {
   inner.append(page); area.append(inner); body.append(area); probe.append(top, body);
   probe.inert = true;
   Object.assign(probe.style, { position: "fixed", top: "0", left: shell.getBoundingClientRect().left+"px", width: shell.offsetWidth+"px", visibility: "hidden", pointerEvents: "none" });
-  shell.after(probe);
-  try {
+  return { shell, probe, admin: false, read: () => {
     const box = page.getBoundingClientRect();
     return { top: box.top, left: box.left, width: box.width, chrome: { [themeKey()]: readChrome(top) } };
-  } finally { probe.remove(); }
+  } };
 }
 // O admin tem um nível a mais no contêiner e espaçamento próprio para cada destino.
-function measureAdminFrame(node: HTMLElement): Rest | null {
+function adminFrameProbe(node: HTMLElement): FrameProbe | null {
   const shell = node.closest<HTMLElement>(".nvu-workspace-shell");
   const inner = node.parentElement, content = inner?.parentElement, main = content?.parentElement;
   const body = main?.parentElement, header = appHeader();
@@ -170,11 +225,10 @@ function measureAdminFrame(node: HTMLElement): Rest | null {
   pad.append(page); box.append(pad); area.append(box); wrap.append(area); probe.append(top, wrap);
   probe.inert = true;
   Object.assign(probe.style, {position:"fixed", top:"0", left:shell.getBoundingClientRect().left+"px", width:shell.offsetWidth+"px", visibility:"hidden", pointerEvents:"none"});
-  shell.after(probe);
-  try {
+  return { shell, probe, admin: true, read: () => {
     const rect = page.getBoundingClientRect();
     return { top:rect.top, left:rect.left, width:rect.width, chrome: { [themeKey()]: readChrome(header) } };
-  } finally { probe.remove(); }
+  } };
 }
 const sameChrome = (a: Chrome, b: Chrome) => a.background === b.background && a.border === b.border && a.shadow === b.shadow && a.filter === b.filter && a.ink === b.ink && a.brand === b.brand;
 const backdrop = (chrome: Chrome) => {
@@ -220,6 +274,13 @@ export function WorkspaceSwipeNavigation() {
     }
     abortGesture.current?.();
   }, [navigation.active, navigation.role, navigation.currentUser?.id]);
+
+  // Molduras de todas as páginas da dock medidas no ocioso (e guardadas no aparelho), nunca no primeiro quadro do arraste.
+  useEffect(() => {
+    if (!navigation.currentUser || !navigation.active) return;
+    const role = navigation.role;
+    return scheduleBackgroundWork("workspace-swipe-frames", () => prewarmWorkspaceFrames(role), { priority: "low" });
+  }, [navigation.active, navigation.role, navigation.currentUser]);
 
   useEffect(() => {
     type Gesture = {

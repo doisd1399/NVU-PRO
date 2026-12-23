@@ -4,7 +4,9 @@ html.nvu-pager-ranking .nvu-ranking-overlay .nvu-workspace-dock-region { visibil
 html:is(.nvu-pager-ranking, .nvu-ranking-open) .nvu-workspace-dock-region { z-index: 2001; }
 /* Durante o arraste a página não rola na vertical nem seleciona texto. */
 html.nvu-pager-active, html.nvu-pager-active body { overscroll-behavior-x: none; }
-html.nvu-pager-active [data-nvu-swipe-page] { user-select: none; -webkit-user-select: none; }
+/* 1.0.716: sem `user-select` aqui. A propriedade é herdada: ligá-la no início do arraste refazia o estilo de cada
+   elemento da página atual (laboratório: ~200 ms por arraste na Atividade). O touchmove do arraste já é cancelado
+   (preventDefault), o que impede a seleção de texto durante o gesto. */
 
 /* Cabeçalho no arraste entre páginas com cabeçalhos diferentes (foto sob o cabeçalho transparente x cabeçalho opaco):
    o cabeçalho fica sem fundo e o fundo de cada página (.nvu-swipe-chrome) desliza com ela; a cor dos ícones e da marca

@@ -81,7 +81,12 @@ public class MainActivity extends BridgeActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             getWindow().setStatusBarContrastEnforced(false);
         }
-        getWindow().getDecorView().setBackgroundColor(Color.TRANSPARENT);
+        // Opaque native surface in the NVU page color. The WebView covers the
+        // whole window, so this is only seen in a frame the WebView has not
+        // drawn yet (returning from background, resize): it must match the app
+        // instead of flashing black/white. Status bar stays transparent above.
+        applyThemeSurface();
+        keepRendererImportant();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE
@@ -114,6 +119,30 @@ public class MainActivity extends BridgeActivity {
     }
 
     private String lastViewportInsets = "";
+
+    /** NVU page colors (workspaceTheme.css --nvu-page): light #F4F4F4, dark #111313. */
+    void applyThemeSurface() {
+        if (isFinishing() || isDestroyed()) return;
+        int color = "dark".equals(RotaOverlayStyle.savedTheme(this)) ? 0xFF111313 : 0xFFF4F4F4;
+        getWindow().getDecorView().setBackgroundColor(color);
+        WebView view = getBridge() == null ? null : getBridge().getWebView();
+        if (view != null) view.setBackgroundColor(color);
+    }
+
+    /**
+     * Keep the WebView renderer at foreground priority while NVU is in the
+     * background, so Android is less likely to discard it and force a full
+     * reload (white screen + restart) when the driver returns to the app.
+     */
+    private void keepRendererImportant() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        try {
+            WebView view = getBridge() == null ? null : getBridge().getWebView();
+            if (view != null) view.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        } catch (RuntimeException error) {
+            android.util.Log.w("NVU", "Prioridade do WebView não aplicada", error);
+        }
+    }
 
     private void publishViewportInsets() {
         WebView view = getBridge() == null ? null : getBridge().getWebView();

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getRankingNextCalendarMidnight } from "../lib/rankingPeriods";
+import { getRankingCalendarDateParts, getRankingNextCalendarMidnight } from "../lib/rankingPeriods";
 
 export type LiveCalendarMode = "local" | "utc";
 
@@ -9,13 +9,29 @@ export type LiveCalendarMode = "local" | "utc";
  * advances at the same local calendar boundary. Other screens may keep the
  * local default.
  */
+function calendarDayKey(value: Date, mode: LiveCalendarMode) {
+  if (mode === "utc") {
+    const parts = getRankingCalendarDateParts(value);
+    return `${parts.year}-${parts.month}-${parts.day}`;
+  }
+  return `${value.getFullYear()}-${value.getMonth()}-${value.getDate()}`;
+}
+
 export function useLiveCalendarReference(mode: LiveCalendarMode = "local") {
   const [referenceDate, setReferenceDate] = useState(() => new Date());
 
   useEffect(() => {
     let midnightTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const refresh = () => setReferenceDate(new Date());
+    // Returning to the app (focus/visibility) only matters when the calendar
+    // day changed meanwhile. Same day keeps the same Date object, so periods,
+    // queries and images of every consumer stay as they are (no resume flash).
+    const refresh = () => {
+      const next = new Date();
+      setReferenceDate(current =>
+        calendarDayKey(current, mode) === calendarDayKey(next, mode) ? current : next,
+      );
+    };
     const scheduleMidnightRefresh = () => {
       if (midnightTimer) clearTimeout(midnightTimer);
       const now = new Date();

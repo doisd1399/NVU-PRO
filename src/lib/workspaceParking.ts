@@ -1,0 +1,122 @@
+import { scheduleBackgroundWork } from "./backgroundWork";
+
+/**
+ * Parked workspace pages (1.0.716+).
+ *
+ * The dock pages and Central destinations are retained in a hidden React
+ * <Activity>, which hides them with `display: none`. `display: none` throws the
+ * page's style and layout away: every time a retained page came back (dock tap,
+ * swipe preview, back), the browser rebuilt the style and layout of the whole
+ * page in one frame (lab, CPU 4×: 150–450 ms per swipe, on every swipe, not only
+ * the first one).
+ *
+ * A parked page stays in the document with `content-visibility: hidden`
+ * instead: it is not painted, takes no space, is not focusable or hit-tested and
+ * is skipped by style/layout updates, but its last layout is kept, so showing it
+ * again costs a few milliseconds. React keeps owning the Activity: effects of the
+ * hidden page stay suspended exactly as before; only the CSS used to hide the
+ * wrapper changes.
+ *
+ * - The active page is never parked (unparked in the same commit that shows it).
+ * - A page React has just hidden is parked at once, before the next frame, so its
+ *   layout is kept.
+ * - A page pre-rendered while hidden (never laid out) is laid out once in
+ *   background idle time, positioned out of view, then parked.
+ */
+
+const PARK = "nvuPark";
+const laidOut = new WeakSet<HTMLElement>();
+const pendingWarm = new Map<HTMLElement, () => void>();
+let guard: MutationObserver | null = null;
+
+function supported(): boolean {
+  return typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("content-visibility", "hidden");
+}
+
+function reHide(node: HTMLElement) {
+  // React hides an inactive Activity with an inline `display: none !important`.
+  if (node.style.display === "none") node.style.removeProperty("display");
+}
+
+function watch() {
+  if (guard || typeof MutationObserver === "undefined") return;
+  // React may apply `display: none` again to a hidden Activity (e.g. a nested
+  // Suspense retry). A parked page keeps its layout: undo it before any frame.
+  guard = new MutationObserver(records => {
+    for (const record of records) {
+      const node = record.target as HTMLElement;
+      if (node.dataset[PARK]) reHide(node);
+    }
+  });
+}
+
+function park(node: HTMLElement) {
+  watch();
+  node.dataset[PARK] = "ready";
+  reHide(node);
+  guard?.observe(node, { attributes: true, attributeFilter: ["style"] });
+}
+
+function unpark(node: HTMLElement) {
+  pendingWarm.get(node)?.();
+  pendingWarm.delete(node);
+  if (node.dataset[PARK]) delete node.dataset[PARK];
+  node.style.removeProperty("--nvu-park-width");
+  laidOut.add(node);
+}
+
+function warm(node: HTMLElement, width: number) {
+  if (!node.isConnected || node.dataset.nvuActiveRouteKey === "active" || node.dataset[PARK] === "ready") return;
+  if (node.style.display !== "none") return; // shown meanwhile (swipe preview, activation)
+  // Laid out once out of view (absolute, hidden, above the page so it never
+  // extends the scroll area), then parked in the same task with that layout kept.
+  if (width > 0) node.style.setProperty("--nvu-park-width", `${Math.round(width)}px`);
+  node.dataset[PARK] = "warm";
+  reHide(node);
+  void node.offsetHeight;
+  laidOut.add(node);
+  park(node);
+}
+
+/**
+ * Called by RetainedWorkspaceOutlet after each commit, before paint. `activeKey`
+ * is the entry React shows now ("" when the route is not retained).
+ */
+export function syncWorkspaceParking(scope: string, activeKey: string): void {
+  if (typeof document === "undefined") return;
+  const canPark = supported();
+  const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-nvu-entry-scope]"))
+    .filter(node => node.dataset.nvuEntryScope === scope);
+  let active: HTMLElement | null = null;
+  for (const node of nodes) {
+    if (node.dataset.nvuEntry === activeKey) {
+      active = node;
+      node.dataset.nvuActiveRouteKey = "active";
+      if (canPark) unpark(node);
+    } else if (node.dataset.nvuActiveRouteKey) delete node.dataset.nvuActiveRouteKey;
+  }
+  if (!canPark) return;
+  for (const node of nodes) {
+    if (node === active || node.dataset[PARK] === "ready") continue;
+    // Shown by the swipe preview right now: the gesture restores it and the next
+    // sync parks it.
+    if (node.hasAttribute("data-nvu-preview")) continue;
+    if (laidOut.has(node)) { park(node); continue; }
+    if (pendingWarm.has(node)) continue;
+    const cancel = scheduleBackgroundWork(`workspace-park:${node.dataset.nvuEntry ?? ""}`, () => {
+      pendingWarm.delete(node);
+      const current = Array.from(document.querySelectorAll<HTMLElement>("[data-nvu-entry-scope]"))
+        .find(item => item.dataset.nvuEntryScope === scope && item.dataset.nvuActiveRouteKey === "active");
+      warm(node, current?.offsetWidth ?? node.parentElement?.clientWidth ?? 0);
+    }, { priority: "low" });
+    pendingWarm.set(node, cancel);
+  }
+}
+
+/** Test/diagnostic hook: the parking state of a retained page wrapper. */
+export function workspaceParkState(node: HTMLElement): "active" | "parked" | "warming" | "hidden" {
+  if (node.dataset.nvuActiveRouteKey === "active") return "active";
+  if (node.dataset[PARK] === "ready") return "parked";
+  if (node.dataset[PARK] === "warm") return "warming";
+  return "hidden";
+}

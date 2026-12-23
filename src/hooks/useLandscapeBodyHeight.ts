@@ -1,3 +1,4 @@
+import { isRendered } from "../lib/rendered";
 import { useLayoutEffect, useState } from "react";
 
 /** Page margin kept under the content when the dock is a lateral rail, or above the bottom pill otherwise. */
@@ -13,7 +14,7 @@ export function freeHeightBelow(target: HTMLElement): number {
   const rect = target.getBoundingClientRect();
   const panel = target.closest<HTMLElement>("[data-nvu-panel-active]");
   const trailing = panel ? Math.max(0, panel.getBoundingClientRect().bottom - rect.bottom) : 0;
-  const dockBand = document.querySelector<HTMLElement>(".nvu-workspace-dock-space")?.getBoundingClientRect().height ?? 0;
+  const dockBand = Array.from(document.querySelectorAll<HTMLElement>(".nvu-workspace-dock-space")).find(node => isRendered(node))?.getBoundingClientRect().height ?? 0;
   const bottom = dockBand > 0 ? DOCK_GAP : LANDSCAPE_PAGE_BOTTOM;
   return Math.floor(window.innerHeight - dockBand - (rect.top + window.scrollY) - trailing - bottom);
 }

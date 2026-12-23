@@ -608,6 +608,11 @@ public class SimpleAutomationPlugin extends Plugin {
     public void setOverlayTheme(PluginCall call) {
         String theme = "light".equals(safe(call.getString("theme"))) ? "light" : "dark";
         RotaOverlayStyle.saveTheme(getContext(), theme);
+        // The native surface behind the WebView follows the same theme.
+        if (getActivity() instanceof MainActivity) {
+            MainActivity activity = (MainActivity) getActivity();
+            activity.runOnUiThread(activity::applyThemeSurface);
+        }
         JSObject result = new JSObject();
         result.put("theme", theme);
         call.resolve(result);
