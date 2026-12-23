@@ -1,5 +1,6 @@
 import {
   collection,
+  getCountFromServer,
   onSnapshot,
   query,
   where,
@@ -45,6 +46,8 @@ type RealtimeDependencies = {
   firestore?: Firestore;
   getCurrentUser?: () => { uid: string } | null;
   readProjection?: "history";
+  /** Tests of the old behaviour only: always open the legacy alias listener. */
+  skipLegacyAliasProof?: boolean;
 };
 const clean = (value: unknown) => String(value || "").trim();
 let readGeneration = 0;
@@ -178,6 +181,59 @@ function attachSharedHistorySource(
   };
 }
 
+type LegacyAliasVerdict =
+  | { kind: "covered"; aliasRows: number }
+  | { kind: "denied"; error: unknown }
+  | { kind: "listen" };
+const LEGACY_ALIAS_PROOF_TIMEOUT_MS = 6000;
+const legacyAliasProofs = new WeakMap<Firestore, Map<string, Promise<LegacyAliasVerdict>>>();
+
+/**
+ * O alias legado `empresaId` devolve, na pratica, as MESMAS viagens da fonte canonica `companyId` (o servidor grava os dois
+ * campos). No aparelho isso dobrava a abertura do perfil da empresa: 2.340 viagens baixadas e processadas duas vezes
+ * (~1,3 s do Firebase + ~0,6 s nosso, com o toque esperando). Antes de abrir a escuta do alias, duas contagens no servidor
+ * (baratas, sem baixar documentos) provam se ela traria algo a mais:
+ *   A = empresaId == X        B = empresaId == X e companyId == X  (B esta contido em A)
+ * |A| == |B| prova que todo documento do alias ja chega pela fonte canonica: a escuta nao e aberta e a fonte fica
+ * "coberta" na cobertura (visivel, nao some). Contagem do alias negada pelas regras = mesmo caminho de hoje
+ * (legacyAliasUnreadable). Qualquer outra falha, diferenca ou demora: a escuta do alias abre como antes.
+ * So o resultado "coberto" e reaproveitado na sessao; os demais sao refeitos na proxima leitura.
+ */
+function proveLegacyAliasCovered(firestore: Firestore, key: string, companyId: string): Promise<LegacyAliasVerdict> {
+  let registry = legacyAliasProofs.get(firestore);
+  if (!registry) { registry = new Map(); legacyAliasProofs.set(firestore, registry); }
+  const proofs = registry;
+  const cached = proofs.get(key);
+  if (cached) return cached;
+  const trips = collection(firestore, "historico_viagens");
+  const counting: Promise<LegacyAliasVerdict> = (async () => {
+    let aliasRows: number;
+    try {
+      aliasRows = (await getCountFromServer(query(trips, where("empresaId", "==", companyId)))).data().count;
+    } catch (error) {
+      return historyReadFailureCode(error) === "permission-denied" ? { kind: "denied", error } : { kind: "listen" };
+    }
+    try {
+      const bothRows = (await getCountFromServer(query(trips,
+        where("empresaId", "==", companyId), where("companyId", "==", companyId)))).data().count;
+      return bothRows === aliasRows ? { kind: "covered", aliasRows } : { kind: "listen" };
+    } catch {
+      return { kind: "listen" };
+    }
+  })();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<LegacyAliasVerdict>((resolve) => {
+    timer = setTimeout(() => resolve({ kind: "listen" }), LEGACY_ALIAS_PROOF_TIMEOUT_MS);
+  });
+  const verdict = Promise.race([counting, timeout]).then((result) => {
+    clearTimeout(timer);
+    if (result.kind !== "covered" && proofs.get(key) === verdict) proofs.delete(key);
+    return result;
+  });
+  proofs.set(key, verdict);
+  return verdict;
+}
+
 /** Authorized server listeners; every document is normalized into the repository. */
 export function listenCanonicalTripsForScope(
   scope: CanonicalTripReadScope,
@@ -213,7 +269,9 @@ export function listenCanonicalTripsForScope(
   // entao um `permission-denied` SO nesse alias deixa de reprovar a leitura inteira. Nao some em silencio: a fonte segue "failed"
   // com o codigo, entra em `legacyAliasUnreadable` e a cobertura so fecha se a fonte canonica da mesma empresa foi confirmada.
   const legacyAliasUnreadable = new Set<string>();
-  const expectedSourcesNow = () => baseExpectedSources - legacyAliasUnreadable.size;
+  // Alias legado provado redundante pelas contagens (proveLegacyAliasCovered): coberto pela fonte canonica, sem escuta.
+  const legacyAliasCovered = new Set<string>();
+  const expectedSourcesNow = () => baseExpectedSources - legacyAliasUnreadable.size - legacyAliasCovered.size;
   let commandStorageAvailable = true;
   const sourceStates = new Map<string, {
     field: "driverId" | "motoristaId" | "userId" | "criadoPor" | "companyId" | "empresaId";
@@ -223,6 +281,7 @@ export function listenCanonicalTripsForScope(
     fromCache: boolean;
     hasPendingWrites: boolean;
     errorCode?: string;
+    coveredBy?: "companyId";
   }>();
   for (const field of driverFields) {
     if (driverId) sourceStates.set(`driver:${field}:${driverId}`, {
@@ -262,7 +321,8 @@ export function listenCanonicalTripsForScope(
     onReadCoverage({
       generation, status: complete ? "complete" : respondedSources ? "partial" : "unknown",
       scope: { ...(driverId ? { driverId } : {}), companyIds: [...companyIds], authenticatedUserId },
-      expectedSources: expectedSourcesNow(), legacyAliasUnreadable: legacyAliasUnreadable.size, respondedSources, confirmedSources: confirmedSources.size, failedSources: failedSources.size,
+      expectedSources: expectedSourcesNow(), legacyAliasUnreadable: legacyAliasUnreadable.size,
+      ...(legacyAliasCovered.size ? { legacyAliasCovered: legacyAliasCovered.size } : {}), respondedSources, confirmedSources: confirmedSources.size, failedSources: failedSources.size,
       physicalRows: ids.size, projectedRows: projection.length, unverifiedProjectionRows,
       unobservedProjectionRows, pendingLocalRows,
       ...(historyProjection ? { projectionMode: "scoped-history" as const, commandStorageAvailable,
@@ -273,6 +333,7 @@ export function listenCanonicalTripsForScope(
       hasPendingWrites: states.some((source) => source.hasPendingWrites), atomic: false,
       sources: states.map((source) => ({ field: source.field, status: source.status, rows: source.ids.size,
         ...(source.errorCode ? { errorCode: source.errorCode } : {}),
+        ...(source.coveredBy ? { coveredBy: source.coveredBy } : {}),
       })),
     });
   };
@@ -442,6 +503,18 @@ export function listenCanonicalTripsForScope(
     onError?.(error);
   };
 
+  const coverLegacyAlias = (source: string) => {
+    if (closed) return;
+    legacyAliasCovered.add(source);
+    const state = sourceStates.get(source);
+    if (state) { state.status = "server"; state.errorCode = undefined; state.coveredBy = "companyId"; }
+    failedSources.delete(source);
+    transportFailedSources.delete(source);
+    confirmedSources.delete(source);
+    onServerConfirmed?.(failedSources.size === 0 && confirmedSources.size === expectedSourcesNow());
+    emitCoverage();
+  };
+
   emitCoverage();
 
   const staggerSources = isWithinLaunchWindow();
@@ -470,14 +543,30 @@ export function listenCanonicalTripsForScope(
       )));
     }
   }
+  const listenLegacyAliasWhenNeeded = (source: string, companyId: string, buildQuery: () => Query): Unsubscribe => {
+    let stop: Unsubscribe | null = null;
+    let cancelled = false;
+    const startedAt = performance.now();
+    void proveLegacyAliasCovered(firestore, `${authenticatedUserId}|${companyId}`, companyId).then((verdict) => {
+      if (cancelled || closed) return;
+      if (verdict.kind === "covered") {
+        notePerfDataSnapshot("historico_viagens:company:empresaId:coberto", verdict.aliasRows, performance.now() - startedAt, 0);
+        coverLegacyAlias(source);
+      } else if (verdict.kind === "denied") fail(source, verdict.error);
+      else stop = listenSource(source, buildQuery);
+    });
+    return () => { cancelled = true; stop?.(); stop = null; };
+  };
   for (const companyId of companyIds) {
-    for (const companyField of ["companyId", "empresaId"]) {
-      unsubs.push(openSource(() => listenSource(`company:${companyField}:${companyId}`, () =>
-        query(
-          collection(firestore, "historico_viagens"),
-          where(companyField, "==", companyId),
-        ),
-      )));
+    for (const companyField of ["companyId", "empresaId"] as const) {
+      const source = `company:${companyField}:${companyId}`;
+      const buildQuery = () => query(
+        collection(firestore, "historico_viagens"),
+        where(companyField, "==", companyId),
+      );
+      unsubs.push(openSource(() => companyField === "empresaId" && historyProjection && !dependencies.skipLegacyAliasProof
+        ? listenLegacyAliasWhenNeeded(source, companyId, buildQuery)
+        : listenSource(source, buildQuery)));
     }
   }
   if (!unsubs.length) {

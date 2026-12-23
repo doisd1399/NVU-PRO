@@ -48,7 +48,10 @@ export function PerfReportSheet({ onClose }: { onClose: () => void }) {
   const frames = (session?.longFrames || []).slice().sort((a, b) => b.durationMs - a.durationMs).slice(0, 6);
   const work = session?.backgroundWork || [];
   const workMs = work.reduce((total, item) => total + item.totalMs, 0);
-  const data = session?.dataSnapshots || [];
+  const allData = session?.dataSnapshots || [];
+  // Entradas sem leitor registram a escuta do apelido legado que nao foi aberta (coberta pela fonte canonica).
+  const data = allData.filter(item => item.readers > 0);
+  const aliasCovered = allData.some(item => item.readers === 0);
   const dataMs = data.reduce((total, item) => total + item.ms, 0);
   const dataDocs = data.reduce((max, item) => Math.max(max, item.docs), 0);
 
@@ -66,7 +69,7 @@ export function PerfReportSheet({ onClose }: { onClose: () => void }) {
               <div><dt>Abertura concluída</dt><dd>{session.settledMs != null ? seconds(session.settledMs) : "—"}</dd></div>
               <div><dt>Travadas (12 s)</dt><dd>{session.bootLongTasks.count} · {session.bootLongTasks.totalMs} ms · maior {session.bootLongTasks.maxMs} ms</dd></div>
               <div><dt>Aparelho</dt><dd>{session.cpuCores ?? "?"} núcleos · {session.deviceMemoryGb ?? "?"} GB</dd></div>
-              <div><dt>Histórico de viagens</dt><dd>{data.length ? `${dataDocs} viagens · ${data.length} respostas · ${dataMs} ms` : "—"}</dd></div>
+              <div><dt>Histórico de viagens</dt><dd>{data.length ? `${dataDocs} viagens · ${data.length} respostas · ${dataMs} ms${aliasCovered ? " · sem repetição" : ""}` : "—"}</dd></div>
               <div><dt>Trabalho de fundo</dt><dd>{session.backgroundPaused ? "pausado (teste)" : `${work.length} tarefas · ${workMs} ms`}</dd></div>
             </dl>
           </section>

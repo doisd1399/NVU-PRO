@@ -9,6 +9,8 @@ export type TripReadCoverage = {
   expectedSources: number;
   /** Fontes do alias legado `empresaId` negadas pelas regras (P1); a fonte canonica `companyId` cobre a empresa. */
   legacyAliasUnreadable?: number;
+  /** Fontes do alias legado provadas redundantes por contagem no servidor: cobertas pela fonte canonica, sem escuta. */
+  legacyAliasCovered?: number;
   respondedSources: number;
   confirmedSources: number;
   failedSources: number;
@@ -30,6 +32,7 @@ export type TripReadCoverage = {
     status: TripReadSourceStatus;
     rows: number;
     errorCode?: string;
+    coveredBy?: "companyId";
   }>;
 };
 
