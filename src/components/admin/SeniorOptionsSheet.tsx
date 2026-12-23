@@ -1,12 +1,12 @@
 import React from "react";
-import { BookOpen, ChevronRight, Gamepad2, Megaphone, Navigation, Trophy, UserX, Wrench } from "lucide-react";
+import { BookOpen, ChevronRight, Gamepad2, Gauge, Megaphone, Navigation, Trophy, UserX, Wrench } from "lucide-react";
 import { ManagementDialog } from "./management/ManagementDialog";
 import "./management/ManagementDashboard.css";
 import "./management/OperationInfoSheet.css";
 import "./management/SeniorSheets.css";
 import "./SeniorRota.css";
 
-export type SeniorOptionId = "news" | "guides" | "arena" | "simulators" | "cities" | "work-mode" | "suspended" | "pro-review";
+export type SeniorOptionId = "news" | "guides" | "arena" | "simulators" | "cities" | "work-mode" | "suspended" | "pro-review" | "perf";
 
 type Option = { id: SeniorOptionId; label: string; hint: string; icon: React.ElementType; tone?: "danger" };
 const GROUPS: { title: string; options: Option[] }[] = [
@@ -21,6 +21,7 @@ const GROUPS: { title: string; options: Option[] }[] = [
     { id: "simulators", label: "Simuladores", hint: "Disponíveis para as empresas.", icon: Gamepad2 },
     { id: "cities", label: "Cidades", hint: "Usadas nas operações.", icon: Navigation },
     { id: "work-mode", label: "Envio de viagens", hint: "Modos por simulador e exibição do Print.", icon: Wrench },
+    { id: "perf", label: "Medições de desempenho", hint: "Abertura, toques e travadas deste aparelho.", icon: Gauge },
   ] },
   { title: "Moderação", options: [
     { id: "pro-review", label: "Revisão de viagens Pro", hint: "Análise individual de possíveis duplicidades.", icon: Wrench },

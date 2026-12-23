@@ -1,5 +1,5 @@
 import { onBootPhase, readBootSchedulerState } from "./bootScheduler";
-import { readBackgroundWorkState, type BackgroundWorkEntry } from "./backgroundWork";
+import { isBackgroundWorkPaused, readBackgroundWorkState, type BackgroundWorkEntry } from "./backgroundWork";
 
 /**
  * Medições de desempenho NO APARELHO (somente locais; nada é enviado a servidor).
@@ -48,6 +48,16 @@ export type PerfSessionRecord = {
   interactions?: PerfInteractionRecord[];
   /** 1.0.716: o que o organizador do trabalho de fundo rodou nos primeiros 20 s. */
   backgroundWork?: BackgroundWorkEntry[];
+  /** 1.0.716 B135: quadros longos (> 120 ms) dos primeiros 30 s com os scripts que os ocuparam (Long Animation Frames). */
+  longFrames?: PerfLongFrameRecord[];
+  /** O teste "pausar trabalho em segundo plano" estava ligado nesta sessão. */
+  backgroundPaused?: boolean;
+};
+
+/** Um quadro longo: quando, quanto durou, quanto bloqueou o toque e o que rodou (arquivo e função do app, nunca dados). */
+export type PerfLongFrameRecord = {
+  atMs: number; durationMs: number; blockingMs: number; renderMs: number; styleLayoutMs: number;
+  scripts: Array<{ ms: number; invoker: string; source: string }>;
 };
 
 const STORAGE_KEY = "nvu.perf.sessions.v1";
@@ -61,6 +71,17 @@ const RESTORED_WINDOW_MS = 30 * 60 * 1000;
 const TIMELINE_WINDOW_MS = 20_000;
 const MAX_TIMELINE = 60;
 const MAX_INTERACTIONS = 60;
+const LONG_FRAME_WINDOW_MS = 30_000;
+const LONG_FRAME_MIN_MS = 120;
+const MAX_LONG_FRAMES = 40;
+
+/** Só o nome do arquivo (sem endereço completo nem parâmetros) e a função: identifica o módulo do app que rodou. */
+function scriptSource(url: unknown, fn: unknown, position: unknown): string {
+  const file = typeof url === "string" && url ? url.split(/[?#]/)[0].split("/").pop() || "" : "";
+  const name = typeof fn === "string" ? fn : "";
+  const at = typeof position === "number" && position >= 0 ? `@${position}` : "";
+  return `${file}${at}${name ? ` ${name}` : ""}`.trim() || "?";
+}
 
 let current: PerfSessionRecord | null = null;
 let started = false;
@@ -149,6 +170,7 @@ export function startPerfTelemetry(appVersion: string): void {
     deviceMemoryGb: typeof nav.deviceMemory === "number" ? nav.deviceMemory : null,
     cpuCores: typeof nav.hardwareConcurrency === "number" ? nav.hardwareConcurrency : null,
     resumes: [],
+    backgroundPaused: isBackgroundWorkPaused(),
   };
 
   try {
@@ -166,6 +188,35 @@ export function startPerfTelemetry(appVersion: string): void {
     observer.observe({ type: "longtask", buffered: true } as PerformanceObserverInit);
   } catch {
     // WebView sem Long Tasks API: os demais números continuam válidos.
+  }
+
+  try {
+    const frames = new PerformanceObserver((list) => {
+      for (const raw of list.getEntries()) {
+        if (!current) return;
+        const entry = raw as PerformanceEntry & { blockingDuration?: number; renderStart?: number; styleAndLayoutStart?: number;
+          scripts?: Array<{ duration: number; invoker?: string; invokerType?: string; sourceURL?: string; sourceFunctionName?: string; sourceCharPosition?: number }> };
+        if (entry.startTime > LONG_FRAME_WINDOW_MS || entry.duration < LONG_FRAME_MIN_MS) continue;
+        const stored = current.longFrames || (current.longFrames = []);
+        if (stored.length >= MAX_LONG_FRAMES) continue;
+        const end = entry.startTime + entry.duration;
+        stored.push({
+          atMs: Math.round(entry.startTime),
+          durationMs: Math.round(entry.duration),
+          blockingMs: Math.round(entry.blockingDuration ?? 0),
+          renderMs: entry.renderStart ? Math.round(end - entry.renderStart) : 0,
+          styleLayoutMs: entry.styleAndLayoutStart ? Math.round(end - entry.styleAndLayoutStart) : 0,
+          scripts: (entry.scripts || []).slice().sort((a, b) => b.duration - a.duration).slice(0, 4).map(script => ({
+            ms: Math.round(script.duration),
+            invoker: `${script.invokerType || ""}${script.invoker ? `:${String(script.invoker).slice(0, 60)}` : ""}`,
+            source: scriptSource(script.sourceURL, script.sourceFunctionName, script.sourceCharPosition),
+          })),
+        });
+      }
+    });
+    frames.observe({ type: "long-animation-frame", buffered: true } as PerformanceObserverInit);
+  } catch {
+    // WebView sem Long Animation Frames: as tarefas longas continuam registradas sem a causa.
   }
 
   try {
@@ -250,6 +301,15 @@ function describeTarget(target: Element | null | undefined): string {
   const page = target.closest("[data-nvu-swipe-page]");
   const element = target.closest("button, a, input, [role='button'], [role='tab']") || target;
   return `${page ? `${page.getAttribute("data-nvu-swipe-page")}:` : ""}${element.tagName.toLowerCase()}`;
+}
+
+/** Apaga as medições guardadas (para medir um teste do zero). A sessão atual recomeça vazia. */
+export function clearPerfSessions(): void {
+  try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* opcional */ }
+  if (current) {
+    current = { ...current, bootLongTasks: emptyWindow(), resumes: [], longTaskTimeline: [], interactions: [], longFrames: [], backgroundWork: [] };
+    persist();
+  }
 }
 
 export function readPerfSessions(): PerfSessionRecord[] {

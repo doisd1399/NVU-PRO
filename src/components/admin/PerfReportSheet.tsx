@@ -1,0 +1,106 @@
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { ManagementDialog } from "./management/ManagementDialog";
+import { clearPerfSessions, exportPerfReport, readPerfSessions, type PerfSessionRecord } from "../../lib/perfTelemetry";
+import { isBackgroundWorkPaused, setBackgroundWorkPaused } from "../../lib/backgroundWork";
+import "./management/ManagementDashboard.css";
+import "./management/OperationInfoSheet.css";
+import "./management/SeniorSheets.css";
+import "./SeniorRota.css";
+
+const seconds = (ms: number) => `${(ms / 1000).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
+const launchLabel: Record<string, string> = { cold: "a frio", reload: "recarga", "restored-after-background": "volta (o Android tinha fechado)" };
+
+/** Copia mesmo onde a área de transferência assíncrona não está disponível (WebView antigo). */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return true; }
+  } catch { /* tenta o modo antigo */ }
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Painel Sênior › Opções › Medições de desempenho: o que aconteceu nesta abertura do app, na própria tela (dá para
+ * mandar um print) e para copiar. Tudo local; nada é enviado.
+ */
+export function PerfReportSheet({ onClose }: { onClose: () => void }) {
+  const [tick, setTick] = useState(0);
+  const [paused, setPaused] = useState(isBackgroundWorkPaused);
+  const [showRaw, setShowRaw] = useState(false);
+  const sessions = useMemo(() => readPerfSessions(), [tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const session: PerfSessionRecord | undefined = sessions[sessions.length - 1];
+  const report = useMemo(() => (showRaw ? exportPerfReport() : ""), [showRaw, tick]);
+
+  const slowTaps = (session?.interactions || []).filter(item => item.type !== "pointerup").slice().sort((a, b) => b.durationMs - a.durationMs).slice(0, 6);
+  const frames = (session?.longFrames || []).slice().sort((a, b) => b.durationMs - a.durationMs).slice(0, 6);
+  const work = session?.backgroundWork || [];
+  const workMs = work.reduce((total, item) => total + item.totalMs, 0);
+
+  return (
+    <ManagementDialog title="Medições de desempenho" variant="sheet" skin="rota" onClose={onClose}>
+      <div className="nvu-senior-sheet nvu-perf-sheet" data-testid="senior-perf-sheet">
+        <p className="nvu-perf-hint">Para medir: toque em Apagar, feche o app pelos recentes, abra de novo, faça o caminho que atrasa e volte aqui. Os tempos contam a partir da abertura do app.</p>
+        {!session ? <p className="nvu-perf-hint">Ainda não há medições neste aparelho.</p> : <>
+          <section className="nvu-senior-group" aria-label="Abertura">
+            <h3>Esta abertura</h3>
+            <dl className="nvu-perf-grid">
+              <div><dt>Versão</dt><dd>{session.appVersion}</dd></div>
+              <div><dt>Abertura</dt><dd>{launchLabel[session.launchKind] || session.launchKind}</dd></div>
+              <div><dt>Primeira tela</dt><dd>{session.firstScreenMs != null ? seconds(session.firstScreenMs) : "—"}</dd></div>
+              <div><dt>Abertura concluída</dt><dd>{session.settledMs != null ? seconds(session.settledMs) : "—"}</dd></div>
+              <div><dt>Travadas (12 s)</dt><dd>{session.bootLongTasks.count} · {session.bootLongTasks.totalMs} ms · maior {session.bootLongTasks.maxMs} ms</dd></div>
+              <div><dt>Aparelho</dt><dd>{session.cpuCores ?? "?"} núcleos · {session.deviceMemoryGb ?? "?"} GB</dd></div>
+              <div><dt>Trabalho de fundo</dt><dd>{session.backgroundPaused ? "pausado (teste)" : `${work.length} tarefas · ${workMs} ms`}</dd></div>
+            </dl>
+          </section>
+          <section className="nvu-senior-group" aria-label="Toques mais lentos">
+            <h3>Toques mais lentos</h3>
+            {slowTaps.length ? <ul className="nvu-perf-list">{slowTaps.map((tap, index) => <li key={index}>
+              <strong>{tap.durationMs} ms</strong><span>{tap.target} · espera {tap.inputDelayMs} ms · aos {seconds(tap.atMs)}</span>
+            </li>)}</ul> : <p className="nvu-perf-hint">Nenhum toque acima de 16 ms (ou o WebView não informa).</p>}
+          </section>
+          <section className="nvu-senior-group" aria-label="Maiores travadas">
+            <h3>Maiores travadas e o que rodou</h3>
+            {frames.length ? <ul className="nvu-perf-list">{frames.map((frame, index) => <li key={index}>
+              <strong>{frame.durationMs} ms</strong>
+              <span>aos {seconds(frame.atMs)} · bloqueou {frame.blockingMs} ms · desenho {frame.styleLayoutMs} ms</span>
+              {frame.scripts.slice(0, 2).map((script, at) => <span key={at} className="nvu-perf-script">{script.ms} ms · {script.source} · {script.invoker}</span>)}
+            </li>)}</ul> : <p className="nvu-perf-hint">Sem travadas acima de 120 ms nos primeiros 30 s (ou o WebView não informa).</p>}
+          </section>
+        </>}
+        <section className="nvu-senior-group" aria-label="Teste">
+          <h3>Teste</h3>
+          <label className="nvu-senior-action nvu-perf-toggle">
+            <span><strong>Pausar trabalho em segundo plano</strong><small>Vale na próxima abertura. As páginas passam a montar no toque. Desligue depois do teste.</small></span>
+            <input type="checkbox" checked={paused} onChange={event => { setBackgroundWorkPaused(event.target.checked); setPaused(event.target.checked); }} />
+          </label>
+        </section>
+        <div className="nvu-perf-actions">
+          <button type="button" className="nvu-senior-action" data-testid="senior-copy-perf-report" onClick={() => {
+            void copyText(exportPerfReport()).then(ok => {
+              if (ok) toast.success("Medições copiadas.");
+              else { setShowRaw(true); toast.error("Não foi possível copiar: segure o texto abaixo para copiar."); }
+            });
+          }}><span><strong>Copiar medições</strong></span></button>
+          <button type="button" className="nvu-senior-action" onClick={() => setTick(value => value + 1)}><span><strong>Atualizar</strong></span></button>
+          <button type="button" className="nvu-senior-action" onClick={() => { clearPerfSessions(); setTick(value => value + 1); toast.success("Medições apagadas."); }}><span><strong>Apagar</strong></span></button>
+        </div>
+        <button type="button" className="nvu-perf-raw-toggle" onClick={() => setShowRaw(value => !value)}>{showRaw ? "Ocultar texto completo" : "Mostrar texto completo"}</button>
+        {showRaw && <textarea className="nvu-perf-raw" readOnly value={report} aria-label="Medições completas" />}
+      </div>
+    </ManagementDialog>
+  );
+}

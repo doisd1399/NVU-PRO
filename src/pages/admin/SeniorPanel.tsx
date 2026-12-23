@@ -78,6 +78,7 @@ import { SuspendedMembersModal } from "../../components/admin/SuspendedMembersMo
 import { profilePath } from "../../lib/chat";
 import { AppGuidesManagerModal } from "../../components/admin/AppGuidesManagerModal";
 import { SeniorOptionsSheet } from "../../components/admin/SeniorOptionsSheet";
+import { PerfReportSheet } from "../../components/admin/PerfReportSheet";
 import { ProIntegrityReviewModal } from "../../components/admin/ProIntegrityReviewModal";
 import { ArenaAdminModal } from "../../components/admin/ArenaAdminModal";
 import { SeniorOperationsSupport } from "../../components/admin/SeniorOperationsSupport";
@@ -186,6 +187,7 @@ export default function SeniorPanel() {
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
   const [isCreateNewsModalOpen, setIsCreateNewsModalOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isPerfReportOpen, setIsPerfReportOpen] = useState(false);
   const [isGuidesManagerOpen, setIsGuidesManagerOpen] = useState(false);
   const [isArenaOpen, setIsArenaOpen] = useState(false);
   const [isProReviewOpen, setIsProReviewOpen] = useState(false);
@@ -2442,9 +2444,11 @@ export default function SeniorPanel() {
             else if (id === "cities") setIsSimpleCityManagerOpen(true);
             else if (id === "work-mode") setIsWorkModeAvailabilityOpen(true);
             else if (id === "suspended") { setIsSuspendedMembersOpen(true); void loadSuspendedMembers(); }
+            else if (id === "perf") setIsPerfReportOpen(true);
           }}
         />
       )}
+      {isPerfReportOpen && <PerfReportSheet onClose={() => setIsPerfReportOpen(false)} />}
 
     </div>
   );

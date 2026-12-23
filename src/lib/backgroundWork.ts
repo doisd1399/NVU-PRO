@@ -49,6 +49,13 @@ const isTestMode = (() => {
   }
 })();
 
+/** Teste no aparelho (Painel Sênior › Opções › Medições): segura toda a fila para comparar a abertura com e sem o
+ *  trabalho de fundo. Desligado por padrão; com ele ligado as páginas montam e carregam no toque, como sem pré-carga. */
+const PAUSE_KEY = "nvu.perf.background-paused";
+let paused = (() => {
+  try { return typeof window !== "undefined" && window.localStorage.getItem(PAUSE_KEY) === "1"; } catch { return false; }
+})();
+
 const queue: BackgroundTask[] = [];
 const log: BackgroundWorkEntry[] = [];
 let nextId = 1;
@@ -120,7 +127,7 @@ function runTask(task: BackgroundTask) {
 }
 
 function pump() {
-  if (!ready || running || typeof window === "undefined") return;
+  if (!ready || running || paused || typeof window === "undefined") return;
   if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
   const task = nextTask();
   if (!task) return;
@@ -195,9 +202,20 @@ export function lastUserInputAt(): number {
   return lastInputAt;
 }
 
+export function isBackgroundWorkPaused(): boolean {
+  return paused;
+}
+
+/** Vale a partir da próxima abertura do app (a fila desta sessão segue o que já estava valendo, salvo ao retomar). */
+export function setBackgroundWorkPaused(value: boolean): void {
+  try { window.localStorage.setItem(PAUSE_KEY, value ? "1" : "0"); } catch { /* opcional */ }
+  paused = value;
+  if (!value) pump();
+}
+
 /** Para a medição no aparelho (Painel Sênior). Só rótulos técnicos, sem dados de pessoa, empresa ou viagem. */
 export function readBackgroundWorkState() {
-  return { pending: queue.filter((task) => !task.cancelled).map((task) => `${task.priority}:${task.label}`), ran: log.slice() };
+  return { paused, pending: queue.filter((task) => !task.cancelled).map((task) => `${task.priority}:${task.label}`), ran: log.slice() };
 }
 
 // Diagnóstico pelo inspetor do WebView (chrome://inspect): o que o trabalho de fundo rodou e o que está na fila.

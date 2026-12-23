@@ -66,3 +66,22 @@
 .nvu-senior-job-id { font-family: ui-monospace, monospace; }
 .nvu-senior-job > .nvu-senior-guide-actions { flex: 1 1 100%; justify-content: flex-end; }
 .nvu-senior-error { margin: 0; padding: 10px 12px; border-radius: 12px; color: #ff8a98; background: color-mix(in srgb, #d6455a 10%, transparent); font-size: 13px; line-height: 1.4; }
+
+/* 1.0.716: Painel Sênior › Opções › Medições de desempenho. */
+.nvu-perf-sheet .nvu-perf-hint { margin: 0 2px; color: var(--central-muted); font-size: 13px; line-height: 1.4; }
+.nvu-perf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.nvu-perf-grid > div { padding: 10px 12px; border-radius: 12px; background: var(--central-soft); }
+.nvu-perf-grid dt { color: var(--central-muted); font-size: 11.5px; }
+.nvu-perf-grid dd { margin: 2px 0 0; color: var(--central-text); font-size: 14px; font-weight: 600; }
+.nvu-perf-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.nvu-perf-list > li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--central-soft); color: var(--central-text); font-size: 13px; }
+.nvu-perf-list > li > strong { font-size: 15px; }
+.nvu-perf-list > li > span { color: var(--central-muted); overflow-wrap: anywhere; }
+.nvu-perf-list .nvu-perf-script { font-family: ui-monospace, monospace; font-size: 11.5px; }
+.nvu-perf-toggle { cursor: pointer; }
+.nvu-perf-toggle > span { flex: 1; display: flex; flex-direction: column; }
+.nvu-perf-toggle > input { width: 22px; height: 22px; flex: none; margin-right: 8px; }
+.nvu-perf-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.nvu-perf-actions > .nvu-senior-action { justify-content: center; padding: 8px; text-align: center; }
+.nvu-perf-raw-toggle { align-self: flex-start; color: var(--central-muted); font-size: 13px; text-decoration: underline; }
+.nvu-perf-raw { width: 100%; min-height: 180px; padding: 10px; border-radius: 12px; background: var(--central-soft); color: var(--central-text); font: 11px/1.4 ui-monospace, monospace; }
