@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { UNSAFE_LocationContext } from "react-router-dom";
 
 /** Animate only the header's CSS property; scrolling must not rerender a whole workspace. */
 export function useProfileChrome(enabled: boolean) {
@@ -7,7 +7,8 @@ export function useProfileChrome(enabled: boolean) {
   const [settled, setSettled] = useState(false);
   const settledRef = useRef(false);
   const scheduleRef = useRef<(() => void) | null>(null);
-  const locationKey = useLocation().key;
+  // Read the route without requiring a Router (useLocation throws outside one): a new location re-finds the hero.
+  const locationKey = useContext(UNSAFE_LocationContext)?.location?.key;
   useLayoutEffect(() => {
     if (!enabled) {
       if (settledRef.current) { settledRef.current = false; setSettled(false); }
