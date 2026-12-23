@@ -2,6 +2,7 @@ import * as functions from "firebase-functions/v1";
 import * as admin from "./firebaseAdmin";
 import { field } from "./canonicalOperationProjection";
 import { reconcileOperationTripsCore } from "./reconcileOperationTrips";
+import { isTripMetricStampOnlyChange } from "./tripMetricDate";
 
 type Data = FirebaseFirestore.DocumentData;
 
@@ -39,6 +40,8 @@ export const reconcileOperationProjectionOnTripWrite = functions
   .region("us-central1")
   .firestore.document("historico_viagens/{tripId}")
   .onWrite(async (change, context) => {
+    // A write that only stamped metricAt changes nothing this trigger reads.
+    if (isTripMetricStampOnlyChange(change.before.exists ? change.before.data() : undefined, change.after.exists ? change.after.data() : undefined)) return;
     const before = change.before.exists ? (change.before.data() || {}) : {};
     const after = change.after.exists ? (change.after.data() || {}) : {};
 

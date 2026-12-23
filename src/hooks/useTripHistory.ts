@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePartnershipTrips } from "./usePartnershipTrips";
 import { isPartnershipExecution } from "../lib/partnershipTrips";
 import { CanonicalTripQueryService } from "../application/trip/CanonicalTripQueryService";
@@ -21,6 +21,21 @@ import { reconcileTrips } from "../lib/tripReconciliationEngine";
 import type { TripReadCoverage, TripReadCoverageStatus } from "../lib/tripReadCoverage";
 import { getCanonicalTripId } from "../lib/tripCanonicalStore";
 import { afterBootSettled, isBootSettled } from "../lib/bootScheduler";
+import { normalizeMetricWindow } from "../application/trip/CanonicalTripRealtimeFirebaseAdapter";
+import { WorkspacePageHiddenContext } from "../components/common/workspacePageVisibility";
+
+/**
+ * A narrower read of the same company history: only the trips of some operations (progress of the open operations) or
+ * only a period (Central totals). Same pipeline, same rows for what the screen shows, far fewer documents.
+ */
+export type TripHistoryNarrowing = { jobIds?: string[]; metricWindow?: { startMs: number; endMs: number } };
+
+function narrowingKey(narrow: TripHistoryNarrowing | undefined): string {
+  if (!narrow) return "";
+  if (Array.isArray(narrow.jobIds)) return `#jobs:${[...new Set(narrow.jobIds.map((id) => String(id || "").trim()).filter(Boolean))].sort().join(",")}`;
+  const window = normalizeMetricWindow(narrow.metricWindow);
+  return window ? `#window:${window.key}` : "";
+}
 
 type TripHistoryState = {
   trips: any[];
@@ -34,6 +49,9 @@ type TripHistoryState = {
 
 type TripHistoryCacheEntry = TripHistoryState & {
   key: string;
+  /** Key of the whole-company scope this entry belongs to (equal to key when it is not narrowed). */
+  baseKey: string;
+  narrow: TripHistoryNarrowing | null;
   scope: TripHistoryCacheScope;
   diagnosticOwnerDriverIds: string[];
   remoteTrips: any[];
@@ -60,6 +78,9 @@ const EMPTY_STATE: TripHistoryState = {
   readCoverage: null,
   historyReady: false,
 };
+
+/** An operation read with no open operation: complete and empty, without any listener. */
+const NO_OPERATIONS_STATE: TripHistoryState = { ...EMPTY_STATE, coverage: "complete", historyReady: true };
 
 let teardownListenerAttached = false;
 
@@ -123,6 +144,8 @@ function mergeRemoteAndOptimistic(
 }
 
 function writeVisibleCache(entry: TripHistoryCacheEntry): void {
+  // The device copy holds the whole history; a narrowed read never overwrites it.
+  if (entry.narrow) return;
   writeTripHistoryCache(entry.scope, entry.trips, (trip) => {
     try {
       return getTripMetricDate(trip).getTime();
@@ -318,6 +341,7 @@ function subscribeEntry(entry: TripHistoryCacheEntry) {
         notify(entry);
       },
       entry.diagnosticOwnerDriverIds,
+      entry.narrow || {},
     );
     if (!isCurrent()) stop();
     else entry.unsubscribe = stop;
@@ -333,9 +357,16 @@ function subscribeEntry(entry: TripHistoryCacheEntry) {
   }
 }
 
-function ensureEntry(scope: TripHistoryCacheScope, diagnosticOwnerDriverIds?: string[]): TripHistoryCacheEntry {
+function ensureEntry(
+  scope: TripHistoryCacheScope,
+  diagnosticOwnerDriverIds?: string[],
+  narrow?: TripHistoryNarrowing,
+  subscribe = true,
+): TripHistoryCacheEntry {
   ensureTeardownListener();
-  const key = scopeKey(scope);
+  const baseKey = scopeKey(scope);
+  const narrowKey = narrowingKey(narrow);
+  const key = `${baseKey}${narrowKey}`;
   const existing = tripHistoryCache.get(key);
   if (existing) {
     if (existing.releaseTimer) {
@@ -349,13 +380,17 @@ function ensureEntry(scope: TripHistoryCacheScope, diagnosticOwnerDriverIds?: st
       // restarting both company queries when another history consumer mounts.
       for (const owner of nextOwners) if (!existing.diagnosticOwnerDriverIds.includes(owner)) existing.diagnosticOwnerDriverIds.push(owner);
     }
-    if (!existing.unsubscribe && !existing.retryTimer) subscribeEntry(existing);
+    if (subscribe && !existing.unsubscribe && !existing.retryTimer) subscribeEntry(existing);
     return existing;
   }
 
-  const initial = getInitialState(scope);
+  // A narrowed read starts from nothing (its screen shows its own last complete snapshot meanwhile); the whole-company
+  // read starts from the device copy, as before.
+  const initial = narrowKey ? { ...EMPTY_STATE, loading: true, refreshing: true } : getInitialState(scope);
   const entry: TripHistoryCacheEntry = {
     key,
+    baseKey,
+    narrow: narrowKey ? { ...narrow } : null,
     scope,
     diagnosticOwnerDriverIds: [...new Set((diagnosticOwnerDriverIds || []).map((id) => String(id || "").trim()).filter(Boolean))].sort(),
     remoteTrips: initial.trips,
@@ -375,8 +410,14 @@ function ensureEntry(scope: TripHistoryCacheScope, diagnosticOwnerDriverIds?: st
     subscriptionGeneration: 0,
   };
   tripHistoryCache.set(key, entry);
-  subscribeEntry(entry);
+  if (subscribe) subscribeEntry(entry);
   return entry;
+}
+
+/** Every live entry of one company scope: the whole history and its narrowed reads. */
+function entriesOfScope(scope: TripHistoryCacheScope): TripHistoryCacheEntry[] {
+  const baseKey = scopeKey(scope);
+  return baseKey ? [...tripHistoryCache.values()].filter((entry) => entry.baseKey === baseKey) : [];
 }
 
 function getState(entry: TripHistoryCacheEntry): TripHistoryState {
@@ -409,15 +450,20 @@ export function publishTripHistoryOptimistically(
   const identity = tripIdentity(trip);
   if (!identity || !scope.userId || !scope.companyId || isTripTombstoned(identity)) return;
 
-  const entry = ensureEntry(scope);
-  entry.optimisticTrips.set(identity, trip);
-  entry.trips = mergeRemoteAndOptimistic(entry.remoteTrips, entry.optimisticTrips);
-  entry.loading = false;
-  entry.historyReady = true;
-  entry.refreshing = true;
-  entry.coverage = "partial";
-  writeVisibleCache(entry);
-  notify(entry);
+  // Every read of the company (whole, by period, by operation) shows it at once. Without any read open, the whole
+  // entry keeps it without opening a listener: the next screen that needs the history opens it.
+  const entries = entriesOfScope(scope);
+  if (!entries.some((entry) => !entry.narrow)) entries.push(ensureEntry(scope, undefined, undefined, false));
+  for (const entry of entries) {
+    entry.optimisticTrips.set(identity, trip);
+    entry.trips = mergeRemoteAndOptimistic(entry.remoteTrips, entry.optimisticTrips);
+    entry.loading = false;
+    entry.historyReady = true;
+    entry.refreshing = true;
+    entry.coverage = "partial";
+    writeVisibleCache(entry);
+    notify(entry);
+  }
 }
 
 export function updateTripHistoryOptimistically(
@@ -425,42 +471,48 @@ export function updateTripHistoryOptimistically(
   tripId: string,
   patch: Record<string, unknown>,
 ): void {
-  const key = scopeKey(scope);
   const normalizedId = String(tripId || "").trim();
-  if (!key || !normalizedId) return;
-  const entry = tripHistoryCache.get(key);
-  if (!entry) return;
+  if (!normalizedId) return;
   const applyPatch = (trip: any) =>
     tripIdentity(trip) === normalizedId ? { ...trip, ...patch } : trip;
-  entry.remoteTrips = entry.remoteTrips.map(applyPatch);
-  entry.trips = entry.trips.map(applyPatch);
-  writeVisibleCache(entry);
-  notify(entry);
+  for (const entry of entriesOfScope(scope)) {
+    entry.remoteTrips = entry.remoteTrips.map(applyPatch);
+    entry.trips = entry.trips.map(applyPatch);
+    writeVisibleCache(entry);
+    notify(entry);
+  }
 }
 
 export function removeTripHistoryOptimistically(
   scope: TripHistoryCacheScope,
   tripId: string,
 ): void {
-  const key = scopeKey(scope);
   const normalizedId = String(tripId || "").trim();
-  if (!key || !normalizedId) return;
-  const entry = tripHistoryCache.get(key);
-  if (!entry) return;
-  entry.remoteTrips = entry.remoteTrips.filter((trip) => tripIdentity(trip) !== normalizedId);
-  entry.optimisticTrips.delete(normalizedId);
-  entry.trips = mergeRemoteAndOptimistic(entry.remoteTrips, entry.optimisticTrips);
-  entry.refreshing = entry.coverage !== "complete";
-  writeVisibleCache(entry);
-  notify(entry);
+  if (!normalizedId) return;
+  for (const entry of entriesOfScope(scope)) {
+    entry.remoteTrips = entry.remoteTrips.filter((trip) => tripIdentity(trip) !== normalizedId);
+    entry.optimisticTrips.delete(normalizedId);
+    entry.trips = mergeRemoteAndOptimistic(entry.remoteTrips, entry.optimisticTrips);
+    entry.refreshing = entry.coverage !== "complete";
+    writeVisibleCache(entry);
+    notify(entry);
+  }
 }
 
 export function useTripHistory(
   companyId: string | null | undefined,
-  options: { enabled?: boolean; userId?: string | null; diagnosticOwnerDriverIds?: string[]; companyView?: boolean } = {},
+  options: { enabled?: boolean; userId?: string | null; diagnosticOwnerDriverIds?: string[]; companyView?: boolean } & TripHistoryNarrowing = {},
 ) {
   ensureTeardownListener();
-  const enabled = options.enabled !== false;
+  // A page pre-rendered out of sight (RetainedWorkspaceOutlet) shows the device copy and opens its read only when it
+  // is shown: at launch only what is on screen reads trips. A read already open stays open when its page is hidden.
+  const pageHidden = useContext(WorkspacePageHiddenContext);
+  const narrow: TripHistoryNarrowing | undefined = Array.isArray(options.jobIds) ? { jobIds: options.jobIds }
+    : options.metricWindow ? { metricWindow: options.metricWindow } : undefined;
+  const narrowKey = narrowingKey(narrow);
+  // No open operation: nothing to read (an operation read with no ids is not a scope).
+  const noOperations = Array.isArray(options.jobIds) && narrowKey === "#jobs:";
+  const enabled = options.enabled !== false && !noOperations;
   const userId = String(options.userId || "").trim();
   const normalizedCompanyId = String(companyId || "").trim();
   const diagnosticOwnerDriverIds = [...new Set((options.diagnosticOwnerDriverIds || []).map((id) => String(id || "").trim()).filter(Boolean))].sort();
@@ -468,10 +520,13 @@ export function useTripHistory(
   const scope = enabled && userId && normalizedCompanyId
     ? { userId, companyId: normalizedCompanyId }
     : null;
-  const normalizedScopeKey = scope ? scopeKey(scope) : "";
+  const normalizedScopeKey = scope ? `${scopeKey(scope)}${narrowKey}` : "";
+  const initialStateFor = (): TripHistoryState => noOperations ? NO_OPERATIONS_STATE
+    : narrowKey ? (tripHistoryCache.get(normalizedScopeKey) ? getState(tripHistoryCache.get(normalizedScopeKey)!) : { ...EMPTY_STATE, loading: true, refreshing: true })
+      : getInitialState(scope);
   const [state, setState] = useState<HookState>(() => ({
     scopeKey: normalizedScopeKey,
-    value: getInitialState(scope),
+    value: initialStateFor(),
   }));
 
   useLayoutEffect(() => {
@@ -480,7 +535,7 @@ export function useTripHistory(
       return;
     }
 
-    const entry = ensureEntry(scope, diagnosticOwnerDriverIds);
+    const entry = ensureEntry(scope, diagnosticOwnerDriverIds, narrow, !pageHidden);
     const updateState = () => {
       const value = getState(entry);
       setState(previous => previous.scopeKey === entry.key && Object.keys(value).every(key => previous.value[key as keyof TripHistoryState] === value[key as keyof TripHistoryState])
@@ -495,11 +550,20 @@ export function useTripHistory(
       entry.listeners.delete(updateState);
       if (entry.listeners.size === 0) scheduleEntryRelease(entry);
     };
-  }, [normalizedCompanyId, normalizedScopeKey, scope?.userId, diagnosticOwnerKey]);
+  }, [normalizedCompanyId, normalizedScopeKey, scope?.userId, diagnosticOwnerKey, pageHidden]);
 
-  const visibleState = state.scopeKey === normalizedScopeKey
+  const currentState = noOperations ? NO_OPERATIONS_STATE : state.scopeKey === normalizedScopeKey
     ? state.value
-    : getInitialState(scope);
+    : initialStateFor();
+  // A narrowed read whose ids or period changed (an operation opened or closed, another period) keeps showing the
+  // previous narrowed result, marked as refreshing, until the new one has data: cards do not drop to zero meanwhile.
+  const narrowKind = narrowKey.startsWith("#jobs:") ? "jobs" : narrowKey ? "window" : "";
+  const narrowBase = scope ? `${scopeKey(scope)}|${narrowKind}` : "";
+  const lastNarrowed = useRef<{ base: string; value: TripHistoryState } | null>(null);
+  if (narrowKind && !noOperations && !currentState.loading) lastNarrowed.current = { base: narrowBase, value: currentState };
+  const visibleState = narrowKind && currentState.loading && !currentState.trips.length && lastNarrowed.current?.base === narrowBase
+    ? { ...lastNarrowed.current.value, loading: false, refreshing: true, historyReady: false, coverage: "partial" as TripReadCoverageStatus }
+    : currentState;
 
   // Contratante: as viagens das operações executadas por parceiras também contam no histórico e nos resumos da empresa.
   const partnershipTrips = usePartnershipTrips(scope ? normalizedCompanyId : "");

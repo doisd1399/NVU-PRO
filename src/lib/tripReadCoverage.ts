@@ -11,6 +11,10 @@ export type TripReadCoverage = {
   legacyAliasUnreadable?: number;
   /** Fontes do alias legado provadas redundantes por contagem no servidor: cobertas pela fonte canonica, sem escuta. */
   legacyAliasCovered?: number;
+  /** Company read by period (metricAt): window used and how many company sources were read by period or whole. */
+  /** Company read by operation (jobId in): how many operations and queries. */
+  operationScope?: { jobIds: number; queries: number };
+  metricWindow?: { startMs: number; endMs: number; windowedSources: number; fallbackSources: number };
   respondedSources: number;
   confirmedSources: number;
   failedSources: number;

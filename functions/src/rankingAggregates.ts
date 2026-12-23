@@ -13,6 +13,7 @@ import {
   periodsForDate as sharedPeriodsForDate,
   parseDate as sharedParseDate,
 } from "./rankingCalendar";
+import { isTripMetricStampOnlyChange } from "./tripMetricDate";
 
 const db = admin.firestore();
 const AGGREGATES_COLLECTION = "ranking_aggregates";
@@ -759,6 +760,8 @@ async function applyAggregateDeltas(deltas: Map<string, AggregateDelta>) {
 export const updateRankingAggregatesOnTripWrite = functions.firestore
   .document("historico_viagens/{tripId}")
   .onWrite(async (change) => {
+    // A write that only stamped metricAt changes nothing this trigger reads.
+    if (isTripMetricStampOnlyChange(change.before.exists ? change.before.data() : undefined, change.after.exists ? change.after.data() : undefined)) return;
     const [before, after] = await Promise.all([
       contributionFromData(change.before.exists ? change.before.data() : undefined),
       contributionFromData(change.after.exists ? change.after.data() : undefined),

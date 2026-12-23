@@ -21,6 +21,7 @@ import {
 } from "./competitionMoneyOps";
 import { isValidCompletedTrip, loadSimulatorCatalog, resolveSimulatorFromRecords } from "./rankingAggregates";
 import { fail, id, text } from "./operationalCommandPolicy";
+import { isTripMetricStampOnlyChange } from "./tripMetricDate";
 
 const toMs = (value: any): number | null => {
   try { const n = typeof value?.toMillis === "function" ? value.toMillis() : typeof value?.seconds === "number" ? value.seconds * 1000 : typeof value === "number" ? value : Date.parse(String(value ?? "")); return Number.isFinite(n) && n > 0 ? n : null; } catch { return null; }
@@ -115,6 +116,8 @@ export const syncCompetitionProgress = functions.region(...CALLABLE_REGIONS).htt
 /** Cada viagem gravada é julgada para as competições AO VIVO do motorista (uma consulta pequena; viagens sem relação não escrevem nada). */
 export const competitionOnTripWrite = functions.region("us-central1").firestore
   .document("historico_viagens/{tripId}").onWrite(async (change, context) => {
+    // A write that only stamped metricAt changes nothing this trigger reads.
+    if (isTripMetricStampOnlyChange(change.before.exists ? change.before.data() : undefined, change.after.exists ? change.after.data() : undefined)) return;
     if (!change.after.exists) return;
     // A viagem em si já foi gravada: falha aqui não deve reentregar o evento em laço. O `competitionTick` e `syncCompetitionProgress` recompõem o progresso.
     try { await applyTripWrite(admin.firestore(), liveEnv(), context.params.tripId as string, change.after.data()); }

@@ -11,6 +11,7 @@ import {
 } from "./rankingAggregates";
 import { rankedParticipants } from "./rankingStandingPolicy";
 import { closedPeriodsInRange, dateKey } from "./rankingCalendar";
+import { isTripMetricStampOnlyChange } from "./tripMetricDate";
 
 /**
  * Conquistas dos perfis (motorista e empresa). Perfis são PÚBLICOS para leitura; só o servidor grava.
@@ -111,6 +112,8 @@ export async function syncTrip(tripId: string, after: CountedTrip | null, nowMs 
 export const updateAchievementsOnTripWrite = functions.runWith({ failurePolicy: true }).region("us-central1").firestore
   .document("historico_viagens/{tripId}")
   .onWrite(async (change, context) => {
+    // A write that only stamped metricAt changes nothing this trigger reads.
+    if (isTripMetricStampOnlyChange(change.before.exists ? change.before.data() : undefined, change.after.exists ? change.after.data() : undefined)) return;
     const tripId = context.params.tripId as string;
     await syncTrip(tripId, countedTripOf(change.after.exists ? change.after.data() : undefined));
   });

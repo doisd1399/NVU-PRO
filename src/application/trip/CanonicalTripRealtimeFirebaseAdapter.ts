@@ -3,6 +3,7 @@ import {
   getCountFromServer,
   onSnapshot,
   query,
+  Timestamp,
   where,
   type Firestore,
   type Query,
@@ -25,6 +26,7 @@ import {
 } from "../../lib/scopedHistoryReadProjection";
 import { isWithinLaunchWindow } from "../../lib/bootScheduler";
 import { notePerfDataSnapshot } from "../../lib/perfTelemetry";
+import { TRIP_METRIC_AT_QUERY_MARGIN_MS } from "../../../functions/src/tripMetricDate";
 
 /**
  * Na abertura do app as escutas de apelidos (driverId, motoristaId, userId, criadoPor…) devolvem em grande parte as
@@ -39,6 +41,19 @@ export type CanonicalTripReadScope = {
   companyId?: string;
   companyIds?: string[];
   diagnosticOwnerDriverIds?: string[];
+  /**
+   * Only the trips whose period date (metricAt, stamped by the server with the app's own date policy) falls in this
+   * window, plus a safety margin. Applies to the company sources; the caller still filters with the exact policy.
+   * Used only after two server counts prove that every trip of the company carries metricAt; otherwise the company is
+   * read whole, exactly as before.
+   */
+  metricWindow?: { startMs: number; endMs: number };
+  /**
+   * Only the trips bound to these operations (jobId), for the progress of the open operations. A trip counts for an
+   * operation only when its jobId is the operation id (isCanonicalConfirmedTrip), so this read is exact. Applies to the
+   * company sources and takes precedence over metricWindow. An empty list is not a scope: the caller has nothing to read.
+   */
+  jobIds?: string[];
 };
 type SnapshotHandler = (trips: CanonicalTrip[]) => void;
 type ErrorHandler = (error: unknown) => void;
@@ -234,6 +249,60 @@ function proveLegacyAliasCovered(firestore: Firestore, key: string, companyId: s
   return verdict;
 }
 
+const JOB_IDS_PER_QUERY = 30;
+function chunkIds(ids: string[], size: number): string[][] {
+  const chunks: string[][] = [];
+  for (let index = 0; index < ids.length; index += size) chunks.push(ids.slice(index, index + size));
+  return chunks;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Window widened by the margin and rounded to whole UTC days, so the Central and the Ranking of the same month share one listener. */
+export function normalizeMetricWindow(window: { startMs: number; endMs: number } | undefined) {
+  if (!window || !Number.isFinite(window.startMs) || !Number.isFinite(window.endMs)) return null;
+  const start = Math.min(window.startMs, window.endMs), end = Math.max(window.startMs, window.endMs);
+  const startMs = Math.max(1, Math.floor((start - TRIP_METRIC_AT_QUERY_MARGIN_MS) / DAY_MS) * DAY_MS);
+  const endMs = Math.ceil((end + TRIP_METRIC_AT_QUERY_MARGIN_MS) / DAY_MS) * DAY_MS;
+  return { startMs, endMs, key: `${startMs}-${endMs}` };
+}
+
+const METRIC_STAMP_PROOF_TIMEOUT_MS = 6000;
+const metricStampProofs = new WeakMap<Firestore, Map<string, Promise<boolean>>>();
+/**
+ * A period query only sees trips that carry metricAt. Two server counts (no documents downloaded) prove that every
+ * trip of the company carries it: field == X, and field == X with metricAt set. Equal counts: the period query returns
+ * every trip of the period. Any difference, error (index not published yet, rules) or delay: read the whole company,
+ * as before. Only a proven result is reused within the session.
+ */
+function proveMetricStampComplete(firestore: Firestore, key: string, field: "companyId" | "empresaId", value: string): Promise<boolean> {
+  let registry = metricStampProofs.get(firestore);
+  if (!registry) { registry = new Map(); metricStampProofs.set(firestore, registry); }
+  const proofs = registry;
+  const cached = proofs.get(key);
+  if (cached) return cached;
+  const trips = collection(firestore, "historico_viagens");
+  const counting = (async () => {
+    try {
+      const [all, stamped] = await Promise.all([
+        getCountFromServer(query(trips, where(field, "==", value))),
+        getCountFromServer(query(trips, where(field, "==", value), where("metricAt", ">=", Timestamp.fromMillis(0)))),
+      ]);
+      return all.data().count === stamped.data().count;
+    } catch {
+      return false;
+    }
+  })();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), METRIC_STAMP_PROOF_TIMEOUT_MS); });
+  const verdict = Promise.race([counting, timeout]).then((proven) => {
+    clearTimeout(timer);
+    if (!proven && proofs.get(key) === verdict) proofs.delete(key);
+    return proven;
+  });
+  proofs.set(key, verdict);
+  return verdict;
+}
+
 /** Authorized server listeners; every document is normalized into the repository. */
 export function listenCanonicalTripsForScope(
   scope: CanonicalTripReadScope,
@@ -255,6 +324,10 @@ export function listenCanonicalTripsForScope(
   );
   const unsubs: Unsubscribe[] = [];
   let closed = false;
+  const metricWindow = dependencies.readProjection === "history" ? normalizeMetricWindow(scope.metricWindow) : null;
+  /** Company sources read by period (proven) and read whole because the proof failed. */
+  const windowedSources = new Set<string>();
+  const windowFallbackSources = new Set<string>();
   const failedSources = new Set<string>();
   const transportFailedSources = new Set<string>();
   const confirmedSources = new Set<string>();
@@ -263,7 +336,14 @@ export function listenCanonicalTripsForScope(
   const driverFields = historyProjection
     ? ["driverId", "motoristaId", "userId", "criadoPor"] as const
     : ["driverId", "motoristaId"] as const;
-  const baseExpectedSources = (driverId ? driverFields.length : 0) + companyIds.length * 2;
+  const jobIdChunks = historyProjection && Array.isArray(scope.jobIds)
+    ? chunkIds([...new Set(scope.jobIds.map(clean).filter(Boolean))].sort(), JOB_IDS_PER_QUERY)
+    : null;
+  /** Canonical company sources: one per company, or one per chunk of operation ids (Firestore "in" takes 30 values). */
+  const companySources = companyIds.flatMap((companyId) => jobIdChunks
+    ? jobIdChunks.map((ids, index) => ({ companyId, source: `company:companyId:${companyId}#jobs${index}`, jobIds: ids }))
+    : [{ companyId, source: `company:companyId:${companyId}`, jobIds: null as string[] | null }]);
+  const baseExpectedSources = (driverId ? driverFields.length : 0) + companySources.length + companyIds.length;
   // P1 (Etapa 4): o alias legado `empresaId` e consultado alem do canonico `companyId`, e as regras de leitura nao conseguem
   // prova-lo para gestores que nao sao donos (limite de 1000 expressoes). Todo documento gravado pelo servidor leva os dois campos,
   // entao um `permission-denied` SO nesse alias deixa de reprovar a leitura inteira. Nao some em silencio: a fonte segue "failed"
@@ -288,11 +368,12 @@ export function listenCanonicalTripsForScope(
       field, status: "waiting", ids: new Set(), rejectedRows: 0, fromCache: false, hasPendingWrites: false,
     });
   }
-  for (const companyId of companyIds) for (const field of ["companyId", "empresaId"] as const) {
-    sourceStates.set(`company:${field}:${companyId}`, {
-      field, status: "waiting", ids: new Set(), rejectedRows: 0, fromCache: false, hasPendingWrites: false,
-    });
-  }
+  for (const { source } of companySources) sourceStates.set(source, {
+    field: "companyId", status: "waiting", ids: new Set(), rejectedRows: 0, fromCache: false, hasPendingWrites: false,
+  });
+  for (const companyId of companyIds) sourceStates.set(`company:empresaId:${companyId}`, {
+    field: "empresaId", status: "waiting", ids: new Set(), rejectedRows: 0, fromCache: false, hasPendingWrites: false,
+  });
   const emitCoverage = () => {
     if (closed || !onReadCoverage) return;
     const states = [...sourceStates.values()];
@@ -322,7 +403,10 @@ export function listenCanonicalTripsForScope(
       generation, status: complete ? "complete" : respondedSources ? "partial" : "unknown",
       scope: { ...(driverId ? { driverId } : {}), companyIds: [...companyIds], authenticatedUserId },
       expectedSources: expectedSourcesNow(), legacyAliasUnreadable: legacyAliasUnreadable.size,
-      ...(legacyAliasCovered.size ? { legacyAliasCovered: legacyAliasCovered.size } : {}), respondedSources, confirmedSources: confirmedSources.size, failedSources: failedSources.size,
+      ...(legacyAliasCovered.size ? { legacyAliasCovered: legacyAliasCovered.size } : {}),
+      ...(jobIdChunks ? { operationScope: { jobIds: jobIdChunks.reduce((count, ids) => count + ids.length, 0), queries: companySources.length } } : {}),
+      ...(metricWindow && !jobIdChunks ? { metricWindow: { startMs: metricWindow.startMs, endMs: metricWindow.endMs,
+        windowedSources: windowedSources.size, fallbackSources: windowFallbackSources.size } } : {}), respondedSources, confirmedSources: confirmedSources.size, failedSources: failedSources.size,
       physicalRows: ids.size, projectedRows: projection.length, unverifiedProjectionRows,
       unobservedProjectionRows, pendingLocalRows,
       ...(historyProjection ? { projectionMode: "scoped-history" as const, commandStorageAvailable,
@@ -461,12 +545,13 @@ export function listenCanonicalTripsForScope(
     if (failedSources.has(source)) state.status = "failed";
     emitCoverage();
   };
-  const listenSource = (source: string, buildQuery: () => Query): Unsubscribe => {
-    const label = `historico_viagens:${source.split(":").slice(0, 2).join(":")}`;
+  const listenSource = (source: string, buildQuery: () => Query, variant = "", labelSuffix = ""): Unsubscribe => {
+    const label = `historico_viagens:${source.split(":").slice(0, 2).join(":")}${labelSuffix ? `:${labelSuffix}` : ""}`;
     if (historyProjection) {
       let lastMeta: SharedSourceMeta | null = null;
-      // The key carries the authenticated user: readers of different accounts never share a response.
-      return attachSharedHistorySource(firestore, `${authenticatedUserId}|${source}`, label, buildQuery, {
+      // The key carries the authenticated user: readers of different accounts never share a response. A period read
+      // carries its window: only readers of the same window share it.
+      return attachSharedHistorySource(firestore, `${authenticatedUserId}|${source}${variant}`, label, buildQuery, {
         begin: (meta) => { const ok = beginShared(source, meta); lastMeta = ok ? meta : null; return ok; },
         finish: (result) => { if (lastMeta) finishShared(source, lastMeta, result); },
         fail: (error) => fail(source, error),
@@ -557,17 +642,54 @@ export function listenCanonicalTripsForScope(
     });
     return () => { cancelled = true; stop?.(); stop = null; };
   };
-  for (const companyId of companyIds) {
-    for (const companyField of ["companyId", "empresaId"] as const) {
-      const source = `company:${companyField}:${companyId}`;
-      const buildQuery = () => query(
+  const listenByPeriodWhenStamped = (source: string, companyId: string, buildQuery: () => Query): Unsubscribe => {
+    const window = metricWindow!;
+    let stop: Unsubscribe | null = null;
+    let cancelled = false;
+    void proveMetricStampComplete(firestore, `${authenticatedUserId}|companyId|${companyId}`, "companyId", companyId).then((proven) => {
+      if (cancelled || closed) return;
+      if (proven) {
+        windowedSources.add(source);
+        stop = listenSource(source, () => query(
+          collection(firestore, "historico_viagens"),
+          where("companyId", "==", companyId),
+          where("metricAt", ">=", Timestamp.fromMillis(window.startMs)),
+          where("metricAt", "<", Timestamp.fromMillis(window.endMs)),
+        ), `@metricAt:${window.key}`, "periodo");
+      } else {
+        windowFallbackSources.add(source);
+        stop = listenSource(source, buildQuery);
+      }
+      emitCoverage();
+    });
+    return () => { cancelled = true; stop?.(); stop = null; };
+  };
+  for (const { companyId, source, jobIds } of companySources) {
+    const buildQuery = () => query(
+      collection(firestore, "historico_viagens"),
+      where("companyId", "==", companyId),
+    );
+    unsubs.push(openSource(() => jobIds
+      ? listenSource(source, () => query(
         collection(firestore, "historico_viagens"),
-        where(companyField, "==", companyId),
-      );
-      unsubs.push(openSource(() => companyField === "empresaId" && historyProjection && !dependencies.skipLegacyAliasProof
-        ? listenLegacyAliasWhenNeeded(source, companyId, buildQuery)
+        where("companyId", "==", companyId),
+        where("jobId", "in", jobIds),
+      ), `@jobs:${jobIds.join(",")}`, "operacoes")
+      : metricWindow
+        ? listenByPeriodWhenStamped(source, companyId, buildQuery)
         : listenSource(source, buildQuery)));
-    }
+  }
+  for (const companyId of companyIds) {
+    const source = `company:empresaId:${companyId}`;
+    const buildQuery = () => query(
+      collection(firestore, "historico_viagens"),
+      where("empresaId", "==", companyId),
+    );
+    // The legacy alias keeps its proof (B137): covered by companyId it is not read at all, also by period or operation.
+    // When it is not covered it is read whole, so a document that only the alias returns is never left out.
+    unsubs.push(openSource(() => historyProjection && !dependencies.skipLegacyAliasProof
+      ? listenLegacyAliasWhenNeeded(source, companyId, buildQuery)
+      : listenSource(source, buildQuery)));
   }
   if (!unsubs.length) {
     onError?.(new Error("CANONICAL_TRIP_READ_SCOPE_REQUIRED"));

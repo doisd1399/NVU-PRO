@@ -8,6 +8,7 @@ import { assertCompany, fail, id, text } from "./operationalCommandPolicy";
 import { canonicalTripField, isTrustedServerConfirmedTrip } from "./isCanonicalConfirmedTrip";
 import { executeOperationalCommand } from "./operationalCommands";
 import { DAY_MS, MAX_REWARD_DRIVERS, REWARD_CAMPAIGNS, REWARD_OFFERS, accrueRewards, campaignBudget, normalizeCampaign, type AccrualTrip } from "./rewardPolicy";
+import { isTripMetricStampOnlyChange } from "./tripMetricDate";
 
 type Data = FirebaseFirestore.DocumentData;
 type DB = FirebaseFirestore.Firestore;
@@ -291,6 +292,8 @@ export const updateRewardCampaign = functions.region(...CALLABLE_REGIONS).runWit
 /** Viagem confirmada de um motorista: recalcula as campanhas ativas em que ele aceitou. */
 export const syncRewardTrips = functions.region("us-central1").runWith({ failurePolicy: true })
   .firestore.document("historico_viagens/{tripId}").onWrite(async change => {
+    // A write that only stamped metricAt changes nothing this trigger reads.
+    if (isTripMetricStampOnlyChange(change.before.exists ? change.before.data() : undefined, change.after.exists ? change.after.data() : undefined)) return;
     const rows = [change.before.data(), change.after.data()].filter(Boolean) as Data[];
     const keys = new Set(rows.map(row => `${text(row.driverId) || text(row.motoristaId)}|${text(row.companyId) || text(row.empresaId)}`).filter(key => !key.startsWith("|") && !key.endsWith("|")));
     const db = admin.firestore(), campaigns = new Set<string>();

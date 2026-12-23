@@ -97,7 +97,6 @@ export default function OperationsTab({ active = true, view = "central", results
   const { companies, activeCompanyId, allCompanyMembers, allCompanyMembersReady, recruitmentApplications, driverRequests } = useCompanyStore();
   const { users, contracts, jobs, vehicles, trailers, simulators, sequences, cancelJob, changeJobVehicle, rejectJobDemand, operationalDataReady, operationalDataRefreshing } = useOperationalStore();
   const { jobDemands } = useActivityStore();
-  const { historicoTrips = [], loading: historyLoading, refreshing: historyRefreshing, error: historyError } = useTripHistory(activeCompanyId, { userId: currentUser?.id, companyView: true });
   const navigate = useNavigate();
   const { notifications } = useNotificationStore();
   const viewerId = auth.currentUser?.uid || currentUser?.id || "";
@@ -158,7 +157,27 @@ export default function OperationsTab({ active = true, view = "central", results
   // 1.0.711: ganhos, viagens e meta só aparecem na Central. A página Trabalhos ativos (view "jobs") usa a mesma lógica das
   // operações, mas não recalcula as métricas de todo o histórico a cada abertura (era o maior custo ao abrir a página).
   const summaryView = view !== "jobs";
-  const normalizedTrips = useMemo(() => summaryView ? historicoTrips.map((trip: any) => normalizeTrip({ ...trip, id: trip.id || trip.idViagem })) : [], [historicoTrips, summaryView]);
+  // B138: a Central não lê mais o histórico inteiro da empresa. O progresso das operações vem só das viagens das
+  // operações abertas (jobId: é o que liga uma viagem à operação) e os ganhos/viagens/meta só do período escolhido.
+  // Os números são os mesmos: as viagens de fora não entravam em nenhum dos dois cálculos.
+  const openJobKey = useMemo(() => [...new Set([
+    ...jobs.filter(job => job.companyId === activeCompanyId && (job.status === "pending" || isRunningJobStatus(job.status)) && (job as any).deleted !== true)
+      // O progresso conta as viagens cujo jobId é a operação (operationId, ou o id do trabalho): as duas chaves entram.
+      .flatMap(job => [String(job.id || ""), String(job.operationId || "")]),
+    // Viagens e Resultados abertos (também de operação já encerrada) entram com as duas chaves.
+    ...jobs.filter(job => job.id === tripsId || job.id === resultsId).flatMap(job => [String(job.id || ""), String(job.operationId || "")]),
+    tripsId || "", resultsId || "",
+  ].filter(Boolean))].sort().join(","), [jobs, activeCompanyId, tripsId, resultsId]);
+  const openJobIds = useMemo(() => openJobKey ? openJobKey.split(",") : [], [openJobKey]);
+  const periodWindow = useMemo(() => ({ startMs: range.start.getTime(), endMs: range.end.getTime() }), [range]);
+  const jobHistory = useTripHistory(activeCompanyId, { userId: currentUser?.id, companyView: true, jobIds: openJobIds });
+  const periodHistory = useTripHistory(activeCompanyId, { userId: currentUser?.id, companyView: true, enabled: summaryView, metricWindow: periodWindow });
+  const historicoTrips = jobHistory.historicoTrips || [];
+  const periodTrips = periodHistory.historicoTrips || [];
+  const historyLoading = jobHistory.loading || (summaryView && periodHistory.loading);
+  const historyRefreshing = jobHistory.refreshing || (summaryView && periodHistory.refreshing);
+  const historyError = jobHistory.error || (summaryView ? periodHistory.error : null);
+  const normalizedTrips = useMemo(() => summaryView ? periodTrips.map((trip: any) => normalizeTrip({ ...trip, id: trip.id || trip.idViagem })) : [], [periodTrips, summaryView]);
   const metrics = useMemo(() => calculateWeeklyMetrics(normalizedTrips, range.start, range.end, activeCompanyId, selectedSimulatorId, companies, undefined, simulators), [normalizedTrips, range, activeCompanyId, selectedSimulatorId, companies, simulators]);
   // Moeda do jogo do simulador da empresa (ETS2 €, ATS US$, demais R$), também para o zero e a meta de um período sem viagens.
   const selectedSimulator = (simulators as Record<string, unknown>[]).find(item => String(item.id ?? "") === selectedSimulatorId);

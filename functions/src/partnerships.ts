@@ -12,6 +12,7 @@ import {
   MAX_PENDING_OFFERS, PARTNERSHIPS, buildLedger, computeSettlement, isPartnerAvailable, nextPayment, toMillis, type PaymentStatus, mayTransition, normalizeOffer, partnershipContractId,
   statusFromJob, type PartnershipStatus, normalizePixKey,
 } from "./partnershipPolicy";
+import { isTripMetricStampOnlyChange } from "./tripMetricDate";
 
 type Data = FirebaseFirestore.DocumentData;
 type DB = FirebaseFirestore.Firestore;
@@ -311,6 +312,8 @@ export async function projectTrips(db: DB, partnershipId: string) {
 }
 export const syncPartnershipTrips = functions.region("us-central1").runWith({ failurePolicy: true })
   .firestore.document("historico_viagens/{tripId}").onWrite(async (change) => {
+    // A write that only stamped metricAt changes nothing this trigger reads.
+    if (isTripMetricStampOnlyChange(change.before.exists ? change.before.data() : undefined, change.after.exists ? change.after.data() : undefined)) return;
     const ids = new Set([text(change.before.data()?.partnershipId), text(change.after.data()?.partnershipId)].filter(Boolean));
     for (const partnershipId of ids) await projectTrips(admin.firestore(), partnershipId);
   });

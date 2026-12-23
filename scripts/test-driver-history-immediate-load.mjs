@@ -77,11 +77,17 @@ assert.equal(
   "logout deve possuir limpeza escopada por UID",
 );
 
+// B138: a escuta da empresa ganhou a leitura por período e por operação. Toda consulta de historico_viagens que não é
+// por motorista continua presa à empresa (companyId, ou o alias legado empresaId) — inteira, por período ou por operação.
+const companyQueries = [...realtimeAdapter.matchAll(/query\(\s*collection\(firestore, "historico_viagens"\),([^;]{0,200})/g)].map(m => m[1]).filter(body => !body.includes("where(driverField"));
+assert.equal(companyQueries.length >= 4, true, "consultas da empresa encontradas");
+for (const body of companyQueries) {
+  assert.equal(/where\("(companyId|empresaId)", "==", companyId\)/.test(body), true, "listener canônico deve continuar filtrado por empresa");
+}
 assert.equal(
-  realtimeAdapter.includes('"companyId", "empresaId"') &&
-    realtimeAdapter.includes('where(companyField, "==", companyId)'),
+  realtimeAdapter.includes('const source = `company:empresaId:${companyId}`') && realtimeAdapter.includes('where("empresaId", "==", companyId)'),
   true,
-  "listener canônico deve continuar filtrado por empresa",
+  "o alias legado empresaId continua lido (ou provado coberto) por empresa",
 );
 assert.equal(
   queryService.includes("listenCompanyTrips") && queryService.includes("listenCanonicalTripsForScope"),
@@ -95,8 +101,10 @@ assert.equal(
   true,
   "a correção não pode publicar dataset parcial",
 );
-const companyListenerCount = (realtimeAdapter.match(/where\(companyField, "==", companyId\)/g) || []).length;
-assert.ok(companyListenerCount >= 1, "adapter deve manter listener canônico filtrado por alias de empresa");
+// B138: as escutas da empresa escrevem o campo (companyId, e o alias empresaId) em vez de `companyField`.
+const companyListenerCount = (realtimeAdapter.match(/where\("companyId", "==", companyId\)/g) || []).length;
+const aliasListenerCount = (realtimeAdapter.match(/where\("empresaId", "==", companyId\)/g) || []).length;
+assert.ok(companyListenerCount >= 1 && aliasListenerCount >= 1, "adapter deve manter listener canônico filtrado por alias de empresa");
 
 assert.equal(
   driversTab.includes("useTripHistory(activeCompanyId, {") &&

@@ -75,6 +75,7 @@ export class CanonicalTripQueryService {
     onError?: (error: unknown) => void,
     onReadCoverage?: TripReadCoverageHandler,
     diagnosticOwnerDriverIds: string[] = [],
+    narrow: Pick<CanonicalTripReadScope, "jobIds" | "metricWindow"> = {},
   ) {
     const id = String(companyId || "").trim();
     if (!id) {
@@ -82,7 +83,10 @@ export class CanonicalTripQueryService {
       return () => undefined;
     }
     return this.listenScope(
-      { companyId: id, diagnosticOwnerDriverIds },
+      {
+        companyId: id, diagnosticOwnerDriverIds,
+        ...(narrow.jobIds ? { jobIds: narrow.jobIds } : narrow.metricWindow ? { metricWindow: narrow.metricWindow } : {}),
+      },
       (trip) =>
         String(trip.companyId || (trip as any).empresaId || "").trim() === id,
       onData,
@@ -128,11 +132,12 @@ export class CanonicalTripQueryService {
   ) {
     const start = Math.min(startDate.getTime(), endDate.getTime());
     const end = Math.max(startDate.getTime(), endDate.getTime());
-    const scope =
-      requestedScope.driverId ||
-      requestedScope.companyId ||
-      requestedScope.companyIds?.length
-        ? requestedScope
+    const companyScope = Boolean(requestedScope.companyId || requestedScope.companyIds?.length);
+    const scope: CanonicalTripReadScope =
+      requestedScope.driverId || companyScope
+        // Company reads ask Firestore for the period only (when every trip carries metricAt; otherwise the adapter
+        // reads the company whole, as before). The exact policy below still decides each trip.
+        ? (companyScope ? { ...requestedScope, metricWindow: { startMs: start, endMs: end } } : requestedScope)
         : { driverId: auth.currentUser?.uid || "" };
     const inRange = (trip: CanonicalTrip) => {
       const date = getTripMetricDate(trip as any).getTime();

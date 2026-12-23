@@ -1,0 +1,187 @@
+// B138: a leitura da empresa por período (metricAt) e por operação (jobId) devolve, para o que a tela mostra, exatamente
+// as mesmas viagens da leitura inteira. Regras e adaptador reais no emulador. Sem a data em todas as viagens, a leitura
+// volta a ser a inteira (como antes). O carimbo do servidor usa a mesma regra de data do app.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
+import { doc, setDoc, Timestamp } from "firebase/firestore";
+import { listenCanonicalTripsForScope } from "../src/application/trip/CanonicalTripRealtimeFirebaseAdapter";
+import { getTripMetricDate } from "../src/lib/tripNormalizer";
+import {
+  getTripMetricDateResult,
+  isTripMetricStampOnlyChange,
+  tripMetricStamp,
+  tripMetricStampIsCurrent,
+  TRIP_METRIC_AT_QUERY_MARGIN_MS,
+} from "../functions/src/tripMetricDate";
+import type { TripReadCoverage } from "../src/lib/tripReadCoverage";
+
+const STAMPED = "periodstamped01";
+const PARTIAL = "periodpartial01";
+const DAY = 86_400_000;
+const at = (iso: string) => new Date(iso).getTime();
+
+// 1. Carimbo: mesma data e mesma origem da regra do app, para cada forma de data guardada.
+const shapes: Record<string, unknown>[] = [
+  { simpleAutomation: true, proTimingAudit: { version: 1, capturedAt: "2026-12-10T12:00:00.000Z" }, completedAt: Timestamp.fromMillis(at("2026-12-11T00:00:00Z")) },
+  { createdAtLocal: "2026-12-05T08:00:00.000Z", completedAt: Timestamp.fromMillis(at("2026-12-06T00:00:00Z")) },
+  { completedAt: Timestamp.fromMillis(at("2026-11-20T10:00:00Z")) },
+  { completedAt: { seconds: Math.floor(at("2026-10-02T10:00:00Z") / 1000), nanoseconds: 0 } },
+  { serverValidatedAt: "2026-09-15T10:00:00Z" },
+  { dataFechamento: "2026-08-01" },
+  { createdAt: Timestamp.fromMillis(at("2026-07-07T07:00:00Z")) },
+  { status: "completed" },
+];
+for (const shape of shapes) {
+  const policy = getTripMetricDateResult(shape), stamp = tripMetricStamp(shape);
+  assert.equal(stamp.metricAtMs, policy.valid ? policy.date.getTime() : 0);
+  assert.equal(stamp.metricAtSource, policy.valid ? policy.source : null);
+  const stamped = { ...shape, metricAt: Timestamp.fromMillis(stamp.metricAtMs), metricAtSource: stamp.metricAtSource, metricAtVersion: stamp.metricAtVersion };
+  assert.equal(tripMetricStampIsCurrent(stamped), true, "carimbo atual não é regravado");
+  assert.equal(tripMetricStampIsCurrent(shape), false, "viagem sem carimbo precisa de carimbo");
+  assert.equal(isTripMetricStampOnlyChange(shape, stamped), true, "gravar só o carimbo é reconhecido pelos gatilhos");
+  assert.equal(isTripMetricStampOnlyChange(stamped, { ...stamped, valorCents: 1 }), false, "outra mudança não é ignorada");
+  assert.equal(isTripMetricStampOnlyChange(stamped, { ...stamped }), false, "sem mudança não é carimbo");
+}
+assert.equal(isTripMetricStampOnlyChange(undefined, { metricAt: 1 }), false, "criação nunca é ignorada");
+assert.equal(tripMetricStampIsCurrent({ ...shapes[2], metricAt: Timestamp.fromMillis(1), metricAtSource: "completedAt", metricAtVersion: 1 }), false, "data trocada é recarimbada");
+console.log("stamp policy: PASS", shapes.length, "shapes");
+
+// 2. Viagens variadas: datas em todas as formas, três operações, algumas antigas. O "servidor" carimba em UTC e o
+// "aparelho" filtra num fuso de +14 h: as datas locais sem fuso diferem entre os dois e nenhuma pode sumir.
+const rand = (() => { let seed = 716138; return () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648; })();
+const pad = (n: number) => String(n).padStart(2, "0");
+function randomTrip(i: number, companyId: string) {
+  const ms = at("2026-06-01T00:00:00Z") + Math.floor(rand() * 220 * DAY);
+  const d = new Date(ms), kind = i % 9;
+  const localNoZone = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:00`;
+  const base: Record<string, unknown> = {
+    companyId, empresaId: companyId, driverId: "dono", motoristaId: "dono", status: "completed", valorCents: 100 + i,
+    ...(i % 4 === 0 ? { jobId: ["J1", "J2", "J3"][i % 3] } : {}),
+  };
+  if (kind === 0) return { ...base, simpleAutomation: true, proTimingAudit: { version: 1, capturedAt: d.toISOString() } };
+  if (kind === 1) return { ...base, createdAtLocal: localNoZone, completedAt: Timestamp.fromMillis(ms + 5 * DAY) };
+  if (kind === 2) return { ...base, completedAtLocal: d.toISOString() };
+  if (kind === 3) return { ...base, completedAt: Timestamp.fromMillis(ms) };
+  if (kind === 4) return { ...base, serverValidatedAt: d.toISOString() };
+  if (kind === 5) return { ...base, dataFechamento: d.toISOString().slice(0, 10) };
+  if (kind === 6) return { ...base, offlineCreatedAt: localNoZone, createdAt: Timestamp.fromMillis(ms + 30 * DAY) };
+  if (kind === 7) return { ...base, createdAt: Timestamp.fromMillis(ms) };
+  return { ...base };
+}
+const N = 450;
+const stampOnServer = (trip: Record<string, unknown>) => {
+  const previous = process.env.TZ;
+  process.env.TZ = "UTC";
+  const stamp = tripMetricStamp(trip);
+  process.env.TZ = previous;
+  return { ...trip, metricAt: Timestamp.fromMillis(stamp.metricAtMs), metricAtSource: stamp.metricAtSource, metricAtVersion: stamp.metricAtVersion };
+};
+const env = await initializeTestEnvironment({ projectId: "demo-nvu-v36-4-staging", firestore: { rules: fs.readFileSync("firestore.rules", "utf8") } });
+await env.withSecurityRulesDisabled(async ctx => {
+  const db = ctx.firestore();
+  for (const id of ["dono", "dono2", "estranho", "senior"]) await setDoc(doc(db, "users", id), { status: "active" });
+  await setDoc(doc(db, "frotas", STAMPED), { ownerId: "dono", userId: "dono" });
+  await setDoc(doc(db, "frotas", PARTIAL), { ownerId: "dono2", userId: "dono2" });
+  for (let i = 0; i < N; i++) await setDoc(doc(db, "historico_viagens", `p${i}`), stampOnServer(randomTrip(i, STAMPED)));
+  for (let i = 0; i < 12; i++) await setDoc(doc(db, "historico_viagens", `q${i}`), stampOnServer(randomTrip(i, PARTIAL)));
+  // Viagem antiga ainda sem carimbo: a leitura por período não pode ser usada nesta empresa.
+  await setDoc(doc(db, "historico_viagens", "q-unstamped"), { ...randomTrip(3, PARTIAL) });
+});
+process.env.TZ = "Pacific/Kiritimati";
+
+type Read = { cov: TripReadCoverage; confirmed: boolean; trips: any[] };
+const read = (uid: string, scope: Record<string, unknown>, token?: Record<string, unknown>, ms = 6000) => new Promise<Read>(resolve => {
+  const firestore = env.authenticatedContext(uid, token).firestore() as never;
+  let cov: TripReadCoverage | undefined; let confirmed = false; let trips: any[] = [];
+  const stop = listenCanonicalTripsForScope(scope as never, (rows) => { trips = rows; }, () => undefined,
+    { firestore, getCurrentUser: () => ({ uid }), readProjection: "history" }, c => { confirmed = c; }, c => { cov = c; });
+  setTimeout(() => { stop(); resolve({ cov: cov!, confirmed, trips }); }, ms);
+});
+const idsIn = (trips: any[], start: number, end: number) => trips
+  .filter(trip => { const t = getTripMetricDate(trip).getTime(); return Number.isFinite(t) && t >= start && t <= end; })
+  .map(trip => String(trip.physicalDocumentId || trip.id)).sort();
+
+// 3. Leitura inteira (referência, como hoje).
+const full = await read("dono", { companyId: STAMPED });
+assert.equal(full.cov.status, "complete");
+assert.equal(full.trips.length, N);
+console.log("full read", full.trips.length, "trips");
+
+// 4. Por período: os mesmos ids que a leitura inteira dá para o período, em meses, semanas e períodos personalizados.
+const windows: [string, number, number][] = [
+  ["dezembro", at("2026-12-01T00:00:00Z"), at("2026-12-31T23:59:59.999Z")],
+  ["novembro", at("2026-11-01T03:00:00Z"), at("2026-12-01T02:59:59.999Z")],
+  ["semana", at("2026-10-05T03:00:00Z"), at("2026-10-12T02:59:59.999Z")],
+  ["um dia", at("2026-09-09T00:00:00Z"), at("2026-09-09T23:59:59.999Z")],
+  ["personalizado", at("2026-06-15T00:00:00Z"), at("2026-08-20T23:59:59.999Z")],
+];
+for (const [label, start, end] of windows) {
+  const windowed = await read("dono", { companyId: STAMPED, metricWindow: { startMs: start, endMs: end } });
+  const expected = idsIn(full.trips, start, end), actual = idsIn(windowed.trips, start, end);
+  console.log(label, JSON.stringify({ status: windowed.cov.status, downloaded: windowed.trips.length, inPeriod: actual.length, metricWindow: windowed.cov.metricWindow }));
+  assert.equal(windowed.cov.status, "complete", `${label}: completa`);
+  assert.equal(windowed.confirmed, true);
+  assert.equal(windowed.cov.metricWindow?.windowedSources, 1, `${label}: lida por período`);
+  assert.deepEqual(actual, expected, `${label}: mesmas viagens do período que a leitura inteira`);
+  assert.ok(windowed.trips.length < N, `${label}: baixou menos que a empresa inteira`);
+  const margin = TRIP_METRIC_AT_QUERY_MARGIN_MS + DAY;
+  for (const trip of windowed.trips) {
+    const t = tripMetricStamp(trip).metricAtMs;
+    assert.ok(t >= start - margin && t <= end + margin, `${label}: só viagens do período e da margem`);
+  }
+}
+
+// 5. Empresa com uma viagem sem carimbo: a contagem prova que falta, e a leitura volta a ser inteira (como antes).
+const partialFull = await read("dono2", { companyId: PARTIAL });
+const partial = await read("dono2", { companyId: PARTIAL, metricWindow: { startMs: at("2026-12-01T00:00:00Z"), endMs: at("2026-12-31T23:59:59Z") } });
+console.log("sem carimbo", JSON.stringify({ status: partial.cov.status, rows: partial.trips.length, metricWindow: partial.cov.metricWindow }));
+assert.equal(partial.cov.status, "complete");
+assert.equal(partial.cov.metricWindow?.windowedSources, 0);
+assert.equal(partial.cov.metricWindow?.fallbackSources, 1, "lida inteira");
+assert.equal(partial.trips.length, partialFull.trips.length, "nenhuma viagem some");
+
+// 6. Por operação: todas as viagens das operações pedidas, inclusive as antigas; nada de outras operações.
+// (O esperado vem do que foi gravado: jobId do documento.)
+const seededJob = (i: number) => (i % 4 === 0 ? ["J1", "J2", "J3"][i % 3] : "");
+const seededIdsOf = (jobIds: string[]) => Array.from({ length: N }, (_, i) => i).filter(i => jobIds.includes(seededJob(i))).map(i => `p${i}`).sort();
+const physicalIds = (trips: any[]) => trips.map(trip => String(trip.physicalDocumentId || trip.id)).sort();
+for (const jobIds of [["J1"], ["J2", "J3"], ["J1", "J2", "J3"]]) {
+  const byJob = await read("dono", { companyId: STAMPED, jobIds });
+  const expected = seededIdsOf(jobIds), actual = physicalIds(byJob.trips);
+  console.log("operações", jobIds.join("+"), JSON.stringify({ status: byJob.cov.status, rows: actual.length, operationScope: byJob.cov.operationScope }));
+  assert.equal(byJob.cov.status, "complete");
+  assert.ok(expected.length > 0);
+  assert.deepEqual(actual, expected, "todas as viagens das operações, e só elas");
+  // Os mesmos objetos que a leitura inteira entrega para esses documentos.
+  const fullById = new Map(full.trips.map(trip => [String(trip.physicalDocumentId || trip.id), trip]));
+  for (const trip of byJob.trips) {
+    const other = fullById.get(String(trip.physicalDocumentId || trip.id));
+    // O normalizador preenche estes campos com a hora da leitura quando a viagem não os tem gravados.
+    const readTime = new Set(["clientRequestId", "idempotencyKey", "createdAt", "updatedAt", "clientUpdatedAt"]);
+    const diff = Object.keys({ ...trip, ...other }).filter(key => JSON.stringify(trip[key]) !== JSON.stringify(other?.[key]))
+      .filter(key => !(readTime.has(key) && trip.metricAtSource !== key));
+    assert.deepEqual(diff, [], "mesma viagem normalizada");
+  }
+}
+// Mais de 30 operações: várias consultas (o "in" do Firestore aceita 30 valores), ainda completa e exata.
+const many = ["J1", ...Array.from({ length: 40 }, (_, i) => `X${i}`), "J3"];
+const byMany = await read("dono", { companyId: STAMPED, jobIds: many });
+assert.equal(byMany.cov.status, "complete");
+assert.equal(byMany.cov.operationScope?.queries, 2);
+assert.deepEqual(physicalIds(byMany.trips), seededIdsOf(["J1", "J3"]));
+
+// 7. Painel Sênior (alias coberto) e sem acesso.
+const senior = await read("senior", { companyId: STAMPED, metricWindow: { startMs: at("2026-12-01T00:00:00Z"), endMs: at("2026-12-31T23:59:59Z") } }, { senior: true });
+assert.equal(senior.cov.status, "complete");
+assert.equal(senior.cov.legacyAliasCovered, 1);
+assert.deepEqual(idsIn(senior.trips, at("2026-12-01T00:00:00Z"), at("2026-12-31T23:59:59Z")), idsIn(full.trips, at("2026-12-01T00:00:00Z"), at("2026-12-31T23:59:59Z")));
+const stranger = await read("estranho", { companyId: STAMPED, metricWindow: { startMs: at("2026-12-01T00:00:00Z"), endMs: at("2026-12-31T23:59:59Z") } });
+assert.notEqual(stranger.cov.status, "complete");
+assert.equal(stranger.trips.length, 0);
+const strangerJobs = await read("estranho", { companyId: STAMPED, jobIds: ["J1"] });
+assert.notEqual(strangerJobs.cov.status, "complete");
+assert.equal(strangerJobs.trips.length, 0);
+console.log("history-period-read: PASS");
+await env.cleanup();
+process.exit(0);

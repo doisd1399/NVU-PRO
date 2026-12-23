@@ -17,6 +17,7 @@ import {
 } from "./rankingCalendar";
 import { publishedAtForCreate } from "./publicationPolicy";
 import { resolveTripCurrency } from "./tripCurrencyResolver";
+import { isTripMetricStampOnlyChange } from "./tripMetricDate";
 
 const db = admin.firestore();
 const NEWS_TIME_ZONE = RANKING_TIME_ZONE;
@@ -1718,6 +1719,8 @@ export const updateNvuNewsClassificationsOnClosedTripWrite = functions
   .runWith({ timeoutSeconds: 540, memory: "1GB" })
   .firestore.document("historico_viagens/{tripId}")
   .onWrite(async (change) => {
+    // A write that only stamped metricAt changes nothing this trigger reads.
+    if (isTripMetricStampOnlyChange(change.before.exists ? change.before.data() : undefined, change.after.exists ? change.after.data() : undefined)) return;
     const periods = uniquePeriods([
       ...closedPeriodsForTripData(
         change.before.exists ? change.before.data() : undefined,
