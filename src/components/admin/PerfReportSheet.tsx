@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import { ManagementDialog } from "./management/ManagementDialog";
 import { clearPerfSessions, exportPerfReport, readPerfSessions, type PerfSessionRecord } from "../../lib/perfTelemetry";
 import { isBackgroundWorkPaused, setBackgroundWorkPaused } from "../../lib/backgroundWork";
+import { functions } from "../../lib/firebase";
+import { httpsCallable } from "../../lib/regionalCallable";
 import "./management/ManagementDashboard.css";
 import "./management/OperationInfoSheet.css";
 import "./management/SeniorSheets.css";
@@ -30,6 +32,52 @@ async function copyText(text: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+type BackfillPage = { scanned: number; needingStamp: number; stamped: number; nextCursor: string | null };
+type BackfillRun = { dryRun: boolean; running: boolean; scanned: number; needing: number; stamped: number; pages: number; error?: string };
+
+/**
+ * Data das viagens: grava em cada viagem antiga a data que decide o dia/semana/mês dela (metricAt), para a Central
+ * buscar só o período escolhido. O ensaio só conta; o preenchimento grava em páginas de até 400 e pode ser repetido
+ * (o que já tem a data é pulado).
+ */
+function TripDateBackfill() {
+  const [run, setRun] = useState<BackfillRun | null>(null);
+  const [rehearsed, setRehearsed] = useState(false);
+  const start = async (dryRun: boolean) => {
+    if (!dryRun && !window.confirm("Gravar a data em todas as viagens que ainda não têm? Nada mais é alterado nas viagens.")) return;
+    const call = httpsCallable<{ dryRun: boolean; pageSize: number; cursor?: string }, BackfillPage>(functions, "backfillTripMetricAt");
+    let state: BackfillRun = { dryRun, running: true, scanned: 0, needing: 0, stamped: 0, pages: 0 };
+    setRun(state);
+    let cursor: string | null = "";
+    try {
+      do {
+        const { data: page } = await call({ dryRun, pageSize: 400, ...(cursor ? { cursor } : {}) });
+        state = { ...state, scanned: state.scanned + page.scanned, needing: state.needing + page.needingStamp, stamped: state.stamped + page.stamped, pages: state.pages + 1 };
+        setRun(state);
+        cursor = page.nextCursor;
+      } while (cursor);
+      setRun({ ...state, running: false });
+      if (dryRun) setRehearsed(true);
+    } catch (error) {
+      setRun({ ...state, running: false, error: error instanceof Error ? error.message : String(error) });
+    }
+  };
+  const busy = !!run?.running;
+  return (
+    <section className="nvu-senior-group" aria-label="Data das viagens" data-testid="senior-trip-date-backfill">
+      <h3>Data das viagens (busca por período)</h3>
+      <p className="nvu-perf-hint">O ensaio só conta as viagens sem a data; não grava nada. Depois do ensaio, o preenchimento grava a data nessas viagens.</p>
+      {run && <p className="nvu-perf-hint" data-testid="senior-trip-date-backfill-result">
+        {run.dryRun ? "Ensaio" : "Preenchimento"}{run.running ? " em andamento" : run.error ? " parou" : " concluído"}: {run.scanned.toLocaleString("pt-BR")} viagens lidas · {run.needing.toLocaleString("pt-BR")} sem a data{run.dryRun ? "" : ` · ${run.stamped.toLocaleString("pt-BR")} gravadas`} · {run.pages} páginas{run.error ? ` · erro: ${run.error}` : ""}
+      </p>}
+      <div className="nvu-perf-actions">
+        <button type="button" className="nvu-senior-action" disabled={busy} data-testid="senior-trip-date-rehearse" onClick={() => void start(true)}><span><strong>Ensaiar (só contar)</strong></span></button>
+        <button type="button" className="nvu-senior-action" disabled={busy || !rehearsed} data-testid="senior-trip-date-fill" onClick={() => void start(false)}><span><strong>Preencher</strong></span></button>
+      </div>
+    </section>
+  );
 }
 
 /**
@@ -95,6 +143,7 @@ export function PerfReportSheet({ onClose }: { onClose: () => void }) {
             <input type="checkbox" checked={paused} onChange={event => { setBackgroundWorkPaused(event.target.checked); setPaused(event.target.checked); }} />
           </label>
         </section>
+        <TripDateBackfill />
         <div className="nvu-perf-actions">
           <button type="button" className="nvu-senior-action" data-testid="senior-copy-perf-report" onClick={() => {
             void copyText(exportPerfReport()).then(ok => {
