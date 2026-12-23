@@ -221,20 +221,19 @@ function proveLegacyAliasCovered(firestore: Firestore, key: string, companyId: s
   const cached = proofs.get(key);
   if (cached) return cached;
   const trips = collection(firestore, "historico_viagens");
+  const startedAt = performance.now();
+  // As duas contagens vao juntas (antes, uma esperava a outra: ~0,5 s no aparelho). A regra do resultado nao muda.
   const counting: Promise<LegacyAliasVerdict> = (async () => {
-    let aliasRows: number;
-    try {
-      aliasRows = (await getCountFromServer(query(trips, where("empresaId", "==", companyId)))).data().count;
-    } catch (error) {
-      return historyReadFailureCode(error) === "permission-denied" ? { kind: "denied", error } : { kind: "listen" };
+    const [alias, both] = await Promise.allSettled([
+      getCountFromServer(query(trips, where("empresaId", "==", companyId))),
+      getCountFromServer(query(trips, where("empresaId", "==", companyId), where("companyId", "==", companyId))),
+    ]);
+    if (alias.status === "rejected") {
+      return historyReadFailureCode(alias.reason) === "permission-denied" ? { kind: "denied", error: alias.reason } : { kind: "listen" };
     }
-    try {
-      const bothRows = (await getCountFromServer(query(trips,
-        where("empresaId", "==", companyId), where("companyId", "==", companyId)))).data().count;
-      return bothRows === aliasRows ? { kind: "covered", aliasRows } : { kind: "listen" };
-    } catch {
-      return { kind: "listen" };
-    }
+    if (both.status === "rejected") return { kind: "listen" };
+    const aliasRows = alias.value.data().count;
+    return both.value.data().count === aliasRows ? { kind: "covered", aliasRows } : { kind: "listen" };
   })();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<LegacyAliasVerdict>((resolve) => {
@@ -243,6 +242,8 @@ function proveLegacyAliasCovered(firestore: Firestore, key: string, companyId: s
   const verdict = Promise.race([counting, timeout]).then((result) => {
     clearTimeout(timer);
     if (result.kind !== "covered" && proofs.get(key) === verdict) proofs.delete(key);
+    // Registrado uma vez por prova, mesmo quando varias leituras reaproveitam o mesmo resultado.
+    else if (result.kind === "covered") notePerfDataSnapshot("historico_viagens:company:empresaId:coberto", result.aliasRows, performance.now() - startedAt, 0);
     return result;
   });
   proofs.set(key, verdict);
@@ -631,11 +632,9 @@ export function listenCanonicalTripsForScope(
   const listenLegacyAliasWhenNeeded = (source: string, companyId: string, buildQuery: () => Query): Unsubscribe => {
     let stop: Unsubscribe | null = null;
     let cancelled = false;
-    const startedAt = performance.now();
     void proveLegacyAliasCovered(firestore, `${authenticatedUserId}|${companyId}`, companyId).then((verdict) => {
       if (cancelled || closed) return;
       if (verdict.kind === "covered") {
-        notePerfDataSnapshot("historico_viagens:company:empresaId:coberto", verdict.aliasRows, performance.now() - startedAt, 0);
         coverLegacyAlias(source);
       } else if (verdict.kind === "denied") fail(source, verdict.error);
       else stop = listenSource(source, buildQuery);
