@@ -115,7 +115,10 @@ import {
   getTripFinishedAtMs,
   findPreviousTripFinish,
   formatFinishInterval,
+  historyPeriodWindow,
+  isWithinHistoryPeriod,
 } from "../../lib/tripHistoryEngine";
+import { operationJobTimestamp } from "../../lib/operationResultSummary";
 import { isTrailerlessSimulator } from "../../lib/resolveSimulator";
 import { resolveTripTrailerName } from "../../lib/tripTrailer";
 import { resolveProSimulatorCode } from "../../services/pro-universal/proUniversalContracts";
@@ -200,6 +203,14 @@ const getTripReceiptOriginalTitle = (trip: TripRecord | null | undefined) => {
 // A separate, bounded cache is used for trip receipts instead of sharing the
 // avatar cache. This keeps a large history from evicting ranking/profile
 // images, while keeping decoded receipts alive for back/next navigation.
+// 1.0.716: um formatador por formato (toLocale*String cria um a cada chamada: centenas por lista). Mesmo texto.
+const LOCAL_DATE_OPTIONS: Intl.DateTimeFormatOptions = { day: "2-digit", month: "short", year: "numeric" };
+const LOCAL_TIME_OPTIONS: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit" };
+const localDateFormat = new Intl.DateTimeFormat("pt-BR", LOCAL_DATE_OPTIONS);
+const localTimeFormat = new Intl.DateTimeFormat("pt-BR", LOCAL_TIME_OPTIONS);
+const formatLocalDate = (date: Date) => Number.isFinite(date.getTime()) ? localDateFormat.format(date) : date.toLocaleDateString("pt-BR", LOCAL_DATE_OPTIONS);
+const formatLocalTime = (date: Date) => Number.isFinite(date.getTime()) ? localTimeFormat.format(date) : date.toLocaleTimeString("pt-BR", LOCAL_TIME_OPTIONS);
+
 const MAX_COMPROVANTE_CACHE = 180;
 const TRIP_IMAGE_BATCH_SIZE = 15;
 const TRIP_IMAGE_CONCURRENCY = 3;
@@ -1223,7 +1234,37 @@ function TripHistory({
     window.addEventListener("nvu-completed-operation-queue-cleaned", refresh);
     return () => { active = false; window.clearInterval(interval); window.removeEventListener("nvu-completed-operation-queue-cleaned", refresh); };
   }, [nativeDiagnosticScope]);
+  const currentCompany = companies.find((c: any) => c.id === activeCompanyId);
+  // Firebase-validated Senior session is the authorization source of truth.
+  // Keep the legacy flag only as a compatibility hint for the company-preview
+  // flow; Firestore rules remain the final authority for every write.
+  const legacySeniorAccess = sessionStorage.getItem("seniorAccess") === "true";
+  const isSeniorAccess = isSeniorAuthenticated || legacySeniorAccess;
+  const isAdminOrSenior = activeRole === "admin" || isSeniorAccess;
+
+  const initialFilters = {
+    simulador: currentCompany?.simulatorName || "",
+    empresa: currentCompany?.companyName || "",
+    motoristaId: mode === "company" ? "" : (defaultDriverId !== undefined 
+      ? defaultDriverId 
+      : (isAdminOrSenior ? "" : (currentUser?.id || ""))),
+    motorista: mode === "company" ? "" : (defaultDriverName !== undefined 
+      ? defaultDriverName 
+      : (isAdminOrSenior ? "" : (currentUser?.name || ""))),
+    periodoPreset: "mes", // 'todos', 'hoje', 'semana', 'mes', 'data'
+    periodoInicio: "",
+    periodoFim: "",
+  };
+
+  const [pendingFilters, setPendingFilters] = useState(initialFilters);
+  const [appliedFilters, setAppliedFilters] = useState(initialFilters);
+
   const hasHistoryOverride = Array.isArray(historicoTripsOverride);
+  // 1.0.716: a Atividade lê só o período escolhido (mês, semana, hoje ou datas); "Todo o período" lê o histórico inteiro.
+  const historyDayKey = driverDayKey(new Date());
+  const periodWindow = React.useMemo(() => embeddedJob || hasHistoryOverride ? undefined : historyPeriodWindow({
+    periodPreset: appliedFilters.periodoPreset as any, customStartDate: appliedFilters.periodoInicio, customEndDate: appliedFilters.periodoFim,
+  }), [embeddedJob, hasHistoryOverride, appliedFilters.periodoPreset, appliedFilters.periodoInicio, appliedFilters.periodoFim, historyDayKey]);
   const {
     historicoTrips: companyHistoryTripsFromHook = [],
     loading: historyLoadingFromHook,
@@ -1235,10 +1276,38 @@ function TripHistory({
     enabled: !hasHistoryOverride,
     userId: currentUser?.id,
     diagnosticOwnerDriverIds,
+    metricWindow: periodWindow,
   });
   const companyHistoryTrips = hasHistoryOverride
     ? historicoTripsOverride
     : companyHistoryTripsFromHook;
+  // O contador "3/12" de cada operação e as Operações concluídas contam as viagens da operação inteira, inclusive as de
+  // antes do período: as operações do período (com viagem nele ou concluídas nele) são lidas por inteiro (jobId), não o
+  // histórico todo.
+  const periodJobKey = React.useMemo(() => {
+    if (!periodWindow) return "";
+    const ids = new Set(companyHistoryTrips.map((trip: any) => String(trip?.jobId || trip?.trabalhoId || "").trim()).filter(Boolean));
+    const period = { periodPreset: appliedFilters.periodoPreset as any, customStartDate: appliedFilters.periodoInicio, customEndDate: appliedFilters.periodoFim };
+    for (const job of jobs as any[]) {
+      if (job?.status === "completed" && job.companyId === activeCompanyId && isWithinHistoryPeriod(operationJobTimestamp(job, new Map()), period)) ids.add(String(job.id));
+    }
+    return [...ids].sort().join(",");
+  }, [activeCompanyId, appliedFilters.periodoFim, appliedFilters.periodoInicio, appliedFilters.periodoPreset, companyHistoryTrips, jobs, periodWindow]);
+  const periodJobIds = React.useMemo(() => periodJobKey ? periodJobKey.split(",") : [], [periodJobKey]);
+  const { historicoTrips: periodJobTrips = [] } = useTripHistory(activeCompanyId, {
+    enabled: Boolean(periodWindow) && !hasHistoryOverride,
+    userId: currentUser?.id,
+    diagnosticOwnerDriverIds,
+    jobIds: periodJobIds,
+  });
+  // Viagens do período e as das suas operações inteiras (contadores e Operações concluídas).
+  const periodOperationTrips = React.useMemo(() => {
+    if (!periodWindow || !periodJobTrips.length) return companyHistoryTrips;
+    const byId = new Map<string, any>();
+    for (const trip of periodJobTrips as any[]) byId.set(String(trip?.id || ""), trip);
+    for (const trip of companyHistoryTrips as any[]) byId.set(String(trip?.id || ""), trip);
+    return [...byId.values()];
+  }, [companyHistoryTrips, periodJobTrips, periodWindow]);
   const pendingHistoryTrips = useLocalTripHistory(activeCompanyId || "", embeddedJob?.id, currentUser?.id);
   const historyLoading = hasHistoryOverride
     ? Boolean(historyLoadingOverride)
@@ -1401,6 +1470,24 @@ function TripHistory({
       deletedTripIds, embeddedJob?.id, jobs, nativePendingRows, pendingHistoryTrips, vehicles],
   );
 
+  // "Desde a anterior" no detalhe: a anterior do mesmo motorista costuma estar no período ou na mesma operação; quando
+  // não está (primeira viagem do período), o histórico inteiro é lido só nesse momento (em blocos), sob demanda.
+  const selectedNeedsPrevious = Boolean(selectedTrip && (selectedTrip.simpleAutomation === true || selectedTrip.proTimingAudit)
+    && getTripFinishedAtMs(selectedTrip));
+  const loadedPrevious = React.useMemo(() => selectedNeedsPrevious
+    ? findPreviousTripFinish([...identityNormalizedHistoryTrips, ...(periodWindow ? periodJobTrips : [])] as any[], selectedTrip) : null,
+  [identityNormalizedHistoryTrips, periodJobTrips, periodWindow, selectedNeedsPrevious, selectedTrip]);
+  const previousNeedsWhole = Boolean(periodWindow && selectedNeedsPrevious && !loadedPrevious);
+  const wholeForPrevious = useTripHistory(activeCompanyId, {
+    enabled: previousNeedsWhole && !hasHistoryOverride,
+    userId: currentUser?.id,
+    diagnosticOwnerDriverIds,
+  });
+  const selectedPrevious = !previousNeedsWhole ? { ready: true, previous: loadedPrevious }
+    : wholeForPrevious.coverage === "complete" && !wholeForPrevious.loading
+      ? { ready: true, previous: findPreviousTripFinish(wholeForPrevious.historicoTrips as any[], selectedTrip) }
+      : { ready: false, previous: null };
+
   const toggleExpand = React.useCallback((tripId: string) => {
     setExpandedTrips((prev) => {
       const next = new Set(prev);
@@ -1410,30 +1497,6 @@ function TripHistory({
     });
   }, []);
 
-  const currentCompany = companies.find((c: any) => c.id === activeCompanyId);
-  // Firebase-validated Senior session is the authorization source of truth.
-  // Keep the legacy flag only as a compatibility hint for the company-preview
-  // flow; Firestore rules remain the final authority for every write.
-  const legacySeniorAccess = sessionStorage.getItem("seniorAccess") === "true";
-  const isSeniorAccess = isSeniorAuthenticated || legacySeniorAccess;
-  const isAdminOrSenior = activeRole === "admin" || isSeniorAccess;
-
-  const initialFilters = {
-    simulador: currentCompany?.simulatorName || "",
-    empresa: currentCompany?.companyName || "",
-    motoristaId: mode === "company" ? "" : (defaultDriverId !== undefined 
-      ? defaultDriverId 
-      : (isAdminOrSenior ? "" : (currentUser?.id || ""))),
-    motorista: mode === "company" ? "" : (defaultDriverName !== undefined 
-      ? defaultDriverName 
-      : (isAdminOrSenior ? "" : (currentUser?.name || ""))),
-    periodoPreset: "mes", // 'todos', 'hoje', 'semana', 'mes', 'data'
-    periodoInicio: "",
-    periodoFim: "",
-  };
-
-  const [pendingFilters, setPendingFilters] = useState(initialFilters);
-  const [appliedFilters, setAppliedFilters] = useState(initialFilters);
 
   const needsLegacyEnrichment = React.useMemo(
     () =>
@@ -1663,7 +1726,7 @@ function TripHistory({
   const operationCounterById = React.useMemo(
     () =>
       buildTripOperationCounterMap(
-        embeddedJob ? canonicalHistoryTrips : companyHistoryTrips,
+        embeddedJob ? canonicalHistoryTrips : periodOperationTrips,
         {
           singleSequence: Boolean(embeddedJob),
           plannedTotal: embeddedOperationTotal,
@@ -1675,6 +1738,7 @@ function TripHistory({
       companyHistoryTrips,
       embeddedJob,
       embeddedOperationTotal,
+      periodOperationTrips,
       plannedTotalsByJobId,
     ],
   );
@@ -2033,12 +2097,7 @@ function TripHistory({
   const formatDate = React.useCallback((timestamp: any) => {
     if (!timestamp) return "";
     const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
-    return date
-      .toLocaleDateString("pt-BR", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      })
+    return formatLocalDate(date)
       .replace(". de ", " ")
       .replace(" de ", " ");
   }, []);
@@ -2046,10 +2105,7 @@ function TripHistory({
   const formatTime = React.useCallback((timestamp: any) => {
     if (!timestamp) return "";
     const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
-    return date.toLocaleTimeString("pt-BR", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    return formatLocalTime(date);
   }, []);
 
   // Route editing is available to every authenticated user for trips they
@@ -2561,7 +2617,7 @@ function TripHistory({
       )}
 
       {companyOperationsView ? (
-        <CompanyOperationHistory companyId={String(activeCompanyId || "")} trips={companyHistoryTrips as any[]}
+        <CompanyOperationHistory companyId={String(activeCompanyId || "")} trips={periodOperationTrips as any[]}
           driverId={appliedFilters.motoristaId || undefined} driverNames={companyDriverNames}
           period={{ periodPreset: appliedFilters.periodoPreset, customStartDate: appliedFilters.periodoInicio, customEndDate: appliedFilters.periodoFim }} />
       ) : <>
@@ -2966,7 +3022,7 @@ function TripHistory({
                       // 1.0.712: o card de horário mostra somente a finalização desta viagem e o intervalo
                       // desde a finalização anterior do mesmo motorista.
                       const finishedAt = getTripFinishedAtMs(selectedTrip);
-                      const previous = finishedAt ? findPreviousTripFinish(identityNormalizedHistoryTrips as any[], selectedTrip) : null;
+                      const previous = finishedAt ? selectedPrevious.previous : null;
                       return <div className="nvu-pro-finish-card mb-3 grid grid-cols-2 gap-2 rounded-lg border border-gray-200 dark:border-nvu-line p-2 text-xs" data-nvu-pro-finish-card>
                         <div className="min-w-0">
                           <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-nvu-muted">Finalização</div>
@@ -2974,7 +3030,7 @@ function TripHistory({
                         </div>
                         <div className="min-w-0">
                           <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-nvu-muted">Desde a anterior</div>
-                          <div className="mt-0.5 font-semibold tabular-nums text-gray-900 dark:text-nvu-text">{finishedAt && previous ? formatFinishInterval(finishedAt - previous.finishedAtMs) : "Sem viagem anterior"}</div>
+                          <div className="mt-0.5 font-semibold tabular-nums text-gray-900 dark:text-nvu-text">{finishedAt && previous ? formatFinishInterval(finishedAt - previous.finishedAtMs) : finishedAt && !selectedPrevious.ready ? "Carregando…" : "Sem viagem anterior"}</div>
                         </div>
                       </div>;
                     })()}

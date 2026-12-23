@@ -63,6 +63,16 @@ function resolveRange(input: TripHistoryFilterInput): {
   return {};
 }
 
+/**
+ * 1.0.716: the date range a period filter can match, for a period read (the app still filters each trip exactly).
+ * undefined: no bound ("todos", or a custom range without both ends): the whole history is read.
+ */
+export function historyPeriodWindow(input: Pick<TripHistoryFilterInput, "periodPreset" | "customStartDate" | "customEndDate">): { startMs: number; endMs: number } | undefined {
+  const { startDate, endDate } = resolveRange(input as TripHistoryFilterInput);
+  const startMs = startDate?.getTime(), endMs = endDate?.getTime();
+  return startMs !== undefined && endMs !== undefined && Number.isFinite(startMs) && Number.isFinite(endMs) ? { startMs, endMs } : undefined;
+}
+
 /** 1.0.712: o mesmo período do Histórico aplicado a outra data (operações na Atividade da empresa). */
 export function isWithinHistoryPeriod(ms: number, input: Pick<TripHistoryFilterInput, "periodPreset" | "customStartDate" | "customEndDate">): boolean {
   const { startDate, endDate } = resolveRange(input);

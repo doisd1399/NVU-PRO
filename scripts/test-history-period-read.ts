@@ -4,8 +4,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { doc, setDoc, Timestamp } from "firebase/firestore";
-import { listenCanonicalTripsForScope } from "../src/application/trip/CanonicalTripRealtimeFirebaseAdapter";
+import { collection, doc, getDocs, query, setDoc, Timestamp, where } from "firebase/firestore";
+import { historyBlockRanges, listenCanonicalTripsForScope } from "../src/application/trip/CanonicalTripRealtimeFirebaseAdapter";
 import { getTripMetricDate } from "../src/lib/tripNormalizer";
 import {
   getTripMetricDateResult,
@@ -102,11 +102,35 @@ const idsIn = (trips: any[], start: number, end: number) => trips
   .filter(trip => { const t = getTripMetricDate(trip).getTime(); return Number.isFinite(t) && t >= start && t <= end; })
   .map(trip => String(trip.physicalDocumentId || trip.id)).sort();
 
-// 3. Leitura inteira (referência, como hoje).
+// 1b. Blocos da leitura inteira (1.0.716): cobrem a linha do tempo inteira, sem buraco nem sobreposição, do mais novo
+// ao mais antigo, com tamanho pela densidade da empresa.
+for (const [oldestDaysAgo, total] of [[0, 1], [3, 5], [180, 2400], [400, 300], [2000, 50_000], [30, 100_000]] as const) {
+  const now = at("2026-12-23T15:00:00Z"), oldest = now - oldestDaysAgo * DAY;
+  const ranges = historyBlockRanges(oldest, now, total);
+  assert.equal(ranges[0].toMs, undefined, "o bloco mais novo não tem fim (viagens novas e datas futuras)");
+  assert.equal(ranges.at(-1)!.fromMs, undefined, "o último bloco não tem início (antes da mais antiga)");
+  for (let i = 1; i < ranges.length; i++) assert.equal(ranges[i].toMs, ranges[i - 1].fromMs, "blocos contíguos");
+  for (let i = 0; i < ranges.length - 1; i++) assert.ok(i === 0 || ranges[i].fromMs! < ranges[i].toMs!, "bloco não vazio");
+  assert.ok(ranges.at(-2)!.fromMs! <= oldest, "a viagem mais antiga está coberta");
+  assert.ok(ranges.length <= 50, `no máximo 48 blocos de período + o último (${ranges.length})`);
+  const perDay = total / Math.max(1, oldestDaysAgo + 1);
+  const days = (ranges[0].fromMs !== undefined && ranges.length > 2) ? (ranges[1].toMs! - ranges[1].fromMs!) / DAY : 0;
+  if (days) assert.ok(Math.round(days) >= 7 && (Math.round(days) <= 8 || perDay * days <= 260 || ranges.length >= 40), `bloco de ${days} dias para ${perDay.toFixed(1)} viagens/dia`);
+}
+console.log("history blocks: PASS");
+
+// 3. Leitura inteira (referência). Com a data em todas as viagens ela é feita em blocos de período; o resultado tem de
+// ser exatamente o da consulta única de antes.
 const full = await read("dono", { companyId: STAMPED });
 assert.equal(full.cov.status, "complete");
 assert.equal(full.trips.length, N);
-console.log("full read", full.trips.length, "trips");
+let singleQueryIds: string[] = [];
+await env.withSecurityRulesDisabled(async ctx => {
+  singleQueryIds = (await getDocs(query(collection(ctx.firestore(), "historico_viagens"), where("companyId", "==", STAMPED)))).docs.map(item => item.id).sort();
+});
+assert.equal(singleQueryIds.length, N);
+assert.deepEqual(full.trips.map(trip => String(trip.physicalDocumentId || trip.id)).sort(), singleQueryIds, "blocos = consulta única");
+console.log("full read", full.trips.length, "trips (blocos)");
 
 // 4. Por período: os mesmos ids que a leitura inteira dá para o período, em meses, semanas e períodos personalizados.
 const windows: [string, number, number][] = [

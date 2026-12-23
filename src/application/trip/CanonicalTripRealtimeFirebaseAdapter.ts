@@ -1,7 +1,10 @@
 import {
   collection,
   getCountFromServer,
+  getDocs,
+  limit,
   onSnapshot,
+  orderBy,
   query,
   Timestamp,
   where,
@@ -132,8 +135,73 @@ function processHistorySourceSnapshot(snapshot: QuerySnapshot): SharedSourceResu
   return { docCount: documents.length, normalized, ingestError, storageUnavailable };
 }
 
+const snapshotMeta = (snapshot: QuerySnapshot): SharedSourceMeta => ({
+  fromCache: snapshot.metadata.fromCache,
+  hasPendingWrites: snapshot.metadata.hasPendingWrites,
+  ids: new Set(snapshot.docs.map((document) => document.id)),
+});
+
+/**
+ * 1.0.716: a leitura INTEIRA de uma fonte em blocos de período (metricAt), abertos um depois do outro. Com uma escuta
+ * única, o Firestore ordena e indexa todas as viagens da empresa numa tarefa só (no laboratório, 2.400 viagens: um
+ * quadro de ~2,8 s, ~2,2 s dentro do próprio SDK). Em blocos, cada resposta é pequena e o toque é atendido entre elas.
+ * Os blocos cobrem a linha do tempo inteira ("dos últimos dias em diante", blocos de dias do tamanho da empresa e "antes
+ * da mais antiga"; historyBlockRanges): a união é exatamente a mesma consulta inteira. Para os leitores é UMA fonte: só recebem a resposta quando todos os blocos
+ * responderam (a cobertura nunca fecha antes) e, depois disso, a cada mudança de qualquer bloco.
+ */
+function listenInBlocks(
+  blocks: Query[], label: string, isCurrent: () => boolean,
+  deliver: (meta: SharedSourceMeta, process: () => SharedSourceResult) => void, onError: (error: unknown) => void,
+): Unsubscribe {
+  const parts: Array<{ meta: SharedSourceMeta; result: SharedSourceResult } | null> = blocks.map(() => null);
+  const stops: Unsubscribe[] = [];
+  let stopped = false;
+  const stopAll = () => { stopped = true; stops.splice(0).forEach((stop) => stop()); };
+  const combinedMeta = (): SharedSourceMeta => ({
+    fromCache: parts.some((part) => part!.meta.fromCache),
+    hasPendingWrites: parts.some((part) => part!.meta.hasPendingWrites),
+    ids: new Set(parts.flatMap((part) => [...part!.meta.ids])),
+  });
+  const combinedResult = (): SharedSourceResult => {
+    const rows = new Map<string, CanonicalTrip>(), rejected = new Set<string>();
+    let docCount = 0, ingestError: unknown, storageUnavailable = false;
+    for (const part of parts) {
+      const result = part!.result;
+      docCount += result.docCount;
+      result.normalized.rows.forEach((row, id) => rows.set(id, row));
+      result.normalized.rejected.forEach((id) => rejected.add(id));
+      if (ingestError === undefined && result.ingestError !== undefined) ingestError = result.ingestError;
+      storageUnavailable ||= result.storageUnavailable;
+    }
+    return { docCount, normalized: { rows, rejected }, ingestError, storageUnavailable };
+  };
+  const open = (index: number) => {
+    if (stopped || index >= blocks.length) return;
+    let opened = false;
+    stops.push(onSnapshot(blocks[index], { includeMetadataChanges: true }, (snapshot) => {
+      if (stopped || !isCurrent()) return;
+      const meta = snapshotMeta(snapshot);
+      const processBlock = () => {
+        const startedAt = performance.now();
+        const result = processHistorySourceSnapshot(snapshot);
+        notePerfDataSnapshot(`${label}:bloco`, result.docCount, performance.now() - startedAt, 1);
+        parts[index] = { meta, result };
+      };
+      if (!opened) { opened = true; setTimeout(() => open(index + 1), 0); }
+      if (parts.every((part, at) => part || at === index)) {
+        // Every block already answered: readers downgrade first, then this block is processed, then the union goes out.
+        const previous = parts[index];
+        parts[index] = { meta, result: previous?.result || { docCount: 0, normalized: EMPTY_NORMALIZED, storageUnavailable: false } };
+        deliver(combinedMeta(), () => { processBlock(); return combinedResult(); });
+      } else processBlock();
+    }, (error) => { stopAll(); onError(error); }));
+  };
+  open(0);
+  return stopAll;
+}
+
 function attachSharedHistorySource(
-  firestore: Firestore, key: string, label: string, buildQuery: () => Query, consumer: SharedSourceConsumer,
+  firestore: Firestore, key: string, label: string, buildQuery: () => Query | Query[], consumer: SharedSourceConsumer,
 ): Unsubscribe {
   let registry = sharedHistorySources.get(firestore);
   if (!registry) { registry = new Map(); sharedHistorySources.set(firestore, registry); }
@@ -143,38 +211,45 @@ function attachSharedHistorySource(
     const created: SharedSource = { consumers: new Set(), last: null, stop: null };
     entry = created;
     sources.set(key, created);
-    created.stop = onSnapshot(
-      buildQuery(),
-      { includeMetadataChanges: true },
-      (snapshot) => {
-        if (sources.get(key) !== created) return;
-        const meta: SharedSourceMeta = {
-          fromCache: snapshot.metadata.fromCache,
-          hasPendingWrites: snapshot.metadata.hasPendingWrites,
-          ids: new Set(snapshot.docs.map((document) => document.id)),
-        };
-        // Every reader downgrades its coverage before the repository receives this response (same order as before).
-        const accepted = [...created.consumers].filter((reader) => reader.begin(meta));
-        if (!accepted.length) { created.last = null; return; }
-        const startedAt = performance.now();
-        const result = processHistorySourceSnapshot(snapshot);
-        notePerfDataSnapshot(label, result.docCount, performance.now() - startedAt, accepted.length);
-        const last = { meta, result };
-        created.last = last;
-        // Each reader finishes in its own task, so a tap can be handled between readers instead of after all of them.
-        // A newer response supersedes this one; that response already started every reader again.
-        accepted.forEach((reader) => setTimeout(() => {
-          if (created.last === last && created.consumers.has(reader)) reader.finish(result);
-        }, 0));
-      },
-      (error) => {
-        if (sources.get(key) === created) sources.delete(key);
-        created.last = null;
-        const readers = [...created.consumers];
-        created.consumers.clear();
-        readers.forEach((reader) => reader.fail(error));
-      },
-    );
+    const deliver = (meta: SharedSourceMeta, process: () => SharedSourceResult, readersOf?: (count: number) => void) => {
+      // Every reader downgrades its coverage before the repository receives this response (same order as before).
+      const accepted = [...created.consumers].filter((reader) => reader.begin(meta));
+      if (!accepted.length) { created.last = null; return; }
+      const result = process();
+      readersOf?.(accepted.length);
+      const last = { meta, result };
+      created.last = last;
+      // Each reader finishes in its own task, so a tap can be handled between readers instead of after all of them.
+      // A newer response supersedes this one; that response already started every reader again.
+      accepted.forEach((reader) => setTimeout(() => {
+        if (created.last === last && created.consumers.has(reader)) reader.finish(result);
+      }, 0));
+    };
+    const failAll = (error: unknown) => {
+      if (sources.get(key) === created) sources.delete(key);
+      created.last = null;
+      const readers = [...created.consumers];
+      created.consumers.clear();
+      readers.forEach((reader) => reader.fail(error));
+    };
+    const built = buildQuery();
+    created.stop = Array.isArray(built)
+      ? listenInBlocks(built, label, () => sources.get(key) === created, (meta, process) => deliver(meta, process), failAll)
+      : onSnapshot(
+        built,
+        { includeMetadataChanges: true },
+        (snapshot) => {
+          if (sources.get(key) !== created) return;
+          let docCount = 0, processMs = 0;
+          deliver(snapshotMeta(snapshot), () => {
+            const startedAt = performance.now();
+            const result = processHistorySourceSnapshot(snapshot);
+            docCount = result.docCount; processMs = performance.now() - startedAt;
+            return result;
+          }, (readers) => notePerfDataSnapshot(label, docCount, processMs, readers));
+        },
+        failAll,
+      );
   }
   const current = entry;
   current.consumers.add(consumer);
@@ -269,6 +344,8 @@ export function normalizeMetricWindow(window: { startMs: number; endMs: number }
 
 const METRIC_STAMP_PROOF_TIMEOUT_MS = 6000;
 const metricStampProofs = new WeakMap<Firestore, Map<string, Promise<boolean>>>();
+/** Trip count of a proven company (field|value), from the same server count: it sizes the blocks of a whole read. */
+const provenTripCounts = new Map<string, number>();
 /**
  * A period query only sees trips that carry metricAt. Two server counts (no documents downloaded) prove that every
  * trip of the company carries it: field == X, and field == X with metricAt set. Equal counts: the period query returns
@@ -288,7 +365,9 @@ function proveMetricStampComplete(firestore: Firestore, key: string, field: "com
         getCountFromServer(query(trips, where(field, "==", value))),
         getCountFromServer(query(trips, where(field, "==", value), where("metricAt", ">=", Timestamp.fromMillis(0)))),
       ]);
-      return all.data().count === stamped.data().count;
+      const proven = all.data().count === stamped.data().count;
+      if (proven) provenTripCounts.set(`${field}|${value}`, all.data().count);
+      return proven;
     } catch {
       return false;
     }
@@ -302,6 +381,69 @@ function proveMetricStampComplete(firestore: Firestore, key: string, field: "com
   });
   proofs.set(key, verdict);
   return verdict;
+}
+
+const OLDEST_TRIP_TIMEOUT_MS = 6000;
+const oldestTripLookups = new WeakMap<Firestore, Map<string, Promise<number | null>>>();
+/** metricAt of the company's oldest trip (one document), or null (none, error or delay: the caller reads whole). */
+function findOldestMetricAt(firestore: Firestore, key: string, companyId: string): Promise<number | null> {
+  let registry = oldestTripLookups.get(firestore);
+  if (!registry) { registry = new Map(); oldestTripLookups.set(firestore, registry); }
+  const lookups = registry;
+  const cached = lookups.get(key);
+  if (cached) return cached;
+  const lookup = (async () => {
+    try {
+      const oldest = await getDocs(query(collection(firestore, "historico_viagens"), where("companyId", "==", companyId),
+        orderBy("metricAt", "asc"), limit(1)));
+      const value = oldest.docs[0]?.get("metricAt");
+      const ms = value && typeof value.toMillis === "function" ? value.toMillis() : NaN;
+      return Number.isFinite(ms) ? ms : null;
+    } catch {
+      return null;
+    }
+  })();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), OLDEST_TRIP_TIMEOUT_MS); });
+  const result = Promise.race([lookup, timeout]).then((ms) => {
+    clearTimeout(timer);
+    if (ms === null && lookups.get(key) === result) lookups.delete(key);
+    return ms;
+  });
+  lookups.set(key, result);
+  return result;
+}
+
+/** Trips per block of a whole read: about 0.2–0.3 s of Firestore work per response on a mid-range phone. */
+const HISTORY_BLOCK_TARGET_TRIPS = 200;
+const HISTORY_BLOCK_MIN_DAYS = 7;
+const HISTORY_BLOCK_MAX_BLOCKS = 48;
+/**
+ * Period ranges (device calendar days) that tile the whole time line, newest first: "the last L days and later", then
+ * blocks of L days back to the oldest trip, then "before that" (normally empty; it keeps a trip whose date was later
+ * moved back inside the read). L comes from the company's own density (trips per day), so each block holds about
+ * HISTORY_BLOCK_TARGET_TRIPS trips. Their union is every value of metricAt.
+ */
+export function historyBlockRanges(oldestMs: number, nowMs: number, totalTrips: number): Array<{ fromMs?: number; toMs?: number }> {
+  const DAY = 86_400_000;
+  const now = new Date(nowMs);
+  const spanDays = Math.max(1, Math.ceil((nowMs - Math.min(oldestMs, nowMs)) / DAY) + 1);
+  const perDay = Math.max(1, totalTrips) / spanDays;
+  let days = Math.max(HISTORY_BLOCK_MIN_DAYS, Math.round(HISTORY_BLOCK_TARGET_TRIPS / perDay));
+  days = Math.max(days, Math.ceil(spanDays / HISTORY_BLOCK_MAX_BLOCKS));
+  const dayStart = (offset: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset).getTime();
+  const ranges: Array<{ fromMs?: number; toMs?: number }> = [];
+  let upper: number | undefined;
+  let offset = days - 1;
+  for (;;) {
+    const from = dayStart(offset);
+    ranges.push(upper === undefined ? { fromMs: from } : { fromMs: from, toMs: upper });
+    upper = from;
+    if (from <= oldestMs) break;
+    offset += days;
+  }
+  ranges.push({ toMs: upper });
+  return ranges;
 }
 
 /** Authorized server listeners; every document is normalized into the repository. */
@@ -546,7 +688,7 @@ export function listenCanonicalTripsForScope(
     if (failedSources.has(source)) state.status = "failed";
     emitCoverage();
   };
-  const listenSource = (source: string, buildQuery: () => Query, variant = "", labelSuffix = ""): Unsubscribe => {
+  const listenSource = (source: string, buildQuery: () => Query | Query[], variant = "", labelSuffix = ""): Unsubscribe => {
     const label = `historico_viagens:${source.split(":").slice(0, 2).join(":")}${labelSuffix ? `:${labelSuffix}` : ""}`;
     if (historyProjection) {
       let lastMeta: SharedSourceMeta | null = null;
@@ -558,8 +700,11 @@ export function listenCanonicalTripsForScope(
         fail: (error) => fail(source, error),
       });
     }
+    const built = buildQuery();
+    // Blocks are only built for the history projection (listenWholeInBlocksWhenStamped).
+    if (Array.isArray(built)) { fail(source, new Error("CANONICAL_TRIP_BLOCKS_REQUIRE_HISTORY")); return () => undefined; }
     return onSnapshot(
-      buildQuery(),
+      built,
       { includeMetadataChanges: true },
       (snapshot) => handle(source, snapshot),
       (error) => fail(source, error),
@@ -663,6 +808,26 @@ export function listenCanonicalTripsForScope(
     });
     return () => { cancelled = true; stop?.(); stop = null; };
   };
+  const listenWholeInBlocksWhenStamped = (source: string, companyId: string, buildQuery: () => Query): Unsubscribe => {
+    let stop: Unsubscribe | null = null;
+    let cancelled = false;
+    const proofKey = `${authenticatedUserId}|companyId|${companyId}`;
+    void proveMetricStampComplete(firestore, proofKey, "companyId", companyId)
+      .then((proven) => proven ? findOldestMetricAt(firestore, proofKey, companyId) : null)
+      .then((oldestMs) => {
+        if (cancelled || closed) return;
+        if (oldestMs === null) { stop = listenSource(source, buildQuery); return; }
+        const trips = collection(firestore, "historico_viagens");
+        const total = provenTripCounts.get(`companyId|${companyId}`) ?? 0;
+        const blocks = historyBlockRanges(oldestMs, Date.now(), total).map(({ fromMs, toMs }) => query(trips,
+          where("companyId", "==", companyId),
+          ...(fromMs !== undefined ? [where("metricAt", ">=", Timestamp.fromMillis(fromMs))] : []),
+          ...(toMs !== undefined ? [where("metricAt", "<", Timestamp.fromMillis(toMs))] : [])));
+        // Same key for every whole reader of this company: they share the blocks as they shared the single listener.
+        stop = listenSource(source, () => blocks, "@blocos");
+      });
+    return () => { cancelled = true; stop?.(); stop = null; };
+  };
   for (const { companyId, source, jobIds } of companySources) {
     const buildQuery = () => query(
       collection(firestore, "historico_viagens"),
@@ -676,7 +841,7 @@ export function listenCanonicalTripsForScope(
       ), `@jobs:${jobIds.join(",")}`, "operacoes")
       : metricWindow
         ? listenByPeriodWhenStamped(source, companyId, buildQuery)
-        : listenSource(source, buildQuery)));
+        : historyProjection ? listenWholeInBlocksWhenStamped(source, companyId, buildQuery) : listenSource(source, buildQuery)));
   }
   for (const companyId of companyIds) {
     const source = `company:empresaId:${companyId}`;

@@ -151,9 +151,52 @@ function mergeRemoteAndOptimistic(
   return filterTombstonedTrips(sortTrips(reconcileTrips(Array.from(merged.values()))));
 }
 
+function tripMetricMs(trip: any): number {
+  try { return getTripMetricDate(trip).getTime(); } catch { return NaN; }
+}
+
+/**
+ * 1.0.716: a period read (Atividade, Central) starts from what the device already has instead of an empty screen: the
+ * whole-company read when it is open and complete, otherwise the newest trips of the device copy that fall in the
+ * period (as the whole read shows the copy). The period read replaces them when it is complete.
+ */
+function windowSeedState(scope: TripHistoryCacheScope, narrow: TripHistoryNarrowing | undefined): TripHistoryState | null {
+  const window = narrow && !Array.isArray(narrow.jobIds) && normalizeMetricWindow(narrow.metricWindow) ? narrow.metricWindow : null;
+  if (!window) return null;
+  const live = tripHistoryCache.get(scopeKey(scope));
+  let trips: any[] | null = live && live.historyReady && live.coverage === "complete" ? live.trips : null;
+  if (!trips) {
+    const persisted = readTripHistoryCache(scope);
+    const copy = filterTombstonedTrips(persisted?.trips || []);
+    const oldest = copy.reduce((min, trip) => { const ms = tripMetricMs(trip); return Number.isFinite(ms) ? Math.min(min, ms) : min; }, Infinity);
+    const inWindow = copy.filter((trip) => { const ms = tripMetricMs(trip); return ms >= window.startMs && ms < window.endMs; });
+    // Like the whole read, the newest trips of the copy show at once; an empty slice only counts when the copy reaches
+    // back to the period start (otherwise it would show "no trips" for a period the copy simply does not hold).
+    if (inWindow.length || (copy.length && (persisted?.complete === true || oldest <= window.startMs))) {
+      return { trips: inWindow, loading: false, refreshing: true, error: null, coverage: "unknown", readCoverage: null, historyReady: true };
+    }
+    return null;
+  }
+  return {
+    trips: trips.filter((trip) => { const ms = tripMetricMs(trip); return ms >= window.startMs && ms < window.endMs; }),
+    loading: false, refreshing: true, error: null, coverage: "unknown", readCoverage: null, historyReady: true,
+  };
+}
+
 function writeVisibleCache(entry: TripHistoryCacheEntry): void {
-  // The device copy holds the whole history; a narrowed read never overwrites it.
-  if (entry.narrow) return;
+  // The device copy holds the whole history. A complete period read refreshes the copy's trips of that period (the
+  // rest of the copy stays as it was); an operation read never writes it.
+  if (entry.narrow) {
+    // The exact period (not the query range, which has a margin): a copy trip inside it is surely inside the read.
+    const window = Array.isArray(entry.narrow.jobIds) || !normalizeMetricWindow(entry.narrow.metricWindow) ? null : entry.narrow.metricWindow;
+    if (!window || entry.coverage !== "complete") return;
+    const persisted = readTripHistoryCache(entry.scope);
+    const outside = filterTombstonedTrips(persisted?.trips || [])
+      .filter((trip) => { const ms = tripMetricMs(trip); return !(ms >= window.startMs && ms < window.endMs); });
+    // A copy that held everything still does (the period's trips were replaced by the complete period read).
+    writeTripHistoryCache(entry.scope, [...entry.trips, ...outside], (trip) => tripMetricMs(trip) || 0, { complete: persisted?.complete === true });
+    return;
+  }
   writeTripHistoryCache(entry.scope, entry.trips, (trip) => {
     try {
       return getTripMetricDate(trip).getTime();
@@ -396,9 +439,9 @@ function ensureEntry(
     return existing;
   }
 
-  // A narrowed read starts from nothing (its screen shows its own last complete snapshot meanwhile); the whole-company
-  // read starts from the device copy, as before.
-  const initial = narrowKey ? { ...EMPTY_STATE, loading: true, refreshing: true } : getInitialState(scope);
+  // A period read starts from what the device has (windowSeedState); an operation read starts from nothing (its screen
+  // shows its own last complete snapshot meanwhile); the whole-company read starts from the device copy, as before.
+  const initial = narrowKey ? (windowSeedState(scope, narrow) ?? { ...EMPTY_STATE, loading: true, refreshing: true }) : getInitialState(scope);
   const entry: TripHistoryCacheEntry = {
     key,
     baseKey,
@@ -543,7 +586,8 @@ export function useTripHistory(
     : null;
   const normalizedScopeKey = scope ? `${scopeKey(scope)}${narrowKey}` : "";
   const initialStateFor = (): TripHistoryState => noOperations ? NO_OPERATIONS_STATE
-    : narrowKey ? (tripHistoryCache.get(normalizedScopeKey) ? getState(tripHistoryCache.get(normalizedScopeKey)!) : { ...EMPTY_STATE, loading: true, refreshing: true })
+    : narrowKey ? (tripHistoryCache.get(normalizedScopeKey) ? getState(tripHistoryCache.get(normalizedScopeKey)!)
+      : scope && windowSeedState(scope, narrow) || { ...EMPTY_STATE, loading: true, refreshing: true })
       : getInitialState(scope);
   const [state, setState] = useState<HookState>(() => ({
     scopeKey: normalizedScopeKey,
