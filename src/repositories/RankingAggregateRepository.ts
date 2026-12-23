@@ -9,6 +9,7 @@ import {
   RankingAggregateDocument,
   RankingAggregatePeriodType,
 } from "../lib/rankingAggregates";
+import { shareLingeringListener } from "../lib/lingeringListener";
 
 export type EnsureRankingAggregateResult = {
   success: true;
@@ -178,21 +179,27 @@ export function listenRankingAggregate(
       else onNext(null);
     }
   };
+  // 1.0.716: uma escuta por documento para todos os leitores (Ranking, perfil, mês anterior) e aberta por alguns minutos
+  // depois de sair da página: voltar ao Ranking não reabre as quatro escutas nem refaz a leitura de cada documento.
   const unsubscribers = documentIds.map((documentId) =>
-    onSnapshot(
-      doc(db, RANKING_AGGREGATES_COLLECTION, documentId),
-      (snapshot) => {
-        const aggregate = snapshot.exists()
-          ? parseRankingAggregateDocument(snapshot.data())
-          : null;
-        snapshots.set(documentId, { ready: true, aggregate });
-        errors.delete(documentId);
-        publish();
-      },
-      (error) => {
-        snapshots.set(documentId, { ready: true, aggregate: null });
-        errors.set(documentId, error);
-        publish();
+    shareLingeringListener<RankingAggregateDocument | null>(
+      `${RANKING_AGGREGATES_COLLECTION}/${documentId}`,
+      (next, error) => onSnapshot(
+        doc(db, RANKING_AGGREGATES_COLLECTION, documentId),
+        (snapshot) => next(snapshot.exists() ? parseRankingAggregateDocument(snapshot.data()) : null),
+        error,
+      ),
+      {
+        next: (aggregate) => {
+          snapshots.set(documentId, { ready: true, aggregate });
+          errors.delete(documentId);
+          publish();
+        },
+        error: (error) => {
+          snapshots.set(documentId, { ready: true, aggregate: null });
+          errors.set(documentId, error);
+          publish();
+        },
       },
     ),
   );

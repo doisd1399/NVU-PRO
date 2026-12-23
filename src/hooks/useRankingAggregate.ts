@@ -16,6 +16,10 @@ const REVISIT_FRESH_MS = 3 * 60_000;
 const confirmedAt = new Map<string, number>();
 const recentlyConfirmed = (key: string) => Date.now() - (confirmedAt.get(key) || 0) < REVISIT_FRESH_MS;
 const IDLE_STATE: RankingAggregateState = { key: "", aggregate: null, status: "idle", error: null, stale: false, refreshing: false };
+/** Voltar à página repete o último estado (mesmo documento, mesmas marcas): não redesenha o Ranking só por isso. */
+const sameState = (left: RankingAggregateState, right: RankingAggregateState) =>
+  (Object.keys(right) as (keyof RankingAggregateState)[]).every(key => left[key] === right[key])
+  && Object.keys(left).length === Object.keys(right).length;
 
 export function useRankingAggregate(options: { simulatorId?: string; periodType?: RankingAggregatePeriodType;
   periodKey?: string; enabled?: boolean; refreshOnRead?: boolean }) {
@@ -28,11 +32,12 @@ export function useRankingAggregate(options: { simulatorId?: string; periodType?
     const aggregate = readCachedRankingAggregate(simulatorId, periodKey);
     return { key: requestKey, aggregate, status: aggregate ? "ready" : "loading", error: null, stale: Boolean(aggregate), refreshing: true };
   };
-  const [state, setState] = useState<RankingAggregateState>(initial);
+  const [state, setStoredState] = useState<RankingAggregateState>(initial);
   const [epoch, setEpoch] = useState(0);
   useEffect(() => onCanonicalTripUpdated(() => { confirmedAt.clear(); invalidateRankingAggregateCaches(); setEpoch(value => value + 1); }), []);
   useEffect(() => {
-    if (!requestKey || !periodType) { setState(IDLE_STATE); return; }
+    if (!requestKey || !periodType) { setStoredState(IDLE_STATE); return; }
+    const setState = (next: RankingAggregateState) => setStoredState(previous => sameState(previous, next) ? previous : next);
     let active = true, stopped = false, inFlight = false, pollAttempt = 0;
     let last = state.key === requestKey ? state.aggregate : null;
     last ||= readCachedRankingAggregate(simulatorId, periodKey);
@@ -85,7 +90,9 @@ export function useRankingAggregate(options: { simulatorId?: string; periodType?
       }
       finally { inFlight = false; }
     };
-    setState({ key: requestKey, aggregate: last, status: last ? "ready" : "loading", error: null, stale: Boolean(last), refreshing: true });
+    // Uma volta à página com a mesma classificação já na tela não passa por "atualizando" (o listener confirma em seguida).
+    setStoredState(previous => previous.key === requestKey && previous.status === "ready" && last && previous.aggregate === last ? previous
+      : { key: requestKey, aggregate: last, status: last ? "ready" : "loading", error: null, stale: Boolean(last), refreshing: true });
     const unsubscribe = listenRankingAggregate(simulatorId, periodType, periodKey, aggregate => {
       if (!active) return;
       if (!aggregate) { void requestEnsure(); return; }

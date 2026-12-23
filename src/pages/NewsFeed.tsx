@@ -706,6 +706,7 @@ export default function NewsFeed() {
   const [feedError, setFeedError] = useState<string | null>(null);
   const [unreadCounts, setUnreadCounts] = useState<Record<Section, number>>({ noticias: 0, comunicados: 0 });
   const [readStateReady, setReadStateReady] = useState(false);
+  const readStateResolvedRef = useRef("");
   const seenTimestampsRef = useRef<Record<Section, number>>({ noticias: 0, comunicados: 0 });
   const unreadRefreshScopeRef = useRef("");
   const unreadLastCompletedAtRef = useRef(0);
@@ -782,8 +783,12 @@ export default function NewsFeed() {
     postsRef.current = posts;
   }, [posts]);
 
+  const sanitizedForRef = useRef<{ ids: Set<string> | null; map: Map<string, any> | null }>({ ids: null, map: null });
   useEffect(() => {
     if (!validCompanyIds || !validCompaniesMap) return;
+    // Voltar à página (efeito montado de novo) com as mesmas empresas não refaz a lista inteira.
+    if (sanitizedForRef.current.ids === validCompanyIds && sanitizedForRef.current.map === validCompaniesMap) return;
+    sanitizedForRef.current = { ids: validCompanyIds, map: validCompaniesMap };
     setPosts((current) => {
       const sanitized = current.flatMap((post) => expandIndividualPost(post, validCompanyIds, validCompaniesMap));
       const deduplicated = deduplicateFeedPosts(sanitized);
@@ -799,6 +804,11 @@ export default function NewsFeed() {
       setReadStateReady(false);
       return;
     }
+
+    // 1.0.716: a página fica retida ao trocar de aba e este efeito roda de novo a cada volta. O estado de leitura desta
+    // conta/simulador já foi resolvido nesta sessão: não zera os contadores nem lê o documento outra vez.
+    const readStateScope = `${userId}|${simulatorKey}`;
+    if (readStateResolvedRef.current === readStateScope) return;
 
     let cancelled = false;
     const localSeen = {
@@ -835,6 +845,7 @@ export default function NewsFeed() {
             updatedAt: serverTimestamp(),
           }).catch(() => undefined);
         }
+        readStateResolvedRef.current = readStateScope;
       } catch (error) {
         console.warn("[NVU NEWS] Estado remoto de leitura indisponível; usando armazenamento local.", error);
       } finally {

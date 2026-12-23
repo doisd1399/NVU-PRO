@@ -20,7 +20,7 @@ export function useAchievementProfile(kind: AchievementKind, subjectId: string |
     const key = `${kind}:${id}`;
     if (!enabled || !id) { setRaw({ key, doc: null, status: "loading", fromCache: true }); return; }
     setRaw(prev => prev.key === key ? prev : { key, doc: readCachedAchievementDoc(kind, id), status: openingStatus(key), fromCache: true });
-    return subscribeAchievementProfile(kind, id, (doc, fromCache) => { if (!fromCache) confirmedProfiles.add(key); setRaw({ key, doc, status: "ready", fromCache }); }, () => setRaw(prev => ({ ...prev, key, status: prev.doc ? "ready" : "error" })));
+    return subscribeAchievementProfile(kind, id, (doc, fromCache) => { if (!fromCache) confirmedProfiles.add(key); setRaw(prev => prev.key === key && prev.doc === doc && prev.status === "ready" && prev.fromCache === fromCache ? prev : { key, doc, status: "ready", fromCache }); }, () => setRaw(prev => ({ ...prev, key, status: prev.doc ? "ready" : "error" })));
   }, [enabled, id, kind]);
   const nowMs = today.getTime();
   const view = useMemo(() => buildAchievementsView(raw.key === `${kind}:${id}` ? raw.doc : null, kind, id, nowMs), [raw, kind, id, nowMs]);

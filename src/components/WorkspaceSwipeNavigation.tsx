@@ -92,6 +92,23 @@ function recordRest(role: string, id: string, node: HTMLElement): Rest {
   saveRest();
   return rest;
 }
+/** A moldura medida (caixas vazias com as classes da rota) só muda com a tela, o tema ou a moldura da rota: medida uma
+ * vez por combinação. O cabeçalho do admin é o real (pode mudar com a rolagem): a cor dele é lida a cada gesto. */
+const frameMeasurements = new Map<string, { rest: Rest | null; admin: boolean }>();
+function measuredFrame(role: string, node: HTMLElement): Rest | null {
+  const shell = node.closest<HTMLElement>(".nvu-workspace-shell");
+  const key = `${frameKey(role, pageFrame(node))}|${shell?.className ?? ""}|${node.dataset.nvuRetainedRoute ?? ""}|${node.dataset.nvuSwipePage ?? ""}`;
+  const cached = frameMeasurements.get(key);
+  if (!cached) {
+    const driver = measureDriverFrame(node);
+    const rest = driver ?? measureAdminFrame(node);
+    if (frameMeasurements.size > 64) frameMeasurements.clear();
+    frameMeasurements.set(key, { rest, admin: !driver && Boolean(rest) });
+    return rest;
+  }
+  const header = cached.admin && cached.rest ? appHeader() : null;
+  return header && cached.rest ? { ...cached.rest, chrome: { [themeKey()]: readChrome(header) } } : cached.rest;
+}
 const knownRest = (role: string, id: string, node: HTMLElement): Rest | undefined => restStore()[pageKey(role, id)] ?? restStore()[frameKey(role, pageFrame(node))];
 // Primeira visita: medir só as caixas vazias, com as classes da rota de destino.
 // Sem duplicar as telas, carregar imagens ou mudar a moldura que está visível.
@@ -330,6 +347,33 @@ export function WorkspaceSwipeNavigation() {
       const outletAnchor = visibleOutletPage();
       const inFlow = node === outletAnchor && g.active === "ranking";
       save(g, node, ["position", "top", "left", "width", "translate", "will-change", "z-index", "visibility"]);
+
+      // 1.0.716: todas as leituras de layout ANTES de mostrar a vizinha, e todas as escritas depois. Antes, cada leitura
+      // (posição do pai, medição da moldura, offsetTop/Left/Width) vinha logo após uma escrita e o navegador refazia o
+      // layout da tela inteira (com a vizinha recém-mostrada) 6 a 8 vezes no primeiro quadro do arraste: no laboratório,
+      // quadros de 1 a 2 s ao arrastar para a Atividade/Resultados. A medição da moldura também fica guardada por tela.
+      let placement: { top: number; left: number; width: number; chrome: Chrome | undefined } | null = null;
+      const parent = node.parentElement;
+      if (id !== "ranking" && !inFlow) {
+        if (parent && getComputedStyle(parent).position === "static") { save(g, parent, ["position"]); parent.style.position = "relative"; }
+        // Com o Ranking por cima, a página de fundo do layout não é a vizinha: some durante o arraste.
+        const anchor = outletAnchor && outletAnchor !== node ? outletAnchor : null;
+        // No lugar em que a vizinha fica quando é a página ativa (a moldura dela pode ser outra: foto sob o cabeçalho,
+        // capa abaixo dele, margens); sem registro, no lugar da página atual.
+        // Referência: o repouso da página atual. Saindo do Ranking a página de fundo está presa sob ele (sem referência):
+        // a vizinha usa a posição da página de fundo.
+        const rest = anchor ? measuredFrame(g.role, node) ?? knownRest(g.role, id, node) : null;
+        const anchorBox = anchor && rest && !g.rest ? anchor.getBoundingClientRect() : null;
+        const base = rest && anchor ? g.rest ?? { top: anchorBox!.top + window.scrollY, left: anchorBox!.left + window.scrollX } : null;
+        placement = {
+          top: anchor ? anchor.offsetTop + (rest && base ? rest.top - base.top : 0) : parent ? parseFloat(getComputedStyle(parent).paddingTop) || 0 : 0,
+          left: anchor ? anchor.offsetLeft + (rest && base ? rest.left - base.left : 0) : 0,
+          width: anchor ? (rest && base ? rest.width : anchor.offsetWidth) : parent?.clientWidth || g.width,
+          chrome: rest && base && g.active !== "ranking" ? rest.chrome?.[themeKey()] : undefined,
+        };
+        if (anchor && g.active === "ranking") { save(g, anchor, ["visibility"]); anchor.style.visibility = "hidden"; }
+      }
+
       if (!inFlow) preview(g, node);
       node.style.setProperty("visibility", "visible");
       // Um painel retido já está aberto quando entra pelo gesto. Não repetir
@@ -337,25 +381,14 @@ export function WorkspaceSwipeNavigation() {
       node.querySelector(".nvu-opg")?.setAttribute("data-swipe-revealed", "");
 
       g.offsetY = 0;
-      if (id !== "ranking" && !inFlow) {
+      if (placement) {
         clipPages(g, node);
-        const parent = node.parentElement;
-        if (parent && getComputedStyle(parent).position === "static") { save(g, parent, ["position"]); parent.style.position = "relative"; }
-        // Com o Ranking por cima, a página de fundo do layout não é a vizinha: some durante o arraste.
-        const anchor = outletAnchor && outletAnchor !== node ? outletAnchor : null;
-        if (anchor && g.active === "ranking") { save(g, anchor, ["visibility"]); anchor.style.visibility = "hidden"; }
-        // No lugar em que a vizinha fica quando é a página ativa (a moldura dela pode ser outra: foto sob o cabeçalho,
-        // capa abaixo dele, margens); sem registro, no lugar da página atual.
-        // Referência: o repouso da página atual. Saindo do Ranking a página de fundo está presa sob ele (sem referência):
-        // a vizinha usa a posição da página de fundo.
-        const rest = anchor ? measureDriverFrame(node) ?? measureAdminFrame(node) ?? knownRest(g.role, id, node) : null;
-        const base = rest && anchor ? g.rest ?? { top: anchor.getBoundingClientRect().top + window.scrollY, left: anchor.getBoundingClientRect().left + window.scrollX } : null;
         node.style.position = "absolute";
-        node.style.top = (anchor ? anchor.offsetTop + (rest && base ? rest.top - base.top : 0) : parent ? parseFloat(getComputedStyle(parent).paddingTop) || 0 : 0) + "px";
-        node.style.left = (anchor ? anchor.offsetLeft + (rest && base ? rest.left - base.left : 0) : 0) + "px";
-        node.style.width = (anchor ? (rest && base ? rest.width : anchor.offsetWidth) : parent?.clientWidth || g.width) + "px";
+        node.style.top = placement.top + "px";
+        node.style.left = placement.left + "px";
+        node.style.width = placement.width + "px";
         node.style.zIndex = "1";
-        if (rest && base && g.active !== "ranking") startChrome(g, rest.chrome?.[themeKey()]);
+        if (placement.chrome) startChrome(g, placement.chrome);
       }
       if (id !== "ranking") {
         const target = workspaceDockTarget(g.role, id);

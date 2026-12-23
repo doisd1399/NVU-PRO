@@ -15,6 +15,7 @@
     "test:teams-ui-519": "node --import tsx scripts/test-teams-ui-519.mts",
     "test:print-diagnostic-ui-519": "node --import tsx scripts/test-print-diagnostic-ui-519.mts",
     "test:management-offline-cache": "node --import tsx scripts/test-management-offline-cache.mts",
+    "test:lingering-listener": "node --import tsx scripts/test-lingering-listener.mts",
     "test:ranking-company-name": "node --experimental-strip-types scripts/test-ranking-company-display-name.mjs",
     "test:ranking-approved-ui": "node scripts/test-ranking-approved-visual.mjs",
     "test:ranking-459-ui": "node --experimental-strip-types scripts/test-ranking-459-visual-and-interactions.mjs",

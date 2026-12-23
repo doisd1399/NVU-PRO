@@ -66,6 +66,14 @@ type TripHistoryCacheEntry = TripHistoryState & {
 };
 
 const CACHE_RELEASE_DELAY_MS = 120_000;
+/**
+ * 1.0.716: o histórico inteiro da empresa (sem recorte) é lido pelas páginas retidas da dock (Central, Atividade,
+ * Resultados, Empresa). Quando uma delas sai de vista o React desmonta os efeitos e o leitor some; com 2 min a escuta
+ * fechava e, como o cache do Firestore é só em memória, a volta à página baixava e processava de novo TODAS as viagens
+ * (no laboratório, um quadro de ~3 s com 2.400 viagens). Esta escuta continua aberta enquanto a sessão estiver na empresa
+ * (só recebe as mudanças); recortes por período/operação continuam liberados em 2 min.
+ */
+const WHOLE_SCOPE_RELEASE_DELAY_MS = 30 * 60_000;
 const RETRY_MAX_DELAY_MS = 30_000;
 const tripHistoryCache = new Map<string, TripHistoryCacheEntry>();
 
@@ -221,22 +229,26 @@ function scheduleEntryRelease(entry: TripHistoryCacheEntry) {
 
   entry.releaseTimer = setTimeout(() => {
     entry.releaseTimer = null;
-    if (entry.listeners.size > 0) return;
+    releaseEntryNow(entry);
+  }, entry.narrow ? CACHE_RELEASE_DELAY_MS : WHOLE_SCOPE_RELEASE_DELAY_MS);
+}
 
-    try {
-      entry.unsubscribe?.();
-    } catch {
-      // Cleanup is best-effort.
-    }
-    entry.unsubscribe = null;
-    if (entry.retryTimer) clearTimeout(entry.retryTimer);
-    entry.retryTimer = null;
-    entry.retryAttempt = 0;
-    entry.subscriptionGeneration += 1;
-    // Release network work, retain a bounded last snapshot for instant Back.
-    const idle = [...tripHistoryCache.values()].filter(item => !item.listeners.size && !item.unsubscribe && !item.optimisticTrips.size);
-    for (const item of idle.slice(0, Math.max(0, idle.length - 6))) tripHistoryCache.delete(item.key);
-  }, CACHE_RELEASE_DELAY_MS);
+function releaseEntryNow(entry: TripHistoryCacheEntry) {
+  if (entry.listeners.size > 0) return;
+
+  try {
+    entry.unsubscribe?.();
+  } catch {
+    // Cleanup is best-effort.
+  }
+  entry.unsubscribe = null;
+  if (entry.retryTimer) clearTimeout(entry.retryTimer);
+  entry.retryTimer = null;
+  entry.retryAttempt = 0;
+  entry.subscriptionGeneration += 1;
+  // Release network work, retain a bounded last snapshot for instant Back.
+  const idle = [...tripHistoryCache.values()].filter(item => !item.listeners.size && !item.unsubscribe && !item.optimisticTrips.size);
+  for (const item of idle.slice(0, Math.max(0, idle.length - 6))) tripHistoryCache.delete(item.key);
 }
 
 function scheduleHistoryRetry(entry: TripHistoryCacheEntry) {
@@ -410,6 +422,15 @@ function ensureEntry(
     subscriptionGeneration: 0,
   };
   tripHistoryCache.set(key, entry);
+  // Outra empresa (troca de empresa ativa): o histórico inteiro da anterior, sem leitor, não fica aberto por 30 min.
+  if (!narrowKey) {
+    for (const item of tripHistoryCache.values()) {
+      if (item === entry || item.narrow || item.baseKey === baseKey || item.listeners.size || !item.releaseTimer) continue;
+      clearTimeout(item.releaseTimer);
+      item.releaseTimer = null;
+      releaseEntryNow(item);
+    }
+  }
   if (subscribe) subscribeEntry(entry);
   return entry;
 }

@@ -120,6 +120,12 @@ html.dark #root {
 #root {
   isolation: isolate;
   overflow-anchor: none;
+  /* 1.0.716: nada dentro do app pode deixar o documento mais largo que a tela. No Android, um conteúdo mais largo
+     (ex.: a página vizinha deslocada durante o arraste) faz o Chrome/WebView alargar a área de layout (412 → ~800 px)
+     e todas as superfícies fixas em tela cheia (Ranking, cabeçalho, dock) passavam a ter essa largura: pódio esticado,
+     textos cortados nas bordas e ícones do cabeçalho fora da tela. `clip` não cria rolagem nem afeta `position: sticky`.
+     (Em html/body o Chrome repassa o overflow à janela e não impede o alargamento; no #root impede.) */
+  overflow-x: clip;
 }
 
 /* Remove the legacy tap-compatibility delay on Android/WebView controls. */
