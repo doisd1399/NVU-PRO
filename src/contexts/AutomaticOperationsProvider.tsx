@@ -286,11 +286,11 @@ export function AutomaticOperationsProvider({
       document.removeEventListener("visibilitychange", resume);
     };
   }, []);
-  const lifecycle = jobs
+  const lifecycle = useMemo(() => jobs
     .filter((j) => j.companyId === companyId && j.driverId === uid)
     .map((j) => `${j.id}:${j.status}:${Boolean(j.archived)}`)
     .sort()
-    .join("|");
+    .join("|"), [jobs, companyId, uid]);
   const priorLifecycle = useRef({ scopeKey, lifecycle });
   useEffect(() => {
     const previous = priorLifecycle.current;

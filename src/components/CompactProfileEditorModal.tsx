@@ -41,7 +41,7 @@ const fieldInput = "h-11 w-full rounded-xl border border-slate-200 bg-slate-50 p
  */
 export function CompactProfileEditorModal({ open, mode, onClose }: CompactProfileEditorModalProps) {
   const { currentUser, setCurrentUser, seniorCompanyId } = useSessionStore();
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   const { activeCompanyId, companies, allCompanies, updateCompany, deleteCompany } = useCompanyStore();
   const activeCompany =
     companies.find((company) => company.id === activeCompanyId) ||

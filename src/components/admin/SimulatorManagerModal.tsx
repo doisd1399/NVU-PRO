@@ -12,7 +12,7 @@ interface SimulatorManagerModalProps {
 }
 
 export function SimulatorManagerModal({ isOpen, onClose }: SimulatorManagerModalProps) {
-  const { simulators = [] } = useOperationalStore();
+  const { simulators = [] } = useOperationalStore("simulators");
   const [name, setName] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);

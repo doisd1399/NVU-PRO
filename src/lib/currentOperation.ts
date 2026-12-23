@@ -68,7 +68,6 @@ export const selectCanonicalOperationTrips = (
     if (id && isCanonicalConfirmedTrip(trip as any, scope)) unique.set(id, trip);
   }
   return [...unique.values()]
-    .filter((trip) => isCanonicalConfirmedTrip(trip as any, scope))
     .map((trip) => normalizeTrip(trip))
     .filter((trip) => trip.isValid)
     .sort((left, right) => right.metricDate.getTime() - left.metricDate.getTime());

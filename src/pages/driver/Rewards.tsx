@@ -21,7 +21,7 @@ type Tab = "active" | "receipts" | "history" | "info";
 export default function DriverRewards() {
   const { currentUser } = useSessionStore();
   const { activeCompanyId, companies, allCompanies } = useCompanyStore();
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   const company = (companies as any[]).find(item => item.id === activeCompanyId) || (allCompanies as any[]).find(item => item.id === activeCompanyId);
   const companyName = String(company?.companyName || company?.fleetName || ""), simulatorLabel = company ? resolveSimulatorDisplayLabel(company, simulators as any[], allCompanies as any[]) || String(company?.simulatorName || "") : "";
   const { offers, ready, error } = useDriverRewards(currentUser?.id);

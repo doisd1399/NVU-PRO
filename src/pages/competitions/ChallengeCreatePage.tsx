@@ -76,7 +76,7 @@ export default function ChallengeCreatePage() {
   const navigate = useNavigate(), location = useLocation();
   const { currentUser, activeRole } = useSessionStore();
   const { activeCompanyId, companies, allCompanies } = useCompanyStore();
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   const uid = String(currentUser?.id || ""), role: "admin" | "driver" = activeRole === "admin" ? "admin" : "driver", organization = useOrganization();
   const data = useCompetitionsData(uid, organization);
   const initial = (location.state as { opponent?: Target } | null)?.opponent, rematch = (location.state as { rematch?: RematchState } | null)?.rematch;

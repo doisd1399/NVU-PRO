@@ -692,6 +692,11 @@ export interface OperationalStoreType {
 const SessionContext = createContext<SessionStoreType | undefined>(undefined);
 const ActivityContext = createContext<ActivityStoreType | undefined>(undefined);
 const RankingFilterContext = createContext<RankingFilterStoreType | undefined>(undefined);
+// As telas que só leem o catálogo não precisam reagir a cada viagem, veículo ou contrato.
+type SimulatorCatalog = Pick<OperationalStoreType, "simulators">;
+type ReportDirectory = Pick<OperationalStoreType, "users" | "simulators">;
+const SimulatorContext = createContext<SimulatorCatalog | undefined>(undefined);
+const ReportDirectoryContext = createContext<ReportDirectory | undefined>(undefined);
 const OperationalContext = createContext<OperationalStoreType | undefined>(undefined);
 
 /**
@@ -5791,6 +5796,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     );
   }, [activeCompanyId, activeRole, currentUser?.id, operationalDataReady]);
 
+  const catalog = useMemo(() => ({ simulators }), [simulators]);
+  const directory = useMemo(() => ({ simulators, users: combinedUsers }), [simulators, combinedUsers]);
+
   const operationalValue = useMemo<OperationalStoreType>(
     () => ({
       users: combinedUsers,
@@ -5863,9 +5871,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         >
           <ActivityContext.Provider value={activityValue}>
             <RankingFilterContext.Provider value={rankingFilterValue}>
-              <OperationalContext.Provider value={operationalValue}>
-                {children}
-              </OperationalContext.Provider>
+              <SimulatorContext.Provider value={catalog}>
+                <ReportDirectoryContext.Provider value={directory}>
+                  <OperationalContext.Provider value={operationalValue}>
+                    {children}
+                  </OperationalContext.Provider>
+                </ReportDirectoryContext.Provider>
+              </SimulatorContext.Provider>
             </RankingFilterContext.Provider>
           </ActivityContext.Provider>
         </NotificationsProvider>
@@ -5893,8 +5905,13 @@ export const useRankingFilterStore = () => {
   if (!context) throw new Error("useRankingFilterStore must be used within AppProvider");
   return context;
 };
-export const useOperationalStore = () => {
-  const context = useContext(OperationalContext);
+export function useOperationalStore(slice: "simulators"): SimulatorCatalog;
+export function useOperationalStore(slice: "directory"): ReportDirectory;
+export function useOperationalStore(): OperationalStoreType;
+export function useOperationalStore(slice?: "simulators" | "directory") {
+  const source = slice === "simulators" ? SimulatorContext
+    : slice === "directory" ? ReportDirectoryContext : OperationalContext;
+  const context = useContext<SimulatorCatalog | undefined>(source);
   if (!context) throw new Error("useOperationalStore must be used within AppProvider");
   return context;
-};
+}

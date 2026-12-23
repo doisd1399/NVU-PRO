@@ -17,7 +17,7 @@ import { Ordinal } from "../Ordinal";
 
 /** Nome do simulador pelo catálogo (o mesmo rótulo do resto do app). */
 export function useSimulatorLabel(): (simulatorId: string) => string {
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   return (simulatorId: string) => {
     if (!simulatorId) return "";
     const entry = (simulators as { id?: string }[]).find(item => String(item.id) === simulatorId);

@@ -194,15 +194,16 @@ type ChromeSlide = { box: HTMLElement; current: HTMLElement; neighbor: HTMLEleme
  *
  * Durante o arraste a página atual e a vizinha (já pré-renderizada) acompanham o dedo 1:1, lado a lado, só com
  * `translate` (composição na GPU): nenhum render do React, nenhuma montagem e nenhuma leitura de layout por quadro.
- * Ao soltar, distância e velocidade decidem concluir ou voltar; a conclusão parte da velocidade do dedo (120–260 ms)
+ * Ao soltar, distância e velocidade decidem concluir ou voltar; a conclusão parte da velocidade do dedo (90–150 ms)
  * e só então a rota muda. A página que chega já está no lugar e na altura de rolagem em que vai ficar, então a troca
  * do React acontece sem salto, tela vazia ou recarga.
  */
 export function WorkspaceSwipeNavigation() {
   const navigation = useWorkspaceNavigation();
   const latest = useRef(navigation);
-  latest.current = navigation;
+  useLayoutEffect(() => { latest.current = navigation; });
   const pending = useRef<{ id: string; finish: () => void; timer: number } | null>(null);
+  const resumeGesture = useRef<(() => void) | null>(null);
   const abortGesture = useRef<(() => void) | null>(null);
 
   // A rota mudou (pelo arraste ou por outro caminho): o React já mostrou a página nova e ocultou a anterior neste commit;
@@ -213,6 +214,8 @@ export function WorkspaceSwipeNavigation() {
       pending.current = null;
       window.clearTimeout(arrival.timer);
       arrival.finish();
+      if (arrival.id === navigation.active) resumeGesture.current?.();
+      else abortGesture.current?.();
       return;
     }
     abortGesture.current?.();
@@ -223,7 +226,7 @@ export function WorkspaceSwipeNavigation() {
       x: number; y: number; width: number; active: string; role: WorkspaceDockRole;
       current: HTMLElement | null; surface: HTMLElement | null; recognized: boolean;
       samples: Array<{ x: number; t: number }>; dx: number;
-      neighborId: string | null; neighbor: HTMLElement | null; offsetY: number; inFlow: boolean;
+      requested?: string; neighborId: string | null; neighbor: HTMLElement | null; offsetY: number; inFlow: boolean;
       saved: Saved[]; animations: Animation[]; dock: HTMLElement | null; clip: HTMLElement | null;
       cancelled: boolean; previewWatch: MutationObserver | null;
       /** Largura da área das páginas (no celular deitado a dock lateral fica fora dela). */
@@ -237,6 +240,13 @@ export function WorkspaceSwipeNavigation() {
     };
     let gesture: Gesture | null = null;
     let settling: Gesture | null = null;
+    // Um segundo gesto pode começar antes de o React confirmar a rota. Conservar apenas
+    // coordenadas, sem reter elementos, eventos nativos ou a árvore da página anterior.
+    type Point = { x: number; y: number; t: number };
+    let queued: { start: Point; last?: Point; ended?: number; role: WorkspaceDockRole; uid: string } | null = null;
+    const point = (event: TouchEvent): Point => ({
+      x: event.touches[0].clientX, y: event.touches[0].clientY, t: event.timeStamp,
+    });
     let frame = 0, suppressUntil = 0;
 
     const save = (g: Gesture, node: HTMLElement, names: string[]) => {
@@ -374,6 +384,7 @@ export function WorkspaceSwipeNavigation() {
         if (anchor && g.active === "ranking") { save(g, anchor, ["visibility"]); anchor.style.visibility = "hidden"; }
       }
 
+      const currentScroll = window.scrollY;
       if (!inFlow) preview(g, node);
       node.style.setProperty("visibility", "visible");
       // Um painel retido já está aberto quando entra pelo gesto. Não repetir
@@ -395,9 +406,13 @@ export function WorkspaceSwipeNavigation() {
         const saved = target ? readWorkspaceScrollPosition(target.pathname, "", target.state) : 0;
         const grid = node.querySelector<HTMLElement>(".nvu-opg");
         if (grid) measureOperationalSpacing(grid);
-        const below = document.documentElement.scrollHeight - (inFlow || !outletAnchor ? 0 : outletAnchor.offsetHeight) + (inFlow ? 0 : node.offsetHeight);
-        const opensAt = Math.max(0, Math.min(saved, below - innerHeight));
-        g.offsetY = window.scrollY - opensAt;
+        // A maioria das abas abre no topo. Medir a altura da vizinha recém-exibida
+        // nesse caso forçava o layout da lista inteira antes do primeiro movimento.
+        g.offsetY = currentScroll;
+        if (saved > 0) {
+          const below = document.documentElement.scrollHeight - (inFlow || !outletAnchor ? 0 : outletAnchor.offsetHeight) + (inFlow ? 0 : node.offsetHeight);
+          g.offsetY -= Math.max(0, Math.min(saved, below - innerHeight));
+        }
       }
       if (id === "ranking") document.documentElement.classList.add("nvu-pager-ranking");
       node.style.willChange = "translate";
@@ -448,7 +463,10 @@ export function WorkspaceSwipeNavigation() {
         if (wanted && g.current && !reduced()) {
           const node = showNeighbor(g, wanted);
           if (node) { g.neighbor = node; g.neighborId = wanted; }
-          else requestWorkspacePrerender();
+          else if (g.requested !== wanted) {
+            g.requested = wanted;
+            requestWorkspacePrerender(wanted);
+          }
         }
       }
       // Sem vizinha (primeira/última página, ou ainda não pronta): resistência curta, sem elástico exagerado.
@@ -464,6 +482,7 @@ export function WorkspaceSwipeNavigation() {
       if (g && restoreAll) restore(g, () => false);
     };
     const interrupt = () => {
+      queued = null;
       end(true);
       if (settling) {
         const old = settling;
@@ -479,39 +498,44 @@ export function WorkspaceSwipeNavigation() {
     };
     abortGesture.current = interrupt;
 
-    const onStart = (event: TouchEvent) => {
-      // Um toque durante a conclusão a termina na hora (a página nova assume) e não inicia outro gesto.
-      if (pending.current) return;
-      if (settling) { for (const animation of settling.animations) animation.finish(); return; }
-      if (gesture) end(true);
+    const begin = (start: Point) => {
       const nav = latest.current;
-      if (!nav.currentUser || !nav.active || event.touches.length !== 1 || hasDialog() || ignore(event.target)) return;
-      const touch = event.touches[0];
-      if (touch.clientX < 20 || touch.clientX > innerWidth - 20) return;
+      if (!nav.currentUser || !nav.active || hasDialog()) return;
       const current = currentPage(nav.active);
       const surface = current || Array.from(document.querySelectorAll<HTMLElement>("main")).find(node => shown(node) && !node.closest("[inert],[hidden]")) || null;
       if (!surface) return;
       gesture = {
-        x: touch.clientX, y: touch.clientY, width: innerWidth, active: nav.active, role: nav.role,
-        current, surface, recognized: false, samples: [{ x: touch.clientX, t: event.timeStamp }], dx: 0,
+        x: start.x, y: start.y, width: innerWidth, active: nav.active, role: nav.role,
+        current, surface, recognized: false, samples: [{ x: start.x, t: start.t }], dx: 0,
         neighborId: null, neighbor: null, offsetY: 0, inFlow: false, saved: [], animations: [], dock: null, clip: null, cancelled: false, previewWatch: null,
         area: innerWidth, drag: new Map(), rest: null, chromeFrom: null, slide: null,
       };
     };
 
-    const onMove = (event: TouchEvent) => {
+    const onStart = (event: TouchEvent) => {
+      queued = null;
+      if (gesture) end(true);
+      if (event.touches.length !== 1) return;
+      suppressUntil = 0; // Um novo toque real não é o clique sintético do arraste anterior.
+      if (settling) for (const animation of settling.animations) animation.finish();
+      const nav = latest.current;
+      if (!nav.currentUser || !nav.active || ignore(event.target)) return;
+      const start = point(event);
+      if (start.x < 20 || start.x > innerWidth - 20) return;
+      if (settling || pending.current) {
+        if (!hasDialog()) queued = { start, role: nav.role, uid: nav.currentUser.id };
+      } else begin(start);
+    };
+
+    const move = (sample: Point, event?: TouchEvent) => {
       const g = gesture;
       if (!g) return;
-      if (event.touches.length !== 1 || !g.surface?.isConnected) { end(true); return; }
-      const touch = event.touches[0];
-      const x = touch.clientX - g.x, y = Math.abs(touch.clientY - g.y);
+      if (!g.surface?.isConnected) { end(true); return; }
+      const x = sample.x - g.x, y = Math.abs(sample.y - g.y);
       if (!g.recognized) {
         if (y >= 7 && y >= Math.abs(x)) { end(true); return; }
         if (Math.abs(x) < 7 || Math.abs(x) < y * 1.3) return;
         g.recognized = true;
-        save(g, g.surface, ["translate", "will-change"]);
-        g.surface.style.willChange = "translate";
-        clipPages(g, g.surface);
         const main = g.surface.closest("main");
         if (main && main.clientWidth > 0) g.area = main.clientWidth;
         // A página atual está em repouso: guarda onde ela fica e o cabeçalho dela (vale para quando ela for a vizinha).
@@ -519,6 +543,9 @@ export function WorkspaceSwipeNavigation() {
           g.rest = recordRest(g.role, g.active, g.current);
           g.chromeFrom = g.rest.chrome?.[themeKey()] ?? null;
         }
+        save(g, g.surface, ["translate", "will-change"]);
+        g.surface.style.willChange = "translate";
+        clipPages(g, g.surface);
         if (g.active === "ranking") {
           document.documentElement.classList.add("nvu-pager-ranking-out");
           g.dock = g.surface.querySelector<HTMLElement>(".nvu-workspace-dock-region");
@@ -526,11 +553,24 @@ export function WorkspaceSwipeNavigation() {
         }
         document.documentElement.classList.add("nvu-pager-active");
       }
-      if (event.cancelable) event.preventDefault();
-      g.samples.push({ x: touch.clientX, t: event.timeStamp });
+      if (event?.cancelable) event.preventDefault();
+      g.samples.push({ x: sample.x, t: sample.t });
       if (g.samples.length > 8) g.samples.shift();
       // Uma escrita de composição por quadro; nenhum render do React durante o arraste.
       if (!frame) frame = requestAnimationFrame(paint);
+    };
+
+    const onMove = (event: TouchEvent) => {
+      if (!gesture && !queued) return;
+      if (event.touches.length !== 1) { queued = null; end(true); return; }
+      const sample = point(event);
+      if (!queued) { move(sample, event); return; }
+      const dx = Math.abs(sample.x - queued.start.x), dy = Math.abs(sample.y - queued.start.y);
+      if (!queued.last && dy >= 7 && dy >= dx) { queued = null; return; }
+      if (queued.last || (dx >= 7 && dx >= dy * 1.3)) {
+        if (event.cancelable) event.preventDefault();
+        queued.last = sample;
+      }
     };
 
     const settle = (g: Gesture, commit: boolean, velocity: number) => {
@@ -576,15 +616,15 @@ export function WorkspaceSwipeNavigation() {
       return Promise.all(g.animations.map(animation => animation.finished.catch(() => undefined))).then(() => { if (settling === g) settling = null; });
     };
 
-    const onEnd = (event: TouchEvent) => {
+    const complete = (releasedAt: number) => {
       const g = gesture;
       if (!g) return;
       if (frame) { cancelAnimationFrame(frame); frame = 0; }
-      if (!g.recognized || !event.changedTouches.length) { end(true); return; }
+      if (!g.recognized) { end(true); return; }
       suppressUntil = performance.now() + 120;
       paint();
       gesture = null;
-      const velocity = releaseVelocity(g.samples, event.timeStamp);
+      const velocity = releaseVelocity(g.samples, releasedAt);
       const raw = g.samples[g.samples.length - 1].x - g.x;
       const nextId = workspaceNeighbor(g.active, raw);
       const stillHere = latest.current.active === g.active && !hasDialog();
@@ -593,35 +633,56 @@ export function WorkspaceSwipeNavigation() {
         && (interactive || Math.abs(raw) >= span(g) * 0.18 || Math.abs(velocity) >= 0.45);
       if (!commit || !nextId) {
         // Volta: as duas páginas retornam juntas e a vizinha é ocultada de novo.
-        void settle(g, false, velocity).then(() => { if (!g.cancelled) restore(g, () => false); });
+        void settle(g, false, velocity).then(() => { if (!g.cancelled) { restore(g, () => false); resumeGesture.current?.(); } });
         return;
       }
-      if (!interactive) {
-        // Vizinha ainda não pronta: a página atual volta e a navegação segue normalmente.
-        void settle(g, false, 0).then(() => {
-          if (g.cancelled) return;
-          restore(g, () => false);
-          if (latest.current.active === g.active && !hasDialog()) latest.current.select(nextId);
-        });
-        return;
-      }
-      const finish = () => {
-        restore(g, node => node === g.neighbor || node === g.current);
-      };
-      void settle(g, true, velocity).then(() => {
+      const select = () => {
         if (g.cancelled) return;
-        if (latest.current.active !== g.active) { finish(); return; }
+        if (latest.current.active !== g.active || hasDialog()) {
+          queued = null;
+          restore(g, () => false);
+          return;
+        }
         pending.current = {
           id: nextId,
-          finish,
-          // Se a rota não mudar (permissão, sessão), devolve a tela como estava.
-          timer: window.setTimeout(() => { if (pending.current?.id === nextId) { pending.current = null; restore(g, () => false); } }, 1500),
+          finish: () => restore(g, node => node === g.neighbor || node === g.current),
+          timer: window.setTimeout(() => {
+            if (pending.current?.id !== nextId) return;
+            pending.current = null;
+            queued = null;
+            restore(g, () => false);
+          }, 1500),
         };
         latest.current.select(nextId);
-      });
+      };
+      if (interactive) void settle(g, true, velocity).then(select);
+      else {
+        // Sem prévia, abrir o destino já, sem esperar uma animação de retorno.
+        restore(g, () => false);
+        select();
+      }
+    };
+
+    const onEnd = (event: TouchEvent) => {
+      if (!event.changedTouches.length) { queued = null; end(true); return; }
+      if (queued) {
+        if (queued.last) { queued.ended = event.timeStamp; suppressUntil = performance.now() + 120; }
+        else queued = null;
+        return;
+      }
+      complete(event.timeStamp);
+    };
+    resumeGesture.current = () => {
+      const next = queued;
+      queued = null;
+      if (!next || next.uid !== latest.current.currentUser?.id || next.role !== latest.current.role) return;
+      begin(next.start);
+      if (next.last) move(next.last);
+      if (next.ended !== undefined) complete(next.ended);
     };
 
     const onCancel = () => {
+      queued = null;
       const g = gesture;
       if (!g) return;
       gesture = null;
@@ -648,7 +709,7 @@ export function WorkspaceSwipeNavigation() {
     };
     const follow = (event: TouchEvent) => {
       release();
-      if (!gesture || !event.target || event.target === document) return;
+      if ((!gesture && !queued) || !event.target || event.target === document) return;
       touchTarget = event.target;
       touchTarget.addEventListener("touchmove", onTargetMove, { passive: false });
       touchTarget.addEventListener("touchend", onTargetEnd, { passive: true });
@@ -669,7 +730,7 @@ export function WorkspaceSwipeNavigation() {
     document.addEventListener("visibilitychange", onHidden);
     window.addEventListener("resize", onResize);
     return () => {
-      release(); interrupt(); abortGesture.current = null;
+      release(); interrupt(); abortGesture.current = null; resumeGesture.current = null;
       document.removeEventListener("touchstart", onStartFollow); document.removeEventListener("touchmove", onMove);
       document.removeEventListener("touchend", onEndRelease); document.removeEventListener("touchcancel", onCancelRelease);
       document.removeEventListener("click", onClick, true); document.removeEventListener("visibilitychange", onHidden);

@@ -1,5 +1,4 @@
 import { ModalSelect } from "../ui/ModalSelect";
-import { AnimatedMetric } from "../common/AnimatedMetric";
 import React, { memo, useMemo, useState } from "react";
 import { CalendarDays, ChevronRight } from "lucide-react";
 import { driverDailyResults, driverDateLabel, driverResultPeriods } from "../../lib/driverWorkspace";
@@ -40,7 +39,7 @@ export const DriverResults = memo(function DriverResults({ trips, loading, onTri
         <p className="nvu-driver-empty">Nenhuma viagem concluída neste período.</p> :
         current.moneyGroups.map((money, index) => <div className="nvu-driver-currency-result" key={`${money.currencyStatus}-${money.currency}-${index}`}>
           <strong className={money.currencyStatus === "known" ? "nvu-driver-result-total" : "nvu-driver-unresolved-money"}>
-            <AnimatedMetric value={formatHistoryMoney(money.value, money.currency, money.currencyStatus)} />
+            {formatHistoryMoney(money.value, money.currency, money.currencyStatus)}
           </strong>
           <p className="nvu-driver-muted">{money.currency || "Sem moeda confirmada"} · {money.tripCount} {money.tripCount === 1 ? "viagem" : "viagens"}</p>
           {current.moneyGroups.length > 1 && <div className="nvu-driver-result-stat"><span>Média por viagem</span><strong>
@@ -49,10 +48,10 @@ export const DriverResults = memo(function DriverResults({ trips, loading, onTri
           {money.missingValueTrips > 0 && <p className="nvu-driver-muted">{money.missingValueTrips} viagem(ns) com valor indisponível.</p>}
         </div>)}
       <div className="nvu-driver-result-stats">
-        <div className="nvu-driver-result-count"><strong><AnimatedMetric value={current.tripCount} /></strong><span>Viagens concluídas</span></div>
+        <div className="nvu-driver-result-count"><strong>{current.tripCount}</strong><span>Viagens concluídas</span></div>
         {current.moneyGroups.length <= 1 && <div className="nvu-driver-result-count"><strong>
-          <AnimatedMetric value={singleMoney ? formatHistoryMoney(singleMoney.value !== null && !singleMoney.missingValueTrips ? singleMoney.value / singleMoney.tripCount : null,
-            singleMoney.currency, singleMoney.currencyStatus) : "—"} />
+          {singleMoney ? formatHistoryMoney(singleMoney.value !== null && !singleMoney.missingValueTrips ? singleMoney.value / singleMoney.tripCount : null,
+            singleMoney.currency, singleMoney.currencyStatus) : "—"}
         </strong><span>Média por viagem</span></div>}
       </div>
     </section>

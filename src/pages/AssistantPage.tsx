@@ -9,7 +9,7 @@ import { AssistantPageView } from "../components/AssistantPageView";
 export default function AssistantPage() {
   useEffect(() => { warmCallableOnIntent("getRankingStanding"); warmCallableOnIntent("sendChatMessage"); }, []);
   const { activeCompanyId, companies, allCompanies } = useCompanyStore();
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   const company = companies.find(item => item.id === activeCompanyId) || allCompanies.find(item => item.id === activeCompanyId);
   return <AssistantPageView companyName={String(company?.companyName || company?.fleetName || "")} simulator={company ? resolveSimulatorDisplayLabel(company, simulators as any[], allCompanies) : ""} />;
 }

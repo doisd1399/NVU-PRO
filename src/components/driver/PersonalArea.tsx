@@ -33,7 +33,7 @@ type Props = {
 export function PersonalArea({ currentUser, applications, applicationsLoading, applicationsFailed, companies, onRetry, onLogout, onHome }: Props) {
   const [view, setView] = useState<"home" | "companies">("home");
   const trips = useDriverTrips(currentUser.id);
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   // Past work is shown with the currency of the simulator it was done in, whichever company it belonged to.
   const getTrips = useCallback(() => filterAndSortTripHistory(trips.trips, { periodPreset: "todos" })
     .map(trip => applySimulatorCurrencyContext(trip, companies, simulators)), [trips.trips, companies, simulators]);

@@ -93,12 +93,12 @@ export function pagerEdgeResistance(dx: number, width: number): number {
   return Math.sign(dx) * limit * (1 - Math.exp(-Math.abs(dx) * 0.2 / limit));
 }
 
-/** Duração e curva da conclusão: curta (120–260 ms) e começando na velocidade em que o dedo soltou. */
+/** Duração e curva da conclusão: curta (90–150 ms) e começando na velocidade em que o dedo soltou. */
 export function pagerSettle(remaining: number, velocity: number): { duration: number; easing: string } {
   const distance = Math.abs(remaining);
   const speed = Math.abs(velocity);
   if (distance < 1) return { duration: 0, easing: "linear" };
-  const duration = Math.round(Math.min(260, Math.max(120, distance / Math.max(speed, 1.1))));
+  const duration = Math.round(Math.min(150, Math.max(90, distance / Math.max(speed, 1.8))));
   // Inclinação inicial da curva = velocidade do dedo × duração ÷ distância (continuidade, sem tranco ao soltar).
   const slope = speed > 0 ? speed * duration / distance : 1;
   const y1 = Math.min(1, Math.max(0.3, 0.25 * slope));

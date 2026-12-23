@@ -48,7 +48,7 @@ export function getFleetNavigation(state: unknown) {
 export default function Fleet() {
   const location = useLocation(), navigate = useNavigate();
   const { currentUser, seniorCompanyId } = useSessionStore();
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   const { companies, allCompanies, activeCompanyId, setActiveCompanyId, memberships } = useCompanyStore();
   const activeCompany = companies.find(company => company.id === activeCompanyId) || allCompanies.find(company => company.id === activeCompanyId);
   const canEditCompany = canManageCompanyProfile(currentUser?.id || "", activeCompany, memberships, seniorCompanyId);

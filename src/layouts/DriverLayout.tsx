@@ -37,7 +37,6 @@ import { isNativeAndroid } from "../lib/gtoObserver";
 import { isMobileWebAndroidLike } from "../lib/mobileWebRuntime";
 import { cn } from "../lib/utils";
 import {
-  deriveCurrentOperationProgress,
   selectCanonicalOperationTrips,
   selectCurrentOperationJob,
 } from "../lib/currentOperation";
@@ -166,14 +165,14 @@ export default function DriverLayout() {
     () => selectCurrentOperationJob(jobs, currentUser?.id, activeCompanyId),
     [activeCompanyId, currentUser?.id, jobs],
   );
-  const driverOperationProgress = React.useMemo(
-    () => deriveCurrentOperationProgress(driverOperation, driverTripState.trips, currentUser?.id),
-    [currentUser?.id, driverOperation, driverTripState.trips],
-  );
-  const driverOperationTrips = React.useMemo(
-    () => driverOperation ? selectCanonicalOperationTrips(driverOperation, driverTripState.trips, String(currentUser?.id || driverOperation.driverId || "")) : [],
-    [driverOperation, driverTripState.trips],
-  );
+  // O histórico e o contador do PRO usam exatamente a mesma seleção de comprovantes.
+  const driverOperationTrips = React.useMemo(() => {
+    const driverId = String(currentUser?.id || "").trim();
+    return driverOperation && driverId
+      ? selectCanonicalOperationTrips(driverOperation, driverTripState.trips, driverId)
+      : [];
+  }, [currentUser?.id, driverOperation, driverTripState.trips]);
+  const driverOperationProgress = driverOperationTrips.length;
   const visibleOperationTripIds = React.useMemo(
     () => driverOperationTrips.map((trip) =>
       String(trip.canonicalTripId || trip.tripId || trip.id || "")),

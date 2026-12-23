@@ -49,7 +49,7 @@ export default function CompetitionsPage() {
   const navigate = useNavigate();
   const { currentUser, activeRole } = useSessionStore();
   const { activeCompanyId } = useCompanyStore();
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   const label = useSimulatorLabel();
   const uid = String(currentUser?.id || ""), role: "admin" | "driver" = activeRole === "admin" ? "admin" : "driver", organization = useOrganization();
   const data = useCompetitionsData(uid, organization);

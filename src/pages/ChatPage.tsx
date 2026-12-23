@@ -21,7 +21,7 @@ const nameOf = (company: Record<string, any>) => String(company.companyName || c
 export default function ChatPage() {
   const { currentUser, activeRole } = useSessionStore();
   const { activeCompanyId, companies, allCompanies, allCompanyMembers } = useCompanyStore();
-  const { users, simulators } = useOperationalStore();
+  const { users, simulators } = useOperationalStore("directory");
   const location = useLocation(), { threadId } = useParams();
   const role = activeRole === "admin" ? "admin" : "driver", base = role === "admin" ? "/admin" : "/driver", uid = currentUser?.id ?? "";
   const inbox = useChatInbox(uid, true, { role, companyId: activeCompanyId || "" });

@@ -56,7 +56,7 @@ onAuthTeardown(forgetGarage);
  * A foto usa o mesmo simulador canônico da tela Garagem (o do servidor pode vir com outro código e a foto não aparecia na lista).
  */
 export function useMyGarage(uid: string): { status: "loading" | "ready" | "error"; vehicles: GarageVehicle[]; reload: () => void } {
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   const { companies, allCompanies } = useCompanyStore();
   const [state, setState] = useState<State>(() => { const hit = uid ? cached(uid) : undefined; return hit ? { status: "ready", favorites: hit.favorites } : { status: "loading", favorites: [] }; });
   const [tick, setTick] = useState(0);

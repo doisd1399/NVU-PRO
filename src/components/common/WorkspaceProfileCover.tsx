@@ -13,7 +13,7 @@ import { ProfileHero } from "./ProfileHero";
 export function WorkspaceProfileCover({ scope, onEditProfile, compact = false }: { scope: "driver" | "company"; onEditProfile?: () => void; compact?: boolean }) {
   const { currentUser, seniorCompanyId } = useSessionStore();
   const { companies, allCompanies, activeCompanyId, setActiveCompanyId, memberships } = useCompanyStore();
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   const [simulatorOpen, setSimulatorOpen] = useState(false);
   const company = companies.find(item => item.id === activeCompanyId) || allCompanies.find(item => item.id === activeCompanyId);
   if (!currentUser || (scope === "company" && !company)) return null;

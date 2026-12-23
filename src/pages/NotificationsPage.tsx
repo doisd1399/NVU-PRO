@@ -16,7 +16,7 @@ export default function NotificationsPage() {
   const { activeRole } = useSessionStore();
   const { notifications, markNotificationAsRead } = useNotificationStore();
   const { activeCompanyId, companies, allCompanies } = useCompanyStore();
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   const company = companies.find(item => item.id === activeCompanyId) || allCompanies.find(item => item.id === activeCompanyId);
   const role: "admin" | "driver" = activeRole === "admin" ? "admin" : "driver";
   const pending = notifications.filter(item => !(item.read ?? item.lida));

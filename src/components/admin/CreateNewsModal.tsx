@@ -121,7 +121,7 @@ interface CreateNewsModalProps {
 
 export function CreateNewsModal({ isOpen, onClose }: CreateNewsModalProps) {
   const { currentUser } = useSessionStore();
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   const [activeView, setActiveView] = useState<ModalView>("create");
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");

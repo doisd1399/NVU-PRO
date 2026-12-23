@@ -58,7 +58,7 @@ export default function Reports({
   const { activeRole, currentUser } = useSessionStore();
   const { activeCompanyId: sessionCompanyId, allCompanyMembers, companies } = useCompanyStore();
   const activeCompanyId = companyId || sessionCompanyId;
-  const { users = [], simulators = [] } = useOperationalStore();
+  const { users = [], simulators = [] } = useOperationalStore("directory");
   // 1.0.716: os Relatórios abrem com 3 semanas e 3 meses. A leitura cobre só os últimos 4 meses (o período mais antigo
   // exibido ainda precisa do anterior para a variação); o histórico inteiro só é lido quando o usuário pede "Ver mais".
   const [readWholeHistory, setReadWholeHistory] = useState(false);

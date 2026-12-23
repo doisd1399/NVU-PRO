@@ -24,7 +24,7 @@ function formatMoneyGroups(trips: any[]): string {
 export default function AuditPage() {
   const { companies, activeCompanyId } = useCompanyStore();
   const { currentUser } = useSessionStore();
-  const { simulators = [] } = useOperationalStore();
+  const { simulators = [] } = useOperationalStore("simulators");
   const { historicoTrips = [] } = useTripHistory(activeCompanyId, {
     userId: currentUser?.id,
     companyView: true,

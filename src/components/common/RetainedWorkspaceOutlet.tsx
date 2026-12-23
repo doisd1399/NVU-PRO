@@ -4,7 +4,7 @@ import { PanelLoading } from "./RetainedPanel";
 import { WorkspacePageHiddenContext } from "./workspacePageVisibility";
 import { scheduleBackgroundWork } from "../../lib/backgroundWork";
 import { workspaceDockActive, type WorkspaceDockRole } from "../../lib/workspaceDock";
-import { WORKSPACE_RETAINED_SUBPAGES, workspaceEntryKey, workspacePrerenderQueue } from "../../lib/workspacePager";
+import { WORKSPACE_RETAINED_SUBPAGES, workspaceEntryKey, workspaceNeighbor, workspacePrerenderQueue } from "../../lib/workspacePager";
 
 const retainedPaths = new Set(["/admin/fleet", "/admin/history", "/admin/reports", "/admin/news", "/driver/profile", "/driver/history", "/driver/reports", "/driver/news",
   ...WORKSPACE_RETAINED_SUBPAGES.admin, ...WORKSPACE_RETAINED_SUBPAGES.driver]);
@@ -33,8 +33,8 @@ const EntryRoutes = memo(function EntryRoutes({ routes }: { routes: RouteObject[
 });
 
 /** Pede a pré-renderização imediata (ex.: o arraste começou antes de a página vizinha ficar pronta). */
-export function requestWorkspacePrerender(): void {
-  window.dispatchEvent(new Event("nvu:workspace-prerender"));
+export function requestWorkspacePrerender(id: string): void {
+  window.dispatchEvent(new CustomEvent("nvu:workspace-prerender", { detail: id }));
 }
 
 /** Bound the cache to workspace pages and the current authenticated company.
@@ -87,29 +87,35 @@ export function RetainedWorkspaceOutlet({ scope, role, leading, preload, frame }
   const activeDock = workspaceDockActive(location.pathname, location.state, resolvedRole);
   useEffect(() => {
     if (!retained || !cache.current.routes) return;
-    const next = workspacePrerenderQueue(resolvedRole, activeDock).find(target => retainedPaths.has(target.pathname) && !cache.current.entries.has(target.key));
+    const queue = workspacePrerenderQueue(resolvedRole, activeDock)
+      .filter(target => retainedPaths.has(target.pathname) && !cache.current.entries.has(target.key));
+    const next = queue[0];
     if (!next) return;
     let cancelled = false;
-    let cancelIdle: (() => void) | null = null;
-    const add = () => {
-      if (cancelled || cache.current.entries.has(next.key)) return;
-      const prerendered: Location = { pathname: next.pathname, search: "", hash: "", state: next.state ?? null, key: `nvu-prerender-${next.key}` };
-      cache.current.entries.set(next.key, { path: next.pathname, dock: next.id, context: { location: prerendered, navigationType: locationContext.navigationType }, prerendered: true });
-      startTransition(() => setPrerenderTick(value => value + 1));
+    const loading = new Map<string, Promise<unknown>>();
+    const load = (target: typeof next) => {
+      if (cancelled || cache.current.entries.has(target.key)) return;
+      if (loading.has(target.key)) return loading.get(target.key);
+      const ready = preload ? preload(target.pathname, target.id, resolvedRole) : Promise.resolve();
+      const task = ready.then(() => {
+        if (cancelled || cache.current.scope !== scope || cache.current.entries.has(target.key)) return;
+        const prerendered: Location = { pathname: target.pathname, search: "", hash: "", state: target.state ?? null, key: `nvu-prerender-${target.key}` };
+        cache.current.entries.set(target.key, { path: target.pathname, dock: target.id, context: { location: prerendered, navigationType: locationContext.navigationType }, prerendered: true });
+        startTransition(() => setPrerenderTick(value => value + 1));
+      }, () => undefined).finally(() => loading.delete(target.key));
+      loading.set(target.key, task);
+      return task;
     };
-    // 1.0.716: pelo organizador único do trabalho de fundo (sem tempo-limite que force a montagem durante um toque).
-    // As duas primeiras da fila (vizinhas da página atual) vêm antes; as demais esperam mais silêncio.
-    const prerenderedCount = [...cache.current.entries.values()].filter(entry => entry.prerendered).length;
-    const load = () => {
-      if (cancelled) return undefined;
-      // O código da página precisa estar carregado: uma entrada oculta não deve suspender a tela visível.
-      return (preload ? preload(next.pathname, next.id, resolvedRole) : Promise.resolve()).then(add, () => undefined);
+    const nearby = activeDock && (workspaceNeighbor(activeDock, 1) === next.id || workspaceNeighbor(activeDock, -1) === next.id);
+    const cancelIdle = scheduleBackgroundWork(`workspace-prerender:${next.pathname}`, () => load(next), { priority: nearby ? "high" : "low" });
+    // O gesto já indica o destino. Nunca montar uma subpágina da Central no lugar de uma aba.
+    const now = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail;
+      const target = queue.find(item => item.id === id && !WORKSPACE_RETAINED_SUBPAGES[resolvedRole].includes(item.pathname));
+      if (target) void load(target);
     };
-    cancelIdle = scheduleBackgroundWork(`workspace-prerender:${next.pathname}`, load, { priority: prerenderedCount < 2 ? "normal" : "low" });
-    // Arraste começou antes de a vizinha ficar pronta: monta já (a pessoa está esperando essa página).
-    const now = () => { cancelIdle?.(); cancelIdle = null; void load(); };
     window.addEventListener("nvu:workspace-prerender", now);
-    return () => { cancelled = true; cancelIdle?.(); window.removeEventListener("nvu:workspace-prerender", now); };
+    return () => { cancelled = true; cancelIdle(); window.removeEventListener("nvu:workspace-prerender", now); };
   }, [retained, resolvedRole, activeDock, scope, prerenderTick, locationContext.navigationType, preload]);
 
   const routes = cache.current.routes;

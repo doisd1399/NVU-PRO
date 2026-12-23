@@ -182,7 +182,7 @@ export default function SeniorPanel() {
     memberships,
     activeCompanyId,
   } = useCompanyStore();
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   const [loadingAction, setLoadingAction] = useState(false);
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
   const [isCreateNewsModalOpen, setIsCreateNewsModalOpen] = useState(false);

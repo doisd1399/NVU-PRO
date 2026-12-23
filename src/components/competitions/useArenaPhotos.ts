@@ -12,7 +12,7 @@ export type { PhotoRef };
  * o servidor e a prova podem trazer o id interno do catálogo. Resolver pelo catálogo evita procurar a foto no lugar errado.
  */
 export function useSimulatorGuesses(): (...ids: (string | undefined | null)[]) => string[] {
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   const { allCompanies } = useCompanyStore();
   return useCallback((...ids) => {
     const out = new Set<string>();

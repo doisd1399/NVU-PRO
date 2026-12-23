@@ -6,6 +6,7 @@ type ImageCacheEntry = {
   image: HTMLImageElement | null;
   promise: Promise<void>;
   ready: boolean;
+  decodedBytes?: number;
 };
 
 // Keep enough decoded entries for a ranking switch plus the active workspace.
@@ -54,13 +55,22 @@ const notifyImageReady = (url: string) => {
 };
 
 const evictReadyEntries = () => {
-  if (preloadedImages.size <= MAX_PRELOADED_IMAGES) return;
+  // Priorizar miniaturas recentes. Uma capa em alta resolução não custa o mesmo
+  // que um avatar. Estimativa RGBA, sem interferir nos arquivos salvos no aparelho.
+  const ram = typeof navigator === "undefined" ? 0 : (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  const budget = (ram && ram <= 4 ? 24 : 48) * 1024 * 1024;
+  const bytes = (entry: ImageCacheEntry) => entry.decodedBytes ?? 0;
+  let total = 0;
+  for (const entry of preloadedImages.values()) total += bytes(entry);
+  if (preloadedImages.size <= MAX_PRELOADED_IMAGES && total <= budget) return;
 
   for (const [url, entry] of preloadedImages) {
     // Never evict an image while its request/decode is still in flight.
     if (!entry.ready) continue;
+    if (preloadedImages.size <= MAX_PRELOADED_IMAGES && !bytes(entry)) continue;
+    total -= bytes(entry);
     preloadedImages.delete(url);
-    if (preloadedImages.size <= MAX_PRELOADED_IMAGES) break;
+    if (preloadedImages.size <= MAX_PRELOADED_IMAGES && total <= budget) break;
   }
 };
 
@@ -169,6 +179,7 @@ export function preloadImage(
 
   const existing = preloadedImages.get(normalizedUrl);
   if (existing) {
+    if (priority === "high" && !existing.ready && existing.image) existing.image.fetchPriority = "high";
     touchEntry(normalizedUrl, existing);
     return existing.promise;
   }
@@ -195,7 +206,14 @@ export function preloadImage(
         // Some mobile Preview/WebView implementations leave decode() pending
         // indefinitely. Never let that stall the warm-up queue.
         await decodeWithTimeout(image);
+        if (preloadedImages.get(normalizedUrl) !== entry) { resolve(); return; }
         entry.ready = true;
+        entry.decodedBytes = image.naturalWidth * image.naturalHeight * 4;
+        // Uma imagem maior que o orçamento não deve expulsar todas as miniaturas.
+        if (entry.decodedBytes > 24 * 1024 * 1024) {
+          entry.image = null;
+          entry.decodedBytes = 0;
+        }
         evictReadyEntries();
         notifyImageReady(normalizedUrl);
       } else if (preloadedImages.get(normalizedUrl) === entry) {

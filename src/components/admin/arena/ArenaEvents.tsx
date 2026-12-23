@@ -51,7 +51,7 @@ const friendly = (e: unknown): string => {
 /** Evento em poucos passos: cartaz, título, quando, formato (e valor). O resto fica em "Mais opções". */
 function EventForm({ event, money, onDone, onBusy }: { event?: Competition; money: MoneySettingsFull | null; onDone: () => void; onBusy: (busy: boolean) => void }) {
   const { currentUser } = useSessionStore();
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   const list = simulators as { id?: string; name?: string }[], uid = String(currentUser?.id || "");
   const [f, setF] = useState<Draft>(() => draftOf(event, String(list[0]?.id || "")));
   const [file, setFile] = useState<File | null>(null), [preview, setPreview] = useState(""), [removePoster, setRemovePoster] = useState(false), [uploaded, setUploaded] = useState<{ name: string; url: string } | null>(null);

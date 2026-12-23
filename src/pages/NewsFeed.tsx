@@ -679,7 +679,7 @@ export default function NewsFeed() {
     companyCatalogAttempted,
     loadCompanyCatalog,
   } = useCompanyStore();
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   const sessionSimulator = useMemo(() => resolveNewsSessionSimulator({
     activeCompanyId, currentUser,
     companies: (companies || []).filter(isActiveCompany),

@@ -138,7 +138,8 @@ function pump() {
   const attempt = () => {
     clearWake();
     const current = nextTask();
-    if (!current) return;
+    if (!current || paused || document.visibilityState === "hidden") return;
+    if (document.documentElement.classList.contains("nvu-pager-active")) { wakeIn(GAP_MS); return; }
     // Alguém tocou enquanto a fila esperava o momento ocioso: espera o silêncio de novo.
     if (quietRemaining(current.priority) > 0) { pump(); return; }
     runTask(current);
@@ -164,7 +165,10 @@ function listen() {
   const options: AddEventListenerOptions = { capture: true, passive: true };
   for (const type of ["pointerdown", "touchstart", "keydown", "wheel"]) window.addEventListener(type, markInput, options);
   document.addEventListener("scroll", markInput, options);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pump(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") pump();
+    else clearWake();
+  });
   afterBootSettled("background-work", () => { ready = true; pump(); });
 }
 
@@ -179,6 +183,9 @@ export function scheduleBackgroundWork(label: string, run: () => unknown, option
   }
   listen();
   const task: BackgroundTask = { id: nextId++, label, priority: options.priority || "normal", run, queuedAt: now(), cancelled: false };
+  // Uma vizinha recém-priorizada não deve herdar a espera de 2,6 s de uma tarefa distante.
+  const previous = nextTask();
+  if (previous && ORDER[task.priority] < ORDER[previous.priority]) clearWake();
   queue.push(task);
   pump();
   return () => {
@@ -210,7 +217,8 @@ export function isBackgroundWorkPaused(): boolean {
 export function setBackgroundWorkPaused(value: boolean): void {
   try { window.localStorage.setItem(PAUSE_KEY, value ? "1" : "0"); } catch { /* opcional */ }
   paused = value;
-  if (!value) pump();
+  if (value) clearWake();
+  else pump();
 }
 
 /** Para a medição no aparelho (Painel Sênior). Só rótulos técnicos, sem dados de pessoa, empresa ou viagem. */

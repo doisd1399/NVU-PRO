@@ -38,7 +38,7 @@ export default function JoinCompany({ mode = "join", onBack, initialFocus }: { m
   const navigate = useNavigate();
   const location = useLocation();
   const { currentUser } = useSessionStore();
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   const {
     allCompanies,
     companiesLoading,

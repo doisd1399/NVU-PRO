@@ -38,7 +38,7 @@ export default function ForeignDriverProfile({ driverId }: { driverId: string })
   const state = (location.state || {}) as ProfileViewState;
   const { currentUser, activeRole } = useSessionStore();
   const { allCompanies, companies, activeCompanyId } = useCompanyStore();
-  const { users, simulators } = useOperationalStore();
+  const { users, simulators } = useOperationalStore("directory");
   const [view, setView] = useState<DriverProfileView>("summary");
   const [periodType, setPeriodType] = useState<RankingAggregatePeriodType>("mes");
   const [infoOpen, setInfoOpen] = useState(false);

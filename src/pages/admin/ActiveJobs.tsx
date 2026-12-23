@@ -13,7 +13,7 @@ import { useScrollTopOnViewChange } from "../../hooks/useScrollTopOnViewChange";
 /** Trabalhos ativos (Central de gestão): página própria com as operações em andamento da empresa, com o card de cada uma. */
 export default function ActiveJobs() {
   const { activeCompanyId, companies, allCompanies } = useCompanyStore();
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   const navigate = useNavigate();
   const location = useLocation();
   // Aberto pelo assistente de voz: só os trabalhos do aviso, com saída clara para a lista completa.

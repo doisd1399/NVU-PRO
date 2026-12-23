@@ -77,11 +77,11 @@ export function StableImage({
     });
 
     if (shouldPreload && !isImageReady(normalizedSrc)) {
-      void preloadImage(normalizedSrc);
+      void preloadImage(normalizedSrc, imageProps.fetchPriority ?? "auto");
     }
 
     return unsubscribe;
-  }, [normalizedSrc, shouldPreload]);
+  }, [normalizedSrc, shouldPreload, imageProps.fetchPriority]);
 
   useEffect(() => {
     const retry = () => { setFailedSrc(null); };

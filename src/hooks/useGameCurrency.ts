@@ -7,7 +7,7 @@ import { formatGameAmount, formatGameCents, gameCurrencyOf, gameCurrencySymbol, 
 /** Moeda do jogo da empresa ativa (a do simulador dela), com formatadores prontos. */
 export function useGameCurrency(): { currency: GameCurrency; symbol: string; cents: (value: number) => string; amount: (value: number) => string } {
   const { companies, activeCompanyId } = useCompanyStore();
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   return useMemo(() => {
     const company = companies.find(item => item.id === activeCompanyId);
     const simulatorId = company ? resolveSimulatorId(company, simulators, companies) : "";

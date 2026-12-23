@@ -92,7 +92,7 @@ export default function AdminLayout() {
     memberships,
   } = useCompanyStore();
   const { notifications, markNotificationAsRead } = useNotificationStore();
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   const { jobDemands } = useActivityStore();
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();

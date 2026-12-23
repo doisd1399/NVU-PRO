@@ -35,7 +35,7 @@ export default function CompanyProfilePage() {
   const state = (location.state || {}) as ProfileViewState;
   const { currentUser, activeRole, seniorCompanyId } = useSessionStore();
   const { allCompanies, companies, activeCompanyId, memberships } = useCompanyStore();
-  const { simulators } = useOperationalStore();
+  const { simulators } = useOperationalStore("simulators");
   const [view, setView] = useState<DriverProfileView>("summary");
   const [periodType, setPeriodType] = useState<RankingAggregatePeriodType>("mes");
   const [infoOpen, setInfoOpen] = useState(false);

@@ -24,19 +24,27 @@ export function RetainedRankingOverlay({ open, scope, activeRole, className }: {
   if (open) held.current = { scope, context: locationContext };
 
   const role = workspaceDockRole(location.pathname, location.state, activeRole);
-  const onDockPage = Boolean(workspaceDockActive(location.pathname, location.state, role));
+  const active = workspaceDockActive(location.pathname, location.state, role);
+  const nearby = active === "news" || active === "profile";
+  const onDockPage = Boolean(active);
   useEffect(() => {
     if (!scope || held.current || !onDockPage) return;
     let cancelled = false;
     // 1.0.716: pelo organizador único do trabalho de fundo (sem tempo-limite que force a montagem durante um toque).
-    const cancel = scheduleBackgroundWork("ranking-prerender", () => preloadRoute("/ranking").then(() => {
+    let loading: Promise<void> | undefined;
+    const load = () => loading ??= preloadRoute("/ranking").then(() => {
       if (cancelled || held.current) return;
       const prerendered: Location = { pathname: "/ranking", search: "", hash: "", state: { workspaceDockRole: role }, key: "nvu-prerender-ranking" };
       held.current = { scope, context: { location: prerendered, navigationType: locationContext.navigationType } };
       startTransition(() => setPrerendered(value => value + 1));
-    }, () => undefined), { priority: "normal" });
-    return () => { cancelled = true; cancel(); };
-  }, [scope, onDockPage, role, locationContext.navigationType]);
+    }, () => { loading = undefined; });
+    const cancel = scheduleBackgroundWork("ranking-prerender", load, { priority: nearby ? "high" : "normal" });
+    const now = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === "ranking") void load();
+    };
+    window.addEventListener("nvu:workspace-prerender", now);
+    return () => { cancelled = true; cancel(); window.removeEventListener("nvu:workspace-prerender", now); };
+  }, [scope, onDockPage, nearby, role, locationContext.navigationType]);
 
   // Ranking aberto: a dock única do layout sobe acima da sobreposição (WorkspaceSwipeNavigation.css).
   useLayoutEffect(() => {

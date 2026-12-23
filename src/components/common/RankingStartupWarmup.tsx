@@ -47,7 +47,7 @@ export default function RankingStartupWarmup() {
     activeCompanyId,
     companiesLoading,
   } = useCompanyStore();
-  const { users: knownUsers, simulators } = useOperationalStore();
+  const { users: knownUsers, simulators } = useOperationalStore("directory");
   const {
     globalPeriodPreset: periodPreset,
     globalStartDateStr: startDateStr,
