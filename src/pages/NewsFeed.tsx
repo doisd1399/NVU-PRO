@@ -32,7 +32,10 @@ import { getRuntimePerformanceProfile } from "../lib/runtimePerformance";
 import { isRankingPeriodClosed } from "../lib/rankingPeriods";
 import { newsSimulatorKey as simulatorFilterKey, newsSimulatorAliases as expandedSimulatorAliases, resolveNewsSessionSimulator } from "../lib/newsSimulator";
 
-const PAGE_SIZE = 10;
+// 1.0.716: a News mostra 15 publicações e "Ver mais" revela as próximas 15 (antes a rolagem carregava e desenhava o
+// feed inteiro). As páginas lidas continuam guardadas; só a parte exibida é desenhada.
+const PAGE_SIZE = 15;
+const NEWS_VISIBLE_STEP = 15;
 const SEARCH_LIMIT = 30;
 const UNREAD_SCAN_LIMIT = 100;
 const UNREAD_REFRESH_MIN_INTERVAL_MS = 2 * 60 * 1000;
@@ -130,11 +133,14 @@ type PrefetchedPage = {
 
 const memoryFeedCache = new Map<string, CachedFeed>();
 const memoryFeedCursors = new Map<string, FeedCursor>();
+/** Quantas publicações de cada feed estão abertas nesta sessão (voltar à News mantém o ponto; reabrir o app volta a 15). */
+const memoryVisibleLimits = new Map<string, number>();
 const newsWarmupInFlight = new Map<string, Promise<void>>();
 
 onAuthTeardown(() => {
   memoryFeedCache.clear();
   memoryFeedCursors.clear();
+  memoryVisibleLimits.clear();
   newsWarmupInFlight.clear();
   try {
     Object.keys(localStorage).filter(key => key.startsWith(`${NEWS_CACHE_VERSION}:`)).forEach(key => localStorage.removeItem(key));
@@ -1616,16 +1622,6 @@ export default function NewsFeed() {
     selectedSimulatorAliases,
   ]);
 
-  useEffect(() => {
-    if (normalizeLookup(searchTerm).length >= 3 || !hasMore || loading || loadingMore) return;
-    const node = sentinelRef.current;
-    if (!node) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries[0]?.isIntersecting) void fetchPosts(true);
-    }, { rootMargin: "420px" });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [fetchPosts, hasMore, loading, loadingMore, searchTerm]);
 
   useEffect(() => {
     if (!activeQueryKey || !currentUser?.id || typeof window === "undefined") return;
@@ -1706,6 +1702,25 @@ export default function NewsFeed() {
     ].filter(Boolean).join(" ")).includes(normalized));
   }, [activeSection, periodFilter, postMatchesSelectedSimulator, posts, searchTerm, simulatorReady]);
 
+  // Só as publicações abertas são desenhadas. "Ver mais" abre as próximas 15 na hora (já lidas ou pré-carregadas) e,
+  // quando faltam publicações guardadas para a próxima vez, pede a página seguinte ao servidor.
+  const searchActive = normalizeLookup(searchTerm).length >= 3;
+  const [visibleState, setVisibleState] = useState({ key: "", limit: NEWS_VISIBLE_STEP });
+  const visibleLimit = visibleState.key === activeQueryKey
+    ? visibleState.limit
+    : memoryVisibleLimits.get(activeQueryKey) || NEWS_VISIBLE_STEP;
+  const visiblePosts = useMemo(
+    () => searchActive ? filteredPosts : filteredPosts.slice(0, visibleLimit),
+    [filteredPosts, searchActive, visibleLimit],
+  );
+  const hasMoreVisible = !searchActive && (filteredPosts.length > visibleLimit || hasMore);
+  const showMorePosts = useCallback(() => {
+    const next = visibleLimit + NEWS_VISIBLE_STEP;
+    memoryVisibleLimits.set(activeQueryKey, next);
+    setVisibleState({ key: activeQueryKey, limit: next });
+    if (hasMore && filteredPosts.length < next + NEWS_VISIBLE_STEP) void fetchPosts(true);
+  }, [activeQueryKey, fetchPosts, filteredPosts.length, hasMore, visibleLimit]);
+
   const hydrateUpcomingVariant = useCallback((
     section: Section,
     period: PeriodFilter,
@@ -1764,12 +1779,14 @@ export default function NewsFeed() {
     <NewsFeedView
       activeSection={activeSection}
       periodFilter={periodFilter}
-      filteredPosts={filteredPosts}
+      filteredPosts={visiblePosts}
       loading={loading || !simulatorReady}
-      loadingMore={loadingMore}
+      // A leitura antecipada da página seguinte não esconde o "Ver mais": o indicador só aparece quando todas as
+      // publicações já lidas estão abertas e a próxima ainda está chegando.
+      loadingMore={loadingMore && filteredPosts.length <= visibleLimit}
       refreshing={refreshing}
       searching={searching}
-      hasMore={hasMore}
+      hasMore={hasMoreVisible}
       historyPreparing={historyPreparing}
       feedError={feedError}
       searchTerm={searchTerm}
@@ -1786,7 +1803,7 @@ export default function NewsFeed() {
       onPeriodFilterChange={changePeriodFilter}
       onSearchChange={setSearchTerm}
       onSimulatorChange={changeSimulator}
-      onLoadMore={() => void fetchPosts(true)}
+      onLoadMore={showMorePosts}
     />
   );
 }

@@ -8,7 +8,7 @@ import { useLocalTripHistory } from "../../hooks/useLocalTripHistory";
 import { useLocalTripReceipt } from "../../hooks/useLocalTripReceipt";
 import { mergePendingHistoryTrips, isPendingHistoryTrip } from "../../lib/pendingHistoryTrips";
 import { isDefinitelyOffline } from "../../lib/connectivity";
-import { driverDayKey, driverMonthOptions, driverMonthRange } from "../../lib/driverWorkspace";
+import { driverDateLabel, driverDayKey, driverMonthOptions, driverMonthRange } from "../../lib/driverWorkspace";
 import { useLocation, useNavigate } from "react-router-dom";
 import { GestaoThemeMarker, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
 import { CompanyOperationHistory } from "../../components/admin/CompanyOperationHistory";
@@ -2358,16 +2358,44 @@ function TripHistory({
     }
   };
 
-  const activityMonths = React.useMemo(() => compactDriverView
-    ? driverMonthOptions(filterAndSortTripHistory(identityNormalizedHistoryTrips, { periodPreset: "todos", includePending: true }), new Date(), { includePending: true }) : [],
-    [compactDriverView, identityNormalizedHistoryTrips]);
+  // 1.0.716: sem "Todo o período" a Atividade lê só o mês escolhido; a lista oferece os últimos 12 meses (além dos meses
+  // das viagens já lidas), para que meses anteriores continuem acessíveis sem baixar o histórico inteiro.
+  const activityMonths = React.useMemo(() => {
+    if (!compactDriverView) return [];
+    const loaded = driverMonthOptions(filterAndSortTripHistory(identityNormalizedHistoryTrips, { periodPreset: "todos", includePending: true }), new Date(), { includePending: true });
+    const known = new Set(loaded.map(month => month.id));
+    const [year, month] = driverDayKey(new Date()).slice(0, 7).split("-").map(Number);
+    const recent = Array.from({ length: 12 }, (_, index) => {
+      const date = new Date(Date.UTC(year, month - 1 - index, 15, 12));
+      return { id: date.toISOString().slice(0, 7), label: driverDateLabel(date, { month: "long", year: "numeric" }) };
+    }).filter(item => !known.has(item.id));
+    return [...loaded, ...recent].sort((a, b) => b.id.localeCompare(a.id));
+  }, [compactDriverView, identityNormalizedHistoryTrips]);
   const currentMonth = driverDayKey(new Date()).slice(0, 7);
   const appliedMonth = appliedFilters.periodoInicio.slice(0, 7);
   const appliedMonthRange = driverMonthRange(appliedMonth);
-  const selectedActivityMonth = appliedFilters.periodoPreset === "mes" ? currentMonth
-    : appliedFilters.periodoPreset === "todos" ? "all"
+  const selectedActivityMonth = appliedFilters.periodoPreset === "mes" || appliedFilters.periodoPreset === "todos" ? currentMonth
     : appliedFilters.periodoPreset === "data" && appliedMonthRange?.start === appliedFilters.periodoInicio && appliedMonthRange?.end === appliedFilters.periodoFim
       ? appliedMonth : "custom";
+
+  // 1.0.716: nome curto do período aplicado, ao lado dos botões da lista (antes não aparecia em lugar nenhum).
+  const activityPeriodLabel = React.useMemo(() => {
+    const preset = appliedFilters.periodoPreset;
+    const monthLabel = (date: Date) => {
+      const name = driverDateLabel(date, { month: "long" });
+      return `${name.charAt(0).toUpperCase()}${name.slice(1, 3)} ${driverDateLabel(date, { year: "numeric" })}`;
+    };
+    if (preset === "hoje") return "Hoje";
+    if (preset === "semana") return "Esta semana";
+    if (preset === "data") {
+      const { periodoInicio: start, periodoFim: end } = appliedFilters;
+      const range = driverMonthRange(start.slice(0, 7));
+      if (range && range.start === start && range.end === end) return monthLabel(new Date(`${start.slice(0, 7)}-15T12:00:00Z`));
+      const day = (value: string) => value ? value.slice(8, 10) + "/" + value.slice(5, 7) : "…";
+      if (start || end) return `${day(start)} – ${day(end)}`;
+    }
+    return monthLabel(new Date());
+  }, [appliedFilters]);
 
   // 1.0.712: o mesmo card do Histórico de Viagens na Atividade do motorista e no Histórico da empresa (antes a Atividade tinha uma lista própria).
   const renderTripCard = (trip: (typeof finalTrips)[number]) => {
@@ -2433,14 +2461,14 @@ function TripHistory({
     >
       {gestaoPortrait && <GestaoThemeMarker />}
       {compactDriverView && <div className="nvu-driver-activity-controls">
-        <ModalSelect title="Período das viagens" description="Escolha um mês ou consulte todo o histórico."
+        <ModalSelect title="Período das viagens" description="Escolha o mês das viagens."
           className="nvu-driver-period-select" icon={<CalendarIcon size={16} aria-hidden="true" />}
           value={selectedActivityMonth} onChange={event => {
             const range = driverMonthRange(event.target.value);
-            const filters = { ...appliedFilters, periodoPreset: range ? "data" : "todos", periodoInicio: range?.start || "", periodoFim: range?.end || "" };
+            if (!range) return;
+            const filters = { ...appliedFilters, periodoPreset: "data", periodoInicio: range.start, periodoFim: range.end };
             setPendingFilters(filters); setAppliedFilters(filters);
           }}>
-            <option value="all">Todo o período</option>
             {selectedActivityMonth === "custom" && <option value="custom" disabled>Filtro personalizado</option>}
             {activityMonths.map(month => <option value={month.id} key={month.id}>{month.label}</option>)}
         </ModalSelect>
@@ -2511,6 +2539,13 @@ function TripHistory({
         )}
         {!hideHeaderActions && (
         <div className="nvu-trip-history-header-actions flex items-center gap-4 mt-1 mr-2">
+          {!embeddedJob && !compactDriverView && (
+            <button type="button" data-testid="history-period-chip" className="nvu-history-period-chip"
+              aria-label={`Período: ${activityPeriodLabel}. Alterar período`}
+              onClick={() => { setPendingFilters(appliedFilters); setShowFilters(value => !value); }}>
+              <CalendarIcon size={13} aria-hidden="true" /><span>{activityPeriodLabel}</span>
+            </button>
+          )}
           {!companyOperationsView && <button
             onClick={() => {
               if (expandedTrips.size > 0) {
@@ -2555,7 +2590,6 @@ function TripHistory({
             </label>
             <div className="flex bg-gray-100/80 dark:bg-nvu-surface/80 p-0.5 rounded-lg overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
               {[
-                { id: "todos", label: "Tudo" },
                 { id: "hoje", label: "Hoje" },
                 { id: "semana", label: "Esta Semana" },
                 { id: "mes", label: "Esse mês" },

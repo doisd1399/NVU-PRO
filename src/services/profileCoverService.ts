@@ -7,10 +7,9 @@ import { isAuthTeardownActive } from "../lib/authLifecycle";
 import { convertFileToBase64 } from "../lib/utils";
 import { resolveProfileCover, type ProfileCoverMetadata, type ProfileCoverTarget } from "../lib/profileCover";
 import { assertDecodable } from "./photoDecode";
-import { downloadPhotoBlob } from "./photoDownload";
 import { uploadService } from "./uploadService";
 import { createProfileCoverSync } from "./profileCoverSync";
-import { cacheRemoteProfileCover, getProfileCover, listPendingProfileCovers, PROFILE_COVER_CHANGED, profileCoverKey, putProfileCover, type ProfileCoverRecord } from "./profileCoverStore";
+import { listPendingProfileCovers, PROFILE_COVER_CHANGED, profileCoverKey, putProfileCover, type ProfileCoverRecord } from "./profileCoverStore";
 
 let generation = 0;
 const currentUserId = () => isAuthTeardownActive() ? undefined : auth.currentUser?.uid;
@@ -103,24 +102,9 @@ export function observeProfileCover(target: ProfileCoverTarget, onChange: (cover
   }, onError);
 }
 
-const requests = new Map<string, string>();
-export async function cacheProfileCover(viewerId: string, target: ProfileCoverTarget, remote: ProfileCoverMetadata): Promise<void> {
-  const key = profileCoverKey(viewerId, target);
-  const token = JSON.stringify(remote); requests.set(key, token);
-  const isCurrent = () => requests.get(key) === token;
-  const local = await getProfileCover(viewerId, target);
-  if (!isCurrent() || local?.status === "pending" || navigator.onLine === false) return;
-  if (local?.revision === remote.revision && local.remoteUrl === remote.url && (local.imageDataUrl || local.removed)) return;
-  let imageDataUrl = "";
-  if (remote.url) {
-    const blob = await downloadPhotoBlob(remote.url);
-    if (blob.size >= 1_800_000) throw new Error("Capa muito grande.");
-    await assertDecodable(blob);
-    imageDataUrl = await convertFileToBase64(new File([blob], "capa.webp", { type: blob.type || "image/webp" }));
-  }
-  await cacheRemoteProfileCover({ ...target, key, viewerId, revision: remote.revision || remote.url || "empty", updatedAt: Date.now(), imageDataUrl, remoteUrl: remote.url, status: "synced", removed: !remote.url }, isCurrent);
-  if (isCurrent()) requests.delete(key);
-}
+// 1.0.716: the device copy of a cover lives in a light module (store + download only), so a screen that only shows
+// covers (Ranking) does not load the upload and compression code of this service.
+export { cacheProfileCover } from "./profileCoverCache";
 
 // Re-export the event for consumers without coupling their state to Firebase.
 export { PROFILE_COVER_CHANGED };

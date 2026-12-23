@@ -70,9 +70,10 @@ const RankingPremiumPodium = memo(function RankingPremiumPodium({
   items, viewerId, assetType, formatCurrency, onOpen, photos, scopeKey, suspended,
 }: RankingPremiumPodiumProps) {
   return (
-    <div className="nvu-premium-podium" data-asset={assetType} data-testid="ranking-premium-podium" role="group" aria-label="Pódio do ranking">
+    // 1.0.716: motoristas e empresas usam a mesma cena do pódio (fundo, pedestais e apresentação de fotos).
+    <div className="nvu-premium-podium" data-asset={assetType} data-podium-stage="" data-testid="ranking-premium-podium" role="group" aria-label="Pódio do ranking">
       <div className="nvu-podium-scene">
-        {assetType === "driver" && <div className="nvu-podium-backdrop" aria-hidden="true"><i /><i /><i /></div>}
+        <div className="nvu-podium-backdrop" aria-hidden="true"><i /><i /><i /></div>
         {slots.map(({ rank, index }) => {
           const item = items[index];
           const fullName = String(item?.name || "");
@@ -120,10 +121,10 @@ const RankingPremiumPodium = memo(function RankingPremiumPodium({
           );
         })}
       </div>
-      {assetType === "driver" && !suspended && (
+      {!suspended && (
         <RankingVehicleSpotlight
-          key={JSON.stringify([scopeKey, viewerId, ...items.slice(0, 3).map(item => [item.id, item.companyId])])}
-          items={items} photos={photos} viewerId={viewerId} onOpen={onOpen}
+          key={JSON.stringify([assetType, scopeKey, viewerId, ...items.slice(0, 3).map(item => [item.id, item.companyId])])}
+          items={items} photos={photos} viewerId={viewerId} onOpen={onOpen} assetType={assetType}
         />
       )}
     </div>

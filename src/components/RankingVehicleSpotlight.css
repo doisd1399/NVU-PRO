@@ -1,5 +1,5 @@
 /* Only the TOP 3 is composited. The grid and its original buttons define the height. */
-.nvu-premium-podium[data-asset="driver"] { position: relative; isolation: isolate; }
+.nvu-premium-podium[data-podium-stage] { position: relative; isolation: isolate; }
 /* Match the outer gutter without bleeding into the landscape leaderboard. */
 .nvu-gamer-content { --stage-gutter: 14px; }
 @media (max-width: 380px) { .nvu-gamer-content { --stage-gutter: 10px; } }
@@ -22,17 +22,17 @@
   mask-image: linear-gradient(black 43%,transparent);
 }
 .nvu-podium-backdrop i:last-child { margin-right: 0; }
-.dark .nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-gold {
+.dark .nvu-gamer-ranking .nvu-premium-podium[data-podium-stage] .nvu-podium-gold {
   --podium-deck: #18817f;
 }
-html.dark:root body .nvu-ranking-page.nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-slot .nvu-podium-portrait-shell {
+html.dark:root body .nvu-ranking-page.nvu-gamer-ranking .nvu-premium-podium[data-podium-stage] .nvu-podium-slot .nvu-podium-portrait-shell {
   border-radius: clamp(12px,3.65cqw,22px) !important;
   clip-path: none !important;
   background: linear-gradient(145deg,#d9f9fa80 0%,#334646a6 9%,#181f20af 44%,#455a5b94 83%,#dfffff42) !important;
   border-color: #cee9ec50 !important;
   box-shadow: inset 1px 1px 2px #fff8,inset -1px -1px 2px #dfffff75,inset 0 0 7px #000a,0 4px 7px #0006 !important;
 }
-html.dark:root body .nvu-ranking-page.nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-slot.nvu-podium-gold .nvu-podium-portrait-shell {
+html.dark:root body .nvu-ranking-page.nvu-gamer-ranking .nvu-premium-podium[data-podium-stage] .nvu-podium-slot.nvu-podium-gold .nvu-podium-portrait-shell {
   border-color: #62fff7 !important;
   box-shadow: inset 1px 1px 2px white,inset 0 0 9px #00ffeeae,0 3px 16px #0effee69 !important;
 }

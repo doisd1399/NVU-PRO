@@ -22,12 +22,14 @@ const bundle = await build({
       const [mode,setMode] = useState("all");
       window.scenario = setMode;
       const photos = useRankingVehiclePhotoPrefetch(items,{viewerId:mode,simulatorId:"demo"}, mode !== "company");
+      // 1.0.716: o Empresarial usa o mesmo slide, com a capa de cada empresa (useRankingCompanyCoverPrefetch).
+      const covers = new Map(items.map(item => [item.id, { src:"data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="100%" height="100%" fill="navy"/></svg>'), name:item.trips+" viagens", revision:"capa"+item.id }]));
       return <div className="nvu-ranking-page nvu-gamer-ranking nvu-gx-scope">
         <i data-gx="portrait" />
         <div className="nvu-gamer-controls"><button className="nvu-gamer-filter-summary">Dezembro</button></div>
         <div className="nvu-gamer-content">
           <div className="nvu-gamer-top-title"><strong>Top 3</strong><span>Destaques do período</span></div>
-          <Podium items={items} photos={photos} viewerId={mode} suspended={mode==="modal"}
+          <Podium items={items} photos={mode==="company"?covers:photos} viewerId={mode} suspended={mode==="modal"}
             assetType={mode==="company"?"company":"driver"} formatCurrency={()=>"R$ 10"}
             onOpen={(item,rank)=>{window.opened=[item.id,rank];setMode("modal");}} />
           <div id="standings">Classificação</div>
@@ -112,7 +114,11 @@ try {
   await change("none");
   await advance(9000);
   await change("company");
-  assert.equal(await page.locator(".nvu-spotlight").count(),0);
+  await page.clock.runFor(2200);
+  await page.waitForTimeout(40);
+  assert.equal(await current.count(),1);
+  assert.match(await current.innerText(),/1º LUGAR.*SOFIA ALVES.*3 VIAGENS/is);
+  assert.match(await current.locator(".nvu-spotlight-vehicle").getAttribute("src"),/fill%3D%22navy/);
   assert.deepEqual(errors,[]);
-  console.log("PASS ranking: order, loop, stable layout, pause/resume, profile, broken and missing photos, reduced motion, companies");
+  console.log("PASS ranking: order, loop, stable layout, pause/resume, profile, broken and missing photos, reduced motion, companies with their covers");
 } finally { await browser.close(); }

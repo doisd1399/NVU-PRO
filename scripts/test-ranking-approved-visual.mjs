@@ -158,7 +158,7 @@ try {
     await page.setViewportSize({ width, height: Math.round(width * 1536 / 691) });
     await page.evaluate(value => { document.documentElement.className = value === "dark" ? "dark" : ""; }, theme);
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    await check(`Layout and neutral winner border: ${width}px / ${theme}`, async () => {
+    await check(`Layout and podium edges: ${width}px / ${theme}`, async () => {
       const geometry = await page.evaluate(() => ({
         width: innerWidth, scroll: document.documentElement.scrollWidth,
         pageColor:getComputedStyle(document.querySelector(".nvu-ranking-page")).backgroundColor,
@@ -172,7 +172,7 @@ try {
           return { left: r.left, right: r.right, photoBottom: photo.bottom, placeTop: place.top, placeBottom: place.bottom, nameTop: name.top,
             seatOffset: (place.top - plinth.top) / plinth.height, shape: node.querySelector(".nvu-podium-front").getAttribute("d") };
         }),
-        borders: [...document.querySelectorAll(".nvu-podium-portrait-shell")].map(node => getComputedStyle(node).borderColor),
+        borders: [...document.querySelectorAll(".nvu-podium-slot")].map(node => ({ gold: node.classList.contains("nvu-podium-gold"), color: getComputedStyle(node.querySelector(".nvu-podium-portrait-shell")).borderColor })),
       }));
       assert.ok(geometry.scroll <= geometry.width, JSON.stringify(geometry));
       assert.equal(geometry.pageColor,geometry.bodyColor,"Ranking must use the shared page palette");
@@ -182,7 +182,9 @@ try {
       assert.equal(new Set(geometry.podium.map(item => item.shape)).size, 1, "All positions use the same sculpted seat");
       assert.ok(geometry.podium.every(item => item.placeTop >= item.photoBottom && item.placeBottom <= item.nameTop + 1), JSON.stringify(geometry.podium));
       assert.ok(geometry.podium.every(item => Math.abs(item.seatOffset - .25) < .01), JSON.stringify(geometry.podium));
-      assert.equal(new Set(geometry.borders).size, 1, "Winner must have the same neutral edge as the other holders");
+      // 1.0.716: o Empresarial usa o mesmo palco dos motoristas, com a mesma borda do 1º lugar; os demais ficam neutros.
+      assert.equal(new Set(geometry.borders.filter(item => !item.gold).map(item => item.color)).size, 1, "Other holders share the same neutral edge");
+      assert.equal(geometry.borders.filter(item => item.gold).length, 1, "One winner");
       assert.equal(await page.locator(".nvu-podium-gold .nvu-gamer-frame").count(), 0);
     }, {independent:true});
     if (width === 390) {

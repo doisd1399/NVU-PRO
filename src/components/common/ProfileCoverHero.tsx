@@ -50,7 +50,7 @@ export function ProfileCoverHero({ scope, profileId, profile, name, description,
   const Icon = scope === "company" ? Building2 : UserRound;
   return <section className="nvu-cover-hero" data-nvu-profile-cover data-profile-scope={scope} aria-label={scope === "company" ? "Perfil da empresa" : "Perfil do motorista"}>
     <div className="nvu-cover-image" ref={imageArea}>
-      {cover.src && failedImage !== cover.src ? <CachedImage src={cover.src} onError={() => setFailedImage(cover.src)} alt={`Capa do perfil de ${name}`} decoding="async" fetchPriority="high"/> : <div className="nvu-cover-placeholder" aria-hidden="true"><Icon size={46}/></div>}
+      {cover.src && failedImage !== cover.src ? <CachedImage src={cover.src} onLoad={cover.onLoad} onError={() => { if (!cover.onError()) setFailedImage(cover.src); }} alt={`Capa do perfil de ${name}`} decoding="async" fetchPriority="high"/> : <div className="nvu-cover-placeholder" aria-hidden="true"><Icon size={46}/></div>}
       {canEdit && <button ref={coverTrigger} type="button" className="nvu-cover-activate" aria-label="Mostrar opções da capa do perfil" aria-expanded={showCoverActions} aria-controls={showCoverActions ? actionsId : undefined} onClick={() => setShowCoverActions(value => !value)}/>}
       {canEdit && showCoverActions && <button id={actionsId} type="button" className="nvu-cover-edit" aria-label="Editar capa do perfil" onClick={() => setEditing(true)}><Camera size={17}/><span>Editar capa</span></button>}
     </div>

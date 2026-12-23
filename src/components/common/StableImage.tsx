@@ -93,7 +93,10 @@ export function StableImage({
     !failed && (loaded || (hideFallbackWhenCached && isImageReady(normalizedSrc)));
   // 1.0.710: com a cópia local já na memória a foto aparece em poucos milissegundos; mostrar as iniciais
   // nesse intervalo só produzia a piscada iniciais -> foto no primeiro acesso depois de abrir o app.
-  const hasLocalCopy = Boolean(normalizedSrc) && !failed && /^https?:\/\//i.test(normalizedSrc) && Boolean(readDisplayImage(displayImageViewer(), normalizedSrc));
+  // 1.0.716: a cópia guardada no aparelho (data:/blob:) já está na memória e aparece no primeiro quadro; as iniciais
+  // por baixo dela só piscavam ao abrir perfis e o Ranking.
+  const hasLocalCopy = Boolean(normalizedSrc) && !failed && (/^(data|blob):/i.test(normalizedSrc)
+    || (/^https?:\/\//i.test(normalizedSrc) && Boolean(readDisplayImage(displayImageViewer(), normalizedSrc))));
   const fallbackVisibilityHidden =
     fallbackHidden || hasLocalCopy ||
     (hideFallbackWhileLoading && Boolean(normalizedSrc) && !failed);

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { GestaoThemeMarker, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
 import "../../styles/GestaoPortrait.css";
@@ -35,6 +35,8 @@ import { HistoryMoneySummary } from "../../components/common/HistoryMoneySummary
 
 import { buildTripReportHistory, type ReportPeriod, type ReportHistoryItem } from "../../lib/tripReportHistory";
 import { ReportCarousel } from "../../components/admin/ReportCarousel";
+
+const REPORT_STEP = 3;
 import { useLandscapeWorkspace } from "../../hooks/useLandscapeWorkspace";
 
 type ReportTrip = ReturnType<typeof normalizeTrip> & { parsedDate: Date };
@@ -57,6 +59,15 @@ export default function Reports({
   const { activeCompanyId: sessionCompanyId, allCompanyMembers, companies } = useCompanyStore();
   const activeCompanyId = companyId || sessionCompanyId;
   const { users = [], simulators = [] } = useOperationalStore();
+  // 1.0.716: os Relatórios abrem com 3 semanas e 3 meses. A leitura cobre só os últimos 4 meses (o período mais antigo
+  // exibido ainda precisa do anterior para a variação); o histórico inteiro só é lido quando o usuário pede "Ver mais".
+  const [readWholeHistory, setReadWholeHistory] = useState(false);
+  const reportWindow = useMemo(() => {
+    const now = new Date();
+    const current = getMonthlyRange(now);
+    const oldest = getMonthlyRange(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 3, 15, 12)));
+    return { startMs: oldest.start.getTime(), endMs: current.end.getTime() };
+  }, []);
   const {
     historicoTrips = [],
     loading: tripsLoading,
@@ -67,6 +78,7 @@ export default function Reports({
   } = useTripHistory(activeCompanyId, {
     userId: currentUser?.id,
     companyView: true,
+    metricWindow: readWholeHistory ? undefined : reportWindow,
   });
 
   const isDriverView = activeRole === "driver" || Boolean(defaultDriverId);
@@ -80,7 +92,7 @@ export default function Reports({
   const [selectedDriverId, setSelectedDriverId] = useState<string | null>(
     initialDriverId,
   );
-  const [visibleItems, setVisibleItems] = useState(5);
+  const [visibleItems, setVisibleItems] = useState(REPORT_STEP);
   const landscapeReports = useLandscapeWorkspace();
 
   useEffect(() => {
@@ -93,7 +105,7 @@ export default function Reports({
     if (isDriverView) return;
     setMode("empresa");
     setSelectedDriverId(null);
-    setVisibleItems(5);
+    setVisibleItems(REPORT_STEP);
   }, [activeCompanyId, isDriverView]);
 
   const formatCurrency = (value: number, currency: string) =>
@@ -127,20 +139,24 @@ export default function Reports({
       }));
   }, [activeCompanyId, companies, historicoTrips, simulators]);
 
+  // Com a leitura parcial, uma semana que começa antes da janela estaria incompleta: só entram períodos inteiros.
+  const completeReportPeriods = useCallback((items: ReportHistoryItem[]) => readWholeHistory
+    ? items : items.filter(item => item.sortDate.getTime() >= reportWindow.startMs), [readWholeHistory, reportWindow.startMs]);
+
   const companyHistory = useMemo(() => {
     if (mode !== "empresa") return [];
-    return buildTripReportHistory(validTrips, period);
-  }, [mode, period, validTrips]);
+    return completeReportPeriods(buildTripReportHistory(validTrips, period));
+  }, [completeReportPeriods, mode, period, validTrips]);
 
   const driverHistory = useMemo(() => {
     if (mode !== "funcionarios" || !selectedDriverId) return [];
-    return buildTripReportHistory(
+    return completeReportPeriods(buildTripReportHistory(
       validTrips.filter(
         (trip) => getCanonicalTripDriverId(trip) === selectedDriverId,
       ),
       period,
-    );
-  }, [mode, period, selectedDriverId, validTrips]);
+    ));
+  }, [completeReportPeriods, mode, period, selectedDriverId, validTrips]);
 
   useEffect(() => {
     const capture = () => {
@@ -271,19 +287,20 @@ export default function Reports({
   ]);
 
   const handleLoadMore = () => {
-    setVisibleItems((prev) => prev + 5);
+    setVisibleItems((prev) => prev + REPORT_STEP);
+    setReadWholeHistory(true);
   };
 
   const handleModeChange = (newMode: "empresa" | "funcionarios") => {
     if (isDriverView) return;
     setMode(newMode);
     setSelectedDriverId(null);
-    setVisibleItems(5);
+    setVisibleItems(REPORT_STEP);
   };
 
   const handlePeriodChange = (newPeriod: "semanal" | "mensal") => {
     setPeriod(newPeriod);
-    setVisibleItems(5);
+    setVisibleItems(REPORT_STEP);
   };
 
   const renderReportCard = (item: ReportHistoryItem) => (
@@ -371,12 +388,12 @@ export default function Reports({
         <div className="nvu-company-reports-list nvu-company-fill space-y-2.5">
           {list.slice(0, visibleItems).map(renderReportCard)}
 
-          {visibleItems < list.length && (
+          {(visibleItems < list.length || !readWholeHistory) && (
             <button 
               onClick={handleLoadMore}
               className="w-full bg-white dark:bg-nvu-surface border border-slate-200 dark:border-nvu-line text-emerald-600 dark:text-emerald-400 font-bold py-2.5 rounded-[12px] flex items-center justify-center gap-2 mt-4 shadow-sm hover:bg-slate-50 dark:hover:bg-nvu-strip transition-colors text-[14px]"
             >
-              Carregar mais registros
+              {readWholeHistory && tripsLoading && visibleItems >= list.length ? "Carregando…" : "Ver mais"}
               <ChevronDown size={16} />
             </button>
           )}
@@ -499,7 +516,7 @@ export default function Reports({
                 {activeDrivers.map((driver) => (
                   <div 
                     key={driver.id} 
-                    onClick={() => { setSelectedDriverId(driver.id); setVisibleItems(5); }}
+                    onClick={() => { setSelectedDriverId(driver.id); setVisibleItems(REPORT_STEP); }}
                     className="bg-white dark:bg-nvu-surface border border-slate-200 dark:border-nvu-line rounded-[12px] shadow-sm px-4 py-3 flex items-center justify-between cursor-pointer hover:border-emerald-200 dark:hover:border-emerald-500/30 transition-colors"
                   >
                     <div className="flex flex-col gap-1 w-full">

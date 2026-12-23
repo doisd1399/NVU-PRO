@@ -63,6 +63,7 @@ import {
 import { getRuntimePerformanceProfile } from "../lib/runtimePerformance";
 import { onCanonicalTripUpdated } from "../lib/CanonicalTripUpdateEvent";
 import RankingPremiumPodium from "../components/RankingPremiumPodium";
+import { useRankingCompanyCoverPrefetch } from "../hooks/useRankingCompanyCoverPrefetch";
 import { RankingGamerLeaderboard } from "../components/RankingGamerLeaderboard";
 import { RankingPeriodModal } from "../components/RankingPeriodModal";
 import { RankingPreviousPeriodCard } from "../components/RankingPreviousPeriodCard";
@@ -236,13 +237,18 @@ const rankingImageUrls = (
     .map((item) => item?.logo)
     .filter((url): url is string => typeof url === "string" && Boolean(url.trim()));
 
+// 1.0.716: primeiro as fotos do pódio (os 3 primeiros colocados, que estão na área visível) com prioridade alta; só
+// depois o restante das fotos críticas, com prioridade baixa e sem disputar a rede com o pódio. A promessa devolvida
+// termina quando o pódio está pronto: a página não espera as fotos de quem está fora da tela.
 const preloadRankingSnapshotImages = (items: any[], viewerId: string, assetType: "driver" | "company") => {
   const config = getRankingImagePreloadConfig();
-  return preloadRankingImages(
-    items.slice(0, config.criticalLimit), viewerId, assetType,
+  const podium = preloadRankingImages(items.slice(0, 3), viewerId, assetType, 3, "high");
+  void podium.then(() => preloadRankingImages(
+    items.slice(3, config.criticalLimit), viewerId, assetType,
     config.concurrency,
-    "auto",
-  );
+    "low",
+  )).catch(() => undefined);
+  return podium;
 };
 
 export function preloadLastRankingSnapshotImages(): Promise<void> {
@@ -1141,6 +1147,7 @@ export default function RankingGlobal() {
     viewerId: currentUser?.id, simulatorId: simulator,
     companies: companies as Record<string, any>[], simulators: simulators as unknown as Record<string, any>[],
   }, rankingReady && rankingType !== "entre");
+  const companyCoverPhotos = useRankingCompanyCoverPrefetch(rankingData, currentUser?.id, companies, rankingReady && rankingType === "entre");
 
   useEffect(() => {
     if (!preparedLiveRanking) return;
@@ -1464,7 +1471,7 @@ export default function RankingGlobal() {
             <div className="nvu-gamer-top-title"><strong>TOP 3</strong><span>Destaques do período</span></div>
             <RankingPremiumPodium
               scopeKey={rankingCacheKey}
-              photos={podiumPhotos}
+              photos={rankingType === "entre" ? companyCoverPhotos : podiumPhotos}
               suspended={filtersExpanded || !!selectedParticipant || isSimulatorModalOpen}
               items={rankingData}
               viewerId={currentUser?.id}

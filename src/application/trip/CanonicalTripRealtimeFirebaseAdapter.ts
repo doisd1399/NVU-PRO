@@ -446,6 +446,32 @@ export function historyBlockRanges(oldestMs: number, nowMs: number, totalTrips: 
   return ranges;
 }
 
+/**
+ * 1.0.716: uma leitura por período longo (Relatórios: o mês atual e os 3 anteriores) em blocos de um mês do calendário
+ * do aparelho, como a leitura inteira: a resposta de vários meses numa escuta só travava a tela num quadro (~1,7 s no
+ * laboratório). Os blocos encostam um no outro e cobrem exatamente [startMs, endMs): a união é a mesma consulta. Um
+ * período de até ~40 dias (Atividade, Central) continua numa consulta só.
+ */
+export function periodBlockRanges(startMs: number, endMs: number): Array<{ fromMs: number; toMs: number }> {
+  if (!(endMs > startMs) || endMs - startMs <= 40 * 86_400_000) return [{ fromMs: startMs, toMs: endMs }];
+  const ranges: Array<{ fromMs: number; toMs: number }> = [];
+  let from = startMs;
+  const start = new Date(startMs);
+  for (let month = 1; from < endMs && ranges.length < 24; month++) {
+    const next = Math.min(endMs, new Date(start.getFullYear(), start.getMonth() + month, 1).getTime());
+    if (next > from) ranges.push({ fromMs: from, toMs: next });
+    from = next;
+  }
+  if (from < endMs) ranges.push({ fromMs: from, toMs: endMs });
+  // A head or tail shorter than a week (the period starts or ends a few hours off a month in another time zone) joins
+  // the block next to it.
+  const WEEK = 7 * 86_400_000;
+  if (ranges.length > 1 && ranges[0].toMs - ranges[0].fromMs < WEEK) { ranges.shift(); ranges[0].fromMs = startMs; }
+  const last = ranges[ranges.length - 1];
+  if (ranges.length > 1 && last.toMs - last.fromMs < WEEK) { ranges.pop(); ranges[ranges.length - 1].toMs = endMs; }
+  return ranges.reverse();
+}
+
 /** Authorized server listeners; every document is normalized into the repository. */
 export function listenCanonicalTripsForScope(
   scope: CanonicalTripReadScope,
@@ -794,12 +820,13 @@ export function listenCanonicalTripsForScope(
       if (cancelled || closed) return;
       if (proven) {
         windowedSources.add(source);
-        stop = listenSource(source, () => query(
+        const blocks = periodBlockRanges(window.startMs, window.endMs).map(({ fromMs, toMs }) => query(
           collection(firestore, "historico_viagens"),
           where("companyId", "==", companyId),
-          where("metricAt", ">=", Timestamp.fromMillis(window.startMs)),
-          where("metricAt", "<", Timestamp.fromMillis(window.endMs)),
-        ), `@metricAt:${window.key}`, "periodo");
+          where("metricAt", ">=", Timestamp.fromMillis(fromMs)),
+          where("metricAt", "<", Timestamp.fromMillis(toMs)),
+        ));
+        stop = listenSource(source, () => blocks.length === 1 ? blocks[0] : blocks, `@metricAt:${window.key}`, "periodo");
       } else {
         windowFallbackSources.add(source);
         stop = listenSource(source, buildQuery);

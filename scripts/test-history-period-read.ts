@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { collection, doc, getDocs, query, setDoc, Timestamp, where } from "firebase/firestore";
-import { historyBlockRanges, listenCanonicalTripsForScope } from "../src/application/trip/CanonicalTripRealtimeFirebaseAdapter";
+import { historyBlockRanges, listenCanonicalTripsForScope, periodBlockRanges } from "../src/application/trip/CanonicalTripRealtimeFirebaseAdapter";
 import { getTripMetricDate } from "../src/lib/tripNormalizer";
 import {
   getTripMetricDateResult,
@@ -119,6 +119,22 @@ for (const [oldestDaysAgo, total] of [[0, 1], [3, 5], [180, 2400], [400, 300], [
 }
 console.log("history blocks: PASS");
 
+// 1c. Período longo (Relatórios: mês atual + 3 anteriores) em blocos de um mês; até ~40 dias, uma consulta só.
+for (const [start, end, count] of [
+  [at("2026-12-01T03:00:00Z"), at("2027-01-01T03:00:00Z"), 1],
+  [at("2026-09-01T03:00:00Z"), at("2027-01-01T03:00:00Z"), 4],
+  [at("2026-06-15T00:00:00Z"), at("2026-08-20T23:59:59.999Z"), 3],
+  [at("2025-01-01T03:00:00Z"), at("2027-01-01T03:00:00Z"), 24],
+] as const) {
+  const blocks = periodBlockRanges(start, end);
+  assert.equal(blocks.length, count, `${new Date(start).toISOString()}: ${blocks.length} blocos`);
+  assert.equal(blocks[0].toMs, end, "o mais novo termina no fim do período");
+  assert.equal(blocks.at(-1)!.fromMs, start, "o mais antigo começa no início do período");
+  for (let i = 1; i < blocks.length; i++) assert.equal(blocks[i].toMs, blocks[i - 1].fromMs, "blocos contíguos");
+  assert.ok(blocks.every(block => block.fromMs < block.toMs), "nenhum bloco vazio");
+}
+console.log("period blocks: PASS");
+
 // 3. Leitura inteira (referência). Com a data em todas as viagens ela é feita em blocos de período; o resultado tem de
 // ser exatamente o da consulta única de antes.
 const full = await read("dono", { companyId: STAMPED });
@@ -139,6 +155,7 @@ const windows: [string, number, number][] = [
   ["semana", at("2026-10-05T03:00:00Z"), at("2026-10-12T02:59:59.999Z")],
   ["um dia", at("2026-09-09T00:00:00Z"), at("2026-09-09T23:59:59.999Z")],
   ["personalizado", at("2026-06-15T00:00:00Z"), at("2026-08-20T23:59:59.999Z")],
+  ["relatórios (4 meses em blocos)", at("2026-09-01T03:00:00Z"), at("2027-01-01T02:59:59.999Z")],
 ];
 for (const [label, start, end] of windows) {
   const windowed = await read("dono", { companyId: STAMPED, metricWindow: { startMs: start, endMs: end } });

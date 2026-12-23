@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { PodiumPhoto } from "../hooks/useRankingVehiclePhotoPrefetch";
-import { rankingDisplayName } from "../lib/rankingDisplayName";
+import { rankingCompanyDisplayName, rankingDisplayName } from "../lib/rankingDisplayName";
 import { StableImage } from "./common/StableImage";
 import { GamerCrown } from "./RankingGamerDecor";
 import type { RankingPodiumItem } from "./RankingPremiumPodium";
@@ -10,6 +10,8 @@ interface SpotlightProps {
   items: RankingPodiumItem[];
   photos?: ReadonlyMap<string, PodiumPhoto>;
   viewerId?: string;
+  /** 1.0.716: "company" mostra a capa de cada empresa do pódio no lugar da foto do veículo. */
+  assetType?: "driver" | "company";
   onOpen: (item: RankingPodiumItem, rank: number) => void;
 }
 
@@ -26,7 +28,7 @@ type Frame = { phase: "podium" | "show" | "exit"; index: number };
 const initial: Frame = { phase: "podium", index: -1 };
 
 // The podium stays mounted as the layout anchor. No timeouts or network work per frame.
-export function RankingVehicleSpotlight({ items, photos, viewerId, onOpen }: SpotlightProps) {
+export function RankingVehicleSpotlight({ items, photos, viewerId, onOpen, assetType = "driver" }: SpotlightProps) {
   const host = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [ready, setReady] = useState<Record<number, { revision: string; ratio: number }>>({});
@@ -116,7 +118,7 @@ export function RankingVehicleSpotlight({ items, photos, viewerId, onOpen }: Spo
         const photo = photos?.get(item.id);
         if (!photo) return null;
         const current = showing && i === active;
-        const name = rankingDisplayName(item.name);
+        const name = assetType === "company" ? rankingCompanyDisplayName(item.name) : rankingDisplayName(item.name);
         return (
           <div key={JSON.stringify([item.id, photo.revision])}
             className="nvu-spotlight-slide"
@@ -146,8 +148,8 @@ export function RankingVehicleSpotlight({ items, photos, viewerId, onOpen }: Spo
               <button type="button" className="nvu-spotlight-driver"
                 aria-label={`${i + 1}º lugar: ${item.name}, ${photo.name}. Ver perfil.`}
                 onClick={() => onOpen(item, i + 1)}>
-                <StableImage src={item.logo} persistentViewerId={viewerId} persistentAssetId={`driver:${item.id}`}
-                  alt="" wrapperClassName="nvu-spotlight-avatar" className="object-cover"
+                <StableImage src={item.logo} persistentViewerId={viewerId} persistentAssetId={`${assetType}:${item.id}`}
+                  alt="" wrapperClassName="nvu-spotlight-avatar" className={assetType === "company" ? "object-cover nvu-company-asset" : "object-cover"}
                   fallback={<span>{name.slice(0, 2)}</span>} />
                 <span className="nvu-spotlight-caption">
                   <strong>{name}</strong>

@@ -31,6 +31,21 @@ export function useProfileCover(viewerId: string, target: ProfileCoverTarget, kn
   }, [key, known.url, known.revision, options.publicSource]);
   const record = local?.key === key ? local : readProfileCoverMemory(viewerId, target);
   const canonical = remote.key === key ? remote : known;
-  const src = resolveProfileCoverSource(record, canonical.url);
-  return { src, pending: record?.status === "pending", failed: Boolean(record?.failure), failureMessage: record?.failure ? record.failureMessage || "" : "", retry: retryProfileCoverSync };
+  const resolved = resolveProfileCoverSource(record, canonical.url);
+  // 1.0.716: a capa que já apareceu não é trocada pela cópia dela lida do disco logo depois (mesmo endereço = mesma foto);
+  // a troca redesenhava a capa (piscada ao abrir perfis). A escolha do próprio usuário (pendente) e um endereço novo
+  // continuam valendo na hora; se o endereço falhar (sem rede), a cópia guardada assume.
+  const [shown, setShown] = useState({ key: "", url: "", src: "" });
+  const [remoteFailed, setRemoteFailed] = useState("");
+  const keep = record?.status !== "pending" && shown.key === key && shown.url === canonical.url && Boolean(shown.src)
+    && Boolean(resolved) && !(shown.src === canonical.url && remoteFailed === key + canonical.url);
+  const localCopy = record && !record.removed ? record.imageDataUrl || "" : "";
+  const src = keep ? shown.src : remoteFailed === key + canonical.url && resolved === canonical.url && localCopy ? localCopy : resolved;
+  const onLoad = () => { if (src && !keep) setShown({ key, url: canonical.url, src }); };
+  /** true quando há outra cópia para tentar (a imagem não deve virar o espaço vazio). */
+  const onError = () => {
+    if (src === canonical.url && localCopy && localCopy !== src) { setRemoteFailed(key + canonical.url); return true; }
+    return false;
+  };
+  return { src, onLoad, onError, pending: record?.status === "pending", failed: Boolean(record?.failure), failureMessage: record?.failure ? record.failureMessage || "" : "", retry: retryProfileCoverSync };
 }

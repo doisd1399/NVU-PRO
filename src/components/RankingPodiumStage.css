@@ -3,7 +3,7 @@
  * 1) o fundo atrás dele ganha o detalhe da prévia (faixas de luz, névoa e luz do chão), em versão escura e clara;
  * 2) os pedestais laterais encostam no do 1º lugar e entram por baixo dele, fechando a brecha entre os blocos.
  */
-.nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-backdrop {
+.nvu-gamer-ranking .nvu-premium-podium[data-podium-stage] .nvu-podium-backdrop {
   --backdrop-w: calc(100cqw + 2 * var(--stage-gutter, 0px));
   --backdrop-h: calc(var(--backdrop-w) * 550 / 842);
   display: block; position: absolute; z-index: -1; pointer-events: none; overflow: visible;
@@ -13,10 +13,10 @@
   background: url("/assets/ranking-podium/backdrop-light.webp") 50% 50% / 100% 100% no-repeat;
   mask-image: none; -webkit-mask-image: none;
 }
-.dark .nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-backdrop {
+.dark .nvu-gamer-ranking .nvu-premium-podium[data-podium-stage] .nvu-podium-backdrop {
   background-image: url("/assets/ranking-podium/backdrop-dark.webp");
 }
-.nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-backdrop i { display: none; }
+.nvu-gamer-ranking .nvu-premium-podium[data-podium-stage] .nvu-podium-backdrop i { display: none; }
 
 /* Encaixe: os laterais andam até o 1º lugar; o 1º (z-index 1) cobre a junção, sem vão entre as bases. */
 .nvu-premium-podium .nvu-podium-silver { transform: translateX(var(--podium-fit, 5.5%)); }
@@ -49,19 +49,19 @@ html:root:not(.dark) body .nvu-ranking-page :is(.nvu-gamer-route, .nvu-gamer-mor
   filter: drop-shadow(0 0 3px rgba(17,189,178,.3));
 }
 /* Molduras das fotos do pódio no acabamento de vidro do escuro, em tom claro (1º lugar com borda luminosa). */
-html:root:not(.dark) body .nvu-ranking-page.nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-slot .nvu-podium-portrait-shell {
+html:root:not(.dark) body .nvu-ranking-page.nvu-gamer-ranking .nvu-premium-podium[data-podium-stage] .nvu-podium-slot .nvu-podium-portrait-shell {
   border-radius: clamp(12px,3.65cqw,22px) !important;
   clip-path: none !important;
   background: linear-gradient(145deg,#ffffffe6 0%,#e4eaeb 9%,#c9d2d3 44%,#dde5e6 83%,#ffffffcc) !important;
   border-color: #ffffffb3 !important;
   box-shadow: inset 1px 1px 2px #fff,inset -1px -1px 2px #ffffffb0,inset 0 0 6px #0000001f,0 4px 8px #00000024 !important;
 }
-html:root:not(.dark) body .nvu-ranking-page.nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-slot.nvu-podium-gold .nvu-podium-portrait-shell {
+html:root:not(.dark) body .nvu-ranking-page.nvu-gamer-ranking .nvu-premium-podium[data-podium-stage] .nvu-podium-slot.nvu-podium-gold .nvu-podium-portrait-shell {
   border-color: #2fd3c8 !important;
   box-shadow: inset 1px 1px 2px white,inset 0 0 8px #11bdb27a,0 3px 12px #11bdb245 !important;
 }
 /* Claro: faixas de luz atrás do pódio mais suaves. */
-html:root:not(.dark) body .nvu-gamer-ranking .nvu-premium-podium[data-asset="driver"] .nvu-podium-backdrop { opacity: .68; }
+html:root:not(.dark) body .nvu-gamer-ranking .nvu-premium-podium[data-podium-stage] .nvu-podium-backdrop { opacity: .68; }
 /* Claro: título da página e títulos de seção em cinza (não preto), ainda legíveis sobre o fundo claro. */
 html:root:not(.dark) body .nvu-ranking-page.nvu-ranking-page :is(.nvu-ranking-title-copy h1, .nvu-gamer-top-title > strong, .nvu-gamer-section-title, .nvu-gamer-previous-heading > h2) { color: #656e70 !important; }
 /* O título é pintado por degradê (texto recortado): no claro o degradê também fica cinza. */

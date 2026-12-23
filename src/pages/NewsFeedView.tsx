@@ -902,7 +902,7 @@ export default function NewsFeedView({
       <div ref={sentinelRef} className="flex min-h-14 items-center justify-center py-3">
         {loadingMore && <Loader2 size={19} className="animate-spin text-slate-400 dark:text-nvu-muted" />}
         {!loading && !loadingMore && hasMore && searchTerm.trim().length < 3 && (
-          <Button variant="outline" size="sm" className="dark:border-nvu-line dark:text-nvu-text dark:hover:bg-nvu-strip dark:focus-visible:ring-nvu-accent dark:ring-offset-nvu-page" onClick={onLoadMore}>Carregar mais 10</Button>
+          <Button variant="outline" size="sm" className="dark:border-nvu-line dark:text-nvu-text dark:hover:bg-nvu-strip dark:focus-visible:ring-nvu-accent dark:ring-offset-nvu-page" onClick={onLoadMore}>Ver mais</Button>
         )}
         {!loading && !hasMore && filteredPosts.length > 0 && (
           <span className="text-[10px] font-semibold text-slate-400 dark:text-nvu-muted">Fim das publicações carregadas</span>

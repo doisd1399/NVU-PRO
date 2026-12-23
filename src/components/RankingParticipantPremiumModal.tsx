@@ -136,7 +136,8 @@ export default function RankingParticipantPremiumModal({ item, rank, rankingScop
   const profilePhoto = isCompany ? String(item.logo || "") : resolveDriverPhoto(user || { ...item, profilePhotoURL: item.logo });
   const participantName = isCompany ? item.name : driverDisplayIdentity(user || { name: item.name }).name;
   const photoScope = photoIdentity ? vehiclePhotoKey(photoIdentity) : "";
-  const imageMountKey = useMemo(() => crypto.randomUUID(), [photoScope, vehiclePhoto.src]);
+  // 1.0.716: só remonta a foto ao trocar de veículo; a troca do endereço pela cópia guardada da mesma foto não pisca.
+  const imageMountKey = useMemo(() => crypto.randomUUID(), [photoScope]);
   const [failedImage, setFailedImage] = useState<{ key: string; src: string | null } | null>(null);
   const vehicleImageFailed = failedImage?.key === photoScope && failedImage?.src === vehiclePhoto.src;
   useEffect(() => {
@@ -231,7 +232,7 @@ export default function RankingParticipantPremiumModal({ item, rank, rankingScop
           </figure>}
           {isCompany && <figure className="nvu-profile-cover nvu-profile-company-cover" data-testid="ranking-company-cover">
             {companyCover.src && failedCover !== companyCover.src
-              ? <CachedImage src={companyCover.src} alt={`Capa de ${rankingCompanyDisplayName(String(item.name || "Empresa"))}`} decoding="async" onError={() => setFailedCover(companyCover.src)} />
+              ? <CachedImage src={companyCover.src} alt={`Capa de ${rankingCompanyDisplayName(String(item.name || "Empresa"))}`} decoding="async" onLoad={companyCover.onLoad} onError={() => { if (!companyCover.onError()) setFailedCover(companyCover.src); }} />
               : <div className="nvu-profile-cover-fallback" role="status">Capa da empresa não adicionada.</div>}
             {companyDescription && <figcaption>{companyDescription}</figcaption>}
           </figure>}

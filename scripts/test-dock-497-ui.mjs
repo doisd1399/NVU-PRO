@@ -100,7 +100,7 @@ try{
    if(width===390||width===1280)await page.screenshot({path:path.join(output,'middle-'+role+'-'+theme+'-'+width+'.png')});
    await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));await tick();const band=await assertDock();
    const notice=await page.getByText('Os dados refletem o histórico oficial e excluem entregas rejeitadas, canceladas ou viagens ainda em andamento.').boundingBox();if(band.rail)assert(notice.y+notice.height<=band.viewport.height&&notice.x>=band.nav.right,JSON.stringify({notice,band}));else assert(notice.y+notice.height<=band.nav.top-7,JSON.stringify({notice,band}));
-   const load=page.getByRole('button',{name:'Carregar mais registros',exact:true});assert(await load.isVisible());const before=await page.getByText(/Semana de /).count();await load.click();assert(await page.getByText(/Semana de /).count()>before);await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));await tick();await assertDock();
+   const load=page.getByRole('button',{name:'Ver mais',exact:true});assert(await load.isVisible());const before=await page.getByText(/Semana de /).count();await load.click();assert(await page.getByText(/Semana de /).count()>before);await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));await tick();await assertDock();
    // Reset the report's paging state without changing the shared layout.
    await page.getByRole('button',{name:'Mensal',exact:true}).click();await page.getByRole('button',{name:'Semanal',exact:true}).click();
   });

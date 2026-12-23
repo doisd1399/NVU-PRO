@@ -830,3 +830,9 @@ html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"])[data-gx-page="rewards"] .b2p-row-facts { gap: 2px 14px; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"])[data-gx-page="rewards"] .b2p-row-facts > span + span::before { content: none !important; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"])[data-gx-page="rewards"] .b2p-row-facts > span:first-child { color: var(--gx-money) !important; }
+
+/* 1.0.716: nome curto do período aplicado na Atividade e no Histórico (mesmo chanfro dos botões ao lado). */
+html:root body .nvu-trip-history-header-actions > button.nvu-history-period-chip { display: inline-flex; align-items: center; gap: 6px; width: auto; min-width: 0; max-width: 150px; height: 36px; padding: 0 11px;
+  font-size: 11px; font-weight: 700; line-height: 1; white-space: nowrap; color: var(--nvu-text-soft, #475569); border: 1px solid var(--nvu-line, #d6dade); border-radius: 0; background: transparent; }
+html:root body .nvu-trip-history-header-actions > button.nvu-history-period-chip > span { overflow: hidden; text-overflow: ellipsis; }
+html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope):has(> [data-gx="portrait"]) .nvu-trip-history-header-actions > button.nvu-history-period-chip { width: auto; padding: 0 11px; }
