@@ -22,10 +22,11 @@ function writeCachedAchievementDoc(kind: AchievementKind, id: string, data: unkn
 /** `doc` é null quando o perfil ainda não existe (nenhuma viagem contada). */
 // 1.0.716: uma escuta por perfil, aberta por alguns minutos depois de sair da página (voltar à Empresa/perfil não reabre
 // a escuta nem recalcula as conquistas com um documento novo e igual ao anterior).
+// A espera da abertura do app fica por fora: quem sai antes dela não deixa uma escuta para abrir depois, sem leitor.
 export function subscribeAchievementProfile(kind: AchievementKind, id: string, next: (doc: unknown | null, fromCache: boolean) => void, onError: (error: unknown) => void): () => void {
-  return shareLingeringListener<{ data: unknown | null; fromCache: boolean }>(
+  return subscribeAfterBoot("achievements", () => shareLingeringListener<{ data: unknown | null; fromCache: boolean }>(
     `achievement_profiles/${achievementProfileId(kind, id)}`,
-    (emit, fail) => onSnapshot(doc(db, "achievement_profiles", achievementProfileId(kind, id)), { includeMetadataChanges: true }, snapshot => {
+    (emit, fail) => firestoreOnSnapshot(doc(db, "achievement_profiles", achievementProfileId(kind, id)), { includeMetadataChanges: true }, snapshot => {
       const data = snapshot.exists() ? snapshot.data() : null;
       if (data) writeCachedAchievementDoc(kind, id, data);
       // Um "não existe" vindo só do cache local não prova que não há conquistas: espera o servidor.
@@ -33,7 +34,7 @@ export function subscribeAchievementProfile(kind: AchievementKind, id: string, n
       emit({ data, fromCache: snapshot.metadata.fromCache });
     }, fail),
     { next: value => next(value.data, value.fromCache), error: onError },
-  );
+  ));
 }
 
 export type UnlockRow = { id: string; achievementId: string; tier: number; unlockedAtMs: number; createdAtMs: number; retroactive: boolean };
