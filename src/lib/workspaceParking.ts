@@ -29,6 +29,37 @@ const laidOut = new WeakSet<HTMLElement>();
 const pendingWarm = new Map<HTMLElement, () => void>();
 let guard: MutationObserver | null = null;
 
+/**
+ * Decorative loops (CSS animations named `nvu-loop-*`, e.g. the pulse of the title bars) of a page laid out while
+ * hidden. Nothing of that page was ever painted, so the compositor cannot run them: the main thread would tick them on
+ * every frame while the page stays parked (lab: 90 empty frames in 1.5 s on the Central while Relatórios, never shown,
+ * was parked). They are paused when the page is warmed and resumed when it is shown; once a page has been on screen its
+ * loops run on the compositor and cost nothing while parked. Only `nvu-loop-*` animations are touched: pausing through
+ * the API overrides `animation-play-state`, so loops that CSS pauses itself must not use the prefix.
+ */
+const LOOP_PREFIX = "nvu-loop-";
+const pausedLoops = new WeakMap<HTMLElement, Animation[]>();
+
+function pauseHiddenLoops(node: HTMLElement) {
+  if (typeof node.getAnimations !== "function") return;
+  const paused: Animation[] = [];
+  for (const animation of node.getAnimations({ subtree: true })) {
+    const name = (animation as Animation & { animationName?: string }).animationName;
+    if (typeof name !== "string" || !name.startsWith(LOOP_PREFIX) || animation.playState !== "running") continue;
+    animation.pause();
+    paused.push(animation);
+  }
+  if (paused.length) pausedLoops.set(node, paused);
+}
+
+function resumeHiddenLoops(node: HTMLElement) {
+  const paused = pausedLoops.get(node);
+  if (!paused) return;
+  pausedLoops.delete(node);
+  // An animation CSS has removed meanwhile is idle (cancelled) and stays that way.
+  for (const animation of paused) if (animation.playState === "paused") animation.play();
+}
+
 function supported(): boolean {
   return typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("content-visibility", "hidden");
 }
@@ -60,6 +91,7 @@ function park(node: HTMLElement) {
 function unpark(node: HTMLElement) {
   pendingWarm.get(node)?.();
   pendingWarm.delete(node);
+  resumeHiddenLoops(node);
   if (node.dataset[PARK]) delete node.dataset[PARK];
   node.style.removeProperty("--nvu-park-width");
   laidOut.add(node);
@@ -75,6 +107,7 @@ function warm(node: HTMLElement, width: number) {
   reHide(node);
   void node.offsetHeight;
   laidOut.add(node);
+  pauseHiddenLoops(node);
   park(node);
 }
 

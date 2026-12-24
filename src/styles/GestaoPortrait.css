@@ -3,13 +3,24 @@
    Vale só com a marca de gestão em pé (GestaoThemeMarker, [data-gx="portrait"]); deitado e as outras páginas não mudam.
    Só aparência: nenhuma função, texto ou ação some. */
 
+/* 1.0.716 B160: pulso das três barras dos títulos. Antes ficava dentro do SVG (<animate>): uma imagem SVG animada
+   obriga o navegador a refazer a imagem e a pintar a página a cada quadro (laboratório: Ranking e Relatórios parados
+   geravam 60 quadros por segundo, com pintura e rasterização contínuas, disputando com o arraste). Agora o SVG é fixo e
+   o mesmo pulso (mesmos valores e tempos: 2,6 s, mínimo .8/.82 → 1 → .9) é uma animação de opacidade do traço, que o
+   compositor executa sem pintar nem ocupar a thread principal. A linha fina ao lado das barras faz parte do mesmo traço
+   e acompanha o pulso. */
+@keyframes nvu-loop-slash-pulse {
+  0%, 100% { opacity: var(--nvu-slash-low, .8); }
+  38% { opacity: 1; }
+  68% { opacity: .9; }
+}
 /* ── tokens ── */
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope)[data-gx-root="portrait"] {
   --gx-teal: #19e3d6; --gx-teal2: #0fb8ad; --gx-text: #f4f5f5; --gx-muted: #afb6b7; --gx-soft: #dbe0e1;
   --gx-edge: rgba(255,255,255,.085); --gx-edge-acc: rgba(40,205,195,.3); --gx-glow: rgba(25,227,214,.6);
   /* 1.0.708: cartões grafite (não preto) com o verde-água só nos acentos; antes petróleo, que deixava tudo azul. */
   --gx-fill: radial-gradient(85% 95% at 0 0,rgba(56,64,65,.3),transparent 70%),linear-gradient(170deg,#212526,#1a1e1e);
-  --gx-slashes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='28' viewBox='0 0 48 28'%3E%3Cfilter id='g' x='-60%' y='-60%' width='220%' height='220%'%3E%3CfeDropShadow dx='0' dy='0' stdDeviation='2.8' flood-color='rgba(25,227,214,.9)'/%3E%3C/filter%3E%3Cg fill='%2319e3d6' filter='url(%23g)'%3E%3Canimate attributeName='opacity' values='.8;1;.9;.8' keyTimes='0;.38;.68;1' dur='2.6s' repeatCount='indefinite'/%3E%3Cpath d='M13.12 6H20.12L13 22H6z M24.12 6H31.12L24 22H17z M35.12 6H42.12L35 22H28z'/%3E%3C/g%3E%3C/svg%3E");
+  --gx-slashes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='28' viewBox='0 0 48 28'%3E%3Cfilter id='g' x='-60%' y='-60%' width='220%' height='220%'%3E%3CfeDropShadow dx='0' dy='0' stdDeviation='2.8' flood-color='rgba(25,227,214,.9)'/%3E%3C/filter%3E%3Cg fill='%2319e3d6' filter='url(%23g)'%3E%3Cpath d='M13.12 6H20.12L13 22H6z M24.12 6H31.12L24 22H17z M35.12 6H42.12L35 22H28z'/%3E%3C/g%3E%3C/svg%3E"); --nvu-slash-low: .8;
   /* Página transparente sobre o piso grafite da gestão. */
   --nvu-page: transparent; --color-nvu-page: transparent; --driver-text: var(--gx-text); --driver-muted: var(--gx-muted); --driver-line: var(--gx-edge); --driver-accent: var(--gx-teal); --rh-bg: transparent; --rh-band: transparent;
   --gx-fill-in: rgba(255,255,255,.035);
@@ -26,7 +37,7 @@ html:root:not(.dark) body :is(.nvu-central-page, .nvu-company-profile-page, .nvu
   --gx-teal: #0f7680; --gx-teal2: #0f8a8f; --gx-text: #181b1c; --gx-muted: #596163; --gx-soft: #3a4244;
   --gx-edge: rgba(20,28,30,.12); --gx-edge-acc: rgba(15,118,128,.3); --gx-glow: rgba(15,118,128,.3);
   --gx-fill: linear-gradient(180deg,#ffffff,#f7f8f9);
-  --gx-slashes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='28' viewBox='0 0 48 28'%3E%3Cfilter id='g' x='-60%' y='-60%' width='220%' height='220%'%3E%3CfeDropShadow dx='0' dy='0' stdDeviation='1.6' flood-color='rgba(15,118,128,.32)'/%3E%3C/filter%3E%3Cg fill='%230f7680' filter='url(%23g)'%3E%3Canimate attributeName='opacity' values='.82;1;.9;.82' keyTimes='0;.38;.68;1' dur='2.6s' repeatCount='indefinite'/%3E%3Cpath d='M13.12 6H20.12L13 22H6z M24.12 6H31.12L24 22H17z M35.12 6H42.12L35 22H28z'/%3E%3C/g%3E%3C/svg%3E");
+  --gx-slashes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='28' viewBox='0 0 48 28'%3E%3Cfilter id='g' x='-60%' y='-60%' width='220%' height='220%'%3E%3CfeDropShadow dx='0' dy='0' stdDeviation='1.6' flood-color='rgba(15,118,128,.32)'/%3E%3C/filter%3E%3Cg fill='%230f7680' filter='url(%23g)'%3E%3Cpath d='M13.12 6H20.12L13 22H6z M24.12 6H31.12L24 22H17z M35.12 6H42.12L35 22H28z'/%3E%3C/g%3E%3C/svg%3E"); --nvu-slash-low: .82;
   --nvu-page: transparent; --color-nvu-page: transparent; --driver-text: var(--gx-text); --driver-muted: var(--gx-muted); --driver-line: var(--gx-edge); --driver-accent: var(--gx-teal); --rh-bg: transparent; --rh-band: transparent;
   --gx-fill-in: rgba(20,28,30,.035);
   --gx-fill-acc: radial-gradient(90% 70% at 0 0,rgba(20,28,30,.04),transparent 70%),linear-gradient(165deg,#f1f3f3,#f9fafa);
@@ -48,7 +59,7 @@ html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is
   --gx-edge: rgba(255,255,255,.085); --gx-edge-acc: rgba(40,205,195,.3); --gx-glow: rgba(25,227,214,.6);
   /* 1.0.708: cartões grafite (não preto) com o verde-água só nos acentos; antes petróleo, que deixava tudo azul. */
   --gx-fill: radial-gradient(85% 95% at 0 0,rgba(56,64,65,.3),transparent 70%),linear-gradient(170deg,#212526,#1a1e1e);
-  --gx-slashes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='28' viewBox='0 0 48 28'%3E%3Cfilter id='g' x='-60%' y='-60%' width='220%' height='220%'%3E%3CfeDropShadow dx='0' dy='0' stdDeviation='2.8' flood-color='rgba(25,227,214,.9)'/%3E%3C/filter%3E%3Cg fill='%2319e3d6' filter='url(%23g)'%3E%3Canimate attributeName='opacity' values='.8;1;.9;.8' keyTimes='0;.38;.68;1' dur='2.6s' repeatCount='indefinite'/%3E%3Cpath d='M13.12 6H20.12L13 22H6z M24.12 6H31.12L24 22H17z M35.12 6H42.12L35 22H28z'/%3E%3C/g%3E%3C/svg%3E");
+  --gx-slashes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='28' viewBox='0 0 48 28'%3E%3Cfilter id='g' x='-60%' y='-60%' width='220%' height='220%'%3E%3CfeDropShadow dx='0' dy='0' stdDeviation='2.8' flood-color='rgba(25,227,214,.9)'/%3E%3C/filter%3E%3Cg fill='%2319e3d6' filter='url(%23g)'%3E%3Cpath d='M13.12 6H20.12L13 22H6z M24.12 6H31.12L24 22H17z M35.12 6H42.12L35 22H28z'/%3E%3C/g%3E%3C/svg%3E"); --nvu-slash-low: .8;
   /* Página transparente sobre o piso grafite da gestão. */
   --nvu-page: transparent; --color-nvu-page: transparent; --driver-text: var(--gx-text); --driver-muted: var(--gx-muted); --driver-line: var(--gx-edge); --driver-accent: var(--gx-teal); --rh-bg: transparent; --rh-band: transparent;
   --gx-fill-in: rgba(255,255,255,.035);
@@ -65,7 +76,7 @@ html:root:not(.dark) body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-ac
   --gx-teal: #0f7680; --gx-teal2: #0f8a8f; --gx-text: #181b1c; --gx-muted: #596163; --gx-soft: #3a4244;
   --gx-edge: rgba(20,28,30,.12); --gx-edge-acc: rgba(15,118,128,.3); --gx-glow: rgba(15,118,128,.3);
   --gx-fill: linear-gradient(180deg,#ffffff,#f7f8f9);
-  --gx-slashes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='28' viewBox='0 0 48 28'%3E%3Cfilter id='g' x='-60%' y='-60%' width='220%' height='220%'%3E%3CfeDropShadow dx='0' dy='0' stdDeviation='1.6' flood-color='rgba(15,118,128,.32)'/%3E%3C/filter%3E%3Cg fill='%230f7680' filter='url(%23g)'%3E%3Canimate attributeName='opacity' values='.82;1;.9;.82' keyTimes='0;.38;.68;1' dur='2.6s' repeatCount='indefinite'/%3E%3Cpath d='M13.12 6H20.12L13 22H6z M24.12 6H31.12L24 22H17z M35.12 6H42.12L35 22H28z'/%3E%3C/g%3E%3C/svg%3E");
+  --gx-slashes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='28' viewBox='0 0 48 28'%3E%3Cfilter id='g' x='-60%' y='-60%' width='220%' height='220%'%3E%3CfeDropShadow dx='0' dy='0' stdDeviation='1.6' flood-color='rgba(15,118,128,.32)'/%3E%3C/filter%3E%3Cg fill='%230f7680' filter='url(%23g)'%3E%3Cpath d='M13.12 6H20.12L13 22H6z M24.12 6H31.12L24 22H17z M35.12 6H42.12L35 22H28z'/%3E%3C/g%3E%3C/svg%3E"); --nvu-slash-low: .82;
   --nvu-page: transparent; --color-nvu-page: transparent; --driver-text: var(--gx-text); --driver-muted: var(--gx-muted); --driver-line: var(--gx-edge); --driver-accent: var(--gx-teal); --rh-bg: transparent; --rh-band: transparent;
   --gx-fill-in: rgba(20,28,30,.035);
   --gx-fill-acc: radial-gradient(90% 70% at 0 0,rgba(20,28,30,.04),transparent 70%),linear-gradient(165deg,#f1f3f3,#f9fafa);
@@ -95,6 +106,7 @@ html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope)[
   content: ""; flex: 1; min-width: 24px; height: 28px; margin-block: -4px; margin-left: 2px;
   background: linear-gradient(90deg,var(--gx-teal2),color-mix(in srgb,var(--gx-teal) 55%,transparent)) left center / calc(100% - 52px) 1.5px no-repeat,
     var(--gx-slashes) right center / 48px 28px no-repeat;
+  animation: nvu-loop-slash-pulse 2.6s linear infinite;
 }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope)[data-gx-root="portrait"] .nvu-rh-pending > h3 + *, html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope)[data-gx-root="portrait"] .nvu-rh-history > h3 + * { margin-top: 4px; }
 
@@ -304,6 +316,7 @@ html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope)[
   content: ""; flex: 1; min-width: 20px; height: 28px; margin-block: -4px; order: 9;
   background: linear-gradient(90deg,var(--gx-teal2),color-mix(in srgb,var(--gx-teal) 55%,transparent)) left center / calc(100% - 52px) 1.5px no-repeat,
     var(--gx-slashes) right center / 48px 28px no-repeat;
+  animation: nvu-loop-slash-pulse 2.6s linear infinite;
 }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope)[data-gx-root="portrait"] :is(.nvu-gamer-top-title > strong, .nvu-gamer-section-title, .nvu-gamer-previous-heading > h2) {
   color: var(--gx-text) !important; font: italic 800 17px/1.1 var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; font-stretch: 80%; letter-spacing: .2px; text-transform: uppercase;
@@ -620,6 +633,7 @@ html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope)[
   content: ""; flex: 1; min-width: 24px; height: 28px; margin-block: -4px; margin-left: 4px;
   background: linear-gradient(90deg,var(--gx-teal2),color-mix(in srgb,var(--gx-teal) 55%,transparent)) left center / calc(100% - 52px) 1.5px no-repeat,
     var(--gx-slashes) right center / 48px 28px no-repeat;
+  animation: nvu-loop-slash-pulse 2.6s linear infinite;
 }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope)[data-gx-root="portrait"] .nvu-driver-page-heading p { color: var(--gx-muted) !important; }
 /* Relatórios: o título ocupa a largura para a linha e as barras chegarem à direita */
@@ -663,6 +677,7 @@ html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is
   content: ""; flex: 1; min-width: 24px; height: 28px; margin-block: -4px;
   background: linear-gradient(90deg,var(--gx-teal2),color-mix(in srgb,var(--gx-teal) 55%,transparent)) left center / calc(100% - 52px) 1.5px no-repeat,
     var(--gx-slashes) right center / 48px 28px no-repeat;
+  animation: nvu-loop-slash-pulse 2.6s linear infinite;
 }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope)[data-gx-root="portrait"] .nvu-ach-more { --gx-cut: 8px; border: 1px solid var(--gx-edge-acc) !important; border-radius: 0 !important; background: var(--gx-fill-in) !important; color: var(--gx-text) !important;
   clip-path: polygon(var(--gx-cut) 0,100% 0,100% calc(100% - var(--gx-cut)),calc(100% - var(--gx-cut)) 100%,0 100%,0 var(--gx-cut)); }

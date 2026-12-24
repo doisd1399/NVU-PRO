@@ -38,7 +38,7 @@ html:root:not(.dark) body .nvu-ranking-page.nvu-gx-scope[data-gx-root="portrait"
 html:root:not(.dark) body .nvu-ranking-page.nvu-gamer-ranking {
   --gx-teal: #11bdb2; --gx-teal2: #0ea69c; --gx-glow: rgba(17,189,178,.34); --gx-edge-acc: rgba(17,189,178,.4);
   --gx-bar: linear-gradient(90deg,#0ea69c,#11bdb2); --gx-track: rgba(17,189,178,.14);
-  --gx-slashes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='28' viewBox='0 0 48 28'%3E%3Cfilter id='g' x='-60%' y='-60%' width='220%' height='220%'%3E%3CfeDropShadow dx='0' dy='0' stdDeviation='2.8' flood-color='rgba(17,189,178,.45)'/%3E%3C/filter%3E%3Cg fill='%2311bdb2' filter='url(%23g)'%3E%3Canimate attributeName='opacity' values='.8;1;.9;.8' keyTimes='0;.38;.68;1' dur='2.6s' repeatCount='indefinite'/%3E%3Cpath d='M13.12 6H20.12L13 22H6z M24.12 6H31.12L24 22H17z M35.12 6H42.12L35 22H28z'/%3E%3C/g%3E%3C/svg%3E");
+  --gx-slashes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='28' viewBox='0 0 48 28'%3E%3Cfilter id='g' x='-60%' y='-60%' width='220%' height='220%'%3E%3CfeDropShadow dx='0' dy='0' stdDeviation='2.8' flood-color='rgba(17,189,178,.45)'/%3E%3C/filter%3E%3Cg fill='%2311bdb2' filter='url(%23g)'%3E%3Cpath d='M13.12 6H20.12L13 22H6z M24.12 6H31.12L24 22H17z M35.12 6H42.12L35 22H28z'/%3E%3C/g%3E%3C/svg%3E"); --nvu-slash-low: .8;
   --nvu-accent: #11bdb2; --driver-accent: #11bdb2; --gamer-accent: #11bdb2; --gamer-accent-bright: #11bdb2; --period-accent: #11bdb2;
 }
 /* Textos e ícones verde-água ganham o mesmo brilho do escuro. */
