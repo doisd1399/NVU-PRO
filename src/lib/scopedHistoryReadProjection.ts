@@ -75,6 +75,8 @@ export class ScopedHistoryReadProjection {
    * Firestore query share one normalization; each reader still owns its own union of sources.
    */
   replaceNormalizedSource(source: string, normalized: NormalizedHistorySource): number {
+    // A mesma resposta já guardada (só os metadados da consulta mudaram): a união continua a mesma.
+    if (this.sources.get(source) === normalized.rows && this.rejected.get(source) === normalized.rejected) return normalized.rejected.size;
     this.sources.set(source, normalized.rows);
     this.rejected.set(source, normalized.rejected);
     this.unionCache = null;

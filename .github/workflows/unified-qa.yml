@@ -86,6 +86,7 @@ jobs:
           node scripts/test-workspace-scroll-restore-716-ui.mjs
           timeout 300 node --import tsx scripts/test-fluidity-meter.ts
           timeout 300 node --import tsx scripts/test-driver-alias-proof.ts
+          timeout 300 node --import tsx scripts/test-history-metadata-reuse.ts
           timeout 300 node --import tsx scripts/test-history-legacy-alias-proof.ts
       - name: Conferir capturas do tema durante o QA
         if: always()

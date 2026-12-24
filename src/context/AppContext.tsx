@@ -31,6 +31,8 @@ import React, {
   useEffect,
   useLayoutEffect,
   useRef,
+  useCallback,
+  type SetStateAction,
 } from "react";
 import { toast } from "sonner";
 import { driverDisplayIdentity } from "../lib/driverDisplayIdentity";
@@ -1467,6 +1469,17 @@ const mergeOperationalScopeSnapshot = (
   schedulePersistOperationalScopeSnapshot(key, next);
 };
 
+
+const sameMembershipList = (left: CompanyMember[], right: CompanyMember[]): boolean => {
+  if (left === right) return true;
+  if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+  try {
+    return left.every((item, index) => item === right[index] || JSON.stringify(item) === JSON.stringify(right[index]));
+  } catch {
+    return false;
+  }
+};
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
@@ -1519,9 +1532,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [membershipsUiReady, setMembershipsUiReady] = useState(
     () => Boolean(visualBootUid && bootSession.membershipsCached),
   );
-  const [memberships, setMemberships] = useState<CompanyMember[]>(
+  const [memberships, setMembershipsState] = useState<CompanyMember[]>(
     () => (visualBootUid ? bootSession.memberships : []),
   );
+  // B153: a escuta dos vínculos entrega a mesma lista de novo ao voltar ao app (cache → servidor). Uma lista nova
+  // com o mesmo conteúdo refiltrava as empresas visíveis, reabria a escuta da empresa ativa e refazia os cálculos
+  // de Relatórios e do desempenho da empresa. Com o mesmo conteúdo, o estado continua o mesmo objeto.
+  const setMemberships = useCallback((value: SetStateAction<CompanyMember[]>) => {
+    setMembershipsState((current) => {
+      const next = typeof value === "function" ? value(current) : value;
+      return sameMembershipList(current, next) ? current : next;
+    });
+  }, []);
   const [activeCompanyId, setActiveCompanyId] = useState<string | null>(() => {
     if (!visualBootUid) return null;
     if (bootSession.activeCompanyId) return bootSession.activeCompanyId;

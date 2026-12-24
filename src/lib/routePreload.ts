@@ -191,7 +191,22 @@ export function preloadFleetPanel(panel: string): Promise<void> {
     : Promise.resolve();
 }
 
+/**
+ * B153: uma cadeia de aquecimento por perfil e por sessão. O efeito que a chama roda de novo a cada troca de página, e
+ * cada chamada enfileirava a lista inteira outra vez (no aparelho, 132 tarefas na fila, a mesma página até 45 vezes),
+ * atrasando o resto do trabalho de fundo da abertura. O que já está aquecido ou na fila não volta para a fila.
+ */
+const roleWarmups = new Map<string, Promise<void>>();
+
 export function preloadRoleRoutes(role: "admin" | "driver"): Promise<void> {
+  const running = roleWarmups.get(role);
+  if (running) return running;
+  const warmup = warmRoleRoutes(role);
+  roleWarmups.set(role, warmup);
+  return warmup;
+}
+
+function warmRoleRoutes(role: "admin" | "driver"): Promise<void> {
   const runtime = getRuntimePerformanceProfile();
   const localBundle = Capacitor.isNativePlatform();
   if (!runtime.allowSecondaryRouteWarmup && !localBundle) return Promise.resolve();

@@ -457,7 +457,11 @@ export const useCompanyDataController = ({
         const scopedIds = new Set(memberships.filter(member => member.status === "active").map(member => member.companyId));
         if (activeCompanyId) scopedIds.add(activeCompanyId);
         const scoped = companiesRef.current.filter(company => scopedIds.has(company.id));
-        const merged = mergeCompanyCatalogs(nextCompanies, scoped);
+        const fresh = mergeCompanyCatalogs(nextCompanies, scoped);
+        // B153: a mesma lista (mesmas empresas, mesmos campos) continua o mesmo objeto. O Ranking tenta o catálogo de
+        // novo quando a rede volta; uma lista nova e igual refazia os cálculos de todas as páginas guardadas.
+        const current = companiesRef.current;
+        const merged = current.length === fresh.length && mergeCompanyCatalogs(current, fresh) === current ? current : fresh;
         companiesRef.current = merged;
         companyCatalogLoadedRef.current = true;
         setCompanies(merged);

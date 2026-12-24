@@ -90,6 +90,8 @@ type SharedSourceResult = {
   ingestError?: unknown;
   /** A non-authoritative ingestion failed: the history view still works, local commands are unavailable. */
   storageUnavailable: boolean;
+  /** These exact documents were already written to the repository from a server-confirmed response. */
+  serverIngested?: boolean;
 };
 type SharedSourceConsumer = {
   begin: (meta: SharedSourceMeta) => boolean;
@@ -111,13 +113,31 @@ const sharedHistorySources = new WeakMap<Firestore, Map<string, SharedSource>>()
  * resultado a todos os leitores. Um leitor que chega depois recebe a última resposta já pronta, sem refazer o trabalho.
  * Cada leitor continua dono da própria cobertura e da própria união de fontes; nada é dado como completo antes.
  */
-function processHistorySourceSnapshot(snapshot: QuerySnapshot): SharedSourceResult {
+/**
+ * B153: o SDK repete a resposta inteira quando só os metadados da consulta mudam (cache → servidor na abertura, servidor
+ * → cache ao perder a rede ou ao sair do app, de volta ao servidor ao voltar). Os documentos são os mesmos: `docChanges`
+ * com metadados vem vazio (a pendência de cada documento entra nessa lista, então uma escrita pendente nunca é ignorada).
+ * Nesse caso a conversão anterior é reaproveitada: as mesmas linhas (os mesmos objetos) chegam aos leitores, que não
+ * recalculam nada. A origem gravada em cada linha (cache ou servidor) pode ficar a da resposta anterior; quem a lê trata
+ * as duas igualmente, e o estado de cada fonte (a cobertura) continua seguindo a resposta atual.
+ * Ingestão no repositório: uma resposta confirmada pelo servidor sempre grava (como antes). Uma resposta do cache com os
+ * mesmos documentos de uma resposta do servidor já gravada não grava de novo: não traz nada que aquela já não trouxe.
+ */
+function sameDocumentsAs(snapshot: QuerySnapshot, previous?: SharedSourceResult): previous is SharedSourceResult {
+  if (!previous || previous.ingestError !== undefined || typeof snapshot.docChanges !== "function") return false;
+  try { return snapshot.docChanges({ includeMetadataChanges: true }).length === 0 && previous.docCount === snapshot.size; }
+  catch { return false; }
+}
+
+function processHistorySourceSnapshot(snapshot: QuerySnapshot, previous?: SharedSourceResult): SharedSourceResult {
   const { fromCache, hasPendingWrites } = snapshot.metadata;
   const serverConfirmed = !fromCache && !hasPendingWrites;
-  const documents = snapshot.docs.map((document) => ({
+  const reuse = sameDocumentsAs(snapshot, previous) ? previous : undefined;
+  let documents: Array<{ id: string; data: Record<string, unknown>; hasPendingWrites?: boolean }> | null = null;
+  const read = () => documents ||= snapshot.docs.map((document) => ({
     id: document.id, data: document.data(), hasPendingWrites: document.metadata?.hasPendingWrites,
   }));
-  const trips = () => documents.map((document) =>
+  const trips = () => read().map((document) =>
     ({ ...document.data, id: document.id, physicalDocumentId: document.id }) as Partial<CanonicalTrip> as CanonicalTrip);
   let ingestError: unknown;
   let storageUnavailable = false;
@@ -126,13 +146,19 @@ function processHistorySourceSnapshot(snapshot: QuerySnapshot): SharedSourceResu
     catch (error) { ingestError = error ?? new Error("CANONICAL_TRIP_INGEST_FAILED"); }
   }
   const normalized = ingestError === undefined
-    ? normalizeHistoryReadSource(documents, { fromCache, hasPendingWrites })
+    ? reuse ? reuse.normalized : normalizeHistoryReadSource(read(), { fromCache, hasPendingWrites })
     : EMPTY_NORMALIZED;
+  const serverIngested = serverConfirmed ? ingestError === undefined : reuse?.serverIngested === true;
   if (!serverConfirmed) {
-    try { canonicalTripRepository.applyServerReadSnapshots(trips()); }
-    catch { storageUnavailable = true; }
+    if (reuse?.serverIngested === true) storageUnavailable = reuse.storageUnavailable;
+    else {
+      try { canonicalTripRepository.applyServerReadSnapshots(trips()); }
+      catch { storageUnavailable = true; }
+    }
   }
-  return { docCount: documents.length, normalized, ingestError, storageUnavailable };
+  // Nada mudou: devolve a própria resposta anterior, para que a união e os leitores a reconheçam como a mesma.
+  if (reuse && ingestError === undefined && reuse.storageUnavailable === storageUnavailable && reuse.serverIngested === serverIngested) return reuse;
+  return { docCount: snapshot.size, normalized, ingestError, storageUnavailable, serverIngested };
 }
 
 const snapshotMeta = (snapshot: QuerySnapshot): SharedSourceMeta => ({
@@ -162,7 +188,18 @@ function listenInBlocks(
     hasPendingWrites: parts.some((part) => part!.meta.hasPendingWrites),
     ids: new Set(parts.flatMap((part) => [...part!.meta.ids])),
   });
+  // A mesma combinação de respostas (nenhum bloco mudou de documentos) devolve a mesma união já montada.
+  let lastCombined: { from: SharedSourceResult[]; result: SharedSourceResult } | null = null;
   const combinedResult = (): SharedSourceResult => {
+    const from = parts.map((part) => part!.result);
+    const same = (a: SharedSourceResult, b: SharedSourceResult) => a === b || (a.normalized === b.normalized &&
+      a.docCount === b.docCount && a.ingestError === b.ingestError && a.storageUnavailable === b.storageUnavailable);
+    if (lastCombined && lastCombined.from.every((result, at) => same(result, from[at]))) return lastCombined.result;
+    const result = combineParts();
+    lastCombined = { from, result };
+    return result;
+  };
+  const combineParts = (): SharedSourceResult => {
     const rows = new Map<string, CanonicalTrip>(), rejected = new Set<string>();
     let docCount = 0, ingestError: unknown, storageUnavailable = false;
     for (const part of parts) {
@@ -178,12 +215,17 @@ function listenInBlocks(
   const open = (index: number) => {
     if (stopped || index >= blocks.length) return;
     let opened = false;
+    // A última resposta deste bloco que foi de fato convertida (docChanges compara com a resposta anterior da escuta).
+    let converted: SharedSourceResult | undefined;
     stops.push(onSnapshot(blocks[index], { includeMetadataChanges: true }, (snapshot) => {
       if (stopped || !isCurrent()) return;
       const meta = snapshotMeta(snapshot);
+      const prior = converted;
+      converted = undefined;
       const processBlock = () => {
         const startedAt = performance.now();
-        const result = processHistorySourceSnapshot(snapshot);
+        const result = processHistorySourceSnapshot(snapshot, prior);
+        converted = result;
         notePerfDataSnapshot(`${label}:bloco`, result.docCount, performance.now() - startedAt, 1);
         parts[index] = { meta, result };
       };
@@ -233,6 +275,7 @@ function attachSharedHistorySource(
       readers.forEach((reader) => reader.fail(error));
     };
     const built = buildQuery();
+    let converted: SharedSourceResult | undefined;
     created.stop = Array.isArray(built)
       ? listenInBlocks(built, label, () => sources.get(key) === created, (meta, process) => deliver(meta, process), failAll)
       : onSnapshot(
@@ -241,9 +284,12 @@ function attachSharedHistorySource(
         (snapshot) => {
           if (sources.get(key) !== created) return;
           let docCount = 0, processMs = 0;
+          const prior = converted;
+          converted = undefined;
           deliver(snapshotMeta(snapshot), () => {
             const startedAt = performance.now();
-            const result = processHistorySourceSnapshot(snapshot);
+            const result = processHistorySourceSnapshot(snapshot, prior);
+            converted = result;
             docCount = result.docCount; processMs = performance.now() - startedAt;
             return result;
           }, (readers) => notePerfDataSnapshot(label, docCount, processMs, readers));

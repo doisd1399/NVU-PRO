@@ -63,6 +63,9 @@ type TripHistoryCacheEntry = TripHistoryState & {
   retryAttempt: number;
   subscriptionGeneration: number;
   notifyQueued?: boolean;
+  /** B153: the remote list `trips` was last merged from (no optimistic rows), and the trips/coverage last written. */
+  mergedFrom?: { remote: any[]; trips: any[] } | null;
+  lastWrite?: { trips: any[]; coverage: TripReadCoverageStatus } | null;
 };
 
 const CACHE_RELEASE_DELAY_MS = 120_000;
@@ -183,7 +186,33 @@ function windowSeedState(scope: TripHistoryCacheScope, narrow: TripHistoryNarrow
   };
 }
 
+/** Same rows in the same order (the read projection hands over the same objects when no trip changed). */
+function sameRows(left: readonly any[], right: readonly any[]): boolean {
+  if (left === right) return true;
+  if (left.length !== right.length) return false;
+  for (let index = 0; index < left.length; index++) if (left[index] !== right[index]) return false;
+  return true;
+}
+
+/**
+ * B153: ao voltar ao app (ou a cada troca cache/servidor) a escuta entrega as MESMAS viagens de novo. A fusão clona e
+ * reordena todas elas (milhares), as telas recalculavam as métricas e a cópia local era regravada. Com as mesmas linhas
+ * e nenhuma viagem local pendente, a lista anterior continua valendo: nada é refeito nem regravado.
+ */
+function mergeRemoteIfChanged(entry: TripHistoryCacheEntry): boolean {
+  if (entry.optimisticTrips.size === 0 && entry.mergedFrom?.remote === entry.remoteTrips && entry.mergedFrom.trips === entry.trips) return false;
+  entry.trips = mergeRemoteAndOptimistic(entry.remoteTrips, entry.optimisticTrips);
+  entry.mergedFrom = entry.optimisticTrips.size === 0 ? { remote: entry.remoteTrips, trips: entry.trips } : null;
+  return true;
+}
+
+function writeVisibleCacheIfChanged(entry: TripHistoryCacheEntry): void {
+  if (entry.lastWrite?.trips === entry.trips && entry.lastWrite.coverage === entry.coverage) return;
+  writeVisibleCache(entry);
+}
+
 function writeVisibleCache(entry: TripHistoryCacheEntry): void {
+  entry.lastWrite = { trips: entry.trips, coverage: entry.coverage };
   // The device copy holds the whole history. A complete period read refreshes the copy's trips of that period (the
   // rest of the copy stays as it was); an operation read never writes it.
   if (entry.narrow) {
@@ -351,15 +380,16 @@ function subscribeEntry(entry: TripHistoryCacheEntry) {
       entry.scope.companyId,
       (trips) => {
         if (!isCurrent()) return;
-        entry.remoteTrips = filterTombstonedTrips(trips);
+        const remoteTrips = filterTombstonedTrips(trips);
+        if (!sameRows(remoteTrips, entry.remoteTrips)) entry.remoteTrips = remoteTrips;
         // Wait for all aliases before replacing a usable snapshot. The first
         // alias can be empty or contain only a fraction of the previous rows.
         if (entry.historyReady && entry.coverage !== "complete") return;
-        entry.trips = mergeRemoteAndOptimistic(entry.remoteTrips, entry.optimisticTrips);
+        mergeRemoteIfChanged(entry);
         entry.historyReady ||= entry.trips.length > 0 || entry.coverage === "complete";
         entry.loading = !entry.historyReady;
         entry.refreshing = entry.coverage !== "complete";
-        writeVisibleCache(entry);
+        writeVisibleCacheIfChanged(entry);
         notify(entry);
       },
       (error) => {
@@ -384,14 +414,14 @@ function subscribeEntry(entry: TripHistoryCacheEntry) {
         entry.loading = !entry.historyReady;
         entry.refreshing = entry.coverage !== "complete";
         if (coverage.status === "complete") {
-          entry.trips = mergeRemoteAndOptimistic(entry.remoteTrips, entry.optimisticTrips);
+          mergeRemoteIfChanged(entry);
           entry.historyReady = true;
           entry.loading = false;
           entry.error = null;
           entry.retryAttempt = 0;
           if (entry.retryTimer) clearTimeout(entry.retryTimer);
           entry.retryTimer = null;
-          writeVisibleCache(entry);
+          writeVisibleCacheIfChanged(entry);
         }
         notify(entry);
       },

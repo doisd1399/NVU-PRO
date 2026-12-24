@@ -33,7 +33,30 @@ type DriverTripsEntry = DriverTripsState & {
   retryAttempt: number;
   subscriptionGeneration: number;
   notifyQueued?: boolean;
+  /** B153: the remote list `trips` was last merged from (no optimistic rows), and the trips last written. */
+  mergedFrom?: { remote: any[]; trips: any[] } | null;
+  lastWritten?: any[] | null;
 };
+
+/** Same rows in the same order (the read projection hands over the same objects when no trip changed). */
+const sameRows = (left: readonly any[], right: readonly any[]) =>
+  left === right || (left.length === right.length && left.every((row, index) => row === right[index]));
+
+/**
+ * B153: ao voltar ao app (ou a cada troca cache/servidor) a escuta entrega as MESMAS viagens. Com as mesmas linhas e
+ * nenhuma viagem local pendente, a lista anterior continua valendo: nada é fundido, ordenado ou gravado de novo.
+ */
+function mergeRemoteIfChanged(entry: DriverTripsEntry): void {
+  if (entry.optimisticTrips.size === 0 && entry.mergedFrom?.remote === entry.remoteTrips && entry.mergedFrom.trips === entry.trips) return;
+  entry.trips = mergeTrips(entry.remoteTrips, entry.optimisticTrips);
+  entry.mergedFrom = entry.optimisticTrips.size === 0 ? { remote: entry.remoteTrips, trips: entry.trips } : null;
+}
+
+function persistIfChanged(entry: DriverTripsEntry): void {
+  if (entry.lastWritten === entry.trips) return;
+  entry.lastWritten = entry.trips;
+  writePersistedTrips(entry.driverId, entry.trips);
+}
 
 const RELEASE_DELAY_MS = 120_000;
 const RETRY_MAX_DELAY_MS = 30_000;
@@ -233,12 +256,13 @@ function subscribeEntry(driverId: string, entry: DriverTripsEntry) {
       driverId,
       (trips) => {
         if (!isCurrent()) return;
-        entry.remoteTrips = filterTombstonedTrips(trips);
+        const remoteTrips = filterTombstonedTrips(trips);
+        if (!sameRows(remoteTrips, entry.remoteTrips)) entry.remoteTrips = remoteTrips;
         if (entry.historyReady && entry.coverage !== "complete") return;
-        entry.trips = mergeTrips(entry.remoteTrips, entry.optimisticTrips);
+        mergeRemoteIfChanged(entry);
         entry.historyReady = entry.historyReady || entry.trips.length > 0;
         entry.loading = !entry.historyReady;
-        if (entry.historyReady) writePersistedTrips(driverId, entry.trips);
+        if (entry.historyReady) persistIfChanged(entry);
         notify(entry);
       },
       (error) => {
@@ -272,14 +296,14 @@ function subscribeEntry(driverId: string, entry: DriverTripsEntry) {
           : coverage.status === "complete" && entry.optimisticTrips.size > 0 ? "partial" : coverage.status;
         entry.refreshing = entry.coverage !== "complete";
         if (coverage.status === "complete") {
-          entry.trips = mergeTrips(entry.remoteTrips, entry.optimisticTrips);
+          mergeRemoteIfChanged(entry);
           entry.historyReady = true;
           entry.loading = false;
           entry.error = null;
           entry.retryAttempt = 0;
           if (entry.retryTimer) clearTimeout(entry.retryTimer);
           entry.retryTimer = null;
-          writePersistedTrips(driverId, entry.trips);
+          persistIfChanged(entry);
         }
         notify(entry);
       },

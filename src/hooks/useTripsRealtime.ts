@@ -38,6 +38,8 @@ type TripsCacheEntry = {
   retryAttempt: number;
   generation: number;
   readScope: CanonicalTripReadScope;
+  /** B153: the rows of the last delivery (the same rows again change nothing). */
+  lastInput?: readonly unknown[] | null;
 };
 
 const LISTENER_RELEASE_DELAY_MS = 120_000;
@@ -225,6 +227,11 @@ function openEntry(entry: TripsCacheEntry) {
       )
         return;
       entry.retryAttempt = 0;
+      // B153: the same rows again (back to the app, cache/server switch): the list, the copy and the screens stay as they are.
+      const previousInput = entry.lastInput;
+      entry.lastInput = trips;
+      if (previousInput && previousInput.length === trips.length && trips.every((trip, index) => trip === previousInput[index]) &&
+        !entry.state.loading && !entry.state.refreshing && !entry.state.error) return;
       const normalizedTrips = filterTombstonedTrips(
         trips.map((trip) => normalizeTrip(trip as any)),
       );
