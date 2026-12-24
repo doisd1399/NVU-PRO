@@ -831,7 +831,11 @@ export function listenCanonicalTripsForScope(
   for (const companyId of companyIds) sourceStates.set(`company:empresaId:${companyId}`, {
     field: "empresaId", status: "waiting", ids: new Set(), rejectedRows: 0, fromCache: false, hasPendingWrites: false,
   });
-  const emitCoverage = () => {
+  // B159: o último relatório entregue, em texto (só números, textos e listas). Cada bloco do histórico gravado no
+  // repositório pede uma reavaliação a todos os leitores; quando nada deste leitor mudou, o relatório sai igual e não é
+  // entregue de novo (antes, cada bloco redesenhava todas as telas que usam o histórico, sem nada novo para mostrar).
+  let lastCoverageSent = "";
+  const emitCoverage = (onlyIfChanged = false) => {
     if (closed || !onReadCoverage) return;
     const states = [...sourceStates.values()];
     const ids = new Set(states.flatMap((source) => [...source.ids]));
@@ -856,7 +860,7 @@ export function listenCanonicalTripsForScope(
     const respondedSources = states.filter((source) => source.status !== "waiting").length;
     const complete = expectedSourcesNow() > 0 && confirmedSources.size === expectedSourcesNow() &&
       failedSources.size === 0 && unverifiedProjectionRows === 0;
-    onReadCoverage({
+    const coverage: Parameters<TripReadCoverageHandler>[0] = {
       generation, status: complete ? "complete" : respondedSources ? "partial" : "unknown",
       scope: { ...(driverId ? { driverId } : {}), companyIds: [...companyIds], authenticatedUserId },
       expectedSources: expectedSourcesNow(), legacyAliasUnreadable: legacyAliasUnreadable.size,
@@ -876,7 +880,11 @@ export function listenCanonicalTripsForScope(
         ...(source.errorCode ? { errorCode: source.errorCode } : {}),
         ...(source.coveredBy ? { coveredBy: source.coveredBy } : {}),
       })),
-    });
+    };
+    const sent = JSON.stringify(coverage);
+    if (onlyIfChanged && sent === lastCoverageSent) return;
+    lastCoverageSent = sent;
+    onReadCoverage(coverage);
   };
   const emit = () => {
     if (!closed && clean(getCurrentUser()?.uid) === authenticatedUserId)
@@ -1214,7 +1222,7 @@ export function listenCanonicalTripsForScope(
   if (onReadCoverage || historyProjection) {
     try {
       stopCoverageProjection = canonicalTripRepository.subscribe(() => {
-        emitCoverage();
+        emitCoverage(true);
         if (historyProjection && [...sourceStates.values()].some(source => source.status !== "waiting")) emit();
       });
     } catch (error) {

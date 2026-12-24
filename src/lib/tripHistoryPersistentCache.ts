@@ -99,13 +99,12 @@ export function writeTripHistoryCache<T = any>(
   if (!scopeKey || !targetStorage || !Array.isArray(trips)) return;
 
   try {
-    const safeTrips = [...trips]
-      .filter(isValidTripRecord)
-      .sort((left, right) => {
-        if (!getSortTime) return 0;
-        return getSortTime(right as T) - getSortTime(left as T);
-      })
-      .slice(0, MAX_TRIPS);
+    // B159: a hora de cada viagem é calculada uma vez (antes, duas vezes a cada comparação); mesma comparação, mesma ordem.
+    const valid = trips.filter(isValidTripRecord);
+    const times = getSortTime ? valid.map((trip) => getSortTime(trip as T)) : null;
+    const order = valid.map((_, index) => index);
+    if (times) order.sort((left, right) => times[right] - times[left]);
+    const safeTrips = order.map((index) => valid[index]).slice(0, MAX_TRIPS);
     const fitted = fitHistoryCacheBudget(safeTrips);
     const record: TripHistoryCacheRecord<T> = {
       version: CACHE_VERSION,

@@ -33,8 +33,13 @@ export type FluidityRecord = {
   /** Tempo com o dedo apoiado no item da dock (ms); não é espera do app. */
   pressMs?: number;
   phases: Partial<Record<FluidityPhaseName, FluidityPhaseStats>>;
-  /** Até 5 quadros longos (>= 50 ms): [início relativo, duração, estilo+layout, script]. */
-  longFrames: Array<[number, number, number, number]>;
+  /**
+   * Até 5 quadros longos (>= 50 ms): [início relativo, duração, estilo+layout, script, desenho]. B159: "desenho" vai do
+   * início da fase de desenho ao fim do quadro (animações, estilo, layout, pintura e envio ao compositor). Num quadro
+   * longo sem script, desenho perto da duração = o quadro esperou na pintura/envio (GPU ocupada); desenho pequeno = o
+   * tempo foi em outro trabalho antes de desenhar. Registros de versões anteriores não têm o quinto valor.
+   */
+  longFrames: Array<[number, number, number, number, number?]>;
 };
 
 type Active = {
@@ -66,7 +71,7 @@ let frame = 0;
 let persistTimer = 0;
 let started = false;
 let currentPage = "";
-const loafs: Array<[number, number, number, number]> = [];
+const loafs: Array<[number, number, number, number, number]> = [];
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 const emptyPhase = (): FluidityPhaseStats => ({ frames: 0, maxMs: 0, over50: 0, over100: 0, jankMs: 0, durationMs: 0 });
@@ -141,7 +146,7 @@ function finish(active: Active, cancelled = false) {
       .filter(([start, duration]) => start + duration >= startedAt && start <= at)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5)
-      .map(([start, duration, style, script]) => [Math.round(start - startedAt), duration, style, script]);
+      .map(([start, duration, style, script, render]) => [Math.round(start - startedAt), duration, style, script, render]);
     pending.push(record);
     schedulePersist();
   }, 400);
@@ -235,11 +240,12 @@ export function startFluidityMeter(): void {
     const observer = new PerformanceObserver((list) => {
       for (const raw of list.getEntries()) {
         if (raw.duration < LOAF_MIN_MS) continue;
-        const entry = raw as PerformanceEntry & { styleAndLayoutStart?: number; scripts?: Array<{ duration: number }> };
+        const entry = raw as PerformanceEntry & { renderStart?: number; styleAndLayoutStart?: number; scripts?: Array<{ duration: number }> };
         const end = entry.startTime + entry.duration;
         const style = entry.styleAndLayoutStart ? Math.round(end - entry.styleAndLayoutStart) : 0;
+        const render = entry.renderStart ? Math.round(end - entry.renderStart) : 0;
         const script = Math.round((entry.scripts || []).reduce((total, item) => total + item.duration, 0));
-        loafs.push([entry.startTime, Math.round(entry.duration), style, script]);
+        loafs.push([entry.startTime, Math.round(entry.duration), style, script, render]);
         if (loafs.length > 80) loafs.splice(0, loafs.length - 80);
       }
     });

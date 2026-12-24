@@ -3,7 +3,7 @@ import { TripRegistrationService } from "../application/trip/TripRegistrationSer
 import { isTrustedServerConfirmedTrip } from "../../functions/src/isCanonicalConfirmedTrip";
 import { getTripMetricAssessment } from "./tripMetricPolicy";
 import { tripMatchesReadScope } from "./tripReadScope";
-import { isTripTombstoned } from "./tripTombstones";
+import { isTripTombstoned, tripTombstoneRevision } from "./tripTombstones";
 import type { HistoryReadEvidence } from "./historyReadEvidence";
 export type HistoryReadAssessment = {
   eligibleRows: number;
@@ -50,6 +50,9 @@ export function normalizeHistoryReadSource(
   }
   return { rows, rejected };
 }
+
+/** Os campos que tripMatchesReadScope lê. */
+const scopeKey = (scope: ReadScope) => `${clean(scope.driverId)}|${clean(scope.companyId)}|${(scope.companyIds || []).map(clean).join(",")}`;
 
 function hasIdentityConflict(trip: CanonicalTrip): boolean {
   return [[trip.companyId, trip.empresaId], [trip.driverId, trip.motoristaId]]
@@ -104,12 +107,35 @@ export class ScopedHistoryReadProjection {
     return [...rows.values()];
   }
 
+  /**
+   * B159: list e assess dependem só da união guardada, do escopo e das marcas de exclusão. Cada bloco do histórico que
+   * chega ao repositório faz todos os leitores reavaliarem a cobertura; sem mudança nessas três coisas o resultado é o
+   * mesmo, então é reaproveitado em vez de percorrer de novo todas as viagens (no aparelho, milhares por bloco).
+   */
+  private listMemo: { union: CanonicalTrip[]; scope: string; tombstones: number; rows: CanonicalTrip[] } | null = null;
+  private assessMemo: { union: CanonicalTrip[]; scope: string; tombstones: number; result: HistoryReadAssessment } | null = null;
+
   list(scope: ReadScope): CanonicalTrip[] {
-    return this.union().filter(trip => tripMatchesReadScope(trip, scope) && !hasIdentityConflict(trip) &&
+    const union = this.union(), key = scopeKey(scope), tombstones = tripTombstoneRevision();
+    const memo = this.listMemo;
+    // Uma cópia a cada chamada (como antes, cada leitor recebe a sua lista): só a filtragem é reaproveitada.
+    if (memo && memo.union === union && memo.scope === key && memo.tombstones === tombstones) return memo.rows.slice();
+    const rows = union.filter(trip => tripMatchesReadScope(trip, scope) && !hasIdentityConflict(trip) &&
       !isTripTombstoned(clean(trip.physicalDocumentId)) && trip.deleted !== true && trip.softDeleted !== true);
+    this.listMemo = { union, scope: key, tombstones, rows };
+    return rows.slice();
   }
 
   assess(scope: ReadScope): HistoryReadAssessment {
+    const union = this.union(), key = scopeKey(scope), tombstones = tripTombstoneRevision();
+    const memo = this.assessMemo;
+    if (memo && memo.union === union && memo.scope === key && memo.tombstones === tombstones) return { ...memo.result };
+    const result = this.computeAssessment(scope);
+    this.assessMemo = { union, scope: key, tombstones, result };
+    return { ...result };
+  }
+
+  private computeAssessment(scope: ReadScope): HistoryReadAssessment {
     const result: HistoryReadAssessment = { eligibleRows: 0, excludedRows: 0, deletedOrCanceledRows: 0,
       missingDateRows: 0, notCompletedRows: 0, identityConflictRows: 0, pendingWriteRows: 0, locallyHiddenRows: 0 };
     for (const trip of this.union()) {

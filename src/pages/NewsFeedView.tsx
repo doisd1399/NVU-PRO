@@ -24,6 +24,7 @@ import { StableImage } from "../components/common/StableImage";
 import { cn } from "../lib/utils";
 import { RANKING_TIME_ZONE } from "../lib/rankingPeriods";
 import { formatNewsMoney } from "../lib/newsMoney";
+import { newsPostEntity, newsRankingEntries } from "../lib/newsCards";
 import { Ordinal } from "../components/Ordinal";
 
 type SimulatorOption = { value: string; label: string };
@@ -337,11 +338,7 @@ function classificationCategoryTitle(post: FeedItem, entity: "empresa" | "motori
   return `Classificação ${period} de ${subject}`;
 }
 
-function rankingEntries(post: FeedItem, entity: "empresa" | "motorista"): FeedItem[] {
-  return entity === "empresa"
-    ? (Array.isArray(post?.topEmpresas) ? post.topEmpresas : [])
-    : (Array.isArray(post?.topMotoristas) ? post.topMotoristas : []);
-}
+const rankingEntries = newsRankingEntries;
 
 function spotlightWinner(post: FeedItem, entity: "empresa" | "motorista"): FeedItem | null {
   const entries = rankingEntries(post, entity);
@@ -883,9 +880,7 @@ export default function NewsFeedView({
                 );
               }
 
-              const entity: "empresa" | "motorista" = post?.entidade === "motorista" || (
-                !post?.entidade && Array.isArray(post?.topMotoristas) && post.topMotoristas.length > 0
-              ) ? "motorista" : "empresa";
+              const entity = newsPostEntity(post);
               const hasCompetition = rankingEntries(post, entity).length > 1;
 
               return (

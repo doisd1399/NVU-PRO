@@ -123,13 +123,21 @@ function tripIdentity(trip: any): string {
 }
 
 function sortTrips(trips: any[]): any[] {
-  return [...trips].sort((left, right) => {
+  // B159: a data de cada viagem é lida uma vez (antes, duas vezes a cada comparação, milhares de vezes no histórico
+  // inteiro). A comparação dá os mesmos valores de antes (0 quando a data de uma das duas falha), então a ordem é a mesma.
+  const times = trips.map((trip) => {
     try {
-      return getTripMetricDate(right).getTime() - getTripMetricDate(left).getTime();
+      return getTripMetricDate(trip).getTime();
     } catch {
-      return 0;
+      return null;
     }
   });
+  const order = trips.map((_, index) => index);
+  order.sort((left, right) => {
+    const rightTime = times[right], leftTime = times[left];
+    return rightTime === null || leftTime === null ? 0 : rightTime - leftTime;
+  });
+  return order.map((index) => trips[index]);
 }
 
 function mergeRemoteAndOptimistic(

@@ -2,6 +2,7 @@ import { coalescePageRead, isOnline, isReadFresh, PAGE_READ_FRESH_MS, withReadDe
 import { resolveProfilePhoto } from "../lib/resolveProfilePhoto";
 import { getAuthTeardownGeneration, onAuthTeardown } from "../lib/authLifecycle";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
+import { reuseEqualItems } from "../lib/stableList";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   collection,
@@ -26,16 +27,19 @@ import {
 import { db } from "../lib/firebase";
 import { preloadImages } from "../lib/imageCache";
 import NewsFeedView from "./NewsFeedView";
+import { newsCardCount } from "../lib/newsCards";
 import { useOperationalStore, useSessionStore } from "../context/AppContext";
 import { useCompanyStore } from "../context/CompanyContext";
 import { getRuntimePerformanceProfile } from "../lib/runtimePerformance";
 import { isRankingPeriodClosed } from "../lib/rankingPeriods";
 import { newsSimulatorKey as simulatorFilterKey, newsSimulatorAliases as expandedSimulatorAliases, resolveNewsSessionSimulator } from "../lib/newsSimulator";
 
-// 1.0.716: a News mostra 15 publicações e "Ver mais" revela as próximas 15 (antes a rolagem carregava e desenhava o
-// feed inteiro). As páginas lidas continuam guardadas; só a parte exibida é desenhada.
-const PAGE_SIZE = 15;
-const NEWS_VISIBLE_STEP = 15;
+// 1.0.716: a News mostra um trecho e "Ver mais" revela o próximo (antes a rolagem carregava e desenhava o feed inteiro).
+// As páginas lidas continuam guardadas; só a parte exibida é desenhada.
+// B159: o trecho é de 20 cartões (o destaque e a classificação de uma mesma publicação contam 2; uma publicação nunca
+// fica pela metade). Cada leitura traz 20 publicações, o bastante para os 20 primeiros cartões.
+const PAGE_SIZE = 20;
+const NEWS_VISIBLE_STEP = 20;
 const SEARCH_LIMIT = 30;
 const UNREAD_SCAN_LIMIT = 100;
 const UNREAD_REFRESH_MIN_INTERVAL_MS = 2 * 60 * 1000;
@@ -129,6 +133,8 @@ type PrefetchedPage = {
   posts: FeedPost[];
   cursor: FeedCursor;
   hasMore: boolean;
+  /** Último documento da página anterior: a página só continua valendo enquanto ele for o cursor atual. */
+  base: FeedCursor;
 };
 
 const memoryFeedCache = new Map<string, CachedFeed>();
@@ -700,7 +706,13 @@ export default function NewsFeed() {
   const [activeSection, setActiveSection] = useState<Section>("noticias");
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>("all");
   const [searchTerm, setSearchTerm] = useState("");
-  const [posts, setPosts] = useState<FeedPost[]>([]);
+  const [posts, setPostsState] = useState<FeedPost[]>([]);
+  // B159: a página fica retida e, a cada volta, o feed é reidratado do cache (e, com o cache vencido, pela busca
+  // silenciosa e pela escuta ao vivo) com objetos novos de mesmo conteúdo; todos os cartões eram desenhados de novo.
+  // Os posts iguais reaproveitam o objeto já exibido e, sem mudança, a lista fica a mesma (nenhum redesenho).
+  const setPosts = useCallback((value: React.SetStateAction<FeedPost[]>) => {
+    setPostsState((current) => reuseEqualItems(current, typeof value === "function" ? value(current) : value));
+  }, []);
   const cursorRef = useRef<FeedCursor>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -732,7 +744,10 @@ export default function NewsFeed() {
   const scrollRestoreKeyRef = useRef("");
   const scrollSaveFrameRef = useRef<number | null>(null);
 
+  // A página retida (Activity) passa por aqui ao ficar oculta: a consulta exibida é lembrada para a volta.
+  const resumeQueryKeyRef = useRef("");
   useEffect(() => () => {
+    resumeQueryKeyRef.current = lastQueryKeyRef.current;
     requestRef.current += 1;
     lastQueryKeyRef.current = "";
   }, []);
@@ -1099,6 +1114,7 @@ export default function NewsFeed() {
             posts: page,
             cursor: snapshot.docs[snapshot.docs.length - 1] || null,
             hasMore: snapshot.size === PAGE_SIZE,
+            base: cursor,
           });
         }
       } catch (error) {
@@ -1323,7 +1339,13 @@ export default function NewsFeed() {
     cursorRef.current = null;
     loadingMoreRef.current = false;
     setLoadingMore(false);
-    prefetchedNextPagesRef.current.delete(activeQueryKey);
+    // Voltar à mesma consulta não descarta a próxima página já lida, enquanto ela continuar a partir do mesmo cursor.
+    const resuming = resumeQueryKeyRef.current === activeQueryKey;
+    resumeQueryKeyRef.current = "";
+    const resumedPage = prefetchedNextPagesRef.current.get(activeQueryKey);
+    if (!resuming || !resumedPage || resumedPage.base !== (memoryFeedCursors.get(activeQueryKey) || null)) {
+      prefetchedNextPagesRef.current.delete(activeQueryKey);
+    }
 
     const hydrateCachedFeed = (cached: CachedFeed) => {
       if (lastQueryKeyRef.current !== activeQueryKey || requestRef.current !== generation) return;
@@ -1709,17 +1731,26 @@ export default function NewsFeed() {
   const visibleLimit = visibleState.key === activeQueryKey
     ? visibleState.limit
     : memoryVisibleLimits.get(activeQueryKey) || NEWS_VISIBLE_STEP;
-  const visiblePosts = useMemo(
-    () => searchActive ? filteredPosts : filteredPosts.slice(0, visibleLimit),
-    [filteredPosts, searchActive, visibleLimit],
-  );
-  const hasMoreVisible = !searchActive && (filteredPosts.length > visibleLimit || hasMore);
+  // O limite conta cartões: entram as publicações inteiras que cabem (sempre ao menos uma).
+  const { visiblePosts, loadedCards } = useMemo(() => {
+    let cards = 0, shown = 0;
+    for (const post of filteredPosts) {
+      const count = newsCardCount(post, activeSection);
+      if (!searchActive && shown > 0 && cards + count > visibleLimit) break;
+      cards += count;
+      shown += 1;
+    }
+    let total = cards;
+    for (let index = shown; index < filteredPosts.length; index++) total += newsCardCount(filteredPosts[index], activeSection);
+    return { visiblePosts: shown === filteredPosts.length ? filteredPosts : filteredPosts.slice(0, shown), loadedCards: total };
+  }, [activeSection, filteredPosts, searchActive, visibleLimit]);
+  const hasMoreVisible = !searchActive && (filteredPosts.length > visiblePosts.length || hasMore);
   const showMorePosts = useCallback(() => {
     const next = visibleLimit + NEWS_VISIBLE_STEP;
     memoryVisibleLimits.set(activeQueryKey, next);
     setVisibleState({ key: activeQueryKey, limit: next });
-    if (hasMore && filteredPosts.length < next + NEWS_VISIBLE_STEP) void fetchPosts(true);
-  }, [activeQueryKey, fetchPosts, filteredPosts.length, hasMore, visibleLimit]);
+    if (hasMore && loadedCards < next + NEWS_VISIBLE_STEP) void fetchPosts(true);
+  }, [activeQueryKey, fetchPosts, hasMore, loadedCards, visibleLimit]);
 
   const hydrateUpcomingVariant = useCallback((
     section: Section,
