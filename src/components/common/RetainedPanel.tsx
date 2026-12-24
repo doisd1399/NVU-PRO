@@ -1,4 +1,5 @@
-import { Activity, type ReactNode } from "react";
+import { Activity, useLayoutEffect, type ReactNode } from "react";
+import { syncRouteStateAttrs } from "../../lib/routeStateAttrs";
 
 export function PanelLoading() {
   return (
@@ -15,6 +16,8 @@ export function PanelLoading() {
 export function RetainedPanel({ active, children, className, swipeTab, keepEffects = false }: {
   active: boolean; children: ReactNode; className?: string; swipeTab?: string; keepEffects?: boolean;
 }) {
+  // data-nvu-panel-active mudou: o estado da página ativa (lib/routeStateAttrs) é publicado antes da pintura.
+  useLayoutEffect(() => { syncRouteStateAttrs(); }, [active]);
   if (keepEffects) return <div hidden={!active} inert={!active} className={className} data-nvu-panel-active={active ? "true" : "false"}>
     {children}
   </div>;

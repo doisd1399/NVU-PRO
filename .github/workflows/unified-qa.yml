@@ -74,6 +74,7 @@ jobs:
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8085
           FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
           FIREBASE_STORAGE_EMULATOR_HOST: 127.0.0.1:9199
+          FIREBASE_EMULATOR_HUB: 127.0.0.1:4400
           GCLOUD_PROJECT: demo-nvu-v36-4-staging
         run: |
           node scripts/test-arena-beta-access.mjs
@@ -83,6 +84,9 @@ jobs:
           node scripts/test-rota-675-driver-ui.mjs
           node scripts/test-rota-675-central-ui.mjs
           node scripts/test-workspace-scroll-restore-716-ui.mjs
+          timeout 300 node --import tsx scripts/test-fluidity-meter.ts
+          timeout 300 node --import tsx scripts/test-driver-alias-proof.ts
+          timeout 300 node --import tsx scripts/test-history-legacy-alias-proof.ts
       - name: Conferir capturas do tema durante o QA
         if: always()
         uses: actions/upload-artifact@v4

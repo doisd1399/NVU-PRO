@@ -6,6 +6,7 @@ import { scheduleBackgroundWork } from "../../lib/backgroundWork";
 import { workspaceDockActive, type WorkspaceDockRole } from "../../lib/workspaceDock";
 import { WORKSPACE_RETAINED_SUBPAGES, workspaceEntryKey, workspaceNeighbor, workspacePrerenderQueue } from "../../lib/workspacePager";
 import { syncWorkspaceParking } from "../../lib/workspaceParking";
+import { syncRouteStateAttrs } from "../../lib/routeStateAttrs";
 
 const retainedPaths = new Set(["/admin/fleet", "/admin/history", "/admin/reports", "/admin/news", "/driver/profile", "/driver/history", "/driver/reports", "/driver/news",
   ...WORKSPACE_RETAINED_SUBPAGES.admin, ...WORKSPACE_RETAINED_SUBPAGES.driver]);
@@ -121,7 +122,8 @@ export function RetainedWorkspaceOutlet({ scope, role, leading, preload, frame }
 
   // Hidden entries stay laid out (content-visibility) instead of display:none, so showing one again does not rebuild
   // the whole page in a frame. Runs after every commit, before paint: the entry shown now is never parked.
-  useLayoutEffect(() => { syncWorkspaceParking(scope, retained ? currentKey : ""); });
+  // O estado da página ativa (lib/routeStateAttrs) vai antes: o CSS da página nova já vale no mesmo quadro.
+  useLayoutEffect(() => { syncRouteStateAttrs(); syncWorkspaceParking(scope, retained ? currentKey : ""); });
 
   const routes = cache.current.routes;
   const parent = cache.current.parent;

@@ -19,7 +19,7 @@ import { PartnershipInfoSheet } from "../../components/partnerships/PartnershipI
 import { CompanyPixCard, WalletView } from "../../components/partnerships/WalletScreen";
 import { LogoContext, PageHeader, Section, Tabs } from "../../components/partnerships/shared";
 import { useScrollTopOnViewChange } from "../../hooks/useScrollTopOnViewChange";
-import { GestaoThemeMarker } from "../../components/common/GestaoThemeMarker";
+import { GestaoThemeMarker, gxRoot, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
 
 type View = { name: "list" } | { name: "new"; partnerId?: string; from?: Partnership } | { name: "offer" | "designate" | "detail" | "results"; id: string };
 type Tab = "painel" | "ofertas" | "carteira" | "historico";
@@ -30,6 +30,8 @@ type OfferTab = "recebidas" | "enviadas";
  * catálogo PÚBLICO: só as ATIVAS e do MESMO simulador da empresa logada. As telas ficam em `components/partnerships`.
  */
 export default function Partnerships() {
+  // Marca da gestão em pé na própria raiz (o CSS lê [data-gx-root] em vez de :has(> [data-gx])).
+  const gxPortrait = useGestaoPortrait();
   const navigate = useNavigate();
   const location = useLocation();
   const { activeCompanyId, companies, allCompanies, loadCompanyCatalog, companyCatalogLoaded, companyCatalogAttempted, allCompanyMembers, allCompanyMembersReady } = useCompanyStore();
@@ -127,7 +129,7 @@ export default function Partnerships() {
     detail: ["Parceria", "Acompanhe a operação e o pagamento."], results: ["Resultados", "Ganhos e ritmo da operação."],
   };
   const header = <PageHeader title={TITLES[view.name][0]} description={TITLES[view.name][1]} companyName={companyName} simulator={simulatorLabel} />;
-  const shell = (children: React.ReactNode) => <LogoContext.Provider value={logoValue}><div className="nvu-central-page nvu-b2p" data-gx-page={view.name === "results" ? "results" : "partnerships"}><GestaoThemeMarker /><div className="nvu-central-stack">{header}{children}</div>{infoRow ? <PartnershipInfoSheet p={infoRow} me={me} driverPhoto={infoRow.driverId ? driverIdentities[infoRow.driverId]?.profilePhotoURL : undefined} onResults={() => setView({ name: "results", id: infoRow.id })} onRepeat={() => setView({ name: "new", from: infoRow })} onClose={() => setInfoId("")} /> : null}</div></LogoContext.Provider>;
+  const shell = (children: React.ReactNode) => <LogoContext.Provider value={logoValue}><div className="nvu-central-page nvu-b2p" data-gx-page={view.name === "results" ? "results" : "partnerships"} data-gx-root={gxRoot(gxPortrait)}><GestaoThemeMarker /><div className="nvu-central-stack">{header}{children}</div>{infoRow ? <PartnershipInfoSheet p={infoRow} me={me} driverPhoto={infoRow.driverId ? driverIdentities[infoRow.driverId]?.profilePhotoURL : undefined} onResults={() => setView({ name: "results", id: infoRow.id })} onRepeat={() => setView({ name: "new", from: infoRow })} onClose={() => setInfoId("")} /> : null}</div></LogoContext.Provider>;
   if (!me) return shell(<p className="b2p-empty">Selecione uma empresa para ver as parcerias.</p>);
   const current = "id" in view ? byId.get(view.id) : undefined;
   const goList = () => setView({ name: "list" });

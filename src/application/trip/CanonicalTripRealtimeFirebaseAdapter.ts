@@ -289,7 +289,17 @@ const legacyAliasProofs = new WeakMap<Firestore, Map<string, Promise<LegacyAlias
  * (legacyAliasUnreadable). Qualquer outra falha, diferenca ou demora: a escuta do alias abre como antes.
  * So o resultado "coberto" e reaproveitado na sessao; os demais sao refeitos na proxima leitura.
  */
-function proveLegacyAliasCovered(firestore: Firestore, key: string, companyId: string): Promise<LegacyAliasVerdict> {
+/*
+ * B152: o mesmo vale para o motorista. As quatro escutas do historico dele (driverId, motoristaId, userId, criadoPor)
+ * devolviam, na pratica, os mesmos documentos (o servidor grava driverId, motoristaId e criadoPor juntos), e cada
+ * resposta era convertida e gravada quatro vezes (aparelho: ~265 ms por resposta, duas rodadas, cache e servidor).
+ * Para cada apelido: A = apelido == X, B = apelido == X e driverId == X. |A| == |B| prova que tudo ja chega pela
+ * escuta do driverId. Negado, diferente, com erro ou demorado: a escuta do apelido abre como antes.
+ */
+type AliasProof = { aliasField: "empresaId" | "motoristaId" | "userId" | "criadoPor"; canonicalField: "companyId" | "driverId"; kind: "company" | "driver" };
+const COMPANY_ALIAS: AliasProof = { aliasField: "empresaId", canonicalField: "companyId", kind: "company" };
+
+function proveLegacyAliasCovered(firestore: Firestore, key: string, companyId: string, proof: AliasProof = COMPANY_ALIAS): Promise<LegacyAliasVerdict> {
   let registry = legacyAliasProofs.get(firestore);
   if (!registry) { registry = new Map(); legacyAliasProofs.set(firestore, registry); }
   const proofs = registry;
@@ -300,8 +310,8 @@ function proveLegacyAliasCovered(firestore: Firestore, key: string, companyId: s
   // As duas contagens vao juntas (antes, uma esperava a outra: ~0,5 s no aparelho). A regra do resultado nao muda.
   const counting: Promise<LegacyAliasVerdict> = (async () => {
     const [alias, both] = await Promise.allSettled([
-      getCountFromServer(query(trips, where("empresaId", "==", companyId))),
-      getCountFromServer(query(trips, where("empresaId", "==", companyId), where("companyId", "==", companyId))),
+      getCountFromServer(query(trips, where(proof.aliasField, "==", companyId))),
+      getCountFromServer(query(trips, where(proof.aliasField, "==", companyId), where(proof.canonicalField, "==", companyId))),
     ]);
     if (alias.status === "rejected") {
       return historyReadFailureCode(alias.reason) === "permission-denied" ? { kind: "denied", error: alias.reason } : { kind: "listen" };
@@ -318,7 +328,7 @@ function proveLegacyAliasCovered(firestore: Firestore, key: string, companyId: s
     clearTimeout(timer);
     if (result.kind !== "covered" && proofs.get(key) === verdict) proofs.delete(key);
     // Registrado uma vez por prova, mesmo quando varias leituras reaproveitam o mesmo resultado.
-    else if (result.kind === "covered") notePerfDataSnapshot("historico_viagens:company:empresaId:coberto", result.aliasRows, performance.now() - startedAt, 0);
+    else if (result.kind === "covered") notePerfDataSnapshot(`historico_viagens:${proof.kind}:${proof.aliasField}:coberto`, result.aliasRows, performance.now() - startedAt, 0);
     return result;
   });
   proofs.set(key, verdict);
@@ -530,7 +540,7 @@ export function listenCanonicalTripsForScope(
     fromCache: boolean;
     hasPendingWrites: boolean;
     errorCode?: string;
-    coveredBy?: "companyId";
+    coveredBy?: "companyId" | "driverId";
   }>();
   for (const field of driverFields) {
     if (driverId) sourceStates.set(`driver:${field}:${driverId}`, {
@@ -760,11 +770,11 @@ export function listenCanonicalTripsForScope(
     onError?.(error);
   };
 
-  const coverLegacyAlias = (source: string) => {
+  const coverLegacyAlias = (source: string, coveredBy: "companyId" | "driverId" = "companyId") => {
     if (closed) return;
     legacyAliasCovered.add(source);
     const state = sourceStates.get(source);
-    if (state) { state.status = "server"; state.errorCode = undefined; state.coveredBy = "companyId"; }
+    if (state) { state.status = "server"; state.errorCode = undefined; state.coveredBy = coveredBy; }
     failedSources.delete(source);
     transportFailedSources.delete(source);
     confirmedSources.delete(source);
@@ -792,13 +802,27 @@ export function listenCanonicalTripsForScope(
     // Each query uses one identity field so Firestore Rules can prove the
     // owner boundary even for legacy documents with different aliases.
     for (const driverField of driverFields) {
-      unsubs.push(openSource(() => listenSource(`driver:${driverField}:${driverId}`, () =>
-        query(
-          collection(firestore, "historico_viagens"),
-          where(driverField, "==", driverId),
-        ),
-      )));
+      const source = `driver:${driverField}:${driverId}`;
+      const buildQuery = () => query(
+        collection(firestore, "historico_viagens"),
+        where(driverField, "==", driverId),
+      );
+      // B152: apelido do motorista provado redundante pelas contagens nao e lido (a fonte fica coberta pelo driverId).
+      unsubs.push(openSource(() => driverField !== "driverId" && historyProjection && !dependencies.skipLegacyAliasProof
+        ? listenDriverAliasWhenNeeded(source, driverField, buildQuery)
+        : listenSource(source, buildQuery)));
     }
+  }
+  function listenDriverAliasWhenNeeded(source: string, aliasField: "motoristaId" | "userId" | "criadoPor", buildQuery: () => Query): Unsubscribe {
+    let stop: Unsubscribe | null = null;
+    let cancelled = false;
+    void proveLegacyAliasCovered(firestore, `${authenticatedUserId}|driver|${aliasField}|${driverId}`, driverId,
+      { aliasField, canonicalField: "driverId", kind: "driver" }).then((verdict) => {
+      if (cancelled || closed) return;
+      if (verdict.kind === "covered") coverLegacyAlias(source, "driverId");
+      else stop = listenSource(source, buildQuery);
+    });
+    return () => { cancelled = true; stop?.(); stop = null; };
   }
   const listenLegacyAliasWhenNeeded = (source: string, companyId: string, buildQuery: () => Query): Unsubscribe => {
     let stop: Unsubscribe | null = null;

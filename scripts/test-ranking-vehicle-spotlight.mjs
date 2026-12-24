@@ -13,7 +13,8 @@ const css = (await Promise.all(["index", "GestaoPortrait", "RankingGlobal"].map(
 const bundle = await build({
   stdin: { resolveDir: process.cwd(), loader: "tsx", contents: `
     import { createRoot } from "react-dom/client";
-    import { useState } from "react";
+    import { useLayoutEffect, useState } from "react";
+    import { syncRouteStateAttrs } from "./src/lib/routeStateAttrs";
     import Podium from "./src/components/RankingPremiumPodium";
     import { useRankingVehiclePhotoPrefetch } from "./src/hooks/useRankingVehiclePhotoPrefetch";
     const items = ["Sofia Alves", "Tiago Moura", "Ana Costa"].map((name,i) =>
@@ -21,10 +22,12 @@ const bundle = await build({
     function Fixture() {
       const [mode,setMode] = useState("all");
       window.scenario = setMode;
+      // Como a marca da gestão no app (GestaoThemeMarker): publica o estado da página ativa (lib/routeStateAttrs).
+      useLayoutEffect(() => { syncRouteStateAttrs(); });
       const photos = useRankingVehiclePhotoPrefetch(items,{viewerId:mode,simulatorId:"demo"}, mode !== "company");
       // 1.0.716: o Empresarial usa o mesmo slide, com a capa de cada empresa (useRankingCompanyCoverPrefetch).
       const covers = new Map(items.map(item => [item.id, { src:"data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="100%" height="100%" fill="navy"/></svg>'), name:item.trips+" viagens", revision:"capa"+item.id }]));
-      return <div className="nvu-ranking-page nvu-gamer-ranking nvu-gx-scope">
+      return <div className="nvu-ranking-page nvu-gamer-ranking nvu-gx-scope" data-gx-root="portrait">
         <i data-gx="portrait" />
         <div className="nvu-gamer-controls"><button className="nvu-gamer-filter-summary">Dezembro</button></div>
         <div className="nvu-gamer-content">

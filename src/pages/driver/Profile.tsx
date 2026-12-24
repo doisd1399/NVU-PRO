@@ -106,7 +106,7 @@ import {
   readActiveOperationSnapshot,
   writeActiveOperationSnapshot,
 } from "../../lib/activeOperationSnapshot";
-import { GestaoThemeMarker, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
+import { GestaoThemeMarker, useGestaoPortrait, gxRoot } from "../../components/common/GestaoThemeMarker";
 import "../../styles/GestaoPortrait.css";
 
 type DriverProfileTab = "dashboard" | "profile" | "operations" | "activity" | "results";
@@ -924,7 +924,7 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
   );
 
   return (
-    <div ref={workspaceRef} className={cn("nvu-driver-workspace w-full flex flex-col gap-3 sm:gap-4", gestaoPortrait && "nvu-gx-scope")} data-profile-page={activeTab} data-landscape-dashboard={landscapeDashboard ? "true" : undefined}>
+    <div ref={workspaceRef} className={cn("nvu-driver-workspace w-full flex flex-col gap-3 sm:gap-4", gestaoPortrait && "nvu-gx-scope")} data-profile-page={activeTab} data-landscape-dashboard={landscapeDashboard ? "true" : undefined} data-gx-root={gxRoot(gestaoPortrait)}>
       {gestaoPortrait && <GestaoThemeMarker />}
       {maintenanceMode && (
         <WorkModeMaintenanceDialog

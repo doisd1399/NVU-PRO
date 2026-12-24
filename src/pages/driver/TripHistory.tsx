@@ -10,7 +10,7 @@ import { mergePendingHistoryTrips, isPendingHistoryTrip } from "../../lib/pendin
 import { isDefinitelyOffline } from "../../lib/connectivity";
 import { driverDateLabel, driverDayKey, driverMonthOptions, driverMonthRange } from "../../lib/driverWorkspace";
 import { useLocation, useNavigate } from "react-router-dom";
-import { GestaoThemeMarker, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
+import { GestaoThemeMarker, useGestaoPortrait, gxRoot } from "../../components/common/GestaoThemeMarker";
 import { CompanyOperationHistory } from "../../components/admin/CompanyOperationHistory";
 import "../../styles/GestaoPortrait.css";
 import { WorkspaceProfileCover } from "../../components/common/WorkspaceProfileCover";
@@ -2451,6 +2451,7 @@ function TripHistory({
     <div
       data-nvu-history-mode={compactDriverView ? "activity" : "trips"}
       data-nvu-history-summary={hideFloatingSummary || compactDriverView ? "hidden" : "visible"}
+      data-gx-root={gxRoot(gestaoPortrait)}
       className={cn(
         "nvu-trip-history flex flex-col w-full relative",
         gestaoPortrait && "nvu-gx-scope",

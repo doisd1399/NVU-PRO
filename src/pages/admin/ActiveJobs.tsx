@@ -6,12 +6,14 @@ import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
 import { BackLink, PageHeader } from "../../components/partnerships/shared";
 import OperationsTab from "./fleet/OperationsTab";
 import "../../components/partnerships/Partnerships.css";
-import { GestaoThemeMarker } from "../../components/common/GestaoThemeMarker";
+import { GestaoThemeMarker, gxRoot, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
 import "../../styles/GestaoPortrait.css";
 import { useScrollTopOnViewChange } from "../../hooks/useScrollTopOnViewChange";
 
 /** Trabalhos ativos (Central de gestão): página própria com as operações em andamento da empresa, com o card de cada uma. */
 export default function ActiveJobs() {
+  // Marca da gestão em pé na própria raiz (o CSS lê [data-gx-root] em vez de :has(> [data-gx])).
+  const gxPortrait = useGestaoPortrait();
   const { activeCompanyId, companies, allCompanies } = useCompanyStore();
   const { simulators } = useOperationalStore("simulators");
   const navigate = useNavigate();
@@ -31,7 +33,7 @@ export default function ActiveJobs() {
     setResultsId(null);
   }, [location.key]);
   useScrollTopOnViewChange(resultsId);
-  return <div className="nvu-central-page nvu-b2p" data-gx-page={resultsId ? "results" : "jobs"}><GestaoThemeMarker /><div className="nvu-central-stack">
+  return <div className="nvu-central-page nvu-b2p" data-gx-page={resultsId ? "results" : "jobs"} data-gx-root={gxRoot(gxPortrait)}><GestaoThemeMarker /><div className="nvu-central-stack">
     <PageHeader title={resultsId ? "Resultados" : "Trabalhos ativos"} description={resultsId ? "Ganhos e ritmo da operação." : "Operações em andamento."} companyName={String(ownCompany?.companyName || ownCompany?.fleetName || "")}
       simulator={ownCompany ? resolveSimulatorDisplayLabel(ownCompany, simulators as any[], allCompanies) : ""} />
     <BackLink label={resultsId ? "Trabalhos ativos" : "Central"} onClick={() => resultsId ? setResultsId(null) : navigate("/admin/fleet", { state: { activeTab: "operations" } })} />

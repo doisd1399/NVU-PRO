@@ -34,7 +34,7 @@
  * 1.0.714: tema claro do Ranking com o mesmo verde-água luminoso do escuro (no lugar do petróleo escuro):
  * marcadores, faixas ///, linhas, coroa, posição do líder, ícones do período e molduras das fotos do pódio.
  */
-html:root:not(.dark) body .nvu-ranking-page.nvu-gx-scope:has(> [data-gx="portrait"]),
+html:root:not(.dark) body .nvu-ranking-page.nvu-gx-scope[data-gx-root="portrait"],
 html:root:not(.dark) body .nvu-ranking-page.nvu-gamer-ranking {
   --gx-teal: #11bdb2; --gx-teal2: #0ea69c; --gx-glow: rgba(17,189,178,.34); --gx-edge-acc: rgba(17,189,178,.4);
   --gx-bar: linear-gradient(90deg,#0ea69c,#11bdb2); --gx-track: rgba(17,189,178,.14);

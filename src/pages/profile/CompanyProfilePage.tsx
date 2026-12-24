@@ -17,7 +17,7 @@ import { canManageCompanyProfile, type ProfileViewState } from "./profileViewSha
 import { ProfileStatus } from "./ProfileStatus";
 import "../../components/driver/DriverWorkspace.css";
 import "../admin/DriverProfileReference.css";
-import { GestaoThemeMarker, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
+import { GestaoThemeMarker, useGestaoPortrait, gxRoot } from "../../components/common/GestaoThemeMarker";
 import "../../styles/GestaoPortrait.css";
 
 const NO_TRIPS: any[] = [];
@@ -61,7 +61,7 @@ export default function CompanyProfilePage() {
 
   const description = normalizeCompanyDescription(company.profileDescription);
   const canMessage = message.canMessage(target);
-  return <div className="nvu-company-profile-page nvu-driver-workspace nvu-workspace-theme" data-profile-view="company" data-company-id={companyId}>
+  return <div className="nvu-company-profile-page nvu-driver-workspace nvu-workspace-theme" data-profile-view="company" data-company-id={companyId} data-gx-root={gxRoot(gestaoPortrait)}>
     {gestaoPortrait && <GestaoThemeMarker />}
     <div className="nvu-profile-stack nvu-profile-cover-stack">
       <div className="nvu-workspace-cover">

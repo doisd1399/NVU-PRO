@@ -3568,7 +3568,7 @@ html.dark:root body .nvu-identity-strip .nvu-operation-identity {
 }
 
 /* 704. As superfícies retidas têm paletas próprias, mesmo quando o shell é compartilhado. */
-html.dark:root:not(:has([data-nvu-panel][data-nvu-active-route])),
+html.dark:root:not([data-nvu-panel-route][data-nvu-panel-route]),
 html.dark:root body [data-nvu-retained-route]:not([data-nvu-panel]),
 html.dark:root body :is(.nvu-ranking-overlay,.nvu-gamer-ranking,.nvu-senior-page,.nvu-central-overlay,.nvu-options-dialog,.nvu-wm-scope,.nvu-native-sidebar,.nvu-admin-sidebar) {
   --nvu-page: #0e1011 !important; --nvu-surface: #191b1c !important;
@@ -3585,7 +3585,7 @@ html.dark:root body :is(.nvu-ranking-overlay,.nvu-gamer-ranking,.nvu-senior-page
   --color-slate-800: #222526; --color-slate-900: #191b1c; --color-slate-950: #0e1011;
   --color-gray-800: #222526; --color-gray-900: #191b1c; --color-gray-950: #0e1011;
 }
-html.dark:root:has([data-nvu-panel][data-nvu-active-route]) {
+html.dark:root[data-nvu-panel-route][data-nvu-panel-route] {
   --nvu-page: #111313 !important; --nvu-surface: #191c1d !important;
   --nvu-strip: #202424 !important; --nvu-line: #2a3031 !important;
 }
@@ -3601,8 +3601,8 @@ html.dark:root body [data-nvu-panel] {
   --nvu-glass:radial-gradient(ellipse 86% 98px at 6% 0,rgba(0,230,216,.08),transparent),linear-gradient(122deg,rgba(30,33,34,.72),rgba(20,23,23,.88) 70%);
   --nvu-rim:inset 0 1px 0 rgba(88,255,247,.12),inset 0 -1px 0 rgba(0,215,203,.1),0 2px 9px rgba(0,0,0,.12);
 }
-html.dark:root body .nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])),
-html.dark:root body .nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])) :is(.nvu-native-main,.nvu-native-shell,.nvu-native-content,.nvu-workspace-dock-region),
+html.dark:root body .nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]),
+html.dark:root body .nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]) :is(.nvu-native-main,.nvu-native-shell,.nvu-native-content,.nvu-workspace-dock-region),
 html.dark:root body [data-nvu-retained-route]:not([data-nvu-panel]) :is(.nvu-driver-workspace,.nvu-driver-surface,.nvu-news-page,.nvu-central-page),
 html.dark:root body :is(.nvu-ranking-overlay,.nvu-ranking-page,.nvu-ranking-header,.nvu-senior-page.nvu-rota) {
   background: #0e1011 !important;
@@ -3616,20 +3616,20 @@ html.dark:root body .nvu-wm-scope {
   --wm-tile:#191b1c; --wm-tile-edge:#3a4142; --wm-tile-hi:#242829; --wm-plate:#222526; --wm-plate-t:#4adfd4;
 }
 html.dark:root body .nvu-wm-scope .nvu-wm-chamfer:enabled { filter:none; }
-html.dark:root body :is(.nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])),.nvu-ranking-page,.nvu-ranking-overlay) .nvu-workspace-dock-region nav.nvu-driver-dock {
+html.dark:root body :is(.nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]),.nvu-ranking-page,.nvu-ranking-overlay) .nvu-workspace-dock-region nav.nvu-driver-dock {
   --dock-edge:#373c3d; background:#1a1c1d !important; box-shadow:inset 0 0 0 1px #363b3c !important;
 }
-html.dark:root body :is(.nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])),.nvu-ranking-page) .nvu-driver-dock-item[aria-current=page]::before {
+html.dark:root body :is(.nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]),.nvu-ranking-page) .nvu-driver-dock-item[aria-current=page]::before {
   background:#252829 linear-gradient(#4adfd4,#4adfd4) center calc(100% - 4px) / 16px 2px no-repeat !important;
 }
-html.dark:root body :is(.nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])),.nvu-ranking-page) .nvu-driver-dock-item[aria-current=page] svg { filter:none; }
-html.dark:root body .nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])) header:is(.nvu-native-header,.nvu-admin-header),
+html.dark:root body :is(.nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]),.nvu-ranking-page) .nvu-driver-dock-item[aria-current=page] svg { filter:none; }
+html.dark:root body .nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]) header:is(.nvu-native-header,.nvu-admin-header),
 html.dark:root body .nvu-ranking-page :is(.nvu-ranking-app-header,.nvu-ranking-header) {
   border-bottom-color: transparent !important; box-shadow:none !important; background-image:none !important;
 }
-html.dark:root:not([data-nvu-arena-hero=photo]) body .nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])) header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]):not([data-nvu-ranking-chrome]),
+html.dark:root:not([data-nvu-arena-hero=photo]) body .nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]) header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]):not([data-nvu-ranking-chrome]),
 html.dark:root body .nvu-ranking-page .nvu-ranking-app-header { background:#0e1011 !important; }
-html.dark:root body .nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])) header:is(.nvu-native-header,.nvu-admin-header) :is(.nvu-wordmark,[data-nvu-layout-brand],button > svg) {
+html.dark:root body .nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]) header:is(.nvu-native-header,.nvu-admin-header) :is(.nvu-wordmark,[data-nvu-layout-brand],button > svg) {
   filter:none; text-shadow:none;
 }
 html.dark:root body .nvu-gamer-ranking .nvu-premium-podium {
@@ -3675,17 +3675,17 @@ html:root body .animate-in { animation-duration: 90ms !important; animation-dela
    usam o grafite com brilho no topo: no arraste entre elas (e ao rolar) aparecia uma faixa preta. Agora a moldura
    (shell) desenha o mesmo fundo para todas e as páginas ficam transparentes sobre ela; o Painel do motorista mantém
    a superfície própria. */
-html.dark:root body .nvu-workspace-shell.nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])) {
+html.dark:root body .nvu-workspace-shell.nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]) {
   background:
     radial-gradient(120% 380px at 50% 110px, rgba(37,41,42,.40), transparent 70%) no-repeat,
     radial-gradient(110% 240px at 50% 100%, rgba(32,36,36,.27), transparent 75%) no-repeat,
     linear-gradient(180deg,#131616 0,#131516 150px,#121515 420px,#121515 700px,#121415 100%) !important;
 }
-html.dark:root body .nvu-workspace-shell.nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])) :is(.nvu-native-main,.nvu-native-shell,.nvu-native-content,.nvu-admin-shell-content,.nvu-route-content,.nvu-workspace-dock-space,.nvu-workspace-dock-region),
+html.dark:root body .nvu-workspace-shell.nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]) :is(.nvu-native-main,.nvu-native-shell,.nvu-native-content,.nvu-admin-shell-content,.nvu-route-content,.nvu-workspace-dock-space,.nvu-workspace-dock-region),
 html.dark:root body [data-nvu-retained-route][data-nvu-retained-route]:not([data-nvu-panel]) :is(.nvu-driver-workspace,.nvu-driver-surface,.nvu-news-page,.nvu-central-page) {
   background: transparent !important;
 }
-html.dark:root:not([data-nvu-arena-hero=photo]) body .nvu-workspace-shell.nvu-workspace-shell:not(:has([data-nvu-panel][data-nvu-active-route])) header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]):not([data-nvu-ranking-chrome]) {
+html.dark:root:not([data-nvu-arena-hero=photo]) body .nvu-workspace-shell.nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]) header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]):not([data-nvu-ranking-chrome]) {
   background: radial-gradient(120% 380px at 50% 110px, rgba(37,41,42,.40), transparent 70%) 0 0 / 100% 100vh no-repeat, #131616 !important;
 }
 

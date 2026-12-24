@@ -24,10 +24,14 @@ export type FluidityRecord = {
   to: string;
   /** Instante (ms desde a abertura do app) em que o momento começou. */
   atMs: number;
-  /** Arraste que voltou para a mesma página. */
+  /** Arraste que voltou para a mesma página (ou interrompido antes da troca). */
   cancelled?: boolean;
-  /** Toque na dock até o commit da página nova (ms). */
+  /** A troca aconteceu, mas outro gesto começou antes de 1 s na página nova: a cauda ficou mais curta. */
+  cut?: boolean;
+  /** Dedo solto na dock até o commit da página nova (ms). */
   tapToRouteMs?: number;
+  /** Tempo com o dedo apoiado no item da dock (ms); não é espera do app. */
+  pressMs?: number;
   phases: Partial<Record<FluidityPhaseName, FluidityPhaseStats>>;
   /** Até 5 quadros longos (>= 50 ms): [início relativo, duração, estilo+layout, script]. */
   longFrames: Array<[number, number, number, number]>;
@@ -40,6 +44,7 @@ type Active = {
   startedAt: number;
   endAt: number | null;
   awaitingRoute: boolean;
+  releasedAt: number | null;
 };
 
 const STORAGE_KEY = "nvu.perf.fluidity.v1";
@@ -93,7 +98,7 @@ function open(kind: FluidityKind, from: string, phase: FluidityPhaseName, durati
   const at = now();
   const active: Active = {
     record: { kind, from, to: from, atMs: Math.round(at), phases: {}, longFrames: [] },
-    phase, phaseStartedAt: at, startedAt: at, endAt: durationMs === null ? null : at + durationMs, awaitingRoute: false,
+    phase, phaseStartedAt: at, startedAt: at, endAt: durationMs === null ? null : at + durationMs, awaitingRoute: false, releasedAt: null,
   };
   if (!actives.size) lastFrameAt = null;
   actives.add(active);
@@ -112,6 +117,13 @@ function setPhase(active: Active, phase: FluidityPhaseName) {
   closePhase(active, at);
   active.phase = phase;
   active.phaseStartedAt = at;
+}
+
+/** Outro gesto começou: se a troca de página já aconteceu, o registro vale (só com a cauda mais curta). */
+function supersede(active: Active) {
+  const changed = active.endAt !== null && !active.awaitingRoute;
+  if (changed) active.record.cut = true;
+  finish(active, !changed);
 }
 
 function finish(active: Active, cancelled = false) {
@@ -156,7 +168,8 @@ function schedulePersist() {
 /** Início do arraste reconhecido (página atual). */
 export function fluiditySwipeStart(from: string): void {
   if (!started) return;
-  if (swipe) finish(swipe, true);
+  if (swipe) supersede(swipe);
+  if (dock) supersede(dock);
   swipe = open("swipe", from, "drag", null);
 }
 
@@ -188,7 +201,7 @@ export function fluidityNoteActive(id: string): void {
   if (dock && dock.awaitingRoute && id !== previous) {
     dock.awaitingRoute = false;
     dock.record.to = id;
-    dock.record.tapToRouteMs = Math.round(now() - dock.startedAt);
+    dock.record.tapToRouteMs = Math.round(now() - (dock.releasedAt ?? dock.startedAt));
     dock.endAt = now() + COMMIT_TAIL_MS;
   }
 }
@@ -196,10 +209,18 @@ export function fluidityNoteActive(id: string): void {
 function onDockPointer(event: Event) {
   const target = event.target as Element | null;
   if (!target || typeof target.closest !== "function" || !target.closest(".nvu-driver-dock-item")) return;
-  if (dock) finish(dock, true);
+  if (dock) supersede(dock);
+  if (swipe) supersede(swipe);
   const active = open("dock", currentPage || "?", "commit", null);
   active.awaitingRoute = true;
   dock = active;
+  const release = () => {
+    if (active.releasedAt !== null) return;
+    active.releasedAt = now();
+    active.record.pressMs = Math.round(active.releasedAt - active.startedAt);
+  };
+  document.addEventListener("pointerup", release, { capture: true, passive: true, once: true });
+  document.addEventListener("pointercancel", release, { capture: true, passive: true, once: true });
   window.setTimeout(() => {
     // Toque na página que já estava aberta (ou sem troca): não é uma entrada de página.
     if (dock === active && active.awaitingRoute) { actives.delete(active); dock = null; }
@@ -232,7 +253,10 @@ export function startFluidityMeter(): void {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") {
       // Sem quadros em segundo plano: fecha o que estava aberto para não contar a pausa como travada.
-      for (const active of [...actives]) finish(active, active.record.kind === "swipe" || active.record.kind === "dock");
+      for (const active of [...actives]) {
+        if (active.record.kind === "swipe" || active.record.kind === "dock") supersede(active);
+        else finish(active);
+      }
       return;
     }
     open("resume", currentPage, "all", RESUME_MS).record.to = currentPage;

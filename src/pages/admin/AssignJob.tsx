@@ -8,7 +8,7 @@ import { countFleetAssetUsage } from "../../lib/fleetUsage";
 import AssignJobAssetPicker from "../../components/admin/AssignJobAssetPicker";
 import { StableImage } from "../../components/common/StableImage";
 import { useLocation, useNavigate } from "react-router-dom";
-import { GestaoThemeMarker, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
+import { GestaoThemeMarker, useGestaoPortrait, gxRoot } from "../../components/common/GestaoThemeMarker";
 import "../../styles/GestaoPortrait.css";
 import { toast } from "sonner";
 import { operationalRequestId } from "../../lib/operationalRequestId";
@@ -201,7 +201,7 @@ export default function AssignJob() {
   const canAssign = Boolean(selectedContract && selectedDrivers.length && selectedVehicle && !isAssigning);
 
   return (
-    <div className={"nvu-assignment-page" + (gestaoPortrait ? " nvu-gx-scope" : "")}>
+    <div className={"nvu-assignment-page" + (gestaoPortrait ? " nvu-gx-scope" : "")} data-gx-root={gxRoot(gestaoPortrait)}>
       {gestaoPortrait && <GestaoThemeMarker />}
       <section className="nvu-assignment-panel" aria-labelledby="assign-work-title" aria-busy={isAssigning}>
         <header className="nvu-assignment-heading">

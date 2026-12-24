@@ -24,7 +24,7 @@ import { resolveVehiclePhotoOperationSimulatorId } from "../../lib/vehiclePhotoI
 import type { RankingAggregatePeriodType } from "../../lib/rankingAggregates";
 import { formatDriverName } from "../../lib/utils";
 import "./DriverProfileReference.css";
-import { GestaoThemeMarker, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
+import { GestaoThemeMarker, useGestaoPortrait, gxRoot } from "../../components/common/GestaoThemeMarker";
 import "../../styles/GestaoPortrait.css";
 
 type ReturnState = { returnUrl?: string; returnState?: unknown; companyId?: string };
@@ -78,7 +78,7 @@ export default function DriverProfileReference({ companyIdOverride }: { companyI
     return <div className="nvu-driver-reference-empty" role="status"><p>{users.length ? "Motorista não encontrado." : "Carregando motorista…"}</p><button type="button" onClick={goBack}>Voltar</button></div>;
   }
   const name = formatDriverName(driver.name || "Motorista");
-  return <div className="nvu-company-profile-page nvu-driver-workspace nvu-workspace-theme nvu-driver-reference" data-profile-page="profile" data-driver-id={driverId}>
+  return <div className="nvu-company-profile-page nvu-driver-workspace nvu-workspace-theme nvu-driver-reference" data-profile-page="profile" data-driver-id={driverId} data-gx-root={gxRoot(gestaoPortrait)}>
     {gestaoPortrait && <GestaoThemeMarker />}
     <div className="nvu-profile-stack nvu-profile-cover-stack">
       <div className="nvu-driver-reference-hero">

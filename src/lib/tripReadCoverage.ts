@@ -36,7 +36,7 @@ export type TripReadCoverage = {
     status: TripReadSourceStatus;
     rows: number;
     errorCode?: string;
-    coveredBy?: "companyId";
+    coveredBy?: "companyId" | "driverId";
   }>;
 };
 

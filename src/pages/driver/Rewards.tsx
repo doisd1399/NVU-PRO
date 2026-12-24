@@ -6,7 +6,7 @@ import { useDriverPayments, useDriverRewards } from "../../hooks/useRewards";
 import { rewardService } from "../../services/rewardService";
 import { offerPhase, rewardErrorMessage, type RewardOffer } from "../../lib/rewards";
 import { PageHeader, Tabs } from "../../components/partnerships/shared";
-import { GestaoThemeMarker } from "../../components/common/GestaoThemeMarker";
+import { GestaoThemeMarker, gxRoot, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
 import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
 import { ReceiptDetail, ReceiptsTab } from "./RewardPayments";
 import { InfoTab } from "./RewardInfo";
@@ -19,6 +19,8 @@ type Tab = "active" | "receipts" | "history" | "info";
 /** Carteira do motorista (opção do Painel operacional): trabalhos ativos com prazo e ganhos, recebimentos, histórico de conclusões e resultados, e como funciona.
  *  1.0.713: o mesmo visual da Carteira da empresa — cabeçalho com a empresa e o simulador, abas sublinhadas e seções com título. */
 export default function DriverRewards() {
+  // Marca da gestão em pé na própria raiz (o CSS lê [data-gx-root] em vez de :has(> [data-gx])).
+  const gxPortrait = useGestaoPortrait();
   const { currentUser } = useSessionStore();
   const { activeCompanyId, companies, allCompanies } = useCompanyStore();
   const { simulators } = useOperationalStore("simulators");
@@ -34,7 +36,7 @@ export default function DriverRewards() {
     try { await rewardService.respond(offer.id, decision); toast[decision === "accept" ? "success" : "message"](decision === "accept" ? "Oferta aceita." : "Oferta recusada."); setOpenId(""); }
     catch (reason) { toast.error(rewardErrorMessage(reason, "Não foi possível responder.")); } finally { setBusy(false); }
   };
-  const shell = (title: string, description: string, children: React.ReactNode) => <div className="nvu-central-page nvu-b2p" data-gx-page="rewards" data-wallet="driver"><GestaoThemeMarker /><div className="nvu-central-stack"><PageHeader title={title} description={description} companyName={companyName} simulator={simulatorLabel} />{children}</div></div>;
+  const shell = (title: string, description: string, children: React.ReactNode) => <div className="nvu-central-page nvu-b2p" data-gx-page="rewards" data-wallet="driver" data-gx-root={gxRoot(gxPortrait)}><GestaoThemeMarker /><div className="nvu-central-stack"><PageHeader title={title} description={description} companyName={companyName} simulator={simulatorLabel} />{children}</div></div>;
   if (paymentId) return shell("Recebimento", "Pagamento e comprovante.", <ReceiptDetail payment={payments.find(item => item.id === paymentId)} pix={pix} onBack={() => setPaymentId("")} />);
   if (open) return shell(offerPhase(open) === "pending" ? "Oferta" : "Trabalho", "Prazo, ganhos e pagamento.", <OfferDetail offer={open} now={now} busy={busy} onBack={() => setOpenId("")} onRespond={decision => void respond(open, decision)} />);
   const pending = offers.filter(offer => offerPhase(offer) === "pending" && offer.endMs >= now).length, toConfirm = payments.filter(item => item.status === "paid").length;

@@ -1,6 +1,6 @@
 import { ModalSelect } from "../components/ui/ModalSelect";
 import React from "react";
-import { GestaoThemeMarker, useGestaoPortrait } from "../components/common/GestaoThemeMarker";
+import { GestaoThemeMarker, useGestaoPortrait, gxRoot } from "../components/common/GestaoThemeMarker";
 import "../styles/GestaoPortrait.css";
 import {
   AlertCircle,
@@ -710,7 +710,7 @@ export default function NewsFeedView({
     : "Comunicados oficiais publicados manualmente pelo Painel Sênior. Use a busca ou o filtro de simulador para localizar avisos específicos.";
 
   return (
-    <div className={`nvu-news-page mx-auto w-full max-w-[820px] px-3 pb-10 pt-5 sm:px-4 sm:pt-6 md:px-6 md:pt-7${gestaoPortrait ? " nvu-gx-scope" : ""}`}>
+    <div className={`nvu-news-page mx-auto w-full max-w-[820px] px-3 pb-10 pt-5 sm:px-4 sm:pt-6 md:px-6 md:pt-7${gestaoPortrait ? " nvu-gx-scope" : ""}`} data-gx-root={gxRoot(gestaoPortrait)}>
       {gestaoPortrait && <GestaoThemeMarker />}
       <div className="nvu-news-head flex items-start justify-between gap-3">
         <div className="min-w-0">

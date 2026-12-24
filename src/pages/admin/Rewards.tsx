@@ -11,7 +11,7 @@ import { resolveSimulatorDisplayLabel } from "../../lib/simulatorOptions";
 import { centsToMasked, formatMoney, maskMoney, parseMoneyToCents } from "../../lib/partnerships";
 import { CAMPAIGN_GROUP_LABEL, CAMPAIGN_GROUP_ORDER, CAMPAIGN_STATE_LABEL, OFFER_STATE_LABEL, campaignExecution, campaignGroup, campaignState, goalEstimate, goalOf, normalizeOffer, rewardErrorMessage, rewardOfferDeadline, termText, timeLeftText, type CampaignState, type RewardCampaign, type RewardOffer } from "../../lib/rewards";
 import { DEADLINE_LABEL, DEADLINE_TONE, type DeadlineStatus } from "../../lib/deadlineStatus";
-import { GestaoThemeMarker } from "../../components/common/GestaoThemeMarker";
+import { GestaoThemeMarker, gxRoot, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
 import { BackLink, PageHeader, Section, Tabs } from "../../components/partnerships/shared";
 import { PayrollTab, PaymentDetail, TransfersTab } from "./RewardPayroll";
 import { DriverMultiSelect, type DriverChoice } from "../../components/rewards/DriverMultiSelect";
@@ -45,6 +45,8 @@ type Tab = "campaigns" | "payroll" | "transfers";
 
 /** Carteira (Central de gestão): operações pagas por viagem (no código, "campanhas"), folha de pagamento por Pix e transferências com comprovante. */
 export default function Rewards() {
+  // Marca da gestão em pé na própria raiz (o CSS lê [data-gx-root] em vez de :has(> [data-gx])).
+  const gxPortrait = useGestaoPortrait();
   const { activeCompanyId, companies, allCompanies, allCompanyMembers, allCompanyMembersReady } = useCompanyStore();
   const { users, simulators, contracts, sequences, trailers, vehicles, jobs } = useOperationalStore();
   const me = activeCompanyId || "";
@@ -61,7 +63,7 @@ export default function Rewards() {
   const header = (title: string, description: string) => <PageHeader title={title} description={description} companyName={String(ownCompany?.companyName || ownCompany?.fleetName || "")} simulator={ownCompany ? resolveSimulatorDisplayLabel(ownCompany, simulators as any[], allCompanies) : ""} />;
   // Fotos dos motoristas nas listas de Pagamentos (operação, folha e transferências).
   const photos = useMemo(() => new Map((users as any[]).map(user => [String(user.id), resolveDriverPhoto(user) || ""] as [string, string]).filter(([, photo]) => photo)), [users]);
-  const shell = (title: string, description: string, children: React.ReactNode) => <DriverPhotosContext.Provider value={photos}><div className="nvu-central-page nvu-b2p" data-gx-page="rewards"><GestaoThemeMarker /><div className="nvu-central-stack">{header(title, description)}{children}</div></div></DriverPhotosContext.Provider>;
+  const shell = (title: string, description: string, children: React.ReactNode) => <DriverPhotosContext.Provider value={photos}><div className="nvu-central-page nvu-b2p" data-gx-page="rewards" data-gx-root={gxRoot(gxPortrait)}><GestaoThemeMarker /><div className="nvu-central-stack">{header(title, description)}{children}</div></div></DriverPhotosContext.Provider>;
   if (!me) return shell("Carteira", "Pague os motoristas.", <p className="b2p-empty">Selecione uma empresa.</p>);
   const goList = () => setView({ name: "list" });
 

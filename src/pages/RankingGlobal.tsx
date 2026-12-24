@@ -12,7 +12,7 @@ import React, {
 } from "react";
 import { Trophy, ChevronDown, Building2, Users, Globe2, ChevronRight, Calendar, Menu, ChevronUp, Gamepad2 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { GestaoThemeMarker, useGestaoPortrait } from "../components/common/GestaoThemeMarker";
+import { GestaoThemeMarker, useGestaoPortrait, gxRoot } from "../components/common/GestaoThemeMarker";
 import "../styles/GestaoPortrait.css";
 import { useOperationalStore, useRankingFilterStore, useSessionStore } from "../context/AppContext";
 import { useNotificationStore } from "../context/NotificationsContext";
@@ -1339,7 +1339,7 @@ export default function RankingGlobal() {
 
 
   return (
-    <div data-horizontal={horizontalRanking ? "true" : "false"} className={`nvu-ranking-page nvu-gamer-ranking min-h-screen bg-gray-50 dark:bg-nvu-surface text-gray-900 dark:text-nvu-text font-sans pb-10${gestaoPortrait ? " nvu-gx-scope" : ""}`}>
+    <div data-horizontal={horizontalRanking ? "true" : "false"} data-gx-root={gxRoot(gestaoPortrait)} className={`nvu-ranking-page nvu-gamer-ranking min-h-screen bg-gray-50 dark:bg-nvu-surface text-gray-900 dark:text-nvu-text font-sans pb-10${gestaoPortrait ? " nvu-gx-scope" : ""}`}>
       {gestaoPortrait && <GestaoThemeMarker />}
       {/* Sobre uma página com o layout (perfil do motorista ou da empresa), o cabeçalho do layout é o do Ranking:
           aqui fica só o espaço dele, para a página não subir. Fora disso (rota direta), o cabeçalho próprio. */}

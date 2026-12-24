@@ -5,7 +5,7 @@ import { useOperationalStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
 import { isTrailerlessSimulator } from "../../lib/resolveSimulator";
 import { X, Trash2, Plus, Lock, Pencil, Package, Folder, ListChecks, Route, Minus, Target, Check } from "lucide-react";
-import { GestaoThemeMarker, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
+import { GestaoThemeMarker, useGestaoPortrait, gxRoot } from "../../components/common/GestaoThemeMarker";
 import "../../styles/GestaoPortrait.css";
 import "./ManageContract.css";
 
@@ -177,7 +177,7 @@ export default function ManageContract() {
   // 1.0.707: layout aprovado — cabeçalho com o simulador, campos em cartões chanfrados,
   // modo em botões segmentados, contadores de prazo/entregas e resumo da meta.
   return (
-    <div className="nvu-form-page nvu-contract-form nvu-gx-scope nvu-opf min-h-[calc(100vh-64px)] font-sans pb-8 w-full box-border">
+    <div className="nvu-form-page nvu-contract-form nvu-gx-scope nvu-opf min-h-[calc(100vh-64px)] font-sans pb-8 w-full box-border" data-gx-root={gxRoot(gestaoPortrait)}>
       {gestaoPortrait && <GestaoThemeMarker />}
       <form onSubmit={handleSubmit} className="nvu-opf-wrap" aria-label={id ? `Editar operação ${editingContract?.name || name}` : "Nova operação"}>
         <header className="nvu-opf-hero nvu-opf-card">

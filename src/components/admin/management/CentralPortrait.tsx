@@ -6,6 +6,7 @@ import { WorkspacePageHiddenContext } from "../../common/workspacePageVisibility
 import type { ManagementAction } from "./ManagementDashboard";
 import "./CentralPortrait.css";
 import { afterFontsReady } from "../../../hooks/useLandscapeBodyHeight";
+import { syncRouteStateAttrs } from "../../../lib/routeStateAttrs";
 
 /**
  * Central de gestão em pé (1.0.705): o layout aprovado, no tema do Painel do motorista.
@@ -163,6 +164,8 @@ export function CentralPortrait({ periodLabel, periodDescription, onPeriod, earn
     const timer = window.setTimeout(() => { root.dataset.cgEnter = "done"; }, 900);
     return () => { window.clearTimeout(timer); root.dataset.cgEnter = "done"; };
   }, []);
+  // data-cg-active mudou: o estado da página ativa (lib/routeStateAttrs) é publicado antes da pintura.
+  useLayoutEffect(() => { syncRouteStateAttrs(); }, [active]);
   const progress = goal.progress;
   const percentText = progress === null ? "" : `${progress.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
   const badge = (actionId: ManagementAction) => {

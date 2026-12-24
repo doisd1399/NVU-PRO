@@ -18,7 +18,7 @@ import "../../components/driver/DriverWorkspace.css";
 import { DriverProfileToolbar } from "../../components/driver/DriverProfileToolbar";
 import type { DriverProfileView } from "../../components/driver/DriverProfileSummary";
 import { canManageCompanyProfile } from "../../lib/companyProfileDescription";
-import { GestaoThemeMarker } from "../../components/common/GestaoThemeMarker";
+import { GestaoThemeMarker, gxRoot, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
 import "../../styles/GestaoPortrait.css";
 
 // Painéis sob demanda (src/lib/fleetPanels.ts): o aquecimento abaixo e o pré-carregamento da dock usam o
@@ -46,6 +46,8 @@ export function getFleetNavigation(state: unknown) {
 }
 
 export default function Fleet() {
+  // Marca da gestão em pé na própria raiz (o CSS lê [data-gx-root] em vez de :has(> [data-gx])).
+  const gxPortrait = useGestaoPortrait();
   const location = useLocation(), navigate = useNavigate();
   const { currentUser, seniorCompanyId } = useSessionStore();
   const { simulators } = useOperationalStore("simulators");
@@ -148,7 +150,7 @@ export default function Fleet() {
   // Sem Suspense próprio: um limite aqui dentro, numa página retida que volta a aparecer, é tratado pelo
   // React como conteúdo novo e mostrava "Abrindo conteúdo…" no lugar da tela anterior. A espera fica no
   // limite do RetainedWorkspaceOutlet, que numa transição mantém a tela atual visível.
-  return <div className={hasCover ? "nvu-company-profile-page nvu-driver-workspace nvu-workspace-theme" : `nvu-central-page nvu-company-tools-page${landscapeCentral ? " nvu-landscape-central" : ""}`}>
+  return <div className={hasCover ? "nvu-company-profile-page nvu-driver-workspace nvu-workspace-theme" : `nvu-central-page nvu-company-tools-page${landscapeCentral ? " nvu-landscape-central" : ""}`} data-gx-root={gxRoot(gxPortrait)}>
     <GestaoThemeMarker />
     <div className={hasCover ? "nvu-profile-stack nvu-profile-cover-stack" : "nvu-central-stack"}>
       {hasCover && <WorkspaceProfileCover scope="company" onEditProfile={canEditCompany ? () => { if (activeTab === "company") setEditing(true); else commitNavigation(() => navigate("/admin/fleet", { state: { activeTab: "company", openCompanyEditor: true } })); } : undefined}/>}

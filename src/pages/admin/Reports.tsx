@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { GestaoThemeMarker, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
+import { GestaoThemeMarker, useGestaoPortrait, gxRoot } from "../../components/common/GestaoThemeMarker";
 import "../../styles/GestaoPortrait.css";
 import { WorkspaceProfileCover } from "../../components/common/WorkspaceProfileCover";
 import { 
@@ -402,7 +402,7 @@ export default function Reports({
   };
 
   return (
-    <div className={`nvu-company-reports min-h-[calc(100vh-64px)] bg-slate-50 dark:bg-nvu-page font-sans pb-8 w-full box-border${gestaoPortrait ? " nvu-gx-scope" : ""}`}>
+    <div className={`nvu-company-reports min-h-[calc(100vh-64px)] bg-slate-50 dark:bg-nvu-page font-sans pb-8 w-full box-border${gestaoPortrait ? " nvu-gx-scope" : ""}`} data-gx-root={gxRoot(gestaoPortrait)}>
       {gestaoPortrait && <GestaoThemeMarker />}
       <div className="nvu-company-reports-inner max-w-[900px] mx-auto flex flex-col gap-4 pt-4 sm:pt-6 w-full px-4 sm:px-4 md:px-0 box-border">
         
