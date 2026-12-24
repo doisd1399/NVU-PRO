@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { syncEngine } from "../services/sync/SyncEngine";
 import { pendingRegistrationHistoryRows } from "../lib/pendingHistoryTrips";
 import { isDefinitelyOffline } from "../lib/connectivity";
@@ -15,10 +15,24 @@ export function useLocalTripHistory(companyId: string, jobId?: string, ownerId?:
     refresh();
     return () => { stop(); events.forEach(event => window.removeEventListener(event, refresh)); };
   }, [companyId, jobId, ownerId]);
+  // 1.0.716 B151: the effect above runs again every time a retained page is shown (React Activity), and each refresh
+  // used to return a new array even with the same rows (or a new `[]`). The whole history pipeline (filters, money,
+  // numbering) depends on this array, so every return to Histórico/Atividade recomputed everything in the frame after
+  // the swipe. Same content keeps the same array.
+  const previous = useRef<{ key: string; rows: ReturnType<typeof pendingRegistrationHistoryRows> }>({ key: "[]", rows: EMPTY_ROWS });
   return useMemo(() => {
     void revision;
-    if (!companyId || isAuthTeardownActive()) return [];
-    try { return pendingRegistrationHistoryRows(source.getOwnedHistoryRegistrations(companyId, jobId), isDefinitelyOffline()); }
-    catch { return []; } // A damaged journal is diagnosed separately; history remains readable.
+    let rows: ReturnType<typeof pendingRegistrationHistoryRows> = EMPTY_ROWS;
+    if (companyId && !isAuthTeardownActive()) {
+      try { rows = pendingRegistrationHistoryRows(source.getOwnedHistoryRegistrations(companyId, jobId), isDefinitelyOffline()); }
+      catch { rows = EMPTY_ROWS; } // A damaged journal is diagnosed separately; history remains readable.
+    }
+    let key: string;
+    try { key = rows.length ? JSON.stringify(rows) : "[]"; } catch { key = `${Math.random()}`; }
+    if (key === previous.current.key) return previous.current.rows;
+    previous.current = { key, rows };
+    return rows;
   }, [companyId, jobId, ownerId, revision, source]);
 }
+
+const EMPTY_ROWS: ReturnType<typeof pendingRegistrationHistoryRows> = [];

@@ -336,6 +336,7 @@
     "test:navigation-audit-489": "node scripts/test-navigation-audit-489.mjs",
     "test:operational-goals-489": "npm --prefix functions run build && node --import ./scripts/guard-loopback-network.mjs ./node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only firestore --project demo-nvu-v36-4-staging \"GCLOUD_PROJECT=demo-nvu-v36-4-staging node --import ./scripts/guard-loopback-network.mjs functions/scripts/test-operational-goals.cjs\"",
     "test:retained-navigation-489-ui": "node scripts/test-retained-navigation-489-ui.mjs",
+    "test:workspace-scroll-restore-716-ui": "node scripts/test-workspace-scroll-restore-716-ui.mjs",
     "test:trip-history-retention-489-ui": "node scripts/test-trip-history-retention-489-ui.mjs",
     "test:workspace-audit-489-ui": "NVU_AUDIT_489_UI=true node scripts/test-central-gestao-approved-ui.mjs",
     "test:dark-theme-490": "node scripts/test-dark-theme-490.mjs",

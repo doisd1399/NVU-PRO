@@ -1,4 +1,5 @@
 import { isRendered } from "../lib/rendered";
+import { fluidityNoteActive, fluiditySwipeCommit, fluiditySwipeEnd, fluiditySwipeRelease, fluiditySwipeStart } from "../lib/fluidityMeter";
 import { scheduleBackgroundWork } from "../lib/backgroundWork";
 import { measureOperationalSpacing } from "../lib/operationalSpacing";
 import { useEffect, useLayoutEffect, useRef } from "react";
@@ -263,6 +264,7 @@ export function WorkspaceSwipeNavigation() {
   // A rota mudou (pelo arraste ou por outro caminho): o React já mostrou a página nova e ocultou a anterior neste commit;
   // tira os ajustes temporários antes da pintura (a rolagem já foi restaurada pelo WorkspaceScrollMemory).
   useLayoutEffect(() => {
+    fluidityNoteActive(navigation.active || "");
     const arrival = pending.current;
     if (arrival) {
       pending.current = null;
@@ -540,6 +542,7 @@ export function WorkspaceSwipeNavigation() {
       frame = 0;
       const g = gesture;
       gesture = null;
+      if (g?.recognized) fluiditySwipeEnd();
       if (g && restoreAll) restore(g, () => false);
     };
     const interrupt = () => {
@@ -613,6 +616,7 @@ export function WorkspaceSwipeNavigation() {
           if (g.dock) save(g, g.dock, ["translate"]);
         }
         document.documentElement.classList.add("nvu-pager-active");
+        fluiditySwipeStart(g.active);
       }
       if (event?.cancelable) event.preventDefault();
       g.samples.push({ x: sample.x, t: sample.t });
@@ -694,16 +698,20 @@ export function WorkspaceSwipeNavigation() {
         && (interactive || Math.abs(raw) >= span(g) * 0.18 || Math.abs(velocity) >= 0.45);
       if (!commit || !nextId) {
         // Volta: as duas páginas retornam juntas e a vizinha é ocultada de novo.
-        void settle(g, false, velocity).then(() => { if (!g.cancelled) { restore(g, () => false); resumeGesture.current?.(); } });
+        fluiditySwipeRelease(null);
+        void settle(g, false, velocity).then(() => { fluiditySwipeEnd(); if (!g.cancelled) { restore(g, () => false); resumeGesture.current?.(); } });
         return;
       }
+      fluiditySwipeRelease(nextId);
       const select = () => {
-        if (g.cancelled) return;
+        if (g.cancelled) { fluiditySwipeEnd(); return; }
         if (latest.current.active !== g.active || hasDialog()) {
           queued = null;
+          fluiditySwipeEnd();
           restore(g, () => false);
           return;
         }
+        fluiditySwipeCommit();
         pending.current = {
           id: nextId,
           finish: () => restore(g, node => node === g.neighbor || node === g.current),

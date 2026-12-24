@@ -1,5 +1,6 @@
 import { onBootPhase, readBootSchedulerState } from "./bootScheduler";
 import { isBackgroundWorkPaused, readBackgroundWorkState, type BackgroundWorkEntry } from "./backgroundWork";
+import { allFluidityRecords, clearFluidityRecords, startFluidityMeter, summarizeFluidity } from "./fluidityMeter";
 
 /**
  * Medições de desempenho NO APARELHO (somente locais; nada é enviado a servidor).
@@ -159,6 +160,7 @@ export function notePerfRouteRestored(): void {
 export function startPerfTelemetry(appVersion: string): void {
   if (started || typeof window === "undefined") return;
   started = true;
+  try { startFluidityMeter(); } catch { /* medição opcional */ }
   const launch = detectLaunch();
   const nav = navigator as Navigator & { deviceMemory?: number };
   current = {
@@ -321,6 +323,7 @@ export function notePerfDataSnapshot(label: string, docs: number, ms: number, re
 
 export function clearPerfSessions(): void {
   try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* opcional */ }
+  clearFluidityRecords();
   if (current) {
     current = { ...current, bootLongTasks: emptyWindow(), resumes: [], longTaskTimeline: [], interactions: [], longFrames: [], backgroundWork: [], dataSnapshots: [] };
     persist();
@@ -341,5 +344,7 @@ export function exportPerfReport(): string {
     boot: readBootSchedulerState(),
     backgroundWork: readBackgroundWorkState(),
     sessions: readPerfSessions(),
+    // 1.0.716 B151: quadros por gesto (arraste, toque na dock, abertura e volta ao app), resumo e registros.
+    fluidity: (() => { const records = allFluidityRecords(); return { summary: summarizeFluidity(records), records }; })(),
   }, null, 2);
 }

@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { ManagementDialog } from "./management/ManagementDialog";
 import { clearPerfSessions, exportPerfReport, readPerfSessions, type PerfSessionRecord } from "../../lib/perfTelemetry";
 import { isBackgroundWorkPaused, setBackgroundWorkPaused } from "../../lib/backgroundWork";
+import { summarizeFluidity, type FluiditySummaryRow } from "../../lib/fluidityMeter";
 import { functions } from "../../lib/firebase";
 import { httpsCallable } from "../../lib/regionalCallable";
 import "./management/ManagementDashboard.css";
@@ -11,6 +12,14 @@ import "./management/SeniorSheets.css";
 import "./SeniorRota.css";
 
 const seconds = (ms: number) => `${(ms / 1000).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
+const fluidityKindLabel: Record<string, string> = { swipe: "Arraste para", dock: "Dock para", resume: "Volta ao app em", boot: "Abertura (8 s)" };
+const fluidityLine = (row: FluiditySummaryRow) => [
+  `${row.count}×`,
+  `pior quadro ${row.worstMedianMs} ms (90%: ${row.worstP90Ms} ms)`,
+  `${row.withJankPct}% com travada`,
+  row.kind === "swipe" ? `arraste ${row.dragMedianMs ?? "—"} · soltar ${row.animMedianMs ?? "—"} · troca ${row.commitMedianMs ?? "—"} ms` : "",
+  row.tapMedianMs != null ? `toque→página ${row.tapMedianMs} ms` : "",
+].filter(Boolean).join(" · ");
 const launchLabel: Record<string, string> = { cold: "a frio", reload: "recarga", "restored-after-background": "volta (o Android tinha fechado)" };
 
 /** Copia mesmo onde a área de transferência assíncrona não está disponível (WebView antigo). */
@@ -91,6 +100,7 @@ export function PerfReportSheet({ onClose }: { onClose: () => void }) {
   const sessions = useMemo(() => readPerfSessions(), [tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const session: PerfSessionRecord | undefined = sessions[sessions.length - 1];
   const report = useMemo(() => (showRaw ? exportPerfReport() : ""), [showRaw, tick]);
+  const fluidity = useMemo(() => summarizeFluidity(), [tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const slowTaps = (session?.interactions || []).filter(item => item.type !== "pointerup").slice().sort((a, b) => b.durationMs - a.durationMs).slice(0, 6);
   const frames = (session?.longFrames || []).slice().sort((a, b) => b.durationMs - a.durationMs).slice(0, 6);
@@ -136,6 +146,13 @@ export function PerfReportSheet({ onClose }: { onClose: () => void }) {
             </li>)}</ul> : <p className="nvu-perf-hint">Sem travadas acima de 120 ms nos primeiros 30 s (ou o WebView não informa).</p>}
           </section>
         </>}
+        <section className="nvu-senior-group" aria-label="Fluidez" data-testid="senior-perf-fluidity">
+          <h3>Fluidez por gesto</h3>
+          <p className="nvu-perf-hint">Quadros medidos em cada arraste, toque na dock, abertura e volta ao app. Abaixo de 50 ms o olho não percebe travada.</p>
+          {fluidity.length ? <ul className="nvu-perf-list">{fluidity.map((row, index) => <li key={index}>
+            <strong>{fluidityKindLabel[row.kind] || row.kind}{row.to ? ` ${row.to}` : ""}</strong><span>{fluidityLine(row)}</span>
+          </li>)}</ul> : <p className="nvu-perf-hint">Ainda sem gestos medidos neste aparelho.</p>}
+        </section>
         <section className="nvu-senior-group" aria-label="Teste">
           <h3>Teste</h3>
           <label className="nvu-senior-action nvu-perf-toggle">

@@ -3703,3 +3703,17 @@ html.dark:root:not([data-nvu-arena-hero=photo]) body .nvu-workspace-shell.nvu-wo
   pointer-events: none !important;
   translate: 0 -100%;
 }
+
+/* 1.0.716 B151: listas longas nas páginas retidas. A regra acima (1.0.704) e a do arraste deixam todos os cartões
+ * visíveis para que nada apareça vazio quando a página volta ou desliza; com isso o Histórico/Atividade (31 cartões,
+ * ~2.100 elementos) recalculava o estilo da lista inteira em cada entrada (~200 ms três vezes no laboratório).
+ * Os 8 primeiros cartões (mais de duas telas) continuam sempre prontos; do 9º em diante só são desenhados perto da
+ * tela e guardam a altura real ("auto") depois de desenhados, então a rolagem e a posição não mudam. */
+html:root body [data-nvu-retained-route] .nvu-trip-card.nvu-content-auto:nth-child(n+9 of .nvu-trip-card),
+html.nvu-pager-active [data-nvu-swipe-page] .nvu-trip-card.nvu-content-auto:nth-child(n+9 of .nvu-trip-card) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 175px;
+}
+html.nvu-pager-active [data-nvu-swipe-page] .nvu-central-job-list > .nvu-central-operation:nth-child(n+9 of .nvu-central-operation) {
+  content-visibility: auto;
+}

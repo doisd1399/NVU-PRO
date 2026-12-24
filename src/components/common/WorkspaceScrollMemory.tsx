@@ -34,7 +34,15 @@ export function WorkspaceScrollMemory({ scope }: { scope: string }) {
     // Ler ou mudar a rolagem aqui força o layout da página nova inteira dentro do commit (até ~190 ms com
     // CPU lenta, medido no Ranking). Só rola quando a posição muda de fato.
     if (target !== null && target !== lastKnown.current) {
-      window.scrollTo({ top: target, behavior: "auto" });
+      // 1.0.716 B151: aplicada depois de todos os efeitos deste commit (microtarefa, ainda antes da pintura). Aqui a
+      // página nova ainda está estacionada (RetainedWorkspaceOutlet a libera depois, no mesmo commit) ou posicionada
+      // pelo arraste, sem altura no documento: rolar agora cortava a posição (voltar ao Histórico pela dock abria no
+      // topo; pelo arraste, alguns cartões acima do ponto mostrado na prévia).
+      const restoreKey = key;
+      queueMicrotask(() => {
+        if (previousKey.current !== restoreKey) return;
+        window.scrollTo({ top: target, behavior: "auto" });
+      });
       lastKnown.current = target;
     }
     let visibleOffset = lastKnown.current;
