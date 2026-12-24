@@ -1,4 +1,5 @@
 import { downloadPhotoBlob } from "./photoDownload";
+import { lastUserInputAt } from "../lib/backgroundWork";
 
 type Record = { key: string; viewerId: string; url: string; blob: Blob; savedAt: number; usedAt: number };
 type Ready = Record & { src: string };
@@ -12,6 +13,35 @@ export const displayImageKey = (viewerId: string, url: string) => JSON.stringify
 export const displayImageViewer = () => viewer;
 export function subscribeDisplayViewer(listener: () => void) { viewerListeners.add(listener); return () => { viewerListeners.delete(listener); }; }
 const remote = (url: string) => /^https?:\/\//i.test(url);
+
+/**
+ * B157 no aparelho: ao entrar no Ranking, 608 ms de script atribuídos ao fim de uma leitura do disco de imagens. Cada
+ * foto que ficava pronta avisava a tela na hora, uma por uma, e esse aviso obrigava o React a redesenhar de imediato
+ * (interrompendo o desenho da página que estava entrando e refazendo-o de uma vez, sem pausas).
+ * Agora os avisos são juntados e entregues numa única vez, logo depois — esperando o toque ou o arraste entre páginas
+ * terminar, por no máximo NOTIFY_MAX_WAIT_MS. As fotos continuam as mesmas; só o momento da troca é organizado.
+ */
+const NOTIFY_DELAY_MS = 32, NOTIFY_QUIET_MS = 150, NOTIFY_RETRY_MS = 80, NOTIFY_MAX_WAIT_MS = 400;
+const pendingNotify = new Set<string>();
+let notifyTimer: ReturnType<typeof setTimeout> | null = null;
+let notifyQueuedAt = 0;
+const clock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+function userBusy() {
+  const pager = typeof document !== "undefined" && document.documentElement.classList.contains("nvu-pager-active");
+  return pager || clock() - lastUserInputAt() < NOTIFY_QUIET_MS;
+}
+function flushNotify() {
+  notifyTimer = null;
+  if (userBusy() && clock() - notifyQueuedAt < NOTIFY_MAX_WAIT_MS) { notifyTimer = setTimeout(flushNotify, NOTIFY_RETRY_MS); return; }
+  const keys = [...pendingNotify];
+  pendingNotify.clear();
+  keys.forEach(key => listeners.get(key)?.forEach(listener => listener()));
+}
+function notify(key: string) {
+  if (!listeners.get(key)?.size) return;
+  pendingNotify.add(key);
+  if (!notifyTimer) { notifyQueuedAt = clock(); notifyTimer = setTimeout(flushNotify, NOTIFY_DELAY_MS); }
+}
 function open(): Promise<IDBDatabase> {
   if (!database) database = new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open("nvu-display-images-v1", 1);
@@ -49,7 +79,7 @@ function remember(row: Record): string {
     if (listeners.get(key)?.size) continue;
     memory.delete(key); URL.revokeObjectURL(value.src);
   }
-  listeners.get(row.key)?.forEach(listener => listener());
+  notify(row.key);
   return next.src;
 }
 export function readDisplayImage(viewerId: string, url: string): string {
@@ -154,7 +184,7 @@ export async function cachedDisplayImage(viewerId: string, url: string): Promise
 export async function repairDisplayImage(viewerId: string, url: string) {
   const key = displayImageKey(viewerId, url), row = memory.get(key);
   if (row) { URL.revokeObjectURL(row.src); memory.delete(key); }
-  listeners.get(key)?.forEach(listener => listener());
+  notify(key);
   try { await access<void>("readwrite", (s, done) => { s.delete(key); done(); }); } catch { /* optional */ }
   return cacheDisplayImage(viewerId, url, true);
 }

@@ -51,6 +51,8 @@ import type { DriverProfileView } from "../../../components/driver/DriverProfile
 import type { RankingAggregatePeriodType } from "../../../lib/rankingAggregates";
 import { canManageCompanyProfile } from "../../../lib/companyProfileDescription";
 
+const noScopeChange = () => undefined;
+
 function CompanyTab({
   isEditingProp,
   setIsEditingProp,
@@ -187,6 +189,14 @@ function CompanyTab({
   // Resultados card of the Resumo: the company's trips as the Resultados page counts them, computed only when it is opened.
   const getCompanyResultTrips = useCallback(() => filterAndSortTripHistory(historicoTrips, { periodPreset: "todos" })
     .map(trip => applySimulatorCurrencyContext(trip, allCompanies as Record<string, unknown>[], simulators as Record<string, unknown>[])), [historicoTrips, allCompanies, simulators]);
+  // Objeto estável: novo a cada redesenho desta página, ele desfazia o React.memo do cartão de desempenho (≈40
+  // redesenhos do cartão inteiro durante a abertura, no laboratório).
+  const canEditCompanyProfile = canManageCompanyProfile(currentUser?.id || "", activeCompany, memberships || [], seniorCompanyId);
+  const companyProfilePresentation = useMemo(() => ({
+    kind: "company" as const, view: profileView, periodType: profilePeriod, onPeriodChange: setProfilePeriod,
+    onScopeChange: noScopeChange, viewerId: currentUser?.id || "", company: activeCompany, canEdit: canEditCompanyProfile,
+    results: { getTrips: getCompanyResultTrips, loading: companyTripsLoading },
+  }), [activeCompany, canEditCompanyProfile, companyTripsLoading, currentUser?.id, getCompanyResultTrips, profilePeriod, profileView]);
   const [internalIsEditing, setInternalIsEditing] = useState(false);
 
   useEffect(() => {
@@ -848,10 +858,7 @@ function CompanyTab({
       {canManageCompanyProfile(currentUser?.id || "", activeCompany, memberships, seniorCompanyId) &&
         <CompanyRecruitmentNotice companyId={activeCompanyId} applications={recruitmentApplications || []} requests={driverRequests || []} />}
       <CompanyPerformanceCard
-          profilePresentation={{ kind: "company", view: profileView, periodType: profilePeriod, onPeriodChange: setProfilePeriod,
-            onScopeChange: () => undefined, viewerId: currentUser?.id || "", company: activeCompany,
-            canEdit: canManageCompanyProfile(currentUser?.id || "", activeCompany, memberships, seniorCompanyId),
-            results: { getTrips: getCompanyResultTrips, loading: companyTripsLoading } }}
+          profilePresentation={companyProfilePresentation}
           historicoTrips={historicoTrips}
           companyId={activeCompanyId!}
           allCompanies={allCompanies}

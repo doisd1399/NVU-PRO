@@ -45,7 +45,10 @@ assert.equal(
   "posição exige confirmação comparativa; o calendário próprio permanece disponível",
 );
 assert.equal(
-  companyCard.includes("ownTripsLoading={companyTripsLoading}"),
+  // B158: o carregando da empresa continua passando ao resumo; soma-se só o preparo do histórico novo em segundo plano
+  // quando ainda não há nada da mesma empresa para mostrar.
+  companyCard.includes("const ownTripsLoading = companyTripsLoading || (!warm.current && cardTrips === NO_TRIPS);")
+    && companyCard.includes("ownTripsLoading={ownTripsLoading}"),
   true,
   "refresh de empresa sem dados ainda pode exibir loading local legítimo",
 );

@@ -11,10 +11,23 @@ export type HistoryMoneyGroup = {
 };
 
 /** One financial presentation policy for history, reports and profile cards. */
+// A leitura do valor e da moeda depende só da viagem (objeto que não é alterado, como em `normalizeTrip`): guardada por
+// viagem, o resumo do histórico inteiro não refaz a resolução da moeda de todas a cada nova conta.
+const moneyByTrip = new WeakMap<object, ReturnType<typeof parseTripMoneyRecord>>();
+const tripMoney = (trip: Record<string, unknown>) => {
+  if (typeof trip !== "object" || trip === null) return parseTripMoneyRecord(trip);
+  let money = moneyByTrip.get(trip);
+  if (!money) {
+    money = parseTripMoneyRecord(trip);
+    moneyByTrip.set(trip, money);
+  }
+  return money;
+};
+
 export function summarizeTripMoney(trips: Record<string, unknown>[]): HistoryMoneyGroup[] {
   const groups = new Map<string, HistoryMoneyGroup & { cents: number; valuedTrips: number; overflow: boolean }>();
   for (const trip of trips) {
-    const money = parseTripMoneyRecord(trip);
+    const money = tripMoney(trip);
     const comparable = money.currencyStatus === "known" && Boolean(money.currency);
     const key = comparable ? money.currency! : `${money.currencyStatus}:${money.currency || ""}`;
     const group = groups.get(key) || { currency: money.currency, currencyStatus: money.currencyStatus, currencySources: [],

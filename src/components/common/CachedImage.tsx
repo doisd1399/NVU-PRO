@@ -1,5 +1,27 @@
-import React, { forwardRef, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { forwardRef, startTransition, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cacheDisplayImage, cachedDisplayImage, displayImagesHydrated, displayImageViewer, readDisplayImage, repairDisplayImage, subscribeDisplayImage, subscribeDisplayViewer } from "../../services/displayImageStore";
+
+/**
+ * Cópia local desta foto. Lida na hora de desenhar (uma foto que já está na memória aparece no primeiro quadro, sem
+ * piscar); quando ela fica pronta depois, a troca entra como trabalho de baixa prioridade (`startTransition`), que não
+ * interrompe nem força a página que está entrando a ser redesenhada de uma vez — como fazia `useSyncExternalStore`.
+ */
+function useDisplayImage(viewer: string, src: string) {
+  const [, setVersion] = useState(0);
+  const value = readDisplayImage(viewer, src);
+  const rendered = useRef(value);
+  rendered.current = value;
+  useEffect(() => {
+    const check = () => {
+      if (readDisplayImage(viewer, src) !== rendered.current) startTransition(() => setVersion(version => version + 1));
+    };
+    const unsubscribe = subscribeDisplayImage(viewer, src, check);
+    // Pode ter ficado pronta entre o desenho e a inscrição.
+    check();
+    return unsubscribe;
+  }, [viewer, src]);
+  return value;
+}
 
 /**
  * Same img semantics, with persistent bytes reused across routes and app restarts.
@@ -11,7 +33,7 @@ import { cacheDisplayImage, cachedDisplayImage, displayImagesHydrated, displayIm
  */
 export const CachedImage = forwardRef<HTMLImageElement, React.ImgHTMLAttributes<HTMLImageElement>>(function CachedImage({ src = "", onError, onLoad, ...props }, ref) {
   const viewer = useSyncExternalStore(subscribeDisplayViewer, displayImageViewer, () => "public");
-  const cached = useSyncExternalStore(listener => subscribeDisplayImage(viewer, src, listener), () => readDisplayImage(viewer, src), () => "");
+  const cached = useDisplayImage(viewer, src);
   const repaired = useRef("");
   const [shownFor, setShownFor] = useState({ key: "", url: "" });
   const key = viewer + "\u0000" + src;

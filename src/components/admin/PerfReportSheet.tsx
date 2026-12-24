@@ -103,7 +103,7 @@ export function PerfReportSheet({ onClose }: { onClose: () => void }) {
   const fluidity = useMemo(() => summarizeFluidity(), [tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const slowTaps = (session?.interactions || []).filter(item => item.type !== "pointerup").slice().sort((a, b) => b.durationMs - a.durationMs).slice(0, 6);
-  const frames = (session?.longFrames || []).slice().sort((a, b) => b.durationMs - a.durationMs).slice(0, 6);
+  const frames = [...(session?.longFrames || []), ...(session?.lateLongFrames || [])].sort((a, b) => b.durationMs - a.durationMs).slice(0, 6);
   const work = session?.backgroundWork || [];
   const workMs = work.reduce((total, item) => total + item.totalMs, 0);
   const allData = session?.dataSnapshots || [];
@@ -144,7 +144,7 @@ export function PerfReportSheet({ onClose }: { onClose: () => void }) {
               <strong>{frame.durationMs} ms</strong>
               <span>aos {seconds(frame.atMs)} · bloqueou {frame.blockingMs} ms · desenho {frame.styleLayoutMs} ms</span>
               {frame.scripts.slice(0, 2).map((script, at) => <span key={at} className="nvu-perf-script">{script.ms} ms · {script.source} · {script.invoker}</span>)}
-            </li>)}</ul> : <p className="nvu-perf-hint">Sem travadas acima de 120 ms nos primeiros 30 s (ou o WebView não informa).</p>}
+            </li>)}</ul> : <p className="nvu-perf-hint">Sem travadas acima de 120 ms nos primeiros 30 s nem acima de 200 ms depois (ou o WebView não informa).</p>}
           </section>
         </>}
         <section className="nvu-senior-group" aria-label="Fluidez" data-testid="senior-perf-fluidity">

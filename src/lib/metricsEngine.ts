@@ -116,26 +116,109 @@ function getTripCompany(trip: NormalizedTrip | Record<string, unknown>, companie
   return companies.find((company) => String(company?.id) === String(tripCompanyId));
 }
 
+/** Lista vazia compartilhada: com `[]` novo a cada chamada o cache abaixo nunca seria reaproveitado. */
+const NO_ENTITIES: Record<string, unknown>[] = [];
+
+/**
+ * O perfil da empresa (e o Ranking, a Atividade, os Resultados) aplicava o contexto de moeda do simulador viagem por
+ * viagem, refazendo para cada uma a busca da empresa no catálogo, a resolução do simulador dela e a lista de apelidos:
+ * com o histórico inteiro (~2.600 viagens no aparelho) isso dava uma travada de 400–640 ms ao chegar o histórico.
+ * O resultado depende só da viagem (objeto que não é alterado, como em `normalizeTrip`) e dos dois catálogos recebidos,
+ * então ele é guardado por catálogo: a parte de cada empresa é resolvida uma vez e cada viagem, uma vez. A conta e a
+ * ordem das regras são as mesmas de antes (`getTripSimulatorId`, `getTripCompany` e os apelidos abaixo).
+ */
+type SimulatorCurrencyContext = {
+  companiesById: Map<string, Record<string, unknown>>;
+  simulatorsById: Map<string, Record<string, unknown>>;
+  /** Simulador resolvido da empresa; `null` quando ela não tem simulador e vale o da própria viagem. */
+  companySimulatorIds: Map<string, string | null>;
+  aliases: Map<string, string[]>;
+  results: WeakMap<object, NormalizedTrip>;
+};
+const simulatorCurrencyContexts = new WeakMap<object, WeakMap<object, SimulatorCurrencyContext>>();
+
+function simulatorCurrencyContextFor(companies: Record<string, unknown>[], simulators: Record<string, unknown>[]) {
+  let bySimulators = simulatorCurrencyContexts.get(companies);
+  if (!bySimulators) {
+    bySimulators = new WeakMap();
+    simulatorCurrencyContexts.set(companies, bySimulators);
+  }
+  let context = bySimulators.get(simulators);
+  if (!context) {
+    // Primeiro item com o id, como no `find` de antes.
+    const companiesById = new Map<string, Record<string, unknown>>();
+    companies.forEach((company) => {
+      const key = String(company?.id);
+      if (!companiesById.has(key)) companiesById.set(key, company);
+    });
+    const simulatorsById = new Map<string, Record<string, unknown>>();
+    simulators.forEach((item) => {
+      const key = String(item?.id || "");
+      if (!simulatorsById.has(key)) simulatorsById.set(key, item);
+    });
+    context = { companiesById, simulatorsById, companySimulatorIds: new Map(), aliases: new Map(), results: new WeakMap() };
+    bySimulators.set(simulators, context);
+  }
+  return context;
+}
+
+const SIMULATOR_CONTEXT_FIELDS = ["simulatorCode", "simulatorName", "simulatorKey", "simulator", "simulatorId", "simuladorCodigo", "simuladorNome", "simuladorKey", "simulador", "simuladorId", "gameCode", "packageId"];
+
 export function applySimulatorCurrencyContext(
   trip: NormalizedTrip,
   companies: Record<string, unknown>[],
   simulators: Record<string, unknown>[],
 ): NormalizedTrip {
-  const simulatorId = getTripSimulatorId(trip, companies, simulators);
+  const context = simulatorCurrencyContextFor(companies, simulators);
+  const cacheable = typeof trip === "object" && trip !== null;
+  const cached = cacheable ? context.results.get(trip) : undefined;
+  if (cached) return cached;
+  const result = computeSimulatorCurrencyContext(trip, companies, simulators, context);
+  if (cacheable) context.results.set(trip, result);
+  return result;
+}
+
+function computeSimulatorCurrencyContext(
+  trip: NormalizedTrip,
+  companies: Record<string, unknown>[],
+  simulators: Record<string, unknown>[],
+  context: SimulatorCurrencyContext,
+): NormalizedTrip {
+  const tripRecord = trip as Record<string, unknown>;
+  // = getTripCompany
+  const tripCompanyId = getCanonicalTripCompanyId(trip);
+  const companyKey = tripCompanyId ? String(tripCompanyId) : "";
+  const company = tripCompanyId ? context.companiesById.get(companyKey) : undefined;
+  // = getTripSimulatorId: o simulador atual da empresa; o da viagem só quando a empresa não tem um.
+  let companySimulatorId: string | null | undefined;
+  if (company) {
+    companySimulatorId = context.companySimulatorIds.get(companyKey);
+    if (companySimulatorId === undefined) {
+      companySimulatorId = hasSimulatorIdentity(company) ? resolveSimulatorId(company, simulators, companies) : null;
+      context.companySimulatorIds.set(companyKey, companySimulatorId);
+    }
+  }
+  const simulatorId = typeof companySimulatorId === "string"
+    ? companySimulatorId
+    : hasSimulatorIdentity(tripRecord) ? resolveSimulatorId(tripRecord, simulators, companies) : "";
   if (!simulatorId) return trip;
-  const simulator = simulators.find((item) => String(item?.id || "") === simulatorId);
-  const company = getTripCompany(trip, companies);
-  const contextAliases = [
-    readEntityText(simulator, "code"), readEntityText(simulator, "slug"), readEntityText(simulator, "key"),
-    readEntityText(simulator, "name"), readEntityText(simulator, "label"), readEntityText(simulator, "title"),
-    readEntityText(company, "simulatorCode"), readEntityText(company, "simuladorCodigo"),
-    readEntityText(company, "simulatorName"), readEntityText(company, "simuladorNome"),
-    readEntityText(company, "simulatorKey"), readEntityText(company, "simuladorKey"), simulatorId,
-  ].filter(Boolean);
+  const aliasKey = `${company ? `c:${companyKey}` : "-"}\u0000${simulatorId}`;
+  let contextAliases = context.aliases.get(aliasKey);
+  if (!contextAliases) {
+    const simulator = context.simulatorsById.get(simulatorId);
+    contextAliases = [
+      readEntityText(simulator, "code"), readEntityText(simulator, "slug"), readEntityText(simulator, "key"),
+      readEntityText(simulator, "name"), readEntityText(simulator, "label"), readEntityText(simulator, "title"),
+      readEntityText(company, "simulatorCode"), readEntityText(company, "simuladorCodigo"),
+      readEntityText(company, "simulatorName"), readEntityText(company, "simuladorNome"),
+      readEntityText(company, "simulatorKey"), readEntityText(company, "simuladorKey"), simulatorId,
+    ].filter(Boolean);
+    context.aliases.set(aliasKey, contextAliases);
+  }
   if (!contextAliases.length) return trip;
 
   const currencyRecord: Record<string, unknown> = { ...trip };
-  const simulatorFields = ["simulatorCode", "simulatorName", "simulatorKey", "simulator", "simulatorId", "simuladorCodigo", "simuladorNome", "simuladorKey", "simulador", "simuladorId", "gameCode", "packageId"];
+  const simulatorFields = SIMULATOR_CONTEXT_FIELDS;
   contextAliases.forEach((alias) => {
     const emptyField = simulatorFields.find((field) => !String(currencyRecord[field] ?? "").trim());
     if (emptyField) currencyRecord[emptyField] = alias;
@@ -222,8 +305,8 @@ function createTripSimulatorMatcher(
 export function filterTripsBySimulator(
   trips: NormalizedTrip[],
   simulatorId?: string,
-  companies: Record<string, unknown>[] = [],
-  simulators: Record<string, unknown>[] = [],
+  companies: Record<string, unknown>[] = NO_ENTITIES,
+  simulators: Record<string, unknown>[] = NO_ENTITIES,
 ) {
   // Undefined remains a generic no-filter mode for shared metric helpers. The
   // explicit cross-simulator UI option is still represented only by `all`.
@@ -247,10 +330,12 @@ export function getFilteredTrips(
   motorista?: string, // Motorista name or ID filter
   simulators?: Record<string, unknown>[],
 ) {
+  const companyList = companies || NO_ENTITIES;
+  const simulatorList = simulators || NO_ENTITIES;
   const matchesSimulator = createTripSimulatorMatcher(
     simulatorId,
-    companies || [],
-    simulators || [],
+    companyList,
+    simulatorList,
   );
 
   return trips.filter((trip) => {
@@ -278,7 +363,7 @@ export function getFilteredTrips(
     }
 
     return true;
-  }).map((trip) => applySimulatorCurrencyContext(trip, companies || [], simulators || []));
+  }).map((trip) => applySimulatorCurrencyContext(trip, companyList, simulatorList));
 }
 
 export function calculateWeeklyMetrics(

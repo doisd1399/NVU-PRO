@@ -52,6 +52,9 @@ export type PerfSessionRecord = {
   backgroundWork?: BackgroundWorkEntry[];
   /** 1.0.716 B135: quadros longos (> 120 ms) dos primeiros 30 s com os scripts que os ocuparam (Long Animation Frames). */
   longFrames?: PerfLongFrameRecord[];
+  /** B158: depois dos primeiros 30 s, os quadros mais pesados da sessão inteira (≥ 200 ms; os 24 maiores), com os
+   *  scripts — ex.: entrar no perfil da empresa depois de o histórico carregar. */
+  lateLongFrames?: PerfLongFrameRecord[];
   /** O teste "pausar trabalho em segundo plano" estava ligado nesta sessão. */
   backgroundPaused?: boolean;
   /** 1.0.716 B136: respostas do histórico de viagens: fonte (campo, nunca o id), quantas viagens, quanto custou e para quantas telas. */
@@ -69,7 +72,7 @@ export type PerfSessionRecord = {
 
 /** Uma resposta de dados processada no app. `label` nomeia só a coleção e o campo; nenhum dado ou id é guardado. */
 export type PerfDataSnapshotRecord = { atMs: number; label: string; docs: number; ms: number; readers: number };
-const MAX_DATA_SNAPSHOTS = 40;
+const MAX_DATA_SNAPSHOTS = 80;
 
 /** Um quadro longo: quando, quanto durou, quanto bloqueou o toque e o que rodou (arquivo e função do app, nunca dados). */
 export type PerfLongFrameRecord = {
@@ -91,8 +94,13 @@ const MAX_INTERACTIONS = 60;
 const LONG_FRAME_WINDOW_MS = 30_000;
 const LONG_FRAME_MIN_MS = 120;
 const MAX_LONG_FRAMES = 40;
+/** B158: a exportação do B157 encheu rotas e respostas de dados antes do fim da sessão, e sem os scripts das travadas
+ *  depois de 30 s não dava para saber o que rodou ao entrar no perfil da empresa. */
+const LATE_FRAME_MIN_MS = 200;
+const MAX_LATE_FRAMES = 24;
+const LATE_FRAME_PERSIST_MS = 3_000;
 const MAX_TAPS = 80;
-const MAX_ROUTES = 40;
+const MAX_ROUTES = 80;
 /** B154: gravação periódica no começo: uma sessão que o Android encerra sem aviso ainda deixa o que aconteceu. */
 const EARLY_PERSIST_EVERY_MS = 2_000;
 const EARLY_PERSIST_UNTIL_MS = 30_000;
@@ -121,6 +129,13 @@ function readStored(): PerfSessionRecord[] {
   } catch {
     return [];
   }
+}
+
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+/** Grava logo depois (uma vez a cada poucos segundos): uma sessão encerrada pelo Android sem aviso não perde a travada. */
+function schedulePersist() {
+  if (persistTimer) return;
+  persistTimer = setTimeout(() => { persistTimer = null; persist(); }, LATE_FRAME_PERSIST_MS);
 }
 
 function persist() {
@@ -219,9 +234,18 @@ export function startPerfTelemetry(appVersion: string): void {
         if (!current) return;
         const entry = raw as PerformanceEntry & { blockingDuration?: number; renderStart?: number; styleAndLayoutStart?: number;
           scripts?: Array<{ duration: number; invoker?: string; invokerType?: string; sourceURL?: string; sourceFunctionName?: string; sourceCharPosition?: number }> };
-        if (entry.startTime > LONG_FRAME_WINDOW_MS || entry.duration < LONG_FRAME_MIN_MS) continue;
-        const stored = current.longFrames || (current.longFrames = []);
-        if (stored.length >= MAX_LONG_FRAMES) continue;
+        const late = entry.startTime > LONG_FRAME_WINDOW_MS;
+        if (entry.duration < (late ? LATE_FRAME_MIN_MS : LONG_FRAME_MIN_MS)) continue;
+        const stored = late ? current.lateLongFrames || (current.lateLongFrames = []) : current.longFrames || (current.longFrames = []);
+        if (!late && stored.length >= MAX_LONG_FRAMES) continue;
+        if (late && stored.length >= MAX_LATE_FRAMES) {
+          // Fica com os maiores: sai o mais curto, se este for maior que ele.
+          let shortest = 0;
+          stored.forEach((frame, index) => { if (frame.durationMs < stored[shortest].durationMs) shortest = index; });
+          if (stored[shortest].durationMs >= entry.duration) continue;
+          stored.splice(shortest, 1);
+        }
+        if (late) schedulePersist();
         const end = entry.startTime + entry.duration;
         stored.push({
           atMs: Math.round(entry.startTime),
@@ -378,7 +402,7 @@ export function clearPerfSessions(): void {
   try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* opcional */ }
   clearFluidityRecords();
   if (current) {
-    current = { ...current, bootLongTasks: emptyWindow(), resumes: [], longTaskTimeline: [], interactions: [], longFrames: [], backgroundWork: [], dataSnapshots: [], taps: [], routes: [] };
+    current = { ...current, bootLongTasks: emptyWindow(), resumes: [], longTaskTimeline: [], interactions: [], longFrames: [], lateLongFrames: [], backgroundWork: [], dataSnapshots: [], taps: [], routes: [] };
     persist();
   }
 }
