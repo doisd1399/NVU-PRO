@@ -26,6 +26,7 @@ const testClass="com.nvu.operacional.ProTemporaryCaptureOrientationInstrumentati
 const names=[
   "legacySizingIsRecorded",
   "driverResultScreenIsConfirmedByTheProductionReader",
+  "driverPaymentDialogIsConfirmedByTheProductionReader",
   "reportedContentSizeReadsTheLyingResultAndConfirmsIt",
   "letterboxedFrameIsRealignedAndTheResultConfirmed",
 ];
@@ -50,6 +51,7 @@ try {
   assert.doesNotMatch(xml,/<(?:failure|error)(?:\s|>)/i);
   assert.match(log,/temporaryCaptureOrientation case=legacy/);
   assert.match(log,/driverResultScreen semantic=true/);
+  assert.match(log,/driverPaymentDialog semantic=true/);
   assert.match(log,/temporaryCaptureOrientation case=reported/);
   assert.match(log,/temporaryCaptureOrientation case=realigned/);
   console.log("PASS: temporary bubble capture reads the lying GTO result (reported size and realignment); legacy sizing reproduces the failure");

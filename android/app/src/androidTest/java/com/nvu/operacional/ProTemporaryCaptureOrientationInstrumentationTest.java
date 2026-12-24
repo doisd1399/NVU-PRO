@@ -116,6 +116,36 @@ public class ProTemporaryCaptureOrientationInstrumentationTest {
         }
     }
 
+    /**
+     * The driver's payment dialog: GTO shows "Voce recebeu R$ 29.419,00 / OK" after "Receber", and the
+     * bubble tapped on it used to end with "A tela de conclusão não foi confirmada" (the driver's own
+     * frame, with that very message on top). Read by the production crops, recognizer and rules, it
+     * must now be confirmed as R$ 29.419,00, with no bonus and no conflicting value.
+     */
+    @Test public void driverPaymentDialogIsConfirmedByTheProductionReader() throws Exception {
+        Bitmap screen;
+        try (java.io.InputStream in = inst.getContext().getAssets().open("gto-payment-2712x1220.png")) {
+            screen = android.graphics.BitmapFactory.decodeStream(in);
+        }
+        TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        try {
+            Attempt attempt = readLikeTheService(recognizer, screen);
+            boolean semantic = SimpleAutomationService.isLikelyResultReceiptText(KEY, attempt.evidence);
+            String detail = "semantic=" + semantic + " cents=" + attempt.cents
+                + " bonus=" + GtoResultOcrConsensusPolicy.rewardedBonusEvidence(attempt.reads)
+                + " mismatch=" + GtoResultOcrConsensusPolicy.gtoPaymentMismatch(attempt.evidence)
+                + " ocr=[" + attempt.evidence.replace('\n', '|') + "]";
+            Log.i(TAG, "driverPaymentDialog " + detail);
+            assertTrue("The payment dialog must count as the result screen: " + detail, semantic);
+            assertEquals("R$ 29.419,00 must be confirmed: " + detail, Long.valueOf(2941900L), attempt.cents);
+            assertNull("No bonus: " + detail, GtoResultOcrConsensusPolicy.rewardedBonusEvidence(attempt.reads));
+            assertNull("No conflicting value: " + detail, GtoResultOcrConsensusPolicy.gtoPaymentMismatch(attempt.evidence));
+        } finally {
+            recognizer.close();
+            screen.recycle();
+        }
+    }
+
     /** Fix, Android 14+: the reader takes Android's own captured-content size. */
     @Test public void reportedContentSizeReadsTheLyingResultAndConfirmsIt() throws Exception {
         assertTrue("The captured-content size is reported from Android 14 on", Build.VERSION.SDK_INT >= 34);

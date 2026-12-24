@@ -3,6 +3,8 @@ package com.nvu.operacional;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
 
@@ -382,5 +384,65 @@ public class GtoResultOcrConsensusPolicyTest {
         assertEquals("EUR", GtoResultOcrConsensusPolicy.toe3Currency("Renda total", "€ 3.934", "- € 214"));
         assertEquals("", GtoResultOcrConsensusPolicy.toe3Currency("3.934"));
         assertEquals("", GtoResultOcrConsensusPolicy.toe3Currency("€ 3.934", "US$ 3.934"));
+    }
+
+    // Driver report (GTO, Sala CK763): the bubble was tapped on the payment dialog that GTO shows after
+    // "Receber". Every read was refused with "A tela de conclusão não foi confirmada" and no PRO option
+    // could finish the trip, because only "Concluído / Valor a receber" counted as the result screen.
+    private static final String GTO_PAYMENT_MODAL = "Voce recebeu R$ 29.419,00\nOK";
+    private static final String GTO_PAYMENT_FULL_FRAME = "Sala: CK763\n0 km/h\n10:00\nFPS\n34\n118\nkm/h\nDesligado\n"
+        + "A tela de conclusão não foi confirmada.\nMantenha o resultado aberto e tente novamente.\n"
+        + "Voce recebeu RS 29.419,00\nOK\nD\nN\nD2\nR";
+
+    @Test
+    public void gtoPaymentDialogOfTheDriverIsResultEvidenceWithItsAmount() {
+        assertTrue(GtoResultOcrConsensusPolicy.isGtoPaymentDialog(GTO_PAYMENT_MODAL));
+        assertTrue(GtoResultOcrConsensusPolicy.isGtoPaymentDialog(GTO_PAYMENT_FULL_FRAME));
+        assertTrue(GtoResultOcrConsensusPolicy.isGtoPaymentDialog("Você recebeu R$ 29.419,00"));
+        assertTrue(GtoResultOcrConsensusPolicy.isGtoPaymentDialog("Vocerecebeu R$29.419,00\nOK"));
+        assertTrue(GtoResultOcrConsensusPolicy.isGtoPaymentDialog("Voce recebeu\nR$ 29.419,00\nOK"));
+        assertEquals(Long.valueOf(2941900L), GtoResultOcrConsensusPolicy.extractAmountCents("global-truck", GTO_PAYMENT_MODAL));
+        assertEquals(Long.valueOf(2941900L), GtoResultOcrConsensusPolicy.extractAmountCents("global-truck", GTO_PAYMENT_FULL_FRAME));
+        assertEquals(Long.valueOf(2941900L), GtoResultOcrConsensusPolicy.extractAmountCents("global-truck", "Vocerecebeu R$29.419,00"));
+        // The same two-region agreement as the result dialog: one read is never enough.
+        assertEquals(Long.valueOf(2941900L), GtoResultOcrConsensusPolicy.findConsensusAmount("global-truck", GTO_PAYMENT_MODAL, "Voce recebeu R$ 29.419,00"));
+        assertNull(GtoResultOcrConsensusPolicy.findConsensusAmount("global-truck", GTO_PAYMENT_MODAL, ""));
+        assertNull(GtoResultOcrConsensusPolicy.findConsensusAmount("global-truck", GTO_PAYMENT_MODAL, "Voce recebeu R$ 29.479,00"));
+        assertEquals(Long.valueOf(2941900L), GtoResultOcrConsensusPolicy.findFastPathAmountPair("global-truck",
+            "Voce recebeu R$ 29.419,00", "Voce recebeu RS 29.419,00", GTO_PAYMENT_MODAL, GTO_PAYMENT_FULL_FRAME));
+        assertEquals("BRL", GtoResultOcrConsensusPolicy.extractCurrency("global-truck", GTO_PAYMENT_MODAL));
+        assertNull(GtoResultOcrConsensusPolicy.rewardedBonusEvidence(java.util.Arrays.asList(GTO_PAYMENT_MODAL, GTO_PAYMENT_FULL_FRAME)));
+        assertNull(GtoResultOcrConsensusPolicy.gtoPaymentMismatch(GTO_PAYMENT_FULL_FRAME));
+    }
+
+    @Test
+    public void gtoPaymentDialogNeverAcceptsBonusAdOrOtherSentences() {
+        assertFalse(GtoResultOcrConsensusPolicy.isGtoPaymentDialog("Voce recebeu R$ 500,00 de bonus diario\nOK"));
+        assertFalse(GtoResultOcrConsensusPolicy.isGtoPaymentDialog("Voce recebeu R$ 4.992,00\nValor dobrado\nOK"));
+        assertFalse(GtoResultOcrConsensusPolicy.isGtoPaymentDialog("Voce recebeu R$ 4.992,00\nRecompensa do anuncio\nOK"));
+        assertFalse(GtoResultOcrConsensusPolicy.isGtoPaymentDialog("Voce recebeu R$ 1.000,00 de Fulano\nOK"));
+        assertFalse(GtoResultOcrConsensusPolicy.isGtoPaymentDialog("Parabens! Voce recebeu R$ 1.000,00"));
+        assertFalse(GtoResultOcrConsensusPolicy.isGtoPaymentDialog("Voce recebeu\nOK"));
+        assertFalse(GtoResultOcrConsensusPolicy.isGtoPaymentDialog("Voce recebeu R$ 0,00\nOK"));
+        assertFalse(GtoResultOcrConsensusPolicy.isGtoPaymentDialog(""));
+        assertFalse(GtoResultOcrConsensusPolicy.isGtoPaymentDialog(null));
+    }
+
+    @Test
+    public void gtoPaymentDifferentFromTheResultDialogIsADoubledPayout() {
+        String bothDialogs = "Concluido\nValor a receber: R$ 2.496,00\nReceber\nDobrar valor (ADS)\nVoce recebeu R$ 4.992,00\nOK";
+        assertNotNull(GtoResultOcrConsensusPolicy.gtoPaymentMismatch(bothDialogs));
+        assertNull(GtoResultOcrConsensusPolicy.gtoPaymentMismatch(
+            "Concluido\nValor a receber: R$ 2.496,00\nReceber\nVoce recebeu R$ 2.496,00\nOK"));
+        assertNull(GtoResultOcrConsensusPolicy.gtoPaymentMismatch("Concluido\nValor a receber: R$ 2.496,00\nReceber"));
+        // With both dialogs read, the result dialog's value is the one extracted.
+        assertEquals(Long.valueOf(249600L), GtoResultOcrConsensusPolicy.extractAmountCents("global-truck", bothDialogs));
+    }
+
+    @Test
+    public void submissionGateStillRequiresTheCanonicalGtoReceipt() {
+        assertFalse(GtoResultOcrConsensusPolicy.isSemanticallyComplete("global-truck", GTO_PAYMENT_MODAL));
+        assertTrue(GtoResultOcrConsensusPolicy.isSemanticallyComplete("global-truck", "CONCLUÍDO\nVALOR A RECEBER: BRL 29.419,00"));
+        assertTrue(GtoResultOcrConsensusPolicy.isSemanticallyComplete("global-truck", "CONCLUÍDO\nVALOR A RECEBER:  29.419,00"));
     }
 }

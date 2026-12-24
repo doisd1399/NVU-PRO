@@ -37,6 +37,76 @@ final class GtoResultOcrConsensusPolicy {
 
 
     /**
+     * GTO pays a delivery in two dialogs: first "Concluído / Valor a receber: R$ X" with the buttons
+     * "Receber" and "Dobrar valor (ADS)", then, after "Receber", "Você recebeu R$ X" with "OK". The
+     * temporary bubble only starts reading when the driver taps it, so a driver who had already tapped
+     * "Receber" left only the second dialog on screen: every read was refused ("A tela de conclusão não
+     * foi confirmada. Mantenha o resultado aberto") while the first dialog could no longer be reopened,
+     * and no PRO option could finish the trip. The payment dialog is the game's own confirmation of the
+     * payout, so it is result-screen evidence too; the amount still needs the same agreement of two
+     * independent reads. Wording of a doubled value, an ad or a bonus never counts as this dialog.
+     */
+    static final String GTO_PAYMENT_LABEL = "VOCE RECEBEU";
+
+    /** The whole line is the payment sentence: nothing before "Você recebeu", nothing after the amount. */
+    private static final java.util.regex.Pattern GTO_PAYMENT_LINE = java.util.regex.Pattern.compile(
+        "(?m)^[ ]*VOCE[ ]*RECEBEU[ ]*:?\\s*(?:R[ ]*\\$|RS|BRL|EUR|€|US[ ]*\\$|\\$)?[ ]*"
+            + "([0-9]+(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2})?)[ ]*$");
+
+    static boolean isGtoPaymentDialog(String rawText) {
+        String lines = Normalizer.normalize(rawText == null ? "" : rawText, Normalizer.Form.NFD)
+            .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
+            .toUpperCase(Locale.ROOT)
+            .replaceAll("[\\t\\x0B\\f\\r ]+", " ");
+        java.util.regex.Matcher line = GTO_PAYMENT_LINE.matcher(lines);
+        boolean paid = false;
+        while (line.find()) {
+            Long cents = parseAmountCents(line.group(1));
+            if (cents != null && cents > 0L) { paid = true; break; }
+        }
+        if (!paid) return false;
+        String compact = lines.replaceAll("\\s+", "");
+        return !(compact.contains("DOBRA") || compact.contains("ANUNCIO") || compact.contains("BONUS")
+            || compact.contains("BONIFICA") || compact.contains("RECOMPENSA"));
+    }
+
+    /**
+     * When one capture saw BOTH dialogs, the paid value must be the value of the result dialog. A
+     * different payment (typically twice the value after "Dobrar valor (ADS)") is a doubled payout and
+     * is refused like any other bonus. Returns a short description, or null when nothing conflicts.
+     */
+    static String gtoPaymentMismatch(String rawText) {
+        String normalized = gtoText(normalize(rawText));
+        Set<Long> due = amountsAfter(normalized, "VALOR A RECEBER");
+        Set<Long> paid = amountsAfter(normalized, GTO_PAYMENT_LABEL);
+        if (due.isEmpty() || paid.isEmpty()) return null;
+        for (Long cents : paid) if (due.contains(cents)) return null;
+        return "valor recebido " + formatAmountCents(paid.iterator().next())
+            + " diferente do valor a receber " + formatAmountCents(due.iterator().next());
+    }
+
+    private static Set<Long> amountsAfter(String normalized, String label) {
+        Set<Long> found = new LinkedHashSet<>();
+        int from = normalized.indexOf(label);
+        while (from >= 0) {
+            String tail = normalized.substring(from + label.length(), Math.min(normalized.length(), from + label.length() + 100));
+            java.util.regex.Matcher amount = java.util.regex.Pattern
+                .compile("(?:R\\$|EUR|BRL|€|\\$)?\\s*([0-9]+(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2})?)").matcher(tail);
+            if (amount.find()) {
+                Long cents = parseAmountCents(amount.group(1));
+                if (cents != null && cents > 0L) found.add(cents);
+            }
+            from = normalized.indexOf(label, from + 1);
+        }
+        return found;
+    }
+
+    /** OCR can glue the words of "Você recebeu"; give the label back the space it is matched with. */
+    private static String gtoText(String normalized) {
+        return normalized.replace("VOCERECEBEU", GTO_PAYMENT_LABEL);
+    }
+
+    /**
      * Returns a canonical BRL/EUR amount candidate bound to the simulator's
      * earnings label. The candidate is returned as integer cents so different
      * OCR spellings cannot be mistaken for different values.
@@ -47,7 +117,9 @@ final class GtoResultOcrConsensusPolicy {
         if ("toe-3".equals(simulatorKey)) return extractToe3AmountCents(normalized);
         String[] labels;
         if ("global-truck".equals(simulatorKey)) {
-            labels = new String[]{"VALOR A RECEBER"};
+            // "Valor a receber" first: when both dialogs were read, the result dialog's value wins.
+            normalized = gtoText(normalized);
+            labels = new String[]{"VALOR A RECEBER", GTO_PAYMENT_LABEL};
         } else if ("toe-3".equals(simulatorKey)) {
             labels = new String[]{"RENDA TOTAL", "GANHOS"};
         } else {
@@ -482,8 +554,8 @@ final class GtoResultOcrConsensusPolicy {
     }
 
     static String extractCurrency(String simulatorKey, String rawText) {
-        String normalized = normalize(rawText);
-        String[] labels = "global-truck".equals(simulatorKey) ? new String[]{"VALOR A RECEBER"}
+        String normalized = "global-truck".equals(simulatorKey) ? gtoText(normalize(rawText)) : normalize(rawText);
+        String[] labels = "global-truck".equals(simulatorKey) ? new String[]{"VALOR A RECEBER", GTO_PAYMENT_LABEL}
             : "toe-3".equals(simulatorKey) ? new String[]{"RENDA TOTAL", "GANHOS"}
             : new String[]{"GANHOS DA VIAGEM", "TOTAL"};
         Set<String> currencies = new LinkedHashSet<>();

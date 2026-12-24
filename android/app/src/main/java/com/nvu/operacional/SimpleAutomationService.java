@@ -1010,7 +1010,7 @@ public final class SimpleAutomationService extends Service implements ProReceipt
             .putBoolean("captureUiHidden", true)
             .putString("lastEvent", "Captura de recebimento pendente")
             .putLong("captureRequestedAt", System.currentTimeMillis())
-            .remove("captureFrameWallAt").remove("captureImageHash").remove("capturePerceptualHash").remove("captureFullOcrHash")
+            .remove("captureFrameWallAt").remove("captureImageHash").remove("capturePerceptualHash").remove("captureFullOcrHash").remove("captureResultScreen")
             .putString("captureSimulatorObservation", foregroundConfirmed ? "identified" :
                 (!observedPackage.isEmpty() && !"unknown".equals(observedPackage) && !"observed-other".equals(observedPackage)
                     && !context.getPackageName().equals(observedPackage) ? "divergent" : "indeterminate"))
@@ -2601,16 +2601,25 @@ public final class SimpleAutomationService extends Service implements ProReceipt
             // Judged read by read (never on the merged lines) and only on proof of money: see the policy.
             String bonusEvidence = GtoResultOcrConsensusPolicy.rewardedBonusEvidence(
                 captureOcrReads.isEmpty() ? java.util.Collections.singletonList(merged) : captureOcrReads);
+            if (bonusEvidence == null && "global-truck".equals(simulatorKey)) {
+                bonusEvidence = GtoResultOcrConsensusPolicy.gtoPaymentMismatch(merged);
+            }
             if (bonusEvidence != null) {
                 android.util.Log.w(PRO_TIMING_TAG, "stage=bonus_refused " + bonusEvidence);
                 failCapture("Resultado com bônus ou valor dobrado não pode ser registrado (" + bonusEvidence + ").");
                 return;
             }
+            // Which GTO dialog proved the result: kept on the device for the PRO diagnostic only.
+            String resultScreen = "global-truck".equals(simulatorKey)
+                && !GtoResultOcrConsensusPolicy.normalize(merged).replace(" ", "").contains("VALORARECEBER")
+                ? "GTO_PAYMENT_DIALOG" : "RESULT_DIALOG";
+            android.util.Log.i(PRO_TIMING_TAG, "stage=result_screen " + resultScreen);
             String receipt = "global-truck".equals(simulatorKey) ? "CONCLUÍDO\n" : "";
             String currency = GtoResultOcrConsensusPolicy.extractCurrency(simulatorKey, merged);
             // TOE 3: the value cell crop carries the currency sign but no label to bind it to.
             if (currency.isEmpty() && "toe-3".equals(simulatorKey)) currency = GtoResultOcrConsensusPolicy.toe3Currency(merged);
-            prefs.edit().putString("captureFullOcrHash", hashDiagnosticText(merged)).apply();
+            prefs.edit().putString("captureFullOcrHash", hashDiagnosticText(merged))
+                .putString("captureResultScreen", resultScreen).apply();
             finishCapture(receipt + canonicalLabel + ": " + currency + " " + canonicalAmount);
             return;
         }
@@ -2662,7 +2671,10 @@ public final class SimpleAutomationService extends Service implements ProReceipt
             .trim();
         String compact = normalized.replace(" ", "");
         if ("global-truck".equals(simulatorKey)) {
-            return compact.contains("CONCLUIDO") && compact.contains("VALORARECEBER");
+            // GTO pays in two dialogs ("Concluído / Valor a receber", then "Você recebeu R$ X / OK"
+            // after "Receber"); the bubble may only be tapped once the second one is on screen.
+            return (compact.contains("CONCLUIDO") && compact.contains("VALORARECEBER"))
+                || GtoResultOcrConsensusPolicy.isGtoPaymentDialog(text);
         }
         if ("toe-3".equals(simulatorKey)) {
             return GtoResultOcrConsensusPolicy.isToe3ResultScreen(text);
