@@ -1,6 +1,7 @@
 import { onBootPhase, readBootSchedulerState } from "./bootScheduler";
 import { isBackgroundWorkPaused, readBackgroundWorkState, type BackgroundWorkEntry } from "./backgroundWork";
 import { allFluidityRecords, clearFluidityRecords, startFluidityMeter, summarizeFluidity } from "./fluidityMeter";
+import { NVU_FOREGROUND_ROUTE_EVENT } from "./foregroundRoute";
 
 /**
  * Medições de desempenho NO APARELHO (somente locais; nada é enviado a servidor).
@@ -55,6 +56,15 @@ export type PerfSessionRecord = {
   backgroundPaused?: boolean;
   /** 1.0.716 B136: respostas do histórico de viagens: fonte (campo, nunca o id), quantas viagens, quanto custou e para quantas telas. */
   dataSnapshots?: PerfDataSnapshotRecord[];
+  /**
+   * B154: TODO toque que chegou à página (pointerdown), mesmo os rápidos que o Event Timing não registra: [quando,
+   * alvo (rótulo fixo), tela]. Se a pessoa tocou e nada aparece aqui, o toque parou antes do app (Android/WebView).
+   */
+  taps?: Array<[number, string, string]>;
+  /** B154: cada troca de tela (só o caminho da rota, sem ids): [quando, caminho]. */
+  routes?: Array<[number, string]>;
+  /** B154: último momento em que esta sessão estava viva (gravado a cada 2 s no primeiro meio minuto). */
+  aliveAtMs?: number;
 };
 
 /** Uma resposta de dados processada no app. `label` nomeia só a coleção e o campo; nenhum dado ou id é guardado. */
@@ -81,6 +91,11 @@ const MAX_INTERACTIONS = 60;
 const LONG_FRAME_WINDOW_MS = 30_000;
 const LONG_FRAME_MIN_MS = 120;
 const MAX_LONG_FRAMES = 40;
+const MAX_TAPS = 80;
+const MAX_ROUTES = 40;
+/** B154: gravação periódica no começo: uma sessão que o Android encerra sem aviso ainda deixa o que aconteceu. */
+const EARLY_PERSIST_EVERY_MS = 2_000;
+const EARLY_PERSIST_UNTIL_MS = 30_000;
 
 /** Só o nome do arquivo (sem endereço completo nem parâmetros) e a função: identifica o módulo do app que rodou. */
 function scriptSource(url: unknown, fn: unknown, position: unknown): string {
@@ -250,6 +265,39 @@ export function startPerfTelemetry(appVersion: string): void {
     // WebView sem Event Timing: os demais números continuam válidos.
   }
 
+  // B154: todo toque que chega à página, mesmo sem resposta visível, e cada troca de tela.
+  try {
+    window.addEventListener("pointerdown", (event) => {
+      if (!current) return;
+      const taps = current.taps || (current.taps = []);
+      if (taps.length >= MAX_TAPS) return;
+      taps.push([Math.round(safeNow()), describeTarget(event.target as Element | null), safeRoutePath(window.location.pathname)]);
+    }, { capture: true, passive: true });
+  } catch { /* opcional */ }
+  const noteRoute = () => {
+    if (!current) return;
+    const routes = current.routes || (current.routes = []);
+    const path = safeRoutePath(window.location.pathname);
+    if (routes.length >= MAX_ROUTES || routes[routes.length - 1]?.[1] === path) return;
+    routes.push([Math.round(safeNow()), path]);
+  };
+  noteRoute();
+  try {
+    window.addEventListener(NVU_FOREGROUND_ROUTE_EVENT, noteRoute);
+    window.addEventListener("popstate", noteRoute);
+  } catch { /* opcional */ }
+  const earlyPersist = window.setInterval(() => {
+    if (!current) return;
+    const at = safeNow();
+    current.aliveAtMs = Math.round(at);
+    persist();
+    if (at >= EARLY_PERSIST_UNTIL_MS) window.clearInterval(earlyPersist);
+  }, EARLY_PERSIST_EVERY_MS);
+  // O Android pode congelar ou encerrar a página sem "visibilitychange": grava também nesses avisos.
+  for (const type of ["pagehide", "freeze"]) {
+    try { document.addEventListener(type, () => persist()); window.addEventListener(type, () => persist()); } catch { /* opcional */ }
+  }
+
   onBootPhase((event) => {
     if (!current) return;
     const state = readBootSchedulerState();
@@ -299,6 +347,11 @@ export function startPerfTelemetry(appVersion: string): void {
   try { (window as Window & { __nvuPerfReport?: () => string }).__nvuPerfReport = exportPerfReport; } catch { /* opcional */ }
 }
 
+/** Caminho da rota sem ids (segmentos longos ou com dígitos viram ":id"). */
+function safeRoutePath(pathname: string): string {
+  return String(pathname || "/").split("?")[0].split("/").map((part) => part.length > 18 || /\d/.test(part) ? ":id" : part).join("/").slice(0, 60) || "/";
+}
+
 /** Só rótulos fixos da interface (item da dock, ação da Central, tipo do elemento): nunca textos com nomes ou dados. */
 function describeTarget(target: Element | null | undefined): string {
   if (!target || typeof target.closest !== "function") return "?";
@@ -325,7 +378,7 @@ export function clearPerfSessions(): void {
   try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* opcional */ }
   clearFluidityRecords();
   if (current) {
-    current = { ...current, bootLongTasks: emptyWindow(), resumes: [], longTaskTimeline: [], interactions: [], longFrames: [], backgroundWork: [], dataSnapshots: [] };
+    current = { ...current, bootLongTasks: emptyWindow(), resumes: [], longTaskTimeline: [], interactions: [], longFrames: [], backgroundWork: [], dataSnapshots: [], taps: [], routes: [] };
     persist();
   }
 }

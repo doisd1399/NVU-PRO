@@ -29,6 +29,7 @@ import {
 } from "../../lib/scopedHistoryReadProjection";
 import { isWithinLaunchWindow } from "../../lib/bootScheduler";
 import { notePerfDataSnapshot } from "../../lib/perfTelemetry";
+import { lastUserInputAt, scheduleBackgroundWork } from "../../lib/backgroundWork";
 import { TRIP_METRIC_AT_QUERY_MARGIN_MS } from "../../../functions/src/tripMetricDate";
 
 /**
@@ -175,13 +176,49 @@ const snapshotMeta = (snapshot: QuerySnapshot): SharedSourceMeta => ({
  * da mais antiga"; historyBlockRanges): a união é exatamente a mesma consulta inteira. Para os leitores é UMA fonte: só recebem a resposta quando todos os blocos
  * responderam (a cobertura nunca fecha antes) e, depois disso, a cada mudança de qualquer bloco.
  */
+/** B154: quem quer saber as datas (metricAt) da leitura inteira quando ela fecha confirmada pelo servidor. */
+const historyBlockLearners = new WeakMap<Query[], (metricMs: number[]) => void>();
+/** B154: o próximo bloco só é aberto depois deste tempo sem toque: a leitura inteira não disputa o arraste. */
+const BLOCK_TOUCH_QUIET_MS = 450;
+
+/** Espera máxima por um momento sem toque: rolando sem parar, os dados chegam assim mesmo. */
+const TOUCH_QUIET_MAX_WAIT_MS = 2_500;
+/** Roda `run` quando não houver toque há `quietMs` (sem toque nenhum, na próxima tarefa), no máximo após 2,5 s. */
+function whenTouchQuiet(run: () => void, quietMs = BLOCK_TOUCH_QUIET_MS, deadline = performance.now() + TOUCH_QUIET_MAX_WAIT_MS): void {
+  const remaining = () => Math.min(quietMs - (performance.now() - lastUserInputAt()), deadline - performance.now());
+  setTimeout(() => {
+    if (remaining() > 0) whenTouchQuiet(run, quietMs, deadline);
+    else run();
+  }, Math.max(0, remaining()));
+}
+
 function listenInBlocks(
   blocks: Query[], label: string, isCurrent: () => boolean,
   deliver: (meta: SharedSourceMeta, process: () => SharedSourceResult) => void, onError: (error: unknown) => void,
 ): Unsubscribe {
   const parts: Array<{ meta: SharedSourceMeta; result: SharedSourceResult } | null> = blocks.map(() => null);
+  const lastSnapshots: Array<QuerySnapshot | null> = blocks.map(() => null);
+  const learn = historyBlockLearners.get(blocks);
+  let learned = false;
   const stops: Unsubscribe[] = [];
   let stopped = false;
+  const openWhenQuiet = (next: number) => whenTouchQuiet(() => open(next));
+  // Uma vez por leitura, quando todos os blocos responderam pelo servidor: as datas reais dão os blocos da próxima abertura.
+  const learnWhenConfirmed = () => {
+    if (!learn || learned || stopped || lastSnapshots.some((snapshot) => !snapshot || snapshot.metadata.fromCache)) return;
+    learned = true;
+    const snapshots = lastSnapshots.slice() as QuerySnapshot[];
+    scheduleBackgroundWork("historico:limites-dos-blocos", () => {
+      if (stopped) return;
+      const values: number[] = [];
+      for (const snapshot of snapshots) for (const doc of snapshot.docs) {
+        const value = doc.get("metricAt") as { toMillis?: () => number } | null | undefined;
+        const ms = typeof value?.toMillis === "function" ? value.toMillis() : NaN;
+        if (Number.isFinite(ms)) values.push(ms);
+      }
+      learn(values);
+    }, { priority: "low" });
+  };
   const stopAll = () => { stopped = true; stops.splice(0).forEach((stop) => stop()); };
   const combinedMeta = (): SharedSourceMeta => ({
     fromCache: parts.some((part) => part!.meta.fromCache),
@@ -219,6 +256,7 @@ function listenInBlocks(
     let converted: SharedSourceResult | undefined;
     stops.push(onSnapshot(blocks[index], { includeMetadataChanges: true }, (snapshot) => {
       if (stopped || !isCurrent()) return;
+      lastSnapshots[index] = snapshot;
       const meta = snapshotMeta(snapshot);
       const prior = converted;
       converted = undefined;
@@ -229,12 +267,13 @@ function listenInBlocks(
         notePerfDataSnapshot(`${label}:bloco`, result.docCount, performance.now() - startedAt, 1);
         parts[index] = { meta, result };
       };
-      if (!opened) { opened = true; setTimeout(() => open(index + 1), 0); }
+      if (!opened) { opened = true; openWhenQuiet(index + 1); }
       if (parts.every((part, at) => part || at === index)) {
         // Every block already answered: readers downgrade first, then this block is processed, then the union goes out.
         const previous = parts[index];
         parts[index] = { meta, result: previous?.result || { docCount: 0, normalized: EMPTY_NORMALIZED, storageUnavailable: false } };
         deliver(combinedMeta(), () => { processBlock(); return combinedResult(); });
+        learnWhenConfirmed();
       } else processBlock();
     }, (error) => { stopAll(); onError(error); }));
   };
@@ -251,6 +290,8 @@ function attachSharedHistorySource(
   let entry = sources.get(key);
   if (!entry) {
     const created: SharedSource = { consumers: new Set(), last: null, stop: null };
+    const built = buildQuery();
+    const wholeInBlocks = Array.isArray(built);
     entry = created;
     sources.set(key, created);
     const deliver = (meta: SharedSourceMeta, process: () => SharedSourceResult, readersOf?: (count: number) => void) => {
@@ -263,9 +304,10 @@ function attachSharedHistorySource(
       created.last = last;
       // Each reader finishes in its own task, so a tap can be handled between readers instead of after all of them.
       // A newer response supersedes this one; that response already started every reader again.
-      accepted.forEach((reader) => setTimeout(() => {
+      // B154: a união do histórico inteiro (milhares de viagens) espera o dedo parar antes de ir para as telas.
+      accepted.forEach((reader) => (wholeInBlocks ? whenTouchQuiet : (run: () => void) => setTimeout(run, 0))(() => {
         if (created.last === last && created.consumers.has(reader)) reader.finish(result);
-      }, 0));
+      }));
     };
     const failAll = (error: unknown) => {
       if (sources.get(key) === created) sources.delete(key);
@@ -274,7 +316,6 @@ function attachSharedHistorySource(
       created.consumers.clear();
       readers.forEach((reader) => reader.fail(error));
     };
-    const built = buildQuery();
     let converted: SharedSourceResult | undefined;
     created.stop = Array.isArray(built)
       ? listenInBlocks(built, label, () => sources.get(key) === created, (meta, process) => deliver(meta, process), failAll)
@@ -500,6 +541,108 @@ export function historyBlockRanges(oldestMs: number, nowMs: number, totalTrips: 
   }
   ranges.push({ toMs: upper });
   return ranges;
+}
+
+/** B154: cada bloco aprendido traz ~150 viagens (uma resposta de ~150 no aparelho fica perto de um quadro de 150 ms). */
+export const LEARNED_BLOCK_TARGET_TRIPS = 150;
+
+/**
+ * B154: blocos pelas datas REAIS das viagens (aprendidas na última leitura inteira confirmada), não pela média. Com a
+ * média, os meses movimentados viravam blocos enormes (no aparelho: 613, 887 e 389 viagens; uma resposta de 887 travou
+ * a tela ~420 ms). Devolve os limites (do mais novo ao mais antigo) que deixam cerca de `target` viagens por bloco.
+ */
+export function learnedHistoryBlockBounds(metricMs: number[], target = LEARNED_BLOCK_TARGET_TRIPS): number[] {
+  const values = metricMs.filter((value) => Number.isFinite(value)).sort((a, b) => b - a);
+  const step = Math.max(target, Math.ceil(values.length / (HISTORY_BLOCK_MAX_BLOCKS - 1)));
+  const bounds: number[] = [];
+  for (let at = step - 1; at < values.length - 1; at += step) {
+    const bound = values[at];
+    if (!bounds.length || bound < bounds[bounds.length - 1]) bounds.push(bound);
+  }
+  return bounds;
+}
+
+/** Limites → blocos que cobrem a linha do tempo inteira: "do limite mais novo em diante", os intervalos e "antes do último". */
+export function historyRangesFromBounds(bounds: number[]): Array<{ fromMs?: number; toMs?: number }> {
+  if (!bounds.length) return [{}];
+  const ranges: Array<{ fromMs?: number; toMs?: number }> = [{ fromMs: bounds[0] }];
+  for (let at = 1; at < bounds.length; at++) ranges.push({ fromMs: bounds[at], toMs: bounds[at - 1] });
+  ranges.push({ toMs: bounds[bounds.length - 1] });
+  return ranges;
+}
+
+const LEARNED_BOUNDS_KEY = "nvu.history-block-bounds.v1";
+const MAX_PERIOD_CUTS = 96;
+/** Lista de limites válida: números finitos, do mais novo ao mais antigo, sem repetição. */
+function validBounds(stored: unknown, max: number): number[] | null {
+  if (!Array.isArray(stored) || !stored.length || stored.length > max) return null;
+  for (let at = 0; at < stored.length; at++) {
+    if (typeof stored[at] !== "number" || !Number.isFinite(stored[at]) || (at > 0 && !(stored[at] < stored[at - 1]))) return null;
+  }
+  return stored as number[];
+}
+function readLearnedEntry(key: string): { bounds?: unknown; cuts?: unknown } | null {
+  try {
+    return JSON.parse(globalThis.localStorage?.getItem(LEARNED_BOUNDS_KEY) || "{}")?.[key] || null;
+  } catch {
+    return null;
+  }
+}
+/** Limites da leitura inteira (todos juntos cobrem a linha do tempo inteira). */
+function readLearnedBounds(key: string): number[] | null {
+  return validBounds(readLearnedEntry(key)?.bounds, HISTORY_BLOCK_MAX_BLOCKS);
+}
+/** Pontos de corte conhecidos (leitura inteira + leituras por período) para dividir um período em blocos menores. */
+function readLearnedCuts(key: string): number[] {
+  const entry = readLearnedEntry(key);
+  return [...(validBounds(entry?.bounds, HISTORY_BLOCK_MAX_BLOCKS) || []), ...(validBounds(entry?.cuts, MAX_PERIOD_CUTS) || [])];
+}
+function updateLearned(key: string, change: (entry: Record<string, unknown>) => void): void {
+  try {
+    const storage = globalThis.localStorage;
+    if (!storage) return;
+    const all = JSON.parse(storage.getItem(LEARNED_BOUNDS_KEY) || "{}") || {};
+    const entry = all[key] && typeof all[key] === "object" ? all[key] : {};
+    change(entry);
+    entry.savedAt = Date.now();
+    all[key] = entry;
+    // Só as 6 empresas mais recentes deste aparelho.
+    const kept = Object.entries(all).sort((a: any, b: any) => (b[1]?.savedAt || 0) - (a[1]?.savedAt || 0)).slice(0, 6);
+    storage.setItem(LEARNED_BOUNDS_KEY, JSON.stringify(Object.fromEntries(kept)));
+  } catch {
+    // Sem armazenamento: a próxima abertura usa os blocos pela média, como antes.
+  }
+}
+function saveLearnedBounds(key: string, metricMs: number[]): void {
+  updateLearned(key, (entry) => { entry.bounds = learnedHistoryBlockBounds(metricMs); entry.trips = metricMs.length; });
+}
+/** Uma leitura por período ensina os cortes daquele período; os de fora do período continuam como estavam. */
+function saveLearnedPeriodCuts(key: string, metricMs: number[], startMs: number, endMs: number): void {
+  updateLearned(key, (entry) => {
+    const inside = learnedHistoryBlockBounds(metricMs).filter((cut) => cut > startMs && cut < endMs);
+    const outside = (validBounds(entry.cuts, MAX_PERIOD_CUTS) || []).filter((cut) => cut <= startMs || cut >= endMs);
+    entry.cuts = [...new Set([...inside, ...outside])].sort((a, b) => b - a).slice(0, MAX_PERIOD_CUTS);
+  });
+}
+
+/**
+ * B154: divide os blocos de um período nos cortes conhecidos que caem DENTRO de cada bloco. Os blocos continuam
+ * contíguos e cobrem exatamente o mesmo período (só ficam menores); no máximo `maxBlocks` blocos.
+ */
+export function splitRangesAtCuts(ranges: Array<{ fromMs: number; toMs: number }>, cuts: number[], maxBlocks = HISTORY_BLOCK_MAX_BLOCKS): Array<{ fromMs: number; toMs: number }> {
+  const sorted = [...new Set(cuts.filter((cut) => Number.isFinite(cut)))].sort((a, b) => b - a);
+  const out: Array<{ fromMs: number; toMs: number }> = [];
+  for (const range of ranges) {
+    let upper = range.toMs;
+    for (const cut of sorted) {
+      if (cut >= upper || cut <= range.fromMs) continue;
+      out.push({ fromMs: cut, toMs: upper });
+      upper = cut;
+    }
+    out.push({ fromMs: range.fromMs, toMs: upper });
+  }
+  // Cortes demais (período muito longo): fica a divisão por mês, como antes.
+  return out.length <= maxBlocks ? out : ranges;
 }
 
 /**
@@ -890,13 +1033,17 @@ export function listenCanonicalTripsForScope(
       if (cancelled || closed) return;
       if (proven) {
         windowedSources.add(source);
-        const blocks = periodBlockRanges(window.startMs, window.endMs).map(({ fromMs, toMs }) => query(
+        // B154: os meses movimentados viram vários blocos, nos cortes aprendidos neste aparelho (mesmo período no total).
+        const learnedKey = `${authenticatedUserId}|${companyId}`;
+        const blocks = splitRangesAtCuts(periodBlockRanges(window.startMs, window.endMs), readLearnedCuts(learnedKey)).map(({ fromMs, toMs }) => query(
           collection(firestore, "historico_viagens"),
           where("companyId", "==", companyId),
           where("metricAt", ">=", Timestamp.fromMillis(fromMs)),
           where("metricAt", "<", Timestamp.fromMillis(toMs)),
         ));
-        stop = listenSource(source, () => blocks.length === 1 ? blocks[0] : blocks, `@metricAt:${window.key}`, "periodo");
+        historyBlockLearners.set(blocks, (metricMs) => saveLearnedPeriodCuts(learnedKey, metricMs, window.startMs, window.endMs));
+        // Sempre em blocos (mesmo um só): a resposta confirmada ensina os cortes da próxima abertura.
+        stop = listenSource(source, () => blocks, `@metricAt:${window.key}`, "periodo");
       } else {
         windowFallbackSources.add(source);
         stop = listenSource(source, buildQuery);
@@ -916,10 +1063,14 @@ export function listenCanonicalTripsForScope(
         if (oldestMs === null) { stop = listenSource(source, buildQuery); return; }
         const trips = collection(firestore, "historico_viagens");
         const total = provenTripCounts.get(`companyId|${companyId}`) ?? 0;
-        const blocks = historyBlockRanges(oldestMs, Date.now(), total).map(({ fromMs, toMs }) => query(trips,
+        // B154: os blocos aprendidos na última leitura inteira deste aparelho; sem eles, pela média (como antes).
+        const learnedKey = `${authenticatedUserId}|${companyId}`;
+        const ranges = readLearnedBounds(learnedKey);
+        const blocks = (ranges ? historyRangesFromBounds(ranges) : historyBlockRanges(oldestMs, Date.now(), total)).map(({ fromMs, toMs }) => query(trips,
           where("companyId", "==", companyId),
           ...(fromMs !== undefined ? [where("metricAt", ">=", Timestamp.fromMillis(fromMs))] : []),
           ...(toMs !== undefined ? [where("metricAt", "<", Timestamp.fromMillis(toMs))] : [])));
+        historyBlockLearners.set(blocks, (metricMs) => saveLearnedBounds(learnedKey, metricMs));
         // Same key for every whole reader of this company: they share the blocks as they shared the single listener.
         stop = listenSource(source, () => blocks, "@blocos");
       });

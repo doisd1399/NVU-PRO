@@ -128,6 +128,7 @@ export function PerfReportSheet({ onClose }: { onClose: () => void }) {
               <div><dt>Travadas (12 s)</dt><dd>{session.bootLongTasks.count} · {session.bootLongTasks.totalMs} ms · maior {session.bootLongTasks.maxMs} ms</dd></div>
               <div><dt>Aparelho</dt><dd>{session.cpuCores ?? "?"} núcleos · {session.deviceMemoryGb ?? "?"} GB</dd></div>
               <div><dt>Histórico de viagens</dt><dd>{data.length ? `${dataDocs} viagens · ${data.length} respostas · ${dataMs} ms${aliasCovered ? " · sem repetição" : ""}` : "—"}</dd></div>
+              <div><dt>Toques recebidos</dt><dd>{session.taps?.length ? `${session.taps.length} · primeiro em ${seconds(session.taps[0][0])}` : "—"}</dd></div>
               <div><dt>Trabalho de fundo</dt><dd>{session.backgroundPaused ? "pausado (teste)" : `${work.length} tarefas · ${workMs} ms`}</dd></div>
             </dl>
           </section>

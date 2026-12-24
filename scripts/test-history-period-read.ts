@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { collection, doc, getDocs, query, setDoc, Timestamp, where } from "firebase/firestore";
-import { historyBlockRanges, listenCanonicalTripsForScope, periodBlockRanges } from "../src/application/trip/CanonicalTripRealtimeFirebaseAdapter";
+import { historyBlockRanges, historyRangesFromBounds, learnedHistoryBlockBounds, listenCanonicalTripsForScope, periodBlockRanges, splitRangesAtCuts } from "../src/application/trip/CanonicalTripRealtimeFirebaseAdapter";
 import { getTripMetricDate } from "../src/lib/tripNormalizer";
 import {
   getTripMetricDateResult,
@@ -119,6 +119,39 @@ for (const [oldestDaysAgo, total] of [[0, 1], [3, 5], [180, 2400], [400, 300], [
 }
 console.log("history blocks: PASS");
 
+// 1b2. B154: blocos pelas datas reais (aprendidas na última leitura inteira). Cada viagem cai em exatamente um bloco,
+// nenhum bloco passa de ~150 viagens daquela leitura (meses movimentados viram vários blocos) e a linha do tempo inteira
+// continua coberta (viagens novas caem no primeiro bloco, sem fim; as anteriores à mais antiga, no último).
+{
+  const inRange = (ms: number, range: { fromMs?: number; toMs?: number }) => (range.fromMs === undefined || ms >= range.fromMs) && (range.toMs === undefined || ms < range.toMs);
+  const burst = (count: number, startMs: number, spanMs: number) => Array.from({ length: count }, () => startMs + Math.floor(rand() * spanMs));
+  const now = at("2026-12-23T15:00:00Z");
+  const cases: number[][] = [
+    [], [now], Array(500).fill(now - DAY), // todas no mesmo instante: um bloco só, sem bloco vazio
+    [...burst(887, now - 200 * DAY, 20 * DAY), ...burst(613, now - 120 * DAY, 15 * DAY), ...burst(40, now - 400 * DAY, 200 * DAY), ...burst(145, now - 10 * DAY, 10 * DAY)],
+    burst(20_000, now - 3 * 365 * DAY, 3 * 365 * DAY),
+  ];
+  for (const values of cases) {
+    const bounds = learnedHistoryBlockBounds(values);
+    for (let i = 1; i < bounds.length; i++) assert.ok(bounds[i] < bounds[i - 1], "limites do mais novo ao mais antigo");
+    const ranges = historyRangesFromBounds(bounds);
+    assert.equal(ranges[0].toMs, undefined); assert.equal(ranges.at(-1)!.fromMs, undefined);
+    for (let i = 1; i < ranges.length; i++) assert.equal(ranges[i].toMs, ranges[i - 1].fromMs, "blocos contíguos");
+    assert.ok(ranges.length <= 49, `no máximo 48 limites (${ranges.length})`);
+    const counts = ranges.map(() => 0);
+    for (const ms of [...values, now + 30 * DAY, 0]) {
+      const hits = ranges.filter(range => inRange(ms, range)).length;
+      assert.equal(hits, 1, "cada data em exatamente um bloco");
+    }
+    for (const ms of values) counts[ranges.findIndex(range => inRange(ms, range))]++;
+    const target = Math.max(150, Math.ceil(values.length / 47));
+    const distinct = new Set(values).size === values.length;
+    if (distinct) assert.ok(Math.max(0, ...counts) <= target, `bloco de ${Math.max(...counts)} viagens (alvo ${target})`);
+    if (values.length) assert.ok(counts.every((count, i) => count > 0 || i === 0 || i === ranges.length - 1), "nenhum bloco do meio vazio");
+  }
+}
+console.log("learned history blocks: PASS");
+
 // 1c. Período longo (Relatórios: mês atual + 3 anteriores) em blocos de um mês; até ~40 dias, uma consulta só.
 for (const [start, end, count] of [
   [at("2026-12-01T03:00:00Z"), at("2027-01-01T03:00:00Z"), 1],
@@ -132,6 +165,18 @@ for (const [start, end, count] of [
   assert.equal(blocks.at(-1)!.fromMs, start, "o mais antigo começa no início do período");
   for (let i = 1; i < blocks.length; i++) assert.equal(blocks[i].toMs, blocks[i - 1].fromMs, "blocos contíguos");
   assert.ok(blocks.every(block => block.fromMs < block.toMs), "nenhum bloco vazio");
+}
+// 1d. B154: o período dividido nos cortes aprendidos cobre exatamente o mesmo intervalo, em blocos contíguos.
+for (const [start, end] of [[at("2026-09-01T03:00:00Z"), at("2027-01-01T03:00:00Z")], [at("2026-12-01T03:00:00Z"), at("2027-01-01T03:00:00Z")]] as const) {
+  const monthly = periodBlockRanges(start, end);
+  const cuts = [start - DAY, start, end, end + DAY, ...Array.from({ length: 30 }, (_, i) => start + Math.floor((i + 0.5) * (end - start) / 30)), start + 3 * DAY, start + 3 * DAY];
+  const split = splitRangesAtCuts(monthly, cuts);
+  assert.equal(split[0].toMs, end); assert.equal(split.at(-1)!.fromMs, start);
+  for (let i = 1; i < split.length; i++) assert.equal(split[i].toMs, split[i - 1].fromMs, "blocos contíguos");
+  assert.ok(split.every(block => block.fromMs < block.toMs), "nenhum bloco vazio");
+  assert.ok(split.length > monthly.length && split.length <= 48, `${split.length} blocos`);
+  assert.deepEqual(splitRangesAtCuts(monthly, []), monthly, "sem cortes: como antes");
+  assert.deepEqual(splitRangesAtCuts(monthly, Array.from({ length: 200 }, (_, i) => start + (i + 1) * 3_600_000)), monthly, "cortes demais: como antes");
 }
 console.log("period blocks: PASS");
 
@@ -147,6 +192,26 @@ await env.withSecurityRulesDisabled(async ctx => {
 assert.equal(singleQueryIds.length, N);
 assert.deepEqual(full.trips.map(trip => String(trip.physicalDocumentId || trip.id)).sort(), singleQueryIds, "blocos = consulta única");
 console.log("full read", full.trips.length, "trips (blocos)");
+
+// 3b. B154: a próxima abertura usa os blocos aprendidos (datas reais da última leitura); o resultado é o mesmo.
+{
+  const memory = new Map<string, string>();
+  (globalThis as any).localStorage = { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => { memory.set(k, String(v)); }, removeItem: (k: string) => { memory.delete(k); } };
+  const metricMs = full.trips.map(trip => getTripMetricDate(trip).getTime());
+  // Alvo pequeno de propósito (40 viagens): força muitos blocos nesta base de teste de 450 viagens.
+  const bounds = learnedHistoryBlockBounds(metricMs, 40);
+  assert.ok(bounds.length >= 8, `${bounds.length} limites`);
+  memory.set("nvu.history-block-bounds.v1", JSON.stringify({ [`dono|${STAMPED}`]: { bounds, trips: metricMs.length, savedAt: Date.now() } }));
+  const learned = await read("dono", { companyId: STAMPED });
+  assert.equal(learned.cov.status, "complete");
+  assert.deepEqual(learned.trips.map(trip => String(trip.physicalDocumentId || trip.id)).sort(), singleQueryIds, "blocos aprendidos = consulta única");
+  // Limites estragados não são usados: volta aos blocos pela média, mesmo resultado.
+  memory.set("nvu.history-block-bounds.v1", JSON.stringify({ [`dono|${STAMPED}`]: { bounds: [1, 2, "x"] } }));
+  const broken = await read("dono", { companyId: STAMPED });
+  assert.deepEqual(broken.trips.map(trip => String(trip.physicalDocumentId || trip.id)).sort(), singleQueryIds, "limites inválidos = blocos pela média");
+  delete (globalThis as any).localStorage;
+  console.log("learned blocks read", learned.trips.length, "trips,", bounds.length + 1, "blocos");
+}
 
 // 4. Por período: os mesmos ids que a leitura inteira dá para o período, em meses, semanas e períodos personalizados.
 const windows: [string, number, number][] = [
@@ -171,6 +236,22 @@ for (const [label, start, end] of windows) {
     const t = tripMetricStamp(trip).metricAtMs;
     assert.ok(t >= start - margin && t <= end + margin, `${label}: só viagens do período e da margem`);
   }
+}
+
+// 4b. B154: com cortes aprendidos (meses movimentados divididos), cada período dá exatamente as mesmas viagens.
+{
+  const memory = new Map<string, string>();
+  (globalThis as any).localStorage = { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => { memory.set(k, String(v)); }, removeItem: (k: string) => { memory.delete(k); } };
+  const cuts = learnedHistoryBlockBounds(full.trips.map(trip => getTripMetricDate(trip).getTime()), 12);
+  memory.set("nvu.history-block-bounds.v1", JSON.stringify({ [`dono|${STAMPED}`]: { cuts: cuts.slice(0, 96), savedAt: Date.now() } }));
+  for (const [label, start, end] of windows) {
+    const windowed = await read("dono", { companyId: STAMPED, metricWindow: { startMs: start, endMs: end } });
+    assert.equal(windowed.cov.status, "complete", `${label} (cortes): completa`);
+    assert.equal(windowed.cov.metricWindow?.windowedSources, 1, `${label} (cortes): lida por período`);
+    assert.deepEqual(idsIn(windowed.trips, start, end), idsIn(full.trips, start, end), `${label} (cortes): mesmas viagens`);
+  }
+  delete (globalThis as any).localStorage;
+  console.log("períodos com cortes aprendidos: PASS", cuts.length, "cortes");
 }
 
 // 5. Empresa com uma viagem sem carimbo: a contagem prova que falta, e a leitura volta a ser inteira (como antes).

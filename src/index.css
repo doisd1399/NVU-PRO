@@ -3717,3 +3717,12 @@ html.nvu-pager-active [data-nvu-swipe-page] .nvu-trip-card.nvu-content-auto:nth-
 html.nvu-pager-active [data-nvu-swipe-page] .nvu-central-job-list > .nvu-central-operation:nth-child(n+9 of .nvu-central-operation) {
   content-visibility: auto;
 }
+
+/* B154: NVU News. Cada publicação (destaque + classificação) ocupa quase uma tela; ao entrar na página o estilo de
+ * todas era recalculado (~80–100 ms no aparelho). As 2 primeiras continuam sempre prontas; da 3ª em diante só são
+ * desenhadas perto da tela e guardam a altura real depois de desenhadas, então a rolagem e a posição não mudam. */
+html:root body [data-nvu-retained-route] .nvu-news-list > :nth-child(n+3 of .nvu-news-item, article),
+html.nvu-pager-active [data-nvu-swipe-page] .nvu-news-list > :nth-child(n+3 of .nvu-news-item, article) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
+}
