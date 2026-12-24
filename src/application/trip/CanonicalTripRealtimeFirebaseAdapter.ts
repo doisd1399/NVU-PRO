@@ -571,6 +571,95 @@ export function historyRangesFromBounds(bounds: number[]): Array<{ fromMs?: numb
   return ranges;
 }
 
+type HistoryRange = { fromMs?: number; toMs?: number };
+export type RangeCountOptions = { target?: number; maxBlocks?: number; maxCounts?: number; nowMs: number; minSpanMs?: number };
+/**
+ * B156: sem blocos aprendidos (primeira leitura inteira neste aparelho), os blocos pela média podiam trazer 613 e 887
+ * viagens de uma vez (aparelho: quadros de 400–630 ms). Antes de abrir as escutas, o servidor CONTA as viagens de cada
+ * bloco (sem baixar nenhuma); o bloco acima de `target` + 15% vira partes iguais no tempo, contadas de novo, até todos
+ * caberem, até o limite de blocos ou de contagens (no fim, vizinhos pequenos voltam a se juntar). Só divide intervalos: a união continua sendo a linha do tempo inteira,
+ * na mesma ordem (do mais novo ao mais antigo). O último bloco ("antes da mais antiga") não é contado nem dividido.
+ */
+export async function refineRangesByCount(
+  ranges: HistoryRange[],
+  countRange: (range: HistoryRange) => Promise<number>,
+  { target = LEARNED_BLOCK_TARGET_TRIPS, maxBlocks = HISTORY_BLOCK_MAX_BLOCKS, maxCounts = 64, nowMs, minSpanMs = 3_600_000 }: RangeCountOptions,
+): Promise<HistoryRange[]> {
+  type Item = { range: HistoryRange; count?: number };
+  // Folga de 15%: um bloco que já cabe nela não é dividido, e vizinhos pequenos que somados cabem nela se juntam.
+  const mergeCap = Math.round(target * 1.15);
+  let items: Item[] = ranges.map((range) => ({ range }));
+  let budget = maxCounts;
+  for (let level = 0; level < 8; level++) {
+    const pending = items.filter((item) => item.count === undefined && item.range.fromMs !== undefined);
+    if (!pending.length || pending.length > budget) break;
+    budget -= pending.length;
+    const counts = await Promise.all(pending.map((item) => countRange(item.range)));
+    pending.forEach((item, index) => { item.count = counts[index]; });
+    const next: Item[] = [];
+    let changed = false;
+    let total = items.length;
+    for (const item of items) {
+      const { fromMs, toMs } = item.range;
+      const parts = item.count !== undefined && fromMs !== undefined && item.count > mergeCap ? Math.ceil(item.count / target) : 1;
+      const upper = toMs ?? Math.max(nowMs, (fromMs ?? nowMs) + 1);
+      if (fromMs === undefined || parts <= 1 || upper - fromMs <= minSpanMs || total + parts - 1 > maxBlocks) {
+        next.push(item);
+        continue;
+      }
+      total += parts - 1;
+      changed = true;
+      const step = (upper - fromMs) / parts;
+      // Do mais novo ao mais antigo; o pedaço mais novo herda o "em diante" (sem fim) quando o bloco não tinha fim.
+      for (let part = parts - 1; part >= 0; part--) {
+        const from = part === 0 ? fromMs : Math.round(fromMs + step * part);
+        const to = part === parts - 1 ? toMs : Math.round(fromMs + step * (part + 1));
+        next.push({ range: to === undefined ? { fromMs: from } : { fromMs: from, toMs: to } });
+      }
+    }
+    items = next;
+    if (!changed) break;
+  }
+  // Partes iguais no tempo saem menores que o alvo onde a densidade é uniforme (163 → 2 × ~81): vizinhos contados que
+  // somados cabem no alvo (com 15% de folga) voltam a ser um bloco só, com menos idas ao servidor. Juntar vizinhos
+  // mantém a linha do tempo contígua.
+  const merged: Item[] = [];
+  for (const item of items) {
+    const last = merged[merged.length - 1];
+    if (last && last.count !== undefined && item.count !== undefined && item.range.fromMs !== undefined && last.count + item.count <= mergeCap) {
+      last.range = last.range.toMs === undefined ? { fromMs: item.range.fromMs } : { fromMs: item.range.fromMs, toMs: last.range.toMs };
+      last.count += item.count;
+      continue;
+    }
+    merged.push({ ...item, range: { ...item.range } });
+  }
+  return merged.map((item) => item.range);
+}
+
+const COUNTED_RANGES_TIMEOUT_MS = 3000;
+const countedRangeLookups = new WeakMap<Firestore, Map<string, Promise<HistoryRange[] | null>>>();
+/** Uma divisão por contagem por empresa na sessão (todos os leitores do histórico inteiro a reaproveitam). */
+function countedHistoryRanges(firestore: Firestore, key: string, ranges: HistoryRange[], countRange: (range: HistoryRange) => Promise<number>,
+  target: number, nowMs: number): Promise<HistoryRange[] | null> {
+  let registry = countedRangeLookups.get(firestore);
+  if (!registry) { registry = new Map(); countedRangeLookups.set(firestore, registry); }
+  const lookups = registry;
+  const cached = lookups.get(key);
+  if (cached) return cached;
+  const startedAt = performance.now();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), COUNTED_RANGES_TIMEOUT_MS); });
+  const counting = refineRangesByCount(ranges, countRange, { target, nowMs }).catch(() => null);
+  const result = Promise.race([counting, timeout]).then((refined) => {
+    clearTimeout(timer);
+    if (refined) notePerfDataSnapshot("historico_viagens:company:companyId:contagem-dos-blocos", refined.length, performance.now() - startedAt, 0);
+    else if (lookups.get(key) === result) lookups.delete(key);
+    return refined;
+  });
+  lookups.set(key, result);
+  return result;
+}
+
 const LEARNED_BOUNDS_KEY = "nvu.history-block-bounds.v1";
 const MAX_PERIOD_CUTS = 96;
 /** Lista de limites válida: números finitos, do mais novo ao mais antigo, sem repetição. */
@@ -1063,16 +1152,28 @@ export function listenCanonicalTripsForScope(
         if (oldestMs === null) { stop = listenSource(source, buildQuery); return; }
         const trips = collection(firestore, "historico_viagens");
         const total = provenTripCounts.get(`companyId|${companyId}`) ?? 0;
-        // B154: os blocos aprendidos na última leitura inteira deste aparelho; sem eles, pela média (como antes).
-        const learnedKey = `${authenticatedUserId}|${companyId}`;
-        const ranges = readLearnedBounds(learnedKey);
-        const blocks = (ranges ? historyRangesFromBounds(ranges) : historyBlockRanges(oldestMs, Date.now(), total)).map(({ fromMs, toMs }) => query(trips,
+        const rangeQuery = ({ fromMs, toMs }: HistoryRange) => query(trips,
           where("companyId", "==", companyId),
           ...(fromMs !== undefined ? [where("metricAt", ">=", Timestamp.fromMillis(fromMs))] : []),
-          ...(toMs !== undefined ? [where("metricAt", "<", Timestamp.fromMillis(toMs))] : [])));
-        historyBlockLearners.set(blocks, (metricMs) => saveLearnedBounds(learnedKey, metricMs));
-        // Same key for every whole reader of this company: they share the blocks as they shared the single listener.
-        stop = listenSource(source, () => blocks, "@blocos");
+          ...(toMs !== undefined ? [where("metricAt", "<", Timestamp.fromMillis(toMs))] : []));
+        // B154: os blocos aprendidos na última leitura inteira deste aparelho. B156: sem eles, os blocos pela média são
+        // divididos pelas contagens do servidor antes da leitura (sem baixar viagens); contagem negada, com erro ou
+        // demorada: os blocos pela média, como antes.
+        const learnedKey = `${authenticatedUserId}|${companyId}`;
+        const learned = readLearnedBounds(learnedKey);
+        const attach = (ranges: HistoryRange[]) => {
+          if (cancelled || closed) return;
+          const blocks = ranges.map(rangeQuery);
+          historyBlockLearners.set(blocks, (metricMs) => saveLearnedBounds(learnedKey, metricMs));
+          // Same key for every whole reader of this company: they share the blocks as they shared the single listener.
+          stop = listenSource(source, () => blocks, "@blocos");
+        };
+        if (learned) { attach(historyRangesFromBounds(learned)); return; }
+        const nowMs = Date.now();
+        const byAverage = historyBlockRanges(oldestMs, nowMs, total);
+        void countedHistoryRanges(firestore, learnedKey, byAverage, (range) => getCountFromServer(rangeQuery(range)).then((r) => r.data().count),
+          Math.max(LEARNED_BLOCK_TARGET_TRIPS, Math.ceil(total / (HISTORY_BLOCK_MAX_BLOCKS - 1))), nowMs)
+          .then((counted) => attach(counted ?? byAverage));
       });
     return () => { cancelled = true; stop?.(); stop = null; };
   };

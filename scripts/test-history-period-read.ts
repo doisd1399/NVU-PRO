@@ -4,8 +4,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { collection, doc, getDocs, query, setDoc, Timestamp, where } from "firebase/firestore";
-import { historyBlockRanges, historyRangesFromBounds, learnedHistoryBlockBounds, listenCanonicalTripsForScope, periodBlockRanges, splitRangesAtCuts } from "../src/application/trip/CanonicalTripRealtimeFirebaseAdapter";
+import { collection, doc, getCountFromServer, getDocs, query, setDoc, Timestamp, where } from "firebase/firestore";
+import { historyBlockRanges, historyRangesFromBounds, learnedHistoryBlockBounds, listenCanonicalTripsForScope, periodBlockRanges, refineRangesByCount, splitRangesAtCuts } from "../src/application/trip/CanonicalTripRealtimeFirebaseAdapter";
 import { getTripMetricDate } from "../src/lib/tripNormalizer";
 import {
   getTripMetricDateResult,
@@ -152,6 +152,48 @@ console.log("history blocks: PASS");
 }
 console.log("learned history blocks: PASS");
 
+// 1b3. B156: primeira leitura inteira do aparelho (sem blocos aprendidos). Os blocos pela média são divididos pelas
+// contagens (sem baixar viagens): mesma linha do tempo, cada data em exatamente um bloco, nenhum bloco acima do alvo
+// (150, com 15% de folga ao juntar vizinhos) quando há blocos e contagens sobrando; com limite de contagens ou erro, nada de errado é inventado.
+{
+  const inRange = (ms: number, range: { fromMs?: number; toMs?: number }) => (range.fromMs === undefined || ms >= range.fromMs) && (range.toMs === undefined || ms < range.toMs);
+  const burst = (count: number, startMs: number, spanMs: number) => Array.from({ length: count }, () => startMs + Math.floor(rand() * spanMs));
+  const now = at("2026-12-23T15:00:00Z");
+  const scenarios: number[][] = [
+    [...burst(887, now - 200 * DAY, 20 * DAY), ...burst(613, now - 120 * DAY, 15 * DAY), ...burst(40, now - 400 * DAY, 200 * DAY), ...burst(145, now - 10 * DAY, 10 * DAY), ...burst(656, now - 90 * DAY, 3 * DAY)],
+    burst(300, now - 30 * DAY, 30 * DAY),
+    [now - 5 * DAY],
+  ];
+  for (const values of scenarios) {
+    const oldest = Math.min(...values);
+    const base = historyBlockRanges(oldest, now, values.length);
+    let counted = 0;
+    const countRange = async (range: { fromMs?: number; toMs?: number }) => { counted++; return values.filter(ms => inRange(ms, range)).length; };
+    const ranges = await refineRangesByCount(base, countRange, { nowMs: now });
+    assert.equal(ranges[0].toMs, undefined, "o mais novo continua sem fim"); assert.equal(ranges.at(-1)!.fromMs, undefined, "o mais antigo continua sem início");
+    for (let i = 1; i < ranges.length; i++) assert.equal(ranges[i].toMs, ranges[i - 1].fromMs, "blocos contíguos");
+    for (let i = 1; i < ranges.length - 1; i++) assert.ok(ranges[i].fromMs! < ranges[i].toMs!, "nenhum bloco do meio invertido ou vazio no tempo");
+    assert.ok(ranges.length <= 48, `${ranges.length} blocos`);
+    for (const ms of [...values, now + 30 * DAY, 0]) assert.equal(ranges.filter(range => inRange(ms, range)).length, 1, "cada data em exatamente um bloco");
+    const biggest = Math.max(...ranges.map(range => values.filter(ms => inRange(ms, range)).length));
+    assert.ok(biggest <= 173, `maior bloco ${biggest} viagens (antes, pela média: ${Math.max(...base.map(range => values.filter(ms => inRange(ms, range)).length))})`);
+    assert.ok(counted <= 64, `${counted} contagens`);
+    // Vizinhos pequenos juntados: nenhum par de blocos contados vizinhos caberia junto no alvo.
+    const sizes = ranges.map(range => values.filter(ms => inRange(ms, range)).length);
+    for (let i = 1; i < ranges.length - 1; i++) if (i > 1 || ranges[0].fromMs !== undefined) assert.ok(sizes[i - 1] + sizes[i] > 173 || i === ranges.length - 1, `blocos ${i - 1} e ${i} (${sizes[i - 1]}+${sizes[i]}) caberiam juntos`);
+    if (values === scenarios[0]) console.log("  primeira leitura:", base.length, "blocos pela média, maior", Math.max(...base.map(range => values.filter(ms => inRange(ms, range)).length)),
+      "→", ranges.length, "blocos contados, maior", biggest, "|", counted, "contagens");
+  }
+  // Poucas contagens permitidas: para de dividir, a união continua a mesma.
+  const values = scenarios[0];
+  const base = historyBlockRanges(Math.min(...values), now, values.length);
+  const few = await refineRangesByCount(base, async range => values.filter(ms => inRange(ms, range)).length, { nowMs: now, maxCounts: base.length });
+  for (const ms of values) assert.equal(few.filter(range => inRange(ms, range)).length, 1, "limite de contagens: cada data em um bloco");
+  // Contagem com erro: a promessa falha e quem chama usa os blocos pela média (como antes).
+  await assert.rejects(refineRangesByCount(base, async () => { throw new Error("offline"); }, { nowMs: now }));
+}
+console.log("counted history blocks: PASS");
+
 // 1c. Período longo (Relatórios: mês atual + 3 anteriores) em blocos de um mês; até ~40 dias, uma consulta só.
 for (const [start, end, count] of [
   [at("2026-12-01T03:00:00Z"), at("2027-01-01T03:00:00Z"), 1],
@@ -192,6 +234,14 @@ await env.withSecurityRulesDisabled(async ctx => {
 assert.equal(singleQueryIds.length, N);
 assert.deepEqual(full.trips.map(trip => String(trip.physicalDocumentId || trip.id)).sort(), singleQueryIds, "blocos = consulta única");
 console.log("full read", full.trips.length, "trips (blocos)");
+// B156: o dono da empresa pode contar cada bloco (a primeira leitura inteira divide os blocos pelas contagens; negado,
+// ela voltaria em silêncio aos blocos pela média, então a permissão é conferida aqui).
+{
+  const firestore = env.authenticatedContext("dono").firestore() as never;
+  const count = (await getCountFromServer(query(collection(firestore, "historico_viagens"), where("companyId", "==", STAMPED),
+    where("metricAt", ">=", Timestamp.fromMillis(0)), where("metricAt", "<", Timestamp.fromMillis(Date.now() + 365 * DAY))))).data().count;
+  assert.equal(count, N, "contagem de um bloco permitida ao dono e exata");
+}
 
 // 3b. B154: a próxima abertura usa os blocos aprendidos (datas reais da última leitura); o resultado é o mesmo.
 {
