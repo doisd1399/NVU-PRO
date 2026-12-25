@@ -3709,20 +3709,30 @@ html.dark:root:not([data-nvu-arena-hero=photo]) body .nvu-workspace-shell.nvu-wo
  * ~2.100 elementos) recalculava o estilo da lista inteira em cada entrada (~200 ms três vezes no laboratório).
  * Os 8 primeiros cartões (mais de duas telas) continuam sempre prontos; do 9º em diante só são desenhados perto da
  * tela e guardam a altura real ("auto") depois de desenhados, então a rolagem e a posição não mudam. */
-html:root body [data-nvu-retained-route] .nvu-trip-card.nvu-content-auto:nth-child(n+9 of .nvu-trip-card),
-html.nvu-pager-active [data-nvu-swipe-page] .nvu-trip-card.nvu-content-auto:nth-child(n+9 of .nvu-trip-card) {
+html:root body [data-nvu-retained-route] .nvu-trip-card.nvu-content-auto:nth-child(n+9 of .nvu-trip-card) {
   content-visibility: auto;
   contain-intrinsic-size: auto 175px;
 }
-html.nvu-pager-active [data-nvu-swipe-page] .nvu-central-job-list > .nvu-central-operation:nth-child(n+9 of .nvu-central-operation) {
+html [data-nvu-swipe-page][data-nvu-pager] .nvu-central-job-list > .nvu-central-operation:nth-child(n+9 of .nvu-central-operation) {
   content-visibility: auto;
 }
 
 /* B154: NVU News. Cada publicação (destaque + classificação) ocupa quase uma tela; ao entrar na página o estilo de
  * todas era recalculado (~80–100 ms no aparelho). As 2 primeiras continuam sempre prontas; da 3ª em diante só são
  * desenhadas perto da tela e guardam a altura real depois de desenhadas, então a rolagem e a posição não mudam. */
-html:root body [data-nvu-retained-route] .nvu-news-list > :nth-child(n+3 of .nvu-news-item, article),
-html.nvu-pager-active [data-nvu-swipe-page] .nvu-news-list > :nth-child(n+3 of .nvu-news-item, article) {
+html:root body [data-nvu-retained-route] .nvu-news-list > :nth-child(n+3 of .nvu-news-item, article) {
   content-visibility: auto;
   contain-intrinsic-size: auto 520px;
+}
+
+/* B167 (workspaceFrameIsolation): as páginas guardadas do painel da empresa que não são a Central ficam com os valores
+   herdados de fora da Central (variáveis --central-* ausentes e a fonte do shell). Assim, entrar ou sair da Central
+   (classe nvu-central-shell no shell) não muda nada herdado dentro delas e o navegador não recalcula seus elementos.
+   Em repouso o resultado é igual ao de antes; no arraste a página vizinha já aparece como ficará ao concluir. */
+.nvu-admin-shell [data-nvu-retained-route][data-nvu-frame]:not([data-nvu-frame~="nvu-central-shell"]) {
+  --central-page: initial; --central-paper: initial; --central-soft: initial; --central-card: initial;
+  --central-highlight: initial; --central-line: initial; --central-text: initial; --central-muted: initial;
+  --central-accent: initial; --central-track: initial; --central-arrow: initial; --central-warning: initial;
+  --central-photo-ratio: initial; --central-header-height: initial;
+  font-family: var(--font-sans);
 }

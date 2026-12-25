@@ -1,4 +1,5 @@
 import { lastUserInputAt } from "./backgroundWork";
+import { isPagerActive } from "./pagerState";
 
 /** Tempo máximo de cada pedaço antes de devolver a thread à tela (toques, quadros do arraste). */
 const SLICE_MS = 6;
@@ -8,7 +9,7 @@ const INPUT_WAIT_MS = 80;
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
-const pagerActive = () => typeof document !== "undefined" && document.documentElement.classList.contains("nvu-pager-active");
+const pagerActive = () => isPagerActive();
 
 /**
  * Percorre `total` itens em pedaços de até ~6 ms (`step(from, to)` com `batch` itens por vez), devolvendo a thread entre

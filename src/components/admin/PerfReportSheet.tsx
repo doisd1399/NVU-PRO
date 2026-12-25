@@ -106,6 +106,11 @@ function AutoTestRunView({ run, number }: { run: AutoTestRun; number: number }) 
     <span>Voltas seguintes ({run.later.swipes}): {scoreLine(run.later)}</span>
     <span>Meta: deslize sem quadro &gt;50 ms {target.slide ? "✓" : "✗"} · chegada sem quadro &gt;100 ms {target.arrive ? "✓" : "✗"} · 1ª volta igual às outras {target.firstLikeLater ? "✓" : "✗"}</span>
     <span>Troca de página (dedo solto → página nova): mediana {median(run.swipes.map(item => item.routeMs ?? 0))} ms · pior {Math.max(0, ...run.swipes.map(item => item.routeMs ?? 0))} ms</span>
+    {(run.later.slideP || run.later.touchMedianMs != null) && <span>
+      Intervalo entre quadros P50/P90/P95/P99{run.hz ? ` (tela ${run.hz} Hz)` : ""}: deslize {(run.later.slideP || run.first.slideP || []).join("/")} ms · chegada {(run.later.arriveP || run.first.arriveP || []).join("/")} ms · quadros perdidos {(run.first.slideDropped || 0) + (run.later.slideDropped || 0)} + {(run.first.arriveDropped || 0) + (run.later.arriveDropped || 0)}{run.later.touchMedianMs != null ? ` · toque → resposta: mediana ${run.later.touchMedianMs} ms, pior ${Math.max(run.first.touchMaxMs || 0, run.later.touchMaxMs || 0)} ms` : ""}
+    </span>}
+    {run.native && <span>Android (FrameMetrics): {run.native.swipes} arrastes · {run.native.over50} intervalos &gt;50 ms · {run.native.over100} &gt;100 ms · pior {run.native.maxIntervalMs} ms · P50/P90/P95/P99 {run.native.p.join("/")} ms</span>}
+    {run.memory && <span>Memória: JS {run.memory.start.jsHeapMb ?? "?"} → {run.memory.end.jsHeapMb ?? "?"} MB{run.memory.end.pssMb != null ? ` · processo ${run.memory.start.pssMb ?? "?"} → ${run.memory.end.pssMb} MB (sem o processo do WebView)` : ""}{run.memory.end.deviceAvailMb != null ? ` · livre no aparelho ${run.memory.end.deviceAvailMb} MB` : ""}</span>}
     <span>Dados recebidos: {run.data.events} respostas · {run.data.ms} ms · trabalho de fundo: {run.work.tasks} tarefas · {run.work.ms} ms</span>
     {worst.map(item => <span key={item.n} className="nvu-perf-script">
       Arraste {item.n} ({item.from} → {item.to}): dedo {item.dragMs} · soltar {item.animMs} · chegada {item.arriveMs} ms{item.routeMs != null ? ` · troca em ${item.routeMs} ms` : ""}{item.long[0] ? ` · ${item.long[0]}` : ""}{item.data.length ? ` · dados: ${item.data.length}` : ""}
@@ -122,7 +127,7 @@ function FluidityAutoTest({ activeRole }: { activeRole: "admin" | "driver" }) {
   return (
     <section className="nvu-senior-group" aria-label="Teste automático de fluidez" data-testid="senior-fluidity-autotest">
       <h3>Teste automático de fluidez</h3>
-      <p className="nvu-perf-hint">O app abre de novo no Painel e faz sozinho 3 voltas pela dock (30 arrastes, sempre iguais), duas vezes neste perfil: com os dados do servidor chegando e só com os dados já salvos no aparelho. Depois, troque de perfil e toque em Continuar para as outras duas rodadas. Cada rodada leva cerca de 80 s: deixe o celular parado, sem tocar na tela, e com o tempo para apagar a tela em 2 min ou mais. Tocar na tela cancela o teste.</p>
+      <p className="nvu-perf-hint">O app abre de novo no Painel e faz sozinho 3 voltas pela dock (30 arrastes, sempre iguais), duas vezes neste perfil: com os dados do servidor chegando e só com os dados já salvos no aparelho. Depois, troque de perfil e toque em Continuar para as outras duas rodadas. Começa 0,3 s depois de o Painel aparecer (como quem abre o app e já navega). Cada rodada leva cerca de 80 s: deixe o celular parado, sem tocar na tela, e com o tempo para apagar a tela em 2 min ou mais. Tocar na tela cancela o teste.</p>
       {plan && <p className="nvu-perf-hint" data-testid="senior-fluidity-autotest-status">Teste de {new Date(plan.createdAt).toLocaleString("pt-BR")}: {planStatus[plan.status]} · {plan.runs.length} de {plan.steps.length} rodadas{plan.note ? ` · ${plan.note}` : ""}</p>}
       {plan?.runs.length ? <ul className="nvu-perf-list">{plan.runs.map((run, index) => <AutoTestRunView key={index} run={run} number={index + 1} />)}</ul> : null}
       {roles.map(role => {

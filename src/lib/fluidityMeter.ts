@@ -16,7 +16,11 @@
 export type FluidityKind = "swipe" | "dock" | "boot" | "resume";
 export type FluidityPhaseName = "drag" | "anim" | "commit" | "all";
 
-export type FluidityPhaseStats = { frames: number; maxMs: number; over33?: number; over50: number; over100: number; jankMs: number; durationMs: number };
+/**
+ * B167: `dropped` = quadros da tela perdidos (intervalo ÷ período medido da tela − 1), vale para 60, 90 e 120 Hz.
+ * `hist` = contagem de intervalos por faixa (limites em FRAME_BUCKETS), para os percentis P50/P90/P95/P99.
+ */
+export type FluidityPhaseStats = { frames: number; maxMs: number; over33?: number; over50: number; over100: number; jankMs: number; durationMs: number; dropped?: number; hist?: number[] };
 
 export type FluidityRecord = {
   kind: FluidityKind;
@@ -36,6 +40,18 @@ export type FluidityRecord = {
   /** B166: marca do teste automático (Painel Sênior) que provocou este gesto. */
   tag?: string;
   /**
+   * B167: do toque (horário do evento) até o primeiro quadro, e até o quadro seguinte — este já mostra a resposta
+   * desenhada (a posição nova é escrita no primeiro quadro). Antes o atraso antes do primeiro quadro não era contado.
+   */
+  touchToFrameMs?: number;
+  touchToPaintMs?: number;
+  /** B167: frequência da tela estimada pelos intervalos (60/90/120). */
+  hz?: number;
+  /** B167: primeira entrada nesta página desde a abertura do app. */
+  firstVisit?: boolean;
+  /** B167: memória JavaScript em uso no fim do momento (MB), quando o WebView informa. */
+  heapMb?: number;
+  /**
    * Até 5 quadros longos (>= 50 ms): [início relativo, duração, estilo+layout, script, desenho]. B159: "desenho" vai do
    * início da fase de desenho ao fim do quadro (animações, estilo, layout, pintura e envio ao compositor). Num quadro
    * longo sem script, desenho perto da duração = o quadro esperou na pintura/envio (GPU ocupada); desenho pequeno = o
@@ -53,6 +69,12 @@ type Active = {
   endAt: number | null;
   awaitingRoute: boolean;
   releasedAt: number | null;
+  /** Último quadro (ou o toque, antes do primeiro quadro) deste momento: cada momento mede os próprios intervalos. */
+  lastAt: number;
+  inputAt: number;
+  framesSeen: number;
+  /** Intervalos por fase: os quadros perdidos são contados no fim, com o período da tela medido neste momento. */
+  gaps: Partial<Record<FluidityPhaseName, number[]>>;
 };
 
 const STORAGE_KEY = "nvu.perf.fluidity.v1";
@@ -69,8 +91,11 @@ const actives = new Set<Active>();
 let swipe: Active | null = null;
 let dock: Active | null = null;
 let pending: FluidityRecord[] = [];
-let lastFrameAt: number | null = null;
 let frame = 0;
+/** Intervalos curtos recentes para estimar o período da tela (60/90/120 Hz). */
+const shortGaps: number[] = [];
+let periodMs = 1000 / 60;
+const visited = new Set<string>();
 let persistTimer = 0;
 let started = false;
 let currentPage = "";
@@ -78,39 +103,81 @@ let tag: string | null = null;
 const loafs: Array<[number, number, number, number, number, string]> = [];
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
-const emptyPhase = (): FluidityPhaseStats => ({ frames: 0, maxMs: 0, over33: 0, over50: 0, over100: 0, jankMs: 0, durationMs: 0 });
+/** Limites superiores (ms) das faixas de `hist`; a última faixa é "acima de 500". */
+export const FRAME_BUCKETS = [9, 12, 17, 21, 25, 34, 42, 50, 67, 84, 100, 150, 250, 500, Infinity];
+const emptyPhase = (): FluidityPhaseStats => ({ frames: 0, maxMs: 0, over33: 0, over50: 0, over100: 0, jankMs: 0, durationMs: 0, dropped: 0, hist: FRAME_BUCKETS.map(() => 0) });
+
+function notePeriod(gap: number) {
+  if (gap < 4 || gap > 40) return;
+  shortGaps.push(gap);
+  if (shortGaps.length > 90) shortGaps.shift();
+  if (shortGaps.length < 12) return;
+  // O quinto menor décimo: quadros "no tempo" da tela (os longos não puxam a estimativa).
+  const sorted = [...shortGaps].sort((a, b) => a - b);
+  periodMs = sorted[Math.floor(sorted.length * 0.2)];
+}
+
+const hzOf = (period: number) => {
+  const raw = 1000 / period;
+  return [60, 90, 120, 144].reduce((best, hz) => (Math.abs(hz - raw) < Math.abs(best - raw) ? hz : best), 60);
+};
 
 function tick(at: number) {
   frame = 0;
-  const gap = lastFrameAt === null ? 0 : at - lastFrameAt;
-  lastFrameAt = at;
   for (const active of [...actives]) {
+    // Momento aberto neste mesmo quadro (o horário do quadro pode ser anterior ao toque): começa no próximo.
+    const gap = at - active.lastAt;
     if (gap > 0) {
+      active.lastAt = at;
+      active.framesSeen += 1;
+      if (active.framesSeen === 1) active.record.touchToFrameMs = Math.round(at - active.inputAt);
+      else if (active.framesSeen === 2) active.record.touchToPaintMs = Math.round(at - active.inputAt);
+      // O primeiro intervalo vai do toque ao primeiro quadro: um atraso antes do primeiro quadro também conta.
+      if (active.framesSeen > 1) notePeriod(gap);
       const stats = active.record.phases[active.phase] || (active.record.phases[active.phase] = emptyPhase());
       stats.frames += 1;
       stats.maxMs = Math.max(stats.maxMs, Math.round(gap));
       if (gap > 33) stats.over33 = (stats.over33 || 0) + 1;
       if (gap > 50) stats.over50 += 1;
       if (gap > 100) stats.over100 += 1;
-      // Até ~2 quadros de 60 Hz é variação normal; acima disso conta o tempo que passou de um quadro.
-      if (gap > 34) stats.jankMs = Math.round(stats.jankMs + gap - 16.7);
+      (active.gaps[active.phase] || (active.gaps[active.phase] = [])).push(gap);
+      const hist = stats.hist || (stats.hist = FRAME_BUCKETS.map(() => 0));
+      hist[FRAME_BUCKETS.findIndex(limit => gap <= limit)] += 1;
     }
     if ((active.endAt !== null && at >= active.endAt) || at - active.startedAt > MAX_OPEN_MS) finish(active, active.endAt === null);
   }
-  if (actives.size) schedule(); else lastFrameAt = null;
+  if (actives.size) schedule();
+}
+
+/** B167: percentis (limite superior da faixa) dos intervalos de uma fase. */
+export function phasePercentiles(stats: FluidityPhaseStats): { p50: number; p90: number; p95: number; p99: number } {
+  const hist = stats.hist || [];
+  const total = hist.reduce((sum, value) => sum + value, 0);
+  const at = (p: number) => {
+    if (!total) return 0;
+    let seen = 0;
+    for (let index = 0; index < hist.length; index += 1) {
+      seen += hist[index];
+      if (seen >= p * total) return Number.isFinite(FRAME_BUCKETS[index]) ? FRAME_BUCKETS[index] : stats.maxMs;
+    }
+    return stats.maxMs;
+  };
+  return { p50: at(0.5), p90: at(0.9), p95: at(0.95), p99: at(0.99) };
 }
 
 function schedule() {
   if (!frame && typeof requestAnimationFrame === "function") frame = requestAnimationFrame(tick);
 }
 
-function open(kind: FluidityKind, from: string, phase: FluidityPhaseName, durationMs: number | null): Active {
+function open(kind: FluidityKind, from: string, phase: FluidityPhaseName, durationMs: number | null, inputAt?: number): Active {
   const at = now();
+  // O horário do evento de toque vem antes do processamento; nunca no futuro nem mais de 1 s atrás (relógios diferentes).
+  const input = typeof inputAt === "number" && inputAt <= at && at - inputAt < 1000 ? inputAt : at;
   const active: Active = {
     record: { kind, from, to: from, atMs: Math.round(at), phases: {}, longFrames: [], ...(tag ? { tag } : {}) },
     phase, phaseStartedAt: at, startedAt: at, endAt: durationMs === null ? null : at + durationMs, awaitingRoute: false, releasedAt: null,
+    lastAt: input, inputAt: input, framesSeen: 0, gaps: {},
   };
-  if (!actives.size) lastFrameAt = null;
   actives.add(active);
   schedule();
   return active;
@@ -145,6 +212,25 @@ function finish(active: Active, cancelled = false) {
   if (dock === active) dock = null;
   const record = active.record;
   const startedAt = active.startedAt;
+  // Período da tela neste momento (telas de 90/120 Hz podem baixar para 60 Hz parados): o menor quinto dos intervalos.
+  const own = Object.values(active.gaps).flat().filter(gap => gap >= 4 && gap <= 40).sort((a, b) => a - b);
+  const period = own.length >= 8 ? own[Math.floor(own.length * 0.2)] : periodMs;
+  record.hz = hzOf(period);
+  for (const [name, gaps] of Object.entries(active.gaps) as Array<[FluidityPhaseName, number[]]>) {
+    const stats = record.phases[name];
+    if (!stats) continue;
+    let dropped = 0, jank = 0;
+    for (const gap of gaps) {
+      const lost = Math.max(0, Math.round(gap / period) - 1);
+      dropped += lost;
+      // Tempo perdido além de um quadro da tela, só quando pelo menos um quadro foi perdido.
+      if (lost > 0) jank += gap - period;
+    }
+    stats.dropped = dropped;
+    stats.jankMs = Math.round(jank);
+  }
+  const memory = (performance as Performance & { memory?: { usedJSHeapSize?: number } }).memory;
+  if (memory?.usedJSHeapSize) record.heapMb = Math.round(memory.usedJSHeapSize / 104857.6) / 10;
   // Os quadros longos chegam ao observador depois do quadro: junta-os um pouco depois.
   window.setTimeout(() => {
     record.longFrames = loafs
@@ -181,11 +267,11 @@ export function setFluidityTag(value: string | null): void {
 }
 
 /** Início do arraste reconhecido (página atual). */
-export function fluiditySwipeStart(from: string): void {
+export function fluiditySwipeStart(from: string, inputAt?: number): void {
   if (!started) return;
   if (swipe) supersede(swipe);
   if (dock) supersede(dock);
-  swipe = open("swipe", from, "drag", null);
+  swipe = open("swipe", from, "drag", null, inputAt);
 }
 
 /** O dedo saiu da tela: `to` é a página de destino, ou null quando o arraste volta para a mesma página. */
@@ -213,6 +299,12 @@ export function fluidityNoteActive(id: string): void {
   if (!id) return;
   const previous = currentPage;
   currentPage = id;
+  if (!visited.has(id)) {
+    visited.add(id);
+    // A primeira página (abertura) não é uma "entrada"; as outras são marcadas no gesto que chegou nelas.
+    const arriving = dock && dock.awaitingRoute ? dock : swipe && swipe.record.to === id ? swipe : null;
+    if (previous && arriving) arriving.record.firstVisit = true;
+  }
   if (dock && dock.awaitingRoute && id !== previous) {
     dock.awaitingRoute = false;
     dock.record.to = id;
@@ -226,7 +318,7 @@ function onDockPointer(event: Event) {
   if (!target || typeof target.closest !== "function" || !target.closest(".nvu-driver-dock-item")) return;
   if (dock) supersede(dock);
   if (swipe) supersede(swipe);
-  const active = open("dock", currentPage || "?", "commit", null);
+  const active = open("dock", currentPage || "?", "commit", null, (event as Event & { timeStamp?: number }).timeStamp);
   active.awaitingRoute = true;
   dock = active;
   const release = () => {

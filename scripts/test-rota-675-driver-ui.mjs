@@ -291,7 +291,7 @@ try{
     assert(Math.abs(during[from].top-before[from].top)<2,JSON.stringify({before,during}));
     await page.screenshot({path:path.join(output,'arraste-'+to+'.png')});
     await touch('touchend',x1);
-    await page.waitForFunction(to=>window.__route.state?.profileTab===to&&!document.documentElement.classList.contains('nvu-pager-active'),to);
+    await page.waitForFunction(to=>window.__route.state?.profileTab===to&&!document.querySelector('[data-nvu-pager]'),to);
     await tick();const after=await rects();
     const started=Date.now();
     for(const ms of [100,300,700,1500,2000]){

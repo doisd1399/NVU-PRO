@@ -155,7 +155,7 @@ createRoot(document.getElementById("root")).render(<BrowserRouter><WorkspaceSwip
       await page.waitForSelector('[data-nvu-active-route="true"][data-nvu-swipe-page="activity"]');
       assert.equal(await active(), "activity");
       assert.equal(
-        await page.locator("[data-nvu-preview],html.nvu-pager-active").count(),
+        await page.locator("[data-nvu-preview],[data-nvu-pager]").count(),
         0,
       );
     }

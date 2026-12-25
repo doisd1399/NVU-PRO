@@ -2,7 +2,10 @@
    are used by this page, so old photo-hero offsets cannot alter its geometry. */
 @font-face { font-family: "NVU Management"; src: url("/assets/ranking-podium/fonts/roboto-500.woff2") format("woff2"); font-weight: 400 500; font-style: normal; font-display: swap; }
 @font-face { font-family: "NVU Management"; src: url("/assets/ranking-podium/fonts/roboto-700.woff2") format("woff2"); font-weight: 600 900; font-style: normal; font-display: swap; }
-.nvu-central-shell, .nvu-central-page, .nvu-central-palette {
+/* B167: a página guardada da Central (`data-nvu-frame` com nvu-central-shell) tem as mesmas variáveis e fonte do shell
+   da Central. Variáveis e fonte são herdadas: sem isso, cada entrada ou saída da Central mudava os valores herdados e o
+   navegador recalculava todos os elementos de todas as páginas guardadas. Ver também workspaceFrameIsolation em index.css. */
+.nvu-central-shell, .nvu-central-page, .nvu-central-palette, [data-nvu-frame~="nvu-central-shell"] {
   --central-page: var(--nvu-page, #f4f4f4);
   --central-paper: var(--nvu-surface, #fff);
   --central-soft: var(--nvu-strip, #eaeaea);
@@ -20,7 +23,7 @@
   color: var(--central-text);
   font-family: "Urbanist", system-ui, sans-serif;
 }
-.dark .nvu-central-shell, .dark .nvu-central-page, .dark .nvu-central-palette {
+.dark .nvu-central-shell, .dark .nvu-central-page, .dark .nvu-central-palette, .dark [data-nvu-frame~="nvu-central-shell"] {
   --central-track: var(--nvu-track);
   --central-arrow: var(--nvu-line);
   --central-warning: var(--nvu-operation-warning, #ff8800);
@@ -29,6 +32,7 @@ body .nvu-central-shell {
   --central-header-height: calc(44px + var(--nvu-safe-top, env(safe-area-inset-top, 0px)));
   background: var(--central-page) !important;
 }
+body [data-nvu-frame~="nvu-central-shell"] { --central-header-height: calc(44px + var(--nvu-safe-top, env(safe-area-inset-top, 0px))); }
 .dark body .nvu-central-shell.nvu-native-android .nvu-admin-header,
 body .nvu-central-shell.nvu-native-android .nvu-admin-header,
 body .nvu-central-shell .nvu-admin-header {

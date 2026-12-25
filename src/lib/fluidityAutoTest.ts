@@ -13,19 +13,25 @@
  * longos (script, dados recebidos, trabalho de fundo). Tudo local; nenhum dado de pessoa, empresa ou viagem é guardado
  * e nada é gravado no servidor.
  */
-import { allFluidityRecords, type FluidityRecord } from "./fluidityMeter";
+import { allFluidityRecords, FRAME_BUCKETS, phasePercentiles, type FluidityRecord } from "./fluidityMeter";
 import { readBackgroundWorkState } from "./backgroundWork";
 import { workspaceDockTarget, type WorkspaceDockRole } from "./workspaceDock";
 import { WORKSPACE_PAGES } from "./workspacePager";
 
 export type AutoTestRole = WorkspaceDockRole;
-export type AutoTestStep = { role: AutoTestRole; net: "server" | "cache" };
+/** `delayMs`: do Painel visível até o primeiro arraste (B167: 300 ms, navegar logo ao abrir; antes 3 s). */
+export type AutoTestStep = { role: AutoTestRole; net: "server" | "cache"; delayMs?: number };
 export type AutoTestScore = {
   swipes: number;
   /** Deslize: dedo na tela + animação depois de soltar. */
   slideFrames: number; slide33: number; slide50: number; slide100: number; slideMaxMs: number;
+  /** B167: quadros da tela perdidos e percentis dos intervalos entre quadros (ms), deslize e chegada. */
+  slideDropped?: number; slideP?: [number, number, number, number];
   /** Chegada: a troca de página e o primeiro segundo nela. */
   arriveFrames: number; arrive33: number; arrive50: number; arrive100: number; arriveMaxMs: number;
+  arriveDropped?: number; arriveP?: [number, number, number, number];
+  /** B167: toque até o quadro que já mostra o arraste (mediana e pior, ms). */
+  touchMedianMs?: number; touchMaxMs?: number;
 };
 export type AutoTestSwipe = {
   n: number; circuit: number; from: string; to: string;
@@ -36,6 +42,11 @@ export type AutoTestSwipe = {
   slide33: number; slide50: number; arrive33: number; arrive50: number; arrive100: number;
   /** Quadros longos: "fase início+duração ms · script X ms · desenho Y ms · maior script". */
   long: string[];
+  /** B167: toque até o quadro que já mostra o arraste; primeira entrada na página desde a abertura. */
+  touchMs?: number;
+  firstVisit?: boolean;
+  /** B167: quadros vistos pelo Android (FrameMetrics) do começo do arraste até o fim da chegada. */
+  native?: { frames: number; maxIntervalMs: number; over50: number; over100: number; maxFrameMs: number };
   /** Respostas de dados e trabalho de fundo que rodaram durante este arraste e o primeiro segundo da chegada. */
   data: string[];
   work: string[];
@@ -52,7 +63,12 @@ export type AutoTestRun = {
   data: { events: number; ms: number; docs: number };
   work: { tasks: number; ms: number };
   note?: string;
+  /** B167: frequência da tela, memória no começo e no fim da rodada, e totais do Android (FrameMetrics). */
+  hz?: number;
+  memory?: { start: AutoTestMemory; end: AutoTestMemory };
+  native?: { swipes: number; over50: number; over100: number; maxIntervalMs: number; p: [number, number, number, number] };
 };
+export type AutoTestMemory = { jsHeapMb: number | null; pssMb?: number; javaHeapMb?: number; nativeHeapMb?: number; deviceAvailMb?: number; lowRamDevice?: boolean };
 export type AutoTestPlan = {
   v: 1;
   id: string;
@@ -71,8 +87,8 @@ export type AutoTestPlan = {
 export const AUTO_TEST_KEY = "nvu.perf.autotest.v1";
 export const AUTO_TEST_OFFLINE_KEY = "nvu.perf.autotest.offline";
 export const AUTO_TEST_CIRCUITS = 3;
-/** Do Painel visível até o primeiro arraste. */
-export const AUTO_TEST_START_DELAY_MS = 3000;
+/** Do Painel visível até o primeiro arraste (B167: navegar logo ao abrir, como uma pessoa faz). */
+export const AUTO_TEST_START_DELAY_MS = 300;
 /** Depois que a página nova assume: o medidor fecha a chegada em 1 s; o próximo arraste começa 1,5 s depois. */
 export const AUTO_TEST_DWELL_MS = 1500;
 
@@ -118,7 +134,8 @@ export function startFluidityAutoTest(role: AutoTestRole): void {
     v: 1,
     id: Date.now().toString(36),
     createdAt: new Date().toISOString(),
-    steps: [{ role, net: "server" }, { role, net: "cache" }, { role: other, net: "server" }, { role: other, net: "cache" }],
+    steps: [{ role, net: "server", delayMs: AUTO_TEST_START_DELAY_MS }, { role, net: "cache", delayMs: AUTO_TEST_START_DELAY_MS },
+      { role: other, net: "server", delayMs: AUTO_TEST_START_DELAY_MS }, { role: other, net: "cache", delayMs: AUTO_TEST_START_DELAY_MS }],
     index: 0,
     armed: false,
     status: "running",
@@ -208,15 +225,30 @@ export function buildAutoTestSwipe(
     slide50: (drag?.over50 || 0) + (anim?.over50 || 0),
     arrive33: commit?.over33 || 0, arrive50: commit?.over50 || 0, arrive100: commit?.over100 || 0,
     long,
+    ...(typeof record?.touchToPaintMs === "number" ? { touchMs: record.touchToPaintMs } : {}),
+    ...(record?.firstVisit ? { firstVisit: true } : {}),
     data: data.filter(([at]) => at >= span.start && at <= span.end).map(([at, label, docs, ms]) => `${Math.round(at - span.start)} ms · ${label} · ${docs} docs · ${ms} ms`),
     work,
   };
 }
 
+/** Soma as faixas de intervalos de várias fases e devolve P50/P90/P95/P99 (limite superior da faixa, ms). */
+export function histPercentiles(hists: Array<number[] | undefined>, maxMs: number): [number, number, number, number] {
+  const total = FRAME_BUCKETS.map((_, at) => hists.reduce((sum, hist) => sum + (hist?.[at] || 0), 0));
+  return [0.5, 0.9, 0.95, 0.99].map(p => phasePercentiles({ frames: 0, maxMs, over50: 0, over100: 0, jankMs: 0, durationMs: 0, hist: total })[`p${Math.round(p * 100)}` as "p50"]) as [number, number, number, number];
+}
+
 export function scoreAutoTestRecords(records: FluidityRecord[]): AutoTestScore {
   const score = emptyScore();
+  const slideHist: Array<number[] | undefined> = [], arriveHist: Array<number[] | undefined> = [];
+  const touches: number[] = [];
+  let slideDropped = 0, arriveDropped = 0;
   for (const record of records) {
     score.swipes += 1;
+    if (typeof record.touchToPaintMs === "number") touches.push(record.touchToPaintMs);
+    for (const name of ["drag", "anim"] as const) { slideHist.push(record.phases[name]?.hist); slideDropped += record.phases[name]?.dropped || 0; }
+    arriveHist.push(record.phases.commit?.hist);
+    arriveDropped += record.phases.commit?.dropped || 0;
     for (const name of ["drag", "anim"] as const) {
       const phase = record.phases[name];
       if (!phase) continue;
@@ -234,6 +266,13 @@ export function scoreAutoTestRecords(records: FluidityRecord[]): AutoTestScore {
       score.arrive100 += commit.over100;
       score.arriveMaxMs = Math.max(score.arriveMaxMs, commit.maxMs);
     }
+  }
+  if (slideHist.some(Boolean)) { score.slideP = histPercentiles(slideHist, score.slideMaxMs); score.slideDropped = slideDropped; }
+  if (arriveHist.some(Boolean)) { score.arriveP = histPercentiles(arriveHist, score.arriveMaxMs); score.arriveDropped = arriveDropped; }
+  if (touches.length) {
+    const sorted = [...touches].sort((a, b) => a - b);
+    score.touchMedianMs = sorted[Math.floor((sorted.length - 1) / 2)];
+    score.touchMaxMs = sorted[sorted.length - 1];
   }
   return score;
 }

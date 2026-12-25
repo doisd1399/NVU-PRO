@@ -1,4 +1,5 @@
 import { isRendered } from "../lib/rendered";
+import { markPager, setPagerActive, unmarkPager } from "../lib/pagerState";
 import { fluidityNoteActive, fluiditySwipeCommit, fluiditySwipeEnd, fluiditySwipeRelease, fluiditySwipeStart } from "../lib/fluidityMeter";
 import { scheduleBackgroundWork } from "../lib/backgroundWork";
 import { measureOperationalSpacing } from "../lib/operationalSpacing";
@@ -84,6 +85,29 @@ const viewKey = () => `${currentViewSize()}:${themeKey()}`;
 const pageKey = (role: string, id: string) => `${role}:${id}:${viewKey()}`;
 const frameKey = (role: string, frame: string) => `${role}:#${frame}:${viewKey()}`;
 const pageFrame = (node: HTMLElement) => node.getAttribute("data-nvu-frame") ?? "";
+
+/** B167: a prévia (página vizinha no arraste) não recebe cliques nem toques que ativem algo, como antes com
+ * `pointer-events: none`, mas sem mudar estilo (ver WorkspaceSwipeNavigation.css). Os eventos de toque continuam
+ * subindo até o documento, onde o próprio arraste os ouve (um novo toque sobre a vizinha ainda pode segurar ou
+ * inverter o gesto); só o que ativa um controle (clique, pressionar, menu de contexto) é barrado na raiz da prévia,
+ * antes de chegar aos elementos da página e ao React. */
+const PREVIEW_BLOCKED = ["click", "dblclick", "auxclick", "contextmenu", "pointerdown", "pointerup", "mousedown", "mouseup"] as const;
+let guardedPreview: HTMLElement | null = null;
+const blockPreviewInput = (event: Event) => {
+  event.stopPropagation();
+  if (event.cancelable && event.type !== "pointerdown" && event.type !== "pointerup") event.preventDefault();
+};
+const unguardPreview = () => {
+  if (!guardedPreview) return;
+  for (const type of PREVIEW_BLOCKED) guardedPreview.removeEventListener(type, blockPreviewInput, true);
+  guardedPreview = null;
+};
+const guardPreview = (node: HTMLElement) => {
+  if (guardedPreview === node) return;
+  unguardPreview();
+  for (const type of PREVIEW_BLOCKED) node.addEventListener(type, blockPreviewInput, true);
+  guardedPreview = node;
+};
 const appHeader = () => document.querySelector<HTMLElement>("header.nvu-native-header, header.nvu-admin-header");
 function readChrome(header: HTMLElement): Chrome {
   const style = getComputedStyle(header);
@@ -458,12 +482,14 @@ export function WorkspaceSwipeNavigation() {
         if (value) node.style.setProperty(name, value, priority); else node.style.removeProperty(name);
       }
       g.saved = []; g.clip = null;
-      document.documentElement.classList.remove("nvu-pager-active", "nvu-pager-ranking", "nvu-pager-ranking-out");
+      document.documentElement.classList.remove("nvu-pager-ranking", "nvu-pager-ranking-out");
+      setPagerActive(false);
     };
 
     const unguard = (g: Gesture) => {
       g.previewWatch?.disconnect();
       g.previewWatch = null;
+      unguardPreview();
       g.neighbor?.removeAttribute("data-nvu-preview");
     };
     // Activity escreve display:none!important na raiz. Liberar só a raiz já preparada,
@@ -471,6 +497,7 @@ export function WorkspaceSwipeNavigation() {
     const preview = (g: Gesture, node: HTMLElement) => {
       save(g, node, ["display"]);
       node.setAttribute("data-nvu-preview", "");
+      guardPreview(node);
       const show = () => {
         if (node.hasAttribute("data-nvu-preview") && node.style.display === "none") node.style.removeProperty("display");
       };
@@ -652,6 +679,7 @@ export function WorkspaceSwipeNavigation() {
       // que a sonda; a vizinha abre na rolagem guardada.
       startChrome(g, plan.current, plan.neighbor);
       if (id === "ranking") document.documentElement.classList.add("nvu-pager-ranking");
+      markPager(node);
       node.style.willChange = "translate";
       g.inFlow = inFlow;
       return node;
@@ -671,6 +699,7 @@ export function WorkspaceSwipeNavigation() {
         for (const [name, value, priority] of item.props) if (value) item.node.style.setProperty(name, value, priority); else item.node.style.removeProperty(name);
         g.saved = g.saved.filter(saved => saved !== item);
       }
+      unmarkPager(node);
       g.neighbor = null; g.neighborId = null;
       document.documentElement.classList.remove("nvu-pager-ranking");
     };
@@ -849,8 +878,12 @@ export function WorkspaceSwipeNavigation() {
           g.dock = g.surface.querySelector<HTMLElement>(".nvu-workspace-dock-region");
           if (g.dock) save(g, g.dock, ["translate"]);
         }
-        document.documentElement.classList.add("nvu-pager-active");
-        fluiditySwipeStart(g.active);
+        // B167: sem classe no <html> (ver lib/pagerState): só o que se move recebe o CSS do arraste.
+        setPagerActive(true);
+        markPager(g.surface);
+        markPager(appHeader());
+        markPager(g.surface.closest<HTMLElement>(".nvu-native-content"));
+        fluiditySwipeStart(g.active, sample.t);
       }
       if (event?.cancelable) event.preventDefault();
       g.samples.push({ x: sample.x, t: sample.t });

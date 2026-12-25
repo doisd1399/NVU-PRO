@@ -1,5 +1,6 @@
 import { downloadPhotoBlob } from "./photoDownload";
 import { lastUserInputAt } from "../lib/backgroundWork";
+import { isPagerActive } from "../lib/pagerState";
 
 type Record = { key: string; viewerId: string; url: string; blob: Blob; savedAt: number; usedAt: number };
 type Ready = Record & { src: string };
@@ -27,7 +28,7 @@ let notifyTimer: ReturnType<typeof setTimeout> | null = null;
 let notifyQueuedAt = 0;
 const clock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 function userBusy() {
-  const pager = typeof document !== "undefined" && document.documentElement.classList.contains("nvu-pager-active");
+  const pager = isPagerActive();
   return pager || clock() - lastUserInputAt() < NOTIFY_QUIET_MS;
 }
 function flushNotify() {

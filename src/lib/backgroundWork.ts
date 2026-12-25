@@ -1,4 +1,5 @@
 import { afterBootSettled } from "./bootScheduler";
+import { isPagerActive } from "./pagerState";
 
 /**
  * 1.0.716: um único organizador para o trabalho de fundo do app (pré-renderizar páginas ocultas, aquecer código de
@@ -139,7 +140,7 @@ function pump() {
     clearWake();
     const current = nextTask();
     if (!current || paused || document.visibilityState === "hidden") return;
-    if (document.documentElement.classList.contains("nvu-pager-active")) { wakeIn(GAP_MS); return; }
+    if (isPagerActive()) { wakeIn(GAP_MS); return; }
     // Alguém tocou enquanto a fila esperava o momento ocioso: espera o silêncio de novo.
     if (quietRemaining(current.priority) > 0) { pump(); return; }
     runTask(current);

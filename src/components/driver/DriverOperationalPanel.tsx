@@ -3,6 +3,7 @@ import React, { useLayoutEffect } from "react";
 import { ArrowRight, ClipboardList, History, UserRound, Wallet } from "lucide-react";
 import "./DriverOperationalPanel.css";
 import { afterFontsReady } from "../../hooks/useLandscapeBodyHeight";
+import { isPagerActive } from "../../lib/pagerState";
 
 export type OperationalAccess = {
   id: "works" | "history" | "wallet" | "competitions" | "profile" | "achievements";
@@ -116,7 +117,7 @@ function useOperationalSpacing(ref: React.RefObject<HTMLElement | null>) {
     let frame = 0;
     const measure = () => {
       frame = 0;
-      if (!document.documentElement.classList.contains("nvu-pager-active")) measureOperationalSpacing(node);
+      if (!isPagerActive()) measureOperationalSpacing(node);
     };
 
     const schedule = () => {
@@ -220,7 +221,7 @@ export function DriverOperationalPanel({ hasCurrent, onCurrent, accesses }: {
       <h2 className="nvu-opg-heading">
         <span>Painel operacional</span>
         <i className="nvu-opg-heading-rule" aria-hidden="true" />
-        <i className="nvu-opg-heading-slashes" aria-hidden="true"><span /><span /><span /></i>
+        <i className="nvu-opg-heading-slashes" aria-hidden="true"><span className="nvu-opg-slash" /><span className="nvu-opg-slash" /><span className="nvu-opg-slash" /></i>
       </h2>
       <div className="nvu-opg-body">
         <button

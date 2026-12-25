@@ -11,6 +11,9 @@ import {
   autoTestRecords, autoTestRoleLabel, autoTestSequence, buildAutoTestSwipe, readAutoTestPlan, saveAutoTestPlan,
   scoreAutoTestRecords, stopFluidityAutoTest, type AutoTestPlan, type AutoTestRun,
 } from "../lib/fluidityAutoTest";
+import { jsHeapMb, nativeMemory, startNativeFrames, stopNativeFrames, type NativeFrameWindow } from "../services/nativeFrameMetrics";
+import { histPercentiles, type AutoTestMemory } from "../lib/fluidityAutoTest";
+import { isPagerActive } from "../lib/pagerState";
 import "./FluidityAutoTestRunner.css";
 
 type Nav = ReturnType<typeof useWorkspaceNavigation>;
@@ -44,7 +47,7 @@ async function dragOnce(target: Element, x0: number, y: number, dir: -1 | 1, wid
     const progress = Math.min(1, (at - begin) / SWIPE_MS);
     x = x0 + distance * (1 - (1 - progress) * (1 - progress));
     fire("touchmove", x);
-    recognized ||= document.documentElement.classList.contains("nvu-pager-active");
+    recognized ||= isPagerActive();
     if (progress >= 1) break;
   }
   fire("touchend", x);
@@ -88,7 +91,14 @@ async function runStep(index: number, getNav: () => Nav, show: (text: string | n
       throw new AutoTestStop(`O Painel do perfil ${autoTestRoleLabel[step.role]} não abriu em 30 s (aberto: ${nav.role || "?"} · ${nav.active || "fora da dock"}).`);
     }
     try { wake = await (navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request("screen") ?? null; } catch { wake = null; }
-    await wait(AUTO_TEST_START_DELAY_MS);
+    const memoryAt = async (): Promise<AutoTestMemory> => {
+      const native = await nativeMemory();
+      return { jsHeapMb: jsHeapMb(), ...(native ? { pssMb: native.pssMb, javaHeapMb: native.javaHeapMb, nativeHeapMb: native.nativeHeapMb, deviceAvailMb: native.deviceAvailMb, lowRamDevice: native.lowRamDevice } : {}) };
+    };
+    const delay = step.delayMs ?? AUTO_TEST_START_DELAY_MS;
+    const memoryStart = await memoryAt();
+    await wait(delay);
+    const nativeWindows: Array<NativeFrameWindow | null> = [];
     setPerfDataTap((label, docs, ms, readers) => { if (readers > 0) data.push([performance.now(), label, docs, ms]); });
     const moves = autoTestSequence();
     const spans: Array<{ start: number; end: number }> = [];
@@ -102,6 +112,8 @@ async function runStep(index: number, getNav: () => Nav, show: (text: string | n
       const width = innerWidth, height = innerHeight;
       const x0 = Math.round(width * (move.dir < 0 ? 0.8 : 0.2));
       const heights = [plan.yByPage[move.from], ...SWIPE_Y].filter((value, at, list): value is number => typeof value === "number" && list.indexOf(value) === at);
+      // Quadros do Android: liga antes do arraste (a chamada nativa não entra nos quadros medidos) e desliga no fim da chegada.
+      const nativeOn = await startNativeFrames();
       const start = performance.now();
       let recognized = false;
       for (const fraction of heights) {
@@ -121,12 +133,14 @@ async function runStep(index: number, getNav: () => Nav, show: (text: string | n
       // O medidor fecha a chegada 1 s depois da troca; o aviso na tela só muda depois disso.
       await wait(1100);
       spans.push({ start, end: performance.now() });
+      nativeWindows.push(nativeOn ? await stopNativeFrames() : null);
       const next = moves[n + 1];
       if (next) show(`${title}: volta ${next.circuit}/${AUTO_TEST_CIRCUITS} · arraste ${n + 2}/${moves.length}. Não toque na tela.`);
       await wait(Math.max(0, AUTO_TEST_DWELL_MS - 1100));
     }
     // Os quadros longos entram no registro do medidor 400 ms depois do fim de cada momento.
     await wait(800);
+    const memoryEnd = await memoryAt();
     setPerfDataTap(null);
     const records = autoTestRecords(plan.id, index);
     const firstCount = moves.filter(move => move.circuit === 1).length;
@@ -136,8 +150,23 @@ async function runStep(index: number, getNav: () => Nav, show: (text: string | n
       step,
       at: new Date().toISOString(),
       version: String(import.meta.env.VITE_NVU_RUNTIME_REVISION || ""),
-      startDelayMs: AUTO_TEST_START_DELAY_MS,
-      swipes: moves.map((move, n) => ({ ...buildAutoTestSwipe(n + 1, move, records.get(n), data, spans[n]), routeMs: routeMs[n] })),
+      startDelayMs: delay,
+      swipes: moves.map((move, n) => {
+        const win = nativeWindows[n];
+        return {
+          ...buildAutoTestSwipe(n + 1, move, records.get(n), data, spans[n]), routeMs: routeMs[n],
+          ...(win ? { native: { frames: win.frames, maxIntervalMs: win.maxIntervalMs, over50: win.over50, over100: win.over100, maxFrameMs: win.maxFrameMs } } : {}),
+        };
+      }),
+      hz: [...records.values()].map(record => record.hz).find(Boolean),
+      memory: { start: memoryStart, end: memoryEnd },
+      ...(nativeWindows.some(Boolean) ? { native: {
+        swipes: nativeWindows.filter(Boolean).length,
+        over50: nativeWindows.reduce((sum, win) => sum + (win?.over50 || 0), 0),
+        over100: nativeWindows.reduce((sum, win) => sum + (win?.over100 || 0), 0),
+        maxIntervalMs: nativeWindows.reduce((max, win) => Math.max(max, win?.maxIntervalMs || 0), 0),
+        p: histPercentiles(nativeWindows.map(win => win?.hist), nativeWindows.reduce((max, win) => Math.max(max, win?.maxIntervalMs || 0), 0)),
+      } } : {}),
       first: scoreAutoTestRecords(pick(0, firstCount)),
       later: scoreAutoTestRecords(pick(firstCount, moves.length)),
       data: { events: data.length, ms: Math.round(data.reduce((sum, item) => sum + item[3], 0)), docs: data.reduce((max, item) => Math.max(max, item[2]), 0) },

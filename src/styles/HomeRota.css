@@ -115,7 +115,7 @@ html:root .nvu-idle-menu-item[data-item="current"]:not(:disabled) .nvu-idle-menu
 html:root .nvu-idle-menu-item[data-item="current"]:not(:disabled) .nvu-idle-menu-arrow { background: var(--rh-solid); color: var(--rh-solid-t); }
 
 /* ── Central de gestão ── */
-html:root :is(.nvu-central-page, .nvu-central-shell) { font-family: var(--rh-ui); }
+html:root :is(.nvu-central-page, .nvu-central-shell, [data-nvu-frame~="nvu-central-shell"]) { font-family: var(--rh-ui); }
 /* Empresa: marcador inclinado no lugar da barra; simulador em Saira. */
 html:root .nvu-central-company-name { display: flex; align-items: center; gap: 10px; padding-left: 0; border-left: 0; border-radius: 0; }
 html:root .nvu-central-company-name::before { content: ""; flex: none; width: 5px; height: 20px; background: var(--rh-acc); clip-path: var(--rh-marker); }

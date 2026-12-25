@@ -3,7 +3,8 @@
 html.nvu-pager-ranking .nvu-ranking-overlay .nvu-workspace-dock-region { visibility: hidden; }
 html:is(.nvu-pager-ranking, .nvu-ranking-open) .nvu-workspace-dock-region { z-index: 2001; }
 /* Durante o arraste a página não rola na vertical nem seleciona texto. */
-html.nvu-pager-active, html.nvu-pager-active body { overscroll-behavior-x: none; }
+/* B167: sempre, sem depender de classe no <html> ligada no arraste (ver lib/pagerState): as páginas não rolam na horizontal. */
+html, body { overscroll-behavior-x: none; }
 /* 1.0.716: sem `user-select` aqui. A propriedade é herdada: ligá-la no início do arraste refazia o estilo de cada
    elemento da página atual (laboratório: ~200 ms por arraste na Atividade). O touchmove do arraste já é cancelado
    (preventDefault), o que impede a seleção de texto durante o gesto. */
@@ -33,27 +34,35 @@ html:root:not(.dark) .nvu-swipe-chrome > [data-nvu-swipe-ranking] { background: 
 
 /* O recorte horizontal fica no main. A página da foto começa acima do
    preenchimento da rota vizinha e precisa alcançar a área de status. */
-html.nvu-pager-active body .nvu-workspace-shell .nvu-native-main > .nvu-native-content {
+html body .nvu-workspace-shell .nvu-native-main > .nvu-native-content[data-nvu-pager] {
   overflow: visible !important;
 }
-html.nvu-pager-active [data-nvu-swipe-page] :is(.nvu-edge-light,.nvu-opg-heading-rule)::before,
-html.nvu-pager-active [data-nvu-swipe-page] .nvu-opg-heading-rule::after,
-html.nvu-pager-active [data-nvu-swipe-page] .nvu-opg-heading-slashes > span {
+html [data-nvu-swipe-page][data-nvu-pager] :is(.nvu-edge-light,.nvu-opg-heading-rule)::before,
+html [data-nvu-swipe-page][data-nvu-pager] .nvu-opg-heading-rule::after,
+/* Pela classe, não pela tag: marcar/desmarcar a página no arraste não invalida todos os <span> dela. */
+html [data-nvu-swipe-page][data-nvu-pager] .nvu-opg-heading-slashes > .nvu-opg-slash {
   animation-play-state: paused !important;
 }
-html.nvu-pager-active .nvu-workspace-shell header.nvu-native-header { transition: none !important; }
-html.nvu-pager-active body header[data-nvu-swipe-chrome] .nvu-native-menu-button {
+html .nvu-workspace-shell header.nvu-native-header[data-nvu-pager] { transition: none !important; }
+html body header[data-nvu-swipe-chrome][data-nvu-pager] .nvu-native-menu-button {
   background: transparent !important;
 }
 
-/* Prévia da árvore já preparada, sem interação até a seleção. */
-html.nvu-pager-active [data-nvu-swipe-page][data-nvu-preview] {
-  display: block !important; pointer-events: none; overflow-anchor: none;
+/* Prévia da árvore já preparada, sem interação até a seleção. B167: sem `pointer-events: none` aqui — a propriedade é
+   herdada e obrigava o navegador a recalcular o estilo da página vizinha inteira ao marcá-la e de novo ao desmarcá-la
+   (Histórico, ~2.200 elementos: 13 ms com CPU 1×, ~55–80 ms com CPU 4×, no primeiro quadro de cada arraste). Os toques
+   na prévia são barrados por ouvintes de eventos (WorkspaceSwipeNavigation: guardPreview), sem mexer no estilo. */
+html [data-nvu-swipe-page][data-nvu-pager][data-nvu-preview] {
+  display: block !important; overflow-anchor: none;
 }
-html.nvu-pager-active [data-nvu-swipe-page] { overflow-anchor: none; transition: none !important; }
-html.nvu-pager-active .nvu-ranking-overlay { overflow-anchor: none; }
+html [data-nvu-swipe-page][data-nvu-pager] { overflow-anchor: none; transition: none !important; }
+html .nvu-ranking-overlay[data-nvu-pager] { overflow-anchor: none; }
 /* Dock única: com o Ranking aberto sobre uma página, a dock do layout fica por cima e não se move no arraste. */
-html.nvu-pager-active [data-nvu-swipe-page] :is(.nvu-content-auto,.nvu-content-auto-lg,.nvu-central-job-list > .nvu-central-operation) {
+/* B167: só os Trabalhos ativos (em repouso todos "auto"; no arraste os 8 primeiros prontos). Histórico, Atividade e News
+   já têm em repouso o mesmo valor que tinham aqui (index.css, [data-nvu-retained-route]) e o Ranking não usa essas
+   classes: repetir no arraste só obrigava o navegador a recalcular cada cartão ao marcar a página (laboratório, CPU 1×:
+   13 ms só para marcar o Histórico; CPU 4×: ~80 ms no primeiro quadro do arraste). */
+html [data-nvu-swipe-page][data-nvu-pager] .nvu-central-job-list > .nvu-central-operation {
   content-visibility: visible;
 }
 

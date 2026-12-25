@@ -27,6 +27,7 @@ import { scheduleBackgroundWork } from "./backgroundWork";
 const PARK = "nvuPark";
 const laidOut = new WeakSet<HTMLElement>();
 const pendingWarm = new Map<HTMLElement, () => void>();
+const pendingFlush = new Map<HTMLElement, () => void>();
 let guard: MutationObserver | null = null;
 
 /**
@@ -91,6 +92,8 @@ function park(node: HTMLElement) {
 function unpark(node: HTMLElement) {
   pendingWarm.get(node)?.();
   pendingWarm.delete(node);
+  pendingFlush.get(node)?.();
+  pendingFlush.delete(node);
   resumeHiddenLoops(node);
   if (node.dataset[PARK]) delete node.dataset[PARK];
   node.style.removeProperty("--nvu-park-width");
@@ -112,6 +115,32 @@ function warm(node: HTMLElement, width: number) {
 }
 
 /**
+ * B167: estilo das páginas guardadas em dia fora do gesto.
+ *
+ * Cada troca de página muda as classes de moldura do contêiner do app (ex.: `nvu-central-shell` ao sair da Central).
+ * As regras escritas sob essas classes (centenas, várias terminando numa tag: `div`, `button`, `svg`, `span`) fazem o
+ * navegador invalidar o estilo de quase todos os elementos abaixo do contêiner — inclusive das páginas guardadas, que
+ * não usam essas regras (lib/workspaceFrameScope as exclui dentro de cada página). Numa página guardada
+ * (`content-visibility: hidden`) o recálculo fica pendente e era pago no primeiro quadro do arraste seguinte
+ * (laboratório, CPU 4×: 70–141 ms de estilo para 250–683 elementos, a cada troca, não só na primeira).
+ *
+ * Depois da troca, em tempo ocioso (fila de fundo, que pausa com o toque), cada página guardada tem o estilo posto em
+ * dia com uma leitura de estilo: `getComputedStyle` dentro de um conteúdo oculto por `content-visibility` atualiza só o
+ * estilo desse conteúdo, sem mostrar, sem layout e sem pintura. Sem nada pendente a leitura custa ~0. Se a pessoa
+ * arrastar antes disso, o custo fica onde estava (no primeiro quadro), sem piora.
+ */
+function scheduleStyleFlush(node: HTMLElement) {
+  if (pendingFlush.has(node)) return;
+  const cancel = scheduleBackgroundWork(`workspace-style:${node.dataset.nvuEntry ?? ""}`, () => {
+    pendingFlush.delete(node);
+    if (!node.isConnected || node.dataset[PARK] !== "ready" || node.hasAttribute("data-nvu-preview")) return;
+    const probe = node.firstElementChild;
+    if (probe) void getComputedStyle(probe).color;
+  }, { priority: "high" });
+  pendingFlush.set(node, cancel);
+}
+
+/**
  * Called by RetainedWorkspaceOutlet after each commit, before paint. `activeKey`
  * is the entry React shows now ("" when the route is not retained).
  */
@@ -130,11 +159,12 @@ export function syncWorkspaceParking(scope: string, activeKey: string): void {
   }
   if (!canPark) return;
   for (const node of nodes) {
+    if (node !== active && node.dataset[PARK] === "ready") scheduleStyleFlush(node);
     if (node === active || node.dataset[PARK] === "ready") continue;
     // Shown by the swipe preview right now: the gesture restores it and the next
     // sync parks it.
     if (node.hasAttribute("data-nvu-preview")) continue;
-    if (laidOut.has(node)) { park(node); continue; }
+    if (laidOut.has(node)) { park(node); scheduleStyleFlush(node); continue; }
     if (pendingWarm.has(node)) continue;
     const cancel = scheduleBackgroundWork(`workspace-park:${node.dataset.nvuEntry ?? ""}`, () => {
       pendingWarm.delete(node);

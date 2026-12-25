@@ -158,7 +158,7 @@ await check("Arrasto 1:1 com a vizinha visível; reversão e cancelamento", asyn
  assert.equal(parseFloat(reverse.x),-18,reverse.x);assert.equal(parseFloat(reverse.nx),-18+reverse.width,reverse.nx);
  assert.equal(reverse.route,"/admin/fleet","nada navega durante o arraste");
  await run("touchcancel",-18);
- await page.waitForFunction(()=>!document.documentElement.classList.contains("nvu-pager-active")&&getComputedStyle(document.querySelector('[data-nvu-retained-route="/admin/fleet"]')).translate==="none",null,{timeout:2000});
+ await page.waitForFunction(()=>!document.querySelector("[data-nvu-pager]")&&getComputedStyle(document.querySelector('[data-nvu-retained-route="/admin/fleet"]')).translate==="none",null,{timeout:2000});
  assert.equal(await page.evaluate(()=>document.querySelector('[data-nvu-retained-route="/admin/history"]').getClientRects().length),0,"cancelar devolve a vizinha ao estado oculto");
  await run("touchstart",0);
  assert.equal((await run("touchmove",-13,96)).prevented,false);
@@ -169,7 +169,7 @@ await check("Arrasto 1:1 com a vizinha visível; reversão e cancelamento", asyn
  await page.waitForFunction(()=>window.__route.pathname==="/admin/history",null,{timeout:3500});
  await page.waitForTimeout(300);
  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll("[data-nvu-swipe-page]")].map(n=>n.style.translate||(getComputedStyle(n).translate==="none"?"":getComputedStyle(n).translate)).filter(Boolean)),[],"nenhum deslocamento sobra depois da troca");
- assert.equal(await page.evaluate(()=>document.documentElement.classList.contains("nvu-pager-active")),false);
+ assert.equal(await page.evaluate(()=>Boolean(document.querySelector("[data-nvu-pager]"))),false);
  await page.evaluate(()=>window.__go(-1));await ready();
 });
 await check("Indicador à esquerda do sino, sem salto e sem sobreposição",async()=>{

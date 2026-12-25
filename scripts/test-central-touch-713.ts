@@ -53,7 +53,7 @@ test("Frota: Contratos, Motoristas e Veículos pré-renderizados um por vez no o
 test("Trabalhos ativos: cartões fora da tela sem estilo/layout no toque, visíveis no arraste da dock", () => {
   const css = read("src/index.css"), swipe = read("src/components/WorkspaceSwipeNavigation.css");
   assert.match(css, /\.nvu-central-job-list > \.nvu-central-operation \{\s*content-visibility: auto;\s*contain-intrinsic-size: auto 205px;/);
-  assert.match(swipe, /html\.nvu-pager-active \[data-nvu-swipe-page\] :is\([^)]*\.nvu-central-job-list > \.nvu-central-operation\)/);
+  assert.match(swipe, /html \[data-nvu-swipe-page\]\[data-nvu-pager\] \.nvu-central-job-list > \.nvu-central-operation \{\s*content-visibility: visible;/);
 });
 
 test("OperationsTab: um formatador de data só (não um novo a cada render)", () => {

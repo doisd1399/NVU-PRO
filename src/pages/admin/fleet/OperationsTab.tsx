@@ -18,7 +18,7 @@ import { RankingPeriodModal } from "../../../components/RankingPeriodModal";
 import { useTripHistory } from "../../../hooks/useTripHistory";
 import { auth } from "../../../lib/firebase";
 import { useOperationalGoal } from "../../../hooks/useOperationalGoal";
-import { useNetworkOnline } from "../../../hooks/useNetworkOnline";
+import { useNetworkOnline, useOfflineNotice } from "../../../hooks/useNetworkOnline";
 import { managementCacheKey, readManagementCache, writeManagementCache } from "../../../lib/managementOfflineCache";
 import { deriveCurrentOperationProgress, selectCanonicalOperationTrips } from "../../../lib/currentOperation";
 import { operationDateMs, resolveOperationContract } from "../../../lib/operationResultSummary";
@@ -202,6 +202,8 @@ export default function OperationsTab({ active = true, view = "central", results
   const goal = useOperationalGoal(cacheScope, goalDocumentId, summaryView && canManageGoal);
   const { target: goalTarget, loading: goalLoading, error: goalError } = goal;
   const online = useNetworkOnline();
+  // Avisos de "sem conexão" só numa queda que dura (não na volta do segundo plano); as regras seguem `online`.
+  const offlineNotice = useOfflineNotice();
   const saveOperationalGoal = async () => {
     const amount = parseGoalAmount(goalDraft);
     setGoalSaving(true); setGoalSaveError("");
@@ -417,7 +419,7 @@ export default function OperationsTab({ active = true, view = "central", results
   const periodLabel = resumoPeriod === "mensal" ? monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1) : resumoPeriod === "semana" ? "Semana atual" : `${dayFormat.format(range.start)} – ${dayFormat.format(range.end)}`;
   return <>
     {/* 1.0.692: sem aviso de "dados salvos"; os números salvos aparecem como os demais. Só avisa quando não há o que mostrar. */}
-    {!online && !validCached && <p className="nvu-central-cache-status" role="status">Sem conexão · conecte-se para carregar os dados pela primeira vez.</p>}
+    {offlineNotice && !validCached && <p className="nvu-central-cache-status" role="status">Sem conexão · conecte-se para carregar os dados pela primeira vez.</p>}
     {view === "jobs" && resultsId && resultsOperation ? <OperationResultsPage operation={resultsOperation} trips={resultsTrips as Record<string, unknown>[]} />
       : view === "jobs" ? <ManagementActiveJobs operations={filterIds?.length ? visibleOperations.filter(operation => filterIds.includes(String(operation.id))) : visibleOperations} active={active} loading={!operationalDataReady || historyLoading} onInfo={operation => setInfoId(operation.id)} onDriver={onDriver} onResults={onResults} />
       : <ManagementDashboard active={active}
@@ -426,7 +428,7 @@ export default function OperationsTab({ active = true, view = "central", results
       periodLabel={periodLabel} periodDescription={`${dateFormat.format(range.start)} – ${dateFormat.format(range.end)}`} onPeriod={() => setPeriodOpen(true)} earnings={visibleEarnings} tripCount={visibleTripCount} metricsPending={metricsPending}
       goal={{ remaining: goalTarget && goalTarget > visibleGoalRevenue && !goalLoading && !goalError && !metricsPending && (operationalDataReady || validCached)
         ? formatHistoryMoney(goalTarget - visibleGoalRevenue, goalCurrency, "known") : undefined,
-        amount: goalTarget ? formatHistoryMoney(goalTarget, goalCurrency, "known") : goalError ? "Consulta pendente" : "Não configurada", progress: goalTarget && !metricsPending ? visibleGoalRevenue / goalTarget * 100 : null, error: goalError || (goal.pending ? "Salva neste aparelho · aguardando sincronização" : !online && goal.cached ? "Offline · última meta salva" : ""), loading: goalLoading, canEdit: canManageGoal, onRetry: canManageGoal ? () => void goal.retry() : undefined }}
+        amount: goalTarget ? formatHistoryMoney(goalTarget, goalCurrency, "known") : goalError ? "Consulta pendente" : "Não configurada", progress: goalTarget && !metricsPending ? visibleGoalRevenue / goalTarget * 100 : null, error: goalError || (goal.pending ? "Salva neste aparelho · aguardando sincronização" : offlineNotice && goal.cached ? "Offline · última meta salva" : ""), loading: goalLoading, canEdit: canManageGoal, onRetry: canManageGoal ? () => void goal.retry() : undefined }}
       onGoal={() => { setGoalDraft(goalTarget ? formatGoalAmount(goalTarget) : ""); setGoalSaveError(""); setGoalOpen(true); }}
       activeJobsCount={visibleOperations.length} partnershipAlert={partnershipAlert} hrPending={hrPending} onAction={onAction} onIntent={onIntent} loading={(!operationalDataReady && !validCached) || metricsPending} refreshing={online && operationalDataRefreshing} />}
     {view !== "jobs" && pendingDemands.length > 0 && <section className="nvu-central-section" style={{ marginTop: 10 }}><button type="button" className="nvu-central-section-toggle" onClick={() => setRequestsOpen(true)}>Solicitações de trabalho <span className="nvu-central-count">{pendingDemands.length}</span></button></section>}
