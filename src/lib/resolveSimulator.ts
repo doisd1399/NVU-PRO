@@ -29,12 +29,21 @@ export const isOpaqueSimulatorCode = (value: unknown): boolean => {
   );
 };
 
+/** B162: a mesma entrada dá sempre o mesmo resultado; os cartões da Atividade chamavam isto milhares de vezes por
+ * renderização (cada viagem × cada simulador do catálogo). Guarda os textos já vistos (limite para não crescer). */
+const normalizedSimulatorIds = new Map<string, string>();
 export function normalizeSimulatorId(value: unknown = ""): string {
-  return String(value || "")
+  const text = String(value || "");
+  const known = normalizedSimulatorIds.get(text);
+  if (known !== undefined) return known;
+  const normalized = text
     .trim()
     .toLocaleLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+  if (normalizedSimulatorIds.size >= 2000) normalizedSimulatorIds.clear();
+  normalizedSimulatorIds.set(text, normalized);
+  return normalized;
 }
 
 const UNSUPPORTED_SIMULATOR_ALIASES = new Set([

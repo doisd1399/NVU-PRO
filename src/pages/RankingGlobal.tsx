@@ -76,12 +76,13 @@ import { rankingCompanyDisplayName } from "../lib/rankingDisplayName";
 import { WorkspaceDock, useHostDockCount } from "../components/WorkspaceDock";
 import { RankingOverlayDockContext } from "../lib/realLocation";
 import { useRankingVehiclePhotoPrefetch } from "../hooks/useRankingVehiclePhotoPrefetch";
+import { cachedNumberFormat } from "../lib/intlCache";
 
 const freezeRankingSnapshot = (items: any[]) =>
   items.map((item) => ({ ...item }));
 
 const formatRankingAmount = (value: number, currency: string) => {
-  try { return new Intl.NumberFormat("pt-BR", { style: "currency", currency }).format(value); }
+  try { return cachedNumberFormat("pt-BR", { style: "currency", currency }).format(value); }
   catch { return `${currency} ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; }
 };
 const formatRankingCurrency = (item: any) => {

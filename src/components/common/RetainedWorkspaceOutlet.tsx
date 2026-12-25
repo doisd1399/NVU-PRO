@@ -122,8 +122,15 @@ export function RetainedWorkspaceOutlet({ scope, role, leading, preload, frame }
 
   // Hidden entries stay laid out (content-visibility) instead of display:none, so showing one again does not rebuild
   // the whole page in a frame. Runs after every commit, before paint: the entry shown now is never parked.
-  // O estado da página ativa (lib/routeStateAttrs) vai antes: o CSS da página nova já vale no mesmo quadro.
-  useLayoutEffect(() => { syncRouteStateAttrs(); syncWorkspaceParking(scope, retained ? currentKey : ""); });
+  // O estado da página ativa (lib/routeStateAttrs) vai antes: o CSS da página nova já vale no mesmo quadro. Nos demais
+  // commits as regras só rodam se algo de que elas dependem mudou; a cada navegação rodam de qualquer forma.
+  const syncedLocation = useRef<unknown>(null);
+  useLayoutEffect(() => {
+    const navigated = syncedLocation.current !== locationContext.location;
+    syncedLocation.current = locationContext.location;
+    syncRouteStateAttrs(navigated);
+    syncWorkspaceParking(scope, retained ? currentKey : "");
+  });
 
   const routes = cache.current.routes;
   const parent = cache.current.parent;

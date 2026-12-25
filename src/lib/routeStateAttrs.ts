@@ -14,6 +14,14 @@
  *
  * Quem chama: o RetainedWorkspaceOutlet depois de cada commit (antes da pintura), a marca da gestão em pé, a Central
  * e os painéis retidos quando ficam ativos ou deixam de estar. Um MutationObserver cobre qualquer outro caminho.
+ *
+ * B162: as regras só rodam quando algo de que elas dependem mudou. Cada rodada custa ~9 ms no laboratório (CPU 4×,
+ * documento com as páginas guardadas) e uma troca de página chamava 5 a 8 rodadas (o observador duas vezes, a marca
+ * da gestão, o RetainedWorkspaceOutlet e a limpeza da marca), todas no quadro da troca. Agora quem chama primeiro pega
+ * as mudanças pendentes do observador (`takeRecords`) e roda as regras uma vez; os demais, no mesmo quadro, não
+ * encontram mais nada e não repetem. O observador vê os atributos das regras, a classe dos elementos (só conta quando
+ * muda uma das classes usadas nas regras) e a inserção ou remoção de elementos que elas usam (RELEVANT). Os seletores
+ * são os mesmos, portanto o resultado também.
  */
 
 type Target = () => Iterable<Element>;
@@ -42,9 +50,24 @@ export const ROUTE_STATE_RULES: readonly Rule[] = [
   { attr: "data-nvu-cg-on", targets: all(".nvu-central-page"), when: `:has(${CG_ON})` },
 ];
 
+/** Classes e atributos que aparecem nas regras (condições e alvos). Uma inserção ou remoção sem nenhum deles, ou uma
+ * troca de classe que não envolve estas classes, não muda nenhum resultado. O teste test-route-state-attrs confere que
+ * a lista cobre todas as regras. */
+export const ROUTE_STATE_CLASSES: readonly string[] = [
+  "nvu-central-page", "nvu-company-profile-page", "nvu-gx-scope", "nvu-cg", "nvu-profile-stack", "nvu-profile-cover-stack",
+  "nvu-driver-surface", "nvu-ops-card-panel", "nvu-idle-view", "nvu-current-op-page", "nvu-workspace-shell",
+];
+export const ROUTE_STATE_ATTRIBUTES: readonly string[] = [
+  "data-nvu-active-route", "data-nvu-retained-route", "data-nvu-panel", "data-nvu-panel-active", "data-cg-active", "data-gx",
+];
+const RELEVANT = [...ROUTE_STATE_CLASSES.map(name => `.${name}`), ...ROUTE_STATE_ATTRIBUTES.map(name => `[${name}]`)].join(",");
+const RELEVANT_CLASSES = new Set(ROUTE_STATE_CLASSES);
+
 let supported: boolean | null = null;
 let observer: MutationObserver | null = null;
-let queued = false;
+let applied = false;
+/** As regras já rodaram nesta tarefa (até a próxima microtarefa): o que mudou depois está na fila do observador. */
+let fresh = false;
 
 function hasSupport(): boolean {
   if (supported === null) {
@@ -54,25 +77,46 @@ function hasSupport(): boolean {
   return supported;
 }
 
+const relevantClasses = (value: string | null | undefined) =>
+  (value || "").split(/\s+/).filter(name => RELEVANT_CLASSES.has(name)).sort().join(" ");
+
+function relevantNode(node: Node): boolean {
+  if (node.nodeType !== 1) return false;
+  const element = node as Element;
+  return element.matches(RELEVANT) || element.querySelector(RELEVANT) !== null;
+}
+
+/** Alguma das mudanças pode mudar o resultado de uma regra? */
+function relevant(records: readonly MutationRecord[]): boolean {
+  for (const record of records) {
+    if (record.type === "attributes") {
+      if (record.attributeName !== "class") return true;
+      const target = record.target as Element;
+      if (relevantClasses(record.oldValue) !== relevantClasses(target.getAttribute("class"))) return true;
+      continue;
+    }
+    for (const node of record.addedNodes) if (relevantNode(node)) return true;
+    for (const node of record.removedNodes) if (relevantNode(node)) return true;
+  }
+  return false;
+}
+
 function observe() {
   if (observer || typeof MutationObserver === "undefined" || !document.body) return;
-  observer = new MutationObserver(() => {
-    if (queued) return;
-    queued = true;
-    queueMicrotask(() => { queued = false; syncRouteStateAttrs(); });
-  });
+  // O callback já roda numa microtarefa, antes da pintura; mudanças que outro chamador já pegou não chegam aqui.
+  observer = new MutationObserver(records => { if (relevant(records)) apply(); });
   observer.observe(document.body, {
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: ["data-nvu-active-route", "data-nvu-retained-route", "data-nvu-panel", "data-nvu-panel-active", "data-cg-active", "data-gx"],
+    attributeOldValue: true,
+    attributeFilter: [...ROUTE_STATE_ATTRIBUTES, "class"],
   });
 }
 
-/** Recalcula os atributos agora (barato: um `matches` por elemento-alvo; escreve só o que mudou). */
-export function syncRouteStateAttrs(): void {
-  // Sem :has() as regras antigas eram descartadas pelo navegador; sem o atributo as novas também não valem.
-  if (typeof document === "undefined" || !hasSupport()) return;
+function apply() {
+  applied = true;
+  if (!fresh) { fresh = true; queueMicrotask(() => { fresh = false; }); }
   for (const rule of ROUTE_STATE_RULES) {
     for (const element of rule.targets()) {
       const on = element.matches(rule.when);
@@ -82,5 +126,17 @@ export function syncRouteStateAttrs(): void {
       }
     }
   }
+}
+
+/**
+ * Publica os atributos agora, antes da pintura, se algo de que as regras dependem mudou desde a última vez (barato
+ * quando nada mudou: só lê a fila do observador). `force` roda as regras mesmo sem mudança vista, a menos que elas já
+ * tenham rodado nesta mesma tarefa (o RetainedWorkspaceOutlet usa a cada navegação, como garantia).
+ */
+export function syncRouteStateAttrs(force = false): void {
+  // Sem :has() as regras antigas eram descartadas pelo navegador; sem o atributo as novas também não valem.
+  if (typeof document === "undefined" || !hasSupport()) return;
+  const pending = observer ? observer.takeRecords() : [];
+  if ((force && !fresh) || !applied || !observer || relevant(pending)) apply();
   observe();
 }

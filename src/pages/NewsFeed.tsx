@@ -466,6 +466,12 @@ function safeReadStateId(userId: string, simulatorKey: string): string {
   return `${userId}_${simulatorKey}`.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 1400);
 }
 
+/** Valor numérico gravado no documento de leitura (ausente ou inválido = 0: desconhecido, grava de novo). */
+function seenAtValue(value: unknown): number {
+  const ms = Number(value || 0);
+  return Number.isFinite(ms) && ms > 0 ? ms : 0;
+}
+
 function sectionSeenKey(userId: string, simulatorKey: string, section: Section): string {
   return `nvu_news_last_seen_v4:${userId}:${simulatorKey}:${section}`;
 }
@@ -726,6 +732,11 @@ export default function NewsFeed() {
   const [readStateReady, setReadStateReady] = useState(false);
   const readStateResolvedRef = useRef("");
   const seenTimestampsRef = useRef<Record<Section, number>>({ noticias: 0, comunicados: 0 });
+  // B162: o "visto até" que o servidor já tem (lido do documento ou gravado nesta sessão), por conta/simulador. Cada
+  // entrada no News gravava o documento de novo com o mesmo valor; no Firestore cada gravação (local, confirmação e
+  // resposta do servidor) percorre todas as escutas abertas (~100 ms cada com o histórico da empresa). Sem mudança, nada
+  // é gravado; sem leitura confirmada, grava como antes.
+  const syncedSeenRef = useRef<{ scope: string; seen: Record<Section, number> }>({ scope: "", seen: { noticias: 0, comunicados: 0 } });
   const unreadRefreshScopeRef = useRef("");
   const unreadLastCompletedAtRef = useRef(0);
   const unreadInFlightRef = useRef<Promise<void> | null>(null);
@@ -818,6 +829,19 @@ export default function NewsFeed() {
     });
   }, [validCompanyIds, validCompaniesMap]);
 
+  /** Registra o que o servidor confirmou (só aumenta; outra conta/simulador começa do zero). */
+  const noteSyncedSeen = useCallback((scope: string, seen: Partial<Record<Section, number>>) => {
+    const current = syncedSeenRef.current;
+    const base = current.scope === scope ? current.seen : { noticias: 0, comunicados: 0 };
+    syncedSeenRef.current = {
+      scope,
+      seen: {
+        noticias: Math.max(base.noticias, seen.noticias ?? 0),
+        comunicados: Math.max(base.comunicados, seen.comunicados ?? 0),
+      },
+    };
+  }, []);
+
   useEffect(() => {
     const userId = String(currentUser?.id || "").trim();
     const simulatorKey = sessionSimulator.key;
@@ -856,6 +880,7 @@ export default function NewsFeed() {
           localStorage.setItem(sectionSeenKey(userId, simulatorKey, "noticias"), String(resolved.noticias));
           localStorage.setItem(sectionSeenKey(userId, simulatorKey, "comunicados"), String(resolved.comunicados));
           seenTimestampsRef.current = resolved;
+          noteSyncedSeen(readStateScope, { noticias: seenAtValue(data.noticiasSeenAtMs), comunicados: seenAtValue(data.comunicadosSeenAtMs) });
         } else {
           void setDoc(stateRef, {
             userId,
@@ -864,7 +889,7 @@ export default function NewsFeed() {
             comunicadosSeenAtMs: localSeen.comunicados,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
-          }).catch(() => undefined);
+          }).then(() => noteSyncedSeen(readStateScope, localSeen)).catch(() => undefined);
         }
         readStateResolvedRef.current = readStateScope;
       } catch (error) {
@@ -978,8 +1003,12 @@ export default function NewsFeed() {
     const resolvedTimestamp = Math.max(seenTimestampsRef.current[section], timestamp);
     seenTimestampsRef.current = { ...seenTimestampsRef.current, [section]: resolvedTimestamp };
     localStorage.setItem(sectionSeenKey(userId, simulatorKey, section), String(resolvedTimestamp));
-    setUnreadCounts((current) => ({ ...current, [section]: 0 }));
+    // Já zerado: o mesmo estado, sem redesenhar a página inteira.
+    setUnreadCounts((current) => (current[section] === 0 ? current : { ...current, [section]: 0 }));
 
+    const scope = `${userId}|${simulatorKey}`;
+    const synced = syncedSeenRef.current;
+    if (synced.scope === scope && resolvedTimestamp <= synced.seen[section]) return;
     const stateRef = doc(db, "nvu_news_read_state", safeReadStateId(userId, simulatorKey));
     if (!isOnline()) return;
     void setDoc(stateRef, {
@@ -987,10 +1016,12 @@ export default function NewsFeed() {
       simulatorKey,
       [`${section}SeenAtMs`]: resolvedTimestamp,
       updatedAt: serverTimestamp(),
-    }, { merge: true }).catch((error) => {
+    }, { merge: true }).then(() => {
+      noteSyncedSeen(scope, { [section]: resolvedTimestamp });
+    }).catch((error) => {
       console.warn("[NVU NEWS] Não foi possível sincronizar a leitura do feed.", error);
     });
-  }, [currentUser?.id, sessionSimulator.key]);
+  }, [currentUser?.id, noteSyncedSeen, sessionSimulator.key]);
 
   const loadUnreadIndicators = useCallback(async (force = false) => {
     if (!isOnline() || !readStateReady || !currentUser?.id || !sessionSimulator.key) return;
@@ -1649,11 +1680,16 @@ export default function NewsFeed() {
     if (!activeQueryKey || !currentUser?.id || typeof window === "undefined") return;
     const userId = String(currentUser.id);
     // Gravar o armazenamento a cada quadro durante a rolagem (60×/s) trava a rolagem no Android: grava só quando ela dá uma pausa (e ao sair da tela).
+    // B162: a posição é lida no próprio evento de rolagem (com o layout em dia). Ao sair da tela grava só o que ainda
+    // estava pendente: ler window.scrollY na limpeza forçava estilo e layout do documento inteiro no meio da troca de
+    // página e, a essa altura, a janela já podia estar na rolagem da página seguinte.
+    let lastY: number | null = null;
     const savePosition = () => {
+      lastY = window.scrollY;
       if (scrollSaveFrameRef.current !== null) window.clearTimeout(scrollSaveFrameRef.current);
       scrollSaveFrameRef.current = window.setTimeout(() => {
         scrollSaveFrameRef.current = null;
-        writeFeedScrollPosition(userId, activeQueryKey, window.scrollY);
+        if (lastY !== null) writeFeedScrollPosition(userId, activeQueryKey, lastY);
       }, 200);
     };
 
@@ -1663,8 +1699,8 @@ export default function NewsFeed() {
       if (scrollSaveFrameRef.current !== null) {
         window.clearTimeout(scrollSaveFrameRef.current);
         scrollSaveFrameRef.current = null;
+        if (lastY !== null) writeFeedScrollPosition(userId, activeQueryKey, lastY);
       }
-      writeFeedScrollPosition(userId, activeQueryKey, window.scrollY);
     };
   }, [activeQueryKey, currentUser?.id]);
 

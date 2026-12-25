@@ -40,7 +40,10 @@ export function useProfileChrome(enabled: boolean) {
       if (settledRef.current !== next) { settledRef.current = next; setSettled(next); }
     };
     const schedule = () => { if (!frame) frame = window.requestAnimationFrame(update); };
-    update();
+    // B162: a primeira leitura vai para o quadro de animação (antes da pintura deste mesmo quadro). Feita aqui, no
+    // efeito de layout, ela forçava o estilo e o layout do documento no meio do commit sempre que o perfil voltava a
+    // aparecer (Activity), e o commit ainda mudava o documento depois.
+    schedule();
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule, { passive: true });
     // A página retida volta a aparecer sem evento de rolagem (com a rolagem restaurada): confere o cabeçalho nesses casos.

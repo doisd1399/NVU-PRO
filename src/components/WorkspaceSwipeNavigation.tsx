@@ -288,6 +288,10 @@ export function WorkspaceSwipeNavigation() {
     type Gesture = {
       x: number; y: number; width: number; active: string; role: WorkspaceDockRole;
       current: HTMLElement | null; surface: HTMLElement | null; recognized: boolean;
+      /** Página visível do RetainedWorkspaceOutlet no toque (sob o Ranking, a página de fundo). Lida no toque, com o
+       * estilo em dia: no primeiro quadro do arraste (depois de nvu-pager-active) a mesma leitura forçava o recálculo
+       * do estilo do documento inteiro antes de mostrar a vizinha. */
+      outlet: HTMLElement | null;
       samples: Array<{ x: number; t: number }>; dx: number;
       requested?: string; neighborId: string | null; neighbor: HTMLElement | null; offsetY: number; inFlow: boolean;
       saved: Saved[]; animations: Animation[]; dock: HTMLElement | null; clip: HTMLElement | null;
@@ -417,7 +421,7 @@ export function WorkspaceSwipeNavigation() {
       const node = neighborPage(g.role, id);
       if (!node || node === g.current || !node.isConnected || !node.firstElementChild) return null;
       if (id === "ranking" && !node.querySelector(".nvu-ranking-page")) return null;
-      const outletAnchor = visibleOutletPage();
+      const outletAnchor = g.outlet?.isConnected ? g.outlet : null;
       const inFlow = node === outletAnchor && g.active === "ranking";
       save(g, node, ["position", "top", "left", "width", "translate", "will-change", "z-index", "visibility"]);
 
@@ -570,7 +574,7 @@ export function WorkspaceSwipeNavigation() {
       if (!surface) return;
       gesture = {
         x: start.x, y: start.y, width: innerWidth, active: nav.active, role: nav.role,
-        current, surface, recognized: false, samples: [{ x: start.x, t: start.t }], dx: 0,
+        current, surface, recognized: false, outlet: nav.active === "ranking" ? visibleOutletPage() : current, samples: [{ x: start.x, t: start.t }], dx: 0,
         neighborId: null, neighbor: null, offsetY: 0, inFlow: false, saved: [], animations: [], dock: null, clip: null, cancelled: false, previewWatch: null,
         area: innerWidth, drag: new Map(), rest: null, chromeFrom: null, slide: null,
       };

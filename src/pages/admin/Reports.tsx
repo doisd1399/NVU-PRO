@@ -38,6 +38,7 @@ import { ReportCarousel } from "../../components/admin/ReportCarousel";
 
 const REPORT_STEP = 3;
 import { useLandscapeWorkspace } from "../../hooks/useLandscapeWorkspace";
+import { cachedNumberFormat } from "../../lib/intlCache";
 
 type ReportTrip = ReturnType<typeof normalizeTrip> & { parsedDate: Date };
 
@@ -109,7 +110,7 @@ export default function Reports({
   }, [activeCompanyId, isDriverView]);
 
   const formatCurrency = (value: number, currency: string) =>
-    new Intl.NumberFormat("pt-BR", { style: "currency", currency }).format(value);
+    cachedNumberFormat("pt-BR", { style: "currency", currency }).format(value);
 
   const validTrips = useMemo<ReportTrip[]>(() => {
     if (!activeCompanyId) return [];
