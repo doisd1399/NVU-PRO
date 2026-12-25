@@ -66,6 +66,8 @@ type TripHistoryCacheEntry = TripHistoryState & {
   /** B153: the remote list `trips` was last merged from (no optimistic rows), and the trips/coverage last written. */
   mergedFrom?: { remote: any[]; trips: any[] } | null;
   lastWrite?: { trips: any[]; coverage: TripReadCoverageStatus } | null;
+  /** B169: período servido pela leitura inteira da mesma empresa (sem escuta própria); `source` = lista inteira já recortada. */
+  derived?: { whole: TripHistoryCacheEntry; source: any[] | null } | null;
 };
 
 const CACHE_RELEASE_DELAY_MS = 120_000;
@@ -357,8 +359,100 @@ function scheduleHistoryRetry(entry: TripHistoryCacheEntry) {
   }, delay);
 }
 
+/** Leitura por período (não por operação). */
+function isWindowEntry(entry: TripHistoryCacheEntry): boolean {
+  return Boolean(entry.narrow && !Array.isArray(entry.narrow.jobIds) && normalizeMetricWindow(entry.narrow.metricWindow));
+}
+
+/**
+ * B169: a leitura inteira da empresa aberta, confirmada pelo servidor e sem erro. Ela já traz todas as viagens de
+ * qualquer período: uma leitura por período (Central, Atividade, Relatórios) passa a ser um recorte dela, sem escuta
+ * própria. No laboratório, com a leitura inteira aberta (Perfil da empresa), as leituras por período baixavam e o
+ * Firebase processava de novo ~1.450 viagens que já tinham chegado, e cada viagem nova era processada 2–3 vezes.
+ */
+function completeWholeEntry(entry: TripHistoryCacheEntry): TripHistoryCacheEntry | null {
+  if (!isWindowEntry(entry)) return null;
+  const whole = tripHistoryCache.get(entry.baseKey);
+  return whole && whole !== entry && !whole.narrow && whole.unsubscribe && !whole.retryTimer && !whole.error &&
+    whole.historyReady && whole.readCoverage?.status === "complete" ? whole : null;
+}
+
+/** A leitura inteira continua servindo: a mesma leitura aberta, sem erro e sem recomeçar (cobertura zerada). */
+function wholeStillServes(entry: TripHistoryCacheEntry, whole: TripHistoryCacheEntry): boolean {
+  return tripHistoryCache.get(entry.baseKey) === whole && Boolean(whole.unsubscribe) && !whole.retryTimer &&
+    !whole.error && whole.readCoverage !== null;
+}
+
+/** O recorte do período: as viagens da leitura inteira dentro da janela da consulta (com a mesma margem). */
+function deriveFromWhole(entry: TripHistoryCacheEntry, whole: TripHistoryCacheEntry): void {
+  const window = normalizeMetricWindow(entry.narrow!.metricWindow)!;
+  const derived = entry.derived!;
+  if (derived.source !== whole.trips) {
+    derived.source = whole.trips;
+    const trips = whole.trips.filter((trip) => { const ms = tripMetricMs(trip); return ms >= window.startMs && ms < window.endMs; });
+    if (!sameRows(trips, entry.trips)) entry.trips = trips;
+  }
+  entry.remoteTrips = entry.trips;
+  // As viagens locais pendentes chegam pela leitura inteira (ela também as recebe); as que ela já reconciliou saem daqui.
+  for (const identity of [...entry.optimisticTrips.keys()]) if (!whole.optimisticTrips.has(identity)) entry.optimisticTrips.delete(identity);
+  entry.coverage = whole.coverage;
+  entry.readCoverage = whole.readCoverage;
+  entry.loading = false;
+  entry.historyReady = true;
+  entry.refreshing = whole.refreshing;
+  entry.error = null;
+}
+
+function serveFromWhole(entry: TripHistoryCacheEntry, whole: TripHistoryCacheEntry): void {
+  const generation = ++entry.subscriptionGeneration;
+  let attached = true;
+  const detach = () => {
+    if (!attached) return;
+    attached = false;
+    whole.listeners.delete(onWhole);
+    // Sem outro leitor, a leitura inteira segue a regra normal de liberação.
+    if (whole.listeners.size === 0) scheduleEntryRelease(whole);
+  };
+  const onWhole = () => {
+    if (entry.subscriptionGeneration !== generation || tripHistoryCache.get(entry.key) !== entry) { detach(); return; }
+    if (wholeStillServes(entry, whole)) {
+      deriveFromWhole(entry, whole);
+      notify(entry);
+      return;
+    }
+    // A leitura inteira fechou, falhou ou recomeçou: o período volta a ter a sua própria leitura (a lista atual fica
+    // na tela até ela responder).
+    detach();
+    entry.derived = null;
+    entry.unsubscribe = null;
+    subscribeEntry(entry);
+  };
+  // Leitor da leitura inteira: enquanto o recorte for usado, ela não é liberada.
+  if (whole.releaseTimer) { clearTimeout(whole.releaseTimer); whole.releaseTimer = null; }
+  whole.listeners.add(onWhole);
+  entry.derived = { whole, source: null };
+  entry.unsubscribe = () => { detach(); entry.derived = null; };
+  deriveFromWhole(entry, whole);
+  notify(entry);
+}
+
+/** B169: a leitura inteira acabou de se confirmar: as leituras por período abertas da mesma empresa viram recortes dela. */
+function adoptWindowReads(whole: TripHistoryCacheEntry): void {
+  for (const entry of [...tripHistoryCache.values()]) {
+    if (entry.baseKey !== whole.baseKey || entry.derived || !entry.unsubscribe || completeWholeEntry(entry) !== whole) continue;
+    try { entry.unsubscribe(); } catch { /* best-effort */ }
+    entry.unsubscribe = null;
+    if (entry.retryTimer) clearTimeout(entry.retryTimer);
+    entry.retryTimer = null;
+    entry.retryAttempt = 0;
+    serveFromWhole(entry, whole);
+  }
+}
+
 function subscribeEntry(entry: TripHistoryCacheEntry) {
   if (isAuthTeardownActive() || entry.unsubscribe) return;
+  const whole = completeWholeEntry(entry);
+  if (whole) { serveFromWhole(entry, whole); return; }
   // Com a cópia local já na tela, as escutas da empresa inteira (companyId e empresaId, sem limite) esperam a primeira
   // tela da abertura. Sem cópia local a escuta abre na hora.
   if (!isBootSettled() && entry.historyReady && entry.subscriptionGeneration === 0) {
@@ -430,6 +524,8 @@ function subscribeEntry(entry: TripHistoryCacheEntry) {
           if (entry.retryTimer) clearTimeout(entry.retryTimer);
           entry.retryTimer = null;
           writeVisibleCacheIfChanged(entry);
+          // Fora do retorno do Firestore (as escutas dos períodos não são fechadas dentro da resposta de outra).
+          if (!entry.narrow) setTimeout(() => { if (isCurrent() && entry.readCoverage?.status === "complete") adoptWindowReads(entry); }, 0);
         }
         notify(entry);
       },
