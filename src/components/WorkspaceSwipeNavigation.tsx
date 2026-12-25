@@ -50,7 +50,7 @@ type Saved = { node: HTMLElement; props: Array<[string, string, string]> };
  * em vez de pular.
  */
 type Chrome = { background: string; border: string; shadow: string; filter: string; ink: string; brand: string };
-type Rest = { top: number; left: number; width: number; chrome?: Partial<Record<"light" | "dark", Chrome>> };
+type Rest = { top: number; left: number; width: number; height?: number; chrome?: Partial<Record<"light" | "dark", Chrome>> };
 const REST_STORAGE = "nvu.workspace.swipe-rest.v3";
 let restMemory: Record<string, Rest> | null = null;
 let restSaveTimer = 0;
@@ -65,7 +65,21 @@ const saveRest = () => {
   restSaveTimer = window.setTimeout(() => { try { localStorage.setItem(REST_STORAGE, JSON.stringify(restMemory ?? {})); } catch { /* armazenamento cheio ou bloqueado: vale só nesta sessão */ } }, 400);
 };
 const themeKey = (): "light" | "dark" => (document.documentElement.classList.contains("dark") ? "dark" : "light");
-const viewKey = () => `${innerWidth}x${innerHeight}:${devicePixelRatio}:${themeKey()}`;
+/** B165: o tamanho da tela fica guardado até o próximo `resize`. Ler `innerWidth`/`innerHeight` depois de mostrar a
+ * vizinha forçava o recálculo de estilo e layout da tela inteira no primeiro quadro do arraste (laboratório, CPU 4×:
+ * 30 a 95 ms por arraste, vindo das chaves do registro de repouso). */
+let viewSize: string | null = null;
+let viewWatched = false;
+const currentViewSize = () => {
+  if (viewSize !== null) return viewSize;
+  if (!viewWatched && typeof window !== "undefined") {
+    viewWatched = true;
+    window.addEventListener("resize", () => { viewSize = null; }, { passive: true });
+  }
+  viewSize = `${innerWidth}x${innerHeight}:${devicePixelRatio}`;
+  return viewSize;
+};
+const viewKey = () => `${currentViewSize()}:${themeKey()}`;
 const pageKey = (role: string, id: string) => `${role}:${id}:${viewKey()}`;
 const frameKey = (role: string, frame: string) => `${role}:#${frame}:${viewKey()}`;
 const pageFrame = (node: HTMLElement) => node.getAttribute("data-nvu-frame") ?? "";
@@ -89,7 +103,7 @@ function recordRest(role: string, id: string, node: HTMLElement): Rest {
   const store = restStore();
   const previous = store[pageKey(role, id)];
   const header = appHeader();
-  const rest: Rest = { top: box.top + scrollY, left: box.left + scrollX, width: box.width, chrome: { ...previous?.chrome, ...(header ? { [themeKey()]: readChrome(header) } : {}) } };
+  const rest: Rest = { top: box.top + scrollY, left: box.left + scrollX, width: box.width, height: box.height, chrome: { ...previous?.chrome, ...(header ? { [themeKey()]: readChrome(header) } : {}) } };
   store[pageKey(role, id)] = rest;
   store[frameKey(role, pageFrame(node))] = rest;
   saveRest();
@@ -240,10 +254,10 @@ type ChromeSide = { chrome: Chrome | null; scrolled: boolean; ranking: boolean }
 /** B164: no topo da página a camada fica vazia e o fundo da própria página aparece no cabeçalho (sem faixa, linha ou
  * sombra por cima dele). Rolada, a página leva o fundo do cabeçalho dela em repouso, para o conteúdo não passar por
  * trás dos ícones; o Ranking leva a parede dele (CSS: [data-nvu-swipe-ranking]). */
-const backdrop = (side: ChromeSide) => {
-  const layer = document.createElement("div");
+const backdrop = (layer: HTMLElement, side: ChromeSide | null) => {
   layer.style.cssText = "position:absolute;inset:0;";
-  if (!side.scrolled) return layer;
+  layer.removeAttribute("data-nvu-swipe-ranking");
+  if (!side?.scrolled) return layer;
   if (side.ranking) { layer.setAttribute("data-nvu-swipe-ranking", ""); return layer; }
   const chrome = side.chrome;
   if (!chrome) return layer;
@@ -255,11 +269,71 @@ const backdrop = (side: ChromeSide) => {
 };
 /** Fundo do cabeçalho de cada página: durante o arraste o cabeçalho fica sem fundo e cada página leva o próprio. */
 type ChromeSlide = { box: HTMLElement; current: HTMLElement; neighbor: HTMLElement; ink: Animation | null; header: HTMLElement };
+/**
+ * B165 (I-b): a camada fica no cabeçalho o tempo todo, escondida (display: none), e o arraste só a liga e desliga.
+ * Colocar ou tirar qualquer elemento do cabeçalho refazia o estilo do documento (laboratório, CPU 4×: 22 a 51 ms no
+ * início do arraste e de novo no fim); mudar o estilo de um elemento que já está lá custa menos de 1 ms. Fora do fluxo
+ * (position: absolute) e escondida, não muda nada no cabeçalho em repouso. Criada no ocioso; um cabeçalho novo (outra
+ * moldura) ganha a dele na primeira vez.
+ */
+const chromeBoxes = new WeakMap<HTMLElement, { box: HTMLElement; current: HTMLElement; neighbor: HTMLElement }>();
+function chromeBox(header: HTMLElement) {
+  const known = chromeBoxes.get(header);
+  if (known && known.box.parentElement === header) return known;
+  const box = document.createElement("div");
+  box.className = "nvu-swipe-chrome";
+  box.setAttribute("aria-hidden", "true");
+  box.style.display = "none";
+  const entry = { box, current: backdrop(document.createElement("div"), null), neighbor: backdrop(document.createElement("div"), null) };
+  box.append(entry.current, entry.neighbor);
+  header.prepend(box);
+  chromeBoxes.set(header, entry);
+  return entry;
+}
+export function prewarmSwipeChrome() {
+  if (typeof document === "undefined") return;
+  const header = appHeader();
+  if (header) chromeBox(header);
+}
 /** O Ranking sobre outra página rola na própria camada; as demais páginas rolam o documento. */
+/** Posição de `anchor` em relação à caixa de preenchimento de `parent`, que é o bloco de referência da vizinha. */
+function anchorOffset(anchor: HTMLElement, parent: HTMLElement | null, parentStatic: boolean) {
+  if (!parent || !parentStatic) return { top: anchor.offsetTop, left: anchor.offsetLeft };
+  const box = anchor.getBoundingClientRect(), area = parent.getBoundingClientRect();
+  return { top: Math.round(box.top - area.top - parent.clientTop), left: Math.round(box.left - area.left - parent.clientLeft) };
+}
 const rankingScrolled = (node: HTMLElement | null) => {
   const overlay = node?.closest<HTMLElement>(".nvu-ranking-overlay") ?? node?.querySelector<HTMLElement>(".nvu-ranking-overlay");
   return overlay ? overlay.scrollTop > 2 : window.scrollY > 2;
 };
+/** B165: oculta, a sobreposição do Ranking fica com display:none e a rolagem dela lê 0 (o navegador guarda a posição e
+ * a devolve quando ela volta a aparecer). Ler depois de mostrá-la forçava o layout dela no primeiro quadro do arraste;
+ * a vizinha "Ranking" usa a última rolagem vista. */
+let rankingTop = 0;
+let rankingWatched = false;
+const watchRankingScroll = () => {
+  if (rankingWatched || typeof document === "undefined") return;
+  rankingWatched = true;
+  document.addEventListener("scroll", event => {
+    const target = event.target;
+    if (target instanceof HTMLElement && target.classList.contains("nvu-ranking-overlay")) rankingTop = target.scrollTop;
+  }, { capture: true, passive: true });
+};
+
+/**
+ * B165 (I-c): primeira pintura da Atividade e do Ranking no ocioso depois da abertura.
+ *
+ * No aparelho (medição de 25/12 06:22, B164, 18 primeiras entradas em 5 aberturas) a primeira entrada em cada página
+ * travava a animação do arraste (mediana 120 ms, até 557 ms) e as entradas seguintes não (mediana 0). Os quadros lentos
+ * não tinham script nem estilo: a espera é a primeira pintura da página (imagens decodificadas, letras e efeitos
+ * desenhados pela primeira vez neste processo). Guardada, a página nunca foi pintada.
+ *
+ * Aqui a página é mostrada uma vez, no lugar em que o arraste a mostraria, com opacidade 1% e sem receber toques, por
+ * alguns quadros; depois volta a ficar guardada. Uma vez por página e por papel em cada abertura do app (a memória da
+ * pintura é do processo). Qualquer toque, troca de rota, app em segundo plano ou giro da tela desfaz na hora.
+ */
+const WARM_PAGES = ["activity", "ranking"] as const;
+const warmedPages = new Set<string>();
 
 /**
  * Navegação lateral interativa entre as páginas da dock.
@@ -277,6 +351,7 @@ export function WorkspaceSwipeNavigation() {
   const pending = useRef<{ id: string; finish: () => void; timer: number } | null>(null);
   const resumeGesture = useRef<(() => void) | null>(null);
   const abortGesture = useRef<(() => void) | null>(null);
+  const warmPaint = useRef<((id: string) => Promise<"done" | "later"> | "done" | "later") | null>(null);
 
   // A rota mudou (pelo arraste ou por outro caminho): o React já mostrou a página nova e ocultou a anterior neste commit;
   // tira os ajustes temporários antes da pintura (a rolagem já foi restaurada pelo WorkspaceScrollMemory).
@@ -298,10 +373,34 @@ export function WorkspaceSwipeNavigation() {
   useEffect(() => {
     if (!navigation.currentUser || !navigation.active) return;
     const role = navigation.role;
-    return scheduleBackgroundWork("workspace-swipe-frames", () => prewarmWorkspaceFrames(role), { priority: "low" });
+    return scheduleBackgroundWork("workspace-swipe-frames", () => { prewarmWorkspaceFrames(role); prewarmSwipeChrome(); }, { priority: "low" });
+  }, [navigation.active, navigation.role, navigation.currentUser]);
+
+  // B165 (I-c): primeira pintura no ocioso (ver WARM_PAGES). Página ainda não pré-renderizada: tenta de novo mais tarde.
+  useEffect(() => {
+    if (!navigation.currentUser || !navigation.active || navigation.active === "ranking") return;
+    const role = navigation.role;
+    const cancels = new Set<() => void>();
+    let stopped = false;
+    const queue = (id: string, tries: number) => {
+      const cancel = scheduleBackgroundWork(`workspace-first-paint:${id}`, async () => {
+        cancels.delete(cancel);
+        const result = await warmPaint.current?.(id);
+        // A pré-renderização das páginas também roda no ocioso e pode levar dezenas de segundos numa abertura lenta.
+        if (result === "later" && !stopped && tries < 10) {
+          const timer = window.setTimeout(() => { cancels.delete(clear); if (!stopped) queue(id, tries + 1); }, 3000);
+          const clear = () => window.clearTimeout(timer);
+          cancels.add(clear);
+        }
+      }, { priority: "low" });
+      cancels.add(cancel);
+    };
+    for (const id of WARM_PAGES) if (id !== navigation.active && !warmedPages.has(`${role}:${id}`)) queue(id, 0);
+    return () => { stopped = true; for (const cancel of cancels) cancel(); cancels.clear(); };
   }, [navigation.active, navigation.role, navigation.currentUser]);
 
   useEffect(() => {
+    watchRankingScroll();
     type Gesture = {
       x: number; y: number; width: number; active: string; role: WorkspaceDockRole;
       current: HTMLElement | null; surface: HTMLElement | null; recognized: boolean;
@@ -321,6 +420,14 @@ export function WorkspaceSwipeNavigation() {
       /** Repouso da página atual (medido no reconhecimento) e da vizinha (registro anterior), em coordenadas do documento. */
       rest: Rest | null;
       chromeFrom: Chrome | null; slide: ChromeSlide | null;
+      /** Leituras da vizinha feitas no reconhecimento (antes das escritas do gesto); valem para o primeiro quadro. */
+      plan: NeighborPlan | null;
+    };
+    type NeighborPlan = {
+      id: string; node: HTMLElement; inFlow: boolean; parentStatic: boolean;
+      placement: { top: number; left: number; width: number; chrome: Chrome | undefined; hide: HTMLElement | null } | null;
+      currentScroll: number; saved: number; docRest: number; neighborHeight: number | null; viewHeight: number;
+      current: ChromeSide; neighbor: ChromeSide;
     };
     let gesture: Gesture | null = null;
     let settling: Gesture | null = null;
@@ -405,7 +512,9 @@ export function WorkspaceSwipeNavigation() {
       g.slide = null;
       stopDrag(g, slide.current); stopDrag(g, slide.neighbor);
       slide.ink?.cancel();
-      slide.box.remove();
+      slide.box.style.display = "none";
+      backdrop(slide.current, null);
+      backdrop(slide.neighbor, null);
       slide.header.removeAttribute("data-nvu-swipe-ink");
       slide.header.removeAttribute("data-nvu-swipe-chrome");
     };
@@ -420,11 +529,10 @@ export function WorkspaceSwipeNavigation() {
       const from = currentSide.chrome ?? readChrome(header);
       const to = neighborSide.chrome ?? from;
       // Dentro do cabeçalho, atrás do conteúdo dele (z-index -1 no contexto do próprio cabeçalho).
-      const box = document.createElement("div");
-      box.className = "nvu-swipe-chrome";
-      const current = backdrop({ ...currentSide, chrome: from }), neighbor = backdrop({ ...neighborSide, chrome: to });
-      box.append(current, neighbor);
-      header.prepend(box);
+      const { box, current, neighbor } = chromeBox(header);
+      backdrop(current, { ...currentSide, chrome: from });
+      backdrop(neighbor, { ...neighborSide, chrome: to });
+      box.style.display = "";
       header.setAttribute("data-nvu-swipe-chrome", "");
       // A cor dos ícones só é conduzida quando muda entre as páginas (foto x cabeçalho opaco); senão os botões ficam
       // com as cores deles (o avatar e o sino não mudam de cor no arraste).
@@ -441,24 +549,22 @@ export function WorkspaceSwipeNavigation() {
       g.slide = { box, current, neighbor, ink, header };
     };
 
-    /** Mostra a vizinha ao lado da página atual, na altura de rolagem em que ela vai abrir. Uma leitura de layout por
-     * gesto (no reconhecimento ou na inversão), nunca por quadro. */
-    const showNeighbor = (g: Gesture, id: string): HTMLElement | null => {
+    /** B165: tudo o que a vizinha precisa ler do layout, lido ANTES de qualquer escrita do gesto. No reconhecimento o
+     * estilo ainda está em dia (nada mudou desde o último quadro); depois de mostrar a vizinha, cada leitura (tamanho da
+     * tela nas chaves do registro, rolagem da janela, rolagem do Ranking, cor do cabeçalho) refazia o estilo e o layout
+     * da tela inteira com a vizinha recém-mostrada (laboratório, CPU 4×: 40 a 250 ms no primeiro quadro do arraste). */
+    const planNeighbor = (g: Gesture, id: string): NeighborPlan | null => {
       const node = neighborPage(g.role, id);
       if (!node || node === g.current || !node.isConnected || !node.firstElementChild) return null;
       if (id === "ranking" && !node.querySelector(".nvu-ranking-page")) return null;
       const outletAnchor = g.outlet?.isConnected ? g.outlet : null;
       const inFlow = node === outletAnchor && g.active === "ranking";
-      save(g, node, ["position", "top", "left", "width", "translate", "will-change", "z-index", "visibility"]);
-
-      // 1.0.716: todas as leituras de layout ANTES de mostrar a vizinha, e todas as escritas depois. Antes, cada leitura
-      // (posição do pai, medição da moldura, offsetTop/Left/Width) vinha logo após uma escrita e o navegador refazia o
-      // layout da tela inteira (com a vizinha recém-mostrada) 6 a 8 vezes no primeiro quadro do arraste: no laboratório,
-      // quadros de 1 a 2 s ao arrastar para a Atividade/Resultados. A medição da moldura também fica guardada por tela.
-      let placement: { top: number; left: number; width: number; chrome: Chrome | undefined } | null = null;
+      const theme = themeKey();
+      let placement: NeighborPlan["placement"] = null;
+      let parentStatic = false;
       const parent = node.parentElement;
       if (id !== "ranking" && !inFlow) {
-        if (parent && getComputedStyle(parent).position === "static") { save(g, parent, ["position"]); parent.style.position = "relative"; }
+        parentStatic = Boolean(parent && getComputedStyle(parent).position === "static");
         // Com o Ranking por cima, a página de fundo do layout não é a vizinha: some durante o arraste.
         const anchor = outletAnchor && outletAnchor !== node ? outletAnchor : null;
         // No lugar em que a vizinha fica quando é a página ativa (a moldura dela pode ser outra: foto sob o cabeçalho,
@@ -468,16 +574,53 @@ export function WorkspaceSwipeNavigation() {
         const rest = anchor ? measuredFrame(g.role, node) ?? knownRest(g.role, id, node) : null;
         const anchorBox = anchor && rest && !g.rest ? anchor.getBoundingClientRect() : null;
         const base = rest && anchor ? g.rest ?? { top: anchorBox!.top + window.scrollY, left: anchorBox!.left + window.scrollX } : null;
+        // A vizinha fica em position:absolute dentro do pai (que passa a relative se for static). A posição da página atual
+        // é lida agora em relação ao pai, sem esperar a escrita: com o pai ainda static, offsetTop seria medido a partir
+        // de outro ancestral (no Painel do motorista, 44 px a mais: a altura do cabeçalho).
+        const at = anchor ? anchorOffset(anchor, parent, parentStatic) : null;
         placement = {
-          top: anchor ? anchor.offsetTop + (rest && base ? rest.top - base.top : 0) : parent ? parseFloat(getComputedStyle(parent).paddingTop) || 0 : 0,
-          left: anchor ? anchor.offsetLeft + (rest && base ? rest.left - base.left : 0) : 0,
+          top: at ? at.top + (rest && base ? rest.top - base.top : 0) : parent ? parseFloat(getComputedStyle(parent).paddingTop) || 0 : 0,
+          left: at ? at.left + (rest && base ? rest.left - base.left : 0) : 0,
           width: anchor ? (rest && base ? rest.width : anchor.offsetWidth) : parent?.clientWidth || g.width,
-          chrome: rest && base && g.active !== "ranking" ? rest.chrome?.[themeKey()] : undefined,
+          chrome: rest && base && g.active !== "ranking" ? rest.chrome?.[theme] : undefined,
+          hide: Boolean(anchor && g.active === "ranking") ? anchor : null,
         };
-        if (anchor && g.active === "ranking") { save(g, anchor, ["visibility"]); anchor.style.visibility = "hidden"; }
       }
-
       const currentScroll = window.scrollY;
+      const known = id === "ranking" ? undefined : knownRest(g.role, id, node);
+      let saved = 0, docRest = 0, neighborHeight: number | null = null;
+      if (id !== "ranking") {
+        const target = workspaceDockTarget(g.role, id);
+        saved = target ? readWorkspaceScrollPosition(target.pathname, "", target.state) : 0;
+        if (saved > 0) {
+          // Altura do documento sem a página atual (lida agora) mais a altura da vizinha em repouso (do registro).
+          // Sem registro, ou com a rolagem guardada perto do fim, a altura da vizinha é lida depois de mostrá-la.
+          docRest = document.documentElement.scrollHeight - (inFlow || !outletAnchor ? 0 : outletAnchor.offsetHeight);
+          if (inFlow) neighborHeight = 0;
+          else if (known?.height !== undefined && saved <= docRest + known.height - innerHeight - 200) neighborHeight = known.height;
+        }
+      }
+      const header = appHeader();
+      const fromChrome = (g.active === "ranking" ? null : g.chromeFrom) ?? (header ? readChrome(header) : null);
+      return {
+        id, node, inFlow, parentStatic, placement, currentScroll, saved, docRest, neighborHeight,
+        current: { chrome: fromChrome, scrolled: g.active === "ranking" ? rankingScrolled(g.surface) : currentScroll > 2, ranking: g.active === "ranking" },
+        neighbor: { chrome: id === "ranking" ? null : known?.chrome?.[theme] ?? placement?.chrome ?? null,
+          scrolled: id === "ranking" ? rankingTop > 2 : saved > 2, ranking: id === "ranking" },
+        viewHeight: innerHeight,
+      };
+    };
+
+    /** Mostra a vizinha ao lado da página atual, na altura de rolagem em que ela vai abrir. Só escritas: as leituras
+     * vêm do plano (feito no reconhecimento do gesto, ou na inversão). */
+    const showNeighbor = (g: Gesture, plan: NeighborPlan): HTMLElement | null => {
+      const { id, node, inFlow, placement } = plan;
+      if (!node.isConnected || !node.firstElementChild) return null;
+      save(g, node, ["position", "top", "left", "width", "translate", "will-change", "z-index", "visibility"]);
+      const parent = node.parentElement;
+      if (plan.parentStatic && parent) { save(g, parent, ["position"]); parent.style.position = "relative"; }
+      if (placement?.hide) { save(g, placement.hide, ["visibility"]); placement.hide.style.visibility = "hidden"; }
+
       if (!inFlow) preview(g, node);
       node.style.setProperty("visibility", "visible");
       // Um painel retido já está aberto quando entra pelo gesto. Não repetir
@@ -493,26 +636,20 @@ export function WorkspaceSwipeNavigation() {
         node.style.width = placement.width + "px";
         node.style.zIndex = "1";
       }
-      let saved = 0;
       if (id !== "ranking") {
-        const target = workspaceDockTarget(g.role, id);
-        saved = target ? readWorkspaceScrollPosition(target.pathname, "", target.state) : 0;
         const grid = node.querySelector<HTMLElement>(".nvu-opg");
         if (grid) measureOperationalSpacing(grid);
         // A maioria das abas abre no topo. Medir a altura da vizinha recém-exibida
         // nesse caso forçava o layout da lista inteira antes do primeiro movimento.
-        g.offsetY = currentScroll;
-        if (saved > 0) {
-          const below = document.documentElement.scrollHeight - (inFlow || !outletAnchor ? 0 : outletAnchor.offsetHeight) + (inFlow ? 0 : node.offsetHeight);
-          g.offsetY -= Math.max(0, Math.min(saved, below - innerHeight));
+        g.offsetY = plan.currentScroll;
+        if (plan.saved > 0) {
+          const below = plan.docRest + (plan.neighborHeight ?? node.offsetHeight);
+          g.offsetY -= Math.max(0, Math.min(plan.saved, below - plan.viewHeight));
         }
       }
       // Cabeçalho de cada lado: o registro real da vizinha (lido do cabeçalho quando ela esteve em repouso) vale mais
       // que a sonda; a vizinha abre na rolagem guardada.
-      startChrome(g,
-        { chrome: g.active === "ranking" ? null : g.chromeFrom, scrolled: g.active === "ranking" ? rankingScrolled(g.surface) : currentScroll > 2, ranking: g.active === "ranking" },
-        { chrome: id === "ranking" ? null : knownRest(g.role, id, node)?.chrome?.[themeKey()] ?? placement?.chrome ?? null,
-          scrolled: id === "ranking" ? rankingScrolled(node) : saved > 2, ranking: id === "ranking" });
+      startChrome(g, plan.current, plan.neighbor);
       if (id === "ranking") document.documentElement.classList.add("nvu-pager-ranking");
       node.style.willChange = "translate";
       g.inFlow = inFlow;
@@ -557,10 +694,13 @@ export function WorkspaceSwipeNavigation() {
       if (!g || !g.recognized || !g.surface) return;
       const raw = g.samples[g.samples.length - 1].x - g.x;
       const wanted = workspaceNeighbor(g.active, raw);
+      const first = g.plan;
+      g.plan = null;
       if (wanted !== g.neighborId) {
         hideNeighbor(g);
         if (wanted && g.current && !reduced()) {
-          const node = showNeighbor(g, wanted);
+          const plan = first?.id === wanted ? first : planNeighbor(g, wanted);
+          const node = plan ? showNeighbor(g, plan) : null;
           if (node) { g.neighbor = node; g.neighborId = wanted; }
           else if (g.requested !== wanted) {
             g.requested = wanted;
@@ -582,6 +722,7 @@ export function WorkspaceSwipeNavigation() {
       if (g && restoreAll) restore(g, () => false);
     };
     const interrupt = () => {
+      endWarm();
       queued = null;
       end(true);
       if (settling) {
@@ -598,6 +739,58 @@ export function WorkspaceSwipeNavigation() {
     };
     abortGesture.current = interrupt;
 
+    /** B165 (I-c): primeira pintura no ocioso (ver WARM_PAGES). */
+    let warming: { g: Gesture; node: HTMLElement; id: string; done: () => void } | null = null;
+    const endWarm = () => {
+      const w = warming;
+      if (!w) return;
+      warming = null;
+      // Se a rota mudou para esta página no meio, o React já a mostrou: o display dele vale.
+      restore(w.g, node => node === w.node && latest.current.active === w.id);
+      w.done();
+    };
+    warmPaint.current = (id: string) => {
+      const nav = latest.current;
+      if (!nav.currentUser || !nav.active || nav.active === "ranking" || nav.active === id) return "done";
+      const key = `${nav.role}:${id}`;
+      if (warmedPages.has(key)) return "done";
+      if (warming || gesture || settling || pending.current || queued || hasDialog() || reduced() || document.hidden) return "later";
+      const current = currentPage(nav.active);
+      if (!current) return "later";
+      const g: Gesture = {
+        x: 0, y: 0, width: innerWidth, active: nav.active, role: nav.role,
+        current, surface: current, recognized: false, outlet: current, samples: [], dx: 0,
+        neighborId: null, neighbor: null, offsetY: 0, inFlow: false, saved: [], animations: [], dock: null, clip: null, cancelled: false, previewWatch: null,
+        area: innerWidth, drag: new Map(), rest: null, chromeFrom: null, slide: null, plan: null,
+      };
+      const plan = planNeighbor(g, id);
+      if (!plan || plan.inFlow) return "later";
+      const { node, placement } = plan;
+      warmedPages.add(key);
+      save(g, node, ["position", "top", "left", "width", "z-index", "visibility", "opacity", "pointer-events"]);
+      const parent = node.parentElement;
+      if (plan.parentStatic && parent) { save(g, parent, ["position"]); parent.style.position = "relative"; }
+      preview(g, node);
+      g.neighbor = node;
+      if (placement) {
+        node.style.position = "absolute";
+        node.style.top = placement.top + "px";
+        node.style.left = placement.left + "px";
+        node.style.width = placement.width + "px";
+        node.style.zIndex = "1";
+      }
+      node.style.setProperty("visibility", "visible");
+      node.style.setProperty("pointer-events", "none");
+      // 1% e não 0: com opacidade 0 o navegador nem desenha a camada (e nada fica pronto); 1% não muda a cor na tela.
+      node.style.setProperty("opacity", "0.01");
+      return new Promise<"done">(resolve => {
+        const w = { g, node, id, done: () => resolve("done") };
+        warming = w;
+        // Dois quadros com a página na tela (desenho e pintura) e uma pausa para a GPU terminar; depois volta a guardar.
+        requestAnimationFrame(() => requestAnimationFrame(() => window.setTimeout(() => { if (warming === w) endWarm(); }, 120)));
+      });
+    };
+
     const begin = (start: Point) => {
       const nav = latest.current;
       if (!nav.currentUser || !nav.active || hasDialog()) return;
@@ -608,11 +801,12 @@ export function WorkspaceSwipeNavigation() {
         x: start.x, y: start.y, width: innerWidth, active: nav.active, role: nav.role,
         current, surface, recognized: false, outlet: nav.active === "ranking" ? visibleOutletPage() : current, samples: [{ x: start.x, t: start.t }], dx: 0,
         neighborId: null, neighbor: null, offsetY: 0, inFlow: false, saved: [], animations: [], dock: null, clip: null, cancelled: false, previewWatch: null,
-        area: innerWidth, drag: new Map(), rest: null, chromeFrom: null, slide: null,
+        area: innerWidth, drag: new Map(), rest: null, chromeFrom: null, slide: null, plan: null,
       };
     };
 
     const onStart = (event: TouchEvent) => {
+      endWarm();
       queued = null;
       if (gesture) end(true);
       if (event.touches.length !== 1) return;
@@ -643,6 +837,9 @@ export function WorkspaceSwipeNavigation() {
           g.rest = recordRest(g.role, g.active, g.current);
           g.chromeFrom = g.rest.chrome?.[themeKey()] ?? null;
         }
+        // B165: as leituras da vizinha deste lado também agora, com o estilo ainda em dia (antes das escritas abaixo).
+        const side = workspaceNeighbor(g.active, x);
+        g.plan = side && g.current && !reduced() ? planNeighbor(g, side) : null;
         save(g, g.surface, ["translate", "will-change"]);
         g.surface.style.willChange = "translate";
         clipPages(g, g.surface);
@@ -835,7 +1032,7 @@ export function WorkspaceSwipeNavigation() {
     document.addEventListener("visibilitychange", onHidden);
     window.addEventListener("resize", onResize);
     return () => {
-      release(); interrupt(); abortGesture.current = null; resumeGesture.current = null;
+      release(); interrupt(); abortGesture.current = null; resumeGesture.current = null; warmPaint.current = null;
       document.removeEventListener("touchstart", onStartFollow); document.removeEventListener("touchmove", onMove);
       document.removeEventListener("touchend", onEndRelease); document.removeEventListener("touchcancel", onCancelRelease);
       document.removeEventListener("click", onClick, true); document.removeEventListener("visibilitychange", onHidden);
