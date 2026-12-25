@@ -1,0 +1,31 @@
+/* B163: chave "Portal de Vagas" (Recursos Humanos) no mesmo estilo da chave de disponibilidade do Trabalho
+   (DriverOperationalPanel.css): trilho com luz suave e bolinha com brilho. Petróleo no claro, turquesa no escuro.
+   Desligada fica neutra; a cor só acende com o portal aberto. */
+.nvu-rh-portal-switch {
+  --rh-ps-light: #0f7680; --rh-ps-glow: rgba(15,118,128,.18); --rh-ps-stroke: rgba(20,28,30,.14);
+  --rh-ps-off: #e3e7e8; --rh-ps-knob-off: #ffffff;
+  position: relative; display: inline-flex; flex: none; align-items: center; width: 44px; height: 24px; padding: 0;
+  border: 0; border-radius: 999px; cursor: pointer; background: var(--rh-ps-off);
+  box-shadow: inset 0 0 0 1px var(--rh-ps-stroke); transition: background-color .2s ease, box-shadow .2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+:root.dark .nvu-rh-portal-switch {
+  --rh-ps-light: #12e0da; --rh-ps-glow: rgba(0,238,228,.26); --rh-ps-stroke: rgba(255,255,255,.1);
+  --rh-ps-off: #222526; --rh-ps-knob-off: #8d9396;
+}
+.nvu-rh-portal-knob {
+  position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; pointer-events: none;
+  background: var(--rh-ps-knob-off); box-shadow: 0 1px 2px rgba(0,0,0,.22);
+  transition: transform .2s ease, background-color .2s ease, box-shadow .2s ease;
+}
+.nvu-rh-portal-switch[aria-checked="true"] { background: var(--rh-ps-glow); }
+.nvu-rh-portal-switch[aria-checked="true"] .nvu-rh-portal-knob {
+  transform: translateX(20px); background: var(--rh-ps-light);
+  box-shadow: 0 0 0 3px var(--rh-ps-glow), 0 0 10px var(--rh-ps-glow);
+}
+:root.dark .nvu-rh-portal-switch[aria-checked="true"] { box-shadow: inset 0 0 0 1px #0de9df82, inset 0 0 7px #16ecdc36; }
+.nvu-rh-portal-switch:focus-visible { outline: 2px solid var(--rh-ps-light); outline-offset: 2px; }
+.nvu-rh-portal-switch:disabled { cursor: not-allowed; opacity: .55; }
+.nvu-rh-portal-state[data-on="1"] { color: var(--rh-ps-state, #0f7680); }
+:root.dark .nvu-rh-portal-state[data-on="1"] { color: #12e0da; text-shadow: 0 0 8px rgba(0,238,228,.35); }
+@media (prefers-reduced-motion: reduce) { .nvu-rh-portal-switch, .nvu-rh-portal-knob { transition: none; } }

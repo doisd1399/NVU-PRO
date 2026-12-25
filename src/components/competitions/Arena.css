@@ -385,6 +385,18 @@ div.arena-vc-photo { cursor: default; }
 /* computador: a coluna central do app (1080 px) é liberada só aqui, para a foto ir de ponta a ponta; o conteúdo da Arena segue em 560 px */
 html[data-nvu-arena-hero] body .nvu-desktop-shell .nvu-native-main { width: 100% !important; max-width: none !important; margin-left: 0 !important; margin-right: 0 !important; }
 html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { padding: 0 !important; width: 100% !important; max-width: none !important; margin-inline: 0 !important; overflow: visible !important; overflow-x: clip !important; }
+/* B163: no celular em pé, as telas da Arena sem foto no topo (Desafios, Eventos, Histórico, salas, criar desafio...) também vão de
+   ponta a ponta: um fundo só, o da Arena, sem a moldura de 16 px do contêiner da rota mostrando o fundo do app em volta de um painel
+   com o fundo da Arena. O espaço que a moldura dava acima do título fica dentro da própria Arena. A faixa da dock da Arena usa o mesmo
+   fundo (antes era a cor do app, uma segunda faixa embaixo). A marca vem de ArenaShell (`data-nvu-arena-page`). */
+@media (max-width: 767px) {
+  html[data-nvu-arena-page] body :is(.nvu-native-content, .nvu-route-content) { padding-left: 0 !important; padding-right: 0 !important; }
+  html[data-nvu-arena-page]:not([data-nvu-arena-hero]) body :is(.nvu-native-content, .nvu-route-content) { padding-top: 0 !important; padding-bottom: 0 !important; }
+  html[data-nvu-arena-page]:not([data-nvu-arena-hero]) body :is(.nvu-native-content, .nvu-route-content) .arena:not(.arena-embed) { box-sizing: border-box; padding-top: 16px; }
+  html:root[data-nvu-arena-page] body .arena > .nvu-workspace-dock-region.nvu-arena-dock-region.nvu-arena-dock-region.nvu-arena-dock-region.nvu-arena-dock-region.nvu-arena-dock-region.nvu-arena-dock-region {
+    background: var(--ar-bg) !important;
+  }
+}
 /* 1.0.691: em telas largas deitadas, AdaptiveWorkspace.css reserva 12 px à esquerda e o trilho da dock à direita no contêiner da página.
    Só a foto sai dessa reserva (de ponta a ponta, por baixo do trilho, como antes); o conteúdo da Arena continua dentro dela.
    O celular deitado (LandscapeCompact.css) mantém a foto parada na coluna da esquerda. */

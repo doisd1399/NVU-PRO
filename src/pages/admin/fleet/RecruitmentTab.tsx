@@ -3,6 +3,7 @@ import { useOnlineStatus } from "../../../hooks/useOnlineStatus";
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import "./RecruitmentApplicationModal.css";
+import "./RecruitmentPortalSwitch.css";
 import { useNavigate } from "react-router-dom";
 import {
   collection,
@@ -661,7 +662,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
             <span className="text-[12px] font-bold text-gray-900 dark:text-nvu-text leading-none mb-1">
               Portal de Vagas
             </span>
-            <span className={`text-[10px] font-medium leading-none ${settingsForm.isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-500 dark:text-nvu-muted'}`}>
+            <span className={`nvu-rh-portal-state text-[10px] font-medium leading-none ${settingsForm.isActive ? '' : 'text-gray-500 dark:text-nvu-muted'}`} data-on={settingsForm.isActive ? "1" : "0"}>
               {settingsForm.isActive ? "Aberto para inscrições" : "Fechado"}
             </span>
           </div>
@@ -672,18 +673,13 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
             type="button"
             onClick={handleToggleHR}
             disabled={!online}
-            className={`relative inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-              settingsForm.isActive ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-nvu-strip'
-            }`}
+            className="nvu-rh-portal-switch"
             role="switch"
             aria-checked={settingsForm.isActive}
           >
             <span className="sr-only">Ativar recrutamento</span>
-            <span
-              className={`pointer-events-none inline-block h-[20px] w-[20px] transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                settingsForm.isActive ? 'translate-x-[20px]' : 'translate-x-0'
-              }`}
-            />
+            {/* B163: a mesma chave do Trabalho (petróleo no claro; turquesa com brilho no escuro). */}
+            <span className="nvu-rh-portal-knob" aria-hidden="true" />
           </button>
         </div>
       </div>

@@ -30,6 +30,7 @@ import {
 import { isWithinLaunchWindow } from "../../lib/bootScheduler";
 import { notePerfDataSnapshot } from "../../lib/perfTelemetry";
 import { lastUserInputAt, scheduleBackgroundWork } from "../../lib/backgroundWork";
+import { onLocalTripChange } from "../../lib/localTripChangeBus";
 import { TRIP_METRIC_AT_QUERY_MARGIN_MS } from "../../../functions/src/tripMetricDate";
 
 /**
@@ -142,16 +143,21 @@ function processHistorySourceSnapshot(snapshot: QuerySnapshot, previous?: Shared
     ({ ...document.data, id: document.id, physicalDocumentId: document.id }) as Partial<CanonicalTrip> as CanonicalTrip);
   let ingestError: unknown;
   let storageUnavailable = false;
-  if (serverConfirmed) {
+  // B163: a mesma resposta confirmada pelo servidor (os mesmos documentos) que já foi gravada não é gravada de novo. No
+  // aparelho, ao voltar ao app, cada bloco do histórico repetia a gravação inteira (~20–40 ms por bloco, ~0,5 s no total)
+  // sem trazer nada novo: gravar as mesmas viagens de novo não muda o repositório.
+  const alreadyIngested = reuse?.serverIngested === true;
+  if (serverConfirmed && !alreadyIngested) {
     try { canonicalTripRepository.applyServerReadSnapshots(trips(), undefined, true); }
     catch (error) { ingestError = error ?? new Error("CANONICAL_TRIP_INGEST_FAILED"); }
   }
   const normalized = ingestError === undefined
     ? reuse ? reuse.normalized : normalizeHistoryReadSource(read(), { fromCache, hasPendingWrites })
     : EMPTY_NORMALIZED;
-  const serverIngested = serverConfirmed ? ingestError === undefined : reuse?.serverIngested === true;
+  const serverIngested = serverConfirmed ? ingestError === undefined : alreadyIngested;
+  if (serverConfirmed && alreadyIngested) storageUnavailable = reuse!.storageUnavailable;
   if (!serverConfirmed) {
-    if (reuse?.serverIngested === true) storageUnavailable = reuse.storageUnavailable;
+    if (alreadyIngested) storageUnavailable = reuse!.storageUnavailable;
     else {
       try { canonicalTripRepository.applyServerReadSnapshots(trips()); }
       catch { storageUnavailable = true; }
@@ -178,6 +184,29 @@ const snapshotMeta = (snapshot: QuerySnapshot): SharedSourceMeta => ({
  */
 /** B154: quem quer saber as datas (metricAt) da leitura inteira quando ela fecha confirmada pelo servidor. */
 const historyBlockLearners = new WeakMap<Query[], (metricMs: number[]) => void>();
+/** B163: o período (metricAt) de cada bloco, para saber quais blocos são de meses que já fecharam. */
+const historyBlockSpans = new WeakMap<Query[], Array<{ fromMs?: number; toMs?: number }>>();
+/**
+ * B163: só o mês atual fica em tempo real. Um bloco inteiro antes do início do mês atual (calendário do aparelho) é lido
+ * uma vez: depois da primeira resposta confirmada pelo servidor a escuta dele é fechada e a resposta fica guardada na
+ * leitura (as telas continuam com todas as viagens). No aparelho, ~20 blocos antigos ficavam escutando: ao voltar ao app
+ * cada um repetia a resposta (cache → servidor) e o Firebase reprocessava todos (tarefas de 200–270 ms na retomada).
+ * Uma viagem antiga alterada por outra pessoa aparece na próxima abertura da leitura, ou ao voltar ao app depois de
+ * OLD_BLOCK_REFRESH_AFTER_HIDDEN_MS fora dele (os blocos antigos são lidos de novo, um por vez, sem disputar o toque).
+ * Excluir uma viagem neste aparelho continua sumindo na hora (marca de exclusão local). O bloco que cruza o início do mês,
+ * o "em diante" e o mês atual continuam escutando como antes.
+ */
+export const OLD_BLOCK_REFRESH_AFTER_HIDDEN_MS = 30 * 60_000;
+/** B163: depois de uma alteração feita neste aparelho numa viagem de um mês fechado, o bloco dela escuta por este tempo. */
+export const LOCAL_CHANGE_LIVE_MS = 2 * 60_000;
+export function startOfLocalMonth(nowMs: number): number {
+  const now = new Date(nowMs);
+  return new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+}
+/** O bloco termina antes do início do mês atual (nenhuma viagem dele é do mês atual nem futura). */
+export function isClosedMonthSpan(span: { fromMs?: number; toMs?: number } | undefined, nowMs: number): boolean {
+  return Boolean(span && span.toMs !== undefined && Number.isFinite(span.toMs) && span.toMs <= startOfLocalMonth(nowMs));
+}
 /** B154: o próximo bloco só é aberto depois deste tempo sem toque: a leitura inteira não disputa o arraste. */
 const BLOCK_TOUCH_QUIET_MS = 450;
 
@@ -199,9 +228,18 @@ function listenInBlocks(
   const parts: Array<{ meta: SharedSourceMeta; result: SharedSourceResult } | null> = blocks.map(() => null);
   const lastSnapshots: Array<QuerySnapshot | null> = blocks.map(() => null);
   const learn = historyBlockLearners.get(blocks);
+  const spans = historyBlockSpans.get(blocks);
   let learned = false;
-  const stops: Unsubscribe[] = [];
+  // B163: a escuta de cada bloco (null quando o bloco de um mês fechado já foi lido e a escuta foi fechada).
+  const stops: Array<Unsubscribe | null> = blocks.map(() => null);
+  // A escuta atual de cada bloco: uma resposta de uma escuta já fechada (ou substituída pela releitura) é ignorada.
+  const listening: Array<object | null> = blocks.map(() => null);
+  const closedBlocks = new Set<number>();
+  // Um mês fechado relido por causa de uma alteração deste aparelho continua escutando até este momento.
+  const keepLiveUntil: number[] = blocks.map(() => 0);
   let stopped = false;
+  let stopVisibility: (() => void) | null = null;
+  let stopLocalChanges: (() => void) | null = null;
   const openWhenQuiet = (next: number) => whenTouchQuiet(() => open(next));
   // Uma vez por leitura, quando todos os blocos responderam pelo servidor: as datas reais dão os blocos da próxima abertura.
   const learnWhenConfirmed = () => {
@@ -219,7 +257,27 @@ function listenInBlocks(
       learn(values);
     }, { priority: "low" });
   };
-  const stopAll = () => { stopped = true; stops.splice(0).forEach((stop) => stop()); };
+  const stopAll = () => {
+    stopped = true;
+    stopVisibility?.();
+    stopVisibility = null;
+    stopLocalChanges?.();
+    stopLocalChanges = null;
+    stops.forEach((stop, at) => { stops[at] = null; listening[at] = null; stop?.(); });
+  };
+  const closeOldBlock = (index: number) => {
+    // Fora da resposta atual (a escuta não é fechada dentro do próprio retorno dela).
+    setTimeout(() => {
+      const stop = stops[index];
+      if (stopped || closedBlocks.has(index) || !stop || Date.now() < keepLiveUntil[index]) return;
+      stops[index] = null;
+      listening[index] = null;
+      closedBlocks.add(index);
+      stop();
+      const oldBlocks = spans ? spans.filter((span) => isClosedMonthSpan(span, Date.now())).length : 0;
+      if (closedBlocks.size === oldBlocks) notePerfDataSnapshot(`${label}:meses-fechados-lidos-uma-vez`, closedBlocks.size, 0, 0);
+    }, 0);
+  };
   const combinedMeta = (): SharedSourceMeta => ({
     fromCache: parts.some((part) => part!.meta.fromCache),
     hasPendingWrites: parts.some((part) => part!.meta.hasPendingWrites),
@@ -249,23 +307,31 @@ function listenInBlocks(
     }
     return { docCount, normalized: { rows, rejected }, ingestError, storageUnavailable };
   };
-  const open = (index: number) => {
+  const open = (index: number, rereading = false) => {
     if (stopped || index >= blocks.length) return;
-    let opened = false;
+    let opened = rereading;
     // A última resposta deste bloco que foi de fato convertida (docChanges compara com a resposta anterior da escuta).
     let converted: SharedSourceResult | undefined;
-    stops.push(onSnapshot(blocks[index], { includeMetadataChanges: true }, (snapshot) => {
-      if (stopped || !isCurrent()) return;
+    const token = {};
+    listening[index] = token;
+    stops[index] = onSnapshot(blocks[index], { includeMetadataChanges: true }, (snapshot) => {
+      if (stopped || !isCurrent() || listening[index] !== token) return;
+      const serverConfirmed = !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites;
+      // Releitura de um mês fechado: a resposta guardada vale até o servidor responder (o cache não troca nada na tela).
+      if (rereading && snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) return;
       lastSnapshots[index] = snapshot;
       const meta = snapshotMeta(snapshot);
       const prior = converted;
       converted = undefined;
+      let processed = false;
       const processBlock = () => {
+        processed = true;
         const startedAt = performance.now();
         const result = processHistorySourceSnapshot(snapshot, prior);
         converted = result;
         notePerfDataSnapshot(`${label}:bloco`, result.docCount, performance.now() - startedAt, 1);
         parts[index] = { meta, result };
+        if (serverConfirmed && result.ingestError === undefined && isClosedMonthSpan(spans?.[index], Date.now())) closeOldBlock(index);
       };
       if (!opened) { opened = true; openWhenQuiet(index + 1); }
       if (parts.every((part, at) => part || at === index)) {
@@ -273,10 +339,51 @@ function listenInBlocks(
         const previous = parts[index];
         parts[index] = { meta, result: previous?.result || { docCount: 0, normalized: EMPTY_NORMALIZED, storageUnavailable: false } };
         deliver(combinedMeta(), () => { processBlock(); return combinedResult(); });
+        // B163: nenhum leitor aceitou a resposta (leitura fechando): a conversão anterior continua valendo para a próxima
+        // resposta se esta não trouxe documentos diferentes; senão a próxima é convertida inteira.
+        if (!processed) converted = sameDocumentsAs(snapshot, prior) ? prior : undefined;
         learnWhenConfirmed();
       } else processBlock();
-    }, (error) => { stopAll(); onError(error); }));
+    }, (error) => { stopAll(); onError(error); });
   };
+  // B163: uma viagem de um mês fechado alterada ou excluída neste aparelho: o bloco dela é relido na hora e escuta por
+  // LOCAL_CHANGE_LIVE_MS (a gravação pode ainda estar a caminho do servidor); depois fecha de novo.
+  if (spans?.some((span) => span.toMs !== undefined)) {
+    stopLocalChanges = onLocalTripChange((ids) => {
+      if (stopped || !closedBlocks.size) return;
+      for (const index of [...closedBlocks]) {
+        const known = parts[index]?.meta.ids;
+        if (!known || !ids.some((id) => known.has(id))) continue;
+        closedBlocks.delete(index);
+        keepLiveUntil[index] = Date.now() + LOCAL_CHANGE_LIVE_MS;
+        if (!listening[index]) open(index, true);
+        setTimeout(() => {
+          const part = parts[index];
+          if (!stopped && listening[index] && part && !part.meta.fromCache && !part.meta.hasPendingWrites) closeOldBlock(index);
+        }, LOCAL_CHANGE_LIVE_MS + 50);
+      }
+    });
+  }
+  // B163: de volta ao app depois de muito tempo fora: os meses fechados são lidos de novo, um por vez, sem disputar o toque.
+  if (spans?.some((span) => span.toMs !== undefined) && typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+      const away = hiddenAt ? Date.now() - hiddenAt : 0;
+      hiddenAt = 0;
+      if (away < OLD_BLOCK_REFRESH_AFTER_HIDDEN_MS || !closedBlocks.size) return;
+      const pending = [...closedBlocks].sort((a, b) => a - b);
+      const next = () => whenTouchQuiet(() => {
+        const index = pending.shift();
+        if (index === undefined || stopped) return;
+        if (closedBlocks.delete(index) && !listening[index]) open(index, true);
+        next();
+      });
+      next();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    stopVisibility = () => document.removeEventListener("visibilitychange", onVisibility);
+  }
   open(0);
   return stopAll;
 }
@@ -327,13 +434,17 @@ function attachSharedHistorySource(
           let docCount = 0, processMs = 0;
           const prior = converted;
           converted = undefined;
+          let processed = false;
           deliver(snapshotMeta(snapshot), () => {
+            processed = true;
             const startedAt = performance.now();
             const result = processHistorySourceSnapshot(snapshot, prior);
             converted = result;
             docCount = result.docCount; processMs = performance.now() - startedAt;
             return result;
           }, (readers) => notePerfDataSnapshot(label, docCount, processMs, readers));
+          // B163: sem leitor que aceitasse, a conversão anterior continua valendo se os documentos não mudaram.
+          if (!processed) converted = sameDocumentsAs(snapshot, prior) ? prior : undefined;
         },
         failAll,
       );
@@ -1132,13 +1243,15 @@ export function listenCanonicalTripsForScope(
         windowedSources.add(source);
         // B154: os meses movimentados viram vários blocos, nos cortes aprendidos neste aparelho (mesmo período no total).
         const learnedKey = `${authenticatedUserId}|${companyId}`;
-        const blocks = splitRangesAtCuts(periodBlockRanges(window.startMs, window.endMs), readLearnedCuts(learnedKey)).map(({ fromMs, toMs }) => query(
+        const periodSpans = splitRangesAtCuts(periodBlockRanges(window.startMs, window.endMs), readLearnedCuts(learnedKey));
+        const blocks = periodSpans.map(({ fromMs, toMs }) => query(
           collection(firestore, "historico_viagens"),
           where("companyId", "==", companyId),
           where("metricAt", ">=", Timestamp.fromMillis(fromMs)),
           where("metricAt", "<", Timestamp.fromMillis(toMs)),
         ));
         historyBlockLearners.set(blocks, (metricMs) => saveLearnedPeriodCuts(learnedKey, metricMs, window.startMs, window.endMs));
+        historyBlockSpans.set(blocks, periodSpans);
         // Sempre em blocos (mesmo um só): a resposta confirmada ensina os cortes da próxima abertura.
         stop = listenSource(source, () => blocks, `@metricAt:${window.key}`, "periodo");
       } else {
@@ -1173,6 +1286,7 @@ export function listenCanonicalTripsForScope(
           if (cancelled || closed) return;
           const blocks = ranges.map(rangeQuery);
           historyBlockLearners.set(blocks, (metricMs) => saveLearnedBounds(learnedKey, metricMs));
+          historyBlockSpans.set(blocks, ranges);
           // Same key for every whole reader of this company: they share the blocks as they shared the single listener.
           stop = listenSource(source, () => blocks, "@blocos");
         };

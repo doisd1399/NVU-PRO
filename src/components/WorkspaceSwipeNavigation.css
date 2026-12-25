@@ -40,6 +40,17 @@ html.nvu-pager-active body header[data-nvu-swipe-chrome] .nvu-native-menu-button
   background: transparent !important;
 }
 
+/* B163: durante a transição entre páginas a faixa em volta da dock fica transparente: o fundo e o conteúdo de cada página aparecem
+   por trás da barra e deslizam com ela. Antes a faixa ficava opaca com uma cor só (a do contêiner, a do Painel ou a da Central) por cima
+   das duas páginas, cortando as duas numa linha reta. A barra (nav) continua com o próprio fundo e os toques na faixa continuam presos a
+   ela. Parada, a faixa segue opaca como antes (o conteúdo rolado não aparece por trás). Seletor repetido para valer sobre as regras de
+   cada moldura (Central, Painel do motorista, tema escuro), todas com !important. O espaço reservado da dock no fim do contêiner
+   (nvu-workspace-dock-space) também pinta a mesma faixa em páginas curtas (Central) e fica parado no arraste: vale a mesma regra. */
+html.nvu-pager-active body .nvu-workspace-dock-region.nvu-workspace-dock-region.nvu-workspace-dock-region.nvu-workspace-dock-region.nvu-workspace-dock-region.nvu-workspace-dock-region.nvu-workspace-dock-region.nvu-workspace-dock-region,
+html.nvu-pager-active body .nvu-workspace-dock-space.nvu-workspace-dock-space.nvu-workspace-dock-space.nvu-workspace-dock-space.nvu-workspace-dock-space.nvu-workspace-dock-space.nvu-workspace-dock-space.nvu-workspace-dock-space {
+  background: transparent !important;
+}
+
 /* Prévia da árvore já preparada, sem interação até a seleção. */
 html.nvu-pager-active [data-nvu-swipe-page][data-nvu-preview] {
   display: block !important; pointer-events: none; overflow-anchor: none;

@@ -1,0 +1,46 @@
+/* B163: seletor de simulador como menu preso ao chip (abaixo dele, alinhado pela direita), no visual Rota/R2:
+   placa com cantos chanfrados, grafite no escuro e branco no claro, opção escolhida com o fundo e o check turquesa.
+   A camada em volta é transparente (sem escurecer a tela) e só serve para fechar com um toque fora. */
+.nvu-sim-pop-layer { position: fixed; inset: 0; z-index: 200; background: transparent; -webkit-tap-highlight-color: transparent; }
+.nvu-sim-pop {
+  --sp-c: 12px; --sp-bg: #ffffff; --sp-edge: rgba(20,28,30,.13); --sp-text: #181b1c; --sp-muted: #5f676a;
+  --sp-hover: rgba(20,28,30,.05); --sp-on: rgba(15,118,128,.1); --sp-on-text: #0f1819; --sp-acc: #0f7680;
+  position: fixed; display: flex; box-sizing: border-box; min-width: 0;
+  filter: drop-shadow(0 14px 26px rgba(17,18,19,.2)) drop-shadow(0 2px 6px rgba(17,18,19,.12));
+  transform-origin: top right; animation: nvu-sim-pop-in 150ms cubic-bezier(.2,.8,.2,1) both;
+}
+.nvu-sim-pop[data-placement="above"] { transform-origin: bottom right; animation-name: nvu-sim-pop-in-above; }
+:root.dark .nvu-sim-pop {
+  --sp-bg: #191b1c; --sp-edge: rgba(255,255,255,.1); --sp-text: #eef0f1; --sp-muted: #a3a8ac;
+  --sp-hover: rgba(255,255,255,.05); --sp-on: rgba(18,224,218,.1); --sp-on-text: #ffffff; --sp-acc: #12e0da;
+  filter: drop-shadow(0 16px 30px rgba(0,0,0,.5)) drop-shadow(0 2px 6px rgba(0,0,0,.35));
+}
+.nvu-sim-pop-panel {
+  position: relative; display: flex; flex-direction: column; width: 100%; max-height: inherit; box-sizing: border-box;
+  padding: 12px 10px 10px; overflow: hidden; color: var(--sp-text); background: var(--sp-bg);
+  box-shadow: inset 0 0 0 1px var(--sp-edge);
+  clip-path: polygon(0 0, calc(100% - var(--sp-c)) 0, 100% var(--sp-c), 100% 100%, var(--sp-c) 100%, 0 calc(100% - var(--sp-c)));
+  font-family: var(--rh-ui, "Urbanist", system-ui, sans-serif);
+}
+/* fio do chanfro (o recorte corta a borda interna nas diagonais) */
+.nvu-sim-pop-panel::before, .nvu-sim-pop-panel::after {
+  content: ""; position: absolute; width: calc(var(--sp-c) * 1.4142); height: 1px; background: var(--sp-edge); pointer-events: none;
+}
+.nvu-sim-pop-panel::before { right: calc(var(--sp-c) * -0.2071); top: calc(var(--sp-c) * 0.5 - .5px); transform: rotate(45deg); }
+.nvu-sim-pop-panel::after { left: calc(var(--sp-c) * -0.2071); bottom: calc(var(--sp-c) * 0.5 - .5px); transform: rotate(45deg); }
+.nvu-sim-pop-title { margin: 0 6px; font-size: 11px; font-weight: 800; line-height: 1.2; letter-spacing: .14em; text-transform: uppercase; color: var(--sp-muted); }
+.nvu-sim-pop-description { margin: 4px 6px 8px; font-size: 12px; line-height: 1.3; color: var(--sp-muted); }
+.nvu-sim-pop-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.nvu-sim-pop-list > [role="listbox"] { gap: 4px; padding-top: 0; }
+body .nvu-sim-pop [role="option"] {
+  --sp-oc: 8px; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 0; color: var(--sp-text); background: transparent;
+  clip-path: polygon(0 0, calc(100% - var(--sp-oc)) 0, 100% var(--sp-oc), 100% 100%, var(--sp-oc) 100%, 0 calc(100% - var(--sp-oc)));
+}
+body .nvu-sim-pop [role="option"]:hover { background: var(--sp-hover); }
+body .nvu-sim-pop [role="option"][aria-selected="true"] { color: var(--sp-on-text); background: var(--sp-on); box-shadow: inset 2px 0 0 var(--sp-acc); }
+body .nvu-sim-pop [role="option"] svg { color: var(--sp-acc); }
+:root.dark body .nvu-sim-pop [role="option"][aria-selected="true"] svg { filter: drop-shadow(0 0 5px rgba(0,238,228,.45)); }
+body .nvu-sim-pop [role="option"]:focus-visible { outline: 2px solid var(--sp-acc); outline-offset: -2px; }
+@keyframes nvu-sim-pop-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes nvu-sim-pop-in-above { from { opacity: 0; transform: translateY(4px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .nvu-sim-pop { animation: none; } }

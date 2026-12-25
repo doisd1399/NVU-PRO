@@ -1,5 +1,5 @@
 import { AnimatedMetric } from "../common/AnimatedMetric";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronRight, House, Plus, Search, Trophy, UserRound } from "lucide-react";
 import { searchDirectory } from "../../services/chatDirectoryService";
 import { MODALITY_LABEL, OUTCOME_LABEL, STATUS_LABEL, type Competition, type Member } from "../../lib/competitions";
@@ -96,8 +96,25 @@ export function ArenaNav({ value, onChange }: { value: ArenaTab; onChange: (tab:
     </div>
   </>;
 }
+/** B163: enquanto uma tela da Arena está aberta, o <html> recebe `data-nvu-arena-page`. No celular em pé o contêiner da rota perde
+ * a moldura de 16 px e a Arena vai de ponta a ponta com o próprio fundo (Arena.css). Antes Desafios, Eventos e as outras telas sem
+ * foto no topo mostravam o fundo do app em volta de um painel com o fundo da Arena (dois fundos). O contador evita que, na troca
+ * entre duas telas da Arena, a que sai apague a marca da que entra. */
+let arenaPagesOpen = 0;
+function useArenaPageMark(): void {
+  useLayoutEffect(() => {
+    const html = document.documentElement;
+    arenaPagesOpen += 1;
+    if (!("nvuArenaPage" in html.dataset)) html.dataset.nvuArenaPage = "";
+    return () => {
+      arenaPagesOpen = Math.max(0, arenaPagesOpen - 1);
+      if (!arenaPagesOpen) delete html.dataset.nvuArenaPage;
+    };
+  }, []);
+}
 export function ArenaShell({ title, subtitle, icon, onBack, backLabel = ARENA_NAME, right, nav, hero, className, children }: { title?: string; subtitle?: string; /** ícone do botão da Arena, ao lado do título */ icon?: React.ReactNode; onBack?: () => void; backLabel?: string; right?: React.ReactNode; nav?: { value: ArenaTab; onChange: (tab: ArenaTab) => void }; /** área de ponta a ponta antes do conteúdo (ex.: ArenaCinematicHero) */ hero?: React.ReactNode; className?: string; children: React.ReactNode }) {
   useArenaTheme();
+  useArenaPageMark();
   return <div className={className ? `arena ${className}` : "arena"}>
     {hero}
     {onBack ? <div className="arena-top"><button type="button" className="arena-back" aria-label="Voltar" onClick={onBack}><ArrowLeft size={19} aria-hidden="true" /></button><span className="arena-top-label">{backLabel}</span>{right ? <span className="arena-top-right">{right}</span> : null}</div>

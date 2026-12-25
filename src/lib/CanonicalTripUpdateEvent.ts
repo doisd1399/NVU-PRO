@@ -3,11 +3,13 @@ import { rankingProjectionService } from "../application/ranking/RankingProjecti
 import { clearAllTripHistoryCache } from "./tripHistoryPersistentCache";
 import { invalidateRankingAggregateCaches } from "../repositories/RankingAggregateRepository";
 import { clearRankingPremiumCache } from "../services/rankingPremiumCache";
+import { noteLocalTripChange } from "./localTripChangeBus";
 
 export const CANONICAL_TRIP_UPDATED = "nvu:canonical-trip-updated";
 let operationListenerCleanup: (() => void) | null = null;
 
 export function emitCanonicalTripUpdated(trip: CanonicalTrip): void {
+  noteLocalTripChange(trip.physicalDocumentId, trip.id, trip.canonicalTripId, trip.tripId);
   rankingProjectionService.invalidate(trip.deleted ? "TRIP_DELETED" : "CANONICAL_TRIP_UPDATED");
   invalidateRankingAggregateCaches();
   clearRankingPremiumCache();
