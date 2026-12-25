@@ -14,7 +14,8 @@ const hasDialog = () => Array.from(document.querySelectorAll<HTMLElement>('[role
 const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const shown = (node: Element | null): node is HTMLElement => node instanceof HTMLElement && isRendered(node);
 
-function ignore(node: EventTarget | null) {
+/** B166: também usado pelo teste automático de fluidez para escolher onde o arraste começa. */
+export function isSwipeIgnoredTarget(node: EventTarget | null) {
   if (!(node instanceof Element) || node.closest('input,textarea,select,[contenteditable="true"],[role="slider"],[data-nvu-swipe-ignore],.nvu-driver-dock,[role="menu"],aside')) return true;
   for (let parent: Element | null = node; parent && parent !== document.body; parent = parent.parentElement) {
     if (parent.scrollWidth > parent.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(parent).overflowX)) return true;
@@ -813,7 +814,7 @@ export function WorkspaceSwipeNavigation() {
       suppressUntil = 0; // Um novo toque real não é o clique sintético do arraste anterior.
       if (settling) for (const animation of settling.animations) animation.finish();
       const nav = latest.current;
-      if (!nav.currentUser || !nav.active || ignore(event.target)) return;
+      if (!nav.currentUser || !nav.active || isSwipeIgnoredTarget(event.target)) return;
       const start = point(event);
       if (start.x < 20 || start.x > innerWidth - 20) return;
       if (settling || pending.current) {

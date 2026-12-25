@@ -2448,7 +2448,7 @@ export default function SeniorPanel() {
           }}
         />
       )}
-      {isPerfReportOpen && <PerfReportSheet onClose={() => setIsPerfReportOpen(false)} />}
+      {isPerfReportOpen && <PerfReportSheet activeRole={activeRole === "driver" ? "driver" : "admin"} onClose={() => setIsPerfReportOpen(false)} />}
 
     </div>
   );

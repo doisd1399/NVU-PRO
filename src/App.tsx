@@ -4,6 +4,7 @@ import { VoiceAssistantBridge } from "./components/VoiceAssistantBridge";
 import { VoiceContextBridge } from "./components/VoiceContextBridge";
 import { WindowsAutomationBridge } from "./components/WindowsAutomationBridge";
 import { WorkspaceSwipeNavigation } from "./components/WorkspaceSwipeNavigation";
+import { FluidityAutoTestRunner } from "./components/FluidityAutoTestRunner";
 import { RetainedRankingOverlay } from "./components/common/RetainedRankingOverlay";
 import { RealLocationContext } from "./lib/realLocation";
 import { cacheProfileCover, startProfileCoverSync } from "./services/profileCoverService";
@@ -809,6 +810,7 @@ function AppRouteContent() {
       <RoleTransitionOverlay />
       <RouteScrollMemory />
       <WorkspaceSwipeNavigation />
+      <FluidityAutoTestRunner />
       <Routes location={backgroundLocation ?? location}>
         {/* Public Routes */}
         <Route path="/" element={<LazyRoute fullPage><Portal /></LazyRoute>} />

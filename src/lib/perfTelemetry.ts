@@ -388,9 +388,17 @@ function describeTarget(target: Element | null | undefined): string {
   return `${page ? `${page.getAttribute("data-nvu-swipe-page")}:` : ""}${element.tagName.toLowerCase()}`;
 }
 
+type PerfDataTap = (label: string, docs: number, ms: number, readers: number) => void;
+let dataTap: PerfDataTap | null = null;
+/** B166: o teste automático de fluidez acompanha cada resposta de dados enquanto roda (sem o limite da sessão). */
+export function setPerfDataTap(tap: PerfDataTap | null): void {
+  dataTap = tap;
+}
+
 /** Apaga as medições guardadas (para medir um teste do zero). A sessão atual recomeça vazia. */
 /** Registra o custo de processar uma resposta de dados (fica na sessão; gravado junto com o restante da medição). */
 export function notePerfDataSnapshot(label: string, docs: number, ms: number, readers: number): void {
+  try { dataTap?.(label, docs, ms, readers); } catch { /* opcional */ }
   if (!current) return;
   const stored = current.dataSnapshots || (current.dataSnapshots = []);
   if (stored.length >= MAX_DATA_SNAPSHOTS) return;
@@ -423,5 +431,7 @@ export function exportPerfReport(): string {
     sessions: readPerfSessions(),
     // 1.0.716 B151: quadros por gesto (arraste, toque na dock, abertura e volta ao app), resumo e registros.
     fluidity: (() => { const records = allFluidityRecords(); return { summary: summarizeFluidity(records), records }; })(),
+    // B166: resultado do teste automático de fluidez (Painel Sênior), quando houver.
+    autoTest: (() => { try { return JSON.parse(window.localStorage.getItem("nvu.perf.autotest.v1") || "null"); } catch { return null; } })(),
   }, null, 2);
 }

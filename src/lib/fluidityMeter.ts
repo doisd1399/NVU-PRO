@@ -16,7 +16,7 @@
 export type FluidityKind = "swipe" | "dock" | "boot" | "resume";
 export type FluidityPhaseName = "drag" | "anim" | "commit" | "all";
 
-export type FluidityPhaseStats = { frames: number; maxMs: number; over50: number; over100: number; jankMs: number; durationMs: number };
+export type FluidityPhaseStats = { frames: number; maxMs: number; over33?: number; over50: number; over100: number; jankMs: number; durationMs: number };
 
 export type FluidityRecord = {
   kind: FluidityKind;
@@ -33,13 +33,16 @@ export type FluidityRecord = {
   /** Tempo com o dedo apoiado no item da dock (ms); não é espera do app. */
   pressMs?: number;
   phases: Partial<Record<FluidityPhaseName, FluidityPhaseStats>>;
+  /** B166: marca do teste automático (Painel Sênior) que provocou este gesto. */
+  tag?: string;
   /**
    * Até 5 quadros longos (>= 50 ms): [início relativo, duração, estilo+layout, script, desenho]. B159: "desenho" vai do
    * início da fase de desenho ao fim do quadro (animações, estilo, layout, pintura e envio ao compositor). Num quadro
    * longo sem script, desenho perto da duração = o quadro esperou na pintura/envio (GPU ocupada); desenho pequeno = o
-   * tempo foi em outro trabalho antes de desenhar. Registros de versões anteriores não têm o quinto valor.
+   * tempo foi em outro trabalho antes de desenhar. Registros de versões anteriores não têm o quinto valor. B166: o sexto
+   * valor é o script mais longo do quadro (quem chamou e a função), sem dados de pessoa.
    */
-  longFrames: Array<[number, number, number, number, number?]>;
+  longFrames: Array<[number, number, number, number, number?, string?]>;
 };
 
 type Active = {
@@ -71,10 +74,11 @@ let frame = 0;
 let persistTimer = 0;
 let started = false;
 let currentPage = "";
-const loafs: Array<[number, number, number, number, number]> = [];
+let tag: string | null = null;
+const loafs: Array<[number, number, number, number, number, string]> = [];
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
-const emptyPhase = (): FluidityPhaseStats => ({ frames: 0, maxMs: 0, over50: 0, over100: 0, jankMs: 0, durationMs: 0 });
+const emptyPhase = (): FluidityPhaseStats => ({ frames: 0, maxMs: 0, over33: 0, over50: 0, over100: 0, jankMs: 0, durationMs: 0 });
 
 function tick(at: number) {
   frame = 0;
@@ -85,6 +89,7 @@ function tick(at: number) {
       const stats = active.record.phases[active.phase] || (active.record.phases[active.phase] = emptyPhase());
       stats.frames += 1;
       stats.maxMs = Math.max(stats.maxMs, Math.round(gap));
+      if (gap > 33) stats.over33 = (stats.over33 || 0) + 1;
       if (gap > 50) stats.over50 += 1;
       if (gap > 100) stats.over100 += 1;
       // Até ~2 quadros de 60 Hz é variação normal; acima disso conta o tempo que passou de um quadro.
@@ -102,7 +107,7 @@ function schedule() {
 function open(kind: FluidityKind, from: string, phase: FluidityPhaseName, durationMs: number | null): Active {
   const at = now();
   const active: Active = {
-    record: { kind, from, to: from, atMs: Math.round(at), phases: {}, longFrames: [] },
+    record: { kind, from, to: from, atMs: Math.round(at), phases: {}, longFrames: [], ...(tag ? { tag } : {}) },
     phase, phaseStartedAt: at, startedAt: at, endAt: durationMs === null ? null : at + durationMs, awaitingRoute: false, releasedAt: null,
   };
   if (!actives.size) lastFrameAt = null;
@@ -146,7 +151,7 @@ function finish(active: Active, cancelled = false) {
       .filter(([start, duration]) => start + duration >= startedAt && start <= at)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5)
-      .map(([start, duration, style, script, render]) => [Math.round(start - startedAt), duration, style, script, render]);
+      .map(([start, duration, style, script, render, top]) => [Math.round(start - startedAt), duration, style, script, render, top]);
     pending.push(record);
     schedulePersist();
   }, 400);
@@ -168,6 +173,11 @@ function schedulePersist() {
       // Medição é opcional: sem espaço, o app segue normalmente.
     }
   }, 1500);
+}
+
+/** B166: marca os próximos momentos medidos (teste automático); null volta ao normal. */
+export function setFluidityTag(value: string | null): void {
+  tag = value;
 }
 
 /** Início do arraste reconhecido (página atual). */
@@ -240,12 +250,14 @@ export function startFluidityMeter(): void {
     const observer = new PerformanceObserver((list) => {
       for (const raw of list.getEntries()) {
         if (raw.duration < LOAF_MIN_MS) continue;
-        const entry = raw as PerformanceEntry & { renderStart?: number; styleAndLayoutStart?: number; scripts?: Array<{ duration: number }> };
+        const entry = raw as PerformanceEntry & { renderStart?: number; styleAndLayoutStart?: number; scripts?: Array<{ duration: number; invoker?: string; invokerType?: string; sourceFunctionName?: string }> };
         const end = entry.startTime + entry.duration;
         const style = entry.styleAndLayoutStart ? Math.round(end - entry.styleAndLayoutStart) : 0;
         const render = entry.renderStart ? Math.round(end - entry.renderStart) : 0;
         const script = Math.round((entry.scripts || []).reduce((total, item) => total + item.duration, 0));
-        loafs.push([entry.startTime, Math.round(entry.duration), style, script, render]);
+        const longest = (entry.scripts || []).reduce<{ duration: number; invoker?: string; invokerType?: string; sourceFunctionName?: string } | null>((best, item) => (!best || item.duration > best.duration ? item : best), null);
+        const top = longest ? `${Math.round(longest.duration)} ms ${longest.invoker || longest.invokerType || "?"}${longest.sourceFunctionName ? ` ${longest.sourceFunctionName}` : ""}`.slice(0, 80) : "";
+        loafs.push([entry.startTime, Math.round(entry.duration), style, script, render, top]);
         if (loafs.length > 80) loafs.splice(0, loafs.length - 80);
       }
     });

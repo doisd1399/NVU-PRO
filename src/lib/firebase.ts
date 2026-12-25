@@ -5,6 +5,7 @@ import {
   initializeFirestore,
   memoryLocalCache,
   connectFirestoreEmulator,
+  disableNetwork,
   type Firestore,
 } from "firebase/firestore";
 import { connectStorageEmulator, getStorage } from "firebase/storage";
@@ -60,4 +61,18 @@ if (emulatorEndpoints) {
   connectFirestoreEmulator(db, emulatorEndpoints.host, emulatorEndpoints.firestorePort);
   connectStorageEmulator(storage, emulatorEndpoints.host, emulatorEndpoints.storagePort);
   connectFunctionsEmulator(functions, emulatorEndpoints.host, emulatorEndpoints.functionsPort);
+}
+
+/**
+ * B166: teste automático de fluidez (Painel Sênior › Medições de desempenho). A rodada "só dados salvos" abre o app com
+ * o Firestore desligado, antes de qualquer escuta, para medir só o desenho das páginas. A marca vale para uma abertura
+ * (é apagada aqui) e o teste religa o Firestore ao terminar; se o app fechar no meio, a abertura seguinte já é normal.
+ */
+try {
+  if (typeof window !== "undefined" && window.localStorage.getItem("nvu.perf.autotest.offline") === "1") {
+    window.localStorage.removeItem("nvu.perf.autotest.offline");
+    void disableNetwork(db).catch(() => undefined);
+  }
+} catch {
+  // Medição opcional.
 }

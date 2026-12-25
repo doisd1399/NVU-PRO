@@ -6,6 +6,10 @@ import { isBackgroundWorkPaused, setBackgroundWorkPaused } from "../../lib/backg
 import { summarizeFluidity, type FluiditySummaryRow } from "../../lib/fluidityMeter";
 import { functions } from "../../lib/firebase";
 import { httpsCallable } from "../../lib/regionalCallable";
+import {
+  armAutoTestStep, autoTestNetLabel, autoTestRoleLabel, autoTestTarget, clearFluidityAutoTest, readAutoTestPlan, startFluidityAutoTest, stopFluidityAutoTest,
+  type AutoTestPlan, type AutoTestRun, type AutoTestScore,
+} from "../../lib/fluidityAutoTest";
 import "./management/ManagementDashboard.css";
 import "./management/OperationInfoSheet.css";
 import "./management/SeniorSheets.css";
@@ -89,11 +93,64 @@ function TripDateBackfill() {
   );
 }
 
+const median = (values: number[]) => { const sorted = values.slice().sort((a, b) => a - b); return sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : 0; };
+const scoreLine = (score: AutoTestScore) => `deslize ${score.slide33} >33 ms · ${score.slide50} >50 ms · pior ${score.slideMaxMs} ms | chegada ${score.arrive33} >33 ms · ${score.arrive50} >50 ms · ${score.arrive100} >100 ms · pior ${score.arriveMaxMs} ms`;
+const planStatus: Record<AutoTestPlan["status"], string> = { running: "em andamento", "waiting-role": "esperando a troca de perfil", done: "concluído", aborted: "interrompido" };
+
+function AutoTestRunView({ run, number }: { run: AutoTestRun; number: number }) {
+  const target = autoTestTarget(run);
+  const worst = run.swipes.slice().sort((a, b) => Math.max(b.arriveMs, b.dragMs, b.animMs) - Math.max(a.arriveMs, a.dragMs, a.animMs)).slice(0, 4);
+  return <li>
+    <strong>{number}. {autoTestRoleLabel[run.step.role]} · {autoTestNetLabel[run.step.net]} · meta {target.ok ? "atingida" : "não atingida"}</strong>
+    <span>1ª volta ({run.first.swipes} arrastes): {scoreLine(run.first)}</span>
+    <span>Voltas seguintes ({run.later.swipes}): {scoreLine(run.later)}</span>
+    <span>Meta: deslize sem quadro &gt;50 ms {target.slide ? "✓" : "✗"} · chegada sem quadro &gt;100 ms {target.arrive ? "✓" : "✗"} · 1ª volta igual às outras {target.firstLikeLater ? "✓" : "✗"}</span>
+    <span>Troca de página (dedo solto → página nova): mediana {median(run.swipes.map(item => item.routeMs ?? 0))} ms · pior {Math.max(0, ...run.swipes.map(item => item.routeMs ?? 0))} ms</span>
+    <span>Dados recebidos: {run.data.events} respostas · {run.data.ms} ms · trabalho de fundo: {run.work.tasks} tarefas · {run.work.ms} ms</span>
+    {worst.map(item => <span key={item.n} className="nvu-perf-script">
+      Arraste {item.n} ({item.from} → {item.to}): dedo {item.dragMs} · soltar {item.animMs} · chegada {item.arriveMs} ms{item.routeMs != null ? ` · troca em ${item.routeMs} ms` : ""}{item.long[0] ? ` · ${item.long[0]}` : ""}{item.data.length ? ` · dados: ${item.data.length}` : ""}
+    </span>)}
+    {run.note && <span>{run.note}</span>}
+  </li>;
+}
+
+/** B166: teste automático de fluidez — sempre a mesma sequência de arrastes, com nota objetiva no fim. */
+function FluidityAutoTest({ activeRole }: { activeRole: "admin" | "driver" }) {
+  const [plan, setPlan] = useState<AutoTestPlan | null>(() => readAutoTestPlan());
+  const busy = plan?.status === "running";
+  const roles = Array.from(new Set((plan?.runs || []).map(run => run.step.role)));
+  return (
+    <section className="nvu-senior-group" aria-label="Teste automático de fluidez" data-testid="senior-fluidity-autotest">
+      <h3>Teste automático de fluidez</h3>
+      <p className="nvu-perf-hint">O app abre de novo no Painel e faz sozinho 3 voltas pela dock (30 arrastes, sempre iguais), duas vezes neste perfil: com os dados do servidor chegando e só com os dados já salvos no aparelho. Depois, troque de perfil e toque em Continuar para as outras duas rodadas. Cada rodada leva cerca de 80 s: deixe o celular parado, sem tocar na tela, e com o tempo para apagar a tela em 2 min ou mais. Tocar na tela cancela o teste.</p>
+      {plan && <p className="nvu-perf-hint" data-testid="senior-fluidity-autotest-status">Teste de {new Date(plan.createdAt).toLocaleString("pt-BR")}: {planStatus[plan.status]} · {plan.runs.length} de {plan.steps.length} rodadas{plan.note ? ` · ${plan.note}` : ""}</p>}
+      {plan?.runs.length ? <ul className="nvu-perf-list">{plan.runs.map((run, index) => <AutoTestRunView key={index} run={run} number={index + 1} />)}</ul> : null}
+      {roles.map(role => {
+        const server = plan?.runs.find(run => run.step.role === role && run.step.net === "server");
+        const cache = plan?.runs.find(run => run.step.role === role && run.step.net === "cache");
+        if (!server || !cache) return null;
+        const arrive = (run: AutoTestRun) => run.first.arrive50 + run.later.arrive50;
+        const slide = (run: AutoTestRun) => run.first.slide50 + run.later.slide50;
+        return <p key={role} className="nvu-perf-hint">{autoTestRoleLabel[role]}: quadros &gt;50 ms com servidor × só dados salvos — chegada {arrive(server)} × {arrive(cache)}, deslize {slide(server)} × {slide(cache)}. A diferença é o custo dos dados chegando; o que sobra sem servidor é desenho.</p>;
+      })}
+      <div className="nvu-perf-actions">
+        <button type="button" className="nvu-senior-action" disabled={busy} data-testid="senior-fluidity-autotest-start" onClick={() => {
+          if (!window.confirm("O app vai abrir de novo e arrastar sozinho pela dock por cerca de 3 minutos. Não toque na tela até o aviso de rodada concluída. Começar?")) return;
+          startFluidityAutoTest(activeRole);
+        }}><span><strong>Iniciar teste automático</strong></span></button>
+        {plan && plan.status !== "running" && <button type="button" className="nvu-senior-action" onClick={() => { clearFluidityAutoTest(); setPlan(null); }}><span><strong>Apagar resultado</strong></span></button>}
+        {plan?.status === "waiting-role" && plan.steps[plan.index + 1]?.role === activeRole && <button type="button" className="nvu-senior-action" onClick={() => armAutoTestStep(plan, plan.index + 1)}><span><strong>Continuar teste neste perfil</strong></span></button>}
+        {busy && <button type="button" className="nvu-senior-action" onClick={() => { stopFluidityAutoTest("Encerrado no Painel Sênior."); setPlan(readAutoTestPlan()); }}><span><strong>Encerrar teste</strong></span></button>}
+      </div>
+    </section>
+  );
+}
+
 /**
  * Painel Sênior › Opções › Medições de desempenho: o que aconteceu nesta abertura do app, na própria tela (dá para
  * mandar um print) e para copiar. Tudo local; nada é enviado.
  */
-export function PerfReportSheet({ onClose }: { onClose: () => void }) {
+export function PerfReportSheet({ onClose, activeRole = "admin" }: { onClose: () => void; activeRole?: "admin" | "driver" }) {
   const [tick, setTick] = useState(0);
   const [paused, setPaused] = useState(isBackgroundWorkPaused);
   const [showRaw, setShowRaw] = useState(false);
@@ -154,6 +211,7 @@ export function PerfReportSheet({ onClose }: { onClose: () => void }) {
             <strong>{fluidityKindLabel[row.kind] || row.kind}{row.to ? ` ${row.to}` : ""}</strong><span>{fluidityLine(row)}</span>
           </li>)}</ul> : <p className="nvu-perf-hint">Ainda sem gestos medidos neste aparelho.</p>}
         </section>
+        <FluidityAutoTest activeRole={activeRole} />
         <section className="nvu-senior-group" aria-label="Teste">
           <h3>Teste</h3>
           <label className="nvu-senior-action nvu-perf-toggle">
