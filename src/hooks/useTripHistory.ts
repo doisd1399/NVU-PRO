@@ -383,24 +383,63 @@ function wholeStillServes(entry: TripHistoryCacheEntry, whole: TripHistoryCacheE
     !whole.error && whole.readCoverage !== null;
 }
 
-/** O recorte do período: as viagens da leitura inteira dentro da janela da consulta (com a mesma margem). */
-function deriveFromWhole(entry: TripHistoryCacheEntry, whole: TripHistoryCacheEntry): void {
+/** A data de cada viagem (objeto imutável da leitura): os recortes de vários períodos não a recalculam. */
+const metricMsByTrip = new WeakMap<object, number>();
+function cachedTripMetricMs(trip: any): number {
+  if (!trip || typeof trip !== "object") return tripMetricMs(trip);
+  let ms = metricMsByTrip.get(trip);
+  if (ms === undefined) { ms = tripMetricMs(trip); metricMsByTrip.set(trip, ms); }
+  return ms;
+}
+
+/** Mesmo conteúdo (a leitura do período e a inteira entregam objetos diferentes para a mesma viagem). */
+function sameTripContent(left: any, right: any): boolean {
+  if (left === right) return true;
+  if (!left || !right || typeof left !== "object" || typeof right !== "object") return false;
+  const keys = Object.keys(left);
+  if (keys.length !== Object.keys(right).length) return false;
+  for (const key of keys) {
+    const a = left[key], b = right[key];
+    if (a === b) continue;
+    if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+    try { if (JSON.stringify(a) !== JSON.stringify(b)) return false; } catch { return false; }
+  }
+  return true;
+}
+
+/** O que as telas mostram da cobertura: um relatório novo com o mesmo resumo não as redesenha. */
+function coverageSignature(coverage: TripReadCoverage | null): string {
+  if (!coverage) return "";
+  return [coverage.status, coverage.fromCache, coverage.hasPendingWrites, coverage.failedSources, coverage.pendingLocalRows,
+    coverage.rejectedRows, coverage.physicalRows, coverage.projectedRows, coverage.unverifiedProjectionRows].join("|");
+}
+
+/** O recorte do período: as viagens da leitura inteira dentro da janela da consulta (com a mesma margem). Devolve se mudou algo. */
+function deriveFromWhole(entry: TripHistoryCacheEntry, whole: TripHistoryCacheEntry): boolean {
   const window = normalizeMetricWindow(entry.narrow!.metricWindow)!;
   const derived = entry.derived!;
+  const before = getState(entry);
   if (derived.source !== whole.trips) {
     derived.source = whole.trips;
-    const trips = whole.trips.filter((trip) => { const ms = tripMetricMs(trip); return ms >= window.startMs && ms < window.endMs; });
+    // A viagem já exibida continua a mesma quando o conteúdo é igual: as telas do período não refazem as somas na troca.
+    const shown = new Map<string, any>();
+    for (const trip of entry.trips) { const id = getCanonicalTripId(trip); if (id) shown.set(id, trip); }
+    const trips = whole.trips
+      .filter((trip) => { const ms = cachedTripMetricMs(trip); return ms >= window.startMs && ms < window.endMs; })
+      .map((trip) => { const before = shown.get(getCanonicalTripId(trip)); return before && sameTripContent(before, trip) ? before : trip; });
     if (!sameRows(trips, entry.trips)) entry.trips = trips;
   }
   entry.remoteTrips = entry.trips;
   // As viagens locais pendentes chegam pela leitura inteira (ela também as recebe); as que ela já reconciliou saem daqui.
   for (const identity of [...entry.optimisticTrips.keys()]) if (!whole.optimisticTrips.has(identity)) entry.optimisticTrips.delete(identity);
   entry.coverage = whole.coverage;
-  entry.readCoverage = whole.readCoverage;
+  if (coverageSignature(whole.readCoverage) !== coverageSignature(entry.readCoverage)) entry.readCoverage = whole.readCoverage;
   entry.loading = false;
   entry.historyReady = true;
   entry.refreshing = whole.refreshing;
   entry.error = null;
+  const after = getState(entry);
+  return (Object.keys(after) as Array<keyof TripHistoryState>).some((key) => after[key] !== before[key]);
 }
 
 function serveFromWhole(entry: TripHistoryCacheEntry, whole: TripHistoryCacheEntry): void {
@@ -416,8 +455,7 @@ function serveFromWhole(entry: TripHistoryCacheEntry, whole: TripHistoryCacheEnt
   const onWhole = () => {
     if (entry.subscriptionGeneration !== generation || tripHistoryCache.get(entry.key) !== entry) { detach(); return; }
     if (wholeStillServes(entry, whole)) {
-      deriveFromWhole(entry, whole);
-      notify(entry);
+      if (deriveFromWhole(entry, whole)) notify(entry);
       return;
     }
     // A leitura inteira fechou, falhou ou recomeçou: o período volta a ter a sua própria leitura (a lista atual fica
