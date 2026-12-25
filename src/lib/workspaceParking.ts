@@ -1,4 +1,5 @@
 import { scheduleBackgroundWork } from "./backgroundWork";
+import { workspaceNeighbor } from "./workspacePager";
 
 /**
  * Parked workspace pages (1.0.716+).
@@ -128,6 +129,11 @@ function warm(node: HTMLElement, width: number) {
  * dia com uma leitura de estilo: `getComputedStyle` dentro de um conteúdo oculto por `content-visibility` atualiza só o
  * estilo desse conteúdo, sem mostrar, sem layout e sem pintura. Sem nada pendente a leitura custa ~0. Se a pessoa
  * arrastar antes disso, o custo fica onde estava (no primeiro quadro), sem piora.
+ *
+ * B168: só as vizinhas da página ativa (as que o próximo arraste mostra). No aparelho (B167) cada leitura custava
+ * 40–100 ms e rodava para todas as páginas guardadas a cada troca (3–4 por troca), caindo na chegada da página. As
+ * outras acumulam o estilo pendente e o pagam uma vez só, quando virarem vizinhas (ou ao serem abertas pela dock,
+ * como antes da B167).
  */
 function scheduleStyleFlush(node: HTMLElement) {
   if (pendingFlush.has(node)) return;
@@ -158,13 +164,20 @@ export function syncWorkspaceParking(scope: string, activeKey: string): void {
     } else if (node.dataset.nvuActiveRouteKey) delete node.dataset.nvuActiveRouteKey;
   }
   if (!canPark) return;
+  const pageOf = (node: HTMLElement) => (node.dataset.nvuEntry ?? "").split("|").pop() ?? "";
+  const activePage = active ? pageOf(active) : "";
+  const neighbors = new Set([workspaceNeighbor(activePage, -1), workspaceNeighbor(activePage, 1)].filter(Boolean) as string[]);
+  const flushIfNeighbor = (node: HTMLElement) => {
+    if (neighbors.has(pageOf(node))) scheduleStyleFlush(node);
+    else { pendingFlush.get(node)?.(); pendingFlush.delete(node); }
+  };
   for (const node of nodes) {
-    if (node !== active && node.dataset[PARK] === "ready") scheduleStyleFlush(node);
+    if (node !== active && node.dataset[PARK] === "ready") flushIfNeighbor(node);
     if (node === active || node.dataset[PARK] === "ready") continue;
     // Shown by the swipe preview right now: the gesture restores it and the next
     // sync parks it.
     if (node.hasAttribute("data-nvu-preview")) continue;
-    if (laidOut.has(node)) { park(node); scheduleStyleFlush(node); continue; }
+    if (laidOut.has(node)) { park(node); flushIfNeighbor(node); continue; }
     if (pendingWarm.has(node)) continue;
     const cancel = scheduleBackgroundWork(`workspace-park:${node.dataset.nvuEntry ?? ""}`, () => {
       pendingWarm.delete(node);

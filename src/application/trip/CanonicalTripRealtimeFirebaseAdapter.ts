@@ -68,6 +68,8 @@ type RealtimeDependencies = {
   readProjection?: "history";
   /** Tests of the old behaviour only: always open the legacy alias listener. */
   skipLegacyAliasProof?: boolean;
+  /** Tests only: the server count of the metricAt proof (default getCountFromServer), to simulate no network. */
+  countFromServer?: typeof getCountFromServer;
 };
 const clean = (value: unknown) => String(value || "").trim();
 let readGeneration = 0;
@@ -554,38 +556,102 @@ const METRIC_STAMP_PROOF_TIMEOUT_MS = 6000;
 const metricStampProofs = new WeakMap<Firestore, Map<string, Promise<boolean>>>();
 /** Trip count of a proven company (field|value), from the same server count: it sizes the blocks of a whole read. */
 const provenTripCounts = new Map<string, number>();
+
+/**
+ * B168: a prova confirmada fica guardada neste aparelho. Sem servidor (aberto sem rede, contagem com erro ou demorada)
+ * a prova guardada vale de forma provisória: as leituras por período e em blocos continuam (servidas pelo cache), em vez
+ * de abrir a leitura da empresa inteira — no aparelho (B167) as 2.348 viagens dela chegaram juntas ao voltar a rede, numa
+ * travada de ~2 s. A prova é refeita no servidor até responder; se as contagens não baterem mais, a prova guardada é
+ * apagada e quem a usou volta a ler a empresa inteira (onMetricProofRevoked), como antes.
+ */
+const METRIC_PROOF_STORE_KEY = "nvu.trip.metricProof.v1";
+const METRIC_PROOF_MAX_AGE_MS = 30 * DAY_MS;
+const METRIC_PROOF_RECHECK_MS = 20_000;
+function storedProofs(): Record<string, { count: number; at: number }> {
+  try { return JSON.parse(globalThis.localStorage?.getItem(METRIC_PROOF_STORE_KEY) || "{}") || {}; } catch { return {}; }
+}
+function readStoredProof(key: string): number | null {
+  const entry = storedProofs()[key];
+  if (!entry || typeof entry.count !== "number" || !Number.isFinite(entry.count) || typeof entry.at !== "number") return null;
+  return Date.now() - entry.at <= METRIC_PROOF_MAX_AGE_MS ? entry.count : null;
+}
+function writeStoredProof(key: string, count: number | null): void {
+  try {
+    const storage = globalThis.localStorage;
+    if (!storage) return;
+    const all = storedProofs();
+    if (count === null) delete all[key]; else all[key] = { count, at: Date.now() };
+    const kept = Object.entries(all).sort((a, b) => (b[1]?.at || 0) - (a[1]?.at || 0)).slice(0, 12);
+    storage.setItem(METRIC_PROOF_STORE_KEY, JSON.stringify(Object.fromEntries(kept)));
+  } catch {
+    // Sem armazenamento: sem servidor a prova falha, como antes.
+  }
+}
+const proofRevocations = new Map<string, Set<() => void>>();
+/** Avisa quando uma prova provisória (guardada no aparelho) não se confirma no servidor. */
+function onMetricProofRevoked(key: string, revoked: () => void): () => void {
+  let listeners = proofRevocations.get(key);
+  if (!listeners) { listeners = new Set(); proofRevocations.set(key, listeners); }
+  listeners.add(revoked);
+  return () => { listeners!.delete(revoked); };
+}
+
 /**
  * A period query only sees trips that carry metricAt. Two server counts (no documents downloaded) prove that every
  * trip of the company carries it: field == X, and field == X with metricAt set. Equal counts: the period query returns
- * every trip of the period. Any difference, error (index not published yet, rules) or delay: read the whole company,
- * as before. Only a proven result is reused within the session.
+ * every trip of the period. Any difference: read the whole company, as before. Error (index not published yet, rules,
+ * no network) or delay: the proof confirmed earlier on this device, if any (provisional, re-checked; see above),
+ * otherwise read the whole company. Only a proven result is reused within the session.
  */
-function proveMetricStampComplete(firestore: Firestore, key: string, field: "companyId" | "empresaId", value: string): Promise<boolean> {
+function proveMetricStampComplete(firestore: Firestore, key: string, field: "companyId" | "empresaId", value: string, countFromServer: typeof getCountFromServer = getCountFromServer): Promise<boolean> {
   let registry = metricStampProofs.get(firestore);
   if (!registry) { registry = new Map(); metricStampProofs.set(firestore, registry); }
   const proofs = registry;
   const cached = proofs.get(key);
   if (cached) return cached;
   const trips = collection(firestore, "historico_viagens");
-  const counting = (async () => {
+  const countKey = `${field}|${value}`;
+  const count = async (): Promise<"yes" | "no" | "error"> => {
     try {
       const [all, stamped] = await Promise.all([
-        getCountFromServer(query(trips, where(field, "==", value))),
-        getCountFromServer(query(trips, where(field, "==", value), where("metricAt", ">=", Timestamp.fromMillis(0)))),
+        countFromServer(query(trips, where(field, "==", value))),
+        countFromServer(query(trips, where(field, "==", value), where("metricAt", ">=", Timestamp.fromMillis(0)))),
       ]);
       const proven = all.data().count === stamped.data().count;
-      if (proven) provenTripCounts.set(`${field}|${value}`, all.data().count);
-      return proven;
+      if (proven) provenTripCounts.set(countKey, all.data().count);
+      writeStoredProof(key, proven ? all.data().count : null);
+      return proven ? "yes" : "no";
     } catch {
+      return "error";
+    }
+  };
+  const counting = count();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<"timeout">((resolve) => { timer = setTimeout(() => resolve("timeout"), METRIC_STAMP_PROOF_TIMEOUT_MS); });
+  const verdict: Promise<boolean> = Promise.race([counting, timeout]).then((result) => {
+    clearTimeout(timer);
+    if (result === "yes") return true;
+    const stored = result === "no" ? null : readStoredProof(key);
+    if (stored === null) {
+      if (proofs.get(key) === verdict) proofs.delete(key);
       return false;
     }
-  })();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), METRIC_STAMP_PROOF_TIMEOUT_MS); });
-  const verdict = Promise.race([counting, timeout]).then((proven) => {
-    clearTimeout(timer);
-    if (!proven && proofs.get(key) === verdict) proofs.delete(key);
-    return proven;
+    // Provisória: refeita no servidor até ter resposta.
+    if (!provenTripCounts.has(countKey)) provenTripCounts.set(countKey, stored);
+    void (async () => {
+      let answer = result === "timeout" ? await counting : "error";
+      while (answer === "error") {
+        await new Promise((resolve) => setTimeout(resolve, METRIC_PROOF_RECHECK_MS));
+        if (proofs.get(key) !== verdict) return;
+        answer = await count();
+      }
+      if (answer === "no") {
+        if (proofs.get(key) === verdict) proofs.delete(key);
+        provenTripCounts.delete(countKey);
+        for (const revoked of [...(proofRevocations.get(key) ?? [])]) revoked();
+      }
+    })();
+    return true;
   });
   proofs.set(key, verdict);
   return verdict;
@@ -1237,9 +1303,21 @@ export function listenCanonicalTripsForScope(
     const window = metricWindow!;
     let stop: Unsubscribe | null = null;
     let cancelled = false;
-    void proveMetricStampComplete(firestore, `${authenticatedUserId}|companyId|${companyId}`, "companyId", companyId).then((proven) => {
+    let stopRevoked = () => undefined as void;
+    const proofKey = `${authenticatedUserId}|companyId|${companyId}`;
+    void proveMetricStampComplete(firestore, proofKey, "companyId", companyId, dependencies.countFromServer).then((proven) => {
       if (cancelled || closed) return;
       if (proven) {
+        // B168: prova provisória que não se confirmou no servidor: volta a ler a empresa inteira, como sem prova.
+        stopRevoked = onMetricProofRevoked(proofKey, () => {
+          stopRevoked();
+          if (cancelled || closed) return;
+          stop?.();
+          windowedSources.delete(source);
+          windowFallbackSources.add(source);
+          stop = listenSource(source, buildQuery);
+          emitCoverage();
+        });
         windowedSources.add(source);
         // B154: os meses movimentados viram vários blocos, nos cortes aprendidos neste aparelho (mesmo período no total).
         const learnedKey = `${authenticatedUserId}|${companyId}`;
@@ -1260,17 +1338,28 @@ export function listenCanonicalTripsForScope(
       }
       emitCoverage();
     });
-    return () => { cancelled = true; stop?.(); stop = null; };
+    return () => { cancelled = true; stopRevoked(); stop?.(); stop = null; };
   };
   const listenWholeInBlocksWhenStamped = (source: string, companyId: string, buildQuery: () => Query): Unsubscribe => {
     let stop: Unsubscribe | null = null;
     let cancelled = false;
+    let stopRevoked = () => undefined as void;
     const proofKey = `${authenticatedUserId}|companyId|${companyId}`;
-    void proveMetricStampComplete(firestore, proofKey, "companyId", companyId)
-      .then((proven) => proven ? findOldestMetricAt(firestore, proofKey, companyId) : null)
+    const learnedKey = `${authenticatedUserId}|${companyId}`;
+    void proveMetricStampComplete(firestore, proofKey, "companyId", companyId, dependencies.countFromServer)
+      // B168: com os blocos aprendidos a data da viagem mais antiga não é usada (nem buscada; sem rede ela falha).
+      .then((proven) => proven ? (readLearnedBounds(learnedKey) ? 0 : findOldestMetricAt(firestore, proofKey, companyId)) : null)
       .then((oldestMs) => {
         if (cancelled || closed) return;
         if (oldestMs === null) { stop = listenSource(source, buildQuery); return; }
+        let revoked = false;
+        stopRevoked = onMetricProofRevoked(proofKey, () => {
+          stopRevoked();
+          if (cancelled || closed) return;
+          revoked = true;
+          stop?.();
+          stop = listenSource(source, buildQuery);
+        });
         const trips = collection(firestore, "historico_viagens");
         const total = provenTripCounts.get(`companyId|${companyId}`) ?? 0;
         const rangeQuery = ({ fromMs, toMs }: HistoryRange) => query(trips,
@@ -1280,10 +1369,9 @@ export function listenCanonicalTripsForScope(
         // B154: os blocos aprendidos na última leitura inteira deste aparelho. B156: sem eles, os blocos pela média são
         // divididos pelas contagens do servidor antes da leitura (sem baixar viagens); contagem negada, com erro ou
         // demorada: os blocos pela média, como antes.
-        const learnedKey = `${authenticatedUserId}|${companyId}`;
         const learned = readLearnedBounds(learnedKey);
         const attach = (ranges: HistoryRange[]) => {
-          if (cancelled || closed) return;
+          if (cancelled || closed || revoked) return;
           const blocks = ranges.map(rangeQuery);
           historyBlockLearners.set(blocks, (metricMs) => saveLearnedBounds(learnedKey, metricMs));
           historyBlockSpans.set(blocks, ranges);
@@ -1297,7 +1385,7 @@ export function listenCanonicalTripsForScope(
           Math.max(LEARNED_BLOCK_TARGET_TRIPS, Math.ceil(total / (HISTORY_BLOCK_MAX_BLOCKS - 1))), nowMs)
           .then((counted) => attach(counted ?? byAverage));
       });
-    return () => { cancelled = true; stop?.(); stop = null; };
+    return () => { cancelled = true; stopRevoked(); stop?.(); stop = null; };
   };
   for (const { companyId, source, jobIds } of companySources) {
     const buildQuery = () => query(
