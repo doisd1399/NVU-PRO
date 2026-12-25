@@ -6,6 +6,7 @@ import { lazyPages } from "../../lib/lazyPages";
 import { preloadRoute } from "../../lib/routePreload";
 import { workspaceDockActive, workspaceDockRole } from "../../lib/workspaceDock";
 import { RankingOverlayDockContext } from "../../lib/realLocation";
+import { setWorkspaceOverlayPage } from "../../lib/workspaceParking";
 
 type LocationValue = ContextType<typeof UNSAFE_LocationContext>;
 const { RankingGlobal } = lazyPages;
@@ -51,7 +52,8 @@ export function RetainedRankingOverlay({ open, scope, activeRole, className }: {
     if (!open) return;
     const root = document.documentElement;
     root.classList.add("nvu-ranking-open");
-    return () => root.classList.remove("nvu-ranking-open");
+    setWorkspaceOverlayPage("ranking");
+    return () => { root.classList.remove("nvu-ranking-open"); setWorkspaceOverlayPage(null); };
   }, [open]);
 
   if (!held.current) return null;

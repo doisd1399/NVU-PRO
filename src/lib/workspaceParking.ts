@@ -146,12 +146,27 @@ function scheduleStyleFlush(node: HTMLElement) {
   pendingFlush.set(node, cancel);
 }
 
+let lastSync: { scope: string; activeKey: string } | null = null;
+let overlayPage: string | null = null;
+
+/**
+ * B168: página da dock mostrada por cima do contêiner (o Ranking), ou null. O contêiner das páginas não muda ao abrir
+ * o Ranking (a página de fundo segue ativa por baixo), então quem abre a sobreposição avisa aqui para que as vizinhas
+ * certas tenham o estilo posto em dia.
+ */
+export function setWorkspaceOverlayPage(page: string | null): void {
+  if (overlayPage === page) return;
+  overlayPage = page;
+  if (lastSync) syncWorkspaceParking(lastSync.scope, lastSync.activeKey);
+}
+
 /**
  * Called by RetainedWorkspaceOutlet after each commit, before paint. `activeKey`
  * is the entry React shows now ("" when the route is not retained).
  */
 export function syncWorkspaceParking(scope: string, activeKey: string): void {
   if (typeof document === "undefined") return;
+  lastSync = { scope, activeKey };
   const canPark = supported();
   const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-nvu-entry-scope]"))
     .filter(node => node.dataset.nvuEntryScope === scope);
@@ -165,7 +180,9 @@ export function syncWorkspaceParking(scope: string, activeKey: string): void {
   }
   if (!canPark) return;
   const pageOf = (node: HTMLElement) => (node.dataset.nvuEntry ?? "").split("|").pop() ?? "";
-  const activePage = active ? pageOf(active) : "";
+  // Com o Ranking aberto por cima, a página de fundo continua a ativa do contêiner, mas as vizinhas do próximo arraste
+  // são as do Ranking (News e Perfil).
+  const activePage = overlayPage ?? (active ? pageOf(active) : "");
   const neighbors = new Set([workspaceNeighbor(activePage, -1), workspaceNeighbor(activePage, 1)].filter(Boolean) as string[]);
   const flushIfNeighbor = (node: HTMLElement) => {
     if (neighbors.has(pageOf(node))) scheduleStyleFlush(node);

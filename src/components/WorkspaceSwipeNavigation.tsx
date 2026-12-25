@@ -647,7 +647,11 @@ export function WorkspaceSwipeNavigation() {
       save(g, node, ["position", "top", "left", "width", "translate", "will-change", "z-index", "visibility"]);
       const parent = node.parentElement;
       if (plan.parentStatic && parent) { save(g, parent, ["position"]); parent.style.position = "relative"; }
-      if (placement?.hide) { save(g, placement.hide, ["visibility"]); placement.hide.style.visibility = "hidden"; }
+      // B168: a página de fundo (sob o Ranking) some com opacidade 0, não com `visibility: hidden`. `visibility` é
+      // herdada: escrever na raiz obrigava o navegador a recalcular o estilo da página inteira no primeiro quadro do
+      // arraste e de novo ao soltar (laboratório, CPU 4×: 517–547 elementos, ~90–97 ms). A opacidade não é herdada
+      // (só a raiz recalcula) e o toque na página de fundo já é barrado durante o arraste.
+      if (placement?.hide) { save(g, placement.hide, ["opacity"]); placement.hide.style.opacity = "0"; }
 
       if (!inFlow) preview(g, node);
       node.style.setProperty("visibility", "visible");
