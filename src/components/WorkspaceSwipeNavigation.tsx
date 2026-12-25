@@ -186,6 +186,9 @@ function driverFrameProbe(node: HTMLElement): FrameProbe | null {
   const probe = shallow(shell), top = shallow(header), body = shallow(wrap), area = shallow(main), inner = shallow(content);
   for (const name of ["nvu-native-profile-route", "nvu-cover-page-shell", "nvu-landscape-dashboard", "nvu-landscape-profile"])
     probe.classList.toggle(name, frame.includes(name));
+  // B164: a cópia do contêiner levava o estado da página atual. Saindo do Painel (data-nvu-shell-panel) a sonda da
+  // Atividade lia a regra do cabeçalho do Painel (fio azul e outro fundo), que o cabeçalho dela não tem em repouso.
+  probe.toggleAttribute("data-nvu-shell-panel", node.hasAttribute("data-nvu-panel"));
   if (hero) { probe.dataset.driverHero = "true"; top.dataset.nvuHeroChrome = "settled"; }
   else { delete probe.dataset.driverHero; delete top.dataset.nvuHeroChrome; }
   body.classList.toggle("nvu-native-profile-shell", hero);
@@ -231,10 +234,19 @@ function adminFrameProbe(node: HTMLElement): FrameProbe | null {
     return { top:rect.top, left:rect.left, width:rect.width, chrome: { [themeKey()]: readChrome(header) } };
   } };
 }
-const sameChrome = (a: Chrome, b: Chrome) => a.background === b.background && a.border === b.border && a.shadow === b.shadow && a.filter === b.filter && a.ink === b.ink && a.brand === b.brand;
-const backdrop = (chrome: Chrome) => {
+/** Um lado do cabeçalho no arraste: o registro do cabeçalho da página (cores e fundo em repouso), se ela está rolada
+ * (conteúdo por baixo do cabeçalho) e se é o Ranking (fundo próprio, a parede do pódio). */
+type ChromeSide = { chrome: Chrome | null; scrolled: boolean; ranking: boolean };
+/** B164: no topo da página a camada fica vazia e o fundo da própria página aparece no cabeçalho (sem faixa, linha ou
+ * sombra por cima dele). Rolada, a página leva o fundo do cabeçalho dela em repouso, para o conteúdo não passar por
+ * trás dos ícones; o Ranking leva a parede dele (CSS: [data-nvu-swipe-ranking]). */
+const backdrop = (side: ChromeSide) => {
   const layer = document.createElement("div");
   layer.style.cssText = "position:absolute;inset:0;";
+  if (!side.scrolled) return layer;
+  if (side.ranking) { layer.setAttribute("data-nvu-swipe-ranking", ""); return layer; }
+  const chrome = side.chrome;
+  if (!chrome) return layer;
   layer.style.background = chrome.background;
   layer.style.borderBottom = chrome.border;
   layer.style.boxShadow = chrome.shadow;
@@ -243,6 +255,11 @@ const backdrop = (chrome: Chrome) => {
 };
 /** Fundo do cabeçalho de cada página: durante o arraste o cabeçalho fica sem fundo e cada página leva o próprio. */
 type ChromeSlide = { box: HTMLElement; current: HTMLElement; neighbor: HTMLElement; ink: Animation | null; header: HTMLElement };
+/** O Ranking sobre outra página rola na própria camada; as demais páginas rolam o documento. */
+const rankingScrolled = (node: HTMLElement | null) => {
+  const overlay = node?.closest<HTMLElement>(".nvu-ranking-overlay") ?? node?.querySelector<HTMLElement>(".nvu-ranking-overlay");
+  return overlay ? overlay.scrollTop > 2 : window.scrollY > 2;
+};
 
 /**
  * Navegação lateral interativa entre as páginas da dock.
@@ -389,24 +406,33 @@ export function WorkspaceSwipeNavigation() {
       stopDrag(g, slide.current); stopDrag(g, slide.neighbor);
       slide.ink?.cancel();
       slide.box.remove();
+      slide.header.removeAttribute("data-nvu-swipe-ink");
       slide.header.removeAttribute("data-nvu-swipe-chrome");
     };
-    /** Cabeçalhos diferentes (foto sob o cabeçalho transparente x cabeçalho opaco): o fundo de cada um vai com a sua
-     * página e a cor dos ícones acompanha o arraste; ao concluir o cabeçalho já é o da página nova, sem troca brusca. */
-    const startChrome = (g: Gesture, to: Chrome | undefined) => {
+    /** B164: em todo arraste o cabeçalho fica transparente e o fundo de cada página aparece nele, deslizando com ela
+     * (antes, entre cabeçalhos iguais, a faixa do cabeçalho ficava parada por cima das duas páginas, e saindo do Ranking
+     * a parede dele ia por cima da outra página). A cor dos ícones acompanha o arraste; ao concluir o cabeçalho já é o
+     * da página nova, sem troca brusca. */
+    const startChrome = (g: Gesture, currentSide: ChromeSide, neighborSide: ChromeSide) => {
       const header = appHeader();
-      if (!header || !g.chromeFrom || !to || sameChrome(g.chromeFrom, to) || reduced()) return;
+      if (!header || g.slide || reduced()) return;
+      // Lido antes de marcar o cabeçalho (depois disso ele fica transparente).
+      const from = currentSide.chrome ?? readChrome(header);
+      const to = neighborSide.chrome ?? from;
       // Dentro do cabeçalho, atrás do conteúdo dele (z-index -1 no contexto do próprio cabeçalho).
       const box = document.createElement("div");
       box.className = "nvu-swipe-chrome";
-      const current = backdrop(g.chromeFrom), neighbor = backdrop(to);
+      const current = backdrop({ ...currentSide, chrome: from }), neighbor = backdrop({ ...neighborSide, chrome: to });
       box.append(current, neighbor);
       header.prepend(box);
       header.setAttribute("data-nvu-swipe-chrome", "");
+      // A cor dos ícones só é conduzida quando muda entre as páginas (foto x cabeçalho opaco); senão os botões ficam
+      // com as cores deles (o avatar e o sino não mudam de cor no arraste).
       let ink: Animation | null = null;
-      if (typeof header.animate === "function") {
+      if ((from.ink !== to.ink || from.brand !== to.brand) && typeof header.animate === "function") {
+        header.setAttribute("data-nvu-swipe-ink", "");
         ink = header.animate([
-          { "--nvu-swipe-ink": g.chromeFrom.ink, "--nvu-swipe-brand": g.chromeFrom.brand },
+          { "--nvu-swipe-ink": from.ink, "--nvu-swipe-brand": from.brand },
           { "--nvu-swipe-ink": to.ink, "--nvu-swipe-brand": to.brand },
         ] as Keyframe[], { duration: 1000, fill: "both" });
         ink.pause();
@@ -466,11 +492,11 @@ export function WorkspaceSwipeNavigation() {
         node.style.left = placement.left + "px";
         node.style.width = placement.width + "px";
         node.style.zIndex = "1";
-        if (placement.chrome) startChrome(g, placement.chrome);
       }
+      let saved = 0;
       if (id !== "ranking") {
         const target = workspaceDockTarget(g.role, id);
-        const saved = target ? readWorkspaceScrollPosition(target.pathname, "", target.state) : 0;
+        saved = target ? readWorkspaceScrollPosition(target.pathname, "", target.state) : 0;
         const grid = node.querySelector<HTMLElement>(".nvu-opg");
         if (grid) measureOperationalSpacing(grid);
         // A maioria das abas abre no topo. Medir a altura da vizinha recém-exibida
@@ -481,6 +507,12 @@ export function WorkspaceSwipeNavigation() {
           g.offsetY -= Math.max(0, Math.min(saved, below - innerHeight));
         }
       }
+      // Cabeçalho de cada lado: o registro real da vizinha (lido do cabeçalho quando ela esteve em repouso) vale mais
+      // que a sonda; a vizinha abre na rolagem guardada.
+      startChrome(g,
+        { chrome: g.active === "ranking" ? null : g.chromeFrom, scrolled: g.active === "ranking" ? rankingScrolled(g.surface) : currentScroll > 2, ranking: g.active === "ranking" },
+        { chrome: id === "ranking" ? null : knownRest(g.role, id, node)?.chrome?.[themeKey()] ?? placement?.chrome ?? null,
+          scrolled: id === "ranking" ? rankingScrolled(node) : saved > 2, ranking: id === "ranking" });
       if (id === "ranking") document.documentElement.classList.add("nvu-pager-ranking");
       node.style.willChange = "translate";
       g.inFlow = inFlow;

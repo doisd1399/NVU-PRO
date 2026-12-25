@@ -419,6 +419,19 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
   html[data-nvu-arena-hero="photo"] body :is(.nvu-native-header, .nvu-admin-header) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   html[data-nvu-arena-hero="photo"] body :is(.nvu-native-header, .nvu-admin-header) :is(button, button svg, [data-nvu-layout-brand], [data-nvu-background-brand], .nvu-wordmark) { color: #fff !important; }
 }
+/* B164: nas telas da Arena (Desafios, Eventos, salas e as outras sem foto no topo) o cabeçalho leva o fundo da própria Arena
+   (--ar-bg: #f4f4f4 claro, #0e1011 escuro), sem faixa, fio, sombra ou desfoque. Antes ele ficava com o fundo do app (#131616 com o
+   brilho), uma faixa mais clara por cima da página. Na mesma cor ele parece transparente sobre a página, e o que rola por baixo
+   continua escondido atrás dos ícones. Com a foto no topo ("photo") ele segue transparente de verdade; ao rolar para baixo da foto
+   ("solid") entra esta cor, com a transição de antes. A marca sai ao fechar a Arena (ela não fica guardada como as páginas da dock),
+   e o arraste entre páginas (data-nvu-swipe-chrome) e o Ranking por cima (data-nvu-ranking-chrome) mantêm o cabeçalho deles.
+   A repetição do atributo passa à frente das regras do cabeçalho escuro de index.css e CentralPortrait.css (0,11,3). */
+html:root[data-nvu-arena-page][data-nvu-arena-page][data-nvu-arena-page][data-nvu-arena-page][data-nvu-arena-page][data-nvu-arena-page][data-nvu-arena-page]:not([data-nvu-arena-hero="photo"]) body header:is(.nvu-native-header, .nvu-admin-header):not([data-nvu-swipe-chrome]):not([data-nvu-ranking-chrome]):not([data-nvu-hero-chrome]) {
+  background: #f4f4f4 !important; border-bottom-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html.dark:root[data-nvu-arena-page][data-nvu-arena-page][data-nvu-arena-page][data-nvu-arena-page][data-nvu-arena-page][data-nvu-arena-page][data-nvu-arena-page]:not([data-nvu-arena-hero="photo"]) body header:is(.nvu-native-header, .nvu-admin-header):not([data-nvu-swipe-chrome]):not([data-nvu-ranking-chrome]):not([data-nvu-hero-chrome]) {
+  background: #0e1011 !important;
+}
 
 
 /* Perfil competitivo: capa grande, de ponta a ponta, que se funde ao fundo (sem deformar: object-fit cover). */

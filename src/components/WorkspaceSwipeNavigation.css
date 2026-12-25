@@ -8,22 +8,28 @@ html.nvu-pager-active, html.nvu-pager-active body { overscroll-behavior-x: none;
    elemento da página atual (laboratório: ~200 ms por arraste na Atividade). O touchmove do arraste já é cancelado
    (preventDefault), o que impede a seleção de texto durante o gesto. */
 
-/* Cabeçalho no arraste entre páginas com cabeçalhos diferentes (foto sob o cabeçalho transparente x cabeçalho opaco):
-   o cabeçalho fica sem fundo e o fundo de cada página (.nvu-swipe-chrome) desliza com ela; a cor dos ícones e da marca
-   acompanha o arraste. Os seletores repetem o atributo para valer sobre as regras de cada moldura (também !important). */
+/* Cabeçalho no arraste entre páginas (B164: em todo arraste, não só entre cabeçalhos diferentes): o cabeçalho fica sem
+   fundo, linha ou sombra e o fundo de cada página aparece nele; uma página rolada leva o fundo do cabeçalho dela
+   (.nvu-swipe-chrome), deslizando junto; a cor dos ícones e da marca acompanha o arraste. Os seletores repetem o
+   atributo para valer sobre as regras de cada moldura (também !important), inclusive a parede do Ranking
+   (header[data-nvu-ranking-chrome] ×4 com .dark:root). */
 @property --nvu-swipe-ink { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @property --nvu-swipe-brand { syntax: "<color>"; inherits: true; initial-value: transparent; }
 .nvu-swipe-chrome { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow-x: clip; }
-html body header[data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome] {
+html:root body header[data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome]:is(.nvu-native-header, .nvu-admin-header) {
   background: transparent !important; border-bottom-color: transparent !important; box-shadow: none !important;
   backdrop-filter: none !important; -webkit-backdrop-filter: none !important; transition: none !important;
 }
-html body header[data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome] :is(button, button svg) {
+html:root body header[data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-ink]:is(.nvu-native-header, .nvu-admin-header) :is(button, button svg) {
   color: var(--nvu-swipe-ink) !important; transition: none !important;
 }
-html body header[data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome] :is([data-nvu-layout-brand], [data-nvu-background-brand], .nvu-profile-wordmark, .nvu-wordmark) {
+html:root body header[data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-chrome][data-nvu-swipe-ink]:is(.nvu-native-header, .nvu-admin-header) :is([data-nvu-layout-brand], [data-nvu-background-brand], .nvu-profile-wordmark, .nvu-wordmark) {
   color: var(--nvu-swipe-brand) !important; transition: none !important;
 }
+
+/* A página do Ranking rolada leva a parede do pódio no cabeçalho, como o cabeçalho dele em repouso. */
+html.dark:root .nvu-swipe-chrome > [data-nvu-swipe-ranking] { background: var(--ranking-wall); }
+html:root:not(.dark) .nvu-swipe-chrome > [data-nvu-swipe-ranking] { background: linear-gradient(90deg,#eef0f0,#f2f4f4 54%,#eceeef); }
 
 /* O recorte horizontal fica no main. A página da foto começa acima do
    preenchimento da rota vizinha e precisa alcançar a área de status. */
@@ -37,17 +43,6 @@ html.nvu-pager-active [data-nvu-swipe-page] .nvu-opg-heading-slashes > span {
 }
 html.nvu-pager-active .nvu-workspace-shell header.nvu-native-header { transition: none !important; }
 html.nvu-pager-active body header[data-nvu-swipe-chrome] .nvu-native-menu-button {
-  background: transparent !important;
-}
-
-/* B163: durante a transição entre páginas a faixa em volta da dock fica transparente: o fundo e o conteúdo de cada página aparecem
-   por trás da barra e deslizam com ela. Antes a faixa ficava opaca com uma cor só (a do contêiner, a do Painel ou a da Central) por cima
-   das duas páginas, cortando as duas numa linha reta. A barra (nav) continua com o próprio fundo e os toques na faixa continuam presos a
-   ela. Parada, a faixa segue opaca como antes (o conteúdo rolado não aparece por trás). Seletor repetido para valer sobre as regras de
-   cada moldura (Central, Painel do motorista, tema escuro), todas com !important. O espaço reservado da dock no fim do contêiner
-   (nvu-workspace-dock-space) também pinta a mesma faixa em páginas curtas (Central) e fica parado no arraste: vale a mesma regra. */
-html.nvu-pager-active body .nvu-workspace-dock-region.nvu-workspace-dock-region.nvu-workspace-dock-region.nvu-workspace-dock-region.nvu-workspace-dock-region.nvu-workspace-dock-region.nvu-workspace-dock-region.nvu-workspace-dock-region,
-html.nvu-pager-active body .nvu-workspace-dock-space.nvu-workspace-dock-space.nvu-workspace-dock-space.nvu-workspace-dock-space.nvu-workspace-dock-space.nvu-workspace-dock-space.nvu-workspace-dock-space.nvu-workspace-dock-space {
   background: transparent !important;
 }
 
