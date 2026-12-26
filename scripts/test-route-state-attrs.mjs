@@ -70,6 +70,8 @@ try {
         const central = make(["div", "nvu-central-page"]); central.append(make(["i", "", { "data-gx": "portrait" }]));
         route.append(central); shell.append(route); return shell; },
       () => { const route = make(["section", "", { "data-nvu-panel": "ops", "data-nvu-active-route": "true" }]); return route; },
+      () => { const shell = make(["div", "nvu-workspace-shell"]); shell.append(make(["header", pick(["nvu-native-header", "nvu-admin-header"])]));
+        if (random() < 0.5) shell.append(make(["section", "", { "data-nvu-panel": "ops", "data-nvu-active-route": "true" }])); return shell; },
       () => { const stack = make(["div", "nvu-profile-stack"]); const surface = make(["div", "nvu-driver-surface"]);
         const panel = make(["div", "nvu-ops-card-panel", { "data-nvu-panel-active": "true" }]); const inner = make(["div"]);
         inner.append(make(["div", pick(["nvu-idle-view", "nvu-current-op-page"])])); panel.append(inner); surface.append(panel); stack.append(surface); return stack; },

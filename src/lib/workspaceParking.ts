@@ -146,6 +146,44 @@ function scheduleStyleFlush(node: HTMLElement) {
   pendingFlush.set(node, cancel);
 }
 
+/**
+ * B169: vizinhas da página ativa (as que o próximo arraste mostra), para refazer a limpeza ociosa quando o documento
+ * muda depois dela.
+ *
+ * Laboratório (CPU 4×, rastreamento de invalidação): inserir ou retirar qualquer elemento, em qualquer ponto do
+ * documento (até um `<span>` dentro da página visível), volta a deixar 50–100 ms de estilo pendente na página guardada.
+ * O navegador invalida a subárvore inteira do `#root`/`body` pelas regras com `:has()` e `:last-child` cujo sujeito é
+ * universal (`> *`), e numa página guardada (`content-visibility: hidden`) esse recálculo fica pendente até ela
+ * aparecer — no primeiro quadro do arraste. Exemplo medido: a limpeza da Atividade roda (1 ms) e, logo depois, as
+ * sondas de moldura do arraste (WorkspaceSwipeNavigation) entram e saem do documento e a deixam de novo com 79 ms
+ * pendentes; o primeiro arraste pagava 109–182 ms de estilo para 674–687 elementos. Texto, classe ou estilo alterados
+ * não causam isso; só elementos inseridos ou retirados.
+ *
+ * Em vez de depender de cada regra de CSS, a limpeza das vizinhas é reagendada (fila de fundo, pausa com o toque)
+ * sempre que algum elemento entra ou sai do documento. Sem nada pendente a leitura custa ~0.
+ */
+const flushNeighbors = new Set<HTMLElement>();
+let mutationWatch: MutationObserver | null = null;
+
+const touchesElements = (records: MutationRecord[]) => {
+  for (const record of records) {
+    for (const added of record.addedNodes) if (added.nodeType === 1) return true;
+    for (const removed of record.removedNodes) if (removed.nodeType === 1) return true;
+  }
+  return false;
+};
+
+function watchDocumentChanges() {
+  if (mutationWatch || typeof MutationObserver === "undefined" || typeof document === "undefined" || !document.body) return;
+  mutationWatch = new MutationObserver(records => {
+    if (!flushNeighbors.size || !touchesElements(records)) return;
+    for (const node of flushNeighbors) {
+      if (node.isConnected && node.dataset[PARK] === "ready") scheduleStyleFlush(node);
+    }
+  });
+  mutationWatch.observe(document.body, { childList: true, subtree: true });
+}
+
 let lastSync: { scope: string; activeKey: string } | null = null;
 let overlayPage: string | null = null;
 
@@ -184,8 +222,10 @@ export function syncWorkspaceParking(scope: string, activeKey: string): void {
   // são as do Ranking (News e Perfil).
   const activePage = overlayPage ?? (active ? pageOf(active) : "");
   const neighbors = new Set([workspaceNeighbor(activePage, -1), workspaceNeighbor(activePage, 1)].filter(Boolean) as string[]);
+  flushNeighbors.clear();
+  watchDocumentChanges();
   const flushIfNeighbor = (node: HTMLElement) => {
-    if (neighbors.has(pageOf(node))) scheduleStyleFlush(node);
+    if (neighbors.has(pageOf(node))) { flushNeighbors.add(node); scheduleStyleFlush(node); }
     else { pendingFlush.get(node)?.(); pendingFlush.delete(node); }
   };
   for (const node of nodes) {

@@ -51,7 +51,7 @@ body .nvu-central-simulator { position:static; align-self:center; min-height:34p
 .nvu-company-profile-page { padding-bottom:12px; }
 .nvu-company-profile-page .nvu-profile-stack { width:100%; padding:0 14px; }
 body .nvu-company-profile-route .nvu-admin-shell-content { padding-top:0 !important; }
-body .nvu-company-profile-route .nvu-admin-shell-content > main > div:first-child { padding:0 !important; }
+body .nvu-company-profile-route .nvu-admin-shell-content > main > div.nvu-route-content { padding:0 !important; }
 body .nvu-workspace-shell.nvu-company-profile-route .nvu-admin-header {
   --profile-header-color:color-mix(in srgb,#fff calc((1 - var(--nvu-chrome-progress,0)) * 100%),var(--nvu-text));
   height:calc(44px + var(--nvu-safe-top,env(safe-area-inset-top,0px))) !important;
@@ -59,8 +59,8 @@ body .nvu-workspace-shell.nvu-company-profile-route .nvu-admin-header {
   background:color-mix(in srgb,var(--nvu-page) calc(var(--nvu-chrome-progress,0) * 100%),transparent) !important;
   border:0 !important; box-shadow:none !important; color:var(--profile-header-color) !important;
 }
-body .nvu-company-profile-route .nvu-admin-header :is(button,svg,[data-nvu-layout-brand],.nvu-wordmark) { color:var(--profile-header-color) !important; }
-body .nvu-company-profile-route .nvu-admin-header > div > button { background:transparent !important; }
+body .nvu-admin-header.nvu-company-profile-header :is(button,svg,[data-nvu-layout-brand],.nvu-wordmark) { color:var(--profile-header-color) !important; }
+body .nvu-admin-header.nvu-company-profile-header > div > button { background:transparent !important; }
 body .nvu-company-profile-page .nvu-profile-hero { margin-top:0 !important; }
 html, body, #root { background:var(--nvu-page) !important; }
 
@@ -69,7 +69,7 @@ body .nvu-workspace-shell .nvu-driver-workspace .nvu-profile-stack .nvu-profile-
 body .nvu-workspace-shell.nvu-native-android:not(.nvu-company-profile-route):not(.nvu-native-profile-route) :is(.nvu-admin-header,.nvu-profile-native-header) {
   background:var(--nvu-page) !important; color:var(--nvu-text) !important; border-color:var(--nvu-line) !important;
 }
-body .nvu-workspace-shell.nvu-native-android:not(.nvu-company-profile-route):not(.nvu-native-profile-route) :is(.nvu-admin-header,.nvu-profile-native-header) :is(button,svg,[data-nvu-layout-brand]) { color:var(--nvu-text) !important; }
+body .nvu-workspace-shell.nvu-native-android :is(.nvu-admin-header,.nvu-profile-native-header):not(.nvu-company-profile-header):not(.nvu-profile-route-header) :is(button,svg,[data-nvu-layout-brand]) { color:var(--nvu-text) !important; }
 body .nvu-simulator-modal { background-color:var(--nvu-surface); color:var(--nvu-text); }
 
 body :is(.nvu-workspace-shell,.nvu-ranking-page) .nvu-driver-dock.nvu-workspace-theme {

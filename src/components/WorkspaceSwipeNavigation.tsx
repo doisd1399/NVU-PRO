@@ -3,6 +3,7 @@ import { markPager, setPagerActive, unmarkPager } from "../lib/pagerState";
 import { fluidityNoteActive, fluiditySwipeCommit, fluiditySwipeEnd, fluiditySwipeRelease, fluiditySwipeStart } from "../lib/fluidityMeter";
 import { scheduleBackgroundWork } from "../lib/backgroundWork";
 import { measureOperationalSpacing } from "../lib/operationalSpacing";
+import { applyHeaderFrame, headerFrameFromClasses } from "../lib/workspaceFrame";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useWorkspaceNavigation } from "../hooks/useWorkspaceNavigation";
 import { workspaceDockTarget, type WorkspaceDockRole } from "../lib/workspaceDock";
@@ -225,9 +226,11 @@ function driverFrameProbe(node: HTMLElement): FrameProbe | null {
   const probe = shallow(shell), top = shallow(header), body = shallow(wrap), area = shallow(main), inner = shallow(content);
   for (const name of ["nvu-native-profile-route", "nvu-cover-page-shell", "nvu-landscape-dashboard", "nvu-landscape-profile"])
     probe.classList.toggle(name, frame.includes(name));
+  applyHeaderFrame(top, headerFrameFromClasses(frame));
   // B164: a cópia do contêiner levava o estado da página atual. Saindo do Painel (data-nvu-shell-panel) a sonda da
   // Atividade lia a regra do cabeçalho do Painel (fio azul e outro fundo), que o cabeçalho dela não tem em repouso.
   probe.toggleAttribute("data-nvu-shell-panel", node.hasAttribute("data-nvu-panel"));
+  top.toggleAttribute("data-nvu-header-panel", node.hasAttribute("data-nvu-panel"));
   if (hero) { probe.dataset.driverHero = "true"; top.dataset.nvuHeroChrome = "settled"; }
   else { delete probe.dataset.driverHero; delete top.dataset.nvuHeroChrome; }
   body.classList.toggle("nvu-native-profile-shell", hero);
@@ -259,6 +262,7 @@ function adminFrameProbe(node: HTMLElement): FrameProbe | null {
   const frame = pageFrame(node).split(" "), fleet = node.dataset.nvuRetainedRoute === "/admin/fleet";
   for (const name of ["nvu-central-shell","nvu-company-profile-route","nvu-native-profile-route","nvu-cover-page-shell","nvu-landscape-company"])
     probe.classList.toggle(name, frame.includes(name));
+  applyHeaderFrame(top, headerFrameFromClasses(frame));
   wrap.classList.toggle("nvu-admin-company-content", frame.includes("nvu-admin-company-content"));
   box.className = "nvu-route-content flex-1 " + (fleet && shell.classList.contains("nvu-native-android") ? "p-0"
     : node.dataset.nvuSwipePage === "news" ? "p-2 sm:p-4 md:p-6" : "p-4 sm:p-6 md:p-10");

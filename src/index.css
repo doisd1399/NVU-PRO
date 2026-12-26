@@ -362,12 +362,12 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   border-top-right-radius: 0;
 }
 
-.nvu-native-android .nvu-native-profile-content > div {
+.nvu-native-android .nvu-native-profile-content > div.nvu-driver-workspace {
   gap: 0.75rem;
 }
 
 @media (min-width: 640px) {
-  .nvu-native-android .nvu-native-profile-content > div {
+  .nvu-native-android .nvu-native-profile-content > div.nvu-driver-workspace {
     gap: 1rem;
   }
 }
@@ -561,21 +561,6 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   gap: 0.55rem;
 }
 
-.nvu-native-android.nvu-native-profile-route .nvu-profile-company-bar > div:first-child {
-  gap: 0.55rem;
-}
-
-.nvu-native-android.nvu-native-profile-route .nvu-profile-company-bar button {
-  min-height: 2.75rem;
-  border-color: rgba(158, 162, 166, 0.28);
-  box-shadow: 0 4px 14px rgba(17,19,19, 0.07);
-}
-
-@media (min-width: 640px) {
-  .nvu-native-android.nvu-native-profile-route .nvu-profile-company-bar button {
-    min-height: 3.35rem;
-  }
-}
 
 /* HF253: more legible glass card. It still adapts to the active theme but no
  * longer lets the Profile photo compete with the page buttons. */
@@ -688,7 +673,7 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   }
 }
 
-.nvu-native-android.nvu-native-profile-route .nvu-profile-hero > div:first-child {
+.nvu-native-android.nvu-native-profile-route .nvu-profile-hero > div.nvu-profile-hero-media {
   border-bottom-left-radius: inherit;
   border-bottom-right-radius: inherit;
 }
@@ -705,8 +690,8 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   ) !important;
 }
 
-.nvu-native-android.nvu-native-profile-route .nvu-profile-native-header button,
-.nvu-native-android.nvu-native-profile-route .nvu-profile-native-header button svg {
+.nvu-native-android .nvu-profile-native-header.nvu-profile-route-header button,
+.nvu-native-android .nvu-profile-native-header.nvu-profile-route-header button svg {
   color: #fff !important;
 }
 
@@ -1973,8 +1958,8 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   transition: background-color 80ms linear, border-color 80ms linear, color 80ms linear;
 }
 
-.nvu-native-android.nvu-native-profile-route .nvu-profile-chrome-header button,
-.nvu-native-android.nvu-native-profile-route .nvu-profile-chrome-header button svg,
+.nvu-native-android .nvu-profile-chrome-header.nvu-profile-route-header button,
+.nvu-native-android .nvu-profile-chrome-header.nvu-profile-route-header button svg,
 .nvu-native-android.nvu-native-profile-route .nvu-profile-chrome-header [data-nvu-background-brand],
 .nvu-native-android.nvu-native-profile-route .nvu-profile-chrome-header [data-nvu-layout-brand],
 .nvu-native-android.nvu-native-admin-company-route .nvu-profile-chrome-header button,
@@ -1998,8 +1983,8 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
   color: var(--nvu-text-soft) !important;
 }
 
-.dark .nvu-native-android.nvu-native-profile-route .nvu-profile-chrome-header button,
-.dark .nvu-native-android.nvu-native-profile-route .nvu-profile-chrome-header button svg,
+.dark .nvu-native-android .nvu-profile-chrome-header.nvu-profile-route-header button,
+.dark .nvu-native-android .nvu-profile-chrome-header.nvu-profile-route-header button svg,
 .dark .nvu-native-android.nvu-native-profile-route .nvu-profile-chrome-header [data-nvu-background-brand],
 .dark .nvu-native-android.nvu-native-profile-route .nvu-profile-chrome-header [data-nvu-layout-brand],
 .dark .nvu-native-android.nvu-native-admin-company-route .nvu-profile-chrome-header button,
@@ -2289,7 +2274,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
 }
 
 .nvu-native-android.nvu-native-profile-route .nvu-profile-chrome-header .nvu-notification-trigger,
-.nvu-native-android.nvu-native-profile-route .nvu-profile-chrome-header .nvu-notification-trigger svg,
+.nvu-native-android .nvu-profile-chrome-header.nvu-profile-route-header .nvu-notification-trigger svg,
 .nvu-native-android.nvu-native-admin-company-route .nvu-profile-chrome-header .nvu-notification-trigger,
 .nvu-native-android.nvu-native-admin-company-route .nvu-profile-chrome-header .nvu-notification-trigger svg {
   color: color-mix(in srgb, #ffffff calc((1 - var(--nvu-chrome-progress, 0)) * 100%), #3a3d40 calc(var(--nvu-chrome-progress, 0) * 100%)) !important;
@@ -2297,7 +2282,7 @@ body:has(.nvu-ranking-overlay) .nvu-native-android .nvu-admin-sidebar {
 }
 
 .dark .nvu-native-android.nvu-native-profile-route .nvu-profile-chrome-header .nvu-notification-trigger,
-.dark .nvu-native-android.nvu-native-profile-route .nvu-profile-chrome-header .nvu-notification-trigger svg,
+.dark .nvu-native-android .nvu-profile-chrome-header.nvu-profile-route-header .nvu-notification-trigger svg,
 .dark .nvu-native-android.nvu-native-admin-company-route .nvu-profile-chrome-header .nvu-notification-trigger,
 .dark .nvu-native-android.nvu-native-admin-company-route .nvu-profile-chrome-header .nvu-notification-trigger svg {
   color: var(--nvu-text-soft) !important;
@@ -3505,7 +3490,7 @@ html.dark:root body :is(.nvu-driver-surface:not([data-driver-operational-theme=t
   }
 }
 /* O cabeçalho nativo mantém as medidas e os recuos do sistema. O fundo móvel fica sob os ícones. */
-html.dark:root:not([data-nvu-arena-hero=photo]) body .nvu-workspace-shell header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]):not([data-nvu-ranking-chrome]) {
+html.dark:root:not([data-nvu-arena-hero=photo]) body .nvu-workspace-shell :is(header.nvu-native-header,header.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]):not([data-nvu-ranking-chrome]) {
   background-image: linear-gradient(90deg,transparent,rgba(0,238,229,.32),transparent),var(--nvu-ocean) !important;
   background-size: 100% 1px,100% 100% !important;
   background-position: bottom !important;
@@ -3622,14 +3607,14 @@ html.dark:root body :is(.nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu
 html.dark:root body :is(.nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]),.nvu-ranking-page) .nvu-driver-dock-item[aria-current=page]::before {
   background:#252829 linear-gradient(#4adfd4,#4adfd4) center calc(100% - 4px) / 16px 2px no-repeat !important;
 }
-html.dark:root body :is(.nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]),.nvu-ranking-page) .nvu-driver-dock-item[aria-current=page] svg { filter:none; }
-html.dark:root body .nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]) header:is(.nvu-native-header,.nvu-admin-header),
+html.dark:root body :is(.nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]),.nvu-ranking-page) .nvu-driver-dock-item[aria-current=page] svg.nvu-driver-dock-icon { filter:none; }
+html.dark:root body .nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]) :is(header.nvu-native-header,header.nvu-admin-header),
 html.dark:root body .nvu-ranking-page :is(.nvu-ranking-app-header,.nvu-ranking-header) {
   border-bottom-color: transparent !important; box-shadow:none !important; background-image:none !important;
 }
-html.dark:root:not([data-nvu-arena-hero=photo]) body .nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]) header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]):not([data-nvu-ranking-chrome]),
+html.dark:root:not([data-nvu-arena-hero=photo]) body .nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]) :is(header.nvu-native-header,header.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]):not([data-nvu-ranking-chrome]),
 html.dark:root body .nvu-ranking-page .nvu-ranking-app-header { background:#0e1011 !important; }
-html.dark:root body .nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]) header:is(.nvu-native-header,.nvu-admin-header) :is(.nvu-wordmark,[data-nvu-layout-brand],button > svg) {
+html.dark:root body .nvu-workspace-shell :is(header.nvu-native-header,header.nvu-admin-header):not([data-nvu-header-panel][data-nvu-header-panel]) :is(.nvu-wordmark,[data-nvu-layout-brand],button > svg) {
   filter:none; text-shadow:none;
 }
 html.dark:root body .nvu-gamer-ranking .nvu-premium-podium {
@@ -3685,7 +3670,7 @@ html.dark:root body .nvu-workspace-shell.nvu-workspace-shell:not([data-nvu-shell
 html.dark:root body [data-nvu-retained-route][data-nvu-retained-route]:not([data-nvu-panel]) :is(.nvu-driver-workspace,.nvu-driver-surface,.nvu-news-page,.nvu-central-page) {
   background: transparent !important;
 }
-html.dark:root:not([data-nvu-arena-hero=photo]) body .nvu-workspace-shell.nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]) header:is(.nvu-native-header,.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]):not([data-nvu-ranking-chrome]) {
+html.dark:root:not([data-nvu-arena-hero=photo]) body .nvu-workspace-shell.nvu-workspace-shell:not([data-nvu-shell-panel][data-nvu-shell-panel]) :is(header.nvu-native-header,header.nvu-admin-header):not([data-nvu-hero-chrome]):not([data-nvu-swipe-chrome]):not([data-nvu-ranking-chrome]) {
   background: radial-gradient(120% 380px at 50% 110px, rgba(37,41,42,.40), transparent 70%) 0 0 / 100% 100vh no-repeat, #131616 !important;
 }
 

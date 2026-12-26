@@ -41,7 +41,7 @@ import { useLandscapeWorkspace } from "../hooks/useLandscapeWorkspace";
 import { useLandscapeFillHeight } from "../hooks/useLandscapeFillHeight";
 import "../components/driver/DriverLandscapeProfile.css";
 import "../components/admin/CompanyLandscape.css";
-import { adminFrameClasses, adminWorkspaceFrame } from "../lib/workspaceFrame";
+import { adminFrameClasses, adminWorkspaceFrame, headerFrameClasses } from "../lib/workspaceFrame";
 import { useProfileChrome } from "../hooks/useProfileChrome";
 import { RealLocationContext } from "../lib/realLocation";
 import { cn } from "../lib/utils";
@@ -476,6 +476,13 @@ export default function AdminLayout() {
       <header className={cn(
         "nvu-admin-header fixed top-0 left-0 right-0 h-11 md:h-12 flex items-center px-4 md:px-6 justify-between z-50",
         heroHeader && "nvu-profile-chrome-header",
+        // B169: a moldura da rota também no cabeçalho (lib/workspaceFrame: headerFrameClasses).
+        headerFrameClasses({
+          central: isAdminCompanyRoute && !isCompanyProfileRoute,
+          companyProfile: isCompanyProfileRoute,
+          profileRoute: isCompanyProfileRoute,
+          cover: isCoverPage,
+        }),
         nativeAndroid && heroHeader
           ? "bg-transparent border-transparent text-white"
           : cn("bg-white dark:bg-nvu-page border-b border-gray-100 dark:border-nvu-line md:border-b-0", isNotificationsRoute && "border-b-0"),
@@ -650,7 +657,7 @@ export default function AdminLayout() {
         />
 
         {/* Main Content Viewport */}
-        <main className="flex-1 min-w-0 lg:ml-64 flex flex-col min-h-[calc(100vh-3.5rem)] md:min-h-[calc(100vh-4rem)] max-w-full">
+        <main className="nvu-admin-main flex-1 min-w-0 lg:ml-64 flex flex-col min-h-[calc(100vh-3.5rem)] md:min-h-[calc(100vh-4rem)] max-w-full">
           <div
             className={cn(
               "nvu-route-content flex-1",

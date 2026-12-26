@@ -43,23 +43,23 @@ body .nvu-central-shell .nvu-admin-header {
   box-shadow: none !important;
   color: var(--central-text) !important;
 }
-.dark body .nvu-central-shell.nvu-native-android .nvu-admin-header button,
-.dark body .nvu-central-shell.nvu-native-android .nvu-admin-header button svg,
-.dark body .nvu-central-shell.nvu-native-android .nvu-admin-header [data-nvu-layout-brand],
-body .nvu-central-shell.nvu-native-android .nvu-admin-header button,
-body .nvu-central-shell.nvu-native-android .nvu-admin-header button svg,
-body .nvu-central-shell.nvu-native-android .nvu-admin-header [data-nvu-layout-brand],
-body .nvu-central-shell .nvu-admin-header button,
-body .nvu-central-shell .nvu-admin-header button svg,
-body .nvu-central-shell .nvu-admin-header [data-nvu-layout-brand] {
+.dark body .nvu-native-android .nvu-admin-header.nvu-central-header button,
+.dark body .nvu-native-android .nvu-admin-header.nvu-central-header button svg,
+.dark body .nvu-native-android .nvu-admin-header.nvu-central-header [data-nvu-layout-brand],
+body .nvu-native-android .nvu-admin-header.nvu-central-header button,
+body .nvu-native-android .nvu-admin-header.nvu-central-header button svg,
+body .nvu-native-android .nvu-admin-header.nvu-central-header [data-nvu-layout-brand],
+body .nvu-admin-header.nvu-central-header button,
+body .nvu-admin-header.nvu-central-header button svg,
+body .nvu-admin-header.nvu-central-header [data-nvu-layout-brand] {
   color: var(--central-text) !important;
 }
 body .nvu-central-shell .nvu-admin-header [data-nvu-layout-brand] { font-size: 18px; letter-spacing: -.025em; }
-body .nvu-central-shell .nvu-admin-header > div > button,
+body .nvu-admin-header.nvu-central-header > div > button,
 body .nvu-central-shell .nvu-admin-header .nvu-notification-trigger { background: transparent !important; }
 body .nvu-central-shell .nvu-admin-shell-content { padding-top: var(--central-header-height) !important; }
-body .nvu-central-shell .nvu-admin-shell-content > main { min-height: 0; }
-body .nvu-central-shell .nvu-admin-shell-content > main > div:first-child { padding: 0 !important; }
+body .nvu-central-shell .nvu-admin-shell-content > main.nvu-admin-main { min-height: 0; }
+body .nvu-central-shell .nvu-admin-shell-content > main > div.nvu-route-content { padding: 0 !important; }
 .nvu-central-page { width: 100%; min-width: 0; background: var(--central-page); }
 .nvu-central-stack { width: 100%; max-width: 700px; margin: 0 auto; padding: 8px 14px calc(94px + env(safe-area-inset-bottom, 0px)); }
 .nvu-central-intro { margin: 0 0 10px; padding: 0 2px; }

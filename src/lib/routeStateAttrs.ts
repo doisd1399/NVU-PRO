@@ -42,6 +42,9 @@ export const ROUTE_STATE_RULES: readonly Rule[] = [
   { attr: "data-nvu-idle-chrome", targets: body, when: `:has(${IDLE_CHROME})` },
   { attr: "data-nvu-panel-route", targets: html, when: `:has(${PANEL_ROUTE})` },
   { attr: "data-nvu-shell-panel", targets: all(".nvu-workspace-shell"), when: `:has(${PANEL_ROUTE})` },
+  // B169: o mesmo estado no cabeçalho. A regra das cores dos ícones do cabeçalho (button > svg) presa ao contêiner
+  // marcava para recálculo todo svg da tela, inclusive das páginas guardadas, a cada entrada e saída do Painel.
+  { attr: "data-nvu-header-panel", targets: all(".nvu-workspace-shell > :is(.nvu-native-header, .nvu-admin-header)"), when: `.nvu-workspace-shell:has(${PANEL_ROUTE}) > *` },
   {
     attr: "data-nvu-shell-gx",
     targets: all(".nvu-workspace-shell"),
@@ -56,6 +59,7 @@ export const ROUTE_STATE_RULES: readonly Rule[] = [
 export const ROUTE_STATE_CLASSES: readonly string[] = [
   "nvu-central-page", "nvu-company-profile-page", "nvu-gx-scope", "nvu-cg", "nvu-profile-stack", "nvu-profile-cover-stack",
   "nvu-driver-surface", "nvu-ops-card-panel", "nvu-idle-view", "nvu-current-op-page", "nvu-workspace-shell",
+  "nvu-native-header", "nvu-admin-header",
 ];
 export const ROUTE_STATE_ATTRIBUTES: readonly string[] = [
   "data-nvu-active-route", "data-nvu-retained-route", "data-nvu-panel", "data-nvu-panel-active", "data-cg-active", "data-gx",

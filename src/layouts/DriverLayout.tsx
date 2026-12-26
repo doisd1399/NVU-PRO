@@ -29,7 +29,7 @@ import {
 import { useTheme } from "../hooks/useTheme";
 import { WorkspaceProfileCover } from "../components/common/WorkspaceProfileCover";
 import { isWorkspaceReportPath } from "../lib/profileCover";
-import { driverFrameClasses, driverWorkspaceFrame } from "../lib/workspaceFrame";
+import { driverFrameClasses, driverWorkspaceFrame, headerFrameClasses } from "../lib/workspaceFrame";
 import { useLandscapeWorkspace, useHorizontalLayout } from "../hooks/useLandscapeWorkspace";
 import { useProfileChrome } from "../hooks/useProfileChrome";
 import { RealLocationContext } from "../lib/realLocation";
@@ -484,6 +484,8 @@ export default function DriverLayout() {
           <header
             className={cn(
               "nvu-native-header nvu-profile-native-header nvu-profile-chrome-header fixed top-0 left-0 right-0 h-11 md:h-12 flex items-center px-4 md:px-6 justify-between z-50",
+              // B169: a moldura da rota também no cabeçalho (lib/workspaceFrame: headerFrameClasses).
+              headerFrameClasses({ profileRoute: isDriverHeroRoute, cover: isCoverPage }),
               heroHeader
                 ? "bg-transparent border-transparent text-white"
                 : cn("bg-white dark:bg-nvu-page border-b border-gray-100 dark:border-nvu-line md:border-b-0", isNotificationsRoute && "border-b-0"),

@@ -10,7 +10,7 @@ const destinations = [
   { id: "profile", label: "Perfil", icon: UserRound },
 ] as const;
 
-export type DockDestination = { id: string; label: string; icon: React.ComponentType<{ size?: number; strokeWidth?: number; "aria-hidden"?: boolean | "true" | "false" }> };
+export type DockDestination = { id: string; label: string; icon: React.ComponentType<{ size?: number; strokeWidth?: number; "aria-hidden"?: boolean | "true" | "false"; className?: string }> };
 
 /** A dock do NVU. `items` e `label` permitem outra área usar a mesma dock (a Arena NVU, desde a 1.0.682) com os próprios destinos. */
 export function DriverDock({ active, onSelect, onIntent, variant = "driver", items: customItems, label: customLabel }: { active: string; onSelect: (id: string) => void; onIntent?: (id: string) => void; variant?: "driver" | "company"; items?: readonly DockDestination[]; label?: string }) {
@@ -24,7 +24,7 @@ export function DriverDock({ active, onSelect, onIntent, variant = "driver", ite
         return <button key={id} type="button" aria-current={selected ? "page" : undefined}
           onPointerDown={() => onIntent?.(id)} onMouseEnter={() => onIntent?.(id)} onFocus={() => onIntent?.(id)}
           onClick={() => onSelect(id)} className="nvu-driver-dock-item" aria-label={label} title={label}>
-          <Icon size={23} strokeWidth={1.65} aria-hidden="true" />
+          <Icon size={23} strokeWidth={1.65} aria-hidden="true" className="nvu-driver-dock-icon" />
         </button>;
       })}
     </nav>

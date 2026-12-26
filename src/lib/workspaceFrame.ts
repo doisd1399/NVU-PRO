@@ -29,6 +29,39 @@ export const WORKSPACE_FRAME_CLASSES = [
   "nvu-central-shell",
 ] as const;
 
+/**
+ * B169: classes do cabeçalho que espelham a moldura do shell. As regras das cores dos botões e ícones do cabeçalho
+ * (button, svg) ficavam presas a uma classe do shell; trocar essa classe na navegação fazia o Chrome marcar para
+ * recálculo de estilo todo button, svg e div da tela, inclusive das páginas guardadas (laboratório, CPU 4×: 658 a 711
+ * elementos e ~113 ms pendentes na Atividade guardada). Presas ao cabeçalho, a troca só marca o que está nele.
+ * Uma única função decide, para o layout e a sonda do arraste não divergirem.
+ */
+export const HEADER_FRAME_CLASSES = {
+  central: "nvu-central-header",
+  companyProfile: "nvu-company-profile-header",
+  profileRoute: "nvu-profile-route-header",
+  cover: "nvu-cover-page-header",
+} as const;
+export type HeaderFrame = Partial<Record<keyof typeof HEADER_FRAME_CLASSES, boolean>>;
+export function headerFrameClasses(frame: HeaderFrame): string {
+  return (Object.keys(HEADER_FRAME_CLASSES) as (keyof typeof HEADER_FRAME_CLASSES)[])
+    .filter(key => frame[key]).map(key => HEADER_FRAME_CLASSES[key]).join(" ");
+}
+/** A moldura do cabeçalho a partir das classes de moldura de uma página (`data-nvu-frame`). */
+export function headerFrameFromClasses(classes: readonly string[]): HeaderFrame {
+  return {
+    central: classes.includes("nvu-central-shell"),
+    companyProfile: classes.includes("nvu-company-profile-route"),
+    profileRoute: classes.includes("nvu-native-profile-route"),
+    cover: classes.includes("nvu-cover-page-shell"),
+  };
+}
+/** Aplica a moldura no elemento do cabeçalho (sonda do arraste). */
+export function applyHeaderFrame(header: HTMLElement, frame: HeaderFrame) {
+  for (const key of Object.keys(HEADER_FRAME_CLASSES) as (keyof typeof HEADER_FRAME_CLASSES)[])
+    header.classList.toggle(HEADER_FRAME_CLASSES[key], Boolean(frame[key]));
+}
+
 export type DriverFrame = { hero: boolean; cover: boolean; landscapeDashboard: boolean; landscapeProfile: boolean };
 
 /** Moldura de uma página do motorista. `horizontal`: useHorizontalLayout; `landscape`: useLandscapeWorkspace. */

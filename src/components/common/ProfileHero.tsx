@@ -20,7 +20,7 @@ export function ProfileHero({ scope, name, description, image, viewerId, assetId
   return <section data-nvu-profile-banner data-profile-scope={scope}
     className={`nvu-profile-hero nvu-driver-hero ${compactIdentity ? "nvu-operation-hero" : ""} relative isolate -mx-2 -mt-2 h-[300px] min-h-0 overflow-hidden rounded-b-[18px] bg-[#191b1d] sm:-mx-4 sm:-mt-4 sm:h-[320px]`}
     onClick={() => window.dispatchEvent(new CustomEvent("nvu-profile-banner-tapped", { detail: { scope } }))}>
-    <div className="absolute inset-0 overflow-hidden">
+    <div className="nvu-profile-hero-media absolute inset-0 overflow-hidden">
       {/* A capa usa os bytes originais de displayImageStore (conta + URL versionada).
           O cache de miniaturas do ranking é reservado a imagens pequenas. */}
       {scope === "driver" && image ? (
