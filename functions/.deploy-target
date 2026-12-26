@@ -1,2 +1,2 @@
-functions:registerGtoProReceipt,functions:registerCanonicalSimpleTrip,functions:searchArenaBetaTargets,functions:notifySeniorsOnCompanyCreated
-# Autorizado pelo usuário ("Sim, pode publicar as Functions"). Fonte claude/nvu-gestao-713 (a46f67d), CI unificado #116 aprovado. 1.0.713: registro PRO com as mesmas regras de capacidade do Print (total do trabalho, status sem diferenciar maiúsculas, progresso reconciliado). 1.0.712: seletor da Arena só com empresas ativas e motoristas vinculados, aviso de nova empresa ao Painel Sênior. Sem regras, índices, Storage, OTA ou dados alterados.
+functions:getOperationalQueues,functions:configureOperationalQueues,functions:operationalCommand,functions:intelligencePlanCompleted
+# NVU Intelligence • fonte 478d404, QA e Android #176. Somente filas, início e aviso de conclusão.
