@@ -26,7 +26,6 @@ export function RetainedRankingOverlay({ open, scope, activeRole, className }: {
 
   const role = workspaceDockRole(location.pathname, location.state, activeRole);
   const active = workspaceDockActive(location.pathname, location.state, role);
-  const nearby = active === "news" || active === "profile";
   const onDockPage = Boolean(active);
   useEffect(() => {
     if (!scope || held.current || !onDockPage) return;
@@ -39,13 +38,13 @@ export function RetainedRankingOverlay({ open, scope, activeRole, className }: {
       held.current = { scope, context: { location: prerendered, navigationType: locationContext.navigationType } };
       startTransition(() => setPrerendered(value => value + 1));
     }, () => { loading = undefined; });
-    const cancel = scheduleBackgroundWork("ranking-prerender", load, { priority: nearby ? "high" : "normal" });
+    const cancel = scheduleBackgroundWork("ranking-prerender", load, { priority: "prepare" });
     const now = (event: Event) => {
       if ((event as CustomEvent<string>).detail === "ranking") void load();
     };
     window.addEventListener("nvu:workspace-prerender", now);
     return () => { cancelled = true; cancel(); window.removeEventListener("nvu:workspace-prerender", now); };
-  }, [scope, onDockPage, nearby, role, locationContext.navigationType]);
+  }, [scope, onDockPage, role, locationContext.navigationType]);
 
   // Ranking aberto: a dock única do layout sobe acima da sobreposição (WorkspaceSwipeNavigation.css).
   useLayoutEffect(() => {

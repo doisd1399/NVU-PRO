@@ -3,6 +3,7 @@ export type RankingCalendarPeriod = "semana" | "mes";
 export const RANKING_TIME_ZONE = "America/Sao_Paulo";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 const RANKING_UTC_OFFSET_MS = 3 * 60 * 60 * 1000;
 
 function pad(value: number): string {
@@ -33,6 +34,9 @@ function readCalendarPart(
 ): number {
   return Number(parts.find((part) => part.type === type)?.value || 0);
 }
+
+const calendarPartsByHour = new Map<number, CalendarDateParts>();
+const CALENDAR_HOURS_LIMIT = 10_000;
 
 /**
  * Returns the business calendar date used by ranking periods.
@@ -69,12 +73,22 @@ export function getRankingCalendarDateParts(value: Date | string | number): Cale
     return { year: 1970, month: 1, day: 1 };
   }
 
+  // B172: em São Paulo o dia vira sempre numa hora cheia (diferença de horas inteiras para o UTC desde 1970), então todos os
+  // instantes da mesma hora caem no mesmo dia. O formatador é caro e era chamado para cada viagem, em cada página.
+  const hour = parsed.getTime() >= 0 ? Math.floor(parsed.getTime() / HOUR_MS) : -1;
+  const known = hour >= 0 ? calendarPartsByHour.get(hour) : undefined;
+  if (known) return { ...known };
   const parts = calendarPartsFormatter.formatToParts(parsed);
-  return {
+  const result = {
     year: readCalendarPart(parts, "year"),
     month: readCalendarPart(parts, "month"),
     day: readCalendarPart(parts, "day"),
   };
+  if (hour >= 0) {
+    if (calendarPartsByHour.size >= CALENDAR_HOURS_LIMIT) calendarPartsByHour.clear();
+    calendarPartsByHour.set(hour, result);
+  }
+  return { ...result };
 }
 
 function calendarDateToRankingInstant(parts: CalendarDateParts): Date {

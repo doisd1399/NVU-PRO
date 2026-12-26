@@ -204,6 +204,8 @@
     "test:history-read-queue": "firebase emulators:exec --only firestore --project demo-nvu-v36-4-staging \"node --import tsx scripts/test-history-read-queue.ts\"",
     "test:written-state": "node --import tsx scripts/test-written-state.ts",
     "test:firestore-view-memo": "tsx scripts/test-firestore-view-memo.ts",
+    "test:firestore-fast-compare": "tsx scripts/test-firestore-fast-compare.ts",
+    "test:trip-reuse": "tsx scripts/test-trip-money-memo.ts && tsx scripts/test-trip-reconcile-identity.ts",
     "test:trip-metric-stamp": "firebase emulators:exec --only firestore --project demo-nvu-v36-4-staging \"node --import tsx functions/scripts/test-trip-metric-stamp.mts\"",
     "test:assistant-memory-rules": "firebase emulators:exec --only firestore --project demo-nvu-v36-4-staging \"node scripts/test-assistant-memory-rules.mjs\"",
     "test:homolog-arena": "E2E_DC_ID=dctransportes0001 bash scripts/e2e/run.sh scripts/test-homolog-arena.mjs 780",

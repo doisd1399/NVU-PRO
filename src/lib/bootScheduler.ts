@@ -70,9 +70,18 @@ function drain() {
   step();
 }
 
+/**
+ * B172: a partir da primeira tela, a fila do Firestore devolve a vez para a tela a cada 8 ms (scripts/lib/firestoreFastCompare,
+ * que lê esta marca). Antes dela não há o que tocar: a abertura segue sem pausas.
+ */
+function shareFirestoreQueue() {
+  (globalThis as { __nvuFirstScreen?: boolean }).__nvuFirstScreen = true;
+}
+
 function settle() {
   if (settled) return;
   settled = true;
+  shareFirestoreQueue();
   settledAt = now();
   if (fallbackTimer) clearTimeout(fallbackTimer);
   fallbackTimer = null;
@@ -106,6 +115,7 @@ function settleWhenIdle() {
 export function markBootFirstScreen(): void {
   if (firstScreenAt !== null) return;
   firstScreenAt = now();
+  shareFirestoreQueue();
   notify("first-screen");
   settleWhenIdle();
 }

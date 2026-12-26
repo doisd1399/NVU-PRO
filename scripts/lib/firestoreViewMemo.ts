@@ -1,4 +1,5 @@
 import type { Plugin } from "vite";
+import { speedUpFirestoreComparisons } from "./firestoreFastCompare";
 
 /**
  * B171: a cada resposta do servidor o Firestore repassa TODOS os documentos de TODAS as escutas abertas, para achar os que
@@ -41,7 +42,7 @@ export function firestoreViewMemoPlugin(): Plugin {
     transform(code, id) {
       if (!isFirestoreCore(id)) return null;
       applied += 1;
-      return { code: memoizeFirestoreViews(code), map: null };
+      return { code: speedUpFirestoreComparisons(memoizeFirestoreViews(code)), map: null };
     },
     generateBundle() {
       const usesFirestore = [...this.getModuleIds()].some((id) => id.replace(/\\/g, "/").includes("@firebase/firestore/dist/index"));

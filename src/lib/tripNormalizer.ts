@@ -95,6 +95,36 @@ export function parseTripValueRecord(trip: Record<string, unknown>): number {
   return parseTripMoneyRecord(trip).amount;
 }
 
+/** Tudo o que `resolveTripCurrency` lê da viagem (functions/src/tripCurrencyResolver e simulatorCurrencyRegistry). */
+const CURRENCY_TEXT_FIELDS = [
+  "currency", "moeda", "simpleReceiptCurrency", "moneyCurrency", "receiptCurrency",
+  "simulatorId", "simulatorCode", "simulatorKey", "simulatorName", "simulator",
+  "simuladorId", "simuladorCodigo", "simuladorKey", "simuladorNome", "simulador",
+  "gameId", "gameCode", "gameName", "packageId", "currencyEvidenceStatus",
+] as const;
+const RECEIPT_TEXT_FIELDS = ["gtoRawText", "receiptText", "simpleReceiptText", "ocrText", "receiptOcrText"] as const;
+const currencyByEvidence = new Map<string, TripCurrencyResolution>();
+const CURRENCY_MEMO_LIMIT = 2_000;
+
+/**
+ * B172: a moeda de uma viagem depende só destes campos, quase sempre iguais entre as viagens da empresa (o simulador). Na
+ * abertura cada página resolvia a moeda de todo o histórico, ~3 vezes por viagem. Os mesmos campos dão a mesma resposta.
+ * Com texto de recibo (único por viagem) a conta é feita direto.
+ */
+export function resolveTripCurrencyOnce(trip: Record<string, unknown>): TripCurrencyResolution {
+  for (const field of RECEIPT_TEXT_FIELDS) if (trip[field]) return resolveTripCurrency(trip);
+  let key = `${Number(trip.currencyEvidenceVersion) === 1 ? 1 : 0}${trip.serverValidatedAt ? 1 : 0}`;
+  key += typeof trip.currencyEvidenceSource === "string" ? `s${trip.currencyEvidenceSource}` : "-";
+  for (const field of CURRENCY_TEXT_FIELDS) key += `\u0000${trip[field] ?? ""}`;
+  let known = currencyByEvidence.get(key);
+  if (!known) {
+    known = resolveTripCurrency(trip);
+    if (currencyByEvidence.size >= CURRENCY_MEMO_LIMIT) currencyByEvidence.clear();
+    currencyByEvidence.set(key, known);
+  }
+  return { ...known, currencySources: known.currencySources.slice() };
+}
+
 export function parseTripMoneyRecord(trip: Record<string, unknown>): TripMoneyRecord {
   const rawCents = trip.valorCents ?? trip.amountCents ?? trip.earningsCents;
   const hasValidCents = (typeof rawCents === "number" && Number.isSafeInteger(rawCents)) ||
@@ -109,7 +139,7 @@ export function parseTripMoneyRecord(trip: Record<string, unknown>): TripMoneyRe
     amount: amountCents === null ? 0 : amountCents / 100,
     amountCents,
     amountSource,
-    ...resolveTripCurrency(trip),
+    ...resolveTripCurrencyOnce(trip),
   };
 }
 

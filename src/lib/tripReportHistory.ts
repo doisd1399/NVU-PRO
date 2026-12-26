@@ -11,9 +11,12 @@ export type ReportHistoryItem = {
     totalValue: number | null; tripCount: number; avgTicket: number | null }>;
   variation: number; hasPrevious: boolean;
 };
-const formatDate = (date: Date) => date.toLocaleDateString("pt-BR", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" });
+// Um formatador só: toLocaleDateString monta outro a cada chamada.
+const dayFormat = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" });
+const monthFormat = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", month: "long", year: "numeric" });
+const formatDate = (date: Date) => dayFormat.format(date);
 const formatMonth = (date: Date) => {
-  const value = date.toLocaleDateString("pt-BR", { timeZone: "UTC", month: "long", year: "numeric" });
+  const value = monthFormat.format(date);
   return value.charAt(0).toUpperCase() + value.slice(1);
 };
 const rangeFor = (date: Date, period: ReportPeriod) => period === "semanal" ? getWeeklyRange(date) : getMonthlyRange(date);

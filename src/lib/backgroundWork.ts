@@ -17,7 +17,13 @@ import { isPagerActive } from "./pagerState";
  *  - nada é descartado: toda tarefa agendada roda (ou é cancelada por quem a agendou);
  *  - nada aqui é necessário para uma tela funcionar: a navegação monta/carrega sob demanda o que ainda não estiver pronto.
  */
-export type BackgroundPriority = "high" | "normal" | "low";
+/**
+ * B172: `prepare` = o que falta para as páginas da dock ficarem prontas. No aparelho, quem abria o app e saía navegando
+ * adiava o preparo a cada toque (0,7 s de silêncio para as vizinhas, 2,6 s para as demais): ele entrou na fila aos 1,8 s e
+ * só rodou aos 61 s, e cada página era montada no meio do próprio gesto. Este nível só espera o dedo sair da tela e a
+ * animação acabar. A montagem é fatiada pelo React (transição), então um toque entra entre duas fatias.
+ */
+export type BackgroundPriority = "prepare" | "high" | "normal" | "low";
 
 type BackgroundTask = {
   id: number;
@@ -31,10 +37,14 @@ type BackgroundTask = {
 export type BackgroundWorkEntry = { label: string; priority: BackgroundPriority; queuedAt: number; startedAt: number; syncMs: number; totalMs: number };
 
 /** Silêncio exigido depois da última interação antes de cada prioridade voltar a rodar. */
-const QUIET_MS: Record<BackgroundPriority, number> = { high: 700, normal: 1400, low: 2600 };
-const ORDER: Record<BackgroundPriority, number> = { high: 0, normal: 1, low: 2 };
+const QUIET_MS: Record<BackgroundPriority, number> = { prepare: 160, high: 700, normal: 1400, low: 2600 };
+const ORDER: Record<BackgroundPriority, number> = { prepare: 0, high: 1, normal: 2, low: 3 };
 /** Intervalo entre duas tarefas: deixa a tela pintar e o React concluir o que a tarefa anterior pediu. */
 const GAP_MS = 90;
+/** Entre dois preparos: só o bastante para um quadro ser pintado. */
+const PREPARE_GAP_MS = 24;
+/** Logo após a abertura a thread quase nunca fica ociosa (dados chegando): o preparo não espera mais do que isto por ela. */
+const PREPARE_IDLE_FALLBACK_MS = 120;
 /** Sem `requestIdleCallback` (ou com a thread sempre ocupada), a fila tenta de novo depois deste tempo — e só roda se
  *  a pessoa continuar sem interagir. */
 const IDLE_FALLBACK_MS = 2_500;
@@ -66,6 +76,7 @@ let wakeTimer: ReturnType<typeof setTimeout> | null = null;
 let idleHandle: number | null = null;
 let lastInputAt = Number.NEGATIVE_INFINITY;
 let listening = false;
+let fingerDown = false;
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
@@ -119,7 +130,7 @@ function runTask(task: BackgroundTask) {
     log.push({ label: task.label, priority: task.priority, queuedAt: Math.round(task.queuedAt), startedAt: Math.round(startedAt), syncMs: Math.round(syncMs), totalMs: Math.round(now() - startedAt) });
     if (log.length > LOG_LIMIT) log.splice(0, log.length - LOG_LIMIT);
     running = false;
-    setTimeout(pump, GAP_MS);
+    setTimeout(pump, task.priority === "prepare" ? PREPARE_GAP_MS : GAP_MS);
   };
   if (result && typeof (result as Promise<unknown>).then === "function") {
     guard = setTimeout(finish, MAX_TASK_MS);
@@ -140,7 +151,7 @@ function pump() {
     clearWake();
     const current = nextTask();
     if (!current || paused || document.visibilityState === "hidden") return;
-    if (isPagerActive()) { wakeIn(GAP_MS); return; }
+    if (isPagerActive() || fingerDown) { wakeIn(GAP_MS); return; }
     // Alguém tocou enquanto a fila esperava o momento ocioso: espera o silêncio de novo.
     if (quietRemaining(current.priority) > 0) { pump(); return; }
     runTask(current);
@@ -148,7 +159,7 @@ function pump() {
   if (idle) {
     idleHandle = idle(attempt);
     // Rede de segurança para uma thread que nunca fica ociosa: tenta de novo, sempre respeitando o silêncio.
-    wakeTimer = setTimeout(attempt, IDLE_FALLBACK_MS);
+    wakeTimer = setTimeout(attempt, task.priority === "prepare" ? PREPARE_IDLE_FALLBACK_MS : IDLE_FALLBACK_MS);
   } else {
     wakeTimer = setTimeout(attempt, 120);
   }
@@ -166,7 +177,11 @@ function listen() {
   const options: AddEventListenerOptions = { capture: true, passive: true };
   for (const type of ["pointerdown", "touchstart", "keydown", "wheel"]) window.addEventListener(type, markInput, options);
   document.addEventListener("scroll", markInput, options);
+  // O dedo na tela segura a fila inteira; o silêncio conta a partir de quando ele sai.
+  const finger = (event: TouchEvent) => { fingerDown = event.touches.length > 0; if (!fingerDown) markInput(); };
+  for (const type of ["touchstart", "touchend", "touchcancel"] as const) window.addEventListener(type, finger, options);
   document.addEventListener("visibilitychange", () => {
+    fingerDown = false;
     if (document.visibilityState === "visible") pump();
     else clearWake();
   });

@@ -40,7 +40,7 @@ const REPORT_STEP = 3;
 import { useLandscapeWorkspace } from "../../hooks/useLandscapeWorkspace";
 import { cachedNumberFormat } from "../../lib/intlCache";
 
-type ReportTrip = ReturnType<typeof normalizeTrip> & { parsedDate: Date };
+type ReportTrip = ReturnType<typeof normalizeTrip>;
 
 export default function Reports({
   defaultDriverId,
@@ -133,11 +133,7 @@ export default function Reports({
         (trip) =>
           trip.metricDate instanceof Date &&
           Number.isFinite(trip.metricDate.getTime()),
-      )
-      .map((trip) => ({
-        ...trip,
-        parsedDate: new Date(trip.metricDate),
-      }));
+      );
   }, [activeCompanyId, companies, historicoTrips, simulators]);
 
   // Com a leitura parcial, uma semana que começa antes da janela estaria incompleta: só entram períodos inteiros.

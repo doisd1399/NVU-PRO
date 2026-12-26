@@ -241,7 +241,7 @@ export function syncWorkspaceParking(scope: string, activeKey: string): void {
       const current = Array.from(document.querySelectorAll<HTMLElement>("[data-nvu-entry-scope]"))
         .find(item => item.dataset.nvuEntryScope === scope && item.dataset.nvuActiveRouteKey === "active");
       warm(node, current?.offsetWidth ?? node.parentElement?.clientWidth ?? 0);
-    }, { priority: "low" });
+    }, { priority: "prepare" });
     pendingWarm.set(node, cancel);
   }
 }

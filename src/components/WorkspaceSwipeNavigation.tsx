@@ -402,7 +402,7 @@ export function WorkspaceSwipeNavigation() {
   useEffect(() => {
     if (!navigation.currentUser || !navigation.active) return;
     const role = navigation.role;
-    return scheduleBackgroundWork("workspace-swipe-frames", () => { prewarmWorkspaceFrames(role); prewarmSwipeChrome(); }, { priority: "low" });
+    return scheduleBackgroundWork("workspace-swipe-frames", () => { prewarmWorkspaceFrames(role); prewarmSwipeChrome(); }, { priority: "prepare" });
   }, [navigation.active, navigation.role, navigation.currentUser]);
 
   // B165 (I-c): primeira pintura no ocioso (ver WARM_PAGES). Página ainda não pré-renderizada: tenta de novo mais tarde.

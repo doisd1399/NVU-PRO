@@ -4,7 +4,7 @@ import { PanelLoading } from "./RetainedPanel";
 import { WorkspacePageHiddenContext } from "./workspacePageVisibility";
 import { scheduleBackgroundWork } from "../../lib/backgroundWork";
 import { workspaceDockActive, type WorkspaceDockRole } from "../../lib/workspaceDock";
-import { WORKSPACE_RETAINED_SUBPAGES, workspaceEntryKey, workspaceNeighbor, workspacePrerenderQueue } from "../../lib/workspacePager";
+import { WORKSPACE_RETAINED_SUBPAGES, workspaceEntryKey, workspacePrerenderQueue } from "../../lib/workspacePager";
 import { syncWorkspaceParking } from "../../lib/workspaceParking";
 import { syncRouteStateAttrs } from "../../lib/routeStateAttrs";
 
@@ -108,8 +108,9 @@ export function RetainedWorkspaceOutlet({ scope, role, leading, preload, frame }
       loading.set(target.key, task);
       return task;
     };
-    const nearby = activeDock && (workspaceNeighbor(activeDock, 1) === next.id || workspaceNeighbor(activeDock, -1) === next.id);
-    const cancelIdle = scheduleBackgroundWork(`workspace-prerender:${next.pathname}`, () => load(next), { priority: nearby ? "high" : "low" });
+    // As páginas da dock ficam prontas logo após a abertura, mesmo com a pessoa navegando; as subpáginas da Central depois.
+    const dockPage = !WORKSPACE_RETAINED_SUBPAGES[resolvedRole].includes(next.pathname);
+    const cancelIdle = scheduleBackgroundWork(`workspace-prerender:${next.pathname}`, () => load(next), { priority: dockPage ? "prepare" : "high" });
     // O gesto já indica o destino. Nunca montar uma subpágina da Central no lugar de uma aba.
     const now = (event: Event) => {
       const id = (event as CustomEvent<string>).detail;

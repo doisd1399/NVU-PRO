@@ -27,6 +27,21 @@ export function getTripLifecycle(trip: any): CanonicalTripLifecycle {
   return trip?.id ? 'VALIDATED' : 'LOCAL_ONLY';
 }
 
+/**
+ * B172: a viagem reconciliada é a mesma enquanto a viagem lida for a mesma. Antes toda resposta do servidor recriava
+ * todas as viagens do histórico, e cada página refazia moeda, valor e data de todas elas (o que é guardado por viagem
+ * nunca era reaproveitado). O resultado depende só da viagem lida, que não é alterada depois da leitura.
+ */
+const reconciledTrips = new WeakMap<object, any>();
+function reconciledTrip(trip: any): any {
+  let known = reconciledTrips.get(trip);
+  if (!known) {
+    known = { ...trip, tripLifecycleStatus: getTripLifecycle(trip) };
+    reconciledTrips.set(trip, known);
+  }
+  return known;
+}
+
 export function reconcileTrips(...sources: any[][]): any[] {
   const map = new Map<string, any>();
   for (const list of sources.flat()) {
@@ -38,10 +53,7 @@ export function reconcileTrips(...sources: any[][]): any[] {
       continue;
     }
     const previous = map.get(id);
-    map.set(id, previous ? { ...previous, ...list, tripLifecycleStatus: getTripLifecycle(list) } : {
-      ...list,
-      tripLifecycleStatus: getTripLifecycle(list),
-    });
+    map.set(id, previous ? { ...previous, ...list, tripLifecycleStatus: getTripLifecycle(list) } : reconciledTrip(list));
   }
   return Array.from(map.values());
 }
