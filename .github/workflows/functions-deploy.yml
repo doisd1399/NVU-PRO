@@ -130,7 +130,15 @@ jobs:
             fi
           fi
       - name: Publicar
-        run: node node_modules/firebase-tools/lib/bin/firebase.js deploy --only "$ONLY" --project "$PROJETO" --non-interactive
+        run: |
+          set -euo pipefail
+          # A confirmação de repetição fica restrita ao único gatilho novo e à fonte aprovada.
+          if [[ "$GITHUB_REF_NAME" == "chatgpt/nvu-intelligence-functions-176" && "$PROJETO" == "vtc-frota-log" && "$ONLY" == "functions:getOperationalQueues,functions:configureOperationalQueues,functions:operationalCommand,functions:intelligencePlanCompleted" ]]; then
+            test "$(git rev-parse HEAD:functions/src)" = "a466825630024027e148ffd5143d1f3ba712b704"
+            node node_modules/firebase-tools/lib/bin/firebase.js deploy --only functions:intelligencePlanCompleted --project "$PROJETO" --non-interactive --force
+            ONLY="functions:getOperationalQueues,functions:configureOperationalQueues,functions:operationalCommand"
+          fi
+          node node_modules/firebase-tools/lib/bin/firebase.js deploy --only "$ONLY" --project "$PROJETO" --non-interactive
       - name: Remover a credencial
         if: always()
         run: rm -f "$RUNNER_TEMP/firebase-sa.json"

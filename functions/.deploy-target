@@ -1,2 +1,3 @@
 functions:getOperationalQueues,functions:configureOperationalQueues,functions:operationalCommand,functions:intelligencePlanCompleted
 # NVU Intelligence • fonte 478d404, QA e Android #176. Somente filas, início e aviso de conclusão.
+# Confirmar a política de repetição somente para o aviso idempotente intelligencePlanCompleted.
