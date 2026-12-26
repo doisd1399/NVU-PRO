@@ -109,9 +109,9 @@ export function ManagementOperationCard({ operation, onInfo, onDriver, onResults
     </div>}
     <div className="nvu-central-vehicle-line">
       <button type="button" className="nvu-central-paint-button" onClick={() => setPaintsOpen(true)} aria-label={`Ver pinturas de ${operation.vehicleName}`}><Download size={19} strokeWidth={1.7} /></button>
-      <div className="nvu-central-vehicle-name"><strong>{operation.vehicleName}</strong>{operation.showTrailer && <small>{operation.trailerName || "Sem reboque"}</small>}</div>
+      <div className="nvu-central-vehicle-name"><strong>{operation.vehicleName}</strong>{operation.missionName ? <small>{operation.name}</small> : operation.showTrailer && <small>{operation.trailerName || "Sem reboque"}</small>}</div>
       <button type="button" onClick={onInfo} className="nvu-central-operation-info" aria-label={`Ver informações de ${operation.vehicleName}`}><Info size={18} strokeWidth={1.8} /></button>
-      <span className="nvu-central-operation-name" title={operation.name}>{operation.missionName ? operation.missionName+" · " : ""}{operation.name}</span>
+      <span className="nvu-central-operation-name" title={operation.missionName || operation.name}>{operation.missionName || operation.name}</span>
     </div>
     <div className="nvu-central-operation-stats">
       <div className="nvu-central-operation-metrics">

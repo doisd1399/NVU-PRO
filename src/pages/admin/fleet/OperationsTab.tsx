@@ -318,13 +318,28 @@ export default function OperationsTab({ active = true, view = "central", results
   const metricsPending = !useSaved && online && !historyComplete && !historyError;
   const partnershipAlert = usePartnershipAlerts(partnershipState.rows, activeCompanyId, currentUser?.id);
   const hrPending = useMemo(() => { const pending = pendingRecruitment(activeCompanyId, recruitmentApplications as any[], driverRequests as any[]); return pending.applications + pending.legacyRequests; }, [activeCompanyId, recruitmentApplications, driverRequests]);
-  const visibleOperations = useMemo(() => useSaved ? validCached!.value.operations.map(operation => {
+  const cachedOrLive = useMemo(() => useSaved ? validCached!.value.operations.map(operation => {
     const due = operation.deadlineTimestamp || 0, diff = due - now.getTime();
     return { ...operation, nearDeadline: Boolean(due && diff <= 2 * 86400000),
       state: due && diff <= 0 && operation.state !== "pending" && operation.state !== "ready" ? "overdue" as const : operation.state,
       timeRemaining: !due ? operation.timeRemaining : diff <= 0 ? "Prazo vencido" : `${Math.floor(diff / 86400000)}d · ${Math.floor(diff / 3600000) % 24}h · ${Math.floor(diff / 60000) % 60}min`,
     };
   }) : operations, [useSaved, validCached, operations, now]);
+  // A consulta dos ganhos pode terminar depois do snapshot de trabalhos. Não
+  // esconda uma missão recém-assumida nem ressuscite uma que já foi encerrada.
+  const visibleOperations = useMemo(() => {
+    if (!useSaved || !online || !operationalDataReady || operationalDataRefreshing) return cachedOrLive;
+    const current = jobOperations.filter(row => row.missionName);
+    if (!current.length && !cachedOrLive.some(row => row.missionName)) return cachedOrLive;
+    const previous = new Map(cachedOrLive.map(row => [row.id, row]));
+    const waiting = jobHistory.loading || jobHistory.refreshing || jobHistory.error;
+    return [...current.map(row => {
+      const saved = previous.get(row.id);
+      if (!waiting || !saved || saved.completed <= row.completed || row.required !== saved.required) return row;
+      return { ...row, completed: saved.completed, remaining: saved.remaining, progress: saved.progress };
+    }), ...cachedOrLive.filter(row => !row.missionName)];
+  }, [useSaved, online, operationalDataReady, operationalDataRefreshing, cachedOrLive, jobOperations,
+    jobHistory.loading, jobHistory.refreshing, jobHistory.error]);
   const visibleEarnings = useSaved ? validCached!.value.earnings : earnings;
   const visibleTripCount = useSaved ? validCached!.value.tripCount : metrics.filteredTrips.length;
   const visibleGoalRevenue = useSaved ? validCached!.value.goalRevenue : goalRevenue;

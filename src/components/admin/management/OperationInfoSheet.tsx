@@ -46,6 +46,7 @@ export function OperationInfoSheet({ operation, now, canManage, readOnly = false
         <span className="nvu-op-sheet-status" data-tone={view.tone}><i aria-hidden="true" />{view.statusLabel}</span>
       </div>
       <dl className="nvu-op-sheet-list">
+        {operation.missionName && <div><dt>Missão</dt><dd>{operation.missionName}</dd></div>}
         <div><dt>Veículo</dt><dd>{operation.vehicleName}</dd></div>
         {operation.showTrailer ? <div><dt>Reboque</dt><dd className="nvu-op-sheet-trailer">{operation.trailerName || "Nenhum"}</dd></div> : null}
         <div><dt>Entregas</dt><dd>{view.required ? `${view.completed} de ${view.required} entregas` : `${view.completed} ${view.completed === 1 ? "entrega" : "entregas"}`}
