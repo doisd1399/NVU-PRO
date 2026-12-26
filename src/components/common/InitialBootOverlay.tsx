@@ -35,6 +35,8 @@ export default function InitialBootOverlay() {
   const [foregroundPathname, setForegroundPathname] = useState(
     initialPathRef.current,
   );
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
   const frameRef = useRef<number | null>(null);
   const stableFramesRef = useRef(0);
 
@@ -61,6 +63,8 @@ export default function InitialBootOverlay() {
       const pathname = String(
         (event as CustomEvent<string>).detail || window.location.pathname || "/",
       );
+      // Coberta já retirada: nada a redesenhar nas trocas de página.
+      if (!visibleRef.current) return;
       setForegroundPathname(pathname);
       if (isInteractionFirstRoute(pathname)) setVisible(false);
     };

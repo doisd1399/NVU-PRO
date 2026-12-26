@@ -53,7 +53,7 @@ const until = async (ready: () => boolean, ms: number) => { const end = Date.now
 }
 // Blocos aprendidos neste aparelho: 8 blocos de 5 dias (no aparelho, 17 blocos de ~150 viagens).
 const bounds = [5, 10, 15, 20, 25, 30, 35].map(d => now - d * DAY);
-store.set("nvu.history-block-bounds.v1", JSON.stringify({ [`dono|${COMPANY}`]: { bounds, savedAt: now } }));
+store.set("nvu.history-block-bounds.v1", JSON.stringify({ [`dono|${COMPANY}`]: { bounds, target: adapter.LEARNED_BLOCK_TARGET_TRIPS, savedAt: now } }));
 const blocks: Array<{ at: number; docs: number }> = [];
 setPerfDataTap((label, docs) => { if (label.endsWith(":bloco")) blocks.push({ at: performance.now(), docs }); });
 

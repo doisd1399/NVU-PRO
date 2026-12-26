@@ -124,12 +124,18 @@ function useOperationalSpacing(ref: React.RefObject<HTMLElement | null>) {
       if (!frame) frame = window.requestAnimationFrame(measure);
     };
 
-    measure();
-
     const panel = node.closest("[data-testid='driver-idle-panel']");
     const status = panel?.querySelector(":scope > .nvu-driver-status-row");
     const dock = document.querySelector(".nvu-workspace-dock-region > nav");
-    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+    // B171: a primeira medida sai no primeiro aviso do observador, que chega depois do layout e antes da pintura do
+    // mesmo quadro. Medir aqui calculava estilo e layout da tela inteira no meio da montagem (e de novo no quadro).
+    let measured = false;
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => {
+      if (measured) { schedule(); return; }
+      measured = true;
+      measure();
+    }) : null;
+    if (!observer || (!status && !dock)) measure();
     if (status) observer?.observe(status);
     if (dock) observer?.observe(dock);
 

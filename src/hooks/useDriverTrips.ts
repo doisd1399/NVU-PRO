@@ -104,10 +104,14 @@ const stripHeavyTripFields = (trip: any) => {
   return compact;
 };
 
+let savedRead: { driverId: string; raw: string; value: { trips: any[]; historyReady: boolean } } | null = null;
+const NO_SAVED_TRIPS: { trips: any[]; historyReady: boolean } = { trips: [], historyReady: false };
 const readPersistedTrips = (driverId: string): { trips: any[]; historyReady: boolean } => {
   try {
     const raw = window.localStorage.getItem(persistedCacheKey(driverId));
-    if (!raw) return { trips: [], historyReady: false };
+    if (!raw) return NO_SAVED_TRIPS;
+    // Quem abre a tela lê a mesma cópia várias vezes no mesmo instante: a mesma lista, interpretada uma vez só.
+    if (savedRead?.raw === raw && savedRead.driverId === driverId) return savedRead.value;
     const parsed = JSON.parse(raw) as { trips?: any[]; cachedAt?: number };
     if (
       !Array.isArray(parsed.trips) ||
@@ -115,11 +119,12 @@ const readPersistedTrips = (driverId: string): { trips: any[]; historyReady: boo
       Date.now() - parsed.cachedAt > PERSISTED_CACHE_MAX_AGE_MS
     ) {
       window.localStorage.removeItem(persistedCacheKey(driverId));
-      return { trips: [], historyReady: false };
+      return NO_SAVED_TRIPS;
     }
-    return { trips: filterTombstonedTrips(parsed.trips), historyReady: true };
+    savedRead = { driverId, raw, value: { trips: filterTombstonedTrips(parsed.trips), historyReady: true } };
+    return savedRead.value;
   } catch {
-    return { trips: [], historyReady: false };
+    return NO_SAVED_TRIPS;
   }
 };
 
@@ -166,6 +171,7 @@ function ensureTeardown() {
     });
   });
   onAuthTeardown(() => {
+    savedRead = null;
     cache.forEach((entry) => {
       if (entry.releaseTimer) clearTimeout(entry.releaseTimer);
       if (entry.retryTimer) clearTimeout(entry.retryTimer);
@@ -337,6 +343,8 @@ function ensureEntry(driverId: string) {
   }
 
   const persisted = readPersistedTrips(driverId);
+  // Daqui em diante a entrada compartilhada responde a todos.
+  savedRead = null;
   const entry: DriverTripsEntry = {
     driverId,
     remoteReady: false,
@@ -360,6 +368,7 @@ function ensureEntry(driverId: string) {
     subscriptionGeneration: 0,
   };
   cache.set(driverId, entry);
+  CanonicalTripQueryService.suggestDriverPackets(driverId, persisted.trips.map(tripIdentity));
   subscribeEntry(driverId, entry);
 
   return entry;
@@ -435,7 +444,7 @@ export function useDriverTrips(
 
   useLayoutEffect(() => {
     if (!normalizedId || isAuthTeardownActive()) {
-      setState({ driverId: "", value: EMPTY_STATE });
+      setState(previous => previous.driverId === "" && previous.value === EMPTY_STATE ? previous : { driverId: "", value: EMPTY_STATE });
       return;
     }
 

@@ -46,3 +46,9 @@ export const canSuspendCompanyScopedRealtime = (pathname?: string | null) => {
     normalized === "/pending-applications"
   );
 };
+
+/** As duas rotas pedem o mesmo tratamento das leituras (o estado do app não precisa mudar entre elas). */
+export const sameForegroundKind = (left?: string | null, right?: string | null) =>
+  isInteractionFirstRoute(left) === isInteractionFirstRoute(right) &&
+  canSuspendCompanyScopedRealtime(left) === canSuspendCompanyScopedRealtime(right) &&
+  (normalizePathname(left) === "/login") === (normalizePathname(right) === "/login");

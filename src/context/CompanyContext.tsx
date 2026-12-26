@@ -1,4 +1,5 @@
 import { emitVoiceObservation } from '../lib/voiceEventSource';
+import { listWouldChange, useWrittenList } from "../lib/writtenState";
 import { pageCacheKey, readPageSnapshot, writePageSnapshot, removePageSnapshot, isPermissionFailure } from "../lib/pageReadCache";
 import { publicCompanyIdentity } from "../lib/publicCompanyIdentity";
 import React, {
@@ -767,10 +768,8 @@ export const useCompanyRecruitmentController = ({
   isActive,
   suspended = false,
 }: CompanyRecruitmentControllerOptions): CompanyRecruitmentController => {
-  const [driverRequests, setDriverRequests] = useState<DriverRequest[]>([]);
-  const [recruitmentApplications, setRecruitmentApplications] = useState<
-    RecruitmentApplication[]
-  >([]);
+  const [driverRequests, setDriverRequests, writtenRequests] = useWrittenList<DriverRequest>();
+  const [recruitmentApplications, setRecruitmentApplications, writtenApplications] = useWrittenList<RecruitmentApplication>();
   const generationRef = useRef(0);
 
   useLayoutEffect(() => {
@@ -793,10 +792,12 @@ export const useCompanyRecruitmentController = ({
       return;
     }
 
-    setDriverRequests([]);
+    // B171: só escreve o que muda (uma lista vazia nova redesenhava o app inteiro na troca de perfil).
+    if (listWouldChange(writtenRequests.current, [])) setDriverRequests([]);
     const applicationCacheKey = pageCacheKey(userId, "recruitment-pending", isActive && activeRole === "admin" && targetCompanyId ? `company:${targetCompanyId}` : "own");
     const cachedApplications = readPageSnapshot<RecruitmentApplication[]>(applicationCacheKey);
-    setRecruitmentApplications(Array.isArray(cachedApplications?.value) ? cachedApplications.value : []);
+    const savedApplications = Array.isArray(cachedApplications?.value) ? cachedApplications.value : [];
+    if (listWouldChange(writtenApplications.current, savedApplications)) setRecruitmentApplications(savedApplications);
     const publishApplications = (snapshot: import("firebase/firestore").QuerySnapshot) => {
       if (!canPublish()) return;
       const rows = snapshot.docs.map(applicationDocument => ({ ...applicationDocument.data(), id: applicationDocument.id }) as RecruitmentApplication);

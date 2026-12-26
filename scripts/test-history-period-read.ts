@@ -120,7 +120,7 @@ for (const [oldestDaysAgo, total] of [[0, 1], [3, 5], [180, 2400], [400, 300], [
 console.log("history blocks: PASS");
 
 // 1b2. B154: blocos pelas datas reais (aprendidas na última leitura inteira). Cada viagem cai em exatamente um bloco,
-// nenhum bloco passa de ~150 viagens daquela leitura (meses movimentados viram vários blocos) e a linha do tempo inteira
+// nenhum bloco passa de ~75 viagens daquela leitura (meses movimentados viram vários blocos) e a linha do tempo inteira
 // continua coberta (viagens novas caem no primeiro bloco, sem fim; as anteriores à mais antiga, no último).
 {
   const inRange = (ms: number, range: { fromMs?: number; toMs?: number }) => (range.fromMs === undefined || ms >= range.fromMs) && (range.toMs === undefined || ms < range.toMs);
@@ -144,7 +144,7 @@ console.log("history blocks: PASS");
       assert.equal(hits, 1, "cada data em exatamente um bloco");
     }
     for (const ms of values) counts[ranges.findIndex(range => inRange(ms, range))]++;
-    const target = Math.max(150, Math.ceil(values.length / 47));
+    const target = Math.max(75, Math.ceil(values.length / 47));
     const distinct = new Set(values).size === values.length;
     if (distinct) assert.ok(Math.max(0, ...counts) <= target, `bloco de ${Math.max(...counts)} viagens (alvo ${target})`);
     if (values.length) assert.ok(counts.every((count, i) => count > 0 || i === 0 || i === ranges.length - 1), "nenhum bloco do meio vazio");
@@ -154,7 +154,7 @@ console.log("learned history blocks: PASS");
 
 // 1b3. B156: primeira leitura inteira do aparelho (sem blocos aprendidos). Os blocos pela média são divididos pelas
 // contagens (sem baixar viagens): mesma linha do tempo, cada data em exatamente um bloco, nenhum bloco acima do alvo
-// (150, com 15% de folga ao juntar vizinhos) quando há blocos e contagens sobrando; com limite de contagens ou erro, nada de errado é inventado.
+// (75 desde a B171, com 15% de folga ao juntar vizinhos) quando há blocos e contagens sobrando; com limite de contagens ou erro, nada de errado é inventado.
 {
   const inRange = (ms: number, range: { fromMs?: number; toMs?: number }) => (range.fromMs === undefined || ms >= range.fromMs) && (range.toMs === undefined || ms < range.toMs);
   const burst = (count: number, startMs: number, spanMs: number) => Array.from({ length: count }, () => startMs + Math.floor(rand() * spanMs));
@@ -176,11 +176,11 @@ console.log("learned history blocks: PASS");
     assert.ok(ranges.length <= 48, `${ranges.length} blocos`);
     for (const ms of [...values, now + 30 * DAY, 0]) assert.equal(ranges.filter(range => inRange(ms, range)).length, 1, "cada data em exatamente um bloco");
     const biggest = Math.max(...ranges.map(range => values.filter(ms => inRange(ms, range)).length));
-    assert.ok(biggest <= 173, `maior bloco ${biggest} viagens (antes, pela média: ${Math.max(...base.map(range => values.filter(ms => inRange(ms, range)).length))})`);
-    assert.ok(counted <= 64, `${counted} contagens`);
+    assert.ok(biggest <= 87, `maior bloco ${biggest} viagens (antes, pela média: ${Math.max(...base.map(range => values.filter(ms => inRange(ms, range)).length))})`);
+    assert.ok(counted <= 96, `${counted} contagens`);
     // Vizinhos pequenos juntados: nenhum par de blocos contados vizinhos caberia junto no alvo.
     const sizes = ranges.map(range => values.filter(ms => inRange(ms, range)).length);
-    for (let i = 1; i < ranges.length - 1; i++) if (i > 1 || ranges[0].fromMs !== undefined) assert.ok(sizes[i - 1] + sizes[i] > 173 || i === ranges.length - 1, `blocos ${i - 1} e ${i} (${sizes[i - 1]}+${sizes[i]}) caberiam juntos`);
+    for (let i = 1; i < ranges.length - 1; i++) if (i > 1 || ranges[0].fromMs !== undefined) assert.ok(sizes[i - 1] + sizes[i] > 86 || i === ranges.length - 1, `blocos ${i - 1} e ${i} (${sizes[i - 1]}+${sizes[i]}) caberiam juntos`);
     if (values === scenarios[0]) console.log("  primeira leitura:", base.length, "blocos pela média, maior", Math.max(...base.map(range => values.filter(ms => inRange(ms, range)).length)),
       "→", ranges.length, "blocos contados, maior", biggest, "|", counted, "contagens");
   }

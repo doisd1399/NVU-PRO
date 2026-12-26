@@ -1,7 +1,9 @@
 import {
   collection,
+  documentId,
   getCountFromServer,
   getDocs,
+  getDocsFromCache,
   limit,
   onSnapshot,
   orderBy,
@@ -184,8 +186,18 @@ const snapshotMeta = (snapshot: QuerySnapshot): SharedSourceMeta => ({
  * da mais antiga"; historyBlockRanges): a união é exatamente a mesma consulta inteira. Para os leitores é UMA fonte: só recebem a resposta quando todos os blocos
  * responderam (a cobertura nunca fecha antes) e, depois disso, a cada mudança de qualquer bloco.
  */
-/** B154: quem quer saber as datas (metricAt) da leitura inteira quando ela fecha confirmada pelo servidor. */
-const historyBlockLearners = new WeakMap<Query[], (metricMs: number[]) => void>();
+/** B154: quem quer as respostas da leitura inteira quando ela fecha confirmada pelo servidor (para os cortes da próxima). */
+const historyBlockLearners = new WeakMap<Query[], (snapshots: QuerySnapshot[]) => void>();
+/** As datas (metricAt) das viagens de uma leitura. */
+function metricTimesOf(snapshots: QuerySnapshot[]): number[] {
+  const values: number[] = [];
+  for (const snapshot of snapshots) for (const doc of snapshot.docs) {
+    const value = doc.get("metricAt") as { toMillis?: () => number } | null | undefined;
+    const ms = typeof value?.toMillis === "function" ? value.toMillis() : NaN;
+    if (Number.isFinite(ms)) values.push(ms);
+  }
+  return values;
+}
 /** B163: o período (metricAt) de cada bloco, para saber quais blocos são de meses que já fecharam. */
 const historyBlockSpans = new WeakMap<Query[], Array<{ fromMs?: number; toMs?: number }>>();
 /**
@@ -223,12 +235,100 @@ function whenTouchQuiet(run: () => void, quietMs = BLOCK_TOUCH_QUIET_MS, deadlin
   }, Math.max(0, remaining()));
 }
 
-/** B170: escutas de bloco abertas agora (todas as leituras em blocos), para os testes no emulador. */
+/** B170: escutas do histórico abertas agora (todas as leituras), para os testes no emulador. */
 let openBlockListeners = 0;
 export function historyBlockListenersOpen(): number { return openBlockListeners; }
+/** B171: escutas da fila sem resposta do servidor (agora e o máximo já visto), para os testes no emulador. */
+export const historyListenersAwaitingServer = { now: 0, peak: 0 };
+
+/**
+ * B171: fila única do histórico. O Firestore processa cada resposta do servidor inteira numa tarefa só (no aparelho,
+ * ~0,65 ms por viagem) e junta na mesma tarefa as respostas que chegam juntas. Cada leitura já pedia um bloco por vez, mas
+ * só dentro dela: ao voltar a rede, as operações abertas (82), dois períodos (99 + 76) e o histórico inteiro (150)
+ * responderam juntos — 407 viagens, 283 ms (B170). Aqui só uma escuta por vez, entre TODAS as leituras do histórico, espera
+ * a primeira resposta do servidor; a próxima abre depois dela. Quem está na tela passa na frente (HISTORY_PRIORITY).
+ * Sem rede, a que está esperando é a única escuta aberta sem resposta: as outras leituras respondem com o que está
+ * guardado no aparelho (sem abrir escuta) e pedem ao servidor na vez delas, quando a rede volta.
+ */
+type HistoryTicket = {
+  priority: number;
+  /** Blocos seguintes de uma leitura: só abrem sem toque recente (o primeiro abre logo, sem esperar). */
+  quiet: boolean;
+  open: () => void;
+};
+/** Operações abertas; período ou motorista; histórico inteiro e apelidos. */
+const HISTORY_PRIORITY = { operations: 0, screen: 1, whole: 2 } as const;
+/** Rede lenta demais (o Firestore também desiste de esperar em 10 s): a próxima leitura não fica presa por esta. */
+const HISTORY_ANSWER_TIMEOUT_MS = 12_000;
+class HistoryReadQueue {
+  /** Sem rede confirmado pelo Firestore: as respostas guardadas valem, mesmo vazias. */
+  offline = false;
+  private readonly waiting: HistoryTicket[] = [];
+  private asking: HistoryTicket | null = null;
+  private scheduled = false;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly offlineReaders = new Set<() => void>();
+
+  ask(ticket: HistoryTicket): void {
+    const at = this.waiting.findIndex((other) => other.priority > ticket.priority);
+    if (at < 0) this.waiting.push(ticket); else this.waiting.splice(at, 0, ticket);
+    // Numa tarefa própria: abrir a escuta percorre o que está guardado, e quem pede costuma ser uma tela sendo montada.
+    if (!ticket.quiet) setTimeout(() => { if (!this.asking && this.waiting[0] === ticket) this.grant(); }, 0);
+    this.schedule();
+  }
+  /** O servidor respondeu, a leitura falhou ou foi fechada: é a vez da próxima. */
+  done(ticket: HistoryTicket): void {
+    const at = this.waiting.indexOf(ticket);
+    if (at >= 0) this.waiting.splice(at, 1);
+    if (this.asking !== ticket) return;
+    clearTimeout(this.timer);
+    this.asking = null;
+    this.schedule();
+  }
+  noteServer(): void { this.offline = false; }
+  noteOffline(): void {
+    if (this.offline) return;
+    this.offline = true;
+    [...this.offlineReaders].forEach((reader) => reader());
+  }
+  onOffline(reader: () => void): () => void {
+    this.offlineReaders.add(reader);
+    return () => { this.offlineReaders.delete(reader); };
+  }
+  private schedule(): void {
+    if (this.scheduled || this.asking || !this.waiting.length) return;
+    this.scheduled = true;
+    const run = () => { this.scheduled = false; this.grant(); };
+    if (this.waiting[0].quiet) whenTouchQuiet(run); else setTimeout(run, 0);
+  }
+  private grant(): void {
+    if (this.asking) return;
+    const ticket = this.waiting.shift();
+    if (!ticket) return;
+    this.asking = ticket;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      if (this.asking !== ticket || this.offline) return;
+      this.asking = null;
+      this.schedule();
+    }, HISTORY_ANSWER_TIMEOUT_MS);
+    ticket.open();
+  }
+}
+const historyReadQueues = new WeakMap<Firestore, HistoryReadQueue>();
+function historyReadQueueOf(firestore: Firestore): HistoryReadQueue {
+  let queue = historyReadQueues.get(firestore);
+  if (!queue) { queue = new HistoryReadQueue(); historyReadQueues.set(firestore, queue); }
+  return queue;
+}
+
+/** Com a leitura já na tela e mais blocos a caminho do servidor, a união sai no máximo uma vez a cada intervalo destes. */
+const UNION_DELIVERY_MS = 1_500;
+/** Com rede, o que está guardado só é mostrado antes do servidor nas leituras pequenas (a união só sai inteira). */
+const SAVED_ANSWER_MAX_BLOCKS = 6;
 
 function listenInBlocks(
-  blocks: Query[], label: string, isCurrent: () => boolean,
+  queue: HistoryReadQueue, priority: number, blocks: Query[], label: string, isCurrent: () => boolean,
   deliver: (meta: SharedSourceMeta, process: () => SharedSourceResult) => void, onError: (error: unknown) => void,
 ): Unsubscribe {
   const parts: Array<{ meta: SharedSourceMeta; result: SharedSourceResult } | null> = blocks.map(() => null);
@@ -246,63 +346,27 @@ function listenInBlocks(
   let stopped = false;
   let stopVisibility: (() => void) | null = null;
   let stopLocalChanges: (() => void) | null = null;
-  const openWhenQuiet = (next: number) => whenTouchQuiet(() => open(next));
-  // B170: aberto sem rede (o Firestore do app guarda só na memória), cada bloco responde na hora pelo cache, quase sempre
-  // vazio, e o próximo abre. Com os 17 blocos escutando, a volta da rede entregava todos numa tarefa só (1,22 s no
-  // aparelho). Agora só o primeiro bloco que respondeu vazio pelo cache continua escutando (a sentinela): os outros guardam a
-  // resposta (a leitura fecha igual, sem rede) e fecham a escuta. Quando o servidor responde a sentinela, eles são relidos
-  // um por vez, cada um depois da resposta do servidor ao anterior e sem disputar o toque.
-  let sentinel: number | null = null;
-  let rereadingNow: number | null = null;
-  const awaitingServer: number[] = [];
-  const rereadNext = () => {
-    if (stopped || rereadingNow !== null || sentinel !== null) return;
-    const index = awaitingServer.shift();
-    if (index === undefined) return;
-    rereadingNow = index;
-    whenTouchQuiet(() => {
-      if (stopped || rereadingNow !== index) return;
-      if (listening[index]) { rereadingNow = null; rereadNext(); return; }
-      open(index, true);
-    });
-  };
-  const onServerAnswer = (index: number) => {
-    if (index === sentinel) { sentinel = null; rereadNext(); }
-    else if (index === rereadingNow) { rereadingNow = null; rereadNext(); }
-  };
-  const holdUntilServer = (index: number, token: object) => {
-    // Fora da resposta atual (a escuta não é fechada dentro do próprio retorno dela).
-    setTimeout(() => {
-      const stop = stops[index];
-      if (stopped || listening[index] !== token || !stop || sentinel === null || sentinel === index) return;
-      stops[index] = null;
-      listening[index] = null;
-      stop();
-      if (!awaitingServer.includes(index)) awaitingServer.push(index);
-    }, 0);
-  };
+  // B171: os blocos que ainda vão ser pedidos ao servidor; esta leitura ocupa um lugar por vez na fila.
+  const toAsk: number[] = blocks.map((_, index) => index);
+  let asked: HistoryTicket | null = null;
+  let asksMade = 0;
   // Uma vez por leitura, quando todos os blocos responderam pelo servidor: as datas reais dão os blocos da próxima abertura.
   const learnWhenConfirmed = () => {
     if (!learn || learned || stopped || lastSnapshots.some((snapshot) => !snapshot || snapshot.metadata.fromCache)) return;
     learned = true;
     const snapshots = lastSnapshots.slice() as QuerySnapshot[];
-    scheduleBackgroundWork("historico:limites-dos-blocos", () => {
-      if (stopped) return;
-      const values: number[] = [];
-      for (const snapshot of snapshots) for (const doc of snapshot.docs) {
-        const value = doc.get("metricAt") as { toMillis?: () => number } | null | undefined;
-        const ms = typeof value?.toMillis === "function" ? value.toMillis() : NaN;
-        if (Number.isFinite(ms)) values.push(ms);
-      }
-      learn(values);
-    }, { priority: "low" });
+    scheduleBackgroundWork("historico:limites-dos-blocos", () => { if (!stopped) learn(snapshots); }, { priority: "low" });
   };
   const stopAll = () => {
     stopped = true;
+    clearTimeout(unionTimer);
+    stopOffline();
     stopVisibility?.();
     stopVisibility = null;
     stopLocalChanges?.();
     stopLocalChanges = null;
+    if (asked) queue.done(asked);
+    asked = null;
     stops.forEach((stop, at) => { stops[at] = null; listening[at] = null; stop?.(); });
   };
   const closeOldBlock = (index: number) => {
@@ -315,10 +379,10 @@ function listenInBlocks(
       closedBlocks.add(index);
       stop();
       const oldBlocks = spans ? spans.filter((span) => isClosedMonthSpan(span, Date.now())).length : 0;
-      if (closedBlocks.size === oldBlocks) notePerfDataSnapshot(`${label}:meses-fechados-lidos-uma-vez`, closedBlocks.size, 0, 0);
+      if (closedBlocks.size === oldBlocks) notePerfDataSnapshot(`${label.replace(/:bloco$/, "")}:meses-fechados-lidos-uma-vez`, closedBlocks.size, 0, 0);
     }, 0);
   };
-  const combinedMeta = (): SharedSourceMeta => ({
+  const combinedMeta = (): SharedSourceMeta => parts.length === 1 ? parts[0]!.meta : ({
     fromCache: parts.some((part) => part!.meta.fromCache),
     hasPendingWrites: parts.some((part) => part!.meta.hasPendingWrites),
     ids: new Set(parts.flatMap((part) => [...part!.meta.ids])),
@@ -326,6 +390,7 @@ function listenInBlocks(
   // A mesma combinação de respostas (nenhum bloco mudou de documentos) devolve a mesma união já montada.
   let lastCombined: { from: SharedSourceResult[]; result: SharedSourceResult } | null = null;
   const combinedResult = (): SharedSourceResult => {
+    if (parts.length === 1) return parts[0]!.result;
     const from = parts.map((part) => part!.result);
     const same = (a: SharedSourceResult, b: SharedSourceResult) => a === b || (a.normalized === b.normalized &&
       a.docCount === b.docCount && a.ingestError === b.ingestError && a.storageUnavailable === b.storageUnavailable);
@@ -347,54 +412,133 @@ function listenInBlocks(
     }
     return { docCount, normalized: { rows, rejected }, ingestError, storageUnavailable };
   };
-  const open = (index: number, rereading = false) => {
-    if (stopped || index >= blocks.length) return;
-    let opened = rereading;
+  // B171: a leitura já saiu uma vez (com o que estava guardado) e os blocos chegam do servidor um a um: montar a união e
+  // redesenhar as telas a cada bloco custaria mais do que o próprio bloco. Ela sai a cada UNION_DELIVERY_MS e no último.
+  let lastUnionAt = -Infinity;
+  let unionTimer: ReturnType<typeof setTimeout> | undefined;
+  const deliverUnionLater = () => {
+    clearTimeout(unionTimer);
+    unionTimer = setTimeout(() => {
+      if (stopped || !isCurrent() || parts.some((part) => !part)) return;
+      lastUnionAt = performance.now();
+      deliver(combinedMeta(), combinedResult);
+    }, Math.max(0, UNION_DELIVERY_MS - (performance.now() - lastUnionAt)));
+  };
+  /** Uma resposta (do servidor ou guardada) de um bloco. Devolve a conversão que vale para a próxima resposta da escuta. */
+  const accept = (index: number, snapshot: QuerySnapshot, prior: SharedSourceResult | undefined): SharedSourceResult | undefined => {
+    const serverConfirmed = !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites;
+    lastSnapshots[index] = snapshot;
+    const meta = snapshotMeta(snapshot);
+    let converted: SharedSourceResult | undefined;
+    const processBlock = () => {
+      const startedAt = performance.now();
+      const result = processHistorySourceSnapshot(snapshot, prior);
+      converted = result;
+      notePerfDataSnapshot(label, result.docCount, performance.now() - startedAt, 1);
+      parts[index] = { meta, result };
+      if (serverConfirmed && result.ingestError === undefined && isClosedMonthSpan(spans?.[index], Date.now())) closeOldBlock(index);
+    };
+    if (!parts.every((part, at) => part || at === index)) { processBlock(); return converted; }
+    const catchingUp = serverConfirmed && asked !== null;
+    if (catchingUp && performance.now() - lastUnionAt < UNION_DELIVERY_MS) {
+      processBlock();
+      deliverUnionLater();
+      return converted;
+    }
+    // Every block already answered: readers downgrade first, then this block is processed, then the union goes out.
+    clearTimeout(unionTimer);
+    lastUnionAt = performance.now();
+    const previous = parts[index];
+    parts[index] = { meta, result: previous?.result || { docCount: 0, normalized: EMPTY_NORMALIZED, storageUnavailable: false } };
+    deliver(combinedMeta(), () => { processBlock(); return combinedResult(); });
+    learnWhenConfirmed();
+    // B163: nenhum leitor aceitou a resposta (leitura fechando): a conversão anterior continua valendo para a próxima
+    // resposta se esta não trouxe documentos diferentes; senão a próxima é convertida inteira.
+    return converted ?? (sameDocumentsAs(snapshot, prior) ? prior : undefined);
+  };
+  // B171: enquanto a vez no servidor não chega, a leitura mostra o que está guardado no aparelho, sem abrir escuta. Sem
+  // rede vale até a resposta vazia (a leitura fecha igual); com rede, só se todos os blocos têm viagens guardadas (uma
+  // resposta vazia do aparelho não quer dizer que não há viagens).
+  let readingSaved = false;
+  const answerFromSaved = async () => {
+    if (readingSaved || stopped || (!queue.offline && blocks.length > SAVED_ANSWER_MAX_BLOCKS)) return;
+    readingSaved = true;
+    const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const unanswered = (index: number) => !parts[index] && !listening[index];
+    const found = new Map<number, QuerySnapshot>();
+    try {
+      for (;;) {
+        const index = blocks.findIndex((_, at) => unanswered(at) && !found.has(at));
+        if (index < 0) break;
+        const snapshot = await getDocsFromCache(blocks[index]);
+        if (stopped || !isCurrent()) return;
+        if (snapshot.empty && !queue.offline) return;
+        found.set(index, snapshot);
+        if (queue.offline) for (const [at, saved] of [...found]) { found.delete(at); if (unanswered(at)) accept(at, saved, undefined); }
+        await pause();
+      }
+      for (const [at, saved] of found) {
+        if (stopped || !isCurrent()) return;
+        if (unanswered(at)) accept(at, saved, undefined);
+        await pause();
+      }
+    } catch {
+      // Sem leitura do que está guardado: a resposta do servidor vem na vez dela.
+    } finally {
+      readingSaved = false;
+    }
+  };
+  const stopOffline = queue.onOffline(() => { void answerFromSaved(); });
+  const askNext = () => {
+    if (stopped || asked) return;
+    const index = toAsk.shift();
+    if (index === undefined) return;
+    if (listening[index]) { askNext(); return; }
+    const ticket: HistoryTicket = { priority, quiet: asksMade++ > 0, open: () => {
+      if (!stopped && !listening[index]) { open(index, ticket); return; }
+      queue.done(ticket);
+      if (asked === ticket) asked = null;
+      askNext();
+    } };
+    asked = ticket;
+    queue.ask(ticket);
+  };
+  const open = (index: number, ticket: HistoryTicket | null) => {
+    // Releitura de um mês fechado: a resposta guardada vale até o servidor responder (o cache não troca nada na tela).
+    const rereading = closedBlocks.delete(index);
+    let answered = false;
     // A última resposta deste bloco que foi de fato convertida (docChanges compara com a resposta anterior da escuta).
     let converted: SharedSourceResult | undefined;
     const token = {};
     listening[index] = token;
     openBlockListeners += 1;
     let closed = false;
+    if (ticket) historyListenersAwaitingServer.peak = Math.max(historyListenersAwaitingServer.peak, ++historyListenersAwaitingServer.now);
+    // Uma vez por escuta: o servidor respondeu ou a escuta fechou antes disso.
+    const release = () => {
+      if (!ticket) return;
+      historyListenersAwaitingServer.now -= 1;
+      queue.done(ticket);
+      if (asked === ticket) { asked = null; askNext(); }
+    };
     const unsubscribe = onSnapshot(blocks[index], { includeMetadataChanges: true }, (snapshot) => {
       if (stopped || !isCurrent() || listening[index] !== token) return;
-      const serverConfirmed = !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites;
-      if (!snapshot.metadata.fromCache) onServerAnswer(index);
-      // Só a resposta vazia do cache (sem rede): com rede o Firestore não entrega cache vazio, e um bloco que já tem
-      // viagens na memória continua como antes.
-      else if (!rereading && snapshot.empty) {
-        if (sentinel === null && !awaitingServer.length) sentinel = index;
-        else if (sentinel !== index) holdUntilServer(index, token);
+      const { fromCache, hasPendingWrites } = snapshot.metadata;
+      if (!fromCache) {
+        queue.noteServer();
+        if (!answered) { answered = true; release(); }
+      } else if (answered || snapshot.empty) {
+        // Com rede o Firestore não entrega cache vazio nem volta uma escuta já respondida para o cache.
+        queue.noteOffline();
       }
-      // Releitura de um mês fechado: a resposta guardada vale até o servidor responder (o cache não troca nada na tela).
-      if (rereading && snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) return;
-      lastSnapshots[index] = snapshot;
-      const meta = snapshotMeta(snapshot);
+      // O que já está na tela (guardado ou de um mês fechado) vale até o servidor responder.
+      if (fromCache && !hasPendingWrites && parts[index] && (rereading || !answered)) return;
       const prior = converted;
       converted = undefined;
-      let processed = false;
-      const processBlock = () => {
-        processed = true;
-        const startedAt = performance.now();
-        const result = processHistorySourceSnapshot(snapshot, prior);
-        converted = result;
-        notePerfDataSnapshot(`${label}:bloco`, result.docCount, performance.now() - startedAt, 1);
-        parts[index] = { meta, result };
-        if (serverConfirmed && result.ingestError === undefined && isClosedMonthSpan(spans?.[index], Date.now())) closeOldBlock(index);
-      };
-      if (!opened) { opened = true; openWhenQuiet(index + 1); }
-      if (parts.every((part, at) => part || at === index)) {
-        // Every block already answered: readers downgrade first, then this block is processed, then the union goes out.
-        const previous = parts[index];
-        parts[index] = { meta, result: previous?.result || { docCount: 0, normalized: EMPTY_NORMALIZED, storageUnavailable: false } };
-        deliver(combinedMeta(), () => { processBlock(); return combinedResult(); });
-        // B163: nenhum leitor aceitou a resposta (leitura fechando): a conversão anterior continua valendo para a próxima
-        // resposta se esta não trouxe documentos diferentes; senão a próxima é convertida inteira.
-        if (!processed) converted = sameDocumentsAs(snapshot, prior) ? prior : undefined;
-        learnWhenConfirmed();
-      } else processBlock();
-    }, (error) => { stopAll(); onError(error); });
-    stops[index] = () => { if (closed) return; closed = true; openBlockListeners -= 1; unsubscribe(); };
+      converted = accept(index, snapshot, prior);
+      if (!answered && !snapshot.empty) void answerFromSaved();
+    }, (error) => { if (listening[index] !== token) return; stopAll(); onError(error); });
+    stops[index] = () => { if (closed) return; closed = true; openBlockListeners -= 1; if (!answered) { answered = true; release(); } unsubscribe(); };
   };
   // B163: uma viagem de um mês fechado alterada ou excluída neste aparelho: o bloco dela é relido na hora e escuta por
   // LOCAL_CHANGE_LIVE_MS (a gravação pode ainda estar a caminho do servidor); depois fecha de novo.
@@ -404,9 +548,8 @@ function listenInBlocks(
       for (const index of [...closedBlocks]) {
         const known = parts[index]?.meta.ids;
         if (!known || !ids.some((id) => known.has(id))) continue;
-        closedBlocks.delete(index);
         keepLiveUntil[index] = Date.now() + LOCAL_CHANGE_LIVE_MS;
-        if (!listening[index]) open(index, true);
+        if (!listening[index]) open(index, null);
         setTimeout(() => {
           const part = parts[index];
           if (!stopped && listening[index] && part && !part.meta.fromCache && !part.meta.hasPendingWrites) closeOldBlock(index);
@@ -422,24 +565,21 @@ function listenInBlocks(
       const away = hiddenAt ? Date.now() - hiddenAt : 0;
       hiddenAt = 0;
       if (away < OLD_BLOCK_REFRESH_AFTER_HIDDEN_MS || !closedBlocks.size) return;
-      const pending = [...closedBlocks].sort((a, b) => a - b);
-      const next = () => whenTouchQuiet(() => {
-        const index = pending.shift();
-        if (index === undefined || stopped) return;
-        if (closedBlocks.delete(index) && !listening[index]) open(index, true);
-        next();
-      });
-      next();
+      toAsk.push(...[...closedBlocks].filter((index) => !toAsk.includes(index)).sort((a, b) => a - b));
+      askNext();
     };
     document.addEventListener("visibilitychange", onVisibility);
     stopVisibility = () => document.removeEventListener("visibilitychange", onVisibility);
   }
-  open(0);
+  askNext();
+  // A vez no servidor ainda não chegou (ou só o primeiro bloco abriu): o que está guardado aparece já.
+  if (!listening[0] || queue.offline) void answerFromSaved();
   return stopAll;
 }
 
 function attachSharedHistorySource(
   firestore: Firestore, key: string, label: string, buildQuery: () => Query | Query[], consumer: SharedSourceConsumer,
+  { priority, calm }: { priority: number; calm: boolean },
 ): Unsubscribe {
   let registry = sharedHistorySources.get(firestore);
   if (!registry) { registry = new Map(); sharedHistorySources.set(firestore, registry); }
@@ -448,21 +588,19 @@ function attachSharedHistorySource(
   if (!entry) {
     const created: SharedSource = { consumers: new Set(), last: null, stop: null };
     const built = buildQuery();
-    const wholeInBlocks = Array.isArray(built);
     entry = created;
     sources.set(key, created);
-    const deliver = (meta: SharedSourceMeta, process: () => SharedSourceResult, readersOf?: (count: number) => void) => {
+    const deliver = (meta: SharedSourceMeta, process: () => SharedSourceResult) => {
       // Every reader downgrades its coverage before the repository receives this response (same order as before).
       const accepted = [...created.consumers].filter((reader) => reader.begin(meta));
       if (!accepted.length) { created.last = null; return; }
       const result = process();
-      readersOf?.(accepted.length);
       const last = { meta, result };
       created.last = last;
       // Each reader finishes in its own task, so a tap can be handled between readers instead of after all of them.
       // A newer response supersedes this one; that response already started every reader again.
       // B154: a união do histórico inteiro (milhares de viagens) espera o dedo parar antes de ir para as telas.
-      accepted.forEach((reader) => (wholeInBlocks ? whenTouchQuiet : (run: () => void) => setTimeout(run, 0))(() => {
+      accepted.forEach((reader) => (calm ? whenTouchQuiet : (run: () => void) => setTimeout(run, 0))(() => {
         if (created.last === last && created.consumers.has(reader)) reader.finish(result);
       }));
     };
@@ -473,31 +611,10 @@ function attachSharedHistorySource(
       created.consumers.clear();
       readers.forEach((reader) => reader.fail(error));
     };
-    let converted: SharedSourceResult | undefined;
-    created.stop = Array.isArray(built)
-      ? listenInBlocks(built, label, () => sources.get(key) === created, (meta, process) => deliver(meta, process), failAll)
-      : onSnapshot(
-        built,
-        { includeMetadataChanges: true },
-        (snapshot) => {
-          if (sources.get(key) !== created) return;
-          let docCount = 0, processMs = 0;
-          const prior = converted;
-          converted = undefined;
-          let processed = false;
-          deliver(snapshotMeta(snapshot), () => {
-            processed = true;
-            const startedAt = performance.now();
-            const result = processHistorySourceSnapshot(snapshot, prior);
-            converted = result;
-            docCount = result.docCount; processMs = performance.now() - startedAt;
-            return result;
-          }, (readers) => notePerfDataSnapshot(label, docCount, processMs, readers));
-          // B163: sem leitor que aceitasse, a conversão anterior continua valendo se os documentos não mudaram.
-          if (!processed) converted = sameDocumentsAs(snapshot, prior) ? prior : undefined;
-        },
-        failAll,
-      );
+    // B171: toda fonte do histórico passa pela fila única (uma resposta do servidor por vez, entre todas as fontes).
+    created.stop = listenInBlocks(historyReadQueueOf(firestore), priority, Array.isArray(built) ? built : [built],
+      Array.isArray(built) && built.length > 1 || historyBlockSpans.has(built as Query[]) ? `${label}:bloco` : label,
+      () => sources.get(key) === created, deliver, failAll);
   }
   const current = entry;
   current.consumers.add(consumer);
@@ -647,6 +764,56 @@ function saveDriverBase(driverId: string, field: DriverHistoryField): void {
   } catch {
     // Sem armazenamento: a proxima abertura comeca pelo driverId, como antes.
   }
+}
+/**
+ * B171: o histórico do motorista em pacotes de ~75 viagens. Ele vinha inteiro numa escuta só (367 viagens = 229 ms no
+ * aparelho, no Firestore, sem pausa). Os cortes são pelo identificador do documento, não pela data: "antes do primeiro
+ * corte", os intervalos e "do último em diante" cobrem todo identificador possível, então a união é exatamente a consulta
+ * inteira, por construção. Uma viagem nova (mesmo antes de o servidor carimbar a data dela) cai em algum pacote e aparece
+ * na hora, como antes. Igualdade num campo + faixa de identificador usa o índice automático do campo (nenhum índice novo).
+ * Os cortes vêm da última leitura confirmada neste aparelho; sem eles (primeira vez) a leitura é inteira e aprende.
+ */
+const DRIVER_PACKET_CUTS_KEY = "nvu.history.driverPackets.v1";
+/** Identificadores que cortam a lista em pacotes de cerca de `target` viagens (nenhum corte: cabe num pacote só). */
+export function driverPacketCuts(ids: string[], target = LEARNED_BLOCK_TARGET_TRIPS): string[] {
+  const sorted = [...new Set(ids.filter(Boolean))].sort();
+  const packets = Math.min(HISTORY_BLOCK_MAX_BLOCKS, Math.round(sorted.length / target));
+  const cuts: string[] = [];
+  for (let at = 1; at < packets; at++) cuts.push(sorted[Math.round((sorted.length * at) / packets)]);
+  return cuts;
+}
+function readDriverPacketCuts(key: string): string[] {
+  try {
+    const cuts = JSON.parse(globalThis.localStorage?.getItem(DRIVER_PACKET_CUTS_KEY) || "{}")?.[key]?.cuts;
+    return Array.isArray(cuts) && cuts.length < HISTORY_BLOCK_MAX_BLOCKS && cuts.every((cut) => typeof cut === "string" && cut && !cut.includes("/"))
+      ? cuts : [];
+  } catch {
+    return [];
+  }
+}
+function saveDriverPacketCuts(key: string, cuts: string[]): void {
+  try {
+    const storage = globalThis.localStorage;
+    if (!storage) return;
+    const all = JSON.parse(storage.getItem(DRIVER_PACKET_CUTS_KEY) || "{}") || {};
+    if (cuts.length) all[key] = { cuts, savedAt: Date.now() }; else delete all[key];
+    // Só os 6 motoristas mais recentes deste aparelho.
+    const kept = Object.entries(all).sort((a: any, b: any) => (b[1]?.savedAt || 0) - (a[1]?.savedAt || 0)).slice(0, 6);
+    storage.setItem(DRIVER_PACKET_CUTS_KEY, JSON.stringify(Object.fromEntries(kept)));
+  } catch {
+    // Sem armazenamento: a próxima leitura é inteira, como antes.
+  }
+}
+/**
+ * Primeira leitura neste aparelho (ou depois de atualizar o app): as viagens já guardadas para a tela servem de amostra
+ * para os cortes. Eles só dividem a leitura; qualquer corte cobre todos os documentos. A leitura confirmada os refaz.
+ */
+export function suggestDriverPacketCuts(driverId: string, savedIds: string[]): void {
+  if (!driverId || readDriverPacketCuts(driverId).length) return;
+  // A cópia da tela guarda até 180 viagens: perto do limite ela é uma amostra (o histórico é maior), abaixo é tudo.
+  const cuts = driverPacketCuts(savedIds.filter((id) => id && !id.includes("/")),
+    savedIds.length < 150 ? LEARNED_BLOCK_TARGET_TRIPS : LEARNED_BLOCK_TARGET_TRIPS / 2);
+  if (cuts.length) saveDriverPacketCuts(driverId, cuts);
 }
 const driverReadPlans = new WeakMap<Firestore, Map<string, Promise<DriverReadPlan | null>>>();
 function proveDriverReadPlan(
@@ -843,8 +1010,8 @@ function findOldestMetricAt(firestore: Firestore, key: string, companyId: string
   return result;
 }
 
-/** Trips per block of a whole read: about 0.2–0.3 s of Firestore work per response on a mid-range phone. */
-const HISTORY_BLOCK_TARGET_TRIPS = 200;
+/** Trips per block of a whole read before the real dates are known (average; split again by the server counts). */
+const HISTORY_BLOCK_TARGET_TRIPS = 100;
 const HISTORY_BLOCK_MIN_DAYS = 7;
 const HISTORY_BLOCK_MAX_BLOCKS = 48;
 /**
@@ -875,8 +1042,8 @@ export function historyBlockRanges(oldestMs: number, nowMs: number, totalTrips: 
   return ranges;
 }
 
-/** B154: cada bloco aprendido traz ~150 viagens (uma resposta de ~150 no aparelho fica perto de um quadro de 150 ms). */
-export const LEARNED_BLOCK_TARGET_TRIPS = 150;
+/** B171: cada bloco traz ~75 viagens (no aparelho, uma resposta custa ~0,65 ms por viagem no Firestore mais ~0,2 ms nossos). */
+export const LEARNED_BLOCK_TARGET_TRIPS = 75;
 
 /**
  * B154: blocos pelas datas REAIS das viagens (aprendidas na última leitura inteira confirmada), não pela média. Com a
@@ -903,6 +1070,15 @@ export function historyRangesFromBounds(bounds: number[]): Array<{ fromMs?: numb
   return ranges;
 }
 
+/** Limites sem conhecer a viagem mais antiga: os cortes já aprendidos nos períodos e, antes deles, um por mês (12 meses). */
+export function monthlyHistoryBounds(nowMs: number, cuts: number[]): number[] {
+  const known = [...new Set(cuts)].filter((cut) => cut < nowMs).sort((a, b) => b - a).slice(0, HISTORY_BLOCK_MAX_BLOCKS - 13);
+  const oldestKnown = known[known.length - 1] ?? Infinity;
+  const now = new Date(nowMs);
+  const months = Array.from({ length: 12 }, (_, at) => new Date(now.getFullYear(), now.getMonth() - at, 1).getTime());
+  return [...known, ...months.filter((month) => month < oldestKnown)];
+}
+
 type HistoryRange = { fromMs?: number; toMs?: number };
 export type RangeCountOptions = { target?: number; maxBlocks?: number; maxCounts?: number; nowMs: number; minSpanMs?: number };
 /**
@@ -915,13 +1091,16 @@ export type RangeCountOptions = { target?: number; maxBlocks?: number; maxCounts
 export async function refineRangesByCount(
   ranges: HistoryRange[],
   countRange: (range: HistoryRange) => Promise<number>,
-  { target = LEARNED_BLOCK_TARGET_TRIPS, maxBlocks = HISTORY_BLOCK_MAX_BLOCKS, maxCounts = 64, nowMs, minSpanMs = 3_600_000 }: RangeCountOptions,
+  { target = LEARNED_BLOCK_TARGET_TRIPS, maxBlocks = HISTORY_BLOCK_MAX_BLOCKS, maxCounts = 96, nowMs, minSpanMs = 3_600_000 }: RangeCountOptions,
 ): Promise<HistoryRange[]> {
   type Item = { range: HistoryRange; count?: number };
   // Folga de 15%: um bloco que já cabe nela não é dividido, e vizinhos pequenos que somados cabem nela se juntam.
   const mergeCap = Math.round(target * 1.15);
   let items: Item[] = ranges.map((range) => ({ range }));
   let budget = maxCounts;
+  // B171: blocos quase vazios (meses parados) ocupam lugar antes de se juntarem: a divisão pode passar do limite, e a
+  // junção no fim volta para dentro dele.
+  const splitLimit = maxBlocks * 2;
   for (let level = 0; level < 8; level++) {
     const pending = items.filter((item) => item.count === undefined && item.range.fromMs !== undefined);
     if (!pending.length || pending.length > budget) break;
@@ -935,7 +1114,7 @@ export async function refineRangesByCount(
       const { fromMs, toMs } = item.range;
       const parts = item.count !== undefined && fromMs !== undefined && item.count > mergeCap ? Math.ceil(item.count / target) : 1;
       const upper = toMs ?? Math.max(nowMs, (fromMs ?? nowMs) + 1);
-      if (fromMs === undefined || parts <= 1 || upper - fromMs <= minSpanMs || total + parts - 1 > maxBlocks) {
+      if (fromMs === undefined || parts <= 1 || upper - fromMs <= minSpanMs || total + parts - 1 > splitLimit) {
         next.push(item);
         continue;
       }
@@ -955,16 +1134,21 @@ export async function refineRangesByCount(
   // Partes iguais no tempo saem menores que o alvo onde a densidade é uniforme (163 → 2 × ~81): vizinhos contados que
   // somados cabem no alvo (com 15% de folga) voltam a ser um bloco só, com menos idas ao servidor. Juntar vizinhos
   // mantém a linha do tempo contígua.
-  const merged: Item[] = [];
-  for (const item of items) {
-    const last = merged[merged.length - 1];
-    if (last && last.count !== undefined && item.count !== undefined && item.range.fromMs !== undefined && last.count + item.count <= mergeCap) {
-      last.range = last.range.toMs === undefined ? { fromMs: item.range.fromMs } : { fromMs: item.range.fromMs, toMs: last.range.toMs };
-      last.count += item.count;
-      continue;
+  const merge = (cap: number): Item[] => {
+    const merged: Item[] = [];
+    for (const item of items) {
+      const last = merged[merged.length - 1];
+      if (last && last.count !== undefined && item.count !== undefined && item.range.fromMs !== undefined && last.count + item.count <= cap) {
+        last.range = last.range.toMs === undefined ? { fromMs: item.range.fromMs } : { fromMs: item.range.fromMs, toMs: last.range.toMs };
+        last.count += item.count;
+        continue;
+      }
+      merged.push({ ...item, range: { ...item.range } });
     }
-    merged.push({ ...item, range: { ...item.range } });
-  }
+    return merged;
+  };
+  let merged = merge(mergeCap);
+  for (let cap = mergeCap * 1.25; merged.length > maxBlocks && cap < mergeCap * 16; cap *= 1.25) merged = merge(cap);
   return merged.map((item) => item.range);
 }
 
@@ -1002,7 +1186,7 @@ function validBounds(stored: unknown, max: number): number[] | null {
   }
   return stored as number[];
 }
-function readLearnedEntry(key: string): { bounds?: unknown; cuts?: unknown } | null {
+function readLearnedEntry(key: string): { bounds?: unknown; cuts?: unknown; target?: unknown } | null {
   try {
     return JSON.parse(globalThis.localStorage?.getItem(LEARNED_BOUNDS_KEY) || "{}")?.[key] || null;
   } catch {
@@ -1013,10 +1197,20 @@ function readLearnedEntry(key: string): { bounds?: unknown; cuts?: unknown } | n
 function readLearnedBounds(key: string): number[] | null {
   return validBounds(readLearnedEntry(key)?.bounds, HISTORY_BLOCK_MAX_BLOCKS);
 }
+/** B171: os limites guardados são de blocos do tamanho atual (os da versão anterior tinham ~150 viagens por bloco). */
+function learnedBoundsAreCurrent(key: string): boolean {
+  return readLearnedEntry(key)?.target === LEARNED_BLOCK_TARGET_TRIPS;
+}
 /** Pontos de corte conhecidos (leitura inteira + leituras por período) para dividir um período em blocos menores. */
 function readLearnedCuts(key: string): number[] {
   const entry = readLearnedEntry(key);
-  return [...(validBounds(entry?.bounds, HISTORY_BLOCK_MAX_BLOCKS) || []), ...(validBounds(entry?.cuts, MAX_PERIOD_CUTS) || [])];
+  const bounds = validBounds(entry?.bounds, HISTORY_BLOCK_MAX_BLOCKS) || [];
+  const cuts = validBounds(entry?.cuts, MAX_PERIOD_CUTS) || [];
+  // B171: entre dois limites da leitura inteira já há ~75 viagens. Somar os cortes dos períodos ali só criava blocos de 6
+  // ou 20 viagens (mais idas ao servidor). Eles valem para o que é mais novo que o último limite.
+  const divided = bounds.length > 0 && learnedBoundsAreCurrent(key)
+    && Number((entry as { trips?: unknown }).trips) / (bounds.length + 1) <= LEARNED_BLOCK_TARGET_TRIPS * 1.3;
+  return [...bounds, ...(divided ? cuts.filter((cut) => cut > bounds[0]) : cuts)];
 }
 function updateLearned(key: string, change: (entry: Record<string, unknown>) => void): void {
   try {
@@ -1035,7 +1229,7 @@ function updateLearned(key: string, change: (entry: Record<string, unknown>) => 
   }
 }
 function saveLearnedBounds(key: string, metricMs: number[]): void {
-  updateLearned(key, (entry) => { entry.bounds = learnedHistoryBlockBounds(metricMs); entry.trips = metricMs.length; });
+  updateLearned(key, (entry) => { entry.bounds = learnedHistoryBlockBounds(metricMs); entry.trips = metricMs.length; entry.target = LEARNED_BLOCK_TARGET_TRIPS; });
 }
 /** Uma leitura por período ensina os cortes daquele período; os de fora do período continuam como estavam. */
 function saveLearnedPeriodCuts(key: string, metricMs: number[], startMs: number, endMs: number): void {
@@ -1342,7 +1536,8 @@ export function listenCanonicalTripsForScope(
     if (failedSources.has(source)) state.status = "failed";
     emitCoverage();
   };
-  const listenSource = (source: string, buildQuery: () => Query | Query[], variant = "", labelSuffix = ""): Unsubscribe => {
+  const listenSource = (source: string, buildQuery: () => Query | Query[], variant = "", labelSuffix = "",
+    { priority = HISTORY_PRIORITY.whole as number, calm = false, onFailure = (error: unknown) => fail(source, error) } = {}): Unsubscribe => {
     const label = `historico_viagens:${source.split(":").slice(0, 2).join(":")}${labelSuffix ? `:${labelSuffix}` : ""}`;
     if (historyProjection) {
       let lastMeta: SharedSourceMeta | null = null;
@@ -1351,8 +1546,8 @@ export function listenCanonicalTripsForScope(
       return attachSharedHistorySource(firestore, `${authenticatedUserId}|${source}${variant}`, label, buildQuery, {
         begin: (meta) => { const ok = beginShared(source, meta); lastMeta = ok ? meta : null; return ok; },
         finish: (result) => { if (lastMeta) finishShared(source, lastMeta, result); },
-        fail: (error) => fail(source, error),
-      });
+        fail: onFailure,
+      }, { priority, calm });
     }
     const built = buildQuery();
     // Blocks are only built for the history projection (listenWholeInBlocksWhenStamped).
@@ -1432,8 +1627,36 @@ export function listenCanonicalTripsForScope(
       // B152/B169: campo do motorista provado contido num campo escutado nao e lido (a fonte fica coberta por ele).
       unsubs.push(openSource(() => driverField !== base && withPlan
         ? listenDriverFieldWhenNeeded(source, base, driverField, buildQuery)
-        : listenSource(source, buildQuery)));
+        : listenDriverField(source, driverField, buildQuery)));
     }
+  }
+  /** B171: a leitura de um campo do motorista, em pacotes quando os cortes já são conhecidos (os mesmos documentos). */
+  function listenDriverField(source: string, field: DriverHistoryField, buildQuery: () => Query): Unsubscribe {
+    // Os mesmos cortes servem a todos os campos (cobrem qualquer identificador); quem os aprende é o campo que contém os outros.
+    const learnsCuts = field === readDriverBase(driverId);
+    const learnable = (blocks: Query[]) => {
+      if (learnsCuts) historyBlockLearners.set(blocks, (snapshots) => saveDriverPacketCuts(driverId,
+        driverPacketCuts(snapshots.flatMap((snapshot) => snapshot.docs.map((document) => document.id)))));
+      return blocks;
+    };
+    const options = { priority: HISTORY_PRIORITY.screen };
+    const whole = () => listenSource(source, () => learnable([buildQuery()]), "", "", options);
+    const cuts = historyProjection ? readDriverPacketCuts(driverId) : [];
+    if (!cuts.length) return historyProjection ? whole() : listenSource(source, buildQuery);
+    const packets = () => learnable([undefined, ...cuts].map((from, at) => query(
+      collection(firestore, "historico_viagens"),
+      where(field, "==", driverId),
+      ...(from === undefined ? [] : [where(documentId(), ">=", from)]),
+      ...(at < cuts.length ? [where(documentId(), "<", cuts[at])] : []),
+    )));
+    let stop: Unsubscribe = () => undefined;
+    // Pacote recusado (índice, regra): a leitura inteira, como antes; se ela também falhar, a falha aparece.
+    stop = listenSource(source, packets, "", "", { ...options, onFailure: () => {
+      if (closed) return;
+      saveDriverPacketCuts(driverId, []);
+      stop = whole();
+    } });
+    return () => stop();
   }
   function listenDriverFieldWhenNeeded(source: string, base: DriverHistoryField, field: DriverHistoryField, buildQuery: () => Query): Unsubscribe {
     let stop: Unsubscribe | null = null;
@@ -1443,7 +1666,7 @@ export function listenCanonicalTripsForScope(
       if (cancelled || closed) return;
       const by = plan?.coveredBy.get(field);
       if (by) coverLegacyAlias(source, by);
-      else stop = listenSource(source, buildQuery);
+      else stop = listenDriverField(source, field, buildQuery);
     });
     return () => { cancelled = true; stop?.(); stop = null; };
   }
@@ -1488,10 +1711,10 @@ export function listenCanonicalTripsForScope(
           where("metricAt", ">=", Timestamp.fromMillis(fromMs)),
           where("metricAt", "<", Timestamp.fromMillis(toMs)),
         ));
-        historyBlockLearners.set(blocks, (metricMs) => saveLearnedPeriodCuts(learnedKey, metricMs, window.startMs, window.endMs));
+        historyBlockLearners.set(blocks, (snapshots) => saveLearnedPeriodCuts(learnedKey, metricTimesOf(snapshots), window.startMs, window.endMs));
         historyBlockSpans.set(blocks, periodSpans);
         // Sempre em blocos (mesmo um só): a resposta confirmada ensina os cortes da próxima abertura.
-        stop = listenSource(source, () => blocks, `@metricAt:${window.key}`, "periodo");
+        stop = listenSource(source, () => blocks, `@metricAt:${window.key}`, "periodo", { priority: HISTORY_PRIORITY.screen, calm: true });
       } else {
         windowFallbackSources.add(source);
         stop = listenSource(source, buildQuery);
@@ -1509,6 +1732,8 @@ export function listenCanonicalTripsForScope(
     void proveMetricStampComplete(firestore, proofKey, "companyId", companyId, dependencies.countFromServer)
       // B168: com os blocos aprendidos a data da viagem mais antiga não é usada (nem buscada; sem rede ela falha).
       .then((proven) => proven ? (readLearnedBounds(learnedKey) ? 0 : findOldestMetricAt(firestore, proofKey, companyId)) : null)
+      // B171: datas confirmadas, mas a mais antiga não veio (sem rede): blocos mensais, em vez da empresa inteira de uma vez.
+      .then((oldestMs) => oldestMs ?? ((provenTripCounts.get(`companyId|${companyId}`) ?? 0) > 0 ? "unknown" as const : null))
       .then((oldestMs) => {
         if (cancelled || closed) return;
         if (oldestMs === null) { stop = listenSource(source, buildQuery); return; }
@@ -1533,14 +1758,17 @@ export function listenCanonicalTripsForScope(
         const attach = (ranges: HistoryRange[]) => {
           if (cancelled || closed || revoked) return;
           const blocks = ranges.map(rangeQuery);
-          historyBlockLearners.set(blocks, (metricMs) => saveLearnedBounds(learnedKey, metricMs));
+          historyBlockLearners.set(blocks, (snapshots) => saveLearnedBounds(learnedKey, metricTimesOf(snapshots)));
           historyBlockSpans.set(blocks, ranges);
           // Same key for every whole reader of this company: they share the blocks as they shared the single listener.
-          stop = listenSource(source, () => blocks, "@blocos");
+          stop = listenSource(source, () => blocks, "@blocos", "", { calm: true });
         };
-        if (learned) { attach(historyRangesFromBounds(learned)); return; }
+        if (learned && learnedBoundsAreCurrent(learnedKey)) { attach(historyRangesFromBounds(learned)); return; }
         const nowMs = Date.now();
-        const byAverage = historyBlockRanges(oldestMs, nowMs, total);
+        // B171: limites de blocos maiores (versão anterior): as contagens dividem os mesmos blocos, uma vez.
+        const byAverage = learned ? historyRangesFromBounds(learned)
+          : oldestMs === "unknown" ? historyRangesFromBounds(monthlyHistoryBounds(nowMs, readLearnedCuts(learnedKey)))
+          : historyBlockRanges(oldestMs, nowMs, total);
         void countedHistoryRanges(firestore, learnedKey, byAverage, (range) => getCountFromServer(rangeQuery(range)).then((r) => r.data().count),
           Math.max(LEARNED_BLOCK_TARGET_TRIPS, Math.ceil(total / (HISTORY_BLOCK_MAX_BLOCKS - 1))), nowMs)
           .then((counted) => attach(counted ?? byAverage));
@@ -1557,7 +1785,7 @@ export function listenCanonicalTripsForScope(
         collection(firestore, "historico_viagens"),
         where("companyId", "==", companyId),
         where("jobId", "in", jobIds),
-      ), `@jobs:${jobIds.join(",")}`, "operacoes")
+      ), `@jobs:${jobIds.join(",")}`, "operacoes", { priority: HISTORY_PRIORITY.operations })
       : metricWindow
         ? listenByPeriodWhenStamped(source, companyId, buildQuery)
         : historyProjection ? listenWholeInBlocksWhenStamped(source, companyId, buildQuery) : listenSource(source, buildQuery)));

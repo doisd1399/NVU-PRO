@@ -31,9 +31,10 @@ export function ActivityIndicator() {
         node.style.removeProperty("--activity-y");
       }
     };
-    place();
     let frame = 0;
     const request = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; place(); }); };
+    // B171: no próximo quadro, antes de pintar. Medir aqui calculava o estilo da página inteira no meio da troca de tela.
+    request();
     const observer = new MutationObserver(request);
     observer.observe(document.body, { childList:true, subtree:true });
     window.addEventListener("resize", request);

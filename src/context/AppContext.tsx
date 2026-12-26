@@ -71,7 +71,9 @@ import {
   canSuspendCompanyScopedRealtime,
   getForegroundPathname,
   isInteractionFirstRoute,
+  sameForegroundKind,
 } from "../lib/foregroundRoute";
+import { listWouldChange, useCountedState } from "../lib/writtenState";
 import { resolveMembershipRoles } from "../lib/membershipRoles";
 import { unifyUserDocument } from "../services/userIdentityService";
 import {
@@ -1492,6 +1494,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [foregroundPathname, setForegroundPathname] = useState(() =>
     getForegroundPathname(),
   );
+  const foregroundPathnameRef = useRef(foregroundPathname);
   const interactionFirstRoute = isInteractionFirstRoute(foregroundPathname);
   const suspendCompanyScopedRealtime = canSuspendCompanyScopedRealtime(
     foregroundPathname,
@@ -1648,9 +1651,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         routeEvent.detail || getForegroundPathname(),
       ).trim();
       if (!nextPathname) return;
-      setForegroundPathname((current) =>
-        current === nextPathname ? current : nextPathname,
-      );
+      // B171: só o tipo da rota importa aqui. Guardar cada endereço redesenhava o app inteiro a cada troca de página.
+      if (sameForegroundKind(foregroundPathnameRef.current, nextPathname)) return;
+      foregroundPathnameRef.current = nextPathname;
+      setForegroundPathname(nextPathname);
     };
 
     window.addEventListener(NVU_FOREGROUND_ROUTE_EVENT, handleForegroundRoute);
@@ -2276,13 +2280,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     interactionFirstRoute,
   ]);
 
-  const [users, setUsers] = useState<User[]>([]);
-  const [fetchedMissingUsers, setFetchedMissingUsers] = useState<User[]>([]);
-  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
-  const [trailers, setTrailers] = useState<Trailer[]>([]);
-  const [contracts, setContracts] = useState<Contract[]>([]);
-  const [sequences, setSequences] = useState<Sequence[]>([]);
-  const [serverJobs, setJobs] = useState<Job[]>([]);
+  /** Escritas nas listas da operação; `switchedScopeRef` = o recorte que switchRole já aplicou e a contagem naquela hora. */
+  const scopeWritesRef = useRef(0);
+  const switchedScopeRef = useRef<{ key: string; writes: number } | null>(null);
+  const [scopeRestart, setScopeRestart] = useState(0);
+  const [users, setUsers] = useCountedState<User[]>([], scopeWritesRef);
+  const [fetchedMissingUsers, setFetchedMissingUsers] = useCountedState<User[]>([], scopeWritesRef);
+  const [vehicles, setVehicles] = useCountedState<Vehicle[]>([], scopeWritesRef);
+  const [trailers, setTrailers] = useCountedState<Trailer[]>([], scopeWritesRef);
+  const [contracts, setContracts] = useCountedState<Contract[]>([], scopeWritesRef);
+  const [sequences, setSequences] = useCountedState<Sequence[]>([], scopeWritesRef);
+  const [serverJobs, setJobs] = useCountedState<Job[]>([], scopeWritesRef);
   const [outboxRevision, setOutboxRevision] = useState(0);
   const jobs = useMemo(() => {
     if (activeRole !== "driver" || !currentUser?.id || !activeCompanyId) return serverJobs;
@@ -2337,9 +2345,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [authInitialized, currentUser?.id]);
-  const [jobDemands, setJobDemands] = useState<JobDemand[]>([]);
+  const [jobDemands, setJobDemands] = useCountedState<JobDemand[]>([], scopeWritesRef);
   const [operationalReadiness, setOperationalReadiness] =
-    useState<OperationalReadiness>(EMPTY_OPERATIONAL_READINESS);
+    useCountedState<OperationalReadiness>(EMPTY_OPERATIONAL_READINESS, scopeWritesRef);
   const [simulators, setSimulators] = useState<Simulator[]>(() => {
     const snapshotSimulators = bootSession.simulators
       .map(normalizeCachedSimulator)
@@ -3107,6 +3115,89 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     jobs,
   ]);
 
+  /**
+   * Dados da operação para usuário/empresa/perfil: a cópia desta sessão, listas vazias (outra empresa ou conta) ou, ao
+   * mudar só o perfil, o recorte do motorista. Cada escrita parte do valor que estiver na fila (nunca do desenhado), e a
+   * que não muda nada devolve o mesmo valor.
+   */
+  const applyOperationalScope = (
+    uid: string,
+    companyId: string,
+    role: Role | null,
+    previousScope: { uid: string; companyId: string; role: Role | null } | null,
+  ) => {
+    const cachedScope = readOperationalScopeSnapshot(buildOperationalScopeKey(uid, companyId, role));
+    const sameCompanyScope = previousScope?.uid === uid && previousScope.companyId === companyId;
+    const show = <T,>(next: T[] | undefined, set: React.Dispatch<React.SetStateAction<T[]>>) => {
+      if (next) set((current) => (listWouldChange(current, next) ? next : current));
+    };
+    const showReadiness = (next: OperationalReadiness) => setOperationalReadiness((current) =>
+      (Object.keys(next) as (keyof OperationalReadiness)[]).some((key) => next[key] !== current[key]) ? next : current);
+
+    if (cachedScope) {
+      show(cachedScope.vehicles, setVehicles);
+      show(cachedScope.trailers, setTrailers);
+      show(cachedScope.contracts, setContracts);
+      show(cachedScope.sequences, setSequences);
+      show(cachedScope.jobs, setJobs);
+      show(cachedScope.jobDemands, setJobDemands);
+      show(cachedScope.users, setUsers);
+      const cachedActiveDriverJob =
+        role === "driver"
+          ? selectCurrentOperationJob(cachedScope.jobs || [], uid, companyId)
+          : undefined;
+      const cachedActiveContract = cachedActiveDriverJob
+        ? cachedScope.contracts?.some(
+            (contract) => contract.id === cachedActiveDriverJob.contractId,
+          )
+        : false;
+      const restoredAdminScope =
+        cachedScope.restoredFromSession && role === "admin";
+      showReadiness({
+        vehicles: Boolean(cachedScope.vehicles),
+        trailers: Boolean(cachedScope.trailers),
+        // Non-empty cached critical data can paint immediately. Cached empty
+        // arrays remain "refreshing" until Firestore confirms the current
+        // server state, preventing a false "solicitar trabalho" screen.
+        contracts: restoredAdminScope
+          ? Array.isArray(cachedScope.contracts)
+          : cachedScope.restoredFromSession
+            ? Boolean(cachedActiveContract)
+          : Boolean(cachedScope.contracts?.length),
+        sequences: Boolean(cachedScope.sequences),
+        jobs: restoredAdminScope
+          ? Array.isArray(cachedScope.jobs)
+          : cachedScope.restoredFromSession
+            ? Boolean(cachedActiveDriverJob)
+          : Boolean(cachedScope.jobs?.length),
+        demands: Boolean(cachedScope.jobDemands?.length),
+        users: Boolean(cachedScope.users),
+      });
+    } else if (!sameCompanyScope) {
+      // Never expose data from another account or company.
+      show([], setVehicles);
+      show([], setTrailers);
+      show([], setContracts);
+      show([], setSequences);
+      show([], setJobs);
+      show([], setJobDemands);
+      show([], setUsers);
+      show([], setFetchedMissingUsers);
+      showReadiness(EMPTY_OPERATIONAL_READINESS);
+    } else if (previousScope?.role !== role) {
+      // Shared company collections are still valid. When entering the driver
+      // profile, the admin snapshot can be narrowed synchronously to the
+      // current driver, making an active operation visible in the first frame.
+      // The new scoped listener then confirms/replaces it.
+      if (role === "driver") {
+        const own = (item: { companyId?: string; driverId?: string }) => item.companyId === companyId && item.driverId === uid;
+        setJobs((current) => (current.every(own) ? current : current.filter(own)));
+        setJobDemands((current) => (current.every(own) ? current : current.filter(own)));
+      }
+      setOperationalReadiness((current) => (current.jobs || current.demands ? { ...current, jobs: false, demands: false } : current));
+    }
+  };
+
   useLayoutEffect(() => {
     if (!currentUserId) {
       privateDataScopeRef.current = null;
@@ -3144,11 +3235,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
     const uid = currentUserId;
     const previousPrivateScope = privateDataScopeRef.current;
-    const sameCompanyScope =
-      previousPrivateScope?.uid === uid &&
-      previousPrivateScope.companyId === targetCompanyId;
-    const roleChangedWithinCompany =
-      sameCompanyScope && previousPrivateScope?.role !== activeRole;
     privateDataScopeRef.current = {
       uid,
       companyId: targetCompanyId,
@@ -3291,80 +3377,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     );
     const cachedScope = readOperationalScopeSnapshot(operationalScopeKey);
 
-    if (cachedScope) {
-      if (cachedScope.vehicles) setVehicles(cachedScope.vehicles);
-      if (cachedScope.trailers) setTrailers(cachedScope.trailers);
-      if (cachedScope.contracts) setContracts(cachedScope.contracts);
-      if (cachedScope.sequences) setSequences(cachedScope.sequences);
-      if (cachedScope.jobs) setJobs(cachedScope.jobs);
-      if (cachedScope.jobDemands) setJobDemands(cachedScope.jobDemands);
-      if (cachedScope.users) setUsers(cachedScope.users);
-      const cachedActiveDriverJob =
-        activeRole === "driver"
-          ? selectCurrentOperationJob(cachedScope.jobs || [], uid, targetCompanyId)
-          : undefined;
-      const cachedActiveContract = cachedActiveDriverJob
-        ? cachedScope.contracts?.some(
-            (contract) => contract.id === cachedActiveDriverJob.contractId,
-          )
-        : false;
-      const restoredAdminScope =
-        cachedScope.restoredFromSession && activeRole === "admin";
-      setOperationalReadiness({
-        vehicles: Boolean(cachedScope.vehicles),
-        trailers: Boolean(cachedScope.trailers),
-        // Non-empty cached critical data can paint immediately. Cached empty
-        // arrays remain "refreshing" until Firestore confirms the current
-        // server state, preventing a false "solicitar trabalho" screen.
-        contracts: restoredAdminScope
-          ? Array.isArray(cachedScope.contracts)
-          : cachedScope.restoredFromSession
-            ? Boolean(cachedActiveContract)
-          : Boolean(cachedScope.contracts?.length),
-        sequences: Boolean(cachedScope.sequences),
-        jobs: restoredAdminScope
-          ? Array.isArray(cachedScope.jobs)
-          : cachedScope.restoredFromSession
-            ? Boolean(cachedActiveDriverJob)
-          : Boolean(cachedScope.jobs?.length),
-        demands: Boolean(cachedScope.jobDemands?.length),
-        users: Boolean(cachedScope.users),
-      });
-    } else if (!sameCompanyScope) {
-      // Never expose data from another account or company.
-      setVehicles([]);
-      setTrailers([]);
-      setContracts([]);
-      setSequences([]);
-      setJobs([]);
-      setJobDemands([]);
-      setUsers([]);
-      setFetchedMissingUsers([]);
-      setOperationalReadiness(EMPTY_OPERATIONAL_READINESS);
-    } else if (roleChangedWithinCompany) {
-      // Shared company collections are still valid. When entering the driver
-      // profile, the admin snapshot can be narrowed synchronously to the
-      // current driver, making an active operation visible in the first frame.
-      // The new scoped listener then confirms/replaces it.
-      if (activeRole === "driver") {
-        setJobs((current) =>
-          current.filter(
-            (job) =>
-              job.companyId === targetCompanyId && job.driverId === uid,
-          ),
-        );
-        setJobDemands((current) =>
-          current.filter(
-            (demand) =>
-              demand.companyId === targetCompanyId && demand.driverId === uid,
-          ),
-        );
-      }
-      setOperationalReadiness((current) => ({
-        ...current,
-        jobs: false,
-        demands: false,
-      }));
+    // B171: na troca de perfil, switchRole já aplicou este mesmo recorte junto com o perfil. Se nada escreveu nas listas
+    // desde então, repetir só redesenharia o app inteiro outra vez no mesmo quadro. Se algo escreveu (uma resposta das
+    // escutas do perfil anterior), o recorte é aplicado de novo por cima.
+    const switched = switchedScopeRef.current;
+    switchedScopeRef.current = null;
+    if (switched?.key !== operationalScopeKey || switched.writes !== scopeWritesRef.current) {
+      applyOperationalScope(uid, targetCompanyId, activeRole, previousPrivateScope);
     }
 
     if (cachedScope?.jobs?.length) {
@@ -3690,6 +3709,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     activeRole,
     isActiveUser,
     interactionFirstRoute,
+    scopeRestart,
   ]);
 
   useEffect(() => {
@@ -4829,6 +4849,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     // the background without blocking the destination screen.
     setActiveRole(role);
     setActiveCompanyId(targetCompanyId);
+    // B171: os dados do novo perfil entram na mesma transição (a tela é montada uma vez, em partes), e não num segundo
+    // desenho do app inteiro depois que a tela já entrou. As escutas continuam no efeito da troca.
+    const previousScope = privateDataScopeRef.current;
+    if (previousScope && (previousScope.role !== role || previousScope.companyId !== targetCompanyId)) {
+      applyOperationalScope(currentUser.id, targetCompanyId, role, previousScope);
+      switchedScopeRef.current = { key: buildOperationalScopeKey(currentUser.id, targetCompanyId, role), writes: scopeWritesRef.current };
+    } else if (switchedScopeRef.current) {
+      // Voltou ao perfil de antes sem a troca ter entrado na tela: o efeito não veria mudança, e as listas já estariam
+      // recortadas para o outro perfil. Reabrir as escutas repõe tudo.
+      switchedScopeRef.current = null;
+      setScopeRestart((count) => count + 1);
+    }
     writeLocalStorageValue(sessionActiveRoleKey(currentUser.id), role);
     writeLocalStorageValue(sessionActiveCompanyKey(currentUser.id), targetCompanyId);
 

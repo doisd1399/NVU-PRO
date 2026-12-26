@@ -3,6 +3,7 @@ import { canonicalTripRepository } from "../../repositories/CanonicalTripReposit
 import { canonicalTripRealtimeService } from "./CanonicalTripRealtimeService";
 import {
   listenCanonicalTripsForScope,
+  suggestDriverPacketCuts,
   type CanonicalTripReadScope,
 } from "./CanonicalTripRealtimeFirebaseAdapter";
 import { getTripMetricDate } from "../../lib/tripNormalizer";
@@ -95,6 +96,11 @@ export class CanonicalTripQueryService {
       undefined,
       onReadCoverage,
     );
+  }
+
+  /** As viagens do motorista já guardadas neste aparelho dividem a primeira leitura em pacotes (não a limitam). */
+  static suggestDriverPackets(driverId: string, savedIds: string[]) {
+    suggestDriverPacketCuts(String(driverId || "").trim(), savedIds);
   }
 
   static listenDriverTrips(
