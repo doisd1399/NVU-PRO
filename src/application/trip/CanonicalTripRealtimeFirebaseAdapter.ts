@@ -223,6 +223,10 @@ function whenTouchQuiet(run: () => void, quietMs = BLOCK_TOUCH_QUIET_MS, deadlin
   }, Math.max(0, remaining()));
 }
 
+/** B170: escutas de bloco abertas agora (todas as leituras em blocos), para os testes no emulador. */
+let openBlockListeners = 0;
+export function historyBlockListenersOpen(): number { return openBlockListeners; }
+
 function listenInBlocks(
   blocks: Query[], label: string, isCurrent: () => boolean,
   deliver: (meta: SharedSourceMeta, process: () => SharedSourceResult) => void, onError: (error: unknown) => void,
@@ -243,6 +247,40 @@ function listenInBlocks(
   let stopVisibility: (() => void) | null = null;
   let stopLocalChanges: (() => void) | null = null;
   const openWhenQuiet = (next: number) => whenTouchQuiet(() => open(next));
+  // B170: aberto sem rede (o Firestore do app guarda só na memória), cada bloco responde na hora pelo cache, quase sempre
+  // vazio, e o próximo abre. Com os 17 blocos escutando, a volta da rede entregava todos numa tarefa só (1,22 s no
+  // aparelho). Agora só o primeiro bloco que respondeu vazio pelo cache continua escutando (a sentinela): os outros guardam a
+  // resposta (a leitura fecha igual, sem rede) e fecham a escuta. Quando o servidor responde a sentinela, eles são relidos
+  // um por vez, cada um depois da resposta do servidor ao anterior e sem disputar o toque.
+  let sentinel: number | null = null;
+  let rereadingNow: number | null = null;
+  const awaitingServer: number[] = [];
+  const rereadNext = () => {
+    if (stopped || rereadingNow !== null || sentinel !== null) return;
+    const index = awaitingServer.shift();
+    if (index === undefined) return;
+    rereadingNow = index;
+    whenTouchQuiet(() => {
+      if (stopped || rereadingNow !== index) return;
+      if (listening[index]) { rereadingNow = null; rereadNext(); return; }
+      open(index, true);
+    });
+  };
+  const onServerAnswer = (index: number) => {
+    if (index === sentinel) { sentinel = null; rereadNext(); }
+    else if (index === rereadingNow) { rereadingNow = null; rereadNext(); }
+  };
+  const holdUntilServer = (index: number, token: object) => {
+    // Fora da resposta atual (a escuta não é fechada dentro do próprio retorno dela).
+    setTimeout(() => {
+      const stop = stops[index];
+      if (stopped || listening[index] !== token || !stop || sentinel === null || sentinel === index) return;
+      stops[index] = null;
+      listening[index] = null;
+      stop();
+      if (!awaitingServer.includes(index)) awaitingServer.push(index);
+    }, 0);
+  };
   // Uma vez por leitura, quando todos os blocos responderam pelo servidor: as datas reais dão os blocos da próxima abertura.
   const learnWhenConfirmed = () => {
     if (!learn || learned || stopped || lastSnapshots.some((snapshot) => !snapshot || snapshot.metadata.fromCache)) return;
@@ -316,9 +354,18 @@ function listenInBlocks(
     let converted: SharedSourceResult | undefined;
     const token = {};
     listening[index] = token;
-    stops[index] = onSnapshot(blocks[index], { includeMetadataChanges: true }, (snapshot) => {
+    openBlockListeners += 1;
+    let closed = false;
+    const unsubscribe = onSnapshot(blocks[index], { includeMetadataChanges: true }, (snapshot) => {
       if (stopped || !isCurrent() || listening[index] !== token) return;
       const serverConfirmed = !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites;
+      if (!snapshot.metadata.fromCache) onServerAnswer(index);
+      // Só a resposta vazia do cache (sem rede): com rede o Firestore não entrega cache vazio, e um bloco que já tem
+      // viagens na memória continua como antes.
+      else if (!rereading && snapshot.empty) {
+        if (sentinel === null && !awaitingServer.length) sentinel = index;
+        else if (sentinel !== index) holdUntilServer(index, token);
+      }
       // Releitura de um mês fechado: a resposta guardada vale até o servidor responder (o cache não troca nada na tela).
       if (rereading && snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) return;
       lastSnapshots[index] = snapshot;
@@ -347,6 +394,7 @@ function listenInBlocks(
         learnWhenConfirmed();
       } else processBlock();
     }, (error) => { stopAll(); onError(error); });
+    stops[index] = () => { if (closed) return; closed = true; openBlockListeners -= 1; unsubscribe(); };
   };
   // B163: uma viagem de um mês fechado alterada ou excluída neste aparelho: o bloco dela é relido na hora e escuta por
   // LOCAL_CHANGE_LIVE_MS (a gravação pode ainda estar a caminho do servidor); depois fecha de novo.

@@ -3696,7 +3696,19 @@ html.dark:root:not([data-nvu-arena-hero=photo]) body .nvu-workspace-shell.nvu-wo
  * tela e guardam a altura real ("auto") depois de desenhados, então a rolagem e a posição não mudam. */
 html:root body [data-nvu-retained-route] .nvu-trip-card.nvu-content-auto:nth-child(n+9 of .nvu-trip-card) {
   content-visibility: auto;
-  contain-intrinsic-size: auto 175px;
+  /* B170: o tamanho reservado é o do conteúdo (sem o espaçamento e a borda do cartão): 149 + 24 + 2 = 175 px, a altura
+     do cartão desenhado. Com 175 px aqui o cartão ainda não desenhado ocupava 201 px e a lista "encolhia" ao rolar. */
+  contain-intrinsic-size: auto 149px;
+}
+/* B170: no celular (em pé ou deitado) só os 4 primeiros cartões ficam sempre prontos: eles cobrem a primeira tela
+ * (no laboratório, 412×915, o 4º começa no fim dela; o 5º, 190 px abaixo). Do 5º ao 8º, fora da tela, eram ~280 dos
+ * ~680 elementos que a limpeza de estilo da página guardada recalculava (30–45 ms no aparelho, perto da chegada da
+ * página vizinha). Eles passam a ser desenhados perto da tela, como os do 9º em diante. */
+@media (max-width: 599px), (max-height: 500px) {
+  html:root body [data-nvu-retained-route] .nvu-trip-card.nvu-content-auto:nth-child(n+5 of .nvu-trip-card) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 149px;
+  }
 }
 html [data-nvu-swipe-page][data-nvu-pager] .nvu-central-job-list > .nvu-central-operation:nth-child(n+9 of .nvu-central-operation) {
   content-visibility: auto;

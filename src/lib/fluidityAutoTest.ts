@@ -68,7 +68,7 @@ export type AutoTestRun = {
   memory?: { start: AutoTestMemory; end: AutoTestMemory };
   native?: { swipes: number; over50: number; over100: number; maxIntervalMs: number; p: [number, number, number, number] };
 };
-export type AutoTestMemory = { jsHeapMb: number | null; pssMb?: number; javaHeapMb?: number; nativeHeapMb?: number; deviceAvailMb?: number; lowRamDevice?: boolean };
+export type AutoTestMemory = { jsHeapMb: number | null; pssMb?: number; javaHeapMb?: number; nativeHeapMb?: number; deviceAvailMb?: number; lowRamDevice?: boolean; pssSource?: string };
 export type AutoTestPlan = {
   v: 1;
   id: string;

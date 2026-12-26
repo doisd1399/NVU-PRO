@@ -200,6 +200,7 @@
     "test:history-window-derive": "node --import tsx scripts/test-history-window-derive.mts",
     "test:history-period-read": "firebase emulators:exec --only firestore --project demo-nvu-v36-4-staging \"node --import tsx scripts/test-history-period-read.ts\"",
     "test:history-offline-proof": "firebase emulators:exec --only firestore --project demo-nvu-v36-4-staging \"node --import tsx scripts/test-history-offline-proof.ts\"",
+    "test:history-reconnect-blocks": "firebase emulators:exec --only firestore --project demo-nvu-v36-4-staging \"node --import tsx scripts/test-history-reconnect-blocks.ts\"",
     "test:trip-metric-stamp": "firebase emulators:exec --only firestore --project demo-nvu-v36-4-staging \"node --import tsx functions/scripts/test-trip-metric-stamp.mts\"",
     "test:assistant-memory-rules": "firebase emulators:exec --only firestore --project demo-nvu-v36-4-staging \"node scripts/test-assistant-memory-rules.mjs\"",
     "test:homolog-arena": "E2E_DC_ID=dctransportes0001 bash scripts/e2e/run.sh scripts/test-homolog-arena.mjs 780",

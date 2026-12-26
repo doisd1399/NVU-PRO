@@ -1357,6 +1357,26 @@ export default function NewsFeed() {
     }
   }, [currentUser?.id, processDocuments, selectedSimulator, selectedSimulatorAliases, simulatorReady]);
 
+  // B170: a página retida é desenhada oculta (Activity) antes da primeira visita, mas os efeitos dela só rodam quando
+  // ela aparece. A cópia salva entrava pelo efeito abaixo já na chegada e a lista inteira era montada ali, numa
+  // atualização síncrona (83–107 ms no aparelho, ~90 ms no laboratório). Com a cópia salva disponível, o desenho oculto
+  // já a mostra (só o estado, sem os efeitos: lida, imagens e próxima página continuam no efeito); na chegada o efeito
+  // reidrata os mesmos posts e nada é desenhado de novo.
+  const [prerenderedQueryKey, setPrerenderedQueryKey] = useState("");
+  if (
+    simulatorReady && activeQueryKey && prerenderedQueryKey !== activeQueryKey && !lastQueryKeyRef.current
+    && !remoteSearchActiveRef.current && normalizeLookup(searchTerm).length < 3
+  ) {
+    const cached = readFeedCache(activeQueryKey);
+    if (cached) {
+      setPrerenderedQueryKey(activeQueryKey);
+      setPosts(sanitizeCachedPosts(cached.posts));
+      setHasMore(cached.hasMore);
+      setLoading(false);
+      setFeedReady(true);
+    }
+  }
+
   // 1.0.710: layout effect para a cópia salva entrar antes da primeira pintura. Com useEffect a página pintava o
   // esqueleto de carregamento e, no quadro seguinte, os cards salvos (a piscada dos cards no primeiro acesso).
   useLayoutEffect(() => {

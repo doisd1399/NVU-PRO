@@ -146,8 +146,12 @@ public class NvuFrameMetricsPlugin extends Plugin {
         try {
             Context context = getContext();
             ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
-            Debug.MemoryInfo[] infos = manager.getProcessMemoryInfo(new int[] { Process.myPid() });
-            if (infos != null && infos.length > 0) out.put("pssMb", Math.round(infos[0].getTotalPss() / 102.4) / 10.0);
+            // B170: getProcessMemoryInfo é limitado pelo Android (a mesma leitura volta por minutos: 136,8 MB parado no
+            // aparelho). Debug.getMemoryInfo lê o próprio processo na hora, sem esse limite.
+            Debug.MemoryInfo info = new Debug.MemoryInfo();
+            Debug.getMemoryInfo(info);
+            out.put("pssMb", Math.round(info.getTotalPss() / 102.4) / 10.0);
+            out.put("pssSource", "debug");
             Runtime runtime = Runtime.getRuntime();
             out.put("javaHeapMb", Math.round((runtime.totalMemory() - runtime.freeMemory()) / 104857.6) / 10.0);
             out.put("nativeHeapMb", Math.round(Debug.getNativeHeapAllocatedSize() / 104857.6) / 10.0);

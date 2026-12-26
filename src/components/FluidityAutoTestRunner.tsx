@@ -93,7 +93,7 @@ async function runStep(index: number, getNav: () => Nav, show: (text: string | n
     try { wake = await (navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request("screen") ?? null; } catch { wake = null; }
     const memoryAt = async (): Promise<AutoTestMemory> => {
       const native = await nativeMemory();
-      return { jsHeapMb: jsHeapMb(), ...(native ? { pssMb: native.pssMb, javaHeapMb: native.javaHeapMb, nativeHeapMb: native.nativeHeapMb, deviceAvailMb: native.deviceAvailMb, lowRamDevice: native.lowRamDevice } : {}) };
+      return { jsHeapMb: jsHeapMb(), ...(native ? { pssMb: native.pssMb, javaHeapMb: native.javaHeapMb, nativeHeapMb: native.nativeHeapMb, deviceAvailMb: native.deviceAvailMb, lowRamDevice: native.lowRamDevice, pssSource: native.pssSource } : {}) };
     };
     const delay = step.delayMs ?? AUTO_TEST_START_DELAY_MS;
     const memoryStart = await memoryAt();

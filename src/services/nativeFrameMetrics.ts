@@ -7,6 +7,8 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 export type NativeMemory = {
   pssMb?: number; javaHeapMb?: number; nativeHeapMb?: number; deviceTotalMb?: number; deviceAvailMb?: number;
   lowMemory?: boolean; memoryClassMb?: number; lowRamDevice?: boolean;
+  /** B170: "debug" = Debug.getMemoryInfo (leitura na hora); sem o campo, APK antigo (leitura limitada pelo Android). */
+  pssSource?: string;
 };
 export type NativeFrameWindow = {
   windowMs: number; frames: number; intervals: number; maxIntervalMs: number; over33: number; over50: number; over100: number;
@@ -33,7 +35,10 @@ export async function nativeMemory(): Promise<NativeMemory | null> {
   if (!available()) return null;
   try { return await plugin.memory(); } catch { return null; }
 }
-/** Memória JavaScript em uso (MB) quando o WebView informa (Chromium). */
+/**
+ * Memória JavaScript em uso (MB) quando o WebView informa (Chromium). Aproximada: sem a opção de medida precisa o
+ * Chromium arredonda e guarda o valor por um tempo (no aparelho ficou parada em 48,1 MB); serve só para tendência longa.
+ */
 export function jsHeapMb(): number | null {
   const memory = (performance as Performance & { memory?: { usedJSHeapSize?: number } }).memory;
   return memory?.usedJSHeapSize ? Math.round(memory.usedJSHeapSize / 104857.6) / 10 : null;
