@@ -535,6 +535,113 @@ function proveLegacyAliasCovered(firestore: Firestore, key: string, companyId: s
   return verdict;
 }
 
+/*
+ * B169: plano de leitura do historico do motorista. No aparelho, motoristaId e criadoPor tem 106 viagens antigas sem driverId:
+ * a prova da B152 (cada apelido contido no driverId) falhava para os dois e o app abria tres escutas que traziam quase as
+ * mesmas viagens (261 + 367 + 367 = 995 documentos para 367 viagens, cada resposta convertida e gravada de novo).
+ * Agora uma rodada de contagens (todas juntas, sem baixar documentos) mede cada campo e cada par de campos. Um campo f esta
+ * contido em g quando |f == X| == |f == X e g == X|. Os campos sao escolhidos em ordem de tamanho: um campo contido num campo
+ * ja escutado fica "coberto" por ele (visivel na cobertura, nao some); os demais abrem a escuta como antes. O campo que
+ * contem todos os outros e guardado neste aparelho e, na proxima abertura, a escuta dele abre na hora (como a do driverId
+ * abria). A prova vale a cada leitura: o campo guardado so decide qual escuta abre primeiro, nunca o que deixa de ser lido.
+ * Qualquer contagem negada, com erro ou demorada: todas as escutas abrem, como antes.
+ */
+export type DriverHistoryField = "driverId" | "motoristaId" | "userId" | "criadoPor";
+const DRIVER_HISTORY_FIELDS: readonly DriverHistoryField[] = ["driverId", "motoristaId", "criadoPor", "userId"];
+const DRIVER_BASE_STORE_KEY = "nvu.history.driverBase.v1";
+export type DriverReadPlan = {
+  /** Campo -> campo escutado que o contem. */
+  coveredBy: Map<DriverHistoryField, DriverHistoryField>;
+  listened: DriverHistoryField[];
+  /** Campo que contem todos os outros (para abrir primeiro na proxima vez); o atual se nenhum contem. */
+  nextBase: DriverHistoryField;
+};
+const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+/** Decide, a partir das contagens, quais escutas abrem. Pura (testada com os numeros do aparelho). */
+export function planDriverHistoryReads(
+  base: DriverHistoryField,
+  fields: readonly DriverHistoryField[],
+  single: Record<string, number>,
+  pair: Record<string, number>,
+): DriverReadPlan {
+  const contained = (f: DriverHistoryField, g: DriverHistoryField) => single[f] === 0 || pair[pairKey(f, g)] === single[f];
+  const order = DRIVER_HISTORY_FIELDS.filter((f) => fields.includes(f) && f !== base)
+    .sort((a, b) => single[b] - single[a] || DRIVER_HISTORY_FIELDS.indexOf(a) - DRIVER_HISTORY_FIELDS.indexOf(b));
+  const listened: DriverHistoryField[] = [base];
+  const coveredBy = new Map<DriverHistoryField, DriverHistoryField>();
+  for (const f of order) {
+    const by = listened.find((g) => contained(f, g));
+    if (by) coveredBy.set(f, by);
+    else listened.push(f);
+  }
+  const coversAll = (g: DriverHistoryField) => fields.every((f) => f === g || contained(f, g));
+  const nextBase = coversAll(base) ? base
+    : [...fields].sort((a, b) => single[b] - single[a] || DRIVER_HISTORY_FIELDS.indexOf(a) - DRIVER_HISTORY_FIELDS.indexOf(b)).find(coversAll) ?? base;
+  return { coveredBy, listened, nextBase };
+}
+function readDriverBase(driverId: string): DriverHistoryField {
+  try {
+    const stored = JSON.parse(globalThis.localStorage?.getItem(DRIVER_BASE_STORE_KEY) || "{}")?.[driverId]?.field;
+    return DRIVER_HISTORY_FIELDS.includes(stored) ? stored : "driverId";
+  } catch {
+    return "driverId";
+  }
+}
+function saveDriverBase(driverId: string, field: DriverHistoryField): void {
+  try {
+    const storage = globalThis.localStorage;
+    if (!storage) return;
+    const all = JSON.parse(storage.getItem(DRIVER_BASE_STORE_KEY) || "{}") || {};
+    all[driverId] = { field, savedAt: Date.now() };
+    // So os 6 motoristas mais recentes deste aparelho.
+    const kept = Object.entries(all).sort((a: any, b: any) => (b[1]?.savedAt || 0) - (a[1]?.savedAt || 0)).slice(0, 6);
+    storage.setItem(DRIVER_BASE_STORE_KEY, JSON.stringify(Object.fromEntries(kept)));
+  } catch {
+    // Sem armazenamento: a proxima abertura comeca pelo driverId, como antes.
+  }
+}
+const driverReadPlans = new WeakMap<Firestore, Map<string, Promise<DriverReadPlan | null>>>();
+function proveDriverReadPlan(
+  firestore: Firestore, key: string, driverId: string, base: DriverHistoryField, fields: readonly DriverHistoryField[],
+  countFromServer: typeof getCountFromServer = getCountFromServer,
+): Promise<DriverReadPlan | null> {
+  let registry = driverReadPlans.get(firestore);
+  if (!registry) { registry = new Map(); driverReadPlans.set(firestore, registry); }
+  const plans = registry;
+  const cached = plans.get(key);
+  if (cached) return cached;
+  const trips = collection(firestore, "historico_viagens");
+  const startedAt = performance.now();
+  const pairs: Array<[DriverHistoryField, DriverHistoryField]> = [];
+  for (let at = 0; at < fields.length; at++) for (let next = at + 1; next < fields.length; next++) pairs.push([fields[at], fields[next]]);
+  const counting = Promise.all([
+    Promise.all(fields.map((f) => countFromServer(query(trips, where(f, "==", driverId))).then((r) => r.data().count))),
+    Promise.all(pairs.map(([a, b]) => countFromServer(query(trips, where(a, "==", driverId), where(b, "==", driverId))).then((r) => r.data().count))),
+  ]).then(([singles, paired]) => {
+    const single: Record<string, number> = {};
+    fields.forEach((f, at) => { single[f] = singles[at]; });
+    const pair: Record<string, number> = {};
+    pairs.forEach(([a, b], at) => { pair[pairKey(a, b)] = paired[at]; });
+    return planDriverHistoryReads(base, fields, single, pair) as DriverReadPlan | null;
+  }, () => null);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), LEGACY_ALIAS_PROOF_TIMEOUT_MS); });
+  const plan = Promise.race([counting, timeout]).then((result) => {
+    clearTimeout(timer);
+    if (!result) {
+      if (plans.get(key) === plan) plans.delete(key);
+      return null;
+    }
+    // Mesmo rotulo da B152, uma vez por campo coberto (o medidor do aparelho ja le esse formato).
+    const ms = performance.now() - startedAt;
+    for (const [field] of result.coveredBy) notePerfDataSnapshot(`historico_viagens:driver:${field}:coberto`, 0, ms, 0);
+    if (result.nextBase !== base) saveDriverBase(driverId, result.nextBase);
+    return result;
+  });
+  plans.set(key, plan);
+  return plan;
+}
+
 const JOB_IDS_PER_QUERY = 30;
 function chunkIds(ids: string[], size: number): string[][] {
   const chunks: string[][] = [];
@@ -995,7 +1102,7 @@ export function listenCanonicalTripsForScope(
     fromCache: boolean;
     hasPendingWrites: boolean;
     errorCode?: string;
-    coveredBy?: "companyId" | "driverId";
+    coveredBy?: "companyId" | DriverHistoryField;
   }>();
   for (const field of driverFields) {
     if (driverId) sourceStates.set(`driver:${field}:${driverId}`, {
@@ -1233,7 +1340,7 @@ export function listenCanonicalTripsForScope(
     onError?.(error);
   };
 
-  const coverLegacyAlias = (source: string, coveredBy: "companyId" | "driverId" = "companyId") => {
+  const coverLegacyAlias = (source: string, coveredBy: "companyId" | DriverHistoryField = "companyId") => {
     if (closed) return;
     legacyAliasCovered.add(source);
     const state = sourceStates.get(source);
@@ -1264,25 +1371,30 @@ export function listenCanonicalTripsForScope(
     }
     // Each query uses one identity field so Firestore Rules can prove the
     // owner boundary even for legacy documents with different aliases.
-    for (const driverField of driverFields) {
+    const withPlan = Boolean(historyProjection && !dependencies.skipLegacyAliasProof);
+    // B169: o campo que contem os outros (aprendido neste aparelho; driverId na primeira vez) abre primeiro e na hora.
+    const base: DriverHistoryField = withPlan ? readDriverBase(driverId) : "driverId";
+    const ordered = [base, ...driverFields.filter((field) => field !== base)];
+    for (const driverField of ordered) {
       const source = `driver:${driverField}:${driverId}`;
       const buildQuery = () => query(
         collection(firestore, "historico_viagens"),
         where(driverField, "==", driverId),
       );
-      // B152: apelido do motorista provado redundante pelas contagens nao e lido (a fonte fica coberta pelo driverId).
-      unsubs.push(openSource(() => driverField !== "driverId" && historyProjection && !dependencies.skipLegacyAliasProof
-        ? listenDriverAliasWhenNeeded(source, driverField, buildQuery)
+      // B152/B169: campo do motorista provado contido num campo escutado nao e lido (a fonte fica coberta por ele).
+      unsubs.push(openSource(() => driverField !== base && withPlan
+        ? listenDriverFieldWhenNeeded(source, base, driverField, buildQuery)
         : listenSource(source, buildQuery)));
     }
   }
-  function listenDriverAliasWhenNeeded(source: string, aliasField: "motoristaId" | "userId" | "criadoPor", buildQuery: () => Query): Unsubscribe {
+  function listenDriverFieldWhenNeeded(source: string, base: DriverHistoryField, field: DriverHistoryField, buildQuery: () => Query): Unsubscribe {
     let stop: Unsubscribe | null = null;
     let cancelled = false;
-    void proveLegacyAliasCovered(firestore, `${authenticatedUserId}|driver|${aliasField}|${driverId}`, driverId,
-      { aliasField, canonicalField: "driverId", kind: "driver" }).then((verdict) => {
+    void proveDriverReadPlan(firestore, `${authenticatedUserId}|driver|${base}|${driverId}`, driverId, base, driverFields,
+      dependencies.countFromServer).then((plan) => {
       if (cancelled || closed) return;
-      if (verdict.kind === "covered") coverLegacyAlias(source, "driverId");
+      const by = plan?.coveredBy.get(field);
+      if (by) coverLegacyAlias(source, by);
       else stop = listenSource(source, buildQuery);
     });
     return () => { cancelled = true; stop?.(); stop = null; };

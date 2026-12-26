@@ -36,7 +36,8 @@ export type TripReadCoverage = {
     status: TripReadSourceStatus;
     rows: number;
     errorCode?: string;
-    coveredBy?: "companyId" | "driverId";
+    /** Campo escutado que contem esta fonte (B137 empresa; B152/B169 motorista). */
+    coveredBy?: "companyId" | "driverId" | "motoristaId" | "userId" | "criadoPor";
   }>;
 };
 
