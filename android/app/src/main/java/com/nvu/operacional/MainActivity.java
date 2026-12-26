@@ -193,6 +193,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        HighRefreshRate.apply(this, getBridge() == null ? null : getBridge().getWebView());
         // The controller performs the only permission refresh on initial resume
         // or after returning from the Android overlay settings it opened.
         ProModeController.onActivityResume(this);

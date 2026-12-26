@@ -11,7 +11,7 @@ import {
   autoTestRecords, autoTestRoleLabel, autoTestSequence, buildAutoTestSwipe, readAutoTestPlan, saveAutoTestPlan,
   scoreAutoTestRecords, stopFluidityAutoTest, type AutoTestPlan, type AutoTestRun,
 } from "../lib/fluidityAutoTest";
-import { jsHeapMb, nativeMemory, startNativeFrames, stopNativeFrames, type NativeFrameWindow } from "../services/nativeFrameMetrics";
+import { jsHeapMb, nativeDisplay, nativeMemory, startNativeFrames, stopNativeFrames, type NativeFrameWindow } from "../services/nativeFrameMetrics";
 import { histPercentiles, type AutoTestMemory } from "../lib/fluidityAutoTest";
 import { isPagerActive } from "../lib/pagerState";
 import "./FluidityAutoTestRunner.css";
@@ -141,6 +141,7 @@ async function runStep(index: number, getNav: () => Nav, show: (text: string | n
     // Os quadros longos entram no registro do medidor 400 ms depois do fim de cada momento.
     await wait(800);
     const memoryEnd = await memoryAt();
+    const display = await nativeDisplay();
     setPerfDataTap(null);
     const records = autoTestRecords(plan.id, index);
     const firstCount = moves.filter(move => move.circuit === 1).length;
@@ -155,10 +156,11 @@ async function runStep(index: number, getNav: () => Nav, show: (text: string | n
         const win = nativeWindows[n];
         return {
           ...buildAutoTestSwipe(n + 1, move, records.get(n), data, spans[n]), routeMs: routeMs[n],
-          ...(win ? { native: { frames: win.frames, maxIntervalMs: win.maxIntervalMs, over50: win.over50, over100: win.over100, maxFrameMs: win.maxFrameMs } } : {}),
+          ...(win ? { native: { frames: win.frames, maxIntervalMs: win.maxIntervalMs, over50: win.over50, over100: win.over100, maxFrameMs: win.maxFrameMs, ...(win.worstStages ? { worstStages: win.worstStages } : {}), ...(win.blocked ? { blocked: win.blocked } : {}) } } : {}),
         };
       }),
       hz: [...records.values()].map(record => record.hz).find(Boolean),
+      ...(display ? { display } : {}),
       memory: { start: memoryStart, end: memoryEnd },
       ...(nativeWindows.some(Boolean) ? { native: {
         swipes: nativeWindows.filter(Boolean).length,

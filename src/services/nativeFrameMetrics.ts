@@ -13,11 +13,17 @@ export type NativeMemory = {
 export type NativeFrameWindow = {
   windowMs: number; frames: number; intervals: number; maxIntervalMs: number; over33: number; over50: number; over100: number;
   maxFrameMs: number; slowFrames: number; droppedReported: number; hist: number[]; refreshHz: number; memory?: NativeMemory;
+  /** B172: etapas (ms) do quadro mais longo, e o maior bloqueio da thread principal do Android com o que ela executava. */
+  worstStages?: Record<string, number>;
+  blocked?: { ms: number; stack: string };
 };
+/** B172: taxa atual da tela, taxas aceitas, taxa pedida pelo app (0 = escolha do sistema) e economia de bateria. */
+export type NativeDisplay = { hz: number; supported: number[]; requested: number; powerSave: boolean };
 type FrameMetricsPlugin = {
   start: () => Promise<{ refreshHz?: number }>;
   stop: () => Promise<NativeFrameWindow>;
   memory: () => Promise<NativeMemory>;
+  display: () => Promise<NativeDisplay>;
 };
 const PLUGIN = "NvuFrameMetrics";
 const plugin = registerPlugin<FrameMetricsPlugin>(PLUGIN);
@@ -34,6 +40,10 @@ export async function stopNativeFrames(): Promise<NativeFrameWindow | null> {
 export async function nativeMemory(): Promise<NativeMemory | null> {
   if (!available()) return null;
   try { return await plugin.memory(); } catch { return null; }
+}
+export async function nativeDisplay(): Promise<NativeDisplay | null> {
+  if (!available()) return null;
+  try { return await plugin.display(); } catch { return null; }
 }
 /**
  * Memória JavaScript em uso (MB) quando o WebView informa (Chromium). Aproximada: sem a opção de medida precisa o

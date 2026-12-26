@@ -47,6 +47,9 @@ public class NvuFrameMetricsPlugin extends Plugin {
     private int slowFrames;
     private int droppedReported;
     private final int[] hist = new int[BUCKETS.length];
+    /** B172: em que etapa o quadro mais longo gastou o tempo (ms), para separar app, página e placa gráfica. */
+    private JSObject worstStages;
+    private MainThreadWatch watch;
 
     private float refreshRate() {
         Activity activity = getActivity();
@@ -61,6 +64,7 @@ public class NvuFrameMetricsPlugin extends Plugin {
         frames = 0; intervals = 0; maxIntervalMs = 0; over33 = 0; over50 = 0; over100 = 0;
         maxFrameMs = 0; slowFrames = 0; droppedReported = 0;
         java.util.Arrays.fill(hist, 0);
+        worstStages = null;
     }
 
     @PluginMethod
@@ -80,7 +84,7 @@ public class NvuFrameMetricsPlugin extends Plugin {
                         frames++;
                         droppedReported += dropped;
                         double total = metrics.getMetric(FrameMetrics.TOTAL_DURATION) / 1e6;
-                        if (total > maxFrameMs) maxFrameMs = total;
+                        if (total > maxFrameMs) { maxFrameMs = total; worstStages = total >= 50 ? stages(metrics) : null; }
                         if (total > budgetMs * 1.5) slowFrames++;
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                             long vsync = metrics.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP);
@@ -100,6 +104,8 @@ public class NvuFrameMetricsPlugin extends Plugin {
                     }
                 };
                 window.addOnFrameMetricsAvailableListener(listener, new Handler(thread.getLooper()));
+                watch = new MainThreadWatch();
+                watch.start();
             }
             JSObject result = new JSObject();
             result.put("refreshHz", Math.round(refreshRate()));
@@ -114,6 +120,9 @@ public class NvuFrameMetricsPlugin extends Plugin {
         activity.runOnUiThread(() -> {
             JSObject result = new JSObject();
             synchronized (lock) {
+                JSObject blocked = watch == null ? null : watch.report();
+                if (blocked != null) result.put("blocked", blocked);
+                if (worstStages != null) result.put("worstStages", worstStages);
                 detach();
                 result.put("windowMs", Math.round((System.nanoTime() - startedNs) / 1e6));
                 result.put("frames", frames);
@@ -139,6 +148,31 @@ public class NvuFrameMetricsPlugin extends Plugin {
     @PluginMethod
     public void memory(PluginCall call) {
         call.resolve(memory());
+    }
+
+    /** B172: taxas que a tela aceita, a atual e a pedida pelo app (0 = escolha do sistema). */
+    @PluginMethod
+    public void display(PluginCall call) {
+        Activity activity = getActivity();
+        if (activity == null) { call.reject("sem atividade"); return; }
+        activity.runOnUiThread(() -> {
+            JSObject out = new JSObject();
+            out.put("hz", Math.round(refreshRate()));
+            Display display = HighRefreshRate.displayOf(activity);
+            JSArray rates = new JSArray();
+            int requestedId = activity.getWindow().getAttributes().preferredDisplayModeId;
+            int requested = 0;
+            if (display != null) {
+                for (Display.Mode mode : display.getSupportedModes()) {
+                    rates.put(Math.round(mode.getRefreshRate()));
+                    if (mode.getModeId() == requestedId) requested = Math.round(mode.getRefreshRate());
+                }
+            }
+            out.put("supported", rates);
+            out.put("requested", requested);
+            out.put("powerSave", HighRefreshRate.powerSave(activity));
+            call.resolve(out);
+        });
     }
 
     private JSObject memory() {
@@ -168,7 +202,84 @@ public class NvuFrameMetricsPlugin extends Plugin {
         return out;
     }
 
+    private static JSObject stages(FrameMetrics metrics) {
+        JSObject out = new JSObject();
+        stage(out, "espera", metrics, FrameMetrics.UNKNOWN_DELAY_DURATION);
+        stage(out, "toque", metrics, FrameMetrics.INPUT_HANDLING_DURATION);
+        stage(out, "animacao", metrics, FrameMetrics.ANIMATION_DURATION);
+        stage(out, "layout", metrics, FrameMetrics.LAYOUT_MEASURE_DURATION);
+        stage(out, "desenho", metrics, FrameMetrics.DRAW_DURATION);
+        stage(out, "envio", metrics, FrameMetrics.SYNC_DURATION);
+        stage(out, "comandos", metrics, FrameMetrics.COMMAND_ISSUE_DURATION);
+        stage(out, "troca", metrics, FrameMetrics.SWAP_BUFFERS_DURATION);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) stage(out, "gpu", metrics, FrameMetrics.GPU_DURATION);
+        return out;
+    }
+
+    private static void stage(JSObject out, String name, FrameMetrics metrics, int id) {
+        long ms = Math.round(metrics.getMetric(id) / 1e6);
+        if (ms > 0) out.put(name, ms);
+    }
+
+    /**
+     * B172: durante a medição, anota o que a thread principal do Android fazia quando ficou presa 60 ms ou mais.
+     * Guarda só o maior bloqueio, com nomes de classes e métodos. Fora da medição não existe.
+     */
+    private static final class MainThreadWatch extends Thread {
+        private static final long BLOCKED_MS = 60, STEP_MS = 10;
+        private final Handler main = new Handler(android.os.Looper.getMainLooper());
+        private volatile boolean running = true;
+        private volatile long answeredMs;
+        private long worstMs;
+        private String worstStack = "";
+
+        MainThreadWatch() { super("nvu-main-watch"); setDaemon(true); }
+
+        @Override public void run() {
+            while (running) {
+                final long askedMs = android.os.SystemClock.uptimeMillis();
+                answeredMs = 0;
+                main.post(() -> answeredMs = android.os.SystemClock.uptimeMillis());
+                String stack = null;
+                while (running && answeredMs == 0) {
+                    pause();
+                    if (stack == null && answeredMs == 0 && android.os.SystemClock.uptimeMillis() - askedMs >= BLOCKED_MS) stack = stackOfMain();
+                }
+                if (stack != null) {
+                    long ms = (answeredMs == 0 ? android.os.SystemClock.uptimeMillis() : answeredMs) - askedMs;
+                    synchronized (this) { if (ms > worstMs) { worstMs = ms; worstStack = stack; } }
+                }
+                pause();
+            }
+        }
+
+        private void pause() {
+            try { Thread.sleep(STEP_MS); } catch (InterruptedException stop) { running = false; }
+        }
+
+        private static String stackOfMain() {
+            StackTraceElement[] all = android.os.Looper.getMainLooper().getThread().getStackTrace();
+            StringBuilder out = new StringBuilder();
+            for (int i = 0; i < all.length && i < 12; i++) {
+                String type = all[i].getClassName();
+                out.append(i == 0 ? "" : " < ").append(type.substring(type.lastIndexOf('.') + 1)).append('.').append(all[i].getMethodName());
+            }
+            return out.toString();
+        }
+
+        synchronized JSObject report() {
+            if (worstMs == 0) return null;
+            JSObject out = new JSObject();
+            out.put("ms", worstMs);
+            out.put("stack", worstStack);
+            return out;
+        }
+
+        void finish() { running = false; interrupt(); }
+    }
+
     private void detach() {
+        if (watch != null) { watch.finish(); watch = null; }
         if (window != null && listener != null) {
             try { window.removeOnFrameMetricsAvailableListener(listener); } catch (RuntimeException ignored) { /* já removido */ }
         }

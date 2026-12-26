@@ -46,7 +46,7 @@ export type AutoTestSwipe = {
   touchMs?: number;
   firstVisit?: boolean;
   /** B167: quadros vistos pelo Android (FrameMetrics) do começo do arraste até o fim da chegada. */
-  native?: { frames: number; maxIntervalMs: number; over50: number; over100: number; maxFrameMs: number };
+  native?: { frames: number; maxIntervalMs: number; over50: number; over100: number; maxFrameMs: number; worstStages?: Record<string, number>; blocked?: { ms: number; stack: string } };
   /** Respostas de dados e trabalho de fundo que rodaram durante este arraste e o primeiro segundo da chegada. */
   data: string[];
   work: string[];
@@ -65,6 +65,8 @@ export type AutoTestRun = {
   note?: string;
   /** B167: frequência da tela, memória no começo e no fim da rodada, e totais do Android (FrameMetrics). */
   hz?: number;
+  /** B172: taxa da tela no Android durante a rodada (atual, aceitas, pedida pelo app). */
+  display?: { hz: number; supported: number[]; requested: number; powerSave: boolean };
   memory?: { start: AutoTestMemory; end: AutoTestMemory };
   native?: { swipes: number; over50: number; over100: number; maxIntervalMs: number; p: [number, number, number, number] };
 };
