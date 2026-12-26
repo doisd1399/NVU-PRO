@@ -70,7 +70,7 @@ try {
     await mount();
     assert.equal(document.querySelectorAll('.nvu-menu-shortcuts').length, 1);
     // Menu: só dois atalhos (assistente do perfil e Chat); nenhuma configuração dentro do menu.
-    assert.equal(document.querySelector('.nvu-voice-choice'), null, 'configurações não ficam dentro do menu');
+    assert.equal(document.querySelector('[aria-label="Voz"]'), null, 'configurações não ficam dentro do menu');
     assert.equal(document.querySelector('input[type="range"]'), null);
     assert.deepEqual([...document.querySelectorAll('.nvu-menu-shortcut strong')].map(e => e.textContent), [role === 'admin' ? 'NVU Intelligence' : 'Assistente de voz', 'Chat']);
     await click(document.querySelectorAll('.nvu-menu-shortcut')[0]);
@@ -80,16 +80,16 @@ try {
     assert.equal(find('.nvu-voice-switch').getAttribute('aria-checked'), 'false');
     await click(find('.nvu-voice-switch'));
     await click(find('.nvu-assistant-gear'));   // preferências pela engrenagem (tela inferior)
-    await click(find('.nvu-voice-choice label', 'Feminina'));
+    await click(find('[aria-label="Voz"] label', 'Feminina'));
     assert.equal(find('input[value="female"]').checked, true);
     await value(find('input[aria-label="Volume do assistente"]'), '40');
-    await value(find('select[aria-label="Frequência do assistente"]'), 'quiet');
+    await click(find('[aria-label="Frequência do assistente"] label', 'Discreto'));
     assert.equal(voiceAssistant.getSnapshot().settings.volume, .4);
     assert.equal(voiceAssistant.getSnapshot().settings.mode, 'quiet');
     await click(button('Testar volume'));
     assert.equal(plays.length, 1); assert(plays[0].src.includes('/female/')); assert(Math.abs(plays[0].volume - .16) < 1e-9, 'volume escolhido 40% toca com curva perceptual (amplitude 16%)');
     assert.equal(button('Reproduzindo…').disabled, true);
-    await click(find('.nvu-voice-choice label', 'Masculina'));
+    await click(find('[aria-label="Voz"] label', 'Masculina'));
     assert.equal(plays.length, 1, 'Voice selection must not interrupt the current audio.');
     await finish(); await click(button('Testar volume'));
     assert.equal(plays.length, 2); assert(plays[1].src.includes('/male/'));

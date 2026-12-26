@@ -15,7 +15,7 @@ const api = {
     companyId: "demo",
     folders: [],
     drivers: [],
-    vehicles: [{ id: "v", name: "Scania 113" }],
+    vehicles: [{ id: "v", name: "Scania 113" }, { id: "w", name: "Volvo VM 270" }],
     trailers: [
       { id: "s", name: "Sider" },
       { id: "r", name: "Rodotrem" },

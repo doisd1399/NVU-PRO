@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ChevronDown, Lightbulb, Play, Square } from 'lucide-react';
+import { ChevronDown, Lightbulb } from 'lucide-react';
 import { assistantRuntime } from '../lib/assistant/runtime';
 import { voiceAssistant } from '../lib/voiceAssistant';
 import type { BriefKind } from '../lib/assistant/briefing';
@@ -10,7 +10,7 @@ import type { Tip } from '../lib/assistant/tips';
 import { loadJournal } from '../services/assistantSyncService';
 import './AssistantOverview.css';
 
-const KIND_ORDER: BriefKind[] = ['happened', 'status', 'next'];
+const KIND_ORDER: BriefKind[] = ['next', 'status', 'happened'];
 const clock = (ms: number) => new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date(ms));
 const pt = (n: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(n);
 
@@ -82,21 +82,16 @@ function TipCard({ tips, role }: { tips: Tip[]; role: 'admin' | 'driver' }) {
   </aside>;
 }
 
-/**
- * As três consultas, com a cara de cada papel: a EMPRESA vê um painel (quatro indicadores + trabalhos com progresso e prazo) e o
- * MOTORISTA vê o cartão da própria operação. Resumo compacto, uma recomendação principal, até duas secundárias e o resto atrás de
- * "Ver mais". Abrir o aplicativo não consome novidades: só o que esta tela MOSTRA (principal + secundárias) vira "apresentado".
- */
-export function AssistantOverview({ onDetails }: { onDetails?: () => void }) {
-  const navigate = useNavigate();
+/** Estado da consulta (qual pergunta, o que mostrar, ouvir/parar). Fica na página: o cartão do assistente e a lista usam o mesmo. */
+export function useOverviewModel() {
   const runtime = useSyncExternalStore(assistantRuntime.subscribe, assistantRuntime.getSnapshot, assistantRuntime.getSnapshot);
   const voice = useSyncExternalStore(voiceAssistant.subscribe, voiceAssistant.getSnapshot, voiceAssistant.getSnapshot);
   const scope = assistantRuntime.scope();
-  const role = scope?.role === 'admin' ? 'admin' : 'driver', titles = CONSULT_TITLES[role];
+  const role: 'admin' | 'driver' = scope?.role === 'admin' ? 'admin' : 'driver', contextKey = [scope?.accountId, scope?.companyId, scope?.role, scope?.simulatorKey].join('|');
   const [kind, setKind] = useState<BriefKind>('next');
-  const [open, setOpen] = useState(false), [loadingJournal, setLoadingJournal] = useState(false), [listenNote, setListenNote] = useState('');
+  const [loadingJournal, setLoadingJournal] = useState(false), [listenNote, setListenNote] = useState('');
   // Contexto novo (outra conta/empresa/papel/simulador): recomeça do zero.
-  useEffect(() => { setOpen(false); setListenNote(''); void assistantRuntime.pullMemory(); }, [scope?.accountId, scope?.companyId, scope?.role, scope?.simulatorKey]);
+  useEffect(() => { setListenNote(''); void assistantRuntime.pullMemory(); }, [contextKey]);
   // "O que aconteceu?": busca o diário durável (só quando a pessoa pede; no máximo uma página) e junta com o que já está carregado.
   useEffect(() => {
     if (kind !== 'happened' || !scope || !runtime.active) return;
@@ -113,17 +108,7 @@ export function AssistantOverview({ onDetails }: { onDetails?: () => void }) {
   useEffect(() => { const timer = window.setInterval(() => setTick(n => n + 1), 30_000); return () => window.clearInterval(timer); }, []);
   const ov: Overview = useMemo(() => assistantRuntime.overview(kind), [kind, runtime.version, runtime.active]);   // eslint-disable-line react-hooks/exhaustive-deps
   const tips = useMemo(() => assistantRuntime.tips(), [runtime.version, runtime.active]);   // eslint-disable-line react-hooks/exhaustive-deps
-  // Só o que a tela MOSTROU vira "apresentado"; uma assinatura evita repetir a marcação a cada atualização.
-  const signature = `${kind}|${ov.status}|${shownItems(ov).map(i => i.id).join(',')}`;
-  useEffect(() => { if (ov.status === 'ok' || (ov.kind === 'happened' && ov.firstUse)) assistantRuntime.presentOverview(ov); }, [signature]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setOpen(false); setListenNote(''); }, [kind]);
-
-  const act = (item: OverviewItem) => {
-    const check = assistantRuntime.revalidate(item);
-    if (check.ok === false) { toast.info(check.message); return; }
-    if (check.note) toast.message(check.note);
-    navigate(check.action.path, { state: { ...(check.action.state ?? {}), returnUrl: '/assistente' } });
-  };
+  useEffect(() => { setListenNote(''); }, [kind]);
   const speaking = voice.busy || voice.waiting;
   // Ouvir fica sempre à mão (sem nada a falar, o aviso explica).
   const showListen = speaking || (ov.status !== 'loading' && ov.status !== 'unavailable');   // em qualquer tipo de assistente (interativo ou de consulta) dá para ouvir quando quiser
@@ -140,6 +125,30 @@ export function AssistantOverview({ onDetails }: { onDetails?: () => void }) {
       : status === 'empty' ? 'Não há nada pendente para falar agora.'
       : uncovered.length ? 'Alguns avisos não têm áudio e ficam só no texto.' : '');
   };
+  return { ov, kind, setKind, role, tips, loadingJournal, contextKey, speaking, showListen, listen, listenNote, failed: voice.failed && !speaking };
+}
+export type OverviewModel = ReturnType<typeof useOverviewModel>;
+
+/**
+ * As três consultas, com a cara de cada papel: a EMPRESA vê um painel (quatro indicadores + trabalhos com progresso e prazo) e o
+ * MOTORISTA vê o cartão da própria operação. Resumo compacto, uma recomendação principal, até duas secundárias e o resto atrás de
+ * "Ver mais". Abrir o aplicativo não consome novidades: só o que esta tela MOSTRA (principal + secundárias) vira "apresentado".
+ */
+export function AssistantOverview({ model, onDetails }: { model: OverviewModel; onDetails?: () => void }) {
+  const navigate = useNavigate();
+  const { ov, kind, setKind, role, tips, loadingJournal } = model, titles = CONSULT_TITLES[role];
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(false); }, [kind, model.contextKey]);
+  // Só o que a tela MOSTROU vira "apresentado"; uma assinatura evita repetir a marcação a cada atualização.
+  const signature = `${kind}|${ov.status}|${shownItems(ov).map(i => i.id).join(',')}`;
+  useEffect(() => { if (ov.status === 'ok' || (ov.kind === 'happened' && ov.firstUse)) assistantRuntime.presentOverview(ov); }, [signature]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const act = (item: OverviewItem) => {
+    const check = assistantRuntime.revalidate(item);
+    if (check.ok === false) { toast.info(check.message); return; }
+    if (check.note) toast.message(check.note);
+    navigate(check.action.path, { state: { ...(check.action.state ?? {}), returnUrl: '/assistente' } });
+  };
   const refreshing = [...ov.updating, ...(loadingJournal && !ov.updating.includes('histórico') ? ['histórico'] : [])];
   const extra = ov.more.length > 0 || ov.period != null || ov.resolvedRecent.length > 0 || ov.coverage != null;
   const moreCount = ov.more.length, showState = kind === 'next';
@@ -149,12 +158,11 @@ export function AssistantOverview({ onDetails }: { onDetails?: () => void }) {
   const list = heroItem ? [...ov.secondary] : ov.secondary;
 
   return <div className={`nvu-ov is-${role}`} aria-label="Consultas do assistente">
-    <div className="nvu-ov-kinds" role="tablist" aria-label="Consulta">
+    <div className="nk-cut nk-seg nvu-ov-kinds" role="tablist" aria-label="Consulta">
       {KIND_ORDER.map(id => <button key={id} type="button" role="tab" aria-selected={kind === id} className={kind === id ? 'is-on' : ''} onClick={() => setKind(id)}>{titles[id]}</button>)}
     </div>
     <section className={`nvu-ov-head is-${ov.headlineTone}`} data-testid="ov-summary" aria-live="polite">
       <div>{dashboard ? <small>{ov.scopeNote}</small> : <><strong>{ov.status === 'unavailable' ? 'Assistente indisponível' : ov.headline}</strong>{ov.scopeNote && <small>{ov.scopeNote}</small>}</>}</div>
-      {showListen && <button type="button" className="nvu-ov-listen" onClick={listen} aria-label={speaking ? 'Parar áudio' : 'Ouvir o resumo'}>{speaking ? <Square size={13} /> : <Play size={13} />}<span>{speaking ? 'Parar' : 'Ouvir'}</span></button>}
     </section>
     {dashboard && ov.tiles.length > 0 && <Tiles tiles={ov.tiles} />}
     {dashboard && ov.hero && <HeroCard hero={ov.hero} item={heroItem} onOpen={act} />}
@@ -173,8 +181,6 @@ export function AssistantOverview({ onDetails }: { onDetails?: () => void }) {
         {ov.resolvedRecent.map(r => <span key={r.id}>{r.title}{r.meta ? ` · ${r.meta}` : ''}</span>)}</section>}
       {ov.coverage && <p className="nvu-ov-note" role="note">{ov.coverage}</p>}
     </div>}
-    {voice.failed && !speaking && <p className="nvu-ov-note" role="status" data-testid="ov-listen-failed">Não foi possível tocar o áudio agora. Confira o volume e se há uma chamada em andamento, e toque em Ouvir de novo.</p>}
-    {listenNote && <p className="nvu-ov-note" role="status" data-testid="ov-listen-note">{listenNote}</p>}
     {tips.length > 0 && ov.status !== 'loading' && <TipCard key={tips.map(t => t.id).join('|')} tips={tips} role={role} />}
     {onDetails && ov.status !== 'unavailable' && <button type="button" className="nvu-ov-link" onClick={onDetails}>Situação detalhada e mensagens</button>}
   </div>;

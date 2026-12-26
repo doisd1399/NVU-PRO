@@ -2,10 +2,7 @@
 .dark .nvu-voice-settings{background:var(--nvu-surface);border-color:var(--nvu-line);color:#f4f7f6}
 .nvu-voice-heading{display:flex;align-items:center;gap:8px}.nvu-voice-heading-button{display:flex;align-items:center;gap:8px;min-width:0;flex:1;text-align:left;background:none;border:0;color:inherit;padding:0;font:inherit;font-weight:650;cursor:pointer}
 .nvu-voice-heading-button>span{flex:1;min-width:0}.nvu-voice-heading-button small{display:block;margin-top:2px;font-size:10px;font-weight:450;opacity:.65}.nvu-voice-heading-button>svg{flex-shrink:0}.nvu-voice-heading-button .is-expanded{transform:rotate(180deg)}
-.nvu-voice-switch{width:32px;height:19px;background:#cdd0d2;border:0;border-radius:20px;padding:3px;flex-shrink:0;cursor:pointer}.nvu-voice-switch span{display:block;width:13px;height:13px;border-radius:50%;background:white;transition:transform .15s}.nvu-voice-switch[aria-checked=true]{background:#1e9ba6}.nvu-voice-switch[aria-checked=true] span{transform:translateX(13px)}
 .nvu-voice-options{padding-top:12px;display:grid;gap:10px}.nvu-voice-options fieldset{margin:0;padding:0;border:0;min-width:0}.nvu-voice-options legend{font-size:10px;margin-bottom:4px;opacity:.7}.nvu-voice-choice{display:flex;gap:4px}.nvu-voice-choice label{position:relative;flex:1;padding:6px;text-align:center;border:1px solid #dedfe0;border-radius:8px;font-size:11px;cursor:pointer}.dark .nvu-voice-choice label{border-color:#4f5357}.nvu-voice-choice .is-selected{color:#0f7680;border-color:#1e9ba6;background:#1e9ba612}.dark .nvu-voice-choice .is-selected{color:var(--nvu-accent)}.nvu-voice-choice input{position:absolute;opacity:0;width:1px;height:1px}.nvu-voice-choice label:focus-within{outline:2px solid #1e9ba6;outline-offset:2px}
-.nvu-voice-volume{display:grid;gap:3px;font-size:11px}.nvu-voice-volume>span{display:flex;justify-content:space-between}.nvu-voice-volume output{opacity:.65}.nvu-voice-volume input{width:100%;accent-color:#1e9ba6;height:12px}
-.nvu-voice-mode{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:11px}.nvu-voice-mode select{max-width:110px;border:1px solid #dedfe0;border-radius:7px;background:transparent;color:inherit;padding:3px 6px;font:inherit}.dark .nvu-voice-mode select{border-color:#4f5357;background:var(--nvu-surface)}.nvu-voice-hint{font-size:10px;line-height:1.4;opacity:.7;margin:0}.nvu-voice-preview{display:flex;align-items:center;justify-content:center;gap:6px;min-height:29px;border-radius:8px;border:1px solid #1e9ba655;background:#1e9ba610;color:inherit;font:inherit;font-size:11px;cursor:pointer}.nvu-voice-preview:disabled{opacity:.45;cursor:default}
 
 .nvu-voice-context{display:grid;gap:8px;padding-top:8px;border-top:1px solid #eaeaea}.dark .nvu-voice-context{border-top-color:var(--nvu-line)}
 .nvu-voice-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}.nvu-voice-actions .nvu-voice-preview{padding:4px 6px;min-height:34px;text-align:left;justify-content:flex-start;line-height:1.2}.nvu-voice-stop{border-color:#dedfe0;background:transparent}
@@ -13,7 +10,6 @@
 .nvu-voice-details strong{font-size:11px}.nvu-voice-details span{opacity:.8}
 .nvu-voice-open{justify-self:start;display:inline-flex;align-items:center;gap:4px;margin-top:3px;padding:3px 8px;border:1px solid #1e9ba666;border-radius:7px;background:#1e9ba612;color:#0f7680;font:inherit;font-size:10px;font-weight:650;cursor:pointer}.dark .nvu-voice-open{color:var(--nvu-accent)}
 .nvu-voice-last{display:grid;gap:2px;font-size:11px;line-height:1.35;padding:7px 8px;border-radius:10px;background:#1e9ba60d}.nvu-voice-last small{font-size:9px;opacity:.65;text-transform:uppercase;letter-spacing:.04em}
-.nvu-voice-check{display:flex;align-items:flex-start;gap:8px;font-size:11px;cursor:pointer}.nvu-voice-check input{margin-top:2px;accent-color:#1e9ba6}.nvu-voice-check small{display:block;font-size:10px;opacity:.65;margin-top:1px}
 .nvu-voice-section{font-size:9px;opacity:.65;text-transform:uppercase;letter-spacing:.04em}.nvu-voice-context>.nvu-voice-stop{justify-self:stretch}
 
 /* Painel compacto (1.0.606): só cabeçalho, dois botões e indicador. */
@@ -55,21 +51,10 @@
 /* v107: ações por tipo, cobrança lembrada e lote */
 .nvu-voice-card-row[data-count="3"]>:last-child{grid-column:1/-1}
 .nvu-voice-open.is-primary{background:#1e9ba6;border-color:#1e9ba6;color:#fff;font-weight:700}.nvu-voice-open.is-primary:hover{background:#1e9ba6}
-.dark .nvu-voice-open.is-primary{background:var(--nvu-accent);border-color:var(--nvu-accent);color:var(--nvu-page)}
+.dark .nvu-voice-open.is-primary{background:var(--nvu-accent);border-color:var(--nvu-accent);color:#0c1414}
 .nvu-voice-nudged{font-size:11.5px;color:#6e7378}.nvu-voice-nudged.is-warn{color:#b45309;font-weight:600}.dark .nvu-voice-nudged{color:var(--nvu-muted)}.dark .nvu-voice-nudged.is-warn{color:#fbbf24}
 .nvu-voice-batch{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;padding:10px 12px;border:1px solid #1e9ba655;border-radius:12px;background:#1e9ba610}
 .nvu-voice-batch>span{display:grid;gap:2px;min-width:0}.nvu-voice-batch small{color:#6e7378;font-size:11px}.nvu-voice-batch .nvu-voice-open{flex:none;min-width:118px}
 
 /* v107: configurações novas */
 .nvu-voice-summary-now{display:grid;gap:4px;margin-bottom:8px}.nvu-voice-summary-now small{color:#6e7378;font-size:11.5px}
-.nvu-voice-category-volumes,.nvu-voice-history{margin:6px 0;padding:6px 10px;border:1px solid #dedfe0;border-radius:10px}.dark .nvu-voice-category-volumes,.dark .nvu-voice-history{border-color:var(--nvu-line)}
-.nvu-voice-category-volumes>summary,.nvu-voice-history>summary{cursor:pointer;font-weight:600;font-size:12.5px;min-height:28px;display:flex;align-items:center}
-.nvu-voice-category-volumes .nvu-voice-volume{margin-top:6px}
-.nvu-voice-quiet-times{display:flex;gap:10px;margin:4px 0 8px 26px}.nvu-voice-quiet-times label{display:grid;gap:2px;font-size:11.5px;color:#6e7378}.nvu-voice-quiet-times input{min-height:34px;padding:4px 8px;border:1px solid #dedfe0;border-radius:8px;background:transparent;color:inherit;font-size:13px}
-.nvu-voice-history .nvu-voice-plain li span{display:grid;gap:1px}.nvu-voice-history small{color:#6e7378;font-size:11px}
-
-/* Tipo de assistente (1.0.622): dois cartões com título e explicação; na página aparece compacto. */
-.nvu-voice-type{margin:0;padding:0;border:0;min-width:0;display:grid;gap:6px}.nvu-voice-type legend{font-size:10px;margin-bottom:4px;opacity:.7;padding:0}
-.nvu-voice-choice-type{display:grid;grid-template-columns:1fr;gap:6px}.nvu-voice-choice-type label{display:grid;gap:3px;text-align:left;padding:9px 10px}.nvu-voice-choice-type strong{font-size:12px}.nvu-voice-choice-type small{font-size:10px;line-height:1.4;opacity:.72}
-.nvu-voice-type.is-compact{gap:4px}.nvu-voice-type.is-compact legend{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.nvu-voice-type.is-compact .nvu-voice-choice-type{grid-template-columns:1fr 1fr}.nvu-voice-type.is-compact .nvu-voice-choice-type label{text-align:center;padding:8px 6px}
-.nvu-voice-mode select:disabled,.nvu-voice-check input:disabled{opacity:.45;cursor:default}

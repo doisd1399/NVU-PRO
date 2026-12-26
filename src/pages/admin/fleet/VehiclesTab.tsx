@@ -2,7 +2,6 @@ import { AvailableVehiclesButton } from "../../../components/admin/OperationalQu
 import React, { useMemo, useState } from "react";
 import { useOperationalStore } from "../../../context/AppContext";
 import { useCompanyStore } from "../../../context/CompanyContext";
-import { Card, CardContent } from "../../../components/ui/Card";
 import { Button } from "../../../components/ui/Button";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import FleetAssetFolderManager from "../../../components/admin/FleetAssetFolderManager";
@@ -11,7 +10,12 @@ import {
   resolveFleetJobAssetId,
   resolveFleetJobDriverId,
 } from "../../../lib/fleetUsage";
-import { KeyRound, X, Pencil, Trash2, Users } from "lucide-react";
+import { vehicleTypeOf, categoryOf } from "../../../lib/vehicleType";
+import { isTrailerlessSimulator } from "../../../lib/resolveSimulator";
+import { VehicleSilhouette, VehicleTypeSheet, VehicleTypeTiles } from "../../../components/fleet/VehicleType";
+import { kinds, labels, type Transport } from "../../../../functions/src/intelligenceModel";
+import type { Vehicle } from "../../../context/AppContext";
+import { Pencil, Trash2, TriangleAlert } from "lucide-react";
 
 function VehiclesTab() {
   const {
@@ -26,12 +30,16 @@ function VehiclesTab() {
     jobs,
     contracts,
     users,
+    simulators,
   } = useOperationalStore();
-  const { activeCompanyId, allCompanyMembers, allCompanyMembersReady } = useCompanyStore();
+  const { activeCompanyId, allCompanyMembers, allCompanyMembersReady, companies } = useCompanyStore();
+  const busOnly = isTrailerlessSimulator(companies?.find((company) => company.id === activeCompanyId), (simulators || []) as unknown[]);
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [paintCode, setPaintCode] = useState("");
+  const [type, setType] = useState<Transport | "">("");
+  const [asking, setAsking] = useState<Vehicle | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const contractsById = useMemo(
@@ -91,17 +99,18 @@ function VehiclesTab() {
     setEditingId(null);
     setName("");
     setPaintCode("");
+    setType("");
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!name.trim() || isSubmitting) return;
+    if (!name.trim() || !type || isSubmitting) return;
     setIsSubmitting(true);
     try {
       if (editingId) {
-        await updateVehicle(editingId, { name: name.trim(), paintCode });
+        await updateVehicle(editingId, { name: name.trim(), paintCode, vehicleCategory: categoryOf(type) });
       } else {
-        await addVehicle({ name: name.trim(), paintCode });
+        await addVehicle({ name: name.trim(), paintCode, vehicleCategory: categoryOf(type) });
       }
       resetForm();
     } catch {
@@ -111,12 +120,19 @@ function VehiclesTab() {
     }
   };
 
-  const handleEdit = (id: string, currentName: string, currentPaintCode?: string) => {
-    setEditingId(id);
-    setName(currentName);
-    setPaintCode(currentPaintCode || "");
+  const handleEdit = (vehicle: Vehicle) => {
+    setEditingId(vehicle.id);
+    setName(vehicle.name);
+    setPaintCode(vehicle.paintCode || "");
+    setType(vehicleTypeOf(vehicle, busOnly));
     setIsAdding(true);
   };
+
+  /** Quem ainda não tem tipo vem primeiro, para ser resolvido; depois, uma seção por tipo. */
+  const sectionsOf = (assets: Vehicle[]) => [
+    { id: "none", title: "Falta o tipo", warn: true, assets: assets.filter((vehicle) => !vehicleTypeOf(vehicle, busOnly)) },
+    ...kinds.map((kind) => ({ id: kind, title: labels[kind], assets: assets.filter((vehicle) => vehicleTypeOf(vehicle, busOnly) === kind) })),
+  ].filter((section) => section.assets.length > 0);
 
   const handleDelete = async (id: string) => {
     try {
@@ -137,21 +153,26 @@ function VehiclesTab() {
           closeLabel="Fechar formulário de veículo"
           onClose={() => { if (!isSubmitting) resetForm(); }}
           preview={{
-            icon: <KeyRound size={20} strokeWidth={1.8} />,
+            icon: <span className="nk nvu-fleet-preview">{type ? <VehicleSilhouette type={type} height={15} /> : <TriangleAlert size={19} strokeWidth={1.8} />}</span>,
             title: name.trim() || (editingId ? "Editar veículo" : "Novo veículo"),
-            meta: paintCode.trim() ? <span>Pintura {paintCode.trim()}</span> : <span>Veículo da frota</span>,
+            meta: <><span>{type ? labels[type] : "Tipo ainda não informado"}</span>{paintCode.trim() && <span>Pintura {paintCode.trim()}</span>}</>,
           }}
         >
           <form onSubmit={(event) => void handleSubmit(event)} className="nvu-sheet-form">
             <label className="nvu-sheet-field">Modelo do veículo
               <input type="text" value={name} onChange={(event) => setName(event.target.value)} placeholder="Ex: Scania R500" autoFocus className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-normal text-gray-900 transition-colors focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-500 dark:border-nvu-line dark:bg-nvu-surface dark:text-nvu-text dark:focus:bg-nvu-strip" required />
             </label>
+            {!busOnly && <div className="nk nvu-fleet-type-field">
+              <p className="nvu-sheet-field">Que tipo de veículo é?</p>
+              <VehicleTypeTiles value={type} onChange={setType} />
+              {editingId && !type && <p className="nvu-sheet-hint">Cadastrado antes dos tipos existirem. Escolha um para salvar.</p>}
+            </div>}
             <label className="nvu-sheet-field">Código da Pintura <span className="font-normal text-gray-400">(Opcional)</span>
               <input type="text" value={paintCode} onChange={(event) => setPaintCode(event.target.value)} placeholder="Ex: #FF0000 ou Vermelho Metálico" className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-normal text-gray-900 transition-colors focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-500 dark:border-nvu-line dark:bg-nvu-surface dark:text-nvu-text dark:focus:bg-nvu-strip" />
             </label>
             <div className="nvu-sheet-actions">
               <Button type="button" variant="ghost" disabled={isSubmitting} onClick={resetForm} className="text-gray-600 dark:text-nvu-text-soft">Cancelar</Button>
-              <Button type="submit" disabled={isSubmitting} className="border-none bg-green-600 text-white shadow-sm hover:bg-green-700">{editingId ? "Salvar Alterações" : "Salvar Veículo"}</Button>
+              <Button type="submit" disabled={isSubmitting || !name.trim() || !type} className="border-none bg-green-600 text-white shadow-sm hover:bg-green-700">{editingId ? "Salvar Alterações" : "Salvar Veículo"}</Button>
             </div>
           </form>
         </BottomSheet>
@@ -166,7 +187,8 @@ function VehiclesTab() {
         assetSingularLabel="Veículo"
         managementHint="Crie pastas para organizar a frota. Use o cadastro de veículo para registrar novos recursos; o uso exibido considera apenas motoristas ativos com operação atual."
         createAssetLabel="Registrar veículo"
-        onCreateAsset={() => setIsAdding(true)}
+        onCreateAsset={() => { setType(busOnly ? "onibus" : ""); setIsAdding(true); }}
+        sectionsOf={sectionsOf}
         emptyMessage="Registre um novo veículo para sua frota usando o botão acima."
         createSequence={createSequence}
         updateSequence={updateSequence}
@@ -175,27 +197,25 @@ function VehiclesTab() {
         renderAssetDetails={(vehicle) => renderUsageDetails(vehicle.id)}
         renderAsset={(vehicle) => {
           const usageCount = allCompanyMembersReady ? getUsageJobs(vehicle.id).length : null;
+          const kind = vehicleTypeOf(vehicle, busOnly);
           return (
-            <Card className="nvu-fleet-asset-card group relative overflow-hidden rounded-xl border border-gray-200 bg-white shadow-none transition-shadow hover:shadow-sm dark:border-nvu-line dark:bg-nvu-surface dark:shadow-none">
-              <CardContent className="p-3 md:p-4">
-                <div className="mb-3 flex items-start justify-between">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span data-nvu-fleet-vehicle-icon className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-50 text-slate-600 dark:bg-nvu-surface dark:text-nvu-text-soft" aria-hidden="true"><KeyRound size={20} /></span>
-                    <div className="min-w-0">
-                      <h3 className="mb-1 truncate text-[14px] font-semibold leading-tight text-gray-900 dark:text-nvu-text">{vehicle.name}</h3>
-                      <div className="flex items-center gap-1.5 text-[12px] text-gray-500 dark:text-nvu-muted"><Users size={12} /><span>Em uso por {usageCount === null ? "—" : usageCount} motorista{usageCount !== null && usageCount !== 1 ? "s" : ""}</span></div>
-                    </div>
-                  </div>
-                  <div className="nvu-fleet-asset-tools flex gap-1">
-                    <button type="button" onClick={() => handleEdit(vehicle.id, vehicle.name, vehicle.paintCode)} className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:bg-blue-500/10 dark:text-nvu-muted dark:hover:text-blue-400" title="Editar veículo"><Pencil size={16} /></button>
-                    <button type="button" onClick={() => void handleDelete(vehicle.id)} className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:bg-red-500/10 dark:text-nvu-muted dark:hover:text-red-400" title="Excluir veículo"><Trash2 size={16} /></button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            <div className="nk-row nvu-fleet-asset-row">
+              <span data-nvu-fleet-vehicle-icon className="nvu-fleet-row-icon" aria-hidden="true">{kind ? <VehicleSilhouette type={kind} height={20} /> : <TriangleAlert size={21} className="nk-wa" />}</span>
+              <div className="nk-grow">
+                <b>{vehicle.name}</b>
+                <small>{usageCount === null ? "Conferindo uso…" : usageCount ? `Em uso por ${usageCount} motorista${usageCount === 1 ? "" : "s"}` : "Sem uso agora"}</small>
+                {!kind && <button type="button" className="nk-tag is-warn" onClick={() => setAsking(vehicle)} aria-label={`Definir tipo de ${vehicle.name}`}>Definir tipo</button>}
+              </div>
+              <div className="nvu-fleet-asset-tools flex">
+                <button type="button" className="nk-icon" onClick={() => handleEdit(vehicle)} title="Editar veículo" aria-label={`Editar ${vehicle.name}`}><Pencil size={17} /></button>
+                <button type="button" className="nk-icon" onClick={() => void handleDelete(vehicle.id)} title="Excluir veículo" aria-label={`Excluir ${vehicle.name}`}><Trash2 size={17} /></button>
+              </div>
+            </div>
           );
         }}
       />
+      {asking && <VehicleTypeSheet name={asking.name} confirmLabel="Salvar tipo" onClose={() => setAsking(null)}
+        onSave={async (kind) => { await updateVehicle(asking.id, { vehicleCategory: categoryOf(kind) }); setAsking(null); }} />}
     </div>
   );
 }

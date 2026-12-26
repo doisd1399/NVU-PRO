@@ -116,6 +116,7 @@ export default function AdminLayout() {
   const windowsBack = useWindowsBack("/admin/fleet", { activeTab: "operations" });
   const isNewsRoute = location.pathname.includes("/admin/news");
   const isAssignmentRoute = location.pathname === "/admin/assign" || location.pathname.startsWith("/admin/parcerias") || location.pathname.startsWith("/admin/recompensas") || location.pathname === "/admin/trabalhos-ativos";
+  const isAssistantRoute = location.pathname.startsWith("/admin/assistente");
   const isManualRoute = location.pathname.includes("/admin/manual");
   const isAdminCompanyRoute = location.pathname.startsWith("/admin/fleet");
   const isNotificationsRoute = location.pathname.startsWith("/admin/notificacoes");
@@ -667,6 +668,9 @@ export default function AdminLayout() {
                   ? "px-0 pt-0 pb-4 sm:px-2 sm:pt-1 md:px-4 md:pt-2"
                   : isNewsRoute
                     ? "p-2 sm:p-4 md:p-6"
+                    // Em pé a página do Intelligence já tem a própria margem (a das demais páginas de gestão).
+                    : isAssistantRoute
+                      ? "portrait:p-0 landscape:p-4 landscape:sm:p-6 landscape:md:p-10"
                     : "p-4 sm:p-6 md:p-10",
             )}
           >

@@ -75,7 +75,7 @@ try {
   for (const label of ['O que aconteceu?', 'Como está a empresa?', 'O que precisa de mim?']) await sheet.getByRole('tab', { name: label }).waitFor();
   assert.equal(await sheet.getByRole('tab').count(), 3, 'só as três consultas (sem abas duplicadas)');
   assert.equal(await page.getByRole('button', { name: 'Preferências do assistente' }).count(), 1, 'preferências na engrenagem');
-  assert((await sheet.locator('.nvu-assistant-bar').textContent()).length <= 60 && await sheet.locator('.nvu-assistant-bar button').count() === 2, 'controle "Assistente ligado" compacto: texto curto, liga/desliga e engrenagem');
+  assert((await sheet.locator('.nvu-assistant-bar').textContent()).length <= 60 && await sheet.locator('.nvu-assistant-bar button').count() === 3, 'cartão do assistente: texto curto, liga/desliga, Ouvir e engrenagem');
   const primary = sheet.getByTestId('ov-primary'); await primary.waitFor();
   const rows = sheet.getByTestId('ov-row');
   assert.equal(await primary.count(), 1, 'uma recomendação principal'); assert((await rows.count()) <= 2, 'no máximo duas pendências secundárias à vista');
@@ -105,13 +105,13 @@ try {
   const tip = sheet.getByTestId('ov-tip'); await tip.waitFor(); const firstTip = await tip.getAttribute('data-tip');
   assert((await tip.textContent()).includes('Dica de gestão'), 'dica própria da empresa'); await tip.getByRole('button', { name: 'Entendi' }).click();
   assert.notEqual(await sheet.getByTestId('ov-tip').first().getAttribute('data-tip').catch(() => null), firstTip, 'a dica dispensada não volta');
-  // v119: o tipo de assistente também fica na própria página (seletor compacto) e a barra mostra qual está valendo; na consulta o botão Ouvir fica sempre à mão.
-  const pageType = sheet.getByTestId('assistant-type'); assert.equal(await pageType.count(), 1, 'seletor de tipo na página');
-  assert((await page.locator('.nvu-assistant-bar').textContent()).includes('Interativo'), 'barra mostra o tipo atual');
-  await pageType.locator('label[data-type=query]').click();
-  assert((await page.locator('.nvu-assistant-bar').textContent()).includes('De consulta'), 'barra mostra a consulta');
+  // v119: o tipo de assistente também se troca na própria página ("Falar sozinho durante o uso"), que diz o que está valendo; na consulta o botão Ouvir fica sempre à mão.
+  const auto = sheet.getByRole('switch', { name: 'Falar sozinho durante o uso' }); assert.equal(await auto.getAttribute('aria-checked'), 'true', 'interativo é o padrão na página');
+  const pageType = () => page.evaluate(() => JSON.parse(localStorage.getItem('nvu.voice.v1.u-qa.settings')).assistant);
+  await auto.click(); assert.equal(await auto.getAttribute('aria-checked'), 'false'); assert.equal(await pageType(), 'query', 'desligar vira assistente de consulta');
+  assert((await sheet.locator('.nvu-assistant-auto').textContent()).includes('só fala quando você toca em Ouvir'), 'a página explica a consulta');
   assert(await sheet.getByRole('button', { name: /Ouvir o resumo|Parar áudio/ }).count() >= 1, 'consulta: Ouvir sempre disponível');
-  await pageType.locator('label[data-type=interactive]').click();
+  await auto.click(); assert.equal(await pageType(), 'interactive');
   assert(await sheet.getByRole('button', { name: /Ouvir o resumo|Parar áudio/ }).count() >= 1, 'interativo: Ouvir também fica sempre disponível na página do assistente');
   // Situação detalhada (cobrar, adiar, resumo do período) abre sob demanda, em tela inferior.
   await sheet.getByRole('button', { name: 'Situação detalhada e mensagens' }).click();
@@ -165,19 +165,19 @@ try {
   await page.getByRole('button', { name: 'Preferências do assistente' }).click();
   const prefs = page.getByRole('dialog', { name: 'Preferências' }); await prefs.waitFor({ state: 'visible' });
   // v114: uma seção por assunto e um cartão individual por contexto (a empresa vê RH e parcerias; cada cartão tem liga/desliga e volume próprios).
-  for (const section of ['Tipo de assistente', 'Voz e volume', 'Quando falar', 'O que o assistente avisa', 'Histórico']) await prefs.getByRole('region', { name: section }).waitFor();
+  for (const section of ['Quando ele fala', 'Voz e volume', 'Frequência', 'O que ele avisa', 'Últimas falas']) await prefs.getByRole('region', { name: section }).waitFor();
   // v119: tipo de assistente (interativo × consulta). Interativo é o padrão; na consulta os ajustes de fala automática ficam desativados e o resto continua.
   const typeChoice = prefs.getByTestId('assistant-type'); assert.equal(await typeChoice.locator('input[type=radio]').count(), 2);
   assert.equal(await typeChoice.locator('input[value=interactive]').isChecked(), true, 'interativo é o padrão'); assert((await typeChoice.textContent()).includes('Só fala quando você pede'));
-  assert.equal(await prefs.getByLabel('Frequência do assistente').isDisabled(), false); assert.equal(await prefs.getByTestId('query-note').count(), 0);
+  assert.equal(await prefs.getByRole('radiogroup', { name: 'Frequência do assistente' }).getByRole('radio', { name: 'Completo' }).isDisabled(), false); assert.equal(await prefs.getByTestId('query-note').count(), 0);
   await typeChoice.locator('label[data-type=query]').click();
   const savedSettings = () => page.evaluate(() => JSON.parse(localStorage.getItem('nvu.voice.v1.u-qa.settings')));
   assert.equal((await savedSettings()).assistant, 'query', 'o tipo escolhido fica salvo');
-  assert.equal(await prefs.getByLabel('Frequência do assistente').isDisabled(), true, 'consulta: modo de frequência não se aplica'); assert.equal(await prefs.getByLabel('Limite de falas automáticas por hora').isDisabled(), true);
+  assert.equal(await prefs.getByRole('radiogroup', { name: 'Frequência do assistente' }).getByRole('radio', { name: 'Completo' }).isDisabled(), true, 'consulta: modo de frequência não se aplica'); assert.equal(await prefs.getByLabel('Limite de falas automáticas por hora').isDisabled(), true);
   assert.equal(await prefs.getByLabel('Avisos de Ranking').isDisabled(), true); assert.equal(await prefs.getByTestId('query-note').count(), 1);
   assert.equal(await prefs.getByLabel('Volume do assistente').isDisabled(), false, 'volume e voz continuam ajustáveis na consulta');
   await prefs.getByLabel('Volume do assistente').fill('40'); assert.equal((await savedSettings()).volume, .4, 'o volume ajustado é salvo');
-  await typeChoice.locator('label[data-type=interactive]').click(); assert.equal((await savedSettings()).assistant, 'interactive'); assert.equal(await prefs.getByLabel('Frequência do assistente').isDisabled(), false);
+  await typeChoice.locator('label[data-type=interactive]').click(); assert.equal((await savedSettings()).assistant, 'interactive'); assert.equal(await prefs.getByRole('radiogroup', { name: 'Frequência do assistente' }).getByRole('radio', { name: 'Completo' }).isDisabled(), false);
   await prefs.getByLabel('Volume do assistente').fill('65'); assert.equal((await savedSettings()).volume, .65);
   const cats = prefs.locator('.nvu-pref-cat'); assert.deepEqual(await cats.evaluateAll(list => list.map(card => card.getAttribute('data-category'))), ['deadline', 'stalled', 'hr', 'payments', 'ranking', 'achievements']);
   for (const label of ['Prazos', 'Trabalho parado', 'RH', 'Parcerias e pagamentos', 'Ranking', 'Conquistas']) assert(await cats.filter({ hasText: label }).count() === 1, `categoria ${label}`);
@@ -187,15 +187,16 @@ try {
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('nvu.voice.v1.u-qa.settings')).volume), .65, 'o padrão antigo de 20% foi migrado para o novo padrão de 65%');
   // v107: testar volume, teto, volume por categoria, silêncio, limite por hora, respeitar o celular e histórico.
   const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('nvu.voice.v1.u-qa.settings')));
-  assert.equal(await prefs.locator('.nvu-pref .nvu-voice-preview:not(.nvu-voice-stop)').count(), 1, 'um único botão de testar volume (o texto muda enquanto reproduz)');
-  await prefs.getByLabel('Volume máximo do assistente').selectOption('0.5'); assert.equal((await stored()).maxVolume, .5);
+  assert.equal(await prefs.getByRole('button', { name: /^(Testar volume|Reproduzindo…|Aguardando áudio…)$/ }).count(), 1, 'um único botão de testar volume (o texto muda enquanto reproduz)');
+  await prefs.getByRole('radiogroup', { name: 'Volume máximo do assistente' }).getByText('50%', { exact: true }).click(); assert.equal((await stored()).maxVolume, .5);
+  assert.equal(await prefs.getByLabel('Volume de Ranking').count(), 0, 'o volume de cada aviso abre ao tocar no nome'); await prefs.getByRole('button', { name: /^Ranking/ }).click();
   await prefs.getByLabel('Volume de Ranking').fill('50'); assert.equal((await stored()).categoryVolume.ranking, .5);
   assert.equal(await prefs.getByLabel('Início do silêncio').count(), 0, 'horários só aparecem com o silêncio ligado');
-  await prefs.locator('.nvu-voice-quiet').getByRole('checkbox').click(); await prefs.getByLabel('Início do silêncio').fill('21:30'); await prefs.getByLabel('Fim do silêncio').fill('06:45');
+  await prefs.getByRole('checkbox', { name: 'Horário de silêncio' }).click(); await prefs.getByLabel('Início do silêncio').fill('21:30'); await prefs.getByLabel('Fim do silêncio').fill('06:45');
   assert.deepEqual((await stored()).quietHours, { enabled: true, from: 21 * 60 + 30, to: 6 * 60 + 45 });
   await prefs.getByLabel('Limite de falas automáticas por hora').selectOption('6'); assert.equal((await stored()).hourlyLimit, 6);
   await prefs.getByRole('checkbox', { name: /Respeitar o celular/ }).click(); assert.equal((await stored()).respectPhone, false);
-  await prefs.locator('.nvu-voice-history > summary').click(); assert.match(await prefs.locator('.nvu-voice-history').textContent(), /Últimas falas \(\d+\)/);
+  await prefs.getByRole('region', { name: 'Últimas falas' }).locator('p, li').first().waitFor();
   await page.screenshot({ path: path.join(output, 'admin-configuracoes.png') });
   // Situação: Abrir leva direto ao trabalho (filtrado).
   await prefs.getByRole('button', { name: 'Fechar' }).click(); await prefs.waitFor({ state: 'hidden' });

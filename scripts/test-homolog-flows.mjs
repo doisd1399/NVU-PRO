@@ -148,8 +148,12 @@ try {
     const fields = await david.page.evaluate(() => [...document.querySelectorAll("input")].map(e => `${e.type}|${e.name}|${e.placeholder}|${e.getAttribute("aria-label")}`));
     fs.writeFileSync(path.join(out, "B02-campos.json"), JSON.stringify(fields));
     await david.page.getByPlaceholder("Ex: Scania R500").fill("Volvo FH Homologação");
-    await david.page.getByRole("button", { name: /Salvar Veículo/ }).click();
+    const saveVehicle = david.page.getByRole("button", { name: /Salvar Veículo/ });
+    assert(await saveVehicle.isDisabled(), "o cadastro exige dizer se é Truck, Carreta ou Ônibus");
+    await david.page.getByRole("radio", { name: "Carreta" }).click();
+    await saveVehicle.click();
     const v = await until(async () => (await docs("veiculos", ["companyId", "==", DC])).find(x => /Homologação/.test(x.name || "")), 40_000, "veículo criado");
+    assert(v.vehicleCategory === "carreta", `o tipo escolhido fica salvo na frota: ${v.vehicleCategory}`);
     globalThis.__vehicleId = v.id;
   }, () => david?.page);
   await T("B03", "administrador encaminha a operação ao motorista solo: trabalho persistido", async () => {

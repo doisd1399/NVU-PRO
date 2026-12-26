@@ -50,7 +50,11 @@ type AssetFolderManagerProps<T extends FolderAsset> = {
     updates: Partial<Omit<Sequence, "id">>,
   ) => Promise<void>;
   deleteSequence: (id: string) => Promise<void>;
+  /** Divide os itens de cada pasta em seções com título (a frota usa: "Falta o tipo", Truck, Carreta, Ônibus). */
+  sectionsOf?: (assets: T[]) => FleetAssetSection<T>[];
 };
+
+export type FleetAssetSection<T> = { id: string; title: string; warn?: boolean; assets: T[] };
 
 type FolderGroup<T extends FolderAsset> = {
   id: string;
@@ -76,6 +80,7 @@ export function FleetAssetFolderManager<T extends FolderAsset>({
   createSequence,
   updateSequence,
   deleteSequence,
+  sectionsOf,
 }: AssetFolderManagerProps<T>) {
   const [collapsedFolders, setCollapsedFolders] = useState<Record<string, boolean>>({});
   const [openFolderMenuId, setOpenFolderMenuId] = useState<string | null>(null);
@@ -200,6 +205,21 @@ export function FleetAssetFolderManager<T extends FolderAsset>({
     }
   };
 
+  const renderEntry = (asset: T) => (
+    <div
+      key={asset.id}
+      className={`relative ${renderAssetDetails ? "cursor-pointer" : ""}`}
+      onClick={(event) => {
+        if (!renderAssetDetails) return;
+        const target = event.target as HTMLElement;
+        if (target.closest("button, input, textarea, select, a")) return;
+        setSelectedAsset(asset);
+      }}
+    >
+      {renderAsset(asset)}
+    </div>
+  );
+
   return (
     <div className="nvu-fleet-folders space-y-4">
       <div className="nvu-fleet-hint rounded-2xl border border-blue-100 bg-blue-50/70 p-3 text-[12px] leading-relaxed text-blue-900 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-100">
@@ -231,10 +251,12 @@ export function FleetAssetFolderManager<T extends FolderAsset>({
         </div>
       ) : (
         groups.map((group) => {
-          const collapsed = Boolean(collapsedFolders[group.id]);
+          // Sem nenhuma pasta criada, as seções por tipo já organizam a lista: o cabeçalho "Sem pasta" só repetiria.
+          const headless = Boolean(sectionsOf) && groups.length === 1;
+          const collapsed = !headless && Boolean(collapsedFolders[group.id]);
           return (
             <section key={group.id} className="nvu-fleet-folder space-y-2">
-              <div className="nvu-fleet-folder-head relative flex items-center justify-between rounded-xl border border-gray-200 bg-white px-3 py-2.5 dark:border-nvu-line dark:bg-nvu-surface">
+              {!headless && <div className="nvu-fleet-folder-head relative flex items-center justify-between rounded-xl border border-gray-200 bg-white px-3 py-2.5 dark:border-nvu-line dark:bg-nvu-surface">
                 <button
                   type="button"
                   onClick={() => setCollapsedFolders((current) => ({ ...current, [group.id]: !current[group.id] }))}
@@ -258,24 +280,16 @@ export function FleetAssetFolderManager<T extends FolderAsset>({
                     </button>
                   </div>
                 )}
-              </div>
-              {!collapsed && (
+              </div>}
+              {!collapsed && sectionsOf && sectionsOf(group.assets).map((section) => (
+                <div key={section.id} className="nk nvu-fleet-type" data-fleet-type={section.id}>
+                  <h3 className="nk-sec">{section.title}<span>{section.assets.length}</span></h3>
+                  <div className={`nk-card nvu-fleet-rows${section.warn ? " is-warn" : ""}`}>{section.assets.map(renderEntry)}</div>
+                </div>
+              ))}
+              {!collapsed && !sectionsOf && (
                 <div className="nvu-fleet-assets grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-                  {group.assets.map((asset) => (
-                    <div
-                      key={asset.id}
-                      className={`relative ${renderAssetDetails ? "cursor-pointer" : ""}`}
-                      onClick={(event) => {
-                        if (!renderAssetDetails) return;
-                        const target = event.target as HTMLElement;
-                        if (target.closest("button, input, textarea, select, a")) return;
-                        setSelectedAsset(asset);
-                      }}
-                    >
-                      {renderAsset(asset)}
-
-                    </div>
-                  ))}
+                  {group.assets.map(renderEntry)}
                 </div>
               )}
             </section>

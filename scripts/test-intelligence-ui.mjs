@@ -96,13 +96,21 @@ try {
   await click("Truck");
   await click("Carreta");
   await next();
-  await next();
-  for (const t of ["Baú", "Carga aberta", "Sider", "Rodotrem"]) await click(t);
-  await next();
+  // Etapa 2: o Volvo é um cadastro antigo; o sistema pergunta o tipo antes de usar e guarda na frota.
+  await click("Volvo VM 270");
+  const sheet = page.getByRole("dialog", { name: /Volvo VM 270/ }),
+    save = sheet.getByRole("button", { name: "Salvar e usar na missão" });
+  assert.equal(await save.isDisabled(), true, "sem tipo não confirma");
+  await sheet.getByRole("radio", { name: "Truck" }).click();
+  await save.click();
+  await sheet.waitFor({ state: "detached" });
+  assert.deepEqual(await page.evaluate(() => window.savedTypes), [{ id: "w", vehicleCategory: "truck" }]);
+  for (const t of ["Baú", "Carga aberta"]) await click(t);
+  await click("Continuar para Carreta");
+  for (const t of ["Scania 113", "Sider", "Rodotrem"]) await click(t);
   await next();
   await page.getByLabel("Truck Baú operações", { exact: true }).fill("2");
   await page.getByLabel("Carreta Sider operações", { exact: true }).fill("12");
-  await next();
   await page.getByLabel("Carreta Rodotrem dias", { exact: true }).fill("7");
   for (const width of [320, 390, 740]) {
     await page.setViewportSize({ width, height: width === 740 ? 360 : 810 });
@@ -117,14 +125,16 @@ try {
     });
   }
   await next();
+  await next();
+  await click("Ordenar");
   await click("Descer 1");
-  await next();
-  await next();
   await click("Ativar missão");
   await page.waitForFunction(() => !!window.mission);
   const mission = await page.evaluate(() => window.mission);
   assert.equal(mission.operations.length, 16);
   assert.equal(mission.operations[0].item, "s");
+  assert.deepEqual(mission.fleet.truck.vehicles, ["w"]);
+  assert.deepEqual(mission.fleet.carreta.vehicles, ["v"]);
   assert.equal(mission.operations.find((t) => t.item === "r").days, 7);
   assert.equal(
     mission.operations.filter((t) => t.item === "s" && t.days === 4).length,
@@ -133,7 +143,7 @@ try {
   assert.deepEqual(errors, []);
   assert.equal(remoteBlocked, 0);
   console.log(
-    "PASS Intelligence • criação guiada, ordem, gravação única e telas compactas",
+    "PASS Intelligence • criação guiada, tipo do veículo perguntado e salvo, ordem, gravação única e telas compactas",
   );
 } finally {
   await browser.close();

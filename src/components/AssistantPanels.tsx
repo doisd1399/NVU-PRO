@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { Check, ClipboardCheck, Clock3, ExternalLink, FileSearch, Handshake, MessageSquare, Play, Repeat2, Square, Undo2, UserPlus, Wallet, X } from 'lucide-react';
+import { Check, ChevronDown, ClipboardCheck, Clock3, ExternalLink, FileSearch, Handshake, MessageCircle, MessageSquare, Mic, Moon, Play, Repeat2, Smartphone, Square, Undo2, UserPlus, Wallet, X } from 'lucide-react';
 import { readNativeVoiceStatus, voiceAssistant, type NativeVoiceStatus } from '../lib/voiceAssistant';
 import { HOURLY_LIMITS } from '../lib/voiceAssistantCore';
 import { VOICE_CATALOG } from '../lib/voiceCatalog';
@@ -37,7 +37,7 @@ const minutesToTime = (minutes: number) => `${String(Math.floor(minutes / 60)).p
 const timeToMinutes = (value: string) => { const [h, m] = value.split(':').map(Number); return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : 0; };
 const cueText = (cue: string) => isContextCue(cue as never) ? CONTEXT_CATALOG[cue as keyof typeof CONTEXT_CATALOG]?.text ?? cue : (VOICE_CATALOG as Record<string, { text?: string }>)[cue]?.text ?? cue;
 const clock = (ms: number) => new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date(ms));
-const MAX_VOLUMES = [[1, 'Sem limite'], [0.7, 'Até 70%'], [0.5, 'Até 50%'], [0.3, 'Até 30%']] as const;
+const MAX_VOLUMES = [[1, 'Sem limite'], [0.7, '70%'], [0.5, '50%'], [0.3, '30%']] as const;
 
 /**
  * Tipo de assistente: INTERATIVO fala durante o uso do app (saudação e boletim a cada abertura, avisos, acompanhamento); DE CONSULTA só fala
@@ -47,27 +47,58 @@ export const ASSISTANT_TYPES = [
   { id: 'interactive', title: 'Interativo', hint: 'Fala durante o uso do app: saudação e boletim a cada abertura, avisos e acompanhamento do seu trabalho.' },
   { id: 'query', title: 'De consulta', hint: 'Só fala quando você pede, na página Assistente de voz (botão Ouvir). As confirmações do Modo Pro continuam.' },
 ] as const;
-export function AssistantTypeChoice({ compact }: { compact?: boolean }) {
+export function AssistantTypeChoice() {
   const state = useSyncExternalStore(voiceAssistant.subscribe, voiceAssistant.getSnapshot, voiceAssistant.getSnapshot);
   const name = useId(), current = state.settings.assistant;
-  return <fieldset className={`nvu-voice-type${compact ? ' is-compact' : ''}`} data-testid="assistant-type"><legend>Tipo de assistente</legend>
-    <div className="nvu-voice-choice nvu-voice-choice-type" role="radiogroup" aria-label="Tipo de assistente">
-      {ASSISTANT_TYPES.map(type => <label key={type.id} className={current === type.id ? 'is-selected' : ''} data-type={type.id}>
-        <input type="radio" name={name} value={type.id} checked={current === type.id} onChange={() => voiceAssistant.updateSettings({ assistant: type.id })} />
-        <strong>{type.title}</strong>{!compact && <small>{type.hint}</small>}</label>)}
-    </div>
-    {compact && <p className="nvu-voice-hint">{ASSISTANT_TYPES.find(type => type.id === current)?.hint}</p>}
-  </fieldset>;
+  return <div className="nvu-pref-types" role="radiogroup" aria-label="Tipo de assistente" data-testid="assistant-type">
+    {ASSISTANT_TYPES.map(type => <label key={type.id} className={`nk-cut${current === type.id ? ' is-selected' : ''}`} data-type={type.id}>
+      <input type="radio" name={name} value={type.id} checked={current === type.id} onChange={() => voiceAssistant.updateSettings({ assistant: type.id })} />
+      {type.id === 'query' ? <MessageCircle size={22} /> : <Mic size={22} />}<strong>{type.title}</strong><small>{type.hint}</small></label>)}
+  </div>;
+}
+/** Escolha entre poucas opções à vista (voz, volume máximo, frequência). */
+function Choice<T extends string | number>({ label, value, options, disabled, onChange }: {
+  label: string; value: T; options: readonly (readonly [T, string])[]; disabled?: boolean; onChange: (value: T) => void;
+}) {
+  const name = useId();
+  return <div className="nk-cut nk-seg" role="radiogroup" aria-label={label}>{options.map(([id, text]) => <label key={id} className={value === id ? 'is-selected' : ''}>
+    <input type="radio" name={name} value={id} disabled={disabled} checked={value === id} onChange={() => onChange(id)} />{text}</label>)}</div>;
+}
+function Range({ label, value, min, disabled, onChange, onRelease, title = 'Volume' }: {
+  label: string; value: number; min: number; disabled?: boolean; title?: string; onChange: (value: number) => void; onRelease?: () => void;
+}) {
+  const percent = Math.round(value * 100);
+  return <label className="nvu-pref-range"><span>{title}<output>{percent}%</output></span>
+    <input type="range" min={min} max="100" step="5" value={percent} aria-label={label} disabled={disabled} style={{ '--v': `${((percent - min) / (100 - min)) * 100}%` } as React.CSSProperties}
+      onChange={event => onChange(Number(event.target.value) / 100)} onPointerUp={onRelease} /></label>;
+}
+function Toggle({ icon, title, hint, checked, disabled, onChange }: { icon?: React.ReactNode; title: string; hint?: string; checked: boolean; disabled?: boolean; onChange: () => void }) {
+  return <label className={`nk-row${disabled ? ' is-off' : ''}`}>{icon}<span><b>{title}</b>{hint && <small>{hint}</small>}</span>
+    <input type="checkbox" className="nk-switch" aria-label={title} disabled={disabled} checked={checked} onChange={onChange} /></label>;
 }
 
 /** Últimas falas do assistente e por que cada uma aconteceu ("por que falou isso?"). */
 function SpokenHistory() {
   const state = useSyncExternalStore(voiceAssistant.subscribe, voiceAssistant.getSnapshot, voiceAssistant.getSnapshot);
-  const rows = useMemo(() => voiceAssistant.getHistory(), [state]);
-  return <details className="nvu-voice-history"><summary>Últimas falas ({rows.length})</summary>
-    {rows.length === 0 ? <p className="nvu-voice-hint">Nada falado ainda neste aparelho.</p>
-      : <ul className="nvu-voice-plain" aria-label="Últimas falas">{rows.map(row => <li key={`${row.at}:${row.cue}`}><span><strong>{cueText(row.cue)}</strong><small>{clock(row.at)} · {row.reason}</small></span></li>)}</ul>}
-  </details>;
+  const rows = useMemo(() => voiceAssistant.getHistory(), [state]), [all, setAll] = useState(false);
+  if (!rows.length) return <div className="nk-card"><p className="nvu-pref-note">Nada falado ainda neste aparelho.</p></div>;
+  return <div className="nk-card"><ul aria-label="Últimas falas">{(all ? rows : rows.slice(0, 3)).map(row => <li key={`${row.at}:${row.cue}`} className="nk-row"><span><b>{cueText(row.cue)}</b><small>{clock(row.at)} · {row.reason}</small></span></li>)}</ul>
+    {rows.length > 3 && <button type="button" className="nk-link nk-line nvu-pref-wide" onClick={() => setAll(!all)}>{all ? 'Ver menos' : `Ver todas (${rows.length})`}</button>}</div>;
+}
+
+/** Um contexto de aviso: liga/desliga à vista; o volume próprio e o exemplo abrem ao tocar no nome. */
+function CategoryRow({ category, open, onToggle, active }: { category: (typeof CATEGORIES_BY_ROLE)['admin'][number]; open: boolean; onToggle: () => void; active: boolean }) {
+  const { settings } = voiceAssistant.getSnapshot(), id = useId();
+  const on = settings.categories[category.id];
+  return <div className={`nvu-pref-cat${on && active ? '' : ' is-off'}`} data-category={category.id}>
+    <div className="nk-row"><button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle}><b>{category.title}<ChevronDown size={16} aria-hidden="true" /></b><small>{category.hint}</small></button>
+      <input type="checkbox" className="nk-switch" aria-label={`Avisos de ${category.title}`} disabled={!active} checked={on}
+        onChange={() => voiceAssistant.updateSettings({ categories: { ...settings.categories, [category.id]: !on } })} /></div>
+    {open && <div id={id} className="nvu-pref-cat-more">
+      <Range title="Volume deste aviso" label={`Volume de ${category.title}`} min={25} value={settings.categoryVolume[category.id]} disabled={!on || !active}
+        onChange={volume => voiceAssistant.updateSettings({ categoryVolume: { ...settings.categoryVolume, [category.id]: volume } })} />
+      <small>{category.example}</small></div>}
+  </div>;
 }
 
 /**
@@ -76,71 +107,49 @@ function SpokenHistory() {
  */
 export function SettingsPanel() {
   const state = useSyncExternalStore(voiceAssistant.subscribe, voiceAssistant.getSnapshot, voiceAssistant.getSnapshot);
-  const radioName = useId(), { settings } = state;
-  const role = assistantRuntime.scope()?.role === 'admin' ? 'admin' : 'driver';
+  const { settings } = state, update = voiceAssistant.updateSettings.bind(voiceAssistant);
+  const role = assistantRuntime.scope()?.role === 'admin' ? 'admin' : 'driver', categories = CATEGORIES_BY_ROLE[role];
   const query = settings.assistant === 'query';   // consulta: os ajustes de fala automática não se aplicam
-  return <div className="nvu-voice-panel nvu-pref">
-    <section className="nvu-pref-section" aria-label="Tipo de assistente"><h3>Tipo de assistente</h3>
-      <AssistantTypeChoice />
-      <p className="nvu-voice-hint">Os ajustes ficam salvos na sua conta, inclusive o volume.</p>
-    </section>
-    <section className="nvu-pref-section" aria-label="Voz e volume"><h3>Voz e volume</h3>
-      <fieldset><legend>Voz</legend><div className="nvu-voice-choice">
-        {(['male', 'female'] as const).map(voice => <label key={voice} className={settings.voice === voice ? 'is-selected' : ''}>
-          <input type="radio" name={radioName} value={voice} checked={settings.voice === voice} onChange={() => voiceAssistant.updateSettings({ voice })} />
-          {voice === 'male' ? 'Masculina' : 'Feminina'}</label>)}
-      </div></fieldset>
-      <label className="nvu-voice-volume"><span>Volume <output>{Math.round(settings.volume * 100)}%</output></span>
-        <input type="range" min="0" max="100" step="5" value={Math.round(settings.volume * 100)} aria-label="Volume do assistente"
-          onChange={event => voiceAssistant.updateSettings({ volume: Number(event.target.value) / 100 })}
-          onPointerUp={() => { if (!state.busy && !state.waiting) voiceAssistant.preview(); }} /></label>
-      <button type="button" className="nvu-voice-preview" disabled={!settings.enabled || state.busy || state.waiting} onClick={() => voiceAssistant.preview()}>
-        <Play size={13} />{state.busy ? 'Reproduzindo…' : state.waiting ? 'Aguardando áudio…' : 'Testar volume'}</button>
-      <p className="nvu-voice-hint">O volume segue uma curva suave: abaixo de 50% a voz fica bem baixa. Use "Testar volume" para ajustar com o volume do aparelho.</p>
-      <label className="nvu-voice-mode">Volume máximo<select aria-label="Volume máximo do assistente" value={settings.maxVolume} onChange={event => voiceAssistant.updateSettings({ maxVolume: Number(event.target.value) })}>
-        {MAX_VOLUMES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-      {state.needsInteraction && <p className="nvu-voice-hint" role="status">Toque em Testar volume para ativar o som.</p>}
-      {state.failed && <p className="nvu-voice-hint" role="status">Áudio indisponível. Tente testar o volume novamente.</p>}
-      {state.busy && <button type="button" className="nvu-voice-preview nvu-voice-stop" onClick={() => assistantRuntime.stopSpeaking()}><Square size={12} />Parar reprodução</button>}
-    </section>
-    <section className="nvu-pref-section" aria-label="Quando falar"><h3>Quando falar</h3>
-      {query && <p className="nvu-voice-hint" role="note" data-testid="query-note">No assistente de consulta nada fala sozinho: os ajustes de fala automática abaixo só valem no interativo.</p>}
-      <label className="nvu-voice-mode">Modo<select aria-label="Frequência do assistente" disabled={query && settings.enabled} value={settings.enabled ? settings.mode : 'disabled'}
-        onChange={event => voiceAssistant.updateSettings(event.target.value === 'disabled' ? { enabled: false } : { enabled: true, mode: event.target.value === 'quiet' ? 'quiet' : 'complete' })}>
-        <option value="complete">Completo</option><option value="quiet">Discreto</option><option value="disabled">Desativado</option></select></label>
-      <p className="nvu-voice-hint">{settings.mode === 'quiet' ? 'Saudações e alertas essenciais.' : 'Saudações e eventos confirmados, com intervalos.'}</p>
-      <div className="nvu-voice-quiet" aria-label="Horário de silêncio">
-        <label className="nvu-voice-check"><input type="checkbox" disabled={query} checked={settings.quietHours.enabled} onChange={() => voiceAssistant.updateSettings({ quietHours: { ...settings.quietHours, enabled: !settings.quietHours.enabled } })} />
-          <span>Horário de silêncio<small>Nesse período só falam avisos críticos e as confirmações do Modo Pro; o resto fica na tela</small></span></label>
-        {settings.quietHours.enabled && <div className="nvu-voice-quiet-times">
-          <label>Das<input type="time" aria-label="Início do silêncio" value={minutesToTime(settings.quietHours.from)} onChange={event => voiceAssistant.updateSettings({ quietHours: { ...settings.quietHours, from: timeToMinutes(event.target.value) } })} /></label>
-          <label>Até<input type="time" aria-label="Fim do silêncio" value={minutesToTime(settings.quietHours.to)} onChange={event => voiceAssistant.updateSettings({ quietHours: { ...settings.quietHours, to: timeToMinutes(event.target.value) } })} /></label></div>}
-      </div>
-      <label className="nvu-voice-mode">Falas automáticas por hora<select aria-label="Limite de falas automáticas por hora" disabled={query} value={settings.hourlyLimit} onChange={event => voiceAssistant.updateSettings({ hourlyLimit: Number(event.target.value) })}>
-        {HOURLY_LIMITS.map(value => <option key={value} value={value}>{value === 0 ? 'Sem limite' : `No máximo ${value}`}</option>)}</select></label>
-      <p className="nvu-voice-hint">Não conta o que você pede, o exemplo nem as confirmações do Modo Pro.</p>
-      <label className="nvu-voice-check"><input type="checkbox" checked={settings.respectPhone} onChange={() => voiceAssistant.updateSettings({ respectPhone: !settings.respectPhone })} />
-        <span>Respeitar o celular<small>Android: não fala em chamada; no silencioso ou Não perturbe só as confirmações do Modo Pro</small></span></label>
-      <label className="nvu-voice-check"><input type="checkbox" disabled={query} checked={settings.context} onChange={() => voiceAssistant.updateSettings({ context: !settings.context })} />
-        <span>Acompanhamento contextual<small>Fala sozinho sobre trabalho, prazo e {role === 'admin' ? 'empresa' : 'a sua operação'}</small></span></label>
-      <NativeProStatus />
-    </section>
-    <section className="nvu-pref-section" aria-label="O que o assistente avisa"><h3>O que o assistente avisa</h3>
-      <p className="nvu-voice-hint">Categorias desligadas só ficam sem voz: tudo continua aparecendo nas consultas.</p>
-      {CATEGORIES_BY_ROLE[role].map(category => {
-        const on = settings.categories[category.id], volume = settings.categoryVolume[category.id];
-        return <div key={category.id} className={`nvu-pref-cat${on && settings.context && !query ? '' : ' is-off'}`} data-category={category.id}>
-          <header><div><strong>{category.title}</strong><small>{category.hint}</small></div>
-            <label className="nvu-voice-check"><input type="checkbox" aria-label={`Avisos de ${category.title}`} disabled={!settings.context || query} checked={on}
-              onChange={() => voiceAssistant.updateSettings({ categories: { ...settings.categories, [category.id]: !on } })} /><span>{on ? 'Ligado' : 'Desligado'}</span></label></header>
-          <label className="nvu-voice-volume"><span>Volume <output>{Math.round(volume * 100)}%</output></span>
-            <input type="range" min="25" max="100" step="5" value={Math.round(volume * 100)} aria-label={`Volume de ${category.title}`} disabled={!on || !settings.context || query}
-              onChange={event => voiceAssistant.updateSettings({ categoryVolume: { ...settings.categoryVolume, [category.id]: Number(event.target.value) / 100 } })} /></label>
-          <small>{category.example}</small>
-        </div>;
-      })}
-    </section>
-    <section className="nvu-pref-section" aria-label="Histórico"><h3>Histórico</h3><SpokenHistory /></section>
+  const [open, setOpen] = useState<string>(categories[0].id);
+  const [from, to] = [settings.quietHours.from, settings.quietHours.to].map(minutesToTime);
+  return <div className="nvu-pref">
+    <div>
+      <section aria-label="Quando ele fala"><h3 className="nk-sec">Quando ele fala</h3><AssistantTypeChoice />
+        {query && <p className="nvu-pref-note" role="note" data-testid="query-note">No assistente de consulta nada fala sozinho: os ajustes de fala automática abaixo só valem no interativo.</p>}</section>
+      <section aria-label="Voz e volume"><h3 className="nk-sec">Voz e volume</h3><div className="nk-card nvu-pref-box">
+        <Choice label="Voz" value={settings.voice} options={[['male', 'Masculina'], ['female', 'Feminina']]} onChange={voice => update({ voice })} />
+        <Range label="Volume do assistente" min={0} value={settings.volume} onChange={volume => update({ volume })} onRelease={() => { if (!state.busy && !state.waiting) voiceAssistant.preview(); }} />
+        <button type="button" className="nk-cut nk-btn2" disabled={!settings.enabled || state.busy || state.waiting} onClick={() => voiceAssistant.preview()}>
+          <Play size={16} />{state.busy ? 'Reproduzindo…' : state.waiting ? 'Aguardando áudio…' : 'Testar volume'}</button>
+        {state.busy && <button type="button" className="nk-link" onClick={() => assistantRuntime.stopSpeaking()}><Square size={13} />Parar reprodução</button>}
+        {state.needsInteraction && <p className="nvu-pref-note" role="status">Toque em Testar volume para ativar o som.</p>}
+        {state.failed && <p className="nvu-pref-note" role="status">Áudio indisponível. Tente testar o volume novamente.</p>}
+        <p className="nvu-pref-label">Volume máximo</p>
+        <Choice label="Volume máximo do assistente" value={settings.maxVolume} options={MAX_VOLUMES} onChange={maxVolume => update({ maxVolume })} />
+        <p className="nvu-pref-note">Abaixo de 50% a voz fica bem baixa. Ajuste junto com o volume do aparelho.</p>
+      </div></section>
+      <section aria-label="Frequência"><h3 className="nk-sec">Frequência</h3><div className="nk-card">
+        <div className="nvu-pref-box"><Choice label="Frequência do assistente" value={settings.mode} options={[['complete', 'Completo'], ['quiet', 'Discreto']]} disabled={query} onChange={mode => update({ mode })} />
+          <p className="nvu-pref-note">{settings.mode === 'quiet' ? 'Saudações e alertas essenciais.' : 'Saudações e eventos confirmados, com intervalos.'}</p></div>
+        <Toggle title="Acompanhamento contextual" hint={`Fala sozinho sobre trabalho, prazo e ${role === 'admin' ? 'empresa' : 'a sua operação'}`} checked={settings.context} disabled={query} onChange={() => update({ context: !settings.context })} />
+        <label className={`nk-row${query ? ' is-off' : ''}`}><span><b>Falas por hora</b><small>Não conta o que você pede nem as confirmações do Modo Pro</small></span>
+          <select aria-label="Limite de falas automáticas por hora" disabled={query} value={settings.hourlyLimit} onChange={event => update({ hourlyLimit: Number(event.target.value) })}>
+            {HOURLY_LIMITS.map(value => <option key={value} value={value}>{value === 0 ? 'Sem limite' : `Até ${value}`}</option>)}</select></label>
+        <Toggle icon={<Moon size={20} />} title="Horário de silêncio" hint={settings.quietHours.enabled ? `Das ${from} às ${to}, só avisos críticos e o Modo Pro` : 'Desligado: pode falar a qualquer hora'} checked={settings.quietHours.enabled} disabled={query}
+          onChange={() => update({ quietHours: { ...settings.quietHours, enabled: !settings.quietHours.enabled } })} />
+        {settings.quietHours.enabled && <div className="nvu-pref-times">
+          <label>Das<input type="time" aria-label="Início do silêncio" value={from} onChange={event => update({ quietHours: { ...settings.quietHours, from: timeToMinutes(event.target.value) } })} /></label>
+          <label>Até<input type="time" aria-label="Fim do silêncio" value={to} onChange={event => update({ quietHours: { ...settings.quietHours, to: timeToMinutes(event.target.value) } })} /></label></div>}
+        <Toggle icon={<Smartphone size={20} />} title="Respeitar o celular" hint="Não fala em chamada; no silencioso, só o Modo Pro" checked={settings.respectPhone} onChange={() => update({ respectPhone: !settings.respectPhone })} />
+        <NativeProStatus />
+      </div></section>
+    </div><div>
+      <section aria-label="O que ele avisa"><h3 className="nk-sec">O que ele avisa</h3><div className="nk-card">
+        {categories.map(category => <CategoryRow key={category.id} category={category} active={settings.context && !query} open={open === category.id} onToggle={() => setOpen(open === category.id ? '' : category.id)} />)}
+      </div><p className="nvu-pref-note">Aviso desligado fica só sem voz: continua na tela.</p></section>
+      <section aria-label="Últimas falas"><h3 className="nk-sec">Últimas falas</h3><SpokenHistory /></section>
+      <p className="nvu-pref-note">Os ajustes ficam salvos na sua conta.</p>
+    </div>
   </div>;
 }
 
@@ -150,7 +159,7 @@ function NativeProStatus() {
   useEffect(() => { let alive = true; void readNativeVoiceStatus().then(value => { if (alive) setStatus(value); }); return () => { alive = false; }; }, []);
   if (!status) return null;
   const when = status.lastDecisionAt > 0 ? new Date(status.lastDecisionAt).toLocaleString('pt-BR') : '';
-  return <p className="nvu-voice-hint" role="status" data-testid="pro-voice-status">Modo Pro (jogo à frente): {status.lastDecision ? `${status.lastDecision} (${when})` : 'ainda sem aviso neste celular.'}</p>;
+  return <p className="nvu-pref-note nk-line" role="status" data-testid="pro-voice-status">Modo Pro (jogo à frente): {status.lastDecision ? `${status.lastDecision} (${when})` : 'ainda sem aviso neste celular.'}</p>;
 }
 
 const TAG_CLASS: Record<1 | 2 | 3, string> = { 3: 'is-high', 2: 'is-mid', 1: 'is-low' };

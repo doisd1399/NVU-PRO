@@ -463,6 +463,9 @@
     "test:voice-offline": "node scripts/test-voice-offline.mjs",
     "test:windows-voice": "node --import tsx --test scripts/test-windows-voice.mts",
     "test:arena-beta-access": "node scripts/test-arena-beta-access.mjs",
+    "test:intelligence-ui": "node scripts/test-intelligence-ui.mjs",
+    "test:intelligence-page-ui": "node scripts/test-intelligence-page-ui.mjs",
+    "test:vehicle-type-rules": "firebase emulators:exec --only firestore --project demo-nvu-v36-4-staging \"node scripts/test-vehicle-type-rules.mjs\"",
     "test:horizontal-r2": "node scripts/test-horizontal-r2.mjs"
   },
   "dependencies": {

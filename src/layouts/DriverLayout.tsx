@@ -680,7 +680,8 @@ export default function DriverLayout() {
             <main className="nvu-native-main flex-1 min-w-0 md:ml-64 flex flex-col min-h-[calc(100vh-3.5rem)] md:min-h-[calc(100vh-4rem)] max-w-full">
               <div
                 className={cn(
-                  "nvu-native-content p-2 sm:p-4 md:p-6 flex-1 w-full max-w-full overflow-hidden",
+                  "nvu-native-content flex-1 w-full max-w-full overflow-hidden",
+                  location.pathname.endsWith("/assistente") ? "portrait:p-0 landscape:p-2 landscape:sm:p-4 landscape:md:p-6" : "p-2 sm:p-4 md:p-6",
                   isDriverHeroRoute && "nvu-native-profile-content",
                 )}
               >

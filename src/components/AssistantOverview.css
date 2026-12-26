@@ -1,75 +1,172 @@
-/* Assistente: painel da empresa e cartão da operação do motorista. Identidade NVU (azul-petróleo), claro/escuro, botões discretos (tonais). */
-.nvu-ov{--ov-teal:#0f7680;--ov-teal-soft:rgba(14,114,128,.09);--ov-teal-line:rgba(14,114,128,.32);--ov-line:#e2e3e4;--ov-card:#fff;--ov-muted:rgba(39,43,44,.62);--ov-red:#d93a40;--ov-amber:#c98400;--ov-green:#1e9ba6;display:grid;gap:10px}
-.dark .nvu-ov{--ov-teal:var(--nvu-accent);--ov-teal-soft:rgba(127,221,230,.09);--ov-teal-line:rgba(127,221,230,.3);--ov-line:var(--nvu-line);--ov-card:var(--nvu-surface);--ov-muted:rgba(245,246,246,.62);--ov-red:#ff7a7f;--ov-amber:#ffc266;--ov-green:var(--nvu-accent)}
-/* Consultas: segmentos sóbrios; o selecionado é só um tom mais forte, sem preenchimento sólido. */
-.nvu-ov-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.nvu-ov-kinds button{min-height:44px;padding:6px;border:1px solid var(--ov-line);border-radius:12px;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:600;line-height:1.2;text-align:center;cursor:pointer}
-.nvu-ov-kinds button.is-on{background:var(--ov-teal-soft);border-color:var(--ov-teal-line);color:var(--ov-teal);font-weight:800}
-/* Cabeçalho da consulta: texto curto + Ouvir. */
-.nvu-ov-head{display:flex;align-items:center;gap:10px;padding:0 2px;min-height:44px}
-.nvu-ov-head>div{flex:1;min-width:0;display:grid;gap:1px}.nvu-ov-head strong{font-size:14px;line-height:1.3;display:flex;align-items:center;gap:8px}
-.nvu-ov-head strong::before{content:"";flex:none;width:8px;height:8px;border-radius:99px;background:#7a8c92}
-.nvu-ov-head.is-urgent strong::before{background:var(--ov-red)}.nvu-ov-head.is-attention strong::before{background:var(--ov-amber)}.nvu-ov-head.is-good strong::before{background:var(--ov-green)}
-.nvu-ov-head small{font-size:11.5px;color:var(--ov-muted)}
-.nvu-ov-listen{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;min-width:44px;padding:4px 12px;border:1px solid var(--ov-teal-line);border-radius:12px;background:transparent;color:var(--ov-teal);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
-.nvu-ov-note{margin:0;font-size:11.5px;line-height:1.4;color:var(--ov-muted)}
-.nvu-ov-empty{margin:0;padding:14px 12px;text-align:center;font-size:13px;color:var(--ov-muted)}
-/* Painel da empresa: quatro indicadores. */
-.nvu-ov-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.nvu-ov-tile{display:grid;gap:1px;justify-items:center;align-content:center;min-height:64px;padding:8px 4px;border:1px solid var(--ov-line);border-radius:12px;background:var(--ov-card);text-align:center}
-.nvu-ov-tile b{font-size:21px;line-height:1.1;font-weight:800}.nvu-ov-tile span{font-size:10.5px;line-height:1.2;color:var(--ov-muted)}
-.nvu-ov-tile.is-urgent{border-color:var(--ov-red)}.nvu-ov-tile.is-urgent b{color:var(--ov-red)}.nvu-ov-tile.is-attention{border-color:var(--ov-amber)}.nvu-ov-tile.is-attention b{color:var(--ov-amber)}
-/* Cartão da operação do motorista. */
-.nvu-ov-hero{display:grid;gap:8px;padding:14px;border:1px solid var(--ov-line);border-left:4px solid var(--ov-teal);border-radius:16px;background:var(--ov-card)}
-.nvu-ov-hero.is-urgent{border-left-color:var(--ov-red)}.nvu-ov-hero.is-attention{border-left-color:var(--ov-amber)}.nvu-ov-hero.is-good{border-left-color:var(--ov-green)}
-.nvu-ov-hero>header{display:flex;align-items:center;justify-content:space-between;gap:8px}.nvu-ov-hero>header small{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ov-muted)}
-.nvu-ov-hero h3{margin:0;font-size:18px;line-height:1.25;font-weight:800}
-/* Itens (principal, secundários e "ver mais") no MESMO formato: situação, título, progresso, informações em colunas, um botão discreto. */
-.nvu-ov-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-.nvu-ov-item{position:relative;display:grid;gap:7px;padding:12px 13px;border:1px solid var(--ov-line);border-left:3px solid var(--ov-line);border-radius:14px;background:var(--ov-card)}
-.nvu-ov-item.is-urgent{border-left-color:var(--ov-red)}.nvu-ov-item.is-attention{border-left-color:var(--ov-amber)}.nvu-ov-item.is-good{border-left-color:var(--ov-green)}.nvu-ov-item.is-info{border-left-color:var(--ov-teal-line)}
-.nvu-ov-item.is-primary{padding:14px;border-left-width:4px}
-.nvu-ov-item>header{display:flex;align-items:center;gap:8px;min-height:20px}.nvu-ov-item>header em{margin-left:auto;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;font-style:normal;color:var(--ov-teal)}.nvu-ov-item>header em.is-quiet{color:var(--ov-muted)}
-.nvu-ov-item h3{margin:0;font-size:16px;line-height:1.3;font-weight:800}.nvu-ov-item>strong{font-size:13.5px;line-height:1.3;font-weight:700}
-.nvu-ov-item p{margin:0;font-size:13px;line-height:1.4}
-.nvu-ov-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:7px;font-size:10.5px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;background:var(--ov-teal-soft);color:var(--ov-teal)}
-.nvu-ov-badge.is-urgent{background:rgba(217,58,64,.12);color:var(--ov-red)}.nvu-ov-badge.is-attention{background:rgba(201,132,0,.13);color:var(--ov-amber)}.nvu-ov-badge.is-good{background:rgba(15,154,134,.13);color:var(--ov-green)}
-.nvu-ov-progress{display:grid;gap:4px}.nvu-ov-bar{display:block;height:7px;border-radius:99px;background:rgba(122,140,146,.25);overflow:hidden}.nvu-ov-bar i{display:block;height:100%;border-radius:99px;background:var(--ov-teal)}
-.is-urgent .nvu-ov-bar i{background:var(--ov-red)}.is-attention .nvu-ov-bar i{background:var(--ov-amber)}.is-good .nvu-ov-bar i{background:var(--ov-green)}
-.nvu-ov-progress small{font-size:12px;color:var(--ov-muted)}.nvu-ov-progress small b{color:inherit;font-weight:800}
-.nvu-ov-facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 14px;margin:0}.nvu-ov-facts>div{display:contents}
-.nvu-ov-facts dt{font-size:11.5px;color:var(--ov-muted)}.nvu-ov-facts dd{margin:0;font-size:12.5px;font-weight:600;overflow-wrap:anywhere}
-.nvu-ov-facts .is-urgent dd{color:var(--ov-red)}.nvu-ov-facts .is-attention dd{color:var(--ov-amber)}
-.nvu-ov-warn{font-size:11.5px;color:var(--ov-amber)}.nvu-ov-item small{font-size:11.5px;color:var(--ov-muted)}.nvu-ov-item small.nvu-ov-warn{color:var(--ov-amber)}
-.nvu-ov-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:2px}
-/* Botão discreto (tonal): borda e texto em azul-petróleo, sem preenchimento forte. */
-.nvu-ov-act{display:inline-flex;align-items:center;gap:2px;min-height:44px;padding:6px 14px;border:1px solid var(--ov-teal-line);border-radius:11px;background:var(--ov-teal-soft);color:var(--ov-teal);font:inherit;font-size:13px;font-weight:700;line-height:1.2;cursor:pointer}
-.nvu-ov-act:hover{background:var(--ov-teal-line)}
-.nvu-ov-quiet{min-height:44px;padding:6px 8px;border:0;background:transparent;color:var(--ov-muted);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.nvu-ov-why{font-size:11.5px;color:var(--ov-muted)}.nvu-ov-why summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.nvu-ov-why p{margin:0 0 6px;font-size:12px}
-.nvu-ov-more{display:inline-flex;align-items:center;gap:6px;justify-self:start;min-height:44px;padding:6px 12px;border:1px solid var(--ov-line);border-radius:12px;background:transparent;color:inherit;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
-.nvu-ov-more[aria-expanded="true"] svg{transform:rotate(180deg)}
-.nvu-ov-extra{display:grid;gap:10px}
-.nvu-ov-period{display:grid;gap:3px;padding:10px 12px;border:1px dashed var(--ov-line);border-radius:12px;font-size:12px}.nvu-ov-period strong{font-size:12px}.nvu-ov-period span{color:var(--ov-muted)}
-.nvu-ov-link{justify-self:start;min-height:44px;padding:4px 2px;border:0;background:transparent;color:var(--ov-teal);font:inherit;font-size:12.5px;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-/* Dica: faixa sutil com ícone, texto curto e ações discretas. */
-.nvu-ov-tip{display:flex;gap:10px;padding:12px 13px;border:1px solid var(--ov-line);border-radius:14px;background:var(--ov-teal-soft)}
-.nvu-ov-tip.is-attention{background:rgba(201,132,0,.08);border-color:rgba(201,132,0,.3)}.nvu-ov-tip.is-good{background:rgba(15,154,134,.08);border-color:rgba(15,154,134,.28)}
-.nvu-ov-tip-icon{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--ov-teal-soft);color:var(--ov-teal)}.nvu-ov-tip.is-attention .nvu-ov-tip-icon{color:var(--ov-amber)}
-.nvu-ov-tip>div{min-width:0;display:grid;gap:3px}.nvu-ov-tip small{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ov-muted)}.nvu-ov-tip small.nvu-ov-tip-evidence{text-transform:none;letter-spacing:0;font-weight:500}
-.nvu-ov-tip strong{font-size:13.5px;line-height:1.3}.nvu-ov-tip p{margin:0;font-size:12.5px;line-height:1.45}
-.nvu-ov-tip-actions{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-top:4px}
-/* Controle compacto do assistente (uma linha) e engrenagem de preferências. */
-.nvu-assistant-bar{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 12px;min-height:52px;border:1px solid #e2e3e4;border-radius:14px;background:#fff}
-.dark .nvu-assistant-bar{background:var(--nvu-surface);border-color:var(--nvu-line)}
-.nvu-assistant-bar-icon{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(14,114,128,.1);color:#0f7680}.dark .nvu-assistant-bar-icon{color:var(--nvu-accent);background:rgba(127,221,230,.1)}
-.nvu-assistant-bar-text{flex:1;min-width:0;display:grid;line-height:1.25}.nvu-assistant-bar-text strong{font-size:13px}.nvu-assistant-bar-text small{font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nvu-assistant-gear{flex:none;display:grid;place-items:center;width:44px;height:44px;border:1px solid #e2e3e4;border-radius:12px;background:transparent;color:inherit;cursor:pointer}.dark .nvu-assistant-gear{border-color:var(--nvu-line)}
-/* Preferências: uma seção por assunto; cada categoria de aviso tem o seu cartão. */
-.nvu-pref{display:grid;gap:12px}
-.nvu-pref-section{display:grid;gap:10px;padding:12px;border:1px solid #e2e3e4;border-radius:14px}.dark .nvu-pref-section{border-color:var(--nvu-line)}
-.nvu-pref-section>h3{margin:0;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
-.nvu-pref-cat{display:grid;gap:8px;padding:10px 12px;border:1px solid #eaeaea;border-radius:12px;background:rgba(14,114,128,.04)}.dark .nvu-pref-cat{border-color:var(--nvu-line);background:rgba(127,221,230,.04)}
-.nvu-pref-cat.is-off{opacity:.62}
-.nvu-pref-cat>header{display:flex;align-items:center;gap:10px}.nvu-pref-cat>header>div{flex:1;min-width:0;display:grid;gap:1px}.nvu-pref-cat strong{font-size:13px}.nvu-pref-cat small{font-size:11.5px;opacity:.72;line-height:1.35}
-.nvu-pref-cat .nvu-voice-volume{margin:0}
+/* Assistente de voz: cartão principal, consultas e preferências. Placas, botões e cores vêm de NvuKit.css (.nk). */
+html:root body .nvu-assistant-page.nvu-central-page .nvu-central-stack { display: block; }
+
+/* ── cartão principal ── */
+.nk .nvu-assistant-bar { background-position: 0 0, 100% 100%, 0 0; }
+.nvu-assistant-bar > header { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.nvu-assistant-bar > header small { display: block; margin-top: 5px; font-size: 13.5px; font-weight: 600; color: var(--nk-mu); }
+.nvu-assistant-wave { display: flex; align-items: center; justify-content: center; gap: clamp(3px, 1vw, 6px); height: 56px; margin: 16px 0; }
+.nvu-assistant-wave > i { width: 4px; border-radius: 4px; background: var(--nk-bar); }
+.nvu-assistant-bar[data-on="false"] .nvu-assistant-wave > i { background: var(--nk-mu); opacity: .3; transform: scaleY(.35); }
+.nvu-assistant-bar[data-speaking="true"] .nvu-assistant-wave > i { animation: nvu-wave 900ms ease-in-out infinite alternate; }
+@keyframes nvu-wave { from { transform: scaleY(.45); } to { transform: scaleY(1); } }
+.nvu-assistant-actions { display: grid; grid-template-columns: minmax(0, 1fr) 52px; gap: 8px; }
+.nk .nvu-assistant-gear { min-height: 50px; padding: 0; }
+.nvu-assistant-bar > .nvu-ov-note { margin-top: 11px; }
+.nvu-assistant-auto { margin-top: 10px; }
+
+/* ── consultas ── */
+.nvu-ov { display: grid; gap: 10px; margin-top: 16px; }
+.nk .nvu-ov-kinds > button { min-height: 48px; }
+.nvu-ov-head { min-height: 20px; padding: 2px 2px 0; }
+.nvu-ov-head > div { display: grid; gap: 1px; }
+.nvu-ov-head strong { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 700; line-height: 1.3; }
+.nvu-ov-head strong::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--nk-mu); }
+.nvu-ov-head.is-urgent strong::before { background: var(--nk-re); }
+.nvu-ov-head.is-attention strong::before { background: var(--nk-wa); }
+.nvu-ov-head.is-good strong::before { background: var(--nk-teal); }
+.nvu-ov-head small, .nvu-ov-note { font-size: 13px; line-height: 1.4; color: var(--nk-mu); }
+.nvu-ov-empty { padding: 18px 12px; text-align: center; font-size: 14.5px; color: var(--nk-mu); }
+.nvu-ov-list, .nvu-ov-extra { display: grid; gap: 10px; }
+.nvu-ov-item, .nvu-ov-hero, .nvu-ov-tip, .nvu-ov-period, .nvu-ov-tile {
+  --c: 11px; --e: var(--nk-ed); position: relative; border: 1px solid var(--e);
+  clip-path: polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c));
+  background:
+    linear-gradient(135deg,transparent calc(50% - .75px),var(--e) 0 calc(50% + .75px),transparent 0) 0 0/var(--c) var(--c) no-repeat border-box,
+    linear-gradient(135deg,transparent calc(50% - .75px),var(--e) 0 calc(50% + .75px),transparent 0) 100% 100%/var(--c) var(--c) no-repeat border-box,
+    var(--nk-fill) border-box;
+}
+.nvu-ov-item { display: grid; gap: 8px; padding: 14px; }
+.nvu-ov-hero { display: grid; gap: 9px; padding: 15px 14px; }
+.nvu-ov-item > header, .nvu-ov-hero > header { display: flex; align-items: center; gap: 10px; }
+.nvu-ov-hero > header { justify-content: space-between; }
+.nvu-ov-hero > header small { font-size: 13px; font-weight: 600; color: var(--nk-mu); }
+.nvu-ov-item > header em { margin-left: auto; font-size: 13px; font-style: normal; font-weight: 700; color: var(--nk-teal); }
+.nvu-ov-item > header em.is-quiet { color: var(--nk-mu); }
+.nvu-ov :is(.nvu-ov-item, .nvu-ov-hero) h3 { font: italic 800 20px/1.15 var(--rh-saira, "Saira NVU", "Saira", sans-serif); font-stretch: 82%; color: var(--nk-tx); overflow-wrap: anywhere; }
+.nvu-ov-item > strong { font-size: 15px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.nvu-ov-item p { font-size: 14px; line-height: 1.4; color: var(--nk-mu); }
+.nvu-ov-item > small { font-size: 13px; color: var(--nk-mu); }
+.nvu-ov-badge { display: inline-flex; align-items: center; padding: 4px 9px; border: 1px solid var(--nk-ed); border-radius: 7px; background: var(--nk-in); font-size: 12.5px; font-weight: 700; line-height: 1.2; color: var(--nk-teal); }
+.nvu-ov-badge.is-urgent { color: var(--nk-re); border-color: color-mix(in srgb,var(--nk-re) 50%,transparent); }
+.nvu-ov-badge.is-attention { color: var(--nk-wa); border-color: var(--nk-we); background: var(--nk-wf); }
+.nvu-ov-progress { display: grid; gap: 6px; }
+.nvu-ov-bar { display: block; height: 7px; border-radius: 7px; background: var(--nk-tr); overflow: hidden; }
+.nvu-ov-bar i { display: block; height: 100%; border-radius: 7px; background: var(--nk-bar); }
+.nvu-ov-progress small { font-size: 13px; color: var(--nk-mu); }
+.nvu-ov-progress small b { font-weight: 800; color: var(--nk-tx); }
+.nvu-ov-facts { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 4px 14px; }
+.nvu-ov-facts > div { display: contents; }
+.nvu-ov-facts dt { font-size: 13px; color: var(--nk-mu); }
+.nvu-ov-facts dd { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.nvu-ov-facts .is-urgent dd { color: var(--nk-re); }
+.nvu-ov-facts .is-attention dd, .nvu-ov-item .nvu-ov-warn { color: var(--nk-wa); }
+.nvu-ov-actions, .nvu-ov-tip-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 2px; }
+.nk .nvu-ov-act { min-height: 44px; padding: 6px 16px; border: 1px solid var(--nk-ea); border-radius: 9px; background: var(--nk-in); font-weight: 700; font-size: 14px; text-align: center; }
+.nk .nvu-ov-act > span { color: var(--nk-teal); }
+.nk .nvu-ov-quiet { min-height: 44px; padding: 6px 4px; font-size: 13.5px; font-weight: 600; color: var(--nk-mu); }
+.nvu-ov-why { font-size: 13px; color: var(--nk-mu); }
+.nvu-ov-why summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; cursor: pointer; }
+.nvu-ov-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.nvu-ov-tile { --c: 9px; display: grid; gap: 6px; padding: 12px 13px; }
+.nvu-ov-tile b { font: italic 800 28px/1 var(--rh-saira, "Saira NVU", "Saira", sans-serif); font-stretch: 82%; font-variant-numeric: tabular-nums; }
+.nvu-ov-tile span { order: -1; font-size: 13px; font-weight: 600; color: var(--nk-mu); }
+.nvu-ov-tile.is-urgent { --e: color-mix(in srgb,var(--nk-re) 50%,transparent); }
+.nvu-ov-tile.is-urgent b { color: var(--nk-re); }
+.nvu-ov-tile.is-attention { --e: var(--nk-we); }
+.nvu-ov-tile.is-attention b { color: var(--nk-wa); }
+.nk .nvu-ov-more, .nk .nvu-ov-link { justify-self: start; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 4px 2px; font-size: 14px; font-weight: 700; color: var(--nk-teal); }
+.nvu-ov-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.nvu-ov-period { display: grid; gap: 4px; padding: 13px 14px; font-size: 13.5px; }
+.nvu-ov-period span { color: var(--nk-mu); }
+.nvu-ov-tip { display: flex; gap: 12px; padding: 14px; }
+.nvu-ov-tip-icon { flex: none; padding-top: 1px; color: var(--nk-teal); }
+.nvu-ov-tip.is-attention .nvu-ov-tip-icon { color: var(--nk-wa); }
+.nvu-ov-tip > div { min-width: 0; display: grid; gap: 4px; }
+.nvu-ov-tip small { font-size: 13px; font-weight: 600; color: var(--nk-mu); }
+.nvu-ov-tip strong { font-size: 15px; font-weight: 700; line-height: 1.3; }
+.nvu-ov-tip p { font-size: 13.5px; line-height: 1.45; color: var(--nk-mu); }
+
+/* ── folhas da página (preferências e situação detalhada) ── */
+.nvu-voice-sheet.nk-sheet { background: #f4f6f6; color: var(--nk-tx); max-height: 94dvh; font-size: 14px; }
+.dark .nvu-voice-sheet.nk-sheet { background: #1b1f20; }
+.nk-sheet .nvu-voice-sheet-head { align-items: center; padding: 18px 16px 6px; }
+html:root .nk-sheet .nvu-voice-sheet-head h2 { font: italic 800 24px/1.1 var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; font-stretch: 80% !important; letter-spacing: 0; text-transform: uppercase; color: var(--nk-tx); }
+.nk-sheet .nvu-voice-sheet-head p { font-size: 14px; opacity: 1; color: var(--nk-mu); }
+.nk-sheet .nvu-voice-sheet-close { width: 44px; height: 44px; background: none !important; color: var(--nk-mu); }
+.nk-sheet .nvu-voice-sheet-close svg { width: 23px; height: 23px; }
+.nk-sheet .nvu-voice-sheet-body { padding: 0 16px 24px; }
+.nk-sheet .nvu-voice-panel { font-size: 13.5px; }
+.nk-sheet :is(.nvu-voice-card, .nvu-voice-details li, .nvu-voice-plain li, .nvu-voice-digest-grid > div, .nvu-voice-tabs, .nvu-voice-batch) { border-color: var(--nk-ed); background: var(--nk-in); }
+.nk-sheet .nvu-voice-tabs { padding: 4px; border-radius: 0; }
+.nk-sheet .nvu-voice-tabs button { min-height: 42px; border-radius: 0; font-size: 14px; font-weight: 700; text-align: center; opacity: 1; color: var(--nk-mu); }
+.nk-sheet .nvu-voice-preview { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; margin-top: 10px; border: 1px solid var(--nk-ea); background: var(--nk-in); color: var(--nk-tx); font-weight: 700; font-size: 14px; text-align: center; }
+.nk-sheet .nvu-voice-preview:disabled { opacity: .45; }
+.nk-sheet .nvu-voice-preview svg { color: var(--nk-teal); }
+.nk-sheet .nvu-voice-tabs button.is-selected { background: var(--nk-on); color: var(--nk-tx); box-shadow: inset 0 -2px 0 var(--nk-teal); }
+.nk-sheet .nvu-voice-card { font-size: 13.5px; }
+.nk-sheet .nvu-voice-card strong { font-size: 15px; }
+.nk-sheet .nvu-voice-card > span { opacity: 1; }
+.nk-sheet .nvu-voice-tag { font-size: 12px; text-transform: none; letter-spacing: 0; }
+.nk-sheet .nvu-voice-open { min-height: 42px; border-color: var(--nk-ea); background: var(--nk-in); color: var(--nk-tx); font-size: 13.5px; }
+html:root .nk-sheet .nvu-voice-open.is-primary { border-color: transparent; background: var(--nk-btn); color: var(--nk-bt); }
+
+.nvu-pref > div > section:first-child > .nk-sec { margin-top: 10px; }
+.nvu-pref-types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nvu-pref-types > label { position: relative; display: grid; align-content: start; gap: 4px; padding: 13px; cursor: pointer; }
+.nk .nvu-pref-types > .is-selected { --e: var(--nk-teal); --f: var(--nk-hero); }
+.nvu-pref-types input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.nvu-pref-types > label:has(input:focus-visible) { outline: 2px solid var(--nk-teal); outline-offset: -4px; }
+.nvu-pref-types svg { margin-bottom: 5px; color: var(--nk-mu); }
+.nvu-pref-types > .is-selected svg { color: var(--nk-teal); }
+.nvu-pref-types strong { font-size: 15px; font-weight: 700; }
+.nvu-pref-types small { font-size: 13px; line-height: 1.35; color: var(--nk-mu); }
+.nvu-pref-box { display: grid; gap: 14px; padding: 14px; }
+.nvu-pref-box > .nk-seg > label { flex: 1 1 auto; white-space: nowrap; }
+.nvu-pref-box > .nk-link { justify-self: center; }
+.nvu-pref-label { margin-bottom: -6px; font-size: 13.5px; font-weight: 700; color: var(--nk-mu); }
+.nvu-pref-note { font-size: 13px; line-height: 1.4; color: var(--nk-mu); }
+section > .nvu-pref-note, .nvu-pref > div > .nvu-pref-note { margin: 10px 2px 0; }
+.nk-card > .nvu-pref-note { padding: 13px; }
+.nvu-pref-box > .nvu-pref-note { padding: 0; }
+.nvu-pref-box + .nk-row { border-top: 1px solid var(--nk-ed); }
+.nvu-pref .nk-row { cursor: pointer; }
+.nvu-pref li.nk-row, .nvu-pref div.nk-row { cursor: default; }
+.nvu-pref .nk-row.is-off { opacity: .55; }
+.nvu-pref-range { display: grid; gap: 4px; }
+.nvu-pref-range > span { display: flex; justify-content: space-between; font-weight: 700; }
+.nvu-pref-range output { font-variant-numeric: tabular-nums; }
+.nvu-pref-range input { appearance: none; -webkit-appearance: none; width: 100%; height: 36px; margin: 0; background: none; cursor: pointer; }
+.nvu-pref-range input::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: var(--nk-bar) 0 0/var(--v) 100% no-repeat, var(--nk-tr); }
+.nvu-pref-range input::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border: 3px solid var(--nk-teal2); border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgba(0,0,0,.35); }
+.nvu-pref-range input:disabled { opacity: .45; cursor: default; }
+.nvu-pref select, .nvu-pref input[type="time"] { min-height: 42px; padding: 4px 10px; border: 1px solid var(--nk-ed); border-radius: 9px; background: var(--nk-in); color: var(--nk-tx); font: 700 14px/1.2 var(--rh-ui, "Urbanist", sans-serif); }
+.nvu-pref select option { color: #181b1c; background: #fff; }
+.dark .nvu-pref input[type="time"] { color-scheme: dark; }
+.nvu-pref-times { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 13px 13px; }
+.nvu-pref-times label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--nk-mu); }
+.nk .nvu-pref-wide { display: flex; width: 100%; }
+.nvu-pref-cat + .nvu-pref-cat { border-top: 1px solid var(--nk-ed); }
+.nvu-pref-cat > .nk-row { padding-block: 4px; }
+.nvu-pref-cat > .nk-row > button { flex: 1; min-width: 0; min-height: 52px; }
+.nk .nvu-pref-cat .nk-row b { display: flex; align-items: center; gap: 6px; }
+.nvu-pref-cat b > svg { color: var(--nk-mu); }
+.nvu-pref-cat [aria-expanded="true"] b > svg { transform: rotate(180deg); }
+.nvu-pref-cat.is-off > .nk-row > button { opacity: .6; }
+.nvu-pref-cat-more { display: grid; gap: 4px; padding: 0 13px 14px; }
+.nvu-pref-cat-more .nvu-pref-range > span { font-size: 13.5px; font-weight: 600; color: var(--nk-mu); }
+.nvu-pref-cat-more small { font-size: 13px; color: var(--nk-mu); }
+
+@media (max-width: 359px) { .nvu-pref-types { grid-template-columns: 1fr; } .nk .nvu-ov-kinds > button { font-size: 13px; } }
+
+/* ── deitado e Windows: cartão à esquerda, consultas à direita; preferências num painel lateral de duas colunas ── */
+@media (orientation: landscape) and (min-width: 720px) {
+  html:root body .nvu-assistant-page.nvu-central-page .nvu-central-stack { max-width: 1140px; }
+  .nvu-assistant-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 0 clamp(18px, 2.4vw, 32px); align-items: start; }
+  .nvu-assistant-cols .nvu-ov { margin-top: 0; }
+  .nvu-voice-sheet-overlay:has(> .nk-sheet.is-prefs) { align-items: stretch; justify-content: flex-end; }
+  .nvu-voice-sheet.nk-sheet.is-prefs { max-width: 860px; max-height: none; border-radius: 0; border-left: 1px solid var(--nk-ea); }
+  .nk-sheet.is-prefs .nvu-voice-sheet-head { padding: 22px 28px 4px; }
+  .nk-sheet.is-prefs .nvu-voice-sheet-body { padding: 0 28px 28px; }
+  .nvu-pref { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 26px; align-items: start; }
+}

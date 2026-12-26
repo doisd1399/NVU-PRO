@@ -30,13 +30,6 @@
 .nvu-chat-field{display:grid;gap:4px;font-size:11px;color:var(--chat-muted)}.nvu-chat-field textarea{border:1px solid var(--chat-line);border-radius:12px;background:var(--chat-soft);min-height:120px}
 .nvu-chat-count{font-size:10px;color:var(--chat-muted)}.nvu-chat-compose-sheet{display:grid;gap:8px}.nvu-chat-sheet-actions{display:flex;justify-content:flex-end;gap:8px}
 /* Página do assistente */
-.nvu-assistant-status{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--chat-line);border-radius:16px;background:var(--chat-soft);color:var(--chat-text)}
-.nvu-assistant-status>div{display:grid;gap:2px;flex:1;min-width:0}.nvu-assistant-status strong{font-size:14px}.nvu-assistant-status small{font-size:11px;color:var(--chat-muted)}
-.nvu-assistant-status-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:12px;background:#1e9ba61f;color:var(--chat-accent-text)}
-.nvu-assistant-body{display:grid;gap:10px}.nvu-assistant-page .nvu-voice-panel{display:grid;gap:10px;font-size:13px;color:var(--chat-text)}
-.nvu-assistant-page .nvu-voice-card{font-size:12.5px}.nvu-assistant-page .nvu-voice-card strong{font-size:14px}.nvu-assistant-page .nvu-voice-card-actions .nvu-voice-open{font-size:12.5px;padding:6px 8px}
-.nvu-assistant-page .nvu-voice-form legend,.nvu-assistant-page .nvu-voice-volume,.nvu-assistant-page .nvu-voice-mode,.nvu-assistant-page .nvu-voice-check{font-size:13px}
-.nvu-assistant-page .nvu-voice-hint,.nvu-assistant-page .nvu-voice-check small{font-size:11.5px}
 
 /* Ações compactas (só ícones) no diretório e na conversa. */
 .nvu-chat-actions-card{display:inline-flex;align-items:center;gap:2px;flex:none;padding:3px;border:1px solid var(--chat-line);border-radius:14px;background:var(--chat-soft)}

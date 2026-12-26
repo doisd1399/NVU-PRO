@@ -1,1270 +1,279 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  Check,
-  ChevronRight,
-  Copy,
-  Plus,
-  Sparkles,
-  X,
-} from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, Flag, History, Mic, Pause, Play, Plus, Route, TriangleAlert, Users } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAutomaticOperations } from "../../contexts/AutomaticOperationsProvider";
+import { useOperationalStore } from "../../context/AppContext";
+import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
+import { categoryOf, vehicleTypeOf } from "../../lib/vehicleType";
+import { GestaoThemeMarker, gxRoot } from "../common/GestaoThemeMarker";
+import { PageHeader } from "../partnerships/shared";
+import { VehicleSilhouette, VehicleTypeSheet, VehicleTypeTiles } from "../fleet/VehicleType";
 import { OperationalQueuesManager } from "../admin/OperationalQueuesManager";
 import { queueError } from "../operations/OperationalQueueUI";
-import type {
-  DriverQueueView,
-  QueueCatalog,
-  OperationalQueue,
-} from "../../../functions/src/operationalQueueModel";
-import {
-  labels,
-  bodies,
-  kinds,
-  ordered,
-  type Target,
-  type FleetRule,
-  type Transport,
-  type Work,
-} from "../../../functions/src/intelligenceModel";
+import type { DriverQueueView, OperationalQueue, QueueCatalog } from "../../../functions/src/operationalQueueModel";
+import { kinds, labels, type FleetRule, type Transport } from "../../../functions/src/intelligenceModel";
+import { Avatar, KindCounts, LinkRow, Pick, RoadLines, Section, Segments, Shift, Stepper, Stop, SwitchRow } from "./parts";
+import { initial, move, plural, readDraft, STEPS, toggle, type Draft } from "./missionDraft";
+import { MissionWizard } from "./MissionWizard";
 import "./Intelligence.css";
 
-type Draft = {
-  name: string;
-  manual: boolean;
-  targets: Target[];
-  types: Transport[];
-  fleet: Record<Transport, FleetRule>;
-  audience: "all" | "selected" | "new";
-  driverIds: string[];
-  newcomers: boolean;
-  repeat: boolean;
-  operations: Work[];
-  order: "alternate" | "group" | "manual";
-  step: number;
-};
-const toggle = <T,>(list: T[], v: T) =>
-  list.includes(v) ? list.filter((t) => t !== v) : [...list, v];
-const pad = (v: number) => String(v).padStart(2, "0");
-const move = <T,>(items: T[], i: number, d: number) => {
-  const list = [...items];
-  list.splice(i + d, 0, ...list.splice(i, 1));
-  return list;
-};
-const count = (n: number) => (n === 1 ? "1 operação" : n + " operações");
-function NumberBox({
-  label,
-  value,
-  onChange,
-  stepper = false,
-}: {
-  label: string;
-  value: number;
-  onChange: (n: number) => void;
-  stepper?: boolean;
+type Page = "home" | "edit" | "progress" | "types" | { mission: string };
+const ROUTE_PREVIEW = 4;
+
+/** Missões e Assistente de voz são duas abas da mesma página da gestão. */
+export function IntelligenceTabs({ value, onChange }: { value: "missions" | "voice"; onChange: (tab: "missions" | "voice") => void }) {
+  return <nav className="ni-tabs" aria-label="NVU Intelligence"><Segments label="Seções do NVU Intelligence" value={value} onChange={onChange}
+    options={[{ id: "missions", label: "Missões", icon: <Route size={18} /> }, { id: "voice", label: "Assistente de voz", icon: <Mic size={18} /> }]} /></nav>;
+}
+
+/** Veículos de uma missão ativa, por tipo. Só salva quando todos os escolhidos têm o tipo certo. */
+function MissionFleet({ queue, catalog, typeOf, setType, save }: {
+  queue: OperationalQueue; catalog: QueueCatalog; typeOf: (id: string) => Transport | "";
+  setType: (id: string, type: Transport) => Promise<void>; save: (action: string, input: object) => void;
 }) {
-  return (
-    <div className="ni-number">
-      {stepper && (
-        <button
-          aria-label={"Diminuir " + label}
-          disabled={value <= 1}
-          onClick={() => onChange(value - 1)}
-        >
-          −
-        </button>
-      )}
-      <input
-        type="text"
-        inputMode="numeric"
-        aria-label={label}
-        value={value || ""}
-        onFocus={(e) => e.target.select()}
-        onChange={(e) =>
-          onChange(Number(e.target.value.replace(/\D/g, "").slice(0, 4)))
-        }
-        onBlur={() => {
-          if (!value) onChange(1);
-        }}
-      />
-      {stepper && (
-        <button
-          aria-label={"Aumentar " + label}
-          disabled={value >= 9999}
-          onClick={() => onChange(value + 1)}
-        >
-          +
-        </button>
-      )}
-    </div>
-  );
+  const [fleet, change] = useState(queue.mission!.fleet), [asking, setAsking] = useState("");
+  const used = kinds.filter((k) => !!fleet[k]);
+  const idsOf = (k: Transport) => fleet[k]!.vehicles.filter((id) => catalog.vehicles.some((v) => v.id === id));
+  const wrong = used.reduce((n, k) => n + idsOf(k).filter((id) => typeOf(id) !== k).length, 0);
+  const vehicle = catalog.vehicles.find((v) => v.id === asking);
+  return <>
+    <Section title="Veículos" note="Vale para as próximas operações" />
+    {used.map((k) => {
+      const rule = fleet[k]!, ids = idsOf(k);
+      const set = (patch: Partial<FleetRule>) => change({ ...fleet, [k]: { ...rule, vehicles: ids, ...patch } });
+      const list = catalog.vehicles.filter((v) => typeOf(v.id) === k || ids.includes(v.id) || !typeOf(v.id));
+      return <div key={k} className="ni-block">
+        <h3 className="ni-kind"><VehicleSilhouette type={k} height={19} />{labels[k]}</h3>
+        <div className="nk-card">
+          {list.map((v) => { const type = typeOf(v.id); return <Pick key={v.id} title={v.name} on={ids.includes(v.id)}
+            tag={!type ? "Sem tipo" : type !== k ? `É ${labels[type]}` : undefined}
+            onClick={() => (!type ? setAsking(v.id) : set({ vehicles: toggle(ids, v.id) }))} />; })}
+          {ids.length > 1 && <SwitchRow title="Manter o mesmo veículo" hint="Por motorista" on={!!rule.minimum} onChange={(on) => set({ minimum: on ? 3 : 0 })} />}
+          {ids.length > 1 && !!rule.minimum && <div className="nk-row"><span><b>Operações até poder trocar</b></span>
+            <Stepper label={labels[k] + " meta"} value={rule.minimum} onChange={(minimum) => set({ minimum })} /></div>}
+        </div></div>;
+    })}
+    {wrong > 0 && <p className="nk-wa ni-note" role="status">{plural(wrong, "veículo escolhido está", "veículos escolhidos estão")} sem tipo ou com outro tipo. Informe o tipo ou desmarque para salvar.</p>}
+    <button type="button" className="nk-cut nk-btn2 ni-gap" disabled={wrong > 0} onClick={() => save("missionFleet", { queueId: queue.id, fleet })}>Salvar veículos</button>
+    {vehicle && <VehicleTypeSheet name={vehicle.name} confirmLabel="Salvar tipo" onClose={() => setAsking("")} onSave={async (type) => {
+      await setType(vehicle.id, type);
+      // Sai de onde não combina e entra na lista do próprio tipo, se a missão usa esse tipo.
+      change((now) => Object.fromEntries(Object.entries(now).map(([k, rule]) => [k, { ...rule!, vehicles: k === type ? [...new Set([...rule!.vehicles, vehicle.id])] : rule!.vehicles.filter((id) => id !== vehicle.id) }])));
+      setAsking("");
+    }} />}
+  </>;
 }
-function Pick({
-  title,
-  hint,
-  yes,
-  onClick,
-}: {
-  title: string;
-  hint?: string;
-  yes: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button className="ni-row" aria-pressed={yes} onClick={onClick}>
-      <span>
-        {title}
-        {hint && <small>{hint}</small>}
-      </span>
-      <i>{yes && <Check size={15} />}</i>
-    </button>
-  );
+
+/** "Que tipo é cada veículo?": resolve de uma vez os veículos cadastrados antes dos tipos existirem. */
+function ClassifyVehicles({ vehicles, onSave, onBack }: { vehicles: { id: string; name: string }[]; onSave: (types: [string, Transport][]) => void; onBack: () => void }) {
+  const [picked, setPicked] = useState<Record<string, Transport>>({});
+  const ready = vehicles.filter((v) => picked[v.id]);
+  return <div className="ni-wizard">
+    <header className="ni-top"><button type="button" className="nk-icon" aria-label="Voltar" onClick={onBack}><ArrowLeft size={22} /></button></header>
+    <h1 className="nk-h ni-q">Que tipo é cada veículo?</h1><p className="nk-mu ni-hint">Você só precisa informar uma vez. Vale para a frota e para as missões.</p>
+    <div className="ni-body"><div className="nk-card ni-classify">
+      {vehicles.map((v) => <div key={v.id}><p><b>{v.name}</b>{picked[v.id] ? <Check size={18} aria-hidden="true" /> : <small className="nk-wa">Falta o tipo</small>}</p>
+        <VehicleTypeTiles compact label={`Tipo de ${v.name}`} value={picked[v.id] || ""} onChange={(type) => setPicked({ ...picked, [v.id]: type })} /></div>)}
+    </div></div>
+    <footer className="ni-foot"><p><b>{ready.length} de {vehicles.length} {vehicles.length === 1 ? "definido" : "definidos"}</b><span>Você pode terminar depois</span></p>
+      <button type="button" className="nk-btn" disabled={!ready.length} onClick={() => onSave(ready.map((v) => [v.id, picked[v.id]]))}>{ready.length ? `Salvar ${plural(ready.length, "veículo", "veículos")}` : "Escolha os tipos"}</button></footer>
+  </div>;
 }
-function MissionFleet({
-  queue,
-  catalog,
-  save,
-}: {
-  queue: OperationalQueue;
-  catalog: QueueCatalog;
-  save: (action: string, input: object) => void;
-}) {
-  const [fleet, change] = useState(queue.mission!.fleet);
-  const selected = kinds.filter((k) => !!fleet[k]);
-  return (
-    <details>
-      <summary>Veículos por tipo</summary>
-      <p>As mudanças valem para as próximas operações.</p>
-      {selected.map((k) => {
-        const rule = fleet[k]!;
-        const ids = rule.vehicles.filter((id) =>
-          catalog.vehicles.some((v) => v.id === id),
-        );
-        const set = (patch: Partial<FleetRule>) =>
-          change({ ...fleet, [k]: { ...rule, vehicles: ids, ...patch } });
-        return (
-          <div key={k}>
-            <h3>{labels[k]}</h3>
-            {catalog.vehicles.map((v) => (
-              <Pick
-                key={v.id}
-                title={v.name}
-                yes={ids.includes(v.id)}
-                onClick={() => set({ vehicles: toggle(ids, v.id) })}
-              />
-            ))}
-            {ids.length > 1 && (
-              <Pick
-                title="Permanência no veículo"
-                yes={!!rule.minimum}
-                onClick={() => set({ minimum: rule.minimum ? 0 : 3 })}
-              />
-            )}
-            {ids.length > 1 && !!rule.minimum && (
-              <div className="ni-row">
-                Operações para trocar
-                <NumberBox
-                  stepper
-                  label={labels[k] + " meta"}
-                  value={rule.minimum}
-                  onChange={(minimum) => set({ minimum })}
-                />
-              </div>
-            )}
-          </div>
-        );
-      })}
-      <button
-        className="ni-link"
-        onClick={() => save("missionFleet", { queueId: queue.id, fleet })}
-      >
-        Salvar veículos
-      </button>
-    </details>
-  );
-}
-function Shift({
-  index,
-  total,
-  change,
-}: {
-  index: number;
-  total: number;
-  change: (d: number) => void;
-}) {
-  return (
-    <div className="ni-move">
-      <button
-        aria-label={"Subir " + (index + 1)}
-        disabled={!index}
-        onClick={() => change(-1)}
-      >
-        <ArrowUp size={17} />
-      </button>
-      <button
-        aria-label={"Descer " + (index + 1)}
-        disabled={index === total - 1}
-        onClick={() => change(1)}
-      >
-        <ArrowDown size={17} />
-      </button>
-    </div>
-  );
-}
-function initial(cat: QueueCatalog, manual: boolean, bus: boolean): Draft {
-  const queues = cat.settings.queues.filter(
-    (q) => q.mission && q.state !== "archived",
-  );
-  const prev = queues.at(-1);
-  let n = queues.length + 1;
-  while (cat.folders.some((f) => f.name === "Missão " + pad(n))) n++;
-  const fleet = {} as Draft["fleet"];
-  for (const kind of kinds) {
-    const rule = queues
-      .slice()
-      .reverse()
-      .find((q) => q.mission?.fleet[kind])?.mission?.fleet[kind];
-    fleet[kind] = {
-      vehicles: rule
-        ? rule.vehicles.filter((id) => cat.vehicles.some((v) => v.id === id))
-        : cat.vehicles.length === 1
-          ? [cat.vehicles[0].id]
-          : [],
-      minimum: rule?.minimum || 0,
-    };
-  }
-  return {
-    manual,
-    step: 1,
-    types: bus ? ["onibus"] : [],
-    targets: bus ? [target("onibus", "Passageiros")] : [],
-    fleet,
-    name: "Missão " + pad(n),
-    audience:
-      prev?.audience === "selected" && !prev.driverIds.length
-        ? "new"
-        : prev?.audience || "all",
-    driverIds:
-      prev?.driverIds.filter((id) => cat.drivers.some((d) => d.id === id)) ||
-      [],
-    newcomers: prev?.mission?.newcomers ?? true,
-    repeat: !!cat.settings.plan?.repeat,
-    order: manual ? "manual" : "alternate",
-    operations: [],
-  };
-}
-function target(kind: Transport, item: string): Target {
-  return {
-    kind,
-    item,
-    count: 1,
-    trips: kind === "carreta" ? 12 : kind === "truck" ? 6 : 8,
-    days: kind === "carreta" ? 4 : kind === "truck" ? 2 : 3,
-  };
-}
-const headings = [
-  "",
-  "Quais tipos de transporte?",
-  "Quais veículos autorizar?",
-  "Quais modelos e reboques?",
-  "Quem recebe a missão?",
-  "Quantas operações de cada?",
-  "Viagens e prazo",
-  "Organize sua missão",
-  "Ao concluir o plano",
-  "Revise sua missão",
-];
-const hints = [
-  "",
-  "Combine os tipos na mesma missão.",
-  "Escolha uma vez por tipo. Vários motoristas podem usar o mesmo modelo.",
-  "Inclua apenas os itens desta missão.",
-  "Cada motorista avança no próprio ritmo.",
-  "Defina quantas vezes cada item entra nesta missão.",
-  "A meta e o prazo em dias valem para cada operação da linha.",
-  "Todas as operações ficam em uma só sequência.",
-  "Esta regra vale para o plano inteiro.",
-  "Ao ativar, cada motorista recebe a próxima operação em Trabalhos.",
-];
-type Page = "home" | "edit" | "progress" | "missions";
-export function Intelligence({
-  companyName,
-  bus,
-  onVoice,
-}: {
-  companyName: string;
-  bus: boolean;
-  onVoice: () => void;
-}) {
-  const api = useAutomaticOperations(),
-    navigate = useNavigate();
-  const [catalog, setCatalog] = useState<QueueCatalog>(),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  const [page, setPage] = useState<Page>("home"),
-    [legacy, setLegacy] = useState(false);
-  const [progress, setProgress] = useState<DriverQueueView>(),
-    [asset, setAsset] = useState<Transport>(),
-    [model, setModel] = useState("");
-  const [enable, setEnable] = useState(false),
-    [approved, setApproved] = useState(false);
-  const [all, setAll] = useState(false);
+
+export function Intelligence({ companyName, simulator = "", bus, onVoice }: { companyName: string; simulator?: string; bus: boolean; onVoice: () => void }) {
+  const api = useAutomaticOperations(), navigate = useNavigate(), wide = useHorizontalLayout();
+  const { vehicles: fleetVehicles, updateVehicle, users } = useOperationalStore();
+  const [catalog, setCatalog] = useState<QueueCatalog>(), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const [page, setPage] = useState<Page>("home"), [legacy, setLegacy] = useState(false), [progress, setProgress] = useState<DriverQueueView>();
+  const [enable, setEnable] = useState(false), [approved, setApproved] = useState(false), [sorting, setSorting] = useState(false);
+  /** Tipos informados aqui que a frota ainda não devolveu (o cadastro recém-criado chega um instante depois). */
+  const [justTyped, setJustTyped] = useState<Record<string, Transport>>({});
   const key = "nvu.intelligence.v1." + api.scopeKey;
-  const [draft, setDraft] = useState<Draft | null>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(key) || "null");
-    } catch {
-      return null;
-    }
-  });
-  const lock = useRef(false),
-    root = useRef<HTMLElement>(null);
+  const [draft, setDraft] = useState<Draft | null>(() => { try { return readDraft(localStorage.getItem(key)); } catch { return null; } });
+  const lock = useRef(false), root = useRef<HTMLDivElement>(null), first = useRef(true);
+
   const run = useCallback(async (fn: () => Promise<void>) => {
     if (lock.current) return;
-    lock.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      await fn();
-    } catch (e) {
-      setError(queueError(e));
-      toast.error(queueError(e));
-    } finally {
-      lock.current = false;
-      setBusy(false);
-    }
+    lock.current = true; setBusy(true); setError("");
+    try { await fn(); } catch (e) { setError(queueError(e)); toast.error(queueError(e)); } finally { lock.current = false; setBusy(false); }
   }, []);
-  const load = useCallback(async () => {
-    const c = await api.loadCatalog();
-    setCatalog(c);
-    return c;
-  }, [api.loadCatalog]);
+  const load = useCallback(async () => { const c = await api.loadCatalog(); setCatalog(c); return c; }, [api.loadCatalog]);
+  useEffect(() => { void run(async () => { await load(); }); }, [run, load]);
   useEffect(() => {
-    void run(loadPage);
-    async function loadPage() {
-      await load();
-    }
-  }, [run, load]);
-  useEffect(() => {
-    try {
-      if (draft) localStorage.setItem(key, JSON.stringify(draft));
-      else localStorage.removeItem(key);
-    } catch {
-      /* Keep the current draft in memory. */
-    }
+    try { if (draft) localStorage.setItem(key, JSON.stringify(draft)); else localStorage.removeItem(key); } catch { /* o rascunho continua na memória */ }
   }, [draft, key]);
+  const place = typeof page === "string" ? page : page.mission;
   useEffect(() => {
-    root.current?.scrollIntoView({ block: "start" });
-    setAll(false);
-    setAsset(undefined);
-    setError("");
-  }, [page, draft?.step]);
-  if (!catalog)
-    return (
-      <section className="nvu-ni">
-        <h2>NVU Intelligence</h2>
-        <p>{error || "Conferindo sua empresa…"}</p>
-        {error && (
-          <button
-            onClick={() =>
-              run(async () => {
-                await load();
-              })
-            }
-          >
-            Atualizar
-          </button>
-        )}
-      </section>
-    );
-  const cat = catalog,
-    queues = cat.settings.queues.filter(
-      (q) => q.mission && q.state !== "archived",
-    );
-  const active = queues.filter((q) => q.state === "active");
-  const folder = (q: OperationalQueue) =>
-    cat.folders.find((f) => f.id === q.folderId);
-  const display = (t: Work) =>
-    t.kind === "carreta"
-      ? cat.trailers?.find((r) => r.id === t.item)?.name || "Confira o reboque"
-      : t.item;
-  const save = (action: string, input: object) =>
-    api.save({ action, ...input, expectedRevision: cat.configRevision });
-  const update = (action: string, input: object) =>
-    run(async () => {
-      await save(action, input);
-      setProgress(undefined);
-      await load();
-      toast.success("Alterações salvas.");
+    if (first.current) { first.current = false; return; }
+    root.current?.scrollIntoView({ block: "start" }); setError(""); setSorting(false);
+  }, [place, draft?.step]);
+
+  const saved = useMemo(() => new Map((fleetVehicles || []).map((v) => [v.id, vehicleTypeOf(v, bus)] as const)), [fleetVehicles, bus]);
+  const typeOf = (id: string): Transport | "" => (bus ? "onibus" : saved.get(id) || justTyped[id] || "");
+  const setType = async (id: string, type: Transport) => { await updateVehicle(id, { vehicleCategory: categoryOf(type) }); setJustTyped((now) => ({ ...now, [id]: type })); };
+  const photoOf = (id: string) => users?.find((u) => u.id === id)?.profilePhotoURL;
+  const header = <><PageHeader title="NVU Intelligence" description="Planeje missões e deixe a fila andar sozinha." companyName={companyName} simulator={simulator} />
+    <IntelligenceTabs value="missions" onChange={(tab) => tab === "voice" && onVoice()} /></>;
+  const shell = (children: React.ReactNode) => <div ref={root} className="nvu-central-page nvu-b2p nvu-ni nk" data-gx-root={gxRoot(!wide)} data-ni-page={typeof page === "string" ? page : "mission"} aria-busy={busy}>
+    <GestaoThemeMarker /><div className="nvu-central-stack">{children}</div></div>;
+  const retry = <div className="nk-card is-warn ni-gap" role="alert"><div className="nk-row"><TriangleAlert size={21} /><span><b>{error}</b></span>
+    <button type="button" className="nk-link" disabled={busy} onClick={() => run(async () => { await load(); setProgress(undefined); })}>Atualizar dados</button></div></div>;
+  if (!catalog) return shell(<>{header}{error ? retry : <div className="nk-card is-hero ni-loading" role="status"><RoadLines /><h2 className="nk-h">Conferindo sua empresa…</h2><i /><i /></div>}</>);
+
+  const cat = catalog;
+  const missions = cat.settings.queues.filter((q) => q.mission && q.state !== "archived"), active = missions.filter((q) => q.state === "active");
+  const folder = (q: OperationalQueue) => cat.folders.find((f) => f.id === q.folderId);
+  const nameOf = (q: OperationalQueue) => folder(q)?.name || "Missão";
+  const rowsOf = (q: OperationalQueue) => q.orderIds.map((id) => { const c = cat.contracts.find((x) => x.id === id); return { id, kind: c?.intelligenceKind, name: shortName(c?.name), trips: c?.totalDeliveries, days: c?.deadlineDays }; });
+  const peopleOf = (q: OperationalQueue) => (q.audience === "all" ? cat.drivers.length : q.driverIds.length);
+  const untyped = cat.vehicles.filter((v) => !typeOf(v.id));
+  const save = (action: string, input: object) => api.save({ action, ...input, expectedRevision: cat.configRevision });
+  const update = (action: string, input: object, done?: () => void) => run(async () => { await save(action, input); setProgress(undefined); await load(); toast.success("Alterações salvas."); done?.(); });
+  const goHome = () => { setPage("home"); setProgress(undefined); };
+  const start = (manual: boolean) => { setDraft(initial(cat, manual, bus)); setPage("edit"); };
+  const openProgress = (driverId?: string) => { setPage("progress"); const id = driverId || cat.drivers[0]?.id; if (id) void run(async () => setProgress(await api.loadProgress(id))); };
+  const createAsset = async (asset: "vehicle" | "trailer", name: string, type: Transport) => {
+    let id: string | undefined;
+    await run(async () => {
+      await save("newModel", { asset, name });
+      const current = await load();
+      id = (asset === "trailer" ? current.trailers : current.vehicles)?.find((row) => row.name === name)?.id;
+      // Se só o tipo falhar, o veículo fica "Sem tipo" e o app pergunta antes de usar (o erro já foi mostrado por quem salva).
+      if (id && asset === "vehicle") await setType(id, type).catch(() => {});
     });
-  const start = (manual: boolean) => {
-    setDraft(initial(cat, manual, bus));
-    setPage("edit");
+    return id;
   };
-  const shortcut = (name: string, desc: string, onClick: () => void) => (
-    <button className="ni-row" onClick={onClick}>
-      <span>
-        {name}
-        <small>{desc}</small>
-      </span>
-      <ChevronRight size={18} />
-    </button>
-  );
-  const goHome = () => {
-    setPage("home");
-    setProgress(undefined);
-  };
-  const pageHome = (
-    <>
-      <div className="ni-eyebrow">
-        <Sparkles size={15} /> Assistente de gestão
-      </div>
-      <h2>{queues.length ? "Plano logístico" : "Vamos montar seu plano?"}</h2>
-      <p>
-        {companyName} · {cat.vehicles.length} veículos ·{" "}
-        {cat.trailers?.length || 0} reboques · {cat.drivers.length} motoristas
-      </p>
-      {!cat.vehicles.length && (
-        <p>Cadastre o primeiro veículo durante a criação da missão.</p>
-      )}
-      {queues.length > 0 && (
-        <div className="ni-card">
-          {shortcut(
-            "Missões",
-            active.length + " de " + queues.length + " ativas",
-            () => setPage("missions"),
-          )}
-          {shortcut(
-            "Acompanhamento",
-            "Progresso e decisões por motorista",
-            () => setPage("progress"),
-          )}
-          {shortcut("Trabalhos ativos", "Abrir a Central de gestão", () =>
-            navigate("/admin/trabalhos-ativos"),
-          )}
-        </div>
-      )}
-      <h3>
-        {draft ? "Rascunho" : queues.length ? "Nova missão" : "Criar missão"}
-      </h3>
-      <div className="ni-card">
-        {draft ? (
-          <>
-            {shortcut("Continuar " + draft.name, "Etapa " + draft.step, () =>
-              setPage("edit"),
-            )}
-            <button
-              className="ni-link"
-              onClick={() => {
-                if (window.confirm("Descartar este rascunho?")) setDraft(null);
-              }}
-            >
-              Descartar rascunho
-            </button>
-          </>
-        ) : (
-          <>
-            {shortcut(
-              "Criar com o Intelligence",
-              "Responda uma pergunta por vez",
-              () => start(false),
-            )}
-            {shortcut("Criar manualmente", "Monte a sequência no editor", () =>
-              start(true),
-            )}
-          </>
-        )}
-      </div>
-      <div className="ni-card">
-        {shortcut(
-          "Filas e histórico",
-          "Conferir trabalhos anteriores e ajustes",
-          () => setLegacy(true),
-        )}
-        {shortcut("Voz e avisos", "Preferências do assistente", onVoice)}
-      </div>
-    </>
-  );
-  const queuePage = (
-    <>
-      {queues.map((q, i) => (
-        <div className="ni-card" key={q.id}>
-          <div className="ni-row">
-            <span>
-              {folder(q)?.name}
-              <small>
-                {count(q.orderIds.length)} ·{" "}
-                {q.state === "active" ? "Ativa" : "Pausada"}
-              </small>
-            </span>
-            <Shift
-              index={i}
-              total={queues.length}
-              change={(d) => {
-                const ids = move(
-                  queues.map((x) => x.id),
-                  i,
-                  d,
-                );
-                update("reorderQueues", {
-                  queueIds: cat.settings.queues
-                    .filter((x) => x.state !== "archived")
-                    .map((x) => (x.mission ? ids.shift() : x.id)),
-                });
-              }}
-            />
-          </div>
-          <div className="ni-move">
-            <button
-              onClick={() =>
-                update("setState", {
-                  queueId: q.id,
-                  state: q.state === "active" ? "paused" : "active",
-                })
-              }
-            >
-              {q.state === "active" ? "Pausar" : "Retomar"}
-            </button>
-            <button
-              onClick={() => {
-                if (
-                  window.confirm(
-                    "Encerrar a missão para novas atribuições? Os trabalhos em andamento serão mantidos.",
-                  )
-                )
-                  update("setState", { queueId: q.id, state: "archived" });
-              }}
-            >
-              Encerrar
-            </button>
-          </div>
-          <MissionFleet
-            key={cat.configRevision}
-            queue={q}
-            catalog={cat}
-            save={update}
-          />
-          <details>
-            <summary>Ver sequência</summary>
-            {q.orderIds.map((id, j) => (
-              <div className="ni-row" key={id}>
-                <span>
-                  {pad(j + 1)} · {cat.contracts.find((c) => c.id === id)?.name}
-                </span>
-                <Shift
-                  index={j}
-                  total={q.orderIds.length}
-                  change={(d) =>
-                    update("saveQueue", {
-                      queue: { ...q, orderIds: move(q.orderIds, j, d) },
-                      folderToken: folder(q)?.token,
-                    })
-                  }
-                />
-              </div>
-            ))}
-          </details>
-        </div>
-      ))}
-      <button className="ni-link" onClick={goHome}>
-        Nova missão
-      </button>
-    </>
-  );
-  function tracking() {
-    if (!progress)
-      return (
-        <div className="ni-card">
-          {cat.drivers.length ? (
-            cat.drivers.map((d) => (
-              <button
-                className="ni-row"
-                key={d.id}
-                onClick={() =>
-                  run(async () => setProgress(await api.loadProgress(d.id)))
-                }
-              >
-                {d.name}
-                <ChevronRight size={16} />
-              </button>
-            ))
-          ) : (
-            <p>Aguardando o primeiro motorista.</p>
-          )}
-        </div>
-      );
-    const data = progress,
-      info = data.intelligence;
-    const decision = (action: string) =>
-      update("driverDecision", {
-        driverId: data.driverId,
-        decision: action,
-        viewToken: data.viewToken,
-      });
-    const rows = data.items.filter((r) =>
-      queues.some((q) => q.id === r.queueId),
-    );
-    return (
-      <>
-        <h2>{cat.drivers.find((d) => d.id === data.driverId)?.name}</h2>
-        <p>
-          {info?.closed
-            ? "Plano encerrado"
-            : !info
-              ? "Sem missão atribuída"
-              : "Ciclo " +
-                info.cycle +
-                " · " +
-                rows.filter((r) => r.state === "done").length +
-                " de " +
-                rows.length +
-                " operações concluídas"}
-        </p>
-        {data.currentJob &&
-          shortcut("Trabalho atual", "Conferir na Central de gestão", () =>
-            navigate("/admin/trabalhos-ativos"),
-          )}
-        {data.reason === "review" && (
-          <button className="ni-link" onClick={() => setLegacy(true)}>
-            Conferir histórico
-          </button>
-        )}
-        {info?.choice?.locked && (
-          <button className="ni-link" onClick={() => decision("unlock")}>
-            Liberar troca de veículo
-          </button>
-        )}
-        {info?.closed ? (
-          <button className="ni-link" onClick={() => decision("resume")}>
-            Reabrir plano
-          </button>
-        ) : (
-          !!rows.length &&
-          rows.every((i) => i.state === "done") && (
-            <div className="ni-card">
-              {shortcut("Nova missão", "Adicionar ao plano", goHome)}
-              {shortcut(
-                "Reiniciar",
-                "Manter o histórico e abrir outro ciclo",
-                () => decision("restart"),
-              )}
-              {shortcut("Encerrar", "Finalizar para este motorista", () =>
-                decision("close"),
-              )}
-            </div>
-          )
-        )}
-        {data.queues.map((q) => (
-          <div className="ni-row" key={q.id}>
-            {q.name}
-            <small>
-              {q.done} / {q.count}
-            </small>
-          </div>
-        ))}
-      </>
-    );
-  }
-  function editor(d: Draft) {
-    const patch = (part: Partial<Draft>) => setDraft({ ...d, ...part });
-    const steps = d.manual
-      ? [1, 2, 3, 5, 7, 4, 8, 9]
-      : [1, 2, 3, 4, 5, 6, 7, 8, 9];
-    const step = d.step,
-      idx = steps.indexOf(step),
-      manual = d.manual;
-    const selected = d.targets.filter((t) => d.types.includes(t.kind));
-    const total = selected.reduce((n, t) => n + t.count, 0);
-    const targetsValid =
-      selected.every(
-        (t) =>
-          t.count && t.trips && t.days && display(t) !== "Confira o reboque",
-      ) &&
-      total > 0 &&
-      total <= 450;
-    const allowed =
-      d.types.length > 0 &&
-      d.types.every(
-        (k) =>
-          d.fleet[k].vehicles.length > 0 &&
-          d.fleet[k].vehicles.every((id) =>
-            cat.vehicles.some((v) => v.id === id),
-          ),
-      );
-    const audienceOK =
-      d.audience === "all"
-        ? !!cat.drivers.length || d.newcomers
-        : d.audience === "new" || !!d.driverIds.length;
-    const itemsOK = d.types.every((k) => selected.some((t) => t.kind === k));
-    const valid = [
-      false,
-      !!d.types.length,
-      allowed,
-      itemsOK,
-      audienceOK,
-      targetsValid,
-      targetsValid,
-      !!d.name.trim() && !!d.operations.length,
-      true,
-      allowed &&
-        itemsOK &&
-        targetsValid &&
-        audienceOK &&
-        !!d.name.trim() &&
-        !!d.operations.length &&
-        (!enable || approved),
-    ][step];
-    const totals = step >= 7 ? d.operations : selected;
-    const trips = totals.reduce(
-      (sum, t) => sum + t.trips * ("count" in t ? Number(t.count) : 1),
-      0,
-    );
-    const changeTarget = (t: Target, part: Partial<Target>) =>
-      patch({
-        targets: d.targets.map((a) => (a === t ? { ...a, ...part } : a)),
-        operations:
-          part.count !== undefined
-            ? []
-            : d.operations.map((a) =>
-                a.item === t.item && a.kind === t.kind ? { ...a, ...part } : a,
-              ),
-      });
-    const setRule = (k: Transport, partial: Partial<FleetRule>) =>
-      patch({ fleet: { ...d.fleet, [k]: { ...d.fleet[k], ...partial } } });
-    const select = (kind: Transport, item: string) => {
-      const found = selected.find((t) => t.kind === kind && t.item === item);
-      patch({
-        targets: found
-          ? d.targets.filter((t) => t !== found)
-          : [...d.targets, target(kind, item)],
-        operations: [],
-      });
-    };
-    const changeOrder = (operations: Work[]) =>
-      patch({ operations, order: "manual" });
-    const add = (kind: Transport, isTrailer: boolean) =>
-      asset === kind ? (
-        <div className="ni-add">
-          <input
-            placeholder={isTrailer ? "Nome do reboque" : "Nome do veículo"}
-            maxLength={80}
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-          />
-          <button
-            disabled={!model.trim()}
-            onClick={() =>
-              run(async () => {
-                await save("newModel", {
-                  asset: isTrailer ? "trailer" : "vehicle",
-                  name: model.trim(),
-                });
-                const current = await load(),
-                  added = (
-                    isTrailer ? current.trailers : current.vehicles
-                  )?.find((row) => row.name === model.trim());
-                if (added) {
-                  if (isTrailer) select(kind, added.id);
-                  else
-                    setRule(kind, {
-                      vehicles: [...d.fleet[kind].vehicles, added.id],
-                    });
-                }
-                setAsset(undefined);
-              })
-            }
-          >
-            Salvar
-          </button>
-        </div>
-      ) : (
-        <button
-          className="ni-link"
-          onClick={() => {
-            setModel("");
-            setAsset(kind);
-          }}
-        >
-          <Plus size={15} />
-          Cadastrar {isTrailer ? "reboque" : "veículo"}
-        </button>
-      );
-    function submit() {
-      void run(async () => {
-        const prep = await api.loadPreparation();
-        if (!prep.enabled) {
-          if (!prep.ready) {
-            setLegacy(true);
-            throw new Error(
-              "Confira as pendências da empresa antes de ativar.",
-            );
-          }
-          if (!approved) {
-            setEnable(true);
-            return;
-          }
-          await api.enableOperationalCommands();
-          if (!(await api.loadPreparation()).enabled)
-            throw new Error("A habilitação não foi confirmada.");
-        }
-        await save("saveMission", {
-          name: d.name.trim(),
-          fleet: d.fleet,
-          operations: d.operations,
-          audience: d.audience === "all" && d.newcomers ? "all" : "selected",
-          driverIds:
-            d.audience === "new"
-              ? []
-              : d.audience === "all"
-                ? cat.drivers.map((m) => m.id)
-                : d.driverIds,
-          newcomers: d.audience === "new" || d.newcomers,
-          repeat: d.repeat,
-        });
-        setDraft(null);
-        setEnable(false);
-        setApproved(false);
-        goHome();
-        toast.success("Missão ativada.");
-        await load();
-      });
+  const submit = (d: Draft) => void run(async () => {
+    const prep = await api.loadPreparation();
+    if (!prep.enabled) {
+      if (!prep.ready) { setLegacy(true); throw new Error("Confira as pendências da empresa antes de ativar."); }
+      if (!approved) { setEnable(true); return; }
+      await api.enableOperationalCommands();
+      if (!(await api.loadPreparation()).enabled) throw new Error("A habilitação não foi confirmada.");
     }
-    const next = () =>
-      step === 9
-        ? submit()
-        : patch({
-            step: steps[idx + 1],
-            ...((step === 6 || (step === 5 && manual)) && !d.operations.length
-              ? { operations: ordered(selected, d.order === "alternate") }
-              : {}),
-          });
-    const sequence = (edit: boolean) => (
-      <div className="ni-card">
-        {d.operations.slice(0, all ? undefined : 3).map((t, i) => (
-          <div className="ni-row" key={i}>
-            <b>{pad(i + 1)}</b>
-            <span>
-              {labels[t.kind]} · {display(t)}
-              <small>
-                {t.trips} viagens · {t.days} dias
-              </small>
-            </span>
-            {edit && (
-              <Shift
-                index={i}
-                total={d.operations.length}
-                change={(delta) => changeOrder(move(d.operations, i, delta))}
-              />
-            )}
-            {edit && manual && (
-              <button
-                aria-label={"Duplicar " + (i + 1)}
-                disabled={total >= 450}
-                onClick={() => {
-                  const ops = d.operations.slice();
-                  ops.splice(i, 0, { ...t });
-                  patch({
-                    operations: ops,
-                    targets: d.targets.map((x) =>
-                      x.kind === t.kind && x.item === t.item
-                        ? { ...x, count: x.count + 1 }
-                        : x,
-                    ),
-                  });
-                }}
-              >
-                <Copy size={15} />
-              </button>
-            )}
-          </div>
-        ))}
-        {d.operations.length > 3 && (
-          <button className="ni-link" onClick={() => setAll(!all)}>
-            {all ? "Recolher" : "Ver todas as operações"}
-          </button>
-        )}
-      </div>
-    );
-    return (
-      <>
-        <div className="ni-row">
-          <button
-            aria-label="Voltar"
-            onClick={() => (idx ? patch({ step: steps[idx - 1] }) : goHome())}
-          >
-            <ArrowLeft />
-          </button>
-          <h3>{manual ? "Criar manualmente" : "Criar com o Intelligence"}</h3>
-          <button aria-label="Salvar rascunho e sair" onClick={goHome}>
-            <X size={19} />
-          </button>
-        </div>
-        <progress max={steps.length} value={idx + 1} />
-        <div className="ni-eyebrow">
-          Etapa {pad(idx + 1)} / {pad(steps.length)}
-        </div>
-        <h2>
-          {manual && step === 5 ? "Operações, viagens e prazo" : headings[step]}
-        </h2>
-        <p>{hints[step]}</p>
-        {step === 1 && (
-          <div className="ni-card">
-            {kinds
-              .filter((k) => !bus || k === "onibus")
-              .map((k) => (
-                <Pick
-                  key={k}
-                  title={labels[k]}
-                  hint={
-                    {
-                      truck: "Baú e carga aberta",
-                      carreta: "Reboques cadastrados",
-                      onibus: "Passageiros",
-                    }[k]
-                  }
-                  yes={d.types.includes(k)}
-                  onClick={() =>
-                    patch({
-                      types: toggle(d.types, k),
-                      operations: [],
-                      targets:
-                        k === "onibus" &&
-                        !d.types.includes(k) &&
-                        !d.targets.some((t) => t.kind === k)
-                          ? [...d.targets, target(k, "Passageiros")]
-                          : d.targets,
-                    })
-                  }
-                />
-              ))}
-          </div>
-        )}
-        {step === 2 &&
-          d.types.map((k) => {
-            const rule = d.fleet[k];
-            return (
-              <div key={k}>
-                <h3>{labels[k]}</h3>
-                <div className="ni-card">
-                  {cat.vehicles.map((v) => (
-                    <Pick
-                      key={v.id}
-                      title={v.name}
-                      yes={rule.vehicles.includes(v.id)}
-                      onClick={() =>
-                        setRule(k, { vehicles: toggle(rule.vehicles, v.id) })
-                      }
-                    />
-                  ))}
-                  {add(k, false)}
-                </div>
-                {rule.vehicles.length > 1 && (
-                  <div className="ni-card">
-                    <Pick
-                      title="Permanência no veículo"
-                      hint="Opcional · por motorista"
-                      yes={!!rule.minimum}
-                      onClick={() =>
-                        setRule(k, { minimum: rule.minimum ? 0 : 3 })
-                      }
-                    />
-                    {!!rule.minimum && (
-                      <div className="ni-row">
-                        Operações para trocar
-                        <NumberBox
-                          label={labels[k] + " meta"}
-                          value={rule.minimum}
-                          onChange={(minimum) => setRule(k, { minimum })}
-                          stepper
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        {step === 3 &&
-          d.types.map((k) => (
-            <div key={k}>
-              <h3>{k === "carreta" ? "Reboques" : labels[k]}</h3>
-              <div className="ni-card">
-                {(k === "carreta"
-                  ? cat.trailers || []
-                  : (k === "truck" ? bodies : ["Passageiros"]).map((name) => ({
-                      name,
-                      id: name,
-                    }))
-                ).map((t) => (
-                  <Pick
-                    key={t.id}
-                    title={t.name}
-                    yes={selected.some((x) => x.kind === k && x.item === t.id)}
-                    onClick={() => select(k, t.id)}
-                  />
-                ))}
-                {k === "carreta" && add(k, true)}
-              </div>
-            </div>
-          ))}
-        {step === 4 && (
-          <>
-            <div className="ni-card">
-              {(["all", "selected", "new"] as const).map((v, i) => (
-                <Pick
-                  key={v}
-                  title={
-                    [
-                      "Todos os motoristas",
-                      "Selecionar motoristas",
-                      "Somente novos motoristas",
-                    ][i]
-                  }
-                  yes={d.audience === v}
-                  onClick={() => patch({ audience: v })}
-                />
-              ))}
-            </div>
-            {d.audience === "selected" && (
-              <div className="ni-card">
-                {cat.drivers.map((m) => (
-                  <Pick
-                    key={m.id}
-                    title={m.name}
-                    yes={d.driverIds.includes(m.id)}
-                    onClick={() =>
-                      patch({ driverIds: toggle(d.driverIds, m.id) })
-                    }
-                  />
-                ))}
-              </div>
-            )}
-            {d.audience !== "new" && (
-              <Pick
-                title="Incluir novos aprovados"
-                yes={d.newcomers}
-                onClick={() => patch({ newcomers: !d.newcomers })}
-              />
-            )}
-          </>
-        )}
-        {(step === 5 || step === 6) &&
-          d.types.map((k) => (
-            <div key={k}>
-              <div className="ni-row">
-                <h3>{k === "carreta" ? "Reboques" : labels[k]}</h3>
-                <small>
-                  {step === 5 && !manual ? "Operações" : "Viagens　 Dias"}
-                </small>
-              </div>
-              <div className="ni-card">
-                {selected
-                  .filter((t) => t.kind === k)
-                  .map((t) => (
-                    <React.Fragment key={t.item}>
-                      {step === 5 && (
-                        <div className="ni-row">
-                          <span>{display(t)}</span>
-                          <NumberBox
-                            stepper
-                            value={t.count}
-                            label={labels[k] + " " + display(t) + " operações"}
-                            onChange={(count) => changeTarget(t, { count })}
-                          />
-                        </div>
-                      )}
-                      {(step === 6 || manual) && (
-                        <div className="ni-row">
-                          <span>
-                            {manual ? "Viagens e dias" : display(t)}
-                            {!manual && <small>{count(t.count)}</small>}
-                          </span>
-                          <NumberBox
-                            label={labels[k] + " " + display(t) + " viagens"}
-                            value={t.trips}
-                            onChange={(trips) => changeTarget(t, { trips })}
-                          />
-                          <NumberBox
-                            label={labels[k] + " " + display(t) + " dias"}
-                            value={t.days}
-                            onChange={(days) => changeTarget(t, { days })}
-                          />
-                        </div>
-                      )}
-                    </React.Fragment>
-                  ))}
-              </div>
-            </div>
-          ))}
-        {step === 7 && (
-          <>
-            <label>
-              Nome da missão
-              <input
-                maxLength={80}
-                value={d.name}
-                onChange={(e) => patch({ name: e.target.value })}
-              />
-            </label>
-            <div className="ni-tabs">
-              {(["alternate", "group", "manual"] as const).map((order, i) => (
-                <button
-                  key={order}
-                  aria-pressed={d.order === order}
-                  onClick={() =>
-                    patch({
-                      order,
-                      operations:
-                        order === "manual"
-                          ? d.operations
-                          : ordered(selected, order === "alternate"),
-                    })
-                  }
-                >
-                  {["Alternar", "Agrupar", "Ordenar"][i]}
-                </button>
-              ))}
-            </div>
-            <h3>Sequência</h3>
-            {sequence(true)}
-          </>
-        )}
-        {step === 8 && (
-          <div className="ni-card">
-            <Pick
-              title="Avisar a gestão"
-              hint="Aguardar uma decisão após a última missão."
-              yes={!d.repeat}
-              onClick={() => patch({ repeat: false })}
-            />
-            <Pick
-              title="Repetir automaticamente"
-              hint="Começar outro ciclo e preservar o histórico."
-              yes={d.repeat}
-              onClick={() => patch({ repeat: true })}
-            />
-          </div>
-        )}
-        {step === 9 && (
-          <>
-            <h3>{d.name}</h3>
-            {sequence(false)}
-            <details>
-              <summary>Veículos e distribuição</summary>
-              {d.types.map((k) => (
-                <p key={k}>
-                  {labels[k]} ·{" "}
-                  {cat.vehicles
-                    .filter((v) => d.fleet[k].vehicles.includes(v.id))
-                    .map((v) => v.name)
-                    .join(", ")}
-                  {d.fleet[k].minimum && d.fleet[k].vehicles.length > 1
-                    ? " · Troca após " + count(d.fleet[k].minimum)
-                    : ""}
-                </p>
-              ))}
-              <p>
-                {d.audience === "new"
-                  ? "Novos aprovados"
-                  : (d.audience === "selected"
-                      ? d.driverIds.length + " selecionados"
-                      : "Todos os atuais") +
-                    (d.newcomers ? " e novos aprovados" : "")}{" "}
-                · {d.repeat ? "Repetir plano" : "Avisar gestão"}
-              </p>
-            </details>
-            {enable && (
-              <Pick
-                title="Habilitar comandos operacionais"
-                hint="A empresa passará a confirmar os trabalhos pelo servidor. Necessário para a primeira ativação."
-                yes={approved}
-                onClick={() => setApproved(!approved)}
-              />
-            )}
-          </>
-        )}
-        {step >= 5 && (
-          <div className="ni-row">
-            <b>1 missão</b>
-            <small>
-              {count(total)}
-              {step >= 6 || manual ? " · " + trips + " viagens" : ""}
-            </small>
-          </div>
-        )}
-        {total > 450 && (
-          <p role="alert">
-            Máximo de 450 operações por gravação. Reduza a quantidade.
-          </p>
-        )}
-        <button className="ni-primary" onClick={next} disabled={!valid}>
-          <ArrowRight size={18} />
-          {step === 9 ? "Ativar missão" : "Continuar"}
-        </button>
-      </>
-    );
+    await save("saveMission", {
+      name: d.name.trim(), fleet: d.fleet, operations: d.operations,
+      audience: d.audience === "all" && d.newcomers ? "all" : "selected",
+      driverIds: d.audience === "new" ? [] : d.audience === "all" ? cat.drivers.map((m) => m.id) : d.driverIds,
+      newcomers: d.audience === "new" || d.newcomers, repeat: d.repeat,
+    });
+    setDraft(null); setEnable(false); setApproved(false); goHome(); toast.success("Missão ativada."); await load();
+  });
+  const setState = (q: OperationalQueue) => update("setState", { queueId: q.id, state: q.state === "active" ? "paused" : "active" });
+  const top = (title: string, onBack: () => void) => <header className="ni-top"><button type="button" className="nk-icon" aria-label="Voltar" onClick={onBack}><ArrowLeft size={22} /></button><b className="nk-grow">{title}</b></header>;
+  const pauseButton = (q: OperationalQueue) => <button type="button" className="nk-cut nk-btn2" onClick={() => setState(q)}>{q.state === "active" ? <><Pause size={17} />Pausar</> : <><Play size={17} />Retomar</>}</button>;
+  const stats = (q: OperationalQueue) => { const rows = rowsOf(q); return <>
+    <dl className="ni-stats"><div><dt>Operações</dt><dd className="nk-num">{rows.length}</dd></div><div><dt>Viagens</dt><dd className="nk-num">{rows.reduce((n, r) => n + (r.trips || 0), 0)}</dd></div>
+      <div><dt>Motoristas</dt><dd className="nk-num">{peopleOf(q)}{q.audience === "selected" && q.mission?.newcomers ? <small> + novos</small> : null}</dd></div></dl><KindCounts rows={rows} /></>; };
+  const stateTag = (q: OperationalQueue) => <span className={`nk-tag${q.state === "active" ? " is-ok" : ""}`}>{q.state === "active" ? "Ativa" : "Pausada"}</span>;
+
+  const typeNotice = !!untyped.length && <div className="nk-card is-warn ni-gap"><button type="button" className="nk-row" onClick={() => setPage("types")}><TriangleAlert size={22} />
+    <span><b>{plural(untyped.length, "veículo sem tipo", "veículos sem tipo")}</b><small>Informe se é Truck, Carreta ou Ônibus</small></span><strong className="nk-wa">Definir</strong></button></div>;
+  const fleetCard = <><Section title="Sua frota" note={`${plural(cat.vehicles.length, "veículo", "veículos")}${cat.trailers?.length ? ` · ${plural(cat.trailers.length, "reboque", "reboques")}` : ""}`} />
+    <div className="nk-card">{kinds.filter((k) => !bus || k === "onibus").map((k) => { const n = cat.vehicles.filter((v) => typeOf(v.id) === k).length;
+      return <div key={k} className="nk-row ni-fleet"><span><VehicleSilhouette type={k} height={22} /></span><b className="nk-grow">{labels[k]}</b><span className={`nk-num${n ? "" : " is-zero"}`}>{n}</span></div>; })}</div></>;
+  const historyRow = <LinkRow icon={<History size={20} />} title="Filas e histórico" hint="Trabalhos anteriores e ajustes" onClick={() => setLegacy(true)} />;
+  const draftCard = draft && <div className="nk-card is-hero"><RoadLines /><div className="ni-over"><p className="nk-mu">Rascunho · Etapa {draft.step} de {STEPS}</p><h2 className="nk-h">{draft.name || "Nova missão"}</h2>
+    <div className="ni-actions"><button type="button" className="nk-btn" onClick={() => setPage("edit")}>Continuar<ArrowRight size={19} /></button>
+      <button type="button" className="nk-cut nk-btn2" onClick={() => { if (window.confirm("Descartar este rascunho?")) setDraft(null); }}>Descartar rascunho</button></div></div></div>;
+
+  const home = <>{header}<div className="ni-cols"><div>
+    {draftCard}
+    {!missions.length && !draft && <div className="nk-card is-hero"><RoadLines /><div className="ni-over"><h2 className="nk-h ni-big">Monte sua<br />primeira missão</h2>
+      <p className="nk-mu">Escolha os transportes e as metas. Cada motorista recebe a próxima operação ao terminar a anterior.</p>
+      <div className="ni-convoy" aria-hidden="true">{kinds.map((k) => <VehicleSilhouette key={k} type={k} height={25} />)}</div>
+      <div className="ni-actions is-stack"><button type="button" className="nk-btn" onClick={() => start(false)}>Criar com o Intelligence<ArrowRight size={19} /></button>
+        <button type="button" className="nk-cut nk-btn2" onClick={() => start(true)}>Montar manualmente</button></div></div></div>}
+    {missions.length > 0 && <>
+      <Section title="Missões" note={active.length === missions.length ? plural(active.length, "ativa", "ativas") : `${active.length} de ${missions.length} ativas`} />
+      {missions.map((q) => <article key={q.id} className="nk-card is-hero ni-mission"><RoadLines /><div className="ni-over"><header><h3 className="nk-h">{nameOf(q)}</h3>{stateTag(q)}</header>{stats(q)}
+        <div className="ni-duo"><button type="button" className="nk-cut nk-btn2" onClick={() => setPage({ mission: q.id })}><Route size={18} />Ver rota</button>{pauseButton(q)}</div></div></article>)}
+      {!draft && <div className="ni-new"><button type="button" className="nk-btn" onClick={() => start(false)}><Plus size={19} />Nova missão</button>
+        <button type="button" className="nk-cut nk-btn2" onClick={() => start(true)}>Montar manualmente</button></div>}
+      {wide && <><Section title={`Rota de ${nameOf(missions[0])}`} note={plural(missions[0].orderIds.length, "operação", "operações")} />
+        <div className="nk-card"><ol className="ni-route">{rowsOf(missions[0]).slice(0, ROUTE_PREVIEW).map((r, i) => <Stop key={r.id} index={i} kind={r.kind} name={r.name} trips={r.trips} days={r.days} />)}</ol>
+          {missions[0].orderIds.length > ROUTE_PREVIEW && <div className="ni-listfoot nk-line"><button type="button" className="nk-link" onClick={() => setPage({ mission: missions[0].id })}>Ver as {missions[0].orderIds.length} operações</button></div>}</div></>}
+    </>}
+  </div><div>
+    {typeNotice}
+    {missions.length > 0 && (wide && cat.drivers.length ? <><Section title="Motoristas" note={String(cat.drivers.length)} />
+      <div className="nk-card">{cat.drivers.slice(0, 6).map((d) => <button key={d.id} type="button" className="nk-row" onClick={() => openProgress(d.id)}><Avatar name={d.name} photo={photoOf(d.id)} /><span className="nk-grow"><b>{d.name}</b><small>Ver progresso</small></span><ArrowRight size={17} /></button>)}
+        {cat.drivers.length > 6 && <div className="ni-listfoot nk-line"><button type="button" className="nk-link" onClick={() => openProgress()}>Ver todos</button></div>}</div></>
+      : <><Section title="Acompanhar" /><div className="nk-card"><LinkRow icon={<Users size={20} />} title="Progresso por motorista" hint="Operação atual e decisões" onClick={() => openProgress()} />
+        <LinkRow icon={<Flag size={20} />} title="Trabalhos ativos" hint="Abrir a Central de gestão" onClick={() => navigate("/admin/trabalhos-ativos")} />{historyRow}</div></>)}
+    {fleetCard}
+    {(!missions.length || (wide && !!cat.drivers.length)) && <div className="nk-card ni-gap">{missions.length > 0 && <LinkRow icon={<Flag size={20} />} title="Trabalhos ativos" hint="Abrir a Central de gestão" onClick={() => navigate("/admin/trabalhos-ativos")} />}{historyRow}</div>}
+  </div></div></>;
+
+  function missionPage(q: OperationalQueue) {
+    const rows = rowsOf(q), position = missions.findIndex((x) => x.id === q.id);
+    return <>{top("Missão", goHome)}<div className="ni-cols"><div>
+      <div className="nk-card is-hero"><RoadLines /><div className="ni-over ni-mission"><header><h1 className="nk-h">{nameOf(q)}</h1>{stateTag(q)}</header>{stats(q)}
+        <div className="ni-duo">{pauseButton(q)}<button type="button" className="nk-cut nk-btn2" onClick={() => {
+          if (window.confirm("Encerrar a missão para novas atribuições? Os trabalhos em andamento serão mantidos.")) void update("setState", { queueId: q.id, state: "archived" }, goHome);
+        }}>Encerrar</button></div></div></div>
+      {missions.length > 1 && <div className="nk-card ni-gap"><div className="nk-row"><span><b>Ordem entre as missões</b><small>{position + 1}ª de {missions.length}: o motorista segue nesta ordem</small></span>
+        <Shift index={position} total={missions.length} change={(d) => { const ids = move(missions.map((x) => x.id), position, d);
+          void update("reorderQueues", { queueIds: cat.settings.queues.filter((x) => x.state !== "archived").map((x) => (x.mission ? ids.shift() : x.id)) }); }} /></div></div>}
+      <Section title="Rota" note={plural(rows.length, "operação", "operações")} />
+      <div className="nk-card"><ol className="ni-route">{rows.map((r, i) => <Stop key={r.id} index={i} kind={r.kind} name={r.name} trips={r.trips} days={r.days}>
+        {sorting && <Shift index={i} total={rows.length} change={(d) => void update("saveQueue", { queue: { ...q, orderIds: move(q.orderIds, i, d) }, folderToken: folder(q)?.token })} />}</Stop>)}</ol>
+        {rows.length > 1 && <div className="ni-listfoot nk-line"><button type="button" className="nk-link" aria-pressed={sorting} onClick={() => setSorting(!sorting)}>{sorting ? "Concluir" : "Mudar a ordem"}</button></div>}</div>
+    </div><div><MissionFleet key={cat.configRevision} queue={q} catalog={cat} typeOf={typeOf} setType={setType} save={update} /></div></div></>;
   }
-  return (
-    <section ref={root} className="nvu-ni nvu-central-page" aria-busy={busy}>
-      <fieldset disabled={busy}>
-        {page !== "edit" && (
-          <div className="ni-row">
-            {page !== "home" && (
-              <button
-                aria-label="Voltar"
-                onClick={() => (progress ? setProgress(undefined) : goHome())}
-              >
-                <ArrowLeft />
-              </button>
-            )}
-            <h3>
-              {page === "home"
-                ? "NVU Intelligence"
-                : page === "progress"
-                  ? "Acompanhamento"
-                  : "Missões"}
-            </h3>
-          </div>
-        )}
-        {page === "home"
-          ? pageHome
-          : page === "progress"
-            ? tracking()
-            : page === "missions"
-              ? queuePage
-              : draft && editor(draft)}
-        {error && (
-          <>
-            <p role="alert">{error}</p>
-            <button
-              className="ni-link"
-              onClick={() =>
-                run(async () => {
-                  await load();
-                  setProgress(undefined);
-                })
-              }
-            >
-              Atualizar dados
-            </button>
-          </>
-        )}
-      </fieldset>
-      {busy && <progress aria-label="Atualizando" />}
-      {legacy && (
-        <OperationalQueuesManager
-          onClose={() => {
-            setLegacy(false);
-            void run(async () => {
-              await load();
-            });
-          }}
-        />
-      )}
-    </section>
-  );
+
+  function progressPage() {
+    const data = progress, info = data?.intelligence;
+    const driver = cat.drivers.find((d) => d.id === data?.driverId);
+    const rows = data?.items.filter((r) => missions.some((q) => q.id === r.queueId)) || [], done = rows.filter((r) => r.state === "done").length;
+    const percent = rows.length ? Math.round((done / rows.length) * 100) : 0;
+    const decide = (decision: string) => void run(async () => {
+      if (!data) return;
+      await save("driverDecision", { driverId: data.driverId, decision, viewToken: data.viewToken }); await load(); setProgress(await api.loadProgress(data.driverId)); toast.success("Alterações salvas.");
+    });
+    const locked = info?.choice?.locked ? info.choice : null, vehicle = cat.vehicles.find((v) => v.id === locked?.current)?.name;
+    return <>{top("Progresso por motorista", goHome)}
+      {!cat.drivers.length ? <div className="nk-card"><p className="ni-empty">Aguardando o primeiro motorista.</p></div> : <div className="ni-drivers" role="group" aria-label="Motoristas">{cat.drivers.map((d) =>
+        <button key={d.id} type="button" className="nk-cut" aria-pressed={d.id === data?.driverId} aria-label={d.name} onClick={() => run(async () => setProgress(await api.loadProgress(d.id)))}><Avatar name={d.name} photo={photoOf(d.id)} /><span>{d.name.split(" ")[0]}</span></button>)}</div>}
+      {data && <div className="ni-cols"><div>
+        <div className="nk-card is-hero"><RoadLines /><div className="ni-over">
+          <p className="nk-mu">{info?.closed ? "Plano encerrado" : !info ? "Sem missão atribuída" : `${info.missionName || (missions.length === 1 ? nameOf(missions[0]) : "Plano")} · Ciclo ${info.cycle}`}</p><h1 className="nk-h ni-big">{driver?.name}</h1>
+          {!!rows.length && <><p className="ni-count"><span><b className="nk-num">{done}</b> de {plural(rows.length, "operação", "operações")}</span><strong>{percent}%</strong></p><span className="nk-bar"><i style={{ width: `${percent}%` }} /></span></>}
+        </div></div>
+        {locked && <div className="nk-card ni-gap"><div className="nk-row"><span><b>{info?.kind ? labels[info.kind] : "Veículo"} fixo: {vehicle || "veículo da missão"}</b><small>Troca livre em {plural(Math.max(1, locked.minimum - locked.count), "operação", "operações")}</small></span>
+          <button type="button" className="nk-link" onClick={() => decide("unlock")}>Liberar troca</button></div></div>}
+        {(data.currentJob || data.reason === "review") && <div className="nk-card ni-gap">
+          {data.currentJob && <LinkRow icon={<Flag size={20} />} title="Trabalho atual" hint="Conferir na Central de gestão" onClick={() => navigate("/admin/trabalhos-ativos")} />}
+          {data.reason === "review" && <LinkRow icon={<History size={20} />} title="Conferir histórico" hint="Há operações para revisar antes de continuar" onClick={() => setLegacy(true)} />}</div>}
+        {info?.closed ? <button type="button" className="nk-btn ni-gap" onClick={() => decide("resume")}>Reabrir plano</button>
+          : !!rows.length && done === rows.length && <><Section title="Plano concluído" note="O que fazer agora?" /><div className="nk-card">
+            <LinkRow title="Nova missão" hint="Adicionar ao plano" onClick={goHome} /><LinkRow title="Reiniciar" hint="Manter o histórico e abrir outro ciclo" onClick={() => decide("restart")} />
+            <LinkRow title="Encerrar" hint="Finalizar para este motorista" onClick={() => decide("close")} /></div></>}
+        {data.queues.length > 1 && <><Section title="Filas" /><div className="nk-card">{data.queues.map((q) => <div className="nk-row" key={q.id}><b className="nk-grow">{q.name}</b><small>{q.done} de {q.count}</small></div>)}</div></>}
+      </div><div>
+        {!!rows.length && <><Section title="Rota" note={plural(rows.length, "operação", "operações")} /><div className="nk-card"><ol className="ni-route">{rows.map((r, i) =>
+          <Stop key={r.queueId + r.id} index={i} kind={r.intelligenceKind} name={shortName(r.name)} trips={r.totalDeliveries} days={r.deadlineDays} note={r.issue}
+            state={r.state === "done" ? "done" : r.state === "current" ? "current" : undefined}>
+            {r.state === "current" ? <span className="nk-tag is-ok">Agora</span> : r.state === "review" ? <span className="nk-tag is-warn">Revisar</span> : r.state === "unavailable" ? <span className="nk-tag is-warn">Indisponível</span> : null}</Stop>)}</ol></div></>}
+      </div></div>}</>;
+  }
+  const mission = typeof page === "object" ? missions.find((q) => q.id === page.mission) : undefined;
+  return shell(<fieldset disabled={busy}>
+    {page === "edit" && draft ? <MissionWizard draft={draft} setDraft={setDraft} catalog={cat} bus={bus} typeOf={typeOf} setType={setType} createAsset={createAsset} onExit={goHome} onSubmit={submit}
+        enable={enable} approved={approved} setApproved={setApproved} photoOf={photoOf} />
+      : page === "types" ? <ClassifyVehicles vehicles={untyped} onBack={goHome} onSave={(types) => void run(async () => {
+          await Promise.all(types.map(([id, type]) => setType(id, type)));
+          toast.success(plural(types.length, "veículo atualizado", "veículos atualizados") + "."); goHome();
+        })} />
+      : page === "progress" ? progressPage() : mission ? missionPage(mission) : home}
+    {error && retry}
+    {busy && <span className="ni-busy" role="progressbar" aria-label="Atualizando"><i /></span>}
+    {legacy && <OperationalQueuesManager onClose={() => { setLegacy(false); void run(async () => { await load(); }); }} />}
+  </fieldset>);
+}
+/** "Carreta · Sider" vira "Sider": o desenho ao lado já diz o tipo. */
+function shortName(name?: string) {
+  const label = Object.values(labels).find((l) => name?.startsWith(l + " · "));
+  return label ? name!.slice(label.length + 3) : name || "Operação";
 }

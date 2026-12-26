@@ -28,7 +28,7 @@ try {
     const selected=page.getByRole('button',{name:label,exact:true});
     await selected.waitFor();
     await page.waitForFunction(label=>[...document.querySelectorAll('.nvu-fleet-assets-switch button')].some(b=>b.textContent.trim()===label&&b.getAttribute('aria-pressed')==='true'),label);
-    const card=page.locator('.nvu-fleet-asset-card:visible').first();
+    const card=page.locator(':is(.nvu-fleet-asset-card,.nvu-fleet-asset-row):visible').first();
     await card.waitFor();
     await card.locator('button[title="'+edit+'"]').waitFor();
     await page.evaluate(()=>document.fonts.ready);
@@ -36,9 +36,9 @@ try {
     const metrics=await page.evaluate(()=>{
      const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&!e.closest('[hidden],[inert]');
      const box=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom};};
-     const cards=[...document.querySelectorAll('.nvu-fleet-asset-card')].filter(visible);
+     const cards=[...document.querySelectorAll('.nvu-fleet-asset-card,.nvu-fleet-asset-row')].filter(visible);
      const root=getComputedStyle(document.documentElement);
-     const grid=[...document.querySelectorAll('.nvu-fleet-assets')].find(visible);
+     const grid=[...document.querySelectorAll('.nvu-fleet-assets,.nvu-fleet-rows')].find(visible);
      const available=[...document.querySelectorAll('.nvu-fleet-available')].find(visible);
      const dock=[...document.querySelectorAll('.nvu-workspace-dock-region nav,.nvu-driver-dock')].find(visible);
      const header=[...document.querySelectorAll('.nvu-admin-header,.nvu-native-header')].find(visible);
@@ -50,17 +50,18 @@ try {
       const hit=document.elementFromPoint(x,y);
       if(hit&&!e.contains(hit)&&!hit.contains(e))covered.push({title:e.title,hit:String(hit.className)});
      }
-     return {width:innerWidth,height:innerHeight,density:root.getPropertyValue('--nvu-ds-density').trim(),gap:root.getPropertyValue('--nvu-ds-gap').trim(),documentWidth:document.documentElement.scrollWidth,grid:getComputedStyle(grid).display,columns:getComputedStyle(grid).gridTemplateColumns,availableTop:available?getComputedStyle(available).top:null,cardCount:cards.length,cards:cards.map(c=>({...box(c),overflow:c.scrollWidth-c.clientWidth})),dock:dock?box(dock):null,header:header?box(header):null,covered};
+     return {width:innerWidth,height:innerHeight,density:root.getPropertyValue('--nvu-ds-density').trim(),gap:root.getPropertyValue('--nvu-ds-gap').trim(),documentWidth:document.documentElement.scrollWidth,grid:getComputedStyle(grid).display,columns:getComputedStyle(grid).gridTemplateColumns,availableTop:available?getComputedStyle(available).top:null,cardCount:cards.length,cards:cards.map(c=>({...box(c),row:c.classList.contains('nvu-fleet-asset-row'),overflow:c.scrollWidth-c.clientWidth})),dock:dock?box(dock):null,header:header?box(header):null,covered};
     });
     const name=mode+'-'+w+'x'+h+'-'+theme+'-'+tab+'-'+i;
     await page.screenshot({path:'verification/foundation/'+name+'.png'});
+    // Cartões soltos (reboques) têm largura máxima; as linhas da lista por tipo (veículos) repartem a largura em colunas de até 440 px.
     const failures=[];
     if(metrics.density!==density)failures.push('density '+metrics.density+' expected '+density);
     if(metrics.grid!=='grid'||!metrics.cardCount)failures.push('real grid missing');
     if(metrics.documentWidth>w+2)failures.push('document horizontal overflow');
     if(w>h){
      if(metrics.availableTop&&metrics.availableTop!=='auto')failures.push('availability still offset');
-     if(metrics.cards.some(c=>c.w>362||c.overflow>3||c.x< -2||c.right>w+2))failures.push('card geometry');
+     if(metrics.cards.some(c=>c.w>(c.row?440:362)||c.overflow>3||c.x< -2||c.right>w+2))failures.push('card geometry');
      if(metrics.covered.length)failures.push('covered asset controls');
      if(metrics.dock&&metrics.cards.some(c=>c.x<metrics.dock.right&&c.right>metrics.dock.x&&c.y<metrics.dock.bottom&&c.bottom>metrics.dock.y))failures.push('dock intersects asset card');
     }

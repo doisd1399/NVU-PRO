@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { warmCallableOnIntent } from "../lib/warmCallables";
-import { Intelligence } from "../components/intelligence/Intelligence";
+import { Intelligence, IntelligenceTabs } from "../components/intelligence/Intelligence";
 import { isTrailerlessSimulator } from "../lib/resolveSimulator";
 import { useOperationalStore, useSessionStore } from "../context/AppContext";
 import { useCompanyStore } from "../context/CompanyContext";
@@ -21,34 +21,25 @@ export default function AssistantPage() {
   const { activeRole, currentUser } = useSessionStore();
   const [voice, setVoice] = React.useState(false);
   const management = activeRole === "admin" && !!activeCompanyId;
+  const simulator = company ? resolveSimulatorDisplayLabel(company, simulators as any[], allCompanies) : "";
   if (management && !voice)
     return (
       <Intelligence
         key={JSON.stringify([activeCompanyId, currentUser?.id])}
         companyName={company?.companyName || company?.fleetName || "Empresa"}
+        simulator={simulator}
         bus={isTrailerlessSimulator(company, simulators as unknown[])}
         onVoice={() => setVoice(true)}
       />
     );
   return (
-    <>
-      {management && (
-        <button className="nvu-ni" onClick={() => setVoice(false)}>
-          ← NVU Intelligence
-        </button>
-      )}
-      <AssistantPageView
-        companyName={String(company?.companyName || company?.fleetName || "")}
-        simulator={
-          company
-            ? resolveSimulatorDisplayLabel(
-                company,
-                simulators as any[],
-                allCompanies,
-              )
-            : ""
-        }
-      />
-    </>
+    <AssistantPageView
+      companyName={String(company?.companyName || company?.fleetName || "")}
+      simulator={simulator}
+      {...(management && {
+        title: "NVU Intelligence",
+        tabs: <IntelligenceTabs value="voice" onChange={(tab) => tab === "missions" && setVoice(false)} />,
+      })}
+    />
   );
 }

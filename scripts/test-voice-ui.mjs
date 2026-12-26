@@ -79,7 +79,7 @@ try {
     await sheet.waitFor({ state: 'visible' });
     inside(await sheet.boundingBox(), `${mode}: página do assistente`);
     await sheet.getByText('Feminina', { exact: true }).click(); assert.equal(await sheet.getByRole('radio', { name: 'Feminina' }).isChecked(), true);
-    await sheet.getByLabel('Volume do assistente').focus(); await sheet.getByLabel('Volume do assistente').press('Home'); for (let n=0;n<8;n++) await sheet.getByLabel('Volume do assistente').press('ArrowRight'); await sheet.getByLabel('Frequência do assistente').selectOption('quiet');
+    await sheet.getByLabel('Volume do assistente').focus(); await sheet.getByLabel('Volume do assistente').press('Home'); for (let n=0;n<8;n++) await sheet.getByLabel('Volume do assistente').press('ArrowRight'); await sheet.getByText('Discreto', { exact: true }).click(); assert.equal(await sheet.getByRole('radio', { name: 'Discreto' }).isChecked(), true);
     await sheet.getByRole('button', { name: 'Testar volume' }).click();
     await page.waitForFunction(() => window.__plays.length === 1);
     const playback = await page.evaluate(() => window.__plays[0]); assert(playback.src.includes('/female/')); assert(Math.abs(playback.volume - .16) < 1e-9, 'volume 40% toca com curva perceptual (16%)');
@@ -100,7 +100,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('dark')), true);
     await openAssistant(); await page.getByRole('button', { name: 'Preferências do assistente' }).click();
     assert.equal(await sheet.getByLabel('Volume do assistente').inputValue(), '40');
-    assert.equal(await sheet.getByLabel('Frequência do assistente').inputValue(), 'disabled');
+    assert.equal(await sheet.getByRole('radio', { name: 'Discreto' }).isChecked(), true, 'desligar não perde a frequência escolhida'); assert.equal(await sheet.getByRole('button', { name: 'Testar volume' }).isDisabled(), true);
     assert.equal(await page.getByRole('switch', { name: 'Ativar assistente de voz' }).getAttribute('aria-checked'), 'false');
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('nvu.voice.v1.voice-qa.settings')).mode), 'quiet', 'muting preserves the selected frequency');
     inside(await sheet.boundingBox(), `${mode}: página em modo escuro`);

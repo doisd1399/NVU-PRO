@@ -233,6 +233,8 @@ export interface Vehicle {
   status: "available" | "in_use" | "maintenance";
   sequenceId?: string;
   sequenceOrder?: number;
+  /** Truck, Carreta ou Ônibus (mesmos nomes da Garagem da Arena). Veículos antigos não têm: o app pergunta antes de usar. */
+  vehicleCategory?: "truck" | "carreta" | "bus";
 }
 
 export interface Trailer {
