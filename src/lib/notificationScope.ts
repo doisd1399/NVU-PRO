@@ -52,6 +52,7 @@ export function inferNotificationTargetProfile(
       return "driver";
     case "RH_APPLICATION":
     case "WORK_REQUEST":
+    case "INTELLIGENCE_COMPLETE":
     case "OPERATION_COMPLETED":
     case "COMPANY_APPROVED":
     case "COMPANY_REJECTED":

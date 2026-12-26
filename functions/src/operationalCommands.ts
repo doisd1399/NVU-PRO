@@ -105,7 +105,7 @@ export async function executeOperationalCommand(db: DB, input: unknown, context:
     const stateRef = db.collection("operationalDriverStates").doc(operationalDriverStateId(companyId, driverId));
     // Cancel needs the driver state plus, per linked asset, the asset and its
     // other live jobs: one wave instead of state followed by the assets.
-    const cancelResources = action === "cancel" && [...running, "pending", "cancelled"].includes(text(old.status)) ? [
+    const cancelResources = action === "cancel" && !old.intelligenceKind && [...running, "pending", "cancelled"].includes(text(old.status)) ? [
       { collection: "veiculos", id: field(old, "vehicleId", "veiculoId"), key: "vehicleId" },
       { collection: "reboques", id: field(old, "trailerId", "reboqueId"), key: "trailerId" },
     ].filter(r => r.id) : [];
@@ -142,7 +142,7 @@ export async function executeOperationalCommand(db: DB, input: unknown, context:
         const vehicleId = creates ? args.vehicleId : id(field(old, "vehicleId", "veiculoId"), "Veículo");
         const trailerId = creates ? frozen.trailerId : old.operationalCommandVersion === 1 ? old.trailerId ?? null : frozen.trailerId;
         if (action === "assign" && args.trailerId !== trailerId) fail("failed-precondition", "O reboque da operação mudou. Atualize a seleção.");
-        const resources = await assets(tx, db, companyId, vehicleId, trailerId);
+        const resources = await assets(tx, db, companyId, vehicleId, trailerId, !!automaticSource?.intelligenceKind);
         const days = action === "assign" && args.deadlineDays != null ? args.deadlineDays : frozen.deadlineDays;
         if (!Number.isSafeInteger(days) || days < 1 || !Number.isFinite(new Date(Date.now() + days * 86_400_000).getTime())) fail("invalid-argument", "Prazo inválido.");
         const oldDue = old.dueAt || old.deadlineDate;
@@ -162,6 +162,7 @@ export async function executeOperationalCommand(db: DB, input: unknown, context:
           // Partnership markers: the job stays the executor's; the company ranking credits the contractor.
           ...(action === "assign" && catalog.partnership === true ? { partnership: true, partnershipId: text(catalog.partnershipId), contractorCompanyId: text(catalog.contractorCompanyId), scoreCompanyId: text(catalog.scoreCompanyId) } : {}),
           ...(startPhoto ? { startVehiclePhotoUrl: startPhoto, startVehiclePhotoAt: now } : {}),
+          ...(automaticSource?.intelligenceKind?{intelligenceKind:automaticSource.intelligenceKind,intelligenceCycle:automaticSource.intelligenceCycle,missionName:automaticSource.missionName,vehiclePlate:""}:{}),
           ...(automaticSource ? { queueId: automaticSource.queueId, queueRevision: automaticSource.configRevision, operationSource: "operational-queue-v1" } : {}), updatedAt: now };
         if (action === "start" || automatic) {
           const current = liveRead ?? await liveJobs(tx, db, companyId, driverId);
@@ -172,8 +173,8 @@ export async function executeOperationalCommand(db: DB, input: unknown, context:
             if (!guarded.exists || !terminal.includes(text(guarded.get("status")))) fail("failed-precondition", "A operação corrente precisa ser conferida antes de outro início.");
           }
           tx.set(stateRef, { companyId, driverId, currentJobId: jobRef.id, assignmentRevision: Number(state.assignmentRevision || 0), updatedAt: admin.firestore.FieldValue.serverTimestamp(), schemaVersion: 1 });
-          tx.update(db.collection("veiculos").doc(vehicleId), { status: "in_use" });
-          if (trailerId) tx.update(db.collection("reboques").doc(trailerId), { status: "in_use" });
+          if(!automaticSource?.intelligenceKind)tx.update(db.collection("veiculos").doc(vehicleId), { status: "in_use" });
+          if (!automaticSource?.intelligenceKind && trailerId) tx.update(db.collection("reboques").doc(trailerId), { status: "in_use" });
           if (automatic) tx.create(jobRef, job); else tx.set(jobRef, job);
         } else {
           const demands = await tx.get(db.collection("jobDemands").where("companyId", "==", companyId).where("driverId", "==", driverId).where("status", "==", "pending"));
@@ -191,13 +192,19 @@ export async function executeOperationalCommand(db: DB, input: unknown, context:
       if (![...running, "pending"].includes(text(old.status))) fail("failed-precondition", "Somente trabalhos pendentes ou em andamento podem trocar de veículo.");
       const previousVehicleId = text(field(old, "vehicleId", "veiculoId"));
       if (args.vehicleId === previousVehicleId) fail("failed-precondition", "Este já é o veículo da operação.");
-      const next = await assets(tx, db, companyId, args.vehicleId, null);
-      const live = running.includes(text(old.status));
+      if(old.intelligenceKind){
+        const cfg=await tx.get(db.doc(`operationalQueueSettings/${companyId}`));
+        const mission=cfg.data()?.queues?.find((q:Data)=>q.id===old.queueId)?.mission;
+        if(!mission?.fleet?.[old.intelligenceKind]?.vehicles?.includes(args.vehicleId))
+          fail("failed-precondition","Escolha um modelo autorizado para este tipo de transporte.");
+      }
+      const next = await assets(tx, db, companyId, args.vehicleId, null,!!old.intelligenceKind);
+      const live = !old.intelligenceKind && running.includes(text(old.status));
       const [previousAsset, others] = live && previousVehicleId
         ? await Promise.all([tx.get(db.collection("veiculos").doc(previousVehicleId)), tx.get(db.collection("trabalhos").where("companyId", "==", companyId).where("vehicleId", "==", previousVehicleId).where("status", "in", running))])
         : [null, null];
       const revision = Number(old.operationalRevision || 0) + 1;
-      const changes = { vehicleId: args.vehicleId, vehicleName: text(next.vehicle.name), vehiclePlate: text(next.vehicle.plate), previousVehicleId: previousVehicleId || null, vehicleChangedAt: now, vehicleChangedBy: uid, operationalRevision: revision, updatedAt: now };
+      const changes = { vehicleId: args.vehicleId, vehicleName: text(next.vehicle.name), vehiclePlate: old.intelligenceKind?"":text(next.vehicle.plate), previousVehicleId: previousVehicleId || null, vehicleChangedAt: now, vehicleChangedBy: uid, operationalRevision: revision, updatedAt: now };
       job = { ...old, ...changes };
       tx.update(jobRef, changes);
       if (live) {

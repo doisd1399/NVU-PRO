@@ -256,6 +256,51 @@ async function test(name, fn) {
   }
 }
 try {
+  await test("Intelligence: one mission, same model in two active jobs, verified history and one decision per driver",async()=>{
+    const {notifyPlanEnd}=require("./lib/operationalQueues.js");
+    const op={kind:"truck",item:"Baú",trips:1,days:2};
+    const input={action:"saveMission",name:"Missão 01",fleet:{truck:{vehicles:["vehicle-a","vehicle-2"],minimum:2}},
+      audience:"all",operations:[op,{...op,item:"Carga aberta",days:4},op]};
+    await denied(()=>configure(input,driver));
+    await configure(input);
+    const a=await view();
+    assert.equal(a.queues.length,1);
+    assert.equal(a.items.length,3);
+    assert.equal(a.reason,"ready");
+    assert.equal(a.vehicles.length,2);
+    const first=await start(),second=await start(other);
+    assert.notEqual(first.jobId,second.jobId);
+    const active=await db.collection("trabalhos").where("companyId","==","a").where("status","==","active").get();
+    assert.equal(active.size,2);
+    for(const job of active.docs){
+      assert.equal(job.get("missionName"),"Missão 01");
+      assert.equal(job.get("vehicleId"),"vehicle-a");
+      assert.equal(job.get("contractSnapshot.deadlineDays"),2);
+      assert.equal(job.get("intelligenceKind"),"truck");
+    }
+    assert.equal((await view()).reason,"running");
+    await finish(first);
+    const locked=await view();
+    assert.equal(locked.vehicles.length,1);
+    assert.equal(locked.intelligence.choice.count,1);
+    assert.equal(locked.next.contractId,a.items[1].id);
+    await denied(()=>start(driver,{vehicleId:"vehicle-2"}),"aborted");
+    const middle=await start();await finish(middle);
+    assert.equal((await view()).vehicles.length,2);
+    const last=await start(driver,{vehicleId:"vehicle-2"});await finish(last);
+    const completed=await view();
+    assert.equal(completed.reason,"complete");
+    assert.equal((await view(other)).reason,"running");
+    const lastJob=(await db.doc("trabalhos/"+last.jobId).get()).data();
+    await notifyPlanEnd(db,lastJob);await notifyPlanEnd(db,lastJob);
+    const notices=await db.collection("notifications").where("type","==","INTELLIGENCE_COMPLETE").get();
+    assert.equal(notices.size,1);
+    await configure({action:"driverDecision",driverId:"driver-a",decision:"restart",viewToken:completed.viewToken});
+    const again=await view();
+    assert.equal(again.intelligence.cycle,2);
+    assert.equal(again.next.contractId,a.items[0].id);
+    assert.equal(again.queues[0].done,0);
+  });
   await test("optional configuration starts empty and enables a legacy company only after explicit manager opt-in", async () => {
     assert.equal((await view()).reason, "no_queues");
     await db.doc("frotas/a").update({

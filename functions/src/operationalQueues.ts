@@ -1,3 +1,6 @@
+import { chooseModels, planCycle, confirmed,kinds } from "./intelligenceModel";
+import { createMission,createModel,fleetRule,type Write } from "./intelligenceMission";
+import { notifyManagers } from "./managerNotices";
 import * as admin from "./firebaseAdmin";
 import * as functions from "firebase-functions/v1";
 import { createHash } from "node:crypto";
@@ -50,6 +53,7 @@ const driverOf = (row: Data) =>
   field(row, "driverId", "motoristaId", "userId", "criadoPor");
 const contractOf = (row: Data) => field(row, "contractId", "contratoId");
 const contractFields = [
+  "intelligenceKind",
   "companyId",
   "name",
   "sequenceId",
@@ -93,6 +97,7 @@ const historyFields = [
   "operationSlotKey",
 ];
 const jobFields = [
+  "intelligenceKind", "intelligenceCycle",
   "companyId",
   "empresaId",
   "driverId",
@@ -140,6 +145,7 @@ function settingsOf(data: Data | undefined, companyId: string): QueueSettings {
     schemaVersion: 1,
     revision: data.revision,
     queues: data.queues || [],
+    ...(data.plan ? {plan:data.plan} : {}),
     vehicleIds: data.vehicleIds ?? null,
     driverVehicles: data.driverVehicles || [],
   };
@@ -421,14 +427,20 @@ export async function readDriverQueueView(
     queues: DriverQueueView["queues"] = [];
   let next: DriverQueueView["next"] = null,
     blockedByReview = false;
+  const decision=settings.plan?.decisions.find(d=>d.driverId===driverId);
+  const applicable=settings.queues.filter(q=>queueApplies(q,driverId));
+  const missions=applicable.filter(q=>q.mission);
+  const missionIds=new Set(missions.map(q=>q.id));
+  const planIds=source.contracts.filter(c=>!c.deleted && missionIds.has(c.sequenceId||"")).map(c=>c.id);
+  const {cycle,finished}=planCycle(planIds,jobs,new Set(history.done.keys()),!!settings.plan?.repeat && missions.every(q=>q.state==="active"),decision);
   const allowedIds = visibleVehicleIds(settings, driverId);
   const companyKey = await companySimulatorKey(tx, db, company);
-  const vehicles = source.vehicles
+  let vehicles:DriverQueueView["vehicles"] = source.vehicles
     .filter((v: Data) => allowedIds.has(v.id) && v.status !== "maintenance")
     .map((v: Data) => ({ id: v.id, name: text(v.name), plate: text(v.plate) }));
-  for (const queue of settings.queues.filter((q) =>
-    queueApplies(q, driverId),
-  )) {
+  for (const queue of applicable) {
+    const done=queue.mission?finished:history.done;
+    if(queue.mission && decision?.closed)continue;
     const folder = source.folders.find((f) => f.id === queue.folderId);
     if (!folder) continue;
     const ordered = orderQueueContracts(
@@ -438,6 +450,8 @@ export async function readDriverQueueView(
     const rows: QueueItem[] = [];
     for (const [position, contract] of ordered.entries()) {
       let issue = "";
+      if(queue.mission && (!contract.intelligenceKind || !queue.mission.fleet[contract.intelligenceKind]))
+        issue="Confira os veículos desta operação no NVU Intelligence.";
       try {
         if (
           normalizeSimulatorKey(
@@ -449,7 +463,7 @@ export async function readDriverQueueView(
           snapshot(contract, contract.id, companyId, companyKey);
         if (
           contract.status !== "completed" &&
-          !history.done.has(contract.id) &&
+          !done.has(contract.id) &&
           contractOf(current || {}) !== contract.id &&
           text(contract.trailerId)
         ) {
@@ -458,7 +472,7 @@ export async function readDriverQueueView(
             throw new Error(
               "O reboque desta operação precisa ser conferido pela empresa.",
             );
-          if (trailer.status === "maintenance")
+          if (!queue.mission && trailer.status === "maintenance")
             throw new Error("O reboque desta operação está em manutenção.");
         }
       } catch (error) {
@@ -470,7 +484,7 @@ export async function readDriverQueueView(
       const state =
         current && contractOf(current) === contract.id
           ? "current"
-          : history.done.has(contract.id)
+          : done.has(contract.id)
             ? "done"
             : history.needsReview(contract.id)
               ? "review"
@@ -484,7 +498,7 @@ export async function readDriverQueueView(
         position,
         state,
         ...(issue ? { issue } : {}),
-        ...(history.done.has(contract.id)
+        ...(done.has(contract.id)
           ? { completionSource: history.done.get(contract.id) }
           : {}),
         trailerName: text(source.trailers.get(text(contract.trailerId))?.name),
@@ -528,6 +542,16 @@ export async function readDriverQueueView(
       review: rows.filter((r) => r.state === "review").length,
     });
   }
+  const first = items.find(row=>row.id===next?.contractId && row.queueId===next?.queueId);
+  const mission=missions.find(q=>q.id===next?.queueId)?.mission;
+  const kind=first?.intelligenceKind;
+  const intelligence:DriverQueueView["intelligence"]=missions.length?{cycle,closed:!!decision?.closed}:undefined;
+  if(mission && intelligence && kind && mission.fleet[kind] && next){
+    const choice=chooseModels(mission.fleet[kind]!,kind,jobs,source.vehicles.map(v=>v.id),decision?.unlock?.[kind]);
+    vehicles=source.vehicles.filter(v=>choice.ids.includes(v.id)).map((v:Data)=>({id:v.id,name:text(v.name)}));
+    Object.assign(intelligence,{kind,missionName:first?.folderName,choice});
+    next.previewToken=hash([next.previewToken,cycle,choice]);
+  }
   const last = [...history.jobs]
     .filter((j) => text(j.vehicleId))
     .sort(
@@ -545,7 +569,7 @@ export async function readDriverQueueView(
           ? "no_queues"
           : !next
             ? "complete"
-            : settings.vehicleIds === null
+            : !mission && settings.vehicleIds === null
               ? "vehicles_unconfigured"
               : !vehicles.length
                 ? "no_vehicles"
@@ -571,7 +595,8 @@ export async function readDriverQueueView(
         }
       : null,
     manualPendingIds,
-    lastVehicleId: text(last?.vehicleId),
+    ...(intelligence ? {intelligence}:{}),
+    lastVehicleId: intelligence?.choice ? intelligence.choice.current : text(last?.vehicleId),
     reason,
   };
   return {
@@ -614,7 +639,9 @@ export async function resolveAutomaticStart(
     );
   if (!view.vehicles.some((v) => v.id === args.vehicleId))
     fail("aborted", "A lista de veículos foi atualizada. Escolha novamente.");
-  return { queueId: view.next!.queueId, configRevision: view.configRevision };
+  return { queueId: view.next!.queueId, configRevision: view.configRevision,
+    ...(view.intelligence?.kind?{intelligenceKind:view.intelligence.kind,intelligenceCycle:view.intelligence.cycle,
+      missionName:view.intelligence.missionName}:{} ) };
 }
 
 async function readCatalog(
@@ -670,6 +697,7 @@ async function readCatalog(
     settings: source.settings,
     folders: source.folders,
     contracts,
+    trailers:[...source.trailers].filter(([,t])=>!t.deleted).map(([id,t])=>({id,name:text(t.name)})),
     vehicles: source.vehicles as QueueCatalog["vehicles"],
     drivers,
   };
@@ -847,7 +875,36 @@ export const configureOperationalQueues = functions
           ref: FirebaseFirestore.DocumentReference;
           data: Data;
         } | null = null;
-      if (preparationAction) {
+      let writes:Write[]=[];
+      if(action==="saveMission"){
+        writes=createMission(db,catalog,input,uid!,await companySimulatorKey(tx,db,actor.company));
+      }else if(action==="missionFleet"){
+        const queue=settings.queues.find(q=>q.id===input.queueId && q.state!=="archived");
+        if(!queue?.mission)return fail("failed-precondition","Missão não encontrada.");
+        for(const kind of kinds){
+          if(queue.mission.fleet[kind])queue.mission.fleet[kind]=fleetRule(input,catalog,kind);
+        }
+      }else if(action==="newModel"){
+        writes=[createModel(db,catalog,input,uid!)];
+      }else if(action==="driverDecision"){
+        const driverId=id(input.driverId,"Motorista");
+        if(!settings.plan||!catalog.drivers.some(d=>d.id===driverId))return fail("failed-precondition","Confira o vínculo do motorista.");
+        const view=await readDriverQueueView(tx,db,companyId,driverId,actor.company);
+        const info=view.intelligence;
+        if(!info||view.viewToken!==input.viewToken)return fail("aborted","Atualize o progresso antes de decidir.");
+        const decisions=settings.plan.decisions;
+        const decision=decisions.find(d=>d.driverId===driverId)||{driverId};
+        if(input.decision==="unlock" && info.choice?.locked && info.kind){
+          decision.unlock={...decision.unlock,[info.kind]:info.choice.lastJob};
+        }else if(input.decision==="resume" && info.closed){
+          decision.closed=false;
+        }else if(!info.closed && view.items.filter(i=>settings.queues.some(q=>q.id===i.queueId && q.mission)).every(i=>i.state==="done")){
+          if(input.decision==="restart")decision.cycle=info.cycle+1;
+          else if(input.decision==="close")decision.closed=true;
+          else fail("invalid-argument","Decisão inválida.");
+        }else fail("failed-precondition","Confira o progresso atual.");
+        if(!decisions.includes(decision))decisions.push(decision);
+      }else if (preparationAction) {
         if (![undefined, 0, 1].includes(actor.company.operationalCommandVersion))
           fail("failed-precondition", "Esta empresa usa outra versão da confirmação operacional.");
         preparationRepair = await planQueuePreparationRepair(tx, db, companyId, uid!, input,
@@ -887,7 +944,7 @@ export const configureOperationalQueues = functions
           q.audience === "all" ? [] : ids(q.driverIds, "Motoristas");
         if (
           q.audience === "selected" &&
-          (!participants.length ||
+          ((!participants.length && !settings.queues.find(q=>q.id===folderId)?.mission?.newcomers) ||
             participants.some(
               (d) => !catalog.drivers.some((row) => row.id === d),
             ))
@@ -926,6 +983,10 @@ export const configureOperationalQueues = functions
           orderIds,
         };
         const index = settings.queues.findIndex((row) => row.id === folderId);
+        const existing=settings.queues[index];
+        if(existing?.mission) {
+          next.mission={...existing.mission,newcomers:existing.audience===q.audience && existing.mission.newcomers};
+        }
         if (index >= 0) settings.queues[index] = next;
         else settings.queues.push(next);
       } else if (action === "setState") {
@@ -1087,7 +1148,7 @@ export const configureOperationalQueues = functions
           },
         };
       } else fail("invalid-argument", "Configuração de fila inválida.");
-      const activationRequested =
+      const activationRequested = action==="saveMission" ||
         (action === "saveQueue" && text(input.queue?.state) === "active") ||
         (action === "setState" && text(input.state) === "active");
       if (activationRequested && actor.company.operationalCommandVersion !== 1) {
@@ -1121,6 +1182,7 @@ export const configureOperationalQueues = functions
           "A configuração ficou muito extensa. Divida os trabalhos em outras pastas.",
         );
       // All reads precede writes, including readiness, catalog and history.
+      for(const write of writes)tx.create(write.ref,write.data);
       for (const write of preparationRepair?.writes || [])
         tx.update(write.ref, write.data);
       tx.update(db.doc(`frotas/${companyId}`), {
@@ -1215,3 +1277,32 @@ export const refreshOperationalQueueTrailer = functions
   .runWith({ failurePolicy: true })
   .firestore.document("reboques/{id}")
   .onWrite((change) => sourceChanged(change, "trailer"));
+
+// The execution and its proof have already been committed. Replayed events share
+// a single notification per recipient, driver, plan and cycle.
+export async function notifyPlanEnd(db:DB,job:Data){
+  if(!job.intelligenceKind||!confirmed(job))return;
+  const {companyId,driverId}=job;
+  const result=await db.runTransaction(async tx=>{
+    const cfg=(await tx.get(db.doc(`operationalQueueSettings/${companyId}`))).data();
+    if(!cfg?.plan||cfg.plan.repeat)return;
+    const company=(await tx.get(db.doc(`frotas/${companyId}`))).data();
+    if(!company)return;
+    const active=settingsOf(cfg,companyId).queues.filter(q=>q.mission&&queueApplies(q,driverId));
+    if(!active.some(q=>q.id===job.queueId))return;
+    const view=await readDriverQueueView(tx,db,companyId,driverId,company);
+    const rows=view.items.filter(row=>active.some(q=>q.id===row.queueId));
+    if(view.intelligence?.cycle!==job.intelligenceCycle||!rows.length||!rows.every(row=>row.state==="done"))return;
+    const user=(await tx.get(db.doc(`users/${driverId}`))).data()||{};
+    return {name:field(user,"name","displayName","nome")||"Motorista",ids:rows.map(r=>r.id).sort()};
+  });
+  if(result)await notifyManagers(db,{companyId,actorUserId:driverId,type:"INTELLIGENCE_COMPLETE",
+    title:"Plano concluído",message:result.name+" concluiu todas as missões. Abra o NVU Intelligence para decidir o próximo passo.",
+    dedupeBase:"PLAN_"+hash([companyId,driverId,job.intelligenceCycle,result.ids]),metadata:{driverId,cycle:job.intelligenceCycle}});
+}
+export const intelligencePlanCompleted=functions.region("us-central1").runWith({failurePolicy:true})
+  .firestore.document("trabalhos/{jobId}").onUpdate(async change=>{
+    if(change.before.get("status")==="completed"||!change.after.get("intelligenceKind"))return;
+    try{await notifyPlanEnd(admin.firestore(),change.after.data());}
+    catch(error:any){if(!["permission-denied","failed-precondition","not-found"].includes(error.code))throw error;}
+  });

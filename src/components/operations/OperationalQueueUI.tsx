@@ -237,11 +237,6 @@ export function CompactVehicleChoices({
             <span className="block truncate font-medium">
               {v.name || "Veículo"}
             </span>
-            {v.plate && (
-              <span className="mt-0.5 block text-xs text-slate-500 dark:text-nvu-muted">
-                {v.plate}
-              </span>
-            )}
           </span>
           {selected === v.id && (
             <Check size={16} className="text-blue-600 dark:text-blue-400" />

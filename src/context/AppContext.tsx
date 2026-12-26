@@ -4477,7 +4477,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     const now = new Date().toISOString(), due = new Date(Date.now() + contract.deadlineDays * 86_400_000).toISOString();
     const local = { id: jobId, companyId, driverId: uid, motoristaId: uid, userId: uid, contractId: contract.id,
       contractName: contract.name, contractNameSnapshot: contract.name, contractSnapshot: { ...contract, snapshotVersion: 1 }, totalDeliveries: Number(contract.totalDeliveries),
-      vehicleId, vehicleName: vehicle.name, vehiclePlate: vehicle.plate, trailerId: contract.trailerId || null, simulatorId: view.simulatorId,
+      vehicleId, vehicleName: vehicle.name, vehiclePlate: vehicle.plate || "", trailerId: contract.trailerId || null, simulatorId: view.simulatorId,
+      ...(view.intelligence?.kind ? { missionName:view.intelligence.missionName, intelligenceKind:view.intelligence.kind, intelligenceCycle:view.intelligence.cycle } : {}),
       status: "active", progress: 0, createdAt: now, assignedAt: now, startedAt: now, deadlineDate: due, dueAt: due,
       queueId: next.queueId, queueRevision: next.configRevision, operationalCommandVersion: 1, operationReconciliationVersion: 4,
       operationProgressReconciled: true, operationProjectionSource: "new-operation-v4", operationSource: "operational-queue-v1" };

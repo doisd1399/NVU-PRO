@@ -96,6 +96,7 @@ export function DriverQueuePanel({
   const tab = variant === "tab";
   const isExpanded = tab || (expanded ?? view.reason === "ready");
   const visibleItems = showAll ? presentation.items : presentation.preview;
+  const choice=view.intelligence?.choice;
   const reason =
     view.reason === "running"
       ? "Continue sua operação atual. A próxima ficará disponível após finalizar."
@@ -107,7 +108,7 @@ export function DriverQueuePanel({
               view.reason === "no_vehicles"
             ? "Nenhum veículo disponível neste momento."
             : view.reason === "complete"
-              ? "Não há novos trabalhos disponíveis nas filas ativas."
+              ? view.intelligence && view.items.every(i=>i.state==="done") ? "Plano concluído. Aguarde a próxima missão da gestão." : "Não há novos trabalhos disponíveis nas filas ativas."
               : null;
   const stale = Boolean(
     confirmation &&
@@ -163,17 +164,17 @@ export function DriverQueuePanel({
       </div>}
       {next && view.reason === "ready" && <div className="nvu-queue-next-action" role="group" aria-label="Próxima operação disponível">
         <div className="nvu-queue-next-information">
-          <small>Próxima disponível</small>
-          <strong>{next.name || "Operação"}</strong>
+          <small>{choice ? next.folderName+" · Operação "+(next.position+1) : "Próxima disponível"}</small>
+          <strong style={choice?{fontSize:16}:undefined}>{next.name || "Operação"}</strong>
           <p className="nvu-queue-next-metadata"><span>{next.totalDeliveries ? `${next.totalDeliveries} ${next.totalDeliveries === 1 ? "viagem" : "viagens"}` : "Viagens a definir"}</span>
             <span>{next.deadlineDays ? `${next.deadlineDays} ${next.deadlineDays === 1 ? "dia" : "dias"}` : "Prazo a definir"}</span>
             <span>{next.mode === "detailed" ? "Roteiro definido" : "Rota livre"}</span></p>
-          {next.trailerName && <span className="nvu-queue-next-trailer">{next.trailerName}</span>}
+          {!choice && next.trailerName && <span className="nvu-queue-next-trailer">{next.trailerName}</span>}
         </div>
         <div className="nvu-queue-next-controls">
-          <span>Escolha o veículo para começar.</span>
+          <span>{choice?.locked ? "Permanência · "+choice.count+" de "+choice.minimum+" operações" : choice&&view.vehicles.length===1?view.vehicles[0].name:"Escolha o veículo para começar."}</span>
           <Button type="button" size="sm" className="nvu-driver-start-work" disabled={startDisabled} onClick={chooseNextVehicle}>
-            Iniciar trabalho
+            {choice?"Assumir operação":"Iniciar trabalho"}
           </Button>
         </div>
       </div>}
@@ -225,8 +226,7 @@ export function DriverQueuePanel({
               </p>
             </div>
             <p className="text-xs leading-relaxed text-slate-600 dark:text-nvu-text-soft">
-              Escolha um dos veículos disponíveis. Ele será utilizado até o fim
-              desta operação.
+              {choice?.locked?"Troca liberada após "+choice.minimum+" operações deste tipo.":choice && confirmation.vehicles.length===1?"Modelo selecionado automaticamente.":choice?.minimum?"Ao trocar, conclua "+choice.minimum+" operações deste tipo para trocar novamente.":"Escolha o modelo para esta operação."}
             </p>
             <CompactVehicleChoices
               vehicles={confirmation.vehicles}
@@ -276,7 +276,7 @@ export function DriverQueuePanel({
                   }
                 }}
               >
-                {busy ? "Confirmando…" : "Confirmar e iniciar"}
+                {busy ? "Confirmando…" : choice?"Confirmar operação":"Confirmar e iniciar"}
               </Button>
             </div>
           </div>

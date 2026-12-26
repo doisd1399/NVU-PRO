@@ -1,9 +1,11 @@
 // Pure shared model: no Firebase, platform, storage, or clock dependency.
+import type { Mission, Plan, Transport, chooseModels } from "./intelligenceModel";
 export type QueueAudience = "all" | "selected";
 export type QueueState = "active" | "paused" | "archived";
 export type OperationalQueue = {
   id: string;
   folderId: string;
+  mission?: Mission;
   state: QueueState;
   audience: QueueAudience;
   driverIds: string[];
@@ -15,6 +17,7 @@ export type QueueSettings = {
   schemaVersion: 1;
   revision: number;
   queues: OperationalQueue[];
+  plan?: Plan;
   vehicleIds: string[] | null;
   driverVehicles: VehicleOverride[];
 };
@@ -22,6 +25,7 @@ export type QueueContract = {
   id: string;
   companyId: string;
   name: string;
+  intelligenceKind?: Transport;
   sequenceId?: string;
   sequenceOrder?: number;
   simulator?: string;
@@ -81,6 +85,7 @@ export type DriverQueueView = {
   currentJob: { id: string; contractId: string; status: string } | null;
   manualPendingIds: string[];
   lastVehicleId?: string;
+  intelligence?: {cycle:number; kind?: Transport; missionName?: string; choice?: ReturnType<typeof chooseModels>; closed?:boolean};
   reason:
     | "running"
     | "manual_pending"
@@ -99,6 +104,7 @@ export type QueueCatalog = {
   folders: { id: string; name: string; token: string }[];
   contracts: QueueContract[];
   vehicles: QueueVehicle[];
+  trailers?: {id:string; name:string}[];
   drivers: { id: string; name: string }[];
 };
 export type QueuePage = {
@@ -167,6 +173,6 @@ export function queueApplies(
 ): boolean {
   return (
     queue.state !== "archived" &&
-    (queue.audience === "all" || queue.driverIds.includes(driverId))
+    (queue.audience === "all" || queue.driverIds.includes(driverId) || (!!queue.mission?.newcomers && !queue.mission.excluded.includes(driverId)))
   );
 }

@@ -1,0 +1,160 @@
+import { fail, id, text, snapshot } from "./operationalCommandPolicy";
+import {
+  bodies,
+  kinds,
+  labels,
+  type Transport,
+  type Mission,
+} from "./intelligenceModel";
+import type { QueueCatalog, OperationalQueue } from "./operationalQueueModel";
+type Data = Record<string, any>;
+type DB = FirebaseFirestore.Firestore;
+export type Write = { ref: FirebaseFirestore.DocumentReference; data: Data };
+function positive(n: number) {
+  if (!Number.isSafeInteger(n) || n < 1 || n > 9999)
+    fail("invalid-argument", "Use valores inteiros entre 1 e 9999.");
+  return n;
+}
+function name(value: unknown) {
+  const n = text(value);
+  if (!n || n.length > 80)
+    fail("invalid-argument", "Informe um nome de até 80 caracteres.");
+  return n;
+}
+function selection(values: unknown, available: { id: string }[]) {
+  if (!Array.isArray(values))
+    return fail("invalid-argument", "Seleção inválida.");
+  const ids = [...new Set(values.map((v) => id(v, "Cadastro")))];
+  if (ids.some((v) => !available.some((a) => a.id === v)))
+    fail("failed-precondition", "O cadastro mudou. Atualize a seleção.");
+  return ids;
+}
+export function createModel(
+  db: DB,
+  cat: QueueCatalog,
+  input: Data,
+  userId: string,
+): Write {
+  const trailer = input.asset === "trailer";
+  if (!trailer && input.asset !== "vehicle")
+    fail("invalid-argument", "Cadastro inválido.");
+  const model = name(input.name);
+  if (
+    (trailer ? cat.trailers || [] : cat.vehicles).some(
+      (m) => text(m.name).toLowerCase() === model.toLowerCase(),
+    )
+  )
+    fail("already-exists", "Este modelo já existe.");
+  return {
+    ref: db.collection(trailer ? "reboques" : "veiculos").doc(),
+    data: {
+      companyId: cat.companyId,
+      userId,
+      name: model,
+      status: "available",
+      createdAt: new Date().toISOString(),
+    },
+  };
+}
+// All writes are staged until the enclosing transaction has checked readiness and revision.
+export function createMission(
+  db: DB,
+  cat: QueueCatalog,
+  input: Data,
+  userId: string,
+  simulator: string,
+): Write[] {
+  const { companyId, settings } = cat;
+  const title = name(input.name);
+  if (
+    !Array.isArray(input.operations) ||
+    !input.operations.length ||
+    input.operations.length > 450
+  )
+    fail("invalid-argument", "A missão precisa ter de 1 a 450 operações.");
+  const folder = db.collection("sequencias").doc(),
+    createdAt = new Date().toISOString();
+  const common = { companyId, userId, createdAt };
+  const writes: Write[] = [
+    { ref: folder, data: { ...common, name: title, scope: "operations" } },
+  ];
+  const fleet: Mission["fleet"] = {},
+    orderIds: string[] = [];
+  for (const [i, op] of input.operations.entries()) {
+    const kind: Transport = op?.kind;
+    if (!kinds.includes(kind))
+      fail("invalid-argument", "Tipo de transporte inválido.");
+    if (["wbds", "pbs"].includes(simulator) && kind !== "onibus")
+      fail("invalid-argument", "Escolha Ônibus neste simulador.");
+    if (!fleet[kind]) fleet[kind] = fleetRule(input, cat, kind);
+    const trailer =
+      kind === "carreta" ? cat.trailers?.find((t) => t.id === op.item) : null;
+    const label =
+      kind === "carreta"
+        ? trailer?.name
+        : kind === "truck" && bodies.includes(op.item)
+          ? op.item
+          : kind === "onibus" && op.item === "Passageiros"
+            ? "Passageiros"
+            : "";
+    if (!label)
+      fail("invalid-argument", "Confira o reboque ou modelo da operação.");
+    const ref = db.collection("contratos").doc();
+    const data = {
+      ...common,
+      name: labels[kind] + " · " + label,
+      simulator,
+      simulatorId: simulator,
+      status: "active",
+      mode: "simple",
+      sequenceId: folder.id,
+      sequenceOrder: i + 1,
+      intelligenceKind: kind,
+      totalDeliveries: positive(op.trips),
+      deadlineDays: positive(op.days),
+      trailerId: trailer?.id || null,
+    };
+    snapshot(data, ref.id, companyId, simulator);
+    writes.push({ ref, data });
+    orderIds.push(ref.id);
+  }
+  const audience = input.audience;
+  if (!["all", "selected"].includes(audience))
+    fail("invalid-argument", "Escolha quem recebe a missão.");
+  const driverIds =
+    audience === "all" ? [] : selection(input.driverIds, cat.drivers);
+  const newcomers = audience === "selected" && input.newcomers === true;
+  if (audience === "selected" && !driverIds.length && !newcomers)
+    fail("invalid-argument", "Escolha os motoristas.");
+  const queue: OperationalQueue = {
+    id: folder.id,
+    folderId: folder.id,
+    state: "active",
+    audience,
+    driverIds,
+    orderIds,
+    mission: {
+      fleet,
+      newcomers,
+      excluded: newcomers ? cat.drivers.map((d) => d.id) : [],
+    },
+  };
+  settings.queues.push(queue);
+  settings.plan = {
+    repeat: input.repeat === true,
+    decisions: settings.plan?.decisions || [],
+  };
+  return writes;
+}
+
+export function fleetRule(input: Data, cat: QueueCatalog, kind: Transport) {
+  const rule = input.fleet?.[kind],
+    vehicles = selection(rule?.vehicles, cat.vehicles);
+  if (!vehicles.length)
+    fail("failed-precondition", "Escolha os veículos de " + labels[kind] + ".");
+  return {
+    vehicles,
+    minimum:
+      vehicles.length > 1 && rule.minimum !== 0 ? positive(rule.minimum) : 0,
+  };
+}

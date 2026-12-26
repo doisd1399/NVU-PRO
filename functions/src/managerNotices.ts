@@ -26,7 +26,7 @@ export async function managerRecipients(db: DB, companyId: string, exclude = "")
   return [...ids].slice(0, MAX_RECIPIENTS);
 }
 
-export type ManagerNotice = { companyId: string; actorUserId: string; type: "RH_APPLICATION" | "WORK_REQUEST"; title: string; message: string; dedupeBase: string; metadata: Data };
+export type ManagerNotice = { companyId: string; actorUserId: string; type: "RH_APPLICATION" | "WORK_REQUEST" | "INTELLIGENCE_COMPLETE"; title: string; message: string; dedupeBase: string; metadata: Data };
 
 /**
  * Grava o aviso de cada gestor com `create` (repetir o evento não duplica). O cliente do candidato/motorista não pode

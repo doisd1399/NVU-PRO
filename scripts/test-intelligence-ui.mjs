@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { createRequire } from "node:module";
+import { createServer } from "vite";
+import react from "@vitejs/plugin-react";
+import tailwind from "@tailwindcss/vite";
+const require = createRequire(import.meta.url),
+  playwright = process.env.NVU_PLAYWRIGHT_MODULE
+    ? await import(pathToFileURL(process.env.NVU_PLAYWRIGHT_MODULE))
+    : require("playwright");
+const root = process.cwd(),
+  evidence = path.resolve(process.env.NVU_UI_EVIDENCE || "../evidence"),
+  fixture = path.join(root, "scripts/fixtures/queue-context.tsx");
+fs.mkdirSync(evidence, { recursive: true });
+const server = await createServer({
+  configFile: false,
+  root,
+  plugins: [react(), tailwind()],
+  optimizeDeps: {
+    noDiscovery: true,
+    entries: ["scripts/fixtures/intelligence.html"],
+    include: [
+      "react",
+      "react-dom",
+      "react-dom/client",
+      "react/jsx-runtime",
+      "react/jsx-dev-runtime",
+      "react-router-dom",
+      "lucide-react",
+      "sonner",
+    ],
+  },
+  resolve: {
+    alias: [
+      {
+        find: /^.*\/contexts\/AutomaticOperationsProvider(?:\.tsx)?$/,
+        replacement: fixture,
+      },
+      { find: /^.*\/context\/AppContext(?:\.tsx)?$/, replacement: fixture },
+      { find: "@", replacement: root },
+    ],
+  },
+  server: {
+    host: "127.0.0.1",
+    port: 4187,
+    strictPort: true,
+    watch: null,
+    hmr: false,
+  },
+});
+await server.listen();
+const browser = await playwright.chromium.launch({
+  headless: true,
+  ...(process.env.NVU_CHROMIUM_PATH
+    ? {
+        executablePath: process.env.NVU_CHROMIUM_PATH,
+        args: [
+          "--no-sandbox",
+          "--disable-dev-shm-usage",
+          "--disable-gpu",
+          "--no-zygote",
+        ],
+      }
+    : {}),
+});
+const context = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 1,
+});
+let remoteBlocked = 0;
+await context.route("**/*", (route) => {
+  const u = new URL(route.request().url());
+  if (!["127.0.0.1", "localhost"].includes(u.hostname)) {
+    remoteBlocked++;
+    return route.abort();
+  }
+  return route.continue();
+});
+const page = await context.newPage(),
+  errors = [];
+page.setDefaultTimeout(8000);
+page.on("pageerror", (e) => {
+  console.error(e);
+  errors.push(e);
+});
+const click = (label) =>
+  page.getByRole("button", { name: label }).first().click();
+const next = () => click("Continuar");
+try {
+  await page.goto("http://127.0.0.1:4187/scripts/fixtures/intelligence.html", {
+    timeout: 60000,
+  });
+  await click("Criar com o Intelligence");
+  await click("Truck");
+  await click("Carreta");
+  await next();
+  await next();
+  for (const t of ["Baú", "Carga aberta", "Sider", "Rodotrem"]) await click(t);
+  await next();
+  await next();
+  await page.getByLabel("Truck Baú operações", { exact: true }).fill("2");
+  await page.getByLabel("Carreta Sider operações", { exact: true }).fill("12");
+  await next();
+  await page.getByLabel("Carreta Rodotrem dias", { exact: true }).fill("7");
+  for (const width of [320, 390, 740]) {
+    await page.setViewportSize({ width, height: width === 740 ? 360 : 810 });
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.screenshot({
+      path: path.join(evidence, "intelligence-" + width + ".png"),
+      fullPage: true,
+    });
+  }
+  await next();
+  await click("Descer 1");
+  await next();
+  await next();
+  await click("Ativar missão");
+  await page.waitForFunction(() => !!window.mission);
+  const mission = await page.evaluate(() => window.mission);
+  assert.equal(mission.operations.length, 16);
+  assert.equal(mission.operations[0].item, "s");
+  assert.equal(mission.operations.find((t) => t.item === "r").days, 7);
+  assert.equal(
+    mission.operations.filter((t) => t.item === "s" && t.days === 4).length,
+    12,
+  );
+  assert.deepEqual(errors, []);
+  assert.equal(remoteBlocked, 0);
+  console.log(
+    "PASS Intelligence • criação guiada, ordem, gravação única e telas compactas",
+  );
+} finally {
+  await browser.close();
+  await server.close();
+}

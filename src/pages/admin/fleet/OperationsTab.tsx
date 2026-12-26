@@ -255,7 +255,7 @@ export default function OperationsTab({ active = true, view = "central", results
       const driver = userMap.get(job.driverId);
       const vehicle = vehicleMap.get(job.vehicleId);
       const snapshot = job as any;
-      const showTrailer = !isTrailerlessSimulator(contract || activeCompany, simulators as unknown[]);
+      const showTrailer = snapshot.intelligenceKind ? snapshot.intelligenceKind === "carreta" : !isTrailerlessSimulator(contract || activeCompany, simulators as unknown[]);
       const trailer = trailerMap.get(job.trailerId || contract?.trailerId);
       const simulatorId = resolveVehiclePhotoOperationSimulatorId(job, activeCompany, "", simulators as any[], companies as any[], vehicle ? [vehicle] : []);
       const simulator = simulators.find(value => String(value.id) === String(simulatorId || selectedSimulatorId));
@@ -267,7 +267,7 @@ export default function OperationsTab({ active = true, view = "central", results
       return {
         id: job.id, companyId: job.companyId, companyName: activeCompany?.companyName || "Empresa",
         driverId: job.driverId, driverName: formatDriverName(driver?.name || snapshot.driverName || "Motorista"), driverPhoto: resolveDriverPhoto(driver),
-        contractId: job.contractId, name: contract?.name || "Operação", vehicleId: job.vehicleId || snapshot.vehicleSnapshot?.id || "",
+        contractId: job.contractId, name: contract?.name || snapshot.contractName || "Operação", missionName: snapshot.missionName || "", vehicleId: job.vehicleId || snapshot.vehicleSnapshot?.id || "",
         vehicleName: vehicle?.name || snapshot.vehicleName || snapshot.vehicleSnapshot?.name || "Veículo não confirmado",
         trailerName: trailer?.name || snapshot.trailerName, vehiclePaint: vehicle?.paintCode, trailerPaint: trailer?.paintCode, showTrailer,
         simulatorId, simulatorLabel: resolveSimulatorDisplayLabel(simulator || { id: simulatorId || selectedSimulatorId }),

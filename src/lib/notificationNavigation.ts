@@ -26,6 +26,7 @@ export function competitionNotificationPath(record: Record<string, any>, role: "
 }
 /** Destino direto de um aviso que tem página própria (conversa ou competição); null quando segue o caminho geral. */
 export function directNotificationPath(record: Record<string, any>, role: "admin" | "driver"): string | null {
+  if (role === "admin" && (record.type || record.tipo) === "INTELLIGENCE_COMPLETE") return "/admin/assistente";
   return chatNotificationPath(record, role) ?? competitionNotificationPath(record, role);
 }
 

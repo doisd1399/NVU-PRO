@@ -9,7 +9,7 @@ import { ManagementDialog } from "./ManagementDialog";
 export type ManagementOperation = {
   id: string; companyId: string; companyName: string;
   driverId: string; driverName: string; driverPhoto?: string;
-  name: string; vehicleId: string; vehicleName: string; trailerName?: string;
+  name: string; missionName?: string; vehicleId: string; vehicleName: string; trailerName?: string;
   vehiclePaint?: string; trailerPaint?: string; showTrailer: boolean;
   simulatorId: string; simulatorLabel: string; contractId: string;
   completed: number; required: number; progress: number; remaining: number;
@@ -111,7 +111,7 @@ export function ManagementOperationCard({ operation, onInfo, onDriver, onResults
       <button type="button" className="nvu-central-paint-button" onClick={() => setPaintsOpen(true)} aria-label={`Ver pinturas de ${operation.vehicleName}`}><Download size={19} strokeWidth={1.7} /></button>
       <div className="nvu-central-vehicle-name"><strong>{operation.vehicleName}</strong>{operation.showTrailer && <small>{operation.trailerName || "Sem reboque"}</small>}</div>
       <button type="button" onClick={onInfo} className="nvu-central-operation-info" aria-label={`Ver informações de ${operation.vehicleName}`}><Info size={18} strokeWidth={1.8} /></button>
-      <span className="nvu-central-operation-name" title={operation.name}>{operation.name}</span>
+      <span className="nvu-central-operation-name" title={operation.name}>{operation.missionName ? operation.missionName+" · " : ""}{operation.name}</span>
     </div>
     <div className="nvu-central-operation-stats">
       <div className="nvu-central-operation-metrics">

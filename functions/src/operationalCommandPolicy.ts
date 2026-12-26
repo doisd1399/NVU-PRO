@@ -248,6 +248,7 @@ export async function assets(
   companyId: string,
   vehicleId: string,
   trailerId: string | null,
+  sharedModel = false,
 ): Promise<{ vehicle: Data; trailer: Data }> {
   const [v, t] = await Promise.all([
     tx.get(db.collection("veiculos").doc(vehicleId)),
@@ -261,7 +262,7 @@ export async function assets(
     !v.exists ||
     vehicle.companyId !== companyId ||
     vehicle.deleted === true ||
-    vehicle.status === "maintenance"
+    (!sharedModel && vehicle.status === "maintenance")
   )
     fail(
       "failed-precondition",
@@ -272,7 +273,7 @@ export async function assets(
     (!t?.exists ||
       trailer.companyId !== companyId ||
       trailer.deleted === true ||
-      trailer.status === "maintenance")
+      (!sharedModel && trailer.status === "maintenance"))
   )
     fail(
       "failed-precondition",
