@@ -135,6 +135,16 @@ try {
 // antes a página andava 55% do dedo (no máximo 96 px) e a vizinha só existia depois de soltar.
 await check("Arrasto 1:1 com a vizinha visível; reversão e cancelamento", async () => {
  await page.waitForSelector('[data-nvu-retained-route="/admin/history"]',{state:"attached",timeout:15000});
+ // Uma página guardada fica escondida de dois jeitos: `display: none` (ainda não preparada) ou `content-visibility: hidden`
+ // (preparada, lib/workspaceParking). No segundo a caixa existe com altura 0, então contar retângulos não diz se ela
+ // aparece: vale o conteúdo estar visível, a página ocupar espaço ou algum ponto da tela cair nela.
+ await page.evaluate(()=>{window.__pageShown=node=>{
+   if(!node) return false;
+   const content=node.querySelector("h1,h2,p,button")||node.firstElementChild;
+   if(node.getBoundingClientRect().height>0||content?.checkVisibility()) return true;
+   for(let y=5;y<innerHeight;y+=15) for(let x=5;x<innerWidth;x+=15) if(node.contains(document.elementFromPoint(x,y))) return true;
+   return false;
+ };});
  const run=async(type,dx,dy=0)=>page.evaluate(async ({type,dx,dy})=>{
    const node=document.querySelector(".nvu-central-intro")||document.querySelector("main");
    const touch=new Touch({identifier:1,target:node,clientX:210+dx,clientY:270+dy});
@@ -145,7 +155,7 @@ await check("Arrasto 1:1 com a vizinha visível; reversão e cancelamento", asyn
    const cur=document.querySelector('[data-nvu-retained-route="/admin/fleet"]'),next=document.querySelector('[data-nvu-retained-route="/admin/history"]');
    // Deslocamento efetivo (o arraste usa animação pausada, sem reescrever o atributo style a cada quadro).
    const at=n=>{const t=n?getComputedStyle(n).translate:"none";return t==="none"?"":t;};
-   return {prevented:ev.defaultPrevented,x:at(cur),nx:at(next),nextShown:!!next?.getClientRects().length,route:window.__route.pathname,width:(cur?.closest("main")||document.documentElement).clientWidth};
+   return {prevented:ev.defaultPrevented,x:at(cur),nx:at(next),nextShown:window.__pageShown(next),route:window.__route.pathname,width:(cur?.closest("main")||document.documentElement).clientWidth};
  },{type,dx,dy});
  await run("touchstart",0);
  const first=await run("touchmove",-8);
@@ -159,7 +169,11 @@ await check("Arrasto 1:1 com a vizinha visível; reversão e cancelamento", asyn
  assert.equal(reverse.route,"/admin/fleet","nada navega durante o arraste");
  await run("touchcancel",-18);
  await page.waitForFunction(()=>!document.querySelector("[data-nvu-pager]")&&getComputedStyle(document.querySelector('[data-nvu-retained-route="/admin/fleet"]')).translate==="none",null,{timeout:2000});
- assert.equal(await page.evaluate(()=>document.querySelector('[data-nvu-retained-route="/admin/history"]').getClientRects().length),0,"cancelar devolve a vizinha ao estado oculto");
+ const neighborShown=()=>page.evaluate(()=>window.__pageShown(document.querySelector('[data-nvu-retained-route="/admin/history"]')));
+ assert.equal(await neighborShown(),false,"cancelar devolve a vizinha ao estado oculto");
+ // O gesto cancelado não segura o preparo das páginas, e preparada a vizinha continua escondida.
+ await page.waitForFunction(()=>document.querySelector('[data-nvu-retained-route="/admin/history"]').dataset.nvuPark==="ready",null,{timeout:4000});
+ assert.equal(await neighborShown(),false,"a vizinha preparada continua escondida");
  await run("touchstart",0);
  assert.equal((await run("touchmove",-13,96)).prevented,false);
  await run("touchend",-13,96);

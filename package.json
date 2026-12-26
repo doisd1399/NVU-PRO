@@ -273,6 +273,7 @@
     "test:vehicle-photo-ui": "node --import ./scripts/guard-loopback-network.mjs --import tsx scripts/test-vehicle-photo-ui.mts",
     "test:profile-modal-integration": "node --import ./scripts/guard-loopback-network.mjs --import tsx scripts/test-profile-modal-integration.mts",
     "test:profile-rendering-audit": "node --import ./scripts/guard-loopback-network.mjs --import tsx scripts/test-profile-rendering-audit.mts",
+    "test:background-finger": "node scripts/test-background-finger.mjs",
     "test:boot-scheduler": "node --import ./scripts/guard-loopback-network.mjs --import tsx scripts/test-boot-scheduler.mts",
     "test:background-route-resume": "node --import ./scripts/guard-loopback-network.mjs --import tsx scripts/test-background-route-resume.mts",
     "test:manual-operation-lifecycle": "node --import tsx scripts/test-manual-operation-lifecycle.ts",

@@ -177,9 +177,21 @@ function listen() {
   const options: AddEventListenerOptions = { capture: true, passive: true };
   for (const type of ["pointerdown", "touchstart", "keydown", "wheel"]) window.addEventListener(type, markInput, options);
   document.addEventListener("scroll", markInput, options);
-  // O dedo na tela segura a fila inteira; o silêncio conta a partir de quando ele sai.
-  const finger = (event: TouchEvent) => { fingerDown = event.touches.length > 0; if (!fingerDown) markInput(); };
-  for (const type of ["touchstart", "touchend", "touchcancel"] as const) window.addEventListener(type, finger, options);
+  // O dedo na tela segura a fila inteira; o silêncio conta a partir de quando ele sai. O fim do toque é ouvido no próprio
+  // elemento tocado: se ele sair do documento com o dedo na tela (lista que atualiza, folha que fecha), o `touchend` só
+  // chega a ele, não à janela, e a fila ficaria parada até o próximo toque.
+  const release = (event: Event) => {
+    const { touches, changedTouches } = event as TouchEvent;
+    const lifted = new Set(Array.from(changedTouches, touch => touch.identifier));
+    fingerDown = Array.from(touches).some(touch => !lifted.has(touch.identifier));
+    if (!fingerDown) markInput();
+  };
+  for (const type of ["touchend", "touchcancel"]) window.addEventListener(type, release, options);
+  window.addEventListener("touchstart", event => {
+    fingerDown = true;
+    // Mesma função e mesmas opções: tocar de novo no mesmo elemento não acumula ouvintes.
+    for (const type of ["touchend", "touchcancel"]) event.target?.addEventListener(type, release, options);
+  }, options);
   document.addEventListener("visibilitychange", () => {
     fingerDown = false;
     if (document.visibilityState === "visible") pump();
