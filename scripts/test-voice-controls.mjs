@@ -69,10 +69,10 @@ try {
     const mount = async () => act(async () => renderer.render(React.createElement(MemoryRouter, null, React.createElement(Probe), React.createElement(Routes, null, React.createElement(Route, { path: '/', element: React.createElement(GlobalMenu, props) }), React.createElement(Route, { path: '/:base/assistente', element: React.createElement(AssistantPageView, { companyName: 'DC Transportes', simulator: 'GTO' }) })))));
     await mount();
     assert.equal(document.querySelectorAll('.nvu-menu-shortcuts').length, 1);
-    // Menu: só dois atalhos (Assistente de voz e Chat); nenhuma configuração dentro do menu.
+    // Menu: só dois atalhos (assistente do perfil e Chat); nenhuma configuração dentro do menu.
     assert.equal(document.querySelector('.nvu-voice-choice'), null, 'configurações não ficam dentro do menu');
     assert.equal(document.querySelector('input[type="range"]'), null);
-    assert.deepEqual([...document.querySelectorAll('.nvu-menu-shortcut strong')].map(e => e.textContent), ['Assistente de voz', 'Chat']);
+    assert.deepEqual([...document.querySelectorAll('.nvu-menu-shortcut strong')].map(e => e.textContent), [role === 'admin' ? 'NVU Intelligence' : 'Assistente de voz', 'Chat']);
     await click(document.querySelectorAll('.nvu-menu-shortcut')[0]);
     assert.equal(lastPath, '/' + role + '/assistente', 'o atalho leva à página do assistente');
     assert(document.querySelector('.nvu-assistant-page'), 'página do assistente aberta');

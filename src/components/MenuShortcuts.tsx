@@ -69,7 +69,7 @@ export function MenuShortcuts({
             </>
           )}
         </span>
-        {base !== "/admin" && attention > 0 && (
+        {attention > 0 && (
           <b
             className="nvu-menu-badge"
             aria-label={`${attention} ponto(s) de atenção`}

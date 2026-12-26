@@ -1300,9 +1300,3 @@ export async function notifyPlanEnd(db:DB,job:Data){
     title:"Plano concluído",message:result.name+" concluiu todas as missões. Abra o NVU Intelligence para decidir o próximo passo.",
     dedupeBase:"PLAN_"+hash([companyId,driverId,job.intelligenceCycle,result.ids]),metadata:{driverId,cycle:job.intelligenceCycle}});
 }
-export const intelligencePlanCompleted=functions.region("us-central1").runWith({failurePolicy:true})
-  .firestore.document("trabalhos/{jobId}").onUpdate(async change=>{
-    if(change.before.get("status")==="completed"||!change.after.get("intelligenceKind"))return;
-    try{await notifyPlanEnd(admin.firestore(),change.after.data());}
-    catch(error:any){if(!["permission-denied","failed-precondition","not-found"].includes(error.code))throw error;}
-  });

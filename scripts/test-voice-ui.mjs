@@ -63,9 +63,9 @@ try {
     const inside = (box, label) => assert(box && box.x >= 0 && box.x + box.width <= viewport.width + 1, `${label} fora da janela: ${JSON.stringify(box)}`);
     const shortcuts = page.locator('.nvu-menu-shortcut');
     await shortcuts.first().waitFor({ state: 'visible' });
-    // Menu enxuto: só dois atalhos (Assistente de voz e Chat). As configurações ficam na página do assistente.
+    // Menu enxuto: só dois atalhos (assistente do perfil e Chat). As configurações ficam na página do assistente.
     assert.equal(await page.getByRole('radio').count(), 0, `${mode}: sem opções de voz dentro do menu`);
-    assert.deepEqual(await shortcuts.locator('strong').allTextContents(), ['Assistente de voz', 'Chat']);
+    assert.deepEqual(await shortcuts.locator('strong').allTextContents(), [role === 'admin' ? 'NVU Intelligence' : 'Assistente de voz', 'Chat']);
     inside(await page.locator('.nvu-menu-shortcuts').boundingBox(), `${mode}: atalhos`);
     assert((await page.locator('.nvu-menu-shortcuts').boundingBox()).height < 150, `${mode}: atalhos compactos`);
     const openAssistant = async () => { await shortcuts.first().click(); await page.getByRole('heading', { name: 'Assistente de voz', level: 1 }).waitFor({ state: 'visible' }); };

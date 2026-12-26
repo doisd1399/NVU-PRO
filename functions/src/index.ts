@@ -167,7 +167,8 @@ export { canonicalizeHistoricalTrip, historicalSchemaContractTable } from "./his
 
 export { reconstructOperationHistoricalState, simulateNextTrip, simulateReplay, simulateOfflineQueue } from "./operationHistoricalReconstructor";
 
-export { intelligencePlanCompleted, getOperationalQueues, configureOperationalQueues, refreshOperationalQueueContract, refreshOperationalQueueFolder, refreshOperationalQueueVehicle, refreshOperationalQueueTrailer } from "./operationalQueues";
+export { intelligencePlanCompleted } from "./intelligenceTrigger";
+export { getOperationalQueues, configureOperationalQueues, refreshOperationalQueueContract, refreshOperationalQueueFolder, refreshOperationalQueueVehicle, refreshOperationalQueueTrailer } from "./operationalQueues";
 
 // Officially recovered senior administration callables (read-only source recovery).
 export { removeDriverFromFleetSenior, suspendSeniorAccount, reactivateSeniorAccount, recoverSeniorBlockedAccount, deleteSeniorProfile, reverseSeniorSuspension, endSeniorOperationalSuspension, listSeniorSuspendedMembers } from "./seniorEmployeeActions";
