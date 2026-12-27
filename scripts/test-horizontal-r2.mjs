@@ -67,4 +67,10 @@ for (const part of ["body \\.nvu-workspace-dock-region", "\\.nvu-workspace-shell
   const rule = frame.match(new RegExp(`:is\\(\\.nvu-ranking-open, \\.nvu-pager-ranking\\) ${part} \\{ z-index: (\\d+) !important`));
   assert.ok(rule && Number(rule[1]) > overlay, `${part}: must stay above the ranking overlay (${overlay})`);
 }
+// O menu do Painel do motorista continua guardado (escondido) nas outras abas: o estilo do nome sobre a foto só vale com o Painel aberto,
+// senão o nome cai em cima do título da Atividade.
+const menuScopes = [...read("src/styles/desktop/driver.css").matchAll(/\.nvu-profile-stack((?::has\([^{]*?\))+)[^{]*\{/g)].map(rule => rule[1])
+  .filter(scope => scope.includes('[data-view="menu"]'));
+assert.ok(menuScopes.length >= 8, "driver menu rules found");
+for (const scope of menuScopes) assert.ok(scope.includes('.nvu-driver-surface[data-page="dashboard"]'), `menu rule must require the open dashboard: ${scope}`);
 console.log("HORIZONTAL_R2_PASS");

@@ -15,3 +15,7 @@ html:root body .nvu-trip-card-money { background: rgba(90, 125, 15, .07); border
 html:root body .nvu-trip-card-money > span, html:root body .nvu-trip-card-money .nvu-trip-money-icon, html:root body .nvu-trip-card-money .nvu-trip-money-icon svg { color: #5a7d0f; }
 html.dark:root body .nvu-trip-card-money { background: rgba(166, 204, 60, .07); border-color: rgba(166, 204, 60, .2); }
 html.dark:root body .nvu-trip-card-money > span, html.dark:root body .nvu-trip-card-money .nvu-trip-money-icon, html.dark:root body .nvu-trip-card-money .nvu-trip-money-icon svg { color: #a6cc3c; }
+/* Com todos os botões (ver, editar, excluir, expandir) o rodapé não cabe em uma linha no celular em pé: os botões descem para a linha de
+   baixo em vez de saírem do cartão. */
+.nvu-trip-card .nvu-trip-card-foot { flex-wrap: wrap; gap: 8px 6px; }
+.nvu-trip-card .nvu-trip-card-actions { margin-inline-start: auto; }
