@@ -3,6 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      /* Celular deitado: a página é montada na largura de um computador e desenhada menor, para ter as mesmas telas da versão
+         de computador. Em pé, em tela dividida e com mouse, a largura é a do aparelho. */
+      (function () {
+        var meta = document.querySelector('meta[name="viewport"]'), base = meta.content, HEIGHT = 600;
+        function fit() {
+          var w = Math.max(screen.width, screen.height), h = Math.min(screen.width, screen.height), next = base;
+          var lying = matchMedia("(orientation: landscape)").matches && screen.width > screen.height;
+          var whole = !window.outerWidth || window.outerWidth >= w * 0.85;
+          var width = Math.round(Math.max(1040, (HEIGHT * w) / h));
+          if (lying && whole && matchMedia("(pointer: coarse)").matches && width > w)
+            next = "width=" + width + ", initial-scale=" + w / width + ", minimum-scale=" + w / width + ", viewport-fit=cover";
+          if (meta.content !== next) meta.content = next;
+        }
+        fit();
+        addEventListener("resize", fit);
+        if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener("change", fit);
+        else addEventListener("orientationchange", fit);
+      })();
+    </script>
     <meta name="theme-color" content="transparent" />
     <title>NVU</title>
     <style>

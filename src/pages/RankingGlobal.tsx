@@ -1,3 +1,4 @@
+import { isActiveCompanyRecord, resolveCompanyLogo } from "../lib/companyCatalog";
 import { NvuWordmark } from "../components/common/NvuWordmark";
 import { scheduleBackgroundWork } from "../lib/backgroundWork";
 import { emitRankingObservation } from "../lib/voiceEventSource";
@@ -32,7 +33,7 @@ import { useRankingCompaniesByIds } from "../hooks/useRankingCompaniesByIds";
 import { useLiveCalendarReference } from "../hooks/useLiveCalendarReference";
 import { clampRangeToToday } from "../lib/rankingHistoryPeriods";
 import { useRankingAggregate } from "../hooks/useRankingAggregate";
-import { useLandscapeWorkspace } from "../hooks/useLandscapeWorkspace";
+import { useDesktopLayout, useLandscapeWorkspace } from "../hooks/useLandscapeWorkspace";
 import {
   warmRankingPhotosForIds,
   warmRankingUserProfiles,
@@ -413,7 +414,8 @@ export default function RankingGlobal() {
   const [viewType, setViewType] = useRestorableState<"podio" | "lista">("view", "podio");
   // Foundation: deitado mantém o pódio e a classificação completa, com rolagem no quadro da classificação.
   // Mesmo critério das outras telas deitadas (useLandscapeWorkspace); em pé e em janelas estreitas o pódio continua.
-  const horizontalRanking = useLandscapeWorkspace();
+  const desktopRanking = useDesktopLayout();
+  const horizontalRanking = useLandscapeWorkspace() || desktopRanking;
   const [selectedCompanyId, setSelectedCompanyId] = useRestorableState<string>("company", profileIntent?.companyId || "");
   const [selectedParticipant, setSelectedParticipant] = useState<{ item: any; rank: number } | null>(null);
   const [showAdditionalParticipants, setShowAdditionalParticipants] = useState(false);
@@ -976,8 +978,10 @@ export default function RankingGlobal() {
 
   const filteredCompaniesForDropdown = useMemo(() => {
     if (!simulator) return [];
-    if (simulator === ALL_SIMULATORS_VALUE) return companies;
-    return companies.filter((company) =>
+    // Mesma regra de empresa ativa do Painel Sênior.
+    const active = companies.filter(isActiveCompanyRecord);
+    if (simulator === ALL_SIMULATORS_VALUE) return active;
+    return active.filter((company) =>
       companyMatchesSimulatorOption(company, simulator, simulatorOptions),
     );
   }, [companies, simulator, simulatorOptions]);
@@ -1435,8 +1439,8 @@ export default function RankingGlobal() {
           </div>
           {rankingType === "interno" && <label className="nvu-gamer-company">Selecione a empresa
             <ModalSelect title="Selecionar empresa" aria-label="Selecione a empresa" value={selectedCompanyId} onChange={(e) => setSelectedCompanyId(e.target.value)}>
-              <option value="">Selecione...</option>
-              {filteredCompaniesForDropdown.map(c => <option key={String(c.id)} value={String(c.id)}>{rankingCompanyDisplayName(c.name || c.companyName || "Empresa")}</option>)}
+              <option value="" data-avatar="company">Selecione...</option>
+              {filteredCompaniesForDropdown.map(c => <option key={String(c.id)} value={String(c.id)} data-avatar="company" data-image={resolveCompanyLogo(c)}>{rankingCompanyDisplayName(c.name || c.companyName || "Empresa")}</option>)}
             </ModalSelect>
           </label>}
           </div>

@@ -19,6 +19,7 @@ import "../../components/driver/DriverWorkspace.css";
 import "../admin/DriverProfileReference.css";
 import { GestaoThemeMarker, useGestaoPortrait, gxRoot } from "../../components/common/GestaoThemeMarker";
 import "../../styles/GestaoPortrait.css";
+import { DesktopFacts } from "../../components/desktop/DesktopExtras";
 
 const NO_TRIPS: any[] = [];
 const noop = () => undefined;
@@ -68,6 +69,7 @@ export default function CompanyProfilePage() {
         <ProfileCoverHero key={companyId} scope="company" profileId={companyId} profile={company} name={name} description="Perfil da empresa" avatar={logo}
           viewerId={viewer.userId} simulator={simulatorLabel} simulatorOpen={false} onSimulator={noop} canEdit={false} readOnlySimulator publicSource />
       </div>
+      <DesktopFacts title="Dados da empresa" items={[["Empresa", name], ["Simulador", simulatorLabel], ["Sobre", description]]} />
       <div className="nvu-driver-surface" data-page="profile">
         <DriverProfileToolbar company view={view} onViewChange={setView} infoOpen={infoOpen} onInfo={() => setInfoOpen(value => !value)} onEdit={noop} canEdit={false}
           onMessage={canMessage ? () => message.openChat(target) : undefined} messageLabel={`Enviar mensagem para ${name}`} />

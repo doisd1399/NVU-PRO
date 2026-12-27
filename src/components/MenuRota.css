@@ -184,3 +184,27 @@ html.dark body [data-nvu-menu-overlay="true"].nvu-native-menu-overlay { backgrou
       var(--mr-slashes) right center / 41px 24px no-repeat;
     animation: nvu-loop-slash-pulse 2.6s linear infinite; }
 }
+
+/* O menu cabe inteiro na área visível. Em celular pequeno em pé as placas ficam mais baixas; com a conta aberta, os atalhos
+   (Intelligence, assistente e Chat) dão lugar às ações do perfil e voltam quando ela fecha. */
+@media (orientation: portrait) and (max-height: 860px), (max-height: 640px) {
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu):has(.nvu-profile-profile-actions) .nvu-menu-shortcuts { display: none !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-role-group > .nvu-profile-action-caption { display: none !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-action { white-space: nowrap !important; }
+}
+@media (orientation: portrait) and (max-width: 380px) {
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-account-trigger p + p { letter-spacing: .05em !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-action { font-size: 13.5px !important; }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-intro { padding: 2px 11px 6px !important; row-gap: 1px; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-intro-icon { width: 32px !important; height: 32px !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-account { padding-block: 4px !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-account-trigger { min-height: 0 !important; padding-block: 6px !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) :is(.nvu-profile-menu-item, .nvu-profile-menu-action) { min-height: 42px !important; padding-block: 5px !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-footer { margin-top: 6px !important; padding-top: 8px !important; gap: 6px !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-menu-shortcuts { gap: 6px !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-menu-shortcut { min-height: 46px !important; padding-block: 4px !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-menu-theme { min-height: 44px !important; margin-bottom: 0 !important; padding-block: 4px !important; }
+  :is(#nvu-profile-floating-menu, #nvu-admin-floating-menu) .nvu-profile-logout-button { min-height: 42px !important; padding-block: 5px !important; }
+}

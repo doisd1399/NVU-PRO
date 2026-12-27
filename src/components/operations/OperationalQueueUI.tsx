@@ -1,14 +1,8 @@
 import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../ui/Button";
-import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  ChevronDown,
-  GripVertical,
-  X,
-} from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
+import { SortHandle, Sortable } from "../common/Sortable";
 import type {
   QueueItem,
   QueueVehicle,
@@ -255,67 +249,28 @@ export function QueueOrderEditor({
   names: Map<string, string>;
   onChange: (ids: string[]) => void;
 }) {
-  const drag = useRef<number | null>(null);
-  const move = (from: number, to: number) => {
-    if (to < 0 || to >= ids.length || from === to) return;
-    const next = [...ids];
-    next.splice(to, 0, ...next.splice(from, 1));
-    onChange(next);
-  };
   return (
-    <ol
-      aria-label="Sequência de trabalhos"
-      className="max-h-80 space-y-2 overflow-y-auto"
+    <Sortable
+      label="Sequência de trabalhos"
+      className="nvu-queue-order max-h-[min(24rem,52dvh)] space-y-2 overflow-y-auto"
+      onMove={(from, to) => {
+        const next = [...ids];
+        next.splice(to, 0, ...next.splice(from, 1));
+        onChange(next);
+      }}
     >
       {ids.map((id, i) => (
         <li
           key={id}
-          draggable
-          onDragEnd={() => {
-            drag.current = null;
-          }}
-          onDragStart={(e) => {
-            drag.current = i;
-            e.dataTransfer.effectAllowed = "move";
-            e.dataTransfer.setData("text/plain", id);
-          }}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            if (drag.current !== null) move(drag.current, i);
-            drag.current = null;
-          }}
-          className="flex items-center gap-2 rounded-xl border border-slate-200 p-2.5 text-sm dark:border-nvu-line"
+          className="flex items-center gap-2 rounded-xl border border-slate-200 py-0.5 pl-3 pr-0.5 text-sm dark:border-nvu-line"
         >
-          <GripVertical
-            size={15}
-            className="shrink-0 text-slate-400"
-            aria-hidden="true"
-          />
-          <span className="w-5 shrink-0 text-xs text-slate-400">{i + 1}</span>
+          <span className="w-5 shrink-0 text-xs tabular-nums text-slate-400">{i + 1}</span>
           <span className="min-w-0 flex-1 truncate">
             {names.get(id) || "Operação"}
           </span>
-          <button
-            type="button"
-            disabled={i === 0}
-            aria-label={`Subir ${names.get(id) || "item"}`}
-            onClick={() => move(i, i - 1)}
-            className="rounded-lg p-1.5 hover:bg-slate-100 disabled:opacity-25 dark:hover:bg-white/5"
-          >
-            <ArrowUp size={15} />
-          </button>
-          <button
-            type="button"
-            disabled={i === ids.length - 1}
-            aria-label={`Descer ${names.get(id) || "item"}`}
-            onClick={() => move(i, i + 1)}
-            className="rounded-lg p-1.5 hover:bg-slate-100 disabled:opacity-25 dark:hover:bg-white/5"
-          >
-            <ArrowDown size={15} />
-          </button>
+          <SortHandle name={names.get(id) || "operação"} />
         </li>
       ))}
-    </ol>
+    </Sortable>
   );
 }

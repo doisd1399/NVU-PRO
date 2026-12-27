@@ -70,7 +70,7 @@
  .nvu-inline-work-modes[data-step="pro"] > div > div:last-child { gap: 6px !important; padding-top: 8px !important; }
  .nvu-inline-work-modes [data-testid="work-mode-vehicle-card"] { display: none !important; }
  /* Em pé a barra de navegação fica por cima do fim da página: ao rolar a escolha para a vista, ela para acima da barra. */
- @media (orientation: portrait) { .nvu-inline-work-modes { scroll-margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); } }
+ @media (orientation: portrait), (pointer: fine), (orientation: landscape) and (min-width: 1024px) { .nvu-inline-work-modes { scroll-margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); } }
  /* Aviso de manutenção no lugar da escolha (em pé; deitado, HorizontalR2.css dá o mesmo aviso no painel). */
  .nvu-driver-op-card .nvu-pro-maintenance { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid rgba(217, 140, 30, .45); background: rgba(217, 140, 30, .08); color: var(--rh-text, inherit); animation: nvu-work-reveal 240ms cubic-bezier(.2,.8,.2,1) both; }
  .nvu-driver-op-card .nvu-pro-maintenance-eyebrow { font-size: 10px; font-weight: 800; letter-spacing: .13em; color: #b76e00; }
@@ -78,7 +78,7 @@
  .nvu-driver-op-card .nvu-pro-maintenance p { margin: 0; font-size: 12px; line-height: 1.45; color: var(--rh-text, inherit); }
  .nvu-driver-op-card .nvu-pro-maintenance button { align-self: stretch; min-height: 36px; border-radius: 10px; font-weight: 700; font-size: 13px; background: var(--rh-text, #171717); color: var(--rh-bg, #fff); }
  @media (prefers-reduced-motion: reduce) { .nvu-inline-work-modes, .nvu-driver-op-card .nvu-pro-maintenance { animation: none !important; } }
- @media (orientation: landscape) {
+ @media (orientation: landscape) and (pointer: coarse) and (max-width: 1023.98px) {
   :root {
    --nvu-safe-top: env(safe-area-inset-top, 0px);
    --nvu-safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -241,7 +241,7 @@
   :is(#nvu-profile-floating-menu,#nvu-admin-floating-menu) :is(.nvu-menu-shortcut-text,.nvu-profile-menu-item span,.nvu-profile-menu-action span) { min-width: 0 !important; overflow-wrap: anywhere; }
   :is(#nvu-profile-floating-menu,#nvu-admin-floating-menu) :is(.nvu-profile-menu-section-label,.a3-resources) { padding: 2px 4px !important; margin: 0 !important; }
   :is(#nvu-profile-floating-menu,#nvu-admin-floating-menu) .nvu-profile-menu-footer::before { display: none !important; }
-  @media (pointer: coarse) {
+  @media (pointer: coarse) and (orientation: portrait), (pointer: coarse) and (max-width: 1023.98px) {
    :is(#nvu-profile-floating-menu,#nvu-admin-floating-menu) { --nvu-drawer-row: 44px; }
   }
   /* Celular deitado: no passo do Modo Pro a frase de apoio do título sai (as duas bolhas já se explicam) e os cartões ficam
@@ -425,7 +425,7 @@
    Actual available column width, not device width, determines card geometry.
    The right surface owns scrolling; nested statistics grids do not. */
 @layer adaptive-workspace {
- @media (orientation: landscape) {
+ @media (orientation: landscape) and (pointer: coarse) and (max-width: 1023.98px) {
   :is(.nvu-driver-workspace[data-profile-page="profile"],.nvu-company-profile-page) .nvu-profile-cover-stack:has(> :is(.nvu-cover-hero,.nvu-workspace-cover)) {
    --nvu-profile-gap: var(--nvu-ds-gap,12px);
    display: grid !important; grid-template-columns: minmax(0, min(32%,420px)) minmax(0,1fr) !important;
@@ -532,7 +532,7 @@
 /* Foundation 5C: Arena, partnerships and wallet use the same available-area
    contract. Keep the cinematic hero, financial labels and existing actions. */
 @layer adaptive-workspace {
- @media (orientation: landscape) {
+ @media (orientation: landscape) and (pointer: coarse) and (max-width: 1023.98px) {
   .nvu-workspace-shell .arena.arena-home {
    display: grid !important; grid-template-columns: minmax(0, min(40%,480px)) minmax(0,1fr) !important;
    align-items: start !important; align-content: start !important; gap: var(--nvu-ds-gap) !important;
@@ -615,7 +615,7 @@
  }
 
  /* Narrow portrait exceptions: only the partnership wallet and Arena home/pass. */
- @media (orientation: portrait) and (max-width: 440px) {
+ @media (orientation: portrait) and (max-width: 440px), (pointer: fine) and (max-width: 440px) {
   #nvu-partnership-wallet .b2p-pix .b2p-seg {
    flex-wrap: wrap !important;
   }
@@ -636,7 +636,7 @@
    overflow-wrap: normal !important;
   }
  }
- @media (orientation: portrait) and (max-width: 360px) {
+ @media (orientation: portrait) and (max-width: 360px), (pointer: fine) and (max-width: 360px) {
   .arena-home .arena-sectile {
    display: grid !important; grid-template-columns: minmax(0,1fr) !important;
    padding: 8px 10px !important; gap: 5px !important; align-content: start !important; height: 100% !important;

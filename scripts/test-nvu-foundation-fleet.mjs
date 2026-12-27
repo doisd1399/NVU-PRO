@@ -15,12 +15,15 @@ replace('if(audit489) secondary.delete("VehiclesTab.tsx");','if(audit489) { seco
 replace('deviceScaleFactor: 2, isMobile: true, hasTouch: true','deviceScaleFactor: 1, isMobile: process.env.NVU_FOUNDATION_INPUT==="touch", hasTouch: process.env.NVU_FOUNDATION_INPUT==="touch"');
 s+=String.raw`
 const mode=process.env.NVU_FOUNDATION_INPUT;
-const cases=[[393,873,'standard'],[915,412,'ultra-compact'],[964,434,'ultra-compact'],[1366,600,'compact'],[1280,720,'standard'],[1920,1080,'expanded'],[393,873,'standard']];
+// Deitado a partir de 1024 px, com mouse ou toque, é a página do computador (DesktopFrame liga html[data-nvu-desktop]).
+// Abaixo disso só o toque tem layout deitado próprio; a janela do Windows não fica menor que 1040×620.
+const cases=[[393,873,'standard'],...(mode==='mouse'?[[1040,620,'standard'],[1100,700,'standard']]:[[915,412,'ultra-compact'],[964,434,'ultra-compact']]),[1366,600,'standard'],[1280,720,'standard'],[1920,1080,'standard'],[393,873,'standard']];
 const records=[];
 try {
  await fresh();
  for(const [i,[w,h,density]] of cases.entries()){
   await page.setViewportSize({width:w,height:h});
+  await page.evaluate(on=>document.documentElement.toggleAttribute('data-nvu-desktop',on),w>h&&w>=1024);
   for(const theme of ['dark','light']){
    await setTheme(theme);
    for(const [tab,label,edit] of [['vehicles','Veículos','Editar veículo'],['trailers','Reboques','Editar reboque']]){
@@ -60,8 +63,11 @@ try {
     if(metrics.grid!=='grid'||!metrics.cardCount)failures.push('real grid missing');
     if(metrics.documentWidth>w+2)failures.push('document horizontal overflow');
     if(w>h){
-     if(metrics.availableTop&&metrics.availableTop!=='auto')failures.push('availability still offset');
-     if(metrics.cards.some(c=>c.w>(c.row?440:362)||c.overflow>3||c.x< -2||c.right>w+2))failures.push('card geometry');
+     const desk=w>=1024;
+     // No computador, "Veículos disponíveis" fica de propósito na linha das abas, e a frota tem três colunas com mouse e duas no celular deitado.
+     if(desk&&metrics.columns.split(' ').length!==(mode==='mouse'?3:2))failures.push('columns');
+     if(!desk&&metrics.availableTop&&metrics.availableTop!=='auto')failures.push('availability still offset');
+     if(metrics.cards.some(c=>c.w>(desk?(mode==='mouse'?456:w/2):c.row?440:362)||c.overflow>3||c.x< -2||c.right>w+2))failures.push('card geometry');
      if(metrics.covered.length)failures.push('covered asset controls');
      if(metrics.dock&&metrics.cards.some(c=>c.x<metrics.dock.right&&c.right>metrics.dock.x&&c.y<metrics.dock.bottom&&c.bottom>metrics.dock.y))failures.push('dock intersects asset card');
     }

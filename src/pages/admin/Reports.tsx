@@ -37,7 +37,7 @@ import { buildTripReportHistory, type ReportPeriod, type ReportHistoryItem } fro
 import { ReportCarousel } from "../../components/admin/ReportCarousel";
 
 const REPORT_STEP = 3;
-import { useLandscapeWorkspace } from "../../hooks/useLandscapeWorkspace";
+import { useDesktopLayout, useLandscapeWorkspace } from "../../hooks/useLandscapeWorkspace";
 import { cachedNumberFormat } from "../../lib/intlCache";
 
 type ReportTrip = ReturnType<typeof normalizeTrip>;
@@ -94,7 +94,9 @@ export default function Reports({
     initialDriverId,
   );
   const [visibleItems, setVisibleItems] = useState(REPORT_STEP);
-  const landscapeReports = useLandscapeWorkspace();
+  const landscapeReports = useLandscapeWorkspace(), desktopReports = useDesktopLayout();
+  // Computador: duas fileiras de semanas (a leitura dos 4 meses já as cobre). No mensal continuam 3, pela comparação com o mês anterior.
+  const shownItems = desktopReports && period === "semanal" ? visibleItems + REPORT_STEP : visibleItems;
 
   useEffect(() => {
     if (!isDriverView) return;
@@ -383,14 +385,14 @@ export default function Reports({
 
     return (
         <div className="nvu-company-reports-list nvu-company-fill space-y-2.5">
-          {list.slice(0, visibleItems).map(renderReportCard)}
+          {list.slice(0, shownItems).map(renderReportCard)}
 
-          {(visibleItems < list.length || !readWholeHistory) && (
+          {(shownItems < list.length || !readWholeHistory) && (
             <button 
               onClick={handleLoadMore}
               className="w-full bg-white dark:bg-nvu-surface border border-slate-200 dark:border-nvu-line text-emerald-600 dark:text-emerald-400 font-bold py-2.5 rounded-[12px] flex items-center justify-center gap-2 mt-4 shadow-sm hover:bg-slate-50 dark:hover:bg-nvu-strip transition-colors text-[14px]"
             >
-              {readWholeHistory && tripsLoading && visibleItems >= list.length ? "Carregando…" : "Ver mais"}
+              {readWholeHistory && tripsLoading && shownItems >= list.length ? "Carregando…" : "Ver mais"}
               <ChevronDown size={16} />
             </button>
           )}

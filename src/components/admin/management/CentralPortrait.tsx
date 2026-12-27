@@ -7,6 +7,7 @@ import type { ManagementAction } from "./ManagementDashboard";
 import "./CentralPortrait.css";
 import { afterFontsReady } from "../../../hooks/useLandscapeBodyHeight";
 import { syncRouteStateAttrs } from "../../../lib/routeStateAttrs";
+import { useDesktopLayout } from "../../../hooks/useLandscapeWorkspace";
 
 /**
  * Central de gestão em pé (1.0.705): o layout aprovado, no tema do Painel do motorista.
@@ -34,15 +35,15 @@ const wideActions: { id: ManagementAction; label: string; detail: string; icon: 
   { id: "operations", label: "Operações", detail: "Visão geral", icon: List },
   { id: "activeJobs", label: "Trabalhos ativos", detail: "Em andamento", icon: ClipboardList },
 ];
-const tileActions: { id: ManagementAction; label: string; icon: IconType }[] = [
-  { id: "assign", label: "Designar Trabalhos", icon: ClipboardPaste },
-  { id: "teams", label: "Equipes", icon: UsersRound },
-  { id: "hr", label: "Recursos Humanos", icon: Headset },
-  { id: "fleet", label: "Frota", icon: Warehouse },
-  { id: "trips", label: "Viagens", icon: MapPinned },
-  { id: "partnerships", label: "Parcerias B2P", icon: Handshake },
-  { id: "rewards", label: "Carteira", icon: Wallet },
-  { id: "competitions", label: "Arena NVU", icon: ShieldStar },
+const tileActions: { id: ManagementAction; label: string; hint: string; icon: IconType }[] = [
+  { id: "assign", label: "Designar Trabalhos", hint: "Envie uma operação à equipe", icon: ClipboardPaste },
+  { id: "teams", label: "Equipes", hint: "Motoristas e permissões", icon: UsersRound },
+  { id: "hr", label: "Recursos Humanos", hint: "Candidatos e vagas", icon: Headset },
+  { id: "fleet", label: "Frota", hint: "Veículos e reboques", icon: Warehouse },
+  { id: "trips", label: "Viagens", hint: "Histórico da empresa", icon: MapPinned },
+  { id: "partnerships", label: "Parcerias B2P", hint: "Ofertas entre empresas", icon: Handshake },
+  { id: "rewards", label: "Carteira", hint: "Pagamentos dos motoristas", icon: Wallet },
+  { id: "competitions", label: "Arena NVU", hint: "Desafios e eventos", icon: ShieldStar },
 ];
 
 /** Contorno do cartão do resumo com a aba do período encaixada no canto (mesma forma do layout aprovado):
@@ -148,7 +149,7 @@ export function CentralPortrait({ periodLabel, periodDescription, onPeriod, earn
   onGoal: () => void; activeJobsCount: number; onAction: (value: ManagementAction) => void; onIntent?: (value: ManagementAction) => void;
   partnershipAlert?: { toAnswer: number; news: number; total: number; label: string }; hrPending: number; active: boolean;
 }) {
-  const id = useId();
+  const id = useId(), desktop = useDesktopLayout();
   const rootRef = useRef<HTMLDivElement>(null);
   const hiddenAtMount = useContext(WorkspacePageHiddenContext);
   // Entrada uma vez por montagem; uma página pré-renderizada (montada oculta) já aparece pronta. A página retida sai e
@@ -227,11 +228,12 @@ export function CentralPortrait({ periodLabel, periodDescription, onPeriod, earn
         </button>)}
       </div>
       <div className="nvu-cg-grid">
-        {tileActions.map(({ id: actionId, label, icon: Icon }) => <button type="button" key={actionId} className="nvu-cg-card nvu-cg-tile" data-action={actionId}
+        {tileActions.map(({ id: actionId, label, hint, icon: Icon }) => <button type="button" key={actionId} className="nvu-cg-card nvu-cg-tile" data-action={actionId}
           onPointerDown={() => onIntent?.(actionId)} onClick={() => onAction(actionId)}>
           <span className="nvu-cg-glint" aria-hidden="true" />
           <span className="nvu-cg-icon"><Icon className="nvu-cg-tile-svg" size={28} strokeWidth={1.6} aria-hidden="true" />{badge(actionId)}</span>
           <span className="nvu-cg-label">{label}</span>
+          {desktop && <small className="nvu-cg-hint">{hint}</small>}
           <i className="nvu-cg-tile-accent" aria-hidden="true" />
         </button>)}
       </div>

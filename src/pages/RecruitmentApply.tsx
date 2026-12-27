@@ -1,4 +1,5 @@
 import { CachedImage } from "../components/common/CachedImage";
+import { isCompanyListable, resolveCompanyLogo } from "../lib/companyCatalog";
 import { resolveSimulatorId } from "../lib/resolveSimulator";
 import { safeApplyReturnTo } from "../lib/applyReturn";
 import React, { useState, useEffect, useRef } from "react";
@@ -317,6 +318,7 @@ export default function RecruitmentApply() {
           const companySimulatorId = resolveSimulatorId(c, simulators);
           return (
             companySimulatorId === selectedSimulatorId &&
+            isCompanyListable(c) &&
             c.recruitmentSettings?.isActive !== false
           );
         })
@@ -828,6 +830,8 @@ export default function RecruitmentApply() {
                   options={filteredCompanies.map((comp) => ({
                     value: comp.id,
                     label: comp.companyName || "Empresa sem nome",
+                    avatar: "company",
+                    image: resolveCompanyLogo(comp),
                   }))}
                   onChange={setSelectedCompanyId}
                   emptyMessage="Nenhuma empresa disponível para este simulador."

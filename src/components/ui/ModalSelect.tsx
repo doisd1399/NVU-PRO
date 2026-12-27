@@ -1,7 +1,7 @@
 import React, { Children, isValidElement, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "../../lib/utils";
-import { OptionSelectionModal, type SelectOption } from "./OptionSelectionModal";
+import { OptionSelectionModal, type OptionAvatarKind, type SelectOption } from "./OptionSelectionModal";
 
 type Props = Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "multiple" | "size"> & {
   title: string;
@@ -21,12 +21,13 @@ function optionText(node: React.ReactNode): string {
 
 function readOptions(children: React.ReactNode, group?: string, groupDisabled = false): SelectOption[] {
   return Children.toArray(children).flatMap(child => {
-    if (!isValidElement<{ value?: string | number; label?: string; children?: React.ReactNode; disabled?: boolean; hidden?: boolean; title?: string }>(child)) return [];
+    if (!isValidElement<{ value?: string | number; label?: string; children?: React.ReactNode; disabled?: boolean; hidden?: boolean; title?: string; "data-avatar"?: OptionAvatarKind; "data-image"?: string }>(child)) return [];
     if (child.type === "option") {
       if (child.props.hidden) return [];
       const label = (child.props.label || optionText(child.props.children)).replace(/\s+/g, " ").trim();
       return [{ value: String(child.props.value ?? label), label, group,
-        disabled: groupDisabled || child.props.disabled, description: child.props.title }];
+        disabled: groupDisabled || child.props.disabled, description: child.props.title,
+        avatar: child.props["data-avatar"], image: child.props["data-image"] }];
     }
     return readOptions(child.props.children, child.type === "optgroup" ? child.props.label : group,
       groupDisabled || (child.type === "optgroup" && Boolean(child.props.disabled)));

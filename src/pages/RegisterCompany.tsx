@@ -401,7 +401,7 @@ export default function RegisterCompany() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-nvu-page flex flex-col items-center p-4 sm:p-6 overflow-y-auto">
-      <div className="w-full max-w-[440px] my-auto py-8">
+      <div className="nvu-register-company w-full max-w-[440px] my-auto py-8">
         <div className="relative mb-6">
           <button
               type="button"

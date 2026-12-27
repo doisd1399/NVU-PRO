@@ -222,9 +222,9 @@ export default function ContractDetailsPage() {
   const trailersMap = React.useMemo(() => new Map(trailers.map(t => [t.id, t])), [trailers]);
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-nvu-page flex flex-col pb-20">
+    <div className="nvu-contract-details min-h-screen bg-gray-50 dark:bg-nvu-page flex flex-col pb-20">
       {/* Top Header */}
-      <div className="bg-white dark:bg-nvu-surface border-b border-gray-100 dark:border-nvu-line sticky top-0 z-30">
+      <div className="nvu-contract-bar bg-white dark:bg-nvu-surface border-b border-gray-100 dark:border-nvu-line sticky top-0 z-30">
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button

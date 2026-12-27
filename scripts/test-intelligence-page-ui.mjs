@@ -6,6 +6,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { build } from "esbuild";
 import { chromium } from "playwright";
+import { dragRow } from "./lib/drag-row.mjs";
 
 const root = process.cwd(), shots = process.env.NVU_SHOTS;
 if (shots) await fs.mkdir(shots, { recursive: true });
@@ -31,7 +32,7 @@ const addVehicle=async data=>{window.__saved.push({added:true,...data});vehicles
 const jobs=[{id:"j1",operationId:"j1",companyId:"dc",driverId:"d0",vehicleId:"v1",simulatorId:"gto",status:"active",progress:4,totalDeliveries:12}];
 export function useSessionStore(){useFixture();return {currentUser:users[0],activeRole:"admin",switchRole:load,logOutApp:load,setSeniorMode:noop,updateUserProfile:load};}
 export function useCompanyStore(){useFixture();const m=users.map(u=>({id:"m"+u.id,userId:u.id,companyId:"dc",roles:u.roles,status:"active"}));return {activeCompanyId:"dc",setActiveCompanyId:noop,companies,allCompanies:companies,memberships:m,allCompanyMembers:m,allCompanyMembersReady:true,recruitmentApplications:empty,driverRequests:empty};}
-export function useOperationalStore(){useFixture();return {sequences:empty,addVehicle,updateVehicle,deleteVehicle:load,createSequence:load,updateSequence:load,deleteSequence:load,users,contracts:empty,jobs,vehicles,trailers,simulators,cancelJob:load,rejectJobDemand:load,operationalDataReady:true,operationalDataRefreshing:false};}
+export function useOperationalStore(){useFixture();return {sequences:empty,addVehicle,updateVehicle,deleteVehicle:load,createSequence:load,updateSequence:async(id,patch)=>{(window.__renames||=[]).push({id,...patch});folders=folders.map(f=>f.id===id?{...f,...patch}:f);},deleteSequence:load,users,contracts:empty,jobs,vehicles,trailers,simulators,cancelJob:load,rejectJobDemand:load,operationalDataReady:true,operationalDataRefreshing:false};}
 export function useActivityStore(){return {jobDemands:empty};}
 export function useNotificationStore(){return {notifications:empty,markNotificationAsRead:load};}
 export function useTripHistory(){return {historicoTrips:empty,loading:false};}
@@ -46,13 +47,17 @@ export function OperationalQueuesManager({onClose}){return <div role="dialog" ar
 const trailers=[{id:"s",name:"Sider",companyId:"dc"},{id:"r",name:"Rodotrem",companyId:"dc"}];
 const work=[["truck","Baú",6,2],["carreta","s",12,4],["truck","Carga aberta",6,2],["carreta","r",12,7],["carreta","s",12,4],["truck","Baú",6,2]];
 const label={truck:"Truck",carreta:"Carreta",onibus:"Ônibus"},contracts=work.map(([intelligenceKind,item,totalDeliveries,deadlineDays],i)=>({id:"c"+i,companyId:"dc",intelligenceKind,name:label[intelligenceKind]+" · "+(trailers.find(t=>t.id===item)?.name||item),totalDeliveries,deadlineDays}));
-let settings={companyId:"dc",schemaVersion:1,revision:3,vehicleIds:null,driverVehicles:[],plan:{repeat:true},queues:rich?[{id:"q1",folderId:"f1",state:"active",audience:"all",driverIds:[],orderIds:contracts.map(c=>c.id),mission:{fleet:{truck:{vehicles:["v3"],minimum:0},carreta:{vehicles:["v1","v2","v5"],minimum:3}},newcomers:true}}]:[]};
+let folders=rich?[{id:"f1",name:"Missão 01",token:"t"},{id:"f2",name:"Missão 02",token:"t2"}]:[];
+let settings={companyId:"dc",schemaVersion:1,revision:3,vehicleIds:null,driverVehicles:[],plan:{repeat:true},queues:rich?[{id:"f1",folderId:"f1",state:"active",audience:"all",driverIds:[],orderIds:contracts.map(c=>c.id),mission:{fleet:{truck:{vehicles:["v3"],minimum:0},carreta:{vehicles:["v1","v2","v5"],minimum:3}},newcomers:true}},{id:"f2",folderId:"f2",state:"paused",audience:"all",driverIds:[],orderIds:["c0"],mission:{fleet:{truck:{vehicles:["v3"],minimum:0}},newcomers:true}}]:[]};
 let assets=0;
 const api={scopeKey:"dc:admin",loadPreparation:async()=>({ready:true,enabled:true}),
- loadCatalog:async()=>({settings,configRevision:settings.revision,companyId:"dc",folders:rich?[{id:"f1",name:"Missão 01",token:"t"}]:[],drivers:users.slice(1).map(u=>({id:u.id,name:u.name})),vehicles:vehicles.map(({id,name})=>({id,name})),trailers,contracts}),
- loadProgress:async id=>{const done=[2,4,0,6][Number(id.slice(1))];return {driverId:id,viewToken:"v",currentJob:done<6?{id:"j1"}:null,reason:id==="d2"?"review":"ok",queues:[{id:"q1",name:"Missão 01",state:"active",count:6,done},{id:"q0",name:"Extras",state:"active",count:3,done:1}],
-  intelligence:{cycle:1,kind:"carreta",missionName:"Missão 01",closed:false,choice:{ids:["v1","v2"],current:"v1",count:1,minimum:3,locked:done<4,lastJob:null}},items:contracts.map((c,i)=>({...c,queueId:"q1",folderName:"Missão 01",position:i,state:i<done?"done":i===done?"current":"pending"}))};},
- save:async input=>{(window.__actions||=[]).push(input);if(input.action==="newModel"){const id="x"+(++assets);if(input.asset==="trailer")trailers.push({id,name:input.name,companyId:"dc"});else vehicles=[...vehicles,{id,name:input.name,companyId:"dc",status:"available"}];publish();}settings={...settings,revision:settings.revision+1};}};
+ loadCatalog:async()=>({settings,configRevision:settings.revision,companyId:"dc",folders,drivers:users.slice(1).map(u=>({id:u.id,name:u.name})),vehicles:vehicles.map(({id,name})=>({id,name})),trailers,contracts}),
+ loadProgress:async id=>{const done=[2,4,0,6][Number(id.slice(1))];return {driverId:id,viewToken:"v",currentJob:done<6?{id:"j1"}:null,reason:id==="d2"?"review":"ok",queues:[{id:"f1",name:"Missão 01",state:"active",count:6,done},{id:"q0",name:"Extras",state:"active",count:3,done:1}],
+  intelligence:{cycle:1,kind:"carreta",missionName:"Missão 01",closed:false,choice:{ids:["v1","v2"],current:"v1",count:1,minimum:3,locked:done<4,lastJob:null}},items:contracts.map((c,i)=>({...c,queueId:"f1",folderName:"Missão 01",position:i,state:i<done?"done":i===done?"current":"pending"}))};},
+ save:async input=>{(window.__actions||=[]).push(input);if(input.action==="newModel"){const id="x"+(++assets);if(input.asset==="trailer")trailers.push({id,name:input.name,companyId:"dc"});else vehicles=[...vehicles,{id,name:input.name,companyId:"dc",status:"available"}];publish();}if(window.__refuse){window.__refuse=false;throw new Error("A configuração mudou.");}
+ if(input.expectedRevision!==settings.revision)throw new Error("revisão antiga "+input.expectedRevision+" x "+settings.revision);
+ let queues=settings.queues;if(input.action==="saveQueue")queues=queues.map(q=>q.id===input.queue.folderId?{...q,...input.queue}:q);if(input.action==="reorderQueues")queues=input.queueIds.map(id=>queues.find(q=>q.id===id));if(input.action==="missionFleet")queues=queues.map(q=>q.id===input.queueId?{...q,mission:{...q.mission,fleet:input.fleet}}:q);
+ settings={...settings,queues,revision:settings.revision+1};return {settings};}};
 export const AutomaticOperationsContext=createContext(api);export const useAutomaticOperations=()=>useContext(AutomaticOperationsContext),useOptionalAutomaticOperations=useAutomaticOperations;
 export default function Secondary(){return <div data-testid="secondary-page">Ferramenta da empresa</div>;}
 `;
@@ -63,7 +68,7 @@ const NOW = Date.now(), H = 36e5;
 const bundle = await build({
   stdin: { resolveDir: root, sourcefile: "intelligence-page-qa.tsx", loader: "tsx", contents: `
 import React from "react";import {createRoot} from "react-dom/client";import {MemoryRouter,Routes,Route,useNavigate} from "react-router-dom";import {Toaster} from "sonner";
-import AdminLayout from "./src/layouts/AdminLayout";import Fleet from "./src/pages/admin/Fleet";import AssistantPage from "./src/pages/AssistantPage";
+import AdminLayout from "./src/layouts/AdminLayout";import {DesktopFrame} from "./src/components/desktop/DesktopFrame";import Fleet from "./src/pages/admin/Fleet";import AssistantPage from "./src/pages/AssistantPage";
 import {voiceAssistant} from "./src/lib/voiceAssistant";import {assistantRuntime} from "./src/lib/assistant/runtime";
 window.Audio=class{volume=1;onended=null;constructor(s){this.src=s}play(){return Promise.resolve()}pause(){}removeAttribute(){}load(){}};
 const q=new URLSearchParams(location.search);document.documentElement.classList.toggle("dark",q.get("theme")!=="light");try{localStorage.setItem("theme",q.get("theme")==="light"?"light":"dark");}catch{}
@@ -73,7 +78,7 @@ const job=o=>({companyId:"dc",simulatorId:"gto",status:"active",totalDeliveries:
 assistantRuntime.ingest("jobs",{loaded:true,synchronized:true,rows:[job({id:"a",driverId:"d0",contractName:"Sider · Carreta",dueAt:${NOW - 27 * H}}),job({id:"b",driverId:"d1",contractName:"Baú · Truck",progress:12,status:"awaiting_completion",dueAt:${NOW + 40 * H}})]});
 assistantRuntime.ingest("members",{loaded:true,rows:[]});assistantRuntime.ingest("candidates",{loaded:true,rows:[{id:"k",companyId:"dc",status:"pending",fullName:"Fulano",createdAt:${NOW - 30 * H}}]});assistantRuntime.ingest("partnerships",{loaded:true,rows:[]});assistantRuntime.ingest("payments",{loaded:true,rows:[]});
 const Go=()=>{window.__go=useNavigate();return null;};
-createRoot(document.getElementById("root")).render(<MemoryRouter initialEntries={[q.get("at")==="fleet"?{pathname:"/admin/fleet",state:{activeTab:"fleet",activeFleetTab:"vehicles"}}:"/admin/assistente"]}><Toaster position="top-right" richColors/><Go/><Routes><Route path="/admin" element={<AdminLayout/>}><Route path="fleet" element={<Fleet/>}/><Route path="assistente" element={<AssistantPage/>}/><Route path="*" element={<div>Destino</div>}/></Route></Routes></MemoryRouter>);` },
+createRoot(document.getElementById("root")).render(<MemoryRouter initialEntries={[q.get("at")==="fleet"?{pathname:"/admin/fleet",state:{activeTab:"fleet",activeFleetTab:"vehicles"}}:"/admin/assistente"]}><DesktopFrame pathname="/admin"/><Toaster position="top-right" richColors/><Go/><Routes><Route path="/admin" element={<AdminLayout/>}><Route path="fleet" element={<Fleet/>}/><Route path="assistente" element={<AssistantPage/>}/><Route path="*" element={<div>Destino</div>}/></Route></Routes></MemoryRouter>);` },
   bundle: true, write: false, outfile: "x.js", format: "iife", platform: "browser", jsx: "automatic", loader: { ".css": "empty" },
   define: { "process.env.NODE_ENV": '"test"', "import.meta.env.BASE_URL": '"/"', "import.meta.env.PROD": "false" },
   plugins: [{ name: "adapters", setup(b) {
@@ -127,7 +132,28 @@ async function open({ width, height, theme = "dark", scene = "rich", at = "", to
 async function tour(options) {
   const { page, click, look, full, close, tag } = await open(options);
   await page.getByRole("heading", { name: "Missão 01", exact: true }).waitFor(); await look("01-inicio"); if (options.height > options.width) await full("01-inicio");
-  await click("Ver rota"); await page.getByRole("heading", { name: "Veículos" }).waitFor(); await look("02-missao"); await full("02-missao");
+  const names = () => page.evaluate(() => (window.__actions || []).map((a) => a.action)), touch = options.touch !== false;
+  // Ordem entre as missões: arraste no início, salva sozinha.
+  await dragRow(page, "Ordem das missões", 0, 1, { touch }); await page.getByText("Ordem salva").waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__actions.at(-1).queueIds), ["f2", "f1"], "a nova ordem das missões é gravada");
+  await dragRow(page, "Ordem das missões", 1, 0, { touch }); await page.waitForFunction(() => window.__actions.length === 2);
+  // Nome: edita no cartão do início.
+  await click("Editar nome de Missão 02"); await page.getByLabel("Nome da missão").fill("Rota do Sul"); await look("01-renomear"); await click("Salvar nome");
+  await page.getByRole("heading", { name: "Rota do Sul", exact: true }).waitFor(); assert.deepEqual(await page.evaluate(() => window.__renames), [{ id: "f2", name: "Rota do Sul" }]);
+  await page.getByText("Nome atualizado.").waitFor({ state: "detached", timeout: 9000 }).catch(() => {});
+  assert.deepEqual(await page.locator(".ni-fleet b").allTextContents(), ["Truck", "Carreta"], "a frota mostra só os tipos que a empresa tem");
+  await click("Ver operações"); await page.getByRole("heading", { name: "Veículos" }).waitFor(); await look("02-missao"); await full("02-missao");
+  // Um cartão por tipo; tocar mostra só os veículos dele.
+  const garage = page.locator(".ni-garage-card"); assert.equal(await garage.count(), 2); assert.equal(await page.locator(".ni-garage-list").count(), 0, "as listas começam fechadas");
+  await garage.nth(1).getByRole("button").first().click(); await page.getByRole("group", { name: "Veículos: Carreta" }).waitFor(); await look("02-missao-veiculos"); await full("02-missao-veiculos");
+  // Operações: dois arrastes seguidos viram a ordem final; recusa do servidor devolve a ordem confirmada.
+  const first = () => page.getByRole("list", { name: "Operações da missão" }).locator(":scope > li").first().locator(".nk-grow b").textContent();
+  await dragRow(page, "Operações da missão", 0, 1, { touch }); assert.equal(await first(), "Sider", "a tela muda na hora");
+  await dragRow(page, "Operações da missão", 1, 3, { touch }); await page.getByText("Ordem salva").waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__actions.at(-1).queue.orderIds), ["c1", "c2", "c3", "c0", "c4", "c5"]);
+  assert.equal((await names()).filter((a) => a === "saveQueue").length <= 2, true); await look("02-missao-ordem");
+  await page.evaluate(() => { window.__refuse = true; }); await dragRow(page, "Operações da missão", 0, 1, { touch }); assert.equal(await first(), "Carga aberta");
+  await page.waitForFunction(() => document.querySelector('[aria-label="Operações da missão"] .nk-grow b').textContent === "Sider");
   // A DAF está na missão sem tipo: não dá para salvar os veículos enquanto isso não for resolvido.
   assert(await page.getByRole("button", { name: "Salvar veículos" }).isDisabled(), "missão com veículo sem tipo não salva");
   await click("Voltar"); await click(/veículos sem tipo/); await look("03-tipos");
@@ -144,11 +170,11 @@ async function tour(options) {
   const confirm = page.getByRole("button", { name: "Salvar e usar na missão" }); assert(await confirm.isDisabled(), "sem tipo não confirma");
   await page.getByRole("dialog").getByRole("radio", { name: "Truck" }).click(); await confirm.click(); await page.getByRole("dialog").waitFor({ state: "detached" });
   assert.equal(await page.getByRole("button", { name: /Volkswagen Constellation/ }).getAttribute("aria-pressed"), "true", "o veículo entra na missão");
-  await click("Baú"); await click("Carga aberta"); await look("07-etapa2-truck"); await click("Continuar para Carreta");
+  await click("Baú"); assert.equal(await page.getByRole("group", { name: "Tipo" }).getByRole("button", { name: "Truck" }).getAttribute("aria-pressed"), "true", "escolher a carroceria do Truck não pula para a Carreta"); await click("Carga aberta"); await look("07-etapa2-truck"); await click("Continuar para Carreta");
   await page.getByRole("button", { name: "Sider" }).waitFor(); await click("Sider"); await click("Rodotrem"); await look("07-etapa2-carreta"); await full("07-etapa2-carreta");
   await click("Continuar"); await page.getByLabel("Truck Baú operações", { exact: true }).fill("3"); await look("08-etapa3"); await click("Aumentar Carreta Sider operações");
   await click("Continuar"); await look("09-etapa4"); await full("09-etapa4"); await click("Continuar"); await look("10-etapa5");
-  await click("Ordenar"); await look("10-etapa5-ordenar"); await click("Descer 1"); await full("10-etapa5-ordenar");
+  await click("Ordenar"); await look("10-etapa5-ordenar"); await dragRow(page, "Ordem das operações", 0, 2, { touch }); await full("10-etapa5-ordenar");
   const foot = await page.locator(".ni-foot").boundingBox(); assert(foot.y + foot.height <= options.height + 1 && foot.y > options.height / 2, `${tag}: rodapé fixo à vista`);
   await click("Ativar missão"); await page.getByText("Missão ativada.").waitFor();
   const mission = (await page.evaluate(() => window.__actions)).find((a) => a.action === "saveMission");
@@ -168,7 +194,7 @@ async function fleet(options) {
   assert.deepEqual(await page.locator("[data-fleet-type]").evaluateAll((n) => n.map((x) => x.dataset.fleetType + x.querySelectorAll(".nvu-fleet-asset-row").length)), ["none3", "truck1", "carreta2"], "quem não tem tipo vem primeiro");
   await click("Definir tipo de Iveco Tector"); await page.getByRole("dialog").getByRole("radio", { name: "Truck" }).click(); await look("21-frota-pergunta"); await click("Salvar tipo");
   await page.getByRole("dialog").waitFor({ state: "detached" }); assert.deepEqual(await page.evaluate(() => window.__saved.at(-1)), { id: "v4", vehicleCategory: "truck" });
-  await click("Editar DAF XF 530"); const dialog = page.getByRole("dialog"); await dialog.waitFor(); await look("22-frota-editar");
+  await click("Editar DAF XF 530"); await page.getByRole("menu").getByRole("menuitem", { name: "Excluir veículo" }).waitFor(); await look("22-frota-opcoes"); await page.getByRole("menuitem", { name: "Editar veículo" }).click(); const dialog = page.getByRole("dialog"); await dialog.waitFor(); await look("22-frota-editar");
   assert(await dialog.getByRole("button", { name: /Salvar/ }).isDisabled(), "veículo antigo: só salva depois de informar o tipo");
   await dialog.getByRole("radio", { name: "Carreta" }).click(); await dialog.getByRole("button", { name: /Salvar/ }).click(); await dialog.waitFor({ state: "detached" });
   assert.equal(await page.evaluate(() => window.__saved.at(-1).vehicleCategory), "carreta");
@@ -180,7 +206,7 @@ async function fleet(options) {
 }
 async function firstMission(options) {
   const { page, look, close, click, tag } = await open({ ...options, scene: "new" });
-  await page.getByRole("button", { name: "Criar com o Intelligence" }).waitFor(); await look("30-primeira"); await click("Montar manualmente"); await click("Ônibus"); await click("Salvar rascunho e sair");
+  await page.getByRole("button", { name: "Criar com o Intelligence" }).waitFor(); await look("30-primeira"); assert.equal(await page.getByText("Montar manualmente").count(), 0); await click("Criar com o Intelligence"); await click("Ônibus"); await click("Salvar rascunho e sair");
   await page.getByText("Rascunho · Etapa 1 de 5").waitFor(); await look("31-rascunho"); await click("Descartar rascunho"); await page.getByRole("button", { name: "Criar com o Intelligence" }).waitFor();
   await close(); console.log(`PASS primeira missão ${tag}`);
 }

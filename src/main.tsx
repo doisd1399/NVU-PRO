@@ -1,3 +1,4 @@
+import "./styles/desktop/index.css";
 import "./styles/AdaptiveWorkspace.css";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";

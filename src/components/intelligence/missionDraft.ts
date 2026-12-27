@@ -5,7 +5,6 @@ import { kinds, ordered, type FleetRule, type Target, type Transport, type Work 
 export type Draft = {
   v?: 2;
   name: string;
-  manual: boolean;
   targets: Target[];
   types: Transport[];
   fleet: Record<Transport, FleetRule>;
@@ -51,13 +50,13 @@ export function target(kind: Transport, item: string): Target {
 export const pad = (v: number) => String(v).padStart(2, "0");
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((t) => t !== v) : [...list, v]);
-export const move = <T,>(items: T[], i: number, d: number) => {
+export const move = <T,>(items: T[], from: number, to: number) => {
   const list = [...items];
-  list.splice(i + d, 0, ...list.splice(i, 1));
+  list.splice(to, 0, ...list.splice(from, 1));
   return list;
 };
 
-export function initial(cat: QueueCatalog, manual: boolean, bus: boolean): Draft {
+export function initial(cat: QueueCatalog, bus: boolean): Draft {
   const queues = cat.settings.queues.filter((q) => q.mission && q.state !== "archived");
   const prev = queues.at(-1);
   let n = queues.length + 1;
@@ -74,7 +73,6 @@ export function initial(cat: QueueCatalog, manual: boolean, bus: boolean): Draft
   }
   return {
     v: 2,
-    manual,
     step: 1,
     types: bus ? ["onibus"] : [],
     targets: bus ? [target("onibus", "Passageiros")] : [],
@@ -84,7 +82,7 @@ export function initial(cat: QueueCatalog, manual: boolean, bus: boolean): Draft
     driverIds: prev?.driverIds.filter((id) => cat.drivers.some((d) => d.id === id)) || [],
     newcomers: prev?.mission?.newcomers ?? true,
     repeat: !!cat.settings.plan?.repeat,
-    order: manual ? "manual" : "alternate",
+    order: "alternate",
     operations: [],
   };
 }

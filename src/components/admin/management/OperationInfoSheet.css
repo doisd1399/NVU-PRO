@@ -60,7 +60,7 @@
 .nvu-op-sheet-action[data-danger="true"] .nvu-op-sheet-arrow { color: #ff8800; }
 .nvu-op-sheet-action:disabled { opacity: .45; }
 .nvu-op-sheet-action:focus-visible { outline: 2px solid var(--central-accent); outline-offset: 2px; }
-@media (max-height: 560px) and (orientation: landscape) {
+@media (max-height: 560px) and (orientation: landscape) and (pointer: coarse) and (max-width: 1023.98px) {
   .nvu-central-dialog.nvu-central-sheet { max-width: 860px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-radius: 20px 20px 0 0; }
   .nvu-central-sheet > header { margin-bottom: 6px; }
   .nvu-op-sheet-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 14px; }
@@ -125,6 +125,6 @@
 .dark .nvu-op-sheet-earnings b[data-tone="pos"], [data-theme="dark"] .nvu-op-sheet-earnings b[data-tone="pos"] { color: var(--gx-money, #a6cc3c); }
 /* Em pé as duas colunas somem (mesma sequência da folha); deitado, operação à esquerda e ganhos à direita. */
 .nvu-op-sheet-col { display: contents; }
-@media (max-height: 560px) and (orientation: landscape) {
+@media (max-height: 560px) and (orientation: landscape) and (pointer: coarse) and (max-width: 1023.98px) {
   .nvu-op-sheet-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 }

@@ -1,6 +1,7 @@
 import { AnimatedMetric } from "../../components/common/AnimatedMetric";
 import React, { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { DesktopSteps } from "../../components/desktop/DesktopExtras";
 import { ChevronRight, ClipboardList, KeyRound, Pencil, Send } from "lucide-react";
 import { useOperationalStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
@@ -152,6 +153,10 @@ export default function Rewards() {
           onInfo={() => setInfoId(offer.id)} onDriver={() => setInfoId(offer.id)} />)}</div></div>)
         : <p className="b2p-empty">{ready ? "Nenhuma operação ainda." : "Carregando operações…"}</p>}
     </Section>
+    <DesktopSteps title="Como funciona" steps={[
+      ["Crie a operação", "Escolha a operação, o valor por viagem e a meta de ganhos."],
+      ["Os motoristas aceitam", "As viagens registradas somam ganhos até o teto."],
+      ["Pague pela folha", "No dia de pagamento, envie o Pix e acompanhe a confirmação."]]} />
     {info ? <RewardOperationInfoSheet campaign={info.campaign} offer={info.offer} operation={info.operation} status={info.status}
       onResults={() => setView({ name: "detail", id: info.campaign.id })}
       onEdit={info.campaign.status === "active" && info.campaign.endMs >= now ? () => setView({ name: "edit", id: info.campaign.id }) : undefined} onClose={() => setInfoId("")} /> : null}

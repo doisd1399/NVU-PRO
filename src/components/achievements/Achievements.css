@@ -1,31 +1,25 @@
 /* Conquistas (motorista e empresa): claro/escuro, identidade NVU. */
 .nvu-ach{--ach-teal:#0f7680;--ach-soft:rgba(14,114,128,.09);--ach-line:#e2e3e4;--ach-card:#fff;--ach-muted:rgba(39,43,44,.62);--ach-ok:#157347;display:grid;gap:16px;color:inherit}
 .dark .nvu-ach{--ach-teal:#9ae2d9;--ach-soft:rgba(127,221,230,.09);--ach-line:#383b3e;--ach-card:#171717;--ach-muted:rgba(247,248,248,.62);--ach-ok:#5fd39a}
-.nvu-ach-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.nvu-ach-tiles>div{display:grid;gap:2px;justify-items:center;padding:12px 6px;border:1px solid var(--ach-line);border-radius:14px;background:var(--ach-card)}
-.nvu-ach-tiles b{font-size:22px;line-height:1.1;font-weight:800}.nvu-ach-tiles b small{font-size:12px;font-weight:600;color:var(--ach-muted)}.nvu-ach-tiles span{font-size:11px;color:var(--ach-muted)}
-.nvu-ach-h{margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ach-muted)}
-.nvu-ach-goals{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-.nvu-ach-goals li{display:grid;gap:6px;padding:12px 13px;border:1px solid var(--ach-line);border-radius:14px;background:var(--ach-card)}
-.nvu-ach-goals li[data-hit="true"]{border-color:var(--ach-ok)}
-.nvu-ach-goal-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}.nvu-ach-goal-top span{font-size:12px;color:var(--ach-muted)}
-.nvu-ach-goals small{font-size:11.5px;color:var(--ach-muted)}
-.nvu-ach-hit{display:inline-flex;align-items:center;gap:4px;font-weight:700;color:var(--ach-ok)!important}
-.nvu-ach-bar{height:8px;border-radius:99px;background:var(--ach-soft);overflow:hidden}.nvu-ach-bar i{display:block;height:100%;border-radius:99px;background:var(--ach-teal);transition:width .3s ease}
-.nvu-ach-goals li[data-hit="true"] .nvu-ach-bar i{background:var(--ach-ok)}
-.nvu-ach-note,.nvu-ach-empty{margin:8px 0 0;font-size:11.5px;line-height:1.45;color:var(--ach-muted)}.nvu-ach-empty{margin:0;padding:12px;text-align:center;font-size:13px}
-.nvu-ach-recent{display:grid;gap:6px;margin:0;padding:0;list-style:none}
-.nvu-ach-recent li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--ach-line);border-radius:12px;background:var(--ach-card)}
-.nvu-ach-recent span{display:grid;min-width:0}.nvu-ach-recent strong{font-size:13px}.nvu-ach-recent small,.nvu-ach-recent time{font-size:11px;color:var(--ach-muted)}
-.nvu-ach-grid{display:grid;grid-template-columns:1fr;gap:8px;margin:0;padding:0;list-style:none}
-@media (min-width:560px){.nvu-ach-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.nvu-ach-card{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;padding:12px;border:1px solid var(--ach-line);border-radius:14px;background:var(--ach-card)}
-.nvu-ach-card[data-unlocked="false"]{opacity:.78}
-.nvu-ach-card-body{display:grid;gap:5px;min-width:0}.nvu-ach-card-body strong{font-size:14px}.nvu-ach-card-body small,.nvu-ach-card-body time{font-size:11.5px;color:var(--ach-muted)}
-.nvu-ach-card-body p{margin:0;font-size:12px;line-height:1.4}
+.nvu-ach-empty{margin:0;padding:12px;text-align:center;font-size:13px;line-height:1.45;color:var(--ach-muted)}
+/* Tela completa: placas, títulos e cores do NvuKit.css (.nk); aqui só a disposição. */
+.nva{display:grid;gap:2px}
+.nva-hero dl{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:12px;margin:0 0 15px}
+.nva-hero dt{font-size:12.5px;font-weight:600;color:var(--nk-mu)}.nva-hero dd{margin-top:5px}.nva-hero dd small{margin-left:2px;font-size:16px;color:var(--nk-mu)}
+.nva-bar{height:6px;overflow:hidden;background:var(--nk-tr);transform:skewX(-24deg)}.nva-bar i{display:block;height:100%;background:var(--nk-bar);transition:width .3s ease}
+.nva-goals li{display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-items:baseline;padding:12px 15px 11px}.nva-goals li+li{border-top:1px solid var(--nk-ed)}
+.nva-goals strong{font-size:15px;font-weight:700}.nva-goals .nva-bar,.nva-goals small{grid-column:1/-1}.nva-goals small{font-size:12.5px;color:var(--nk-mu)}
+.nva-goal-state{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:var(--nk-mu)}.nva-goals li[data-hit="true"] .nva-goal-state{font-weight:700;color:var(--nk-gr)}
+.nva .nva-note{margin:10px 2px 0;font-size:12px;line-height:1.45;color:var(--nk-mu)}.nva .nva-empty{margin-top:16px;padding:16px;text-align:center;font-size:14px;color:var(--nk-mu)}
+.nva-recent,.nva-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:9px}
+.nva-recent li{display:flex;align-items:center;gap:12px;padding:9px 13px}.nva-recent span:last-child,.nva-name{display:grid;gap:1px;min-width:0}
+.nva-recent strong,.nva-card strong{font-size:15px;font-weight:700;line-height:1.25}.nva-recent small,.nva-card :is(small,p,time){font-size:12.5px;line-height:1.35;color:var(--nk-mu)}
+.nva-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;align-items:center;gap:10px 12px;padding:13px 14px}
+.nva-card>:not(.nvu-ach-medal,.nva-name){grid-column:1/-1}.nva .nva-card p{color:var(--nk-tx);font-size:13px}.nva-card time{margin-top:-6px}
+.nva-card[data-unlocked="false"] :is(strong,p){color:var(--nk-mu)}
 /* Medalha: cor por nível */
-.nvu-ach-medal{display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:50%;color:#fff;background:#8793a0;box-shadow:inset 0 -3px 6px rgba(0,0,0,.18)}
-.nvu-ach-medal[data-tier="0"]{background:var(--ach-soft);color:var(--ach-muted);box-shadow:none;border:1px dashed var(--ach-line)}
+.nvu-ach-medal{display:inline-flex;align-items:center;justify-content:center;flex:none;color:#fff;background:#8793a0;clip-path:polygon(50% 0,93.3% 25%,93.3% 75%,50% 100%,6.7% 75%,6.7% 25%)}
+.nvu-ach-medal[data-tier="0"]{background:var(--ach-soft,var(--nk-tr));color:var(--ach-muted,var(--nk-mu))}
 .nvu-ach-medal[data-tier="1"]{background:linear-gradient(145deg,#d49a6a,#a8683b)}.nvu-ach-medal[data-tier="2"]{background:linear-gradient(145deg,#cdd0d2,#9ea2a6)}
 .nvu-ach-medal[data-tier="3"]{background:linear-gradient(145deg,#f3c94a,#c4891b)}.nvu-ach-medal[data-tier="4"]{background:linear-gradient(145deg,#7fd0e0,#6e7378)}
 .nvu-ach-medal[data-tier="5"]{background:linear-gradient(145deg,#79a4ff,#3f6fd8)}.nvu-ach-medal[data-tier="6"]{background:linear-gradient(145deg,#a98bff,#6b3fd8)}

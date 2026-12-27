@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 // Real routes, with the same offline fixture stores as the portrait checks.
 export async function checkHorizontal(page, driver) {
   await page.evaluate(()=>{const shell=document.querySelector('.nvu-workspace-shell');shell.dataset.a3WasNative=String(shell.classList.contains('nvu-native-android'))});
-  for (const [width, height] of [[915,412],[1440,810],[1024,768],[740,360],[640,320]]) {
+  // Telas de toque deitadas com menos de 1024 px; a partir daí a página é a do computador (styles/desktop).
+  for (const [width, height] of [[915,412],[1000,600],[1020,690],[740,360],[640,320]]) {
     await page.setViewportSize({width,height});
     await page.locator(".a3-actions-row").waitFor();
     await page.evaluate(() => document.fonts.ready);

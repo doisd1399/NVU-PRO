@@ -1,10 +1,13 @@
 import React from "react";
 import { ModalSelect } from "./ModalSelect";
+import type { OptionAvatarKind } from "./OptionSelectionModal";
 
 export interface SafeSelectOption {
   value: string;
   label: string;
   description?: string;
+  image?: string;
+  avatar?: OptionAvatarKind;
 }
 
 interface SafeSelectProps {
@@ -29,6 +32,7 @@ export function SafeSelect({ value, options, placeholder, title, onChange, disab
     onChange={event => onChange(event.target.value)} disabled={disabled} emptyMessage={emptyMessage}
     className={`w-full bg-slate-50 dark:bg-nvu-page rounded-xl px-4 h-12 text-[15px] shadow-sm ${className}`}>
     <option value="" disabled hidden>{placeholder}</option>
-    {safeOptions.map(option => <option key={option.value} value={option.value} title={option.description}>{option.label}</option>)}
+    {safeOptions.map(option => <option key={option.value} value={option.value} title={option.description}
+      data-avatar={option.avatar} data-image={option.image}>{option.label}</option>)}
   </ModalSelect>;
 }

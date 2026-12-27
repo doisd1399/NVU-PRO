@@ -571,7 +571,7 @@ html:root .nvu-driver-surface[data-driver-operational-theme="true"]:has(.nvu-opg
   background-image: radial-gradient(ellipse 96% 45% at 50% 0%,var(--panel-halo),transparent 86%), var(--panel-floor);
   background-repeat: no-repeat;
 }
-@media (orientation: portrait) {
+@media (orientation: portrait), (pointer: fine), (orientation: landscape) and (min-width: 1024px) {
   html:root body .nvu-workspace-shell[data-driver-hero="true"]:has(.nvu-driver-surface[data-driver-operational-theme="true"] :is(.nvu-opg,.nvu-work-portrait)),
   html:root body .nvu-workspace-shell[data-driver-hero="true"]:has(.nvu-driver-surface[data-driver-operational-theme="true"] :is(.nvu-opg,.nvu-work-portrait)) > :is(.nvu-workspace-dock-space,.nvu-workspace-dock-region),
   html:root body .nvu-workspace-shell[data-driver-hero="true"] :is(.nvu-native-content,.nvu-driver-workspace[data-profile-page="dashboard"]):has(.nvu-driver-surface[data-driver-operational-theme="true"] :is(.nvu-opg,.nvu-work-portrait)) {
@@ -798,7 +798,7 @@ html:root .nvu-ops-card-panel[data-nvu-panel-active="false"] .nvu-opg-shortcut {
 }
 
 /* A foto ocupa toda a área original, sem mudar as medidas do painel. */
-@media (orientation: portrait) {
+@media (orientation: portrait), (pointer: fine), (orientation: landscape) and (min-width: 1024px) {
   html.dark:root body .nvu-driver-workspace .nvu-profile-stack .nvu-profile-hero.nvu-driver-hero > div:first-child {
     inset: 0;
     border-radius: 0 !important;

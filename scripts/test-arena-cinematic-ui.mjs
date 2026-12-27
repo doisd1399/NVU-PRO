@@ -68,7 +68,7 @@ const browser = await playwright.chromium.launch({ headless: true, args: ["--no-
 let checks = 0;
 const test = async (name, run) => { const t0 = Date.now(); await run(); checks++; console.log("PASS", name, `(${((Date.now() - t0) / 1000).toFixed(1)} s)`); };
 async function open({ width = 390, height = 844, theme = "dark", reduced = false, scenes = null, init = null } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: width < 768, reducedMotion: reduced ? "reduce" : "no-preference" });
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: width < 768 || width > height, reducedMotion: reduced ? "reduce" : "no-preference" });
   const p = await context.newPage(), errors = [];
   p.on("pageerror", e => errors.push(e.message)); p.on("console", msg => { if (msg.type() === "error" && !/Failed to load resource/.test(msg.text())) errors.push(msg.text()); });
   await p.addInitScript(({ scenes, init }) => {
@@ -252,7 +252,7 @@ await test("tema claro: foto integrada ao fundo claro, cabeçalho legível sobre
   await shot(p, "cine-390-claro"); await close(p);
 });
 
-for (const [width, height] of [[360, 740], [412, 915], [768, 1024], [1280, 800]]) {
+for (const [width, height] of [[360, 740], [412, 915], [768, 1024], [1000, 680]]) { // deitado a partir de 1024 px a página é a do computador (styles/desktop)
   await test(`resolução ${width}×${height}: geometria da capa, proporção e ausência de rolagem lateral`, async () => {
     const p = await open({ width, height }); await ready(p); await p.waitForTimeout(1600);
     const hero = await rectOf(p, "[data-testid=arena-cinematic-hero]"), look = await headerLook(p);

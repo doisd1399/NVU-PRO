@@ -4,6 +4,7 @@ import { useOperationalStore } from "../../../context/AppContext";
 import { useCompanyStore } from "../../../context/CompanyContext";
 import { Button } from "../../../components/ui/Button";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
+import { FleetAssetOptions } from "../../../components/fleet/FleetAssetOptions";
 import FleetAssetFolderManager from "../../../components/admin/FleetAssetFolderManager";
 import {
   resolveCurrentFleetUsageJobs,
@@ -15,7 +16,7 @@ import { isTrailerlessSimulator } from "../../../lib/resolveSimulator";
 import { VehicleSilhouette, VehicleTypeSheet, VehicleTypeTiles } from "../../../components/fleet/VehicleType";
 import { kinds, labels, type Transport } from "../../../../functions/src/intelligenceModel";
 import type { Vehicle } from "../../../context/AppContext";
-import { Pencil, Trash2, TriangleAlert } from "lucide-react";
+import { Pencil, TriangleAlert } from "lucide-react";
 
 function VehiclesTab() {
   const {
@@ -40,6 +41,7 @@ function VehiclesTab() {
   const [paintCode, setPaintCode] = useState("");
   const [type, setType] = useState<Transport | "">("");
   const [asking, setAsking] = useState<Vehicle | null>(null);
+  const [options, setOptions] = useState<Vehicle | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const contractsById = useMemo(
@@ -207,13 +209,14 @@ function VehiclesTab() {
                 {!kind && <button type="button" className="nk-tag is-warn" onClick={() => setAsking(vehicle)} aria-label={`Definir tipo de ${vehicle.name}`}>Definir tipo</button>}
               </div>
               <div className="nvu-fleet-asset-tools flex">
-                <button type="button" className="nk-icon" onClick={() => handleEdit(vehicle)} title="Editar veículo" aria-label={`Editar ${vehicle.name}`}><Pencil size={17} /></button>
-                <button type="button" className="nk-icon" onClick={() => void handleDelete(vehicle.id)} title="Excluir veículo" aria-label={`Excluir ${vehicle.name}`}><Trash2 size={17} /></button>
+                <button type="button" className="nk-icon" onClick={() => setOptions(vehicle)} title="Editar veículo" aria-label={`Editar ${vehicle.name}`} aria-haspopup="menu"><Pencil size={17} /></button>
               </div>
             </div>
           );
         }}
       />
+      {options && <FleetAssetOptions noun="veículo" onClose={() => setOptions(null)} onEdit={() => handleEdit(options)} onDelete={() => void handleDelete(options.id)}
+        preview={{ icon: <Pencil size={19} strokeWidth={1.8} />, title: options.name, meta: options.paintCode ? <span>Pintura {options.paintCode}</span> : <span>Veículo da frota</span> }} />}
       {asking && <VehicleTypeSheet name={asking.name} confirmLabel="Salvar tipo" onClose={() => setAsking(null)}
         onSave={async (kind) => { await updateVehicle(asking.id, { vehicleCategory: categoryOf(kind) }); setAsking(null); }} />}
     </div>

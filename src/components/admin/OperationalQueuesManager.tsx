@@ -3,7 +3,6 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   Check,
   ChevronDown,
-  ListOrdered,
   Plus,
   RefreshCw,
   Users,
@@ -20,6 +19,8 @@ import {
   type QueueSettings,
 } from "../../../functions/src/operationalQueueModel";
 import type { QueueMutation } from "../../application/operation/OperationalQueueClient";
+import { useQueueOrder } from "../../hooks/useQueueOrder";
+import { SortHandle, Sortable } from "../common/Sortable";
 import { Button } from "../ui/Button";
 import {
   OperationalQueueDialog,
@@ -63,15 +64,21 @@ export function OperationalQueuesManager({
   const [enableCommandsConfirmed, setEnableCommandsConfirmed] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null),
     [step, setStep] = useState(1),
-    [ordering, setOrdering] = useState<{
-      ids: string[];
-      revision: number;
-    } | null>(null),
+    /** Fila cujas operações estão sendo organizadas (cada arraste já fica salvo). */
+    [ordering, setOrdering] = useState<string | null>(null),
     [actions, setActions] = useState<{ queueId: string; revision: number } | null>(null),
     [confirmingRemoval, setConfirmingRemoval] = useState(false);
   const mutationInFlight = useRef(false);
   const scope = useRef(api.scopeKey);
   scope.current = api.scopeKey;
+  const order = useQueueOrder({
+    catalog, setCatalog, save: api.save, scopeKey: api.scopeKey,
+    reload: async () => setCatalog(await api.loadCatalog()),
+    onError: (e) => { setError(queueError(e)); toast.error(queueError(e)); },
+  });
+  const sorting = order.state === "saving";
+  /** Quem abriu a janela relê as filas ao fechar: a ordem termina de salvar antes. */
+  const close = () => { if (sorting) void order.flush().then(onClose); else onClose(); };
   function makeDraft(
     c: QueueCatalog,
     folderId?: string,
@@ -320,11 +327,12 @@ export function OperationalQueuesManager({
   const queues =
     catalog?.settings.queues.filter((q) => q.state !== "archived") || [];
   const stale = Boolean(
-    catalog &&
+    catalog && !sorting &&
       api.settings &&
       api.settings.revision > catalog.settings.revision,
   );
   const unusedFolders = catalog?.folders.filter((f) => !queues.some((q) => q.folderId === f.id)) || [];
+  const organized = ordering && !draft ? queues.find((q) => q.id === ordering) : undefined;
   const actionQueue = actions && catalog?.settings.queues.find((q) => q.id === actions.queueId && q.state !== "archived");
   function closeActions() {
     setActions(null);
@@ -368,7 +376,7 @@ export function OperationalQueuesManager({
     <OperationalQueueDialog
       key="queue-manager"
       title="Filas operacionais"
-      onClose={onClose}
+      onClose={close}
       busy={busy}
     >
       <div className="space-y-4">
@@ -408,7 +416,7 @@ export function OperationalQueuesManager({
         {preparation && !preparation.ready && catalog && <OperationalPreparationReview preparation={preparation}
           catalog={catalog} busy={busy} offline={api.offline}
           onRefresh={refreshPreparation} onRepair={repairPreparation} />}
-        {stale && !draft && !ordering && (
+        {stale && !draft && (
           <div className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300">
             <span className="flex-1">
               A configuração foi atualizada. Confira os dados atuais.
@@ -430,7 +438,7 @@ export function OperationalQueuesManager({
           <>
             {tab === "queues" && (
               <>
-                {!draft && !ordering && (
+                {!draft && !organized && (
                   <>
                     <div>
                       <h3 className="text-sm font-semibold">Envio automático de operações</h3>
@@ -440,28 +448,12 @@ export function OperationalQueuesManager({
                     <div className="flex flex-wrap gap-2">
                       <Button
                         size="sm"
-                        disabled={busy || stale || api.offline || loading || !unusedFolders.length}
+                        disabled={busy || sorting || stale || api.offline || loading || !unusedFolders.length}
                         onClick={() => makeDraft(catalog)}
                       >
                         <Plus size={14} className="mr-1" />
                         Nova fila
                       </Button>
-                      {queues.length > 1 && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={busy || stale || api.offline}
-                          onClick={() =>
-                            setOrdering({
-                              ids: queues.map((q) => q.id),
-                              revision: catalog.settings.revision,
-                            })
-                          }
-                        >
-                          <ListOrdered size={14} className="mr-1" />
-                          Organizar filas
-                        </Button>
-                      )}
                       <button
                         type="button"
                         aria-label="Atualizar configuração"
@@ -486,11 +478,13 @@ export function OperationalQueuesManager({
                       </div>
                     )}
                     {Boolean(queues.length) && !unusedFolders.length && <p className="text-xs leading-relaxed text-slate-500 dark:text-nvu-muted">Todas as pastas já têm uma fila. Edite uma fila existente ou crie outra pasta para uma nova sequência.{onCreateFolder && <button type="button" onClick={onCreateFolder} className="ml-1 font-medium text-blue-700 underline underline-offset-2 dark:text-blue-300">Criar pasta</button>}</p>}
-                    <div className="space-y-2">
+                    {queues.length > 1 && <p className="flex items-center gap-2 text-xs leading-relaxed text-slate-500 dark:text-nvu-muted"><span className="flex-1">Arraste para mudar a ordem. A fila de cima tem prioridade.</span><span role="status">{order.noteFor("")}</span></p>}
+                    <Sortable label="Ordem das filas" className="nvu-queue-order space-y-2" disabled={busy || stale || api.offline || queues.length < 2}
+                      onMove={(from, to) => { const ids = queues.map((q) => q.id); ids.splice(to, 0, ...ids.splice(from, 1)); order.moveQueues(ids); }}>
                       {queues.map((q, i) => {
                         const operationCount = catalog.contracts.filter((c) => c.sequenceId === q.folderId).length;
                         return (
-                        <div
+                        <li
                           key={q.id}
                           className="rounded-xl border border-slate-200 p-3 dark:border-nvu-line"
                         >
@@ -516,12 +510,13 @@ export function OperationalQueuesManager({
                             >
                               {q.state === "active" ? "Ativa" : "Pausada"}
                             </span>
+                            {queues.length > 1 && <SortHandle name={folders.get(q.folderId) || "fila"} />}
                           </div>
                           <div className="mt-3 flex flex-wrap gap-2">
                             <Button
                               size="sm"
                               variant="outline"
-                              disabled={busy || stale || api.offline}
+                              disabled={busy || sorting || stale || api.offline}
                               onClick={() => makeDraft(catalog, q.folderId, 2)}
                             >
                               Editar
@@ -529,8 +524,8 @@ export function OperationalQueuesManager({
                             <Button
                               size="sm"
                               variant="ghost"
-                              disabled={busy || stale || api.offline}
-                              onClick={() => makeDraft(catalog, q.folderId, 3)}
+                              disabled={busy || stale || api.offline || operationCount < 2}
+                              onClick={() => { setOrdering(q.id); setError(null); }}
                             >
                               Organizar operações
                             </Button>
@@ -539,7 +534,7 @@ export function OperationalQueuesManager({
                               variant="ghost"
                               className="ml-auto text-slate-500 dark:text-nvu-text-soft"
                               aria-label={`Ações da fila ${folders.get(q.folderId) || "Pasta indisponível"}`}
-                              disabled={busy || loading}
+                              disabled={busy || sorting || loading}
                               onClick={() => {
                                 setActions({ queueId: q.id, revision: catalog.settings.revision });
                                 setConfirmingRemoval(false);
@@ -549,55 +544,27 @@ export function OperationalQueuesManager({
                               Ações <ChevronDown size={13} className="ml-1" aria-hidden="true" />
                             </Button>
                           </div>
-                        </div>
+                        </li>
                         );
                       })}
-                    </div>
+                    </Sortable>
                   </>
                 )}
-                {ordering && (
+                {organized && (
                   <div className="space-y-3">
-                    <h3 className="text-sm font-semibold">Organizar filas</h3>
-                    <p className="text-xs text-slate-500 dark:text-nvu-muted">
-                      A primeira fila disponível tem prioridade. Arraste ou use
-                      Subir e Descer.
+                    <div className="flex items-baseline gap-2">
+                      <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{folders.get(organized.folderId) || "Operações da fila"}</h3>
+                      <span role="status" className="shrink-0 text-xs text-slate-500 dark:text-nvu-muted">{order.noteFor(organized.id)}</span>
+                    </div>
+                    <p className="text-xs leading-relaxed text-slate-500 dark:text-nvu-muted">
+                      Arraste para mudar a ordem de envio. A nova ordem é salva sozinha e vale para os próximos trabalhos.
                     </p>
                     <QueueOrderEditor
-                      ids={ordering.ids}
-                      names={
-                        new Map(
-                          queues.map((q) => [
-                            q.id,
-                            folders.get(q.folderId) || "Fila",
-                          ]),
-                        )
-                      }
-                      onChange={(ids) => setOrdering({ ...ordering, ids })}
+                      ids={orderQueueContracts(catalog.contracts.filter((c) => c.sequenceId === organized.folderId), organized.orderIds).map((c) => c.id)}
+                      names={names}
+                      onChange={(ids) => order.moveOperations(organized.id, ids)}
                     />
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => setOrdering(null)}
-                      >
-                        Cancelar
-                      </Button>
-                      <Button
-                        disabled={busy || api.offline}
-                        onClick={() =>
-                          void perform(
-                            {
-                              action: "reorderQueues",
-                              expectedRevision: ordering.revision,
-                              queueIds: ordering.ids,
-                            },
-                            "Ordem atualizada",
-                          )
-                        }
-                      >
-                        Salvar ordem
-                      </Button>
-                    </div>
+                    <Button onClick={() => setOrdering(null)}>Concluir</Button>
                   </div>
                 )}
                 {draft && (
@@ -729,7 +696,7 @@ export function OperationalQueuesManager({
                             · {draft.orderIds.length} {draft.orderIds.length === 1 ? "operação" : "operações"}
                           </p>
                         </div>
-                        <p className="text-xs leading-relaxed text-slate-500 dark:text-nvu-muted">A operação do topo será enviada primeiro. Arraste ou use Subir e Descer para mudar a ordem.</p>
+                        <p className="text-xs leading-relaxed text-slate-500 dark:text-nvu-muted">A operação do topo será enviada primeiro. Arraste para mudar a ordem.</p>
                         {!draft.orderIds.length && <p role="status" className="rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">Esta pasta ainda não tem operações. Adicione operações à pasta antes de ativar. Você pode salvar a fila pausada.</p>}
                         <QueueOrderEditor
                           ids={draft.orderIds}
@@ -862,7 +829,7 @@ export function OperationalQueuesManager({
             {tab === "vehicles" && (
               <VehicleAvailabilityEditor
                 catalog={catalog}
-                disabled={busy || api.offline || stale}
+                disabled={busy || sorting || api.offline || stale}
                 onSave={(input) =>
                   perform(input, "Veículos disponíveis atualizados")
                 }
@@ -871,7 +838,7 @@ export function OperationalQueuesManager({
             {tab === "progress" && (
               <DriverProgress
                 catalog={catalog}
-                busy={busy}
+                busy={busy || sorting}
                 onReview={(input) => perform(input, "Histórico conferido")}
               />
             )}

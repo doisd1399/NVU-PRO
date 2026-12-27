@@ -120,11 +120,11 @@ import {
 } from "../../lib/tripHistoryEngine";
 import { operationJobTimestamp } from "../../lib/operationResultSummary";
 import { isTrailerlessSimulator } from "../../lib/resolveSimulator";
+import { resolveDriverPhoto } from "../../lib/resolveDriverPhoto";
 import { resolveTripTrailerName } from "../../lib/tripTrailer";
 import { resolveProSimulatorCode } from "../../services/pro-universal/proUniversalContracts";
 import { displayTripSimulatorName } from "../../lib/tripSimulatorLabel";
 import { emitHistoryScopeDiagnostic } from "../../lib/historyScopeDiagnostic";
-import { hasActionableProTimingReview, actionableProTimingFlags } from "../../lib/proTimingReview";
 
 
 import {
@@ -744,7 +744,6 @@ const TripListItem = React.memo(({
         </div>
       </div>
 
-      {canSuspend && hasActionableProTimingReview(trip.proTimingAudit) && <div className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold px-1 pb-1">⚠ Revisão temporal PRO — consulte os detalhes (não comprova fraude)</div>}
       <div className="nvu-trip-card-rule w-full h-px bg-gray-50 dark:bg-nvu-line" />
 
       {/* Middle Grid Row 1 */}
@@ -1940,9 +1939,21 @@ function TripHistory({
     }
     return names;
   }, [uniqueMotoristas, companyHistory, jobs, activeCompanyId, users]);
-  const driverFilterOptions = React.useMemo(() => companyOperationsView
-    ? [...companyDriverNames.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
-    : uniqueMotoristas, [companyOperationsView, companyDriverNames, uniqueMotoristas]);
+  // O filtro lista só quem está hoje na equipe da empresa. Quem já saiu continua aparecendo nas viagens, mas não como opção.
+  const driverFilterOptions = React.useMemo(() => {
+    const names = new Map<string, string>(companyOperationsView ? companyDriverNames : uniqueMotoristas.map(item => [item.id, item.name]));
+    const members = (allCompanyMembers || []).filter(member => member?.companyId === activeCompanyId && member?.userId);
+    const team = new Map(members.filter(member => member.status === "active").map(member => [member.userId, member]));
+    for (const [id, member] of team) {
+      const name = users.find(user => user.id === id)?.name;
+      if (name && !names.has(id) && member.roles?.includes?.("driver")) names.set(id, name);
+    }
+    // Sem nenhum vínculo carregado ainda não dá para saber quem é da equipe.
+    return [...names.entries()]
+      .filter(([id]) => !members.length || team.has(id) || id === appliedFilters.motoristaId)
+      .map(([id, name]) => ({ id, name, photo: resolveDriverPhoto(users.find(user => user.id === id), team.get(id)) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [companyOperationsView, companyDriverNames, uniqueMotoristas, allCompanyMembers, activeCompanyId, users, appliedFilters.motoristaId]);
 
   const getTripCompany = React.useCallback(
     (trip: TripRecord) =>
@@ -2520,13 +2531,15 @@ function TripHistory({
                     }}
                     className="border-0 bg-transparent p-0 text-[11px] sm:text-[12px] font-semibold text-gray-700 dark:bg-transparent dark:text-nvu-text-soft outline-none cursor-pointer truncate w-full"
                   >
-                    <option value="" className="bg-white dark:bg-nvu-surface">
+                    <option value="" data-avatar="all" className="bg-white dark:bg-nvu-surface">
                       Todos os Motoristas
                     </option>
                     {driverFilterOptions.map((m) => (
                       <option
                         key={m.id}
                         value={m.id}
+                        data-avatar="driver"
+                        data-image={m.photo}
                         className="bg-white dark:bg-nvu-surface"
                       >
                         {m.name}
@@ -3069,10 +3082,6 @@ function TripHistory({
                         </div>
                       </div>;
                     })()}
-                    {isAdminOrSenior && (selectedTrip.proTimingAudit?.captureDiagnostic || hasActionableProTimingReview(selectedTrip.proTimingAudit)) && <div className="mb-3 rounded-lg border border-amber-200 dark:border-amber-500/30 p-2 text-xs space-y-1">
-                      {isAdminOrSenior && selectedTrip.proTimingAudit?.captureDiagnostic && <div>Simulador (diagnóstico): {({identified:"Identificado",divergent:"Divergente",indeterminate:"Indeterminado"} as Record<string,string>)[selectedTrip.proTimingAudit.captureDiagnostic.simulatorObservation] || "Indeterminado"}</div>}
-                      {isAdminOrSenior && hasActionableProTimingReview(selectedTrip.proTimingAudit) && <div className="text-amber-600 dark:text-amber-400">Revisar: {actionableProTimingFlags(selectedTrip.proTimingAudit).map(flag => (({CAPTURE_TIME_MISSING:"captura sem horário", START_NOT_RECORDED:"início ausente", DEVICE_CLOCK_AHEAD:"relógio adiantado", DELAYED_SYNC:"sincronização tardia", LOCAL_TIME_DIFFERS:"datas divergentes", SHORT_REPORTED_DURATION:"duração informada curta", CAPTURES_UNDER_ONE_MINUTE:"capturas em menos de 1 minuto", REPEATED_OCR_NEARBY:"texto do valor repetido em intervalo curto", SAME_CAPTURE_IMAGE:"recorte da tela idêntico", VISUALLY_SIMILAR_CAPTURE:"recorte da tela semelhante", SAME_FULL_OCR_EVIDENCE:"texto OCR completo semelhante", LEGACY_GUARD_COVERAGE_INCOMPLETE:"histórico anterior não totalmente verificado", CAPTURE_DURING_REPORTED_CYCLE:"sobreposição temporal"} as Record<string,string>)[flag] || flag)).join(" · ")}. Não comprova fraude.</div>}
-                    </div>}
                     <div className="flex flex-col rounded-lg border border-gray-200 dark:border-nvu-line/80 bg-white dark:bg-nvu-surface overflow-hidden shadow-sm">
                       {/* Grid details */}
                       <div className="grid grid-cols-2 relative">

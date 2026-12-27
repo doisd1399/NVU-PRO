@@ -8,6 +8,7 @@ import { formatDriverName } from "../lib/utils";
 import { ChatListView } from "../components/chat/ChatListView";
 import { ChatThreadView } from "../components/chat/ChatThreadView";
 import { useChatInbox } from "../hooks/useChatInbox";
+import { useDesktopLayout } from "../hooks/useLandscapeWorkspace";
 import { useDirectorySearch } from "../hooks/useDirectorySearch";
 import type { ChatTarget } from "../lib/chat";
 import "../components/partnerships/Partnerships.css";
@@ -24,6 +25,7 @@ export default function ChatPage() {
   const { users, simulators } = useOperationalStore("directory");
   const location = useLocation(), { threadId } = useParams();
   const role = activeRole === "admin" ? "admin" : "driver", base = role === "admin" ? "/admin" : "/driver", uid = currentUser?.id ?? "";
+  const desktop = useDesktopLayout();
   const inbox = useChatInbox(uid, true, { role, companyId: activeCompanyId || "" });
   const [term, setTerm] = useState("");
   const directory = useDirectorySearch(term, uid);
@@ -39,9 +41,10 @@ export default function ChatPage() {
     .map(item => ({ kind: "company" as const, id: String(item.id), name: nameOf(item), photoURL: logoOf(item), subtitle: simulator(item) || "Empresa" }))
     .sort((a, b) => (a.id === activeCompanyId ? -1 : b.id === activeCompanyId ? 1 : a.name.localeCompare(b.name, "pt-BR"))), [allCompanies, activeCompanyId, simulators]);
 
-  if (threadId) return <ChatThreadView threadId={threadId} base={base} role={role} uid={uid} companyId={activeCompanyId || ""} inboxThreads={inbox.threads} inboxReady={inbox.ready}
-    target={(location.state as { target?: ChatTarget } | null)?.target ?? null} />;
+  const thread = threadId ? <ChatThreadView threadId={threadId} base={base} role={role} uid={uid} companyId={activeCompanyId || ""} inboxThreads={inbox.threads} inboxReady={inbox.ready}
+    target={(location.state as { target?: ChatTarget } | null)?.target ?? null} /> : null;
+  if (thread && !desktop) return thread;
 
   return <ChatListView role={role} base={base} uid={uid} companyId={activeCompanyId || ""} companyName={company ? nameOf(company) : ""} simulator={company ? simulator(company) : ""} inbox={inbox} people={people} orgs={orgs}
-    remote={{ people: directory.result.people, companies: directory.result.companies, loading: directory.loading, error: directory.error }} onSearchChange={setTerm} />;
+    remote={{ people: directory.result.people, companies: directory.result.companies, loading: directory.loading, error: directory.error }} onSearchChange={setTerm} desktop={desktop} thread={thread} threadId={threadId} />;
 }

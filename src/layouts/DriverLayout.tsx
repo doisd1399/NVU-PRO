@@ -30,11 +30,9 @@ import { useTheme } from "../hooks/useTheme";
 import { WorkspaceProfileCover } from "../components/common/WorkspaceProfileCover";
 import { isWorkspaceReportPath } from "../lib/profileCover";
 import { driverFrameClasses, driverWorkspaceFrame, headerFrameClasses } from "../lib/workspaceFrame";
-import { useLandscapeWorkspace, useHorizontalLayout } from "../hooks/useLandscapeWorkspace";
+import { useAndroidLook, useLandscapeWorkspace, useHorizontalLayout } from "../hooks/useLandscapeWorkspace";
 import { useProfileChrome } from "../hooks/useProfileChrome";
 import { RealLocationContext } from "../lib/realLocation";
-import { isNativeAndroid } from "../lib/gtoObserver";
-import { isMobileWebAndroidLike } from "../lib/mobileWebRuntime";
 import { cn } from "../lib/utils";
 import {
   selectCanonicalOperationTrips,
@@ -103,7 +101,7 @@ export default function DriverLayout() {
   // Viagens e Relatórios fora do perfil: só a identificação compacta (nome e simulador), sem a capa.
   // Match the APK shell on mobile browsers without pretending that browser
   // APIs can provide native Android permissions or plugins.
-  const nativeAndroid = isNativeAndroid() || isMobileWebAndroidLike();
+  const nativeAndroid = useAndroidLook();
   const { theme, toggleTheme } = useTheme();
   const [isProfileMenuOpen, setIsProfileMenuOpen] = React.useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);

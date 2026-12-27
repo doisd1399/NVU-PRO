@@ -3,7 +3,7 @@
  * All declarations are inside landscape media; portrait rendering is untouched.
  */
 @layer horizontal-a3 {
-  @media (orientation: landscape) {
+  @media (orientation: landscape) and (pointer: coarse) and (max-width: 1023.98px) {
     :root { --nvu-horizontal-header-height: 40px; }
     body .nvu-admin-shell > header,
     body .nvu-profile-chrome-header {

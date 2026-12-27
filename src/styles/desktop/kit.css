@@ -1,0 +1,14 @@
+/* ═══ Computador: colunas da altura da janela ═══
+   .dk-cols  colunas lado a lado, com a altura que sobra na janela (--dk-used: o que já foi usado acima delas)
+   .dk-col   uma coluna: os blocos ficam no tamanho deles e o .dk-fill ocupa o resto
+   .dk-head  título da seção e a ação dela na mesma linha */
+@layer nvu-desktop {
+  html[data-nvu-desktop] .dk-cols { display: grid !important; height: calc(var(--dk-h) - var(--dk-used, 0px)) !important; align-items: stretch !important; }
+  html[data-nvu-desktop] .dk-cols > .dk-col { display: flex !important; flex-direction: column !important; min-width: 0 !important; min-height: 0 !important; height: auto !important; }
+  html[data-nvu-desktop] .dk-col > * { flex: none !important; }
+  html[data-nvu-desktop] .dk-col > .dk-fill { flex: 0 1 auto !important; min-height: 0 !important; }
+  html[data-nvu-desktop] .dk-head { display: flex !important; align-items: center !important; gap: 14px !important; }
+  html[data-nvu-desktop] .dk-head > .nk-sec { flex: 1 !important; min-width: 0 !important; }
+  html[data-nvu-desktop] .dk-head > .nk-btn { width: auto !important; min-height: 36px !important; padding: 4px 16px !important; font-size: 14px !important; }
+  html[data-nvu-desktop] .dk-head > .nk-link { min-height: 32px !important; }
+}

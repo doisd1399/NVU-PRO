@@ -22,7 +22,7 @@
   --nvu-ds-motion-standard: 240ms;
   --nvu-ds-motion-ease: cubic-bezier(.22,1,.36,1);
 }
-@media (orientation: landscape) {
+@media (orientation: landscape) and (pointer: coarse) and (max-width: 1023.98px) {
   :root {
     --nvu-ds-gap: clamp(6px, 1.65dvh, 16px);
     --nvu-ds-pad: clamp(8px, 1.9dvh, 18px);
@@ -35,17 +35,14 @@
     --nvu-ds-rail-reserve: calc(var(--nvu-ds-rail-item) + 30px);
   }
 }
-@media (orientation: landscape) and (max-height: 480px) {
+@media (orientation: landscape) and (max-height: 480px) and (pointer: coarse) and (max-width: 1023.98px) {
   :root { --nvu-ds-density: ultra-compact; }
 }
-@media (orientation: landscape) and (480px < height <= 700px) {
+@media (orientation: landscape) and (480px < height <= 700px) and (pointer: coarse) and (max-width: 1023.98px) {
   :root { --nvu-ds-density: compact; }
 }
-@media (orientation: landscape) and (height > 900px) and (min-width: 1440px) {
-  :root { --nvu-ds-density: expanded; }
-}
 /* Coarse input retains larger interactive targets; density does not change composition. */
-@media (pointer: coarse) { :root { --nvu-ds-control: 44px; } }
+@media (pointer: coarse) and (orientation: portrait), (pointer: coarse) and (max-width: 1023.98px) { :root { --nvu-ds-control: 44px; } }
 @media (prefers-reduced-motion: reduce) {
   :root { --nvu-ds-motion-fast: 0ms; --nvu-ds-motion-standard: 0ms; }
 }
@@ -69,7 +66,7 @@
 .nvu-ds-scroll { min-block-size: 0; min-inline-size: 0; overflow: auto; overscroll-behavior: contain; }
 
 /* First migrated real page: fleet. No separate touch-only composition. */
-@media (orientation: landscape) {
+@media (orientation: landscape) and (pointer: coarse) and (max-width: 1023.98px) {
   html:root body .nvu-fleet-assets-switch {
     width: min(100%, 380px); min-height: 0; height: auto;
     margin: 0 0 var(--nvu-ds-gap); padding: 3px;
@@ -94,7 +91,7 @@
   html:root body .nvu-fleet-folder > * + * { margin-top: var(--nvu-ds-gap) !important; }
   html:root body .nvu-fleet-folder-head { padding: 6px var(--nvu-ds-pad); }
   html:root body .nvu-fleet-assets {
-    display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,240px),1fr));
+    display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,max(240px,30%)),1fr));
     gap: var(--nvu-ds-gap); align-items: start;
   }
   html:root body .nvu-fleet-assets > div { min-width: 0; }
@@ -109,13 +106,13 @@
   html:root body .nvu-fleet-asset-tools button { min-width: 32px; min-height: 32px; padding: 5px; }
   html:root body .nvu-fleet-empty { padding-block: var(--nvu-ds-pad); }
 }
-@media (orientation: landscape) and (max-width: 760px) {
+@media (orientation: landscape) and (max-width: 760px) and (pointer: coarse) {
   html:root body .nvu-fleet-folders { grid-template-columns: minmax(0,1fr); }
   html:root body .nvu-fleet-folders > :is(.nvu-fleet-hint,.nvu-fleet-actions) { grid-column: 1; }
 }
 
 /* Reports and active jobs: common landscape composition, bounded cards. */
-@media (orientation: landscape) {
+@media (orientation: landscape) and (pointer: coarse) and (max-width: 1023.98px) {
   html:root body .nvu-company-reports { min-height: 0 !important; padding-bottom: var(--nvu-ds-pad) !important; }
   html:root body .nvu-company-reports-inner {
     width: 100%; max-width: 1280px !important; min-width: 0;

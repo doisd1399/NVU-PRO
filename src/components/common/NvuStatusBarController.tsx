@@ -5,7 +5,7 @@ import { useLocation } from "react-router-dom";
 import { useTheme } from "../../hooks/useTheme";
 import { isNativeAndroid } from "../../lib/gtoObserver";
 import { isProfileCoverPage } from "../../lib/profileCover";
-import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
+import { useDesktopLayout, useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 import { syncSimpleAutomationOverlayTheme } from "../../lib/simpleAutomationNative";
 
 /** Height of the status bar plus a margin, in CSS px: a banner that starts above this line is under the status bar. */
@@ -31,7 +31,7 @@ export default function NvuStatusBarController() {
   const location = useLocation();
   const { theme } = useTheme();
   const nativeAndroid = isNativeAndroid();
-  const landscapeWorkspace = useHorizontalLayout();
+  const horizontal = useHorizontalLayout(), landscapeWorkspace = useDesktopLayout() || horizontal;
   const normalizedPathname = location.pathname.replace(/\/+$/, "") || "/";
   const isProfileBannerRoute = (normalizedPathname === "/driver/profile"
     && !isProfileCoverPage(normalizedPathname, location.state))

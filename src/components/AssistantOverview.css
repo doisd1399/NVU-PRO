@@ -160,7 +160,7 @@ section > .nvu-pref-note, .nvu-pref > div > .nvu-pref-note { margin: 10px 2px 0;
 @media (max-width: 359px) { .nvu-pref-types { grid-template-columns: 1fr; } .nk .nvu-ov-kinds > button { font-size: 13px; } }
 
 /* ── deitado e Windows: cartão à esquerda, consultas à direita; preferências num painel lateral de duas colunas ── */
-@media (orientation: landscape) and (min-width: 720px) {
+@media (orientation: landscape) and (min-width: 720px) and (pointer: coarse) and (max-width: 1023.98px), (orientation: landscape) and (min-width: 1024px) {
   html:root body .nvu-assistant-page.nvu-central-page .nvu-central-stack { max-width: 1140px; }
   .nvu-assistant-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 0 clamp(18px, 2.4vw, 32px); align-items: start; }
   .nvu-assistant-cols .nvu-ov { margin-top: 0; }

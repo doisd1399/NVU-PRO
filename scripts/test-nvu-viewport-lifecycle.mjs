@@ -27,6 +27,8 @@ const browser = {
 };
 const api = {};
 vm.runInNewContext(js,{exports:api,window:browser,require:name=>{
+  if (name==='@capacitor/core') return {Capacitor:{isNativePlatform:()=>false}};
+  if (name==='../lib/mobileWebRuntime') return {isMobileWebAndroidLike:()=>false};
   assert.equal(name,'react');
   return {useSyncExternalStore:(subscribe,read)=>({subscribe,read})};
 }});

@@ -1,3 +1,4 @@
+import { DesktopCompanyFacts } from "../../components/desktop/DesktopExtras";
 import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { KeyRound, Container } from "lucide-react";
@@ -154,6 +155,7 @@ export default function Fleet() {
     <GestaoThemeMarker />
     <div className={hasCover ? "nvu-profile-stack nvu-profile-cover-stack" : "nvu-central-stack"}>
       {hasCover && <WorkspaceProfileCover scope="company" onEditProfile={canEditCompany ? () => { if (activeTab === "company") setEditing(true); else commitNavigation(() => navigate("/admin/fleet", { state: { activeTab: "company", openCompanyEditor: true } })); } : undefined}/>}
+      {hasCover && <DesktopCompanyFacts company={activeCompany as Record<string, any>} simulator={simulatorLabel(activeCompany)} />}
       {showHeading && !hasCover && <WorkspacePageHeader key="tool-heading" title={title} description={description} companyName={activeCompany.companyName || "Empresa"} simulator={simulatorLabel(activeCompany)} onSimulator={() => setSimulatorOpen(true)} />}
       <SimulatorSelectionModal open={simulatorOpen} items={simulatorItems.map(company => ({ id: company.id, label: simulatorLabel(company) }))} selectedId={activeCompanyId || ""} onSelect={setActiveCompanyId} onClose={() => setSimulatorOpen(false)} description="Escolha o ambiente da empresa." />
       <div key="company-content" className={hasCover ? "nvu-driver-surface" : "nvu-central-content"} data-page={isProfile ? "profile" : activeTab} data-fleet-tab={activeTab === "fleet" ? activeFleetTab : undefined}>

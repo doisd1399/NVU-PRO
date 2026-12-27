@@ -104,6 +104,8 @@ public class MainActivity extends BridgeActivity {
         // Read, rather than consume, insets: Capacitor retains ownership of its
         // own listener. Re-publish after every size/cutout/system-bar change.
         WebView insetView = getBridge() == null ? null : getBridge().getWebView();
+        // index.html escolhe a largura da página pelo <meta viewport> (deitado: a de um computador, desenhada menor).
+        if (insetView != null) insetView.getSettings().setUseWideViewPort(true);
         if (insetView != null) {
             insetView.getViewTreeObserver().addOnGlobalLayoutListener(this::publishViewportInsets);
             insetView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -159,9 +161,12 @@ public class MainActivity extends BridgeActivity {
         String geometry = values + ":" + view.getWidth() + ":" + view.getHeight();
         if (geometry.equals(lastViewportInsets)) return;
         lastViewportInsets = geometry;
+        // Deitado, index.html pede uma página mais larga que a tela: as margens acompanham essa escala, também quando ela muda depois.
+        int width = Math.max(1, Math.round(view.getWidth() / density));
         String script = "(()=>{const v=[" + values + "];const r=document.documentElement;"
-            + "const active=matchMedia('(orientation: landscape)').matches;"
-            + "['top','right','bottom','left'].forEach((s,i)=>{if(active)r.style.setProperty('--nvu-safe-'+s,v[i]+'px');else r.style.removeProperty('--nvu-safe-'+s);});"
+            + "const put=()=>{const active=matchMedia('(orientation: landscape)').matches,k=Math.max(1,r.clientWidth/" + width + ");"
+            + "['top','right','bottom','left'].forEach((s,i)=>{if(active)r.style.setProperty('--nvu-safe-'+s,Math.round(v[i]*k)+'px');else r.style.removeProperty('--nvu-safe-'+s);});};"
+            + "removeEventListener('resize',window.__nvuSafeArea);window.__nvuSafeArea=put;addEventListener('resize',put);put();"
             + "window.dispatchEvent(new CustomEvent('nvu:viewport-insets'));})()";
         view.post(() -> view.evaluateJavascript(script, null));
     }

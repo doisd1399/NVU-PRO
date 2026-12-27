@@ -652,33 +652,6 @@ html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is
   clip-path: polygon(var(--gx-cut) 0,100% 0,100% calc(100% - var(--gx-cut)),calc(100% - var(--gx-cut)) 100%,0 100%,0 var(--gx-cut));
 }
 html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) .nvu-ach, html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope)[data-gx-root="portrait"] .nvu-ach { --ach-teal: var(--gx-teal); --ach-soft: var(--gx-track); --ach-line: var(--gx-edge); --ach-card: transparent; --ach-muted: var(--gx-muted); }
-html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) :is(.nvu-ach-tiles > div, .nvu-ach-goals li, .nvu-ach-recent li, .nvu-ach-card) {
-  --gx-cut: 9px; border: 1px solid var(--gx-edge) !important; border-radius: 0 !important;
-  clip-path: polygon(var(--gx-cut) 0,100% 0,100% calc(100% - var(--gx-cut)),calc(100% - var(--gx-cut)) 100%,0 100%,0 var(--gx-cut));
-  background:
-    linear-gradient(135deg,transparent calc(50% - .75px),var(--gx-edge) 0 calc(50% + .75px),transparent 0) 0 0 / var(--gx-cut) var(--gx-cut) no-repeat border-box,
-    linear-gradient(135deg,transparent calc(50% - .75px),var(--gx-edge) 0 calc(50% + .75px),transparent 0) 100% 100% / var(--gx-cut) var(--gx-cut) no-repeat border-box,
-    var(--gx-fill-in) border-box !important;
-}
-html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) .nvu-ach-goals li[data-hit="true"] { border-color: var(--ach-ok) !important; }
-html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) .nvu-ach-tiles b { color: var(--gx-text); font: italic 800 25px/1.05 var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; font-stretch: 82%; }
-html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) .nvu-ach-tiles b small { font-style: normal; }
-html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) .nvu-ach-goal-top > :first-child, html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) .nvu-ach-card-body strong { color: var(--gx-text); font-weight: 700; }
-html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) :is(.nvu-ach-bar, .nvu-ach-bar i), html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope)[data-gx-root="portrait"] :is(.nvu-ach-bar, .nvu-ach-bar i) { border-radius: 0 !important; }
-html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) .nvu-ach-bar i, html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope)[data-gx-root="portrait"] .nvu-ach-bar i { background: var(--gx-bar) !important; box-shadow: 0 0 8px var(--gx-glow); }
-html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) .nvu-ach-goals li[data-hit="true"] .nvu-ach-bar i { background: var(--ach-ok) !important; }
-/* títulos de seção (Metas, Estrada, …) com o marcador, a linha e as três barras */
-html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) .nvu-ach-h {
-  display: flex; align-items: center; gap: 9px; margin-bottom: 10px; color: var(--gx-text) !important; letter-spacing: .2px !important;
-  font: italic 800 15.5px/1.1 var(--rh-saira, "Saira NVU", "Saira", sans-serif) !important; font-stretch: 82%;
-}
-html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) .nvu-ach-h::before { content: ""; flex: none; width: 4px; height: 15px; background: var(--gx-teal); box-shadow: 0 0 7px var(--gx-glow); }
-html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) .nvu-ach-h::after {
-  content: ""; flex: 1; min-width: 24px; height: 28px; margin-block: -4px;
-  background: linear-gradient(90deg,var(--gx-teal2),color-mix(in srgb,var(--gx-teal) 55%,transparent)) left center / calc(100% - 52px) 1.5px no-repeat,
-    var(--gx-slashes) right center / 48px 28px no-repeat;
-  animation: nvu-loop-slash-pulse 2.6s linear infinite;
-}
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope)[data-gx-root="portrait"] .nvu-ach-more { --gx-cut: 8px; border: 1px solid var(--gx-edge-acc) !important; border-radius: 0 !important; background: var(--gx-fill-in) !important; color: var(--gx-text) !important;
   clip-path: polygon(var(--gx-cut) 0,100% 0,100% calc(100% - var(--gx-cut)),calc(100% - var(--gx-cut)) 100%,0 100%,0 var(--gx-cut)); }
 
@@ -852,3 +825,6 @@ html:root body .nvu-trip-history-header-actions > button.nvu-history-period-chip
   font-size: 11px; font-weight: 700; line-height: 1; white-space: nowrap; color: var(--nvu-text-soft, #475569); border: 1px solid var(--nvu-line, #d6dade); border-radius: 0; background: transparent; }
 html:root body .nvu-trip-history-header-actions > button.nvu-history-period-chip > span { overflow: hidden; text-overflow: ellipsis; }
 html:root body :is(.nvu-central-page, .nvu-company-profile-page, .nvu-gx-scope)[data-gx-root="portrait"] .nvu-trip-history-header-actions > button.nvu-history-period-chip { width: auto; padding: 0 11px; }
+
+/* Relatórios, Histórico, Chat e Notificações ficam sobre o fundo da moldura, sem um segundo fundo (o painel preto) por baixo dos cartões. */
+html:root body .nvu-workspace-shell main :is(.nvu-company-reports, .nvu-trip-history, .nvu-chat-page, .nvu-notifications-page):not(#nvu) { background-color: transparent !important; }

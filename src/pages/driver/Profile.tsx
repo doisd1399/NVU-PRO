@@ -1,3 +1,4 @@
+import { DesktopFacts } from "../../components/desktop/DesktopExtras";
 import { ProfileHero } from "../../components/common/ProfileHero";
 import { ProfileCoverHero } from "../../components/common/ProfileCoverHero";
 import { DriverProfileToolbar } from "../../components/driver/DriverProfileToolbar";
@@ -966,6 +967,8 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
           onSelect={setActiveCompanyId}
           onClose={() => setIsSimulatorMenuOpen(false)}
         />
+
+        {activeTab === "profile" && <DesktopFacts title="Seus dados" items={[["Empresa", currentActiveCompany?.companyName], ["Email", currentUser.email], ["WhatsApp", currentUser.whatsapp]]} />}
 
         <div className="nvu-driver-surface" data-page={activeTab} data-driver-operational-theme={activeTab === "dashboard" && !landscapeDashboard ? "true" : undefined}>
         {renderWorkspaceHeading()}

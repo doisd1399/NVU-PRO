@@ -121,12 +121,12 @@
 }
 
 /* Telas largas (deitado, tablet, computador): foto e veículo à esquerda, operação à direita. */
-@media (orientation: landscape) and (min-width: 720px), (min-width: 900px) {
+@media (orientation: landscape) and (min-width: 720px) and (pointer: coarse) and (max-width: 1023.98px), (min-width: 900px) {
   .nvu-current-op[data-layout="split"] { grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: 14px 20px; padding: 14px; }
 }
 
 /* The inner photo and counters keep the compact portrait treatment. */
-@media (orientation: portrait) {
+@media (orientation: portrait), (pointer: fine), (orientation: landscape) and (min-width: 1024px) {
   html:root body .nvu-driver-op-card:not([data-layout="split"]) .nvu-central-vehicle-photo { border-radius: 12px !important; clip-path: none; }
   html:root body .nvu-driver-op-card:not([data-layout="split"]) .nvu-central-operation-stats { border-radius: 12px !important; corner-shape: round; }
 }

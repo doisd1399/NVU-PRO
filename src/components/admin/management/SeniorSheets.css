@@ -46,7 +46,7 @@
 .nvu-senior-mini[data-tone="danger"] { color: #ff6b6b; }
 .nvu-senior-mini[data-tone="accent"] { background: var(--central-accent); color: #191b1d; font-weight: 600; }
 .nvu-senior-mini:disabled { opacity: .5; }
-@media (max-height: 560px) and (orientation: landscape) {
+@media (max-height: 560px) and (orientation: landscape) and (pointer: coarse) and (max-width: 1023.98px) {
   .nvu-senior-avatar { width: 44px; height: 44px; }
   .nvu-senior-action { min-height: 48px; }
 }

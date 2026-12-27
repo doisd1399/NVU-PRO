@@ -6,6 +6,7 @@ import { CATEGORY_LABEL } from "../../lib/achievements/catalog";
 import type { AchievementCardView, AchievementsView } from "../../lib/achievements/view";
 import { useAchievementProfile } from "../../hooks/useAchievementProfile";
 import { Sheet } from "../AssistantPanels";
+import "../../styles/NvuKit.css";
 import "./Achievements.css";
 import "../VoiceAssistantSettings.css";
 
@@ -23,48 +24,57 @@ export function AchievementMedal({ card, size = 44 }: { card: Pick<AchievementCa
   </span>;
 }
 
-/** Tela completa: metas do dia/semana/mês, últimas conquistas e todas as conquistas por categoria. Recebe o modelo pronto (sem rede). */
+const SectionTitle = ({ id, children, note }: { id?: string; children: React.ReactNode; note?: string }) => <h3 id={id} className="nk-sec">{children}{note && <span>{note}</span>}</h3>;
+const Bar = ({ pct, label, now, max }: { pct: number; label: string; now: number; max: number }) =>
+  <div className="nva-bar" role="progressbar" aria-valuemin={0} aria-valuemax={max} aria-valuenow={now} aria-label={label}><i style={{ width: `${pct}%` }} /></div>;
+
+/** Tela completa: resumo, metas do dia/semana/mês, últimas conquistas e todas as conquistas por categoria. Recebe o modelo pronto (sem rede).
+ *  No computador, resumo e metas ficam na coluna da esquerda e as conquistas na da direita (styles/desktop/driver.css). */
 export function AchievementsPanel({ view, kind }: { view: AchievementsView; kind: AchievementKind }) {
-  const subject = kind === "company" ? "da frota" : "";
-  return <section className="nvu-ach" data-testid="achievements-panel">
-    <div className="nvu-ach-tiles" aria-label="Resumo">
-      <div><b>{view.medalsUnlocked}</b><span>conquistas</span></div>
-      <div><b>{view.levelsUnlocked}<small>/{view.levelsTotal}</small></b><span>níveis</span></div>
-      <div><b>{view.streak.current}</b><span>{view.streak.current === 1 ? "dia seguido" : "dias seguidos"}</span></div>
+  const levels = view.levelsTotal ? Math.round((view.levelsUnlocked / view.levelsTotal) * 100) : 0;
+  return <section className="nva nk" data-testid="achievements-panel">
+    <div className="nva-side">
+      <div className="nk-card is-hero nva-hero">
+        <dl aria-label="Resumo">
+          <div><dt>Conquistas</dt><dd className="nk-num">{view.medalsUnlocked}</dd></div>
+          <div><dt>Níveis</dt><dd className="nk-num">{view.levelsUnlocked}<small>/{view.levelsTotal}</small></dd></div>
+          <div><dt>{view.streak.current === 1 ? "Dia seguido" : "Dias seguidos"}</dt><dd className="nk-num">{view.streak.current}</dd></div>
+        </dl>
+        <Bar pct={levels} now={view.levelsUnlocked} max={view.levelsTotal} label={`${view.levelsUnlocked} de ${view.levelsTotal} níveis`} />
+      </div>
+      <section aria-labelledby="nvu-ach-goals-h">
+        <SectionTitle id="nvu-ach-goals-h">{kind === "company" ? "Metas da frota" : "Metas"}</SectionTitle>
+        <ul className="nk-card nva-goals">
+          {view.goals.map(goal => <li key={goal.period} data-period={goal.period} data-hit={goal.hit ? "true" : "false"}>
+            <strong>{goal.label}</strong>
+            <span className="nva-goal-state">{goal.hit ? <><Check size={14} aria-hidden /> Meta batida</> : `faltam ${plural(goal.remaining, "viagem", "viagens")}`}</span>
+            <Bar pct={goal.hit ? 100 : goal.pct} now={Math.min(goal.progress, goal.target)} max={goal.target} label={`${goal.label}: ${goal.progress} de ${goal.target} viagens`} />
+            <small>{goal.progress.toLocaleString("pt-BR")} de {plural(goal.target, "viagem", "viagens")}</small>
+          </li>)}
+        </ul>
+        <p className="nva-note">As metas seguem o seu ritmo recente e se renovam à meia-noite (semana de domingo a sábado, mês do calendário), no horário de Brasília.</p>
+      </section>
     </div>
-    <section aria-labelledby="nvu-ach-goals-h">
-      <h3 id="nvu-ach-goals-h" className="nvu-ach-h">Metas {subject}</h3>
-      <ul className="nvu-ach-goals">
-        {view.goals.map(goal => <li key={goal.period} data-period={goal.period} data-hit={goal.hit ? "true" : "false"}>
-          <div className="nvu-ach-goal-top"><strong>{goal.label}</strong>
-            {goal.hit ? <span className="nvu-ach-hit"><Check size={14} aria-hidden /> Meta batida</span> : <span>faltam {plural(goal.remaining, "viagem", "viagens")}</span>}</div>
-          <div className="nvu-ach-bar" role="progressbar" aria-valuemin={0} aria-valuemax={goal.target} aria-valuenow={Math.min(goal.progress, goal.target)} aria-label={`${goal.label}: ${goal.progress} de ${goal.target} viagens`}><i style={{ width: `${goal.hit ? 100 : goal.pct}%` }} /></div>
-          <small>{goal.progress.toLocaleString("pt-BR")} de {plural(goal.target, "viagem", "viagens")}</small>
-        </li>)}
-      </ul>
-      <p className="nvu-ach-note">As metas seguem o seu ritmo recente e se renovam à meia-noite (semana de domingo a sábado, mês do calendário), no horário de Brasília.</p>
-    </section>
-    {view.recent.length > 0 && <section aria-labelledby="nvu-ach-recent-h">
-      <h3 id="nvu-ach-recent-h" className="nvu-ach-h">Últimas conquistas</h3>
-      <ul className="nvu-ach-recent">{view.recent.map(item => {
-        const card = view.cards.find(c => c.id === item.id)!;
-        return <li key={`${item.id}-${item.tier}`}><AchievementMedal card={{ ...card, tier: item.tier }} size={34} /><span><strong>{item.title}</strong><small>{item.tierLabel}</small></span><time>{dateOf(item.at)}</time></li>;
-      })}</ul>
-    </section>}
-    {!view.hasData && <p className="nvu-ach-empty">As conquistas começam na primeira viagem confirmada. O histórico anterior entra automaticamente.</p>}
-    {view.byCategory.map(group => <section key={group.category} aria-label={CATEGORY_LABEL[group.category]}>
-      <h3 className="nvu-ach-h">{CATEGORY_LABEL[group.category]}</h3>
-      <ul className="nvu-ach-grid">{group.cards.map(card => <li key={card.id} className="nvu-ach-card" data-id={card.id} data-tier={card.tier} data-unlocked={card.unlocked ? "true" : "false"}>
-        <AchievementMedal card={card} />
-        <div className="nvu-ach-card-body">
-          <strong>{card.title}</strong>
-          <small>{card.unlocked ? `${card.tierLabel} · nível ${card.tier} de ${card.maxTier}` : `Bloqueada · ${card.maxTier} níveis`}</small>
-          <div className="nvu-ach-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={card.progressPct} aria-label={`${card.title}: ${card.progressPct}%`}><i style={{ width: `${card.progressPct}%` }} /></div>
+    <div className="nva-main">
+      {!view.hasData && <p className="nk-card nva-empty">As conquistas começam na primeira viagem confirmada. O histórico anterior entra automaticamente.</p>}
+      {view.recent.length > 0 && <section aria-labelledby="nvu-ach-recent-h">
+        <SectionTitle id="nvu-ach-recent-h">Últimas conquistas</SectionTitle>
+        <ul className="nva-recent">{view.recent.map(item => {
+          const card = view.cards.find(c => c.id === item.id)!;
+          return <li key={`${item.id}-${item.tier}`} className="nk-card"><AchievementMedal card={{ ...card, tier: item.tier }} size={38} /><span><strong>{item.title}</strong><small>{item.tierLabel} · <time>{dateOf(item.at)}</time></small></span></li>;
+        })}</ul>
+      </section>}
+      {view.byCategory.map(group => <section key={group.category} aria-label={CATEGORY_LABEL[group.category]}>
+        <SectionTitle note={`${group.cards.filter(c => c.unlocked).length} de ${group.cards.length}`}>{CATEGORY_LABEL[group.category]}</SectionTitle>
+        <ul className="nva-grid">{group.cards.map(card => <li key={card.id} className="nk-card nva-card" data-id={card.id} data-tier={card.tier} data-unlocked={card.unlocked ? "true" : "false"}>
+          <AchievementMedal card={card} size={46} />
+          <span className="nva-name"><strong>{card.title}</strong><small>{card.unlocked ? `${card.tierLabel} · nível ${card.tier} de ${card.maxTier}` : `Bloqueada · ${card.maxTier} níveis`}</small></span>
+          <Bar pct={card.progressPct} now={card.progressPct} max={100} label={`${card.title}: ${card.progressPct}%`} />
           <p>{card.nextText ? `${card.nextText} · faltam ${card.remaining.toLocaleString("pt-BR")}` : "Nível máximo alcançado"}</p>
           {card.unlocked && card.lastAt ? <time>Conquistada em {dateOf(card.lastAt)}</time> : null}
-        </div>
-      </li>)}</ul>
-    </section>)}
+        </li>)}</ul>
+      </section>)}
+    </div>
   </section>;
 }
 

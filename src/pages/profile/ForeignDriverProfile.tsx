@@ -1,3 +1,4 @@
+import { DesktopFacts } from "../../components/desktop/DesktopExtras";
 import React, { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Building2, Gamepad2 } from "lucide-react";
@@ -83,6 +84,7 @@ export default function ForeignDriverProfile({ driverId }: { driverId: string })
         <ProfileCoverHero key={driverId} scope="driver" profileId={driverId} profile={driver} name={name} description="Motorista Parceiro" avatar={resolveDriverPhoto(driver as any)}
           viewerId={viewer.userId} simulator={simulatorLabel} simulatorOpen={false} onSimulator={noop} canEdit={false} readOnlySimulator publicSource />
       </div>
+      <DesktopFacts title="Dados do motorista" items={[["Empresa", companyView?.name], ["Simulador", simulatorLabel], ["Veículo atual", currentJob ? String(vehicle?.name || currentJob?.vehicleName || "") : ""]]} />
       <div className="nvu-driver-surface" data-page="profile">
         <DriverProfileToolbar view={view} onViewChange={setView} infoOpen={infoOpen} onInfo={() => setInfoOpen(value => !value)} onEdit={noop} canEdit={false}
           onMessage={canMessage ? () => message.openChat(target) : undefined} messageLabel={`Enviar mensagem para ${name}`} />

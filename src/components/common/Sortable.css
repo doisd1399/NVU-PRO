@@ -1,0 +1,13 @@
+/* Listas que se reorganizam arrastando (Sortable.tsx). Cores vêm de quem usa; aqui só o gesto. */
+.nvu-sort-handle { flex: none; display: grid; place-items: center; width: 44px; height: 44px; color: var(--nk-mu, currentColor); opacity: .8; touch-action: none; cursor: grab; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.nvu-sort-handle:hover { opacity: 1; }
+.nvu-sortable > * { position: relative; }
+.nvu-sortable.is-sorting { user-select: none; -webkit-user-select: none; }
+.nvu-sortable.is-sorting > * { transition: transform 180ms cubic-bezier(.2,.8,.2,1); will-change: transform; }
+.nvu-sortable.is-sorting > .is-lifted { z-index: 3; transition: none; background: var(--nvu-sort-lift, var(--nk-body, #fff)); box-shadow: 0 0 0 1px var(--nk-teal, #0f7680), 0 10px 26px rgba(0,0,0,.28); }
+.dark .nvu-sortable.is-sorting > .is-lifted { background: var(--nvu-sort-lift, var(--nk-body, #1c2121)); }
+.nvu-sortable.is-sorting > .is-lifted.is-settling { transition: transform 170ms cubic-bezier(.2,.8,.2,1), box-shadow 170ms ease-out; box-shadow: 0 0 0 1px transparent; }
+.nvu-sortable > .is-lifted .nvu-sort-handle { color: var(--nk-teal, #0f7680); opacity: 1; }
+html.nvu-sorting, html.nvu-sorting * { cursor: grabbing !important; }
+@media (hover: hover) and (pointer: fine) { .nvu-sortable.is-ready > * { cursor: grab; } }
+@media (prefers-reduced-motion: reduce) { .nvu-sortable.is-sorting > * { transition: none !important; } }

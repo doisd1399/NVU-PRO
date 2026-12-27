@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { dragRow } from "./lib/drag-row.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -209,7 +210,7 @@ try {
     await page.getByLabel("Ana Costa", { exact: true }).check();
     await page.getByRole("button", { name: "Continuar", exact: true }).click();
     assert.equal((await calls()).length, 0);
-    await page.getByRole("button", { name: "Descer Entrega no porto" }).click();
+    await dragRow(page, "Sequência de trabalhos", 0, 1);
     await page.screenshot({
       path: path.join(evidence, "gestor-criar-fila-mobile.png"),
       fullPage: true,
@@ -229,7 +230,7 @@ try {
     await page.getByRole("button", { name: "Nova fila", exact: true }).click();
     await page.getByRole("button", { name: "Continuar", exact: true }).click();
     await page.getByRole("button", { name: "Continuar", exact: true }).click();
-    await page.getByRole("button", { name: "Descer Entrega no porto" }).click();
+    await dragRow(page, "Sequência de trabalhos", 0, 1);
     await page.getByRole("button", { name: "Ativar fila", exact: true }).click();
     await page.getByRole("region", { name: "Conferência de trabalhos" }).waitFor();
     assert.equal((await calls()).length, 0);
@@ -270,28 +271,26 @@ try {
     assert.deepEqual(save.queue.orderIds, ["c2", "c1"]);
     assert.equal(save.expectedRevision, 3);
   });
-  await test("manager reorders queues with cancel and explicit save", async () => {
+  await test("manager drags queues and operations; each new order is saved on its own", async () => {
     await reset({ role: "manager" });
-    await page
-      .getByRole("button", { name: "Organizar filas", exact: true })
-      .click();
-    await page.getByRole("button", { name: "Descer Rotas da semana" }).click();
-    await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+    // Escape no meio do arraste devolve a fila ao lugar e nada é gravado.
+    const grip = await page.getByRole("button", { name: "Arrastar Rotas da semana" }).boundingBox();
+    await page.mouse.move(grip.x + 20, grip.y + 20); await page.mouse.down(); await page.mouse.move(grip.x + 20, grip.y + 260, { steps: 6 });
+    await page.keyboard.press("Escape"); await page.mouse.up(); await page.waitForTimeout(900);
     assert.equal((await calls()).length, 0);
-    await page
-      .getByRole("button", { name: "Organizar filas", exact: true })
-      .click();
-    await page.getByRole("button", { name: "Descer Rotas da semana" }).click();
-    await page
-      .getByRole("button", { name: "Salvar ordem", exact: true })
-      .click();
-    await page
-      .getByRole("button", { name: "Nova fila", exact: true })
-      .waitFor();
-    assert.deepEqual(
-      (await calls()).find((c) => c.action === "reorderQueues").queueIds,
-      ["f2", "f1"],
-    );
+    await dragRow(page, "Ordem das filas", 0, 1);
+    assert.match(await page.getByRole("list", { name: "Ordem das filas" }).locator(":scope > li").first().innerText(), /Distribuição regional/);
+    await page.getByText("Ordem salva").waitFor();
+    assert.deepEqual((await calls()).filter((c) => c.action === "reorderQueues").map((c) => c.queueIds), [["f2", "f1"]]);
+    await page.getByRole("button", { name: "Organizar operações", exact: true }).nth(1).click();
+    await dragRow(page, "Sequência de trabalhos", 0, 1);
+    await page.getByText("Ordem salva").waitFor();
+    const save = (await calls()).find((c) => c.action === "saveQueue");
+    assert.deepEqual(save.queue.orderIds, ["c2", "c1"]);
+    assert.equal(save.queue.state, "active"); assert.equal(save.queue.audience, "all");
+    await page.screenshot({ path: path.join(evidence, "gestor-ordem-arraste-390.png"), fullPage: true });
+    await page.getByRole("button", { name: "Concluir", exact: true }).click();
+    await page.getByRole("button", { name: "Nova fila", exact: true }).waitFor();
   });
   await test("manager sees the short guide and a clear next step when there are no folders", async () => {
     await reset({ role: "manager", noFolders: true });

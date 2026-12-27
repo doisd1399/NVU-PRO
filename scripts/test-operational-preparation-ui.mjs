@@ -25,6 +25,7 @@ dom.window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEv
 const settle = async (fn = () => {}) => act(async () => { await fn(); await new Promise((resolve) => setTimeout(resolve, 10)); });
 const button = (name) => [...document.querySelectorAll("button")].find((el) => el.textContent.trim() === name || el.getAttribute("aria-label") === name);
 async function click(name) { const el = button(name); assert.ok(el, `button ${name} exists`); assert.equal(el.disabled, false); await settle(() => el.click()); }
+async function moveDown(name) { const el = button(`Arrastar ${name}`); assert.ok(el); await settle(() => el.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }))); }
 async function check(label) {
   const el = [...document.querySelectorAll("label")].find((el) => el.textContent.includes(label))?.querySelector("input");
   assert.ok(el, `input ${label} exists`); assert.equal(el.disabled, false); await settle(() => el.click());
@@ -36,7 +37,7 @@ try {
   await test("blocked activation has no writes and retains the reordered draft", async () => {
     await settle(() => window.__queues.reset({ role: "manager", empty: true, scenario: "preparation-blocked" }));
     await click("Nova fila"); await click("Continuar"); await click("Continuar");
-    await click("Descer Entrega no porto"); await click("Ativar fila");
+    await moveDown("Entrega no porto"); await click("Ativar fila");
     assert.equal(window.__queues.calls().length, 0);
     assert.match(document.body.textContent, /Etapa 3 de 3/);
     assert.ok(document.querySelector('section[aria-label="Conferência de trabalhos"]'));

@@ -15,7 +15,7 @@ import type { CompanyProfile, Contract, Job } from "../../context/AppContext";
 import { resolveOperationContract } from "../../lib/operationResultSummary";
 import { deriveCurrentOperationProgress } from "../../lib/currentOperation";
 import { useVisibleListFit } from "../../hooks/useVisibleListFit";
-import { useLandscapeWorkspace } from "../../hooks/useLandscapeWorkspace";
+import { useDesktopLayout, useLandscapeWorkspace } from "../../hooks/useLandscapeWorkspace";
 import { DriverOperationalPanel } from "./DriverOperationalPanel";
 import type { OperationalAccess } from "./DriverOperationalPanel";
 import "../../styles/HomeRota.css";
@@ -57,7 +57,7 @@ export function DriverIdlePanel({ horizontal = false, online, suspended, onAvail
   const listRef = React.useRef<HTMLDivElement>(null);
   // Em pé (2026-12) o menu é o Painel operacional em cartões (DriverOperationalPanel), sem rolagem interna; a lista com rolagem
   // continua no celular deitado e nas janelas largas, onde o layout não mudou.
-  const landscape = useLandscapeWorkspace();
+  const landscape = useLandscapeWorkspace(), desktop = useDesktopLayout();
   const cards = !horizontal && !landscape;
   // Tema Rota só no menu do painel; as telas internas (Trabalhos, Histórico, Conquistas) ficam como estão.
   useVisibleListFit(listRef, view === "menu" && !horizontal && !cards);
@@ -122,7 +122,7 @@ export function DriverIdlePanel({ horizontal = false, online, suspended, onAvail
         Nas demais telas são display: contents e o painel continua igual. */}
     <div className="nvu-idle-body">
     {children}
-    {view === "menu" && cards ? <DriverOperationalPanel hasCurrent={Boolean(current)} onCurrent={onCurrent}
+    {view === "menu" && cards ? <DriverOperationalPanel hasCurrent={Boolean(current)} currentHint={desktop && current ? items[0].hint : undefined} onCurrent={onCurrent}
       accesses={items.filter((item): item is IdleMenuItem & { id: OperationalAccess["id"] } => item.id !== "current")
         .map(({ id: itemId, badge, onSelect }) => ({ id: itemId, badge, onSelect }))} />
     : view === "menu" ? <section className="nvu-idle-menu" aria-labelledby={`${id}-menu`}>

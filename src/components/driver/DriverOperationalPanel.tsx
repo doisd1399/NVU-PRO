@@ -160,8 +160,10 @@ function useOperationalSpacing(ref: React.RefObject<HTMLElement | null>) {
   }, [ref]);
 }
 
-export function DriverOperationalPanel({ hasCurrent, onCurrent, accesses }: {
+export function DriverOperationalPanel({ hasCurrent, currentHint, onCurrent, accesses }: {
   hasCurrent: boolean;
+  /** Computador: a operação e o progresso no lugar do texto fixo. */
+  currentHint?: string;
   onCurrent?: () => void;
   accesses: OperationalAccess[];
 }) {
@@ -245,7 +247,7 @@ export function DriverOperationalPanel({ hasCurrent, onCurrent, accesses }: {
           <RoadLines />
           <span className="nvu-opg-current-copy">
             <strong>Trabalho atual</strong>
-            <small>Acesso à operação em andamento</small>
+            <small>{currentHint || "Acesso à operação em andamento"}</small>
             {hasCurrent ? null : <span className="nvu-opg-sr">Nenhum em andamento</span>}
           </span>
           <span className="nvu-opg-current-go" aria-hidden="true"><ArrowRight strokeWidth={2} /></span>

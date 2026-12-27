@@ -129,7 +129,7 @@ export const getRecruitmentPhotoStorageCandidates = (
 };
 
 export const getRecruitmentInitials = (name: string): string => {
-  const parts = name
+  const parts = (name || "")
     .trim()
     .split(/\s+/)
     .filter(Boolean)

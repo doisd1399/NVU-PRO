@@ -47,7 +47,7 @@ html:has(.nvu-workspace-dock-region) {
 
 /* Landscape windows use the shared right-side rail. Compact touch screens use the same side and calculate the
    reserve from the right safe inset. Portrait keeps the original bottom pill and spacing. */
-@media (orientation: landscape) and (min-width: 768px) {
+@media (orientation: landscape) and (min-width: 768px) and (pointer: coarse) and (max-width: 1023.98px) {
   :root {
     --nvu-workspace-dock-clearance: 0px;
     --nvu-rail-reserve: 72px;
@@ -90,16 +90,16 @@ html:has(.nvu-workspace-dock-region) {
 }
 
 /* Landscape pages that hug the window edges keep equal space on both sides of the right rail. */
-@media (orientation: landscape) and (min-width: 768px) {
+@media (orientation: landscape) and (min-width: 768px) and (pointer: coarse) and (max-width: 1023.98px) {
   body:has(.nvu-workspace-dock-region):not(:has(.nvu-cover-page-shell, .nvu-admin-shell-content)) { padding-inline: var(--nvu-rail-reserve); }
 }
 
 /* Company pages are centered on the window and keep the same right-rail reserve at every landscape width. */
-@media (orientation: landscape) and (min-width: 768px) {
+@media (orientation: landscape) and (min-width: 768px) and (pointer: coarse) and (max-width: 1023.98px) {
   body:has(.nvu-admin-shell-content):not(:has(.nvu-cover-page-shell)) { padding-inline: var(--nvu-rail-reserve); }
 }
 
-@media (orientation: landscape) and (min-width: 768px) {
+@media (orientation: landscape) and (min-width: 768px) and (pointer: coarse) and (max-width: 1023.98px) {
   body:has(.nvu-workspace-dock-region):has(.nvu-cover-page-shell) { padding-inline: var(--nvu-rail-reserve); }
 }
 
@@ -110,7 +110,7 @@ html:has(.nvu-workspace-dock-region) {
    1.0.682: the rail and the pages respect the display cutout (env(safe-area-inset-*)). The rail stays on the RIGHT and honors safe-area-inset-right. The pages keep 16px of air from the rail and 16px from the
    opposite edge (plus that edge's inset): nothing touches or slides under the rail. --nvu-page-left / --nvu-page-right are those two edges; the page
    layouts (DriverLandscape.css, ManagementDashboard.css, HomeRota.css) add no side padding of their own. */
-@media (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) {
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) and (max-width: 1023.98px) {
   :root {
     --nvu-workspace-dock-clearance: 0px;
     --nvu-safe-left: env(safe-area-inset-left, 0px);

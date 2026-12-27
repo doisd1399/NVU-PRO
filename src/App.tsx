@@ -6,6 +6,7 @@ import { WindowsAutomationBridge } from "./components/WindowsAutomationBridge";
 import { WorkspaceSwipeNavigation } from "./components/WorkspaceSwipeNavigation";
 import { FluidityAutoTestRunner } from "./components/FluidityAutoTestRunner";
 import { RetainedRankingOverlay } from "./components/common/RetainedRankingOverlay";
+import { DesktopFrame } from "./components/desktop/DesktopFrame";
 import { RealLocationContext } from "./lib/realLocation";
 import { cacheProfileCover, startProfileCoverSync } from "./services/profileCoverService";
 import { getProfileCover } from "./services/profileCoverStore";
@@ -48,7 +49,7 @@ import { membershipHasRole } from "./lib/membershipRoles";
 import { writeBatch, doc } from "firebase/firestore";
 import { db } from "./lib/firebase";
 import { getRuntimePerformanceProfile } from "./lib/runtimePerformance";
-import { isMobileWebAndroidLike } from "./lib/mobileWebRuntime";
+import { useAndroidLook } from "./hooks/useLandscapeWorkspace";
 import { announceForegroundRoute } from "./lib/foregroundRoute";
 import { markSessionBootEvent } from "./lib/sessionBootTelemetry";
 import { markProfilePerf } from "./lib/profilePerformanceTelemetry";
@@ -627,6 +628,7 @@ const ProtectedRoute = ({
 function AppRouteContent() {
   const location = useLocation();
   const navigate = useNavigate();
+  const androidLook = useAndroidLook();
   const { currentUser, profileIndex } = useSessionStore();
   const { activeRole } = useProfileSession();
   const { activeCompanyId } = useMembershipSession();
@@ -907,9 +909,10 @@ function AppRouteContent() {
         activeRole={activeRole}
         className={cn(
           "nvu-ranking-overlay fixed inset-0 z-[2000] overflow-y-auto overscroll-contain bg-gray-50 dark:bg-nvu-page",
-          (Capacitor.isNativePlatform() || isMobileWebAndroidLike()) && "nvu-native-android",
+          androidLook && "nvu-native-android",
         )}
       />
+      <DesktopFrame pathname={location.pathname} />
     </RealLocationContext.Provider>
   );
 }

@@ -1,3 +1,4 @@
+import { DesktopFacts } from "../../components/desktop/DesktopExtras";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Building2, Mail, Phone } from "lucide-react";
@@ -85,6 +86,7 @@ export default function DriverProfileReference({ companyIdOverride }: { companyI
         <ProfileCoverHero key={driverId} scope="driver" profileId={driverId} profile={driver} name={name} description="Motorista Parceiro" avatar={resolveDriverPhoto(driver)}
           viewerId={currentUser?.id || ""} simulator={simulatorLabel} simulatorOpen={false} onSimulator={() => undefined} canEdit={false} readOnlySimulator />
       </div>
+      <DesktopFacts title="Dados do motorista" items={[["Empresa", (company as any)?.companyName], ["Veículo atual", vehicle?.name], ["Email", contact?.email || driver.email], ["WhatsApp", contact?.whatsapp || (driver as any).whatsapp]]} />
       <div className="nvu-driver-surface" data-page="profile">
         <DriverProfileToolbar view={view} onViewChange={setView} infoOpen={infoOpen} onInfo={() => setInfoOpen(value => !value)} onEdit={() => undefined} canEdit={false} />
         <HistoryReadCoverageNotice coverage={coverage} hasError={Boolean(error)} error={error} readCoverage={readCoverage} />

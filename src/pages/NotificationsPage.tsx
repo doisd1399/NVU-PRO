@@ -1,4 +1,5 @@
 import React from "react";
+import { DesktopSteps } from "../components/desktop/DesktopExtras";
 import { useNavigate } from "react-router-dom";
 import { BellOff } from "lucide-react";
 import { useNotificationStore, type AppNotification } from "../context/NotificationsContext";
@@ -50,5 +51,10 @@ export default function NotificationsPage() {
       )}
     </div>
     <NotificationList notifications={notifications} onRead={markNotificationAsRead} onOpen={open} />
+    <DesktopSteps title="O que chega aqui" steps={[
+      ["Pessoas", "Inscrições no RH, convites e respostas da equipe."],
+      ["Operações", "Trabalhos enviados, viagens e prazos que pedem atenção."],
+      ["Frota", "Fotos e dados de veículos que ainda faltam."],
+    ]} />
   </div></div>;
 }

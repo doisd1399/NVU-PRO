@@ -3,6 +3,7 @@ import { ChevronRight, ClipboardList, Trophy } from "lucide-react";
 import { formatMoney } from "../../lib/partnerships";
 import { type RewardPayment } from "../../lib/rewardPayments";
 import { PHASE_LABEL, lostLabel, PHASE_TONE, goalOf, offerPhase, termText, timeLeftText, type RewardOffer } from "../../lib/rewards";
+import { DesktopSteps } from "../../components/desktop/DesktopExtras";
 import { Section } from "../../components/partnerships/shared";
 
 const Pill = ({ offer }: { offer: RewardOffer }) => { const phase = offerPhase(offer); return <span className="b2p-pill" data-tone={PHASE_TONE[phase]} style={{ padding: "1px 9px", fontSize: 11 }}><i aria-hidden="true" />{phase === "expired" ? lostLabel(offer) : PHASE_LABEL[phase]}</span>; };
@@ -26,6 +27,10 @@ export function ActiveTab({ offers, ready, now, onOpen }: { offers: RewardOffer[
           <span className="b2p-amt"><strong data-k="ganho">{formatMoney(offer.perTripCents * (offer.maxTripsPerDriver || offer.trips))}</strong><small>ao concluir</small></span><ChevronRight className="b2p-row-chev" size={16} aria-hidden="true" /></button>; })
         : <p className="b2p-empty">{ready ? "Nenhum trabalho em andamento." : "Carregando…"}</p>}
     </Section>
+    <DesktopSteps title="Como funciona" steps={[
+      ["Aceite as condições", "O trabalho chega na sua fila. Confirme ao iniciar."],
+      ["Cumpra o prazo e a meta", "Conclua a operação e atinja a meta de ganhos."],
+      ["Receba por Pix", "Informe sua chave ao concluir e confirme o recebimento."]]} />
   </>;
 }
 

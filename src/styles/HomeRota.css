@@ -207,7 +207,7 @@ html:root body .nvu-driver-dock.nvu-workspace-theme .nvu-driver-dock-item[aria-c
   clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
   background: linear-gradient(var(--rh-acc), var(--rh-acc)) 50% calc(100% - 4px) / 16px 2px no-repeat, var(--rh-soft);
 }
-@media (orientation: landscape) and (min-width: 1100px), (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) {
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) and (max-width: 1023.98px) {
   html:root body .nvu-workspace-dock-region > .nvu-driver-dock.nvu-workspace-theme { --c: 10px; }
   html:root body .nvu-workspace-dock-region .nvu-driver-dock-item[aria-current="page"]::before { inset: 1px; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); background-position: 50% calc(100% - 3px), 0 0; }
 }
@@ -231,7 +231,7 @@ html:root .nvu-central-vehicle-photo {
 /* Frota: cartões de veículo e reboque com largura mínima; na coluna do computador (cerca de 660 px) ficam duas colunas,
    sem cortar o nome nem quebrar "Em uso por…" em três linhas. No celular deitado, LandscapeCompact.css mantém três. */
 @media (min-width: 768px) {
-  html:root .nvu-fleet-assets { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+  html:root .nvu-fleet-assets { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(250px, 30%)), 1fr)); }
 }
 
 /* ── Lista com rolagem interna (os dois temas) ──
@@ -262,7 +262,7 @@ html:root .nvu-list-scrollbar-thumb { width: 100%; border-radius: inherit; backg
    com a densidade do retrato (as regras horizontais de DriverLandscapeProfile.css e CompanyLandscape.css ficam para janelas e tablets).
    Vale para as abas do perfil, as telas internas do Painel, o Trabalho atual, o perfil da empresa e os perfis de outras pessoas.
    O Painel do motorista (menu, telas internas e Trabalho atual) tem a própria grade (DriverLandscape.css). */
-@media (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) {
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) and (max-width: 1023.98px) {
   :root { --lsx-head: calc(44px + env(safe-area-inset-top, 0px)); --lsx-gap: clamp(16px, 3.2vw, 40px); --lsx-cover-top: clamp(12px, 3.6vh, 24px); }
   /* O recorte do conteúdo vira "clip": continua cortando o que vaza, mas não cria uma caixa de rolagem, então a capa pode acompanhar a página. */
   html:root body .nvu-native-content { overflow: clip !important; }

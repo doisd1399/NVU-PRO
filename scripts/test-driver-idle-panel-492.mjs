@@ -33,7 +33,7 @@ const url = `http://127.0.0.1:${server.address().port}`;
 let browser, remoteBlocked = 0;
 try {
   browser = await playwright.chromium.launch({ headless: true, ...(process.env.NVU_CHROMIUM_EXECUTABLE ? { executablePath: process.env.NVU_CHROMIUM_EXECUTABLE } : {}), args: ["--no-sandbox", "--disable-dev-shm-usage"] });
-  const context = await browser.newContext();
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 1000, height: 640 } });
   await context.route("**/*", route => { const u = new URL(route.request().url()); if (u.origin === url) return route.continue(); remoteBlocked++; if (process.env.DBG) console.log("BLOCKED", route.request().url().slice(0, 120)); return route.abort(); });
   const page = await context.newPage(); page.setDefaultTimeout(7000); page.on("pageerror", e => errors.push(e.message));
   page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
@@ -41,7 +41,7 @@ try {
   const reset = async options => { await page.evaluate(o => window.__idle492.reset(o), options); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); };
   const calls = () => page.evaluate(() => window.__idle492.calls());
   const test = async (name, fn) => { await fn(); results.push({ name, result: "PASS" }); console.log(`PASS ${name}`); };
-  // Janela larga deitada (1280×720, viewport padrão): a lista de opções de sempre. Em pé vale o Painel operacional em cartões (teste seguinte).
+  // Tela de toque deitada com menos de 1024 px (a partir de 1024 px vale a página do computador): a lista de opções de sempre. Em pé vale o Painel operacional em cartões (teste seguinte).
   await test("Menu: sem card de empresa; opções na ordem pedida (sem Solicitar trabalho), Carteira e Perfil abrem as páginas e Conquistas está disponível", async () => {
     await reset({});
     assert.equal(await page.locator(".nvu-idle-company").count(), 0); assert.equal(await page.getByText("Empresa vinculada").count(), 0);
@@ -96,7 +96,7 @@ try {
     }
     await reset({ manual: true });
     assert.equal(await page.locator('.nvu-opg-card[data-item="works"] .nvu-opg-badge').textContent(), "1");
-    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.setViewportSize({ width: 1000, height: 640 });
     await reset({});
     assert.equal(await page.locator(".nvu-opg").count(), 0, "deitado volta à lista original");
   });

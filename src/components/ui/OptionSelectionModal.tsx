@@ -1,7 +1,8 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Search, X } from "lucide-react";
+import { Building2, Check, Search, UserRound, UsersRound, X } from "lucide-react";
 import { registerOptionModal } from "../../lib/optionModalStack";
+import { CachedImage } from "../common/CachedImage";
 import "./OptionSelectionModal.css";
 
 export type SelectOption = {
@@ -10,7 +11,24 @@ export type SelectOption = {
   description?: string;
   disabled?: boolean;
   group?: string;
+  /** Foto do motorista ou logo da empresa. `avatar` define o formato e o ícone usado quando não há imagem. */
+  image?: string;
+  avatar?: OptionAvatarKind;
 };
+export type OptionAvatarKind = "driver" | "company" | "all";
+
+const AVATAR_ICON = { driver: UserRound, company: Building2, all: UsersRound };
+const SEARCH_HINT: Partial<Record<OptionAvatarKind, string>> = { driver: "Buscar motorista", company: "Buscar empresa" };
+
+function OptionAvatar({ kind, image }: { kind: OptionAvatarKind; image?: string }) {
+  const [failed, setFailed] = useState("");
+  const Icon = AVATAR_ICON[kind];
+  return <span className="nvu-options-avatar" data-kind={kind} aria-hidden="true">
+    {image && failed !== image
+      ? <CachedImage src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(image)} />
+      : <Icon size={18} strokeWidth={1.7} />}
+  </span>;
+}
 
 const normalizedSearch = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
 
@@ -40,6 +58,7 @@ export function OptionSelectionModal({ open, dialogId, title, description, optio
     const term = normalizedSearch(query.trim());
     return term ? options.filter(option => normalizedSearch(`${option.label} ${option.description || ""} ${option.group || ""}`).includes(term)) : options;
   }, [options, query]);
+  const searchHint = options.map(option => option.avatar && SEARCH_HINT[option.avatar]).find(Boolean) || "Buscar opção";
   const activeValue = filteredOptions.some(option => option.value === focusedValue && !option.disabled)
     ? focusedValue : filteredOptions.find(option => !option.disabled)?.value;
 
@@ -109,7 +128,7 @@ export function OptionSelectionModal({ open, dialogId, title, description, optio
         {hasSearch && <label className="nvu-options-search">
           <Search size={17} strokeWidth={1.7} aria-hidden="true" />
           <input ref={searchRef} type="search" value={query} onChange={event => setQuery(event.target.value)}
-            placeholder="Buscar opção" aria-label={`Buscar em ${title.toLocaleLowerCase("pt-BR")}`} autoComplete="off"
+            placeholder={searchHint} aria-label={`Buscar em ${title.toLocaleLowerCase("pt-BR")}`} autoComplete="off"
             onKeyDown={event => { if (event.key === "ArrowDown") { event.preventDefault(); focusOption(0); } }} />
         </label>}
         <div className="nvu-options-list" role="listbox" aria-label={title} onKeyDown={event => {
@@ -125,6 +144,7 @@ export function OptionSelectionModal({ open, dialogId, title, description, optio
             <button type="button" role="option" aria-selected={option.value === value} disabled={option.disabled}
               data-value={option.value} tabIndex={option.value === activeValue ? 0 : -1}
               onFocus={() => setFocusedValue(option.value)} className="nvu-options-item" onClick={() => { onSelect(option.value); onClose(); }}>
+              {option.avatar && <OptionAvatar kind={option.avatar} image={option.image} />}
               <span className="nvu-options-copy"><span>{option.label}</span>{option.description && <small>{option.description}</small>}</span>
               <span className="nvu-options-check" aria-hidden="true">{option.value === value && <Check size={16} strokeWidth={2} />}</span>
             </button>

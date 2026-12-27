@@ -125,13 +125,13 @@
 .nk .nvu-fleet-asset-row .nk-icon { width: 40px; color: var(--nk-mu); }
 .nvu-fleet-type-field { display: grid; gap: 8px; }
 .nvu-fleet-preview .nk-sil { max-width: 34px; height: auto !important; }
-@media (orientation: landscape) and (min-width: 720px) {
-  .nvu-fleet-rows { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+@media (orientation: landscape) and (min-width: 720px) and (pointer: coarse) and (max-width: 1023.98px), (orientation: landscape) and (min-width: 1024px) {
+  .nvu-fleet-rows { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(300px, 30%)), 1fr)); }
   .nvu-fleet-rows > div { border-top: 1px solid var(--nk-ed); margin-top: -1px; }
 }
 
 /* ── Intelligence e Assistente de voz deitados e no Windows: um fundo só (o piso da tela) e um cabeçalho em linha ── */
-@media (orientation: landscape) and (min-width: 720px) {
+@media (orientation: landscape) and (min-width: 720px) and (pointer: coarse) and (max-width: 1023.98px), (orientation: landscape) and (min-width: 1024px) {
   html:root body .nk.nvu-central-page:is(.nvu-ni, .nvu-assistant-page) { background: none !important; }
   html:root body .nk.nvu-central-page:is(.nvu-ni, .nvu-assistant-page) .nvu-workspace-page-heading { grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin-bottom: 12px; }
   html:root body .nk.nvu-central-page:is(.nvu-ni, .nvu-assistant-page) .nvu-workspace-page-heading :is(.nvu-workspace-page-title, h1, .nvu-workspace-page-title > p) { margin-inline: 0 !important; text-align: left !important; }

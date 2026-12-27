@@ -1,4 +1,6 @@
 import React, { useContext, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
+import { useLocation } from "react-router-dom";
+import { useDesktopLayout } from "../hooks/useLandscapeWorkspace";
 import { useWorkspaceNavigation } from "../hooks/useWorkspaceNavigation";
 import type { WorkspaceDockRole } from "../lib/workspaceDock";
 import { RankingOverlayDockContext } from "../lib/realLocation";
@@ -88,12 +90,15 @@ function useHostDock(enabled: boolean) {
 }
 
 export function WorkspaceDock({ role: requestedRole }: { role?: WorkspaceDockRole }) {
-  const { currentUser, role, active, prepare, select } = useWorkspaceNavigation(requestedRole);
+  const { currentUser, role, active: current, prepare, select } = useWorkspaceNavigation(requestedRole);
+  // Computador: a dock lateral acompanha todas as páginas (sem item marcado nas que não pertencem a nenhum). A Arena tem a dela.
+  const desktop = useDesktopLayout(), { pathname } = useLocation();
+  const active = current ?? (desktop && !pathname.includes("/competicoes") ? "" : null);
   const inRankingOverlay = useContext(RankingOverlayDockContext);
   const hosts = useHostDockCount();
   useRailSide();
-  useHostDock(!inRankingOverlay && Boolean(currentUser && active));
-  if (!currentUser || !active) return null;
+  useHostDock(!inRankingOverlay && Boolean(currentUser && active !== null));
+  if (!currentUser || active === null) return null;
   // Ranking sobre uma página com dock: a dock do layout continua sendo a única (fica por cima do Ranking);
   // aqui só o espaço reservado, para o fim da lista não ficar sob ela.
   if (inRankingOverlay && hosts > 0) return <div className="nvu-workspace-dock-space" aria-hidden="true" />;

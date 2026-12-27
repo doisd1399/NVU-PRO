@@ -93,7 +93,8 @@ try {
     timeout: 60000,
   });
   await click("Criar com o Intelligence");
-  await click("Truck");
+  // Só aparecem os tipos que a frota tem: o único caminhão ainda está sem tipo, então Truck não é oferecido.
+  assert.equal(await page.getByRole("button", { name: "Truck" }).count(), 0);
   await click("Carreta");
   await next();
   // Etapa 2: o Volvo é um cadastro antigo; o sistema pergunta o tipo antes de usar e guarda na frota.
@@ -105,7 +106,12 @@ try {
   await save.click();
   await sheet.waitFor({ state: "detached" });
   assert.deepEqual(await page.evaluate(() => window.savedTypes), [{ id: "w", vehicleCategory: "truck" }]);
-  for (const t of ["Baú", "Carga aberta"]) await click(t);
+  // Com o tipo salvo, Truck passa a existir na frota e a seleção vai para ele.
+  await page.getByRole("group", { name: "Tipo" }).getByRole("button", { name: "Truck" }).waitFor();
+  for (const t of ["Baú", "Carga aberta"]) {
+    await click(t);
+    assert.equal(await page.getByRole("group", { name: "Tipo" }).getByRole("button", { name: "Truck" }).getAttribute("aria-pressed"), "true", "escolher a carroceria não troca de tipo");
+  }
   await click("Continuar para Carreta");
   for (const t of ["Scania 113", "Sider", "Rodotrem"]) await click(t);
   await next();
@@ -127,7 +133,8 @@ try {
   await next();
   await next();
   await click("Ordenar");
-  await click("Descer 1");
+  await page.getByRole("list", { name: "Ordem das operações" }).getByRole("button", { name: "Arrastar operação 1", exact: true }).focus();
+  await page.keyboard.press("ArrowDown");
   await click("Ativar missão");
   await page.waitForFunction(() => !!window.mission);
   const mission = await page.evaluate(() => window.mission);

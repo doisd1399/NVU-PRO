@@ -4,13 +4,14 @@ import { useCompanyStore } from "../../../context/CompanyContext";
 import { Card, CardContent } from "../../../components/ui/Card";
 import { Button } from "../../../components/ui/Button";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
+import { FleetAssetOptions } from "../../../components/fleet/FleetAssetOptions";
 import FleetAssetFolderManager from "../../../components/admin/FleetAssetFolderManager";
 import {
   resolveCurrentFleetUsageJobs,
   resolveFleetJobAssetId,
   resolveFleetJobDriverId,
 } from "../../../lib/fleetUsage";
-import { Container, Plus, X, Pencil, Trash2, Users } from "lucide-react";
+import { Container, Plus, X, Pencil, Users } from "lucide-react";
 
 function TrailersTab() {
   const {
@@ -29,6 +30,8 @@ function TrailersTab() {
   const { activeCompanyId, allCompanyMembers, allCompanyMembersReady } = useCompanyStore();
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [optionsId, setOptionsId] = useState<string | null>(null);
+  const options = trailers.find((trailer) => trailer.id === optionsId);
   const [name, setName] = useState("");
   const [paintCode, setPaintCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -185,8 +188,7 @@ function TrailersTab() {
                     </div>
                   </div>
                   <div className="nvu-fleet-asset-tools flex gap-1">
-                    <button type="button" onClick={() => handleEdit(trailer.id, trailer.name, trailer.paintCode)} className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:bg-blue-500/10 dark:text-nvu-muted dark:hover:text-blue-400" title="Editar reboque"><Pencil size={16} /></button>
-                    <button type="button" onClick={() => void handleDelete(trailer.id)} className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:bg-red-500/10 dark:text-nvu-muted dark:hover:text-red-400" title="Excluir reboque"><Trash2 size={16} /></button>
+                    <button type="button" onClick={() => setOptionsId(trailer.id)} aria-label={`Editar ${trailer.name}`} aria-haspopup="menu" className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:bg-blue-500/10 dark:text-nvu-muted dark:hover:text-blue-400" title="Editar reboque"><Pencil size={16} /></button>
                   </div>
                 </div>
               </CardContent>
@@ -194,6 +196,8 @@ function TrailersTab() {
           );
         }}
       />
+      {options && <FleetAssetOptions noun="reboque" onClose={() => setOptionsId(null)} onEdit={() => handleEdit(options.id, options.name, options.paintCode)} onDelete={() => void handleDelete(options.id)}
+        preview={{ icon: <Container size={20} strokeWidth={1.8} />, title: options.name, meta: options.paintCode ? <span>Pintura {options.paintCode}</span> : <span>Reboque da frota</span> }} />}
     </div>
   );
 }

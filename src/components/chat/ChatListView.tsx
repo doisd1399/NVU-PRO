@@ -14,10 +14,12 @@ export type ChatListViewProps = {
   inbox: { ready: boolean; error: boolean; threads: InboxThread[]; unread: number }; people: ChatTarget[]; orgs: ChatTarget[];
   /** Busca no diretório de todos os motoristas e empresas (resultado do servidor para o termo digitado). */
   remote?: { people: ChatTarget[]; companies: ChatTarget[]; loading: boolean; error: boolean }; onSearchChange?: (term: string) => void;
+  /** Computador: as conversas ficam sempre à vista e, ao lado, a conversa aberta (`thread`) ou o diretório. */
+  desktop?: boolean; thread?: React.ReactNode; threadId?: string;
 };
 
 /** Lista de conversas e diretório (sem acesso a stores: recebe os dados). */
-export function ChatListView({ role, base, uid, companyId, companyName, simulator, inbox, people, orgs, remote, onSearchChange }: ChatListViewProps) {
+export function ChatListView({ role, base, uid, companyId, companyName, simulator, inbox, people, orgs, remote, onSearchChange, desktop, thread: openThread, threadId }: ChatListViewProps) {
   const navigate = useNavigate();
   const [tab, setTab] = useRestorableState<Tab>("tab", "threads"), [search, setSearch] = useRestorableState("search", "");
   React.useEffect(() => { onSearchChange?.(search); }, [search]);
@@ -39,21 +41,20 @@ export function ChatListView({ role, base, uid, companyId, companyName, simulato
   const mergeById = (local: ChatTarget[], extra: ChatTarget[] | undefined) => { const seen = new Set(local.map(item => item.id)); return [...local, ...(extra || []).filter(item => !seen.has(item.id))]; };
   const searching = term.length >= 2;
   const shownOrgs = mergeById(orgs.filter(matches), searching ? remote?.companies : undefined), shownPeople = mergeById(people.filter(matches), searching ? remote?.people : undefined);
-  return <div className="nvu-central-page nvu-b2p nvu-chat-page"><div className="nvu-central-stack">
-    <PageHeader title="Chat" description={role === "admin" ? "Converse com seus motoristas e outras empresas." : "Converse com a sua empresa."} companyName={companyName} simulator={simulator} />
-    <Tabs<Tab> label="Chat" value={tab} onChange={setTab} items={[{ id: "threads", label: "Conversas", count: inbox.unread, warn: true }, { id: "directory", label: "Diretório" }]} />
-    {tab === "threads" ? <>
+  const header = <PageHeader title="Chat" description={role === "admin" ? "Converse com seus motoristas e outras empresas." : "Converse com a sua empresa."} companyName={companyName} simulator={simulator} />;
+  const threadList = <>
       {!inbox.ready && <p className="nvu-chat-hint" role="status">Carregando conversas…</p>}
       {inbox.ready && inbox.error && inbox.threads.length === 0 && <p className="nvu-chat-hint" role="alert">Não foi possível carregar as conversas agora.</p>}
-      {inbox.ready && !inbox.error && inbox.threads.length === 0 && <div className="nvu-chat-empty"><MessageCircle size={28} /><strong>Nenhuma conversa ainda</strong><p>Abra o Diretório para iniciar uma conversa.</p>
-        <button type="button" className="nvu-chat-btn" onClick={() => setTab("directory")}>Abrir diretório</button></div>}
+      {inbox.ready && !inbox.error && inbox.threads.length === 0 && <div className="nvu-chat-empty"><MessageCircle size={28} /><strong>Nenhuma conversa ainda</strong><p>{desktop ? "Escolha um motorista ou uma empresa ao lado para começar." : "Abra o Diretório para iniciar uma conversa."}</p>
+        {!desktop && <button type="button" className="nvu-chat-btn" onClick={() => setTab("directory")}>Abrir diretório</button>}</div>}
       <ul className="nvu-chat-list" aria-label="Conversas">{inbox.threads.map(thread => <li key={thread.threadId}>
-        <button type="button" className={`nvu-chat-thread-row${thread.unread ? " has-unread" : ""}`} onClick={() => navigate(`${base}/chat/${thread.threadId}`)}>
+        <button type="button" className={`nvu-chat-thread-row${thread.unread ? " has-unread" : ""}`} aria-current={thread.threadId === threadId ? "true" : undefined} onClick={() => navigate(`${base}/chat/${thread.threadId}`)}>
           <ChatAvatar name={thread.title} photoURL={thread.photoURL} kind={thread.peer.kind} viewerId={uid} assetId={`${thread.peer.kind}:${thread.peer.id}`} />
           <span className="nvu-chat-row-text"><strong>{thread.title}</strong><small>{thread.subtitle}</small><em>{previewLine(thread, uid)}</em></span>
           <span className="nvu-chat-row-meta"><time>{listTime(thread.lastMessageAtMs)}</time>{thread.unread > 0 && <b aria-label={`${thread.unread} não lida(s)`}>{thread.unread > 9 ? "9+" : thread.unread}</b>}</span>
         </button></li>)}</ul>
-    </> : <>
+    </>;
+  const directory = <>
       <label className="nvu-chat-search"><Search size={16} /><input type="search" value={search} placeholder="Buscar por nome" aria-label="Buscar no diretório" onChange={event => setSearch(event.target.value)} /></label>
       {(role === "admin" || searching) && <section className="nvu-chat-section" aria-label="Motoristas"><h2><User size={15} />{searching ? "Motoristas" : "Motoristas da empresa"}<span>{shownPeople.length}</span></h2>
         {shownPeople.length ? <ul className="nvu-chat-list">{shownPeople.map(row)}</ul> : <p className="nvu-chat-hint">{remote?.loading ? "Buscando…" : people.length || searching ? "Nenhum motorista encontrado." : "Nenhum motorista ativo na empresa."}</p>}</section>}
@@ -61,6 +62,17 @@ export function ChatListView({ role, base, uid, companyId, companyName, simulato
       {remote?.error && searching && <p className="nvu-chat-hint" role="alert">Não foi possível buscar agora. Tente de novo.</p>}
       <section className="nvu-chat-section" aria-label="Empresas"><h2><Building2 size={15} />Empresas<span>{shownOrgs.length}</span></h2>
         {shownOrgs.length ? <ul className="nvu-chat-list">{shownOrgs.map(row)}</ul> : <p className="nvu-chat-hint">Nenhuma empresa encontrada.</p>}</section>
-    </>}
+    </>;
+  if (desktop) return <div className="nvu-central-page nvu-b2p nvu-chat-page"><div className="nvu-central-stack">
+    {header}
+    <div className="dk-chat">
+      <section className="dk-chat-side" aria-label="Conversas"><h2 className="dk-chat-title">Conversas{inbox.unread > 0 && <b>{inbox.unread > 9 ? "9+" : inbox.unread}</b>}</h2><div className="dk-chat-scroll">{threadList}</div></section>
+      <section className="dk-chat-main">{openThread || <><h2 className="dk-chat-title">Diretório</h2><div className="dk-chat-directory">{directory}</div></>}</section>
+    </div>
+  </div></div>;
+  return <div className="nvu-central-page nvu-b2p nvu-chat-page"><div className="nvu-central-stack">
+    {header}
+    <Tabs<Tab> label="Chat" value={tab} onChange={setTab} items={[{ id: "threads", label: "Conversas", count: inbox.unread, warn: true }, { id: "directory", label: "Diretório" }]} />
+    {tab === "threads" ? threadList : directory}
   </div></div>;
 }

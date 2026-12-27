@@ -37,7 +37,7 @@ import {
   Check,
 } from "lucide-react";
 import { useTheme } from "../hooks/useTheme";
-import { useLandscapeWorkspace } from "../hooks/useLandscapeWorkspace";
+import { useAndroidLook, useLandscapeWorkspace } from "../hooks/useLandscapeWorkspace";
 import { useLandscapeFillHeight } from "../hooks/useLandscapeFillHeight";
 import "../components/driver/DriverLandscapeProfile.css";
 import "../components/admin/CompanyLandscape.css";
@@ -64,8 +64,6 @@ import {
   isPlainPrimaryNavigation,
 } from "../lib/navigationTransition";
 import { membershipHasRole, resolveMembershipRoles } from "../lib/membershipRoles";
-import { isNativeAndroid } from "../lib/gtoObserver";
-import { isMobileWebAndroidLike } from "../lib/mobileWebRuntime";
 import {
   beginRankingWarmupSession,
   waitForRankingWarmup,
@@ -151,7 +149,7 @@ export default function AdminLayout() {
   const heroChromeShown = heroChromeActive && !rankingOverPage;
   // Mobile web intentionally reuses the APK visual shell. This flag is only
   // for layout/chrome classes; native plugins still use isNativeAndroid().
-  const nativeAndroid = isNativeAndroid() || isMobileWebAndroidLike();
+  const nativeAndroid = useAndroidLook();
   const pageFrame = (pathname: string, state: unknown) => adminFrameClasses(adminWorkspaceFrame(pathname, state, { landscape: landscapeWorkspace }), nativeAndroid);
 
   const warmRankingAssets = React.useCallback(() => {
@@ -600,7 +598,7 @@ export default function AdminLayout() {
           <button
             onClick={handleLogout}
             className={cn(
-              "hidden lg:flex p-2",
+              "nvu-header-logout hidden lg:flex p-2",
               nativeAndroid && heroHeader
                 ? "text-white/85 hover:text-white"
                 : "text-gray-400 hover:text-gray-600 dark:text-nvu-text-soft dark:hover:text-nvu-muted",

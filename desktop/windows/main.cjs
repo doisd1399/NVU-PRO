@@ -14,7 +14,7 @@ const { GoogleAuth } = require('./core/google-auth.cjs');
 const { loadOAuthConfig } = require('./core/oauth-config.cjs');
 const { Integration, BridgeReader } = require('./core/integration.cjs');
 const { OverlayController } = require('./core/overlay-controller.cjs');
-const { mainWindowBounds } = require('./core/main-window.cjs');
+const { mainWindowBounds, mainWindowZoom } = require('./core/main-window.cjs');
 const { AutomationCommands } = require('./core/automation-commands.cjs');
 const { assistantView, AssistantNotices } = require('./core/assistant.cjs');
 const { TELEMETRY_PLUGIN_VERSION } = require('./core/telemetry-version.cjs');
@@ -269,8 +269,16 @@ function startupSteps() {
       session.defaultSession.setPermissionCheckHandler(() => false); } },
     { id: 'window', title: 'Janela principal', run: async () => {
       const display = (typeof screen.getPrimaryDisplay === 'function' ? screen.getPrimaryDisplay() : screen.getAllDisplays()[0]) || {};
-      main = new BrowserWindow({ ...mainWindowBounds(display.workArea), maximizable: false, fullscreenable: false, backgroundColor: '#121515',
+      main = new BrowserWindow({ ...mainWindowBounds(display.workArea), maximizable: true, fullscreenable: true, backgroundColor: '#121515',
         webPreferences: { preload: path.join(__dirname, 'preload.cjs'), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, backgroundThrottling: false } });
+      // O layout de desktop é desenhado para uma área fixa e a página acompanha o tamanho da janela (ver core/main-window.cjs).
+      const fitZoom = () => {
+        if (!main || main.isDestroyed() || main.isMinimized()) return;
+        const [width, height] = main.getContentSize(), zoom = mainWindowZoom({ width, height });
+        if (Math.abs(main.webContents.getZoomFactor() - zoom) > 0.004) main.webContents.setZoomFactor(zoom);
+      };
+      for (const event of ['resize', 'maximize', 'unmaximize', 'restore', 'enter-full-screen', 'leave-full-screen']) main.on(event, fitZoom);
+      for (const event of ['did-navigate', 'did-finish-load']) main.webContents.on(event, fitZoom);
       main.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
       main.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(`${appURL}/`)) e.preventDefault(); });
       // While a PRO session is live the window hides to the tray instead of closing; "Sair da NVU" in the tray really quits.

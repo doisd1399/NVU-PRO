@@ -1,0 +1,109 @@
+/* ═══ Computador: moldura das páginas ═══
+   Vale só com html[data-nvu-desktop] (DesktopFrame.tsx): janela larga com mouse. A camada nvu-desktop vem primeiro na
+   ordem das camadas, então os !important daqui prevalecem sobre os das folhas do celular sem disputa de especificidade.
+
+   Uma linha no topo (voltar, menu, NVU, título da página, empresa, avisos e conta), a dock na lateral esquerda e o
+   conteúdo no meio da janela, com a mesma margem dos dois lados. A página cabe na janela: o conteúdo ocupa a altura que
+   sobra (--dk-h) e as listas longas rolam dentro do próprio painel (.dk-scroll ou as listas de cada página). */
+@layer nvu-desktop {
+  html[data-nvu-desktop] {
+    --dk-st: var(--nvu-safe-top, env(safe-area-inset-top, 0px)) !important; --dk-sr: var(--nvu-safe-right, env(safe-area-inset-right, 0px)) !important; --dk-sb: var(--nvu-safe-bottom, env(safe-area-inset-bottom, 0px)) !important; --dk-sl: var(--nvu-safe-left, env(safe-area-inset-left, 0px)) !important;
+    --dk-bar: 62px !important; --dk-top: calc(var(--dk-st) + var(--dk-bar)) !important; --dk-pad: 84px !important; --dk-pl: calc(var(--dk-pad) + var(--dk-sl)) !important; --dk-pr: calc(var(--dk-pad) + var(--dk-sr)) !important; --dk-gap: clamp(16px, 1.5vw, 24px) !important; --dk-bottom: max(clamp(24px, 5vh, 56px), calc(var(--dk-sb) + 10px)) !important;
+    --dk-h: calc(100dvh - var(--dk-top) - var(--dk-bottom)) !important;
+    --dk-max: clamp(1120px, 84vw, 1400px) !important; --dk-title: calc(158px + var(--dk-sl)) !important;
+    --dk-accent: #0c7d85 !important;
+    --dk-floor: radial-gradient(120% 420px at 50% 0, #fff, transparent 70%), #f1f3f3 !important;
+    --nvu-workspace-dock-clearance: 0px !important; --nvu-rail-reserve: 0px !important;
+    scrollbar-gutter: auto !important;
+  }
+  html.dark[data-nvu-desktop] { --dk-accent: #19e3d6 !important; --dk-floor: radial-gradient(120% 420px at 50% 60px, rgba(37,41,42,.55), transparent 72%), linear-gradient(180deg, #15181a, #0f1112) !important; }
+  /* Celular deitado: mesma composição, com menos margem em volta e alvos maiores para o dedo. */
+  @media (max-height: 640px) { html[data-nvu-desktop] { --dk-bar: 54px !important; --dk-pr: calc(28px + var(--dk-sr)) !important; } }
+  /* Tela de toque: a página fica centralizada e os cartões, em 2 colunas, não passam da largura confortável. */
+  @media (pointer: coarse) { html[data-nvu-desktop] { --dk-max: 1020px !important; } }
+  html[data-nvu-desktop] body { padding-inline: 0 !important; }
+
+  /* ── cabeçalho: uma linha só, sem faixa própria (o fundo da página é um só) ── */
+  html[data-nvu-desktop] .nvu-workspace-shell > header {
+    height: var(--dk-top) !important; padding: var(--dk-st) calc(24px + var(--dk-sr)) 0 calc(16px + var(--dk-sl)) !important; background: transparent !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; pointer-events: none !important; z-index: 60 !important;
+  }
+  html[data-nvu-desktop] .nvu-workspace-shell > header::before, html[data-nvu-desktop] .nvu-workspace-shell > header::after { display: none !important; }
+  html[data-nvu-desktop] .nvu-workspace-shell > header > div { gap: 10px !important; }
+  html[data-nvu-desktop] .nvu-workspace-shell > header :is(button, a) { pointer-events: auto !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-workspace-shell > header :is(.nvu-admin-menu-button, .nvu-native-menu-button, .nvu-admin-avatar-button) { display: grid !important; place-items: center !important; }
+  html[data-nvu-desktop] .nvu-workspace-shell > header .nvu-header-logout { display: none !important; }
+
+  /* ── dock: trilho na lateral esquerda, no meio da altura ── */
+  html[data-nvu-desktop] .nvu-workspace-dock-space { display: none !important; }
+  html[data-nvu-desktop] body .nvu-workspace-dock-region { inset: 0 auto 0 0 !important; width: auto !important; display: flex !important; align-items: center !important; padding: var(--dk-top) 0 var(--dk-bottom) calc(14px + var(--dk-sl)) !important; background: transparent !important; pointer-events: none !important; z-index: 45 !important; }
+  html[data-nvu-desktop] body .nvu-workspace-dock-region > nav.nvu-driver-dock { position: relative !important; inset: auto !important; pointer-events: auto !important; width: auto !important; max-width: none !important; height: auto !important; margin: 0 !important; padding: 6px 5px !important; display: flex !important; flex-direction: column !important; gap: 3px !important; }
+  html[data-nvu-desktop] body .nvu-workspace-dock-region .nvu-driver-dock-item { flex: none !important; width: 40px !important; height: 38px !important; min-height: 0 !important; padding: 0 !important; }
+  html[data-nvu-desktop] body .nvu-workspace-dock-region .nvu-driver-dock-item svg { width: 21px !important; height: 21px !important; }
+
+  @media (pointer: coarse) {
+    html[data-nvu-desktop] body .nvu-workspace-dock-region .nvu-driver-dock-item { width: 48px !important; height: 48px !important; }
+  }
+
+  /* ── conteúdo ── */
+  html[data-nvu-desktop] .nvu-workspace-shell :is(.nvu-admin-shell-content, .nvu-native-shell) { padding-top: 0 !important; }
+  html[data-nvu-desktop] .nvu-workspace-shell :is(.nvu-admin-main, .nvu-native-main) { margin: 0 !important; padding: 0 !important; min-height: 100dvh !important; width: 100% !important; max-width: none !important; }
+  html[data-nvu-desktop] .nvu-workspace-shell :is(.nvu-route-content, .nvu-native-content) { padding: var(--dk-top) var(--dk-pr) var(--dk-bottom) var(--dk-pl) !important; overflow: visible !important; }
+  html[data-nvu-desktop] .nvu-route-content > div, html[data-nvu-desktop] .nvu-native-content > * { max-width: var(--dk-max) !important; margin-inline: auto !important; }
+
+  /* Um fundo só, pintado pela moldura. Nenhuma página ou faixa pinta outro por cima. */
+  html[data-nvu-desktop] .nvu-workspace-shell { background: var(--dk-floor) !important; }
+  html[data-nvu-desktop] .nvu-ranking-page { background: var(--dk-floor) !important; }
+  html[data-nvu-desktop] :is(.nvu-native-shell, .nvu-native-main, .nvu-native-content, .nvu-admin-shell-content, .nvu-admin-main, .nvu-route-content, .nvu-driver-workspace, .nvu-driver-surface, .nvu-ops-card-panel, .nvu-profile-stack, .nvu-trip-history, .nvu-company-reports, .nvu-notifications-page, .nvu-chat-page, .nvu-form-page, .nvu-b2p, .nvu-news-page, .nvu-manual-page),
+  html[data-nvu-desktop] main .arena, html[data-nvu-desktop] main .min-h-screen { background: none !important; box-shadow: none !important; }
+  html[data-nvu-desktop] .nvu-native-content, html[data-nvu-desktop] .nvu-route-content { max-width: none !important; width: 100% !important; }
+
+  /* ── título da página: na linha do cabeçalho, ao lado da marca; empresa e simulador do outro lado, antes dos avisos ── */
+  html[data-nvu-desktop] body .nvu-workspace-page-heading {
+    position: fixed !important; top: var(--dk-st) !important; left: var(--dk-title) !important; right: calc(136px + var(--dk-sr)) !important; z-index: 55 !important; display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; align-items: center !important; gap: 20px !important; height: var(--dk-bar) !important; margin: 0 !important; padding: 0 !important; background: none !important; border: 0 !important;
+  }
+  html[data-nvu-desktop] body .nvu-workspace-page-heading .nvu-workspace-page-title { display: flex !important; align-items: baseline !important; gap: 14px !important; padding: 0 0 0 18px !important; margin: 0 !important; text-align: left !important; min-width: 0 !important; border-left: 1px solid rgba(127,150,150,.28) !important; }
+  html[data-nvu-desktop] body .nvu-workspace-page-heading h1 { flex: none !important; margin: 0 !important; text-align: left !important; font-size: 22px !important; line-height: 30px !important; }
+  html[data-nvu-desktop] body .nvu-workspace-page-heading .nvu-workspace-page-title > p { display: block !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; text-align: left !important; font-size: 13.5px !important; line-height: 18px !important; opacity: .78 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+  html[data-nvu-desktop] body .nvu-workspace-page-heading .nvu-central-company-row { width: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; gap: 14px !important; justify-content: flex-end !important; }
+  html[data-nvu-desktop] body .nvu-workspace-page-heading .nvu-central-company-name h2 { font-size: 15px !important; white-space: nowrap !important; }
+  html[data-nvu-desktop] body .nvu-workspace-page-heading .nvu-central-simulator { height: 34px !important; min-height: 34px !important; }
+
+  /* Páginas da Central: a pilha não tem mais a largura de celular. */
+  html[data-nvu-desktop] body :is(.nvu-central-page, .nvu-company-tools-page, .nvu-central-stack, .nvu-central-content) { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; min-height: 0 !important; }
+
+  html[data-nvu-desktop] .dk-scroll { overflow-y: auto !important; overscroll-behavior: contain !important; }
+
+  /* Rolagem interna: a barra fica sempre à vista quando há mais itens. */
+  html[data-nvu-desktop] main *::-webkit-scrollbar { width: 8px !important; height: 8px !important; }
+  html[data-nvu-desktop] main *::-webkit-scrollbar-track { background: rgba(127,150,150,.12) !important; border-radius: 8px !important; }
+  html[data-nvu-desktop] main *::-webkit-scrollbar-thumb { background: rgba(45,170,165,.6) !important; border-radius: 8px !important; }
+  html[data-nvu-desktop] main * { scrollbar-width: auto !important; scrollbar-color: auto !important; }
+
+  /* ── menu: gaveta da esquerda, do cabeçalho até embaixo; Painel Sênior e Sair ficam no fim ── */
+  html[data-nvu-desktop] body .nvu-native-menu-overlay { display: block !important; position: fixed !important; inset: 0 !important; z-index: 2025 !important; }
+  html[data-nvu-desktop] body aside[data-nvu-unified-profile-menu].nvu-native-sidebar-closed { display: none !important; }
+  html[data-nvu-desktop] body aside[data-nvu-unified-profile-menu].nvu-native-sidebar-open {
+    position: fixed !important; inset: var(--dk-top) auto 0 0 !important; width: calc(302px + var(--dk-sl)) !important; max-width: none !important; height: auto !important; max-height: none !important; min-height: 0 !important; margin: 0 !important; padding: 14px 12px calc(14px + var(--dk-sb)) calc(12px + var(--dk-sl)) !important; z-index: 2030 !important; display: flex !important; flex-direction: column !important; overflow-y: auto !important; transform: none !important; animation: nvu-dk-drawer 160ms ease-out !important;
+  }
+  html[data-nvu-desktop] aside[data-nvu-unified-profile-menu] > * { flex: none !important; }
+  html[data-nvu-desktop] aside[data-nvu-unified-profile-menu] .nvu-profile-menu-nav { max-height: none !important; overflow: visible !important; }
+  html[data-nvu-desktop] aside[data-nvu-unified-profile-menu] .nvu-profile-menu-footer { flex: 1 0 auto !important; display: flex !important; flex-direction: column !important; gap: 8px !important; }
+  html[data-nvu-desktop] aside[data-nvu-unified-profile-menu] .nvu-profile-menu-footer > .nvu-profile-menu-theme + button { margin-top: auto !important; }
+  html[data-nvu-desktop] aside[data-nvu-unified-profile-menu].nvu-floating-menu-card .nvu-profile-logout-button:is(*, #nvu) { justify-content: space-between !important; }
+  /* Janela baixa (celular deitado): o mesmo menu de uma coluna, com as linhas mais juntas para caber inteiro. */
+  @media (max-height: 640px) {
+    html[data-nvu-desktop] body aside[data-nvu-unified-profile-menu].nvu-floating-menu-card:is(*, #nvu) { top: calc(var(--dk-st) + 8px) !important; }
+    html[data-nvu-desktop] aside[data-nvu-unified-profile-menu] { padding-block: 10px calc(6px + var(--dk-sb)) !important; }
+    html[data-nvu-desktop] aside[data-nvu-unified-profile-menu] .nvu-profile-menu-intro { min-height: 0 !important; padding-block: 0 4px !important; row-gap: 0 !important; }
+    html[data-nvu-desktop] aside[data-nvu-unified-profile-menu] .nvu-profile-menu-account { padding-block: 5px !important; }
+    html[data-nvu-desktop] aside[data-nvu-unified-profile-menu] .nvu-profile-menu-account-trigger { min-height: 0 !important; padding-block: 6px !important; }
+    html[data-nvu-desktop] aside[data-nvu-unified-profile-menu] .nvu-profile-menu-nav { padding-block: 4px 5px !important; }
+    html[data-nvu-desktop] aside[data-nvu-unified-profile-menu] :is(.nvu-profile-menu-item, .nvu-profile-logout-button) { min-height: 38px !important; padding-block: 3px !important; }
+    html[data-nvu-desktop] aside[data-nvu-unified-profile-menu] .nvu-profile-menu-action:is(*, #nvu) { min-height: 42px !important; padding-block: 5px !important; }
+    html[data-nvu-desktop] aside[data-nvu-unified-profile-menu] .nvu-profile-menu-footer { padding-block: 6px 0 !important; gap: 6px !important; }
+    html[data-nvu-desktop] aside[data-nvu-unified-profile-menu] .nvu-menu-shortcuts { gap: 6px !important; }
+    html[data-nvu-desktop] aside[data-nvu-unified-profile-menu] .nvu-menu-shortcut { min-height: 0 !important; padding-block: 5px !important; }
+    html[data-nvu-desktop] aside[data-nvu-unified-profile-menu] .nvu-profile-menu-theme { min-height: 0 !important; margin: 0 !important; padding-block: 4px !important; }
+  }
+  @keyframes nvu-dk-drawer { from { transform: translateX(-24px); opacity: 0; } }
+}

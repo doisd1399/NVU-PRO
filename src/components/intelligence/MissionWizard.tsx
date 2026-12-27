@@ -3,7 +3,9 @@ import { ArrowLeft, ArrowRight, Check, Copy, Pencil, Plus, X } from "lucide-reac
 import type { QueueCatalog } from "../../../functions/src/operationalQueueModel";
 import { bodies, kinds, labels, ordered, type FleetRule, type Target, type Transport, type Work } from "../../../functions/src/intelligenceModel";
 import { VehicleSilhouette, VehicleTypeSheet } from "../fleet/VehicleType";
-import { Avatar, Pick, Section, Segments, Shift, Stepper, Stop, SwitchRow, Tick } from "./parts";
+import { SortHandle, Sortable } from "../common/Sortable";
+import { DesktopSteps } from "../desktop/DesktopExtras";
+import { Avatar, Pick, Section, Segments, Stepper, Stop, SwitchRow, Tick } from "./parts";
 import { chosenTargets, MAX_OPERATIONS, move, plural, sequenced, STEPS, target, toggle, type Draft } from "./missionDraft";
 
 const TITLES = ["", "O que vai rodar?", "Com quais veículos?", "Quanto de cada?", "Quem recebe?", "Confira a rota"];
@@ -13,7 +15,7 @@ const HINTS = [
   "Só aparecem os veículos de cada tipo. Vários motoristas podem usar o mesmo.",
   "Viagens e dias valem para cada operação.",
   "Cada motorista avança no próprio ritmo.",
-  "É esta a ordem que cada motorista vai seguir.",
+  "Arraste para mudar a ordem que cada motorista vai seguir.",
 ];
 const BODIES_HINT: Record<Transport, string> = { truck: "Baú e carga aberta", carreta: "Usa os reboques cadastrados", onibus: "Passageiros" };
 const NONE: Record<Transport, string> = { truck: "Nenhum truck na frota", carreta: "Nenhuma carreta na frota", onibus: "Nenhum ônibus na frota" };
@@ -32,13 +34,14 @@ export function MissionWizard({ draft: d, setDraft, catalog: cat, bus, typeOf, s
   const [tab, setTab] = useState<Transport | "">(""), [asking, setAsking] = useState(""), [adding, setAdding] = useState<"" | "vehicle" | "trailer">("");
   const [model, setModel] = useState(""), [all, setAll] = useState(false);
   const latest = useRef(d); latest.current = d;
-  useEffect(() => { setAll(false); setAdding(""); setTab(""); }, [d.step]);
   const patch = (part: Partial<Draft>) => setDraft({ ...latest.current, ...part });
 
   const step = Math.min(STEPS, Math.max(1, d.step));
   const types = kinds.filter((k) => d.types.includes(k));
   const vehiclesOf = (k: Transport) => cat.vehicles.filter((v) => typeOf(v.id) === k);
   const untyped = cat.vehicles.filter((v) => !typeOf(v.id));
+  /** Só os tipos que a frota tem. Todos aparecem apenas quando nenhum veículo tem tipo ainda (frota vazia ou sem tipos). */
+  const offered = kinds.filter((k) => (bus ? k === "onibus" : !!vehiclesOf(k).length || d.types.includes(k) || !kinds.some((j) => vehiclesOf(j).length)));
   /** Só conta como escolhido o veículo que existe e já tem o tipo certo: sem tipo, a missão não usa. */
   const chosen = (k: Transport) => d.fleet[k].vehicles.filter((id) => typeOf(id) === k && cat.vehicles.some((v) => v.id === id));
   const itemName = (t: { kind: Transport; item: string }) => t.kind === "carreta" ? cat.trailers?.find((r) => r.id === t.item)?.name || "Confira o reboque" : t.item;
@@ -51,7 +54,10 @@ export function MissionWizard({ draft: d, setDraft, catalog: cat, bus, typeOf, s
   const fleetOK = types.length > 0 && types.every(typeOK);
   const targetsOK = selected.every((t) => t.count && t.trips && t.days) && total > 0 && total <= MAX_OPERATIONS;
   const audienceOK = d.audience === "all" ? !!cat.drivers.length || d.newcomers : d.audience === "new" || !!d.driverIds.length;
-  const current: Transport = tab && types.includes(tab) ? tab : types.find((k) => !typeOK(k)) || types[0];
+  const pending = types.find((k) => !typeOK(k)) || types[0];
+  // A etapa abre no primeiro tipo incompleto e fica nele: completar o Truck não pode levar a pessoa para a Carreta sozinho.
+  useEffect(() => { setAll(false); setAdding(""); setTab(d.step === 2 ? pending || "" : ""); }, [d.step]);
+  const current: Transport = tab && types.includes(tab) ? tab : pending;
   const nextType = types.find((k) => k !== current && !typeOK(k));
   const valid = [false, !!types.length, !!current && typeOK(current), fleetOK && targetsOK, audienceOK, fleetOK && targetsOK && audienceOK && !!d.name.trim() && !!d.operations.length && (!enable || approved)][step];
 
@@ -94,7 +100,7 @@ export function MissionWizard({ draft: d, setDraft, catalog: cat, bus, typeOf, s
     : <button type="button" className="nk-link" onClick={() => { setModel(""); setAdding(asset); }}><Plus size={17} />Cadastrar {asset === "trailer" ? "reboque" : "veículo"}</button>;
 
   const pickTypes = <div className="ni-types">
-    {kinds.filter((k) => !bus || k === "onibus").map((k) => {
+    {offered.map((k) => {
       const on = d.types.includes(k), n = vehiclesOf(k).length;
       return <button key={k} type="button" className="nk-cut ni-type" aria-pressed={on} aria-label={labels[k]} onClick={() => toggleType(k)}>
         <span className="ni-type-top"><VehicleSilhouette type={k} height={38} dim={!on} /><Tick on={on} /></span>
@@ -102,6 +108,7 @@ export function MissionWizard({ draft: d, setDraft, catalog: cat, bus, typeOf, s
           <small>{n ? plural(n, "veículo", "veículos") : NONE[k]}{k === "carreta" && cat.trailers?.length ? ` · ${plural(cat.trailers.length, "reboque", "reboques")}` : ""}</small></span>
       </button>;
     })}
+    {!bus && offered.length < kinds.length && <p className="nk-mu ni-note">Aparecem os tipos da sua frota. Para usar outro, cadastre um veículo dele na Frota.</p>}
     {!!untyped.length && !bus && <p className="nk-mu ni-note">{untyped.length === 1 ? "1 veículo ainda está sem tipo" : `${untyped.length} veículos ainda estão sem tipo`}. Na próxima etapa você informa o tipo ao escolher.</p>}
   </div>;
 
@@ -174,16 +181,15 @@ export function MissionWizard({ draft: d, setDraft, catalog: cat, bus, typeOf, s
   const manual = d.order === "manual", route = all ? d.operations : d.operations.slice(0, ROUTE_SHOWN);
   const review = <div className="ni-pair"><div>
     <label className="ni-name nk-cut"><input maxLength={80} aria-label="Nome da missão" value={d.name} onChange={(e) => patch({ name: e.target.value })} /><Pencil size={17} aria-hidden="true" /></label>
-    <Segments label="Ordem da rota" value={d.order} onChange={(order) => patch({ order, operations: order === "manual" ? d.operations : ordered(selected, order === "alternate") })}
+    <Segments label="Ordem da rota" value={d.order} onChange={(order) => { if (order === "manual") setAll(true); patch({ order, operations: order === "manual" ? d.operations : ordered(selected, order === "alternate") }); }}
       options={[{ id: "alternate", label: "Alternar" }, { id: "group", label: "Agrupar" }, { id: "manual", label: "Ordenar" }]} />
     <div className="nk-card ni-gap">
-      <ol className="ni-route">{route.map((t, i) => <Stop key={i} index={i} kind={t.kind} name={itemName(t)} trips={t.trips} days={t.days}>
-        {manual && <><Shift index={i} total={d.operations.length} change={(delta) => reorder(move(d.operations, i, delta))} />
-          <button type="button" className="nk-icon" aria-label={"Duplicar " + (i + 1)} disabled={total >= MAX_OPERATIONS} onClick={() => {
-            const operations = d.operations.slice(); operations.splice(i, 0, { ...t });
-            patch({ operations, order: "manual", targets: d.targets.map((x) => (x.kind === t.kind && x.item === t.item ? { ...x, count: x.count + 1 } : x)) });
-          }}><Copy size={16} /></button></>}
-      </Stop>)}</ol>
+      <Sortable className="ni-route" label="Ordem das operações" onMove={(from, to) => reorder(move(d.operations, from, to))}>{route.map((t, i) => <Stop key={i} index={i} kind={t.kind} name={itemName(t)} trips={t.trips} days={t.days} handle={<SortHandle name={`operação ${i + 1}`} />}>
+        {manual && <button type="button" className="nk-icon" aria-label={"Duplicar " + (i + 1)} disabled={total >= MAX_OPERATIONS} onClick={() => {
+          const operations = d.operations.slice(); operations.splice(i, 0, { ...t });
+          patch({ operations, order: "manual", targets: d.targets.map((x) => (x.kind === t.kind && x.item === t.item ? { ...x, count: x.count + 1 } : x)) });
+        }}><Copy size={16} /></button>}
+      </Stop>)}</Sortable>
       {d.operations.length > ROUTE_SHOWN && <div className="ni-listfoot nk-line"><button type="button" className="nk-link" onClick={() => setAll(!all)}>{all ? "Recolher" : `Ver as ${d.operations.length} operações`}</button></div>}
     </div></div><div>
     <div className="nk-card ni-gap">
@@ -207,19 +213,28 @@ export function MissionWizard({ draft: d, setDraft, catalog: cat, bus, typeOf, s
   return <div className="ni-wizard">
     <header className="ni-top">
       <button type="button" className="nk-icon" aria-label="Voltar" onClick={back}><ArrowLeft size={22} /></button>
-      <b className="nk-grow">{d.name.trim() || (d.manual ? "Montar manualmente" : "Nova missão")}</b>
+      <b className="nk-grow">{d.name.trim() || "Nova missão"}</b>
       <button type="button" className="nk-icon" aria-label="Salvar rascunho e sair" onClick={onExit}><X size={21} /></button>
     </header>
     <div className="ni-lanes" role="progressbar" aria-label="Etapas" aria-valuemin={1} aria-valuemax={STEPS} aria-valuenow={step} aria-valuetext={`Etapa ${step} de ${STEPS}`}>
       {Array.from({ length: STEPS }, (_, i) => <i key={i} className={i + 1 < step ? "is-done" : i + 1 === step ? "is-on" : ""} />)}</div>
     <h1 className="nk-h ni-q">{TITLES[step]}</h1><p className="nk-mu ni-hint">{HINTS[step]}</p>
-    <div className="ni-body">{step === 1 ? pickTypes : step === 2 ? pickFleet() : step === 3 ? quantities : step === 4 ? people : review}</div>
+    <div className="ni-body">{step === 1 ? <>{pickTypes}<DesktopSteps title="Depois de escolher" steps={[
+      ["Veículos e reboques", "Marque quais entram na missão. O que faltar pode ser cadastrado ali mesmo."],
+      ["Viagens e prazos", "Defina quantas viagens e quantos dias cada operação pede."],
+      ["Motoristas e revisão", "Escolha quem participa, confira a ordem e ative a missão."],
+    ]} /></> : step === 2 ? pickFleet() : step === 3 ? quantities : step === 4 ? people : review}</div>
     <footer className="ni-foot"><p><b>{summary}</b><span>Etapa {step} de {STEPS}</span></p>
       <button type="button" className="nk-btn" disabled={!valid} onClick={next}>{step === STEPS ? <>Ativar missão<Check size={19} /></> : <>{step === 2 && nextType ? `Continuar para ${labels[nextType]}` : "Continuar"}<ArrowRight size={19} /></>}</button></footer>
     {askingVehicle && <VehicleTypeSheet name={askingVehicle.name} confirmLabel="Salvar e usar na missão" onClose={() => setAsking("")} onSave={async (type) => {
       await setType(askingVehicle.id, type);
-      // Entra na lista do tipo informado; se esse tipo faz parte da missão, já fica escolhido.
-      if (latest.current.types.includes(type)) { setRule(type, { vehicles: [...latest.current.fleet[type].vehicles.filter((id) => id !== askingVehicle.id), askingVehicle.id] }); setTab(type); }
+      // Já entra escolhido no tipo informado. Se a missão ainda não tinha esse tipo, ele passa a fazer parte dela.
+      if (kinds.includes(type)) {
+        const now = latest.current, rule = now.fleet[type];
+        patch({ types: now.types.includes(type) ? now.types : [...now.types, type],
+          fleet: { ...now.fleet, [type]: { ...rule, vehicles: [...rule.vehicles.filter((id) => id !== askingVehicle.id), askingVehicle.id] } } });
+        setTab(type);
+      }
       setAsking("");
     }} />}
   </div>;

@@ -1,0 +1,27 @@
+/* Chat no computador: conversas sempre à vista e, ao lado, a conversa aberta ou o diretório. */
+@layer nvu-desktop {
+  html[data-nvu-desktop] :is(.nvu-route-content, .nvu-native-content) > .max-w-6xl:has(.nvu-chat-page) { max-width: none !important; }
+  html[data-nvu-desktop] .dk-chat { display: grid !important; grid-template-columns: 372px minmax(0, 1fr) !important; gap: 24px !important; height: calc(var(--dk-h) - 8px) !important; max-width: 1280px !important; width: 100% !important; margin: 8px auto 0 !important; }
+  html[data-nvu-desktop] .dk-chat > section { display: flex !important; flex-direction: column !important; min-width: 0 !important; min-height: 0 !important; padding: 20px 14px 20px 20px !important; border: 1px solid rgba(23,23,23,.1) !important; border-radius: 16px 16px 0 16px !important; background: linear-gradient(160deg, #fff, #f6f8f8) !important; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%) !important; }
+  html.dark[data-nvu-desktop] .dk-chat > section { border-color: rgba(255,255,255,.09) !important; background: linear-gradient(160deg, #1b2021, #161a1b) !important; }
+  html[data-nvu-desktop] .dk-chat-title { flex: none !important; display: flex !important; align-items: center !important; gap: 10px !important; margin: 0 6px 16px 0 !important; font: italic 800 17px/22px var(--rh-saira, inherit) !important; font-stretch: 80% !important; letter-spacing: .02em !important; text-transform: uppercase !important; }
+  html[data-nvu-desktop] .dk-chat-title::before { content: "" !important; width: 6px !important; height: 17px !important; background: #17c4b7 !important; clip-path: polygon(24% 0, 100% 0, 76% 100%, 0 100%) !important; }
+  html[data-nvu-desktop] .dk-chat-title b { min-width: 20px !important; padding: 0 6px !important; border-radius: 10px !important; background: #e5484d !important; color: #fff !important; font: 700 11px/20px var(--rh-ui, inherit) !important; text-align: center !important; }
+  html[data-nvu-desktop] .dk-chat-scroll { flex: 1 1 0 !important; min-height: 0 !important; overflow-y: auto !important; padding-right: 8px !important; }
+  html[data-nvu-desktop] .dk-chat .nvu-chat-empty { padding: 34px 18px !important; margin: 0 !important; }
+  html[data-nvu-desktop] .dk-chat .nvu-chat-thread-row[aria-current] { border-color: #17a9a0 !important; box-shadow: inset 3px 0 0 #17a9a0 !important; }
+  html[data-nvu-desktop] .dk-chat :is(.nvu-chat-row, .nvu-chat-thread-row) { min-height: 66px !important; padding: 10px 14px !important; }
+
+  html[data-nvu-desktop] .dk-chat-directory { flex: 1 1 0 !important; min-height: 0 !important; display: grid !important; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)) !important; align-content: start !important; gap: 18px 24px !important; padding-right: 6px !important; }
+  html[data-nvu-desktop] .dk-chat-directory > :is(.nvu-chat-search, .nvu-chat-hint) { grid-column: 1 / -1 !important; margin: 0 !important; }
+  html[data-nvu-desktop] .dk-chat-directory > .nvu-chat-section { display: flex !important; flex-direction: column !important; gap: 12px !important; min-height: 0 !important; }
+  html[data-nvu-desktop] .dk-chat-directory .nvu-chat-section > h2 { flex: none !important; margin: 0 !important; }
+  html[data-nvu-desktop] .dk-chat-directory .nvu-chat-list { flex: 0 1 auto !important; min-height: 0 !important; max-height: calc(var(--dk-h) - 176px) !important; overflow-y: auto !important; align-content: start !important; gap: 10px !important; padding-right: 10px !important; }
+
+  html[data-nvu-desktop] .dk-chat-main > .nvu-chat-thread-page { flex: 1 1 0 !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-chat-thread-page > .nvu-central-stack { display: flex !important; flex-direction: column !important; gap: 12px !important; height: 100% !important; padding: 0 6px 0 0 !important; }
+  html[data-nvu-desktop] .nvu-chat-thread-page > .nvu-central-stack > * { flex: none !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-chat-thread-page .nvu-chat-messages { flex: 1 1 0 !important; min-height: 0 !important; max-height: none !important; padding: 8px 12px 8px 2px !important; }
+  html[data-nvu-desktop] .nvu-chat-thread-page .nvu-chat-bubble { max-width: 66% !important; }
+  @media (pointer: coarse) { html[data-nvu-desktop] .dk-chat { max-width: 1040px !important; grid-template-columns: 330px minmax(0, 1fr) !important; } }
+}

@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowDown, ArrowUp, Check, ChevronRight, Minus, Plus } from "lucide-react";
+import { Check, ChevronRight, Minus, Plus } from "lucide-react";
 import { labels, type Transport } from "../../../functions/src/intelligenceModel";
 import { VehicleSilhouette } from "../fleet/VehicleType";
 import { pad } from "./missionDraft";
@@ -42,12 +42,6 @@ export function Stepper({ label, value, onChange }: { label: string; value: numb
     <button type="button" aria-label={"Aumentar " + label} disabled={value >= 9999} onClick={() => onChange(value + 1)}><Plus size={17} strokeWidth={2.4} /></button>
   </div>;
 }
-export function Shift({ index, total, change }: { index: number; total: number; change: (d: number) => void }) {
-  return <span className="ni-shift">
-    <button type="button" className="nk-icon" aria-label={"Subir " + (index + 1)} disabled={!index} onClick={() => change(-1)}><ArrowUp size={18} /></button>
-    <button type="button" className="nk-icon" aria-label={"Descer " + (index + 1)} disabled={index === total - 1} onClick={() => change(1)}><ArrowDown size={18} /></button>
-  </span>;
-}
 export function Avatar({ name, photo }: { name: string; photo?: string }) {
   const [failed, setFailed] = React.useState("");
   const initials = name.trim().split(/\s+/).filter(Boolean);
@@ -58,14 +52,14 @@ export function Avatar({ name, photo }: { name: string; photo?: string }) {
       : ((initials[0]?.[0] || "") + (initials.length > 1 ? initials.at(-1)![0] : "")).toUpperCase()}</span>;
 }
 /** Uma parada da rota: placa numerada, operação e metas. A linha verde-água liga as paradas. */
-export function Stop({ index, kind, name, trips, days, state, note, children }: {
-  index: number; kind?: Transport; name: string; trips?: number; days?: number; state?: "done" | "current"; note?: string; children?: React.ReactNode;
+export function Stop({ index, kind, name, trips, days, state, note, handle, children }: {
+  index: number; kind?: Transport; name: string; trips?: number; days?: number; state?: "done" | "current"; note?: string; handle?: React.ReactNode; children?: React.ReactNode;
 }) {
   const goals = [trips ? `${trips} viagens` : "", days ? `${days} dias` : ""].filter(Boolean).join(" · ");
   return <li className={`ni-stop${state ? ` is-${state}` : ""}`}>
     <i><b>{state === "done" ? <Check size={14} strokeWidth={3} aria-label="Concluída" /> : pad(index + 1)}</b></i>
     <span className="nk-grow"><b>{name}</b><small>{note || goals}</small></span>
-    {children || (kind ? <VehicleSilhouette type={kind} height={18} dim={state === "done"} /> : null)}
+    {children || (kind ? <VehicleSilhouette type={kind} height={18} dim={state === "done"} /> : null)}{handle}
   </li>;
 }
 export function KindCounts({ rows }: { rows: { kind?: Transport }[] }) {

@@ -12,9 +12,10 @@ const pkg = require('../../package.json');
 
 class Window extends EventEmitter {
   constructor(bounds = {}) { super(); this.bounds = { x: 20, y: 30, width: 64, height: 64, ...bounds }; this.visible = false; this.messages = []; this.url = 'file:///qa/overlay.html';
-    this.webContents = Object.assign(new EventEmitter(), { mainFrame: { url: this.url }, send: (name, value) => this.messages.push({ name, value }), getURL: () => this.url, setWindowOpenHandler() {} }); }
+    this.webContents = Object.assign(new EventEmitter(), { mainFrame: { url: this.url }, zoom: 1, getZoomFactor() { return this.zoom; }, setZoomFactor(value) { this.zoom = value; }, send: (name, value) => this.messages.push({ name, value }), getURL: () => this.url, setWindowOpenHandler() {} }); }
   getBounds() { return this.bounds; } setBounds(bounds) { this.bounds = { ...bounds }; }
   showInactive() { this.visible = true; } show() { this.visible = true; } focus() { this.focusCount = (this.focusCount || 0) + 1; } hide() { this.visible = false; }
+  getContentSize() { return [1440, 760]; }
   isVisible() { return this.visible; } isDestroyed() { return !!this.destroyed; } destroy() { this.destroyed = true; this.visible = false; } isMinimized() { return false; } restore() {}
   setIgnoreMouseEvents(value) { this.ignored = value; } setAlwaysOnTop() {}
   async loadURL(url) { if (this.failLoad) throw Error('ERR_FAILED (-2) loading ' + url); this.url = url; this.webContents.mainFrame.url = url; }

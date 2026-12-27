@@ -149,13 +149,19 @@ test('OAuth usa browser externo, loopback, state e PKCE; estado errado não conc
   assert.equal(createHash('sha256').update(body.code_verifier).digest('base64url'), requestUrl.searchParams.get('code_challenge'));
 });
 
-test('Janela principal em pé: a página nunca fica deitada (mesmo visual do Android em pé)', () => {
-  const { mainWindowBounds } = require('../core/main-window.cjs');
-  for (const area of [{ x: 0, y: 0, width: 1920, height: 1040 }, { x: 0, y: 0, width: 1366, height: 728 }, { x: 1920, y: 0, width: 1280, height: 680 }, { x: 0, y: 0, width: 800, height: 560 }, undefined]) {
+test('Janela principal de computador: abre deitada, cabe no monitor e escala o mesmo layout em qualquer tamanho', () => {
+  const { mainWindowBounds, mainWindowZoom } = require('../core/main-window.cjs');
+  for (const area of [{ x: 0, y: 0, width: 1920, height: 1040 }, { x: 0, y: 0, width: 1366, height: 728 }, { x: 1920, y: 0, width: 1280, height: 680 }, { x: 0, y: 0, width: 2560, height: 1400 }, { x: 0, y: 0, width: 800, height: 560 }, undefined]) {
     const b = mainWindowBounds(area);
-    assert(b.width < b.height, 'a janela abre em pé');
-    assert(b.maxWidth + 40 < b.minHeight, 'nenhum redimensionamento deixa a área da página deitada');
-    assert(b.minWidth <= b.width && b.width <= b.maxWidth && b.minHeight <= b.height);
+    assert(b.width > b.height, 'a janela abre deitada'); assert.equal(b.maxWidth, undefined);
+    assert(b.minWidth <= b.width && b.minHeight <= b.height);
     if (area) { assert(b.x >= area.x && b.x + b.width <= area.x + area.width); assert(b.y >= area.y && b.y + b.height <= area.y + area.height); }
   }
+  for (const [width, height] of [[1366, 688], [1366, 650], [1440, 860], [1920, 1000], [2560, 1360], [2560, 1000], [3840, 2080]]) {
+    const zoom = mainWindowZoom({ width, height });
+    assert(width / zoom >= 1439 && height / zoom >= 759, `${width}x${height}: a área de desenho nunca fica menor que a do layout`);
+    assert(Math.min(width / zoom - 1440, height / zoom - 760) < 24, `${width}x${height}: a página acompanha o tamanho da janela`);
+  }
+  assert(1040 / mainWindowZoom({ width: 1040, height: 620 }) >= 1024, 'a menor janela continua no layout de computador');
+  assert.equal(mainWindowZoom({ width: 0, height: 0 }), 1); assert.equal(mainWindowZoom(), 1);
 });

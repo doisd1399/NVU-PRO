@@ -28,7 +28,10 @@ assert.match(ranking, /aria-label="Abrir menu do aplicativo"/);
 assert.doesNotMatch(ranking, /onClick=\{\(\) => navigate\(-1\)\}[\s\S]{0,80}aria-label="Abrir menu do aplicativo"/);
 assert.match(app, /nvu-ranking-overlay fixed inset-0/);
 // Android Web-like sessions share the native chrome contract with Capacitor.
-assert.match(app, /Capacitor\.isNativePlatform\(\)[\s\S]{0,100}"nvu-native-android"/);
+// Deitado, o Android usa a moldura do computador; em pé, o visual nativo.
+const layoutHook = fs.readFileSync(path.join(root, 'src/hooks/useLandscapeWorkspace.ts'), 'utf8');
+assert.match(app, /const androidLook = useAndroidLook\(\)[\s\S]*androidLook && "nvu-native-android"/);
+assert.match(layoutHook, /!desktop && \(Capacitor\.isNativePlatform\(\) \|\| isMobileWebAndroidLike\(\)\)/);
 assert.match(css, /nvu-native-android\.nvu-ranking-overlay/);
 assert.match(css, /nvu-ranking-header/);
 assert.match(css, /nvu-native-android \.nvu-ranking-app-header/);

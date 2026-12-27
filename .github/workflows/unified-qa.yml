@@ -305,7 +305,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
   windows:
-    if: github.ref == 'refs/heads/integration/nvu-complete-20261212'
+    if: github.ref == 'refs/heads/integration/nvu-complete-20261212' || github.ref == 'refs/heads/claude/nvu-intelligence-visual'
     uses: ./.github/workflows/windows-matched-release.yml
     permissions:
       contents: write

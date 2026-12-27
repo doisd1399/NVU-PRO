@@ -1,0 +1,341 @@
+/* ═══ Computador: páginas da gestão e listas ═══
+   Cada página ocupa a altura da janela: uma linha de ferramentas em cima e a lista rolando no próprio painel,
+   sempre com barra visível e a margem de baixo livre (--dk-bottom). Cartões em 2 ou 3 colunas, nunca esticados. */
+@layer nvu-desktop {
+  /* título de Atividade, Relatórios e Designar na linha do cabeçalho, como nas outras páginas */
+  html[data-nvu-desktop] body :is(.nvu-trip-history-header, .nvu-company-reports-heading, .nvu-assignment-heading:not(.nvu-assign-picker-heading), .nvu-news-head, .nvu-join-hero, .nvu-opf-hero, .nvu-contract-bar) h1 { position: fixed !important; top: var(--dk-st) !important; left: var(--dk-title) !important; z-index: 55 !important; height: var(--dk-bar) !important; margin: 0 !important; padding: 0 0 0 18px !important; display: flex !important; align-items: center !important; font-size: 22px !important; line-height: 30px !important; text-align: left !important; white-space: nowrap !important; width: auto !important; }
+  html[data-nvu-desktop] body :is(.nvu-trip-history-header, .nvu-company-reports-heading, .nvu-assignment-heading:not(.nvu-assign-picker-heading), .nvu-news-head, .nvu-join-hero, .nvu-opf-hero, .nvu-contract-bar) h1::before { content: "" !important; position: absolute !important; left: 0 !important; top: 16px !important; bottom: 16px !important; width: 1px !important; background: rgba(127,150,150,.28) !important; }
+  html[data-nvu-desktop] body :is(.nvu-trip-history-header, .nvu-company-reports-heading, .nvu-assignment-heading:not(.nvu-assign-picker-heading), .nvu-news-head, .nvu-join-hero, .nvu-opf-hero, .nvu-contract-bar) p { position: fixed !important; top: var(--dk-st) !important; left: calc(var(--dk-title) + var(--dk-sub, 144px)) !important; z-index: 55 !important; height: var(--dk-bar) !important; line-height: calc(var(--dk-bar) + 2px) !important; max-width: calc(100vw - var(--dk-title) - var(--dk-sub, 144px) - var(--dk-sr) - 150px) !important; overflow: hidden !important; text-overflow: ellipsis !important; margin: 0 !important; display: block !important; font-size: 13.5px !important; opacity: .78 !important; width: auto !important; white-space: nowrap !important; }
+  html[data-nvu-desktop] .nvu-assignment-heading { --dk-sub: 244px !important; }
+  html[data-nvu-desktop] .nvu-company-reports-heading { --dk-sub: 142px !important; }
+  html[data-nvu-desktop] :is(.nvu-trip-history-header, .nvu-company-reports-heading) button:has(> .lucide-arrow-left) { display: none !important; }
+
+  /* ── Atividade e Histórico ── */
+  html[data-nvu-desktop] .nvu-trip-history:has(> .nvu-trip-history-header h1) { height: var(--dk-h) !important; min-height: 0 !important; max-width: none !important; margin-inline: auto !important; padding: 0 !important; display: flex !important; flex-direction: column !important; gap: 0 !important; }
+  html[data-nvu-desktop] .nvu-trip-history:has(> .nvu-trip-history-header h1) > .nvu-trip-history-header { flex: none !important; display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 14px !important; height: 40px !important; margin: 6px 0 16px !important; padding: 0 !important; background: none !important; border: 0 !important; }
+  html[data-nvu-desktop] .nvu-trip-history:has(> .nvu-trip-history-header h1) > .nvu-trip-history-header > div:first-child { display: contents !important; }
+  html[data-nvu-desktop] .nvu-trip-history:has(> .nvu-trip-history-header h1) > .nvu-trip-history-header > div:first-child > div:first-child { display: contents !important; }
+  html[data-nvu-desktop] .nvu-trip-history:has(> .nvu-trip-history-header h1) .nvu-company-report-identity { display: none !important; }
+  html[data-nvu-desktop] .nvu-trip-history:has(> .nvu-trip-history-header h1) .nvu-company-activity-tabs { flex: none !important; margin: 0 !important; width: 260px !important; display: grid !important; grid-template-columns: 1fr 1fr !important; }
+  html[data-nvu-desktop] .nvu-trip-history:has(> .nvu-trip-history-header h1) .nvu-trip-history-driver-filter { margin: 0 !important; padding: 0 !important; }
+  html[data-nvu-desktop] .nvu-trip-history:has(> .nvu-trip-history-header h1) .nvu-trip-history-driver-filter > div { max-width: 240px !important; height: 38px !important; }
+  html[data-nvu-desktop] .nvu-trip-history:has(> .nvu-trip-history-header h1) .nvu-trip-history-header-actions { margin: 0 0 0 auto !important; gap: 10px !important; }
+  html[data-nvu-desktop] .nvu-trip-history:has(> .nvu-trip-history-header h1) > .nvu-trip-history-list { flex: 1 1 0 !important; min-height: 0 !important; overflow-y: auto !important; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-content: start !important; gap: 14px !important; padding: 2px 12px 2px 2px !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-trip-history:has(> .nvu-trip-history-header h1) > .nvu-trip-history-list > :not(.nvu-trip-card, .nvu-central-operation, article) { grid-column: 1 / -1 !important; }
+  html[data-nvu-desktop] .nvu-trip-history:has(> .nvu-trip-history-header h1) > .nvu-trip-history-list > .nvu-trip-card { margin: 0 !important; }
+
+  /* ── Relatórios ── */
+  html[data-nvu-desktop] .nvu-company-reports { min-height: 0 !important; padding: 0 !important; }
+  html[data-nvu-desktop] .nvu-company-reports-inner { height: var(--dk-h) !important; max-width: none !important; padding: 6px 0 0 !important; gap: 16px !important; display: flex !important; flex-direction: column !important; }
+  html[data-nvu-desktop] .nvu-company-reports-heading { position: static !important; margin: 0 !important; padding: 0 !important; height: 0 !important; min-height: 0 !important; overflow: visible !important; border: 0 !important; }
+  html[data-nvu-desktop] .nvu-company-reports-inner > .nvu-company-report-identity { display: none !important; }
+  html[data-nvu-desktop] .nvu-company-reports-heading:not(:has(*:not(:empty))) { display: none !important; }
+  html[data-nvu-desktop] .nvu-company-reports-controls { flex: none !important; display: flex !important; align-items: center !important; gap: 16px !important; margin: -16px 0 0 !important; }
+  html[data-nvu-desktop] .nvu-company-reports-controls > * { margin: 0 !important; width: 350px !important; }
+  html[data-nvu-desktop] .nvu-company-reports-list { flex: 1 1 0 !important; min-height: 0 !important; overflow-y: auto !important; display: grid !important; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)) !important; align-content: start !important; gap: 16px !important; padding: 2px 12px 2px 2px !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-company-reports-list > * { margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-company-reports-list > button { grid-column: 1 / -1 !important; width: 220px !important; justify-self: center !important; }
+  html[data-nvu-desktop] .nvu-central-page:has(.nvu-workspace-page-heading) :is(.nvu-trip-history-header, .nvu-company-reports-heading) :is(h1, p) { display: none !important; }
+  html[data-nvu-desktop] .nvu-central-page:has(.nvu-workspace-page-heading) .nvu-company-reports-controls { margin-top: 0 !important; }
+  html[data-nvu-desktop] .nvu-central-page:has(.nvu-workspace-page-heading) .nvu-company-reports-heading { display: none !important; }
+  html[data-nvu-desktop] .nvu-company-reports-inner > div > :is(section, div):has(> .nvu-company-reports-list) { display: contents !important; }
+
+  /* ── Operações ── */
+  html[data-nvu-desktop] .nvu-ops-tab { height: var(--dk-h) !important; padding: 4px 0 0 !important; gap: 14px !important; }
+  html[data-nvu-desktop] .nvu-ops-tab > * { flex: none !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-ops-auto { position: relative !important; z-index: 6 !important; display: flex !important; align-items: center !important; gap: 16px !important; min-height: 52px !important; padding: 8px 16px !important; }
+  html[data-nvu-desktop] .nvu-ops-auto > div:first-child { display: contents !important; }
+  html[data-nvu-desktop] .nvu-ops-auto > div:first-child > h2 { order: 1 !important; flex: none !important; }
+  html[data-nvu-desktop] .nvu-ops-auto > p { order: 2 !important; flex: 1 !important; min-width: 0 !important; margin: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
+  html[data-nvu-desktop] .nvu-ops-auto > details { order: 3 !important; flex: none !important; border: 0 !important; background: none !important; }
+  html[data-nvu-desktop] .nvu-ops-auto > details > summary { min-height: 34px !important; padding: 0 10px !important; font-size: 13px !important; }
+  html[data-nvu-desktop] .nvu-ops-auto > details[open] > div { position: absolute !important; top: calc(100% + 6px) !important; right: 0 !important; width: min(560px, 60vw) !important; padding: 16px !important; border: 1px solid var(--gx-ed, rgba(127,150,150,.28)) !important; background: var(--gx-c1, #fff) !important; box-shadow: 0 18px 44px rgba(0,0,0,.34) !important; }
+  html[data-nvu-desktop] .nvu-ops-auto > div:first-child > button { order: 4 !important; flex: none !important; min-height: 34px !important; }
+  html[data-nvu-desktop] .nvu-ops-toolbar > div:last-child { width: auto !important; }
+  html[data-nvu-desktop] .nvu-ops-list { flex: 1 1 0 !important; min-height: 0 !important; overflow-y: auto !important; gap: 14px !important; padding: 0 12px 0 0 !important; }
+  html[data-nvu-desktop] .nvu-ops-list > div { gap: 8px !important; }
+  html[data-nvu-desktop] .nvu-ops-list > div > div:first-child { margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-ops-cards { padding: 4px 0 8px !important; margin: 0 !important; gap: 14px !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+
+  /* ── Equipes ── */
+  html[data-nvu-desktop] .nvu-central-content section:has(> .nvu-team-grid) { display: flex !important; flex-direction: column !important; max-height: var(--dk-h) !important; padding-top: 4px !important; }
+  html[data-nvu-desktop] .nvu-central-content section:has(> .nvu-team-grid) > * { flex: none !important; }
+  html[data-nvu-desktop] .nvu-central-content section:has(> .nvu-team-grid) > div:first-child > div { width: 100% !important; display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between !important; }
+  html[data-nvu-desktop] .nvu-central-content section:has(> .nvu-team-grid) > div:first-child > div > * { flex: none !important; width: auto !important; }
+  html[data-nvu-desktop] .nvu-central-content section:has(> .nvu-team-grid) > .nvu-team-grid { flex: 0 1 auto !important; min-height: 260px !important; overflow-y: auto !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 16px !important; padding: 2px 12px 2px 2px !important; align-content: start !important; }
+
+  /* ── Frota ── */
+  html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) { position: relative !important; height: var(--dk-h) !important; padding-top: 4px !important; display: flex !important; flex-direction: column !important; }
+  html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) > .nvu-fleet-assets-switch { flex: none !important; width: 300px !important; margin: 0 0 16px !important; }
+  html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) > div:last-child { flex: 1 1 0 !important; min-height: 0 !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-tab, html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-folders { height: calc(var(--dk-h) - 68px) !important; display: flex !important; flex-direction: column !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-folders { min-height: 0 !important; flex: 1 1 0 !important; overflow-y: auto !important; padding-right: 12px !important; gap: 14px !important; }
+  html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-folders > *, html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-tab > * { margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-available { position: absolute !important; top: 8px !important; left: 316px !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-actions { position: absolute !important; top: 8px !important; right: 0 !important; width: auto !important; display: flex !important; gap: 10px !important; }
+  html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-actions > * { width: auto !important; min-width: 150px !important; height: 40px !important; }
+  html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-hint { flex: none !important; padding: 0 !important; border: 0 !important; background: none !important; font-size: 13px !important; opacity: .8 !important; }
+  html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-rows { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 0 14px !important; }
+
+  /* ── Trabalhos ativos ── */
+  html[data-nvu-desktop] .nvu-b2p .b2p-back { display: none !important; }
+  html[data-nvu-desktop] .nvu-b2p:has(.nvu-central-jobs) .nvu-central-jobs-header { display: none !important; }
+  html[data-nvu-desktop] .nvu-b2p:has(.nvu-central-jobs) .nvu-central-dashboard, html[data-nvu-desktop] .nvu-b2p:has(.nvu-central-jobs) .nvu-central-jobs { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; display: block !important; }
+  html[data-nvu-desktop] .nvu-b2p:has(.nvu-central-jobs) .nvu-central-job-list { height: var(--dk-h) !important; max-height: none !important; overflow-y: auto !important; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-content: start !important; gap: 16px !important; padding: 6px 12px 2px 2px !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-b2p:has(.nvu-central-jobs) .nvu-central-job-list > * { margin: 0 !important; }
+
+  /* ── Parcerias ── */
+  html[data-nvu-desktop] .nvu-b2p:has(.b2p-tabs) .nvu-central-stack { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-content: start !important; gap: 18px !important; max-width: 1120px !important; margin-inline: auto !important; padding-top: 10px !important; }
+  html[data-nvu-desktop] .nvu-b2p:has(.b2p-tabs) .b2p-tabs { grid-column: 1 / -1 !important; width: min(640px, 100%) !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-b2p:has(.b2p-tabs) .nvu-central-stack > section { margin: 0 !important; height: 100% !important; }
+
+  /* ── Designar trabalho: operação e veículo de um lado, motoristas do outro ── */
+  html[data-nvu-desktop] .nvu-assignment-page { min-height: 0 !important; padding: 0 !important; background: none !important; }
+  html[data-nvu-desktop] .nvu-assignment-panel:not(.nvu-assign-picker-dialog) { width: 100% !important; max-width: 1120px !important; height: calc(var(--dk-h) - 6px) !important; margin: 6px auto 0 !important; display: flex !important; flex-direction: column !important; }
+  html[data-nvu-desktop] .nvu-assignment-heading:not(.nvu-assign-picker-heading) { position: static !important; flex: none !important; height: 0 !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; }
+  html[data-nvu-desktop] .nvu-assignment-heading:not(.nvu-assign-picker-heading) > :is(.nvu-assignment-hero, .nvu-assignment-close) { display: none !important; }
+  html[data-nvu-desktop] .nvu-assignment-panel > form { flex: 1 1 0 !important; min-height: 0 !important; display: flex !important; flex-direction: column !important; }
+  html[data-nvu-desktop] .nvu-assignment-content { flex: 1 1 0 !important; min-height: 0 !important; display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) !important; grid-auto-rows: min-content !important; grid-template-rows: repeat(6, min-content) 1fr !important; gap: 20px 32px !important; padding: 24px 26px !important; }
+  html[data-nvu-desktop] .nvu-assignment-content > * { grid-column: 1 !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-assignment-content > .nvu-assignment-drivers { grid-column: 2 !important; grid-row: 1 / -1 !important; min-height: 0 !important; display: flex !important; flex-direction: column !important; border: 0 !important; padding: 0 !important; }
+  html[data-nvu-desktop] .nvu-assignment-drivers > * { flex: none !important; }
+  html[data-nvu-desktop] .nvu-assignment-drivers > .nvu-assignment-driver-list { flex: 0 1 auto !important; min-height: 0 !important; max-height: none !important; overflow-y: auto !important; padding-right: 10px !important; }
+  html[data-nvu-desktop] .nvu-assignment-driver { min-height: 60px !important; padding-block: 8px !important; }
+  html[data-nvu-desktop] .nvu-assign-picker-dialog { width: min(680px, 100%) !important; max-height: min(100%, 640px) !important; margin-inline: auto !important; }
+  html[data-nvu-desktop] .nvu-assign-picker-overlay { top: var(--dk-top) !important; align-items: center !important; padding: 0 0 var(--dk-bottom) !important; }
+  html[data-nvu-desktop] .nvu-assignment-footer { flex: none !important; display: flex !important; align-items: center !important; gap: 20px !important; padding: 14px 26px !important; }
+  html[data-nvu-desktop] .nvu-assignment-footer > p { flex: 1 !important; margin: 0 !important; text-align: left !important; }
+  html[data-nvu-desktop] .nvu-assignment-footer-actions { width: 440px !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-b2p:has(.b2p-tabs):not(:has(section ~ section)) .nvu-central-stack { grid-template-columns: minmax(0, 820px) !important; justify-content: center !important; }
+  html[data-nvu-desktop] .nvu-b2p:has(.b2p-tabs) .b2p-tabs { justify-self: center !important; }
+
+  /* ── Cartões de apoio (DesktopExtras.tsx) ── */
+  html[data-nvu-desktop] :is(.dk-steps, .dk-facts) { padding: 18px 20px !important; border: 1px solid var(--gx-edge, rgba(127,150,150,.24)) !important; border-radius: 12px 0 12px 0 !important; corner-shape: bevel !important; background: rgba(127,150,150,.05) !important; color: var(--gx-text, inherit) !important; margin: 0 !important; }
+  html[data-nvu-desktop] :is(.dk-steps, .dk-facts) h3 { margin: 0 0 12px !important; font-family: var(--nvu-display, inherit) !important; font-size: 15px !important; font-weight: 800 !important; font-style: italic !important; text-transform: uppercase !important; letter-spacing: .01em !important; }
+  html[data-nvu-desktop] .dk-steps { grid-column: 1 / -1 !important; }
+  html[data-nvu-desktop] .dk-steps > ol { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 24px !important; margin: 0 !important; padding: 0 !important; list-style: none !important; }
+  html[data-nvu-desktop] .dk-steps li { display: flex !important; gap: 14px !important; align-items: flex-start !important; }
+  html[data-nvu-desktop] .dk-steps li > i { flex: none !important; display: grid !important; place-items: center !important; width: 34px !important; height: 34px !important; border: 1px solid var(--gx-teal, var(--dk-accent)) !important; color: var(--gx-teal, var(--dk-accent)) !important; border-radius: 8px 0 8px 0 !important; corner-shape: bevel !important; font-weight: 800 !important; font-size: 15px !important; }
+  html[data-nvu-desktop] .dk-steps li b { display: block !important; font-size: 14.5px !important; line-height: 20px !important; }
+  html[data-nvu-desktop] .dk-steps li small { display: block !important; margin-top: 3px !important; font-size: 13px !important; line-height: 19px !important; color: var(--gx-muted, inherit) !important; }
+  html[data-nvu-desktop] .dk-facts dl { margin: 0 !important; }
+  html[data-nvu-desktop] .dk-facts dl > div { display: flex !important; justify-content: space-between !important; gap: 18px !important; padding: 9px 0 !important; border-top: 1px solid rgba(127,150,150,.16) !important; font-size: 13.5px !important; line-height: 19px !important; }
+  html[data-nvu-desktop] .dk-facts dt { flex: none !important; color: var(--gx-muted, inherit) !important; }
+  html[data-nvu-desktop] .dk-facts dd { margin: 0 !important; min-width: 0 !important; font-weight: 600 !important; text-align: right !important; overflow-wrap: anywhere !important; }
+  html[data-nvu-desktop] .dk-facts .dk-figures { display: grid !important; grid-auto-flow: column !important; grid-auto-columns: 1fr !important; padding-bottom: 12px !important; }
+  html[data-nvu-desktop] .dk-facts .dk-figures > div { display: block !important; padding: 0 !important; border: 0 !important; text-align: center !important; }
+  html[data-nvu-desktop] .dk-facts .dk-figures dd { text-align: center !important; font-size: 22px !important; line-height: 28px !important; font-weight: 800 !important; font-style: italic !important; }
+  html[data-nvu-desktop] .dk-facts .dk-figures dt { font-size: 11.5px !important; }
+
+  /* ── Perfis: capa e identidade à esquerda, conteúdo à direita ── */
+  html[data-nvu-desktop] .nvu-profile-cover-stack:has(> .nvu-driver-surface) { display: grid !important; grid-template-columns: clamp(340px, 30vw, 440px) minmax(0, 1fr) !important; grid-template-rows: auto minmax(0, 1fr) !important; align-items: start !important; gap: 18px 26px !important; max-width: 1180px !important; margin-inline: auto !important; padding-top: 6px !important; height: calc(var(--dk-h) - 14px) !important; overflow: hidden !important; }
+  html[data-nvu-desktop] .nvu-profile-cover-stack:has(> .nvu-driver-surface) > .nvu-workspace-cover { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+  html[data-nvu-desktop] .nvu-profile-cover-stack:has(> .nvu-driver-surface) .nvu-cover-image, html[data-nvu-desktop] .nvu-profile-cover-stack:has(> .nvu-driver-surface) .nvu-cover-activate { width: 100% !important; height: clamp(200px, 32vh, 260px) !important; }
+  html[data-nvu-desktop] .nvu-profile-cover-stack:has(> .nvu-driver-surface) > .nvu-driver-surface { grid-column: 2 !important; grid-row: 1 / 3 !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 12px 0 0 !important; max-height: calc(var(--dk-h) - 20px) !important; overflow-y: auto !important; }
+  html[data-nvu-desktop] :is(.nvu-company-profile-page, .nvu-driver-workspace):has(.nvu-profile-cover-stack:has(> .nvu-driver-surface)) { padding: 0 !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-profile-cover-stack:has(> .nvu-driver-surface) .nvu-profile-summary-card img { max-height: 210px !important; object-fit: cover !important; }
+
+  /* ── Recursos Humanos ── */
+  html[data-nvu-desktop] .nvu-rh-tab { position: relative !important; height: var(--dk-h) !important; display: flex !important; flex-direction: column !important; padding-top: 4px !important; }
+  html[data-nvu-desktop] .nvu-rh-tab > * { margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-rh-intro { position: absolute !important; top: 2px !important; right: 0 !important; z-index: 2 !important; }
+  html[data-nvu-desktop] .nvu-rh-intro > p { display: none !important; }
+  html[data-nvu-desktop] .nvu-rh-tabs { flex: none !important; height: 46px !important; align-items: flex-end !important; margin-bottom: 18px !important; }
+  html[data-nvu-desktop] .nvu-rh-candidates { flex: 1 1 0 !important; min-height: 0 !important; display: grid !important; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) !important; grid-template-rows: auto minmax(0, 1fr) !important; gap: 18px 26px !important; }
+  html[data-nvu-desktop] .nvu-rh-candidates > * { margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-rh-search { grid-column: 1 / -1 !important; }
+  html[data-nvu-desktop] :is(.nvu-rh-pending, .nvu-rh-history) { min-height: 0 !important; max-height: 100% !important; display: flex !important; flex-direction: column !important; align-self: start !important; }
+  html[data-nvu-desktop] :is(.nvu-rh-pending, .nvu-rh-history) > div { min-height: 0 !important; overflow-y: auto !important; padding-right: 8px !important; }
+
+  /* ── Central: texto de referência nas ferramentas ── */
+  html[data-nvu-desktop] .nvu-cg-wide .nvu-cg-badge, html[data-nvu-desktop] .nvu-cg-card:not(.nvu-cg-tile) .nvu-cg-badge { left: auto !important; right: -10px !important; top: -9px !important; }
+  html[data-nvu-desktop] .nvu-cg-wide .nvu-cg-icon:has(.nvu-cg-badge) { margin-right: 16px !important; }
+  html[data-nvu-desktop] .nvu-cg-hint { display: block !important; margin-top: 3px !important; font-size: 12.5px !important; line-height: 16px !important; color: var(--gx-muted, inherit) !important; opacity: .85 !important; }
+
+  /* ── NVU News: filtros à esquerda, publicações à direita ── */
+  html[data-nvu-desktop] .nvu-news-page { max-width: 1160px !important; height: var(--dk-h) !important; padding: 8px 0 0 !important; display: grid !important; grid-template-columns: 300px minmax(0, 1fr) !important; grid-template-rows: repeat(4, auto) minmax(0, 1fr) !important; gap: 14px 28px !important; align-content: start !important; }
+  html[data-nvu-desktop] .nvu-news-page > * { grid-column: 1 !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-news-page > .nvu-news-head { height: 0 !important; padding: 0 !important; overflow: visible !important; margin-bottom: -14px !important; }
+  html[data-nvu-desktop] .nvu-news-page > .nvu-news-head h1 { padding-left: 18px !important; }
+  html[data-nvu-desktop] .nvu-news-page > .nvu-news-head svg:not(button svg) { display: none !important; }
+  html[data-nvu-desktop] .nvu-news-page > .nvu-news-head button { position: fixed !important; top: calc(var(--dk-st) + var(--dk-bar) / 2 - 17px) !important; right: calc(150px + var(--dk-sr)) !important; z-index: 56 !important; }
+  html[data-nvu-desktop] .nvu-news-page > .nvu-news-search { grid-template-columns: minmax(0, 1fr) !important; }
+  html[data-nvu-desktop] .nvu-news-page > :not(.nvu-news-head, .nvu-news-tabs, .nvu-news-search, .nvu-news-periods, .nvu-news-notice, [data-gx]) { grid-column: 2 !important; grid-row: 1 / -1 !important; min-height: 0 !important; overflow-y: auto !important; padding: 0 12px 0 0 !important; }
+
+  /* ── Empresas (motorista): escolha à esquerda, empresas à direita ── */
+  html[data-nvu-desktop] .nvu-join-page { max-width: 1160px !important; min-height: var(--dk-h) !important; padding: 10px 0 0 !important; display: grid !important; grid-template-columns: 380px minmax(0, 1fr) !important; grid-template-rows: repeat(4, auto) minmax(0, 1fr) !important; gap: 18px 28px !important; }
+  html[data-nvu-desktop] .nvu-join-page > * { grid-column: 1 !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+  html[data-nvu-desktop] .nvu-join-page > .nvu-join-back { display: none !important; }
+  html[data-nvu-desktop] .nvu-join-page > .nvu-join-hero { height: 0 !important; margin-bottom: -18px !important; }
+  html[data-nvu-desktop] .nvu-join-page > .nvu-join-hero > :not(h1, p) { display: none !important; }
+  html[data-nvu-desktop] .nvu-join-page > .nvu-join-hero > p { --dk-sub: 122px !important; }
+  html[data-nvu-desktop] .nvu-join-page > .relative > .absolute { left: 0 !important; }
+  html[data-nvu-desktop] .nvu-join-page > :last-child { grid-column: 2 !important; grid-row: 1 / -1 !important; max-height: calc(var(--dk-h) - 10px) !important; overflow-y: auto !important; padding-right: 12px !important; }
+
+  /* ── Nova/Editar operação: dados à esquerda, modo e rotas à direita ── */
+  html[data-nvu-desktop] .nvu-opf { min-height: 0 !important; padding: 0 !important; }
+  html[data-nvu-desktop] .nvu-opf .nvu-opf-wrap { width: 100% !important; max-width: 1080px !important; margin-inline: auto !important; height: calc(var(--dk-h) - 8px) !important; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-template-rows: auto auto minmax(0, 1fr) auto !important; gap: 18px !important; padding: 8px 0 0 !important; }
+  html[data-nvu-desktop] .nvu-opf .nvu-opf-wrap > * { margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-opf .nvu-opf-wrap > .nvu-opf-hero { height: 0 !important; min-height: 0 !important; padding: 0 !important; margin-bottom: -18px !important; border: 0 !important; background: none !important; overflow: visible !important; grid-column: 1 / -1 !important; }
+  html[data-nvu-desktop] .nvu-opf .nvu-opf-wrap > .nvu-opf-hero > :not(.nvu-opf-hero-text) { display: none !important; }
+  html[data-nvu-desktop] .nvu-opf .nvu-opf-wrap > .nvu-opf-hero p { --dk-sub: 206px !important; display: flex !important; align-items: center !important; gap: 7px !important; }
+  html[data-nvu-desktop] .nvu-opf .nvu-opf-wrap > .nvu-opf-hero ~ .nvu-opf-section { grid-column: 1 !important; align-self: start !important; }
+  html[data-nvu-desktop] .nvu-opf .nvu-opf-wrap > .nvu-opf-section ~ .nvu-opf-section { grid-column: 2 !important; grid-row: 2 / 4 !important; max-height: 100% !important; overflow-y: auto !important; }
+  html[data-nvu-desktop] .nvu-opf .nvu-opf-wrap > .nvu-opf-goal { grid-column: 1 !important; grid-row: 3 !important; align-self: start !important; }
+  html[data-nvu-desktop] .nvu-opf .nvu-opf-wrap > .nvu-opf-actions { grid-column: 1 / -1 !important; grid-row: 4 !important; width: 440px !important; justify-self: end !important; }
+
+  /* ── Detalhes da operação ── */
+  html[data-nvu-desktop] .nvu-contract-details { min-height: 0 !important; padding: 0 !important; }
+  html[data-nvu-desktop] .nvu-contract-details > .nvu-contract-bar { position: static !important; background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
+  html[data-nvu-desktop] .nvu-contract-details > .nvu-contract-bar > div { height: 0 !important; min-height: 0 !important; padding: 0 !important; }
+  html[data-nvu-desktop] .nvu-contract-details > .nvu-contract-bar > div > div:last-child { position: fixed !important; top: var(--dk-st) !important; right: calc(150px + var(--dk-sr)) !important; z-index: 56 !important; height: var(--dk-bar) !important; }
+  html[data-nvu-desktop] .nvu-contract-details > .nvu-contract-bar > div > div:first-child { display: contents !important; }
+  html[data-nvu-desktop] .nvu-contract-details > .nvu-contract-bar > div > div:first-child > button { display: none !important; }
+  html[data-nvu-desktop] .nvu-contract-details > div:last-of-type:not(.nvu-contract-bar) { max-width: 1120px !important; padding: 14px 0 0 !important; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-template-rows: auto minmax(0, 1fr) !important; align-items: start !important; gap: 22px 28px !important; }
+  html[data-nvu-desktop] .nvu-contract-details > div:not(.nvu-contract-bar) > * { margin: 0 !important; grid-column: 1 !important; }
+  html[data-nvu-desktop] .nvu-contract-details > div:not(.nvu-contract-bar) > section:last-of-type { grid-column: 2 !important; grid-row: 1 / 3 !important; }
+  html[data-nvu-desktop] .nvu-contract-details > div:not(.nvu-contract-bar) > div, html[data-nvu-desktop] .nvu-contract-details section > div:last-child, html[data-nvu-desktop] .nvu-contract-details section > div > div { border-radius: 12px 0 12px 0 !important; corner-shape: bevel !important; }
+  html[data-nvu-desktop] .nvu-contract-details section > .space-y-2 { max-height: calc(var(--dk-h) - 330px) !important; overflow-y: auto !important; }
+
+  /* ── Avisos e Assistente ── */
+  html[data-nvu-desktop] .nvu-notifications-page .nvu-central-stack > :not(header) { margin: 0 !important; min-width: 0 !important; }
+  html[data-nvu-desktop] .nvu-notifications-page > .nvu-central-stack { max-width: 940px !important; margin-inline: auto !important; padding-top: 10px !important; display: grid !important; grid-template-columns: minmax(0, 1fr) 290px !important; grid-template-rows: 34px auto !important; align-items: start !important; gap: 12px 26px !important; }
+  html[data-nvu-desktop] .nvu-notifications-page .nvu-central-stack > :nth-child(3) { grid-column: 1 !important; max-height: calc(var(--dk-h) - 60px) !important; overflow-y: auto !important; }
+  html[data-nvu-desktop] .nvu-notifications-page .dk-steps { grid-column: 2 !important; grid-row: 1 / 3 !important; margin-top: 46px !important; }
+  html[data-nvu-desktop] .nvu-notifications-page .dk-steps > ol { grid-template-columns: minmax(0, 1fr) !important; gap: 14px !important; }
+  html[data-nvu-desktop] .nvu-native-content > .nvu-central-page { max-width: var(--dk-max) !important; margin-inline: auto !important; }
+  html[data-nvu-desktop] .nvu-assistant-cols { align-items: start !important; }
+  html[data-nvu-desktop] .nvu-assistant-cols > div:last-child { max-height: calc(var(--dk-h) - 58px) !important; overflow-y: auto !important; padding-right: 12px !important; }
+
+  /* ── Arena NVU ── */
+  html[data-nvu-desktop] .arena { max-width: 1120px !important; margin-inline: auto !important; padding-bottom: 0 !important; min-height: 0 !important; }
+  html[data-nvu-desktop] .arena > .arena-top { position: fixed !important; top: var(--dk-st) !important; left: var(--dk-title) !important; z-index: 55 !important; width: auto !important; max-width: none !important; height: var(--dk-bar) !important; margin: 0 !important; padding: 0 !important; display: flex !important; align-items: center !important; gap: 10px !important; background: none !important; border: 0 !important; }
+  html[data-nvu-desktop] .arena > .arena-top .arena-back { width: 34px !important; height: 34px !important; }
+  html[data-nvu-desktop] .arena:has(> .arena-top) > .arena-main > .arena-title > h1 { display: none !important; }
+  html[data-nvu-desktop] .arena > .arena-main { width: 100% !important; max-width: 1040px !important; padding: 10px 0 0 !important; }
+  html[data-nvu-desktop] .arena .arena-sec:has(> .arena-field ~ .arena-field) { display: block !important; columns: 2 !important; column-gap: 32px !important; }
+  html[data-nvu-desktop] .arena .arena-sec:has(> .arena-field ~ .arena-field) > * { break-inside: avoid !important; margin: 0 0 18px !important; }
+  html[data-nvu-desktop] .arena .arena-sec:has(> .arena-field ~ .arena-field) > .arena-sec-head { column-span: all !important; }
+  html[data-nvu-desktop] .arena .arena-main > .arena-btn { width: 360px !important; margin-inline: auto !important; }
+  html[data-nvu-desktop] .arena:not(.arena-home) .arena-main > .arena-btns { display: flex !important; justify-content: flex-start !important; gap: 12px !important; }
+  html[data-nvu-desktop] .arena:not(.arena-home) .arena-main > .arena-btns > .arena-btn { flex: 0 1 230px !important; width: auto !important; }
+  html[data-nvu-desktop] .arena.arena-home { padding-top: 8px !important; }
+  html[data-nvu-desktop] .arena.arena-home > .arena-cine { height: 306px !important; min-height: 0 !important; margin: 0 !important; border: 1px solid rgba(127,150,150,.24) !important; border-radius: 18px 0 18px 0 !important; corner-shape: bevel !important; overflow: hidden !important; }
+  html[data-nvu-desktop] .arena.arena-home .arena-cine-shade { background: linear-gradient(90deg, rgba(10,14,15,.92), rgba(10,14,15,.55) 42%, transparent 72%) !important; }
+  html[data-nvu-desktop] .arena.arena-home .arena-cine-body { position: absolute !important; inset: 0 !important; display: flex !important; align-items: flex-end !important; padding: 24px 26px !important; }
+  html[data-nvu-desktop] .arena.arena-home .arena-cine-inner { width: 400px !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+  html[data-nvu-desktop] .arena.arena-home > .arena-main { max-width: none !important; padding: 20px 0 0 !important; display: grid !important; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) !important; grid-template-rows: auto auto !important; align-items: start !important; gap: 18px 28px !important; }
+  html[data-nvu-desktop] .arena.arena-home > .arena-main > * { margin: 0 !important; grid-column: 1 !important; }
+  html[data-nvu-desktop] .arena.arena-home > .arena-main > .arena-sec:nth-of-type(1) { grid-row: 1 / 3 !important; }
+  html[data-nvu-desktop] .arena.arena-home > .arena-main > :is(.arena-sec:nth-of-type(2), .arena-btn) { grid-column: 2 !important; width: 100% !important; }
+  html[data-nvu-desktop] .nvu-opf .nvu-opf-wrap > .nvu-opf-hero, html[data-nvu-desktop] .nvu-opf .nvu-opf-wrap > .nvu-opf-hero * { clip-path: none !important; filter: none !important; backdrop-filter: none !important; transform: none !important; contain: none !important; }
+  html[data-nvu-desktop] .nvu-news-page > .nvu-news-notice { align-self: start !important; }
+  html[data-nvu-desktop] .nvu-join-page > *:not(:last-child) { align-self: start !important; }
+  html[data-nvu-desktop] :is(.nvu-native-content, [data-nvu-retained-route]) > .nvu-workspace-identity { height: 0 !important; margin: 0 auto !important; padding: 0 !important; }
+  html[data-nvu-desktop] .nvu-company-reports-history { flex: 1 1 0 !important; min-height: 0 !important; display: flex !important; flex-direction: column !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-company-reports-notice { flex: none !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-company-reports-toggle { max-width: 350px !important; }
+  html[data-nvu-desktop] .arena .arena-field:is([data-testid="money-block"], [data-testid="pass-block"]) { column-span: all !important; }
+  html[data-nvu-desktop] .arena .arena-tiers { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 14px !important; }
+  html[data-nvu-desktop] .arena .arena-title { margin: 0 !important; padding: 0 !important; }
+  html[data-nvu-desktop] :is(.dk-col, .nvu-join-page) .dk-steps > ol { grid-template-columns: minmax(0, 1fr) !important; gap: 14px !important; }
+  html[data-nvu-desktop] .nvu-join-page > .dk-steps { padding: 16px 18px !important; align-self: start !important; }
+  html[data-nvu-desktop] .nvu-ni .dk-steps { margin-top: 18px !important; }
+  html[data-nvu-desktop] .arena .arena-field > .arena-btn { width: 240px !important; }
+
+  /* Cadastro da empresa (antes de entrar): campos em duas colunas para caber na janela. */
+  @media (orientation: landscape) and (min-width: 1024px) and (pointer: fine) {
+    .nvu-register-company { max-width: 860px !important; padding-block: 12px !important; }
+    .nvu-register-company form { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 18px 22px !important; }
+    .nvu-register-company form > * { margin: 0 !important; }
+    .nvu-register-company form > :nth-last-child(2) { display: contents !important; }
+    .nvu-register-company form > :nth-last-child(2) > * { grid-column: auto !important; }
+    .nvu-register-company form > :nth-last-child(2) > :last-child, .nvu-register-company form > :last-child { grid-column: 1 / -1 !important; }
+    .nvu-register-company form > :last-child { width: 420px !important; justify-self: end !important; }
+  }
+  html[data-nvu-desktop] .arena.arena-home .arena-cine-title, html[data-nvu-desktop] .arena.arena-home .arena-cine-title svg { color: #fff !important; }
+  html[data-nvu-desktop]:not(.dark) :is(.dk-steps, .dk-facts) { background: linear-gradient(180deg, #fff, #f8f9f9) !important; }
+
+  /* ── Central: resumo à esquerda, ferramentas à direita, conjunto centralizado ── */
+  html[data-nvu-desktop] .nvu-cg { max-width: 1080px !important; height: var(--dk-h) !important; margin-inline: auto !important; display: grid !important; grid-template-columns: 372px minmax(0, 1fr) !important; align-content: center !important; align-items: stretch !important; gap: 30px !important; }
+  html[data-nvu-desktop] .nvu-cg > .nvu-cg-summary { margin: 0 !important; display: flex !important; flex-direction: column !important; }
+  html[data-nvu-desktop] .nvu-cg > .nvu-cg-actions { margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-cg .nvu-cg-summary-head { flex: none !important; }
+  html[data-nvu-desktop] .nvu-cg .nvu-cg-summary-body { flex: 1 1 auto !important; padding: 26px 18px 18px !important; gap: 18px !important; }
+  html[data-nvu-desktop] .nvu-cg .nvu-cg-metrics { flex: 1 1 auto !important; height: auto !important; flex-direction: column !important; justify-content: center !important; gap: 18px !important; }
+  html[data-nvu-desktop] .nvu-cg .nvu-cg-metric { flex: none !important; max-width: none !important; gap: 8px !important; }
+  html[data-nvu-desktop] .nvu-cg .nvu-cg-divider { width: 132px !important; height: 2px !important; margin: 0 !important; transform: none !important; background: linear-gradient(90deg, var(--cg-teal), transparent) !important; }
+  html[data-nvu-desktop] .nvu-cg .nvu-cg-goal { flex: none !important; min-height: 104px !important; padding-top: 14px !important; }
+  html[data-nvu-desktop] .nvu-cg .nvu-cg-wide, html[data-nvu-desktop] .nvu-cg .nvu-cg-grid { gap: 12px !important; }
+  html[data-nvu-desktop] .nvu-cg .nvu-cg-tile { height: 134px !important; min-height: 0 !important; padding-inline: 8px !important; }
+  html[data-nvu-desktop] .nvu-cg .nvu-cg-hint { max-width: 130px !important; margin-inline: auto !important; white-space: normal !important; text-align: center !important; }
+  html[data-nvu-desktop] .nvu-cg { --cg-frame-a: #fff !important; --cg-frame-b: #f8fafa !important; --cg-frame-c: #eef2f2 !important; --cg-frame-sheen: rgba(255,255,255,.8) !important; --sm-light: rgba(18,170,165,.13) !important; --sm-band: rgba(15,118,128,.055) !important; --sm-line: rgba(15,118,128,.2) !important; }
+  html.dark[data-nvu-desktop] .nvu-cg { --cg-frame-a: #2a3031 !important; --cg-frame-b: #1c2021 !important; --cg-frame-c: #131617 !important; --cg-frame-sheen: rgba(74,86,88,.34) !important; --sm-light: rgba(25,227,214,.13) !important; --sm-band: rgba(140,235,228,.032) !important; --sm-line: rgba(25,227,214,.24) !important; }
+  html[data-nvu-desktop] .nvu-cg .nvu-cg-curves { display: none !important; }
+  html[data-nvu-desktop] .nvu-cg .nvu-cg-summary-body::before { content: "" !important; position: absolute !important; inset: 0 !important; z-index: -1 !important; pointer-events: none !important; background: radial-gradient(74% 58% at 100% 0, var(--sm-light), transparent 72%) !important; }
+  html[data-nvu-desktop] .nvu-cg .nvu-cg-summary-body::after { content: "" !important; position: absolute !important; top: 0 !important; right: -6px !important; bottom: 0 !important; width: 46% !important; z-index: -1 !important; pointer-events: none !important; background: linear-gradient(108deg, transparent 34%, var(--sm-band) 34.2% 47%, transparent 47.2% 53%, var(--sm-line) 53.1% 53.7%, transparent 53.9% 58%, var(--sm-band) 58.2% 82%, transparent 82.2%) !important; -webkit-mask-image: linear-gradient(180deg, transparent, #000 22% 52%, transparent 82%) !important; mask-image: linear-gradient(180deg, transparent, #000 22% 52%, transparent 82%) !important; }
+
+  /* ── Guias: apresentação à esquerda, etapas à direita ── */
+  html[data-nvu-desktop] .nvu-guides { max-width: 1040px !important; width: 100% !important; margin-inline: auto !important; padding: 22px 0 0 !important; display: grid !important; grid-template-columns: 330px minmax(0, 1fr) !important; grid-template-rows: auto auto auto 1fr !important; gap: 18px 30px !important; align-items: start !important; max-height: var(--dk-h) !important; }
+  html[data-nvu-desktop] .nvu-guides > * { margin: 0 !important; min-width: 0 !important; grid-column: 1 !important; }
+  html[data-nvu-desktop] .nvu-guides > .nvu-guides-list { grid-column: 2 !important; grid-row: 1 / 5 !important; max-height: calc(var(--dk-h) - 22px) !important; overflow-y: auto !important; padding-right: 8px !important; }
+
+  /* ── Novo motorista: foto à esquerda, dados à direita ── */
+  html[data-nvu-desktop] .nvu-add-driver { min-height: 0 !important; padding: 22px 0 0 !important; }
+  html[data-nvu-desktop] .nvu-add-driver > div { max-width: 780px !important; }
+  html[data-nvu-desktop] .nvu-add-driver form > div:first-child { display: grid !important; grid-template-columns: 200px minmax(0, 1fr) !important; gap: 16px 28px !important; align-items: center !important; }
+  html[data-nvu-desktop] .nvu-add-driver form > div:first-child > * { margin: 0 !important; grid-column: 1 / -1 !important; }
+  html[data-nvu-desktop] .nvu-add-driver form > div:first-child > :nth-last-child(2) { grid-column: 1 !important; }
+  html[data-nvu-desktop] .nvu-add-driver form > div:first-child > :last-child { grid-column: 2 !important; }
+
+  /* ── Conquistas: resumo e metas à esquerda, conquistas à direita (rolam no próprio painel) ── */
+  html[data-nvu-desktop] [data-testid="driver-idle-panel"]:not([data-view="menu"]) .nvu-idle-view:has(.nva) { overflow: hidden !important; padding-right: 0 !important; }
+  html[data-nvu-desktop] .nvu-idle-view .nva { width: 100% !important; max-width: 1120px !important; margin-inline: auto !important; display: grid !important; grid-template-columns: 330px minmax(0, 1fr) !important; align-items: start !important; gap: 30px !important; }
+  html[data-nvu-desktop] .nvu-idle-view .nva .nva-main { max-height: calc(var(--dk-h) - 58px) !important; overflow-y: auto !important; padding-right: 14px !important; }
+  html[data-nvu-desktop] .nvu-idle-view .nva .nva-main > section:first-child > .nk-sec { margin-top: 0 !important; }
+  html[data-nvu-desktop] .nvu-idle-view .nva :is(.nva-recent, .nva-grid) { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  html[data-nvu-desktop] .nvu-idle-view:has(.nva) > .nvu-idle-subhead { width: 100% !important; max-width: 1120px !important; margin-inline: auto !important; }
+  html[data-nvu-desktop] .nvu-fleet-asset-card .min-w-0 > .flex.items-center.gap-1\.5 > span { white-space: nowrap !important; font-size: 12px !important; }
+  html[data-nvu-desktop] .nvu-fleet-assets { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 12px 14px !important; }
+  html[data-nvu-desktop] .nvu-fleet-asset-card { max-width: none !important; }
+  html[data-nvu-desktop] .nvu-fleet-asset-card .mb-3:last-child { margin-bottom: 0 !important; }
+  html[data-nvu-desktop] .arena:has(> .arena-main > .arena-btn):not(.arena-home) > .arena-main { max-height: var(--dk-h) !important; overflow-y: auto !important; padding-right: 16px !important; scrollbar-gutter: stable !important; gap: 12px !important; padding-bottom: 6px !important; }
+  html[data-nvu-desktop] .nvu-idle-view:has(> .nvu-driver-queue) { width: 100% !important; max-width: 900px !important; margin-inline: auto !important; }
+  html[data-nvu-desktop] .nvu-idle-view > .nvu-idle-empty-queue { margin-bottom: 14px !important; }
+  html[data-nvu-desktop] .nvu-cover-hero .nvu-cover-copy h2 { font-size: 21px !important; line-height: 26px !important; overflow-wrap: normal !important; word-break: normal !important; }
+  /* Janela baixa (celular deitado): a Arena inteira cabe na tela. */
+  @media (max-height: 640px) {
+  html[data-nvu-desktop] .nvu-notifications-page .dk-steps { padding: 14px 16px !important; margin-top: 40px !important; }
+  html[data-nvu-desktop] .nvu-notifications-page .dk-steps > ol { gap: 10px !important; }
+  html[data-nvu-desktop] .arena.arena-home > .arena-cine { height: 216px !important; }
+  html[data-nvu-desktop] :is(.nvu-ni, .nvu-b2p:has(.b2p-invest), .nvu-join-page) .dk-steps { display: none !important; }
+  html[data-nvu-desktop] .nvu-assignment-content > .dk-facts { display: none !important; }
+  html[data-nvu-desktop] .nvu-assignment-content { padding-block: 16px !important; overflow-y: auto !important; }
+  html[data-nvu-desktop] .nvu-assignment-footer { padding-block: 10px !important; }
+  html[data-nvu-desktop] .nvu-add-driver { padding-top: 8px !important; }
+  html[data-nvu-desktop] .nvu-add-driver form > div:first-child { padding-block: 12px !important; row-gap: 10px !important; }
+  html[data-nvu-desktop] .nvu-cover-hero .nvu-cover-image { height: 150px !important; }
+  html[data-nvu-desktop] .arena.arena-home .arena-cine-body { padding: 12px 20px !important; }
+  html[data-nvu-desktop] .arena.arena-home .arena-cine-title { font-size: 24px !important; line-height: 28px !important; margin: 0 !important; }
+  html[data-nvu-desktop] .arena.arena-home .arena-cine-next { margin-top: 8px !important; padding: 12px 14px !important; }
+  }
+
+  /* ── Android deitado e tablet: listas em 2 colunas, nunca 3 ── */
+  @media (pointer: coarse) {
+  html[data-nvu-desktop] :is(.nvu-ops-cards, .nvu-team-grid, .nvu-fleet-assets, .nvu-fleet-rows, .nva-recent, .nva-grid, .arena-sections, .ni-types) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html[data-nvu-desktop] .nvu-central-content section:has(> .nvu-team-grid) > .nvu-team-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-rows { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html[data-nvu-desktop] .nvu-idle-view .nva :is(.nva-recent, .nva-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html[data-nvu-desktop] .arena .arena-tiers { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html[data-nvu-desktop] .arena.arena-home > .arena-cine { height: 206px !important; }
+  html[data-nvu-desktop] .arena.arena-home .arena-sections > li > * { min-height: 0 !important; height: 58px !important; }
+  html[data-nvu-desktop] .nvu-native-content > *:has(.nvu-current-work-body) { max-width: 1120px !important; }
+  html[data-nvu-desktop] .dk-steps > ol { grid-template-columns: minmax(0, 1fr) !important; gap: 8px !important; }
+  html[data-nvu-desktop] .dk-steps { padding-block: 12px !important; }
+  html[data-nvu-desktop] .nvu-b2p:not(.nvu-ni, .nvu-notifications-page) .dk-steps li { align-items: center !important; }
+  html[data-nvu-desktop] .nvu-b2p:not(.nvu-ni, .nvu-notifications-page) .dk-steps li > span { display: flex !important; align-items: baseline !important; gap: 12px !important; }
+  html[data-nvu-desktop] .nvu-b2p:not(.nvu-ni, .nvu-notifications-page) .dk-steps li b { flex: 0 0 190px !important; }
+  html[data-nvu-desktop] .nvu-join-page { max-width: 1020px !important; grid-template-columns: 340px minmax(0, 1fr) !important; }
+  html[data-nvu-desktop] :is(.nvu-route-content, .nvu-native-content) > *:has(.nvu-chat-page) { max-width: 1080px !important; }
+  }
+}

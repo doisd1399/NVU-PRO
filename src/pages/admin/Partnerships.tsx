@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { DesktopSteps } from "../../components/desktop/DesktopExtras";
 import { ChevronRight } from "lucide-react";
 import { useOperationalStore, useSessionStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
@@ -171,6 +172,10 @@ export default function Partnerships() {
           : <p className="b2p-empty">{ready ? "Nenhuma parceria ativa no momento." : "Carregando parcerias…"}</p>}
         <div className="b2p-linkrow"><button type="button" className="b2p-link" onClick={() => setTab("ofertas")}>Ver ofertas<ChevronRight size={18} aria-hidden="true" /></button></div>
       </Section>
+      <DesktopSteps title="Como funciona" steps={[
+        ["Envie a oferta", "Escolha a empresa parceira, a operação e o valor."],
+        ["A parceira responde", "Ao aceitar, ela designa o motorista e o veículo."],
+        ["Acompanhe e pague", "Veja a execução neste painel e registre o pagamento por Pix."]]} />
     </> : null}
 
     {tab === "ofertas" ? <Section title="Ofertas" action={newButton}>

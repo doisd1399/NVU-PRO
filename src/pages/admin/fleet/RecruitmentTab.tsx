@@ -599,7 +599,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
     if (!search.trim()) return true;
     const term = search.toLowerCase();
     return (
-      app.fullName.toLowerCase().includes(term) ||
+      (app.fullName || "").toLowerCase().includes(term) ||
       app.email.toLowerCase().includes(term) ||
       (app.whatsapp && app.whatsapp.toLowerCase().includes(term)) ||
       (app.objective && app.objective.toLowerCase().includes(term))

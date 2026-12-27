@@ -1,4 +1,5 @@
 import { ModalSelect } from "../../components/ui/ModalSelect";
+import { DesktopSteps } from "../../components/desktop/DesktopExtras";
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useOperationalStore, useSessionStore } from "../../context/AppContext";
@@ -238,6 +239,12 @@ export default function JoinCompany({ mode = "join", onBack, initialFocus }: { m
         />
       </div>
 
+      <DesktopSteps title="Como entrar numa empresa" steps={[
+        ["Escolha o simulador", "A lista mostra só as empresas que rodam nele."],
+        ["Envie a inscrição", "O Recursos Humanos da empresa recebe na hora."],
+        ["Aguarde a resposta", "O resultado aparece em Minhas inscrições."],
+      ]} />
+
       {/* LIST */}
       <div className="space-y-3 max-w-2xl mx-auto px-4 sm:px-0">
         {!companyCatalogAttempted || companiesLoading ? (
@@ -258,7 +265,7 @@ export default function JoinCompany({ mode = "join", onBack, initialFocus }: { m
               Selecione um simulador
             </p>
             <p className="text-sm text-gray-500 dark:text-nvu-muted mt-1">
-              Escolha um simulador acima para listar as empresas disponíveis.
+              Escolha um simulador para listar as empresas disponíveis.
             </p>
           </div>
         ) : filteredCompanies.length === 0 ? (

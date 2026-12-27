@@ -110,7 +110,7 @@
 .nvu-wm-badge.is-info { color: var(--wm-info-t); background: var(--wm-info); }
 
 /* ── celular deitado: a escolha ocupa a área da direita do Trabalho atual (≈ 298 × 188 px) ── */
-@media (orientation: landscape) and (max-height: 460px) {
+@media (orientation: landscape) and (max-height: 460px) and (pointer: coarse) and (max-width: 1023.98px) {
   .nvu-wm-chamfer { line-height: 1.2; }
   .nvu-wm-pro { --wm-c: 12px; }
   .nvu-wm-pro-in { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "emblem copy go"; column-gap: 10px; padding: 8px 10px 8px 9px; align-items: center; }

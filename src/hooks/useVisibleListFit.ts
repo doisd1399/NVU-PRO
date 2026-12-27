@@ -87,7 +87,7 @@ export function useVisibleListFit(ref: RefObject<HTMLElement | null>, enabled: b
         mark();
         return;
       }
-      const portrait = window.matchMedia?.("(orientation: portrait)").matches ?? window.innerHeight >= window.innerWidth;
+      const portrait = window.matchMedia?.("(orientation: portrait), (pointer: fine), (orientation: landscape) and (min-width: 1024px)").matches ?? window.innerHeight >= window.innerWidth;
       if (!portrait || list.closest(".nvu-landscape-central")) { release(); return; }
       const style = getComputedStyle(list);
       const card = list.parentElement;

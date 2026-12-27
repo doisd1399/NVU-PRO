@@ -185,7 +185,7 @@
 /* Foundation: identical two-column hierarchy on horizontal touch and desktop.
    Keep the original portrait layout and all controls; use document scrolling
    for a long form rather than clipping the footer or hiding selected drivers. */
-@media (orientation: landscape) and (min-width: 640px) {
+@media (orientation: landscape) and (min-width: 640px) and (pointer: coarse) and (max-width: 1023.98px) {
   html:root body .nvu-assignment-page {
     min-height: 0; padding: var(--nvu-ds-gap) clamp(10px,1.6vw,24px) calc(var(--nvu-ds-gap) + env(safe-area-inset-bottom,0px)) !important;
   }

@@ -11,6 +11,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { GestaoThemeMarker, useGestaoPortrait, gxRoot } from "../../components/common/GestaoThemeMarker";
 import "../../styles/GestaoPortrait.css";
 import { toast } from "sonner";
+import { DesktopFacts } from "../../components/desktop/DesktopExtras";
 import { operationalRequestId } from "../../lib/operationalRequestId";
 import { ClipboardList, X, Send, KeyRound, Users, CalendarClock, Search, Package, Truck } from "lucide-react";
 import "../../components/admin/AssignmentWorkspace.css";
@@ -246,6 +247,15 @@ export default function AssignJob() {
                 <Search size={21} strokeWidth={1.7} aria-hidden="true" />
               </button>
             </section>
+
+            <DesktopFacts title="Resumo do envio" items={[
+              ["Operação", selectedContractData?.name || "A escolher"],
+              ["Reboque", selectedContractData && (selectedTrailerData?.name || (trailerlessSimulator ? "Sem reboque" : "Qualquer reboque"))],
+              ["Entregas", selectedContractData && String(selectedContractData.totalDeliveries)],
+              ["Prazo", selectedContractData && `${selectedContractData.deadlineDays} ${selectedContractData.deadlineDays === 1 ? "dia" : "dias"}`],
+              ["Veículo", selectedVehicleData?.name || "A escolher"],
+              ["Motoristas", selectedDrivers.length ? String(selectedDrivers.length) : "A escolher"],
+            ]} />
 
             <section className="nvu-assignment-drivers" aria-labelledby="assign-drivers-label">
               <div className="nvu-assignment-drivers-heading">

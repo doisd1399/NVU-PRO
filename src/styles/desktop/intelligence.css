@@ -1,0 +1,78 @@
+/* NVU Intelligence e Assistente de voz no computador: tudo cabe na janela. */
+@layer nvu-desktop {
+  html[data-nvu-desktop] body :is(.nvu-ni, .nvu-assistant-page).nvu-central-page .nvu-central-stack { max-width: none !important; padding: 0 !important; }
+  html[data-nvu-desktop] .nk .ni-tabs { margin: 0 0 14px !important; width: 400px !important; }
+  html[data-nvu-desktop] .nk .ni-tabs .nk-seg > button { min-height: 34px !important; }
+  html[data-nvu-desktop] .nvu-ni { --dk-used: 58px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-cols { grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr) !important; gap: 0 clamp(18px, 1.8vw, 30px) !important; }
+  html[data-nvu-desktop] .nvu-ni .nk-sec { margin: 0 !important; min-height: 36px !important; font-size: 16px !important; }
+  html[data-nvu-desktop] .nvu-ni .dk-col > * + :is(.nk-sec, .dk-head) { margin-top: clamp(8px, 1.5vh, 16px) !important; }
+  html[data-nvu-desktop] .nvu-ni .dk-col > :is(.nk-sec, .dk-head) + * { margin-top: 6px !important; }
+  html[data-nvu-desktop] .nvu-ni .dk-col > .ni-gap:first-child { margin-top: 0 !important; }
+
+  /* missões: uma linha por missão, na ordem de envio, com alça para arrastar; a tocada mostra as operações abaixo */
+  html[data-nvu-desktop] .nvu-ni .ni-board { max-height: 44% !important; overflow-y: auto !important; padding-right: 10px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-board-list { display: grid !important; gap: 10px !important; margin: 0 !important; padding: 0 !important; list-style: none !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-line { display: flex !important; align-items: center !important; gap: 14px !important; margin: 0 !important; padding: 12px 16px 12px 8px !important; min-height: 78px !important; cursor: pointer !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-line[data-on] { border-color: var(--nk-teal) !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-line > i { flex: none !important; width: 30px !important; font-size: 20px !important; font-weight: 800 !important; color: var(--nk-teal) !important; text-align: center !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-line .nk-h { font-size: 18px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-title > .nk-icon { width: 34px !important; height: 34px !important; margin: -4px 0 !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-stats { display: flex !important; gap: 20px !important; margin: 4px 0 0 !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-stats > div { display: flex !important; flex-direction: row-reverse !important; align-items: baseline !important; gap: 5px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-stats dt { font-size: 12.5px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-stats dd { margin: 0 !important; font-size: 17px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-line .ni-kinds { display: none !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-duo { margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-line .ni-duo { display: flex !important; gap: 8px !important; flex: none !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-duo .nk-btn2 { min-height: 36px !important; padding-inline: 14px !important; font-size: 13.5px !important; white-space: nowrap !important; }
+
+  /* listas densas: a linha de operação e a de pessoa têm a altura de uma linha de tabela */
+  html[data-nvu-desktop] .nvu-ni .ni-stop { min-height: 46px !important; padding-block: 4px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-stop > .nk-grow { display: flex !important; align-items: baseline !important; gap: 12px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-stop > .nk-grow > b { flex: 1 !important; font-size: 14.5px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-stop > .nk-sil { width: 60px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-lines { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; align-content: start !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-lines::before { display: none !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-lines > .ni-stop::before { content: "" !important; position: absolute !important; left: 14px !important; right: 14px !important; top: auto !important; bottom: 0 !important; height: 1px !important; background: var(--nk-ed) !important; }
+  html[data-nvu-desktop] .nvu-ni .dk-col .nk-row { min-height: 42px !important; padding-block: 5px !important; }
+  html[data-nvu-desktop] .nvu-ni .dk-col .nk-row .ni-avatar { width: 28px !important; height: 28px !important; font-size: 11px !important; }
+  html[data-nvu-desktop] .nvu-ni .dk-col .is-warn .nk-row small { display: inline !important; }
+  html[data-nvu-desktop] .nvu-ni .dk-col .ni-queue { padding-block: 0 !important; }
+  html[data-nvu-desktop] .nvu-ni .dk-col > .nk-card:has(> .ni-fleet) { display: grid !important; grid-auto-flow: column !important; grid-auto-columns: 1fr !important; }
+  html[data-nvu-desktop] .nvu-ni .dk-col .ni-fleet { gap: 8px !important; min-height: 48px !important; border-top: 0 !important; }
+  html[data-nvu-desktop] .nvu-ni .dk-col .ni-fleet + .ni-fleet { border-left: 1px solid var(--nk-ed) !important; }
+  html[data-nvu-desktop] .nvu-ni .dk-col .ni-fleet > span:first-child { width: auto !important; }
+  html[data-nvu-desktop] .nvu-ni .dk-col .ni-fleet .nk-num { font-size: 20px !important; }
+
+  /* missão aberta, progresso, etapas e tipos dos veículos */
+  html[data-nvu-desktop] .nvu-ni[data-ni-page="mission"] .ni-over.ni-mission { display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; gap: 0 24px !important; align-items: center !important; }
+  html[data-nvu-desktop] .nvu-ni[data-ni-page="mission"] .ni-over.ni-mission > header { grid-column: 1 / -1 !important; }
+  html[data-nvu-desktop] .nvu-ni[data-ni-page="mission"] .ni-over.ni-mission > .ni-stats { grid-column: 1 !important; max-width: 460px !important; }
+  html[data-nvu-desktop] .nvu-ni[data-ni-page="mission"] .ni-over.ni-mission > .ni-kinds { grid-column: 2 !important; }
+  html[data-nvu-desktop] .nvu-ni[data-ni-page="mission"] .ni-over.ni-mission > .ni-duo { grid-column: 1 / -1 !important; max-width: 380px !important; margin-top: 2px !important; }
+  html[data-nvu-desktop] .nvu-ni[data-ni-page="mission"] .nk-card.is-hero { padding: 14px 16px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-tip { margin: 0 !important; font-size: 13px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-garage-top { min-height: 60px !important; padding-block: 6px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-garage-list { max-height: min(330px, 34vh) !important; overflow-y: auto !important; scrollbar-width: thin !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-drivers { margin: 0 0 12px !important; padding: 0 !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-drivers > button { min-height: 40px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-body { flex: 1 1 0 !important; min-height: 0 !important; overflow-y: auto !important; scrollbar-width: thin !important; padding-right: 6px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-lanes { margin: 0 0 14px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-links { display: flex !important; justify-content: space-between !important; margin-top: 14px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-links > .nk-link { display: inline-flex !important; align-items: center !important; gap: 8px !important; min-height: 32px !important; }
+  html[data-nvu-desktop] .nvu-ni[data-ni-page="mission"] { --dk-used: 8px !important; }
+  html[data-nvu-desktop] .nvu-ni[data-ni-page="progress"] { --dk-used: 62px !important; }
+  html[data-nvu-desktop] .nvu-ni:is([data-ni-page="mission"], [data-ni-page="progress"], [data-ni-page="edit"], [data-ni-page="types"]) { padding-top: 8px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-top { position: fixed !important; top: var(--dk-st) !important; left: calc(var(--dk-title) - 14px) !important; right: calc(140px + var(--dk-sr)) !important; z-index: 56 !important; height: var(--dk-bar) !important; min-height: 0 !important; margin: 0 !important; font-size: 18px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-wizard { min-height: 0 !important; height: calc(var(--dk-h) - 8px) !important; max-width: 1080px !important; margin-inline: auto !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-foot { margin: 0 !important; padding: 14px 0 0 !important; background: none !important; box-shadow: none !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-board-list { grid-template-columns: minmax(0, 1fr) !important; }
+  @media (max-height: 640px), (max-width: 1340px) {
+    html[data-nvu-desktop] .nvu-ni .ni-line { min-height: 68px !important; gap: 10px !important; padding-block: 8px !important; }
+    html[data-nvu-desktop] .nvu-ni .ni-line .ni-stats { gap: 11px !important; }
+    html[data-nvu-desktop] .nvu-ni .ni-line .ni-stats dt { font-size: 11.5px !important; }
+    html[data-nvu-desktop] .nvu-ni .ni-line .ni-duo svg { display: none !important; }
+    html[data-nvu-desktop] .nvu-ni .ni-line .ni-duo .nk-btn2 { padding-inline: 10px !important; }
+  }
+}

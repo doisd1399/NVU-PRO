@@ -1,20 +1,27 @@
 import { useSyncExternalStore } from "react";
+import { Capacitor } from "@capacitor/core";
+import { isMobileWebAndroidLike } from "../lib/mobileWebRuntime";
 
 /**
- * Smartphones and small tablets lying down: a short landscape screen with a touch pointer. These screens get the
- * desktop composition squeezed into the visible height (lateral rail on the left, two columns, lists scrolling inside
+ * Touch screens lying down whose page stayed narrower than 1024px (split screen, or an APK that ignores the page width asked by
+ * index.html; every other one uses DESKTOP_QUERY). They get the desktop composition squeezed into the visible height (lateral rail on the left, two columns, lists scrolling inside
  * their card). The stylesheets repeat this exact expression (WorkspaceDock.css, DriverLandscape.css,
  * ManagementDashboard.css, HomeRota.css) and useVisibleListFit reads it.
  */
-export const COMPACT_LANDSCAPE_QUERY = "(orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse)";
+export const COMPACT_LANDSCAPE_QUERY = "(orientation: landscape) and (min-width: 640px) and (max-height: 700px) and (pointer: coarse) and (max-width: 1023.98px)";
 
 /**
- * Horizontal workspace layouts apply to landscape viewports wide enough for two
- * columns (720px, or 640px on a short touch screen). Portrait, and very small landscape windows, keep the vertical
- * layout. The same expression is mirrored by the stylesheet only through the
- * `nvu-landscape-dashboard` class that this query drives.
+ * Horizontal workspace layouts apply to touch screens lying down, wide enough for two columns (720px, or 640px on a
+ * short screen). Portrait, and very small landscape windows, keep the vertical layout. The same expression is mirrored
+ * by the stylesheet only through the `nvu-landscape-dashboard` class that this query drives.
+ *
+ * From 1024px on, mouse or touch, the page uses the desktop frame instead (DESKTOP_QUERY, styles/desktop).
  */
-export const LANDSCAPE_WORKSPACE_QUERY = `(orientation: landscape) and (min-width: 720px), ${COMPACT_LANDSCAPE_QUERY}`;
+export const LANDSCAPE_WORKSPACE_QUERY = `(orientation: landscape) and (min-width: 720px) and (pointer: coarse) and (max-width: 1023.98px), ${COMPACT_LANDSCAPE_QUERY}`;
+
+/** Computers and phones/tablets lying down: index.html gives a phone lying down a page at least 1024px wide, drawn smaller, so it
+ *  gets the same pages as the computer. The desktop stylesheets repeat this exact expression. */
+export const DESKTOP_QUERY = "(orientation: landscape) and (min-width: 1024px)";
 
 // Share one browser subscription per media query until the last route unmounts.
 // A resize burst needs only one frame and one delayed Android recheck per query.
@@ -95,9 +102,22 @@ export function useLandscapeWorkspace(): boolean {
 }
 
 // Only the A3 surfaces opt into the two-column layout on narrow landscape windows.
-const horizontal = "(orientation: landscape)";
+const horizontal = "(orientation: landscape) and (pointer: coarse) and (max-width: 1023.98px)";
 const subscribeHorizontal = (notify: () => void) => subscribeLandscapeWorkspace(notify, horizontal);
 const readHorizontal = () => readQuery(horizontal);
 export function useHorizontalLayout() {
   return useSyncExternalStore(subscribeHorizontal, readHorizontal, () => false);
+}
+
+const subscribeDesktop = (notify: () => void) => subscribeLandscapeWorkspace(notify, DESKTOP_QUERY);
+export const readDesktopLayout = () => readQuery(DESKTOP_QUERY);
+/** True on a computer window: lateral navigation, panels sized to the window and dedicated views for the details. */
+export function useDesktopLayout() {
+  return useSyncExternalStore(subscribeDesktop, readDesktopLayout, () => false);
+}
+
+/** Visual de celular do Android (menu, barras e cartões de toque). Deitado, o Android usa a moldura e o visual do computador. */
+export function useAndroidLook() {
+  const desktop = useDesktopLayout();
+  return !desktop && (Capacitor.isNativePlatform() || isMobileWebAndroidLike());
 }

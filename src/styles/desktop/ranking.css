@@ -1,0 +1,45 @@
+/* Ranking no computador: o palco do Top 3 de um lado e a classificação do outro, com a mesma altura. */
+@layer nvu-desktop {
+  html[data-nvu-desktop] .nvu-ranking-page { min-height: 100dvh !important; padding: 0 !important; }
+  html[data-nvu-desktop] .nvu-ranking-app-header { height: var(--dk-top) !important; padding: var(--dk-st) calc(20px + var(--dk-sr)) 0 calc(16px + var(--dk-sl)) !important; background: none !important; border: 0 !important; box-shadow: none !important; }
+  html[data-nvu-desktop] .nvu-ranking-header { position: fixed !important; top: var(--dk-st) !important; left: var(--dk-title) !important; z-index: 31 !important; height: var(--dk-bar) !important; width: auto !important; margin: 0 !important; padding: 0 0 0 18px !important; display: flex !important; align-items: center !important; background: none !important; }
+  html[data-nvu-desktop] .nvu-ranking-header::before { content: "" !important; position: absolute !important; left: 0 !important; top: 16px !important; bottom: 16px !important; width: 1px !important; background: rgba(127,150,150,.28) !important; }
+  html[data-nvu-desktop] .nvu-ranking-title-lockup { padding: 0 !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-ranking-title-copy { display: flex !important; align-items: center !important; gap: 14px !important; margin: 0 !important; padding: 0 !important; text-align: left !important; }
+  html[data-nvu-desktop] .nvu-ranking-title-copy h1 { margin: 0 !important; font-size: 22px !important; line-height: 30px !important; white-space: nowrap !important; }
+  html[data-nvu-desktop] .nvu-ranking-title-copy p { margin: 0 !important; font-size: 13.5px !important; line-height: 18px !important; opacity: .78 !important; white-space: nowrap !important; }
+
+  /* filtros: no cabeçalho, abrindo logo abaixo do botão */
+  html[data-nvu-desktop] .nvu-gamer-controls { position: fixed !important; top: calc(var(--dk-st) + var(--dk-bar) / 2 - 17px) !important; right: calc(136px + var(--dk-sr)) !important; left: auto !important; z-index: 58 !important; width: auto !important; margin: 0 !important; padding: 0 !important; background: none !important; border: 0 !important; }
+  html[data-nvu-desktop] .nvu-gamer-filter-summary { height: 34px !important; margin: 0 !important; padding: 0 14px !important; }
+  html[data-nvu-desktop] .nvu-gamer-filter-summary-text { font-size: 13px !important; }
+  html[data-nvu-desktop] .nvu-gamer-filter-body:not([hidden]) { position: absolute !important; top: 44px !important; right: 0 !important; width: 400px !important; padding: 18px !important; background: #f7f9f9 !important; border: 1px solid rgba(23,23,23,.14) !important; border-radius: 14px !important; box-shadow: 0 18px 44px rgba(0,0,0,.28) !important; }
+  html.dark[data-nvu-desktop] .nvu-gamer-filter-body:not([hidden]) { background: #1a1e1f !important; border-color: rgba(255,255,255,.16) !important; }
+
+  html[data-nvu-desktop] .nvu-gamer-content { width: 100% !important; max-width: calc(1400px + 2 * var(--dk-pad)) !important; margin: 0 auto !important; padding: 8px var(--dk-pr) 0 var(--dk-pl) !important; }
+  html[data-nvu-desktop] .nvu-gamer-results { flex: none !important; display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; grid-template-rows: auto minmax(0, 1fr) !important; gap: 0 44px !important; width: 100% !important; max-width: none !important; height: calc(var(--dk-h) - 8px) !important; margin: 0 !important; padding: 0 !important; }
+  html[data-nvu-desktop] .nvu-gamer-results > :not(.nvu-gamer-top, .nvu-gamer-board) { grid-column: 1 / -1 !important; align-self: center !important; width: min(560px, 100%) !important; margin-inline: auto !important; }
+
+  /* Top 3: o mesmo pódio do Android (mesma geometria de um celular de 412 px), só ampliado; as laterais do cenário se dissolvem
+     no fundo em vez de terminarem numa borda. */
+  html[data-nvu-desktop] .nvu-gamer-top { grid-area: 1 / 1 !important; min-width: 0 !important; margin: 0 !important; padding: 18px 0 0 !important; }
+  html[data-nvu-desktop] .nvu-gamer-top > .nvu-gamer-top-title { position: relative !important; z-index: 3 !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-gamer-top > .nvu-premium-podium { --stage-gutter: 14px !important; zoom: 1.5 !important; width: 384px !important; max-width: none !important; margin: 34px auto 42px !important; }
+  html[data-nvu-desktop] .nvu-gamer-top .nvu-podium-backdrop { mask-image: linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent) !important; -webkit-mask-image: linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent) !important; }
+
+  /* à direita, a classificação; embaixo do pódio, o período concluído */
+  html[data-nvu-desktop] .nvu-gamer-board { display: contents !important; }
+  html[data-nvu-desktop] .nvu-gamer-leaderboard { grid-area: 1 / 2 / 3 / 3 !important; display: flex !important; flex-direction: column !important; min-width: 0 !important; min-height: 0 !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 18px 0 0 !important; }
+  html[data-nvu-desktop] .nvu-gamer-section-heading { flex: none !important; position: relative !important; z-index: 3 !important; background: none !important; margin: 0 0 16px !important; }
+  html[data-nvu-desktop] .nvu-gamer-rows { flex: 0 1 auto !important; display: flex !important; flex-direction: column !important; gap: 10px !important; min-height: 0 !important; max-height: min(490px, calc(var(--dk-h) - 64px)) !important; margin: 0 !important; padding: 0 14px 0 0 !important; overflow-y: auto !important; }
+  html[data-nvu-desktop] .nvu-gamer-rows > li { flex: none !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-gamer-board > :not(.nvu-gamer-leaderboard) { grid-area: 2 / 1 !important; align-self: start !important; min-width: 0 !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-gamer-leaderboard > .nvu-gamer-section-heading { margin-top: 0 !important; padding-top: 0 !important; }
+  @media (pointer: coarse) { html[data-nvu-desktop] .nvu-gamer-content { max-width: calc(1120px + 2 * var(--dk-pad)) !important; } }
+  @media (max-height: 640px) {
+    html[data-nvu-desktop] .nvu-gamer-top { padding-top: 10px !important; }
+    html[data-nvu-desktop] .nvu-gamer-top > .nvu-premium-podium { zoom: 1.08 !important; margin: 20px auto 26px !important; }
+    html[data-nvu-desktop] .nvu-gamer-leaderboard { padding-top: 10px !important; }
+    html[data-nvu-desktop] .nvu-gamer-leaderboard > .nvu-gamer-section-heading { margin-top: 0 !important; }
+  }
+}

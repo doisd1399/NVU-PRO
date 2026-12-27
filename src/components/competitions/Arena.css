@@ -332,7 +332,7 @@ div.arena-vc-photo { cursor: default; }
 .arena-sectile-t { display: grid; gap: 3px; min-width: 0; }
 /* Início no desktop e tablet largo (1.0.682): a coluna fica mais larga e as seis seções cabem em duas linhas de três,
    para o conteúdo aparecer sem tanta rolagem. Celular deitado usa o layout em duas colunas de LandscapeCompact.css. */
-@media (min-width: 1024px) and (min-height: 701px), (min-width: 1024px) and (pointer: fine) {
+@media (min-width: 1024px) and (min-height: 701px), (min-width: 1024px) {
   .arena-home .arena-main { max-width: 760px; }
   .arena-home .arena-cine-inner { max-width: 728px; }
   .arena-home .arena-sections { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -400,7 +400,7 @@ html[data-nvu-arena-hero] body :is(.nvu-native-content, .nvu-route-content) { pa
 /* 1.0.691: em telas largas deitadas, AdaptiveWorkspace.css reserva 12 px à esquerda e o trilho da dock à direita no contêiner da página.
    Só a foto sai dessa reserva (de ponta a ponta, por baixo do trilho, como antes); o conteúdo da Arena continua dentro dela.
    O celular deitado (LandscapeCompact.css) mantém a foto parada na coluna da esquerda. */
-@media (orientation: landscape) and (min-width: 768px) and (pointer: fine), (orientation: landscape) and (min-width: 768px) and (min-height: 701px) {
+@media (orientation: landscape) and (min-width: 768px) and (min-height: 701px) and (pointer: coarse) and (max-width: 1023.98px) {
   html[data-nvu-arena-hero] body .nvu-workspace-shell .arena.arena-home > .arena-cine {
     margin-left: calc(-1 * (var(--nvu-safe-left, 0px) + 12px));
     width: calc(100% + var(--nvu-safe-left, 0px) + 12px + var(--nvu-safe-right, 0px) + var(--nvu-rail-reserve, 0px));

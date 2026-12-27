@@ -1,7 +1,7 @@
 /* The shared portrait theme uses unlayered !important rules. A separate cascade
    layer takes priority only on the visible A3 surfaces, regardless of chunk order. */
 @layer horizontal-a3 {
-@media (orientation: landscape) {
+@media (orientation: landscape) and (pointer: coarse) and (max-width: 1023.98px) {
 :root {
  --a3-top: var(--nvu-safe-top, env(safe-area-inset-top, 0px));
  --a3-bottom: var(--nvu-safe-bottom, env(safe-area-inset-bottom, 0px));
@@ -120,7 +120,7 @@
 .nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) .nvu-driver-status-row label { min-height:32px !important; align-items:center !important; }
 .nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) .nvu-driver-status-switch { position:relative !important; }
 :is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) .nvu-admin-shell-content > main { padding:0 !important; }
-@media (pointer:coarse) and (max-height:700px) {
+@media (pointer: coarse) and (max-height: 700px) and (max-width: 1023.98px) {
  .nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)) .nvu-profile-cover-stack, .nvu-landscape-central:has(.nvu-central-dashboard[data-horizontal="true"]) .nvu-central-stack { left:0 !important; width:96% !important; }
  :is(.nvu-landscape-dashboard:has([data-nvu-panel-active="true"] :is(.a3-driver,.nvu-current-op-page)),.nvu-central-shell:has(.nvu-landscape-central [data-nvu-panel-active="true"] .nvu-central-dashboard[data-horizontal="true"])) :is(.nvu-cover-simulator,.nvu-central-simulator) { z-index:65 !important; }
 }

@@ -99,11 +99,12 @@ test('Diagnóstico inclui apenas linhas SDK relevantes e remove identificação 
 });
 class Window extends EventEmitter {
   constructor(bounds = {}) { super(); this.bounds = { x: 20, y: 30, width: 64, height: 64, ...bounds }; this.visible = false; this.messages = []; this.url = 'file:///qa/overlay.html';
-    this.webContents = Object.assign(new EventEmitter(), { mainFrame: { url: this.url }, send: (name, value) => this.messages.push({ name, value }), getURL: () => this.url, setWindowOpenHandler() {} }); }
+    this.webContents = Object.assign(new EventEmitter(), { mainFrame: { url: this.url }, zoom: 1, getZoomFactor() { return this.zoom; }, setZoomFactor(value) { this.zoom = value; }, send: (name, value) => this.messages.push({ name, value }), getURL: () => this.url, setWindowOpenHandler() {} }); }
   getBounds() { return this.bounds; } setBounds(bounds) { this.bounds = { ...bounds }; }
   showInactive() { this.visible = true; } show() { this.visible = true; } focus() { this.focusCount=(this.focusCount||0)+1; } hide() { this.visible = false; }
   isVisible() { return this.visible; } isDestroyed() { return !!this.destroyed; } destroy() { this.destroyed = true; this.visible = false; }
   setIgnoreMouseEvents(value) { this.ignored = value; } setAlwaysOnTop() {}
+  getContentSize() { return [1440, 760]; }
   async loadURL(url) { this.url = url; this.webContents.mainFrame.url = url; }
   async loadFile(file, options) { this.url = pathToFileURL(file).toString() + '?surface=' + options.query.surface; this.webContents.mainFrame.url = this.url; }
 }

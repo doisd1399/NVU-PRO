@@ -6,8 +6,6 @@ html:root body .nvu-ni.nvu-central-page .nvu-central-stack, .nvu-ni fieldset { d
 .nvu-ni .ni-gap { margin-top: 12px; }
 .nvu-ni .ni-note { margin: 12px 2px 0; font-size: 13.5px; line-height: 1.4; }
 .nvu-ni .ni-empty { padding: 18px 14px; color: var(--nk-mu); font-size: 14.5px; }
-.nvu-ni .ni-block + .ni-block { margin-top: 14px; }
-.nvu-ni .ni-kind { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 14.5px; font-weight: 700; }
 .ni-tabs { margin: 4px 0 14px; }
 .nk .ni-road { position: absolute; right: 0; top: 0; height: 100%; width: min(230px, 62%); pointer-events: none; -webkit-mask-image: linear-gradient(180deg,#000 25%,transparent 72%); mask-image: linear-gradient(180deg,#000 25%,transparent 72%); }
 .nk .ni-over { position: relative; }
@@ -34,7 +32,6 @@ html:root body .nvu-ni.nvu-central-page .nvu-central-stack, .nvu-ni fieldset { d
 .nvu-ni .ni-new { display: grid; gap: 9px; margin-top: 12px; }
 .nvu-ni .ni-fleet > span:first-child { flex: none; display: grid; place-items: center; width: 86px; }
 .nvu-ni .ni-fleet .nk-num { font-size: 24px; }
-.nvu-ni .ni-fleet .nk-num.is-zero { opacity: .4; }
 .nvu-ni .ni-loading { display: grid; gap: 14px; }
 .nvu-ni .ni-loading > i { position: relative; display: block; height: 14px; width: 70%; background: var(--nk-tr); animation: ni-wait 1.2s ease-in-out infinite alternate; }
 .nvu-ni .ni-loading > i:last-child { width: 45%; }
@@ -60,9 +57,38 @@ html:root body .nvu-ni.nvu-central-page .nvu-central-stack, .nvu-ni fieldset { d
 .nvu-ni .ni-stop.is-done > i { background: var(--nk-teal); color: var(--nk-ink); }
 .nvu-ni .ni-stop.is-done > .nk-grow > b { font-weight: 600; color: var(--nk-mu); }
 .nvu-ni .ni-stop.is-current > i { box-shadow: 0 0 9px var(--nk-gl); }
-.nvu-ni .ni-shift { display: flex; flex: none !important; }
-.nvu-ni .ni-shift .nk-icon, .nvu-ni .ni-stop > .nk-icon { width: 36px; }
-.nvu-ni .ni-stop:has(.ni-shift) { gap: 2px; padding-right: 4px; }
+.nvu-ni .ni-stop > .nk-icon { width: 36px; }
+.nvu-ni .ni-stop:has(> .nvu-sort-handle) { gap: 6px; padding-right: 4px; }
+.nvu-ni .ni-route .ni-stop.is-lifted::before, .nvu-ni .ni-route .ni-stop.is-lifted + .ni-stop::before { opacity: 0; }
+.nvu-ni .ni-tip { margin: -4px 2px 9px; font-size: 13.5px; line-height: 1.35; }
+.nvu-ni .ni-queue { padding: 6px 4px 6px 12px; }
+.nvu-ni .ni-queue > i { flex: none; display: grid; place-items: center; min-width: 32px; height: 25px; transform: skewX(-14deg); border: 1.5px solid var(--nk-teal); background: var(--nk-foot); font-style: normal; }
+.nvu-ni .ni-queue > i > b { transform: skewX(14deg); font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* ── nome da missão ── */
+.nvu-ni .ni-title { display: flex; align-items: center; min-width: 0; flex: 1; }
+.nvu-ni .ni-title > .nk-h { min-width: 0; }
+.nvu-ni .ni-title > .nk-icon { margin: -8px 0; color: var(--nk-mu); }
+.nvu-ni .ni-rename { flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px; }
+.nvu-ni .ni-rename > .ni-input { flex: 1; width: 100%; }
+.nvu-ni .ni-rename > .ni-ok { color: var(--nk-teal); }
+.nvu-ni header:has(> .ni-rename) > .nk-tag { display: none; }
+
+/* ── veículos da missão: um cartão por tipo ── */
+.nvu-ni .ni-garage { display: grid; gap: 10px; }
+.nvu-ni .ni-garage-top { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 78px; padding: 10px 12px; }
+.nvu-ni .ni-garage-art { flex: none; display: grid; place-items: center start; width: 104px; }
+.nvu-ni .ni-garage-top > .nk-grow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.nvu-ni .ni-garage-top b.nk-h { font-size: 18px; }
+.nvu-ni .ni-garage-top small { display: block; font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--nk-mu); }
+.nvu-ni .ni-garage-top small.nk-wa { color: var(--nk-wa); font-weight: 700; }
+.nvu-ni .ni-garage-top > .nk-grow > small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.nvu-ni .ni-garage-n { flex: none; display: grid; justify-items: center; gap: 2px; }
+.nvu-ni .ni-garage-n > .nk-num { font-size: 24px; }
+.nvu-ni .ni-garage-top > svg:last-child { flex: none; color: var(--nk-mu); transition: transform 180ms ease-out; }
+.nvu-ni .ni-garage-top[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+.nvu-ni .ni-garage-list { border-top: 1px solid var(--nk-ed); animation: ni-open 180ms ease-out; }
+@keyframes ni-open { from { opacity: 0; transform: translateY(-6px); } }
 
 /* ── assistente de 5 etapas ── */
 .nvu-ni:is([data-ni-page="edit"], [data-ni-page="types"]) .nvu-central-stack { padding-bottom: 0 !important; }
@@ -135,20 +161,18 @@ html:root body .nvu-ni.nvu-central-page .nvu-central-stack, .nvu-ni fieldset { d
   .nvu-ni .ni-target > div { gap: 6px; }
   .nvu-ni .ni-target { padding-inline: 10px; }
   .nvu-ni .ni-step > button { flex-basis: 27px; }
-  .nvu-ni .ni-shift .nk-icon, .nvu-ni .ni-stop > .nk-icon { width: 32px; }
+  .nvu-ni .ni-stop > .nk-icon { width: 32px; }
+  .nvu-ni .ni-garage-art { width: 78px; }
 }
 
 /* ── deitado e Windows: duas colunas de verdade ── */
-@media (orientation: landscape) and (min-width: 720px) {
+@media (orientation: landscape) and (min-width: 720px) and (pointer: coarse) and (max-width: 1023.98px), (orientation: landscape) and (min-width: 1024px) {
   html:root body .nvu-ni.nvu-central-page .nvu-central-stack { max-width: 1140px; }
   .nvu-ni .ni-cols, .nvu-ni .ni-pair { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 0 clamp(18px, 2.4vw, 32px); align-items: start; }
   .nvu-ni .ni-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nvu-ni .ni-pair > div:only-child { grid-column: 1 / -1; }
   .nvu-ni :is(.ni-cols, .ni-pair) > div > :first-child { margin-top: 0; }
-  .nvu-ni .ni-new { grid-template-columns: 1fr 1fr; }
-  .nvu-ni .ni-new .nk-btn2 { min-height: 50px; }
-  .nvu-ni .ni-actions.is-stack { grid-template-columns: 1fr 1fr; }
-  .nvu-ni .ni-actions.is-stack .nk-btn2 { min-height: 50px; }
+  .nvu-ni .ni-actions.is-stack { grid-template-columns: minmax(0, 320px); }
   .nvu-ni .ni-over > .ni-big + .nk-mu { max-width: 420px; }
   .nvu-ni .ni-types { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .nvu-ni .ni-types:has(> .ni-type:only-of-type) { grid-template-columns: minmax(0, 420px); }
@@ -166,7 +190,7 @@ html:root body .nvu-ni.nvu-central-page .nvu-central-stack, .nvu-ni fieldset { d
   .nvu-ni .ni-foot > p { flex: 1; margin: 0; }
   .nvu-ni .ni-foot > .nk-btn { width: auto; min-width: 260px; }
 }
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) and (max-width: 1023.98px) {
   .nvu-ni .ni-lanes { margin-bottom: 12px; }
   .nvu-ni .ni-hint { margin-bottom: 10px; }
   .nvu-ni .ni-foot > .nk-btn { min-height: 44px; }
