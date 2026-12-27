@@ -40,6 +40,10 @@
   html[data-nvu-desktop] body .nvu-workspace-dock-region .nvu-driver-dock-item { flex: none !important; width: 40px !important; height: 38px !important; min-height: 0 !important; padding: 0 !important; }
   html[data-nvu-desktop] body .nvu-workspace-dock-region .nvu-driver-dock-item svg { width: 21px !important; height: 21px !important; }
 
+  /* Ranking aberto pela dock: ele cobre a página (camada 2000), e a dock e o cabeçalho da moldura ficam por cima dele. */
+  html[data-nvu-desktop]:is(.nvu-ranking-open, .nvu-pager-ranking) body .nvu-workspace-dock-region { z-index: 2001 !important; }
+  html[data-nvu-desktop]:is(.nvu-ranking-open, .nvu-pager-ranking) .nvu-workspace-shell > header { z-index: 2002 !important; }
+
   @media (pointer: coarse) {
     html[data-nvu-desktop] body .nvu-workspace-dock-region .nvu-driver-dock-item { width: 48px !important; height: 48px !important; }
   }

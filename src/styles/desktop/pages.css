@@ -41,7 +41,7 @@
   html[data-nvu-desktop] .nvu-company-reports-inner > div > :is(section, div):has(> .nvu-company-reports-list) { display: contents !important; }
 
   /* ── Operações ── */
-  html[data-nvu-desktop] .nvu-ops-tab { height: var(--dk-h) !important; padding: 4px 0 0 !important; gap: 14px !important; }
+  html[data-nvu-desktop] .nvu-ops-tab { height: var(--dk-h) !important; max-width: 1180px !important; margin-inline: auto !important; padding: 4px 0 0 !important; gap: 14px !important; }
   html[data-nvu-desktop] .nvu-ops-tab > * { flex: none !important; margin: 0 !important; }
   html[data-nvu-desktop] .nvu-ops-auto { position: relative !important; z-index: 6 !important; display: flex !important; align-items: center !important; gap: 16px !important; min-height: 52px !important; padding: 8px 16px !important; }
   html[data-nvu-desktop] .nvu-ops-auto > div:first-child { display: contents !important; }
@@ -55,17 +55,18 @@
   html[data-nvu-desktop] .nvu-ops-list { flex: 1 1 0 !important; min-height: 0 !important; overflow-y: auto !important; gap: 14px !important; padding: 0 12px 0 0 !important; }
   html[data-nvu-desktop] .nvu-ops-list > div { gap: 8px !important; }
   html[data-nvu-desktop] .nvu-ops-list > div > div:first-child { margin: 0 !important; }
-  html[data-nvu-desktop] .nvu-ops-cards { padding: 4px 0 8px !important; margin: 0 !important; gap: 14px !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  html[data-nvu-desktop] .nvu-ops-cards { padding: 4px 0 8px !important; margin: 0 !important; gap: 14px 16px !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 
   /* ── Equipes ── */
   html[data-nvu-desktop] .nvu-central-content section:has(> .nvu-team-grid) { display: flex !important; flex-direction: column !important; max-height: var(--dk-h) !important; padding-top: 4px !important; }
   html[data-nvu-desktop] .nvu-central-content section:has(> .nvu-team-grid) > * { flex: none !important; }
   html[data-nvu-desktop] .nvu-central-content section:has(> .nvu-team-grid) > div:first-child > div { width: 100% !important; display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between !important; }
   html[data-nvu-desktop] .nvu-central-content section:has(> .nvu-team-grid) > div:first-child > div > * { flex: none !important; width: auto !important; }
+  html[data-nvu-desktop] .nvu-central-content section:has(> .nvu-team-grid) > div:first-child > div > :first-child { flex: 1 1 0 !important; min-width: 0 !important; margin-right: 24px !important; }
   html[data-nvu-desktop] .nvu-central-content section:has(> .nvu-team-grid) > .nvu-team-grid { flex: 0 1 auto !important; min-height: 260px !important; overflow-y: auto !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 16px !important; padding: 2px 12px 2px 2px !important; align-content: start !important; }
 
   /* ── Frota ── */
-  html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) { position: relative !important; height: var(--dk-h) !important; padding-top: 4px !important; display: flex !important; flex-direction: column !important; }
+  html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) { position: relative !important; max-width: 1180px !important; margin-inline: auto !important; height: var(--dk-h) !important; padding-top: 4px !important; display: flex !important; flex-direction: column !important; }
   html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) > .nvu-fleet-assets-switch { flex: none !important; width: 300px !important; margin: 0 0 16px !important; }
   html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) > div:last-child { flex: 1 1 0 !important; min-height: 0 !important; margin: 0 !important; }
   html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-tab, html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-folders { height: calc(var(--dk-h) - 68px) !important; display: flex !important; flex-direction: column !important; margin: 0 !important; }
@@ -74,14 +75,14 @@
   html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-available { position: absolute !important; top: 8px !important; left: 316px !important; margin: 0 !important; }
   html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-actions { position: absolute !important; top: 8px !important; right: 0 !important; width: auto !important; display: flex !important; gap: 10px !important; }
   html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-actions > * { width: auto !important; min-width: 150px !important; height: 40px !important; }
-  html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-hint { flex: none !important; padding: 0 !important; border: 0 !important; background: none !important; font-size: 13px !important; opacity: .8 !important; }
-  html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-rows { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 0 14px !important; }
+  html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-hint { flex: none !important; padding: 0 10px !important; border: 0 !important; background: none !important; font-size: 13px !important; opacity: .8 !important; }
+  html[data-nvu-desktop] .nvu-central-content:has(> .nvu-fleet-assets-switch) .nvu-fleet-rows { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 0 14px !important; }
 
   /* ── Trabalhos ativos ── */
   html[data-nvu-desktop] .nvu-b2p .b2p-back { display: none !important; }
   html[data-nvu-desktop] .nvu-b2p:has(.nvu-central-jobs) .nvu-central-jobs-header { display: none !important; }
   html[data-nvu-desktop] .nvu-b2p:has(.nvu-central-jobs) .nvu-central-dashboard, html[data-nvu-desktop] .nvu-b2p:has(.nvu-central-jobs) .nvu-central-jobs { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; display: block !important; }
-  html[data-nvu-desktop] .nvu-b2p:has(.nvu-central-jobs) .nvu-central-job-list { height: var(--dk-h) !important; max-height: none !important; overflow-y: auto !important; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-content: start !important; gap: 16px !important; padding: 6px 12px 2px 2px !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-b2p:has(.nvu-central-jobs) .nvu-central-job-list { max-width: 1180px !important; margin-inline: auto !important; height: var(--dk-h) !important; max-height: none !important; overflow-y: auto !important; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-content: start !important; gap: 16px !important; padding: 6px 12px 2px 2px !important; margin-block: 0 !important; }
   html[data-nvu-desktop] .nvu-b2p:has(.nvu-central-jobs) .nvu-central-job-list > * { margin: 0 !important; }
 
   /* ── Parcerias ── */
@@ -128,12 +129,29 @@
   html[data-nvu-desktop] .dk-facts .dk-figures dt { font-size: 11.5px !important; }
 
   /* ── Perfis: capa e identidade à esquerda, conteúdo à direita ── */
-  html[data-nvu-desktop] .nvu-profile-cover-stack:has(> .nvu-driver-surface) { display: grid !important; grid-template-columns: clamp(340px, 30vw, 440px) minmax(0, 1fr) !important; grid-template-rows: auto minmax(0, 1fr) !important; align-items: start !important; gap: 18px 26px !important; max-width: 1180px !important; margin-inline: auto !important; padding-top: 6px !important; height: calc(var(--dk-h) - 14px) !important; overflow: hidden !important; }
-  html[data-nvu-desktop] .nvu-profile-cover-stack:has(> .nvu-driver-surface) > .nvu-workspace-cover { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
-  html[data-nvu-desktop] .nvu-profile-cover-stack:has(> .nvu-driver-surface) .nvu-cover-image, html[data-nvu-desktop] .nvu-profile-cover-stack:has(> .nvu-driver-surface) .nvu-cover-activate { width: 100% !important; height: clamp(200px, 32vh, 260px) !important; }
-  html[data-nvu-desktop] .nvu-profile-cover-stack:has(> .nvu-driver-surface) > .nvu-driver-surface { grid-column: 2 !important; grid-row: 1 / 3 !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 12px 0 0 !important; max-height: calc(var(--dk-h) - 20px) !important; overflow-y: auto !important; }
-  html[data-nvu-desktop] :is(.nvu-company-profile-page, .nvu-driver-workspace):has(.nvu-profile-cover-stack:has(> .nvu-driver-surface)) { padding: 0 !important; margin: 0 !important; }
-  html[data-nvu-desktop] .nvu-profile-cover-stack:has(> .nvu-driver-surface) .nvu-profile-summary-card img { max-height: 210px !important; object-fit: cover !important; }
+  html[data-nvu-desktop] .nvu-profile-cover-stack:not(.nvu-identity-stack):has(> .nvu-driver-surface) { display: grid !important; grid-template-columns: clamp(340px, 30vw, 440px) minmax(0, 1fr) !important; grid-template-rows: auto minmax(0, 1fr) !important; align-items: start !important; gap: 18px 26px !important; max-width: 1180px !important; margin-inline: auto !important; padding-top: 6px !important; height: calc(var(--dk-h) - 14px) !important; overflow: hidden !important; }
+  html[data-nvu-desktop] .nvu-profile-cover-stack:not(.nvu-identity-stack):has(> .nvu-driver-surface) > .nvu-workspace-cover { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+  html[data-nvu-desktop] .nvu-profile-cover-stack:not(.nvu-identity-stack):has(> .nvu-driver-surface) .nvu-cover-image, html[data-nvu-desktop] .nvu-profile-cover-stack:not(.nvu-identity-stack):has(> .nvu-driver-surface) .nvu-cover-activate { width: 100% !important; height: clamp(200px, 32vh, 260px) !important; }
+  html[data-nvu-desktop] .nvu-profile-cover-stack:not(.nvu-identity-stack):has(> .nvu-driver-surface) > .nvu-driver-surface { grid-column: 2 !important; grid-row: 1 / 3 !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 12px 0 0 !important; max-height: calc(var(--dk-h) - 20px) !important; overflow-y: auto !important; }
+  html[data-nvu-desktop] :is(.nvu-company-profile-page, .nvu-driver-workspace):has(.nvu-profile-cover-stack:not(.nvu-identity-stack):has(> .nvu-driver-surface)) { padding: 0 !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-profile-cover-stack:not(.nvu-identity-stack):has(> .nvu-driver-surface) .nvu-profile-summary-photo { height: clamp(170px, 27vh, 230px) !important; max-height: none !important; aspect-ratio: auto !important; }
+  @media (max-height: 700px) {
+  html[data-nvu-desktop] .nvu-profile-cover-stack:not(.nvu-identity-stack):has(> .nvu-driver-surface) .nvu-profile-summary-photo { height: auto !important; aspect-ratio: 2.3 !important; }
+  }
+  html[data-nvu-desktop] .nvu-profile-cover-stack:not(.nvu-identity-stack):has(> .nvu-driver-surface) .nvu-profile-summary-photo img { width: 100% !important; height: 100% !important; object-fit: cover !important; }
+  html[data-nvu-desktop] .nvu-profile-company-row { display: flex !important; align-items: stretch !important; gap: 12px !important; }
+  html[data-nvu-desktop] .nvu-profile-company-row > .nvu-profile-company-card { flex: 1 1 0 !important; min-width: 0 !important; margin: 0 !important; padding: 10px 14px !important; }
+  html[data-nvu-desktop] .nvu-profile-shortcuts { flex: none !important; display: grid !important; grid-auto-flow: column !important; grid-auto-columns: minmax(112px, 1fr) !important; gap: 10px !important; margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-profile-shortcuts > button { display: grid !important; justify-items: center !important; align-content: center !important; gap: 2px !important; min-height: 70px !important; padding: 8px 10px !important; border: 1px solid var(--gx-edge, rgba(127,150,150,.24)) !important; background: rgba(127,150,150,.07) !important; color: var(--gx-text, inherit) !important; cursor: pointer !important; transition: border-color .16s, background-color .16s !important; border-radius: 12px 0 12px 0 !important; corner-shape: bevel !important; }
+  html[data-nvu-desktop] .nvu-profile-shortcuts > button:is(:hover, :focus-visible) { border-color: var(--gx-teal, var(--dk-accent)) !important; background: color-mix(in srgb, var(--gx-teal, #12e0da) 9%, transparent) !important; }
+  html[data-nvu-desktop] .nvu-profile-shortcuts > button > svg { color: var(--gx-teal, var(--dk-accent)) !important; margin-bottom: 2px !important; }
+  html[data-nvu-desktop] .nvu-profile-shortcuts > button > span { font-size: 13px !important; line-height: 17px !important; font-weight: 700 !important; }
+  html[data-nvu-desktop] .nvu-profile-shortcuts > button > small { font-size: 11.5px !important; line-height: 15px !important; color: var(--gx-muted, inherit) !important; }
+
+  /* ── Atividade e Resultados: uma coluna no centro da janela ── */
+  html[data-nvu-desktop] .nvu-profile-stack.nvu-identity-stack:has(> .nvu-driver-surface) { display: block !important; max-width: 960px !important; margin-inline: auto !important; padding-top: 6px !important; height: calc(var(--dk-h) - 14px) !important; overflow: hidden !important; }
+  html[data-nvu-desktop] .nvu-profile-stack.nvu-identity-stack:has(> .nvu-driver-surface) > .nvu-driver-surface { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 14px 0 0 !important; max-height: 100% !important; overflow-y: auto !important; }
+  html[data-nvu-desktop] :is(.nvu-company-profile-page, .nvu-driver-workspace):has(.nvu-profile-stack.nvu-identity-stack:has(> .nvu-driver-surface)) { padding: 0 !important; margin: 0 !important; }
 
   /* ── Recursos Humanos ── */
   html[data-nvu-desktop] .nvu-rh-tab { position: relative !important; height: var(--dk-h) !important; display: flex !important; flex-direction: column !important; padding-top: 4px !important; }
@@ -296,7 +314,7 @@
   html[data-nvu-desktop] .nvu-idle-view .nva :is(.nva-recent, .nva-grid) { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   html[data-nvu-desktop] .nvu-idle-view:has(.nva) > .nvu-idle-subhead { width: 100% !important; max-width: 1120px !important; margin-inline: auto !important; }
   html[data-nvu-desktop] .nvu-fleet-asset-card .min-w-0 > .flex.items-center.gap-1\.5 > span { white-space: nowrap !important; font-size: 12px !important; }
-  html[data-nvu-desktop] .nvu-fleet-assets { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 12px 14px !important; }
+  html[data-nvu-desktop] .nvu-fleet-assets { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 12px 14px !important; }
   html[data-nvu-desktop] .nvu-fleet-asset-card { max-width: none !important; }
   html[data-nvu-desktop] .nvu-fleet-asset-card .mb-3:last-child { margin-bottom: 0 !important; }
   html[data-nvu-desktop] .arena:has(> .arena-main > .arena-btn):not(.arena-home) > .arena-main { max-height: var(--dk-h) !important; overflow-y: auto !important; padding-right: 16px !important; scrollbar-gutter: stable !important; gap: 12px !important; padding-bottom: 6px !important; }

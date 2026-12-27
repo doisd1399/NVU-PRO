@@ -43,7 +43,8 @@
   html[data-nvu-desktop] .nvu-profile-stack:has([data-view="menu"]) > .nvu-operation-hero > .nvu-profile-hero-media img { object-fit: cover !important; object-position: center !important; }
   html[data-nvu-desktop] .nvu-profile-stack:has([data-view="menu"]) .nvu-operation-identity { position: absolute !important; top: auto !important; left: 0 !important; right: 0 !important; bottom: 0 !important; z-index: 2 !important; height: auto !important; padding: 44px 16px 14px !important; backdrop-filter: none !important; background: linear-gradient(180deg, transparent, rgba(8,11,12,.82)) !important; }
   html[data-nvu-desktop] .nvu-profile-stack:has([data-view="menu"]) .nvu-operation-driver h2 { font-size: 21px !important; line-height: 26px !important; color: #fff !important; overflow: hidden !important; text-overflow: ellipsis !important; }
-  html[data-nvu-desktop] .nvu-profile-stack:has([data-view="menu"]) .nvu-operation-simulator { color: #fff !important; background: rgba(14,18,19,.72) !important; border: 1px solid rgba(255,255,255,.22) !important; padding: 0 12px !important; }
+  html[data-nvu-desktop] .nvu-profile-stack:has([data-view="menu"]) .nvu-operation-simulator { color: #fff !important; background: rgba(14,18,19,.34) !important; border: 1px solid rgba(255,255,255,.16) !important; border-radius: 999px !important; height: 28px !important; min-height: 0 !important; min-width: 0 !important; padding: 0 11px !important; gap: 6px !important; align-self: center !important; font-size: 11.5px !important; }
+  html[data-nvu-desktop] .nvu-profile-stack:has([data-view="menu"]) .nvu-operation-simulator svg { color: rgba(255,255,255,.72) !important; }
   html[data-nvu-desktop] [data-view="menu"] > .nvu-driver-status-row { grid-area: 2 / 1 !important; height: 100% !important; min-height: 0 !important; margin: 0 !important; border-radius: 0 !important; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%) !important; }
   html[data-nvu-desktop] [data-view="menu"] > .nvu-idle-body { grid-area: 1 / 2 / 3 / 3 !important; display: block !important; min-width: 0 !important; }
   html[data-nvu-desktop] .nvu-opg { --u: 1px !important; gap: var(--pm-gap) !important; margin: 0 !important; }
@@ -62,15 +63,18 @@
   html[data-nvu-desktop] .nvu-opg-shortcut-icon-svg { width: 30px !important; height: 30px !important; }
 
   /* Trabalhos, Histórico e Conquistas */
-  html[data-nvu-desktop] [data-testid="driver-idle-panel"]:not([data-view="menu"]) { display: flex !important; flex-direction: column !important; max-width: 1040px !important; max-height: var(--dk-h) !important; margin: 0 auto !important; padding: 0 !important; }
+  html[data-nvu-desktop] [data-testid="driver-idle-panel"]:not([data-view="menu"]) { display: flex !important; flex-direction: column !important; max-width: 860px !important; max-height: var(--dk-h) !important; margin: 0 auto !important; padding: 0 !important; }
   html[data-nvu-desktop] [data-testid="driver-idle-panel"]:not([data-view="menu"]) > .nvu-driver-status-row { display: none !important; }
   html[data-nvu-desktop] [data-testid="driver-idle-panel"]:not([data-view="menu"]) > .nvu-idle-body { display: flex !important; flex-direction: column !important; min-height: 0 !important; }
   html[data-nvu-desktop] [data-testid="driver-idle-panel"]:not([data-view="menu"]) .nvu-idle-view { display: block !important; min-height: 0 !important; overflow-y: auto !important; padding: 4px 14px 4px 0 !important; }
   html[data-nvu-desktop] .nvu-idle-view > .nvu-idle-subhead { position: sticky !important; top: -4px !important; z-index: 3 !important; margin: 0 0 14px !important; }
 
+  html[data-nvu-desktop] [data-testid="driver-idle-panel"]:not([data-view="menu"]):has(.nva) { max-width: 1040px !important; }
+
   /* ── Trabalho atual ── título, voltar e atalhos na linha do cabeçalho; um cartão no centro (veículo à esquerda, operação à direita)
      e as rotas do contrato, quando existem, numa coluna própria. */
-  html[data-nvu-desktop] .nvu-work-portrait { --tw-h: min(500px, calc(var(--dk-h) - 24px)) !important; display: flex !important; flex-direction: column !important; width: 100% !important; max-width: 1260px !important; min-height: var(--dk-h) !important; justify-content: center !important; margin: 0 auto !important; padding: 0 !important; }
+  html[data-nvu-desktop] .nvu-work-portrait { --tw-h: min(500px, calc(var(--dk-h) - 24px)) !important; display: flex !important; flex-direction: column !important; width: 100% !important; max-width: 1140px !important; height: var(--dk-h) !important; justify-content: safe center !important; overflow: hidden auto !important; margin: 0 auto !important; padding: 0 !important; }
+  html[data-nvu-desktop] .nvu-work-portrait > .nvu-current-work-body { flex: none !important; }
   html[data-nvu-desktop] .nvu-work-portrait > * { margin-block: 0 !important; }
   html[data-nvu-desktop] .nvu-work-portrait .nvu-current-back { position: fixed !important; top: var(--dk-st) !important; left: calc(186px + var(--dk-sl)) !important; z-index: 56 !important; display: flex !important; align-items: center !important; gap: 12px !important; width: auto !important; height: var(--dk-bar) !important; margin: 0 !important; padding: 0 !important; background: none !important; }
   html[data-nvu-desktop] .nvu-work-portrait .nvu-current-back h2 { flex: none !important; width: auto !important; margin: 0 14px 0 0 !important; font-size: 22px !important; line-height: 30px !important; }
@@ -79,16 +83,37 @@
   html[data-nvu-desktop] .nvu-work-tools > button { display: inline-flex !important; align-items: center !important; gap: 8px !important; width: auto !important; height: 34px !important; padding: 0 14px 0 11px !important; font: 600 13px/18px var(--rh-ui, inherit) !important; white-space: nowrap !important; }
   html[data-nvu-desktop] .nvu-work-tools > button::after { content: "Fila operacional" !important; position: static !important; width: auto !important; height: auto !important; background: none !important; color: var(--opg-text, currentColor) !important; }
   html[data-nvu-desktop] .nvu-work-tools > button:nth-child(2)::after { content: "Viagens" !important; }
-  html[data-nvu-desktop] .nvu-current-work-body:not([hidden]) { display: flex !important; align-items: stretch !important; gap: 24px !important; min-height: 0 !important; }
+  html[data-nvu-desktop] .nvu-current-work-body:not([hidden]) { display: flex !important; align-items: center !important; gap: 24px !important; min-height: 0 !important; }
   html[data-nvu-desktop] .nvu-current-work-body > * { margin: 0 !important; min-width: 0 !important; }
   html[data-nvu-desktop] .nvu-current-work-body > :first-child { flex: 1 1 0 !important; gap: 0 !important; }
-  html[data-nvu-desktop] .nvu-current-work-body > :first-child > * { margin: 0 !important; }
+  html[data-nvu-desktop] .nvu-current-work-body > :first-child > :not([data-testid="driver-rewards-entry"]) { margin: 0 !important; }
   html[data-nvu-desktop] .nvu-current-work-body > :nth-child(2):not(:has(> *)) { display: none !important; }
   html[data-nvu-desktop] .nvu-current-work-body > :nth-child(2):has(> *) { flex: 0 0 320px !important; height: var(--tw-h) !important; }
   html[data-nvu-desktop] .nvu-current-work-body > :nth-child(2) > * { margin: 0 !important; height: 100% !important; overflow-y: auto !important; }
-  html[data-nvu-desktop] .nvu-current-work-body .nvu-driver-op-card { position: relative !important; display: flex !important; flex-direction: column !important; justify-content: center !important; gap: 18px !important; height: var(--tw-h) !important; margin: 0 !important; padding: 22px 26px 22px calc(50% + 18px) !important; overflow-y: auto !important; }
-  html[data-nvu-desktop] .nvu-work-portrait .nvu-driver-op-card > * { flex: none !important; margin: 0 !important; width: 100% !important; }
-  html[data-nvu-desktop] .nvu-work-portrait .nvu-driver-op-card > .nvu-edge-light { position: absolute !important; }
-  html[data-nvu-desktop] .nvu-work-portrait .nvu-driver-op-card > .nvu-driver-op-photo { position: absolute !important; top: 20px !important; bottom: 20px !important; left: 20px !important; width: calc(50% - 26px) !important; height: auto !important; min-height: 0 !important; max-height: none !important; aspect-ratio: auto !important; }
-  html[data-nvu-desktop] .nvu-work-detail { height: min(600px, calc(var(--dk-h) - 16px)) !important; overflow-y: auto !important; margin: 0 !important; }
+  /* cartão da operação (aqui e em Atividade): nome no topo; foto larga e baixa; ao lado, na mesma altura, veículo, números e ações */
+  html[data-nvu-desktop] .nvu-driver-op-card[data-desk] { position: relative !important; display: grid !important; grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr) !important; align-items: stretch !important; gap: 16px 28px !important; width: 100% !important; height: auto !important; margin: 0 !important; padding: 18px 24px 22px !important; }
+  html[data-nvu-desktop] .nvu-op-head { grid-column: 1 / -1 !important; display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 18px !important; min-width: 0 !important; padding-bottom: 12px !important; border-bottom: 1px solid var(--gx-line, rgba(127,150,150,.2)) !important; }
+  html[data-nvu-desktop] .nvu-op-head > div { flex: none !important; display: flex !important; gap: 10px !important; }
+  html[data-nvu-desktop] .nvu-op-head > .nvu-central-operation-name { flex: 0 1 auto !important; min-width: 0 !important; max-width: none !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; font: italic 800 23px/30px var(--rh-saira, "Saira NVU", sans-serif) !important; font-stretch: 84% !important; text-transform: uppercase !important; text-align: left !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
+  html[data-nvu-desktop] .nvu-op-media { min-width: 0 !important; display: flex !important; flex-direction: column !important; gap: 14px !important; }
+  html[data-nvu-desktop] .nvu-op-media > .nvu-driver-op-photo { position: relative !important; flex: 1 1 0 !important; width: 100% !important; height: auto !important; min-height: min(300px, max(150px, calc(var(--dk-h) - 290px))) !important; max-height: 380px !important; margin: 0 !important; aspect-ratio: auto !important; }
+  html[data-nvu-desktop] .nvu-identity-stack .nvu-op-media > .nvu-driver-op-photo { min-height: min(260px, max(140px, calc(var(--dk-h) - 440px))) !important; }
+  html[data-nvu-desktop] .nvu-op-side > .nvu-central-vehicle-line { display: flex !important; align-items: center !important; gap: 14px !important; padding: 10px 14px !important; min-height: 60px !important; border: 1px solid var(--gx-line, rgba(127,150,150,.2)) !important; border-radius: 12px !important; background: rgba(127,150,150,.06) !important; }
+  html[data-nvu-desktop] .nvu-op-side .nvu-central-vehicle-name { flex: 1 1 0 !important; min-width: 0 !important; }
+  html[data-nvu-desktop] .nvu-op-side .nvu-central-vehicle-name > strong { font-size: 16px !important; line-height: 21px !important; }
+  html[data-nvu-desktop] .nvu-op-side { min-width: 0 !important; display: flex !important; flex-direction: column !important; justify-content: space-between !important; gap: 14px !important; }
+  html[data-nvu-desktop] .nvu-op-side > * { flex: none !important; width: 100% !important; margin: 0 !important; }
+  html[data-nvu-desktop] [data-testid="driver-rewards-entry"] { width: min(360px, 100%) !important; margin: 0 0 14px !important; padding: 10px 16px !important; border: 1px solid var(--gx-edge, rgba(127,150,150,.24)) !important; border-radius: 12px 0 12px 0 !important; corner-shape: bevel !important; background: rgba(127,150,150,.07) !important; }
+  html[data-nvu-desktop] .nvu-work-detail { width: 100% !important; max-width: 860px !important; align-self: center !important; height: min(600px, calc(var(--dk-h) - 16px)) !important; overflow-y: auto !important; margin: 0 !important; }
+  /* Android deitado (pouca altura): Carteira e cartão mais baixos para caberem juntos, com respiro; a escolha do modo ocupa o lugar do
+     veículo e do status enquanto está aberta ("Voltar" os traz de volta). */
+  @media (max-height: 700px) {
+    html[data-nvu-desktop] [data-testid="driver-rewards-entry"] { margin-bottom: 10px !important; padding-block: 5px !important; }
+    html[data-nvu-desktop] .nvu-driver-op-card[data-desk] { gap: 10px 24px !important; padding: 12px 20px 14px !important; }
+    html[data-nvu-desktop] .nvu-op-head { padding-bottom: 7px !important; }
+    html[data-nvu-desktop] .nvu-op-side { gap: 10px !important; }
+    html[data-nvu-desktop] .nvu-op-side > .nvu-central-vehicle-line { min-height: 54px !important; padding-block: 6px !important; }
+    html[data-nvu-desktop] .nvu-op-media > .nvu-driver-op-photo { min-height: 210px !important; }
+    html[data-nvu-desktop] .nvu-driver-op-card[data-desk][data-pro-invite="true"] .nvu-op-side > :is(.nvu-central-vehicle-line, .nvu-driver-status-row) { display: none !important; }
+  }
 }

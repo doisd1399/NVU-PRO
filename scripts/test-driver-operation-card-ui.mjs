@@ -87,7 +87,7 @@ try {
         icon: { fill: getComputedStyle(icon).fill, color: getComputedStyle(icon).color }, accent: getComputedStyle(q('[data-testid="accent-probe"]')).color, reflection: { name: getComputedStyle(button, "::after").animationName, duration: getComputedStyle(button, "::after").animationDuration },
         cardBg: getComputedStyle(card).backgroundColor, pageBg: getComputedStyle(page).backgroundColor, border: getComputedStyle(card).borderTopWidth + " " + getComputedStyle(card).borderTopColor,
         title: heading.querySelector("h1").textContent, descriptionSize: getComputedStyle(heading.querySelector("p")).fontSize,
-        infoInLine: Boolean(line.querySelector('button[aria-label="Informações da operação em andamento"]')),
+        head: box(q(".nvu-op-head")), infoInHead: Boolean(q('.nvu-op-head button[aria-label="Informações da operação em andamento"]')), name: q(".nvu-op-head > .nvu-central-operation-name").textContent, trailerCut: (n => n.scrollWidth > n.clientWidth + 1)(q(".nvu-central-vehicle-name small")),
         overflow: document.documentElement.scrollWidth > innerWidth };
     });
     const tag = `${dark ? "dark" : "light"} ${width}`;
@@ -98,7 +98,7 @@ try {
     assert.match(cut[0], /^polygon/, tag);
     assert.equal(cut[1], "0px", tag);
     const b = m.boxes;
-    assert(b.photo.top < b.line.top && b.line.top < b.stats.top && b.stats.top < b.button.top && b.button.top < b.time.top && b.time.top < b.status.top, `${tag}: order photo > vehicle > figures > start > time > status`);
+    assert(m.head.top < b.photo.top && b.photo.top < b.line.top && b.line.top < b.stats.top && b.stats.top < b.button.top && b.button.top < b.time.top && b.time.top < b.status.top, `${tag}: order name > photo > vehicle > figures > start > time > status`);
     assert(b.time.top >= b.button.bottom - .5 && b.time.top - b.button.bottom <= 16, `${tag}: the remaining time sits below the start button`);
     // The remaining-time line: icon, label and value on one centre line, and the group centred in the card.
     assert(Math.max(...m.remaining.cys) - Math.min(...m.remaining.cys) <= 1.2, `${tag}: icon, label and value are vertically aligned ${m.remaining.cys}`);
@@ -118,7 +118,9 @@ try {
     assert.equal(m.reflection.duration, "3s");
     assert.equal(m.title, "Painel do motorista");
     assert.equal(m.descriptionSize, "10px", `${tag}: page description is a little smaller`);
-    assert(m.infoInLine, `${tag}: the (i) button is in the vehicle line`);
+    assert(m.infoInHead, `${tag}: the (i) button is beside the operation name`);
+    assert.equal(m.name, "BLS - 150", `${tag}: operation name on top`);
+    assert(!m.trailerCut, `${tag}: the trailer is not cut by the operation name anymore`);
     assert(!m.overflow, `${tag}: no horizontal overflow`);
     // The card is visible against the page in both themes (before, in the light theme it had the page colour).
     assert(distance(m.cardBg, m.pageBg) >= (dark ? 8 : 6) || /[1-9]/.test(m.border.split(" ")[0]), `${tag}: card ${m.cardBg} vs page ${m.pageBg}`);

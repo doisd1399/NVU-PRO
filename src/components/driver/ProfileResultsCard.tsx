@@ -1,6 +1,7 @@
 import React, { useId, useMemo, useState } from "react";
 import { BarChart3, ChevronDown } from "lucide-react";
 import type { NormalizedTrip } from "../../lib/tripNormalizer";
+import { Sheet } from "../AssistantPanels";
 import { DriverResults } from "./DriverResults";
 
 /**
@@ -23,4 +24,13 @@ export function ProfileResultsCard({ getTrips, loading }: { getTrips: () => Norm
       </div>
     </div>}
   </section>;
+}
+
+/** Computador: os mesmos resultados, abertos por um ícone ao lado da empresa. */
+export function ProfileResultsButton({ getTrips, loading }: { getTrips: () => NormalizedTrip[]; loading: boolean }) {
+  const [open, setOpen] = useState(false);
+  const trips = useMemo(() => open ? getTrips() : [], [open, getTrips]);
+  return <><button type="button" aria-haspopup="dialog" data-nvu-profile-results onClick={() => setOpen(true)}>
+    <BarChart3 size={20} strokeWidth={1.7} aria-hidden="true" /><span>Resultados</span><small>Semana e mês</small></button>
+    {open && <Sheet className="nvu-gx-sheet" title="Resultados" subtitle="Ganhos e viagens por período" onClose={() => setOpen(false)}><DriverResults trips={trips} loading={loading} /></Sheet>}</>;
 }

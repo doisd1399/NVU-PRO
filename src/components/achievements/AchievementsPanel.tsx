@@ -86,18 +86,16 @@ export function AchievementsSection({ kind, subjectId }: { kind: AchievementKind
   return <AchievementsPanel view={view} kind={kind} />;
 }
 
-/** Bloco público no perfil: poucas medalhas e "Ver todas". */
-export function ProfileAchievementsCard({ kind, subjectId }: { kind: AchievementKind; subjectId: string | undefined | null }) {
-  const { status, view } = useAchievementProfile(kind, subjectId);
+function AchievementsSheet({ view, kind, onClose }: { view: AchievementsView; kind: AchievementKind; onClose: () => void }) {
+  return <Sheet className="nvu-gx-sheet" title="Conquistas" subtitle={kind === "company" ? "Conquistas e metas da empresa" : "Conquistas e metas do motorista"} onClose={onClose}><AchievementsPanel view={view} kind={kind} /></Sheet>;
+}
+
+/** Computador: as conquistas do perfil abrem por um ícone. */
+export function ProfileAchievementsButton({ kind, subjectId }: { kind: AchievementKind; subjectId: string | undefined | null }) {
+  const { view } = useAchievementProfile(kind, subjectId);
   const [open, setOpen] = React.useState(false);
-  const top = React.useMemo(() => view.cards.filter(c => c.unlocked).sort((a, b) => b.tier - a.tier || (b.lastAt ?? 0) - (a.lastAt ?? 0)).slice(0, 6), [view]);
   if (!subjectId) return null;
-  return <section className="nvu-ach nvu-ach-compact" data-testid="profile-achievements" aria-label="Conquistas">
-    <header><Trophy size={19} strokeWidth={1.7} aria-hidden /><h3>Conquistas</h3><span>{view.medalsUnlocked} de {view.cards.length}</span></header>
-    {top.length > 0
-      ? <ul className="nvu-ach-medals">{top.map(card => <li key={card.id} title={`${card.title} · ${card.tierLabel}`}><AchievementMedal card={card} size={42} /><small>{card.title}</small></li>)}</ul>
-      : <p className="nvu-ach-empty">{status === "loading" ? "Carregando conquistas…" : "Nenhuma conquista ainda."}</p>}
-    <button type="button" className="nvu-ach-more" onClick={() => setOpen(true)}>Ver todas as conquistas e metas</button>
-    {open && <Sheet className="nvu-gx-sheet" title="Conquistas" subtitle={kind === "company" ? "Conquistas e metas da empresa" : "Conquistas e metas do motorista"} onClose={() => setOpen(false)}><AchievementsPanel view={view} kind={kind} /></Sheet>}
-  </section>;
+  return <><button type="button" aria-haspopup="dialog" data-testid="profile-achievements" onClick={() => setOpen(true)}>
+    <Trophy size={20} strokeWidth={1.7} aria-hidden /><span>Conquistas</span><small>{view.medalsUnlocked} de {view.cards.length}</small></button>
+    {open && <AchievementsSheet view={view} kind={kind} onClose={() => setOpen(false)} />}</>;
 }

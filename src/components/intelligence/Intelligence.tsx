@@ -15,7 +15,7 @@ import { VehicleSilhouette, VehicleTypeSheet, VehicleTypeTiles } from "../fleet/
 import { OperationalQueuesManager } from "../admin/OperationalQueuesManager";
 import { queueError } from "../operations/OperationalQueueUI";
 import type { DriverQueueView, OperationalQueue, QueueCatalog } from "../../../functions/src/operationalQueueModel";
-import { kinds, labels, type FleetRule, type Transport } from "../../../functions/src/intelligenceModel";
+import { bodyLabel, kinds, labels, type FleetRule, type Transport } from "../../../functions/src/intelligenceModel";
 import { Avatar, KindCounts, LinkRow, Pick, RoadLines, Section, Segments, Stepper, Stop, SwitchRow } from "./parts";
 import { initial, move, pad, plural, readDraft, STEPS, toggle, type Draft } from "./missionDraft";
 import { MissionWizard } from "./MissionWizard";
@@ -345,5 +345,5 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
 /** "Carreta · Sider" vira "Sider": o desenho ao lado já diz o tipo. */
 function shortName(name?: string) {
   const label = Object.values(labels).find((l) => name?.startsWith(l + " · "));
-  return label ? name!.slice(label.length + 3) : name || "Operação";
+  return label ? bodyLabel(name!.slice(label.length + 3)) : name || "Operação";
 }

@@ -14,7 +14,9 @@ export type DriverDecision = {
 };
 export type Plan = { repeat: boolean; decisions: DriverDecision[] };
 export const labels = { truck: "Truck", carreta: "Carreta", onibus: "Ônibus" };
-export const bodies = ["Baú", "Carga aberta"];
+/** Carrocerias do Truck. "Carga aberta" é o nome gravado nas missões desde o início; na tela ela se chama "Aberta". */
+export const bodies = ["Baú", "Carga aberta", "Caçamba"];
+export const bodyLabel = (body: string) => (body === "Carga aberta" ? "Aberta" : body);
 export const kinds = Object.keys(labels) as Transport[];
 export type Work = {
   kind: Transport;

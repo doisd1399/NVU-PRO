@@ -61,4 +61,10 @@ assert.match(reports, /if \(landscapeReports\) \{[\s\S]*?<ReportCarousel count=\
 assert.match(carousel, /aria-roledescription="carrossel"/, "carousel is announced as a carousel");
 assert.match(carousel, /nvu-report-carousel-dot/, "carousel shows a page indicator");
 assert.match(adaptive, /\.nvu-report-carousel-track \{[^}]*scroll-snap-type: x mandatory;/s, "carousel snaps card by card");
+// Computador e Android deitado: a dock e o cabeçalho da moldura ficam acima do Ranking aberto pela dock (sobreposição).
+const frame = read("src/styles/desktop/frame.css"), overlay = Number(read("src/App.tsx").match(/nvu-ranking-overlay fixed inset-0 z-\[(\d+)\]/)[1]);
+for (const part of ["body \\.nvu-workspace-dock-region", "\\.nvu-workspace-shell > header"]) {
+  const rule = frame.match(new RegExp(`:is\\(\\.nvu-ranking-open, \\.nvu-pager-ranking\\) ${part} \\{ z-index: (\\d+) !important`));
+  assert.ok(rule && Number(rule[1]) > overlay, `${part}: must stay above the ranking overlay (${overlay})`);
+}
 console.log("HORIZONTAL_R2_PASS");

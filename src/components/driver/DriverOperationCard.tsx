@@ -3,7 +3,7 @@ import { ChartNoAxesColumnIncreasing, Download, ImagePlus, Info, X } from "lucid
 import "../admin/management/ManagementDashboard.css";
 import "./DriverOperationCard.css";
 import { CachedImage } from "../common/CachedImage";
-import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
+import { useDesktopLayout, useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 import { OperationProgressBar } from "../common/OperationProgressBar";
 import { DriverOperationTiming } from "./DriverOperationTiming";
 import { DriverStatusRow } from "./DriverStatusRow";
@@ -48,12 +48,13 @@ export type DriverOperationCardProps = {
 
 /**
  * The driver's current operation, drawn with the same card as "Trabalhos ativos" of the company panel (same classes and
- * styles) minus the driver row: the driver already is on his own page. Order: vehicle photo, vehicle line, figures and
- * progress, start button, remaining time, availability.
+ * styles) minus the driver row: the driver already is on his own page. Order: operation name (with its info and results
+ * buttons), vehicle photo, vehicle line, figures and progress, start button, remaining time, availability.
  */
 export function DriverOperationCard({ photo, info, results, finish, notice, partnership, vehicle, progress, sync, timing, status, layout = "stack", side, proInvite }: DriverOperationCardProps) {
   // Deitado ou tela larga: o status desce para a coluna da foto. Em pé, continua no fim do cartão.
   const statusInMedia = useHorizontalLayout() && layout === "split";
+  const desktop = useDesktopLayout();
   const photoBlock = <>
     <input ref={photo.inputRef} type="file" accept="image/*" className="hidden" onChange={photo.onFileSelected} />
     <button type="button" className="nvu-central-vehicle-photo nvu-driver-op-photo nvu-driver-vehicle-photo" disabled={photo.busy || !photo.canEdit}
@@ -145,17 +146,24 @@ export function DriverOperationCard({ photo, info, results, finish, notice, part
     </section>;
   }
 
+  // Computador (e Android deitado): nome da operação no topo, foto larga e baixa de um lado; veículo, números e ações do outro, na mesma altura.
+  if (desktop) return <section className="order-3 nvu-driver-op-card nvu-central-palette nvu-central-operation" data-desk="" data-pro-invite={showProPanel ? "true" : "false"} aria-label="Operação atual" data-testid="driver-operation-card">
+    <span className="nvu-edge-light" aria-hidden="true" />
+    <header className="nvu-op-head">{operationName}<div>{infoButton}{resultsButton}</div></header>
+    <div className="nvu-op-media">{photoBlock}</div>
+    <div className="nvu-op-side">
+      <div className="nvu-central-vehicle-line nvu-current-operation-vehicle">{paintButton}{vehicleName}</div>
+      {figures}
+      {metrics}
+    </div>
+  </section>;
+
   return <section className="order-3 nvu-driver-op-card nvu-central-palette nvu-central-operation mb-3 sm:mb-4 mt-0" data-pro-invite={showProPanel ? "true" : "false"} aria-label="Operação atual" data-testid="driver-operation-card">
     <span className="nvu-edge-light" aria-hidden="true" />
+    <header className="nvu-op-head">{operationName}<div>{infoButton}{resultsButton}</div></header>
     {photoBlock}
     {figures}
-    <div className="nvu-central-vehicle-line nvu-current-operation-vehicle">
-      {paintButton}
-      {vehicleName}
-      {infoButton}
-      {resultsButton}
-      {operationName}
-    </div>
+    <div className="nvu-central-vehicle-line nvu-current-operation-vehicle">{paintButton}{vehicleName}</div>
     {metrics}
   </section>;
 }

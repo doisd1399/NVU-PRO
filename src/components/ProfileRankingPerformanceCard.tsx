@@ -1,9 +1,10 @@
-import { ProfileResultsCard } from "./driver/ProfileResultsCard";
+import { ProfileResultsButton } from "./driver/ProfileResultsCard";
 import { ModalSelect } from "./ui/ModalSelect";
+import { Sheet } from "./AssistantPanels";
 import React, { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { DriverProfileSummary, type FigureStability, type ProfilePresentation, type RankingFigures } from "./driver/DriverProfileSummary";
 import { useStableFigures } from "../hooks/useStableFigures";
-import { ProfileAchievementsCard } from "./achievements/AchievementsPanel";
+import { ProfileAchievementsButton } from "./achievements/AchievementsPanel";
 import { buildConfirmedHistory, describeHistoryRow, type HistoryPeriod } from "../lib/rankingHistoryPeriods";
 import { CompanyProfileSummary } from "./CompanyProfileSummary";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -11,7 +12,6 @@ import { useRankingFilterStore } from "../context/AppContext";
 import {
   Banknote,
   CalendarDays,
-  ChevronDown,
   ChevronRight,
   History,
   Package,
@@ -545,34 +545,41 @@ export const ProfileRankingPerformanceCard = React.memo(
         </ModalSelect>
       </label>
     );
+    const historyIntro = <p className="text-xs text-slate-500 dark:text-nvu-muted mt-2">
+      Período atual (parcial) e {periodType === "mes" ? "meses encerrados" : "semanas encerradas"} com classificação confirmada · {scopeLabels[scope]}
+    </p>;
     const historyCard = (
-      <section className={presentation ? "nvu-profile-history" : cardClass} data-nvu-profile-history>
+      <section className={cardClass} data-nvu-profile-history>
         <button type="button" aria-expanded={historyOpen} aria-controls={historyId}
-          onClick={() => setHistoryOpen((open) => !open)}
-          className={presentation ? "nvu-profile-history-toggle" : "w-full flex items-center justify-between gap-3 text-left"}>
-          {presentation && <History size={19} aria-hidden="true"/>}
-          <h3 className={presentation ? undefined : "text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-nvu-text-soft"}>Histórico de classificação</h3>
-          {presentation ? <ChevronDown size={17} aria-hidden="true"/> : <ChevronRight size={18}
-            className={cn("text-slate-500 transition-transform", historyOpen && "rotate-90")} aria-hidden="true"/>}
+          onClick={() => setHistoryOpen((open) => !open)} className="w-full flex items-center justify-between gap-3 text-left">
+          <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-nvu-text-soft">Histórico de classificação</h3>
+          <ChevronRight size={18} className={cn("text-slate-500 transition-transform", historyOpen && "rotate-90")} aria-hidden="true"/>
         </button>
-        {(!presentation || historyOpen) && <div id={historyId} className={presentation ? "nvu-profile-history-content" : undefined}>
-          <p className="text-xs text-slate-500 dark:text-nvu-muted mt-2">
-            Período atual (parcial) e {periodType === "mes" ? "meses encerrados" : "semanas encerradas"} com classificação confirmada · {scopeLabels[scope]}
-          </p>
+        <div id={historyId}>
+          {historyIntro}
           {historyOpen && <RankingHistory query={{ ...query, enabled: true }} periods={history} />}
-        </div>}
+        </div>
       </section>
     );
+
+    // Três ícones junto da empresa (ao lado no computador, logo abaixo em pé) abrem conquistas, resultados e classificação em folhas.
+    const achievementsKind = presentation?.kind === "company" ? "company" : "driver";
+    const shortcuts = summaryView && presentation ? <div className="nvu-profile-shortcuts" role="group" aria-label="Conquistas, resultados e classificação">
+      <ProfileAchievementsButton kind={achievementsKind} subjectId={props.participantId} />
+      {presentation.results && <ProfileResultsButton getTrips={presentation.results.getTrips} loading={presentation.results.loading} />}
+      <button type="button" aria-haspopup="dialog" data-nvu-profile-history onClick={() => setHistoryOpen(true)}>
+        <History size={20} strokeWidth={1.7} aria-hidden="true" /><span>Classificação</span><small>Histórico</small></button>
+      {historyOpen && <Sheet className="nvu-gx-sheet" title="Histórico de classificação" onClose={() => setHistoryOpen(false)}>
+        {historyIntro}<RankingHistory query={{ ...query, enabled: true }} periods={history} /></Sheet>}
+    </div> : null;
 
     return (
       <div className={cn(presentation ? "space-y-3 sm:space-y-4 w-full" : "space-y-4 sm:space-y-5 w-full", (presentation || props.hideScopeSelector) && "nvu-profile-ranking-layout")} data-nvu-profile-view={presentation?.view}>
         {summaryView && presentation ? <>
           {presentation.kind === "company"
             ? <CompanyProfileSummary presentation={presentation} periodControl={periodControl} trips={props.ownTrips} loading={Boolean(props.ownTripsLoading)} start={range.start} end={range.end} figures={rankingFigures} stability={props.stability}/>
-            : <DriverProfileSummary presentation={presentation} periodControl={periodControl} trips={props.ownTrips} loading={Boolean(props.ownTripsLoading)} start={range.start} end={range.end} figures={rankingFigures}/>}
-          {historyCard}
-          <ProfileAchievementsCard kind={presentation.kind === "company" ? "company" : "driver"} subjectId={props.participantId} />
-          {presentation.results && <ProfileResultsCard getTrips={presentation.results.getTrips} loading={presentation.results.loading}/>}
+            : <DriverProfileSummary presentation={presentation} periodControl={periodControl} trips={props.ownTrips} loading={Boolean(props.ownTripsLoading)} start={range.start} end={range.end} figures={rankingFigures} shortcuts={shortcuts}/>}
+          {presentation.kind === "company" && shortcuts}
         </> : <>
         {!props.companyProfile && !props.hideScopeSelector && !presentation && (
           <div

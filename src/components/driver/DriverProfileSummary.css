@@ -71,3 +71,14 @@
 .nvu-profile-results-scroll::-webkit-scrollbar { width: 5px; }
 .nvu-profile-results-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: var(--driver-line, #e2e3e4); }
 .nvu-profile-results-scroll:focus-visible { outline: 2px solid var(--driver-accent, #0f7680); outline-offset: 2px; border-radius: 8px; }
+/* Atalhos do Resumo: Conquistas, Resultados e Classificação. Em pé ficam numa linha abaixo da empresa; no computador, ao lado (desktop/pages.css). */
+.nvu-profile-company-row { display: grid; gap: 12px; }
+.nvu-profile-shortcuts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.nvu-profile-shortcuts > button { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 84px; padding: 10px 4px; border: 1px solid var(--gx-edge, var(--driver-line, #e2e3e4)); border-radius: 12px 0 12px 0; corner-shape: bevel; background: var(--gx-panel, var(--driver-paper, #fff)); color: var(--driver-text, #171717); text-align: center; }
+.nvu-profile-shortcuts > button > svg { margin-bottom: 3px; color: var(--gx-teal, var(--driver-accent, #0f7680)); }
+.nvu-profile-shortcuts > button > span { max-width: 100%; font-size: 12.5px; font-weight: 700; line-height: 17px; }
+.nvu-profile-shortcuts > button > small { max-width: 100%; font-size: 11px; line-height: 15px; color: var(--gx-muted, var(--driver-muted, #66696c)); }
+/* Celular em pé: a foto do veículo tem a mesma largura e proporção do cartão da operação atual (DriverOperationCard). */
+@media (orientation: portrait) and (max-width: 767px) {
+  .nvu-profile-summary-card > .nvu-profile-summary-photo { width: auto; margin-inline: -2px; aspect-ratio: 2.3; border-width: 0; border-radius: 12px; }
+}

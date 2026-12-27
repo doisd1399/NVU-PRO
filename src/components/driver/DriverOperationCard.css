@@ -6,6 +6,11 @@
 .nvu-driver-op-card { background: var(--central-paper); border: 1px solid var(--central-line); box-shadow: 0 1px 3px rgb(24 35 50 / .07); }
 .dark .nvu-driver-op-card { background: var(--central-card); border-color: transparent; box-shadow: none; }
 
+/* Nome da operação no topo, com informações e resultados à direita (em pé; no computador, desktop/driver.css). */
+.nvu-driver-op-card > .nvu-op-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.nvu-driver-op-card > .nvu-op-head > div { display: flex; flex: none; gap: 8px; }
+html:root body .nvu-driver-op-card > .nvu-op-head > .nvu-central-operation-name { flex: 0 1 auto; min-width: 0; max-width: none; padding: 0 2px 0 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; font: italic 800 19px/26px var(--rh-saira, "Saira NVU", sans-serif); font-stretch: 84%; text-align: left; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* Vehicle photo is a button: tap to add or replace it. */
 .nvu-driver-op-photo { display: flex; align-items: center; justify-content: center; width: 100%; padding: 0; border: 0; color: var(--central-muted); cursor: pointer; }
 .nvu-driver-op-photo:disabled { cursor: wait; }
@@ -182,3 +187,12 @@ html:root body .nvu-current-back .nvu-work-tools button { position:relative; }
 .nvu-current-op-title[data-results] > .nvu-central-operation-name { max-width: calc(100% - 78px); }
 .nvu-current-op-title > .nvu-central-results-button, .nvu-current-operation-vehicle > .nvu-central-results-button { flex: none; }
 .nvu-work-detail-close { display: grid; place-items: center; width: 30px; height: 30px; margin-left: auto; border-radius: 8px; color: var(--central-muted); }
+
+/* Celular em pé: a Carteira (faixa baixa e chanfrada, como no computador), a capa e o cartão da operação cabem juntos acima da dock. */
+@media (orientation: portrait) and (max-width: 767px) {
+  .nvu-profile-stack:has(> .nvu-driver-surface > .nvu-ops-card-panel[data-nvu-panel-active="true"] .nvu-work-portrait) > .nvu-operation-hero { min-height: 0 !important; height: clamp(calc(180px + var(--nvu-safe-top, 0px)), calc(100svh - 622px - var(--nvu-safe-bottom, 0px)), calc(300px + var(--nvu-safe-top, 0px))) !important; }
+  .nvu-profile-stack:has(> .nvu-driver-surface > .nvu-ops-card-panel[data-nvu-panel-active="true"] .nvu-work-portrait [data-testid="driver-rewards-entry"]) > .nvu-operation-hero { height: clamp(calc(170px + var(--nvu-safe-top, 0px)), calc(100svh - 672px - var(--nvu-safe-bottom, 0px)), calc(300px + var(--nvu-safe-top, 0px))) !important; }
+  /* capa mais baixa: o enquadramento sobe para o rosto do motorista não ser cortado */
+  .nvu-profile-stack:has(> .nvu-driver-surface > .nvu-ops-card-panel[data-nvu-panel-active="true"] .nvu-work-portrait) > .nvu-operation-hero .nvu-profile-hero-media img { object-position: 50% 12% !important; }
+  html:root body .nvu-driver-surface [data-testid="driver-rewards-entry"] { margin-bottom: 10px !important; padding: 7px 14px !important; border: 1px solid var(--gx-edge, var(--driver-line, rgba(127,150,150,.24))) !important; border-radius: 12px 0 12px 0 !important; corner-shape: bevel; background: rgba(127,150,150,.07) !important; box-shadow: none !important; }
+}

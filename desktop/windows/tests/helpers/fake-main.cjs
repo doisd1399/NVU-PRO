@@ -43,7 +43,7 @@ function createWorld(dir, overrides = {}) {
   const screen = Object.assign(new EventEmitter(), { getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 1100, height: 750 } }], getCursorScreenPoint: () => ({ x: 50, y: 50 }) });
   class BrowserWindow extends Window { constructor(options) { super(options); this.options = options; this.failLoad = !!state.failLoad && windows.length === 0; windows.push(this); } }
   const web = path.resolve(__dirname, '../../../../dist');
-  const electron = { app, BrowserWindow, screen, protocol: { registerSchemesAsPrivileged() {}, handle() {} }, session: { defaultSession: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {} } },
+  const electron = { app, BrowserWindow, screen, protocol: { registerSchemesAsPrivileged() {}, handle() {} }, session: { defaultSession: { webRequest: { onHeadersReceived(filter, listener) { state.photoAccess = { filter, listener }; } }, setPermissionRequestHandler() {}, setPermissionCheckHandler() {} } },
     ipcMain: { handle: (name, callback) => handlers.set(name, callback) }, globalShortcut: { register: (key, callback) => { if (state.shortcutBusy) return false; shortcuts.set(key, callback); return true; }, unregister: key => shortcuts.delete(key), unregisterAll() {} },
     shell: { openExternal: async url => opened.push(url), openPath: async p => { opened.push('path:' + p); return ''; } },
     dialog: { showErrorBox: (_, error) => errors.push(error), showMessageBox: async (...args) => { const options = args.at(-1); boxes.push(options); const next = state.boxAnswers.shift(); const leave = options.buttons?.indexOf('Sair'); return { response: next ?? (leave >= 0 ? leave : state.confirm) }; }, showOpenDialog: async () => ({ canceled: true }) },

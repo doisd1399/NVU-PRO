@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Copy, Pencil, Plus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Copy, Pencil, Plus, Truck, X } from "lucide-react";
 import type { QueueCatalog } from "../../../functions/src/operationalQueueModel";
-import { bodies, kinds, labels, ordered, type FleetRule, type Target, type Transport, type Work } from "../../../functions/src/intelligenceModel";
+import { bodies, bodyLabel, kinds, labels, ordered, type FleetRule, type Target, type Transport, type Work } from "../../../functions/src/intelligenceModel";
 import { VehicleSilhouette, VehicleTypeSheet } from "../fleet/VehicleType";
+import { FleetSheet } from "./FleetSheet";
 import { SortHandle, Sortable } from "../common/Sortable";
 import { DesktopSteps } from "../desktop/DesktopExtras";
 import { Avatar, Pick, Section, Segments, Stepper, Stop, SwitchRow, Tick } from "./parts";
@@ -17,11 +18,10 @@ const HINTS = [
   "Cada motorista avança no próprio ritmo.",
   "Arraste para mudar a ordem que cada motorista vai seguir.",
 ];
-const BODIES_HINT: Record<Transport, string> = { truck: "Baú e carga aberta", carreta: "Usa os reboques cadastrados", onibus: "Passageiros" };
-const NONE: Record<Transport, string> = { truck: "Nenhum truck na frota", carreta: "Nenhuma carreta na frota", onibus: "Nenhum ônibus na frota" };
+const BODIES_HINT: Record<Transport, string> = { truck: "Baú, Aberta e Caçamba", carreta: "Usa os reboques cadastrados", onibus: "Passageiros" };
 const SHOWN = 6, ROUTE_SHOWN = 4;
 
-export function MissionWizard({ draft: d, setDraft, catalog: cat, bus, typeOf, setType, createAsset, onExit, onSubmit, enable, approved, setApproved, photoOf }: {
+export function MissionWizard({ draft, setDraft, catalog: cat, bus, typeOf, setType, createAsset, onExit, onSubmit, enable, approved, setApproved, photoOf }: {
   draft: Draft; setDraft: (draft: Draft) => void; catalog: QueueCatalog; bus: boolean;
   typeOf: (vehicleId: string) => Transport | "";
   setType: (vehicleId: string, type: Transport) => Promise<void>;
@@ -32,19 +32,23 @@ export function MissionWizard({ draft: d, setDraft, catalog: cat, bus, typeOf, s
   photoOf: (driverId: string) => string | undefined;
 }) {
   const [tab, setTab] = useState<Transport | "">(""), [asking, setAsking] = useState(""), [adding, setAdding] = useState<"" | "vehicle" | "trailer">("");
-  const [model, setModel] = useState(""), [all, setAll] = useState(false);
+  const [model, setModel] = useState(""), [all, setAll] = useState(false), [fleetOpen, setFleetOpen] = useState(false);
+  const [fresh, setFresh] = useState("");
+  const vehiclesOf = (k: Transport) => cat.vehicles.filter((v) => typeOf(v.id) === k);
+  /** Tipo de transporte só existe na missão com veículo cadastrado nele: um rascunho antigo perde o tipo que saiu da frota. */
+  const alive = bus ? draft.types : draft.types.filter((k) => vehiclesOf(k).length > 0);
+  const d = alive.length === draft.types.length ? draft : sequenced({ ...draft, types: alive, operations: [], step: alive.length ? draft.step : 1 });
   const latest = useRef(d); latest.current = d;
   const patch = (part: Partial<Draft>) => setDraft({ ...latest.current, ...part });
 
   const step = Math.min(STEPS, Math.max(1, d.step));
   const types = kinds.filter((k) => d.types.includes(k));
-  const vehiclesOf = (k: Transport) => cat.vehicles.filter((v) => typeOf(v.id) === k);
   const untyped = cat.vehicles.filter((v) => !typeOf(v.id));
-  /** Só os tipos que a frota tem. Todos aparecem apenas quando nenhum veículo tem tipo ainda (frota vazia ou sem tipos). */
-  const offered = kinds.filter((k) => (bus ? k === "onibus" : !!vehiclesOf(k).length || d.types.includes(k) || !kinds.some((j) => vehiclesOf(j).length)));
+  /** Só os tipos com veículo cadastrado: Truck (e as carrocerias dele) não aparece para quem não tem Truck na frota. */
+  const offered = kinds.filter((k) => (bus ? k === "onibus" : vehiclesOf(k).length > 0));
   /** Só conta como escolhido o veículo que existe e já tem o tipo certo: sem tipo, a missão não usa. */
   const chosen = (k: Transport) => d.fleet[k].vehicles.filter((id) => typeOf(id) === k && cat.vehicles.some((v) => v.id === id));
-  const itemName = (t: { kind: Transport; item: string }) => t.kind === "carreta" ? cat.trailers?.find((r) => r.id === t.item)?.name || "Confira o reboque" : t.item;
+  const itemName = (t: { kind: Transport; item: string }) => t.kind === "carreta" ? cat.trailers?.find((r) => r.id === t.item)?.name || "Confira o reboque" : bodyLabel(t.item);
   const selected = chosenTargets(d);
   const total = selected.reduce((n, t) => n + t.count, 0);
   const work: { trips: number; count?: number }[] = step === STEPS ? d.operations : selected;
@@ -99,22 +103,46 @@ export function MissionWizard({ draft: d, setDraft, catalog: cat, bus, typeOf, s
       </form>
     : <button type="button" className="nk-link" onClick={() => { setModel(""); setAdding(asset); }}><Plus size={17} />Cadastrar {asset === "trailer" ? "reboque" : "veículo"}</button>;
 
+  /** Frota ainda sem nenhum tipo: informa o tipo dos veículos (ou cadastra o primeiro) e o tipo passa a aparecer aqui. */
+  const firstVehicles = <div className="ni-first">
+    <Section title={untyped.length ? "Qual é o tipo dos veículos?" : "Cadastre o primeiro veículo"} note="" />
+    <div className="nk-card">
+      {(all ? untyped : untyped.slice(0, SHOWN)).map((v) => <Pick key={v.id} title={v.name} tag="Sem tipo" on={false} onClick={() => setAsking(v.id)} />)}
+      <div className="ni-listfoot nk-line">
+        {!all && untyped.length > SHOWN && <button type="button" className="nk-link" onClick={() => setAll(true)}>Ver mais {untyped.length - SHOWN}</button>}
+        {!untyped.length && <form className="ni-add" onSubmit={(e) => { e.preventDefault(); if (model.trim()) setFresh(model.trim()); }}>
+          <input className="ni-input" maxLength={80} value={model} onChange={(e) => setModel(e.target.value)} aria-label="Nome do veículo" placeholder="Ex.: Scania R 500" />
+          <button className="nk-cut nk-btn2" disabled={!model.trim()}>Salvar</button></form>}
+      </div>
+    </div>
+    <p className="nk-mu ni-note">A missão usa só os tipos que a sua frota tem.</p>
+  </div>;
+  /** O veículo já entra escolhido no tipo informado; se a missão ainda não tinha esse tipo, ele passa a fazer parte dela. */
+  const adopt = (id: string, type: Transport) => {
+    const now = latest.current, rule = now.fleet[type], joined = now.types.includes(type);
+    patch({ types: joined ? now.types : [...now.types, type],
+      targets: type === "onibus" && !now.targets.some((t) => t.kind === type) ? [...now.targets, target(type, "Passageiros")] : now.targets,
+      fleet: { ...now.fleet, [type]: { ...rule, vehicles: [...rule.vehicles.filter((v) => v !== id), id] } } });
+    setTab(type);
+  };
+
   const pickTypes = <div className="ni-types">
     {offered.map((k) => {
       const on = d.types.includes(k), n = vehiclesOf(k).length;
       return <button key={k} type="button" className="nk-cut ni-type" aria-pressed={on} aria-label={labels[k]} onClick={() => toggleType(k)}>
         <span className="ni-type-top"><VehicleSilhouette type={k} height={38} dim={!on} /><Tick on={on} /></span>
         <span className="ni-type-foot"><span><b className="nk-h">{labels[k]}</b><small>{BODIES_HINT[k]}</small></span>
-          <small>{n ? plural(n, "veículo", "veículos") : NONE[k]}{k === "carreta" && cat.trailers?.length ? ` · ${plural(cat.trailers.length, "reboque", "reboques")}` : ""}</small></span>
+          <small>{n ? plural(n, "veículo", "veículos") : "Nenhum ônibus na frota"}{k === "carreta" && cat.trailers?.length ? ` · ${plural(cat.trailers.length, "reboque", "reboques")}` : ""}</small></span>
       </button>;
     })}
-    {!bus && offered.length < kinds.length && <p className="nk-mu ni-note">Aparecem os tipos da sua frota. Para usar outro, cadastre um veículo dele na Frota.</p>}
-    {!!untyped.length && !bus && <p className="nk-mu ni-note">{untyped.length === 1 ? "1 veículo ainda está sem tipo" : `${untyped.length} veículos ainda estão sem tipo`}. Na próxima etapa você informa o tipo ao escolher.</p>}
+    {!bus && offered.length > 0 && offered.length < kinds.length && <p className="nk-mu ni-note">Aparecem os tipos da sua frota. Para usar outro, cadastre um veículo dele na Frota.</p>}
+    {!bus && !offered.length && firstVehicles}
+    {!!untyped.length && !bus && offered.length > 0 && <p className="nk-mu ni-note">{untyped.length === 1 ? "1 veículo ainda está sem tipo" : `${untyped.length} veículos ainda estão sem tipo`}. Na próxima etapa você informa o tipo ao escolher.</p>}
   </div>;
 
   const pickFleet = () => {
     const rule = chosen(current), list = [...vehiclesOf(current), ...untyped], shown = all || list.length <= SHOWN + 1 ? list : list.slice(0, SHOWN);
-    const items = current === "carreta" ? (cat.trailers || []) : (current === "truck" ? bodies : []).map((name) => ({ id: name, name }));
+    const items = current === "carreta" ? (cat.trailers || []) : (current === "truck" ? bodies : []).map((id) => ({ id, name: bodyLabel(id) }));
     return <>
       {types.length > 1 && <Segments label="Tipo" value={current} onChange={(k) => { setTab(k); setAll(false); setAdding(""); }}
         options={types.map((k) => ({ id: k, label: labels[k], icon: <VehicleSilhouette type={k} height={16} dim={k !== current} /> }))} />}
@@ -197,10 +225,14 @@ export function MissionWizard({ draft: d, setDraft, catalog: cat, bus, typeOf, s
       {enable && <SwitchRow title="Habilitar comandos operacionais" hint="A empresa passa a confirmar os trabalhos pelo servidor. Necessário na primeira ativação." on={approved} onChange={setApproved} />}
     </div>
     <details className="nk-card ni-gap ni-summary"><summary>Veículos e distribuição</summary>
-      {types.map((k) => <p key={k}><b>{labels[k]}</b>{cat.vehicles.filter((v) => chosen(k).includes(v.id)).map((v) => v.name).join(", ")}
-        {d.fleet[k].minimum && chosen(k).length > 1 ? ` · troca após ${plural(d.fleet[k].minimum, "operação", "operações")}` : ""}</p>)}
+      {types.map((k) => <p key={k}><b>{labels[k]}</b>{swapRule(k)}</p>)}
+      <button type="button" className="nk-link ni-fleet-open" aria-haspopup="dialog" onClick={() => setFleetOpen(true)}><Truck size={17} />Ver {plural(types.reduce((n, k) => n + chosen(k).length, 0), "veículo selecionado", "veículos selecionados")}</button>
       <p><b>Motoristas</b>{who(d)}</p></details>
   </div></div>;
+  function swapRule(k: Transport) {
+    if (chosen(k).length < 2) return "Um veículo do começo ao fim";
+    return d.fleet[k].minimum ? `Troca de veículos a cada ${plural(d.fleet[k].minimum, "operação", "operações")}` : "O motorista escolhe o veículo a cada operação";
+  }
   function who(x: Draft) {
     const base = x.audience === "new" ? "" : x.audience === "selected" ? plural(x.driverIds.length, "motorista", "motoristas") : plural(cat.drivers.length, "motorista", "motoristas");
     return !base ? "Só novos aprovados" : base + (x.newcomers ? " e novos aprovados" : "");
@@ -226,16 +258,16 @@ export function MissionWizard({ draft: d, setDraft, catalog: cat, bus, typeOf, s
     ]} /></> : step === 2 ? pickFleet() : step === 3 ? quantities : step === 4 ? people : review}</div>
     <footer className="ni-foot"><p><b>{summary}</b><span>Etapa {step} de {STEPS}</span></p>
       <button type="button" className="nk-btn" disabled={!valid} onClick={next}>{step === STEPS ? <>Ativar missão<Check size={19} /></> : <>{step === 2 && nextType ? `Continuar para ${labels[nextType]}` : "Continuar"}<ArrowRight size={19} /></>}</button></footer>
+    {fleetOpen && <FleetSheet onClose={() => setFleetOpen(false)} groups={types.map((k) => ({ kind: k, rule: swapRule(k), names: chosen(k).map((id) => cat.vehicles.find((v) => v.id === id)!.name) }))} />}
     {askingVehicle && <VehicleTypeSheet name={askingVehicle.name} confirmLabel="Salvar e usar na missão" onClose={() => setAsking("")} onSave={async (type) => {
       await setType(askingVehicle.id, type);
-      // Já entra escolhido no tipo informado. Se a missão ainda não tinha esse tipo, ele passa a fazer parte dela.
-      if (kinds.includes(type)) {
-        const now = latest.current, rule = now.fleet[type];
-        patch({ types: now.types.includes(type) ? now.types : [...now.types, type],
-          fleet: { ...now.fleet, [type]: { ...rule, vehicles: [...rule.vehicles.filter((id) => id !== askingVehicle.id), askingVehicle.id] } } });
-        setTab(type);
-      }
+      if (kinds.includes(type)) adopt(askingVehicle.id, type);
       setAsking("");
+    }} />}
+    {fresh && <VehicleTypeSheet name={fresh} confirmLabel="Cadastrar veículo" hint="O veículo entra na frota com este tipo e a missão mostra as opções dele." onClose={() => setFresh("")} onSave={async (type) => {
+      const id = await createAsset("vehicle", fresh, type);
+      setFresh("");
+      if (id) { setModel(""); adopt(id, type); }
     }} />}
   </div>;
 }

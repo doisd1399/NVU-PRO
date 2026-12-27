@@ -49,8 +49,8 @@ export function VehicleTypeTiles({ value, onChange, compact, label = "Tipo do ve
 }
 
 /** Folha "Que tipo é o …?": aparece quando um veículo antigo, sem tipo, vai ser usado. Só confirma depois da escolha. */
-export function VehicleTypeSheet({ name, confirmLabel, onSave, onClose }: {
-  name: string; confirmLabel: string; onSave: (type: Transport) => Promise<void> | void; onClose: () => void;
+export function VehicleTypeSheet({ name, confirmLabel, hint = "Este veículo foi cadastrado antes dos tipos existirem. Informe uma vez e ele fica salvo na frota e no NVU Intelligence.", onSave, onClose }: {
+  name: string; confirmLabel: string; hint?: string; onSave: (type: Transport) => Promise<void> | void; onClose: () => void;
 }) {
   const [type, setType] = useState<Transport | "">(""), [saving, setSaving] = useState(false);
   const closeRef = useRef(onClose); closeRef.current = onClose;
@@ -63,7 +63,7 @@ export function VehicleTypeSheet({ name, confirmLabel, onSave, onClose }: {
   return <BottomSheet kicker="Tipo do veículo" ariaLabel={`Que tipo é o ${name}?`} closeLabel="Fechar tipo do veículo" onClose={() => closeRef.current()}>
     <div className="nk nk-ask">
       <h3 className="nk-h">Que tipo é o {name}?</h3>
-      <p>Este veículo foi cadastrado antes dos tipos existirem. Informe uma vez e ele fica salvo na frota e no NVU Intelligence.</p>
+      <p>{hint}</p>
       <VehicleTypeTiles value={type} onChange={setType} />
       <button type="button" className="nk-btn" disabled={!type || saving} onClick={() => void confirm()}>{saving ? "Salvando…" : confirmLabel}</button>
     </div>

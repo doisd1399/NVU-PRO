@@ -260,12 +260,14 @@ try {
     const {notifyPlanEnd}=require("./lib/operationalQueues.js");
     const op={kind:"truck",item:"Baú",trips:1,days:2};
     const input={action:"saveMission",name:"Missão 01",fleet:{truck:{vehicles:["vehicle-a","vehicle-2"],minimum:2}},
-      audience:"all",operations:[op,{...op,item:"Carga aberta",days:4},op]};
+      audience:"all",operations:[op,{...op,item:"Carga aberta",days:4},{...op,item:"Caçamba"}]};
+    await assert.rejects(()=>configure({...input,operations:[{...op,item:"Tanque"}]}),/Confira o reboque ou modelo da operação/);
     await denied(()=>configure(input,driver));
     await configure(input);
     const a=await view();
     assert.equal(a.queues.length,1);
     assert.equal(a.items.length,3);
+    assert.deepEqual(await Promise.all(a.items.map(async i=>(await db.doc("contratos/"+i.id).get()).get("name"))),["Truck · Baú","Truck · Aberta","Truck · Caçamba"]);
     assert.equal(a.reason,"ready");
     assert.equal(a.vehicles.length,2);
     const first=await start(),second=await start(other);

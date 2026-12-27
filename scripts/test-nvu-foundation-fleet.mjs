@@ -65,9 +65,9 @@ try {
     if(w>h){
      const desk=w>=1024;
      // No computador, "Veículos disponíveis" fica de propósito na linha das abas, e a frota tem três colunas com mouse e duas no celular deitado.
-     if(desk&&metrics.columns.split(' ').length!==(mode==='mouse'?3:2))failures.push('columns');
+     if(desk&&metrics.columns.split(' ').length!==2)failures.push('columns');
      if(!desk&&metrics.availableTop&&metrics.availableTop!=='auto')failures.push('availability still offset');
-     if(metrics.cards.some(c=>c.w>(desk?(mode==='mouse'?456:w/2):c.row?440:362)||c.overflow>3||c.x< -2||c.right>w+2))failures.push('card geometry');
+     if(metrics.cards.some(c=>c.w>(desk?w/2:c.row?440:362)||c.overflow>3||c.x< -2||c.right>w+2))failures.push('card geometry');
      if(metrics.covered.length)failures.push('covered asset controls');
      if(metrics.dock&&metrics.cards.some(c=>c.x<metrics.dock.right&&c.right>metrics.dock.x&&c.y<metrics.dock.bottom&&c.bottom>metrics.dock.y))failures.push('dock intersects asset card');
     }

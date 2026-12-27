@@ -19,6 +19,7 @@ const { AutomationCommands } = require('./core/automation-commands.cjs');
 const { assistantView, AssistantNotices } = require('./core/assistant.cjs');
 const { TELEMETRY_PLUGIN_VERSION } = require('./core/telemetry-version.cjs');
 const { mediaTypeOf, serveMedia } = require('./core/media-response.cjs');
+const { allowPhotoDownloads } = require('./core/photo-access.cjs');
 const { focusGameWindow } = require('./core/game-window.cjs');
 const { parseCli } = require('./core/cli.cjs');
 const { NvuError, describe } = require('./core/errors.cjs');
@@ -265,6 +266,7 @@ function startupSteps() {
         const headers = new Headers(response.headers); headers.set('Content-Security-Policy', csp);
         return new Response(response.body, { status: response.status, headers });
       });
+      allowPhotoDownloads(session.defaultSession, appURL);
       session.defaultSession.setPermissionRequestHandler((_, __, callback) => callback(false));
       session.defaultSession.setPermissionCheckHandler(() => false); } },
     { id: 'window', title: 'Janela principal', run: async () => {

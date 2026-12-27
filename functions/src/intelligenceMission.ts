@@ -1,6 +1,7 @@
 import { fail, id, text, snapshot } from "./operationalCommandPolicy";
 import {
   bodies,
+  bodyLabel,
   kinds,
   labels,
   type Transport,
@@ -93,7 +94,7 @@ export function createMission(
       kind === "carreta"
         ? trailer?.name
         : kind === "truck" && bodies.includes(op.item)
-          ? op.item
+          ? bodyLabel(op.item)
           : kind === "onibus" && op.item === "Passageiros"
             ? "Passageiros"
             : "";

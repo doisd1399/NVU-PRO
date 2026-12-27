@@ -108,10 +108,11 @@ try {
   assert.deepEqual(await page.evaluate(() => window.savedTypes), [{ id: "w", vehicleCategory: "truck" }]);
   // Com o tipo salvo, Truck passa a existir na frota e a seleção vai para ele.
   await page.getByRole("group", { name: "Tipo" }).getByRole("button", { name: "Truck" }).waitFor();
-  for (const t of ["Baú", "Carga aberta"]) {
+  for (const t of ["Baú", "Aberta", "Caçamba"]) {
     await click(t);
     assert.equal(await page.getByRole("group", { name: "Tipo" }).getByRole("button", { name: "Truck" }).getAttribute("aria-pressed"), "true", "escolher a carroceria não troca de tipo");
   }
+  await click("Caçamba");
   await click("Continuar para Carreta");
   for (const t of ["Scania 113", "Sider", "Rodotrem"]) await click(t);
   await next();

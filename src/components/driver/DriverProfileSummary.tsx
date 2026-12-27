@@ -90,7 +90,7 @@ export function ProfileSummaryFigures({ trips, loading, start, end, figures, sta
   </div>;
 }
 
-export function DriverProfileSummary({ presentation, periodControl, trips, loading, start, end, figures }: {
+export function DriverProfileSummary({ presentation, periodControl, trips, loading, start, end, figures, shortcuts }: {
   presentation: DriverProfilePresentation;
   periodControl: React.ReactNode;
   trips: NormalizedTrip[];
@@ -98,11 +98,21 @@ export function DriverProfileSummary({ presentation, periodControl, trips, loadi
   start: Date;
   end: Date;
   figures?: RankingFigures;
+  /** Conquistas, Resultados e Classificação como ícones junto da empresa. */
+  shortcuts?: React.ReactNode;
 }) {
   // Reuse the financial eligibility, date, currency and cent-precision policy
   // of the existing trip history. Comparative ranking availability must not
   // hide a driver's own cached trips while offline.
   const { vehicle, company, viewerId, companyLoading } = presentation;
+
+  const companyCard = <section className="nvu-profile-company-card" aria-label="Empresa atual" data-nvu-profile-company>
+    <StableImage src={company?.logo} alt={company ? `Logo de ${company.name}` : ""}
+      persistentViewerId={viewerId} persistentAssetId={company ? `company-logo:${company.id}` : undefined}
+      wrapperClassName="nvu-profile-company-logo" className="object-cover"
+      fallback={<Building2 size={24} aria-hidden="true"/>}/>
+    <div><span>Empresa atual</span><strong>{company?.name || (companyLoading ? "Carregando empresa…" : "Sem empresa vinculada")}</strong></div>
+  </section>;
 
   return <>
     <section className="nvu-profile-summary-card" aria-label="Resumo do período" data-nvu-profile-summary aria-busy={loading}>
@@ -121,12 +131,6 @@ export function DriverProfileSummary({ presentation, periodControl, trips, loadi
       </div>
       <ProfileSummaryFigures trips={trips} loading={loading} start={start} end={end} figures={figures}/>
     </section>
-    <section className="nvu-profile-company-card" aria-label="Empresa atual" data-nvu-profile-company>
-      <StableImage src={company?.logo} alt={company ? `Logo de ${company.name}` : ""}
-        persistentViewerId={viewerId} persistentAssetId={company ? `company-logo:${company.id}` : undefined}
-        wrapperClassName="nvu-profile-company-logo" className="object-cover"
-        fallback={<Building2 size={24} aria-hidden="true"/>}/>
-      <div><span>Empresa atual</span><strong>{company?.name || (companyLoading ? "Carregando empresa…" : "Sem empresa vinculada")}</strong></div>
-    </section>
+    {shortcuts ? <div className="nvu-profile-company-row">{companyCard}{shortcuts}</div> : companyCard}
   </>;
 }

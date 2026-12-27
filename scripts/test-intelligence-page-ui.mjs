@@ -17,7 +17,7 @@ const avatar = `data:image/png;base64,${(await fs.readFile("scripts/fixtures/cen
 const fixtures = `
 import React,{createContext,useContext,useSyncExternalStore} from "react";
 const noop=()=>{},load=async()=>{},empty=[],avatar=${JSON.stringify(avatar)};
-const q=new URLSearchParams(location.search),rich=q.get("scene")!=="new";
+const q=new URLSearchParams(location.search),rich=!["new","empty"].includes(q.get("scene"));
 const listeners=new Set();let revision=0;const publish=()=>{revision++;listeners.forEach(f=>f());};
 const useFixture=()=>useSyncExternalStore(f=>{listeners.add(f);return()=>listeners.delete(f);},()=>revision);
 const names=["Lucas Almeida","Mariana Souza","Rafael Costa","Beatriz Lima"];
@@ -25,7 +25,7 @@ const users=[{id:"admin",name:"David Canto",profilePhotoURL:avatar,status:"activ
 const companies=[{id:"dc",companyName:"DC Transportes",ownerId:"admin",userId:"admin",simulatorId:"gto",simulator:"GTO",status:"active"}];
 const simulators=[{id:"gto",name:"GTO"}];
 let vehicles=[["v1","Scania R 500","carreta"],["v2","Volvo FH 540","carreta"],["v3","Mercedes Atego 2430","truck"],["v4","Iveco Tector"],["v5","DAF XF 530"],["v6","Volkswagen Constellation 24.280"]]
- .map(([id,name,vehicleCategory])=>({id,name,companyId:"dc",paintCode:"",status:"available",...(rich&&vehicleCategory?{vehicleCategory}:{})}));
+ .map(([id,name,vehicleCategory])=>({id,name,companyId:"dc",paintCode:"",status:"available",...(rich&&vehicleCategory?{vehicleCategory}:{})}));if(q.get("scene")==="empty")vehicles=[];
 window.__fleet=()=>vehicles;window.__saved=[];
 const updateVehicle=async(id,patch)=>{window.__saved.push({id,...patch});vehicles=vehicles.map(v=>v.id===id?{...v,...patch}:v);publish();};
 const addVehicle=async data=>{window.__saved.push({added:true,...data});vehicles=[...vehicles,{id:"n"+vehicles.length,companyId:"dc",status:"available",...data}];publish();};
@@ -152,7 +152,7 @@ async function tour(options) {
   await dragRow(page, "Operações da missão", 1, 3, { touch }); await page.getByText("Ordem salva").waitFor();
   assert.deepEqual(await page.evaluate(() => window.__actions.at(-1).queue.orderIds), ["c1", "c2", "c3", "c0", "c4", "c5"]);
   assert.equal((await names()).filter((a) => a === "saveQueue").length <= 2, true); await look("02-missao-ordem");
-  await page.evaluate(() => { window.__refuse = true; }); await dragRow(page, "Operações da missão", 0, 1, { touch }); assert.equal(await first(), "Carga aberta");
+  await page.evaluate(() => { window.__refuse = true; }); await dragRow(page, "Operações da missão", 0, 1, { touch }); assert.equal(await first(), "Aberta", "a carroceria gravada como Carga aberta aparece como Aberta");
   await page.waitForFunction(() => document.querySelector('[aria-label="Operações da missão"] .nk-grow b').textContent === "Sider");
   // A DAF está na missão sem tipo: não dá para salvar os veículos enquanto isso não for resolvido.
   assert(await page.getByRole("button", { name: "Salvar veículos" }).isDisabled(), "missão com veículo sem tipo não salva");
@@ -170,10 +170,15 @@ async function tour(options) {
   const confirm = page.getByRole("button", { name: "Salvar e usar na missão" }); assert(await confirm.isDisabled(), "sem tipo não confirma");
   await page.getByRole("dialog").getByRole("radio", { name: "Truck" }).click(); await confirm.click(); await page.getByRole("dialog").waitFor({ state: "detached" });
   assert.equal(await page.getByRole("button", { name: /Volkswagen Constellation/ }).getAttribute("aria-pressed"), "true", "o veículo entra na missão");
-  await click("Baú"); assert.equal(await page.getByRole("group", { name: "Tipo" }).getByRole("button", { name: "Truck" }).getAttribute("aria-pressed"), "true", "escolher a carroceria do Truck não pula para a Carreta"); await click("Carga aberta"); await look("07-etapa2-truck"); await click("Continuar para Carreta");
+  await click("Baú"); assert.equal(await page.getByRole("group", { name: "Tipo" }).getByRole("button", { name: "Truck" }).getAttribute("aria-pressed"), "true", "escolher a carroceria do Truck não pula para a Carreta"); await click("Aberta"); await page.getByRole("button", { name: "Caçamba", exact: true }).waitFor(); await look("07-etapa2-truck"); await click("Continuar para Carreta");
   await page.getByRole("button", { name: "Sider" }).waitFor(); await click("Sider"); await click("Rodotrem"); await look("07-etapa2-carreta"); await full("07-etapa2-carreta");
   await click("Continuar"); await page.getByLabel("Truck Baú operações", { exact: true }).fill("3"); await look("08-etapa3"); await click("Aumentar Carreta Sider operações");
   await click("Continuar"); await look("09-etapa4"); await full("09-etapa4"); await click("Continuar"); await look("10-etapa5");
+  await page.getByText("Veículos e distribuição").click();
+  const rules = await page.locator(".ni-summary > p").allTextContents(); assert(rules.length === 3 && rules[2].startsWith("Motoristas"), "tipos e motoristas no resumo");
+  assert(!/Volkswagen|Scania|Volvo|DAF/.test(rules.join()), "o resumo não lista os nomes dos veículos"); await look("10-etapa5-distribuicao");
+  await click(/^Ver .*selecionados?$/); await page.getByRole("dialog", { name: "Veículos selecionados" }).getByText("Volkswagen Constellation").waitFor(); await page.waitForTimeout(250); await look("10-etapa5-veiculos");
+  await click("Fechar veículos selecionados"); await page.getByRole("dialog").waitFor({ state: "detached" }); await page.getByText("Veículos e distribuição").click();
   await click("Ordenar"); await look("10-etapa5-ordenar"); await dragRow(page, "Ordem das operações", 0, 2, { touch }); await full("10-etapa5-ordenar");
   const foot = await page.locator(".ni-foot").boundingBox(); assert(foot.y + foot.height <= options.height + 1 && foot.y > options.height / 2, `${tag}: rodapé fixo à vista`);
   await click("Ativar missão"); await page.getByText("Missão ativada.").waitFor();
@@ -205,13 +210,22 @@ async function fleet(options) {
   await close(); console.log(`PASS frota ${tag}`);
 }
 async function firstMission(options) {
-  const { page, look, close, click, tag } = await open({ ...options, scene: "new" });
-  await page.getByRole("button", { name: "Criar com o Intelligence" }).waitFor(); await look("30-primeira"); assert.equal(await page.getByText("Montar manualmente").count(), 0); await click("Criar com o Intelligence"); await click("Ônibus"); await click("Salvar rascunho e sair");
+  const { page, look, close, click, tag } = await open({ scene: "new", ...options });
+  await page.getByRole("button", { name: "Criar com o Intelligence" }).waitFor(); await look("30-primeira"); assert.equal(await page.getByText("Montar manualmente").count(), 0); await click("Criar com o Intelligence");
+  // Sem veículo cadastrado em um tipo, o tipo (e as carrocerias do Truck) não aparece.
+  const type = (name) => page.locator(".ni-type").filter({ hasText: name });
+  assert.equal(await page.locator(".ni-type").count(), 0, "nenhum tipo sem veículo cadastrado"); assert(await page.getByRole("button", { name: "Continuar" }).isDisabled()); await look("30-sem-tipo");
+  if (await page.getByLabel("Nome do veículo").count()) { await page.getByLabel("Nome do veículo").fill("Atego 2430"); await page.locator(".ni-first form button").click(); } else await click(/Volkswagen Constellation/);
+  await page.getByRole("dialog").getByRole("radio", { name: "Truck" }).click(); await page.getByRole("dialog").getByRole("button", { name: /Cadastrar veículo|Salvar e usar/ }).click(); await page.getByRole("dialog").waitFor({ state: "detached" });
+  await type("Truck").waitFor(); assert.equal(await page.locator(".ni-type").count(), 1, "só o Truck passa a aparecer"); await look("30-com-truck");
+  assert.equal(await type("Truck").getAttribute("aria-pressed"), "true"); await click("Continuar");
+  assert.deepEqual(await page.locator(".ni-pair > div").nth(1).locator(".nk-card button").allInnerTexts().then((l) => l.map((t) => t.trim())), ["Baú", "Aberta", "Caçamba"], "carrocerias do Truck"); await look("30-carrocerias");
+  await click("Voltar"); await click("Salvar rascunho e sair");
   await page.getByText("Rascunho · Etapa 1 de 5").waitFor(); await look("31-rascunho"); await click("Descartar rascunho"); await page.getByRole("button", { name: "Criar com o Intelligence" }).waitFor();
   await close(); console.log(`PASS primeira missão ${tag}`);
 }
 const phone = { width: 390, height: 844 }, small = { width: 360, height: 740 }, light = { width: 412, height: 915, theme: "light" }, side = { width: 844, height: 390 }, desk = { width: 1366, height: 860, touch: false };
-const runs = [["tour", phone], ["tour", light], ["tour", side], ["tour", desk], ["fleet", phone], ["fleet", { ...light }], ["fleet", side], ["fleet", desk], ["first", { width: 320, height: 640 }], ["first", small], ["first", desk], ["tour", { width: 320, height: 640 }]];
+const runs = [["tour", phone], ["tour", light], ["tour", side], ["tour", desk], ["fleet", phone], ["fleet", { ...light }], ["fleet", side], ["fleet", desk], ["first", { width: 320, height: 640 }], ["first", small], ["first", { width: 393, height: 852, scene: "empty" }], ["first", desk], ["tour", { width: 320, height: 640 }]];
 const failures = [];
 try {
   const queue = runs.filter(([kind, o]) => !only || only.split(",").includes(`${kind}:${o.width}`));
