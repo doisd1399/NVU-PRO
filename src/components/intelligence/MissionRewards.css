@@ -78,10 +78,6 @@
 .nvu-ni .ni-quant {
   align-items: start;
 }
-.nvu-ni .ni-stop .editline {
-  flex-shrink: 1;
-  overflow-wrap: anywhere;
-}
 .nvu-ni.simple .footpair button {
   min-height: 46px;
 }
@@ -143,8 +139,7 @@
 .nvu-ni .cardtitle {
   margin-bottom: 7px;
 }
-.nvu-ni .paypill,
-.nvu-ni .editline {
+.nvu-ni .paypill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -160,14 +155,12 @@
   transition: background 0.15s;
   flex: none;
 }
-.nvu-ni .paypill.active,
-.nvu-ni .editline {
+.nvu-ni .paypill.active {
   color: #62ecdc;
   background: #19e3d609;
   border-color: #19e3d636;
 }
-.nvu-ni .paypill:hover,
-.nvu-ni .editline:hover {
+.nvu-ni .paypill:hover {
   background: #19e3d618;
   border-color: var(--nk-ea);
 }
@@ -350,20 +343,6 @@
   padding-top: 13px;
   margin-top: 14px;
 }
-.nvu-ni .editline {
-  text-align: right;
-  min-width: 88px;
-  border: 0;
-  background: none;
-  padding-inline: 5px;
-  color: #56ecdc;
-}
-.nvu-ni .editline small {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--nk-mu);
-  display: block;
-}
 .nvu-ni .ni-stop .nk-grow {
   overflow-wrap: anywhere;
 }
@@ -418,7 +397,6 @@
   color: var(--nk-tx);
 }
 .nvu-ni .paypill.active,
-.nvu-ni .editline,
 .nvu-ni .calculation .nk-num,
 .nvu-ni .costline .nk-num,
 .nvu-ni .summaryline b,
@@ -450,7 +428,7 @@
 .nvu-ni .ni-stop small {
   overflow-wrap: anywhere;
 }
-.nvu-ni .subject .nk-sil {
+.nvu-ni .subject .nk-veh {
   flex: none;
 }
 @media (min-width: 900px) and (orientation: landscape) {
@@ -498,14 +476,6 @@
   }
   .nvu-ni .ni-target > div {
     gap: 5px;
-  }
-  .nvu-ni .ni-stop .editline {
-    min-width: 0;
-    padding: 0;
-    gap: 3px;
-  }
-  .nvu-ni .ni-stop .editline small {
-    max-width: 74px;
   }
 }
 @media (max-width: 380px) {
@@ -560,8 +530,7 @@
 .nvu-ni .salary b {
   color: var(--nk-tx);
 }
-.nvu-ni .paypill,
-.nvu-ni .editline {
+.nvu-ni .paypill {
   color: var(--nk-teal);
   border-color: var(--nk-ea);
 }
@@ -580,9 +549,17 @@
 }
 
 /* Missão ativa: pagamentos por reboque/carroceria e lápis de cada operação. */
-.nvu-ni .payments .nk-row > .nk-sil {
+.nvu-ni .payments .nk-row > .nk-veh {
   flex: none;
-  width: 62px;
+}
+.nvu-ni .fixedgoal {
+  display: grid;
+  align-content: center;
+  min-height: 44px;
+}
+.nvu-ni .fixedgoal small {
+  color: var(--nk-mu);
+  font-size: 13px;
 }
 .nvu-ni .payvalue {
   flex: none;

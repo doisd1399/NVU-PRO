@@ -13,7 +13,7 @@ import {
 } from "../../../lib/fleetUsage";
 import { vehicleTypeOf, categoryOf } from "../../../lib/vehicleType";
 import { isTrailerlessSimulator } from "../../../lib/resolveSimulator";
-import { VehicleSilhouette, VehicleTypeSheet, VehicleTypeTiles } from "../../../components/fleet/VehicleType";
+import { Vehicle3D, VehicleTypeSheet, VehicleTypeTiles } from "../../../components/fleet/VehicleType";
 import { kinds, labels, type Transport } from "../../../../functions/src/intelligenceModel";
 import type { Vehicle } from "../../../context/AppContext";
 import { Pencil, TriangleAlert } from "lucide-react";
@@ -155,7 +155,7 @@ function VehiclesTab() {
           closeLabel="Fechar formulário de veículo"
           onClose={() => { if (!isSubmitting) resetForm(); }}
           preview={{
-            icon: <span className="nk nvu-fleet-preview">{type ? <VehicleSilhouette type={type} height={15} /> : <TriangleAlert size={19} strokeWidth={1.8} />}</span>,
+            icon: <span className="nk nvu-fleet-preview">{type ? <Vehicle3D type={type} scale={.5} /> : <TriangleAlert size={19} strokeWidth={1.8} />}</span>,
             title: name.trim() || (editingId ? "Editar veículo" : "Novo veículo"),
             meta: <><span>{type ? labels[type] : "Tipo ainda não informado"}</span>{paintCode.trim() && <span>Pintura {paintCode.trim()}</span>}</>,
           }}
@@ -202,7 +202,7 @@ function VehiclesTab() {
           const kind = vehicleTypeOf(vehicle, busOnly);
           return (
             <div className="nk-row nvu-fleet-asset-row">
-              <span data-nvu-fleet-vehicle-icon className="nvu-fleet-row-icon" aria-hidden="true">{kind ? <VehicleSilhouette type={kind} height={20} /> : <TriangleAlert size={21} className="nk-wa" />}</span>
+              <span data-nvu-fleet-vehicle-icon className="nvu-fleet-row-icon" aria-hidden="true">{kind ? <Vehicle3D type={kind} scale={.85} /> : <TriangleAlert size={21} className="nk-wa" />}</span>
               <div className="nk-grow">
                 <b>{vehicle.name}</b>
                 <small>{usageCount === null ? "Conferindo uso…" : usageCount ? `Em uso por ${usageCount} motorista${usageCount === 1 ? "" : "s"}` : "Sem uso agora"}</small>

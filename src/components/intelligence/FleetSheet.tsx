@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { labels, type Transport } from "../../../functions/src/intelligenceModel";
 import { registerOptionModal } from "../../lib/optionModalStack";
-import { VehicleSilhouette } from "../fleet/VehicleType";
+import { Vehicle3D } from "../fleet/VehicleType";
 import { BottomSheet } from "../ui/BottomSheet";
 
 /** Veículos escolhidos para a missão, por tipo (só leitura: a escolha é feita na etapa 2). */
@@ -12,7 +12,7 @@ export function FleetSheet({ groups, onClose }: { groups: { kind: Transport; rul
     <div className="nk nk-ask nk-fleet">
       <h3 className="nk-h">Veículos selecionados</h3>
       {groups.map(({ kind, rule, names }) => <section key={kind} aria-label={labels[kind]}>
-        <header><VehicleSilhouette type={kind} /><span><b>{labels[kind]}</b><small>{rule}</small></span></header>
+        <header><Vehicle3D type={kind} /><span><b>{labels[kind]}</b><small>{rule}</small></span></header>
         <ul>{names.map((name, i) => <li key={i}>{name}</li>)}</ul>
       </section>)}
     </div>

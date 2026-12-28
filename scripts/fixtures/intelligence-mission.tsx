@@ -21,7 +21,7 @@ const contracts = Array.from({ length: 9 }, (_, i) => {
 let settings: any = { companyId: company, schemaVersion: 1, revision: 5, vehicleIds: null, driverVehicles: [], plan: { repeat: false, decisions: [] }, queues: [{
   id: "f", folderId: "f", state: "active", audience: "all", driverIds: [], orderIds: contracts.map((c) => c.id),
   mission: { newcomers: true, excluded: [], rewards: { c0: { on: true, cents: 200, freq: "Semanal", floor: 0 } }, fleet: { carreta: { vehicles: ["v", "x"], minimum: 3 }, truck: { vehicles: ["w"], minimum: 0 } } } }] };
-w.fixtureContracts = contracts; w.fixtureTrailers = trailers;
+w.fixtureCompany = company; w.fixtureContracts = contracts; w.fixtureTrailers = trailers;
 w.fixtureJobs = [{ id: "j1", companyId: company, driverId: "d0", contractId: "c1", vehicleId: "v", status: "active", totalDeliveries: 12, intelligenceKind: "carreta", trailerId: "r", assignedAt: Date.now() - 3600_000, dueAt: Date.now() + 2 * 86_400_000 }];
 w.calls = []; w.progressDelay = 900;
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -58,8 +58,10 @@ function App() {
   const store = React.useMemo(() => ({ ...api, scopeKey: JSON.stringify(["u1", company, "admin", simulator]) }), [simulator]);
   w.androidBack = () => handleSafeAppBack({ exitApp: () => { w.exited = (w.exited || 0) + 1; } });
   return <MemoryRouter><AutomaticOperationsContext.Provider value={store}>
-    {params.has("windows") && inner && <WindowsBackButton onClick={() => runPageBack()} />}
-    <React.Activity mode={shown ? "visible" : "hidden"}><Intelligence bus={false} companyName="Demo" onVoice={() => {}} /></React.Activity>
+    {/* No app a seta fica no cabeçalho, em uma camada acima do título da página. */}
+    {params.has("windows") && inner && <div style={{ position: "fixed", top: 10, left: 16, zIndex: 60 }}><WindowsBackButton onClick={() => runPageBack()} /></div>}
+    {/* Margens da moldura do app: a página começa abaixo do cabeçalho. */}
+    <div style={params.has("windows") ? { padding: "var(--dk-top) var(--dk-pr) var(--dk-bottom) var(--dk-pl)" } : undefined}><React.Activity mode={shown ? "visible" : "hidden"}><Intelligence bus={false} companyName="Demo" onVoice={() => {}} /></React.Activity></div>
   </AutomaticOperationsContext.Provider></MemoryRouter>;
 }
 createRoot(document.querySelector("#root")!).render(<App />);

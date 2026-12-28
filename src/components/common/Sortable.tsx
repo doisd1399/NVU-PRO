@@ -76,7 +76,7 @@ function begin(ol: HTMLElement, rows: HTMLElement[], from: number, start: Pointe
   /** Topo do conteúdo da lista na tela (a própria lista pode ser quem rola). */
   const listTop = () => ol.getBoundingClientRect().top - ol.scrollTop;
   const origin = listTop(), grabbed = start.clientY - origin;
-  let y = start.clientY, active = false, frame = 0, to = from;
+  let y = start.clientY, active = false, frame = 0, to = from, edge = EDGE;
   let tops: number[] = [], heights: number[] = [], shifts: number[] = [], step = 0, view = { top: 0, bottom: 0 }, scroller: HTMLElement | null = null;
 
   const pickUp = () => {
@@ -89,6 +89,8 @@ function begin(ol: HTMLElement, rows: HTMLElement[], from: number, start: Pointe
     scroller = scrollerOf(ol);
     const box = scroller.getBoundingClientRect(), whole = scroller === document.scrollingElement;
     view = { top: whole ? 0 : Math.max(0, box.top), bottom: whole ? innerHeight : Math.min(innerHeight, box.bottom) };
+    // Cabeçalho preso no alto (informado pela página em `scroll-margin-top`): a área visível começa abaixo dele.
+    view.top = Math.min(view.bottom, view.top + (parseFloat(getComputedStyle(row).scrollMarginTop) || 0)); edge = Math.min(EDGE, (view.bottom - view.top) / 4);
     ol.classList.add("is-sorting"); row.classList.add("is-lifted");
     document.documentElement.classList.add("nvu-sorting");
     getSelection()?.removeAllRanges();
@@ -96,7 +98,7 @@ function begin(ol: HTMLElement, rows: HTMLElement[], from: number, start: Pointe
   const paint = () => {
     frame = 0;
     if (!active) return;
-    const speed = y < view.top + EDGE ? (y - view.top - EDGE) / EDGE : y > view.bottom - EDGE ? (y - view.bottom + EDGE) / EDGE : 0;
+    const speed = y < view.top + edge ? (y - view.top - edge) / edge : y > view.bottom - edge ? (y - view.bottom + edge) / edge : 0;
     if (speed && scroller) scroller.scrollTop += Math.max(-1, Math.min(1, speed)) * MAX_SCROLL;
     const last = rows.length - 1, height = heights[from];
     const wanted = y - listTop() - grabbed;

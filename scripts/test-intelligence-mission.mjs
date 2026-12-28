@@ -4,7 +4,9 @@ import path from "node:path";
 const URL_BASE = "http://127.0.0.1:4187/scripts/fixtures/intelligence-mission.html";
 export async function missionChecks(page, { evidence }) {
   const button = (name, exact = false) => page.getByRole("button", { name, exact }), shot = (name) => page.screenshot({ path: path.join(evidence, name + ".png"), fullPage: true });
-  const open = async (query = "") => { await page.goto(URL_BASE + query, { timeout: 60000 }); await page.getByRole("heading", { name: "Missão 01" }).first().waitFor(); };
+  const open = async (query = "") => { await page.goto(URL_BASE + query, { timeout: 60000 }); await page.getByRole("heading", { name: "Missão 01" }).first().waitFor(); await area("Missões"); };
+  const area = (name) => page.getByRole("navigation", { name: "Áreas do NVU Intelligence" }).getByRole("button", { name }).click();
+  const options = async () => { await button("Opções de Missão 01").click(); await page.getByRole("button", { name: "Excluir" }).waitFor(); };
   const wide = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   await page.setViewportSize({ width: 390, height: 844 });
 
@@ -39,9 +41,12 @@ export async function missionChecks(page, { evidence }) {
   page.once("dialog", (d) => d.accept());
   await button("Descartar rascunho").click();
 
-  // ── Cartão da missão: ao lado do desenho, quantos reboques; as operações ficam só no número de cima ──
+  // ── Missão: números no cartão, a rota na linha do tempo e o prazo do cliente só para ler ──
+  assert.deepEqual(await page.locator(".iw-head .iw-nums dd").allInnerTexts().then((all) => all.map((t) => t.trim().split(/\s/)[0])), ["9", "90", "3"]);
+  assert.equal(await page.locator("[data-operation]").count(), 9, "todas as operações aparecem na rota");
+  // ── Opções da missão: ao lado do desenho, quantos reboques; as operações ficam só no número de cima ──
+  await options();
   assert.deepEqual(await page.locator(".ni-kinds > span").allInnerTexts(), ["1 carroceria", "2 reboques"]);
-  await button("Ver operações").click(); await page.getByRole("button", { name: "Excluir" }).waitFor();
   assert.equal(await page.getByRole("button", { name: /Editar recompensa/ }).count(), 0, "sem carteiras na lista");
   assert.equal(await page.getByRole("button", { name: /^Editar operação \d+,/ }).count(), 9);
   assert.deepEqual(await page.locator(".ni-tip > span").evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top)).then((t) => t.length === 2 && t[1] > t[0]), true, "dica em duas linhas");
@@ -84,29 +89,34 @@ export async function missionChecks(page, { evidence }) {
   assert.equal(await page.getByRole("dialog").getByRole("switch", { name: /Mesma regra para as 3/ }).count(), 1);
   await page.evaluate(() => window.androidBack()); await page.getByRole("dialog").waitFor({ state: "detached" });
   assert.equal(await page.getByRole("button", { name: "Excluir" }).count(), 1, "continua na missão");
-  await page.evaluate(() => window.androidBack()); await button("Ver operações").waitFor();
+  await page.evaluate(() => window.androidBack()); await button("Opções de Missão 01").waitFor();
 
   // ── Progresso: resposta imediata com servidor lento, trabalho atual na própria página, sem travar ──
   await page.waitForTimeout(1100); await page.evaluate(() => { window.calls = []; });
-  await button("Progresso por motorista").click();
-  const job = page.getByTestId("intelligence-current-job");
-  await job.waitFor({ timeout: 400 });
-  assert.match(await job.innerText(), /Carreta\s+Baú 3 eixos/i); assert.match(await job.innerText(), /0 de 12 viagens/); assert.match(await job.innerText(), /Scania 113/);
+  const person = (name) => page.locator(".iw-person").filter({ hasText: name }), title = (name) => page.locator(".iw-head").getByRole("heading", { name });
+  await area("Acompanhar"); await person("Ana Souza").click(); await title("Ana Souza").waitFor({ timeout: 400 });
+  const job = page.locator(".iw-op.is-run");
+  await job.waitFor({ timeout: 400 }); assert.equal(await job.count(), 1);
+  assert.match(await job.innerText(), /Baú 3 eixos/i); assert.match(await job.innerText(), /0 de 12/);
+  await job.getByRole("button", { name: "Informações" }).click(); sheet = page.getByRole("dialog", { name: "Informações" });
+  assert.match(await sheet.innerText(), /Transporte\s+Carreta/); assert.match(await sheet.innerText(), /Scania 113/); assert.equal(await sheet.getByRole("button", { name: /Editar/ }).count(), 0);
+  await page.evaluate(() => window.androidBack()); await sheet.waitFor({ state: "detached" });
   assert.equal(await button("Trabalho atual").count(), 0, "não leva para outra página");
-  await page.getByText("Conferindo").waitFor({ state: "detached" });
-  await shot("progress-390");
-  const chip = (name) => page.getByRole("group", { name: "Motoristas" }).getByRole("button", { name });
-  const started = Date.now(); await chip("Bruno Reis").click();
-  await page.getByRole("heading", { name: "Bruno Reis" }).waitFor(); assert(Date.now() - started < 500, "troca sem esperar o servidor");
+  await page.getByText("1 de 9 operações").waitFor(); await shot("progress-390");
+  const back = async () => { await page.evaluate(() => window.androidBack()); await person("Ana Souza").waitFor(); };
+  // Do toque até o texto aparecer, medido na própria página (o robô só toca depois que a animação de entrada para).
+  const tap = (name, text) => page.evaluate(([name, text]) => new Promise((done) => { const row = [...document.querySelectorAll(".iw-person")].find((x) => x.textContent.includes(name)), start = performance.now(); row.click();
+    const look = () => { const el = document.querySelector(".iw-head"); el?.textContent.includes(name) && el.textContent.includes(text) ? done(performance.now() - start) : performance.now() - start > 5000 ? done(Infinity) : setTimeout(look, 4); }; look(); }), [name, text]);
+  await back(); assert(await tap("Bruno Reis", "") < 500, "troca sem esperar o servidor"); await title("Bruno Reis").waitFor();
   assert.equal(await job.count(), 0, "quem não tem trabalho não mostra o do outro");
   // Trocar de novo no meio da consulta: vale o último toque.
-  await chip("Carlos Lima").click(); await page.getByText("4 de 9 operações").waitFor(); await page.waitForTimeout(1000);
-  assert.equal(await page.getByRole("heading", { level: 1 }).innerText().then((t) => t.toUpperCase()), "CARLOS LIMA");
-  const again = Date.now(); await chip("Ana Souza").click(); await page.getByText("1 de 9 operações").waitFor(); assert(Date.now() - again < 500, "motorista já visto aparece na hora");
-  await page.evaluate(() => window.androidBack()); await button("Ver operações").waitFor();
+  await back(); await person("Carlos Lima").click(); await page.getByText("4 de 9 operações").waitFor(); await page.waitForTimeout(1000);
+  assert.equal(await title("Carlos Lima").count(), 1); assert.equal(await page.getByText("4 de 9 operações").count(), 1);
+  await back(); assert(await tap("Ana Souza", "1 de 9 operações") < 500, "motorista já visto aparece na hora");
+  await back(); await area("Missões"); await button("Opções de Missão 01").waitFor();
 
   // ── Excluir a missão leva as operações dela ──
-  await button("Ver operações").click(); page.removeAllListeners("dialog");
+  await options(); page.removeAllListeners("dialog");
   let asked = ""; page.once("dialog", (d) => { asked = d.message(); return d.accept(); });
   await page.getByRole("button", { name: "Excluir" }).click();
   await button("Criar com o Intelligence").waitFor();
@@ -115,13 +125,13 @@ export async function missionChecks(page, { evidence }) {
 
   // ── Windows: com a seta do cabeçalho, a de dentro da página some ──
   await page.setViewportSize({ width: 1366, height: 768 }); await open("?windows=1");
-  await button("Ver operações").first().click(); await page.getByTestId("windows-back-button").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Voltar", exact: true }).count(), 0); await options(); await page.getByTestId("windows-back-button").waitFor();
   assert.equal(await page.getByRole("button", { name: "Voltar", exact: true }).count(), 1, "uma seta só");
   await page.screenshot({ path: path.join(evidence, "mission-windows-1366.png") });
   await page.setViewportSize({ width: 1920, height: 1008 }); await page.waitForTimeout(700); await page.screenshot({ path: path.join(evidence, "mission-windows-1920.png") });
-  await page.getByTestId("windows-back-button").click(); await button("Ver operações").first().waitFor();
+  await page.getByTestId("windows-back-button").click(); await button("Opções de Missão 01").waitFor();
   assert.equal(await page.getByRole("button", { name: "Voltar", exact: true }).count(), 0);
-  await button("Ver progresso").click(); await page.getByText("1 de 9 operações").waitFor(); await page.waitForTimeout(400);
+  await area("Acompanhar"); await person("Ana Souza").click(); await page.getByText("1 de 9 operações").waitFor(); await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(evidence, "progress-windows-1920.png") });
-  await page.setViewportSize({ width: 390, height: 844 }); await open("?light=1"); await button("Ver operações").click(); await page.waitForTimeout(500); await shot("mission-light-390");
+  await page.setViewportSize({ width: 390, height: 844 }); await open("?light=1"); await options(); await page.waitForTimeout(500); await shot("mission-light-390");
 }

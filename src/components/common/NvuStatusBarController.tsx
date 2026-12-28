@@ -41,6 +41,7 @@ export default function NvuStatusBarController() {
   // a photo that mounts late is never shown with dark icons; only a banner measured BELOW the app bar flips it.
   const [heroUnderStatusBar, setHeroUnderStatusBar] = useState(true);
   // Arena NVU: a área cinematográfica marca o <html> com data-nvu-arena-hero="photo" enquanto a foto está atrás da barra de status.
+  // NVU Intelligence: a página é noturna nos dois temas (data-nvu-intel), então os ícones são sempre brancos.
   const [arenaPhoto, setArenaPhoto] = useState(false);
   const appliedStatus = useRef<SystemBarsStyle | null>(null);
   const appliedNavigation = useRef<SystemBarsStyle | null>(null);
@@ -114,10 +115,10 @@ export default function NvuStatusBarController() {
   useLayoutEffect(() => {
     if (!nativeAndroid || typeof MutationObserver === "undefined") return;
     const root = document.documentElement;
-    const read = () => setArenaPhoto(root.dataset.nvuArenaHero === "photo");
+    const read = () => setArenaPhoto(root.dataset.nvuArenaHero === "photo" || Boolean(root.dataset.nvuIntel));
     read();
     const observer = new MutationObserver(read);
-    observer.observe(root, { attributes: true, attributeFilter: ["data-nvu-arena-hero"] });
+    observer.observe(root, { attributes: true, attributeFilter: ["data-nvu-arena-hero", "data-nvu-intel"] });
     return () => observer.disconnect();
   }, [nativeAndroid]);
 

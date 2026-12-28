@@ -1,5 +1,6 @@
-import React, { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import { NightSheets } from './common/nightSheets';
 import { useNavigate } from 'react-router-dom';
 import { Check, ChevronDown, ClipboardCheck, Clock3, ExternalLink, FileSearch, Handshake, MessageCircle, MessageSquare, Mic, Moon, Play, Repeat2, Smartphone, Square, Undo2, UserPlus, Wallet, X } from 'lucide-react';
 import { readNativeVoiceStatus, voiceAssistant, type NativeVoiceStatus } from '../lib/voiceAssistant';
@@ -17,6 +18,7 @@ import './VoiceAssistantSettings.css';
 export function Sheet({ title, subtitle, onClose, children, className, eyebrow }: {
   title: string; subtitle?: string; onClose: () => void; children: React.ReactNode; /** classe extra da folha (tema de uma página) */ className?: string; /** linha curta acima do título */ eyebrow?: string;
 }) {
+  const night = useContext(NightSheets), skin = className || (night ? 'nvu-gx-sheet nk nk-sheet' : '');
   const id = useId(), ref = useRef<HTMLDivElement>(null), closeRef = useRef(onClose); closeRef.current = onClose;
   useEffect(() => {
     const modal = registerOptionModal(() => closeRef.current());
@@ -25,8 +27,8 @@ export function Sheet({ title, subtitle, onClose, children, className, eyebrow }
     document.addEventListener('keydown', onKey, true);
     return () => { window.clearTimeout(focusTimer); document.removeEventListener('keydown', onKey, true); modal.dispose(); };
   }, []);
-  return createPortal(<div className="nvu-voice-sheet-overlay" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className={className ? `nvu-voice-sheet ${className}` : "nvu-voice-sheet"} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} ref={ref}>
+  return createPortal(<div className={`nvu-voice-sheet-overlay${night ? " dark nvu-night" : ""}`} onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className={skin ? `nvu-voice-sheet ${skin}` : "nvu-voice-sheet"} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} ref={ref}>
       <header className="nvu-voice-sheet-head"><div>{eyebrow && <span className="nvu-voice-sheet-eyebrow">{eyebrow}</span>}<h2 id={id}>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
         <button type="button" className="nvu-voice-sheet-close" aria-label="Fechar" onClick={onClose}><X size={16} /></button></header>
       <div className="nvu-voice-sheet-body">{children}</div>

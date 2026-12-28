@@ -1,0 +1,104 @@
+import React, { useCallback, useMemo, useState } from "react";
+import { Check, History, MessageSquare, Trophy } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { useAutomaticOperations } from "../../../contexts/AutomaticOperationsProvider";
+import { useOperationalStore, useSessionStore } from "../../../context/AppContext";
+import { useTripHistory } from "../../../hooks/useTripHistory";
+import { assistantRuntime } from "../../../lib/assistant/runtime";
+import { completedOnTimeOf, workTiming } from "../../../lib/assistant/appFacts";
+import { driverQueuePresentation, reconcileQueueViewWithJobs } from "../../../lib/driverQueuePresentation";
+import { DAY, board, dayLabel, driverOf, span, statusLine, workNameOf } from "../../../lib/intelligenceBoard";
+import { getTripMetricAssessment } from "../../../lib/tripMetricPolicy";
+import type { Transport } from "../../../../functions/src/intelligenceModel";
+import { AutomaticDriverQueue } from "../../operations/AutomaticDriverQueue";
+import { useOverviewModel } from "../../AssistantOverview";
+import { plural } from "../missionDraft";
+import { ActivityCard, useActivity } from "./Activity";
+import { HubSettings } from "./HubSettings";
+import { HubShell, Vehicle, type HubTab } from "./HubShell";
+import { Hero, HubSection, type HomeHero } from "./ManagerHome";
+import { personItems, type RouteRow } from "./DriverPage";
+import { MissionTimeline, type TimelineItem } from "./MissionTimeline";
+import { Earned, OperationInfo, OperationResults, earnings, jobIdsOf } from "./OperationSheets";
+import { DeadlineLane, shortWork } from "./people";
+import { listenNote, spokenText, useCompanyJobs, useNow, useStar } from "./shared";
+
+type Area = "home" | "route" | "results";
+const TABS: HubTab<Area>[] = [{ id: "home", label: "Intelligence" }, { id: "route", label: "Minha rota" }, { id: "results", label: "Resultados" }];
+const LAST = 8, WEEK = 7;
+const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "short" });
+/** Viagens aprovadas de cada um dos últimos sete dias, hoje por último. */
+export function lastDays(trips: readonly unknown[], today: number) {
+  const days = Array.from({ length: WEEK }, (_, i) => { const at = new Date(today); at.setDate(at.getDate() - (WEEK - 1 - i)); return { key: at.toDateString(), label: i === WEEK - 1 ? "Hoje" : weekday.format(at).replace(".", "").replace(/^./, (c) => c.toUpperCase()), n: 0 }; }), by = new Map(days.map((d) => [d.key, d]));
+  for (const trip of trips) { const { eligible, date } = getTripMetricAssessment(trip); const day = eligible && date ? by.get(new Date(date).toDateString()) : undefined; if (day) day.n++; }
+  return days;
+}
+
+/** NVU Intelligence do motorista: o trabalho atual, a rota e os resultados dele. */
+export function DriverHub({ companyName, simulator, onVoice }: { companyName: string; simulator: string; onVoice: () => void }) {
+  const navigate = useNavigate(), { currentUser, activeCompanyId } = useSessionStore(), uid = String(currentUser?.id || ""), companyId = String(activeCompanyId || "");
+  const api = useAutomaticOperations(), company = useCompanyJobs(companyId), { contracts, vehicles } = useOperationalStore(), now = useNow(), voice = useOverviewModel();
+  const [area, setArea] = useState<Area>("home"), [settings, setSettings] = useState(false), [sheet, setSheet] = useState<{ kind: "info" | "results"; item: TimelineItem } | null>(null);
+  const jobs = useMemo(() => company.filter((job) => driverOf(job) === uid), [company, uid]);
+  const stalled = new Map((assistantRuntime.situation()?.cards || []).filter((c) => c.kind === "stalled" && c.sinceMs).map((c) => [c.entityId, c.sinceMs!] as const)), stalledKey = [...stalled].join();
+  const me = useMemo(() => board({ drivers: [{ id: uid, name: String(currentUser?.name || "Motorista") }], jobs, now, stalled })[0], [jobs, uid, currentUser?.name, now, stalledKey]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const view = reconcileQueueViewWithJobs(api.view, jobs as never, uid, companyId), queue = view?.queues.length ? driverQueuePresentation(view) : null;
+  const photoOf = useCallback(() => currentUser?.profilePhotoURL, [currentUser?.profilePhotoURL]), nameOf = useCallback(() => "", []), activity = useActivity({ jobs, role: "driver", uid, companyId, nameOf });
+
+  const finished = useMemo(() => jobs.filter((job) => job.status === "completed").sort((a, b) => (workTiming(b).completedMs ?? 0) - (workTiming(a).completedMs ?? 0)), [jobs]), last = finished.slice(0, LAST);
+  const ids = useMemo(() => jobIdsOf(last), [last]);
+  const { historicoTrips, loading } = useTripHistory(companyId, { userId: uid, jobIds: ids, enabled: area === "results" });
+  // "Sua semana": só as viagens dos últimos sete dias; a janela muda uma vez por dia.
+  const today = new Date(now).setHours(0, 0, 0, 0), window7 = useMemo(() => ({ startMs: new Date(today).setDate(new Date(today).getDate() - (WEEK - 1)), endMs: today + 2 * DAY }), [today]);
+  const { historicoTrips: weekTrips } = useTripHistory(companyId, { userId: uid, metricWindow: window7, enabled: area === "home" }), week = useMemo(() => lastDays(weekTrips || [], today), [weekTrips, today]), weekTotal = week.reduce((n, d) => n + d.n, 0), peak = Math.max(1, ...week.map((d) => d.n));
+
+  const left = Math.max(0, me.total - me.done), current = view?.items.find((i) => i.state === "current"), ahead = (queue?.items || []).filter((i) => i.state !== "current"), next = queue?.next || ahead[0] || null, ready = view?.reason === "ready" && !!queue?.next;
+  const contractOf = (id: unknown) => contracts.find((c) => c.id === id) as { intelligenceKind?: Transport } | undefined;
+  const kindOf = (item: { id: string; intelligenceKind?: Transport }) => item.intelligenceKind || contractOf(item.id)?.intelligenceKind;
+  const jobKind = (me.job?.intelligenceKind || contractOf(me.job?.contractId)?.intelligenceKind || current?.intelligenceKind) as Transport | undefined;
+  const go = { label: "Continuar operação", onClick: () => navigate("/driver/trip") }, route = { label: ready ? "Iniciar próxima" : "Ver minha rota", onClick: () => setArea("route") };
+  const trips = <b>{plural(left, "viagem", "viagens")}</b>;
+  const hero: HomeHero = !me.job ? (ready ? { title: "Próxima operação liberada", lines: [<><b>{shortWork(queue!.next!.name)}</b> está pronta para iniciar.</>], actions: [route] }
+      : queue?.items.length ? { title: "Sua rota está montada", lines: [<><b>{plural(queue.items.length, "operação", "operações")}</b> pela frente.</>], actions: [route] }
+      : { title: finished.length ? "Tudo entregue" : "Aguardando operação", lines: ["A empresa envia a próxima operação por aqui."], actions: finished.length ? [{ label: "Ver resultados", onClick: () => setArea("results") }] : [] })
+    : me.state === "wait" ? { title: "Operação recebida", lines: [<><b>{shortWork(me.work)}</b> aguarda o seu início.</>], actions: [{ label: "Iniciar operação", onClick: go.onClick }] }
+    : me.state === "ready" ? { title: "Falta concluir", lines: ["Todas as viagens foram feitas.", "Confirme a conclusão da operação."], actions: [{ label: "Concluir operação", onClick: go.onClick }] }
+    : me.state === "late" ? { title: "O prazo venceu", lines: [<>{statusLine(me, now)}.</>, <>Falta{left === 1 ? "" : "m"} {trips}.</>], actions: [go] }
+    : me.state === "idle" ? { title: "Hora de voltar à estrada", lines: [<><b>{span(me.idleMs ?? 0)}</b> sem viagem.</>, <>Falta{left === 1 ? "" : "m"} só {trips}.</>], actions: [go] }
+    : me.state === "soon" ? { title: "Seu prazo está acabando", lines: [<>{statusLine(me, now)}.</>, <>Falta{left === 1 ? "" : "m"} {trips}.</>], actions: [go] }
+    : { title: `Falta${left === 1 ? "" : "m"} ${plural(left, "viagem", "viagens")}`, lines: [me.dueMs != null ? <>Prazo: <b>{statusLine(me, now).replace("Até ", "")}</b>.</> : "Sem prazo definido.", ...(me.forecastMs != null && me.dueMs != null ? [me.forecastMs <= me.dueMs ? "No seu ritmo, dá tempo." : "No seu ritmo, passa do prazo."] : [])], actions: [go] };
+
+  const star = useStar({ loading: api.loading && !api.view && !me.job, saving: !!api.localCommandPending, failed: false, warn: me.state === "late" || me.state === "idle", speaking: voice.speaking });
+  const speaking = voice.speaking ? { text: spokenText(voice), onStop: voice.listen } : null, warn = me.state === "late" || me.state === "idle";
+  const vehicle = me.job ? vehicles.find((v) => v.id === me.job!.vehicleId)?.name || String(me.job.vehicleName || (me.job.vehicleSnapshot as { name?: string } | undefined)?.name || "") : "";
+  const work = me.job && <><HubSection title="Trabalho atual" warn={warn} /><button type="button" className="nk-card iw-mission" onClick={go.onClick}>
+    <span className="iw-mission-top"><b className="nk-num">{me.done} <small>de {me.total}</small></b><small className="nk-grow">viagens</small></span><span className={`nk-bar${warn ? " is-warn" : ""}`}><i style={{ width: `${me.percent}%` }} /></span>
+    <span className="iw-mission-foot"><span className="nk-grow">{vehicle && <small>{vehicle}</small>}<b>{shortWork(me.work)}</b></span><Vehicle kind={jobKind} /></span>{me.dueMs != null && me.state !== "wait" && me.state !== "ready" && <DeadlineLane person={me} />}</button></>;
+  const home = <div className="iw-home"><div className="iw-lead"><Hero hero={hero} speaking={speaking} note={listenNote(voice)} /></div><div className="iw-side">{work}
+    {next && <><HubSection title={me.job ? "Depois desta" : "Próxima operação"} /><div className="nk-card iw-after"><span className="nk-grow"><b>{shortWork(next.name)}</b><small>{plural(next.totalDeliveries || 0, "viagem", "viagens")}, {plural(next.deadlineDays || 0, "dia", "dias")}</small></span><Vehicle kind={kindOf(next)} /></div></>}
+    <HubSection title="Sua semana" note={plural(weekTotal, "viagem", "viagens")} /><div className="nk-card iw-week"><div role="img" aria-label={`Viagens por dia: ${week.map((d) => `${d.label} ${d.n}`).join(", ")}`}>{week.map((d, i) => <span key={d.key} className={i === WEEK - 1 ? "is-now" : undefined}>{d.n}<i style={{ height: `${Math.round((d.n / peak) * 70) + 2}px`, "--i": i } as React.CSSProperties} />{d.label}</span>)}</div></div>
+    {activity.length > 0 && <><HubSection title="Atividade recente" /><ActivityCard items={activity.slice(0, 3)} dated /></>}</div></div>;
+
+  // Minha rota: a mesma linha do tempo da empresa, só com a pessoa aberta.
+  const rows = useMemo<RouteRow[]>(() => (view?.items || []).filter((r) => view!.queues.some((q) => q.id === r.queueId)).map((r) => ({ id: r.id, key: r.queueId + r.id, kind: kindOf(r), name: shortWork(r.name), trips: r.totalDeliveries, days: r.deadlineDays, state: r.state, issue: r.issue })), [view, contracts]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const items = personItems(rows, me).map((x) => (x.state === "next" && ready ? { ...x, note: "Pronta para iniciar" } : x)), loose = !!me.job && !items.some((x) => x.here.length || (x.state === "next" && me.state === "wait"));
+  const routePage = <div className="iw-wide">{(!rows.length || loose) && (work || <div className="nk-card"><p className="ni-empty">Nenhuma operação na sua rota ainda.</p></div>)}
+    {queue && view?.reason !== "running" && queue.items.length > 0 && <div className="iw-queue"><AutomaticDriverQueue /></div>}
+    {rows.length > 0 && <MissionTimeline items={items} now={now} photoOf={photoOf} onInfo={(item) => setSheet({ kind: "info", item })} onResults={(item) => setSheet({ kind: "results", item })} />}</div>;
+
+  const made = finished.reduce((n, job) => n + (Number(job.progress) || 0), 0) + (me.job ? me.done : 0), earned = area === "results" ? earnings(last, historicoTrips || []) : [];
+  const early = (job: (typeof last)[number]) => { const { dueMs, completedMs } = workTiming(job); return dueMs == null || completedMs == null ? completedMs != null && dayLabel(completedMs) : completedMs <= dueMs ? `${span(dueMs - completedMs)} antes do prazo` : `${span(completedMs - dueMs)} depois do prazo`; };
+  const results = <div className="iw-single"><HubSection title="Minha evolução" /><div className="nk-card iw-head"><dl className="iw-nums"><div><dt>Viagens</dt><dd className="nk-num">{made}</dd></div><div><dt>Operações</dt><dd className="nk-num">{finished.length}</dd></div>
+      <div><dt>Ganhos no jogo</dt><dd className="nk-num is-gain">{loading && !earned.length ? <small>Conferindo…</small> : <Earned groups={earned} />}</dd></div></dl>{finished.length > LAST && <p className="iw-meta">Ganhos das últimas {LAST} operações</p>}</div>
+    <HubSection title="Operações concluídas" action={{ label: "Ver tudo", onClick: () => navigate("/driver/history") }} /><div className="nk-card">{last.map((job) => { const n = Number(job.progress) || 0, late = completedOnTimeOf(job) === false; return <div key={String(job.id)} className="nk-row iw-result"><Check size={21} strokeWidth={2.4} aria-hidden="true" /><span className="nk-grow"><b>{shortWork(workNameOf(job))}</b><small>{n > 0 && `${plural(n, "viagem", "viagens")}. `}<span className={late ? "nk-wa" : undefined}>{early(job)}</span></small></span><b><Earned groups={earnings([job], historicoTrips || [])} /></b></div>; })}
+      {!last.length && <p className="ni-empty">Nenhuma operação concluída ainda.</p>}</div></div>;
+
+  const lights = me.job && me.state !== "wait" && me.state !== "ready" ? [{ id: uid, stopped: me.state === "idle" }] : [];
+  return <HubShell page="home" detail={false} busy={false} lights={lights} pin={me.state === "idle" ? { text: statusLine(me, now), onClick: go.onClick } : null}
+    frame={{ tabs: TABS, area, onArea: (id) => { setArea(id as Area); window.scrollTo(0, 0); }, star, companyName, simulator, speaking: voice.speaking, canListen: voice.showListen, onListen: () => { if (!voice.speaking) setArea("home"); voice.listen(); }, onSettings: () => setSettings(true), covered: settings || !!sheet }}>
+    <div className="iw-page" data-page={area} key={area}>{area === "home" ? home : area === "route" ? routePage : results}</div>
+    {sheet?.kind === "info" && <OperationInfo item={sheet.item} vehicles={sheet.item.here.length && vehicle ? [vehicle] : []} onClose={() => setSheet(null)} />}
+    {sheet?.kind === "results" && <OperationResults item={sheet.item} jobs={jobs} team={1} who={me.name} companyId={companyId} uid={uid} onClose={() => setSheet(null)} />}
+    {settings && <HubSettings role="driver" onClose={() => setSettings(false)} onVoice={() => { setSettings(false); onVoice(); }} links={[{ icon: <MessageSquare size={20} />, title: "Conversar com a empresa", onClick: () => navigate("/driver/chat") }, { icon: <Trophy size={20} />, title: "Recompensas", onClick: () => navigate("/driver/recompensas") }, { icon: <History size={20} />, title: "Histórico de viagens", onClick: () => navigate("/driver/history") }]} />}
+  </HubShell>;
+}

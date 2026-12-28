@@ -20,7 +20,8 @@ const noop=()=>{},load=async()=>{},empty=[],avatar=${JSON.stringify(avatar)};
 const q=new URLSearchParams(location.search),rich=!["new","empty"].includes(q.get("scene"));
 const listeners=new Set();let revision=0;const publish=()=>{revision++;listeners.forEach(f=>f());};
 const useFixture=()=>useSyncExternalStore(f=>{listeners.add(f);return()=>listeners.delete(f);},()=>revision);
-const names=["Lucas Almeida","Mariana Souza","Rafael Costa","Beatriz Lima"];
+const team=q.get("scene")==="team",driver=q.get("role")==="driver",H=36e5,NOW=Date.now();
+const names=["Lucas Almeida","Mariana Souza","Rafael Costa","Beatriz Lima",...(team&&!driver?["Diego Martins","Elaine Castro","Fábio Nunes","Gustavo Pires","Helena Dias","Igor Teles","Juliana Prado","Kleber Rocha","Larissa Melo do Nascimento","Marcos Alves"]:[])];
 const users=[{id:"admin",name:"David Canto",profilePhotoURL:avatar,status:"active",roles:["admin","driver"]},...names.map((name,i)=>({id:"d"+i,name,status:"active",roles:["driver"],...(i===0?{profilePhotoURL:avatar}:{})}))];
 const companies=[{id:"dc",companyName:"DC Transportes",ownerId:"admin",userId:"admin",simulatorId:"gto",simulator:"GTO",status:"active"}];
 const simulators=[{id:"gto",name:"GTO"}];
@@ -29,16 +30,23 @@ let vehicles=[["v1","Scania R 500","carreta"],["v2","Volvo FH 540","carreta"],["
 window.__fleet=()=>vehicles;window.__saved=[];
 const updateVehicle=async(id,patch)=>{window.__saved.push({id,...patch});vehicles=vehicles.map(v=>v.id===id?{...v,...patch}:v);publish();};
 const addVehicle=async data=>{window.__saved.push({added:true,...data});vehicles=[...vehicles,{id:"n"+vehicles.length,companyId:"dc",status:"available",...data}];publish();};
-const jobs=[{id:"j1",operationId:"j1",companyId:"dc",driverId:"d0",vehicleId:"v1",simulatorId:"gto",status:"active",progress:4,totalDeliveries:12}];
-export function useSessionStore(){useFixture();return {currentUser:users[0],activeRole:"admin",switchRole:load,logOutApp:load,setSeniorMode:noop,updateUserProfile:load};}
+const work_=(i,contract,done,total,due,moved,extra={})=>({id:"t"+i,operationId:"t"+i,companyId:"dc",driverId:driver?"admin":"d"+i,contractId:contract,contractName:["Truck · Baú","Carreta · Sider","Truck · Carga aberta","Carreta · Rodotrem"][Number(contract.slice(1))],vehicleId:"v1",simulatorId:"gto",status:"active",progress:done,totalDeliveries:total,startedAt:NOW-60*H,assignedAt:NOW-60*H,dueAt:NOW+due*H,progressUpdatedAt:NOW-moved*H,...extra});
+const past=(i,contract,ago)=>work_(i,contract,6,6,48-ago,ago,{id:"p"+i+contract,operationId:"p"+i+contract,status:"completed",operationStatusUpdatedByCanonicalGateway:true,completionSource:"driver-explicit-confirmation",manualCompletionConfirmedAt:NOW-ago*H,completedAt:NOW-ago*H,startedAt:NOW-(ago+30)*H,assignedAt:NOW-(ago+30)*H});
+const mine={ok:[2,4,12,46,3],soon:[2,4,12,9,3],late:[2,4,12,-20,3],idle:[2,4,12,60,30]}[q.get("me")||"ok"];
+const jobs=driver?[work_(0,"c1",mine[1],mine[2],mine[3],mine[4]),past(0,"c0",70),past(0,"c0x",130)]:team?[work_(0,"c1",7,12,46,2),work_(1,"c1",9,12,-20,3),work_(2,"c2",4,6,60,27),work_(3,"c3",11,12,9,2),work_(4,"c2",2,6,70,4),work_(5,"c1",3,12,-31,6),work_(6,"c0",5,6,30,1),work_(7,"c3",12,12,30,1,{status:"awaiting_completion"}),work_(8,"c1",6,12,55,5),work_(9,"c1",1,12,66,8),...Array.from({length:6},(_,c)=>past(11,"c"+c,20+c*9)),past(0,"c0",70),past(1,"c0",71)]:[{id:"j1",operationId:"j1",companyId:"dc",driverId:"d0",vehicleId:"v1",simulatorId:"gto",status:"active",progress:4,totalDeliveries:12}];
+export function useSessionStore(){useFixture();return {currentUser:users[0],activeRole:driver?"driver":"admin",activeCompanyId:"dc",switchRole:load,logOutApp:load,setSeniorMode:noop,updateUserProfile:load};}
 export function useCompanyStore(){useFixture();const m=users.map(u=>({id:"m"+u.id,userId:u.id,companyId:"dc",roles:u.roles,status:"active"}));return {activeCompanyId:"dc",setActiveCompanyId:noop,companies,allCompanies:companies,memberships:m,allCompanyMembers:m,allCompanyMembersReady:true,recruitmentApplications:empty,driverRequests:empty};}
 export function useOperationalStore(){useFixture();return {sequences:empty,addVehicle,updateVehicle,deleteVehicle:load,createSequence:load,updateSequence:async(id,patch)=>{(window.__renames||=[]).push({id,...patch});folders=folders.map(f=>f.id===id?{...f,...patch}:f);},deleteSequence:load,users,contracts:empty,jobs,vehicles,trailers,simulators,cancelJob:load,rejectJobDemand:load,operationalDataReady:true,operationalDataRefreshing:false};}
 export function useActivityStore(){return {jobDemands:empty};}
 export function useNotificationStore(){return {notifications:empty,markNotificationAsRead:load};}
-export function useTripHistory(){return {historicoTrips:empty,loading:false};}
+// Viagens confirmadas de cada trabalho (6 h entre uma e outra), com o frete em reais; o recorte por trabalho ou período é o mesmo do app.
+const trip=(job,n)=>{const at=(job.completedAt||NOW-H)-n*6*H;return {id:job.id+"-v"+n,tripId:job.id+"-v"+n,jobId:job.id,operationId:job.id,contractId:job.contractId,companyId:"dc",driverId:job.driverId,motoristaId:job.driverId,simulatorId:"gto",status:"completed",syncStatus:"synced",serverValidatedAt:at,completedAt:at,createdAt:at,metricAt:at,value:14841,valor:14841,currency:"BRL"};};
+const allTrips=jobs.flatMap(job=>Array.from({length:job.progress},(_,n)=>trip(job,n)));
+export function useTripHistory(company,{jobIds,metricWindow:w,enabled=true}={}){const key=[enabled,jobIds,w&&w.startMs].join();return React.useMemo(()=>({historicoTrips:!enabled?empty:jobIds?allTrips.filter(t=>jobIds.includes(t.jobId)):w?allTrips.filter(t=>t.completedAt>=w.startMs&&t.completedAt<=w.endMs):allTrips,loading:false}),[key]);}
 export function useVehiclePhoto(){return {src:""};}
 export function useProfileCover(){return {src:"",pending:false,failed:false,retry:noop};}
 export function usePersistentRankingImage(src){return {src,onLoad:noop,onError:noop};}
+export const authPersistenceReady=Promise.resolve();
 export const auth={currentUser:{uid:"admin",getIdToken:async()=>"t"}},db={},storage={},functions={};
 export function onIdTokenChanged(a,fn){queueMicrotask(()=>fn(a.currentUser));return noop;}
 export const preloadRoute=load,preloadFleetPanel=load,preloadWorkspacePage=load,warmRegisteredRankingPhotos=load,waitForRankingWarmup=load,beginRankingWarmupSession=noop;
@@ -48,9 +56,10 @@ const trailers=[{id:"s",name:"Sider",companyId:"dc"},{id:"r",name:"Rodotrem",com
 const work=[["truck","Baú",6,2],["carreta","s",12,4],["truck","Carga aberta",6,2],["carreta","r",12,7],["carreta","s",12,4],["truck","Baú",6,2]];
 const label={truck:"Truck",carreta:"Carreta",onibus:"Ônibus"},contracts=work.map(([intelligenceKind,item,totalDeliveries,deadlineDays],i)=>({id:"c"+i,companyId:"dc",intelligenceKind,name:label[intelligenceKind]+" · "+(trailers.find(t=>t.id===item)?.name||item),totalDeliveries,deadlineDays}));
 let folders=rich?[{id:"f1",name:"Missão 01",token:"t"},{id:"f2",name:"Missão 02",token:"t2"}]:[];
-let settings={companyId:"dc",schemaVersion:1,revision:3,vehicleIds:null,driverVehicles:[],plan:{repeat:true},queues:rich?[{id:"f1",folderId:"f1",state:"active",audience:"all",driverIds:[],orderIds:contracts.map(c=>c.id),mission:{fleet:{truck:{vehicles:["v3"],minimum:0},carreta:{vehicles:["v1","v2","v5"],minimum:3}},newcomers:true}},{id:"f2",folderId:"f2",state:"paused",audience:"all",driverIds:[],orderIds:["c0"],mission:{fleet:{truck:{vehicles:["v3"],minimum:0}},newcomers:true}}]:[]};
+let settings={companyId:"dc",schemaVersion:1,revision:3,vehicleIds:null,driverVehicles:[],plan:{repeat:!team},queues:rich?[{id:"f1",folderId:"f1",state:"active",audience:team?"selected":"all",driverIds:team?["d0","d1","d2","d3","d4","d5","d6","d7","d8","d9","d10","d11"]:[],orderIds:contracts.map(c=>c.id),mission:{fleet:{truck:{vehicles:["v3"],minimum:0},carreta:{vehicles:["v1","v2","v5"],minimum:3}},newcomers:!team,excluded:[]}},{id:"f2",folderId:"f2",state:"paused",audience:"all",driverIds:[],orderIds:["c0"],mission:{fleet:{truck:{vehicles:["v3"],minimum:0}},newcomers:!team,excluded:[]}}]:[]};
 let assets=0;
-const api={scopeKey:"dc:admin",loadPreparation:async()=>({ready:true,enabled:true}),
+const items=contracts.map((c,i)=>({...c,queueId:"f1",position:i,state:i===0?"done":i===1?"current":"pending"}));
+const api={scopeKey:"dc:admin",...(driver?{view:{companyId:"dc",driverId:"admin",queues:[{id:"f1",name:"Missão 01",state:"active",count:6,done:1}],items,vehicles:[],next:null,currentJob:{id:"t0",contractId:"c1",status:"active"},reason:"running"},fresh:true,loading:false}:{}),loadPreparation:async()=>({ready:true,enabled:true}),
  loadCatalog:async()=>({settings,configRevision:settings.revision,companyId:"dc",folders,drivers:users.slice(1).map(u=>({id:u.id,name:u.name})),vehicles:vehicles.map(({id,name})=>({id,name})),trailers,contracts}),
  loadProgress:async id=>{const done=[2,4,0,6][Number(id.slice(1))];return {driverId:id,viewToken:"v",currentJob:done<6?{id:"j1"}:null,reason:id==="d2"?"review":"ok",queues:[{id:"f1",name:"Missão 01",state:"active",count:6,done},{id:"q0",name:"Extras",state:"active",count:3,done:1}],
   intelligence:{cycle:1,kind:"carreta",missionName:"Missão 01",closed:false,choice:{ids:["v1","v2"],current:"v1",count:1,minimum:3,locked:done<4,lastJob:null}},items:contracts.map((c,i)=>({...c,queueId:"f1",folderName:"Missão 01",position:i,state:i<done?"done":i===done?"current":"pending"}))};},
@@ -63,12 +72,12 @@ export default function Secondary(){return <div data-testid="secondary-page">Fer
 `;
 const adapters = new Set(["AppContext.tsx", "CompanyContext.tsx", "NotificationsContext.tsx", "AutomaticOperationsProvider.tsx", "useTripHistory.ts", "useVehiclePhoto.ts", "usePersistentRankingImage.ts", "useProfileCover.ts", "firebase.ts", "routePreload.ts", "rankingPhotoWarmup.ts", "CompactProfileEditorModal.tsx", "GlobalMenu.tsx", "OperationalQueuesManager.tsx",
   "CompanyTab.tsx", "TrailersTab.tsx", "DriversTab.tsx", "ContractsTab.tsx", "RecruitmentTab.tsx", "TripHistory.tsx", "Reports.tsx", "OperationsTab.tsx"]);
-const FIRESTORE = "const e={docs:[],empty:true,size:0,forEach(){},docChanges:()=>[],metadata:{}};const f=()=>({});export const doc=f,collection=f,query=f,where=f,orderBy=f,limit=f,serverTimestamp=f,startAfter=f,documentId=f,increment=f,arrayUnion=f,arrayRemove=f,deleteField=f,writeBatch=f,getFirestore=f,limitToLast=f,startAt=f,endAt=f,endBefore=f,or=f,and=f,getCountFromServer=f,getAggregateFromServer=f,sum=f,count=f,average=f,initializeFirestore=f,persistentLocalCache=f,persistentMultipleTabManager=f;export const onSnapshot=()=>()=>{};const m=async()=>({exists:()=>false,data:()=>undefined});export const getDoc=m,getDocFromServer=m,getDocFromCache=m,setDoc=m,updateDoc=m,addDoc=m,deleteDoc=m,runTransaction=m;const l=async()=>e;export const getDocs=l,getDocsFromServer=l,getDocsFromCache=l;export class Timestamp{static now(){return new Timestamp()}toMillis(){return Date.now()}toDate(){return new Date()}}export class FieldPath{}export class Bytes{}export class GeoPoint{}";
+const FIRESTORE = "const e={docs:[],empty:true,size:0,forEach(){},docChanges:()=>[],metadata:{}};const f=()=>({});export const doc=f,collection=f,query=f,where=f,orderBy=f,limit=f,serverTimestamp=f,startAfter=f,documentId=f,increment=f,arrayUnion=f,arrayRemove=f,deleteField=f,writeBatch=f,getFirestore=f,limitToLast=f,startAt=f,endAt=f,endBefore=f,or=f,and=f,getCountFromServer=()=>Promise.resolve({data:()=>({count:0})}),getAggregateFromServer=()=>Promise.resolve({data:()=>({})}),sum=f,count=f,average=f,initializeFirestore=f,persistentLocalCache=f,persistentMultipleTabManager=f;export const onSnapshot=()=>()=>{};const m=async()=>({exists:()=>false,data:()=>undefined});export const getDoc=m,getDocFromServer=m,getDocFromCache=m,setDoc=m,updateDoc=m,addDoc=m,deleteDoc=m,runTransaction=m;const l=async()=>e;export const getDocs=l,getDocsFromServer=l,getDocsFromCache=l;export class Timestamp{static now(){return new Timestamp()}toMillis(){return Date.now()}toDate(){return new Date()}}export class FieldPath{}export class Bytes{}export class GeoPoint{}";
 const NOW = Date.now(), H = 36e5;
 const bundle = await build({
   stdin: { resolveDir: root, sourcefile: "intelligence-page-qa.tsx", loader: "tsx", contents: `
 import React from "react";import {createRoot} from "react-dom/client";import {MemoryRouter,Routes,Route,useNavigate} from "react-router-dom";import {Toaster} from "sonner";
-import AdminLayout from "./src/layouts/AdminLayout";import {DesktopFrame} from "./src/components/desktop/DesktopFrame";import Fleet from "./src/pages/admin/Fleet";import AssistantPage from "./src/pages/AssistantPage";
+import AdminLayout from "./src/layouts/AdminLayout";import DriverLayout from "./src/layouts/DriverLayout";import {DesktopFrame} from "./src/components/desktop/DesktopFrame";import Fleet from "./src/pages/admin/Fleet";import AssistantPage from "./src/pages/AssistantPage";
 import {voiceAssistant} from "./src/lib/voiceAssistant";import {assistantRuntime} from "./src/lib/assistant/runtime";
 window.Audio=class{volume=1;onended=null;constructor(s){this.src=s}play(){return Promise.resolve()}pause(){}removeAttribute(){}load(){}};
 const q=new URLSearchParams(location.search);document.documentElement.classList.toggle("dark",q.get("theme")!=="light");try{localStorage.setItem("theme",q.get("theme")==="light"?"light":"dark");}catch{}
@@ -78,9 +87,9 @@ const job=o=>({companyId:"dc",simulatorId:"gto",status:"active",totalDeliveries:
 assistantRuntime.ingest("jobs",{loaded:true,synchronized:true,rows:[job({id:"a",driverId:"d0",contractName:"Sider · Carreta",dueAt:${NOW - 27 * H}}),job({id:"b",driverId:"d1",contractName:"Baú · Truck",progress:12,status:"awaiting_completion",dueAt:${NOW + 40 * H}})]});
 assistantRuntime.ingest("members",{loaded:true,rows:[]});assistantRuntime.ingest("candidates",{loaded:true,rows:[{id:"k",companyId:"dc",status:"pending",fullName:"Fulano",createdAt:${NOW - 30 * H}}]});assistantRuntime.ingest("partnerships",{loaded:true,rows:[]});assistantRuntime.ingest("payments",{loaded:true,rows:[]});
 const Go=()=>{window.__go=useNavigate();return null;};
-createRoot(document.getElementById("root")).render(<MemoryRouter initialEntries={[q.get("at")==="fleet"?{pathname:"/admin/fleet",state:{activeTab:"fleet",activeFleetTab:"vehicles"}}:"/admin/assistente"]}><DesktopFrame pathname="/admin"/><Toaster position="top-right" richColors/><Go/><Routes><Route path="/admin" element={<AdminLayout/>}><Route path="fleet" element={<Fleet/>}/><Route path="assistente" element={<AssistantPage/>}/><Route path="*" element={<div>Destino</div>}/></Route></Routes></MemoryRouter>);` },
+createRoot(document.getElementById("root")).render(<MemoryRouter initialEntries={[q.get("at")==="fleet"?{pathname:"/admin/fleet",state:{activeTab:"fleet",activeFleetTab:"vehicles"}}:q.get("role")==="driver"?"/driver/assistente":"/admin/assistente"]}><DesktopFrame pathname="/admin"/><Toaster position="top-right" richColors/><Go/><Routes><Route path="/driver" element={<DriverLayout/>}><Route path="assistente" element={<AssistantPage/>}/></Route><Route path="/admin" element={<AdminLayout/>}><Route path="fleet" element={<Fleet/>}/><Route path="assistente" element={<AssistantPage/>}/><Route path="*" element={<div>Destino</div>}/></Route></Routes></MemoryRouter>);` },
   bundle: true, write: false, outfile: "x.js", format: "iife", platform: "browser", jsx: "automatic", loader: { ".css": "empty" },
-  define: { "process.env.NODE_ENV": '"test"', "import.meta.env.BASE_URL": '"/"', "import.meta.env.PROD": "false" },
+  define: { "process.env.NODE_ENV": '"test"', "import.meta.env.BASE_URL": '"/"', "import.meta.env.PROD": "false", "import.meta.env.DEV": "false", "import.meta.env": "{}" },
   plugins: [{ name: "adapters", setup(b) {
     b.onResolve({ filter: /^firebase\/firestore$/ }, () => ({ path: "firestore", namespace: "stub" }));
     b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: FIRESTORE, loader: "js" }));
@@ -94,19 +103,21 @@ const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><met
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
 const only = process.env.NVU_ONLY;
 
-async function open({ width, height, theme = "dark", scene = "rich", at = "", touch = true }) {
+const pages = new Map();
+async function open({ width, height, theme = "dark", scene = "rich", at = "", role = "", me = "", touch = true }) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: shots ? 2 : 1, isMobile: touch, hasTouch: touch });
   const page = await context.newPage(), errors = [];
-  page.setDefaultTimeout(6000);
-  page.on("pageerror", (e) => errors.push(e.message));
+  page.setDefaultTimeout(6000); pages.set(`${width}`, page);
+  page.on("pageerror", (e) => { errors.push(e.message); page.lastError = e.message; });
   page.on("dialog", (d) => d.accept());
   await page.route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (url.hostname !== "127.0.0.1") return route.abort();
     if (/\.woff2$/.test(url.pathname)) for (const base of ["dist", "public"]) try { return await route.fulfill({ contentType: "font/woff2", body: await fs.readFile(path.join(base, url.pathname)) }); } catch { /* tenta a próxima pasta */ }
+    if (/^\/assets\/intelligence\/[\w-]+\.webp$/.test(url.pathname)) return route.fulfill({ contentType: "image/webp", body: await fs.readFile(path.join("public", url.pathname)) });
     return route.request().resourceType() === "document" ? route.fulfill({ contentType: "text/html", body: html }) : route.fulfill({ status: 404, body: "" });
   });
-  await page.goto(`http://127.0.0.1:43829/?theme=${theme}&scene=${scene}&at=${at}`);
+  await page.goto(`http://127.0.0.1:43829/?theme=${theme}&scene=${scene}&at=${at}&role=${role}&me=${me}`);
   const tag = `${width}x${height}-${theme}`;
   const click = (name, i = 0) => page.getByRole("button", { name }).nth(i).click();
   /** Um fundo só (nenhum contêiner da página pinta por cima do piso) e nada passando da largura. */
@@ -114,7 +125,7 @@ async function open({ width, height, theme = "dark", scene = "rich", at = "", to
     await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(260);
     const r = await page.evaluate(() => {
       const el = document.querySelector(".nvu-central-page"), clear = (n) => { const s = getComputedStyle(n); return s.backgroundColor === "rgba(0, 0, 0, 0)" && s.backgroundImage === "none"; };
-      const over = [...document.querySelectorAll(".nvu-central-page *, [role=dialog] *")].filter((n) => { const b = n.getBoundingClientRect(); return b.width > 1 && (b.right > innerWidth + 1 || b.left < -1) && !n.closest(".ni-drivers, .ni-busy, .sr-only") && getComputedStyle(n).position !== "absolute"; });
+      const over = [...document.querySelectorAll(".nvu-central-page *, [role=dialog] *")].filter((n) => { const b = n.getBoundingClientRect(); return b.width > 1 && (b.right > innerWidth + 1 || b.left < -1) && !n.closest(".ni-drivers, .ni-busy, .sr-only, .iw-scene, .iw-star, .iw-pin, .iw-deck") && getComputedStyle(n).position !== "absolute"; });
       const cut = [...document.querySelectorAll(".nk :is(b, h1, h2, h3, small, button)")].filter((n) => n.checkVisibility() && n.scrollWidth > n.clientWidth + 2 && getComputedStyle(n).overflow !== "visible" && getComputedStyle(n).textOverflow !== "ellipsis");
       return { page: !el || clear(el), stack: !el || clear(el.querySelector(".nvu-central-stack") || el), portrait: innerHeight > innerWidth, over: over.slice(0, 3).map((n) => n.className + ":" + n.textContent.slice(0, 40)), cut: cut.slice(0, 3).map((n) => n.className + ":" + n.textContent.slice(0, 40)), wide: document.documentElement.scrollWidth > innerWidth };
     });
@@ -131,18 +142,33 @@ async function open({ width, height, theme = "dark", scene = "rich", at = "", to
 
 async function tour(options) {
   const { page, click, look, full, close, tag } = await open(options);
-  await page.getByRole("heading", { name: "Missão 01", exact: true }).waitFor(); await look("01-inicio"); if (options.height > options.width) await full("01-inicio");
+  await page.getByRole("heading", { name: "NVU Intelligence" }).waitFor(); await page.getByTestId("hub-operations").waitFor(); await look("00-intelligence"); await page.getByRole("navigation", { name: "Áreas do NVU Intelligence" }).getByRole("button", { name: "Missões" }).click();
+  await page.getByRole("heading", { name: "Missão 01", exact: true }).first().waitFor(); await look("01-inicio"); if (options.height > options.width) await full("01-inicio");
   const names = () => page.evaluate(() => (window.__actions || []).map((a) => a.action)), touch = options.touch !== false;
-  // Ordem entre as missões: arraste no início, salva sozinha.
+  assert.deepEqual(await page.locator(".iw-head .iw-nums dd").allInnerTexts(), ["6", "54", "4"]);
+  // Ajustar programação: só muda ao salvar; cancelar não grava nada.
+  const first3 = () => page.getByRole("list", { name: "Ordem das operações" }).locator(":scope > li .nk-grow > b").allTextContents();
+  await click("Ajustar programação"); await page.getByRole("heading", { name: /^Nova ordem/ }).waitFor(); assert(await page.getByRole("button", { name: "Salvar programação" }).isDisabled()); const before = await first3();
+  await dragRow(page, "Ordem das operações", 0, 1, { touch }); assert.deepEqual(await first3(), [before[1], before[0], ...before.slice(2)], "a tela muda na hora"); await look("01-ajustar"); await click("Cancelar"); assert.deepEqual(await names(), [], "cancelar não grava");
+  await click("Ajustar programação"); await dragRow(page, "Ordem das operações", 0, 1, { touch }); await click("Salvar programação"); await page.getByText("Ordem salva").waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__actions.at(-1).queue.orderIds), ["c1", "c0", "c2", "c3", "c4", "c5"]);
+  await click("Ajustar programação"); await dragRow(page, "Ordem das operações", 0, 1, { touch }); await click("Salvar programação"); await page.waitForFunction(() => window.__actions.length === 2);
+  // Informações: o veículo em 3D e os números combinados; o prazo é do cliente, então só se lê.
+  await click("Informações"); const info = page.getByRole("dialog", { name: "Informações" }); await info.getByText("01 · Baú").waitFor(); await info.locator('img[src*="v-truck"]').waitFor(); await page.waitForTimeout(300); await look("01-informacoes");
+  await info.getByRole("button", { name: /Editar operação 01/ }).click(); await page.getByText("Definido pelo cliente").waitFor(); assert.equal(await page.getByRole("button", { name: /dias da operação/ }).count(), 0, "o prazo não é editável"); await look("01-editar"); await page.keyboard.press("Escape"); await page.getByText("Definido pelo cliente").waitFor({ state: "detached" });
+  if (await info.count()) { await click(/^Fechar/); await info.waitFor({ state: "detached" }); }
+  // Outra missão: tocar mostra a rota dela.
+  await click(/^Missão 02/); await page.getByRole("heading", { name: "Missão 02", exact: true }).waitFor(); await look("01-outra-missao"); await click("Opções de Missão 02"); await page.getByRole("heading", { name: "Veículos" }).waitFor();
+  // Ordem entre as missões: arraste, salva sozinha.
+  const count = await page.evaluate(() => window.__actions.length);
   await dragRow(page, "Ordem das missões", 0, 1, { touch }); await page.getByText("Ordem salva").waitFor();
   assert.deepEqual(await page.evaluate(() => window.__actions.at(-1).queueIds), ["f2", "f1"], "a nova ordem das missões é gravada");
-  await dragRow(page, "Ordem das missões", 1, 0, { touch }); await page.waitForFunction(() => window.__actions.length === 2);
-  // Nome: edita no cartão do início.
+  await dragRow(page, "Ordem das missões", 1, 0, { touch }); await page.waitForFunction((n) => window.__actions.length === n + 2, count);
+  // Nome: edita no cartão da missão.
   await click("Editar nome de Missão 02"); await page.getByLabel("Nome da missão").fill("Rota do Sul"); await look("01-renomear"); await click("Salvar nome");
   await page.getByRole("heading", { name: "Rota do Sul", exact: true }).waitFor(); assert.deepEqual(await page.evaluate(() => window.__renames), [{ id: "f2", name: "Rota do Sul" }]);
   await page.getByText("Nome atualizado.").waitFor({ state: "detached", timeout: 9000 }).catch(() => {});
-  assert.deepEqual(await page.locator(".ni-fleet b").allTextContents(), ["Truck", "Carreta"], "a frota mostra só os tipos que a empresa tem");
-  await click("Ver operações"); await page.getByRole("heading", { name: "Veículos" }).waitFor(); await look("02-missao"); await full("02-missao");
+  await click("Voltar"); await page.getByRole("heading", { name: "Rota do Sul", exact: true }).waitFor(); await click(/^Missão 01/); await click("Opções de Missão 01"); await page.getByRole("heading", { name: "Veículos" }).waitFor(); await look("02-missao"); await full("02-missao");
   // Um cartão por tipo; tocar mostra só os veículos dele.
   const garage = page.locator(".ni-garage-card"); assert.equal(await garage.count(), 2); assert.equal(await page.locator(".ni-garage-list").count(), 0, "as listas começam fechadas");
   await garage.nth(1).getByRole("button").first().click(); await page.getByRole("group", { name: "Veículos: Carreta" }).waitFor(); await look("02-missao-veiculos"); await full("02-missao-veiculos");
@@ -151,7 +177,7 @@ async function tour(options) {
   await dragRow(page, "Operações da missão", 0, 1, { touch }); assert.equal(await first(), "Sider", "a tela muda na hora");
   await dragRow(page, "Operações da missão", 1, 3, { touch }); await page.getByText("Ordem salva").waitFor();
   assert.deepEqual(await page.evaluate(() => window.__actions.at(-1).queue.orderIds), ["c1", "c2", "c3", "c0", "c4", "c5"]);
-  assert.equal((await names()).filter((a) => a === "saveQueue").length <= 2, true); await look("02-missao-ordem");
+  assert.equal((await names()).filter((a) => a === "saveQueue").length <= 4, true); await look("02-missao-ordem");
   await page.evaluate(() => { window.__refuse = true; }); await dragRow(page, "Operações da missão", 0, 1, { touch }); assert.equal(await first(), "Aberta", "a carroceria gravada como Carga aberta aparece como Aberta");
   await page.waitForFunction(() => document.querySelector('[aria-label="Operações da missão"] .nk-grow b').textContent === "Sider");
   // A DAF está na missão sem tipo: não dá para salvar os veículos enquanto isso não for resolvido.
@@ -161,9 +187,9 @@ async function tour(options) {
   await page.getByRole("radiogroup", { name: "Tipo de Iveco Tector" }).getByRole("radio", { name: "Truck" }).click(); await look("03-tipos-1");
   await click("Salvar 1 veículo"); await page.getByText("2 veículos sem tipo").waitFor();
   assert.deepEqual(await page.evaluate(() => window.__saved), [{ id: "v4", vehicleCategory: "truck" }], "o tipo fica salvo na frota");
-  if (options.height > options.width) { await click(/Progresso por motorista/); } else await click(/Lucas Almeida/);
-  await page.getByRole("heading", { name: "Lucas Almeida" }).waitFor(); await look("04-progresso"); await full("04-progresso");
-  await click("Voltar"); await click("Nova missão"); await look("05-etapa1-vazia");
+  await click("Acompanhar"); await page.locator(".iw-person").filter({ hasText: "Lucas Almeida" }).click();
+  await page.getByRole("heading", { name: "Lucas Almeida" }).waitFor(); await page.getByText("Missão 01, ciclo 1, 2 de 6 operações").waitFor(); await click(/^2 operações concluídas/); await look("04-progresso"); await full("04-progresso");
+  await click("Voltar"); await page.getByRole("region", { name: "No prazo" }).or(page.locator(".iw-person").first()).first().waitFor(); await click("Missões"); await click("Nova missão"); await look("05-etapa1-vazia");
   await click("Truck"); await click("Carreta"); await look("05-etapa1"); await click("Continuar");
   await page.getByRole("heading", { name: "Com quais veículos?" }).waitFor();
   await click(/Volkswagen Constellation/); await page.getByRole("dialog").waitFor(); await look("06-pergunta-tipo");
@@ -184,13 +210,13 @@ async function tour(options) {
   await click("Ativar missão"); await page.getByText("Missão ativada.").waitFor();
   const mission = (await page.evaluate(() => window.__actions)).find((a) => a.action === "saveMission");
   assert.equal(mission.operations.length, 7); assert(!mission.fleet.carreta.vehicles.includes("v5"), "veículo sem tipo não vai para a missão"); assert(mission.fleet.truck.vehicles.includes("v6"));
-  await click("Assistente de voz"); await page.getByRole("switch", { name: "Ativar assistente de voz" }).waitFor(); await look("11-voz"); await full("11-voz");
-  assert.equal(await page.locator(".nvu-workspace-page-title h1").textContent(), "NVU Intelligence");
+  await click("Ajustes do NVU Intelligence"); await page.getByRole("dialog", { name: "Ajustes" }).waitFor(); await page.waitForTimeout(300); await look("11-ajustes"); await click(/Consultas e dicas/); await page.getByRole("switch", { name: "Ativar assistente de voz" }).waitFor(); await look("11-voz"); await full("11-voz");
+  assert.equal(await page.locator(".iw-name h1").textContent(), "Assistente de voz");
   await click("Preferências do assistente"); await page.getByRole("dialog", { name: "Preferências de voz" }).waitFor(); await page.waitForTimeout(250); await look("12-preferencias");
   if (shots) { await page.locator(".nvu-voice-sheet-body").evaluate((n) => n.scrollTo(0, 700)); await page.waitForTimeout(100); await page.screenshot({ path: path.join(shots, `12-preferencias-b-${tag}.png`) }); }
   await click("Fechar"); await page.getByRole("tab", { name: "Como está a empresa?" }).click(); await look("11-voz-empresa");
   await click("Situação detalhada e mensagens"); await page.waitForTimeout(250); await look("13-situacao"); await click("Fechar");
-  await click("Missões"); await page.getByRole("heading", { name: "Missão 01", exact: true }).waitFor();
+  await click("Voltar"); await page.getByRole("navigation", { name: "Áreas do NVU Intelligence" }).waitFor();
   await close(); console.log(`PASS percurso ${tag}`);
 }
 async function fleet(options) {
@@ -221,15 +247,48 @@ async function firstMission(options) {
   assert.equal(await type("Truck").getAttribute("aria-pressed"), "true"); await click("Continuar");
   assert.deepEqual(await page.locator(".ni-pair > div").nth(1).locator(".nk-card button").allInnerTexts().then((l) => l.map((t) => t.trim())), ["Baú", "Aberta", "Caçamba"], "carrocerias do Truck"); await look("30-carrocerias");
   await click("Voltar"); await click("Salvar rascunho e sair");
-  await page.getByText("Rascunho · Etapa 1 de 5").waitFor(); await look("31-rascunho"); await click("Descartar rascunho"); await page.getByRole("button", { name: "Criar com o Intelligence" }).waitFor();
+  await page.getByRole("heading", { name: "Continue sua missão" }).waitFor(); await look("31-rascunho-inicio"); await click("Missões"); await page.getByText("Rascunho · Etapa 1 de 5").waitFor(); await look("31-rascunho"); await click("Descartar rascunho");
+  // Toda a frota com tipo: já existe um plano pronto, e "Personalizar" abre a mesma criação preenchida. Sem isso, a criação do zero.
+  if (options.scene === "empty") { await page.getByRole("button", { name: "Aprovar plano" }).waitFor(); await click("Personalizar"); await page.getByText("01 / 05").waitFor(); assert.equal(await type("Truck").getAttribute("aria-pressed"), "true"); }
+  else await page.getByRole("button", { name: "Criar com o Intelligence" }).waitFor();
   await close(); console.log(`PASS primeira missão ${tag}`);
 }
+/** Uma equipe com atrasados, parados, perto do prazo, quem terminou e quem está sem missão. */
+async function team(options) {
+  const { page, click, look, full, close, tag } = await open({ scene: "team", ...options }), tab = (name) => page.getByRole("navigation", { name: "Áreas do NVU Intelligence" }).getByRole("button", { name }).click();
+  const ops = page.getByTestId("hub-operations"); await ops.waitFor(); await page.waitForTimeout(900); await look("40-equipe"); if (options.height > options.width) await full("40-equipe");
+  assert.deepEqual((await ops.getByRole("button").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim()), ["7 Em andamento", "1 Perto do prazo", "2 Atrasadas"]);
+  assert.deepEqual(await page.locator("[data-decision]").evaluateAll((n) => n.map((x) => x.dataset.decision)), ["late", "finished", "free"], "uma decisão por assunto");
+  await page.getByText("1 de 3").waitFor(); await click("Próxima decisão"); await page.getByText("2 de 3").waitFor(); await click("Próxima decisão"); await page.getByText("3 de 3").waitFor(); await page.waitForTimeout(350); await look("41-decisao-3");
+  assert(!/cancela|outro motorista|reatribuir/i.test(await page.locator(".nvu-iw").innerText()), "sem prometer cancelamento nem trocar o motorista");
+  // Incluir na missão usa a gravação real da fila, sem mexer na ordem das operações.
+  await click("Incluir todos"); await page.waitForFunction(() => window.__actions?.some((a) => a.action === "saveQueue")); const saved = await page.evaluate(() => window.__actions.find((a) => a.action === "saveQueue"));
+  assert.deepEqual(saved.queue.driverIds.slice(-2), ["d12", "d13"]); assert.equal(saved.queue.orderIds.length, 6); assert.equal(saved.folderToken, "t"); await page.locator("[data-decision=free]").waitFor({ state: "detached" });
+  await ops.getByRole("button", { name: /Atrasadas/ }).click(); await page.getByRole("dialog", { name: "Atrasadas" }).waitFor(); await page.waitForTimeout(300); await look("42-atrasadas"); await page.getByRole("dialog").getByRole("button", { name: "Cobrar todos" }).click(); await page.getByRole("dialog").getByText(/Mariana/).first().waitFor(); await page.waitForTimeout(250); await look("43-cobrar"); await page.keyboard.press("Escape"); await page.getByRole("dialog").getByRole("button", { name: /Fechar|Cancelar/ }).first().click({ timeout: 800 }).catch(() => {}); await page.getByRole("dialog").waitFor({ state: "detached" });
+  await tab("Acompanhar"); await page.getByRole("region", { name: "Parados" }).waitFor(); await look("44-acompanhar"); await full("44-acompanhar");
+  await page.getByLabel("Buscar motorista").fill("larissa"); assert.equal(await page.locator(".iw-person").count(), 1); await page.locator(".iw-person").click(); await page.getByRole("heading", { name: /Larissa/ }).waitFor(); await click("Voltar");
+  await page.locator(".iw-person").filter({ hasText: "Mariana" }).click(); await page.getByRole("heading", { name: "Mariana Souza" }).waitFor(); await page.getByRole("list", { name: "Prazo da operação" }).waitFor(); await page.getByRole("button", { name: "Cobrar", exact: true }).waitFor(); await page.getByRole("button", { name: "Conversar" }).waitFor(); await page.waitForTimeout(300); await look("45-motorista"); await full("45-motorista"); await tab("Acompanhar");
+  await tab("Atividade"); await page.getByText("Por quê?").first().click(); await look("46-atividade"); await tab("Missões"); await page.waitForTimeout(500); await look("47-missoes"); await full("47-missoes");
+  assert((await page.locator(".iw-who-row").count()) <= 2 * (await page.locator(".iw-op.is-run").count()), "no máximo duas pessoas por operação"); await click("Resultados"); const results = page.getByRole("dialog", { name: "Resultados" }); await results.getByText(/^\d+ de \d+$/).first().waitFor(); assert.match(await results.innerText(), /Ganhos no jogo\s+R\$/); await page.waitForTimeout(300); await look("47-resultados"); await click(/^Fechar/); await results.waitFor({ state: "detached" });
+  // Voz: a do próprio app; a estrela fala enquanto o áudio toca e para no segundo toque.
+  await tab("Intelligence"); const stop = page.getByRole("button", { name: "Parar áudio" }); if (await stop.count()) await stop.first().click(); /* o resumo de abertura pode estar tocando */ await click("Ouvir o resumo"); await page.locator(".iw-voice[data-speaking=true]").waitFor(); assert.equal(await page.locator(".iw-name p").innerText(), "Falando"); await page.waitForTimeout(500); await look("48-falando"); await click("Parar áudio"); await page.locator(".iw-voice").waitFor({ state: "detached" });
+  await close(); console.log(`PASS equipe ${tag}`);
+}
+async function motorista(options) {
+  const { page, look, full, close, tag } = await open({ scene: "team", role: "driver", ...options }), tab = (name) => page.getByRole("navigation", { name: "Áreas do NVU Intelligence" }).getByRole("button", { name }).click(), n = options.me || "ok";
+  await page.getByRole("heading", { name: { ok: "Faltam 8 viagens", late: "O prazo venceu", idle: "Hora de voltar à estrada", soon: "Seu prazo está acabando" }[n] }).waitFor(); await page.waitForTimeout(900); await look("50-motorista-" + n); if (options.height > options.width) await full("50-motorista-" + n);
+  assert.equal(await page.locator(".iw-week span").count(), 7); assert(Number.parseInt(await page.getByRole("heading", { name: /^Sua semana/ }).locator("span").innerText()) > 0, "a semana conta as viagens confirmadas");
+  await tab("Minha rota"); await page.getByRole("heading", { name: /^Programadas/ }).waitFor(); await look("51-rota-" + n); await full("51-rota-" + n); await tab("Resultados"); await page.getByRole("heading", { name: /^Operações concluídas/ }).waitFor(); assert.match(await page.locator(".iw-nums").innerText(), /R\$/); await look("52-resultados-" + n);
+  await close(); console.log(`PASS motorista ${n} ${tag}`);
+}
+// Celular deitado: index.html dá à página 1024 px de largura e ela usa as telas do computador.
+const lying = { width: 1024, height: 473 };
 const phone = { width: 390, height: 844 }, small = { width: 360, height: 740 }, light = { width: 412, height: 915, theme: "light" }, side = { width: 844, height: 390 }, desk = { width: 1366, height: 860, touch: false };
-const runs = [["tour", phone], ["tour", light], ["tour", side], ["tour", desk], ["fleet", phone], ["fleet", { ...light }], ["fleet", side], ["fleet", desk], ["first", { width: 320, height: 640 }], ["first", small], ["first", { width: 393, height: 852, scene: "empty" }], ["first", desk], ["tour", { width: 320, height: 640 }]];
+const runs = [["tour", phone], ["tour", light], ["tour", side], ["tour", desk], ["fleet", phone], ["fleet", { ...light }], ["fleet", side], ["fleet", desk], ["first", { width: 320, height: 640 }], ["first", small], ["first", { width: 393, height: 852, scene: "empty" }], ["first", desk], ["tour", { width: 320, height: 640 }], ["team", phone], ["team", small], ["team", light], ["team", side], ["team", lying], ["team", desk], ["motorista", phone], ["motorista", { ...small, me: "late" }], ["motorista", { ...light, me: "idle" }], ["motorista", { ...side, me: "soon" }], ["motorista", lying], ["motorista", desk]];
 const failures = [];
 try {
   const queue = runs.filter(([kind, o]) => !only || only.split(",").includes(`${kind}:${o.width}`));
-  await Promise.all(Array.from({ length: 3 }, async () => { for (let r; (r = queue.shift());) try { await { tour, fleet, first: firstMission }[r[0]](r[1]); } catch (e) { failures.push(e); console.error(`FAIL ${r[0]} ${r[1].width}: ${String(e.message).slice(0, 700)}`); } }));
+  await Promise.all(Array.from({ length: 3 }, async () => { for (let r; (r = queue.shift());) try { await { tour, fleet, team, motorista, first: firstMission }[r[0]](r[1]); } catch (e) { if (shots) await pages.get(`${r[1].width}`)?.screenshot({ path: path.join(shots, `falha-${r[0]}-${r[1].width}.png`) }).catch(() => {}); failures.push(e); console.error(`FAIL ${r[0]} ${r[1].width}: ${String(e.message).slice(0, 700)} ${pages.get(`${r[1].width}`)?.lastError || ""}`); } }));
 } finally { await browser.close(); }
 if (failures.length) process.exit(1);
 console.log("INTELLIGENCE_PAGE_PASS");

@@ -31,4 +31,4 @@ export const useOperationalStore = () => ({
     throw new Error("Use fixture onStart");
   },
 });
-export const useSessionStore = () => ({ currentUser: { id: "fixture-driver" }, activeCompanyId: "fixture-company" });
+export const useSessionStore = () => ({ currentUser: { id: "fixture-driver" }, activeCompanyId: (window as any).fixtureCompany || "fixture-company" });

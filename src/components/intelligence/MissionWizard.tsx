@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Copy, Pencil, Plus, Truck, X } from "lucide-react";
 import type { QueueCatalog } from "../../../functions/src/operationalQueueModel";
 import { emptyReward, bodies, bodyLabel, kinds, labels, ordered, type FleetRule, type Target, type Transport, type Work } from "../../../functions/src/intelligenceModel";
-import { VehicleSilhouette, VehicleTypeSheet } from "../fleet/VehicleType";
+import { Vehicle3D, VehicleTypeSheet } from "../fleet/VehicleType";
 import { FleetSheet } from "./FleetSheet";
 import { SortHandle, Sortable } from "../common/Sortable";
 import { DesktopSteps } from "../desktop/DesktopExtras";
@@ -137,7 +137,7 @@ export function MissionWizard({ draft, setDraft, catalog: cat, bus, typeOf, setT
     {offered.map((k) => {
       const on = d.types.includes(k), n = vehiclesOf(k).length;
       return <button key={k} type="button" className="nk-cut ni-type" aria-pressed={on} aria-label={labels[k]} onClick={() => toggleType(k)}>
-        <span className="ni-type-top"><VehicleSilhouette type={k} height={38} dim={!on} /><Tick on={on} /></span>
+        <span className="ni-type-top"><Vehicle3D type={k} scale={1.7} dim={!on} /><Tick on={on} /></span>
         <span className="ni-type-foot"><span><b className="nk-h">{labels[k]}</b><small>{BODIES_HINT[k]}</small></span>
           <small>{n ? plural(n, "veículo", "veículos") : "Nenhum ônibus na frota"}{k === "carreta" && cat.trailers?.length ? ` · ${plural(cat.trailers.length, "reboque", "reboques")}` : ""}</small></span>
       </button>;
@@ -152,7 +152,7 @@ export function MissionWizard({ draft, setDraft, catalog: cat, bus, typeOf, setT
     const items = current === "carreta" ? (cat.trailers || []) : (current === "truck" ? bodies : []).map((id) => ({ id, name: bodyLabel(id) }));
     return <>
       {types.length > 1 && <Segments label="Tipo" value={current} onChange={(k) => { setTab(k); setAll(false); setAdding(""); }}
-        options={types.map((k) => ({ id: k, label: labels[k], icon: <VehicleSilhouette type={k} height={16} dim={k !== current} /> }))} />}
+        options={types.map((k) => ({ id: k, label: labels[k], icon: <Vehicle3D type={k} scale={.55} dim={k !== current} /> }))} />}
       <div className="ni-pair"><div>
         <Section title="Veículos" note={`${rule.length} de ${vehiclesOf(current).length}`} />
         <div className="nk-card">
@@ -211,7 +211,7 @@ export function MissionWizard({ draft, setDraft, catalog: cat, bus, typeOf, setT
       {d.audience !== "new" && <SwitchRow title="Incluir novos aprovados" hint="Quem entrar depois também recebe" on={d.newcomers} onChange={(newcomers) => patch({ newcomers })} />}
       {several.length > 0 && <SwitchRow title="Manter o mesmo veículo" hint={fixed ? "Só troca depois das operações abaixo" : "Desligado: o motorista escolhe a cada operação"} on={fixed}
         onChange={(on) => patch({ fleet: { ...d.fleet, ...Object.fromEntries(several.map((k) => [k, { ...d.fleet[k], minimum: on ? d.fleet[k].minimum || 3 : 0 }])) } })} />}
-      {fixed && several.map((k) => <div key={k} className="nk-row"><VehicleSilhouette type={k} height={18} /><span><b>{labels[k]}</b><small>Operações até poder trocar</small></span>
+      {fixed && several.map((k) => <div key={k} className="nk-row"><Vehicle3D type={k} scale={.85} /><span><b>{labels[k]}</b><small>Operações até poder trocar</small></span>
         <Stepper label={labels[k] + " meta"} value={d.fleet[k].minimum || 1} onChange={(minimum) => setRule(k, { minimum })} /></div>)}
     </div>
   </>;

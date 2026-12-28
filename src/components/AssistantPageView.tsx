@@ -5,6 +5,7 @@ import { GestaoThemeMarker, gxRoot } from "./common/GestaoThemeMarker";
 import { PageHeader } from "./partnerships/shared";
 import { SettingsPanel, SituationPanel, Sheet } from "./AssistantPanels";
 import { AssistantOverview, useOverviewModel } from "./AssistantOverview";
+import { HubShell } from "./intelligence/hub/HubShell";
 import { voiceAssistant } from "../lib/voiceAssistant";
 import type { SituationCard } from "../lib/assistant/situation";
 import { MessageComposer } from "./chat/MessageComposer";
@@ -15,24 +16,23 @@ import "./VoiceAssistantSettings.css";
 import "./AssistantOverview.css";
 import "../pages/Chat.css";
 
+const NO_LIGHTS: never[] = [];
 /** Alturas da onda sonora do cartão: simétricas e sem repetição visível. */
 const WAVE = [10, 18, 12, 26, 38, 22, 30, 46, 34, 52, 40, 28, 48, 36, 52, 30, 42, 24, 36, 20, 28, 14, 20, 10];
 
 /**
  * Página do assistente (Empresário e Motorista). O cartão do topo reúne ligar/desligar, ouvir o resumo e as preferências; abaixo vêm as
  * três consultas. A situação detalhada (cobrar motorista, adiar, resumo do dia) abre sob demanda; nada fica duplicado em abas.
- * Na gestão ela é a segunda aba do NVU Intelligence: o título e as abas chegam por `title` e `tabs`.
+ * Aberta pelos ajustes do NVU Intelligence (`onBack`), usa a mesma cena, a estrela e o vidro dos cartões.
  */
-export function AssistantPageView({ companyName, simulator, title = "Assistente de voz", tabs }: { companyName: string; simulator: string; title?: string; tabs?: React.ReactNode }) {
+export function AssistantPageView({ companyName, simulator, onBack }: { companyName: string; simulator: string; onBack?: () => void }) {
   const voice = useSyncExternalStore(voiceAssistant.subscribe, voiceAssistant.getSnapshot, voiceAssistant.getSnapshot);
   const model = useOverviewModel(), wide = useHorizontalLayout();
   const [prefs, setPrefs] = useState(false), [details, setDetails] = useState(false);
   const [compose, setCompose] = useState<SituationCard | null>(null);
   const [batch, setBatch] = useState<SituationCard[] | null>(null);
   const { settings } = voice, query = settings.assistant === "query";
-  return <div className="nvu-central-page nvu-b2p nvu-assistant-page nk" data-gx-root={gxRoot(!wide)}><GestaoThemeMarker /><div className="nvu-central-stack">
-    <PageHeader title={title} description="Resumo, novidades e o que fazer agora." companyName={companyName} simulator={simulator} />
-    {tabs}
+  const body = <>
     <div className="nvu-assistant-cols"><div>
       <section className="nk-card is-hero nvu-assistant-bar" aria-label="Estado do assistente" data-on={settings.enabled} data-speaking={model.speaking}>
         <header><div><h2 className="nk-h">{settings.enabled ? "Assistente ligado" : "Assistente desligado"}</h2>
@@ -53,5 +53,11 @@ export function AssistantPageView({ companyName, simulator, title = "Assistente 
     {details && <Sheet className="nvu-gx-sheet nk nk-sheet" title="Situação detalhada" subtitle="Cobrar motoristas, adiar avisos e resumo do período." onClose={() => setDetails(false)}><SituationPanel onCompose={setCompose} onBatch={setBatch} /></Sheet>}
     {compose && <MessageComposer card={compose} onClose={() => setCompose(null)} />}
     {batch && <BatchMessageComposer cards={batch} onClose={() => setBatch(null)} />}
+  </>;
+  if (onBack) return <HubShell page="voice" detail={false} busy={false} lights={NO_LIGHTS} frame={{ tabs: [], area: "voice", onArea: () => {}, onBack, title: "Assistente de voz", star: model.speaking ? "talk" : "ok", companyName, simulator,
+    speaking: model.speaking, canListen: model.showListen, covered: prefs || details || !!compose || !!batch }}><div className="iw-page nvu-assistant-page" data-page="voice">{body}</div></HubShell>;
+  return <div className="nvu-central-page nvu-b2p nvu-assistant-page nk" data-gx-root={gxRoot(!wide)}><GestaoThemeMarker /><div className="nvu-central-stack">
+    <PageHeader title="Assistente de voz" description="Resumo, novidades e o que fazer agora." companyName={companyName} simulator={simulator} />
+    {body}
   </div></div>;
 }

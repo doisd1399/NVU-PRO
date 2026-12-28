@@ -122,6 +122,8 @@ export class AssistantRuntime {
   }
   /** Uma cobrança foi enviada ao motorista sobre este trabalho. */
   recordNudge(workId: string): void { this.engine?.recordNudge(workId); }
+  /** Quando o motorista foi cobrado por este trabalho pela última vez (null = nunca). */
+  nudgedAt(workId: string): number | null { return this.engine?.memory.nudge(workId)?.at ?? null; }
   ingest(name: SourceName, payload: SourcePayload): void { this.engine?.ingest(name, payload); this.maybeBulletin(); }
   tick(): void { this.engine?.tick(); this.maybeBulletin(); }
   /** A interface diz se a pessoa está na área do boletim (Central do empresário / painel do motorista) e qual é a abertura atual. */

@@ -1,6 +1,7 @@
 /* 1.0.710: "Opções da operação" como folha que sobe da parte inferior da tela, com a operação num cartão acima.
    A entrada anima só transform/opacity (compositor). */
 .nvu-contract-options-layer { position: fixed; inset: 0; z-index: 12000; }
+.nvu-contract-options-layer.nvu-night { z-index: 12600; } /* pode abrir por cima de uma folha do NVU Intelligence */
 .nvu-contract-options-scrim { background: rgb(17 18 19 / 40%); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); animation: nvu-cos-fade 180ms ease-out both; }
 .dark .nvu-contract-options-scrim { background: rgb(10 12 13 / 62%); }
 .nvu-contract-options-dock { z-index: 1; gap: 10px; padding: 0 12px; }

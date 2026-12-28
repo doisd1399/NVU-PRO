@@ -104,6 +104,13 @@ html:root .nk-sheet .nvu-voice-sheet-head h2 { font: italic 800 24px/1.1 var(--r
 .nk-sheet .nvu-voice-preview:disabled { opacity: .45; }
 .nk-sheet .nvu-voice-preview svg { color: var(--nk-teal); }
 .nk-sheet .nvu-voice-tabs button.is-selected { background: var(--nk-on); color: var(--nk-tx); box-shadow: inset 0 -2px 0 var(--nk-teal); }
+.nk-sheet :is(.nvu-voice-card, .nvu-voice-batch) {
+  --c: 11px; --e: var(--nk-ed); border: 1px solid var(--e); border-radius: 0; padding: 13px 13px 12px;
+  clip-path: polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c));
+  background: linear-gradient(135deg,transparent calc(50% - .75px),var(--e) 0 calc(50% + .75px),transparent 0) 0 0/var(--c) var(--c) no-repeat border-box,
+    linear-gradient(135deg,transparent calc(50% - .75px),var(--e) 0 calc(50% + .75px),transparent 0) 100% 100%/var(--c) var(--c) no-repeat border-box, var(--nk-fill) border-box;
+}
+.nk-sheet .nvu-voice-open { --c: 8px; border-radius: 0; clip-path: polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c)); }
 .nk-sheet .nvu-voice-card { font-size: 13.5px; }
 .nk-sheet .nvu-voice-card strong { font-size: 15px; }
 .nk-sheet .nvu-voice-card > span { opacity: 1; }

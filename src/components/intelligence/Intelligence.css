@@ -6,33 +6,15 @@ html:root body .nvu-ni.nvu-central-page .nvu-central-stack, .nvu-ni fieldset { d
 .nvu-ni .ni-gap { margin-top: 12px; }
 .nvu-ni .ni-note { margin: 12px 2px 0; font-size: 13.5px; line-height: 1.4; }
 .nvu-ni .ni-empty { padding: 18px 14px; color: var(--nk-mu); font-size: 14.5px; }
-.ni-tabs { margin: 4px 0 14px; }
-.nk .ni-road { position: absolute; right: 0; top: 0; height: 100%; width: min(230px, 62%); pointer-events: none; -webkit-mask-image: linear-gradient(180deg,#000 25%,transparent 72%); mask-image: linear-gradient(180deg,#000 25%,transparent 72%); }
 .nk .ni-over { position: relative; }
 
 /* ── início ── */
-.nvu-ni .ni-big { font-size: 30px; line-height: 1; }
-.nvu-ni .ni-over > .ni-big + .nk-mu { max-width: 285px; margin-top: 10px; font-size: 14.5px; }
-.nvu-ni .ni-convoy { display: flex; align-items: flex-end; gap: 16px; margin: 20px 0; }
-.nvu-ni .ni-convoy .nk-sil { flex: 0 1 auto; min-width: 0; }
-.nvu-ni .ni-actions { display: grid; grid-template-columns: 1.1fr 1fr; gap: 10px; margin-top: 16px; }
-.nvu-ni .ni-actions.is-stack { grid-template-columns: 1fr; gap: 9px; margin-top: 0; }
-.nvu-ni .ni-actions .nk-btn2 { min-height: 50px; }
-.nvu-ni .ni-actions.is-stack .nk-btn2 { min-height: 46px; }
-.nvu-ni .ni-mission + .ni-mission { margin-top: 10px; }
-.nvu-ni .ni-mission header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.nvu-ni .ni-mission header .nk-h { font-size: 25px; }
 .nvu-ni .ni-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 16px 0 14px; }
 .nvu-ni .ni-stats dt { font-size: 13px; font-weight: 600; color: var(--nk-mu); }
 .nvu-ni .ni-stats dd { margin-top: 5px; }
 .nvu-ni .ni-stats dd small { font: 600 13px/1 var(--rh-ui, "Urbanist", sans-serif); font-style: normal; color: var(--nk-mu); }
 .nvu-ni .ni-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
-.nvu-ni .ni-duo > .ni-remove { color: var(--nk-re); }
 .nvu-ni .ni-kinds > span { display: flex; align-items: center; gap: 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.nvu-ni .ni-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
-.nvu-ni .ni-new { display: grid; gap: 9px; margin-top: 12px; }
-.nvu-ni .ni-fleet > span:first-child { flex: none; display: grid; place-items: center; width: 86px; }
-.nvu-ni .ni-fleet .nk-num { font-size: 24px; }
 .nvu-ni .ni-loading { display: grid; gap: 14px; }
 .nvu-ni .ni-loading > i { position: relative; display: block; height: 14px; width: 70%; background: var(--nk-tr); animation: ni-wait 1.2s ease-in-out infinite alternate; }
 .nvu-ni .ni-loading > i:last-child { width: 45%; }
@@ -63,9 +45,6 @@ html:root body .nvu-ni.nvu-central-page .nvu-central-stack, .nvu-ni fieldset { d
 .nvu-ni .ni-route .ni-stop.is-lifted::before, .nvu-ni .ni-route .ni-stop.is-lifted + .ni-stop::before { opacity: 0; }
 .nvu-ni .ni-tip { margin: -4px 2px 9px; font-size: 13.5px; line-height: 1.4; }
 .nvu-ni .ni-tip > span { display: block; }
-.nvu-ni .ni-queue { padding: 6px 4px 6px 12px; }
-.nvu-ni .ni-queue > i { flex: none; display: grid; place-items: center; min-width: 32px; height: 25px; transform: skewX(-14deg); border: 1.5px solid var(--nk-teal); background: var(--nk-foot); font-style: normal; }
-.nvu-ni .ni-queue > i > b { transform: skewX(14deg); font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
 
 /* ── nome da missão ── */
 .nvu-ni .ni-title { display: flex; align-items: center; min-width: 0; flex: 1; }
@@ -155,30 +134,13 @@ html:root body .nvu-ni.nvu-central-page .nvu-central-stack, .nvu-ni fieldset { d
 .nvu-ni .ni-classify p > small { flex: none; font-size: 13px; font-weight: 600; }
 
 /* ── acompanhar ── */
-.nvu-ni .ni-drivers { display: flex; gap: 8px; margin: 6px -14px 14px; padding: 0 14px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
-.nvu-ni .ni-drivers::-webkit-scrollbar { display: none; }
-.nvu-ni .ni-drivers > button { --c: 8px; flex: none; display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 5px 14px 5px 9px; font-weight: 700; font-size: 14px; }
-.nvu-ni .ni-drivers > button[aria-pressed="true"] { --e: var(--nk-teal); --f: var(--nk-on); }
-.nvu-ni .ni-drivers .ni-avatar { width: 30px; height: 30px; font-size: 11.5px; }
 .nvu-ni .ni-over > .nk-mu + .nk-h { margin-top: 5px; }
-.nvu-ni .ni-count { display: flex; align-items: baseline; justify-content: space-between; margin: 16px 0 9px; font-weight: 600; color: var(--nk-mu); }
 .nvu-ni .nk-bar.is-waiting > i { opacity: .35; animation: ni-wait 1s ease-in-out infinite alternate; }
-.nvu-ni .ni-job { padding: 14px; }
-.nvu-ni .ni-job > header { display: flex; align-items: center; gap: 12px; }
-.nvu-ni .ni-job .ni-job-art { flex: none; display: grid; place-items: center start; width: 92px; }
-.nvu-ni .ni-job header b.nk-h { display: block; font-size: 19px; line-height: 1.1; }
-.nvu-ni .ni-job header small { display: block; margin-top: 3px; font-size: 13.5px; line-height: 1.35; color: var(--nk-mu); overflow-wrap: anywhere; }
-.nvu-ni .ni-job > .ni-count { margin: 14px 0 8px; }
-.nvu-ni .ni-job > footer { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; font-size: 13.5px; font-weight: 600; color: var(--nk-mu); }
-.nvu-ni .ni-job > footer > span { display: flex; align-items: center; gap: 7px; min-width: 0; overflow-wrap: anywhere; }
-.nvu-ni .ni-job > footer svg { flex: none; color: var(--nk-teal); }
-.nvu-ni .ni-count > strong { color: var(--nk-tx); font-weight: 800; }
 .nvu-ni .ni-busy { position: fixed; z-index: 30; left: 0; right: 0; top: 0; height: 3px; overflow: hidden; background: var(--nk-tr); }
 .nvu-ni .ni-busy > i { display: block; width: 35%; height: 100%; background: var(--nk-bar); animation: ni-run 1.1s ease-in-out infinite; }
 @keyframes ni-run { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 
 @media (max-width: 359px) {
-  .nk .ni-tabs .nk-seg svg { display: none; }
   .nvu-ni .ni-target > div { gap: 6px; }
   .nvu-ni .ni-target { padding-inline: 10px; }
   .nvu-ni .ni-step > button { flex-basis: 27px; }
@@ -189,12 +151,10 @@ html:root body .nvu-ni.nvu-central-page .nvu-central-stack, .nvu-ni fieldset { d
 /* ── deitado e Windows: duas colunas de verdade ── */
 @media (orientation: landscape) and (min-width: 720px) and (pointer: coarse) and (max-width: 1023.98px), (orientation: landscape) and (min-width: 1024px) {
   html:root body .nvu-ni.nvu-central-page .nvu-central-stack { max-width: 1140px; }
-  .nvu-ni .ni-cols, .nvu-ni .ni-pair { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 0 clamp(18px, 2.4vw, 32px); align-items: start; }
+  .nvu-ni .ni-pair { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 0 clamp(18px, 2.4vw, 32px); align-items: start; }
   .nvu-ni .ni-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nvu-ni .ni-pair > div:only-child { grid-column: 1 / -1; }
-  .nvu-ni :is(.ni-cols, .ni-pair) > div > :first-child { margin-top: 0; }
-  .nvu-ni .ni-actions.is-stack { grid-template-columns: minmax(0, 320px); }
-  .nvu-ni .ni-over > .ni-big + .nk-mu { max-width: 420px; }
+  .nvu-ni :is(.ni-pair) > div > :first-child { margin-top: 0; }
   .nvu-ni .ni-types { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .nvu-ni .ni-types:has(> .ni-type:only-of-type) { grid-template-columns: minmax(0, 420px); }
   .nvu-ni .ni-types > .ni-note { grid-column: 1 / -1; }

@@ -10,8 +10,8 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { BottomSheet } from "../ui/BottomSheet";
-import { SwitchRow, Segments, RoadLines, Section, Stepper } from "./parts";
-import { VehicleSilhouette } from "../fleet/VehicleType";
+import { SwitchRow, Segments, Section, Stepper } from "./parts";
+import { Vehicle3D } from "../fleet/VehicleType";
 import {
   emptyReward,
   ordered,
@@ -257,7 +257,7 @@ function Config({
     >
       <div className="nk nvu-ni formbox simple mission-pay">
         <div className="line subject">
-          <VehicleSilhouette type={t.kind} height={22} />
+          <Vehicle3D type={t.kind} />
           <h2 className="nk-h">{name}</h2>
           <span>
             {live ? (
@@ -280,12 +280,13 @@ function Config({
               />
             </div>
             <div>
-              <span className="fieldname">Prazo (dias)</span>
-              <Stepper
-                label="dias da operação"
-                value={goals.days}
-                onChange={(v) => setGoals({ ...goals, days: v })}
-              />
+              <span className="fieldname">Prazo</span>
+              <p className="fixedgoal">
+                <b>
+                  {goals.days} {goals.days === 1 ? "dia" : "dias"}
+                </b>
+                <small>Definido pelo cliente</small>
+              </p>
             </div>
           </div>
         )}
@@ -481,7 +482,7 @@ export function PayCard({
     <>
       <header className="cardtitle">
         <h2>
-          <VehicleSilhouette type={t.kind} height={22} />
+          <Vehicle3D type={t.kind} />
           {name}
         </h2>
         <button
@@ -546,7 +547,6 @@ export function Forecast({
     return (
       <aside className="forecast checkcost">
         <div className="nk-card is-hero">
-          <RoadLines />
           <div className="ni-over">
             <div className="line">
               <span className="labelicon teal">
@@ -598,7 +598,6 @@ export function Forecast({
   return (
     <aside className="forecast">
       <div className="nk-card is-hero budget">
-        <RoadLines />
         <div className="ni-over">
           <div className="labelicon teal">
             <Banknote size={20} />
@@ -700,17 +699,19 @@ function LiveSheet({
   );
 }
 const groupKey = (r: LiveRow) => r.kind + "|" + r.name;
-/** Lápis de uma operação: viagens, prazo e pagamento, com a opção de repetir a regra nas operações iguais. */
+/** Lápis de uma operação: viagens e pagamento (o prazo é um acordo com o cliente e só se lê), com a opção de repetir a regra nas operações iguais. */
 export function EditOperation({
   rows,
   id,
   busy,
   save,
+  label,
 }: {
   rows: LiveRow[];
   id: string;
   busy: string;
   save: SaveLive;
+  /** botão com texto no lugar do lápis */ label?: string;
 }) {
   const [open, set] = useState(false),
     row = rows.find((r) => r.id === id);
@@ -718,14 +719,14 @@ export function EditOperation({
   const group = rows.filter((r) => groupKey(r) === groupKey(row));
   return (
     <>
-      <VehicleSilhouette type={row.kind} height={16} />
       <button
         type="button"
-        className="nk-icon editop"
+        className={label ? "nk-cut nk-btn2 ni-gap" : "nk-icon editop"}
         aria-label={"Editar operação " + pad(row.index) + ", " + row.name}
         onClick={() => set(true)}
       >
-        <Pencil size={18} />
+        <Pencil size={label ? 17 : 18} />
+        {label}
       </button>
       {open && (
         <LiveSheet
@@ -776,7 +777,7 @@ export function MissionPayments({
               aria-label={"Configurar pagamento de " + list[0].name}
               onClick={() => set(key)}
             >
-              <VehicleSilhouette type={list[0].kind} height={18} />
+              <Vehicle3D type={list[0].kind} scale={.85} />
               <span>
                 <b>{list[0].name}</b>
                 <small>

@@ -1,15 +1,9 @@
 import React from "react";
 import { Check, ChevronRight, Minus, Plus } from "lucide-react";
 import { labels, type Transport } from "../../../functions/src/intelligenceModel";
-import { VehicleSilhouette } from "../fleet/VehicleType";
+import { Vehicle3D } from "../fleet/VehicleType";
 import { pad } from "./missionDraft";
 
-/** Curvas de estrada no canto dos cartões principais; somem antes de chegar nos botões. */
-export function RoadLines() {
-  return <svg className="ni-road" viewBox="0 0 230 170" preserveAspectRatio="none" fill="none" stroke="var(--nk-teal)" aria-hidden="true">
-    <path d="M-10 175C70 150 110 20 240 8" strokeWidth="13" opacity=".13" /><path d="M30 175C100 150 130 50 240 38" strokeWidth="1.5" opacity=".55" />
-    <path d="M75 175C130 150 150 85 240 70" strokeWidth="1.2" opacity=".35" /><path d="M125 175C160 155 180 120 240 104" opacity=".22" /></svg>;
-}
 export function Section({ title, note }: { title: string; note?: React.ReactNode }) {
   return <h2 className="nk-sec">{title}{note ? <span>{note}</span> : null}</h2>;
 }
@@ -59,12 +53,12 @@ export function Stop({ index, kind, name, trips, days, state, note, handle, chil
   return <li className={`ni-stop${state ? ` is-${state}` : ""}`}>
     <i><b>{state === "done" ? <Check size={14} strokeWidth={3} aria-label="Concluída" /> : pad(index + 1)}</b></i>
     <span className="nk-grow"><b>{name}</b><small>{note || goals}</small></span>
-    {children || (kind ? <VehicleSilhouette type={kind} height={18} dim={state === "done"} /> : null)}{handle}
+    {kind ? <Vehicle3D type={kind} scale={.72} dim={state === "done"} /> : null}{children}{handle}
   </li>;
 }
 /** Ao lado de cada transporte: quantos reboques (carreta) ou carrocerias (truck) diferentes a missão usa. As operações já têm o número delas acima. */
 export function KindCounts({ rows }: { rows: { kind?: Transport; name: string }[] }) {
   const kinds = (Object.keys(labels) as Transport[]).map((kind) => ({ kind, n: new Set(rows.filter((r) => r.kind === kind).map((r) => r.name)).size })).filter((r) => r.n);
   const text = (kind: Transport, n: number) => kind === "onibus" ? "" : `${n} ${kind === "carreta" ? (n === 1 ? "reboque" : "reboques") : n === 1 ? "carroceria" : "carrocerias"}`;
-  return kinds.length ? <p className="ni-kinds">{kinds.map(({ kind, n }) => <span key={kind} role="img" aria-label={[labels[kind], text(kind, n)].filter(Boolean).join(": ")}><VehicleSilhouette type={kind} height={19} />{text(kind, n)}</span>)}</p> : null;
+  return kinds.length ? <p className="ni-kinds">{kinds.map(({ kind, n }) => <span key={kind} role="img" aria-label={[labels[kind], text(kind, n)].filter(Boolean).join(": ")}><Vehicle3D type={kind} scale={.8} />{text(kind, n)}</span>)}</p> : null;
 }

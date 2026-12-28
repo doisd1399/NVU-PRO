@@ -1,7 +1,8 @@
-import React, { useEffect, useRef } from "react";
+import React, { useContext, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { BackClose } from "../common/BackStep";
+import { NightSheets } from "../common/nightSheets";
 import "./BottomSheet.css";
 
 /**
@@ -29,6 +30,7 @@ interface BottomSheetProps {
 }
 
 export function BottomSheet({ kicker, onClose, children, preview, role = "dialog", ariaLabel, closeLabel = "Fechar" }: BottomSheetProps) {
+  const night = useContext(NightSheets);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -40,7 +42,7 @@ export function BottomSheet({ kicker, onClose, children, preview, role = "dialog
 
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className="nvu-gx-portal nvu-contract-options-layer"><BackClose onClose={onClose} />
+    <div className={`nvu-gx-portal nvu-contract-options-layer${night ? " dark nvu-night" : ""}`}><BackClose onClose={onClose} />
       <div className="nvu-contract-options-scrim fixed inset-0" onClick={onClose}></div>
       <div className="nvu-contract-options-dock fixed inset-x-0 bottom-0 flex flex-col items-center pointer-events-none">
         {preview && (

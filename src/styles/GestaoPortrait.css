@@ -72,7 +72,7 @@ html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is
   --gx-warn: #ffb45c; --gx-warn-strong: #ff7a1a; --gx-warn-edge: rgba(255,159,46,.45); --gx-warn-fill: rgba(255,159,46,.07);
   --gx-k: 11px;
 }
-html:root:not(.dark) body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) {
+html:root:not(.dark) body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)):not(.nvu-night) {
   --gx-teal: #0f7680; --gx-teal2: #0f8a8f; --gx-text: #181b1c; --gx-muted: #596163; --gx-soft: #3a4244;
   --gx-edge: rgba(20,28,30,.12); --gx-edge-acc: rgba(15,118,128,.3); --gx-glow: rgba(15,118,128,.3);
   --gx-fill: linear-gradient(180deg,#ffffff,#f7f8f9);
@@ -86,7 +86,8 @@ html:root:not(.dark) body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-ac
   --gx-track: rgba(15,118,128,.12); --gx-bar: linear-gradient(90deg,#0f8a8f,#14b3ab);
   --gx-warn: #b45309; --gx-warn-strong: #c2410c; --gx-warn-edge: rgba(217,119,6,.4); --gx-warn-fill: rgba(245,158,11,.08);
 }
-html.dark:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)) {
+html.dark:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)),
+html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > .nvu-night:is(.nvu-gx-portal, .nvu-voice-sheet-overlay) {
   --nvu-surface: #1b1e1f; --color-nvu-surface: #1b1e1f; --rh-panel: #1b1e1f; --color-slate-900: #1b1e1f; --color-gray-900: #1b1e1f;
   --nvu-strip: #202424; --color-nvu-strip: #202424; --nvu-elevated: #202424; --rh-soft: #202424; --color-slate-800: #202424; --color-gray-800: #202424;
   --color-slate-950: #151819; --color-gray-950: #151819;

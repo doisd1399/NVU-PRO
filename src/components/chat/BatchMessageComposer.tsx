@@ -25,11 +25,11 @@ export function BatchMessageComposer({ cards, onClose }: { cards: SituationCard[
       if (result.ok) { sent++; assistantRuntime.recordNudge(nudge.workId); } else errors.push(`${nudge.driverName}: ${result.message}`);
     }
     setSending(false);
-    if (errors.length) { setFailed(errors); if (sent) toast.success(`${sent} mensagem(ns) enviada(s).`); return; }
+    if (errors.length) { setFailed(errors); if (sent) toast.success(sent === 1 ? "1 mensagem enviada." : `${sent} mensagens enviadas.`); return; }
     onClose();
-    toast.success(`${sent} mensagem(ns) enviada(s).`, { action: { label: "Ver conversas", onClick: () => navigate("/admin/chat") } });
+    toast.success(sent === 1 ? "1 mensagem enviada." : `${sent} mensagens enviadas.`, { action: { label: "Ver conversas", onClick: () => navigate("/admin/chat") } });
   };
-  return <Sheet title={`Cobrar ${targets.length} motorista(s)`} subtitle="Cada um recebe uma mensagem própria, sobre o seu trabalho" onClose={onClose}>
+  return <Sheet title={`Cobrar ${targets.length} ${targets.length === 1 ? "motorista" : "motoristas"}`} subtitle="Cada um recebe uma mensagem própria, sobre o seu trabalho" onClose={onClose}>
     <div className="nvu-chat-compose-sheet">
       <ul className="nvu-voice-plain" aria-label="Motoristas que serão cobrados">
         {targets.map(card => <li key={card.id}><span><strong>{card.nudge!.driverName}</strong><small>{card.nudge!.workName} · {card.tag}</small></span></li>)}
@@ -39,7 +39,7 @@ export function BatchMessageComposer({ cards, onClose }: { cards: SituationCard[
       {failed.length > 0 && <div className="nvu-chat-error" role="alert"><strong>Não foi possível enviar para:</strong><ul>{failed.map(line => <li key={line}>{line}</li>)}</ul></div>}
       <div className="nvu-chat-sheet-actions">
         <button type="button" className="nvu-chat-btn is-quiet" onClick={onClose}>Cancelar</button>
-        <button type="button" className="nvu-chat-btn" disabled={sending || targets.length === 0} onClick={send}><Send size={15} />{sending ? "Enviando…" : `Enviar ${targets.length} mensagem(ns)`}</button>
+        <button type="button" className="nvu-chat-btn" disabled={sending || targets.length === 0} onClick={send}><Send size={15} />{sending ? "Enviando…" : targets.length === 1 ? "Enviar mensagem" : `Enviar ${targets.length} mensagens`}</button>
       </div>
     </div>
   </Sheet>;
