@@ -1,3 +1,4 @@
+import { operationTitle } from "../../lib/missionOperation";
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ClipboardList, CalendarDays, ChevronDown, ChevronUp, Folder, FolderOpen, KeyRound, Package, Search, Truck, Users, X } from "lucide-react";
@@ -217,7 +218,7 @@ export function AssignJobAssetPicker({
       <button type="button" role="radio" aria-checked={selected} aria-label={contract.name}
         key={contract.id} data-value={contract.id} onClick={() => setDraftId(contract.id)}
         className={"nvu-assignment-choice nvu-assignment-contract-choice" + (selected ? " is-selected" : "")}>
-        <OperationCardBody name={contract.name} trailerName={trailer?.name || "Qualquer reboque"} totalDeliveries={contract.totalDeliveries} deadlineDays={contract.deadlineDays} />
+        <OperationCardBody name={operationTitle(contract, trailer?.name).title} trailerName={operationTitle(contract, trailer?.name).detail} totalDeliveries={contract.totalDeliveries} deadlineDays={contract.deadlineDays} />
         {radio}
       </button>
     );

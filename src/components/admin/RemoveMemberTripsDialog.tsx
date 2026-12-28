@@ -1,3 +1,4 @@
+import { BackClose } from "../common/BackStep";
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -73,7 +74,7 @@ export function RemoveMemberTripsDialog({ userId, memberName, onClose, onRemoved
       aria-modal="true"
       aria-labelledby="remove-trips-title"
       data-testid="remove-member-trips-dialog"
-    >
+    ><BackClose onClose={onClose} busy={busy} />
       <div className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-red-200 bg-white shadow-2xl dark:border-red-900/50 dark:bg-nvu-surface">
         <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-white/10">
           <div className="flex items-start gap-3">

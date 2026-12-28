@@ -1,3 +1,4 @@
+import { BackClose } from "../common/BackStep";
 import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../ui/Button";
@@ -86,7 +87,7 @@ export function OperationalQueueDialog({
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
       }}
-    >
+    ><BackClose onClose={onClose} busy={busy} />
       <section
         ref={panel}
         tabIndex={-1}

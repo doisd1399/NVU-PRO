@@ -1,3 +1,4 @@
+import { BackClose } from "../../../components/common/BackStep";
 import { coalescePageRead, isOnline, isPermissionFailure, isReadFresh, pageCacheKey, readPageSnapshot, removePageSnapshot, writePageSnapshot, withReadDeadline } from "../../../lib/pageReadCache";
 import { useOnlineStatus } from "../../../hooks/useOnlineStatus";
 import React, { useState, useEffect } from "react";
@@ -1018,7 +1019,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
       )}
 
       {selectedHistoryApp && createPortal(
-        <div className="nvu-rap-layer fixed inset-0 z-[1200] flex items-end sm:items-center justify-center sm:p-4 animate-in fade-in duration-150" onMouseDown={(event) => { if (event.target === event.currentTarget) handleSetSelectedHistoryApp(null); }}>
+        <div className="nvu-rap-layer fixed inset-0 z-[1200] flex items-end sm:items-center justify-center sm:p-4 animate-in fade-in duration-150" onMouseDown={(event) => { if (event.target === event.currentTarget) handleSetSelectedHistoryApp(null); }}><BackClose onClose={() => setSelectedHistoryApp(null)} />
           <div className="nvu-rap" role="dialog" aria-modal="true" aria-labelledby="nvu-rap-name">
             {/* Cabeçalho: candidato, situação e fechar */}
             <div className="nvu-rap-head">
@@ -1201,7 +1202,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
       )}
 
       {appToDelete && (
-        <div className="nvu-rap-layer fixed inset-0 z-[1210] flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="nvu-rap-layer fixed inset-0 z-[1210] flex items-center justify-center p-4 animate-in fade-in duration-200"><BackClose onClose={() => setAppToDelete(null)} />
           <div className="nvu-rap-confirm bg-white dark:bg-nvu-surface rounded-2xl w-full max-w-sm overflow-hidden flex flex-col shadow-xl animate-in zoom-in-95 duration-200">
             <div className="p-6 text-center">
               <div className="w-12 h-12 rounded-full bg-rose-100 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto mb-4">

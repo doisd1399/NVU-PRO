@@ -27,6 +27,7 @@ html:root body .nvu-ni.nvu-central-page .nvu-central-stack, .nvu-ni fieldset { d
 .nvu-ni .ni-stats dd { margin-top: 5px; }
 .nvu-ni .ni-stats dd small { font: 600 13px/1 var(--rh-ui, "Urbanist", sans-serif); font-style: normal; color: var(--nk-mu); }
 .nvu-ni .ni-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.nvu-ni .ni-duo > .ni-remove { color: var(--nk-re); }
 .nvu-ni .ni-kinds > span { display: flex; align-items: center; gap: 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .nvu-ni .ni-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
 .nvu-ni .ni-new { display: grid; gap: 9px; margin-top: 12px; }
@@ -60,7 +61,8 @@ html:root body .nvu-ni.nvu-central-page .nvu-central-stack, .nvu-ni fieldset { d
 .nvu-ni .ni-stop > .nk-icon { width: 36px; }
 .nvu-ni .ni-stop:has(> .nvu-sort-handle) { gap: 6px; padding-right: 4px; }
 .nvu-ni .ni-route .ni-stop.is-lifted::before, .nvu-ni .ni-route .ni-stop.is-lifted + .ni-stop::before { opacity: 0; }
-.nvu-ni .ni-tip { margin: -4px 2px 9px; font-size: 13.5px; line-height: 1.35; }
+.nvu-ni .ni-tip { margin: -4px 2px 9px; font-size: 13.5px; line-height: 1.4; }
+.nvu-ni .ni-tip > span { display: block; }
 .nvu-ni .ni-queue { padding: 6px 4px 6px 12px; }
 .nvu-ni .ni-queue > i { flex: none; display: grid; place-items: center; min-width: 32px; height: 25px; transform: skewX(-14deg); border: 1.5px solid var(--nk-teal); background: var(--nk-foot); font-style: normal; }
 .nvu-ni .ni-queue > i > b { transform: skewX(14deg); font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -160,6 +162,16 @@ html:root body .nvu-ni.nvu-central-page .nvu-central-stack, .nvu-ni fieldset { d
 .nvu-ni .ni-drivers .ni-avatar { width: 30px; height: 30px; font-size: 11.5px; }
 .nvu-ni .ni-over > .nk-mu + .nk-h { margin-top: 5px; }
 .nvu-ni .ni-count { display: flex; align-items: baseline; justify-content: space-between; margin: 16px 0 9px; font-weight: 600; color: var(--nk-mu); }
+.nvu-ni .nk-bar.is-waiting > i { opacity: .35; animation: ni-wait 1s ease-in-out infinite alternate; }
+.nvu-ni .ni-job { padding: 14px; }
+.nvu-ni .ni-job > header { display: flex; align-items: center; gap: 12px; }
+.nvu-ni .ni-job .ni-job-art { flex: none; display: grid; place-items: center start; width: 92px; }
+.nvu-ni .ni-job header b.nk-h { display: block; font-size: 19px; line-height: 1.1; }
+.nvu-ni .ni-job header small { display: block; margin-top: 3px; font-size: 13.5px; line-height: 1.35; color: var(--nk-mu); overflow-wrap: anywhere; }
+.nvu-ni .ni-job > .ni-count { margin: 14px 0 8px; }
+.nvu-ni .ni-job > footer { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; font-size: 13.5px; font-weight: 600; color: var(--nk-mu); }
+.nvu-ni .ni-job > footer > span { display: flex; align-items: center; gap: 7px; min-width: 0; overflow-wrap: anywhere; }
+.nvu-ni .ni-job > footer svg { flex: none; color: var(--nk-teal); }
 .nvu-ni .ni-count > strong { color: var(--nk-tx); font-weight: 800; }
 .nvu-ni .ni-busy { position: fixed; z-index: 30; left: 0; right: 0; top: 0; height: 3px; overflow: hidden; background: var(--nk-tr); }
 .nvu-ni .ni-busy > i { display: block; width: 35%; height: 100%; background: var(--nk-bar); animation: ni-run 1.1s ease-in-out infinite; }

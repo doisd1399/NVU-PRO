@@ -1,3 +1,4 @@
+import { PageBack } from "../common/BackStep";
 import { HorizontalActions } from "../common/HorizontalActions";
 import { CachedImage } from "../common/CachedImage";
 import { PremiumProgress } from "../common/PremiumProgress";
@@ -137,7 +138,8 @@ export function DriverIdlePanel({ horizontal = false, online, suspended, onAvail
       </div>
     </section> : <div ref={viewRef} className="nvu-idle-view">
       <div className="nvu-idle-subhead">
-        <button type="button" className="nvu-idle-back" onClick={() => setView("menu")} aria-label="Voltar ao painel do motorista"><ArrowLeft size={18} aria-hidden="true" /></button>
+        <PageBack onBack={() => setView("menu")} />
+        <button type="button" className="nvu-idle-back nvu-page-back" onClick={() => setView("menu")} aria-label="Voltar ao painel do motorista"><ArrowLeft size={18} aria-hidden="true" /></button>
         <h2>{title}</h2>
       </div>
       {view === "works" ? works : view === "achievements" ? <AchievementsSection kind="driver" subjectId={currentUser?.id} /> : history}

@@ -1,3 +1,4 @@
+import { usePageBack } from "../../hooks/usePageBack";
 import React, { createContext, useContext } from "react";
 import { ArrowLeft } from "lucide-react";
 import { StableImage } from "../common/StableImage";
@@ -35,8 +36,10 @@ export function PageHeader({ title, description, companyName, simulator }: { tit
   </header>;
 }
 
-export function BackLink({ label, onClick }: { label: string; onClick: () => void }) {
-  return <button type="button" className="b2p-back" onClick={onClick}><ArrowLeft size={19} aria-hidden="true" />{label}</button>;
+/** Seta para a lista ou o detalhe anterior. `route`: o destino é outra página, então o voltar do aparelho segue o histórico. */
+export function BackLink({ label, onClick, route = false }: { label: string; onClick: () => void; route?: boolean }) {
+  usePageBack(!route && onClick);
+  return <button type="button" className="b2p-back nvu-page-back" onClick={onClick}><ArrowLeft size={19} aria-hidden="true" />{label}</button>;
 }
 
 export function Tabs<T extends string>({ value, onChange, items, label }: { value: T; onChange: (value: T) => void; items: { id: T; label: string; count?: number; warn?: boolean }[]; label: string }) {

@@ -1,3 +1,4 @@
+import { BackClose } from "../common/BackStep";
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -260,7 +261,7 @@ export function WorkModeAvailabilityModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="work-mode-availability-title"
-      >
+      ><BackClose onClose={onClose} />
         <div className="flex max-h-[min(92vh,820px)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-nvu-line dark:bg-nvu-surface">
           <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-white/10">
             <div>
@@ -481,7 +482,7 @@ export function WorkModeAvailabilityModal({
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="work-mode-toggle-title"
-        >
+        ><BackClose onClose={() => setPendingModeToggle(null)} />
           <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-nvu-line dark:bg-nvu-surface">
             <h3
               id="work-mode-toggle-title"

@@ -1,3 +1,4 @@
+import { BackClose } from "../common/BackStep";
 import React, { useState } from "react";
 import { useOperationalStore } from "../../context/AppContext";
 import { db } from "../../lib/firebase";
@@ -68,7 +69,7 @@ export function SimulatorManagerModal({ isOpen, onClose }: SimulatorManagerModal
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"><BackClose onClose={onClose} />
       <div className="bg-white dark:bg-nvu-surface border border-slate-200 dark:border-nvu-line rounded-2xl w-full max-w-md shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between p-4 border-b border-slate-100 dark:border-nvu-line/60 bg-slate-50/50 dark:bg-nvu-surface/50">
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">Gerenciar Simuladores</h2>

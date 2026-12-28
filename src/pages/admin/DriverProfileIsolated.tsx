@@ -1,3 +1,5 @@
+import { handleSafeRouteBack } from "../../lib/safeBackNavigation";
+import { BackClose } from "../../components/common/BackStep";
 import { selectCanonicalOperationTrips } from "../../lib/currentOperation";
 import { resolveDriverPhoto } from '../../lib/resolveDriverPhoto';
 import React, { useState, useEffect, useMemo } from "react";
@@ -80,11 +82,8 @@ export default function DriverProfileIsolated() {
   // paint the known history while the catalog and Firestore reconcile.
 
   const handleBack = () => {
-    if (location.state && location.state.returnUrl) {
-      navigate(location.state.returnUrl, { state: location.state.returnState });
-    } else {
-      navigate(-1);
-    }
+    // Volta pelo histórico: abrir a página de origem de novo deixava este perfil "atrás" dela e o voltar do Android caía aqui outra vez.
+    handleSafeRouteBack(navigate as any, location.state?.returnUrl || "/admin/fleet", location.state?.returnState);
   };
 
   const {
@@ -219,7 +218,7 @@ export default function DriverProfileIsolated() {
         <div className="flex bg-white dark:bg-nvu-surface border border-slate-200 dark:border-nvu-line rounded-lg sm:rounded-[12px] shadow-sm min-w-0 flex-1 h-9 sm:h-[56px] overflow-hidden">
           <button
             onClick={handleBack}
-            className="w-11 sm:w-14 h-full hover:bg-slate-50 dark:hover:bg-nvu-strip transition-colors flex items-center justify-center shrink-0 border-r border-slate-200 dark:border-nvu-line"
+            aria-label="Voltar" className="nvu-page-back w-11 sm:w-14 h-full hover:bg-slate-50 dark:hover:bg-nvu-strip transition-colors flex items-center justify-center shrink-0 border-r border-slate-200 dark:border-nvu-line"
           >
             <ArrowLeft
               size={16}
@@ -1128,7 +1127,7 @@ export default function DriverProfileIsolated() {
       </div>
 
       {jobToDelete && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200"><BackClose onClose={() => setJobToDelete(null)} />
           <div className="bg-white dark:bg-nvu-surface rounded-2xl shadow-xl w-full max-w-[320px] p-6 flex flex-col items-center text-center">
             <div className="w-12 h-12 bg-red-100 dark:bg-red-500/20 text-red-600 rounded-full flex items-center justify-center mb-4">
               <Trash2 size={24} />

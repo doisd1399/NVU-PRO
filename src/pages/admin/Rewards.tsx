@@ -1,3 +1,4 @@
+import { operationTitle } from "../../lib/missionOperation";
 import { AnimatedMetric } from "../../components/common/AnimatedMetric";
 import React, { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -200,7 +201,7 @@ function NewCampaign({ me, drivers, ready, contracts, sequences, trailers, vehic
       <Field label="1. Operação">
         {/* Prévia igual ao cartão da lista "Escolher operação"; tocar abre a lista para trocar */}
         <div className="nvu-assignment-theme"><button type="button" className={"nvu-assignment-choice nvu-assignment-contract-choice" + (contract ? " is-selected" : "")} onClick={() => setPickerOpen(true)} aria-haspopup="dialog" aria-label={contract ? `Alterar operação: ${contract.name}` : "Escolher operação"}>
-          {contract ? <OperationCardBody name={contract.name} trailerName={trailer?.name || "Qualquer reboque"} totalDeliveries={contract.totalDeliveries} deadlineDays={contract.deadlineDays} />
+          {contract ? <OperationCardBody name={operationTitle(contract, trailer?.name).title} trailerName={operationTitle(contract, trailer?.name).detail} totalDeliveries={contract.totalDeliveries} deadlineDays={contract.deadlineDays} />
             : <><span className="nvu-assignment-choice-symbol"><ClipboardList size={23} strokeWidth={1.65} /></span><span className="nvu-assignment-choice-copy"><strong>Escolher operação</strong></span></>}
           <ChevronRight size={18} aria-hidden="true" style={{ alignSelf: "center", justifySelf: "center" }} /></button></div>
         {!contracts.length ? <span className="b2p-note-box" data-tone="warn" role="note">Nenhuma operação ativa. Cadastre uma em Operações.</span> : null}

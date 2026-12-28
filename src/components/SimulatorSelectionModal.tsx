@@ -1,3 +1,4 @@
+import { BackClose } from "./common/BackStep";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, X } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -202,7 +203,7 @@ export function SimulatorSelectionModal({
           /* fecha no toque completo fora do menu (no clique, não no pointerdown: assim o toque não "atravessa" e reabre o chip) */
           if (event.target === event.currentTarget) onClose();
         }}
-      >
+      ><BackClose onClose={onClose} />
         <div
           ref={panelRef}
           className="nvu-sim-pop"
@@ -231,7 +232,7 @@ export function SimulatorSelectionModal({
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-    >
+    ><BackClose onClose={onClose} />
       <div
         className="nvu-simulator-modal w-full max-w-[380px] max-h-[min(72vh,520px)] overflow-y-auto rounded-[28px] border border-slate-200 bg-white p-3 shadow-[0_24px_80px_rgba(17,18,19,0.30)] animate-in fade-in zoom-in-95 dark:border-nvu-line dark:bg-nvu-surface"
         role="dialog"

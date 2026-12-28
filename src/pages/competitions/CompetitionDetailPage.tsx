@@ -162,7 +162,7 @@ export default function CompetitionDetailPage() {
     {isEvent && event?.posterUrl ? <PosterHero src={event.posterUrl} title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} />
       : isEvent ? <Cover src={sceneFor(comp)} ratio="16-10" title={comp.title} sub={`${whenText(comp.terms.startsAtMs)} · ${label(comp.terms.simulatorId) || "Simulador não informado"}`} below />
       : <div className="arena-cover-cap arena-dhead" data-testid="room-cover-cap"><RotaMap />
-        <button type="button" className="arena-dback" aria-label="Voltar" onClick={back}><ChevronLeft size={17} strokeWidth={2.4} aria-hidden="true" /><span>Desafio</span><i aria-hidden="true">·</i><span className="arena-dback-sub">{coverSub}</span></button>
+        <button type="button" className="arena-dback" aria-label="Voltar" onClick={back}><ChevronLeft className="nvu-page-back" size={17} strokeWidth={2.4} aria-hidden="true" /><span>Desafio</span><i aria-hidden="true">·</i><span className="arena-dback-sub">{coverSub}</span></button>
         <strong>{roomTitle}</strong></div>}
     <div className="arena-sec" style={{ gap: 8 }}>
       <div className="arena-statusline"><State tone={comp.status === "completed" ? "good" : undefined}>{pillText}</State>{sideClock ? <RotaClock text={sideClock} /> : null}</div>

@@ -1,3 +1,6 @@
+import { BackClose } from "../../../components/common/BackStep";
+import { queueError } from "../../../components/operations/OperationalQueueUI";
+import { operationTitle } from "../../../lib/missionOperation";
 import { isPartnershipContract } from "../../../lib/partnerships";
 import { ModalSelect } from "../../../components/ui/ModalSelect";
 import { OperationalQueuesManager } from "../../../components/admin/OperationalQueuesManager";
@@ -7,6 +10,7 @@ import { orderOperationalContracts, orderOperationalFolders } from "../../../lib
 import React, { useState, useMemo } from "react";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { useOperationalStore } from "../../../context/AppContext";
 import { useCompanyStore } from "../../../context/CompanyContext";
 import { Card, CardContent } from "../../../components/ui/Card";
@@ -124,6 +128,29 @@ function ContractsTab({
   };
 
   const groupedContracts = getGroupedContracts();
+
+  /** Pasta criada por uma missão do NVU Intelligence: `active` enquanto a missão existe; `ended` quando sobrou de uma já excluída. */
+  const missionOf = (folderId: string) => {
+    const queue = automatic?.settings?.queues.find((q) => q.folderId === folderId && q.mission && q.state !== "archived");
+    const count = contracts.filter((c) => c.sequenceId === folderId && c.intelligenceKind).length;
+    return { queue, count, isMission: Boolean(queue) || count > 0, ended: !queue && count > 0 && Boolean(automatic?.settings) };
+  };
+  const [deletingFolder, setDeletingFolder] = useState(false);
+  const removeFolder = async (folderId: string) => {
+    if (deletingFolder) return;
+    const { queue, isMission } = missionOf(folderId);
+    setDeletingFolder(true);
+    try {
+      // A missão para de enviar operações antes de a pasta sair: nada é enviado a partir de uma operação excluída.
+      if (queue) await automatic!.save({ action: "setState", queueId: queue.id, state: "archived", expectedRevision: automatic!.settings!.revision });
+      await deleteSequence(folderId, { withMission: isMission });
+      setSequenceToDelete(null);
+      setSuccessMsg(isMission ? "Missão e operações excluídas." : "Pasta excluída com sucesso.");
+      setTimeout(() => setSuccessMsg(""), 3000);
+    } catch (error) {
+      toast.error(queueError(error));
+    } finally { setDeletingFolder(false); }
+  };
 
   const getAssignedDrivers = (contractId: string) => {
     const activeDriverIds = new Set(
@@ -307,11 +334,13 @@ function ContractsTab({
                      <span className="text-[12px] font-medium px-2 py-0.5 rounded-full bg-gray-100 dark:bg-nvu-strip text-gray-600 dark:text-nvu-muted">
                        {group.contracts.length}
                      </span>
+                     {group.seq.id !== "none" && missionOf(group.seq.id).ended && <span className="shrink-0 whitespace-nowrap text-[12px] font-medium px-2 py-0.5 rounded-full border border-amber-500/40 text-amber-700 dark:text-amber-300">Encerrada</span>}
                    </div>
                    
                    {group.seq.id !== "none" && (
                      <div className="relative" onClick={e => e.stopPropagation()}>
                        <button
+                         aria-label={`Opções da pasta ${group.seq.name}`}
                          onClick={() => setOpenFolderDropdownId(openFolderDropdownId === group.seq.id ? null : group.seq.id)}
                          className="p-1.5 text-gray-400 hover:text-gray-700 dark:text-nvu-text-soft dark:hover:text-nvu-text-soft rounded-lg hover:bg-gray-100 dark:bg-transparent dark:hover:bg-nvu-strip transition-colors"
                        >
@@ -335,6 +364,8 @@ function ContractsTab({
                           (t) => t.id === contract.trailerId,
                         );
 
+                        const { title: operationName, detail } = operationTitle(contract, contractTrailer?.name);
+
                         return (
                           <Card
                             key={contract.id}
@@ -345,13 +376,11 @@ function ContractsTab({
                               <div className="flex justify-between items-start mb-3">
                                 <div className="pr-8">
                                   <h3 className="font-bold text-gray-900 dark:text-nvu-text text-[15px] sm:text-[16px] leading-tight mb-1 line-clamp-2">
-                                    {contract.name}
+                                    {operationName}
                                   </h3>
                                   <p className="text-[13px] font-medium text-gray-500 dark:text-nvu-muted truncate flex items-center gap-1.5">
                                     <Truck size={14} className="text-gray-400" />
-                                    {contractTrailer
-                                      ? contractTrailer.name
-                                      : "Qualquer reboque"}
+                                    {detail}
                                   </p>
                                 </div>
                                 <div
@@ -375,14 +404,14 @@ function ContractsTab({
                                     <BottomSheet
                                       role="menu"
                                       kicker="Opções da operação"
-                                      ariaLabel={`Opções da operação ${contract.name}`}
+                                      ariaLabel={`Opções da operação ${operationName}, ${detail}`}
                                       onClose={() => setOpenDropdownId(null)}
                                       preview={{
-                                        ariaLabel: `Operação ${contract.name}`,
+                                        ariaLabel: `Operação ${operationName}, ${detail}`,
                                         icon: <FileText size={20} strokeWidth={1.8} />,
-                                        title: contract.name,
+                                        title: operationName,
                                         meta: (<>
-                                          <span><Truck size={13} aria-hidden="true" />{contractTrailer ? contractTrailer.name : "Qualquer reboque"}</span>
+                                          <span><Truck size={13} aria-hidden="true" />{detail}</span>
                                           <span><MapPin size={13} aria-hidden="true" />{contract.totalDeliveries} entregas</span>
                                           <span>{contract.deadlineDays} dias</span>
                                         </>),
@@ -479,13 +508,13 @@ function ContractsTab({
       )}
       
       {selectedContractForDrivers && (
-        <div className="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedContractForDrivers(null); }}>
+        <div className="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedContractForDrivers(null); }}><BackClose onClose={() => setSelectedContractForDrivers(null)} />
           <Card className="w-full max-w-md rounded-2xl bg-white shadow-2xl dark:bg-nvu-surface" role="dialog" aria-modal="true">
             <CardContent className="p-5 sm:p-6">
               <div className="mb-4 flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-600">Motoristas atribuídos</p>
-                  <h2 className="mt-1 truncate text-lg font-bold text-gray-900 dark:text-white">{selectedContractForDrivers.name}</h2>
+                  <h2 className="mt-1 truncate text-lg font-bold text-gray-900 dark:text-white">{operationTitle(selectedContractForDrivers).title}{selectedContractForDrivers.intelligenceKind ? ` · ${operationTitle(selectedContractForDrivers, trailers.find((t) => t.id === selectedContractForDrivers.trailerId)?.name).detail}` : ""}</h2>
                   <p className="mt-1 text-xs text-gray-500 dark:text-nvu-muted">Somente motoristas ativos da empresa com esta operação designada.</p>
                 </div>
                 <button type="button" onClick={() => setSelectedContractForDrivers(null)} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-nvu-strip" aria-label="Fechar lista de motoristas"><X size={18} /></button>
@@ -516,7 +545,7 @@ function ContractsTab({
       )}
 
       {openFolderDropdownId && (
-        <div className="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpenFolderDropdownId(null); }}>
+        <div className="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpenFolderDropdownId(null); }}><BackClose onClose={() => setOpenFolderDropdownId(null)} />
           <Card className="w-full max-w-sm rounded-2xl bg-white shadow-2xl dark:bg-nvu-surface" role="dialog" aria-modal="true">
             <CardContent className="p-5">
               <div className="mb-4 flex items-start justify-between gap-3">
@@ -530,7 +559,7 @@ function ContractsTab({
               <div className="grid gap-2">
                 <Button type="button" variant="outline" onClick={()=>{setQueueManager({folderId:openFolderDropdownId});setOpenFolderDropdownId(null);}}>Configurar fila operacional</Button>
                 <Button type="button" onClick={() => { const sequence = sequences.find((item) => item.id === openFolderDropdownId); if (!sequence) return; setOpenFolderDropdownId(null); setEditSequenceId(sequence.id); setSequenceName(sequence.name); setSequenceDesc(sequence.description || ""); setSelectedContracts(groupedContracts.find((group) => group.seq.id === sequence.id)?.contracts.map((contract) => contract.id) || []); setIsSequenceModalOpen(true); }} className="justify-start gap-2 bg-blue-600 text-white hover:bg-blue-700"><Edit2 size={15} />Editar pasta</Button>
-                <Button type="button" onClick={() => { setOpenFolderDropdownId(null); setSequenceToDelete(openFolderDropdownId); }} className="justify-start gap-2 bg-red-600 text-white hover:bg-red-700"><Trash2 size={15} />Excluir pasta</Button>
+                <Button type="button" onClick={() => { setOpenFolderDropdownId(null); setSequenceToDelete(openFolderDropdownId); }} className="justify-start gap-2 bg-red-600 text-white hover:bg-red-700"><Trash2 size={15} />{missionOf(openFolderDropdownId).isMission ? "Excluir missão" : "Excluir pasta"}</Button>
               </div>
             </CardContent>
           </Card>
@@ -592,8 +621,8 @@ function ContractsTab({
                           }}
                         />
                         <div className="flex flex-col">
-                          <span className="text-sm font-medium text-gray-900 dark:text-nvu-text">{c.name}</span>
-                          <span className="text-[11px] text-gray-500">{c.simulator}</span>
+                          <span className="text-sm font-medium text-gray-900 dark:text-nvu-text">{operationTitle(c).title}</span>
+                          <span className="text-[11px] text-gray-500">{c.intelligenceKind ? operationTitle(c, trailers.find((t) => t.id === c.trailerId)?.name).detail : c.simulator}</span>
                         </div>
                       </label>
                     ))
@@ -611,7 +640,7 @@ function ContractsTab({
       
       {/* Move to sequence modal */}
       {moveContractId && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200"><BackClose onClose={() => setMoveContractId(null)} />
           <div className="bg-white dark:bg-nvu-surface rounded-2xl shadow-xl w-full max-w-[340px] flex flex-col overflow-hidden">
              <div className="flex items-center justify-between p-4 border-b border-gray-100 dark:border-nvu-line">
                 <h3 className="text-[15px] font-bold text-gray-900 dark:text-nvu-text">
@@ -661,14 +690,16 @@ function ContractsTab({
 
       {/* Delete Sequence Modal */}
       {sequenceToDelete && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200"><BackClose onClose={() => setSequenceToDelete(null)} busy={deletingFolder} />
           <div className="bg-white dark:bg-nvu-surface rounded-2xl shadow-xl w-full max-w-[320px] p-6 flex flex-col items-center text-center">
             <div className="w-12 h-12 bg-red-100 dark:bg-red-500/20 text-red-600 rounded-full flex items-center justify-center mb-4">
               <Trash2 size={24} />
             </div>
-            <h3 className="text-lg font-bold text-gray-900 dark:text-nvu-text mb-2">Excluir Pasta?</h3>
+            <h3 className="text-lg font-bold text-gray-900 dark:text-nvu-text mb-2">{missionOf(sequenceToDelete).isMission ? "Excluir missão?" : "Excluir Pasta?"}</h3>
             <p className="text-[13px] text-gray-500 dark:text-nvu-muted mb-6">
-              As operações dentro desta pasta <strong>NÃO</strong> serão excluídas, apenas voltarão para "Sem pasta".
+              {missionOf(sequenceToDelete).isMission
+                ? <>{missionOf(sequenceToDelete).count === 1 ? "A operação criada" : `As ${missionOf(sequenceToDelete).count} operações criadas`} pela missão também {missionOf(sequenceToDelete).count === 1 ? "será excluída" : "serão excluídas"}. Trabalhos em andamento e o histórico são mantidos.</>
+                : <>As operações dentro desta pasta <strong>NÃO</strong> serão excluídas, apenas voltarão para "Sem pasta".</>}
             </p>
             <div className="flex items-center gap-3 w-full">
               <Button
@@ -680,18 +711,10 @@ function ContractsTab({
               </Button>
               <Button
                 className="flex-1 h-10 bg-red-600 hover:bg-red-700 text-white font-semibold text-[13px]"
-                onClick={async () => {
-                  try {
-                    await deleteSequence(sequenceToDelete);
-                    setSequenceToDelete(null);
-                    setSuccessMsg("Pasta excluída com sucesso.");
-                    setTimeout(() => setSuccessMsg(""), 3000);
-                  } catch {
-                    // Context already reports the precise error.
-                  }
-                }}
+                disabled={deletingFolder}
+                onClick={() => void removeFolder(sequenceToDelete)}
               >
-                Excluir
+                {deletingFolder ? "Excluindo…" : "Excluir"}
               </Button>
             </div>
           </div>
@@ -700,7 +723,7 @@ function ContractsTab({
 
       {/* Delete Contract Modal */}
       {contractToDelete && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200"><BackClose onClose={() => setContractToDelete(null)} />
           <div className="bg-white dark:bg-nvu-surface rounded-2xl shadow-xl w-full max-w-[320px] p-6 flex flex-col items-center text-center">
             <div className="w-12 h-12 bg-red-100 dark:bg-red-500/20 text-red-600 rounded-full flex items-center justify-center mb-4">
               <Trash2 size={24} />

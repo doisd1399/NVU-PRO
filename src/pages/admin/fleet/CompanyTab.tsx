@@ -1,3 +1,4 @@
+import { BackClose } from "../../../components/common/BackStep";
 import { readPrivateUser } from "../../../services/privateUserProfiles";
 import { CachedImage } from "../../../components/common/CachedImage";
 import React, { useCallback, useEffect, useState, useMemo, useRef } from "react";
@@ -781,7 +782,7 @@ function CompanyTab({
     <div className="nvu-company-profile-view space-y-4">
       {/* Info Card Modal */}
       {isViewing && createPortal(
-        <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"><BackClose onClose={() => setIsViewing(false)} />
           <div className="bg-white dark:bg-nvu-surface rounded-3xl p-6 max-w-md w-full shadow-2xl relative animate-in zoom-in-95 fade-in duration-200">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight ml-1">

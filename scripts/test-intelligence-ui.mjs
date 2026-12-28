@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
+import { missionChecks } from "./test-intelligence-mission.mjs";
 import tailwind from "@tailwindcss/vite";
 const require = createRequire(import.meta.url),
   playwright = process.env.NVU_PLAYWRIGHT_MODULE
@@ -39,6 +40,7 @@ const server = await createServer({
         replacement: fixture,
       },
       { find: /^.*\/context\/AppContext(?:\.tsx)?$/, replacement: fixture },
+      { find: /^.*\/hooks\/useTripHistory(?:\.tsx?)?$/, replacement: path.join(root, "scripts/fixtures/trip-history.ts") },
       { find: "@", replacement: root },
     ],
   },
@@ -174,10 +176,13 @@ try {
     mission.operations.filter((t) => t.item === "s" && t.days === 4).length,
     12,
   );
+  // Ativada, a missão não deixa rascunho: nem na página, nem ao abrir de novo.
+  assert.equal(await page.getByText("Rascunho ·").count(), 0);
+  await missionChecks(page, { evidence, click });
   assert.deepEqual(errors, []);
   assert.equal(remoteBlocked, 0);
   console.log(
-    "PASS Intelligence • criação guiada, tipo do veículo perguntado e salvo, ordem, gravação única e telas compactas",
+    "PASS Intelligence • criação guiada, tipo do veículo perguntado e salvo, ordem, gravação única, telas compactas, rascunho descartado, voltar por etapas, progresso imediato, pagamentos, edição e exclusão da missão",
   );
 } finally {
   await browser.close();

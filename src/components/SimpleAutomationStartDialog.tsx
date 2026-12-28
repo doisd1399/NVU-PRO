@@ -1,3 +1,4 @@
+import { BackClose } from "./common/BackStep";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { BusFront, CheckCircle2, Truck, X } from "lucide-react";
@@ -39,7 +40,7 @@ export function SimpleAutomationStartDialog({
       onMouseDown={(event) => {
         if (event.currentTarget === event.target && !busy) onClose();
       }}
-    >
+    ><BackClose onClose={onClose} busy={busy} />
       <div className="w-full max-w-md overflow-hidden rounded-2xl border border-cyan-200/70 bg-white shadow-2xl dark:border-cyan-400/20 dark:bg-nvu-surface">
         <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 pb-3 pt-4 dark:border-white/5">
           <div className="flex items-start gap-3">

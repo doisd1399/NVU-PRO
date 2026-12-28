@@ -62,7 +62,9 @@ export function Stop({ index, kind, name, trips, days, state, note, handle, chil
     {children || (kind ? <VehicleSilhouette type={kind} height={18} dim={state === "done"} /> : null)}{handle}
   </li>;
 }
-export function KindCounts({ rows }: { rows: { kind?: Transport }[] }) {
-  const kinds = (Object.keys(labels) as Transport[]).map((kind) => ({ kind, n: rows.filter((r) => r.kind === kind).length })).filter((r) => r.n);
-  return kinds.length ? <p className="ni-kinds">{kinds.map(({ kind, n }) => <span key={kind} aria-label={`${labels[kind]}: ${n}`}><VehicleSilhouette type={kind} height={19} />{n}</span>)}</p> : null;
+/** Ao lado de cada transporte: quantos reboques (carreta) ou carrocerias (truck) diferentes a missão usa. As operações já têm o número delas acima. */
+export function KindCounts({ rows }: { rows: { kind?: Transport; name: string }[] }) {
+  const kinds = (Object.keys(labels) as Transport[]).map((kind) => ({ kind, n: new Set(rows.filter((r) => r.kind === kind).map((r) => r.name)).size })).filter((r) => r.n);
+  const text = (kind: Transport, n: number) => kind === "onibus" ? "" : `${n} ${kind === "carreta" ? (n === 1 ? "reboque" : "reboques") : n === 1 ? "carroceria" : "carrocerias"}`;
+  return kinds.length ? <p className="ni-kinds">{kinds.map(({ kind, n }) => <span key={kind} role="img" aria-label={[labels[kind], text(kind, n)].filter(Boolean).join(": ")}><VehicleSilhouette type={kind} height={19} />{text(kind, n)}</span>)}</p> : null;
 }

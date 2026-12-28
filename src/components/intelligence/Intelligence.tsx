@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Flag, History, ListOrdered, Mic, Pause, Pencil, Play, Plus, Route, TriangleAlert, Users, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Flag, History, ListOrdered, Mic, Pause, Pencil, Play, Plus, Route, Trash2, TriangleAlert, Users, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAutomaticOperations } from "../../contexts/AutomaticOperationsProvider";
@@ -9,18 +9,22 @@ import { useQueueOrder } from "../../hooks/useQueueOrder";
 import { categoryOf, vehicleTypeOf } from "../../lib/vehicleType";
 import { GestaoThemeMarker, gxRoot } from "../common/GestaoThemeMarker";
 import { SortHandle, Sortable } from "../common/Sortable";
+import { PageBack } from "../common/BackStep";
 import { DesktopSteps } from "../desktop/DesktopExtras";
 import { PageHeader } from "../partnerships/shared";
 import { VehicleSilhouette, VehicleTypeSheet, VehicleTypeTiles } from "../fleet/VehicleType";
 import { OperationalQueuesManager } from "../admin/OperationalQueuesManager";
 import { queueError } from "../operations/OperationalQueueUI";
-import type { DriverQueueView, OperationalQueue, QueueCatalog } from "../../../functions/src/operationalQueueModel";
+import { queueApplies, type OperationalQueue, type QueueCatalog } from "../../../functions/src/operationalQueueModel";
 import { bodyLabel, kinds, labels, type FleetRule, type Transport } from "../../../functions/src/intelligenceModel";
 import { Avatar, KindCounts, LinkRow, Pick, RoadLines, Section, Segments, Stepper, Stop, SwitchRow } from "./parts";
-import { initial, move, pad, plural, readDraft, STEPS, toggle, type Draft } from "./missionDraft";
+import { initial, move, pad, plural, STEPS, toggle, type Draft } from "./missionDraft";
 import { MissionWizard } from "./MissionWizard";
 import "./Intelligence.css";
-import {ActivePay,Overview,SummaryLine,total,game} from "./MissionRewards";
+import { CurrentJob } from "./CurrentJob";
+import { useMissionDraft } from "./draftStorage";
+import { useDriverProgress } from "./useDriverProgress";
+import {EditOperation,MissionPayments,Overview,SummaryLine,fmt,total,game,type LiveChange,type LiveRow} from "./MissionRewards";
 
 type Page = "home" | "edit" | "progress" | "types" | { mission: string };
 const ROUTE_PREVIEW = 4;
@@ -47,24 +51,24 @@ function MissionFleet({ queue, catalog, typeOf, setType, save }: {
   return <>
     <Section title="Veículos" note="Vale para as próximas operações" />
     <div className="ni-garage">{used.map((k) => {
-      const rule = fleet[k]!, ids = idsOf(k), on = open === k, names = catalog.vehicles.filter((v) => ids.includes(v.id)).map((v) => v.name);
+      const rule = fleet[k]!, ids = idsOf(k), on = open === k;
       const set = (patch: Partial<FleetRule>) => change({ ...fleet, [k]: { ...rule, vehicles: ids, ...patch } });
       const list = catalog.vehicles.filter((v) => typeOf(v.id) === k || ids.includes(v.id) || !typeOf(v.id));
       return <div key={k} className={`nk-card ni-garage-card${on ? " is-on" : ""}`}>
         <button type="button" className="ni-garage-top" aria-expanded={on} aria-controls={`ni-garage-${queue.id}-${k}`} onClick={() => setOpen(on ? "" : k)}>
           <span className="ni-garage-art"><VehicleSilhouette type={k} height={30} /></span>
-          <span className="nk-grow"><b className="nk-h">{labels[k]}</b><small>{names.length ? names.slice(0, 2).join(", ") + (names.length > 2 ? ` e mais ${names.length - 2}` : "") : "Nenhum veículo escolhido"}</small>
+          <span className="nk-grow"><b className="nk-h">{labels[k]}</b>{!ids.length && <small>Nenhum veículo escolhido</small>}
             {wrongOf(k) > 0 && <small className="nk-wa">{plural(wrongOf(k), "veículo sem o tipo certo", "veículos sem o tipo certo")}</small>}</span>
           <span className="ni-garage-n"><strong className="nk-num">{ids.length}</strong><small>{ids.length === 1 ? "veículo" : "veículos"}</small></span>
           <ChevronDown size={20} aria-hidden="true" /></button>
         {on && <div id={`ni-garage-${queue.id}-${k}`} className="ni-garage-list" role="group" aria-label={`Veículos: ${labels[k]}`}>
+          {ids.length > 1 && <SwitchRow title="Manter o mesmo veículo" hint="Por motorista" on={!!rule.minimum} onChange={(yes) => set({ minimum: yes ? 3 : 0 })} />}
+          {ids.length > 1 && !!rule.minimum && <div className="nk-row"><span><b>Operações até poder trocar</b></span>
+            <Stepper label={labels[k] + " meta"} value={rule.minimum} onChange={(minimum) => set({ minimum })} /></div>}
           {list.map((v) => { const type = typeOf(v.id); return <Pick key={v.id} title={v.name} on={ids.includes(v.id)}
             tag={!type ? "Sem tipo" : type !== k ? `É ${labels[type]}` : undefined}
             onClick={() => (!type ? setAsking(v.id) : set({ vehicles: toggle(ids, v.id) }))} />; })}
           {!list.length && <p className="ni-empty">Nenhum veículo deste tipo na frota.</p>}
-          {ids.length > 1 && <SwitchRow title="Manter o mesmo veículo" hint="Por motorista" on={!!rule.minimum} onChange={(yes) => set({ minimum: yes ? 3 : 0 })} />}
-          {ids.length > 1 && !!rule.minimum && <div className="nk-row"><span><b>Operações até poder trocar</b></span>
-            <Stepper label={labels[k] + " meta"} value={rule.minimum} onChange={(minimum) => set({ minimum })} /></div>}
         </div>}</div>;
     })}</div>
     {wrong > 0 && <p className="nk-wa ni-note" role="status">{plural(wrong, "veículo escolhido está", "veículos escolhidos estão")} sem tipo ou com outro tipo. Informe o tipo ou desmarque para salvar.</p>}
@@ -96,7 +100,7 @@ function ClassifyVehicles({ vehicles, onSave, onBack }: { vehicles: { id: string
   const [picked, setPicked] = useState<Record<string, Transport>>({});
   const ready = vehicles.filter((v) => picked[v.id]);
   return <div className="ni-wizard">
-    <header className="ni-top"><button type="button" className="nk-icon" aria-label="Voltar" onClick={onBack}><ArrowLeft size={22} /></button></header>
+    <PageBack onBack={onBack} /><header className="ni-top nvu-page-back"><button type="button" className="nk-icon" aria-label="Voltar" onClick={onBack}><ArrowLeft size={22} /></button></header>
     <h1 className="nk-h ni-q">Que tipo é cada veículo?</h1><p className="nk-mu ni-hint">Você só precisa informar uma vez. Vale para a frota e para as missões.</p>
     <div className="ni-body"><div className="nk-card ni-classify">
       {vehicles.map((v) => <div key={v.id}><p><b>{v.name}</b>{picked[v.id] ? <Check size={18} aria-hidden="true" /> : <small className="nk-wa">Falta o tipo</small>}</p>
@@ -109,15 +113,16 @@ function ClassifyVehicles({ vehicles, onSave, onBack }: { vehicles: { id: string
 
 export function Intelligence({ companyName, simulator = "", bus, onVoice }: { companyName: string; simulator?: string; bus: boolean; onVoice: () => void }) {
   const api = useAutomaticOperations(), navigate = useNavigate(), lying = useHorizontalLayout(), desktop = useDesktopLayout(), wide = lying || desktop;
-  const { vehicles: fleetVehicles, updateVehicle, updateSequence, users } = useOperationalStore();
+  const { vehicles: fleetVehicles, updateVehicle, updateSequence, updateContract, deleteSequence, users } = useOperationalStore();
   const [catalog, setCatalog] = useState<QueueCatalog>(), [error, setError] = useState(""), [busy, setBusy] = useState(false);
-  const [page, setPage] = useState<Page>("home"), [legacy, setLegacy] = useState(false), [progress, setProgress] = useState<DriverQueueView>();
+  const [page, setPage] = useState<Page>("home"), [legacy, setLegacy] = useState(false);
   const [preview, setPreview] = useState("");
   const [enable, setEnable] = useState(false), [approved, setApproved] = useState(false);
   /** Tipos informados aqui que a frota ainda não devolveu (o cadastro recém-criado chega um instante depois). */
   const [justTyped, setJustTyped] = useState<Record<string, Transport>>({});
-  const key = "nvu.intelligence.v1." + api.scopeKey;
-  const [draft, setDraft] = useState<Draft | null>(() => { try { return readDraft(localStorage.getItem(key)); } catch { return null; } });
+  const { draft, setDraft, reread } = useMissionDraft(api.scopeKey);
+  /** Gravação de várias operações: "Salvando 3 de 12…" no botão da folha aberta. */
+  const [saving, setSaving] = useState("");
   const lock = useRef(false), root = useRef<HTMLDivElement>(null), first = useRef(true);
 
   const load = useCallback(async () => { const c = await api.loadCatalog(); setCatalog(c); return c; }, [api.loadCatalog]);
@@ -130,9 +135,12 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
     try { await order.flush(); await fn(); } catch (e) { setError(queueError(e)); toast.error(queueError(e)); } finally { lock.current = false; setBusy(false); }
   }, [order.flush]);
   useEffect(() => { void run(async () => { await load(); }); }, [run, load]);
-  useEffect(() => {
-    try { if (draft) localStorage.setItem(key, JSON.stringify(draft)); else localStorage.removeItem(key); } catch { /* o rascunho continua na memória */ }
-  }, [draft, key]);
+  // Ao abrir ou voltar a esta página vale o que está guardado: um rascunho já descartado ou ativado não reaparece.
+  useEffect(() => { reread(); }, [reread, api.scopeKey]);
+  const progress = useDriverProgress({ scopeKey: api.scopeKey, load: api.loadProgress, onError: (e) => { setError(queueError(e)); toast.error(queueError(e)); } });
+  const firstDriver = catalog?.drivers[0]?.id, watching = !!catalog?.settings.queues.some((q) => q.mission && q.state !== "archived");
+  // O progresso do primeiro motorista já vem pronto quando a página é aberta.
+  useEffect(() => { if (watching) progress.prepare(firstDriver); }, [watching, firstDriver, progress.prepare]);
   const place = typeof page === "string" ? page : page.mission;
   useEffect(() => {
     if (first.current) { first.current = false; return; }
@@ -148,7 +156,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
   const shell = (children: React.ReactNode) => <div ref={root} className="nvu-central-page nvu-b2p nvu-ni nk" data-gx-root={gxRoot(!lying)} data-ni-page={typeof page === "string" ? page : "mission"} aria-busy={busy}>
     <GestaoThemeMarker /><div className="nvu-central-stack">{children}</div></div>;
   const retry = <div className="nk-card is-warn ni-gap" role="alert"><div className="nk-row"><TriangleAlert size={21} /><span><b>{error}</b></span>
-    <button type="button" className="nk-link" disabled={busy} onClick={() => run(async () => { await load(); setProgress(undefined); })}>Atualizar dados</button></div></div>;
+    <button type="button" className="nk-link" disabled={busy} onClick={() => run(async () => { await load(); progress.clear(); if (page === "progress" && progress.driverId) void progress.refresh(progress.driverId); })}>Atualizar dados</button></div></div>;
   if (!catalog) return shell(<>{header}{error ? retry : <div className="nk-card is-hero ni-loading" role="status"><RoadLines /><h2 className="nk-h">Conferindo sua empresa…</h2><i /><i /></div>}</>);
 
   const cat = catalog;
@@ -162,15 +170,15 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
   /** Só os tipos que a empresa tem: quem não trabalha com ônibus não vê Ônibus. */
   const fleetKinds = kinds.filter((k) => countOf(k) > 0);
   const save = (action: string, input: object) => api.save({ action, ...input, expectedRevision: (live.current || cat).configRevision });
-  const update = (action: string, input: object, done?: () => void) => run(async () => { await save(action, input); setProgress(undefined); await load(); toast.success("Alterações salvas."); done?.(); });
+  const update = (action: string, input: object, done?: () => void) => run(async () => { await save(action, input); progress.clear(); await load(); toast.success("Alterações salvas."); done?.(); });
   const rename = async (q: OperationalQueue, name: string) => {
     let ok = false;
     await run(async () => { await updateSequence(q.folderId, { name }); await load(); ok = true; toast.success("Nome atualizado."); });
     return ok;
   };
-  const goHome = () => { setPage("home"); setProgress(undefined); };
+  const goHome = () => setPage("home");
   const start = () => { setDraft(initial(cat, bus)); setPage("edit"); };
-  const openProgress = (driverId?: string) => { setPage("progress"); const id = driverId || cat.drivers[0]?.id; if (id) void run(async () => setProgress(await api.loadProgress(id))); };
+  const openProgress = (driverId?: string) => { setPage("progress"); setError(""); const id = driverId || cat.drivers[0]?.id; if (id) progress.select(id); };
   const createAsset = async (asset: "vehicle" | "trailer", name: string, type: Transport) => {
     let id: string | undefined;
     await run(async () => {
@@ -198,10 +206,39 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
       driverIds: d.audience === "new" ? [] : d.audience === "all" ? cat.drivers.map((m) => m.id) : d.driverIds,
       newcomers: d.audience === "new" || d.newcomers, repeat: d.repeat,
     });
-    setDraft(null); setEnable(false); setApproved(false); goHome(); toast.success("Missão ativada."); await load();
+    setDraft(null); setEnable(false); setApproved(false); progress.clear(); goHome(); toast.success("Missão ativada."); await load();
+  });
+  /** Excluir a missão encerra a fila e tira do app a pasta e as operações que ela criou. Trabalhos em andamento e o histórico ficam. */
+  const removeMission = (q: OperationalQueue) => {
+    if (!window.confirm(`Excluir ${nameOf(q)}? As ${plural(q.orderIds.length, "operação criada", "operações criadas")} por ela também serão excluídas. Trabalhos em andamento e o histórico são mantidos.`)) return;
+    void run(async () => {
+      await save("setState", { queueId: q.id, state: "archived" });
+      progress.clear();
+      try { await deleteSequence(q.folderId, { withMission: true }); } finally { await load(); goHome(); }
+      toast.success("Missão excluída.");
+    });
+  };
+  /** Metas e pagamentos das operações da missão. O servidor confirma uma operação por vez; o que não mudou não é enviado. */
+  const saveOperations = (q: OperationalQueue, changes: LiveChange[], done: () => void) => void run(async () => {
+    const goals = changes.filter((c) => c.trips || c.days), pays = changes.filter((c) => c.pay);
+    let sent = 0;
+    try {
+      if (goals.length) setSaving("Salvando…");
+      await Promise.all(goals.map((c) => updateContract(c.id, { ...(c.trips ? { totalDeliveries: c.trips } : {}), ...(c.days ? { deadlineDays: c.days } : {}) })));
+      let revision = (live.current || cat).configRevision;
+      for (const c of pays) {
+        if (pays.length > 1) setSaving(`Salvando ${sent + 1} de ${pays.length}…`);
+        const result = await api.save({ action: "missionReward", queueId: q.id, contractId: c.id, pay: c.pay, expectedRevision: revision });
+        revision = result?.settings?.revision ?? revision + 1; sent++;
+      }
+    } catch (e) {
+      progress.clear(); await load().catch(() => {});
+      throw sent ? new Error(`${sent} de ${pays.length} operações foram salvas. ${queueError(e)}`) : e;
+    } finally { setSaving(""); }
+    progress.clear(); await load(); toast.success("Alterações salvas."); done();
   });
   const setState = (q: OperationalQueue) => update("setState", { queueId: q.id, state: q.state === "active" ? "paused" : "active" });
-  const top = (title: string, onBack: () => void) => <header className="ni-top"><button type="button" className="nk-icon" aria-label="Voltar" onClick={onBack}><ArrowLeft size={22} /></button><b className="nk-grow">{title}</b></header>;
+  const top = (title: string, onBack: () => void) => <header className="ni-top"><PageBack onBack={onBack} /><button type="button" className="nk-icon nvu-page-back" aria-label="Voltar" onClick={onBack}><ArrowLeft size={22} /></button><b className="nk-grow">{title}</b></header>;
   const pauseButton = (q: OperationalQueue) => <button type="button" className="nk-cut nk-btn2" onClick={() => setState(q)}>{q.state === "active" ? <><Pause size={17} />Pausar</> : <><Play size={17} />Retomar</>}</button>;
   const stats = (q: OperationalQueue) => { const rows = rowsOf(q); return <>
     <dl className="ni-stats"><div><dt>Operações</dt><dd className="nk-num">{rows.length}</dd></div><div><dt>Viagens</dt><dd className="nk-num">{rows.reduce((n, r) => n + (r.trips || 0), 0)}</dd></div>
@@ -273,67 +310,73 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
     {missions.length > 0 && (wide && cat.drivers.length ? <><Section title="Motoristas" note={String(cat.drivers.length)} />
       <div className="nk-card">{cat.drivers.slice(0, 6).map((d) => <button key={d.id} type="button" className="nk-row" onClick={() => openProgress(d.id)}><Avatar name={d.name} photo={photoOf(d.id)} /><span className="nk-grow"><b>{d.name}</b><small>Ver progresso</small></span><ArrowRight size={17} /></button>)}
         {cat.drivers.length > 6 && <div className="ni-listfoot nk-line"><button type="button" className="nk-link" onClick={() => openProgress()}>Ver todos</button></div>}</div></>
-      : <><Section title="Acompanhar" /><div className="nk-card"><LinkRow icon={<Users size={20} />} title="Progresso por motorista" hint="Operação atual e decisões" onClick={() => openProgress()} />
+      : <><Section title="Acompanhar" /><div className="nk-card"><LinkRow icon={<Users size={20} />} title="Progresso por motorista" hint="Trabalho atual e decisões" onClick={() => openProgress()} />
         <LinkRow icon={<Flag size={20} />} title="Trabalhos ativos" hint="Abrir a Central de gestão" onClick={() => navigate("/admin/trabalhos-ativos")} />{historyRow}</div></>)}
     {fleetCard}
     {(!missions.length || (wide && !!cat.drivers.length)) && <div className="nk-card ni-gap">{missions.length > 0 && <LinkRow icon={<Flag size={20} />} title="Trabalhos ativos" hint="Abrir a Central de gestão" onClick={() => navigate("/admin/trabalhos-ativos")} />}{historyRow}</div>}
   </div></div></>;
 
   function missionPage(q: OperationalQueue) {
-    const rows = rowsOf(q), garage = <MissionFleet key={q.id + JSON.stringify(q.mission!.fleet)} queue={q} catalog={cat} typeOf={typeOf} setType={setType} save={update} />;
+    const rows = rowsOf(q), liveRows: LiveRow[] = rows.flatMap((r, i) => r.kind && r.trips && r.days ? [{ id: r.id, index: i + 1, kind: r.kind, name: r.name, trips: r.trips, days: r.days, pay: r.pay }] : []);
+    const change = (changes: LiveChange[], done: () => void) => saveOperations(q, changes, done), garage = <MissionFleet key={q.id + JSON.stringify(q.mission!.fleet)} queue={q} catalog={cat} typeOf={typeOf} setType={setType} save={update} />;
     const [frame, column] = desktop ? [" dk-cols", "dk-col"] : ["", undefined];
     return <>{top("Missão", goHome)}<div className={"ni-cols" + frame}><div className={column}>
       <div className="nk-card is-hero"><RoadLines /><div className="ni-over ni-mission"><header><MissionTitle key={nameOf(q)} as="h1" name={nameOf(q)} onRename={(name) => rename(q, name)} />{stateTag(q)}</header>{stats(q)}
-        <div className="ni-duo">{pauseButton(q)}<button type="button" className="nk-cut nk-btn2" onClick={() => {
-          if (window.confirm("Encerrar a missão para novas atribuições? Os trabalhos em andamento serão mantidos.")) void update("setState", { queueId: q.id, state: "archived" }, goHome);
-        }}>Encerrar</button></div></div></div>
+        <div className="ni-duo">{pauseButton(q)}<button type="button" className="nk-cut nk-btn2 ni-remove" onClick={() => removeMission(q)}><Trash2 size={17} />Excluir</button></div></div></div>
       <Overview cost={total(rows)} n={peopleOf(q)}/>
-      {!wide && garage}{!desktop && missionOrder(q.id)}
+      {!wide && <>{garage}<MissionPayments rows={liveRows} busy={saving} save={change} /></>}{!desktop && missionOrder(q.id)}
       <Section title="Operações" note={order.noteFor(q.id) || plural(rows.length, "operação", "operações")} />
-      {rows.length > 1 && <p className="nk-mu ni-tip">Arraste para mudar a ordem de envio. A nova ordem é salva sozinha.</p>}
+      {rows.length > 1 && <p className="nk-mu ni-tip"><span>Arraste para mudar a ordem de envio.</span><span>A nova ordem é salva sozinha.</span></p>}
       <div className={desktop ? "nk-card dk-fill dk-scroll" : "nk-card"}><Sortable className="ni-route" label="Operações da missão" disabled={rows.length < 2} onMove={(from, to) => order.moveOperations(q.id, move(q.orderIds, from, to))}>{rows.map((r, i) =>
         <Stop key={r.id} index={i} kind={r.kind} name={r.name} trips={r.trips} days={r.days}
-          note={r.pay?.floor ? <>{r.trips} viagens · {r.days} dias<br/>Frete no jogo · {game(r.pay.floor)} ou mais</>:undefined}
+          note={<>{plural(r.trips || 0, "viagem", "viagens")} · {plural(r.days || 0, "dia", "dias")}{total([r]) > 0 && <span className="paidline">{fmt(r.pay!.cents)} por viagem</span>}{r.pay?.floor ? <>{!total([r]) && <br/>}Frete no jogo · {game(r.pay.floor)} ou mais</> : null}</>}
           handle={rows.length > 1 && <SortHandle name={`${r.name}, ${i + 1}ª operação`} />}>
-          <ActivePay row={r} index={i+1} save={(pay,done)=>void update("missionReward",{queueId:q.id,contractId:r.id,pay},done)}/>
+          <EditOperation rows={liveRows} id={r.id} busy={saving} save={change} />
         </Stop>)}</Sortable></div>
-    </div>{wide && <div className={column}>{garage}{desktop && missionOrder(q.id)}
-      <DesktopSteps title="Como a missão anda" steps={[["Viagens aprovadas", "Cada viagem aprovada conta na operação atual do motorista."], ["Próxima operação", "Ao completar uma operação, a seguinte da lista é enviada sozinha."], ["Pausar ou encerrar", "Quem já recebeu termina o que está fazendo; o histórico fica guardado."]]} /></div>}</div></>;
+    </div>{wide && <div className={column}>{garage}<MissionPayments rows={liveRows} busy={saving} save={change} />{desktop && missionOrder(q.id)}
+      <DesktopSteps title="Como a missão anda" steps={[["Viagens aprovadas", "Cada viagem aprovada conta na operação atual do motorista."], ["Próxima operação", "Ao completar uma operação, a seguinte da lista é enviada sozinha."], ["Pausar ou excluir", "Quem já recebeu termina o que está fazendo; o histórico fica guardado."]]} /></div>}</div></>;
   }
 
   function progressPage() {
-    const data = progress, info = data?.intelligence;
-    const driver = cat.drivers.find((d) => d.id === data?.driverId);
+    const data = progress.view, info = data?.intelligence, driverId = progress.driverId;
+    const driver = cat.drivers.find((d) => d.id === driverId);
+    /** Antes da primeira resposta a rota vem do plano da empresa; o que já foi concluído só o servidor confirma. */
+    const plan = data || !driverId ? [] : missions.filter((q) => queueApplies(q, driverId)).flatMap(rowsOf);
     const rows = data?.items.filter((r) => missions.some((q) => q.id === r.queueId)) || [], done = rows.filter((r) => r.state === "done").length;
     const percent = rows.length ? Math.round((done / rows.length) * 100) : 0;
     const decide = (decision: string) => void run(async () => {
-      if (!data) return;
-      await save("driverDecision", { driverId: data.driverId, decision, viewToken: data.viewToken }); await load(); setProgress(await api.loadProgress(data.driverId)); toast.success("Alterações salvas.");
+      if (!driverId) return;
+      // A decisão vale para o que o servidor tem agora: se ainda há uma consulta em andamento, espera por ela.
+      const fresh = await progress.fetch(driverId);
+      await save("driverDecision", { driverId, decision, viewToken: fresh.viewToken }); progress.clear(); await Promise.all([load(), progress.refresh(driverId)]); toast.success("Alterações salvas.");
     });
+    const running = data?.currentJob ? data.items.find((r) => r.id === data.currentJob!.contractId) : undefined;
     const locked = info?.choice?.locked ? info.choice : null, vehicle = cat.vehicles.find((v) => v.id === locked?.current)?.name;
     return <>{top("Progresso por motorista", goHome)}
       {!cat.drivers.length ? <div className="nk-card"><p className="ni-empty">Aguardando o primeiro motorista.</p></div> : <div className="ni-drivers" role="group" aria-label="Motoristas">{cat.drivers.map((d) =>
-        <button key={d.id} type="button" className="nk-cut" aria-pressed={d.id === data?.driverId} aria-label={d.name} onClick={() => run(async () => setProgress(await api.loadProgress(d.id)))}><Avatar name={d.name} photo={photoOf(d.id)} /><span>{d.name.split(" ")[0]}</span></button>)}</div>}
-      {data && <div className={desktop ? "ni-cols dk-cols" : "ni-cols"}><div className={desktop ? "dk-col dk-scroll" : undefined}>
+        <button key={d.id} type="button" className="nk-cut" aria-pressed={d.id === driverId} aria-label={d.name} onPointerDown={() => progress.prepare(d.id)} onClick={() => { setError(""); progress.select(d.id); }}><Avatar name={d.name} photo={photoOf(d.id)} /><span>{d.name.split(" ")[0]}</span></button>)}</div>}
+      {driver && <div className={desktop ? "ni-cols dk-cols" : "ni-cols"} data-loading={!data || undefined}><div className={desktop ? "dk-col dk-scroll" : undefined}>
         <div className="nk-card is-hero"><RoadLines /><div className="ni-over">
-          <p className="nk-mu">{info?.closed ? "Plano encerrado" : !info ? "Sem missão atribuída" : `${info.missionName || (missions.length === 1 ? nameOf(missions[0]) : "Plano")} · Ciclo ${info.cycle}`}</p><h1 className="nk-h ni-big">{driver?.name}</h1>
+          <p className="nk-mu">{!data ? (plan.length ? "Conferindo o progresso…" : "Conferindo as missões…") : info?.closed ? "Plano encerrado" : !info ? "Sem missão atribuída" : `${info.missionName || (missions.length === 1 ? nameOf(missions[0]) : "Plano")} · Ciclo ${info.cycle}`}</p><h1 className="nk-h ni-big">{driver?.name}</h1>
           {!!rows.length && <><p className="ni-count"><span><b className="nk-num">{done}</b> de {plural(rows.length, "operação", "operações")}</span><strong>{percent}%</strong></p><span className="nk-bar"><i style={{ width: `${percent}%` }} /></span></>}
+          {!data && <><p className="ni-count"><span>{plan.length ? plural(plan.length, "operação", "operações") + " no plano" : ""}</span></p><span className="nk-bar is-waiting"><i style={{ width: "100%" }} /></span></>}
         </div></div>
         {locked && <div className="nk-card ni-gap"><div className="nk-row"><span><b>{info?.kind ? labels[info.kind] : "Veículo"} fixo: {vehicle || "veículo da missão"}</b><small>Troca livre em {plural(Math.max(1, locked.minimum - locked.count), "operação", "operações")}</small></span>
           <button type="button" className="nk-link" onClick={() => decide("unlock")}>Liberar troca</button></div></div>}
-        {(data.currentJob || data.reason === "review") && <div className="nk-card ni-gap">
-          {data.currentJob && <LinkRow icon={<Flag size={20} />} title="Trabalho atual" hint="Conferir na Central de gestão" onClick={() => navigate("/admin/trabalhos-ativos")} />}
-          {data.reason === "review" && <LinkRow icon={<History size={20} />} title="Conferir histórico" hint="Há operações para revisar antes de continuar" onClick={() => setLegacy(true)} />}</div>}
+        <CurrentJob key={driverId} companyId={cat.companyId} driverId={driverId} jobId={data?.currentJob?.id} fallback={running && <><Section title="Trabalho atual" /><div className="nk-card"><div className="nk-row"><Flag size={20} /><span><b>{shortName(running.name)}</b><small>{plural(running.totalDeliveries || 0, "viagem", "viagens")} · {plural(running.deadlineDays || 0, "dia", "dias")}</small></span><span className="nk-tag is-ok">Agora</span></div></div></>} />
+        {data?.reason === "review" && <div className="nk-card ni-gap"><LinkRow icon={<History size={20} />} title="Conferir histórico" hint="Há operações para revisar antes de continuar" onClick={() => setLegacy(true)} /></div>}
         {info?.closed ? <button type="button" className="nk-btn ni-gap" onClick={() => decide("resume")}>Reabrir plano</button>
           : !!rows.length && done === rows.length && <><Section title="Plano concluído" note="O que fazer agora?" /><div className="nk-card">
             <LinkRow title="Nova missão" hint="Adicionar ao plano" onClick={goHome} /><LinkRow title="Reiniciar" hint="Manter o histórico e abrir outro ciclo" onClick={() => decide("restart")} />
             <LinkRow title="Encerrar" hint="Finalizar para este motorista" onClick={() => decide("close")} /></div></>}
-        {data.queues.length > 1 && <><Section title="Filas" /><div className="nk-card">{data.queues.map((q) => <div className="nk-row" key={q.id}><b className="nk-grow">{q.name}</b><small>{q.done} de {q.count}</small></div>)}</div></>}
+        {!!data && data.queues.length > 1 && <><Section title="Filas" /><div className="nk-card">{data.queues.map((q) => <div className="nk-row" key={q.id}><b className="nk-grow">{q.name}</b><small>{q.done} de {q.count}</small></div>)}</div></>}
       </div><div className={desktop ? "dk-col" : undefined}>
         {!!rows.length && <><Section title="Rota" note={plural(rows.length, "operação", "operações")} /><div className={desktop ? "nk-card dk-fill dk-scroll" : "nk-card"}><ol className="ni-route">{rows.map((r, i) =>
           <Stop key={r.queueId + r.id} index={i} kind={r.intelligenceKind} name={shortName(r.name)} trips={r.totalDeliveries} days={r.deadlineDays} note={r.issue}
             state={r.state === "done" ? "done" : r.state === "current" ? "current" : undefined}>
             {r.state === "current" ? <span className="nk-tag is-ok">Agora</span> : r.state === "review" ? <span className="nk-tag is-warn">Revisar</span> : r.state === "unavailable" ? <span className="nk-tag is-warn">Indisponível</span> : null}</Stop>)}</ol></div></>}
+        {!data && plan.length > 0 && <><Section title="Rota" note={plural(plan.length, "operação", "operações")} /><div className={desktop ? "nk-card dk-fill dk-scroll" : "nk-card"}><ol className="ni-route" aria-busy="true">{plan.map((r, i) =>
+          <Stop key={r.id} index={i} kind={r.kind} name={r.name} trips={r.trips} days={r.days} />)}</ol></div></>}
       </div></div>}</>;
   }
   const mission = typeof page === "object" ? missions.find((q) => q.id === page.mission) : undefined;
@@ -346,7 +389,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
         })} />
       : page === "progress" ? progressPage() : mission ? missionPage(mission) : home}
     {error && retry}
-    {busy && <span className="ni-busy" role="progressbar" aria-label="Atualizando"><i /></span>}
+    {(busy || (page === "progress" && progress.pending)) && <span className="ni-busy" role="progressbar" aria-label="Atualizando"><i /></span>}
     {legacy && <OperationalQueuesManager onClose={() => { setLegacy(false); void run(async () => { await load(); }); }} />}
   </fieldset>);
 }

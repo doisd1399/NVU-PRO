@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { BackClose } from "../common/BackStep";
 import "./BottomSheet.css";
 
 /**
@@ -39,7 +40,7 @@ export function BottomSheet({ kicker, onClose, children, preview, role = "dialog
 
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className="nvu-gx-portal nvu-contract-options-layer">
+    <div className="nvu-gx-portal nvu-contract-options-layer"><BackClose onClose={onClose} />
       <div className="nvu-contract-options-scrim fixed inset-0" onClick={onClose}></div>
       <div className="nvu-contract-options-dock fixed inset-x-0 bottom-0 flex flex-col items-center pointer-events-none">
         {preview && (

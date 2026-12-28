@@ -358,6 +358,8 @@ export interface Contract {
   status: "active" | "completed";
   sequenceId?: string;
   sequenceOrder?: number;
+  /** Operação criada por uma missão do NVU Intelligence. */
+  intelligenceKind?: "truck" | "carreta" | "onibus";
   deleted?: boolean;
 }
 
@@ -653,7 +655,8 @@ export interface OperationalStoreType {
     id: string,
     updates: Partial<Omit<Sequence, "id">>,
   ) => Promise<void>;
-  deleteSequence: (id: string) => Promise<void>;
+  /** `withMission`: a pasta é de uma missão; as operações que a missão criou são excluídas junto (as outras voltam para "Sem pasta"). */
+  deleteSequence: (id: string, options?: { withMission?: boolean }) => Promise<void>;
   assignJob: (
     contractId: string,
     driverId: string,
@@ -4175,7 +4178,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
-  const deleteSequence = async (id: string) => {
+  const deleteSequence = async (id: string, { withMission = false }: { withMission?: boolean } = {}) => {
     try {
       getCurrentUserId();
       const batch = writeBatch(db);
@@ -4184,7 +4187,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       batch.update(doc(db, "sequencias", id), { deleted: true });
       if (scope === "operations") {
         const relatedContracts = contracts.filter((c) => c.sequenceId === id);
+        const deletedAt = new Date().toISOString();
         relatedContracts.forEach((contract) => {
+          if (withMission && contract.intelligenceKind) {
+            // Mesma exclusão de uma operação: o documento fica e o histórico continua com o nome dela.
+            batch.update(doc(db, "contratos", contract.id), { deleted: true, deletedAt });
+            return;
+          }
           batch.update(doc(db, "contratos", contract.id), {
             sequenceId: deleteField(),
             sequenceOrder: deleteField(),

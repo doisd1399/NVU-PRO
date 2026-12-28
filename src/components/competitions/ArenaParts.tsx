@@ -1,3 +1,4 @@
+import { PageBack } from "../common/BackStep";
 import { AnimatedMetric } from "../common/AnimatedMetric";
 import React, { useEffect, useLayoutEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronRight, House, Plus, Search, Trophy, UserRound } from "lucide-react";
@@ -117,7 +118,7 @@ export function ArenaShell({ title, subtitle, icon, onBack, backLabel = ARENA_NA
   useArenaPageMark();
   return <div className={className ? `arena ${className}` : "arena"}>
     {hero}
-    {onBack ? <div className="arena-top"><button type="button" className="arena-back" aria-label="Voltar" onClick={onBack}><ArrowLeft size={19} aria-hidden="true" /></button><span className="arena-top-label">{backLabel}</span>{right ? <span className="arena-top-right">{right}</span> : null}</div>
+    {onBack ? <div className="arena-top"><PageBack onBack={onBack} /><button type="button" className="arena-back nvu-page-back" aria-label="Voltar" onClick={onBack}><ArrowLeft size={19} aria-hidden="true" /></button><span className="arena-top-label">{backLabel}</span>{right ? <span className="arena-top-right">{right}</span> : null}</div>
       : right ? <div className="arena-brand">{right}</div> : null}
     <div className="arena-main">
       {title ? <header className="arena-title" data-icon={icon ? "1" : "0"}>{icon ? <span className="arena-title-ic" aria-hidden="true">{icon}</span> : null}<h1>{title}</h1>{subtitle ? <p>{subtitle}</p> : null}</header> : null}

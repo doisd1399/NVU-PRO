@@ -1,3 +1,5 @@
+import { handleSafeRouteBack } from "../../lib/safeBackNavigation";
+import { BackClose } from "../../components/common/BackStep";
 import React, { useState } from "react";
 import { useOperationalStore } from "../../context/AppContext";
 import { useCompanyStore } from "../../context/CompanyContext";
@@ -228,8 +230,8 @@ export default function ContractDetailsPage() {
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
-              onClick={() => navigate("/admin/fleet", { state: { activeTab: "contracts" } })}
-              className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-nvu-strip transition-colors"
+              aria-label="Voltar" onClick={() => handleSafeRouteBack(navigate as any, "/admin/fleet", { activeTab: "contracts" })}
+              className="nvu-page-back w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-nvu-strip transition-colors"
             >
               <ArrowLeft size={20} className="text-gray-600 dark:text-nvu-text-soft" />
             </button>
@@ -260,6 +262,7 @@ export default function ContractDetailsPage() {
 
               {showDropdown && (
                 <>
+                  <BackClose onClose={() => setShowDropdown(false)} />
                   <div
                     className="fixed inset-0 z-40"
                     onClick={() => setShowDropdown(false)}
@@ -536,7 +539,7 @@ export default function ContractDetailsPage() {
       </div>
 
       {isDeleting && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200"><BackClose onClose={() => setIsDeleting(false)} />
           <div className="bg-white dark:bg-nvu-surface rounded-2xl shadow-xl w-full max-w-[320px] p-6 flex flex-col items-center text-center">
             <div className="w-12 h-12 bg-red-100 dark:bg-red-500/20 text-red-600 rounded-full flex items-center justify-center mb-4">
               <Trash2 size={24} />
@@ -573,7 +576,7 @@ export default function ContractDetailsPage() {
       )}
 
       {jobToCancel && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200"><BackClose onClose={() => setJobToCancel(null)} />
           <div className="bg-white dark:bg-nvu-surface rounded-2xl shadow-xl w-full max-w-[320px] p-6 flex flex-col items-center text-center">
             <div className="w-12 h-12 bg-red-100 dark:bg-red-500/20 text-red-600 rounded-full flex items-center justify-center mb-4">
               <AlertTriangle size={24} />

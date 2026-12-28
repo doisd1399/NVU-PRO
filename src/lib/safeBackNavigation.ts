@@ -1,4 +1,5 @@
 import { dismissTopOptionModal } from "./optionModalStack";
+import { runPageBack } from "./pageBackStack";
 
 type ReactRouterHistoryState = {
   usr?: Record<string, unknown> | null;
@@ -14,6 +15,12 @@ type SafeBackOptions = {
 
 const isDriverRoute = (pathname: string) =>
   pathname === "/driver" || pathname.startsWith("/driver/");
+
+/** Tela inicial da gestão: nela, sem tela anterior, o voltar sai do aplicativo. */
+const isCentral = (pathname: string) => {
+  const tab = (window.history.state?.usr as { activeTab?: unknown } | null | undefined)?.activeTab;
+  return pathname === "/admin/fleet" && (!tab || tab === "operations");
+};
 
 const replaceAppLocation = (pathname: string, userState?: Record<string, unknown>) => {
   if (typeof window === "undefined") return;
@@ -40,14 +47,21 @@ const replaceAppLocation = (pathname: string, userState?: Record<string, unknown
 export function handleSafeAppBack({ canGoBack = false, exitApp }: SafeBackOptions = {}) {
   if (typeof window === "undefined") return;
   if (dismissTopOptionModal()) return;
+  if (runPageBack()) return;
 
   const pathname = window.location.pathname;
   const routerIndex = Number(window.history.state?.idx);
-  const hasRouterEntry = Number.isFinite(routerIndex) && routerIndex > 0;
-  const hasHistoryEntry = window.history.length > 1;
+  const known = Number.isFinite(routerIndex);
 
-  if (canGoBack || hasRouterEntry || hasHistoryEntry) {
+  // O índice do roteador é a única prova de que existe uma tela anterior. `history.length` também conta as telas à frente
+  // (depois de já ter voltado): na primeira tela, `history.back()` não fazia nada e o botão parecia travado.
+  if (known ? routerIndex > 0 : canGoBack || window.history.length > 1) {
     window.history.back();
+    return;
+  }
+
+  if (pathname.startsWith("/admin/") && !isCentral(pathname)) {
+    replaceAppLocation("/admin/fleet", { activeTab: "operations" });
     return;
   }
 
@@ -78,10 +92,7 @@ export function handleSafeRouteBack(
 ) {
   if (typeof window !== "undefined") {
     const routerIndex = Number(window.history.state?.idx);
-    if (
-      (Number.isFinite(routerIndex) && routerIndex > 0) ||
-      window.history.length > 1
-    ) {
+    if (Number.isFinite(routerIndex) ? routerIndex > 0 : window.history.length > 1) {
       navigate(-1);
       return;
     }

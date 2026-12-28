@@ -1,3 +1,4 @@
+import { handleSafeRouteBack } from "../../lib/safeBackNavigation";
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useOperationalStore } from "../../context/AppContext";
@@ -36,7 +37,7 @@ export default function ActiveJobs() {
   return <div className="nvu-central-page nvu-b2p" data-gx-page={resultsId ? "results" : "jobs"} data-gx-root={gxRoot(gxPortrait)}><GestaoThemeMarker /><div className="nvu-central-stack">
     <PageHeader title={resultsId ? "Resultados" : "Trabalhos ativos"} description={resultsId ? "Ganhos e ritmo da operação." : "Operações em andamento."} companyName={String(ownCompany?.companyName || ownCompany?.fleetName || "")}
       simulator={ownCompany ? resolveSimulatorDisplayLabel(ownCompany, simulators as any[], allCompanies) : ""} />
-    <BackLink label={resultsId ? "Trabalhos ativos" : "Central"} onClick={() => resultsId ? setResultsId(null) : navigate("/admin/fleet", { state: { activeTab: "operations" } })} />
+    <BackLink key={resultsId ? "results" : "jobs"} route={!resultsId} label={resultsId ? "Trabalhos ativos" : "Central"} onClick={() => resultsId ? setResultsId(null) : handleSafeRouteBack(navigate as any, "/admin/fleet", { activeTab: "operations" })} />
     {filterIds && !resultsId ? <p className="b2p-note-box" role="status">Mostrando {filterIds.length} {filterIds.length === 1 ? "trabalho" : "trabalhos"} do aviso. <button type="button" className="b2p-link" onClick={() => setFilterIds(null)}>Mostrar todos</button></p> : null}
     {me ? <OperationsTab view="jobs" resultsId={resultsId} onResultsChange={setResultsId} filterIds={filterIds} /> : <p className="b2p-empty">Selecione uma empresa.</p>}
   </div></div>;

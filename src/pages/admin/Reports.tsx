@@ -1,3 +1,5 @@
+import { PageBack } from "../../components/common/BackStep";
+import { handleSafeRouteBack } from "../../lib/safeBackNavigation";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { GestaoThemeMarker, useGestaoPortrait, gxRoot } from "../../components/common/GestaoThemeMarker";
@@ -409,8 +411,8 @@ export default function Reports({
         {!hideHeader && (
         <div className="nvu-company-reports-heading px-1 mb-2 flex items-center gap-2.5">
           <button 
-            onClick={() => navigate(activeRole === "admin" ? "/admin" : "/driver")}
-            className="w-7 h-7 rounded-full bg-slate-200 dark:bg-nvu-surface flex items-center justify-center text-slate-600 dark:text-nvu-muted hover:bg-slate-300 dark:hover:bg-nvu-strip transition-colors shrink-0"
+            onClick={() => handleSafeRouteBack(navigate as any, activeRole === "admin" ? "/admin" : "/driver")}
+            aria-label="Voltar" className="nvu-page-back w-7 h-7 rounded-full bg-slate-200 dark:bg-nvu-surface flex items-center justify-center text-slate-600 dark:text-nvu-muted hover:bg-slate-300 dark:hover:bg-nvu-strip transition-colors shrink-0"
           >
             <ArrowLeft size={16} />
           </button>
@@ -539,10 +541,12 @@ export default function Reports({
         {mode === "funcionarios" && selectedDriverId && (
           <div className="nvu-company-reports-history mt-5">
             <div className="flex items-center gap-3 mb-4 px-1">
+              {!isDriverView && <PageBack onBack={() => setSelectedDriverId(null)} />}
               {!isDriverView && (
                 <button 
                   onClick={() => setSelectedDriverId(null)}
-                  className="w-8 h-8 rounded-full bg-slate-200 dark:bg-nvu-surface flex items-center justify-center text-slate-600 dark:text-nvu-muted hover:bg-slate-300 dark:hover:bg-nvu-strip transition-colors shrink-0"
+                  aria-label="Voltar para os motoristas"
+                  className="nvu-page-back w-8 h-8 rounded-full bg-slate-200 dark:bg-nvu-surface flex items-center justify-center text-slate-600 dark:text-nvu-muted hover:bg-slate-300 dark:hover:bg-nvu-strip transition-colors shrink-0"
                 >
                   <ArrowLeft size={18} />
                 </button>

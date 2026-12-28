@@ -1,3 +1,4 @@
+import { handleSafeRouteBack } from "../../lib/safeBackNavigation";
 import { DesktopFacts } from "../../components/desktop/DesktopExtras";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -73,7 +74,7 @@ export default function DriverProfileReference({ companyIdOverride }: { companyI
   // Same figures as the driver's own Resultados page, computed from this driver's trips only.
   const getResultTrips = useCallback(() => filterAndSortTripHistory(historicoTrips.filter(trip => getCanonicalTripDriverId(normalizeTrip(trip as any)) === driverId), { periodPreset: "todos" })
     .map(trip => applySimulatorCurrencyContext(trip, companies, simulators)), [historicoTrips, driverId, companies, simulators]);
-  const goBack = () => { if (state.returnUrl) navigate(state.returnUrl, { state: state.returnState }); else navigate(-1); };
+  const goBack = () => handleSafeRouteBack(navigate as any, state.returnUrl || "/admin/fleet", state.returnState as Record<string, unknown> | undefined);
 
   if (!driver) {
     return <div className="nvu-driver-reference-empty" role="status"><p>{users.length ? "Motorista não encontrado." : "Carregando motorista…"}</p><button type="button" onClick={goBack}>Voltar</button></div>;

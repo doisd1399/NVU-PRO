@@ -1,3 +1,4 @@
+import { BackClose } from "../../components/common/BackStep";
 import { queryPrivateUsers, readPrivateUser } from "../../services/privateUserProfiles";
 import { CachedImage } from "../../components/common/CachedImage";
 import { deleteCompanyCanonical } from "../../services/seniorAccountAdministrationService";
@@ -1744,7 +1745,7 @@ export default function SeniorPanel() {
           <Button
             onClick={() => selectSeniorTab("approved")}
             variant="outline"
-            className="h-10 px-4 rounded-xl shadow-sm border-gray-200 dark:border-nvu-line bg-white dark:bg-nvu-surface"
+            className="nvu-page-back h-10 px-4 rounded-xl shadow-sm border-gray-200 dark:border-nvu-line bg-white dark:bg-nvu-surface"
           >
             <ChevronLeft size={18} className="mr-2" /> Voltar para Lista
           </Button>
@@ -2222,7 +2223,7 @@ export default function SeniorPanel() {
 
       {/* Confirmation Modals */}
       {confirmDeleteId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"><BackClose onClose={() => setConfirmDeleteId(null)} />
           <div className="bg-white dark:bg-nvu-surface rounded-[24px] p-6 w-full max-w-sm shadow-xl flex flex-col gap-4 animate-in zoom-in-95 duration-200">
             <div>
               <h3 className="text-lg font-bold text-gray-900 dark:text-white pb-2 border-b border-gray-100 dark:border-nvu-line md:border-b-0 mb-3">
@@ -2256,7 +2257,7 @@ export default function SeniorPanel() {
       )}
 
       {confirmDeleteRegId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"><BackClose onClose={() => setConfirmDeleteRegId(null)} />
           <div className="bg-white dark:bg-nvu-surface rounded-[24px] p-6 w-full max-w-sm shadow-xl flex flex-col gap-4 animate-in zoom-in-95 duration-200">
             <div>
               <h3 className="text-lg font-bold text-gray-900 dark:text-white pb-2 border-b border-gray-100 dark:border-nvu-line md:border-b-0 mb-3">

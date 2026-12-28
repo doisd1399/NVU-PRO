@@ -1,3 +1,4 @@
+import { BackClose, PageBack } from "./common/BackStep";
 import { isWindowsDesktop } from "../lib/windowsAutomation";
 import { CachedImage } from "./common/CachedImage";
 import { ArrowLeft, ArrowRight, Camera, ChevronRight, CircleDot, Sparkles, X, Settings2, MonitorPlay } from "lucide-react";
@@ -234,6 +235,7 @@ export function GtoWorkModeDialog({
         if (event.currentTarget === event.target) onClose();
       }}
     >
+      {embedded ? <PageBack onBack={() => { if (!proStep) onClose(); else if (!probeBusy) setProStep(false); }} /> : <BackClose onClose={onClose} />}
       <div className="w-full max-w-md max-h-[85dvh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-nvu-surface shadow-2xl">
         <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-3 border-b border-slate-100 dark:border-white/5">
           <div>
@@ -259,7 +261,7 @@ export function GtoWorkModeDialog({
             onClick={embedded && proStep ? () => setProStep(false) : onClose}
             disabled={embedded && proStep && probeBusy}
             aria-label={embedded ? (proStep ? "Voltar à escolha do modo" : "Voltar ao trabalho atual") : "Fechar"}
-            className={embedded ? "nvu-work-mode-back h-8 shrink-0 rounded-lg flex items-center justify-center gap-1 px-2 text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5" : "h-8 w-8 shrink-0 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5"}
+            className={embedded ? "nvu-work-mode-back nvu-page-back h-8 shrink-0 rounded-lg flex items-center justify-center gap-1 px-2 text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5" : "h-8 w-8 shrink-0 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5"}
           >
             {embedded ? <><ArrowLeft size={16} /><span>Voltar</span></> : <X size={17} />}
           </button>

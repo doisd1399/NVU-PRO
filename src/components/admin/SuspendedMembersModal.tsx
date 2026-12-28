@@ -1,3 +1,4 @@
+import { BackClose } from "../common/BackStep";
 import { CachedImage } from "../common/CachedImage";
 import { formatSimulatorLabel } from "../../lib/simulatorOptions";
 import { driverDisplayIdentity } from "../../lib/driverDisplayIdentity";
@@ -122,7 +123,7 @@ export function SuspendedMembersModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="suspended-members-title"
-    >
+    ><BackClose onClose={onClose} busy={Boolean(busyUserId)} />
       <div className="flex max-h-[min(92vh,860px)] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-nvu-line dark:bg-nvu-surface">
         <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-white/10">
           <div>

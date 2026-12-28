@@ -578,3 +578,42 @@
 .nvu-ni .footpair .nk-btn2 {
   min-width: 0;
 }
+
+/* Missão ativa: pagamentos por reboque/carroceria e lápis de cada operação. */
+.nvu-ni .payments .nk-row > .nk-sil {
+  flex: none;
+  width: 62px;
+}
+.nvu-ni .payvalue {
+  flex: none;
+  text-align: right;
+  font-weight: 800;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--nk-gr);
+}
+.nvu-ni .payvalue.is-off {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--nk-mu);
+}
+.nvu-ni .ni-stop .paidline {
+  display: block;
+  font-weight: 700;
+  color: var(--nk-gr);
+}
+.nvu-ni.simple > .nk-row {
+  padding-inline: 0;
+}
+.nvu-ni .ni-stop > .editop {
+  color: var(--nk-teal);
+}
+.nvu-ni.simple .goals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.nvu-ni.simple .goals .fieldname {
+  display: block;
+  margin-bottom: 6px;
+}

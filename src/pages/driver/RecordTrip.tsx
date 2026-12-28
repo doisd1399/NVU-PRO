@@ -1392,7 +1392,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
       <div className="flex items-center gap-2 py-1 px-2">
         <button
           onClick={() => navigate(-1)}
-          className="p-1 -ml-1 text-gray-600 hover:text-gray-900 dark:text-nvu-muted dark:hover:text-white transition-colors bg-transparent border-none outline-none appearance-none cursor-pointer flex items-center justify-center shrink-0"
+          aria-label="Voltar" className="nvu-page-back p-1 -ml-1 text-gray-600 hover:text-gray-900 dark:text-nvu-muted dark:hover:text-white transition-colors bg-transparent border-none outline-none appearance-none cursor-pointer flex items-center justify-center shrink-0"
         >
           <ArrowLeft size={18} />
         </button>

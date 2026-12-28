@@ -3729,3 +3729,6 @@ html:root body [data-nvu-retained-route] .nvu-news-list > :nth-child(n+3 of .nvu
   --central-photo-ratio: initial; --central-header-height: initial;
   font-family: var(--font-sans);
 }
+
+/* Windows: com a seta do cabeçalho à vista, a seta de dentro da página some (as duas voltam para o mesmo lugar). */
+html[data-nvu-header-back] .nvu-page-back { display: none !important; }

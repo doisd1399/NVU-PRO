@@ -2500,7 +2500,7 @@ function TripHistory({
                       profileTab: "operations",
                     })
                   }
-                  className="p-1 -ml-1 text-gray-700 dark:text-nvu-text-soft hover:bg-gray-100 dark:hover:bg-nvu-surface rounded-lg transition-colors"
+                  aria-label="Voltar" className="nvu-page-back p-1 -ml-1 text-gray-700 dark:text-nvu-text-soft hover:bg-gray-100 dark:hover:bg-nvu-surface rounded-lg transition-colors"
                 >
                   <ArrowLeft size={20} className="stroke-[2.5]" />
                 </button>

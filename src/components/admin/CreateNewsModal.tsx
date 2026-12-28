@@ -1,3 +1,4 @@
+import { BackClose } from "../common/BackStep";
 import { ModalSelect } from "../ui/ModalSelect";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -416,7 +417,7 @@ export function CreateNewsModal({ isOpen, onClose }: CreateNewsModalProps) {
   const isBusy = isSubmitting || isDeleting;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-2.5 sm:p-4">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-2.5 sm:p-4"><BackClose onClose={resetAndClose} busy={isBusy} />
       <button
         type="button"
         aria-label="Fechar"

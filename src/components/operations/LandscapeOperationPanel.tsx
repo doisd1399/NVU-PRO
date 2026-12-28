@@ -1,3 +1,4 @@
+import { PageBack } from "../common/BackStep";
 import React, { useEffect, useId, useState } from "react";
 import { ArrowLeft, ClipboardList, History, ListOrdered, MapPin, type LucideIcon } from "lucide-react";
 import { useOptionalAutomaticOperations } from "../../contexts/AutomaticOperationsProvider";
@@ -69,6 +70,7 @@ export function LandscapeOperationPanel({ blocked = false, tripCount, routes = n
       <div className="nvu-landscape-panel-card">
         <header className="nvu-landscape-panel-head">
           {icons && active !== "operation" && operation && <div className="nvu-current-op-view-head">
+            <PageBack onBack={() => setChosen("operation")} />
             <button type="button" className="nvu-current-op-return" onClick={() => setChosen("operation")} aria-label="Voltar à operação atual" data-testid="current-op-return">
               <ArrowLeft size={17} aria-hidden="true" />
             </button>

@@ -1,9 +1,9 @@
-import { BookOpen, LayoutDashboard, Truck } from "lucide-react";
+import { BookOpen, LayoutDashboard } from "lucide-react";
 import type { GlobalMenuGroup, GlobalMenuItem } from "./GlobalMenu";
 
 // Routes also present in WorkspaceDock remain available through the dock.
 export const COMPANY_MENU_GROUPS: GlobalMenuGroup[] = [{ title: "", items: [
-  { label: "Estrutura da Frota", icon: Truck, path: "/admin/fleet", state: { activeTab: "fleet" } },
+  { label: "Central de gestão", icon: LayoutDashboard, path: "/admin/fleet", state: { activeTab: "operations" } },
   { label: "Manual", icon: BookOpen, path: "/admin/manual" },
 ] }];
 

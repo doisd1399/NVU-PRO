@@ -13,8 +13,14 @@ export function useAutomaticOperations() {
   return useContext(AutomaticOperationsContext);
 }
 export const useOperationalStore = () => ({
-  jobs: [] as any[],
+  jobs: ((window as any).fixtureJobs || []) as any[],
   users: [] as any[],
+  contracts: ((window as any).fixtureContracts || []) as any[],
+  trailers: ((window as any).fixtureTrailers || []) as any[],
+  sequences: ((window as any).fixtureSequences || []) as any[],
+  createSequence: async () => {}, updateSequence: async () => {}, deleteContract: async () => {}, duplicateContract: async () => {}, assignJob: async () => {},
+  updateContract: async (id: string, patch: Record<string, unknown>) => { ((window as any).contractUpdates ||= []).push({ id, ...patch }); },
+  deleteSequence: async (id: string, options?: object) => { ((window as any).order ||= []).push("delete"); ((window as any).deletedSequences ||= []).push({ id, ...options }); },
   vehicles: useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f); }; }, () => fleet),
   updateVehicle: async (id: string, patch: Record<string, unknown>) => {
     ((window as any).savedTypes ||= []).push({ id, ...patch });

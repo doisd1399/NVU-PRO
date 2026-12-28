@@ -53,9 +53,9 @@ if(width===390)await page.screenshot({path:path.join(output,`menu-${profile}-${t
 await page.keyboard.press("Escape");await menu().waitFor({state:"hidden"});}
 }
 await page.setViewportSize({width:390,height:867});await page.evaluate(()=>window.__menuScenario({profile:"company",theme:"light"}));
-await check("Estrutura da Frota abre a aba de frota e destaca apenas essa aba",async()=>{
-await open();const link=menu().getByRole("link",{name:"Estrutura da Frota"});assert(!(await link.getAttribute("class")).includes("is-active"));await link.click();
-await page.waitForFunction(()=>window.__route().state?.activeTab==="fleet");await open();assert((await link.getAttribute("class")).includes("is-active"));await page.keyboard.press("Escape");
+await check("Central de gestão abre sempre a página principal da Central",async()=>{
+await open();const link=menu().getByRole("link",{name:"Central de gestão"});assert(!(await link.getAttribute("class")).includes("is-active"));await link.click();
+await page.waitForFunction(()=>window.__route().state?.activeTab==="operations");await open();assert((await link.getAttribute("class")).includes("is-active"));await page.keyboard.press("Escape");
 });
 await check("Tab permanece no menu; Escape fecha e restaura o foco",async()=>{await open();const links=menu().getByRole("button",{name:"Sair",exact:true});await links.focus();await page.keyboard.press("Tab");assert.equal(await menu().evaluate(node=>node.contains(document.activeElement)),true);await page.keyboard.press("Escape");assert.equal(await page.locator("#trigger").evaluate(node=>node===document.activeElement),true);});
 await check("Voltar Android fecha o menu sem navegar e restaura rolagem",async()=>{await open();assert.equal(await page.evaluate(()=>document.body.style.overflow),"hidden");assert.equal(await page.evaluate(()=>window.__androidBack()),true);await menu().waitFor({state:"hidden"});assert.notEqual(await page.evaluate(()=>document.body.style.overflow),"hidden");});

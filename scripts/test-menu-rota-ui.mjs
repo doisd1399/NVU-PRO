@@ -39,7 +39,7 @@ function Shell(){
  const [theme,setTheme]=useState(document.documentElement.classList.contains('dark')?'dark':'light');
  window.__setOpen=setOpen;window.__setTheme=t=>{document.documentElement.classList.toggle('dark',t==='dark');setTheme(t);};
  const driverItems=[{label:'Painel',path:'/driver',exact:true,icon:Gauge},{label:'Minhas viagens',path:'/driver/trips',icon:RouteIcon},{label:'Arena NVU',path:'/driver/arena',icon:Trophy},{label:'Manual',path:'/driver/manual',icon:BookOpen}];
- const companyGroups=[{items:[{label:'Estrutura da Frota',path:'/admin/fleet',icon:Truck},{label:'Manual',path:'/admin/manual',icon:BookOpen}]}];
+ const companyGroups=[{items:[{label:'Central de gestão',path:'/admin/fleet',icon:Truck},{label:'Manual',path:'/admin/manual',icon:BookOpen}]}];
  return <div className='nvu-native-android nvu-native-driver-shell' style={{minHeight:'100vh','--nvu-native-header-height':'64px'}}>
   <header style={{height:64,display:'flex',alignItems:'center',padding:'0 18px',fontWeight:800,background:'var(--nvu-page)',color:'var(--nvu-text)'}}>NVU</header>
   <main style={{padding:18,color:'var(--nvu-text)',background:'var(--nvu-page)',minHeight:'calc(100vh - 64px)'}}><h1 style={{fontSize:40,fontWeight:800}}>Página</h1><p>Conteúdo por trás do menu.</p></main>

@@ -10,7 +10,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { BottomSheet } from "../ui/BottomSheet";
-import { SwitchRow, Segments, RoadLines } from "./parts";
+import { SwitchRow, Segments, RoadLines, Section, Stepper } from "./parts";
 import { VehicleSilhouette } from "../fleet/VehicleType";
 import {
   emptyReward,
@@ -20,7 +20,7 @@ import {
   type Target,
   type Work,
 } from "../../../functions/src/intelligenceModel";
-import { chosenTargets, type Draft } from "./missionDraft";
+import { chosenTargets, pad, type Draft } from "./missionDraft";
 import "./MissionRewards.css";
 export const fmt = (c: number) =>
   "R$ " +
@@ -176,26 +176,35 @@ export function DraftCost({ d, drivers }: { d: Draft; drivers: number }) {
     </span>
   );
 }
-type Configured = { pay: TripReward; rules: TripReward[] };
+type Configured = {
+  pay: TripReward;
+  rules: TripReward[];
+  goals?: { trips: number; days: number };
+};
+/** Operações da missão ativa que a folha configura. `own`: posição da operação aberta pelo lápis (sem ela, a folha é do grupo). */
+type LiveConfig = { rows: LiveRow[]; own?: number; busy: string };
 function Config({
   t,
   name,
   close,
   save,
-  live = false,
-  index: position,
+  live,
 }: {
   t: Target;
   name: string;
   close: () => void;
   save: (v: Configured) => void;
-  live?: boolean;
-  index?: number;
+  live?: LiveConfig;
 }) {
-  const [rows, put] = useState(() => rulesFor(t)),
-    n = rows.length;
-  const [index, idx] = useState(() => (mixed(rows) ? 0 : -1));
-  const rule = rows[Math.max(0, index)];
+  const [original] = useState(() =>
+    live ? live.rows.map((r) => r.pay || emptyReward) : rulesFor(t),
+  );
+  const [rows, put] = useState(original),
+    n = rows.length,
+    own = live?.own;
+  const [index, idx] = useState(() => own ?? (mixed(rows) ? 0 : -1));
+  const [goals, setGoals] = useState({ trips: t.trips, days: t.days });
+  const rule = rows[index === -1 ? (own ?? 0) : index];
   const [min, setMin] = useState(
     rule.floor ? rule.floor.toLocaleString("pt-BR") : "",
   );
@@ -203,6 +212,11 @@ function Config({
     put((old) =>
       old.map((r, i) => (i === index || index === -1 ? { ...r, ...v } : r)),
     );
+  /** Aberta por uma operação: a mesma regra vale para as outras iguais; ao desligar, cada uma volta à regra dela. */
+  const same = (on: boolean) => {
+    idx(on ? -1 : own!);
+    put(original.map((r, i) => (on || i === own ? rule : r)));
+  };
   const switchTo = (i) => {
     const r = rows[Math.max(0, i)];
     idx(i);
@@ -211,16 +225,34 @@ function Config({
   };
   const badFloor = !!min.trim() && !refValue(min);
   const [warning, warn] = useState("");
-  const invalid = rows.some((r) => r.on && !r.cents) || badFloor || !!warning;
-  const count = t.trips * (index === -1 ? n : 1);
+  const invalid =
+    rows.some((r) => r.on && !r.cents) ||
+    badFloor ||
+    !!warning ||
+    !goals.trips ||
+    !goals.days;
+  const tripsAt = (i: number) =>
+    i === own ? goals.trips : live ? live.rows[i].trips : t.trips;
+  const count =
+    index === -1 ? sum(rows.map((_, i) => tripsAt(i)), (v) => v) : tripsAt(index);
+  const nameAt = (i: number) =>
+    "Operação " + (live ? pad(live.rows[i].index) : i + 1);
   return (
     <BottomSheet
       kicker={
-        live
-          ? "Editar operação " + String(position).padStart(2, "0")
-          : "Configurar operação"
+        !live
+          ? "Configurar operação"
+          : own === undefined
+            ? "Pagamentos"
+            : "Editar " + nameAt(own).toLowerCase()
       }
-      ariaLabel="Configurar operação"
+      ariaLabel={
+        !live
+          ? "Configurar operação"
+          : own === undefined
+            ? "Pagamentos de " + name
+            : "Editar " + nameAt(own).toLowerCase()
+      }
       onClose={close}
     >
       <div className="nk nvu-ni formbox simple mission-pay">
@@ -228,15 +260,55 @@ function Config({
           <VehicleSilhouette type={t.kind} height={22} />
           <h2 className="nk-h">{name}</h2>
           <span>
-            {trips(t.trips)} · {t.days} {t.days === 1 ? "dia" : "dias"}
+            {live ? (
+              own === undefined && n + (n === 1 ? " operação" : " operações")
+            ) : (
+              <>
+                {trips(t.trips)} · {t.days} {t.days === 1 ? "dia" : "dias"}
+              </>
+            )}
           </span>
         </div>
-        {n > 1 && (
+        {own !== undefined && (
+          <div className="goals">
+            <div>
+              <span className="fieldname">Viagens</span>
+              <Stepper
+                label="viagens da operação"
+                value={goals.trips}
+                onChange={(v) => setGoals({ ...goals, trips: v })}
+              />
+            </div>
+            <div>
+              <span className="fieldname">Prazo (dias)</span>
+              <Stepper
+                label="dias da operação"
+                value={goals.days}
+                onChange={(v) => setGoals({ ...goals, days: v })}
+              />
+            </div>
+          </div>
+        )}
+        {own !== undefined && n > 1 && (
+          <SwitchRow
+            title={"Mesma regra para as " + n + " operações"}
+            hint={
+              index === -1
+                ? "O pagamento vale para todas de " + name
+                : "O pagamento vale só para a " + nameAt(own).toLowerCase()
+            }
+            on={index === -1}
+            onChange={same}
+          />
+        )}
+        {own === undefined && n > 1 && (
           <details className="scope" key={index}>
             <summary>
               {index === -1
                 ? "Mesma regra para as " + n + " operações"
-                : "Operação " + (index + 1) + " de " + n}
+                : live
+                  ? nameAt(index)
+                  : "Operação " + (index + 1) + " de " + n}
               <ChevronDown size={16} />
             </summary>
             <div className="scopelist">
@@ -256,7 +328,7 @@ function Config({
                   disabled={!!invalid}
                   onClick={() => switchTo(i)}
                 >
-                  Operação {i + 1}
+                  {nameAt(i)}
                   <span>{r.on ? fmt(r.cents) + " / viagem" : ""}</span>
                 </button>
               ))}
@@ -357,19 +429,29 @@ function Config({
           </p>
         )}
         <div className="footpair">
-          <button className="nk-cut nk-btn2" onClick={close}>
+          <button
+            className="nk-cut nk-btn2"
+            disabled={!!live?.busy}
+            onClick={close}
+          >
             Cancelar
           </button>
           <button
             className="nk-btn"
-            disabled={invalid}
+            disabled={invalid || !!live?.busy}
             onClick={() => {
-              save({ pay: rows[0], rules: rows });
+              save({ pay: rows[0], rules: rows, goals });
               if (!live) close();
             }}
           >
-            <Check size={18} />
-            Salvar
+            {live?.busy ? (
+              live.busy
+            ) : (
+              <>
+                <Check size={18} />
+                Salvar
+              </>
+            )}
           </button>
         </div>
       </div>
@@ -553,64 +635,177 @@ export function Forecast({
   );
 }
 
-export function ActivePay({
-  row,
-  index,
+/** Operação de uma missão ativa, já com a posição dela na ordem de envio. */
+export type LiveRow = {
+  id: string;
+  index: number;
+  kind: Work["kind"];
+  name: string;
+  trips: number;
+  days: number;
+  pay?: TripReward;
+};
+export type LiveChange = {
+  id: string;
+  trips?: number;
+  days?: number;
+  pay?: TripReward;
+};
+type SaveLive = (changes: LiveChange[], done: () => void) => void;
+const samePay = (a: TripReward, b: TripReward) => !mixed([a, b]);
+/** Só o que mudou é gravado. */
+const changesOf = (rows: LiveRow[], v: Configured, own?: number) =>
+  rows.flatMap((r, i): LiveChange[] => {
+    const c: LiveChange = { id: r.id };
+    if (!samePay(r.pay || emptyReward, v.rules[i])) c.pay = v.rules[i];
+    if (i === own && v.goals && v.goals.trips !== r.trips)
+      c.trips = v.goals.trips;
+    if (i === own && v.goals && v.goals.days !== r.days) c.days = v.goals.days;
+    return Object.keys(c).length > 1 ? [c] : [];
+  });
+function LiveSheet({
+  rows,
+  own,
+  busy,
+  save,
+  close,
+}: {
+  rows: LiveRow[];
+  own?: number;
+  busy: string;
+  save: SaveLive;
+  close: () => void;
+}) {
+  const r = rows[own ?? 0];
+  return (
+    <Config
+      t={{
+        kind: r.kind,
+        item: r.name,
+        trips: r.trips,
+        days: r.days,
+        count: rows.length,
+      }}
+      name={r.name}
+      live={{ rows, own, busy }}
+      close={() => {
+        if (!busy) close();
+      }}
+      save={(v) => {
+        const changes = changesOf(rows, v, own);
+        if (changes.length) save(changes, close);
+        else close();
+      }}
+    />
+  );
+}
+const groupKey = (r: LiveRow) => r.kind + "|" + r.name;
+/** Lápis de uma operação: viagens, prazo e pagamento, com a opção de repetir a regra nas operações iguais. */
+export function EditOperation({
+  rows,
+  id,
+  busy,
   save,
 }: {
-  row: {
-    name: string;
-    kind?: Work["kind"];
-    trips?: number;
-    days?: number;
-    pay?: TripReward;
-  };
-  index: number;
-  save: (p: TripReward, done: () => void) => void;
+  rows: LiveRow[];
+  id: string;
+  busy: string;
+  save: SaveLive;
 }) {
   const [open, set] = useState(false),
-    r = row.pay || emptyReward;
-  if (!row.kind || !row.trips || !row.days) return null;
+    row = rows.find((r) => r.id === id);
+  if (!row) return null;
+  const group = rows.filter((r) => groupKey(r) === groupKey(row));
   return (
     <>
+      <VehicleSilhouette type={row.kind} height={16} />
       <button
-        className={r.on ? "editline" : "paypill add-rule"}
-        aria-label={"Editar recompensa de " + row.name + " " + index}
+        type="button"
+        className="nk-icon editop"
+        aria-label={"Editar operação " + pad(row.index) + ", " + row.name}
         onClick={() => set(true)}
       >
-        {r.on ? (
-          <>
-            <span>
-              {fmt(r.cents)}
-              <small>{r.freq} · por viagem</small>
-            </span>
-            <Pencil size={15} />
-          </>
-        ) : (
-          <>
-            <Wallet size={19} />
-            <Plus size={12} />
-          </>
-        )}
+        <Pencil size={18} />
       </button>
       {open && (
-        <Config
-          t={{
-            kind: row.kind,
-            item: row.name,
-            trips: row.trips,
-            days: row.days,
-            count: 1,
-            pay: row.pay,
-          }}
-          name={row.name}
-          index={index}
-          live
+        <LiveSheet
+          rows={group}
+          own={group.indexOf(row)}
+          busy={busy}
+          save={save}
           close={() => set(false)}
-          save={(v) => save(v.pay, () => set(false))}
         />
       )}
     </>
+  );
+}
+/** Pagamentos da missão num lugar só: uma linha por reboque ou carroceria. */
+export function MissionPayments({
+  rows,
+  busy,
+  save,
+}: {
+  rows: LiveRow[];
+  busy: string;
+  save: SaveLive;
+}) {
+  const [open, set] = useState("");
+  const groups = new Map<string, LiveRow[]>();
+  rows.forEach((r) =>
+    groups.set(groupKey(r), [...(groups.get(groupKey(r)) || []), r]),
+  );
+  if (!groups.size) return null;
+  const chosen = groups.get(open);
+  return (
+    <section className="payments" aria-label="Pagamentos">
+      <Section title="Pagamentos" note="Pix por viagem" />
+      <div className="nk-card">
+        {[...groups].map(([key, list]) => {
+          const pays = list.map((r) => r.pay || emptyReward),
+            paid = pays.some((p) => rewardRate(p)),
+            varied = pays.some(
+              (p) =>
+                rewardRate(p) !== rewardRate(pays[0]) ||
+                (p.on && p.freq !== pays[0].freq),
+            );
+          return (
+            <button
+              key={key}
+              type="button"
+              className="nk-row"
+              aria-label={"Configurar pagamento de " + list[0].name}
+              onClick={() => set(key)}
+            >
+              <VehicleSilhouette type={list[0].kind} height={18} />
+              <span>
+                <b>{list[0].name}</b>
+                <small>
+                  {list.length +
+                    (list.length === 1 ? " operação" : " operações")}
+                </small>
+              </span>
+              <span className={paid ? "payvalue" : "payvalue is-off"}>
+                {!paid
+                  ? "Sem pagamento"
+                  : varied
+                    ? "Por operação"
+                    : fmt(rewardRate(pays[0]))}
+                {paid && !varied && <small>{pays[0].freq}</small>}
+              </span>
+              <ChevronRight size={18} />
+            </button>
+          );
+        })}
+      </div>
+      {chosen && (
+        <LiveSheet
+          rows={chosen}
+          busy={busy}
+          save={save}
+          close={() => set("")}
+        />
+      )}
+    </section>
   );
 }
 export function SummaryLine({ cost }: { cost: number }) {

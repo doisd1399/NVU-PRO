@@ -1,3 +1,4 @@
+import { BackClose } from "./common/BackStep";
 import React, { useState } from "react";
 import { TrendingUp, Star, X, Route, Target, Users, Crosshair, Activity, ChevronRight } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -190,7 +191,7 @@ export function DesempenhoOperacionalCard({
           <div
             className="fixed inset-0 z-[1500] flex items-end md:items-center justify-center p-0 md:p-6 bg-slate-900/60 backdrop-blur-sm transition-opacity duration-300 font-sans"
             onClick={() => setIsModalOpen(false)}
-          >
+          ><BackClose onClose={() => setIsModalOpen(false)} />
             <div
               className="w-full md:max-w-4xl bg-gray-50 dark:bg-nvu-page md:rounded-[32px] rounded-t-[32px] shadow-2xl relative flex flex-col md:h-auto overflow-hidden animate-in slide-in-from-bottom-10 md:slide-in-from-bottom-0 md:zoom-in-95 duration-200"
               onClick={(e) => e.stopPropagation()}

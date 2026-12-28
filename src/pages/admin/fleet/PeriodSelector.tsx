@@ -1,3 +1,4 @@
+import { BackClose } from "../../../components/common/BackStep";
 import React, { useState } from "react";
 import {
   format,
@@ -192,6 +193,7 @@ export function PeriodSelector({ onPeriodChange }: PeriodSelectorProps) {
 
       {isOpen && (
         <>
+          <BackClose onClose={() => setIsOpen(false)} />
           <div
             className="fixed inset-0 z-[100] bg-black/20 sm:bg-transparent backdrop-blur-sm sm:backdrop-blur-none"
             onClick={() => setIsOpen(false)}

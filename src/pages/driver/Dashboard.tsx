@@ -1,3 +1,4 @@
+import { BackClose, PageBack } from "../../components/common/BackStep";
 import { isPartnershipContract } from "../../lib/partnerships";
 import { ModalPortal } from "../../components/ui/ModalPortal";
 import { useLocalOperationPending } from "../../hooks/useLocalOperationPending";
@@ -1396,8 +1397,10 @@ function DashboardComponent({
 
   return (
     <div className={cn("space-y-3 sm:space-y-4 w-full max-w-7xl mx-auto pb-4 pt-0", currentOperationPage && "nvu-current-op-page", isIntegrated && !operationCardOnly && !landscapeWorkspace && "nvu-work-portrait")}>
+      {!operationCardOnly && <PageBack onBack={() => { if (workDetail) setWorkPanel(null); else setCurrentOpen(false); }} />}
+      {operationCardOnly && workDetail && <PageBack onBack={() => setWorkPanel(null)} />}
       {!operationCardOnly && <div className="nvu-current-back" data-testid="current-operation-back">
-        <button type="button" onClick={() => { if (workDetail) setWorkPanel(null); else setCurrentOpen(false); }} aria-label={workDetail ? "Voltar ao trabalho atual" : "Voltar ao painel do motorista"}><ArrowLeft size={18} aria-hidden="true" /></button>
+        <button type="button" className="nvu-page-back" onClick={() => { if (workDetail) setWorkPanel(null); else setCurrentOpen(false); }} aria-label={workDetail ? "Voltar ao trabalho atual" : "Voltar ao painel do motorista"}><ArrowLeft size={18} aria-hidden="true" /></button>
         <h2>Trabalho atual</h2>
         <div className="nvu-work-tools">
           <button type="button" title="Fila operacional" aria-label="Ver fila operacional" aria-pressed={workPanel === "queue"} aria-controls={workPanel === "queue" ? "nvu-work-detail" : undefined} onClick={() => setWorkPanel("queue")}><ListOrdered size={19} /></button>
@@ -1444,7 +1447,7 @@ function DashboardComponent({
         </>}
       </section>}
         {paintDialogOpen && createPortal(
-        <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/70 p-3" onClick={() => setPaintDialogOpen(false)}>
+        <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/70 p-3" onClick={() => setPaintDialogOpen(false)}><BackClose onClose={() => setPaintDialogOpen(false)} />
           <section role="dialog" aria-modal="true" aria-label="Pinturas disponíveis" className="w-full max-w-md max-h-[85dvh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-nvu-line bg-white dark:bg-nvu-surface p-5 text-slate-900 dark:text-white shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4"><h3 className="font-semibold text-lg text-slate-900 dark:text-white">Pinturas disponíveis</h3><button className="text-slate-600 dark:text-nvu-text" aria-label="Fechar" onClick={() => setPaintDialogOpen(false)}><X size={20}/></button></div>
             {([{ label: "Veículo", name: vehicle?.name, value: vehicle?.paintCode }, ...(!trailerlessSimulator ? [{ label: "Reboque", name: trailer?.name, value: trailer?.paintCode }] : [])]).map((item, index) => {

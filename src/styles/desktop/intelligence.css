@@ -31,6 +31,7 @@
   html[data-nvu-desktop] .nvu-ni .ni-stop { min-height: 46px !important; padding-block: 4px !important; }
   html[data-nvu-desktop] .nvu-ni .ni-stop > .nk-grow { display: flex !important; align-items: baseline !important; gap: 12px !important; }
   html[data-nvu-desktop] .nvu-ni .ni-stop > .nk-grow > b { flex: 1 !important; font-size: 14.5px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-stop .paidline { text-align: right !important; }
   html[data-nvu-desktop] .nvu-ni .ni-stop > .nk-sil { width: 60px !important; }
   html[data-nvu-desktop] .nvu-ni .ni-lines { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; align-content: start !important; }
   html[data-nvu-desktop] .nvu-ni .ni-lines::before { display: none !important; }
@@ -52,9 +53,10 @@
   html[data-nvu-desktop] .nvu-ni[data-ni-page="mission"] .ni-over.ni-mission > .ni-kinds { grid-column: 2 !important; }
   html[data-nvu-desktop] .nvu-ni[data-ni-page="mission"] .ni-over.ni-mission > .ni-duo { grid-column: 1 / -1 !important; max-width: 380px !important; margin-top: 2px !important; }
   html[data-nvu-desktop] .nvu-ni[data-ni-page="mission"] .nk-card.is-hero { padding: 14px 16px !important; }
-  html[data-nvu-desktop] .nvu-ni .ni-tip { margin: 0 !important; font-size: 13px !important; }
+  html[data-nvu-desktop] .nvu-ni .ni-tip { margin: 0 2px 8px !important; font-size: 13px !important; }
   html[data-nvu-desktop] .nvu-ni .ni-garage-top { min-height: 60px !important; padding-block: 6px !important; }
   html[data-nvu-desktop] .nvu-ni .ni-garage-list { max-height: min(330px, 34vh) !important; overflow-y: auto !important; scrollbar-width: thin !important; }
+  html[data-nvu-desktop] .nvu-ni .payments { margin-top: 18px !important; }
   html[data-nvu-desktop] .nvu-ni .ni-drivers { margin: 0 0 12px !important; padding: 0 !important; }
   html[data-nvu-desktop] .nvu-ni .ni-drivers > button { min-height: 40px !important; }
   html[data-nvu-desktop] .nvu-ni .ni-body { flex: 1 1 0 !important; min-height: 0 !important; overflow-y: auto !important; scrollbar-width: thin !important; padding-right: 6px !important; }

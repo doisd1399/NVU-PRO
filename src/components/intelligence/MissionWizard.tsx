@@ -1,3 +1,4 @@
+import { usePageBack } from "../../hooks/usePageBack";
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Copy, Pencil, Plus, Truck, X } from "lucide-react";
 import type { QueueCatalog } from "../../../functions/src/operationalQueueModel";
@@ -90,6 +91,7 @@ export function MissionWizard({ draft, setDraft, catalog: cat, bus, typeOf, setT
     setDraft(sequenced({ ...d, step: step + 1 }));
   };
   const back = () => (step > 1 ? patch({ step: step - 1 }) : onExit());
+  usePageBack(back);
 
   const addRow = (asset: "vehicle" | "trailer", k: Transport) => adding === asset
     ? <form className="ni-add nk-line" onSubmit={(e) => {
@@ -252,7 +254,7 @@ export function MissionWizard({ draft, setDraft, catalog: cat, bus, typeOf, setT
 
   return <div className="ni-wizard">
     <header className="ni-top">
-      <button type="button" className="nk-icon" aria-label="Voltar" onClick={back}><ArrowLeft size={22} /></button>
+      <button type="button" className="nk-icon nvu-page-back" aria-label="Voltar" onClick={back}><ArrowLeft size={22} /></button>
       <b className="nk-grow">{d.name.trim() || "Nova missão"}</b><span className="kicker"><span className="create-label">Criar missão · </span>0{step} / 05</span>
       <button type="button" className="nk-icon" aria-label="Salvar rascunho e sair" onClick={onExit}><X size={21} /></button>
     </header>

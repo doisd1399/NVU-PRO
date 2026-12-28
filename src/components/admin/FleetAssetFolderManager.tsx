@@ -1,3 +1,4 @@
+import { BackClose } from "../common/BackStep";
 import React, { useMemo, useState } from "react";
 import {
   ChevronDown,
@@ -298,7 +299,7 @@ export function FleetAssetFolderManager<T extends FolderAsset>({
       )}
 
       {openFolderMenuId && (
-        <div className="fixed inset-0 z-[1850] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpenFolderMenuId(null); }}>
+        <div className="fixed inset-0 z-[1850] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpenFolderMenuId(null); }}><BackClose onClose={() => setOpenFolderMenuId(null)} busy={busy} />
           <Card className="w-full max-w-sm rounded-2xl bg-white shadow-2xl dark:bg-nvu-surface" role="dialog" aria-modal="true">
             <CardContent className="p-5">
               <div className="mb-4 flex items-start justify-between gap-3">
@@ -355,7 +356,7 @@ export function FleetAssetFolderManager<T extends FolderAsset>({
       )}
 
       {selectedAsset && renderAssetDetails && (
-        <div className="fixed inset-0 z-[1850] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedAsset(null); }}>
+        <div className="fixed inset-0 z-[1850] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedAsset(null); }}><BackClose onClose={() => setSelectedAsset(null)} busy={busy} />
           <Card className="w-full max-w-md rounded-2xl bg-white shadow-2xl dark:bg-nvu-surface" role="dialog" aria-modal="true">
             <CardContent className="p-5 sm:p-6">
               <div className="mb-4 flex items-start justify-between gap-3">

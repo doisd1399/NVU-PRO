@@ -1,3 +1,4 @@
+import { BackClose } from "./common/BackStep";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, CheckCircle2, X } from "lucide-react";
@@ -22,7 +23,7 @@ export function WorkModeMaintenanceDialog({
 
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/60 px-5" role="presentation">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/60 px-5" role="presentation"><BackClose onClose={onClose} />
       <section role="alertdialog" aria-modal="true" aria-labelledby="work-maintenance-title" aria-describedby="work-maintenance-description" className="w-full max-w-md overflow-hidden rounded-[26px] bg-white text-slate-800 shadow-2xl dark:bg-nvu-surface dark:text-white">
         <div className="flex items-center gap-4 border-b border-slate-100 px-5 py-6 dark:border-nvu-line">
           <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"><AlertTriangle size={29} /></span>

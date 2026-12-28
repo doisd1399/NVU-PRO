@@ -130,7 +130,7 @@ function ProfileHero({ profile, own, viewerId, onBack, backLabel }: { profile: C
   return <section className="arena-pbanner" ref={rootRef} data-cover={hasCover ? "own" : "scene"} data-testid="arena-profile-cover" aria-label={`Capa de ${profile.name}`}>
     <div className="arena-pbanner-media" aria-hidden="true"><CachedImage src={hasCover ? cover.src : heroScene} alt="" decoding="async" draggable={false} onError={hasCover ? () => setFailed(cover.src) : undefined} /></div>
     <div className="arena-pbanner-shade" aria-hidden="true" />
-    {onBack ? <div className="arena-pbanner-top"><button type="button" className="arena-pbanner-back" aria-label="Voltar" onClick={onBack}><ArrowLeft size={20} aria-hidden="true" /></button><span>{backLabel}</span></div> : null}
+    {onBack ? <div className="arena-pbanner-top"><button type="button" className="arena-pbanner-back nvu-page-back" aria-label="Voltar" onClick={onBack}><ArrowLeft size={20} aria-hidden="true" /></button><span>{backLabel}</span></div> : null}
     <Ava name={profile.name} photoURL={profile.photoURL} uid={profile.id} size="lg" />
   </section>;
 }

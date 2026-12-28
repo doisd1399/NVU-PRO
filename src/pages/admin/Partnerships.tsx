@@ -18,7 +18,7 @@ import { Detail, OfferDetail, Results } from "../../components/partnerships/Deta
 import { HistoryRow, OfferRow, PartnershipOperationCard, SummaryBody } from "../../components/partnerships/PanelParts";
 import { PartnershipInfoSheet } from "../../components/partnerships/PartnershipInfoSheet";
 import { CompanyPixCard, WalletView } from "../../components/partnerships/WalletScreen";
-import { LogoContext, PageHeader, Section, Tabs } from "../../components/partnerships/shared";
+import { BackLink, LogoContext, PageHeader, Section, Tabs } from "../../components/partnerships/shared";
 import { useScrollTopOnViewChange } from "../../hooks/useScrollTopOnViewChange";
 import { GestaoThemeMarker, gxRoot, useGestaoPortrait } from "../../components/common/GestaoThemeMarker";
 
@@ -141,7 +141,7 @@ export default function Partnerships() {
       if (isReady) toast.success("Oferta enviada."); else toast.message(`Oferta enviada. ${partnerName} ainda precisa preparar a confirmação operacional da empresa (Operações) para poder aceitar.`, { duration: 9000 });
       setTab("ofertas"); setOfferTab("enviadas"); goList();
     }} />);
-  if ("id" in view && !current) return shell(<><button type="button" className="b2p-back" onClick={goList}>Voltar</button>{ready ? <p className="b2p-empty">Esta parceria não está mais disponível.</p> : <p className="b2p-empty">Carregando…</p>}</>);
+  if ("id" in view && !current) return shell(<><BackLink label="Parcerias" onClick={goList} />{ready ? <p className="b2p-empty">Esta parceria não está mais disponível.</p> : <p className="b2p-empty">Carregando…</p>}</>);
   if (view.name === "offer" && current) return shell(<OfferDetail p={current} busy={busy} notReady={notReady === current.id} onBack={goList} savedPix={savedPix} onAccept={pix => respond(current, "accept", false, pix)} onPrepare={pix => respond(current, "accept", true, pix)} onDecline={() => respond(current, "decline")} />);
   if (view.name === "designate" && current) return shell(<DesignateScreen p={current} me={me} ownCompany={ownCompany} users={users as any[]} members={allCompanyMembers as any[]} membersReady={Boolean(allCompanyMembersReady)}
     vehicles={vehicles as any[]} sequences={sequences as any[]} jobs={jobs as any[]} contracts={contracts as any[]}
