@@ -1,0 +1,14 @@
+name: NVU Intelligence - Windows portátil de testes
+on:
+  push:
+    branches: ['test/nvu-intelligence-pagamentos-716']
+    paths:
+      - '.github/workflows/test-intelligence-windows.yml'
+permissions:
+  contents: read
+jobs:
+  windows:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/windows-matched-release.yml
+    secrets: inherit
