@@ -96,7 +96,8 @@ export function ChatThreadView({ service = defaultService, threadId, base, role,
   const openWork = (message: ChatMessage) => role === "driver" ? navigate("/driver/trip") : navigate("/admin/trabalhos-ativos", { state: { filterIds: [message.jobId] } });
   const unavailable = inboxReady && !thread && !send;
   return <div className="nvu-central-page nvu-b2p nvu-chat-page nvu-chat-thread-page"><div className="nvu-central-stack">
-    <BackLink route label={returnUrl ? "Voltar" : "Conversas"} onClick={() => returnUrl ? handleSafeRouteBack(navigate as any, returnUrl, routeState.returnState) : handleSafeRouteBack(navigate as any, `${base}/chat`)} />
+    {/* "Conversas" abre sempre a lista e ocupa o lugar da conversa: o voltar do aparelho, depois, não reabre a conversa. */}
+    <BackLink route label={returnUrl ? "Voltar" : "Conversas"} onClick={() => returnUrl ? handleSafeRouteBack(navigate as any, returnUrl, routeState.returnState) : navigate(`${base}/chat`, { replace: true })} />
     <header className="nvu-chat-thread-head">
       <ChatAvatar name={title} photoURL={photo} kind={peer?.kind ?? "company"} size={46} viewerId={uid} assetId={peer ? `${peer.kind}:${peer.id}` : undefined} />
       <div className="nvu-chat-row-text"><strong>{title}</strong><small>{subtitle}</small></div>
