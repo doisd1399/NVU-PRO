@@ -53,7 +53,7 @@ export function Avatar({ name, photo }: { name: string; photo?: string }) {
 }
 /** Uma parada da rota: placa numerada, operação e metas. A linha verde-água liga as paradas. */
 export function Stop({ index, kind, name, trips, days, state, note, handle, children }: {
-  index: number; kind?: Transport; name: string; trips?: number; days?: number; state?: "done" | "current"; note?: string; handle?: React.ReactNode; children?: React.ReactNode;
+  index: number; kind?: Transport; name: string; trips?: number; days?: number; state?: "done" | "current"; note?: React.ReactNode; handle?: React.ReactNode; children?: React.ReactNode;
 }) {
   const goals = [trips ? `${trips} viagens` : "", days ? `${days} dias` : ""].filter(Boolean).join(" · ");
   return <li className={`ni-stop${state ? ` is-${state}` : ""}`}>

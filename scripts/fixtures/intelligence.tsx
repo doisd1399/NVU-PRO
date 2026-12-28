@@ -12,9 +12,10 @@ const api = {
   loadCatalog: async () => ({
     settings: emptyQueueSettings("demo"),
     configRevision: 0,
+    missionRewardsVersion: 1,
     companyId: "demo",
     folders: [],
-    drivers: [],
+    drivers: [{id:"demo-1",name:"Ana"},{id:"demo-2",name:"Carlos"}],
     vehicles: [{ id: "v", name: "Scania 113" }, { id: "w", name: "Volvo VM 270" }],
     trailers: [
       { id: "s", name: "Sider" },

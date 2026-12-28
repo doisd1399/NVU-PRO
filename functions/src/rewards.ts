@@ -1,3 +1,4 @@
+import { syncMissionCredits } from "./missionRewards";
 import * as admin from "./firebaseAdmin";
 import * as functions from "firebase-functions/v1";
 import { createHash } from "node:crypto";
@@ -297,10 +298,11 @@ export const syncRewardTrips = functions.region("us-central1").runWith({ failure
     const rows = [change.before.data(), change.after.data()].filter(Boolean) as Data[];
     const keys = new Set(rows.map(row => `${text(row.driverId) || text(row.motoristaId)}|${text(row.companyId) || text(row.empresaId)}`).filter(key => !key.startsWith("|") && !key.endsWith("|")));
     const db = admin.firestore(), campaigns = new Set<string>();
+    for(const jobId of new Set(rows.map(row=>text(row.jobId)).filter(Boolean))) await syncMissionCredits(db,jobId);
     for (const key of keys) {
       const [driverId = "", companyId = ""] = key.split("|");
       const offers = await db.collection(REWARD_OFFERS).where("driverId", "==", driverId).where("companyId", "==", companyId).where("status", "==", "accepted").get();
-      offers.docs.forEach(row => campaigns.add(text(row.get("campaignId"))));
+      offers.docs.forEach(row => { if(!row.get("missionJobId")) campaigns.add(text(row.get("campaignId"))); });
     }
     for (const campaignId of campaigns) await recomputeRewardCampaign(db, campaignId);
   });

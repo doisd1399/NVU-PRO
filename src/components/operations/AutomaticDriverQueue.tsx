@@ -220,6 +220,12 @@ export function DriverQueuePanel({
                 Próxima operação
               </p>
               <h3 className="font-semibold">{confirmation.item.name}</h3>
+              {confirmation.item.missionReward?.on && <p className="mt-1 text-sm font-semibold">
+                Pix {confirmation.item.missionReward.freq.toLowerCase()} · {(confirmation.item.missionReward.cents/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})} por viagem confirmada
+              </p>}
+              {!!confirmation.item.missionReward?.floor && <p className="mt-1 text-xs">
+                Frete sugerido no jogo · {confirmation.item.missionReward.floor.toLocaleString("pt-BR")} ou mais
+              </p>}
               <p className="mt-1 text-xs text-slate-500 dark:text-nvu-muted">
                 {confirmation.item.totalDeliveries} viagem(ns) ·{" "}
                 {confirmation.item.deadlineDays} dia(s)

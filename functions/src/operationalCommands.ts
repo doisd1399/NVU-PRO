@@ -162,6 +162,7 @@ export async function executeOperationalCommand(db: DB, input: unknown, context:
           // Partnership markers: the job stays the executor's; the company ranking credits the contractor.
           ...(action === "assign" && catalog.partnership === true ? { partnership: true, partnershipId: text(catalog.partnershipId), contractorCompanyId: text(catalog.contractorCompanyId), scoreCompanyId: text(catalog.scoreCompanyId) } : {}),
           ...(startPhoto ? { startVehiclePhotoUrl: startPhoto, startVehiclePhotoAt: now } : {}),
+          ...(automaticSource?.reward ? {missionReward:automaticSource.reward} : {}),
           ...(automaticSource?.intelligenceKind?{intelligenceKind:automaticSource.intelligenceKind,intelligenceCycle:automaticSource.intelligenceCycle,missionName:automaticSource.missionName,vehiclePlate:""}:{}),
           ...(automaticSource ? { queueId: automaticSource.queueId, queueRevision: automaticSource.configRevision, operationSource: "operational-queue-v1" } : {}), updatedAt: now };
         if (action === "start" || automatic) {

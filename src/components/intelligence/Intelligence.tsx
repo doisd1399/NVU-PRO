@@ -20,6 +20,7 @@ import { Avatar, KindCounts, LinkRow, Pick, RoadLines, Section, Segments, Steppe
 import { initial, move, pad, plural, readDraft, STEPS, toggle, type Draft } from "./missionDraft";
 import { MissionWizard } from "./MissionWizard";
 import "./Intelligence.css";
+import {ActivePay,Overview,SummaryLine,total,game} from "./MissionRewards";
 
 type Page = "home" | "edit" | "progress" | "types" | { mission: string };
 const ROUTE_PREVIEW = 4;
@@ -154,7 +155,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
   const missions = cat.settings.queues.filter((q) => q.mission && q.state !== "archived"), active = missions.filter((q) => q.state === "active");
   const folder = (q: OperationalQueue) => cat.folders.find((f) => f.id === q.folderId);
   const nameOf = (q: OperationalQueue) => folder(q)?.name || "Missão";
-  const rowsOf = (q: OperationalQueue) => q.orderIds.map((id) => { const c = cat.contracts.find((x) => x.id === id); return { id, kind: c?.intelligenceKind, name: shortName(c?.name), trips: c?.totalDeliveries, days: c?.deadlineDays }; });
+  const rowsOf = (q: OperationalQueue) => q.orderIds.map((id) => { const c = cat.contracts.find((x) => x.id === id); return { id, pay:q.mission?.rewards?.[id], kind: c?.intelligenceKind, name: shortName(c?.name), trips: c?.totalDeliveries, days: c?.deadlineDays }; });
   const peopleOf = (q: OperationalQueue) => (q.audience === "all" ? cat.drivers.length : q.driverIds.length);
   const untyped = cat.vehicles.filter((v) => !typeOf(v.id));
   const countOf = (k: Transport) => cat.vehicles.filter((v) => typeOf(v.id) === k).length;
@@ -182,6 +183,8 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
     return id;
   };
   const submit = (d: Draft) => void run(async () => {
+    if(d.operations.some(o=>o.pay?.on || o.pay?.floor) && cat.missionRewardsVersion!==1)
+      throw new Error("O servidor ainda não aceita recompensas. O rascunho foi mantido.");
     const prep = await api.loadPreparation();
     if (!prep.enabled) {
       if (!prep.ready) { setLegacy(true); throw new Error("Confira as pendências da empresa antes de ativar."); }
@@ -226,7 +229,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
       <span className="nk-grow"><b>{nameOf(q)}</b><small>{plural(q.orderIds.length, "operação", "operações")}{q.id === current ? " · esta missão" : ""}</small></span>{stateTag(q)}<SortHandle name={nameOf(q)} /></li>)}</Sortable></div></>;
 
   const missionCard = (q: OperationalQueue) => <article key={q.id} className="nk-card is-hero ni-mission"><RoadLines /><div className="ni-over"><header><MissionTitle key={nameOf(q)} as="h3" name={nameOf(q)} onRename={(name) => rename(q, name)} />{stateTag(q)}</header>{stats(q)}
-    <div className="ni-duo"><button type="button" className="nk-cut nk-btn2" onClick={() => setPage({ mission: q.id })}><ListOrdered size={18} />Ver operações</button>{pauseButton(q)}</div></div></article>;
+    <SummaryLine cost={total(rowsOf(q))}/><div className="ni-duo"><button type="button" className="nk-cut nk-btn2" onClick={() => setPage({ mission: q.id })}><ListOrdered size={18} />Ver operações</button>{pauseButton(q)}</div></div></article>;
   const missionsNote = active.length === missions.length ? plural(active.length, "ativa", "ativas") : `${active.length} de ${missions.length} ativas`;
   const shown = missions.find((q) => q.id === preview) || missions[0];
 
@@ -235,7 +238,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
     <div className="dk-head"><Section title="Missões" note={(missions.length > 1 && order.noteFor("")) || missionsNote} />{!draft && <button type="button" className="nk-btn" onClick={start}><Plus size={18} />Nova missão</button>}</div>
     <div className="ni-board dk-scroll">{draftCard}<Sortable label="Ordem das missões" className="ni-board-list" disabled={missions.length < 2} onMove={sortMissions}>{missions.map((q, i) =>
       <li key={q.id} className="nk-card ni-line" data-on={q.id === shown.id ? "" : undefined} onClick={(e) => { if (!(e.target as HTMLElement).closest("button,input")) setPreview(q.id); }}>
-        {missions.length > 1 && <SortHandle name={nameOf(q)} />}<i>{pad(i + 1)}</i><div className="nk-grow"><MissionTitle key={nameOf(q)} as="h3" name={nameOf(q)} onRename={(name) => rename(q, name)} />{stats(q)}</div>
+        {missions.length > 1 && <SortHandle name={nameOf(q)} />}<i>{pad(i + 1)}</i><div className="nk-grow"><MissionTitle key={nameOf(q)} as="h3" name={nameOf(q)} onRename={(name) => rename(q, name)} />{stats(q)}<SummaryLine cost={total(rowsOf(q))}/></div>
         {stateTag(q)}<div className="ni-duo"><button type="button" className="nk-cut nk-btn2" onClick={() => setPage({ mission: q.id })}><ListOrdered size={17} />Ver operações</button>{pauseButton(q)}</div></li>)}</Sortable></div>
     <div className="dk-head"><Section title={`Operações de ${nameOf(shown)}`} note={plural(shown.orderIds.length, "operação", "operações")} />
       <button type="button" className="nk-link" onClick={() => setPage({ mission: shown.id })}>Organizar</button></div>
@@ -284,11 +287,16 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
         <div className="ni-duo">{pauseButton(q)}<button type="button" className="nk-cut nk-btn2" onClick={() => {
           if (window.confirm("Encerrar a missão para novas atribuições? Os trabalhos em andamento serão mantidos.")) void update("setState", { queueId: q.id, state: "archived" }, goHome);
         }}>Encerrar</button></div></div></div>
+      <Overview cost={total(rows)} n={peopleOf(q)}/>
       {!wide && garage}{!desktop && missionOrder(q.id)}
       <Section title="Operações" note={order.noteFor(q.id) || plural(rows.length, "operação", "operações")} />
       {rows.length > 1 && <p className="nk-mu ni-tip">Arraste para mudar a ordem de envio. A nova ordem é salva sozinha.</p>}
       <div className={desktop ? "nk-card dk-fill dk-scroll" : "nk-card"}><Sortable className="ni-route" label="Operações da missão" disabled={rows.length < 2} onMove={(from, to) => order.moveOperations(q.id, move(q.orderIds, from, to))}>{rows.map((r, i) =>
-        <Stop key={r.id} index={i} kind={r.kind} name={r.name} trips={r.trips} days={r.days} handle={rows.length > 1 && <SortHandle name={`${r.name}, ${i + 1}ª operação`} />} />)}</Sortable></div>
+        <Stop key={r.id} index={i} kind={r.kind} name={r.name} trips={r.trips} days={r.days}
+          note={r.pay?.floor ? <>{r.trips} viagens · {r.days} dias<br/>Frete no jogo · {game(r.pay.floor)} ou mais</>:undefined}
+          handle={rows.length > 1 && <SortHandle name={`${r.name}, ${i + 1}ª operação`} />}>
+          <ActivePay row={r} index={i+1} save={(pay,done)=>void update("missionReward",{queueId:q.id,contractId:r.id,pay},done)}/>
+        </Stop>)}</Sortable></div>
     </div>{wide && <div className={column}>{garage}{desktop && missionOrder(q.id)}
       <DesktopSteps title="Como a missão anda" steps={[["Viagens aprovadas", "Cada viagem aprovada conta na operação atual do motorista."], ["Próxima operação", "Ao completar uma operação, a seguinte da lista é enviada sozinha."], ["Pausar ou encerrar", "Quem já recebeu termina o que está fazendo; o histórico fica guardado."]]} /></div>}</div></>;
   }

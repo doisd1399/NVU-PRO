@@ -13,6 +13,20 @@ export function OfferDetail({ offer, now, busy, onBack, onRespond }: { offer: Re
   const game = useGameCurrency(); // meta e ganhos das viagens: dinheiro do JOGO; o que se recebe por Pix segue em R$
   const [confirmDecline, setConfirmDecline] = useState(false);
   const sim = Number(offer.simCents) || 0, phase = offerPhase(offer), accepted = offer.status === "accepted", goal = goalOf(offer), days = offer.deadlineDays, left = timeLeftText(offer.deadlineMs, now);
+  if (offer.missionId) return <>
+    <BackLink label="Carteira" onClick={onBack}/>
+    <section className="nvu-central-section b2p-sec"><div className="b2p-form">
+      <h2>{offer.name}</h2>
+      <div className="b2p-settle">
+        <Row label="Empresa" value={offer.companyName}/>
+        <Row label="Viagens confirmadas" value={offer.trips}/>
+        <Row label="Valor por viagem" value={formatMoney(offer.perTripCents)}/>
+        <Row label="Já em folha" value={formatMoney(offer.settledCents)}/>
+        <Row label="Saldo para a folha" strong value={formatMoney(Math.max(0,offer.totalCents-offer.settledCents))}/>
+      </div>
+      <p className="b2p-note-box">{(offer.missionReleaseMs||0)>now ? "Saldo disponível para a folha a partir de "+dateTimeText(offer.missionReleaseMs!)+ " (Brasília)." : "Cada viagem confirmada conta com o valor vigente na confirmação."} A empresa faz o Pix. Acompanhe em Recebimentos.</p>
+    </div></section>
+  </>;
   const payDay = offer.payDay === null ? "" : ` (toda ${WEEKDAYS[offer.payDay].toLowerCase()})`;
   return <>
     <BackLink label="Carteira" onClick={onBack} />

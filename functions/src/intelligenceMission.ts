@@ -5,12 +5,22 @@ import {
   kinds,
   labels,
   type Transport,
-  type Mission,
+  type Mission, type TripReward, emptyReward,
 } from "./intelligenceModel";
 import type { QueueCatalog, OperationalQueue } from "./operationalQueueModel";
 type Data = Record<string, any>;
 type DB = FirebaseFirestore.Firestore;
 export type Write = { ref: FirebaseFirestore.DocumentReference; data: Data };
+// Only integer BRL cents are payable. The freight hint uses whole simulator units.
+export function validatedReward(value: unknown): TripReward {
+  if (value === undefined) return emptyReward;
+  const p = value as TripReward;
+  if (!p || typeof p.on !== "boolean" || !["Semanal", "Mensal"].includes(p.freq) ||
+      !Number.isSafeInteger(p.cents) || p.cents < (p.on ? 1 : 0) || p.cents > 1_000_000 ||
+      !Number.isSafeInteger(p.floor) || p.floor < 0 || p.floor > 999_999_999)
+    return fail("invalid-argument","Confira o valor em centavos, a frequência e o frete sugerido.");
+  return {on:p.on, cents:p.on ? p.cents : 0, freq:p.freq, floor:p.floor};
+}
 function positive(n: number) {
   if (!Number.isSafeInteger(n) || n < 1 || n > 9999)
     fail("invalid-argument", "Use valores inteiros entre 1 e 9999.");
@@ -79,6 +89,7 @@ export function createMission(
   const writes: Write[] = [
     { ref: folder, data: { ...common, name: title, scope: "operations" } },
   ];
+  const rewards: Record<string,TripReward> = {};
   const fleet: Mission["fleet"] = {},
     orderIds: string[] = [];
   for (const [i, op] of input.operations.entries()) {
@@ -115,6 +126,8 @@ export function createMission(
       deadlineDays: positive(op.days),
       trailerId: trailer?.id || null,
     };
+    const pay=validatedReward(op.pay);
+    if(pay.on || pay.floor) rewards[ref.id]=pay;
     snapshot(data, ref.id, companyId, simulator);
     writes.push({ ref, data });
     orderIds.push(ref.id);
@@ -135,6 +148,7 @@ export function createMission(
     driverIds,
     orderIds,
     mission: {
+      ...(Object.keys(rewards).length ? {rewards} : {}),
       fleet,
       newcomers,
       excluded: newcomers ? cat.drivers.map((d) => d.id) : [],

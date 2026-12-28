@@ -1,7 +1,11 @@
 // Shared by the assistant, the queue reader and the authoritative start command.
 export type Transport = "truck" | "carreta" | "onibus";
 export type FleetRule = { vehicles: string[]; minimum: number };
+export type TripReward = { on: boolean; cents: number; freq: "Semanal" | "Mensal"; floor: number };
+export const emptyReward: TripReward = {on:false, cents:0, freq:"Semanal", floor:0};
+export const rewardRate = (p?:TripReward) => p?.on ? p.cents : 0;
 export type Mission = {
+  rewards?: Record<string, TripReward>;
   fleet: Partial<Record<Transport, FleetRule>>;
   newcomers: boolean;
   excluded: string[];
@@ -19,15 +23,19 @@ export const bodies = ["Baú", "Carga aberta", "Caçamba"];
 export const bodyLabel = (body: string) => (body === "Carga aberta" ? "Aberta" : body);
 export const kinds = Object.keys(labels) as Transport[];
 export type Work = {
+  pay?: TripReward;
   kind: Transport;
   item: string;
   trips: number;
   days: number;
 };
-export type Target = Work & { count: number };
+export type Target = Work & { count: number; rules?: TripReward[] };
 export function ordered(targets: Target[], alternate: boolean): Work[] {
-  const rows = targets.map(({ count, ...work }) =>
-    Array.from({ length: count }, () => ({ ...work })),
+  const rows = targets.map(({ count, rules, ...work }) =>
+    Array.from({ length: count }, (_,i) => {
+      const pay = rules?.[i] || work.pay;
+      return pay ? {...work,pay} : {...work};
+    }),
   );
   if (!alternate) return rows.flat();
   const groups = kinds.map((kind) =>
@@ -39,7 +47,7 @@ export function ordered(targets: Target[], alternate: boolean): Work[] {
     groups.forEach((g, i) => {
       if (!g.length) return;
       const j = index[i] % g.length;
-      result.push(g[j].pop()!);
+      result.push(g[j].shift()!);
       if (!g[j].length) {
         g.splice(j, 1);
         index[i] = j;

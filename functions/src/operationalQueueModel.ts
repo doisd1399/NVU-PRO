@@ -46,6 +46,7 @@ export type QueueVehicle = {
   companyId?: string;
 };
 export type QueueItem = QueueContract & {
+  missionReward?: import("./intelligenceModel").TripReward;
   queueId: string;
   folderName: string;
   position: number;
@@ -97,6 +98,7 @@ export type DriverQueueView = {
     | "ready";
 };
 export type QueueCatalog = {
+  missionRewardsVersion?: 1;
   companyId: string;
   configRevision: number;
   viewToken: string;

@@ -1,5 +1,5 @@
 import { chooseModels, planCycle, confirmed,kinds } from "./intelligenceModel";
-import { createMission,createModel,fleetRule,type Write } from "./intelligenceMission";
+import { createMission,validatedReward,createModel,fleetRule,type Write } from "./intelligenceMission";
 import { notifyManagers } from "./managerNotices";
 import * as admin from "./firebaseAdmin";
 import * as functions from "firebase-functions/v1";
@@ -493,6 +493,7 @@ export async function readDriverQueueView(
                 : "pending";
       rows.push({
         ...contract,
+        ...(queue.mission?.rewards?.[contract.id] ? {missionReward:queue.mission.rewards[contract.id]} : {}),
         queueId: queue.id,
         folderName: folder.name,
         position,
@@ -641,7 +642,8 @@ export async function resolveAutomaticStart(
     fail("aborted", "A lista de veículos foi atualizada. Escolha novamente.");
   return { queueId: view.next!.queueId, configRevision: view.configRevision,
     ...(view.intelligence?.kind?{intelligenceKind:view.intelligence.kind,intelligenceCycle:view.intelligence.cycle,
-      missionName:view.intelligence.missionName}:{} ) };
+      missionName:view.intelligence.missionName,
+      reward:view.items.find(i=>i.queueId===view.next!.queueId && i.id===view.next!.contractId)?.missionReward}:{} ) };
 }
 
 async function readCatalog(
@@ -694,6 +696,7 @@ async function readCatalog(
   const model = {
     companyId,
     configRevision: source.settings.revision,
+    missionRewardsVersion: 1 as const,
     settings: source.settings,
     folders: source.folders,
     contracts,
@@ -878,6 +881,20 @@ export const configureOperationalQueues = functions
       let writes:Write[]=[];
       if(action==="saveMission"){
         writes=createMission(db,catalog,input,uid!,await companySimulatorKey(tx,db,actor.company));
+      }else if(action==="missionReward"){
+        const queue=settings.queues.find(q=>q.id===input.queueId && q.state!=="archived");
+        const cid=id(input.contractId,"Operação");
+        if(!queue?.mission || !queue.orderIds.includes(cid) ||
+           !catalog.contracts.some(c=>c.id===cid && c.sequenceId===queue.folderId && c.intelligenceKind && c.companyId===companyId))
+          return fail("failed-precondition","A operação não pertence à missão.");
+        if(!input.pay) return fail("invalid-argument","Informe a regra da operação.");
+        const pay=validatedReward(input.pay);
+        const rewards=queue.mission.rewards ||= {};
+        if(pay.on || pay.floor) rewards[cid]=pay;
+        else delete rewards[cid];
+        // Server-only, immutable versions. A delayed trigger must see the rule at confirmation.
+        writes=[{ref:db.doc(`operationalQueueSettings/${companyId}/missionRates/${cid}/versions/${settings.revision+1}`),
+          data:{pay,queueId:queue.id,updatedBy:uid,effectiveAt:admin.firestore.FieldValue.serverTimestamp()}}];
       }else if(action==="missionFleet"){
         const queue=settings.queues.find(q=>q.id===input.queueId && q.state!=="archived");
         if(!queue?.mission)return fail("failed-precondition","Missão não encontrada.");

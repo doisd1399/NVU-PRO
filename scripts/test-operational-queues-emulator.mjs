@@ -256,6 +256,42 @@ async function test(name, fn) {
   }
 }
 try {
+  await test("Intelligence: edição, reenvio concorrente, saldo mensal e folha",async()=>{
+    const {syncRewardTrips}=require("./lib/rewards.js");
+    const {generatePayroll}=require("./lib/rewardPayments.js");
+    const pay={on:true,cents:50,freq:"Semanal",floor:15000};
+    await configure({action:"saveMission",name:"Missão Pix",fleet:{truck:{vehicles:["vehicle-a"],minimum:0}},
+      audience:"all",operations:[{kind:"truck",item:"Baú",trips:6,days:2,pay}]});
+    assert.equal((await catalog()).missionRewardsVersion,1);
+    const current=await view(), {queueId,contractId}=current.next;
+    assert.deepEqual(current.items[0].missionReward,pay);
+    const {jobId}=await start();
+    assert.deepEqual((await db.doc("trabalhos/"+jobId).get()).get("missionReward"),pay);
+    const edit={action:"missionReward",queueId,contractId,pay:{...pay,cents:125}};
+    await denied(()=>configure(edit,driver));
+    await denied(()=>configure({...edit,contractId:"unrelated"}),"failed-precondition");
+    const confirm=async i=>{
+      const ref=db.doc("historico_viagens/ni"+i);
+      await ref.create({jobId,companyId:"a",driverId:"driver-a",contractId,operationSlot:i,
+        status:"completed",serverValidatedAt:admin.firestore.FieldValue.serverTimestamp()});
+      const after=await ref.get();
+      return ()=>syncRewardTrips.run({before:{exists:false,data:()=>undefined},after},{params:{tripId:ref.id}});
+    };
+    const first=await confirm(1);
+    await configure(edit);
+    const second=await confirm(2);
+    await configure({...edit,pay:{...pay,freq:"Mensal"}});
+    const third=await confirm(3);
+    await Promise.all([second(),first(),first(),third()]);
+    const credits=async()=> (await db.collection("rewardOffers").where("missionJobId","==",jobId).get()).docs;
+    assert.deepEqual((await credits()).map(d=>d.get("totalCents")).sort((a,b)=>a-b),[50,50,125]);
+    const run=id=>generatePayroll(db,"a",id,"manual","owner-a");
+    const generated=await Promise.all([run("pay-a"),run("pay-b")]);
+    assert.equal(generated.reduce((sum,p)=>sum+p.totalCents,0),175);
+    await second();
+    assert.equal((await run("pay-c")).totalCents,0);
+    assert.equal((await credits()).reduce((sum,d)=>sum+d.get("settledCents"),0),175);
+  });
   await test("Intelligence: one mission, same model in two active jobs, verified history and one decision per driver",async()=>{
     const {notifyPlanEnd}=require("./lib/operationalQueues.js");
     const op={kind:"truck",item:"Baú",trips:1,days:2};

@@ -119,6 +119,27 @@ try {
   await page.getByLabel("Truck Baú operações", { exact: true }).fill("2");
   await page.getByLabel("Carreta Sider operações", { exact: true }).fill("12");
   await page.getByLabel("Carreta Rodotrem dias", { exact: true }).fill("7");
+  await click("Configurar pagamento de Baú");
+  const config = page.getByRole("dialog", { name: "Configurar operação" });
+  await config.getByRole("switch", { name: "Pagar por viagem" }).click();
+  const confirm = config.getByRole("button", { name: "Salvar", exact: true });
+  assert(await confirm.isDisabled());
+  const amount = config.getByLabel("Valor por viagem");
+  await amount.pressSequentially("50");
+  assert.equal(await amount.inputValue(), "0,50");
+  await config.locator("#min").fill("15.000");
+  await config.locator("summary").click();
+  await config.getByRole("button", {name: /^Operação 2/}).click();
+  await amount.fill("1,25");
+  await config.getByRole("button", { name: "Mensal" }).click();
+  for (const width of [320, 390, 740]) {
+    await page.setViewportSize({ width, height: width === 740 ? 360 : 810 });
+    await confirm.scrollIntoViewIfNeeded();
+    assert(await config.evaluate(el => el.scrollWidth <= el.clientWidth+1));
+    await page.screenshot({path:path.join(evidence, "pay-" + width + ".png")});
+  }
+  await confirm.click();
+  assert.equal(await page.locator(".budget .bigmoney").textContent(), "R$ 10,50");
   for (const width of [320, 390, 740]) {
     await page.setViewportSize({ width, height: width === 740 ? 360 : 810 });
     assert(
@@ -133,6 +154,7 @@ try {
   }
   await next();
   await next();
+  assert.equal(await page.locator(".checkcost .bigmoney").textContent(), "R$ 21,00");
   await click("Ordenar");
   await page.getByRole("list", { name: "Ordem das operações" }).getByRole("button", { name: "Arrastar operação 1", exact: true }).focus();
   await page.keyboard.press("ArrowDown");
@@ -140,6 +162,10 @@ try {
   await page.waitForFunction(() => !!window.mission);
   const mission = await page.evaluate(() => window.mission);
   assert.equal(mission.operations.length, 16);
+  assert.deepEqual(mission.operations.filter(o => o.item === "Baú").map(o => o.pay), [
+    {on:true,cents:50,freq:"Semanal",floor:15000},
+    {on:true,cents:125,freq:"Mensal",floor:15000},
+  ]);
   assert.equal(mission.operations[0].item, "s");
   assert.deepEqual(mission.fleet.truck.vehicles, ["w"]);
   assert.deepEqual(mission.fleet.carreta.vehicles, ["v"]);

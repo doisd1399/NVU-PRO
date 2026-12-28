@@ -162,6 +162,8 @@ export const QueueOperationRow = React.memo(function QueueOperationRow({
           dia(s) ·{" "}
           {item.mode === "detailed" ? "Roteiro definido" : "Rota livre"}
         </p>
+        {!!item.missionReward?.floor && <p>Frete sugerido no jogo · {item.missionReward.floor.toLocaleString("pt-BR")} ou mais</p>}
+        {item.missionReward?.on && <p>Pix {item.missionReward.freq.toLowerCase()} · {(item.missionReward.cents/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})} por viagem confirmada</p>}
         {item.trailerName && <p>Reboque: {item.trailerName}</p>}
         {item.mode === "detailed" && item.deliveries?.length > 0 && (
           <ol className="max-h-40 space-y-1 overflow-auto">

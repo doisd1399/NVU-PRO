@@ -44,10 +44,10 @@ export const WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Se
  * Saldo por motorista. Só quem concluiu a operação (alcançou a meta) entra na próxima folha (`rows`); quem ainda não concluiu
  * fica em `waiting` e recebe na folha da semana em que concluir (na próxima, se não der nesta).
  */
-export function pendingBalance(offers: RewardOffer[]) {
+export function pendingBalance(offers: RewardOffer[], now=Date.now()) {
   const ready = new Map<string, { driverId: string; driverName: string; cents: number }>(), waiting: { id: string; driverId: string; driverName: string; trips: number; of: number; cents: number }[] = [];
   for (const offer of offers) {
-    if (offer.status !== "accepted") continue;
+    if (offer.status !== "accepted" || (offer.missionReleaseMs||0)>now) continue;
     const cents = Math.max(0, (Number(offer.totalCents) || 0) - (Number(offer.settledCents) || 0));
     if (cents <= 0) continue;
     if (!offerCompleted(offer)) { waiting.push({ id: offer.id, driverId: offer.driverId, driverName: offer.driverName, trips: offer.trips, of: offer.maxTripsPerDriver, cents }); continue; }

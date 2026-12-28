@@ -158,6 +158,19 @@ export function buildPayroll(offers: PayrollOffer[]): PayrollLine[] {
   return [...byDriver.values()];
 }
 
+// A single driver can have more operation credits than one transaction permits.
+export function payrollBatch(lines: PayrollLine[], writeLimit: number) {
+  const chosen: PayrollLine[] = [];
+  let available = writeLimit;
+  for (const line of lines) {
+    if (chosen.length >= MAX_PAYROLL_DRIVERS || available < 2) break;
+    const items = line.items.slice(0, available - 1);
+    chosen.push({...line, items, amountCents: items.reduce((total,item)=>total+item.cents,0)});
+    available -= 1 + items.length;
+  }
+  return { chosen, partial: chosen.length < lines.length || chosen.some((line,i)=>line.items.length < lines[i].items.length) };
+}
+
 const TRANSITIONS: Record<PaymentAction, { from: PaymentStatus[]; to: PaymentStatus }> = {
   pay: { from: ["pending", "contested"], to: "paid" },
   receive: { from: ["paid"], to: "received" },

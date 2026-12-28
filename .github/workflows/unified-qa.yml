@@ -1,7 +1,7 @@
 name: NVU unified 1.0.716 - QA, signed APK and portable Windows
 on:
   push:
-    branches: ['integration/nvu-complete-20261212', 'fix/nvu-b91-ciano-702', 'test/nvu-ranking-713', 'claude/nvu-gestao-714', 'claude/nvu-gestao-715', 'claude/nvu-gestao-716', 'test/nvu-fluidez-716', 'test/nvu-intelligence']
+    branches: ['integration/nvu-complete-20261212', 'fix/nvu-b91-ciano-702', 'test/nvu-ranking-713', 'claude/nvu-gestao-714', 'claude/nvu-gestao-715', 'claude/nvu-gestao-716', 'test/nvu-fluidez-716', 'test/nvu-intelligence', 'test/nvu-intelligence-pagamentos-716']
     paths:
       - 'src/**'
       - 'functions/src/**'
@@ -60,10 +60,11 @@ jobs:
           npm run lint
           npm run build
       - name: Conferir o Intelligence e as filas isoladas antes do APK
-        if: github.ref == 'refs/heads/test/nvu-intelligence'
+        if: github.ref == 'refs/heads/test/nvu-intelligence' || github.ref == 'refs/heads/test/nvu-intelligence-pagamentos-716'
         run: |
           node --import ./scripts/guard-loopback-network.mjs --import tsx scripts/test-intelligence.ts
           node --import ./scripts/guard-loopback-network.mjs scripts/test-intelligence-ui.mjs
+          node --import ./scripts/guard-loopback-network.mjs --import tsx scripts/test-mission-rewards.mts
           npm run verify:operational-queues
       - name: Iniciar emuladores Firebase para os testes visuais
         run: |

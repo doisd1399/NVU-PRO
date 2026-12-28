@@ -1,0 +1,580 @@
+/* Scoped to Intelligence, including the portal mounted by BottomSheet. */
+.nvu-ni .ni-target {
+  display: flex;
+  flex-direction: column;
+  padding: 9px 13px 12px;
+  min-width: 0;
+}
+.nvu-ni .ni-target h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.nvu-ni :is(.cardtitle, .line, .labelicon, .salary, .salary span, .inp) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nvu-ni :is(.cardtitle, .line, .salary) {
+  justify-content: space-between;
+}
+.nvu-ni .salary {
+  order: 3;
+  border-top: 1px solid var(--nk-ed);
+  margin-top: 9px;
+  padding-top: 9px;
+  flex-wrap: wrap;
+}
+.nvu-ni .ni-foot p {
+  flex-wrap: wrap;
+}
+.nvu-ni .ni-top .kicker {
+  font-size: 12px;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.nvu-ni :is(.teal, .ni-top .kicker, .labelicon) {
+  color: var(--nk-teal);
+  font-weight: 700;
+}
+.nvu-ni :is(.muted, .calculation small, .inp span) {
+  color: var(--nk-mu);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.nvu-ni .calculation small {
+  display: block;
+}
+.nvu-ni .inp {
+  background: var(--nk-in);
+  color: var(--nk-tx);
+  border: 1px solid var(--nk-ed);
+  height: 46px;
+  border-radius: 9px;
+  padding: 0 10px;
+  min-width: 0;
+}
+.nvu-ni .inp input {
+  background: none;
+  width: 100%;
+  color: inherit;
+  border: 0;
+}
+.nvu-ni .inp b {
+  color: var(--nk-mu);
+}
+.nvu-ni .forecast {
+  margin-top: 13px;
+  min-width: 0;
+}
+.nvu-ni .bigmoney {
+  font-size: 31px;
+  overflow-wrap: anywhere;
+  margin: 10px 0 5px;
+}
+.nvu-ni .gold {
+  color: var(--nk-wa);
+}
+.nvu-ni .ni-quant {
+  align-items: start;
+}
+.nvu-ni .ni-stop .editline {
+  flex-shrink: 1;
+  overflow-wrap: anywhere;
+}
+.nvu-ni.simple .footpair button {
+  min-height: 46px;
+}
+.nvu-ni.simple .subject {
+  flex-wrap: wrap;
+}
+.nvu-ni.simple .subject h2 {
+  margin: 0;
+}
+.nvu-ni.simple .scope summary {
+  cursor: pointer;
+}
+.nvu-ni.mission-pay {
+  color: var(--nk-tx);
+  padding: 8px 15px 14px;
+}
+.nvu-ni .summaryline,
+.nvu-ni .costline .line {
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.nvu-ni .billrow,
+.nvu-ni .forecast .line {
+  flex-wrap: wrap;
+}
+.nvu-ni .inp input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  font-size: 17px;
+  font-weight: 700;
+  outline: none !important;
+}
+.nvu-ni .fieldname {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+  margin: 10px 0 6px;
+}
+.nvu-ni .twocol {
+  display: grid;
+  grid-template-columns: 0.84fr 1.2fr;
+  gap: 10px;
+}
+.nvu-ni .twocol > div {
+  min-width: 0;
+}
+.nvu-ni .twocol .nk-seg button {
+  min-height: 36px;
+  font-size: 14px;
+  padding: 3px;
+}
+.nvu-ni .footpair {
+  display: grid;
+  grid-template-columns: 1fr 1.8fr;
+  gap: 12px;
+  margin-top: 16px;
+}
+.nvu-ni .cardtitle {
+  margin-bottom: 7px;
+}
+.nvu-ni .paypill,
+.nvu-ni .editline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.25;
+  font-weight: 700;
+  border-radius: 9px;
+  color: #c3cecf;
+  border: 1px solid #ffffff1f;
+  padding: 8px 9px;
+  background: #ffffff04;
+  min-height: 38px;
+  transition: background 0.15s;
+  flex: none;
+}
+.nvu-ni .paypill.active,
+.nvu-ni .editline {
+  color: #62ecdc;
+  background: #19e3d609;
+  border-color: #19e3d636;
+}
+.nvu-ni .paypill:hover,
+.nvu-ni .editline:hover {
+  background: #19e3d618;
+  border-color: var(--nk-ea);
+}
+.nvu-ni .paypill svg:last-child {
+  margin-left: -3px;
+}
+.nvu-ni .salary {
+  width: 100%;
+  font-size: 13.5px;
+  color: #abb9ba;
+  gap: 1px 8px;
+  font-weight: 550;
+}
+.nvu-ni .salary b {
+  color: #dfebea;
+  font-weight: 650;
+}
+.nvu-ni .salary span {
+  gap: 6px;
+}
+.nvu-ni .salary svg {
+  color: #9daeb0;
+}
+.nvu-ni .budget {
+  padding: 20px 22px 5px;
+}
+.nvu-ni .budget .bigmoney {
+  font-size: 39px;
+}
+.nvu-ni .rulelist {
+  margin-top: 18px;
+  border-top: 1px solid var(--nk-ea);
+}
+.nvu-ni .billrow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 0;
+  font-size: 16px;
+}
+.nvu-ni .billrow + .billrow {
+  border-top: 1px solid var(--nk-ed);
+}
+.nvu-ni .billrow small {
+  display: block;
+  font-size: 14px;
+  color: var(--nk-mu);
+  margin-top: 2px;
+}
+.nvu-ni .billrow > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.nvu-ni .stagehint {
+  max-width: 370px;
+  margin: 14px 4px !important;
+}
+.nvu-ni .checkcost {
+  margin-top: 12px;
+  position: static;
+}
+.nvu-ni .checkcost .nk-card {
+  padding: 12px 16px 15px;
+}
+.nvu-ni .checkcost .nk-link {
+  min-height: 35px;
+}
+.nvu-ni.simple .subject {
+  justify-content: start;
+  font-size: 14px;
+}
+.nvu-ni .subject > span {
+  margin-left: auto;
+  color: var(--nk-mu);
+}
+.nvu-ni.simple .subject h2 {
+  font-size: 21px;
+  overflow-wrap: anywhere;
+}
+.nvu-ni .scope {
+  margin-top: 13px;
+  border: 1px solid var(--nk-ed);
+  background: #0001;
+  border-radius: 10px;
+}
+.nvu-ni .scope summary,
+.nvu-ni .scopelist button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  padding: 0 12px;
+  min-height: 42px;
+  width: 100%;
+  font-weight: 650;
+}
+.nvu-ni .scope summary::-webkit-details-marker {
+  display: none;
+}
+.nvu-ni .scopelist {
+  max-height: 158px;
+  overflow-y: auto;
+}
+.nvu-ni .scopelist button {
+  border-top: 1px solid var(--nk-ed);
+}
+.nvu-ni .scopelist button[aria-pressed="true"] {
+  color: var(--nk-teal);
+}
+.nvu-ni .scope[open] summary svg {
+  transform: rotate(180deg);
+}
+.nvu-ni .cashblock {
+  margin-block: 16px;
+  padding: 14px;
+  background: #19e3d605;
+  border: 1px solid var(--nk-ea);
+  border-radius: 12px;
+}
+.nvu-ni .cashblock .nk-row {
+  min-height: 40px;
+  padding: 0;
+}
+.nvu-ni .cashblock .nk-row b {
+  font-size: 17px;
+}
+.nvu-ni .cashblock .nk-row small {
+  color: var(--nk-teal);
+  font-size: 14px;
+}
+.nvu-ni.simple .twocol {
+  grid-template-columns: 1fr 1.4fr;
+}
+.nvu-ni.simple .twocol .fieldname {
+  margin-top: 14px;
+}
+.nvu-ni.simple .calculation {
+  padding-top: 14px;
+  border-top: 1px solid var(--nk-ed);
+  margin-top: 16px;
+}
+.nvu-ni .calculation .nk-num {
+  color: var(--nk-teal);
+  font-size: 26px;
+}
+.nvu-ni .refblock label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+  margin: 0 0 8px;
+}
+.nvu-ni .refblock label span {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--nk-mu);
+  margin-left: auto;
+}
+.nvu-ni .refblock .muted {
+  font-size: 13.5px;
+}
+.nvu-ni.simple .footpair {
+  margin-top: 20px;
+}
+.nvu-ni .costline {
+  padding: 15px;
+  margin-top: 15px;
+  --e: #19e3d643;
+}
+.nvu-ni .costline .labelicon,
+.nvu-ni .summaryline b {
+  color: var(--nk-teal);
+}
+.nvu-ni .costline .nk-num {
+  font-size: 25px;
+}
+.nvu-ni .summaryline {
+  border-top: 1px solid var(--nk-ed);
+  padding-top: 13px;
+  margin-top: 14px;
+}
+.nvu-ni .editline {
+  text-align: right;
+  min-width: 88px;
+  border: 0;
+  background: none;
+  padding-inline: 5px;
+  color: #56ecdc;
+}
+.nvu-ni .editline small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--nk-mu);
+  display: block;
+}
+.nvu-ni .ni-stop .nk-grow {
+  overflow-wrap: anywhere;
+}
+.nvu-ni .ni-stop .nk-grow small {
+  white-space: normal;
+}
+.nvu-ni button.paypill.add-rule {
+  position: relative;
+  width: 40px;
+  height: 38px;
+  padding: 0;
+  justify-content: center;
+  color: #bbcacc;
+  border-color: #b4dcdf35;
+  background: #d1f9ff05;
+}
+.nvu-ni button.paypill.add-rule:hover,
+.nvu-ni button.paypill.add-rule:focus-visible {
+  color: #56ecdc;
+  background: #19e3d619;
+  border-color: #19e3d690;
+}
+.nvu-ni button.paypill.add-rule svg:last-child {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  color: #56ecdc;
+  background: #1c292a;
+  border-radius: 50%;
+  stroke-width: 3;
+}
+.nvu-ni .salary .period {
+  color: #bbcdcb;
+}
+.nvu-ni .salary .period svg {
+  color: #55dccc;
+}
+.nvu-ni .moneyhelp {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+.nvu-ni #pay {
+  font-variant-numeric: tabular-nums;
+}
+.nvu-ni .inp:focus-within {
+  border-color: var(--nk-teal);
+}
+
+.nvu-ni .salary b,
+.nvu-ni .salary .period,
+.nvu-ni .paypill {
+  color: var(--nk-tx);
+}
+.nvu-ni .paypill.active,
+.nvu-ni .editline,
+.nvu-ni .calculation .nk-num,
+.nvu-ni .costline .nk-num,
+.nvu-ni .summaryline b,
+.nvu-ni .paypill.add-rule svg,
+.nvu-ni .salary .period svg {
+  color: var(--nk-teal);
+}
+.nvu-ni .salary {
+  color: var(--nk-mu);
+}
+.nvu-ni .paypill.add-rule svg:last-child {
+  background: var(--nk-foot);
+}
+.nvu-ni.mission-pay .fieldname {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.nvu-ni.mission-pay .fieldname span {
+  margin-left: auto;
+}
+.nvu-ni.mission-pay .refblock {
+  margin-top: 12px;
+}
+.nvu-ni.simple .livehint,
+.nvu-ni.simple p.muted {
+  margin-top: 6px;
+}
+.nvu-ni .ni-stop small {
+  overflow-wrap: anywhere;
+}
+.nvu-ni .subject .nk-sil {
+  flex: none;
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  .nvu-ni .split-pay:has(.forecast) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .nvu-ni .split-pay:has(.forecast) .ni-quant {
+    grid-template-columns: 1fr;
+  }
+  .nvu-ni .split-pay > .forecast {
+    margin: 0;
+  }
+}
+@media (max-width: 520px) {
+  .nvu-ni .ni-step > button {
+    flex-basis: 26px;
+  }
+  .nvu-ni .ni-target small {
+    font-size: 12px;
+  }
+  .nvu-ni .ni-target h2 {
+    font-size: 16px;
+    gap: 6px;
+  }
+  .nvu-ni .ni-target .paypill {
+    font-size: 12px;
+    gap: 5px;
+    padding-inline: 7px;
+  }
+  .nvu-ni .ni-target .salary {
+    font-size: 12px;
+  }
+  .nvu-ni.simple .twocol .fieldname {
+    font-size: 13px;
+  }
+  .nvu-ni.simple .twocol .inp {
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .nvu-ni.simple .twocol .nk-seg button {
+    font-size: 12px;
+  }
+  .nvu-ni .ni-target > div {
+    gap: 5px;
+  }
+  .nvu-ni .ni-stop .editline {
+    min-width: 0;
+    padding: 0;
+    gap: 3px;
+  }
+  .nvu-ni .ni-stop .editline small {
+    max-width: 74px;
+  }
+}
+@media (max-width: 380px) {
+  .nvu-ni .ni-top .create-label {
+    display: none;
+  }
+  .nvu-ni.simple .twocol {
+    grid-template-columns: 1fr;
+  }
+  .nvu-ni .ni-step > button {
+    flex-basis: 21px;
+  }
+  .nvu-ni .ni-step > input {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nvu-ni :is(.salary, .forecast, .costline, .summaryline, .ni-foot .teal) {
+    animation: nvu-pay-in 0.2s ease-out both;
+  }
+  @keyframes nvu-pay-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+.nvu-ni .ni-target > div > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.nvu-ni .ni-target .ni-step {
+  width: 100%;
+}
+.nvu-ni .ni-target .paypill {
+  max-width: 64%;
+  overflow-wrap: anywhere;
+}
+.nvu-ni .ni-target .paypill svg {
+  flex: none;
+}
+.nvu-ni .salary,
+.nvu-ni .salary svg {
+  color: var(--nk-mu);
+}
+.nvu-ni .salary b {
+  color: var(--nk-tx);
+}
+.nvu-ni .paypill,
+.nvu-ni .editline {
+  color: var(--nk-teal);
+  border-color: var(--nk-ea);
+}
+.nvu-ni .inp:focus-within {
+  border-color: var(--nk-teal);
+}
+.nvu-ni .calculation {
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.nvu-ni .calculation b {
+  overflow-wrap: anywhere;
+}
+.nvu-ni .footpair .nk-btn2 {
+  min-width: 0;
+}

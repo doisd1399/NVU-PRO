@@ -12,7 +12,7 @@ import { fail, id, text } from "./operationalCommandPolicy";
 import { normalizePixKey } from "./partnershipPolicy";
 import { managerIds } from "./rewards";
 import {
-  MAX_PAYROLL_DRIVERS, REWARD_OFFERS, REWARD_PAYEES, REWARD_PAYMENTS, REWARD_SETTINGS, buildPayroll, dateBRT, offerCompleted, maskPixKey, nextPaymentStatus, normalizeDispute, normalizeE2e, normalizePayDay, receiptNumber, weekdayBRT,
+  payrollBatch, REWARD_OFFERS, REWARD_PAYEES, REWARD_PAYMENTS, REWARD_SETTINGS, buildPayroll, dateBRT, offerCompleted, maskPixKey, nextPaymentStatus, normalizeDispute, normalizeE2e, normalizePayDay, receiptNumber, weekdayBRT,
   type PaymentAction, type PaymentStatus,
 } from "./rewardPolicy";
 
@@ -73,12 +73,11 @@ export async function generatePayroll(db: DB, companyId: string, payrollId: stri
     const company = authorize ? await authorize(tx) : ((await tx.get(db.collection("frotas").doc(companyId))).data() || {});
     if (!existing.empty) return { payrollId, payments: 0, totalCents: 0, replayed: true, partial: false };
     const offers = await tx.get(db.collection(REWARD_OFFERS).where("companyId", "==", companyId).where("status", "==", "accepted"));
-    const lines = buildPayroll(offers.docs.map(row => ({ id: row.id, campaignId: text(row.get("campaignId")), campaignName: text(row.get("name")), driverId: text(row.get("driverId")),
+    const lines = buildPayroll(offers.docs.filter(row=>!row.get("missionReleaseMs") || row.get("missionReleaseMs")<=now).map(row => ({ id: row.id, campaignId: text(row.get("campaignId")), campaignName: text(row.get("name")), driverId: text(row.get("driverId")),
       totalCents: Number(row.get("totalCents")) || 0, settledCents: Number(row.get("settledCents")) || 0,
       completed: offerCompleted({ totalCents: Number(row.get("totalCents")) || 0, trips: Number(row.get("trips")) || 0, maxTripsPerDriver: Number(row.get("maxTripsPerDriver")) || 0, expired: row.get("expired") === true, goalMissed: row.get("goalMissed") === true }) })));
     const names = new Map(offers.docs.map(row => [text(row.get("driverId")), text(row.get("driverName")) || "Motorista"]));
-    const chosen: typeof lines = []; let writes = 0;
-    for (const line of lines) { const cost = 1 + line.items.length; if (chosen.length >= MAX_PAYROLL_DRIVERS || writes + cost > WRITE_LIMIT) break; chosen.push(line); writes += cost; }
+    const { chosen, partial } = payrollBatch(lines, WRITE_LIMIT);
     const payees = chosen.length ? await tx.getAll(...chosen.map(line => db.collection(REWARD_PAYEES).doc(line.driverId))) : [];
     const pix = new Map(payees.map(row => [row.id, { type: text(row.get("pixType")), key: text(row.get("pixKey")) }]));
     const stamp = admin.firestore.FieldValue.serverTimestamp();
@@ -90,7 +89,7 @@ export async function generatePayroll(db: DB, companyId: string, payrollId: stri
       for (const item of line.items) tx.update(db.collection(REWARD_OFFERS).doc(item.offerId), { settledCents: admin.firestore.FieldValue.increment(item.cents), updatedAt: stamp });
       totalCents += line.amountCents;
     }
-    return { payrollId, payments: chosen.length, totalCents, replayed: false, partial: chosen.length < lines.length };
+    return { payrollId, payments: chosen.length, totalCents, replayed: false, partial };
   }).then(async result => {
     if (!result.replayed && result.payments) {
       const rows = await db.collection(REWARD_PAYMENTS).where("payrollId", "==", payrollId).get();

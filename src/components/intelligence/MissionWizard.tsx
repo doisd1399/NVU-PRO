@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Copy, Pencil, Plus, Truck, X } from "lucide-react";
 import type { QueueCatalog } from "../../../functions/src/operationalQueueModel";
-import { bodies, bodyLabel, kinds, labels, ordered, type FleetRule, type Target, type Transport, type Work } from "../../../functions/src/intelligenceModel";
+import { emptyReward, bodies, bodyLabel, kinds, labels, ordered, type FleetRule, type Target, type Transport, type Work } from "../../../functions/src/intelligenceModel";
 import { VehicleSilhouette, VehicleTypeSheet } from "../fleet/VehicleType";
 import { FleetSheet } from "./FleetSheet";
 import { SortHandle, Sortable } from "../common/Sortable";
@@ -9,12 +9,13 @@ import { DesktopSteps } from "../desktop/DesktopExtras";
 import { Avatar, Pick, Section, Segments, Stepper, Stop, SwitchRow, Tick } from "./parts";
 import { chosenTargets, MAX_OPERATIONS, move, plural, sequenced, STEPS, target, toggle, type Draft } from "./missionDraft";
 
-const TITLES = ["", "O que vai rodar?", "Com quais veículos?", "Quanto de cada?", "Quem recebe?", "Confira a rota"];
+import {PayCard,Forecast,DraftCost} from "./MissionRewards";
+const TITLES = ["", "O que vai rodar?", "Com quais veículos?", "Viagens e prazos", "Quem recebe?", "Confira a rota"];
 const HINTS = [
   "",
   "Pode combinar tipos na mesma missão.",
   "Só aparecem os veículos de cada tipo. Vários motoristas podem usar o mesmo.",
-  "Viagens e dias valem para cada operação.",
+  "Use o ícone de carteira para adicionar uma recompensa.",
   "Cada motorista avança no próprio ritmo.",
   "Arraste para mudar a ordem que cada motorista vai seguir.",
 ];
@@ -75,10 +76,14 @@ export function MissionWizard({ draft, setDraft, catalog: cat, bus, typeOf, setT
     patch({ targets: found ? now.targets.filter((t) => t !== found) : [...now.targets, target(kind, item)], operations: [] });
   };
   const changeTarget = (t: Target, part: Partial<Target>) => patch({
-    targets: d.targets.map((a) => (a === t ? { ...a, ...part } : a)),
+    targets: d.targets.map((a) => (a === t ? { ...a, ...part, ...(part.count!==undefined && a.rules ? {rules:a.rules.slice(0,part.count)} : {}) } : a)),
     operations: part.count !== undefined ? [] : d.operations.map((a) => (a.item === t.item && a.kind === t.kind ? { ...a, ...part } : a)),
   });
-  const reorder = (operations: Work[]) => patch({ operations, order: "manual" });
+  const reorder = (operations: Work[]) => patch({ operations, order: "manual", targets:d.targets.map(t=>{
+    if(!d.types.includes(t.kind))return t;
+    const rows=operations.filter(o=>o.kind===t.kind&&o.item===t.item);
+    return {...t,count:rows.length,rules:rows.map(o=>o.pay||emptyReward),pay:rows[0]?.pay||emptyReward};
+  }) });
   const next = () => {
     if (step === 2 && nextType) { setTab(nextType); setAll(false); setAdding(""); return; }
     if (step === STEPS) { onSubmit({ ...d, fleet: Object.fromEntries(kinds.map((k) => [k, { ...d.fleet[k], vehicles: chosen(k) }])) as Draft["fleet"] }); return; }
@@ -168,20 +173,23 @@ export function MissionWizard({ draft, setDraft, catalog: cat, bus, typeOf, setT
     </>;
   };
 
-  const quantities = <div className="ni-quant">
+  const quantities = <div className="split-pay"><div className="ni-quant">
     {types.flatMap((k) => selected.filter((t) => t.kind === k)).map((t) => {
       const label = labels[t.kind] + " " + itemName(t);
       return <div key={t.kind + t.item} className="nk-card ni-target">
-        <h2><VehicleSilhouette type={t.kind} height={20} />{itemName(t)}</h2>
+        <PayCard title={itemName(t)} t={t} change={part=>{
+          let j=0;
+          patch({targets:d.targets.map(x=>x===t?{...x,...part}:x),operations:d.operations.map(o=>o.kind===t.kind&&o.item===t.item?{...o,pay:part.rules[j++]||part.pay}:o)})
+        }}/>
         <div>
           <div><small>Operações</small><Stepper label={label + " operações"} value={t.count} onChange={(count) => changeTarget(t, { count })} /></div>
           <div><small>Viagens</small><Stepper label={label + " viagens"} value={t.trips} onChange={(n) => changeTarget(t, { trips: n })} /></div>
-          <div><small>Dias</small><Stepper label={label + " dias"} value={t.days} onChange={(days) => changeTarget(t, { days })} /></div>
+          <div><small>Prazo (dias)</small><Stepper label={label + " dias"} value={t.days} onChange={(days) => changeTarget(t, { days })} /></div>
         </div>
       </div>;
     })}
     {total > MAX_OPERATIONS && <p role="alert" className="nk-card is-warn ni-alert">Máximo de {MAX_OPERATIONS} operações por missão. Reduza a quantidade.</p>}
-  </div>;
+  </div><Forecast drivers={cat.drivers.length} title={itemName} d={d}/></div>;
 
   const several = types.filter((k) => chosen(k).length > 1), fixed = several.some((k) => d.fleet[k].minimum > 0);
   const people = <>
@@ -212,10 +220,10 @@ export function MissionWizard({ draft, setDraft, catalog: cat, bus, typeOf, setT
     <Segments label="Ordem da rota" value={d.order} onChange={(order) => { if (order === "manual") setAll(true); patch({ order, operations: order === "manual" ? d.operations : ordered(selected, order === "alternate") }); }}
       options={[{ id: "alternate", label: "Alternar" }, { id: "group", label: "Agrupar" }, { id: "manual", label: "Ordenar" }]} />
     <div className="nk-card ni-gap">
-      <Sortable className="ni-route" label="Ordem das operações" onMove={(from, to) => reorder(move(d.operations, from, to))}>{route.map((t, i) => <Stop key={i} index={i} kind={t.kind} name={itemName(t)} trips={t.trips} days={t.days} handle={<SortHandle name={`operação ${i + 1}`} />}>
+      <Sortable className="ni-route" label="Ordem das operações" onMove={(from, to) => reorder(move(d.operations, from, to))}>{route.map((t, i) => <Stop key={i} index={i} note={t.trips+" viagens · "+t.days+" dias"+(t.pay?.on?" · "+(t.pay.cents/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})+"/viagem":"")} kind={t.kind} name={itemName(t)} trips={t.trips} days={t.days} handle={<SortHandle name={`operação ${i + 1}`} />}>
         {manual && <button type="button" className="nk-icon" aria-label={"Duplicar " + (i + 1)} disabled={total >= MAX_OPERATIONS} onClick={() => {
           const operations = d.operations.slice(); operations.splice(i, 0, { ...t });
-          patch({ operations, order: "manual", targets: d.targets.map((x) => (x.kind === t.kind && x.item === t.item ? { ...x, count: x.count + 1 } : x)) });
+          reorder(operations);
         }}><Copy size={16} /></button>}
       </Stop>)}</Sortable>
       {d.operations.length > ROUTE_SHOWN && <div className="ni-listfoot nk-line"><button type="button" className="nk-link" onClick={() => setAll(!all)}>{all ? "Recolher" : `Ver as ${d.operations.length} operações`}</button></div>}
@@ -224,7 +232,7 @@ export function MissionWizard({ draft, setDraft, catalog: cat, bus, typeOf, setT
       <SwitchRow title="Repetir ao terminar" hint={d.repeat ? "Começa outro ciclo e guarda o histórico" : "Desligado: a gestão decide o próximo passo"} on={d.repeat} onChange={(repeat) => patch({ repeat })} />
       {enable && <SwitchRow title="Habilitar comandos operacionais" hint="A empresa passa a confirmar os trabalhos pelo servidor. Necessário na primeira ativação." on={approved} onChange={setApproved} />}
     </div>
-    <details className="nk-card ni-gap ni-summary"><summary>Veículos e distribuição</summary>
+    <Forecast drivers={cat.drivers.length} title={itemName} d={d} edit={()=>patch({step:3})}/><details className="nk-card ni-gap ni-summary"><summary>Veículos e distribuição</summary>
       {types.map((k) => <p key={k}><b>{labels[k]}</b>{swapRule(k)}</p>)}
       <button type="button" className="nk-link ni-fleet-open" aria-haspopup="dialog" onClick={() => setFleetOpen(true)}><Truck size={17} />Ver {plural(types.reduce((n, k) => n + chosen(k).length, 0), "veículo selecionado", "veículos selecionados")}</button>
       <p><b>Motoristas</b>{who(d)}</p></details>
@@ -245,7 +253,7 @@ export function MissionWizard({ draft, setDraft, catalog: cat, bus, typeOf, setT
   return <div className="ni-wizard">
     <header className="ni-top">
       <button type="button" className="nk-icon" aria-label="Voltar" onClick={back}><ArrowLeft size={22} /></button>
-      <b className="nk-grow">{d.name.trim() || "Nova missão"}</b>
+      <b className="nk-grow">{d.name.trim() || "Nova missão"}</b><span className="kicker"><span className="create-label">Criar missão · </span>0{step} / 05</span>
       <button type="button" className="nk-icon" aria-label="Salvar rascunho e sair" onClick={onExit}><X size={21} /></button>
     </header>
     <div className="ni-lanes" role="progressbar" aria-label="Etapas" aria-valuemin={1} aria-valuemax={STEPS} aria-valuenow={step} aria-valuetext={`Etapa ${step} de ${STEPS}`}>
@@ -256,7 +264,7 @@ export function MissionWizard({ draft, setDraft, catalog: cat, bus, typeOf, setT
       ["Viagens e prazos", "Defina quantas viagens e quantos dias cada operação pede."],
       ["Motoristas e revisão", "Escolha quem participa, confira a ordem e ative a missão."],
     ]} /></> : step === 2 ? pickFleet() : step === 3 ? quantities : step === 4 ? people : review}</div>
-    <footer className="ni-foot"><p><b>{summary}</b><span>Etapa {step} de {STEPS}</span></p>
+    <footer className="ni-foot"><p><b>{step===3 ? trips+(trips===1?" viagem":" viagens")+" por motorista" :summary}</b>{step>=3?<DraftCost drivers={cat.drivers.length} d={d}/>:<span>Etapa {step} de {STEPS}</span>}</p>
       <button type="button" className="nk-btn" disabled={!valid} onClick={next}>{step === STEPS ? <>Ativar missão<Check size={19} /></> : <>{step === 2 && nextType ? `Continuar para ${labels[nextType]}` : "Continuar"}<ArrowRight size={19} /></>}</button></footer>
     {fleetOpen && <FleetSheet onClose={() => setFleetOpen(false)} groups={types.map((k) => ({ kind: k, rule: swapRule(k), names: chosen(k).map((id) => cat.vehicles.find((v) => v.id === id)!.name) }))} />}
     {askingVehicle && <VehicleTypeSheet name={askingVehicle.name} confirmLabel="Salvar e usar na missão" onClose={() => setAsking("")} onSave={async (type) => {
