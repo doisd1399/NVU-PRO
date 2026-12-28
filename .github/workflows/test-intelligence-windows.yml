@@ -1,0 +1,14 @@
+name: NVU Intelligence - Windows portátil privado
+on:
+  push:
+    branches: ['claude/nvu-intelligence-visual']
+    paths:
+      - '.github/workflows/test-intelligence-windows.yml'
+permissions:
+  contents: read
+jobs:
+  windows:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/windows-matched-release.yml
+    secrets: inherit
