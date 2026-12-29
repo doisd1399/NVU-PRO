@@ -1,4 +1,4 @@
-import { confirmed, labels, planCycle, type Transport } from "../../functions/src/intelligenceModel";
+import { labels, planCycle, type Transport } from "../../functions/src/intelligenceModel";
 import { compareQueueContracts, queueApplies, type OperationalQueue, type QueueCatalog, type QueueContract } from "../../functions/src/operationalQueueModel";
 import { isOpenWork, isOverdueWork, isReadyWork, progressPercentOf, toMs, tripsOf, workTiming, type Row } from "./assistant/appFacts";
 import { forecastOf } from "./assistant/situation";
@@ -21,6 +21,7 @@ export type Person = {
   where?: Where | null;
   /** Hora da última viagem confirmada. null = nenhuma registrada; undefined = há viagem, mas o registro não guarda a hora. */ tripMs?: number | null;
   /** Trabalho mais recente com veículo: o de agora ou o último feito. */ last?: Row | null;
+  /** Última operação concluída. */ latest?: Row | null;
 };
 /** Os cinco grupos de quem acompanha a equipe. Cada pessoa aparece em um só, no mais urgente. */
 export type FollowGroup = "late" | "soon" | "idle" | "ok" | "wait";
@@ -83,17 +84,22 @@ export function lastTripOf(own: Row[]): number | null | undefined {
   for (const job of own) { if (!(Number(job.progress) > 0)) continue; const at = toMs(job.progressUpdatedAt); if (at == null) unknown = true; else if (last == null || at > last) last = at; }
   return last ?? (unknown ? undefined : null);
 }
-/** Onde o motorista está no plano. O servidor confirma ao abrir o progresso dele; aqui vale o que o app já carregou. */
+/**
+ * Onde o motorista está no plano. O servidor confirma ao abrir o progresso dele; aqui vale o que o app já carregou.
+ * `finished` segue o histórico: toda operação concluída conta, mesmo a de uma missão que não inclui a pessoa (trabalho enviado pela empresa).
+ */
 export function planOf(catalog: QueueCatalog, driverId: string, jobs: Row[]) {
   const mine = queuesOf(catalog).filter((q) => queueApplies(q, driverId)), missions = mine.filter((q) => q.mission), decision = catalog.settings.plan?.decisions?.find((d) => d.driverId === driverId);
   const own = jobs.filter((job) => driverOf(job) === driverId), idsOf = (list: OperationalQueue[]) => list.flatMap((q) => ordersOf(catalog, q).map((c) => c.id));
-  const planned = idsOf(missions), ids = idsOf(mine), done = new Set(own.filter(confirmed).map(contractOf)), closed = !!decision?.closed;
+  const planned = idsOf(missions), ids = idsOf(mine), closed = !!decision?.closed;
+  // Refazendo agora uma operação que já concluiu: ela volta a estar em andamento.
+  const redo = new Set(own.filter(isOpenWork).map(contractOf)), past = new Set(own.filter((job) => job.status === "completed").map(contractOf).filter((id) => id && !redo.has(id)));
   // Só as missões criadas aqui se repetem em ciclos; na fila comum, o que foi concluído segue concluído.
-  const { finished } = planCycle(planned, own as never, done, !!catalog.settings.plan?.repeat && missions.every((q) => q.state === "active"), decision);
-  const cyclic = new Set(planned), past = new Set(own.filter((job) => job.status === "completed").map(contractOf));
+  const { finished } = planCycle(planned, own as never, past, !!catalog.settings.plan?.repeat && missions.every((q) => q.state === "active"), decision);
+  const cyclic = new Set(planned);
   /** Só missão ativa libera operação; a pausada conta no ciclo, mas não é uma próxima. */
   const active = mine.filter((q) => q.state === "active" && !(closed && q.mission)), live = new Set(idsOf(active)), over = new Set(catalog.contracts.filter((c) => c.status === "completed").map((c) => c.id));
-  return { ids: ids.filter((id) => live.has(id) && !over.has(id)), finished: new Set(ids.filter((id) => (cyclic.has(id) ? finished : past).has(id))), closed: closed && !active.length, assigned: live.size > 0 };
+  return { ids: ids.filter((id) => live.has(id) && !over.has(id)), finished: new Set([...planned.filter((id) => finished.has(id)), ...[...past].filter((id) => !cyclic.has(id))]), closed: closed && !active.length, assigned: live.size > 0 };
 }
 
 const kindIn = (v: unknown) => (typeof v === "string" && v in labels ? (v as Transport) : undefined);
@@ -111,7 +117,7 @@ export function board(input: { drivers: { id: string; name: string }[]; jobs: Ro
   const byDriver = new Map<string, Row[]>(); for (const job of jobs) { const id = driverOf(job); if (id) byDriver.set(id, [...(byDriver.get(id) || []), job]); }
   return drivers.map((d) => {
     const own = byDriver.get(d.id) || [], job = open.get(d.id) || null, plan = catalog ? planOf(catalog, d.id, own) : null;
-    const last = job && text(job.vehicleId) ? job : own.filter((x) => text(x.vehicleId) && x.status !== "cancelled").sort((a, b) => startOf(b) - startOf(a))[0] || null, extra = { tripMs: lastTripOf(own), last };
+    const last = job && text(job.vehicleId) ? job : own.filter((x) => text(x.vehicleId) && x.status !== "cancelled").sort((a, b) => startOf(b) - startOf(a))[0] || null, latest = own.filter((x) => x.status === "completed").sort((a, b) => startOf(b) - startOf(a))[0] || null, extra = { tripMs: lastTripOf(own), last, latest };
     if (job) { const since = stalled?.get(String(job.id)); return { ...person(d.id, d.name, job, jobState(job, now, since), now, since), ...extra, where: catalog ? whereOf(catalog, d.id, contractOf(job), plan!.finished, job) : null }; }
     const empty = (state: PersonState): Person => ({ ...person(d.id, d.name, null, state, now), ...extra });
     if (!catalog || !plan || !planned) return empty("free");
@@ -131,6 +137,10 @@ export function groupsOf(people: Person[]): Record<FollowGroup, Person[]> {
   for (const list of Object.values(out)) list.sort(byUrgency);
   return out;
 }
+/** Quem faz a missão: os incluídos nela, quem está em uma operação dela agora e quem fez nela o último trabalho e aguarda o próximo. */
+export function missionTeam(queue: OperationalQueue, contractIds: ReadonlySet<string>, people: Person[]): Person[] {
+  return people.filter((p) => queueApplies(queue, p.id) || contractIds.has(contractOf(p.job || p.latest || {})));
+}
 /** O andamento de uma pessoa em uma missão: operações concluídas, a de agora e quanto das viagens já foi feito. */
 export function missionStep(rows: { id: string; name: string; trips?: number }[], p: Person, finished: ReadonlySet<string>) {
   const now = p.job ? contractOf(p.job) : "", at = rows.findIndex((r) => r.id === now && !finished.has(r.id)), next = at < 0 && !p.job ? rows.findIndex((r) => r.id === p.nextId) : -1;
@@ -142,7 +152,7 @@ export function missionStep(rows: { id: string; name: string; trips?: number }[]
 export function missionPace(catalog: QueueCatalog, queueId: string, people: Person[], jobs: Row[], now: number): { percent: number; endsMs: number | null } | null {
   const queue = catalog.settings.queues.find((q) => q.id === queueId); if (!queue) return null;
   const trips = new Map(ordersOf(catalog, queue).map((c) => [c.id, c.totalDeliveries || 0])), goal = [...trips.values()].reduce((a, b) => a + b, 0);
-  const team = people.filter((p) => queueApplies(queue, p.id)); if (!goal || !team.length) return null;
+  const team = missionTeam(queue, new Set(trips.keys()), people); if (!goal || !team.length) return null;
   let made = 0, left = 0, paced = 0, days = 0;
   for (const p of team) {
     const plan = planOf(catalog, p.id, jobs), own = jobs.filter((job) => driverOf(job) === p.id && trips.has(contractOf(job)));

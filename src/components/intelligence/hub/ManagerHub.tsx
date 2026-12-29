@@ -81,13 +81,12 @@ export function ManagerHub(props: ManagerHubProps) {
     return { title: "Empresa em movimento", lines: [<><b>{plural(road, "operação", "operações")}</b> em andamento.</>, <>{[late && plural(late, "atrasada", "atrasadas"), idle && plural(idle, "motorista parado", "motoristas parados")].filter(Boolean).join(" e ")}.</>], actions: [] };
   })();
   const plans = useMemo(() => new Map(cat ? people.map((p) => [p.id, planOf(cat, p.id, jobs).finished] as const) : []), [cat, people, jobs]);
-  const finishedBy = useMemo(() => { const done = new Map<string, number>(); for (const ids of plans.values()) for (const id of ids) done.set(id, (done.get(id) || 0) + 1); return done; }, [plans]);
   const star = useStar({ loading: !cat && !error, saving: !!cat && busy, failed: !!error, warn: cards.some((c) => c.warn), speaking: voice.speaking });
   const note = listenNote(voice), speaking = voice.speaking ? { text: spokenText(voice), onStop: voice.listen } : null;
 
   const stopped = people.filter((p) => p.state === "idle"), lights = [...people.filter((p) => ["ok", "soon", "late"].includes(p.state)).map((p) => ({ id: p.id })), ...stopped.slice(0, 1).map((p) => ({ id: p.id, stopped: true }))];
   const pin = stopped.length ? { text: stopped.length > 1 ? `${stopped.length} parados` : `${firstName(stopped[0].name)}, ${statusLine(stopped[0], now).toLowerCase()}`, onClick: () => stopped.length > 1 ? see("idle") : props.onProgress(stopped[0].id) } : null;
-  const kit: HubKit = { people, jobs, now, uid, companyId, photoOf, doneOf: (id) => finishedBy.get(id) || 0, finishedOf: (id) => plans.get(id) || NONE, pace: (id) => cat ? missionPace(cat, id, people, jobs, now) : null, nudge: (p) => ["late", "idle", "soon"].includes(p.state) ? nudgeAction([p]) : null, talk };
+  const kit: HubKit = { people, jobs, now, uid, companyId, photoOf, finishedOf: (id) => plans.get(id) || NONE, pace: (id) => cat ? missionPace(cat, id, people, jobs, now) : null, nudge: (p) => ["late", "idle", "soon"].includes(p.state) ? nudgeAction([p]) : null, talk };
   const team = missions.length || people.some((p) => p.job) ? <FollowView people={people} photoOf={photoOf} now={now} filter={filter} onFilter={setFilter} onPerson={props.onProgress} nudgeAll={nudgeAction} /> : null;
   const content = detail ? null : inside && cat ? props.inner(kit) : area === "home" ? (cat || !error ? <ManagerHome hero={hero} speaking={speaking} note={note} decisions={cat ? cards : []} photoOf={photoOf}>{cat && team}</ManagerHome> : null)
     : !cat ? (error ? null : <LoadingCard />) : area === "missions" ? props.missions(kit) : <ActivityView items={activity} />;

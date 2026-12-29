@@ -39,5 +39,22 @@ assert.deepEqual(B.decisions(people.filter((p) => p.state === "ok"), options), [
   assert.equal(at("i").nextId, "p1"); assert.deepEqual([at("i").where?.n, at("i").where?.left], [2, 1]);
   assert.equal(at("h").tripMs, now - 2 * H); assert.equal(at("j").tripMs, null, "sem nenhuma viagem"); assert.equal((at("h").last as any)?.vehicleId, "v1");
 }
+// Caso real: a missão inclui só uma pessoa, mas a empresa envia as operações dela direto para outras duas. O que está
+// concluído no histórico conta para todas, com ou sem a confirmação nova do servidor.
+{
+  const ids = Array.from({ length: 21 }, (_, i) => `bls${i + 1}`), q = queue({ driverIds: ["dono"], orderIds: ids, mission: { name: "Operação Padrão" } }), cat = catalog(q) as any;
+  cat.contracts = ids.map((id, i) => ({ id, name: id, sequenceId: "f1", sequenceOrder: i + 1, totalDeliveries: 6 }));
+  const old = (d: string, id: string) => ({ ...done(d, id), operationStatusUpdatedByCanonicalGateway: undefined });
+  const all = [...ids.slice(0, 16).map((id) => done("dono", id)), job("dono", "bls17", 4, -72, 80), ...["bls3", "bls2"].map((id) => done("dudu", id)), old("dudu", "bls1"), job("dudu", "bls4", 0, 40, 32), ...ids.slice(0, 5).map((id) => done("lucas", id)), job("lucas", "bls6", 3, 19, 2), done("fora", "outra")];
+  const list = B.board({ drivers: ["dono", "dudu", "lucas", "fora"].map((id) => ({ id, name: id })), jobs: all, catalog: cat, now } as any), rows = ids.map((id) => ({ id, name: id, trips: 6 })), who = (id: string) => list.find((p) => p.id === id)!;
+  const step = (id: string) => B.missionStep(rows, who(id), B.planOf(cat, id, all).finished);
+  assert.deepEqual(["dono", "dudu", "lucas"].map((id) => [step(id).done, step(id).at + 1]), [[16, 17], [3, 4], [5, 6]], "operações concluídas no histórico contam para quem não está incluído na missão");
+  assert.equal(who("lucas").where?.left, 15, "faltam as que ainda não fez");
+  const set = new Set(ids); assert.deepEqual(B.missionTeam(q, set, list).map((p) => p.id), ["dono", "dudu", "lucas"], "a equipe é quem faz a missão; quem só trabalhou fora dela não entra");
+  const pace = B.missionPace(cat, "f1", list, all, now)!; assert.equal(pace.percent, Math.round(((16 * 6 + 4) + 3 * 6 + (5 * 6 + 3)) / (21 * 6 * 3) * 100), "o andamento é o da equipe inteira");
+  const idle = B.board({ drivers: [{ id: "dudu", name: "dudu" }], jobs: all.filter((j: any) => j.driverId === "dudu" && j.status === "completed"), catalog: cat, now } as any);
+  assert.deepEqual([idle[0].state, B.missionTeam(q, set, idle).length], ["free", 1], "entre uma operação e outra continua na equipe, sem próxima automática");
+  assert(!B.planOf(cat, "lucas", [...all, job("lucas", "bls2", 1, 20, 1, { startedAt: now - H })]).finished.has("bls2"), "refazendo a operação, ela volta a estar em andamento");
+}
 assert.deepEqual([12 * 6e4, 5 * H + 20 * 6e4, 2 * B.DAY + 4 * H, 9 * B.DAY + H].map(B.clock), ["12 min", "5 h 20 min", "2 dias 4 h", "9 dias"]);
 console.log("INTELLIGENCE_BOARD_PASS");

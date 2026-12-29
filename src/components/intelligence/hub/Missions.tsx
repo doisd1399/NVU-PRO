@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { ArrowUpDown, ChevronRight, ListOrdered, Pencil, Plus, TriangleAlert } from "lucide-react";
 import type { FleetRule, Transport, TripReward } from "../../../../functions/src/intelligenceModel";
 import { queueApplies, type OperationalQueue } from "../../../../functions/src/operationalQueueModel";
-import { byUrgency, dayLabel, missionStep, statusLine, type Person } from "../../../lib/intelligenceBoard";
+import { byUrgency, dayLabel, missionStep, missionTeam, statusLine, type Person } from "../../../lib/intelligenceBoard";
 import type { Row } from "../../../lib/assistant/appFacts";
 import { useDesktopLayout, useHorizontalLayout } from "../../../hooks/useLandscapeWorkspace";
 import { PageBack } from "../../common/BackStep";
@@ -17,7 +17,7 @@ import { Faces, PersonFace, isWarn, type PhotoOf } from "./people";
 
 /** O que as áreas precisam saber da equipe e o que podem pedir, já calculado pela página. */
 export type HubKit = {
-  people: Person[]; jobs: Row[]; now: number; uid: string; companyId: string; photoOf: PhotoOf; /** quantos já concluíram a operação */ doneOf: (id: string) => number; /** operações que a pessoa já concluiu */ finishedOf: (driverId: string) => ReadonlySet<string>;
+  people: Person[]; jobs: Row[]; now: number; uid: string; companyId: string; photoOf: PhotoOf; /** operações que a pessoa já concluiu */ finishedOf: (driverId: string) => ReadonlySet<string>;
   pace: (queueId: string) => { percent: number; endsMs: number | null } | null; nudge: (p: Person) => HubAction | null; talk: (p: Person) => void;
 };
 export const contractIdOf = (p: Person) => String(p.job?.contractId || p.job?.contratoId || "");
@@ -26,8 +26,8 @@ export type MissionView = { queue: OperationalQueue; name: string; rows: Mission
 
 /** Quem está em uma operação desta missão agora. */
 const workingOn = (m: MissionView, people: Person[]) => people.filter((p) => p.job && m.rows.some((r) => r.id === contractIdOf(p)));
-/** Quem faz a missão e quem ainda termina uma operação dela, o mais urgente primeiro. */
-const teamOf = (m: MissionView, people: Person[]) => { const now = new Set(workingOn(m, people)); return people.filter((p) => now.has(p) || queueApplies(m.queue, p.id)).sort((a, b) => Number(now.has(b)) - Number(now.has(a)) || byUrgency(a, b)); };
+/** Quem faz a missão, com quem está em operação primeiro e, entre iguais, o mais urgente. */
+const teamOf = (m: MissionView, people: Person[]) => { const now = new Set(workingOn(m, people)); return missionTeam(m.queue, new Set(m.rows.map((r) => r.id)), people).sort((a, b) => Number(now.has(b)) - Number(now.has(a)) || byUrgency(a, b)); };
 
 export const StateTag = ({ queue }: { queue: OperationalQueue }) => <span className={`nk-tag${queue.state === "active" ? " is-ok" : ""}`}>{queue.state === "active" ? "Ativa" : "Pausada"}</span>;
 const paceText = (m: MissionView, pace: NonNullable<ReturnType<HubKit["pace"]>>) => `${pace.percent}% das viagens${m.queue.state === "active" && pace.endsMs != null ? `, termina por volta de ${dayLabel(pace.endsMs)}` : ""}`;
@@ -49,7 +49,7 @@ function MissionCard({ mission: m, index, kit, onOpen }: { mission: MissionView;
     <span className="iw-mcard-top"><i>{pad(index + 1)}</i><b className="nk-h nk-grow">{m.name}</b><StateTag queue={m.queue} /><ChevronRight size={18} aria-hidden="true" /></span>
     <span className="iw-mcard-mid"><span className="nk-grow"><small>{plural(m.rows.length, "operação", "operações")}, {plural(m.rows.reduce((n, r) => n + (r.trips || 0), 0), "viagem", "viagens")}</small><b>{pace ? paceText(m, pace) : "Sem viagens ainda"}</b></span><Vehicle kind={m.rows.find((r) => r.kind)?.kind} /></span>
     <span className="nk-bar"><i style={{ width: `${pace?.percent ?? 0}%` }} /></span>
-    <span className="iw-mcard-team">{team.length > 0 && <Faces people={team} photoOf={kit.photoOf} max={3} />}<span className="nk-grow">{!m.team ? "Nenhum motorista" : working.length ? `${working.length} de ${plural(m.team, "motorista", "motoristas")} em operação` : `${plural(m.team, "motorista", "motoristas")}, ninguém em operação`}{alert && <small className={late || idle ? "nk-wa" : undefined}>{alert}</small>}</span></span></button>;
+    <span className="iw-mcard-team">{team.length > 0 && <Faces people={team} photoOf={kit.photoOf} max={3} />}<span className="nk-grow">{!team.length ? "Nenhum motorista" : working.length ? `${working.length} de ${plural(team.length, "motorista", "motoristas")} em operação` : `${plural(team.length, "motorista", "motoristas")}, ninguém em operação`}{alert && <small className={late || idle ? "nk-wa" : undefined}>{alert}</small>}</span></span></button>;
 }
 
 /** Área Missões: todas as missões e filas da empresa, na ordem em que são enviadas. Tocar abre a missão. */
@@ -80,7 +80,7 @@ function MissionTeam({ kit, mission: m, onPerson }: { kit: HubKit; mission: Miss
   if (!team.length) return <div className="nk-card"><p className="ni-empty">Nenhum motorista nesta missão. Inclua em Editar missão.</p></div>;
   return <div className="nk-card iw-members">{team.slice(0, shown).map((p) => {
     const step = missionStep(m.rows, p, kit.finishedOf(p.id)), row = m.rows[step.at], next = m.rows[step.next], here = !!row, over = step.done >= m.rows.length, warn = here && isWarn(p);
-    const what = row ? `Operação ${step.at + 1}: ${row.name}` : over ? "Concluiu a missão" : p.job ? `Agora em ${p.where?.mission || "outro trabalho"}` : next && m.queue.state === "active" ? `A iniciar: ${next.name}` : m.queue.state === "active" ? "Aguardando a vez desta missão" : "Missão pausada";
+    const what = row ? `Operação ${step.at + 1}: ${row.name}` : over ? "Concluiu a missão" : p.job ? `Agora em ${p.where?.mission || "outro trabalho"}` : next && m.queue.state === "active" ? `A iniciar: ${next.name}` : !queueApplies(m.queue, p.id) ? "Sem operação agora" : m.queue.state === "active" ? "Aguardando a vez desta missão" : "Missão pausada";
     return <button key={p.id} type="button" className="nk-row iw-person" onClick={() => onPerson(p.id)}><PersonFace person={p} photoOf={kit.photoOf} />
       <span className="nk-grow"><b>{p.name}</b><small>{what}</small>{here && <small className={warn ? "nk-wa" : undefined}>{p.total > 0 && `${p.done} de ${plural(p.total, "viagem", "viagens")}. `}{statusLine(p, kit.now)}</small>}<span className={`nk-bar${warn ? " is-warn" : ""}`}><i style={{ width: `${step.percent}%` }} /></span></span>
       <span className="iw-members-n"><b className="nk-num">{step.done}/{m.rows.length}</b><small>feitas</small></span></button>; })}
@@ -88,12 +88,14 @@ function MissionTeam({ kit, mission: m, onPerson }: { kit: HubKit; mission: Miss
 }
 
 /** Uma missão aberta: o andamento da equipe, a rota das operações e o caminho para editar e organizar. */
-export function MissionPage({ kit, mission, view, onView: setView, vehicleName, note, onEdit, onPerson, onSaveOrder, editor }: {
+export function MissionPage({ kit, mission: plan, view, onView: setView, vehicleName, note, onEdit, onPerson, onSaveOrder, editor }: {
   kit: HubKit; mission: MissionView; view: "team" | "route"; onView: (view: "team" | "route") => void; vehicleName: (id: string) => string | undefined; note: string; onEdit: () => void; onPerson: (id: string) => void;
   onSaveOrder: (queue: OperationalQueue, ids: string[], done: () => void) => void; /** lápis: viagens e pagamento de uma operação */ editor: (m: MissionView, id: string, label?: string) => React.ReactNode;
 }) {
   const [order, setOrder] = useState<string[] | null>(null), [sheet, setSheet] = useState<{ kind: "info" | "results"; item: TimelineItem } | null>(null), wide = [useHorizontalLayout(), useDesktopLayout()].some(Boolean);
-  const { queue, rows } = mission, items = teamItems(rows, mission.team, { here: (id) => kit.people.filter((p) => p.job && contractIdOf(p) === id), soon: (id) => kit.people.filter((p) => !p.job && p.nextId === id), done: kit.doneOf });
+  // A equipe daqui é quem de fato faz a missão, também quem recebeu a operação direto da empresa.
+  const { queue, rows } = plan, members = teamOf(plan, kit.people), mission = { ...plan, team: members.length };
+  const items = teamItems(rows, { here: (id) => kit.people.filter((p) => p.job && contractIdOf(p) === id), done: (id) => members.filter((p) => kit.finishedOf(p.id).has(id)).length }), seen = items.filter((x) => x.state !== "plan");
   /** Quem já começou não muda de lugar: só as que ninguém iniciou trocam de posição entre si. */
   const free = items.filter((x) => !x.here.length && !x.done).map((x) => x.row.id), started = rows.length - free.length;
   const editing = order && order.length === free.length && order.every((id) => free.includes(id)), head = <MissionHead mission={mission} pace={kit.pace(queue.id)} />;
@@ -106,7 +108,7 @@ export function MissionPage({ kit, mission, view, onView: setView, vehicleName, 
       <div className="iw-save"><button type="button" className="nk-cut nk-btn2" onClick={() => setOrder(null)}>Cancelar</button><button type="button" className="nk-btn" disabled={next.every((id, i) => id === rows[i].id)} onClick={() => onSaveOrder(queue, next, () => setOrder(null))}>Salvar ordem</button></div></div>; }
 
   const team = <MissionTeam kit={kit} mission={mission} onPerson={onPerson} />;
-  const route = <MissionTimeline items={items} team={mission.team} now={kit.now} photoOf={kit.photoOf} onPerson={onPerson} onMore={() => setView("team")} onInfo={(item) => setSheet({ kind: "info", item })} onResults={(item) => setSheet({ kind: "results", item })} />;
+  const route = !seen.length ? <div className="nk-card"><p className="ni-empty">Nenhuma operação iniciada ainda.</p></div> : <MissionTimeline items={seen} team={mission.team} now={kit.now} photoOf={kit.photoOf} onPerson={onPerson} onMore={() => setView("team")} onInfo={(item) => setSheet({ kind: "info", item })} onResults={(item) => setSheet({ kind: "results", item })} />;
   return <div className="iw-wide iw-missions">{head}
     <div className={`iw-duo iw-list-tools${rows.length > 1 ? "" : " is-one"}`}><button type="button" className="nk-btn" aria-label={`Editar ${mission.name}`} onClick={onEdit}><Pencil size={17} />Editar missão</button>{rows.length > 1 && <button type="button" className="nk-cut nk-btn2" aria-label="Mudar a ordem das operações" onClick={() => setOrder(free)}><ListOrdered size={18} />Mudar ordem</button>}</div>
     {note && <p className="iw-saved" role="status">{note}</p>}

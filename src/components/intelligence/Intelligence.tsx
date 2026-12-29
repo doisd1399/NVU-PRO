@@ -7,7 +7,7 @@ import { useOperationalStore } from "../../context/AppContext";
 import { useDesktopLayout, useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 import { useQueueOrder } from "../../hooks/useQueueOrder";
 import { categoryOf, vehicleTypeOf } from "../../lib/vehicleType";
-import { folderName, kindOfContract, ordersOf, planOf, queuesOf } from "../../lib/intelligenceBoard";
+import { folderName, kindOfContract, missionTeam, ordersOf, planOf, queuesOf } from "../../lib/intelligenceBoard";
 import { cachedCatalog, readCatalogCache, writeCatalogCache } from "../../lib/operationalQueueCache";
 import { SortHandle, Sortable } from "../common/Sortable";
 import { PageBack } from "../common/BackStep";
@@ -334,9 +334,12 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
     if (!person) return <div className="nk-card"><p className="ni-empty">Aguardando o primeiro motorista.</p></div>;
     /** Antes da primeira resposta a rota vem do plano e dos trabalhos que o app já tem; depois vale a do servidor. */
     const known = data ? null : planOf(cat, driverId, kit.jobs).finished, payOf = (id: string) => missions.find((q) => q.mission?.rewards?.[id])?.mission?.rewards?.[id];
-    const own = missions.filter((q) => queueApplies(q, driverId)), active = own.filter((q) => q.state === "active"), mine = active.length ? active : own, several = mine.length > 1, tag = (id: string) => several ? { mission: folderName(cat, id) } : {};
+    const own = missions.filter((q) => queueApplies(q, driverId)), active = own.filter((q) => q.state === "active"), mine = active.length ? active : own;
+    /** Missão que não inclui a pessoa, mas em que ela trabalha por envio direto: aparece o que já fez e o que faz agora. */
+    const extra = missions.filter((q) => !own.includes(q) && missionTeam(q, new Set(ordersOf(cat, q).map((c) => c.id)), [person]).length > 0), all = extra.length && !active.length ? extra : [...mine, ...extra], several = all.length > 1, tag = (id: string) => several ? { mission: folderName(cat, id) } : {};
     const rows: RouteRow[] = known ? mine.flatMap((q) => rowsOf(q).map((r): RouteRow => ({ ...r, ...tag(q.folderId), key: q.id + r.id, state: known.has(r.id) ? "done" : "pending" })))
       : data!.items.map((r): RouteRow => ({ id: r.id, key: r.queueId + r.id, ...tag(r.queueId), kind: kindOfContract(r), name: shortName(r.name), trips: r.totalDeliveries, days: r.deadlineDays, pay: r.missionReward || payOf(r.id), state: r.state, issue: r.issue }));
+    if (extra.length) { const made = kit.finishedOf(driverId), now = contractIdOf(person); rows.push(...extra.flatMap((q) => rowsOf(q).map((r): RouteRow => ({ ...r, ...tag(q.folderId), key: q.id + r.id, state: r.id === now ? "current" : made.has(r.id) ? "done" : "outside" })))); }
     /** Reiniciar e encerrar valem para as missões com ciclo; a fila comum não se repete. */
     const cyclic = data?.items.filter((r) => missions.some((q) => q.mission && q.id === r.queueId)) || [], finished = cyclic.length > 0 && cyclic.every((r) => r.state === "done");
     const decide = (decision: string) => void run(async () => {
@@ -347,7 +350,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
     const locked = info?.choice?.locked ? info.choice : null;
     const vehicles = (row: MissionRow) => { const mine = person.job && contractIdOf(person) === row.id ? vehicleName(String(person.job.vehicleId || "")) : undefined; return mine ? [mine] : vehicleNames(missions.find((q) => ordersOf(cat, q).some((c) => c.id === row.id))?.mission?.fleet, row.kind, vehicleName); };
     return <>
-      <DriverPage kit={kit} person={person} rows={rows} loading={!data || progress.pending} vehicles={vehicles} meta={!data ? "" : info?.closed ? "Plano encerrado" : info ? `${several ? "Missões" : nameOf(mine[0] || missions[0])}, ciclo ${info.cycle}` : mine.length ? (several ? plural(mine.length, "missão", "missões") : nameOf(mine[0])) : "Sem missão atribuída"}>
+      <DriverPage kit={kit} person={person} rows={rows} loading={!data || progress.pending} vehicles={vehicles} meta={!data ? "" : info?.closed ? "Plano encerrado" : info && mine.length && all !== extra ? `${several ? "Missões" : nameOf(mine[0])}, ciclo ${info.cycle}` : all.length ? (several ? plural(all.length, "missão", "missões") : nameOf(all[0])) : "Sem missão atribuída"}>
         {locked && <div className="nk-card ni-gap"><div className="nk-row"><span><b>{info?.kind ? labels[info.kind] : "Veículo"} fixo: {vehicleName(locked.current || "") || "veículo da missão"}</b><small>Troca livre em {plural(Math.max(1, locked.minimum - locked.count), "operação", "operações")}</small></span>
           <button type="button" className="nk-link" onClick={() => decide("unlock")}>Liberar troca</button></div></div>}
         {data?.reason === "review" && <div className="nk-card ni-gap"><LinkRow icon={<History size={20} />} title="Conferir histórico" hint="Há operações para revisar antes de continuar" onClick={() => setLegacy(true)} /></div>}

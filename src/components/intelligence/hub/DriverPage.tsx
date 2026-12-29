@@ -7,18 +7,19 @@ import { DeadlineLane, PersonFace, PersonTag, TrackBody } from "./people";
 import { useRides } from "./Ride";
 import { contractIdOf, type HubKit, type MissionRow } from "./Missions";
 
-export type RouteRow = MissionRow & { key?: string; state: "done" | "current" | "pending" | "review" | "unavailable"; issue?: string };
+export type RouteRow = MissionRow & { key?: string; state: "done" | "current" | "pending" | "review" | "unavailable" | /** da missão, mas não é enviada a esta pessoa */ "outside"; issue?: string };
 
 /** A rota de uma pessoa. A operação aberta no app vale antes da resposta do servidor. */
 export function personItems(rows: RouteRow[], p: Person): TimelineItem[] {
-  const now = p.job ? contractIdOf(p) : "", at = rows.findIndex((r) => r.state !== "done" && (now ? r.id === now : r.state === "current")), next = rows.findIndex((r, i) => i !== at && r.state !== "done" && (at < 0 || i > at) && r.state !== "review" && r.state !== "unavailable"), pending = p.state === "wait" && !!p.job;
+  const now = p.job ? contractIdOf(p) : "", at = rows.findIndex((r) => r.state !== "done" && (now ? r.id === now : r.state === "current")), next = rows.findIndex((r, i) => i !== at && r.state !== "done" && (at < 0 || i > at) && r.state !== "review" && r.state !== "unavailable" && r.state !== "outside"), pending = p.state === "wait" && !!p.job;
   const seen = new Map<string, number>();
-  return rows.map((row, i): TimelineItem => {
+  return rows.flatMap((row, i): TimelineItem[] => {
     // Cada missão tem a sua numeração, a mesma da página dela.
     const n = (seen.get(row.mission || "") || 0) + 1; seen.set(row.mission || "", n);
     const state = row.state === "done" ? "done" : i === at && !pending ? "run" : i === (pending ? at : next) ? "next" : "plan";
-    return { row, n, key: row.key, state, here: state === "run" ? [p] : [], soon: [], done: row.state === "done" ? 1 : 0, warn: row.state === "review" || row.state === "unavailable",
-      note: row.state === "review" ? row.issue || "Revisar" : row.state === "unavailable" ? row.issue || "Indisponível" : state === "next" ? (at >= 0 && !pending ? "Libera ao concluir a atual" : "Falta iniciar") : undefined };
+    if (row.state === "outside" && i !== at) return [];
+    return [{ row, n, key: row.key, state, here: state === "run" ? [p] : [], done: row.state === "done" ? 1 : 0, warn: row.state === "review" || row.state === "unavailable",
+      note: row.state === "review" ? row.issue || "Revisar" : row.state === "unavailable" ? row.issue || "Indisponível" : state === "next" ? (at >= 0 && !pending ? "Libera ao concluir a atual" : "Falta iniciar") : undefined }];
   });
 }
 function Sentence({ person: p, now }: { person: Person; now: number }) {

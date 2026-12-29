@@ -350,6 +350,7 @@ html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > .nv
 .iw-who-row > b { font-weight: 600; overflow-wrap: anywhere; }
 .iw-who-row > .nk-bar { grid-column: 2 / 4; }
 .iw-who-row > small { grid-column: 2 / 4; margin-top: 1px; font-size: 13.5px; line-height: 1.35; }
+.iw-made { font-size: 13.5px; white-space: nowrap; } .iw-op.is-done .iw-made { display: block; }
 .iw-acts { display: flex; gap: 18px; margin: 6px 0 -8px; }
 .nvu-iw.nk .iw-acts > .nk-link { padding-inline: 0; font-size: 14.5px; }
 .iw-op.is-done .iw-acts { margin: 0; }
