@@ -47,7 +47,9 @@ export async function missionChecks(page, { evidence }) {
   // ── Missão: números no cartão, a rota na linha do tempo e o prazo do cliente só para ler ──
   await enter(); await page.getByRole("group", { name: "Andamento da missão" }).getByRole("button", { name: "Operações" }).click();
   assert.deepEqual(await page.locator(".iw-head .iw-nums dd").allInnerTexts().then((all) => all.map((t) => t.trim().split(/\s/)[0])), ["9", "90", "3"]);
-  assert.equal(await page.locator("[data-operation]").count(), 9, "todas as operações aparecem na rota");
+  // Na empresa, a rota mostra o que está em execução e o concluído; a próxima e as programadas são assunto do motorista. As 9 ficam em Editar missão.
+  assert.deepEqual(await page.locator("[data-operation]").evaluateAll((all) => all.map((el) => [el.dataset.operation, el.classList.contains("is-run")])), [["2", true]], "só a operação em execução");
+  assert.equal(await page.getByRole("heading", { name: /Próxima operação|Programadas/ }).count(), 0);
   // ── Opções da missão: ao lado do desenho, quantos reboques; as operações ficam só no número de cima ──
   await options();
   assert.deepEqual(await page.locator(".ni-kinds > span").allInnerTexts(), ["1 carroceria", "2 reboques"]);
