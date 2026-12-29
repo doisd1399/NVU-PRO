@@ -106,8 +106,9 @@ export async function missionChecks(page, { evidence }) {
   const job = page.locator(".iw-op.is-run");
   await job.waitFor({ timeout: 400 }); assert.equal(await job.count(), 1);
   assert.match(await job.innerText(), /Baú 3 eixos/i); assert.match(await job.innerText(), /0 de 12/);
-  await job.getByRole("button", { name: "Informações" }).click(); sheet = page.getByRole("dialog", { name: "Informações" });
-  assert.match(await sheet.innerText(), /Transporte\s+Carreta/); assert.match(await sheet.innerText(), /Scania 113/); assert.equal(await sheet.getByRole("button", { name: /Editar/ }).count(), 0);
+  await job.getByRole("button", { name: "Informações" }).click(); sheet = page.getByRole("dialog", { name: "Informações da operação" });
+  assert.match(await sheet.innerText(), /Baú 3 eixos/i); assert.match(await sheet.innerText(), /Scania 113/); assert.match(await sheet.innerText(), /0\s+de 12 viagens/);
+  assert.deepEqual(await sheet.locator("[data-action]").evaluateAll((all) => all.map((el) => el.dataset.action)), ["profile", "trips", "vehicle", "cancel"], "as quatro opções de Trabalhos ativos"); assert.equal(await sheet.getByRole("button", { name: /^Editar operação/ }).count(), 1, "o valor por viagem também se define com a operação em andamento");
   await page.evaluate(() => window.androidBack()); await sheet.waitFor({ state: "detached" });
   assert.equal(await button("Trabalho atual").count(), 0, "não leva para outra página");
   await page.getByText("1 de 9 operações").waitFor(); await shot("progress-390");

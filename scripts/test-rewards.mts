@@ -285,9 +285,9 @@ test("Pagamentos (empresa): descrição curta sem repetir texto e foto do motori
   // 1.0.712: a lista usa o card de Trabalhos ativos (nome da operação da Carteira); a operação cadastrada aparece nas informações só quando difere.
   const sheet = readFileSync("src/components/rewards/RewardOperationInfoSheet.tsx", "utf8");
   assert.match(readFileSync("src/lib/rewardOperation.ts", "utf8"), /name: campaign\.name \|\| campaign\.contractName/, "o card mostra o nome da operação da Carteira");
-  assert.match(sheet, /campaign\.contractName && campaign\.contractName !== campaign\.name \? <div><dt>Operação cadastrada<\/dt>/, "o nome da operação cadastrada só aparece quando difere do nome da campanha");
+  assert.match(sheet, /campaign\.contractName && campaign\.contractName !== campaign\.name \? \[\{ label: "Operação cadastrada"/, "o nome da operação cadastrada só aparece quando difere do nome da campanha");
   // Valor por viagem e prazo agora ficam nas informações da operação (folha), não numa linha do card.
-  assert.match(sheet, /<small>Por viagem<\/small><b>\{formatMoney\(money\.perTrip\)\}<\/b>/); assert.match(sheet, /<dt>Prazo<\/dt><dd>\{termText\(campaign\)\}/); assert.doesNotMatch(page, /por viagem<\/span>/);
+  assert.match(sheet, /label: "Por viagem", value: formatMoney\(money\.perTrip\)/); assert.match(sheet, /label: "Prazo", value: termText\(campaign\)/); assert.doesNotMatch(page, /por viagem<\/span>/);
   assert.match(page, /<DriverPhotosContext\.Provider value=\{photos\}>/); assert.match(page, /<DriverAvatar id=\{offer\.driverId\}/);
   assert.equal((payroll.match(/<DriverAvatar /g) || []).length >= 3, true, "folha, em andamento, prontos e detalhe"); assert.doesNotMatch(payroll, /initials\(/);
   assert.match(avatar, /<StableImage src=\{photo\}/); assert.match(avatar, /initials\(name\)/, "sem foto, iniciais");
@@ -369,8 +369,7 @@ test("Central: Carteira (era Pagamentos), página própria de Trabalhos ativos a
   assert.match(readFileSync("src/layouts/AdminLayout.tsx", "utf8"), /\/admin\/trabalhos-ativos/); assert.ok(isWorkspaceSubpage("/admin/trabalhos-ativos", "admin"), "a dock continua e o item ativo volta para a raiz");
   assert.match(readFileSync("src/pages/admin/ActiveJobs.tsx", "utf8"), /"Trabalhos ativos"/);
   assert.match(card, /onResults\?: \(\) => void/); assert.match(card, /nvu-central-results-button/); assert.ok(card.indexOf("nvu-central-results-button") < card.indexOf('className="nvu-central-job-status" data-state={operation.state}'), "o ícone fica ao lado do card de situação");
-  assert.match(tab, /OperationResultsPage/); assert.doesNotMatch(tab, /OperationResultModal/, "o ícone abre a página de resultados, não a janela de informações");
-  assert.match(readFileSync("src/pages/admin/ActiveJobs.tsx", "utf8"), /resultsId \? "Resultados" : "Trabalhos ativos"/);
+  assert.match(tab, /tab=\{resultsId \? "results" : "info"\}/, "o ícone abre a folha da operação direto nos resultados"); assert.doesNotMatch(tab, /OperationResultModal/);
   assert.match(css, /\.nvu-central-cache-status \{ position: fixed;/, "Dados salvos não empurra a Central para baixo");
   const desktop = css.slice(css.indexOf("@media (min-width: 768px) {\n  .nvu-central-vehicle-photo { background: transparent;"));
   assert.match(desktop, /aspect-ratio: var\(--central-photo-ratio, 2\.3\)/, "todas as fotos no mesmo tamanho compacto (1.0.683)"); assert.doesNotMatch(css, /--central-photo-natural/, "a caixa não segue mais a proporção de cada foto"); assert.match(desktop, /border-radius: 12px/); assert.match(desktop, /background: transparent/); assert.match(desktop, /object-fit: cover !important/, "a foto preenche a caixa: sem faixas cinzas");

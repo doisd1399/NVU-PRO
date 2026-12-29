@@ -398,8 +398,9 @@ test("Detalhe da parceria: card da operação + resumo curto; o resto fica em 'I
   const detailBody = detail.slice(detail.indexOf("export function Detail("), detail.indexOf("export function Results"));
   assert.doesNotMatch(detailBody, /Condições do acordo|startPhotoUrl|b2p-settle/, "condições, foto e tabela de pagamento ficam na folha de informações");
   const sheet = readFileSync("src/components/partnerships/PartnershipInfoSheet.tsx", "utf8");
-  for (const topic of ["Veículo", "Reboque", "Entregas", "Prazo", "Valor do acordo"]) assert.match(sheet, new RegExp(`<dt>${topic}</dt>`));
-  assert.match(sheet, /nvu-op-sheet-list/, "mesmo desenho da folha do motorista e da Central"); assert.doesNotMatch(sheet, /Contratante|Aceita em/, "sem repetir o que o cabeçalho e o card já mostram");
+  for (const topic of ["Reboque", "Prazo", "Valor do acordo"]) assert.match(sheet, new RegExp(`label: "${topic}"`));
+  assert.match(sheet, /vehicle: p\.vehicleName \?/, "o veículo fica no topo da folha"); assert.match(sheet, /progress: \{ done: p\.progress, required: p\.totalTrips/, "as entregas são a barra de progresso");
+  assert.match(sheet, /<OperationSheet testId="partnership-info-sheet"/, "mesmo desenho da folha do motorista e da Central"); assert.doesNotMatch(sheet, /Contratante|Aceita em/, "sem repetir o que o cabeçalho e o card já mostram");
   assert.match(readFileSync("src/components/admin/management/ManagementOperationCard.tsx", "utf8"), /Ver informações de/, "o ⓘ do card é o do Trabalhos ativos");
 });
 
@@ -450,10 +451,10 @@ test("Trabalhos ativos: o ⓘ da operação em parceria abre o card de informaç
   const tab = readFileSync("src/pages/admin/fleet/OperationsTab.tsx", "utf8");
   assert.match(tab, /onInfo=\{operation => setInfoId\(operation\.id\)\}/); assert.doesNotMatch(tab, /onInfo=\{operation => operation\.partnership/, "o ⓘ não decide navegar");
   assert.doesNotMatch(tab, /navigate\("\/admin\/parcerias", \{ state: \{ openId: operation/, "nenhuma navegação a partir do card");
-  assert.match(tab, /<PartnershipInfoSheet p=\{infoPartnership\}/); assert.match(tab, /<OperationInfoSheet[^>]*readOnly=\{info\.partnership\?\.role === "contractor"\}/, "sem a linha da parceria (offline), a folha comum abre só para informar");
+  assert.match(tab, /<PartnershipInfoSheet p=\{infoPartnership\}/); assert.match(tab, /<OperationInfoSheet[^>]*readOnly=\{sheet\.partnership\?\.role === "contractor"\}/, "sem a linha da parceria (offline), a folha comum abre só para informar");
   assert.match(tab, /view: "results"/, "só o botão Resultados da folha leva à página de Parcerias");
   assert.match(readFileSync("src/pages/admin/Partnerships.tsx", "utf8"), /state\?\.view === "results" \? "results" : "detail"/);
-  assert.match(readFileSync("src/components/admin/management/OperationInfoSheet.tsx", "utf8"), /\{!readOnly && <div className="nvu-op-sheet-actions">/);
+  assert.match(readFileSync("src/components/admin/management/OperationInfoSheet.tsx", "utf8"), /actions: OperationSheetAction\[\] = readOnly \? \[\] :/);
 });
 test("Mapeamento parceria → card: a mesma conta na Central e na página de Parcerias", () => {
   const base = normalizePartnership("po_a1", { status: "active", contractorCompanyId: "dc", executorCompanyId: "cts", contractorName: "DC Transportes", executorName: "Cooper log Transporte e Logística", simulatorId: "gto",

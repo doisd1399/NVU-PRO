@@ -644,7 +644,7 @@ export type LiveRow = {
   trips: number;
   days: number;
   pay?: TripReward;
-  /** operação da fila automática: sem pagamento por viagem */ plain?: boolean;
+  /** o servidor ainda não paga por viagem nesta fila */ plain?: boolean;
 };
 export type LiveChange = {
   id: string;
@@ -734,6 +734,38 @@ export function EditOperation({
         <LiveSheet
           rows={group}
           own={group.indexOf(row)}
+          busy={busy}
+          save={save}
+          close={() => set(false)}
+        />
+      )}
+    </>
+  );
+}
+/** Trabalho avulso, sem missão nem fila: o valor é só dele. */
+export function JobPayment({
+  row,
+  busy,
+  save,
+}: {
+  row: LiveRow;
+  busy: string;
+  save: SaveLive;
+}) {
+  const [open, set] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="nk-cut nk-btn2 ni-gap"
+        onClick={() => set(true)}
+      >
+        <Wallet size={17} />
+        {row.pay?.on ? "Editar pagamento por viagem" : "Pagar por viagem"}
+      </button>
+      {open && (
+        <LiveSheet
+          rows={[row]}
           busy={busy}
           save={save}
           close={() => set(false)}

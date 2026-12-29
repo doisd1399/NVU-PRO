@@ -17,7 +17,8 @@ const surfaces = [
   ["src/pages/admin/AssignJob.tsx", "designação de trabalho"],
   ["src/pages/admin/Fleet.tsx", "aba de reboques da frota"],
   ["src/pages/admin/Operations.tsx", "página de operações"],
-  ["src/pages/admin/fleet/OperationsTab.tsx", "trabalhos ativos da empresa"],
+  // Lista, informações e resultados dos trabalhos usam o mesmo objeto, montado aqui.
+  ["src/lib/managementOperation.ts", "trabalhos ativos da empresa"],
   ["src/pages/admin/ContractDetailsPage.tsx", "detalhe da operação"],
   ["src/pages/admin/DriverProfileIsolated.tsx", "perfil administrativo do motorista"],
   ["src/pages/driver/Profile.tsx", "perfil próprio do motorista"],
@@ -43,13 +44,14 @@ assert(assignJob.includes("trailerlessSimulator"), "AssignJob deve omitir traile
 
 for (const relativePath of [
   "src/pages/admin/Operations.tsx",
-  "src/pages/admin/fleet/OperationsTab.tsx",
+  "src/lib/managementOperation.ts",
   "src/pages/admin/ContractDetailsPage.tsx",
 ]) {
   const source = read(relativePath);
   const guarded = source.includes("!job.trailerlessSimulator") || source.includes("!trailerlessSimulator") ||
-    relativePath === "src/pages/admin/fleet/OperationsTab.tsx" &&
-      source.includes("const showTrailer = !isTrailerlessSimulator") && source.includes("info.showTrailer ?");
+    relativePath === "src/lib/managementOperation.ts" &&
+      source.includes("!isTrailerlessSimulator") && read("src/components/admin/management/OperationInfoSheet.tsx").includes("operation.showTrailer") &&
+      read("src/pages/admin/fleet/OperationsTab.tsx").includes("managementOperationOf");
   assert(guarded, `${relativePath} deve não renderizar trailer em trabalhos WBDS/PBS`);
 }
 

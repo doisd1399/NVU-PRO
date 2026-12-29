@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
-import { Check, History, MessageSquare, Trophy } from "lucide-react";
+import { ChevronRight, Check, History, MessageSquare, Trophy } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAutomaticOperations } from "../../../contexts/AutomaticOperationsProvider";
 import { useOperationalStore, useSessionStore } from "../../../context/AppContext";
@@ -19,7 +19,10 @@ import { HubShell, Vehicle, type HubTab } from "./HubShell";
 import { Hero, HubSection, type HomeHero } from "./ManagerHome";
 import { personItems, type RouteRow } from "./DriverPage";
 import { MissionTimeline, type TimelineItem } from "./MissionTimeline";
-import { Earned, OperationInfo, OperationResults, earnings, jobIdsOf } from "./OperationSheets";
+import { OperationDesk } from "../../operations/OperationDesk";
+import type { OperationTab } from "../../operations/OperationSheet";
+import { OperationHistory } from "./OperationHistory";
+import { Earned, OperationOpen, earnings, jobIdsOf } from "./OperationSheets";
 import { DeadlineLane, TrackBody, shortWork } from "./people";
 import { useRides } from "./Ride";
 import { listenNote, spokenText, useCompanyJobs, useNow, useStar } from "./shared";
@@ -39,7 +42,7 @@ export function lastDays(trips: readonly unknown[], today: number) {
 export function DriverHub({ companyName, simulator, onVoice }: { companyName: string; simulator: string; onVoice: () => void }) {
   const navigate = useNavigate(), { currentUser, activeCompanyId } = useSessionStore(), uid = String(currentUser?.id || ""), companyId = String(activeCompanyId || "");
   const api = useAutomaticOperations(), company = useCompanyJobs(companyId), { contracts, vehicles } = useOperationalStore(), now = useNow(), voice = useOverviewModel();
-  const [area, setArea] = useState<Area>("home"), [settings, setSettings] = useState(false), [sheet, setSheet] = useState<{ kind: "info" | "results"; item: TimelineItem } | null>(null);
+  const [area, setArea] = useState<Area>("home"), [past, setPast] = useState(""), [settings, setSettings] = useState(false), [sheet, setSheet] = useState<{ start: OperationTab; item: TimelineItem } | null>(null);
   const jobs = useMemo(() => company.filter((job) => driverOf(job) === uid), [company, uid]);
   const stalled = new Map((assistantRuntime.situation()?.cards || []).filter((c) => c.kind === "stalled" && c.sinceMs).map((c) => [c.entityId, c.sinceMs!] as const)), stalledKey = [...stalled].join();
   const me = useMemo(() => board({ drivers: [{ id: uid, name: String(currentUser?.name || "Motorista") }], jobs, now, stalled })[0], [jobs, uid, currentUser?.name, now, stalledKey]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -85,24 +88,25 @@ export function DriverHub({ companyName, simulator, onVoice }: { companyName: st
 
   // Minha rota: a mesma linha do tempo da empresa, só com a pessoa aberta.
   const rows = useMemo<RouteRow[]>(() => (view?.items || []).filter((r) => view!.queues.some((q) => q.id === r.queueId)).map((r) => ({ id: r.id, key: r.queueId + r.id, kind: kindOf(r), name: shortWork(r.name), trips: r.totalDeliveries, days: r.deadlineDays, state: r.state, issue: r.issue, ...(view!.queues.length > 1 ? { mission: view!.queues.find((q) => q.id === r.queueId)?.name } : {}) })), [view, contracts]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const items = personItems(rows, me).map((x) => (x.state === "next" && ready ? { ...x, note: "Pronta para iniciar" } : x)), loose = !!me.job && !items.some((x) => x.here.length || (x.state === "next" && me.state === "wait"));
+  const items = personItems(rows, me).filter((x) => x.state !== "done" || !finished.some((job) => String(job.contractId || job.contratoId || "") === x.row.id)).map((x) => (x.state === "next" && ready ? { ...x, note: "Pronta para iniciar" } : x)), loose = !!me.job && !items.some((x) => x.here.length || (x.state === "next" && me.state === "wait"));
   const routePage = <div className="iw-wide">{(!rows.length || loose) && (work || <div className="nk-card"><p className="ni-empty">Nenhuma operação na sua rota ainda.</p></div>)}
     {queue && view?.reason !== "running" && queue.items.length > 0 && <div className="iw-queue"><AutomaticDriverQueue /></div>}
-    {rows.length > 0 && <MissionTimeline items={items} now={now} photoOf={photoOf} onInfo={(item) => setSheet({ kind: "info", item })} onResults={(item) => setSheet({ kind: "results", item })} />}</div>;
+    {rows.length > 0 && <MissionTimeline items={items} now={now} photoOf={photoOf} onInfo={(item) => setSheet({ start: "info", item })} onResults={(item) => setSheet({ start: "results", item })} />}
+    {finished.length > 0 && <OperationHistory own jobs={jobs} now={now} />}</div>;
 
   const made = finished.reduce((n, job) => n + (Number(job.progress) || 0), 0) + (me.job ? me.done : 0), earned = area === "results" ? earnings(last, historicoTrips || []) : [];
   const early = (job: (typeof last)[number]) => { const { dueMs, completedMs } = workTiming(job); return dueMs == null || completedMs == null ? completedMs != null && dayLabel(completedMs) : completedMs <= dueMs ? `${span(dueMs - completedMs)} antes do prazo` : `${span(completedMs - dueMs)} depois do prazo`; };
   const results = <div className="iw-single"><HubSection title="Minha evolução" /><div className="nk-card iw-head"><dl className="iw-nums"><div><dt>Viagens</dt><dd className="nk-num">{made}</dd></div><div><dt>Operações</dt><dd className="nk-num">{finished.length}</dd></div>
       <div><dt>Ganhos no jogo</dt><dd className="nk-num is-gain">{loading && !earned.length ? <small>Conferindo…</small> : <Earned groups={earned} />}</dd></div></dl>{finished.length > LAST && <p className="iw-meta">Ganhos das últimas {LAST} operações</p>}</div>
-    <HubSection title="Operações concluídas" action={{ label: "Ver tudo", onClick: () => navigate("/driver/history") }} /><div className="nk-card">{last.map((job) => { const n = Number(job.progress) || 0, late = completedOnTimeOf(job) === false; return <div key={String(job.id)} className="nk-row iw-result"><Check size={21} strokeWidth={2.4} aria-hidden="true" /><span className="nk-grow"><b>{shortWork(workNameOf(job))}</b><small>{n > 0 && `${plural(n, "viagem", "viagens")}. `}<span className={late ? "nk-wa" : undefined}>{early(job)}</span></small></span><b><Earned groups={earnings([job], historicoTrips || [])} /></b></div>; })}
+    <HubSection title="Operações concluídas" action={{ label: "Ver tudo", onClick: () => navigate("/driver/history") }} /><div className="nk-card">{last.map((job) => { const n = Number(job.progress) || 0, late = completedOnTimeOf(job) === false; return <button type="button" onClick={() => setPast(String(job.id))} key={String(job.id)} className="nk-row iw-result"><Check size={21} strokeWidth={2.4} aria-hidden="true" /><span className="nk-grow"><b>{shortWork(workNameOf(job))}</b><small>{n > 0 && `${plural(n, "viagem", "viagens")}. `}<span className={late ? "nk-wa" : undefined}>{early(job)}</span></small></span><b><Earned groups={earnings([job], historicoTrips || [])} /></b><ChevronRight size={18} aria-hidden="true" /></button>; })}
       {!last.length && <p className="ni-empty">Nenhuma operação concluída ainda.</p>}</div></div>;
 
   const lights = me.job && me.state !== "wait" && me.state !== "ready" ? [{ id: uid, stopped: me.state === "idle" }] : [];
   return <HubShell page="home" detail={false} busy={false} lights={lights} pin={me.state === "idle" ? { text: statusLine(me, now), onClick: go.onClick } : null}
-    frame={{ role: "Motorista", tabs: TABS, area, onArea: (id) => { setArea(id as Area); window.scrollTo(0, 0); }, star, companyName, simulator, speaking: voice.speaking, canListen: voice.showListen, onListen: () => { if (!voice.speaking) setArea("home"); voice.listen(); }, onSettings: () => setSettings(true), covered: settings || !!sheet }}>
+    frame={{ role: "Motorista", tabs: TABS, area, onArea: (id) => { setArea(id as Area); window.scrollTo(0, 0); }, star, companyName, simulator, speaking: voice.speaking, canListen: voice.showListen, onListen: () => { if (!voice.speaking) setArea("home"); voice.listen(); }, onSettings: () => setSettings(true), covered: settings || !!sheet || !!past }}>
     <div className="iw-page" data-page={area} key={area}>{area === "home" ? home : area === "route" ? routePage : area === "activity" ? <ActivityView items={activity} /> : results}</div>
-    {sheet?.kind === "info" && <OperationInfo item={sheet.item} vehicles={sheet.item.here.length && vehicle ? [vehicle] : []} onClose={() => setSheet(null)} />}
-    {sheet?.kind === "results" && <OperationResults item={sheet.item} jobs={jobs} team={1} who={me.name} companyId={companyId} uid={uid} onClose={() => setSheet(null)} />}
+    {sheet && <OperationOpen own item={sheet.item} start={sheet.start} jobs={jobs} now={now} companyId={companyId} uid={uid} context={sheet.item.row.mission} vehicles={sheet.item.here.length && vehicle ? [vehicle] : []} onClose={() => setSheet(null)} />}
+    {past && <OperationDesk own jobId={past} start="results" now={now} onClose={() => setPast("")} />}
     {settings && <HubSettings role="driver" onClose={() => setSettings(false)} onVoice={() => { setSettings(false); onVoice(); }} links={[{ icon: <MessageSquare size={20} />, title: "Conversar com a empresa", onClick: () => navigate("/driver/chat") }, { icon: <Trophy size={20} />, title: "Recompensas", onClick: () => navigate("/driver/recompensas") }, { icon: <History size={20} />, title: "Histórico de viagens", onClick: () => navigate("/driver/history") }]} />}
   </HubShell>;
 }

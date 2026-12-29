@@ -1,0 +1,5 @@
+/* foto do veículo do motorista (ou o desenho 3D do tipo), na página do Intelligence e nas folhas de operação */
+.iw-shot { position: relative; flex: none; display: grid; place-items: center; width: 92px; height: 60px; overflow: hidden; border: 1px solid var(--nk-ed); border-radius: 9px; background: radial-gradient(circle at 50% 78%,rgba(25,227,214,.15),transparent 66%),#11181a; color: var(--nk-mu); }
+.iw-shot-in { width: 100%; height: 100%; display: grid; place-items: center; }
+.iw-shot img.object-cover { width: 100%; height: 100%; object-fit: cover; }
+html[data-nvu-desktop] .iw-shot { width: 104px; height: 68px; }

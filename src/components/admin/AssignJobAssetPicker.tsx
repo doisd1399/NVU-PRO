@@ -1,10 +1,11 @@
 import { operationTitle } from "../../lib/missionOperation";
-import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ClipboardList, CalendarDays, ChevronDown, ChevronUp, Folder, FolderOpen, KeyRound, Package, Search, Truck, Users, X } from "lucide-react";
 import { useOptionalAutomaticOperations } from "../../contexts/AutomaticOperationsProvider";
 import { orderOperationalContracts, orderOperationalFolders } from "../../lib/operationalQueueOrder";
 import { registerOptionModal } from "../../lib/optionModalStack";
+import { NightSheets } from "../common/nightSheets";
 import "./AssignmentWorkspace.css";
 
 type PickerKind = "contract" | "vehicle";
@@ -76,7 +77,7 @@ export function AssignJobAssetPicker({
   kind, open, selectedId, contracts = [], sequences = [], vehicles = [], trailers = [],
   vehicleUsageById, currentId, onClose, onSelect,
 }: Props) {
-  const automatic = useOptionalAutomaticOperations();
+  const automatic = useOptionalAutomaticOperations(), night = useContext(NightSheets);
   const id = useId();
   const [search, setSearch] = useState("");
   const [draftId, setDraftId] = useState(selectedId);
@@ -225,7 +226,7 @@ export function AssignJobAssetPicker({
   };
 
   return createPortal(
-    <div className="nvu-assignment-theme nvu-assign-picker-overlay"
+    <div className={`nvu-assignment-theme nvu-assign-picker-overlay${night ? " dark nvu-night" : ""}`}
       style={headerOffset == null ? undefined : { "--assignment-header-offset": headerOffset + "px" } as React.CSSProperties}
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section ref={dialogRef} className="nvu-assignment-panel nvu-assign-picker-dialog"

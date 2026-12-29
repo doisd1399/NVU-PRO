@@ -1,0 +1,77 @@
+/* Folha de operação (informações e resultados) no visual do NVU Intelligence, igual em todo o app e em qualquer tema. */
+.nvu-night .nk.nvu-opx { --nk-btn: linear-gradient(180deg,#fff,#d9e4e4 48%,#c3d2d2); --nk-bt: #0d1414; }
+html:root body > .nvu-night.nvu-voice-sheet-overlay .nvu-voice-sheet.nk-sheet.nvu-opx,
+html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > .nvu-night.nvu-voice-sheet-overlay .nvu-voice-sheet.nvu-gx-sheet.nk-sheet.nvu-opx {
+  clip-path: none; border: 0; border-top: 1px solid rgba(40,205,195,.38); border-radius: 22px 22px 0 0 !important; background: linear-gradient(180deg,#232829,#171b1c) !important; color: var(--nk-tx);
+}
+@media (min-width: 600px) {
+  html:root body > .nvu-night.nvu-voice-sheet-overlay .nvu-voice-sheet.nk-sheet.nvu-opx,
+  html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > .nvu-night.nvu-voice-sheet-overlay .nvu-voice-sheet.nvu-gx-sheet.nk-sheet.nvu-opx { max-width: 500px; border: 1px solid rgba(40,205,195,.38); border-radius: 16px !important; }
+}
+/* as janelas de cada opção abrem por cima da folha */
+.nvu-night.nvu-central-overlay { z-index: 12600; }
+.nvu-night.nvu-assign-picker-overlay { z-index: 12700;
+  --nvu-surface: #1d2223; --nvu-page: #101314; --nvu-strip: #262d2e; --nvu-text: #f2f5f5; --nvu-muted: #b4bfc0; --nvu-line: #343c3e; --nvu-control-line: #5d696b;
+  --assignment-paper: #1d2223; --assignment-page: rgba(8,11,12,.94); --assignment-soft: #262d2e; --assignment-text: #f2f5f5; --assignment-muted: #b4bfc0; --assignment-line: #343c3e; --assignment-control-line: #5d696b; --assignment-action: #19e3d6; --assignment-selected: #203133; --assignment-selected-line: #28cdc3; }
+.nvu-night.nvu-assign-picker-overlay :is(h2,h3,b,strong) { color: #f2f5f5; }
+html:root body .nvu-night.nvu-central-overlay .nvu-central-dialog > header :is(h2,h2 *,button) { color: #f2f5f5 !important; }
+html:root body .nvu-night.nvu-central-overlay .nvu-central-dialog:not(.nvu-central-sheet) { border: 1px solid rgba(40,205,195,.38); box-shadow: 0 18px 50px rgba(0,0,0,.6); }
+
+.nvu-opx-body { display: grid; gap: 14px; min-width: 0; }
+.nvu-opx-body > * { min-width: 0; }
+.nk .nvu-opx-tabs { margin: 0; }
+.nvu-opx-hero { display: flex; align-items: center; gap: 14px; }
+.nvu-opx .nvu-opx-hero .iw-shot { width: 128px; height: 84px; }
+.nvu-opx-hero small { display: block; color: var(--nk-mu); font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.nk .nvu-opx-hero .nk-h { margin: 1px 0 3px; font-size: 21px; }
+.nk .nvu-opx-hero .nk-tag { display: inline-block; margin-top: 7px; }
+
+.nvu-opx-person { display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 0; border-block: 1px solid var(--nk-ed); text-align: left; }
+.nk .nvu-opx-person { padding: 10px 0; border-block: 1px solid var(--nk-ed); }
+.nvu-opx-person b { display: block; font-size: 15.5px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.nvu-opx-person small { display: block; color: var(--nk-mu); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.nvu-opx-person > svg { flex: none; color: var(--nk-mu); }
+.nvu-opx-people > .nvu-opx-person + .nvu-opx-person { border-top: 0; } .nk .nvu-opx-people > .nk-sec { margin: 0 0 8px; }
+.nvu-opx-face { flex: none; display: grid; place-items: center; width: 40px; height: 40px; overflow: hidden; border-radius: 50%; background: #2b3334; color: #fff; font-size: 13px; font-weight: 700; }
+.nvu-opx-face img { width: 100%; height: 100%; object-fit: cover; }
+
+.nvu-opx-go { display: grid; gap: 7px; }
+.nk .nvu-opx-go > p { display: flex; align-items: baseline; gap: 6px; color: var(--nk-mu); font-size: 14.5px; }
+.nk .nvu-opx-go .nk-num { font-size: 25px; }
+.nvu-opx-go em { margin-left: auto; font-style: normal; font-weight: 700; color: var(--nk-tx); }
+.nvu-opx .nk-bar.is-warn > i { background: linear-gradient(90deg,#7a4512,var(--nk-wa)); }
+
+.nvu-opx-facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 16px; }
+.nvu-opx-facts > div { min-width: 0; padding: 10px 0; border-top: 1px solid var(--nk-ed); }
+.nvu-opx-facts > [data-wide] { grid-column: 1 / -1; }
+.nvu-opx-facts dt { color: var(--nk-mu); font-size: 13px; }
+.nk .nvu-opx-facts dd { margin: 1px 0 0; font-size: 15.5px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.nvu-opx-facts dd > small { display: block; color: var(--nk-mu); font-size: 13px; font-weight: 500; }
+.nvu-opx-facts dd[data-tone="gain"] { color: #a6cc3c; } .nvu-opx-facts dd[data-tone="warn"] { color: var(--nk-wa); }
+.nk .nvu-opx-note { padding: 10px 12px; border-left: 3px solid var(--nk-wa); background: var(--nk-wf); font-size: 14px; }
+.nk .nvu-opx-results > .nvu-opx-note { margin-top: 12px; border-color: var(--nk-ed); background: var(--nk-in); color: var(--nk-mu); font-size: 13.5px; }
+
+.nvu-opx-acts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+.nvu-opx-acts.is-odd > :last-child { grid-column: 1 / -1; }
+.nk .nvu-opx-acts > .nk-btn2 { width: 100%; margin: 0; min-height: 50px; justify-content: flex-start; padding: 6px 12px; line-height: 1.2; text-align: left; }
+.nvu-opx-acts > button > svg { flex: none; color: var(--nk-teal); }
+.nk .nvu-opx-acts > .is-danger { --e: color-mix(in srgb,var(--nk-re) 45%,transparent); color: var(--nk-re); } .nvu-opx-acts > .is-danger > svg { color: var(--nk-re); }
+
+.nvu-opx-earned { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; margin-bottom: 9px; }
+.nvu-opx-earned small { display: block; margin-bottom: 4px; color: var(--nk-mu); font-size: 13.5px; }
+.nk .nvu-opx-earned > span:first-child .nk-num { font-size: 31px; color: #a6cc3c; overflow-wrap: anywhere; } .nk .nvu-opx-earned > span:last-child:not(:first-child) { flex: none; text-align: right; }
+.nk :is(.nvu-opx-results, .nvu-opx-three) .nvu-opx-facts { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 0 12px; } .nk .nvu-opx-results .nvu-opx-facts { margin-top: 12px; }
+.nk .nvu-opx-body > .nk-sec { margin: 4px 0 -4px; }
+.nk .nvu-opx-results .nvu-opx-facts dd { font-size: 14.5px; }
+.nk .nvu-opx-results .nk-sec { margin: 14px 0 10px; }
+.nvu-opx-bars { display: flex; align-items: flex-end; gap: 5px; height: 104px; }
+.nvu-opx-bars > span { flex: 1 1 0; min-width: 0; max-width: 46px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; text-align: center; }
+.nvu-opx-bars i { display: block; min-height: 4px; border-radius: 3px 3px 0 0; background: linear-gradient(180deg,#2f7f7c,#1f4d4d); } .nvu-opx-bars [data-best] > i { background: linear-gradient(180deg,#19e3d6,#0fb8ad); }
+.nvu-opx-bars small { color: var(--nk-mu); font-size: 12px; line-height: 1; } .nvu-opx-bars [data-best] > small { color: var(--nk-teal); font-weight: 700; }
+.nvu-opx-bars[data-many] { gap: 2px; } .nvu-opx-bars[data-many] small { display: none; }
+.nvu-opx-trips > li { display: flex; align-items: center; gap: 12px; min-height: 44px; border-top: 1px solid var(--nk-ed); font-size: 14.5px; } .nvu-opx-trips > li:first-child { border-top: 0; }
+.nvu-opx-trips > li > i { flex: none; width: 26px; color: var(--nk-mu); font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.nvu-opx-trips > li > b { font-weight: 700; color: #a6cc3c; white-space: nowrap; } .nvu-opx-trips small { display: block; color: var(--nk-mu); font-size: 13px; }
+.nk .nvu-opx-all { width: 100%; }
+.nk .nvu-opx-empty { padding: 14px 0; color: var(--nk-mu); font-size: 14.5px; }
+@media (max-width: 359px) { .nvu-opx .nvu-opx-hero .iw-shot { width: 104px; height: 70px; } }

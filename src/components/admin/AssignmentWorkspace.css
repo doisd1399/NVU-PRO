@@ -12,7 +12,7 @@
   --assignment-selected-line: #7cae9f;
   color: var(--assignment-text);
 }
-.dark .nvu-assignment-theme, .dark .nvu-assignment-page {
+.dark .nvu-assignment-theme, .nvu-night.nvu-assignment-theme, .dark .nvu-assignment-page {
   --assignment-muted: var(--nvu-muted, #c4c7ca);
   --assignment-line: var(--nvu-line, #3a3d40);
   --assignment-control-line: var(--nvu-control-line, #6e7378);

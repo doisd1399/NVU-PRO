@@ -1,6 +1,7 @@
-import React, { useEffect, useId, useRef } from "react";
+import React, { useContext, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { NightSheets } from "../../common/nightSheets";
 import { registerOptionModal } from "../../../lib/optionModalStack";
 
 /** Shares Android Back, scroll lock and focus ownership with the app's pickers. */
@@ -13,7 +14,7 @@ export function ManagementDialog({ title, onClose, children, variant = "dialog",
   /** "rota": visual do Painel Sênior (grafite, títulos Saira, placas chanfradas — SeniorRota.css). */
   skin?: "rota";
 }) {
-  const id = useId();
+  const id = useId(), night = useContext(NightSheets);
   const ref = useRef<HTMLElement>(null);
   const close = useRef(onClose);
   close.current = busy ? () => undefined : onClose;
@@ -52,7 +53,7 @@ export function ManagementDialog({ title, onClose, children, variant = "dialog",
     };
   }, []);
   return createPortal(
-    <div className={`nvu-central-palette nvu-central-overlay${variant === "sheet" ? " nvu-central-overlay-sheet" : ""}${skin === "rota" ? " nvu-rota" : ""}`} onClick={event => {
+    <div className={`nvu-central-palette nvu-central-overlay${variant === "sheet" ? " nvu-central-overlay-sheet" : ""}${skin === "rota" ? " nvu-rota" : ""}${night ? " dark nvu-night" : ""}`} onClick={event => {
       if (event.target === event.currentTarget && !busy) onClose();
     }}>
       <section ref={ref} className={`nvu-central-dialog${variant === "sheet" ? " nvu-central-sheet" : ""}`} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}>

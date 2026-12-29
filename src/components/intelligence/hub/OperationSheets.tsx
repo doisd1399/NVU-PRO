@@ -1,31 +1,22 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { labels, type TripReward } from "../../../../functions/src/intelligenceModel";
+import { useOperationalStore } from "../../../context/AppContext";
+import { useCompanyStore } from "../../../context/CompanyContext";
 import { useTripHistory } from "../../../hooks/useTripHistory";
 import { selectCanonicalOperationTrips } from "../../../lib/currentOperation";
 import { workTiming, type Row } from "../../../lib/assistant/appFacts";
 import { driverOf } from "../../../lib/intelligenceBoard";
+import { applySimulatorCurrencyContext, normalizeTrip } from "../../../lib/metricsEngine";
 import { formatHistoryMoney } from "../../../lib/tripMoneyPresentation";
 import { summarizeTripMoney } from "../../../lib/tripMoneySummary";
-import { Sheet } from "../../AssistantPanels";
+import { OperationDesk } from "../../operations/OperationDesk";
+import { payFacts } from "../../operations/payFacts";
+import { OperationPeople, OperationSheet, type OperationFact, type OperationTab } from "../../operations/OperationSheet";
 import { pad, plural } from "../missionDraft";
-import { Vehicle } from "./HubShell";
+import type { PhotoOf } from "./people";
 import type { TimelineItem } from "./MissionTimeline";
 
-const SHEET = "nvu-gx-sheet nk nk-sheet iw-sheet";
-type Line = [label: string, value: React.ReactNode, tone?: string];
-const Lines = ({ rows }: { rows: Line[] }) => <dl className="iw-kv">{rows.map(([label, value, tone]) => <div key={label}><dt>{label}</dt><dd className={tone}>{value}</dd></div>)}</dl>;
-const money = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-
-/** Os números combinados com o cliente e a empresa. O prazo é do cliente: aqui só se lê. */
-export function OperationInfo({ item, vehicles, pay, onClose, children }: { item: TimelineItem; vehicles?: string[]; /** null = sem pagamento; undefined = não informado aqui */ pay?: TripReward | null; onClose: () => void; children?: React.ReactNode }) {
-  const { row, n } = item, rows: Line[] = [["Operação", `${pad(n)} · ${row.name}`]];
-  if (row.kind) rows.push(["Transporte", labels[row.kind]]);
-  if (row.trips) rows.push(["Viagens", row.trips]); if (row.days) rows.push(["Prazo", plural(row.days, "dia", "dias")]);
-  if (vehicles?.length) rows.push([vehicles.length > 1 ? "Veículos" : "Veículo", vehicles.join(", ")]);
-  if (pay !== undefined) rows.push(["Pix por viagem", pay?.on && pay.cents ? money(pay.cents) : "Sem pagamento"]);
-  if (pay?.floor) rows.push(["Frete no jogo", `R$ ${pay.floor.toLocaleString("pt-BR")} ou mais`]);
-  return <Sheet className={SHEET} title="Informações" onClose={onClose}><div className="iw-info"><Vehicle kind={row.kind} scale={1.8} /></div><Lines rows={rows} />{children}</Sheet>;
-}
+export { payFacts };
 
 /** Só o trabalho mais recente de cada pessoa nesta operação: outros ciclos da mesma missão não se somam. */
 export function operationJobs(jobs: Row[], contractId: string): Row[] {
@@ -41,13 +32,35 @@ export function Earned({ groups }: { groups: ReturnType<typeof earnings> }) {
   return <>{known.length ? known.map((g) => <span key={g.currency} className="iw-earned">{formatHistoryMoney(g.value, g.currency, g.currencyStatus)}</span>) : "–"}</>;
 }
 
-/** O que a operação já rendeu. As viagens só são lidas com a folha aberta. */
-export function OperationResults({ item, jobs, team, who, companyId, uid, companyView = false, onClose }: {
-  item: TimelineItem; jobs: Row[]; /** quantas pessoas fazem a operação */ team: number; /** "equipe" ou o nome de quem está aberto */ who: string; companyId: string; uid: string; companyView?: boolean; onClose: () => void;
-}) {
-  const mine = useMemo(() => operationJobs(jobs, item.row.id), [jobs, item.row.id]), ids = useMemo(() => jobIdsOf(mine), [mine]), goal = (item.row.trips || 0) * team;
-  const { historicoTrips, loading } = useTripHistory(companyId, { userId: uid, companyView, jobIds: ids });
-  const made = Math.min(goal || Infinity, mine.reduce((n, job) => n + (Number(job.progress) || 0), 0)), groups = earnings(mine, historicoTrips || []);
-  const rows: Line[] = [...(team > 1 || who === "equipe" ? [["Concluíram", `${item.done} de ${team}`] as Line] : []), ["Viagens confirmadas", `${made} de ${goal}`], ["Ganhos no jogo", loading && !groups.length ? "Conferindo…" : <Earned groups={groups} />, "is-gain"]];
-  return <Sheet className={SHEET} title="Resultados" subtitle={`${pad(item.n)} · ${item.row.name}, ${who}`} onClose={onClose}><Lines rows={rows} /></Sheet>;
+type Opened = {
+  item: TimelineItem; start: OperationTab; /** trabalhos de quem está sendo visto */ jobs: Row[]; now: number; companyId: string; uid: string; /** o próprio motorista */ own?: boolean;
+  context?: string; pay?: TripReward | null; vehicles?: string[]; returnTo?: string; onClose: () => void; children?: React.ReactNode;
+};
+/** Uma operação de uma pessoa: o trabalho dela, com as opções da gestão. Antes de existir um trabalho, só o que foi combinado. */
+export function OperationOpen({ item, start, jobs, now, own, context, pay, vehicles, returnTo, onClose, children }: Opened) {
+  const job = operationJobs(jobs, item.row.id)[0], used = job && (item.state === "run" || item.state === "done" || job.status === "pending");
+  return used ? <OperationDesk jobId={String(job.id)} start={start} own={own} now={now} returnTo={returnTo} context={context} facts={payFacts(pay)} onClose={onClose}>{children}</OperationDesk>
+    : <OperationSheet onClose={onClose} info={planned(item, { context, pay, vehicles })}>{children}</OperationSheet>;
+}
+const planned = ({ row, n, note, state, done }: TimelineItem, x: { context?: string; pay?: TripReward | null; vehicles?: string[] }) => ({
+  name: row.name, context: x.context || `Operação ${pad(n)}`, kind: row.kind, status: note ? { label: note, tone: "pending" as const } : state === "done" ? { label: "Concluída", tone: "done" as const } : { label: done ? "Em andamento" : "Programada", tone: "pending" as const },
+  facts: [...(row.trips ? [{ label: "Viagens", value: row.trips }] : []), ...(row.days ? [{ label: "Prazo", value: plural(row.days, "dia", "dias") }] : []), ...(row.kind ? [{ label: "Transporte", value: labels[row.kind] }] : []), ...payFacts(x.pay),
+    ...(x.vehicles?.length ? [{ label: x.vehicles.length > 1 ? "Veículos" : "Veículo", value: x.vehicles.join(", "), wide: true }] : [])] as OperationFact[],
+});
+
+/** A operação de uma missão: o combinado, o resultado da equipe e cada motorista, que abre o trabalho dele. */
+export function TeamOperation({ item, start, jobs, now, companyId, uid, context, pay, vehicles, returnTo, team, nameOf, photoOf, onClose, children }: Opened & { /** quantas pessoas fazem a operação */ team: number; nameOf: (id: string) => string; photoOf: PhotoOf }) {
+  const [tab, setTab] = useState(start), [open, setOpen] = useState(""), { companies } = useCompanyStore(), { simulators } = useOperationalStore();
+  const mine = useMemo(() => operationJobs(jobs, item.row.id), [jobs, item.row.id]), ids = useMemo(() => jobIdsOf(mine), [mine]), each = item.row.trips || 0, goal = each * team;
+  // As viagens só são lidas com os resultados à vista.
+  const { historicoTrips, loading } = useTripHistory(companyId, { userId: uid, companyView: true, jobIds: ids, enabled: tab === "results" });
+  const read = useMemo(() => mine.map((job) => { const id = driverOf(job); return { id, job, trips: selectCanonicalOperationTrips(job as never, (historicoTrips || []) as never, id).map((trip) => applySimulatorCurrencyContext(normalizeTrip(trip as never), companies, simulators)) as unknown as Record<string, unknown>[] }; }), [mine, historicoTrips, companies, simulators]);
+  const person = (id: string) => ({ id, name: nameOf(id) || String(mine.find((job) => driverOf(job) === id)?.driverName || "Motorista"), photo: photoOf(id) }), made = (job: Row) => Number(job.progress) || 0, total = mine.reduce((n, job) => n + made(job), 0);
+  if (open) return <OperationDesk jobId={open} now={now} returnTo={returnTo} context={context} facts={payFacts(pay)} onClose={() => setOpen("")}>{children}</OperationDesk>;
+  const base = planned(item, { context, pay, vehicles });
+  return <OperationSheet onClose={onClose} tab={tab} onTab={setTab}
+    info={{ ...base, status: item.state === "run" ? { label: `${item.here.length} em operação`, tone: "active" } : base.status, progress: { done: total, required: goal, percent: goal ? Math.min(100, Math.round(total / goal * 100)) : 0 }, facts: [{ label: "Concluíram", value: `${item.done} de ${team}` }, ...base.facts] }}
+    results={{ trips: read.flatMap((x) => x.trips), required: goal, loading, total: <Earned groups={summarizeTripMoney(read.flatMap((x) => x.trips))} />, people: read.map(({ id, job, trips }) => ({ ...person(id), done: Math.max(made(job), trips.length), total: each, earned: <Earned groups={summarizeTripMoney(trips)} /> })) }}>
+    {mine.length > 0 && <OperationPeople title="Motoristas nesta operação" people={mine.map((job) => { const id = driverOf(job), over = job.status === "completed"; return { ...person(id), note: over ? "Concluiu" : `${made(job)} de ${plural(each, "viagem", "viagens")}`, onOpen: () => setOpen(String(job.id)) }; })} />}
+    {children}</OperationSheet>;
 }

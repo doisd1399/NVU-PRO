@@ -23,7 +23,7 @@
   color: var(--central-text);
   font-family: "Urbanist", system-ui, sans-serif;
 }
-.dark .nvu-central-shell, .dark .nvu-central-page, .dark .nvu-central-palette, .dark [data-nvu-frame~="nvu-central-shell"] {
+.dark .nvu-central-shell, .dark .nvu-central-page, .dark .nvu-central-palette, .nvu-night.nvu-central-palette, .dark [data-nvu-frame~="nvu-central-shell"] {
   --central-track: var(--nvu-track);
   --central-arrow: var(--nvu-line);
   --central-warning: var(--nvu-operation-warning, #ff8800);

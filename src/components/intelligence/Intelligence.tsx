@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, ChevronDown, History, Pause, Pencil, Play, Plus, Trash2, TriangleAlert, Truck, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, History, Pause, Pencil, Play, Plus, Trash2, TriangleAlert, Truck, Wallet, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAutomaticOperations } from "../../contexts/AutomaticOperationsProvider";
@@ -15,8 +15,8 @@ import { DesktopSteps } from "../desktop/DesktopExtras";
 import { Vehicle3D, VehicleTypeSheet, VehicleTypeTiles } from "../fleet/VehicleType";
 import { OperationalQueuesManager } from "../admin/OperationalQueuesManager";
 import { queueError } from "../operations/OperationalQueueUI";
-import { orderQueueContracts, queueApplies, type OperationalQueue, type QueueCatalog } from "../../../functions/src/operationalQueueModel";
-import { bodyLabel, kinds, labels, type FleetRule, type Transport } from "../../../functions/src/intelligenceModel";
+import { orderQueueContracts, queueApplies, rewardsOf, type OperationalQueue, type QueueCatalog } from "../../../functions/src/operationalQueueModel";
+import { bodyLabel, kinds, labels, type FleetRule, type Transport, type TripReward } from "../../../functions/src/intelligenceModel";
 import { KindCounts, LinkRow, Pick, Segments, Stepper, Stop, SwitchRow } from "./parts";
 import { initial, MAX_OPERATIONS, move, pad, plural, toggle, type Draft } from "./missionDraft";
 import { MissionWizard } from "./MissionWizard";
@@ -28,7 +28,7 @@ import { HubSection } from "./hub/ManagerHome";
 import { DriverPage, type RouteRow } from "./hub/DriverPage";
 import { contractIdOf, MissionHead, MissionPage, MissionsArea, vehicleNames, type HubKit, type MissionRow, type MissionView } from "./hub/Missions";
 import { AddOperations, DriversEditor, EDIT_TABS, offeredKinds, type EditTab, type NewOperations, type Participants } from "./hub/MissionEditor";
-import { EditOperation, MissionPayments, Overview, fmt, total, game, type LiveChange, type LiveRow } from "./MissionRewards";
+import { EditOperation, JobPayment, MissionPayments, Overview, fmt, total, game, type LiveChange, type LiveRow } from "./MissionRewards";
 
 type Page = "home" | "edit" | "progress" | "types" | { mission: string; edit?: boolean };
 
@@ -183,11 +183,11 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
   if (!catalog) return shell(null);
 
   const cat = catalog;
-  /** O servidor já aceita mudar repetição, novos aprovados e transportes de uma missão criada. */
-  const complete = cat.missionEditVersion === 1, missions = queuesOf(cat);
+  /** `complete`, `paysAll`: o servidor já aceita mudar repetição, novos aprovados e transportes de uma missão criada. */
+  const complete = cat.missionEditVersion === 1, paysAll = cat.tripRewardsVersion === 1, missions = queuesOf(cat);
   const folder = (q: OperationalQueue) => cat.folders.find((f) => f.id === q.folderId);
   const nameOf = (q: OperationalQueue) => folder(q)?.name || "Missão";
-  const rowsOf = (q: OperationalQueue): MissionRow[] => ordersOf(cat, q).map((c) => ({ id: c.id, pay: q.mission?.rewards?.[c.id], kind: kindOfContract(c), name: shortName(c.name), trips: c.totalDeliveries, days: c.deadlineDays }));
+  const rowsOf = (q: OperationalQueue): MissionRow[] => ordersOf(cat, q).map((c) => ({ id: c.id, pay: rewardsOf(q)[c.id], kind: kindOfContract(c), name: shortName(c.name), trips: c.totalDeliveries, days: c.deadlineDays }));
   const peopleOf = (q: OperationalQueue) => cat.drivers.filter((d) => queueApplies(q, d.id)).length;
   const untyped = cat.vehicles.filter((v) => !typeOf(v.id));
   const save = (action: string, input: object) => api.save({ action, ...input, expectedRevision: (live.current || cat).configRevision });
@@ -284,13 +284,24 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
     } finally { setSaving(""); }
     progress.clear(); await load(); toast.success("Alterações salvas."); done();
   });
+  /** Trabalho avulso, aguardando início ou em andamento: o valor vale das próximas viagens em diante. */
+  const loosePay = (job?: Record<string, any> | null) => {
+    if (!job || !paysAll || job.partnership === true || job.partnershipId) return undefined;
+    const pay = (job.tripReward || null) as TripReward | null, contract = cat.contracts.find((c) => c.id === (job.contractId || job.contratoId));
+    const row: LiveRow = { id: String(job.id), index: 1, kind: (contract && kindOfContract(contract)) || undefined, name: shortName(String(job.contractName || contract?.name || "")), trips: Number(job.totalDeliveries || contract?.totalDeliveries) || 1, days: Number(contract?.deadlineDays) || 1, pay: pay || undefined };
+    return { pay, edit: <JobPayment row={row} busy={saving} save={([change], done) => void run(async () => {
+      setSaving("Salvando…");
+      try { await save("jobReward", { jobId: row.id, pay: change.pay }); } finally { setSaving(""); }
+      await load(); toast.success("Pagamento salvo."); done();
+    })} /> };
+  };
   const setState = (q: OperationalQueue) => update("setState", { queueId: q.id, state: q.state === "active" ? "paused" : "active" });
   const sortMissions = (from: number, to: number) => {
     order.moveQueues(move(missions.map((x) => x.id), from, to));
   };
   const views: MissionView[] = missions.map((q) => ({ queue: q, name: nameOf(q), rows: rowsOf(q), team: peopleOf(q) }));
   const vehicleName = (id: string) => cat.vehicles.find((v) => v.id === id)?.name;
-  const liveOf = (m: MissionView): LiveRow[] => m.rows.flatMap((r, i) => r.trips && r.days && (r.kind || !m.queue.mission) ? [{ id: r.id, index: i + 1, kind: r.kind, name: r.name, trips: r.trips, days: r.days, pay: r.pay, plain: !m.queue.mission }] : []);
+  const liveOf = (m: MissionView): LiveRow[] => m.rows.flatMap((r, i) => r.trips && r.days && (r.kind || !m.queue.mission) ? [{ id: r.id, index: i + 1, kind: r.kind, name: r.name, trips: r.trips, days: r.days, pay: r.pay, plain: !m.queue.mission && !paysAll }] : []);
   /** Operação com rotas definidas (origem e destino de cada viagem) é editada no formulário dela, onde as rotas aparecem. */
   const editor = (m: MissionView, id: string, label?: string) => cat.contracts.find((c) => c.id === id)?.mode === "detailed"
     ? <button type="button" className={label ? "nk-cut nk-btn2 ni-gap" : "nk-icon editop"} aria-label={`Editar operação ${pad(m.rows.findIndex((r) => r.id === id) + 1)}, ${m.rows.find((r) => r.id === id)?.name || ""}`} onClick={() => navigate(`/admin/contract/${id}/edit`)}><Pencil size={label ? 17 : 18} />{label}</button>
@@ -306,7 +317,9 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
     const { queue: q, rows } = m, change = (changes: LiveChange[], done: () => void) => saveOperations(q, changes, done);
     const on = (id: string) => kit.people.filter((p) => p.job && contractIdOf(p) === id).length, offered = offeredKinds(cat, q, bus, typeOf, complete);
     const doing = (id: string) => { const p = kit.people.find((x) => x.id === id), row = p?.job ? rows.find((x) => x.id === contractIdOf(p)) : undefined; return p && row ? `${row.name}, ${p.done} de ${plural(p.total || row.trips || 0, "viagem", "viagens")}` : ""; };
-    const operations = <><HubSection title="Operações" note={order.noteFor(q.id) || plural(rows.length, "operação", "operações")} />
+    const live = liveOf(m), paid = live.filter((r) => r.pay?.on && r.pay.cents).length, canPay = live.length > 0 && !live[0].plain;
+    const operations = <>{canPay && <div className="nk-card ni-gap"><LinkRow icon={<Wallet size={20} />} title="Pagamento por viagem" hint={paid ? `${paid} de ${plural(live.length, "operação", "operações")} com Pix` : "Defina quanto o motorista recebe"} onClick={() => setTab("plan")} /></div>}
+      <HubSection title="Operações" note={order.noteFor(q.id) || plural(rows.length, "operação", "operações")} />
       <button type="button" className="nk-cut nk-btn2 iw-add-open" onClick={() => setAdding(true)}><Plus size={18} />Adicionar operação</button>
       {rows.length > 1 && <p className="nk-mu ni-tip"><span>Arraste para mudar a ordem de envio.</span><span>A nova ordem é salva sozinha.</span></p>}
       <div className="nk-card"><Sortable className="ni-route" label="Operações da missão" disabled={rows.length < 2} onMove={(from, to) => order.moveOperations(q.id, move(rows.map((r) => r.id), from, to))}>{rows.map((r, i) =>
@@ -316,8 +329,9 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
           {rows.length > 1 && <button type="button" className="nk-icon iw-drop" aria-label={`Remover operação ${pad(i + 1)}, ${r.name}`} onClick={() => removeOperation(q, r, on(r.id))}><Trash2 size={18} /></button>}</Stop>)}</Sortable></div></>;
     const drivers = <DriversEditor key={JSON.stringify([q.id, q.audience, q.driverIds, q.mission?.newcomers])} queue={q} drivers={cat.drivers} photoOf={photoOf} doing={doing} complete={complete} onSave={(p) => saveDrivers(q, p)} />;
     const planning = <>
+      {canPay && <MissionPayments rows={live} busy={saving} save={change} />}
       {complete && q.mission && <><HubSection title="Ao terminar" /><div className="nk-card"><SwitchRow title="Repetir ao terminar" hint="Todas as missões criadas aqui recomeçam em um novo ciclo" on={!!cat.settings.plan?.repeat} onChange={(repeat) => update("missionEdit", { queueId: q.id, repeat })} /></div></>}
-      {q.mission ? <><MissionFleet key={q.id + JSON.stringify(q.mission.fleet)} queue={q} catalog={cat} typeOf={typeOf} setType={setType} save={update} /><MissionPayments rows={liveOf(m)} busy={saving} save={change} /></>
+      {q.mission ? <><MissionFleet key={q.id + JSON.stringify(q.mission.fleet)} queue={q} catalog={cat} typeOf={typeOf} setType={setType} save={update} /></>
         : <><HubSection title="Veículos" /><div className="nk-card"><LinkRow icon={<Truck size={20} />} title="Veículos liberados" hint="Valem para todas as filas montadas na Central" onClick={() => setLegacy(true)} /></div></>}</>;
     // Na tela larga as operações ficam sempre à vista, com motoristas e planejamento ao lado.
     const side: EditTab = wide && tab === "operations" ? "drivers" : tab, body = side === "operations" ? operations : side === "drivers" ? drivers : planning;
@@ -333,7 +347,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
     const data = progress.view, info = data?.intelligence, driverId = progress.driverId, person = kit.people.find((p) => p.id === driverId);
     if (!person) return <div className="nk-card"><p className="ni-empty">Aguardando o primeiro motorista.</p></div>;
     /** Antes da primeira resposta a rota vem do plano e dos trabalhos que o app já tem; depois vale a do servidor. */
-    const known = data ? null : planOf(cat, driverId, kit.jobs).finished, payOf = (id: string) => missions.find((q) => q.mission?.rewards?.[id])?.mission?.rewards?.[id];
+    const known = data ? null : planOf(cat, driverId, kit.jobs).finished, payOf = (id: string) => rewardsOf(missions.find((q) => rewardsOf(q)[id]))[id];
     const own = missions.filter((q) => queueApplies(q, driverId)), active = own.filter((q) => q.state === "active"), mine = active.length ? active : own;
     /** Missão que não inclui a pessoa, mas em que ela trabalha por envio direto: aparece o que já fez e o que faz agora. */
     const extra = missions.filter((q) => !own.includes(q) && missionTeam(q, new Set(ordersOf(cat, q).map((c) => c.id)), [person]).length > 0), all = extra.length && !active.length ? extra : [...mine, ...extra], several = all.length > 1, tag = (id: string) => several ? { mission: folderName(cat, id) } : {};
@@ -349,8 +363,9 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
     });
     const locked = info?.choice?.locked ? info.choice : null;
     const vehicles = (row: MissionRow) => { const mine = person.job && contractIdOf(person) === row.id ? vehicleName(String(person.job.vehicleId || "")) : undefined; return mine ? [mine] : vehicleNames(missions.find((q) => ordersOf(cat, q).some((c) => c.id === row.id))?.mission?.fleet, row.kind, vehicleName); };
+    const edit = (row: MissionRow) => { const m = views.find((v) => v.rows.some((r) => r.id === row.id)); return m ? editor(m, row.id, "Editar operação e pagamento") : null; };
     return <>
-      <DriverPage kit={kit} person={person} rows={rows} loading={!data || progress.pending} vehicles={vehicles} meta={!data ? "" : info?.closed ? "Plano encerrado" : info && mine.length && all !== extra ? `${several ? "Missões" : nameOf(mine[0])}, ciclo ${info.cycle}` : all.length ? (several ? plural(all.length, "missão", "missões") : nameOf(all[0])) : "Sem missão atribuída"}>
+      <DriverPage kit={kit} person={person} rows={rows} loading={!data || progress.pending} vehicles={vehicles} editor={edit} loose={loosePay(person.job)} meta={!data ? "" : info?.closed ? "Plano encerrado" : info && mine.length && all !== extra ? `${several ? "Missões" : nameOf(mine[0])}, ciclo ${info.cycle}` : all.length ? (several ? plural(all.length, "missão", "missões") : nameOf(all[0])) : "Sem missão atribuída"}>
         {locked && <div className="nk-card ni-gap"><div className="nk-row"><span><b>{info?.kind ? labels[info.kind] : "Veículo"} fixo: {vehicleName(locked.current || "") || "veículo da missão"}</b><small>Troca livre em {plural(Math.max(1, locked.minimum - locked.count), "operação", "operações")}</small></span>
           <button type="button" className="nk-link" onClick={() => decide("unlock")}>Liberar troca</button></div></div>}
         {data?.reason === "review" && <div className="nk-card ni-gap"><LinkRow icon={<History size={20} />} title="Conferir histórico" hint="Há operações para revisar antes de continuar" onClick={() => setLegacy(true)} /></div>}

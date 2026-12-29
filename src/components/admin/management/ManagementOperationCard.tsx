@@ -24,6 +24,8 @@ export type ManagementOperation = {
   jobStatus?: string;
   /** The driver is no longer an active member of the company: the job was left open when he was removed. */
   driverOutsideCompany?: boolean;
+  /** Tipo do veículo, para o desenho 3D quando não há foto. */
+  transport?: "truck" | "carreta" | "onibus";
   /** Parceria B2P. Contratante: operação lida do documento da parceria (somente leitura). Executora: trabalho próprio com selo. */
   partnership?: { id: string; role: "contractor" | "executor"; contractorName: string; executorName: string; photoUrl?: string };
 };

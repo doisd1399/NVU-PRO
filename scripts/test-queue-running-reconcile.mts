@@ -32,8 +32,9 @@ const app = fs.readFileSync("src/context/AppContext.tsx", "utf8");
 const cancel = app.slice(app.indexOf("const cancelJob = async"), app.indexOf("const changeJobVehicle"));
 assert.ok(cancel.indexOf('status: "cancelled" as const } : job));\n        try {') > 0 && cancel.indexOf('status: "cancelled" as const } : job));\n        try {') < cancel.indexOf('executeManaged({ action: "cancel"'), "optimistic update precedes the command");
 assert.match(cancel, /job\.id === jobId && job\.status === "cancelled" \? previous : job/, "refusal restores the previous job");
-const tab = fs.readFileSync("src/pages/admin/fleet/OperationsTab.tsx", "utf8");
-const confirm = tab.slice(tab.indexOf("const confirmCancel"), tab.indexOf("const pendingDemands"));
-assert.ok(confirm.indexOf("setJobToCancel(null)") < confirm.indexOf("cancelJob(jobId)"), "dialog closes before the command is awaited");
+// The same dialog serves Trabalhos ativos and the NVU Intelligence.
+const tab = fs.readFileSync("src/components/operations/OperationActions.tsx", "utf8");
+const confirm = tab.slice(tab.indexOf("const confirmCancel"), tab.indexOf("return <NightSheets.Provider"));
+assert.ok(confirm.indexOf("close(); onCancelled();") > 0 && confirm.indexOf("close(); onCancelled();") < confirm.indexOf("cancelJob(jobId)"), "dialog closes before the command is awaited");
 assert.ok(!/await cancelJob/.test(confirm), "the dialog never waits for the server");
 console.log("QUEUE_RUNNING_RECONCILE_OK");

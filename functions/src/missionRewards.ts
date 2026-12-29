@@ -19,11 +19,16 @@ type Credit = {
 };
 const validId = (s: unknown): s is string =>
   typeof s === "string" && !!s && !s.includes("/") && s !== "." && s !== "..";
-const autoJob = (job: Data) =>
+/** Trabalho iniciado por uma missão ou fila: nasce com a regra combinada (missionReward), gravada pelo servidor. */
+const queueJob = (job: Data) =>
   job.operationSource === "operational-queue-v1" &&
   job.operationalCommandVersion === 1 &&
-  !!job.intelligenceKind &&
-  [job.queueId, job.contractId, job.driverId, job.companyId].every(validId);
+  validId(job.queueId);
+/** Parceria tem pagamento próprio entre as empresas. O avulso só recebe por versões gravadas para ele. */
+const payable = (job: Data) =>
+  job.partnership !== true &&
+  !job.partnershipId &&
+  [job.contractId, job.driverId, job.companyId].every(validId);
 
 // A monthly amount is available to the first payroll after month-end in Brasília.
 // Weekly amounts join the company's regular payroll, including manual runs.
@@ -43,7 +48,7 @@ export function projectMissionCredits(
   const credits = new Map<string, Credit>();
   const limit = job.contractSnapshot?.totalDeliveries ?? job.totalDeliveries;
   if (
-    !autoJob(job) ||
+    !payable(job) ||
     !Number.isSafeInteger(limit) ||
     limit < 1 ||
     limit > 9999
@@ -56,7 +61,9 @@ export function projectMissionCredits(
     contractId: job.contractId,
   };
   const timeline = versions.slice().sort((a, b) => a.time - b.time);
-  let rule: TripReward | undefined = job.missionReward,
+  let rule: TripReward | undefined = queueJob(job)
+      ? job.missionReward
+      : undefined,
     next = 0;
   const seen = new Set<string>(),
     slots = new Set<number>();
@@ -134,7 +141,7 @@ export async function syncMissionCredits(
   await db.runTransaction(async (tx) => {
     const jobDoc = await tx.get(db.collection("trabalhos").doc(jobId));
     const job = jobDoc.data();
-    if (!job || !autoJob(job)) return;
+    if (!job || !payable(job)) return;
     const changes = await tx.get(
       db.collection(
         `operationalQueueSettings/${job.companyId}/missionRates/${job.contractId}/versions`,
@@ -143,14 +150,16 @@ export async function syncMissionCredits(
     const versions = changes.docs
       .filter(
         (d) =>
-          d.get("queueId") === job.queueId &&
+          (d.get("jobId")
+            ? d.get("jobId") === jobId
+            : queueJob(job) && d.get("queueId") === job.queueId) &&
           d.createTime.toMillis() >= (jobDoc.createTime?.toMillis() || 0),
       )
       .map((d) => ({
         time: d.createTime.toMillis(),
         pay: d.get("pay") as TripReward,
       }));
-    if (!job.missionReward?.on && !versions.some((v) => v.pay.on)) return;
+    if (!(queueJob(job) && job.missionReward?.on) && !versions.some((v) => v.pay.on)) return;
     const [trips, prior] = await Promise.all([
       tx.get(db.collection("historico_viagens").where("jobId", "==", jobId)),
       tx.get(db.collection(REWARD_OFFERS).where("missionJobId", "==", jobId)),
@@ -192,7 +201,11 @@ export async function syncMissionCredits(
         prev.get("status") === "accepted"
       )
         continue;
-      const name = [job.missionName || "Missão", job.contractName, line.freq]
+      const name = [
+        job.missionName || (job.intelligenceKind ? "Missão" : ""),
+        job.contractName,
+        line.freq,
+      ]
         .filter(Boolean)
         .join(" · ");
       const data = {
@@ -212,7 +225,7 @@ export async function syncMissionCredits(
           missionJobId: jobId,
           missionReleaseMs: line.releaseMs,
           missionFrequency: line.freq,
-          missionId: job.queueId,
+          missionId: job.queueId || jobId,
           campaignId: id,
           jobId,
           companyId: job.companyId,

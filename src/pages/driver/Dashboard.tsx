@@ -5,7 +5,7 @@ import { useLocalOperationPending } from "../../hooks/useLocalOperationPending";
 import { toast } from "sonner";
 import { OperationSyncNotice } from "../../components/OperationSyncNotice";
 import { DriverOperationCard } from "../../components/driver/DriverOperationCard";
-import { OperationResultsPage } from "../../components/admin/management/OperationResultsPage";
+import { OperationDesk } from "../../components/operations/OperationDesk";
 import { PartnershipStartSheet } from "../../components/driver/PartnershipStartSheet";
 import { DriverRewardsEntry } from "../../components/driver/DriverRewardsEntry";
 import { RewardStartSheet } from "../../components/driver/RewardStartSheet";
@@ -103,7 +103,7 @@ import { resolveVehiclePhotoOperationSimulatorId, vehiclePhotoKey } from "../../
 import GtoObserverSetup from "../../components/GtoObserverSetup";
 
 import { cn, getNomeContratoHistorico } from "../../lib/utils";
-import { buildInProgressOperationSummary, buildOperationResultSummary, operationCompletedAtMs, resolveOperationContract, selectCompletedOperationJobs } from "../../lib/operationResultSummary";
+import { buildOperationResultSummary, operationCompletedAtMs, resolveOperationContract, selectCompletedOperationJobs } from "../../lib/operationResultSummary";
 import { useDriverTrips } from "../../hooks/useDriverTrips";
 import { normalizeTrip } from "../../lib/tripNormalizer";
 import { applySimulatorCurrencyContext } from "../../lib/metricsEngine";
@@ -218,6 +218,8 @@ function DashboardComponent({
   const rewardOfferFor = (job: Job) => getDriverRewardOffers(currentUser?.id).find(offer => offer.jobId === job.id && offer.status === "pending");
   const [isContractModalOpen, setIsContractModalOpen] = useState(false);
   const [operationInfoScope, setOperationInfoScope] = useState<string | null>(null);
+  /** Face aberta da folha da operação: informações ou resultados. */
+  const [operationTab, setOperationTab] = useState<"info" | "results">("info");
   const operationInfoId = React.useId();
   const [isSubmittingDemand, setIsSubmittingDemand] = useState(false);
   const [isGtoModeDialogOpen, setIsGtoModeDialogOpen] = useState(false);
@@ -369,9 +371,9 @@ function DashboardComponent({
     [companies, myJob?.companyId, activeCompanyId],
   );
   const currentOperationInfoScope = `${resultScope}|${myJob?.id || ""}|${location.key}|${operationCardOnly}`;
-  const [workPanel, setWorkPanel] = useState<"photo" | "queue" | "trips" | "results" | null>(null);
+  const [workPanel, setWorkPanel] = useState<"photo" | "queue" | "trips" | null>(null);
   const [workQueueTools, setWorkQueueTools] = useState<HTMLDivElement | null>(null);
-  const workDetail = workPanel === "queue" || workPanel === "trips" || workPanel === "results";
+  const workDetail = workPanel === "queue" || workPanel === "trips";
   useEffect(() => { if (!currentOpen) setWorkPanel(null); }, [currentOpen]);
   const isOperationInfoOpen = operationInfoScope === currentOperationInfoScope;
   useEffect(() => {
@@ -379,14 +381,6 @@ function DashboardComponent({
     setWorkPanel(null);
     setIsGtoModeDialogOpen(false);
   }, [currentOperationInfoScope, myJob?.vehicleId]);
-  const currentOperationInfo = useMemo(() => myJob && contract
-    ? buildInProgressOperationSummary({
-        job: myJob, contract, trips: currentOperationTrips, companies, now,
-        driverId: currentUser?.id,
-        vehicleName: vehicle?.name, trailerName: trailer?.name,
-        showTrailer: !trailerlessSimulator,
-      })
-    : null, [myJob, contract, currentOperationTrips, companies, now, currentUser?.id, vehicle?.name, trailer?.name, trailerlessSimulator]);
   const vehiclePhotoSimulatorId = resolveVehiclePhotoOperationSimulatorId(
     myJob, currentCompany, "",
     simulators as unknown as Record<string, unknown>[],
@@ -1360,8 +1354,8 @@ function DashboardComponent({
           }}
           photo={{ onLoad: operationPhoto.onImageLoad, onError: operationPhoto.onImageError, src: displayedVehiclePhoto, busy: vehiclePhotoBusy, canEdit: Boolean(vehicle?.id), error: vehiclePhotoError || undefined, pending: vehiclePhotoPending, missing: vehiclePhotoMissing,
             inputRef: photoInputRef, onFileSelected: onVehiclePhotoSelected, onPick: () => photoInputRef.current?.click() }}
-          info={{ id: operationInfoId, open: isOperationInfoOpen, onOpen: () => setOperationInfoScope(currentOperationInfoScope) }}
-          results={{ open: workPanel === "results", onOpen: () => setWorkPanel(workPanel === "results" ? null : "results") }}
+          info={{ id: operationInfoId, open: isOperationInfoOpen && operationTab === "info", onOpen: () => { setOperationTab("info"); setOperationInfoScope(currentOperationInfoScope); } }}
+          results={{ open: isOperationInfoOpen && operationTab === "results", onOpen: () => { setOperationTab("results"); setOperationInfoScope(currentOperationInfoScope); } }}
           finish={operationReadyForManualFinish ? {
             // "Salvas no aparelho" only while the server still needs those receipts; once it confirmed every delivery, any leftover
             // local attempt is redundant and the operation simply is complete.
@@ -1423,14 +1417,12 @@ function DashboardComponent({
       </ModalPortal>}
       {workDetail && <section id="nvu-work-detail" className="nvu-work-detail nvu-central-palette" aria-labelledby="nvu-work-detail-title" data-testid="work-detail-panel">
         <header className="nvu-work-detail-header">
-          <h3 id="nvu-work-detail-title">{workPanel === "queue" ? "Fila operacional" : workPanel === "results" ? "Resultados da operação" : "Viagens da operação"}</h3>
+          <h3 id="nvu-work-detail-title">{workPanel === "queue" ? "Fila operacional" : "Viagens da operação"}</h3>
           {workPanel === "trips" && <span className="nvu-work-detail-summary" data-testid="operation-trips-summary">{operationTripsSummary}</span>}
           {workPanel === "queue" && <div ref={setWorkQueueTools} className="nvu-work-detail-tools" />}
           {operationCardOnly && <button type="button" className="nvu-work-detail-close" aria-label="Fechar" onClick={() => setWorkPanel(null)}><X size={18} aria-hidden="true" /></button>}
         </header>
-        {workPanel === "results" ? <OperationResultsPage operation={{ name: contract.name || "Operação atual", driverName: String(currentUser?.name || ""), required: Number(contract.totalDeliveries || 0) }}
-            trips={currentOperationTrips as unknown as Record<string, unknown>[]} />
-        : workPanel === "trips" ? operationTripHistory : <>
+        {workPanel === "trips" ? operationTripHistory : <>
           {hasAutomaticQueues
             ? <AutomaticDriverQueue variant="tab" blocked={operationalSuspension.active} toolsSlot={workQueueTools} initialShowAll />
             : <p className="nvu-work-detail-empty">{automatic?.loading ? "Carregando fila…" : automatic?.error ? "Não foi possível carregar a fila." : "Nenhuma operação automática na fila."}</p>}
@@ -1468,14 +1460,8 @@ function DashboardComponent({
         onRequestNewJob={handleResultRequestNewJob}
         resultData={operationResultData}
       />
-      <OperationResultModal
-        key={currentOperationInfoScope}
-        id={operationInfoId}
-        isOpen={isOperationInfoOpen}
-        onClose={() => setOperationInfoScope(null)}
-        resultData={currentOperationInfo}
-        status="in_progress"
-      />
+      {isOperationInfoOpen && myJob && <OperationDesk key={`${currentOperationInfoScope}:${operationTab}`} jobId={String(myJob.id)} own start={operationTab} now={now.getTime()}
+        sheetId={operationInfoId} history={{ trips: historicoTrips as any[], loading: tripHistoryLoading }} onClose={() => setOperationInfoScope(null)} />}
       <div className="nvu-current-work-body" hidden={workDetail} inert={workDetail}>
       {currentOperationPage ? renderOperationCard(true) : (
         <>

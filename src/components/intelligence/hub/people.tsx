@@ -55,7 +55,8 @@ export function TrackBody({ person: p, now, ride, full }: { person: Person; now:
 /** Um motorista em Acompanhar. */
 export function TrackCard({ person: p, photoOf, now, ride, onClick }: { person: Person; photoOf: PhotoOf; now: number; ride: RideInfo | null; onClick: () => void }) {
   return <button type="button" className={`nk-card iw-person iw-track${isWarn(p) ? " is-warned" : ""}`} data-state={p.state} onClick={onClick}>
-    <span className="iw-track-top"><PersonFace person={p} photoOf={photoOf} /><b className="nk-grow">{p.name}</b><PersonTag person={p} /><ChevronRight size={17} aria-hidden="true" /></span><TrackBody person={p} now={now} ride={ride} /></button>;
+    <span className="iw-track-top"><PersonFace person={p} photoOf={photoOf} /><b className="nk-grow">{p.name}</b><PersonTag person={p} /></span><TrackBody person={p} now={now} ride={ride} />
+    <span className="iw-track-open">Ver detalhes e histórico<ChevronRight size={18} aria-hidden="true" /></span></button>;
 }
 /** Onde a operação está em relação ao prazo do cliente. */
 export function DeadlineLane({ person: p }: { person: Person }) {

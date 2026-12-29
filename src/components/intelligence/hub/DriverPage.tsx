@@ -1,11 +1,16 @@
-import React, { useState } from "react";
-import { type Person } from "../../../lib/intelligenceBoard";
+import React, { useMemo, useState } from "react";
+import { driverOf, type Person } from "../../../lib/intelligenceBoard";
+import type { TripReward } from "../../../../functions/src/intelligenceModel";
 import { plural } from "../missionDraft";
 import { MissionTimeline, type TimelineItem } from "./MissionTimeline";
-import { OperationInfo, OperationResults } from "./OperationSheets";
-import { DeadlineLane, PersonFace, PersonTag, TrackBody } from "./people";
+import { ChartNoAxesColumnIncreasing, Info } from "lucide-react";
+import { OperationDesk } from "../../operations/OperationDesk";
+import type { OperationTab } from "../../operations/OperationSheet";
+import { OperationHistory, finishedJobs } from "./OperationHistory";
+import { OperationOpen, payFacts } from "./OperationSheets";
+import { DeadlineLane, PersonFace, PersonTag, TrackBody, placeOf } from "./people";
 import { useRides } from "./Ride";
-import { contractIdOf, type HubKit, type MissionRow } from "./Missions";
+import { HERE, contractIdOf, type HubKit, type MissionRow } from "./Missions";
 
 export type RouteRow = MissionRow & { key?: string; state: "done" | "current" | "pending" | "review" | "unavailable" | /** da missão, mas não é enviada a esta pessoa */ "outside"; issue?: string };
 
@@ -31,17 +36,21 @@ function Sentence({ person: p, now }: { person: Person; now: number }) {
 }
 
 /** Um motorista: situação, prazo, cobrança e a rota dele. `children`: decisões que dependem da empresa. */
-export function DriverPage({ kit, person: p, rows, meta, loading, vehicles, children }: { kit: HubKit; person: Person; rows: RouteRow[]; /** missão e ciclo, confirmados pelo servidor */ meta: string; loading: boolean; vehicles: (row: MissionRow) => string[]; children?: React.ReactNode }) {
-  const [sheet, setSheet] = useState<{ kind: "info" | "results"; item: TimelineItem } | null>(null), items = personItems(rows, p), nudge = kit.nudge(p), self = p.id === kit.uid, done = rows.filter((r) => r.state === "done").length, ride = useRides()(p), say = Sentence({ person: p, now: kit.now });
-  const row = sheet && rows.find((r) => r.id === sheet.item.row.id);
+export function DriverPage({ kit, person: p, rows, meta, loading, vehicles, editor, loose, children }: { kit: HubKit; person: Person; rows: RouteRow[]; /** missão e ciclo, confirmados pelo servidor */ meta: string; loading: boolean; vehicles: (row: MissionRow) => string[]; /** editar metas e pagamento da operação */ editor?: (row: MissionRow) => React.ReactNode; /** pagamento do trabalho atual quando ele não vem de missão nem de fila */ loose?: { pay: TripReward | null; edit: React.ReactNode }; children?: React.ReactNode }) {
+  const [current, setCurrent] = useState<OperationTab | null>(null), [sheet, setSheet] = useState<{ start: OperationTab; item: TimelineItem } | null>(null), jobs = useMemo(() => kit.jobs.filter((j) => driverOf(j) === p.id), [kit.jobs, p.id]),
+    // O que já foi feito está no histórico, com as filas e as avulsas: não aparece duas vezes.
+    made = useMemo(() => new Set(finishedJobs(jobs).map((j) => String(j.contractId || j.contratoId || ""))), [jobs]), items = personItems(rows, p).filter((x) => x.state !== "done" || !made.has(x.row.id)), nudge = kit.nudge(p), self = p.id === kit.uid, done = rows.filter((r) => r.state === "done").length, ride = useRides()(p), say = Sentence({ person: p, now: kit.now });
+  const doing = p.job ? rows.find((r) => r.id === contractIdOf(p)) : undefined, row = sheet && rows.find((r) => r.id === sheet.item.row.id);
   return <div className="iw-wide" aria-busy={loading}><section className="nk-card iw-head"><header><PersonFace person={p} photoOf={kit.photoOf} /><h2 className="nk-h">{p.name}</h2><PersonTag person={p} /></header>
       <div className="iw-track-page"><TrackBody person={p} now={kit.now} ride={ride} full /></div>
       {p.job && p.dueMs != null && p.state !== "ready" && p.state !== "wait" && <DeadlineLane person={p} />}
       {say && <p className="iw-lead-text">{say}</p>}
       {meta && <p className="iw-meta">{meta}{rows.length > 0 && `, ${done} de ${plural(rows.length, "operação concluída", "operações concluídas")}`}</p>}
-      {!self && <div className={`iw-duo${nudge ? "" : " is-one"}`}>{nudge && <button type="button" className="nk-btn" disabled={nudge.disabled} onClick={nudge.onClick}>{nudge.label}</button>}<button type="button" className="nk-cut nk-btn2" onClick={() => kit.talk(p)}>Conversar</button></div>}</section>
+      {!self && <div className={`iw-duo${nudge ? "" : " is-one"}`}>{nudge && <button type="button" className="nk-btn" disabled={nudge.disabled} onClick={nudge.onClick}>{nudge.label}</button>}<button type="button" className="nk-cut nk-btn2" onClick={() => kit.talk(p)}>Conversar</button></div>}
+      {p.job && <div className="iw-duo"><button type="button" className="nk-cut nk-btn2" onClick={() => setCurrent("info")}><Info size={17} />Informações</button><button type="button" className="nk-cut nk-btn2" onClick={() => setCurrent("results")}><ChartNoAxesColumnIncreasing size={17} />Resultados</button></div>}</section>
     {children}
-    <MissionTimeline key={p.id} items={items} now={kit.now} photoOf={kit.photoOf} onInfo={(item) => setSheet({ kind: "info", item })} onResults={(item) => setSheet({ kind: "results", item })} />
-    {sheet?.kind === "info" && row && <OperationInfo item={sheet.item} pay={row.pay ?? null} vehicles={vehicles(row)} onClose={() => setSheet(null)} />}
-    {sheet?.kind === "results" && <OperationResults item={sheet.item} jobs={kit.jobs.filter((j) => String(j.driverId || j.motoristaId || j.assignedDriverId || "") === p.id)} team={1} who={p.name} companyId={kit.companyId} uid={kit.uid} companyView onClose={() => setSheet(null)} />}</div>;
+    <MissionTimeline key={p.id} items={items} now={kit.now} photoOf={kit.photoOf} onInfo={(item) => setSheet({ start: "info", item })} onResults={(item) => setSheet({ start: "results", item })}
+      below={<OperationHistory jobs={jobs} now={kit.now} returnTo={HERE} />} />
+    {current && p.job && <OperationDesk jobId={String(p.job.id)} start={current} now={kit.now} returnTo={HERE} context={placeOf(p)} facts={payFacts(doing ? doing.pay ?? null : loose?.pay)} onClose={() => setCurrent(null)}>{doing ? editor?.(doing) : loose?.edit}</OperationDesk>}
+    {sheet && <OperationOpen item={sheet.item} start={sheet.start} jobs={jobs} now={kit.now} companyId={kit.companyId} uid={kit.uid} returnTo={HERE} context={row?.mission} pay={row?.pay ?? null} vehicles={row ? vehicles(row) : []} onClose={() => setSheet(null)}>{row && editor?.(row)}</OperationOpen>}</div>;
 }

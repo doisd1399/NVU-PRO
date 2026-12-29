@@ -37,7 +37,7 @@ const operation = read("src/components/OperationResultModal.tsx");
 assert.match(operation, /<HistoryMoneySummary/);
 assert.match(operation, /groups=\{resultData\.moneyGroups \|\| \[\]\}/);
 assert.match(operation, /totalEligibleTrips=\{resultData\.totalViagens\}/);
-assert.match(operation, /grid grid-cols-2 gap-2/);
+assert.match(operation, /<OperationSheet /);
 assert.ok(operation.indexOf("Viagens") < operation.indexOf("Ganhos"));
 assert.doesNotMatch(operation, /Moeda não registrada|valor fora de subtotal monetário/i);
 

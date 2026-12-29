@@ -292,6 +292,70 @@ try {
     assert.equal((await run("pay-c")).totalCents,0);
     assert.equal((await credits()).reduce((sum,d)=>sum+d.get("settledCents"),0),175);
   });
+  await test("Pagamento por viagem: fila da Central já em andamento, trabalho avulso e campanha sem pagar em dobro",async()=>{
+    const {syncRewardTrips,recomputeRewardCampaign}=require("./lib/rewards.js");
+    const pay={on:true,cents:150,freq:"Semanal",floor:0};
+    await db.doc("contratos/contract-a").update({totalDeliveries:4});
+    await db.doc("contratos/contract-c").update({totalDeliveries:5});
+    await vehicles();await queue();
+    assert.equal((await catalog()).tripRewardsVersion,1);
+    const {jobId}=await start();
+    assert.equal((await db.doc("trabalhos/"+jobId).get()).get("missionReward"),undefined);
+    const confirm=async(job,contractId,i,driverId="driver-a")=>{
+      const ref=db.doc(`historico_viagens/${job}-${i}`);
+      await ref.create({jobId:job,companyId:"a",driverId,contractId,operationSlot:i,status:"completed",valorCents:1000,
+        completedAt:admin.firestore.Timestamp.now(),serverValidatedAt:admin.firestore.FieldValue.serverTimestamp()});
+      const after=await ref.get();
+      await syncRewardTrips.run({before:{exists:false,data:()=>undefined},after},{params:{tripId:ref.id}});
+    };
+    const credits=async job=>(await db.collection("rewardOffers").where("missionJobId","==",job).get()).docs;
+    // Fila comum: o valor definido com o trabalho em andamento vale das próximas viagens em diante.
+    await confirm(jobId,"contract-a",1);
+    assert.equal((await credits(jobId)).length,0);
+    const edit={action:"missionReward",queueId:"folder-a",contractId:"contract-a",pay};
+    await denied(()=>configure(edit,driver));
+    await denied(()=>configure({...edit,contractId:"contract-c"}),"failed-precondition");
+    await configure(edit);
+    assert.deepEqual((await settings()).queues[0].rewards,{"contract-a":pay});
+    assert.deepEqual((await view()).items[0].missionReward,pay);
+    // Uma campanha antiga da mesma operação paga só a viagem que a regra da fila não pagou.
+    await db.doc("rewardCampaigns/camp").set({companyId:"a",name:"Campanha",status:"active",startMs:1,endMs:Date.now()+86_400_000,perTripCents:700,bonusCents:0,bonusGoalTrips:0,budgetCents:100000,contractId:"contract-a",maxTripsPerDriver:0,goalCents:0});
+    await db.doc("rewardOffers/camp_driver-a").set({campaignId:"camp",companyId:"a",driverId:"driver-a",status:"accepted",acceptedAtMs:1,totalCents:0,settledCents:0});
+    await confirm(jobId,"contract-a",2);await confirm(jobId,"contract-a",3);
+    assert.deepEqual((await credits(jobId)).map(d=>[d.get("totalCents"),d.get("trips"),d.get("missionId")]),[[300,2,"folder-a"]]);
+    await recomputeRewardCampaign(db,"camp");
+    assert.deepEqual([(await db.doc("rewardOffers/camp_driver-a").get()).get("trips"),(await db.doc("rewardOffers/camp_driver-a").get()).get("totalCents")],[1,700]);
+    // Salvar a fila de novo não apaga os valores; o próximo início nasce com a regra.
+    await queue();
+    assert.deepEqual((await settings()).queues[0].rewards,{"contract-a":pay});
+    const second=await start(other);
+    assert.deepEqual((await db.doc("trabalhos/"+second.jobId).get()).get("missionReward"),pay);
+    // Trabalho avulso: por trabalho, sem ligar filas nem afetar outros.
+    const assign=(driverId,requestId)=>executeOperationalCommand(db,{action:"assign",companyId:"a",contractId:"contract-c",driverId,vehicleId:"vehicle-2",trailerId:null,requestId},owner);
+    const loose=await assign("driver-a","loose-a"),plain=await assign("driver-b","loose-b");
+    const single={action:"jobReward",jobId:loose.jobId,pay:{...pay,cents:275}};
+    await denied(()=>configure(single,driver));
+    await denied(()=>configure({...single,jobId}),"failed-precondition");
+    await denied(()=>configure({...single,jobId:"nenhum"}),"failed-precondition");
+    await configure(single);
+    assert.deepEqual((await db.doc("trabalhos/"+loose.jobId).get()).get("tripReward"),single.pay);
+    await confirm(loose.jobId,"contract-c",1);await confirm(plain.jobId,"contract-c",1,"driver-b");
+    assert.deepEqual((await credits(loose.jobId)).map(d=>[d.get("totalCents"),d.get("missionId")]),[[275,loose.jobId]]);
+    assert.equal((await credits(plain.jobId)).length,0);
+    // Desligar não apaga o que já foi ganho.
+    await configure({...single,pay:{...pay,on:false}});
+    await confirm(loose.jobId,"contract-c",2);
+    assert.deepEqual((await credits(loose.jobId)).map(d=>d.get("totalCents")),[275]);
+    // Um valor escrito direto no trabalho avulso não paga nada: só vale a regra gravada pelo servidor.
+    await db.doc("trabalhos/"+plain.jobId).update({missionReward:pay,tripReward:pay});
+    await confirm(plain.jobId,"contract-c",2,"driver-b");
+    assert.equal((await credits(plain.jobId)).length,0);
+    await db.doc("rewardOffers/camp_driver-b").set({campaignId:"camp",companyId:"a",driverId:"driver-b",status:"pending",jobId:plain.jobId});
+    await denied(()=>configure({...single,jobId:plain.jobId}),"failed-precondition");
+    await db.doc("rewardOffers/camp_driver-b").delete();
+    await db.doc("trabalhos/"+plain.jobId).update({partnershipId:"p"});
+    await denied(()=>configure({...single,jobId:plain.jobId}),"failed-precondition");
+  });
   await test("Intelligence: one mission, same model in two active jobs, verified history and one decision per driver",async()=>{
     const {notifyPlanEnd}=require("./lib/operationalQueues.js");
     const op={kind:"truck",item:"Baú",trips:1,days:2};

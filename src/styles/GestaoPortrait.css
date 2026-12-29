@@ -87,7 +87,7 @@ html:root:not(.dark) body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-ac
   --gx-warn: #b45309; --gx-warn-strong: #c2410c; --gx-warn-edge: rgba(217,119,6,.4); --gx-warn-fill: rgba(245,158,11,.08);
 }
 html.dark:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > :is(.nvu-central-overlay, .nvu-ranking-profile-overlay, .nvu-gx-portal, .nvu-voice-sheet-overlay:has(> .nvu-gx-sheet)),
-html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > .nvu-night:is(.nvu-gx-portal, .nvu-voice-sheet-overlay) {
+html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > .nvu-night:is(.nvu-gx-portal, .nvu-voice-sheet-overlay, .nvu-central-overlay) {
   --nvu-surface: #1b1e1f; --color-nvu-surface: #1b1e1f; --rh-panel: #1b1e1f; --color-slate-900: #1b1e1f; --color-gray-900: #1b1e1f;
   --nvu-strip: #202424; --color-nvu-strip: #202424; --nvu-elevated: #202424; --rh-soft: #202424; --color-slate-800: #202424; --color-gray-800: #202424;
   --color-slate-950: #151819; --color-gray-950: #151819;

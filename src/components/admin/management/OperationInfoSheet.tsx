@@ -1,68 +1,65 @@
 import React from "react";
 import { ArrowLeftRight, MapPinned, Trash2, User } from "lucide-react";
 import { useSessionStore } from "../../../context/AppContext";
-import { StableImage } from "../../common/StableImage";
 import { describeOperationInfo } from "../../../lib/operationInfo";
 import { shortName } from "../../../lib/partnerships";
-import { ManagementDialog } from "./ManagementDialog";
+import { formatHistoryMoney } from "../../../lib/tripMoneyPresentation";
+import { summarizeTripMoney } from "../../../lib/tripMoneySummary";
+import { OperationSheet, type OperationFact, type OperationSheetAction, type OperationTab } from "../../operations/OperationSheet";
 import type { ManagementOperation } from "./ManagementOperationCard";
-import "./OperationInfoSheet.css";
 
 export type OperationInfoAction = "profile" | "trips" | "vehicle" | "cancel";
 
 /**
- * "Informações da operação": bottom sheet with the driver, the operation, the time left, the progress and the four
- * management flows. Every figure comes from the operation record; the sheet only presents it.
+ * "Informações da operação" e "Resultados" de um trabalho: motorista, veículo, viagens, prazo, ganhos e as quatro opções da gestão.
+ * Todos os números vêm do registro do trabalho e das viagens confirmadas; a folha só apresenta.
  */
-export function OperationInfoSheet({ operation, now, canManage, readOnly = false, onAction, onClose }: {
+export function OperationInfoSheet({ id, operation, now, canManage, readOnly = false, own = false, trips, loading, tab, onTab, facts = [], context, children, onAction, onClose }: {
+  id?: string;
   operation: ManagementOperation;
   now: number;
   /** Changing the vehicle and cancelling are company-manager actions. */
   canManage: boolean;
   /** Operation of another company (B2P): the card only informs, there is nothing to manage from here. */
   readOnly?: boolean;
+  /** O próprio motorista: vê as viagens dele e não gerencia o trabalho. */
+  own?: boolean;
+  /** Viagens confirmadas deste trabalho; sem elas a folha não tem a face de resultados. */
+  trips?: Record<string, unknown>[]; loading?: boolean; tab?: OperationTab; onTab?: (tab: OperationTab) => void;
+  /** linhas a mais (pagamento por viagem…) */ facts?: OperationFact[]; context?: string; children?: React.ReactNode;
   onAction: (action: OperationInfoAction) => void;
   onClose: () => void;
 }) {
   const { currentUser } = useSessionStore();
-  const view = describeOperationInfo(operation, now);
-  const actions: { id: OperationInfoAction; label: string; icon: typeof User; enabled: boolean; hint?: string }[] = [
-    { id: "profile", label: "Visualizar perfil", icon: User, enabled: true },
-    { id: "trips", label: "Viagens da operação", icon: MapPinned, enabled: true },
-    { id: "vehicle", label: "Trocar veículo", icon: ArrowLeftRight, enabled: canManage && view.editable, hint: !canManage ? "Somente administradores da empresa" : !view.editable ? "Trabalho encerrado" : undefined },
-    { id: "cancel", label: "Cancelar trabalho", icon: Trash2, enabled: canManage && view.editable, hint: !canManage ? "Somente administradores da empresa" : !view.editable ? "Trabalho encerrado" : undefined },
+  const view = describeOperationInfo(operation, now), over = view.tone === "cancelled" || view.tone === "done";
+  const blocked = !canManage ? "Somente administradores da empresa" : !view.editable ? "Trabalho encerrado" : undefined;
+  const actions: OperationSheetAction[] = readOnly ? [] : [
+    ...(own ? [] : [{ id: "profile", label: "Visualizar perfil", icon: User, onClick: () => onAction("profile") }]),
+    { id: "trips", label: "Viagens da operação", icon: MapPinned, onClick: () => onAction("trips") },
+    ...(own ? [] : [
+      { id: "vehicle", label: "Trocar veículo", icon: ArrowLeftRight, enabled: !blocked, hint: blocked, onClick: () => onAction("vehicle") },
+      { id: "cancel", label: "Cancelar trabalho", icon: Trash2, enabled: !blocked, hint: blocked, danger: true, onClick: () => onAction("cancel") },
+    ]),
   ];
-  return <ManagementDialog title="Informações da operação" variant="sheet" onClose={onClose}>
-    <div className="nvu-op-sheet-body" data-testid="operation-info-sheet">
-      <div className="nvu-op-sheet-driver">
-        <StableImage src={operation.driverPhoto} persistentViewerId={currentUser?.id} persistentAssetId={`management-avatar:${operation.companyId}:${operation.driverId}`} alt={`Foto de ${operation.driverName}`}
-          wrapperClassName="nvu-op-sheet-photo" className="object-cover" referrerPolicy="no-referrer" fallback={<span>{operation.driverName.slice(0, 2).toUpperCase()}</span>} />
-        <div><strong>{operation.driverName}</strong><span>{operation.partnership
-          ? operation.partnership.role === "contractor" ? `Executada por ${shortName(operation.partnership.executorName)}` : `Contratada por ${shortName(operation.partnership.contractorName)}`
-          : `${operation.companyName} · ${operation.simulatorLabel}`}</span></div>
-      </div>
-      <div className="nvu-op-sheet-operation">
-        <strong>{operation.name}</strong>
-        <span className="nvu-op-sheet-status" data-tone={view.tone}><i aria-hidden="true" />{view.statusLabel}</span>
-      </div>
-      <dl className="nvu-op-sheet-list">
-        {operation.missionName && <div><dt>Missão</dt><dd>{operation.missionName}</dd></div>}
-        <div><dt>Veículo</dt><dd>{operation.vehicleName}</dd></div>
-        {operation.showTrailer ? <div><dt>Reboque</dt><dd className="nvu-op-sheet-trailer">{operation.trailerName || "Nenhum"}</dd></div> : null}
-        <div><dt>Entregas</dt><dd>{view.required ? `${view.completed} de ${view.required} entregas` : `${view.completed} ${view.completed === 1 ? "entrega" : "entregas"}`}
-          <small>{view.required ? `${view.remaining} ${view.remaining === 1 ? "restante" : "restantes"} · ` : ""}{view.percent}%</small></dd></div>
-        <div><dt>Prazo</dt><dd>{operation.deadline || "Não definido"}</dd></div>
-        <div><dt>{view.tone === "cancelled" || view.tone === "done" ? "Situação" : "Restante"}</dt><dd data-warning={view.timeWarning || undefined}>{view.timeText}</dd></div>
-      </dl>
-      <div className="nvu-central-progress nvu-op-sheet-bar" role="progressbar" aria-label="Progresso da operação" aria-valuemin={0} aria-valuemax={100} aria-valuenow={view.percent}><span style={{ width: `${view.percent}%` }} /></div>
-      {operation.driverOutsideCompany && <p className="nvu-op-sheet-note" role="note" data-testid="operation-orphan-note">
-        Este motorista não faz mais parte da empresa, mas o trabalho ficou aberto e mantém o veículo em uso. Cancele-o para encerrar. As viagens já registradas são preservadas.</p>}
-      {!readOnly && <div className="nvu-op-sheet-actions">
-        {actions.map(({ id, label, icon: Icon, enabled, hint }) => <button type="button" key={id} className="nvu-op-sheet-action" data-action={id} data-danger={id === "cancel" || undefined}
-          disabled={!enabled} title={hint} onClick={() => onAction(id)}>
-          <Icon className="nvu-op-sheet-action-icon" size={20} strokeWidth={1.7} aria-hidden="true" /><span>{label}</span>
-        </button>)}
-      </div>}
-    </div>
-  </ManagementDialog>;
+  const earned = trips?.length ? summarizeTripMoney(trips).filter(group => group.currencyStatus === "known" && group.value != null) : [];
+  const rows: OperationFact[] = [
+    { label: "Prazo", value: operation.deadline || "Não definido" },
+    { label: over ? "Situação" : view.tone === "overdue" ? "Atraso" : "Restante", value: view.tone === "overdue" && operation.deadlineTimestamp ? lateBy(now - operation.deadlineTimestamp) : view.timeText, tone: view.timeWarning ? "warn" : undefined },
+    ...(earned.length ? [{ label: "Ganhos no jogo", value: earned.map(group => formatHistoryMoney(group.value, group.currency, group.currencyStatus)).join(" · "), tone: "gain" as const }] : []),
+    ...facts,
+    ...(operation.showTrailer ? [{ label: "Reboque", value: operation.trailerName || "Nenhum", wide: Boolean(operation.trailerName) }] : []),
+  ];
+  return <OperationSheet id={id} onClose={onClose} tab={tab} onTab={onTab} actions={actions}
+    info={{
+      name: operation.name, context: context || operation.missionName || undefined, status: { label: view.statusLabel, tone: view.tone }, vehicle: operation.vehicleName, kind: operation.transport,
+      ride: operation.vehicleId ? { id: operation.vehicleId, name: operation.vehicleName, kind: operation.transport, userId: operation.driverId, simulatorId: operation.simulatorId, companyId: operation.companyId, now: !over } : null,
+      person: {
+        name: operation.driverName, photo: operation.driverPhoto, viewerId: currentUser?.id, assetId: `management-avatar:${operation.companyId}:${operation.driverId}`,
+        note: operation.partnership ? operation.partnership.role === "contractor" ? `Executada por ${shortName(operation.partnership.executorName)}` : `Contratada por ${shortName(operation.partnership.contractorName)}` : `${operation.companyName} · ${operation.simulatorLabel}`,
+      },
+      progress: { done: view.completed, required: view.required, percent: view.percent }, warn: view.tone === "overdue", facts: rows,
+      note: operation.driverOutsideCompany ? { testId: "operation-orphan-note", text: "Este motorista não faz mais parte da empresa, mas o trabalho ficou aberto e mantém o veículo em uso. Cancele-o para encerrar. As viagens já registradas são preservadas." } : undefined,
+    }}
+    results={trips ? { trips, required: view.required, loading } : undefined}>{children}</OperationSheet>;
 }
+const lateBy = (ms: number) => { const m = Math.max(0, Math.floor(ms / 60_000)), d = Math.floor(m / 1440), h = Math.floor(m / 60) % 24; return `${d ? `${d}d · ` : ""}${h}h · ${m % 60}min`; };

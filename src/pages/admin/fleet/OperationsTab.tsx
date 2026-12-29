@@ -1,18 +1,15 @@
 import { useNotificationStore } from "../../../context/NotificationsContext";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { toast } from "sonner";
 import { useActivityStore, useOperationalStore, useSessionStore } from "../../../context/AppContext";
 import { useCompanyStore } from "../../../context/CompanyContext";
 import { pendingRecruitment } from "../../../lib/recruitmentPending";
 import { ManagementDashboard, type ManagementAction } from "../../../components/admin/management/ManagementDashboard";
 import { ManagementDialog } from "../../../components/admin/management/ManagementDialog";
 import { ManagementActiveJobs } from "../../../components/admin/management/ManagementActiveJobs";
+import { OperationActions, type OperationRequest } from "../../../components/operations/OperationActions";
+import { managementOperationOf } from "../../../lib/managementOperation";
 import { OperationInfoSheet, type OperationInfoAction } from "../../../components/admin/management/OperationInfoSheet";
-import { OperationTripsSheet } from "../../../components/admin/management/OperationTripsSheet";
-import { OperationResultsPage } from "../../../components/admin/management/OperationResultsPage";
-import AssignJobAssetPicker from "../../../components/admin/AssignJobAssetPicker";
-import { countFleetAssetUsage } from "../../../lib/fleetUsage";
 import type { ManagementOperation } from "../../../components/admin/management/ManagementOperationCard";
 import { RankingPeriodModal } from "../../../components/RankingPeriodModal";
 import { useTripHistory } from "../../../hooks/useTripHistory";
@@ -21,10 +18,9 @@ import { useOperationalGoal } from "../../../hooks/useOperationalGoal";
 import { useNetworkOnline, useOfflineNotice } from "../../../hooks/useNetworkOnline";
 import { managementCacheKey, readManagementCache, writeManagementCache } from "../../../lib/managementOfflineCache";
 import { deriveCurrentOperationProgress, selectCanonicalOperationTrips } from "../../../lib/currentOperation";
-import { operationDateMs, resolveOperationContract } from "../../../lib/operationResultSummary";
+import { operationDateMs } from "../../../lib/operationResultSummary";
 import { normalizeTrip, calculateWeeklyMetrics, getWeeklyRange, getMonthlyRange, applySimulatorCurrencyContext } from "../../../lib/metricsEngine";
-import { isTrailerlessSimulator, resolveSimulatorId } from "../../../lib/resolveSimulator";
-import { resolveVehiclePhotoOperationSimulatorId } from "../../../lib/vehiclePhotoIdentity";
+import { resolveSimulatorId } from "../../../lib/resolveSimulator";
 import { resolveSimulatorDisplayLabel } from "../../../lib/simulatorOptions";
 import { resolveDriverPhoto } from "../../../lib/resolveDriverPhoto";
 import { StableImage } from "../../../components/common/StableImage";
@@ -38,7 +34,7 @@ import { goalCurrencySymbol, goalRevenueIn, resolveGoalCurrency } from "../../..
 import { gameCurrencyOf } from "../../../lib/gameCurrency";
 import { commitNavigation } from "../../../lib/navigationTransition";
 import { preloadFleetPanel, preloadRoute } from "../../../lib/routePreload";
-import { canManageCompanyOperations, isDriverOutsideCompany } from "../../../lib/seniorOperationSupport";
+import { canManageCompanyOperations } from "../../../lib/seniorOperationSupport";
 import { isRunningJobStatus } from "../../../lib/jobStatus";
 import { usePartnerships } from "../../../hooks/usePartnerships";
 import { warmCompanyRewards } from "../../../hooks/useRewards";
@@ -95,7 +91,7 @@ export default function OperationsTab({ active = true, view = "central", results
 }) {
   const { currentUser, seniorCompanyId } = useSessionStore();
   const { companies, activeCompanyId, allCompanyMembers, allCompanyMembersReady, recruitmentApplications, driverRequests } = useCompanyStore();
-  const { users, contracts, jobs, vehicles, trailers, simulators, sequences, cancelJob, changeJobVehicle, rejectJobDemand, operationalDataReady, operationalDataRefreshing } = useOperationalStore();
+  const { users, contracts, jobs, vehicles, trailers, simulators, rejectJobDemand, operationalDataReady, operationalDataRefreshing } = useOperationalStore();
   const { jobDemands } = useActivityStore();
   const navigate = useNavigate();
   const { notifications } = useNotificationStore();
@@ -109,16 +105,11 @@ export default function OperationsTab({ active = true, view = "central", results
   const [periodOwner, setPeriodOwner] = useState(periodStorageKey);
   const [periodOpen, setPeriodOpen] = useState(false);
   const [infoId, setInfoId] = useState<string | null>(null);
-  const [jobToCancel, setJobToCancel] = useState<string | null>(null);
-  const [tripsId, setTripsId] = useState<string | null>(null);
+  /** Opção aberta a partir das informações: viagens, troca de veículo ou cancelamento. */
+  const [request, setRequest] = useState<OperationRequest | null>(null);
+  const tripsId = request?.kind === "trips" ? request.id : null;
   const [localResultsId, setLocalResultsId] = useState<string | null>(null);
   const resultsId = controlledResultsId !== undefined ? controlledResultsId : localResultsId, setResultsId = onResultsChange || setLocalResultsId;
-  const [vehicleJobId, setVehicleJobId] = useState<string | null>(null);
-  const [vehicleAttempt, setVehicleAttempt] = useState<{ jobId: string; vehicleId: string; status: "saving" | "error"; message: string } | null>(null);
-  const vehicleSaveRef = useRef(false);
-  const cancelSaveRef = useRef(false);
-  const [cancelSaving, setCancelSaving] = useState(false);
-  const [cancelError, setCancelError] = useState("");
   const [requestsOpen, setRequestsOpen] = useState(false);
   const [requestError, setRequestError] = useState("");
   const [goalSaveError, setGoalSaveError] = useState("");
@@ -128,7 +119,7 @@ export default function OperationsTab({ active = true, view = "central", results
 
   useEffect(() => {
     if (active) return;
-    setInfoId(null); setJobToCancel(null); setTripsId(null); setResultsId(null); setVehicleJobId(null); setGoalOpen(false); setPeriodOpen(false); setRequestsOpen(false);
+    setInfoId(null); setRequest(null); setResultsId(null); setGoalOpen(false); setPeriodOpen(false); setRequestsOpen(false);
   }, [active]);
   useEffect(() => {
     if (!active) return;
@@ -140,7 +131,7 @@ export default function OperationsTab({ active = true, view = "central", results
     return () => window.clearInterval(timer);
   }, [active]);
   useEffect(() => {
-    setInfoId(null); setJobToCancel(null); setTripsId(null); setVehicleJobId(null); setGoalOpen(false); setPeriodOpen(false);
+    setInfoId(null); setRequest(null); setGoalOpen(false); setPeriodOpen(false);
     setResumoPeriod(initialPeriod.period); setResumoStartDate(initialPeriod.startDate); setResumoEndDate(initialPeriod.endDate);
     setPeriodOwner(periodStorageKey);
   }, [periodStorageKey]);
@@ -248,36 +239,13 @@ export default function OperationsTab({ active = true, view = "central", results
     const userMap = new Map(users.map(user => [user.id, user]));
     const vehicleMap = new Map(vehicles.map(vehicle => [vehicle.id, vehicle]));
     const trailerMap = new Map(trailers.map(trailer => [trailer.id, trailer]));
+    const catalog = { company: activeCompany, companies: companies as any[], simulators: simulators as any[], simulatorId: selectedSimulatorId, contracts,
+      user: (id: string) => userMap.get(id), vehicle: (id: string) => vehicleMap.get(id), trailer: (id: string) => trailerMap.get(id), members: allCompanyMembers as any[], membersReady: Boolean(allCompanyMembersReady) };
     // Todo trabalho pendente ou em execução da empresa, não só o "atual" de cada motorista: um trabalho em andamento que nenhuma tela
     // lista, mas que o servidor conta, impede o motorista de iniciar outro e ninguém consegue cancelá-lo.
     return jobs.filter(job => job.companyId === activeCompanyId && (job.status === "pending" || isRunningJobStatus(job.status)) && (job as any).deleted !== true).map(job => {
-      const contract = resolveOperationContract(job, contracts);
-      const driver = userMap.get(job.driverId);
-      const vehicle = vehicleMap.get(job.vehicleId);
-      const snapshot = job as any;
-      const showTrailer = snapshot.intelligenceKind ? snapshot.intelligenceKind === "carreta" : !isTrailerlessSimulator(contract || activeCompany, simulators as unknown[]);
-      const trailer = trailerMap.get(job.trailerId || contract?.trailerId);
-      const simulatorId = resolveVehiclePhotoOperationSimulatorId(job, activeCompany, "", simulators as any[], companies as any[], vehicle ? [vehicle] : []);
-      const simulator = simulators.find(value => String(value.id) === String(simulatorId || selectedSimulatorId));
-      const due = operationDateMs(job.dueAt || job.deadlineDate);
-      const diff = due - now.getTime();
-      const completed = completedByJob.get(job.id) ?? 0;
-      const required = Math.max(0, Number(contract?.totalDeliveries) || 0);
-      const state = job.status === "pending" ? "pending" : job.status === "awaiting_completion" ? "ready" : job.status === "delayed" || (due > 0 && diff < 0) ? "overdue" : "active";
-      return {
-        id: job.id, companyId: job.companyId, companyName: activeCompany?.companyName || "Empresa",
-        driverId: job.driverId, driverName: formatDriverName(driver?.name || snapshot.driverName || "Motorista"), driverPhoto: resolveDriverPhoto(driver),
-        contractId: job.contractId, name: contract?.name || snapshot.contractName || "Operação", missionName: snapshot.missionName || "", vehicleId: job.vehicleId || snapshot.vehicleSnapshot?.id || "",
-        vehicleName: vehicle?.name || snapshot.vehicleName || snapshot.vehicleSnapshot?.name || "Veículo não confirmado",
-        trailerName: trailer?.name || snapshot.trailerName, vehiclePaint: vehicle?.paintCode, trailerPaint: trailer?.paintCode, showTrailer,
-        simulatorId, simulatorLabel: resolveSimulatorDisplayLabel(simulator || { id: simulatorId || selectedSimulatorId }),
-        completed, required, remaining: Math.max(0, required - completed), progress: required ? Math.min(100, Math.max(0, Math.round(completed / required * 100))) : 0,
-        deadline: due ? dateFormat.format(new Date(due)) : "Não definido", deadlineTimestamp: due,
-        timeRemaining: !due ? "Não definido" : diff <= 0 ? "Prazo vencido" : `${Math.floor(diff / 86400000)}d · ${Math.floor(diff / 3600000) % 24}h · ${Math.floor(diff / 60000) % 60}min`,
-        nearDeadline: Boolean(due && diff <= 2 * 86400000), state, jobStatus: String(job.status || ""),
-        driverOutsideCompany: isDriverOutsideCompany({ driverId: job.driverId, company: activeCompany, members: allCompanyMembers as any[], membersReady: Boolean(allCompanyMembersReady) }),
-        ...(snapshot.partnershipId ? { partnership: partnershipInfo(String(snapshot.partnershipId), "executor") } : {}),
-      };
+      const partnershipId = (job as any).partnershipId;
+      return { ...managementOperationOf(job, catalog, completedByJob.get(job.id) ?? 0, now.getTime()), ...(partnershipId ? { partnership: partnershipInfo(String(partnershipId), "executor") } : {}) };
     });
   }, [activeCompany, activeCompanyId, allCompanyMembers, allCompanyMembersReady, companies, contracts, completedByJob, jobs, now, partnershipState.rows, selectedSimulatorId, simulators, trailers, users, vehicles]);
   // Contratante: a operação executada por outra empresa aparece em "Trabalhos ativos" lida do documento da parceria (somente leitura).
@@ -343,67 +311,17 @@ export default function OperationsTab({ active = true, view = "central", results
   const visibleEarnings = useSaved ? validCached!.value.earnings : earnings;
   const visibleTripCount = useSaved ? validCached!.value.tripCount : metrics.filteredTrips.length;
   const visibleGoalRevenue = useSaved ? validCached!.value.goalRevenue : goalRevenue;
-  const info = visibleOperations.find(operation => operation.id === infoId);
-  const infoPartnership = info?.partnership?.role === "contractor" ? partnershipState.rows.find(row => row.id === info.partnership!.id) : undefined;
-  const openJobStatuses = ["pending", "active", "delayed", "awaiting_completion"];
-  // Trips of one job: the canonical projection (job identity, driver, company and contract), newest first. Two jobs
-  // with the same operation name never share trips.
-  const tripsOperation = visibleOperations.find(operation => operation.id === tripsId);
-  const tripsJob = tripsId ? jobs.find(job => job.id === tripsId) : undefined;
-  const operationTrips = useMemo(() => tripsJob
-    ? selectCanonicalOperationTrips(tripsJob as any, historicoTrips as any[], String(tripsJob.driverId || "")).map(trip => applySimulatorCurrencyContext(normalizeTrip(trip), companies, simulators))
-    : [], [tripsJob, historicoTrips, companies, simulators]);
   // Resultados de uma operação da própria empresa (ícone ao lado da situação): página com ganhos e ritmo; % = viagens feitas ÷ previstas.
-  const resultsOperation = visibleOperations.find(operation => operation.id === resultsId);
-  const resultsJob = resultsId ? jobs.find(job => job.id === resultsId) : undefined;
-  const resultsTrips = useMemo(() => resultsJob
-    ? selectCanonicalOperationTrips(resultsJob as any, historicoTrips as any[], String(resultsJob.driverId || "")).map(trip => applySimulatorCurrencyContext(normalizeTrip(trip), companies, simulators))
-    : [], [resultsJob, historicoTrips, companies, simulators]);
+  // A folha é a mesma: Informações e Resultados são as duas faces dela, em Trabalhos ativos e no NVU Intelligence.
+  const sheetId = resultsId || infoId, sheet = visibleOperations.find(operation => operation.id === sheetId), sheetJob = sheetId ? jobs.find(job => job.id === sheetId) : undefined;
+  const sheetTrips = useMemo(() => sheetJob
+    ? selectCanonicalOperationTrips(sheetJob as any, historicoTrips as any[], String(sheetJob.driverId || "")).map(trip => applySimulatorCurrencyContext(normalizeTrip(trip), companies, simulators))
+    : [], [sheetJob, historicoTrips, companies, simulators]);
+  const infoPartnership = sheet?.partnership?.role === "contractor" ? partnershipState.rows.find(row => row.id === sheet.partnership!.id) : undefined;
+  const closeSheet = () => { setInfoId(null); setResultsId(null); };
   const onResults = (operation: ManagementOperation) => {
     if (operation.partnership?.role === "contractor") { const partnershipId = operation.partnership.id; commitNavigation(() => navigate("/admin/parcerias", { state: { openId: partnershipId, view: "results" } })); return; }
     setResultsId(operation.id);
-  };
-  // Vehicles of this company that can be linked to the job (a vehicle in maintenance cannot; sharing follows the
-  // assignment screen: several drivers may use the same vehicle).
-  const vehicleOperation = visibleOperations.find(operation => operation.id === vehicleJobId);
-  const vehicleChoices = useMemo(() => vehicleOperation ? vehicles.filter(vehicle => vehicle.companyId === vehicleOperation.companyId && vehicle.status !== "maintenance" && (vehicle as any).deleted !== true) : [], [vehicleOperation?.companyId, vehicles]);
-  const vehicleUsageById = useMemo(() => new Map(vehicleChoices.map(vehicle => [vehicle.id, allCompanyMembersReady
-    ? countFleetAssetUsage({ jobs, members: allCompanyMembers, contracts, assetId: vehicle.id, kind: "vehicle", companyId: activeCompanyId })
-    : null] as [string, number | null])), [vehicleChoices, allCompanyMembersReady, jobs, allCompanyMembers, contracts, activeCompanyId]);
-  const failureMessage = (error: unknown, fallback: string) => {
-    const code = String((error as any)?.code || "");
-    const message = String((error as any)?.message || "");
-    return /^functions\/(failed-precondition|permission-denied|not-found|invalid-argument)$/.test(code) && message && !/^internal$/i.test(message) ? message : fallback;
-  };
-  const changeVehicle = async (jobId: string, vehicleId: string) => {
-    if (vehicleSaveRef.current) return;
-    const job = jobs.find(item => item.id === jobId);
-    const choice = job && vehicles.find(vehicle => vehicle.id === vehicleId && vehicle.companyId === job.companyId && vehicle.status !== "maintenance" && (vehicle as any).deleted !== true);
-    const fail = (message: string) => setVehicleAttempt({ jobId, vehicleId, status: "error", message });
-    if (!job || !openJobStatuses.includes(String(job.status))) { fail("Este trabalho já foi encerrado."); return; }
-    if (!choice || choice.id === job.vehicleId) { fail("Escolha um veículo disponível diferente do atual."); return; }
-    if (!online) { fail("Sem conexão. Conecte-se para trocar o veículo."); return; }
-    vehicleSaveRef.current = true;
-    setVehicleAttempt({ jobId, vehicleId, status: "saving", message: "" });
-    try { await changeJobVehicle(jobId, vehicleId); setVehicleAttempt(null); }
-    catch (error) { fail(failureMessage(error, "Não foi possível trocar o veículo. Tente novamente.")); }
-    finally { vehicleSaveRef.current = false; }
-  };
-  const confirmCancel = async () => {
-    if (cancelSaveRef.current || !jobToCancel) return;
-    const job = jobs.find(item => item.id === jobToCancel);
-    if (!canManageOperations) { setCancelError("Somente administradores da empresa podem cancelar trabalhos."); return; }
-    if (!job || !openJobStatuses.includes(String(job.status))) { setCancelError("Este trabalho já foi encerrado."); return; }
-    if (!online) { setCancelError("Sem conexão. Conecte-se para cancelar o trabalho."); return; }
-    // Immediate response: the dialog closes and the card leaves the list now.
-    // The server confirms in the background; AppContext restores the card and
-    // shows the reason if the cancellation is refused.
-    setCancelError("");
-    const jobId = jobToCancel;
-    setJobToCancel(null); setInfoId(null);
-    void Promise.resolve().then(() => cancelJob(jobId)).catch(error => {
-      toast.error(failureMessage(error, "Não foi possível cancelar o trabalho. Tente novamente."));
-    });
   };
   const pendingDemands = jobDemands.filter(demand => demand.companyId === activeCompanyId && demand.status === "pending");
   useEffect(() => { void preloadImages(operations.map(operation => operation.driverPhoto).filter(Boolean), 6); }, [operations]);
@@ -435,8 +353,7 @@ export default function OperationsTab({ active = true, view = "central", results
   return <>
     {/* 1.0.692: sem aviso de "dados salvos"; os números salvos aparecem como os demais. Só avisa quando não há o que mostrar. */}
     {offlineNotice && !validCached && <p className="nvu-central-cache-status" role="status">Sem conexão · conecte-se para carregar os dados pela primeira vez.</p>}
-    {view === "jobs" && resultsId && resultsOperation ? <OperationResultsPage operation={resultsOperation} trips={resultsTrips as Record<string, unknown>[]} />
-      : view === "jobs" ? <ManagementActiveJobs operations={filterIds?.length ? visibleOperations.filter(operation => filterIds.includes(String(operation.id))) : visibleOperations} active={active} loading={!operationalDataReady || historyLoading} onInfo={operation => setInfoId(operation.id)} onDriver={onDriver} onResults={onResults} />
+    {view === "jobs" ? <ManagementActiveJobs operations={filterIds?.length ? visibleOperations.filter(operation => filterIds.includes(String(operation.id))) : visibleOperations} active={active} loading={!operationalDataReady || historyLoading} onInfo={operation => setInfoId(operation.id)} onDriver={onDriver} onResults={onResults} />
       : <ManagementDashboard active={active}
       unread={notifications.filter(n => !n.lida).length}
       onNotifications={() => commitNavigation(() => navigate("/admin/notificacoes"))}
@@ -462,26 +379,14 @@ export default function OperationsTab({ active = true, view = "central", results
       </form>
     </ManagementDialog>}
     {/* Operação executada por outra empresa (parceria): o card de informações abre aqui mesmo; só "Resultados" leva à página de Parcerias. */}
-    {info && infoPartnership && <PartnershipInfoSheet p={infoPartnership} me={activeCompanyId || ""} driverPhoto={info.driverPhoto} onClose={() => setInfoId(null)}
+    {sheet && infoPartnership && <PartnershipInfoSheet p={infoPartnership} me={activeCompanyId || ""} driverPhoto={sheet.driverPhoto} onClose={closeSheet}
       onResults={() => commitNavigation(() => navigate("/admin/parcerias", { state: { openId: infoPartnership.id, view: "results" } }))} />}
-    {info && !infoPartnership && <OperationInfoSheet operation={info} now={now.getTime()} canManage={canManageOperations} readOnly={info.partnership?.role === "contractor"} onClose={() => setInfoId(null)} onAction={(action: OperationInfoAction) => {
-      if (action === "profile") onDriver(info);
-      else if (action === "trips") setTripsId(info.id);
-      else if (action === "vehicle") setVehicleJobId(info.id);
-      else { setCancelError(""); setJobToCancel(info.id); }
+    {sheet && !infoPartnership && <OperationInfoSheet operation={sheet} now={now.getTime()} canManage={canManageOperations} readOnly={sheet.partnership?.role === "contractor"} trips={sheetTrips as unknown as Record<string, unknown>[]} loading={historyLoading && !historicoTrips.length}
+      tab={resultsId ? "results" : "info"} onTab={tab => { setInfoId(sheet.id); setResultsId(tab === "results" ? sheet.id : null); }} onClose={closeSheet} onAction={(action: OperationInfoAction) => {
+      if (action === "profile") onDriver(sheet);
+      else setRequest({ kind: action, id: sheet.id });
     }} />}
-    {tripsOperation && tripsJob && <OperationTripsSheet operation={tripsOperation} job={tripsJob as any} trips={operationTrips} companyTrips={historicoTrips as any[]} loading={historyLoading && !historicoTrips.length} error={historyError} onClose={() => setTripsId(null)} />}
-    {vehicleOperation && !vehicleAttempt && <AssignJobAssetPicker kind="vehicle" open selectedId={vehicleOperation.vehicleId} currentId={vehicleOperation.vehicleId} vehicles={vehicleChoices as any} sequences={sequences as any} vehicleUsageById={vehicleUsageById}
-      onClose={() => setVehicleJobId(null)} onSelect={vehicleId => { const jobId = vehicleOperation.id; setVehicleJobId(null); void changeVehicle(jobId, vehicleId); }} />}
-    {vehicleAttempt && <ManagementDialog title="Trocar veículo" busy={vehicleAttempt.status === "saving"} onClose={() => setVehicleAttempt(null)}><div className="nvu-central-dialog-body">
-      {vehicleAttempt.status === "saving" ? <p role="status">Trocando o veículo da operação…</p> : <><p role="alert">{vehicleAttempt.message}</p>
-        <div className="nvu-central-dialog-actions"><button type="button" onClick={() => setVehicleAttempt(null)}>Fechar</button>
-          <button type="button" data-primary="true" onClick={() => void changeVehicle(vehicleAttempt.jobId, vehicleAttempt.vehicleId)}>Tentar novamente</button></div></>}
-    </div></ManagementDialog>}
-    {jobToCancel && (() => { const target = visibleOperations.find(operation => operation.id === jobToCancel); return <ManagementDialog title="Cancelar trabalho" busy={cancelSaving} onClose={() => { if (!cancelSaving) setJobToCancel(null); }}><div className="nvu-central-dialog-body">
-      <p>Deseja cancelar o trabalho {target?.name || "selecionado"} de {target?.driverName || "motorista"}? As viagens já registradas serão preservadas.</p>{cancelError && <p role="alert">{cancelError}</p>}
-      <div className="nvu-central-dialog-actions"><button type="button" disabled={cancelSaving} onClick={() => setJobToCancel(null)}>Voltar</button><button type="button" data-orange="true" disabled={cancelSaving} onClick={() => void confirmCancel()}>{cancelSaving ? "Cancelando…" : "Confirmar cancelamento"}</button></div>
-    </div></ManagementDialog>; })()}
+    <OperationActions request={request} onRequest={setRequest} operationOf={id => visibleOperations.find(operation => operation.id === id)} canManage={canManageOperations} companyTrips={historicoTrips as any[]} loading={historyLoading && !historicoTrips.length} error={historyError} onCancelled={closeSheet} />
     {requestsOpen && <ManagementDialog title="Solicitações de trabalho" onClose={() => setRequestsOpen(false)}><div className="nvu-central-dialog-body">
       {pendingDemands.map(demand => { const requester = users.find(user => user.id === demand.driverId); const requesterName = formatDriverName(requester?.name || "Motorista"); const since = requestedAgo(demand.createdAt);
         return <div className="nvu-central-request" key={demand.id}>

@@ -1,5 +1,5 @@
 // Pure shared model: no Firebase, platform, storage, or clock dependency.
-import type { Mission, Plan, Transport, chooseModels } from "./intelligenceModel";
+import type { Mission, Plan, Transport, TripReward, chooseModels } from "./intelligenceModel";
 export type QueueAudience = "all" | "selected";
 export type QueueState = "active" | "paused" | "archived";
 export type OperationalQueue = {
@@ -10,7 +10,11 @@ export type OperationalQueue = {
   audience: QueueAudience;
   driverIds: string[];
   orderIds: string[];
+  /** Pix por viagem de uma fila montada na Central (a missão guarda o dela em mission.rewards). */
+  rewards?: Record<string, TripReward>;
 };
+/** Pagamento por viagem das operações de uma fila, seja ela uma missão ou não. */
+export const rewardsOf = (queue?: Pick<OperationalQueue, "mission" | "rewards">): Record<string, TripReward> => (queue?.mission ? queue.mission.rewards : queue?.rewards) || {};
 export type VehicleOverride = { driverId: string; vehicleIds: string[] };
 export type QueueSettings = {
   companyId: string;
@@ -99,6 +103,8 @@ export type DriverQueueView = {
 };
 export type QueueCatalog = {
   missionRewardsVersion?: 1;
+  /** Pagamento por viagem também em filas da Central (missionReward) e em trabalhos avulsos (jobReward). */
+  tripRewardsVersion?: 1;
   /** Ação missionEdit: repetição, novos aprovados e transportes de uma missão já criada. */
   missionEditVersion?: 1;
   companyId: string;

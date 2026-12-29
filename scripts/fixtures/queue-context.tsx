@@ -17,6 +17,7 @@ export const useOperationalStore = () => ({
   users: [] as any[],
   contracts: ((window as any).fixtureContracts || []) as any[],
   trailers: ((window as any).fixtureTrailers || []) as any[],
+  simulators: [] as any[],
   sequences: ((window as any).fixtureSequences || []) as any[],
   createSequence: async () => {}, updateSequence: async () => {}, deleteContract: async () => {}, duplicateContract: async () => {}, assignJob: async () => {},
   updateContract: async (id: string, patch: Record<string, unknown>) => { ((window as any).contractUpdates ||= []).push({ id, ...patch }); },
@@ -32,7 +33,7 @@ export const useOperationalStore = () => ({
   },
 });
 export const useSessionStore = () => ({ currentUser: { id: "fixture-driver" }, activeCompanyId: (window as any).fixtureCompany || "fixture-company" });
-const company = { companies: [] as any[] };
+const company = { companies: [] as any[], allCompanyMembers: [] as any[], allCompanyMembersReady: true };
 export const useCompanyStore = () => company;
 // Foto do veículo guardada no servidor: a apresentação usa o desenho 3D.
 export const useVehiclePhoto = () => ({ src: "" });

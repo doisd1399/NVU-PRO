@@ -96,7 +96,14 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
     void first("ambar").then((b) => { if (alive) { sprites.amber1 = b; paintOnce(); } return sheet("ambar"); }).then((b) => { if (alive) { sprites.amber = b; paintOnce(); } });
     plates[1].src = `${BASE}bg-${mode}-ambar.webp`;
   };
-  const dress = () => { plates[0].src = `${BASE}bg-${mode}-luz.webp`; plates[2].src = `${BASE}bg-${mode}-base.webp`; if (amberAsked) plates[1].src = `${BASE}bg-${mode}-ambar.webp`; };
+  /** O relevo é uma camada só: mudar a opacidade de uma das fotos redesenha a camada inteira. Por isso a luz anda em degraus, e não a cada
+   *  quadro: o redesenho contínuo do fundo tomava a vez (e a memória gráfica) dos cartões, que apareciam pela metade. A respiração da luz
+   *  fica no brilho da estrela, que tem canvas próprio. */
+  const fade = (n: 1 | 2, value: number) => { const step = (Math.round(clamp(value) * 20) / 20).toFixed(2); if (plates[n].style.opacity !== step) plates[n].style.opacity = step; };
+  /** Com o cenário aberto, o rascunho de baixo sai: seria mais uma tela inteira guardada sem aparecer. */
+  const opened = () => { land.parentElement!.toggleAttribute("data-lit", plates[0].complete && plates[0].naturalWidth > 0); };
+  plates[0].addEventListener("load", opened);
+  const dress = () => { land.parentElement!.removeAttribute("data-lit"); plates[0].src = `${BASE}bg-${mode}-luz.webp`; plates[2].src = `${BASE}bg-${mode}-base.webp`; if (amberAsked) plates[1].src = `${BASE}bg-${mode}-ambar.webp`; };
 
   function lay(c: number[], z = c[0], down = 0) {
     const ratio = RATIO[mode], bw = Math.max(W, H * ratio) * 1.035, bh = bw / ratio;
@@ -183,9 +190,9 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
     px += (lookX - px) * .06; py += (lookY - py) * .06;
     const V = lay(cam, cam[0] * (1 + (calm ? 0 : Math.sin(t * .11) * .006))), down = Math.min(scroll, 700) * .3;
     V.y += align(V) - down; V.x = Math.min(0, Math.max(W - V.w, V.x + px * 7)); V.y = Math.max(H - V.h, V.y + py * 5);
-    const flick = light + Math.sin(t * 1.5) * .05 + (state === "talk" ? Math.sin(t * 9) * Math.sin(t * 3.7 + 1) * .09 : 0) + (state === "done" ? .3 * Math.exp(-(t - since) * 2.5) : 0);
+    const flick = light + (state === "done" ? .3 * Math.exp(-(t - since) * 2.5) : 0);
     land.style.transform = `translate3d(${V.x.toFixed(2)}px,${V.y.toFixed(2)}px,0) scale(${V.z.toFixed(4)})`;
-    plates[1].style.opacity = (sprites.amber || sprites.amber1 || calm ? warm : 0).toFixed(3); plates[2].style.opacity = Math.max(0, 1 - flick).toFixed(3);
+    fade(1, sprites.amber || sprites.amber1 || calm ? warm : 0); fade(2, 1 - flick);
     const shade = Math.min(.72, cam[3] + clamp(scroll / 260) * .42); dark.style.opacity = (shade * .9).toFixed(3); veil = 1 - shade * .75;
 
     const rolling = !calm && performance.now() - rolledAt < 140, paint = !rolling || ++turn % 3 === 0 || sparks.length > 0 || state === "run";
@@ -259,7 +266,7 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
       cars = moving.map((p, i) => cars.find((c) => c.id === p.id && !c.stopped) || { id: p.id, lane: i % 2, v: i % 2 ? 6.4 : 7.2, y: (i * 13.3 + (i % 2) * 5) % 124 });
       if (stopped) cars.push({ id: stopped.id, stopped: true, lane: 0, v: 0, y: 0 });
     },
-    destroy() { alive = false; sync(); document.removeEventListener("visibilitychange", sync); if (!--scenes) release = window.setTimeout(() => { for (const tint of ["ciano", "ambar"]) { const name = `estrela-${tint}.webp`; void art.get(name)?.then((b) => b?.close()); art.delete(name); } }, 60_000); nodes.road.width = nodes.star.width = 0; },
+    destroy() { alive = false; sync(); plates[0].removeEventListener("load", opened); document.removeEventListener("visibilitychange", sync); if (!--scenes) release = window.setTimeout(() => { for (const tint of ["ciano", "ambar"]) { const name = `estrela-${tint}.webp`; void art.get(name)?.then((b) => b?.close()); art.delete(name); } }, 60_000); nodes.road.width = nodes.star.width = 0; },
   };
 }
 export type Scene = ReturnType<typeof createScene>;

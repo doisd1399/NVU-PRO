@@ -390,6 +390,11 @@
 .nvu-ni .inp:focus-within {
   border-color: var(--nk-teal);
 }
+/* O contorno do campo já mostra o foco: sem uma segunda moldura por dentro. */
+.nvu-ni .inp input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
 
 .nvu-ni .salary b,
 .nvu-ni .salary .period,

@@ -36,6 +36,9 @@ function useSceneHeader(root: React.RefObject<HTMLElement | null>) {
   }, [root]);
 }
 
+/** Sombra do celular em pé: o mesmo degradê aprovado, numa imagem de 2 × 256 pontos esticada pela placa de vídeo, em vez de uma tela inteira guardada. */
+const SHADE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAEACAYAAACZCaebAAAASklEQVR42mPk5OZJY2BgYGBhYGD4SxbjD2Xah5qlTAxQMMoYZdCawQLFqAxm3FKjigerYuyRy0iyFIXaB5ulg9bkoRjOo24m1VIAOUok5Hgf4UMAAAAASUVORK5CYII=";
+
 /**
  * Moldura do NVU Intelligence: a cena de fundo, a estrela, o título com o estado dela, o botão Ouvir e as áreas. O conteúdo é de cada página.
  * `detail`: etapa em tela cheia (criar missão, tipos dos veículos), com o próprio cabeçalho; a estrela sai de cena.
@@ -85,7 +88,7 @@ export function HubShell({ frame, page, detail, busy, lights, pin, children }: {
   const title = <>{frame.onBack && <button type="button" className="nk-icon nvu-page-back iw-back" aria-label="Voltar" onClick={frame.onBack}><ArrowLeft size={22} /></button>}<i className="iw-slot" data-iw-slot="" /><div className="iw-name"><h1>{frame.title || "NVU Intelligence"}</h1><p><span aria-live="polite">{word}</span>{frame.role && !frame.onBack && <small>{frame.role}</small>}</p></div></>;
   return <div ref={root} className="nvu-central-page nvu-b2p nvu-ni nvu-iw nk" data-gx-root={gxRoot(!lying)} data-ni-page={page} data-area={detail ? "detail" : at} data-star={frame.star} aria-busy={busy}>
     <GestaoThemeMarker />{frame.onBack && !detail && <PageBack onBack={frame.onBack} />}
-    <div className="iw-scene" aria-hidden="true"><div className="iw-land" ref={land}><img alt="" /><img alt="" /><img alt="" /></div><i className="iw-fog" /><i className="iw-fog is-far" /><i className="iw-shade" /><i className="iw-dark" ref={dark} /><canvas ref={road} /></div>
+    <div className="iw-scene" aria-hidden="true"><div className="iw-land" ref={land}><img alt="" /><img alt="" /><img alt="" /></div><i className="iw-fog" /><i className="iw-fog is-far" />{desktop ? <i className="iw-shade" /> : <img className="iw-shade" alt="" src={SHADE} />}<i className="iw-dark" ref={dark} /><canvas ref={road} /></div>
     <div className="iw-star" aria-hidden="true" data-layer="back"><canvas ref={star} /></div>
     <button type="button" className="iw-pin" ref={pinRef} data-on="0" tabIndex={-1} onClick={pin?.onClick}>{pin ? <span>{pin.text}</span> : null}</button>
     {!detail && (desktop

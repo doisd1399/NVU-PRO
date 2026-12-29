@@ -118,10 +118,16 @@ export async function recomputeRewardCampaign(db: DB, campaignId: string) {
   const campaign = campaignSnap.data() || {}, offers = await db.collection(REWARD_OFFERS).where("campaignId", "==", campaignId).where("status", "==", "accepted").get();
   const trips: AccrualTrip[] = [];
   for (const offer of offers.docs) {
+    // Viagem já paga pela regra "Pix por viagem" da operação (missão, fila ou avulsa) não é paga de novo pela campanha.
+    const paid = await db.collection(REWARD_OFFERS).where("driverId", "==", offer.get("driverId")).where("companyId", "==", campaign.companyId).where("status", "==", "accepted").get();
+    const paidFrom = new Map<string, number>();
+    for (const row of paid.docs) { const jobId = text(row.get("missionJobId")), start = Number(row.get("startMs")); if (jobId && Number(row.get("totalCents")) > 0) paidFrom.set(jobId, Math.min(start, paidFrom.get(jobId) ?? start)); }
     const rows = await db.collection("historico_viagens").where("driverId", "==", offer.get("driverId")).where("companyId", "==", campaign.companyId).get();
     for (const row of rows.docs) {
       const data = row.data();
       if (!isTrustedServerConfirmedTrip(data)) continue;
+      const from = paidFrom.get(canonicalTripField(data, "jobId", "trabalhoId", "operationId"));
+      if (from !== undefined && (ms(data.serverValidatedAt) || row.createTime.toMillis()) >= from) continue;
       trips.push({ id: row.id, driverId: text(offer.get("driverId")), contractId: canonicalTripField(data, "contractId", "contratoId"), valueCents: tripValueCents(data), at: ms(data.completedAt) || ms(data.createdAt) || ms(data.dataLancamento) });
     }
   }

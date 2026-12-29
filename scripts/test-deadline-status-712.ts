@@ -104,7 +104,7 @@ test("Carteira: um card de Trabalhos ativos por motorista, com dados e ganhos in
   assert.match(rewards, /<ManagementOperationCard key=\{offer\.id\} operation=\{operation\}/, "um card por motorista (oferta)");
   assert.doesNotMatch(rewards + sheet, /motoristas`|Ganhos por motorista/, "nenhum card ou folha junta motoristas");
   for (const label of ["Por viagem", "Ganho atual", "Total da operação", "Ganhos por viagem"]) assert.ok(sheet.includes(label), "informações mostram " + label);
-  assert.match(sheet, /offer: RewardOffer;/, "a folha recebe um único motorista"); assert.match(sheet, /variant="sheet"/, "folha inferior no padrão do app");
+  assert.match(sheet, /offer: RewardOffer;/, "a folha recebe um único motorista"); assert.match(sheet, /<OperationSheet /, "a mesma folha de operação do resto do app");
 });
 
 test("textos: Carteira fala em Operações (não Campanhas) e as duas páginas usam o visual da gestão", () => {

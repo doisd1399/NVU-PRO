@@ -1,4 +1,5 @@
 import { chooseModels, planCycle, confirmed,kinds } from "./intelligenceModel";
+import { REWARD_OFFERS } from "./rewardPolicy";
 import { createMission, editMission,validatedReward,createModel,fleetRule,type Write } from "./intelligenceMission";
 import { notifyManagers } from "./managerNotices";
 import * as admin from "./firebaseAdmin";
@@ -26,6 +27,7 @@ import { isTrustedServerConfirmedTrip } from "./isCanonicalConfirmedTrip";
 import { planQueuePreparationRepair } from "./operationalQueuePreparation";
 import {
   emptyQueueSettings,
+  rewardsOf,
   orderQueueContracts,
   queueApplies,
   visibleVehicleIds,
@@ -493,7 +495,7 @@ export async function readDriverQueueView(
                 : "pending";
       rows.push({
         ...contract,
-        ...(queue.mission?.rewards?.[contract.id] ? {missionReward:queue.mission.rewards[contract.id]} : {}),
+        ...(rewardsOf(queue)[contract.id] ? {missionReward:rewardsOf(queue)[contract.id]} : {}),
         queueId: queue.id,
         folderName: folder.name,
         position,
@@ -641,9 +643,9 @@ export async function resolveAutomaticStart(
   if (!view.vehicles.some((v) => v.id === args.vehicleId))
     fail("aborted", "A lista de veículos foi atualizada. Escolha novamente.");
   return { queueId: view.next!.queueId, configRevision: view.configRevision,
+    reward:view.items.find(i=>i.queueId===view.next!.queueId && i.id===view.next!.contractId)?.missionReward,
     ...(view.intelligence?.kind?{intelligenceKind:view.intelligence.kind,intelligenceCycle:view.intelligence.cycle,
-      missionName:view.intelligence.missionName,
-      reward:view.items.find(i=>i.queueId===view.next!.queueId && i.id===view.next!.contractId)?.missionReward}:{} ) };
+      missionName:view.intelligence.missionName}:{} ) };
 }
 
 async function readCatalog(
@@ -698,6 +700,7 @@ async function readCatalog(
     configRevision: source.settings.revision,
     missionRewardsVersion: 1 as const,
     missionEditVersion: 1 as const,
+    tripRewardsVersion: 1 as const,
     settings: source.settings,
     folders: source.folders,
     contracts,
@@ -879,23 +882,40 @@ export const configureOperationalQueues = functions
           ref: FirebaseFirestore.DocumentReference;
           data: Data;
         } | null = null;
-      let writes:Write[]=[];
+      let writes:Write[]=[], jobPatch:Write|null=null;
       if(action==="saveMission"){
         writes=createMission(db,catalog,input,uid!,await companySimulatorKey(tx,db,actor.company));
       }else if(action==="missionReward"){
         const queue=settings.queues.find(q=>q.id===input.queueId && q.state!=="archived");
         const cid=id(input.contractId,"Operação");
-        if(!queue?.mission || !queue.orderIds.includes(cid) ||
-           !catalog.contracts.some(c=>c.id===cid && c.sequenceId===queue.folderId && c.intelligenceKind && c.companyId===companyId))
-          return fail("failed-precondition","A operação não pertence à missão.");
+        if(!queue || !queue.orderIds.includes(cid) ||
+           !catalog.contracts.some(c=>c.id===cid && c.sequenceId===queue.folderId && (!queue.mission || c.intelligenceKind) && c.companyId===companyId && (c as Data).partnership!==true))
+          return fail("failed-precondition",queue && !queue.mission ? "A operação não pertence à fila." : "A operação não pertence à missão.");
         if(!input.pay) return fail("invalid-argument","Informe a regra da operação.");
         const pay=validatedReward(input.pay);
-        const rewards=queue.mission.rewards ||= {};
+        const rewards=queue.mission ? queue.mission.rewards ||= {} : queue.rewards ||= {};
         if(pay.on || pay.floor) rewards[cid]=pay;
         else delete rewards[cid];
         // Server-only, immutable versions. A delayed trigger must see the rule at confirmation.
         writes=[{ref:db.doc(`operationalQueueSettings/${companyId}/missionRates/${cid}/versions/${settings.revision+1}`),
           data:{pay,queueId:queue.id,updatedBy:uid,effectiveAt:admin.firestore.FieldValue.serverTimestamp()}}];
+      }else if(action==="jobReward"){
+        // Trabalho avulso (sem fila), aguardando início ou em andamento. As viagens já confirmadas mantêm a regra de antes.
+        const jobId=id(input.jobId,"Trabalho"), jobDoc=await tx.get(db.doc(`trabalhos/${jobId}`)), job=jobDoc.data();
+        if(!job || field(job,"companyId","empresaId")!==companyId || job.deleted===true || ![...running,"pending"].includes(text(job.status)))
+          return fail("failed-precondition","Só um trabalho aguardando início ou em andamento pode receber pagamento por viagem.");
+        if(job.partnership===true || text(job.partnershipId))return fail("failed-precondition","Operação em parceria já tem o pagamento combinado entre as empresas.");
+        if(job.queueId && settings.queues.some(q=>q.id===job.queueId && q.state!=="archived" && q.orderIds.includes(text(job.contractId))))
+          return fail("failed-precondition","Defina o pagamento na missão ou na fila desta operação.");
+        const offers=await tx.get(db.collection(REWARD_OFFERS).where("jobId","==",jobId));
+        if(offers.docs.some(o=>!o.get("missionJobId") && ["pending","accepted"].includes(text(o.get("status")))))
+          return fail("failed-precondition","Este trabalho já é pago por uma campanha da Carteira.");
+        if(!input.pay) return fail("invalid-argument","Informe a regra da operação.");
+        const pay=validatedReward(input.pay), cid=id(field(job,"contractId","contratoId"),"Operação");
+        writes=[{ref:db.doc(`operationalQueueSettings/${companyId}/missionRates/${cid}/versions/${settings.revision+1}`),
+          data:{pay,jobId,updatedBy:uid,effectiveAt:admin.firestore.FieldValue.serverTimestamp()}}];
+        // Só para exibição: o cálculo lê as versões, gravadas apenas pelo servidor.
+        jobPatch={ref:jobDoc.ref,data:{tripReward:pay,updatedAt:new Date().toISOString()}};
       }else if(action==="missionFleet"){
         const queue=settings.queues.find(q=>q.id===input.queueId && q.state!=="archived");
         if(!queue?.mission)return fail("failed-precondition","Missão não encontrada.");
@@ -1007,6 +1027,8 @@ export const configureOperationalQueues = functions
         if(existing?.mission) {
           next.mission={...existing.mission,newcomers:existing.audience===q.audience && existing.mission.newcomers};
         }
+        const paid=Object.entries(existing?.rewards || {}).filter(([cid])=>orderIds.includes(cid));
+        if(paid.length)next.rewards=Object.fromEntries(paid);
         if (index >= 0) settings.queues[index] = next;
         else settings.queues.push(next);
       } else if (action === "setState") {
@@ -1203,9 +1225,11 @@ export const configureOperationalQueues = functions
         );
       // All reads precede writes, including readiness, catalog and history.
       for(const write of writes)tx.create(write.ref,write.data);
+      if(jobPatch)tx.update(jobPatch.ref,jobPatch.data);
       for (const write of preparationRepair?.writes || [])
         tx.update(write.ref, write.data);
-      tx.update(db.doc(`frotas/${companyId}`), {
+      // Pagar um trabalho avulso não liga as filas automáticas de quem não as usa.
+      if (action !== "jobReward") tx.update(db.doc(`frotas/${companyId}`), {
         automaticQueuesConfigured: true,
       });
       tx.set(db.doc(`operationalQueueSettings/${companyId}`), {

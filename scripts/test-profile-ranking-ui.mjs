@@ -78,6 +78,7 @@ export function useTripsRealtime(options) {
 }
 export function useLiveCalendarReference() { return new Date("2026-10-04T12:00:00Z"); }
 export function useRankingFilterStore() { return {setGlobalPeriodPreset:(value)=>{window.__rankingPeriod=value;}}; }
+export function useOperationalStore() { return {vehicles:[],trailers:[],jobs:[],contracts:[],simulators:[],users:[]}; }
 `;
 
 const fixtureHooks = new Set([
@@ -285,7 +286,7 @@ try {
     await contains("€ 200,00");
     await absent("R$ 700,00");
     const tripsBox = await page.getByText("Viagens", { exact: true }).first().boundingBox();
-    const earningsBox = await page.getByText("Ganhos", { exact: true }).first().boundingBox();
+    const earningsBox = await page.getByText("Ganhos no jogo", { exact: true }).first().boundingBox();
     assert.ok(tripsBox && earningsBox && tripsBox.x < earningsBox.x);
     await page.screenshot({ path: path.join(outputDir, "OPERACAO_RESUMO_COMPACTO.png"), fullPage: true });
   });
