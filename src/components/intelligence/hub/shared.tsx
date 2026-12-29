@@ -33,4 +33,4 @@ export function useStar({ loading, saving, failed, warn, speaking }: { loading: 
 export const spokenText = (model: OverviewModel) => { return model.ov.headline || "Resumo de agora"; };
 export const listenNote = (model: OverviewModel) => model.listenNote || (model.failed ? "Não consegui tocar o áudio. Tente de novo." : "");
 /** Enquanto a empresa é conferida. */
-export const LoadingCard = () => <section className="nk-card iw-head ni-loading" role="status"><h2 className="nk-h">Conferindo sua empresa…</h2><i /><i /></section>;
+export const LoadingCard = () => <section className="nk-card iw-head ni-loading" role="status"><h2 className="nk-h">Preparando o ambiente…</h2><p className="iw-lead-text">Só um instante.</p><i /><i /></section>;

@@ -1,4 +1,4 @@
-import type { DriverQueueView } from "../../functions/src/operationalQueueModel";
+import type { DriverQueueView, QueueCatalog } from "../../functions/src/operationalQueueModel";
 export type QueueCacheRecord = {
   schemaVersion: 1;
   scopeKey: string;
@@ -145,4 +145,31 @@ export async function writeOperationalQueueCache(
   } catch {
     return false;
   }
+}
+
+/**
+ * Último catálogo confirmado da empresa: o NVU Intelligence abre com ele na hora e confere com o servidor em seguida.
+ * Serve só para mostrar; gravar continua exigindo a revisão que o servidor acabou de devolver.
+ */
+const catalogs = new Map<string, QueueCatalog>(), CATALOG = "catalog:";
+const catalogScope = (scopeKey: string): string => {
+  try { const [uid, company, role] = JSON.parse(scopeKey); return uid && company && role ? CATALOG + JSON.stringify([uid, company, role]) : ""; } catch { return ""; }
+};
+const validCatalog = (c: QueueCatalog | undefined, key: string): c is QueueCatalog =>
+  !!c && c.companyId === JSON.parse(key.slice(CATALOG.length))[1] && Array.isArray(c.settings?.queues) && [c.folders, c.drivers, c.vehicles, c.contracts].every(Array.isArray);
+export const cachedCatalog = (scopeKey: string): QueueCatalog | undefined => catalogs.get(catalogScope(scopeKey));
+export async function readCatalogCache(scopeKey: string): Promise<QueueCatalog | undefined> {
+  const key = catalogScope(scopeKey); if (!key) return undefined;
+  const now = catalogs.get(key); if (now) return now;
+  try {
+    const db = await open(), row = await new Promise<{ catalog?: QueueCatalog } | undefined>((resolve, reject) => {
+      const r = db.transaction("snapshots", "readonly").objectStore("snapshots").get(key); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error);
+    });
+    return validCatalog(row?.catalog, key) ? row!.catalog : undefined;
+  } catch { return undefined; }
+}
+export async function writeCatalogCache(scopeKey: string, catalog: QueueCatalog): Promise<void> {
+  const key = catalogScope(scopeKey); if (!key || !validCatalog(catalog, key)) return;
+  catalogs.set(key, catalog);
+  try { const db = await open(); db.transaction("snapshots", "readwrite").objectStore("snapshots").put({ storedAt: Date.now(), catalog }, key); } catch { /* sem armazenamento: fica só na memória */ }
 }

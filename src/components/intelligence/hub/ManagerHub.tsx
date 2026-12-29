@@ -38,7 +38,7 @@ export function suggestedPlan(cat: QueueCatalog, bus: boolean, typeOf: (id: stri
 }
 
 export type ManagerHubProps = {
-  catalog?: QueueCatalog; companyName: string; simulator: string; bus: boolean; /** "home" = as quatro áreas */ page: "home" | "edit" | "types" | "progress" | "mission"; onBack: () => void; busy: boolean; error: string; retry: React.ReactNode; draft: Draft | null;
+  catalog?: QueueCatalog; companyName: string; simulator: string; bus: boolean; /** "home" = as quatro áreas */ page: "home" | "edit" | "types" | "progress" | "mission"; onBack: () => void; busy: boolean; /** mostrando o último registro enquanto o servidor confere */ checking: boolean; error: string; retry: React.ReactNode; draft: Draft | null;
   area: HubArea; onArea: (area: HubArea) => void; missions: (kit: HubKit) => React.ReactNode; /** motorista ou opções da missão */ inner: (kit: HubKit) => React.ReactNode; /** etapas em tela cheia */ children?: React.ReactNode;
   typeOf: (id: string) => Transport | ""; photoOf: (id: string) => string | undefined; nameOf: (q: OperationalQueue) => string;
   onStart: (draft?: Draft) => void; onContinue: () => void; onDiscard: () => void; onApprove: (draft: Draft) => void; onMission: (id: string) => void; onProgress: (driverId: string) => void;
@@ -84,7 +84,7 @@ export function ManagerHub(props: ManagerHubProps) {
   const road = people.filter((p) => ["ok", "soon", "late", "ready", "idle"].includes(p.state)).length, late = people.filter((p) => p.state === "late").length, idle = people.filter((p) => p.state === "idle").length;
   const hero: HomeHero = (() => {
     const follow = { label: "Ver motoristas", onClick: () => { setFilter("all"); onArea("follow"); } };
-    if (!cat) return { title: "Conferindo sua empresa", lines: ["Missões, prazos e motoristas."], actions: [] };
+    if (!cat) return { title: "Preparando o ambiente", lines: ["Só um instante: conferindo missões, prazos e motoristas."], actions: [] };
     if (draft && !missions.length) return { title: "Continue sua missão", lines: [<><b>{draft.name || "Nova missão"}</b> está guardada na etapa {draft.step} de 5.</>], actions: [{ label: "Continuar", onClick: props.onContinue }, { label: "Descartar", onClick: props.onDiscard }] };
     if (plan) { const trips = plan.operations.reduce((n, o) => n + o.trips, 0), used = kinds.reduce((n, k) => n + (plan.types.includes(k) ? plan.fleet[k].vehicles.length : 0), 0), trailers = plan.targets.filter((t) => t.kind === "carreta").length;
       return { title: "Seu plano está pronto", lines: [<>Feito com <b>{plural(used, "veículo", "veículos")}</b>{trailers > 0 && <> e <b>{plural(trailers, "reboque", "reboques")}</b></>} da sua frota.</>], stats: [["Operações", plan.operations.length], ["Viagens", trips], ["Motoristas", cat.drivers.length]],
@@ -120,7 +120,7 @@ export function ManagerHub(props: ManagerHubProps) {
   return <HubShell page={detail ? page : "home"} detail={detail} busy={busy} lights={lights} pin={pin}
     frame={{ tabs: TABS, area: shown, onBack: back, onArea: (id) => { setFilter("all"); if (inside) props.onBack(); onArea(id as HubArea); }, star, companyName: props.companyName, simulator: props.simulator, speaking: voice.speaking, canListen: voice.showListen, onListen: () => { if (!voice.speaking) { if (inside) props.onBack(); onArea("home"); } voice.listen(); }, onSettings: () => setSheet("settings"), covered: !!sheet || !!compose || !!batch }}>
     {detail ? props.children : <div className="iw-page" data-page={inside ? page : area} key={inside ? page : area}>{content}{error && props.retry}</div>}
-    {!detail && busy && cat && <span className="ni-busy" role="progressbar" aria-label="Atualizando"><i /></span>}
+    {!detail && (busy || props.checking) && cat && <span className="ni-busy" role="progressbar" aria-label="Atualizando"><i /></span>}
     {(sheet === "running" || sheet === "soon" || sheet === "late") && <OperationsSheet state={sheet} people={people} photoOf={photoOf} now={now} onClose={() => setSheet("")} onPerson={(id) => { setSheet(""); props.onProgress(id); }} nudge={sheet === "late" ? nudgeAction(people.filter((p) => p.state === "late")) || undefined : undefined} />}
     {sheet === "settings" && <HubSettings role="admin" onClose={() => setSheet("")} onVoice={() => { setSheet(""); props.onVoice(); }} links={[
       { icon: <Flag size={20} />, title: "Trabalhos ativos", hint: "Abrir a Central de gestão", onClick: () => navigate("/admin/trabalhos-ativos") }, { icon: <Truck size={20} />, title: "Frota", hint: "Veículos e reboques", onClick: () => navigate("/admin/fleet", { state: { activeTab: "fleet", activeFleetTab: "vehicles" } }) },

@@ -58,7 +58,8 @@ export function DriverHub({ companyName, simulator, onVoice }: { companyName: st
   const jobKind = (me.job?.intelligenceKind || contractOf(me.job?.contractId)?.intelligenceKind || current?.intelligenceKind) as Transport | undefined;
   const go = { label: "Continuar operação", onClick: () => navigate("/driver/trip") }, route = { label: ready ? "Iniciar próxima" : "Ver minha rota", onClick: () => setArea("route") };
   const trips = <b>{plural(left, "viagem", "viagens")}</b>;
-  const hero: HomeHero = !me.job ? (ready ? { title: "Próxima operação liberada", lines: [<><b>{shortWork(queue!.next!.name)}</b> está pronta para iniciar.</>], actions: [route] }
+  const opening = api.loading && !api.view && !me.job;
+  const hero: HomeHero = opening ? { title: "Preparando o ambiente", lines: ["Só um instante: conferindo a sua rota."], actions: [] } : !me.job ? (ready ? { title: "Próxima operação liberada", lines: [<><b>{shortWork(queue!.next!.name)}</b> está pronta para iniciar.</>], actions: [route] }
       : queue?.items.length ? { title: "Sua rota está montada", lines: [<><b>{plural(queue.items.length, "operação", "operações")}</b> pela frente.</>], actions: [route] }
       : { title: finished.length ? "Tudo entregue" : "Aguardando operação", lines: ["A empresa envia a próxima operação por aqui."], actions: finished.length ? [{ label: "Ver resultados", onClick: () => setArea("results") }] : [] })
     : me.state === "wait" ? { title: "Operação recebida", lines: [<><b>{shortWork(me.work)}</b> aguarda o seu início.</>], actions: [{ label: "Iniciar operação", onClick: go.onClick }] }
@@ -68,7 +69,7 @@ export function DriverHub({ companyName, simulator, onVoice }: { companyName: st
     : me.state === "soon" ? { title: "Seu prazo está acabando", lines: [<>{statusLine(me, now)}.</>, <>Falta{left === 1 ? "" : "m"} {trips}.</>], actions: [go] }
     : { title: `Falta${left === 1 ? "" : "m"} ${plural(left, "viagem", "viagens")}`, lines: [me.dueMs != null ? <>Prazo: <b>{statusLine(me, now).replace("Até ", "")}</b>.</> : "Sem prazo definido.", ...(me.forecastMs != null && me.dueMs != null ? [me.forecastMs <= me.dueMs ? "No seu ritmo, dá tempo." : "No seu ritmo, passa do prazo."] : [])], actions: [go] };
 
-  const star = useStar({ loading: api.loading && !api.view && !me.job, saving: !!api.localCommandPending, failed: false, warn: me.state === "late" || me.state === "idle", speaking: voice.speaking });
+  const star = useStar({ loading: opening, saving: !!api.localCommandPending, failed: false, warn: me.state === "late" || me.state === "idle", speaking: voice.speaking });
   const speaking = voice.speaking ? { text: spokenText(voice), onStop: voice.listen } : null, warn = me.state === "late" || me.state === "idle";
   const vehicle = me.job ? vehicles.find((v) => v.id === me.job!.vehicleId)?.name || String(me.job.vehicleName || (me.job.vehicleSnapshot as { name?: string } | undefined)?.name || "") : "";
   const work = me.job && <><HubSection title="Trabalho atual" warn={warn} /><button type="button" className="nk-card iw-mission" onClick={go.onClick}>

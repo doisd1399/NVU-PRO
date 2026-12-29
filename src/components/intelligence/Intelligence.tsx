@@ -7,6 +7,7 @@ import { useDesktopLayout, useHorizontalLayout } from "../../hooks/useLandscapeW
 import { useQueueOrder } from "../../hooks/useQueueOrder";
 import { categoryOf, vehicleTypeOf } from "../../lib/vehicleType";
 import { planOf } from "../../lib/intelligenceBoard";
+import { cachedCatalog, readCatalogCache, writeCatalogCache } from "../../lib/operationalQueueCache";
 import { SortHandle, Sortable } from "../common/Sortable";
 import { PageBack } from "../common/BackStep";
 import { DesktopSteps } from "../desktop/DesktopExtras";
@@ -110,7 +111,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
   const [area, setArea] = useState<HubArea>("home"), [picked, setPicked] = useState("");
   const api = useAutomaticOperations(), lying = useHorizontalLayout(), desktop = useDesktopLayout(), wide = lying || desktop;
   const { vehicles: fleetVehicles, updateVehicle, updateSequence, updateContract, deleteSequence, users } = useOperationalStore();
-  const [catalog, setCatalog] = useState<QueueCatalog>(), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const [catalog, setCatalog] = useState<QueueCatalog | undefined>(() => cachedCatalog(api.scopeKey)), /** o servidor já confirmou o que está na tela */ [fresh, setFresh] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const [page, setPage] = useState<Page>("home"), [legacy, setLegacy] = useState(false);
   const [enable, setEnable] = useState(false), [approved, setApproved] = useState(false);
   /** Tipos informados aqui que a frota ainda não devolveu (o cadastro recém-criado chega um instante depois). */
@@ -118,18 +119,32 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
   const { draft, setDraft, reread } = useMissionDraft(api.scopeKey);
   /** Gravação de várias operações: "Salvando 3 de 12…" no botão da folha aberta. */
   const [saving, setSaving] = useState("");
-  const lock = useRef(false), first = useRef(true);
+  const lock = useRef(false), first = useRef(true), opening = useRef<Promise<void> | null>(null), scope = useRef(api.scopeKey);
 
-  const load = useCallback(async () => { const c = await api.loadCatalog(); setCatalog(c); return c; }, [api.loadCatalog]);
+  /** Catálogo em vigor; a leitura do servidor o atualiza na hora, sem esperar a tela redesenhar. */
+  const live = useRef(catalog); live.current = catalog;
+  const load = useCallback(async () => { const c = await api.loadCatalog(); live.current = c; setCatalog(c); setFresh(true); return c; }, [api.loadCatalog]);
+  useEffect(() => { if (fresh && catalog) void writeCatalogCache(api.scopeKey, catalog); }, [fresh, catalog, api.scopeKey]);
   /** Arrastar muda a tela na hora; a gravação da ordem segue em segundo plano, sem travar a página. */
   const order = useQueueOrder({ catalog, setCatalog, save: api.save, reload: load, scopeKey: api.scopeKey, onError: (e) => toast.error(queueError(e)) });
-  const live = useRef(catalog); live.current = catalog;
   const run = useCallback(async (fn: () => Promise<void>) => {
     if (lock.current) return;
     lock.current = true; setBusy(true); setError("");
-    try { await order.flush(); await fn(); } catch (e) { setError(queueError(e)); toast.error(queueError(e)); } finally { lock.current = false; setBusy(false); }
+    try {
+      // Toque durante a conferência inicial: espera por ela. Se algo mudou na empresa, a pessoa revê a tela antes de gravar.
+      const seen = live.current?.configRevision;
+      if (opening.current) { await opening.current; if (seen !== undefined && live.current?.configRevision !== seen) { toast.info("A empresa acabou de ser atualizada. Confira e toque de novo."); return; } }
+      await order.flush(); await fn(); } catch (e) { setError(queueError(e)); toast.error(queueError(e)); } finally { lock.current = false; setBusy(false); }
   }, [order.flush]);
-  useEffect(() => { void run(async () => { await load(); }); }, [run, load]);
+  /** Abre com o último catálogo confirmado e confere com o servidor em segundo plano. */
+  useEffect(() => {
+    let gone = false; setError(""); setFresh(false);
+    // Outra empresa: a tela não segue mostrando o catálogo da anterior.
+    if (scope.current !== api.scopeKey) { scope.current = api.scopeKey; setCatalog(cachedCatalog(api.scopeKey)); }
+    void readCatalogCache(api.scopeKey).then((c) => { if (!gone && c) setCatalog((now) => now || c); });
+    const task = load().then(() => {}, (e) => { if (!gone) setError(queueError(e)); }).finally(() => { if (opening.current === task) opening.current = null; }); opening.current = task;
+    return () => { gone = true; };
+  }, [load, api.scopeKey]);
   // Ao abrir ou voltar a esta página vale o que está guardado: um rascunho já descartado ou ativado não reaparece.
   useEffect(() => { reread(); }, [reread, api.scopeKey]);
   const progress = useDriverProgress({ scopeKey: api.scopeKey, load: api.loadProgress, onError: (e) => { setError(queueError(e)); toast.error(queueError(e)); } });
@@ -147,8 +162,8 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
   const setType = async (id: string, type: Transport) => { await updateVehicle(id, { vehicleCategory: categoryOf(type) }); setJustTyped((now) => ({ ...now, [id]: type })); };
   const photoOf = (id: string) => users?.find((u) => u.id === id)?.profilePhotoURL;
   const goHome = () => setPage("home");
-  const shell = (children: React.ReactNode, missionsHome?: (kit: HubKit) => React.ReactNode, inner?: (kit: HubKit) => React.ReactNode) => <ManagerHub catalog={catalog} companyName={companyName} simulator={simulator} bus={bus} page={typeof page === "string" ? page : "mission"} onBack={goHome} busy={busy} error={error} retry={retry} draft={draft}
-      area={area} onArea={setArea} missions={(kit) => <fieldset disabled={busy}>{missionsHome?.(kit)}</fieldset>} inner={(kit) => <fieldset disabled={busy}>{inner?.(kit)}</fieldset>} typeOf={typeOf} photoOf={photoOf} nameOf={(q) => catalog?.folders.find((f) => f.id === q.folderId)?.name || "Missão"}
+  const shell = (children: React.ReactNode, missionsHome?: (kit: HubKit) => React.ReactNode, inner?: (kit: HubKit) => React.ReactNode) => <ManagerHub catalog={catalog} companyName={companyName} simulator={simulator} bus={bus} page={typeof page === "string" ? page : "mission"} onBack={goHome} busy={busy} checking={!fresh && !error} error={error} retry={retry} draft={draft}
+      area={area} onArea={setArea} missions={(kit) => <fieldset disabled={busy || !fresh}>{missionsHome?.(kit)}</fieldset>} inner={(kit) => <fieldset disabled={busy || !fresh}>{inner?.(kit)}</fieldset>} typeOf={typeOf} photoOf={photoOf} nameOf={(q) => catalog?.folders.find((f) => f.id === q.folderId)?.name || "Missão"}
       onStart={(plan) => { if (!catalog) return; setDraft(plan || initial(catalog, bus)); setPage("edit"); }} onContinue={() => setPage("edit")} onDiscard={discard} onApprove={(plan) => { setDraft(plan); submitRef.current(plan); }} onMission={(id) => setPage({ mission: id })} onProgress={(id) => progressRef.current(id)}
       onInclude={(q, ids) => includeRef.current(q, ids)} onVoice={onVoice} onLegacy={() => setLegacy(true)}>{children}{legacyPanel}</ManagerHub>;
   /** Ações que dependem do catálogo já carregado; a moldura existe antes dele. */

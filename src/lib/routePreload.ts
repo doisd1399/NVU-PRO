@@ -258,6 +258,8 @@ function warmRoleRoutes(role: "admin" | "driver"): Promise<void> {
   // Melhor esforço: se falhar, o toque carrega de novo.
   const warm = (label: string, load: () => Promise<void>, level: "high" | "low") =>
     runInBackground(`code:${label}`, () => load().catch(() => undefined), { priority: level });
+  // NVU Intelligence: o código da página e a primeira imagem da estrela e do cenário ficam prontos antes do primeiro toque.
+  if (localBundle || !runtime.mobileViewport) priority.push([`/${role}/assistente`, () => preloadRoute(`/${role}/assistente`)], ["intelligence:scene", () => import("../components/intelligence/scene/engine").then((m) => m.warmScene())]);
   const warmPriority = async () => {
     for (const [label, load] of priority) await warm(label, load, "high");
   };

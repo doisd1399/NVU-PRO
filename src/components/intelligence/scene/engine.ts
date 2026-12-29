@@ -14,6 +14,28 @@ type Car = { id: string; lane: number; v: number; y: number; stopped?: boolean; 
 export type SceneNodes = { land: HTMLElement; dark: HTMLElement; road: HTMLCanvasElement; star: HTMLCanvasElement };
 
 const BASE = "/assets/intelligence/";
+type Tint = "ciano" | "ambar";
+/**
+ * Arte da estrela, guardada entre uma visita e outra. O primeiro quadro é um arquivo pequeno e aparece na hora; a folha com o giro inteiro
+ * é aberta fora da linha principal e entra depois. A folha é liberada um tempo depois de a página sair.
+ */
+const art = new Map<string, Promise<ImageBitmap | undefined>>(); let scenes = 0, release = 0;
+function bitmap(name: string) {
+  let task = art.get(name);
+  if (!task) {
+    task = fetch(BASE + name).then((r) => { if (!r.ok) throw new Error("ART"); return r.blob(); }).then((blob) => createImageBitmap(blob))
+      .catch(() => new Promise<ImageBitmap | undefined>((ok) => { const image = new Image(); image.onload = () => createImageBitmap(image).then(ok, () => ok(undefined)); image.onerror = () => ok(undefined); image.src = BASE + name; }));
+    art.set(name, task); void task.then((b) => { if (!b) art.delete(name); });
+  }
+  return task;
+}
+const first = (tint: Tint) => bitmap(`estrela-${tint}-1.webp`), sheet = (tint: Tint) => bitmap(`estrela-${tint}.webp`);
+/** Antes da primeira abertura: o primeiro quadro da estrela e o cenário já ficam prontos. */
+export async function warmScene() {
+  if (typeof createImageBitmap !== "function") return;
+  const mode = innerWidth > innerHeight ? "h" : "v";
+  await Promise.all([first("ciano"), first("ambar"), ...["luz", "base"].map((n) => { const image = new Image(); image.src = `${BASE}bg-${mode}-${n}.webp`; return image.decode().catch(() => undefined); })]);
+}
 const RATIO = { v: 900 / 1900, h: 1700 / 980 };
 const CAMS: Record<"v" | "h", Record<Camera, Cam>> = {
   v: { home: [1, .5, .3, 0], missions: [1.42, .3, .5, .5], follow: [1.75, .45, .44, .52], activity: [1.28, .5, .1, .42], detail: [1.95, .62, .4, .55] },
@@ -29,6 +51,8 @@ const ORBITS = [{ t: -.42, k: .3, R: .6 }, { t: .62, k: .24, R: .67 }, { t: .08,
 const MARKS = (() => { const a: number[] = []; let y = -10; while (y < 285) { a.push(y); y += 1 + Math.max(0, y) * .012; } return a; })();
 /** Lado do canvas da estrela, em raios: cabe o brilho em volta. */
 const STAR_SIDE = 4.4;
+/** Estrela do cabeçalho: raio e alcance do brilho dentro da faixa de 52 px. */
+const DOCKED = 24, BAR = 26;
 
 const smooth = (n: number) => n * n * (3 - 2 * n);
 const clamp = (n: number, a = 0, b = 1) => Math.min(b, Math.max(a, n));
@@ -49,7 +73,8 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
   const { land, dark } = nodes, { calm, coarse } = options;
   const road = nodes.road.getContext("2d")!, crystal = nodes.star.getContext("2d")!;
   const plates = [...land.children] as HTMLImageElement[];
-  const sprites: { cyan?: ImageBitmap; amber?: ImageBitmap } = {};
+  const sprites: { cyan?: ImageBitmap; amber?: ImageBitmap; cyan1?: ImageBitmap; amber1?: ImageBitmap } = {};
+  window.clearTimeout(release); scenes++;
   const G = { cy: glow("60,240,226", "#fff"), wa: glow("255,160,50", "#fff6e2"), wh: glow("214,240,255", "#fff"), re: glow("255,52,30", "#ffd2c4") };
   const dust = Array.from({ length: coarse ? 96 : 150 }, (_, i) => ({ o: i % 3, a: Math.random() * TAU, r: 1 + (Math.random() ** 2 - .3) * .09, s: .4 + Math.random() ** 3 * 1.7, v: .8 + Math.random() * .5, b: .25 + Math.random() * .75 }));
 
@@ -57,6 +82,7 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
   let dock = 0, veil = 1, lookX = 0, lookY = 0, px = 0, py = 0, cam: number[] | null = null, cars: Car[] = [], last = 0, raf = 0, alive = true, paused = true, shown = "";
   let sparks: { p: number; q: LanePoint; b: number }[] = [];
   /** Onde a estrela mora: no início da página e, encolhida, ao lado do título. */
+  let swing = 0, born = 0, placed = false, faded = "";
   let nest: Box | null = null, slot: [number, number] | null = null, edge = 1e5;
   /** 0 = acabamento completo; sobe quando os quadros atrasam. */
   let rung = coarse ? 1 : 0, late = 0, seen = 0, idleLane = 40, starBacking = 0;
@@ -64,13 +90,10 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
   let rolledAt = -1e9, turn = 0, paintedY = 0;
   const density = () => Math.min(devicePixelRatio || 1, [2, 1.5, 1, 1][rung]);
 
-  const load = (name: string) => new Promise<ImageBitmap | undefined>((ok) => {
-    const image = new Image(); image.onload = () => createImageBitmap(image).then(ok, () => ok(undefined)); image.onerror = () => ok(undefined); image.src = BASE + name;
-  });
   let amberAsked = false;
   const askAmber = () => {
     if (amberAsked) return; amberAsked = true;
-    void load("estrela-ambar.webp").then((bitmap) => { if (alive) { sprites.amber = bitmap; paintOnce(); } else bitmap?.close(); });
+    void first("ambar").then((b) => { if (alive) { sprites.amber1 = b; paintOnce(); } return sheet("ambar"); }).then((b) => { if (alive) { sprites.amber = b; paintOnce(); } });
     plates[1].src = `${BASE}bg-${mode}-ambar.webp`;
   };
   const dress = () => { plates[0].src = `${BASE}bg-${mode}-luz.webp`; plates[2].src = `${BASE}bg-${mode}-base.webp`; if (amberAsked) plates[1].src = `${BASE}bg-${mode}-ambar.webp`; };
@@ -104,6 +127,7 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
   const dot = (g: CanvasRenderingContext2D, sprite: HTMLCanvasElement, x: number, y: number, r: number, a: number) => { if (a <= .004 || r < .2) return; g.globalAlpha = Math.min(1, a); g.drawImage(sprite, x - r, y - r, r * 2, r * 2); };
 
   function drawStar(x: CanvasRenderingContext2D, C: number, R: number, t: number, orbit: boolean) {
+    /** No cabeçalho nada passa da faixa do título: o brilho acaba antes da borda. */ const reach = orbit ? 9 : BAR / R;
     const A = warm > .5 ? G.wa : G.cy, talk = state === "talk", age = t - since;
     const beat = talk ? .5 + .5 * Math.sin(t * 9) * Math.sin(t * 3.7 + 1) * Math.cos(t * 1.9) : 0, breath = 1 + Math.sin(t * 1.5) * .022 + beat * .06 + (state === "done" ? .22 * Math.exp(-age * 3) : 0);
     const ring = (front: boolean) => {
@@ -115,12 +139,13 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
       for (const o of ORBITS) { x.save(); x.translate(C, C); x.rotate(o.t); x.scale(1, o.k); x.globalAlpha = front ? .34 : .13; x.strokeStyle = warm > .5 ? "#ffbe78" : "#8ffaf0"; x.lineWidth = R * .006; x.beginPath(); x.arc(0, 0, R * o.R * MOOD[state].r, front ? 0 : Math.PI, front ? Math.PI : TAU); x.stroke(); x.restore(); }
     };
     x.globalCompositeOperation = "lighter"; if (orbit) ring(false);
-    dot(x, A, C, C, R * (1.95 + beat * .25), .3 + .05 * Math.sin(t * 1.5) + beat * .12);
-    const u = calm ? 31 : ((Math.sin(t * .62) + 1) / 2) * (FRAMES - 1), i = Math.floor(u), f = u - i, D = R * 2 * breath, next = Math.min(FRAMES - 1, i + 1);
-    const put = (sheet: ImageBitmap | undefined, n: number, a: number) => { if (a <= .01 || !sheet) return; x.globalAlpha = a; x.drawImage(sheet, (n % COLUMNS) * FRAME, Math.floor(n / COLUMNS) * FRAME, FRAME, FRAME, C - D / 2, C - D / 2, D, D); };
+    dot(x, A, C, C, R * Math.min(reach, 1.95 + beat * .25), .3 + .05 * Math.sin(t * 1.5) + beat * .12);
+    const u = calm ? 24 : ((Math.sin((t - swing) * .62) + 1) / 2) * (FRAMES - 1), i = Math.floor(u), f = u - i, D = R * 2 * breath, next = Math.min(FRAMES - 1, i + 1);
+    const put = (sheet: ImageBitmap | undefined, n: number, a: number, still?: ImageBitmap) => { if (a <= .01 || !(sheet || still)) return; x.globalAlpha = a; if (!sheet) { x.drawImage(still!, C - D / 2, C - D / 2, D, D); return; } x.drawImage(sheet, (n % COLUMNS) * FRAME, Math.floor(n / COLUMNS) * FRAME, FRAME, FRAME, C - D / 2, C - D / 2, D, D); };
     x.globalCompositeOperation = "source-over";
-    if (warm < .96 || !sprites.amber) { put(sprites.cyan, i, 1); put(sprites.cyan, next, f); }
-    if (warm > .01) { const k = warm > .96 ? 1 : warm; put(sprites.amber, i, k); put(sprites.amber, next, k * f); }
+    const amber = !!(sprites.amber || sprites.amber1);
+    if (warm < .96 || !amber) { put(sprites.cyan, i, 1, sprites.cyan1); put(sprites.cyan, next, f); }
+    if (warm > .01) { const k = warm > .96 ? 1 : warm; put(sprites.amber, i, k, sprites.amber1); put(sprites.amber, next, k * f); }
     x.globalCompositeOperation = "lighter";
     // Falando: ondas de voz finas, com a altura da fala correndo em volta.
     if (talk) for (let n = 0; n < 3; n++) {
@@ -129,7 +154,7 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
       for (let k = 0; k <= steps; k++) { const an = (k / steps) * TAU, w = Math.sin(an * 24 + t * 5 * (n % 2 ? -1 : 1)) * Math.pow(Math.abs(Math.sin(an * 2 - t * (1.6 + n * .5))), 3); x.lineTo(C + Math.cos(an) * (rr + w * am), C + Math.sin(an) * (rr + w * am)); }
       x.stroke();
     }
-    if (state === "done" && age < 1.6) for (let n = 0; n < 2; n++) { const p = clamp((age - n * .16) / 1.1); x.globalAlpha = (1 - p) ** 2; x.strokeStyle = "#dffffb"; x.lineWidth = R * .05 * (1 - p) + .3; x.beginPath(); x.arc(C, C, R * (.3 + p * 1.5), 0, TAU); x.stroke(); }
+    if (state === "done" && age < 1.6) for (let n = 0; n < 2; n++) { const p = clamp((age - n * .16) / 1.1); x.globalAlpha = (1 - p) ** 2; x.strokeStyle = "#dffffb"; x.lineWidth = R * .05 * (1 - p) + .3; x.beginPath(); x.arc(C, C, R * Math.min(reach, .3 + p * 1.5), 0, TAU); x.stroke(); }
     if (orbit) ring(true); x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
   }
 
@@ -160,7 +185,7 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
     V.y += align(V) - down; V.x = Math.min(0, Math.max(W - V.w, V.x + px * 7)); V.y = Math.max(H - V.h, V.y + py * 5);
     const flick = light + Math.sin(t * 1.5) * .05 + (state === "talk" ? Math.sin(t * 9) * Math.sin(t * 3.7 + 1) * .09 : 0) + (state === "done" ? .3 * Math.exp(-(t - since) * 2.5) : 0);
     land.style.transform = `translate3d(${V.x.toFixed(2)}px,${V.y.toFixed(2)}px,0) scale(${V.z.toFixed(4)})`;
-    plates[1].style.opacity = (sprites.amber || calm ? warm : 0).toFixed(3); plates[2].style.opacity = Math.max(0, 1 - flick).toFixed(3);
+    plates[1].style.opacity = (sprites.amber || sprites.amber1 || calm ? warm : 0).toFixed(3); plates[2].style.opacity = Math.max(0, 1 - flick).toFixed(3);
     const shade = Math.min(.72, cam[3] + clamp(scroll / 260) * .42); dark.style.opacity = (shade * .9).toFixed(3); veil = 1 - shade * .75;
 
     const rolling = !calm && performance.now() - rolledAt < 140, paint = !rolling || ++turn % 3 === 0 || sparks.length > 0 || state === "run";
@@ -171,10 +196,12 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
     }
     nodes.road.style.transform = paint ? "" : `translate3d(0,${(V.y - paintedY).toFixed(2)}px,0)`;
 
-    // A estrela é uma só: no início fica sobre a serra; ao rolar ou trocar de página ela voa para o cabeçalho.
-    const goal = camera !== "home" || !nest ? 1 : clamp((scroll - 40) / (mode === "v" ? 170 : 90)); dock += (goal - dock) * (calm ? 1 : .13); if (Math.abs(goal - dock) < .002) dock = goal;
-    const e = smooth(dock), from = nest || { x: W / 2 - 60, y: -200, w: 120, h: 120 }, big = Math.min(from.w * .32, from.h * .52, mode === "v" ? 128 : 142), to = slot || [from.x + from.w / 2, -90] as [number, number];
-    const hx = from.x + from.w / 2, hy = from.y + from.h / 2, X = hx + (to[0] - hx) * e - px * 5 * (1 - e), Y = hy + (to[1] - hy) * e + Math.sin(e * Math.PI) * 26 - py * 4 * (1 - e) + (calm ? 0 : Math.sin(t * .8) * 2.5 * (1 - e)), R = big + ((slot ? 29 : 14) - big) * e;
+    // Duas moradas: sobre a serra, no início, e ao lado do título. Ela apaga em uma e acende na outra, sem viajar pela tela nem flutuar.
+    const goal = camera !== "home" || !nest ? 1 : clamp((scroll - 14) / (mode === "v" ? 90 : 60)); if (!placed) { placed = true; dock = goal; } dock += (goal - dock) * (calm ? 1 : .16); if (Math.abs(goal - dock) < .002) dock = goal;
+    const small = dock >= .5, at = small ? slot : nest && [nest.x + nest.w / 2, nest.y + nest.h / 2], part = smooth(small ? dock * 2 - 1 : 1 - dock * 2);
+    if (!born && (sprites.cyan1 || sprites.cyan) && at) born = t; const wake = calm ? 1 : born ? 1 - (1 - clamp((t - born) / .7)) ** 3 : 0;
+    const big = nest ? Math.min(nest.w * .32, nest.h * .52, mode === "v" ? 128 : 142) : DOCKED, base = small ? DOCKED : big, R = base * (.72 + .28 * Math.min(part, wake));
+    const X = (at ? at[0] : 0) - (small ? 0 : px * 5), Y = (at ? at[1] : 0) - (small ? 0 : py * 4), alpha = at ? part.toFixed(3) : "0"; if (alpha !== faded) { faded = alpha; nodes.star.parentElement!.style.opacity = alpha; }
     if (state === "run" && !calm && camera === "home" && sparks.length < (coarse ? 30 : 60) && Math.random() < .75) { const q = pointAt(SCENE_MAP[mode].paths[Math.random() < .5 ? 0 : 1], 6 + Math.random() * 70); if (q[3]) sparks.push({ p: 0, q, b: (Math.random() - .5) * 90 }); }
     if (sparks.length) {
       road.globalCompositeOperation = "lighter";
@@ -182,11 +209,11 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
       road.globalCompositeOperation = "source-over"; road.globalAlpha = 1;
     }
     // O canvas da estrela só tem o tamanho dela e anda por transformação: não se redesenha a tela inteira.
-    const small = dock > .97, base = small ? 29 : big, side = base * STAR_SIDE, backing = Math.round(side * (small ? Math.min(devicePixelRatio || 1, 2) : density()));
+    const side = base * STAR_SIDE, backing = Math.round(side * (small ? Math.min(devicePixelRatio || 1, 2) : density()));
     const resized = backing !== starBacking;
     if (resized) { nodes.star.width = nodes.star.height = starBacking = backing; nodes.star.style.width = nodes.star.style.height = side + "px"; }
     nodes.star.style.transform = `translate3d(${(X - side / 2).toFixed(2)}px,${(Y - side / 2).toFixed(2)}px,0) scale(${(R / base).toFixed(4)})`;
-    const layer = e > .8 ? "top" : "back"; if (layer !== shown) { shown = layer; nodes.star.parentElement!.dataset.layer = layer; }
+    const layer = small ? "top" : "back"; if (layer !== shown) { shown = layer; nodes.star.parentElement!.dataset.layer = layer; }
     if (!paint && !resized) return;
     const k = backing / side; crystal.setTransform(k, 0, 0, k, 0, 0); crystal.clearRect(0, 0, side, side); drawStar(crystal, side / 2, base, t, !small);
     options.onPin(pin && camera === "home" && scroll < 40 ? pin : null);
@@ -213,11 +240,12 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
     if (run && !raf) { last = lastFrame = 0; raf = requestAnimationFrame(frame); } else if (!run && raf) { cancelAnimationFrame(raf); raf = 0; }
   };
   document.addEventListener("visibilitychange", sync);
-  void load("estrela-ciano.webp").then((bitmap) => { if (alive) { sprites.cyan = bitmap; nodes.star.parentElement!.dataset.ready = ""; paintOnce(); } else bitmap?.close(); });
+  const lit = () => { if (nodes.star.parentElement!.dataset.ready === undefined) { nodes.star.parentElement!.dataset.ready = ""; } paintOnce(); };
+  void first("ciano").then((b) => { if (alive && b) { sprites.cyan1 = b; lit(); } return sheet("ciano"); }).then((b) => { if (alive && b) { sprites.cyan = b; swing = calm ? 0 : performance.now() / 1000; lit(); } });
 
   return {
     place(next: { mode: "v" | "h"; nest: Box | null; slot: [number, number] | null; edge?: number }) {
-      const turned = next.mode !== mode || !plates[0].src; mode = next.mode; nest = next.nest; slot = next.slot; edge = next.edge ?? 1e5;
+      const turned = next.mode !== mode || !plates[0].src; mode = next.mode; nest = next.nest && next.nest.w > 0 && next.nest.h > 0 ? next.nest : null; slot = next.slot; edge = next.edge ?? 1e5;
       if (turned) { cam = null; dress(); }
       resize(); paintOnce();
     },
@@ -231,7 +259,7 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
       cars = moving.map((p, i) => cars.find((c) => c.id === p.id && !c.stopped) || { id: p.id, lane: i % 2, v: i % 2 ? 6.4 : 7.2, y: (i * 13.3 + (i % 2) * 5) % 124 });
       if (stopped) cars.push({ id: stopped.id, stopped: true, lane: 0, v: 0, y: 0 });
     },
-    destroy() { alive = false; sync(); document.removeEventListener("visibilitychange", sync); sprites.cyan?.close(); sprites.amber?.close(); nodes.road.width = nodes.star.width = 0; },
+    destroy() { alive = false; sync(); document.removeEventListener("visibilitychange", sync); if (!--scenes) release = window.setTimeout(() => { for (const tint of ["ciano", "ambar"]) { const name = `estrela-${tint}.webp`; void art.get(name)?.then((b) => b?.close()); art.delete(name); } }, 60_000); nodes.road.width = nodes.star.width = 0; },
   };
 }
 export type Scene = ReturnType<typeof createScene>;

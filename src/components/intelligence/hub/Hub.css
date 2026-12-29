@@ -53,7 +53,9 @@
 .iw-face.is-warn { box-shadow: 0 0 0 2px #1b1f20,0 0 0 3.5px var(--nk-wa); }
 
 .iw-scene, .iw-star { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
-.iw-scene { z-index: 0; background: #0a0d0e; }
+/* rascunho de poucos bytes do cenário: a primeira tela nunca é preta enquanto as camadas abrem */
+.iw-scene { z-index: 0; background: #0a0d0e url(data:image/webp;base64,UklGRtQAAABXRUJQVlA4IMgAAAAwBgCdASoUACoAPsFao06npSKiJWsw8BgJZwDAZC5tfQcK3K/FJf1LFYRejerkg+AqGxvawecnXVnAAP73l2roNH9l9N1Ihef6fQYRVD15l1wef2dm9RnJ+l3KoxqopzYS3GJNlWSP6SoHFAHxBXWE90J1vmYihVruriD4dDuR2n25CINNlV2r9EfnXE++UxzGGXZyiQ29oTTUMGHaacCCjGwM6Jmr2PMZX65YBSvf5DQfMxI73byhslL1YiQ2cXwZB8YS6gAAAA==) 50% 0/cover no-repeat; }
+html[data-nvu-desktop] .iw-scene { background-image: url(data:image/webp;base64,UklGRtQAAABXRUJQVlA4IMgAAAAQBgCdASooABcAPrFGnkqnI6MhtVv8AOAWCWcAxNgg0ei94rM+lOZN7ydzJ2ZGazCJrQwba19XyAAA/uk9cT4cTNSMjFPghpU2yTWO+BGqZfbaUwDC1bWtv8UWN9c48A1zWArEmjxu6DnNml81iFPpC0BCgqL09FsjGhPm1F8F6PGSVAflmWKmpkKPyVyM0uGTo9StuvZUTUp3WQAvb3BK+SPE1gEPvWQFyaVxgmIm/0r7h7UvsJlMr5KSoTDAPNZHNvze+cAAAA==); }
 .iw-scene > *, .iw-land > img { position: absolute; left: 0; top: 0; }
 .iw-land { transform-origin: 0 0; will-change: transform; }
 .iw-land > img { width: 100%; height: 100%; max-width: none; }
@@ -69,10 +71,12 @@
 .iw-scene > canvas { width: 100%; height: 100%; }
 .iw-star { z-index: 1; }
 .iw-star[data-layer="top"] { z-index: 22; }
-.iw-star > canvas { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .5s; will-change: transform; }
+.iw-star > canvas { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .22s; will-change: transform; }
 .iw-star[data-ready] > canvas { opacity: 1; }
 .nvu-iw[data-area="detail"] .iw-star { display: none; }
 .nvu-iw > .nvu-central-stack { position: relative; z-index: 2; }
+/* respiro no fim da página: o último cartão nunca encosta na barra do aparelho */
+html:not([data-nvu-desktop]) body .nvu-workspace-shell .nvu-iw:not([data-ni-page="edit"], [data-ni-page="types"]) > .nvu-central-stack, .nvu-iw:not([data-ni-page="edit"], [data-ni-page="types"]) > .nvu-central-stack { padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
 
 .iw-pin { position: fixed; left: 0; top: 0; z-index: 2; height: 0; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .4s; }
 .iw-pin[data-on="1"] { opacity: 1; pointer-events: auto; }
@@ -364,7 +368,7 @@ html[data-nvu-desktop] .iw-heading .iw-name { flex: none; }
 html[data-nvu-desktop] .iw-heading .iw-back { flex: none; align-self: center; width: 40px; height: 40px; margin: 0 6px 0 -4px !important; }
 html[data-nvu-desktop] .iw-shade { background: linear-gradient(90deg,rgba(9,11,12,.6),transparent 46%),linear-gradient(rgba(9,11,12,.5),transparent 15%,transparent 34%,rgba(9,11,12,.36) 74%,rgba(9,11,12,.5)); }
 html[data-nvu-desktop] .iw-page { height: calc(var(--dk-h) - var(--dk-used)); min-height: 0; }
-html[data-nvu-desktop] .iw-page:not([data-page="home"]) { overflow-y: auto; padding-right: 8px; scrollbar-width: thin; }
+html[data-nvu-desktop] .iw-page:not([data-page="home"]) { overflow-y: auto; padding: 0 8px 30px 0; scrollbar-width: thin; }
 html[data-nvu-desktop] .iw-home { display: grid; grid-template-columns: minmax(0,430px) minmax(0,420px); justify-content: space-between; gap: 28px; height: 100%; }
 html[data-nvu-desktop] .iw-lead { min-height: 0; overflow-y: auto; scrollbar-width: none; }
 html[data-nvu-desktop] .iw-hero { display: flex; flex-direction: column; min-height: 100%; padding: 0 0 18px; }
@@ -372,7 +376,7 @@ html[data-nvu-desktop] .iw-nest { flex: 1 1 200px; height: auto; min-height: 130
 html[data-nvu-desktop] .iw-h { font-size: clamp(34px,5.4vh,46px); }
 html[data-nvu-desktop] .iw-deck { margin-inline: 0; padding-inline: 0; scroll-padding: 0; }
 html[data-nvu-desktop] .iw-hero > .iw-duo { max-width: 420px; width: 100%; }
-html[data-nvu-desktop] .iw-side { min-height: 0; overflow-y: auto; padding: 0 8px 14px 0; scrollbar-width: thin; }
+html[data-nvu-desktop] .iw-side { min-height: 0; overflow-y: auto; padding: 0 8px 30px 0; scrollbar-width: thin; }
 html[data-nvu-desktop] .nvu-iw .iw-side > .iw-sec:first-child, html[data-nvu-desktop] .nvu-iw :is(.iw-pair,.iw-single) > div > .iw-sec:first-child, html[data-nvu-desktop] .nvu-iw :is(.iw-pair,.iw-single) > div > section:first-child > .iw-sec { margin-top: 2px !important; }
 html[data-nvu-desktop] .nvu-iw .iw-sec { margin: 18px 2px 8px !important; }
 /* celular deitado e janelas baixas: estrela e texto menores para a decisão caber na janela */
