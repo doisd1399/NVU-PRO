@@ -13,18 +13,19 @@ import type { Transport } from "../../../../functions/src/intelligenceModel";
 import { AutomaticDriverQueue } from "../../operations/AutomaticDriverQueue";
 import { useOverviewModel } from "../../AssistantOverview";
 import { plural } from "../missionDraft";
-import { RecentActivity, useActivity } from "./Activity";
+import { ActivityView, useActivity } from "./Activity";
 import { HubSettings } from "./HubSettings";
 import { HubShell, Vehicle, type HubTab } from "./HubShell";
 import { Hero, HubSection, type HomeHero } from "./ManagerHome";
 import { personItems, type RouteRow } from "./DriverPage";
 import { MissionTimeline, type TimelineItem } from "./MissionTimeline";
 import { Earned, OperationInfo, OperationResults, earnings, jobIdsOf } from "./OperationSheets";
-import { DeadlineLane, shortWork } from "./people";
+import { DeadlineLane, TrackBody, shortWork } from "./people";
+import { useRides } from "./Ride";
 import { listenNote, spokenText, useCompanyJobs, useNow, useStar } from "./shared";
 
-type Area = "home" | "route" | "results";
-const TABS: HubTab<Area>[] = [{ id: "home", label: "Intelligence" }, { id: "route", label: "Minha rota" }, { id: "results", label: "Resultados" }];
+type Area = "home" | "route" | "activity" | "results";
+const TABS: HubTab<Area>[] = [{ id: "home", label: "Intelligence" }, { id: "route", label: "Minha rota" }, { id: "activity", label: "Atividade" }, { id: "results", label: "Resultados" }];
 const LAST = 8, WEEK = 7;
 const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "short" });
 /** Viagens aprovadas de cada um dos últimos sete dias, hoje por último. */
@@ -34,7 +35,7 @@ export function lastDays(trips: readonly unknown[], today: number) {
   return days;
 }
 
-/** NVU Intelligence do motorista: o trabalho atual, a rota e os resultados dele. */
+/** NVU Intelligence do motorista: o trabalho atual, a rota, a atividade e os resultados só dele. O da empresa é o ManagerHub. */
 export function DriverHub({ companyName, simulator, onVoice }: { companyName: string; simulator: string; onVoice: () => void }) {
   const navigate = useNavigate(), { currentUser, activeCompanyId } = useSessionStore(), uid = String(currentUser?.id || ""), companyId = String(activeCompanyId || "");
   const api = useAutomaticOperations(), company = useCompanyJobs(companyId), { contracts, vehicles } = useOperationalStore(), now = useNow(), voice = useOverviewModel();
@@ -43,7 +44,7 @@ export function DriverHub({ companyName, simulator, onVoice }: { companyName: st
   const stalled = new Map((assistantRuntime.situation()?.cards || []).filter((c) => c.kind === "stalled" && c.sinceMs).map((c) => [c.entityId, c.sinceMs!] as const)), stalledKey = [...stalled].join();
   const me = useMemo(() => board({ drivers: [{ id: uid, name: String(currentUser?.name || "Motorista") }], jobs, now, stalled })[0], [jobs, uid, currentUser?.name, now, stalledKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   const view = reconcileQueueViewWithJobs(api.view, jobs as never, uid, companyId), queue = view?.queues.length ? driverQueuePresentation(view) : null;
-  const photoOf = useCallback(() => currentUser?.profilePhotoURL, [currentUser?.profilePhotoURL]), nameOf = useCallback(() => "", []), activity = useActivity({ jobs, role: "driver", uid, companyId, nameOf });
+  const photoOf = useCallback(() => currentUser?.profilePhotoURL, [currentUser?.profilePhotoURL]), nameOf = useCallback(() => "", []), activity = useActivity({ jobs, role: "driver", uid, companyId, nameOf, enabled: area === "activity" });
 
   const finished = useMemo(() => jobs.filter((job) => job.status === "completed").sort((a, b) => (workTiming(b).completedMs ?? 0) - (workTiming(a).completedMs ?? 0)), [jobs]), last = finished.slice(0, LAST);
   const ids = useMemo(() => jobIdsOf(last), [last]);
@@ -71,14 +72,16 @@ export function DriverHub({ companyName, simulator, onVoice }: { companyName: st
 
   const star = useStar({ loading: opening, saving: !!api.localCommandPending, failed: false, warn: me.state === "late" || me.state === "idle", speaking: voice.speaking });
   const speaking = voice.speaking ? { text: spokenText(voice), onStop: voice.listen } : null, warn = me.state === "late" || me.state === "idle";
-  const vehicle = me.job ? vehicles.find((v) => v.id === me.job!.vehicleId)?.name || String(me.job.vehicleName || (me.job.vehicleSnapshot as { name?: string } | undefined)?.name || "") : "";
-  const work = me.job && <><HubSection title="Trabalho atual" warn={warn} /><button type="button" className="nk-card iw-mission" onClick={go.onClick}>
-    <span className="iw-mission-top"><b className="nk-num">{me.done} <small>de {me.total}</small></b><small className="nk-grow">viagens</small></span><span className={`nk-bar${warn ? " is-warn" : ""}`}><i style={{ width: `${me.percent}%` }} /></span>
-    <span className="iw-mission-foot"><span className="nk-grow">{vehicle && <small>{vehicle}</small>}<b>{shortWork(me.work)}</b></span><Vehicle kind={jobKind} /></span>{me.dueMs != null && me.state !== "wait" && me.state !== "ready" && <DeadlineLane person={me} />}</button></>;
+  const ride = useRides()(me), vehicle = me.job ? vehicles.find((v) => v.id === me.job!.vehicleId)?.name || String(me.job.vehicleName || (me.job.vehicleSnapshot as { name?: string } | undefined)?.name || "") : "";
+  /** Em que missão e operação ele está, pela própria rota: a empresa inteira não é carregada para o motorista. */
+  const here = me.job && view?.items.find((i) => i.id === String(me.job!.contractId || me.job!.contratoId || "")), mission = here ? view!.items.filter((i) => i.queueId === here.queueId) : [];
+  const seated = { ...me, where: !me.job || !view ? null : { mission: here ? view.queues.find((q) => q.id === here.queueId)?.name || "Missão" : "", queueId: here?.queueId || "", operation: me.work, kind: jobKind, n: here ? mission.indexOf(here) + 1 : 0, total: mission.length, left: mission.filter((i) => i !== here && i.state !== "done").length } };
+  const work = me.job && <><HubSection title="Trabalho atual" warn={warn} /><button type="button" className={`nk-card iw-track iw-mine${warn ? " is-warned" : ""}`} onClick={go.onClick}>
+    <TrackBody person={seated} now={now} ride={ride} full />{me.dueMs != null && me.state !== "wait" && me.state !== "ready" && <DeadlineLane person={me} />}</button></>;
   const home = <div className="iw-home"><div className="iw-lead"><Hero hero={hero} speaking={speaking} note={listenNote(voice)} /></div><div className="iw-side">{work}
     {next && <><HubSection title={me.job ? "Depois desta" : "Próxima operação"} /><div className="nk-card iw-after"><span className="nk-grow"><b>{shortWork(next.name)}</b><small>{plural(next.totalDeliveries || 0, "viagem", "viagens")}, {plural(next.deadlineDays || 0, "dia", "dias")}</small></span><Vehicle kind={kindOf(next)} /></div></>}
     <HubSection title="Sua semana" note={plural(weekTotal, "viagem", "viagens")} /><div className="nk-card iw-week"><div role="img" aria-label={`Viagens por dia: ${week.map((d) => `${d.label} ${d.n}`).join(", ")}`}>{week.map((d, i) => <span key={d.key} className={i === WEEK - 1 ? "is-now" : undefined}>{d.n}<i style={{ height: `${Math.round((d.n / peak) * 70) + 2}px`, "--i": i } as React.CSSProperties} />{d.label}</span>)}</div></div>
-    {activity.length > 0 && <><HubSection title="Atividade recente" /><RecentActivity items={activity} /></>}</div></div>;
+    </div></div>;
 
   // Minha rota: a mesma linha do tempo da empresa, só com a pessoa aberta.
   const rows = useMemo<RouteRow[]>(() => (view?.items || []).filter((r) => view!.queues.some((q) => q.id === r.queueId)).map((r) => ({ id: r.id, key: r.queueId + r.id, kind: kindOf(r), name: shortWork(r.name), trips: r.totalDeliveries, days: r.deadlineDays, state: r.state, issue: r.issue, ...(view!.queues.length > 1 ? { mission: view!.queues.find((q) => q.id === r.queueId)?.name } : {}) })), [view, contracts]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -96,8 +99,8 @@ export function DriverHub({ companyName, simulator, onVoice }: { companyName: st
 
   const lights = me.job && me.state !== "wait" && me.state !== "ready" ? [{ id: uid, stopped: me.state === "idle" }] : [];
   return <HubShell page="home" detail={false} busy={false} lights={lights} pin={me.state === "idle" ? { text: statusLine(me, now), onClick: go.onClick } : null}
-    frame={{ tabs: TABS, area, onArea: (id) => { setArea(id as Area); window.scrollTo(0, 0); }, star, companyName, simulator, speaking: voice.speaking, canListen: voice.showListen, onListen: () => { if (!voice.speaking) setArea("home"); voice.listen(); }, onSettings: () => setSettings(true), covered: settings || !!sheet }}>
-    <div className="iw-page" data-page={area} key={area}>{area === "home" ? home : area === "route" ? routePage : results}</div>
+    frame={{ role: "Motorista", tabs: TABS, area, onArea: (id) => { setArea(id as Area); window.scrollTo(0, 0); }, star, companyName, simulator, speaking: voice.speaking, canListen: voice.showListen, onListen: () => { if (!voice.speaking) setArea("home"); voice.listen(); }, onSettings: () => setSettings(true), covered: settings || !!sheet }}>
+    <div className="iw-page" data-page={area} key={area}>{area === "home" ? home : area === "route" ? routePage : area === "activity" ? <ActivityView items={activity} /> : results}</div>
     {sheet?.kind === "info" && <OperationInfo item={sheet.item} vehicles={sheet.item.here.length && vehicle ? [vehicle] : []} onClose={() => setSheet(null)} />}
     {sheet?.kind === "results" && <OperationResults item={sheet.item} jobs={jobs} team={1} who={me.name} companyId={companyId} uid={uid} onClose={() => setSheet(null)} />}
     {settings && <HubSettings role="driver" onClose={() => setSettings(false)} onVoice={() => { setSettings(false); onVoice(); }} links={[{ icon: <MessageSquare size={20} />, title: "Conversar com a empresa", onClick: () => navigate("/driver/chat") }, { icon: <Trophy size={20} />, title: "Recompensas", onClick: () => navigate("/driver/recompensas") }, { icon: <History size={20} />, title: "Histórico de viagens", onClick: () => navigate("/driver/history") }]} />}

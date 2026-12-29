@@ -25,13 +25,7 @@ export function Faces({ people, photoOf, max = 4 }: { people: Person[]; photoOf:
 }
 /** Foto com o aro âmbar de quem está parado ou atrasado. */
 export const PersonFace = ({ person: p, photoOf }: { person: Person; photoOf: PhotoOf }) => <span className={`iw-face${isWarn(p) ? " is-warn" : ""}`}><Avatar name={p.name} photo={photoOf(p.id)} /></span>;
-export function PersonRow({ person: p, photoOf, now, onClick }: { person: Person; photoOf: PhotoOf; now: number; onClick: () => void }) {
-  const warn = isWarn(p);
-  return <button type="button" className="nk-row iw-person" onClick={onClick}><PersonFace person={p} photoOf={photoOf} />
-    <span className="nk-grow"><b>{p.name}</b><small className={warn ? "nk-wa" : undefined}>{statusLine(p, now)}</small>{p.job && p.total > 0 && <span className={`nk-bar${warn ? " is-warn" : ""}`}><i style={{ width: `${p.percent}%` }} /></span>}</span>
-    {p.job && p.total > 0 ? <b className="nk-num">{p.done}/{p.total}</b> : <ChevronRight size={17} />}</button>;
-}
-const TAGS: Record<PersonState, [string, string]> = { late: ["Vencido", " is-warn"], idle: ["Parado", " is-warn"], soon: ["Último dia", ""], ok: ["No prazo", " is-ok"], ready: ["Falta concluir", ""], wait: ["A iniciar", ""], finished: ["Terminou", " is-ok"], closed: ["Encerrado", ""], free: ["Sem missão", ""] };
+const TAGS: Record<PersonState, [string, string]> = { late: ["Atrasado", " is-warn"], idle: ["Parado", " is-warn"], soon: ["Último dia", ""], ok: ["No prazo", " is-ok"], ready: ["Falta concluir", ""], wait: ["A iniciar", ""], finished: ["Terminou", " is-ok"], closed: ["Encerrado", ""], free: ["Sem missão", ""] };
 export const PersonTag = ({ person: p }: { person: Person }) => <span className={`nk-tag${TAGS[p.state][1]}`}>{TAGS[p.state][0]}</span>;
 
 type Fact = { label: string; value: string; warn?: boolean };

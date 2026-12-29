@@ -26,11 +26,11 @@ import { useDriverProgress } from "./useDriverProgress";
 import { ManagerHub, type HubArea } from "./hub/ManagerHub";
 import { HubSection } from "./hub/ManagerHome";
 import { DriverPage, type RouteRow } from "./hub/DriverPage";
-import { contractIdOf, MissionHead, MissionsArea, StateTag, vehicleNames, type HubKit, type MissionRow, type MissionView } from "./hub/Missions";
+import { contractIdOf, MissionHead, MissionPage, MissionsArea, vehicleNames, type HubKit, type MissionRow, type MissionView } from "./hub/Missions";
 import { AddOperations, DriversEditor, EDIT_TABS, offeredKinds, type EditTab, type NewOperations, type Participants } from "./hub/MissionEditor";
 import { EditOperation, MissionPayments, Overview, fmt, total, game, type LiveChange, type LiveRow } from "./MissionRewards";
 
-type Page = "home" | "edit" | "progress" | "types" | { mission: string };
+type Page = "home" | "edit" | "progress" | "types" | { mission: string; edit?: boolean };
 
 /** Veículos de uma missão ativa: um cartão por tipo usado; tocar abre a lista daquele tipo. Só salva quando todos os escolhidos têm o tipo certo. */
 function MissionFleet({ queue, catalog, typeOf, setType, save }: {
@@ -110,11 +110,11 @@ function ClassifyVehicles({ vehicles, onSave, onBack }: { vehicles: { id: string
 
 /** NVU Intelligence do empresário: as missões e tudo o que grava na empresa. A moldura, a estrela e as quatro áreas são do ManagerHub. */
 export function Intelligence({ companyName, simulator = "", bus, onVoice }: { companyName: string; simulator?: string; bus: boolean; onVoice: () => void }) {
-  const [area, setArea] = useState<HubArea>("home"), [picked, setPicked] = useState(""), [tab, setTab] = useState<EditTab>("operations"), [adding, setAdding] = useState(false), navigate = useNavigate();
+  const [area, setArea] = useState<HubArea>("home"), /** missão aberta: motoristas ou operações */ [view, setView] = useState<"team" | "route">("team"), [tab, setTab] = useState<EditTab>("operations"), [adding, setAdding] = useState(false), navigate = useNavigate();
   const api = useAutomaticOperations(), lying = useHorizontalLayout(), desktop = useDesktopLayout(), wide = lying || desktop;
   const { vehicles: fleetVehicles, updateVehicle, updateSequence, createContract, updateContract, deleteContract, deleteSequence, users } = useOperationalStore();
   const [catalog, setCatalog] = useState<QueueCatalog | undefined>(() => cachedCatalog(api.scopeKey)), /** o servidor já confirmou o que está na tela */ [fresh, setFresh] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
-  const [page, setPage] = useState<Page>("home"), [legacy, setLegacy] = useState(false);
+  const [page, setPage] = useState<Page>("home"), /** de onde o motorista foi aberto */ [from, setFrom] = useState<Page>("home"), [legacy, setLegacy] = useState(false);
   const [enable, setEnable] = useState(false), [approved, setApproved] = useState(false);
   /** Tipos informados aqui que a frota ainda não devolveu (o cadastro recém-criado chega um instante depois). */
   const [justTyped, setJustTyped] = useState<Record<string, Transport>>({});
@@ -153,20 +153,26 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
   const firstDriver = catalog?.drivers[0]?.id, watching = !!catalog?.settings.queues.some((q) => q.state !== "archived");
   // O progresso do primeiro motorista já vem pronto quando a página é aberta.
   useEffect(() => { if (watching) progress.prepare(firstDriver); }, [watching, firstDriver, progress.prepare]);
-  const place = typeof page === "string" ? page : page.mission;
+  const place = typeof page === "string" ? page : `${page.mission}${page.edit ? ":edit" : ""}`;
+  const spots = useRef<Record<string, number>>({}), back = useRef(false);
+  const leave = () => { spots.current[`${area}|${place}`] = Math.max(window.scrollY, scroller()?.scrollTop || 0); };
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    window.scrollTo(0, 0); setError("");
+    // Voltar devolve a lista onde a pessoa estava; entrar em uma página começa do topo.
+    const y = back.current ? spots.current[`${area}|${place}`] || 0 : 0; back.current = false;
+    window.scrollTo(0, y); if (y) scroller()?.scrollTo(0, y); setError("");
   }, [place, draft?.step, area]);
 
   const saved = useMemo(() => new Map((fleetVehicles || []).map((v) => [v.id, vehicleTypeOf(v, bus)] as const)), [fleetVehicles, bus]);
   const typeOf = (id: string): Transport | "" => (bus ? "onibus" : saved.get(id) || justTyped[id] || "");
   const setType = async (id: string, type: Transport) => { await updateVehicle(id, { vehicleCategory: categoryOf(type) }); setJustTyped((now) => ({ ...now, [id]: type })); };
   const photoOf = (id: string) => users?.find((u) => u.id === id)?.profilePhotoURL;
-  const goHome = () => setPage("home"), openMission = (id: string) => { setTab("operations"); setAdding(false); setPicked(id); setPage({ mission: id }); };
-  const shell = (children: React.ReactNode, missionsHome?: (kit: HubKit) => React.ReactNode, inner?: (kit: HubKit) => React.ReactNode) => <ManagerHub catalog={catalog} companyName={companyName} simulator={simulator} bus={bus} page={typeof page === "string" ? page : "mission"} onBack={goHome} busy={busy} checking={!fresh && !error} error={error} retry={retry} draft={draft}
+  const goHome = () => setPage("home"), openMission = (id: string) => { leave(); setView("team"); setPage({ mission: id }); }, editMission = (id: string) => { setTab("operations"); setAdding(false); setPage({ mission: id, edit: true }); };
+  /** Uma etapa para trás: editar volta para a missão; o motorista, para onde ele foi aberto. */
+  const goBack = () => { back.current = true; setPage(typeof page === "object" && page.edit ? { mission: page.mission } : page === "progress" ? from : "home"); };
+  const shell = (children: React.ReactNode, missionsHome?: (kit: HubKit) => React.ReactNode, inner?: (kit: HubKit) => React.ReactNode) => <ManagerHub catalog={catalog} companyName={companyName} simulator={simulator} bus={bus} page={typeof page === "string" ? page : "mission"} place={place} onBack={goBack} onHome={goHome} busy={busy} checking={!fresh && !error} error={error} retry={retry} draft={draft}
       area={area} onArea={setArea} missions={(kit) => <fieldset disabled={busy || !fresh}>{missionsHome?.(kit)}</fieldset>} inner={(kit) => <fieldset disabled={busy || !fresh}>{inner?.(kit)}</fieldset>} typeOf={typeOf} photoOf={photoOf} nameOf={(q) => catalog?.folders.find((f) => f.id === q.folderId)?.name || "Missão"}
-      onStart={() => { if (!catalog) return; setDraft(initial(catalog, bus)); setPage("edit"); }} onContinue={() => setPage("edit")} onDiscard={discard} onMission={openMission} onProgress={(id) => progressRef.current(id)}
+      onStart={() => { if (!catalog) return; setDraft(initial(catalog, bus)); setPage("edit"); }} onContinue={() => setPage("edit")} onDiscard={discard} onProgress={(id) => progressRef.current(id)}
       onInclude={(q, ids) => includeRef.current(q, ids)} onVoice={onVoice} onLegacy={() => setLegacy(true)}>{children}{legacyPanel}</ManagerHub>;
   /** Ações que dependem do catálogo já carregado; a moldura existe antes dele. */
   const progressRef = useRef<(id?: string) => void>(() => {}), includeRef = useRef<(q: OperationalQueue, ids: string[]) => void>(() => {});
@@ -192,7 +198,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
     return ok;
   };
   const start = () => { setDraft(initial(cat, bus)); setPage("edit"); };
-  const openProgress = (driverId?: string) => { setPage("progress"); setError(""); const id = driverId || cat.drivers[0]?.id; if (id) progress.select(id); };
+  const openProgress = (driverId?: string) => { leave(); setFrom(typeof page === "object" ? page : "home"); setPage("progress"); setError(""); const id = driverId || cat.drivers[0]?.id; if (id) progress.select(id); };
   const createAsset = async (asset: "vehicle" | "trailer", name: string, type: Transport) => {
     let id: string | undefined;
     await run(async () => {
@@ -220,7 +226,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
       driverIds: d.audience === "new" ? [] : d.audience === "all" ? cat.drivers.map((m) => m.id) : d.driverIds,
       newcomers: d.audience === "new" || d.newcomers, repeat: d.repeat,
     });
-    setDraft(null); setEnable(false); setApproved(false); progress.clear(); goHome(); toast.success("Missão ativada."); await load();
+    setDraft(null); setEnable(false); setApproved(false); progress.clear(); setArea("missions"); goHome(); toast.success("Missão ativada."); await load();
   });
   progressRef.current = openProgress;
   /** A fila como o servidor a grava: todas as operações da pasta, na ordem certa, e só motoristas que ainda estão na empresa. */
@@ -290,8 +296,10 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
     ? <button type="button" className={label ? "nk-cut nk-btn2 ni-gap" : "nk-icon editop"} aria-label={`Editar operação ${pad(m.rows.findIndex((r) => r.id === id) + 1)}, ${m.rows.find((r) => r.id === id)?.name || ""}`} onClick={() => navigate(`/admin/contract/${id}/edit`)}><Pencil size={label ? 17 : 18} />{label}</button>
     : <EditOperation rows={liveOf(m)} id={id} busy={saving} label={label} save={(changes, done) => saveOperations(m.queue, changes, done)} />;
 
-  const missionsArea = (kit: HubKit) => <MissionsArea kit={kit} missions={views} picked={picked} onPick={setPicked} draft={draft} untyped={untyped.length} vehicleName={vehicleName} onNew={start} onContinue={() => setPage("edit")} onDiscard={discard} onTypes={() => setPage("types")}
-    onOptions={openMission} onPerson={openProgress} note={order.noteFor} editor={editor} onSaveOrder={(q, ids, done) => { order.moveOperations(q.id, ids); void order.flush(); done(); }} />;
+  const missionsArea = (kit: HubKit) => <MissionsArea kit={kit} missions={views} draft={draft} untyped={untyped.length} note={order.noteFor("")} onNew={start} onContinue={() => setPage("edit")} onDiscard={discard} onTypes={() => setPage("types")} onOpen={openMission} onSort={sortMissions} />;
+  /** Missão aberta: quem está nela, a rota das operações e o caminho para editar. */
+  const openedMission = (kit: HubKit, m: MissionView) => <MissionPage kit={kit} mission={m} view={view} onView={setView} vehicleName={vehicleName} note={order.noteFor(m.queue.id)} editor={editor} onEdit={() => editMission(m.queue.id)} onPerson={openProgress}
+    onSaveOrder={(q, ids, done) => { order.moveOperations(q.id, ids); void order.flush(); done(); }} />;
 
   /** Editar missão: nome, pausa e exclusão no topo; operações, motoristas e planejamento em abas. */
   function missionPage(kit: HubKit, m: MissionView) {
@@ -310,9 +318,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
     const planning = <>
       {complete && q.mission && <><HubSection title="Ao terminar" /><div className="nk-card"><SwitchRow title="Repetir ao terminar" hint="Todas as missões criadas aqui recomeçam em um novo ciclo" on={!!cat.settings.plan?.repeat} onChange={(repeat) => update("missionEdit", { queueId: q.id, repeat })} /></div></>}
       {q.mission ? <><MissionFleet key={q.id + JSON.stringify(q.mission.fleet)} queue={q} catalog={cat} typeOf={typeOf} setType={setType} save={update} /><MissionPayments rows={liveOf(m)} busy={saving} save={change} /></>
-        : <><HubSection title="Veículos" /><div className="nk-card"><LinkRow icon={<Truck size={20} />} title="Veículos liberados" hint="Valem para todas as filas montadas na Central" onClick={() => setLegacy(true)} /></div></>}
-      {missions.length > 1 && <><HubSection title="Fila de missões" note={order.noteFor("") || "A de cima vai primeiro"} /><div className="nk-card iw-sort"><Sortable label="Ordem das missões" onMove={sortMissions}>{views.map((x, i) => <li key={x.queue.id} className="iw-op is-plan"><i><b>{pad(i + 1)}</b></i>
-        <div><span className="nk-grow"><b>{x.name}</b><small>{plural(x.rows.length, "operação", "operações")}{x.queue.id === q.id ? ", esta missão" : ""}</small></span><StateTag queue={x.queue} /><SortHandle name={x.name} /></div></li>)}</Sortable></div></>}</>;
+        : <><HubSection title="Veículos" /><div className="nk-card"><LinkRow icon={<Truck size={20} />} title="Veículos liberados" hint="Valem para todas as filas montadas na Central" onClick={() => setLegacy(true)} /></div></>}</>;
     // Na tela larga as operações ficam sempre à vista, com motoristas e planejamento ao lado.
     const side: EditTab = wide && tab === "operations" ? "drivers" : tab, body = side === "operations" ? operations : side === "drivers" ? drivers : planning;
     const tabs = <Segments label="Editar" value={side} onChange={(v) => setTab(v)} options={wide ? EDIT_TABS.slice(1) : EDIT_TABS} />;
@@ -363,8 +369,10 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
         })} /> : null}
     {error && retry}
     {busy && <span className="ni-busy" role="progressbar" aria-label="Atualizando"><i /></span>}
-  </fieldset>, missionsArea, (kit) => page === "progress" ? driverPage(kit) : mission ? missionPage(kit, mission) : missionsArea(kit));
+  </fieldset>, missionsArea, (kit) => page === "progress" ? driverPage(kit) : mission ? (typeof page === "object" && page.edit ? missionPage(kit, mission) : openedMission(kit, mission)) : missionsArea(kit));
 }
+/** O que rola na tela larga: a equipe no início ou a página inteira. No celular em pé rola a janela. */
+const scroller = () => document.querySelector<HTMLElement>("html[data-nvu-desktop] :is(.iw-side, .iw-page:not([data-page=home]))");
 /** "Carreta · Sider" vira "Sider": o desenho ao lado já diz o tipo. */
 function shortName(name?: string) {
   const label = Object.values(labels).find((l) => name?.startsWith(l + " · "));

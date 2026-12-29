@@ -13,8 +13,10 @@ const people = B.board({ drivers: team, jobs, catalog: catalog(queue()), now } a
 
 assert.deepEqual(["a", "b", "c", "d", "e", "f", "g"].map((id) => of(id).state), ["ok", "late", "idle", "soon", "finished", "wait", "free"]);
 assert.equal(B.jobState(job("a", "x", 12, 40, 2, { status: "awaiting_completion" }), now), "ready", "fez todas e falta concluir");
-const ops = B.operations(people);
-assert.deepEqual([ops.running.length, ops.soon.length, ops.late.length], [2, 1, 1], "parado continua em andamento; cada operação aparece uma vez só");
+const groups = B.groupsOf(people);
+assert.deepEqual(Object.entries(groups).map(([k, l]) => [k, l.map((p) => p.id).join("")]), [["late", "b"], ["soon", "d"], ["idle", "c"], ["ok", "a"], ["wait", "egf"]], "cada pessoa aparece em um grupo só, a mais urgente primeiro");
+{ const rows = ["x", "y"].map((id) => ({ id, name: id, trips: 12 })), step = (id: string) => B.missionStep(rows, of(id), B.planOf(catalog(queue()), id, jobs).finished);
+  assert.deepEqual([step("a"), step("e"), step("f")], [{ done: 0, at: 0, next: -1, percent: 13 }, { done: 2, at: -1, next: -1, percent: 100 }, { done: 1, at: -1, next: 1, percent: 50 }], "andamento de cada motorista na missão"); }
 // Vencido vence parado: quem está atrasado e parado conta como atrasado.
 assert.equal(B.board({ drivers: team, jobs: [job("a", "x", 3, -5, 60)], catalog: catalog(queue()), now } as any).find((p) => p.id === "a")!.state, "late");
 // Missão pausada não libera próxima operação: o motorista fica sem missão ativa.

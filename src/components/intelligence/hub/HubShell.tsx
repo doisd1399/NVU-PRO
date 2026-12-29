@@ -16,6 +16,7 @@ export const STAR_WORDS: Record<StarState, string> = { ok: "Monitorando", think:
 export type HubTab<T extends string = string> = { id: T; label: string };
 export type HubPin = { text: string; onClick: () => void } | null;
 export type HubFrame = {
+  /** de quem é este Intelligence */ role?: "Empresa" | "Motorista";
   tabs: HubTab[]; area: string; onArea: (id: string) => void; star: StarState; companyName: string; simulator: string;
   /** título da página; sem ele, o do NVU Intelligence */ title?: string; speaking: boolean; canListen: boolean; onListen?: () => void; onSettings?: () => void; /** folha aberta: a cena descansa */ covered?: boolean; /** página de dentro de uma área: motorista ou opções da missão */ onBack?: () => void;
 };
@@ -45,18 +46,20 @@ export function HubShell({ frame, page, detail, busy, lights, pin, children }: {
   const lying = useHorizontalLayout(), desktop = useDesktopLayout(), hidden = useContext(WorkspacePageHiddenContext);
   const root = useRef<HTMLDivElement>(null), scene = useRef<Scene | null>(null), land = useRef<HTMLDivElement>(null), dark = useRef<HTMLElement>(null), road = useRef<HTMLCanvasElement>(null), star = useRef<HTMLCanvasElement>(null), pinRef = useRef<HTMLButtonElement>(null);
   useSceneHeader(root);
-  const place = useRef(() => {});
+  /** começo da coluna de cartões na tela larga: o aviso da estrada não passa para trás dela */
+  const side = useRef(Infinity), place = useRef(() => {});
   place.current = () => {
     const at = root.current; if (!at || !scene.current) return;
     const nest = at.querySelector("[data-iw-nest]")?.getBoundingClientRect(), slot = at.querySelector("[data-iw-slot]")?.getBoundingClientRect(), up = desktop ? 0 : window.scrollY;
-    scene.current.place({ mode: desktop || lying ? "h" : "v", nest: nest ? { x: nest.x, y: nest.y + up, w: nest.width, h: nest.height } : null, slot: slot ? [slot.x + 22, slot.y + slot.height / 2] : null, edge: at.querySelector(".iw-side")?.getBoundingClientRect().left });
+    const edge = at.querySelector(".iw-side")?.getBoundingClientRect().left; side.current = desktop && edge != null ? edge : Infinity;
+    scene.current.place({ mode: desktop || lying ? "h" : "v", nest: nest ? { x: nest.x, y: nest.y + up, w: nest.width, h: nest.height } : null, slot: slot ? [slot.x + 22, slot.y + slot.height / 2] : null, edge });
   };
   useEffect(() => {
     if (typeof window.createImageBitmap !== "function") return;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, coarse = matchMedia("(pointer: coarse)").matches;
     const made = createScene({ land: land.current!, dark: dark.current!, road: road.current!, star: star.current! }, { calm, coarse, onPin: (point) => {
-      const el = pinRef.current; if (!el) return; el.dataset.on = point && el.textContent ? "1" : "0"; if (!point) return;
-      const box = el.firstElementChild as HTMLElement | null, over = point[0] - 16 + (box?.offsetWidth || 0) - (window.innerWidth - 10);
+      const el = pinRef.current; if (!el) return; const box = el.firstElementChild as HTMLElement | null, on = !!point && !!el.textContent && point[0] - 16 + (box?.offsetWidth || 0) < side.current; el.dataset.on = on ? "1" : "0"; if (!point || !on) return;
+      const over = point[0] - 16 + (box?.offsetWidth || 0) - (window.innerWidth - 10);
       el.style.transform = `translate3d(${(point[0] - Math.max(0, over)).toFixed(1)}px,${point[1].toFixed(1)}px,0)`; el.style.setProperty("--dx", `${Math.max(0, over).toFixed(1)}px`);
     } });
     scene.current = made; place.current(); made.scroll(window.scrollY);
@@ -65,8 +68,12 @@ export function HubShell({ frame, page, detail, busy, lights, pin, children }: {
     window.addEventListener("scroll", onScroll, { passive: true }); if (!coarse) window.addEventListener("pointermove", onLook, { passive: true });
     return () => { watch.disconnect(); window.removeEventListener("scroll", onScroll); window.removeEventListener("pointermove", onLook); made.destroy(); scene.current = null; };
   }, []);
-  const camera: Camera = detail ? "detail" : frame.area === "home" ? "home" : frame.area === "missions" ? "missions" : frame.area === "follow" ? "follow" : "activity";
+  /** motorista aberto a partir do início: a estrela sai do centro e a cena se aproxima */
+  const at = frame.area === "home" && frame.onBack ? "follow" : frame.area;
+  const camera: Camera = detail ? "detail" : at === "home" || at === "missions" || at === "follow" ? at : "activity";
   useEffect(() => { scene.current?.camera(camera); const id = requestAnimationFrame(() => place.current()); return () => cancelAnimationFrame(id); }, [camera, desktop, lying, busy, !!frame.onBack]);
+  // A coluna de cartões se alarga quando a equipe chega: a cena e o aviso se ajustam a ela.
+  useEffect(() => { const column = root.current?.querySelector(".iw-side"); if (!column) return; const watch = new ResizeObserver(() => place.current()); watch.observe(column); return () => watch.disconnect(); }, [camera, desktop]);
   useEffect(() => { scene.current?.state(frame.star); }, [frame.star]);
   useEffect(() => { scene.current?.pause(hidden || !!frame.covered); }, [hidden, frame.covered]);
   const signature = lights.map((l) => l.id + (l.stopped ? "!" : "")).join();
@@ -75,8 +82,8 @@ export function HubShell({ frame, page, detail, busy, lights, pin, children }: {
   const word = STAR_WORDS[frame.star];
   const tools = frame.onListen && <div className="iw-tools"><button type="button" className="nk-icon" aria-label={frame.speaking ? "Parar áudio" : "Ouvir o resumo"} aria-pressed={frame.speaking} disabled={!frame.canListen} onClick={frame.onListen}>{frame.speaking ? <Square size={18} /> : <Volume2 size={21} />}</button>
     <button type="button" className="nk-icon" aria-label="Ajustes do NVU Intelligence" onClick={frame.onSettings}><Settings size={21} /></button></div>;
-  const title = <>{frame.onBack && <button type="button" className="nk-icon nvu-page-back iw-back" aria-label="Voltar" onClick={frame.onBack}><ArrowLeft size={22} /></button>}<i className="iw-slot" data-iw-slot="" /><div className="iw-name"><h1>{frame.title || "NVU Intelligence"}</h1><p aria-live="polite">{word}</p></div></>;
-  return <div ref={root} className="nvu-central-page nvu-b2p nvu-ni nvu-iw nk" data-gx-root={gxRoot(!lying)} data-ni-page={page} data-area={detail ? "detail" : frame.area} data-star={frame.star} aria-busy={busy}>
+  const title = <>{frame.onBack && <button type="button" className="nk-icon nvu-page-back iw-back" aria-label="Voltar" onClick={frame.onBack}><ArrowLeft size={22} /></button>}<i className="iw-slot" data-iw-slot="" /><div className="iw-name"><h1>{frame.title || "NVU Intelligence"}</h1><p><span aria-live="polite">{word}</span>{frame.role && !frame.onBack && <small>{frame.role}</small>}</p></div></>;
+  return <div ref={root} className="nvu-central-page nvu-b2p nvu-ni nvu-iw nk" data-gx-root={gxRoot(!lying)} data-ni-page={page} data-area={detail ? "detail" : at} data-star={frame.star} aria-busy={busy}>
     <GestaoThemeMarker />{frame.onBack && !detail && <PageBack onBack={frame.onBack} />}
     <div className="iw-scene" aria-hidden="true"><div className="iw-land" ref={land}><img alt="" /><img alt="" /><img alt="" /></div><i className="iw-fog" /><i className="iw-fog is-far" /><i className="iw-shade" /><i className="iw-dark" ref={dark} /><canvas ref={road} /></div>
     <div className="iw-star" aria-hidden="true" data-layer="back"><canvas ref={star} /></div>

@@ -2,59 +2,61 @@ import React, { useCallback, useMemo, useState } from "react";
 import { Banknote, Flag, History, Truck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useSessionStore } from "../../../context/AppContext";
-import { useDesktopLayout, useHorizontalLayout } from "../../../hooks/useLandscapeWorkspace";
 import type { Transport } from "../../../../functions/src/intelligenceModel";
-import { queueApplies, type OperationalQueue, type QueueCatalog } from "../../../../functions/src/operationalQueueModel";
+import type { OperationalQueue, QueueCatalog } from "../../../../functions/src/operationalQueueModel";
 import { assistantRuntime } from "../../../lib/assistant/runtime";
 import type { SituationCard } from "../../../lib/assistant/situation";
 import { threadIdCompanyDriver } from "../../../lib/chat";
-import { board, decisions as decide, firstName, kindOfContract, missionPace, ordersOf, planOf, queuesOf, statusLine, type FollowGroup, type OperationState, type Person } from "../../../lib/intelligenceBoard";
+import { board, decisions as decide, firstName, missionPace, planOf, queuesOf, statusLine, type FollowGroup, type Person } from "../../../lib/intelligenceBoard";
 import { useOverviewModel } from "../../AssistantOverview";
+import { Sheet } from "../../AssistantPanels";
 import { BatchMessageComposer } from "../../chat/BatchMessageComposer";
 import { MessageComposer } from "../../chat/MessageComposer";
 import { plural, type Draft } from "../missionDraft";
-import { ActivityView, RecentActivity, useActivity } from "./Activity";
+import { LinkRow } from "../parts";
+import { ActivityView, useActivity } from "./Activity";
 import { FollowView } from "./Follow";
 import { HubSettings } from "./HubSettings";
 import { HubShell, type HubTab } from "./HubShell";
-import { ManagerHome, OperationsSheet, type DecisionCard, type HomeHero, type MissionBrief } from "./ManagerHome";
-import { teamItems } from "./MissionTimeline";
-import { contractIdOf, type HubKit } from "./Missions";
-import { nudgeCard, shortWork } from "./people";
+import { ManagerHome, type DecisionCard, type HomeHero } from "./ManagerHome";
+import type { HubKit } from "./Missions";
+import { nudgeCard } from "./people";
 import { LoadingCard, askedRecently, listenNote, spokenText, useCompanyJobs, useNow, useStar } from "./shared";
 
-export type HubArea = "home" | "missions" | "follow" | "activity";
-const TABS: HubTab<HubArea>[] = [{ id: "home", label: "Intelligence" }, { id: "missions", label: "Missões" }, { id: "follow", label: "Acompanhar" }, { id: "activity", label: "Atividade" }];
-const BATCH = 15;
+export type HubArea = "home" | "missions" | "activity";
+const TABS: HubTab<HubArea>[] = [{ id: "home", label: "Intelligence" }, { id: "missions", label: "Missões" }, { id: "activity", label: "Atividade" }];
+const BATCH = 15, NONE: ReadonlySet<string> = new Set();
 
 export type ManagerHubProps = {
-  catalog?: QueueCatalog; companyName: string; simulator: string; bus: boolean; /** "home" = as quatro áreas */ page: "home" | "edit" | "types" | "progress" | "mission"; onBack: () => void; busy: boolean; /** mostrando o último registro enquanto o servidor confere */ checking: boolean; error: string; retry: React.ReactNode; draft: Draft | null;
+  catalog?: QueueCatalog; companyName: string; simulator: string; bus: boolean; /** "home" = as três áreas */ page: "home" | "edit" | "types" | "progress" | "mission"; /** o que está aberto dentro da área */ place: string; /** uma etapa para trás */ onBack: () => void; /** de volta à área */ onHome: () => void; busy: boolean; /** mostrando o último registro enquanto o servidor confere */ checking: boolean; error: string; retry: React.ReactNode; draft: Draft | null;
   area: HubArea; onArea: (area: HubArea) => void; missions: (kit: HubKit) => React.ReactNode; /** motorista ou opções da missão */ inner: (kit: HubKit) => React.ReactNode; /** etapas em tela cheia */ children?: React.ReactNode;
   typeOf: (id: string) => Transport | ""; photoOf: (id: string) => string | undefined; nameOf: (q: OperationalQueue) => string;
-  onStart: () => void; onContinue: () => void; onDiscard: () => void; onMission: (id: string) => void; onProgress: (driverId: string) => void;
+  onStart: () => void; onContinue: () => void; onDiscard: () => void; onProgress: (driverId: string) => void;
   onInclude: (queue: OperationalQueue, driverIds: string[]) => void; onVoice: () => void; onLegacy: () => void;
 };
-/** NVU Intelligence do empresário: início, missões, acompanhar e atividade, com os registros da própria empresa. */
+/** NVU Intelligence da empresa: a equipe ao vivo, as missões e a atividade, com os registros da própria empresa. O do motorista é o DriverHub. */
 export function ManagerHub(props: ManagerHubProps) {
-  const { catalog: cat, page, busy, error, area, onArea, photoOf, draft } = props, navigate = useNavigate(), wide = [useHorizontalLayout(), useDesktopLayout()].some(Boolean);
+  const { catalog: cat, page, busy, error, area, onArea, photoOf, draft } = props, navigate = useNavigate();
   const { currentUser, activeCompanyId } = useSessionStore(), uid = String(currentUser?.id || ""), companyId = cat?.companyId || String(activeCompanyId || "");
   const jobs = useCompanyJobs(companyId), now = useNow(), voice = useOverviewModel(), detail = page === "edit" || page === "types", inside = page === "progress" || page === "mission";
-  const [sheet, setSheet] = useState<"" | "settings" | OperationState>(""), [filter, setFilter] = useState<FollowGroup | "all">("all");
+  const [sheet, setSheet] = useState<"" | "settings" | "include">(""), [filter, setFilter] = useState<FollowGroup | "all">("all");
   const [compose, setCompose] = useState<SituationCard | null>(null), [batch, setBatch] = useState<SituationCard[] | null>(null), [hidden, setHidden] = useState<Set<string>>(() => new Set());
 
   const stalled = new Map((assistantRuntime.situation()?.cards || []).filter((c) => c.kind === "stalled" && c.sinceMs).map((c) => [c.entityId, c.sinceMs!] as const)), stalledKey = [...stalled].join();
   const people = useMemo(() => cat ? board({ drivers: cat.drivers, jobs, now, catalog: cat, stalled }) : [], [cat, jobs, now, stalledKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   const names = useMemo(() => new Map((cat?.drivers || []).map((d) => [d.id, d.name])), [cat]), nameOf = useCallback((id: string) => names.get(id) || "", [names]);
   const asked = useCallback((id: string) => assistantRuntime.nudgedAt(id), []);
-  const activity = useActivity({ jobs, role: "admin", uid, companyId, nameOf, asked });
+  const activity = useActivity({ jobs, role: "admin", uid, companyId, nameOf, asked, enabled: area === "activity" });
 
-  const missions = cat ? queuesOf(cat) : [], active = missions.filter((q) => q.state === "active"), open = active.find((q) => q.audience === "selected");
+  const missions = cat ? queuesOf(cat) : [], active = missions.filter((q) => q.state === "active"), opens = active.filter((q) => q.audience === "selected"), open = opens[0];
   const list = decide(people, { planned: active.length > 0, asked: (p) => askedRecently(p, now), hidden: (k) => hidden.has(k), self: uid });
   const cardsOf = (group: Person[]) => group.map((p) => nudgeCard(p, now)).filter((c): c is SituationCard => !!c);
   const nudge = (group: Person[]) => { const cards = cardsOf(group.filter((p) => p.id !== uid && !askedRecently(p, now))); setSheet(""); if (cards.length > 1) setBatch(cards.slice(0, BATCH)); else if (cards[0]) setCompose(cards[0]); };
   const nudgeAction = (group: Person[]) => { const left = group.filter((p) => p.job && p.id !== uid && !askedRecently(p, now)); return !group.some((p) => p.job && p.id !== uid) ? null : { label: !left.length ? (group.length > 1 ? "Cobrados" : "Cobrado") : left.length > 1 ? "Cobrar todos" : "Cobrar", disabled: !left.length, onClick: () => nudge(group) }; };
   const talk = (p: Person) => navigate(`/admin/chat/${threadIdCompanyDriver(companyId, p.id)}`, { state: { target: { kind: "driver", id: p.id, name: p.name, photoURL: photoOf(p.id) } } });
-  const see = (group: FollowGroup) => { if (inside) props.onBack(); setFilter(group); onArea("follow"); };
+  /** Mostra o grupo na lista da equipe, no início. */
+  const see = (group: FollowGroup) => { if (inside) props.onHome(); setFilter(group); onArea("home"); window.setTimeout(() => document.querySelector(".iw-follow")?.scrollIntoView({ block: "start" }), 60); };
+  const free = list.find((d) => d.key === "free")?.people || [];
 
   const cards = list.map((d): DecisionCard => {
     const [p] = d.people, n = d.people.length, one = n === 1, name = firstName(p.name);
@@ -62,49 +64,40 @@ export function ManagerHub(props: ManagerHubProps) {
       primary: { label: one ? "Cobrar" : "Cobrar todos", onClick: () => nudge(d.people) }, secondary: one ? { label: "Conversar", onClick: () => talk(p) } : { label: "Ver quem", onClick: () => see("late") } };
     if (d.key === "finished") return { key: "finished", tag: "Próxima missão", people: d.people, title: one ? `${name} terminou a missão` : `${n} terminaram a missão`, text: "Sem próxima operação até você liberar outra missão.",
       primary: { label: "Nova missão", onClick: () => props.onStart() }, secondary: one ? { label: "Outras opções", onClick: () => props.onProgress(p.id) } : { label: "Ver quem", onClick: () => see("wait") } };
-    const mission = open ? props.nameOf(open) : "";
-    return { key: "free", tag: "Equipe", people: d.people, title: one ? `${name} está sem missão` : `${n} estão sem missão`, text: mission ? `Pode${one ? "" : "m"} entrar na ${mission} agora.` : "Nenhuma missão ativa inclui estes motoristas.",
-      primary: open ? { label: one ? "Incluir na missão" : "Incluir todos", onClick: () => props.onInclude(open, d.people.map((x) => x.id)) } : { label: "Nova missão", onClick: () => props.onStart() },
+    const several = opens.length > 1;
+    return { key: "free", tag: "Equipe", people: d.people, title: one ? `${name} está sem missão` : `${n} estão sem missão`, text: several ? `Escolha em qual das ${opens.length} missões ${one ? "entra" : "entram"}.` : open ? `Pode${one ? "" : "m"} entrar na ${props.nameOf(open)} agora.` : "Nenhuma missão ativa inclui estes motoristas.",
+      primary: several ? { label: "Escolher missão", onClick: () => setSheet("include") } : open ? { label: one ? "Incluir na missão" : "Incluir todos", onClick: () => props.onInclude(open, d.people.map((x) => x.id)) } : { label: "Nova missão", onClick: () => props.onStart() },
       secondary: one ? { label: "Agora não", onClick: () => setHidden(new Set([...hidden, `free:${p.id}`])) } : { label: "Ver quem", onClick: () => see("wait") } };
   });
 
   const road = people.filter((p) => ["ok", "soon", "late", "ready", "idle"].includes(p.state)).length, late = people.filter((p) => p.state === "late").length, idle = people.filter((p) => p.state === "idle").length;
   const hero: HomeHero = (() => {
-    const follow = { label: "Ver motoristas", onClick: () => { setFilter("all"); onArea("follow"); } };
     if (!cat) return { title: "Preparando o ambiente", lines: ["Só um instante: conferindo missões, prazos e motoristas."], actions: [] };
     if (draft && !missions.length) return { title: "Continue sua missão", lines: [<><b>{draft.name || "Nova missão"}</b> está guardada na etapa {draft.step} de 5.</>], actions: [{ label: "Continuar", onClick: props.onContinue }, { label: "Descartar", onClick: props.onDiscard }] };
     if (!missions.length) return { title: "Monte sua primeira missão", lines: ["Escolha os transportes e as metas.", "Cada operação sai quando a anterior termina."], actions: [{ label: "Criar com o Intelligence", onClick: () => props.onStart() }] };
     if (cards.length) return { title: `${plural(cards.length, "decisão", "decisões")} para você`, lines: [road > 0 ? <><b>{plural(road, "operação", "operações")}</b> em andamento.</> : "Nenhuma operação em andamento agora."], actions: [] };
-    if (!road) return { title: active.length ? "Aguardando a equipe" : "Missões pausadas", lines: [active.length ? "Ninguém iniciou uma operação ainda." : "Retome uma missão para liberar as próximas operações."], actions: [active.length ? follow : { label: "Ver missões", onClick: () => onArea("missions") }] };
-    if (!late && !idle) return { title: "Tudo em ordem", lines: [<><b>{plural(road, "operação", "operações")}</b> em andamento.</>, "Ninguém parado ou atrasado."], actions: [follow] };
-    return { title: "Empresa em movimento", lines: [<><b>{plural(road, "operação", "operações")}</b> em andamento.</>, <>{[late && plural(late, "atrasada", "atrasadas"), idle && plural(idle, "motorista parado", "motoristas parados")].filter(Boolean).join(" e ")}.</>], actions: [follow] };
+    if (!road) return { title: active.length ? "Aguardando a equipe" : "Missões pausadas", lines: [active.length ? "Ninguém iniciou uma operação ainda." : "Retome uma missão para liberar as próximas operações."], actions: active.length ? [] : [{ label: "Ver missões", onClick: () => onArea("missions") }] };
+    if (!late && !idle) return { title: "Tudo em ordem", lines: [<><b>{plural(road, "operação", "operações")}</b> em andamento.</>, "Ninguém parado ou atrasado."], actions: [] };
+    return { title: "Empresa em movimento", lines: [<><b>{plural(road, "operação", "operações")}</b> em andamento.</>, <>{[late && plural(late, "atrasada", "atrasadas"), idle && plural(idle, "motorista parado", "motoristas parados")].filter(Boolean).join(" e ")}.</>], actions: [] };
   })();
-  const finishedBy = useMemo(() => { const done = new Map<string, number>(); if (cat) for (const p of people) for (const id of planOf(cat, p.id, jobs).finished) done.set(id, (done.get(id) || 0) + 1); return done; }, [cat, people, jobs]);
-  const mission = ((): MissionBrief | null => {
-    const q = active[0] || missions[0]; if (!q || !cat) return null; const pace = missionPace(cat, q.id, people, jobs, now), contracts = ordersOf(cat, q);
-    const rows = contracts.map((c) => ({ id: c.id, kind: kindOfContract(c), name: shortWork(c.name || "") })), team = cat.drivers.filter((d) => queueApplies(q, d.id)).length;
-    const next = teamItems(rows, team, { here: (id) => people.filter((p) => p.job && contractIdOf(p) === id), soon: (id) => people.filter((p) => !p.job && p.nextId === id), done: (id) => finishedBy.get(id) || 0 }).find((x) => x.state === "next")?.row;
-    return { name: props.nameOf(q), paused: q.state !== "active", percent: pace?.percent ?? null, endsMs: q.state === "active" ? pace?.endsMs ?? null : null, next: next?.name, summary: `${plural(rows.length, "operação", "operações")}, ${plural(contracts.reduce((n, c) => n + (c.totalDeliveries || 0), 0), "viagem", "viagens")}`, kind: next?.kind || rows.find((r) => r.kind)?.kind, more: missions.length - 1, onOpen: () => onArea("missions") };
-  })();
+  const plans = useMemo(() => new Map(cat ? people.map((p) => [p.id, planOf(cat, p.id, jobs).finished] as const) : []), [cat, people, jobs]);
+  const finishedBy = useMemo(() => { const done = new Map<string, number>(); for (const ids of plans.values()) for (const id of ids) done.set(id, (done.get(id) || 0) + 1); return done; }, [plans]);
   const star = useStar({ loading: !cat && !error, saving: !!cat && busy, failed: !!error, warn: cards.some((c) => c.warn), speaking: voice.speaking });
   const note = listenNote(voice), speaking = voice.speaking ? { text: spokenText(voice), onStop: voice.listen } : null;
 
   const stopped = people.filter((p) => p.state === "idle"), lights = [...people.filter((p) => ["ok", "soon", "late"].includes(p.state)).map((p) => ({ id: p.id })), ...stopped.slice(0, 1).map((p) => ({ id: p.id, stopped: true }))];
   const pin = stopped.length ? { text: stopped.length > 1 ? `${stopped.length} parados` : `${firstName(stopped[0].name)}, ${statusLine(stopped[0], now).toLowerCase()}`, onClick: () => stopped.length > 1 ? see("idle") : props.onProgress(stopped[0].id) } : null;
-  const kit: HubKit = { people, jobs, now, uid, companyId, photoOf, doneOf: (id) => finishedBy.get(id) || 0, pace: (id) => cat ? missionPace(cat, id, people, jobs, now) : null, nudge: (p) => ["late", "idle", "soon"].includes(p.state) ? nudgeAction([p]) : null, talk, onFollow: () => { if (inside) props.onBack(); setFilter("all"); onArea("follow"); } };
-  const content = detail ? null : inside && cat ? props.inner(kit) : area === "home" ? (!cat && !error ? <ManagerHome hero={hero} speaking={speaking} note={note} decisions={[]} people={[]} photoOf={photoOf} onOperations={() => {}} mission={null} activity={null} onActivity={() => {}} />
-      : !cat ? null : <ManagerHome hero={hero} speaking={speaking} note={note} decisions={cards} people={people} photoOf={photoOf} onOperations={setSheet} mission={mission} activity={activity.length ? <RecentActivity items={activity} /> : null} onActivity={() => onArea("activity")} />)
-    : !cat ? (error ? null : <LoadingCard />)
-    : area === "missions" ? props.missions(kit)
-    : area === "follow" ? <FollowView people={people} photoOf={photoOf} now={now} filter={filter} onFilter={setFilter} onPerson={props.onProgress} nudgeAll={(_, group) => nudgeAction(group)} wide={wide} />
-    : <ActivityView items={activity} />;
+  const kit: HubKit = { people, jobs, now, uid, companyId, photoOf, doneOf: (id) => finishedBy.get(id) || 0, finishedOf: (id) => plans.get(id) || NONE, pace: (id) => cat ? missionPace(cat, id, people, jobs, now) : null, nudge: (p) => ["late", "idle", "soon"].includes(p.state) ? nudgeAction([p]) : null, talk };
+  const team = missions.length || people.some((p) => p.job) ? <FollowView people={people} photoOf={photoOf} now={now} filter={filter} onFilter={setFilter} onPerson={props.onProgress} nudgeAll={nudgeAction} /> : null;
+  const content = detail ? null : inside && cat ? props.inner(kit) : area === "home" ? (cat || !error ? <ManagerHome hero={hero} speaking={speaking} note={note} decisions={cat ? cards : []} photoOf={photoOf}>{cat && team}</ManagerHome> : null)
+    : !cat ? (error ? null : <LoadingCard />) : area === "missions" ? props.missions(kit) : <ActivityView items={activity} />;
 
-  const shown = page === "mission" ? "missions" : page === "progress" && area !== "missions" ? "follow" : area, back = inside ? props.onBack : undefined;
   return <HubShell page={detail ? page : "home"} detail={detail} busy={busy} lights={lights} pin={pin}
-    frame={{ tabs: TABS, area: shown, onBack: back, onArea: (id) => { setFilter("all"); if (inside) props.onBack(); onArea(id as HubArea); }, star, companyName: props.companyName, simulator: props.simulator, speaking: voice.speaking, canListen: voice.showListen, onListen: () => { if (!voice.speaking) { if (inside) props.onBack(); onArea("home"); } voice.listen(); }, onSettings: () => setSheet("settings"), covered: !!sheet || !!compose || !!batch }}>
-    {detail ? props.children : <div className="iw-page" data-page={inside ? page : area} key={inside ? page : area}>{content}{error && props.retry}</div>}
+    frame={{ role: "Empresa", tabs: TABS, area, onBack: inside ? props.onBack : undefined, onArea: (id) => { setFilter("all"); if (inside) props.onHome(); onArea(id as HubArea); }, star, companyName: props.companyName, simulator: props.simulator, speaking: voice.speaking, canListen: voice.showListen, onListen: () => { if (!voice.speaking) { if (inside) props.onHome(); onArea("home"); } voice.listen(); }, onSettings: () => setSheet("settings"), covered: !!sheet || !!compose || !!batch }}>
+    {detail ? props.children : <div className="iw-page" data-page={inside ? page : area} key={inside ? props.place : area}>{content}{error && props.retry}</div>}
     {!detail && (busy || props.checking) && cat && <span className="ni-busy" role="progressbar" aria-label="Atualizando"><i /></span>}
-    {(sheet === "running" || sheet === "soon" || sheet === "late") && <OperationsSheet state={sheet} people={people} photoOf={photoOf} now={now} onClose={() => setSheet("")} onPerson={(id) => { setSheet(""); props.onProgress(id); }} nudge={sheet === "late" ? nudgeAction(people.filter((p) => p.state === "late")) || undefined : undefined} />}
+    {sheet === "include" && <Sheet className="nvu-gx-sheet nk nk-sheet iw-sheet" title="Incluir em qual missão?" subtitle={plural(free.length, "motorista sem missão", "motoristas sem missão")} onClose={() => setSheet("")}>
+      <div className="iw-list">{opens.map((q) => <LinkRow key={q.id} title={props.nameOf(q)} hint={plural(q.driverIds.length, "motorista", "motoristas")} onClick={() => { setSheet(""); props.onInclude(q, free.map((p) => p.id)); }} />)}</div></Sheet>}
     {sheet === "settings" && <HubSettings role="admin" onClose={() => setSheet("")} onVoice={() => { setSheet(""); props.onVoice(); }} links={[
       { icon: <Flag size={20} />, title: "Trabalhos ativos", hint: "Abrir a Central de gestão", onClick: () => navigate("/admin/trabalhos-ativos") }, { icon: <Truck size={20} />, title: "Frota", hint: "Veículos e reboques", onClick: () => navigate("/admin/fleet", { state: { activeTab: "fleet", activeFleetTab: "vehicles" } }) },
       { icon: <Banknote size={20} />, title: "Recompensas", hint: "Pagamentos aos motoristas", onClick: () => navigate("/admin/recompensas") }, { icon: <History size={20} />, title: "Filas e histórico", hint: "Trabalhos anteriores e ajustes", onClick: () => { setSheet(""); props.onLegacy(); } }]} />}

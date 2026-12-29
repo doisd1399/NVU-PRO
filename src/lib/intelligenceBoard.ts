@@ -22,10 +22,9 @@ export type Person = {
   /** Hora da última viagem confirmada. null = nenhuma registrada; undefined = há viagem, mas o registro não guarda a hora. */ tripMs?: number | null;
   /** Trabalho mais recente com veículo: o de agora ou o último feito. */ last?: Row | null;
 };
-export type OperationState = "running" | "soon" | "late";
-export const OPERATION_OF: Partial<Record<PersonState, OperationState>> = { ok: "running", idle: "running", ready: "running", soon: "soon", late: "late" };
-export type FollowGroup = "ok" | "late" | "idle" | "wait";
-export const GROUP_OF: Record<PersonState, FollowGroup> = { late: "late", idle: "idle", soon: "ok", ok: "ok", ready: "wait", wait: "wait", finished: "wait", closed: "wait", free: "wait" };
+/** Os cinco grupos de quem acompanha a equipe. Cada pessoa aparece em um só, no mais urgente. */
+export type FollowGroup = "late" | "soon" | "idle" | "ok" | "wait";
+export const GROUP_OF: Record<PersonState, FollowGroup> = { late: "late", soon: "soon", idle: "idle", ok: "ok", ready: "ok", wait: "wait", finished: "wait", closed: "wait", free: "wait" };
 
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 export const driverOf = (job: Row) => text(job.driverId) || text(job.motoristaId) || text(job.assignedDriverId);
@@ -123,12 +122,20 @@ export function board(input: { drivers: { id: string; name: string }[]; jobs: Ro
   });
 }
 
-/** As três situações do cartão "Situação das operações", a mais urgente primeiro dentro de cada uma. */
-export function operations(people: Person[]): Record<OperationState, Person[]> {
-  const out: Record<OperationState, Person[]> = { running: [], soon: [], late: [] };
-  for (const p of people) { const k = OPERATION_OF[p.state]; if (k) out[k].push(p); }
-  for (const list of Object.values(out)) list.sort((a, b) => (a.dueMs ?? Infinity) - (b.dueMs ?? Infinity));
+const RANK: PersonState[] = ["late", "idle", "soon", "ready", "finished", "free", "wait", "closed", "ok"];
+/** Quem precisa de atenção primeiro; entre iguais, o prazo mais perto. */
+export const byUrgency = (a: Person, b: Person) => RANK.indexOf(a.state) - RANK.indexOf(b.state) || (a.dueMs ?? Infinity) - (b.dueMs ?? Infinity);
+export function groupsOf(people: Person[]): Record<FollowGroup, Person[]> {
+  const out: Record<FollowGroup, Person[]> = { late: [], soon: [], idle: [], ok: [], wait: [] };
+  for (const p of people) out[GROUP_OF[p.state]].push(p);
+  for (const list of Object.values(out)) list.sort(byUrgency);
   return out;
+}
+/** O andamento de uma pessoa em uma missão: operações concluídas, a de agora e quanto das viagens já foi feito. */
+export function missionStep(rows: { id: string; name: string; trips?: number }[], p: Person, finished: ReadonlySet<string>) {
+  const now = p.job ? contractOf(p.job) : "", at = rows.findIndex((r) => r.id === now && !finished.has(r.id)), next = at < 0 && !p.job ? rows.findIndex((r) => r.id === p.nextId) : -1;
+  const goal = rows.reduce((n, r) => n + (r.trips || 0), 0), made = rows.reduce((n, r, i) => n + (finished.has(r.id) ? r.trips || 0 : i === at ? Math.min(p.done, r.trips || 0) : 0), 0);
+  return { done: rows.filter((r) => finished.has(r.id)).length, at, next, percent: goal ? Math.round((made / goal) * 100) : 0 };
 }
 
 /** Quanto da missão a equipe já fez, em viagens, e quando termina no ritmo atual (média da equipe). Sem ritmo conhecido, sem previsão. */
