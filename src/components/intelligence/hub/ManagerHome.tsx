@@ -9,9 +9,8 @@ import { Faces, PersonRow, type PhotoOf } from "./people";
 
 export type HubAction = { label: string; onClick: () => void; disabled?: boolean };
 export type DecisionCard = { key: string; tag: string; warn?: boolean; people: Person[]; title: string; text: string; primary: HubAction; secondary: HubAction };
-export type HomeHero = { title: string; lines: React.ReactNode[]; stats?: [string, number][]; actions: HubAction[] };
+export type HomeHero = { title: string; lines: React.ReactNode[]; actions: HubAction[] };
 export type MissionBrief = { name: string; paused: boolean; percent: number | null; endsMs: number | null; /** próxima operação da missão */ next?: string; summary: string; kind?: Transport; more: number; onOpen: () => void };
-export type PlanRow = { key: string; kind: Transport; name: string; trips: number; days: number; count: number };
 export type SpeakingNow = { text: string; onStop: () => void } | null;
 
 export const OPERATION_LABELS: Record<OperationState, [string, string]> = { running: ["Em andamento", "is-ok"], soon: ["Perto do prazo", "is-soon"], late: ["Atrasadas", "is-late"] };
@@ -56,26 +55,22 @@ export function Hero({ hero, speaking, note, children }: { hero: HomeHero; speak
   return <section className="iw-hero"><div className="iw-nest" data-iw-nest="" />
     <Headline text={hero.title} />{speaking ? <VoiceWave text={speaking.text} onStop={speaking.onStop} /> : <p className="iw-say">{hero.lines.map((line, i) => <React.Fragment key={i}>{i > 0 && " "}<span>{line}</span></React.Fragment>)}</p>}
     {!speaking && note && <p className="iw-note" role="status">{note}</p>}
-    {hero.stats && <dl className="ni-stats iw-stats">{hero.stats.map(([label, value]) => <div key={label}><dt>{label}</dt><dd className="nk-num">{value}</dd></div>)}</dl>}
     {children}
     {hero.actions.length > 0 && <div className={hero.actions.length > 1 ? "iw-duo" : "iw-duo is-one"}>{hero.actions.map((a, i) => <button key={a.label} type="button" className={i ? "nk-cut nk-btn2" : "nk-btn"} disabled={a.disabled} onClick={a.onClick}>{a.label}</button>)}</div>}</section>;
 }
 
-export function PlanList({ rows }: { rows: PlanRow[] }) {
-  return <div className="nk-card">{rows.map((r) => <div key={r.key} className="nk-row"><span className="iw-vbox"><Vehicle kind={r.kind} /></span><span className="nk-grow"><b>{r.name}</b><small>{plural(r.trips, "viagem", "viagens")}, {plural(r.days, "dia", "dias")}</small></span><b className="nk-num iw-times">{r.count}×</b></div>)}</div>;
-}
 export function MissionBriefCard({ mission: m }: { mission: MissionBrief }) {
   return <button type="button" className="nk-card iw-mission" onClick={m.onOpen}>
     {m.percent != null && <><span className="iw-mission-top"><b className="nk-num">{m.percent}%</b><small className="nk-grow">das viagens</small>{m.endsMs != null && <small>termina ~{dayLabel(m.endsMs)}</small>}</span><span className="nk-bar"><i style={{ width: `${m.percent}%` }} /></span></>}
     <span className="iw-mission-foot"><span className="nk-grow"><small>{m.paused ? "Pausada" : m.next ? "Próxima" : "Por motorista"}</small><b>{(!m.paused && m.next) || m.summary}</b>{m.more > 0 && <small>e mais {plural(m.more, "missão", "missões")}</small>}</span><Vehicle kind={m.kind} /></span></button>;
 }
 
-export function ManagerHome({ hero, speaking, note, decisions, people, photoOf, onOperations, mission, plan, activity, onActivity }: {
+export function ManagerHome({ hero, speaking, note, decisions, people, photoOf, onOperations, mission, activity, onActivity }: {
   hero: HomeHero; speaking: SpeakingNow; note?: string; decisions: DecisionCard[]; people: Person[]; photoOf: PhotoOf; onOperations: (state: OperationState) => void;
-  mission: MissionBrief | null; plan: PlanRow[] | null; activity: React.ReactNode; onActivity: () => void;
+  mission: MissionBrief | null; activity: React.ReactNode; onActivity: () => void;
 }) {
   return <div className="iw-home"><div className="iw-lead"><Hero hero={hero} speaking={speaking} note={note}><DecisionDeck cards={decisions} photoOf={photoOf} /></Hero></div>
-    <div className="iw-side">{plan && <><HubSection title="O que o plano prevê" /><PlanList rows={plan} /></>}
+    <div className="iw-side">
       {people.some((p) => p.job) || mission ? <OperationsCard people={people} onOpen={onOperations} /> : null}
       {mission && <><HubSection title={mission.name} action={{ label: "Abrir", onClick: mission.onOpen }} /><MissionBriefCard mission={mission} /></>}
       {activity && <><HubSection title="Atividade do assistente" action={{ label: "Ver tudo", onClick: onActivity }} />{activity}</>}</div></div>;

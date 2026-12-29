@@ -99,6 +99,8 @@ export type DriverQueueView = {
 };
 export type QueueCatalog = {
   missionRewardsVersion?: 1;
+  /** Ação missionEdit: repetição, novos aprovados e transportes de uma missão já criada. */
+  missionEditVersion?: 1;
   companyId: string;
   configRevision: number;
   viewToken: string;

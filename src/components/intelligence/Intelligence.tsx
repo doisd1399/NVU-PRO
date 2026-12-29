@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, ChevronDown, History, Pause, Pencil, Play, Trash2, TriangleAlert, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, History, Pause, Pencil, Play, Plus, Trash2, TriangleAlert, Truck, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAutomaticOperations } from "../../contexts/AutomaticOperationsProvider";
 import { useOperationalStore } from "../../context/AppContext";
 import { useDesktopLayout, useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 import { useQueueOrder } from "../../hooks/useQueueOrder";
 import { categoryOf, vehicleTypeOf } from "../../lib/vehicleType";
-import { planOf } from "../../lib/intelligenceBoard";
+import { folderName, kindOfContract, ordersOf, planOf, queuesOf } from "../../lib/intelligenceBoard";
 import { cachedCatalog, readCatalogCache, writeCatalogCache } from "../../lib/operationalQueueCache";
 import { SortHandle, Sortable } from "../common/Sortable";
 import { PageBack } from "../common/BackStep";
@@ -14,10 +15,10 @@ import { DesktopSteps } from "../desktop/DesktopExtras";
 import { Vehicle3D, VehicleTypeSheet, VehicleTypeTiles } from "../fleet/VehicleType";
 import { OperationalQueuesManager } from "../admin/OperationalQueuesManager";
 import { queueError } from "../operations/OperationalQueueUI";
-import { queueApplies, type OperationalQueue, type QueueCatalog } from "../../../functions/src/operationalQueueModel";
+import { orderQueueContracts, queueApplies, type OperationalQueue, type QueueCatalog } from "../../../functions/src/operationalQueueModel";
 import { bodyLabel, kinds, labels, type FleetRule, type Transport } from "../../../functions/src/intelligenceModel";
-import { KindCounts, LinkRow, Pick, Stepper, Stop, SwitchRow } from "./parts";
-import { initial, move, pad, plural, toggle, type Draft } from "./missionDraft";
+import { KindCounts, LinkRow, Pick, Segments, Stepper, Stop, SwitchRow } from "./parts";
+import { initial, MAX_OPERATIONS, move, pad, plural, toggle, type Draft } from "./missionDraft";
 import { MissionWizard } from "./MissionWizard";
 import "./Intelligence.css";
 import { useMissionDraft } from "./draftStorage";
@@ -26,6 +27,7 @@ import { ManagerHub, type HubArea } from "./hub/ManagerHub";
 import { HubSection } from "./hub/ManagerHome";
 import { DriverPage, type RouteRow } from "./hub/DriverPage";
 import { contractIdOf, MissionHead, MissionsArea, StateTag, vehicleNames, type HubKit, type MissionRow, type MissionView } from "./hub/Missions";
+import { AddOperations, DriversEditor, EDIT_TABS, offeredKinds, type EditTab, type NewOperations, type Participants } from "./hub/MissionEditor";
 import { EditOperation, MissionPayments, Overview, fmt, total, game, type LiveChange, type LiveRow } from "./MissionRewards";
 
 type Page = "home" | "edit" | "progress" | "types" | { mission: string };
@@ -108,9 +110,9 @@ function ClassifyVehicles({ vehicles, onSave, onBack }: { vehicles: { id: string
 
 /** NVU Intelligence do empresário: as missões e tudo o que grava na empresa. A moldura, a estrela e as quatro áreas são do ManagerHub. */
 export function Intelligence({ companyName, simulator = "", bus, onVoice }: { companyName: string; simulator?: string; bus: boolean; onVoice: () => void }) {
-  const [area, setArea] = useState<HubArea>("home"), [picked, setPicked] = useState("");
+  const [area, setArea] = useState<HubArea>("home"), [picked, setPicked] = useState(""), [tab, setTab] = useState<EditTab>("operations"), [adding, setAdding] = useState(false), navigate = useNavigate();
   const api = useAutomaticOperations(), lying = useHorizontalLayout(), desktop = useDesktopLayout(), wide = lying || desktop;
-  const { vehicles: fleetVehicles, updateVehicle, updateSequence, updateContract, deleteSequence, users } = useOperationalStore();
+  const { vehicles: fleetVehicles, updateVehicle, updateSequence, createContract, updateContract, deleteContract, deleteSequence, users } = useOperationalStore();
   const [catalog, setCatalog] = useState<QueueCatalog | undefined>(() => cachedCatalog(api.scopeKey)), /** o servidor já confirmou o que está na tela */ [fresh, setFresh] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const [page, setPage] = useState<Page>("home"), [legacy, setLegacy] = useState(false);
   const [enable, setEnable] = useState(false), [approved, setApproved] = useState(false);
@@ -148,7 +150,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
   // Ao abrir ou voltar a esta página vale o que está guardado: um rascunho já descartado ou ativado não reaparece.
   useEffect(() => { reread(); }, [reread, api.scopeKey]);
   const progress = useDriverProgress({ scopeKey: api.scopeKey, load: api.loadProgress, onError: (e) => { setError(queueError(e)); toast.error(queueError(e)); } });
-  const firstDriver = catalog?.drivers[0]?.id, watching = !!catalog?.settings.queues.some((q) => q.mission && q.state !== "archived");
+  const firstDriver = catalog?.drivers[0]?.id, watching = !!catalog?.settings.queues.some((q) => q.state !== "archived");
   // O progresso do primeiro motorista já vem pronto quando a página é aberta.
   useEffect(() => { if (watching) progress.prepare(firstDriver); }, [watching, firstDriver, progress.prepare]);
   const place = typeof page === "string" ? page : page.mission;
@@ -161,13 +163,13 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
   const typeOf = (id: string): Transport | "" => (bus ? "onibus" : saved.get(id) || justTyped[id] || "");
   const setType = async (id: string, type: Transport) => { await updateVehicle(id, { vehicleCategory: categoryOf(type) }); setJustTyped((now) => ({ ...now, [id]: type })); };
   const photoOf = (id: string) => users?.find((u) => u.id === id)?.profilePhotoURL;
-  const goHome = () => setPage("home");
+  const goHome = () => setPage("home"), openMission = (id: string) => { setTab("operations"); setAdding(false); setPicked(id); setPage({ mission: id }); };
   const shell = (children: React.ReactNode, missionsHome?: (kit: HubKit) => React.ReactNode, inner?: (kit: HubKit) => React.ReactNode) => <ManagerHub catalog={catalog} companyName={companyName} simulator={simulator} bus={bus} page={typeof page === "string" ? page : "mission"} onBack={goHome} busy={busy} checking={!fresh && !error} error={error} retry={retry} draft={draft}
       area={area} onArea={setArea} missions={(kit) => <fieldset disabled={busy || !fresh}>{missionsHome?.(kit)}</fieldset>} inner={(kit) => <fieldset disabled={busy || !fresh}>{inner?.(kit)}</fieldset>} typeOf={typeOf} photoOf={photoOf} nameOf={(q) => catalog?.folders.find((f) => f.id === q.folderId)?.name || "Missão"}
-      onStart={(plan) => { if (!catalog) return; setDraft(plan || initial(catalog, bus)); setPage("edit"); }} onContinue={() => setPage("edit")} onDiscard={discard} onApprove={(plan) => { setDraft(plan); submitRef.current(plan); }} onMission={(id) => setPage({ mission: id })} onProgress={(id) => progressRef.current(id)}
+      onStart={() => { if (!catalog) return; setDraft(initial(catalog, bus)); setPage("edit"); }} onContinue={() => setPage("edit")} onDiscard={discard} onMission={openMission} onProgress={(id) => progressRef.current(id)}
       onInclude={(q, ids) => includeRef.current(q, ids)} onVoice={onVoice} onLegacy={() => setLegacy(true)}>{children}{legacyPanel}</ManagerHub>;
   /** Ações que dependem do catálogo já carregado; a moldura existe antes dele. */
-  const submitRef = useRef<(d: Draft) => void>(() => {}), progressRef = useRef<(id?: string) => void>(() => {}), includeRef = useRef<(q: OperationalQueue, ids: string[]) => void>(() => {});
+  const progressRef = useRef<(id?: string) => void>(() => {}), includeRef = useRef<(q: OperationalQueue, ids: string[]) => void>(() => {});
   const discard = () => { if (window.confirm("Descartar este rascunho?")) setDraft(null); };
   const legacyPanel = legacy && <OperationalQueuesManager onClose={() => { setLegacy(false); void run(async () => { await load(); }); }} />;
   const retry = <div className="nk-card is-warn ni-gap" role="alert"><div className="nk-row"><TriangleAlert size={21} /><span><b>{error}</b></span>
@@ -175,11 +177,12 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
   if (!catalog) return shell(null);
 
   const cat = catalog;
-  const missions = cat.settings.queues.filter((q) => q.mission && q.state !== "archived");
+  /** O servidor já aceita mudar repetição, novos aprovados e transportes de uma missão criada. */
+  const complete = cat.missionEditVersion === 1, missions = queuesOf(cat);
   const folder = (q: OperationalQueue) => cat.folders.find((f) => f.id === q.folderId);
   const nameOf = (q: OperationalQueue) => folder(q)?.name || "Missão";
-  const rowsOf = (q: OperationalQueue) => q.orderIds.map((id) => { const c = cat.contracts.find((x) => x.id === id); return { id, pay:q.mission?.rewards?.[id], kind: c?.intelligenceKind, name: shortName(c?.name), trips: c?.totalDeliveries, days: c?.deadlineDays }; });
-  const peopleOf = (q: OperationalQueue) => (q.audience === "all" ? cat.drivers.length : q.driverIds.length);
+  const rowsOf = (q: OperationalQueue): MissionRow[] => ordersOf(cat, q).map((c) => ({ id: c.id, pay: q.mission?.rewards?.[c.id], kind: kindOfContract(c), name: shortName(c.name), trips: c.totalDeliveries, days: c.deadlineDays }));
+  const peopleOf = (q: OperationalQueue) => cat.drivers.filter((d) => queueApplies(q, d.id)).length;
   const untyped = cat.vehicles.filter((v) => !typeOf(v.id));
   const save = (action: string, input: object) => api.save({ action, ...input, expectedRevision: (live.current || cat).configRevision });
   const update = (action: string, input: object, done?: () => void) => run(async () => { await save(action, input); progress.clear(); await load(); toast.success("Alterações salvas."); done?.(); });
@@ -219,17 +222,41 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
     });
     setDraft(null); setEnable(false); setApproved(false); progress.clear(); goHome(); toast.success("Missão ativada."); await load();
   });
-  submitRef.current = submit; progressRef.current = openProgress;
+  progressRef.current = openProgress;
+  /** A fila como o servidor a grava: todas as operações da pasta, na ordem certa, e só motoristas que ainda estão na empresa. */
+  const queueInput = (c: QueueCatalog, q: OperationalQueue, patch: Partial<Participants> = {}) => {
+    const now = c.settings.queues.find((x) => x.id === q.id) || q, audience = patch.audience || now.audience, ids = patch.driverIds || now.driverIds;
+    return { queue: { folderId: q.folderId, state: now.state, audience, driverIds: audience === "all" ? [] : ids.filter((id) => c.drivers.some((d) => d.id === id)), orderIds: orderQueueContracts(c.contracts.filter((x) => x.sequenceId === q.folderId), now.orderIds).map((x) => x.id) }, folderToken: c.folders.find((f) => f.id === q.folderId)?.token };
+  };
   /** Motorista sem missão entra na missão escolhida; a ordem das operações e quem já estava nela continuam iguais. */
-  includeRef.current = (q, ids) => { const f = folder(q); if (f) void update("saveQueue", { queue: { folderId: q.folderId, state: q.state, audience: "selected", driverIds: [...new Set([...q.driverIds, ...ids])], orderIds: q.orderIds }, folderToken: f.token }); };
-  /** Excluir a missão encerra a fila e tira do app a pasta e as operações que ela criou. Trabalhos em andamento e o histórico ficam. */
+  includeRef.current = (q, ids) => void update("saveQueue", queueInput(cat, q, { audience: "selected", driverIds: [...new Set([...q.driverIds, ...ids])] }));
+  const saveDrivers = (q: OperationalQueue, p: Participants) => p.newcomers === undefined ? update("saveQueue", queueInput(live.current || cat, q, p)) : update("missionEdit", { queueId: q.id, ...p });
+  /** Operações novas entram no fim da missão. Quem já terminou as outras passa a receber as novas. */
+  const addOperations = (q: OperationalQueue, add: NewOperations) => void run(async () => {
+    if (add.fleet) { await save("missionEdit", { queueId: q.id, fleet: { [add.kind]: add.fleet } }); await load(); }
+    const label = add.kind === "carreta" ? cat.trailers?.find((t) => t.id === add.item)?.name || "" : add.item === "Carga aberta" ? add.item : bodyLabel(add.item), last = Math.max(rowsOf(q).length, ...cat.contracts.filter((c) => c.sequenceId === q.folderId).map((c) => c.sequenceOrder || 0));
+    try {
+      for (let i = 0; i < add.count; i++) await createContract({ companyId: cat.companyId, name: `${labels[add.kind]} · ${label}`, simulator: "", mode: "simple", deliveries: [], totalDeliveries: add.trips, deadlineDays: add.days, trailerId: add.kind === "carreta" ? add.item : null, sequenceId: q.folderId, sequenceOrder: last + 1 + i, ...(q.mission ? { intelligenceKind: add.kind } : {}) } as unknown as Parameters<typeof createContract>[0]);
+    } finally { const now = await load(); await save("saveQueue", queueInput(now, q)); progress.clear(); await load(); }
+    setAdding(false); toast.success(add.count > 1 ? `${add.count} operações adicionadas.` : "Operação adicionada.");
+  });
+  /** Operação criada pela missão é excluída; a de uma pasta da Central só sai da fila. Trabalho em andamento e histórico ficam. */
+  const removeOperation = (q: OperationalQueue, row: MissionRow, running: number) => {
+    const doing = running ? ` ${plural(running, "motorista está", "motoristas estão")} nela agora e ${running === 1 ? "termina" : "terminam"} normalmente.` : "";
+    if (!window.confirm(`Remover ${row.name} de ${nameOf(q)}?${doing} O histórico é mantido.${q.mission ? "" : " A operação continua na Central de gestão."}`)) return;
+    void run(async () => {
+      if (q.mission) await deleteContract(row.id); else await updateContract(row.id, { sequenceId: null, sequenceOrder: null } as never);
+      const now = await load(); await save("saveQueue", queueInput(now, q)); progress.clear(); await load(); toast.success("Operação removida.");
+    });
+  };
+  /** Excluir a missão encerra a fila e tira do app a pasta e as operações que ela criou. A fila montada na Central só é encerrada: a pasta é da empresa. */
   const removeMission = (q: OperationalQueue) => {
-    if (!window.confirm(`Excluir ${nameOf(q)}? As ${plural(q.orderIds.length, "operação criada", "operações criadas")} por ela também serão excluídas. Trabalhos em andamento e o histórico são mantidos.`)) return;
+    if (!window.confirm(q.mission ? `Excluir ${nameOf(q)}? As ${plural(rowsOf(q).length, "operação criada", "operações criadas")} por ela também serão excluídas. Trabalhos em andamento e o histórico são mantidos.` : `Encerrar ${nameOf(q)}? Ninguém mais recebe operações dela. A pasta e as operações continuam na Central de gestão.`)) return;
     void run(async () => {
       await save("setState", { queueId: q.id, state: "archived" });
       progress.clear();
-      try { await deleteSequence(q.folderId, { withMission: true }); } finally { await load(); goHome(); }
-      toast.success("Missão excluída.");
+      try { if (q.mission) await deleteSequence(q.folderId, { withMission: true }); } finally { await load(); goHome(); }
+      toast.success(q.mission ? "Missão excluída." : "Missão encerrada.");
     });
   };
   /** Metas e pagamentos das operações da missão. O servidor confirma uma operação por vez; o que não mudou não é enviado. */
@@ -253,52 +280,68 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
   });
   const setState = (q: OperationalQueue) => update("setState", { queueId: q.id, state: q.state === "active" ? "paused" : "active" });
   const sortMissions = (from: number, to: number) => {
-    const ids = move(missions.map((x) => x.id), from, to);
-    order.moveQueues(cat.settings.queues.filter((x) => x.state !== "archived").map((x) => (x.mission ? ids.shift()! : x.id)));
+    order.moveQueues(move(missions.map((x) => x.id), from, to));
   };
   const views: MissionView[] = missions.map((q) => ({ queue: q, name: nameOf(q), rows: rowsOf(q), team: peopleOf(q) }));
   const vehicleName = (id: string) => cat.vehicles.find((v) => v.id === id)?.name;
-  const liveOf = (rows: MissionRow[]): LiveRow[] => rows.flatMap((r, i) => r.kind && r.trips && r.days ? [{ id: r.id, index: i + 1, kind: r.kind, name: r.name, trips: r.trips, days: r.days, pay: r.pay }] : []);
-  const editor = (m: MissionView, id: string, label?: string) => <EditOperation rows={liveOf(m.rows)} id={id} busy={saving} label={label} save={(changes, done) => saveOperations(m.queue, changes, done)} />;
+  const liveOf = (m: MissionView): LiveRow[] => m.rows.flatMap((r, i) => r.trips && r.days && (r.kind || !m.queue.mission) ? [{ id: r.id, index: i + 1, kind: r.kind, name: r.name, trips: r.trips, days: r.days, pay: r.pay, plain: !m.queue.mission }] : []);
+  /** Operação com rotas definidas (origem e destino de cada viagem) é editada no formulário dela, onde as rotas aparecem. */
+  const editor = (m: MissionView, id: string, label?: string) => cat.contracts.find((c) => c.id === id)?.mode === "detailed"
+    ? <button type="button" className={label ? "nk-cut nk-btn2 ni-gap" : "nk-icon editop"} aria-label={`Editar operação ${pad(m.rows.findIndex((r) => r.id === id) + 1)}, ${m.rows.find((r) => r.id === id)?.name || ""}`} onClick={() => navigate(`/admin/contract/${id}/edit`)}><Pencil size={label ? 17 : 18} />{label}</button>
+    : <EditOperation rows={liveOf(m)} id={id} busy={saving} label={label} save={(changes, done) => saveOperations(m.queue, changes, done)} />;
 
   const missionsArea = (kit: HubKit) => <MissionsArea kit={kit} missions={views} picked={picked} onPick={setPicked} draft={draft} untyped={untyped.length} vehicleName={vehicleName} onNew={start} onContinue={() => setPage("edit")} onDiscard={discard} onTypes={() => setPage("types")}
-    onOptions={(id) => setPage({ mission: id })} onPerson={openProgress} note={order.noteFor} editor={editor} onSaveOrder={(q, ids, done) => { order.moveOperations(q.id, ids); void order.flush(); done(); }} />;
+    onOptions={openMission} onPerson={openProgress} note={order.noteFor} editor={editor} onSaveOrder={(q, ids, done) => { order.moveOperations(q.id, ids); void order.flush(); done(); }} />;
 
-  /** Opções da missão: nome, pausa, exclusão, veículos, pagamentos, ordem de envio e a fila entre as missões. */
+  /** Editar missão: nome, pausa e exclusão no topo; operações, motoristas e planejamento em abas. */
   function missionPage(kit: HubKit, m: MissionView) {
     const { queue: q, rows } = m, change = (changes: LiveChange[], done: () => void) => saveOperations(q, changes, done);
-    const settings = <><MissionFleet key={q.id + JSON.stringify(q.mission!.fleet)} queue={q} catalog={cat} typeOf={typeOf} setType={setType} save={update} /><MissionPayments rows={liveOf(rows)} busy={saving} save={change} />
-      {missions.length > 1 && <><HubSection title="Fila de missões" note={order.noteFor("") || "A de cima vai primeiro"} /><div className="nk-card iw-sort"><Sortable label="Ordem das missões" onMove={sortMissions}>{views.map((x, i) => <li key={x.queue.id} className="iw-op is-plan"><i><b>{pad(i + 1)}</b></i>
-        <div><span className="nk-grow"><b>{x.name}</b><small>{plural(x.rows.length, "operação", "operações")}{x === m ? ", esta missão" : ""}</small></span><StateTag queue={x.queue} /><SortHandle name={x.name} /></div></li>)}</Sortable></div></>}</>;
+    const on = (id: string) => kit.people.filter((p) => p.job && contractIdOf(p) === id).length, offered = offeredKinds(cat, q, bus, typeOf, complete);
+    const doing = (id: string) => { const p = kit.people.find((x) => x.id === id), row = p?.job ? rows.find((x) => x.id === contractIdOf(p)) : undefined; return p && row ? `${row.name}, ${p.done} de ${plural(p.total || row.trips || 0, "viagem", "viagens")}` : ""; };
     const operations = <><HubSection title="Operações" note={order.noteFor(q.id) || plural(rows.length, "operação", "operações")} />
+      <button type="button" className="nk-cut nk-btn2 iw-add-open" onClick={() => setAdding(true)}><Plus size={18} />Adicionar operação</button>
       {rows.length > 1 && <p className="nk-mu ni-tip"><span>Arraste para mudar a ordem de envio.</span><span>A nova ordem é salva sozinha.</span></p>}
-      <div className="nk-card"><Sortable className="ni-route" label="Operações da missão" disabled={rows.length < 2} onMove={(from, to) => order.moveOperations(q.id, move(q.orderIds, from, to))}>{rows.map((r, i) =>
-        <Stop key={r.id} index={i} kind={r.kind} name={r.name} trips={r.trips} days={r.days}
-          note={<>{plural(r.trips || 0, "viagem", "viagens")} · {plural(r.days || 0, "dia", "dias")}{total([r]) > 0 && <span className="paidline">{fmt(r.pay!.cents)} por viagem</span>}{r.pay?.floor ? <>{!total([r]) && <br />}Frete no jogo · {game(r.pay.floor)} ou mais</> : null}</>}
-          handle={rows.length > 1 && <SortHandle name={`${r.name}, ${i + 1}ª operação`} />}>{editor(m, r.id)}</Stop>)}</Sortable></div></>;
+      <div className="nk-card"><Sortable className="ni-route" label="Operações da missão" disabled={rows.length < 2} onMove={(from, to) => order.moveOperations(q.id, move(rows.map((r) => r.id), from, to))}>{rows.map((r, i) =>
+        <Stop key={r.id} index={i} name={r.name}
+          note={<>{plural(r.trips || 0, "viagem", "viagens")} · {plural(r.days || 0, "dia", "dias")}{on(r.id) > 0 && <span className="paidline">{plural(on(r.id), "motorista", "motoristas")} agora</span>}{total([r]) > 0 && <span className="paidline">{fmt(r.pay!.cents)} por viagem</span>}{r.pay?.floor ? <>{!total([r]) && <br />}Frete no jogo · {game(r.pay.floor)} ou mais</> : null}</>}
+          handle={rows.length > 1 && <SortHandle name={`${r.name}, ${i + 1}ª operação`} />}>{editor(m, r.id)}
+          {rows.length > 1 && <button type="button" className="nk-icon iw-drop" aria-label={`Remover operação ${pad(i + 1)}, ${r.name}`} onClick={() => removeOperation(q, r, on(r.id))}><Trash2 size={18} /></button>}</Stop>)}</Sortable></div></>;
+    const drivers = <DriversEditor key={JSON.stringify([q.id, q.audience, q.driverIds, q.mission?.newcomers])} queue={q} drivers={cat.drivers} photoOf={photoOf} doing={doing} complete={complete} onSave={(p) => saveDrivers(q, p)} />;
+    const planning = <>
+      {complete && q.mission && <><HubSection title="Ao terminar" /><div className="nk-card"><SwitchRow title="Repetir ao terminar" hint="Todas as missões criadas aqui recomeçam em um novo ciclo" on={!!cat.settings.plan?.repeat} onChange={(repeat) => update("missionEdit", { queueId: q.id, repeat })} /></div></>}
+      {q.mission ? <><MissionFleet key={q.id + JSON.stringify(q.mission.fleet)} queue={q} catalog={cat} typeOf={typeOf} setType={setType} save={update} /><MissionPayments rows={liveOf(m)} busy={saving} save={change} /></>
+        : <><HubSection title="Veículos" /><div className="nk-card"><LinkRow icon={<Truck size={20} />} title="Veículos liberados" hint="Valem para todas as filas montadas na Central" onClick={() => setLegacy(true)} /></div></>}
+      {missions.length > 1 && <><HubSection title="Fila de missões" note={order.noteFor("") || "A de cima vai primeiro"} /><div className="nk-card iw-sort"><Sortable label="Ordem das missões" onMove={sortMissions}>{views.map((x, i) => <li key={x.queue.id} className="iw-op is-plan"><i><b>{pad(i + 1)}</b></i>
+        <div><span className="nk-grow"><b>{x.name}</b><small>{plural(x.rows.length, "operação", "operações")}{x.queue.id === q.id ? ", esta missão" : ""}</small></span><StateTag queue={x.queue} /><SortHandle name={x.name} /></div></li>)}</Sortable></div></>}</>;
+    // Na tela larga as operações ficam sempre à vista, com motoristas e planejamento ao lado.
+    const side: EditTab = wide && tab === "operations" ? "drivers" : tab, body = side === "operations" ? operations : side === "drivers" ? drivers : planning;
+    const tabs = <Segments label="Editar" value={side} onChange={(v) => setTab(v)} options={wide ? EDIT_TABS.slice(1) : EDIT_TABS} />;
     return <div className="iw-wide iw-options-page"><MissionHead mission={m} pace={kit.pace(q.id)} title={<MissionTitle key={m.name} as="h2" name={m.name} onRename={(name) => rename(q, name)} />}><KindCounts rows={rows} />
-        <div className="iw-duo"><button type="button" className="nk-cut nk-btn2" onClick={() => setState(q)}>{q.state === "active" ? <><Pause size={17} />Pausar</> : <><Play size={17} />Retomar</>}</button><button type="button" className="nk-cut nk-btn2 is-danger" onClick={() => removeMission(q)}><Trash2 size={17} />Excluir</button></div></MissionHead>
+        <div className="iw-duo"><button type="button" className="nk-cut nk-btn2" onClick={() => setState(q)}>{q.state === "active" ? <><Pause size={17} />Pausar</> : <><Play size={17} />Retomar</>}</button><button type="button" className="nk-cut nk-btn2 is-danger" onClick={() => removeMission(q)}><Trash2 size={17} />{q.mission ? "Excluir" : "Encerrar"}</button></div></MissionHead>
       <Overview cost={total(rows)} n={m.team} />
-      {wide ? <div className="iw-pair"><div>{operations}</div><div>{settings}<DesktopSteps title="Como a missão anda" steps={[["Viagens aprovadas", "Cada viagem aprovada conta na operação atual do motorista."], ["Próxima operação", "Ao completar uma operação, a seguinte da lista é enviada sozinha."], ["Pausar ou excluir", "Quem já recebeu termina o que está fazendo; o histórico fica guardado."]]} /></div></div> : <>{settings}{operations}</>}</div>;
+      {wide ? <div className="iw-pair iw-edit"><div>{operations}</div><div>{tabs}{body}</div></div> : <div className="iw-edit">{tabs}{body}</div>}
+      {adding && <AddOperations catalog={cat} offered={offered} used={q.mission ? kinds.filter((k) => !!q.mission!.fleet[k]) : null} typeOf={typeOf} room={MAX_OPERATIONS - rows.length} busy={busy} onSave={(add) => addOperations(q, add)} onClose={() => setAdding(false)} />}</div>;
   }
 
   function driverPage(kit: HubKit) {
     const data = progress.view, info = data?.intelligence, driverId = progress.driverId, person = kit.people.find((p) => p.id === driverId);
     if (!person) return <div className="nk-card"><p className="ni-empty">Aguardando o primeiro motorista.</p></div>;
     /** Antes da primeira resposta a rota vem do plano e dos trabalhos que o app já tem; depois vale a do servidor. */
-    const known = data ? null : planOf(cat, driverId, kit.jobs).finished, payOf = (id: string) => missions.find((q) => q.orderIds.includes(id))?.mission?.rewards?.[id];
-    const rows: RouteRow[] = known ? missions.filter((q) => queueApplies(q, driverId)).flatMap((q) => rowsOf(q).map((r): RouteRow => ({ ...r, key: q.id + r.id, state: known.has(r.id) ? "done" : "pending" })))
-      : data!.items.filter((r) => missions.some((q) => q.id === r.queueId)).map((r): RouteRow => ({ id: r.id, key: r.queueId + r.id, kind: r.intelligenceKind, name: shortName(r.name), trips: r.totalDeliveries, days: r.deadlineDays, pay: r.missionReward || payOf(r.id), state: r.state, issue: r.issue }));
-    const finished = !!data && rows.length > 0 && rows.every((r) => r.state === "done");
+    const known = data ? null : planOf(cat, driverId, kit.jobs).finished, payOf = (id: string) => missions.find((q) => q.mission?.rewards?.[id])?.mission?.rewards?.[id];
+    const own = missions.filter((q) => queueApplies(q, driverId)), active = own.filter((q) => q.state === "active"), mine = active.length ? active : own, several = mine.length > 1, tag = (id: string) => several ? { mission: folderName(cat, id) } : {};
+    const rows: RouteRow[] = known ? mine.flatMap((q) => rowsOf(q).map((r): RouteRow => ({ ...r, ...tag(q.folderId), key: q.id + r.id, state: known.has(r.id) ? "done" : "pending" })))
+      : data!.items.map((r): RouteRow => ({ id: r.id, key: r.queueId + r.id, ...tag(r.queueId), kind: kindOfContract(r), name: shortName(r.name), trips: r.totalDeliveries, days: r.deadlineDays, pay: r.missionReward || payOf(r.id), state: r.state, issue: r.issue }));
+    /** Reiniciar e encerrar valem para as missões com ciclo; a fila comum não se repete. */
+    const cyclic = data?.items.filter((r) => missions.some((q) => q.mission && q.id === r.queueId)) || [], finished = cyclic.length > 0 && cyclic.every((r) => r.state === "done");
     const decide = (decision: string) => void run(async () => {
       // A decisão vale para o que o servidor tem agora: se ainda há uma consulta em andamento, espera por ela.
       const fresh = await progress.fetch(driverId);
       await save("driverDecision", { driverId, decision, viewToken: fresh.viewToken }); progress.clear(); await Promise.all([load(), progress.refresh(driverId)]); toast.success("Alterações salvas.");
     });
     const locked = info?.choice?.locked ? info.choice : null;
-    const vehicles = (row: MissionRow) => { const mine = person.job && contractIdOf(person) === row.id ? vehicleName(String(person.job.vehicleId || "")) : undefined; return mine ? [mine] : vehicleNames(missions.find((q) => q.orderIds.includes(row.id))?.mission?.fleet, row.kind, vehicleName); };
+    const vehicles = (row: MissionRow) => { const mine = person.job && contractIdOf(person) === row.id ? vehicleName(String(person.job.vehicleId || "")) : undefined; return mine ? [mine] : vehicleNames(missions.find((q) => ordersOf(cat, q).some((c) => c.id === row.id))?.mission?.fleet, row.kind, vehicleName); };
     return <>
-      <DriverPage kit={kit} person={person} rows={rows} loading={!data || progress.pending} vehicles={vehicles} meta={!data ? "" : info?.closed ? "Plano encerrado" : !info ? "Sem missão atribuída" : `${info.missionName || (missions.length === 1 ? nameOf(missions[0]) : "Plano")}, ciclo ${info.cycle}`}>
+      <DriverPage kit={kit} person={person} rows={rows} loading={!data || progress.pending} vehicles={vehicles} meta={!data ? "" : info?.closed ? "Plano encerrado" : info ? `${several ? "Missões" : nameOf(mine[0] || missions[0])}, ciclo ${info.cycle}` : mine.length ? (several ? plural(mine.length, "missão", "missões") : nameOf(mine[0])) : "Sem missão atribuída"}>
         {locked && <div className="nk-card ni-gap"><div className="nk-row"><span><b>{info?.kind ? labels[info.kind] : "Veículo"} fixo: {vehicleName(locked.current || "") || "veículo da missão"}</b><small>Troca livre em {plural(Math.max(1, locked.minimum - locked.count), "operação", "operações")}</small></span>
           <button type="button" className="nk-link" onClick={() => decide("unlock")}>Liberar troca</button></div></div>}
         {data?.reason === "review" && <div className="nk-card ni-gap"><LinkRow icon={<History size={20} />} title="Conferir histórico" hint="Há operações para revisar antes de continuar" onClick={() => setLegacy(true)} /></div>}
@@ -306,7 +349,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
           : finished && <><HubSection title="Plano concluído" note="O que fazer agora?" /><div className="nk-card">
             <LinkRow title="Nova missão" hint="Adicionar ao plano" onClick={() => { goHome(); setArea("missions"); }} /><LinkRow title="Reiniciar" hint="Manter o histórico e abrir outro ciclo" onClick={() => decide("restart")} />
             <LinkRow title="Encerrar" hint="Finalizar para este motorista" onClick={() => decide("close")} /></div></>}
-        {!!data && data.queues.length > 1 && <><HubSection title="Filas" /><div className="nk-card">{data.queues.map((q) => <div className="nk-row" key={q.id}><b className="nk-grow">{q.name}</b><small>{q.done} de {q.count}</small></div>)}</div></>}
+        {!!data && data.queues.length > 1 && <><HubSection title="Missões deste motorista" /><div className="nk-card">{data.queues.map((q) => <div className="nk-row" key={q.id}><b className="nk-grow">{q.name}</b>{q.state !== "active" && <span className="nk-tag">Pausada</span>}<small>{q.done} de {q.count}</small></div>)}</div></>}
       </DriverPage>
       {progress.pending && <span className="ni-busy" role="progressbar" aria-label="Atualizando"><i /></span>}</>;
   }

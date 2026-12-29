@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Bell, CalendarClock, Check, Play, Send, X } from "lucide-react";
 import { describeEvent, eventsFromRows, mergeEvents, visibleTo, type JournalEvent, type Row } from "../../../lib/assistant/journal";
 import { DAY } from "../../../lib/intelligenceBoard";
@@ -32,6 +32,21 @@ const hour = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digi
 const dayName = (at: number, now: number) => { const start = new Date(now); start.setHours(0, 0, 0, 0); const ago = Math.ceil((start.getTime() - at) / DAY); return ago <= 0 ? "Hoje" : ago === 1 ? "Ontem" : week.format(new Date(at)); };
 export function ActivityCard({ items, dated }: { items: ActivityItem[]; dated?: boolean }) {
   return <div className="nk-card">{items.map((e) => <div key={e.id} className="iw-event"><time dateTime={new Date(e.at).toISOString()}>{dated && dayName(e.at, Date.now()) !== "Hoje" ? date.format(new Date(e.at)) : hour.format(new Date(e.at))}</time>{e.icon}<div><b>{e.text}</b><details><summary>Por quê?</summary><p>{e.why}</p></details></div></div>)}</div>;
+}
+const RECENT = 3;
+/** Os últimos acontecimentos no início. Na tela larga entram só os que cabem inteiros na janela; no celular em pé a página rola. */
+export function RecentActivity({ items }: { items: ActivityItem[] }) {
+  const box = useRef<HTMLDivElement>(null), [fit, setFit] = useState(RECENT);
+  useLayoutEffect(() => {
+    const side = box.current?.closest<HTMLElement>(".iw-side"); if (!side) return;
+    const measure = () => {
+      if (!/auto|scroll/.test(getComputedStyle(side).overflowY)) return setFit(RECENT);
+      const rows = [...box.current!.querySelectorAll<HTMLElement>(".iw-event")], end = side.clientHeight - parseFloat(getComputedStyle(side).paddingBottom), top = box.current!.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop;
+      const row = Math.max(...rows.map((r) => r.offsetHeight), 1); setFit(Math.max(1, Math.min(RECENT, Math.floor((end - top) / row))));
+    };
+    const watch = new ResizeObserver(measure); watch.observe(side); for (const child of side.children) if (child !== box.current) watch.observe(child); return () => watch.disconnect();
+  }, [items]);
+  return <div ref={box}><ActivityCard items={items.slice(0, fit)} dated /></div>;
 }
 export function ActivityView({ items }: { items: ActivityItem[] }) {
   const [shown, setShown] = useState(STEP), now = Date.now(), days: [string, ActivityItem[]][] = [];

@@ -339,6 +339,24 @@ try {
     assert.equal(again.next.contractId,a.items[0].id);
     assert.equal(again.queues[0].done,0);
   });
+  await test("Intelligence: editar uma missão já criada sem tocar em quem está trabalhando",async()=>{
+    const op={kind:"truck",item:"Baú",trips:1,days:2};
+    await configure({action:"saveMission",name:"Missão 01",fleet:{truck:{vehicles:["vehicle-a"],minimum:0}},audience:"all",operations:[op,{...op,item:"Caçamba"}]});
+    const before=await catalog(),queue=before.settings.queues[0],running=await start();
+    assert.equal(before.missionEditVersion,1);
+    await denied(()=>configure({action:"missionEdit",queueId:queue.id,repeat:true},driver));
+    await configure({action:"missionEdit",queueId:queue.id,repeat:true});
+    // Operação nova na pasta (o que o app grava) entra no fim da fila.
+    const [first,second]=queue.orderIds,contract=(await db.doc("contratos/"+first).get()).data();
+    await db.doc("contratos/nova").set({...contract,name:"Truck · Aberta",sequenceOrder:3});
+    const now=await catalog();
+    await configure({action:"saveQueue",queue:{folderId:queue.folderId,state:"active",audience:"all",driverIds:[],orderIds:[first,second,"nova"]},folderToken:now.folders.find(f=>f.id===queue.folderId).token});
+    let after=(await catalog()).settings;
+    assert.equal(after.plan.repeat,true);assert.deepEqual(after.queues[0].orderIds,[first,second,"nova"]);assert.deepEqual(after.queues[0].mission.fleet,queue.mission.fleet);
+    await configure({action:"missionEdit",queueId:queue.id,audience:"selected",driverIds:["driver-b"],newcomers:true});
+    after=(await catalog()).settings.queues[0];assert.deepEqual(after.driverIds,["driver-b"]);assert.equal(after.mission.newcomers,true);
+    assert.equal((await db.doc("trabalhos/"+running.jobId).get()).get("status"),"active","quem foi desmarcado termina o que começou");
+  });
   await test("optional configuration starts empty and enables a legacy company only after explicit manager opt-in", async () => {
     assert.equal((await view()).reason, "no_queues");
     await db.doc("frotas/a").update({

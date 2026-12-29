@@ -8,7 +8,7 @@ export type QueueMutation = {
   companyId: string;
   expectedRevision: number;
   action:
-    | "missionReward" | "saveMission" | "driverDecision" | "newModel" | "missionFleet"
+    | "missionReward" | "saveMission" | "driverDecision" | "newModel" | "missionFleet" | "missionEdit"
     | "saveQueue"
     | "setState"
     | "reorderQueues"

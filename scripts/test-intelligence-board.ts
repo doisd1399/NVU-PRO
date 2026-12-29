@@ -24,4 +24,18 @@ assert.deepEqual(kinds, ["late", "finished", "free"], "uma decisão por assunto,
 assert.deepEqual(B.decisions(people, { ...options, asked: (p) => p.id === "b" }).map((d) => d.key), ["finished", "free"], "quem já foi cobrado não volta como decisão");
 assert.deepEqual(B.decisions(people, { ...options, planned: false }).map((d) => d.key), ["late"], "sem missão ativa não há o que liberar nem onde incluir");
 assert.deepEqual(B.decisions(people.filter((p) => p.state === "ok"), options), []);
+// Fila criada só na Central (sem dados do Intelligence) conta como qualquer missão: operação, posição e quantas faltam.
+{
+  const plain = queue({ id: "p", folderId: "p", driverIds: ["h", "i", "j"], orderIds: ["p2", "p1"], mission: undefined }), cat = catalog(queue(), plain) as any;
+  cat.folders = [{ id: "f1", name: "Missão 01" }, { id: "p", name: "Rota Norte" }];
+  cat.contracts = [...["x", "y"].map((id, i) => ({ id, name: `Truck · ${id}`, sequenceId: "f1", sequenceOrder: i + 1 })), { id: "p1", name: "Entrega", sequenceId: "p", sequenceOrder: 1 }, { id: "p2", name: "Coleta", sequenceId: "p", sequenceOrder: 2 }, { id: "p3", name: "Retorno", sequenceId: "p", sequenceOrder: 3 }];
+  const list = B.board({ drivers: ["h", "i", "j", "k"].map((id) => ({ id, name: id })), jobs: [job("h", "p2", 3, 40, 2, { vehicleId: "v1" }), done("i", "p2")], catalog: cat, now } as any), at = (id: string) => list.find((p) => p.id === id)!;
+  assert.deepEqual(B.queuesOf(cat).map((q) => q.id), ["f1", "p"], "todas as filas em uso");
+  assert.deepEqual(B.ordersOf(cat, plain).map((c) => c.id), ["p2", "p1", "p3"], "operação nova da pasta entra no fim, como no servidor");
+  assert.deepEqual([at("h").state, at("i").state, at("j").state, at("k").state], ["ok", "wait", "wait", "free"], "quem está só na fila da Central não aparece sem missão");
+  assert.deepEqual([at("h").where?.mission, at("h").where?.n, at("h").where?.total, at("h").where?.left], ["Rota Norte", 1, 3, 2]);
+  assert.equal(at("i").nextId, "p1"); assert.deepEqual([at("i").where?.n, at("i").where?.left], [2, 1]);
+  assert.equal(at("h").tripMs, now - 2 * H); assert.equal(at("j").tripMs, null, "sem nenhuma viagem"); assert.equal((at("h").last as any)?.vehicleId, "v1");
+}
+assert.deepEqual([12 * 6e4, 5 * H + 20 * 6e4, 2 * B.DAY + 4 * H, 9 * B.DAY + H].map(B.clock), ["12 min", "5 h 20 min", "2 dias 4 h", "9 dias"]);
 console.log("INTELLIGENCE_BOARD_PASS");

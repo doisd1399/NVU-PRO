@@ -39,7 +39,7 @@ export function useQueueOrder({ catalog, setCatalog, save, reload, onError, scop
           const queue = now.settings.queues.find((q) => q.id === key);
           if (key && !queue) continue;
           const result = await send(key
-            ? { action: "saveQueue", expectedRevision: now.settings.revision, queue: { ...queue }, folderToken: now.folders.find((f) => f.id === queue!.folderId)?.token }
+            ? { action: "saveQueue", expectedRevision: now.settings.revision, queue: { ...queue, driverIds: queue!.driverIds.filter((id) => now.drivers.some((d) => d.id === id)) }, folderToken: now.folders.find((f) => f.id === queue!.folderId)?.token }
             : { action: "reorderQueues", expectedRevision: now.settings.revision, queueIds: now.settings.queues.filter((q) => q.state !== "archived").map((q) => q.id) });
           // Só a revisão vem do servidor: a pessoa pode ter arrastado de novo enquanto esta gravação andava.
           const local = at.current!;

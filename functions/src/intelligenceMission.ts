@@ -162,6 +162,36 @@ export function createMission(
   return writes;
 }
 
+/** Edição de uma missão existente. Só muda o que veio no pedido; trabalhos em andamento e histórico não são tocados. */
+export function editMission(cat: QueueCatalog, input: Data) {
+  const { settings } = cat;
+  const queue = settings.queues.find((q) => q.id === input.queueId && q.state !== "archived");
+  if (!queue?.mission)
+    return fail("failed-precondition", "Missão não encontrada.");
+  if (input.audience !== undefined) {
+    if (!["all", "selected"].includes(input.audience))
+      fail("invalid-argument", "Escolha quem recebe a missão.");
+    const all = input.audience === "all",
+      driverIds = all ? [] : selection(input.driverIds, cat.drivers),
+      newcomers = !all && input.newcomers === true;
+    if (!all && !driverIds.length && !newcomers)
+      fail("invalid-argument", "Escolha os motoristas.");
+    // Quem já está na empresa e ficou de fora não é "novo aprovado": só recebe se for marcado.
+    queue.mission.excluded = newcomers ? cat.drivers.map((d) => d.id) : [];
+    queue.mission.newcomers = newcomers;
+    queue.audience = input.audience;
+    queue.driverIds = driverIds;
+  }
+  if (input.repeat !== undefined) {
+    if (typeof input.repeat !== "boolean")
+      fail("invalid-argument", "Escolha se a missão se repete.");
+    settings.plan = { decisions: settings.plan?.decisions || [], repeat: input.repeat };
+  }
+  if (input.fleet !== undefined)
+    for (const kind of kinds)
+      if (input.fleet?.[kind]) queue.mission.fleet[kind] = fleetRule(input, cat, kind);
+}
+
 export function fleetRule(input: Data, cat: QueueCatalog, kind: Transport) {
   const rule = input.fleet?.[kind],
     vehicles = selection(rule?.vehicles, cat.vehicles);

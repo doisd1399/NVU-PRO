@@ -1,5 +1,5 @@
 import { chooseModels, planCycle, confirmed,kinds } from "./intelligenceModel";
-import { createMission,validatedReward,createModel,fleetRule,type Write } from "./intelligenceMission";
+import { createMission, editMission,validatedReward,createModel,fleetRule,type Write } from "./intelligenceMission";
 import { notifyManagers } from "./managerNotices";
 import * as admin from "./firebaseAdmin";
 import * as functions from "firebase-functions/v1";
@@ -697,6 +697,7 @@ async function readCatalog(
     companyId,
     configRevision: source.settings.revision,
     missionRewardsVersion: 1 as const,
+    missionEditVersion: 1 as const,
     settings: source.settings,
     folders: source.folders,
     contracts,
@@ -901,6 +902,8 @@ export const configureOperationalQueues = functions
         for(const kind of kinds){
           if(queue.mission.fleet[kind])queue.mission.fleet[kind]=fleetRule(input,catalog,kind);
         }
+      }else if(action==="missionEdit"){
+        editMission(catalog,input);
       }else if(action==="newModel"){
         writes=[createModel(db,catalog,input,uid!)];
       }else if(action==="driverDecision"){

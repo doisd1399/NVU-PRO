@@ -201,7 +201,8 @@ function Config({
   );
   const [rows, put] = useState(original),
     n = rows.length,
-    own = live?.own;
+    own = live?.own,
+    plain = !!live?.rows[0].plain;
   const [index, idx] = useState(() => own ?? (mixed(rows) ? 0 : -1));
   const [goals, setGoals] = useState({ trips: t.trips, days: t.days });
   const rule = rows[index === -1 ? (own ?? 0) : index];
@@ -257,7 +258,7 @@ function Config({
     >
       <div className="nk nvu-ni formbox simple mission-pay">
         <div className="line subject">
-          <Vehicle3D type={t.kind} />
+          {(!live || live.rows[0].kind) && <Vehicle3D type={t.kind} />}
           <h2 className="nk-h">{name}</h2>
           <span>
             {live ? (
@@ -290,7 +291,7 @@ function Config({
             </div>
           </div>
         )}
-        {own !== undefined && n > 1 && (
+        {own !== undefined && n > 1 && !plain && (
           <SwitchRow
             title={"Mesma regra para as " + n + " operações"}
             hint={
@@ -336,7 +337,7 @@ function Config({
             </div>
           </details>
         )}
-        <div className="cashblock">
+        {!plain && <><div className="cashblock">
           <SwitchRow
             title="Pagar por viagem"
             hint="Pix em dinheiro real"
@@ -415,7 +416,7 @@ function Config({
               ? "Digite um valor inteiro ou deixe em branco."
               : "Orienta a escolha do frete no jogo. Não altera o Pix."}
           </p>
-        </div>
+        </div></>}
         {rule.on && (
           <p className="muted">
             {rule.freq === "Mensal"
@@ -426,7 +427,7 @@ function Config({
         )}
         {live && (
           <p className="muted livehint">
-            A mudança vale para as próximas viagens confirmadas.
+            {plain ? "Quem já recebeu a operação segue com a meta de antes." : "A mudança vale para as próximas viagens confirmadas."}
           </p>
         )}
         <div className="footpair">
@@ -638,11 +639,12 @@ export function Forecast({
 export type LiveRow = {
   id: string;
   index: number;
-  kind: Work["kind"];
+  kind?: Work["kind"];
   name: string;
   trips: number;
   days: number;
   pay?: TripReward;
+  /** operação da fila automática: sem pagamento por viagem */ plain?: boolean;
 };
 export type LiveChange = {
   id: string;
@@ -679,7 +681,7 @@ function LiveSheet({
   return (
     <Config
       t={{
-        kind: r.kind,
+        kind: r.kind || "truck",
         item: r.name,
         trips: r.trips,
         days: r.days,
@@ -777,7 +779,7 @@ export function MissionPayments({
               aria-label={"Configurar pagamento de " + list[0].name}
               onClick={() => set(key)}
             >
-              <Vehicle3D type={list[0].kind} scale={.85} />
+              {list[0].kind && <Vehicle3D type={list[0].kind} scale={.85} />}
               <span>
                 <b>{list[0].name}</b>
                 <small>

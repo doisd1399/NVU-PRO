@@ -183,9 +183,45 @@ html[data-nvu-desktop] .iw-page .nvu-sortable > li { scroll-margin-top: 0; }
 .iw-find:focus-within { border-color: var(--nk-teal); }
 .iw-find > input { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: 0 !important; background: none; color: var(--nk-tx); font: 500 16px/1.2 var(--rh-ui, "Urbanist", sans-serif); }
 .iw-all { display: flex !important; align-items: center; justify-content: center; width: 100%; min-height: 46px; }
-.iw-person b, .iw-person small { overflow-wrap: anywhere; }
-.iw-person .nk-bar { display: block; height: 5px; margin: 6px 0 2px; }
-.iw-person > .nk-num { font-size: 18px; }
+/* Acompanhar: um cartão por motorista, com veículo, missão, operação, viagens e tempos */
+.iw-tracks { display: grid; gap: 10px; }
+.iw-follow-list > section + section { padding-top: 8px; }
+.nvu-iw.nk .iw-track { display: grid; gap: 11px; width: 100%; margin: 0; padding: 13px 14px 12px; color: var(--nk-tx); text-align: left; align-content: start; }
+.iw-track b, .iw-track small, .iw-track-page b, .iw-track-page small { overflow-wrap: anywhere; }
+.iw-track-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.iw-track-top > b { font-size: 16.5px; font-weight: 700; line-height: 1.2; }
+.iw-track-top > .nk-tag, .iw-track-top > svg { flex: none; } .iw-track-top > svg { margin-left: -4px; color: var(--nk-mu); }
+.iw-track-page { display: grid; gap: 12px; margin-top: 14px; }
+.iw-track-work { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.iw-track-work b { display: block; margin: 2px 0; font-size: 15.5px; font-weight: 700; line-height: 1.25; }
+.nvu-iw .iw-track-work small { display: block; color: var(--nk-mu); font-size: 13.5px; line-height: 1.3; }
+.iw-shot { position: relative; flex: none; display: grid; place-items: center; width: 92px; height: 60px; overflow: hidden; border: 1px solid var(--nk-ed); border-radius: 9px; background: radial-gradient(circle at 50% 78%,rgba(25,227,214,.15),transparent 66%),#11181a; color: var(--nk-mu); }
+.iw-shot-in { width: 100%; height: 100%; display: grid; place-items: center; }
+.iw-shot img.object-cover { width: 100%; height: 100%; object-fit: cover; }
+.iw-track-go { display: grid; gap: 6px; font-size: 14px; }
+.iw-track-go > span:first-child { display: block; color: var(--nk-mu); } .iw-track-go > span > b { color: var(--nk-tx); font-size: 19px; }
+.iw-track-go em { float: right; margin-top: 3px; color: var(--nk-tx); font-style: normal; font-weight: 700; }
+.iw-track-go .nk-bar { display: block; height: 5px; margin: 0; }
+.iw-facts { display: grid; grid-template-columns: repeat(auto-fit,minmax(92px,1fr)); gap: 8px 10px; padding-top: 10px; border-top: 1px solid var(--nk-ed); }
+.nvu-iw .iw-facts small { display: block; margin-bottom: 2px; color: var(--nk-mu); font-size: 12.5px; line-height: 1.2; }
+.nvu-iw .iw-facts b { display: block; font-size: 14.5px; font-weight: 700; line-height: 1.25; }
+.iw-due { color: var(--nk-mu); font-size: 14px; }
+/* Editar missão */
+.iw-edit > .nk-seg { margin: 14px 0 4px; }
+.nvu-iw .iw-add-open { width: 100%; margin: 0 0 8px; }
+.nvu-iw .ni-stop .iw-drop { color: var(--nk-mu); }
+.iw-marks { display: flex; justify-content: space-between; gap: 10px; min-height: 42px; }
+.iw-marks > button:disabled { opacity: .4; }
+.iw-add { display: grid; gap: 10px; padding: 14px 18px calc(18px + env(safe-area-inset-bottom, 0px)); }
+.iw-add-h { margin: 6px 0 0; font-size: 15px; font-weight: 700; }
+.iw-add-list { max-height: 232px; overflow-y: auto; scrollbar-width: thin; }
+.iw-add-goals { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin-top: 6px; }
+.iw-add-goals small { display: block; margin-bottom: 6px; color: var(--nk-mu); font-size: 13.5px; }
+.iw-add .ni-step { width: 100%; }
+.iw-add-note { font-size: 14px; }
+.iw-add-foot { display: grid; grid-template-columns: 1fr 1.7fr; gap: 9px; }
+.iw-add-foot > * { width: 100%; margin: 0; }
+@media (max-width: 479px) { .iw-add-goals { grid-template-columns: minmax(0,1fr); gap: 8px; } .iw-add-goals > div { display: flex; align-items: center; justify-content: space-between; } .iw-add-goals small { margin: 0; font-size: 15px; } .iw-add .ni-step { width: 168px; } }
 .nvu-night .nk { --nk-btn: linear-gradient(180deg,#fff,#d9e4e4 48%,#c3d2d2); --nk-bt: #0d1414; }
 .nvu-night { --nvu-accent: #19e3d6; --nvu-text: #f4f5f5; --nvu-text-soft: #dbe0e1; --nvu-muted: #afb6b7; --chat-line: rgba(255,255,255,.12); --chat-soft: rgba(255,255,255,.045); --chat-text: #f4f5f5; --chat-muted: #afb6b7; }
 /* cobrar: mensagem e lista no mesmo visual */
@@ -249,6 +285,8 @@ html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > .nv
 .nvu-iw .iw-meta { margin-top: 11px; color: var(--nk-mu); font-size: 13.5px; }
 .nvu-iw .iw-head .ni-kinds { margin-top: 14px; }
 .nvu-iw .iw-tools-row { grid-template-columns: 1.62fr 1fr; margin: 12px 0 8px; }
+.nvu-iw .iw-tools-row > :first-child { grid-column: 1 / -1; }
+.nvu-iw .iw-tools-row > :nth-child(2):last-child { grid-column: 1 / -1; }
 .iw-tools-row:has(> :only-child) { grid-template-columns: minmax(0,1fr); }
 .iw-tools-row .nk-btn2 { white-space: nowrap; }
 @media (max-width: 350px) { .nvu-iw.nk .iw-tools-row .nk-btn2 { gap: 5px; padding-inline: 6px; font-size: 13.5px; } .iw-tools-row .nk-btn2 svg { width: 15px; } }
@@ -270,7 +308,7 @@ html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > .nv
 .nvu-iw .iw-result > b { flex: none; text-align: right; }
 
 /* atividade */
-.iw-event { display: grid; grid-template-columns: 44px 26px minmax(0,1fr); gap: 0 6px; padding: 11px 13px 7px; }
+.iw-event { display: grid; grid-template-columns: minmax(44px,max-content) 26px minmax(0,1fr); gap: 0 6px; padding: 11px 13px 7px; }
 .iw-event + .iw-event { border-top: 1px solid var(--nk-ed); }
 .iw-event > time { padding-top: 1px; color: var(--nk-mu); font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .iw-event > svg { margin-top: 1px; color: var(--nk-teal); }
@@ -367,43 +405,58 @@ html[data-nvu-desktop] .nvu-iw:not([data-area="home"]) .iw-heading .iw-slot { wi
 html[data-nvu-desktop] .iw-heading .iw-name { flex: none; }
 html[data-nvu-desktop] .iw-heading .iw-back { flex: none; align-self: center; width: 40px; height: 40px; margin: 0 6px 0 -4px !important; }
 html[data-nvu-desktop] .iw-shade { background: linear-gradient(90deg,rgba(9,11,12,.6),transparent 46%),linear-gradient(rgba(9,11,12,.5),transparent 15%,transparent 34%,rgba(9,11,12,.36) 74%,rgba(9,11,12,.5)); }
-html[data-nvu-desktop] .iw-page { height: calc(var(--dk-h) - var(--dk-used)); min-height: 0; }
-html[data-nvu-desktop] .iw-page:not([data-page="home"]) { overflow-y: auto; padding: 0 8px 30px 0; scrollbar-width: thin; }
+/* As listas rolam até a borda da janela e somem aos poucos nela: nenhum cartão termina em corte seco no meio da tela.
+   No fim da rolagem, o respiro (maior que a faixa que some) deixa o último cartão inteiro. */
+html[data-nvu-desktop] .iw-page { height: calc(var(--dk-h) - var(--dk-used) + var(--dk-bottom)); min-height: 0; margin-bottom: calc(-1 * var(--dk-bottom)); }
+html[data-nvu-desktop] :is(.iw-page:not([data-page="home"]),.iw-lead,.iw-side) { padding-bottom: calc(var(--dk-bottom) + 6px); -webkit-mask-image: linear-gradient(#000 calc(100% - 26px),transparent); mask-image: linear-gradient(#000 calc(100% - 26px),transparent); }
+html[data-nvu-desktop] .iw-page:not([data-page="home"]) { overflow-y: auto; padding-right: 8px; scrollbar-width: thin; }
 html[data-nvu-desktop] .iw-home { display: grid; grid-template-columns: minmax(0,430px) minmax(0,420px); justify-content: space-between; gap: 28px; height: 100%; }
 html[data-nvu-desktop] .iw-lead { min-height: 0; overflow-y: auto; scrollbar-width: none; }
-html[data-nvu-desktop] .iw-hero { display: flex; flex-direction: column; min-height: 100%; padding: 0 0 18px; }
+html[data-nvu-desktop] .iw-hero { display: flex; flex-direction: column; min-height: 100%; padding: 0; }
 html[data-nvu-desktop] .iw-nest { flex: 1 1 200px; height: auto; min-height: 130px; max-height: 270px; }
 html[data-nvu-desktop] .iw-h { font-size: clamp(34px,5.4vh,46px); }
 html[data-nvu-desktop] .iw-deck { margin-inline: 0; padding-inline: 0; scroll-padding: 0; }
 html[data-nvu-desktop] .iw-hero > .iw-duo { max-width: 420px; width: 100%; }
-html[data-nvu-desktop] .iw-side { min-height: 0; overflow-y: auto; padding: 0 8px 30px 0; scrollbar-width: thin; }
+html[data-nvu-desktop] .iw-side { min-height: 0; overflow-y: auto; padding-right: 8px; scrollbar-width: thin; }
 html[data-nvu-desktop] .nvu-iw .iw-side > .iw-sec:first-child, html[data-nvu-desktop] .nvu-iw :is(.iw-pair,.iw-single) > div > .iw-sec:first-child, html[data-nvu-desktop] .nvu-iw :is(.iw-pair,.iw-single) > div > section:first-child > .iw-sec { margin-top: 2px !important; }
 html[data-nvu-desktop] .nvu-iw .iw-sec { margin: 18px 2px 8px !important; }
 /* celular deitado e janelas baixas: estrela e texto menores para a decisão caber na janela */
 @media (max-height: 600px) {
   html[data-nvu-desktop] .iw-hero { height: 100%; }
-  html[data-nvu-desktop] .iw-nest { flex: 1 1 74px; min-height: 74px; }
+  html[data-nvu-desktop] .iw-nest { flex: 1 1 74px; min-height: 74px; align-self: flex-end; width: 44%; }
   html[data-nvu-desktop] .iw-h { font-size: 27px; }
   html[data-nvu-desktop] .iw-voice { margin-top: 2px; }
   html[data-nvu-desktop] .iw-voice .nvu-assistant-wave { height: 26px; }
 }
 html[data-nvu-desktop] .iw-single { max-width: 760px; margin-inline: auto; }
-html[data-nvu-desktop] .iw-wide { max-width: 1080px; margin-inline: auto; padding-bottom: 14px; }
-html[data-nvu-desktop] .iw-wide > .iw-tools-row { width: 460px; }
+html[data-nvu-desktop] .iw-wide { max-width: 1080px; margin-inline: auto; }
+html[data-nvu-desktop] .iw-wide > .iw-tools-row { width: 620px; max-width: 100%; grid-template-columns: repeat(3,minmax(0,1fr)); }
+html[data-nvu-desktop] .nvu-iw .iw-tools-row > * { grid-column: auto; }
 html[data-nvu-desktop] .nvu-iw .iw-head > header .nk-h { font-size: 27px; }
 /* faixa única: nome e selo, números e quanto falta */
 html[data-nvu-desktop] .iw-missions.iw-wide > .iw-head:has(> .iw-nums) { display: grid; grid-template-columns: auto auto minmax(0,1fr); align-items: center; gap: 0 clamp(22px,4vw,56px); padding: 16px 24px; }
 html[data-nvu-desktop] .iw-missions.iw-wide > .iw-head > .iw-nums { gap: clamp(18px,2.6vw,36px); margin: 0 !important; }
 html[data-nvu-desktop] .iw-missions.iw-wide > .iw-head > .iw-pace { margin: 0; }
 html[data-nvu-desktop] .iw-head > .iw-duo { max-width: 460px; }
-html[data-nvu-desktop] .iw-save { max-width: 460px; margin-left: auto; bottom: 0; }
+/* Editar missão: cabeçalho em duas linhas, para as operações começarem perto do topo */
+html[data-nvu-desktop] .iw-options-page > .iw-head { display: grid; grid-template-columns: auto minmax(0,1fr) minmax(300px,400px); align-items: center; gap: 12px clamp(20px,3vw,40px); padding: 14px 22px 16px; }
+html[data-nvu-desktop] .iw-options-page > .iw-head > header { grid-column: 1 / -1; margin: 0; }
+html[data-nvu-desktop] .iw-options-page > .iw-head > :is(.iw-nums,.iw-pace,.iw-duo) { margin: 0 !important; }
+html[data-nvu-desktop] .iw-options-page > .iw-head > .iw-nums { gap: 24px; }
+html[data-nvu-desktop] .iw-options-page > .iw-head > .iw-duo { grid-column: 3; grid-row: 2; }
+html[data-nvu-desktop] .iw-options-page > .iw-head > .ni-kinds { grid-column: 1 / -1; margin: 0 !important; }
+html[data-nvu-desktop] .iw-edit { margin-top: 16px; }
+html[data-nvu-desktop] .iw-edit .nk-seg { margin: 0 0 12px; }
+html[data-nvu-desktop] .iw-save { max-width: 460px; margin-left: auto; bottom: 14px; }
+html[data-nvu-desktop] .iw-tracks { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+html[data-nvu-desktop] .iw-shot { width: 104px; height: 68px; }
 html[data-nvu-desktop] .iw-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 26px; align-items: start; }
 html[data-nvu-desktop] .iw-follow, html[data-nvu-desktop] .iw-pair { max-width: 1080px; margin-inline: auto; }
 html[data-nvu-desktop] .iw-timeline.iw-pair { grid-template-columns: minmax(0,1.12fr) minmax(0,1fr); }
 html[data-nvu-desktop] .iw-follow { display: grid; grid-template-columns: minmax(0,1fr) 300px; gap: 14px 26px; align-items: center; }
 html[data-nvu-desktop] .iw-follow > :not(.iw-groups,.iw-find) { grid-column: 1 / -1; width: 100%; }
 html[data-nvu-desktop] .iw-follow > .iw-find { margin: 0; }
-html[data-nvu-desktop] .iw-event { grid-template-columns: 50px 28px minmax(0,1fr); }
+html[data-nvu-desktop] .iw-event { grid-template-columns: minmax(50px,max-content) 28px minmax(0,1fr); }
 
 @media (max-width: 379px) {
   .iw-h { font-size: 30px; } .iw-tabs > button { font-size: 13.5px; padding: 0 2px; }

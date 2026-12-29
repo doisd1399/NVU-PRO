@@ -32,3 +32,7 @@ export const useOperationalStore = () => ({
   },
 });
 export const useSessionStore = () => ({ currentUser: { id: "fixture-driver" }, activeCompanyId: (window as any).fixtureCompany || "fixture-company" });
+const company = { companies: [] as any[] };
+export const useCompanyStore = () => company;
+// Foto do veículo guardada no servidor: a apresentação usa o desenho 3D.
+export const useVehiclePhoto = () => ({ src: "" });

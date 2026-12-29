@@ -15,6 +15,7 @@ const api = {
     missionRewardsVersion: 1,
     companyId: "demo",
     folders: [],
+    contracts: [],
     drivers: [{id:"demo-1",name:"Ana"},{id:"demo-2",name:"Carlos"}],
     vehicles: [{ id: "v", name: "Scania 113" }, { id: "w", name: "Volvo VM 270" }],
     trailers: [

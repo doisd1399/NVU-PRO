@@ -40,6 +40,8 @@ const server = await createServer({
         replacement: fixture,
       },
       { find: /^.*\/context\/AppContext(?:\.tsx)?$/, replacement: fixture },
+      { find: /^.*\/context\/CompanyContext(?:\.tsx)?$/, replacement: fixture },
+      { find: /^.*\/hooks\/useVehiclePhoto(?:\.tsx?)?$/, replacement: fixture },
       { find: /^.*\/hooks\/useTripHistory(?:\.tsx?)?$/, replacement: path.join(root, "scripts/fixtures/trip-history.ts") },
       // Atividade guardada no servidor: a apresentação não consulta o Firestore.
       { find: /^.*\/services\/assistantSyncService(?:\.ts)?$/, replacement: path.join(root, "scripts/fixtures/assistant-sync.ts") },

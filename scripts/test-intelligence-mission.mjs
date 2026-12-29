@@ -6,7 +6,9 @@ export async function missionChecks(page, { evidence }) {
   const button = (name, exact = false) => page.getByRole("button", { name, exact }), shot = (name) => page.screenshot({ path: path.join(evidence, name + ".png"), fullPage: true });
   const open = async (query = "") => { await page.goto(URL_BASE + query, { timeout: 60000 }); await page.getByRole("heading", { name: "Missão 01" }).first().waitFor(); await area("Missões"); };
   const area = (name) => page.getByRole("navigation", { name: "Áreas do NVU Intelligence" }).getByRole("button", { name }).click();
-  const options = async () => { await button("Opções de Missão 01").click(); await page.getByRole("button", { name: "Excluir" }).waitFor(); };
+  const options = async () => { await button("Editar missão").click(); await page.getByRole("button", { name: "Excluir" }).waitFor(); };
+  // Editar missão: operações, motoristas e planejamento em abas.
+  const part = (name) => page.getByRole("group", { name: "Editar", exact: true }).getByRole("button", { name, exact: true }).click();
   const wide = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   await page.setViewportSize({ width: 390, height: 844 });
 
@@ -51,6 +53,7 @@ export async function missionChecks(page, { evidence }) {
   assert.equal(await page.getByRole("button", { name: /^Editar operação \d+,/ }).count(), 9);
   assert.deepEqual(await page.locator(".ni-tip > span").evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top)).then((t) => t.length === 2 && t[1] > t[0]), true, "dica em duas linhas");
   // Veículos: sem os nomes no cartão e com as regras de troca antes da lista.
+  await part("Planejamento");
   const garage = page.locator(".ni-garage-card").filter({ hasText: "Carreta" });
   assert.equal(await garage.getByText("Scania 113").count(), 0);
   await garage.locator(".ni-garage-top").click();
@@ -70,6 +73,7 @@ export async function missionChecks(page, { evidence }) {
   let saves = await page.evaluate(() => window.saves.splice(0));
   assert.deepEqual(saves.map((s) => [s.action, s.contractId, s.pay.cents, s.expectedRevision]), [["missionReward", "c1", 150, 5], ["missionReward", "c3", 150, 6], ["missionReward", "c7", 150, 7]]);
   await payments.getByText("R$ 1,50").waitFor();
+  await part("Operações");
   // Lápis de uma operação: metas dela e "Mesma regra para as N operações".
   await page.getByRole("button", { name: "Editar operação 01, Rodocaçamba 6 eixos" }).click();
   sheet = page.getByRole("dialog", { name: "Editar operação 01" });
@@ -89,7 +93,7 @@ export async function missionChecks(page, { evidence }) {
   assert.equal(await page.getByRole("dialog").getByRole("switch", { name: /Mesma regra para as 3/ }).count(), 1);
   await page.evaluate(() => window.androidBack()); await page.getByRole("dialog").waitFor({ state: "detached" });
   assert.equal(await page.getByRole("button", { name: "Excluir" }).count(), 1, "continua na missão");
-  await page.evaluate(() => window.androidBack()); await button("Opções de Missão 01").waitFor();
+  await page.evaluate(() => window.androidBack()); await button("Editar missão").waitFor();
 
   // ── Progresso: resposta imediata com servidor lento, trabalho atual na própria página, sem travar ──
   await page.waitForTimeout(1100); await page.evaluate(() => { window.calls = []; });
@@ -113,7 +117,7 @@ export async function missionChecks(page, { evidence }) {
   await back(); await person("Carlos Lima").click(); await page.getByText("4 de 9 operações").waitFor(); await page.waitForTimeout(1000);
   assert.equal(await title("Carlos Lima").count(), 1); assert.equal(await page.getByText("4 de 9 operações").count(), 1);
   await back(); assert(await tap("Ana Souza", "1 de 9 operações") < 500, "motorista já visto aparece na hora");
-  await back(); await area("Missões"); await button("Opções de Missão 01").waitFor();
+  await back(); await area("Missões"); await button("Editar missão").waitFor();
 
   // ── Excluir a missão leva as operações dela ──
   await options(); page.removeAllListeners("dialog");
@@ -129,7 +133,7 @@ export async function missionChecks(page, { evidence }) {
   assert.equal(await page.getByRole("button", { name: "Voltar", exact: true }).count(), 1, "uma seta só");
   await page.screenshot({ path: path.join(evidence, "mission-windows-1366.png") });
   await page.setViewportSize({ width: 1920, height: 1008 }); await page.waitForTimeout(700); await page.screenshot({ path: path.join(evidence, "mission-windows-1920.png") });
-  await page.getByTestId("windows-back-button").click(); await button("Opções de Missão 01").waitFor();
+  await page.getByTestId("windows-back-button").click(); await button("Editar missão").waitFor();
   assert.equal(await page.getByRole("button", { name: "Voltar", exact: true }).count(), 0);
   await area("Acompanhar"); await person("Ana Souza").click(); await page.getByText("1 de 9 operações").waitFor(); await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(evidence, "progress-windows-1920.png") });

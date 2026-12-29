@@ -180,6 +180,8 @@
    width: auto !important; height: auto !important; max-height: calc(100dvh - var(--nvu-safe-top) - var(--nvu-safe-bottom)) !important;
   }
   .nvu-workspace-shell :is(.nvu-profile-cover-stack, .nvu-central-stack) { max-width: 1180px !important; width: 100% !important; left: auto !important; margin-inline: auto !important; padding-top: 4px !important; padding-bottom: 0 !important; }
+  /* NVU Intelligence: respiro abaixo do último cartão também com o celular deitado */
+  .nvu-workspace-shell .nvu-iw:not([data-ni-page="edit"], [data-ni-page="types"]) > .nvu-central-stack { padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)) !important; }
   .nvu-workspace-shell :is(.nvu-cover-simulator, .nvu-central-simulator) { position: fixed !important; top: var(--nvu-safe-top) !important; right: calc(var(--nvu-safe-right) + 118px) !important; height: var(--nvu-app-bar) !important; }
   /* Shared landscape drawer. One scroll owner, one normal-flow footer.
      The old two sticky rows used negative margins to simulate a grid;

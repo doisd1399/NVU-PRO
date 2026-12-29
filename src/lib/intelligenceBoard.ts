@@ -1,5 +1,5 @@
-import { confirmed, planCycle } from "../../functions/src/intelligenceModel";
-import { queueApplies, type QueueCatalog } from "../../functions/src/operationalQueueModel";
+import { confirmed, labels, planCycle, type Transport } from "../../functions/src/intelligenceModel";
+import { compareQueueContracts, queueApplies, type OperationalQueue, type QueueCatalog, type QueueContract } from "../../functions/src/operationalQueueModel";
 import { isOpenWork, isOverdueWork, isReadyWork, progressPercentOf, toMs, tripsOf, workTiming, type Row } from "./assistant/appFacts";
 import { forecastOf } from "./assistant/situation";
 
@@ -12,10 +12,15 @@ export const HOUR = 3_600_000, DAY = 24 * HOUR;
 export const IDLE_MS = DAY, SOON_MS = DAY;
 
 export type PersonState = "late" | "idle" | "soon" | "ready" | "ok" | "wait" | "finished" | "closed" | "free";
+/** Em que missão e em que operação dela a pessoa está. `total` 0: trabalho fora das missões em uso. */
+export type Where = { mission: string; queueId: string; operation: string; kind?: Transport; n: number; total: number; /** operações que ainda faltam depois desta */ left: number };
 export type Person = {
   id: string; name: string; state: PersonState; job: Row | null; work: string; done: number; total: number; percent: number;
   dueMs: number | null; idleMs: number | null; forecastMs: number | null;
   /** Próxima operação da missão, para quem está sem trabalho em andamento. */ nextId?: string;
+  where?: Where | null;
+  /** Hora da última viagem confirmada. null = nenhuma registrada; undefined = há viagem, mas o registro não guarda a hora. */ tripMs?: number | null;
+  /** Trabalho mais recente com veículo: o de agora ou o último feito. */ last?: Row | null;
 };
 export type OperationState = "running" | "soon" | "late";
 export const OPERATION_OF: Partial<Record<PersonState, OperationState>> = { ok: "running", idle: "running", ready: "running", soon: "soon", late: "late" };
@@ -61,30 +66,61 @@ export function currentJobs(jobs: Row[]): Map<string, Row> {
   return map;
 }
 
-const missionsOf = (catalog: QueueCatalog) => catalog.settings.queues.filter((q) => q.mission && q.state !== "archived");
+/** Toda fila em uso é uma missão para quem acompanha: a criada aqui e a montada direto na fila automática. */
+export const queuesOf = (catalog: QueueCatalog) => catalog.settings.queues.filter((q) => q.state !== "archived");
+/** As operações da missão, na ordem em que o servidor as envia: a ordem salva e, no fim, as que entraram na pasta depois dela. */
+export function ordersOf(catalog: QueueCatalog, q: OperationalQueue): QueueContract[] {
+  const live = catalog.contracts.filter((c) => !c.deleted), by = new Map(live.map((c) => [c.id, c])), listed = new Set(q.orderIds);
+  return [...q.orderIds.flatMap((id) => { const c = by.get(id); return c && (!c.sequenceId || c.sequenceId === q.folderId) ? [c] : []; }), ...live.filter((c) => c.sequenceId === q.folderId && !listed.has(c.id)).sort(compareQueueContracts)];
+}
+export const folderName = (catalog: QueueCatalog, folderId?: string) => catalog.folders?.find((f) => f.id === folderId)?.name || "";
+/** Tipo do transporte só para o desenho: o gravado, o do nome ou, com reboque, Carreta. */
+export function kindOfContract(c?: Pick<QueueContract, "intelligenceKind" | "name" | "trailerId"> | null): Transport | undefined {
+  return c ? c.intelligenceKind || (Object.keys(labels) as Transport[]).find((k) => c.name?.startsWith(labels[k])) || (c.trailerId ? "carreta" : undefined) : undefined;
+}
+/** Última viagem confirmada: o carimbo que o servidor grava a cada viagem, em qualquer trabalho da pessoa. */
+export function lastTripOf(own: Row[]): number | null | undefined {
+  let last: number | null = null, unknown = false;
+  for (const job of own) { if (!(Number(job.progress) > 0)) continue; const at = toMs(job.progressUpdatedAt); if (at == null) unknown = true; else if (last == null || at > last) last = at; }
+  return last ?? (unknown ? undefined : null);
+}
 /** Onde o motorista está no plano. O servidor confirma ao abrir o progresso dele; aqui vale o que o app já carregou. */
 export function planOf(catalog: QueueCatalog, driverId: string, jobs: Row[]) {
-  const mine = missionsOf(catalog).filter((q) => queueApplies(q, driverId)), decision = catalog.settings.plan?.decisions?.find((d) => d.driverId === driverId);
-  const ids = mine.flatMap((q) => q.orderIds.filter((id) => catalog.contracts.some((c) => c.id === id))), own = jobs.filter((job) => driverOf(job) === driverId);
-  const done = new Set(own.filter(confirmed).map(contractOf));
-  const { finished } = planCycle(ids, own as never, done, !!catalog.settings.plan?.repeat && mine.every((q) => q.state === "active"), decision);
+  const mine = queuesOf(catalog).filter((q) => queueApplies(q, driverId)), missions = mine.filter((q) => q.mission), decision = catalog.settings.plan?.decisions?.find((d) => d.driverId === driverId);
+  const own = jobs.filter((job) => driverOf(job) === driverId), idsOf = (list: OperationalQueue[]) => list.flatMap((q) => ordersOf(catalog, q).map((c) => c.id));
+  const planned = idsOf(missions), ids = idsOf(mine), done = new Set(own.filter(confirmed).map(contractOf)), closed = !!decision?.closed;
+  // Só as missões criadas aqui se repetem em ciclos; na fila comum, o que foi concluído segue concluído.
+  const { finished } = planCycle(planned, own as never, done, !!catalog.settings.plan?.repeat && missions.every((q) => q.state === "active"), decision);
+  const cyclic = new Set(planned), past = new Set(own.filter((job) => job.status === "completed").map(contractOf));
   /** Só missão ativa libera operação; a pausada conta no ciclo, mas não é uma próxima. */
-  const live = new Set(mine.filter((q) => q.state === "active").flatMap((q) => q.orderIds));
-  return { ids: ids.filter((id) => live.has(id)), finished: new Set(ids.filter((id) => finished.has(id))), closed: !!decision?.closed, assigned: live.size > 0 };
+  const active = mine.filter((q) => q.state === "active" && !(closed && q.mission)), live = new Set(idsOf(active)), over = new Set(catalog.contracts.filter((c) => c.status === "completed").map((c) => c.id));
+  return { ids: ids.filter((id) => live.has(id) && !over.has(id)), finished: new Set(ids.filter((id) => (cyclic.has(id) ? finished : past).has(id))), closed: closed && !active.length, assigned: live.size > 0 };
+}
+
+const kindIn = (v: unknown) => (typeof v === "string" && v in labels ? (v as Transport) : undefined);
+function whereOf(catalog: QueueCatalog, driverId: string, contractId: string, finished: Set<string>, job: Row | null): Where {
+  const contract = catalog.contracts.find((c) => c.id === contractId), held = queuesOf(catalog).filter((q) => ordersOf(catalog, q).some((c) => c.id === contractId));
+  const q = held.find((x) => x.state === "active" && queueApplies(x, driverId)) || held.find((x) => queueApplies(x, driverId)) || held[0];
+  const base = { operation: job ? workNameOf(job) : contract?.name || "Operação", kind: kindIn(job?.intelligenceKind) || kindOfContract(contract) || kindOfContract(job ? { name: workNameOf(job), trailerId: text(job.trailerId) } : null) };
+  if (!q) return { ...base, mission: text(job?.missionName) || folderName(catalog, contract?.sequenceId), queueId: "", n: 0, total: 0, left: 0 };
+  const rows = ordersOf(catalog, q), at = rows.findIndex((c) => c.id === contractId);
+  return { ...base, mission: folderName(catalog, q.folderId) || text(job?.missionName) || "Missão", queueId: q.id, n: at + 1, total: rows.length, left: rows.filter((c) => c.id !== contractId && c.status !== "completed" && !finished.has(c.id)).length };
 }
 
 export function board(input: { drivers: { id: string; name: string }[]; jobs: Row[]; now: number; catalog?: QueueCatalog; stalled?: Map<string, number> }): Person[] {
-  const { drivers, jobs, now, catalog, stalled } = input, open = currentJobs(jobs), planned = !!catalog && missionsOf(catalog).some((q) => q.state === "active");
-  const people = drivers.map((d) => {
-    const job = open.get(d.id); if (job) { const since = stalled?.get(String(job.id)); return person(d.id, d.name, job, jobState(job, now, since), now, since); }
-    if (!catalog || !planned) return person(d.id, d.name, null, "free", now);
-    const plan = planOf(catalog, d.id, jobs);
-    if (plan.closed) return person(d.id, d.name, null, "closed", now);
-    if (!plan.assigned) return person(d.id, d.name, null, "free", now);
+  const { drivers, jobs, now, catalog, stalled } = input, open = currentJobs(jobs), planned = !!catalog && queuesOf(catalog).some((q) => q.state === "active");
+  const byDriver = new Map<string, Row[]>(); for (const job of jobs) { const id = driverOf(job); if (id) byDriver.set(id, [...(byDriver.get(id) || []), job]); }
+  return drivers.map((d) => {
+    const own = byDriver.get(d.id) || [], job = open.get(d.id) || null, plan = catalog ? planOf(catalog, d.id, own) : null;
+    const last = job && text(job.vehicleId) ? job : own.filter((x) => text(x.vehicleId) && x.status !== "cancelled").sort((a, b) => startOf(b) - startOf(a))[0] || null, extra = { tripMs: lastTripOf(own), last };
+    if (job) { const since = stalled?.get(String(job.id)); return { ...person(d.id, d.name, job, jobState(job, now, since), now, since), ...extra, where: catalog ? whereOf(catalog, d.id, contractOf(job), plan!.finished, job) : null }; }
+    const empty = (state: PersonState): Person => ({ ...person(d.id, d.name, null, state, now), ...extra });
+    if (!catalog || !plan || !planned) return empty("free");
+    if (plan.closed) return empty("closed");
+    if (!plan.assigned) return empty("free");
     const next = plan.ids.find((id) => !plan.finished.has(id));
-    return next ? { ...person(d.id, d.name, null, "wait", now), nextId: next } : person(d.id, d.name, null, plan.ids.length ? "finished" : "wait", now);
+    return next ? { ...empty("wait"), nextId: next, where: whereOf(catalog, d.id, next, plan.finished, null) } : empty(plan.ids.length ? "finished" : "wait");
   });
-  return people;
 }
 
 /** As três situações do cartão "Situação das operações", a mais urgente primeiro dentro de cada uma. */
@@ -97,13 +133,13 @@ export function operations(people: Person[]): Record<OperationState, Person[]> {
 
 /** Quanto da missão a equipe já fez, em viagens, e quando termina no ritmo atual (média da equipe). Sem ritmo conhecido, sem previsão. */
 export function missionPace(catalog: QueueCatalog, queueId: string, people: Person[], jobs: Row[], now: number): { percent: number; endsMs: number | null } | null {
-  const queue = catalog.settings.queues.find((q) => q.id === queueId); if (!queue?.mission) return null;
-  const trips = new Map(queue.orderIds.map((id) => [id, catalog.contracts.find((c) => c.id === id)?.totalDeliveries || 0])), goal = [...trips.values()].reduce((a, b) => a + b, 0);
+  const queue = catalog.settings.queues.find((q) => q.id === queueId); if (!queue) return null;
+  const trips = new Map(ordersOf(catalog, queue).map((c) => [c.id, c.totalDeliveries || 0])), goal = [...trips.values()].reduce((a, b) => a + b, 0);
   const team = people.filter((p) => queueApplies(queue, p.id)); if (!goal || !team.length) return null;
   let made = 0, left = 0, paced = 0, days = 0;
   for (const p of team) {
     const plan = planOf(catalog, p.id, jobs), own = jobs.filter((job) => driverOf(job) === p.id && trips.has(contractOf(job)));
-    let done = queue.orderIds.reduce((n, id) => n + (plan.finished.has(id) ? trips.get(id)! : 0), 0);
+    let done = [...trips].reduce((n, [id, count]) => n + (plan.finished.has(id) ? count : 0), 0);
     if (p.job && isOpenWork(p.job) && trips.has(contractOf(p.job)) && !plan.finished.has(contractOf(p.job))) done += Math.min(p.done, trips.get(contractOf(p.job))!);
     made += done; left += goal - done;
     let run = 0, time = 0;
@@ -128,6 +164,13 @@ export function span(ms: number): string {
   const h = Math.max(1, Math.round(Math.abs(ms) / HOUR)); if (h < 48) return `${h} h`;
   const d = Math.round(h / 24); return `${d} dias`;
 }
+/** Tempo corrido com a unidade menor, para última viagem e prazo: "12 min", "5 h 20 min", "2 dias 4 h", "9 dias". */
+export function clock(ms: number): string {
+  const min = Math.max(1, Math.floor(Math.abs(ms) / 60_000)); if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60); if (h < 24) return min % 60 ? `${h} h ${min % 60} min` : `${h} h`;
+  const d = Math.floor(h / 24), days = d === 1 ? "1 dia" : `${d} dias`; return d < 7 && h % 24 ? `${days} ${h % 24} h` : days;
+}
+export const dueLabel = (ms: number) => when.format(new Date(ms)).replace(",", "");
 const when = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 export const dayLabel = (ms: number) => when.format(new Date(ms)).slice(0, 5);
 /** Uma linha curta com o que importa daquela pessoa agora. */
@@ -140,5 +183,5 @@ export function statusLine(p: Person, now: number): string {
   if (p.state === "finished") return "Terminou a missão";
   if (p.state === "closed") return "Plano encerrado";
   if (p.state === "free") return "Sem operação";
-  return p.dueMs != null ? `Até ${when.format(new Date(p.dueMs)).replace(",", "")}` : "Sem prazo definido";
+  return p.dueMs != null ? `Até ${dueLabel(p.dueMs)}` : "Sem prazo definido";
 }
