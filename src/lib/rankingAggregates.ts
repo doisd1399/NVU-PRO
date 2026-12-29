@@ -2,6 +2,7 @@ import { driverDisplayIdentity } from "./driverDisplayIdentity";
 import type { RankingPageDriverItem } from "./rankingPageEngine";
 import { hasSimulatorIdentity, resolveSimulatorId } from "./resolveSimulator";
 import { buildRankingUtcPeriodKey } from "./rankingPeriods";
+import { pickRankingCurrency } from "../../functions/src/rankingCurrency";
 import { normalizeExplicitCurrency, resolveSimulatorCurrency } from "./simulatorCurrencyRegistry";
 
 export const RANKING_AGGREGATES_COLLECTION = "ranking_aggregates";
@@ -334,19 +335,16 @@ function finalizeCurrencyRanking<T extends {
   currencyTotals?: Record<string, number>; currencyTripCounts?: Record<string, number>;
   currencyMissingValueTrips?: number; currencyUnresolvedTrips?: number;
 }>(items: T[]) {
-  const currencies = new Set(items.flatMap((item) => [
+  const rankingCurrency = pickRankingCurrency(items.flatMap((item) => [...new Set([
     ...Object.keys(item.currencyTotals || {}),
     ...Object.keys(item.currencyTripCounts || {}),
-  ]));
-  const unresolved = items.reduce((sum, item) => sum + (item.currencyUnresolvedTrips || 0), 0);
-  const missing = items.reduce((sum, item) => sum + (item.currencyMissingValueTrips || 0), 0);
-  const comparableCurrency = currencies.size === 1 && unresolved === 0 && missing === 0
-    ? [...currencies][0]
-    : undefined;
+  ])].map((currency) => ({
+    currency, trips: item.currencyTripCounts?.[currency] || 0, value: item.currencyTotals?.[currency] || 0,
+  }))));
   const ranked = items.map((item) => ({
     ...item,
-    val: comparableCurrency ? item.currencyTotals?.[comparableCurrency] || 0 : 0,
-    currency: comparableCurrency,
+    val: rankingCurrency ? item.currencyTotals?.[rankingCurrency] || 0 : 0,
+    currency: rankingCurrency,
     currencyBreakdown: [...new Set([
       ...Object.keys(item.currencyTotals || {}),
       ...Object.keys(item.currencyTripCounts || {}),

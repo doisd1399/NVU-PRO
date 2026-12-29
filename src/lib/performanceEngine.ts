@@ -3,6 +3,7 @@ import {
   normalizeTrip,
 } from "./tripNormalizer";
 import { summarizeTripMoney } from "./tripMoneySummary";
+import { pickRankingCurrency } from "../../functions/src/rankingCurrency";
 import {
   getCanonicalTripCompanyId,
   getCanonicalTripDriverId,
@@ -130,12 +131,9 @@ export function buildDriverRankingContext(
     canonicalStats.set(id, current);
   }
 
-  const overallMoneyGroups = summarizeTripMoney(scopedPeriodTrips);
-  const overallKnown = overallMoneyGroups.filter((group) => group.currencyStatus === "known");
-  const overallUnresolved = overallMoneyGroups.some((group) => group.currencyStatus !== "known");
-  const overallMissingValues = overallKnown.some((group) => group.missingValueTrips > 0);
-  const comparableCurrency = overallKnown.length === 1 && !overallUnresolved && !overallMissingValues
-    ? overallKnown[0]?.currency : undefined;
+  const rankingCurrency = pickRankingCurrency(summarizeTripMoney(scopedPeriodTrips)
+    .filter((group) => group.currencyStatus === "known" && group.currency)
+    .map((group) => ({ currency: group.currency!, trips: group.tripCount, value: group.value ?? 0 })));
 
   const eligibleDriverIds = new Set<string>();
   canonicalStats.forEach((_entry, id) => eligibleDriverIds.add(id));
@@ -155,14 +153,14 @@ export function buildDriverRankingContext(
       }));
       return {
         ...entry,
-        earnings: comparableCurrency ? known.find((group) => group.currency === comparableCurrency)?.value ?? 0 : 0,
-        currency: comparableCurrency,
+        earnings: rankingCurrency ? known.find((group) => group.currency === rankingCurrency)?.value ?? 0 : 0,
+        currency: rankingCurrency,
         currencyBreakdown,
         currencyUnresolvedTrips: unresolvedTrips,
       };
     })
     .sort((a, b) => {
-      if (comparableCurrency && b.earnings !== a.earnings) return b.earnings - a.earnings;
+      if (b.earnings !== a.earnings) return b.earnings - a.earnings;
       if (b.trips !== a.trips) return b.trips - a.trips;
       const nameOrder = String(a.name || "").localeCompare(
         String(b.name || ""),

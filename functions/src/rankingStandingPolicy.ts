@@ -1,9 +1,10 @@
+import { pickRankingCurrency } from "./rankingCurrency";
+
 /**
  * Posição do participante no agregado OFICIAL de ranking (lógica pura, sem Firestore).
  *
- * Espelha a ordenação do app (valor desc, viagens desc, nome pt-BR, id) e a regra de moeda do agregado v5:
- * só há valor comparável quando todos os participantes têm UMA moeda, sem valores faltando nem viagens sem moeda.
- * Fora disso o valor é 0 para todos e a ordem cai para viagens/nome — igual à tela.
+ * Espelha a ordenação do app (ganhos desc, viagens desc, nome pt-BR, id) na moeda principal do período (`pickRankingCurrency`):
+ * viagem sem valor ou sem moeda não soma ganhos, mas nunca troca o critério da lista — igual à tela.
  *
  * Limite assumido (documentado): o agregado já vem filtrado por empresa elegível na última reconciliação, mas a tela ainda
  * refiltra com os vínculos e nomes ao vivo. Por isso este resumo serve para o assistente de voz (que fala só de forma
@@ -47,17 +48,14 @@ const stats = (value: unknown): Array<[string, Stat]> => {
 type Row = { id: string; name: string; trips: number; val: number };
 
 function rank(entries: Array<[string, Stat]>): Row[] {
-  const currencies = new Set<string>();
-  let unresolved = 0, missing = 0;
-  entries.forEach(([, stat]) => {
-    Object.keys(map(stat.currencyTotals)).forEach(code => currencies.add(code));
-    Object.keys(map(stat.currencyTripCounts)).forEach(code => currencies.add(code));
-    unresolved += num(stat.currencyUnresolvedTrips); missing += num(stat.currencyMissingValueTrips);
-  });
-  const comparable = currencies.size === 1 && unresolved === 0 && missing === 0 ? [...currencies][0] : "";
+  const rankingCurrency = pickRankingCurrency(entries.flatMap(([, stat]) => {
+    const totals = map(stat.currencyTotals), counts = map(stat.currencyTripCounts);
+    return [...new Set([...Object.keys(totals), ...Object.keys(counts)])]
+      .map(currency => ({ currency, trips: counts[currency] || 0, value: totals[currency] || 0 }));
+  }));
   return entries.map(([id, stat]) => ({
     id, name: typeof stat.name === "string" ? stat.name : "", trips: Math.trunc(num(stat.trips)),
-    val: comparable ? map(stat.currencyTotals)[comparable] || 0 : 0,
+    val: rankingCurrency ? map(stat.currencyTotals)[rankingCurrency] || 0 : 0,
   })).sort((left, right) => {
     if (right.val !== left.val) return right.val - left.val;
     if (right.trips !== left.trips) return right.trips - left.trips;

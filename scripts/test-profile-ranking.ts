@@ -246,7 +246,7 @@ test("v5 conserva subtotais BRL/EUR separados sem agregá-los em val", () => {
     [{ id: "dc", companyName: "DC Transportes", simulatorId: "gto", status: "active" }],
     simulators,
   )[0];
-  assert.equal(row?.val, 0);
+  assert.equal(row?.val, 100, "ordena pela moeda principal, sem somar EUR");
   assert.deepEqual(row?.currencyBreakdown?.map((item) => [item.currency, item.value]), [["BRL", 100], ["EUR", 80]]);
   assert.deepEqual(row?.currencySourceCounts, { SIMULATOR_REGISTRY: 1, EXPLICIT_FIELD: 1 });
 });

@@ -15,6 +15,7 @@ import {
   getCanonicalTripDriverName,
 } from "./tripIdentity";
 import { isRankingEligibleCompany } from "./rankingAggregates";
+import { pickRankingCurrency } from "../../functions/src/rankingCurrency";
 import { parseTripMoneyRecord } from "./tripNormalizer";
 import { summarizeTripMoney, type HistoryMoneyGroup } from "./tripMoneySummary";
 
@@ -51,18 +52,16 @@ function addRankingTripMoney(accumulator: RankingMoneyAccumulator, trip: Normali
 }
 
 function finalizeRankingMoney<T extends { trips: number; name: string; id: string; _money: RankingMoneyAccumulator }>(items: T[]) {
-  const currencies = new Set(items.flatMap((item) => Object.keys(item._money.totals)));
-  const unresolvedTrips = items.reduce((sum, item) => sum + Object.values(item._money.unresolvedTrips).reduce((a, b) => a + b, 0), 0);
-  const missingValueTrips = items.reduce((sum, item) => sum + Object.values(item._money.totals).reduce((a, total) => a + total.missingValueTrips, 0), 0);
-  const comparableCurrency = currencies.size === 1 && unresolvedTrips === 0 && missingValueTrips === 0 ? [...currencies][0] : undefined;
+  const rankingCurrency = pickRankingCurrency(items.flatMap((item) => Object.entries(item._money.totals)
+    .map(([currency, total]) => ({ currency, trips: total.tripCount, value: total.value }))));
   return items.map((item) => {
     const currencyBreakdown = Object.entries(item._money.totals).map(([currency, total]) => ({ currency, ...total }));
     const currencyUnresolvedTrips = Object.values(item._money.unresolvedTrips).reduce((sum, count) => sum + count, 0);
-    const rankValue = comparableCurrency ? item._money.totals[comparableCurrency]?.value || 0 : 0;
+    const rankValue = rankingCurrency ? item._money.totals[rankingCurrency]?.value || 0 : 0;
     const { _money, ...rest } = item;
-    return { ...rest, val: rankValue, currency: comparableCurrency, currencyBreakdown, currencyUnresolvedTrips, currencyUnresolvedSources: item._money.unresolvedSources };
+    return { ...rest, val: rankValue, currency: rankingCurrency, currencyBreakdown, currencyUnresolvedTrips, currencyUnresolvedSources: item._money.unresolvedSources };
   }).sort((a, b) => {
-    if (comparableCurrency && b.val !== a.val) return b.val - a.val;
+    if (b.val !== a.val) return b.val - a.val;
     if (b.trips !== a.trips) return b.trips - a.trips;
     const nameOrder = a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base", numeric: true });
     return nameOrder || a.id.localeCompare(b.id);

@@ -26,11 +26,17 @@ test("participante fora do agregado completo: pronto, sem posição (nunca inven
   const r = computeStanding(doc({ a: brl(1, 10) }), "driver", "ninguem", FRESH);
   assert.deepEqual(r, { status: "ready", position: null, total: 1, ranked: false });
 });
-test("moedas misturadas ou viagens sem moeda: valor deixa de contar e a ordem cai para viagens", () => {
-  const mixed = doc({ a: { trips: 1, name: "A", currencyTotals: { BRL: 999 }, currencyTripCounts: { BRL: 1 } }, b: { trips: 4, name: "B", currencyTotals: { EUR: 1 }, currencyTripCounts: { EUR: 4 } } });
-  assert.equal(computeStanding(mixed, "driver", "b", FRESH).position, 1);
-  const unresolved = doc({ a: brl(1, 999, "A"), b: brl(4, 1, "B", { currencyUnresolvedTrips: 1 }) });
-  assert.equal(computeStanding(unresolved, "driver", "b", FRESH).position, 1);
+test("viagem sem moeda ou sem valor nunca troca a ordem de ganhos por viagens", () => {
+  for (const problem of [{ currencyUnresolvedTrips: 1 }, { currencyMissingValueTrips: 1 }]) {
+    const d = doc({ a: brl(1, 999, "A"), b: brl(4, 1, "B", problem) });
+    assert.equal(computeStanding(d, "driver", "a", FRESH).position, 1);
+    assert.equal(computeStanding(d, "driver", "b", FRESH).position, 2);
+  }
+});
+test("moedas diferentes não são somadas: ordena pela moeda principal do período", () => {
+  const stat = (name: string, currency: string, trips: number, total: number) => ({ trips, name, currencyTotals: { [currency]: total }, currencyTripCounts: { [currency]: trips } });
+  const d = doc({ a: stat("A", "BRL", 2, 500), b: stat("B", "BRL", 9, 100), c: stat("C", "EUR", 4, 9000) });
+  assert.deepEqual(["a", "b", "c"].map(id => computeStanding(d, "driver", id, FRESH).position), [1, 2, 3]);
 });
 test("agregado velho, sem carimbo, de outra versão, incompleto ou ausente nunca vira posição", () => {
   const d = doc({ a: brl(1, 10) });

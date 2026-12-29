@@ -1,7 +1,7 @@
 import { preloadRankingImages } from "../services/preloadRankingImages";
 
 /** Prefixo das fotografias da classificação salvas por conta (RankingGlobal grava; aqui só se lê). */
-export const RANKING_PERSISTED_CACHE_PREFIX = "nvu.ranking.snapshot.v4.";
+export const RANKING_PERSISTED_CACHE_PREFIX = "nvu.ranking.snapshot.v5.";
 
 type PersistedSnapshot = { cachedAt: number; items: unknown[]; viewerId?: string; assetType?: "driver" | "company" };
 

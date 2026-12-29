@@ -1,6 +1,7 @@
 import type { CanonicalTrip } from "../../domain/trip/CanonicalTrip";
 import { isTripTombstoned } from "../../lib/tripTombstones";
 import { getTripMetricDate, parseTripMoneyRecord } from "../../lib/tripNormalizer";
+import { pickRankingCurrency } from "../../../functions/src/rankingCurrency";
 import { isCanonicalConfirmedTrip } from "../../../functions/src/isCanonicalConfirmedTrip";
 
 export type RankingProjectionScope = "global" | "company" | "internal";
@@ -122,15 +123,13 @@ export class RankingProjectionService {
       target.set(rowKey, current);
     });
     const mutableRows = Array.from((context.scope === "global" ? rowsByCompany : rowsByDriver).values());
-    const currencies = new Set(mutableRows.flatMap((row) => Object.keys(row._totals)));
-    const unresolved = mutableRows.reduce((sum, row) => sum + row.currencyUnresolvedTrips, 0);
-    const missing = mutableRows.reduce((sum, row) => sum + Object.values(row._totals).reduce((a, item) => a + item.missingValueTrips, 0), 0);
-    const comparableCurrency = currencies.size === 1 && unresolved === 0 && missing === 0 ? [...currencies][0] : undefined;
+    const rankingCurrency = pickRankingCurrency(mutableRows.flatMap((row) => Object.entries(row._totals)
+      .map(([currency, total]) => ({ currency, trips: total.tripCount, value: total.value }))));
     const rows = mutableRows.map((row) => {
       const { _totals, ...base } = row;
       const currencyBreakdown = Object.entries(_totals).map(([currency, total]) => ({ currency, ...total }));
-      return { ...base, currency: comparableCurrency, earnings: comparableCurrency ? _totals[comparableCurrency]?.value || 0 : 0, currencyBreakdown };
-    }).sort((left, right) => (comparableCurrency ? right.earnings - left.earnings : 0) || right.trips - left.trips || left.id.localeCompare(right.id));
+      return { ...base, currency: rankingCurrency, earnings: rankingCurrency ? _totals[rankingCurrency]?.value || 0 : 0, currencyBreakdown };
+    }).sort((left, right) => right.earnings - left.earnings || right.trips - left.trips || left.id.localeCompare(right.id));
     const projection: RankingProjection = {
       version: 2,
       generatedAt: new Date().toISOString(),

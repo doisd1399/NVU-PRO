@@ -107,7 +107,7 @@ export function ProfileRankingOverview({
                 ? viewingOther ? "O motorista lidera este ranking por ganhos." : "Você lidera este ranking por ganhos."
                 : summary.comparableCurrency
                   ? viewingOther ? "Posição do motorista na classificação por ganhos." : "Sua posição na classificação por ganhos."
-                  : "Classificação pelo número de viagens.";
+                  : "Classificação por ganhos.";
 
   return (
     <div
@@ -215,7 +215,7 @@ export function ProfileRankingOverview({
           })()}
           <p className="text-xs text-slate-500 dark:text-nvu-muted mt-2">
             {!summary.comparableCurrency
-              ? "Moedas não comparáveis; classificação ordenada por viagens."
+              ? "Classificação por ganhos; viagens só desempatam."
               : summary.gapToNext === 0
               ? "Empate em ganhos. A posição segue o desempate do ranking."
               : "Diferença de ganhos para igualar este participante."}

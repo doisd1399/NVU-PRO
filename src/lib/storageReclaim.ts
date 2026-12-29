@@ -11,7 +11,7 @@ export type ReclaimStorage = Pick<Storage, "getItem" | "setItem"> & Partial<Pick
 /** Prefixos de chaves que são apenas cache e podem ser baixados/calculados de novo. */
 export const REBUILDABLE_PREFIXES = [
   "nvu.instant.v1.", "nvu.persisted.v2.driver-trips.", "nvu.persisted.v2.active-operation.", "nvu.trips.v2:",
-  "nvu.session.page.v1:", "nvu.ranking.snapshot.v4.", "nvu-ranking-image:v1:", "nvu-ranking-premium-v1:",
+  "nvu.session.page.v1:", "nvu.ranking.snapshot.v4.", "nvu.ranking.snapshot.v5.", "nvu-ranking-image:v1:", "nvu-ranking-premium-v1:",
   "nvu:pro-cities:v1:", "nvu-vehicle-photo-poster:", "nvu-management-v1:", "nvu-senior-monthly-v1:", "nvu-senior-catalog-v1:",
   "nvu.public.simulators.", "nvu.public.companies.",
 ] as const;
