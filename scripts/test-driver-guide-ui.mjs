@@ -256,12 +256,12 @@ async function changePhoto(page) {
   const other = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 640; c.height = 400; const x = c.getContext("2d"); x.fillStyle = "#c02020"; x.fillRect(0, 0, 640, 400); return c.toDataURL("image/png"); });
   await set(page, { src: other }); await page.waitForTimeout(1500);
   assert.equal(await page.locator(".lg-foto > img").getAttribute("src"), other, "a foto nova fica no lugar da anterior");
-  // A foto aparece com as cores em que foi anexada, nos dois temas e nos três formatos: nada de noite, tom ou desfoque por cima dela.
+  // A foto aparece com as cores em que foi anexada, nos dois temas e nos três formatos, só 14% mais escura para a estrela se destacar.
   for (const dark of [true, false]) for (const [format, width, height, x, y] of [["d", 1440, 820, .7, .4], ["v", 412, 800, .5, .38], ["h", 900, 400, .25, .5]]) {
     await page.setViewportSize({ width, height }); await set(page, { format });
     await page.evaluate(dark => { document.documentElement.classList.toggle("dark", dark); window.dispatchEvent(new CustomEvent("nvu:theme-change", { detail: dark ? "dark" : "light" })); }, dark); await page.waitForTimeout(700);
     const shot = (await page.screenshot({ type: "png" })).toString("base64"), color = await page.evaluate(async ([data, x, y]) => { const i = new Image(); i.src = "data:image/png;base64," + data; await i.decode(); const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const g = c.getContext("2d"); g.drawImage(i, 0, 0); return [...g.getImageData(Math.round(i.width * x), Math.round(i.height * y), 1, 1).data].slice(0, 3); }, [shot, x, y]);
-    assert(color.every((v, n) => Math.abs(v - [192, 32, 32][n]) <= 14), `foto fiel ${dark ? "escuro" : "claro"} ${format}: ${color}`);
+    assert(color.every((v, n) => Math.abs(v - [192, 32, 32][n] * .86) <= 8), `foto fiel ${dark ? "escuro" : "claro"} ${format}: ${color}`);
   }
   if (process.env.NVU_SHOTS) await page.screenshot({ path: path.join(process.env.NVU_SHOTS, "trocada.png") });
   await set(page, { src: photo }); await page.waitForSelector(".nvu-lg[data-live]", { state: "attached" });

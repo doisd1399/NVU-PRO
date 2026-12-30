@@ -134,9 +134,9 @@ export type GuideStage = ReturnType<typeof createGuideStage>;
 
 export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial: GuideState, firstPhoto = "") {
   let S: GuideState = { ...initial };
-  let W = 1, H = 1, Z = 1, K = 1, quality = 1, light = false;
+  let W = 1, H = 1, Z = 1, K = 1, light = false;
   let alive = true, scene: GuideScene | null = null, hasPhoto = false, live = false;
-  let frame = 0, last = 0, tick = 0, T = 0, jump = true, dirty = true, need = 3, acted = 0;
+  let frame = 0, last = 0, tick = 0, beat = .016, resize = false, T = 0, jump = true, dirty = true, need = 3, acted = 0;
   let focus = "", demo = 0, patrol = 0, nextPatrol = 3.5, script: Script | null = null, departed: (() => void) | null = null;
   const holder = acquire();
   let aspect = aspects.get(firstPhoto) || 0;
@@ -169,9 +169,12 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     resolution();
     dirty = true; jump = true;
   }
+  /* No celular a cena só mostra a foto nítida em Explorar. Nas outras telas ela desenha a estrela, os vidros e um fundo desfocado
+     ou em movimento: menos pontos, a mesma imagem e quadros bem mais leves. */
   function resolution() {
+    resize = false;
     const dpr = Math.min(window.devicePixelRatio || 1, 3) * Z;
-    K = Math.min(dpr, Math.sqrt((coarse() ? 2.3e6 : 3.8e6) / (W * H))) * quality;
+    K = Math.min(dpr, Math.sqrt((!coarse() ? 3.8e6 : S.screen === "explorar" ? 2.3e6 : S.screen === "partida" ? 1.05e6 : 1.5e6) / (W * H))) * rate().quality;
     if (scene) scene.size(Math.round(W * K), Math.round(H * K));
   }
   function box(e: Element | null): Box | null {
@@ -221,6 +224,8 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     need = Math.max(need, 2);
     place();
   }
+  /** Altura das faixas em que o alto e o pé da foto se dissolvem no ambiente. */
+  const melt = () => S.format === "d" ? [96, 84] : [92, 70];
   /** A foto da página no mesmo lugar e recorte da foto da cena: ao sair da tela inicial, a câmera parte exatamente dela. */
   function place() {
     const host = root.style, h = S.format === "h", px = (v: number) => `${(v * Z).toFixed(1)}px`;
@@ -230,6 +235,8 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     // Janela do Painel, com o canto do vidro, nas medidas da própria foto.
     const [jx, jy, jr, jb] = [win[0] - photo[0], win[1] - photo[1], win[0] + win[2] - photo[0], win[1] + win[3] - photo[1]];
     host.setProperty("--corte", h ? `polygon(${px(jx + 20)} ${px(jy)}, ${px(jr)} ${px(jy)}, ${px(jr)} ${px(jb)}, ${px(jx)} ${px(jb)}, ${px(jx)} ${px(jy + 20)})` : "none");
+    melt().forEach((v, n) => host.setProperty(["--dsa", "--dsp"][n], px(v)));
+    host.setProperty("--ti", px(Math.max(0, photo[1] - 45)));
     host.setProperty("--topo", px(Math.abs(clear[3]) * 1.75));
     host.setProperty("--tl", px(text));
     // Painel deitado: o vidro que segura a foto e os dados.
@@ -301,7 +308,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     else if (S.screen === "modo") F = [F[0] - F[2] * .04, F[1] - F[3] * .04, F[2] * 1.08, F[3] * 1.08];
     else if (S.screen === "bolha" && S.format !== "v") F = [F[0] - W * .28, F[1], F[2], F[3]];
     else if (S.screen === "partida") { const e = explorePhoto, m = S.format === "v" ? .42 : .5, z = 1 + (a.zoom || 0) * .10; F = [-(e[2] * z - W) * m, e[1] - e[3] * (z - 1) * .5, e[2] * z, e[3] * z]; }
-    G.foto = !G.foto || still ? [...F] : G.foto.map((v, n) => lerp(v, F[n], 1 - Math.exp(-dt * (S.screen === "explorar" && G.exp > .95 ? 9 : 4.2))));
+    G.foto = !G.foto || still ? [...F] : G.foto.map((v, n) => lerp(v, F[n], 1 - Math.exp(-dt * (S.screen === "explorar" && G.exp > .95 ? 9 : 4.2)))).map((v, n) => Math.abs(v - F[n]) < .2 ? F[n] : v); // parou: a cena volta a ler a foto pronta
     const on = [panel && S.screen === "casa", S.screen === "modo", S.screen === "modo", S.screen === "bolha", S.screen === "bolha"];
     for (let n = 0; n < 5; n++) {
       const b = R["p" + n], shown = +(on[n] && Boolean(b));
@@ -333,8 +340,9 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
   let titleLit = false;
   function draw() {
     if (!scene || !hasPhoto) return;
+    const inside = 1 - G.lente, [above, below] = melt().map(v => v * inside / G.foto![3]);
     scene.draw({
-      w: W, h: H, k: holder.canvas.width / W, t: T % 900, foto: G.foto!, dia: G.dia, wipe: G.wipe,
+      w: W, h: H, k: holder.canvas.width / W, t: T % 900, foto: G.foto!, borda: [above, below], corre: S.screen === "partida", dia: G.dia, wipe: G.wipe,
       clear: [clear[0], clear[1], clear[2], clear[3] * (1 + Math.min(G.foco * 3.2, 1) * (S.format !== "v" || S.day ? .35 : .75))], foco: G.foco,
       win, winF: [win[2] * .20, .5], txt: text, lente: G.lente, pl: G.pl, plA: G.plA, e: E, onda: G.onda, farol: G.farol, vel: G.vel, exp: G.exp, tr: trail.flat(), espelho: G.espelho, veu: G.veu,
     });
@@ -349,28 +357,39 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     if (!scene || !hasPhoto || document.hidden || S.paused && need <= 0 || isPagerActive()) return;
     if (calm()) { if (need <= 0 && !dirty) return; }
     tick++;
-    const idle = coarse() || light, busyNow = script || S.busy || patrol > 0 || ms - acted < 1500 || S.screen === "explorar" || S.screen === "partida";
+    // Tela de 120 Hz ou mais: 60 quadros certos em vez de um ritmo que o aparelho não sustenta.
+    beat = beat * .9 + Math.min(raw, .05) * .1;
+    if (beat < .0095 && coarse() && tick % 2) { carry += raw; return; }
+    const idle = coarse() || light, busyNow = script || !light && showing() || S.busy || patrol > 0 || ms - acted < 1500 || S.screen === "explorar" || S.screen === "partida";
     if (idle && !busyNow && need <= 0 && raw < .022 * 1.2 && tick % 2) { carry += raw; return; }
     need--;
+    if (resize) resolution();
     step(Math.min(raw + carry, .05), ms / 1000); carry = 0; draw();
     pace(raw);
   }
+  /** Telas em que a estrela é o assunto: ela nunca cai para 30 quadros enquanto houver resolução para ceder. */
+  const showing = () => S.screen === "modo" || S.screen === "bolha" || S.screen === "partida";
+  type Rate = { quality: number; mean: number; frames: number; before: number; settled: boolean };
+  const newRate = (): Rate => ({ quality: 1, mean: .016, frames: 0, before: 0, settled: false });
+  const rates = { page: newRate(), show: newRate() };
+  function rate() { return showing() ? rates.show : rates.page; }
   /**
-   * Quadros atrasados: primeiro a cena passa a 30 por segundo, sem perder nitidez. Só se ainda atrasar a resolução desce um
-   * degrau, no máximo até 80% no celular e 90% no computador (abaixo disso a foto aparece borrada), e volta ao total quando descer não ajudou (o limite era da tela ou de outro programa).
+   * Quadros atrasados. Na página, primeiro a cena passa a 30 por segundo, sem perder nitidez; só se ainda atrasar a resolução desce
+   * um degrau, no máximo até 80% no celular e 90% no computador. No Modo PRO é o contrário: o movimento fica inteiro e quem cede,
+   * logo, é a resolução (até 60%). Nos dois casos ela volta ao total quando descer não ajudou (o limite era da tela ou de outro programa).
    */
-  let mean = .016, calmFrames = 0, before = 0, settled = false;
   function pace(raw: number) {
-    if (raw >= .3 || settled) return;
-    mean = mean * .95 + raw * .05;
-    if (++calmFrames < 60) return;
-    if (before) { calmFrames = 0; if (mean > before * .85) { quality = 1; settled = true; resolution(); draw(); } before = 0; return; }
-    if (mean < .024) return;
-    calmFrames = 0;
-    if (!light) { light = true; return; }
-    const floor = coarse() ? .8 : .9;
-    if (quality <= floor + .001) { settled = true; return; }
-    before = mean; quality = Math.max(floor, quality - .1); resolution(); draw();
+    const r = rate(), show = r === rates.show, weight = show ? .1 : .05;
+    if (raw >= .3 || r.settled) return;
+    r.mean += (raw - r.mean) * weight;
+    if (++r.frames < (show ? 24 : 60)) return;
+    if (r.before) { r.frames = 0; if (r.mean > r.before * .88) { r.quality = 1; r.settled = true; resolution(); draw(); } r.before = 0; return; }
+    if (r.mean < (show ? .021 : .024)) return;
+    r.frames = 0;
+    if (!show && !light) { light = true; return; }
+    const floor = show ? .6 : coarse() ? .8 : .9;
+    if (r.quality <= floor + .001) { r.settled = true; light = true; return; }
+    r.before = r.mean; r.quality = Math.max(floor, r.quality - (show ? .2 : .1)); resolution(); draw();
   }
   let carry = 0;
 
@@ -477,7 +496,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
       const before = S; S = { ...next };
       dirty = true; need = Math.max(need, 3);
       if (before.format !== S.format) relayout();
-      if (before.screen !== S.screen) { focus = ""; wake(); if (S.screen === "explorar") { delete root.dataset.moved; aim.x = .5; aim.y = S.format === "v" ? .42 : .45; } if (S.screen === "partida") depart(); else if (before.screen === "partida") { script = null; G.farol = [0, 0]; } }
+      if (before.screen !== S.screen) { resize = true; focus = ""; wake(); if (S.screen === "explorar") { delete root.dataset.moved; aim.x = .5; aim.y = S.format === "v" ? .42 : .45; } if (S.screen === "partida") depart(); else if (before.screen === "partida") { script = null; G.farol = [0, 0]; } }
       if (before.day !== S.day) { wake(); G.dia = calm() ? [+S.day, +S.day] : [+before.day, +S.day]; G.wipe = [E.x, E.y, 0]; G.wt = 0; }
     },
     /** A estrela percorre o trecho recém-entregue e ele acende quando ela chega ao fim. */

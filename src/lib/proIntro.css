@@ -1,9 +1,9 @@
 /* Introdução do Modo PRO nas telas sem a cena: a estrela carrega, acende e solta o anel. Só transformações e opacidade. */
 .nvu-pro-intro { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at 50% 46%,#14383a,#081011 62%); animation: nvu-pi-in .25s ease-out both; }
 .nvu-pro-intro.is-out { opacity: 0; transition: opacity .3s ease-in; }
-.nvu-pro-intro > * { grid-area: 1 / 1; }
+.nvu-pro-intro > * { grid-area: 1 / 1; will-change: transform, opacity; }
 .nvu-pro-intro > img { width: min(52vmin,320px); height: auto; animation: nvu-pi-star 2.7s cubic-bezier(.3,.1,.2,1) both; }
-.nvu-pro-intro > b { width: min(90vmin,560px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle,rgba(190,255,250,.75),rgba(25,227,214,.25) 32%,transparent 66%); mix-blend-mode: screen; animation: nvu-pi-flash 2.7s ease-out both; }
+.nvu-pro-intro > b { width: min(90vmin,560px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle,rgba(190,255,250,.75),rgba(25,227,214,.25) 32%,transparent 66%); animation: nvu-pi-flash 2.7s ease-out both; }
 .nvu-pro-intro > u { width: min(40vmin,260px); aspect-ratio: 1; border: 3px solid #58f5ea; border-radius: 50%; animation: nvu-pi-ring 2.7s cubic-bezier(.15,.6,.3,1) both; }
 .nvu-pro-intro > i { width: min(70vmin,430px); aspect-ratio: 1; border: 1.5px solid rgba(88,245,234,.6); border-top-color: transparent; border-radius: 50%; animation: nvu-pi-orbit 2.7s cubic-bezier(.4,0,.2,1) both; }
 .nvu-pro-intro > i + i { --t: 38deg; --f: .3; }

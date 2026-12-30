@@ -15,6 +15,8 @@ precision highp float;precision highp int;
 uniform sampler2D T;uniform vec2 uRes;uniform float uK,uTime,uLod;
 uniform vec4 uFoto;           // x,y,w,h da foto na tela
 uniform vec4 uClear;          // x0,x1: onde a foto surge na horizontal; y1: fim do reflexo; w: altura do véu do topo (negativa: escuro nos dois temas)
+uniform float uCorre;         // 1: a foto corre na tela, contas mais leves
+uniform vec2 uBorda;          // faixas em que o alto e o pé da foto se dissolvem (0: sem dissolver)
 uniform vec2 uDia;uniform vec3 uWipe; // tema de/para e o círculo de luz da troca
 uniform float uFoco;          // 0 nítido .. 1 desfocado (escolha do modo)
 uniform vec3 uBgN,uBgD,uSfN,uSfD;
@@ -33,20 +35,29 @@ vec3 nitida(vec2 uv){vec2 n=vec2(textureSize(T,0)),s=uv*n,c=floor(s-.5)+.5,f=s-c
     +vec4(textureLod(T,vec2(a.x,m.y),0.).rgb,1.)*w0.x*w.y+vec4(textureLod(T,vec2(b.x,m.y),0.).rgb,1.)*w3.x*w.y;
   vec3 k=clamp(r.rgb/r.a,0.,1.);return k*k;}
 float dia(vec2 p){float r=length(p-uWipe.xy);return mix(uDia.x,uDia.y,SS(uWipe.z+40.,uWipe.z-140.,r));}
-/* cor crua do lugar em p: x fora da foto espelha e desfoca; abaixo da foto vira reflexo no chão molhado */
+/* cor crua do lugar em p: x fora da foto espelha e desfoca. Em cima e embaixo a foto se dissolve na própria cor da borda, muito
+   desfocada e esticada: não há linha onde ela acaba nem imagem repetida ao contrário. */
+float kB;vec3 cB;
+float pe(float y){return uBorda.y>0.?SS(1.-uBorda.y,1.+uBorda.y*.3,y):SS(1.,1.012,y);}
 vec3 lugar(vec2 p,float l,out float chao){
   vec2 uv=(p-uFoto.xy)/uFoto.zw;float ox=max(max(-uv.x,uv.x-1.),0.);l+=SS(0.,.2,ox)*5.;
-  float d=uv.y-1.;chao=SS(0.,.012,d);
-  if(d>0.){float w=ns(vec2(p.x*.018,p.y*.11-uTime*.5))-.5,w2=ns(vec2(p.x*.05+3.,p.y*.26+uTime*.35))-.5;
-    uv.x+=(w*.6+w2*.4)*(.004+d*.075);uv.y=1.-d*.92+(w2*.018)*min(d*9.,1.);l+=1.1+d*5.5;}
-  if(uv.y<.012){float a=.012-uv.y;l=max(l,min(a*18.,4.6));uv.y=.012+.026*(1.-exp(-a*20.));} // a primeira linha fica de fora: borda clara de print virava um risco
-  return foto(uv,l);}
+  chao=pe(uv.y);float a=uBorda.x-uv.y,b=uv.y-1.+uBorda.y;kB=max(uBorda.x>0.?SS(0.,uBorda.x,a):step(uv.y,0.),uBorda.y>0.?SS(0.,uBorda.y,b):step(1.,uv.y));
+  vec3 c=vec3(0);if(kB<1.)c=foto(clamp(uv,vec2(-9.,.004),vec2(9.,.996)),l);cB=c;
+  if(kB>0.){float v=a>0.?.07+a*.125:.93-max(b,0.)*.125;cB=vec3(0);
+    if(uCorre>.5)cB=(foto(vec2(uv.x-.13,v),7.)+foto(vec2(uv.x,v),7.)*2.+foto(vec2(uv.x+.13,v),7.))*.25;
+    else{for(int i=-3;i<=3;i++){float x=float(i)*.067;cB+=foto(vec2(uv.x+x,v),6.4)*exp(-x*x/.0173);}cB/=3.445;}c=mix(c,cB,kB);}
+  return c;}
+/* o que o cristal reflete: a foto ao redor dele, já desfocada (uma leitura só) */
+vec3 perto(vec2 p){return foto(clamp((p-uFoto.xy)/uFoto.zw,vec2(-9.,.01),vec2(9.,.99)),3.4);}
 /* noite e dia do que não é foto: chão molhado e reflexos no cristal */
 vec3 clima(vec3 c,float D){float l=luz(c);float q=SS(.50,.95,c.r)*SS(.10,.42,c.r-c.b);
   vec3 n=pow(max(c,0.),vec3(1.12))*vec3(.25,.325,.35)+c*q*2.5;vec3 m=max(mix(vec3(l),c,1.20)*vec3(1.30,1.27,1.22),0.);return mix(n,m,D);}
 vec3 saida(vec3 c,vec2 p){c=c/(1.+max(max(c.r,c.g),c.b)*.12);c=sqrt(max(c,0.));return c+(h1(p+fract(uTime))-.5)/170.;}
 `;
+/** Quanto da luz da foto fica: a mesma medida de --som em DriverGuide.css. */
+const DIM = .86;
 const FS_MUNDO = COMUM + `
+#define SOMBRA ${DIM.toFixed(3)}
 uniform float uNit,uRas;uniform float uTxt;uniform vec4 uWin;uniform vec2 uWinF;uniform float uLente;      // janela nítida da prévia 1
 uniform vec4 uPl[5];uniform vec3 uPlA[5];    // painéis: opacidade, realce, pista
 uniform vec3 uS;uniform float uSI,uSR;       // estrela: posição, raio; intensidade; alcance
@@ -73,48 +84,49 @@ vec4 sobre(vec3 B,vec3 S){B=clamp(sqrt(max(B,0.)),0.,1.);S=clamp(sqrt(max(S,0.))
   return vec4(clamp(S-B*(1.-a),0.,a),a);}
 void main(){
   vec2 p=vec2(gl_FragCoord.x,uRes.y*uK-gl_FragCoord.y)/uK,p0=p;
-  if(uVeu<=0.&&uModo!=1&&uOnda.w<=.001&&uRas<=.004&&uFarol.y<=.001&&length(p-uS.xy)>uSR*3.4&&(p.y<uFoto.y+uFoto.w-3.||abs(p.x-uS.x)>(uS.z*.55+5.)*3.+12.)){o=vec4(0);return;}
+  if(uVeu<=0.&&uModo!=1&&uOnda.w<=.001&&uRas<=.004&&uFarol.y<=.001&&length(p-uS.xy)>uSR*3.4&&(p.y<uFoto.y+uFoto.w-70.||abs(p.x-uS.x)>(uS.z*1.6+16.)*2.6)){o=vec4(0);return;}
   float D=dia(p),an=0.;
   if(uOnda.w>.001){an=exp(-qd((length(p-uOnda.xy)-uOnda.z)/26.))*uOnda.w;p+=normalize(p-uOnda.xy+.01)*an*-16.;}
   float ch;vec2 uv=(p-uFoto.xy)/uFoto.zw;
   float vx=mix(SS(uClear.x,uClear.y,p.x),1.,uExp);
   float lente=0.;if(uLente>.001){lente=SS(1.,-1.,caixa(p,uWin,20.));vec2 wf=uWin.xy+uWin.zw-p;lente*=SS(0.,uWinF.x,wf.x)*SS(0.,uWinF.y,wf.y);}
   float des=max(uFoco*4.2,uLente*(1.-lente)*4.6)+SS(0.,.05,-uv.x)*(1.-uLente)*3.5; // a foto fica nítida inteira; só o espelhado fora dela desfoca
-  vec3 cru;if(uModo==2&&uv.y<1.){ch=0.;cru=texelFetch(uBase,ivec2(gl_FragCoord.xy),0).rgb;cru*=cru;}else{
+  vec3 cru;if(uModo==2&&uv.y<1.){ch=pe(uv.y);cru=texelFetch(uBase,ivec2(gl_FragCoord.xy),0).rgb;cru*=cru;}else{
   cru=lugar(p,des,ch);
   /* nitidez: devolve o detalhe que a ampliação da foto apaga; some onde a cena está desfocada */
-  float nit=uNit*SS(.5,.0,des);if(nit>.01&&uv.y<1.&&uv.y>.012&&uv.x>0.&&uv.x<1.){if(uLod<.01&&des<.01)cru=nitida(uv);vec3 a=sqrt(cru);a=max(a+clamp(a-sqrt(foto(uv,1.15)),-.12,.12)*nit,0.);cru=a*a;}}
+  float nit=uNit*SS(.5,.0,des);if(nit>.01&&uv.y<1.&&uv.y>.012&&uv.x>0.&&uv.x<1.){if(uLod<.01&&des<.01)cru=nitida(uv);vec3 a=sqrt(cru);a=max(a+clamp(a-sqrt(foto(uv,1.15)),-.12,.12)*nit,0.);cru=mix(a*a,cB,kB);}}
   if(uModo==1){o=vec4(sqrt(cru),1.);return;}
-  /* A foto do motorista aparece como ele anexou: mesmas cores e mesma luz. O clima da cena só entra no chão, logo abaixo dela. */
+  /* A foto do motorista aparece como ele anexou, só um pouco mais escura (o mesmo tanto da página) para a estrela se destacar.
+     O clima da cena só entra no chão, logo abaixo dela. */
   float solo=max(ch,SS(uFoto.y+uFoto.w-90.,uFoto.y+uFoto.w,p.y)*(1.-uExp));
-  vec3 c=cru,lz=vec3(0);if(solo>0.)c=mix(cru,clima(cru,D),solo); // lz: só a luz da estrela e dos faróis
+  vec3 c=cru,lz=vec3(0);if(solo>0.)c=mix(cru,clima(cru,D),solo);c*=mix(SOMBRA*SOMBRA,1.,ch); // lz: só a luz da estrela e dos faróis
   float mol;
   vec3 bg=mix(uBgN,uBgD,D);
   /* luz da estrela sobre a foto: relevo tirado da própria imagem, serve para qualquer veículo */
   vec3 L=vec3(uS.xy-p,uSR*.42);float ds=length(L);L/=ds;
   float at=uSR*uSR/(ds*ds*1.0+uSR*uSR*.12);at*=SS(uSR*3.4,uSR*.6,ds);
   float for_=uSI*(1.-ch*.75)*mix(1.,.10,D);
-  if(at*for_>.004){
+  if(at*for_>.004){vec3 N=vec3(0,0,1);if(des<2.&&uCorre<.5){ // desfocada ou correndo, a foto não tem relevo que se perceba
   vec2 e=vec2(2.2/uFoto.z,0);float l0=max(1.,des);
   float gx=luz(foto(clamp(uv+e.xy,0.,1.),l0))-luz(foto(clamp(uv-e.xy,0.,1.),l0)),gy=luz(foto(clamp(uv+e.yx*2.1,0.,1.),l0))-luz(foto(clamp(uv-e.yx*2.1,0.,1.),l0));
-  vec3 N=normalize(vec3(-gx*2.6,-gy*2.6,1.));
+  N=normalize(vec3(-gx*2.6,-gy*2.6,1.));}
   float df=max(dot(N,L),0.),sp=pow(max(dot(reflect(-L,N),vec3(0,0,1)),0.),22.);
   vec3 cor=mix(vec3(.62,1.,.96),vec3(1.,1.,.98),uExp*.75);
   lz+=cru*cor*df*at*for_*.36+cor*sp*at*for_*.035*(.3+luz(cru));}
   /* faróis varrendo a cena na partida */
   if(uFarol.y>.001){float fx=p.x-uFarol.x;float fa=SS(0.,-90.,fx)*uFarol.y,fb=exp(-qd(fx/70.))*uFarol.y;
   lz+=cru*(fa*.34+fb*.55)*mix(1.,.25,D)*(1.-ch*.5)+vec3(.55,1.,.97)*fb*.05;}
-  /* chão: reflexo que se perde, risco de luz da estrela no asfalto molhado */
+  /* chão: a cor do piso que se perde e um clarão suave da estrela nele */
   float sol=uFoto.y+uFoto.w;
   if(ch>0.){vec3 piso=mix(foto(vec2(uv.x,.985),5.5)*vec3(.09,.13,.145),bg*1.0,D*.9);
   float me=SS(0.,.30,uv.y-1.);mol=mix(mix(.86,.97,D),mix(.50,.18,D),me);c=mix(c,c*mol+piso*(1.-mol),ch);lz*=mix(1.,mol,ch);}
-  if(p.y>sol-3.){float rr=ns(vec2(p.x*.06,p.y*.2-uTime*.8))-.5;
-  float ris=exp(-qd((p.x-uS.x+rr*22.)/(uS.z*.55+5.)))*exp(-max(p.y-sol,0.)/(uSR*.7))*SS(sol-3.,sol+16.,p.y);
-  lz+=vec3(.35,.98,.92)*ris*uSI*mix(.30,.05,D)*(.55+rr);}
+  if(p.y>sol-70.){
+  float ris=exp(-qd((p.x-uS.x)/(uS.z*1.6+16.)))*exp(-max(p.y-sol,0.)/(uSR*.7))*SS(sol-70.,sol+50.,p.y)*exp(-qd((uS.y-sol)/80.));
+  lz+=vec3(.35,.98,.92)*ris*uSI*mix(.05,.02,D);}
   /* de dia o chão continua por baixo do texto, como à noite: em vez de sumir, ele clareia (o texto é escuro) */
   vD=D;vBg=bg;vLen=lente;vFim=mix(SS(uClear.z,sol-4.,p.y),1.,uExp);vVis=mix(mix(.10,1.,vx),1.,uExp);vEsc=step(uClear.w,0.);float dt=D*(1.-vEsc);
-  vLei=SS(uTxt-mix(70.,24.,vEsc),uTxt+mix(8.,40.,vEsc),p.y)*D*(1.-uExp)*(1.-uLente);
-  float alto=clamp(1.-p.y/(abs(uClear.w)*mix(1.75,1.3,dt)),0.,1.);vTopo=alto*alto*(3.-2.*alto)*mix(mix(.93,.66,dt),.92,min(uFoco*3.2,1.))*(1.-uExp*.45)*(1.-lente);
+  vLei=SS(uTxt-mix(70.,64.,vEsc),uTxt+mix(8.,44.,vEsc),p.y)*D*(1.-uExp)*(1.-uLente);
+  float ini=(1.-uLente)*max(uFoto.y-45.,0.),alto=clamp(1.-(p.y-ini)/max(abs(uClear.w)*mix(mix(1.5,1.75,vEsc),1.3,dt)-ini,60.),0.,1.);vTopo=alto*alto*(3.-2.*alto)*mix(.93,.92,min(uFoco*3.2,1.))*(1.-uExp*.45)*(1.-lente);
   vPe=1.-.48*SS(uTxt+8.,uTxt+64.,p.y)*(1.-D)*(1.-uExp)*(1.-uFoco);
   vec3 B=uVeu<1.?veus(c):vec3(0),S;c=veus(c+lz);S=c;
   /* rastro */
@@ -165,7 +177,7 @@ float Dg;
 vec3 ceu(vec3 d,vec2 p){ /* d em espaço da tela: x direita, y cima, z para dentro */
   float a=SS(.86,.95,dot(d,normalize(vec3(-.62,.60,-.50)))),b=SS(.17,.09,abs(d.x-.66))*SS(.95,.5,abs(d.y)),
         c=SS(.90,.97,dot(d,normalize(vec3(-.2,-.86,.45)))),e=SS(.10,.03,abs(d.y+d.x*.35-.30))*SS(.2,.8,d.z);
-  float ch;vec3 w=clima(lugar(p+vec2(d.x,-d.y)*uR*2.4,3.4,ch),Dg);
+  vec3 w=clima(perto(p+vec2(d.x,-d.y)*uR*2.4),Dg);
   vec3 n=w*1.5+vec3(4.2,4.6,4.6)*a+vec3(1.5,2.6,2.6)*b+vec3(.1,1.6,1.5)*c+vec3(.5,2.4,2.3)*e+vec3(.004,.03,.03);
   vec3 g=mix(w,vec3(.86,.89,.89),.45)*(.62+.45*d.y)+vec3(1.1)*a+vec3(.55,.62,.62)*b-vec3(.36,.24,.22)*SS(.12,.0,abs(d.x+.42))+vec3(.0,.28,.26)*c;
   return mix(n,max(g,0.),Dg);}
@@ -173,9 +185,12 @@ void main(){
   vec2 px=vec2(gl_FragCoord.x,uRes.y*uK-gl_FragCoord.y)/uK;vec2 p=(px-uC)/uR;p.y=-p.y;
   if(uEspelho>.5){p.y=-p.y;p.x+=(ns(vec2(p.x*3.,px.y*.13-uTime*1.4))-.5)*.16*(1.+p.y*-.4);}
   Dg=dia(uC);float len=length(p);
+  if(len>4.){o=vec4(0);return;}
+  /* o cristal cabe numa esfera: fora dela só há anéis e brilho, e os raios nem são calculados */
+  float esf=1.03*(1.+uAbre);bool dentro=len<esf*6./sqrt(36.-esf*esf);
   vec3 O=vec3(0,0,-6),R=normalize(vec3(p,6.));vec3 ro=uM*O,rd=uM*R;
   float best=1e4;int bk=-1;vec3 bn=vec3(0),bro=vec3(0),brd=vec3(0);float btf=0.;vec3 bnf=vec3(0);mat3 bA=mat3(1);
-  for(int k=0;k<4;k++){mat2 q=rt(float(k)*1.5707963);vec3 a=ro,b=rd;a.xy=q*a.xy;b.xy=q*b.xy;a.y-=uAbre;
+  if(dentro)for(int k=0;k<4;k++){mat2 q=rt(float(k)*1.5707963);vec3 a=ro,b=rd;a.xy=q*a.xy;b.xy=q*b.xy;a.y-=uAbre;
     float s=uTor*(k%2==0?1.:-1.);mat2 tw=rt(s);a.xz=tw*a.xz;b.xz=tw*b.xz;
     float tn,tf;vec3 nn,nf;if(corta(a,b,tn,tf,nn,nf)&&tn<best&&tn>0.){best=tn;bk=k;bn=nn;bro=a;brd=b;btf=tf;bnf=nf;}}
   vec3 col=vec3(0);float al=0.;
@@ -187,7 +202,7 @@ void main(){
     v=rl;v.xz=ti*v.xz;v.xy=qi*v.xy;v=Mi*v;vec3 refl=ceu(v,px);
     float fr=.055+.945*pow(clamp(1.-dot(-brd,bn),0.,1.),5.);
     vec3 d=refract(brd,bn,1./1.55),q=h-bn*1e-4;vec3 ab=mix(vec3(2.9,.16,.26),vec3(1.55,.16,.20)*(1.+1.1*SS(46.,22.,uR)),Dg),T3=vec3(1),dn=vec3(0);float nuc=0.;
-    for(int i=0;i<5;i++){float tn,tf;vec3 nn,nf;corta(q,d,tn,tf,nn,nf);tf=max(tf,0.);
+    for(int i=0;i<5;i++){if(luz(T3)<.02)break;float tn,tf;vec3 nn,nf;corta(q,d,tn,tf,nn,nf);tf=max(tf,0.);
       vec3 cc=vec3(0,-uAbre*.55,0)-q;float tc=clamp(dot(cc,d),0.,tf);float dc=length(cc-d*tc);nuc+=exp(-dc*dc*26.)*luz(T3)*(i==0?1.:.6);
       T3*=exp(-ab*tf);q+=d*tf;
       vec3 r=refract(d,-nf,1.53),g=refract(d,-nf,1.56),b=refract(d,-nf,1.60);
@@ -201,7 +216,7 @@ void main(){
     col=mix(dn,refl,fr);if(Dg>.01){float cl=luz(max(col,0.));vec3 cd=mix(vec3(.0,.13,.16),vec3(.02,.60,.60),SS(.03,.30,cl));cd=mix(cd,vec3(.30,.98,.94),SS(.24,.62,cl));cd=mix(cd,vec3(1.),SS(.75,1.5,cl));col=mix(col,mix(col,cd,.85),Dg);}float fio=SS(.020,.002,ed);col+=mix(vec3(.55,1.5,1.42),vec3(.9),Dg)*fio*.55;
     al=1.;}
   /* anéis de giroscópio: passam na frente e atrás do cristal */
-  if(uAneis>.003)for(int i=0;i<2;i++){float f=float(i),an=uTime*(i==0?.35:-.27)+f*1.9;vec3 n=normalize(vec3(sin(an)*.55,.86,cos(an)*.42-(.22+f*.1)));
+  if(uAneis>.003&&len<2.3)for(int i=0;i<2;i++){float f=float(i),an=uTime*(i==0?.35:-.27)+f*1.9;vec3 n=normalize(vec3(sin(an)*.55,.86,cos(an)*.42-(.22+f*.1)));
     float t=-dot(O,n)/dot(R,n);vec3 q=O+R*t;float r=length(q),ra=mix(.7,1.34+f*.24,uAneis);vec3 u=normalize(cross(n,vec3(.2,.1,1))),w=cross(n,u);float a=atan(dot(q,w),dot(q,u))/6.2831853;
     float fw=1.6/(uR*uK)+.004;float li=SS(fw+.010,fw*.2,abs(r-ra));float com=pow(fract(a+uTime*(i==0?.16:-.12)*(1.+uCarga*5.)),7.);if(i==1)com=pow(1.-fract(a+uTime*.12*(1.+uCarga*5.)),7.);
     float tk=SS(.45,.5,abs(fract(a*24.)-.5))*SS(.055,.05,abs(r-ra-.05))*.35;float oc=(bk>=0&&best<t)?.10:1.;float lo=uAneis*oc*mix(.55,1.,SS(.6,-.8,q.z));
@@ -229,6 +244,10 @@ export type GuideFrame = {
   w: number; h: number; k: number; t: number; foto: number[]; dia: number[]; wipe: number[]; clear: number[]; foco: number;
   win: number[]; winF: number[]; txt: number; lente: number; pl: Float32Array; plA: Float32Array; e: GuideStarState;
   onda: number[]; farol: number[]; vel: number; exp: number; tr: number[]; espelho: number;
+  /** Faixas em que o alto e o pé da foto se dissolvem, em fração da altura dela. */
+  borda: number[];
+  /** A foto está correndo na tela: nitidez extra e relevo não aparecem e custam caro. */
+  corre: boolean;
   /** 0: só a estrela e a luz, sobre a foto da página; 1: a cena inteira. */
   veu: number;
 };
@@ -309,7 +328,7 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
   const base = gl.createTexture(), target = gl.createFramebuffer();
   let baseKey = "", lastKey = "", photoVersion = 0, baseSize = "";
   const still = (s: GuideFrame) => {
-    const key = s.onda[3] > .001 ? "" : [canvas.width, canvas.height, photoVersion, s.lente, s.foco, ...s.foto, ...s.win, ...s.winF].map(v => Math.round(v * 200)).join();
+    const key = s.onda[3] > .001 ? "" : [canvas.width, canvas.height, photoVersion, s.lente, s.foco, ...s.borda, ...s.foto, ...s.win, ...s.winF].map(v => Math.round(v * 200)).join();
     const same = Boolean(key) && key === lastKey; lastKey = key;
     if (!same) return 0;
     if (key === baseKey) return 2;
@@ -332,7 +351,7 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
 
   const common = ({ pr, u }: Program, s: GuideFrame) => {
     gl.useProgram(pr);
-    gl.uniform2f(u.uRes, s.w, s.h); gl.uniform1f(u.uK, s.k); gl.uniform1f(u.uTime, s.t); gl.uniform4fv(u.uFoto, s.foto);
+    gl.uniform2f(u.uRes, s.w, s.h); gl.uniform1f(u.uK, s.k); gl.uniform1f(u.uTime, s.t); gl.uniform4fv(u.uFoto, s.foto); gl.uniform2f(u.uBorda, s.borda[0], s.borda[1]); gl.uniform1f(u.uCorre, +s.corre);
     gl.uniform1f(u.uLod, Math.max(0, Math.log2(photoWidth / (s.foto[2] * s.k)) - .35));
     gl.uniform2fv(u.uDia, s.dia); gl.uniform3fv(u.uWipe, s.wipe);
     for (const name in COLORS) if (u[name]) gl.uniform3fv(u[name], COLORS[name]);
@@ -390,7 +409,7 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
       common(world, s);
       let u = world.u;
       gl.uniform4f(u.uBox, 0, 0, s.w, s.h); gl.uniform4fv(u.uWin, s.win); gl.uniform1f(u.uTxt, s.txt); gl.uniform2fv(u.uWinF, s.winF); gl.uniform1f(u.uLente, s.lente);
-      gl.uniform1f(u.uNit, Math.min(.5, Math.max(.15, .15 + (s.foto[2] * s.k / photoWidth - 1) * .7))); let ras = 0; for (let i = 2; i < s.tr.length; i += 3) ras = Math.max(ras, s.tr[i]); gl.uniform1f(u.uRas, ras);
+      gl.uniform1f(u.uNit, s.corre ? 0 : Math.min(.5, Math.max(.15, .15 + (s.foto[2] * s.k / photoWidth - 1) * .7))); let ras = 0; for (let i = 2; i < s.tr.length; i += 3) ras = Math.max(ras, s.tr[i]); gl.uniform1f(u.uRas, ras);
       gl.uniform4fv(u.uPl, s.pl); gl.uniform3fv(u.uPlA, s.plA); gl.uniform3f(u.uS, e.x, e.y, e.r); gl.uniform1f(u.uSI, e.luz); gl.uniform1f(u.uSR, e.alc);
       gl.uniform4fv(u.uOnda, s.onda); gl.uniform2fv(u.uFarol, s.farol); gl.uniform1f(u.uEst, s.vel); gl.uniform1f(u.uExp, s.exp); gl.uniform1f(u.uVeu, s.veu); gl.uniform3fv(u.uTr, s.tr);
       gl.uniform2f(u.uGiro, e.rol, Math.max(.35, Math.cos(e.yaw)));
