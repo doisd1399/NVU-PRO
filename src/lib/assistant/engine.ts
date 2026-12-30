@@ -4,6 +4,7 @@
  * completa certa do catálogo. Não abre assinaturas, não consulta periodicamente e não toca áudio: devolve candidatos
  * que o controlador único de voz revalida e reproduz.
  */
+import { CURRENT_WORK_PATH } from '../driverWork';
 import { CONTEXT_CATALOG, contextVariants, isContextCue, type ContextCueId } from './contextCatalog';
 import { AssistantMemory, type MemoryScope } from './memory';
 import { MILESTONES, isReady, rankScopeKey, selectBusiness, selectDriver, selectRanking, type BusinessFacts, type DriverFacts, type RankFacts } from './selector';
@@ -45,7 +46,7 @@ export type EngineDeps = { now: () => number; online: () => boolean; pendingSync
   /** Categorias que a pessoa deixou ligadas para o que é FALADO (padrão: todas). */ categories?: () => VoiceCategories;
   /** Nome curto de um usuário (motorista/candidato) já carregado pelo app. */ name?: (userId: string) => string };
 
-const ROUTES: Record<'work' | 'ranking' | 'ops' | 'hr' | 'team' | 'partners' | 'wallet', ActionRef> = { work: { path: '/driver/trip' }, ranking: { path: '/ranking' },
+const ROUTES: Record<'work' | 'ranking' | 'ops' | 'hr' | 'team' | 'partners' | 'wallet', ActionRef> = { work: { path: CURRENT_WORK_PATH }, ranking: { path: '/ranking' },
   ops: { path: '/admin/trabalhos-ativos' }, hr: { path: '/admin/fleet', state: { activeTab: 'hr' } }, team: { path: '/admin/fleet', state: { activeTab: 'fleet', activeFleetTab: 'drivers' } },
   partners: { path: '/admin/parcerias' }, wallet: { path: '/admin/parcerias', state: { tab: 'carteira' } } };
 const ACTION_ROUTE: Record<string, ActionRef> = { trabalho_atual: ROUTES.work, operacoes: ROUTES.ops, rh: ROUTES.hr, parcerias: ROUTES.partners, carteira: ROUTES.wallet, ranking: ROUTES.ranking };

@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { OperationSyncNotice } from "../../components/OperationSyncNotice";
 import { DriverOperationCard, type DriverOperationCardProps } from "../../components/driver/DriverOperationCard";
 import { DriverGuideCard } from "../../components/driver/guide/DriverGuideCard";
+import { knowPhoto, warmGuide } from "../../components/driver/guide/stage";
+import { scheduleBackgroundWork } from "../../lib/backgroundWork";
 import { OperationDesk } from "../../components/operations/OperationDesk";
 import { PartnershipStartSheet } from "../../components/driver/PartnershipStartSheet";
 import { DriverRewardsEntry } from "../../components/driver/DriverRewardsEntry";
@@ -86,14 +88,15 @@ import {
   selectCanonicalOperationTrips,
   selectCurrentOperationJob,
 } from "../../lib/currentOperation";
-import { resolveTripSimulatorCode } from "../../lib/tripDistance";
 import { assertWorkModeEntryAllowed, prefetchWorkModeAvailability } from "../../services/workModeAvailabilityService";
 import { isWorkModeMaintenanceError } from "../../lib/workModeMaintenanceError";
 import { getSimulatorLabel } from "../../lib/workModeAvailability";
+import { resolveWorkSimulator } from "../../lib/workSimulator";
 import { isTrailerlessSimulator } from "../../lib/resolveSimulator";
 import { launchGtoWork } from "../../services/gtoWorkLauncher";
+import { playProIntro } from "../../lib/proIntro";
 import { GtoWorkModeDialog, type GtoWorkMode } from "../../components/GtoWorkModeDialog";
-import { getSimpleAutomationSimulator, type SimpleAutomationCity } from "../../lib/simpleAutomation";
+import { type SimpleAutomationCity } from "../../lib/simpleAutomation";
 import { getCachedSimpleAutomationCities, loadSimpleAutomationCities } from "../../services/simpleAutomationCityService";
 import { launchSimpleAutomation, simpleAutomationStatusMessage } from "../../services/simpleAutomationLauncher";
 import { ensureOperationIntegrity } from "../../services/operationIntegrityGuard";
@@ -321,7 +324,6 @@ function DashboardComponent({
   // O Painel do motorista abre no menu (mesmo com operação em andamento); "Trabalho atual" abre a operação.
   const [currentOpen, setCurrentOpen] = useState(false);
   const desktopLayout = useDesktopLayout(), shortTouchLayout = useShortTouchLayout();
-  const lastWorkMode = useRef<GtoWorkMode | null>(null);
   const baselineJobRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     if (operationCardOnly) return;
@@ -331,9 +333,11 @@ function DashboardComponent({
     if (!id) { baselineJobRef.current = null; setCurrentOpen(false); return; }
     if (id !== baselineJobRef.current) { baselineJobRef.current = id; setCurrentOpen(true); } // iniciou um trabalho agora: abre a operação
   }, [operationCardOnly, jobsReady, contractsReady, myJob, contract]);
-  // Aviso de foto do veículo (notificação): abre direto na operação.
+  // Notificação, Intelligence ou chat: abre direto na operação. Cada visita conta (a página fica guardada entre uma e outra).
   const openCurrentRequested = new URLSearchParams(location.search).get("current") === "1";
-  useEffect(() => { if (openCurrentRequested && myJob) setCurrentOpen(true); }, [openCurrentRequested, myJob?.id]);
+  useEffect(() => { if (openCurrentRequested && myJob) setCurrentOpen(true); }, [openCurrentRequested, myJob?.id, location.key]);
+  /** Operação recebida e ainda não iniciada: o mesmo atalho abre a lista onde ela é iniciada. */
+  const openWorksRequested = openCurrentRequested && !myJob && pendingDriverJobs.length > 0;
   const panelMenuStamp = (location.state as { panelMenu?: number } | null)?.panelMenu;
   useEffect(() => { if (panelMenuStamp) setCurrentOpen(false); }, [panelMenuStamp]);
 
@@ -404,6 +408,15 @@ function DashboardComponent({
     src: displayedVehiclePhoto, busy: vehiclePhotoBusy, pending: vehiclePhotoPending,
     error: vehiclePhotoError, save: saveVehiclePhoto,
   } = vehiclePhotoOverride || ownVehiclePhoto;
+  // Trabalho atual abre já desenhado: com o Painel aberto, a cena e a foto do veículo ficam prontas em segundo plano.
+  const guidePhoto = isIntegrated && !operationCardOnly && !landscapeWorkspace && myJob && !displayedVehiclePhoto?.startsWith("blob:") ? displayedVehiclePhoto || "" : "";
+  useEffect(() => {
+    if (!guidePhoto) return;
+    knowPhoto(guidePhoto);
+    let free = () => {};
+    const cancel = scheduleBackgroundWork("guide-scene", () => { free = warmGuide(guidePhoto); }, { priority: "high" });
+    return () => { cancel(); free(); };
+  }, [guidePhoto]);
   // Operação em andamento com veículo sem foto (já conferido no servidor e no aparelho): pede a foto até ser adicionada (ou "Depois" nesta operação).
   const [photoReminderLater, setPhotoReminderLater] = useState<string>(() => { try { return sessionStorage.getItem("nvu:vehicle-photo-later") || ""; } catch { return ""; } });
   const needsVehiclePhoto = Boolean(!vehiclePhotoOverride && myJob && vehicle?.id && ownVehiclePhoto.remoteStatus === "missing" && !displayedVehiclePhoto && !vehiclePhotoPending && !vehiclePhotoBusy);
@@ -461,19 +474,11 @@ function DashboardComponent({
   }, [contract?.deliveries, currentOperationProgress]);
   const trustedGtoCitiesJson = JSON.stringify(trustedGtoCities);
 
-  const isGtoWork =
-    resolveTripSimulatorCode(currentCompany as any, simulators as any[]) === "GTO" ||
-    resolveTripSimulatorCode(contract as any, simulators as any[]) === "GTO" ||
-    resolveTripSimulatorCode(myJob as any, simulators as any[]) === "GTO";
-  const simpleAutomationSimulator = useMemo(
-    () =>
-      isGtoWork
-        ? getSimpleAutomationSimulator("GTO")
-        : getSimpleAutomationSimulator(currentCompany, simulators as unknown[]) ||
-          getSimpleAutomationSimulator(contract, simulators as unknown[]) ||
-          getSimpleAutomationSimulator(myJob, simulators as unknown[]),
-    [currentCompany, contract, myJob, simulators, isGtoWork],
+  const workSimulator = useMemo(
+    () => resolveWorkSimulator([currentCompany, contract, myJob], simulators as unknown[]),
+    [currentCompany, contract, myJob, simulators],
   );
+  const isGtoWork = workSimulator.isGto, simpleAutomationSimulator = workSimulator.pro;
   // An operation resolved as GTO must also have the Pro service identity.
   const isSimpleAutomationWork = Boolean(simpleAutomationSimulator);
 
@@ -532,13 +537,9 @@ function DashboardComponent({
     }
 
     if (!requireWorkPhoto()) return;
-    if (isSimpleAutomationWork || isGtoWork) {
-      prefetchWorkModeAvailability();
-      setIsGtoModeDialogOpen(true);
-      return;
-    }
-
-    navigate("/driver/trip");
+    // PRO e Print aparecem sempre, em qualquer simulador e plataforma: a escolha explica quando o PRO não existe aqui.
+    prefetchWorkModeAvailability();
+    setIsGtoModeDialogOpen(true);
   };
 
   const startGtoAutomatic = async () => {
@@ -551,6 +552,7 @@ function DashboardComponent({
       if (myJob.operationSyncState !== "pending_start") void ensureOperationIntegrity(myJob.id, contract.totalDeliveries || 0, "pro-entry").catch((error) =>
         console.warn("[NVU] Integrity Guard do GTO não concluiu; o fluxo continuará protegido pelo ACK:", error),
       );
+      await playProIntro();
       const result = await launchGtoWork({
         driverId: currentUser.id,
         driverName: currentUser.name,
@@ -623,6 +625,8 @@ function DashboardComponent({
     // quando o usuário realmente precisar selecionar uma rota.
     setIsSimpleAutomationStarting(true);
     try {
+      // A introdução roda inteira; só depois o Modo PRO abre o jogo.
+      await playProIntro();
       const cachedCities = getCachedSimpleAutomationCities(simpleAutomationSimulator.key);
       const result = await launchSimpleAutomation(
         simpleAutomationSimulator.key,
@@ -668,7 +672,7 @@ function DashboardComponent({
       toast.message("A ação da operação aguarda sincronização. Os registros locais foram preservados.");
       return;
     }
-    const simulatorKey = isGtoWork ? "GTO" : simpleAutomationSimulator?.key || "GTO";
+    const simulatorKey = workSimulator.key;
     if (mode === "print") {
       try {
         await assertWorkModeEntryAllowed("print", simulatorKey);
@@ -1066,6 +1070,7 @@ function DashboardComponent({
 
     return (
       <DriverIdlePanel
+        key={openWorksRequested ? `works:${location.key}` : "menu"} defaultView={openWorksRequested ? "works" : "menu"}
         horizontal={isIntegrated && landscapeWorkspace}
         online={Boolean(currentUser?.isOnline)} suspended={operationalSuspension.active}
         onAvailabilityChange={updateUserOnlineStatus}
@@ -1338,15 +1343,16 @@ function DashboardComponent({
         vehiclePhotoPending={vehiclePhotoPending}
         open={isGtoModeDialogOpen}
         variant={isGtoWork ? "gto" : "simple"}
-        simulatorLabel={simpleAutomationSimulator?.shortLabel}
+        simulatorLabel={workSimulator.label}
+        proUnavailable={workSimulator.proUnavailable}
         busy={isWorkModeChecking || isSimpleAutomationStarting}
         onClose={() => setIsGtoModeDialogOpen(false)}
-        onSelect={mode => { lastWorkMode.current = mode; return handleGtoModeSelect(mode); }}
+        onSelect={handleGtoModeSelect}
       />
   );
   const operationCardProps: Omit<DriverOperationCardProps, "layout" | "side"> = {
     proInvite: {
-            enabled: (isSimpleAutomationWork || isGtoWork) && !maintenanceMode,
+            enabled: !maintenanceMode,
             open: isGtoModeDialogOpen,
             content: workModeChooser(true),
             onToggle: () => { if (isGtoModeDialogOpen) setIsGtoModeDialogOpen(false); else void handleTripAction(); },
@@ -1354,11 +1360,11 @@ function DashboardComponent({
             onOpen: () => { void handleTripAction(); },
             // Em pé e deitado o aviso aparece no próprio cartão, no lugar da escolha do modo (1.0.691).
             maintenanceMessage: maintenanceMode
-              ? `Modo ${maintenanceMode === "max" ? "automático" : maintenanceMode === "simple" ? "pro" : maintenanceMode} · ${getSimulatorLabel(isGtoWork ? "GTO" : simpleAutomationSimulator?.key || "GTO")}: o envio de viagens está temporariamente pausado para manutenção. Novas operações não podem ser iniciadas enquanto ela estiver ativa.`
+              ? `Modo ${maintenanceMode === "max" ? "automático" : maintenanceMode === "simple" ? "pro" : maintenanceMode} · ${getSimulatorLabel(workSimulator.key)}: o envio de viagens está temporariamente pausado para manutenção. Novas operações não podem ser iniciadas enquanto ela estiver ativa.`
               : undefined,
             onCloseMaintenance: () => setMaintenanceMode(null),
           },
-    photo: { onLoad: operationPhoto.onImageLoad, onError: operationPhoto.onImageError, src: displayedVehiclePhoto, busy: vehiclePhotoBusy, canEdit: Boolean(vehicle?.id), error: vehiclePhotoError || undefined, pending: vehiclePhotoPending, missing: vehiclePhotoMissing,
+    photo: { onLoad: operationPhoto.onImageLoad, onError: operationPhoto.onImageError, src: displayedVehiclePhoto, busy: vehiclePhotoBusy, canEdit: Boolean(vehicle?.id), error: vehiclePhotoError || undefined, pending: vehiclePhotoPending, identity: operationPhoto.identityKey, missing: vehiclePhotoMissing,
             inputRef: photoInputRef, onFileSelected: onVehiclePhotoSelected, onPick: () => photoInputRef.current?.click() },
     info: { id: operationInfoId, open: isOperationInfoOpen && operationTab === "info", onOpen: () => { setOperationTab("info"); setOperationInfoScope(currentOperationInfoScope); } },
     results: { open: isOperationInfoOpen && operationTab === "results", onOpen: () => { setOperationTab("results"); setOperationInfoScope(currentOperationInfoScope); } },
@@ -1398,7 +1404,7 @@ function DashboardComponent({
         />
   );
   const guideCard = guideWork && <DriverGuideCard {...operationCardProps} format={guideFormat} wallet={<DriverRewardsEntry look="guide" />} controls={operationControls}
-    onRoutes={contractRoutesCard ? () => setWorkPanel("routes") : undefined} launchedPro={() => lastWorkMode.current === "simple"}
+    onRoutes={contractRoutesCard ? () => setWorkPanel("routes") : undefined}
     paused={workPanel !== null || isOperationInfoOpen || paintDialogOpen || showOperationResultModal} />;
   const controlsAndCard = guideCard || (
       <div className="flex flex-col w-full gap-1.5 sm:gap-2" data-testid="operation-controls-and-card">

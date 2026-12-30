@@ -25,14 +25,15 @@ const sync = createVehiclePhotoSync({
   writeMetadata: (record, url) => writeRemoteVehiclePhoto(db, record, url, record.revision),
 });
 
+const PHOTO_SIDE = 1920;
 /**
- * Foto final (até 1280 px, WebP) e miniatura, a partir da foto escolhida (até 20 MB) ou baixada do Storage. A leitura é segura para fotos
+ * Foto final (até 1920 px, WebP; era 1280, que ficava ampliada e sem nitidez no fundo do Trabalho atual em telas grandes) e miniatura, a partir da foto escolhida (até 20 MB) ou baixada do Storage. A leitura é segura para fotos
  * grandes e para o WebView do Android (veja `lib/vehiclePhotoPrepare.ts`); falhas voltam como `PhotoPrepareError` com mensagem clara.
  */
 async function imageBytes(file: File, preserveOptimized = false): Promise<{ imageDataUrl: string; posterDataUrl: string; contentType: string }> {
   const prepared = await preparePhoto(file, {
-    maxSide: 1280, targetBytes: 800_000, poster: { maxWidth: 480, maxHeight: 320, quality: 0.65 },
-    keepOriginal: preserveOptimized ? probe => file.size <= 850_000 && Math.max(probe.width, probe.height) <= 1280 : undefined,
+    maxSide: PHOTO_SIDE, targetBytes: 1_200_000, poster: { maxWidth: 480, maxHeight: 320, quality: 0.65 },
+    keepOriginal: preserveOptimized ? probe => file.size <= 1_800_000 && Math.max(probe.width, probe.height) <= PHOTO_SIDE : undefined,
   });
   return { imageDataUrl: await convertFileToBase64(prepared.blob), posterDataUrl: prepared.posterDataUrl, contentType: prepared.blob.type || "image/webp" };
 }

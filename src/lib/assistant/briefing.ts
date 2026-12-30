@@ -4,6 +4,7 @@
  * Regras de honestidade: dado carregando, em cache ou com registro local pendente nunca vira "tudo certo" nem "sem avanço";
  * faixas de prazo/progresso são referências de homologação, não previsão de atraso; resolver = os dados oficiais confirmaram.
  */
+import { CURRENT_WORK_PATH } from '../driverWork';
 import { elapsedPercentOf, isRunning, progressPercentOf, toMs, workTiming, type Row } from './appFacts';
 import { actionOfEvent, coverageNote, describeEvent, selectHappened, type JournalEvent } from './journal';
 import type { PendingRecord } from './memory';
@@ -110,7 +111,7 @@ function driverStatus(i: BriefInput): BriefItem[] {
   const items: BriefItem[] = [], sync = syncNoteOf(i);
   const mine = i.jobs.filter(j => j.driverId === i.uid);
   const running = mine.filter(j => isRunning(j.status) && j.status !== 'pending').sort((a, b) => (toMs(b.startedAt) ?? 0) - (toMs(a.startedAt) ?? 0))[0];
-  const act: ActionRef = { path: '/driver/trip' };
+  const act: ActionRef = { path: CURRENT_WORK_PATH };
   if (running) {
     const p = progressPercentOf(running), t = elapsedPercentOf(running, i.now), { dueMs } = workTiming(running), r = left(running), pend = i.pendingSync(String(running.id));
     const finishing = running.status === 'awaiting_completion' || (p != null && p >= 100);
@@ -198,7 +199,7 @@ const JOB_PENDING: ReadonlySet<string> = new Set(['overdue', 'ready', 'stalled',
 const SOURCE_OF: Readonly<Record<string, 'candidate' | 'proposal' | 'payment' | 'unassigned'>> = { candidate: 'candidate', proposal: 'proposal', payment: 'payment', unassigned: 'unassigned' };
 function resolvedRecently(i: BriefInput): BriefItem[] {
   return Object.values(i.registry).filter(r => r.status === 'resolved' && !INFO_KINDS.has(r.kind) && r.resolvedAt != null && i.now - r.resolvedAt <= DAY).sort((a, b) => (b.resolvedAt ?? 0) - (a.resolvedAt ?? 0)).slice(0, 5)
-    .map(r => ({ id: r.id, kind: r.kind, fact: r.fact, reason: r.resolution ?? 'Os dados oficiais confirmaram a mudança.', action: { path: i.role === 'driver' ? '/driver/trip' : '/admin/trabalhos-ativos' }, guard: { type: 'none' } as Guard, resolves: 'Resolvida.', evidence: [], at: r.resolvedAt ?? null,
+    .map(r => ({ id: r.id, kind: r.kind, fact: r.fact, reason: r.resolution ?? 'Os dados oficiais confirmaram a mudança.', action: { path: i.role === 'driver' ? CURRENT_WORK_PATH : '/admin/trabalhos-ativos' }, guard: { type: 'none' } as Guard, resolves: 'Resolvida.', evidence: [], at: r.resolvedAt ?? null,
       state: 'resolved' as BriefState, severity: 1 as const, cue: null, group: 1, actionLabel: 'Abrir' }));
 }
 

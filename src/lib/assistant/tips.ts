@@ -5,6 +5,7 @@
  *  - de recurso: ensinam algo do próprio assistente que a pessoa pode não conhecer (aparecem só quando não há dica de dados).
  * Uma dica nunca repete um alerta (os alertas ficam em "O que precisa de mim?"): ela explica, orienta ou dá o contexto.
  */
+import { CURRENT_WORK_PATH } from '../driverWork';
 import { completedOnTimeOf, countOf, plural, toMs, tripsOf, workTiming, isOpenWork, isOverdueWork, type Row } from './appFacts';
 import type { ActionRef, BriefInput } from './briefing';
 import { formatPace, historicPaceMs, paceNeededMs, paceObservedMs } from './pace';
@@ -68,7 +69,7 @@ function driverTips(i: BriefInput): Tip[] {
       const slower = seen != null && seen > need * 1.1;
       tip({ id: `pace|${running.id}`, kind: 'data', tone: slower ? 'attention' : 'info', title: slower ? 'Hora de acelerar um pouco' : 'Ritmo para cumprir o prazo',
         body: `Faltam ${countOf(t.left, 'viagem', 'viagens')} em ${formatSpan(due - i.now)}: cada viagem pode levar até ${formatSpan(need)}.${seen != null ? ` Até agora, cada uma levou ${formatSpan(seen)}.` : ''}`,
-        evidence: [`Necessário: ${formatPace(need)}`, ...(seen != null ? [`Seu ritmo: ${formatPace(seen)}`] : [])], action: { label: `Abrir ${workName(running)}`, ref: { path: '/driver/trip' } } });
+        evidence: [`Necessário: ${formatPace(need)}`, ...(seen != null ? [`Seu ritmo: ${formatPace(seen)}`] : [])], action: { label: `Abrir ${workName(running)}`, ref: { path: CURRENT_WORK_PATH } } });
     }
     const pend = i.pendingSync(String(running.id));
     if (pend > 0) tip({ id: `unsent|${running.id}`, kind: 'data', tone: 'attention', title: 'Há registros esperando envio',

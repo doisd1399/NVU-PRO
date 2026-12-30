@@ -72,11 +72,11 @@ try {
     // Menu: só dois atalhos (assistente do perfil e Chat); nenhuma configuração dentro do menu.
     assert.equal(document.querySelector('[aria-label="Voz"]'), null, 'configurações não ficam dentro do menu');
     assert.equal(document.querySelector('input[type="range"]'), null);
-    assert.deepEqual([...document.querySelectorAll('.nvu-menu-shortcut strong')].map(e => e.textContent), [role === 'admin' ? 'NVU Intelligence' : 'Assistente de voz', 'Chat']);
+    assert.deepEqual([...document.querySelectorAll('.nvu-menu-shortcut strong')].map(e => e.textContent), ['NVU Intelligence', 'Chat']);
     await click(document.querySelectorAll('.nvu-menu-shortcut')[0]);
     assert.equal(lastPath, '/' + role + '/assistente', 'o atalho leva à página do assistente');
     assert(document.querySelector('.nvu-assistant-page'), 'página do assistente aberta');
-    assert.match(document.querySelector('.nvu-workspace-page-title h1').textContent, /Assistente de voz/);
+    assert.match(document.querySelector('.nvu-workspace-page-title h1').textContent, /NVU Intelligence/);
     assert.equal(find('.nvu-voice-switch').getAttribute('aria-checked'), 'false');
     await click(find('.nvu-voice-switch'));
     await click(find('.nvu-assistant-gear'));   // preferências pela engrenagem (tela inferior)

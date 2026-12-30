@@ -119,7 +119,7 @@ html[data-nvu-desktop] .iw-page .nvu-sortable > li { scroll-margin-top: 0; }
 html:not([data-nvu-desktop]) .iw-home:has(.iw-follow) .iw-nest { height: clamp(128px, 21dvh, 186px); }
 .iw-hero { padding: 0 4px; text-shadow: 0 1px 14px rgba(5,8,9,.9),0 0 3px rgba(5,8,9,.8); }
 .iw-h { font: italic 800 34px/.98 "Saira NVU", "Urbanist", sans-serif; font-stretch: 80%; letter-spacing: -.2px; text-transform: uppercase; text-wrap: balance; text-shadow: none; }
-.iw-h > span { display: inline-block; overflow: hidden; margin-right: .16em; padding: .06em .08em .02em 0; vertical-align: top; }
+.iw-h > span { display: inline-block; overflow: hidden; margin-right: -.03em; padding: .06em .08em .02em 0; vertical-align: top; }
 .iw-h > span:last-child { margin-right: 0; }
 .iw-h i { display: inline-block; padding-right: .1em; color: transparent; background: linear-gradient(178deg,#fff 34%,#b9d3d3 62%,#eefafa 88%); -webkit-background-clip: text; background-clip: text; animation: iw-rise .7s cubic-bezier(.16,.9,.24,1) backwards; animation-delay: calc(var(--i) * 55ms + 80ms); }
 .nvu-iw[data-star="warn"] .iw-h i { background-image: linear-gradient(178deg,#fff 34%,#e6cdaa 62%,#fff6ea 88%); }
@@ -176,11 +176,11 @@ html:not([data-nvu-desktop]) .iw-home:has(.iw-follow) .iw-nest { height: clamp(1
 .nvu-iw :is(.is-ok,.is-soon,.is-late,.is-idle,.is-wait):is(i,button) { --k: var(--iw-gr); }
 .nvu-iw :is(i,button).is-soon { --k: var(--nk-teal); } .nvu-iw :is(i,button).is-late { --k: var(--nk-wa); }
 .nvu-iw :is(i,button).is-idle { --k: var(--iw-idle); } .nvu-iw :is(i,button).is-wait { --k: var(--iw-wait); }
-.iw-groups > div { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2px; }
-.iw-groups button { align-self: start; min-height: 66px; padding: 7px 2px; border: 1px solid transparent; border-radius: 8px; color: var(--nk-mu); font-size: 12.5px; line-height: 1.2; text-align: center; }
-.nvu-iw .iw-groups button > b { display: block; margin-bottom: 5px; color: var(--k); font-size: 26px; }
-.iw-groups button[aria-pressed="true"] { border-color: var(--nk-teal); background: rgba(25,227,214,.09); color: var(--nk-tx); }
-.iw-groups button:disabled { opacity: .45; }
+.iw-groups > [role="group"] { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2px; }
+.iw-groups [role="group"] button { align-self: start; min-height: 66px; padding: 7px 2px; border: 1px solid transparent; border-radius: 8px; color: var(--nk-mu); font-size: 12.5px; line-height: 1.2; text-align: center; }
+.nvu-iw .iw-groups [role="group"] button > b { display: block; margin-bottom: 5px; color: var(--k); font-size: 26px; }
+.iw-groups [role="group"] button[aria-pressed="true"] { border-color: var(--nk-teal); background: rgba(25,227,214,.09); color: var(--nk-tx); }
+.iw-groups [role="group"] button:disabled { opacity: .45; }
 .iw-find { display: flex; align-items: center; gap: 9px; min-height: 46px; margin-top: 12px; padding: 0 13px; border: 1px solid var(--nk-ed); border-radius: 10px; background: rgba(13,17,18,.8); color: var(--nk-mu); }
 .iw-find:focus-within { border-color: var(--nk-teal); }
 .iw-find > input { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: 0 !important; background: none; color: var(--nk-tx); font: 500 16px/1.2 var(--rh-ui, "Urbanist", sans-serif); }
@@ -468,7 +468,7 @@ html[data-nvu-desktop] .iw-event { grid-template-columns: minmax(50px,max-conten
 @media (max-width: 379px) {
   .iw-h { font-size: 30px; } .iw-tabs > button { font-size: 13.5px; padding: 0 2px; } .nvu-iw[data-star="warn"] .iw-name p > small { display: none; }
   .iw-voice .nvu-assistant-wave > i:nth-child(n+11) { display: none; }
-  .iw-groups button { font-size: 11.5px; padding-inline: 1px; letter-spacing: -.2px; }
+  .iw-groups [role="group"] button { font-size: 11.5px; padding-inline: 1px; letter-spacing: -.2px; }
 }
 @media (prefers-reduced-motion: reduce) { .nvu-iw *, .iw-fog { animation: none !important; transition: none !important; } }
 
@@ -485,3 +485,26 @@ html:root[data-nvu-intel][data-nvu-intel][data-nvu-intel][data-nvu-intel] body h
 .iw-track-open { display: flex; align-items: center; justify-content: space-between; margin: 1px -14px -12px; padding: 10px 14px; border-top: 1px solid var(--nk-ed); background: rgba(40,205,195,.07); color: var(--nk-teal); font-size: 14.5px; font-weight: 700; }
 .iw-members .iw-person > svg { flex: none; margin-left: -4px; color: var(--nk-teal); } .iw-who-row > span > svg { display: inline; margin: 0 -4px 0 4px; vertical-align: -3px; color: var(--nk-teal); }
 .iw-history > .nk-seg { margin-bottom: 10px; } .nvu-iw .iw-history .iw-result > svg:last-child { color: var(--nk-mu); } .iw-history .iw-result { text-align: left; }
+/* Texto de abertura: uma informação por linha; o que pede atenção vem marcado com a cor da situação. */
+.iw-say > span { display: block; } .iw-say > span + span { margin-top: 4px; }
+.iw-flags { display: flex; flex-wrap: wrap; gap: 4px 18px; } .iw-flags > em { --k: var(--nk-wa); display: inline-flex; align-items: center; gap: 8px; font-style: normal; font-weight: 700; color: var(--k); } .iw-flags > .is-idle { --k: var(--iw-idle); }
+.iw-flags > em::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 9px currentColor; }
+/* A marca NVU já está no cabeçalho do app: o título completa a leitura em vez de repetir. */
+.iw-brand { display: none; }
+/* Histórico: prazo cumprido à vista e o convite para abrir a conclusão. */
+.iw-history .iw-end { flex: none; display: grid; justify-items: end; gap: 3px; text-align: right; } .iw-end > em { font-style: normal; font-size: 13px; font-weight: 700; color: #7fd6a4; } .iw-end > em[data-late] { color: var(--nk-wa); }
+.nvu-iw .iw-history .iw-result .iw-end > small { display: inline-flex; align-items: center; gap: 2px; margin-right: -4px; color: var(--nk-teal); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.iw-history .iw-end svg { flex: none; display: inline-block; }
+/* O resumo da equipe diz que abre; o toque leva à lista logo abaixo do cabeçalho fixo. */
+.iw-groups { scroll-margin-top: calc(var(--iw-head, 0px) + 112px); } .iw-groups > .iw-track-open { width: calc(100% + 20px); min-height: 44px; margin: 8px -10px -7px; }
+html[data-nvu-desktop] .iw-groups { scroll-margin-top: 0; }
+/* Atividade por categoria: dia e hora em cada linha; na tela larga, duas colunas que se preenchem sem buracos. */
+.iw-event > time > small { display: block; margin-top: 2px; font-size: 12.5px; opacity: .85; }
+html[data-nvu-desktop] .iw-activity { columns: 2; column-gap: 22px; } html[data-nvu-desktop] .iw-activity > section { break-inside: avoid; padding-bottom: 14px; }
+/* Página do motorista na tela larga: a operação de um lado, o prazo e o que fazer do outro. */
+html[data-nvu-desktop] .iw-driver { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 0 30px; align-items: stretch; }
+html[data-nvu-desktop] .iw-driver > header { grid-column: 1 / -1; }
+html[data-nvu-desktop] .iw-driver > .iw-track-page { align-content: start; }
+html[data-nvu-desktop] .iw-driver > .iw-driver-side { display: flex; flex-direction: column; justify-content: center; margin-top: 14px; padding-left: 30px; border-left: 1px solid var(--nk-ed); }
+html[data-nvu-desktop] .iw-driver > .iw-driver-side > .iw-duo { max-width: none; width: 100%; }
+html[data-nvu-desktop] .iw-driver > .iw-driver-side > .iw-lane { margin-top: 0; }

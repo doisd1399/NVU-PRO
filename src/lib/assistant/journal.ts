@@ -8,6 +8,7 @@
  * repetir a entrega do mesmo evento e deixa chegar fora de ordem sem regredir nada (cada evento é um fato isolado).
  * Horário de ocorrência (quando o fato aconteceu) é diferente do horário de registro (quando foi gravado): só o primeiro entra na id.
  */
+import { CURRENT_WORK_PATH } from '../driverWork';
 export type Row = Record<string, any>;
 export type JournalType = 'work_assigned' | 'work_started' | 'work_completed' | 'work_cancelled' | 'work_declined' | 'work_due_changed';
 export type JournalEvent = {
@@ -125,7 +126,7 @@ export function describeEvent(e: JournalEvent, role: 'admin' | 'driver', nameOf:
 
 /** Qual das ações abre o trabalho certo (revalidada ao abrir). */
 export const actionOfEvent = (e: JournalEvent, role: 'admin' | 'driver'): { path: string; state?: Record<string, unknown> } =>
-  role === 'driver' ? { path: '/driver/trip' } : { path: '/admin/trabalhos-ativos', state: { filterIds: [e.workId] } };
+  role === 'driver' ? { path: CURRENT_WORK_PATH } : { path: '/admin/trabalhos-ativos', state: { filterIds: [e.workId] } };
 
 /** Os mais antigos que a cobertura não alcança: o diário só garante o que existe desde `coverageSinceMs`. */
 export function coverageNote(referenceAt: number | null, coverageSinceMs: number | null, now: number): string | null {

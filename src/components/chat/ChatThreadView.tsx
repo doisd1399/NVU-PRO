@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { CURRENT_WORK_PATH } from "../../lib/driverWork";
 import { useLocation, useNavigate } from "react-router-dom";
 import { handleSafeRouteBack } from "../../lib/safeBackNavigation";
 import { prefetchPublicProfile } from "../../hooks/usePublicProfile";
@@ -93,7 +94,7 @@ export function ChatThreadView({ service = defaultService, threadId, base, role,
   };
   const discard = (item: Outgoing) => setOutbox(rows => rows.filter(row => row.id !== item.id));
   const openProfile = () => { const path = peer ? profilePath(role, peer) : null; if (path) navigate(path, { state: { returnUrl: `${base}/chat/${threadId}` } }); };
-  const openWork = (message: ChatMessage) => role === "driver" ? navigate("/driver/trip") : navigate("/admin/trabalhos-ativos", { state: { filterIds: [message.jobId] } });
+  const openWork = (message: ChatMessage) => role === "driver" ? navigate(CURRENT_WORK_PATH) : navigate("/admin/trabalhos-ativos", { state: { filterIds: [message.jobId] } });
   const unavailable = inboxReady && !thread && !send;
   return <div className="nvu-central-page nvu-b2p nvu-chat-page nvu-chat-thread-page"><div className="nvu-central-stack">
     {/* "Conversas" abre sempre a lista e ocupa o lugar da conversa: o voltar do aparelho, depois, não reabre a conversa. */}

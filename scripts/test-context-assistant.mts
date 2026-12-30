@@ -252,7 +252,7 @@ test('empresa: "desde sua última consulta" exige referência válida e combina 
 test('resumo de motorista: trabalho atual com detalhes reais e destino do registro', () => {
   const r = rig(); r.jobs([r.job({ progress: 5, startedAt: r.now() - 4 * HOUR, dueAt: r.now() + 20 * HOUR })]);
   const s = r.engine.summary('work'); assert.equal(s.status, 'ok'); assert.equal(s.items[0].cue, 'ctx_driver_half_time_available');
-  assert.ok(s.items[0].details.some(d => d.includes('50%')) && s.items[0].action.path === '/driver/trip');
+  assert.ok(s.items[0].details.some(d => d.includes('50%')) && s.items[0].action.path === '/driver/profile?current=1');
   const sem = rig(); sem.jobs([]); assert.equal(sem.engine.summary('work').status, 'empty');
   const carregando = rig(); assert.equal(carregando.engine.summary('work').status, 'loading');
   const desconhecido = rig(); desconhecido.jobs([desconhecido.job({ progress: undefined, totalDeliveries: 0 })]); assert.equal(desconhecido.engine.summary('work').status, 'unavailable', 'progresso desconhecido não vira 0%');

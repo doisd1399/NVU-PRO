@@ -76,7 +76,7 @@ test('meta aguardando finalização: empresa acompanha, motorista finaliza; nunc
   const a = rig(adminScope); a.jobs([awaiting]); const admin = a.ov('next').primary!;
   assert.equal(admin.kind, 'ready'); assert.equal(admin.title, 'BLS - 30 atingiu a meta e aguarda finalização.'); assert.equal(admin.actionLabel, 'Acompanhar finalização'); assert.equal(admin.detail, '12 de 12 viagens confirmadas.');
   const d = rig(driverScope); d.jobs([awaiting]); const driver = d.ov('next').primary!;
-  assert.equal(driver.title, 'BLS - 30 atingiu a meta.'); assert.equal(driver.actionLabel, 'Finalizar BLS - 30'); assert.deepEqual(driver.action, { path: '/driver/trip' });
+  assert.equal(driver.title, 'BLS - 30 atingiu a meta.'); assert.equal(driver.actionLabel, 'Finalizar BLS - 30'); assert.deepEqual(driver.action, { path: '/driver/profile?current=1' });
   assert.doesNotMatch(texts(a.ov('next')) + texts(d.ov('next')), /conclu[ií]d[oa]/i);
 });
 test('cancelamento e conclusão confirmados resolvem a pendência; sem confirmação do servidor, não', () => {

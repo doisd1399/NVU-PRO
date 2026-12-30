@@ -1,0 +1,14 @@
+/* NVU Intelligence: a estrela de cristal gira (40 quadros numa faixa), respira e tem as duas órbitas com a luz que corre. */
+.nvu-star{position:relative;display:block;width:var(--star,46px);height:var(--star,46px)}
+.nvu-star>i{position:absolute;inset:-7px;border-radius:50%;background:radial-gradient(circle,rgba(var(--star-c,25,227,214),.5),rgba(var(--star-c,25,227,214),.13) 45%,transparent 70%);animation:nvu-star-breath 3.4s ease-in-out infinite alternate}
+.nvu-star>s{position:absolute;inset:-3px;overflow:hidden;text-decoration:none}
+.nvu-star b{display:block;width:4000%;height:100%;background:url(/assets/intelligence/estrela-menu.webp) 0 0/100% 100% no-repeat;will-change:transform;animation:nvu-star-spin 4.6s steps(40,jump-none) infinite alternate}
+.nvu-star>u{position:absolute;inset:3px;border:1px solid rgba(var(--star-c,40,205,195),.55);border-radius:50%;transform:rotate(-24deg) scaleY(.36);text-decoration:none}
+.nvu-star>u+u{transform:rotate(38deg) scaleY(.3);opacity:.6}
+.nvu-star>u::after{content:"";position:absolute;inset:-1px;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 72%,rgba(190,255,250,.95) 97%,transparent);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px));mask:radial-gradient(closest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px));animation:nvu-star-orbit 3.8s linear infinite}
+.nvu-star>u+u::after{animation-duration:5.6s;animation-direction:reverse}
+@keyframes nvu-star-spin{to{transform:translateX(-97.5%)}}
+@keyframes nvu-star-orbit{to{transform:rotate(1turn)}}
+@keyframes nvu-star-breath{from{opacity:.55;transform:scale(.92)}to{opacity:1;transform:scale(1.08)}}
+@media (prefers-reduced-motion:reduce){.nvu-star *,.nvu-star *::after{animation:none!important}.nvu-star b{transform:translateX(-50%)}}
+.nvu-star[data-tone="warn"]{--star-c:255,180,92}.nvu-star[data-tone="warn"] b{background-image:url(/assets/intelligence/estrela-menu-ambar.webp)}.nvu-star[data-tone="warn"]>u::after{background:conic-gradient(from 0deg,transparent 0 72%,rgba(255,236,205,.95) 97%,transparent)}

@@ -65,10 +65,10 @@ try {
     await shortcuts.first().waitFor({ state: 'visible' });
     // Menu enxuto: só dois atalhos (assistente do perfil e Chat). As configurações ficam na página do assistente.
     assert.equal(await page.getByRole('radio').count(), 0, `${mode}: sem opções de voz dentro do menu`);
-    assert.deepEqual(await shortcuts.locator('strong').allTextContents(), [role === 'admin' ? 'NVU Intelligence' : 'Assistente de voz', 'Chat']);
+    assert.deepEqual(await shortcuts.locator('strong').allTextContents(), ['NVU Intelligence', 'Chat']);
     inside(await page.locator('.nvu-menu-shortcuts').boundingBox(), `${mode}: atalhos`);
     assert((await page.locator('.nvu-menu-shortcuts').boundingBox()).height < 150, `${mode}: atalhos compactos`);
-    const openAssistant = async () => { await shortcuts.first().click(); await page.getByRole('heading', { name: 'Assistente de voz', level: 1 }).waitFor({ state: 'visible' }); };
+    const openAssistant = async () => { await shortcuts.first().click(); await page.getByRole('heading', { name: 'NVU Intelligence', level: 1 }).waitFor({ state: 'visible' }); };
     await openAssistant();
     assert.equal(await page.locator('.nvu-workspace-page-title p').textContent(), 'Resumo, novidades e o que fazer agora.');
     assert((await page.locator('.nvu-central-company-name').textContent()).includes('DC Transportes'), 'cabeçalho igual ao da Central: empresa e simulador');

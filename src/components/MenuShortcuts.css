@@ -4,3 +4,7 @@
 .nvu-menu-shortcut-icon{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:11px;background:#1e9ba614;color:#0f7680}.dark .nvu-menu-shortcut-icon{color:var(--nvu-accent)}
 .nvu-menu-shortcut-text{display:grid;gap:1px;flex:1;min-width:0}.nvu-menu-shortcut-text strong{font-size:13px;font-weight:700}.nvu-menu-shortcut-text small{font-size:11px;opacity:.65;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nvu-menu-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e5484d;color:#fff;font-size:10px;font-weight:700;line-height:1}
+/* NVU Intelligence: a estrela animada (NvuStar) no lugar do ícone, na mesma coluna do Chat; no tema claro, sobre um céu escuro. */
+:is(#nvu-profile-floating-menu,#nvu-admin-floating-menu,.nvu-menu-shortcuts) .nvu-menu-shortcut.is-star>.nvu-menu-shortcut-icon.is-star{--star:42px;place-content:center;overflow:visible;border-radius:0!important;background:none!important;corner-shape:round!important}
+html:not(.dark) :is(#nvu-profile-floating-menu,#nvu-admin-floating-menu,.nvu-menu-shortcuts) .nvu-menu-shortcut.is-star>.nvu-menu-shortcut-icon.is-star{--star:38px;border-radius:50%!important;background:radial-gradient(circle,#1d3a3c 30%,#0d1718 72%)!important;box-shadow:0 0 0 3px #0d1718,0 0 0 4px #19c9be66}
+html:not(.dark) .nvu-menu-shortcut-icon .nvu-star>i{inset:0}

@@ -1,14 +1,14 @@
+import { NvuStar } from "./common/NvuStar";
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { Bot, MessageCircle } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { auth } from "../lib/firebase";
 import { useChatInbox } from "../hooks/useChatInbox";
 import { useSyncExternalStore } from "react";
-import { voiceAssistant } from "../lib/voiceAssistant";
 import { assistantRuntime } from "../lib/assistant/runtime";
 import "./MenuShortcuts.css";
 
-/** Atalhos do menu: Assistente de voz e Chat (cada um leva à sua página; configurações e conversas ficam lá). */
+/** Atalhos do menu: NVU Intelligence e Chat (cada um leva à sua página; configurações e conversas ficam lá). */
 export function MenuShortcuts({
   base,
   onNavigate,
@@ -17,11 +17,6 @@ export function MenuShortcuts({
   onNavigate: () => void;
 }) {
   const navigate = useNavigate();
-  const voice = useSyncExternalStore(
-    voiceAssistant.subscribe,
-    voiceAssistant.getSnapshot,
-    voiceAssistant.getSnapshot,
-  );
   const runtime = useSyncExternalStore(
     assistantRuntime.subscribe,
     assistantRuntime.getSnapshot,
@@ -47,11 +42,11 @@ export function MenuShortcuts({
     >
       <button
         type="button"
-        className="nvu-menu-shortcut"
+        className="nvu-menu-shortcut is-star"
         onClick={() => go(`${base}/assistente`)}
       >
-        <span className="nvu-menu-shortcut-icon">
-          <Bot size={17} />
+        <span className="nvu-menu-shortcut-icon is-star">
+          <NvuStar />
         </span>
         <span className="nvu-menu-shortcut-text">
           {base === "/admin" ? (
@@ -61,9 +56,9 @@ export function MenuShortcuts({
             </>
           ) : (
             <>
-              <strong>Assistente de voz</strong>
+              <strong>NVU Intelligence</strong>
               <small>
-                {voice.settings.enabled ? "Ligado" : "Desligado"}
+                Sua operação
                 {attention > 0 ? ` · ${attention} para ver` : ""}
               </small>
             </>

@@ -34,7 +34,7 @@ for (const updater of ["toggleSimulator", "confirmModeToggle"]) {
   assert.match(body, /\.\.\.current,/, `${updater} preserva driverVisible`);
 }
 const chooser = read("src/components/GtoWorkModeDialog.tsx");
-assert.match(chooser, /const showPrintMode = usePrintModeVisible\(open\)/, "seletor lê a opção");
+assert.match(chooser, /printVisible = usePrintModeVisible\(open\), showPrintMode = printVisible \|\| Boolean\(proUnavailable\)/, "seletor lê a opção; sem PRO, o Print é o único caminho");
 assert.match(chooser, /\{showPrintMode && \(\s*<button[\s\S]{0,80}data-work-mode="print"/, "cartão do Print condicionado");
 const gtoLanding = read("src/pages/driver/RecordTrip.tsx");
 assert.match(gtoLanding, /\{printModeVisible && \(/, "tela Trabalho GTO também oculta o Print");

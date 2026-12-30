@@ -12,7 +12,9 @@ export type DriverOperationCardProps = {
   photo: {
     src?: string | null; busy: boolean; canEdit: boolean; error?: string; pending: boolean;
     /** Confirmado que o veículo não tem foto: a própria região da foto vira o aviso para adicioná-la antes de começar. */
-    missing?: boolean; onLoad?: () => void; onError?: () => void;
+    missing?: boolean;
+    /** Identidade da foto (motorista, simulador e veículo): mudou, a foto anterior sai na hora. */
+    identity?: string; onLoad?: () => void; onError?: () => void;
     inputRef: React.Ref<HTMLInputElement>; onFileSelected: (event: React.ChangeEvent<HTMLInputElement>) => void; onPick: () => void;
   };
   info: { id: string; open: boolean; onOpen: () => void };

@@ -5,8 +5,12 @@ import { DAY } from "../../../lib/intelligenceBoard";
 import { loadJournal } from "../../../services/assistantSyncService";
 import { HubSection } from "./ManagerHome";
 
-export type ActivityItem = { id: string; at: number; icon: React.ReactNode; text: string; why: string };
-const DAYS = 7, STEP = 20;
+type Category = "off" | "due" | "done" | "started" | "sent";
+export type ActivityItem = { id: string; at: number; group: Category; icon: React.ReactNode; text: string; why: string };
+const DAYS = 7, FIRST = 4, STEP = 20;
+/** O que pede atenção vem antes; categoria sem mensagens não aparece. */
+const CATEGORIES: { id: Category; label: string }[] = [{ id: "off", label: "Canceladas e recusadas" }, { id: "due", label: "Prazos e cobranças" }, { id: "done", label: "Concluídas" }, { id: "started", label: "Iniciadas" }, { id: "sent", label: "Designadas" }];
+const GROUP = { work_assigned: "sent", work_started: "started", work_completed: "done", work_cancelled: "off", work_declined: "off", work_due_changed: "due" } as const;
 const ICONS = { work_assigned: Send, work_started: Play, work_completed: Check, work_cancelled: X, work_declined: X, work_due_changed: CalendarClock } as const;
 const tidy = (text: string) => text.replace(/(Truck|Carreta|Ônibus) · /g, "").replace(/Carga aberta/g, "Aberta");
 
@@ -22,21 +26,24 @@ export function useActivity({ jobs, role, uid, companyId, nameOf, asked, enabled
     const events = mergeEvents(remote, eventsFromRows(jobs)).filter((e) => e.at >= since && e.at <= Date.now() + 60_000 && visibleTo(e, role, role === "admin" ? "" : uid));
     const started = new Map(events.filter((e) => e.type === "work_started").map((e) => [e.workId, e.at]));
     // Operação que já chega iniciada: um acontecimento só.
-    const items = events.filter((e) => !(e.type === "work_assigned" && Math.abs((started.get(e.workId) ?? 0) - e.at) < 5 * 60_000)).map((e): ActivityItem => { const { fact, why } = describeEvent(e, role, nameOf), Icon = ICONS[e.type]; return { id: e.id, at: e.at, icon: <Icon size={18} />, text: tidy(fact).replace(/\.$/, ""), why }; });
-    if (asked) for (const job of jobs) { const at = asked(String(job.id)); if (at && at >= since) items.push({ id: `ask|${job.id}`, at, icon: <Bell size={18} />, text: `Você cobrou ${nameOf(String(job.driverId || job.motoristaId || "")) || "o motorista"}`, why: "Mensagem enviada pelo chat sobre o prazo ou a parada." }); }
+    const items = events.filter((e) => !(e.type === "work_assigned" && Math.abs((started.get(e.workId) ?? 0) - e.at) < 5 * 60_000)).map((e): ActivityItem => { const { fact, why } = describeEvent(e, role, nameOf), Icon = ICONS[e.type]; return { id: e.id, at: e.at, group: GROUP[e.type], icon: <Icon size={18} />, text: tidy(fact).replace(/\.$/, ""), why }; });
+    if (asked) for (const job of jobs) { const at = asked(String(job.id)); if (at && at >= since) items.push({ id: `ask|${job.id}`, at, group: "due", icon: <Bell size={18} />, text: `Você cobrou ${nameOf(String(job.driverId || job.motoristaId || "")) || "o motorista"}`, why: "Mensagem enviada pelo chat sobre o prazo ou a parada." }); }
     return items.sort((a, b) => b.at - a.at);
   }, [remote, jobs, role, uid, since, nameOf, asked]);
 }
 
-const hour = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }), date = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit" }), week = new Intl.DateTimeFormat("pt-BR", { weekday: "long" });
-const dayName = (at: number, now: number) => { const start = new Date(now); start.setHours(0, 0, 0, 0); const ago = Math.ceil((start.getTime() - at) / DAY); return ago <= 0 ? "Hoje" : ago === 1 ? "Ontem" : week.format(new Date(at)); };
-function ActivityCard({ items }: { items: ActivityItem[] }) {
-  return <div className="nk-card">{items.map((e) => <div key={e.id} className="iw-event"><time dateTime={new Date(e.at).toISOString()}>{hour.format(new Date(e.at))}</time>{e.icon}<div><b>{e.text}</b><details><summary>Por quê?</summary><p>{e.why}</p></details></div></div>)}</div>;
+const hour = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }), date = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit" });
+const dayName = (at: number, now: number) => { const start = new Date(now); start.setHours(0, 0, 0, 0); const ago = Math.ceil((start.getTime() - at) / DAY); return ago <= 0 ? "Hoje" : ago === 1 ? "Ontem" : date.format(new Date(at)); };
+/** Uma categoria: as mais recentes à vista e o resto a um toque. */
+function ActivityGroup({ id, label, items, now }: { id: Category; label: string; items: ActivityItem[]; now: number }) {
+  const [shown, setShown] = useState(FIRST), left = items.length - shown;
+  return <section data-category={id} aria-label={label}><HubSection title={label} note={items.length} warn={id === "off"} />
+    <div className="nk-card">{items.slice(0, shown).map((e) => <div key={e.id} className="iw-event"><time dateTime={new Date(e.at).toISOString()}>{dayName(e.at, now)}<small>{hour.format(new Date(e.at))}</small></time>{e.icon}<div><b>{e.text}</b><details><summary>Por quê?</summary><p>{e.why}</p></details></div></div>)}</div>
+    {left > 0 && <button type="button" className="nk-link iw-all" onClick={() => setShown(shown + STEP)}>{left <= STEP ? `Ver todas as ${items.length}` : "Ver mais"}</button>}</section>;
 }
+/** Os acontecimentos dos últimos dias, organizados por categoria. */
 export function ActivityView({ items }: { items: ActivityItem[] }) {
-  const [shown, setShown] = useState(STEP), now = Date.now(), days: [string, ActivityItem[]][] = [];
-  for (const item of items.slice(0, shown)) { const key = date.format(new Date(item.at)), last = days.at(-1); if (last?.[0] === key) last[1].push(item); else days.push([key, [item]]); }
-  if (!items.length) return <div className="iw-single"><div className="nk-card"><p className="ni-empty">Nada aconteceu nos últimos {DAYS} dias.</p></div></div>;
-  return <div className="iw-single">{days.map(([key, list]) => <section key={key}><HubSection title={dayName(list[0].at, now)} note={key} /><ActivityCard items={list} /></section>)}
-    {items.length > shown && <button type="button" className="nk-link iw-all" onClick={() => setShown(shown + STEP)}>Ver mais</button>}</div>;
+  const now = Date.now(), groups = CATEGORIES.map((c) => ({ ...c, items: items.filter((e) => e.group === c.id) })).filter((g) => g.items.length);
+  if (!groups.length) return <div className="iw-single"><div className="nk-card"><p className="ni-empty">Nada aconteceu nos últimos {DAYS} dias.</p></div></div>;
+  return <div className={groups.length > 1 ? "iw-wide iw-activity" : "iw-single"}>{groups.map((g) => <ActivityGroup key={g.id} {...g} now={now} />)}</div>;
 }

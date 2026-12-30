@@ -5,6 +5,7 @@ import { useCompanyStore } from "../../context/CompanyContext";
 import { useTripHistory } from "../../hooks/useTripHistory";
 import { auth } from "../../lib/firebase";
 import { deriveCurrentOperationProgress, selectCanonicalOperationTrips } from "../../lib/currentOperation";
+import { workTiming } from "../../lib/assistant/appFacts";
 import { managementOperationOf } from "../../lib/managementOperation";
 import { applySimulatorCurrencyContext, normalizeTrip } from "../../lib/metricsEngine";
 import { resolveSimulatorId } from "../../lib/resolveSimulator";
@@ -26,9 +27,9 @@ export function useCanManageOperations(companyId: string) {
  * Um trabalho aberto em qualquer lugar do app: informações, resultados e as opções dele. Lê o registro do trabalho e as viagens
  * confirmadas; `own` é o próprio motorista vendo o trabalho dele, sem as opções da empresa.
  */
-export function OperationDesk({ jobId, start = "info", own = false, now, history, returnTo, facts, context, sheetId, children, onClose }: {
+export function OperationDesk({ jobId, start = "info", own = false, now, history, returnTo, facts, context, sheetId, known, children, onClose }: {
   jobId: string; start?: OperationTab; own?: boolean; now: number; /** viagens que a tela já leu; sem elas a folha lê só as deste trabalho */ history?: { trips: any[]; loading: boolean };
-  /** para onde o perfil do motorista volta */ returnTo?: string; facts?: OperationFact[]; context?: string; /** id do diálogo, para o botão que o abre */ sheetId?: string; children?: React.ReactNode; onClose: () => void;
+  /** para onde o perfil do motorista volta */ returnTo?: string; facts?: OperationFact[]; context?: string; /** id do diálogo, para o botão que o abre */ sheetId?: string; /** a página já mostra as informações: só as opções */ known?: boolean; children?: React.ReactNode; onClose: () => void;
 }) {
   const navigate = useNavigate(), { currentUser } = useSessionStore(), { companies, allCompanyMembers, allCompanyMembersReady } = useCompanyStore();
   const { jobs, contracts, vehicles, trailers, simulators, users } = useOperationalStore();
@@ -47,13 +48,14 @@ export function OperationDesk({ jobId, start = "info", own = false, now, history
       // Só com as viagens deste trabalho lidas aqui: o carimbo do servidor vale enquanto elas não chegam (o mesmo número dos cartões).
     }, Math.max(history ? 0 : Number(job.progress) || 0, deriveCurrentOperationProgress(job, trips as never, driverId)), now);
   }, [job, !history, companyId, company, companies, simulators, contracts, vehicles, trailers, users, currentUser, allCompanyMembers, allCompanyMembersReady, trips, now]);
+  const timing = useMemo(() => job ? { ...workTiming(job), done: job.status === "completed" } : undefined, [job]);
   if (!operation) return null;
   const act = (action: OperationInfoAction) => {
     if (action !== "profile") { setRequest({ kind: action, id: jobId }); return; }
     onClose(); navigate(`/admin/driver/${operation.driverId}/perfil`, { state: { returnUrl: returnTo || "/admin/fleet", companyId } });
   };
   return <>
-    <OperationInfoSheet id={sheetId} operation={operation} now={now} own={own} canManage={!own && manage} trips={trips as unknown as Record<string, unknown>[]} loading={loading} tab={tab} onTab={setTab} facts={facts || (job.tripReward ? payFacts(job.tripReward) : undefined)} context={context} onAction={act} onClose={onClose}>{children}</OperationInfoSheet>
+    <OperationInfoSheet id={sheetId} operation={operation} now={now} own={own} canManage={!own && manage} trips={trips as unknown as Record<string, unknown>[]} loading={loading} tab={tab} onTab={setTab} facts={facts || (job.tripReward ? payFacts(job.tripReward) : undefined)} context={context} known={known} timing={timing} onAction={act} onClose={onClose}>{children}</OperationInfoSheet>
     <OperationActions request={request} onRequest={setRequest} operationOf={(id) => id === jobId ? operation : undefined} canManage={!own && manage} companyTrips={all} loading={loading} error={history ? undefined : read.error} onCancelled={onClose} />
   </>;
 }

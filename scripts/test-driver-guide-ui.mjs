@@ -24,21 +24,20 @@ const stubs = {
 };
 const bundle = await build({ stdin: { sourcefile: "guide-qa.tsx", resolveDir: root, loader: "tsx", contents: `
 import React,{useState} from "react";import {createRoot} from "react-dom/client";
-import {DriverGuideCard} from "./src/components/driver/guide/DriverGuideCard";import {GtoWorkModeDialog} from "./src/components/GtoWorkModeDialog";
+import {DriverGuideCard} from "./src/components/driver/guide/DriverGuideCard";import {GtoWorkModeDialog} from "./src/components/GtoWorkModeDialog";import {playProIntro} from "./src/lib/proIntro";(window as any).__intro=playProIntro;
 window.__events=[];const say=k=>()=>window.__events.push(k);
-function App(){const [s,set]=useState({format:"v",finish:false,busy:false,error:"",missing:false,open:false,maintenance:"",done:4,total:6,name:"BLS - 150",vehicle:"Scania G",trailer:"Bitrem 4 eixos",routes:false,src:${JSON.stringify(photo)}});
+function App(){const [s,set]=useState({format:"v",finish:false,busy:false,error:"",missing:false,open:false,maintenance:"",done:4,total:6,name:"BLS - 150",vehicle:"Scania G",trailer:"Bitrem 4 eixos",routes:false,noPro:"",identity:"a",src:${JSON.stringify(photo)}});
 window.__guide=p=>set(c=>({...c,...p}));
 return <main className="nvu-workspace-theme nvu-driver-workspace" data-testid="frame" style={{position:"fixed",inset:0}}>
 <DriverGuideCard format={s.format as any}
- photo={{src:s.src,busy:false,canEdit:true,error:s.error,pending:false,missing:s.missing,inputRef:null,onFileSelected:()=>{},onPick:say("pick")} as any}
+ photo={{src:s.src,identity:s.identity,busy:false,canEdit:true,error:s.error,pending:false,missing:s.missing,inputRef:null,onFileSelected:()=>{},onPick:say("pick")} as any}
  info={{id:"sheet",open:false,onOpen:say("info")}} results={{open:false,onOpen:say("results")} as any} onRoutes={s.routes?say("routes"):undefined}
  finish={s.finish?{heading:"Entregas concluídas!",description:"O servidor confirma as entregas.",label:"Finalizar Operação",disabled:false,onFinish:say("finish")}:null}
  vehicle={{name:s.vehicle,trailer:s.trailer,operationName:s.name,onPaints:say("paints")}}
  progress={{done:s.done,total:s.total,remaining:s.total-s.done,percent:s.done/s.total*100,replayKey:"qa"}}
- launchedPro={()=>(window as any).__pro===true}
  timing={{remaining:"1d · 2h · 10min",disabled:false,busy:s.busy,onStart:()=>{say("start")();set(c=>({...c,open:true}));}}}
  status={{online:true,suspended:false,onChange:v=>window.__events.push("online:"+v)}}
- proInvite={{open:s.open,maintenanceMessage:s.maintenance,onCloseMaintenance:()=>set(c=>({...c,maintenance:""})),content:<GtoWorkModeDialog embedded look="guide" open={s.open} variant="gto" onClose={()=>set(c=>({...c,open:false}))} onSelect={m=>{window.__events.push("mode:"+m);}}/>} as any}
+ proInvite={{open:s.open,maintenanceMessage:s.maintenance,onCloseMaintenance:()=>set(c=>({...c,maintenance:""})),content:<GtoWorkModeDialog embedded look="guide" open={s.open} variant="gto" proUnavailable={s.noPro||undefined} onClose={()=>set(c=>({...c,open:false}))} onSelect={m=>{window.__events.push("mode:"+m);}}/>} as any}
  wallet={<a className="lg-cart" href="#w" data-testid="driver-rewards-entry"><span className="lg-cartao"/><span className="lg-tx"><small>Carteira</small><b className="is-valor">R$ 125,00</b></span></a>} />
 </main>;}
 createRoot(document.getElementById("root")).render(<App/>);` }, bundle: true, write: false, format: "iife", platform: "browser", jsx: "automatic",
@@ -51,8 +50,8 @@ const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><met
 const browser = await playwright.chromium.launch({ headless: true,
   ...(process.env.NVU_CHROMIUM_EXECUTABLE ? { executablePath: process.env.NVU_CHROMIUM_EXECUTABLE } : {}), args: ["--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const FORMATS = [["v", 412, 800], ["v", 360, 640], ["h", 900, 400], ["d", 1440, 820], ["d", 1280, 690]];
-async function open(noGl) {
-  const context = await browser.newContext({ reducedMotion: "reduce" });
+async function open(noGl, moving = false) {
+  const context = await browser.newContext({ reducedMotion: moving ? "no-preference" : "reduce" });
   if (noGl) await context.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return /webgl/.test(type) ? null : get.call(this, type, ...rest); }; });
   await context.route("**/*", async route => {
     const u = new URL(route.request().url());
@@ -148,13 +147,20 @@ async function actions(page) {
   await page.locator('[data-work-mode="print"]').click();
   assert.deepEqual(await events(), ["start", "mode:print"]);
   await page.getByRole("button", { name: "Voltar ao trabalho atual" }).click();
-  // Partida: o Modo PRO escolhido fecha a escolha com o início em andamento; a cena parte e volta sozinha à página.
+  // Simulador sem Modo PRO nesta plataforma: o cartão continua à vista e explica; o Print abre normalmente.
+  await set(page, { noPro: "O Modo PRO do ATS funciona no NVU para Windows." });
   await page.getByRole("button", { name: "Iniciar trabalho" }).click(); await events();
-  await page.evaluate(() => { window.__pro = true; }); await set(page, { open: false, busy: true });
-  await page.waitForFunction(() => document.querySelector(".nvu-lg").dataset.screen === "partida");
-  if (process.env.NVU_SHOTS) for (const i of [1, 2, 3]) { await page.waitForTimeout(500); await page.screenshot({ path: path.join(process.env.NVU_SHOTS, "partida-" + i + ".png") }); }
-  await page.waitForFunction(() => document.querySelector(".nvu-lg").dataset.screen === "casa");
-  await page.evaluate(() => { window.__pro = false; }); await set(page, { busy: false });
+  for (const [format, width, height] of FORMATS) {
+    await page.setViewportSize({ width, height }); await set(page, { format });
+    await page.getByText("O Modo PRO do ATS funciona no NVU para Windows.").waitFor();
+    const cards = await page.evaluate(() => ["pro", "print"].map(mode => { const n = document.querySelector(`[data-work-mode="${mode}"]`), b = n.getBoundingClientRect(); return { off: n.disabled, inside: b.width > 60 && b.height > 40 && b.left >= -1 && b.right <= innerWidth + 1 && b.top >= 0 && b.bottom <= innerHeight + 1 }; }));
+    assert.deepEqual(cards, [{ off: true, inside: true }, { off: false, inside: true }], `PRO e Print à vista ${format} ${width}x${height}`);
+  }
+  await page.locator('[data-work-mode="print"]').click(); assert.deepEqual(await events(), ["mode:print"]);
+  await page.setViewportSize({ width: 412, height: 800 }); await set(page, { format: "v", noPro: "" });
+  await page.getByRole("button", { name: "Voltar ao trabalho atual" }).click();
+  // Animações desligadas no aparelho: a introdução não segura a abertura.
+  assert(await page.evaluate(async () => { const t = performance.now(); await window.__intro(); return performance.now() - t; }) < 200, "sem animações o Modo PRO abre direto");
   // Aviso de manutenção no lugar do botão.
   await set(page, { maintenance: "Envio pausado por manutenção." });
   await page.getByText("Envio pausado por manutenção.").waitFor(); assert.equal(await page.locator(".lg-go").count(), 0);
@@ -180,8 +186,59 @@ async function actions(page) {
   assert.equal(await page.getByRole("button", { name: "Explorar" }).count(), 0, "sem foto não há o que explorar");
   await set(page, { error: "Falha ao salvar a foto." }); await page.getByRole("alert").waitFor();
 }
+/** Introdução do Modo PRO: roda inteira e só então libera a abertura do jogo, com a cena ou sem ela. */
+async function intro() {
+  const page = await open(false, true), flat = await open(true, true);
+  const play = target => target.evaluate(() => { window.__opened = 0; const t = performance.now(); void window.__intro().then(() => { window.__opened = performance.now() - t; }); });
+  for (const [format, width, height] of [FORMATS[0], FORMATS[2], FORMATS[3]]) {
+    await page.setViewportSize({ width, height }); await set(page, { format }); await page.locator(".nvu-lg[data-live]").waitFor(); await play(page);
+    await page.waitForFunction(() => document.querySelector(".nvu-lg").dataset.screen === "partida");
+    for (const i of [1, 2, 3, 4]) { await page.waitForTimeout(450); if (process.env.NVU_SHOTS) await page.screenshot({ path: path.join(process.env.NVU_SHOTS, `partida-${format}-${i}.png`) }); }
+    await page.waitForFunction(() => window.__opened > 0, undefined, { timeout: 8000 });
+    const at = await page.evaluate(() => window.__opened); assert(at >= 2600 && at < 5600, `a animação inteira antes de abrir ${format}: ${Math.round(at)} ms`);
+    await page.waitForFunction(() => document.querySelector(".nvu-lg").dataset.screen === "casa"); assert.equal(await page.locator(".nvu-pro-intro").count(), 0);
+  }
+  await flat.setViewportSize({ width: 412, height: 800 }); await play(flat); const cover = flat.locator(".nvu-pro-intro"); await cover.waitFor();
+  assert.deepEqual(await cover.evaluate(n => { const b = n.getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; }), [0, 0, 412, 800]);
+  for (const i of [1, 2, 3]) { await flat.waitForTimeout(600); assert.equal(await flat.evaluate(() => window.__opened), 0, "não abre no meio"); if (process.env.NVU_SHOTS) await flat.screenshot({ path: path.join(process.env.NVU_SHOTS, `cortina-${i}.png`) }); }
+  await flat.waitForFunction(() => window.__opened >= 2600); await cover.waitFor({ state: "detached" });
+  await page.context().close(); await flat.context().close();
+}
+/** A foto comum do primeiro quadro e a da cena ocupam o mesmo lugar: sem isso as duas aparecem lado a lado na abertura. */
+async function samePhoto(live, flat) {
+  for (const [format, width, height] of FORMATS) {
+    const shots = [];
+    for (const page of [live, flat]) { await page.setViewportSize({ width, height }); await set(page, { format }); await page.waitForTimeout(150); }
+    const b = await flat.locator(".lg-foto img").boundingBox();
+    for (const page of [live, flat]) {
+      const left = Math.max(0, format === "d" ? width * .55 : b.x), right = Math.min(width, b.x + b.width) - (format === "h" ? width * .5 : 0), top = b.y + b.height * .3, bottom = b.y + b.height * .75;
+      shots.push((await page.screenshot({ clip: { x: left, y: top, width: Math.max(80, right - left), height: bottom - top } })).toString("base64"));
+    }
+    if (process.env.NVU_SHOTS) for (const [i, shot] of shots.entries()) await fs.writeFile(path.join(process.env.NVU_SHOTS, `lugar-${format}-${width}-${i}.png`), Buffer.from(shot, "base64"));
+    const match = await flat.evaluate(async shots => {
+      const edges = await Promise.all(shots.map(async src => {
+        const image = await createImageBitmap(await (await fetch("data:image/png;base64," + src)).blob()), c = new OffscreenCanvas(160, 90).getContext("2d");
+        c.drawImage(image, 0, 0, 160, 90); const d = c.getImageData(0, 0, 160, 90).data, l = i => d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2], out = [];
+        for (let y = 1; y < 89; y++) for (let x = 1; x < 159; x++) { const i = y * 160 + x; out.push(l(i + 1) - l(i - 1), l(i + 160) - l(i - 160)); }
+        return out;
+      }));
+      const [a, b] = edges, dot = (p, q) => p.reduce((s, v, i) => s + v * q[i], 0);
+      return dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b));
+    }, shots);
+    assert(match > .75, `foto e cena no mesmo lugar ${format} ${width}x${height}: ${match.toFixed(2)}`);
+  }
+}
+/** Trocar de veículo ou simulador nunca deixa a foto anterior na tela. */
+async function otherVehicle(page) {
+  await set(page, { identity: "b", src: "", missing: false });
+  assert.deepEqual(await page.evaluate(() => { const n = document.querySelector(".nvu-lg"); return [n.dataset.live !== undefined, n.dataset.foto !== undefined, n.querySelectorAll(".lg-foto img").length]; }), [false, false, 0], "a foto do outro veículo sai na hora");
+  await set(page, { identity: "a", src: photo });
+  await page.waitForSelector(".nvu-lg[data-live]", { state: "attached" });
+}
 try {
-  await Promise.all([open(false).then(async page => { await layouts(page, false); await actions(page); }), open(true).then(async page => { await layouts(page, true); })]);
+  const [live, flat] = await Promise.all([open(false), open(true)]);
+  await Promise.all([layouts(live, false), layouts(flat, true)]);
+  await samePhoto(live, flat); await otherVehicle(live); await actions(live); await intro();
   assert.deepEqual(errors, []);
-  console.log(`DRIVER_GUIDE_UI_PASS (${results.length} layouts + ações, explorar, modos, bolha, manutenção, entrega nova, conclusão, nome longo e foto ausente)`);
+  console.log(`DRIVER_GUIDE_UI_PASS (${results.length} layouts + foto e cena no mesmo lugar, troca de veículo, PRO indisponível com Print, ações, explorar, modos, bolha, manutenção, entrega nova, conclusão, nome longo, foto ausente e introdução inteira antes do Modo PRO)`);
 } finally { await browser.close(); }

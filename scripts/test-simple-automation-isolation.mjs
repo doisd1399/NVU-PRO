@@ -15,6 +15,7 @@ const nativePlugin = read("android/app/src/main/java/com/nvu/operacional/SimpleA
 const dashboard = read("src/pages/driver/Dashboard.tsx");
 const driverLayout = read("src/layouts/DriverLayout.tsx");
 const profile = read("src/pages/driver/Profile.tsx");
+const workSimulator = read("src/lib/workSimulator.ts");
 const rules = read("firestore.rules");
 const receipt = read("src/services/simpleAutomationReceiptPolicy.ts");
 
@@ -45,7 +46,8 @@ assert(nativePlugin.includes("ALLOWED_PACKAGES"), "plugin simples não usa allow
 assert(nativePlugin.includes("openSimulator"), "plugin simples não possui abertura controlada");
 
 assert(dashboard.includes("isSimpleAutomationWork"), "Dashboard não possui branch simples");
-assert(dashboard.includes("getSimpleAutomationSimulator(currentCompany, simulators as unknown[])"), "Dashboard não resolve o simulador pelo catálogo");
+assert(workSimulator.includes("getSimpleAutomationSimulator(source, catalog)"), "a operação não resolve o simulador pelo catálogo");
+assert(/resolveWorkSimulator\(\[currentCompany,[^\]]*\], simulators as unknown\[\]\)/.test(dashboard), "Dashboard não resolve o simulador pelo catálogo");
 assert(dashboard.includes("const isGtoWork"), "Dashboard não possui decisão explícita de GTO");
 assert(dashboard.includes("const isSimpleAutomationWork"), "Dashboard não possui decisão explícita de automático sem projeção");
 assert(dashboard.includes("launchSimpleAutomation"), "Dashboard não chama o launcher simples");
@@ -54,7 +56,7 @@ assert(driverLayout.includes("SimpleAutomationCompletionBridge"), "retorno da ca
 assert(!dashboard.includes("SimpleAutomationCompletionBridge"), "Dashboard não deve montar um segundo bridge");
 assert(profile.includes("GtoWorkModeDialog"), "Profile não exibe o diálogo matricial de modos");
 assert(profile.includes('variant={isGtoWork ? "gto" : "simple"}'), "Profile não seleciona a variante correta do diálogo");
-assert(profile.includes("getSimpleAutomationSimulator(currentActiveCompany, simulators as unknown[])"), "Profile não resolve o simulador pelo catálogo");
+assert(/resolveWorkSimulator\(\[currentActiveCompany,[^\]]*\], simulators as unknown\[\]\)/.test(profile), "Profile não resolve o simulador pelo catálogo");
 assert(profile.includes("launchSimpleAutomation"), "Profile não chama o launcher simples");
 
 assert(rules.includes("match /simple_automation_cities/{simulatorKey}"), "regras da coleção simples ausentes");

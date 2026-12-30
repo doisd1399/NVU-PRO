@@ -57,7 +57,7 @@ export function AssistantPageView({ companyName, simulator, onBack }: { companyN
   if (onBack) return <HubShell page="voice" detail={false} busy={false} lights={NO_LIGHTS} frame={{ tabs: [], area: "voice", onArea: () => {}, onBack, title: "Assistente de voz", star: model.speaking ? "talk" : "ok", companyName, simulator,
     speaking: model.speaking, canListen: model.showListen, covered: prefs || details || !!compose || !!batch }}><div className="iw-page nvu-assistant-page" data-page="voice">{body}</div></HubShell>;
   return <div className="nvu-central-page nvu-b2p nvu-assistant-page nk" data-gx-root={gxRoot(!wide)}><GestaoThemeMarker /><div className="nvu-central-stack">
-    <PageHeader title="Assistente de voz" description="Resumo, novidades e o que fazer agora." companyName={companyName} simulator={simulator} />
+    <PageHeader title="NVU Intelligence" description="Resumo, novidades e o que fazer agora." companyName={companyName} simulator={simulator} />
     {body}
   </div></div>;
 }

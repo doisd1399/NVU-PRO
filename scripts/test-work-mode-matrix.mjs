@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { build } from "esbuild";
 
 const root = process.cwd();
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
@@ -35,9 +36,33 @@ for (const [name, source, simulatorExpr] of [
   assert(source.includes('mode === "simple"'), `${name} não trata o modo simples`);
   assert(source.includes('mode === "simple" ? "pro" : "max"'), `${name} não associa Pro ao controle Pro`);
   assert(source.includes('if (mode === "simple") {\n      await startSimpleAutomation(entryCheck);'), `${name} não inicia o serviço Pro`);
-  assert(source.includes('isGtoWork\n        ? getSimpleAutomationSimulator("GTO")'), `${name} pode abrir Pro GTO sem resolver o serviço Pro`);
+  assert(source.includes("resolveWorkSimulator(") && source.includes("proUnavailable={workSimulator.proUnavailable}"), `${name} pode abrir Pro sem resolver o serviço Pro do simulador`);
+for (const launch of ["launchSimpleAutomation(", "launchGtoWork("]) {
+    const at = source.indexOf(`await ${launch}`), before = source.lastIndexOf("await playProIntro();", at);
+    assert(at > 0 && before > 0 && at - before < 260, `${name}: o jogo abre antes de a introdução do Modo PRO terminar (${launch})`);
+  }
+  const open = source.slice(source.indexOf("const handleTripAction = async"), source.indexOf("const handleTripAction = async") + 2600);
+  assert(open.length > 1000 && !open.includes('navigate("/driver/trip")'), `${name} não pode pular a escolha do modo`);
   assert(source.includes('mode === "print"'), `${name} não trata o modo print`);
   assert(source.includes("startGtoAutomatic"), `${name} não preserva o handler Max/GTO`);
 }
+
+// Comportamento: PRO onde ele existe, motivo escrito onde não existe, nas duas plataformas.
+const bundle = await build({ stdin: { resolveDir: root, loader: "ts", contents: 'export { resolveWorkSimulator } from "./src/lib/workSimulator";' }, bundle: true, write: false, format: "esm", platform: "node", define: { "import.meta.env": "{}" }, logLevel: "error" });
+globalThis.window ||= globalThis;
+const { resolveWorkSimulator } = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].text).toString("base64"));
+const catalog = [{ id: "sim-1", name: "American Truck Simulator" }, { id: "sim-2", name: "Euro Truck Simulator 2" }, { id: "sim-3", name: "Global Truck Online" }];
+const pro = (source, windows) => { if (windows) window.nvuWindows = { platform: "windows", version: 1 }; else delete window.nvuWindows; return resolveWorkSimulator([source], catalog); };
+for (const [source, label, onWindows] of [
+  [{ simulatorId: "ats" }, "ATS", true], [{ simulatorId: "sim-1" }, "ATS", true], [{ simulatorName: "American Truck Simulator" }, "ATS", true],
+  [{ simulatorId: "sim-2" }, "ETS2", true], [{ simulatorName: "ETS2" }, "ETS2", true],
+  [{ simulatorId: "gto" }, "GTO", false], [{ simulatorName: "WTDS" }, "WTDS", false], [{ simulatorName: "WBDS" }, "WBDS", false],
+]) for (const windows of [true, false]) {
+  const result = pro(source, windows), tag = `${JSON.stringify(source)} ${windows ? "Windows" : "Android"}`;
+  assert(result.label === label, `${tag}: rótulo ${result.label}`);
+  assert(Boolean(result.pro) === (onWindows === windows), `${tag}: PRO ${result.pro ? "oferecido" : "ausente"}`);
+  assert(Boolean(result.proUnavailable) !== Boolean(result.pro), `${tag}: sem PRO precisa explicar o motivo`);
+}
+delete window.nvuWindows;
 
 console.log("[work-mode-matrix] GTO Pro usa serviço e controle Pro; Max permanece separado: passed");

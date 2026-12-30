@@ -94,10 +94,11 @@ import {
   selectCurrentOperationJob,
   type CurrentOperationJob,
 } from "../../lib/currentOperation";
-import { resolveTripSimulatorCode } from "../../lib/tripDistance";
 import { isTrailerlessSimulator } from "../../lib/resolveSimulator";
 import { launchGtoWork } from "../../services/gtoWorkLauncher";
+import { playProIntro } from "../../lib/proIntro";
 import { GtoWorkModeDialog, type GtoWorkMode } from "../../components/GtoWorkModeDialog";
+import { resolveWorkSimulator } from "../../lib/workSimulator";
 import { getSimpleAutomationSimulator, type SimpleAutomationCity } from "../../lib/simpleAutomation";
 import { getCachedSimpleAutomationCities, loadSimpleAutomationCities } from "../../services/simpleAutomationCityService";
 import { launchSimpleAutomation, simpleAutomationStatusMessage } from "../../services/simpleAutomationLauncher";
@@ -620,19 +621,11 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
     const membershipCompanyIds = new Set(memberships?.map((membership) => membership.companyId) || []);
     return companies.filter((company) => membershipCompanyIds.has(company.id));
   }, [companies, memberships]);
-  const isGtoWork =
-    resolveTripSimulatorCode(currentActiveCompany as any, simulators as any[]) === "GTO" ||
-    resolveTripSimulatorCode(activeContract as any, simulators as any[]) === "GTO" ||
-    resolveTripSimulatorCode(activeJob as any, simulators as any[]) === "GTO";
-  const simpleAutomationSimulator = useMemo(
-    () =>
-      isGtoWork
-        ? getSimpleAutomationSimulator("GTO")
-        : getSimpleAutomationSimulator(currentActiveCompany, simulators as unknown[]) ||
-          getSimpleAutomationSimulator(activeContract, simulators as unknown[]) ||
-          getSimpleAutomationSimulator(activeJob, simulators as unknown[]),
-    [currentActiveCompany, activeContract, activeJob, simulators, isGtoWork],
+  const workSimulator = useMemo(
+    () => resolveWorkSimulator([currentActiveCompany, activeContract, activeJob], simulators as unknown[]),
+    [currentActiveCompany, activeContract, activeJob, simulators],
   );
+  const isGtoWork = workSimulator.isGto, simpleAutomationSimulator = workSimulator.pro;
   // An operation resolved as GTO must also have the Pro service identity.
   const isSimpleAutomationWork = Boolean(simpleAutomationSimulator);
 
@@ -682,13 +675,9 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
       return;
     }
 
-    if (isSimpleAutomationWork || isGtoWork) {
-      prefetchWorkModeAvailability();
-      setIsGtoModeDialogOpen(true);
-      return;
-    }
-
-    navigate("/driver/trip");
+    // PRO e Print aparecem sempre, em qualquer simulador e plataforma: a escolha explica quando o PRO não existe aqui.
+    prefetchWorkModeAvailability();
+    setIsGtoModeDialogOpen(true);
   };
 
   const startSimpleAutomation = async (entryCheck: Promise<void>) => {
@@ -713,6 +702,8 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
     }
     setIsSimpleAutomationStarting(true);
     try {
+      // A introdução roda inteira; só depois o Modo PRO abre o jogo.
+      await playProIntro();
       const cachedCities = getCachedSimpleAutomationCities(simpleAutomationSimulator.key);
       const result = await launchSimpleAutomation(
         simpleAutomationSimulator.key,
@@ -762,6 +753,7 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
       if (activeJob.operationSyncState !== "pending_start") void ensureOperationIntegrity(activeJob.id, activeOperationTotalDeliveries, "pro-entry").catch((error) =>
         console.warn("[NVU] Integrity Guard do GTO não concluiu; o fluxo continuará protegido pelo ACK:", error),
       );
+      await playProIntro();
       const result = await launchGtoWork({
         driverId: currentUser.id,
         driverName: currentUser.name,
@@ -810,7 +802,7 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
       alert("A ação da operação aguarda sincronização. Os registros locais foram preservados.");
       return;
     }
-    const simulatorKey = isGtoWork ? "GTO" : simpleAutomationSimulator?.key || "GTO";
+    const simulatorKey = workSimulator.key;
     if (mode === "print") {
       try {
         await assertWorkModeEntryAllowed("print", simulatorKey);
@@ -930,14 +922,15 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
       {maintenanceMode && (
         <WorkModeMaintenanceDialog
           mode={maintenanceMode === "simple" ? "pro" : maintenanceMode}
-          simulator={isGtoWork ? "GTO" : simpleAutomationSimulator?.key || "GTO"}
+          simulator={workSimulator.key}
           onClose={() => setMaintenanceMode(null)}
         />
       )}
       <GtoWorkModeDialog
         open={isGtoModeDialogOpen}
         variant={isGtoWork ? "gto" : "simple"}
-        simulatorLabel={simpleAutomationSimulator?.shortLabel}
+        simulatorLabel={workSimulator.label}
+        proUnavailable={workSimulator.proUnavailable}
         vehiclePhoto={vehiclePhoto.src}
         vehicleName={activeVehicle?.name || "Veículo atual"}
         vehiclePhotoPending={vehiclePhoto.pending}

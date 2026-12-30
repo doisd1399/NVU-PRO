@@ -78,7 +78,7 @@ export function ManagerHub(props: ManagerHubProps) {
     if (cards.length) return { title: `${plural(cards.length, "decisão", "decisões")} para você`, lines: [road > 0 ? <><b>{plural(road, "operação", "operações")}</b> em andamento.</> : "Nenhuma operação em andamento agora."], actions: [] };
     if (!road) return { title: active.length ? "Aguardando a equipe" : "Missões pausadas", lines: [active.length ? "Ninguém iniciou uma operação ainda." : "Retome uma missão para liberar as próximas operações."], actions: active.length ? [] : [{ label: "Ver missões", onClick: () => onArea("missions") }] };
     if (!late && !idle) return { title: "Tudo em ordem", lines: [<><b>{plural(road, "operação", "operações")}</b> em andamento.</>, "Ninguém parado ou atrasado."], actions: [] };
-    return { title: "Empresa em movimento", lines: [<><b>{plural(road, "operação", "operações")}</b> em andamento.</>, <>{[late && plural(late, "atrasada", "atrasadas"), idle && plural(idle, "motorista parado", "motoristas parados")].filter(Boolean).join(" e ")}.</>], actions: [] };
+    return { title: "Empresa em movimento", lines: [<><b>{plural(road, "operação", "operações")}</b> em andamento.</>, <span className="iw-flags">{late > 0 && <em className="is-late">{plural(late, "atrasada", "atrasadas")}</em>}{idle > 0 && <em className="is-idle">{plural(idle, "motorista parado", "motoristas parados")}</em>}</span>], actions: [] };
   })();
   const plans = useMemo(() => new Map(cat ? people.map((p) => [p.id, planOf(cat, p.id, jobs).finished] as const) : []), [cat, people, jobs]);
   const star = useStar({ loading: !cat && !error, saving: !!cat && busy, failed: !!error, warn: cards.some((c) => c.warn), speaking: voice.speaking });

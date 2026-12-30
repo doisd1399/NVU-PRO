@@ -66,6 +66,7 @@ import { workPhotoGate } from "../../lib/workPhotoGate";
 import { useVehiclePhoto } from "../../hooks/useVehiclePhoto";
 import { resolveVehiclePhotoOperationSimulatorId, vehiclePhotoKey } from "../../lib/vehiclePhotoIdentity";
 import { launchGtoWork } from "../../services/gtoWorkLauncher";
+import { playProIntro } from "../../lib/proIntro";
 import { ensureOperationIntegrity } from "../../services/operationIntegrityGuard";
 import { useDriverTrips } from "../../hooks/useDriverTrips";
 import { usePrintModeVisible } from "../../hooks/usePrintModeVisible";
@@ -440,6 +441,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
         return;
       }
       try {
+        await playProIntro();
         const result = await launchGtoWork({
           driverId: currentUser.id,
           driverName: currentUser.name,

@@ -4,7 +4,7 @@ import { useOperationalStore } from "../../../context/AppContext";
 import { useCompanyStore } from "../../../context/CompanyContext";
 import { useTripHistory } from "../../../hooks/useTripHistory";
 import { selectCanonicalOperationTrips } from "../../../lib/currentOperation";
-import { workTiming, type Row } from "../../../lib/assistant/appFacts";
+import { completedOnTimeOf, workTiming, type Row } from "../../../lib/assistant/appFacts";
 import { driverOf } from "../../../lib/intelligenceBoard";
 import { applySimulatorCurrencyContext, normalizeTrip } from "../../../lib/metricsEngine";
 import { formatHistoryMoney } from "../../../lib/tripMoneyPresentation";
@@ -61,6 +61,6 @@ export function TeamOperation({ item, start, jobs, now, companyId, uid, context,
   return <OperationSheet onClose={onClose} tab={tab} onTab={setTab}
     info={{ ...base, status: item.state === "run" ? { label: `${item.here.length} em operação`, tone: "active" } : base.status, progress: { done: total, required: goal, percent: goal ? Math.min(100, Math.round(total / goal * 100)) : 0 }, facts: [{ label: "Concluíram", value: `${item.done} de ${team}` }, ...base.facts] }}
     results={{ trips: read.flatMap((x) => x.trips), required: goal, loading, total: <Earned groups={summarizeTripMoney(read.flatMap((x) => x.trips))} />, people: read.map(({ id, job, trips }) => ({ ...person(id), done: Math.max(made(job), trips.length), total: each, earned: <Earned groups={summarizeTripMoney(trips)} /> })) }}>
-    {mine.length > 0 && <OperationPeople title="Motoristas nesta operação" people={mine.map((job) => { const id = driverOf(job), over = job.status === "completed"; return { ...person(id), note: over ? "Concluiu" : `${made(job)} de ${plural(each, "viagem", "viagens")}`, onOpen: () => setOpen(String(job.id)) }; })} />}
+    {mine.length > 0 && <OperationPeople title="Motoristas nesta operação" people={mine.map((job) => { const id = driverOf(job), over = job.status === "completed"; return { ...person(id), note: over ? ["Concluiu", completedOnTimeOf(job) === true ? "no prazo" : completedOnTimeOf(job) === false ? "fora do prazo" : ""].filter(Boolean).join(" ") : `${made(job)} de ${plural(each, "viagem", "viagens")}`, onOpen: () => setOpen(String(job.id)) }; })} />}
     {children}</OperationSheet>;
 }

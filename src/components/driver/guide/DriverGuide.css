@@ -16,13 +16,19 @@ html.dark .nvu-lg {
 }
 /* A escala mínima é proposital: com uma camada opaca (a dock, uma folha) sobre o fim do canvas, o Chromium descarta a mesma altura
    do lado errado e o alto da cena fica preto. Fora da grade inteira de pixels ele desenha o canvas completo. */
-.nvu-lg .lg-cena { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transform: scale(1.002); transition: opacity .45s; }
+.nvu-lg .lg-cena { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transform: scale(1.002); transition: opacity .22s; }
 .nvu-lg[data-live] .lg-cena { opacity: 1; }
-.nvu-lg .lg-foto { position: absolute; inset: 0; overflow: hidden; }
-.nvu-lg .lg-foto img { position: absolute; left: 50%; top: 52px; width: 100%; height: 52%; transform: translateX(-50%); object-fit: cover; opacity: .9; -webkit-mask: linear-gradient(transparent, #000 26%, #000 62%, transparent); mask: linear-gradient(transparent, #000 26%, #000 62%, transparent); }
-html.dark .nvu-lg .lg-foto img { filter: brightness(.55) saturate(.8); }
-.nvu-lg[data-format="d"] .lg-foto img { left: auto; right: 0; transform: none; width: 74%; height: 78%; -webkit-mask: linear-gradient(90deg, transparent, #000 46%), linear-gradient(#000 60%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 46%), linear-gradient(#000 60%, transparent); mask-composite: intersect; }
-.nvu-lg[data-live] .lg-foto { visibility: hidden; transition: visibility 0s .5s; }
+.nvu-lg[data-instant] .lg-cena { transition: none; }
+/* A foto comum usa o mesmo lugar, recorte e tom da foto da cena (medidas escritas por stage.ts): quando a cena entra por cima, só
+   a luz muda. Sem as medidas ela não aparece, para não surgir em um lugar e pular para outro. */
+.nvu-lg .lg-foto { position: absolute; inset: 0; overflow: hidden; clip-path: var(--corte, none); }
+.nvu-lg .lg-foto img { position: absolute; left: var(--fx, 0); top: var(--fy, 0); width: var(--fw, 100%); height: var(--fh, 60%); max-width: none; object-fit: cover; object-position: 50% 58%; visibility: hidden; -webkit-mask: linear-gradient(transparent, #000 16%, #000 82%, transparent); mask: linear-gradient(transparent, #000 16%, #000 82%, transparent); }
+.nvu-lg[data-foto] .lg-foto img { visibility: visible; }
+html.dark .nvu-lg .lg-foto img { filter: brightness(.6) saturate(.9); }
+.nvu-lg[data-format="d"] .lg-foto img { -webkit-mask: linear-gradient(90deg, transparent var(--fa, 0px), #000 var(--fb, 1px)), linear-gradient(transparent, #000 16%, #000 82%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent var(--fa, 0px), #000 var(--fb, 1px)), linear-gradient(transparent, #000 16%, #000 82%, transparent); mask-composite: intersect; }
+.nvu-lg[data-format="h"] .lg-foto img { -webkit-mask: linear-gradient(90deg, #000 var(--fa, 50%), transparent var(--fb, 60%)); mask: linear-gradient(90deg, #000 var(--fa, 50%), transparent var(--fb, 60%)); }
+.nvu-lg .lg-foto::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 130px; background: linear-gradient(var(--ve), transparent); opacity: .7; }
+.nvu-lg[data-live] .lg-foto { visibility: hidden; transition: visibility 0s .3s; } .nvu-lg[data-live] .lg-foto img { visibility: inherit; }
 .nvu-lg .lg-in { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .nvu-lg :is(button, a, label) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .nvu-lg button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; letter-spacing: inherit; }
@@ -36,7 +42,7 @@ html.dark .nvu-lg .lg-foto img { filter: brightness(.55) saturate(.8); }
 .nvu-lg .lg-casa, .nvu-lg .lg-escolha, .nvu-lg .lg-exp { position: absolute; inset: 0; }
 .nvu-lg .lg-casa { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; overflow: hidden auto; scrollbar-width: none; }
 .nvu-lg[data-screen="casa"] .lg-casa { opacity: 1; visibility: visible; transition: opacity .45s .12s, visibility 0s; }
-.nvu-lg .lg-escolha, .nvu-lg .lg-exp { animation: lg-surge .45s .06s both; }
+.nvu-lg .lg-escolha, .nvu-lg .lg-exp { animation: lg-surge .25s both; }
 @keyframes lg-surge { from { opacity: 0; } }
 .nvu-lg .lg-escolha > * { height: 100%; }
 
@@ -61,7 +67,7 @@ html.dark .nvu-lg .lg-nome { background-image: radial-gradient(circle 210px at v
 .nvu-lg .lg-via { height: var(--viah); display: flex; align-items: center; padding: 0 3px; }
 .nvu-lg .lg-via > div { display: flex; gap: clamp(2px, calc(34px / var(--n)), var(--gap, 5px)); flex: 1; transform: skewX(-26deg); }
 .nvu-lg .lg-via i { flex: 1; height: var(--ba); background: var(--tr); position: relative; overflow: hidden; transition: background .4s, box-shadow .4s; }
-.nvu-lg .lg-via i.is-on { background: var(--vi); box-shadow: 0 0 14px var(--br); overflow: visible; animation: lg-acende .5s calc(var(--k) * 45ms + .15s) both; }
+.nvu-lg .lg-via i.is-on { background: var(--vi); box-shadow: 0 0 14px var(--br); overflow: visible; animation: lg-acende .4s calc(var(--k) * 30ms) both; }
 @keyframes lg-acende { from { background: var(--tr); box-shadow: none; } 60% { background: #fff; } }
 .nvu-lg .lg-via i.is-part::before { content: ""; position: absolute; inset: 0; background: var(--vi); transform: scaleX(var(--part)); transform-origin: 0 0; }
 .nvu-lg .lg-via i.is-next::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--vi), transparent 85%); opacity: .6; transform-origin: 0 0; animation: lg-proximo 2.6s infinite cubic-bezier(.3, 0, .2, 1); }
@@ -117,7 +123,8 @@ html.dark .nvu-lg .lg-cartao::after { background: linear-gradient(120deg, #0b5f6
 .nvu-lg .lg-aviso[data-tone="error"] { box-shadow: inset 2px 0 0 var(--or); } .nvu-lg .lg-aviso small { display: block; color: var(--mu); }
 .nvu-lg .lg-aviso.is-linha { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .nvu-lg .lg-aviso button { font-weight: 700; color: var(--ac); min-height: 36px; padding: 0 8px; }
 .nvu-lg .lg-manutencao p { color: var(--mu); margin: 3px 0 2px; } .nvu-lg .lg-manutencao button { padding: 0; min-height: 40px; }
-.nvu-lg .lg-placa { position: absolute; pointer-events: none; display: none; }
+.nvu-lg .lg-casa { isolation: isolate; }
+.nvu-lg .lg-placa { position: absolute; z-index: -1; pointer-events: none; display: none; }
 
 /* escolha do modo */
 .nvu-lg .lg-cab { display: flex; align-items: center; gap: 8px; } .nvu-lg .lg-cab > div { flex: 1; min-width: 0; }
@@ -220,9 +227,9 @@ html[data-nvu-lg-explore] .nvu-workspace-dock-region * { pointer-events: none !i
 .nvu-lg[data-flat] :is(.lg-pro, .lg-print, .lg-bolha, .lg-placa), .nvu-lg:not([data-live]) :is(.lg-pro, .lg-print, .lg-bolha, .lg-placa) { background-color: var(--nota); box-shadow: inset 0 0 0 1px var(--li); }
 .nvu-lg[data-flat] .lg-pro { background: url(../../../assets/guide-star.webp) 50% 12% / 58% auto no-repeat, var(--nota); }
 .nvu-lg[data-flat]:is([data-format="d"], [data-format="h"]) .lg-pro { background-position: 96% 14%; background-size: 40% auto; }
+.nvu-lg .lg-pro[data-off] .lg-p { color: var(--tx); font-weight: 650; }
 .nvu-lg[data-flat] .lg-vao { background: url(../../../assets/guide-star.webp) center / contain no-repeat; }
-.nvu-lg:not([data-live])[data-format="h"] .lg-foto img { top: 0; height: 100%; opacity: .5; }
-.nvu-lg:not([data-live])[data-format="h"] .lg-placa { background-color: color-mix(in srgb, var(--ve) 60%, transparent); }
+.nvu-lg:not([data-live])[data-format="h"] .lg-placa { background-color: transparent; }
 
 /* ---------- moldura da página ---------- */
 @media (orientation: portrait), (max-width: 1023.98px) {

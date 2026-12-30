@@ -4,6 +4,7 @@
  * Regras: dado ausente ou ainda carregando nunca vira zero nem "tudo certo"; a causa NUNCA é inventada (só fatos: tempo parado,
  * entregas que faltam, prazo). O áudio continua universal; nomes e números existem só aqui, na tela.
  */
+import { CURRENT_WORK_PATH } from '../driverWork';
 import { completedOnTimeOf, isOpenWork, isOverdueWork, isReadyWork, isRunning, progressPercentOf, stallThresholdMs, toMs, workTiming, type Row } from './appFacts';
 import type { VoiceCategory } from './categories';
 
@@ -205,7 +206,7 @@ export function buildDriverCards(i: DriverInput): { cards: SituationCard[]; snoo
     const lines = [progressLine(j), dueLine(j, now), ...(ready ? ['Falta finalizar o trabalho'] : []),
       ...(stalled ? [stalledLine(last, now)] : last?.trusted ? [`Último avanço há ${formatSpan(now - last.at)}`] : []), ...(forecastLine(j, now) ? [forecastLine(j, now)!] : []),
       ...(i.pendingSync(id) > 0 ? [`${i.pendingSync(id)} registro(s) ainda não enviados deste aparelho`] : []), ...(!i.synchronized ? ['Sem conexão: dados podem estar desatualizados'] : [])];
-    const card: SituationCard = { id: `${kind}|${id}`, kind, category, entityId: id, severity: overdue || stalled ? 3 : risk || ready ? 2 : 1, tag, title: workName(j), lines, action: { path: '/driver/trip' }, sinceMs: stalled && last != null ? now - last.at : overdue && dueMs != null ? now - dueMs : null };
+    const card: SituationCard = { id: `${kind}|${id}`, kind, category, entityId: id, severity: overdue || stalled ? 3 : risk || ready ? 2 : 1, tag, title: workName(j), lines, action: { path: CURRENT_WORK_PATH }, sinceMs: stalled && last != null ? now - last.at : overdue && dueMs != null ? now - dueMs : null };
     if (category && i.isSnoozed(category, id)) { snoozed.push({ category, entityId: id, until: 0, label: `${tag}: ${workName(j)}`, card }); continue; }
     cards.push(card);
   }

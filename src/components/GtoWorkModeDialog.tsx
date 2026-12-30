@@ -38,6 +38,8 @@ interface GtoWorkModeDialogProps {
   vehiclePhoto?: string | null;
   vehicleName?: string;
   vehiclePhotoPending?: boolean;
+  /** Motivo de o Modo PRO não existir para este simulador nesta plataforma: o cartão continua visível e explica. */
+  proUnavailable?: string;
   onClose: () => void;
   onSelect: (mode: GtoWorkMode) => void | Promise<void>;
 }
@@ -52,6 +54,7 @@ export function GtoWorkModeDialog({
   vehiclePhoto,
   vehicleName,
   vehiclePhotoPending = false,
+  proUnavailable,
   onClose,
   onSelect,
 }: GtoWorkModeDialogProps) {
@@ -76,7 +79,8 @@ export function GtoWorkModeDialog({
   // but its card is intentionally hidden from the standard "Iniciar trabalho" chooser.
   const showMaxMode = false;
   // Painel Sênior › Controle de envio de viagens can hide the print card for drivers.
-  const showPrintMode = usePrintModeVisible(open);
+  // Sem Modo PRO aqui, o Print é o único caminho e nunca some.
+  const printVisible = usePrintModeVisible(open), showPrintMode = printVisible || Boolean(proUnavailable);
   const title = isGto
     ? "Iniciar trabalho GTO"
     : `Iniciar trabalho ${simulatorLabel || "do simulador"}`;
@@ -254,11 +258,11 @@ export function GtoWorkModeDialog({
           </>
         ) : (
           <>
-            <button type="button" className="lg-pro" data-work-mode="pro" data-lg="p1" data-h="1" disabled={busy}
+            <button type="button" className="lg-pro" data-work-mode="pro" data-lg="p1" data-h="1" data-off={proUnavailable ? "" : undefined} disabled={busy || Boolean(proUnavailable)}
               onClick={() => { if (onWindows) void onSelect("simple"); else { setProStep(true); setProError(""); } }}>
               <span className="lg-h3">Modo<span className="lg-tag"><span>PRO</span></span></span>
-              <span className="lg-p">{onWindows ? "Seu assistente dentro do jogo. Acompanha cada entrega sozinho. Ctrl+N abre ou oculta." : "Seu assistente de viagem dentro do simulador."}</span>
-              <span className="lg-ir">{busy ? "Preparando…" : "Toque para iniciar"}<span aria-hidden="true"><ArrowRight strokeWidth={2.4} /></span></span>
+              <span className="lg-p">{proUnavailable || (onWindows ? "Seu assistente dentro do jogo. Acompanha cada entrega sozinho. Ctrl+N abre ou oculta." : "Seu assistente de viagem dentro do simulador.")}</span>
+              {!proUnavailable && <span className="lg-ir">{busy ? "Preparando…" : "Toque para iniciar"}<span aria-hidden="true"><ArrowRight strokeWidth={2.4} /></span></span>}
             </button>
             {showPrintMode && <button type="button" className="lg-print" data-work-mode="print" data-lg="p2" data-h="2" disabled={busy} onClick={() => void onSelect("print")}>
               <span className="lg-lente" aria-hidden="true"><i /><i /></span><span className="lg-g"><b>Modo print</b><small>Lançamento manual.</small></span><ChevronRight aria-hidden="true" />
@@ -373,7 +377,7 @@ export function GtoWorkModeDialog({
                   type="button"
                   data-work-mode="pro"
                   onClick={() => { if (isWindowsDesktop()) void onSelect("simple"); else { setProStep(true); setProError(""); } }}
-                  disabled={busy}
+                  disabled={busy || Boolean(proUnavailable)}
                   className="nvu-wm-chamfer nvu-wm-pro"
                 >
                   <span className="nvu-wm-pro-stripes" aria-hidden="true" />
@@ -383,18 +387,18 @@ export function GtoWorkModeDialog({
                     <span className="nvu-wm-copy">
                       <span className="nvu-wm-title"><span className="nvu-wm-title-modo">Modo</span> <span className="nvu-wm-tag">pro</span></span>
                       <span className="nvu-wm-desc">
-                        {isWindowsDesktop()
+                        {proUnavailable ? proUnavailable : isWindowsDesktop()
                           ? "Ativa o assistente de viagem no jogo (Ctrl+N para abrir ou ocultar) e acompanha as entregas pela telemetria do simulador."
                           : "Seu assistente de viagem dentro do simulador."}
                       </span>
                       {/* Deitado, o convite fica sob a descrição e a seta ao lado (o cartão cabe na área da direita). */}
-                      <span className="nvu-wm-cta-inline" aria-hidden="true"><span className="nvu-wm-dot" />Toque para iniciar</span>
+                      {!proUnavailable && <span className="nvu-wm-cta-inline" aria-hidden="true"><span className="nvu-wm-dot" />Toque para iniciar</span>}
                     </span>
-                    <span className="nvu-wm-cta">
+                    {!proUnavailable && <span className="nvu-wm-cta">
                       <span className="nvu-wm-dot" aria-hidden="true" />
                       <span className="nvu-wm-cta-text">Toque para iniciar</span>
                       <span className="nvu-wm-go" aria-hidden="true"><ArrowRight strokeWidth={2.4} /></span>
-                    </span>
+                    </span>}
                   </span>
                 </button>
               </div>

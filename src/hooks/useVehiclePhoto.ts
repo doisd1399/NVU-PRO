@@ -69,10 +69,13 @@ export function useVehiclePhoto(identity: VehiclePhotoIdentity | null, companyId
         setState((current) => current.key === key && current.src?.startsWith("data:image/")
           ? current : { key, src: remote.url, pending: current.key === key && current.pending });
         setRemoteStatus({ key, value: "ready" });
+        // Sem cópia inteira no aparelho só existe a miniatura (480 px), que fica borrada em tela grande: se a cópia não puder ser
+        // guardada, a foto inteira vem direto do endereço dela.
+        const showRemote = () => { if (!localFound) setState(current => current.key === key && !current.src?.startsWith("data:image/") ? current : { key, src: remote.url, pending: current.key === key && current.pending }); };
         try {
           const record = await vehiclePhotoService.load(identity, companyId, remote);
           if (!active()) return;
-          if (record) commit(record);
+          if (record) commit(record); else showRemote();
           setRemoteErrorCode(null);
         } catch (failure) {
           if (!active()) return;
@@ -83,6 +86,7 @@ export function useVehiclePhoto(identity: VehiclePhotoIdentity | null, companyId
           // Query/download/cache errors do not invalidate a displayed local photo.
           setCacheStatus({ key, value: "error" });
           setRemoteErrorCode({ key, code: vehiclePhotoErrorCode(failure, "cache") });
+          showRemote();
         }
       } catch (failure) {
         if (!active()) return;

@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useOperationalStore, useSessionStore } from "../context/AppContext";
 import { useCompanyStore } from "../context/CompanyContext";
 import { selectCurrentOperationJob } from "../lib/currentOperation";
-import { getSimpleAutomationSimulator } from "../lib/simpleAutomation";
+import { resolveWorkSimulator } from "../lib/workSimulator";
 import { getProLaunchAvailability } from "../lib/proLaunchAvailability";
 import { isWindowsDesktop, type WindowsGame, type WindowsStatus } from "../lib/windowsAutomation";
 import { synchronizeWindowsDeliveries } from "../services/windowsAutomationService";
@@ -33,7 +33,7 @@ function WindowsAutomationRuntime() {
   const job: any = selectCurrentOperationJob(jobs, currentUser?.id, activeCompanyId);
   const contract: any = contracts.find(c => c.id === job?.contractId);
   const company = companies.find(c => c.id === activeCompanyId);
-  const simulator = getSimpleAutomationSimulator(company, simulators) || getSimpleAutomationSimulator(contract, simulators);
+  const simulator = resolveWorkSimulator([company, contract, job], simulators).pro;
   const ready = getProLaunchAvailability({ job, confirmedTripCount: Number(job?.progress || 0),
     totalDeliveries: job?.totalDeliveries || contract?.totalDeliveries, hasContract: !!contract, hasCompany: !!company, hasUser: !!currentUser });
   const scope = useMemo(() => currentUser ? {

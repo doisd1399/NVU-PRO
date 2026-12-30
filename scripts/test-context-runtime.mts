@@ -62,7 +62,7 @@ test('"Ouvir meu trabalho": detalhes reais, fala o resumo e "Parar" interrompe',
   const h = setup(); h.jobs([h.job({ progress: 5, startedAt: h.clock.now - 4 * HOUR, dueAt: h.clock.now + 20 * HOUR })]);
   const { summary, result } = h.runtime.request('work'); await flush();
   assert.equal(result, 'started'); assert.equal(summary.items[0].cue, 'ctx_driver_half_time_available'); assert.deepEqual(h.cues(), ['ctx_driver_half_time_available']);
-  assert.ok(summary.items[0].details.some(d => d.includes('50%'))); assert.equal(summary.items[0].action.path, '/driver/trip');
+  assert.ok(summary.items[0].details.some(d => d.includes('50%'))); assert.equal(summary.items[0].action.path, '/driver/profile?current=1');
   h.runtime.stopSpeaking(); await flush(); assert.equal(h.transport.active, null);
   assert.equal(h.runtime.request('ranking').result === 'loading', true, 'ranking sem observação oficial: não inventa posição');
 });

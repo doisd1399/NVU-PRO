@@ -1,4 +1,5 @@
 import { isPagerActive } from "../../../lib/pagerState";
+import { cacheDisplayImage, displayImageViewer } from "../../../services/displayImageStore";
 import { createGuideScene, type GuideScene } from "./scene";
 
 /**
@@ -19,54 +20,91 @@ type Script = (target: Target, dt: number) => void;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const smooth = (t: number) => t * t * (3 - 2 * t);
+/** A partida inteira, em segundos: carga, abertura do cristal, anel e faróis até apagarem. */
+const DEPARTURE = 2.7;
 const calm = () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 const coarse = () => Boolean(window.matchMedia?.("(pointer: coarse)").matches);
 
-/* Uma só cena por app: preparar os sombreadores custa caro, então ela sobrevive à troca de página e só é liberada depois de um tempo sem uso. */
-let shared: { canvas: HTMLCanvasElement; scene: Promise<GuideScene | null>; photo: string; aspect: number } | null = null;
-let releaseTimer = 0;
+/* Uma só cena por app: preparar os sombreadores custa caro, então ela sobrevive à troca de página e só é liberada depois de um
+   tempo sem uso. O Painel do motorista já a deixa pronta com a foto da operação (`warmGuide`): a página abre com ela desenhada. */
+type Shared = { canvas: HTMLCanvasElement; scene: Promise<GuideScene | null>; ready: GuideScene | null; photo: string; aspect: number; fast: boolean };
+let shared: Shared | null = null;
+let releaseTimer = 0, users = 0;
+/** Proporção de cada foto já lida: a foto comum e a da cena usam o mesmo enquadramento desde o primeiro quadro. */
+const aspects = new Map<string, number>();
+const cropAspect = (ratio: number) => clamp(ratio, 1.3, 2.4);
+const rememberAspect = (url: string, aspect: number) => { aspects.delete(url); aspects.set(url, aspect); if (aspects.size > 24) aspects.delete(aspects.keys().next().value!); };
+/** Espera a página ser pintada: a preparação da placa de vídeo nunca atrasa o primeiro quadro com a foto. */
+const painted = () => new Promise<void>(done => { const timer = window.setTimeout(done, 160); requestAnimationFrame(() => requestAnimationFrame(() => { window.clearTimeout(timer); window.setTimeout(done, 0); })); });
 function acquire() {
-  window.clearTimeout(releaseTimer);
+  window.clearTimeout(releaseTimer); users++;
   if (!shared) {
     const canvas = document.createElement("canvas");
     canvas.className = "lg-cena"; canvas.setAttribute("aria-hidden", "true");
-    const mine = { canvas, scene: createGuideScene(canvas).catch(() => null), photo: "", aspect: 2.124 };
-    canvas.addEventListener("webglcontextlost", () => { if (shared === mine) shared = null; });
+    const mine: Shared = { canvas, scene: painted().then(() => createGuideScene(canvas)).catch(() => null), ready: null, photo: "", aspect: 2.124, fast: false };
+    void mine.scene.then(scene => { mine.ready = scene; });
+    canvas.addEventListener("webglcontextlost", () => { mine.ready = null; if (shared === mine) shared = null; });
     shared = mine;
   }
   return shared;
 }
 function release() {
+  users = Math.max(0, users - 1);
   window.clearTimeout(releaseTimer);
+  if (users) return;
   releaseTimer = window.setTimeout(() => { const old = shared; shared = null; void old?.scene.then(scene => scene?.destroy()); }, 90_000);
+}
+/** Abre a foto em segundo plano e guarda a proporção dela: a página já nasce com a foto no lugar certo. */
+export function knowPhoto(source: string) {
+  if (!source || aspects.has(source)) return;
+  void cacheDisplayImage(displayImageViewer(), source).catch(() => "").then(cached => {
+    const image = new Image(); image.decoding = "async"; image.src = cached || source;
+    return image.decode().then(() => { if (!aspects.has(source)) rememberAspect(source, cropAspect(image.naturalWidth / image.naturalHeight)); });
+  }).catch(() => { /* sem leitura: a página mede quando a imagem abrir */ });
+}
+/** Prepara a cena e a foto antes de a página abrir. Devolve a função que solta a reserva. */
+export function warmGuide(url: string) {
+  const holder = acquire();
+  let mine = true;
+  void holder.scene.then(async scene => {
+    if (!scene || !url || holder.photo === url) return;
+    const ready = await preparePhoto(url).catch(() => null);
+    // Uma página aberta nesse meio-tempo já escolheu a própria foto.
+    if (!mine || !ready || holder.ready !== scene || holder.canvas.parentElement) return;
+    scene.photo(ready.canvas); holder.photo = url; holder.aspect = ready.aspect; holder.fast = scene.warm();
+  });
+  return () => { if (mine) { mine = false; release(); } };
 }
 
 /** Recorta para uma proporção que a cena sabe enquadrar (nunca distorce) e limita o tamanho da textura. */
-async function preparePhoto(url: string) {
-  const image = new Image();
+async function preparePhoto(source: string) {
+  // Os mesmos bytes guardados que o resto do app usa; sem cópia local, tenta a foto direto.
+  const url = await cacheDisplayImage(displayImageViewer(), source).catch(() => "") || source, image = new Image();
   if (/^https?:/i.test(url)) image.crossOrigin = "anonymous";
   image.decoding = "async"; image.src = url;
   await image.decode();
-  const ratio = image.naturalWidth / image.naturalHeight, aspect = clamp(ratio, 1.3, 2.4);
+  const ratio = image.naturalWidth / image.naturalHeight, aspect = cropAspect(ratio);
+  rememberAspect(source, aspect);
   let sw = image.naturalWidth, sh = image.naturalHeight, sx = 0, sy = 0;
   if (ratio > aspect) { sw = sh * aspect; sx = (image.naturalWidth - sw) / 2; }
   else if (ratio < aspect) { sh = sw / aspect; sy = (image.naturalHeight - sh) * .58; }
   const scale = Math.min(1, (coarse() ? 1440 : 2048) / sw), canvas = document.createElement("canvas");
   canvas.width = Math.max(2, Math.round(sw * scale)); canvas.height = Math.max(2, Math.round(sh * scale));
   canvas.getContext("2d")!.drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-  return { canvas, aspect: canvas.width / canvas.height };
+  return { canvas, aspect };
 }
 
 export type GuideState = { format: GuideFormat; screen: GuideScreen; day: boolean; total: number; done: number; busy: boolean; paused: boolean };
 export type GuideStage = ReturnType<typeof createGuideStage>;
 
-export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial: GuideState) {
+export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial: GuideState, firstPhoto = "") {
   let S: GuideState = { ...initial };
   let W = 1, H = 1, Z = 1, K = 1, quality = 1, light = false;
   let alive = true, scene: GuideScene | null = null, hasPhoto = false, live = false;
-  let frame = 0, last = 0, slow = 0, tick = 0, T = 0, jump = true, dirty = true, need = 3, acted = 0;
-  let focus = "", demo = 0, patrol = 0, nextPatrol = 3.5, script: Script | null = null;
+  let frame = 0, last = 0, tick = 0, T = 0, jump = true, dirty = true, need = 3, acted = 0;
+  let focus = "", demo = 0, patrol = 0, nextPatrol = 3.5, script: Script | null = null, departed: (() => void) | null = null;
   const holder = acquire();
+  let aspect = aspects.get(firstPhoto) || 0;
   const R: Record<string, Box | null> = {};
   let via: Box[] = [], photo: Box = [0, 0, 1, 1], explorePhoto: Box = [0, 0, 1, 1], win: Box = [0, 0, 1, 1], clear = [-2, -1, 1, 1], text = 1, headerH = 44, titleKey = "";
   const E = { x: -60, y: 200, r: 20, vx: 0, vy: 0, yaw: 0, pit: 0, rol: 0, abre: 0, tor: 0, al: 1, aneis: 0, bolha: 0, arco: 0, luz: 1, alc: 120, glow: 1, carga: 0, gir: 0 };
@@ -98,7 +136,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
   }
   function resolution() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2) * Z;
-    K = Math.min(dpr, Math.sqrt((coarse() ? 1.05e6 : 2.4e6) / (W * H))) * quality;
+    K = Math.min(dpr, Math.sqrt((coarse() ? 1.5e6 : 3.2e6) / (W * H))) * quality;
     if (scene) scene.size(Math.round(W * K), Math.round(H * K));
   }
   function box(e: Element | null): Box | null {
@@ -127,7 +165,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     for (const name of ["p0", "p1", "p2", "p3", "p4", "title", "op", "pg", "rod", "vao"]) R[name] = box(find(name));
     const bar = Array.from(inner.querySelectorAll('[data-lg="via"] i'), box).filter(Boolean) as Box[];
     if (bar.length) via = bar;
-    const v = S.format === "v", d = S.format === "d", asp = holder.aspect;
+    const v = S.format === "v", asp = aspect || holder.aspect;
     win = [0, 0, 1, 1];
     if (S.format === "h" && R.p0 && R.rod) {
       const b = R.p0;
@@ -146,6 +184,17 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     const eh = v ? H * .56 : Math.max(H, W / asp) * 1.10, ew = Math.max(eh * asp, W * 1.06);
     explorePhoto = [0, v ? H * .17 : (H - ew / asp) / 2, ew, ew / asp];
     need = Math.max(need, 2);
+    place();
+  }
+  /** A foto comum (antes de a cena ficar pronta, ou sem WebGL) no mesmo lugar e recorte da foto da cena: uma nunca aparece ao lado da outra. */
+  function place() {
+    if (live) return;
+    const host = root.style, h = S.format === "h", px = (v: number) => `${(v * Z).toFixed(1)}px`;
+    if (aspect) root.dataset.foto = ""; else delete root.dataset.foto;
+    [photo[0], photo[1], photo[2], photo[3]].forEach((v, n) => host.setProperty(["--fx", "--fy", "--fw", "--fh"][n], px(v)));
+    const edge = win[0] + win[2] - photo[0];
+    host.setProperty("--corte", h ? `inset(${px(win[1])} ${px(W - win[0] - win[2])} ${px(H - win[1] - win[3])} ${px(win[0])})` : "none");
+    host.setProperty("--fa", px(h ? edge - win[2] * .2 : Math.max(0, clear[0] - photo[0]))); host.setProperty("--fb", px(h ? edge : clear[1] - photo[0]));
   }
 
   /* ---------- onde a estrela quer estar ---------- */
@@ -249,6 +298,8 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     if (!alive) return;
     frame = requestAnimationFrame(loop);
     const raw = (ms - last) / 1000; last = ms;
+    // Enquanto só existe a foto comum, ela também acompanha a página (tela girada, aviso que entrou, letras que chegaram).
+    if (!live && dirty && !document.hidden) measure();
     if (!scene || !hasPhoto || document.hidden || S.paused && need <= 0 || isPagerActive()) return;
     if (calm()) { if (need <= 0 && !dirty) return; }
     tick++;
@@ -256,10 +307,23 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     if (idle && !busyNow && need <= 0 && raw < .022 * 1.2 && tick % 2) { carry += raw; return; }
     need--;
     step(Math.min(raw + carry, .05), ms / 1000); carry = 0; draw();
-    if (raw < .3) {
-      slow = slow * .95 + (raw > .023 ? .05 : 0);
-      if (slow > .7) { slow = 0; if (quality > .5) { quality = Math.max(.5, quality * .82); resolution(); draw(); } else light = true; }
-    }
+    pace(raw);
+  }
+  /**
+   * Quadros atrasados: primeiro a cena passa a 30 por segundo, sem perder nitidez. Só se ainda atrasar a resolução desce um
+   * degrau, no máximo até 80%, e volta ao total quando descer não ajudou (o limite era da tela ou de outro programa).
+   */
+  let mean = .016, calmFrames = 0, before = 0, settled = false;
+  function pace(raw: number) {
+    if (raw >= .3 || settled) return;
+    mean = mean * .95 + raw * .05;
+    if (++calmFrames < 60) return;
+    if (before) { calmFrames = 0; if (mean > before * .85) { quality = 1; settled = true; resolution(); draw(); } before = 0; return; }
+    if (mean < .024) return;
+    calmFrames = 0;
+    if (!light) { light = true; return; }
+    if (quality <= .8) { settled = true; return; }
+    before = mean; quality = Math.max(.8, quality - .1); resolution(); draw();
   }
   let carry = 0;
 
@@ -284,19 +348,30 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
   root.addEventListener("pointerleave", onLeave); root.addEventListener("focusin", onFocus); window.addEventListener("keydown", onKey);
 
   const redraw = () => { if (scene && hasPhoto) { step(0, T); draw(); } };
-  const relayout = () => { layout(); redraw(); };
+  const relayout = () => { layout(); if (!live) measure(); redraw(); };
   const observer = new ResizeObserver(relayout);
   observer.observe(root);
   // Um aviso que entra ou um texto que cresce empurra os cartões sem mudar o tamanho da página: as molduras desenhadas vão junto.
   const moved = new MutationObserver(() => { dirty = true; need = Math.max(need, 3); });
   moved.observe(root, { childList: true, subtree: true, characterData: true });
-  void document.fonts?.ready.then(() => { titleKey = ""; dirty = true; });
+  // Letra que chega depois, número que cresce: a altura dos blocos muda sem mexer no conteúdo, e a foto e a barra seguem juntas.
+  const grown = new ResizeObserver(() => { dirty = true; need = Math.max(need, 2); });
+  for (const name of ["title", "op", "pg", "rod"]) { const block = find(name); if (block) grown.observe(block); }
+  const lettered = () => { titleKey = ""; dirty = true; need = Math.max(need, 2); };
+  document.fonts?.addEventListener?.("loadingdone", lettered);
+  void document.fonts?.ready.then(lettered);
   root.prepend(holder.canvas);
   layout();
   E.y = H * .3; jump = false;
   holder.canvas.addEventListener("webglcontextlost", lost);
-  function lost() { live = false; scene = null; delete root.dataset.live; root.dataset.flat = ""; }
-  void holder.scene.then(ready => {
+  function lost() { live = false; scene = null; delete root.dataset.live; root.dataset.flat = ""; dirty = true; }
+  let wanted: string | null = null, celebrate = false;
+  if (holder.ready && holder.fast && firstPhoto && holder.photo === firstPhoto) {
+    // Cena e foto já prontas: o primeiro quadro da página é o da cena. Em placa de vídeo lenta a foto comum aparece antes, no mesmo lugar.
+    scene = holder.ready; wanted = firstPhoto; aspect = holder.aspect; hasPhoto = true;
+    resolution(); root.dataset.instant = ""; step(0, performance.now() / 1000); draw();
+  } else measure();
+  if (!scene) void (holder.ready ? painted() : Promise.resolve()).then(() => holder.scene).then(ready => {
     if (!alive) return;
     if (!ready) { root.dataset.flat = ""; return; }
     scene = ready; resolution();
@@ -304,34 +379,45 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
   });
   frame = requestAnimationFrame(loop);
 
-  let wanted: string | null = null;
+  /** Outro veículo: nada da foto anterior continua na tela. */
+  function clearPhoto() { hasPhoto = false; live = false; wanted = null; aspect = 0; delete root.dataset.live; delete root.dataset.flat; delete root.dataset.instant; delete root.dataset.foto; }
   async function setPhoto(url: string) {
     wanted = url;
+    const known = aspects.get(url);
+    if (known && known !== aspect) { aspect = known; dirty = true; if (!live) measure(); }
     if (!scene) return;
-    if (holder.photo === url && url) { hasPhoto = true; dirty = true; need = 3; return; }
+    if (holder.photo === url && url) { aspect = holder.aspect; hasPhoto = true; dirty = true; need = 3; return; }
     if (!url) {
       const empty = document.createElement("canvas"); empty.width = 64; empty.height = 30;
       const c = empty.getContext("2d")!, sky = c.createLinearGradient(0, 0, 0, 30);
       sky.addColorStop(0, "#8fa3a9"); sky.addColorStop(.6, "#cfd8d9"); sky.addColorStop(.74, "#b6c0c1"); sky.addColorStop(1, "#9aa5a7");
       c.fillStyle = sky; c.fillRect(0, 0, 64, 30);
-      scene.photo(empty); holder.photo = ""; holder.aspect = 2.124; hasPhoto = true; dirty = true; need = 3;
+      scene.photo(empty); holder.photo = ""; holder.aspect = aspect = 2.124; hasPhoto = true; dirty = true; need = 3;
       return;
     }
     try {
       const ready = await preparePhoto(url);
       if (!alive || wanted !== url || !scene) return;
-      scene.photo(ready.canvas); holder.photo = url; holder.aspect = ready.aspect;
-      const change = live; hasPhoto = true; dirty = true; need = 3; delete root.dataset.flat;
+      scene.photo(ready.canvas); holder.photo = url; holder.aspect = aspect = ready.aspect;
+      const change = live && celebrate; celebrate = false; hasPhoto = true; dirty = true; need = 3; delete root.dataset.flat;
+      // Só a troca feita pela pessoa ganha a onda de luz; a miniatura que vira foto inteira troca sem efeito.
       if (change && !calm()) ripple(E.x, E.y, .6, 700);
     } catch {
       /* foto sem permissão de leitura ou quebrada: a tela mostra a versão em HTML, que usa a imagem comum */
-      if (alive && wanted === url) { hasPhoto = false; live = false; delete root.dataset.live; root.dataset.flat = ""; }
+      if (alive && wanted === url) { hasPhoto = false; live = false; delete root.dataset.live; root.dataset.flat = ""; dirty = true; measure(); }
     }
   }
   const ripple = (x: number, y: number, force = 1, speed = 900) => { G.onda = [x, y, 10, force]; G.ov = speed; };
 
   return {
-    photo: (url: string) => { void setPhoto(url); },
+    photo: (url: string, swapped = false) => { celebrate ||= swapped; void setPhoto(url); },
+    clearPhoto,
+    /** Medidas da foto comum, assim que o navegador a abre. */
+    shape(url: string, width: number, height: number) {
+      if (!url || !width || !height) return;
+      rememberAspect(url, cropAspect(width / height));
+      if (!live) { aspect = aspects.get(url)!; dirty = true; measure(); }
+    },
     /** Chamado a cada desenho do React: a posição dos elementos pode ter mudado. */
     sync(next: GuideState) {
       const before = S; S = { ...next };
@@ -355,25 +441,29 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
         if (c > 2.5) script = null;
       };
     },
+    /** Avisa quando a partida termina. `false`: não há cena para fazê-la. */
+    departure(done: () => void) { if (calm() || !live) return false; departed = done; return true; },
     busyWith: () => Boolean(script),
     pagerSafe: redraw,
     destroy() {
-      alive = false; cancelAnimationFrame(frame); observer.disconnect(); moved.disconnect(); root.removeEventListener("scroll", onScroll, { capture: true });
+      alive = false; cancelAnimationFrame(frame); observer.disconnect(); moved.disconnect(); grown.disconnect(); document.fonts?.removeEventListener?.("loadingdone", lettered); root.removeEventListener("scroll", onScroll, { capture: true });
       root.removeEventListener("pointermove", onMove); root.removeEventListener("pointerdown", onDown); root.removeEventListener("pointerup", onUp); root.removeEventListener("pointercancel", onUp);
       root.removeEventListener("pointerleave", onLeave); root.removeEventListener("focusin", onFocus); window.removeEventListener("keydown", onKey);
       holder.canvas.removeEventListener("webglcontextlost", lost);
       if (holder.canvas.parentElement === root) holder.canvas.remove();
-      delete root.dataset.live; release();
+      for (const flag of ["live", "flat", "instant", "foto"]) delete root.dataset[flag];
+      release();
     },
   };
 
   /** Partida do Modo PRO: o cristal carrega, abre em quatro lâminas e os faróis varrem a cena. */
   function depart() {
     if (calm() || !live) return;
-    let c = 0, burst = false;
+    // Pelo relógio, não pela soma dos quadros: num aparelho lento a partida perde quadros, mas dura o mesmo tempo.
+    let c = 0, burst = false, from = 0;
     const v = S.format === "v", u = S.format === "d" ? 1.7 : v ? 1.25 : 1;
     script = (a, dt) => {
-      c += dt; a.x = W * .5; a.y = H * (v ? .40 : .44); a.r = 62 * u; a.alc = 260 * u; a.luz = 1.5; a.aneis = 1; a.zoom = clamp(c / 3.4);
+      const now = performance.now(); from ||= now; c = (now - from) / 1000; a.x = W * .5; a.y = H * (v ? .40 : .44); a.r = 62 * u; a.alc = 260 * u; a.luz = 1.5; a.aneis = 1; a.zoom = clamp(c / 3.4);
       if (c < .8) { const q = clamp(c / .8); a.carga = q; a.gir = 3 + q * 13; a.r *= 1 - q * .22; a.luz = 1 + q * .7; }
       else {
         if (!burst) { burst = true; ripple(E.x, E.y, 1, 1250 * (S.format === "d" ? 1.5 : .8)); G.farol = [-120, 1]; }
@@ -381,6 +471,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
         a.abre = .95 * Math.sin(Math.min(1, q * 1.5) * Math.PI * .5) * (1 - smooth(clamp((q - .55) / .45))); a.tor = q * Math.PI * 2; a.ma = 16; a.gir = 5 * (1 - q); a.r *= 1.12; a.luz = 1.9 - q * .7; a.alc = 300 * u; a.carga = 1 - q;
         G.farol[0] += dt * W * .85; G.farol[1] = 1 - clamp((c - 1.9) / .7);
       }
+      if (c >= DEPARTURE && departed) { const done = departed; departed = null; done(); }
     };
   }
 }

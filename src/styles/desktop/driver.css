@@ -90,6 +90,11 @@
   html[data-nvu-desktop][data-nvu-lg] .nvu-work-guide .nvu-current-back .nvu-page-back { display: grid !important; place-items: center !important; width: 44px !important; height: 44px !important; color: var(--lg-tx) !important; }
   html[data-nvu-desktop][data-nvu-lg] .nvu-work-guide .nvu-current-back .nvu-page-back svg { width: 22px !important; height: 22px !important; }
   html[data-nvu-desktop][data-nvu-lg] .nvu-work-guide .nvu-current-back h2 { margin: 0 20px 0 118px !important; font-size: 23px !important; }
+  /* No Windows o cabeçalho já tem o próprio voltar antes do menu: não abre outro vão nem mostra uma segunda seta, e o título
+     continua logo depois da marca. */
+  html[data-nvu-desktop][data-nvu-lg][data-nvu-header-back] header.nvu-native-header .nvu-native-menu-button { margin-left: 0 !important; }
+  html[data-nvu-desktop][data-nvu-lg][data-nvu-header-back] .nvu-work-guide .nvu-current-back .nvu-page-back { display: none !important; }
+  html[data-nvu-desktop][data-nvu-lg][data-nvu-header-back] .nvu-work-guide .nvu-current-back h2 { margin-left: 162px !important; }
   html[data-nvu-desktop][data-nvu-lg] .nvu-work-guide .nvu-work-tools { gap: 6px !important; }
   html[data-nvu-desktop][data-nvu-lg] .nvu-work-guide .nvu-work-tools > button { height: 44px !important; padding: 0 6px !important; font: 600 15px/18px var(--rh-ui, inherit) !important; }
   html[data-nvu-desktop][data-nvu-lg] .nvu-work-guide .nvu-work-tools > button::after { color: var(--lg-tx) !important; }

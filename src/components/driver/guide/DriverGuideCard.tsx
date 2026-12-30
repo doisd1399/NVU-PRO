@@ -4,8 +4,8 @@ import "./DriverGuide.css";
 import { CachedImage } from "../../common/CachedImage";
 import { PageBack } from "../../common/BackStep";
 import { useTheme } from "../../../hooks/useTheme";
-import { cacheDisplayImage, displayImageViewer } from "../../../services/displayImageStore";
 import type { DriverOperationCardProps } from "../DriverOperationCard";
+import { registerProIntro } from "../../../lib/proIntro";
 import { createGuideStage, type GuideFormat, type GuideScreen, type GuideStage, type GuideState } from "./stage";
 
 export type DriverGuideCardProps = Omit<DriverOperationCardProps, "layout" | "side"> & {
@@ -18,8 +18,6 @@ export type DriverGuideCardProps = Omit<DriverOperationCardProps, "layout" | "si
   onRoutes?: () => void;
   /** Uma folha ou janela cobre a tela: a cena espera parada. */
   paused?: boolean;
-  /** O último modo escolhido foi o PRO: ao fechar a escolha, a estrela faz a partida. */
-  launchedPro?: () => boolean;
 };
 
 /** O ícone de "Explorar" do desenho aprovado: a luz que acende a cena. */
@@ -33,7 +31,7 @@ const MAX_SEGMENTS = 24;
  * Mesmos dados, ações e avisos do DriverOperationCard (que continua nas Operações e no Painel deitado estreito).
  * "Cenário" em pé e no computador; "Painel" no Android deitado.
  */
-export function DriverGuideCard({ photo, info, results, finish, notice, partnership, vehicle, progress, sync, timing, status, proInvite, format, wallet, controls, onRoutes, paused = false, launchedPro }: DriverGuideCardProps) {
+export function DriverGuideCard({ photo, info, results, finish, notice, partnership, vehicle, progress, sync, timing, status, proInvite, format, wallet, controls, onRoutes, paused = false }: DriverGuideCardProps) {
   const root = React.useRef<HTMLElement>(null), inner = React.useRef<HTMLDivElement>(null), stage = React.useRef<GuideStage | null>(null);
   const { theme } = useTheme();
   const [exploring, setExploring] = React.useState(false), [departing, setDeparting] = React.useState(false);
@@ -54,20 +52,23 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
     page?.setAttribute("data-nvu-guide", "");
     document.documentElement.dataset.nvuLg = "";
     window.dispatchEvent(new Event("nvu:profile-chrome"));
-    const current = createGuideStage(host, inner.current!, latest.current);
+    const current = createGuideStage(host, inner.current!, latest.current, photo.src || "");
     stage.current = current;
     return () => { stage.current = null; current.destroy(); page?.removeAttribute("data-nvu-guide"); delete document.documentElement.dataset.nvuLg; window.dispatchEvent(new Event("nvu:profile-chrome")); setExploring(false); setDeparting(false); };
   }, []);
   React.useLayoutEffect(() => { stage.current?.sync(state); });
 
-  // Os mesmos bytes guardados que o resto do app usa; sem cópia local, tenta a foto direto.
-  const src = photo.src || "";
-  React.useEffect(() => {
-    let mine = true;
-    if (!src) { stage.current?.photo(""); return; }
-    void cacheDisplayImage(displayImageViewer(), src).catch(() => src).then(url => { if (mine) stage.current?.photo(url || src); });
-    return () => { mine = false; };
-  }, [src]);
+  // O fundo é sempre a foto do veículo desta operação: ao trocar de veículo ou simulador, a anterior sai na hora.
+  const src = photo.src || "", identity = photo.identity || "", lastIdentity = React.useRef(identity), swapping = React.useRef(false);
+  if (photo.busy) swapping.current = true;
+  React.useLayoutEffect(() => {
+    if (lastIdentity.current !== identity) { lastIdentity.current = identity; swapping.current = false; stage.current?.clearPhoto(); }
+    if (src) { stage.current?.photo(src, swapping.current); if (!photo.busy) swapping.current = false; return; }
+    // Sem foto cadastrada: céu neutro com o pedido da foto. Enquanto ainda procura, espera um pouco antes de mostrar o céu.
+    if (photo.missing) { stage.current?.photo(""); return; }
+    const timer = window.setTimeout(() => stage.current?.photo(""), 1500);
+    return () => window.clearTimeout(timer);
+  }, [src, identity, photo.missing]);
 
   React.useEffect(() => {
     if (shown.key !== progress.replayKey || progress.done <= shown.done) { if (shown.key !== progress.replayKey || shown.done !== progress.done) setShown({ key: progress.replayKey, done: progress.done }); return; }
@@ -78,20 +79,18 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
     return () => window.clearTimeout(timer);
   }, [progress.done, progress.replayKey, shown]);
 
-  // Partida: começa quando a escolha do Modo PRO fecha com o início em andamento. É só visual, não segura nada.
-  const wasChoosing = React.useRef(choosing);
-  React.useEffect(() => {
-    const before = wasChoosing.current;
-    wasChoosing.current = choosing;
-    if (choosing) { setDeparting(false); return; }
-    if (!before || !timing.busy || !launchedPro?.()) return;
-    setDeparting(true);
-  }, [choosing, timing.busy, launchedPro]);
-  React.useEffect(() => {
-    if (!departing) return;
-    const timer = window.setTimeout(() => setDeparting(false), 2500);
-    return () => window.clearTimeout(timer);
-  }, [departing]);
+  // Partida: a introdução do Modo PRO acontece aqui, na cena. O jogo só abre quando ela termina (playProIntro).
+  React.useEffect(() => registerProIntro(() => {
+    const host = root.current;
+    if (!host || !host.getClientRects().length || host.closest("[inert]")) return null;
+    let timer = 0, end = () => {};
+    const ended = new Promise<void>(resolve => { end = () => { window.clearTimeout(timer); setDeparting(false); resolve(); }; });
+    if (!stage.current?.departure(() => end())) return null;
+    // Garantia: uma cena lenta ou perdida no meio nunca impede a abertura.
+    timer = window.setTimeout(() => end(), 5200);
+    setExploring(false); setDeparting(true);
+    return ended;
+  }), []);
 
   React.useEffect(() => {
     if (!exploring) return;
@@ -152,7 +151,7 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
 
   return <section ref={root} className="nvu-lg" data-format={format} data-screen={screen} aria-label="Operação atual" data-testid="driver-operation-card" data-nvu-swipe-ignore={exploring ? "" : undefined}>
     {/* A foto comum, em HTML: aparece no primeiro quadro, enquanto a cena é preparada, e fica no lugar dela sem WebGL. */}
-    <div className="lg-foto" aria-hidden="true">{photo.src ? <CachedImage src={photo.src} alt="" onLoad={photo.onLoad} onError={photo.onError} /> : null}</div>
+    <div className="lg-foto" aria-hidden="true">{photo.src ? <CachedImage key={identity} src={photo.src} alt="" decoding="sync" onLoad={event => { stage.current?.shape(src, event.currentTarget.naturalWidth, event.currentTarget.naturalHeight); photo.onLoad?.(); }} onError={photo.onError} /> : null}</div>
     <div ref={inner} className="lg-in">
       <input ref={photo.inputRef} type="file" accept="image/*" className="hidden" onChange={photo.onFileSelected} />
 

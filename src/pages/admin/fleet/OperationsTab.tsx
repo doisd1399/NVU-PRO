@@ -1,3 +1,4 @@
+import { workTiming } from "../../../lib/assistant/appFacts";
 import { useNotificationStore } from "../../../context/NotificationsContext";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -381,7 +382,7 @@ export default function OperationsTab({ active = true, view = "central", results
     {/* Operação executada por outra empresa (parceria): o card de informações abre aqui mesmo; só "Resultados" leva à página de Parcerias. */}
     {sheet && infoPartnership && <PartnershipInfoSheet p={infoPartnership} me={activeCompanyId || ""} driverPhoto={sheet.driverPhoto} onClose={closeSheet}
       onResults={() => commitNavigation(() => navigate("/admin/parcerias", { state: { openId: infoPartnership.id, view: "results" } }))} />}
-    {sheet && !infoPartnership && <OperationInfoSheet operation={sheet} now={now.getTime()} canManage={canManageOperations} readOnly={sheet.partnership?.role === "contractor"} trips={sheetTrips as unknown as Record<string, unknown>[]} loading={historyLoading && !historicoTrips.length}
+    {sheet && !infoPartnership && <OperationInfoSheet operation={sheet} now={now.getTime()} canManage={canManageOperations} readOnly={sheet.partnership?.role === "contractor"} timing={sheetJob ? { ...workTiming(sheetJob as any), done: sheetJob.status === "completed" } : undefined} trips={sheetTrips as unknown as Record<string, unknown>[]} loading={historyLoading && !historicoTrips.length}
       tab={resultsId ? "results" : "info"} onTab={tab => { setInfoId(sheet.id); setResultsId(tab === "results" ? sheet.id : null); }} onClose={closeSheet} onAction={(action: OperationInfoAction) => {
       if (action === "profile") onDriver(sheet);
       else setRequest({ kind: action, id: sheet.id });

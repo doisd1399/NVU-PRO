@@ -15,6 +15,7 @@
  * Honestidade: adiar um aviso muda só o aviso, nunca a situação (o resumo continua contando o que está adiado); dado carregando é
  * sinalizado à parte ("atualizando…"), nunca dentro de uma frase de resultado.
  */
+import { CURRENT_WORK_PATH } from '../driverWork';
 import { completedOnTimeOf, countOf, fmtPercent, isOpenWork, plural, progressPercentOf, toMs, tripsOf, tripsSentence, tripsDone, tripsLeft, workTiming, type Row } from './appFacts';
 import { buildHappened, FIRST_USE_NOTE, type ActionRef, type BriefInput, type BriefItem, type BriefKind, type BriefState, type Guard } from './briefing';
 import type { ContextCueId } from './contextCatalog';
@@ -138,7 +139,7 @@ function jobItem(i: BriefInput, kind: JobKind, job: Row, card: SituationCard | n
   const pend = i.pendingSync(String(job.id)), forecast = forecastOf(job, now);
   const who = admin ? (own ? 'Responsável: você' : `Responsável: ${driver}`) : null;
   const pendingNote = pend > 0 ? `${pend} ${plural(pend, 'registro ainda não enviado', 'registros ainda não enviados')} deste aparelho` : null;
-  const open: ActionRef = admin ? { path: '/admin/trabalhos-ativos', state: { filterIds: [String(job.id)] } } : { path: '/driver/trip' };
+  const open: ActionRef = admin ? { path: '/admin/trabalhos-ativos', state: { filterIds: [String(job.id)] } } : { path: CURRENT_WORK_PATH };
   const guard: Guard = card ? { type: 'card', cardId: card.id } : { type: 'work', workId: String(job.id) };
   const stalledFor = card?.sinceMs != null ? formatSpan(card.sinceMs) : null;
   const dueFact = dueFactOf(job, now);
@@ -357,7 +358,7 @@ const PENDING_KINDS = new Set(['overdue', 'ready', 'stalled', 'short', 'risk', '
 function resolved(i: BriefInput): OverviewItem[] {
   return Object.values(i.registry).filter(r => r.status === 'resolved' && PENDING_KINDS.has(r.kind) && r.resolvedAt != null && i.now - r.resolvedAt <= DAY).sort((a, b) => (b.resolvedAt ?? 0) - (a.resolvedAt ?? 0)).slice(0, 5)
     .map(r => item(i, r.kind, r.id, { tone: 'good', title: r.fact.replace(/^[^:]+: /, ''), detail: r.resolution ?? 'Os dados oficiais confirmaram a mudança.', meta: r.resolvedAt ? `Resolvida às ${clock(r.resolvedAt)}` : null, label: 'Abrir',
-      action: { path: i.role === 'driver' ? '/driver/trip' : '/admin/trabalhos-ativos' }, guard: { type: 'none' }, state: 'resolved', at: r.resolvedAt }));
+      action: { path: i.role === 'driver' ? CURRENT_WORK_PATH : '/admin/trabalhos-ativos' }, guard: { type: 'none' }, state: 'resolved', at: r.resolvedAt }));
 }
 
 export function buildOverview(kind: BriefKind, i: BriefInput): Overview {
