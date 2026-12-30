@@ -136,7 +136,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
   let S: GuideState = { ...initial };
   let W = 1, H = 1, Z = 1, K = 1, light = false;
   let alive = true, scene: GuideScene | null = null, hasPhoto = false, live = false;
-  let frame = 0, last = 0, tick = 0, beat = .016, resize = false, blank = false, T = 0, jump = true, dirty = true, need = 3, acted = 0;
+  let frame = 0, last = 0, tick = 0, beat = .016, resize = false, T = 0, jump = true, dirty = true, need = 3, acted = 0;
   let focus = "", demo = 0, patrol = 0, nextPatrol = 3.5, script: Script | null = null, departed: (() => void) | null = null;
   const holder = acquire();
   let aspect = aspects.get(firstPhoto) || 0;
@@ -172,7 +172,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
   /* No celular a cena só mostra a foto nítida em Explorar. Nas outras telas ela desenha a estrela, os vidros e um fundo desfocado
      ou em movimento: menos pontos, a mesma imagem e quadros bem mais leves. */
   function resolution() {
-    resize = false; blank = true;
+    resize = false;
     const dpr = Math.min(window.devicePixelRatio || 1, 3) * Z;
     K = Math.min(dpr, Math.sqrt((!coarse() ? 3.8e6 : S.screen === "explorar" ? 2.3e6 : S.screen === "partida" ? 1.05e6 : 1.5e6) / (W * H))) * rate().quality;
     if (scene) scene.size(Math.round(W * K), Math.round(H * K));
@@ -358,8 +358,8 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     const behind = Boolean(scene?.behind()) && S.screen !== "partida";
     if (!scene || !hasPhoto || document.hidden || S.paused && need <= 0 || isPagerActive()) return;
     if (calm()) { if (need <= 0 && !dirty) return; }
-    // Mudar o tamanho apaga a cena: esse quadro não espera.
-    if (behind && !blank) { waited += raw; return; }
+    // Só a animação contínua cede: tela, tema, medidas ou dados novos são desenhados na hora, e a foto da página acompanha.
+    if (behind && need <= 0 && !dirty) { waited += raw; return; }
     tick++;
     // Tela de 120 Hz ou mais: 60 quadros certos em vez de um ritmo que o aparelho não sustenta.
     beat = beat * .9 + Math.min(raw, .05) * .1;
@@ -368,7 +368,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     if (idle && !busyNow && need <= 0 && raw < .022 * 1.2 && tick % 2) { carry += raw; return; }
     need--;
     if (resize) resolution();
-    step(Math.min(raw + carry, .05), ms / 1000); carry = 0; draw(); blank = false;
+    step(Math.min(raw + carry, .05), ms / 1000); carry = 0; draw();
     pace(raw + waited); waited = 0;
   }
   /** Telas em que a estrela é o assunto: ela nunca cai para 30 quadros enquanto houver resolução para ceder. */
