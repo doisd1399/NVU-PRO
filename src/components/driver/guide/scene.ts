@@ -93,8 +93,10 @@ void main(){
   float ris=exp(-qd((p.x-uS.x+rr*22.)/(uS.z*.55+5.)))*exp(-max(p.y-sol,0.)/(uSR*.7))*SS(sol-3.,sol+16.,p.y);
   c+=vec3(.35,.98,.92)*ris*uSI*mix(.30,.05,D)*(.55+rr);}
   /* véus de leitura */
-  float fim=SS(uClear.z,sol-4.,p.y);float vis=mix(.10,1.,vx)*fim;vis*=mix(1.,SS(uTxt+14.,uTxt-52.,p.y),D);vis=mix(vis,1.,uExp);
-  float esc=step(uClear.w,0.),dt=D*(1.-esc),alto=clamp(1.-p.y/(abs(uClear.w)*mix(1.75,1.3,dt)),0.,1.);float topo=alto*alto*(3.-2.*alto)*mix(mix(.93,.66,dt),.92,min(uFoco*3.2,1.))*(1.-uExp*.45)*(1.-lente);
+  float fim=SS(uClear.z,sol-4.,p.y);float vis=mix(.10,1.,vx)*fim;vis=mix(vis,1.,uExp);
+  /* de dia o chão continua por baixo do texto, como à noite: em vez de sumir, ele clareia (o texto é escuro) */
+  float esc=step(uClear.w,0.),dt=D*(1.-esc),lei=SS(uTxt-mix(70.,24.,esc),uTxt+mix(8.,40.,esc),p.y)*D*(1.-uExp)*(1.-uLente);c=mix(c,1.-(1.-min(c,1.))*mix(.30,.50,esc),lei);
+  float alto=clamp(1.-p.y/(abs(uClear.w)*mix(1.75,1.3,dt)),0.,1.);float topo=alto*alto*(3.-2.*alto)*mix(mix(.93,.66,dt),.92,min(uFoco*3.2,1.))*(1.-uExp*.45)*(1.-lente);
   c=mix(bg,c,mix(vis,(.32+.68*lente)*mix(fim,1.,lente),uLente));if(esc<.5)c=mix(c,mix(bg*.35,bg,D),topo);
   c*=1.-.48*SS(uTxt+8.,uTxt+64.,p.y)*(1.-D)*(1.-uExp)*(1.-uFoco);
   c=mix(c,mix(c*.45,mix(c,bg,.40),D),uFoco);

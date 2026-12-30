@@ -227,6 +227,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     const edge = win[0] + win[2] - photo[0];
     host.setProperty("--corte", h ? `inset(${px(win[1])} ${px(W - win[0] - win[2])} ${px(H - win[1] - win[3])} ${px(win[0])})` : "none");
     host.setProperty("--topo", px(Math.abs(clear[3]) * 1.75));
+    host.setProperty("--tl", px(text));
     // A estrela em imagem fica no fim da barra, onde a da cena vai aparecer.
     if (S.screen === "casa" && via.length) { const a = target(); host.setProperty("--ex", px(a.x)); host.setProperty("--ey", px(a.y)); host.setProperty("--er", px(a.r * 2.9)); root.dataset.estrela = ""; }
     host.setProperty("--lz", String(Z)); host.setProperty("--ca", px(clear[0])); host.setProperty("--cb", px(clear[1]));

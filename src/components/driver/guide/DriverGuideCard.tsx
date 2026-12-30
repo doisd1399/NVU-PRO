@@ -182,7 +182,9 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
     <div className="lg-foto" aria-hidden="true">
       {/* O céu da foto continua até o alto da tela, como na cena: sem isto o alto ficava vazio e só aparecia depois. */}
       {photo.src && format !== "h" ? <i className="lg-ceu"><CachedImage key={identity} src={photo.src} alt="" decoding="sync" /></i> : null}
-      {photo.src ? <CachedImage key={identity} src={photo.src} alt="" decoding="sync" onLoad={event => { stage.current?.shape(src, event.currentTarget.naturalWidth, event.currentTarget.naturalHeight); photo.onLoad?.(); }} onError={photo.onError} /> : null}</div>
+      {photo.src ? <CachedImage key={identity} src={photo.src} alt="" decoding="sync" onLoad={event => { stage.current?.shape(src, event.currentTarget.naturalWidth, event.currentTarget.naturalHeight); photo.onLoad?.(); }} onError={photo.onError} /> : null}
+      {/* O chão também continua por baixo do nome da operação, como na cena. */}
+      {photo.src && format !== "h" ? <i className="lg-chao"><CachedImage key={identity} src={photo.src} alt="" decoding="sync" /></i> : null}</div>
     <img className="lg-estrela" src={guideStar} alt="" aria-hidden="true" decoding="sync" />
     <div ref={inner} className="lg-in">
       <input ref={photo.inputRef} type="file" accept="image/*" className="hidden" onChange={photo.onFileSelected} />
