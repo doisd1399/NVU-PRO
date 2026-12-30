@@ -27,6 +27,7 @@ import { ManagerHub, type HubArea } from "./hub/ManagerHub";
 import { HubSection } from "./hub/ManagerHome";
 import { DriverPage, type RouteRow } from "./hub/DriverPage";
 import { contractIdOf, MissionHead, MissionPage, MissionsArea, vehicleNames, type HubKit, type MissionRow, type MissionView } from "./hub/Missions";
+import { MissionList } from "./hub/MissionList";
 import { AddOperations, DriversEditor, EDIT_TABS, offeredKinds, type EditTab, type NewOperations, type Participants } from "./hub/MissionEditor";
 import { EditOperation, JobPayment, MissionPayments, Overview, fmt, total, game, type LiveChange, type LiveRow } from "./MissionRewards";
 
@@ -373,7 +374,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
           : finished && <><HubSection title="Plano concluído" note="O que fazer agora?" /><div className="nk-card">
             <LinkRow title="Nova missão" hint="Adicionar ao plano" onClick={() => { goHome(); setArea("missions"); }} /><LinkRow title="Reiniciar" hint="Manter o histórico e abrir outro ciclo" onClick={() => decide("restart")} />
             <LinkRow title="Encerrar" hint="Finalizar para este motorista" onClick={() => decide("close")} /></div></>}
-        {!!data && data.queues.length > 1 && <><HubSection title="Missões deste motorista" /><div className="nk-card">{data.queues.map((q) => <div className="nk-row" key={q.id}><b className="nk-grow">{q.name}</b>{q.state !== "active" && <span className="nk-tag">Pausada</span>}<small>{q.done} de {q.count}</small></div>)}</div></>}
+        {!!data && data.queues.length > 1 && <MissionList title="Missões deste motorista" queues={data.queues} />}
       </DriverPage>
       {progress.pending && <span className="ni-busy" role="progressbar" aria-label="Atualizando"><i /></span>}</>;
   }

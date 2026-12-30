@@ -5,6 +5,9 @@ import { createGuideScene, type GuidePhoto, type GuideScene } from "./scene";
 /**
  * Luz-guia: movimento da estrela e do ambiente do Trabalho atual.
  *
+ * A foto do veículo na tela inicial é sempre a imagem comum da página: a cena só acende a estrela por cima dela, então nada
+ * na imagem muda depois que a página abre. A cena desenha a foto apenas nas telas em que a câmera se move (modo, explorar, partida).
+ *
  * A página é HTML comum; a cena fica atrás e segue a posição real dos elementos marcados com `data-lg` (nome da operação,
  * barra de entregas, cartões do modo…). Nada aqui decide regra de negócio: só lê a tela e desenha.
  *
@@ -140,7 +143,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
   const R: Record<string, Box | null> = {};
   let via: Box[] = [], photo: Box = [0, 0, 1, 1], explorePhoto: Box = [0, 0, 1, 1], win: Box = [0, 0, 1, 1], clear = [-2, -1, 1, 1], text = 1, headerH = 44, titleKey = "";
   const E = { x: -60, y: 200, r: 20, vx: 0, vy: 0, yaw: 0, pit: 0, rol: 0, abre: 0, tor: 0, al: 1, aneis: 0, bolha: 0, arco: 0, luz: 1, alc: 120, glow: 1, carga: 0, gir: 0 };
-  const G = { foco: 0, exp: 0, lente: 0, dia: [+S.day, +S.day], wipe: [0, 0, 0], wt: 1, onda: [0, 0, 0, 0], ov: 900, farol: [0, 0], espelho: 0, vel: .55, foto: null as number[] | null, pl: new Float32Array(20), plA: new Float32Array(15), ho: [0, 0, 0, 0, 0], tp: 0 };
+  const G = { foco: 0, exp: 0, lente: 0, dia: [+S.day, +S.day], wipe: [0, 0, 0], wt: 1, onda: [0, 0, 0, 0], ov: 900, farol: [0, 0], espelho: 0, vel: .55, veu: 0, foto: null as number[] | null, pl: new Float32Array(20), plA: new Float32Array(15), ho: [0, 0, 0, 0, 0], tp: 0 };
   const aim = { x: .5, y: .4, on: false };
   const trail = Array.from({ length: 14 }, () => [0, 0, 0]);
   const glow = { x: 0, y: 0 };
@@ -218,18 +221,21 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     need = Math.max(need, 2);
     place();
   }
-  /** A foto comum (antes de a cena ficar pronta, ou sem WebGL) no mesmo lugar e recorte da foto da cena: uma nunca aparece ao lado da outra. */
+  /** A foto da página no mesmo lugar e recorte da foto da cena: ao sair da tela inicial, a câmera parte exatamente dela. */
   function place() {
-    if (live) return;
     const host = root.style, h = S.format === "h", px = (v: number) => `${(v * Z).toFixed(1)}px`;
     if (aspect) root.dataset.foto = ""; else delete root.dataset.foto;
     [photo[0], photo[1], photo[2], photo[3]].forEach((v, n) => host.setProperty(["--fx", "--fy", "--fw", "--fh"][n], px(v)));
     const edge = win[0] + win[2] - photo[0];
-    host.setProperty("--corte", h ? `inset(${px(win[1])} ${px(W - win[0] - win[2])} ${px(H - win[1] - win[3])} ${px(win[0])})` : "none");
+    // Janela do Painel, com o canto do vidro, nas medidas da própria foto.
+    const [jx, jy, jr, jb] = [win[0] - photo[0], win[1] - photo[1], win[0] + win[2] - photo[0], win[1] + win[3] - photo[1]];
+    host.setProperty("--corte", h ? `polygon(${px(jx + 20)} ${px(jy)}, ${px(jr)} ${px(jy)}, ${px(jr)} ${px(jb)}, ${px(jx)} ${px(jb)}, ${px(jx)} ${px(jy + 20)})` : "none");
     host.setProperty("--topo", px(Math.abs(clear[3]) * 1.75));
     host.setProperty("--tl", px(text));
+    // Painel deitado: o vidro que segura a foto e os dados.
+    if (h && R.p0) R.p0.forEach((v, n) => host.setProperty(["--gx", "--gy", "--gw", "--gh"][n], px(v)));
     // A estrela em imagem fica no fim da barra, onde a da cena vai aparecer.
-    if (S.screen === "casa" && via.length) { const a = target(); host.setProperty("--ex", px(a.x)); host.setProperty("--ey", px(a.y)); host.setProperty("--er", px(a.r * 2.9)); root.dataset.estrela = ""; }
+    if (!live && S.screen === "casa" && via.length) { const a = target(); host.setProperty("--ex", px(a.x)); host.setProperty("--ey", px(a.y)); host.setProperty("--er", px(a.r * 2.9)); root.dataset.estrela = ""; }
     host.setProperty("--lz", String(Z)); host.setProperty("--ca", px(clear[0])); host.setProperty("--cb", px(clear[1]));
     host.setProperty("--fa", px(h ? edge - win[2] * .2 : Math.max(0, clear[0] - photo[0]))); host.setProperty("--fb", px(h ? edge : clear[1] - photo[0]));
   }
@@ -307,6 +313,9 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     G.plA[5] = G.plA[3];
     if (G.dia[0] !== G.dia[1]) { G.wt += dt / 1.1; G.wipe[2] = smooth(clamp(G.wt)) * (Math.hypot(W, H) + 200); if (G.wt >= 1 || still) G.dia[0] = G.dia[1]; }
     if (G.onda[3] > .001) { G.onda[2] += dt * G.ov; G.onda[3] *= Math.exp(-dt * 1.7); } else G.onda[3] = 0;
+    /* a foto da página ou a cena inteira: fora da tela inicial a cena assume logo no começo do movimento; na volta, só depois que a câmera parou no lugar da foto */
+    const trocando = G.dia[0] !== G.dia[1], parada = S.screen === "casa" && !trocando && (still || G.exp < .02 && G.foco < .02 && G.foto.every((v, n) => Math.abs(v - photo[n]) < 1));
+    G.veu = clamp(still ? +!parada : G.veu + dt * (parada ? -1 / .3 : 1 / .12));
     /* rastro */
     G.tp += dt;
     if (still) trail.forEach(p => { p[0] = E.x; p[1] = E.y; p[2] = 0; });
@@ -327,7 +336,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     scene.draw({
       w: W, h: H, k: holder.canvas.width / W, t: T % 900, foto: G.foto!, dia: G.dia, wipe: G.wipe,
       clear: [clear[0], clear[1], clear[2], clear[3] * (1 + Math.min(G.foco * 3.2, 1) * (S.format !== "v" || S.day ? .35 : .75))], foco: G.foco,
-      win, winF: [win[2] * .20, .5], txt: text, lente: G.lente, pl: G.pl, plA: G.plA, e: E, onda: G.onda, farol: G.farol, vel: G.vel, exp: G.exp, tr: trail.flat(), espelho: G.espelho,
+      win, winF: [win[2] * .20, .5], txt: text, lente: G.lente, pl: G.pl, plA: G.plA, e: E, onda: G.onda, farol: G.farol, vel: G.vel, exp: G.exp, tr: trail.flat(), espelho: G.espelho, veu: G.veu,
     });
     if (!live) { live = true; root.dataset.live = ""; }
   }
@@ -398,7 +407,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
   const lettered = () => { titleKey = ""; dirty = true; need = Math.max(need, 2); };
   document.fonts?.addEventListener?.("loadingdone", lettered);
   void document.fonts?.ready.then(lettered);
-  root.prepend(holder.canvas);
+  inner.before(holder.canvas);
   // `jump` continua valendo até o primeiro desenho: a estrela já nasce no lugar dela, sem chegar depois da página.
   layout();
   holder.canvas.addEventListener("webglcontextlost", lost);

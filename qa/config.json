@@ -41,6 +41,7 @@
       "notification-dismiss",
       "driver-operation-card",
       "driver-guide",
+      "driver-guide-actions",
       "stable-figures",
       "context-assets",
       "context-bulletin",
@@ -111,6 +112,7 @@
       "notification-dismiss",
       "driver-operation-card",
       "driver-guide",
+      "driver-guide-actions",
       "stable-figures",
       "context-merge-audios",
       "ranking-standing-policy",
@@ -224,6 +226,7 @@
       "notification-dismiss",
       "driver-operation-card",
       "driver-guide",
+      "driver-guide-actions",
       "stable-figures",
       "context-merge-audios",
       "ranking-standing-policy",
@@ -1108,10 +1111,20 @@
       "timeoutMs": 120000
     },
     "driver-guide": {
-      "label": "Trabalho atual (Luz-guia): em pé, deitado e computador, claro/escuro, com e sem WebGL, e todas as ações",
+      "label": "Trabalho atual (Luz-guia): em pé, deitado e computador, claro/escuro, com e sem WebGL, e a imagem que não muda depois de abrir",
       "kind": "browser-controlled",
       "args": [
-        "scripts/test-driver-guide-ui.mjs"
+        "scripts/test-driver-guide-ui.mjs",
+        "tela"
+      ],
+      "timeoutMs": 240000
+    },
+    "driver-guide-actions": {
+      "label": "Trabalho atual (Luz-guia): todas as ações, abertura no primeiro quadro e introdução do Modo PRO",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-driver-guide-ui.mjs",
+        "acoes"
       ],
       "timeoutMs": 240000
     },

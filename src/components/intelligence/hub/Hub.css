@@ -307,6 +307,9 @@ html:root body[data-nvu-gx-active][data-nvu-gx-active][data-nvu-gx-active] > .nv
 .nvu-iw .iw-head .is-loading { opacity: .6; }
 
 /* os sete dias do motorista */
+.nvu-iw.nk .iw-mission { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 7px 12px; width: 100%; min-height: 52px; text-align: left; }
+.iw-mission > .nk-grow { display: flex; align-items: center; gap: 8px; min-width: 0; } .iw-mission b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .nvu-iw.nk .iw-mission > small { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 4px; white-space: nowrap; }
+.iw-mission > .nk-bar { grid-column: 1 / -1; display: block; height: 4px !important; margin: 0; }
 .nk .iw-week { padding: 15px 14px; }
 .iw-week > div { display: grid; grid-template-columns: repeat(7,1fr); gap: 8px; height: 126px; }
 .iw-week span { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; color: var(--nk-mu); font-size: 13px; }

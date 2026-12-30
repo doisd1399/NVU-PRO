@@ -204,11 +204,15 @@ async function intro() {
   await flat.waitForFunction(() => window.__opened >= 2600); await cover.waitFor({ state: "detached" });
   await page.context().close(); await flat.context().close();
 }
-/** A foto comum do primeiro quadro e a da cena ocupam o mesmo lugar: sem isso as duas aparecem lado a lado na abertura. */
+/** Nada na imagem muda depois que a página abre: com a cena ligada a foto é a mesma do primeiro quadro (lugar, cor e nitidez), nos dois temas.
+    A página sem WebGL é exatamente o primeiro quadro; a cena só pode acrescentar a estrela e a luz dela. */
 async function samePhoto(live, flat) {
-  for (const [format, width, height] of FORMATS) {
+  for (const dark of [true, false]) for (const [format, width, height] of FORMATS) {
     const shots = [];
-    for (const page of [live, flat]) { await page.setViewportSize({ width, height }); await set(page, { format }); await page.waitForTimeout(150); }
+    for (const page of [live, flat]) {
+      await page.evaluate(dark => { document.documentElement.classList.toggle("dark", dark); window.dispatchEvent(new CustomEvent("nvu:theme-change", { detail: dark ? "dark" : "light" })); }, dark);
+      await page.setViewportSize({ width, height }); await set(page, { format }); await page.waitForTimeout(150);
+    }
     const b = await flat.locator(".lg-foto > img").boundingBox();
     for (const page of [live, flat]) {
       const left = Math.max(0, format === "d" ? width * .55 : b.x), right = Math.min(width, b.x + b.width) - (format === "h" ? width * .5 : 0), top = b.y + b.height * .3, bottom = b.y + b.height * .75;
@@ -216,16 +220,18 @@ async function samePhoto(live, flat) {
     }
     if (process.env.NVU_SHOTS) for (const [i, shot] of shots.entries()) await fs.writeFile(path.join(process.env.NVU_SHOTS, `lugar-${format}-${width}-${i}.png`), Buffer.from(shot, "base64"));
     const match = await flat.evaluate(async shots => {
-      const edges = await Promise.all(shots.map(async src => {
+      const all = [], edges = await Promise.all(shots.map(async (src, n) => {
         const image = await createImageBitmap(await (await fetch("data:image/png;base64," + src)).blob()), c = new OffscreenCanvas(160, 90).getContext("2d");
-        c.drawImage(image, 0, 0, 160, 90); const d = c.getImageData(0, 0, 160, 90).data, l = i => d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2], out = [];
+        c.drawImage(image, 0, 0, 160, 90); const d = all[n] = c.getImageData(0, 0, 160, 90).data, l = i => d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2], out = [];
         for (let y = 1; y < 89; y++) for (let x = 1; x < 159; x++) { const i = y * 160 + x; out.push(l(i + 1) - l(i - 1), l(i + 160) - l(i - 160)); }
         return out;
       }));
       const [a, b] = edges, dot = (p, q) => p.reduce((s, v, i) => s + v * q[i], 0);
-      return dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b));
+      return { shape: dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b)), tone: all[0].reduce((s, v, i) => s + Math.abs(v - all[1][i]), 0) / all[0].length };
     }, shots);
-    assert(match > .75, `foto e cena no mesmo lugar ${format} ${width}x${height}: ${match.toFixed(2)}`);
+    const tag = `${dark ? "escuro" : "claro"} ${format} ${width}x${height}: ${JSON.stringify(match)}`;
+    if (process.env.NVU_DEBUG) console.log(tag);
+    assert(match.shape > .985 && match.tone < 2, `a imagem mudou quando a cena entrou ${tag}`);
   }
 }
 /** Trocar a foto: o botão só aparece ao tocar na imagem, some com outro toque, não cobre nada, e a foto nova toma o lugar da anterior. */
@@ -290,11 +296,26 @@ async function opening(page) {
   }
   await page.context().close();
 }
+// Duas partes independentes, cada uma no seu limite de tempo da QA: "tela" (formatos, foto, troca de foto e de veículo) e "acoes".
+const part = process.argv[2] || "";
+const parts = {
+  async tela() {
+    const [live, flat] = await Promise.all([open(false), open(true)]);
+    await Promise.all([layouts(live, false), layouts(flat, true)]);
+    await samePhoto(live, flat); await changePhoto(live); await otherVehicle(live);
+    return `${results.length} layouts + a imagem não muda quando a cena entra, troca de foto e troca de veículo`;
+  },
+  async acoes() {
+    await actions(await open(false)); await intro();
+    await Promise.all([opening(await open(false, true)), opening(await open(true, true))]);
+    return "PRO indisponível com Print, ações, explorar, modos, bolha, manutenção, entrega nova, conclusão, nome longo, foto ausente, abertura pronta no primeiro quadro e introdução inteira antes do Modo PRO";
+  },
+};
+assert(!part || parts[part], `parte desconhecida: ${part}`);
 try {
-  const [live, flat] = await Promise.all([open(false), open(true)]);
-  await Promise.all([layouts(live, false), layouts(flat, true)]);
-  await samePhoto(live, flat); await changePhoto(live); await otherVehicle(live); await actions(live); await intro();
-  await Promise.all([opening(await open(false, true)), opening(await open(true, true))]);
-  assert.deepEqual(errors, []);
-  console.log(`DRIVER_GUIDE_UI_PASS (${results.length} layouts + foto e cena no mesmo lugar, troca de veículo, PRO indisponível com Print, ações, explorar, modos, bolha, manutenção, entrega nova, conclusão, nome longo, foto ausente, abertura pronta no primeiro quadro e introdução inteira antes do Modo PRO)`);
+  for (const name of part ? [part] : Object.keys(parts)) {
+    const done = await parts[name]();
+    assert.deepEqual(errors, []);
+    console.log(`DRIVER_GUIDE_UI_PASS ${name} (${done})`);
+  }
 } finally { await browser.close(); }

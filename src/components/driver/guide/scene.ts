@@ -2,7 +2,11 @@
  * Luz-guia: a foto do veículo é o ambiente do Trabalho atual. Cena WebGL2 com duas passagens:
  * 1) mundo: foto, chão molhado, luz da estrela e vidro dos painéis; 2) estrela: cristal traçado raio a raio.
  * Os sombreadores são os da prévia aprovada. A compilação corre em paralelo (KHR_parallel_shader_compile) para não
- * travar a abertura da página: enquanto isso a tela mostra a foto comum, em HTML.
+ * travar a abertura da página.
+ *
+ * Na tela inicial a imagem do veículo é sempre a foto comum, em HTML, do primeiro ao último quadro (uVeu = 0): a cena desenha
+ * por cima só a estrela e a luz dela, com fundo transparente. Uma foto nunca troca de lugar com a outra depois da abertura.
+ * A cena inteira (uVeu = 1) só entra quando a pessoa sai da tela inicial: escolha do modo, explorar e partida.
  */
 const VS = `#version 300 es
 in vec2 a;uniform vec4 uBox;uniform vec2 uRes;void main(){vec2 p=mix(uBox.xy,uBox.zw,a);gl_Position=vec4(p.x/uRes.x*2.-1.,1.-p.y/uRes.y*2.,0,1);}`;
@@ -49,12 +53,27 @@ uniform vec3 uS;uniform float uSI,uSR;       // estrela: posição, raio; intens
 uniform sampler2D uBase;uniform int uModo;     // foto já tratada, do tamanho da tela: 1 grava, 2 lê
 uniform vec4 uOnda;                          // anel: x,y,raio,força
 uniform vec2 uFarol;                         // varredura dos faróis: x, força
-uniform float uEst,uExp;uniform vec3 uTr[14];uniform vec2 uGiro;
+uniform float uEst,uExp,uVeu;uniform vec3 uTr[14];uniform vec2 uGiro;
 float caixa(vec2 p,vec4 b,float ch){vec2 c=b.xy+b.zw*.5,q=p-c,h=b.zw*.5;vec2 e=abs(q)-h;float d=max(e.x,e.y);
   float a=(-(q.x+h.x)-(q.y+h.y)+ch)*.7071,z=((q.x-h.x)+(q.y-h.y)+ch)*.7071;return max(d,max(a,z));}
 float est(vec2 q,float r){q=abs(q);if(q.y>q.x)q=q.yx;return (q.x+3.*q.y-r)/3.1623;}
+/* véus de leitura: a mesma conta com e sem a luz da estrela */
+float vD,vEsc,vLei,vVis,vFim,vTopo,vPe,vLen;vec3 vBg;
+vec3 veus(vec3 c){
+  c=mix(c,1.-(1.-min(c,1.))*mix(.30,.50,vEsc),vLei);
+  vec3 lado=mix(sqrt(vBg),sqrt(max(c,0.)),vVis);lado=mix(mix(vBg,c,vVis),lado*lado,vD); // de dia a borda da foto some por igual, sem estourar no branco
+  c=mix(vBg,mix(lado,c,uLente),mix(vFim,(.32+.68*vLen)*mix(vFim,1.,vLen),uLente));if(vEsc<.5)c=mix(c,mix(vBg*.35,vBg,vD),vTopo);
+  c*=vPe;
+  c=mix(c,mix(c*.45,mix(c,vBg,.40),vD),uFoco);
+  if(vEsc>.5)c=mix(c/(1.+vTopo*max(luz(c)-.35,0.)*1.6),uBgN*.35,vTopo); // o cabeçalho é branco: um céu muito claro cede um pouco mais
+  return c;}
+/* leva a cor de B para S por cima do que já está na página, sem depender de o navegador aceitar soma de luz */
+vec4 sobre(vec3 B,vec3 S){B=clamp(sqrt(max(B,0.)),0.,1.);S=clamp(sqrt(max(S,0.)),0.,1.);
+  vec3 m=max((B-S)/max(B,.02),(S-B)/max(1.-B,.02));float a=clamp(max(max(m.r,m.g),m.b),0.,1.);if(a<.003)return vec4(0);
+  return vec4(clamp(S-B*(1.-a),0.,a),a);}
 void main(){
   vec2 p=vec2(gl_FragCoord.x,uRes.y*uK-gl_FragCoord.y)/uK,p0=p;
+  if(uVeu<=0.&&uModo!=1&&uOnda.w<=.001&&uRas<=.004&&uFarol.y<=.001&&length(p-uS.xy)>uSR*3.4&&(p.y<uFoto.y+uFoto.w-3.||abs(p.x-uS.x)>(uS.z*.55+5.)*3.+12.)){o=vec4(0);return;}
   float D=dia(p),an=0.;
   if(uOnda.w>.001){an=exp(-qd((length(p-uOnda.xy)-uOnda.z)/26.))*uOnda.w;p+=normalize(p-uOnda.xy+.01)*an*-16.;}
   float ch;vec2 uv=(p-uFoto.xy)/uFoto.zw;
@@ -68,7 +87,7 @@ void main(){
   if(uModo==1){o=vec4(sqrt(cru),1.);return;}
   /* A foto do motorista aparece como ele anexou: mesmas cores e mesma luz. O clima da cena só entra no chão, logo abaixo dela. */
   float solo=max(ch,SS(uFoto.y+uFoto.w-90.,uFoto.y+uFoto.w,p.y)*(1.-uExp));
-  vec3 c=cru;if(solo>0.)c=mix(cru,clima(cru,D),solo);
+  vec3 c=cru,lz=vec3(0);if(solo>0.)c=mix(cru,clima(cru,D),solo); // lz: só a luz da estrela e dos faróis
   float mol;
   vec3 bg=mix(uBgN,uBgD,D);
   /* luz da estrela sobre a foto: relevo tirado da própria imagem, serve para qualquer veículo */
@@ -81,29 +100,26 @@ void main(){
   vec3 N=normalize(vec3(-gx*2.6,-gy*2.6,1.));
   float df=max(dot(N,L),0.),sp=pow(max(dot(reflect(-L,N),vec3(0,0,1)),0.),22.);
   vec3 cor=mix(vec3(.62,1.,.96),vec3(1.,1.,.98),uExp*.75);
-  c+=cru*cor*df*at*for_*.36+cor*sp*at*for_*.035*(.3+luz(cru));}
+  lz+=cru*cor*df*at*for_*.36+cor*sp*at*for_*.035*(.3+luz(cru));}
   /* faróis varrendo a cena na partida */
   if(uFarol.y>.001){float fx=p.x-uFarol.x;float fa=SS(0.,-90.,fx)*uFarol.y,fb=exp(-qd(fx/70.))*uFarol.y;
-  c+=cru*(fa*.34+fb*.55)*mix(1.,.25,D)*(1.-ch*.5)+vec3(.55,1.,.97)*fb*.05;}
+  lz+=cru*(fa*.34+fb*.55)*mix(1.,.25,D)*(1.-ch*.5)+vec3(.55,1.,.97)*fb*.05;}
   /* chão: reflexo que se perde, risco de luz da estrela no asfalto molhado */
   float sol=uFoto.y+uFoto.w;
   if(ch>0.){vec3 piso=mix(foto(vec2(uv.x,.985),5.5)*vec3(.09,.13,.145),bg*1.0,D*.9);
-  float me=SS(0.,.30,uv.y-1.);mol=mix(mix(.86,.97,D),mix(.50,.18,D),me);c=mix(c,c*mol+piso*(1.-mol),ch);}
+  float me=SS(0.,.30,uv.y-1.);mol=mix(mix(.86,.97,D),mix(.50,.18,D),me);c=mix(c,c*mol+piso*(1.-mol),ch);lz*=mix(1.,mol,ch);}
   if(p.y>sol-3.){float rr=ns(vec2(p.x*.06,p.y*.2-uTime*.8))-.5;
   float ris=exp(-qd((p.x-uS.x+rr*22.)/(uS.z*.55+5.)))*exp(-max(p.y-sol,0.)/(uSR*.7))*SS(sol-3.,sol+16.,p.y);
-  c+=vec3(.35,.98,.92)*ris*uSI*mix(.30,.05,D)*(.55+rr);}
-  /* véus de leitura */
-  float fim=SS(uClear.z,sol-4.,p.y);float vis=mix(.10,1.,vx)*fim;vis=mix(vis,1.,uExp);
+  lz+=vec3(.35,.98,.92)*ris*uSI*mix(.30,.05,D)*(.55+rr);}
   /* de dia o chão continua por baixo do texto, como à noite: em vez de sumir, ele clareia (o texto é escuro) */
-  float esc=step(uClear.w,0.),dt=D*(1.-esc),lei=SS(uTxt-mix(70.,24.,esc),uTxt+mix(8.,40.,esc),p.y)*D*(1.-uExp)*(1.-uLente);c=mix(c,1.-(1.-min(c,1.))*mix(.30,.50,esc),lei);
-  float alto=clamp(1.-p.y/(abs(uClear.w)*mix(1.75,1.3,dt)),0.,1.);float topo=alto*alto*(3.-2.*alto)*mix(mix(.93,.66,dt),.92,min(uFoco*3.2,1.))*(1.-uExp*.45)*(1.-lente);
-  c=mix(bg,c,mix(vis,(.32+.68*lente)*mix(fim,1.,lente),uLente));if(esc<.5)c=mix(c,mix(bg*.35,bg,D),topo);
-  c*=1.-.48*SS(uTxt+8.,uTxt+64.,p.y)*(1.-D)*(1.-uExp)*(1.-uFoco);
-  c=mix(c,mix(c*.45,mix(c,bg,.40),D),uFoco);
-  if(esc>.5)c=mix(c/(1.+topo*max(luz(c)-.35,0.)*1.6),uBgN*.35,topo); // o cabeçalho é branco: um céu muito claro cede um pouco mais
+  vD=D;vBg=bg;vLen=lente;vFim=mix(SS(uClear.z,sol-4.,p.y),1.,uExp);vVis=mix(mix(.10,1.,vx),1.,uExp);vEsc=step(uClear.w,0.);float dt=D*(1.-vEsc);
+  vLei=SS(uTxt-mix(70.,24.,vEsc),uTxt+mix(8.,40.,vEsc),p.y)*D*(1.-uExp)*(1.-uLente);
+  float alto=clamp(1.-p.y/(abs(uClear.w)*mix(1.75,1.3,dt)),0.,1.);vTopo=alto*alto*(3.-2.*alto)*mix(mix(.93,.66,dt),.92,min(uFoco*3.2,1.))*(1.-uExp*.45)*(1.-lente);
+  vPe=1.-.48*SS(uTxt+8.,uTxt+64.,p.y)*(1.-D)*(1.-uExp)*(1.-uFoco);
+  vec3 B=uVeu<1.?veus(c):vec3(0),S;c=veus(c+lz);S=c;
   /* rastro */
   float tr=0.;if(uRas>.004)for(int i=0;i<13;i++){vec2 a=uTr[i].xy,b=uTr[i+1].xy-a,q=p-a;float h=clamp(dot(q,b)/(dot(b,b)+.01),0.,1.);float dd=length(q-b*h),w=uS.z*.10*(1.-float(i)/14.)+.6;tr=max(tr,exp(-dd*dd/(w*w*2.))*uTr[i].z);}
-  c+=mix(vec3(.10,.85,.78),vec3(.0,.10,.10),D)*tr*.8;if(D>.5)c=mix(c,vec3(.02,.35,.36),tr*.35*(D*2.-1.));
+  vec3 cor2=mix(vec3(.10,.85,.78),vec3(.0,.10,.10),D)*tr*.8;c+=cor2;S+=cor2;if(D>.5){float k=tr*.35*(D*2.-1.);c=mix(c,vec3(.02,.35,.36),k);S=mix(S,vec3(.02,.35,.36),k);}
   /* vidro dos painéis: recebe a luz da estrela na borda e na face */
   for(int i=0;i<5;i++){float A=uPlA[i].x;if(A<.003)continue;vec4 b=uPl[i];float s=caixa(p,b,min(20.,b.w*.3));if(s>30.)continue;
     float in_=SS(.7,-.7,s)*A;float d2=length(p-uS.xy),g=uSR*uSR*.5/(d2*d2+uSR*uSR*.10);g*=SS(uSR*3.,0.,d2);
@@ -124,14 +140,16 @@ void main(){
       vec3 ca3=vec3(est(q,uS.z*1.20),est(q,uS.z*1.27),est(q,uS.z*1.35));vec3 li=exp(-abs(ca3)/3.2);vec3 so=SS(8.,-10.,ca3);
       fundo=mix(fundo,fundo*(1.-so*.10)+(li-luz(li)*.35)*.16,D*pista);}
     float rim=SS(1.4,.1,abs(s+.7))*A;
+    if(i==0){vec3 v=mix(B,sf,.88*in_*(1.-jan));S=v+(S-B)*(1.-.82*in_*(1.-jan));B=v;} // o vidro do Painel já está na página
     c=mix(c,fundo,in_*(1.-jan));
     vec3 bl=mix(vec3(.030,.042,.044),vec3(.70,.78,.79),D);bl=mix(bl,mix(vec3(.18,1.,.93),vec3(.0,.62,.60),D),clamp(g*mix(1.3,.55,D)*min(uSI,1.4)+ho*.55,0.,1.));
     c=mix(c,bl,rim*.95);c+=vec3(.05,.7,.64)*exp(-abs(s)/7.)*g*.10*uSI*(1.-D)*A;}
   /* poeira iluminada */
   if(length(p-uS.xy)<uSR*2.2)for(int i=0;i<2;i++){float s=i==0?46.:78.;vec2 q=p/s+vec2(uTime*(.05+.04*float(i)),-uTime*.03);vec2 id=floor(q),f=fract(q)-.5;float r=h1(id+float(i)*17.);vec2 of=vec2(r,h1(id+9.))-.5;
-    float m=SS(.030,.0,length(f-of*.8))*step(.55,r)*(.5+.5*sin(uTime*1.7+r*40.));float d2=length(p-uS.xy);c+=mix(vec3(.6,1.,.96),vec3(-.12,-.05,-.05),D)*m*SS(uSR*2.2,0.,d2)*uSI*.42;}
-  c+=mix(vec3(.12,.95,.88),vec3(.0,-.12,-.12),D)*an*.42;
-  c=max(c,0.);c*=1.+max(max(c.r,c.g),c.b)*.12;o=vec4(min(saida(c,gl_FragCoord.xy),1.),1);}`;
+    float m=SS(.030,.0,length(f-of*.8))*step(.55,r)*(.5+.5*sin(uTime*1.7+r*40.));float d2=length(p-uS.xy);vec3 po=mix(vec3(.6,1.,.96),vec3(-.12,-.05,-.05),D)*m*SS(uSR*2.2,0.,d2)*uSI*.42;c+=po;S+=po;}
+  vec3 aro=mix(vec3(.12,.95,.88),vec3(.0,-.12,-.12),D)*an*.42;c+=aro;S+=aro;
+  c=max(c,0.);c*=1.+max(max(c.r,c.g),c.b)*.12;o=vec4(min(saida(c,gl_FragCoord.xy),1.),1);
+  if(uVeu<1.)o=mix(sobre(B,S),o,uVeu);}`;
 const FS_ESTRELA = COMUM + `
 uniform vec2 uC;uniform float uR,uAbre,uTor,uAneis,uBolha,uAl,uEspelho,uGlow,uArco,uCarga;uniform mat3 uM;uniform float uRol;
 const float Z=.27;
@@ -204,13 +222,15 @@ void main(){
     float ar=atan(p.x,p.y)/6.2831853;ar=fract(ar);float ex=SS(.022,.008,abs(len-1.62))*step(ar,uArco)*uBolha;vec3 k=mix(vec3(.18,1.1,1.02),vec3(.01,.32,.34),Dg);col=mix(col,k,ex);al=max(al,ex);}
   float ap=uAl;if(uEspelho>.5)ap*=SS(.35,-1.,p.y)*.42;
   col=max(col,0.);col=col/(1.+max(max(col.r,col.g),col.b)*.10);
-  o=vec4(mix(sqrt(col),sqrt(col/max(al,.004))*al,Dg)*ap,al*ap);}`;
+  o=vec4(mix(sqrt(col),sqrt(col/max(al,.004))*al,Dg)*ap,al*ap);o.rgb=min(o.rgb,1.);o.a=max(o.a,max(max(o.r,o.g),o.b));}`; // o brilho cobre a página na medida da própria luz
 
 export type GuideStarState = { x: number; y: number; r: number; yaw: number; pit: number; rol: number; abre: number; tor: number; al: number; aneis: number; bolha: number; arco: number; luz: number; alc: number; glow: number; carga: number };
 export type GuideFrame = {
   w: number; h: number; k: number; t: number; foto: number[]; dia: number[]; wipe: number[]; clear: number[]; foco: number;
   win: number[]; winF: number[]; txt: number; lente: number; pl: Float32Array; plA: Float32Array; e: GuideStarState;
   onda: number[]; farol: number[]; vel: number; exp: number; tr: number[]; espelho: number;
+  /** 0: só a estrela e a luz, sobre a foto da página; 1: a cena inteira. */
+  veu: number;
 };
 export type GuideScene = {
   /** Troca a foto. Vai para a placa em faixas, uma por vez, e só aparece quando está inteira. `false`: outra foto chegou antes. */
@@ -239,7 +259,7 @@ const STRIP = 128;
 
 /** Prepara a cena. Devolve null quando o aparelho não tem WebGL2 ou recusa os sombreadores (a tela fica na versão em HTML). */
 export async function createGuideScene(canvas: HTMLCanvasElement): Promise<GuideScene | null> {
-  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "high-performance" });
+  const gl = canvas.getContext("webgl2", { alpha: true, antialias: false, powerPreference: "high-performance" });
   if (!gl) return null;
   const parallel = gl.getExtension("KHR_parallel_shader_compile");
   const start = (fs: string) => {
@@ -351,7 +371,7 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
       const paint = (w: number, h: number) => {
         const start = performance.now();
         gl.viewport(0, 0, w, h);
-        for (const { pr, u } of programs) { gl.useProgram(pr); if (u.uBase) { gl.uniform1i(u.uBase, 1); gl.uniform1i(u.uModo, 0); } gl.uniform4f(u.uBox, 0, 0, 1, 1); gl.uniform2f(u.uRes, 1, 1); gl.uniform1f(u.uK, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+        for (const { pr, u } of programs) { gl.useProgram(pr); if (u.uBase) { gl.uniform1i(u.uBase, 1); gl.uniform1i(u.uModo, 0); gl.uniform1f(u.uVeu, 1); } gl.uniform4f(u.uBox, 0, 0, 1, 1); gl.uniform2f(u.uRes, 1, 1); gl.uniform1f(u.uK, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
         // Ler um ponto obriga a placa a terminar o desenho: é o tempo dela, não o de enviar o pedido.
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
         return performance.now() - start;
@@ -372,7 +392,7 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
       gl.uniform4f(u.uBox, 0, 0, s.w, s.h); gl.uniform4fv(u.uWin, s.win); gl.uniform1f(u.uTxt, s.txt); gl.uniform2fv(u.uWinF, s.winF); gl.uniform1f(u.uLente, s.lente);
       gl.uniform1f(u.uNit, Math.min(.5, Math.max(.15, .15 + (s.foto[2] * s.k / photoWidth - 1) * .7))); let ras = 0; for (let i = 2; i < s.tr.length; i += 3) ras = Math.max(ras, s.tr[i]); gl.uniform1f(u.uRas, ras);
       gl.uniform4fv(u.uPl, s.pl); gl.uniform3fv(u.uPlA, s.plA); gl.uniform3f(u.uS, e.x, e.y, e.r); gl.uniform1f(u.uSI, e.luz); gl.uniform1f(u.uSR, e.alc);
-      gl.uniform4fv(u.uOnda, s.onda); gl.uniform2fv(u.uFarol, s.farol); gl.uniform1f(u.uEst, s.vel); gl.uniform1f(u.uExp, s.exp); gl.uniform3fv(u.uTr, s.tr);
+      gl.uniform4fv(u.uOnda, s.onda); gl.uniform2fv(u.uFarol, s.farol); gl.uniform1f(u.uEst, s.vel); gl.uniform1f(u.uExp, s.exp); gl.uniform1f(u.uVeu, s.veu); gl.uniform3fv(u.uTr, s.tr);
       gl.uniform2f(u.uGiro, e.rol, Math.max(.35, Math.cos(e.yaw)));
       gl.uniform1i(u.uBase, 1); gl.uniform1i(u.uModo, still(s));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

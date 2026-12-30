@@ -178,12 +178,13 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
   </div>;
 
   return <section ref={root} onClick={onScene} className="nvu-lg" data-format={format} data-screen={screen} aria-label="Operação atual" data-testid="driver-operation-card" data-nvu-swipe-ignore={exploring ? "" : undefined}>
-    {/* A foto comum, em HTML: aparece no primeiro quadro, enquanto a cena é preparada, e fica no lugar dela sem WebGL. */}
+    {/* A foto do veículo é esta, em HTML, do primeiro ao último quadro da tela inicial: a cena só acende a estrela por cima. */}
     <div className="lg-foto" aria-hidden="true">
-      {/* O céu da foto continua até o alto da tela, como na cena: sem isto o alto ficava vazio e só aparecia depois. */}
+      {/* A foto continua para cima (céu) e para baixo (chão); no Painel deitado, desfocada atrás do vidro. */}
       {photo.src && format !== "h" ? <i className="lg-ceu"><CachedImage key={identity} src={photo.src} alt="" decoding="sync" /></i> : null}
+      {photo.src && format === "h" ? <i className="lg-fundo"><CachedImage key={identity} src={photo.src} alt="" decoding="sync" /></i> : null}
+      {format === "h" ? <i className="lg-vidro" /> : null}
       {photo.src ? <CachedImage key={identity} src={photo.src} alt="" decoding="sync" onLoad={event => { stage.current?.shape(src, event.currentTarget.naturalWidth, event.currentTarget.naturalHeight); photo.onLoad?.(); }} onError={photo.onError} /> : null}
-      {/* O chão também continua por baixo do nome da operação, como na cena. */}
       {photo.src && format !== "h" ? <i className="lg-chao"><CachedImage key={identity} src={photo.src} alt="" decoding="sync" /></i> : null}</div>
     <img className="lg-estrela" src={guideStar} alt="" aria-hidden="true" decoding="sync" />
     <div ref={inner} className="lg-in">
