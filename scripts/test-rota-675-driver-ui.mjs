@@ -237,12 +237,19 @@ try{
   };
   await checkLighting('.nvu-opg-current');
   await page.locator('.nvu-opg-current').click();await page.getByTestId('current-operation-back').waitFor();
-  await checkLighting('.nvu-work-portrait .nvu-driver-op-card');
-  const digits=await page.locator('.nvu-work-portrait .nvu-central-operation-metrics strong').evaluateAll(ns=>ns.map(n=>getComputedStyle(n).color));
-  assert(digits.length>=3 && digits.every(c=>c==='rgb(255, 255, 255)'),JSON.stringify(digits));
+  // Trabalho atual no visual Luz-guia: a cena vai do topo à dock, sem emenda, com a operação e as entregas por cima.
+  await page.locator('.nvu-lg[data-live],.nvu-lg[data-flat]').waitFor({state:'attached'});
+  const guide=await page.evaluate(()=>{const q=s=>document.querySelector(s),b=n=>n.getBoundingClientRect(),lg=q('.nvu-lg'),dock=b(q('.nvu-workspace-dock-region > nav'));
+   return {format:lg.dataset.format,top:b(lg).top,bottom:b(lg).bottom,dockTop:dock.top,start:b(q('.lg-go')).bottom,foot:b(q('.lg-rod')).bottom,name:q('.lg-nome').textContent,digits:getComputedStyle(q('.lg-num strong')).color,hero:q('.nvu-driver-workspace').hasAttribute('data-nvu-guide'),scroll:q('.lg-casa').scrollHeight-q('.lg-casa').clientHeight};});
+  assert(guide.format==='v'&&guide.hero&&guide.top<=0&&guide.bottom>=guide.dockTop-1,JSON.stringify(guide));
+  assert(guide.start<guide.foot&&guide.foot<=guide.dockTop+1&&guide.scroll<=1&&guide.name,JSON.stringify(guide));
+  assert(guide.digits.match(/\d+/g).slice(0,3).every(v=>+v>230),JSON.stringify(guide));
+  // Topo do desenho aprovado: ícones sem caixa e o simulador na linha do sino, alcançável por baixo do cabeçalho transparente.
+  const top=await page.evaluate(()=>{const q=s=>document.querySelector(s),b=n=>n.getBoundingClientRect(),sim=q('.nvu-work-sim'),s=b(sim),bell=b(q('.nvu-notification-trigger')),plain=[...document.querySelectorAll('.nvu-work-guide .nvu-current-back button')].map(n=>getComputedStyle(n)).every(c=>c.backgroundImage==='none'&&c.boxShadow==='none'&&c.borderTopWidth==='0px'),hit=(n,r=b(n))=>n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+   return {plain,line:Math.abs((s.top+s.bottom)/2-(bell.top+bell.bottom)/2),gap:bell.left-s.right,hits:['.nvu-work-sim','.nvu-native-menu-button','.nvu-notification-trigger','.nvu-page-back'].map(x=>hit(q(x)))};});
+  assert(top.plain&&top.line<=3&&top.gap>=0&&top.hits.every(Boolean),JSON.stringify(top));
   await page.screenshot({path:path.join(output,'trabalho-atual-escuro.png')});
   await page.emulateMedia({reducedMotion:'reduce'});
-  assert.equal(await page.locator('.nvu-work-portrait .nvu-driver-op-card > .nvu-edge-light').evaluate(n=>getComputedStyle(n,'::before').animationName),'none');
   await page.emulateMedia({reducedMotion:'no-preference'});
   await back();
   for(const [item,title] of [['works','Trabalhos'],['history','Histórico de operações'],['achievements','Conquistas']]){

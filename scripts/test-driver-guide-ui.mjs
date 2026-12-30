@@ -1,0 +1,187 @@
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { build } from "esbuild";
+
+// Luz-guia: "Trabalho atual" do motorista (DriverGuideCard + escolha do modo) com os componentes reais e o CSS de produção.
+// Cobre os três formatos (em pé, Android deitado, computador), claro e escuro, com e sem WebGL: tudo na área visível, nada
+// cortado, contraste, e todas as ações do cartão anterior.
+let playwright;
+try { playwright = await import("playwright"); }
+catch { playwright = await import(pathToFileURL(path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES, "playwright/index.mjs")).href); }
+const root = process.cwd(), errors = [], results = [];
+const assets = await fs.readdir("dist/assets");
+const rank = n => n.startsWith("vendor-") ? 0 : n.startsWith("index-") ? 1 : 2;
+const css = (await Promise.all(assets.filter(n => n.endsWith(".css")).sort((a, b) => rank(a) - rank(b)).map(n => fs.readFile(path.join("dist/assets", n), "utf8")))).join("\n");
+assert(css.includes(".nvu-lg"), "Run npm run build first");
+const photo = "data:image/jpeg;base64," + (await fs.readFile("scripts/fixtures/central-management/vehicle.jpg")).toString("base64");
+const stubs = {
+  usePrintModeVisible: "export const usePrintModeVisible=()=>window.__print!==false;",
+  simpleAutomationNative: "export const isSimpleAutomationNativeAvailable=()=>true;export const SimpleAutomation=new Proxy({},{get:()=>async()=>({})});",
+  proOverlayProbe: "export const isProOverlayProbeAvailable=()=>true;export const ProOverlayProbe={getStatus:async()=>({persistentOverlay:false}),addListener:async()=>({remove(){}}),run:async()=>({}),cancel:async()=>({})};",
+  routePreload: "export const preloadRoute=async()=>{};",
+};
+const bundle = await build({ stdin: { sourcefile: "guide-qa.tsx", resolveDir: root, loader: "tsx", contents: `
+import React,{useState} from "react";import {createRoot} from "react-dom/client";
+import {DriverGuideCard} from "./src/components/driver/guide/DriverGuideCard";import {GtoWorkModeDialog} from "./src/components/GtoWorkModeDialog";
+window.__events=[];const say=k=>()=>window.__events.push(k);
+function App(){const [s,set]=useState({format:"v",finish:false,busy:false,error:"",missing:false,open:false,maintenance:"",done:4,total:6,name:"BLS - 150",vehicle:"Scania G",trailer:"Bitrem 4 eixos",routes:false,src:${JSON.stringify(photo)}});
+window.__guide=p=>set(c=>({...c,...p}));
+return <main className="nvu-workspace-theme nvu-driver-workspace" data-testid="frame" style={{position:"fixed",inset:0}}>
+<DriverGuideCard format={s.format as any}
+ photo={{src:s.src,busy:false,canEdit:true,error:s.error,pending:false,missing:s.missing,inputRef:null,onFileSelected:()=>{},onPick:say("pick")} as any}
+ info={{id:"sheet",open:false,onOpen:say("info")}} results={{open:false,onOpen:say("results")} as any} onRoutes={s.routes?say("routes"):undefined}
+ finish={s.finish?{heading:"Entregas concluídas!",description:"O servidor confirma as entregas.",label:"Finalizar Operação",disabled:false,onFinish:say("finish")}:null}
+ vehicle={{name:s.vehicle,trailer:s.trailer,operationName:s.name,onPaints:say("paints")}}
+ progress={{done:s.done,total:s.total,remaining:s.total-s.done,percent:s.done/s.total*100,replayKey:"qa"}}
+ launchedPro={()=>(window as any).__pro===true}
+ timing={{remaining:"1d · 2h · 10min",disabled:false,busy:s.busy,onStart:()=>{say("start")();set(c=>({...c,open:true}));}}}
+ status={{online:true,suspended:false,onChange:v=>window.__events.push("online:"+v)}}
+ proInvite={{open:s.open,maintenanceMessage:s.maintenance,onCloseMaintenance:()=>set(c=>({...c,maintenance:""})),content:<GtoWorkModeDialog embedded look="guide" open={s.open} variant="gto" onClose={()=>set(c=>({...c,open:false}))} onSelect={m=>{window.__events.push("mode:"+m);}}/>} as any}
+ wallet={<a className="lg-cart" href="#w" data-testid="driver-rewards-entry"><span className="lg-cartao"/><span className="lg-tx"><small>Carteira</small><b className="is-valor">R$ 125,00</b></span></a>} />
+</main>;}
+createRoot(document.getElementById("root")).render(<App/>);` }, bundle: true, write: false, format: "iife", platform: "browser", jsx: "automatic",
+  loader: { ".css": "empty", ".webp": "dataurl" }, define: { "process.env.NODE_ENV": '"test"', "import.meta.env": "{}" },
+  plugins: [{ name: "stubs", setup(b) {
+    b.onResolve({ filter: /(usePrintModeVisible|simpleAutomationNative|proOverlayProbe|routePreload)$/ }, a => ({ path: a.path.split("/").pop(), namespace: "stub" }));
+    b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: stubs[a.path], loader: "js" }));
+  } }] });
+const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body><div id="root"></div><script>${bundle.outputFiles[0].text.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
+const browser = await playwright.chromium.launch({ headless: true,
+  ...(process.env.NVU_CHROMIUM_EXECUTABLE ? { executablePath: process.env.NVU_CHROMIUM_EXECUTABLE } : {}), args: ["--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const FORMATS = [["v", 412, 800], ["v", 360, 640], ["h", 900, 400], ["d", 1440, 820], ["d", 1280, 690]];
+async function open(noGl) {
+  const context = await browser.newContext({ reducedMotion: "reduce" });
+  if (noGl) await context.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return /webgl/.test(type) ? null : get.call(this, type, ...rest); }; });
+  await context.route("**/*", async route => {
+    const u = new URL(route.request().url());
+    assert.equal(u.hostname, "127.0.0.1", "Only isolated local assets are allowed");
+    if (u.pathname.startsWith("/assets/")) { const file = await fs.access(path.join(root, "dist", u.pathname)).then(() => path.join(root, "dist", u.pathname), () => path.join(root, "public", u.pathname)); return route.fulfill({ body: await fs.readFile(file), contentType: "font/woff2" }); }
+    return route.fulfill({ body: html, contentType: "text/html" });
+  });
+  const page = await context.newPage(); page.setDefaultTimeout(15000); page.on("pageerror", error => errors.push(error.message));
+  await page.goto("http://127.0.0.1:43832/"); await page.getByTestId("driver-operation-card").waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  return page;
+}
+const settle = page => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+const set = async (page, change) => { await page.evaluate(change => window.__guide(change), change); await settle(page); };
+/** Tudo o que se lê ou toca cabe na tela, sem corte e sem texto por cima de texto. */
+const audit = page => page.evaluate(() => {
+  const host = document.querySelector(".nvu-lg"), home = host.querySelector(".lg-casa"), W = innerWidth, H = innerHeight, out = [];
+  const box = n => n.getBoundingClientRect();
+  for (const node of home.querySelectorAll("button,a,label,h2,.lg-num,.lg-via,.lg-sub,.lg-ve")) {
+    const b = box(node); if (!b.width) continue;
+    if (b.left < -1 || b.right > W + 1) out.push(["fora", node.className || node.tagName, b.left, b.right]);
+    if (node.matches("button,a") && b.height < 30) out.push(["baixo", node.className, b.height]);
+  }
+  const name = home.querySelector(".lg-nome"), cut = name.scrollWidth > name.clientWidth + 2 && getComputedStyle(name).whiteSpace === "nowrap";
+  const start = box(home.querySelector(".lg-go")), foot = box(home.querySelector(".lg-rod")), figures = box(home.querySelector(".lg-pg"));
+  const rgb = c => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number), lum = c => { const [r, g, b] = rgb(c); return .2126 * r + .7152 * g + .0722 * b; };
+  const go = getComputedStyle(home.querySelector(".lg-go"));
+  return { out, cut, scroll: home.scrollHeight - home.clientHeight, side: document.documentElement.scrollWidth - W, start: { top: start.top, bottom: start.bottom }, foot: { top: foot.top, bottom: foot.bottom }, figures: { top: figures.top, bottom: figures.bottom }, H,
+    goContrast: Math.abs(lum(go.color) - lum(go.backgroundColor)), segments: [home.querySelectorAll(".lg-via i").length, home.querySelectorAll(".lg-via i.is-on").length], text: home.querySelector(".lg-num").innerText.replace(/\s+/g, " ") };
+});
+async function layouts(page, noGl) {
+  for (const dark of [true, false]) for (const [format, width, height] of FORMATS) {
+    const tag = `${noGl ? "sem WebGL " : ""}${dark ? "escuro" : "claro"} ${format} ${width}x${height}`;
+    await page.setViewportSize({ width, height });
+    await page.evaluate(dark => { document.documentElement.classList.toggle("dark", dark); window.dispatchEvent(new CustomEvent("nvu:theme-change", { detail: dark ? "dark" : "light" })); }, dark);
+    await set(page, { format });
+    await page.waitForSelector(noGl ? ".nvu-lg[data-flat]" : ".nvu-lg[data-live]", { state: "attached" });
+    const m = await audit(page);
+    assert.deepEqual(m.out, [], `${tag}: ${JSON.stringify(m.out)}`);
+    assert(!m.cut, `${tag}: o nome da operação não é cortado`);
+    assert(m.side <= 0, `${tag}: sem rolagem lateral`);
+    assert(m.scroll <= 1, `${tag}: tudo na área visível (sobra ${m.scroll}px)`);
+    assert(m.foot.bottom <= m.H + 1 && m.start.bottom <= m.H, `${tag}: rodapé e botão visíveis ${JSON.stringify(m)}`);
+    assert(m.start.bottom <= m.foot.top + 1 || m.start.top >= m.foot.bottom, `${tag}: o botão não encosta no rodapé`);
+    assert(m.goContrast > 120, `${tag}: contraste do botão ${m.goContrast}`);
+    assert.deepEqual(m.segments, [6, 4], tag); assert.match(m.text, /4\/6 entregas 66%/, tag);
+    results.push(tag);
+  }
+}
+async function actions(page) {
+  const events = () => page.evaluate(() => window.__events.splice(0));
+  await page.setViewportSize({ width: 412, height: 800 }); await set(page, { format: "v", routes: true });
+  assert.equal(await page.evaluate(() => { const tops = [...document.querySelectorAll(".lg-ac button")].map(n => Math.round(n.getBoundingClientRect().top)); return new Set(tops).size + "/" + tops.length; }), "1/4", "as quatro ações em uma linha");
+  await page.getByRole("button", { name: "Informações da operação em andamento" }).click();
+  await page.getByTestId("driver-operation-results").click();
+  await page.getByRole("button", { name: "Ver pinturas do veículo e reboque" }).click();
+  await page.getByRole("button", { name: "Ver rotas do contrato" }).click();
+  await page.getByRole("switch", { name: "Disponível para fretes" }).evaluate(n => n.click());
+  assert.deepEqual(await events(), ["info", "results", "paints", "routes", "online:false"]);
+  // Explorar o ambiente e voltar.
+  await page.getByRole("button", { name: "Explorar" }).click();
+  await page.getByText("Arraste para iluminar").waitFor();
+  assert.equal(await page.locator(".lg-casa").evaluate(n => n.inert), true, "a tela de trás não recebe toque");
+  await page.getByRole("button", { name: "Substituir foto do veículo" }).click();
+  assert.deepEqual(await events(), ["pick"], "a troca da foto continua em Explorar");
+  await page.getByRole("button", { name: "Voltar ao trabalho atual" }).click();
+  await page.waitForFunction(() => document.querySelector(".nvu-lg").dataset.screen === "casa");
+  // Iniciar trabalho → modos → bolha → voltar → print.
+  await page.getByRole("button", { name: "Iniciar trabalho" }).click();
+  await page.locator('[data-work-mode="pro"]').click();
+  await page.getByTestId("pro-bubble-temporary").waitFor(); await page.getByTestId("pro-bubble-permanent").waitFor();
+  await page.waitForFunction(() => document.querySelector(".nvu-lg").dataset.screen === "bolha");
+  // Moldura desenhada na cena: quando um aviso empurra os cartões, ela acompanha (antes ficava no lugar antigo, cortando o texto).
+  const edge = async () => {
+    await settle(page); await page.waitForTimeout(250);
+    const b = await page.getByTestId("pro-bubble-permanent").boundingBox();
+    const png = (await page.screenshot({ clip: { x: b.x + b.width * .4, y: b.y - 3, width: 40, height: 7 } })).toString("base64");
+    return { y: b.y, teal: await page.evaluate(async src => {
+      const image = await createImageBitmap(await (await fetch("data:image/png;base64," + src)).blob()), c = new OffscreenCanvas(image.width, image.height).getContext("2d");
+      c.drawImage(image, 0, 0); const d = c.getImageData(0, 0, image.width, image.height).data; let best = 0;
+      for (let y = 0; y < image.height; y++) { let row = 0; for (let x = 0; x < image.width; x++) row += d[(y * image.width + x) * 4 + 1] - d[(y * image.width + x) * 4]; best = Math.max(best, row / image.width); }
+      return best;
+    }, png) };
+  };
+  const theme = dark => page.evaluate(dark => { document.documentElement.classList.toggle("dark", dark); window.dispatchEvent(new CustomEvent("nvu:theme-change", { detail: dark ? "dark" : "light" })); }, dark);
+  await theme(true); await page.waitForTimeout(400);
+  const before = await edge();
+  await page.getByTestId("pro-bubble-permanent").evaluate(n => { const p = document.createElement("p"); p.id = "qa-aviso"; p.style.cssText = "height:44px;flex:none"; n.parentElement.append(p); });
+  const after = await edge();
+  assert(Math.abs(after.y - before.y) > 8, "o aviso de teste empurra os cartões"); assert(before.teal > 40 && after.teal > before.teal * .6, "moldura fora do cartão: " + JSON.stringify({ before, after }));
+  await page.evaluate(() => document.getElementById("qa-aviso").remove()); await theme(false);
+  await page.getByRole("button", { name: "Voltar à escolha do modo" }).click();
+  await page.locator('[data-work-mode="print"]').click();
+  assert.deepEqual(await events(), ["start", "mode:print"]);
+  await page.getByRole("button", { name: "Voltar ao trabalho atual" }).click();
+  // Partida: o Modo PRO escolhido fecha a escolha com o início em andamento; a cena parte e volta sozinha à página.
+  await page.getByRole("button", { name: "Iniciar trabalho" }).click(); await events();
+  await page.evaluate(() => { window.__pro = true; }); await set(page, { open: false, busy: true });
+  await page.waitForFunction(() => document.querySelector(".nvu-lg").dataset.screen === "partida");
+  if (process.env.NVU_SHOTS) for (const i of [1, 2, 3]) { await page.waitForTimeout(500); await page.screenshot({ path: path.join(process.env.NVU_SHOTS, "partida-" + i + ".png") }); }
+  await page.waitForFunction(() => document.querySelector(".nvu-lg").dataset.screen === "casa");
+  await page.evaluate(() => { window.__pro = false; }); await set(page, { busy: false });
+  // Aviso de manutenção no lugar do botão.
+  await set(page, { maintenance: "Envio pausado por manutenção." });
+  await page.getByText("Envio pausado por manutenção.").waitFor(); assert.equal(await page.locator(".lg-go").count(), 0);
+  await page.getByRole("button", { name: "Entendi" }).click(); await page.locator(".lg-go").waitFor();
+  // Entrega nova: o número acompanha a estrela e nunca fica preso.
+  await set(page, { done: 5 });
+  await page.waitForFunction(() => document.querySelector(".lg-num strong").textContent === "5/6", undefined, { timeout: 4000 });
+  // Concluída, em todos os formatos.
+  await set(page, { done: 6, finish: true, routes: false });
+  for (const [format, width, height] of FORMATS) { await page.setViewportSize({ width, height }); await set(page, { format }); const m = await audit(page); assert.deepEqual(m.out, []); assert(m.scroll <= 1 && m.start.bottom <= m.H, `finalizar ${format} ${width}x${height}: ${JSON.stringify(m)}`); }
+  await page.getByRole("button", { name: "Finalizar Operação" }).click();
+  assert.deepEqual(await events(), ["finish"]);
+  // Nome longo, muitas entregas e foto ausente.
+  await set(page, { finish: false, done: 5, total: 62, name: "Transportadora Santa Catarina Alimentos - 1204", vehicle: "Mercedes-Benz Actros 2651 Evolution", trailer: "Graneleiro basculante 4 eixos" });
+  for (const [format, width, height] of FORMATS) {
+    await page.setViewportSize({ width, height }); await set(page, { format }); await page.waitForTimeout(60);
+    const m = await audit(page), fit = await page.locator(".lg-nome").evaluate(n => (n.scrollHeight - n.clientHeight) / parseFloat(getComputedStyle(n).lineHeight)); // uma 3ª linha escondida daria ~1
+    assert.deepEqual(m.out, [], `${format} ${width}: ${JSON.stringify(m.out)}`); assert(!m.cut && fit < .5, `nome longo inteiro ${format} ${width}x${height} (${fit})`); assert.equal(m.segments[0], 24);
+  }
+  await set(page, { src: "", missing: true });
+  await page.getByTestId("vehicle-photo-alert").click();
+  assert.deepEqual(await events(), ["pick"]);
+  assert.equal(await page.getByRole("button", { name: "Explorar" }).count(), 0, "sem foto não há o que explorar");
+  await set(page, { error: "Falha ao salvar a foto." }); await page.getByRole("alert").waitFor();
+}
+try {
+  await Promise.all([open(false).then(async page => { await layouts(page, false); await actions(page); }), open(true).then(async page => { await layouts(page, true); })]);
+  assert.deepEqual(errors, []);
+  console.log(`DRIVER_GUIDE_UI_PASS (${results.length} layouts + ações, explorar, modos, bolha, manutenção, entrega nova, conclusão, nome longo e foto ausente)`);
+} finally { await browser.close(); }

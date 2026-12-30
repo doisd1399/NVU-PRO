@@ -116,6 +116,14 @@ export function useDesktopLayout() {
   return useSyncExternalStore(subscribeDesktop, readDesktopLayout, () => false);
 }
 
+// Celular deitado na página de 1024px ou mais: tela de toque e baixa.
+const shortTouch = "(max-height: 700px) and (pointer: coarse)";
+const subscribeShortTouch = (notify: () => void) => subscribeLandscapeWorkspace(notify, shortTouch);
+const readShortTouch = () => readQuery(shortTouch);
+export function useShortTouchLayout() {
+  return useSyncExternalStore(subscribeShortTouch, readShortTouch, () => false);
+}
+
 /** Visual de celular do Android (menu, barras e cartões de toque). Deitado, o Android usa a moldura e o visual do computador. */
 export function useAndroidLook() {
   const desktop = useDesktopLayout();

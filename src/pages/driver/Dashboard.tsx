@@ -4,7 +4,8 @@ import { ModalPortal } from "../../components/ui/ModalPortal";
 import { useLocalOperationPending } from "../../hooks/useLocalOperationPending";
 import { toast } from "sonner";
 import { OperationSyncNotice } from "../../components/OperationSyncNotice";
-import { DriverOperationCard } from "../../components/driver/DriverOperationCard";
+import { DriverOperationCard, type DriverOperationCardProps } from "../../components/driver/DriverOperationCard";
+import { DriverGuideCard } from "../../components/driver/guide/DriverGuideCard";
 import { OperationDesk } from "../../components/operations/OperationDesk";
 import { PartnershipStartSheet } from "../../components/driver/PartnershipStartSheet";
 import { DriverRewardsEntry } from "../../components/driver/DriverRewardsEntry";
@@ -18,7 +19,7 @@ import { DriverWorkRequest } from "../../components/driver/DriverWorkRequest";
 import { DriverIdlePanel, PreviousWorkRows, DriverAssignedQueue } from "../../components/driver/DriverIdlePanel";
 import { useOptionalAutomaticOperations } from "../../contexts/AutomaticOperationsProvider";
 import { LandscapeOperationPanel } from "../../components/operations/LandscapeOperationPanel";
-import { useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
+import { useDesktopLayout, useHorizontalLayout, useShortTouchLayout } from "../../hooks/useLandscapeWorkspace";
 import { createPortal } from "react-dom";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { PendingProOperationNotice } from "../../components/PendingProOperationNotice";
@@ -140,6 +141,7 @@ function DashboardComponent({
   tripHistoryReadyOverride,
   progressAnimationKey,
   vehiclePhotoOverride,
+  simulatorControl,
 }: {
   isIntegrated?: boolean;
   operationCardOnly?: boolean;
@@ -148,6 +150,8 @@ function DashboardComponent({
   tripHistoryReadyOverride?: boolean;
   progressAnimationKey?: string;
   vehiclePhotoOverride?: VehiclePhotoController;
+  /** Troca de simulador no topo do Trabalho atual em pé (a capa, que a mostrava, dá lugar à cena). */
+  simulatorControl?: { label: string; open: boolean; onOpen: () => void };
 }) {
   const { currentUser } = useSessionStore();
   const {
@@ -316,6 +320,8 @@ function DashboardComponent({
 
   // O Painel do motorista abre no menu (mesmo com operação em andamento); "Trabalho atual" abre a operação.
   const [currentOpen, setCurrentOpen] = useState(false);
+  const desktopLayout = useDesktopLayout(), shortTouchLayout = useShortTouchLayout();
+  const lastWorkMode = useRef<GtoWorkMode | null>(null);
   const baselineJobRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     if (operationCardOnly) return;
@@ -371,9 +377,9 @@ function DashboardComponent({
     [companies, myJob?.companyId, activeCompanyId],
   );
   const currentOperationInfoScope = `${resultScope}|${myJob?.id || ""}|${location.key}|${operationCardOnly}`;
-  const [workPanel, setWorkPanel] = useState<"photo" | "queue" | "trips" | null>(null);
+  const [workPanel, setWorkPanel] = useState<"photo" | "queue" | "trips" | "routes" | null>(null);
   const [workQueueTools, setWorkQueueTools] = useState<HTMLDivElement | null>(null);
-  const workDetail = workPanel === "queue" || workPanel === "trips";
+  const workDetail = workPanel === "queue" || workPanel === "trips" || workPanel === "routes";
   useEffect(() => { if (!currentOpen) setWorkPanel(null); }, [currentOpen]);
   const isOperationInfoOpen = operationInfoScope === currentOperationInfoScope;
   useEffect(() => {
@@ -1198,6 +1204,10 @@ function DashboardComponent({
   // telas (fila, rotas, viagens) na outra, trocadas por ícones, sem a capa (CSS em DriverOperationCard.css). Em pé (1.0.684) volta a
   // composição de antes: capa, o cartão inteiro e Fila operacional e Viagens da operação recolhíveis embaixo.
   const currentOperationPage = landscapeWorkspace && isIntegrated && !operationCardOnly;
+  // Luz-guia: em pé, no computador e no Android deitado (página de 1024px ou mais). As Operações, o painel antigo fora do perfil e
+  // o deitado estreito continuam com o DriverOperationCard.
+  const guideWork = isIntegrated && !operationCardOnly && !landscapeWorkspace;
+  const guideFormat = !desktopLayout ? "v" : shortTouchLayout ? "h" : "d";
   const operationControls = (
       <>
         <div className="order-1 sm:order-2 w-full">
@@ -1233,7 +1243,7 @@ function DashboardComponent({
             />
           </div>
         )}
-        <DriverRewardsEntry />
+        {!guideWork && <DriverRewardsEntry />}
       </>
   );
   const contractRoutesCard = (contract.mode === "detailed" &&
@@ -1321,6 +1331,7 @@ function DashboardComponent({
   // Main Job Card: the same card as "Trabalhos ativos" (without the driver row). O aviso de foto fica na própria região da foto.
   const workModeChooser = (embedded: boolean) => (
     <GtoWorkModeDialog
+        look={embedded && guideWork ? "guide" : undefined}
         embedded={embedded}
         vehiclePhoto={displayedVehiclePhoto}
         vehicleName={vehicle?.name}
@@ -1330,16 +1341,11 @@ function DashboardComponent({
         simulatorLabel={simpleAutomationSimulator?.shortLabel}
         busy={isWorkModeChecking || isSimpleAutomationStarting}
         onClose={() => setIsGtoModeDialogOpen(false)}
-        onSelect={handleGtoModeSelect}
+        onSelect={mode => { lastWorkMode.current = mode; return handleGtoModeSelect(mode); }}
       />
   );
-  const renderOperationCard = (split: boolean) => (
-        <DriverOperationCard
-          layout={split ? "split" : "stack"}
-          side={split ? (operation, title, proInviteControl) => <LandscapeOperationPanel key={`${activeCompanyId}:${myJob.id}`} variant="icons" blocked={operationalSuspension.active}
-            tripCount={currentOperationTrips.length} routes={contractRoutesCard} trips={operationTripHistory} operationTitle={title} proInviteControl={proInviteControl}
-            operation={<><div className="nvu-current-op-controls" data-testid="operation-controls-and-card">{operationControls}</div>{operation}</>} /> : undefined}
-          proInvite={{
+  const operationCardProps: Omit<DriverOperationCardProps, "layout" | "side"> = {
+    proInvite: {
             enabled: (isSimpleAutomationWork || isGtoWork) && !maintenanceMode,
             open: isGtoModeDialogOpen,
             content: workModeChooser(true),
@@ -1351,38 +1357,50 @@ function DashboardComponent({
               ? `Modo ${maintenanceMode === "max" ? "automático" : maintenanceMode === "simple" ? "pro" : maintenanceMode} · ${getSimulatorLabel(isGtoWork ? "GTO" : simpleAutomationSimulator?.key || "GTO")}: o envio de viagens está temporariamente pausado para manutenção. Novas operações não podem ser iniciadas enquanto ela estiver ativa.`
               : undefined,
             onCloseMaintenance: () => setMaintenanceMode(null),
-          }}
-          photo={{ onLoad: operationPhoto.onImageLoad, onError: operationPhoto.onImageError, src: displayedVehiclePhoto, busy: vehiclePhotoBusy, canEdit: Boolean(vehicle?.id), error: vehiclePhotoError || undefined, pending: vehiclePhotoPending, missing: vehiclePhotoMissing,
-            inputRef: photoInputRef, onFileSelected: onVehiclePhotoSelected, onPick: () => photoInputRef.current?.click() }}
-          info={{ id: operationInfoId, open: isOperationInfoOpen && operationTab === "info", onOpen: () => { setOperationTab("info"); setOperationInfoScope(currentOperationInfoScope); } }}
-          results={{ open: isOperationInfoOpen && operationTab === "results", onOpen: () => { setOperationTab("results"); setOperationInfoScope(currentOperationInfoScope); } }}
-          finish={operationReadyForManualFinish ? {
+          },
+    photo: { onLoad: operationPhoto.onImageLoad, onError: operationPhoto.onImageError, src: displayedVehiclePhoto, busy: vehiclePhotoBusy, canEdit: Boolean(vehicle?.id), error: vehiclePhotoError || undefined, pending: vehiclePhotoPending, missing: vehiclePhotoMissing,
+            inputRef: photoInputRef, onFileSelected: onVehiclePhotoSelected, onPick: () => photoInputRef.current?.click() },
+    info: { id: operationInfoId, open: isOperationInfoOpen && operationTab === "info", onOpen: () => { setOperationTab("info"); setOperationInfoScope(currentOperationInfoScope); } },
+    results: { open: isOperationInfoOpen && operationTab === "results", onOpen: () => { setOperationTab("results"); setOperationInfoScope(currentOperationInfoScope); } },
+    finish: operationReadyForManualFinish ? {
             // "Salvas no aparelho" only while the server still needs those receipts; once it confirmed every delivery, any leftover
             // local attempt is redundant and the operation simply is complete.
             heading: localPendingTrips > 0 && realProgress < Number(contract.totalDeliveries || 0) ? "Entregas salvas no aparelho" : "Entregas concluídas!",
-            description: myJob.operationSyncState === "pending_finish" ? "Finalização solicitada. O servidor confirma assim que validar as viagens."
+            description: guideWork ? (myJob.operationSyncState === "pending_finish" ? "O servidor confirma após validar as viagens." : myJob.operationSyncState === "finish_rejected" ? "O servidor não confirmou. Veja o aviso." : "O servidor confirma as entregas.")
+              : myJob.operationSyncState === "pending_finish" ? "Finalização solicitada. O servidor confirma assim que validar as viagens."
               : myJob.operationSyncState === "finish_rejected" ? "O servidor não confirmou a finalização. Veja a mensagem abaixo." : undefined,
             label: myJob.operationSyncState === "pending_finish" ? "Finalização salva" : isFinishing ? "Salvando…" : "Finalizar Operação",
-            disabled: isFinishing || myJob.operationSyncState === "pending_finish", onFinish: handleFinishJob } : null}
-          partnership={Boolean(myJob?.partnershipId)}
-          notice={<PendingProOperationNotice jobId={myJob?.id} driverId={currentUser?.id}
+            disabled: isFinishing || myJob.operationSyncState === "pending_finish", onFinish: handleFinishJob } : null,
+    partnership: Boolean(myJob?.partnershipId),
+    notice: <PendingProOperationNotice jobId={myJob?.id} driverId={currentUser?.id}
             companyId={activeCompanyId} confirmed={currentOperationProgress}
             serverProgress={Number(myJob?.progress || 0)}
             total={contract?.totalDeliveries || 0}
             visibleHistoryCount={currentOperationTrips.length}
-            historyReady={Boolean(isIntegrated ? tripHistoryReadyOverride : driverTripsState.historyReady)} />}
-          vehicle={{ name: vehicle?.name || "Veículo não informado", trailer: !trailerlessSimulator ? trailer?.name || "Reboque não informado" : "",
-            operationName: contract.name, onPaints: () => setPaintDialogOpen(true) }}
-          progress={{ done: realProgress, total: contract.totalDeliveries, remaining: Math.max(0, contract.totalDeliveries - realProgress), percent: progressPercent,
-            replayKey: `${progressAnimationKey ?? location.pathname}:${myJob.id}` }}
-          sync={<OperationSyncNotice job={myJob} />}
-          timing={{ remaining: timeRemainingText, onStart: () => void handleTripAction(),
+            historyReady={Boolean(isIntegrated ? tripHistoryReadyOverride : driverTripsState.historyReady)} />,
+    vehicle: { name: vehicle?.name || "Veículo não informado", trailer: !trailerlessSimulator ? trailer?.name || "Reboque não informado" : "",
+            operationName: contract.name, onPaints: () => setPaintDialogOpen(true) },
+    progress: { done: realProgress, total: contract.totalDeliveries, remaining: Math.max(0, contract.totalDeliveries - realProgress), percent: progressPercent,
+            replayKey: `${progressAnimationKey ?? location.pathname}:${myJob.id}` },
+    sync: <OperationSyncNotice job={myJob} />,
+    timing: { remaining: timeRemainingText, onStart: () => void handleTripAction(),
             disabled: !isTripRecordableJobStatus(myJob.status, realProgress, contract.totalDeliveries) || operationReadyForManualFinish || isWorkModeChecking || isSimpleAutomationStarting || Boolean(maintenanceMode),
-            busy: isWorkModeChecking || isSimpleAutomationStarting }}
-          status={{ online: Boolean(currentUser?.isOnline), suspended: operationalSuspension.active, onChange: updateUserOnlineStatus }}
+            busy: isWorkModeChecking || isSimpleAutomationStarting },
+    status: { online: Boolean(currentUser?.isOnline), suspended: operationalSuspension.active, onChange: updateUserOnlineStatus },
+  };
+  const renderOperationCard = (split: boolean) => (
+        <DriverOperationCard
+          {...operationCardProps}
+          layout={split ? "split" : "stack"}
+          side={split ? (operation, title, proInviteControl) => <LandscapeOperationPanel key={`${activeCompanyId}:${myJob.id}`} variant="icons" blocked={operationalSuspension.active}
+            tripCount={currentOperationTrips.length} routes={contractRoutesCard} trips={operationTripHistory} operationTitle={title} proInviteControl={proInviteControl}
+            operation={<><div className="nvu-current-op-controls" data-testid="operation-controls-and-card">{operationControls}</div>{operation}</>} /> : undefined}
         />
   );
-  const controlsAndCard = (
+  const guideCard = guideWork && <DriverGuideCard {...operationCardProps} format={guideFormat} wallet={<DriverRewardsEntry look="guide" />} controls={operationControls}
+    onRoutes={contractRoutesCard ? () => setWorkPanel("routes") : undefined} launchedPro={() => lastWorkMode.current === "simple"}
+    paused={workPanel !== null || isOperationInfoOpen || paintDialogOpen || showOperationResultModal} />;
+  const controlsAndCard = guideCard || (
       <div className="flex flex-col w-full gap-1.5 sm:gap-2" data-testid="operation-controls-and-card">
         {operationControls}
         {renderOperationCard(false)}
@@ -1390,13 +1408,14 @@ function DashboardComponent({
   );
 
   return (
-    <div className={cn("space-y-3 sm:space-y-4 w-full max-w-7xl mx-auto pb-4 pt-0", currentOperationPage && "nvu-current-op-page", isIntegrated && !operationCardOnly && !landscapeWorkspace && "nvu-work-portrait")}>
+    <div className={cn("space-y-3 sm:space-y-4 w-full max-w-7xl mx-auto pb-4 pt-0", currentOperationPage && "nvu-current-op-page", isIntegrated && !operationCardOnly && !landscapeWorkspace && "nvu-work-portrait", guideWork && "nvu-work-guide")}>
       {!operationCardOnly && <PageBack onBack={() => { if (workDetail) setWorkPanel(null); else setCurrentOpen(false); }} />}
       {operationCardOnly && workDetail && <PageBack onBack={() => setWorkPanel(null)} />}
       {!operationCardOnly && <div className="nvu-current-back" data-testid="current-operation-back">
         <button type="button" className="nvu-page-back" onClick={() => { if (workDetail) setWorkPanel(null); else setCurrentOpen(false); }} aria-label={workDetail ? "Voltar ao trabalho atual" : "Voltar ao painel do motorista"}><ArrowLeft size={18} aria-hidden="true" /></button>
         <h2>Trabalho atual</h2>
         <div className="nvu-work-tools">
+          {guideWork && guideFormat === "v" && simulatorControl && <button type="button" className="nvu-work-sim" aria-label={`Simulador: ${simulatorControl.label}`} aria-haspopup="dialog" aria-expanded={simulatorControl.open} onClick={simulatorControl.onOpen}>{simulatorControl.label}<ChevronDown size={15} aria-hidden="true" /></button>}
           <button type="button" title="Fila operacional" aria-label="Ver fila operacional" aria-pressed={workPanel === "queue"} aria-controls={workPanel === "queue" ? "nvu-work-detail" : undefined} onClick={() => setWorkPanel("queue")}><ListOrdered size={19} /></button>
           <button type="button" title={`Viagens da operação · ${operationTripsSummary}`} aria-label={`Ver histórico de viagens da operação atual (${operationTripsSummary})`} aria-pressed={workPanel === "trips"} aria-controls={workPanel === "trips" ? "nvu-work-detail" : undefined} onClick={() => setWorkPanel("trips")}><History size={19} />{tripsWaitingUpload > 0 && <span className="nvu-work-tool-badge" data-testid="trips-waiting-upload" aria-hidden="true">{tripsWaitingUpload}</span>}</button>
         </div>
@@ -1415,14 +1434,15 @@ function DashboardComponent({
           </section>
         </div>
       </ModalPortal>}
-      {workDetail && <section id="nvu-work-detail" className="nvu-work-detail nvu-central-palette" aria-labelledby="nvu-work-detail-title" data-testid="work-detail-panel">
+      {workDetail && guideWork && <div className="nvu-work-scrim" aria-hidden="true" onClick={() => setWorkPanel(null)} />}
+      {workDetail && <section id="nvu-work-detail" className={cn("nvu-work-detail nvu-central-palette", guideWork && "is-guide")} aria-labelledby="nvu-work-detail-title" data-testid="work-detail-panel">
         <header className="nvu-work-detail-header">
-          <h3 id="nvu-work-detail-title">{workPanel === "queue" ? "Fila operacional" : "Viagens da operação"}</h3>
+          <h3 id="nvu-work-detail-title">{workPanel === "queue" ? "Fila operacional" : workPanel === "routes" ? "Rotas do contrato" : "Viagens da operação"}</h3>
           {workPanel === "trips" && <span className="nvu-work-detail-summary" data-testid="operation-trips-summary">{operationTripsSummary}</span>}
           {workPanel === "queue" && <div ref={setWorkQueueTools} className="nvu-work-detail-tools" />}
-          {operationCardOnly && <button type="button" className="nvu-work-detail-close" aria-label="Fechar" onClick={() => setWorkPanel(null)}><X size={18} aria-hidden="true" /></button>}
+          {(operationCardOnly || guideWork) && <button type="button" className="nvu-work-detail-close" aria-label="Fechar" onClick={() => setWorkPanel(null)}><X size={18} aria-hidden="true" /></button>}
         </header>
-        {workPanel === "trips" ? operationTripHistory : <>
+        {workPanel === "routes" ? contractRoutesCard : workPanel === "trips" ? operationTripHistory : <>
           {hasAutomaticQueues
             ? <AutomaticDriverQueue variant="tab" blocked={operationalSuspension.active} toolsSlot={workQueueTools} initialShowAll />
             : <p className="nvu-work-detail-empty">{automatic?.loading ? "Carregando fila…" : automatic?.error ? "Não foi possível carregar a fila." : "Nenhuma operação automática na fila."}</p>}
@@ -1462,7 +1482,7 @@ function DashboardComponent({
       />
       {isOperationInfoOpen && myJob && <OperationDesk key={`${currentOperationInfoScope}:${operationTab}`} jobId={String(myJob.id)} own start={operationTab} now={now.getTime()}
         sheetId={operationInfoId} history={{ trips: historicoTrips as any[], loading: tripHistoryLoading }} onClose={() => setOperationInfoScope(null)} />}
-      <div className="nvu-current-work-body" hidden={workDetail} inert={workDetail}>
+      <div className="nvu-current-work-body" hidden={workDetail && !guideWork} inert={workDetail}>
       {currentOperationPage ? renderOperationCard(true) : (
         <>
           {controlsAndCard}
@@ -1470,7 +1490,7 @@ function DashboardComponent({
           os cartões recolhíveis que repetiam as duas abaixo do cartão saíram. */}
       <RetainedPanel active={!operationCardOnly} className="space-y-3 sm:space-y-4">
       {/* Contract Routes (Detailed Mode) */}
-      {contractRoutesCard}
+      {!guideWork && contractRoutesCard}
       </RetainedPanel>
         </>
       )}
@@ -1595,6 +1615,8 @@ export default function Dashboard(props: {
   tripHistoryReadyOverride?: boolean;
   progressAnimationKey?: string;
   vehiclePhotoOverride?: VehiclePhotoController;
+  /** Troca de simulador no topo do Trabalho atual em pé (a capa, que a mostrava, dá lugar à cena). */
+  simulatorControl?: { label: string; open: boolean; onOpen: () => void };
 }) {
   return (
     <ErrorBoundary>

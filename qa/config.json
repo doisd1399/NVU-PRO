@@ -40,6 +40,7 @@
       "driver-idle-panel",
       "notification-dismiss",
       "driver-operation-card",
+      "driver-guide",
       "stable-figures",
       "context-assets",
       "context-bulletin",
@@ -109,6 +110,7 @@
       "driver-idle-panel",
       "notification-dismiss",
       "driver-operation-card",
+      "driver-guide",
       "stable-figures",
       "context-merge-audios",
       "ranking-standing-policy",
@@ -221,6 +223,7 @@
       "driver-idle-panel",
       "notification-dismiss",
       "driver-operation-card",
+      "driver-guide",
       "stable-figures",
       "context-merge-audios",
       "ranking-standing-policy",
@@ -1103,6 +1106,14 @@
         "scripts/test-saved-rows.mts"
       ],
       "timeoutMs": 120000
+    },
+    "driver-guide": {
+      "label": "Trabalho atual (Luz-guia): em pé, deitado e computador, claro/escuro, com e sem WebGL, e todas as ações",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-driver-guide-ui.mjs"
+      ],
+      "timeoutMs": 240000
     },
     "driver-operation-card": {
       "label": "Painel do motorista: card da operação com aviso de foto do veículo dentro da região da foto",

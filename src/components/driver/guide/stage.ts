@@ -1,0 +1,386 @@
+import { isPagerActive } from "../../../lib/pagerState";
+import { createGuideScene, type GuideScene } from "./scene";
+
+/**
+ * Luz-guia: movimento da estrela e do ambiente do Trabalho atual.
+ *
+ * A página é HTML comum; a cena fica atrás e segue a posição real dos elementos marcados com `data-lg` (nome da operação,
+ * barra de entregas, cartões do modo…). Nada aqui decide regra de negócio: só lê a tela e desenha.
+ *
+ * Custo: resolução limitada no celular e reduzida sozinha se os quadros atrasarem; 30 quadros por segundo quando nada
+ * acontece; parada total durante o arraste entre páginas, com o app em segundo plano, com uma folha aberta ou fora da tela.
+ */
+export type GuideFormat = "v" | "h" | "d";
+export type GuideScreen = "casa" | "modo" | "bolha" | "explorar" | "partida";
+type Box = [number, number, number, number];
+type Target = { x: number; y: number; r: number; abre: number; aneis: number; bolha: number; arco: number; alc: number; luz: number; glow: number; esp: number; carga: number; tor: number; gir: number; mola?: number; mr?: number; ma?: number; vel?: number; zoom?: number };
+type Script = (target: Target, dt: number) => void;
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const smooth = (t: number) => t * t * (3 - 2 * t);
+const calm = () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+const coarse = () => Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+
+/* Uma só cena por app: preparar os sombreadores custa caro, então ela sobrevive à troca de página e só é liberada depois de um tempo sem uso. */
+let shared: { canvas: HTMLCanvasElement; scene: Promise<GuideScene | null>; photo: string; aspect: number } | null = null;
+let releaseTimer = 0;
+function acquire() {
+  window.clearTimeout(releaseTimer);
+  if (!shared) {
+    const canvas = document.createElement("canvas");
+    canvas.className = "lg-cena"; canvas.setAttribute("aria-hidden", "true");
+    const mine = { canvas, scene: createGuideScene(canvas).catch(() => null), photo: "", aspect: 2.124 };
+    canvas.addEventListener("webglcontextlost", () => { if (shared === mine) shared = null; });
+    shared = mine;
+  }
+  return shared;
+}
+function release() {
+  window.clearTimeout(releaseTimer);
+  releaseTimer = window.setTimeout(() => { const old = shared; shared = null; void old?.scene.then(scene => scene?.destroy()); }, 90_000);
+}
+
+/** Recorta para uma proporção que a cena sabe enquadrar (nunca distorce) e limita o tamanho da textura. */
+async function preparePhoto(url: string) {
+  const image = new Image();
+  if (/^https?:/i.test(url)) image.crossOrigin = "anonymous";
+  image.decoding = "async"; image.src = url;
+  await image.decode();
+  const ratio = image.naturalWidth / image.naturalHeight, aspect = clamp(ratio, 1.3, 2.4);
+  let sw = image.naturalWidth, sh = image.naturalHeight, sx = 0, sy = 0;
+  if (ratio > aspect) { sw = sh * aspect; sx = (image.naturalWidth - sw) / 2; }
+  else if (ratio < aspect) { sh = sw / aspect; sy = (image.naturalHeight - sh) * .58; }
+  const scale = Math.min(1, (coarse() ? 1440 : 2048) / sw), canvas = document.createElement("canvas");
+  canvas.width = Math.max(2, Math.round(sw * scale)); canvas.height = Math.max(2, Math.round(sh * scale));
+  canvas.getContext("2d")!.drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  return { canvas, aspect: canvas.width / canvas.height };
+}
+
+export type GuideState = { format: GuideFormat; screen: GuideScreen; day: boolean; total: number; done: number; busy: boolean; paused: boolean };
+export type GuideStage = ReturnType<typeof createGuideStage>;
+
+export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial: GuideState) {
+  let S: GuideState = { ...initial };
+  let W = 1, H = 1, Z = 1, K = 1, quality = 1, light = false;
+  let alive = true, scene: GuideScene | null = null, hasPhoto = false, live = false;
+  let frame = 0, last = 0, slow = 0, tick = 0, T = 0, jump = true, dirty = true, need = 3, acted = 0;
+  let focus = "", demo = 0, patrol = 0, nextPatrol = 3.5, script: Script | null = null;
+  const holder = acquire();
+  const R: Record<string, Box | null> = {};
+  let via: Box[] = [], photo: Box = [0, 0, 1, 1], explorePhoto: Box = [0, 0, 1, 1], win: Box = [0, 0, 1, 1], clear = [-2, -1, 1, 1], text = 1, headerH = 44, titleKey = "";
+  const E = { x: -60, y: 200, r: 20, vx: 0, vy: 0, yaw: 0, pit: 0, rol: 0, abre: 0, tor: 0, al: 1, aneis: 0, bolha: 0, arco: 0, luz: 1, alc: 120, glow: 1, carga: 0, gir: 0 };
+  const G = { foco: 0, exp: 0, lente: 0, dia: [+S.day, +S.day], wipe: [0, 0, 0], wt: 1, onda: [0, 0, 0, 0], ov: 900, farol: [0, 0], espelho: 0, vel: .55, foto: null as number[] | null, pl: new Float32Array(20), plA: new Float32Array(15), ho: [0, 0, 0, 0, 0], tp: 0 };
+  const aim = { x: .5, y: .4, on: false };
+  const trail = Array.from({ length: 14 }, () => [0, 0, 0]);
+  const glow = { x: 0, y: 0 };
+  const find = (name: string) => inner.querySelector<HTMLElement>(`[data-lg="${name}"]`);
+
+  /* ---------- medidas ---------- */
+  function layout() {
+    const w = root.clientWidth, h = root.clientHeight;
+    if (!w || !h) return;
+    const f = S.format;
+    Z = f === "v" ? (w > 560 ? Math.min(w / 460, h / 900) : Math.min(1, w / 340, h / 730))
+      : f === "h" ? Math.min(w / 915, h / 412)
+      : clamp(Math.min(w / 1600, h / 900), .8, 1.4);
+    W = w / Z; H = h / Z;
+    const origin = root.getBoundingClientRect(), rect = (q: string) => { const e = document.querySelector<HTMLElement>(q), b = e?.getBoundingClientRect(); return b && b.width ? b : null; };
+    const header = rect(".nvu-workspace-shell .nvu-native-header"), dock = rect(".nvu-workspace-dock-region .nvu-driver-dock"), back = root.closest(".nvu-work-guide")?.querySelector(".nvu-current-back")?.getBoundingClientRect();
+    headerH = (header ? header.bottom - Math.min(0, header.top) : 44) / Z;
+    const top = f === "v" && back?.height ? (back.bottom - origin.top) / Z : headerH;
+    const bottom = f === "v" && dock ? (origin.top + h - dock.top) / Z : 0;
+    const left = f !== "v" && dock ? (dock.right - origin.left) / Z : 0;
+    const right = f === "h" ? parseFloat(getComputedStyle(root).getPropertyValue("--lg-right")) / Z || 0 : 0;
+    inner.style.cssText = `width:${W}px;height:${H}px;transform:scale(${Z});--pt:${Math.max(top, headerH)}px;--pb:${Math.max(0, bottom)}px;--pl:${left}px;--pr:${right}px`;
+    resolution();
+    dirty = true; jump = true;
+  }
+  function resolution() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2) * Z;
+    K = Math.min(dpr, Math.sqrt((coarse() ? 1.05e6 : 2.4e6) / (W * H))) * quality;
+    if (scene) scene.size(Math.round(W * K), Math.round(H * K));
+  }
+  function box(e: Element | null): Box | null {
+    if (!e) return null;
+    const a = inner.getBoundingClientRect(), b = e.getBoundingClientRect(), z = a.width / W || 1;
+    return b.width ? [(b.left - a.left) / z, (b.top - a.top) / z, b.width / z, b.height / z] : null;
+  }
+  /** O nome da operação ocupa a largura disponível sem quebrar nem vazar. */
+  function fitTitle() {
+    const title = find("title");
+    if (!title) return;
+    const room = title.parentElement!.clientWidth, key = `${title.textContent}|${room}|${S.format}`;
+    if (key === titleKey || !room) return;
+    titleKey = key;
+    title.style.fontSize = "";
+    title.classList.remove("is-2l");
+    const natural = title.scrollWidth, size = parseFloat(getComputedStyle(title).fontSize), ratio = room / natural;
+    // Nome comprido: diminui até a metade; além disso quebra em duas linhas, para o final (o número) não sumir.
+    if (ratio >= 1) return;
+    if (ratio < .5) title.classList.add("is-2l");
+    title.style.fontSize = `${Math.floor(size * (ratio < .5 ? Math.min(.56, ratio * 1.7) : ratio))}px`;
+  }
+  function measure() {
+    dirty = false;
+    fitTitle();
+    for (const name of ["p0", "p1", "p2", "p3", "p4", "title", "op", "pg", "rod", "vao"]) R[name] = box(find(name));
+    const bar = Array.from(inner.querySelectorAll('[data-lg="via"] i'), box).filter(Boolean) as Box[];
+    if (bar.length) via = bar;
+    const v = S.format === "v", d = S.format === "d", asp = holder.aspect;
+    win = [0, 0, 1, 1];
+    if (S.format === "h" && R.p0 && R.rod) {
+      const b = R.p0;
+      win = [b[0], b[1], b[2] * .605, R.rod[1] - b[1]];
+      const fh = Math.max(win[3], win[2] / asp) * 1.02, fw = fh * asp;
+      photo = [win[0] + (win[2] - fw) * .5, win[1] + (win[3] - fh) * .5, fw, fh];
+      clear = [-2, -1, H * 1.02, 50];
+    } else if (v) {
+      const end = Math.max(210, (R.op ? R.op[1] : H * .44) + 16), top = headerH + 12, fh = end - top, fw = Math.max(fh * asp, W);
+      photo = [W / 2 - fw * .485, top, fw, fh]; clear = [-2, -1, end + 150, 150];
+    } else {
+      const fw = W * .92, fh = fw / asp, base = (R.pg ? R.pg[1] : H * .7) + 78;
+      photo = [W - fw * .80, base - fh, fw, fh]; clear = [W * .20, W * .56, base + 200, 150];
+    }
+    text = (v ? R.op?.[1] : S.format === "h" ? H * 2 : (R.pg?.[1] ?? H * .6) + 6) ?? H * .5;
+    const eh = v ? H * .56 : Math.max(H, W / asp) * 1.10, ew = Math.max(eh * asp, W * 1.06);
+    explorePhoto = [0, v ? H * .17 : (H - ew / asp) / 2, ew, ew / asp];
+    need = Math.max(need, 2);
+  }
+
+  /* ---------- onde a estrela quer estar ---------- */
+  function target(): Target {
+    const u = S.format === "d" ? 1.45 : S.format === "h" ? .82 : 1;
+    const a: Target = { x: 0, y: 0, r: 20 * u, abre: 0, aneis: 0, bolha: 0, arco: 0, alc: 150 * u, luz: 1.05, glow: 1, esp: 0, carga: 0, tor: 0, gir: 0 };
+    const last = via.length - 1, at = Math.min(Math.floor(S.total ? S.done / S.total * via.length + .001 : 0), last), tip: Box = via[at] || [W * .8, H * .6, 40, 10];
+    a.x = S.done >= S.total && via.length ? tip[0] + tip[2] - 6 : tip[0] + 1; a.y = tip[1] + tip[3] / 2;
+    if (S.screen === "casa") {
+      a.glow = .72;
+      if (S.busy) { a.gir = 7; a.carga = .8; a.luz = 1.5; }
+      if (patrol > 0) { const F = photo, k = Math.sin(patrol * Math.PI), m = Math.min(1, k * 1.7); a.x = lerp(a.x, F[0] + F[2] * lerp(.24, .66, .5 - .5 * Math.cos(patrol * Math.PI * 2)), m); a.y = lerp(a.y, F[1] + F[3] * .34, m); a.alc *= 1 + k * .9; a.luz = 1.05 + k * .75; }
+    } else if (S.screen === "modo" && R.p1) {
+      const b = R.p1, v = S.format === "v";
+      a.r = v ? Math.min(b[2] * .25, b[3] * .185) : b[3] * .285; a.x = b[0] + b[2] * (v ? .5 : .745); a.y = b[1] + b[3] * (v ? .295 : .37);
+      a.abre = .05; a.aneis = 1; a.alc = a.r * 3.1; a.luz = 1.35; a.esp = 1;
+      if (focus === "1") { a.abre = .16; a.luz = 1.7; a.r *= 1.05; a.vel = 1.5; }
+      if (focus === "2" && R.p2) { const c = R.p2; a.x = lerp(a.x, c[0] + c[2] / 2, .10); a.y = lerp(a.y, c[1] + c[3] / 2, .05); a.alc *= 1.35; }
+      if (S.busy) { a.gir = 9; a.carga = 1; a.luz = 1.8; a.vel = 2.4; }
+    } else if (S.screen === "bolha" && R.vao) {
+      const b = R.vao, m = focus || (demo % 9 < 4.5 ? "3" : "4"), L = Math.min(b[2], b[3]);
+      G.ho[3] = lerp(G.ho[3], +(m === "3"), .1); G.ho[4] = lerp(G.ho[4], +(m === "4"), .1);
+      a.r = clamp(L * .24, 22, 74 * u); a.bolha = 1; a.y = b[1] + b[3] * .5; a.luz = 1.5; a.alc = a.r * 3.4;
+      if (m === "3") { a.x = b[0] + b[2] * .5; a.arco = focus ? 1 : clamp(1 - (demo % 9) / 4.5); }
+      else { a.x = b[0] + b[2] - a.r * 1.7; a.r *= .8; a.y = b[1] + b[3] * (.5 + .22 * Math.sin(demo * .9)); }
+      if (S.busy) { a.x = b[0] + b[2] * .5; a.gir = 7; a.carga = .9; a.arco = demo % 1.6 / 1.6; }
+    } else if (S.screen === "explorar") {
+      a.x = aim.x * W; a.y = aim.y * H; a.r = 25 * u; a.alc = S.format === "v" ? 150 : S.format === "h" ? 130 : 270; a.luz = 2.6;
+    }
+    return a;
+  }
+
+  /* ---------- um passo do tempo ---------- */
+  function step(dt: number, t: number) {
+    if (dirty) measure();
+    T = t;
+    const quiet = calm(), still = quiet || jump;
+    if (S.screen === "bolha") demo += dt; else demo = 0;
+    if (S.screen === "casa" && !script && !quiet && !S.busy) { if (patrol > 0) { patrol += dt / 6.5; if (patrol >= 1) { patrol = 0; nextPatrol = 11; } } else if ((nextPatrol -= dt) < 0) patrol = .001; } else patrol = 0;
+    const a = target();
+    script?.(a, dt);
+    /* mola com deriva lateral: chega em curva, nunca sobe e desce parada no lugar */
+    const w = a.mola || (S.screen === "explorar" ? 15 : 5.2), ax = (a.x - E.x) * w * w - E.vx * w * 1.72, ay = (a.y - E.y) * w * w - E.vy * w * 1.72;
+    if (still) { E.x = a.x; E.y = a.y; E.vx = E.vy = 0; }
+    else { E.vx += ax * dt; E.vy += (ay - E.vx * .55 * Math.min(1, Math.abs(a.x - E.x) / 160)) * dt; E.x += E.vx * dt; E.y += E.vy * dt; }
+    const q = (k: "r" | "abre" | "aneis" | "bolha" | "arco" | "alc" | "luz" | "glow" | "carga" | "tor", v: number, s: number) => { E[k] = still ? v : lerp(E[k], v, 1 - Math.exp(-dt * s)); };
+    q("r", a.r, a.mr || 5); q("abre", a.abre, a.ma || 7); q("aneis", a.aneis, 4); q("bolha", a.bolha, 5); q("arco", a.arco, 6); q("alc", a.alc, 4); q("luz", a.luz, 5); q("glow", a.glow, 5); q("carga", a.carga, 6); q("tor", a.tor, 7);
+    if (!quiet) E.gir += a.gir * dt;
+    if (!a.gir) E.gir = lerp(E.gir, Math.round(E.gir / (Math.PI / 2)) * Math.PI / 2, 1 - Math.exp(-dt * 5));
+    const mx = aim.on ? (aim.x * W - E.x) / 420 : 0, my = aim.on ? (aim.y * H - E.y) / 420 : 0;
+    E.yaw = quiet ? .38 : lerp(E.yaw, .50 * Math.sin(t * .75) + clamp(mx, -.45, .45) + clamp(E.vx / 1500, -.7, .7), 1 - Math.exp(-dt * 6));
+    E.pit = quiet ? .12 : lerp(E.pit, .13 * Math.sin(t * .53 + 1) + clamp(my, -.35, .35), 1 - Math.exp(-dt * 6));
+    E.rol = E.gir + clamp(E.vx / 2600, -.35, .35);
+    /* ambiente */
+    const g = (k: "foco" | "exp" | "lente" | "espelho" | "vel", v: number, s: number) => { G[k] = still ? v : lerp(G[k], v, 1 - Math.exp(-dt * s)); };
+    const panel = S.format === "h";
+    g("foco", S.screen === "modo" ? 1 : S.screen === "bolha" ? .30 : 0, 4.5); g("exp", S.screen === "explorar" || S.screen === "partida" ? 1 : 0, 4);
+    g("lente", panel && S.screen === "casa" ? 1 : 0, 5); g("espelho", a.esp, 6); g("vel", a.vel || .55, 3);
+    let F: number[] = photo;
+    if (S.screen === "explorar") { const e = explorePhoto, m = smooth(clamp((E.x / W - .06) / .88)); F = [-(e[2] - W) * m, e[1] - (S.format === "v" ? 0 : (E.y / H - .5) * Math.max(0, e[3] - H) * .9), e[2], e[3]]; }
+    else if (S.screen === "modo") F = [F[0] - F[2] * .04, F[1] - F[3] * .04, F[2] * 1.08, F[3] * 1.08];
+    else if (S.screen === "bolha" && S.format !== "v") F = [F[0] - W * .28, F[1], F[2], F[3]];
+    else if (S.screen === "partida") { const e = explorePhoto, m = S.format === "v" ? .42 : .5, z = 1 + (a.zoom || 0) * .10; F = [-(e[2] * z - W) * m, e[1] - e[3] * (z - 1) * .5, e[2] * z, e[3] * z]; }
+    G.foto = !G.foto || still ? [...F] : G.foto.map((v, n) => lerp(v, F[n], 1 - Math.exp(-dt * (S.screen === "explorar" && G.exp > .95 ? 9 : 4.2))));
+    const on = [panel && S.screen === "casa", S.screen === "modo", S.screen === "modo", S.screen === "bolha", S.screen === "bolha"];
+    for (let n = 0; n < 5; n++) {
+      const b = R["p" + n], shown = +(on[n] && Boolean(b));
+      if (b) G.pl.set(b, n * 4);
+      G.plA[n * 3] = still ? shown : lerp(G.plA[n * 3], shown, 1 - Math.exp(-dt * (shown ? 5 : 9)));
+      if (n < 3) G.ho[n] = lerp(G.ho[n], +(focus === String(n)), .14);
+      G.plA[n * 3 + 1] = G.ho[n];
+    }
+    G.plA[5] = G.plA[3];
+    if (G.dia[0] !== G.dia[1]) { G.wt += dt / 1.1; G.wipe[2] = smooth(clamp(G.wt)) * (Math.hypot(W, H) + 200); if (G.wt >= 1 || still) G.dia[0] = G.dia[1]; }
+    if (G.onda[3] > .001) { G.onda[2] += dt * G.ov; G.onda[3] *= Math.exp(-dt * 1.7); } else G.onda[3] = 0;
+    /* rastro */
+    G.tp += dt;
+    if (still) trail.forEach(p => { p[0] = E.x; p[1] = E.y; p[2] = 0; });
+    else if (G.tp > .028) { G.tp = 0; const p = trail.pop()!; p[0] = E.x; p[1] = E.y; p[2] = clamp((Math.hypot(E.vx, E.vy) - 60) / 420) * .8; trail.unshift(p); }
+    else { trail[0][0] = E.x; trail[0][1] = E.y; }
+    jump = false;
+    /* a luz passa pelo nome da operação */
+    if (R.title && S.screen === "casa" && Math.hypot(E.x - glow.x, E.y - glow.y) > 2.5) {
+      glow.x = E.x; glow.y = E.y;
+      const near = Math.hypot(clamp(E.x, R.title[0], R.title[0] + R.title[2]) - E.x, clamp(E.y, R.title[1], R.title[1] + R.title[3]) - E.y) < 230;
+      const title = near || titleLit ? find("title") : null; titleLit = near;
+      title?.style.setProperty("--sx", `${(E.x - R.title[0]).toFixed(0)}px`); title?.style.setProperty("--sy", `${(E.y - R.title[1]).toFixed(0)}px`);
+    }
+  }
+  let titleLit = false;
+  function draw() {
+    if (!scene || !hasPhoto) return;
+    scene.draw({
+      w: W, h: H, k: holder.canvas.width / W, t: T % 900, foto: G.foto!, dia: G.dia, wipe: G.wipe,
+      clear: [clear[0], clear[1], clear[2], clear[3] * (1 + Math.min(G.foco * 3.2, 1) * (S.format === "v" ? .75 : .35))], foco: G.foco,
+      win, winF: [win[2] * .20, .5], txt: text, lente: G.lente, pl: G.pl, plA: G.plA, e: E, onda: G.onda, farol: G.farol, vel: G.vel, exp: G.exp, tr: trail.flat(), espelho: G.espelho,
+    });
+    if (!live) { live = true; root.dataset.live = ""; }
+  }
+  function loop(ms: number) {
+    if (!alive) return;
+    frame = requestAnimationFrame(loop);
+    const raw = (ms - last) / 1000; last = ms;
+    if (!scene || !hasPhoto || document.hidden || S.paused && need <= 0 || isPagerActive()) return;
+    if (calm()) { if (need <= 0 && !dirty) return; }
+    tick++;
+    const idle = coarse() || light, busyNow = script || S.busy || patrol > 0 || ms - acted < 1500 || S.screen === "explorar" || S.screen === "partida";
+    if (idle && !busyNow && need <= 0 && raw < .022 * 1.2 && tick % 2) { carry += raw; return; }
+    need--;
+    step(Math.min(raw + carry, .05), ms / 1000); carry = 0; draw();
+    if (raw < .3) {
+      slow = slow * .95 + (raw > .023 ? .05 : 0);
+      if (slow > .7) { slow = 0; if (quality > .5) { quality = Math.max(.5, quality * .82); resolution(); draw(); } else light = true; }
+    }
+  }
+  let carry = 0;
+
+  /* ---------- toque e mouse ---------- */
+  const wake = () => { acted = performance.now(); };
+  const point = (e: PointerEvent) => { const r = root.getBoundingClientRect(); aim.x = clamp((e.clientX - r.left) / r.width); aim.y = clamp((e.clientY - r.top) / r.height - (e.pointerType === "touch" && S.screen === "explorar" ? .07 : 0)); aim.on = true; };
+  const hot = (e: Event) => (e.target as Element | null)?.closest?.<HTMLElement>("[data-h]")?.dataset.h || "";
+  const onMove = (e: PointerEvent) => { point(e); wake(); if (S.screen === "explorar") root.dataset.moved = ""; if (e.pointerType === "mouse") focus = hot(e); };
+  const onDown = (e: PointerEvent) => { point(e); wake(); const h = hot(e); if (h) focus = h; };
+  const onUp = (e: PointerEvent) => { if (e.pointerType !== "mouse") { aim.on = false; focus = ""; } };
+  const onLeave = () => { aim.on = false; focus = ""; };
+  const onFocus = (e: FocusEvent) => { wake(); const h = hot(e); if (h && (e.target as Element).matches(":focus-visible")) focus = h; };
+  const onKey = (e: KeyboardEvent) => {
+    if (S.screen !== "explorar") return;
+    const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[e.key];
+    if (d) { aim.x = clamp(aim.x + d[0] * .05, .03, .97); aim.y = clamp(aim.y + d[1] * .05, .06, .94); e.preventDefault(); }
+  };
+  root.addEventListener("pointermove", onMove, { passive: true }); root.addEventListener("pointerdown", onDown, { passive: true });
+  root.addEventListener("pointerup", onUp, { passive: true }); root.addEventListener("pointercancel", onUp, { passive: true });
+  const onScroll = () => { dirty = true; };
+  root.addEventListener("scroll", onScroll, { capture: true, passive: true });
+  root.addEventListener("pointerleave", onLeave); root.addEventListener("focusin", onFocus); window.addEventListener("keydown", onKey);
+
+  const redraw = () => { if (scene && hasPhoto) { step(0, T); draw(); } };
+  const relayout = () => { layout(); redraw(); };
+  const observer = new ResizeObserver(relayout);
+  observer.observe(root);
+  // Um aviso que entra ou um texto que cresce empurra os cartões sem mudar o tamanho da página: as molduras desenhadas vão junto.
+  const moved = new MutationObserver(() => { dirty = true; need = Math.max(need, 3); });
+  moved.observe(root, { childList: true, subtree: true, characterData: true });
+  void document.fonts?.ready.then(() => { titleKey = ""; dirty = true; });
+  root.prepend(holder.canvas);
+  layout();
+  E.y = H * .3; jump = false;
+  holder.canvas.addEventListener("webglcontextlost", lost);
+  function lost() { live = false; scene = null; delete root.dataset.live; root.dataset.flat = ""; }
+  void holder.scene.then(ready => {
+    if (!alive) return;
+    if (!ready) { root.dataset.flat = ""; return; }
+    scene = ready; resolution();
+    if (wanted !== null) void setPhoto(wanted);
+  });
+  frame = requestAnimationFrame(loop);
+
+  let wanted: string | null = null;
+  async function setPhoto(url: string) {
+    wanted = url;
+    if (!scene) return;
+    if (holder.photo === url && url) { hasPhoto = true; dirty = true; need = 3; return; }
+    if (!url) {
+      const empty = document.createElement("canvas"); empty.width = 64; empty.height = 30;
+      const c = empty.getContext("2d")!, sky = c.createLinearGradient(0, 0, 0, 30);
+      sky.addColorStop(0, "#8fa3a9"); sky.addColorStop(.6, "#cfd8d9"); sky.addColorStop(.74, "#b6c0c1"); sky.addColorStop(1, "#9aa5a7");
+      c.fillStyle = sky; c.fillRect(0, 0, 64, 30);
+      scene.photo(empty); holder.photo = ""; holder.aspect = 2.124; hasPhoto = true; dirty = true; need = 3;
+      return;
+    }
+    try {
+      const ready = await preparePhoto(url);
+      if (!alive || wanted !== url || !scene) return;
+      scene.photo(ready.canvas); holder.photo = url; holder.aspect = ready.aspect;
+      const change = live; hasPhoto = true; dirty = true; need = 3; delete root.dataset.flat;
+      if (change && !calm()) ripple(E.x, E.y, .6, 700);
+    } catch {
+      /* foto sem permissão de leitura ou quebrada: a tela mostra a versão em HTML, que usa a imagem comum */
+      if (alive && wanted === url) { hasPhoto = false; live = false; delete root.dataset.live; root.dataset.flat = ""; }
+    }
+  }
+  const ripple = (x: number, y: number, force = 1, speed = 900) => { G.onda = [x, y, 10, force]; G.ov = speed; };
+
+  return {
+    photo: (url: string) => { void setPhoto(url); },
+    /** Chamado a cada desenho do React: a posição dos elementos pode ter mudado. */
+    sync(next: GuideState) {
+      const before = S; S = { ...next };
+      dirty = true; need = Math.max(need, 3);
+      if (before.format !== S.format) relayout();
+      if (before.screen !== S.screen) { focus = ""; wake(); if (S.screen === "explorar") { delete root.dataset.moved; aim.x = .5; aim.y = S.format === "v" ? .42 : .45; } if (S.screen === "partida") depart(); else if (before.screen === "partida") { script = null; G.farol = [0, 0]; } }
+      if (before.day !== S.day) { wake(); G.dia = calm() ? [+S.day, +S.day] : [+before.day, +S.day]; G.wipe = [E.x, E.y, 0]; G.wt = 0; }
+    },
+    /** A estrela percorre o trecho recém-entregue e ele acende quando ela chega ao fim. */
+    deliver(done: () => void) {
+      if (calm() || !live || S.paused || S.screen !== "casa" || document.hidden || script) { done(); return; }
+      let c = 0, lit = false;
+      const start = Math.min(Math.floor(S.done / Math.max(1, S.total) * via.length + .001), via.length - 1), u = S.format === "d" ? 1.4 : 1;
+      script = (a, dt) => {
+        c += dt;
+        const x = via[Math.min(start, via.length - 1)];
+        if (!x) { done(); script = null; return; }
+        a.x = lerp(x[0], x[0] + x[2] - 4, smooth(clamp(c / 1.1))); a.y = x[1] + x[3] / 2; a.r = 26 * u; a.gir = c < 1.1 ? 8 : 0; a.carga = c < 1.1 ? c : 0; a.alc = 190 * u; a.luz = 1.6;
+        if (c > 1.1 && !lit) { lit = true; done(); ripple(a.x, a.y, .8, 620 * u); }
+        if (lit) { a.abre = .55 * Math.exp(-(c - 1.1) * 2.6); a.ma = 18; a.luz = 2.4; }
+        if (c > 2.5) script = null;
+      };
+    },
+    busyWith: () => Boolean(script),
+    pagerSafe: redraw,
+    destroy() {
+      alive = false; cancelAnimationFrame(frame); observer.disconnect(); moved.disconnect(); root.removeEventListener("scroll", onScroll, { capture: true });
+      root.removeEventListener("pointermove", onMove); root.removeEventListener("pointerdown", onDown); root.removeEventListener("pointerup", onUp); root.removeEventListener("pointercancel", onUp);
+      root.removeEventListener("pointerleave", onLeave); root.removeEventListener("focusin", onFocus); window.removeEventListener("keydown", onKey);
+      holder.canvas.removeEventListener("webglcontextlost", lost);
+      if (holder.canvas.parentElement === root) holder.canvas.remove();
+      delete root.dataset.live; release();
+    },
+  };
+
+  /** Partida do Modo PRO: o cristal carrega, abre em quatro lâminas e os faróis varrem a cena. */
+  function depart() {
+    if (calm() || !live) return;
+    let c = 0, burst = false;
+    const v = S.format === "v", u = S.format === "d" ? 1.7 : v ? 1.25 : 1;
+    script = (a, dt) => {
+      c += dt; a.x = W * .5; a.y = H * (v ? .40 : .44); a.r = 62 * u; a.alc = 260 * u; a.luz = 1.5; a.aneis = 1; a.zoom = clamp(c / 3.4);
+      if (c < .8) { const q = clamp(c / .8); a.carga = q; a.gir = 3 + q * 13; a.r *= 1 - q * .22; a.luz = 1 + q * .7; }
+      else {
+        if (!burst) { burst = true; ripple(E.x, E.y, 1, 1250 * (S.format === "d" ? 1.5 : .8)); G.farol = [-120, 1]; }
+        const q = clamp((c - .8) / 1.35);
+        a.abre = .95 * Math.sin(Math.min(1, q * 1.5) * Math.PI * .5) * (1 - smooth(clamp((q - .55) / .45))); a.tor = q * Math.PI * 2; a.ma = 16; a.gir = 5 * (1 - q); a.r *= 1.12; a.luz = 1.9 - q * .7; a.alc = 300 * u; a.carga = 1 - q;
+        G.farol[0] += dt * W * .85; G.farol[1] = 1 - clamp((c - 1.9) / .7);
+      }
+    };
+  }
+}

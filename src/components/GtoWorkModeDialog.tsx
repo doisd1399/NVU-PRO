@@ -30,6 +30,8 @@ type WorkModeDialogVariant = "gto" | "simple";
 interface GtoWorkModeDialogProps {
   open: boolean;
   embedded?: boolean;
+  /** "guide": os mesmos passos e ações, no visual Luz-guia do Trabalho atual (a cena desenha os vidros e a estrela). */
+  look?: "guide";
   variant: WorkModeDialogVariant;
   simulatorLabel?: string;
   busy?: boolean;
@@ -43,6 +45,7 @@ interface GtoWorkModeDialogProps {
 export function GtoWorkModeDialog({
   open,
   embedded = false,
+  look,
   variant,
   simulatorLabel,
   busy = false,
@@ -222,6 +225,49 @@ export function GtoWorkModeDialog({
     temporaryBusy: probeBusy,
     temporaryAvailable: isProOverlayProbeAvailable(),
   });
+
+  if (look === "guide") {
+    const onWindows = isWindowsDesktop();
+    return (
+      <div data-step={proStep ? "pro" : "modes"} className="lg-modos" data-print={showPrintMode ? "1" : "0"} role="region" aria-labelledby="work-mode-title">
+        <PageBack onBack={() => { if (!proStep) onClose(); else if (!probeBusy) setProStep(false); }} />
+        <div className="lg-cab">
+          <div><h2 id="work-mode-title">{proStep ? "Liberar a bolha NVU" : title}</h2>
+            <p>{proStep ? "Ela acompanha você por cima do jogo." : "Escolha como registrar esta operação."}</p></div>
+          <button type="button" className="lg-volta" onClick={proStep ? () => setProStep(false) : onClose} disabled={proStep && probeBusy}
+            aria-label={proStep ? "Voltar à escolha do modo" : "Voltar ao trabalho atual"}><ArrowLeft aria-hidden="true" />Voltar</button>
+        </div>
+        {proStep ? (
+          <>
+            <div className="lg-vao" data-lg="vao" aria-hidden="true" />
+            <div className="lg-bolhas">
+              {autoStart !== null && <div role="status" data-testid="pro-auto-start" className="lg-aviso is-linha"><span>Permissão liberada. Iniciando o Modo Pro em {autoStart}s…</span>
+                <button type="button" onClick={() => setAutoStart(null)}>Cancelar</button></div>}
+              <GuideBubble data-testid="pro-bubble-temporary" order="01" title="Bolha temporária" option={bubbleOptions.temporary}
+                disabled={busy || probeBusy || bubbleOptions.temporary.disabled} onClick={() => void startWithTemporaryBubble()} first />
+              <GuideBubble data-testid="pro-bubble-permanent" order="02" title="Bolha permanente" option={bubbleOptions.permanent}
+                action={waitingPermanent && !overlayReady ? "Aguardando o Android…" : undefined}
+                disabled={busy || probeBusy || bubbleOptions.permanent.disabled} onClick={startPermanentBubble} />
+              {probeBusy && probeStatus && <p role="status" className="lg-aviso">{describeProbeStage(probeStatus.stage, { permanentReady: overlayReady }).text}</p>}
+              {proError && <p role="alert" className="lg-aviso" data-tone="error">{proError}{probeStatus?.detail ? <small>Detalhe técnico: {probeStatus.detail}</small> : null}</p>}
+            </div>
+          </>
+        ) : (
+          <>
+            <button type="button" className="lg-pro" data-work-mode="pro" data-lg="p1" data-h="1" disabled={busy}
+              onClick={() => { if (onWindows) void onSelect("simple"); else { setProStep(true); setProError(""); } }}>
+              <span className="lg-h3">Modo<span className="lg-tag"><span>PRO</span></span></span>
+              <span className="lg-p">{onWindows ? "Seu assistente dentro do jogo. Acompanha cada entrega sozinho. Ctrl+N abre ou oculta." : "Seu assistente de viagem dentro do simulador."}</span>
+              <span className="lg-ir">{busy ? "Preparando…" : "Toque para iniciar"}<span aria-hidden="true"><ArrowRight strokeWidth={2.4} /></span></span>
+            </button>
+            {showPrintMode && <button type="button" className="lg-print" data-work-mode="print" data-lg="p2" data-h="2" disabled={busy} onClick={() => void onSelect("print")}>
+              <span className="lg-lente" aria-hidden="true"><i /><i /></span><span className="lg-g"><b>Modo print</b><small>Lançamento manual.</small></span><ChevronRight aria-hidden="true" />
+            </button>}
+          </>
+        )}
+      </div>
+    );
+  }
 
   const content = (
     <div
@@ -462,6 +508,21 @@ function ProBubbleCard({ "data-testid": testId, order, title, icon, option, acti
           </span>
         </span>
       </span>
+    </button>
+  );
+}
+
+/** A mesma escolha de bolha no visual Luz-guia: o desenho do aparelho mostra o que cada opção faz. */
+function GuideBubble({ "data-testid": testId, order, title, option, action, disabled, onClick, first = false }: {
+  "data-testid": string; order: string; title: string; option: ProBubbleOption; action?: string; disabled: boolean; onClick: () => void; first?: boolean;
+}) {
+  const actionText = action ?? option.action;
+  return (
+    <button type="button" className="lg-bolha" data-testid={testId} data-lg={first ? "p3" : "p4"} data-h={first ? "3" : "4"} disabled={disabled} onClick={onClick}>
+      <svg className="lg-ap" viewBox="0 0 56 78" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="8" y="2" width="40" height="74" rx="7" /><path d="M15 60h26M15 66h16" strokeOpacity=".45" />
+        {first ? <circle className="lg-b1" cx="28" cy="30" r="10" /> : <circle className="lg-b2" cx="46" cy="22" r="8" />}</svg>
+      <span className="lg-g"><b><span className="lg-n">{order}</span> {title}</b><span className="lg-p">{option.description}</span>
+        <span className="lg-pe">{actionText && <em>{actionText}<ArrowRight aria-hidden="true" strokeWidth={2.3} /></em>}<small className={BADGE_TONE_CLASS[option.badgeTone]}>{option.badge}</small></span></span>
     </button>
   );
 }

@@ -1192,6 +1192,7 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
                 tripHistoryReadyOverride={driverTripState.historyReady}
                 progressAnimationKey={`${activeTab}:dashboard`}
                 vehiclePhotoOverride={vehiclePhoto}
+                simulatorControl={{ label: getSimulatorLabel(currentActiveCompany) || "GTO", open: isSimulatorMenuOpen, onOpen: () => setIsSimulatorMenuOpen(true) }}
               />
             </>}
           </RetainedPanel>

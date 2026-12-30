@@ -21,7 +21,7 @@ export function useProfileChrome(enabled: boolean) {
     let missing = 0;
     const update = () => {
       frame = 0;
-      const hero = Array.from(document.querySelectorAll<HTMLElement>(".nvu-profile-hero, .nvu-cover-hero")).find(node => isRendered(node));
+      const hero = Array.from(document.querySelectorAll<HTMLElement>(".nvu-lg, .nvu-profile-hero, .nvu-cover-hero")).find(node => isRendered(node));
       if (!hero || !headerRef.current) {
         // 1.0.716: o perfil ainda não montou (rota carregando) ou acabou de voltar a aparecer: tenta de novo nos próximos
         // quadros, em vez de deixar o cabeçalho com a transparência de antes até a primeira rolagem.
@@ -49,10 +49,14 @@ export function useProfileChrome(enabled: boolean) {
     // A página retida volta a aparecer sem evento de rolagem (com a rolagem restaurada): confere o cabeçalho nesses casos.
     window.addEventListener("pageshow", schedule);
     scheduleRef.current = () => { missing = 0; schedule(); };
+    // Trabalho atual (Luz-guia) abriu ou fechou: a cena toma o lugar da capa sob o cabeçalho.
+    const swapped = () => scheduleRef.current?.();
+    window.addEventListener("nvu:profile-chrome", swapped);
     return () => {
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       window.removeEventListener("pageshow", schedule);
+      window.removeEventListener("nvu:profile-chrome", swapped);
       scheduleRef.current = null;
       if (frame) window.cancelAnimationFrame(frame);
       headerRef.current?.style.removeProperty("--nvu-chrome-progress");

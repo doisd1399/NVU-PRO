@@ -1,0 +1,322 @@
+/**
+ * Luz-guia: a foto do veículo é o ambiente do Trabalho atual. Cena WebGL2 com duas passagens:
+ * 1) mundo: foto, chão molhado, luz da estrela e vidro dos painéis; 2) estrela: cristal traçado raio a raio.
+ * Os sombreadores são os da prévia aprovada. A compilação corre em paralelo (KHR_parallel_shader_compile) para não
+ * travar a abertura da página: enquanto isso a tela mostra a foto comum, em HTML.
+ */
+const VS = `#version 300 es
+in vec2 a;uniform vec4 uBox;uniform vec2 uRes;void main(){vec2 p=mix(uBox.xy,uBox.zw,a);gl_Position=vec4(p.x/uRes.x*2.-1.,1.-p.y/uRes.y*2.,0,1);}`;
+const COMUM = `#version 300 es
+precision highp float;precision highp int;
+uniform sampler2D T;uniform vec2 uRes;uniform float uK,uTime,uLod;
+uniform vec4 uFoto;           // x,y,w,h da foto na tela
+uniform vec4 uClear;          // x0,x1: onde a foto surge na horizontal; y1: fim do reflexo; w: força do véu do topo
+uniform vec2 uDia;uniform vec3 uWipe; // tema de/para e o círculo de luz da troca
+uniform float uFoco;          // 0 nítido .. 1 desfocado (escolha do modo)
+uniform vec3 uBgN,uBgD,uSfN,uSfD;
+out vec4 o;
+float SS(float a,float b,float x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2.*x);}
+vec3 SS(float a,float b,vec3 x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2.*x);}
+float qd(float x){return x*x;}
+float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
+float luz(vec3 c){return dot(c,vec3(.25,.6,.15));}
+vec3 foto(vec2 uv,float l){vec3 c=textureLod(T,uv,l+uLod).rgb;return c*c;}
+float dia(vec2 p){float r=length(p-uWipe.xy);return mix(uDia.x,uDia.y,SS(uWipe.z+40.,uWipe.z-140.,r));}
+/* cor crua do lugar em p: x fora da foto espelha e desfoca; abaixo da foto vira reflexo no chão molhado */
+vec3 lugar(vec2 p,float l,out float chao){
+  vec2 uv=(p-uFoto.xy)/uFoto.zw;float ox=max(max(-uv.x,uv.x-1.),0.);l+=SS(0.,.2,ox)*5.;
+  float d=uv.y-1.;chao=SS(0.,.012,d);
+  if(d>0.){float w=ns(vec2(p.x*.018,p.y*.11-uTime*.5))-.5,w2=ns(vec2(p.x*.05+3.,p.y*.26+uTime*.35))-.5;
+    uv.x+=(w*.6+w2*.4)*(.004+d*.075);uv.y=1.-d*.92+(w2*.018)*min(d*9.,1.);l+=1.1+d*5.5;}
+  if(uv.y<0.){l+=min(-uv.y*26.,6.);uv.y=-uv.y*.4;}
+  return foto(uv,l);}
+/* noite: só sobram os faróis e um azul de madrugada. dia: a foto limpa */
+vec3 clima(vec3 c,float D){float l=luz(c);float q=SS(.50,.95,c.r)*SS(.10,.42,c.r-c.b);
+  vec3 n=pow(max(c,0.),vec3(1.12))*vec3(.185,.255,.28)+c*q*2.6;vec3 m=max(mix(vec3(l),c,1.20)*vec3(1.30,1.27,1.22),0.);return mix(n,m,D);}
+vec3 saida(vec3 c,vec2 p){c=c/(1.+max(max(c.r,c.g),c.b)*.12);c=sqrt(max(c,0.));return c+(h1(p+fract(uTime))-.5)/170.;}
+`;
+const FS_MUNDO = COMUM + `
+uniform float uTxt;uniform vec4 uWin;uniform vec2 uWinF;uniform float uLente;      // janela nítida da prévia 1
+uniform vec4 uPl[5];uniform vec3 uPlA[5];    // painéis: opacidade, realce, pista
+uniform vec3 uS;uniform float uSI,uSR;       // estrela: posição, raio; intensidade; alcance
+uniform vec4 uOnda;                          // anel: x,y,raio,força
+uniform vec2 uFarol;                         // varredura dos faróis: x, força
+uniform float uEst,uExp;uniform vec3 uTr[14];uniform vec2 uGiro;
+float caixa(vec2 p,vec4 b,float ch){vec2 c=b.xy+b.zw*.5,q=p-c,h=b.zw*.5;vec2 e=abs(q)-h;float d=max(e.x,e.y);
+  float a=(-(q.x+h.x)-(q.y+h.y)+ch)*.7071,z=((q.x-h.x)+(q.y-h.y)+ch)*.7071;return max(d,max(a,z));}
+float est(vec2 q,float r){q=abs(q);if(q.y>q.x)q=q.yx;return (q.x+3.*q.y-r)/3.1623;}
+void main(){
+  vec2 p=vec2(gl_FragCoord.x,uRes.y*uK-gl_FragCoord.y)/uK,p0=p;
+  float D=dia(p),rO=length(p-uOnda.xy),an=exp(-qd((rO-uOnda.z)/26.))*uOnda.w;
+  p+=normalize(p-uOnda.xy+.01)*an*-16.;
+  float ch;vec2 uv=(p-uFoto.xy)/uFoto.zw;
+  float vx=mix(SS(uClear.x,uClear.y,p.x),1.,uExp);
+  float lente=0.;if(uLente>.001){lente=SS(1.,-1.,caixa(p,uWin,20.));vec2 wf=uWin.xy+uWin.zw-p;lente*=SS(0.,uWinF.x,wf.x)*SS(0.,uWinF.y,wf.y);}
+  float des=max(uFoco*4.2,uLente*(1.-lente)*4.6)+(1.-vx)*(1.-uLente)*3.5;
+  vec3 cru=lugar(p,des,ch),c=clima(cru,D);
+  float mol;
+  if(D>.01&&uv.y<.7){ /* manhã: o céu nublado ganha azul no alto e luz quente no horizonte */
+    vec3 b=foto(vec2(uv.x,uv.y<0.?-uv.y*.4:uv.y),3.2+des);float bl=luz(b),mx=max(max(b.r,b.g),b.b),st=(mx-min(min(b.r,b.g),b.b))/(mx+.02);
+    float M=D*SS(.66,.22,uv.y)*SS(.14,.36,bl)*SS(.30,.10,st);vec3 gr=mix(vec3(.24,.56,.82),vec3(1.10,.88,.66),SS(-.05,.52,uv.y));
+    c=mix(c,gr*(.42+1.05*luz(cru)),M*.86);}
+  vec3 bg=mix(uBgN,uBgD,D);vec3 hf=lugar(p,5.2,ch)*SS(.0,.25,lugar(p,4.6,ch).r-lugar(p,4.6,ch).b*1.02)*(1.-D);c+=hf*vec3(1.,.72,.42)*.55*step(uv.y,1.);ch=SS(0.,.012,uv.y-1.);
+  /* luz da estrela sobre a foto: relevo tirado da própria imagem, serve para qualquer veículo */
+  vec2 e=vec2(2.2/uFoto.z,0);float l0=max(1.,des);
+  float gx=luz(foto(clamp(uv+e.xy,0.,1.),l0))-luz(foto(clamp(uv-e.xy,0.,1.),l0)),gy=luz(foto(clamp(uv+e.yx*2.1,0.,1.),l0))-luz(foto(clamp(uv-e.yx*2.1,0.,1.),l0));
+  vec3 N=normalize(vec3(-gx*2.6,-gy*2.6,1.));vec3 L=vec3(uS.xy-p,uSR*.42);float ds=length(L);L/=ds;
+  float at=uSR*uSR/(ds*ds*1.0+uSR*uSR*.12);at*=SS(uSR*3.4,uSR*.6,ds);
+  float df=max(dot(N,L),0.),sp=pow(max(dot(reflect(-L,N),vec3(0,0,1)),0.),22.);
+  vec3 cor=mix(vec3(.62,1.,.96),vec3(1.,1.,.98),uExp*.75);
+  float for_=uSI*(1.-ch*.75)*mix(1.,.10,D);
+  c+=cru*cor*df*at*for_*.36+cor*sp*at*for_*.035*(.3+luz(cru));
+  /* faróis varrendo a cena na partida */
+  float fx=p.x-uFarol.x;float fa=SS(0.,-90.,fx)*uFarol.y,fb=exp(-qd(fx/70.))*uFarol.y;
+  c+=cru*(fa*.34+fb*.55)*mix(1.,.25,D)*(1.-ch*.5)+vec3(.55,1.,.97)*fb*.05;
+  /* chão: reflexo que se perde, risco de luz da estrela no asfalto molhado */
+  vec3 piso=mix(foto(vec2(uv.x,.985),5.5)*vec3(.09,.13,.145),bg*1.0,D*.9);
+  float me=SS(0.,.30,uv.y-1.);mol=mix(mix(.86,.97,D),mix(.50,.18,D),me);c=mix(c,c*mol+piso*(1.-mol),ch);
+  float sol=uFoto.y+uFoto.w,sy=2.*sol-uS.y;float rr=ns(vec2(p.x*.06,p.y*.2-uTime*.8))-.5;
+  float ris=exp(-qd((p.x-uS.x+rr*22.)/(uS.z*.55+5.)))*exp(-max(p.y-sol,0.)/(uSR*.7))*SS(sol-3.,sol+16.,p.y);
+  c+=vec3(.35,.98,.92)*ris*uSI*mix(.30,.05,D)*(.55+rr);
+  /* véus de leitura */
+  float fim=SS(uClear.z,sol-4.,p.y);float vis=mix(.10,1.,vx)*fim;vis*=mix(1.,SS(uTxt+14.,uTxt-52.,p.y),D);vis=mix(vis,1.,uExp);
+  float topo=SS(uClear.w,uClear.w*.2,p.y)*mix(mix(.72,.46,D),.90,min(uFoco*3.2,1.))*(1.-uExp*.45);
+  c=mix(bg,c,mix(vis,(.32+.68*lente)*mix(fim,1.,lente),uLente));c=mix(c,bg,topo*(1.-lente));
+  c*=1.-.48*SS(uTxt+8.,uTxt+64.,p.y)*(1.-D)*(1.-uExp)*(1.-uFoco);
+  c=mix(c,mix(c*.45,mix(c,bg,.40),D),uFoco);
+  /* rastro */
+  float tr=0.;for(int i=0;i<13;i++){vec2 a=uTr[i].xy,b=uTr[i+1].xy-a,q=p-a;float h=clamp(dot(q,b)/(dot(b,b)+.01),0.,1.);float dd=length(q-b*h),w=uS.z*.10*(1.-float(i)/14.)+.6;tr=max(tr,exp(-dd*dd/(w*w*2.))*uTr[i].z);}
+  c+=mix(vec3(.10,.85,.78),vec3(.0,.10,.10),D)*tr*.8;if(D>.5)c=mix(c,vec3(.02,.35,.36),tr*.35*(D*2.-1.));
+  /* vidro dos painéis: recebe a luz da estrela na borda e na face */
+  for(int i=0;i<5;i++){float A=uPlA[i].x;if(A<.003)continue;vec4 b=uPl[i];float s=caixa(p,b,min(20.,b.w*.3));if(s>30.)continue;
+    float in_=SS(.7,-.7,s)*A;float d2=length(p-uS.xy),g=uSR*uSR*.5/(d2*d2+uSR*uSR*.10);g*=SS(uSR*3.,0.,d2);
+    float jan=i==0?lente:0.;
+    vec3 sf=mix(uSfN,uSfD,D);vec3 fundo=mix(c,sf,mix(.86,.90,D));fundo+=vec3(.05,.34,.32)*g*.050*uSI*(1.-D);fundo-=vec3(.42,.05,.06)*min(g,2.)*.16*D;
+    float ho=uPlA[i].y;fundo+=mix(vec3(.004,.030,.029),vec3(-.05,-.004,-.004),D)*ho;
+    float pista=uPlA[i].z;if(pista>.001){ /* estrada de luz sob a estrela */
+      float hy=uS.y+uS.z*1.18,yy=(p.y-hy)/(b.y+b.w-hy+30.);
+      if(yy>.0){float z=1./(yy+.055),x=(p.x-uS.x)*z/(b.w*1.25),fade=SS(.0,.10,yy)*exp(-qd((p.x-uS.x)/(b.w*.95)));
+        float t=uTime*uEst;float wx=(z/(b.w*1.25)+abs(x)*z/(b.y+b.w-hy+30.))/uK*1.2+.012;
+        float bord=SS(wx+.02,.02,abs(abs(x)-.92)),meio=SS(wx+.035,.035,abs(x))*SS(.42,.5,abs(fract(z*.30+t)-.5)*2.)*step(abs(x),.2);
+        float agua=ns(vec2(x*7.,z*2.+t*2.));
+        vec3 k=mix(vec3(.10,.86,.80),vec3(.0,.62,.62),D);
+        float som=(bord*.42+meio*.95)*fade;float cen=SS(.16,.05,abs((uS.x-b.x)/b.z-.5));som*=1.-cen*SS(.10,.42,yy)*.80;fundo=mix(fundo,k,som*pista*mix(.62,.72,D));
+        fundo+=vec3(.05,.55,.51)*exp(-abs(p.x-uS.x+(agua-.5)*26.)/(uS.z*.45+z*2.))*exp(-yy*(2.4+cen*3.))*pista*.26*(1.-D)*(.5+agua);}
+      /* cáustica do cristal: no dia a luz atravessa e abre em cores */
+      vec2 q=p-uS.xy-vec2(uS.z*.16,uS.z*.30);float ca=cos(uGiro.x),sa=sin(uGiro.x);q=mat2(ca,-sa,sa,ca)*q;q.x/=uGiro.y;
+      vec3 ca3=vec3(est(q,uS.z*1.20),est(q,uS.z*1.27),est(q,uS.z*1.35));vec3 li=exp(-abs(ca3)/3.2);vec3 so=SS(8.,-10.,ca3);
+      fundo=mix(fundo,fundo*(1.-so*.10)+(li-luz(li)*.35)*.16,D*pista);}
+    float rim=SS(1.4,.1,abs(s+.7))*A;
+    c=mix(c,fundo,in_*(1.-jan));
+    vec3 bl=mix(vec3(.030,.042,.044),vec3(.70,.78,.79),D);bl=mix(bl,mix(vec3(.18,1.,.93),vec3(.0,.62,.60),D),clamp(g*mix(1.3,.55,D)*min(uSI,1.4)+ho*.55,0.,1.));
+    c=mix(c,bl,rim*.95);c+=vec3(.05,.7,.64)*exp(-abs(s)/7.)*g*.10*uSI*(1.-D)*A;}
+  /* poeira iluminada */
+  for(int i=0;i<2;i++){float s=i==0?46.:78.;vec2 q=p/s+vec2(uTime*(.05+.04*float(i)),-uTime*.03);vec2 id=floor(q),f=fract(q)-.5;float r=h1(id+float(i)*17.);vec2 of=vec2(r,h1(id+9.))-.5;
+    float m=SS(.030,.0,length(f-of*.8))*step(.55,r)*(.5+.5*sin(uTime*1.7+r*40.));float d2=length(p-uS.xy);c+=mix(vec3(.6,1.,.96),vec3(-.12,-.05,-.05),D)*m*SS(uSR*2.2,0.,d2)*uSI*.42;}
+  c+=mix(vec3(.12,.95,.88),vec3(.0,-.12,-.12),D)*an*.42;
+  c=max(c,0.);c*=mix(1.,1.+max(max(c.r,c.g),c.b)*.12,D);o=vec4(min(saida(c,gl_FragCoord.xy),1.),1);}`;
+const FS_ESTRELA = COMUM + `
+uniform vec2 uC;uniform float uR,uAbre,uTor,uAneis,uBolha,uAl,uEspelho,uGlow,uArco,uCarga;uniform mat3 uM;uniform float uRol;
+const float Z=.27;
+bool corta(vec3 ro,vec3 rd,out float tn,out float tf,out vec3 nn,out vec3 nf){
+  tn=-1e4;tf=1e4;nn=nf=vec3(0);
+  for(int i=0;i<6;i++){vec3 n;float d=1.;if(i<4)n=vec3(i%2==0?3.:-3.,1.,i<2?1./Z:-1./Z);else{n=vec3(i==4?1.:-1.,-1.,0.);d=0.;}
+    float k=length(n);n/=k;d/=k;float b=dot(n,rd),a=d-dot(n,ro);
+    if(abs(b)<1e-5){if(a<0.)return false;continue;}float t=a/b;
+    if(b<0.){if(t>tn){tn=t;nn=n;}}else if(t<tf){tf=t;nf=n;}}
+  return tn<tf&&tf>0.;}
+mat2 rt(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+float Dg;
+vec3 ceu(vec3 d,vec2 p){ /* d em espaço da tela: x direita, y cima, z para dentro */
+  float a=SS(.86,.95,dot(d,normalize(vec3(-.62,.60,-.50)))),b=SS(.17,.09,abs(d.x-.66))*SS(.95,.5,abs(d.y)),
+        c=SS(.90,.97,dot(d,normalize(vec3(-.2,-.86,.45)))),e=SS(.10,.03,abs(d.y+d.x*.35-.30))*SS(.2,.8,d.z);
+  float ch;vec3 w=clima(lugar(p+vec2(d.x,-d.y)*uR*2.4,3.4,ch),Dg);
+  vec3 n=w*1.5+vec3(4.2,4.6,4.6)*a+vec3(1.5,2.6,2.6)*b+vec3(.1,1.6,1.5)*c+vec3(.5,2.4,2.3)*e+vec3(.004,.03,.03);
+  vec3 g=mix(w,vec3(.86,.89,.89),.45)*(.62+.45*d.y)+vec3(1.1)*a+vec3(.55,.62,.62)*b-vec3(.36,.24,.22)*SS(.12,.0,abs(d.x+.42))+vec3(.0,.28,.26)*c;
+  return mix(n,max(g,0.),Dg);}
+void main(){
+  vec2 px=vec2(gl_FragCoord.x,uRes.y*uK-gl_FragCoord.y)/uK;vec2 p=(px-uC)/uR;p.y=-p.y;
+  if(uEspelho>.5){p.y=-p.y;p.x+=(ns(vec2(p.x*3.,px.y*.13-uTime*1.4))-.5)*.16*(1.+p.y*-.4);}
+  Dg=dia(uC);float len=length(p);
+  vec3 O=vec3(0,0,-6),R=normalize(vec3(p,6.));vec3 ro=uM*O,rd=uM*R;
+  float best=1e4;int bk=-1;vec3 bn=vec3(0),bro=vec3(0),brd=vec3(0);float btf=0.;vec3 bnf=vec3(0);mat3 bA=mat3(1);
+  for(int k=0;k<4;k++){mat2 q=rt(float(k)*1.5707963);vec3 a=ro,b=rd;a.xy=q*a.xy;b.xy=q*b.xy;a.y-=uAbre;
+    float s=uTor*(k%2==0?1.:-1.);mat2 tw=rt(s);a.xz=tw*a.xz;b.xz=tw*b.xz;
+    float tn,tf;vec3 nn,nf;if(corta(a,b,tn,tf,nn,nf)&&tn<best&&tn>0.){best=tn;bk=k;bn=nn;bro=a;brd=b;btf=tf;bnf=nf;}}
+  vec3 col=vec3(0);float al=0.;
+  float bri=mix(1.,.42,Dg);
+  if(bk>=0){
+    mat2 qi=rt(-float(bk)*1.5707963),ti=rt(-uTor*(bk%2==0?1.:-1.));mat3 Mi=transpose(uM);
+    vec3 h=bro+brd*best;float ed=1e3;for(int i=0;i<6;i++){vec3 n;float d=1.;if(i<4)n=vec3(i%2==0?3.:-3.,1.,i<2?1./Z:-1./Z);else{n=vec3(i==4?1.:-1.,-1.,0.);d=0.;}float k=length(n);float s=(d-dot(n,h))/k;if(dot(n/k,bn)<.999)ed=min(ed,s);}
+    vec3 v;vec3 rl=reflect(brd,bn);
+    v=rl;v.xz=ti*v.xz;v.xy=qi*v.xy;v=Mi*v;vec3 refl=ceu(v,px);
+    float fr=.055+.945*pow(clamp(1.-dot(-brd,bn),0.,1.),5.);
+    vec3 d=refract(brd,bn,1./1.55),q=h-bn*1e-4;vec3 ab=mix(vec3(2.9,.16,.26),vec3(1.55,.16,.20)*(1.+1.1*SS(46.,22.,uR)),Dg),T3=vec3(1),dn=vec3(0);float nuc=0.;
+    for(int i=0;i<5;i++){float tn,tf;vec3 nn,nf;corta(q,d,tn,tf,nn,nf);tf=max(tf,0.);
+      vec3 cc=vec3(0,-uAbre*.55,0)-q;float tc=clamp(dot(cc,d),0.,tf);float dc=length(cc-d*tc);nuc+=exp(-dc*dc*26.)*luz(T3)*(i==0?1.:.6);
+      T3*=exp(-ab*tf);q+=d*tf;
+      vec3 r=refract(d,-nf,1.53),g=refract(d,-nf,1.56),b=refract(d,-nf,1.60);
+      if(dot(g,g)>.01){vec3 s;v=g;v.xz=ti*v.xz;v.xy=qi*v.xy;s.g=ceu(Mi*v,px).g;
+        v=dot(r,r)>.01?r:g;v.xz=ti*v.xz;v.xy=qi*v.xy;s.r=ceu(Mi*v,px).r;v=dot(b,b)>.01?b:g;v.xz=ti*v.xz;v.xy=qi*v.xy;s.b=ceu(Mi*v,px).b;
+        float kf=.08+.6*pow(clamp(1.-dot(d,nf),0.,1.),4.);dn+=T3*s*(1.-kf);T3*=kf;}
+      d=reflect(d,nf);q+=d*1e-4;}
+    dn+=T3*mix(vec3(.02,.20,.19),vec3(.35,.86,.84),Dg);
+    float pul=1.+.10*sin(uTime*2.1)+uCarga*1.6;
+    dn+=mix(vec3(.42,1.,.95)*1.9,vec3(.25,.95,.92)*.95,Dg)*nuc*pul*uGlow;
+    col=mix(dn,refl,fr);if(Dg>.01){float cl=luz(max(col,0.));vec3 cd=mix(vec3(.0,.13,.16),vec3(.02,.60,.60),SS(.03,.30,cl));cd=mix(cd,vec3(.30,.98,.94),SS(.24,.62,cl));cd=mix(cd,vec3(1.),SS(.75,1.5,cl));col=mix(col,mix(col,cd,.85),Dg);}float fio=SS(.020,.002,ed);col+=mix(vec3(.55,1.5,1.42),vec3(.9),Dg)*fio*.55;
+    al=1.;}
+  /* anéis de giroscópio: passam na frente e atrás do cristal */
+  if(uAneis>.003)for(int i=0;i<2;i++){float f=float(i),an=uTime*(i==0?.35:-.27)+f*1.9;vec3 n=normalize(vec3(sin(an)*.55,.86,cos(an)*.42-(.22+f*.1)));
+    float t=-dot(O,n)/dot(R,n);vec3 q=O+R*t;float r=length(q),ra=mix(.7,1.34+f*.24,uAneis);vec3 u=normalize(cross(n,vec3(.2,.1,1))),w=cross(n,u);float a=atan(dot(q,w),dot(q,u))/6.2831853;
+    float fw=1.6/(uR*uK)+.004;float li=SS(fw+.010,fw*.2,abs(r-ra));float com=pow(fract(a+uTime*(i==0?.16:-.12)*(1.+uCarga*5.)),7.);if(i==1)com=pow(1.-fract(a+uTime*.12*(1.+uCarga*5.)),7.);
+    float tk=SS(.45,.5,abs(fract(a*24.)-.5))*SS(.055,.05,abs(r-ra-.05))*.35;float oc=(bk>=0&&best<t)?.10:1.;float lo=uAneis*oc*mix(.55,1.,SS(.6,-.8,q.z));
+    vec3 k=mix(vec3(.16,1.,.93),vec3(.01,.32,.34),Dg);float am=clamp((li*(.16+com*1.1)+tk*.6)*lo,0.,1.);
+    if(Dg<.5){col+=k*am*1.5*(1.-Dg);}else{col=mix(col,k,am*.9);al=max(al,am*.9);}}
+  /* brilho */
+  float cai=SS(4.,1.1,len);vec2 q=rt(uRol)*p;float ha=.20/(1.+len*len*8.)+.045*exp(-len*1.3);float ris=(exp(-abs(q.y)*30.)*exp(-abs(q.x)*1.35)+exp(-abs(q.x)*30.)*exp(-abs(q.y)*1.35));
+  vec3 hal=(vec3(.07,.62,.57)*ha+vec3(.30,1.,.94)*ris*.34)*cai*uGlow*(1.+uCarga*1.4)*(1.-uEspelho);col+=hal*mix(1.,.0,Dg);
+  if(Dg>.01&&uEspelho<.5&&bk<0){float hg=clamp(ha*1.5+ris*.45,0.,.8)*cai*Dg*(1.+uCarga);vec3 hc=vec3(.0,.70,.68)*hg;col=col*(1.-hg)+hc;al=max(al,hg*.62);}
+  if(Dg>.3){float s=.0;s=exp(-dot(p-vec2(.10,-.22),p-vec2(.10,-.22))*2.3)*.16*Dg;col=mix(col,col,1.);al=max(al,s*step(float(bk),-.5));}
+  /* bolha NVU: película fina ao redor do cristal */
+  if(uBolha>.003){float rb=1.46,ll=len/rb,aa=2./(uR*uK*rb);float m=SS(1.+aa,1.-aa,ll);if(m>0.){float nz=sqrt(max(1.-ll*ll,0.));float rim=pow(clamp(1.-nz,0.,1.),2.4);vec3 n=vec3(p/rb,-nz);
+      vec3 fi=.5+.5*cos(6.2831*(nz*1.5+vec3(0,.33,.66)+ns(p*1.7+uTime*.25)*.9));vec3 v=reflect(vec3(0,0,1),n);
+      vec3 k=mix(vec3(.10,.85,.80),vec3(.10,.45,.46),Dg)*rim*.95+fi*(rim*.42+.030)+ceu(v,px)*(.035+rim*.18);
+      float sp=SS(.13,.02,length(p-vec2(-.62,.78)*1.02))+.6*SS(.06,.0,length(p-vec2(.72,-.72)));k+=sp*mix(vec3(1.4),vec3(1.),Dg);
+      float a2=clamp(mix(.10,.10,Dg)+rim*mix(.35,.55,Dg)+sp*.8,0.,1.)*m*uBolha;col=col*(1.-a2*.6)+k*m*uBolha;al=max(al,a2);
+      if(uArco>.003){}}
+    float ar=atan(p.x,p.y)/6.2831853;ar=fract(ar);float ex=SS(.022,.008,abs(len-1.62))*step(ar,uArco)*uBolha;vec3 k=mix(vec3(.18,1.1,1.02),vec3(.01,.32,.34),Dg);col=mix(col,k,ex);al=max(al,ex);}
+  float ap=uAl;if(uEspelho>.5)ap*=SS(.35,-1.,p.y)*.42;
+  col=max(col,0.);col=col/(1.+max(max(col.r,col.g),col.b)*.10);
+  o=vec4(mix(sqrt(col),sqrt(col/max(al,.004))*al,Dg)*ap,al*ap);}`;
+
+export type GuideStarState = { x: number; y: number; r: number; yaw: number; pit: number; rol: number; abre: number; tor: number; al: number; aneis: number; bolha: number; arco: number; luz: number; alc: number; glow: number; carga: number };
+export type GuideFrame = {
+  w: number; h: number; k: number; t: number; foto: number[]; dia: number[]; wipe: number[]; clear: number[]; foco: number;
+  win: number[]; winF: number[]; txt: number; lente: number; pl: Float32Array; plA: Float32Array; e: GuideStarState;
+  onda: number[]; farol: number[]; vel: number; exp: number; tr: number[]; espelho: number;
+};
+export type GuideScene = {
+  photo: (image: TexImageSource & { width: number; height: number }) => void;
+  size: (width: number, height: number) => void;
+  draw: (frame: GuideFrame) => void;
+  destroy: () => void;
+};
+type Program = { pr: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
+
+const linear = (hex: string) => [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2);
+const COLORS: Record<string, number[]> = { uBgN: linear("#0d1011"), uBgD: linear("#f7fafa"), uSfN: linear("#14191a"), uSfD: linear("#ffffff") };
+const multiply = (a: number[], b: number[]) => {
+  const r: number[] = [];
+  for (let c = 0; c < 3; c++) for (let l = 0; l < 3; l++) r[c * 3 + l] = a[l] * b[c * 3] + a[3 + l] * b[c * 3 + 1] + a[6 + l] * b[c * 3 + 2];
+  return r;
+};
+
+/** Prepara a cena. Devolve null quando o aparelho não tem WebGL2 ou recusa os sombreadores (a tela fica na versão em HTML). */
+export async function createGuideScene(canvas: HTMLCanvasElement): Promise<GuideScene | null> {
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "high-performance" });
+  if (!gl) return null;
+  const parallel = gl.getExtension("KHR_parallel_shader_compile");
+  const start = (fs: string) => {
+    const pr = gl.createProgram()!;
+    const shaders = ([[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]] as const).map(([type, source]) => {
+      const shader = gl.createShader(type)!;
+      gl.shaderSource(shader, source); gl.compileShader(shader); gl.attachShader(pr, shader);
+      return shader;
+    });
+    gl.bindAttribLocation(pr, 0, "a"); gl.linkProgram(pr);
+    return { pr, shaders };
+  };
+  const started = [start(FS_MUNDO), start(FS_ESTRELA)];
+  if (parallel) {
+    for (let tries = 0; tries < 600; tries++) {
+      if (gl.isContextLost()) return null;
+      if (started.every(({ pr }) => gl.getProgramParameter(pr, parallel.COMPLETION_STATUS_KHR))) break;
+      await new Promise(resolve => window.setTimeout(resolve, 16));
+    }
+  }
+  const programs: Program[] = [];
+  for (const { pr, shaders } of started) {
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+      console.warn("[Luz-guia] cena indisponível:", gl.getProgramInfoLog(pr) || shaders.map(s => gl.getShaderInfoLog(s)).join(" "));
+      return null;
+    }
+    shaders.forEach(shader => gl.deleteShader(shader));
+    const u: Program["u"] = {};
+    for (let i = 0, n = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS) as number; i < n; i++) {
+      const info = gl.getActiveUniform(pr, i)!;
+      u[info.name.replace("[0]", "")] = gl.getUniformLocation(pr, info.name);
+    }
+    programs.push({ pr, u });
+  }
+  const [world, star] = programs;
+  const quad = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const texture = gl.createTexture();
+  let photoWidth = 1;
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([20, 26, 27, 255]));
+
+  const common = ({ pr, u }: Program, s: GuideFrame) => {
+    gl.useProgram(pr);
+    gl.uniform2f(u.uRes, s.w, s.h); gl.uniform1f(u.uK, s.k); gl.uniform1f(u.uTime, s.t); gl.uniform4fv(u.uFoto, s.foto);
+    gl.uniform1f(u.uLod, Math.max(0, Math.log2(photoWidth / (s.foto[2] * s.k)) - .35));
+    gl.uniform2fv(u.uDia, s.dia); gl.uniform3fv(u.uWipe, s.wipe);
+    for (const name in COLORS) if (u[name]) gl.uniform3fv(u[name], COLORS[name]);
+    if (u.uClear) gl.uniform4fv(u.uClear, s.clear);
+    if (u.uFoco) gl.uniform1f(u.uFoco, s.foco);
+  };
+  return {
+    photo(image) {
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      photoWidth = image.width;
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
+    },
+    size(width, height) { if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; } },
+    draw(s) {
+      if (gl.isContextLost()) return;
+      const e = s.e;
+      gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
+      common(world, s);
+      let u = world.u;
+      gl.uniform4f(u.uBox, 0, 0, s.w, s.h); gl.uniform4fv(u.uWin, s.win); gl.uniform1f(u.uTxt, s.txt); gl.uniform2fv(u.uWinF, s.winF); gl.uniform1f(u.uLente, s.lente);
+      gl.uniform4fv(u.uPl, s.pl); gl.uniform3fv(u.uPlA, s.plA); gl.uniform3f(u.uS, e.x, e.y, e.r); gl.uniform1f(u.uSI, e.luz); gl.uniform1f(u.uSR, e.alc);
+      gl.uniform4fv(u.uOnda, s.onda); gl.uniform2fv(u.uFarol, s.farol); gl.uniform1f(u.uEst, s.vel); gl.uniform1f(u.uExp, s.exp); gl.uniform3fv(u.uTr, s.tr);
+      gl.uniform2f(u.uGiro, e.rol, Math.max(.35, Math.cos(e.yaw)));
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      common(star, s);
+      u = star.u;
+      const [cy, sy, cx, sx, cz, sz] = [Math.cos(e.yaw), Math.sin(e.yaw), Math.cos(e.pit), Math.sin(e.pit), Math.cos(e.rol), Math.sin(e.rol)];
+      gl.uniformMatrix3fv(u.uM, false, multiply([cz, -sz, 0, sz, cz, 0, 0, 0, 1], multiply([1, 0, 0, 0, cx, sx, 0, -sx, cx], [cy, 0, -sy, 0, 1, 0, sy, 0, cy])));
+      gl.uniform1f(u.uR, e.r); gl.uniform1f(u.uAbre, e.abre); gl.uniform1f(u.uTor, e.tor); gl.uniform1f(u.uAl, e.al); gl.uniform1f(u.uGlow, e.glow);
+      gl.uniform1f(u.uCarga, e.carga); gl.uniform1f(u.uRol, e.rol); gl.uniform1f(u.uArco, e.arco);
+      const sprite = (x: number, y: number, mirror: number, extent: number) => {
+        gl.uniform2f(u.uC, x, y); gl.uniform1f(u.uEspelho, mirror); gl.uniform1f(u.uAneis, mirror ? 0 : e.aneis); gl.uniform1f(u.uBolha, mirror ? 0 : e.bolha);
+        gl.uniform4f(u.uBox, x - e.r * extent, y - e.r * extent, x + e.r * extent, y + e.r * extent);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      };
+      if (s.espelho > .01) {
+        const b = s.pl;
+        gl.enable(gl.SCISSOR_TEST); gl.scissor(b[4] * s.k, (s.h - b[5] - b[7] + 1) * s.k, b[6] * s.k, b[7] * s.k);
+        gl.uniform1f(u.uAl, e.al * s.espelho);
+        sprite(e.x, e.y + e.r * 2.36, 1, 1.5);
+        gl.disable(gl.SCISSOR_TEST); gl.uniform1f(u.uAl, e.al);
+      }
+      if (e.al > .01) sprite(e.x, e.y, 0, 4);
+    },
+    destroy() {
+      gl.deleteTexture(texture); gl.deleteBuffer(quad);
+      programs.forEach(({ pr }) => gl.deleteProgram(pr));
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    },
+  };
+}
