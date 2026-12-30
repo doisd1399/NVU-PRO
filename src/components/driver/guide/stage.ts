@@ -1,6 +1,6 @@
 import { isPagerActive } from "../../../lib/pagerState";
 import { cacheDisplayImage, displayImageViewer } from "../../../services/displayImageStore";
-import { createGuideScene, type GuideScene } from "./scene";
+import { createGuideScene, type GuidePhoto, type GuideScene } from "./scene";
 
 /**
  * Luz-guia: movimento da estrela e do ambiente do Trabalho atual.
@@ -71,27 +71,59 @@ export function warmGuide(url: string) {
     const ready = await preparePhoto(url).catch(() => null);
     // Uma página aberta nesse meio-tempo já escolheu a própria foto.
     if (!mine || !ready || holder.ready !== scene || holder.canvas.parentElement) return;
-    scene.photo(ready.canvas); holder.photo = url; holder.aspect = ready.aspect; holder.fast = scene.warm();
+    if (!await scene.photo(ready.image)) return;
+    holder.photo = url; holder.aspect = ready.aspect; holder.fast = scene.warm();
   });
   return () => { if (mine) { mine = false; release(); } };
 }
 
-/** Recorta para uma proporção que a cena sabe enquadrar (nunca distorce) e limita o tamanho da textura. */
-async function preparePhoto(source: string) {
+type Prepared = { image: GuidePhoto; aspect: number };
+/** Recorte (nunca distorce) e tamanho da foto para a cena. A mesma conta roda na linha separada e, sem ela, aqui. */
+const cropPhoto = (width: number, height: number, limit: number) => {
+  const ratio = width / height, aspect = Math.min(2.4, Math.max(1.3, ratio));
+  const sw = ratio > aspect ? height * aspect : width, sh = ratio < aspect ? width / aspect : height, scale = Math.min(1, limit / sw);
+  return { aspect, sx: (width - sw) / 2, sy: (height - sh) * .58, sw, sh, w: Math.max(2, Math.round(sw * scale)), h: Math.max(2, Math.round(sh * scale)) };
+};
+/* Abrir e reduzir uma foto grande leva tempo: acontece fora da linha que desenha a tela e responde ao toque. */
+const WORKER = `const crop=__CROP__;onmessage=async e=>{const{id,blob,url,limit}=e.data;try{
+let b=blob;if(!b){const n=url.indexOf(","),raw=atob(url.slice(n+1)),a=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)a[i]=raw.charCodeAt(i);b=new Blob([a],{type:url.slice(5,url.indexOf(";"))});}
+const full=await createImageBitmap(b),c=crop(full.width,full.height,limit);
+const image=await createImageBitmap(full,c.sx,c.sy,c.sw,c.sh,{resizeWidth:c.w,resizeHeight:c.h,resizeQuality:"high",premultiplyAlpha:"none"});full.close();
+postMessage({id,image,aspect:c.aspect},[image]);}catch{postMessage({id});}}`;
+let reader: Worker | null | undefined, readId = 0;
+const reads = new Map<number, (ready: Prepared | null) => void>();
+async function readAside(url: string, limit: number): Promise<Prepared | null> {
+  const blob = /^blob:/.test(url) ? await fetch(url).then(answer => answer.blob()).catch(() => undefined) : undefined;
+  if (!blob && !/^data:image\/[\w.+-]+;base64,/.test(url)) return null;
+  if (reader === undefined) {
+    try {
+      const address = URL.createObjectURL(new Blob([WORKER.replace("__CROP__", cropPhoto.toString())], { type: "text/javascript" }));
+      reader = new Worker(address);
+      reader.onmessage = ({ data }) => { reads.get(data.id)?.(data.image ? { image: data.image, aspect: data.aspect } : null); reads.delete(data.id); };
+      reader.onerror = () => { reader = null; reads.forEach(done => done(null)); reads.clear(); };
+    } catch { reader = null; }
+  }
+  if (!reader) return null;
+  return new Promise(done => {
+    const id = ++readId, timer = window.setTimeout(() => { reads.delete(id); done(null); }, 4000);
+    reads.set(id, ready => { window.clearTimeout(timer); done(ready); });
+    reader!.postMessage({ id, blob, url: blob ? "" : url, limit });
+  });
+}
+async function preparePhoto(source: string): Promise<Prepared> {
   // Os mesmos bytes guardados que o resto do app usa; sem cópia local, tenta a foto direto.
-  const url = await cacheDisplayImage(displayImageViewer(), source).catch(() => "") || source, image = new Image();
+  const url = await cacheDisplayImage(displayImageViewer(), source).catch(() => "") || source, limit = coarse() ? 2048 : 2560;
+  const aside = await readAside(url, limit);
+  if (aside) { rememberAspect(source, aside.aspect); return aside; }
+  const image = new Image();
   if (/^https?:/i.test(url)) image.crossOrigin = "anonymous";
   image.decoding = "async"; image.src = url;
   await image.decode();
-  const ratio = image.naturalWidth / image.naturalHeight, aspect = cropAspect(ratio);
-  rememberAspect(source, aspect);
-  let sw = image.naturalWidth, sh = image.naturalHeight, sx = 0, sy = 0;
-  if (ratio > aspect) { sw = sh * aspect; sx = (image.naturalWidth - sw) / 2; }
-  else if (ratio < aspect) { sh = sw / aspect; sy = (image.naturalHeight - sh) * .58; }
-  const scale = Math.min(1, (coarse() ? 1440 : 2048) / sw), canvas = document.createElement("canvas");
-  canvas.width = Math.max(2, Math.round(sw * scale)); canvas.height = Math.max(2, Math.round(sh * scale));
-  canvas.getContext("2d")!.drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-  return { canvas, aspect };
+  const c = cropPhoto(image.naturalWidth, image.naturalHeight, limit), canvas = document.createElement("canvas");
+  rememberAspect(source, c.aspect);
+  canvas.width = c.w; canvas.height = c.h;
+  canvas.getContext("2d")!.drawImage(image, c.sx, c.sy, c.sw, c.sh, 0, 0, c.w, c.h);
+  return { image: canvas, aspect: c.aspect };
 }
 
 export type GuideState = { format: GuideFormat; screen: GuideScreen; day: boolean; total: number; done: number; busy: boolean; paused: boolean };
@@ -135,8 +167,8 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     dirty = true; jump = true;
   }
   function resolution() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2) * Z;
-    K = Math.min(dpr, Math.sqrt((coarse() ? 1.5e6 : 3.2e6) / (W * H))) * quality;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3) * Z;
+    K = Math.min(dpr, Math.sqrt((coarse() ? 2.3e6 : 3.8e6) / (W * H))) * quality;
     if (scene) scene.size(Math.round(W * K), Math.round(H * K));
   }
   function box(e: Element | null): Box | null {
@@ -174,11 +206,11 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
       photo = [win[0] + (win[2] - fw) * .5, win[1] + (win[3] - fh) * .5, fw, fh];
       clear = [-2, -1, H * 1.02, 50];
     } else if (v) {
-      const end = Math.max(210, (R.op ? R.op[1] : H * .44) + 16), top = headerH + 12, fh = end - top, fw = Math.max(fh * asp, W);
-      photo = [W / 2 - fw * .485, top, fw, fh]; clear = [-2, -1, end + 150, 150];
+      const end = Math.max(210, (R.op ? R.op[1] : H * .44) + 16), top = headerH + 12, fh = end - top, fw = Math.max(Math.min(fh * asp, W * 1.85), W);
+      photo = [W / 2 - fw * .485, end - fw / asp, fw, fw / asp]; clear = [-2, -1, end + 150, 150];
     } else {
-      const fw = W * .92, fh = fw / asp, base = (R.pg ? R.pg[1] : H * .7) + 78;
-      photo = [W - fw * .80, base - fh, fw, fh]; clear = [W * .20, W * .56, base + 200, 150];
+      const fw = W * .84, fh = fw / asp, base = (R.pg ? R.pg[1] : H * .7) + 78;
+      photo = [W - fw * .92, base - fh, fw, fh]; clear = [W * .25, W * .46, base + 200, 150];
     }
     text = (v ? R.op?.[1] : S.format === "h" ? H * 2 : (R.pg?.[1] ?? H * .6) + 6) ?? H * .5;
     const eh = v ? H * .56 : Math.max(H, W / asp) * 1.10, ew = Math.max(eh * asp, W * 1.06);
@@ -194,6 +226,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     [photo[0], photo[1], photo[2], photo[3]].forEach((v, n) => host.setProperty(["--fx", "--fy", "--fw", "--fh"][n], px(v)));
     const edge = win[0] + win[2] - photo[0];
     host.setProperty("--corte", h ? `inset(${px(win[1])} ${px(W - win[0] - win[2])} ${px(H - win[1] - win[3])} ${px(win[0])})` : "none");
+    host.setProperty("--lz", String(Z)); host.setProperty("--ca", px(clear[0])); host.setProperty("--cb", px(clear[1]));
     host.setProperty("--fa", px(h ? edge - win[2] * .2 : Math.max(0, clear[0] - photo[0]))); host.setProperty("--fb", px(h ? edge : clear[1] - photo[0]));
   }
 
@@ -311,7 +344,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
   }
   /**
    * Quadros atrasados: primeiro a cena passa a 30 por segundo, sem perder nitidez. Só se ainda atrasar a resolução desce um
-   * degrau, no máximo até 80%, e volta ao total quando descer não ajudou (o limite era da tela ou de outro programa).
+   * degrau, no máximo até 80% no celular e 90% no computador (abaixo disso a foto aparece borrada), e volta ao total quando descer não ajudou (o limite era da tela ou de outro programa).
    */
   let mean = .016, calmFrames = 0, before = 0, settled = false;
   function pace(raw: number) {
@@ -322,8 +355,9 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     if (mean < .024) return;
     calmFrames = 0;
     if (!light) { light = true; return; }
-    if (quality <= .8) { settled = true; return; }
-    before = mean; quality = Math.max(.8, quality - .1); resolution(); draw();
+    const floor = coarse() ? .8 : .9;
+    if (quality <= floor + .001) { settled = true; return; }
+    before = mean; quality = Math.max(floor, quality - .1); resolution(); draw();
   }
   let carry = 0;
 
@@ -386,19 +420,25 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     const known = aspects.get(url);
     if (known && known !== aspect) { aspect = known; dirty = true; if (!live) measure(); }
     if (!scene) return;
-    if (holder.photo === url && url) { aspect = holder.aspect; hasPhoto = true; dirty = true; need = 3; return; }
+    if (holder.photo === url && url) { scene.keep(); aspect = holder.aspect; hasPhoto = true; dirty = true; need = 3; return; }
     if (!url) {
       const empty = document.createElement("canvas"); empty.width = 64; empty.height = 30;
       const c = empty.getContext("2d")!, sky = c.createLinearGradient(0, 0, 0, 30);
       sky.addColorStop(0, "#8fa3a9"); sky.addColorStop(.6, "#cfd8d9"); sky.addColorStop(.74, "#b6c0c1"); sky.addColorStop(1, "#9aa5a7");
       c.fillStyle = sky; c.fillRect(0, 0, 64, 30);
-      scene.photo(empty); holder.photo = ""; holder.aspect = aspect = 2.124; hasPhoto = true; dirty = true; need = 3;
+      if (!await scene.photo(empty)) return;
+      holder.photo = ""; holder.aspect = 2.124;
+      if (!alive || wanted !== url) return;
+      aspect = 2.124; hasPhoto = true; dirty = true; need = 3;
       return;
     }
     try {
       const ready = await preparePhoto(url);
       if (!alive || wanted !== url || !scene) return;
-      scene.photo(ready.canvas); holder.photo = url; holder.aspect = aspect = ready.aspect;
+      if (!await scene.photo(ready.image)) return;
+      holder.photo = url; holder.aspect = ready.aspect;
+      if (!alive || wanted !== url) return;
+      aspect = ready.aspect;
       const change = live && celebrate; celebrate = false; hasPhoto = true; dirty = true; need = 3; delete root.dataset.flat;
       // Só a troca feita pela pessoa ganha a onda de luz; a miniatura que vira foto inteira troca sem efeito.
       if (change && !calm()) ripple(E.x, E.y, .6, 700);

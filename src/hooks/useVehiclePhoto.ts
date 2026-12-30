@@ -28,6 +28,7 @@ export function useVehiclePhoto(identity: VehiclePhotoIdentity | null, companyId
 
   useEffect(() => {
     if (!identity) return;
+    let shownUrl = "";
     let cancelled = false, localSequence = 0, remoteSequence = 0, localFound = false;
     setRemoteStatus({ key, value: "loading" });
     setCacheStatus({ key, value: "loading" });
@@ -62,6 +63,7 @@ export function useVehiclePhoto(identity: VehiclePhotoIdentity | null, companyId
       try {
         const remote = await readRemoteVehiclePhotoDetails(db, identity, auth.currentUser?.uid);
         if (!active()) return;
+        shownUrl = remote?.url || "";
         if (!remote) { setRemoteStatus({ key, value: "missing" }); setRemoteErrorCode(null); return; }
         await localReady;
         if (!active()) return;
@@ -99,21 +101,22 @@ export function useVehiclePhoto(identity: VehiclePhotoIdentity | null, companyId
     const onOnline = () => { invalidateRemoteVehiclePhoto(db, identity); void applyRemote(); };
     window.addEventListener(VEHICLE_PHOTO_CHANGED, onChange);
     window.addEventListener("online", onOnline);
+    // A própria foto também é acompanhada: trocada em outro aparelho, ela substitui a que está na tela sem reabrir a página.
     // Only the visible third-party modal subscribes, not every prefetch row.
     // A new publication invalidates a prior negative lookup immediately.
     const projectionKey = `${auth.currentUser?.uid || ""}:${key}`;
     let lastProjection = observedProjections.get(projectionKey) || "";
-    const stopProjection = !synchronize && auth.currentUser ? onSnapshot(
+    const stopProjection = auth.currentUser ? onSnapshot(
       doc(db, "rankingVehiclePhotos", rankingVehiclePhotoDocumentKey(identity)),
       (snapshot) => {
-        if (cancelled || snapshot.metadata.fromCache || navigator.onLine === false) return;
+        if (cancelled || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites || navigator.onLine === false) return;
         const data = snapshot.data();
         const version = JSON.stringify([data?.url || "", data?.revision || "", data?.updatedAt || ""]);
         // The first server snapshot may already contain a photo which was
         // absent from an earlier cached getDoc. Refresh on that first positive
         // publication as well as on subsequent changes; never treat a cached
         // missing document as authoritative.
-        if (lastProjection !== version && data?.url) {
+        if (lastProjection !== version && data?.url && !(synchronize && data.url === shownUrl)) {
           invalidateRemoteVehiclePhoto(db, identity);
           void applyRemote();
         }

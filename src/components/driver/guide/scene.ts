@@ -22,6 +22,12 @@ float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 float luz(vec3 c){return dot(c,vec3(.25,.6,.15));}
 vec3 foto(vec2 uv,float l){vec3 c=textureLod(T,uv,l+uLod).rgb;return c*c;}
+/* ampliação bicúbica (Catmull-Rom em 5 leituras): foto menor que a tela mantém as bordas, em vez do borrado da ampliação comum */
+vec3 nitida(vec2 uv){vec2 n=vec2(textureSize(T,0)),s=uv*n,c=floor(s-.5)+.5,f=s-c;
+  vec2 w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,m=(c+w2/w)/n,a=(c-1.)/n,b=(c+2.)/n;
+  vec4 r=vec4(textureLod(T,m,0.).rgb,1.)*w.x*w.y+vec4(textureLod(T,vec2(m.x,a.y),0.).rgb,1.)*w.x*w0.y+vec4(textureLod(T,vec2(m.x,b.y),0.).rgb,1.)*w.x*w3.y
+    +vec4(textureLod(T,vec2(a.x,m.y),0.).rgb,1.)*w0.x*w.y+vec4(textureLod(T,vec2(b.x,m.y),0.).rgb,1.)*w3.x*w.y;
+  vec3 k=clamp(r.rgb/r.a,0.,1.);return k*k;}
 float dia(vec2 p){float r=length(p-uWipe.xy);return mix(uDia.x,uDia.y,SS(uWipe.z+40.,uWipe.z-140.,r));}
 /* cor crua do lugar em p: x fora da foto espelha e desfoca; abaixo da foto vira reflexo no chão molhado */
 vec3 lugar(vec2 p,float l,out float chao){
@@ -29,9 +35,9 @@ vec3 lugar(vec2 p,float l,out float chao){
   float d=uv.y-1.;chao=SS(0.,.012,d);
   if(d>0.){float w=ns(vec2(p.x*.018,p.y*.11-uTime*.5))-.5,w2=ns(vec2(p.x*.05+3.,p.y*.26+uTime*.35))-.5;
     uv.x+=(w*.6+w2*.4)*(.004+d*.075);uv.y=1.-d*.92+(w2*.018)*min(d*9.,1.);l+=1.1+d*5.5;}
-  if(uv.y<0.){l+=min(-uv.y*26.,6.);uv.y=-uv.y*.4;}
+  if(uv.y<.012){float a=.012-uv.y;l=max(l,min(a*70.,5.6));uv.y=.012+a*.16;} // a primeira linha fica de fora: borda clara de print virava um risco
   return foto(uv,l);}
-/* noite: só sobram os faróis e um azul de madrugada. dia: a foto limpa */
+/* noite e dia do que não é foto: chão molhado e reflexos no cristal */
 vec3 clima(vec3 c,float D){float l=luz(c);float q=SS(.50,.95,c.r)*SS(.10,.42,c.r-c.b);
   vec3 n=pow(max(c,0.),vec3(1.12))*vec3(.25,.325,.35)+c*q*2.5;vec3 m=max(mix(vec3(l),c,1.20)*vec3(1.30,1.27,1.22),0.);return mix(n,m,D);}
 vec3 saida(vec3 c,vec2 p){c=c/(1.+max(max(c.r,c.g),c.b)*.12);c=sqrt(max(c,0.));return c+(h1(p+fract(uTime))-.5)/170.;}
@@ -40,6 +46,7 @@ const FS_MUNDO = COMUM + `
 uniform float uNit,uRas;uniform float uTxt;uniform vec4 uWin;uniform vec2 uWinF;uniform float uLente;      // janela nítida da prévia 1
 uniform vec4 uPl[5];uniform vec3 uPlA[5];    // painéis: opacidade, realce, pista
 uniform vec3 uS;uniform float uSI,uSR;       // estrela: posição, raio; intensidade; alcance
+uniform sampler2D uBase;uniform int uModo;     // foto já tratada, do tamanho da tela: 1 grava, 2 lê
 uniform vec4 uOnda;                          // anel: x,y,raio,força
 uniform vec2 uFarol;                         // varredura dos faróis: x, força
 uniform float uEst,uExp;uniform vec3 uTr[14];uniform vec2 uGiro;
@@ -48,27 +55,27 @@ float caixa(vec2 p,vec4 b,float ch){vec2 c=b.xy+b.zw*.5,q=p-c,h=b.zw*.5;vec2 e=a
 float est(vec2 q,float r){q=abs(q);if(q.y>q.x)q=q.yx;return (q.x+3.*q.y-r)/3.1623;}
 void main(){
   vec2 p=vec2(gl_FragCoord.x,uRes.y*uK-gl_FragCoord.y)/uK,p0=p;
-  float D=dia(p),rO=length(p-uOnda.xy),an=exp(-qd((rO-uOnda.z)/26.))*uOnda.w;
-  p+=normalize(p-uOnda.xy+.01)*an*-16.;
+  float D=dia(p),an=0.;
+  if(uOnda.w>.001){an=exp(-qd((length(p-uOnda.xy)-uOnda.z)/26.))*uOnda.w;p+=normalize(p-uOnda.xy+.01)*an*-16.;}
   float ch;vec2 uv=(p-uFoto.xy)/uFoto.zw;
   float vx=mix(SS(uClear.x,uClear.y,p.x),1.,uExp);
   float lente=0.;if(uLente>.001){lente=SS(1.,-1.,caixa(p,uWin,20.));vec2 wf=uWin.xy+uWin.zw-p;lente*=SS(0.,uWinF.x,wf.x)*SS(0.,uWinF.y,wf.y);}
-  float des=max(uFoco*4.2,uLente*(1.-lente)*4.6)+(1.-vx)*(1.-uLente)*3.5;
-  vec3 cru=lugar(p,des,ch);
+  float des=max(uFoco*4.2,uLente*(1.-lente)*4.6)+SS(0.,.05,-uv.x)*(1.-uLente)*3.5; // a foto fica nítida inteira; só o espelhado fora dela desfoca
+  vec3 cru;if(uModo==2&&uv.y<1.){ch=0.;cru=texelFetch(uBase,ivec2(gl_FragCoord.xy),0).rgb;cru*=cru;}else{
+  cru=lugar(p,des,ch);
   /* nitidez: devolve o detalhe que a ampliação da foto apaga; some onde a cena está desfocada */
-  float nit=uNit*SS(.5,.0,des);if(nit>.01&&uv.y<1.&&uv.y>0.){vec3 a=sqrt(cru);a=max(a+clamp(a-sqrt(foto(uv,1.15)),-.12,.12)*nit,0.);cru=a*a;}
-  vec3 c=clima(cru,D);
+  float nit=uNit*SS(.5,.0,des);if(nit>.01&&uv.y<1.&&uv.y>.012&&uv.x>0.&&uv.x<1.){if(uLod<.01&&des<.01)cru=nitida(uv);vec3 a=sqrt(cru);a=max(a+clamp(a-sqrt(foto(uv,1.15)),-.12,.12)*nit,0.);cru=a*a;}}
+  if(uModo==1){o=vec4(sqrt(cru),1.);return;}
+  /* A foto do motorista aparece como ele anexou: mesmas cores e mesma luz. O clima da cena só entra no chão, logo abaixo dela. */
+  float solo=max(ch,SS(uFoto.y+uFoto.w-90.,uFoto.y+uFoto.w,p.y)*(1.-uExp));
+  vec3 c=cru;if(solo>0.)c=mix(cru,clima(cru,D),solo);
   float mol;
-  if(D>.01&&uv.y<.7){ /* manhã: o céu nublado ganha azul no alto e luz quente no horizonte */
-    vec3 b=foto(vec2(uv.x,uv.y<0.?-uv.y*.4:uv.y),3.2+des);float bl=luz(b),mx=max(max(b.r,b.g),b.b),st=(mx-min(min(b.r,b.g),b.b))/(mx+.02);
-    float M=D*SS(.66,.22,uv.y)*SS(.14,.36,bl)*SS(.30,.10,st);vec3 gr=mix(vec3(.24,.56,.82),vec3(1.10,.88,.66),SS(-.05,.52,uv.y));
-    c=mix(c,gr*(.42+1.05*luz(cru)),M*.86);}
-  vec3 bg=mix(uBgN,uBgD,D);if(uv.y<1.&&D<.99){vec3 fa=lugar(p,4.6,ch);c+=lugar(p,5.2,ch)*SS(.0,.25,fa.r-fa.b*1.02)*(1.-D)*vec3(1.,.72,.42)*.55;}ch=SS(0.,.012,uv.y-1.);
+  vec3 bg=mix(uBgN,uBgD,D);
   /* luz da estrela sobre a foto: relevo tirado da própria imagem, serve para qualquer veículo */
   vec3 L=vec3(uS.xy-p,uSR*.42);float ds=length(L);L/=ds;
   float at=uSR*uSR/(ds*ds*1.0+uSR*uSR*.12);at*=SS(uSR*3.4,uSR*.6,ds);
   float for_=uSI*(1.-ch*.75)*mix(1.,.10,D);
-  if(at*for_>.0015){
+  if(at*for_>.004){
   vec2 e=vec2(2.2/uFoto.z,0);float l0=max(1.,des);
   float gx=luz(foto(clamp(uv+e.xy,0.,1.),l0))-luz(foto(clamp(uv-e.xy,0.,1.),l0)),gy=luz(foto(clamp(uv+e.yx*2.1,0.,1.),l0))-luz(foto(clamp(uv-e.yx*2.1,0.,1.),l0));
   vec3 N=normalize(vec3(-gx*2.6,-gy*2.6,1.));
@@ -76,17 +83,18 @@ void main(){
   vec3 cor=mix(vec3(.62,1.,.96),vec3(1.,1.,.98),uExp*.75);
   c+=cru*cor*df*at*for_*.36+cor*sp*at*for_*.035*(.3+luz(cru));}
   /* faróis varrendo a cena na partida */
-  float fx=p.x-uFarol.x;float fa=SS(0.,-90.,fx)*uFarol.y,fb=exp(-qd(fx/70.))*uFarol.y;
-  c+=cru*(fa*.34+fb*.55)*mix(1.,.25,D)*(1.-ch*.5)+vec3(.55,1.,.97)*fb*.05;
+  if(uFarol.y>.001){float fx=p.x-uFarol.x;float fa=SS(0.,-90.,fx)*uFarol.y,fb=exp(-qd(fx/70.))*uFarol.y;
+  c+=cru*(fa*.34+fb*.55)*mix(1.,.25,D)*(1.-ch*.5)+vec3(.55,1.,.97)*fb*.05;}
   /* chão: reflexo que se perde, risco de luz da estrela no asfalto molhado */
-  vec3 piso=mix(foto(vec2(uv.x,.985),5.5)*vec3(.09,.13,.145),bg*1.0,D*.9);
-  float me=SS(0.,.30,uv.y-1.);mol=mix(mix(.86,.97,D),mix(.50,.18,D),me);c=mix(c,c*mol+piso*(1.-mol),ch);
-  float sol=uFoto.y+uFoto.w,sy=2.*sol-uS.y;float rr=ns(vec2(p.x*.06,p.y*.2-uTime*.8))-.5;
+  float sol=uFoto.y+uFoto.w;
+  if(ch>0.){vec3 piso=mix(foto(vec2(uv.x,.985),5.5)*vec3(.09,.13,.145),bg*1.0,D*.9);
+  float me=SS(0.,.30,uv.y-1.);mol=mix(mix(.86,.97,D),mix(.50,.18,D),me);c=mix(c,c*mol+piso*(1.-mol),ch);}
+  if(p.y>sol-3.){float rr=ns(vec2(p.x*.06,p.y*.2-uTime*.8))-.5;
   float ris=exp(-qd((p.x-uS.x+rr*22.)/(uS.z*.55+5.)))*exp(-max(p.y-sol,0.)/(uSR*.7))*SS(sol-3.,sol+16.,p.y);
-  c+=vec3(.35,.98,.92)*ris*uSI*mix(.30,.05,D)*(.55+rr);
+  c+=vec3(.35,.98,.92)*ris*uSI*mix(.30,.05,D)*(.55+rr);}
   /* véus de leitura */
   float fim=SS(uClear.z,sol-4.,p.y);float vis=mix(.10,1.,vx)*fim;vis*=mix(1.,SS(uTxt+14.,uTxt-52.,p.y),D);vis=mix(vis,1.,uExp);
-  float topo=SS(uClear.w,uClear.w*.2,p.y)*mix(mix(.72,.46,D),.90,min(uFoco*3.2,1.))*(1.-uExp*.45);
+  float topo=SS(uClear.w,uClear.w*-.3,p.y)*mix(mix(.72,.46,D),.90,min(uFoco*3.2,1.))*(1.-uExp*.45);
   c=mix(bg,c,mix(vis,(.32+.68*lente)*mix(fim,1.,lente),uLente));c=mix(c,bg,topo*(1.-lente));
   c*=1.-.48*SS(uTxt+8.,uTxt+64.,p.y)*(1.-D)*(1.-uExp)*(1.-uFoco);
   c=mix(c,mix(c*.45,mix(c,bg,.40),D),uFoco);
@@ -117,10 +125,10 @@ void main(){
     vec3 bl=mix(vec3(.030,.042,.044),vec3(.70,.78,.79),D);bl=mix(bl,mix(vec3(.18,1.,.93),vec3(.0,.62,.60),D),clamp(g*mix(1.3,.55,D)*min(uSI,1.4)+ho*.55,0.,1.));
     c=mix(c,bl,rim*.95);c+=vec3(.05,.7,.64)*exp(-abs(s)/7.)*g*.10*uSI*(1.-D)*A;}
   /* poeira iluminada */
-  for(int i=0;i<2;i++){float s=i==0?46.:78.;vec2 q=p/s+vec2(uTime*(.05+.04*float(i)),-uTime*.03);vec2 id=floor(q),f=fract(q)-.5;float r=h1(id+float(i)*17.);vec2 of=vec2(r,h1(id+9.))-.5;
+  if(length(p-uS.xy)<uSR*2.2)for(int i=0;i<2;i++){float s=i==0?46.:78.;vec2 q=p/s+vec2(uTime*(.05+.04*float(i)),-uTime*.03);vec2 id=floor(q),f=fract(q)-.5;float r=h1(id+float(i)*17.);vec2 of=vec2(r,h1(id+9.))-.5;
     float m=SS(.030,.0,length(f-of*.8))*step(.55,r)*(.5+.5*sin(uTime*1.7+r*40.));float d2=length(p-uS.xy);c+=mix(vec3(.6,1.,.96),vec3(-.12,-.05,-.05),D)*m*SS(uSR*2.2,0.,d2)*uSI*.42;}
   c+=mix(vec3(.12,.95,.88),vec3(.0,-.12,-.12),D)*an*.42;
-  c=max(c,0.);c*=mix(1.,1.+max(max(c.r,c.g),c.b)*.12,D);o=vec4(min(saida(c,gl_FragCoord.xy),1.),1);}`;
+  c=max(c,0.);c*=1.+max(max(c.r,c.g),c.b)*.12;o=vec4(min(saida(c,gl_FragCoord.xy),1.),1);}`;
 const FS_ESTRELA = COMUM + `
 uniform vec2 uC;uniform float uR,uAbre,uTor,uAneis,uBolha,uAl,uEspelho,uGlow,uArco,uCarga;uniform mat3 uM;uniform float uRol;
 const float Z=.27;
@@ -202,13 +210,17 @@ export type GuideFrame = {
   onda: number[]; farol: number[]; vel: number; exp: number; tr: number[]; espelho: number;
 };
 export type GuideScene = {
-  photo: (image: TexImageSource & { width: number; height: number }) => void;
+  /** Troca a foto. Vai para a placa em faixas, uma por vez, e só aparece quando está inteira. `false`: outra foto chegou antes. */
+  photo: (image: GuidePhoto) => Promise<boolean>;
+  /** A foto que está na cena continua: descarta outra que ainda estivesse a caminho. */
+  keep: () => void;
   size: (width: number, height: number) => void;
   draw: (frame: GuideFrame) => void;
   /** Desenha fora da tela: a placa de vídeo conclui os sombreadores antes de a página abrir. Devolve se ela é rápida o bastante para o primeiro quadro. */
   warm: () => boolean;
   destroy: () => void;
 };
+export type GuidePhoto = HTMLCanvasElement | ImageBitmap;
 type Program = { pr: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
 
 const linear = (hex: string) => [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2);
@@ -218,6 +230,9 @@ const multiply = (a: number[], b: number[]) => {
   for (let c = 0; c < 3; c++) for (let l = 0; l < 3; l++) r[c * 3 + l] = a[l] * b[c * 3] + a[3 + l] * b[c * 3 + 1] + a[6 + l] * b[c * 3 + 2];
   return r;
 };
+
+/** Linhas da foto enviadas à placa de vídeo por vez. */
+const STRIP = 128;
 
 /** Prepara a cena. Devolve null quando o aparelho não tem WebGL2 ou recusa os sombreadores (a tela fica na versão em HTML). */
 export async function createGuideScene(canvas: HTMLCanvasElement): Promise<GuideScene | null> {
@@ -261,10 +276,36 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
   gl.bindBuffer(gl.ARRAY_BUFFER, quad);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  const texture = gl.createTexture();
-  let photoWidth = 1;
+  let texture = gl.createTexture();
+  let photoWidth = 1, upload = 0;
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([20, 26, 27, 255]));
+
+  /* A foto parada é tratada uma vez só (ampliação, nitidez, desfoque das bordas) e guardada do tamanho da tela; os quadros
+     seguintes só leem um ponto. Enquanto ela se move ou muda de foco, é desenhada direto. */
+  const base = gl.createTexture(), target = gl.createFramebuffer();
+  let baseKey = "", lastKey = "", photoVersion = 0, baseSize = "";
+  const still = (s: GuideFrame) => {
+    const key = s.onda[3] > .001 ? "" : [canvas.width, canvas.height, photoVersion, s.lente, s.foco, ...s.foto, ...s.win, ...s.winF].map(v => Math.round(v * 200)).join();
+    const same = Boolean(key) && key === lastKey; lastKey = key;
+    if (!same) return 0;
+    if (key === baseKey) return 2;
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, base);
+    const size = `${canvas.width}x${canvas.height}`;
+    if (size !== baseSize) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, canvas.width, canvas.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      for (const side of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, side, gl.NEAREST);
+      for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+      baseSize = size;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, base, 0);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    if (ok) { gl.uniform1i(world.u.uModo, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); baseKey = key; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, base); gl.activeTexture(gl.TEXTURE0);
+    return ok ? 2 : 0;
+  };
 
   const common = ({ pr, u }: Program, s: GuideFrame) => {
     gl.useProgram(pr);
@@ -276,16 +317,30 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
     if (u.uFoco) gl.uniform1f(u.uFoco, s.foco);
   };
   return {
-    photo(image) {
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-      photoWidth = image.width;
+    async photo(image) {
+      const mine = ++upload, { width, height } = image, next = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, next);
+      gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(width, height))) + 1, gl.RGBA8, width, height);
+      // De uma vez, uma foto grande parava a tela por mais de 100 ms. Em faixas, cada pedaço cabe folgado em um quadro.
+      for (let y = 0; y < height; y += STRIP) {
+        if (y) await new Promise(resolve => window.setTimeout(resolve, 8));
+        if (mine !== upload || gl.isContextLost()) { gl.deleteTexture(next); if ("close" in image) image.close(); return false; }
+        const rows = Math.min(STRIP, height - y);
+        gl.bindTexture(gl.TEXTURE_2D, next); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, width, rows, gl.RGBA, gl.UNSIGNED_BYTE, image);
+        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); gl.bindTexture(gl.TEXTURE_2D, texture);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, next);
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
+      gl.deleteTexture(texture); texture = next; photoWidth = width; photoVersion++;
+      if ("close" in image) image.close();
+      return true;
     },
+    keep() { upload++; },
     size(width, height) { if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; } },
     warm() {
       if (gl.isContextLost()) return false;
@@ -293,7 +348,7 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
       const paint = (w: number, h: number) => {
         const start = performance.now();
         gl.viewport(0, 0, w, h);
-        for (const { pr, u } of programs) { gl.useProgram(pr); gl.uniform4f(u.uBox, 0, 0, 1, 1); gl.uniform2f(u.uRes, 1, 1); gl.uniform1f(u.uK, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+        for (const { pr, u } of programs) { gl.useProgram(pr); if (u.uBase) { gl.uniform1i(u.uBase, 1); gl.uniform1i(u.uModo, 0); } gl.uniform4f(u.uBox, 0, 0, 1, 1); gl.uniform2f(u.uRes, 1, 1); gl.uniform1f(u.uK, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
         // Ler um ponto obriga a placa a terminar o desenho: é o tempo dela, não o de enviar o pedido.
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
         return performance.now() - start;
@@ -312,10 +367,11 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
       common(world, s);
       let u = world.u;
       gl.uniform4f(u.uBox, 0, 0, s.w, s.h); gl.uniform4fv(u.uWin, s.win); gl.uniform1f(u.uTxt, s.txt); gl.uniform2fv(u.uWinF, s.winF); gl.uniform1f(u.uLente, s.lente);
-      gl.uniform1f(u.uNit, Math.min(.95, Math.max(.4, .4 + (s.foto[2] * s.k / photoWidth - 1) * .7))); let ras = 0; for (let i = 2; i < s.tr.length; i += 3) ras = Math.max(ras, s.tr[i]); gl.uniform1f(u.uRas, ras);
+      gl.uniform1f(u.uNit, Math.min(.5, Math.max(.15, .15 + (s.foto[2] * s.k / photoWidth - 1) * .7))); let ras = 0; for (let i = 2; i < s.tr.length; i += 3) ras = Math.max(ras, s.tr[i]); gl.uniform1f(u.uRas, ras);
       gl.uniform4fv(u.uPl, s.pl); gl.uniform3fv(u.uPlA, s.plA); gl.uniform3f(u.uS, e.x, e.y, e.r); gl.uniform1f(u.uSI, e.luz); gl.uniform1f(u.uSR, e.alc);
       gl.uniform4fv(u.uOnda, s.onda); gl.uniform2fv(u.uFarol, s.farol); gl.uniform1f(u.uEst, s.vel); gl.uniform1f(u.uExp, s.exp); gl.uniform3fv(u.uTr, s.tr);
       gl.uniform2f(u.uGiro, e.rol, Math.max(.35, Math.cos(e.yaw)));
+      gl.uniform1i(u.uBase, 1); gl.uniform1i(u.uModo, still(s));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -340,7 +396,7 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
       if (e.al > .01) sprite(e.x, e.y, 0, 4);
     },
     destroy() {
-      gl.deleteTexture(texture); gl.deleteBuffer(quad);
+      gl.deleteTexture(texture); gl.deleteTexture(base); gl.deleteFramebuffer(target); gl.deleteBuffer(quad);
       programs.forEach(({ pr }) => gl.deleteProgram(pr));
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     },

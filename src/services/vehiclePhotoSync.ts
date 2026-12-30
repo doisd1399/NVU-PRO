@@ -2,10 +2,20 @@ import { vehiclePhotoKey, type VehiclePhotoIdentity } from "../lib/vehiclePhotoI
 import { getVehiclePhotoRecord, listPendingVehiclePhotos, updateVehiclePhotoRecord, type VehiclePhotoRecord } from "./vehiclePhotoStore";
 import { vehiclePhotoErrorCode } from "./vehiclePhotoErrors";
 
+/**
+ * Foto que ficou neste aparelho sem ser enviada, quando o motorista já anexou outra mais nova (por outro aparelho): vale a mais nova.
+ * A folga cobre a diferença entre o relógio do aparelho e o do servidor.
+ */
+export function remotePhotoIsNewer(local: Pick<VehiclePhotoRecord, "status" | "remoteUrl" | "updatedAt">, remote: { url: string; updatedAt: number } | null): boolean {
+  return Boolean(remote && local.status === "pending" && local.remoteUrl !== remote.url && remote.updatedAt > local.updatedAt + 60_000);
+}
+
 export function createVehiclePhotoSync(dependencies: {
   currentUserId: () => string | undefined;
   upload: (record: VehiclePhotoRecord) => Promise<string>;
   writeMetadata: (record: VehiclePhotoRecord, url: string) => Promise<void>;
+  /** Verdadeiro quando já existe uma foto mais nova publicada: a daqui não é enviada por cima dela. */
+  superseded?: (record: VehiclePhotoRecord) => Promise<boolean>;
 }) {
   const running = new Map<string, Promise<void>>();
   const queues = new Map<string, Promise<void>>();
@@ -23,6 +33,8 @@ export function createVehiclePhotoSync(dependencies: {
       for (;;) {
         let record = await getVehiclePhotoRecord(identity);
         if (!record || (record.status !== "pending" && !record.needsPublication)) return;
+        assertOwner(record);
+        if (record.status === "pending" && await dependencies.superseded?.(record).catch(() => false)) return;
         assertOwner(record);
         let url = record.remoteUrl;
         if (!url) {

@@ -209,7 +209,7 @@ async function samePhoto(live, flat) {
   for (const [format, width, height] of FORMATS) {
     const shots = [];
     for (const page of [live, flat]) { await page.setViewportSize({ width, height }); await set(page, { format }); await page.waitForTimeout(150); }
-    const b = await flat.locator(".lg-foto img").boundingBox();
+    const b = await flat.locator(".lg-foto > img").boundingBox();
     for (const page of [live, flat]) {
       const left = Math.max(0, format === "d" ? width * .55 : b.x), right = Math.min(width, b.x + b.width) - (format === "h" ? width * .5 : 0), top = b.y + b.height * .3, bottom = b.y + b.height * .75;
       shots.push((await page.screenshot({ clip: { x: left, y: top, width: Math.max(80, right - left), height: bottom - top } })).toString("base64"));
@@ -228,17 +228,49 @@ async function samePhoto(live, flat) {
     assert(match > .75, `foto e cena no mesmo lugar ${format} ${width}x${height}: ${match.toFixed(2)}`);
   }
 }
+/** Trocar a foto: o botão só aparece ao tocar na imagem, some com outro toque, não cobre nada, e a foto nova toma o lugar da anterior. */
+async function changePhoto(page) {
+  const events = () => page.evaluate(() => window.__events.splice(0));
+  const button = page.getByTestId("vehicle-photo-change");
+  const visible = async () => { await page.waitForTimeout(320); return button.evaluate(n => { const s = getComputedStyle(n); return s.opacity === "1" && s.pointerEvents !== "none"; }); };
+  for (const [format, width, height] of FORMATS) {
+    await page.setViewportSize({ width, height }); await set(page, { format }); await events(page);
+    const image = format === "d" ? [width * .7, height * .4] : format === "v" ? [width * .5, height * .38] : [width * .25, height * .55];
+    assert.equal(await visible(), false, `trocar foto começa escondido ${format}`);
+    await page.locator(".lg-nome").click({ position: { x: 20, y: 14 } }); assert.equal(await visible(), false, `tocar no texto não abre a troca ${format}`);
+    await page.mouse.click(...image); assert.equal(await visible(), true, `tocar na imagem mostra trocar foto ${format}`);
+    await page.mouse.click(...image); assert.equal(await visible(), false, `outro toque esconde ${format}`);
+    await page.mouse.click(...image); assert.equal(await visible(), true); assert.deepEqual(await events(page), [], "tocar na imagem não aciona mais nada");
+    const m = await page.evaluate(() => { const box = q => document.querySelector(q).getBoundingClientRect(), a = box(".lg-troca"), b = document.elementFromPoint(a.x + a.width / 2, a.y + a.height / 2), n = box(".lg-nome"), e = [...document.querySelectorAll(".lg-topo .lg-exb")].at(-1).getBoundingClientRect();
+      return { inside: a.left >= 0 && a.right <= innerWidth && a.top >= 0, size: Math.min(a.width, a.height), hit: Boolean(b.closest(".lg-troca")), title: !(a.left < n.right && a.right > n.left && a.top < n.bottom && a.bottom > n.top), apart: a.right <= e.left }; });
+    assert.deepEqual(m, { inside: true, size: m.size, hit: true, title: true, apart: true }, `trocar foto ${format} ${width}x${height}`); assert(m.size >= 34, `área de toque ${m.size}`);
+    if (process.env.NVU_SHOTS) await page.screenshot({ path: path.join(process.env.NVU_SHOTS, `trocar-${format}-${width}.png`) });
+    await button.click(); assert.deepEqual(await page.evaluate(() => window.__events.splice(0)), ["pick"]); assert.equal(await visible(), false, "some depois de usar");
+  }
+  const other = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 640; c.height = 400; const x = c.getContext("2d"); x.fillStyle = "#c02020"; x.fillRect(0, 0, 640, 400); return c.toDataURL("image/png"); });
+  await set(page, { src: other }); await page.waitForTimeout(1500);
+  assert.equal(await page.locator(".lg-foto > img").getAttribute("src"), other, "a foto nova fica no lugar da anterior");
+  // A foto aparece com as cores em que foi anexada, nos dois temas e nos três formatos: nada de noite, tom ou desfoque por cima dela.
+  for (const dark of [true, false]) for (const [format, width, height, x, y] of [["d", 1440, 820, .7, .4], ["v", 412, 800, .5, .38], ["h", 900, 400, .25, .5]]) {
+    await page.setViewportSize({ width, height }); await set(page, { format });
+    await page.evaluate(dark => { document.documentElement.classList.toggle("dark", dark); window.dispatchEvent(new CustomEvent("nvu:theme-change", { detail: dark ? "dark" : "light" })); }, dark); await page.waitForTimeout(700);
+    const shot = (await page.screenshot({ type: "png" })).toString("base64"), color = await page.evaluate(async ([data, x, y]) => { const i = new Image(); i.src = "data:image/png;base64," + data; await i.decode(); const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const g = c.getContext("2d"); g.drawImage(i, 0, 0); return [...g.getImageData(Math.round(i.width * x), Math.round(i.height * y), 1, 1).data].slice(0, 3); }, [shot, x, y]);
+    assert(color.every((v, n) => Math.abs(v - [192, 32, 32][n]) <= 14), `foto fiel ${dark ? "escuro" : "claro"} ${format}: ${color}`);
+  }
+  if (process.env.NVU_SHOTS) await page.screenshot({ path: path.join(process.env.NVU_SHOTS, "trocada.png") });
+  await set(page, { src: photo }); await page.waitForSelector(".nvu-lg[data-live]", { state: "attached" });
+}
 /** Trocar de veículo ou simulador nunca deixa a foto anterior na tela. */
 async function otherVehicle(page) {
   await set(page, { identity: "b", src: "", missing: false });
-  assert.deepEqual(await page.evaluate(() => { const n = document.querySelector(".nvu-lg"); return [n.dataset.live !== undefined, n.dataset.foto !== undefined, n.querySelectorAll(".lg-foto img").length]; }), [false, false, 0], "a foto do outro veículo sai na hora");
+  assert.deepEqual(await page.evaluate(() => { const n = document.querySelector(".nvu-lg"); return [n.dataset.live !== undefined, n.dataset.foto !== undefined, n.querySelectorAll(".lg-foto > img").length]; }), [false, false, 0], "a foto do outro veículo sai na hora");
   await set(page, { identity: "a", src: photo });
   await page.waitForSelector(".nvu-lg[data-live]", { state: "attached" });
 }
 try {
   const [live, flat] = await Promise.all([open(false), open(true)]);
   await Promise.all([layouts(live, false), layouts(flat, true)]);
-  await samePhoto(live, flat); await otherVehicle(live); await actions(live); await intro();
+  await samePhoto(live, flat); await changePhoto(live); await otherVehicle(live); await actions(live); await intro();
   assert.deepEqual(errors, []);
   console.log(`DRIVER_GUIDE_UI_PASS (${results.length} layouts + foto e cena no mesmo lugar, troca de veículo, PRO indisponível com Print, ações, explorar, modos, bolha, manutenção, entrega nova, conclusão, nome longo, foto ausente e introdução inteira antes do Modo PRO)`);
 } finally { await browser.close(); }

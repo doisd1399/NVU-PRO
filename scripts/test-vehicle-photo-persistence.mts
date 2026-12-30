@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import assert from "node:assert/strict";
 import { vehiclePhotoKey, vehiclePhotoDocumentKey, resolveVehiclePhotoSimulatorId } from "../src/lib/vehiclePhotoIdentity";
 import { getVehiclePhotoRecord, putVehiclePhotoRecord, readVehiclePhotoPoster, listPendingVehiclePhotos, type VehiclePhotoRecord } from "../src/services/vehiclePhotoStore";
-import { createVehiclePhotoSync } from "../src/services/vehiclePhotoSync";
+import { createVehiclePhotoSync, remotePhotoIsNewer } from "../src/services/vehiclePhotoSync";
 import { findRemoteVehiclePhoto } from "../src/services/vehiclePhotoRepository";
 
 class MemoryStorage {
@@ -94,6 +94,18 @@ await test("download antigo não substitui seleção local mais recente", async 
   const downloaded = record({ vehicleId: "download-race", revision: "downloaded", status: "synced" });
   assert.equal(await putVehiclePhotoRecord(downloaded, null), false);
   assert.equal((await getVehiclePhotoRecord(current))?.revision, "selected");
+});
+await test("foto antiga que não foi enviada não fica na frente nem é gravada por cima da mais nova", async () => {
+  const old = record({ vehicleId: "velha", updatedAt: Date.now() - 86_400_000 }); await putVehiclePhotoRecord(old);
+  const newer = { url: "https://test.invalid/nova.webp", updatedAt: Date.now() };
+  assert.equal(remotePhotoIsNewer(old, newer), true);
+  assert.equal(remotePhotoIsNewer(record({ vehicleId: "velha" }), { ...newer, updatedAt: Date.now() - 86_400_000 }), false, "a recém-escolhida continua valendo");
+  assert.equal(remotePhotoIsNewer({ ...old, remoteUrl: newer.url }, newer), false, "é a mesma foto, só falta confirmar");
+  assert.equal(remotePhotoIsNewer({ ...old, status: "synced" }, newer), false); assert.equal(remotePhotoIsNewer(old, null), false);
+  let sent = 0;
+  const engine = (superseded: () => Promise<boolean>) => createVehiclePhotoSync({ currentUserId: () => identity.userId, upload: async () => { sent++; return "https://test.invalid/velha.webp"; }, writeMetadata: async () => undefined, superseded });
+  await engine(async () => true).sync(old); assert.equal(sent, 0, "a antiga não é enviada");
+  await engine(async () => { throw new Error("sem consulta"); }).sync(old); assert.equal(sent, 1, "sem conseguir consultar, o envio segue como antes");
 });
 await test("metadados remotos selecionam somente a conta, simulador e veículo correspondentes", () => {
   const data = { vehiclePhotosV2: { [vehiclePhotoDocumentKey(identity)]: { ...identity, url: "https://test.invalid/scania.webp" } } };

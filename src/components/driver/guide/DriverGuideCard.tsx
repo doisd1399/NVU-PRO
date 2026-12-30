@@ -39,6 +39,29 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
   const [bubble, setBubble] = React.useState(false);
   const screen: GuideScreen = choosing ? (bubble ? "bolha" : "modo") : departing ? "partida" : exploring ? "explorar" : "casa";
 
+  // Trocar a foto só aparece ao tocar na imagem; some com outro toque, ao sair da tela ou depois de alguns segundos.
+  const [editing, setEditing] = React.useState(false);
+  React.useEffect(() => {
+    if (!editing) return;
+    const timer = window.setTimeout(() => setEditing(false), 6000);
+    return () => window.clearTimeout(timer);
+  }, [editing]);
+  React.useEffect(() => { setEditing(false); }, [screen, photo.src, paused]);
+  const onScene = (event: React.MouseEvent) => {
+    const target = event.target as Element;
+    if (screen !== "casa" || !photo.src || target.closest("button, a, input, label, [role], .lg-avisos, .lg-rod")) return;
+    // O bloco do texto vai de lado a lado: só conta como texto o toque em cima das letras.
+    const text = target.closest("h2, .lg-ve, .lg-num, .lg-sub, .lg-fim");
+    if (text) {
+      const range = document.createRange(); range.selectNodeContents(text);
+      const box = range.getBoundingClientRect();
+      if (event.clientX >= box.left && event.clientX <= box.right) return;
+    }
+    // No Painel deitado a imagem ocupa só o lado esquerdo.
+    if (format === "h" && target.closest(".lg-dir")) return;
+    setEditing(open => !open);
+  };
+
   // Entrega nova com a tela aberta: a estrela percorre o trecho e só então ele acende.
   const [shown, setShown] = React.useState({ key: progress.replayKey, done: progress.done });
   const done = shown.key === progress.replayKey ? Math.min(shown.done, progress.done) : progress.done;
@@ -149,17 +172,20 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
     </label>
   </div>;
 
-  return <section ref={root} className="nvu-lg" data-format={format} data-screen={screen} aria-label="Operação atual" data-testid="driver-operation-card" data-nvu-swipe-ignore={exploring ? "" : undefined}>
+  return <section ref={root} onClick={onScene} className="nvu-lg" data-format={format} data-screen={screen} aria-label="Operação atual" data-testid="driver-operation-card" data-nvu-swipe-ignore={exploring ? "" : undefined}>
     {/* A foto comum, em HTML: aparece no primeiro quadro, enquanto a cena é preparada, e fica no lugar dela sem WebGL. */}
-    <div className="lg-foto" aria-hidden="true">{photo.src ? <CachedImage key={identity} src={photo.src} alt="" decoding="sync" onLoad={event => { stage.current?.shape(src, event.currentTarget.naturalWidth, event.currentTarget.naturalHeight); photo.onLoad?.(); }} onError={photo.onError} /> : null}</div>
+    <div className="lg-foto" aria-hidden="true">
+      {/* O céu da foto continua até o alto da tela, como na cena: sem isto o alto ficava vazio e só aparecia depois. */}
+      {photo.src && format !== "h" ? <i className="lg-ceu"><CachedImage key={identity} src={photo.src} alt="" decoding="sync" /></i> : null}
+      {photo.src ? <CachedImage key={identity} src={photo.src} alt="" decoding="sync" onLoad={event => { stage.current?.shape(src, event.currentTarget.naturalWidth, event.currentTarget.naturalHeight); photo.onLoad?.(); }} onError={photo.onError} /> : null}</div>
     <div ref={inner} className="lg-in">
       <input ref={photo.inputRef} type="file" accept="image/*" className="hidden" onChange={photo.onFileSelected} />
 
       <div className="lg-casa" aria-hidden={!home} inert={!home}>
         <div className="lg-placa" data-lg="p0" aria-hidden="true" />
         <div className="lg-topo">
-          {/* Com foto, a troca fica dentro de "Explorar"; aqui só aparece enquanto salva ou enquanto não há foto. */}
-          {(photo.busy || !photo.src && !photo.missing) && <button type="button" className="lg-exb" aria-label={photoAction} title={photoAction} disabled={photo.busy || !photo.canEdit} onClick={photo.onPick}><Camera aria-hidden="true" />{photo.busy ? "Salvando…" : "Adicionar foto"}</button>}
+          {/* Escondido até tocar na imagem (ou chegar nele pelo teclado). Enquanto salva, mostra o andamento. */}
+          {(photo.busy || photo.src || !photo.missing) && <button type="button" className={`lg-exb lg-troca${photo.src && !photo.busy && !editing ? " is-oculta" : ""}`} aria-label={photoAction} title={photoAction} disabled={photo.busy || !photo.canEdit} onClick={() => { setEditing(false); photo.onPick(); }} data-testid="vehicle-photo-change"><Camera aria-hidden="true" /><span>{photo.busy ? "Salvando…" : photo.src ? "Trocar foto" : "Adicionar foto"}</span></button>}
           {photo.src && <button type="button" className="lg-exb" onClick={() => setExploring(true)}><Glow />Explorar</button>}
         </div>
         {!photo.src && (photo.missing

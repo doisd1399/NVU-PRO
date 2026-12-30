@@ -22,13 +22,17 @@ html.dark .nvu-lg {
 /* A foto comum usa o mesmo lugar, recorte e tom da foto da cena (medidas escritas por stage.ts): quando a cena entra por cima, só
    a luz muda. Sem as medidas ela não aparece, para não surgir em um lugar e pular para outro. */
 .nvu-lg .lg-foto { position: absolute; inset: 0; overflow: hidden; clip-path: var(--corte, none); }
-.nvu-lg .lg-foto img { position: absolute; left: var(--fx, 0); top: var(--fy, 0); width: var(--fw, 100%); height: var(--fh, 60%); max-width: none; object-fit: cover; object-position: 50% 58%; visibility: hidden; -webkit-mask: linear-gradient(transparent, #000 16%, #000 82%, transparent); mask: linear-gradient(transparent, #000 16%, #000 82%, transparent); }
-.nvu-lg[data-foto] .lg-foto img { visibility: visible; }
-html.dark .nvu-lg .lg-foto img { filter: brightness(.6) saturate(.9); }
-.nvu-lg[data-format="d"] .lg-foto img { -webkit-mask: linear-gradient(90deg, transparent var(--fa, 0px), #000 var(--fb, 1px)), linear-gradient(transparent, #000 16%, #000 82%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent var(--fa, 0px), #000 var(--fb, 1px)), linear-gradient(transparent, #000 16%, #000 82%, transparent); mask-composite: intersect; }
-.nvu-lg[data-format="h"] .lg-foto img { -webkit-mask: linear-gradient(90deg, #000 var(--fa, 50%), transparent var(--fb, 60%)); mask: linear-gradient(90deg, #000 var(--fa, 50%), transparent var(--fb, 60%)); }
-.nvu-lg .lg-foto::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 130px; background: linear-gradient(var(--ve), transparent); opacity: .7; }
-.nvu-lg[data-live] .lg-foto { visibility: hidden; transition: visibility 0s .3s; } .nvu-lg[data-live] .lg-foto img { visibility: inherit; }
+.nvu-lg .lg-foto > img { position: absolute; left: var(--fx, 0); top: var(--fy, 0); width: var(--fw, 100%); height: var(--fh, 60%); max-width: none; object-fit: cover; object-position: 50% 58%; visibility: hidden; -webkit-mask: linear-gradient(transparent, #000 16%, #000 82%, transparent); mask: linear-gradient(transparent, #000 16%, #000 82%, transparent); }
+.nvu-lg[data-foto] .lg-foto > img { visibility: visible; }
+.nvu-lg[data-format="d"] .lg-foto > img { -webkit-mask: linear-gradient(90deg, transparent var(--fa, 0px), #000 var(--fb, 1px)), linear-gradient(transparent, #000 14px, #000 82%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent var(--fa, 0px), #000 var(--fb, 1px)), linear-gradient(transparent, #000 14px, #000 82%, transparent); mask-composite: intersect; }
+.nvu-lg[data-format="h"] .lg-foto > img { -webkit-mask: linear-gradient(90deg, #000 var(--fa, 50%), transparent var(--fb, 60%)); mask: linear-gradient(90deg, #000 var(--fa, 50%), transparent var(--fb, 60%)); }
+.nvu-lg[data-format="v"] .lg-foto > img { -webkit-mask: linear-gradient(transparent, #000 14px, #000 82%, transparent); mask: linear-gradient(transparent, #000 14px, #000 82%, transparent); }
+.nvu-lg .lg-ceu { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--fy, 0px) + 36px); overflow: hidden; visibility: hidden; } .nvu-lg[data-foto] .lg-ceu { visibility: visible; } .nvu-lg[data-live] .lg-ceu { visibility: inherit; }
+.nvu-lg .lg-ceu img { position: absolute; left: var(--fx, 0); bottom: 0; width: var(--fw, 100%); height: calc(var(--fh, 0px) * 6.25); max-width: none; object-fit: cover; object-position: 50% 58%; transform: scaleY(-1); filter: blur(12px); }
+.nvu-lg[data-format="d"] .lg-ceu { -webkit-mask: linear-gradient(90deg, transparent var(--ca, 0px), #000 var(--cb, 1px)); mask: linear-gradient(90deg, transparent var(--ca, 0px), #000 var(--cb, 1px)); }
+.nvu-lg .lg-foto::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: calc(150px * var(--lz, 1)); background: linear-gradient(var(--ve), color-mix(in srgb, var(--ve) 61%, transparent) 33%, color-mix(in srgb, var(--ve) 19%, transparent) 67%, transparent); opacity: .4; }
+html.dark .nvu-lg .lg-foto::after { opacity: .42; }
+.nvu-lg[data-live] .lg-foto { visibility: hidden; transition: visibility 0s .3s; } .nvu-lg[data-live] .lg-foto > img { visibility: inherit; }
 .nvu-lg .lg-in { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .nvu-lg :is(button, a, label) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .nvu-lg button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; letter-spacing: inherit; }
@@ -111,6 +115,7 @@ html.dark .nvu-lg .lg-cartao::after { background: linear-gradient(120deg, #0b5f6
 .nvu-lg .lg-topo { position: absolute; z-index: 3; right: calc(14px + var(--pr, 0px)); top: calc(var(--pt) + 4px); display: flex; gap: 6px; }
 .nvu-lg :is(.lg-exb, .lg-volta, .lg-fi) { display: flex; align-items: center; gap: 7px; height: 44px; padding: 0 13px; font-weight: 650; white-space: nowrap; background: var(--chip); clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }
 .nvu-lg :is(.lg-exb, .lg-volta, .lg-fi) svg { color: var(--ac); }
+.nvu-lg .lg-troca { transition: opacity .22s, transform .22s; } .nvu-lg .lg-troca.is-oculta:not(:focus-visible) { opacity: 0; transform: translateX(8px); pointer-events: none; }
 .nvu-lg .lg-volta { background: none; padding: 0 4px; }
 .nvu-lg .lg-semfoto { position: absolute; z-index: 2; left: 24px; right: 24px; top: calc(var(--pt) + 64px); display: grid; justify-items: center; gap: 6px; padding: 22px; text-align: center; background: var(--nota); box-shadow: inset 0 0 0 1.5px var(--or); }
 .nvu-lg .lg-semfoto svg { width: 28px; height: 28px; color: var(--or); } .nvu-lg .lg-semfoto small { color: var(--mu); }

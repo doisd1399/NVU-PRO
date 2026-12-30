@@ -7,7 +7,7 @@ import { uploadService } from "./uploadService";
 import { invalidateRemoteVehiclePhoto, readRemoteVehiclePhotoDetails, writeRemoteVehiclePhoto, type RemoteVehiclePhotoDetails } from "./vehiclePhotoRepository";
 import { vehiclePhotoFailure } from "./vehiclePhotoErrors";
 import { getVehiclePhotoRecord, listPendingVehiclePhotos, putVehiclePhotoRecord, updateVehiclePhotoRecord, VEHICLE_PHOTO_CHANGED, type VehiclePhotoRecord } from "./vehiclePhotoStore";
-import { createVehiclePhotoSync } from "./vehiclePhotoSync";
+import { createVehiclePhotoSync, remotePhotoIsNewer } from "./vehiclePhotoSync";
 import { downloadPhotoBlob } from "./photoDownload";
 import { preparePhoto } from "../lib/vehiclePhotoPrepare";
 
@@ -23,16 +23,22 @@ const sync = createVehiclePhotoSync({
     });
   },
   writeMetadata: (record, url) => writeRemoteVehiclePhoto(db, record, url, record.revision),
+  superseded: async (record) => {
+    const remote = await readRemoteVehiclePhotoDetails(db, record, record.userId);
+    if (remote?.source !== "projection" || !remotePhotoIsNewer(record, remote)) return false;
+    await vehiclePhotoService.load(record, record.companyId, remote);
+    return true;
+  },
 });
 
-const PHOTO_SIDE = 1920;
+const PHOTO_SIDE = 2560;
 /**
- * Foto final (até 1920 px, WebP; era 1280, que ficava ampliada e sem nitidez no fundo do Trabalho atual em telas grandes) e miniatura, a partir da foto escolhida (até 20 MB) ou baixada do Storage. A leitura é segura para fotos
+ * Foto final (até 2560 px, WebP: menor que isso ela é ampliada e perde nitidez no fundo do Trabalho atual em telas grandes) e miniatura, a partir da foto escolhida (até 20 MB) ou baixada do Storage. A leitura é segura para fotos
  * grandes e para o WebView do Android (veja `lib/vehiclePhotoPrepare.ts`); falhas voltam como `PhotoPrepareError` com mensagem clara.
  */
 async function imageBytes(file: File, preserveOptimized = false): Promise<{ imageDataUrl: string; posterDataUrl: string; contentType: string }> {
   const prepared = await preparePhoto(file, {
-    maxSide: PHOTO_SIDE, targetBytes: 1_200_000, poster: { maxWidth: 480, maxHeight: 320, quality: 0.65 },
+    maxSide: PHOTO_SIDE, targetBytes: 1_600_000, poster: { maxWidth: 480, maxHeight: 320, quality: 0.65 },
     keepOriginal: preserveOptimized ? probe => file.size <= 1_800_000 && Math.max(probe.width, probe.height) <= PHOTO_SIDE : undefined,
   });
   return { imageDataUrl: await convertFileToBase64(prepared.blob), posterDataUrl: prepared.posterDataUrl, contentType: prepared.blob.type || "image/webp" };
@@ -102,8 +108,12 @@ function startQueue(): void {
 export const vehiclePhotoService = {
   async load(identity: VehiclePhotoIdentity, companyId: string, knownRemote?: RemoteVehiclePhotoDetails, forceDownload = false): Promise<VehiclePhotoRecord | null> {
     const local = await getVehiclePhotoRecord(identity);
-    if (local?.status === "pending") return local;
     if (typeof navigator !== "undefined" && navigator.onLine === false) return local;
+    if (local?.status === "pending") {
+      const published = knownRemote || await readRemoteVehiclePhotoDetails(db, identity, auth.currentUser?.uid).catch(() => null);
+      if (published?.source !== "projection" || !remotePhotoIsNewer(local, published)) return local;
+      knownRemote = published;
+    }
     const key = vehiclePhotoKey(identity);
     if (loading.has(key)) {
       const existing = loading.get(key)!;
