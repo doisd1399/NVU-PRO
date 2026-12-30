@@ -1,7 +1,7 @@
 name: NVU unified 1.0.716 - QA, signed APK and portable Windows
 on:
   push:
-    branches: ['integration/nvu-complete-20261212', 'fix/nvu-b91-ciano-702', 'test/nvu-ranking-713', 'claude/nvu-gestao-714', 'claude/nvu-gestao-715', 'claude/nvu-gestao-716', 'test/nvu-fluidez-716', 'test/nvu-intelligence', 'test/nvu-intelligence-pagamentos-716']
+    branches: ['ci/nvu-apk-716', 'integration/nvu-complete-20261212', 'fix/nvu-b91-ciano-702', 'test/nvu-ranking-713', 'claude/nvu-gestao-714', 'claude/nvu-gestao-715', 'claude/nvu-gestao-716', 'test/nvu-fluidez-716', 'test/nvu-intelligence', 'test/nvu-intelligence-pagamentos-716']
     paths:
       - 'src/**'
       - 'functions/src/**'
@@ -36,6 +36,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+            desktop/windows/package-lock.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -44,23 +48,15 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm --prefix functions ci --no-audit --no-fund
-          npm run qa:setup
           npx playwright install --with-deps chromium
-      - name: Preparar plugin e fixtures Windows exigidos pela suíte completa
+          npm run qa:setup
+      - name: Validar plano, tipos e build Web
         run: |
-          sudo apt-get update
-          sudo apt-get install -y cmake g++-mingw-w64-x86-64-posix nsis
-          npm --prefix desktop/windows ci --omit=dev --ignore-scripts --no-audit --no-fund
-          NVU_WINDOWS_CROSS=1 npm --prefix desktop/windows run plugin:build
-          cd desktop/windows/tests/fixtures
-          makensis -V2 nsis-crc.nsi
-      - name: Typecheck, lint e build Web
-        run: |
-          npx tsc --noEmit -p .
+          node --test scripts/qa/apk-plan.test.mjs
+          npm --prefix functions run build
           npm run lint
           npm run build
       - name: Conferir o Intelligence e as filas isoladas antes do APK
-        if: github.ref == 'refs/heads/test/nvu-intelligence' || github.ref == 'refs/heads/test/nvu-intelligence-pagamentos-716'
         run: |
           node --import ./scripts/guard-loopback-network.mjs --import tsx scripts/test-intelligence.ts
           node --import ./scripts/guard-loopback-network.mjs scripts/test-intelligence-ui.mjs
@@ -108,22 +104,18 @@ jobs:
         run: |
           if [[ -f "$RUNNER_TEMP/nvu-firebase-emulators.pid" ]]; then kill "$(cat "$RUNNER_TEMP/nvu-firebase-emulators.pid")" 2>/dev/null || true; fi
           pkill -f 'firebase emulators:start' 2>/dev/null || true
-      - name: QA completo da fonte atual (sem APK e sem release)
-        run: npm run qa
       - name: Guardar relatórios e capturas
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: nvu-driver-panel-visual-qa
           path: |
-            qa/results/
             verification/rota-675/
             verification/driver-idle-panel-492/
             reports/driver-idle-panel-492.json
           if-no-files-found: warn
           retention-days: 14
-  qa-and-release:
-    needs: visual-qa
+  web-extra:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -132,6 +124,54 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+            desktop/windows/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Preparar dependências dos testes Web exclusivos
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix functions ci --no-audit --no-fund
+          npm --prefix functions run build
+          npm run qa:setup
+      - name: Preparar plugin e fixtures Windows exigidos pela suíte completa
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++-mingw-w64-x86-64-posix nsis
+          npm --prefix desktop/windows ci --omit=dev --ignore-scripts --no-audit --no-fund
+          NVU_WINDOWS_CROSS=1 npm --prefix desktop/windows run plugin:build
+          cd desktop/windows/tests/fixtures
+          makensis -V2 nsis-crc.nsi
+      - name: Testes Web exclusivos (os demais são obrigatórios em qa:release)
+        run: node scripts/qa/run.mjs web-extra
+      - name: Guardar relatório complementar
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvu-web-extra
+          path: qa/results/
+          if-no-files-found: error
+          retention-days: 14
+  qa-and-release:
+    needs: [visual-qa, web-extra]
+    # A branch de validação de CI termina antes de qualquer compilação Android ou segredo.
+    if: success() && github.ref != 'refs/heads/ci/nvu-apk-716'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+            desktop/windows/package-lock.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -288,8 +328,17 @@ jobs:
         if: always()
         run: |
           rm -f "$RUNNER_TEMP/release-keystore.jks" android/app/google-services.json
+      - name: Guardar diagnóstico de falha sem APK
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvu-qa-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            qa/results/
+            android/app/build/test-results/testQaUnitTest/
+          retention-days: 7
       - name: Publicar APK assinado e evidências
-        if: always()
+        if: success() && steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: nvu-pro-1.0.716-B${{ github.run_number }}-A${{ github.run_attempt }}-signed-release
@@ -303,7 +352,7 @@ jobs:
             dist-apk/release-diagnostics-*.txt
             qa/results/
             android/app/build/test-results/testQaUnitTest/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14
   windows:
     if: github.ref == 'refs/heads/integration/nvu-complete-20261212' || github.ref == 'refs/heads/claude/nvu-intelligence-visual'

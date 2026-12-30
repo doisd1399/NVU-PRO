@@ -9,3 +9,9 @@
 - Registre separadamente as etapas executadas, falhas e limitações do ambiente. Preserve os comprovantes e diários reais do usuário.
 - Não gere APK, não publique backend nem envie mensagens externas como consequência de criar/rodar testes. Essas ações seguem o escopo solicitado pelo usuário.
 - Achados P0/P1 abertos em `qa/audit-blockers.json` bloqueiam aprovação/liberação de APK mesmo com testes funcionais aprovados. Não remova bloqueios para obter verde; registre evidências de correção antes de resolver cada achado.
+
+## Android • entregas futuras
+
+- Quando o pedido for gerar um APK, o padrão é **Release assinado com a chave original**. Use o fluxo unificado desta revisão. Preserve estas mudanças ao abrir novas branches. Confira a lista de branches e caminhos em `.github/workflows/unified-qa.yml` antes do envio. A autorização para uma entrega não se estende a outras.
+- No fluxo unificado, a cobertura Web é a soma das etapas exclusivas de `web-extra` e das etapas comuns executadas em `qa:release` no mesmo commit. Não repita a bateria Web completa antes desse fluxo. Fora dele, mantenha `npm run qa` para mudanças no aplicativo ou servidor.
+- Preserve todos os testes obrigatórios, o bloqueio de assinatura e a instalação do binário final no emulador. Não distribua o pacote QA interno. Não acione Windows, publicação ou Firebase para um pedido só de Android. Consulte `qa/README.md`.

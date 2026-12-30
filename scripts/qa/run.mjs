@@ -2,8 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config, root, sourceFingerprint, atomicJson, escapeHtml, run } from './common.mjs';
 import { loadReleaseAuditBlockers } from './audit-policy.mjs';
+import { webExtras } from './apk-plan.mjs';
 const profile = process.argv[2] || 'web';
-if (!Object.hasOwn(config.profiles, profile)) throw Error('Perfil inválido: quick, web ou release.');
+if (profile === 'web-extra') {
+  config.profiles[profile] = webExtras(config);
+  console.log('QA Web complementar:', config.profiles[profile].join(', ') || 'coberto pelo release');
+}
+if (!Object.hasOwn(config.profiles, profile)) throw Error('Perfil inválido: quick, web, web-extra ou release.');
 // Validate before locking so a corrupt or missing policy cannot leave a stale lock.
 const auditBlockers = loadReleaseAuditBlockers(config.auditBlockersFile);
 const resultsRoot = path.join(root, 'qa/results'); fs.mkdirSync(resultsRoot, {recursive:true});

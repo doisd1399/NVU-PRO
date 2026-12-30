@@ -95,3 +95,14 @@ GitHub Actions usa as condições e a franquia da conta/repositório. Este pacot
 ## Acrescentar novos fluxos
 
 Crie um cenário com dados fictícios em `qa/tests`, adicione-o ao catálogo apropriado e defina exatamente a camada coberta. Mantenha assertions sobre o resultado no banco, e não somente sobre um toast de sucesso. Não marque uma etapa indisponível como `PASS` nem transforme uma falha de produto em espera sem limite.
+
+## NVU PRO • APK Release assinado no GitHub
+
+Para as próximas implementações, derive a branch da fonte atual com esta revisão de CI. Use o workflow `.github/workflows/unified-qa.yml`. Confira antes do push se a branch de entrega autorizada está na lista e se a alteração corresponde aos caminhos monitorados. Uma branch nova não ganha acesso automático à assinatura. Para Android apenas, evite branches que também acionam Windows.
+
+1. O GitHub executa `visual-qa` e `web-extra` em máquinas separadas. A primeira valida as telas, o Intelligence e as filas. A segunda prepara o plugin Windows e executa os testes exclusivos do perfil Web. Os emuladores de cada máquina usam dados fictícios. Em cada máquina as verificações que usam o mesmo banco continuam em série.
+2. Somente após ambos passarem, `qa-and-release` roda o perfil release integral, inclusive os testes compartilhados com a Web. O catálogo `qa/config.json` continua sendo a fonte dos comandos. O complemento é recalculado por ID a cada execução. Um teste adicionado só à Web entra nele automaticamente. Prepare as dependências de novos testes exclusivos no mesmo job.
+3. A assinatura exige o relatório completo da fonte atual, `qa:gate`, Android disponível e ausência de bloqueios graves. O pacote QA é interno. O artefato assinado só fica disponível após o teste de abertura do Release e a identificação com versão, build, tentativa e SHA-256. Não há publicação de versão por este passo.
+4. Para verificar a política localmente, use `node --test scripts/qa/self-test.mjs scripts/qa/apk-plan.test.mjs`. O comando `node scripts/qa/run.mjs web-extra` sozinho não certifica Web nem Release. Ele grava um relatório parcial. Não o execute entre `qa:release` e `qa:gate`.
+
+A branch `ci/nvu-apk-716` exercita apenas as duas tarefas iniciais. Não há assinatura ou entrega nela. Compare a duração da próxima execução completa com a B182 considerando fila, caches e hardware. Nenhuma duração é garantida.
