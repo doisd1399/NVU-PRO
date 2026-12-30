@@ -43,8 +43,8 @@ export default function NvuStatusBarController() {
   // Arena NVU: a área cinematográfica marca o <html> com data-nvu-arena-hero="photo" enquanto a foto está atrás da barra de status.
   // NVU Intelligence: a página é noturna nos dois temas (data-nvu-intel), então os ícones são sempre brancos.
   const [arenaPhoto, setArenaPhoto] = useState(false);
-  // Trabalho atual (Luz-guia): o alto da cena é claro no tema claro e escuro no escuro, então os ícones seguem o tema.
-  const [guideScene, setGuideScene] = useState(false);
+  // Trabalho atual (Luz-guia): em pé o alto da cena é escuro nos dois temas (ícones brancos); deitado ele segue o tema.
+  const [guideScene, setGuideScene] = useState<string | undefined>();
   const appliedStatus = useRef<SystemBarsStyle | null>(null);
   const appliedNavigation = useRef<SystemBarsStyle | null>(null);
   useLayoutEffect(() => {
@@ -119,7 +119,7 @@ export default function NvuStatusBarController() {
     const root = document.documentElement;
     const read = () => {
       setArenaPhoto(root.dataset.nvuArenaHero === "photo" || Boolean(root.dataset.nvuIntel));
-      setGuideScene(root.dataset.nvuLg !== undefined);
+      setGuideScene(root.dataset.nvuLg);
     };
     read();
     const observer = new MutationObserver(read);
@@ -134,7 +134,7 @@ export default function NvuStatusBarController() {
     // When the banner starts below the app bar (the page surface is behind the status bar) or once it has scrolled
     // away, the header owns a light/dark surface and the icons follow the persisted NVU theme: dark icons on light. This branch
     // is route-scoped; Print, Select Profile and every other route are unchanged.
-    const statusBarStyle = (isProfileBannerRoute && !profileChromeSettled && heroUnderStatusBar && !landscapeWorkspace && !guideScene) || (arenaPhoto && !landscapeWorkspace)
+    const statusBarStyle = (isProfileBannerRoute && !profileChromeSettled && heroUnderStatusBar && !landscapeWorkspace && guideScene === undefined) || (arenaPhoto && !landscapeWorkspace) || guideScene === "v"
       ? SystemBarsStyle.Dark
       : theme === "dark"
         ? SystemBarsStyle.Dark

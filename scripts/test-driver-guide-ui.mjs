@@ -23,7 +23,7 @@ const stubs = {
   routePreload: "export const preloadRoute=async()=>{};",
 };
 const bundle = await build({ stdin: { sourcefile: "guide-qa.tsx", resolveDir: root, loader: "tsx", contents: `
-import React,{useState} from "react";import {createRoot} from "react-dom/client";
+import React,{useState} from "react";import {createRoot} from "react-dom/client";import {flushSync} from "react-dom";
 import {DriverGuideCard} from "./src/components/driver/guide/DriverGuideCard";import {GtoWorkModeDialog} from "./src/components/GtoWorkModeDialog";import {playProIntro} from "./src/lib/proIntro";(window as any).__intro=playProIntro;
 window.__events=[];const say=k=>()=>window.__events.push(k);
 function App(){const [s,set]=useState({format:"v",finish:false,busy:false,error:"",missing:false,open:false,maintenance:"",done:4,total:6,name:"BLS - 150",vehicle:"Scania G",trailer:"Bitrem 4 eixos",routes:false,noPro:"",identity:"a",src:${JSON.stringify(photo)}});
@@ -40,7 +40,7 @@ return <main className="nvu-workspace-theme nvu-driver-workspace" data-testid="f
  proInvite={{open:s.open,maintenanceMessage:s.maintenance,onCloseMaintenance:()=>set(c=>({...c,maintenance:""})),content:<GtoWorkModeDialog embedded look="guide" open={s.open} variant="gto" proUnavailable={s.noPro||undefined} onClose={()=>set(c=>({...c,open:false}))} onSelect={m=>{window.__events.push("mode:"+m);}}/>} as any}
  wallet={<a className="lg-cart" href="#w" data-testid="driver-rewards-entry"><span className="lg-cartao"/><span className="lg-tx"><small>Carteira</small><b className="is-valor">R$ 125,00</b></span></a>} />
 </main>;}
-createRoot(document.getElementById("root")).render(<App/>);` }, bundle: true, write: false, format: "iife", platform: "browser", jsx: "automatic",
+const host=createRoot(document.getElementById("root"));let turn=0;const show=()=>host.render(<App key={turn}/>);show();window.__remount=()=>{const f=document.querySelector(".nvu-lg").dataset.format;turn++;flushSync(show);flushSync(()=>window.__guide({format:f}));};` }, bundle: true, write: false, format: "iife", platform: "browser", jsx: "automatic",
   loader: { ".css": "empty", ".webp": "dataurl" }, define: { "process.env.NODE_ENV": '"test"', "import.meta.env": "{}" },
   plugins: [{ name: "stubs", setup(b) {
     b.onResolve({ filter: /(usePrintModeVisible|simpleAutomationNative|proOverlayProbe|routePreload)$/ }, a => ({ path: a.path.split("/").pop(), namespace: "stub" }));
@@ -267,10 +267,34 @@ async function otherVehicle(page) {
   await set(page, { identity: "a", src: photo });
   await page.waitForSelector(".nvu-lg[data-live]", { state: "attached" });
 }
+/** A página abre pronta: no primeiro quadro a barra já está acesa, a estrela no fim dela e a foto no lugar; em pé, o alto é escuro nos dois temas. */
+async function opening(page) {
+  for (const [format, width, height] of FORMATS) {
+    await page.setViewportSize({ width, height }); await set(page, { format, done: 4 });
+    const first = await page.evaluate(() => new Promise(done => {
+      window.__remount();
+      requestAnimationFrame(() => { const lg = document.querySelector(".nvu-lg"), box = n => n.getBoundingClientRect(), bar = [...lg.querySelectorAll(".lg-via i")], star = lg.querySelector(".lg-estrela"), tip = box(bar[4]), s = box(star), live = lg.dataset.live !== undefined;
+        done({ running: bar.slice(0, 4).flatMap(n => n.getAnimations()).length, equal: new Set(bar.slice(0, 4).map(n => getComputedStyle(n).backgroundColor)).size, off: getComputedStyle(bar[5]).backgroundColor !== getComputedStyle(bar[0]).backgroundColor,
+          star: live || getComputedStyle(star).visibility === "visible", x: s.x + s.width / 2 - tip.x, y: s.y + s.height / 2 - (tip.y + tip.height / 2), live, photo: lg.dataset.foto !== undefined, title: box(lg.querySelector("h2")).width > 0 && getComputedStyle(lg.querySelector(".lg-casa")).opacity }); });
+    }));
+    const tag = `abertura ${format} ${width}x${height}: ${JSON.stringify(first)}`;
+    assert.equal(first.running, 0, tag); assert.equal(first.equal, 1, tag); assert(first.off && first.star && first.photo, tag); assert.equal(first.title, "1", tag);
+    if (!first.live) assert(Math.abs(first.x) < 8 && Math.abs(first.y) < 3, tag);
+  }
+  await page.setViewportSize({ width: 412, height: 800 }); await set(page, { format: "v" });
+  for (const dark of [true, false]) {
+    await page.evaluate(dark => { document.documentElement.classList.toggle("dark", dark); window.dispatchEvent(new CustomEvent("nvu:theme-change", { detail: dark ? "dark" : "light" })); }, dark); await page.waitForTimeout(1500);
+    const shot = (await page.screenshot({ clip: { x: 0, y: 0, width: 412, height: 40 } })).toString("base64");
+    const light = await page.evaluate(async data => { const i = new Image(); i.src = "data:image/png;base64," + data; await i.decode(); const c = document.createElement("canvas"); c.width = c.height = 1; const g = c.getContext("2d"); g.drawImage(i, 0, 0, 1, 1); return Math.max(...[...g.getImageData(0, 0, 1, 1).data].slice(0, 3)); }, shot);
+    assert(light < 110, `alto escuro no tema ${dark ? "escuro" : "claro"}: ${light}`);
+  }
+  await page.context().close();
+}
 try {
   const [live, flat] = await Promise.all([open(false), open(true)]);
   await Promise.all([layouts(live, false), layouts(flat, true)]);
   await samePhoto(live, flat); await changePhoto(live); await otherVehicle(live); await actions(live); await intro();
+  await Promise.all([opening(await open(false, true)), opening(await open(true, true))]);
   assert.deepEqual(errors, []);
-  console.log(`DRIVER_GUIDE_UI_PASS (${results.length} layouts + foto e cena no mesmo lugar, troca de veículo, PRO indisponível com Print, ações, explorar, modos, bolha, manutenção, entrega nova, conclusão, nome longo, foto ausente e introdução inteira antes do Modo PRO)`);
+  console.log(`DRIVER_GUIDE_UI_PASS (${results.length} layouts + foto e cena no mesmo lugar, troca de veículo, PRO indisponível com Print, ações, explorar, modos, bolha, manutenção, entrega nova, conclusão, nome longo, foto ausente, abertura pronta no primeiro quadro e introdução inteira antes do Modo PRO)`);
 } finally { await browser.close(); }

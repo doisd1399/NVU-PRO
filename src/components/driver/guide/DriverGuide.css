@@ -32,6 +32,19 @@ html.dark .nvu-lg {
 .nvu-lg[data-format="d"] .lg-ceu { -webkit-mask: linear-gradient(90deg, transparent var(--ca, 0px), #000 var(--cb, 1px)); mask: linear-gradient(90deg, transparent var(--ca, 0px), #000 var(--cb, 1px)); }
 .nvu-lg .lg-foto::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: calc(150px * var(--lz, 1)); background: linear-gradient(var(--ve), color-mix(in srgb, var(--ve) 61%, transparent) 33%, color-mix(in srgb, var(--ve) 19%, transparent) 67%, transparent); opacity: .4; }
 html.dark .nvu-lg .lg-foto::after { opacity: .42; }
+/* em pé: alto escuro nos dois temas e a foto continuando para cima, como na cena (paradas medidas na cena, que mistura as cores de outro modo) */
+.nvu-lg .lg-ceu { height: calc(var(--fy, 0px) + 14px); } .nvu-lg .lg-ceu img { height: calc(var(--fh, 0px) * 8); bottom: calc(var(--fh, 0px) * -.096); object-fit: fill; filter: blur(5px); }
+.nvu-lg[data-format="v"] .lg-foto::after, html.dark .nvu-lg[data-format="v"] .lg-foto::after { height: var(--topo, 260px); opacity: 1; background: linear-gradient(#050606c9, #050606b4 16%, #05060671 32%, #0506064d 44%, #05060633 52%, #0506060a 65%, #05060600 75%); }
+html:not(.dark) .nvu-lg[data-format="v"] .lg-foto > img { -webkit-mask: linear-gradient(transparent, #000 14px, #000 78%, transparent 99%); mask: linear-gradient(transparent, #000 14px, #000 78%, transparent 99%); }
+/* computador: véu do alto e fim do chão com as paradas medidas na cena */
+.nvu-lg[data-format="d"] .lg-foto::after, html.dark .nvu-lg[data-format="d"] .lg-foto::after { height: calc(195px * var(--lz, 1)); opacity: 1; background: linear-gradient(color-mix(in srgb, var(--ve) 78%, transparent) 0%, color-mix(in srgb, var(--ve) 76%, transparent) 14%, color-mix(in srgb, var(--ve) 70%, transparent) 31%, color-mix(in srgb, var(--ve) 62%, transparent) 40%, color-mix(in srgb, var(--ve) 34%, transparent) 51%, color-mix(in srgb, var(--ve) 15%, transparent) 69%, color-mix(in srgb, var(--ve) 7%, transparent) 86%, color-mix(in srgb, var(--ve) 0%, transparent) 100%); }
+html.dark .nvu-lg[data-format="d"] .lg-foto::after { background: linear-gradient(color-mix(in srgb, var(--ve) 72%, transparent) 0%, color-mix(in srgb, var(--ve) 62%, transparent) 14%, color-mix(in srgb, var(--ve) 44%, transparent) 31%, color-mix(in srgb, var(--ve) 37%, transparent) 51%, color-mix(in srgb, var(--ve) 22%, transparent) 69%, color-mix(in srgb, var(--ve) 12%, transparent) 86%, color-mix(in srgb, var(--ve) 0%, transparent) 100%); }
+.nvu-lg[data-format="d"] .lg-foto > img { -webkit-mask-image: linear-gradient(90deg, transparent var(--fa, 0px), #000 var(--fb, 1px)), linear-gradient(transparent, #000 14px, #000 76%, transparent); mask-image: linear-gradient(90deg, transparent var(--fa, 0px), #000 var(--fb, 1px)), linear-gradient(transparent, #000 14px, #000 76%, transparent); } html.dark .nvu-lg[data-format="d"] .lg-foto > img { -webkit-mask-image: linear-gradient(90deg, transparent var(--fa, 0px), #000 var(--fb, 1px)), linear-gradient(transparent, #000 14px, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent var(--fa, 0px), #000 var(--fb, 1px)), linear-gradient(transparent, #000 14px, #000 91%, transparent); }
+html:not(.dark) .nvu-lg[data-format="h"] .lg-foto > img { -webkit-mask: linear-gradient(90deg, #000 calc(var(--fa, 50%) - 14px), transparent calc(var(--fb, 60%) - 28px)); mask: linear-gradient(90deg, #000 calc(var(--fa, 50%) - 14px), transparent calc(var(--fb, 60%) - 28px)); }
+/* a estrela no fim da barra desde o primeiro quadro; a da cena assume o mesmo lugar */
+.nvu-lg .lg-estrela { position: absolute; left: var(--ex, 0); top: var(--ey, 0); width: var(--er, 58px); height: var(--er, 58px); max-width: none; transform: translate(-50%, -50%) scaleX(.86); visibility: hidden; pointer-events: none; }
+html:not(.dark) .nvu-lg .lg-estrela { filter: saturate(1.1) brightness(.78); }
+.nvu-lg[data-estrela][data-screen="casa"]:not([data-live]) .lg-estrela { visibility: visible; } .nvu-lg[data-live] .lg-estrela { transition: visibility 0s .22s; } .nvu-lg[data-instant] .lg-estrela { display: none; }
 .nvu-lg[data-live] .lg-foto { visibility: hidden; transition: visibility 0s .3s; } .nvu-lg[data-live] .lg-foto > img { visibility: inherit; }
 .nvu-lg .lg-in { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .nvu-lg :is(button, a, label) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -71,7 +84,8 @@ html.dark .nvu-lg .lg-nome { background-image: radial-gradient(circle 210px at v
 .nvu-lg .lg-via { height: var(--viah); display: flex; align-items: center; padding: 0 3px; }
 .nvu-lg .lg-via > div { display: flex; gap: clamp(2px, calc(34px / var(--n)), var(--gap, 5px)); flex: 1; transform: skewX(-26deg); }
 .nvu-lg .lg-via i { flex: 1; height: var(--ba); background: var(--tr); position: relative; overflow: hidden; transition: background .4s, box-shadow .4s; }
-.nvu-lg .lg-via i.is-on { background: var(--vi); box-shadow: 0 0 14px var(--br); overflow: visible; animation: lg-acende .4s calc(var(--k) * 30ms) both; }
+.nvu-lg .lg-via i.is-on { background: var(--vi); box-shadow: 0 0 14px var(--br); overflow: visible; }
+.nvu-lg .lg-via i.is-novo { animation: lg-acende .4s both; }
 @keyframes lg-acende { from { background: var(--tr); box-shadow: none; } 60% { background: #fff; } }
 .nvu-lg .lg-via i.is-part::before { content: ""; position: absolute; inset: 0; background: var(--vi); transform: scaleX(var(--part)); transform-origin: 0 0; }
 .nvu-lg .lg-via i.is-next::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--vi), transparent 85%); opacity: .6; transform-origin: 0 0; animation: lg-proximo 2.6s infinite cubic-bezier(.3, 0, .2, 1); }
@@ -246,6 +260,8 @@ html[data-nvu-lg-explore] .nvu-workspace-dock-region * { pointer-events: none !i
 html:root[data-nvu-lg] body header.nvu-native-header.nvu-native-header[data-nvu-hero-chrome="active"] { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html:root[data-nvu-lg] body header.nvu-native-header.nvu-native-header[data-nvu-hero-chrome="active"] :is(button, button svg, .nvu-wordmark, .nvu-profile-wordmark, [data-nvu-background-brand], [data-nvu-layout-brand]) { filter: none !important; text-shadow: none !important; }
 html:root:not(.dark)[data-nvu-lg] body header.nvu-native-header.nvu-native-header[data-nvu-hero-chrome="active"], html:root:not(.dark)[data-nvu-lg] body header.nvu-native-header.nvu-native-header[data-nvu-hero-chrome="active"] :is(button, button svg, .nvu-wordmark, .nvu-profile-wordmark) { color: #0f1617 !important; }
+/* ao abrir, o cabeçalho já aparece na cor da cena, sem passar da cor da página anterior para esta */
+html[data-nvu-lg] body header.nvu-native-header.nvu-native-header :is(button, button svg, a, span, .nvu-wordmark, .nvu-profile-wordmark) { transition: none !important; }
 /* topo do desenho aprovado: ícones soltos na cor de destaque, sem caixas, e o simulador na linha do sino */
 html:root[data-nvu-lg] body .nvu-driver-surface .nvu-work-guide .nvu-current-back button { background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; color: var(--lg-ac) !important; }
 html:root[data-nvu-lg] body .nvu-driver-surface .nvu-work-guide .nvu-current-back button svg { color: inherit !important; filter: none !important; stroke-width: 1.8; }
@@ -267,6 +283,11 @@ html:root[data-nvu-lg] body .nvu-driver-surface .nvu-work-guide .nvu-current-bac
   html [data-nvu-swipe-page][data-nvu-pager] .nvu-work-guide .nvu-current-back .nvu-work-sim { opacity: 0; }
   html:root[data-nvu-lg] body .nvu-driver-surface .nvu-work-guide .nvu-current-back .nvu-work-sim svg { color: var(--lg-ac) !important; }
 }
+/* em pé, o alto da cena é escuro nos dois temas: cabeçalho, título e botões sobre a foto ficam claros também no tema claro */
+html:root:not(.dark)[data-nvu-lg="v"] .nvu-work-guide .nvu-current-back { --lg-ac: #19e3dc; --lg-tx: #eef2f2; --rh-h1: linear-gradient(180deg, #ffffff, #e6e8ea 55%, #aeb3b7); }
+html:root:not(.dark)[data-nvu-lg="v"] body header.nvu-native-header.nvu-native-header[data-nvu-hero-chrome="active"], html:root:not(.dark)[data-nvu-lg="v"] body header.nvu-native-header.nvu-native-header[data-nvu-hero-chrome="active"] :is(button, button svg, .nvu-wordmark, .nvu-profile-wordmark) { color: #eef2f2 !important; }
+html:root:not(.dark) .nvu-lg[data-format="v"] .lg-cab { --tx: #eef2f2; --mu: #d3dadb; --ac: #19e3dc; color: var(--tx); }
+html:root:not(.dark) .nvu-lg[data-format="v"] .lg-topo { --tx: #eef2f2; --ac: #19e3dc; --chip: #0c1112b0; color: var(--tx); }
 
 /* Fila, Viagens e Rotas: folha por cima da cena */
 .nvu-work-scrim { position: fixed; z-index: 3; left: 0; top: 0; width: 100%; height: 100dvh; background: #0008; animation: lg-surge .25s both; }

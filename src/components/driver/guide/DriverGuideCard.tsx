@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowLeft, Camera, ChartNoAxesColumnIncreasing, Clock, Download, ImagePlus, Info, MapPin, Navigation } from "lucide-react";
 import "./DriverGuide.css";
+import guideStar from "../../../assets/guide-star.webp";
 import { CachedImage } from "../../common/CachedImage";
 import { PageBack } from "../../common/BackStep";
 import { useTheme } from "../../../hooks/useTheme";
@@ -73,12 +74,13 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
     const host = root.current!, page = host.closest<HTMLElement>(".nvu-driver-workspace");
     // Só esta página muda de moldura: a capa sai e a cena ocupa a tela, por trás do cabeçalho e da dock.
     page?.setAttribute("data-nvu-guide", "");
-    document.documentElement.dataset.nvuLg = "";
+    document.documentElement.dataset.nvuLg = latest.current.format;
     window.dispatchEvent(new Event("nvu:profile-chrome"));
     const current = createGuideStage(host, inner.current!, latest.current, photo.src || "");
     stage.current = current;
     return () => { stage.current = null; current.destroy(); page?.removeAttribute("data-nvu-guide"); delete document.documentElement.dataset.nvuLg; window.dispatchEvent(new Event("nvu:profile-chrome")); setExploring(false); setDeparting(false); };
   }, []);
+  React.useLayoutEffect(() => { document.documentElement.dataset.nvuLg = format; }, [format]);
   React.useLayoutEffect(() => { stage.current?.sync(state); });
 
   // O fundo é sempre a foto do veículo desta operação: ao trocar de veículo ou simulador, a anterior sai na hora.
@@ -122,6 +124,9 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
   }, [exploring]);
 
   const total = Math.max(0, Math.round(progress.total)), segments = Math.min(MAX_SEGMENTS, Math.max(1, total)), lit = total ? done / total * segments : 0;
+  // Só o trecho entregue com a página aberta acende com animação: ao abrir, a barra já vem pronta.
+  const [opened, setOpened] = React.useState({ key: progress.replayKey, segments, lit: Math.floor(lit) });
+  if (opened.key !== progress.replayKey || opened.segments !== segments) setOpened({ key: progress.replayKey, segments, lit: Math.floor(lit) });
   const remaining = Math.max(0, total - done), percent = Math.floor(total ? Math.min(100, done / total * 100) : progress.percent), complete = total > 0 && done >= total;
   const home = screen === "casa", late = timing.remaining === "Atrasado";
   const photoAction = photo.src ? "Substituir foto do veículo" : "Adicionar foto do veículo";
@@ -143,7 +148,7 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
     <div className="lg-via" data-lg="via" role="progressbar" aria-label="Progresso da operação" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
       <div key={progress.replayKey} style={{ "--n": segments } as React.CSSProperties}>{Array.from({ length: segments }, (_, k) => {
         const part = Math.min(1, Math.max(0, lit - k));
-        return <i key={k} className={part >= 1 ? "is-on" : part > 0 ? "is-part" : k === Math.floor(lit) ? "is-next" : undefined} style={{ "--k": k, "--part": part } as React.CSSProperties} />;
+        return <i key={k} className={part >= 1 ? (k >= opened.lit ? "is-on is-novo" : "is-on") : part > 0 ? "is-part" : k === Math.floor(lit) ? "is-next" : undefined} style={{ "--k": k, "--part": part } as React.CSSProperties} />;
       })}</div>
     </div>
     <div className="lg-sub"><span>{complete ? "Todas entregues" : remaining === 1 ? "Falta 1" : `Faltam ${remaining}`}</span>
@@ -178,6 +183,7 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
       {/* O céu da foto continua até o alto da tela, como na cena: sem isto o alto ficava vazio e só aparecia depois. */}
       {photo.src && format !== "h" ? <i className="lg-ceu"><CachedImage key={identity} src={photo.src} alt="" decoding="sync" /></i> : null}
       {photo.src ? <CachedImage key={identity} src={photo.src} alt="" decoding="sync" onLoad={event => { stage.current?.shape(src, event.currentTarget.naturalWidth, event.currentTarget.naturalHeight); photo.onLoad?.(); }} onError={photo.onError} /> : null}</div>
+    <img className="lg-estrela" src={guideStar} alt="" aria-hidden="true" decoding="sync" />
     <div ref={inner} className="lg-in">
       <input ref={photo.inputRef} type="file" accept="image/*" className="hidden" onChange={photo.onFileSelected} />
 

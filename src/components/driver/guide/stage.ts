@@ -206,8 +206,8 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
       photo = [win[0] + (win[2] - fw) * .5, win[1] + (win[3] - fh) * .5, fw, fh];
       clear = [-2, -1, H * 1.02, 50];
     } else if (v) {
-      const end = Math.max(210, (R.op ? R.op[1] : H * .44) + 16), top = headerH + 12, fh = end - top, fw = Math.max(Math.min(fh * asp, W * 1.85), W);
-      photo = [W / 2 - fw * .485, end - fw / asp, fw, fw / asp]; clear = [-2, -1, end + 150, 150];
+      const end = Math.max(210, (R.op ? R.op[1] : H * .44) + 16), top = headerH + 12, fh = end - top, fw = Math.max(Math.min(fh * asp, W * 2.1), W);
+      photo = [W / 2 - fw * .485, end - fw / asp, fw, fw / asp]; clear = [-2, -1, end + 150, -Math.max(150, headerH + 95)];
     } else {
       const fw = W * .84, fh = fw / asp, base = (R.pg ? R.pg[1] : H * .7) + 78;
       photo = [W - fw * .92, base - fh, fw, fh]; clear = [W * .25, W * .46, base + 200, 150];
@@ -226,6 +226,9 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     [photo[0], photo[1], photo[2], photo[3]].forEach((v, n) => host.setProperty(["--fx", "--fy", "--fw", "--fh"][n], px(v)));
     const edge = win[0] + win[2] - photo[0];
     host.setProperty("--corte", h ? `inset(${px(win[1])} ${px(W - win[0] - win[2])} ${px(H - win[1] - win[3])} ${px(win[0])})` : "none");
+    host.setProperty("--topo", px(Math.abs(clear[3]) * 1.75));
+    // A estrela em imagem fica no fim da barra, onde a da cena vai aparecer.
+    if (S.screen === "casa" && via.length) { const a = target(); host.setProperty("--ex", px(a.x)); host.setProperty("--ey", px(a.y)); host.setProperty("--er", px(a.r * 2.9)); root.dataset.estrela = ""; }
     host.setProperty("--lz", String(Z)); host.setProperty("--ca", px(clear[0])); host.setProperty("--cb", px(clear[1]));
     host.setProperty("--fa", px(h ? edge - win[2] * .2 : Math.max(0, clear[0] - photo[0]))); host.setProperty("--fb", px(h ? edge : clear[1] - photo[0]));
   }
@@ -322,7 +325,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     if (!scene || !hasPhoto) return;
     scene.draw({
       w: W, h: H, k: holder.canvas.width / W, t: T % 900, foto: G.foto!, dia: G.dia, wipe: G.wipe,
-      clear: [clear[0], clear[1], clear[2], clear[3] * (1 + Math.min(G.foco * 3.2, 1) * (S.format === "v" ? .75 : .35))], foco: G.foco,
+      clear: [clear[0], clear[1], clear[2], clear[3] * (1 + Math.min(G.foco * 3.2, 1) * (S.format !== "v" || S.day ? .35 : .75))], foco: G.foco,
       win, winF: [win[2] * .20, .5], txt: text, lente: G.lente, pl: G.pl, plA: G.plA, e: E, onda: G.onda, farol: G.farol, vel: G.vel, exp: G.exp, tr: trail.flat(), espelho: G.espelho,
     });
     if (!live) { live = true; root.dataset.live = ""; }
@@ -395,8 +398,8 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
   document.fonts?.addEventListener?.("loadingdone", lettered);
   void document.fonts?.ready.then(lettered);
   root.prepend(holder.canvas);
+  // `jump` continua valendo até o primeiro desenho: a estrela já nasce no lugar dela, sem chegar depois da página.
   layout();
-  E.y = H * .3; jump = false;
   holder.canvas.addEventListener("webglcontextlost", lost);
   function lost() { live = false; scene = null; delete root.dataset.live; root.dataset.flat = ""; dirty = true; }
   let wanted: string | null = null, celebrate = false;
@@ -420,7 +423,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     const known = aspects.get(url);
     if (known && known !== aspect) { aspect = known; dirty = true; if (!live) measure(); }
     if (!scene) return;
-    if (holder.photo === url && url) { scene.keep(); aspect = holder.aspect; hasPhoto = true; dirty = true; need = 3; return; }
+    if (holder.photo === url && url) { scene.keep(); aspect = holder.aspect; hasPhoto = true; if (!live) jump = true; dirty = true; need = 3; return; }
     if (!url) {
       const empty = document.createElement("canvas"); empty.width = 64; empty.height = 30;
       const c = empty.getContext("2d")!, sky = c.createLinearGradient(0, 0, 0, 30);
@@ -439,6 +442,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
       holder.photo = url; holder.aspect = ready.aspect;
       if (!alive || wanted !== url) return;
       aspect = ready.aspect;
+      if (!live) jump = true;
       const change = live && celebrate; celebrate = false; hasPhoto = true; dirty = true; need = 3; delete root.dataset.flat;
       // Só a troca feita pela pessoa ganha a onda de luz; a miniatura que vira foto inteira troca sem efeito.
       if (change && !calm()) ripple(E.x, E.y, .6, 700);

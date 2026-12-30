@@ -10,7 +10,7 @@ const COMUM = `#version 300 es
 precision highp float;precision highp int;
 uniform sampler2D T;uniform vec2 uRes;uniform float uK,uTime,uLod;
 uniform vec4 uFoto;           // x,y,w,h da foto na tela
-uniform vec4 uClear;          // x0,x1: onde a foto surge na horizontal; y1: fim do reflexo; w: força do véu do topo
+uniform vec4 uClear;          // x0,x1: onde a foto surge na horizontal; y1: fim do reflexo; w: altura do véu do topo (negativa: escuro nos dois temas)
 uniform vec2 uDia;uniform vec3 uWipe; // tema de/para e o círculo de luz da troca
 uniform float uFoco;          // 0 nítido .. 1 desfocado (escolha do modo)
 uniform vec3 uBgN,uBgD,uSfN,uSfD;
@@ -35,7 +35,7 @@ vec3 lugar(vec2 p,float l,out float chao){
   float d=uv.y-1.;chao=SS(0.,.012,d);
   if(d>0.){float w=ns(vec2(p.x*.018,p.y*.11-uTime*.5))-.5,w2=ns(vec2(p.x*.05+3.,p.y*.26+uTime*.35))-.5;
     uv.x+=(w*.6+w2*.4)*(.004+d*.075);uv.y=1.-d*.92+(w2*.018)*min(d*9.,1.);l+=1.1+d*5.5;}
-  if(uv.y<.012){float a=.012-uv.y;l=max(l,min(a*70.,5.6));uv.y=.012+a*.16;} // a primeira linha fica de fora: borda clara de print virava um risco
+  if(uv.y<.012){float a=.012-uv.y;l=max(l,min(a*18.,4.6));uv.y=.012+.026*(1.-exp(-a*20.));} // a primeira linha fica de fora: borda clara de print virava um risco
   return foto(uv,l);}
 /* noite e dia do que não é foto: chão molhado e reflexos no cristal */
 vec3 clima(vec3 c,float D){float l=luz(c);float q=SS(.50,.95,c.r)*SS(.10,.42,c.r-c.b);
@@ -94,10 +94,11 @@ void main(){
   c+=vec3(.35,.98,.92)*ris*uSI*mix(.30,.05,D)*(.55+rr);}
   /* véus de leitura */
   float fim=SS(uClear.z,sol-4.,p.y);float vis=mix(.10,1.,vx)*fim;vis*=mix(1.,SS(uTxt+14.,uTxt-52.,p.y),D);vis=mix(vis,1.,uExp);
-  float topo=SS(uClear.w,uClear.w*-.3,p.y)*mix(mix(.72,.46,D),.90,min(uFoco*3.2,1.))*(1.-uExp*.45);
-  c=mix(bg,c,mix(vis,(.32+.68*lente)*mix(fim,1.,lente),uLente));c=mix(c,bg,topo*(1.-lente));
+  float esc=step(uClear.w,0.),dt=D*(1.-esc),alto=clamp(1.-p.y/(abs(uClear.w)*mix(1.75,1.3,dt)),0.,1.);float topo=alto*alto*(3.-2.*alto)*mix(mix(.93,.66,dt),.92,min(uFoco*3.2,1.))*(1.-uExp*.45)*(1.-lente);
+  c=mix(bg,c,mix(vis,(.32+.68*lente)*mix(fim,1.,lente),uLente));if(esc<.5)c=mix(c,mix(bg*.35,bg,D),topo);
   c*=1.-.48*SS(uTxt+8.,uTxt+64.,p.y)*(1.-D)*(1.-uExp)*(1.-uFoco);
   c=mix(c,mix(c*.45,mix(c,bg,.40),D),uFoco);
+  if(esc>.5)c=mix(c/(1.+topo*max(luz(c)-.35,0.)*1.6),uBgN*.35,topo); // o cabeçalho é branco: um céu muito claro cede um pouco mais
   /* rastro */
   float tr=0.;if(uRas>.004)for(int i=0;i<13;i++){vec2 a=uTr[i].xy,b=uTr[i+1].xy-a,q=p-a;float h=clamp(dot(q,b)/(dot(b,b)+.01),0.,1.);float dd=length(q-b*h),w=uS.z*.10*(1.-float(i)/14.)+.6;tr=max(tr,exp(-dd*dd/(w*w*2.))*uTr[i].z);}
   c+=mix(vec3(.10,.85,.78),vec3(.0,.10,.10),D)*tr*.8;if(D>.5)c=mix(c,vec3(.02,.35,.36),tr*.35*(D*2.-1.));
@@ -357,7 +358,7 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
       paint(16, 9);
       const base = Math.min(paint(16, 9), paint(16, 9)), cost = Math.min(paint(256, 144), paint(256, 144)) - base;
       canvas.width = width; canvas.height = height;
-      // 256×144 é cerca de 1/40 da tela: acima de 1,2 ms, um quadro inteiro passa de 45 ms.
+      // 256×144 é cerca de 1/40 da tela: acima de 1,2 ms, um quadro inteiro passa de 45 ms (e o primeiro, que prepara a foto, bem mais).
       return cost < 1.2;
     },
     draw(s) {
