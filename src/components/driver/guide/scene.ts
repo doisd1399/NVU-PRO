@@ -258,6 +258,8 @@ export type GuideScene = {
   keep: () => void;
   size: (width: number, height: number) => void;
   draw: (frame: GuideFrame) => void;
+  /** A placa ainda está presa em um quadro muito lento, ou descansando dele: desenhar agora só faria fila e atrasaria os toques. */
+  behind: () => boolean;
   /** Desenha fora da tela: a placa de vídeo conclui os sombreadores antes de a página abrir. Devolve se ela é rápida o bastante para o primeiro quadro. */
   warm: () => boolean;
   destroy: () => void;
@@ -349,6 +351,12 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
     return ok ? 2 : 0;
   };
 
+  /* Sem placa de vídeo (ou com uma muito fraca) um quadro leva centenas de milésimos. Mandar outro antes de ele terminar enche a
+     fila e segura a tela inteira: aí a cena espera o quadro acabar e deixa o mesmo tempo livre para o resto do app. Só conta com
+     dois quadros lentos seguidos: um engasgo isolado da página não é a placa. */
+  const SLOW = 70;
+  let fence: WebGLSync | null = null, sent = 0, rest = 0, slow = 0;
+
   const common = ({ pr, u }: Program, s: GuideFrame) => {
     gl.useProgram(pr);
     gl.uniform2f(u.uRes, s.w, s.h); gl.uniform1f(u.uK, s.k); gl.uniform1f(u.uTime, s.t); gl.uniform4fv(u.uFoto, s.foto); gl.uniform2f(u.uBorda, s.borda[0], s.borda[1]); gl.uniform1f(u.uCorre, +s.corre);
@@ -402,6 +410,16 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
       // 256×144 é cerca de 1/40 da tela: acima de 1,2 ms, um quadro inteiro passa de 45 ms (e o primeiro, que prepara a foto, bem mais).
       return cost < 1.2;
     },
+    behind() {
+      const now = performance.now();
+      if (fence) {
+        if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED && !gl.isContextLost()) return now - sent > SLOW;
+        gl.deleteSync(fence); fence = null;
+        slow = now - sent > SLOW ? slow + 1 : 0;
+        rest = slow > 1 ? now + Math.min(now - sent, 500) : 0;
+      }
+      return now < rest;
+    },
     draw(s) {
       if (gl.isContextLost()) return;
       const e = s.e;
@@ -436,6 +454,7 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
         gl.disable(gl.SCISSOR_TEST); gl.uniform1f(u.uAl, e.al);
       }
       if (e.al > .01) sprite(e.x, e.y, 0, 4);
+      if (!fence) { fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); sent = performance.now(); gl.flush(); }
     },
     destroy() {
       gl.deleteTexture(texture); gl.deleteTexture(base); gl.deleteFramebuffer(target); gl.deleteBuffer(quad);
