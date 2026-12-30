@@ -484,7 +484,7 @@ test("Fotos do veículo: leitura segura, até 20 MB, e a mesma preparação na f
   assert.match(prep, /PHOTO_MAX_SOURCE_BYTES = 20 \* 1024 \* 1024/); assert.match(prep, /ImageDecoder/); assert.match(prep, /fullDecodePixelCap/);
   const sheet = readFileSync("src/components/driver/PartnershipStartSheet.tsx", "utf8");
   assert.match(sheet, /preparePhoto\(chosen, \{ maxSide: 1600/); assert.ok(sheet.indexOf("preparePhoto(chosen") < sheet.indexOf("uploadService.uploadImage"), "prepara antes de enviar");
-  assert.match(readFileSync("src/hooks/useVehiclePhoto.ts", "utf8"), /file\.size <= 3 \* 1024 \* 1024/, "foto grande não vira prévia crua");
+  assert.match(readFileSync("src/hooks/useVehiclePhoto.ts", "utf8"), /source\.size <= 3 \* 1024 \* 1024/, "foto grande não vira prévia crua");
   assert.match(readFileSync("qa/config.json", "utf8"), /test-vehicle-photo-prepare\.mjs/, "o teste no Chromium está no QA");
 });
 

@@ -1365,6 +1365,7 @@ function DashboardComponent({
             onCloseMaintenance: () => setMaintenanceMode(null),
           },
     photo: { onLoad: operationPhoto.onImageLoad, onError: operationPhoto.onImageError, src: displayedVehiclePhoto, busy: vehiclePhotoBusy, canEdit: Boolean(vehicle?.id), error: vehiclePhotoError || undefined, pending: vehiclePhotoPending, identity: operationPhoto.identityKey, missing: vehiclePhotoMissing,
+            frames: operationPhoto.frames, onPrepare: operationPhoto.prepare, onApply: operationPhoto.save, onReframe: operationPhoto.reframe,
             inputRef: photoInputRef, onFileSelected: onVehiclePhotoSelected, onPick: () => photoInputRef.current?.click() },
     info: { id: operationInfoId, open: isOperationInfoOpen && operationTab === "info", onOpen: () => { setOperationTab("info"); setOperationInfoScope(currentOperationInfoScope); } },
     results: { open: isOperationInfoOpen && operationTab === "results", onOpen: () => { setOperationTab("results"); setOperationInfoScope(currentOperationInfoScope); } },

@@ -7,9 +7,10 @@ import { uploadService } from "./uploadService";
 import { invalidateRemoteVehiclePhoto, readRemoteVehiclePhotoDetails, writeRemoteVehiclePhoto, type RemoteVehiclePhotoDetails } from "./vehiclePhotoRepository";
 import { vehiclePhotoFailure } from "./vehiclePhotoErrors";
 import { getVehiclePhotoRecord, listPendingVehiclePhotos, putVehiclePhotoRecord, updateVehiclePhotoRecord, VEHICLE_PHOTO_CHANGED, type VehiclePhotoRecord } from "./vehiclePhotoStore";
-import { createVehiclePhotoSync, remotePhotoIsNewer } from "./vehiclePhotoSync";
+import { createVehiclePhotoSync, reframeRecord, remotePhotoIsNewer } from "./vehiclePhotoSync";
 import { downloadPhotoBlob } from "./photoDownload";
 import { preparePhoto } from "../lib/vehiclePhotoPrepare";
+import { photoRevisionBase, withPhotoFrames, type PhotoFrames } from "../lib/vehiclePhotoFrame";
 
 const sync = createVehiclePhotoSync({
   currentUserId: () => isAuthTeardownActive() ? undefined : auth.currentUser?.uid,
@@ -36,7 +37,8 @@ const PHOTO_SIDE = 2560;
  * Foto final (até 2560 px, WebP: menor que isso ela é ampliada e perde nitidez no fundo do Trabalho atual em telas grandes) e miniatura, a partir da foto escolhida (até 20 MB) ou baixada do Storage. A leitura é segura para fotos
  * grandes e para o WebView do Android (veja `lib/vehiclePhotoPrepare.ts`); falhas voltam como `PhotoPrepareError` com mensagem clara.
  */
-async function imageBytes(file: File, preserveOptimized = false): Promise<{ imageDataUrl: string; posterDataUrl: string; contentType: string }> {
+export type VehiclePhotoBytes = { imageDataUrl: string; posterDataUrl: string; contentType: string };
+async function imageBytes(file: File, preserveOptimized = false): Promise<VehiclePhotoBytes> {
   const prepared = await preparePhoto(file, {
     maxSide: PHOTO_SIDE, targetBytes: 1_600_000, poster: { maxWidth: 480, maxHeight: 320, quality: 0.65 },
     keepOriginal: preserveOptimized ? probe => file.size <= 1_800_000 && Math.max(probe.width, probe.height) <= PHOTO_SIDE : undefined,
@@ -45,10 +47,10 @@ async function imageBytes(file: File, preserveOptimized = false): Promise<{ imag
 }
 
 
-function makeRecord(identity: VehiclePhotoIdentity, companyId: string, bytes: Awaited<ReturnType<typeof imageBytes>>): VehiclePhotoRecord {
+function makeRecord(identity: VehiclePhotoIdentity, companyId: string, bytes: VehiclePhotoBytes, frames: PhotoFrames = {}): VehiclePhotoRecord {
   return {
     ...identity, ...bytes, companyId, key: vehiclePhotoKey(identity),
-    revision: crypto.randomUUID(), updatedAt: Date.now(), status: "pending",
+    revision: withPhotoFrames(crypto.randomUUID(), frames), updatedAt: Date.now(), status: "pending",
   };
 }
 
@@ -151,6 +153,12 @@ export const vehiclePhotoService = {
         if (!local.remoteVersion) await putVehiclePhotoRecord({ ...local, remoteVersion: remote.version, remoteUpdatedAt: remote.updatedAt }, local.revision);
         return await getVehiclePhotoRecord(identity);
       }
+      // Só o enquadramento mudou (em outro aparelho): a foto é a mesma, não precisa ser baixada de novo.
+      if (!forceDownload && local?.status === "synced" && !local.needsPublication && local.remoteUrl === remote.url && local.revision !== remote.revision
+        && photoRevisionBase(local.revision) === photoRevisionBase(remote.revision)) {
+        await putVehiclePhotoRecord({ ...local, revision: remote.revision, remoteVersion: remote.version, remoteUpdatedAt: remote.updatedAt }, local.revision);
+        return await getVehiclePhotoRecord(identity);
+      }
       const blob = await downloadPhotoBlob(remote.url);
       let bytes: Awaited<ReturnType<typeof imageBytes>>;
       try { bytes = await imageBytes(new File([blob], "veiculo", { type: blob.type }), true); } catch (error) { throw vehiclePhotoFailure(error, "decode"); }
@@ -165,16 +173,32 @@ export const vehiclePhotoService = {
     loading.set(key, task);
     try { return await task; } finally { loading.delete(key); }
   },
-  async save(identity: VehiclePhotoIdentity, companyId: string, file: File): Promise<VehiclePhotoRecord> {
+  /** Abre e otimiza a foto escolhida sem salvar nada: é a imagem que a pessoa ajusta antes de aplicar. */
+  prepare: (file: File): Promise<VehiclePhotoBytes> => imageBytes(file),
+  /** `source`: o arquivo escolhido ou a foto já preparada. `frames`: posição e zoom escolhidos para o plano de fundo. */
+  async save(identity: VehiclePhotoIdentity, companyId: string, source: File | VehiclePhotoBytes, frames: PhotoFrames = {}): Promise<VehiclePhotoRecord> {
     if (auth.currentUser?.uid !== identity.userId || isAuthTeardownActive()) throw new Error("VEHICLE_PHOTO_SESSION_CHANGED");
     // Tipo, tamanho (até 20 MB) e leitura são conferidos pelo preparo, que olha os bytes e não o `file.type` informado pelo seletor.
-    const record = makeRecord(identity, companyId, await imageBytes(file));
+    const record = makeRecord(identity, companyId, "imageDataUrl" in source ? source : await imageBytes(source), frames);
     if (auth.currentUser?.uid !== identity.userId || isAuthTeardownActive()) throw new Error("VEHICLE_PHOTO_SESSION_CHANGED");
     await putVehiclePhotoRecord(record); // Persist actual bytes BEFORE the network request.
     // Best-effort protection against browser storage eviction. Never block saving.
     void navigator.storage?.persist?.().catch(() => false);
     try { await sync.sync(record); }
     catch (error) { console.warn("[NVU] Foto salva no aparelho; envio pendente:", error); }
+    return await getVehiclePhotoRecord(identity) || record;
+  },
+  /** Muda só a posição e o zoom da foto atual. Os bytes já enviados não são enviados de novo. */
+  async reframe(identity: VehiclePhotoIdentity, companyId: string, frames: PhotoFrames): Promise<VehiclePhotoRecord> {
+    const owner = () => { if (auth.currentUser?.uid !== identity.userId || isAuthTeardownActive()) throw new Error("VEHICLE_PHOTO_SESSION_CHANGED"); };
+    owner();
+    const local = await getVehiclePhotoRecord(identity) || await vehiclePhotoService.load(identity, companyId);
+    owner();
+    if (!local) throw new Error("A foto ainda não foi baixada neste aparelho. Tente novamente com internet.");
+    const record = reframeRecord(local, frames);
+    if (!await putVehiclePhotoRecord(record, local.revision)) throw new Error("A foto do veículo mudou enquanto você ajustava. Confira e tente de novo.");
+    try { await sync.sync(record); }
+    catch (error) { console.warn("[NVU] Ajuste da foto salvo no aparelho; envio pendente:", error); }
     return await getVehiclePhotoRecord(identity) || record;
   },
   sync: sync.sync,

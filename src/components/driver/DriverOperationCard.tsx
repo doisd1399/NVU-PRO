@@ -8,13 +8,25 @@ import { OperationProgressBar } from "../common/OperationProgressBar";
 import { DriverOperationTiming } from "./DriverOperationTiming";
 import { DriverStatusRow } from "./DriverStatusRow";
 
+import type { PhotoFrames } from "../../lib/vehiclePhotoFrame";
+import type { VehiclePhotoBytes } from "../../services/vehiclePhotoService";
+
 export type DriverOperationCardProps = {
   photo: {
     src?: string | null; busy: boolean; canEdit: boolean; error?: string; pending: boolean;
     /** Confirmado que o veículo não tem foto: a própria região da foto vira o aviso para adicioná-la antes de começar. */
     missing?: boolean;
     /** Identidade da foto (motorista, simulador e veículo): mudou, a foto anterior sai na hora. */
-    identity?: string; onLoad?: () => void; onError?: () => void;
+    identity?: string;
+    /** Posição e zoom da foto no plano de fundo do Trabalho atual, por formato de tela. */
+    frames?: PhotoFrames;
+    /** Abre a foto escolhida para a pessoa ajustar antes de salvar. Sem isto, a foto escolhida é salva direto. */
+    onPrepare?: (file: File) => Promise<VehiclePhotoBytes | null>;
+    /** Salva a foto ajustada, com a posição dela. */
+    onApply?: (photo: VehiclePhotoBytes, frames: PhotoFrames) => Promise<boolean>;
+    /** Salva só a nova posição da foto atual. */
+    onReframe?: (frames: PhotoFrames) => Promise<boolean>;
+    onLoad?: () => void; onError?: () => void;
     inputRef: React.Ref<HTMLInputElement>; onFileSelected: (event: React.ChangeEvent<HTMLInputElement>) => void; onPick: () => void;
   };
   info: { id: string; open: boolean; onOpen: () => void };

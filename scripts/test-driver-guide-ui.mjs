@@ -26,11 +26,13 @@ const bundle = await build({ stdin: { sourcefile: "guide-qa.tsx", resolveDir: ro
 import React,{useState} from "react";import {createRoot} from "react-dom/client";import {flushSync} from "react-dom";
 import {DriverGuideCard} from "./src/components/driver/guide/DriverGuideCard";import {GtoWorkModeDialog} from "./src/components/GtoWorkModeDialog";import {playProIntro} from "./src/lib/proIntro";(window as any).__intro=playProIntro;
 window.__events=[];const say=k=>()=>window.__events.push(k);
-function App(){const [s,set]=useState({format:"v",finish:false,busy:false,error:"",missing:false,open:false,maintenance:"",done:4,total:6,name:"BLS - 150",vehicle:"Scania G",trailer:"Bitrem 4 eixos",routes:false,noPro:"",identity:"a",src:${JSON.stringify(photo)}});
+function App(){const [s,set]=useState({format:"v",finish:false,busy:false,error:"",missing:false,open:false,maintenance:"",done:4,total:6,name:"BLS - 150",vehicle:"Scania G",trailer:"Bitrem 4 eixos",routes:false,noPro:"",identity:"a",frames:{},src:${JSON.stringify(photo)}});
 window.__guide=p=>set(c=>({...c,...p}));
 return <main className="nvu-workspace-theme nvu-driver-workspace" data-testid="frame" style={{position:"fixed",inset:0}}>
 <DriverGuideCard format={s.format as any}
- photo={{src:s.src,identity:s.identity,busy:false,canEdit:true,error:s.error,pending:false,missing:s.missing,inputRef:null,onFileSelected:()=>{},onPick:say("pick")} as any}
+ photo={{src:s.src,identity:s.identity,busy:false,canEdit:true,error:s.error,pending:false,missing:s.missing,inputRef:null,onFileSelected:()=>{},onPick:say("pick"),frames:s.frames,
+  onPrepare:async file=>{const src=await new Promise(done=>{const r=new FileReader();r.onload=()=>done(r.result);r.readAsDataURL(file);});return {imageDataUrl:src,posterDataUrl:"",contentType:file.type};},
+  onApply:async(bytes,frames)=>{if(window.__fail){set(c=>({...c,error:"Não foi possível salvar a foto."}));return false;}set(c=>({...c,error:""}));window.__events.push(["apply",frames]);set(c=>({...c,src:bytes.imageDataUrl,frames}));return true;},onReframe:async frames=>{window.__events.push(["reframe",frames]);set(c=>({...c,frames}));return true;}} as any}
  info={{id:"sheet",open:false,onOpen:say("info")}} results={{open:false,onOpen:say("results")} as any} onRoutes={s.routes?say("routes"):undefined}
  finish={s.finish?{heading:"Entregas concluídas!",description:"O servidor confirma as entregas.",label:"Finalizar Operação",disabled:false,onFinish:say("finish")}:null}
  vehicle={{name:s.vehicle,trailer:s.trailer,operationName:s.name,onPaints:say("paints")}}
@@ -213,7 +215,7 @@ async function samePhoto(live, flat) {
       await page.evaluate(dark => { document.documentElement.classList.toggle("dark", dark); window.dispatchEvent(new CustomEvent("nvu:theme-change", { detail: dark ? "dark" : "light" })); }, dark);
       await page.setViewportSize({ width, height }); await set(page, { format }); await page.waitForTimeout(150);
     }
-    const b = await flat.locator(".lg-foto > img").boundingBox();
+    const b = await flat.locator(".lg-jan > img").boundingBox();
     for (const page of [live, flat]) {
       const left = Math.max(0, format === "d" ? width * .55 : b.x), right = Math.min(width, b.x + b.width) - (format === "h" ? width * .5 : 0), top = b.y + b.height * .3, bottom = b.y + b.height * .75;
       shots.push((await page.screenshot({ clip: { x: left, y: top, width: Math.max(80, right - left), height: bottom - top } })).toString("base64"));
@@ -255,7 +257,7 @@ async function changePhoto(page) {
   }
   const other = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 640; c.height = 400; const x = c.getContext("2d"); x.fillStyle = "#c02020"; x.fillRect(0, 0, 640, 400); return c.toDataURL("image/png"); });
   await set(page, { src: other }); await page.waitForTimeout(1500);
-  assert.equal(await page.locator(".lg-foto > img").getAttribute("src"), other, "a foto nova fica no lugar da anterior");
+  assert.equal(await page.locator(".lg-jan > img").getAttribute("src"), other, "a foto nova fica no lugar da anterior");
   // A foto aparece com as cores em que foi anexada, nos dois temas e nos três formatos, só 14% mais escura para a estrela se destacar.
   for (const dark of [true, false]) for (const [format, width, height, x, y] of [["d", 1440, 820, .7, .4], ["v", 412, 800, .5, .38], ["h", 900, 400, .25, .5]]) {
     await page.setViewportSize({ width, height }); await set(page, { format });
@@ -269,7 +271,7 @@ async function changePhoto(page) {
 /** Trocar de veículo ou simulador nunca deixa a foto anterior na tela. */
 async function otherVehicle(page) {
   await set(page, { identity: "b", src: "", missing: false });
-  assert.deepEqual(await page.evaluate(() => { const n = document.querySelector(".nvu-lg"); return [n.dataset.live !== undefined, n.dataset.foto !== undefined, n.querySelectorAll(".lg-foto > img").length]; }), [false, false, 0], "a foto do outro veículo sai na hora");
+  assert.deepEqual(await page.evaluate(() => { const n = document.querySelector(".nvu-lg"); return [n.dataset.live !== undefined, n.dataset.foto !== undefined, n.querySelectorAll(".lg-jan > img").length]; }), [false, false, 0], "a foto do outro veículo sai na hora");
   await set(page, { identity: "a", src: photo });
   await page.waitForSelector(".nvu-lg[data-live]", { state: "attached" });
 }
@@ -296,9 +298,88 @@ async function opening(page) {
   }
   await page.context().close();
 }
-// Duas partes independentes, cada uma no seu limite de tempo da QA: "tela" (formatos, foto, troca de foto e de veículo) e "acoes".
+/** Ajustar a foto antes de aplicar: a prévia é a própria tela, nada muda até "Aplicar" e o fundo aplicado é igual ao que a pessoa viu. */
+const placed = page => page.evaluate(() => { const n = [...document.querySelectorAll(".lg-jan > img")].at(-1).getBoundingClientRect(), j = [...document.querySelectorAll(".lg-jan")].at(-1).getBoundingClientRect(); return [n.x, n.y, n.width, n.height, j.x, j.y, j.width, j.height]; });
+const near = (a, b, room, tag) => a.forEach((v, i) => assert(Math.abs(v - b[i]) <= room, `${tag}: ${a.map(Math.round)} x ${b.map(Math.round)}`));
+async function adjust(page, format, width, height, tall) {
+  const tag = `${format} ${width}x${height}${tall ? " foto em pé" : ""}`, editor = page.getByTestId("photo-adjust"), events = () => page.evaluate(() => window.__events.splice(0));
+  await page.setViewportSize({ width, height }); await set(page, { format, src: photo, frames: {} }); await page.waitForTimeout(200);
+  const file = tall ? { name: "alta.png", mimeType: "image/png", buffer: Buffer.from(await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 600; c.height = 1000; const g = c.getContext("2d"); for (let i = 0; i < 10; i++) { g.fillStyle = `hsl(${i * 36} 70% 45%)`; g.fillRect(0, i * 100, 600, 100); } return c.toDataURL("image/png").split(",")[1]; }), "base64") } : "scripts/fixtures/central-management/vehicle.jpg";
+  const choose = async () => { await page.locator(".nvu-lg input[type=file]").setInputFiles(file); await editor.waitFor(); await page.waitForTimeout(260); };
+  const before = await placed(page); await events();
+  await choose();
+  // Tudo na tela, sem corte, com área de toque, e o painel fora da área em que a foto é ajustada (no computador ele fica no canto).
+  const look = await page.evaluate(() => { const box = n => { const b = n.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }, q = s => document.querySelector(s);
+    return { mark: box(q(".lg-aj-marca")), panel: box(q(".lg-aj-pn")), title: box(q(".lg-nome")), shown: getComputedStyle(q(".lg-op")).opacity, small: [...document.querySelectorAll(".lg-aj-pn button")].filter(n => n.offsetHeight < 38 || n.scrollWidth > n.clientWidth + 1).map(n => n.innerText), kids: [...document.querySelectorAll(".lg-aj-pn > *")].map(box), hidden: getComputedStyle(q(".lg-go:not(.lg-aj *)").closest(".lg-bt") || q(".lg-pg")).opacity }; });
+  const inside = b => b[0] >= -1 && b[1] >= -1 && b[2] <= width + 1 && b[3] <= height + 1;
+  assert(inside(look.mark) && inside(look.panel) && look.kids.every(b => inside(b) && b[3] <= look.panel[3] + 1), `${tag}: ${JSON.stringify(look)}`); assert.deepEqual(look.small, [], tag); assert.equal(look.hidden, "0", tag);
+  assert(look.mark[2] - look.mark[0] > width * .5 && look.mark[3] - look.mark[1] > height * .22, `área visível ${tag}: ${look.mark}`);
+  if (format === "v") assert(look.mark[3] <= look.title[1] + 2 && look.title[3] <= look.panel[1] && look.shown === "1", `nome da operação à vista ${tag}`);
+  if (format === "h") assert(look.mark[2] <= look.panel[0] + 8, `painel ao lado da foto ${tag}`);
+  const [cx, cy] = [(look.mark[0] + look.mark[2]) / 2, (look.mark[1] + look.mark[3]) / 2];
+  // A foto acompanha o dedo, ponto por ponto, e nunca deixa lado vazio.
+  const covered = b => { assert(b[0] <= b[4] + 1 && b[0] + b[2] >= b[4] + b[6] - 1, `sem lado vazio ${tag}: ${b.map(Math.round)}`); if (format !== "v") assert(b[1] <= b[5] + 1 && b[1] + b[3] >= b[5] + b[7] - 1, `sem alto ou pé vazio ${tag}`); };
+  covered(await placed(page));
+  await page.mouse.move(cx, cy); await page.mouse.wheel(0, -400); await page.waitForTimeout(240); const start = await placed(page);
+  await page.mouse.down(); await page.mouse.move(cx + 12, cy + 7, { steps: 3 }); const moving = await placed(page); await page.mouse.up();
+  near(moving.slice(0, 4), [start[0] + 12, start[1] + 7, start[2], start[3]], 1.2, `arraste ${tag}`);
+  await page.waitForTimeout(700); near((await placed(page)).slice(0, 4), moving.slice(0, 4), 1.2, `soltar não desloca ${tag}`);
+  await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + 4000, cy + 4000, { steps: 2 }); await page.mouse.up(); await page.waitForTimeout(260); covered(await placed(page));
+  const slider = page.getByRole("slider", { name: "Zoom da foto" }), zoom = async () => Number(await slider.inputValue());
+  const was = await zoom(); await page.getByRole("button", { name: "Aproximar" }).click(); await settle(page); assert(await zoom() > was, `botão + ${tag}`); await page.getByRole("button", { name: "Afastar" }).click();
+  await page.getByTestId("photo-adjust-area").focus(); const left = (await placed(page))[0]; await page.keyboard.press("ArrowLeft"); assert((await placed(page))[0] < left - 8, `teclado ${tag}`);
+  await slider.evaluate(n => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(n, n.min); n.dispatchEvent(new Event("input", { bubbles: true })); }); await page.waitForTimeout(260);
+  const far = await placed(page); assert(far[0] <= Math.max(0, far[4]) + 1 && far[0] + far[2] >= Math.min(width, far[4] + far[6]) - 1, `afastada ainda cobre a largura ${tag}`); if (format === "v") assert(far[2] <= width + 2, `afastada mostra a largura inteira ${tag}: ${far}`);
+  // Cancelar: a foto e a posição de antes voltam, e nada é salvo.
+  await page.getByRole("button", { name: "Cancelar" }).click(); await editor.waitFor({ state: "detached" }); await page.waitForTimeout(120);
+  assert.deepEqual(await events(), [], `cancelar não salva ${tag}`); near(await placed(page), before, .6, `cancelar devolve a foto ${tag}`); assert.equal(await page.locator(".lg-jan > img").getAttribute("src"), photo);
+  // Aplicar: salva a foto com a posição, e do ajuste para o fundo nenhum quadro mostra a foto em outro lugar.
+  await choose(); await page.mouse.move(cx, cy); await page.mouse.wheel(0, -300); await page.mouse.down(); await page.mouse.move(cx + 30, cy + 12, { steps: 3 }); await page.mouse.up(); await page.waitForTimeout(700);
+  const seen = await placed(page), chosen = await page.locator(".lg-foto.is-nova .lg-jan > img").getAttribute("src");
+  await page.evaluate(() => { window.__seen = false; const frames = window.__frames = []; const end = performance.now() + 900; const look = () => { frames.push([...document.querySelectorAll(".lg-foto")].filter(n => getComputedStyle(n).opacity !== "0").map(n => { const i = n.querySelector(".lg-jan > img"), b = i.getBoundingClientRect(); return [b.x, b.y, b.width, b.height, i.currentSrc.length]; }).at(-1)); if (performance.now() < end || frames.length < 8) requestAnimationFrame(look); else window.__seen = true; }; requestAnimationFrame(look); });
+  await page.getByTestId("photo-adjust-apply").click(); await editor.waitFor({ state: "detached" }); await page.waitForFunction(() => window.__seen);
+  const frames = await page.evaluate(() => window.__frames); assert(frames.every(f => f && f[4] === chosen.length), `a foto escolhida em todos os quadros ${tag}: ${chosen.length} ${JSON.stringify(frames)}`); for (const f of frames) near(f.slice(0, 4), seen.slice(0, 4), 1.2, `aplicar não desloca ${tag}`);
+  const [saved] = await events(); assert.equal(saved[0], "apply"); assert.deepEqual(Object.keys(saved[1]), [format]); assert.equal(await page.locator(".lg-foto").count(), 1); assert.equal(await page.locator(".lg-jan > img").getAttribute("src"), chosen);
+  // Ajustar de novo a foto que já está no fundo parte de onde ela está; só a posição é salva.
+  await page.waitForSelector(".nvu-lg[data-live]", { state: "attached" }); await page.mouse.click(...(format === "d" ? [width * .7, height * .4] : format === "v" ? [width * .5, height * .38] : [width * .25, height * .55])); await page.waitForTimeout(320);
+  const chips = await page.evaluate(() => { const box = q => document.querySelector(q).getBoundingClientRect(), a = [...document.querySelectorAll(".lg-topo .lg-exb")].map(n => n.getBoundingClientRect()), t = box(".lg-nome"); return a.every((b, i) => b.left >= 0 && b.right <= innerWidth && b.height >= 34 && (!i || a[i - 1].right <= b.left) && !(b.left < t.right && b.right > t.left && b.top < t.bottom && b.bottom > t.top)); });
+  if (process.env.NVU_SHOTS) await page.screenshot({ path: path.join(process.env.NVU_SHOTS, `botoes-${format}-${width}.png`) });
+  assert(chips, `Ajustar, Trocar foto e Explorar cabem lado a lado ${tag}`);
+  await page.getByTestId("vehicle-photo-adjust").click(); await editor.waitFor(); await page.waitForTimeout(200); near(await placed(page), seen, 1.2, `reabrir mantém a posição ${tag}`);
+  await page.keyboard.press("ArrowRight"); await page.waitForTimeout(240); await page.getByTestId("photo-adjust-apply").click(); await editor.waitFor({ state: "detached" });
+  const [again] = await events(); assert.equal(again[0], "reframe"); assert.notDeepEqual(again[1], saved[1]);
+}
+/** Dois dedos aproximam em volta do ponto entre eles; girar a tela no meio do ajuste guarda os dois formatos; falha ao salvar volta ao ajuste. */
+async function gestures(page) {
+  await page.setViewportSize({ width: 412, height: 800 }); await set(page, { format: "v", src: photo, frames: {} }); await page.waitForTimeout(200);
+  const editor = page.getByTestId("photo-adjust"), fixture = "scripts/fixtures/central-management/vehicle.jpg", touch = await page.context().newCDPSession(page);
+  const fingers = (type, points) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  await page.locator(".nvu-lg input[type=file]").setInputFiles(fixture); await editor.waitFor(); await page.waitForTimeout(260);
+  const a = await placed(page); await fingers("touchStart", [[166, 260], [246, 260]]); for (const d of [10, 20, 30, 40]) await fingers("touchMove", [[166 - d, 260], [246 + d, 260]]); await page.waitForTimeout(80); const b = await placed(page); await fingers("touchEnd", []);
+  assert(Math.abs(b[2] / a[2] - 2) < .06, `pinça dobra o tamanho: ${b[2] / a[2]}`); assert(Math.abs((206 - b[0]) / b[2] - (206 - a[0]) / a[2]) < .01, "o ponto entre os dedos fica parado");
+  await page.waitForTimeout(260); await page.setViewportSize({ width: 900, height: 400 }); await set(page, { format: "h" }); await page.waitForTimeout(300); assert.equal(await editor.count(), 1, "girar não fecha o ajuste");
+  await page.evaluate(() => { window.__fail = true; }); await page.getByTestId("photo-adjust-apply").click(); await page.waitForTimeout(500);
+  assert.equal(await editor.count(), 1, "falha ao salvar volta ao ajuste"); assert.match(await page.locator(".lg-aj [role=alert]").innerText(), /salvar/); assert.deepEqual(await page.evaluate(() => window.__events.splice(0)), []);
+  await page.evaluate(() => { window.__fail = false; }); await page.getByTestId("photo-adjust-apply").click(); await editor.waitFor({ state: "detached" });
+  const [saved] = await page.evaluate(() => window.__events.splice(0)); assert.deepEqual(Object.keys(saved[1]).sort(), ["h", "v"]); assert(saved[1].v.z > 1.5, "o zoom feito em pé continua valendo");
+  // Outra foto no meio do ajuste começa do enquadramento dela, e outro veículo fecha o ajuste.
+  await page.locator(".nvu-lg input[type=file]").setInputFiles(fixture); await editor.waitFor(); await page.waitForTimeout(200); const fresh = await placed(page);
+  await page.getByRole("button", { name: "Aproximar" }).click(); await page.locator(".nvu-lg input[type=file]").setInputFiles(fixture); await page.waitForTimeout(500); near(await placed(page), fresh, 1, "a foto nova não herda a posição da outra");
+  await set(page, { identity: "b", src: "", missing: false }); assert.equal(await editor.count(), 0); assert.equal(await page.locator(".lg-jan").count(), 0, "o ajuste não passa para outro veículo");
+}
+// Três partes independentes, cada uma no seu limite de tempo da QA: "tela" (formatos, foto, troca de foto e de veículo), "acoes" e "ajuste".
 const part = process.argv[2] || "";
 const parts = {
+  async ajuste() {
+    const pages = await Promise.all([open(false), open(false), open(false)]);
+    await Promise.all([[["v", 412, 800], ["v", 360, 640]], [["h", 900, 400], ["h", 740, 360]], [["d", 1440, 820], ["d", 1280, 690]]].map(async (sizes, i) => { for (const size of sizes) await adjust(pages[i], ...size, false); await adjust(pages[i], ...sizes[0], true); }));
+    await gestures(pages[0]);
+    // O fundo ajustado é o mesmo com e sem a cena 3D.
+    const [live, flat] = [pages[1], await open(true)], frames = { v: { x: .45, y: .5, z: 1.5 }, h: { x: .42, y: .55, z: 1.6 }, d: { x: .5, y: .5, z: 1.4 } };
+    for (const page of [live, flat]) await set(page, { src: photo, frames });
+    await samePhoto(live, flat);
+    return "em pé, deitado e computador: mover, aproximar, cancelar, aplicar sem deslocar, reajustar, dois dedos, girar, falha ao salvar, outra foto e cena igual à prévia";
+  },
   async tela() {
     const [live, flat] = await Promise.all([open(false), open(true)]);
     await Promise.all([layouts(live, false), layouts(flat, true)]);

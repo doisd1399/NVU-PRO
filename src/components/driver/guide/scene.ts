@@ -16,6 +16,7 @@ uniform sampler2D T;uniform vec2 uRes;uniform float uK,uTime,uLod;
 uniform vec4 uFoto;           // x,y,w,h da foto na tela
 uniform vec4 uClear;          // x0,x1: onde a foto surge na horizontal; y1: fim do reflexo; w: altura do véu do topo (negativa: escuro nos dois temas)
 uniform float uCorre;         // 1: a foto corre na tela, contas mais leves
+uniform vec2 uFaixa;          // parte da altura da foto que aparece (0,1: inteira); o resto ficou fora no ajuste da pessoa
 uniform vec2 uBorda;          // faixas em que o alto e o pé da foto se dissolvem (0: sem dissolver)
 uniform vec2 uDia;uniform vec3 uWipe; // tema de/para e o círculo de luz da troca
 uniform float uFoco;          // 0 nítido .. 1 desfocado (escolha do modo)
@@ -38,12 +39,14 @@ float dia(vec2 p){float r=length(p-uWipe.xy);return mix(uDia.x,uDia.y,SS(uWipe.z
 /* cor crua do lugar em p: x fora da foto espelha e desfoca. Em cima e embaixo a foto se dissolve na própria cor da borda, muito
    desfocada e esticada: não há linha onde ela acaba nem imagem repetida ao contrário. */
 float kB;vec3 cB;
+float naFaixa(float y){return (y-uFaixa.x)/(uFaixa.y-uFaixa.x);}
+float daFaixa(float y){return mix(uFaixa.x,uFaixa.y,y);}
 float pe(float y){return uBorda.y>0.?SS(1.-uBorda.y,1.+uBorda.y*.3,y):SS(1.,1.012,y);}
 vec3 lugar(vec2 p,float l,out float chao){
   vec2 uv=(p-uFoto.xy)/uFoto.zw;float ox=max(max(-uv.x,uv.x-1.),0.);l+=SS(0.,.2,ox)*5.;
-  chao=pe(uv.y);float a=uBorda.x-uv.y,b=uv.y-1.+uBorda.y;kB=max(uBorda.x>0.?SS(0.,uBorda.x,a):step(uv.y,0.),uBorda.y>0.?SS(0.,uBorda.y,b):step(1.,uv.y));
-  vec3 c=vec3(0);if(kB<1.)c=foto(clamp(uv,vec2(-9.,.004),vec2(9.,.996)),l);cB=c;
-  if(kB>0.){float v=a>0.?.07+a*.125:.93-max(b,0.)*.125;cB=vec3(0);
+  float y=naFaixa(uv.y);chao=pe(y);float a=uBorda.x-y,b=y-1.+uBorda.y;kB=max(uBorda.x>0.?SS(0.,uBorda.x,a):step(y,0.),uBorda.y>0.?SS(0.,uBorda.y,b):step(1.,y));
+  vec3 c=vec3(0);if(kB<1.)c=foto(clamp(uv,vec2(-9.,daFaixa(.004)),vec2(9.,daFaixa(.996))),l);cB=c;
+  if(kB>0.){float v=daFaixa(a>0.?.07+a*.125:.93-max(b,0.)*.125);cB=vec3(0);
     if(uCorre>.5)cB=(foto(vec2(uv.x-.13,v),7.)+foto(vec2(uv.x,v),7.)*2.+foto(vec2(uv.x+.13,v),7.))*.25;
     else{for(int i=-3;i<=3;i++){float x=float(i)*.067;cB+=foto(vec2(uv.x+x,v),6.4)*exp(-x*x/.0173);}cB/=3.445;}c=mix(c,cB,kB);}
   return c;}
@@ -84,21 +87,21 @@ vec4 sobre(vec3 B,vec3 S){B=clamp(sqrt(max(B,0.)),0.,1.);S=clamp(sqrt(max(S,0.))
   return vec4(clamp(S-B*(1.-a),0.,a),a);}
 void main(){
   vec2 p=vec2(gl_FragCoord.x,uRes.y*uK-gl_FragCoord.y)/uK,p0=p;
-  if(uVeu<=0.&&uModo!=1&&uOnda.w<=.001&&uRas<=.004&&uFarol.y<=.001&&length(p-uS.xy)>uSR*3.4&&(p.y<uFoto.y+uFoto.w-70.||abs(p.x-uS.x)>(uS.z*1.6+16.)*2.6)){o=vec4(0);return;}
+  if(uVeu<=0.&&uModo!=1&&uOnda.w<=.001&&uRas<=.004&&uFarol.y<=.001&&length(p-uS.xy)>uSR*3.4&&(p.y<uFoto.y+uFoto.w*uFaixa.y-70.||abs(p.x-uS.x)>(uS.z*1.6+16.)*2.6)){o=vec4(0);return;}
   float D=dia(p),an=0.;
   if(uOnda.w>.001){an=exp(-qd((length(p-uOnda.xy)-uOnda.z)/26.))*uOnda.w;p+=normalize(p-uOnda.xy+.01)*an*-16.;}
-  float ch;vec2 uv=(p-uFoto.xy)/uFoto.zw;
+  float ch;vec2 uv=(p-uFoto.xy)/uFoto.zw;float uy=naFaixa(uv.y),sol=uFoto.y+uFoto.w*uFaixa.y;
   float vx=mix(SS(uClear.x,uClear.y,p.x),1.,uExp);
   float lente=0.;if(uLente>.001){lente=SS(1.,-1.,caixa(p,uWin,20.));vec2 wf=uWin.xy+uWin.zw-p;lente*=SS(0.,uWinF.x,wf.x)*SS(0.,uWinF.y,wf.y);}
   float des=max(uFoco*4.2,uLente*(1.-lente)*4.6)+SS(0.,.05,-uv.x)*(1.-uLente)*3.5; // a foto fica nítida inteira; só o espelhado fora dela desfoca
-  vec3 cru;if(uModo==2&&uv.y<1.){ch=pe(uv.y);cru=texelFetch(uBase,ivec2(gl_FragCoord.xy),0).rgb;cru*=cru;}else{
+  vec3 cru;if(uModo==2&&uy<1.){ch=pe(uy);cru=texelFetch(uBase,ivec2(gl_FragCoord.xy),0).rgb;cru*=cru;}else{
   cru=lugar(p,des,ch);
   /* nitidez: devolve o detalhe que a ampliação da foto apaga; some onde a cena está desfocada */
-  float nit=uNit*SS(.5,.0,des);if(nit>.01&&uv.y<1.&&uv.y>.012&&uv.x>0.&&uv.x<1.){if(uLod<.01&&des<.01)cru=nitida(uv);vec3 a=sqrt(cru);a=max(a+clamp(a-sqrt(foto(uv,1.15)),-.12,.12)*nit,0.);cru=mix(a*a,cB,kB);}}
+  float nit=uNit*SS(.5,.0,des);if(nit>.01&&uy<1.&&uy>.012&&uv.x>0.&&uv.x<1.){if(uLod<.01&&des<.01)cru=nitida(uv);vec3 a=sqrt(cru);a=max(a+clamp(a-sqrt(foto(uv,1.15)),-.12,.12)*nit,0.);cru=mix(a*a,cB,kB);}}
   if(uModo==1){o=vec4(sqrt(cru),1.);return;}
   /* A foto do motorista aparece como ele anexou, só um pouco mais escura (o mesmo tanto da página) para a estrela se destacar.
      O clima da cena só entra no chão, logo abaixo dela. */
-  float solo=max(ch,SS(uFoto.y+uFoto.w-90.,uFoto.y+uFoto.w,p.y)*(1.-uExp));
+  float solo=max(ch,SS(sol-90.,sol,p.y)*(1.-uExp));
   vec3 c=cru,lz=vec3(0);if(solo>0.)c=mix(cru,clima(cru,D),solo);c*=mix(SOMBRA*SOMBRA,1.,ch); // lz: só a luz da estrela e dos faróis
   float mol;
   vec3 bg=mix(uBgN,uBgD,D);
@@ -117,16 +120,15 @@ void main(){
   if(uFarol.y>.001){float fx=p.x-uFarol.x;float fa=SS(0.,-90.,fx)*uFarol.y,fb=exp(-qd(fx/70.))*uFarol.y;
   lz+=cru*(fa*.34+fb*.55)*mix(1.,.25,D)*(1.-ch*.5)+vec3(.55,1.,.97)*fb*.05;}
   /* chão: a cor do piso que se perde e um clarão suave da estrela nele */
-  float sol=uFoto.y+uFoto.w;
-  if(ch>0.){vec3 piso=mix(foto(vec2(uv.x,.985),5.5)*vec3(.09,.13,.145),bg*1.0,D*.9);
-  float me=SS(0.,.30,uv.y-1.);mol=mix(mix(.86,.97,D),mix(.50,.18,D),me);c=mix(c,c*mol+piso*(1.-mol),ch);lz*=mix(1.,mol,ch);}
+  if(ch>0.){vec3 piso=mix(foto(vec2(uv.x,daFaixa(.985)),5.5)*vec3(.09,.13,.145),bg*1.0,D*.9);
+  float me=SS(0.,.30,uy-1.);mol=mix(mix(.86,.97,D),mix(.50,.18,D),me);c=mix(c,c*mol+piso*(1.-mol),ch);lz*=mix(1.,mol,ch);}
   if(p.y>sol-70.){
   float ris=exp(-qd((p.x-uS.x)/(uS.z*1.6+16.)))*exp(-max(p.y-sol,0.)/(uSR*.7))*SS(sol-70.,sol+50.,p.y)*exp(-qd((uS.y-sol)/80.));
   lz+=vec3(.35,.98,.92)*ris*uSI*mix(.05,.02,D);}
   /* de dia o chão continua por baixo do texto, como à noite: em vez de sumir, ele clareia (o texto é escuro) */
   vD=D;vBg=bg;vLen=lente;vFim=mix(SS(uClear.z,sol-4.,p.y),1.,uExp);vVis=mix(mix(.10,1.,vx),1.,uExp);vEsc=step(uClear.w,0.);float dt=D*(1.-vEsc);
   vLei=SS(uTxt-mix(70.,64.,vEsc),uTxt+mix(8.,44.,vEsc),p.y)*D*(1.-uExp)*(1.-uLente);
-  float ini=(1.-uLente)*max(uFoto.y-45.,0.),alto=clamp(1.-(p.y-ini)/max(abs(uClear.w)*mix(mix(1.5,1.75,vEsc),1.3,dt)-ini,60.),0.,1.);vTopo=alto*alto*(3.-2.*alto)*mix(.93,.92,min(uFoco*3.2,1.))*(1.-uExp*.45)*(1.-lente);
+  float ini=(1.-uLente)*max(uFoto.y+uFoto.w*uFaixa.x-45.,0.),alto=clamp(1.-(p.y-ini)/max(abs(uClear.w)*mix(mix(1.5,1.75,vEsc),1.3,dt)-ini,60.),0.,1.);vTopo=alto*alto*(3.-2.*alto)*mix(.93,.92,min(uFoco*3.2,1.))*(1.-uExp*.45)*(1.-lente);
   vPe=1.-.48*SS(uTxt+8.,uTxt+64.,p.y)*(1.-D)*(1.-uExp)*(1.-uFoco);
   vec3 B=uVeu<1.?veus(c):vec3(0),S;c=veus(c+lz);S=c;
   /* rastro */
@@ -246,6 +248,8 @@ export type GuideFrame = {
   onda: number[]; farol: number[]; vel: number; exp: number; tr: number[]; espelho: number;
   /** Faixas em que o alto e o pé da foto se dissolvem, em fração da altura dela. */
   borda: number[];
+  /** Começo e fim da parte da foto que aparece na altura, em fração dela. */
+  faixa: number[];
   /** A foto está correndo na tela: nitidez extra e relevo não aparecem e custam caro. */
   corre: boolean;
   /** 0: só a estrela e a luz, sobre a foto da página; 1: a cena inteira. */
@@ -330,7 +334,7 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
   const base = gl.createTexture(), target = gl.createFramebuffer();
   let baseKey = "", lastKey = "", photoVersion = 0, baseSize = "";
   const still = (s: GuideFrame) => {
-    const key = s.onda[3] > .001 ? "" : [canvas.width, canvas.height, photoVersion, s.lente, s.foco, ...s.borda, ...s.foto, ...s.win, ...s.winF].map(v => Math.round(v * 200)).join();
+    const key = s.onda[3] > .001 ? "" : [canvas.width, canvas.height, photoVersion, s.lente, s.foco, ...s.borda, ...s.faixa.map(v => v * 40), ...s.foto, ...s.win, ...s.winF].map(v => Math.round(v * 200)).join();
     const same = Boolean(key) && key === lastKey; lastKey = key;
     if (!same) return 0;
     if (key === baseKey) return 2;
@@ -359,7 +363,7 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
 
   const common = ({ pr, u }: Program, s: GuideFrame) => {
     gl.useProgram(pr);
-    gl.uniform2f(u.uRes, s.w, s.h); gl.uniform1f(u.uK, s.k); gl.uniform1f(u.uTime, s.t); gl.uniform4fv(u.uFoto, s.foto); gl.uniform2f(u.uBorda, s.borda[0], s.borda[1]); gl.uniform1f(u.uCorre, +s.corre);
+    gl.uniform2f(u.uRes, s.w, s.h); gl.uniform1f(u.uK, s.k); gl.uniform1f(u.uTime, s.t); gl.uniform4fv(u.uFoto, s.foto); gl.uniform2f(u.uBorda, s.borda[0], s.borda[1]); gl.uniform2f(u.uFaixa, s.faixa[0], s.faixa[1]); gl.uniform1f(u.uCorre, +s.corre);
     gl.uniform1f(u.uLod, Math.max(0, Math.log2(photoWidth / (s.foto[2] * s.k)) - .35));
     gl.uniform2fv(u.uDia, s.dia); gl.uniform3fv(u.uWipe, s.wipe);
     for (const name in COLORS) if (u[name]) gl.uniform3fv(u[name], COLORS[name]);

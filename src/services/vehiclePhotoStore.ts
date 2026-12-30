@@ -1,3 +1,4 @@
+import { readPhotoFrames, type PhotoFrames } from "../lib/vehiclePhotoFrame";
 import { belongsToVehiclePhoto, vehiclePhotoKey, type VehiclePhotoIdentity } from "../lib/vehiclePhotoIdentity";
 
 export const VEHICLE_PHOTO_DB = "nvu-vehicle-photos-v2";
@@ -38,6 +39,8 @@ export interface VehiclePhotoRecord extends VehiclePhotoIdentity {
   remoteUpdatedAt?: number;
   needsPublication?: boolean;
   offlinePinned?: boolean;
+  /** Pendente só pela posição e zoom: a foto em si já está publicada. */
+  reframed?: boolean;
   status: "pending" | "synced";
   failure?: { stage: "upload" | "publish"; code: string; attempts: number; at: number };
   updatedAt: number;
@@ -80,11 +83,11 @@ async function transaction<T>(mode: IDBTransactionMode, execute: (store: IDBObje
   } finally { db.close(); }
 }
 
-export function readVehiclePhotoPoster(identity: VehiclePhotoIdentity): { src: string; pending: boolean } | null {
+export function readVehiclePhotoPoster(identity: VehiclePhotoIdentity): { src: string; pending: boolean; frames: PhotoFrames } | null {
   try {
     const poster = JSON.parse(localStorage.getItem(POSTER_PREFIX + vehiclePhotoKey(identity)) || "null");
     return belongsToVehiclePhoto(poster, identity) && /^data:image\//.test(poster?.posterDataUrl || "")
-      ? { src: poster.posterDataUrl, pending: poster.status === "pending" || Boolean(poster.needsPublication) } : null;
+      ? { src: poster.posterDataUrl, pending: poster.status === "pending" || Boolean(poster.needsPublication), frames: readPhotoFrames(poster.revision) } : null;
   } catch { return null; }
 }
 

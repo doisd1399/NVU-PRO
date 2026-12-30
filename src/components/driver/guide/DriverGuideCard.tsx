@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowLeft, Camera, ChartNoAxesColumnIncreasing, Clock, Download, ImagePlus, Info, MapPin, Navigation } from "lucide-react";
+import { ArrowLeft, Camera, ChartNoAxesColumnIncreasing, Clock, Download, ImagePlus, Info, MapPin, Move, Navigation } from "lucide-react";
 import "./DriverGuide.css";
 import guideStar from "../../../assets/guide-star.webp";
 import { CachedImage } from "../../common/CachedImage";
@@ -7,7 +7,10 @@ import { PageBack } from "../../common/BackStep";
 import { useTheme } from "../../../hooks/useTheme";
 import type { DriverOperationCardProps } from "../DriverOperationCard";
 import { registerProIntro } from "../../../lib/proIntro";
-import { createGuideStage, type GuideFormat, type GuideScreen, type GuideStage, type GuideState } from "./stage";
+import type { PhotoFrames } from "../../../lib/vehiclePhotoFrame";
+import { GuideAdjust } from "./GuideAdjust";
+import type { VehiclePhotoBytes } from "../../../services/vehiclePhotoService";
+import { createGuideStage, type GuideEdit, type GuideFormat, type GuideScreen, type GuideStage, type GuideState } from "./stage";
 
 export type DriverGuideCardProps = Omit<DriverOperationCardProps, "layout" | "side"> & {
   format: GuideFormat;
@@ -23,6 +26,9 @@ export type DriverGuideCardProps = Omit<DriverOperationCardProps, "layout" | "si
 
 /** O ícone de "Explorar" do desenho aprovado: a luz que acende a cena. */
 const Glow = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /><circle cx="12" cy="12" r="3" /></svg>;
+
+/** Foto em ajuste. `bytes`: recém-escolhida, ainda não salva. `done`: aplicada, esperando a imagem da página assumir o lugar. */
+type Draft = { src: string; ratio: number; identity: string; bytes: VehiclePhotoBytes | null; done: boolean };
 
 /** Até 24 entregas, um trecho para cada; acima disso, 24 trechos proporcionais. */
 const MAX_SEGMENTS = 24;
@@ -48,6 +54,34 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
     return () => window.clearTimeout(timer);
   }, [editing]);
   React.useEffect(() => { setEditing(false); }, [screen, photo.src, paused]);
+
+  // Ajuste da foto: a pessoa vê, move e aproxima a foto no lugar em que ela vai ficar. Nada é salvo antes de "Aplicar".
+  const [draft, setDraft] = React.useState<Draft | null>(null), [opening, setOpening] = React.useState(false);
+  const [edit, setEdit] = React.useState<GuideEdit | null>(null), base = React.useRef<HTMLImageElement>(null), wantedIdentity = React.useRef(photo.identity || ""), frames = React.useRef<PhotoFrames>({});
+  wantedIdentity.current = photo.identity || "";
+  const alive = React.useRef(true);
+  React.useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const adjusting = Boolean(draft && !draft.done), working = photo.busy || opening;
+  const beginAdjust = async (src: string, bytes: VehiclePhotoBytes | null) => {
+    const identity = wantedIdentity.current, image = new Image();
+    image.src = src;
+    await image.decode();
+    if (!alive.current || identity !== wantedIdentity.current) return;
+    const ratio = image.naturalWidth / image.naturalHeight;
+    if (bytes) stage.current?.know(src, ratio);
+    frames.current = bytes ? {} : { ...photo.frames };
+    setExploring(false); setEditing(false); setDraft({ src, ratio, identity, bytes, done: false });
+  };
+  const onChosen = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (!photo.onPrepare || !photo.onApply) { photo.onFileSelected(event); return; }
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setOpening(true);
+    try { const bytes = await photo.onPrepare(file); if (bytes && alive.current) await beginAdjust(bytes.imageDataUrl, bytes); }
+    catch { /* o motivo já aparece no aviso da foto */ }
+    finally { if (alive.current) setOpening(false); }
+  };
   const onScene = (event: React.MouseEvent) => {
     const target = event.target as Element;
     if (screen !== "casa" || !photo.src || target.closest("button, a, input, label, [role], .lg-avisos, .lg-rod")) return;
@@ -66,7 +100,7 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
   // Entrega nova com a tela aberta: a estrela percorre o trecho e só então ele acende.
   const [shown, setShown] = React.useState({ key: progress.replayKey, done: progress.done });
   const done = shown.key === progress.replayKey ? Math.min(shown.done, progress.done) : progress.done;
-  const state: GuideState = { format, screen, day: theme === "light", total: progress.total, done, busy: timing.busy, paused };
+  const state: GuideState = { format, screen, day: theme === "light", total: progress.total, done, busy: timing.busy, paused: paused || adjusting };
   const latest = React.useRef(state);
   latest.current = state;
 
@@ -76,12 +110,13 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
     page?.setAttribute("data-nvu-guide", "");
     document.documentElement.dataset.nvuLg = latest.current.format;
     window.dispatchEvent(new Event("nvu:profile-chrome"));
-    const current = createGuideStage(host, inner.current!, latest.current, photo.src || "");
+    const current = createGuideStage(host, inner.current!, latest.current, photo.src || "", photo.frames?.[latest.current.format] || null);
     stage.current = current;
     return () => { stage.current = null; current.destroy(); page?.removeAttribute("data-nvu-guide"); delete document.documentElement.dataset.nvuLg; window.dispatchEvent(new Event("nvu:profile-chrome")); setExploring(false); setDeparting(false); };
   }, []);
   React.useLayoutEffect(() => { document.documentElement.dataset.nvuLg = format; }, [format]);
   React.useLayoutEffect(() => { stage.current?.sync(state); });
+  React.useLayoutEffect(() => { stage.current?.frame(photo.frames?.[format] || null); }, [photo.frames, format]);
 
   // O fundo é sempre a foto do veículo desta operação: ao trocar de veículo ou simulador, a anterior sai na hora.
   const src = photo.src || "", identity = photo.identity || "", lastIdentity = React.useRef(identity), swapping = React.useRef(false);
@@ -94,6 +129,36 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
     const timer = window.setTimeout(() => stage.current?.photo(""), 1500);
     return () => window.clearTimeout(timer);
   }, [src, identity, photo.missing]);
+
+  // Depois dos efeitos da foto: quando a tela de ajuste termina, a cena já conhece a foto e a posição novas.
+  React.useLayoutEffect(() => {
+    if (!draft || draft.done) return;
+    const own = frames.current, next = stage.current!.edit(draft.ratio, own[format] || null);
+    setEdit(next);
+    // Girou a tela no meio do ajuste: o que foi escolhido em cada formato continua valendo.
+    return () => { own[format] = next.value(); };
+  }, [draft, format]);
+  React.useLayoutEffect(() => {
+    if (!draft) { edit?.end(); setEdit(null); return; }
+    if (draft.identity !== (photo.identity || "")) { setDraft(null); return; }
+    if (!draft.done) return;
+    // Aplicada: a foto em ajuste só sai quando a da página, já no mesmo lugar, estiver pronta para aparecer.
+    if (photo.src !== draft.src) { if (!photo.busy) setDraft(null); return; }
+    let current = true;
+    edit?.end();
+    const timer = window.setTimeout(() => { if (current) setDraft(null); }, 2500);
+    void Promise.resolve(base.current?.decode()).catch(() => {}).then(() => requestAnimationFrame(() => requestAnimationFrame(() => { if (current) setDraft(null); })));
+    return () => { current = false; window.clearTimeout(timer); };
+  }, [draft, photo.identity, photo.src, photo.busy]);
+  const applyAdjust = () => {
+    if (!draft || !edit) return;
+    const chosen = { ...frames.current, [format]: edit.value() };
+    stage.current?.frame(chosen[format]!);
+    const saving = draft.bytes ? photo.onApply!(draft.bytes, chosen) : photo.onReframe!(chosen);
+    setDraft({ ...draft, done: true });
+    // Não deu para guardar: a pessoa volta ao ajuste do jeito que deixou, com o motivo na tela.
+    void saving.then(saved => { if (!saved && alive.current && draft.identity === wantedIdentity.current) { frames.current = chosen; setDraft({ ...draft, done: false }); } });
+  };
 
   React.useEffect(() => {
     if (shown.key !== progress.replayKey || progress.done <= shown.done) { if (shown.key !== progress.replayKey || shown.done !== progress.done) setShown({ key: progress.replayKey, done: progress.done }); return; }
@@ -117,6 +182,11 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
     return ended;
   }), []);
 
+  React.useEffect(() => {
+    if (!adjusting) return;
+    document.documentElement.dataset.nvuLgAdjust = "";
+    return () => { delete document.documentElement.dataset.nvuLgAdjust; };
+  }, [adjusting]);
   React.useEffect(() => {
     if (!exploring) return;
     document.documentElement.dataset.nvuLgExplore = "";
@@ -177,28 +247,33 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
     </label>
   </div>;
 
-  return <section ref={root} onClick={onScene} className="nvu-lg" data-format={format} data-screen={screen} aria-label="Operação atual" data-testid="driver-operation-card" data-nvu-swipe-ignore={exploring ? "" : undefined}>
+  return <section ref={root} onClick={onScene} className="nvu-lg" data-format={format} data-screen={screen} data-ajuste={adjusting ? "" : undefined} aria-label="Operação atual" data-testid="driver-operation-card" data-nvu-swipe-ignore={exploring || adjusting ? "" : undefined}>
     {/* A foto do veículo é esta, em HTML, do primeiro ao último quadro da tela inicial: a cena só acende a estrela por cima. */}
-    <div className="lg-foto" aria-hidden="true">
+    <div className={`lg-foto${draft?.bytes && adjusting ? " is-tapada" : ""}`} aria-hidden="true">
       {/* Atrás da foto, a cor das bordas dela continua para cima (céu) e para baixo (chão); no Painel deitado, desfocada atrás do vidro. */}
       {photo.src && format !== "h" ? <i className="lg-ceu"><CachedImage key={identity} src={photo.src} alt="" decoding="sync" /></i> : null}
       {photo.src && format !== "h" ? <i className="lg-chao"><CachedImage key={identity} src={photo.src} alt="" decoding="sync" /></i> : null}
       {photo.src && format === "h" ? <i className="lg-fundo"><CachedImage key={identity} src={photo.src} alt="" decoding="sync" /></i> : null}
       {format === "h" ? <i className="lg-vidro" /> : null}
-      {photo.src ? <CachedImage key={identity} src={photo.src} alt="" decoding="sync" onLoad={event => { stage.current?.shape(src, event.currentTarget.naturalWidth, event.currentTarget.naturalHeight); photo.onLoad?.(); }} onError={photo.onError} /> : null}</div>
+      {photo.src ? <i className="lg-jan"><CachedImage ref={base} key={identity} src={photo.src} alt="" decoding="sync" onLoad={event => { stage.current?.shape(src, event.currentTarget.naturalWidth, event.currentTarget.naturalHeight); photo.onLoad?.(); }} onError={photo.onError} /></i> : null}</div>
+    {/* A foto nova, enquanto a pessoa ajusta: as mesmas camadas e medidas, por cima da atual, que volta intacta se ela cancelar. */}
+    {draft?.bytes ? <div className="lg-foto is-nova" aria-hidden="true">
+      {format === "h" ? <><i className="lg-fundo"><img src={draft.src} alt="" decoding="sync" /></i><i className="lg-vidro" /></> : <><i className="lg-ceu"><img src={draft.src} alt="" decoding="sync" /></i><i className="lg-chao"><img src={draft.src} alt="" decoding="sync" /></i></>}
+      <i className="lg-jan"><img src={draft.src} alt="" decoding="sync" /></i></div> : null}
     <img className="lg-estrela" src={guideStar} alt="" aria-hidden="true" decoding="sync" />
     <div ref={inner} className="lg-in">
-      <input ref={photo.inputRef} type="file" accept="image/*" className="hidden" onChange={photo.onFileSelected} />
+      <input ref={photo.inputRef} type="file" accept="image/*" className="hidden" onChange={event => void onChosen(event)} />
 
-      <div className="lg-casa" aria-hidden={!home} inert={!home}>
+      <div className="lg-casa" aria-hidden={!home || adjusting} inert={!home || adjusting}>
         <div className="lg-placa" data-lg="p0" aria-hidden="true" />
         <div className="lg-topo">
           {/* Escondido até tocar na imagem (ou chegar nele pelo teclado). Enquanto salva, mostra o andamento. */}
-          {(photo.busy || photo.src || !photo.missing) && <button type="button" className={`lg-exb lg-troca${photo.src && !photo.busy && !editing ? " is-oculta" : ""}`} aria-label={photoAction} title={photoAction} disabled={photo.busy || !photo.canEdit} onClick={() => { setEditing(false); photo.onPick(); }} data-testid="vehicle-photo-change"><Camera aria-hidden="true" /><span>{photo.busy ? "Salvando…" : photo.src ? "Trocar foto" : "Adicionar foto"}</span></button>}
+          {photo.src && photo.onReframe && !working && <button type="button" className={`lg-exb lg-troca${editing ? "" : " is-oculta"}`} aria-label="Ajustar a posição da foto" title="Ajustar a posição da foto" disabled={!photo.canEdit} onClick={() => { setEditing(false); void beginAdjust(photo.src!, null).catch(() => {}); }} data-testid="vehicle-photo-adjust"><Move aria-hidden="true" /><span>Ajustar</span></button>}
+          {(working || photo.src || !photo.missing) && <button type="button" className={`lg-exb lg-troca${photo.src && !working && !editing ? " is-oculta" : ""}`} aria-label={photoAction} title={photoAction} disabled={working || !photo.canEdit} onClick={() => { setEditing(false); photo.onPick(); }} data-testid="vehicle-photo-change"><Camera aria-hidden="true" /><span>{opening ? "Abrindo…" : photo.busy ? "Salvando…" : photo.src ? "Trocar foto" : "Adicionar foto"}</span></button>}
           {photo.src && <button type="button" className="lg-exb" onClick={() => setExploring(true)}><Glow />Explorar</button>}
         </div>
         {!photo.src && (photo.missing
-          ? <button type="button" className="lg-semfoto" disabled={photo.busy || !photo.canEdit} onClick={photo.onPick} data-testid="vehicle-photo-alert"><ImagePlus aria-hidden="true" /><b>Adicione a foto do veículo antes de começar</b><small>Ela aparece no Ranking e no seu perfil.</small></button>
+          ? <button type="button" className="lg-semfoto" disabled={working || !photo.canEdit} onClick={photo.onPick} data-testid="vehicle-photo-alert"><ImagePlus aria-hidden="true" /><b>Adicione a foto do veículo antes de começar</b><small>Ela aparece no Ranking e no seu perfil.</small></button>
           : null)}
         <div className="lg-avisos">
           {controls}
@@ -210,12 +285,14 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
         {footer}
       </div>
 
+      {draft && adjusting && edit && <GuideAdjust edit={edit} format={format} src={draft.src} ratio={draft.ratio} fresh={Boolean(draft.bytes)} opening={opening} error={photo.error} onApply={applyAdjust} onCancel={() => setDraft(null)} onOther={photo.onPick} />}
+
       {choosing && <GuideStep onStep={setBubble}>{proInvite!.content}</GuideStep>}
 
       {exploring && screen === "explorar" && <div className="lg-exp">
         <PageBack onBack={() => setExploring(false)} />
         <div className="lg-ex-t"><button type="button" className="lg-fi" onClick={() => setExploring(false)} aria-label="Voltar ao trabalho atual"><ArrowLeft aria-hidden="true" />Voltar</button>
-          <button type="button" className="lg-fi" aria-label={photoAction} disabled={photo.busy || !photo.canEdit} onClick={photo.onPick}><Camera aria-hidden="true" />{photo.busy ? "Salvando…" : "Trocar foto"}</button></div>
+          <button type="button" className="lg-fi" aria-label={photoAction} disabled={working || !photo.canEdit} onClick={photo.onPick}><Camera aria-hidden="true" />{opening ? "Abrindo…" : photo.busy ? "Salvando…" : "Trocar foto"}</button></div>
         <p className="lg-dica">Arraste para iluminar</p>
         <div className="lg-ex-b"><button type="button" className="lg-fi" onClick={info.onOpen}><span className="lg-corta">{vehicle.name}</span>{vehicle.trailer ? <span className="lg-corta is-m">{vehicle.trailer}</span> : null}</button>
           <button type="button" className="lg-fi" onClick={vehicle.onPaints}><Download aria-hidden="true" />Pinturas</button></div>

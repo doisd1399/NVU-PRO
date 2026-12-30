@@ -1,13 +1,21 @@
 import { vehiclePhotoKey, type VehiclePhotoIdentity } from "../lib/vehiclePhotoIdentity";
 import { getVehiclePhotoRecord, listPendingVehiclePhotos, updateVehiclePhotoRecord, type VehiclePhotoRecord } from "./vehiclePhotoStore";
+import { withPhotoFrames, type PhotoFrames } from "../lib/vehiclePhotoFrame";
 import { vehiclePhotoErrorCode } from "./vehiclePhotoErrors";
 
 /**
  * Foto que ficou neste aparelho sem ser enviada, quando o motorista já anexou outra mais nova (por outro aparelho): vale a mais nova.
- * A folga cobre a diferença entre o relógio do aparelho e o do servidor.
+ * A folga cobre a diferença entre o relógio do aparelho e o do servidor. Ajuste de posição feito aqui só vale para a foto que foi
+ * ajustada: se o motorista já trocou a foto em outro aparelho, a troca prevalece.
  */
-export function remotePhotoIsNewer(local: Pick<VehiclePhotoRecord, "status" | "remoteUrl" | "updatedAt">, remote: { url: string; updatedAt: number } | null): boolean {
-  return Boolean(remote && local.status === "pending" && local.remoteUrl !== remote.url && remote.updatedAt > local.updatedAt + 60_000);
+export function remotePhotoIsNewer(local: Pick<VehiclePhotoRecord, "status" | "remoteUrl" | "updatedAt" | "reframed">, remote: { url: string; updatedAt: number } | null): boolean {
+  return Boolean(remote && local.status === "pending" && local.remoteUrl !== remote.url && (local.reframed || remote.updatedAt > local.updatedAt + 60_000));
+}
+
+/** A mesma foto com outra posição e zoom. Pendente até o servidor confirmar: sem internet o ajuste fica guardado e é enviado depois, sem reenviar a foto. */
+export function reframeRecord(local: VehiclePhotoRecord, frames: PhotoFrames, now = Date.now()): VehiclePhotoRecord {
+  const { remoteVersion: _version, remoteUpdatedAt: _updated, failure: _failure, ...photo } = local;
+  return { ...photo, revision: withPhotoFrames(local.revision, frames), updatedAt: now, status: "pending", reframed: local.status === "synced" || Boolean(local.reframed) };
 }
 
 export function createVehiclePhotoSync(dependencies: {

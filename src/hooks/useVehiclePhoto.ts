@@ -4,11 +4,14 @@ import { onAuthStateChanged } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../lib/firebase";
 import { rankingVehiclePhotoDocumentKey, vehiclePhotoKey, type VehiclePhotoIdentity } from "../lib/vehiclePhotoIdentity";
-import { vehiclePhotoService } from "../services/vehiclePhotoService";
+import { readPhotoFrames, type PhotoFrames } from "../lib/vehiclePhotoFrame";
+import { vehiclePhotoService, type VehiclePhotoBytes } from "../services/vehiclePhotoService";
 import { invalidateRemoteVehiclePhoto, readRemoteVehiclePhotoDetails } from "../services/vehiclePhotoRepository";
 import { vehiclePhotoErrorCode } from "../services/vehiclePhotoErrors";
 import { getVehiclePhotoRecord, readVehiclePhotoPoster, VEHICLE_PHOTO_CHANGED, type VehiclePhotoRecord } from "../services/vehiclePhotoStore";
 
+const NO_FRAMES: PhotoFrames = {};
+const framesOf = (record: { revision?: string } | null | undefined): PhotoFrames => readPhotoFrames(record?.revision);
 const observedProjections = new Map<string, string>();
 onAuthTeardown(() => observedProjections.clear());
 
@@ -18,7 +21,7 @@ export function useVehiclePhoto(identity: VehiclePhotoIdentity | null, companyId
   activeKey.current = key;
   const repaired = useRef("");
   const poster = useMemo(() => identity ? readVehiclePhotoPoster(identity) : null, [key]);
-  const [state, setState] = useState({ key, src: poster?.src || null, pending: poster?.pending || false });
+  const [state, setState] = useState({ key, src: poster?.src || null, pending: poster?.pending || false, frames: poster?.frames || NO_FRAMES });
   const [busyKey, setBusyKey] = useState("");
   const [remoteStatus, setRemoteStatus] = useState<{ key: string; value: "loading" | "ready" | "missing" | "error" } | null>(null);
   const [cacheStatus, setCacheStatus] = useState<{ key: string; value: "loading" | "ready" | "error" } | null>(null);
@@ -28,7 +31,7 @@ export function useVehiclePhoto(identity: VehiclePhotoIdentity | null, companyId
 
   useEffect(() => {
     if (!identity) return;
-    let shownUrl = "";
+    let shownUrl = "", shownRevision = "";
     let cancelled = false, localSequence = 0, remoteSequence = 0, localFound = false;
     setRemoteStatus({ key, value: "loading" });
     setCacheStatus({ key, value: "loading" });
@@ -36,7 +39,7 @@ export function useVehiclePhoto(identity: VehiclePhotoIdentity | null, companyId
     const commit = (record: VehiclePhotoRecord) => {
       if (cancelled) return;
       localFound = true;
-      setState({ key, src: record.imageDataUrl, pending: record.status === "pending" || Boolean(record.needsPublication) });
+      setState({ key, src: record.imageDataUrl, pending: record.status === "pending" || Boolean(record.needsPublication), frames: framesOf(record) });
       setCacheStatus({ key, value: "ready" });
     };
     const applyLocal = async () => {
@@ -63,17 +66,17 @@ export function useVehiclePhoto(identity: VehiclePhotoIdentity | null, companyId
       try {
         const remote = await readRemoteVehiclePhotoDetails(db, identity, auth.currentUser?.uid);
         if (!active()) return;
-        shownUrl = remote?.url || "";
+        shownUrl = remote?.url || ""; shownRevision = remote?.revision || "";
         if (!remote) { setRemoteStatus({ key, value: "missing" }); setRemoteErrorCode(null); return; }
         await localReady;
         if (!active()) return;
         // Local bytes win the race; a cold URL can render while persistence runs.
         setState((current) => current.key === key && current.src?.startsWith("data:image/")
-          ? current : { key, src: remote.url, pending: current.key === key && current.pending });
+          ? current : { key, src: remote.url, pending: current.key === key && current.pending, frames: framesOf(remote) });
         setRemoteStatus({ key, value: "ready" });
         // Sem cópia inteira no aparelho só existe a miniatura (480 px), que fica borrada em tela grande: se a cópia não puder ser
         // guardada, a foto inteira vem direto do endereço dela.
-        const showRemote = () => { if (!localFound) setState(current => current.key === key && !current.src?.startsWith("data:image/") ? current : { key, src: remote.url, pending: current.key === key && current.pending }); };
+        const showRemote = () => { if (!localFound) setState(current => current.key === key && !current.src?.startsWith("data:image/") ? current : { key, src: remote.url, pending: current.key === key && current.pending, frames: framesOf(remote) }); };
         try {
           const record = await vehiclePhotoService.load(identity, companyId, remote);
           if (!active()) return;
@@ -116,7 +119,7 @@ export function useVehiclePhoto(identity: VehiclePhotoIdentity | null, companyId
         // absent from an earlier cached getDoc. Refresh on that first positive
         // publication as well as on subsequent changes; never treat a cached
         // missing document as authoritative.
-        if (lastProjection !== version && data?.url && !(synchronize && data.url === shownUrl)) {
+        if (lastProjection !== version && data?.url && !(synchronize && data.url === shownUrl && (!data.revision || String(data.revision) === shownRevision))) {
           invalidateRemoteVehiclePhoto(db, identity);
           void applyRemote();
         }
@@ -144,30 +147,60 @@ export function useVehiclePhoto(identity: VehiclePhotoIdentity | null, companyId
     };
   }, [key, companyId, synchronize]);
 
-  async function save(file: File) {
-    if (!identity) return;
+  /** Salva a foto escolhida (o arquivo, ou a já preparada e ajustada, com a posição do plano de fundo). `true`: guardada neste aparelho. */
+  async function save(source: File | VehiclePhotoBytes, frames: PhotoFrames = NO_FRAMES): Promise<boolean> {
+    if (!identity) return false;
     setBusyKey(key);
     setError(null);
     let preview = "";
     try {
       // Prévia imediata só de foto pequena: abrir de uma vez uma foto de 15 MB / 50 MP num <img> pode falhar no Android. Nas grandes o "Salvando…" cobre o preparo.
-      if (file.size <= 3 * 1024 * 1024) { preview = URL.createObjectURL(file); setState({ key, src: preview, pending: true }); }
-      const record = await vehiclePhotoService.save(identity, companyId, file);
-      setState({ key, src: record.imageDataUrl, pending: record.status === "pending" || Boolean(record.needsPublication) });
-      setCacheStatus({ key, value: "ready" });
+      if ("imageDataUrl" in source) setState({ key, src: source.imageDataUrl, pending: true, frames });
+      else if (source.size <= 3 * 1024 * 1024) { preview = URL.createObjectURL(source); setState({ key, src: preview, pending: true, frames }); }
+      show(await vehiclePhotoService.save(identity, companyId, source, frames));
+      return true;
     } catch (failure) {
-      const previous = await getVehiclePhotoRecord(identity).catch(() => null);
-      setState({ key, src: previous?.imageDataUrl || null, pending: previous?.status === "pending" || Boolean(previous?.needsPublication) });
-      setError({ key, message: failure instanceof Error ? failure.message : "Não foi possível salvar a foto." });
+      await restore(failure);
+      return false;
     } finally {
       if (preview) URL.revokeObjectURL(preview);
       setBusyKey((current) => current === key ? "" : current);
     }
   }
+  const show = (record: VehiclePhotoRecord) => {
+    setState({ key, src: record.imageDataUrl, pending: record.status === "pending" || Boolean(record.needsPublication), frames: framesOf(record) });
+    setCacheStatus({ key, value: "ready" });
+  };
+  async function restore(failure: unknown) {
+    const previous = identity ? await getVehiclePhotoRecord(identity).catch(() => null) : null;
+    setState({ key, src: previous?.imageDataUrl || null, pending: previous?.status === "pending" || Boolean(previous?.needsPublication), frames: framesOf(previous) });
+    setError({ key, message: failure instanceof Error ? failure.message : "Não foi possível salvar a foto." });
+  }
+  /** Prepara a foto escolhida para a pessoa ajustar. Nada é salvo; `null`: a foto não pôde ser aberta e o motivo já está em `error`. */
+  async function prepare(file: File): Promise<VehiclePhotoBytes | null> {
+    setError(null);
+    try { return await vehiclePhotoService.prepare(file); }
+    catch (failure) { setError({ key, message: failure instanceof Error ? failure.message : "Não foi possível abrir a foto." }); return null; }
+  }
+  /** Muda só a posição e o zoom da foto que já está no veículo. */
+  async function reframe(frames: PhotoFrames): Promise<boolean> {
+    if (!identity) return false;
+    setBusyKey(key); setError(null);
+    setState(current => current.key === key ? { ...current, frames } : current);
+    try { show(await vehiclePhotoService.reframe(identity, companyId, frames)); return true; }
+    catch (failure) {
+      const previous = await getVehiclePhotoRecord(identity).catch(() => null);
+      setState(current => current.key === key ? { ...current, frames: framesOf(previous) } : current);
+      setError({ key, message: failure instanceof Error ? failure.message : "Não foi possível salvar o ajuste da foto." });
+      return false;
+    } finally { setBusyKey(current => current === key ? "" : current); }
+  }
   return {
     identityKey: key,
     src: state.key === key ? state.src : poster?.src || null,
     pending: state.key === key ? state.pending : poster?.pending || false,
+    /** Posição e zoom escolhidos para o plano de fundo do Trabalho atual, por formato de tela. */
+    frames: state.key === key ? state.frames : poster?.frames || NO_FRAMES,
     remoteStatus: remoteStatus?.key === key ? remoteStatus.value : (identity ? "loading" : "missing"),
     remoteErrorCode: remoteErrorCode?.key === key ? remoteErrorCode.code : null,
     cacheStatus: cacheStatus?.key === key ? cacheStatus.value : "loading",
@@ -181,12 +214,11 @@ export function useVehiclePhoto(identity: VehiclePhotoIdentity | null, companyId
       invalidateRemoteVehiclePhoto(db, identity);
       void vehiclePhotoService.load(identity, companyId, undefined, true).then((record) => {
         if (record && activeKey.current === key && record.imageDataUrl !== state.src) {
-          setState({ key, src: record.imageDataUrl, pending: record.status === "pending" || Boolean(record.needsPublication) });
-          setCacheStatus({ key, value: "ready" }); setRemoteErrorCode(null);
+          show(record); setRemoteErrorCode(null);
         }
       }).catch((failure) => { if (activeKey.current === key) setRemoteErrorCode({ key, code: vehiclePhotoErrorCode(failure, "cache") }); });
     },
-    busy: busyKey === key && Boolean(key), error: error?.key === key ? error.message : null, save,
+    busy: busyKey === key && Boolean(key), error: error?.key === key ? error.message : null, save, prepare, reframe,
   };
 }
 

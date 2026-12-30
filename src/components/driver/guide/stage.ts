@@ -1,5 +1,7 @@
 import { isPagerActive } from "../../../lib/pagerState";
 import { cacheDisplayImage, displayImageViewer } from "../../../services/displayImageStore";
+import { autoBox, boxFrame, frameBox, minZoom, shownPart, zoomBox, holdBox, MAX_ZOOM, type Box } from "./framing";
+import type { PhotoFrame } from "../../../lib/vehiclePhotoFrame";
 import { createGuideScene, type GuidePhoto, type GuideScene } from "./scene";
 
 /**
@@ -16,7 +18,6 @@ import { createGuideScene, type GuidePhoto, type GuideScene } from "./scene";
  */
 export type GuideFormat = "v" | "h" | "d";
 export type GuideScreen = "casa" | "modo" | "bolha" | "explorar" | "partida";
-type Box = [number, number, number, number];
 type Target = { x: number; y: number; r: number; abre: number; aneis: number; bolha: number; arco: number; alc: number; luz: number; glow: number; esp: number; carga: number; tor: number; gir: number; mola?: number; mr?: number; ma?: number; vel?: number; zoom?: number };
 type Script = (target: Target, dt: number) => void;
 
@@ -33,8 +34,9 @@ const coarse = () => Boolean(window.matchMedia?.("(pointer: coarse)").matches);
 type Shared = { canvas: HTMLCanvasElement; scene: Promise<GuideScene | null>; ready: GuideScene | null; photo: string; aspect: number; fast: boolean };
 let shared: Shared | null = null;
 let releaseTimer = 0, users = 0;
-/** Proporção de cada foto já lida: a foto comum e a da cena usam o mesmo enquadramento desde o primeiro quadro. */
+/** Proporção de cada foto já lida, como ela é: a foto comum e a da cena usam o mesmo enquadramento desde o primeiro quadro. */
 const aspects = new Map<string, number>();
+/** A moldura do desenho nunca fica estreita nem comprida demais; uma foto fora disso passa dela e é cortada, sem distorcer. */
 const cropAspect = (ratio: number) => clamp(ratio, 1.3, 2.4);
 const rememberAspect = (url: string, aspect: number) => { aspects.delete(url); aspects.set(url, aspect); if (aspects.size > 24) aspects.delete(aspects.keys().next().value!); };
 /** Espera a página ser pintada: a preparação da placa de vídeo nunca atrasa o primeiro quadro com a foto. */
@@ -62,7 +64,7 @@ export function knowPhoto(source: string) {
   if (!source || aspects.has(source)) return;
   void cacheDisplayImage(displayImageViewer(), source).catch(() => "").then(cached => {
     const image = new Image(); image.decoding = "async"; image.src = cached || source;
-    return image.decode().then(() => { if (!aspects.has(source)) rememberAspect(source, cropAspect(image.naturalWidth / image.naturalHeight)); });
+    return image.decode().then(() => { if (!aspects.has(source)) rememberAspect(source, image.naturalWidth / image.naturalHeight); });
   }).catch(() => { /* sem leitura: a página mede quando a imagem abrir */ });
 }
 /** Prepara a cena e a foto antes de a página abrir. Devolve a função que solta a reserva. */
@@ -81,17 +83,16 @@ export function warmGuide(url: string) {
 }
 
 type Prepared = { image: GuidePhoto; aspect: number };
-/** Recorte (nunca distorce) e tamanho da foto para a cena. A mesma conta roda na linha separada e, sem ela, aqui. */
-const cropPhoto = (width: number, height: number, limit: number) => {
-  const ratio = width / height, aspect = Math.min(2.4, Math.max(1.3, ratio));
-  const sw = ratio > aspect ? height * aspect : width, sh = ratio < aspect ? width / aspect : height, scale = Math.min(1, limit / sw);
-  return { aspect, sx: (width - sw) / 2, sy: (height - sh) * .58, sw, sh, w: Math.max(2, Math.round(sw * scale)), h: Math.max(2, Math.round(sh * scale)) };
+/** Tamanho da foto para a cena, sempre inteira: o que aparece é escolhido na hora de desenhar. A mesma conta roda na linha separada e, sem ela, aqui. */
+const fitPhoto = (width: number, height: number, limit: number) => {
+  const scale = Math.min(1, limit / Math.max(width, height));
+  return { aspect: width / height, w: Math.max(2, Math.round(width * scale)), h: Math.max(2, Math.round(height * scale)) };
 };
 /* Abrir e reduzir uma foto grande leva tempo: acontece fora da linha que desenha a tela e responde ao toque. */
-const WORKER = `const crop=__CROP__;onmessage=async e=>{const{id,blob,url,limit}=e.data;try{
+const WORKER = `const fit=__FIT__;onmessage=async e=>{const{id,blob,url,limit}=e.data;try{
 let b=blob;if(!b){const n=url.indexOf(","),raw=atob(url.slice(n+1)),a=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)a[i]=raw.charCodeAt(i);b=new Blob([a],{type:url.slice(5,url.indexOf(";"))});}
-const full=await createImageBitmap(b),c=crop(full.width,full.height,limit);
-const image=await createImageBitmap(full,c.sx,c.sy,c.sw,c.sh,{resizeWidth:c.w,resizeHeight:c.h,resizeQuality:"high",premultiplyAlpha:"none"});full.close();
+const full=await createImageBitmap(b),c=fit(full.width,full.height,limit);
+const image=await createImageBitmap(full,{resizeWidth:c.w,resizeHeight:c.h,resizeQuality:"high",premultiplyAlpha:"none"});full.close();
 postMessage({id,image,aspect:c.aspect},[image]);}catch{postMessage({id});}}`;
 let reader: Worker | null | undefined, readId = 0;
 const reads = new Map<number, (ready: Prepared | null) => void>();
@@ -100,7 +101,7 @@ async function readAside(url: string, limit: number): Promise<Prepared | null> {
   if (!blob && !/^data:image\/[\w.+-]+;base64,/.test(url)) return null;
   if (reader === undefined) {
     try {
-      const address = URL.createObjectURL(new Blob([WORKER.replace("__CROP__", cropPhoto.toString())], { type: "text/javascript" }));
+      const address = URL.createObjectURL(new Blob([WORKER.replace("__FIT__", fitPhoto.toString())], { type: "text/javascript" }));
       reader = new Worker(address);
       reader.onmessage = ({ data }) => { reads.get(data.id)?.(data.image ? { image: data.image, aspect: data.aspect } : null); reads.delete(data.id); };
       reader.onerror = () => { reader = null; reads.forEach(done => done(null)); reads.clear(); };
@@ -122,17 +123,18 @@ async function preparePhoto(source: string): Promise<Prepared> {
   if (/^https?:/i.test(url)) image.crossOrigin = "anonymous";
   image.decoding = "async"; image.src = url;
   await image.decode();
-  const c = cropPhoto(image.naturalWidth, image.naturalHeight, limit), canvas = document.createElement("canvas");
+  const c = fitPhoto(image.naturalWidth, image.naturalHeight, limit), canvas = document.createElement("canvas");
   rememberAspect(source, c.aspect);
   canvas.width = c.w; canvas.height = c.h;
-  canvas.getContext("2d")!.drawImage(image, c.sx, c.sy, c.sw, c.sh, 0, 0, c.w, c.h);
+  canvas.getContext("2d")!.drawImage(image, 0, 0, c.w, c.h);
   return { image: canvas, aspect: c.aspect };
 }
 
 export type GuideState = { format: GuideFormat; screen: GuideScreen; day: boolean; total: number; done: number; busy: boolean; paused: boolean };
 export type GuideStage = ReturnType<typeof createGuideStage>;
+export type GuideEdit = ReturnType<GuideStage["edit"]>;
 
-export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial: GuideState, firstPhoto = "") {
+export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial: GuideState, firstPhoto = "", firstFrame: PhotoFrame | null = null) {
   let S: GuideState = { ...initial };
   let W = 1, H = 1, Z = 1, K = 1, light = false;
   let alive = true, scene: GuideScene | null = null, hasPhoto = false, live = false;
@@ -141,9 +143,11 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
   const holder = acquire();
   let aspect = aspects.get(firstPhoto) || 0;
   const R: Record<string, Box | null> = {};
-  let via: Box[] = [], photo: Box = [0, 0, 1, 1], explorePhoto: Box = [0, 0, 1, 1], win: Box = [0, 0, 1, 1], clear = [-2, -1, 1, 1], text = 1, headerH = 44, titleKey = "";
+  let via: Box[] = [], photo: Box = [0, 0, 1, 1], view: Box = [0, 0, 1, 1], frameView: Box = [0, 0, 1, 1], explorePhoto: Box = [0, 0, 1, 1], win: Box = [0, 0, 1, 1], clear = [-2, -1, 1, 1], text = 1, headerH = 44, titleKey = "";
   const E = { x: -60, y: 200, r: 20, vx: 0, vy: 0, yaw: 0, pit: 0, rol: 0, abre: 0, tor: 0, al: 1, aneis: 0, bolha: 0, arco: 0, luz: 1, alc: 120, glow: 1, carga: 0, gir: 0 };
-  const G = { foco: 0, exp: 0, lente: 0, dia: [+S.day, +S.day], wipe: [0, 0, 0], wt: 1, onda: [0, 0, 0, 0], ov: 900, farol: [0, 0], espelho: 0, vel: .55, veu: 0, foto: null as number[] | null, pl: new Float32Array(20), plA: new Float32Array(15), ho: [0, 0, 0, 0, 0], tp: 0 };
+  const G = { foco: 0, exp: 0, lente: 0, dia: [+S.day, +S.day], wipe: [0, 0, 0], wt: 1, onda: [0, 0, 0, 0], ov: 900, farol: [0, 0], espelho: 0, vel: .55, veu: 0, foto: null as number[] | null, faixa: [0, 1], pl: new Float32Array(20), plA: new Float32Array(15), ho: [0, 0, 0, 0, 0], tp: 0 };
+  /* Enquadramento: o salvo (`framed`) ou, enquanto a pessoa ajusta, o que está na tela agora (`editing`). */
+  let placed: Box = [0, 0, 1, 1], framed = firstFrame, editing: { aspect: number; frame: PhotoFrame | null; moved: () => void } | null = null;
   const aim = { x: .5, y: .4, on: false };
   const trail = Array.from({ length: 14 }, () => [0, 0, 0]);
   const glow = { x: 0, y: 0 };
@@ -203,21 +207,23 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     for (const name of ["p0", "p1", "p2", "p3", "p4", "title", "op", "pg", "rod", "vao"]) R[name] = box(find(name));
     const bar = Array.from(inner.querySelectorAll('[data-lg="via"] i'), box).filter(Boolean) as Box[];
     if (bar.length) via = bar;
-    const v = S.format === "v", asp = aspect || holder.aspect;
+    const v = S.format === "v", asp = editing?.aspect || aspect || holder.aspect, mold = cropAspect(asp);
     win = [0, 0, 1, 1];
     if (S.format === "h" && R.p0 && R.rod) {
       const b = R.p0;
       win = [b[0], b[1], b[2] * .605, R.rod[1] - b[1]];
-      const fh = Math.max(win[3], win[2] / asp) * 1.02, fw = fh * asp;
-      photo = [win[0] + (win[2] - fw) * .5, win[1] + (win[3] - fh) * .5, fw, fh];
+      const fh = Math.max(win[3], win[2] / mold) * 1.02, fw = fh * mold;
+      frameView = win; view = [win[0] + (win[2] - fw) * .5, win[1] + (win[3] - fh) * .5, fw, fh];
       clear = [-2, -1, H * 1.02, 50];
     } else if (v) {
-      const end = Math.max(210, (R.op ? R.op[1] : H * .44) + 16), top = headerH + 12, fh = end - top, fw = Math.max(Math.min(fh * asp, W * 2.1), W);
-      photo = [W / 2 - fw * .485, end - fw / asp, fw, fw / asp]; clear = [-2, -1, end + 150, -Math.max(150, headerH + 95)];
+      const end = Math.max(210, (R.op ? R.op[1] : H * .44) + 16), top = headerH + 12, fh = end - top, fw = Math.max(Math.min(fh * mold, W * 2.1), W);
+      frameView = [0, top, W, fh]; view = [W / 2 - fw * .485, end - fw / mold, fw, fw / mold]; clear = [-2, -1, end + 150, -Math.max(150, headerH + 95)];
     } else {
-      const fw = W * .84, fh = fw / asp, base = (R.pg ? R.pg[1] : H * .7) + 78;
-      photo = [W - fw * .92, base - fh, fw, fh]; clear = [W * .25, W * .46, base + 200, 150];
+      const fw = W * .84, fh = fw / mold, base = (R.pg ? R.pg[1] : H * .7) + 78;
+      frameView = view = [W - fw * .92, base - fh, fw, fh]; clear = [W * .25, W * .46, base + 200, 150];
     }
+    const frame = editing ? editing.frame : framed;
+    if (frame) { photo = frameBox(frameView, asp, frame, v); view = shownPart(frameView, photo); } else photo = autoBox(view, asp);
     text = (v ? R.op?.[1] : S.format === "h" ? H * 2 : (R.pg?.[1] ?? H * .6) + 6) ?? H * .5;
     const eh = v ? H * .56 : Math.max(H, W / asp) * 1.10, ew = Math.max(eh * asp, W * 1.06);
     explorePhoto = [0, v ? H * .17 : (H - ew / asp) / 2, ew, ew / asp];
@@ -229,14 +235,19 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
   /** A foto da página no mesmo lugar e recorte da foto da cena: ao sair da tela inicial, a câmera parte exatamente dela. */
   function place() {
     const host = root.style, h = S.format === "h", px = (v: number) => `${(v * Z).toFixed(1)}px`;
-    if (aspect) root.dataset.foto = ""; else delete root.dataset.foto;
-    [photo[0], photo[1], photo[2], photo[3]].forEach((v, n) => host.setProperty(["--fx", "--fy", "--fw", "--fh"][n], px(v)));
-    const edge = win[0] + win[2] - photo[0];
+    if (editing?.aspect || aspect) root.dataset.foto = ""; else delete root.dataset.foto;
+    view.forEach((v, n) => host.setProperty(["--fx", "--fy", "--fw", "--fh"][n], px(v)));
+    // A foto inteira atrás da parte que aparece, e o quanto dela fica escondido em cima e embaixo.
+    [photo[0] - view[0], photo[1] - view[1], photo[2], photo[3], view[1] - photo[1], photo[1] + photo[3] - view[1] - view[3]].forEach((v, n) => host.setProperty(["--ix", "--iy", "--iw", "--ih", "--ia", "--ib"][n], px(v)));
+    // O arraste em andamento foi incorporado às medidas.
+    if (editing) root.querySelectorAll<HTMLElement>(".lg-jan > img").forEach(image => { image.style.transform = ""; });
+    placed = photo; editing?.moved();
+    const edge = win[0] + win[2] - view[0];
     // Janela do Painel, com o canto do vidro, nas medidas da própria foto.
-    const [jx, jy, jr, jb] = [win[0] - photo[0], win[1] - photo[1], win[0] + win[2] - photo[0], win[1] + win[3] - photo[1]];
+    const [jx, jy, jr, jb] = [win[0] - view[0], win[1] - view[1], win[0] + win[2] - view[0], win[1] + win[3] - view[1]];
     host.setProperty("--corte", h ? `polygon(${px(jx + 20)} ${px(jy)}, ${px(jr)} ${px(jy)}, ${px(jr)} ${px(jb)}, ${px(jx)} ${px(jb)}, ${px(jx)} ${px(jy + 20)})` : "none");
     melt().forEach((v, n) => host.setProperty(["--dsa", "--dsp"][n], px(v)));
-    host.setProperty("--ti", px(Math.max(0, photo[1] - 45)));
+    host.setProperty("--ti", px(Math.max(0, view[1] - 45)));
     host.setProperty("--topo", px(Math.abs(clear[3]) * 1.75));
     host.setProperty("--tl", px(text));
     // Painel deitado: o vidro que segura a foto e os dados.
@@ -244,7 +255,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     // A estrela em imagem fica no fim da barra, onde a da cena vai aparecer.
     if (!live && S.screen === "casa" && via.length) { const a = target(); host.setProperty("--ex", px(a.x)); host.setProperty("--ey", px(a.y)); host.setProperty("--er", px(a.r * 2.9)); root.dataset.estrela = ""; }
     host.setProperty("--lz", String(Z)); host.setProperty("--ca", px(clear[0])); host.setProperty("--cb", px(clear[1]));
-    host.setProperty("--fa", px(h ? edge - win[2] * .2 : Math.max(0, clear[0] - photo[0]))); host.setProperty("--fb", px(h ? edge : clear[1] - photo[0]));
+    host.setProperty("--fa", px(h ? edge - win[2] * .2 : Math.max(0, clear[0] - view[0]))); host.setProperty("--fb", px(h ? edge : clear[1] - view[0]));
   }
 
   /* ---------- onde a estrela quer estar ---------- */
@@ -256,7 +267,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     if (S.screen === "casa") {
       a.glow = .72;
       if (S.busy) { a.gir = 7; a.carga = .8; a.luz = 1.5; }
-      if (patrol > 0) { const F = photo, k = Math.sin(patrol * Math.PI), m = Math.min(1, k * 1.7); a.x = lerp(a.x, F[0] + F[2] * lerp(.24, .66, .5 - .5 * Math.cos(patrol * Math.PI * 2)), m); a.y = lerp(a.y, F[1] + F[3] * .34, m); a.alc *= 1 + k * .9; a.luz = 1.05 + k * .75; }
+      if (patrol > 0) { const F = view, k = Math.sin(patrol * Math.PI), m = Math.min(1, k * 1.7); a.x = lerp(a.x, F[0] + F[2] * lerp(.24, .66, .5 - .5 * Math.cos(patrol * Math.PI * 2)), m); a.y = lerp(a.y, F[1] + F[3] * .34, m); a.alc *= 1 + k * .9; a.luz = 1.05 + k * .75; }
     } else if (S.screen === "modo" && R.p1) {
       const b = R.p1, v = S.format === "v";
       a.r = v ? Math.min(b[2] * .25, b[3] * .185) : b[3] * .285; a.x = b[0] + b[2] * (v ? .5 : .745); a.y = b[1] + b[3] * (v ? .295 : .37);
@@ -309,6 +320,8 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     else if (S.screen === "bolha" && S.format !== "v") F = [F[0] - W * .28, F[1], F[2], F[3]];
     else if (S.screen === "partida") { const e = explorePhoto, m = S.format === "v" ? .42 : .5, z = 1 + (a.zoom || 0) * .10; F = [-(e[2] * z - W) * m, e[1] - e[3] * (z - 1) * .5, e[2] * z, e[3] * z]; }
     G.foto = !G.foto || still ? [...F] : G.foto.map((v, n) => lerp(v, F[n], 1 - Math.exp(-dt * (S.screen === "explorar" && G.exp > .95 ? 9 : 4.2)))).map((v, n) => Math.abs(v - F[n]) < .2 ? F[n] : v); // parou: a cena volta a ler a foto pronta
+    const inteira = panel || S.screen === "explorar" || S.screen === "partida", faixa = inteira ? [0, 1] : [(view[1] - photo[1]) / photo[3], (view[1] + view[3] - photo[1]) / photo[3]];
+    G.faixa = still ? faixa : G.faixa.map((v, n) => { const next = lerp(v, faixa[n], 1 - Math.exp(-dt * 4.2)); return Math.abs(next - faixa[n]) < .0004 ? faixa[n] : next; });
     const on = [panel && S.screen === "casa", S.screen === "modo", S.screen === "modo", S.screen === "bolha", S.screen === "bolha"];
     for (let n = 0; n < 5; n++) {
       const b = R["p" + n], shown = +(on[n] && Boolean(b));
@@ -321,7 +334,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     if (G.dia[0] !== G.dia[1]) { G.wt += dt / 1.1; G.wipe[2] = smooth(clamp(G.wt)) * (Math.hypot(W, H) + 200); if (G.wt >= 1 || still) G.dia[0] = G.dia[1]; }
     if (G.onda[3] > .001) { G.onda[2] += dt * G.ov; G.onda[3] *= Math.exp(-dt * 1.7); } else G.onda[3] = 0;
     /* a foto da página ou a cena inteira: fora da tela inicial a cena assume logo no começo do movimento; na volta, só depois que a câmera parou no lugar da foto */
-    const trocando = G.dia[0] !== G.dia[1], parada = S.screen === "casa" && !trocando && (still || G.exp < .02 && G.foco < .02 && G.foto.every((v, n) => Math.abs(v - photo[n]) < 1));
+    const trocando = G.dia[0] !== G.dia[1], parada = S.screen === "casa" && !trocando && (still || G.exp < .02 && G.foco < .02 && G.foto.every((v, n) => Math.abs(v - photo[n]) < 1) && G.faixa.every((v, n) => Math.abs(v - faixa[n]) < .003));
     G.veu = clamp(still ? +!parada : G.veu + dt * (parada ? -1 / .3 : 1 / .12));
     /* rastro */
     G.tp += dt;
@@ -340,9 +353,9 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
   let titleLit = false;
   function draw() {
     if (!scene || !hasPhoto) return;
-    const inside = 1 - G.lente, [above, below] = melt().map(v => v * inside / G.foto![3]);
+    const inside = 1 - G.lente, [above, below] = melt().map(v => v * inside / (G.foto![3] * (G.faixa[1] - G.faixa[0])));
     scene.draw({
-      w: W, h: H, k: holder.canvas.width / W, t: T % 900, foto: G.foto!, borda: [above, below], corre: S.screen === "partida", dia: G.dia, wipe: G.wipe,
+      w: W, h: H, k: holder.canvas.width / W, t: T % 900, foto: G.foto!, borda: [above, below], faixa: G.faixa, corre: S.screen === "partida", dia: G.dia, wipe: G.wipe,
       clear: [clear[0], clear[1], clear[2], clear[3] * (1 + Math.min(G.foco * 3.2, 1) * (S.format !== "v" || S.day ? .35 : .75))], foco: G.foco,
       win, winF: [win[2] * .20, .5], txt: text, lente: G.lente, pl: G.pl, plA: G.plA, e: E, onda: G.onda, farol: G.farol, vel: G.vel, exp: G.exp, tr: trail.flat(), espelho: G.espelho, veu: G.veu,
     });
@@ -489,11 +502,74 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
   return {
     photo: (url: string, swapped = false) => { celebrate ||= swapped; void setPhoto(url); },
     clearPhoto,
+    /** Proporção de uma foto que ainda vai entrar. */
+    know: (url: string, ratio: number) => rememberAspect(url, ratio),
     /** Medidas da foto comum, assim que o navegador a abre. */
     shape(url: string, width: number, height: number) {
       if (!url || !width || !height) return;
-      rememberAspect(url, cropAspect(width / height));
+      rememberAspect(url, width / height);
       if (!live) { aspect = aspects.get(url)!; dirty = true; measure(); }
+    },
+    /** Posição e zoom salvos para este formato; `null`: enquadramento automático. */
+    frame(next: PhotoFrame | null) {
+      if (next?.x === framed?.x && next?.y === framed?.y && next?.z === framed?.z) return;
+      framed = next; dirty = true; need = Math.max(need, 3);
+      if (!editing) { jump = true; measure(); redraw(); }
+    },
+    /**
+     * A pessoa ajusta a foto. O que aparece é a própria imagem da página, no mesmo lugar em que ela vai ficar depois de aplicada.
+     * `ratio`: largura/altura da foto; `start`: posição de onde o ajuste começa (`null`: a automática).
+     */
+    edit(ratio: number, start: PhotoFrame | null) {
+      const loose = () => S.format === "v", middle = (): [number, number] => [frameView[0] + frameView[2] / 2, frameView[1] + frameView[3] / 2];
+      const current = editing = { aspect: ratio, frame: start, moved: () => {} };
+      let settle = 0;
+      /* Durante o gesto só a imagem anda (a placa de vídeo faz isso sem redesenhar a página); quando ele para, as medidas são
+         escritas de verdade e a imagem volta a ser desenhada nítida no tamanho certo. */
+      const land = () => { window.clearTimeout(settle); settle = 0; place(); };
+      const put = (next: Box) => {
+        const before = view;
+        current.frame = boxFrame(frameView, ratio, next); photo = next; view = shownPart(frameView, next);
+        if (view.some((v, n) => Math.abs(v - before[n]) > .05)) land();
+        else {
+          const k = photo[2] / placed[2];
+          root.querySelectorAll<HTMLElement>(".lg-jan > img").forEach(image => { image.style.transform = `translate3d(${(photo[0] - placed[0]) * Z}px, ${(photo[1] - placed[1]) * Z}px, 0) scale(${k})`; });
+          current.moved();
+          window.clearTimeout(settle); settle = window.setTimeout(land, 160);
+        }
+
+      };
+      /** O enquadramento automático, agora como escolha da pessoa: cobre a área visível inteira. */
+      const auto = () => {
+        current.frame = null; measure();
+        const low = Math.max(1, frameView[3] / photo[3], frameView[2] / photo[2]), [x, y, w, h] = photo;
+        put(holdBox(frameView, [x - w * (low - 1) / 2, y - h * (low - 1) / 2, w * low, h * low])); land();
+      };
+      measure();
+      if (!current.frame) auto();
+      return {
+        /** Arraste, em pontos da tela. */
+        move: (dx: number, dy: number) => put(holdBox(frameView, [photo[0] + dx / Z, photo[1] + dy / Z, photo[2], photo[3]])),
+        /** `x`, `y`: ponto da tela que fica parado; sem ele, o centro da área visível. */
+        zoom(value: number, x?: number, y?: number) {
+          const r = inner.getBoundingClientRect();
+          put(zoomBox(frameView, ratio, photo, value, x === undefined || y === undefined ? middle() : [(x - r.left) / Z, (y - r.top) / Z], loose()));
+        },
+        auto,
+        /** O que a tela de ajuste mostra: zoom e limites, a parte visível da foto (em frações dela) e a área livre de textos. */
+        read() {
+          const [l, t, r, b] = [Math.max(0, view[0]), Math.max(0, view[1]), Math.min(W, view[0] + view[2]), Math.min(H, view[1] + view[3])];
+          const under = parseFloat(inner.style.getPropertyValue("--pt")) || 0, top = S.format === "h" ? t : Math.max(t, under + 6), end = S.format === "v" ? Math.min(b, (R.title?.[1] ?? b) - 8) : b;
+          return {
+            zoom: current.frame!.z, low: minZoom(frameView, ratio, loose()), high: MAX_ZOOM,
+            seen: [(l - photo[0]) / photo[2], (t - photo[1]) / photo[3], (r - l) / photo[2], (b - t) / photo[3]] as Box, free: [l, top, r - l, Math.max(0, end - top)] as Box,
+          };
+        },
+        /** Avisa quando o que aparece muda, inclusive ao girar ou redimensionar a tela. */
+        watch(moved: () => void) { current.moved = moved; return () => { current.moved = () => {}; }; },
+        value: (): PhotoFrame => ({ ...current.frame! }),
+        end() { window.clearTimeout(settle); if (editing !== current) return; editing = null; jump = true; measure(); redraw(); },
+      };
     },
     /** Chamado a cada desenho do React: a posição dos elementos pode ter mudado. */
     sync(next: GuideState) {

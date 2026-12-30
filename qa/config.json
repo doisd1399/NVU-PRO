@@ -42,6 +42,8 @@
       "driver-operation-card",
       "driver-guide",
       "driver-guide-actions",
+      "driver-guide-adjust",
+      "vehicle-photo-frame",
       "stable-figures",
       "context-assets",
       "context-bulletin",
@@ -113,6 +115,8 @@
       "driver-operation-card",
       "driver-guide",
       "driver-guide-actions",
+      "driver-guide-adjust",
+      "vehicle-photo-frame",
       "stable-figures",
       "context-merge-audios",
       "ranking-standing-policy",
@@ -227,6 +231,8 @@
       "driver-operation-card",
       "driver-guide",
       "driver-guide-actions",
+      "driver-guide-adjust",
+      "vehicle-photo-frame",
       "stable-figures",
       "context-merge-audios",
       "ranking-standing-policy",
@@ -1127,6 +1133,25 @@
         "acoes"
       ],
       "timeoutMs": 240000
+    },
+    "driver-guide-adjust": {
+      "label": "Trabalho atual (Luz-guia): ajustar a foto antes de aplicar (mover, aproximar, cancelar, aplicar) e o fundo igual à prévia",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-driver-guide-ui.mjs",
+        "ajuste"
+      ],
+      "timeoutMs": 240000
+    },
+    "vehicle-photo-frame": {
+      "label": "Foto do veículo: posição e zoom gravados com a foto, contas do enquadramento e ajuste sem reenviar a imagem",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "scripts/test-vehicle-photo-frame.mts"
+      ],
+      "timeoutMs": 120000
     },
     "driver-operation-card": {
       "label": "Painel do motorista: card da operação com aviso de foto do veículo dentro da região da foto",
