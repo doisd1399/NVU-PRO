@@ -1,9 +1,10 @@
 name: NVU unified 1.0.716 - QA, signed APK and portable Windows
 on:
   push:
-    branches: ['ci/nvu-apk-716', 'integration/nvu-complete-20261212', 'fix/nvu-b91-ciano-702', 'test/nvu-ranking-713', 'claude/nvu-gestao-714', 'claude/nvu-gestao-715', 'claude/nvu-gestao-716', 'test/nvu-fluidez-716', 'test/nvu-intelligence', 'test/nvu-intelligence-pagamentos-716']
+    branches: ['build/nvu-android-716', 'ci/nvu-release-dev-716', 'ci/nvu-apk-716', 'integration/nvu-complete-20261212', 'fix/nvu-b91-ciano-702', 'test/nvu-ranking-713', 'claude/nvu-gestao-714', 'claude/nvu-gestao-715', 'claude/nvu-gestao-716', 'test/nvu-fluidez-716', 'test/nvu-intelligence', 'test/nvu-intelligence-pagamentos-716']
     paths:
       - 'src/**'
+      - 'public/**'
       - 'functions/src/**'
       - 'functions/scripts/**'
       - 'functions/package*.json'
@@ -27,7 +28,29 @@ concurrency:
   group: nvu-unified-qa-temporal-fix-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.select.outputs.mode }}
+      base: ${{ steps.select.outputs.base }}
+      run: ${{ steps.select.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test scripts/qa/self-test.mjs scripts/qa/apk-plan.test.mjs scripts/qa/dev-release.test.mjs
+      - id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/qa/select-release.mjs
   visual-qa:
+    needs: plan
+    if: needs.plan.outputs.mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -116,6 +139,8 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
   web-extra:
+    needs: plan
+    if: needs.plan.outputs.mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -156,14 +181,57 @@ jobs:
           path: qa/results/
           if-no-files-found: error
           retention-days: 14
-  qa-and-release:
-    needs: [visual-qa, web-extra]
-    # A branch de validação de CI termina antes de qualquer compilação Android ou segredo.
-    if: success() && github.ref != 'refs/heads/ci/nvu-apk-716'
+  guide:
+    needs: plan
+    if: needs.plan.outputs.mode == 'dev' || needs.plan.outputs.mode == 'check'
+    name: guide-${{ matrix.part }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [tela, acoes, v, h, d]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Preparar tela e navegador
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npm run build
+      - name: Validar Trabalho Atual
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          case "$PART" in
+            tela|acoes) node scripts/test-driver-guide-ui.mjs "$PART" ;;
+            v|h|d) node scripts/test-driver-guide-ui.mjs ajuste "$PART" ;;
+            *) exit 2 ;;
+          esac
+  qa-and-release:
+    needs: [plan, visual-qa, web-extra]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      github.ref != 'refs/heads/ci/nvu-apk-716' &&
+      ((needs.plan.outputs.mode == 'full' && needs.visual-qa.result == 'success' && needs.web-extra.result == 'success') ||
+       (needs.plan.outputs.mode == 'dev' && github.ref == 'refs/heads/build/nvu-android-716' && github.event_name == 'push') ||
+       (needs.plan.outputs.mode == 'check' && github.ref == 'refs/heads/ci/nvu-release-dev-716'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      NVU_ANDROID_MODE: ${{ needs.plan.outputs.mode }}
+      NVU_BASE_SHA: ${{ needs.plan.outputs.base }}
+      NVU_BASE_RUN: ${{ needs.plan.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -180,6 +248,7 @@ jobs:
         with:
           packages: 'platforms;android-36 build-tools;36.0.0 platform-tools emulator system-images;android-35;default;x86_64'
       - name: Preparar ferramentas de QA Windows
+        if: needs.plan.outputs.mode == 'full'
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake g++-mingw-w64-x86-64-posix nsis
@@ -187,8 +256,11 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm --prefix functions ci --no-audit --no-fund
-          npm --prefix desktop/windows ci --omit=dev --ignore-scripts --no-audit --no-fund
+          if [[ "$NVU_ANDROID_MODE" == full ]]; then
+            npm --prefix desktop/windows ci --omit=dev --ignore-scripts --no-audit --no-fund
+          fi
       - name: Gerar fixtures reais para a suíte Windows
+        if: needs.plan.outputs.mode == 'full'
         run: |
           NVU_WINDOWS_CROSS=1 npm --prefix desktop/windows run plugin:build
           cd desktop/windows/tests/fixtures
@@ -211,6 +283,10 @@ jobs:
           GRADLE
       - name: Compilar APK QA antes de iniciar o AVD
         run: |
+          if [[ "$NVU_ANDROID_MODE" == dev || "$NVU_ANDROID_MODE" == check ]]; then
+            export VITE_USE_FIREBASE_EMULATORS=true
+            export VITE_FIREBASE_PROJECT_ID=demo-nvu-v36-4-staging
+          fi
           npm run build
           node node_modules/@capacitor/cli/bin/capacitor sync android
           node scripts/prepare-capacitor-assets.mjs
@@ -244,6 +320,7 @@ jobs:
             echo "::warning::KVM não está disponível neste runner; o emulador seguirá em TCG."
           fi
       - name: QA release completo (Firebase Emulator + Android AVD)
+        if: needs.plan.outputs.mode == 'full'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -255,7 +332,39 @@ jobs:
           emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader -feature -Vulkan -no-snapshot -memory 4096'
           script: |
             bash -e -c 'adb wait-for-device; adb shell wm size 720x1280; adb shell wm density 320; adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; adb shell svc data disable; adb shell input keyevent 82; sleep 60; test "$(adb shell getprop sys.boot_completed | tr -d "\\r")" = 1; adb shell cmd package list packages >/dev/null; adb shell rm -f /sdcard/nvu-qa-preflight.xml; adb shell uiautomator dump /sdcard/nvu-qa-preflight.xml; adb shell test -s /sdcard/nvu-qa-preflight.xml; npm run qa:release && npm run qa:gate'
+      - name: Validação Android de desenvolvimento
+        if: needs.plan.outputs.mode == 'dev' || needs.plan.outputs.mode == 'check'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 4
+          disable-animations: true
+          emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader -feature -Vulkan -no-snapshot -memory 4096'
+          script: bash scripts/qa/dev-android.sh
+      - name: Exigir os cinco testes de Trabalho Atual desta tentativa
+        if: needs.plan.outputs.mode == 'dev' || needs.plan.outputs.mode == 'check'
+        timeout-minutes: 12
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/qa/guide-results.mjs
+      - name: Conferir relatório DEV e testes em paralelo antes da chave
+        if: needs.plan.outputs.mode == 'dev'
+        run: npm run qa:gate
+      - name: Registrar ensaio sem acesso à assinatura
+        if: needs.plan.outputs.mode == 'check'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvu-dev-check
+          path: qa/results/latest.json
+          if-no-files-found: error
+          retention-days: 5
       - name: Confirmar disponibilidade da assinatura original
+        if: >-
+          success() && github.ref != 'refs/heads/ci/nvu-release-dev-716' &&
+          (needs.plan.outputs.mode == 'full' || needs.plan.outputs.mode == 'dev')
         id: signing
         env:
           KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -296,6 +405,7 @@ jobs:
         if: steps.signing.outputs.ready == 'true'
         run: bash scripts/android-release.sh
       - name: Validar contrato visual horizontal R2
+        if: steps.signing.outputs.ready == 'true'
         run: npm run test:horizontal-r2
       - name: Instalar e abrir o APK release exato no Android AVD
         if: steps.signing.outputs.ready == 'true'
@@ -318,6 +428,10 @@ jobs:
           cd dist-apk
           old="NVU-PRO-${version}-RELEASE.apk"
           named="NVU-PRO-${version}-B${GITHUB_RUN_NUMBER}-A${GITHUB_RUN_ATTEMPT}-RELEASE.apk"
+          if [[ "$NVU_ANDROID_MODE" == dev ]]; then
+            named="${named%-RELEASE.apk}-DEV-RELEASE.apk"
+            printf '\nUso interno. Validação parcial de desenvolvimento. Base %s (execução %s).\n' "$NVU_BASE_SHA" "$NVU_BASE_RUN" >> RELEASE_PROVENANCE.md
+          fi
           test -s "$old"
           mv -- "$old" "$named"
           sha256sum "$named" > SHA256.txt
@@ -341,9 +455,9 @@ jobs:
         if: success() && steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: nvu-pro-1.0.716-B${{ github.run_number }}-A${{ github.run_attempt }}-signed-release
+          name: nvu-pro-1.0.716-B${{ github.run_number }}-A${{ github.run_attempt }}-${{ needs.plan.outputs.mode == 'dev' && 'dev-signed-release' || 'signed-release' }}
           path: |
-            dist-apk/NVU-PRO-*-B${{ github.run_number }}-A${{ github.run_attempt }}-RELEASE.apk
+            dist-apk/${{ env.NVU_APK_NAME }}
             dist-apk/SHA256.txt
             dist-apk/APKSIGNER_REPORT.txt
             dist-apk/RELEASE_PROVENANCE.md

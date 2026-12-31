@@ -373,14 +373,31 @@ async function gestures(page) {
 const part = process.argv[2] || "";
 const parts = {
   async ajuste() {
-    const pages = await Promise.all([open(false), open(false), open(false)]);
-    await Promise.all([[["v", 412, 800], ["v", 360, 640]], [["h", 900, 400], ["h", 740, 360]], [["d", 1440, 820], ["d", 1280, 690]]].map(async (sizes, i) => { for (const size of sizes) await adjust(pages[i], ...size, false); await adjust(pages[i], ...sizes[0], true); }));
-    await gestures(pages[0]);
+    // Each viewport has its own page. The vertical page also handles gestures,
+    // and the horizontal page is reused for the final WebGL/flat comparison.
+    const selected = process.argv[3] || "all";
+    assert(["v","h","d","all"].includes(selected), "formato de ajuste inválido");
+    const sizesByFormat = [
+      [["v", 412, 800], ["v", 360, 640]],
+      [["h", 900, 400], ["h", 740, 360]],
+      [["d", 1440, 820], ["d", 1280, 690]]
+    ];
+    const pages = {};
+    await Promise.all(sizesByFormat.map(async sizes => {
+      const format = sizes[0][0];
+      if (selected !== "all" && selected !== format) return;
+      const page = pages[format] = await open(false);
+      for (const size of sizes) await adjust(page, ...size, false);
+      await adjust(page, ...sizes[0], true);
+      console.log("DRIVER_ADJUST_PASS", format);
+    }));
+    if (pages.v) await gestures(pages.v);
+    if (!pages.h) return "ajuste " + selected;
     // O fundo ajustado é o mesmo com e sem a cena 3D.
-    const [live, flat] = [pages[1], await open(true)], frames = { v: { x: .45, y: .5, z: 1.5 }, h: { x: .42, y: .55, z: 1.6 }, d: { x: .5, y: .5, z: 1.4 } };
+    const [live, flat] = [pages.h, await open(true)], frames = { v: { x: .45, y: .5, z: 1.5 }, h: { x: .42, y: .55, z: 1.6 }, d: { x: .5, y: .5, z: 1.4 } };
     for (const page of [live, flat]) await set(page, { src: photo, frames });
     await samePhoto(live, flat);
-    return "em pé, deitado e computador: mover, aproximar, cancelar, aplicar sem deslocar, reajustar, dois dedos, girar, falha ao salvar, outra foto e cena igual à prévia";
+    return "ajuste " + selected + " e cena igual à prévia";
   },
   async tela() {
     const [live, flat] = await Promise.all([open(false), open(true)]);
