@@ -20,7 +20,7 @@ export function select(env, message, request = api, diff = changesSince) {
   if (env.GITHUB_REF !== 'refs/heads/' + devBranch) return full;
   if (env.GITHUB_EVENT_NAME !== 'push') return full;
   if (message.includes('[nvu-full]')) return full;
-  if (!message.includes('[nvu-dev]')) return { mode: 'idle' };
+  if (!message.includes('[nvu-auto]') && !message.includes('[nvu-dev]')) return { mode: 'idle' };
   try {
     const current = request('runs/' + env.GITHUB_RUN_ID);
     if (current.path !== workflow || current.head_sha !== env.GITHUB_SHA ||
@@ -52,4 +52,11 @@ if (process.argv[1] === import.meta.filename) {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, key + '=' + value + '\n');
   fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, 'Perfil Android **' + plan.mode +
     '**' + (plan.run ? ' · referência completa ' + plan.run + ' · ' + plan.base : '') + '\n');
+  if (plan.mode === 'dev') {
+    const files = changesSince(plan.base,process.env.GITHUB_SHA);
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+      'Uso interno. ' + files.length + ' arquivo(s) desde a última aprovação completa. ' +
+      'Testes selecionados além dos cinco cenários de Trabalho Atual e verificações de assinatura · ' +
+      devSteps(files).join(', ') + '\n');
+  }
 }

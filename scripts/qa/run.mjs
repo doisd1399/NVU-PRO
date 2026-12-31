@@ -4,11 +4,19 @@ import { config, root, sourceFingerprint, atomicJson, escapeHtml, run } from './
 import { loadReleaseAuditBlockers } from './audit-policy.mjs';
 import { webExtras } from './apk-plan.mjs';
 import { devContext, devSteps } from './dev-release.mjs';
+import { loadBatch } from './browser-batch.mjs';
 const profile = process.argv[2] || 'web';
+// Local releases still execute the entire catalog. The rehearsal exercises the same merge.
+const parallel = process.env.GITHUB_ACTIONS === 'true' &&
+  ((profile === 'release' && process.env.NVU_ANDROID_MODE === 'full') ||
+   (profile === 'dev-check' && process.env.NVU_ANDROID_MODE === 'check')) ? loadBatch() : null;
 const development = profile === 'release-dev' ? devContext() : null;
 if (development) config.profiles[profile] = development.required;
 // Exercise the broadest visual selection without granting any signing approval.
-if (profile === 'dev-check') config.profiles[profile] = devSteps(['src/styles/global.css']);
+if (profile === 'dev-check') config.profiles[profile] = [
+  ...devSteps(['src/styles/global.css','src/components/driver/guide/GuideAdjust.tsx']),
+  ...(parallel ? parallel.keys() : [])
+];
 if (profile === 'web-extra') {
   config.profiles[profile] = webExtras(config);
   console.log('QA Web complementar:', config.profiles[profile].join(', ') || 'coberto pelo release');
@@ -40,6 +48,18 @@ try {
     if (interrupted) break;
     const step = config.steps[stepId], start = performance.now(), log = path.join(dir,stepId+'.log');
     console.log(`[QA] ${step.label}`);
+    const evidence = parallel?.get(stepId);
+    if (evidence) {
+      const {result, log:output} = evidence;
+      fs.writeFileSync(log,output);
+      atomicJson(path.join(dir,stepId+'.json'),result);
+      report.steps.push({id:stepId,label:step.label,kind:step.kind,required:true,
+        status:result.status,durationMs:result.durationMs,exitCode:result.exitCode,
+        timedOut:result.timedOut,log:stepId+'.log',parallel:result.context,summary:'Concluído em paralelo'});
+      console.log('[PASS] ' + stepId + ' (paralelo, ' + result.durationMs + ' ms)');
+      save();
+      continue;
+    }
     const r = await run(step.command || process.execPath, step.args, {log,timeoutMs:step.timeoutMs});
     const output = fs.readFileSync(log,'utf8');
     const status = r.code === 0 && !r.error && !r.timedOut ? 'PASS' : r.code === 2 || r.error === 'ENOENT' ? 'BLOCKED' : 'FAIL';
@@ -53,6 +73,14 @@ try {
   if (development) report.developmentApproved = report.status === 'PASS';
   report.releaseApproved = profile==='release' && report.status==='PASS' && auditBlockers.length===0;
   save(); console.log(`QA_${report.status}: ${path.relative(root,path.join(dir,'report.html'))}`);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const totals = report.steps.reduce((a,s) => a + (s.parallel ? s.durationMs : 0), 0);
+    const elapsed = Math.round((Date.parse(report.finishedAt)-Date.parse(report.startedAt))/1000);
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+      'QA **' + profile + '** · ' + report.status + ' · ' + report.steps.length +
+      ' verificações · ' + elapsed + ' s nesta tarefa · ' + Math.round(totals/1000) +
+      ' s de testes em outras máquinas (soma das durações).\n');
+  }
   process.exitCode = report.status==='PASS'?0:1;
 } catch(error) { report.status='BLOCKED';report.error=String(error);report.finishedAt=new Date().toISOString();save();process.exitCode=1; }
 finally { fs.unlinkSync(lock); }

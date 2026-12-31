@@ -39,7 +39,7 @@ test('a assinatura depende das duas verificações e da aprovação do release',
   const prefix = unified.slice(0, unified.indexOf('  qa-and-release:'));
   assert.match(prefix, /run\.mjs web-extra/);
   assert.doesNotMatch(prefix, /secrets\.|android-release\.sh|continue-on-error/);
-  assert.match(unified, /qa-and-release:\s+needs: \[plan, visual-qa, web-extra\]/);
+  assert.match(unified, /qa-and-release:\s+needs: \[plan, visual-qa, web-extra, browser\]/);
   assert.ok(unified.includes("needs.visual-qa.result == 'success' && needs.web-extra.result == 'success'"));
   assert.match(unified, /npm run qa:release && npm run qa:gate/);
   assert.ok(unified.indexOf('npm run qa:gate') < unified.indexOf('secrets.RELEASE_KEYSTORE'));

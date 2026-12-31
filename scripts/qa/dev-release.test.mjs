@@ -115,3 +115,22 @@ test('all five visual jobs must pass on this commit, run and attempt', () => {
   }
   assert.throws(()=>guideReady([...matrix,matrix[1]],env));
 });
+
+test('seleção automática preserva o escopo cumulativo e a prioridade do Release completo', () => {
+  const choose = (...files) => select(env,'[nvu-auto]',api,()=>files).mode;
+  const rank = 'src/components/RankingPremiumPodium.tsx';
+  const guide = 'src/components/driver/guide/framing.ts';
+  assert.equal(choose(rank,guide,'src/components/RankingPodiumStage.css'),'dev');
+  assert.ok(devSteps([rank,guide]).includes('ranking-standing-policy'));
+  assert.ok(devSteps([rank,guide]).includes('personal-area-ui'));
+  assert.ok(devSteps(['src/components/common/ActivityIndicator.tsx']).includes('activity-ui'));
+  assert.ok(devSteps(['src/components/chat/ChatAvatar.tsx']).includes('chat-ui'));
+  for (const file of ['src/pages/RankingGlobal.tsx','src/lib/rankingAggregates.ts',
+    'src/components/RankingPremiumPodium.tsx.js','functions/src/a.ts','android/app/build.gradle',
+    'src/components/driver/guide/unknown.ts','scripts/qa/run.mjs','src/components/payments.css'])
+    assert.equal(choose(rank,file),'full',file);
+  assert.equal(select(env,'[nvu-auto] [nvu-full]',api,diff).mode,'full');
+  assert.equal(choose(),'full');
+  assert.throws(()=>changesSince(base,head,cmd=>cmd==='rev-parse' ? head :
+    cmd==='diff' ? ':000000 100644 0000000 abc1234 A\0'+rank+'\0' : ''));
+});
