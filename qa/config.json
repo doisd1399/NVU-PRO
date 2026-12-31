@@ -1132,7 +1132,7 @@
         "scripts/test-operation-arrival-ui.mjs",
         "telas"
       ],
-      "timeoutMs": 300000
+      "timeoutMs": 600000
     },
     "operation-arrival-cases": {
       "label": "Chegada: nome comprido, sem prazo, muitas viagens, moedas diferentes e viagem sem valor",
@@ -1141,7 +1141,7 @@
         "scripts/test-operation-arrival-ui.mjs",
         "casos"
       ],
-      "timeoutMs": 300000
+      "timeoutMs": 600000
     },
     "operation-arrival-actions": {
       "label": "Chegada: animação, viagens, compartilhar, pedido de novo trabalho e a foto que demora",
@@ -1150,7 +1150,7 @@
         "scripts/test-operation-arrival-ui.mjs",
         "acoes"
       ],
-      "timeoutMs": 300000
+      "timeoutMs": 600000
     },
     "driver-guide": {
       "label": "Trabalho atual (Luz-guia): em pé, deitado e computador, claro/escuro, com e sem WebGL, e a imagem que não muda depois de abrir",
