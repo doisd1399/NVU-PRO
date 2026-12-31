@@ -28,7 +28,7 @@ test('catálogo incompleto ou sem Android bloqueia a otimização', () => {
 });
 
 test('nenhuma etapa parcial aprova uma assinatura', () => {
-  for (const profile of ['web-extra', 'quick', 'web']) {
+  for (const profile of ['web-extra', 'quick', 'web', 'release-dev', 'dev-check']) {
     assert.equal(validateGate({schema:1, profile, releaseApproved:true, status:'PASS',
       sourceUnchanged:true}, 'source'), 'QA_RELEASE_NOT_APPROVED');
   }
@@ -39,7 +39,8 @@ test('a assinatura depende das duas verificações e da aprovação do release',
   const prefix = unified.slice(0, unified.indexOf('  qa-and-release:'));
   assert.match(prefix, /run\.mjs web-extra/);
   assert.doesNotMatch(prefix, /secrets\.|android-release\.sh|continue-on-error/);
-  assert.match(unified, /qa-and-release:\s+needs: \[visual-qa, web-extra\]/);
+  assert.match(unified, /qa-and-release:\s+needs: \[plan, visual-qa, web-extra\]/);
+  assert.ok(unified.includes("needs.visual-qa.result == 'success' && needs.web-extra.result == 'success'"));
   assert.match(unified, /npm run qa:release && npm run qa:gate/);
   assert.ok(unified.indexOf('npm run qa:gate') < unified.indexOf('secrets.RELEASE_KEYSTORE'));
   assert.match(unified, /Publicar APK assinado e evidências\s+if: success\(\)/);

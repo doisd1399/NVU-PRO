@@ -31,9 +31,9 @@ npm run qa:release
 npm run qa:gate
 ```
 
-O perfil `release` exige também testes no Android. O pacote de teste `com.nvu.operacional.qa` tem outro armazenamento, outra assinatura e não possui permissão INTERNET. O teste instala somente esse pacote, abre o WebView local, verifica persistência e repete a abertura após `am force-stop`. Não desinstala nem limpa o aplicativo real `com.nvu.operacional`. O SDK e um Android/AVD precisam estar disponíveis. Sem eles, o resultado é `BLOCKED`, nunca aprovado.
+O perfil `release` exige também testes no Android. O pacote de teste `com.nvu.operacional.qa` tem outro armazenamento, outra assinatura e usa a rede local para os emuladores nas compilações de demonstração. O teste instala somente esse pacote, abre o WebView local, verifica persistência e repete a abertura após `am force-stop`. Não desinstala nem limpa o aplicativo real `com.nvu.operacional`. O SDK e um Android/AVD precisam estar disponíveis. Sem eles, o resultado é `BLOCKED`, nunca aprovado.
 
-Com as credenciais privadas de assinatura configuradas pelo proprietário, `npm run release:checked` executa a bateria completa antes do script de APK. O Gradle também confere a aprovação antes de `preReleaseBuild`, incluindo quem o aciona diretamente. O relatório precisa ser do perfil release, ter todas as etapas aprovadas, corresponder à fonte atual e ter menos de 24 horas. A fonte não pode mudar durante os testes. Nenhum APK é gerado por `qa` ou por `qa:quick`; o perfil release gera apenas APKs de teste isolados como parte do ensaio Android.
+Com as credenciais privadas de assinatura configuradas pelo proprietário, `npm run release:checked` executa a bateria completa antes do script de APK. O Gradle também confere a aprovação antes de `preReleaseBuild`, incluindo quem o aciona diretamente. Para distribuição, o relatório precisa ser do perfil release, ter todas as etapas aprovadas, corresponder à fonte atual e ter menos de 24 horas. A fonte não pode mudar durante os testes. Nenhum APK é gerado por `qa` ou por `qa:quick`; o perfil release gera apenas APKs de teste isolados como parte do ensaio Android.
 
 ## Perfis
 
@@ -106,3 +106,22 @@ Para as próximas implementações, derive a branch da fonte atual com esta revi
 4. Para verificar a política localmente, use `node --test scripts/qa/self-test.mjs scripts/qa/apk-plan.test.mjs`. O comando `node scripts/qa/run.mjs web-extra` sozinho não certifica Web nem Release. Ele grava um relatório parcial. Não o execute entre `qa:release` e `qa:gate`.
 
 A branch `ci/nvu-apk-716` exercita apenas as duas tarefas iniciais. Não há assinatura ou entrega nela. Compare a duração da próxima execução completa com a B182 considerando fila, caches e hardware. Nenhuma duração é garantida.
+
+## Release Android de desenvolvimento
+
+O único fluxo de assinatura continua sendo `.github/workflows/unified-qa.yml`. Para uma entrega Android autorizada, avance `build/nvu-android-716` a partir da fonte atual, sem reescrever histórico. A mensagem do último commit do push escolhe a intenção. O push deve tocar um caminho monitorado. A branch dedicada não aciona a entrega Windows.
+
+| Pedido | Comportamento |
+|---|---|
+| `[nvu-dev]` | Usa a seleção visual somente se houver referência completa compatível. Caso contrário, executa a validação integral. |
+| `[nvu-full]` | Exige o perfil completo, mesmo se houver as duas marcas. |
+| Sem marca na branch dedicada | Nenhum APK em push. |
+| Outras branches de entrega autorizadas ou disparo manual de entrega | Mantêm o perfil completo. |
+
+O seletor consulta até 30 execuções bem-sucedidas por push do mesmo workflow. Exige aprovação das duas tarefas iniciais, da etapa Android completa e do envio do artefato assinado. O Git compara a fonte cumulativa com o commit daquela execução. Uma entrega DEV não vira referência para a próxima. Na primeira entrega depois de mudar o próprio fluxo, espere uma execução completa.
+
+O caminho seletivo aceita apenas adições ou modificações de arquivos regulares CSS, imagens estáticas PNG/JPEG/WebP/AVIF e fontes WOFF/WOFF2 em `src` ou `public`, com exclusões conservadoras por nome. Alterações de código inclusive TSX, dependências, servidor, regras, Android, configuração, arquivos removidos e áreas sensíveis passam pelo fluxo completo. O classificador considera o caminho e a extensão, sem interpretar o significado visual de um CSS. Prefira o perfil completo para mudanças de escopo incerto.
+
+Os testes básicos incluem Android, login, recuperação da fila, contratos, painel, orientação e integridade. O perfil acrescenta casos específicos conforme o caminho e usa todos os grupos para estilos globais. O relatório DEV exige projeto de demonstração, commit, tentativa, execução, referência, fonte, lista exata de testes aprovados, validade de 24 horas e política de achados graves. Não aprova distribuição. A assinatura original, verificação do certificado, versão, alinhamento, SHA-256 e teste do APK final no emulador são comuns. O nome DEV-RELEASE indica cobertura seletiva. Esse arquivo pode substituir a instalação real e usar dados reais. A distinção é operacional, sem isolamento no aparelho.
+
+Para validar a política, execute `node --test scripts/qa/self-test.mjs scripts/qa/apk-plan.test.mjs scripts/qa/dev-release.test.mjs`. A branch `ci/nvu-release-dev-716` executa o perfil de ensaio com todos os grupos visuais, instala o pacote interno no emulador e exige que a aprovação oficial seja recusada. Não recebe a chave nem entrega APK. Em caso de falha investigue o relatório. Não promova um artefato DEV como oficial.

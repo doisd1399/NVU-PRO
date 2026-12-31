@@ -5,8 +5,10 @@ const version=spawnSync(java,['-version'],{encoding:'utf8'});const major=Number(
 // Build tracked compressed OCR data and npm workers before QA fingerprints public/.
 call(process.execPath,['scripts/prepare-tesseract-assets.mjs']);
 call(process.execPath,['scripts/prepare-photo-assets.mjs']);
-call(process.execPath,['node_modules/firebase-tools/lib/bin/firebase.js','setup:emulators:firestore']);
-call(process.execPath,['node_modules/firebase-tools/lib/bin/firebase.js','setup:emulators:storage']);
+if (!['dev','check'].includes(process.env.NVU_ANDROID_MODE)) {
+  call(process.execPath,['node_modules/firebase-tools/lib/bin/firebase.js','setup:emulators:firestore']);
+  call(process.execPath,['node_modules/firebase-tools/lib/bin/firebase.js','setup:emulators:storage']);
+}
 if(!process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE)call(process.execPath,['node_modules/playwright/cli.js','install','chromium']);
 fs.mkdirSync(path.join(root,'.qa-cache'),{recursive:true});
 const jars=[['junit/junit/4.13.2/junit-4.13.2.jar','8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3'],['org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar','66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9']];
