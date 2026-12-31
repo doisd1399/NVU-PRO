@@ -1,5 +1,6 @@
 import { createLoneStar } from "../driver/guide/scene";
 import { carsSize, LANDS, TRAFFIC_STILL, trafficClock } from "../traffic/still";
+import { createPace } from "./pace";
 import { byProcessor, createTraffic, type RoadMode } from "../traffic/traffic";
 
 /**
@@ -12,32 +13,38 @@ export type LiveScene = {
   /** a paisagem que o cristal reflete, a partir do canto do canvas dele */ land: number[];
 };
 export type LiveOrder =
-  | { to: "liga"; cars: OffscreenCanvas | HTMLCanvasElement; star: OffscreenCanvas | HTMLCanvasElement; fleet: ArrayBuffer; view: ImageBitmap; anyGpu: boolean }
+  | { to: "liga"; cars: OffscreenCanvas | HTMLCanvasElement; star: OffscreenCanvas | HTMLCanvasElement; fleet: ArrayBuffer; view: ImageBitmap; anyGpu: boolean; /** o que este aparelho já mostrou dar conta */ level: LiveLevel }
   /** Monta a cena desta tela e avisa ("pronta") com o primeiro quadro na tela, parado no instante das imagens de abertura. */
   | { to: "arma"; scene: LiveScene }
   /** As imagens já saíram: o trânsito parte. */
-  | { to: "anda"; on: boolean }
+  | { to: "anda"; on: boolean; /** só o que está à vista é desenhado */ cars: boolean; star: boolean }
   /** Como a estrela fica; `turn`: voltas em torno de si enquanto ela viaja. */
   | { to: "estrela"; rings: number; open: number; turn: number }
   /** Fora da tela: nenhum quadro e nenhuma memória de tela. */
   | { to: "dorme" };
 /** "fraca": sem placa de vídeo, ou ela não dá conta; ficam as imagens. */
-export type LiveNews = "pronta" | "fraca";
+export type LiveNews = "pronta" | "fraca" | /** passou do ponto com a tela aberta: da próxima vez já abre mais leve */ "pesada";
 
-/** Quadro mais longo (ms) que ainda é fluido; e o que faz a placa desistir. */
-const SMOOTH = 24, SLOW = 75;
+/**
+ * O que a placa de vídeo dá conta, decidido antes de a tela abrir e nunca com ela à vista: 0 tudo; 1 a estrela com menos pontos;
+ * 2 também metade dos quadros, sempre no mesmo compasso. Nem isso: ficam as imagens.
+ */
+export type LiveLevel = 0 | 1 | 2;
+/** Tempo de placa (ms) que cabe num quadro de cada nível, com folga para o resto da tela. */
+const FITS = [9, 10, 25] as const;
 
 export function startLive(tell: (news: LiveNews) => void): (order: LiveOrder) => void {
   let carsGl: WebGL2RenderingContext | null = null, starGl: WebGL2RenderingContext | null = null;
   let traffic: Awaited<ReturnType<typeof createTraffic>> = null, star: Awaited<ReturnType<typeof createLoneStar>> = null;
   let making: Promise<boolean> | null = null, scene: LiveScene | null = null, anyGpu = false, off = false;
-  let waiting = 0, moving = false, told = true, drawn = 0, last = 0, t = 0, sent = 0, cost = 14, every = 1, skipped = 0, sharp = 1, heavy = 0;
-  let fences: [WebGL2RenderingContext, WebGLSync][] = [];
-  const clock = trafficClock(), S = { rings: 1, open: 0, turn: 0 }, now = { ...S };
+  let waiting = 0, moving = false, told = true, drawn = 0, t = 0, level: LiveLevel = 0, weighed = false, show = { cars: true, star: true };
+  /** desenhos que a placa ainda não terminou */
+  let flying: [WebGL2RenderingContext, WebGLSync][][] = [];
+  const pace = createPace(), clock = trafficClock(), S = { rings: 1, open: 0, turn: 0 }, now = { ...S };
 
   const context = (canvas: OffscreenCanvas | HTMLCanvasElement, antialias: boolean) => (canvas as HTMLCanvasElement).getContext("webgl2", { alpha: true, antialias, powerPreference: "high-performance" });
   async function light(order: Extract<LiveOrder, { to: "liga" }>) {
-    anyGpu = order.anyGpu;
+    anyGpu = order.anyGpu; level = order.level;
     carsGl = context(order.cars, true); starGl = context(order.star, false);
     if (!carsGl || !starGl || byProcessor(carsGl) && !anyGpu) return false;
     [traffic, star] = await Promise.all([createTraffic(carsGl, { over: true, fleet: order.fleet }), createLoneStar(starGl, order.view)]);
@@ -45,57 +52,76 @@ export function startLive(tell: (news: LiveNews) => void): (order: LiveOrder) =>
   }
   const quit = () => { off = true; scene = null; tell("fraca"); };
 
+  /**
+   * Mede a placa com a tela ainda fechada e escolhe o nível. Os primeiros desenhos também aquecem os programas dela: o primeiro
+   * quadro à vista já custa o mesmo que os outros. `false`: nem no mais leve.
+   */
+  function weigh() {
+    if (weighed || anyGpu) return true;
+    const began = performance.now(), pixel = new Uint8Array(4);
+    const spend = () => { const from = performance.now(); draw(0); for (const gl of [carsGl!, starGl!]) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); return performance.now() - from; };
+    spend();
+    let best: number;
+    for (;;) {
+      best = 1e3; for (let i = 0; i < 5 && best > FITS[level] && performance.now() - began < 320; i++) best = Math.min(best, spend());
+      if (best <= FITS[level]) break;
+      // O nível 2 desenha o mesmo que o 1, com o dobro do tempo.
+      if (level < 2 && best <= FITS[2]) { level = level === 0 && performance.now() - began < 320 ? 1 : 2; if (level === 1) continue; break; }
+      if (level === 0) { level = 1; if (performance.now() - began < 320) continue; }
+      return false;
+    }
+    weighed = true; pace.set(best, level === 2); return true;
+  }
+
   /* O próximo quadro da tela. Escondida, a tela não dá quadros: o relógio garante que a preparação termine. */
   function next() {
     if (waiting || !scene || off) return;
     const mine = ++sequence; let ran = false;
-    const go = () => { if (ran) return; ran = true; clearTimeout(timer); if (mine === waiting) { waiting = 0; frame(performance.now()); } };
-    waiting = mine; const timer = setTimeout(go, 90); requestAnimationFrame(go);
+    const go = (at: number) => { if (ran) return; ran = true; clearTimeout(timer); if (mine === waiting) { waiting = 0; frame(at); } };
+    waiting = mine; const timer = setTimeout(() => go(performance.now()), 90); requestAnimationFrame(go);
   }
   let sequence = 0;
-  /** A placa ainda está no quadro anterior: mandar outro só faria fila. */
-  function busy(at: number) {
-    if (!fences.length) return false;
-    if (fences.some(([gl, sync]) => !gl.isContextLost() && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED)) return true;
-    fences.forEach(([gl, sync]) => gl.deleteSync(sync)); fences = [];
-    const spent = Math.min(at - sent, 400); cost += (spent - cost) * .08;
-    if (anyGpu || drawn < 12) return false;
-    // Primeiro menos quadros, depois a estrela com menos pontos; se nem assim, ficam as imagens.
-    if (every === 1 && cost > SMOOTH) { every = 2; cost = 20; } else if (sharp === 1 && cost > SMOOTH * 1.8) { sharp = .7; cost = 26; }
-    heavy = spent > SLOW ? heavy + 1 : Math.max(0, heavy - 1);
-    if (heavy > 14) quit();
-    return off;
+  /** Desenhos ainda na placa. */
+  function pending() {
+    while (flying.length && flying[0].every(([gl, sync]) => gl.isContextLost() || gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED)) flying.shift()!.forEach(([gl, sync]) => gl.deleteSync(sync));
+    return flying.length;
   }
+  /** `at`: a hora do quadro da tela, igual para tudo o que aparece nele. É ela que move os veículos, não a hora em que o código rodou. */
   function frame(at: number) {
     if (!scene || !traffic || !star || off) return;
     if (carsGl!.isContextLost() || starGl!.isContextLost()) return quit();
-    if (busy(at)) return next();
-    // O quadro que "pronta" anuncia já saiu da placa.
-    if (!told && drawn > 1) { told = true; tell("pronta"); }
-    if (told && !moving) return; // parada: nada muda até a ordem de andar
-    // Tela de 120 Hz: um quadro sim, outro não.
-    if (told && at - last < 11 || ++skipped < every) return next();
-    skipped = 0;
-    const dt = Math.min((at - last) / 1000, .05); last = at;
-    draw(moving ? dt : 0);
+    const queue = pending();
+    if (!told) {
+      // O quadro que "pronta" anuncia já saiu da placa.
+      if (queue) return next();
+      if (drawn > 1) { told = true; tell("pronta"); return; }
+      draw(0); return next();
+    }
+    if (!moving) return; // parada: nada muda até a ordem de andar
+    const dt = pace.tick(at, queue); if (dt) draw(dt);
+    // Não deu conta com a tela aberta: menos quadros, no mesmo compasso. Nada troca de imagem nem de nitidez à vista.
+    if (!anyGpu && pace.eased()) tell("pesada");
     next();
   }
   function draw(dt: number) {
-    const s = scene!, q = dt ? 1 - Math.exp(-dt * 6) : 1; t += dt; drawn++; sent = performance.now();
+    const s = scene!, q = dt ? 1 - Math.exp(-dt * 6) : 1; t += dt; drawn++;
     now.rings += (S.rings - now.rings) * q; now.open += (S.open - now.open) * q; now.turn += (S.turn - now.turn) * (dt ? 1 - Math.exp(-dt * 3.2) : 1);
     const [w, h] = carsSize(s.road), [W, H] = LANDS[s.road], box = TRAFFIC_STILL[s.road].box, gl = carsGl!, canvas = gl.canvas;
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    traffic!.draw({ mode: s.road, w, h, k: 1, land: [-box[0] * W, -box[1] * H, W, H], lum: 1, t: clock.now(s.road, dt, moving), star: .6, show: 1 });
-    star!({ side: s.side, r: s.r, k: s.k * sharp, land: s.land, t: t % 900, yaw: .5 * Math.sin(t * .75 + .86) + now.turn * Math.PI * 2, pit: .13 * Math.sin(t * .53 + 1.18), rol: now.open * 3, abre: now.open, aneis: now.rings });
-    for (const each of [gl, starGl!]) { const sync = each.fenceSync(each.SYNC_GPU_COMMANDS_COMPLETE, 0); each.flush(); if (sync) fences.push([each, sync]); }
+    const time = clock.now(s.road, dt, moving), used: WebGL2RenderingContext[] = [];
+    if (show.cars) {
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); used.push(gl);
+      traffic!.draw({ mode: s.road, w, h, k: 1, land: [-box[0] * W, -box[1] * H, W, H], lum: 1, t: time, star: .6, show: 1 });
+    }
+    if (show.star) { used.push(starGl!); star!({ side: s.side, r: s.r, k: s.k * (level ? .7 : 1), land: s.land, t: t % 900, yaw: .5 * Math.sin(t * .75 + .86) + now.turn * Math.PI * 2, pit: .13 * Math.sin(t * .53 + 1.18), rol: now.open * 3, abre: now.open, aneis: now.rings }); }
+    flying.push(used.flatMap(each => { const sync = each.fenceSync(each.SYNC_GPU_COMMANDS_COMPLETE, 0); each.flush(); return sync ? [[each, sync] as [WebGL2RenderingContext, WebGLSync]] : []; }));
   }
 
   return order => {
     if (off) { if (order.to === "arma") tell("fraca"); return; }
     if (order.to === "liga") { making = light(order).catch(() => false); return; }
     if (order.to === "estrela") { S.rings = order.rings; S.open = order.open; S.turn += order.turn; return; }
-    if (order.to === "anda") { moving = order.on; if (moving) { last = performance.now(); next(); } return; }
+    if (order.to === "anda") { const was = moving; moving = order.on; show = { cars: order.cars, star: order.star }; if (moving && !was) { pace.start(performance.now()); next(); } return; }
     if (order.to === "dorme") {
       scene = null; moving = false; waiting = 0; sequence++;
       for (const gl of [carsGl, starGl]) if (gl && traffic) gl.canvas.width = gl.canvas.height = 1;
@@ -104,7 +130,9 @@ export function startLive(tell: (news: LiveNews) => void): (order: LiveOrder) =>
     const wanted = order.scene;
     void making?.then(ok => {
       if (!ok) return quit();
-      scene = wanted; moving = false; told = false; drawn = 0; t = 0; cost = 14; clock.reset(); now.turn = S.turn = 0; Object.assign(now, S); waiting = 0; next();
+      scene = wanted; moving = false; t = 0; show = { cars: true, star: true }; clock.reset(); now.turn = S.turn = 0; Object.assign(now, S); waiting = 0;
+      if (!weigh()) return quit();
+      told = false; drawn = 0; next();
     });
   };
 }

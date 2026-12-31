@@ -1,4 +1,7 @@
+import { RELIEF } from "./roads";
 import type { RoadMode } from "./traffic";
+
+type Box = [number, number, number, number];
 
 /**
  * Imagem de abertura do tráfego: os mesmos veículos 3D, já na estrada, no instante em que a cena ao vivo começa. A página abre com
@@ -6,9 +9,9 @@ import type { RoadMode } from "./traffic";
  * modelos, as faixas ou estes instantes pede imagens novas.
  *   start: segundo do trânsito;  box: lugar na paisagem (esquerda, alto, largura e altura, de 0 a 1).
  */
-export const TRAFFIC_STILL: Record<RoadMode, { src: string; start: number; box: [number, number, number, number] }> = {
-  v: { src: "/assets/traffic/trafego-v.webp", start: 14, box: [24 / 1080, 968 / 2280, 1056 / 1080, 1312 / 2280] },
-  h: { src: "/assets/traffic/trafego-h.webp", start: 78, box: [956 / 2414, 700 / 1391, 1192 / 2414, 691 / 1391] },
+export const TRAFFIC_STILL: Record<RoadMode, { src: string; start: number; box: Box }> = {
+  v: { src: "/assets/traffic/trafego-v.webp", start: 14, box: RELIEF.v.box as Box },
+  h: { src: "/assets/traffic/trafego-h.webp", start: 78, box: RELIEF.h.box as Box },
 };
 
 /** Tamanho das paisagens, em pixels, e o da parte delas onde passam os veículos. */

@@ -428,6 +428,16 @@ export default function SelectProfile() {
   };
 
   useEffect(() => { void lazyPages.Portal.preload().catch(() => undefined); }, []);
+  // As páginas dos perfis já ficam carregadas com a tela parada: no toque só resta montar a escolhida.
+  const canOpenAdmin = profilesToSelect.includes("admin"), canOpenDriver = profilesToSelect.includes("driver");
+  useEffect(() => {
+    if (!canOpenAdmin && !canOpenDriver) return;
+    const timer = window.setTimeout(() => {
+      if (canOpenAdmin) void preloadRoute("/admin/fleet").catch(() => undefined);
+      if (canOpenDriver) void preloadRoute("/driver/profile").catch(() => undefined);
+    }, 1300);
+    return () => window.clearTimeout(timer);
+  }, [canOpenAdmin, canOpenDriver]);
   const handleBackToStart = async () => {
     await leadEntry(HOME_VIEW);
     navigate("/", { replace: true });

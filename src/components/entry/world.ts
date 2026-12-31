@@ -1,6 +1,6 @@
 import { carsSize, LANDS, TRAFFIC_STILL } from "../traffic/still";
 import LiveWorker from "./live.worker?worker&inline";
-import type { LiveNews, LiveOrder } from "./live";
+import type { LiveLevel, LiveNews, LiveOrder } from "./live";
 import { divider, entryFrame, entryPose, wideRoad, type EntryFrame, type EntryPose, type EntrySide, type EntryView } from "./layout";
 
 /**
@@ -37,12 +37,17 @@ const HTML = document.documentElement;
 /* Os movimentos: duração e curva. Todos partem rápido e chegam macio. */
 type Move = [ms: number, curve: string];
 const CAMERA: Move = [760, "cubic-bezier(.24,.62,.14,1)"], ARRIVE: Move = [1150, "cubic-bezier(.42,.02,.12,1)"], NOTICE: Move = [380, "cubic-bezier(.2,.7,.2,1)"];
-const OPEN: Move = [640, "cubic-bezier(.36,.12,.14,1)"], SWEEP: Move = [640, "cubic-bezier(.42,.02,.24,1)"];
+const OPEN: Move = [520, "cubic-bezier(.3,.3,.12,1)"], SWEEP: Move = [500, "cubic-bezier(.4,.1,.2,1)"];
 
 let world: World | null = null, visit = 0, page: HTMLElement | null = null;
 let frame: EntryFrame = { format: "v", w: 1, h: 1, z: 1 };
 let view: EntryView = { screen: "acesso", options: false, sides: { admin: true, driver: true }, current: "", focus: "" };
 let pose: EntryPose = entryPose(frame, view, 2, [.5, .55]);
+
+/** O que este aparelho deu conta da última vez; depois de alguns dias, mede de novo do zero. */
+const PACE = "nvu:entrada-ritmo";
+const learned = (): LiveLevel => { try { const [level, at] = JSON.parse(localStorage.getItem(PACE) || "[]"); return level && Date.now() - at < 4 * 864e5 ? 2 : 0; } catch { return 0; } };
+const learn = () => { try { localStorage.setItem(PACE, JSON.stringify([2, Date.now()])); } catch { /* sem memória local */ } };
 
 const calm = () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 const roadOf = (f: EntryFrame): Road => f.format === "v" ? "v" : "h";
@@ -72,17 +77,17 @@ async function ignite(w: World) {
   try {
     const small = new Image(); small.src = ROADS.v;
     const [fleet, land] = await Promise.all([fetch(FLEET).then(answer => { if (!answer.ok) throw new Error("FLEET"); return answer.arrayBuffer(); }), small.decode().then(() => createImageBitmap(small, { resizeWidth: 270, resizeHeight: 570 }))]);
-    const hear = (news: LiveNews) => { if (news === "pronta") void wake(w); else rest(w); };
+    const hear = (news: LiveNews) => { if (news === "pronta") void wake(w); else if (news === "pesada") learn(); else rest(w); };
     if (typeof Worker === "function" && "transferControlToOffscreen" in w.cars && typeof OffscreenCanvas === "function") {
       const worker = new LiveWorker(), cars = w.cars.transferControlToOffscreen(), star = w.crystal.transferControlToOffscreen();
       worker.onmessage = ({ data }) => hear(data); worker.onerror = () => rest(w);
       w.tell = (order, transfer = []) => worker.postMessage(order, transfer);
-      w.tell({ to: "liga", cars, star, fleet, view: land, anyGpu: entryRules.anyGpu }, [cars, star, fleet, land]);
+      w.tell({ to: "liga", cars, star, fleet, view: land, anyGpu: entryRules.anyGpu, level: learned() }, [cars, star, fleet, land]);
     } else {
       // Navegador sem canvas em outra linha: o mesmo desenho, nesta.
       const { startLive } = await import("./live"), obey = startLive(hear);
       w.tell = order => obey(order);
-      w.tell({ to: "liga", cars: w.cars, star: w.crystal, fleet, view: land, anyGpu: entryRules.anyGpu });
+      w.tell({ to: "liga", cars: w.cars, star: w.crystal, fleet, view: land, anyGpu: entryRules.anyGpu, level: learned() });
     }
     w.armed = ""; if (w.state !== "dorme") arm(w);
   } catch { rest(w); }
@@ -95,7 +100,8 @@ async function wake(w: World) {
   if (w.live !== "preparando" || w.state === "dorme") return;
   w.live = "viva"; w.root.classList.add("viva"); aimStar(w); run(w); check(w);
 }
-const run = (w: World) => { if (w.live === "viva") w.tell({ to: "anda", on: w.state === "aberta" && !document.hidden && !calm() }); };
+/** `cover`: o lado que já tomou a tela; o que ele tapa deixa de ser desenhado. Com a página sendo descoberta, a estrela só viaja. */
+const run = (w: World, cover: EntrySide | "" = "", star = true) => { if (w.live === "viva") w.tell({ to: "anda", on: w.state === "aberta" && !document.hidden && !calm() && (star || cover !== "driver"), cars: cover !== "driver", star }); };
 document.addEventListener("visibilitychange", () => { if (world) run(world); });
 /** Raio da estrela no Acesso: é nesse tamanho que ela é desenhada, e as outras telas só a diminuem. */
 const starSize = () => 41 * (frame.format === "v" ? 1 : frame.format === "d" ? 1.5 : .8);
@@ -218,8 +224,11 @@ function keepText(w: World) {
 }
 /**
  * O perfil escolhido abre em um gesto só, sempre no mesmo sentido (para baixo no Administrador, para cima no Motorista; de lado com
- * a tela deitada): a linha de luz leva o outro mundo embora e o escolhido, vivo, toma a tela enquanto a página é montada; pronta a
- * página, uma segunda linha de luz passa atrás da primeira e a descobre, nítida, empurrando a estrela para fora.
+ * a tela deitada): a linha de luz leva o outro mundo embora e o escolhido, vivo, toma a tela; com ele inteiro, uma segunda linha de
+ * luz passa atrás da primeira e descobre a página, nítida, empurrando a estrela para fora.
+ *
+ * Uma coisa por vez para a placa de vídeo: a página é montada durante o primeiro movimento, mas só é pintada no fim dele, atrás da
+ * cena parada; o segundo começa com ela já pintada.
  * Devolve quando o movimento já está com a placa de vídeo: a montagem da página não o segura. `false`: já há um perfil abrindo.
  */
 export async function openEntrySide(side: EntrySide): Promise<boolean> {
@@ -227,7 +236,7 @@ export async function openEntrySide(side: EntrySide): Promise<boolean> {
   if (!w || !page || w.state !== "aberta" || calm() || document.hidden) return true;
   const copy = keepText(w), mine = opening = { side, began: performance.now(), view, moves: [] as Animation[], timer: 0 };
   copy?.querySelectorAll(`.en-cb,.en-ro2,.en-zn:not(.en-${side === "admin" ? "admin" : "motorista"})`).forEach(part => fade(part, 170));
-  w.root.classList.add("saindo"); HTML.dataset.nvuSaida = "";
+  w.root.classList.add("saindo"); HTML.dataset.nvuSaida = "oculta";
   view = { ...view, screen: "abrindo", chosen: side }; turns = 1; place(w, OPEN);
   // A página não abriu (acesso recusado): a escolha volta ao lugar.
   mine.timer = window.setTimeout(() => { if (opening === mine && page) undo(w); }, 4000);
@@ -238,7 +247,7 @@ export async function openEntrySide(side: EntrySide): Promise<boolean> {
 function undo(w: World) {
   const mine = opening; if (!mine) return;
   opening = null; window.clearTimeout(mine.timer); mine.moves.forEach(m => m.cancel());
-  w.root.classList.remove("saindo", "cortada"); w.cut.removeAttribute("style"); w.cutIn.removeAttribute("style"); w.texts.replaceChildren(); delete HTML.dataset.nvuSaida;
+  w.root.classList.remove("saindo", "cortada", "so-admin", "so-driver"); run(w); w.cut.removeAttribute("style"); w.cutIn.removeAttribute("style"); w.texts.replaceChildren(); delete HTML.dataset.nvuSaida;
   if (page) { view = mine.view; place(w, CAMERA); }
 }
 /** A borda que vai descobrir a página: a cena inteira passa a caber numa peça girada, que começa maior que a tela. */
@@ -256,19 +265,22 @@ async function pagePainted(until: number) {
   await nextFrame(); await nextFrame();
   const limit = Math.min(until, performance.now() + 350), missing = () => [...document.querySelectorAll<HTMLImageElement>("#root img")].some(i => { if (i.complete || !i.src) return false; const b = i.getBoundingClientRect(); return b.width > 0 && b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth; });
   while (performance.now() < limit && missing()) await nextFrame();
+  await nextFrame();
 }
 async function reveal(w: World) {
   const mine = opening!; window.clearTimeout(mine.timer);
-  await pagePainted(mine.began + 3000);
-  // A primeira linha de luz já abriu caminho: a segunda vem logo atrás dela.
-  const early = mine.began + OPEN[0] * .62 - performance.now(); if (early > 0) await wait(early);
+  // O escolhido termina de tomar a tela; daí o que ele tapou sai da conta e a página é pintada atrás dele.
+  const early = mine.began + OPEN[0] - performance.now(); if (early > 0) await wait(early);
   if (opening !== mine) return;
-  readyCut(w, mine.side); await nextFrame(50); if (opening !== mine) return;
+  w.root.classList.add(`so-${mine.side}`); run(w, mine.side); HTML.dataset.nvuSaida = "";
+  await pagePainted(mine.began + 3000); if (opening !== mine) return;
+  readyCut(w, mine.side); await nextFrame(50); await nextFrame(50); if (opening !== mine) return;
   const from = cutAxis(mine.side, false), to = cutAxis(mine.side, true), up = mine.side === "driver", v = frame.format === "v", timing = { duration: SWEEP[0], easing: SWEEP[1], fill: "forwards" } as const, push = (to - from) * .07;
   const go = (part: HTMLElement, a: string, b: string) => mine.moves.push(part.animate([{ transform: a }, { transform: b }], timing));
   go(w.cut, along(from), along(to)); go(w.cutIn, undone(from), undone(to));
   const flip = ` scaleY(${up ? -1 : 1})`; go(w.edge, along(from) + flip, along(to) + flip);
   go(w.scene, "none", v ? `translateY(${push}px)` : `translateX(${push}px)`);
+  run(w, mine.side, false);
   // A estrela é alcançada pela luz e sai com ela.
   const reach = pose.star.r * 2.2, [x, y] = v ? [pose.star.x - frame.w * .06, up ? -reach : frame.h + reach] : [up ? -reach : frame.w + reach, pose.star.y + frame.h * .06];
   w.root.style.setProperty("--ts", `${SWEEP[0]}ms`); w.root.style.setProperty("--es", SWEEP[1]); sendStar(w, x, y); w.halo.style.opacity = "0";

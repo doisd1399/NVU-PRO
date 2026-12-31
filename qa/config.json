@@ -47,6 +47,8 @@
       "entry-ui-actions",
       "page-opening",
       "traffic-lanes",
+      "traffic-steady",
+      "entry-pace",
       "operation-arrival",
       "operation-arrival-cases",
       "operation-arrival-actions",
@@ -127,6 +129,8 @@
       "entry-ui-actions",
       "page-opening",
       "traffic-lanes",
+      "traffic-steady",
+      "entry-pace",
       "operation-arrival",
       "operation-arrival-cases",
       "operation-arrival-actions",
@@ -250,6 +254,8 @@
       "entry-ui-actions",
       "page-opening",
       "traffic-lanes",
+      "traffic-steady",
+      "entry-pace",
       "operation-arrival",
       "operation-arrival-cases",
       "operation-arrival-actions",
@@ -1170,6 +1176,22 @@
         "scripts/test-traffic-lanes.mjs"
       ],
       "timeoutMs": 120000
+    },
+    "traffic-steady": {
+      "label": "Tráfego 3D: sem cintilar, sem veículo cortado e com a imagem de abertura igual ao primeiro quadro",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-traffic-steady.mjs"
+      ],
+      "timeoutMs": 180000
+    },
+    "entry-pace": {
+      "label": "Entrada: intervalo igual entre os quadros em telas de 60, 90, 120 e 144 Hz",
+      "kind": "controlled",
+      "args": [
+        "scripts/test-entry-pace.mjs"
+      ],
+      "timeoutMs": 60000
     },
     "operation-arrival": {
       "label": "Chegada (operação finalizada): três formatos, claro/escuro, no prazo e fora dele, com e sem WebGL",

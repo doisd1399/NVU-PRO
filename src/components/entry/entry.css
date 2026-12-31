@@ -20,7 +20,7 @@ html[data-nvu-entrada]{background:#0d1011!important}html[data-nvu-entrada] :is(b
 .en-estrada,.en-lado-in,.en-foto,.en-corte-in{transform-origin:0 0}
 .en-cena{background:#0d1011}.en-lado{overflow:hidden;background:#0d1011}
 :is(.en-estrada,.en-lado,.en-lado-in,.en-foto,.en-fio,.en-halo,.en-estrela){transition:transform var(--t) var(--e)}:is(.en-estrada,.en-lado,.en-lado-in,.en-foto,.en-fio,.en-astro,.en-estrela){will-change:transform}
-.en-serra,.en-foto img{transition:opacity var(--t) var(--e)}.en-foto img{will-change:opacity}
+.en-serra,.en-foto img{transition:opacity var(--t) var(--e);will-change:opacity}
 .en-foto::before,.en-foto::after{content:"";position:absolute;z-index:1;left:0;right:0;top:-1px;height:19.5%;background:linear-gradient(#0d1011,#0d1011c4 30%,#0d101158 64%,transparent)}.en-foto::after{top:auto;bottom:-1px;height:17%;transform:scaleY(-1)}
 /* a divisa: os dois lados escurecem perto da linha de luz */
 .en-fio{background:linear-gradient(transparent calc(var(--m) - 9px),#19e3dc30 calc(var(--m) - 3px),#8ff7f088 calc(var(--m) - .6px),#8ff7f088 calc(var(--m) + .6px),#19e3dc30 calc(var(--m) + 3px),transparent calc(var(--m) + 9px)),linear-gradient(#0000,#0000001f calc(var(--m)*.34),#0000005c calc(var(--m)*.64),#000000a8 calc(var(--m)*.86),#000000c7 var(--m),#00000066 var(--m),#0000001f calc(var(--m) + 26px),#0000 calc(var(--m) + 70px))}
@@ -44,9 +44,12 @@ html.dark [data-f=v] .en-veu{background:linear-gradient(transparent 46%,color-mi
 /* texto da tela que saiu, já sem função, se apagando sobre o ambiente */
 .en.en-textos{position:absolute;inset:auto;left:0;top:0;overflow:visible;background:none}.en-textos .en-tela{animation:none}
 /* no claro, o texto do motorista estava sobre o branco; com o mundo dele na tela inteira, clareia */
-.en-mundo.saindo .en-textos .en-zn{color:#eef2f2!important;transition:color .3s}.en-mundo.saindo .en-textos .en-ds{color:#c6cecf!important;transition:color .3s}.en-mundo.saindo .en-textos .en-ds b{color:#19e3dc!important}
+.en-mundo.saindo .en-textos .en-zn{color:#eef2f2!important;transition:color 0s .13s}.en-mundo.saindo .en-textos .en-ds{color:#c6cecf!important;transition:color 0s .13s}.en-mundo.saindo .en-textos .en-ds b{color:#19e3dc!important;transition:color 0s .13s}
 /* perfil escolhido: o ambiente vem para a frente e, pronta a página, uma linha de luz passa e a descobre */
 .en-mundo.saindo{z-index:2050;background:none}
+/* durante o primeiro movimento a página é montada sem ser pintada; depois, o lado escolhido cobre a tela e o que está atrás dele sai da conta */
+html[data-nvu-saida=oculta] #root{visibility:hidden}
+.so-admin :is(.en-lado,.en-fio,.en-veu),.so-driver :is(.en-estrada,.en-fio,.en-veu),.so-admin:not([data-f=h],[data-f=d]) .en-veus,.so-driver:not([data-f=h],[data-f=d]) .en-veus{visibility:hidden}.so-driver .en-lado{overflow:visible}
 .cortada .en-corte{overflow:hidden;will-change:transform}.cortada .en-corte-in{will-change:transform}
 .en-gume{height:150px;visibility:hidden;will-change:transform;background:linear-gradient(#c9fffbe6,#8ff7f0b0 1.6px,#19e3dc52 4px,#19e3dc26 14px,#19e3dc10 56px,transparent)}.cortada .en-gume{visibility:visible}
 .en-tela{position:absolute;inset:0;pointer-events:none}.en-tela button{pointer-events:auto}
