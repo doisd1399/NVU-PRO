@@ -13,7 +13,9 @@ export type LiveScene = {
   /** a paisagem que o cristal reflete, a partir do canto do canvas dele */ land: number[];
 };
 export type LiveOrder =
-  | { to: "liga"; cars: OffscreenCanvas | HTMLCanvasElement; star: OffscreenCanvas | HTMLCanvasElement; fleet: ArrayBuffer; view: ImageBitmap; anyGpu: boolean; /** o que este aparelho já mostrou dar conta */ level: LiveLevel }
+  | { to: "liga"; cars: OffscreenCanvas | HTMLCanvasElement; star: OffscreenCanvas | HTMLCanvasElement; anyGpu: boolean; /** o que este aparelho já mostrou dar conta */ level: LiveLevel }
+  /** Os modelos e a paisagem que o cristal reflete. Vêm depois de "liga": a placa já vai preparando os programas dela. */
+  | { to: "traz"; fleet: ArrayBuffer; view: ImageBitmap }
   /** Monta a cena desta tela e avisa ("pronta") com o primeiro quadro na tela, parado no instante das imagens de abertura. */
   | { to: "arma"; scene: LiveScene }
   /** As imagens já saíram: o trânsito parte. */
@@ -42,12 +44,15 @@ export function startLive(tell: (news: LiveNews) => void): (order: LiveOrder) =>
   let flying: [WebGL2RenderingContext, WebGLSync][][] = [];
   const pace = createPace(), clock = trafficClock(), S = { rings: 1, open: 0, turn: 0 }, now = { ...S };
 
+  type Goods = Extract<LiveOrder, { to: "traz" }>;
+  let deliver: (goods: Goods) => void = () => {};
+  const goods = new Promise<Goods>(done => { deliver = done; });
   const context = (canvas: OffscreenCanvas | HTMLCanvasElement, antialias: boolean) => (canvas as HTMLCanvasElement).getContext("webgl2", { alpha: true, antialias, powerPreference: "high-performance" });
   async function light(order: Extract<LiveOrder, { to: "liga" }>) {
     anyGpu = order.anyGpu; level = order.level;
     carsGl = context(order.cars, true); starGl = context(order.star, false);
     if (!carsGl || !starGl || byProcessor(carsGl) && !anyGpu) return false;
-    [traffic, star] = await Promise.all([createTraffic(carsGl, { over: true, fleet: order.fleet }), createLoneStar(starGl, order.view)]);
+    [traffic, star] = await Promise.all([createTraffic(carsGl, { over: true, fleet: goods.then(g => g.fleet) }), createLoneStar(starGl, goods.then(g => g.view))]);
     return Boolean(traffic && star);
   }
   const quit = () => { off = true; scene = null; tell("fraca"); };
@@ -119,6 +124,7 @@ export function startLive(tell: (news: LiveNews) => void): (order: LiveOrder) =>
 
   return order => {
     if (off) { if (order.to === "arma") tell("fraca"); return; }
+    if (order.to === "traz") return deliver(order);
     if (order.to === "liga") { making = light(order).catch(() => false); return; }
     if (order.to === "estrela") { S.rings = order.rings; S.open = order.open; S.turn += order.turn; return; }
     if (order.to === "anda") { const was = moving; moving = order.on; show = { cars: order.cars, star: order.star }; if (moving && !was) { pace.start(performance.now()); next(); } return; }

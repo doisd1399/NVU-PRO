@@ -27,7 +27,7 @@ type World = {
 };
 
 /** `anyGpu`: a conferência em computador sem placa de vídeo desenha mesmo assim, por mais lento que seja. */
-export const entryRules = { anyGpu: false };
+export const entryRules = { anyGpu: false, /** o mais tarde (ms) que o app abre, com o que já estiver pronto */ limit: 2600 };
 const ROADS: Record<Road, string> = { v: "/assets/entry/serra-v.webp", h: "/assets/entry/serra-h.webp" };
 const STARS: Record<Road, string> = { v: "/assets/entry/estrela-v.webp", h: "/assets/entry/estrela-h.webp" }, FLEET = "/assets/traffic/frota.bin";
 /** O canvas da estrela tem oito raios de lado: o brilho dela termina ali. */
@@ -72,23 +72,25 @@ function build(): World {
   void ignite(w);
   return w;
 }
-/** Liga a linha separada. Os modelos e a paisagem vão prontos daqui: ela não busca nada. */
+/** Liga a linha separada. Os modelos e a paisagem vão daqui, e ela não busca nada; enquanto eles chegam, a placa já vai sendo preparada. */
 async function ignite(w: World) {
   try {
     const small = new Image(); small.src = ROADS.v;
-    const [fleet, land] = await Promise.all([fetch(FLEET).then(answer => { if (!answer.ok) throw new Error("FLEET"); return answer.arrayBuffer(); }), small.decode().then(() => createImageBitmap(small, { resizeWidth: 270, resizeHeight: 570 }))]);
-    const hear = (news: LiveNews) => { if (news === "pronta") void wake(w); else if (news === "pesada") learn(); else rest(w); };
+    const goods = Promise.all([fetch(FLEET).then(answer => { if (!answer.ok) throw new Error("FLEET"); return answer.arrayBuffer(); }), small.decode().then(() => createImageBitmap(small, { resizeWidth: 270, resizeHeight: 570 }))]);
+    goods.catch(() => {}); // tratado no fim, quando for a vez dele
+    const hear = (news: LiveNews) => { if (news === "pronta") void wake(w); else if (news === "pesada") learn(); else rest(w); }, how = { anyGpu: entryRules.anyGpu, level: learned() };
     if (typeof Worker === "function" && "transferControlToOffscreen" in w.cars && typeof OffscreenCanvas === "function") {
       const worker = new LiveWorker(), cars = w.cars.transferControlToOffscreen(), star = w.crystal.transferControlToOffscreen();
       worker.onmessage = ({ data }) => hear(data); worker.onerror = () => rest(w);
       w.tell = (order, transfer = []) => worker.postMessage(order, transfer);
-      w.tell({ to: "liga", cars, star, fleet, view: land, anyGpu: entryRules.anyGpu, level: learned() }, [cars, star, fleet, land]);
+      w.tell({ to: "liga", cars, star, ...how }, [cars, star]);
     } else {
       // Navegador sem canvas em outra linha: o mesmo desenho, nesta.
       const { startLive } = await import("./live"), obey = startLive(hear);
       w.tell = order => obey(order);
-      w.tell({ to: "liga", cars: w.cars, star: w.crystal, fleet, view: land, anyGpu: entryRules.anyGpu, level: learned() });
+      w.tell({ to: "liga", cars: w.cars, star: w.crystal, ...how });
     }
+    const [fleet, view] = await goods; w.tell({ to: "traz", fleet, view }, [fleet, view]);
     w.armed = ""; if (w.state !== "dorme") arm(w);
   } catch { rest(w); }
 }
@@ -208,7 +210,7 @@ function sleep(w: World) {
 export function startEntry() {
   if (world) return;
   frame = entryFrame(window.innerWidth, window.innerHeight);
-  const w = world = build(); close(w, Math.max(600, 2600 - performance.now())); measure(w); place(w, null);
+  const w = world = build(); close(w, Math.max(600, entryRules.limit - performance.now())); measure(w); place(w, null);
 }
 
 /* ---------- perfil escolhido ---------- */

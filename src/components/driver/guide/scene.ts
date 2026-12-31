@@ -339,8 +339,8 @@ const turned = (yaw: number, pit: number, rol: number) => {
 
 /** Só a estrela de cristal, num canvas transparente do tamanho dela (entrada do app). O brilho e os anéis são os da cena inteira. */
 export type LoneStar = { /** lado do canvas e raio, em pontos; densidade */ side: number; r: number; k: number; t: number; yaw: number; pit: number; rol: number; abre: number; aneis: number; /** paisagem que o cristal reflete, a partir do canto do canvas */ land: number[] };
-export async function createLoneStar(gl: WebGL2RenderingContext, land: ImageBitmap): Promise<((s: LoneStar) => void) | null> {
-  const ready = await compile(gl, [FS_ESTRELA]);
+export async function createLoneStar(gl: WebGL2RenderingContext, view: ImageBitmap | Promise<ImageBitmap>): Promise<((s: LoneStar) => void) | null> {
+  const [ready, land] = await Promise.all([compile(gl, [FS_ESTRELA]), view]);
   if (!ready) { land.close(); return null; }
   const [{ pr, u }] = ready, width = land.width;
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);

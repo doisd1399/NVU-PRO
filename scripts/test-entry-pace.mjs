@@ -37,7 +37,7 @@ async function device({ hz, cars, star, level = 0, later = 1 }) {
   const work = ms => { free = Math.max(free, now) + ms * (news.length ? later : 1); };
   globalThis.__cars = o => { work(cars); if (news.length) { drew.push(now); seen.push(o.t); } }; globalThis.__star = o => { sharp ||= o.k; if (news.length) assert.equal(o.k, sharp, "a nitidez não muda com a tela à vista"); else sharp = o.k; work(star * o.k ** 2); };
   const gl = () => ({ canvas: { width: 1, height: 1 }, SIGNALED: 1, isContextLost: () => false, viewport() {}, clearColor() {}, clear() {}, flush() {}, readPixels: () => { now = Math.max(now, free); }, fenceSync: () => ({ at: free }), getSyncParameter: s => s.at <= now ? 1 : 0, deleteSync() {} }), canvas = () => { const g = gl(); return { getContext: () => g }; };
-  const order = startLive(n => news.push(n)); order({ to: "liga", cars: canvas(), star: canvas(), fleet: null, view: null, anyGpu: false, level });
+  const order = startLive(n => news.push(n)); order({ to: "liga", cars: canvas(), star: canvas(), anyGpu: false, level }); order({ to: "traz", fleet: null, view: null });
   order({ to: "arma", scene: { road: "v", r: 41, side: 328, k: 1, land: [0, 0, 1, 1] } }); for (let i = 0; i < 20; i++) await turn();
   const until = async end => { while (tasks.length) { tasks.sort((a, b) => a.at - b.at); if (tasks[0].at > end) break; const t = tasks.shift(); now = Math.max(now, t.at); t.f(now); } now = end; };
   const from = now; await until(now + 1500); const opened = news[0], ready = now; order({ to: "anda", on: true, cars: true, star: true }); await until(ready + 5000);

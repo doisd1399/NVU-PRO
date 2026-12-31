@@ -34,13 +34,21 @@ const stub = { name: "sessao", setup(b) {
   b.onResolve({ filter: /(context\/AppContext|context\/CompanyContext|useCurrentUserPendingApplications|PendingApplicationsCarousel|lib\/routePreload|lib\/lazyPages)$/ }, () => ({ path: "sessao", namespace: "stub" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: session, loader: "tsx", resolveDir: root }));
 } };
+/**
+ * As regras valem antes de a entrada começar. A placa daqui é um programa, muito mais lento que a de um aparelho: com prazo folgado se
+ * confere que a tela só abre com tudo pronto, e com `?curto` o que acontece quando o prazo chega antes da cena.
+ */
+const rules = { name: "regras", setup(b) {
+  b.onResolve({ filter: /^regras$/ }, () => ({ path: "regras", namespace: "regras" }));
+  b.onLoad({ filter: /.*/, namespace: "regras" }, () => ({ contents: `import {entryRules} from "./src/components/entry/world";entryRules.anyGpu=!location.search.includes("semgl");entryRules.limit=location.search.includes("curto")?600:4500;`, loader: "ts", resolveDir: root }));
+} };
 /** A linha separada da cena, como o Vite a entrega: o código dela dentro do próprio pacote. */
 const worker = { name: "linha", setup(b) {
   b.onResolve({ filter: /\?worker&inline$/ }, args => ({ path: path.resolve(args.resolveDir, args.path.replace(/\?.*$/, "") + ".ts"), namespace: "worker" }));
   b.onLoad({ filter: /.*/, namespace: "worker" }, async args => { const made = await build({ entryPoints: [args.path], bundle: true, write: false, format: "iife", target: "es2022" }); return { contents: `const code=${JSON.stringify(made.outputFiles[0].text)};export default class extends Worker{constructor(){super(URL.createObjectURL(new Blob([code],{type:"text/javascript"})));}}`, loader: "js" }; });
 } };
 const bundle = await build({ stdin: { sourcefile: "entry-qa.tsx", resolveDir: root, loader: "tsx", contents: `
-import {entryRules,skipEntry} from "./src/components/entry/world";entryRules.anyGpu=!location.search.includes("semgl");import "./src/components/entry/early";
+import "regras";import {skipEntry} from "./src/components/entry/world";import "./src/components/entry/early";
 import React,{useEffect} from "react";import {createRoot} from "react-dom/client";import {BrowserRouter,Routes,Route,useNavigate} from "react-router-dom";
 import Portal from "./src/pages/Portal";import SelectProfile from "./src/pages/SelectProfile";
 import {putVehiclePhotoRecord} from "./src/services/vehiclePhotoStore";import {vehiclePhotoKey} from "./src/lib/vehiclePhotoIdentity";import {rememberEntryVehicle} from "./src/lib/entryVehicle";
@@ -49,7 +57,7 @@ w.__vehicle=async(id:string,src:string,revision="r1",company="a")=>{const v={use
 const Page=({name}:{name:string})=>{const go=useNavigate();w.__go=go;useEffect(()=>{void skipEntry();},[]);if(w.__heavy){const until=performance.now()+w.__heavy;w.__heavy=0;while(performance.now()<until);}return <main style={{padding:60}}><h1>{name}</h1></main>;};
 const Go=()=>{w.__go=useNavigate();return null;};
 createRoot(document.getElementById("root")!).render(<BrowserRouter><Go/><Routes><Route path="/" element={<Portal/>}/><Route path="/select-profile" element={<SelectProfile/>}/><Route path="*" element={<Page name="Página aberta"/>}/></Routes></BrowserRouter>);` },
-  bundle: true, write: false, format: "iife", platform: "browser", target: "es2022", jsx: "automatic", tsconfig: "tsconfig.json", plugins: [stub, worker],
+  bundle: true, write: false, format: "iife", platform: "browser", target: "es2022", jsx: "automatic", tsconfig: "tsconfig.json", plugins: [rules, stub, worker],
   loader: { ".css": "empty", ".webp": "dataurl", ".png": "dataurl", ".jpg": "dataurl", ".woff2": "empty" }, define: { "process.env.NODE_ENV": '"test"', "import.meta.env": "{}" } });
 // O começo de index.html como ele é: imagens pedidas antes, a cor da espera e a tela que só abre inteira.
 const index = await fs.readFile("index.html", "utf8"), preload = [...index.match(/<link rel="preload" as="image"[^>]+>/g), index.match(/<style>[\s\S]*?<\/style>/)[0], index.match(/<script>(?:(?!<\/script>)[\s\S])*data-nvu-fechada[\s\S]*?<\/script>/)[0]].join("");

@@ -166,7 +166,7 @@ const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]], TRIANGLES = [0, 1, 2, 0, 2
 const ALL_VISIBLE = [0, 0, 1e4, 1];
 
 /** Prepara os modelos e os sombreadores. Devolve null quando o aparelho recusa algum deles ou os modelos não chegam. */
-export async function createTraffic(gl: WebGL2RenderingContext, options: { over?: boolean; /** modelos já lidos por quem chama (linha separada) */ fleet?: ArrayBuffer } = {}): Promise<Traffic | null> {
+export async function createTraffic(gl: WebGL2RenderingContext, options: { over?: boolean; /** modelos lidos por quem chama (linha separada): chegam enquanto os sombreadores compilam */ fleet?: ArrayBuffer | Promise<ArrayBuffer> } = {}): Promise<Traffic | null> {
   const parallel = gl.getExtension("KHR_parallel_shader_compile"), over = Boolean(options.over);
   const start = (vs: string, fs: string, inputs: string[]) => {
     const pr = gl.createProgram()!;
@@ -175,7 +175,7 @@ export async function createTraffic(gl: WebGL2RenderingContext, options: { over?
     return { pr, shaders };
   };
   const started = [start(VS, FS, ["aP", "aM", "aN"]), start(VL, FL, ["aP", "aU", "aC"]), start(VD, FD, ["aP"])];
-  const fleet = options.fleet || await loadFleet().catch(() => null);
+  const fleet = await (options.fleet || loadFleet().catch(() => null));
   if (!fleet) return null;
   if (parallel) for (let tries = 0; tries < 600 && !gl.isContextLost() && !started.every(({ pr }) => gl.getProgramParameter(pr, parallel.COMPLETION_STATUS_KHR)); tries++) await new Promise(resolve => setTimeout(resolve, 16));
   if (gl.isContextLost()) return null;

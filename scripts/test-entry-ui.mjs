@@ -122,6 +122,12 @@ if (what === "acoes") {
     await fresh.waitForFunction(out); assert.equal(await fresh.evaluate(() => document.querySelector("#root main").getAnimations().length), 0);
     results.push("perfil com página pesada: a cena cobre a montagem, sem movimento no outro lado"); await fresh.close();
   }
+  // Aparelho lento: o prazo chega antes da cena. Abre no prazo, inteira, com as imagens; a cena entra por cima delas e o trânsito parte.
+  const slow = await open({ moving: true, at: "/?curto=" }); await slow.waitForFunction(() => document.documentElement.dataset.nvuFechada === undefined);
+  const late = await slow.evaluate(() => ({ live: !!document.querySelector(".en-mundo.viva"), page: !!document.querySelector("#root .en-tela"), images: [...document.querySelectorAll(".en-mundo img")].filter(i => i.getAttribute("src")).every(i => i.complete && i.naturalWidth > 0), still: [...document.querySelectorAll(".en-mundo .en-parado")].every(i => getComputedStyle(i).opacity === "1") }));
+  assert.deepEqual(late, { live: false, page: true, images: true, still: true }); await ready(slow, true); await slow.waitForTimeout(300);
+  const strip = { x: 0, y: 330, width: 412, height: 150 }, one = await slow.screenshot({ clip: strip }), two = await (await slow.waitForTimeout(350), slow.screenshot({ clip: strip })); assert(!one.equals(two), "os veículos partem assim que a cena chega");
+  results.push("aparelho lento: abre no prazo com as imagens e a cena entra em seguida"); await slow.close();
   // Placa que não dá conta: as mesmas telas, com as imagens paradas e nenhum quadro gasto.
   const weak = await open({ gl: false, moving: true }); await ready(weak, false);
   assert(await weak.evaluate(() => [...document.querySelectorAll(".en-mundo .en-vivo")].every(c => getComputedStyle(c).opacity === "0" || getComputedStyle(c).display === "none" || getComputedStyle(c).visibility === "hidden") && [...document.querySelectorAll(".en-mundo .en-parado")].every(i => i.naturalWidth > 0 && getComputedStyle(i).opacity === "1"))); await weak.getByRole("button", { name: "Escolher perfil" }).click(); await weak.getByRole("heading", { name: "Motorista" }).waitFor();
