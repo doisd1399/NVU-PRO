@@ -52,6 +52,19 @@ public class SimpleProNativeSubmissionCoordinatorTest {
     }
 
     @Test
+    public void distinguishesLegitimateLowPayoutFromSplitThousandsAtSubmission() {
+        String label = "Concluído Valor a receber: R$ ";
+        SimpleProNativeSubmissionCoordinator.Receipt low =
+            SimpleProNativeSubmissionCoordinator.parseReceipt("global-truck", label + "44,00");
+        SimpleProNativeSubmissionCoordinator.Receipt split =
+            SimpleProNativeSubmissionCoordinator.parseReceipt("global-truck", label + "44. 710,00");
+        assertNotNull(low);
+        assertNotNull(split);
+        assertEquals(4400, low.amountCents);
+        assertEquals(4471000, split.amountCents);
+    }
+
+    @Test
     public void acceptsStaticAdsOfferWithoutTreatingItAsDoubledValue() {
         SimpleProNativeSubmissionCoordinator.Receipt receipt =
             SimpleProNativeSubmissionCoordinator.parseReceipt(
