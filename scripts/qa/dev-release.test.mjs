@@ -49,8 +49,8 @@ test('unknown, mixed, sensitive or executable changes require full QA', () => {
   assert.throws(()=>devSteps([]));
   assert.throws(()=>devSteps(diff(),{profiles:{release:[]},steps:{}}));
   assert.ok(devSteps(['src/Ranking.css']).includes('profile-ranking-ui'));
-  assert.ok(!devSteps(['src/Ranking.css']).includes('driver-guide'));
-  assert.ok(devSteps(['src/styles/global.css']).includes('driver-guide'));
+  assert.ok(!devSteps(['src/Ranking.css']).includes('chat-ui'));
+  assert.ok(devSteps(['src/styles/global.css']).includes('chat-ui'));
   assert.ok(devSteps(diff()).includes('android-device'));
   assert.ok(!devSteps(diff()).some(id=>id.startsWith('windows-')));
 });
@@ -97,4 +97,21 @@ test('dry run is excluded from signing and the official name is preserved', () =
   assert.ok(y.includes('DEV-RELEASE.apk'));
   assert.ok(y.includes('node scripts/qa/android-release-smoke.mjs'));
   assert.ok(y.includes("steps.signing.outputs.ready == 'true'"));
+});
+
+import { guideReady } from './guide-results.mjs';
+test('all five visual jobs must pass on this commit, run and attempt', () => {
+  const matrix=['tela','acoes','v','h','d'].map(part=>({
+    name:'guide-'+part, head_sha:head, run_id:12, run_attempt:1,
+    status:'completed',conclusion:'success',steps:[ok('Validar Trabalho Atual')]
+  }));
+  assert.ok(guideReady(matrix,env));
+  assert.equal(guideReady(matrix.slice(1),env),false);
+  for(const change of [{head_sha:base},{run_id:11},{run_attempt:2},{conclusion:'failure'},
+    {conclusion:'skipped'},{steps:[]}]) {
+    const copy=structuredClone(matrix);
+    Object.assign(copy[0],change);
+    assert.throws(()=>guideReady(copy,env));
+  }
+  assert.throws(()=>guideReady([...matrix,matrix[1]],env));
 });

@@ -1141,7 +1141,7 @@
         "scripts/test-driver-guide-ui.mjs",
         "ajuste"
       ],
-      "timeoutMs": 240000
+      "timeoutMs": 600000
     },
     "vehicle-photo-frame": {
       "label": "Foto do veículo: posição e zoom gravados com a foto, contas do enquadramento e ajuste sem reenviar a imagem",

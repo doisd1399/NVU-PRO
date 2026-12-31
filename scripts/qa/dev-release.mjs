@@ -40,7 +40,6 @@ export function devSteps(files, catalog = config) {
     'pro-integrity-ui', 'production-diagnostic-guard', 'driver-idle-panel', 'driver-operation-card'
   ];
   const groups = [
-    [/driver|motorista|dashboard|guia|guide/i, ['driver-guide', 'driver-guide-actions', 'driver-guide-adjust']],
     [/rank|podium|standing/i, ['profile-ranking-ui', 'ranking-standing-client', 'ranking-history-confirmed']],
     [/photo|foto|avatar|profile|perfil|vehicle|veiculo/i, ['profile-avatar-edit', 'vehicle-photo-frame', 'profile-upload-506-ui']],
     [/chat|message/i, ['chat-ui', 'chat-client']],
@@ -68,6 +67,10 @@ export function devContext(env = process.env, diff = changesSince) {
   const files = diff(env.NVU_BASE_SHA, env.GITHUB_SHA);
   return { commit: env.GITHUB_SHA, run: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT,
     base: env.NVU_BASE_SHA, baseRun: env.NVU_BASE_RUN, files, required: devSteps(files) };
+}
+
+export function guideProof(env) {
+  return [env.GITHUB_RUN_ID, env.GITHUB_RUN_ATTEMPT, env.GITHUB_SHA].join('-');
 }
 
 export function validateDev(report, fingerprint, blockers, context, now = Date.now()) {

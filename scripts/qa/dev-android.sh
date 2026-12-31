@@ -18,7 +18,6 @@ adb shell pm path android | grep -q '^package:'
 case "$NVU_ANDROID_MODE" in
   dev)
     node scripts/qa/run.mjs release-dev
-    npm run qa:gate
     ;;
   check)
     node scripts/qa/run.mjs dev-check

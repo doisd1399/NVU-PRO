@@ -181,6 +181,38 @@ jobs:
           path: qa/results/
           if-no-files-found: error
           retention-days: 14
+  guide:
+    needs: plan
+    if: needs.plan.outputs.mode == 'dev' || needs.plan.outputs.mode == 'check'
+    name: guide-${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [tela, acoes, v, h, d]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Preparar tela e navegador
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npm run build
+      - name: Validar Trabalho Atual
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          case "$PART" in
+            tela|acoes) node scripts/test-driver-guide-ui.mjs "$PART" ;;
+            v|h|d) node scripts/test-driver-guide-ui.mjs ajuste "$PART" ;;
+            *) exit 2 ;;
+          esac
   qa-and-release:
     needs: [plan, visual-qa, web-extra]
     if: >-
@@ -312,6 +344,15 @@ jobs:
           disable-animations: true
           emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader -feature -Vulkan -no-snapshot -memory 4096'
           script: bash scripts/qa/dev-android.sh
+      - name: Exigir os cinco testes de Trabalho Atual desta tentativa
+        if: needs.plan.outputs.mode == 'dev' || needs.plan.outputs.mode == 'check'
+        timeout-minutes: 12
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/qa/guide-results.mjs
+      - name: Conferir relatório DEV e testes em paralelo antes da chave
+        if: needs.plan.outputs.mode == 'dev'
+        run: npm run qa:gate
       - name: Registrar ensaio sem acesso à assinatura
         if: needs.plan.outputs.mode == 'check'
         uses: actions/upload-artifact@v4
