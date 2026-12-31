@@ -82,9 +82,11 @@ html:not(.dark) .nvu-lg .lg-estrela { filter: saturate(1.1) brightness(.78); }
 
 /* telas */
 .nvu-lg .lg-casa, .nvu-lg .lg-escolha, .nvu-lg .lg-exp { position: absolute; inset: 0; }
-.nvu-lg .lg-casa { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; overflow: hidden auto; scrollbar-width: none; }
-.nvu-lg[data-screen="casa"] .lg-casa { opacity: 1; visibility: visible; transition: opacity .45s .12s, visibility 0s; }
-.nvu-lg .lg-escolha, .nvu-lg .lg-exp { animation: lg-surge .25s both; }
+.nvu-lg .lg-casa { opacity: 0; visibility: hidden; transition: opacity .12s, visibility 0s .12s; overflow: hidden auto; scrollbar-width: none; }
+.nvu-lg[data-screen="casa"] .lg-casa { opacity: 1; visibility: visible; transition: opacity .16s, visibility 0s; }
+.nvu-lg .lg-escolha, .nvu-lg .lg-exp { animation: lg-enter .16s ease-out; }
+.nvu-lg .lg-bolhas { animation: lg-enter .14s ease-out; }
+@keyframes lg-enter { from { opacity: .65; } }
 @keyframes lg-surge { from { opacity: 0; } }
 .nvu-lg .lg-escolha > * { height: 100%; }
 

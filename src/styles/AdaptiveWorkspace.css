@@ -29,32 +29,23 @@
  @keyframes nvu-progress-reveal { from { transform: scaleX(var(--nvu-progress-from, 0)); } to { transform: scaleX(1); } }
  @keyframes nvu-work-reveal { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
  @media (prefers-reduced-motion: reduce) { .nvu-premium-progress { animation: none !important; } }
- /* Listas de opções do Painel do motorista e da Central de gestão (em pé e deitado), 1.0.692: os itens entram em cascata,
-    devagar, na primeira exibição (ver data-nvu-entered abaixo).
-    Durante a abertura do app ela espera (pausada), para não acontecer por baixo da tela de abertura. Só no início: depois
-    da entrada o item volta às próprias regras (fill-mode backwards). */
+ /* A lista já responde no primeiro quadro. Cada cartão entra junto, sem fila de atrasos. */
  :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button, .a3-job) {
-   animation: nvu-list-enter 620ms cubic-bezier(.22,1,.36,1) backwards; animation-delay: calc(90ms + var(--nvu-enter-i, 0) * 70ms);
+   animation: nvu-list-enter 155ms cubic-bezier(.2,.75,.3,1);
  }
- :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(2) { --nvu-enter-i: 1; }
- :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(3) { --nvu-enter-i: 2; }
- :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(4) { --nvu-enter-i: 3; }
- :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(5) { --nvu-enter-i: 4; }
- :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(6) { --nvu-enter-i: 5; }
- :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(7) { --nvu-enter-i: 6; }
- :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(8) { --nvu-enter-i: 7; }
- :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(9) { --nvu-enter-i: 8; }
- :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(10) { --nvu-enter-i: 9; }
- :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button):nth-child(n+11) { --nvu-enter-i: 10; }
- .a3-actions-row > button { animation-name: nvu-list-enter-side; }
  html.nvu-initial-boot-active :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button, .a3-job) { animation-play-state: paused; }
  /* Swipe fluido: a entrada toca uma vez por item (data-nvu-entered, marcado ao terminar) e não toca numa página
     pré-renderizada, que aparece pronta já durante o arraste. Voltar a uma página não repete a cascata. */
  [data-nvu-prerendered] :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button, .a3-job),
  :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button, .a3-job)[data-nvu-entered] { animation: none; }
- @keyframes nvu-list-enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
- @keyframes nvu-list-enter-side { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: translateX(0); } }
+ @keyframes nvu-list-enter { from { opacity: .72; } to { opacity: 1; } }
  @media (prefers-reduced-motion: reduce) { :is(.nvu-idle-menu-item, .nvu-central-action, .a3-actions-row > button, .a3-tracking > button, .a3-job) { animation: none !important; } }
+ @media (prefers-reduced-motion: no-preference) {
+   .nvu-idle-view > *, .nvu-work-guide > .nvu-current-work-body > .nvu-lg {
+     animation: nvu-section-enter 155ms cubic-bezier(.2,.75,.3,1);
+   }
+ }
+ @keyframes nvu-section-enter { from { opacity: .72; } }
  /* Escolha do modo ("Iniciar trabalho") dentro do cartão do Trabalho atual, em pé e deitado (1.0.691): sem moldura de janela,
     título no estilo das seções, "Voltar" discreto e os dois modos lado a lado em cartões compactos. */
  .nvu-inline-work-modes { display: flex; flex-direction: column; min-height: 0; animation: nvu-work-reveal 240ms cubic-bezier(.2,.8,.2,1) both; }

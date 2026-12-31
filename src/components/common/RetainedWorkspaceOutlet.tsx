@@ -5,6 +5,7 @@ import { WorkspacePageHiddenContext } from "./workspacePageVisibility";
 import { scheduleBackgroundWork } from "../../lib/backgroundWork";
 import { workspaceDockActive, type WorkspaceDockRole } from "../../lib/workspaceDock";
 import { WORKSPACE_RETAINED_SUBPAGES, workspaceEntryKey, workspacePrerenderQueue } from "../../lib/workspacePager";
+import { isPagerActive } from "../../lib/pagerState";
 import { syncWorkspaceParking } from "../../lib/workspaceParking";
 import { syncRouteStateAttrs } from "../../lib/routeStateAttrs";
 
@@ -125,6 +126,23 @@ export function RetainedWorkspaceOutlet({ scope, role, leading, preload, frame }
   // the whole page in a frame. Runs after every commit, before paint: the entry shown now is never parked.
   // O estado da página ativa (lib/routeStateAttrs) vai antes: o CSS da página nova já vale no mesmo quadro. Nos demais
   // commits as regras só rodam se algo de que elas dependem mudou; a cada navegação rodam de qualquer forma.
+  // Fade only the destination, without moving fixed elements or delaying input.
+  const activePage = useRef<HTMLDivElement>(null);
+  const previousPage = useRef(currentKey);
+  useLayoutEffect(() => {
+    const changed = previousPage.current !== currentKey;
+    previousPage.current = currentKey;
+    if (!changed || isPagerActive() || document.hidden || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const page = activePage.current ?? document.querySelector<HTMLElement>(
+      resolvedRole === "admin" ? ".nvu-admin-main > .nvu-route-content > div" : ".nvu-native-main > .nvu-native-content"
+    );
+    if (!page || page.hasAttribute("data-nvu-pager")) return;
+    const reveal = page.animate?.([{ opacity: .72 }, { opacity: 1 }], {
+      duration: 155, easing: "cubic-bezier(.2,.75,.3,1)",
+    });
+    return () => reveal?.cancel();
+  }, [currentKey, resolvedRole]);
+
   const syncedLocation = useRef<unknown>(null);
   useLayoutEffect(() => {
     const navigated = syncedLocation.current !== locationContext.location;
@@ -142,7 +160,7 @@ export function RetainedWorkspaceOutlet({ scope, role, leading, preload, frame }
         <UNSAFE_RouteContext.Provider value={parent}>
           <UNSAFE_LocationContext.Provider value={active ? locationContext : entry.context}>
             <WorkspacePageHiddenContext.Provider value={!active}>
-              <div data-nvu-active-route={active ? "true" : undefined} data-nvu-entry={key} data-nvu-entry-scope={scope}
+              <div ref={active ? activePage : undefined} data-nvu-active-route={active ? "true" : undefined} data-nvu-entry={key} data-nvu-entry-scope={scope}
                 data-nvu-panel={entry.path === "/driver/profile" && entry.dock === "dashboard" ? "driver" : undefined}
                 data-nvu-retained-route={entry.path} data-nvu-swipe-page={entry.dock || undefined} data-nvu-prerendered={entry.prerendered ? "" : undefined}
                 data-nvu-revisit={cache.current.seen.has(key) ? "" : undefined}

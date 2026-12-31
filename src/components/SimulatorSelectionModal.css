@@ -1,7 +1,7 @@
 /* B163: seletor de simulador como menu preso ao chip (abaixo dele, alinhado pela direita), no visual Rota/R2:
    placa com cantos chanfrados, grafite no escuro e branco no claro, opção escolhida com o fundo e o check turquesa.
    A camada em volta é transparente (sem escurecer a tela) e só serve para fechar com um toque fora. */
-.nvu-sim-pop-layer { position: fixed; inset: 0; z-index: 200; background: transparent; -webkit-tap-highlight-color: transparent; }
+.nvu-sim-pop-layer { position: fixed; inset: 0; z-index: 2010; background: transparent; -webkit-tap-highlight-color: transparent; }
 .nvu-sim-pop {
   --sp-c: 12px; --sp-bg: #ffffff; --sp-edge: rgba(20,28,30,.13); --sp-text: #181b1c; --sp-muted: #5f676a;
   --sp-hover: rgba(20,28,30,.05); --sp-on: rgba(15,118,128,.1); --sp-on-text: #0f1819; --sp-acc: #0f7680;

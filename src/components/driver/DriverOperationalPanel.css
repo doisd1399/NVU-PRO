@@ -716,19 +716,10 @@ html:root .nvu-opg-current,
 html:root .nvu-opg-feature,
 html:root .nvu-opg-shortcut {
   animation-name: nvu-opg-enter;
-  animation-duration: .32s;
+  animation-duration: 155ms;
   animation-timing-function: cubic-bezier(.2,.8,.2,1);
   animation-fill-mode: both;
 }
-
-html:root .nvu-opg-heading { animation-delay: 6ms; }
-html:root .nvu-opg-current { animation-delay: 24ms; }
-html:root .nvu-opg-feature:nth-child(1) { animation-delay: 51ms; }
-html:root .nvu-opg-feature:nth-child(2) { animation-delay: 75ms; }
-html:root .nvu-opg-shortcut:nth-child(1) { animation-delay: 99ms; }
-html:root .nvu-opg-shortcut:nth-child(2) { animation-delay: 117ms; }
-html:root .nvu-opg-shortcut:nth-child(3) { animation-delay: 135ms; }
-html:root .nvu-opg-shortcut:nth-child(4) { animation-delay: 153ms; }
 
 html:root .nvu-opg-feature,
 html:root .nvu-opg-shortcut,
@@ -767,7 +758,7 @@ html:root .nvu-opg-current-go svg {
 }
 
 @keyframes nvu-opg-enter {
-  from { opacity: .55; }
+  from { opacity: .72; }
   to { opacity: 1; }
 }
 

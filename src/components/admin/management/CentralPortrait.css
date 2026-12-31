@@ -301,12 +301,8 @@ html.dark .nvu-cg-wide-copy > small { color: #bfc5c6; }
 
 /* ── entrada: só opacidade, uma vez por montagem ── */
 /* 1.0.707: o resumo (ganhos e viagens) aparece imediato, sem esmaecer na entrada. */
-.nvu-cg[data-cg-enter="run"] :is(.nvu-cg-actions > .nvu-cg-heading, .nvu-cg-card) { animation: nvu-cg-enter .32s ease-out both; }
-.nvu-cg[data-cg-enter="run"] .nvu-cg-actions > .nvu-cg-heading { animation-delay: 40ms; }
-.nvu-cg[data-cg-enter="run"] .nvu-cg-wide-card { animation-delay: 70ms; }
-.nvu-cg[data-cg-enter="run"] .nvu-cg-tile:nth-child(-n+4) { animation-delay: 100ms; }
-.nvu-cg[data-cg-enter="run"] .nvu-cg-tile:nth-child(n+5) { animation-delay: 130ms; }
-@keyframes nvu-cg-enter { from { opacity: .55; } to { opacity: 1; } }
+.nvu-cg[data-cg-enter="run"] :is(.nvu-cg-actions > .nvu-cg-heading, .nvu-cg-card) { animation: nvu-cg-enter 155ms cubic-bezier(.2,.75,.3,1); }
+@keyframes nvu-cg-enter { from { opacity: .72; } to { opacity: 1; } }
 [data-swipe-revealed] .nvu-cg[data-cg-enter="run"] :is(.nvu-cg-summary, .nvu-cg-actions > .nvu-cg-heading, .nvu-cg-card) { animation: none; }
 
 /* ── telas estreitas e baixas ── */

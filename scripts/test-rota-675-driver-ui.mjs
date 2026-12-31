@@ -248,6 +248,19 @@ try{
   const top=await page.evaluate(()=>{const q=s=>document.querySelector(s),b=n=>n.getBoundingClientRect(),sim=q('.nvu-work-sim'),s=b(sim),bell=b(q('.nvu-notification-trigger')),plain=[...document.querySelectorAll('.nvu-work-guide .nvu-current-back button')].map(n=>getComputedStyle(n)).every(c=>c.backgroundImage==='none'&&c.boxShadow==='none'&&c.borderTopWidth==='0px'),hit=(n,r=b(n))=>n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
    return {plain,line:Math.abs((s.top+s.bottom)/2-(bell.top+bell.bottom)/2),gap:bell.left-s.right,hits:['.nvu-work-sim','.nvu-native-menu-button','.nvu-notification-trigger','.nvu-page-back'].map(x=>hit(q(x)))};});
   assert(top.plain&&top.line<=3&&top.gap>=0&&top.hits.every(Boolean),JSON.stringify(top));
+  // O botão vertical de Trabalho atual usa o mesmo menu ancorado do computador.
+  const trigger = page.locator('.nvu-work-sim'), picker = page.locator('.nvu-sim-pop');
+  await trigger.tap();
+  await picker.waitFor();
+  await picker.evaluate(node => Promise.all(node.getAnimations().map(a => a.finished)));
+  const chipBox = await trigger.boundingBox(), popBox = await picker.boundingBox();
+  assert(Math.abs(popBox.y - chipBox.y - chipBox.height - 6) <= 1, JSON.stringify({chipBox,popBox}));
+  assert(popBox.width <= 300 && popBox.x >= 0 && popBox.x + popBox.width <= page.viewportSize().width);
+  assert.equal(await picker.locator('[aria-selected="true"]').count(), 1);
+  await page.keyboard.press('Escape');
+  await picker.waitFor({state:'detached'});
+  assert(await trigger.evaluate(node => node === document.activeElement));
+  console.log('WORK_SIMULATOR_ANCHOR_PASS', JSON.stringify({chipBox,popBox}));
   await page.screenshot({path:path.join(output,'trabalho-atual-escuro.png')});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.emulateMedia({reducedMotion:'no-preference'});

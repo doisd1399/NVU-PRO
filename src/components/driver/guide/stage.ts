@@ -136,7 +136,7 @@ export type GuideEdit = ReturnType<GuideStage["edit"]>;
 
 export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial: GuideState, firstPhoto = "", firstFrame: PhotoFrame | null = null) {
   let S: GuideState = { ...initial };
-  let W = 1, H = 1, Z = 1, K = 1, light = false;
+  let W = 1, H = 1, Z = 1, K = 1;
   let alive = true, scene: GuideScene | null = null, hasPhoto = false, live = false;
   let frame = 0, last = 0, tick = 0, beat = .016, resize = false, T = 0, jump = true, dirty = true, need = 3, acted = 0;
   let focus = "", demo = 0, patrol = 0, nextPatrol = 3.5, script: Script | null = null, departed: (() => void) | null = null;
@@ -178,7 +178,9 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
   function resolution() {
     resize = false;
     const dpr = Math.min(window.devicePixelRatio || 1, 3) * Z;
-    K = Math.min(dpr, Math.sqrt((!coarse() ? 3.8e6 : S.screen === "explorar" ? 2.3e6 : S.screen === "partida" ? 1.05e6 : 1.5e6) / (W * H))) * rate().quality;
+    // No PRO o fundo está desfocado. Reserve o detalhe máximo para a foto em Explorar.
+    const pixels = !coarse() ? 3.8e6 : S.screen === "explorar" ? 2.3e6 : showing() ? 1.05e6 : 1.5e6;
+    K = Math.min(dpr, Math.sqrt(pixels / (W * H))) * rate().quality;
     if (scene) scene.size(Math.round(W * K), Math.round(H * K));
   }
   function box(e: Element | null): Box | null {
@@ -271,7 +273,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     } else if (S.screen === "modo" && R.p1) {
       const b = R.p1, v = S.format === "v";
       a.r = v ? Math.min(b[2] * .25, b[3] * .185) : b[3] * .285; a.x = b[0] + b[2] * (v ? .5 : .745); a.y = b[1] + b[3] * (v ? .295 : .37);
-      a.abre = .05; a.aneis = 1; a.alc = a.r * 3.1; a.luz = 1.35; a.esp = 1;
+      a.mola = 8; a.mr = 8; a.abre = .05; a.aneis = 1; a.alc = a.r * 3.1; a.luz = 1.35; a.esp = 1;
       if (focus === "1") { a.abre = .16; a.luz = 1.7; a.r *= 1.05; a.vel = 1.5; }
       if (focus === "2" && R.p2) { const c = R.p2; a.x = lerp(a.x, c[0] + c[2] / 2, .10); a.y = lerp(a.y, c[1] + c[3] / 2, .05); a.alc *= 1.35; }
       if (S.busy) { a.gir = 9; a.carga = 1; a.luz = 1.8; a.vel = 2.4; }
@@ -368,26 +370,26 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     // Enquanto só existe a foto comum, ela também acompanha a página (tela girada, aviso que entrou, letras que chegaram).
     if (!live && dirty && !document.hidden) measure();
     // A partida é curta e ninguém toca em nada nela: segue sem folga.
-    const behind = Boolean(scene?.behind()) && S.screen !== "partida";
     if (!scene || !hasPhoto || document.hidden || S.paused && need <= 0 || isPagerActive()) return;
     if (calm()) { if (need <= 0 && !dirty) return; }
     // Só a animação contínua cede: tela, tema, medidas ou dados novos são desenhados na hora, e a foto da página acompanha.
-    if (behind && need <= 0 && !dirty) { waited += raw; return; }
+    if (scene.behind() && S.screen !== "partida" && need <= 0 && !dirty) { waited += raw; return; }
     tick++;
     // Tela de 120 Hz ou mais: 60 quadros certos em vez de um ritmo que o aparelho não sustenta.
     beat = beat * .9 + Math.min(raw, .05) * .1;
     if (beat < .0095 && coarse() && tick % 2) { carry += raw; return; }
+    const light = rate().light;
     const idle = coarse() || light, busyNow = script || !light && showing() || S.busy || patrol > 0 || ms - acted < 1500 || S.screen === "explorar" || S.screen === "partida";
     if (idle && !busyNow && need <= 0 && raw < .022 * 1.2 && tick % 2) { carry += raw; return; }
     need--;
     if (resize) resolution();
-    step(Math.min(raw + carry, .05), ms / 1000); carry = 0; draw();
+    step(Math.min(raw + carry + waited, .05), ms / 1000); carry = 0; draw();
     pace(raw + waited); waited = 0;
   }
   /** Telas em que a estrela é o assunto: ela nunca cai para 30 quadros enquanto houver resolução para ceder. */
   const showing = () => S.screen === "modo" || S.screen === "bolha" || S.screen === "partida";
-  type Rate = { quality: number; mean: number; frames: number; before: number; settled: boolean };
-  const newRate = (): Rate => ({ quality: 1, mean: .016, frames: 0, before: 0, settled: false });
+  type Rate = { quality: number; mean: number; frames: number; before: number; settled: boolean; light: boolean };
+  const newRate = (): Rate => ({ quality: 1, mean: .016, frames: 0, before: 0, settled: false, light: false });
   const rates = { page: newRate(), show: newRate() };
   function rate() { return showing() ? rates.show : rates.page; }
   /**
@@ -400,13 +402,13 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     if (raw >= .3 || r.settled) return;
     r.mean += (raw - r.mean) * weight;
     if (++r.frames < (show ? 24 : 60)) return;
-    if (r.before) { r.frames = 0; if (r.mean > r.before * .88) { r.quality = 1; r.settled = true; resolution(); draw(); } r.before = 0; return; }
+    if (r.before) { r.frames = 0; if (r.mean > r.before * .88) { r.quality = 1; r.settled = true; resize = true; } r.before = 0; return; }
     if (r.mean < (show ? .021 : .024)) return;
     r.frames = 0;
-    if (!show && !light) { light = true; return; }
+    if (!show && !r.light) { r.light = true; return; }
     const floor = show ? .6 : coarse() ? .8 : .9;
-    if (r.quality <= floor + .001) { r.settled = true; light = true; return; }
-    r.before = r.mean; r.quality = Math.max(floor, r.quality - (show ? .2 : .1)); resolution(); draw();
+    if (r.quality <= floor + .001) { r.settled = true; r.light = true; return; }
+    r.before = r.mean; r.quality = Math.max(floor, r.quality - (show ? .2 : .1)); resize = true;
   }
   let carry = 0, waited = 0;
 
@@ -576,7 +578,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
       const before = S; S = { ...next };
       dirty = true; need = Math.max(need, 3);
       if (before.format !== S.format) relayout();
-      if (before.screen !== S.screen) { resize = true; focus = ""; wake(); if (S.screen === "explorar") { delete root.dataset.moved; aim.x = .5; aim.y = S.format === "v" ? .42 : .45; } if (S.screen === "partida") depart(); else if (before.screen === "partida") { script = null; G.farol = [0, 0]; } }
+      if (before.screen !== S.screen) { carry = waited = 0; resize = true; focus = ""; wake(); if (S.screen === "explorar") { delete root.dataset.moved; aim.x = .5; aim.y = S.format === "v" ? .42 : .45; } if (S.screen === "partida") depart(); else if (before.screen === "partida") { script = null; G.farol = [0, 0]; } }
       if (before.day !== S.day) { wake(); G.dia = calm() ? [+S.day, +S.day] : [+before.day, +S.day]; G.wipe = [E.x, E.y, 0]; G.wt = 0; }
     },
     /** A estrela percorre o trecho recém-entregue e ele acende quando ela chega ao fim. */
