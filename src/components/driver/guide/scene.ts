@@ -71,10 +71,9 @@ uniform vec3 uS;uniform float uSI,uSR;       // estrela: posição, raio; intens
 uniform sampler2D uBase;uniform int uModo;     // foto já tratada, do tamanho da tela: 1 grava, 2 lê
 uniform vec4 uOnda;                          // anel: x,y,raio,força
 uniform vec2 uFarol;                         // varredura dos faróis: x, força
-uniform float uEst,uExp,uVeu;uniform vec3 uTr[14];uniform vec2 uGiro;
+uniform float uEst,uExp,uVeu;uniform vec3 uTr[14];
 float caixa(vec2 p,vec4 b,float ch){vec2 c=b.xy+b.zw*.5,q=p-c,h=b.zw*.5;vec2 e=abs(q)-h;float d=max(e.x,e.y);
   float a=(-(q.x+h.x)-(q.y+h.y)+ch)*.7071,z=((q.x-h.x)+(q.y-h.y)+ch)*.7071;return max(d,max(a,z));}
-float est(vec2 q,float r){q=abs(q);if(q.y>q.x)q=q.yx;return (q.x+3.*q.y-r)/3.1623;}
 /* véus de leitura: a mesma conta com e sem a luz da estrela */
 float vD,vEsc,vLei,vVis,vFim,vTopo,vPe,vLen;vec3 vBg;
 vec3 veus(vec3 c){
@@ -154,10 +153,7 @@ void main(){
         vec3 k=mix(vec3(.10,.86,.80),vec3(.0,.62,.62),D);
         float som=(bord*.42+meio*.95)*fade;float cen=SS(.16,.05,abs((uS.x-b.x)/b.z-.5));som*=1.-cen*SS(.10,.42,yy)*.80;fundo=mix(fundo,k,som*pista*mix(.62,.72,D));
         fundo+=vec3(.05,.55,.51)*exp(-abs(p.x-uS.x+(agua-.5)*26.)/(uS.z*.45+z*2.))*exp(-yy*(2.4+cen*3.))*pista*.26*(1.-D)*(.5+agua);}
-      /* cáustica do cristal: no dia a luz atravessa e abre em cores */
-      vec2 q=p-uS.xy-vec2(uS.z*.16,uS.z*.30);float ca=cos(uGiro.x),sa=sin(uGiro.x);q=mat2(ca,-sa,sa,ca)*q;q.x/=uGiro.y;
-      vec3 ca3=vec3(est(q,uS.z*1.20),est(q,uS.z*1.27),est(q,uS.z*1.35));vec3 li=exp(-abs(ca3)/3.2);vec3 so=SS(8.,-10.,ca3);
-      fundo=mix(fundo,fundo*(1.-so*.10)+(li-luz(li)*.35)*.16,D*pista);}
+    }
     float rim=SS(1.4,.1,abs(s+.7))*A;
     if(i==0){vec3 v=mix(B,sf,.88*in_*(1.-jan));S=v+(S-B)*(1.-.82*in_*(1.-jan));B=v;} // o vidro do Painel já está na página
     c=mix(c,fundo,in_*(1.-jan));
@@ -449,7 +445,6 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
       gl.uniform1f(u.uNit, s.corre ? 0 : Math.min(.5, Math.max(.15, .15 + (s.foto[2] * s.k / photoWidth - 1) * .7))); let ras = 0; for (let i = 2; i < s.tr.length; i += 3) ras = Math.max(ras, s.tr[i]); gl.uniform1f(u.uRas, ras);
       gl.uniform4fv(u.uPl, s.pl); gl.uniform3fv(u.uPlA, s.plA); gl.uniform3f(u.uS, e.x, e.y, e.r); gl.uniform1f(u.uSI, e.luz); gl.uniform1f(u.uSR, e.alc);
       gl.uniform4fv(u.uOnda, s.onda); gl.uniform2fv(u.uFarol, s.farol); gl.uniform1f(u.uEst, s.vel); gl.uniform1f(u.uExp, s.exp); gl.uniform1f(u.uVeu, s.veu); gl.uniform4fv(u.uRev, s.rev || INTEIRA); gl.uniform1f(u.uNeb, s.neb || 0); gl.uniform3fv(u.uTr, s.tr);
-      gl.uniform2f(u.uGiro, e.rol, Math.max(.35, Math.cos(e.yaw)));
       gl.uniform1i(u.uBase, 1); gl.uniform1i(u.uModo, still(s));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 

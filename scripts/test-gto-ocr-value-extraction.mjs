@@ -76,3 +76,22 @@ console.log(`GTO_OCR_VALUE_EXTRACTION_PASS ${cases.length + 4}/${cases.length + 
   assert.equal(resolveDissentingTranscripts([a, c]).size, 0, "concordância não descarta nada");
   assert.equal(resolveDissentingTranscripts(["Concluido sem valor", a, c]).size, 0, "texto sem valor não é dissidente");
 }
+
+{
+  const { normalizeGtoPass, readPrintPasses } = __gtoOcrTestUtils;
+  const check = (first, second = "", resultText = "") => {
+    const texts = [first, second, resultText].map(normalizeGtoPass);
+    return readPrintPasses(texts, {
+      version: 1,
+      crops: [{ cropId: "landscape-amount", text: texts[0] }, { cropId: "landscape-modal", text: texts[1] }],
+      resultText: texts[2],
+    }).reading.amountCents;
+  };
+  assert.equal(check("Valor a receber: R$ 44. 710,00"), 4471000);
+  assert.equal(check("Valor a receber: R$ 44,00"), 4400);
+  assert.equal(check("Valor a receber:", "44,00"), null);
+  assert.equal(check("Valor a receber: 44,00 km"), null);
+  assert.equal(check("FPS 44,00", "FPS 44,00", "Concluído Receber"), null);
+  assert.equal(check("44,00", "44,00", "Concluído Receber"), 4400);
+  console.log("GTO_PRINT_PASSES_PASS 6/6");
+}

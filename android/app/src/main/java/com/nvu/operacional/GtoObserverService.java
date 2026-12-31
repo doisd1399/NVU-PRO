@@ -21756,9 +21756,7 @@ public class GtoObserverService extends Service {
         boolean resultButtons = normalizedAll.contains("dobrar valor") || normalizedAll.contains("ads");
 
         ResultScreen result = new ResultScreen();
-        String all = normalizedAll.replace('\n', ' ');
-        Matcher valueMatcher = Pattern.compile("valor\\s*a\\s*receber[^0-9]*([0-9][0-9.,]*)", Pattern.CASE_INSENSITIVE).matcher(all);
-        if (valueMatcher.find()) result.value = "R$ " + valueMatcher.group(1).trim();
+        result.value = GtoResultOcrConsensusPolicy.gtoResultValue(normalizedAll);
 
         for (OcrLine line : lines) {
             String n = normalize(line.text);
@@ -21768,10 +21766,6 @@ public class GtoObserverService extends Service {
             if (n.contains("dobrar valor") || n.contains("ads")) {
                 if (result.doubleValueRect == null) result.doubleValueRect = new Rect(line.rect);
                 else result.doubleValueRect.union(line.rect);
-            }
-            if (result.value.isEmpty()) {
-                Matcher money = Pattern.compile("R\\$\\s*([0-9][0-9.,]*)", Pattern.CASE_INSENSITIVE).matcher(line.text);
-                if (money.find()) result.value = "R$ " + money.group(1).trim();
             }
         }
 
@@ -23571,18 +23565,7 @@ public class GtoObserverService extends Service {
     }
 
     private String extractResultValueFromRawOcr(String raw) {
-        if (raw == null || raw.trim().isEmpty()) return "";
-        Matcher labelled = Pattern.compile(
-            "valor\\s*a\\s*receber[^0-9]{0,48}(?:R\\$\\s*)?([0-9][0-9.,\\s]{1,18})",
-            Pattern.CASE_INSENSITIVE
-        ).matcher(normalize(raw));
-        if (labelled.find()) {
-            String digits = labelled.group(1).replaceAll("\\s+", "").trim();
-            if (!digits.isEmpty()) return "R$ " + digits;
-        }
-        Matcher money = Pattern.compile("R\\$\\s*([0-9][0-9.,]{1,18})", Pattern.CASE_INSENSITIVE).matcher(raw);
-        if (money.find()) return "R$ " + money.group(1).trim();
-        return "";
+        return GtoResultOcrConsensusPolicy.gtoResultValue(raw);
     }
 
     private void scheduleCertifiedResultProofEscrowRetry(String sessionId, long certifiedAt, int attempt) {

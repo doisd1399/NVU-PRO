@@ -80,11 +80,10 @@ function placePopover(anchor: HTMLElement): PopoverPlacement | null {
   });
   const below = floor - (rect.bottom + GAP);
   const aboveSpace = rect.top - GAP - EDGE;
-  const wanted = 64 + 52 * 4;
-  if (below >= Math.min(wanted, 180) || below >= aboveSpace) {
-    return { top: Math.round(rect.bottom + GAP), right: Math.round(right), width: Math.round(width), maxHeight: Math.max(120, Math.round(below)), above: false };
+  if (below >= 180 || below >= aboveSpace) {
+    return { top: Math.round(rect.bottom + GAP), right: Math.round(right), width: Math.round(width), maxHeight: Math.max(0, Math.floor(below)), above: false };
   }
-  return { bottom: Math.round(viewportHeight - rect.top + GAP), right: Math.round(right), width: Math.round(width), maxHeight: Math.max(120, Math.round(aboveSpace)), above: true };
+  return { bottom: Math.round(viewportHeight - rect.top + GAP), right: Math.round(right), width: Math.round(width), maxHeight: Math.max(0, Math.floor(aboveSpace)), above: true };
 }
 
 /** Shared simulator picker used by the driver Panel and Ranking. */
@@ -149,11 +148,17 @@ export function SimulatorSelectionModal({
     const panel = panelRef.current;
     const selected = panel?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]') || panel?.querySelector<HTMLElement>('[role="option"]');
     selected?.focus({ preventScroll: true });
+    const list = panel?.querySelector<HTMLElement>(".nvu-sim-pop-list");
+    if (list && selected && list.scrollHeight > list.clientHeight) {
+      const option = selected.getBoundingClientRect(), bounds = list.getBoundingClientRect();
+      if (option.bottom > bounds.bottom) list.scrollTop += option.bottom - bounds.bottom + 4;
+      else if (option.top < bounds.top) list.scrollTop -= bounds.top - option.top;
+    }
     return () => {
       if (anchorElement.isConnected) anchorElement.focus({ preventScroll: true });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, anchorElement, placement !== null]);
+  }, [open, anchorElement, placement?.maxHeight, selectedId]);
 
   if (!open) return null;
 

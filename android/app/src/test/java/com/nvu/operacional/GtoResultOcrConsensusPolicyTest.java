@@ -12,6 +12,26 @@ import org.junit.Test;
 public class GtoResultOcrConsensusPolicyTest {
 
     @Test
+    public void gtoDoesNotTruncateThousandsOrAcceptHudNumbers() {
+        for (String token : new String[]{"44 710,00", "44. 710,00", "44 .710, 00", "44,710.00"}) {
+            String row = "Valor a receber: R$ " + token;
+            assertEquals(Long.valueOf(4471000L), GtoResultOcrConsensusPolicy.findConsensusAmount(
+                "global-truck", "Concluído\n" + row, row));
+            assertEquals("R$ 44.710,00", GtoResultOcrConsensusPolicy.gtoResultValue(row));
+        }
+        for (String token : new String[]{"Receber FPS 44", "44%", "44 km", "R$ 44.", "44.7O0,00", "44,00 KM", "44,00%", "Ganhos R$ 44,00"}) {
+            String row = "Concluído Valor a receber: " + token;
+            assertNull(GtoResultOcrConsensusPolicy.extractAmountCents("global-truck", row));
+            assertEquals("", GtoResultOcrConsensusPolicy.gtoResultValue(row));
+        }
+        assertEquals(Long.valueOf(4400L), GtoResultOcrConsensusPolicy.extractAmountCents("global-truck", "Valor a receber: R$ 44,00"));
+        assertEquals(Long.valueOf(4471000L), GtoResultOcrConsensusPolicy.extractAmountCents("global-truck", "Você recebeu R$ 44 710,00"));
+        String a = "Valor a receber R$ 44,00", b = "Valor a receber R$ 44.710,00";
+        assertNull(GtoResultOcrConsensusPolicy.findFastPathAmountPair("global-truck", a, b, a, b));
+        assertNull(GtoResultOcrConsensusPolicy.extractAmountCents("global-truck", a + "\n" + b));
+    }
+
+    @Test
     public void preservesCurrenciesNextToTheSimulatorEarningsField() {
         assertEquals("BRL", GtoResultOcrConsensusPolicy.extractCurrency("global-truck", "Concluído Valor a receber: R$ 4.099,00"));
         assertEquals("BRL", GtoResultOcrConsensusPolicy.extractCurrency("global-truck", "Valor a receber: R$ 100,00 Bônus Video ADS: 0"));

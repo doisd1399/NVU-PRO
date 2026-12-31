@@ -2,6 +2,7 @@ package com.nvu.operacional;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
 
@@ -32,6 +33,35 @@ public class SimpleProNativeSubmissionCoordinatorTest {
             );
         assertNotNull("native parser must recover a valid result without a second user attempt", receipt);
         assertEquals(654700, receipt.amountCents);
+    }
+
+    @Test
+    public void keepsConfirmedGtoCentsThroughSubmissionAndRejectsHud() {
+        String label = "Concluído Valor a receber: ";
+        String buttons = "Receber\nDobrar valor (ADS)\n";
+        for (String prefix : new String[]{"", buttons}) {
+            SimpleProNativeSubmissionCoordinator.Receipt receipt =
+                SimpleProNativeSubmissionCoordinator.parseReceipt("global-truck", label + prefix + "R$\n44 710,00");
+            assertNotNull(receipt);
+            assertEquals(4471000, receipt.amountCents);
+            assertEquals("BRL", receipt.currency);
+        }
+        for (String invalid : new String[]{"FPS 44", "44,00", "R$ 44", "R$ 44,00 km", "Ganhos R$ 44,00"}) {
+            assertNull(SimpleProNativeSubmissionCoordinator.parseReceipt("global-truck", label + buttons + invalid));
+        }
+    }
+
+    @Test
+    public void distinguishesLegitimateLowPayoutFromSplitThousandsAtSubmission() {
+        String label = "Concluído Valor a receber: R$ ";
+        SimpleProNativeSubmissionCoordinator.Receipt low =
+            SimpleProNativeSubmissionCoordinator.parseReceipt("global-truck", label + "44,00");
+        SimpleProNativeSubmissionCoordinator.Receipt split =
+            SimpleProNativeSubmissionCoordinator.parseReceipt("global-truck", label + "44. 710,00");
+        assertNotNull(low);
+        assertNotNull(split);
+        assertEquals(4400, low.amountCents);
+        assertEquals(4471000, split.amountCents);
     }
 
     @Test

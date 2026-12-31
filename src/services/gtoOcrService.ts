@@ -642,6 +642,31 @@ export function resolveDissentingTranscripts(transcripts: string[]): Set<string>
   return dissent;
 }
 
+function normalizeGtoPass(text: string): string {
+  return text.replace(/\s+/g, " ").trim().replace(/(\d)\s*([.,])\s*(?=\d)/g, "$1$2");
+}
+
+function readPrintPasses(segments: string[], evidence: GtoPrintEvidence) {
+  // A clipped label must not bind to the first number of another crop.
+  const raw = segments.join("\nOCR\n");
+  const reading = readGtoPrintEvidence(raw, evidence);
+  const amount = reading.amountCents;
+  if (amount === null) return { raw, reading };
+  const labelled = segments.some(text => contextualGtoAmounts(text).includes(amount));
+  // A second crop of the same HUD is not corroboration. Only use the
+  // numeric fallback for isolated monetary rows, never a distance or a %.
+  const isolated = new Set(evidence.crops.filter(({ text }) =>
+    /^(?:R\s*[$S]|BRL|EUR|USD|US\s*\$|€|\$)?\s*(?:\d{1,3}(?:[., ]\d{3})+|\d+)[.,]\d{2}$/i.test(text)
+  ).map(crop => crop.cropId));
+  const unit = segments.some(text =>
+    /valor\s*(?:a\s*)?receber\s*[:=]?\s*(?:r\s*[$s5]?\s*)?[\d., ]+\s*(?:%|km\b|fps\b|xp\b)/i.test(text)
+  );
+  if (unit || (!labelled && isolated.size < 2)) {
+    return { raw, reading: { amountCents: null, reason: "INSUFFICIENT" as const } };
+  }
+  return { raw, reading };
+}
+
 export async function analyzeGtoTripReceipt(
   file: File,
   options: GtoReceiptAnalysisOptions = {},
@@ -652,15 +677,12 @@ export async function analyzeGtoTripReceipt(
     console.log("[NVU GTO OCR] receipt analysis start", file.name, file.size);
     worker = await createLocalWorker();
 
-    let value: string | null = null;
-    let valueSource: "numeric-crop" | "broad-diagnostic" | null = null;
     const numericCandidates: Array<{
       value: string;
       text: string;
       crop: string;
       contextual: boolean;
     }> = [];
-    let combinedText = "";
     // Every OCR transcript (value crops and the broad pass) kept separately so
     // a single misread crop (6→8, 3→8...) can be outvoted by the others.
     const segments: string[] = [];
@@ -701,7 +723,7 @@ export async function analyzeGtoTripReceipt(
         try {
           const valueCanvas = await buildValueBandCanvas(file, valueCrop.crop, threshold);
           const valueText = await recognizeValueBand(worker, valueCanvas);
-          const normalizedValueText = valueText.replace(/\s+/g, " ").trim();
+          const normalizedValueText = normalizeGtoPass(valueText);
           console.log("[NVU GTO OCR] value crop raw", valueCrop.name, threshold, valueText);
           // Never invent cents for a context-free OCR token. GTO screens contain
           // many unrelated integers (HUD, FPS, counters). Implicit cents are only
@@ -723,7 +745,6 @@ export async function analyzeGtoTripReceipt(
               stopNumericScan = true;
             }
           }
-          combinedText = `${combinedText} ${normalizedValueText}`.trim();
           segments.push(normalizedValueText);
         } catch (error) {
           console.warn("[NVU GTO OCR] value crop warning", valueCrop.name, threshold, error);
@@ -733,17 +754,8 @@ export async function analyzeGtoTripReceipt(
       if (stopNumericScan) break;
     }
 
-    value = selectValidatedValueCandidate(numericCandidates);
-    if (value) {
-      valueSource = "numeric-crop";
-      // Do not publish provisional first-hit OCR values. RecordTrip receives
-      // only the candidate that survived contextual/consensus validation.
-      options.onValueDetected?.(value);
-    }
-
-    // Broad OCR is deliberately best-effort. It is useful for explicit
-    // watched-ad/doubled-value evidence, but it must never erase a value that
-    // the numeric pass already promoted or turn a timeout into a false failure.
+    // Broad OCR is deliberately best-effort. Publish only the final reading,
+    // once the contextual votes and bonus checks have finished.
     let broadText = "";
     try {
       await configureWorker(worker, {
@@ -753,16 +765,8 @@ export async function analyzeGtoTripReceipt(
         user_defined_dpi: "300",
       });
       const resultCanvas = await buildResultAnalysisCanvas(file);
-      broadText = await recognizeWithWorker(worker, resultCanvas, 12_000);
-      const normalizedResultText = broadText.replace(/\s+/g, " ").trim();
-      const broadCandidate = extractValueFromText(normalizedResultText);
-      if (!value && broadCandidate && hasEarningsContext(normalizedResultText)) {
-        value = broadCandidate;
-        valueSource = "broad-diagnostic";
-        options.onValueDetected?.(value);
-      }
-      combinedText = `${combinedText} ${normalizedResultText}`.trim();
-      segments.push(normalizedResultText);
+      broadText = normalizeGtoPass(await recognizeWithWorker(worker, resultCanvas, 12_000));
+      segments.push(broadText);
     } catch (error) {
       console.warn("[NVU GTO OCR] broad diagnostic warning", error);
     }
@@ -772,11 +776,7 @@ export async function analyzeGtoTripReceipt(
     // amounts. A lone misread crop is therefore dropped when the other readings
     // agree on one amount; a real tie stays a conflict (never guess).
     const dissent = resolveDissentingTranscripts(segments);
-    const keep = (text: string) => !dissent.has(text.replace(/\s+/g, " ").trim());
-    if (dissent.size) {
-      combinedText = segments.filter(keep).join(" ").trim();
-      console.log("[NVU GTO OCR] dropped dissenting transcripts", dissent.size);
-    }
+    const keep = (text: string) => !dissent.has(text) || hasAppliedGtoBonus(text);
     const printEvidence: GtoPrintEvidence = {
       version: 1,
       crops: numericCandidates.filter(candidate => keep(candidate.text)).map(candidate => ({ cropId: candidate.crop, text: candidate.text })),
@@ -784,14 +784,13 @@ export async function analyzeGtoTripReceipt(
     };
     // The displayed final amount and the server now use the same evidence
     // contract. A stale overlay's "Ganhos" cannot override "Valor a receber".
-    const reading = readGtoPrintEvidence(combinedText, printEvidence);
-    const priorValue = value;
-    value = reading.amountCents === null ? null : (reading.amountCents / 100).toLocaleString("pt-BR", {
+    const { raw: combinedText, reading } = readPrintPasses(segments.filter(keep), printEvidence);
+    const value = reading.amountCents === null ? null : (reading.amountCents / 100).toLocaleString("pt-BR", {
       minimumFractionDigits: 2, maximumFractionDigits: 2,
     });
-    if (value && value !== priorValue) options.onValueDetected?.(value);
     const screenEvidence = detectResultScreenEvidence(combinedText, value);
     const finalAdEvidence = detectDoubledByAdEvidence(combinedText);
+    if (value && !finalAdEvidence.detected) options.onValueDetected?.(value);
 
     console.log("[NVU GTO OCR] receipt text", combinedText);
     console.log("[NVU GTO OCR] receipt value", value);
@@ -844,6 +843,8 @@ export async function extractGtoTripValue(file: File): Promise<string | null> {
 }
 
 export const __gtoOcrTestUtils = {
+  normalizeGtoPass,
+  readPrintPasses,
   extractValueFromText,
   normalizeMonetaryCandidate,
   normalizeEvidenceText,

@@ -22,7 +22,7 @@ final class GtoResultOcrConsensusPolicy {
         if ("global-truck".equals(simulatorKey)) {
             return compact.contains("CONCLUIDO")
                 && compact.contains("VALORARECEBER")
-                && hasAmountAfterAny(normalized, "VALOR A RECEBER");
+                && amountsAfter(normalized, "VALOR A RECEBER").size() == 1;
         }
         if ("toe-3".equals(simulatorKey)) {
             return (compact.contains("RENDATOTAL") || compact.contains("GANHOS"))
@@ -48,10 +48,16 @@ final class GtoResultOcrConsensusPolicy {
      */
     static final String GTO_PAYMENT_LABEL = "VOCE RECEBEU";
 
+    // GTO shows cents on both dialogs. Never scan past a button, HUD label or
+    // a broken thousands group to pick the next number. ML Kit may insert spaces
+    // around separators, or replace a thousands separator with a space.
+    private static final String GTO_NUMBER =
+        "(?:[0-9]{1,3}(?:(?: *[.,] *| +)[0-9]{3})+|[0-9]+) *[.,] *[0-9]{2}";
+
     /** The whole line is the payment sentence: nothing before "Você recebeu", nothing after the amount. */
     private static final java.util.regex.Pattern GTO_PAYMENT_LINE = java.util.regex.Pattern.compile(
         "(?m)^[ ]*VOCE[ ]*RECEBEU[ ]*:?\\s*(?:R[ ]*\\$|RS|BRL|EUR|€|US[ ]*\\$|\\$)?[ ]*"
-            + "([0-9]+(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2})?)[ ]*$");
+            + "(" + GTO_NUMBER + ")[ ]*$");
 
     static boolean isGtoPaymentDialog(String rawText) {
         String lines = Normalizer.normalize(rawText == null ? "" : rawText, Normalizer.Form.NFD)
@@ -61,7 +67,7 @@ final class GtoResultOcrConsensusPolicy {
         java.util.regex.Matcher line = GTO_PAYMENT_LINE.matcher(lines);
         boolean paid = false;
         while (line.find()) {
-            Long cents = parseAmountCents(line.group(1));
+            Long cents = parseAmountCents(line.group(1).replace(" ", ""));
             if (cents != null && cents > 0L) { paid = true; break; }
         }
         if (!paid) return false;
@@ -85,20 +91,35 @@ final class GtoResultOcrConsensusPolicy {
             + " diferente do valor a receber " + formatAmountCents(due.iterator().next());
     }
 
+    private static final String GTO_CURRENCY = "(?:R *\\$|RS|BRL|EUR|USD|€|US *\\$|\\$)";
+    private static final String GTO_VALUE = "(" + GTO_NUMBER + ")(?![0-9.,]| *(?:%|KM\\b|FPS\\b|XP\\b|/|:))";
+    private static final java.util.regex.Pattern GTO_PAYOUT = java.util.regex.Pattern.compile(
+        "^ *[:=]? *" + GTO_CURRENCY + "? *" + GTO_VALUE);
+    // ML Kit can emit the two result buttons before the price column. Only
+    // accept that exact offer followed by currency, never arbitrary UI text.
+    private static final java.util.regex.Pattern GTO_BUTTONS_PAYOUT = java.util.regex.Pattern.compile(
+        "^ *[:=]? *RECEBER +DOBRAR +VALOR *\\( *ADS *\\) *" + GTO_CURRENCY + " *" + GTO_VALUE);
+
     private static Set<Long> amountsAfter(String normalized, String label) {
         Set<Long> found = new LinkedHashSet<>();
-        int from = normalized.indexOf(label);
-        while (from >= 0) {
-            String tail = normalized.substring(from + label.length(), Math.min(normalized.length(), from + label.length() + 100));
-            java.util.regex.Matcher amount = java.util.regex.Pattern
-                .compile("(?:R\\$|EUR|BRL|€|\\$)?\\s*([0-9]+(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2})?)").matcher(tail);
-            if (amount.find()) {
-                Long cents = parseAmountCents(amount.group(1));
-                if (cents != null && cents > 0L) found.add(cents);
+        for (int from = normalized.indexOf(label); from >= 0; from = normalized.indexOf(label, from + label.length())) {
+            int start = from + label.length();
+            String tail = normalized.substring(start, Math.min(normalized.length(), start + 100));
+            java.util.regex.Matcher amount = GTO_PAYOUT.matcher(tail);
+            if (!amount.find()) {
+                if (!"VALOR A RECEBER".equals(label)) continue;
+                amount = GTO_BUTTONS_PAYOUT.matcher(tail);
+                if (!amount.find()) continue;
             }
-            from = normalized.indexOf(label, from + 1);
+            Long cents = parseAmountCents(amount.group(1).replace(" ", ""));
+            if (cents != null && cents > 0L) found.add(cents);
         }
         return found;
+    }
+
+    static String gtoResultValue(String text) {
+        Set<Long> due = amountsAfter(normalize(text), "VALOR A RECEBER");
+        return due.size() == 1 ? "R$ " + formatAmountCents(due.iterator().next()) : "";
     }
 
     /** OCR can glue the words of "Você recebeu"; give the label back the space it is matched with. */
@@ -119,9 +140,9 @@ final class GtoResultOcrConsensusPolicy {
         if ("global-truck".equals(simulatorKey)) {
             // "Valor a receber" first: when both dialogs were read, the result dialog's value wins.
             normalized = gtoText(normalized);
-            labels = new String[]{"VALOR A RECEBER", GTO_PAYMENT_LABEL};
-        } else if ("toe-3".equals(simulatorKey)) {
-            labels = new String[]{"RENDA TOTAL", "GANHOS"};
+            Set<Long> due = amountsAfter(normalized, "VALOR A RECEBER");
+            if (due.isEmpty()) due = amountsAfter(normalized, GTO_PAYMENT_LABEL);
+            return due.size() == 1 ? due.iterator().next() : null;
         } else {
             labels = new String[]{"GANHOS DA VIAGEM", "TOTAL"};
         }
@@ -394,6 +415,18 @@ final class GtoResultOcrConsensusPolicy {
     ) {
         Long first = extractAmountCents(simulatorKey, firstDedicatedSource);
         Long second = extractAmountCents(simulatorKey, secondDedicatedSource);
+        if ("global-truck".equals(simulatorKey)) {
+            // Each fallback is an independent region. Two different matches
+            // (one per scale) must not be decided by their order in the array.
+            Long match = null;
+            if (fallbackSources != null) for (String source : fallbackSources) {
+                Long value = extractAmountCents(simulatorKey, source);
+                if (value == null || (!value.equals(first) && !value.equals(second))) continue;
+                if (match != null && !value.equals(match)) return null;
+                match = value;
+            }
+            return match != null ? match : findConsensusAmount(simulatorKey, fallbackSources);
+        }
         // Two scales of the SAME crop can agree on the same mistaken glyph.
         // Require an independent modal/full-frame region to corroborate it.
         if (fallbackSources != null) {
