@@ -49,7 +49,7 @@ export type EntryPose = {
   star: { x: number; y: number; r: number; luz: number; alc: number; aneis: number; abre: number };
   /** unidade da estrela no formato */ unit: number;
 };
-export type EntryView = { screen: "acesso" | "perfis"; options: boolean; sides: Record<EntrySide, boolean>; current: EntrySide | ""; focus: EntrySide | "" };
+export type EntryView = { /** `abrindo`: o lado escolhido (`chosen`) toma a tela */ screen: "acesso" | "perfis" | "abrindo"; chosen?: EntrySide; options: boolean; sides: Record<EntrySide, boolean>; current: EntrySide | ""; focus: EntrySide | "" };
 
 /** A paisagem inteira, como no Acesso. */
 export function wideRoad(f: EntryFrame): Rect {
@@ -70,6 +70,13 @@ export function entryPose(f: EntryFrame, view: EntryView, aspect: number, center
       star: { x: sky[0], y: sky[1], r: (view.options ? 47 : 41) * unit, luz: 1.15, alc: v ? 250 : 260 * unit, aneis: 1, abre: view.options ? .13 : 0 } };
   }
   const near: Rect = v ? [W * .5 - .42 * iw * 1.5, H * .28 - .54 * ih * 1.5, iw * 1.5, ih * 1.5] : (w => [W * .25 - .575 * w, H + 6 - w * 980 / 1700, w, w * 980 / 1700] as Rect)(W * 1.25);
+  // Perfil escolhido: a divisa sai da tela pelo lado do outro mundo e a estrela, acesa, fica com o escolhido.
+  if (view.screen === "abrindo" && !only) {
+    const boss = view.chosen === "admin", slant = v ? W * .08 : H * .1, w = W * 1.25;
+    const whole: Rect = v ? [near[0], near[1] + H * .2, near[2], near[3]] : [(W - w) / 2, H + 6 - w * 980 / 1700, w, w * 980 / 1700];
+    const p = v ? boss ? [W * .8, q - 14] : [W * .8, H * .27] : boss ? [W * .56, H * .34] : [W * .45, H * .28];
+    return { road: whole, truck: open, axis: boss ? (v ? H : W) + slant + 24 : -slant - 24, unit, lum: [boss ? 1.12 : .88, .95], star: { x: p[0], y: p[1], r: 33 * unit, luz: 1.9, alc: v ? 230 : 220 * unit, aneis: 1, abre: 0 } };
+  }
   // Só um perfil nesta empresa: o mundo dele ocupa a tela.
   if (only) {
     const boss = view.sides.admin, sky = v ? [.503 * iw + road[0], road[1] + .21 * ih] : [.512 * iw, road[1] + .215 * ih];
@@ -89,3 +96,11 @@ export function divider(f: EntryFrame, axis: number): [number, number, number] {
   const n = f.format === "v" ? [.16, 1] : [1, .2], size = Math.hypot(n[0], n[1]), c = f.format === "v" ? [f.w / 2, axis] : [axis, f.h / 2];
   return [n[0] / size, n[1] / size, (n[0] * c[0] + n[1] * c[1]) / size];
 }
+
+/** Selecionar perfil como ele vai abrir, para a câmera já partir no toque: os perfis da empresa em uso. */
+export function profilesView(profiles: { companyId: string; role: string }[], companyIds: (string | null | undefined)[], activeRole: string | null | undefined): EntryView {
+  const [active] = companyIds, company = companyIds.find(id => id && profiles.some(p => p.companyId === id)) || profiles[0]?.companyId, has = (role: string) => profiles.some(p => p.companyId === company && p.role === role);
+  return { screen: "perfis", options: false, sides: company ? { admin: has("admin"), driver: has("driver") } : { admin: true, driver: true }, current: company && company === active && (activeRole === "admin" || activeRole === "driver") ? activeRole : "", focus: "" };
+}
+/** Acesso, em repouso. */
+export const HOME_VIEW: EntryView = { screen: "acesso", options: false, sides: { admin: true, driver: true }, current: "", focus: "" };

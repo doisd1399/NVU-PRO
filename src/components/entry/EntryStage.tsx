@@ -12,13 +12,13 @@ const measure = (host: HTMLElement | null, probe: HTMLElement | null): Place => 
   return { frame, safe: { top: px(s?.paddingTop), bottom: px(s?.paddingBottom), left: px(s?.paddingLeft), right: px(s?.paddingRight) } };
 };
 
-/** Quadro das telas de entrada: o ambiente vivo atrás e a tela, em HTML, na frente. */
-export function EntryStage({ view, children, onPlace }: {
-  view: EntryView; onPlace?: (place: Place) => void;
+/** Quadro das telas de entrada: a tela, em HTML, na frente do ambiente vivo, que é o mesmo nas duas páginas. */
+export function EntryStage({ view, ready = true, children, onPlace }: {
+  view: EntryView; /** `false`: ainda se decide que tela é esta; a primeira abertura espera */ ready?: boolean; onPlace?: (place: Place) => void;
   children: React.ReactNode;
 }) {
   const { theme } = useTheme();
-  const host = useRef<HTMLDivElement>(null), probe = useRef<HTMLDivElement>(null), slot = useRef<HTMLDivElement>(null), world = useRef<EntryWorld | null>(null);
+  const host = useRef<HTMLDivElement>(null), probe = useRef<HTMLDivElement>(null), world = useRef<EntryWorld | null>(null);
   const [place, setPlace] = useState<Place>(() => measure(null, null)), latest = useRef(place), shown = useRef(view);
   shown.current = view;
 
@@ -29,25 +29,18 @@ export function EntryStage({ view, children, onPlace }: {
       latest.current = next; setPlace(next); world.current?.resize(next.frame);
     };
     read();
-    world.current = enterWorld(slot.current!, latest.current.frame, shown.current);
+    world.current = enterWorld(host.current!, latest.current.frame, shown.current, ready);
     const watch = new ResizeObserver(read); watch.observe(host.current!);
     return () => { watch.disconnect(); world.current?.leave(); world.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- o ambiente acompanha a vida da página; o resto chega pelos efeitos abaixo
   }, []);
   useLayoutEffect(() => { onPlace?.(place); }, [place, onPlace]);
+  useLayoutEffect(() => { world.current?.settle(ready); }, [ready]);
 
   const key = JSON.stringify(view), first = useRef(key);
-  // Antes da pintura: a escolha de um perfil já parte para a cena mesmo que a página seguinte abra no mesmo instante.
   useLayoutEffect(() => { if (first.current !== key) { first.current = key; world.current?.show(shown.current); } }, [key]);
-  const turns = view.options;
-  const before = useRef(turns);
-  useEffect(() => { if (turns && !before.current) world.current?.spin(.25); before.current = turns; }, [turns]);
-
-  // Barra de status do Android: o alto da cena é escuro nos dois temas.
-  const upright = place.frame.format === "v";
-  useLayoutEffect(() => {
-    const root = document.documentElement; root.dataset.nvuAcesso = upright ? "v" : "h";
-    return () => { delete root.dataset.nvuAcesso; };
-  }, [upright]);
+  const turns = view.options, before = useRef(turns);
+  useEffect(() => { if (turns && !before.current) world.current?.spin(); before.current = turns; }, [turns]);
 
   const { frame, safe } = place;
   const style = useMemo(() => ({ width: frame.w, height: frame.h, transform: frame.z === 1 ? undefined : `scale(${frame.z})`,
@@ -57,10 +50,10 @@ export function EntryStage({ view, children, onPlace }: {
   const scenery = view.screen === "acesso" ? {
     onPointerDown: (event: React.PointerEvent) => { if ((event.target as HTMLElement).closest("button")) return; held.current = true; world.current?.touch(point(event)); try { host.current!.setPointerCapture(event.pointerId); } catch { /* ponteiro já solto */ } },
     onPointerMove: (event: React.PointerEvent) => { if (held.current) world.current?.touch(point(event)); },
-    onPointerUp: () => { held.current = false; world.current?.touch(null); }, onPointerCancel: () => { held.current = false; world.current?.touch(null); },
+    onPointerUp: () => { if (held.current) { held.current = false; world.current?.touch(null); } }, onPointerCancel: () => { if (held.current) { held.current = false; world.current?.touch(null); } },
   } : {};
-  return <div ref={host} className={`en${theme === "dark" ? "" : " dia"}`} data-f={frame.format} data-tela={view.screen === "acesso" ? "acesso" : "perfis"} {...scenery}>
+  return <div ref={host} className={`en${theme === "dark" ? "" : " dia"}`} data-f={frame.format} data-tela={view.screen} {...scenery}>
     <div ref={probe} className="en-margem" aria-hidden="true" />
-    <div className="en-quadro" style={style}><div ref={slot} className="en-fundo" aria-hidden="true" /><div className="en-veu" aria-hidden="true" />{children}</div>
+    <div className="en-quadro" style={style}>{children}</div>
   </div>;
 }

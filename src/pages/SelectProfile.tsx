@@ -9,12 +9,13 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { EntryStage } from "../components/entry/EntryStage";
-import { EntryIcon } from "../components/entry/EntryIcons";
-import { entryFrame, sideBoxes } from "../components/entry/layout";
+import { EntryIcon, NvuLogo } from "../components/entry/EntryIcons";
+import { entryFrame, HOME_VIEW, sideBoxes } from "../components/entry/layout";
 import { useEntryVehicle } from "../components/entry/useEntryVehicle";
-import { openEntrySide } from "../components/entry/world";
+import { leadEntry, openEntrySide } from "../components/entry/world";
 import { BackClose } from "../components/common/BackStep";
 import { StableImage } from "../components/common/StableImage";
+import { lazyPages } from "../lib/lazyPages";
 import { preloadRoute } from "../lib/routePreload";
 import { markProfilePerf } from "../lib/profilePerformanceTelemetry";
 import { useCurrentUserPendingApplications } from "../hooks/useCurrentUserPendingApplications";
@@ -23,26 +24,17 @@ import { sessionDiagnosticMessage } from "../services/sessionDiagnostic";
 import { resolveProfileSessionGate } from "../services/profileSessionGate";
 import type { ProfileIndexProfile } from "../services/profileIndex";
 
+/** Enquanto não se sabe o que mostrar, o ambiente do Acesso continua no lugar: nada de tela de carregamento entre as duas páginas. */
 const ProfileSelectionTransition = ({
   label = "Preparando seus perfis",
 }: {
   label?: string;
 }) => (
-  <div
-    className="min-h-screen bg-slate-50 dark:bg-nvu-page flex items-center justify-center"
-    role="status"
-    aria-live="polite"
-  >
-    <div className="flex flex-col items-center gap-2 opacity-70">
-      <span className="text-lg font-bold tracking-[0.22em] text-slate-800 dark:text-nvu-text">
-        NVU
-      </span>
-      <span className="h-0.5 w-10 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
-        <span className="block h-full w-1/2 rounded-full bg-blue-500 dark:bg-nvu-accent motion-safe:animate-[nvu-progress_900ms_ease-in-out_infinite]" />
-      </span>
-    </div>
-    <span className="sr-only">{label}</span>
-  </div>
+  <EntryStage view={HOME_VIEW} ready={false}>
+    <main className="en-tela" role="status" aria-live="polite">
+      <div className="en-in espera"><h1 className="en-marca"><NvuLogo /></h1><p className="en-sub">{label}</p></div>
+    </main>
+  </EntryStage>
 );
 
 const SessionDiagnosticCard = ({
@@ -206,8 +198,9 @@ export default function SelectProfile() {
     companiesLoading,
   } = useCompanyStore();
   const navigate = useNavigate();
+  // A empresa em uso já no primeiro quadro: a tela não troca de composição depois de aberta.
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(
-    null,
+    () => [activeCompanyId, currentUser?.companyId].find((id) => id && profileIndex.profiles.some((profile) => profile.companyId === id)) || null,
   );
   const [isSelectorOpen, setIsSelectorOpen] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
@@ -409,7 +402,7 @@ export default function SelectProfile() {
     profileIndex.status,
   ]);
 
-  const handleSelect = (role: "admin" | "driver", companyId: string) => {
+  const handleSelect = async (role: "admin" | "driver", companyId: string) => {
     if (switchingRoleRef.current || !currentUser?.id) return;
     const profile = profileIndex.profiles.find(
       (candidate) =>
@@ -420,7 +413,8 @@ export default function SelectProfile() {
       return;
     }
     markProfilePerf("T0_SELECT_PROFILE", { route: profile.destination, role });
-    if (profileIndex.status === "ready" && profile.valid) openEntrySide(role);
+    // O perfil escolhido começa a abrir no próprio toque; a página é montada com o movimento já nas mãos da placa de vídeo.
+    if (profileIndex.status === "ready" && profile.valid && !(await openEntrySide(role))) return;
     commitProfileNavigation(profile);
   };
 
@@ -433,7 +427,9 @@ export default function SelectProfile() {
     }
   };
 
-  const handleBackToStart = () => {
+  useEffect(() => { void lazyPages.Portal.preload().catch(() => undefined); }, []);
+  const handleBackToStart = async () => {
+    await leadEntry(HOME_VIEW);
     navigate("/", { replace: true });
   };
 
@@ -545,11 +541,12 @@ export default function SelectProfile() {
   // A membership-empty snapshot is not enough to conclude that the account has
   // no onboarding path. The user-scoped recruitment queries must settle first;
   // otherwise a newly submitted application briefly appears as "Sem vínculos".
-  if (pendingApplicationsLoading) {
+  // Quem já tem perfil não espera por elas: o ícone de pendências entra quando a consulta termina.
+  if (pendingApplicationsLoading && availableCompanies.length === 0) {
     return <ProfileSelectionTransition label="Consultando inscrições e cadastros" />;
   }
 
-  if (pendingApplicationsQueryError && pendingApplications.length === 0) {
+  if (pendingApplicationsQueryError && pendingApplications.length === 0 && availableCompanies.length === 0) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-nvu-page flex items-center justify-center p-4 font-sans">
         <div className="nvu-rota-plate w-full max-w-md rounded-3xl bg-white dark:bg-nvu-surface border border-amber-200 dark:border-amber-500/20 shadow-xl dark:shadow-none p-7 text-center">

@@ -26,6 +26,12 @@ public class MainActivity extends BridgeActivity {
     private FirebaseAuth.AuthStateListener proQueueAuthListener;
     private boolean webViewRecoveryRequested;
     private static long lastWebViewRecoveryAt;
+    /** Cor da abertura: a mesma de styles.xml e do index.html enquanto a primeira tela é preparada. */
+    private static final int OPENING_COLOR = 0xFF0D1011;
+    private static final long OPENING_LIMIT_MS = 4_000;
+    private boolean opening = true;
+    /** Abertura do Android 12+, que passa para a janela do app no primeiro quadro (SplashScreenView). */
+    private View openingView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -37,7 +43,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GooglePlayServicesStatusPlugin.class);
         registerPlugin(NvuFrameMetricsPlugin.class);
         registerPlugin(NvuSharePlugin.class);
+        registerPlugin(NvuOpeningPlugin.class);
         super.onCreate(savedInstanceState);
+        holdOpening();
         invalidateWebAssetCacheForCurrentRelease();
         if (getBridge() != null) {
             getBridge().addWebViewListener(new WebViewListener() {
@@ -127,10 +135,49 @@ public class MainActivity extends BridgeActivity {
     /** NVU page colors (workspaceTheme.css --nvu-page): light #F4F4F4, dark #111313. */
     void applyThemeSurface() {
         if (isFinishing() || isDestroyed()) return;
-        int color = "dark".equals(RotaOverlayStyle.savedTheme(this)) ? 0xFF111313 : 0xFFF4F4F4;
+        int color = opening ? OPENING_COLOR : "dark".equals(RotaOverlayStyle.savedTheme(this)) ? 0xFF111313 : 0xFFF4F4F4;
         getWindow().getDecorView().setBackgroundColor(color);
         WebView view = getBridge() == null ? null : getBridge().getWebView();
         if (view != null) view.setBackgroundColor(color);
+    }
+
+    /**
+     * A abertura do Android fica por cima até a página avisar (NvuOpening.ready) que a primeira tela está inteira. O WebView
+     * desenha normalmente por baixo dela: nada é bloqueado, e a placa de vídeo já está aquecida quando a tela aparece.
+     */
+    private void holdOpening() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            getSplashScreen().setOnExitAnimationListener(view -> {
+                openingView = view;
+                if (!opening) removeOpeningView();
+            });
+        }
+        getWindow().getDecorView().postDelayed(this::finishOpening, OPENING_LIMIT_MS);
+    }
+
+    void finishOpening() {
+        if (!opening || isFinishing() || isDestroyed()) return;
+        opening = false;
+        applyThemeSurface();
+        removeOpeningView();
+    }
+
+    private void removeOpeningView() {
+        View view = openingView;
+        if (view == null) return;
+        openingView = null;
+        view.animate().alpha(0f).setDuration(180).withEndAction(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            // Ao sair, a abertura devolve às barras a cor de antes dela: vale a que a página pediu nesse meio tempo.
+            WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+            boolean lightStatus = bars.isAppearanceLightStatusBars();
+            boolean lightNavigation = bars.isAppearanceLightNavigationBars();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && view instanceof android.window.SplashScreenView) {
+                ((android.window.SplashScreenView) view).remove();
+            }
+            bars.setAppearanceLightStatusBars(lightStatus);
+            bars.setAppearanceLightNavigationBars(lightNavigation);
+        }).start();
     }
 
     /**

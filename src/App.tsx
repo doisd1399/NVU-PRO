@@ -63,6 +63,7 @@ import {
 import { notePerfRouteRestored } from "./lib/perfTelemetry";
 import { handleSafeAppBack } from "./lib/safeBackNavigation";
 import { cn } from "./lib/utils";
+import { skipEntry } from "./components/entry/world";
 
 // Placeholders for Pages
 // Páginas sob demanda com pré-carregamento que conta na renderização (src/lib/lazyPages.ts).
@@ -707,6 +708,9 @@ function AppRouteContent() {
       "FIRST_RENDER",
     );
   }, [activeRole, currentUser?.id, location.pathname]);
+
+  // O app reabriu direto numa página de trabalho: a tela de entrada, que ia abrir, dá lugar a ela já pintada.
+  useEffect(() => { if (location.pathname !== "/" && location.pathname !== "/select-profile") void skipEntry(); }, [location.pathname]);
 
   useLayoutEffect(() => {
     if (initialSessionSelectorRedirectRef.current) return;

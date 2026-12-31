@@ -25,7 +25,7 @@
     </script>
     <meta name="theme-color" content="transparent" />
     <title>NVU</title>
-    <!-- A tela de abertura já nasce com a serra e os veículos. -->
+    <!-- A tela de entrada abre inteira: imagens, veículos e página juntos (src/components/entry/world.ts). -->
     <link rel="preload" as="image" href="/assets/entry/serra-v.webp" media="(orientation: portrait)" />
     <link rel="preload" as="image" href="/assets/traffic/trafego-v.webp" media="(orientation: portrait)" />
     <link rel="preload" as="image" href="/assets/entry/estrela-v.webp" media="(orientation: portrait)" />
@@ -36,12 +36,25 @@
       :root { --nvu-page: #f7f9fa; --nvu-surface: #fff; color-scheme: light; }
       :root.dark { --nvu-page: #10151c; --nvu-surface: #1a1f26; color-scheme: dark; }
       html, body, #root { min-height: 100%; margin: 0; background: var(--nvu-page); }
+      /* Até a tela de entrada estar pronta fica a cor dela; "quase" são os dois quadros em que a placa de vídeo recebe as camadas. */
+      html[data-nvu-fechada] { background: #0d1011 !important; }
+      html[data-nvu-fechada] :is(body, #root) { background: transparent !important; }
+      #root, .en-mundo { transition: opacity .22s ease-out; }
+      html[data-nvu-fechada] :is(#root, .en-mundo) { opacity: 0; transition: none; }
+      html[data-nvu-fechada="quase"] :is(#root, .en-mundo) { opacity: .01; }
     </style>
     <script
       src="https://accounts.google.com/gsi/client"
       async
       defer
     ></script>
+    <script>
+      if (/^\/(select-profile\/?)?$/.test(location.pathname)) {
+        document.documentElement.setAttribute("data-nvu-fechada", "");
+        // Se o app não chegar a abrir a tela, ela não fica escondida.
+        setTimeout(function () { document.documentElement.removeAttribute("data-nvu-fechada"); }, 5000);
+      }
+    </script>
     <script>
       try {
         var nvuTheme =

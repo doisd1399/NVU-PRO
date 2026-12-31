@@ -30,6 +30,23 @@ function visualModuleManifest(): Plugin {
   };
 }
 
+/** A preparação da tela de entrada (src/components/entry/early.ts) sai num arquivo próprio, pedido antes do app e sem esperar por ele. */
+const EARLY = "src/components/entry/early.ts";
+function earlyEntry(): Plugin {
+  return {
+    name: "nvu-early-entry",
+    transformIndexHtml: {
+      order: "post",
+      handler(_html, { bundle }) {
+        const chunk = bundle && Object.values(bundle).find(file => file.type === "chunk" && file.facadeModuleId?.endsWith(EARLY));
+        if (bundle && !chunk) throw new Error("A preparação da tela de entrada não foi gerada.");
+        const needs = chunk?.type === "chunk" ? chunk.imports.map(file => ({ tag: "link", attrs: { rel: "modulepreload", crossorigin: true, href: `/${file}` }, injectTo: "head-prepend" as const })) : [];
+        return [...needs, { tag: "script", attrs: { type: "module", async: true, crossorigin: true, src: chunk ? `/${chunk.fileName}` : `/${EARLY}` }, injectTo: "body" }];
+      },
+    },
+  };
+}
+
 export default defineConfig(() => {
   const packageJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, "package.json"), "utf8"));
   const runtimeRevision = String(packageJson.gtoWebRuntimeRevision || "").trim();
@@ -56,7 +73,7 @@ export default defineConfig(() => {
       "import.meta.env.VITE_NVU_OTA_MANIFEST_URL": JSON.stringify(otaManifestUrl),
       "import.meta.env.VITE_NVU_EMBEDDED_BUNDLE_ID": JSON.stringify(otaEmbeddedBundleId),
     },
-    plugins: [firestoreViewMemoPlugin(), react(), tailwindcss(), qaEmulatorCspPlugin(), ...(process.env.NVU_VISUAL_MANIFEST === "1" ? [visualModuleManifest()] : [])],
+    plugins: [firestoreViewMemoPlugin(), react(), tailwindcss(), qaEmulatorCspPlugin(), earlyEntry(), ...(process.env.NVU_VISUAL_MANIFEST === "1" ? [visualModuleManifest()] : [])],
     // As regras de CSS que dependem da moldura do layout valem pela moldura da própria página (arraste lateral sem salto).
     css: { postcss: { plugins: [workspaceFrameScope()] } },
     resolve: {
@@ -86,8 +103,11 @@ export default defineConfig(() => {
       sourcemap: false,
       reportCompressedSize: true,
       rollupOptions: {
+        input: { index: path.resolve(__dirname, "index.html"), entrada: path.resolve(__dirname, EARLY) },
         output: {
           manualChunks(id) {
+            // Sozinho, para a preparação da entrada não esperar pelas bibliotecas do app.
+            if (id.includes("vite/preload-helper")) return "preload";
             if (id.includes("node_modules")) {
               if (id.includes("lucide-react")) return "vendor-icons";
               if (id.includes("tesseract.js")) return "vendor-tesseract";

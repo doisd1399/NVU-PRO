@@ -26,6 +26,8 @@
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+        <!-- A mesma cor do começo da primeira tela: a abertura e a página são um fundo só. -->
+        <item name="windowSplashScreenBackground">@color/nvu_profile_splash_bg</item>
         <item name="android:background">@drawable/splash</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

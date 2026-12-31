@@ -11,6 +11,10 @@ export const TRAFFIC_STILL: Record<RoadMode, { src: string; start: number; box: 
   h: { src: "/assets/traffic/trafego-h.webp", start: 78, box: [956 / 2414, 700 / 1391, 1192 / 2414, 691 / 1391] },
 };
 
+/** Tamanho das paisagens, em pixels, e o da parte delas onde passam os veículos. */
+export const LANDS: Record<RoadMode, [number, number]> = { v: [1080, 2280], h: [2414, 1391] };
+export const carsSize = (road: RoadMode) => { const { box } = TRAFFIC_STILL[road], [w, h] = LANDS[road]; return [Math.round(box[2] * w), Math.round(box[3] * h)] as const; };
+
 /** Relógio do trânsito: parado na imagem de abertura até a cena aparecer, e daí sai devagar, como quem arranca. */
 export function trafficClock() {
   let mode: RoadMode | "" = "", at = 0, moving = 0;

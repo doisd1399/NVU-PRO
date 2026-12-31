@@ -2,7 +2,9 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { EntryStage } from "../components/entry/EntryStage";
 import { EntryIcon, NvuLogo } from "../components/entry/EntryIcons";
+import { HOME_VIEW, profilesView } from "../components/entry/layout";
 import { useEntryVehicle } from "../components/entry/useEntryVehicle";
+import { leadEntry } from "../components/entry/world";
 import { useCompanyStore } from "../context/CompanyContext";
 import { useSessionStore } from "../context/AppContext";
 import { preloadRoute } from "../lib/routePreload";
@@ -59,11 +61,15 @@ export default function Portal() {
   const hasApprovedProfile =
     profileIndex.status === "ready" && profileIndex.profiles.length > 0;
 
-  const openLogin = () => {
+  const { activeCompanyId } = useCompanyStore();
+
+  const openLogin = async () => {
     // Identity alone never authorizes the selector. Until the canonical profile
     // index confirms at least one valid active membership, the only safe surface
     // is Pendências; it also covers the transient resolving/error states.
     if (hasRestoredIdentity) {
+      // A paisagem já parte no toque para virar o lado do administrador; a página vem em seguida, sobre ela.
+      if (hasApprovedProfile) await leadEntry(profilesView(profileIndex.profiles, [activeCompanyId, currentUser?.companyId], activeRole));
       navigate(hasApprovedProfile ? "/select-profile" : "/pending-applications", {
         replace: true,
         ...(hasApprovedProfile
@@ -76,18 +82,17 @@ export default function Portal() {
   };
 
   // O lado do motorista em Selecionar perfil já nasce com a foto do veículo da pessoa.
-  const { activeCompanyId } = useCompanyStore();
   useEntryVehicle(currentUser?.id, String(activeCompanyId || currentUser?.companyId || ""));
 
   return (
-    <EntryStage view={{ screen: "acesso", options: showSubscribeOptions, sides: { admin: true, driver: true }, current: "", focus: "" }}>
+    <EntryStage view={{ ...HOME_VIEW, options: showSubscribeOptions }} ready={authInitialized && !(currentUser && profileIndex.status === "resolving")}>
       <main className="en-tela">
         <div className={`en-in${showSubscribeOptions ? " ins" : ""}`}>
           <h1 className="en-marca"><NvuLogo /></h1>
           <p className="en-sub">Gestão Operacional de Logística</p>
           <div className="en-op">
             <div aria-hidden={showSubscribeOptions}>
-              <button type="button" className="en-go" onClick={openLogin} disabled={false} aria-busy={false}>
+              <button type="button" className="en-go" onClick={() => { void openLogin(); }} disabled={false} aria-busy={false}>
                 <EntryIcon name={hasRestoredIdentity ? hasApprovedProfile ? "user" : "pend" : "entrar"} size={21} />
                 {hasRestoredIdentity
                   ? hasApprovedProfile
