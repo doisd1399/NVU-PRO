@@ -361,11 +361,14 @@ async function adjust(page, format, width, height, tall) {
   const frames = await page.evaluate(() => window.__frames); assert(frames.every(f => f && f[4] === chosen.length), `a foto escolhida em todos os quadros ${tag}: ${chosen.length} ${JSON.stringify(frames)}`); for (const f of frames) near(f.slice(0, 4), seen.slice(0, 4), 1.2, `aplicar não desloca ${tag}`);
   const [saved] = await events(); assert.equal(saved[0], "apply"); assert.deepEqual(Object.keys(saved[1]), [format]); assert.equal(await page.locator(".lg-foto").count(), 1); assert.equal(await page.locator(".lg-jan > img").getAttribute("src"), chosen);
   // Ajustar de novo a foto que já está no fundo parte de onde ela está; só a posição é salva.
-  await page.waitForSelector(".nvu-lg[data-live]", { state: "attached" }); await page.mouse.click(...(format === "d" ? [width * .7, height * .4] : format === "v" ? [width * .5, height * .38] : [width * .25, height * .55])); await page.waitForTimeout(320);
+  await page.waitForSelector(".nvu-lg[data-live]", { state: "attached" }); const tap = () => page.mouse.click(...(format === "d" ? [width * .7, height * .4] : format === "v" ? [width * .5, height * .38] : [width * .25, height * .55])); await tap(); await page.waitForTimeout(320);
   const chips = await page.evaluate(() => { const box = q => document.querySelector(q).getBoundingClientRect(), a = [...document.querySelectorAll(".lg-topo .lg-exb")].map(n => n.getBoundingClientRect()), t = box(".lg-nome"); return a.every((b, i) => b.left >= 0 && b.right <= innerWidth && b.height >= 34 && (!i || a[i - 1].right <= b.left) && !(b.left < t.right && b.right > t.left && b.top < t.bottom && b.bottom > t.top)); });
   if (process.env.NVU_SHOTS) await page.screenshot({ path: path.join(process.env.NVU_SHOTS, `botoes-${format}-${width}.png`) });
   assert(chips, `Ajustar, Trocar foto e Explorar cabem lado a lado ${tag}`);
-  await page.getByTestId("vehicle-photo-adjust").click(); await editor.waitFor(); await page.waitForTimeout(200); near(await placed(page), seen, 1.2, `reabrir mantém a posição ${tag}`);
+  // Os botões se escondem 6 s depois do toque; numa máquina lenta isso acontece antes do clique, e a pessoa toca na foto de novo.
+  const button = page.getByTestId("vehicle-photo-adjust");
+  for (const end = Date.now() + 40000; ;) { if (await button.evaluate(n => n.classList.contains("is-oculta"))) await tap(); try { await button.click({ timeout: 4000 }); break; } catch (error) { if (Date.now() > end) throw error; } }
+  await editor.waitFor(); await page.waitForTimeout(200); near(await placed(page), seen, 1.2, `reabrir mantém a posição ${tag}`);
   await page.keyboard.press("ArrowRight"); await page.waitForTimeout(240); await page.getByTestId("photo-adjust-apply").click(); await editor.waitFor({ state: "detached" });
   const [again] = await events(); assert.equal(again[0], "reframe"); assert.notDeepEqual(again[1], saved[1]);
 }
