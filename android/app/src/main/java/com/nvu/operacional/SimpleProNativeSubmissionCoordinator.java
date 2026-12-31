@@ -581,22 +581,24 @@ final class SimpleProNativeSubmissionCoordinator {
     static Receipt parseReceipt(String simulatorKey, String rawText) {
         String normalized = normalize(rawText);
         if (normalized.isEmpty()) return null;
-        if ("global-truck".equals(simulatorKey)
-            && !GtoResultOcrConsensusPolicy.isSemanticallyComplete(simulatorKey, rawText)) return null;
+        List<Integer> amounts = new ArrayList<>();
         String[] labels;
         if ("global-truck".equals(simulatorKey)) {
-            labels = new String[]{"VALOR A RECEBER"};
+            // Reuse the confirmed amount. A second generic parse would turn
+            // "44 710,00" into "44" between validation and submission.
+            if (!GtoResultOcrConsensusPolicy.isSemanticallyComplete(simulatorKey, rawText)) return null;
+            Long cents = GtoResultOcrConsensusPolicy.extractAmountCents(simulatorKey, rawText);
+            if (cents == null || cents > Integer.MAX_VALUE) return null;
+            amounts.add(cents.intValue());
+            labels = new String[0];
         } else if ("toe-3".equals(simulatorKey)) {
             labels = new String[]{"RENDA TOTAL", "GANHOS"};
         } else {
             labels = new String[]{"GANHOS DA VIAGEM", "TOTAL"};
         }
-        boolean baseLabel = false;
-        List<Integer> amounts = new ArrayList<>();
         for (String label : labels) {
             int index = normalized.indexOf(label);
             while (index >= 0) {
-                baseLabel = true;
                 String tail = normalized.substring(Math.min(normalized.length(), index + label.length()), Math.min(normalized.length(), index + label.length() + 140));
                 Matcher matcher = AMOUNT_PATTERN.matcher(tail);
                 if (matcher.find()) {
@@ -606,7 +608,7 @@ final class SimpleProNativeSubmissionCoordinator {
                 index = normalized.indexOf(label, index + 1);
             }
         }
-        if (!baseLabel || amounts.isEmpty()) return null;
+        if (amounts.isEmpty()) return null;
         Set<Integer> distinct = new HashSet<>(amounts);
         if (distinct.size() != 1) return null;
         if (hasPositiveBonus(normalized) || hasExplicitDoubledValue(normalized)) return null;

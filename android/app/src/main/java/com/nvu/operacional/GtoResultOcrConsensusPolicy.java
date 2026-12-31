@@ -91,16 +91,26 @@ final class GtoResultOcrConsensusPolicy {
             + " diferente do valor a receber " + formatAmountCents(due.iterator().next());
     }
 
+    private static final String GTO_CURRENCY = "(?:R *\\$|RS|BRL|EUR|USD|€|US *\\$|\\$)";
+    private static final String GTO_VALUE = "(" + GTO_NUMBER + ")(?![0-9.,]| *(?:%|KM\\b|FPS\\b|XP\\b|/|:))";
     private static final java.util.regex.Pattern GTO_PAYOUT = java.util.regex.Pattern.compile(
-        "^ *[:=]? *(?:R *\\$|RS|BRL|EUR|USD|€|US *\\$|\\$)? *(" + GTO_NUMBER
-        + ")(?![0-9.,]| *(?:%|KM\\b|FPS\\b|XP\\b|/|:))");
+        "^ *[:=]? *" + GTO_CURRENCY + "? *" + GTO_VALUE);
+    // ML Kit can emit the two result buttons before the price column. Only
+    // accept that exact offer followed by currency, never arbitrary UI text.
+    private static final java.util.regex.Pattern GTO_BUTTONS_PAYOUT = java.util.regex.Pattern.compile(
+        "^ *[:=]? *RECEBER +DOBRAR +VALOR *\\( *ADS *\\) *" + GTO_CURRENCY + " *" + GTO_VALUE);
 
     private static Set<Long> amountsAfter(String normalized, String label) {
         Set<Long> found = new LinkedHashSet<>();
         for (int from = normalized.indexOf(label); from >= 0; from = normalized.indexOf(label, from + label.length())) {
             int start = from + label.length();
-            java.util.regex.Matcher amount = GTO_PAYOUT.matcher(normalized.substring(start, Math.min(normalized.length(), start + 100)));
-            if (!amount.find()) continue;
+            String tail = normalized.substring(start, Math.min(normalized.length(), start + 100));
+            java.util.regex.Matcher amount = GTO_PAYOUT.matcher(tail);
+            if (!amount.find()) {
+                if (!"VALOR A RECEBER".equals(label)) continue;
+                amount = GTO_BUTTONS_PAYOUT.matcher(tail);
+                if (!amount.find()) continue;
+            }
             Long cents = parseAmountCents(amount.group(1).replace(" ", ""));
             if (cents != null && cents > 0L) found.add(cents);
         }
