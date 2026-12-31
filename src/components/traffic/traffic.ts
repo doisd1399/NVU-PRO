@@ -103,8 +103,10 @@ float fator(){vec2 p=vec2(gl_FragCoord.x,uTela.y*uK-gl_FragCoord.y)/uK;float sd=
 float livre(){vec2 q=(vec2(gl_FragCoord.x,uTela.y*uK-gl_FragCoord.y)-uCaixa.xy)/uCaixa.zw;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 1.;
   return SS(-1.6,-.6,texture(uRel,q).r*255.-log(1./gl_FragCoord.w/${RELIEF.near.toFixed(1)})*${(254 / Math.log(RELIEF.far / RELIEF.near)).toFixed(4)});}`;
 const VS = `#version 300 es
-in vec3 aP;in vec2 aM;in vec3 aN;uniform mat4 uVP,uMo;uniform vec4 uEsc;out vec3 vP,vN;out float vA,vX;flat out int vM;
-void main(){vec3 p=aP*uEsc.w+uEsc.xyz;vec4 w=uMo*vec4(p,1.);vP=w.xyz;vN=mat3(uMo)*aN;vA=aM.y;vX=p.x;vM=int(aM.x*255.+.5);gl_Position=uVP*w;}`;
+in vec3 aP;in vec2 aM;in vec3 aN;uniform mat4 uVP,uMo;uniform vec4 uEsc;uniform float uVem;out vec3 vP,vN;out float vA,vX;flat out int vM;
+void main(){vec3 p=aP*uEsc.w+uEsc.xyz;vec4 w=uMo*vec4(p,1.);vP=w.xyz;vN=mat3(uMo)*aN;vA=aM.y;vX=p.x;vM=int(aM.x*255.+.5);
+  if(vM==1&&uVem>1.5)vA*=1.-.8*smoothstep(.1,.5,aN.x); /* a frente do baú fica na sombra da cabine: acesa, seria um fio branco aparecendo e sumindo */
+  gl_Position=uVP*w;}`;
 const FS = `#version 300 es
 ${COMMON}
 in vec3 vP,vN;in float vA,vX;flat in int vM;uniform vec3 uCam,uC1,uC2,uSol;uniform vec4 uLz[3];uniform float uSolI,uAl,uVem;
@@ -118,7 +120,7 @@ void main(){float vis=livre();if(vis<.004)discard;float ft=fator();vec3 n=normal
   /* nervuras do baú: uma ondulação suave que some antes de ficar menor que um ponto da tela */
   if(vM==1&&uVem>1.5&&abs(n.z)<.5){float q=vX/.62,w=fwidth(q);a*=1.-.20*(.5+.5*cos(q*6.2831853))*SS(.42,.12,w);}
   if(vM==6&&uVem>.5&&uVem<1.5&&abs(n.z)<.5)em=vec3(.020,.017,.012)*(1.-nvv);
-  float ao=vA*vA,nv=max(dot(n,v),0.),fr=.04+.96*pow(1.-nv,5.);vec3 dif=a*(1.-me),spc=mix(vec3(.04),a,me);
+  float ao=vA*vA,nv=clamp(dot(n,v),0.,1.),fr=.04+.96*pow(1.-nv,5.);vec3 dif=a*(1.-me),spc=mix(vec3(.04),a,me);
   vec3 c=dif*mix(vec3(.10,.115,.12),vec3(.22,.26,.27),n.z*.5+.5)*ao;
   {vec3 l=vec3(-.52,-.62,.587),h=normalize(l+v);c+=vec3(.30,.36,.38)*(dif*max(dot(n,l),0.)+spc*br*pow(max(dot(n,h),0.),mix(90.,8.,ru))*mix(1.2,.2,ru))*ao;}
   /* postes: luz branca que vem de cima, os mesmos da estrada */
@@ -128,6 +130,8 @@ void main(){float vis=livre();if(vis<.004)discard;float ft=fator();vec3 n=normal
   vec3 r=reflect(-v,n);c+=ceu(r)*mix(spc,vec3(1.),fr*(1.-ru))*br*1.3*ao;
   c+=em;c=mix(c,vec3(.034,.044,.048),1.-exp(-max(d-38.,0.)*.0062))*mix(1.,.42,SS(135.,235.,d)); /* lá no fundo a estrada não tem postes */
   c=c*(1.+c*.18)/(1.+c*.55);o=vec4(min(sqrt(max(c,0.))*ft,1.),1.)*uAl*vis;}`;
+/* Na borda de uma peça a placa calcula um tico para fora dela: toda conta aqui precisa valer ali também. Potência de número negativo não
+   tem resultado, e em placas de verdade virava um risco branco na ponta do facho. */
 /* sombra, facho e brilho dos faróis: peças no plano da pista ou de frente para a câmera. Sobre a página (uSobre) a luz leva a própria
    cobertura, porque ali não há o que somar */
 const VL = `#version 300 es
@@ -138,7 +142,7 @@ in vec2 vU;in vec4 vC;uniform int uTipo;void luz(vec3 c){c=min(c,1.);o=vec4(c,uS
 void main(){float f=fator();
   if(uTipo==1)f*=livre();
   if(uTipo==0){vec2 q=max(abs(vU)-vec2(.72,.55),0.)/vec2(.28,.45);float s=SS(1.,0.,length(q));o=vec4(0,0,0,s*vC.a*livre());}
-  else if(uTipo==1){float t=vU.y,x=vU.x,a=exp(-x*x*2.6)*SS(0.,.07,t)*pow(1.-t,1.7);float b=exp(-pow(abs(x)-.42,2.)*14.)*pow(1.-t,3.)*SS(0.,.04,t);luz(vC.rgb*min((a+b*.6)*vC.a,1.)*f);}
+  else if(uTipo==1){float t=clamp(vU.y,0.,1.),x=vU.x,y=abs(x)-.42,a=exp(-x*x*2.6)*SS(0.,.07,t)*pow(1.-t,1.7);float b=exp(-y*y*14.)*pow(1.-t,3.)*SS(0.,.04,t);luz(vC.rgb*min((a+b*.6)*vC.a,1.)*f);}
   else{float d=length(vU);if(d>1.)discard;float g=exp(-d*d*60.)*1.4+exp(-d*7.)*.55+exp(-d*3.2)*.10;g*=SS(1.,.6,d);luz(vC.rgb*g*vC.a*f);}}`;
 const VD = `#version 300 es
 in vec3 aP;uniform mat4 uVP;void main(){gl_Position=uVP*vec4(aP,1.);}`;
@@ -284,6 +288,12 @@ export async function createTraffic(gl: WebGL2RenderingContext, options: { over?
       for (const y of SIDES) { flare(front, L, y * (small ? .60 : .97), small ? .72 : .94, [1, .95, .85], small ? 1.5 : 1.8, 1, 1); flare(back, 0, y * (small ? .63 : 1), small ? .8 : 1, [1, .10, .05], small ? .62 : .75, .75, -1); }
     }
     close();
+    for (const c of live) if (c.kind === "truck" || c.kind === "tractor") for (const p of c.parts) {
+      // Debaixo do chassi é escuro: sem isto a faixa pintada do outro lado aparece picada pelos vãos e pisca enquanto o caminhão passa.
+      const from = p.axle + 1.4, L = FLEET[p.mesh].length, { o, d, u } = p.pose!, at = (x: number, z: number) => [0, 1, 2].map(i => o[i] + (d[i] * x + u[i] * z) * SCALE);
+      quad([at(from, .1), at(L - .9, .1), at(L - .9, 1.05), at(from, 1.05)], [[0, 0], [0, 0], [0, 0], [0, 0]], [0, 0, 0], .94 * s.show);
+    }
+    close();
 
     const use = ({ pr, u }: (typeof programs)[number]) => {
       gl.useProgram(pr); gl.uniformMatrix4fv(u.uVP, false, VP);
@@ -294,7 +304,7 @@ export async function createTraffic(gl: WebGL2RenderingContext, options: { over?
     };
     /* Dentro de uma cena a cobertura do fundo não muda; num canvas transparente ela acompanha o que foi pintado. */
     const cover = () => over ? gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA) : gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
-    const release = (i: number) => { const [at, count] = groups[i]; if (!count) return; gl.uniform1i(lights.u.uTipo, i); gl.drawArrays(gl.TRIANGLES, at, count); };
+    const release = (i: number, look = i) => { const [at, count] = groups[i]; if (!count) return; gl.uniform1i(lights.u.uTipo, look); gl.drawArrays(gl.TRIANGLES, at, count); };
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, relief.texture);
     gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     gl.bindBuffer(gl.ARRAY_BUFFER, lightBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * 9);
@@ -304,7 +314,8 @@ export async function createTraffic(gl: WebGL2RenderingContext, options: { over?
     release(1);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); gl.depthFunc(gl.LEQUAL);
     use(depth); gl.colorMask(false, false, false, false); gl.bindVertexArray(M.rail); gl.drawArrays(gl.TRIANGLES, 0, M.count); gl.colorMask(true, true, true, true);
-    use(body); cover();
+    cover(); use(lights); gl.bindVertexArray(lightArray); release(3, 0);
+    use(body);
     const u = body.u; gl.uniform3fv(u.uCam, cam); gl.uniform3fv(u.uSol, M.sp); gl.uniform1f(u.uSolI, s.star);
     for (const c of live) {
       gl.uniform3fv(u.uC1, c.paint); gl.uniform3fv(u.uC2, c.body); gl.uniform1f(u.uAl, s.show); gl.uniform1f(u.uVem, c.kind === "bus" ? 1 : c.kind === "truck" || c.kind === "tractor" ? 2 : 0);

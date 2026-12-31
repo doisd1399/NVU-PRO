@@ -64,8 +64,11 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
   const adjusting = Boolean(draft && !draft.done), working = photo.busy || opening;
   const beginAdjust = async (src: string, bytes: VehiclePhotoBytes | null) => {
     const identity = wantedIdentity.current, image = new Image();
+    const loaded = new Promise<void>((done, refuse) => { image.onload = () => done(); image.onerror = () => refuse(new Error("PHOTO_UNREADABLE")); });
     image.src = src;
-    await image.decode();
+    await loaded;
+    // Aberta por inteiro ela aparece sem piscar, mas isso é só um capricho: quando o navegador recusa ou demora, a foto vale do mesmo jeito.
+    await Promise.race([image.decode().catch(() => {}), new Promise(done => window.setTimeout(done, 1200))]);
     if (!alive.current || identity !== wantedIdentity.current) return;
     const ratio = image.naturalWidth / image.naturalHeight;
     if (bytes) stage.current?.know(src, ratio);

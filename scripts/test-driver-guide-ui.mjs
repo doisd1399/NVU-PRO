@@ -378,6 +378,13 @@ async function gestures(page) {
   const editor = page.getByTestId("photo-adjust"), fixture = "scripts/fixtures/central-management/vehicle.jpg", touch = await page.context().newCDPSession(page);
   const fingers = (type, points) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
   await page.locator(".nvu-lg input[type=file]").setInputFiles(fixture); await editor.waitFor(); await page.waitForTimeout(260);
+  // O navegador que recusa abrir a foto antes, ou nunca responde: a foto escolhida vale do mesmo jeito, nunca some calada.
+  for (const answer of ["refuse", "never"]) {
+    await page.getByRole("button", { name: "Cancelar" }).click(); await editor.waitFor({ state: "detached" });
+    await page.evaluate(answer => { window.__decode ||= HTMLImageElement.prototype.decode; HTMLImageElement.prototype.decode = () => answer === "never" ? new Promise(() => {}) : Promise.reject(new DOMException("", "EncodingError")); }, answer);
+    await page.locator(".nvu-lg input[type=file]").setInputFiles(fixture); await editor.waitFor(); await page.evaluate(() => { HTMLImageElement.prototype.decode = window.__decode; });
+  }
+  await page.waitForTimeout(260);
   const a = await placed(page); await fingers("touchStart", [[166, 260], [246, 260]]); for (const d of [10, 20, 30, 40]) await fingers("touchMove", [[166 - d, 260], [246 + d, 260]]);
   // O navegador entrega o último movimento só no quadro seguinte, que demora numa máquina ocupada.
   let b = await placed(page); for (const end = Date.now() + 5000; Math.abs(b[2] / a[2] - 2) >= .06 && Date.now() < end; b = await placed(page)) await page.waitForTimeout(50);
