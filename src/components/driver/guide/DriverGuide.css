@@ -134,10 +134,10 @@ html.dark .nvu-lg .lg-nome { background-image: radial-gradient(circle 210px at v
 /* carteira e status */
 .nvu-lg .lg-rod { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .nvu-lg .lg-cart, .nvu-lg .lg-sta { display: flex; align-items: center; gap: 14px; min-height: 56px; text-align: left; color: inherit; text-decoration: none; min-width: 0; }
-.nvu-lg .lg-sta { margin-left: auto; cursor: pointer; position: relative; } .nvu-lg .lg-sta .lg-tx { text-align: right; }
+.nvu-lg .lg-cart .lg-tx { min-width: 0; } .nvu-lg .lg-sta { flex: none; margin-left: auto; cursor: pointer; position: relative; } .nvu-lg .lg-sta .lg-tx { text-align: right; }
 .nvu-lg .lg-rod small { display: block; color: var(--mu); white-space: nowrap; line-height: 1.2; }
 .nvu-lg .lg-rod b { display: block; margin-top: 3px; font: italic 800 var(--rs)/1 "Saira NVU", Saira, sans-serif; font-stretch: 76%; text-transform: uppercase; white-space: nowrap; }
-.nvu-lg .lg-rod .is-valor { color: var(--ga); text-transform: none; } .nvu-lg .lg-rod .is-frase { font: 700 15px/1.15 Urbanist, sans-serif; font-stretch: 100%; text-transform: none; white-space: normal; color: var(--ac); }
+.nvu-lg .lg-rod .is-valor { color: var(--ga); text-transform: none; } .nvu-lg .lg-rod .is-frase { font: 700 15px/1.15 Urbanist, sans-serif; font-stretch: 100%; text-transform: none; white-space: normal; color: var(--ac); } .nvu-lg .lg-rod .is-calma { color: var(--tx); }
 .nvu-lg .lg-cartao { position: relative; width: 52px; height: 34px; flex: none; color: #eafffd; margin-left: 5px; transform: skewX(-10deg) rotate(-4deg); transition: transform .35s cubic-bezier(.2, .9, .2, 1); }
 .nvu-lg .lg-cartao::before { content: ""; position: absolute; inset: 0; border-radius: 4px; background: var(--li2); transform: translate(6px, -6px); transition: transform .35s cubic-bezier(.2, .9, .2, 1); }
 .nvu-lg .lg-cartao::after { content: ""; position: absolute; inset: 0; border-radius: 4px; background: linear-gradient(120deg, #0a9a9b, #25dcd5 58%, #0a9094); box-shadow: 0 7px 16px #0a8c8c40; }

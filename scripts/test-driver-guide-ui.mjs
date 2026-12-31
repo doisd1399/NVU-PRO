@@ -21,10 +21,12 @@ const stubs = {
   simpleAutomationNative: "export const isSimpleAutomationNativeAvailable=()=>true;export const SimpleAutomation=new Proxy({},{get:()=>async()=>({})});",
   proOverlayProbe: "export const isProOverlayProbeAvailable=()=>true;export const ProOverlayProbe={getStatus:async()=>({persistentOverlay:false}),addListener:async()=>({remove(){}}),run:async()=>({}),cancel:async()=>({})};",
   routePreload: "export const preloadRoute=async()=>{};",
+  AppContext: "export const useSessionStore=()=>({currentUser:{id:'driver'}});",
+  useRewards: "export const useDriverRewards=()=>({offers:window.__offers||[{status:'accepted',endMs:Date.now()+9e8,totalCents:12500}],ready:window.__walletReady!==false,error:false});export const useDriverPayments=()=>({payments:window.__payments||[],pix:null,ready:window.__walletReady!==false,error:false});",
 };
 const bundle = await build({ stdin: { sourcefile: "guide-qa.tsx", resolveDir: root, loader: "tsx", contents: `
 import React,{useState} from "react";import {createRoot} from "react-dom/client";import {flushSync} from "react-dom";
-import {DriverGuideCard} from "./src/components/driver/guide/DriverGuideCard";import {GtoWorkModeDialog} from "./src/components/GtoWorkModeDialog";import {playProIntro} from "./src/lib/proIntro";(window as any).__intro=playProIntro;
+import {DriverGuideCard} from "./src/components/driver/guide/DriverGuideCard";import {MemoryRouter} from "react-router-dom";import {DriverRewardsEntry} from "./src/components/driver/DriverRewardsEntry";import {GtoWorkModeDialog} from "./src/components/GtoWorkModeDialog";import {playProIntro} from "./src/lib/proIntro";(window as any).__intro=playProIntro;
 window.__events=[];const say=k=>()=>window.__events.push(k);
 function App(){const [s,set]=useState({format:"v",finish:false,busy:false,error:"",missing:false,open:false,maintenance:"",done:4,total:6,name:"BLS - 150",vehicle:"Scania G",trailer:"Bitrem 4 eixos",routes:false,noPro:"",identity:"a",frames:{},src:${JSON.stringify(photo)}});
 window.__guide=p=>set(c=>({...c,...p}));
@@ -38,14 +40,14 @@ return <main className="nvu-workspace-theme nvu-driver-workspace" data-testid="f
  vehicle={{name:s.vehicle,trailer:s.trailer,operationName:s.name,onPaints:say("paints")}}
  progress={{done:s.done,total:s.total,remaining:s.total-s.done,percent:s.done/s.total*100,replayKey:"qa"}}
  timing={{remaining:"1d · 2h · 10min",disabled:false,busy:s.busy,onStart:()=>{say("start")();set(c=>({...c,open:true}));}}}
- status={{online:true,suspended:false,onChange:v=>window.__events.push("online:"+v)}}
+ status={{online:s.online!==false,suspended:false,onChange:v=>window.__events.push("online:"+v)}}
  proInvite={{open:s.open,maintenanceMessage:s.maintenance,onCloseMaintenance:()=>set(c=>({...c,maintenance:""})),content:<GtoWorkModeDialog embedded look="guide" open={s.open} variant="gto" proUnavailable={s.noPro||undefined} onClose={()=>set(c=>({...c,open:false}))} onSelect={m=>{window.__events.push("mode:"+m);}}/>} as any}
- wallet={<a className="lg-cart" href="#w" data-testid="driver-rewards-entry"><span className="lg-cartao"/><span className="lg-tx"><small>Carteira</small><b className="is-valor">R$ 125,00</b></span></a>} />
+ wallet={<DriverRewardsEntry look="guide"/>} />
 </main>;}
-const host=createRoot(document.getElementById("root"));let turn=0;const show=()=>host.render(<App key={turn}/>);show();window.__remount=()=>{const f=document.querySelector(".nvu-lg").dataset.format;turn++;flushSync(show);flushSync(()=>window.__guide({format:f}));};` }, bundle: true, write: false, format: "iife", platform: "browser", jsx: "automatic",
+const host=createRoot(document.getElementById("root"));let turn=0;const show=()=>host.render(<MemoryRouter key={turn}><App/></MemoryRouter>);show();window.__remount=()=>{const f=document.querySelector(".nvu-lg").dataset.format;turn++;flushSync(show);flushSync(()=>window.__guide({format:f}));};` }, bundle: true, write: false, format: "iife", platform: "browser", jsx: "automatic",
   loader: { ".css": "empty", ".webp": "dataurl" }, define: { "process.env.NODE_ENV": '"test"', "import.meta.env": "{}" },
   plugins: [{ name: "stubs", setup(b) {
-    b.onResolve({ filter: /(usePrintModeVisible|simpleAutomationNative|proOverlayProbe|routePreload)$/ }, a => ({ path: a.path.split("/").pop(), namespace: "stub" }));
+    b.onResolve({ filter: /(usePrintModeVisible|simpleAutomationNative|proOverlayProbe|routePreload|AppContext|useRewards)$/ }, a => ({ path: a.path.split("/").pop(), namespace: "stub" }));
     b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: stubs[a.path], loader: "js" }));
   } }] });
 const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body><div id="root"></div><script>${bundle.outputFiles[0].text.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
@@ -102,6 +104,24 @@ async function layouts(page, noGl) {
     assert.deepEqual(m.segments, [6, 4], tag); assert.match(m.text, /4\/6 entregas 66%/, tag);
     results.push(tag);
   }
+}
+/** A Carteira é o caminho para os ganhos: aparece sempre, com ou sem oferta, e nada muda de lugar quando os dados chegam. */
+async function wallet(page) {
+  const day = 86400000, cases = [["carregando", { __offers: [], __walletReady: false }, /^Carteira$/], ["sem nada recente", { __offers: [], __walletReady: true }, /Ganhos e ofertas/], ["só ofertas antigas", { __offers: [{ status: "accepted", endMs: Date.now() - 30 * day, totalCents: 500 }] }, /Ganhos e ofertas/],
+    ["ganhos", { __offers: [{ status: "accepted", endMs: Date.now() + day, totalCents: 123456700 }] }, /1\.234\.567,00/], ["ofertas", { __offers: Array(12).fill({ status: "pending", endMs: Date.now() + day, totalCents: 0 }) }, /12 ofertas novas/], ["pagamentos", { __offers: [], __payments: [{ status: "paid" }] }, /1 pagamento a confirmar/]];
+  for (const dark of [true, false]) for (const [format, width, height] of FORMATS) for (const online of [true, false]) {
+    await page.setViewportSize({ width, height }); await page.evaluate(dark => document.documentElement.classList.toggle("dark", dark), dark); let place = "";
+    for (const [name, data, text] of cases) {
+      const tag = `carteira ${name} ${format} ${width}x${height} ${online ? "" : "indisponível"}`;
+      await page.evaluate(data => Object.assign(window, { __offers: [], __payments: [], __walletReady: true }, data), data); await set(page, { format, online });
+      const m = await page.evaluate(() => { const box = s => { const b = document.querySelector(s).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); }; const cart = document.querySelector(".lg-cart"); return { cart: cart && box(".lg-cart"), icon: cart && box(".lg-cartao"), status: box(".lg-sta"), text: cart?.innerText.replace(/\s+/g, " ").trim(), wide: cart && cart.querySelector("b").scrollWidth - cart.querySelector("b").clientWidth }; });
+      assert(m.cart, `${tag}: aparece`); assert.match(m.text, text, tag); assert(m.icon[2] - m.icon[0] >= 40 && m.icon[0] >= 0 && m.cart[3] <= height, `${tag}: ícone na tela ${JSON.stringify(m)}`);
+      assert(m.cart[2] <= m.status[0] + 1 && m.status[2] <= width && m.wide <= 1, `${tag}: não encosta no status ${JSON.stringify(m)}`); assert.deepEqual((await audit(page)).out, [], tag);
+      if (name === "carregando") place = String(m.icon); else if (name === "sem nada recente") assert.equal(String(m.icon), place, `${tag}: o ícone não se move quando os dados chegam`);
+      if (process.env.NVU_SHOTS && online && ["sem nada recente", "ofertas"].includes(name)) await page.screenshot({ path: path.join(process.env.NVU_SHOTS, `carteira-${format}${width}-${dark ? "n" : "d"}-${name.slice(0, 3)}.png`) });
+    }
+  }
+  assert.equal(await page.getByTestId("driver-rewards-entry").getAttribute("href"), "/driver/recompensas"); results.push("carteira sempre visível");
 }
 async function actions(page) {
   const events = () => page.evaluate(() => window.__events.splice(0));
@@ -400,10 +420,10 @@ const parts = {
     return "ajuste " + selected + " e cena igual à prévia";
   },
   async tela() {
-    const [live, flat] = await Promise.all([open(false), open(true)]);
-    await Promise.all([layouts(live, false), layouts(flat, true)]);
+    const [live, flat, cart] = await Promise.all([open(false), open(true), open(true)]);
+    await Promise.all([layouts(live, false), layouts(flat, true), wallet(cart)]);
     await samePhoto(live, flat); await changePhoto(live); await otherVehicle(live);
-    return `${results.length} layouts + a imagem não muda quando a cena entra, troca de foto e troca de veículo`;
+    return `${results.length} verificações de tela, com a Carteira sempre visível + a imagem não muda quando a cena entra, troca de foto e troca de veículo`;
   },
   async acoes() {
     await actions(await open(false)); await intro();
