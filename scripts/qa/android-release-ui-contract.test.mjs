@@ -6,7 +6,7 @@ import {
 } from "./android-release-ui-contract.mjs";
 
 const node = (text) => '<node package="com.nvu.operacional" text="' + text + '" />';
-const portal = (action) => "<hierarchy>" + node("Acesse sua conta") + node(action) + "</hierarchy>";
+const portal = (action) => "<hierarchy>" + node("Gestão Operacional de Logística") + node(action) + "</hierarchy>";
 
 test("accepts the fresh unauthenticated portal with Fazer Login", () => {
   assert.equal(inspectPortalUiXml(portal("Fazer Login")).ok, true);

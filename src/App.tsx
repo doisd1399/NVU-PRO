@@ -5,6 +5,7 @@ import { VoiceContextBridge } from "./components/VoiceContextBridge";
 import { WindowsAutomationBridge } from "./components/WindowsAutomationBridge";
 import { WorkspaceSwipeNavigation } from "./components/WorkspaceSwipeNavigation";
 import { FluidityAutoTestRunner } from "./components/FluidityAutoTestRunner";
+import { FullPageOpening } from "./components/common/PageOpening";
 import { RetainedRankingOverlay } from "./components/common/RetainedRankingOverlay";
 import { DesktopFrame } from "./components/desktop/DesktopFrame";
 import { RealLocationContext } from "./lib/realLocation";
@@ -145,12 +146,16 @@ const RouteLoading = ({
 const LazyRoute = ({
   children,
   fullPage = false,
+  opening = false,
 }: {
   children: React.ReactNode;
   fullPage?: boolean;
+  /** Abertura suave (páginas fora dos painéis; a entrada e os painéis têm a própria). */
+  opening?: boolean;
 }) => fullPage ? (
   <Suspense fallback={<RouteLoading fullPage reason="lazy-chunk-pending" />}>
     {children}
+    {opening && <FullPageOpening />}
   </Suspense>
 ) : <>{children}</>;
 
@@ -816,17 +821,17 @@ function AppRouteContent() {
       <Routes location={backgroundLocation ?? location}>
         {/* Public Routes */}
         <Route path="/" element={<LazyRoute fullPage><Portal /></LazyRoute>} />
-        <Route path="/login" element={<LazyRoute fullPage><Login /></LazyRoute>} />
+        <Route path="/login" element={<LazyRoute fullPage opening><Login /></LazyRoute>} />
         <Route path="/select-profile" element={<LazyRoute fullPage><SelectProfile /></LazyRoute>} />
-        <Route path="/apply" element={<LazyRoute fullPage><RecruitmentApply /></LazyRoute>} />
-        <Route path="/apply/:companyId" element={<LazyRoute fullPage><RecruitmentApply /></LazyRoute>} />
-        <Route path="/register-company" element={<LazyRoute fullPage><RegisterCompany /></LazyRoute>} />
-        <Route path="/status" element={<LazyRoute fullPage><ApplicationStatus /></LazyRoute>} />
-        <Route path="/diagnostics" element={<LazyRoute fullPage><Diagnostics /></LazyRoute>} />
-        <Route path="/pending-applications" element={<LazyRoute fullPage><PendingApplications /></LazyRoute>} />
-        <Route path="/audit" element={<LazyRoute fullPage><AuditPage /></LazyRoute>} />
-        <Route path="/public/company/:companyId" element={<LazyRoute fullPage><PublicProfile /></LazyRoute>} />
-        <Route path="/public/driver/:driverId" element={<LazyRoute fullPage><PublicProfile /></LazyRoute>} />
+        <Route path="/apply" element={<LazyRoute fullPage opening><RecruitmentApply /></LazyRoute>} />
+        <Route path="/apply/:companyId" element={<LazyRoute fullPage opening><RecruitmentApply /></LazyRoute>} />
+        <Route path="/register-company" element={<LazyRoute fullPage opening><RegisterCompany /></LazyRoute>} />
+        <Route path="/status" element={<LazyRoute fullPage opening><ApplicationStatus /></LazyRoute>} />
+        <Route path="/diagnostics" element={<LazyRoute fullPage opening><Diagnostics /></LazyRoute>} />
+        <Route path="/pending-applications" element={<LazyRoute fullPage opening><PendingApplications /></LazyRoute>} />
+        <Route path="/audit" element={<LazyRoute fullPage opening><AuditPage /></LazyRoute>} />
+        <Route path="/public/company/:companyId" element={<LazyRoute fullPage opening><PublicProfile /></LazyRoute>} />
+        <Route path="/public/driver/:driverId" element={<LazyRoute fullPage opening><PublicProfile /></LazyRoute>} />
 
         {/* Admin Routes */}
         <Route

@@ -1,0 +1,345 @@
+import { FLEET, ROADS, type Road } from "./roads";
+
+/**
+ * Tráfego 3D da estrada da serra: carros, caminhões, carretas e ônibus de verdade (malha 3D), desenhados com a mesma câmera da
+ * paisagem de fundo. Mão direita e uma fila por faixa, todos na mesma velocidade: a distância entre eles nunca fecha e ninguém
+ * cruza a linha do meio.
+ *
+ * Dois usos: dentro de uma cena WebGL já pintada (entrada do app) ou sozinho, num canvas transparente sobre a paisagem em HTML
+ * (NVU Intelligence, `over`). Compila em paralelo, sem travar a página.
+ */
+export type RoadMode = "v" | "h";
+type Point = number[];
+type Lane = { total: number; at: (distance: number) => Point };
+type Mesh = keyof typeof FLEET;
+type Kind = "car" | "suv" | "truck" | "bus" | "tractor";
+type Pose = { d: Point; l: Point; u: Point; o: Point; m: number[] };
+type Part = { mesh: Mesh; rear: Point; front: Point; axle: number; pose?: Pose };
+type Vehicle = { side: 1 | -1; kind: Kind; paint: number[]; body: number[]; lane: Lane; parts: Part[]; y: number; nose: number; tail: number; alpha: number };
+export type TrafficFrame = {
+  mode: RoadMode; /** tamanho da tela em pontos e densidade */ w: number; h: number; k: number;
+  /** retângulo da paisagem na tela: x, y, largura, altura */ land: number[];
+  /** reta que divide os dois mundos: normal, distância; o tráfego fica do lado negativo */ div?: number[];
+  /** maciez da divisa */ soft?: number; /** brilho da paisagem, de 0 a 1 */ lum: number;
+  /** luz que revela a paisagem: x, y, raio, quanto se vê antes dela */ rev?: number[];
+  t: number; /** luz da estrela sobre a lataria */ star: number; /** 0 a 1: os veículos surgem juntos, sem estalo */ show: number;
+};
+export type Traffic = { draw: (frame: TrafficFrame) => void };
+
+/** Metade da pista e escala dos veículos, em metros da paisagem. */
+export const HALF_ROAD = 2.15, SCALE = .56;
+const START = -13, END = 128;
+/** A estrada, com a mesma fórmula usada para gerar a paisagem. */
+const road = (mode: RoadMode) => {
+  const phase = mode === "v" ? 1.05 : .75, shift = mode === "v" ? 1 : 16;
+  return {
+    x: (y: number) => { const e = Math.exp(-(((y - 52) / 60) ** 2)); return 15.5 * Math.sin(y * .083 + phase) * e + 7 * Math.sin(y * .023 + .4) * (1 - e) + shift; },
+    z: (y: number) => 1.2 * Math.sin(y * .03) + y * .012,
+  };
+};
+/** Meio da faixa por distância percorrida: x, y, z e o y da estrada. Lado +1 vai embora; -1 vem na direção de quem olha. */
+export function lane(mode: RoadMode, side: 1 | -1): Lane {
+  const e = road(mode), P: number[][] = [];
+  let total = 0, last: Point | null = null;
+  for (let y = START; y <= END; y += .2) {
+    const d = e.x(y + .5) - e.x(y - .5), q = 1 / Math.hypot(1, d), o = side * HALF_ROAD * .62, p = [e.x(y) + q * o, y - d * q * o, e.z(y)];
+    if (last) total += Math.hypot(p[0] - last[0], p[1] - last[1]);
+    P.push([total, ...p, y]); last = p;
+  }
+  if (side < 0) { P.reverse(); for (const p of P) p[0] = total - p[0]; }
+  const N = 900, T = new Float32Array((N + 1) * 4);
+  for (let n = 0, j = 0; n <= N; n++) {
+    const v = total * n / N;
+    while (j < P.length - 2 && P[j + 1][0] < v) j++;
+    const A = P[j], B = P[j + 1], k = Math.min(1, Math.max(0, (v - A[0]) / (B[0] - A[0] || 1)));
+    for (let c = 0; c < 4; c++) T[n * 4 + c] = A[c + 1] + (B[c + 1] - A[c + 1]) * k;
+  }
+  return { total, at(v) { const u = v / total * N, n = Math.min(N - 1, Math.max(0, Math.floor(u))), k = u - n, i = n * 4; return [0, 1, 2, 3].map(c => T[i + c] + (T[i + 4 + c] - T[i + c]) * k); } };
+}
+/** Eixo de trás e eixo da frente de cada modelo, em metros. */
+const AXLES: Record<Kind, { rear: number; front: number }> = { car: { rear: .86, front: 3.62 }, suv: { rear: .86, front: 3.62 }, truck: { rear: 2.18, front: 7.95 }, bus: { rear: 2.95, front: 10.16 }, tractor: { rear: 1.93, front: 5.80 } };
+const HITCH = { pin: 12, axle: 2.62 };
+const PAINT = { white: [.70, .72, .73], silver: [.38, .40, .41], graphite: [.075, .083, .088], wine: [.24, .018, .022], blue: [.03, .085, .20], nvu: [.035, .33, .34] };
+type Color = keyof typeof PAINT;
+const QUEUE: Record<"1" | "-1", [Kind, Color, Color?][]> = {
+  "1": [["car", "silver"], ["truck", "nvu", "white"], ["suv", "wine"], ["bus", "white"], ["car", "blue"], ["tractor", "white", "nvu"], ["suv", "graphite"], ["truck", "wine", "silver"]],
+  "-1": [["bus", "nvu"], ["car", "white"], ["tractor", "nvu", "white"], ["suv", "silver"], ["car", "wine"], ["truck", "white", "nvu"], ["car", "graphite"], ["bus", "silver"]],
+};
+/** Onde está cada veículo no instante t. */
+export function vehiclesAt(lanes: Record<"1" | "-1", Lane>, t: number): Vehicle[] {
+  const list: Vehicle[] = [];
+  for (const side of [1, -1] as const) {
+    const key = side > 0 ? "1" : "-1", L = lanes[key], queue = QUEUE[key], gap = L.total / queue.length, speed = side > 0 ? 7.6 : 8.4;
+    queue.forEach(([kind, paint, body], n) => {
+      const A = AXLES[kind];
+      let s = (n * gap + t * speed + 1.4 * Math.sin(t * .31 + n * 2.1)) % L.total;
+      if (s < 0) s += L.total;
+      const front = L.at(s), rear = L.at(s - (A.front - A.rear) * SCALE), parts: Part[] = [{ mesh: kind, rear, front, axle: A.rear }];
+      if (kind === "tractor") parts.push({ mesh: "trailer", rear: L.at(s - (A.front - A.rear + HITCH.pin - HITCH.axle) * SCALE), front: rear, axle: HITCH.axle });
+      list.push({ side, kind, paint: PAINT[paint], body: PAINT[body || paint], lane: L, parts, y: front[3], alpha: 1, nose: s + (FLEET[kind].length - A.front) * SCALE, tail: s - (kind === "tractor" ? A.front - A.rear + HITCH.pin : A.front) * SCALE });
+    });
+  }
+  return list;
+}
+export function poseOf(p: Part): Pose {
+  let d = [p.front[0] - p.rear[0], p.front[1] - p.rear[1], p.front[2] - p.rear[2]];
+  const q = Math.hypot(d[0], d[1], d[2]) || 1; d = d.map(v => v / q);
+  const h = Math.hypot(d[0], d[1]), l = [-d[1] / h, d[0] / h, 0], u = [d[1] * l[2] - d[2] * l[1], d[2] * l[0] - d[0] * l[2], d[0] * l[1] - d[1] * l[0]];
+  const o = [0, 1, 2].map(i => p.rear[i] - d[i] * p.axle * SCALE), k = (v: Point) => v.map(n => n * SCALE);
+  return { d, l, u, o, m: [...k(d), 0, ...k(l), 0, ...k(u), 0, ...o, 1] };
+}
+
+const COMMON = `precision highp float;uniform vec4 uDiv,uRev;uniform vec2 uTela;uniform float uK,uLum,uSuave,uSobre;out vec4 o;
+#define SS smoothstep
+float fator(){vec2 p=vec2(gl_FragCoord.x,uTela.y*uK-gl_FragCoord.y)/uK;float sd=dot(uDiv.xy,p)-uDiv.z;if(sd>0.)discard;
+  return uLum*sqrt(mix(.05,1.,SS(0.,uSuave,-sd))*mix(uRev.w,1.,SS(uRev.z+30.,uRev.z-190.,length(p-uRev.xy))));}`;
+const VS = `#version 300 es
+in vec3 aP;in vec2 aM;in vec3 aN;uniform mat4 uVP,uMo;uniform vec4 uEsc;out vec3 vP,vN;out float vA;flat out int vM;
+void main(){vec3 p=aP*uEsc.w+uEsc.xyz;vec4 w=uMo*vec4(p,1.);vP=w.xyz;vN=mat3(uMo)*aN;vA=aM.y;vM=int(aM.x*255.+.5);gl_Position=uVP*w;}`;
+const FS = `#version 300 es
+${COMMON}
+in vec3 vP,vN;in float vA;flat in int vM;uniform vec3 uCam,uC1,uC2,uLz[3],uSol;uniform float uSolI,uAl,uVem;
+vec3 ceu(vec3 r){float h=clamp(r.z,-1.,1.);vec3 c=mix(vec3(.085,.105,.112),vec3(.022,.032,.037),SS(0.,.55,h));return h<0.?mix(c*.55,vec3(.010,.012,.013),SS(0.,-.25,h)):c;}
+void main(){float ft=fator();vec3 n=normalize(vN),v=normalize(uCam-vP);vec3 a=uC1;float ru=.30,me=.25,br=1.;vec3 em=vec3(0);float nvv=pow(max(dot(n,v),0.),3.)*.5;
+  if(vM==1){a=uC2;ru=.42;me=.1;}else if(vM==2){a=vec3(.016);ru=.6;me=0.;}else if(vM==3){a=vec3(.013);ru=.85;me=0.;br=.3;}else if(vM==4){a=vec3(.62);ru=.18;me=1.;}
+  else if(vM==5){a=vec3(.44);ru=.32;me=.9;}else if(vM==6){a=vec3(.008,.011,.013);ru=.07;me=0.;br=2.2;}else if(vM==7){a=vec3(.8);em=vec3(1.,.95,.84)*7.;}
+  else if(vM==8){a=vec3(.05,.5,.48);em=vec3(.03,.42,.40);}else if(vM==9){a=vec3(.5,.02,.01);em=vec3(2.6,.09,.04);}else if(vM==10){a=vec3(.8,.3,.05);em=vec3(1.4,.5,.06);}else if(vM==11){a=uC2*.62+.012;ru=.5;me=0.;}
+  if(vM==6&&uVem>.5&&abs(n.z)<.5)em=vec3(.020,.017,.012)*(1.-nvv);
+  float ao=vA*vA,nv=max(dot(n,v),0.),fr=.04+.96*pow(1.-nv,5.);vec3 dif=a*(1.-me),spc=mix(vec3(.04),a,me);
+  vec3 c=dif*mix(vec3(.10,.115,.12),vec3(.22,.26,.27),n.z*.5+.5)*ao;
+  {vec3 l=vec3(-.52,-.62,.587),h=normalize(l+v);c+=vec3(.30,.36,.38)*(dif*max(dot(n,l),0.)+spc*br*pow(max(dot(n,h),0.),mix(90.,8.,ru))*mix(1.2,.2,ru))*ao;}
+  /* postes: luz branca que vem de cima, os mesmos da estrada */
+  for(int i=0;i<3;i++){vec3 l=uLz[i]-vP;float d2=dot(l,l);l*=inversesqrt(d2);float I=30./(d2+7.)*SS(.40,.80,l.z);vec3 cl=vec3(.84,.95,1.)*I;vec3 h=normalize(l+v);
+    c+=cl*(dif*max(dot(n,l),0.)*ao+spc*br*pow(max(dot(n,h),0.),mix(160.,8.,ru))*mix(3.2,.25,ru)*ao);}
+  if(uSolI>.01){vec3 l=normalize(uSol-vP),h=normalize(l+v);c+=vec3(.55,1.,.97)*uSolI*(dif*max(dot(n,l),0.)*.55+spc*pow(max(dot(n,h),0.),40.)*1.6)*ao;}
+  vec3 r=reflect(-v,n);c+=ceu(r)*mix(spc,vec3(1.),fr*(1.-ru))*br*1.3*ao;
+  c+=em;float d=length(uCam-vP);c=mix(c,vec3(.034,.044,.048),1.-exp(-max(d-38.,0.)*.0062));
+  c=c*(1.+c*.18)/(1.+c*.55);o=vec4(min(sqrt(max(c,0.))*ft,1.),1.)*uAl;}`;
+/* sombra, facho e brilho dos faróis: peças no plano da pista ou de frente para a câmera. Sobre a página (uSobre) a luz leva a própria
+   cobertura, porque ali não há o que somar */
+const VL = `#version 300 es
+in vec3 aP;in vec2 aU;in vec4 aC;uniform mat4 uVP;out vec2 vU;out vec4 vC;void main(){vU=aU;vC=aC;gl_Position=uVP*vec4(aP,1.);}`;
+const FL = `#version 300 es
+${COMMON}
+in vec2 vU;in vec4 vC;uniform int uTipo;void luz(vec3 c){c=min(c,1.);o=vec4(c,uSobre*max(max(c.r,c.g),c.b));}
+void main(){float f=fator();
+  if(uTipo==0){vec2 q=max(abs(vU)-vec2(.72,.55),0.)/vec2(.28,.45);float s=SS(1.,0.,length(q));o=vec4(0,0,0,s*vC.a);}
+  else if(uTipo==1){float t=vU.y,x=vU.x,a=exp(-x*x*2.6)*SS(0.,.07,t)*pow(1.-t,1.7);float b=exp(-pow(abs(x)-.42,2.)*14.)*pow(1.-t,3.)*SS(0.,.04,t);luz(vC.rgb*min((a+b*.6)*vC.a,1.)*f);}
+  else{float d=length(vU);if(d>1.)discard;float g=exp(-d*d*60.)*1.4+exp(-d*7.)*.55+exp(-d*3.2)*.10;g*=SS(1.,.6,d);luz(vC.rgb*g*vC.a*f);}}`;
+const VD = `#version 300 es
+in vec3 aP;uniform mat4 uVP;void main(){gl_Position=uVP*vec4(aP,1.);}`;
+const FD = `#version 300 es
+precision mediump float;out vec4 o;void main(){o=vec4(0);}`;
+
+let bytes: Promise<ArrayBuffer> | null = null;
+/** Modelos da frota, lidos uma vez só. */
+export function loadFleet() {
+  return bytes ||= fetch("/assets/traffic/frota.bin").then(answer => { if (!answer.ok) throw new Error("FLEET"); return answer.arrayBuffer(); }).catch(error => { bytes = null; throw error; });
+}
+
+const clamp = (v: number) => Math.min(1, Math.max(0, v));
+const multiply = (a: number[], b: number[]) => {
+  const r: number[] = [];
+  for (let c = 0; c < 4; c++) for (let l = 0; l < 4; l++) r[c * 4 + l] = a[l] * b[c * 4] + a[4 + l] * b[c * 4 + 1] + a[8 + l] * b[c * 4 + 2] + a[12 + l] * b[c * 4 + 3];
+  return r;
+};
+/** Trecho da estrada escondido pelo morro: 0 a 1. */
+const seen = (marks: [number, number][], y: number) => { let w = 0, s = 0; for (const [at, on] of marks) { const k = Math.max(0, 1 - Math.abs(at - y) / 3.2); w += k; s += k * on; } return w ? s / w : 1; };
+const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+const ALL_VISIBLE = [0, 0, 1e4, 1];
+
+/** Prepara os modelos e os sombreadores. Devolve null quando o aparelho recusa algum deles ou os modelos não chegam. */
+export async function createTraffic(gl: WebGL2RenderingContext, options: { over?: boolean } = {}): Promise<Traffic | null> {
+  const parallel = gl.getExtension("KHR_parallel_shader_compile"), over = Boolean(options.over);
+  const start = (vs: string, fs: string, inputs: string[]) => {
+    const pr = gl.createProgram()!;
+    const shaders = ([[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const).map(([type, source]) => { const shader = gl.createShader(type)!; gl.shaderSource(shader, source); gl.compileShader(shader); gl.attachShader(pr, shader); return shader; });
+    inputs.forEach((name, i) => gl.bindAttribLocation(pr, i, name)); gl.linkProgram(pr);
+    return { pr, shaders };
+  };
+  const started = [start(VS, FS, ["aP", "aM", "aN"]), start(VL, FL, ["aP", "aU", "aC"]), start(VD, FD, ["aP"])];
+  const fleet = await loadFleet().catch(() => null);
+  if (!fleet) return null;
+  if (parallel) for (let tries = 0; tries < 600 && !gl.isContextLost() && !started.every(({ pr }) => gl.getProgramParameter(pr, parallel.COMPLETION_STATUS_KHR)); tries++) await new Promise(resolve => window.setTimeout(resolve, 16));
+  if (gl.isContextLost()) return null;
+  const programs: { pr: WebGLProgram; u: Record<string, WebGLUniformLocation | null> }[] = [];
+  for (const { pr, shaders } of started) {
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { console.warn("[Tráfego] indisponível:", gl.getProgramInfoLog(pr) || shaders.map(s => gl.getShaderInfoLog(s)).join(" ")); return null; }
+    shaders.forEach(shader => gl.deleteShader(shader));
+    const u: Record<string, WebGLUniformLocation | null> = {};
+    for (let i = (gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS) as number) - 1; i >= 0; i--) { const { name } = gl.getActiveUniform(pr, i)!; u[name.replace("[0]", "")] = gl.getUniformLocation(pr, name); }
+    programs.push({ pr, u });
+  }
+  const [body, lights, depth] = programs;
+
+  const vertices = gl.createBuffer(), indices = gl.createBuffer(), meshes = {} as Record<Mesh, WebGLVertexArrayObject>;
+  gl.bindBuffer(gl.ARRAY_BUFFER, vertices); gl.bufferData(gl.ARRAY_BUFFER, fleet, gl.STATIC_DRAW);
+  (Object.keys(FLEET) as Mesh[]).forEach((name, n) => {
+    const array = gl.createVertexArray()!; gl.bindVertexArray(array); gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
+    ([[3, gl.SHORT, 0], [2, gl.UNSIGNED_BYTE, 6], [3, gl.BYTE, 8]] as const).forEach(([size, type, offset], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, type, true, 12, FLEET[name].vertices + offset); });
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices); if (!n) gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, fleet, gl.STATIC_DRAW);
+    meshes[name] = array;
+  });
+  const lightArray = gl.createVertexArray(), lightBuffer = gl.createBuffer(), data = new Float32Array(9 * 6 * 1400);
+  gl.bindVertexArray(lightArray); gl.bindBuffer(gl.ARRAY_BUFFER, lightBuffer); gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
+  [[3, 0], [2, 12], [4, 20]].forEach(([size, offset], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, 36, offset); });
+  /* mureta: só profundidade, para tapar as rodas do que passa por trás dela */
+  const worlds = {} as Record<RoadMode, Road & { rail: WebGLVertexArrayObject; count: number; lanes: Record<"1" | "-1", Lane>; marks: [number, number][][] }>;
+  const worldOf = (mode: RoadMode) => {
+    if (worlds[mode]) return worlds[mode];
+    const e = road(mode), P: number[] = [];
+    for (const side of [-1, 1]) {
+      let a: Point | null = null;
+      for (let y = START; y < 118; y += .8) {
+        const d = e.x(y + .5) - e.x(y - .5), q = 1 / Math.hypot(1, d), o = side * (HALF_ROAD + .75), b = [e.x(y) + q * o, y - d * q * o, e.z(y)];
+        if (a) for (const [p, h] of [[a, .32], [b, .32], [b, .58], [a, .32], [b, .58], [a, .58]] as [Point, number][]) P.push(p[0], p[1], p[2] + h);
+        a = b;
+      }
+    }
+    const rail = gl.createVertexArray()!; gl.bindVertexArray(rail); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(P), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
+    const marks = ROADS[mode].vis.map(line => { const list: [number, number][] = []; let y = -10; for (const c of line) { list.push([y, +c]); y += 1 + Math.max(0, y) * .012; } return list; });
+    return worlds[mode] = { ...ROADS[mode], rail, count: P.length / 3, lanes: { "1": lane(mode, 1), "-1": lane(mode, -1) }, marks };
+  };
+  gl.bindVertexArray(null);
+
+  return { draw(s) {
+    if (s.show <= .01 || gl.isContextLost()) return;
+    const M = worldOf(s.mode), [fx, fy, fw, fh] = s.land, cam = M.cam, div = s.div || [0, 0, 1];
+    // A câmera da imagem, encaixada no retângulo onde a paisagem está na tela.
+    const ax = fw / s.w, ay = fh / s.h, VP = multiply([ax, 0, 0, 0, 0, ay, 0, 0, 0, 0, 1, 0, 2 * fx / s.w + ax - 1, 1 - 2 * fy / s.h - ay, 0, 1], M.vp);
+    let n = 0, first = 0; const groups: number[][] = [], live: Vehicle[] = [];
+    const corner = (p: Point, u: number[], c: number[], a: number) => { data.set([p[0], p[1], p[2], u[0], u[1], c[0], c[1], c[2], a], n * 9); n++; };
+    const quad = (p: Point[], uv: number[][], c: number[], a: number) => { for (const i of [0, 1, 2, 0, 2, 3]) corner(p[i], uv[i], c, a); };
+    const close = () => { groups.push([first, n - first]); first = n; };
+    for (const c of vehiclesAt(M.lanes, s.t)) {
+      const total = c.lane.total;
+      c.alpha = s.show * Math.min(1, clamp((c.y + 11) / 4), Math.max(0, (116 - c.y) / 16)) * clamp(seen(M.marks[c.side > 0 ? 0 : 1], c.y) * 1.6 - .3) * Math.min(1, Math.max(0, c.tail) / 5, Math.max(0, total - c.nose) / 5);
+      if (c.alpha > .01) { for (const p of c.parts) p.pose = poseOf(p); live.push(c); }
+    }
+    for (const c of live) for (const p of c.parts) { // sombra no chão
+      const L = FLEET[p.mesh].length, { o, d, l } = p.pose!, at = (x: number, y: number) => [0, 1, 2].map(i => o[i] + d[i] * x * SCALE + l[i] * y * SCALE + (i === 2 ? .03 : 0));
+      quad([at(-.9, -1.75), at(L + .9, -1.75), at(L + .9, 1.75), at(-.9, 1.75)], CORNERS, [0, 0, 0], .74 * c.alpha);
+    }
+    close();
+    for (const c of live) { // facho no asfalto, seguindo a faixa
+      const N = 8, reach = c.kind === "car" || c.kind === "suv" ? 11 : 13, fade = clamp((c.lane.total - c.nose - reach) / 8);
+      const pair = (i: number) => { const v = c.nose + .15 + reach * i / N, a = c.lane.at(v), b = c.lane.at(v + .5), h = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = .62 + 1.25 * i / N, x = -(b[1] - a[1]) / h * w, y = (b[0] - a[0]) / h * w; return [[a[0] + x, a[1] + y, a[2] + .04], [a[0] - x, a[1] - y, a[2] + .04]]; };
+      let a = pair(0);
+      for (let i = 1; i <= N; i++) { const b = pair(i); quad([a[0], a[1], b[1], b[0]], [[-1, (i - 1) / N], [1, (i - 1) / N], [1, i / N], [-1, i / N]], [1, .95, .84], .34 * c.alpha * fade); a = b; }
+    }
+    close();
+    for (const c of live) { // brilho de cada farol e lanterna, sempre de frente para a câmera
+      const light = c.kind === "car" || c.kind === "suv", L = FLEET[c.kind].length, front = c.parts[0].pose!, back = c.parts[c.parts.length - 1].pose!;
+      const flare = (t: Pose, x: number, y: number, z: number, color: number[], r: number, force: number, sense: number) => {
+        const p = [0, 1, 2].map(i => t.o[i] + (t.d[i] * x + t.l[i] * y + t.u[i] * z) * SCALE), v = cam.map((a, i) => a - p[i]), D = Math.hypot(v[0], v[1], v[2]), w = v.map(a => a / D);
+        const a = Math.max(0, (w[0] * t.d[0] + w[1] * t.d[1]) * sense) ** 1.5 * force * c.alpha;
+        if (a < .01) return;
+        const h = Math.hypot(w[0], w[1]), X = [-w[1] / h, w[0] / h, 0], Y = [-w[2] * X[1], w[2] * X[0], w[0] * X[1] - w[1] * X[0]], R = r * (1 + D * .006);
+        quad(CORNERS.map(([i, j]) => [0, 1, 2].map(k => p[k] + X[k] * R * i + Y[k] * R * j + w[k] * .5)), CORNERS, color, a);
+      };
+      for (const y of [-1, 1]) { flare(front, L, y * (light ? .60 : .97), light ? .72 : .94, [1, .95, .85], light ? 1.5 : 1.8, 1, 1); flare(back, 0, y * (light ? .63 : 1), light ? .8 : 1, [1, .10, .05], light ? .62 : .75, .75, -1); }
+    }
+    close();
+
+    const use = ({ pr, u }: (typeof programs)[number]) => {
+      gl.useProgram(pr); gl.uniformMatrix4fv(u.uVP, false, VP);
+      if (!u.uDiv) return;
+      gl.uniform4f(u.uDiv, div[0], div[1], div[2], 0); gl.uniform4fv(u.uRev, s.rev || ALL_VISIBLE); gl.uniform2f(u.uTela, s.w, s.h); gl.uniform1f(u.uK, s.k); gl.uniform1f(u.uLum, s.lum); gl.uniform1f(u.uSuave, s.div ? s.soft || 1 : .5);
+      if (u.uSobre) gl.uniform1f(u.uSobre, +over);
+    };
+    /* Dentro de uma cena a cobertura do fundo não muda; num canvas transparente ela acompanha o que foi pintado. */
+    const cover = () => over ? gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA) : gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+    const release = (i: number) => { const [at, count] = groups[i]; if (!count) return; gl.uniform1i(lights.u.uTipo, i); gl.drawArrays(gl.TRIANGLES, at, count); };
+    gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+    gl.bindBuffer(gl.ARRAY_BUFFER, lightBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * 9);
+    use(lights); gl.bindVertexArray(lightArray);
+    cover(); release(0);
+    if (!over) gl.blendFuncSeparate(gl.ONE_MINUS_DST_COLOR, gl.ONE, gl.ZERO, gl.ONE); // soma suave: ilumina sem estourar o asfalto
+    release(1);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); gl.depthFunc(gl.LEQUAL);
+    use(depth); gl.colorMask(false, false, false, false); gl.bindVertexArray(M.rail); gl.drawArrays(gl.TRIANGLES, 0, M.count); gl.colorMask(true, true, true, true);
+    use(body); cover();
+    const u = body.u; gl.uniform3fv(u.uCam, cam); gl.uniform3fv(u.uSol, M.sp); gl.uniform1f(u.uSolI, s.star);
+    for (const c of live) {
+      gl.uniform3fv(u.uC1, c.paint); gl.uniform3fv(u.uC2, c.body); gl.uniform1f(u.uAl, c.alpha); gl.uniform1f(u.uVem, c.kind === "bus" ? 1 : 0);
+      for (const p of c.parts) {
+        const mesh = FLEET[p.mesh], P = p.front, near = M.lamps.map(a => [(a[0] - P[0]) ** 2 + (a[1] - P[1]) ** 2, a] as const).sort((a, b) => a[0] - b[0]).slice(0, 3).flatMap(a => a[1]);
+        gl.uniform3fv(u.uLz, near); gl.uniform4f(u.uEsc, mesh.length / 2, 0, 2, mesh.scale); gl.uniformMatrix4fv(u.uMo, false, p.pose!.m);
+        gl.bindVertexArray(meshes[p.mesh]); gl.drawElements(gl.TRIANGLES, mesh.indices[1], gl.UNSIGNED_SHORT, mesh.indices[0]);
+      }
+    }
+    use(lights); gl.depthMask(false); gl.bindVertexArray(lightArray);
+    if (over) cover(); else gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
+    release(2);
+    gl.depthMask(true); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(null);
+  } };
+}
+
+/* ---------- tráfego sobre a paisagem em HTML ---------- */
+type Overlay = { canvas: HTMLCanvasElement; gl: WebGL2RenderingContext; traffic: Traffic | null; failed: boolean; fence: WebGLSync | null; sent: number; rest: number; slow: number };
+/** Um quadro que demora mais do que isto (ms) na placa de vídeo é lento. */
+const SLOW = 70;
+let overlay: Overlay | null = null, users = 0, timer = 0, refused = false;
+/**
+ * Um só canvas de tráfego por app, levado para a página que estiver aberta. É preparado sem pressa (a página abre antes) e
+ * liberado um tempo depois de sair. Sem WebGL2, ou numa placa que não dá conta, `state` fica "off" e a página usa o próprio
+ * trânsito de luzes.
+ */
+/** Sem placa de vídeo o processador desenharia o tráfego e atrasaria a página: ficam as luzes leves. Os testes visuais liberam. */
+export const trafficRules = { anyGpu: false };
+const byProcessor = (gl: WebGL2RenderingContext) => {
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  return /swiftshader|llvmpipe|softpipe|basic render|software/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+};
+export function borrowTraffic() {
+  window.clearTimeout(timer); users++;
+  let mine = true, began = 0;
+  const get = () => {
+    if (overlay || refused) return overlay;
+    const canvas = document.createElement("canvas"); canvas.className = "nvu-trafego"; canvas.setAttribute("aria-hidden", "true");
+    const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: !trafficRules.anyGpu });
+    if (!gl || !trafficRules.anyGpu && byProcessor(gl)) { gl?.getExtension("WEBGL_lose_context")?.loseContext(); refused = true; return null; }
+    const made: Overlay = overlay = { canvas, gl, traffic: null, failed: false, fence: null, sent: 0, rest: 0, slow: 0 };
+    canvas.addEventListener("webglcontextlost", () => { made.traffic = null; made.failed = true; canvas.remove(); if (overlay === made) overlay = null; });
+    void createTraffic(gl, { over: true }).catch(() => null).then(ready => { made.traffic = ready; made.failed = !ready; });
+    return made;
+  };
+  /* Mandar outro quadro antes de a placa terminar o anterior enche a fila e segura a tela inteira. */
+  const behind = (o: Overlay) => {
+    const now = performance.now();
+    if (o.fence) {
+      if (o.gl.getSyncParameter(o.fence, o.gl.SYNC_STATUS) !== o.gl.SIGNALED) return true;
+      o.gl.deleteSync(o.fence); o.fence = null;
+      o.slow = now - o.sent > SLOW ? o.slow + 1 : Math.max(0, o.slow - 1);
+      o.rest = o.slow > 1 ? now + Math.min(now - o.sent, 500) : 0;
+      if (o.slow > 14) { o.failed = true; o.traffic = null; o.canvas.remove(); }
+    }
+    return o.failed || now < o.rest;
+  };
+  return {
+    get state(): "off" | "wait" | "on" { return !overlay ? refused ? "off" : "wait" : overlay.failed ? "off" : overlay.traffic ? "on" : "wait"; },
+    /** Desenha na página: o canvas entra depois de `after`. Devolve falso quando o quadro anterior continua na tela. */
+    draw(after: Element, s: Omit<TrafficFrame, "show">, still = false) {
+      const o = mine ? get() : null; if (!o?.traffic || behind(o)) return false;
+      if (o.canvas.previousElementSibling !== after) { after.after(o.canvas); began = 0; }
+      const w = Math.round(s.w * s.k), h = Math.round(s.h * s.k), gl = o.gl;
+      if (o.canvas.width !== w || o.canvas.height !== h) { o.canvas.width = w; o.canvas.height = h; }
+      began ||= performance.now();
+      gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      o.traffic.draw({ ...s, show: still ? 1 : clamp((performance.now() - began) / 700) });
+      o.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); o.sent = performance.now();
+      o.canvas.style.transform = "";
+      return true;
+    },
+    /** O que já está pintado acompanha a paisagem até o próximo quadro. */
+    slide(y: number) { if (overlay?.traffic) overlay.canvas.style.transform = y ? `translate3d(0,${y.toFixed(2)}px,0)` : ""; },
+    giveBack() {
+      if (!mine) return; mine = false; users--;
+      if (users) return;
+      overlay?.canvas.remove();
+      timer = window.setTimeout(() => { const old = overlay; overlay = null; old?.gl.getExtension("WEBGL_lose_context")?.loseContext(); }, 90_000);
+    },
+  };
+}
+export type BorrowedTraffic = ReturnType<typeof borrowTraffic>;

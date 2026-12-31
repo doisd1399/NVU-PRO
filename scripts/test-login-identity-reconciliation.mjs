@@ -243,7 +243,7 @@ const sourceChecks = [
   [
     "selector uses membership company id",
     fs.readFileSync(path.join(root, "src/pages/SelectProfile.tsx"), "utf8").includes(
-      'handleSelect("driver", activeCompany!.companyId)',
+      'handleSelect(role, activeCompany!.companyId)',
     ),
   ],
   [

@@ -1,11 +1,11 @@
 import { Activity, Suspense, memo, startTransition, useContext, useEffect, useLayoutEffect, useRef, useState, type ContextType, type ReactNode } from "react";
 import { UNSAFE_LocationContext, UNSAFE_RouteContext, useLocation, useOutlet, useRoutes, type Location, type RouteObject } from "react-router-dom";
 import { PanelLoading } from "./RetainedPanel";
+import { WorkspacePageOpening } from "./PageOpening";
 import { WorkspacePageHiddenContext } from "./workspacePageVisibility";
 import { scheduleBackgroundWork } from "../../lib/backgroundWork";
 import { workspaceDockActive, type WorkspaceDockRole } from "../../lib/workspaceDock";
 import { WORKSPACE_RETAINED_SUBPAGES, workspaceEntryKey, workspacePrerenderQueue } from "../../lib/workspacePager";
-import { isPagerActive } from "../../lib/pagerState";
 import { syncWorkspaceParking } from "../../lib/workspaceParking";
 import { syncRouteStateAttrs } from "../../lib/routeStateAttrs";
 
@@ -126,22 +126,12 @@ export function RetainedWorkspaceOutlet({ scope, role, leading, preload, frame }
   // the whole page in a frame. Runs after every commit, before paint: the entry shown now is never parked.
   // O estado da página ativa (lib/routeStateAttrs) vai antes: o CSS da página nova já vale no mesmo quadro. Nos demais
   // commits as regras só rodam se algo de que elas dependem mudou; a cada navegação rodam de qualquer forma.
-  // Fade only the destination, without moving fixed elements or delaying input.
+  // Abertura suave da página de destino (lib/pageOpening): toca quando o conteúdo entra, sem atrasar toques.
   const activePage = useRef<HTMLDivElement>(null);
-  const previousPage = useRef(currentKey);
-  useLayoutEffect(() => {
-    const changed = previousPage.current !== currentKey;
-    previousPage.current = currentKey;
-    if (!changed || isPagerActive() || document.hidden || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const page = activePage.current ?? document.querySelector<HTMLElement>(
-      resolvedRole === "admin" ? ".nvu-admin-main > .nvu-route-content > div" : ".nvu-native-main > .nvu-native-content"
-    );
-    if (!page || page.hasAttribute("data-nvu-pager")) return;
-    const reveal = page.animate?.([{ opacity: .72 }, { opacity: 1 }], {
-      duration: 155, easing: "cubic-bezier(.2,.75,.3,1)",
-    });
-    return () => reveal?.cancel();
-  }, [currentKey, resolvedRole]);
+  const shownPage = useRef(currentKey);
+  const findPage = () => (retained ? activePage.current : null) ?? document.querySelector<HTMLElement>(
+    resolvedRole === "admin" ? ".nvu-admin-main > .nvu-route-content > div" : ".nvu-native-main > .nvu-native-content"
+  );
 
   const syncedLocation = useRef<unknown>(null);
   useLayoutEffect(() => {
@@ -174,5 +164,6 @@ export function RetainedWorkspaceOutlet({ scope, role, leading, preload, frame }
       </Activity>;
     })}
     {!retained && <>{leading?.(location.pathname)}{outlet}</>}
+    <WorkspacePageOpening page={currentKey} tab={Boolean(activeDock) && retained} shown={shownPage} find={findPage} />
   </Suspense>;
 }

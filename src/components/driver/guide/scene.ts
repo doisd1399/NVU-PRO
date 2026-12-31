@@ -7,6 +7,9 @@
  * Na tela inicial a imagem do veículo é sempre a foto comum, em HTML, do primeiro ao último quadro (uVeu = 0): a cena desenha
  * por cima só a estrela e a luz dela, com fundo transparente. Uma foto nunca troca de lugar com a outra depois da abertura.
  * A cena inteira (uVeu = 1) só entra quando a pessoa sai da tela inicial: escolha do modo, explorar e partida.
+ *
+ * `split` (entrada do app): dois mundos na mesma cena, a estrada e o caminhão, separados por uma reta de luz. São as mesmas contas,
+ * com as duas fotos; sem ele, os sombreadores são exatamente os do Trabalho atual.
  */
 const VS = `#version 300 es
 in vec2 a;uniform vec4 uBox;uniform vec2 uRes;void main(){vec2 p=mix(uBox.xy,uBox.zw,a);gl_Position=vec4(p.x/uRes.x*2.-1.,1.-p.y/uRes.y*2.,0,1);}`;
@@ -21,6 +24,19 @@ uniform vec2 uBorda;          // faixas em que o alto e o pé da foto se dissolv
 uniform vec2 uDia;uniform vec3 uWipe; // tema de/para e o círculo de luz da troca
 uniform float uFoco;          // 0 nítido .. 1 desfocado (escolha do modo)
 uniform vec3 uBgN,uBgD,uSfN,uSfD;
+#ifdef DOIS
+uniform sampler2D T2;uniform float uLod2;uniform vec4 uFoto2,uDiv;uniform vec2 uLum;uniform float uSuave; // a outra foto; a reta (normal, distância, maciez) e o brilho de cada lado
+vec4 FT;float LO,SD,LUM;bool B2;
+void mundo(vec2 p){SD=dot(uDiv.xy,p)-uDiv.z;B2=SD>0.;FT=B2?uFoto2:uFoto;LO=B2?uLod2:uLod;LUM=B2?uLum.y:uLum.x;}
+vec4 TX(vec2 uv,float l){return B2?textureLod(T2,uv,l):textureLod(T,uv,l);}
+#define TAM vec2(B2?textureSize(T2,0):textureSize(T,0))
+#else
+#define FT uFoto
+#define LO uLod
+#define TX(uv,l) textureLod(T,uv,l)
+#define TAM vec2(textureSize(T,0))
+#define mundo(p)
+#endif
 out vec4 o;
 float SS(float a,float b,float x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2.*x);}
 vec3 SS(float a,float b,vec3 x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2.*x);}
@@ -28,12 +44,12 @@ float qd(float x){return x*x;}
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 float luz(vec3 c){return dot(c,vec3(.25,.6,.15));}
-vec3 foto(vec2 uv,float l){vec3 c=textureLod(T,uv,l+uLod).rgb;return c*c;}
+vec3 foto(vec2 uv,float l){vec3 c=TX(uv,l+LO).rgb;return c*c;}
 /* ampliação bicúbica (Catmull-Rom em 5 leituras): foto menor que a tela mantém as bordas, em vez do borrado da ampliação comum */
-vec3 nitida(vec2 uv){vec2 n=vec2(textureSize(T,0)),s=uv*n,c=floor(s-.5)+.5,f=s-c;
+vec3 nitida(vec2 uv){vec2 n=TAM,s=uv*n,c=floor(s-.5)+.5,f=s-c;
   vec2 w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,m=(c+w2/w)/n,a=(c-1.)/n,b=(c+2.)/n;
-  vec4 r=vec4(textureLod(T,m,0.).rgb,1.)*w.x*w.y+vec4(textureLod(T,vec2(m.x,a.y),0.).rgb,1.)*w.x*w0.y+vec4(textureLod(T,vec2(m.x,b.y),0.).rgb,1.)*w.x*w3.y
-    +vec4(textureLod(T,vec2(a.x,m.y),0.).rgb,1.)*w0.x*w.y+vec4(textureLod(T,vec2(b.x,m.y),0.).rgb,1.)*w3.x*w.y;
+  vec4 r=vec4(TX(m,0.).rgb,1.)*w.x*w.y+vec4(TX(vec2(m.x,a.y),0.).rgb,1.)*w.x*w0.y+vec4(TX(vec2(m.x,b.y),0.).rgb,1.)*w.x*w3.y
+    +vec4(TX(vec2(a.x,m.y),0.).rgb,1.)*w0.x*w.y+vec4(TX(vec2(b.x,m.y),0.).rgb,1.)*w3.x*w.y;
   vec3 k=clamp(r.rgb/r.a,0.,1.);return k*k;}
 float dia(vec2 p){float r=length(p-uWipe.xy);return mix(uDia.x,uDia.y,SS(uWipe.z+40.,uWipe.z-140.,r));}
 /* cor crua do lugar em p: x fora da foto espelha e desfoca. Em cima e embaixo a foto se dissolve na própria cor da borda, muito
@@ -43,7 +59,7 @@ float naFaixa(float y){return (y-uFaixa.x)/(uFaixa.y-uFaixa.x);}
 float daFaixa(float y){return mix(uFaixa.x,uFaixa.y,y);}
 float pe(float y){return uBorda.y>0.?SS(1.-uBorda.y,1.+uBorda.y*.3,y):SS(1.,1.012,y);}
 vec3 lugar(vec2 p,float l,out float chao){
-  vec2 uv=(p-uFoto.xy)/uFoto.zw;float ox=max(max(-uv.x,uv.x-1.),0.);l+=SS(0.,.2,ox)*5.;
+  vec2 uv=(p-FT.xy)/FT.zw;float ox=max(max(-uv.x,uv.x-1.),0.);l+=SS(0.,.2,ox)*5.;
   float y=naFaixa(uv.y);chao=pe(y);float a=uBorda.x-y,b=y-1.+uBorda.y;kB=max(uBorda.x>0.?SS(0.,uBorda.x,a):step(y,0.),uBorda.y>0.?SS(0.,uBorda.y,b):step(1.,y));
   vec3 c=vec3(0);if(kB<1.)c=foto(clamp(uv,vec2(-9.,daFaixa(.004)),vec2(9.,daFaixa(.996))),l);cB=c;
   if(kB>0.){float v=daFaixa(a>0.?.07+a*.125:.93-max(b,0.)*.125);cB=vec3(0);
@@ -51,7 +67,7 @@ vec3 lugar(vec2 p,float l,out float chao){
     else{for(int i=-3;i<=3;i++){float x=float(i)*.067;cB+=foto(vec2(uv.x+x,v),6.4)*exp(-x*x/.0173);}cB/=3.445;}c=mix(c,cB,kB);}
   return c;}
 /* o que o cristal reflete: a foto ao redor dele, já desfocada (uma leitura só) */
-vec3 perto(vec2 p){return foto(clamp((p-uFoto.xy)/uFoto.zw,vec2(-9.,.01),vec2(9.,.99)),3.4);}
+vec3 perto(vec2 p){return foto(clamp((p-FT.xy)/FT.zw,vec2(-9.,.01),vec2(9.,.99)),3.4);}
 /* noite e dia do que não é foto: chão molhado e reflexos no cristal */
 vec3 clima(vec3 c,float D){float l=luz(c);float q=SS(.50,.95,c.r)*SS(.10,.42,c.r-c.b);
   vec3 n=pow(max(c,0.),vec3(1.12))*vec3(.25,.325,.35)+c*q*2.5;vec3 m=max(mix(vec3(l),c,1.20)*vec3(1.30,1.27,1.22),0.);return mix(n,m,D);}
@@ -89,23 +105,26 @@ vec4 sobre(vec3 B,vec3 S){B=clamp(sqrt(max(B,0.)),0.,1.);S=clamp(sqrt(max(S,0.))
   vec3 m=max((B-S)/max(B,.02),(S-B)/max(1.-B,.02));float a=clamp(max(max(m.r,m.g),m.b),0.,1.);if(a<.003)return vec4(0);
   return vec4(clamp(S-B*(1.-a),0.,a),a);}
 void main(){
-  vec2 p=vec2(gl_FragCoord.x,uRes.y*uK-gl_FragCoord.y)/uK,p0=p;
-  if(uVeu<=0.&&uModo!=1&&uOnda.w<=.001&&uRas<=.004&&uFarol.y<=.001&&length(p-uS.xy)>uSR*3.4&&(p.y<uFoto.y+uFoto.w*uFaixa.y-70.||abs(p.x-uS.x)>(uS.z*1.6+16.)*2.6)){o=vec4(0);return;}
+  vec2 p=vec2(gl_FragCoord.x,uRes.y*uK-gl_FragCoord.y)/uK,p0=p;mundo(p);
+  if(uVeu<=0.&&uModo!=1&&uOnda.w<=.001&&uRas<=.004&&uFarol.y<=.001&&length(p-uS.xy)>uSR*3.4&&(p.y<FT.y+FT.w*uFaixa.y-70.||abs(p.x-uS.x)>(uS.z*1.6+16.)*2.6)){o=vec4(0);return;}
   float D=dia(p),an=0.;
   if(uOnda.w>.001){an=exp(-qd((length(p-uOnda.xy)-uOnda.z)/26.))*uOnda.w;p+=normalize(p-uOnda.xy+.01)*an*-16.;}
-  float ch;vec2 uv=(p-uFoto.xy)/uFoto.zw;float uy=naFaixa(uv.y),sol=uFoto.y+uFoto.w*uFaixa.y;
+  float ch;vec2 uv=(p-FT.xy)/FT.zw;float uy=naFaixa(uv.y),sol=FT.y+FT.w*uFaixa.y;
   float vx=mix(SS(uClear.x,uClear.y,p.x),1.,uExp);
   float lente=0.;if(uLente>.001){lente=SS(1.,-1.,caixa(p,uWin,20.));vec2 wf=uWin.xy+uWin.zw-p;lente*=SS(0.,uWinF.x,wf.x)*SS(0.,uWinF.y,wf.y);}
   float des=max(uFoco*4.2,uLente*(1.-lente)*4.6)+SS(0.,.05,-uv.x)*(1.-uLente)*3.5; // a foto fica nítida inteira; só o espelhado fora dela desfoca
   vec3 cru;if(uModo==2&&uy<1.){ch=pe(uy);cru=texelFetch(uBase,ivec2(gl_FragCoord.xy),0).rgb;cru*=cru;}else{
   cru=lugar(p,des,ch);
   /* nitidez: devolve o detalhe que a ampliação da foto apaga; some onde a cena está desfocada */
-  float nit=uNit*SS(.5,.0,des);if(nit>.01&&uy<1.&&uy>.012&&uv.x>0.&&uv.x<1.){if(uLod<.01&&des<.01)cru=nitida(uv);vec3 a=sqrt(cru);a=max(a+clamp(a-sqrt(foto(uv,1.15)),-.12,.12)*nit,0.);cru=mix(a*a,cB,kB);}}
+  float nit=uNit*SS(.5,.0,des);if(nit>.01&&uy<1.&&uy>.012&&uv.x>0.&&uv.x<1.){if(LO<.01&&des<.01)cru=nitida(uv);vec3 a=sqrt(cru);a=max(a+clamp(a-sqrt(foto(uv,1.15)),-.12,.12)*nit,0.);cru=mix(a*a,cB,kB);}}
   if(uModo==1){o=vec4(sqrt(cru),1.);return;}
   /* A foto do motorista aparece como ele anexou, só um pouco mais escura (o mesmo tanto da página) para a estrela se destacar.
      O clima da cena só entra no chão, logo abaixo dela. */
   cru*=mix(uRev.w,1.,SS(uRev.z+30.,uRev.z-190.,length(p-uRev.xy)));
   float solo=max(ch,SS(sol-90.,sol,p.y)*(1.-uExp));
+#ifdef DOIS
+  cru*=LUM*LUM*mix(.05,1.,SS(0.,SD<0.?uSuave:uDiv.w,abs(SD))); // perto da reta os dois lados escurecem
+#endif
   vec3 c=cru,lz=vec3(0);if(solo>0.)c=mix(cru,clima(cru,D),solo);c*=mix(SOMBRA*SOMBRA,1.,ch);c=mix(c,mix(uBgN,uBgD,D),uNeb);cru*=1.-uNeb; // lz: só a luz da estrela e dos faróis
   float mol;
   vec3 bg=mix(uBgN,uBgD,D);
@@ -114,12 +133,15 @@ void main(){
   float at=uSR*uSR/(ds*ds*1.0+uSR*uSR*.12);at*=SS(uSR*3.4,uSR*.6,ds);
   float for_=uSI*(1.-ch*.75)*mix(1.,.10,D);
   if(at*for_>.004){vec3 N=vec3(0,0,1);if(des<2.&&uCorre<.5){ // desfocada ou correndo, a foto não tem relevo que se perceba
-  vec2 e=vec2(2.2/uFoto.z,0);float l0=max(1.,des);
+  vec2 e=vec2(2.2/FT.z,0);float l0=max(1.,des);
   float gx=luz(foto(clamp(uv+e.xy,0.,1.),l0))-luz(foto(clamp(uv-e.xy,0.,1.),l0)),gy=luz(foto(clamp(uv+e.yx*2.1,0.,1.),l0))-luz(foto(clamp(uv-e.yx*2.1,0.,1.),l0));
   N=normalize(vec3(-gx*2.6,-gy*2.6,1.));}
   float df=max(dot(N,L),0.),sp=pow(max(dot(reflect(-L,N),vec3(0,0,1)),0.),22.);
   vec3 cor=mix(mix(vec3(.62,1.,.96),vec3(1.,.74,.44),uAmb),vec3(1.,1.,.98),uExp*.75);
   lz+=cru*cor*df*at*for_*.36+cor*sp*at*for_*.035*(.3+luz(cru));}
+#ifdef DOIS
+  lz+=vec3(.10,.89,.86)*exp(-abs(SD)/1.1)*min(at,2.5)*uSI*.16; // a reta acende perto da estrela
+#endif
   /* faróis varrendo a cena na partida */
   if(uFarol.y>.001){float fx=p.x-uFarol.x;float fa=SS(0.,-90.,fx)*uFarol.y,fb=exp(-qd(fx/70.))*uFarol.y;
   lz+=cru*(fa*.34+fb*.55)*mix(1.,.25,D)*(1.-ch*.5)+tom(vec3(.55,1.,.97))*fb*.05;}
@@ -132,7 +154,7 @@ void main(){
   /* de dia o chão continua por baixo do texto, como à noite: em vez de sumir, ele clareia (o texto é escuro) */
   vD=D;vBg=bg;vLen=lente;vFim=mix(SS(uClear.z,sol-4.,p.y),1.,uExp);vVis=mix(mix(.10,1.,vx),1.,uExp);vEsc=step(uClear.w,0.);float dt=D*(1.-vEsc);
   vLei=SS(uTxt-mix(70.,64.,vEsc),uTxt+mix(8.,44.,vEsc),p.y)*D*(1.-uExp)*(1.-uLente);
-  float ini=(1.-uLente)*max(uFoto.y+uFoto.w*uFaixa.x-45.,0.),alto=clamp(1.-(p.y-ini)/max(abs(uClear.w)*mix(mix(1.5,1.75,vEsc),1.3,dt)-ini,60.),0.,1.);vTopo=alto*alto*(3.-2.*alto)*mix(.93,.92,min(uFoco*3.2,1.))*(1.-uExp*.45)*(1.-lente);
+  float ini=(1.-uLente)*max(FT.y+FT.w*uFaixa.x-45.,0.),alto=clamp(1.-(p.y-ini)/max(abs(uClear.w)*mix(mix(1.5,1.75,vEsc),1.3,dt)-ini,60.),0.,1.);vTopo=alto*alto*(3.-2.*alto)*mix(.93,.92,min(uFoco*3.2,1.))*(1.-uExp*.45)*(1.-lente);
   vPe=1.-.48*SS(uTxt+8.,uTxt+64.,p.y)*(1.-D)*(1.-uExp)*(1.-uFoco);
   vec3 B=uVeu<1.?veus(c):vec3(0),S;c=veus(c+lz);S=c;
   /* rastro */
@@ -189,7 +211,7 @@ vec3 ceu(vec3 d,vec2 p){ /* d em espaço da tela: x direita, y cima, z para dent
 void main(){
   vec2 px=vec2(gl_FragCoord.x,uRes.y*uK-gl_FragCoord.y)/uK;vec2 p=(px-uC)/uR;p.y=-p.y;
   if(uEspelho>.5){p.y=-p.y;p.x+=(ns(vec2(p.x*3.,px.y*.13-uTime*1.4))-.5)*.16*(1.+p.y*-.4);}
-  Dg=dia(uC);float len=length(p);
+  Dg=dia(uC);mundo(uC);float len=length(p);
   if(len>4.){o=vec4(0);return;}
   /* o cristal cabe numa esfera: fora dela só há anéis e brilho, e os raios nem são calculados */
   float esf=1.03*(1.+uAbre);bool dentro=len<esf*6./sqrt(36.-esf*esf);
@@ -263,10 +285,16 @@ export type GuideFrame = {
   amb?: number;
   /** Névoa da cor da página sobre a foto, de 0 a 1. */
   neb?: number;
+  /** Dois mundos (`split`): a outra foto na tela; a reta (normal, distância, maciez do lado dela); o brilho de cada lado; a maciez do lado da primeira. */
+  foto2?: number[]; div?: number[]; lum?: number[]; soft?: number;
+  /** Desenhado entre as fotos e a estrela. */
+  middle?: () => void;
 };
 export type GuideScene = {
   /** Troca a foto. Vai para a placa em faixas, uma por vez, e só aparece quando está inteira. `false`: outra foto chegou antes. */
   photo: (image: GuidePhoto) => Promise<boolean>;
+  /** A foto do outro mundo (`split`). */
+  second: (image: GuidePhoto) => Promise<boolean>;
   /** A foto que está na cena continua: descarta outra que ainda estivesse a caminho. */
   keep: () => void;
   size: (width: number, height: number) => void;
@@ -294,8 +322,8 @@ const INTEIRA = [0, 0, 1e4, 1];
 const STRIP = 128;
 
 /** Prepara a cena. Devolve null quando o aparelho não tem WebGL2 ou recusa os sombreadores (a tela fica na versão em HTML). */
-export async function createGuideScene(canvas: HTMLCanvasElement): Promise<GuideScene | null> {
-  const gl = canvas.getContext("webgl2", { alpha: true, antialias: false, powerPreference: "high-performance" });
+export async function createGuideScene(canvas: HTMLCanvasElement, { split = false } = {}): Promise<GuideScene | null> {
+  const gl = canvas.getContext("webgl2", { alpha: true, antialias: split, powerPreference: "high-performance" });
   if (!gl) return null;
   const parallel = gl.getExtension("KHR_parallel_shader_compile");
   const start = (fs: string) => {
@@ -308,7 +336,8 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
     gl.bindAttribLocation(pr, 0, "a"); gl.linkProgram(pr);
     return { pr, shaders };
   };
-  const started = [start(FS_MUNDO), start(FS_ESTRELA)];
+  const worlds = (fs: string) => split ? fs.replace("\n", "\n#define DOIS\n") : fs;
+  const started = [start(worlds(FS_MUNDO)), start(worlds(FS_ESTRELA))];
   if (parallel) {
     for (let tries = 0; tries < 600; tries++) {
       if (gl.isContextLost()) return null;
@@ -336,7 +365,7 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   let texture = gl.createTexture();
-  let photoWidth = 1, upload = 0;
+  let photoWidth = 1, upload = 0, otherUpload = 0, other: WebGLTexture | null = null, otherWidth = 1;
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([20, 26, 27, 255]));
 
@@ -345,7 +374,7 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
   const base = gl.createTexture(), target = gl.createFramebuffer();
   let baseKey = "", lastKey = "", photoVersion = 0, baseSize = "";
   const still = (s: GuideFrame) => {
-    const key = s.onda[3] > .001 ? "" : [canvas.width, canvas.height, photoVersion, s.lente, s.foco, ...s.borda, ...s.faixa.map(v => v * 40), ...s.foto, ...s.win, ...s.winF].map(v => Math.round(v * 200)).join();
+    const key = s.onda[3] > .001 ? "" : [canvas.width, canvas.height, photoVersion, s.lente, s.foco, ...s.borda, ...s.faixa.map(v => v * 40), ...s.foto, ...(split ? [...s.foto2!, ...s.div!, ...s.lum!] : []), ...s.win, ...s.winF].map(v => Math.round(v * 200)).join();
     const same = Boolean(key) && key === lastKey; lastKey = key;
     if (!same) return 0;
     if (key === baseKey) return 2;
@@ -377,31 +406,48 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
     gl.uniform2f(u.uRes, s.w, s.h); gl.uniform1f(u.uK, s.k); gl.uniform1f(u.uTime, s.t); gl.uniform4fv(u.uFoto, s.foto); gl.uniform2f(u.uBorda, s.borda[0], s.borda[1]); gl.uniform2f(u.uFaixa, s.faixa[0], s.faixa[1]); gl.uniform1f(u.uCorre, +s.corre);
     gl.uniform1f(u.uLod, Math.max(0, Math.log2(photoWidth / (s.foto[2] * s.k)) - .35));
     gl.uniform2fv(u.uDia, s.dia); gl.uniform3fv(u.uWipe, s.wipe);
+    if (split) { gl.uniform4fv(u.uFoto2, s.foto2!); gl.uniform4fv(u.uDiv, s.div!); gl.uniform2fv(u.uLum, s.lum!); gl.uniform1f(u.uSuave, s.soft!); gl.uniform1i(u.T2, 2); gl.uniform1f(u.uLod2, Math.max(0, Math.log2(otherWidth / (s.foto2![2] * s.k)) - .35)); }
     for (const name in COLORS) if (u[name]) gl.uniform3fv(u[name], COLORS[name]);
     if (u.uClear) gl.uniform4fv(u.uClear, s.clear);
     if (u.uFoco) gl.uniform1f(u.uFoco, s.foco);
   };
+  /** Manda uma foto para a placa. De uma vez, uma foto grande parava a tela por mais de 100 ms; em faixas, cada pedaço cabe folgado em um quadro. */
+  const send = async (image: GuidePhoto, wanted: () => boolean) => {
+    const { width, height } = image, next = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, next);
+    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(width, height))) + 1, gl.RGBA8, width, height);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    for (let y = 0; y < height; y += STRIP) {
+      if (y) await new Promise(resolve => window.setTimeout(resolve, 8));
+      if (!wanted() || gl.isContextLost()) { gl.deleteTexture(next); if ("close" in image) image.close(); return null; }
+      const rows = Math.min(STRIP, height - y);
+      gl.bindTexture(gl.TEXTURE_2D, next); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, width, rows, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); gl.bindTexture(gl.TEXTURE_2D, texture);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, next);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    return next;
+  };
   return {
     async photo(image) {
-      const mine = ++upload, { width, height } = image, next = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, next);
-      gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(width, height))) + 1, gl.RGBA8, width, height);
-      // De uma vez, uma foto grande parava a tela por mais de 100 ms. Em faixas, cada pedaço cabe folgado em um quadro.
-      for (let y = 0; y < height; y += STRIP) {
-        if (y) await new Promise(resolve => window.setTimeout(resolve, 8));
-        if (mine !== upload || gl.isContextLost()) { gl.deleteTexture(next); if ("close" in image) image.close(); return false; }
-        const rows = Math.min(STRIP, height - y);
-        gl.bindTexture(gl.TEXTURE_2D, next); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, width, rows, gl.RGBA, gl.UNSIGNED_BYTE, image);
-        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); gl.bindTexture(gl.TEXTURE_2D, texture);
-      }
-      gl.bindTexture(gl.TEXTURE_2D, next);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
+      const mine = ++upload, width = image.width, next = await send(image, () => mine === upload);
+      if (!next) return false;
       gl.deleteTexture(texture); texture = next; photoWidth = width; photoVersion++;
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      if ("close" in image) image.close();
+      return true;
+    },
+    async second(image) {
+      const mine = ++otherUpload, width = image.width, next = await send(image, () => mine === otherUpload);
+      if (!next) return false;
+      gl.deleteTexture(other); other = next; otherWidth = width; photoVersion++;
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, other); gl.activeTexture(gl.TEXTURE0);
       if ("close" in image) image.close();
       return true;
     },
@@ -447,6 +493,7 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
       gl.uniform4fv(u.uOnda, s.onda); gl.uniform2fv(u.uFarol, s.farol); gl.uniform1f(u.uEst, s.vel); gl.uniform1f(u.uExp, s.exp); gl.uniform1f(u.uVeu, s.veu); gl.uniform4fv(u.uRev, s.rev || INTEIRA); gl.uniform1f(u.uNeb, s.neb || 0); gl.uniform3fv(u.uTr, s.tr);
       gl.uniform1i(u.uBase, 1); gl.uniform1i(u.uModo, still(s));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      s.middle?.();
 
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       common(star, s);
@@ -471,7 +518,7 @@ export async function createGuideScene(canvas: HTMLCanvasElement): Promise<Guide
       if (!fence) { fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); sent = performance.now(); gl.flush(); }
     },
     destroy() {
-      gl.deleteTexture(texture); gl.deleteTexture(base); gl.deleteFramebuffer(target); gl.deleteBuffer(quad);
+      gl.deleteTexture(texture); gl.deleteTexture(other); gl.deleteTexture(base); gl.deleteFramebuffer(target); gl.deleteBuffer(quad);
       programs.forEach(({ pr }) => gl.deleteProgram(pr));
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     },

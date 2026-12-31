@@ -43,6 +43,10 @@
       "driver-guide",
       "driver-guide-actions",
       "driver-guide-adjust",
+      "entry-ui",
+      "entry-ui-actions",
+      "page-opening",
+      "traffic-lanes",
       "operation-arrival",
       "operation-arrival-cases",
       "operation-arrival-actions",
@@ -119,6 +123,10 @@
       "driver-guide",
       "driver-guide-actions",
       "driver-guide-adjust",
+      "entry-ui",
+      "entry-ui-actions",
+      "page-opening",
+      "traffic-lanes",
       "operation-arrival",
       "operation-arrival-cases",
       "operation-arrival-actions",
@@ -238,6 +246,10 @@
       "driver-guide",
       "driver-guide-actions",
       "driver-guide-adjust",
+      "entry-ui",
+      "entry-ui-actions",
+      "page-opening",
+      "traffic-lanes",
       "operation-arrival",
       "operation-arrival-cases",
       "operation-arrival-actions",
@@ -1122,6 +1134,40 @@
         "--import",
         "tsx",
         "scripts/test-saved-rows.mts"
+      ],
+      "timeoutMs": 120000
+    },
+    "entry-ui": {
+      "label": "Entrada (Acesso e Selecionar perfil): três formatos, claro/escuro, com e sem WebGL",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-entry-ui.mjs",
+        "telas"
+      ],
+      "timeoutMs": 600000
+    },
+    "entry-ui-actions": {
+      "label": "Entrada: cada botão, a foto do veículo da pessoa e a página aberta no próprio toque",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-entry-ui.mjs",
+        "acoes"
+      ],
+      "timeoutMs": 240000
+    },
+    "page-opening": {
+      "label": "Abertura suave das páginas: sem atrasar toques, sem mexer no layout e sem repetir no arraste",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-page-opening-ui.mjs"
+      ],
+      "timeoutMs": 120000
+    },
+    "traffic-lanes": {
+      "label": "Tráfego 3D: ninguém encosta, invade a mão contrária ou sai da pista",
+      "kind": "controlled",
+      "args": [
+        "scripts/test-traffic-lanes.mjs"
       ],
       "timeoutMs": 120000
     },

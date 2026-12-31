@@ -61,7 +61,7 @@ const checks = [
   ],
   [
     "protected navigation still uses membership company id",
-    selectProfile.includes('handleSelect("driver", activeCompany!.companyId)'),
+    selectProfile.includes('handleSelect(role, activeCompany!.companyId)'),
   ],
 ];
 

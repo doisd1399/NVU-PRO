@@ -1,0 +1,104 @@
+/**
+ * Medidas das telas de entrada (Acesso e Selecionar perfil). Tudo é desenhado num quadro de tamanho confortável e o quadro inteiro
+ * acompanha a janela: `v` em pé, `h` celular deitado, `d` computador e tablet deitado. As contas são puras, sem página.
+ */
+export type EntryFormat = "v" | "h" | "d";
+export type EntrySide = "admin" | "driver";
+export type EntryFrame = { format: EntryFormat; w: number; h: number; /** quanto o quadro é ampliado na janela */ z: number };
+export type Rect = [number, number, number, number];
+
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+export function entryFrame(width: number, height: number): EntryFrame {
+  const W = Math.max(1, width), H = Math.max(1, height), format: EntryFormat = W < H ? "v" : H < 560 ? "h" : "d";
+  const z = format === "v" ? W > 520 ? Math.max(1, Math.min(W / 520, H / 660)) : Math.min(1, H / 640, W / 372)
+    : format === "h" ? Math.min(H / 412, W / 760) : Math.min(H / 810, W / 1180);
+  return { format, w: W / z, h: H / z, z };
+}
+
+/** Onde a divisa entre os dois mundos fica com a tela em repouso. */
+export const seam = (f: EntryFrame) => f.format === "v" ? f.h * .5 : f.w * .5;
+
+/** Área de toque de cada perfil e o lugar do texto nela. `base`: o que fica livre embaixo (barra do sistema). */
+export function sideBoxes(f: EntryFrame, sides: Record<EntrySide, boolean>, base = 0) {
+  const v = f.format === "v", d = f.format === "d", q = seam(f), W = f.w, H = f.h - base, only = !(sides.admin && sides.driver);
+  type Box = { zone: Record<string, number | string>; text: Record<string, number> };
+  if (v) return {
+    admin: { zone: { top: 160, height: only ? H - 220 : q - 160 }, text: { left: 24, bottom: only ? 14 : 42 } } as Box,
+    driver: { zone: { top: only ? 160 : q + 34, height: H - 60 - (only ? 160 : q + 34) }, text: { left: 24, bottom: 8 } } as Box,
+  };
+  const top = d ? 200 : 66, foot = d ? 64 : 42, x = d ? W * .05 : 34, height = H - top - foot, bottom = d ? 22 : 8;
+  return {
+    admin: { zone: { top, height, width: only ? W : q - 10 }, text: { left: x, bottom } } as Box,
+    driver: { zone: { top, height, left: only ? 0 : q, width: only ? W : W - q }, text: { left: only ? x : d ? -6 : 4, bottom } } as Box,
+  };
+}
+
+/** A foto do veículo num dos enquadramentos: `cx`, `cy` é o ponto dela que fica no centro. */
+function photoBox(f: EntryFrame, aspect: number, center: [number, number], height: number, x: number, y: number): Rect {
+  const w = Math.max(height * aspect, f.format === "v" ? f.w * 1.15 : f.w * .7), h = w / aspect, left = x - w * center[0];
+  // Foto alta (tirada em pé): ela passa do espaço, então o meio dela fica no meio dele.
+  const top = h > height * 1.02 ? clamp(y + height / 2 - h * center[1], y + height - h, y) : y;
+  return [f.format === "v" ? clamp(left, f.w - w, 0) : Math.max(left, f.w - w), top, w, h];
+}
+
+export type EntryPose = {
+  /** as duas imagens na tela */ road: Rect; truck: Rect; /** por onde passa a divisa */ axis: number;
+  /** brilho de cada lado */ lum: [number, number];
+  star: { x: number; y: number; r: number; luz: number; alc: number; aneis: number; abre: number };
+  /** unidade da estrela no formato */ unit: number;
+};
+export type EntryView = { screen: "acesso" | "perfis" | "abrindo"; options: boolean; sides: Record<EntrySide, boolean>; current: EntrySide | ""; focus: EntrySide | ""; chosen: EntrySide | "" };
+
+/** A paisagem inteira, como no Acesso. */
+export function wideRoad(f: EntryFrame): Rect {
+  const v = f.format === "v", k = v ? Math.max(f.w / 900, f.h / 1900) * 1.1 : Math.max(f.w * 1.11 / 1700, f.h * 1.12 / 980), w = (v ? 900 : 1700) * k, h = (v ? 1900 : 980) * k;
+  return v ? [(f.w - w) / 2, -f.h * .06, w, h] : [0, f.format === "d" ? -34 : -30, w, h];
+}
+
+/** Para cada momento: enquadramento dos dois mundos, posição da divisa, brilho de cada lado e a estrela. */
+export function entryPose(f: EntryFrame, view: EntryView, aspect: number, center: [number, number]): EntryPose {
+  const { w: W, h: H } = f, v = f.format === "v", d = f.format === "d", unit = v ? 1 : d ? 1.5 : .8, q = seam(f);
+  const only = !(view.sides.admin && view.sides.driver), away = v ? H * .32 : W * .28, road = wideRoad(f), [, , iw, ih] = road;
+  const box = (height: number, x: number, y: number) => photoBox(f, aspect, center, height, x, y);
+  const open = v ? box(H * .62, W * .5, H * .165) : box(H * 1.06, W * .53, -H * .02), half = v ? box(H * .455, W * .5, H * .455) : box(H * .9, W * .755, H * .03);
+  const far = q + (v ? H * .5 : W * .5) + away;
+  if (view.screen === "acesso") {
+    const sky = v ? [.503 * iw + road[0], road[1] + .21 * ih] : [.512 * iw, road[1] + .215 * ih];
+    return { road, truck: [half[0], half[1] + (v ? away : 0), half[2], half[3]], axis: far, lum: [1, .7], unit,
+      star: { x: sky[0], y: sky[1], r: (view.options ? 47 : 41) * unit, luz: 1.15, alc: v ? 250 : 260 * unit, aneis: 1, abre: view.options ? .13 : 0 } };
+  }
+  if (view.screen === "abrindo") return { road, truck: open, axis: view.chosen === "driver" ? -away : far, lum: [1, 1], unit,
+    star: { x: W / 2, y: H * (v ? .42 : .45), r: 52 * unit, luz: 2.6, alc: 330 * unit, aneis: 0, abre: 0 } };
+  const near: Rect = v ? [W * .5 - .42 * iw * 1.5, H * .28 - .54 * ih * 1.5, iw * 1.5, ih * 1.5] : (w => [W * .25 - .575 * w, H + 6 - w * 980 / 1700, w, w * 980 / 1700] as Rect)(W * 1.25);
+  // Só um perfil nesta empresa: o mundo dele ocupa a tela.
+  if (only) {
+    const boss = view.sides.admin, sky = v ? [.503 * iw + road[0], road[1] + .21 * ih] : [.512 * iw, road[1] + .215 * ih];
+    return { road, truck: open, axis: boss ? far : -away, lum: [1.05, .95], unit,
+      star: { x: boss ? sky[0] : v ? W * .82 : W * .63, y: boss ? sky[1] + (v ? H * .05 : 0) : v ? H * .23 : H * .21, r: (boss ? 30 : 23) * unit, luz: 1.35, alc: v ? 190 : 170 * unit, aneis: view.focus ? 1 : .55, abre: 0 } };
+  }
+  const side = view.focus || view.current, at = v ? [[W * .85, q - 26], [W * .85, q - 12]] : [[q - H * .06, H * .36], [q + H * .1, H * .3]];
+  let p = view.focus && v ? view.focus === "admin" ? [W * .8, H * .315] : [W * .84, q + 8] : side ? at[+(side === "driver")] : [mix(at[0][0], at[1][0], .5), mix(at[0][1], at[1][1], .5)];
+  if (view.focus && !v) p = [p[0] + (view.focus === "admin" ? 1 : -1) * W * .035, p[1]];
+  return { road: near, truck: half, axis: q + (view.focus ? (view.focus === "admin" ? 1 : -1) * (v ? 34 : W * .035) : 0), unit,
+    lum: [v ? side === "admin" ? 1.12 : .88 : side === "admin" ? 1.4 : 1.16, side === "driver" ? .95 : .7],
+    star: { x: p[0], y: p[1], r: (view.focus ? 27 : 23) * unit, luz: view.focus === "admin" ? 1.9 : view.focus ? 1.5 : 1.35, alc: v ? 190 : 170 * unit, aneis: view.focus ? 1 : .55, abre: 0 } };
+}
+
+/** A reta que separa os dois mundos: normal e distância. */
+export function divider(f: EntryFrame, axis: number): [number, number, number] {
+  const n = f.format === "v" ? [.16, 1] : [1, .2], size = Math.hypot(n[0], n[1]), c = f.format === "v" ? [f.w / 2, axis] : [axis, f.h / 2];
+  return [n[0] / size, n[1] / size, (n[0] * c[0] + n[1] * c[1]) / size];
+}
+
+/* A pista da serra, de quem olha até o passo entre as montanhas (medida na imagem). */
+const PATH = {
+  v: [[.87, 1.02], [.86, .89], [.79, .78], [.65, .715], [.42, .655], [.21, .625], [.06, .585], [.13, .543], [.33, .52], [.57, .5], [.735, .471], [.65, .443], [.5, .425], [.49, .40]],
+  h: [[.99, 1.02], [.8, .93], [.69, .886], [.58, .83], [.46, .77], [.405, .715], [.46, .665], [.58, .63], [.665, .6], [.67, .57], [.62, .55], [.54, .535], [.51, .49], [.512, .40]],
+};
+export function onRoad(f: EntryFrame, t: number): [number, number] {
+  const p = PATH[f.format === "v" ? "v" : "h"], b = wideRoad(f), k = clamp(t) * (p.length - 1), n = Math.min(p.length - 2, Math.floor(k)), u = k - n;
+  const g = (c: number) => { const a = p[Math.max(0, n - 1)][c], m = p[n][c], d = p[n + 1][c], e = p[Math.min(p.length - 1, n + 2)][c]; return .5 * (2 * m + (d - a) * u + (2 * a - 5 * m + 4 * d - e) * u * u + (3 * m - a - 3 * d + e) * u * u * u); };
+  return [b[0] + g(0) * b[2], b[1] + g(1) * b[3]];
+}

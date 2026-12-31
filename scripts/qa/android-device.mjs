@@ -174,14 +174,14 @@ async function openAndVerify(name,restart){
 
   // A primeira rota do app é a tela inicial de acesso. O botão Google
   // pertence à rota /login e só aparece depois de tocar em "Fazer Login".
-  let xml=await waitForTexts('home-window',['Acesse sua conta','Fazer Login','Quero me inscrever']);
-  fs.writeFileSync(path.join(dir,name+'-home-verified.txt'),'visibleText=Acesse sua conta; Fazer Login; Quero me inscrever');
+  let xml=await waitForTexts('home-window',['Gestão Operacional de Logística','Fazer Login','Quero me inscrever']);
+  fs.writeFileSync(path.join(dir,name+'-home-verified.txt'),'visibleText=Gestão Operacional de Logística; Fazer Login; Quero me inscrever');
   tapText(xml,'Fazer Login');
   xml=await waitForTexts('login-window',['Fazer Login','Entrar com Google','Voltar']);
   fs.writeFileSync(path.join(dir,name+'-login-verified.txt'),'visibleText=Fazer Login; Entrar com Google; Voltar');
   tapText(xml,'Voltar');
-  xml=await waitForTexts('return-window',['Acesse sua conta','Fazer Login','Quero me inscrever']);
-  fs.writeFileSync(path.join(dir,name+'-return-verified.txt'),'visibleText=Acesse sua conta; Fazer Login; Quero me inscrever');
+  xml=await waitForTexts('return-window',['Gestão Operacional de Logística','Fazer Login','Quero me inscrever']);
+  fs.writeFileSync(path.join(dir,name+'-return-verified.txt'),'visibleText=Gestão Operacional de Logística; Fazer Login; Quero me inscrever');
 
   let currentPid='';
   try{currentPid=adbCall(['shell','pidof',pkg]).trim();}catch{}

@@ -4,16 +4,16 @@ import { useSessionStore } from "../context/AppContext";
 import { useCompanyStore } from "../context/CompanyContext";
 import { resolveProfilePhoto } from "../lib/resolveProfilePhoto";
 import {
-  ChevronRight,
-  ShieldCheck,
   Building2,
-  ChevronDown,
-  Check,
-  Truck,
-  Briefcase,
   ClipboardClock,
   ArrowLeft,
 } from "lucide-react";
+import { EntryStage } from "../components/entry/EntryStage";
+import { EntryIcon } from "../components/entry/EntryIcons";
+import { entryFrame, sideBoxes } from "../components/entry/layout";
+import { useEntryVehicle } from "../components/entry/useEntryVehicle";
+import { openEntrySide } from "../components/entry/world";
+import { BackClose } from "../components/common/BackStep";
 import { StableImage } from "../components/common/StableImage";
 import { preloadRoute } from "../lib/routePreload";
 import { markProfilePerf } from "../lib/profilePerformanceTelemetry";
@@ -127,14 +127,14 @@ const PendingApplicationsAccess = React.memo(function PendingApplicationsAccess(
         type="button"
         onPointerDown={openPanel}
         onKeyDown={handleOpenKeyDown}
-        className="absolute -top-3 right-0 z-20 w-11 h-11 inline-flex items-center justify-center text-amber-600 dark:text-amber-300 hover:text-amber-700 dark:hover:text-amber-200 bg-white dark:bg-nvu-surface border border-amber-200 dark:border-amber-500/30 rounded-full shadow-sm touch-manipulation select-none"
+        className="en-pd select-none"
         title="Inscrições e cadastros pendentes"
-        aria-label={`Abrir ${applications.length} solicitação${applications.length > 1 ? "ões" : ""} pendente${applications.length > 1 ? "s" : ""}`}
+        aria-label={`Abrir ${applications.length} ${applications.length > 1 ? "solicitações" : "solicitação"} pendente${applications.length > 1 ? "s" : ""}`}
       >
-        <ClipboardClock size={16} />
-        <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center border-2 border-slate-50 dark:border-nvu-page">
+        <EntryIcon name="pend" size={25} />
+        <b>
           {applications.length > 9 ? "9+" : applications.length}
-        </span>
+        </b>
       </button>
 
       <dialog
@@ -212,6 +212,8 @@ export default function SelectProfile() {
   const [isSelectorOpen, setIsSelectorOpen] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [profileActionError, setProfileActionError] = useState("");
+  const [focusedSide, setFocusedSide] = useState<"admin" | "driver" | "">("");
+  const [place, setPlace] = useState(() => ({ frame: entryFrame(window.innerWidth, window.innerHeight), safe: { top: 0, bottom: 0, left: 0, right: 0 } }));
   const switchingRoleRef = useRef(false);
 
   useEffect(() => {
@@ -289,6 +291,7 @@ export default function SelectProfile() {
   const activeCompany = availableCompanies.find(
     (c) => c.companyId === String(selectedCompanyId || "").trim(),
   );
+  useEntryVehicle(currentUser?.id, activeCompany?.companyId || "");
   const activeCompanyIsCurrent =
     Boolean(activeCompany) &&
     String(activeCompanyId || "").trim() === activeCompany?.companyId;
@@ -417,6 +420,7 @@ export default function SelectProfile() {
       return;
     }
     markProfilePerf("T0_SELECT_PROFILE", { route: profile.destination, role });
+    if (profileIndex.status === "ready" && profile.valid) openEntrySide(role);
     commitProfileNavigation(profile);
   };
 
@@ -641,11 +645,44 @@ export default function SelectProfile() {
     );
   }
 
+  const sides = { admin: !activeCompany || profilesToSelect.includes("admin"), driver: !activeCompany || profilesToSelect.includes("driver") };
+  const boxes = sideBoxes(place.frame, sides, place.safe.bottom);
+  const isCurrent = (role: "admin" | "driver") => activeRole === role && activeCompanyIsCurrent;
+  const zone = (role: "admin" | "driver") => ({
+    type: "button" as const,
+    className: `en-zn ${role === "admin" ? "en-admin" : "en-motorista"}${sides.admin && sides.driver ? "" : " so"}${focusedSide === role ? " foco" : ""}`,
+    style: boxes[role].zone,
+    onPointerEnter: (event: React.PointerEvent) => { if (event.pointerType === "mouse") setFocusedSide(role); },
+    onPointerLeave: () => setFocusedSide(""),
+    onPointerCancel: () => setFocusedSide(""),
+    onClick: () => handleSelect(role, activeCompany!.companyId),
+  });
+  const companyLogo = allCompanies.find((company) => company.id === activeCompany?.companyId)?.logoUrl;
+  const driverPhoto = resolveProfilePhoto(currentUser);
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-nvu-page flex flex-col items-center justify-center p-4 sm:p-6 font-sans selection:bg-blue-100 dark:selection:bg-nvu-accent-soft dark:selection:text-nvu-text">
-      <div className="w-full max-w-[420px] flex flex-col relative z-10">
-        {/* Header Section */}
-        <div className="text-center mb-8 relative">
+    <EntryStage
+      view={{ screen: "perfis", options: false, sides, current: isCurrent("admin") ? "admin" : isCurrent("driver") ? "driver" : "", focus: focusedSide, chosen: "" }}
+      onPlace={setPlace}
+    >
+      <section className="en-tela en-perfis" aria-label="Selecionar perfil">
+        <div className="en-cb">
+          <div className="en-vo">
+            <button type="button" className="en-ib" onClick={handleBackToStart} aria-label="Voltar"><EntryIcon name="voltar" size={22} /></button>
+            <p className="en-ola">Bem-vindo(a) de volta</p>
+          </div>
+          <h1>Selecionar Perfil</h1>
+          {availableCompanies.length > 1 && (
+            <button type="button" className="en-emp" aria-haspopup="dialog" aria-expanded={isSelectorOpen} onClick={() => setIsSelectorOpen(true)}>
+              <EntryIcon name="predio" size={19} /><span>{activeCompany?.companyName}</span><EntryIcon name="baixo" size={17} />
+            </button>
+          )}
+          {profileHydrationPending && (
+            <p role="status" className="en-aviso">
+              Seus perfis preservados estão visíveis. A autorização será confirmada em segundo plano antes da abertura.
+            </p>
+          )}
+          {profileActionError && <p role="alert" className="en-aviso">{profileActionError}</p>}
           {pendingAccessReady && (
             <PendingApplicationsAccess
               applications={pendingApplications}
@@ -653,214 +690,79 @@ export default function SelectProfile() {
               companies={pendingApplicationCompanies}
             />
           )}
-          {profileHydrationPending && (
-            <p
-              role="status"
-              className="mb-3 text-center text-xs font-medium text-slate-500 dark:text-nvu-muted"
-            >
-              Seus perfis preservados estão visíveis. A autorização será confirmada em segundo plano antes da abertura.
-            </p>
-          )}
-          {profileActionError && (
-            <p
-              role="alert"
-              className="mb-3 text-center text-xs font-medium text-amber-700 dark:text-amber-300"
-            >
-              {profileActionError}
-            </p>
-          )}
-          <p className="text-slate-500 dark:text-nvu-muted text-[13px] font-medium mb-1.5 opacity-80 uppercase tracking-wider">
-            Bem-vindo(a) de volta
-          </p>
-          <h1 className="nvu-rota-title text-2xl sm:text-[26px] font-semibold text-slate-900 dark:text-nvu-text tracking-tight">
-            Selecionar Perfil
-          </h1>
         </div>
 
-        {/* Company Selector Area */}
-        {availableCompanies.length > 1 && (
-          <div className="flex justify-center mb-6 relative z-50">
-            <button
-              onClick={() => setIsSelectorOpen(!isSelectorOpen)}
-              className="flex items-center gap-2.5 px-4 py-2 bg-white dark:bg-nvu-surface border border-slate-200 dark:border-nvu-line rounded-full shadow-sm hover:border-slate-300 dark:hover:border-nvu-accent/60 transition-all focus:outline-none focus:ring-2 focus:ring-slate-200 dark:focus:ring-nvu-accent/60"
-            >
-              <Building2
-                size={16}
-                className="text-slate-400 text-opacity-80 dark:text-nvu-muted"
-              />
-              <span className="text-[14px] font-medium text-slate-700 dark:text-nvu-text truncate max-w-[240px] sm:max-w-[280px]">
-                {activeCompany?.companyName}
+        {profilesToSelect.includes("admin") && (
+          <button
+            {...zone("admin")}
+            onPointerDown={() => { setFocusedSide("admin"); void preloadRoute("/admin/fleet").catch(() => undefined); }}
+            onFocus={() => { void preloadRoute("/admin/fleet").catch(() => undefined); }}
+          >
+            <span className="en-ro" style={boxes.admin.text}>
+              <span className="en-av">
+                {companyLogo
+                  ? <StableImage src={companyLogo} alt="Empresa" loading="eager" decoding="async" wrapperClassName="w-full h-full" className="object-cover" referrerPolicy="no-referrer" fallback={<EntryIcon name="predio" size={28} />} />
+                  : <EntryIcon name="predio" size={28} />}
               </span>
-              <ChevronDown
-                size={14}
-                className={`text-slate-400 transition-transform ${isSelectorOpen ? "rotate-180" : ""}`}
-              />
-            </button>
-
-            {isSelectorOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-40"
-                  onClick={() => setIsSelectorOpen(false)}
-                ></div>
-                <div className="absolute top-12 left-1/2 -translate-x-1/2 w-[280px] bg-white dark:bg-nvu-surface border border-slate-200 dark:border-nvu-line rounded-2xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
-                  <div className="max-h-[300px] overflow-y-auto p-1.5">
-                    {availableCompanies.map((comp) => (
-                      <button
-                        key={comp.companyId}
-                        onClick={() => {
-                          setSelectedCompanyId(comp.companyId);
-                          setIsSelectorOpen(false);
-                        }}
-                        className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[14px] transition-colors ${selectedCompanyId === comp.companyId ? "bg-slate-50 dark:bg-nvu-accent-soft text-slate-900 dark:text-nvu-accent font-medium" : "text-slate-600 dark:text-nvu-muted hover:bg-slate-50 dark:hover:bg-nvu-strip font-normal"}`}
-                      >
-                        <span className="truncate">{comp.companyName}</span>
-                        {selectedCompanyId === comp.companyId && (
-                          <Check
-                            size={16}
-                            className="text-slate-600 dark:text-nvu-accent shrink-0 ml-2"
-                          />
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
+              <span>
+                <h2>Administrador</h2>
+                <span className="en-ds">{isCurrent("admin") && <b>Atual</b>}Gestão e controle operacional</span>
+              </span>
+            </span>
+          </button>
+        )}
+        {profilesToSelect.includes("driver") && (
+          <button
+            {...zone("driver")}
+            onPointerDown={() => { setFocusedSide("driver"); void preloadRoute("/driver/profile").catch(() => undefined); }}
+            onFocus={() => { void preloadRoute("/driver/profile").catch(() => undefined); }}
+          >
+            <span className="en-ro" style={boxes.driver.text}>
+              <span className="en-av">
+                {driverPhoto
+                  ? <StableImage src={driverPhoto} alt="Motorista" loading="eager" decoding="async" wrapperClassName="w-full h-full" className="object-cover" referrerPolicy="no-referrer" fallback={<EntryIcon name="user" size={28} />} />
+                  : <EntryIcon name="user" size={28} />}
+              </span>
+              <span>
+                <h2>Motorista</h2>
+                <span className="en-ds">{isCurrent("driver") && <b>Atual</b>}Rotas, entregas e checklist</span>
+              </span>
+            </span>
+          </button>
         )}
 
-        {/* Profiles Section */}
-        <div className="flex flex-col gap-3">
-          {profilesToSelect.includes("admin") && (
-            <button
-              onPointerDown={() => { void preloadRoute("/admin/fleet").catch(() => undefined); }}
-              onFocus={() => { void preloadRoute("/admin/fleet").catch(() => undefined); }}
-              onClick={() => handleSelect("admin", activeCompany!.companyId)}
-              className="nvu-rota-plate nvu-rota-plate-sm group relative flex items-center justify-between bg-white dark:bg-nvu-surface border border-slate-200 dark:border-nvu-line hover:border-slate-300 dark:hover:border-nvu-accent/60 rounded-[20px] p-4 sm:p-5 hover:shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] dark:hover:shadow-none transition-all duration-200 text-left outline-none dark:hover:bg-nvu-strip focus-visible:ring-2 focus-visible:ring-slate-300 dark:focus-visible:ring-nvu-accent/60"
-            >
-              <div className="flex items-center gap-4">
-                <div className="w-[46px] h-[46px] rounded-[14px] bg-slate-50 dark:bg-nvu-strip border border-slate-100 dark:border-nvu-line flex items-center justify-center text-slate-500 dark:text-nvu-muted group-hover:bg-indigo-50 group-hover:text-indigo-600 dark:group-hover:bg-nvu-accent-soft dark:group-hover:text-nvu-accent group-hover:border-indigo-100 dark:group-hover:border-nvu-accent/30 transition-all duration-300 overflow-hidden">
-                  {allCompanies.find(
-                    (company) =>
-                      String(company.id || "").trim() ===
-                      activeCompany?.companyId,
-                  )?.logoUrl ? (
-                    <StableImage
-                      src={
-                        allCompanies.find(
-                          (company) =>
-                            String(company.id || "").trim() ===
-                            activeCompany?.companyId,
-                        )!.logoUrl
-                      }
-                      alt="Empresa"
-                      loading="eager"
-                      decoding="async"
-                      wrapperClassName="w-full h-full"
-                      className="object-cover"
-                      fallback={<Briefcase size={22} strokeWidth={1.8} />}
-                    />
-                  ) : (
-                    <Briefcase size={22} strokeWidth={1.8} />
-                  )}
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 mb-0.5">
-                    <h3 className="text-[15px] sm:text-base font-semibold text-slate-900 dark:text-nvu-text tracking-tight">
-                      Administrador
-                    </h3>
-                    {activeRole === "admin" &&
-                      activeCompanyIsCurrent && (
-                        <span className="flex items-center px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-nvu-accent-soft border border-emerald-200/60 dark:border-nvu-accent/30 text-emerald-700 dark:text-nvu-accent text-[10px] uppercase font-bold tracking-wide">
-                          Atual
-                        </span>
-                      )}
-                  </div>
-                  <p className="text-[13px] text-slate-500 dark:text-nvu-muted">
-                    Gestão e controle operacional
-                  </p>
-                </div>
-              </div>
-              <ChevronRight
-                size={18}
-                className="text-slate-300 dark:text-nvu-muted group-hover:text-indigo-500 dark:group-hover:text-nvu-accent group-hover:translate-x-0.5 transition-all duration-300"
-              />
-            </button>
-          )}
-
-          {profilesToSelect.includes("driver") && (
-            <button
-              onPointerDown={() => { void preloadRoute("/driver/profile").catch(() => undefined); }}
-              onFocus={() => { void preloadRoute("/driver/profile").catch(() => undefined); }}
-              onClick={() => handleSelect("driver", activeCompany!.companyId)}
-              className="nvu-rota-plate nvu-rota-plate-sm group relative flex items-center justify-between bg-white dark:bg-nvu-surface border border-slate-200 dark:border-nvu-line hover:border-slate-300 dark:hover:border-nvu-accent/60 rounded-[20px] p-4 sm:p-5 hover:shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] dark:hover:shadow-none transition-all duration-200 text-left outline-none dark:hover:bg-nvu-strip focus-visible:ring-2 focus-visible:ring-slate-300 dark:focus-visible:ring-nvu-accent/60"
-            >
-              <div className="flex items-center gap-4">
-                <div className="w-[46px] h-[46px] rounded-[14px] bg-slate-50 dark:bg-nvu-strip border border-slate-100 dark:border-nvu-line flex items-center justify-center text-slate-500 dark:text-nvu-muted group-hover:bg-blue-50 group-hover:text-blue-600 dark:group-hover:bg-nvu-accent-soft dark:group-hover:text-nvu-accent group-hover:border-blue-100 dark:group-hover:border-nvu-accent/30 transition-all duration-300 overflow-hidden">
-                  {resolveProfilePhoto(currentUser) || null ? (
-                    <StableImage
-                      src={resolveProfilePhoto(currentUser) || null}
-                      alt="Motorista"
-                      loading="eager"
-                      decoding="async"
-                      wrapperClassName="w-full h-full"
-                      className="object-cover"
-                      referrerPolicy="no-referrer"
-                      fallback={<Truck size={22} strokeWidth={1.8} />}
-                    />
-                  ) : (
-                    <Truck size={22} strokeWidth={1.8} />
-                  )}
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 mb-0.5">
-                    <h3 className="text-[15px] sm:text-base font-semibold text-slate-900 dark:text-nvu-text tracking-tight">
-                      Motorista
-                    </h3>
-                    {activeRole === "driver" &&
-                      activeCompanyIsCurrent && (
-                        <span className="flex items-center px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-nvu-accent-soft border border-emerald-200/60 dark:border-nvu-accent/30 text-emerald-700 dark:text-nvu-accent text-[10px] uppercase font-bold tracking-wide">
-                          Atual
-                        </span>
-                      )}
-                  </div>
-                  <p className="text-[13px] text-slate-500 dark:text-nvu-muted">
-                    Rotas, entregas e checklist
-                  </p>
-                </div>
-              </div>
-              <ChevronRight
-                size={18}
-                className="text-slate-300 dark:text-nvu-muted group-hover:text-blue-500 dark:group-hover:text-nvu-accent group-hover:translate-x-0.5 transition-all duration-300"
-              />
-            </button>
-          )}
+        <div className="en-ro2">
+          <span><EntryIcon name="escudo" size={17} />Sessão segura</span>
+          <button type="button" onClick={handleLogout}>Sair desta conta</button>
         </div>
+      </section>
 
-        {/* Security / Footer Area */}
-        <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-6 text-slate-400 dark:text-nvu-muted opacity-90">
-          <div className="flex items-center gap-1.5">
-            <ShieldCheck
-              size={14}
-              strokeWidth={2}
-              className="text-emerald-500/70 dark:text-nvu-accent"
-            />
-            <span className="text-[12px] font-medium tracking-wide border-b border-transparent">
-              Sessão segura
-            </span>
+      {isSelectorOpen && (
+        <div className="en-folha" onClick={(event) => { if (event.target === event.currentTarget) setIsSelectorOpen(false); }}>
+          <BackClose onClose={() => setIsSelectorOpen(false)} />
+          <div role="dialog" aria-modal="true" aria-label="Sua empresa">
+            <h2>Sua empresa</h2>
+            <div className="rola" role="radiogroup">
+              {availableCompanies.map((comp) => (
+                <button
+                  type="button"
+                  key={comp.companyId}
+                  className="en-cam"
+                  role="radio"
+                  aria-checked={selectedCompanyId === comp.companyId}
+                  onClick={() => {
+                    setSelectedCompanyId(comp.companyId);
+                    setIsSelectorOpen(false);
+                  }}
+                >
+                  <EntryIcon name="predio" size={22} /><b>{comp.companyName}</b>
+                  {selectedCompanyId === comp.companyId && <EntryIcon name="ok" size={21} weight={2.4} />}
+                </button>
+              ))}
+            </div>
           </div>
-          <span className="hidden sm:inline text-slate-300 dark:text-nvu-muted">
-            •
-          </span>
-          <button
-            onClick={handleLogout}
-            className="text-[12px] font-medium tracking-wide border-b border-transparent hover:border-slate-300 dark:hover:border-nvu-accent/60 transition-colors"
-          >
-            Sair desta conta
-          </button>
         </div>
-      </div>
-    </div>
+      )}
+    </EntryStage>
   );
 }

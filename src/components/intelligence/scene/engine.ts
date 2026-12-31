@@ -1,8 +1,10 @@
+import { borrowTraffic, loadFleet, type BorrowedTraffic } from "../../traffic/traffic";
 import { SCENE_MAP, type LanePoint } from "./sceneMap";
 
 /**
- * Cena do NVU Intelligence, em camadas. O relevo, a neblina e a sombra são elementos próprios, movidos pela placa de vídeo; os dois
- * canvas só desenham o trânsito (cada luz é um motorista) e a estrela de cristal com as órbitas dela.
+ * Cena do NVU Intelligence, em camadas. O relevo, a neblina e a sombra são elementos próprios, movidos pela placa de vídeo. O tráfego
+ * é 3D (carros, caminhões e ônibus, com a câmera da paisagem), num canvas próprio entre o relevo e a neblina; sem WebGL, um trânsito de
+ * luzes toma o lugar dele. Os outros dois canvas desenham o aviso de quem está parado, as faíscas e a estrela de cristal com as órbitas.
  * Tudo para quando a página sai da frente, e o acabamento diminui sozinho em aparelho que não acompanha.
  */
 export type StarState = "ok" | "think" | "talk" | "run" | "warn" | "done";
@@ -33,7 +35,7 @@ const first = (tint: Tint) => bitmap(`estrela-${tint}-1.webp`), sheet = (tint: T
 /** Antes da primeira abertura: o primeiro quadro da estrela e o cenário já ficam prontos. */
 export async function warmScene() {
   if (typeof createImageBitmap !== "function") return;
-  const mode = innerWidth > innerHeight ? "h" : "v";
+  const mode = innerWidth > innerHeight ? "h" : "v"; void loadFleet().catch(() => undefined);
   await Promise.all([first("ciano"), first("ambar"), ...["luz", "base"].map((n) => { const image = new Image(); image.src = `${BASE}bg-${mode}-${n}.webp`; return image.decode().catch(() => undefined); })]);
 }
 const RATIO = { v: 900 / 1900, h: 1700 / 980 };
@@ -88,6 +90,9 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
   let rung = coarse ? 1 : 0, late = 0, seen = 0, idleLane = 40, starBacking = 0;
   /** Rolagem em curso: o que já está pintado só acompanha a página; o redesenho vem em um a cada três quadros. */
   let rolledAt = -1e9, turn = 0, paintedY = 0;
+  /** Tráfego 3D: preparado depois que a página abriu; devolvido quando ela sai da frente. */
+  let fleet: BorrowedTraffic | null = null, fleetFrom = 0, fleetY = 0;
+  const pixels = coarse ? 1.05e6 : 2.6e6;
   const density = () => Math.min(devicePixelRatio || 1, [2, 1.5, 1, 1][rung]);
 
   let amberAsked = false;
@@ -171,8 +176,11 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
     g.globalCompositeOperation = "lighter"; g.lineCap = "round"; let pin: [number, number] | null = null;
     for (const c of cars) {
       if (c.stopped) { if (idleLane < 0) continue; c.y = idleLane; }
+      else if (fleet?.state !== "off") continue;
       else if (!calm) { c.y += (c.lane ? -1 : 1) * c.v * dt; if (c.y > 128) c.y = -8; if (c.y < -8) c.y = 128; }
-      const p = lane(c.lane, c.y); if (!p[3]) continue;
+      const p = lane(c.lane, c.y).slice() as LanePoint; if (!p[3]) continue;
+      // Quem parou está no acostamento: a faixa fica livre para o tráfego.
+      if (c.stopped) { const q = lane(1, c.y); p[0] += (p[0] - q[0]) * .45; p[1] += (p[1] - q[1]) * .45; }
       const [X, Y, m] = S(p), edge = Math.min(1, (128 - c.y) / 14, (c.y + 8) / 6) * veil * (mode === "v" ? 1 - .62 * clamp((Y / H - .4) / .2) : .9);
       if (c.stopped) { const b = calm || Math.sin(t * 5) > -.15 ? 1 : .22; for (const s of [-.8, .8]) dot(g, G.wa, X + s * m, Y, Math.max(3.4, m), b * veil); dot(g, G.wa, X, Y, Math.max(16, m * 5), (.34 * b + .1) * veil); pin = [X, Y]; continue; }
       const dir = c.lane ? -1 : 1;
@@ -197,6 +205,11 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
 
     const rolling = !calm && performance.now() - rolledAt < 140, paint = !rolling || ++turn % 3 === 0 || sparks.length > 0 || state === "run";
     let pin: [number, number] | null = null;
+    if (fleet && t * 1000 >= fleetFrom) {
+      const k = Math.min(density(), Math.sqrt(pixels / (W * H))) * [1, 1, .8, .62][rung];
+      if (paint && fleet.draw(land, { mode, w: W, h: H, k, land: [V.x, V.y, V.w, V.h], lum: .72 + .28 * clamp(flick), t, star: .5 * light * (1 - warm) }, calm)) fleetY = V.y;
+      else fleet.slide(V.y - fleetY);
+    }
     if (paint) {
       const d = nodes.road.width / W; road.setTransform(d, 0, 0, d, 0, 0); road.clearRect(0, 0, W, H);
       pin = traffic(V, t, rolling ? dt * 3 : dt); paintedY = V.y;
@@ -244,6 +257,7 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
   const paintOnce = () => { if (alive && !raf && W) draw(calm ? 3 : performance.now() / 1000, .03); };
   const sync = () => {
     const run = alive && !paused && !document.hidden;
+    if (run && !fleet) { fleet = borrowTraffic(); fleetFrom = calm ? 0 : performance.now() + (fleet.state === "on" ? 0 : 420); } else if (!run && fleet) { fleet.giveBack(); fleet = null; }
     if (run && !raf) { last = lastFrame = 0; raf = requestAnimationFrame(frame); } else if (!run && raf) { cancelAnimationFrame(raf); raf = 0; }
   };
   document.addEventListener("visibilitychange", sync);

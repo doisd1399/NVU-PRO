@@ -100,6 +100,7 @@ import { type SimpleAutomationCity } from "../../lib/simpleAutomation";
 import { getCachedSimpleAutomationCities, loadSimpleAutomationCities } from "../../services/simpleAutomationCityService";
 import { launchSimpleAutomation, simpleAutomationStatusMessage } from "../../services/simpleAutomationLauncher";
 import { ensureOperationIntegrity } from "../../services/operationIntegrityGuard";
+import { rememberEntryVehicle } from "../../lib/entryVehicle";
 import { useVehiclePhoto, type VehiclePhotoController } from "../../hooks/useVehiclePhoto";
 import { VehiclePhotoReminder } from "../../components/driver/VehiclePhotoReminder";
 import { workPhotoGate } from "../../lib/workPhotoGate";
@@ -410,6 +411,9 @@ function DashboardComponent({
     src: displayedVehiclePhoto, busy: vehiclePhotoBusy, pending: vehiclePhotoPending,
     error: vehiclePhotoError, save: saveVehiclePhoto,
   } = vehiclePhotoOverride || ownVehiclePhoto;
+  // Selecionar perfil mostra a foto deste veículo: fica anotado, no aparelho, qual é o atual em cada empresa.
+  const entryVehicleKey = !vehiclePhotoOverride && activeVehiclePhotoIdentity && currentCompany?.id ? `${currentCompany.id}|${activeVehiclePhotoIdentity.simulatorId}|${activeVehiclePhotoIdentity.vehicleId}` : "";
+  useEffect(() => { if (entryVehicleKey && activeVehiclePhotoIdentity) rememberEntryVehicle(currentCompany!.id, activeVehiclePhotoIdentity); }, [entryVehicleKey]);
   // Trabalho atual abre já desenhado: com o Painel aberto, a cena e a foto do veículo ficam prontas em segundo plano.
   const guidePhoto = isIntegrated && !operationCardOnly && !landscapeWorkspace && myJob && !displayedVehiclePhoto?.startsWith("blob:") ? displayedVehiclePhoto || "" : "";
   useEffect(() => {

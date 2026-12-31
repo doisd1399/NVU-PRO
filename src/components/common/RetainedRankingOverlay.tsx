@@ -6,6 +6,7 @@ import { lazyPages } from "../../lib/lazyPages";
 import { preloadRoute } from "../../lib/routePreload";
 import { workspaceDockActive, workspaceDockRole } from "../../lib/workspaceDock";
 import { RankingOverlayDockContext } from "../../lib/realLocation";
+import { openPage } from "../../lib/pageOpening";
 import { setWorkspaceOverlayPage } from "../../lib/workspaceParking";
 
 type LocationValue = ContextType<typeof UNSAFE_LocationContext>;
@@ -55,12 +56,21 @@ export function RetainedRankingOverlay({ open, scope, activeRole, className }: {
     return () => { root.classList.remove("nvu-ranking-open"); setWorkspaceOverlayPage(null); };
   }, [open]);
 
+  // Ranking abre e fecha com a mesma suavidade das outras páginas da dock (no arraste ele já entra com o dedo).
+  const overlay = useRef<HTMLDivElement>(null), wasOpen = useRef(open);
+  useLayoutEffect(() => {
+    if (wasOpen.current === open) return;
+    wasOpen.current = open;
+    const animation = openPage(open ? overlay.current : document.querySelector<HTMLElement>("[data-nvu-active-route]"), "aba");
+    return () => { animation?.cancel(); };
+  }, [open]);
+
   if (!held.current) return null;
   return <Activity mode={open ? "visible" : "hidden"}>
     <UNSAFE_LocationContext.Provider value={open ? locationContext : held.current.context}>
       <Suspense fallback={null}>
         <WorkspacePageHiddenContext.Provider value={!open}>
-          <div className={className} data-nvu-swipe-page="ranking">
+          <div ref={overlay} className={className} data-nvu-swipe-page="ranking">
             <RankingOverlayDockContext.Provider value={true}>
               <RankingGlobal />
             </RankingOverlayDockContext.Provider>

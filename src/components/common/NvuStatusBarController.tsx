@@ -45,6 +45,8 @@ export default function NvuStatusBarController() {
   const [arenaPhoto, setArenaPhoto] = useState(false);
   // Trabalho atual (Luz-guia): em pé o alto da cena é escuro nos dois temas (ícones brancos); deitado ele segue o tema.
   const [guideScene, setGuideScene] = useState<string | undefined>();
+  // Acesso e Selecionar perfil: serra à noite nos dois temas (ícones brancos); deitado a tela inteira é escura.
+  const [entryScene, setEntryScene] = useState<string | undefined>();
   const appliedStatus = useRef<SystemBarsStyle | null>(null);
   const appliedNavigation = useRef<SystemBarsStyle | null>(null);
   useLayoutEffect(() => {
@@ -120,10 +122,11 @@ export default function NvuStatusBarController() {
     const read = () => {
       setArenaPhoto(root.dataset.nvuArenaHero === "photo" || Boolean(root.dataset.nvuIntel));
       setGuideScene(root.dataset.nvuChegada || root.dataset.nvuLg);
+      setEntryScene(root.dataset.nvuAcesso);
     };
     read();
     const observer = new MutationObserver(read);
-    observer.observe(root, { attributes: true, attributeFilter: ["data-nvu-arena-hero", "data-nvu-intel", "data-nvu-lg", "data-nvu-chegada"] });
+    observer.observe(root, { attributes: true, attributeFilter: ["data-nvu-arena-hero", "data-nvu-intel", "data-nvu-lg", "data-nvu-chegada", "data-nvu-acesso"] });
     return () => observer.disconnect();
   }, [nativeAndroid]);
 
@@ -134,7 +137,7 @@ export default function NvuStatusBarController() {
     // When the banner starts below the app bar (the page surface is behind the status bar) or once it has scrolled
     // away, the header owns a light/dark surface and the icons follow the persisted NVU theme: dark icons on light. This branch
     // is route-scoped; Print, Select Profile and every other route are unchanged.
-    const statusBarStyle = (isProfileBannerRoute && !profileChromeSettled && heroUnderStatusBar && !landscapeWorkspace && guideScene === undefined) || (arenaPhoto && !landscapeWorkspace) || guideScene === "v"
+    const statusBarStyle = (isProfileBannerRoute && !profileChromeSettled && heroUnderStatusBar && !landscapeWorkspace && guideScene === undefined) || (arenaPhoto && !landscapeWorkspace) || guideScene === "v" || Boolean(entryScene)
       ? SystemBarsStyle.Dark
       : theme === "dark"
         ? SystemBarsStyle.Dark
@@ -146,13 +149,13 @@ export default function NvuStatusBarController() {
         .catch(() => { if (appliedStatus.current === statusBarStyle) appliedStatus.current = null; });
     }
     // Navigation icons follow the app surface, independently of profile banners.
-    const navigationStyle = theme === "dark" ? SystemBarsStyle.Dark : SystemBarsStyle.Light;
+    const navigationStyle = theme === "dark" || entryScene === "h" ? SystemBarsStyle.Dark : SystemBarsStyle.Light;
     if (appliedNavigation.current !== navigationStyle) {
       appliedNavigation.current = navigationStyle;
       void SystemBars.setStyle({ style: navigationStyle, bar: SystemBarType.NavigationBar })
         .catch(() => { if (appliedNavigation.current === navigationStyle) appliedNavigation.current = null; });
     }
-  }, [arenaPhoto, guideScene, heroUnderStatusBar, isProfileBannerRoute, landscapeWorkspace, location.key, nativeAndroid, normalizedPathname, profileChromeSettled, theme]);
+  }, [arenaPhoto, entryScene, guideScene, heroUnderStatusBar, isProfileBannerRoute, landscapeWorkspace, location.key, nativeAndroid, normalizedPathname, profileChromeSettled, theme]);
 
   return null;
 }
