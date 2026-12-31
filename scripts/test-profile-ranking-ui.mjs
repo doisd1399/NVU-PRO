@@ -119,7 +119,7 @@ createRoot(document.getElementById("root")).render(<MemoryRouter><Routes><Route 
   format: "iife",
   platform: "browser",
   jsx: "automatic",
-  loader: { ".css": "empty" },
+  loader: { ".css": "empty", ".webp": "dataurl" },
   define: { "process.env.NODE_ENV": '"test"' },
   plugins: [
     {
@@ -278,16 +278,14 @@ try {
     assert.ok(tripsBox.x < earningsBox.x, "VIAGENS deve ocupar a coluna esquerda");
     await contains("R$ 104.873,00");
   });
-  await check("Operação usa card compacto e separa BRL/EUR sem soma cruzada", async () => {
+  await check("Operação finalizada separa BRL/EUR sem soma cruzada", async () => {
     await scenario("operation");
-    await contains("Operação finalizada!");
+    await page.getByRole("dialog", { name: "Operação finalizada!" }).waitFor();
     await page.waitForTimeout(500);
     await contains("R$ 500,00");
     await contains("€ 200,00");
     await absent("R$ 700,00");
-    const tripsBox = await page.getByText("Viagens", { exact: true }).first().boundingBox();
-    const earningsBox = await page.getByText("Ganhos no jogo", { exact: true }).first().boundingBox();
-    assert.ok(tripsBox && earningsBox && tripsBox.x < earningsBox.x);
+    await page.getByText("Viagens", { exact: true }).first().waitFor();
     await page.screenshot({ path: path.join(outputDir, "OPERACAO_RESUMO_COMPACTO.png"), fullPage: true });
   });
   await check("Operação sem moeda mostra traço, não texto técnico", async () => {

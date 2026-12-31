@@ -36,6 +36,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NvuVoicePlugin.class);
         registerPlugin(GooglePlayServicesStatusPlugin.class);
         registerPlugin(NvuFrameMetricsPlugin.class);
+        registerPlugin(NvuSharePlugin.class);
         super.onCreate(savedInstanceState);
         invalidateWebAssetCacheForCurrentRelease();
         if (getBridge() != null) {

@@ -1,3 +1,4 @@
+import { daysText, deadlineDays } from "../../lib/operationDeadline";
 import { useState } from "react";
 import { Banknote, CalendarDays, Check, ChevronRight, Clock, Hourglass, Package, Truck, UserRound, X } from "lucide-react";
 import { cn, getNomeContratoHistorico } from "../../lib/utils";
@@ -89,12 +90,7 @@ export function OperationHistoryList({ jobs, contractsMap, vehiclesMap, trailers
       let prazoTotal = "-";
 
       if (rawAssignedAt && rawDeadline) {
-        const diffTotalMs =
-          rawDeadline.getTime() - rawAssignedAt.getTime();
-        const totalDays = Math.floor(
-          diffTotalMs / (1000 * 60 * 60 * 24),
-        );
-        prazoTotal = `${totalDays} dia${totalDays > 1 ? "s" : ""}`;
+        prazoTotal = daysText(deadlineDays(rawAssignedAt.getTime(), rawDeadline.getTime()));
       }
 
       if (rawAssignedAt && rawCompletedAt) {

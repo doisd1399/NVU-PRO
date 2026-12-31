@@ -37,21 +37,34 @@ let releaseTimer = 0, users = 0;
 /** Proporção de cada foto já lida, como ela é: a foto comum e a da cena usam o mesmo enquadramento desde o primeiro quadro. */
 const aspects = new Map<string, number>();
 /** A moldura do desenho nunca fica estreita nem comprida demais; uma foto fora disso passa dela e é cortada, sem distorcer. */
-const cropAspect = (ratio: number) => clamp(ratio, 1.3, 2.4);
+export const cropAspect = (ratio: number) => clamp(ratio, 1.3, 2.4);
 const rememberAspect = (url: string, aspect: number) => { aspects.delete(url); aspects.set(url, aspect); if (aspects.size > 24) aspects.delete(aspects.keys().next().value!); };
 /** Espera a página ser pintada: a preparação da placa de vídeo nunca atrasa o primeiro quadro com a foto. */
 const painted = () => new Promise<void>(done => { const timer = window.setTimeout(done, 160); requestAnimationFrame(() => requestAnimationFrame(() => { window.clearTimeout(timer); window.setTimeout(done, 0); })); });
+function make(): Shared {
+  const canvas = document.createElement("canvas");
+  canvas.className = "lg-cena"; canvas.setAttribute("aria-hidden", "true");
+  const mine: Shared = { canvas, scene: painted().then(() => createGuideScene(canvas)).catch(() => null), ready: null, photo: "", aspect: 2.124, fast: false };
+  void mine.scene.then(scene => { mine.ready = scene; });
+  canvas.addEventListener("webglcontextlost", () => { mine.ready = null; if (shared === mine) shared = null; });
+  return mine;
+}
 function acquire() {
   window.clearTimeout(releaseTimer); users++;
-  if (!shared) {
-    const canvas = document.createElement("canvas");
-    canvas.className = "lg-cena"; canvas.setAttribute("aria-hidden", "true");
-    const mine: Shared = { canvas, scene: painted().then(() => createGuideScene(canvas)).catch(() => null), ready: null, photo: "", aspect: 2.124, fast: false };
-    void mine.scene.then(scene => { mine.ready = scene; });
-    canvas.addEventListener("webglcontextlost", () => { mine.ready = null; if (shared === mine) shared = null; });
-    shared = mine;
-  }
-  return shared;
+  return shared ||= make();
+}
+/**
+ * Empresta a cena para uma tela por cima da página (a Chegada). Se ninguém a está mostrando, é a mesma, já preparada; se está,
+ * é outra. Enquanto emprestada, uma página que abra embaixo prepara a dela: as duas nunca disputam o mesmo desenho.
+ */
+export function borrowScene() {
+  const idle = shared && !shared.canvas.parentElement ? shared : null;
+  if (idle) { shared = null; window.clearTimeout(releaseTimer); }
+  const mine = idle || make();
+  return { holder: mine, giveBack() {
+    mine.canvas.remove();
+    if (mine.ready && !shared) { shared = mine; if (!users) { users = 1; release(); } } else void mine.scene.then(scene => scene?.destroy());
+  } };
 }
 function release() {
   users = Math.max(0, users - 1);
@@ -114,7 +127,7 @@ async function readAside(url: string, limit: number): Promise<Prepared | null> {
     reader!.postMessage({ id, blob, url: blob ? "" : url, limit });
   });
 }
-async function preparePhoto(source: string): Promise<Prepared> {
+export async function preparePhoto(source: string): Promise<Prepared> {
   // Os mesmos bytes guardados que o resto do app usa; sem cópia local, tenta a foto direto.
   const url = await cacheDisplayImage(displayImageViewer(), source).catch(() => "") || source, limit = coarse() ? 2048 : 2560;
   const aside = await readAside(url, limit);
@@ -128,6 +141,15 @@ async function preparePhoto(source: string): Promise<Prepared> {
   canvas.width = c.w; canvas.height = c.h;
   canvas.getContext("2d")!.drawImage(image, 0, 0, c.w, c.h);
   return { image: canvas, aspect: c.aspect };
+}
+
+/** Veículo sem foto: um céu neutro no lugar dela. */
+export function emptySky() {
+  const empty = document.createElement("canvas"); empty.width = 64; empty.height = 30;
+  const c = empty.getContext("2d")!, sky = c.createLinearGradient(0, 0, 0, 30);
+  sky.addColorStop(0, "#8fa3a9"); sky.addColorStop(.6, "#cfd8d9"); sky.addColorStop(.74, "#b6c0c1"); sky.addColorStop(1, "#9aa5a7");
+  c.fillStyle = sky; c.fillRect(0, 0, 64, 30);
+  return empty;
 }
 
 export type GuideState = { format: GuideFormat; screen: GuideScreen; day: boolean; total: number; done: number; busy: boolean; paused: boolean };
@@ -471,11 +493,7 @@ export function createGuideStage(root: HTMLElement, inner: HTMLElement, initial:
     if (!scene) return;
     if (holder.photo === url && url) { scene.keep(); aspect = holder.aspect; hasPhoto = true; if (!live) jump = true; dirty = true; need = 3; return; }
     if (!url) {
-      const empty = document.createElement("canvas"); empty.width = 64; empty.height = 30;
-      const c = empty.getContext("2d")!, sky = c.createLinearGradient(0, 0, 0, 30);
-      sky.addColorStop(0, "#8fa3a9"); sky.addColorStop(.6, "#cfd8d9"); sky.addColorStop(.74, "#b6c0c1"); sky.addColorStop(1, "#9aa5a7");
-      c.fillStyle = sky; c.fillRect(0, 0, 64, 30);
-      if (!await scene.photo(empty)) return;
+      if (!await scene.photo(emptySky())) return;
       holder.photo = ""; holder.aspect = 2.124;
       if (!alive || wanted !== url) return;
       aspect = 2.124; hasPhoto = true; dirty = true; need = 3;

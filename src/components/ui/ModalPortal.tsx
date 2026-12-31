@@ -31,7 +31,7 @@ export function ModalPortal({ children, label, onClose, busy = false }: {
       if (event.key !== "Tab" || !root.current) return;
       const focusable = Array.from(root.current.querySelectorAll<HTMLElement>(
         'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [href], [tabindex="0"]',
-      )).filter(node => node.getClientRects().length > 0);
+      )).filter(node => node.getClientRects().length > 0 && !node.closest("[inert]"));
       const first = focusable[0], last = focusable.at(-1);
       if (!first || !last) { event.preventDefault(); root.current.focus(); return; }
       if (event.shiftKey && (document.activeElement === first || document.activeElement === root.current)) {

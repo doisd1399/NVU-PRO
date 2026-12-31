@@ -52,3 +52,18 @@ test('Main real inicializa, prepara plugin e executa todos os comandos com conte
   w.state.running = ['ats']; await assert.rejects(invoke('removePlugin', { key: 'ats', root: f.game }), /Feche o ATS/);
   w.app.emit('before-quit');
 });
+
+test('Cartão da operação: copia e salva só JPEG da janela principal, com tamanho limitado', async t => {
+  const dir = sandbox(t), w = createWorld(dir);
+  w.start(); await w.settle();
+  const main = w.windows[0], event = { sender: main.webContents, senderFrame: main.webContents.mainFrame }, bytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5]);
+  const image = `data:image/jpeg;base64,${bytes.toString('base64')}`, send = (input, from = event) => w.handlers.get('nvu:windows:image')(from, input);
+  assert.equal(await send({ action: 'copy', image }), true); assert.equal(w.clipboardWrites.at(-1).url, image);
+  assert.equal(await send({ action: 'save', image, name: 'BLS-130.jpg' }), false, 'cancelar não grava');
+  w.state.savePath = path.join(dir, 'cartao.jpg');
+  assert.equal(await send({ action: 'save', image, name: '..\\..\\BLS-130.jpg' }), true);
+  assert.deepEqual(fs.readFileSync(w.state.savePath), bytes);
+  assert.equal(path.basename(w.boxes.at(-1).defaultPath), 'BLS-130.jpg', 'o nome sugerido nunca leva a outra pasta');
+  for (const bad of [{ action: 'copy', image: 'data:text/html;base64,PGI+' }, { action: 'copy', image: 'https://exemplo.test/a.jpg' }, { action: 'run', image }, { action: 'save', image: image + 'A'.repeat(12_000_000) }, null]) await assert.rejects(send(bad), /REJECTED/);
+  await assert.rejects(send({ action: 'copy', image }, { sender: {}, senderFrame: {} }), /REJECTED/);
+});

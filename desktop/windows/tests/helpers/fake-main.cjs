@@ -46,9 +46,9 @@ function createWorld(dir, overrides = {}) {
   const electron = { app, BrowserWindow, screen, protocol: { registerSchemesAsPrivileged() {}, handle() {} }, session: { defaultSession: { webRequest: { onHeadersReceived(filter, listener) { state.photoAccess = { filter, listener }; } }, setPermissionRequestHandler() {}, setPermissionCheckHandler() {} } },
     ipcMain: { handle: (name, callback) => handlers.set(name, callback) }, globalShortcut: { register: (key, callback) => { if (state.shortcutBusy) return false; shortcuts.set(key, callback); return true; }, unregister: key => shortcuts.delete(key), unregisterAll() {} },
     shell: { openExternal: async url => opened.push(url), openPath: async p => { opened.push('path:' + p); return ''; } },
-    dialog: { showErrorBox: (_, error) => errors.push(error), showMessageBox: async (...args) => { const options = args.at(-1); boxes.push(options); const next = state.boxAnswers.shift(); const leave = options.buttons?.indexOf('Sair'); return { response: next ?? (leave >= 0 ? leave : state.confirm) }; }, showOpenDialog: async () => ({ canceled: true }) },
-    safeStorage: {}, net: {}, Tray: class { setToolTip() {} setContextMenu() {} on() {} destroy() {} }, Menu: { setApplicationMenu() {}, buildFromTemplate: x => x }, nativeImage: { createFromPath() {} },
-    clipboard: { writeText: text => clipboardWrites.push(text) } };
+    dialog: { showErrorBox: (_, error) => errors.push(error), showMessageBox: async (...args) => { const options = args.at(-1); boxes.push(options); const next = state.boxAnswers.shift(); const leave = options.buttons?.indexOf('Sair'); return { response: next ?? (leave >= 0 ? leave : state.confirm) }; }, showOpenDialog: async () => ({ canceled: true }), showSaveDialog: async (_, options) => { boxes.push(options); return state.savePath ? { canceled: false, filePath: state.savePath } : { canceled: true }; } },
+    safeStorage: {}, net: {}, Tray: class { setToolTip() {} setContextMenu() {} on() {} destroy() {} }, Menu: { setApplicationMenu() {}, buildFromTemplate: x => x }, nativeImage: { createFromPath() {}, createFromDataURL: url => ({ url, isEmpty: () => false }) },
+    clipboard: { writeText: text => clipboardWrites.push(text), writeImage: image => clipboardWrites.push(image) } };
   const file = path.resolve(__dirname, '../../main.cjs'), req = createRequire(file);
   // The process list must not depend on the machine running the tests: on a real Windows host powershell.exe/tasklist exist and
   // would really run (slowly) instead of failing at once as on Linux. `state.processes` is what "is running" in this world.
@@ -65,7 +65,7 @@ function createWorld(dir, overrides = {}) {
     require: name => name === 'electron' ? electron : name === 'node:child_process' ? child : name === 'node:fs' ? fakeFs : name === './core/process-list.cjs' ? processList
       : name === './core/oauth-config.cjs' ? { loadOAuthConfig: () => { if (state.badOauth) throw Error('OAuth config inválida no teste'); return { clientId: 'qa.apps.googleusercontent.com', clientSecret: '' }; } }
       : name === './core/game-window.cjs' ? { focusGameWindow: async key => { opened.push('focus:' + key); return { found: true, focused: state.focusAllowed }; } } : req(name),
-    __dirname: path.dirname(file), URL, Response, Headers, console, Promise,
+    __dirname: path.dirname(file), Buffer, URL, Response, Headers, console, Promise,
     process: { platform: 'win32', arch: 'x64', pid: 4242, argv: ['NVU PRO.exe', ...(overrides.argv || [])], execPath: 'C:\\Apps\\NVU PRO\\NVU PRO.exe', versions: { electron: '45.2.1', chrome: '140', node: '24' },
       env: { LOCALAPPDATA: local, ProgramFiles: dir, 'ProgramFiles(x86)': dir, ...overrides.env }, kill: pid => { if (!state.alivePids?.has(pid)) throw Object.assign(Error('no'), { code: 'ESRCH' }); return true; }, ...overrides.process },
     setInterval: (fn, ms) => { timers.push({ fn, ms }); return { unref() {} }; } };

@@ -21,7 +21,8 @@ const toMs = (value: unknown): number => {
   const parsed = Date.parse(String(value ?? ""));
   return Number.isFinite(parsed) ? parsed : 0;
 };
-const tripAtMs = (trip: Record<string, unknown>) => toMs(trip.completedAt) || toMs(trip.dataLancamento) || toMs(trip.createdAt) || toMs(trip.data) || toMs(trip.dataISO);
+/** Quando a viagem foi concluída, em milissegundos; 0 sem data. */
+export const tripAtMs = (trip: Record<string, unknown>) => toMs(trip.completedAt) || toMs(trip.dataLancamento) || toMs(trip.createdAt) || toMs(trip.data) || toMs(trip.dataISO);
 
 /** Resultados de uma operação comum: ganho por viagem, média, melhor viagem e % de execução (viagens feitas ÷ previstas). */
 export function buildOperationResults(trips: Record<string, unknown>[], required: number): OperationResults {

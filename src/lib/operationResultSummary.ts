@@ -5,6 +5,8 @@ import { isTrustedServerConfirmedTrip } from "../../functions/src/isCanonicalCon
 import { getNomeContratoHistorico } from "./utils";
 import { summarizeTripMoney } from "./tripMoneySummary";
 import { deriveCurrentOperationProgress, selectCanonicalOperationTrips } from "./currentOperation";
+import { daysText, deadlineDays } from "./operationDeadline";
+import { arrivalTrips } from "./operationArrival";
 
 const text = (value: unknown) => String(value ?? "").trim();
 export function operationDateMs(value: unknown): number {
@@ -92,7 +94,6 @@ export function buildInProgressOperationSummary(input: {
   const start = operationDateMs(job.assignedAt || (job as any).startedAt || job.createdAt);
   const due = operationDateMs(job.dueAt || job.deadlineDate);
   const now = input.now.getTime();
-  const totalDays = start && due ? Math.max(0, Math.ceil((due - start) / 86_400_000)) : 0;
   return {
     contractName: getNomeContratoHistorico(job, contract),
     companyName: companyName || "Empresa não informada",
@@ -101,13 +102,21 @@ export function buildInProgressOperationSummary(input: {
     isAtrasado: Boolean(due && now > due),
     hasDeadline: Boolean(due),
     prazoLimite: due ? new Intl.DateTimeFormat("pt-BR").format(new Date(due)) : "Não definido",
-    prazoTotal: start && due ? `${totalDays} dia${totalDays === 1 ? "" : "s"}` : "Não definido",
+    prazoTotal: start && due ? daysText(deadlineDays(start, due)) : "Não definido",
     totalViagens: deriveCurrentOperationProgress(job, trips, driverId),
     vehicleName: input.vehicleName || snapshot.vehicleName,
     trailerName: input.trailerName || snapshot.trailerName,
     showTrailer: input.showTrailer,
     moneyGroups: summarizeTripMoney(trips),
   };
+}
+
+/** O resultado confirmado continua valendo sem histórico; com ele, edições e exclusões de viagens aparecem. O prazo é sempre recalculado. */
+export function refreshOperationResult(saved: OperationResultData | null, rebuilt: OperationResultData, historyReady: boolean): OperationResultData {
+  if (!saved) return rebuilt;
+  return { ...saved, jobId: rebuilt.jobId, startAt: rebuilt.startAt, dueAt: rebuilt.dueAt, hasDeadline: rebuilt.hasDeadline,
+    ...(rebuilt.startAt && rebuilt.dueAt ? { prazoTotal: rebuilt.prazoTotal } : {}),
+    ...(historyReady ? { moneyGroups: rebuilt.moneyGroups, totalViagens: rebuilt.totalViagens, trips: rebuilt.trips } : {}) };
 }
 
 export function buildOperationResultSummary(input: {
@@ -123,10 +132,11 @@ export function buildOperationResultSummary(input: {
     tempoExecucao: start && end ? duration(end - start) : "Não informado",
     tempoRestante: due && end ? duration(Math.abs(due - end)) : "-",
     isAtrasado: Boolean(due && end && end > due), hasDeadline: Boolean(due),
-    prazoTotal: start && due ? `${Math.max(0, Math.ceil((due - start) / 86_400_000))} dias` : "Não informado",
+    prazoTotal: start && due ? daysText(deadlineDays(start, due)) : "Não informado",
     totalViagens: Math.max(trips.length, Number(job.progress || 0)),
     vehicleName: input.vehicleName || (job as any).vehicleName,
     trailerName: input.trailerName || (job as any).trailerName,
+    jobId: job.id, startAt: start, dueAt: due, trips: arrivalTrips(trips),
     showTrailer: input.showTrailer,
     moneyGroups: summarizeTripMoney(trips),
   };

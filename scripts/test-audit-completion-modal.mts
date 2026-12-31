@@ -13,10 +13,11 @@ import { deleteApp, getApps } from "firebase/app";
 import { execFileSync } from "node:child_process";
 
 const dom = new JSDOM('<div id="root"></div>', { url: "http://127.0.0.1/driver/profile", pretendToBeVisual: true });
-for (const name of ["window", "document", "localStorage", "sessionStorage", "CustomEvent", "Event", "navigator", "Image", "HTMLElement", "Element", "SVGElement", "requestAnimationFrame", "cancelAnimationFrame"]) {
+for (const name of ["window", "document", "localStorage", "sessionStorage", "CustomEvent", "Event", "navigator", "Image", "HTMLElement", "Element", "SVGElement", "requestAnimationFrame", "cancelAnimationFrame", "getComputedStyle", "MutationObserver"]) {
   Object.defineProperty(globalThis, name, { value: (dom.window as any)[name], configurable: true });
 }
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+(globalThis as any).ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 const baseline = process.argv.includes("--baseline");
 (window as any).matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
 const noop = () => undefined;
@@ -65,7 +66,7 @@ await build({
     export {emitCanonicalTripUpdated} from './src/lib/CanonicalTripUpdateEvent';`, resolveDir: process.cwd(), loader: "ts" },
   outfile, bundle: true, format: "esm", platform: "node", packages: "external", jsx: "automatic",
   define: { "import.meta.env": JSON.stringify({ VITE_FIREBASE_PROJECT_ID: "demo-nvu-v36-4-staging", VITE_USE_FIREBASE_EMULATORS: "true" }) },
-  loader: { ".css": "empty", ".svg": "dataurl" },
+  loader: { ".css": "empty", ".svg": "dataurl", ".webp": "dataurl" },
   plugins: [{ name: "isolated-transport-fixtures", setup(builder) {
     builder.onResolve({ filter: /\.css$/ }, ({ path: file }) => ({ path: file, namespace: "empty-css" }));
     builder.onLoad({ filter: /.*/, namespace: "empty-css" }, () => ({ contents: "", loader: "js" }));
@@ -107,6 +108,7 @@ let finishCalls=0;
 fixture.operational.finishJob=async()=>{finishCalls++;return {pendingSync:true,completed:false,status:"pending_sync",progress:2,total:2};};
 try {
  await render();
+ if(!button("Finalizar Operação")){await act(async()=>[...document.querySelectorAll("button")].find(b=>/^Trabalho atual/.test(b.textContent?.trim()||""))!.click());await flush();}
  assert.ok(button("Finalizar Operação"));
  await act(async()=>button("Finalizar Operação").click());await flush();
  assert.equal(finishCalls,1);assert.equal(Boolean(document.querySelector('[role="dialog"]')),false);
@@ -114,8 +116,10 @@ try {
  await act(async()=>tested.presentConfirmedOperationResult({uid:job.driverId,companyId:job.companyId,
  entries:[{id:'finish:'+job.id,actorId:job.driverId,companyId:job.companyId,jobId:job.id,kind:'finish',state:'CONFIRMED',createdAt:Date.now(),
  result:{completed:true,job:fixture.operational.jobs[0]}}],contracts:fixture.operational.contracts,trips:fixture.trips.trips,acknowledge:()=>{}}));
+ await flush();const arrival=document.querySelector('[data-testid="operation-result"]');assert.ok(arrival,"o resultado abre assim que o servidor confirma");
  await render();await flush();
  assert.ok(document.querySelector('[data-testid="driver-idle-panel"]'));
+ assert.equal(document.querySelector('[data-testid="operation-result"]'),arrival,"trocar o Trabalho atual pelo painel sem operação não recomeça a chegada");
  assert.equal(Boolean(document.querySelector('[role="dialog"]')),true);
  const app=await fs.readFile('src/context/AppContext.tsx','utf8');
  const finish=app.slice(app.indexOf('const finishJob ='),app.indexOf('const finishJob =')+3000);

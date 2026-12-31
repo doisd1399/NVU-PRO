@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('nvuWindows', Object.freeze({
   prepareSimulator: input => invoke('prepareSimulator', input), removeSimulatorPlugin: input => invoke('removeSimulatorPlugin', input),
   versions: () => invoke('versions'), copyStartupReport: () => invoke('copyStartupReport'), openLogs: () => invoke('openLogs'),
   openUpdatePage: () => invoke('openUpdatePage'),
+  copyImage: image => ipcRenderer.invoke('nvu:windows:image', { action: 'copy', image }),
+  saveImage: input => ipcRenderer.invoke('nvu:windows:image', { action: 'save', image: input?.image, name: input?.name }),
   onUpdate: callback => { const listener = (_, value) => callback(value); ipcRenderer.on('nvu:windows:update', listener);
     return () => ipcRenderer.removeListener('nvu:windows:update', listener); },
   onNavigate: callback => { const listener = (_, value) => callback(value); ipcRenderer.on('nvu:windows:navigate', listener);

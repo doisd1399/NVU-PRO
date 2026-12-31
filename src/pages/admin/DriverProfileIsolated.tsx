@@ -1,3 +1,4 @@
+import { daysText, deadlineDays } from "../../lib/operationDeadline";
 import { handleSafeRouteBack } from "../../lib/safeBackNavigation";
 import { BackClose } from "../../components/common/BackStep";
 import { selectCanonicalOperationTrips } from "../../lib/currentOperation";
@@ -771,12 +772,7 @@ export default function DriverProfileIsolated() {
                     let prazoTotal = "-";
 
                     if (rawAssignedAt && rawDeadline) {
-                      const diffTotalMs =
-                        rawDeadline.getTime() - rawAssignedAt.getTime();
-                      const totalDays = Math.floor(
-                        diffTotalMs / (1000 * 60 * 60 * 24),
-                      );
-                      prazoTotal = `${totalDays} dia${totalDays > 1 ? "s" : ""}`;
+                      prazoTotal = daysText(deadlineDays(rawAssignedAt.getTime(), rawDeadline.getTime()));
                     }
 
                     if (rawAssignedAt && rawCompletedAt) {

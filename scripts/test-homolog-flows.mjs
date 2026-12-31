@@ -230,7 +230,7 @@ try {
     await solo.page.getByRole("button", { name: /Finalizar Operação/ }).click();
     const job = await until(async () => { const j = (await db.doc(`trabalhos/${globalThis.__jobId}`).get()).data(); return j?.status === "completed" ? j : null; }, 40_000, "trabalho concluído");
     assert.ok(job.completedAt, "carimbo de conclusão");
-    await waitText(solo.page, "Operação finalizada", 30_000);
+    await solo.page.getByTestId("operation-result").waitFor({ timeout: 30_000 });
     await snapPage(solo.page, "C04-finalizada");
   }, () => solo?.page);
   await T("C05", "histórico do motorista: operação concluída listada e 3 viagens com valores; comprovante (evidência) persistida", async () => {

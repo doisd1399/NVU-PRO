@@ -15,7 +15,7 @@ const css = ["vendor", "index", "DriverWorkspace", "DriverOperationalPanel", "Pr
 for (const token of ["nvu-opg-rule-sweep", "nvu-opg-slash-signal", "data-driver-operational-theme"]) {
   assert(css.includes(token), `Painel Operacional deve incluir o acabamento visual e o movimento: ${token}`);
 }
-const compiled = await build({ entryPoints: ["scripts/fixtures/driver-idle-panel-492.tsx"], bundle: true, write: false, loader: { ".css": "empty" }, jsx: "automatic", platform: "browser", format: "iife",
+const compiled = await build({ entryPoints: ["scripts/fixtures/driver-idle-panel-492.tsx"], bundle: true, write: false, loader: { ".css": "empty", ".webp": "dataurl" }, jsx: "automatic", platform: "browser", format: "iife",
   define: { "process.env.NODE_ENV": '"development"' }, plugins: [{ name: "no-production-ports", setup(b) {
     b.onResolve({ filter: /\/(?:context\/AppContext|contexts\/AutomaticOperationsProvider)$/ }, () => ({ path: path.join(root, "scripts/fixtures/workspace-475-ports.ts") }));
     b.onResolve({ filter: /\/hooks\/useRewards$/ }, () => ({ path: path.join(root, "scripts/fixtures/rewards-ports.ts") }));

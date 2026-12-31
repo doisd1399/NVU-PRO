@@ -1,0 +1,106 @@
+/* ═══ Chegada: operação finalizada ═══
+   A foto do veículo ocupa a tela (cena em arrivalStage.ts) e o HTML fica por cima, desenhado em uma medida de referência e
+   escalado (.ch-in). `v` em pé, `h` Android deitado, `d` computador. Laranja fora do prazo (data-late). */
+.nvu-ch {
+  --tx: #0f1617; --mu: #48545a; --ac: #007c80; --am: #b54400; --bt: #121a1b; --btx: #ffffff; --ve: #f7fafa; --tr: #10202226; --ga: #4b7a08; --li: #0f1a1b26;
+  --saira: italic 800 1em/1 "Saira NVU", Saira, sans-serif;
+  position: absolute; inset: 0; overflow: hidden; isolation: isolate; color: var(--tx); background: var(--ve); font: 500 15px/1.3 Urbanist, "NVU Management", system-ui, sans-serif; letter-spacing: normal;
+  -webkit-user-select: none; user-select: none; touch-action: none;
+}
+html.dark .nvu-ch { --tx: #eef2f2; --mu: #aab3b4; --ac: #19e3dc; --am: #ffa85c; --bt: #eef2f2; --btx: #101415; --ve: #0d1011; --tr: #ffffff2b; --ga: #b4d957; --li: #ffffff24; }
+/* A escala mínima da cena é a mesma da Luz-guia (ver DriverGuide.css). */
+.nvu-ch .lg-cena { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transform: scale(1.002); transition: opacity .3s; }
+.nvu-ch[data-pronta]:not([data-flat]) .lg-cena { opacity: 1; }
+.nvu-ch .ch-in { font: 500 15px/1.3 Urbanist, "NVU Management", system-ui, sans-serif; position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.nvu-ch .ch-est { position: absolute; left: -50px; top: -50px; width: 100px; height: 100px; max-width: none; visibility: hidden; pointer-events: none; }
+.nvu-ch[data-flat] .ch-est { visibility: visible; } .nvu-ch[data-flat][data-late] .ch-est { filter: hue-rotate(208deg) saturate(1.5); }
+/* sem a cena: a foto comum no mesmo lugar, revelada quando a estrela cruza a linha */
+.nvu-ch .ch-plano img { position: absolute; left: var(--fx, 0); top: var(--fy, 0); width: var(--fw, 100%); height: var(--fh, 60%); max-width: none; object-fit: cover; filter: brightness(.86); opacity: 0; transition: opacity .7s;
+  -webkit-mask: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
+.nvu-ch:not([data-format="v"]) .ch-plano img { -webkit-mask: linear-gradient(90deg, transparent, #000 40%), linear-gradient(transparent, #000 18%, #000 82%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 40%), linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-composite: intersect; }
+.nvu-ch[data-ato="2"] .ch-plano img { opacity: 1; } .nvu-ch[data-ato="2"]:not([data-tela="fim"]) .ch-plano img { opacity: .16; }
+
+.nvu-ch button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; min-height: 0; cursor: pointer; letter-spacing: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.nvu-ch button:disabled { cursor: default; } .nvu-ch button:focus-visible { outline: 2px solid var(--ac); outline-offset: 3px; }
+.nvu-ch svg { display: block; flex: none; width: 19px; height: 19px; stroke-width: 1.9; }
+.nvu-ch :where(h2, p, dl, dd, ol) { margin: 0; padding: 0; } .nvu-ch ol { list-style: none; } .nvu-ch em { font-style: normal; }
+/* o app dá uma entrelinha maior a cada texto; aqui vale a da tela */
+.nvu-ch :where(p, span, div, dl, dt, dd, li, b, em, small) { line-height: inherit; }
+.nvu-ch :where(.ch-marca, .ch-nome, .ch-tp h2, .ch-gan b, .ch-linha b, .ch-rot b) { font: var(--saira); font-stretch: 76%; letter-spacing: 0; text-transform: uppercase; color: var(--tx); }
+
+.nvu-ch .ch-tela { position: absolute; inset: 0; }
+.nvu-ch .ch-fim { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
+.nvu-ch[data-tela="fim"] .ch-fim { opacity: 1; visibility: visible; transition: opacity .35s .08s; }
+.nvu-ch :is(.ch-viagens, .ch-cartao) { animation: ch-surge .35s both; }
+@keyframes ch-surge { from { opacity: 0; } }
+.nvu-ch .ch-ib { width: 44px; height: 44px; display: grid; place-items: center; flex: none; } .nvu-ch .ch-ib svg { width: 24px; height: 24px; }
+.nvu-ch .ch-fecha { position: absolute; right: calc(8px + var(--sr)); top: calc(8px + var(--st)); }
+.nvu-ch .ch-marca { position: absolute; left: calc(20px + var(--sl)); top: calc(20px + var(--st)); font-size: 23px; }
+.nvu-ch[data-format="v"] :is(.ch-marca, .ch-fecha, .ch-tp, .ch-tp h2) { color: #eef2f2; }
+.nvu-ch .ch-go { position: relative; height: 54px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--bt); color: var(--btx); font-weight: 750; font-size: 17px; white-space: nowrap; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); transition: transform .12s; }
+.nvu-ch .ch-go:active { transform: scale(.985); } .nvu-ch .ch-go svg { width: 20px; height: 20px; }
+.nvu-ch .ch-li { height: 46px; display: flex; align-items: center; justify-content: center; gap: 9px; font-weight: 650; font-size: 16px; white-space: nowrap; } .nvu-ch .ch-li svg { color: var(--ac); }
+
+/* bloco da operação */
+.nvu-ch .ch-bl { position: absolute; display: flex; flex-direction: column; }
+.nvu-ch .ch-selo { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: 15px; color: var(--ac); align-self: flex-start; } .nvu-ch .ch-selo svg { stroke-width: 2.3; }
+.nvu-ch[data-late] .ch-selo { color: var(--am); }
+.nvu-ch .ch-nome { font-size: 62px; margin-top: 0; letter-spacing: -.01em; white-space: nowrap; width: max-content; }
+.nvu-ch .ch-nome.is-2l { white-space: normal; width: auto; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding-right: .1em; line-height: 1.04; }
+.nvu-ch .ch-ve { margin-top: 8px; font-size: 17px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .nvu-ch .ch-ve b { font-weight: 750; } .nvu-ch .ch-ve span { color: var(--mu); }
+.nvu-ch .ch-via { display: flex; gap: clamp(2px, calc(34px / var(--n)), 5px); margin-top: 18px; height: 9px; }
+.nvu-ch .ch-via i { flex: 1; background: var(--tr); transform: skewX(-24deg); position: relative; overflow: hidden; }
+.nvu-ch .ch-via i::after { content: ""; position: absolute; inset: 0; background: var(--ac); transform-origin: 0 0; } .nvu-ch .ch-via i[data-late]::after { background: var(--am); }
+.nvu-ch .ch-via i:last-child::after { transition: transform .62s cubic-bezier(.4, 0, .3, 1); }
+.nvu-ch[data-ato="0"] .ch-via i:last-child::after { transform: scaleX(0); transition: none; }
+.nvu-ch .ch-gan { margin-top: 20px; } .nvu-ch .ch-gan > :is(span, small) { display: block; color: var(--mu); font-size: 15px; }
+.nvu-ch .ch-gan b { display: block; font-size: 47px; color: var(--ga); margin-top: 4px; white-space: nowrap; } .nvu-ch .ch-gan b.is-varios { font-size: 30px; white-space: normal; line-height: 1.1; } .nvu-ch .ch-gan em { font-style: inherit; margin-right: .35em; white-space: nowrap; }
+.nvu-ch .ch-gan small { margin-top: 4px; font-size: 14px; }
+.nvu-ch .ch-fa { display: flex; justify-content: space-between; gap: 14px; margin: 18px 0 0; }
+.nvu-ch .ch-fa div { display: flex; flex-direction: column; } .nvu-ch .ch-fa dt { color: var(--mu); } .nvu-ch .ch-fa dd { margin: 1px 0 0; font-weight: 750; font-size: 17px; white-space: nowrap; } .nvu-ch .ch-fa small { font-size: 14px; color: var(--mu); font-weight: 500; }
+.nvu-ch[data-late] .ch-dif dd { color: var(--am); }
+.nvu-ch .ch-ac { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin-top: 20px; } .nvu-ch .ch-ac .ch-go { grid-column: 1 / -1; } .nvu-ch .ch-ac .ch-li:nth-last-child(1 of .ch-li):nth-child(1 of .ch-li) { grid-column: 1 / -1; }
+/* entrada: tudo surge depois que a estrela cruza a linha, da esquerda para a direita */
+.nvu-ch .ch-ap { transition: opacity .4s var(--d, 0s), clip-path .65s cubic-bezier(.2, .7, .2, 1) var(--d, 0s); clip-path: inset(-10px -10px -10px 0); }
+.nvu-ch:not([data-ato="2"]) .ch-ap { opacity: 0; clip-path: inset(-10px 100% -10px 0); transition: none; }
+.nvu-ch[data-ja] * { transition: none !important; }
+
+.nvu-ch[data-format="v"] .ch-bl { left: 20px; right: 20px; bottom: calc(14px + var(--sb)); }
+.nvu-ch[data-format="d"] .ch-bl { left: 96px; width: 480px; top: 50%; transform: translateY(-50%); }
+.nvu-ch[data-format="d"] .ch-nome { font-size: 104px; } .nvu-ch[data-format="d"] .ch-gan b { font-size: 72px; } .nvu-ch[data-format="d"] .ch-gan b.is-varios { font-size: 44px; } .nvu-ch[data-format="d"] .ch-ve { font-size: 20px; }
+.nvu-ch[data-format="d"] .ch-via { height: 11px; margin-top: 24px; } .nvu-ch[data-format="d"] .ch-gan { margin-top: 28px; } .nvu-ch[data-format="d"] .ch-fa { margin-top: 26px; } .nvu-ch[data-format="d"] .ch-fa dd { font-size: 20px; }
+.nvu-ch[data-format="d"] .ch-selo { font-size: 17px; } .nvu-ch[data-format="d"] .ch-ac { margin-top: 30px; } .nvu-ch[data-format="d"] .ch-marca { left: 96px; top: 34px; font-size: 28px; } .nvu-ch[data-format="d"] .ch-fecha { right: 28px; top: 26px; }
+.nvu-ch[data-format="h"] .ch-bl { left: calc(40px + var(--sl)); width: 356px; bottom: calc(14px + var(--sb)); }
+.nvu-ch[data-format="h"] .ch-nome { font-size: 46px; margin-top: 4px; } .nvu-ch[data-format="h"] .ch-ve { font-size: 15px; margin-top: 4px; -webkit-line-clamp: 1; } .nvu-ch[data-format="h"] .ch-via { margin-top: 11px; height: 7px; } .nvu-ch[data-format="h"] .ch-gan { margin-top: 11px; }
+.nvu-ch[data-format="h"] .ch-gan b { font-size: 36px; margin-top: 2px; } .nvu-ch[data-format="h"] .ch-gan b.is-varios { font-size: 24px; } .nvu-ch[data-format="h"] .ch-gan small { margin-top: 0; font-size: 13px; }
+.nvu-ch[data-format="h"] .ch-fa { margin-top: 10px; } .nvu-ch[data-format="h"] .ch-fa dd { font-size: 15px; margin: 0; } .nvu-ch[data-format="h"] .ch-fa small { font-size: 13px; }
+.nvu-ch[data-format="h"] .ch-ac { margin-top: 12px; gap: 0 10px; } .nvu-ch[data-format="h"] .ch-go { height: 46px; font-size: 16px; } .nvu-ch[data-format="h"] .ch-li { height: 40px; font-size: 15px; } .nvu-ch[data-format="h"] .ch-marca { left: calc(40px + var(--sl)); top: calc(16px + var(--st)); font-size: 20px; }
+
+/* viagens */
+.nvu-ch .ch-tp { position: absolute; z-index: 3; left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); top: calc(8px + var(--st)); display: flex; align-items: center; gap: 4px; pointer-events: none; } .nvu-ch .ch-tp button { pointer-events: auto; } .nvu-ch .ch-tp h2 { font-size: 23px; }
+.nvu-ch[data-format="d"] .ch-tp { left: 84px; right: 84px; top: 34px; } .nvu-ch[data-format="d"] .ch-tp h2 { font-size: 30px; } .nvu-ch[data-format="h"] .ch-tp { left: calc(28px + var(--sl)); right: calc(28px + var(--sr)); top: calc(4px + var(--st)); }
+.nvu-ch .ch-rola { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--mu) transparent; } .nvu-ch[data-format="v"] .ch-rola { top: calc(58px + var(--st)); touch-action: pan-y; -webkit-mask: linear-gradient(transparent, #000 36px); mask: linear-gradient(transparent, #000 36px); } .nvu-ch:not([data-format="v"]) .ch-rola { overflow-y: hidden; touch-action: pan-x; }
+.nvu-ch[data-format="v"] .ch-tempo { margin-top: calc(-58px - var(--st)); }
+.nvu-ch .ch-tempo { position: relative; }
+.nvu-ch .ch-no { position: absolute; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; background: var(--ac); transform: rotate(45deg); transition: opacity .2s; pointer-events: none; } .nvu-ch[data-format="v"] .ch-no { left: 38px; }
+.nvu-ch .ch-no[data-late] { background: var(--am); } .nvu-ch .ch-no[data-sel] { opacity: 0; }
+.nvu-ch .ch-eixo { position: absolute; height: 3px; background: var(--ac); } .nvu-ch[data-format="v"] .ch-eixo { left: 36.5px; width: 3px; } .nvu-ch .ch-eixo[data-tone="late"] { background: var(--am); } .nvu-ch .ch-eixo[data-tone="left"] { background: var(--tr); }
+.nvu-ch .ch-marco { position: absolute; width: 3px; height: 26px; background: var(--am); } .nvu-ch[data-format="v"] .ch-marco { left: 25px; width: 26px; height: 3px; }
+.nvu-ch .ch-pz { position: absolute; color: var(--am); font-weight: 700; white-space: nowrap; transform: translateX(-50%); } .nvu-ch[data-format="v"] .ch-pz { left: 62px; transform: none; }
+.nvu-ch .ch-linha { position: absolute; left: 62px; right: 0; height: 56px; margin-top: -28px; padding-right: 20px; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; }
+.nvu-ch .ch-linha span { display: block; min-width: 0; } .nvu-ch .ch-linha b { display: block; font-size: 26px; white-space: nowrap; } .nvu-ch .ch-linha small { display: block; font-size: 15px; color: var(--mu); } .nvu-ch .ch-linha em { font-weight: 700; white-space: nowrap; }
+.nvu-ch :is(.ch-linha, .ch-rot)[data-me] :is(b, em) { color: var(--ga); }
+.nvu-ch .ch-has { position: absolute; width: 2px; margin-left: -1px; background: linear-gradient(var(--ac), transparent); } .nvu-ch .ch-has[data-late] { background: linear-gradient(var(--am), transparent); }
+.nvu-ch .ch-rot { position: absolute; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; white-space: nowrap; min-width: 44px; } .nvu-ch .ch-rot b { font-size: 21px; } .nvu-ch .ch-rot em { position: absolute; left: 50%; transform: translateX(-50%); top: -20px; font-weight: 700; font-size: 15px; }
+.nvu-ch .ch-dia { position: absolute; transform: translateX(-50%); font-size: 14px; color: var(--mu); white-space: nowrap; } .nvu-ch[data-format="d"] .ch-rot b { font-size: 27px; } .nvu-ch[data-format="d"] .ch-dia { font-size: 15px; }
+
+/* cartão para compartilhar */
+.nvu-ch .ch-arte { position: absolute; background: #0d1011; box-shadow: 0 18px 44px #2a353555; } html.dark .nvu-ch .ch-arte { box-shadow: 0 18px 50px #0009; }
+.nvu-ch .ch-op { position: absolute; display: flex; flex-direction: column; gap: 4px; top: 50%; transform: translateY(-50%); } .nvu-ch[data-format="v"] .ch-op { left: 20px; right: 20px; top: auto; bottom: calc(20px + var(--sb)); transform: none; }
+.nvu-ch .ch-sw { display: flex; align-items: center; justify-content: space-between; height: 48px; font-weight: 650; font-size: 16px; width: 100%; text-align: left; }
+.nvu-ch .ch-sw i { width: 48px; height: 26px; background: var(--tr); position: relative; transform: skewX(-14deg); transition: background .2s; flex: none; } .nvu-ch .ch-sw i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; background: #fff; transition: transform .2s; } .nvu-ch .ch-sw[aria-checked="true"] i { background: #0fb5b0; } .nvu-ch .ch-sw[aria-checked="true"] i::after { transform: translateX(22px); }
+.nvu-ch .ch-tam { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; } .nvu-ch .ch-tam button { height: 46px; font-weight: 650; background: var(--li); clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); } .nvu-ch .ch-tam button[aria-pressed="true"] { background: var(--bt); color: var(--btx); }
+.nvu-ch .ch-op .ch-go { margin-top: 8px; }
+.nvu-ch .ch-aviso { position: absolute; left: 50%; bottom: calc(26px + var(--sb)); transform: translate(-50%, 20px); z-index: 5; padding: 13px 18px; max-width: calc(100% - 32px); width: max-content; background: var(--bt); color: var(--btx); font-weight: 650; opacity: 0; pointer-events: none; transition: .25s; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+.nvu-ch .ch-aviso:empty { padding: 0; } .nvu-ch .ch-aviso[data-on] { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .nvu-ch * { transition: none !important; animation: none !important; } }

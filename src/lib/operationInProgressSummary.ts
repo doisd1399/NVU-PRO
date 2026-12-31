@@ -1,8 +1,7 @@
 import type { OperationResultData } from '../components/OperationResultModal';
 import type { HistoryMoneyGroup } from './tripMoneySummary';
+import { daysText, deadlineDays } from './operationDeadline';
 import { getNomeContratoHistorico } from './utils';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 function timestamp(value: unknown): number | null {
   if (value == null || value === '') return null;
@@ -43,7 +42,7 @@ export function buildOperationInProgressSummary(input: {
   const deadline = timestamp(job.dueAt) ?? timestamp(job.deadlineDate);
   const configuredDays = Number(job.deadlineDays || contract?.deadlineDays || 0);
   const totalDays = deadline !== null && startedAt !== null && deadline > startedAt
-    ? Math.ceil((deadline - startedAt) / DAY_MS)
+    ? deadlineDays(startedAt, deadline)
     : Number.isFinite(configuredDays) && configuredDays > 0 ? configuredDays : null;
 
   return {
@@ -55,7 +54,7 @@ export function buildOperationInProgressSummary(input: {
       ? input.trailerName || job.trailerName || job.reboqueNome || contract?.trailerName || 'Nenhum'
       : undefined,
     showTrailer: input.showTrailer,
-    prazoTotal: totalDays === null ? 'Não definido' : `${totalDays} ${totalDays === 1 ? 'dia' : 'dias'}`,
+    prazoTotal: totalDays === null ? 'Não definido' : daysText(totalDays),
     tempoExecucao: startedAt === null ? 'Não informado' : duration(now - startedAt),
     tempoRestante: deadline === null ? 'Prazo não definido' : duration(Math.abs(deadline - now)),
     isAtrasado: deadline !== null && now > deadline,

@@ -373,6 +373,20 @@ function registerIpc() {
       default: throw Error('WINDOWS_IPC_METHOD_DENIED');
     }
   });
+  // Imagem do cartão da operação concluída: só da janela principal, só JPEG e com tamanho limitado.
+  ipcMain.handle('nvu:windows:image', async (event, request) => {
+    if (!allowedMain(event) || !request || !['copy', 'save'].includes(request.action) || typeof request.image !== 'string'
+      || request.image.length > 12_000_000 || !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(request.image)) throw Error('WINDOWS_IPC_REJECTED');
+    if (request.action === 'copy') {
+      const image = nativeImage.createFromDataURL(request.image);
+      if (image.isEmpty()) throw Error('WINDOWS_IMAGE_INVALID');
+      clipboard.writeImage(image); return true;
+    }
+    const name = String(request.name || '').replace(/[^\w -]/g, '').replace(/jpg$/, '').trim().slice(0, 80) || 'operacao';
+    const picked = await dialog.showSaveDialog(main, { title: 'Salvar imagem', defaultPath: path.join(app.getPath('pictures'), `${name}.jpg`), filters: [{ name: 'Imagem JPEG', extensions: ['jpg'] }] });
+    if (picked.canceled || !picked.filePath) return false;
+    await fs.promises.writeFile(picked.filePath, Buffer.from(request.image.slice(23), 'base64')); return true;
+  });
   ipcMain.handle('nvu:overlay', (event, request) => {
     if (!request || typeof request !== 'object' || Array.isArray(request) || Object.keys(request).some(key => !['action', 'contextKey'].includes(key)) || JSON.stringify(request).length > 512) throw Error('OVERLAY_ACTION_DENIED');
     const { action, contextKey } = request;

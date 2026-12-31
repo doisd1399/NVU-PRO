@@ -107,7 +107,7 @@ import { resolveVehiclePhotoOperationSimulatorId, vehiclePhotoKey } from "../../
 import GtoObserverSetup from "../../components/GtoObserverSetup";
 
 import { cn, getNomeContratoHistorico } from "../../lib/utils";
-import { buildOperationResultSummary, operationCompletedAtMs, resolveOperationContract, selectCompletedOperationJobs } from "../../lib/operationResultSummary";
+import { buildOperationResultSummary, operationCompletedAtMs, refreshOperationResult, resolveOperationContract, selectCompletedOperationJobs } from "../../lib/operationResultSummary";
 import { useDriverTrips } from "../../hooks/useDriverTrips";
 import { normalizeTrip } from "../../lib/tripNormalizer";
 import { applySimulatorCurrencyContext } from "../../lib/metricsEngine";
@@ -145,7 +145,9 @@ function DashboardComponent({
   progressAnimationKey,
   vehiclePhotoOverride,
   simulatorControl,
+  onResult,
 }: {
+  onResult: (result: React.ReactNode) => void;
   isIntegrated?: boolean;
   operationCardOnly?: boolean;
   tripHistoryOverride?: any[];
@@ -257,7 +259,7 @@ function DashboardComponent({
       if (!activeCompanyId) return;
       const handoff = consumeOperationCompletionResult(userId, activeCompanyId);
       if (!handoff) return;
-      setOperationResultData(handoff.data);
+      setOperationResultData({ ...handoff.data, jobId: handoff.jobId });
       setOperationResultScope(`${userId}|${activeCompanyId}`);
       setShowOperationResultModal(true);
     };
@@ -754,7 +756,7 @@ function DashboardComponent({
     // Fresh history reflects later edits/deletions. The archive preserves the
     // confirmed result while history is unavailable, without freezing totals.
     const historyReady = isIntegrated ? tripHistoryReadyOverride : driverTripsState.historyReady;
-    return cached ? { ...cached, ...(historyReady ? { moneyGroups: rebuilt.moneyGroups, totalViagens: rebuilt.totalViagens } : {}) } : rebuilt;
+    return refreshOperationResult(cached, rebuilt, Boolean(historyReady));
   }, [lastCompletedJob, lastCompletedTrips, currentUser?.id, activeCompanyId, contracts, vehicles, trailers, currentCompany?.simulatorId, isIntegrated, tripHistoryReadyOverride, driverTripsState.historyReady]);
   const reviewPreviousWork = (job: (typeof completedJobs)[number]) => {
     const trips = selectCanonicalOperationTrips(job, historicoTrips, String(currentUser?.id || ""))
@@ -768,7 +770,7 @@ function DashboardComponent({
     const cached = currentUser && activeCompanyId ? readOperationCompletionResult(currentUser.id, activeCompanyId, job.id) : null;
     const ready = isIntegrated ? tripHistoryReadyOverride : driverTripsState.historyReady;
     const result = job.id === lastCompletedJob?.id && lastCompletedResult ? lastCompletedResult
-      : cached ? { ...cached, ...(ready ? { moneyGroups: rebuilt.moneyGroups, totalViagens: rebuilt.totalViagens } : {}) } : rebuilt;
+      : refreshOperationResult(cached, rebuilt, Boolean(ready));
     setOperationResultData(result);
     setOperationResultScope(resultScope);
     setShowOperationResultModal(true);
@@ -946,33 +948,61 @@ function DashboardComponent({
     }
   };
 
+  /** Devolve se o pedido foi enviado. */
   const handleRequestDemand = async () => {
     try {
       if (operationalSuspension.active) {
         alert(
           "Suas atividades operacionais estão suspensas. Aguarde o término da suspensão para solicitar um novo trabalho.",
         );
-        return;
+        return false;
       }
       setIsSubmittingDemand(true);
       await requestNewJobDemand();
       setDemandSuccess(true);
       setTimeout(() => setDemandSuccess(false), 3000);
+      return true;
     } catch (e) {
       console.error(e);
+      return false;
     } finally {
       setIsSubmittingDemand(false);
     }
   };
 
-  const handleResultRequestNewJob = () => {
-    setShowOperationResultModal(false);
-    const event = new CustomEvent("app-navigate", {
-      detail: { to: "dashboard" },
-    });
-    window.dispatchEvent(event);
-    void handleRequestDemand();
+  // Chegada da operação: a tela fica aberta depois do pedido, confirmando o envio; ao fechar, volta ao Painel.
+  const resultRequestedRef = React.useRef(false);
+  const handleResultRequestNewJob = async () => {
+    const sent = await handleRequestDemand();
+    if (sent) resultRequestedRef.current = true;
+    return sent;
   };
+  const closeOperationResult = () => {
+    setShowOperationResultModal(false);
+    if (!resultRequestedRef.current) return;
+    resultRequestedRef.current = false;
+    window.dispatchEvent(new CustomEvent("app-navigate", { detail: { to: "dashboard" } }));
+  };
+  const resultOpen = showOperationResultModal && operationResultScope === resultScope && operationResultData !== null;
+  const resultJob = resultOpen ? jobs.find(value => value.id === operationResultData.jobId) : undefined;
+  const resultSimulatorId = resultJob ? resolveVehiclePhotoOperationSimulatorId(
+    resultJob, currentCompany, "", simulators as unknown as Record<string, unknown>[],
+    companies as unknown as Record<string, unknown>[], [resolveOperationContract(resultJob, contracts)],
+  ) : "";
+  // Quem desenha é o Dashboard, por fora: ao concluir, esta página troca do Trabalho atual para o painel sem operação, e a
+  // animação da chegada não pode recomeçar no meio por causa disso.
+  React.useLayoutEffect(() => {
+    onResult(resultOpen ? <OperationResultModal
+      key={`${resultScope}|${operationResultData.jobId || ""}`}
+      isOpen
+      onClose={closeOperationResult}
+      onRequestNewJob={handleResultRequestNewJob}
+      resultData={operationResultData}
+      vehicle={currentUser?.id && resultJob?.vehicleId && resultSimulatorId ? { userId: currentUser.id, simulatorId: resultSimulatorId, vehicleId: resultJob.vehicleId, vehicleName: operationResultData.vehicleName || "" } : null}
+      companyId={resultJob?.companyId || activeCompanyId || ""}
+      driverName={currentUser?.name || ""}
+    /> : null);
+  });
 
   // Check if there is an active request
   const myPendingRequest = driverRequests.find(
@@ -1095,13 +1125,6 @@ function DashboardComponent({
             onReview={reviewPreviousWork} />
         </section>}>
         {showVehiclePhotoReminder && <VehiclePhotoReminder vehicleName={vehicle?.name} actionLabel="Abrir operação e adicionar" onAdd={() => setCurrentOpen(true)} onLater={postponeVehiclePhotoReminder} />}
-        <OperationResultModal
-          key={resultScope}
-          isOpen={showOperationResultModal && operationResultScope === resultScope}
-          onClose={() => setShowOperationResultModal(false)}
-          onRequestNewJob={handleResultRequestNewJob}
-          resultData={operationResultData}
-        />
         {!isIntegrated && renderTopControls(true)}
         <OperationalSuspensionNotice user={currentUser as any} />
         <PartnershipStartSheet open={Boolean(partnershipStartJob)} partnershipId={String(partnershipStartJob?.partnershipId || "")}
@@ -1480,13 +1503,6 @@ function DashboardComponent({
           </section>
         </div>, document.body
       )}
-      <OperationResultModal
-        key={resultScope}
-        isOpen={showOperationResultModal && operationResultScope === resultScope}
-        onClose={() => setShowOperationResultModal(false)}
-        onRequestNewJob={handleResultRequestNewJob}
-        resultData={operationResultData}
-      />
       {isOperationInfoOpen && myJob && <OperationDesk key={`${currentOperationInfoScope}:${operationTab}`} jobId={String(myJob.id)} own start={operationTab} now={now.getTime()}
         sheetId={operationInfoId} history={{ trips: historicoTrips as any[], loading: tripHistoryLoading }} onClose={() => setOperationInfoScope(null)} />}
       <div className="nvu-current-work-body" hidden={workDetail && !guideWork} inert={workDetail}>
@@ -1614,6 +1630,8 @@ function DashboardComponent({
   );
 }
 
+const DashboardBody = React.memo(DashboardComponent);
+
 export default function Dashboard(props: {
   isIntegrated?: boolean;
   operationCardOnly?: boolean;
@@ -1625,9 +1643,11 @@ export default function Dashboard(props: {
   /** Troca de simulador no topo do Trabalho atual em pé (a capa, que a mostrava, dá lugar à cena). */
   simulatorControl?: { label: string; open: boolean; onOpen: () => void };
 }) {
+  const [result, setResult] = useState<React.ReactNode>(null);
   return (
     <ErrorBoundary>
-      <DashboardComponent {...props} />
+      <DashboardBody {...props} onResult={setResult} />
+      {result}
     </ErrorBoundary>
   );
 }

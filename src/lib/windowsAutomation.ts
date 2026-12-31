@@ -47,6 +47,7 @@ export interface WindowsNativeBridge {
   versions(): Promise<WindowsVersions>; copyStartupReport(): Promise<boolean>; openLogs(): Promise<boolean>;
   /** Optional: absent in older application builds. */
   openUpdatePage?(): Promise<boolean>;
+  copyImage?(image: string): Promise<boolean>; saveImage?(input: { image: string; name: string }): Promise<boolean>;
   onUpdate(callback: (status: WindowsStatus) => void): () => void;
   onNavigate(callback: (where: WindowsNavigation | string) => void): () => void;
 }

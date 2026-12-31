@@ -119,11 +119,11 @@ export default function NvuStatusBarController() {
     const root = document.documentElement;
     const read = () => {
       setArenaPhoto(root.dataset.nvuArenaHero === "photo" || Boolean(root.dataset.nvuIntel));
-      setGuideScene(root.dataset.nvuLg);
+      setGuideScene(root.dataset.nvuChegada || root.dataset.nvuLg);
     };
     read();
     const observer = new MutationObserver(read);
-    observer.observe(root, { attributes: true, attributeFilter: ["data-nvu-arena-hero", "data-nvu-intel", "data-nvu-lg"] });
+    observer.observe(root, { attributes: true, attributeFilter: ["data-nvu-arena-hero", "data-nvu-intel", "data-nvu-lg", "data-nvu-chegada"] });
     return () => observer.disconnect();
   }, [nativeAndroid]);
 

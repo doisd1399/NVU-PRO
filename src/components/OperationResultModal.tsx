@@ -1,7 +1,8 @@
 import React from 'react';
-import { Send } from 'lucide-react';
 import { HistoryMoneySummary } from './common/HistoryMoneySummary';
 import type { HistoryMoneyGroup } from '../lib/tripMoneySummary';
+import type { ArrivalTrip } from '../lib/operationArrival';
+import { OperationArrival, type OperationArrivalProps } from './driver/arrival/OperationArrival';
 import { OperationSheet, type OperationFact } from './operations/OperationSheet';
 
 export interface OperationResultData {
@@ -20,31 +21,37 @@ export interface OperationResultData {
   totalGanhos?: number;
   moneyGroups?: HistoryMoneyGroup[];
   hasDeadline?: boolean;
+  /** Operação concluída: de qual trabalho é, início e vencimento (ms; 0 sem prazo) e cada viagem, para a tela da chegada. */
+  jobId?: string;
+  startAt?: number;
+  dueAt?: number;
+  trips?: ArrivalTrip[];
 }
 
-interface OperationResultModalProps {
+interface OperationResultModalProps extends Pick<OperationArrivalProps, 'vehicle' | 'companyId' | 'photo' | 'driverName'> {
   isOpen: boolean;
   onClose: () => void;
-  onRequestNewJob?: () => void;
+  /** Devolve `false` quando o pedido não foi enviado. */
+  onRequestNewJob?: OperationArrivalProps['onRequestNewJob'];
   resultData: OperationResultData | null;
   status?: 'completed' | 'in_progress';
   id?: string;
 }
 
-/** Resumo de uma operação, finalizada ou em andamento, na mesma folha de Informações e Resultados do resto do app. */
-export function OperationResultModal({ isOpen, onClose, onRequestNewJob, resultData, status = 'completed', id }: OperationResultModalProps) {
+/** Operação finalizada: a tela da chegada. Em andamento: a mesma folha de Informações e Resultados do resto do app. */
+export function OperationResultModal({ isOpen, onClose, onRequestNewJob, resultData, status = 'completed', id, vehicle, companyId, photo, driverName }: OperationResultModalProps) {
   if (!isOpen || !resultData) return null;
-  const running = status === 'in_progress', late = resultData.isAtrasado;
+  if (status === 'completed') return <OperationArrival data={resultData} vehicle={vehicle} companyId={companyId} photo={photo} driverName={driverName} onRequestNewJob={onRequestNewJob} onClose={onClose} />;
+  const late = resultData.isAtrasado;
   const facts: OperationFact[] = [
     { label: 'Viagens', value: resultData.totalViagens },
     { label: 'Ganhos no jogo', tone: 'gain', value: <HistoryMoneySummary groups={resultData.moneyGroups || []} totalEligibleTrips={resultData.totalViagens} /> },
-    ...(running ? [{ label: 'Prazo', value: resultData.prazoLimite || 'Não definido', note: resultData.prazoTotal }] : [{ label: 'Prazo total', value: resultData.prazoTotal }]),
-    { label: late ? 'Atraso' : running ? 'Restante' : 'Sobrou de prazo', value: resultData.tempoRestante, tone: late ? 'warn' : undefined },
-    { label: running ? 'Em execução há' : 'Execução', value: resultData.tempoExecucao },
+    { label: 'Prazo', value: resultData.prazoLimite || 'Não definido', note: resultData.prazoTotal },
+    { label: late ? 'Atraso' : 'Restante', value: resultData.tempoRestante, tone: late ? 'warn' : undefined },
+    { label: 'Em execução há', value: resultData.tempoExecucao },
     { label: 'Situação', value: resultData.hasDeadline === false ? 'Sem prazo definido' : late ? 'Fora do prazo' : 'Dentro do prazo', tone: late ? 'warn' : undefined },
     ...(resultData.showTrailer !== false ? [{ label: 'Reboque', value: resultData.trailerName || 'Nenhum', wide: true }] : []),
   ];
-  return <OperationSheet id={id} testId={running ? 'operation-info-compact' : 'operation-result'} title={running ? undefined : 'Operação finalizada!'} onClose={onClose}
-    info={{ name: resultData.contractName, context: resultData.companyName, vehicle: resultData.vehicleName || 'Veículo não informado', status: running ? { label: late ? 'Prazo excedido' : 'Em andamento', tone: late ? 'overdue' : 'active' } : { label: 'Finalizada', tone: 'done' }, facts }}
-    actions={onRequestNewJob && !running ? [{ id: 'new-job', label: 'Solicitar Novo Trabalho', icon: Send, onClick: onRequestNewJob }] : []} />;
+  return <OperationSheet id={id} testId="operation-info-compact" onClose={onClose} actions={[]}
+    info={{ name: resultData.contractName, context: resultData.companyName, vehicle: resultData.vehicleName || 'Veículo não informado', status: { label: late ? 'Prazo excedido' : 'Em andamento', tone: late ? 'overdue' : 'active' }, facts }} />;
 }

@@ -43,6 +43,9 @@
       "driver-guide",
       "driver-guide-actions",
       "driver-guide-adjust",
+      "operation-arrival",
+      "operation-arrival-cases",
+      "operation-arrival-actions",
       "vehicle-photo-frame",
       "stable-figures",
       "context-assets",
@@ -116,6 +119,9 @@
       "driver-guide",
       "driver-guide-actions",
       "driver-guide-adjust",
+      "operation-arrival",
+      "operation-arrival-cases",
+      "operation-arrival-actions",
       "vehicle-photo-frame",
       "stable-figures",
       "context-merge-audios",
@@ -232,6 +238,9 @@
       "driver-guide",
       "driver-guide-actions",
       "driver-guide-adjust",
+      "operation-arrival",
+      "operation-arrival-cases",
+      "operation-arrival-actions",
       "vehicle-photo-frame",
       "stable-figures",
       "context-merge-audios",
@@ -1115,6 +1124,33 @@
         "scripts/test-saved-rows.mts"
       ],
       "timeoutMs": 120000
+    },
+    "operation-arrival": {
+      "label": "Chegada (operação finalizada): três formatos, claro/escuro, no prazo e fora dele, com e sem WebGL",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-operation-arrival-ui.mjs",
+        "telas"
+      ],
+      "timeoutMs": 300000
+    },
+    "operation-arrival-cases": {
+      "label": "Chegada: nome comprido, sem prazo, muitas viagens, moedas diferentes e viagem sem valor",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-operation-arrival-ui.mjs",
+        "casos"
+      ],
+      "timeoutMs": 300000
+    },
+    "operation-arrival-actions": {
+      "label": "Chegada: animação, viagens, compartilhar, pedido de novo trabalho e a foto que demora",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-operation-arrival-ui.mjs",
+        "acoes"
+      ],
+      "timeoutMs": 300000
     },
     "driver-guide": {
       "label": "Trabalho atual (Luz-guia): em pé, deitado e computador, claro/escuro, com e sem WebGL, e a imagem que não muda depois de abrir",
