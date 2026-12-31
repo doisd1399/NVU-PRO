@@ -42,12 +42,13 @@ import Portal from "./src/pages/Portal";import SelectProfile from "./src/pages/S
 import {entryRules} from "./src/components/entry/world";import {putVehiclePhotoRecord} from "./src/services/vehiclePhotoStore";import {vehiclePhotoKey} from "./src/lib/vehiclePhotoIdentity";import {rememberEntryVehicle} from "./src/lib/entryVehicle";
 const w=window as any;entryRules.anyGpu=!location.search.includes("semgl");
 w.__vehicle=async(id:string,src:string,revision="r1",company="a")=>{const v={userId:"u1",simulatorId:"gto",vehicleId:id} as any;await putVehiclePhotoRecord({...v,key:vehiclePhotoKey(v),companyId:company,revision,imageDataUrl:src,posterDataUrl:src,contentType:"image/jpeg",status:"synced",updatedAt:Date.now()});rememberEntryVehicle(company,v);};
-const Page=({name}:{name:string})=>{const go=useNavigate();w.__go=go;return <main style={{padding:60}}><h1>{name}</h1></main>;};
+const Page=({name}:{name:string})=>{const go=useNavigate();w.__go=go;if(w.__heavy){const until=performance.now()+w.__heavy;w.__heavy=0;while(performance.now()<until);}return <main style={{padding:60}}><h1>{name}</h1></main>;};
 const Go=()=>{w.__go=useNavigate();return null;};
 createRoot(document.getElementById("root")!).render(<BrowserRouter><Go/><Routes><Route path="/" element={<Portal/>}/><Route path="/select-profile" element={<SelectProfile/>}/><Route path="*" element={<Page name="Página aberta"/>}/></Routes></BrowserRouter>);` },
   bundle: true, write: false, format: "iife", platform: "browser", target: "es2022", jsx: "automatic", tsconfig: "tsconfig.json", plugins: [stub],
   loader: { ".css": "empty", ".webp": "dataurl", ".png": "dataurl", ".jpg": "dataurl", ".woff2": "empty" }, define: { "process.env.NODE_ENV": '"test"', "import.meta.env": "{}" } });
-const html = `<!doctype html><html lang="pt-BR" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body><div id="root"></div><script>${bundle.outputFiles[0].text.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
+const preload = ((await fs.readFile("index.html", "utf8")).match(/<link rel="preload" as="image"[^>]+>/g) || []).join("");
+const html = `<!doctype html><html lang="pt-BR" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${preload}<style>${css}</style></head><body><div id="root"></div><script>${bundle.outputFiles[0].text.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
 const browser = await playwright.chromium.launch({ headless: true,
   ...(process.env.NVU_CHROMIUM_EXECUTABLE ? { executablePath: process.env.NVU_CHROMIUM_EXECUTABLE } : {}), args: ["--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const FORMATS = [["v", 412, 880], ["v", 360, 640], ["h", 915, 412], ["d", 1440, 810], ["d", 1100, 700]];
@@ -122,7 +123,7 @@ if (what === "acoes") {
   await page.evaluate(() => { window.__canvas = document.querySelector(".en-cena"); });
   await page.getByRole("button", { name: "Escolher perfil" }).click(); await page.getByRole("heading", { name: "Motorista" }).waitFor();
   assert(await page.evaluate(() => window.__canvas === document.querySelector(".en-cena")), "a cena deve ser a mesma nas duas telas");
-  await page.waitForFunction(() => document.querySelector(".en-plano i:last-child").style.backgroundImage.startsWith('url("data:image'));
+  await page.waitForFunction(() => document.querySelector(".en-plano i + i img").src.startsWith("data:image"));
   assert.equal(await page.evaluate(() => document.documentElement.dataset.nvuAcesso), "v");
   results.push("uma cena só, com a foto do veículo da pessoa");
   // Voltar, empresa, sair.
@@ -133,6 +134,7 @@ if (what === "acoes") {
   assert.equal(spent[0], "/driver/profile"); assert.deepEqual(await page.evaluate(() => window.__events.filter(e => e[0] === "switchRole")), [["switchRole", "driver", "b"]]);
   await page.getByRole("heading", { name: "Página aberta" }).waitFor(); await page.waitForFunction(() => !document.querySelector(".en-mundo"));
   assert.equal(await page.evaluate(() => document.documentElement.dataset.nvuAcesso), undefined);
+  await page.waitForFunction(() => !document.querySelector(".en.saindo") && document.documentElement.dataset.nvuSaida === undefined);
   results.push(`escolher perfil: página aberta no toque (${Math.round(spent[1])} ms) e a cena sai sozinha`);
   await page.evaluate(() => { window.__events.length = 0; window.__go("/select-profile"); }); await page.getByRole("heading", { name: "Administrador" }).waitFor();
   await page.locator(".en-admin").click(); assert.equal(await where(), "/admin/fleet"); await page.getByRole("heading", { name: "Página aberta" }).waitFor();
@@ -140,6 +142,25 @@ if (what === "acoes") {
   await page.getByRole("button", { name: "Voltar para seleção de perfil" }).click(); await page.waitForFunction(() => !document.querySelector("dialog[open]"));
   await page.getByRole("button", { name: "Sair desta conta" }).click(); await page.getByRole("button", { name: "Fazer Login" }).waitFor(); assert.equal(await where(), "/");
   results.push("pendências, administrador e sair da conta");
+  // Abertura: serra, estrela e veículos já estão no primeiro quadro pintado, e a cena ao vivo parte da mesma posição.
+  const fresh = await page.context().newPage(); fresh.on("pageerror", error => errors.push(error.message));
+  await fresh.addInitScript(() => { const look = () => { const all = [...document.querySelectorAll(".en-plano i:first-child img, .en-estrela")]; if (!all.length) return requestAnimationFrame(look); requestAnimationFrame(() => { window.__first = { n: all.length, ready: all.every(i => i.complete && i.naturalWidth > 0), live: !!document.querySelector(".en-cena.viva") }; }); }; look(); });
+  await fresh.goto("http://127.0.0.1:43834/"); await fresh.reload(); await fresh.waitForFunction(() => window.__first);
+  assert.deepEqual(await fresh.evaluate(() => window.__first), { n: 3, ready: true, live: false });
+  assert(await fresh.evaluate(() => { const [a, b] = [...document.querySelectorAll(".en-plano i:first-child img")].map(i => i.getBoundingClientRect()); return b.width > 300 && b.bottom > innerHeight * .8 && b.left >= a.left - 1 && b.right <= a.right + 1; }), "veículos na estrada");
+  results.push("abertura: serra, estrela e veículos juntos, antes da cena ao vivo");
+  // Escolher o perfil com a página pesada: o retrato cobre a montagem, só opacity/transform se movem, e no toque nada muda de lugar.
+  await fresh.evaluate(() => window.__go("/select-profile")); await fresh.getByRole("heading", { name: "Motorista" }).waitFor(); await ready(fresh, true);
+  const place = () => fresh.evaluate(() => [".en-admin .en-ro", ".en-cb h1"].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top].map(Math.round); })), rested = await (await settled(fresh), place());
+  const spot = await fresh.locator(".en-motorista .en-ro").boundingBox(); await fresh.mouse.move(spot.x + 20, spot.y + 20); await fresh.mouse.down(); await settled(fresh);
+  assert.deepEqual(await place(), rested, "tocar em um perfil não mexe no outro");
+  await fresh.evaluate(() => { window.__heavy = 700; window.__log = []; const old = MutationObserver; new old(() => { const c = document.querySelector(".en.saindo"); window.__log.push([!!c, c ? getComputedStyle(c).opacity : "", !!document.querySelector("#root h1") && document.querySelector("#root h1").textContent]); }).observe(document.body, { childList: true, subtree: true }); });
+  await fresh.mouse.up(); await fresh.waitForFunction(() => window.__log.some(l => l[2] === "Página aberta"));
+  const opened = await fresh.evaluate(() => window.__log.find(l => l[2] === "Página aberta")); assert.deepEqual(opened.slice(0, 2), [true, "1"], "o retrato ainda cobre a tela quando a página acaba de montar");
+  const moved = await fresh.evaluate(() => [...new Set(document.getAnimations().filter(a => a.effect.target?.closest?.(".saindo")).flatMap(a => a.effect.getKeyframes().flatMap(k => Object.keys(k))))].filter(k => !["offset", "computedOffset", "easing", "composite"].includes(k)).sort());
+  assert(moved.length > 0 && moved.every(k => k === "opacity" || k === "transform"), moved.join());
+  await fresh.waitForFunction(() => !document.querySelector(".en.saindo")); assert.equal(await fresh.evaluate(() => document.querySelector("#root main").getAnimations().length), 0);
+  results.push("perfil com página pesada: retrato cobre a montagem, sem movimento no outro lado"); await fresh.close();
   // Placa que não dá conta: as mesmas telas, com as imagens paradas e nenhum quadro gasto.
   const weak = await open({ gl: false, moving: true }); await ready(weak, false);
   assert.equal(await weak.evaluate(() => getComputedStyle(document.querySelector(".en-cena")).display), "none"); await weak.getByRole("button", { name: "Escolher perfil" }).click(); await weak.getByRole("heading", { name: "Motorista" }).waitFor();

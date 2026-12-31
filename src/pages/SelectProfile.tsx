@@ -662,7 +662,7 @@ export default function SelectProfile() {
 
   return (
     <EntryStage
-      view={{ screen: "perfis", options: false, sides, current: isCurrent("admin") ? "admin" : isCurrent("driver") ? "driver" : "", focus: focusedSide, chosen: "" }}
+      view={{ screen: "perfis", options: false, sides, current: isCurrent("admin") ? "admin" : isCurrent("driver") ? "driver" : "", focus: focusedSide }}
       onPlace={setPlace}
     >
       <section className="en-tela en-perfis" aria-label="Selecionar perfil">
@@ -695,7 +695,7 @@ export default function SelectProfile() {
         {profilesToSelect.includes("admin") && (
           <button
             {...zone("admin")}
-            onPointerDown={() => { setFocusedSide("admin"); void preloadRoute("/admin/fleet").catch(() => undefined); }}
+            onPointerDown={() => { void preloadRoute("/admin/fleet").catch(() => undefined); }}
             onFocus={() => { void preloadRoute("/admin/fleet").catch(() => undefined); }}
           >
             <span className="en-ro" style={boxes.admin.text}>
@@ -714,7 +714,7 @@ export default function SelectProfile() {
         {profilesToSelect.includes("driver") && (
           <button
             {...zone("driver")}
-            onPointerDown={() => { setFocusedSide("driver"); void preloadRoute("/driver/profile").catch(() => undefined); }}
+            onPointerDown={() => { void preloadRoute("/driver/profile").catch(() => undefined); }}
             onFocus={() => { void preloadRoute("/driver/profile").catch(() => undefined); }}
           >
             <span className="en-ro" style={boxes.driver.text}>

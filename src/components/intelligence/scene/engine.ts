@@ -1,4 +1,5 @@
-import { borrowTraffic, loadFleet, type BorrowedTraffic } from "../../traffic/traffic";
+import { APPEAR, borrowTraffic, loadFleet, type BorrowedTraffic } from "../../traffic/traffic";
+import { TRAFFIC_STILL, trafficClock } from "../../traffic/still";
 import { SCENE_MAP, type LanePoint } from "./sceneMap";
 
 /**
@@ -12,7 +13,6 @@ export type Camera = "home" | "missions" | "follow" | "activity" | "detail";
 export type Light = { id: string; stopped?: boolean };
 type Cam = [number, number, number, number];
 type Box = { x: number; y: number; w: number; h: number };
-type Car = { id: string; lane: number; v: number; y: number; stopped?: boolean; sx?: number; sy?: number };
 export type SceneNodes = { land: HTMLElement; dark: HTMLElement; road: HTMLCanvasElement; star: HTMLCanvasElement };
 
 const BASE = "/assets/intelligence/";
@@ -35,7 +35,7 @@ const first = (tint: Tint) => bitmap(`estrela-${tint}-1.webp`), sheet = (tint: T
 /** Antes da primeira abertura: o primeiro quadro da estrela e o cenário já ficam prontos. */
 export async function warmScene() {
   if (typeof createImageBitmap !== "function") return;
-  const mode = innerWidth > innerHeight ? "h" : "v"; void loadFleet().catch(() => undefined);
+  const mode = innerWidth > innerHeight ? "h" : "v"; void loadFleet().catch(() => undefined); new Image().src = TRAFFIC_STILL[mode].src;
   await Promise.all([first("ciano"), first("ambar"), ...["luz", "base"].map((n) => { const image = new Image(); image.src = `${BASE}bg-${mode}-${n}.webp`; return image.decode().catch(() => undefined); })]);
 }
 const RATIO = { v: 900 / 1900, h: 1700 / 980 };
@@ -47,7 +47,7 @@ const MOOD: Record<StarState, { spin: number; r: number; light: number }> = {
   ok: { spin: .16, r: 1, light: .8 }, think: { spin: 1.25, r: .84, light: .92 }, talk: { spin: .3, r: 1.02, light: .9 },
   run: { spin: .6, r: 1.05, light: 1 }, warn: { spin: .24, r: 1, light: .92 }, done: { spin: .4, r: 1.12, light: 1 },
 };
-const FRAMES = 49, FRAME = 360, COLUMNS = 7, TAU = Math.PI * 2, MAX_LIGHTS = 12;
+const FRAMES = 49, FRAME = 360, COLUMNS = 7, TAU = Math.PI * 2;
 const ORBITS = [{ t: -.42, k: .3, R: .6 }, { t: .62, k: .24, R: .67 }, { t: .08, k: .15, R: .78 }];
 /** Distância de cada marco do trajeto: mais juntos perto de quem olha. */
 const MARKS = (() => { const a: number[] = []; let y = -10; while (y < 285) { a.push(y); y += 1 + Math.max(0, y) * .012; } return a; })();
@@ -77,21 +77,24 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
   const plates = [...land.children] as HTMLImageElement[];
   const sprites: { cyan?: ImageBitmap; amber?: ImageBitmap; cyan1?: ImageBitmap; amber1?: ImageBitmap } = {};
   window.clearTimeout(release); scenes++;
-  const G = { cy: glow("60,240,226", "#fff"), wa: glow("255,160,50", "#fff6e2"), wh: glow("214,240,255", "#fff"), re: glow("255,52,30", "#ffd2c4") };
+  const G = { cy: glow("60,240,226", "#fff"), wa: glow("255,160,50", "#fff6e2"), wh: glow("214,240,255", "#fff") };
   const dust = Array.from({ length: coarse ? 96 : 150 }, (_, i) => ({ o: i % 3, a: Math.random() * TAU, r: 1 + (Math.random() ** 2 - .3) * .09, s: .4 + Math.random() ** 3 * 1.7, v: .8 + Math.random() * .5, b: .25 + Math.random() * .75 }));
 
   let mode: "v" | "h" = "v", W = 0, H = 0, state: StarState = "ok", since = 0, warm = 0, light = .5, spin = 0, camera: Camera = "home", scroll = 0;
-  let dock = 0, veil = 1, lookX = 0, lookY = 0, px = 0, py = 0, cam: number[] | null = null, cars: Car[] = [], last = 0, raf = 0, alive = true, paused = true, shown = "";
+  let dock = 0, veil = 1, lookX = 0, lookY = 0, px = 0, py = 0, cam: number[] | null = null, idle = false, last = 0, raf = 0, alive = true, paused = true, shown = "";
   let sparks: { p: number; q: LanePoint; b: number }[] = [];
   /** Onde a estrela mora: no início da página e, encolhida, ao lado do título. */
-  let swing = 0, born = 0, placed = false, faded = "";
+  let swing = 0, placed = false, faded = "";
   let nest: Box | null = null, slot: [number, number] | null = null, edge = 1e5;
   /** 0 = acabamento completo; sobe quando os quadros atrasam. */
   let rung = coarse ? 1 : 0, late = 0, seen = 0, idleLane = 40, starBacking = 0;
   /** Rolagem em curso: o que já está pintado só acompanha a página; o redesenho vem em um a cada três quadros. */
   let rolledAt = -1e9, turn = 0, paintedY = 0;
-  /** Tráfego 3D: preparado depois que a página abriu; devolvido quando ela sai da frente. */
-  let fleet: BorrowedTraffic | null = null, fleetFrom = 0, fleetY = 0;
+  /** Tráfego 3D: a página abre com a imagem dele; ao vivo, ele entra por cima no mesmo instante e segue dali. Num aparelho que não dá conta, a imagem fica. É devolvido quando ela sai da frente. */
+  let fleet: BorrowedTraffic | null = null, fleetFrom = 0, fleetY = 0, fleetSeen = 0;
+  const clock = trafficClock(), parked = land.querySelector<HTMLImageElement>(".iw-frota");
+  const park = () => { if (!parked) return; const { src, box } = TRAFFIC_STILL[mode]; if (parked.getAttribute("src") !== src) parked.src = src; (["left", "top", "width", "height"] as const).forEach((side, i) => { parked.style[side] = `${(box[i] * 100).toFixed(4)}%`; }); fleetSeen = 0; clock.reset(); };
+  const hide = (on: boolean) => { if (parked && parked.hidden !== on) parked.hidden = on; };
   const pixels = coarse ? 1.05e6 : 2.6e6;
   const density = () => Math.min(devicePixelRatio || 1, [2, 1.5, 1, 1][rung]);
 
@@ -108,7 +111,7 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
   /** Com o cenário aberto, o rascunho de baixo sai: seria mais uma tela inteira guardada sem aparecer. */
   const opened = () => { land.parentElement!.toggleAttribute("data-lit", plates[0].complete && plates[0].naturalWidth > 0); };
   plates[0].addEventListener("load", opened);
-  const dress = () => { land.parentElement!.removeAttribute("data-lit"); plates[0].src = `${BASE}bg-${mode}-luz.webp`; plates[2].src = `${BASE}bg-${mode}-base.webp`; if (amberAsked) plates[1].src = `${BASE}bg-${mode}-ambar.webp`; };
+  const dress = () => { land.parentElement!.removeAttribute("data-lit"); park(); plates[0].src = `${BASE}bg-${mode}-luz.webp`; plates[2].src = `${BASE}bg-${mode}-base.webp`; if (amberAsked) plates[1].src = `${BASE}bg-${mode}-ambar.webp`; };
 
   function lay(c: number[], z = c[0], down = 0) {
     const ratio = RATIO[mode], bw = Math.max(W, H * ratio) * 1.035, bh = bw / ratio;
@@ -170,25 +173,14 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
     if (orbit) ring(true); x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
   }
 
-  function traffic(V: View, t: number, dt: number) {
-    const g = road, F = mode === "v" ? (31 / 36) * V.h : (30 / 36) * V.w, S = (p: LanePoint) => [V.x + p[0] * V.w, V.y + p[1] * V.h, p[2] * F];
-    const lane = (n: number, y: number) => pointAt(SCENE_MAP[mode].paths[n], y);
-    g.globalCompositeOperation = "lighter"; g.lineCap = "round"; let pin: [number, number] | null = null;
-    for (const c of cars) {
-      if (c.stopped) { if (idleLane < 0) continue; c.y = idleLane; }
-      else if (fleet?.state !== "off") continue;
-      else if (!calm) { c.y += (c.lane ? -1 : 1) * c.v * dt; if (c.y > 128) c.y = -8; if (c.y < -8) c.y = 128; }
-      const p = lane(c.lane, c.y).slice() as LanePoint; if (!p[3]) continue;
-      // Quem parou está no acostamento: a faixa fica livre para o tráfego.
-      if (c.stopped) { const q = lane(1, c.y); p[0] += (p[0] - q[0]) * .45; p[1] += (p[1] - q[1]) * .45; }
-      const [X, Y, m] = S(p), edge = Math.min(1, (128 - c.y) / 14, (c.y + 8) / 6) * veil * (mode === "v" ? 1 - .62 * clamp((Y / H - .4) / .2) : .9);
-      if (c.stopped) { const b = calm || Math.sin(t * 5) > -.15 ? 1 : .22; for (const s of [-.8, .8]) dot(g, G.wa, X + s * m, Y, Math.max(3.4, m), b * veil); dot(g, G.wa, X, Y, Math.max(16, m * 5), (.34 * b + .1) * veil); pin = [X, Y]; continue; }
-      const dir = c.lane ? -1 : 1;
-      if (rung < 3) for (let k = 0; k < 9 && m > 1.1; k += 2) { const a = lane(c.lane, c.y + dir * (1.2 + k * 1.5)), b = lane(c.lane, c.y + dir * (4.4 + k * 1.5)); if (!a[3] || !b[3]) break; const A = S(a), B = S(b); g.globalAlpha = .2 * (1 - k / 9) ** 1.4 * edge; g.strokeStyle = "#e6f7ff"; g.lineWidth = A[2] * (1.1 + k * .16); g.beginPath(); g.moveTo(A[0], A[1] + A[2] * .5); g.lineTo(B[0], B[1] + B[2] * .5); g.stroke(); }
-      for (let k = 0; k < 6; k += 2) { const A = S(lane(c.lane, c.y - dir * k * .9)), B = S(lane(c.lane, c.y - dir * (k + 2) * .9)); g.globalAlpha = .5 * (1 - k / 7) ** 2 * edge; g.strokeStyle = c.lane ? "#cfeaff" : "#ff4a2c"; g.lineWidth = Math.max(.7, A[2] * .2); for (const s of [-.75, .75]) { g.beginPath(); g.moveTo(A[0] + s * A[2], A[1]); g.lineTo(B[0] + s * B[2], B[1]); g.stroke(); } }
-      const k = c.lane ? G.wh : G.re; for (const s of [-.75, .75]) dot(g, k, X + s * m, Y, Math.max(2.2, m * (c.lane ? 1.05 : .62)), edge); if (c.lane) dot(g, G.wh, X, Y, m * 3.6, .28 * edge);
-    }
-    g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; return pin;
+  /** O aviso de quem parou: fica no acostamento, fora das faixas do tráfego. */
+  function alert(V: View, t: number) {
+    if (!idle || idleLane < 0) return null;
+    const p = pointAt(SCENE_MAP[mode].paths[0], idleLane), q = pointAt(SCENE_MAP[mode].paths[1], idleLane); if (!p[3]) return null;
+    const X = V.x + (p[0] + (p[0] - q[0]) * .45) * V.w, Y = V.y + (p[1] + (p[1] - q[1]) * .45) * V.h, m = p[2] * (mode === "v" ? (31 / 36) * V.h : (30 / 36) * V.w), b = calm || Math.sin(t * 5) > -.15 ? 1 : .22;
+    road.globalCompositeOperation = "lighter";
+    for (const s of [-.8, .8]) dot(road, G.wa, X + s * m, Y, Math.max(3.4, m), b * veil); dot(road, G.wa, X, Y, Math.max(16, m * 5), (.34 * b + .1) * veil);
+    road.globalCompositeOperation = "source-over"; road.globalAlpha = 1; return [X, Y] as [number, number];
   }
 
   function draw(t: number, dt: number) {
@@ -205,22 +197,24 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
 
     const rolling = !calm && performance.now() - rolledAt < 140, paint = !rolling || ++turn % 3 === 0 || sparks.length > 0 || state === "run";
     let pin: [number, number] | null = null;
+    if (fleet?.state === "off") hide(false); else if (fleet?.state === "wait" && fleetSeen) park();
     if (fleet && t * 1000 >= fleetFrom) {
+      const now = performance.now(), whole = fleetSeen > 0 && now - fleetSeen > APPEAR;
       const k = Math.min(density(), Math.sqrt(pixels / (W * H))) * [1, 1, .8, .62][rung];
-      if (paint && fleet.draw(land, { mode, w: W, h: H, k, land: [V.x, V.y, V.w, V.h], lum: .72 + .28 * clamp(flick), t, star: .5 * light * (1 - warm) }, calm)) fleetY = V.y;
+      if (paint && fleet.draw(land, { mode, w: W, h: H, k, land: [V.x, V.y, V.w, V.h], lum: .72 + .28 * clamp(flick), t: clock.now(mode, rolling ? dt * 3 : dt, whole && !calm), star: .5 * light * (1 - warm) }, calm || whole)) { fleetY = V.y; fleetSeen ||= now; }
       else fleet.slide(V.y - fleetY);
+      hide(fleet.state !== "off" && (whole || calm && fleetSeen > 0));
     }
     if (paint) {
       const d = nodes.road.width / W; road.setTransform(d, 0, 0, d, 0, 0); road.clearRect(0, 0, W, H);
-      pin = traffic(V, t, rolling ? dt * 3 : dt); paintedY = V.y;
+      pin = alert(V, t); paintedY = V.y;
     }
     nodes.road.style.transform = paint ? "" : `translate3d(0,${(V.y - paintedY).toFixed(2)}px,0)`;
 
     // Duas moradas: sobre a serra, no início, e ao lado do título. Ela apaga em uma e acende na outra, sem viajar pela tela nem flutuar.
     const goal = camera !== "home" || !nest ? 1 : clamp((scroll - 14) / (mode === "v" ? 90 : 60)); if (!placed) { placed = true; dock = goal; } dock += (goal - dock) * (calm ? 1 : .16); if (Math.abs(goal - dock) < .002) dock = goal;
     const small = dock >= .5, at = small ? slot : nest && [nest.x + nest.w / 2, nest.y + nest.h / 2], part = smooth(small ? dock * 2 - 1 : 1 - dock * 2);
-    if (!born && (sprites.cyan1 || sprites.cyan) && at) born = t; const wake = calm ? 1 : born ? 1 - (1 - clamp((t - born) / .7)) ** 3 : 0;
-    const big = nest ? Math.min(nest.w * .32, nest.h * .52, mode === "v" ? 128 : 142) : DOCKED, base = small ? DOCKED : big, R = base * (.72 + .28 * Math.min(part, wake));
+    const big = nest ? Math.min(nest.w * .32, nest.h * .52, mode === "v" ? 128 : 142) : DOCKED, base = small ? DOCKED : big, R = base * (.72 + .28 * part);
     const X = (at ? at[0] : 0) - (small ? 0 : px * 5), Y = (at ? at[1] : 0) - (small ? 0 : py * 4), alpha = at ? part.toFixed(3) : "0"; if (alpha !== faded) { faded = alpha; nodes.star.parentElement!.style.opacity = alpha; }
     if (state === "run" && !calm && camera === "home" && sparks.length < (coarse ? 30 : 60) && Math.random() < .75) { const q = pointAt(SCENE_MAP[mode].paths[Math.random() < .5 ? 0 : 1], 6 + Math.random() * 70); if (q[3]) sparks.push({ p: 0, q, b: (Math.random() - .5) * 90 }); }
     if (sparks.length) {
@@ -257,7 +251,7 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
   const paintOnce = () => { if (alive && !raf && W) draw(calm ? 3 : performance.now() / 1000, .03); };
   const sync = () => {
     const run = alive && !paused && !document.hidden;
-    if (run && !fleet) { fleet = borrowTraffic(); fleetFrom = calm ? 0 : performance.now() + (fleet.state === "on" ? 0 : 420); } else if (!run && fleet) { fleet.giveBack(); fleet = null; }
+    if (run && !fleet) { fleet = borrowTraffic(); fleetFrom = calm ? 0 : performance.now() + (fleet.state === "on" ? 0 : 280); } else if (!run && fleet) { fleet.giveBack(); fleet = null; }
     if (run && !raf) { last = lastFrame = 0; raf = requestAnimationFrame(frame); } else if (!run && raf) { cancelAnimationFrame(raf); raf = 0; }
   };
   document.addEventListener("visibilitychange", sync);
@@ -276,9 +270,7 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
     look(x: number, y: number) { lookX = x; lookY = y; },
     pause(on: boolean) { paused = on; sync(); },
     lights(list: Light[]) {
-      const moving = list.filter((p) => !p.stopped).slice(0, MAX_LIGHTS), stopped = list.find((p) => p.stopped);
-      cars = moving.map((p, i) => cars.find((c) => c.id === p.id && !c.stopped) || { id: p.id, lane: i % 2, v: i % 2 ? 6.4 : 7.2, y: (i * 13.3 + (i % 2) * 5) % 124 });
-      if (stopped) cars.push({ id: stopped.id, stopped: true, lane: 0, v: 0, y: 0 });
+      idle = list.some((p) => p.stopped);
     },
     destroy() { alive = false; sync(); plates[0].removeEventListener("load", opened); document.removeEventListener("visibilitychange", sync); if (!--scenes) release = window.setTimeout(() => { for (const tint of ["ciano", "ambar"]) { const name = `estrela-${tint}.webp`; void art.get(name)?.then((b) => b?.close()); art.delete(name); } }, 60_000); nodes.road.width = nodes.star.width = 0; },
   };

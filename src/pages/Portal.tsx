@@ -77,10 +77,10 @@ export default function Portal() {
 
   // O lado do motorista em Selecionar perfil já nasce com a foto do veículo da pessoa.
   const { activeCompanyId } = useCompanyStore();
-  useEntryVehicle(hasApprovedProfile ? currentUser?.id : undefined, String(activeCompanyId || currentUser?.companyId || ""));
+  useEntryVehicle(currentUser?.id, String(activeCompanyId || currentUser?.companyId || ""));
 
   return (
-    <EntryStage view={{ screen: "acesso", options: showSubscribeOptions, sides: { admin: true, driver: true }, current: "", focus: "", chosen: "" }}>
+    <EntryStage view={{ screen: "acesso", options: showSubscribeOptions, sides: { admin: true, driver: true }, current: "", focus: "" }}>
       <main className="en-tela">
         <div className={`en-in${showSubscribeOptions ? " ins" : ""}`}>
           <h1 className="en-marca"><NvuLogo /></h1>

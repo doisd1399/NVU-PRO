@@ -46,8 +46,7 @@
 .nvu-iw.nk .nk-bar.is-warn > i { background: linear-gradient(90deg,#7a4512,var(--nk-wa) 78%,#fff0d8); box-shadow: none; }
 .nvu-iw.nk .nk-bar.is-warn > i::after { background: radial-gradient(closest-side,#fff,rgba(255,180,92,.6) 40%,transparent); }
 @keyframes iw-grow { from { transform: scaleX(0); } }
-.nvu-iw :is(.iw-mcard,.iw-op,.iw-after) .nk-veh { margin-bottom: -3px; animation: iw-drive 1s cubic-bezier(.12,.8,.2,1) .12s backwards; }
-@keyframes iw-drive { from { opacity: 0; transform: translateX(-70px); } }
+.nvu-iw :is(.iw-mcard,.iw-op,.iw-after) .nk-veh { margin-bottom: -3px; }
 .nk :is(.nk-row,.iw-head,.iw-who-row) > .iw-face:first-of-type, .iw-face { flex: none; display: block; border-radius: 50%; }
 .nvu-iw :is(.iw-shot,.ni-avatar) img { transform: none; backface-visibility: visible; }
 .iw-face.is-warn { box-shadow: 0 0 0 2px #1b1f20,0 0 0 3.5px var(--nk-wa); }
@@ -60,7 +59,7 @@ html[data-nvu-desktop] .iw-scene { background-image: url(data:image/webp;base64,
 .iw-scene > *, .iw-land > img { position: absolute; left: 0; top: 0; }
 .iw-land { transform-origin: 0 0; will-change: transform; }
 .iw-land > img { width: 100%; height: 100%; max-width: none; }
-.iw-land > img:not([src]) { visibility: hidden; }
+.iw-land > img:not([src]), .iw-land > .iw-frota[hidden] { display: block; visibility: hidden; }
 .iw-land > img:nth-child(2) { opacity: 0; }
 .iw-fog { width: 200%; height: 15%; top: 25% !important; background: url(/assets/intelligence/neblina.webp) 0 0/50% 100% repeat-x; opacity: .5; animation: iw-fog 90s linear infinite; will-change: transform; }
 .iw-fog.is-far { top: 30% !important; opacity: .34; animation-duration: 140s; animation-direction: reverse; }
@@ -72,7 +71,7 @@ img.iw-shade { max-width: none; will-change: transform; }
 .iw-scene > canvas { width: 100%; height: 100%; }
 .iw-star { z-index: 1; }
 .iw-star[data-layer="top"] { z-index: 22; }
-.iw-star > canvas { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .22s; will-change: transform; }
+.iw-star > canvas { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform; }
 .iw-star[data-ready] > canvas { opacity: 1; }
 .nvu-iw[data-area="detail"] .iw-star { display: none; }
 .nvu-iw > .nvu-central-stack { position: relative; z-index: 2; }
@@ -121,8 +120,9 @@ html:not([data-nvu-desktop]) .iw-home:has(.iw-follow) .iw-nest { height: clamp(1
 .iw-h { font: italic 800 34px/.98 "Saira NVU", "Urbanist", sans-serif; font-stretch: 80%; letter-spacing: -.2px; text-transform: uppercase; text-wrap: balance; text-shadow: none; }
 .iw-h > span { display: inline-block; overflow: hidden; margin-right: -.03em; padding: .06em .08em .02em 0; vertical-align: top; }
 .iw-h > span:last-child { margin-right: 0; }
-.iw-h i { display: inline-block; padding-right: .1em; color: transparent; background: linear-gradient(178deg,#fff 34%,#b9d3d3 62%,#eefafa 88%); -webkit-background-clip: text; background-clip: text; animation: iw-rise .7s cubic-bezier(.16,.9,.24,1) backwards; animation-delay: calc(var(--i) * 55ms + 80ms); }
+.iw-h i { display: inline-block; padding-right: .1em; color: transparent; background: linear-gradient(178deg,#fff 34%,#b9d3d3 62%,#eefafa 88%); -webkit-background-clip: text; background-clip: text; animation: iw-rise .45s cubic-bezier(.16,.9,.24,1) backwards; animation-delay: calc(var(--i) * 55ms + 80ms); }
 .nvu-iw[data-star="warn"] .iw-h i { background-image: linear-gradient(178deg,#fff 34%,#e6cdaa 62%,#fff6ea 88%); }
+.iw-h[data-first] i { animation: none; }
 @keyframes iw-rise { from { transform: translateY(105%) rotate(4deg); } }
 .nvu-iw .iw-say { margin-top: 9px; font-size: 16px; line-height: 1.42; color: #e6ecec; }
 .iw-say b { font-weight: 800; color: #fff; }
@@ -136,9 +136,8 @@ html:not([data-nvu-desktop]) .iw-home:has(.iw-follow) .iw-nest { height: clamp(1
 .iw-duo.is-one { grid-template-columns: minmax(0,1fr); }
 .iw-duo :is(.nk-btn,.nk-btn2) { width: 100%; min-height: 48px; margin: 0; padding-inline: 10px; }
 .nvu-iw .iw-stats { margin-top: 12px; text-shadow: none; }
-.iw-page[data-page] { animation: iw-up .45s cubic-bezier(.16,.9,.24,1) backwards; }
+.iw-page[data-page] { animation: iw-up .24s cubic-bezier(.16,.9,.24,1) backwards; }
 .iw-page[data-page="home"] { animation: none; }
-.iw-page[data-page="home"] .iw-side { animation: iw-up .55s cubic-bezier(.16,.9,.24,1) .12s backwards; }
 @keyframes iw-up { from { opacity: 0; transform: translateY(16px); } }
 
 /* decisões: um cartão por assunto, rolando para os lados */

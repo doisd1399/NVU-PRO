@@ -88,7 +88,7 @@ export function HubShell({ frame, page, detail, busy, lights, pin, children }: {
   const title = <>{frame.onBack && <button type="button" className="nk-icon nvu-page-back iw-back" aria-label="Voltar" onClick={frame.onBack}><ArrowLeft size={22} /></button>}<i className="iw-slot" data-iw-slot="" /><div className="iw-name">{frame.title ? <h1>{frame.title}</h1> : <h1 aria-label="NVU Intelligence"><span className="iw-brand">NVU </span>Intelligence</h1>}<p><span aria-live="polite">{word}</span>{frame.role && !frame.onBack && <small>{frame.role}</small>}</p></div></>;
   return <div ref={root} className="nvu-central-page nvu-b2p nvu-ni nvu-iw nk" data-gx-root={gxRoot(!lying)} data-ni-page={page} data-area={detail ? "detail" : at} data-star={frame.star} aria-busy={busy}>
     <GestaoThemeMarker />{frame.onBack && !detail && <PageBack onBack={frame.onBack} />}
-    <div className="iw-scene" aria-hidden="true"><div className="iw-land" ref={land}><img alt="" /><img alt="" /><img alt="" /></div><i className="iw-fog" /><i className="iw-fog is-far" />{desktop ? <i className="iw-shade" /> : <img className="iw-shade" alt="" src={SHADE} />}<i className="iw-dark" ref={dark} /><canvas ref={road} /></div>
+    <div className="iw-scene" aria-hidden="true"><div className="iw-land" ref={land}><img alt="" /><img alt="" /><img alt="" /><img alt="" className="iw-frota" decoding="sync" /></div><i className="iw-fog" /><i className="iw-fog is-far" />{desktop ? <i className="iw-shade" /> : <img className="iw-shade" alt="" src={SHADE} />}<i className="iw-dark" ref={dark} /><canvas ref={road} /></div>
     <div className="iw-star" aria-hidden="true" data-layer="back"><canvas ref={star} /></div>
     <button type="button" className="iw-pin" ref={pinRef} data-on="0" tabIndex={-1} onClick={pin?.onClick}>{pin ? <span>{pin.text}</span> : null}</button>
     {!detail && (desktop
@@ -101,9 +101,10 @@ export function HubShell({ frame, page, detail, busy, lights, pin, children }: {
   </div>;
 }
 
-/** Título do início: as palavras sobem uma a uma. */
+/** Título do início: já está na tela quando a página abre; as palavras só sobem quando ele muda depois disso. */
 export function Headline({ text }: { text: string }) {
-  return <h2 className="iw-h" key={text} aria-label={text}>{text.split(" ").map((word, i) => <span key={i} aria-hidden="true" style={{ "--i": i } as React.CSSProperties}><i>{word}</i></span>)}</h2>;
+  const last = useRef(text), opened = useRef(performance.now()), late = useRef(false); if (text !== last.current) { last.current = text; late.current = performance.now() - opened.current > 1500; }
+  return <h2 className="iw-h" key={text} data-first={late.current ? undefined : ""} aria-label={text}>{text.split(" ").map((word, i) => <span key={i} aria-hidden="true" style={{ "--i": i } as React.CSSProperties}><i>{word}</i></span>)}</h2>;
 }
 /** A mesma onda sonora da página do assistente: acende enquanto a voz do app toca. */
 const WAVE = [10, 18, 12, 26, 38, 22, 30, 46, 34, 52, 40, 28, 48, 36, 52, 30, 42, 24, 36, 20, 28, 14, 20, 10];

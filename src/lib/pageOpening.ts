@@ -14,6 +14,7 @@ const running = new WeakMap<HTMLElement, Animation>();
 
 export function openPage(page: HTMLElement | null | undefined, how: PageOpening): Animation | undefined {
   if (!page?.animate || document.hidden || isPagerActive() || page.hasAttribute("data-nvu-pager")
+    || document.documentElement.hasAttribute("data-nvu-saida") // o retrato da entrada já faz a passagem
     || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
   running.get(page)?.cancel();
   const [from, rise, duration] = FEEL[how];

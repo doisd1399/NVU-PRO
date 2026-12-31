@@ -11,15 +11,17 @@
 .en :where(h1,h2,h3){font-family:"Saira NVU",sans-serif;font-style:italic;font-weight:800;font-stretch:76%;text-transform:uppercase;line-height:1;margin:0;white-space:nowrap;color:inherit}
 
 /* o ambiente */
-.en-fundo,.en-veu,.en-mundo,.en-cena,.en-plano,.en-plano i{position:absolute;inset:0;width:100%;height:100%}
+.en-fundo,.en-veu,.en-mundo,.en-cena,.en-antes,.en-plano,.en-plano :is(i,b){position:absolute;inset:0;width:100%;height:100%}
 .en-mundo{overflow:hidden;background:#0d1011;pointer-events:none}
-.en-mundo.saindo{position:fixed;inset:auto;left:0;top:0;transform-origin:0 0;z-index:2050;will-change:opacity,transform}
+/* a abertura: a mesma composição em imagem, já com os veículos na estrada; a cena entra por cima quando está pronta */
+.en-plano i{overflow:hidden}.en-plano i:first-child{background:#000}.en-plano i+i{background:#0d1011}.en-plano i+i img{-webkit-mask-image:linear-gradient(transparent,#000 80px,#000 calc(100% - 70px),transparent);mask-image:linear-gradient(transparent,#000 80px,#000 calc(100% - 70px),transparent)}.en-plano::after{content:"";position:absolute;left:0;right:0;top:0;height:64px;background:linear-gradient(#000000ae,#0000004d 26px,#0000000d 52px,transparent)}.en-plano img{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0}
 .en-cena{opacity:0;transition:opacity .4s}.en-cena.viva{opacity:1}
-.en-plano i{background-repeat:no-repeat}
-/* enquanto a cena não chega a serra está na penumbra, como a própria cena começa; sem cena, ela clareia e fica */
-.en-plano::after{content:"";position:absolute;inset:0;background:#0d1011;opacity:.8;transition:opacity .6s}
-.parada .en-plano::after{opacity:0}.en[data-tela=perfis] .parada .en-plano::after{opacity:.44}
-.en-estrela{position:absolute;left:0;top:0;width:100px;height:100px;max-width:none;margin:-50px 0 0 -50px;opacity:0;transition:opacity .4s,transform .5s cubic-bezier(.2,.8,.2,1)}.parada .en-estrela{opacity:1}.parada .en-cena{display:none}
+.en-estrela{position:absolute;left:0;top:0;width:100px;height:100px;max-width:none;margin:-50px 0 0 -50px}
+.en[data-tela=perfis] .en-estrela{-webkit-mask-image:radial-gradient(closest-side,#000 26%,transparent 46%);mask-image:radial-gradient(closest-side,#000 26%,transparent 46%)}
+.parada .en-cena{display:none}
+/* perfil escolhido: um retrato da tela cobre a montagem da página e se desfaz sobre ela (world.ts) */
+.en.saindo{z-index:2050;will-change:opacity}.saindo .en-fundo{will-change:transform}.saindo .en-tela{animation:none}
+.en-sombra{position:absolute;inset:0;opacity:0;will-change:opacity}
 /* véu de leitura embaixo do texto, sem linha marcada; em pé no claro a paisagem continua escura e clareia embaixo do botão */
 .en-veu{pointer-events:none;transition:opacity .35s}
 .en[data-f=v] .en-veu{background:linear-gradient(transparent 46%,color-mix(in srgb,var(--ve) 12%,transparent) 54%,color-mix(in srgb,var(--ve) 48%,transparent) 62%,color-mix(in srgb,var(--ve) 84%,transparent) 71%,var(--ve) 82%)}
@@ -27,7 +29,7 @@
 .en.dia[data-f=v] .en-veu{background:linear-gradient(transparent 66%,color-mix(in srgb,var(--ve) 26%,transparent) 71%,color-mix(in srgb,var(--ve) 74%,transparent) 76%,var(--ve) 81%)}
 .en:not([data-f=v]) .en-veu{background:linear-gradient(90deg,#0d1011d8,#0d1011b4 18%,#0d101166 31%,transparent 45%)}
 .en:not([data-tela=acesso]) .en-veu{opacity:0}
-.en-tela{position:absolute;inset:0;pointer-events:none;animation:en-chega .3s ease-out}.en-tela button{pointer-events:auto}
+.en-tela{position:absolute;inset:0;pointer-events:none;animation:en-chega .2s ease-out}.en-tela button{pointer-events:auto}
 @keyframes en-chega{from{opacity:0}}
 
 /* acesso */
@@ -57,9 +59,6 @@
 .en-zn{position:absolute;left:0;width:100%;text-align:left;color:#eef2f2}.en-zn:focus-visible{outline-offset:-6px!important}
 .en-ro{position:absolute;isolation:isolate;display:flex;align-items:center;gap:14px;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
 .en-zn:is(:active,.foco) .en-ro{transform:translateX(5px)}
-/* com o Motorista em foco a divisa sobe: o texto do Administrador sobe junto e mantém a folga */
-.en[data-f=v] .en-tela:has(.en-motorista:is(:active,.foco)) .en-admin .en-ro{transform:translateY(-32px)}
-.en[data-f=h] .en-tela:has(.en-admin:is(:active,.foco)) .en-motorista .en-ro{transform:translateX(34px)}.en[data-f=d] .en-tela:has(.en-admin:is(:active,.foco)) .en-motorista .en-ro{transform:translateX(54px)}
 /* sombra macia atrás do texto do Administrador, que fica sobre a estrada */
 .en[data-f=v] .en-admin:not(.so) .en-ro::before{content:"";position:absolute;z-index:-1;inset:-34px -46px -30px -50px;background:radial-gradient(closest-side,#0d1011d0,#0d1011a8 50%,#0d101145 78%,transparent);pointer-events:none}
 .en-av{width:54px;height:54px;flex:none;overflow:hidden;display:grid;place-items:center;background:#273032;color:#cfe;clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)}

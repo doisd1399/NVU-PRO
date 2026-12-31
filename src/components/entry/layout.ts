@@ -49,7 +49,7 @@ export type EntryPose = {
   star: { x: number; y: number; r: number; luz: number; alc: number; aneis: number; abre: number };
   /** unidade da estrela no formato */ unit: number;
 };
-export type EntryView = { screen: "acesso" | "perfis" | "abrindo"; options: boolean; sides: Record<EntrySide, boolean>; current: EntrySide | ""; focus: EntrySide | ""; chosen: EntrySide | "" };
+export type EntryView = { screen: "acesso" | "perfis"; options: boolean; sides: Record<EntrySide, boolean>; current: EntrySide | ""; focus: EntrySide | "" };
 
 /** A paisagem inteira, como no Acesso. */
 export function wideRoad(f: EntryFrame): Rect {
@@ -69,8 +69,6 @@ export function entryPose(f: EntryFrame, view: EntryView, aspect: number, center
     return { road, truck: [half[0], half[1] + (v ? away : 0), half[2], half[3]], axis: far, lum: [1, .7], unit,
       star: { x: sky[0], y: sky[1], r: (view.options ? 47 : 41) * unit, luz: 1.15, alc: v ? 250 : 260 * unit, aneis: 1, abre: view.options ? .13 : 0 } };
   }
-  if (view.screen === "abrindo") return { road, truck: open, axis: view.chosen === "driver" ? -away : far, lum: [1, 1], unit,
-    star: { x: W / 2, y: H * (v ? .42 : .45), r: 52 * unit, luz: 2.6, alc: 330 * unit, aneis: 0, abre: 0 } };
   const near: Rect = v ? [W * .5 - .42 * iw * 1.5, H * .28 - .54 * ih * 1.5, iw * 1.5, ih * 1.5] : (w => [W * .25 - .575 * w, H + 6 - w * 980 / 1700, w, w * 980 / 1700] as Rect)(W * 1.25);
   // Só um perfil nesta empresa: o mundo dele ocupa a tela.
   if (only) {
@@ -81,7 +79,7 @@ export function entryPose(f: EntryFrame, view: EntryView, aspect: number, center
   const side = view.focus || view.current, at = v ? [[W * .85, q - 26], [W * .85, q - 12]] : [[q - H * .06, H * .36], [q + H * .1, H * .3]];
   let p = view.focus && v ? view.focus === "admin" ? [W * .8, H * .315] : [W * .84, q + 8] : side ? at[+(side === "driver")] : [mix(at[0][0], at[1][0], .5), mix(at[0][1], at[1][1], .5)];
   if (view.focus && !v) p = [p[0] + (view.focus === "admin" ? 1 : -1) * W * .035, p[1]];
-  return { road: near, truck: half, axis: q + (view.focus ? (view.focus === "admin" ? 1 : -1) * (v ? 34 : W * .035) : 0), unit,
+  return { road: near, truck: half, axis: q, unit,
     lum: [v ? side === "admin" ? 1.12 : .88 : side === "admin" ? 1.4 : 1.16, side === "driver" ? .95 : .7],
     star: { x: p[0], y: p[1], r: (view.focus ? 27 : 23) * unit, luz: view.focus === "admin" ? 1.9 : view.focus ? 1.5 : 1.35, alc: v ? 190 : 170 * unit, aneis: view.focus ? 1 : .55, abre: 0 } };
 }
@@ -90,15 +88,4 @@ export function entryPose(f: EntryFrame, view: EntryView, aspect: number, center
 export function divider(f: EntryFrame, axis: number): [number, number, number] {
   const n = f.format === "v" ? [.16, 1] : [1, .2], size = Math.hypot(n[0], n[1]), c = f.format === "v" ? [f.w / 2, axis] : [axis, f.h / 2];
   return [n[0] / size, n[1] / size, (n[0] * c[0] + n[1] * c[1]) / size];
-}
-
-/* A pista da serra, de quem olha até o passo entre as montanhas (medida na imagem). */
-const PATH = {
-  v: [[.87, 1.02], [.86, .89], [.79, .78], [.65, .715], [.42, .655], [.21, .625], [.06, .585], [.13, .543], [.33, .52], [.57, .5], [.735, .471], [.65, .443], [.5, .425], [.49, .40]],
-  h: [[.99, 1.02], [.8, .93], [.69, .886], [.58, .83], [.46, .77], [.405, .715], [.46, .665], [.58, .63], [.665, .6], [.67, .57], [.62, .55], [.54, .535], [.51, .49], [.512, .40]],
-};
-export function onRoad(f: EntryFrame, t: number): [number, number] {
-  const p = PATH[f.format === "v" ? "v" : "h"], b = wideRoad(f), k = clamp(t) * (p.length - 1), n = Math.min(p.length - 2, Math.floor(k)), u = k - n;
-  const g = (c: number) => { const a = p[Math.max(0, n - 1)][c], m = p[n][c], d = p[n + 1][c], e = p[Math.min(p.length - 1, n + 2)][c]; return .5 * (2 * m + (d - a) * u + (2 * a - 5 * m + 4 * d - e) * u * u + (3 * m - a - 3 * d + e) * u * u * u); };
-  return [b[0] + g(0) * b[2], b[1] + g(1) * b[3]];
 }

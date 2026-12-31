@@ -288,10 +288,14 @@ let overlay: Overlay | null = null, users = 0, timer = 0, refused = false;
  */
 /** Sem placa de vídeo o processador desenharia o tráfego e atrasaria a página: ficam as luzes leves. Os testes visuais liberam. */
 export const trafficRules = { anyGpu: false };
-const byProcessor = (gl: WebGL2RenderingContext) => {
+export const byProcessor = (gl: WebGL2RenderingContext) => {
   const info = gl.getExtension("WEBGL_debug_renderer_info");
   return /swiftshader|llvmpipe|softpipe|basic render|software/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
 };
+/** O tráfego ao vivo entra por cima da imagem de abertura neste tempo (ms). */
+export const APPEAR = 280;
+/** Já se sabe que este aparelho não tem placa de vídeo. */
+export const refuseTraffic = () => { refused = true; };
 export function borrowTraffic() {
   window.clearTimeout(timer); users++;
   let mine = true, began = 0;
@@ -327,7 +331,7 @@ export function borrowTraffic() {
       if (o.canvas.width !== w || o.canvas.height !== h) { o.canvas.width = w; o.canvas.height = h; }
       began ||= performance.now();
       gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-      o.traffic.draw({ ...s, show: still ? 1 : clamp((performance.now() - began) / 700) });
+      o.traffic.draw({ ...s, show: still ? 1 : clamp((performance.now() - began) / APPEAR) });
       o.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); o.sent = performance.now();
       o.canvas.style.transform = "";
       return true;
