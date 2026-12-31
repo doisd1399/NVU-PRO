@@ -4,7 +4,7 @@ export const FLEET = {"car":{"vertices":0,"indices":[18744,8736],"scale":5.005,"
 export const FAR = {"car":{"vertices":36216,"indices":[48576,4032],"scale":5.005,"length":4.55},"suv":{"vertices":92856,"indices":[105852,4239],"scale":5.005,"length":4.55},"truck":{"vertices":172196,"indices":[191924,4704],"scale":9.79,"length":8.9},"tractor":{"vertices":260372,"indices":[279476,4575],"scale":7.425,"length":6.75},"trailer":{"vertices":323380,"indices":[336220,2964],"scale":14.52,"length":13.2},"bus":{"vertices":392380,"indices":[408004,4764],"scale":13.86,"length":12.6}} as typeof FLEET;
 /** O relevo que tapa a pista, em faixas de (quantos pontos: 2 bytes, distância: 1 byte): distância em régua logarítmica de `near` a `far`; 255, nada na frente.
     `box`: lugar na paisagem (esquerda, alto, largura e altura, de 0 a 1). */
-export const RELIEF = {"v":{"at":417532,"bytes":2070,"w":540,"h":768,"box":[0 / 1080, 744 / 2280, 1080 / 1080, 1536 / 2280]},"h":{"at":419602,"bytes":2079,"w":712,"h":439,"box":[912 / 2414, 512 / 1391, 1424 / 2414, 879 / 1391]},"near":28.0,"far":420.0};
+export const RELIEF = {"v":{"at":417532,"bytes":3525,"w":540,"h":768,"box":[0 / 1080, 744 / 2280, 1080 / 1080, 1536 / 2280]},"h":{"at":421057,"bytes":2805,"w":712,"h":439,"box":[912 / 2414, 512 / 1391, 1424 / 2414, 879 / 1391]},"near":28.0,"far":420.0};
 
 /** Câmera, foco de luz da estrela, e postes da estrada, exportados da paisagem 3D em cada enquadramento. */
 export type Road = { vp: number[]; cam: number[]; sp: number[]; lamps: number[][] };

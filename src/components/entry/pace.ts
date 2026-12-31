@@ -7,8 +7,8 @@ export function createPace() {
   /** Quantos quadros da tela entre dois desenhos: 60 por segundo em telas de 60 e 120 Hz; na de 90, 90 se a placa der conta com folga. */
   const step = () => { let n = Math.max(1, Math.floor(1000 / 60 / beat + .25)); if (slow === 1 && cost > n * beat * .65) n++; return n * slow; };
   return {
-    /** `spent`: o que um desenho custa à placa (ms); `half`: já começa com metade dos quadros. */
-    set(spent: number, half: boolean) { cost = spent; slow = half ? 2 : 1; },
+    /** `spent`: o que um desenho custa à placa (ms); `every`: 1 todos os quadros do compasso, 2 metade, 3 um terço. */
+    set(spent: number, every: number) { cost = spent; slow = every; },
     start(at: number) { seen = last = at; due = late = bad = 0; },
     /** `queue`: desenhos que a placa ainda não terminou. Devolve os segundos a avançar, ou 0: este quadro não é de desenho. */
     tick(at: number, queue: number): number {

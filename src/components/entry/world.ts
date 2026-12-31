@@ -20,14 +20,14 @@ type World = {
   root: HTMLElement; stage: HTMLElement; cut: HTMLElement; cutIn: HTMLElement; scene: HTMLElement; land: HTMLElement; road: HTMLImageElement; stillCars: HTMLImageElement; cars: HTMLCanvasElement;
   side: HTMLElement; sideIn: HTMLElement; photo: HTMLElement; truck: HTMLImageElement; seam: HTMLElement; edge: HTMLElement; texts: HTMLElement;
   star: HTMLElement; halo: HTMLElement; gem: HTMLElement; stillStar: HTMLImageElement; crystal: HTMLCanvasElement;
-  tell: (order: LiveOrder, transfer?: Transferable[]) => void; live: "preparando" | "viva" | "parada"; armed: string;
+  tell: (order: LiveOrder, transfer?: Transferable[]) => void; /** desliga a linha separada */ stop: () => void; /** quantas vezes a cena viva já foi tentada */ tries: number; live: "preparando" | "viva" | "parada"; armed: string;
   /** imagens da tela prontas */ pictures: boolean; /** a página pode aparecer */ settled: boolean;
   /** "fechada": ainda não apareceu; "dorme": fora da tela, pronta para voltar */ state: "fechada" | "aberta" | "dorme"; late: boolean;
   /** a foto do lado do motorista */ vehicle: string; wanted: string; lit: boolean; aspect: number; center: [number, number];
 };
 
 /** `anyGpu`: a conferência em computador sem placa de vídeo desenha mesmo assim, por mais lento que seja. */
-export const entryRules = { anyGpu: false, /** o mais tarde (ms) que o app abre, com o que já estiver pronto */ limit: 2600 };
+export const entryRules = { anyGpu: false, /** o mais tarde (ms) que o app abre, com o que já estiver pronto */ limit: 2600, /** quando (ms) tentar de novo a cena viva que não entrou */ again: [2500, 8000, 20000] };
 const ROADS: Record<Road, string> = { v: "/assets/entry/serra-v.webp", h: "/assets/entry/serra-h.webp" };
 const STARS: Record<Road, string> = { v: "/assets/entry/estrela-v.webp", h: "/assets/entry/estrela-h.webp" }, FLEET = "/assets/traffic/frota.bin";
 /** O canvas da estrela tem oito raios de lado: o brilho dela termina ali. */
@@ -68,20 +68,21 @@ function build(): World {
   root.setAttribute("aria-hidden", "true");
   const app = document.getElementById("root"); if (app?.parentElement) app.before(root); else document.body.prepend(root);
   const w: World = { root, stage, cut, cutIn, scene, land, road, stillCars, cars, side, sideIn, photo, truck, seam, edge, texts, star, halo, gem, stillStar, crystal,
-    tell: () => {}, live: "preparando", armed: "", pictures: false, settled: false, state: "fechada", late: false, vehicle: "", wanted: "", lit: false, aspect: 2.124, center: [.5, .55] };
+    tell: () => {}, stop: () => {}, tries: 0, live: "preparando", armed: "", pictures: false, settled: false, state: "fechada", late: false, vehicle: "", wanted: "", lit: false, aspect: 2.124, center: [.5, .55] };
   void ignite(w);
   return w;
 }
 /** Liga a linha separada. Os modelos e a paisagem vão daqui, e ela não busca nada; enquanto eles chegam, a placa já vai sendo preparada. */
 async function ignite(w: World) {
+  const mine = ++w.tries, failed = () => { if (mine === w.tries) again(w); };
   try {
     const small = new Image(); small.src = ROADS.v;
     const goods = Promise.all([fetch(FLEET).then(answer => { if (!answer.ok) throw new Error("FLEET"); return answer.arrayBuffer(); }), small.decode().then(() => createImageBitmap(small, { resizeWidth: 270, resizeHeight: 570 }))]);
     goods.catch(() => {}); // tratado no fim, quando for a vez dele
-    const hear = (news: LiveNews) => { if (news === "pronta") void wake(w); else if (news === "pesada") learn(); else rest(w); }, how = { anyGpu: entryRules.anyGpu, level: learned() };
+    const hear = (news: LiveNews) => { if (mine !== w.tries) return; if (news === "pronta") void wake(w); else if (news === "pesada") learn(); else if (news === "falhou") failed(); else rest(w); }, how = { anyGpu: entryRules.anyGpu, level: learned() };
     if (typeof Worker === "function" && "transferControlToOffscreen" in w.cars && typeof OffscreenCanvas === "function") {
       const worker = new LiveWorker(), cars = w.cars.transferControlToOffscreen(), star = w.crystal.transferControlToOffscreen();
-      worker.onmessage = ({ data }) => hear(data); worker.onerror = () => rest(w);
+      worker.onmessage = ({ data }) => hear(data); worker.onerror = failed; w.stop = () => worker.terminate();
       w.tell = (order, transfer = []) => worker.postMessage(order, transfer);
       w.tell({ to: "liga", cars, star, ...how }, [cars, star]);
     } else {
@@ -90,12 +91,26 @@ async function ignite(w: World) {
       w.tell = order => obey(order);
       w.tell({ to: "liga", cars: w.cars, star: w.crystal, ...how });
     }
-    const [fleet, view] = await goods; w.tell({ to: "traz", fleet, view }, [fleet, view]);
+    const [fleet, view] = await goods; if (mine !== w.tries) return;
+    w.tell({ to: "traz", fleet, view }, [fleet, view]);
     w.armed = ""; if (w.state !== "dorme") arm(w);
-  } catch { rest(w); }
+  } catch { failed(); }
 }
 /** Sem cena viva: ficam as imagens de abertura. */
 function rest(w: World) { w.live = "parada"; w.root.classList.remove("viva"); w.root.classList.add("parada"); check(w); }
+/**
+ * A placa estava ocupada (um jogo aberto), foi reiniciada pelo sistema ou algo não chegou: as imagens seguram a tela e a cena é
+ * tentada de novo, em canvas novos, cada vez mais espaçado. Um tropeço não pode congelar a tela até o app ser fechado.
+ */
+function again(w: World) {
+  const mine = w.tries; rest(w); w.stop(); w.stop = () => {}; w.tell = () => {};
+  if (mine >= entryRules.again.length + 1) return;
+  window.setTimeout(() => {
+    if (mine !== w.tries) return;
+    const [cars, crystal] = [w.cars, w.crystal].map(old => { const fresh = old.cloneNode() as HTMLCanvasElement; old.replaceWith(fresh); return fresh; });
+    Object.assign(w, { cars, crystal }); w.live = "preparando"; w.root.classList.remove("parada"); void ignite(w);
+  }, entryRules.again[mine - 1]);
+}
 /** O primeiro quadro vivo está na tela, igual às imagens de abertura: elas saem e o trânsito parte. */
 async function wake(w: World) {
   await nextFrame(); await nextFrame();

@@ -128,6 +128,11 @@ if (what === "acoes") {
   assert.deepEqual(late, { live: false, page: true, images: true, still: true }); await ready(slow, true); await slow.waitForTimeout(300);
   const strip = { x: 0, y: 330, width: 412, height: 150 }, one = await slow.screenshot({ clip: strip }), two = await (await slow.waitForTimeout(350), slow.screenshot({ clip: strip })); assert(!one.equals(two), "os veículos partem assim que a cena chega");
   results.push("aparelho lento: abre no prazo com as imagens e a cena entra em seguida"); await slow.close();
+  // Um tropeço (placa ocupada por um jogo, reiniciada pelo sistema) não congela a tela até fechar o app: a cena volta sozinha.
+  const trip = await open({ moving: true, before: () => { const Real = window.Worker; let count = 0; window.Worker = class extends Real { constructor(...a) { super(...a); if (!count++) setTimeout(() => this.onmessage?.({ data: "falhou" }), 0); } }; } });
+  await ready(trip, false); await ready(trip, true); assert.equal(await trip.evaluate(() => document.querySelectorAll(".en-mundo .en-vivo").length), 2); await trip.waitForTimeout(300);
+  const from = await trip.screenshot({ clip: strip }), then = await (await trip.waitForTimeout(350), trip.screenshot({ clip: strip })); assert(!from.equals(then), "os veículos voltam a andar");
+  results.push("cena que falhou volta sozinha, com os veículos andando"); await trip.close();
   // Placa que não dá conta: as mesmas telas, com as imagens paradas e nenhum quadro gasto.
   const weak = await open({ gl: false, moving: true }); await ready(weak, false);
   assert(await weak.evaluate(() => [...document.querySelectorAll(".en-mundo .en-vivo")].every(c => getComputedStyle(c).opacity === "0" || getComputedStyle(c).display === "none" || getComputedStyle(c).visibility === "hidden") && [...document.querySelectorAll(".en-mundo .en-parado")].every(i => i.naturalWidth > 0 && getComputedStyle(i).opacity === "1"))); await weak.getByRole("button", { name: "Escolher perfil" }).click(); await weak.getByRole("heading", { name: "Motorista" }).waitFor();

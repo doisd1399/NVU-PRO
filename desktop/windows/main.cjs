@@ -29,6 +29,7 @@ const { pluginPackage, collectVersions } = require('./core/versions.cjs');
 const { runStartup, presentStartupFailure, diagnosticBundle } = require('./core/startup.cjs');
 const { createInstance } = require('./core/instance.cjs');
 const { findRunningNvu, instanceRegistry, readPackageFromInstall } = require('./core/process-list.cjs');
+const { inlineScriptHashes } = require('./core/inline-scripts.cjs');
 const { runElevatedPlugin, requestElevation, encodeRequest, messageFor, EXIT } = require('./core/elevated-plugin.cjs');
 const { prepareSimulator, removeSimulatorPlugin } = require('./core/prepare.cjs');
 const { windowsPowerShellEnv } = require('./core/powershell-env.cjs');
@@ -241,7 +242,7 @@ function startupSteps() {
     { id: 'web', title: 'Arquivos da interface', run: async () => {
       try { webDir = fs.realpathSync(packaged('web')); } catch (error) { throw new NvuError('NVU-S080', `${packaged('web')}: ${error.code || error.message}`, { cause: error }); }
       let index; try { index = fs.readFileSync(path.join(webDir, 'index.html'), 'utf8'); } catch (error) { throw new NvuError('NVU-S080', `index.html: ${error.code || error.message}`, { cause: error }); }
-      const hashes = [...index.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
+      const hashes = inlineScriptHashes(index);
       try {
         csp = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' ${hashes.join(' ')}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; worker-src 'self' blob:; `
           + `connect-src 'self' data: blob: https://*.googleapis.com https://*.googleusercontent.com https://res.cloudinary.com https://*.firebasestorage.app https://firebasestorage.googleapis.com https://storage.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.cloudfunctions.net https://*.run.app https://*.firebaseapp.com; `

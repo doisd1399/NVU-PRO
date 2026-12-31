@@ -488,7 +488,8 @@
         "desktop/windows/tests/powershell-env.test.cjs",
         "desktop/windows/tests/update-check.test.cjs",
         "desktop/windows/tests/renderer-runtime.test.cjs",
-        "desktop/windows/tests/media-response.test.cjs"
+        "desktop/windows/tests/media-response.test.cjs",
+        "desktop/windows/tests/inline-scripts.test.cjs"
       ],
       "timeoutMs": 120000
     },

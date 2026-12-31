@@ -29,6 +29,13 @@ const loose=WebGL2RenderingContext.prototype.shaderSource,strict=function(this:a
  for(let i=0;i<34;i++){draw(still.start+i*.002);const d=at(c),L=new Uint8Array(w*h);for(let k=0,j=0;k<L.length;k++,j+=4)L[k]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;
   if(A&&B){n++;for(let k=0;k<L.length;k++){const a=B[k]-A[k],e=B[k]-L[k];if(a*e>0&&Math.min(Math.abs(a),Math.abs(e))>22)sum++;}}A=B;B=L;}
  return {wild,cut,off,blink:Math.round(sum/n)};};` }, bundle: true, write: false, format: "iife" });
+// O rastro de todos os veículos em três minutos, num canvas menor: só pode haver estrada. Um pedaço solto no meio do morro é um veículo que
+// já passou da crista e aparece através dele.
+const trail = await build({ stdin: { resolveDir: process.cwd(), loader: "ts", contents: `import {createTraffic} from "./src/components/traffic/traffic";
+(window as any).__trail=async(mode:"v"|"h",W:number,H:number)=>{const c=document.createElement("canvas"),w=c.width=Math.round(W/3),h=c.height=Math.round(H/3),gl=c.getContext("webgl2",{alpha:true,preserveDrawingBuffer:true})!,T=(await createTraffic(gl,{over:true}))!,px=new Uint8Array(w*h*4),on=new Uint8Array(w*h);
+ for(let t=0;t<180;t+=.5){gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);T.draw({mode,w,h,k:1,land:[0,0,w,h],lum:1,t,star:.6,show:1});gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,px);for(let k=0;k<on.length;k++)if(px[k*4+3]>140)on[k]=1;}
+ const parts:number[][]=[];for(let s=0;s<on.length;s++)if(on[s]===1){const q=[s];on[s]=2;let n=0,x=0,y=0;while(q.length){const k=q.pop()!,a=k%w,b=(k/w)|0;n++;x+=a;y+=b;for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){const u=a+i,v=b+j,m=v*w+u;if(u>=0&&u<w&&v>=0&&v<h&&on[m]===1){on[m]=2;q.push(m);}}}parts.push([n,Math.round(x/n*3),Math.round(H-y/n*3)]);}
+ return parts.sort((a,b)=>b[0]-a[0]);};` }, bundle: true, write: false, format: "iife" });
 const browser = await chromium.launch({ args: ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const result = await Promise.all(["v", "h"].map(async mode => {
   const page = await browser.newPage();
@@ -36,12 +43,13 @@ const result = await Promise.all(["v", "h"].map(async mode => {
     const { pathname } = new URL(route.request().url()), file = pathname.startsWith("/serra-") ? `public/assets/entry${pathname}` : `public${pathname}`;
     return pathname === "/" ? route.fulfill({ body: "<!doctype html>", contentType: "text/html" }) : route.fulfill({ body: await fs.readFile(file), contentType: file.endsWith(".webp") ? "image/webp" : "application/octet-stream" });
   });
-  await page.goto("http://127.0.0.1:43999/"); await page.addScriptTag({ content: bundle.outputFiles[0].text });
-  return [mode, await page.evaluate(([m, w, h]) => window.__steady(m, w, h), [mode, ...SIZE[mode]])];
+  await page.goto("http://127.0.0.1:43999/"); await page.addScriptTag({ content: bundle.outputFiles[0].text + trail.outputFiles[0].text });
+  return [mode, { trail: await page.evaluate(([m, w, h]) => window.__trail(m, w, h), [mode, ...SIZE[mode]]), ...await page.evaluate(([m, w, h]) => window.__steady(m, w, h), [mode, ...SIZE[mode]]) }];
 }));
 await browser.close();
 for (const [mode, r] of result) {
   console.log(`traffic-steady ${mode}:`, JSON.stringify(r));
+  assert.equal(r.trail.length, 1, `${mode}: veículo aparece através do morro, fora da estrada ${JSON.stringify(r.trail)}`);
   assert.equal(r.wild, 0, `${mode}: ${r.wild} pontos com conta sem resultado, que uma placa de verdade pinta de branco`);
   assert.equal(r.cut, 0, `${mode}: veículo cortado na borda do canvas`);
   assert(r.off < 400, `${mode}: a imagem de abertura não é o primeiro quadro (${r.off} pontos)`);
