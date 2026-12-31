@@ -355,8 +355,10 @@ async function gestures(page) {
   const editor = page.getByTestId("photo-adjust"), fixture = "scripts/fixtures/central-management/vehicle.jpg", touch = await page.context().newCDPSession(page);
   const fingers = (type, points) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
   await page.locator(".nvu-lg input[type=file]").setInputFiles(fixture); await editor.waitFor(); await page.waitForTimeout(260);
-  const a = await placed(page); await fingers("touchStart", [[166, 260], [246, 260]]); for (const d of [10, 20, 30, 40]) await fingers("touchMove", [[166 - d, 260], [246 + d, 260]]); await page.waitForTimeout(80); const b = await placed(page); await fingers("touchEnd", []);
-  assert(Math.abs(b[2] / a[2] - 2) < .06, `pinça dobra o tamanho: ${b[2] / a[2]}`); assert(Math.abs((206 - b[0]) / b[2] - (206 - a[0]) / a[2]) < .01, "o ponto entre os dedos fica parado");
+  const a = await placed(page); await fingers("touchStart", [[166, 260], [246, 260]]); for (const d of [10, 20, 30, 40]) await fingers("touchMove", [[166 - d, 260], [246 + d, 260]]);
+  // O navegador entrega o último movimento só no quadro seguinte, que demora numa máquina ocupada.
+  let b = await placed(page); for (const end = Date.now() + 5000; Math.abs(b[2] / a[2] - 2) >= .06 && Date.now() < end; b = await placed(page)) await page.waitForTimeout(50);
+  await fingers("touchEnd", []); assert(Math.abs(b[2] / a[2] - 2) < .06, `pinça dobra o tamanho: ${b[2] / a[2]}`); await settle(page); near((await placed(page)).slice(0, 4), b.slice(0, 4), 1.2, "soltar a pinça não desloca"); assert(Math.abs((206 - b[0]) / b[2] - (206 - a[0]) / a[2]) < .01, "o ponto entre os dedos fica parado");
   await page.waitForTimeout(260); await page.setViewportSize({ width: 900, height: 400 }); await set(page, { format: "h" }); await page.waitForTimeout(300); assert.equal(await editor.count(), 1, "girar não fecha o ajuste");
   await page.evaluate(() => { window.__fail = true; }); await page.getByTestId("photo-adjust-apply").click(); await page.waitForTimeout(500);
   assert.equal(await editor.count(), 1, "falha ao salvar volta ao ajuste"); assert.match(await page.locator(".lg-aj [role=alert]").innerText(), /salvar/); assert.deepEqual(await page.evaluate(() => window.__events.splice(0)), []);
