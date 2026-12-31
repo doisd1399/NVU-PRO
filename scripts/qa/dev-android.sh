@@ -1,20 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-adb wait-for-device
-adb shell wm size 720x1280
-adb shell wm density 320
-adb shell cmd connectivity airplane-mode enable
-adb shell svc wifi disable
-adb shell svc data disable
-adb shell input keyevent 82
-for attempt in {1..60}; do
-  if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] && adb shell pm path android | grep -q '^package:'; then
-    break
-  fi
-  sleep 2
-done
-test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
-adb shell pm path android | grep -q '^package:'
+bash scripts/qa/avd-ready.sh
 case "$NVU_ANDROID_MODE" in
   dev)
     node scripts/qa/run.mjs release-dev

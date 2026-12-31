@@ -43,7 +43,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test scripts/qa/self-test.mjs scripts/qa/apk-plan.test.mjs scripts/qa/dev-release.test.mjs
+      - run: node --test scripts/qa/self-test.mjs scripts/qa/apk-plan.test.mjs scripts/qa/dev-release.test.mjs scripts/qa/browser-batch.test.mjs
       - id: select
         env:
           GH_TOKEN: ${{ github.token }}
@@ -213,11 +213,45 @@ jobs:
             v|h|d) node scripts/test-driver-guide-ui.mjs ajuste "$PART" ;;
             *) exit 2 ;;
           esac
+  browser:
+    needs: plan
+    if: (needs.plan.outputs.mode == 'full' || needs.plan.outputs.mode == 'check') && github.ref != 'refs/heads/ci/nvu-apk-716'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [driver-guide, driver-guide-actions, driver-guide-adjust, competitions-ui, arena-cinematic-ui]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Preparar a mesma compilação Web em uma máquina isolada
+        run: |
+          npm ci --no-audit --no-fund --prefer-offline
+          npx playwright install --with-deps chromium
+          npm run build
+      - name: Executar cenário do catálogo de Release
+        env:
+          NVU_ANDROID_MODE: ${{ needs.plan.outputs.mode }}
+          SCENARIO: ${{ matrix.scenario }}
+        run: node scripts/qa/browser-batch.mjs "$SCENARIO"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.scenario }}
+          path: ${{ runner.temp }}/browser-result/
+          if-no-files-found: error
+          retention-days: 5
   qa-and-release:
-    needs: [plan, visual-qa, web-extra]
+    needs: [plan, visual-qa, web-extra, browser]
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       github.ref != 'refs/heads/ci/nvu-apk-716' &&
+      (needs.plan.outputs.mode == 'dev' || needs.browser.result == 'success') &&
       ((needs.plan.outputs.mode == 'full' && needs.visual-qa.result == 'success' && needs.web-extra.result == 'success') ||
        (needs.plan.outputs.mode == 'dev' && github.ref == 'refs/heads/build/nvu-android-716' && github.event_name == 'push') ||
        (needs.plan.outputs.mode == 'check' && github.ref == 'refs/heads/ci/nvu-release-dev-716'))
@@ -244,6 +278,23 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - name: Obter evidências dos navegadores desta tentativa
+        if: needs.plan.outputs.mode == 'full' || needs.plan.outputs.mode == 'check'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: browser-${{ github.run_id }}-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/nvu-browser
+          merge-multiple: false
+      - name: Conferir os cinco resultados antes de preparar o Android
+        if: needs.plan.outputs.mode == 'full' || needs.plan.outputs.mode == 'check'
+        run: node scripts/qa/browser-batch.mjs verify
+      - name: Reutilizar dependências do Gradle sem armazenar chaves ou APKs
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2
+          key: nvu-android-deps-v1-${{ runner.os }}-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties', 'package-lock.json') }}
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platforms;android-36 build-tools;36.0.0 platform-tools emulator system-images;android-35;default;x86_64'
@@ -331,7 +382,7 @@ jobs:
           disable-animations: true
           emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader -feature -Vulkan -no-snapshot -memory 4096'
           script: |
-            bash -e -c 'adb wait-for-device; adb shell wm size 720x1280; adb shell wm density 320; adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; adb shell svc data disable; adb shell input keyevent 82; sleep 60; test "$(adb shell getprop sys.boot_completed | tr -d "\\r")" = 1; adb shell cmd package list packages >/dev/null; adb shell rm -f /sdcard/nvu-qa-preflight.xml; adb shell uiautomator dump /sdcard/nvu-qa-preflight.xml; adb shell test -s /sdcard/nvu-qa-preflight.xml; npm run qa:release && npm run qa:gate'
+            bash -e -c 'bash scripts/qa/avd-ready.sh && npm run qa:release && npm run qa:gate'
       - name: Validação Android de desenvolvimento
         if: needs.plan.outputs.mode == 'dev' || needs.plan.outputs.mode == 'check'
         uses: reactivecircus/android-emulator-runner@v2

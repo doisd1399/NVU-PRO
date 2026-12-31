@@ -18,6 +18,8 @@
 
 ### Segunda etapa • Release de desenvolvimento
 
-- Para um APK de uso interno solicitado pelo responsável após um ajuste visual, use a branch dedicada `build/nvu-android-716` com `[nvu-dev]` no último commit. Para distribuição, use `[nvu-full]` nessa branch ou o fluxo completo existente. Só envie uma entrega quando autorizada. Não altere a lista de branches a cada ajuste.
+- Para um APK Release assinado de uso interno autorizado, use por padrão `build/nvu-android-716` com `[nvu-auto]` no último commit. A marca anterior `[nvu-dev]` continua aceita. O seletor cobre recursos visuais e os módulos de apresentação listados em `scripts/qa/dev-release.mjs`. Para lógica de negócio ou escopo incerto, use `[nvu-full]`. Para distribuição, use `[nvu-full]` nessa branch ou o fluxo completo existente. Só envie uma entrega quando autorizada. Não altere a lista de branches a cada ajuste.
 - O fluxo calcula o escopo cumulativo desde uma execução completa aprovada. Na falta de referência compatível ou em caso de dúvida ele exige o perfil integral. Para pedir o modo rápido, preserve a ancestralidade da última entrega completa e evite incluir alterações de infraestrutura no mesmo ajuste.
 - O DEV usa o pacote real e a chave original. Identifique o arquivo como DEV-RELEASE, informe o escopo validado e não o publique. Somente esse fluxo pode usar a cobertura seletiva no lugar da bateria Web e do Release completo. Nunca substitua uma etapa que falhou por um perfil menor.
+
+- No Release completo, preserve a matriz de cinco cenários de navegador e a conferência das evidências da mesma tentativa. Em caso de falha, corrija a causa e repita a execução inteira. Não reúna resultados de tentativas diferentes.

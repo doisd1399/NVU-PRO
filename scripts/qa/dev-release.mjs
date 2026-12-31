@@ -9,6 +9,20 @@ const sha = /^[0-9a-f]{40}$/;
 const digits = /^[1-9][0-9]*$/;
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', timeout: 20000 });
 
+// Exact presentation modules only. Unlisted scripts, services and native code require full QA.
+export const presentation = new Set([
+  'src/components/RankingGamerDecor.tsx',
+  'src/components/RankingPremiumPodium.tsx',
+  'src/components/RankingVehicleSpotlight.tsx',
+  'src/components/common/ActivityIndicator.tsx',
+  'src/components/chat/ChatAvatar.tsx',
+  'src/components/driver/DriverProfileToolbar.tsx',
+  'src/components/driver/guide/GuideAdjust.tsx',
+  'src/components/driver/guide/framing.ts',
+  'src/components/driver/guide/scene.ts',
+  'src/components/driver/guide/stage.ts'
+]);
+
 export function visualOnly(files) {
   // No program code, active SVG, HTML, configuration, native inputs or billing screens.
   return files.length > 0 && files.every(file =>
@@ -27,20 +41,22 @@ export function changesSince(base, head, run = git) {
   for (let i = 0; i < raw.length; i += 2) {
     if (!/^:(?:100644|000000) 100644 [0-9a-f]+ [0-9a-f]+ [AM]$/.test(raw[i]))
       throw Error('Alteração estrutural');
-    files.push(raw[i+1]);
+    const file = raw[i+1];
+    if (presentation.has(file) && !raw[i].endsWith(' M')) throw Error('Novo módulo executável');
+    files.push(file);
   }
   return files;
 }
 
 export function devSteps(files, catalog = config) {
-  if (!visualOnly(files)) throw Error('Requer validação completa');
+  if (!files.length || !files.every(file => presentation.has(file) || visualOnly([file]))) throw Error('Requer validação completa');
   const required = [
     'harness', 'types', 'horizontal-layout', 'android-device', 'native-policies',
     'contracts', 'queue', 'durable-outbox', 'weak-network-session', 'auth-full-regression',
     'pro-integrity-ui', 'production-diagnostic-guard', 'driver-idle-panel', 'driver-operation-card'
   ];
   const groups = [
-    [/rank|podium|standing/i, ['profile-ranking-ui', 'ranking-standing-client', 'ranking-history-confirmed']],
+    [/rank|podium|standing/i, ['profile-ranking-ui', 'ranking-standing-client', 'ranking-standing-policy', 'ranking-history-confirmed', 'ranking-internal']],
     [/photo|foto|avatar|profile|perfil|vehicle|veiculo/i, ['profile-avatar-edit', 'vehicle-photo-frame', 'profile-upload-506-ui']],
     [/chat|message/i, ['chat-ui', 'chat-client']],
     [/voice|voz|assistant/i, ['voice-ui', 'voice-controls']],
@@ -49,6 +65,8 @@ export function devSteps(files, catalog = config) {
   for (const [pattern, ids] of groups)
     if (files.some(f => pattern.test(f) || /^(src\/styles\/|public\/)|global|theme|shared|common/i.test(f)))
       required.push(...ids);
+  if (files.some(file => presentation.has(file)))
+    required.push('stable-figures', 'personal-area-ui');
   if (new Set(required).size !== required.length ||
       required.some(id => !catalog.profiles.release.includes(id) || !catalog.steps[id]))
     throw Error('Catálogo de desenvolvimento incompleto');
