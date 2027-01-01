@@ -113,8 +113,10 @@ if (what === "acoes") {
   await page.getByRole("button", { name: "Sair desta conta" }).click(); await page.getByRole("button", { name: "Fazer Login" }).waitFor(); assert.equal(await where(), "/");
   results.push("pendências, administrador e sair da conta");
   // Abertura: nada aparece pela metade. No primeiro quadro à vista estão a página, as imagens e a cena ao vivo, já em movimento.
+  // O app abre sozinho: a cena da página anterior não disputa a placa com a que está abrindo.
+  const context = page.context(); await page.close();
   for (const at of ["/", "/login", "/select-profile"]) {
-    const fresh = await page.context().newPage(); fresh.on("pageerror", error => errors.push(error.message));
+    const fresh = await context.newPage(); fresh.on("pageerror", error => errors.push(error.message));
     await fresh.addInitScript(() => { const look = () => { const html = document.documentElement, app = document.getElementById("root"); if (!app || html.dataset.nvuFechada !== undefined || +getComputedStyle(app).opacity < .02) { if (app && html.dataset.nvuFechada === "" && +getComputedStyle(app).opacity > 0) window.__early = true; return requestAnimationFrame(look); } window.__first = { page: !!document.querySelector("#root .en-tela"), images: [...document.querySelectorAll(".en-mundo img")].filter(i => i.getAttribute("src")).every(i => i.complete && i.naturalWidth > 0), live: !!document.querySelector(".en-mundo.viva"), at: performance.now() }; }; look(); });
     await fresh.goto(`http://127.0.0.1:43834${at}`); await fresh.reload(); await fresh.waitForFunction(() => window.__first);
     const first = await fresh.evaluate(() => window.__first); assert.deepEqual({ ...first, at: 0 }, { page: true, images: true, live: true, at: 0 }, at); assert.equal(await fresh.evaluate(() => window.__early), undefined, "nada aparece antes");

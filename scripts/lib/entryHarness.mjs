@@ -39,12 +39,12 @@ const stub = { name: "sessao", setup(b) {
   b.onLoad({ filter: /^auth$/, namespace: "google" }, () => ({ contents: `export const auth={authStateReady:async()=>{},currentUser:{uid:"u1"}};`, loader: "js" }));
 } };
 /**
- * As regras valem antes de a entrada começar. A placa daqui é um programa, muito mais lento que a de um aparelho: com prazo folgado se
- * confere que a tela só abre com tudo pronto, e com `?curto` o que acontece quando o prazo chega antes da cena.
+ * As regras valem antes de a entrada começar. A placa daqui é um programa, muito mais lento que a de um aparelho: com prazo folgado (o
+ * tempo dela depende da máquina do teste, não do app) se confere que a tela só abre com tudo pronto, e com `?curto` o que acontece quando o prazo chega antes da cena.
  */
 const rules = { name: "regras", setup(b) {
   b.onResolve({ filter: /^regras$/ }, () => ({ path: "regras", namespace: "regras" }));
-  b.onLoad({ filter: /.*/, namespace: "regras" }, () => ({ contents: `import {entryRules} from "./src/components/entry/world";entryRules.anyGpu=!location.search.includes("semgl");entryRules.limit=location.search.includes("curto")?600:4500;`, loader: "ts", resolveDir: root }));
+  b.onLoad({ filter: /.*/, namespace: "regras" }, () => ({ contents: `import {entryRules} from "./src/components/entry/world";entryRules.anyGpu=!location.search.includes("semgl");entryRules.limit=location.search.includes("curto")?600:20000;`, loader: "ts", resolveDir: root }));
 } };
 /** A linha separada da cena, como o Vite a entrega: o código dela dentro do próprio pacote. */
 const worker = { name: "linha", setup(b) {
@@ -64,7 +64,8 @@ createRoot(document.getElementById("root")!).render(<BrowserRouter><Go/><Routes>
   bundle: true, write: false, format: "iife", platform: "browser", target: "es2022", jsx: "automatic", tsconfig: "tsconfig.json", plugins: [rules, stub, worker],
   loader: { ".css": "empty", ".webp": "dataurl", ".png": "dataurl", ".jpg": "dataurl", ".woff2": "empty" }, define: { "process.env.NODE_ENV": '"test"', "import.meta.env": "{}" } });
 // O começo de index.html como ele é: imagens pedidas antes, a cor da espera e a tela que só abre inteira.
-const index = await fs.readFile("index.html", "utf8"), preload = [index.match(/<style>[\s\S]*?<\/style>/)[0], index.match(/<script>(?:(?!<\/script>)[\s\S])*data-nvu-fechada[\s\S]*?<\/script>/)[0]].join("");
+const index = await fs.readFile("index.html", "utf8"), preload = [index.match(/<style>[\s\S]*?<\/style>/)[0], index.match(/<script>(?:(?!<\/script>)[\s\S])*data-nvu-fechada[\s\S]*?<\/script>/)[0].replace("}, 5000);", "}, 25000);")].join("");
+assert(preload.includes("25000"), "a proteção de index.html, também com folga");
 const html = `<!doctype html><html lang="pt-BR" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${preload}<style>${css}</style></head><body><div id="root"></div><script>${bundle.outputFiles[0].text.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
 export const browser = await playwright.chromium.launch({ headless: true,
   ...(process.env.NVU_CHROMIUM_EXECUTABLE ? { executablePath: process.env.NVU_CHROMIUM_EXECUTABLE } : {}), args: ["--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
