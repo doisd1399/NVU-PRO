@@ -55,7 +55,7 @@ export function boats(mesh: Mesh, road: "v" | "h", place: Place, t: number): Afl
 /* ---------- aves, folhas e luzes ---------- */
 /** Lugar de cada figura no desenho das penas (512×512). */
 const box = (x: number, y: number, w: number, h: number) => [x / 512, y / 512, (x + w) / 512, (y + h) / 512];
-const WINGS = { gaivota: box(0, 0, 256, 112), arara: box(0, 112, 256, 112), fragata: box(0, 224, 256, 112) }, TAIL = box(0, 338, 256, 48), LEAF = box(268, 0, 108, 80), BUTTERFLY = box(270, 92, 118, 146), PLAIN = [.968, .968, .968, .968], WHOLE = [-1, -1, 1, 1], WHITE = [1, 1, 1];
+const WINGS = { gaivota: box(0, 0, 256, 112), arara: box(0, 112, 256, 112), fragata: box(0, 224, 256, 112) }, TAIL = box(0, 338, 256, 48), LEAF = box(268, 0, 108, 80), PLAIN = [.968, .968, .968, .968], WHOLE = [-1, -1, 1, 1], WHITE = [1, 1, 1];
 export type LifeView = { /** a paisagem em pontos da tela e o pedaço dela que o Acesso mostra: x, y, largura, altura */ window: number[]; t: number; light: Day };
 export function life(mesh: Mesh, road: "v" | "h", place: Place, view: LifeView, afloat: Afloat[]) {
   mesh.count = 0; const { cam, sea, az, houses, lighthouse, lamps } = place, { t, light } = view, { day } = light, v = road === "v", D = mesh.data;
@@ -98,11 +98,6 @@ export function life(mesh: Mesh, road: "v" | "h", place: Place, view: LifeView, 
   }
   const [X0, Y0, W, H] = view.window, unitOf = Math.min(W, H) / 430, spot = (x: number, y: number, r: number, c: P3, a: number, kind: number) => sheet([X0 + x - r, Y0 + y - r], [X0 + x + r, Y0 + y - r], [X0 + x + r, Y0 + y + r], [X0 + x - r, Y0 + y + r], WHOLE, c, a, kind);
   const flat = (x: number, y: number, A: number[], B: number[], uv: number[], c: P3, a: number) => sheet([X0 + x - A[0] - B[0], Y0 + y - A[1] - B[1]], [X0 + x + A[0] - B[0], Y0 + y + A[1] - B[1]], [X0 + x + A[0] + B[0], Y0 + y + A[1] + B[1]], [X0 + x - A[0] + B[0], Y0 + y - A[1] + B[1]], uv, c, a, NEAR_LEAF);
-  // Borboletas azuis na mata, de dia.
-  if (awake > .3 && light.land[0] > .3) for (let n = 0; n < 3; n++) {
-    const x = W * (v ? [.80, .16, .62] : [.60, .90, .74])[n] + (Math.sin(t * .23 + n * 2) * 46 + Math.sin(t * 1.1 + n) * 12) * unitOf, y = H * (v ? [.60, .55, .66] : [.86, .62, .78])[n] + (Math.sin(t * .31 + n * 5) * 26 + Math.sin(t * 2.3 + n) * 7) * unitOf, open = Math.abs(Math.cos(t * 9 + n * 2)) * .9 + .1, r = (6.5 + n) * unitOf, g = Math.sin(t * .4 + n) * .5;
-    for (const side of [-1, 1]) { const A = [Math.cos(g) * side * open * r / 2, Math.sin(g) * side * open * r / 2]; flat(x + A[0], y + A[1], A, [-Math.sin(g) * r * 1.2, Math.cos(g) * r * 1.2], BUTTERFLY, WHITE, awake); }
-  }
   // Folhas soltas no vento.
   if (day > .2) for (let n = 0; n < 7; n++) { const k = ((t + n * 3.7) % (9 + seed(n) * 6)) / (9 + seed(n) * 6), r = (4.5 + seed(n + 8) * 3.5) * unitOf, g = t * (1 + seed(n)) + n, tip = Math.sin(t * 2.1 + n * 2) * .8; flat(W * (1.08 - k * (.7 + seed(n + 3) * .5)), H * (.30 + seed(n + 5) * .45 + k * .28) + Math.sin(t * 1.4 + n) * 16 * unitOf, [Math.cos(g) * r, Math.sin(g) * r], [-Math.sin(g) * r * .7 * tip, Math.cos(g) * r * .7 * tip], LEAF, n % 3 ? WHITE : [1.6, 1.1, .5], day * ease(0, .1, k) * ease(1, .85, k) * .9); }
   // Pólen de dia, poeira dourada no fim da tarde.
@@ -136,8 +131,7 @@ export function feathers(): OffscreenCanvas | HTMLCanvasElement {
   asa(0, ["#f3f5f6", "#cfd6da", "#b4bec4"], "#22282c", 8); asa(112, ["#e0261c", "#f2b51c", "#1d62c8"], "#123a8e", 14); asa(224, ["#2b2d30", "#1b1d1f", "#141618"], "#0c0d0e", 12);
   // cauda longa da arara
   for (let n = 0; n < 5; n++) { const g = x.createLinearGradient(0, 0, 230, 0); g.addColorStop(0, "#d8231b"); g.addColorStop(.6, "#c41f1b"); g.addColorStop(1, "#1c4fae"); x.fillStyle = g; x.beginPath(); x.moveTo(2, 352 + n * 5); x.quadraticCurveTo(150, 340 + n * 11, 250 - Math.abs(n - 2) * 34, 356 + (n - 2) * 9); x.quadraticCurveTo(150, 372 + n * 3, 2, 366 + n * 3); x.fill(); }
-  // folha e asa de borboleta
+  // folha
   x.fillStyle = "#7ba23c"; x.beginPath(); x.moveTo(270, 40); x.quadraticCurveTo(320, 0, 374, 40); x.quadraticCurveTo(320, 78, 270, 40); x.fill(); x.strokeStyle = "#d6e39a"; x.lineWidth = 2; x.beginPath(); x.moveTo(270, 40); x.lineTo(368, 40); x.stroke();
-  { const g = x.createRadialGradient(284, 170, 4, 310, 160, 86); g.addColorStop(0, "#9fe4ff"); g.addColorStop(.55, "#2f8dff"); g.addColorStop(.86, "#173c9c"); g.addColorStop(1, "#07090f"); x.fillStyle = g; x.beginPath(); x.moveTo(272, 172); x.bezierCurveTo(290, 104, 372, 92, 384, 116); x.bezierCurveTo(390, 150, 350, 172, 330, 176); x.bezierCurveTo(356, 190, 350, 236, 322, 236); x.bezierCurveTo(296, 236, 276, 206, 272, 172); x.fill(); x.fillStyle = "#ffffffc0"; for (const [a, b] of [[368, 116], [374, 132], [340, 222]]) { x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill(); } }
   x.fillStyle = "#fff"; x.fillRect(480, 480, 32, 32); return c;
 }

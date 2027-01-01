@@ -61,27 +61,31 @@ void main(){vec2 u=lugar();float alto=.73304-u.y*.76794;vec3 c=vec3(0);
 export const F_MUNDO = `${COMUM}${LUGAR}
 uniform vec2 uPlaca;uniform float uK,uT;
 uniform sampler2D uCeuT,uNuvem,uEncosta,uVento,uM2,uCosta,uOnda,uRuido,uLuaT;
-uniform mat3 uRaio;uniform vec3 uCam,uSol,uSolC,uLua,uBruma,uHoriz,uAlto,uAgua,uRaso;uniform vec4 uCeu,uLuz,uEst,uMet;uniform vec3 uLuaP;uniform vec2 uAz;uniform float uForca,uLuaI,uVapor,uDia,uFoc,uMar;${ARES}
+uniform mat3 uRaio;uniform vec3 uCam,uSol,uSolC,uLua,uBruma,uHoriz,uAlto,uAgua,uRaso;uniform vec4 uCeu,uLuz,uEst,uMet;uniform vec3 uLuaP,uNuL,uNuS;uniform float uAz;uniform float uForca,uLuaI,uVapor,uDia,uFoc,uMar;${ARES}
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 vec3 degrade(float y){return mix(uHoriz,uAlto,SS(0.,.62,pow(max(y,0.),.62)))*uCeu.w;}
-/* céu na direção dada; as nuvens andam em duas fases que se revezam, sem recomeço visível */
-vec3 ceu(vec2 a,float l){float s=uCeu.x+uCeu.y+uCeu.z;vec3 c=uCeu.w>.004?degrade(a.y):vec3(0);
-  if(s>.004){vec2 u=vec2(.5+(a.x-uAz.x)/1.5708,min((.73304-a.y)/.76794,.985));
-    if(l>=0.){vec3 A=textureLod(uCeuT,u,l).rgb;c+=A*A*1.818;}
-    else{vec2 v=vec2(.55+(u.x-.5)*.6,-.22*max(.72-u.y,0.))*.030*SS(.02,.16,distance(a,vec2(uSol.x,.09)));float f=uT/64.,p=fract(f),q=fract(f+.5);
-      vec3 A=textureLod(uCeuT,u-v*(p-.5),0.).rgb,B=textureLod(uCeuT,u-v*(q-.5),0.).rgb;c+=mix(A*A,B*B,abs(p*2.-1.))*1.818;}}
+/* céu limpo na direção dada */
+vec3 ceu(vec2 a){float s=uCeu.x+uCeu.y+uCeu.z;vec3 c=uCeu.w>.004?degrade(a.y):vec3(0);
+  if(s>.004){vec3 A=textureLod(uCeuT,vec2(.5+(a.x-uAz)/1.5708,min((.73304-a.y)/.76794,.985)),0.).rgb;c+=A*A*1.818;}
   return c/max(s+uCeu.w,.001);}
-/* nuvens da noite: x brilho, y quanto tapam o céu, z a mesma coisa espalhada (a beirada que a lua acende) */
-vec3 nuvem(vec2 a){vec2 u=vec2(.5+(a.x-uAz.y)/1.5708,(.73304-a.y)/.76794),v=vec2(.55+(u.x-.5)*.6,-.22*max(.72-u.y,0.))*.034;float f=uT/72.,p=fract(f),q=fract(f+.5);u.y=min(u.y,.985);return mix(textureLod(uNuvem,u-v*(p-.5),0.).rgb,textureLod(uNuvem,u-v*(q-.5),0.).rgb,abs(p*2.-1.));}
+/* as nuvens atravessam o céu e dão a volta sem emenda; cada uma muda de forma e de corpo devagar.
+   x: brilho, y: quanto tapam o céu, z: a mesma coisa espalhada (a beirada que o sol ou a lua acende) */
+vec3 nuvem(vec2 a,float l){vec2 u=vec2((a.x-uAz)/1.7453+uT*.0042,(.5096-a.y)/.5333);if(u.y<.004||u.y>.99)return vec3(0);
+  if(l>=0.){vec3 r=textureLod(uNuvem,u,l).rgb;r.y=max(r.y-.2,0.)*1.25;return r;} // no mar elas chegam borradas: basta isto
+  float g=u.x*6.28319;vec3 n=textureLod(uNuvem,u+vec2(sin(g*5.+uT*.13+u.y*11.),sin(g*8.-uT*.11+u.y*19.))*vec2(.0016,.0045),0.).rgb;
+  if(n.y<.02)return n;float some=.20+.16*sin(g*3.+uT*.047+sin(u.y*7.+uT*.029)*1.6);n.y=clamp((n.y-some)/(1.-some),0.,1.);return n;}
+/* nuvens com o sol no céu: claras em cima, sombra embaixo, beirada acesa perto dele */
+vec3 comSol(vec2 a,vec3 c,vec3 n){if(n.y<.004)return c;float perto=uForca*exp(-distance(a,uSol.xy)*3.2),beira=clamp(n.z-n.y*.72+.1,0.,1.)*2.2,vol=mix(.55,SS(.34,1.,n.x),SS(.3,.95,n.y));n.y*=mix(SS(.12,.80,n.z),1.,uCeu.x);
+  vec3 k=mix(uNuS,uNuL,vol)+uSolC*(beira*.62+vol*.10)*perto;return mix(c,mix(mix(c,uHoriz,.5),k,SS(-.01,.13,a.y)),n.y*.96);}
 /* poucas estrelas, de tamanhos diferentes; some quem está atrás de nuvem, perto da lua ou do horizonte */
 vec3 estrelas(vec2 a){float alto=SS(.05,.34,a.y);vec3 c=vec3(0);if(alto<=0.)return c;for(int k=0;k<2;k++){float n=k==0?15.:34.;vec2 g=a*n+float(k)*7.3,i=floor(g),f=fract(g)-.5;float r=h1(i);if(r>(k==0?.56:.66)){vec2 e=(vec2(h1(i+7.3),h1(i+3.1))-.5)*.7;float d=length(f-e)*uFoc/n/uK,b=pow(fract(r*57.),2.);
     float t=.78+.22*sin(uT*(.7+1.6*h1(i+1.7))+r*90.);c+=mix(vec3(.74,.86,1.),vec3(1.,.90,.76),h1(i+5.))*exp(-d*d*(k==0?2.2:5.))*(k==0?.20+b*.75:.07+b*.20)*t;}}return c*alto;}
 /* o céu da noite: degradê, lua cheia de verdade e as nuvens passando na frente */
-vec3 noturno(vec2 a,vec2 p,vec3 c){vec2 q=(p-uLuaP.xy)/uLuaP.z;float r=length(q),luz=exp(-r*.19)*.62+exp(-r*.055)*.38;vec3 n=nuvem(a);
+vec3 noturno(vec2 a,vec2 p,vec3 c,vec3 n){vec2 q=(p-uLuaP.xy)/uLuaP.z;float r=length(q),luz=exp(-r*.19)*.62+exp(-r*.055)*.38;
   c+=vec3(.20,.34,.60)*(exp(-r*.42)*.34+exp(-r*.10)*.10)*uLuaI;
   c+=estrelas(a)*(1.-.8*exp(-r*.12));
   if(r<1.04){vec3 k=textureLod(uLuaT,.5+q*.498,max(log2(192./(uLuaP.z*uK)),0.)).rgb;k*=k;c=mix(c,(k*2.1+.03)*vec3(1.05,1.,.91),SS(1.,1.-max(1.6/(uLuaP.z*uK),.02),r)*uLuaI);}
-  float beira=clamp(n.z-n.y*.72+.1,0.,1.)*n.y*2.6,vol=SS(.30,1.,n.x);vec3 cor=mix(vec3(.012,.024,.050),vec3(.17,.225,.31),vol*vol)*(.42+1.75*luz)+vec3(.62,.70,.82)*beira*luz*(.12+.88*vol)*1.15;cor=mix(uHoriz*1.25,cor,SS(.0,.13,a.y));
+  float beira=clamp(n.z-n.y*.72+.1,0.,1.)*n.y*2.6,vol=SS(.26,.95,n.x);n.y*=SS(.16,.86,n.z);vec3 cor=mix(vec3(.012,.024,.050),vec3(.17,.225,.31),vol*vol)*(.42+1.75*luz)+vec3(.62,.70,.82)*beira*luz*(.12+.88*vol)*1.15;cor=mix(uHoriz*1.25,cor,SS(.0,.13,a.y));
   c=mix(c,cor*(.35+.65*uLuaI),n.y*mix(.94,.80,luz));return c+vec3(.10,.15,.24)*exp(-r*.9)*(1.-SS(.9,1.1,1./max(r,.01)))*uLuaI;}
 void astros(vec2 a,inout vec3 c){float d=length(a-uSol.xy);
   if(uForca>.01){float baixo=SS(-.03,.02,uSol.y);c+=uSolC*uForca*(exp(-d*d*700.)*.55*baixo+exp(-d*9.)*.42+exp(-d*2.6)*.13);}
@@ -90,7 +94,7 @@ vec3 onda(vec2 p,out float alt){vec3 a=texture(uOnda,p/61.+uT*vec2(.0061,.0105))
 vec3 mar(vec3 d,vec2 a,vec2 u){float t=(uMar-uCam.z)/min(d.z,-1e-5);vec2 P=uCam.xy+d.xy*t;float D=length(d)*t,longe=SS(150.,2600.,D),al;
   vec3 n=onda(P,al);float brisa=texture(uRuido,P/900.+uT*.0012).r;n.xy*=mix(.34,.13,longe)*(.65+.8*brisa);vec3 N=normalize(vec3(n.xy,1.)),V=normalize(d),R=reflect(V,N);R.z=abs(R.z)+.015;R=normalize(R);
   float F=.02+.98*pow(1.-clamp(-dot(N,V),0.,1.),5.);F=min(F,.74)*mix(1.,.80,longe);
-  vec2 ra=vec2(atan(R.x,R.y),asin(clamp(R.z,-1.,1.)));vec3 r=ceu(ra,3.6);
+  vec2 ra=vec2(atan(R.x,R.y),asin(clamp(R.z,-1.,1.)));vec3 r=ceu(ra);if(uCeu.w<.98)r=comSol(ra,r,nuvem(ra,4.));
   /* água: funda e escura longe, verde e clara perto da areia */
   vec2 q=(P-vec2(-260.,0.))/520.;float fundo=mix(-40.,(textureLod(uCosta,clamp(q,.002,.998),clamp(log2(D/260.),0.,3.)).r*255.-128.)/6.,SS(1.,.80,q.y)*SS(0.,.10,q.x)*step(0.,q.y)*step(q.x,1.));
   float raso=SS(-15.,-.6,fundo);vec3 c=mix(uAgua*(.82+.5*al),uRaso,raso*.82);c+=uRaso*.10*SS(.55,.8,al)*(1.-longe);
@@ -106,7 +110,7 @@ vec3 mar(vec3 d,vec2 a,vec2 u){float t=(uMar-uCam.z)/min(d.z,-1e-5);vec2 P=uCam.
   float al3=texture(uRuido,P/26.+uT*.004).g,vai=.5+.5*sin(fundo*1.9+uT*.85+al3*7.),es=SS(-3.4,-.4,fundo)*SS(.55,.95,vai*.75+al3*.5)+SS(-.9,-.1,fundo)*.7;
   es+=SS(5.,1.,esp)*step(.5,esp)*(.35+.4*al3)*SS(1500.,300.,D);es+=SS(.735,.80,al+brisa*.05)*SS(.42,.6,brisa)*.30*(1.-longe);
   c=mix(c,(vec3(.10,.12,.15)+uBruma*.3+vec3(.62)*uDia+uSolC*uForca*.16),clamp(es,0.,.92));
-  return mix(c,mix(uHoriz,ceu(vec2(a.x,.012),3.),.6),(1.-exp(-D*.00028))*.92);}
+  return mix(c,mix(uHoriz,ceu(vec2(a.x,.012)),.6),(1.-exp(-D*.00028))*.92);}
 void main(){vec2 u=lugar(),p=u*uPlaca;vec3 d=uRaio*vec3(u.x*2.-1.,1.-u.y*2.,1.);vec2 a=vec2(atan(d.x,d.y),atan(d.z,length(d.xy)));
   /* acima da foto a encosta continua subindo: a mesma, virada e inclinada como a crista */
   vec2 m=u.y<0.?vec2(max(u.x+2.*u.y,0.),-u.y):u;vec4 x=texture(uVento,m);vec2 v=m;
@@ -115,13 +119,13 @@ void main(){vec2 u=lugar(),p=u*uPlaca;vec3 d=uRaio*vec3(u.x*2.-1.,1.-u.y*2.,1.);
   if(e4.a>.003){
     /* sombra das nuvens passando na serra */
     float z=20.*exp(x.z*1.00394*log(150.)),nevoa=ares(z);
-    if(uLuz.x>.01){vec2 P=uCam.xy+d.xy*z;float nu=textureLod(uRuido,P/420.+uT*vec2(.0045,.0020),0.).r;vec3 ar=uBruma*nevoa;land=max(land-ar,0.)*mix(1.,mix(.60,1.06,SS(.42,.60,nu)),uLuz.x*SS(1.,.5,uLuz.y))+ar;}
+    if(uLuz.x>.01){vec2 P=uCam.xy+d.xy*z;float nu=textureLod(uRuido,P/420.+uT*vec2(.0130,.0035),0.).r;vec3 ar=uBruma*nevoa;land=max(land-ar,0.)*mix(1.,mix(.60,1.06,SS(.42,.60,nu)),uLuz.x*SS(1.,.5,uLuz.y))+ar;}
     /* luz da estrela sobre a mata: some no ar da distância e quase não se nota de dia */
     if(uEst.w>.01){vec2 k=(p-uEst.xy)/uEst.z;float e=dot(k,k),fe=uEst.w*pow(1.-nevoa,3.)*mix(1.,.5,uDia);land+=land*vec3(.10,.95,.90)*fe*exp(-e*2.2)*1.6+vec3(.0,.020,.019)*fe*exp(-e*3.)*(1.-uDia);}
     /* neblina que sobe do mar pelos vales */
     if(x.y>.004){float ne=textureLod(uRuido,vec2(d.x*1.25,d.z*3.4)+vec2(uT*.0060,uT*.0022),0.).b;land=mix(land,mix(uBruma,uHoriz,.5)*1.02,SS(.44,.70,ne)*x.y*uVapor*.62);}}
   if(e4.a<.997){float hz=1.2/uFoc;if(a.y<hz)f=mar(d,a,u);
-    if(a.y>-hz){vec3 k=ceu(a,-1.);if(uCeu.w>.02)k=mix(k,noturno(a,p,k),min(uCeu.w*1.2,1.));astros(a,k);k=mix(k,uBruma,exp(-max(a.y,0.)*26.)*.34);f=mix(f,k,SS(-hz,hz,a.y));}}
+    if(a.y>-hz){vec3 k=ceu(a),n=nuvem(a,-1.),dia=k;if(uCeu.w<.98)dia=comSol(a,k,n);if(uCeu.w>.02)k=mix(dia,noturno(a,p,k,n),min(uCeu.w*1.2,1.));else k=dia;astros(a,k);k=mix(k,uBruma,exp(-max(a.y,0.)*26.)*.34);f=mix(f,k,SS(-hz,hz,a.y));}}
   vec3 c=mix(f,land,e4.a);c=mix(c,c*vec3(.93,1.,1.07)*1.06,uLuz.x*.8);c=c*(1.+c*.12)/(1.+c*.22);
   o=vec4(sqrt(clamp(c,0.,1.))+(h1(gl_FragCoord.xy)-.5)/255.,1.);}`;
 

@@ -48,8 +48,8 @@
         // As imagens de abertura são as da hora do aparelho, com os mesmos limites de periodAt (src/components/entry/serra/light.ts).
         var agora = new Date(), h = agora.getHours() + agora.getMinutes() / 60, lado = innerWidth < innerHeight ? "v" : "h";
         var periodo = h < 4.9 || h >= 18.7 ? "noite" : h < 7.2 ? "amanhecer" : h < 16.2 ? "dia" : "tarde";
-        ["aberta", "estrela"].forEach(function (nome) {
-          var pedido = document.createElement("link"); pedido.rel = "preload"; pedido.as = "image"; pedido.href = "/assets/entry/mar/" + nome + "-" + lado + "-" + periodo + ".webp"; document.head.appendChild(pedido);
+        ["aberta-" + lado + "-" + periodo, "estrela-" + lado].forEach(function (nome) {
+          var pedido = document.createElement("link"); pedido.rel = "preload"; pedido.as = "image"; pedido.href = "/assets/entry/mar/" + nome + ".webp"; document.head.appendChild(pedido);
         });
         // Se o app não chegar a abrir a tela, ela não fica escondida.
         setTimeout(function () { document.documentElement.removeAttribute("data-nvu-fechada"); }, 5000);

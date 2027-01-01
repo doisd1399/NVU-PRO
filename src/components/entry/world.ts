@@ -29,9 +29,9 @@ type World = {
 
 /** `anyGpu`: a conferência em computador sem placa de vídeo desenha mesmo assim, por mais lento que seja. */
 export const entryRules = { anyGpu: false, /** o mais tarde (ms) que o app abre, com o que já estiver pronto */ limit: 2600, /** quando (ms) tentar de novo a cena viva que não entrou */ again: [2500, 8000, 20000] };
-const MAR = "/assets/entry/mar/", FLEET = "/assets/traffic/frota.bin";
+const MAR = "/assets/entry/mar/", FLEET = "/assets/traffic/frota.bin", /** o que o cristal reflete, a mesma coisa a qualquer hora: o brilho dele é sempre o aprovado */ GLINT = `${MAR}reflexo.webp`;
 /** Imagens de abertura: a mesma cena parada, em quatro horas do dia (scripts/build-entry-scene.mjs). index.html já as pede. */
-const stillOf = (road: Road) => `${MAR}aberta-${road}-${periodAt(clockHour())}.webp`, starOf = (road: Road) => `${MAR}estrela-${road}-${periodAt(clockHour())}.webp`;
+const stillOf = (road: Road) => `${MAR}aberta-${road}-${periodAt(clockHour())}.webp`, starOf = (road: Road) => `${MAR}estrela-${road}.webp`;
 /** O canvas da estrela tem oito raios de lado: o brilho dela termina ali. */
 const REACH = 8;
 const HTML = document.documentElement;
@@ -78,8 +78,7 @@ function build(): World {
 async function ignite(w: World) {
   w.sent = new Set(); const mine = ++w.tries, failed = () => { if (mine === w.tries) again(w); };
   try {
-    const small = new Image(); small.src = stillOf(roadOf(frame));
-    const goods = Promise.all([fetch(FLEET).then(answer => { if (!answer.ok) throw new Error("FLEET"); return answer.arrayBuffer(); }), small.decode().then(() => createImageBitmap(small, { resizeWidth: 270, resizeHeight: 672 }))]);
+    const goods = Promise.all([fetch(FLEET).then(answer => { if (!answer.ok) throw new Error("FLEET"); return answer.arrayBuffer(); }), fetch(GLINT).then(answer => { if (!answer.ok) throw new Error("GLINT"); return answer.blob(); }).then(file => createImageBitmap(file))]);
     goods.catch(() => {}); // tratado no fim, quando for a vez dele
     const hear = (news: LiveNews) => { if (mine !== w.tries) return; if (news === "pronta") void wake(w); else if (news === "pesada") learn(); else if (news === "falhou") failed(); else rest(w); }, how = { anyGpu: entryRules.anyGpu, level: learned() };
     if (typeof Worker === "function" && "transferControlToOffscreen" in w.sea && typeof OffscreenCanvas === "function") {

@@ -184,7 +184,7 @@ float Dg;
 vec3 ceu(vec3 d,vec2 p){ /* d em espaço da tela: x direita, y cima, z para dentro */
   float a=SS(.86,.95,dot(d,normalize(vec3(-.62,.60,-.50)))),b=SS(.17,.09,abs(d.x-.66))*SS(.95,.5,abs(d.y)),
         c=SS(.90,.97,dot(d,normalize(vec3(-.2,-.86,.45)))),e=SS(.10,.03,abs(d.y+d.x*.35-.30))*SS(.2,.8,d.z);
-  vec3 w=clima(perto(p+vec2(d.x,-d.y)*uR*2.4),Dg);
+  vec3 w=clima(perto(p+vec2(d.x,-d.y)*uR*2.4),Dg);w*=min(1.,.40/max(luz(w),.001)); // um pôr do sol em volta não estoura o cristal no branco
   vec3 n=w*1.5+vec3(4.2,4.6,4.6)*a+vec3(1.5,2.6,2.6)*b+vec3(.1,1.6,1.5)*c+vec3(.5,2.4,2.3)*e+vec3(.004,.03,.03);
   vec3 g=mix(w,vec3(.86,.89,.89),.45)*(.62+.45*d.y)+vec3(1.1)*a+vec3(.55,.62,.62)*b-vec3(.36,.24,.22)*SS(.12,.0,abs(d.x+.42))+vec3(.0,.28,.26)*c;
   return mix(n,max(g,0.),Dg);}

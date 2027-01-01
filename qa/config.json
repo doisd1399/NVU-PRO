@@ -48,6 +48,7 @@
       "page-opening",
       "traffic-lanes",
       "traffic-steady",
+      "entry-star",
       "entry-pace",
       "operation-arrival",
       "operation-arrival-cases",
@@ -130,6 +131,7 @@
       "page-opening",
       "traffic-lanes",
       "traffic-steady",
+      "entry-star",
       "entry-pace",
       "operation-arrival",
       "operation-arrival-cases",
@@ -255,6 +257,7 @@
       "page-opening",
       "traffic-lanes",
       "traffic-steady",
+      "entry-star",
       "entry-pace",
       "operation-arrival",
       "operation-arrival-cases",
@@ -1185,6 +1188,14 @@
         "scripts/test-traffic-steady.mjs"
       ],
       "timeoutMs": 180000
+    },
+    "entry-star": {
+      "label": "Entrada: o cristal não fica esbranquiçado em nenhuma hora do dia",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-entry-star.mjs"
+      ],
+      "timeoutMs": 120000
     },
     "entry-pace": {
       "label": "Entrada: intervalo igual entre os quadros em telas de 60, 90, 120 e 144 Hz",
