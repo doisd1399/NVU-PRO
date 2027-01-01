@@ -1,15 +1,17 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ChevronRight } from "lucide-react";
 import { rewardService } from "../../services/rewardService";
 import { formatMoney } from "../../lib/partnerships";
-import { COMPANY_PAYMENT_LABEL, PAYMENT_TONE, WEEKDAYS, dateTimeText, nextPayDayText, pendingBalance, type RewardPayment } from "../../lib/rewardPayments";
+import { COMPANY_PAYMENT_LABEL, PAYMENT_TONE, WEEKDAYS, dateTimeText, nextPayDayText, type RewardPayment } from "../../lib/rewardPayments";
 import type { RewardOffer } from "../../lib/rewards";
 import { rewardErrorMessage } from "../../lib/rewards";
 import { BackLink, Section } from "../../components/partnerships/shared";
 import { PixPayPanel, ReceiptCard, Row } from "../../components/rewards/PaymentParts";
 import { ReceiptAttach } from "../../components/rewards/ReceiptAttach";
 import { DriverAvatar } from "../../components/rewards/DriverAvatar";
+import { DriverBalanceCard } from "../../components/rewards/DriverBalanceCard";
+import { driverBalances, type DriverBalance } from "../../lib/rewardWeeks";
 
 const Pill = ({ status }: { status: RewardPayment["status"] }) => <span className="b2p-pill" data-tone={PAYMENT_TONE[status]} style={{ padding: "1px 9px", fontSize: 11 }}><i aria-hidden="true" />{COMPANY_PAYMENT_LABEL[status]}</span>;
 const PaymentRow = ({ payment, onOpen, showDate }: { payment: RewardPayment; onOpen: () => void; showDate?: boolean }) => <button type="button" className="b2p-wrow" onClick={onOpen} aria-label={`${payment.driverName}, ${formatMoney(payment.amountCents)}, ${COMPANY_PAYMENT_LABEL[payment.status]}`} style={{ width: "100%", textAlign: "left" }}>
@@ -18,42 +20,36 @@ const PaymentRow = ({ payment, onOpen, showDate }: { payment: RewardPayment; onO
   <span className="b2p-amt"><strong data-k="x">{formatMoney(payment.amountCents)}</strong><Pill status={payment.status} /></span>
   <ChevronRight className="b2p-row-chev" size={16} aria-hidden="true" /></button>;
 
-/** Folha: o que cada motorista tem a receber (pendentes e contestados), dia de pagamento e geração da folha. */
+/** Folha: o saldo de cada motorista (semana, acumulado e total pendente), os pagamentos abertos e a geração da folha, no dia combinado ou antes. */
 export function PayrollTab({ companyId, payments, offers, payDay, ready, now, onOpen }: { companyId: string; payments: RewardPayment[]; offers: RewardOffer[]; payDay: number | null; ready: boolean; now: number; onOpen: (id: string) => void }) {
-  const [busy, setBusy] = useState(false), [requestId, setRequestId] = useState(() => crypto.randomUUID());
-  const open = payments.filter(item => item.status === "pending" || item.status === "contested"), openTotal = open.reduce((sum, item) => sum + item.amountCents, 0), balance = pendingBalance(offers,now);
-  const missions=offers.filter(o=>o.missionId && o.status==="accepted" && o.totalCents>o.settledCents)
-    .sort((a,b)=>b.createdAtMs-a.createdAtMs);
+  const [busy, setBusy] = useState(false), [month, setMonth] = useState(false), [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const rows = useMemo(() => driverBalances(offers, payments, now), [offers, payments, now]), sum = (pick: (row: DriverBalance) => number) => rows.reduce((total, row) => total + pick(row), 0);
+  const total = sum(row => row.total), open = sum(row => row.open.reduce((cents, item) => cents + item.amountCents, 0)), unfiled = sum(row => row.ready), monthly = sum(row => row.monthly), owed = rows.filter(row => row.total > 0).length;
+  const today = payDay !== null && nextPayDayText(payDay, now) === "hoje", next = unfiled + (month ? monthly : 0);
   const run = async (task: () => Promise<void>, fallback: string) => { setBusy(true); try { await task(); } catch (reason) { toast.error(rewardErrorMessage(reason, fallback)); } finally { setBusy(false); } };
   const generate = () => run(async () => {
-    const result = await rewardService.generatePayroll(companyId, requestId); setRequestId(crypto.randomUUID());
-    toast.success(result.payments ? `Folha gerada: ${formatMoney(result.totalCents)} para ${result.payments} ${result.payments === 1 ? "motorista" : "motoristas"}.` : "Não há valores novos para a folha.");
+    const result = await rewardService.generatePayroll(companyId, requestId, month); setRequestId(crypto.randomUUID());
+    if (month && !result.advance) toast.message("O servidor ainda não antecipa o ganho do mês. Ele entra na folha depois do fechamento.");
+    if (result.payments || !month || result.advance) toast.success(result.payments ? `Folha gerada: ${formatMoney(result.totalCents)} para ${result.payments} ${result.payments === 1 ? "motorista" : "motoristas"}.` : "Não há valores novos para a folha.");
     if (result.partial) toast.message("Ainda há valores pendentes. Gere outra folha para incluir o restante.");
+    setMonth(false);
   }, "Não foi possível gerar a folha.");
   return <>
     <section className="nvu-central-section b2p-sec">
       <div className="b2p-sec-head"><h2>Folha de pagamento</h2></div>
-      <div className="b2p-sum"><div><small>A pagar</small><b>{formatMoney(openTotal)}</b><em>{open.length} {open.length === 1 ? "pagamento" : "pagamentos"} na folha</em></div><div><small>Pronto para a folha</small><b>{formatMoney(balance.totalCents)}</b><em>{balance.rows.length ? `${balance.rows.length} ${balance.rows.length === 1 ? "motorista com saldo" : "motoristas com saldo"}` : balance.waiting.length ? `${balance.waiting.length} em andamento` : "sem saldo novo"}</em></div></div>
+      <div className="b2p-sum"><div><small>Total pendente</small><b>{formatMoney(total)}</b><em>{owed} {owed === 1 ? "motorista a pagar" : "motoristas a pagar"}</em></div><div><small>Ainda fora da folha</small><b>{formatMoney(unfiled + monthly)}</b><em>{open ? `${formatMoney(open)} já em folha` : "nada em folha"}</em></div></div>
       <div className="b2p-form">
         <div className="b2p-field"><span className="b2p-label">Dia do pagamento</span>
           <div className="b2p-input"><select value={payDay ?? ""} aria-label="Dia da semana do pagamento" disabled={busy} onChange={event => { const day = Number(event.target.value); void run(async () => { await rewardService.setPayDay(companyId, day); toast.success(`Pagamento toda ${WEEKDAYS[day].toLowerCase()}${day === 0 || day === 6 ? "" : "-feira"}.`); }, "Não foi possível salvar o dia."); }}>
             <option value="" disabled>Escolha o dia</option>{WEEKDAYS.map((label, index) => <option key={label} value={index}>{label}</option>)}</select></div>
-          <span className="b2p-hint">{payDay === null ? "Escolha o dia da folha (8h)." : `Próxima folha: ${nextPayDayText(payDay, now)}, 8h.`}</span></div>
-        <div className="b2p-actions"><button type="button" className="b2p-btn" data-v="primary" disabled={busy || !balance.totalCents} onClick={() => void generate()}>{busy ? "Gerando…" : "Gerar folha agora"}</button></div>
+          <span className="b2p-hint">{payDay === null ? "Escolha o dia da folha. Você pode gerar antes, quando quiser." : today ? "Hoje é dia de pagamento. Gere a qualquer hora." : `Próxima folha: ${nextPayDayText(payDay, now)}. Gere antes, se quiser.`}</span></div>
+        {monthly > 0 && <button type="button" className="b2p-check" role="switch" aria-checked={month} disabled={busy} onClick={() => setMonth(!month)}><span>Antecipar ganhos do mês, {formatMoney(monthly)}</span><i aria-hidden="true" /></button>}
+        <div className="b2p-actions"><button type="button" className="b2p-btn" data-v="primary" disabled={busy || !next} onClick={() => void generate()}>{busy ? "Gerando…" : !next ? "Nada novo para a folha" : `${payDay === null || today ? "Gerar folha" : "Antecipar folha"} de ${formatMoney(next)}`}</button></div>
       </div>
     </section>
-    {missions.length>0 && <Section title="NVU Intelligence" count={missions.length}>
-      {missions.map(o=><div className="b2p-wrow" key={o.id}>
-        <DriverAvatar id={o.driverId} name={o.driverName}/><div><b>{o.driverName}</b><small>{o.name}</small>
-        <small>{o.trips} {o.trips===1?"viagem":"viagens"} × {formatMoney(o.perTripCents)}{o.settledCents>0?" · "+formatMoney(o.settledCents)+" já em folha":""}</small></div>
-        <span className="b2p-amt"><strong>{formatMoney(o.totalCents-o.settledCents)}</strong>
-        <small>{(o.missionReleaseMs||0)>now?"Após fechar o mês":"Disponível"}</small></span></div>)}
-    </Section>}
-    <Section title="A pagar" count={open.length}>
-      {open.length ? open.map(payment => <PaymentRow key={payment.id} payment={payment} onOpen={() => onOpen(payment.id)} />)
-        : <p className="b2p-empty">{ready ? "Nenhum pagamento na folha." : "Carregando a folha…"}</p>}
-      {balance.waiting.length ? <><p className="b2p-hint">Em andamento (recebem ao concluir):</p>{balance.waiting.map(row => <div className="b2p-wrow" key={row.id}><DriverAvatar id={row.driverId} name={row.driverName} /><div><b>{row.driverName}</b><small>em andamento{row.of ? ` · ${row.trips} de ${row.of} viagens` : ""}</small></div><span className="b2p-amt"><strong data-k="x">{formatMoney(row.cents)}</strong></span></div>)}</> : null}
-      {balance.rows.length ? <><p className="b2p-hint">Prontos para a próxima folha:</p>{balance.rows.map(row => <div className="b2p-wrow" key={row.driverId}><DriverAvatar id={row.driverId} name={row.driverName} /><div><b>{row.driverName}</b><small>ganho ainda não pago</small></div><span className="b2p-amt"><strong data-k="x">{formatMoney(row.cents)}</strong></span></div>)}</> : null}
+    <Section title="Motoristas" count={rows.length}>
+      {rows.length ? <div className="b2p-bal-list">{rows.map(row => <DriverBalanceCard key={row.driverId} row={row} onOpen={payment => onOpen(payment.id)} />)}</div>
+        : <p className="b2p-empty">{ready ? "Nenhum ganho pendente." : "Carregando a folha…"}</p>}
     </Section>
   </>;
 }

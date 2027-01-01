@@ -28,7 +28,10 @@ import { planQueuePreparationRepair } from "./operationalQueuePreparation";
 import {
   emptyQueueSettings,
   rewardsOf,
+  contractsForDriver,
+  driverOrderOf,
   orderQueueContracts,
+  queuesForDriver,
   queueApplies,
   visibleVehicleIds,
   type DriverQueueView,
@@ -150,6 +153,7 @@ function settingsOf(data: Data | undefined, companyId: string): QueueSettings {
     ...(data.plan ? {plan:data.plan} : {}),
     vehicleIds: data.vehicleIds ?? null,
     driverVehicles: data.driverVehicles || [],
+    ...(data.driverOrders?.length ? { driverOrders: data.driverOrders } : {}),
   };
 }
 export async function operationalQueueActor(
@@ -430,7 +434,8 @@ export async function readDriverQueueView(
   let next: DriverQueueView["next"] = null,
     blockedByReview = false;
   const decision=settings.plan?.decisions.find(d=>d.driverId===driverId);
-  const applicable=settings.queues.filter(q=>queueApplies(q,driverId));
+  const own=driverOrderOf(settings,driverId);
+  const applicable=queuesForDriver(settings.queues.filter(q=>queueApplies(q,driverId)),own);
   const missions=applicable.filter(q=>q.mission);
   const missionIds=new Set(missions.map(q=>q.id));
   const planIds=source.contracts.filter(c=>!c.deleted && missionIds.has(c.sequenceId||"")).map(c=>c.id);
@@ -445,9 +450,12 @@ export async function readDriverQueueView(
     if(queue.mission && decision?.closed)continue;
     const folder = source.folders.find((f) => f.id === queue.folderId);
     if (!folder) continue;
-    const ordered = orderQueueContracts(
-      source.contracts.filter((c) => !c.deleted && c.sequenceId === folder.id),
-      queue.orderIds,
+    const ordered = contractsForDriver(
+      orderQueueContracts(
+        source.contracts.filter((c) => !c.deleted && c.sequenceId === folder.id),
+        queue.orderIds,
+      ),
+      own,
     );
     const rows: QueueItem[] = [];
     for (const [position, contract] of ordered.entries()) {
@@ -701,6 +709,7 @@ async function readCatalog(
     missionRewardsVersion: 1 as const,
     missionEditVersion: 1 as const,
     tripRewardsVersion: 1 as const,
+    driverOrderVersion: 1 as const,
     settings: source.settings,
     folders: source.folders,
     contracts,
@@ -924,6 +933,21 @@ export const configureOperationalQueues = functions
         }
       }else if(action==="missionEdit"){
         editMission(catalog,input);
+      }else if(action==="driverOrder"){
+        // Só a sequência deste motorista muda: a ordem da missão e a dos outros continuam iguais.
+        const driverId=id(input.driverId,"Motorista");
+        if(!catalog.drivers.some(d=>d.id===driverId))return fail("failed-precondition","O motorista não possui vínculo ativo com a empresa.");
+        const others=(settings.driverOrders||[]).filter(row=>row.driverId!==driverId && catalog.drivers.some(d=>d.id===row.driverId));
+        if(input.useDefault!==true){
+          const queueIds=ids(input.queueIds,"Filas"), orderIds=ids(input.orderIds,"Operações");
+          const mine=settings.queues.filter(q=>queueApplies(q,driverId)), folders=new Set(mine.map(q=>q.folderId));
+          const contracts=catalog.contracts.filter(c=>folders.has(c.sequenceId||""));
+          if(queueIds.length!==mine.length || mine.some(q=>!queueIds.includes(q.id)) ||
+             orderIds.length!==contracts.length || contracts.some(c=>!orderIds.includes(c.id)))
+            return fail("aborted","As operações deste motorista mudaram. Confira a sequência e salve de novo.");
+          others.push({driverId,queueIds,orderIds});
+        }
+        settings.driverOrders=others;
       }else if(action==="newModel"){
         writes=[createModel(db,catalog,input,uid!)];
       }else if(action==="driverDecision"){
@@ -984,10 +1008,7 @@ export const configureOperationalQueues = functions
           q.audience === "all" ? [] : ids(q.driverIds, "Motoristas");
         if (
           q.audience === "selected" &&
-          ((!participants.length && !settings.queues.find(q=>q.id===folderId)?.mission?.newcomers) ||
-            participants.some(
-              (d) => !catalog.drivers.some((row) => row.id === d),
-            ))
+          participants.some((d) => !catalog.drivers.some((row) => row.id === d))
         )
           fail(
             "failed-precondition",

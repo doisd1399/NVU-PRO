@@ -17,6 +17,10 @@ import {
   QueueOperationRow,
   queueError,
 } from "./OperationalQueueUI";
+import { kindOfContract } from "../../lib/intelligenceBoard";
+import { labels } from "../../../functions/src/intelligenceModel";
+import { Vehicle3D } from "../fleet/VehicleType";
+import "./QueueTimeline.css";
 type Confirmation = {
   next: QueueNext;
   item: QueueItem;
@@ -129,14 +133,18 @@ export function DriverQueuePanel({
     onClick={() => void refresh()} disabled={loading || offline} className="nvu-queue-refresh">
     <RefreshCw size={16} className={loading ? "animate-spin" : ""} aria-hidden="true" />
   </button>;
+  /** Até 16 operações, cada uma é um trecho da barra; acima disso os trechos ficariam ilegíveis. */
+  const progress = <div className="nvu-queue-progress" role="progressbar" aria-label="Progresso da fila operacional" style={count > 1 && count <= 16 ? { "--n": count } as React.CSSProperties : undefined}
+    aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`${done} de ${count} realizadas`}>
+    <span style={{ width: count ? `${done / count * 100}%` : 0 }} />
+  </div>;
+  const nextKind = kindOfContract(next), kindLabel = nextKind ? labels[nextKind] : "", nextName = next?.name || "Operação", plain = kindLabel && nextName.startsWith(`${kindLabel} · `) ? nextName.slice(kindLabel.length + 3) : nextName;
+  const upNext = view.currentJob && !next ? presentation.items.find(item => item.state === "pending") : undefined;
   return (
     <section className={tab ? "nvu-driver-queue nvu-driver-queue--tab nvu-workspace-theme" : "nvu-driver-queue nvu-workspace-theme"} data-testid="automatic-driver-queue" aria-label="Fila operacional automática">
       {tab ? <header className="nvu-queue-summary">
-        {initialShowAll && <p className="nvu-queue-summary-text">{done}/{count} operações realizadas</p>}
-        <div className="nvu-queue-progress" role="progressbar" aria-label="Progresso da fila operacional"
-          aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`${done} de ${count} realizadas`}>
-          <span style={{ width: `${percent}%` }} />
-        </div>
+        {initialShowAll && <p className="nvu-queue-count"><b>{done}</b>de {count} operações realizadas{count > done && <em>{count - done === 1 ? "Falta 1" : `Faltam ${count - done}`}</em>}</p>}
+        {progress}
         {reason && <p className="nvu-queue-summary-text">{reason}</p>}
       </header> : <header className="nvu-queue-heading">
         <h2><button type="button" aria-label="Fila operacional" aria-expanded={isExpanded}
@@ -146,10 +154,7 @@ export function DriverQueuePanel({
           <span className="nvu-queue-heading-count">{done}/{count} realizadas</span>
           <ChevronDown size={18} aria-hidden="true" className={isExpanded ? "rotate-180" : ""} />
         </button></h2>
-        <div className="nvu-queue-progress" role="progressbar" aria-label="Progresso da fila operacional"
-          aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`${done} de ${count} realizadas`}>
-          <span style={{ width: `${percent}%` }} />
-        </div>
+        {progress}
       </header>}
       {feedbackVisible && <div className="nvu-queue-feedback" aria-live="polite">
         {(offline || !fresh) && <p role="status">
@@ -163,12 +168,14 @@ export function DriverQueuePanel({
         {!tab && refreshControl}
       </div>}
       {next && view.reason === "ready" && <div className="nvu-queue-next-action" role="group" aria-label="Próxima operação disponível">
+        <span className="nvu-queue-next-art" aria-hidden="true">{nextKind ? <Vehicle3D type={nextKind} /> : <Route size={34} strokeWidth={1.4} />}</span>
         <div className="nvu-queue-next-information">
-          <small>{choice ? next.folderName+" · Operação "+(next.position+1) : "Próxima disponível"}</small>
-          <strong style={choice?{fontSize:16}:undefined}>{next.name || "Operação"}</strong>
+          <small>{choice ? next.folderName+" · Operação "+(next.position+1) : "Próxima disponível"}{plain !== nextName ? ` · ${kindLabel}` : ""}</small>
+          <strong>{plain}</strong>
           <p className="nvu-queue-next-metadata"><span>{next.totalDeliveries ? `${next.totalDeliveries} ${next.totalDeliveries === 1 ? "viagem" : "viagens"}` : "Viagens a definir"}</span>
             <span>{next.deadlineDays ? `${next.deadlineDays} ${next.deadlineDays === 1 ? "dia" : "dias"}` : "Prazo a definir"}</span>
-            <span>{next.mode === "detailed" ? "Roteiro definido" : "Rota livre"}</span></p>
+            <span>{next.mode === "detailed" ? "Roteiro definido" : "Rota livre"}</span>
+            {next.missionReward?.on && <b>{(next.missionReward.cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} por viagem</b>}</p>
           {!choice && next.trailerName && <span className="nvu-queue-next-trailer">{next.trailerName}</span>}
         </div>
         <div className="nvu-queue-next-controls">
@@ -187,7 +194,7 @@ export function DriverQueuePanel({
               {queue.name || "Fila"}{queue.state === "paused" ? " · Pausada" : ""}
             </h3>}
             {items.map(item => <QueueOperationRow key={`${item.queueId}:${item.id}`} item={item}
-              next={presentation.isNext(item)} variant="list" />)}
+              next={presentation.isNext(item)} upNext={item === upNext} variant="list" />)}
             {!queue.count && <p className="nvu-queue-empty">Esta pasta ainda não tem operações.</p>}
           </div>;
         })}

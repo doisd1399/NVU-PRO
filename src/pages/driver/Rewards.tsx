@@ -41,7 +41,7 @@ export default function DriverRewards() {
   if (open) return shell(offerPhase(open) === "pending" ? "Oferta" : "Trabalho", "Prazo, ganhos e pagamento.", <OfferDetail offer={open} now={now} busy={busy} onBack={() => setOpenId("")} onRespond={decision => void respond(open, decision)} />);
   const pending = offers.filter(offer => offerPhase(offer) === "pending" && offer.endMs >= now).length, toConfirm = payments.filter(item => item.status === "paid").length;
   const tabs = <Tabs<Tab> label="Seções da carteira" value={tab} onChange={setTab} items={[{ id: "active", label: "Ativos", count: pending, warn: true }, { id: "receipts", label: "Recebimentos", count: toConfirm, warn: true }, { id: "history", label: "Histórico" }, { id: "info", label: "Info" }]} />;
-  const body = tab === "receipts" ? <ReceiptsTab payments={payments} pix={pix} ready={paymentsReady} onOpen={setPaymentId} />
+  const body = tab === "receipts" ? <ReceiptsTab payments={payments} offers={offers} pix={pix} ready={paymentsReady} onOpen={setPaymentId} />
     : tab === "history" ? <HistoryTab offers={offers} payments={payments} ready={ready} onOpen={setOpenId} />
     : tab === "info" ? <InfoTab offers={offers} payments={payments} />
     : <ActiveTab offers={offers} ready={ready} now={now} onOpen={setOpenId} />;

@@ -3,7 +3,7 @@ import { Banknote, Flag, History, Truck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useSessionStore } from "../../../context/AppContext";
 import type { Transport } from "../../../../functions/src/intelligenceModel";
-import type { OperationalQueue, QueueCatalog } from "../../../../functions/src/operationalQueueModel";
+import { driverOrderOf, type OperationalQueue, type QueueCatalog } from "../../../../functions/src/operationalQueueModel";
 import { assistantRuntime } from "../../../lib/assistant/runtime";
 import type { SituationCard } from "../../../lib/assistant/situation";
 import { threadIdCompanyDriver } from "../../../lib/chat";
@@ -28,7 +28,7 @@ const TABS: HubTab<HubArea>[] = [{ id: "home", label: "Intelligence" }, { id: "m
 const BATCH = 15, NONE: ReadonlySet<string> = new Set();
 
 export type ManagerHubProps = {
-  catalog?: QueueCatalog; companyName: string; simulator: string; bus: boolean; /** "home" = as três áreas */ page: "home" | "edit" | "types" | "progress" | "mission"; /** o que está aberto dentro da área */ place: string; /** uma etapa para trás */ onBack: () => void; /** de volta à área */ onHome: () => void; busy: boolean; /** mostrando o último registro enquanto o servidor confere */ checking: boolean; error: string; retry: React.ReactNode; draft: Draft | null;
+  catalog?: QueueCatalog; companyName: string; simulator: string; bus: boolean; /** "home" = as três áreas */ page: "home" | "edit" | "types" | "progress" | "sequence" | "mission"; /** o que está aberto dentro da área */ place: string; /** uma etapa para trás */ onBack: () => void; /** de volta à área */ onHome: () => void; busy: boolean; /** mostrando o último registro enquanto o servidor confere */ checking: boolean; error: string; retry: React.ReactNode; draft: Draft | null;
   area: HubArea; onArea: (area: HubArea) => void; missions: (kit: HubKit) => React.ReactNode; /** motorista ou opções da missão */ inner: (kit: HubKit) => React.ReactNode; /** etapas em tela cheia */ children?: React.ReactNode;
   typeOf: (id: string) => Transport | ""; photoOf: (id: string) => string | undefined; nameOf: (q: OperationalQueue) => string;
   onStart: () => void; onContinue: () => void; onDiscard: () => void; onProgress: (driverId: string) => void;
@@ -38,7 +38,7 @@ export type ManagerHubProps = {
 export function ManagerHub(props: ManagerHubProps) {
   const { catalog: cat, page, busy, error, area, onArea, photoOf, draft } = props, navigate = useNavigate();
   const { currentUser, activeCompanyId } = useSessionStore(), uid = String(currentUser?.id || ""), companyId = cat?.companyId || String(activeCompanyId || "");
-  const jobs = useCompanyJobs(companyId), now = useNow(), voice = useOverviewModel(), detail = page === "edit" || page === "types", inside = page === "progress" || page === "mission";
+  const jobs = useCompanyJobs(companyId), now = useNow(), voice = useOverviewModel(), detail = page === "edit" || page === "types", inside = page === "progress" || page === "sequence" || page === "mission";
   const [sheet, setSheet] = useState<"" | "settings" | "include">(""), [filter, setFilter] = useState<FollowGroup | "all">("all");
   const [compose, setCompose] = useState<SituationCard | null>(null), [batch, setBatch] = useState<SituationCard[] | null>(null), [hidden, setHidden] = useState<Set<string>>(() => new Set());
 
@@ -86,7 +86,7 @@ export function ManagerHub(props: ManagerHubProps) {
 
   const stopped = people.filter((p) => p.state === "idle"), lights = [...people.filter((p) => ["ok", "soon", "late"].includes(p.state)).map((p) => ({ id: p.id })), ...stopped.slice(0, 1).map((p) => ({ id: p.id, stopped: true }))];
   const pin = stopped.length ? { text: stopped.length > 1 ? `${stopped.length} parados` : `${firstName(stopped[0].name)}, ${statusLine(stopped[0], now).toLowerCase()}`, onClick: () => stopped.length > 1 ? see("idle") : props.onProgress(stopped[0].id) } : null;
-  const kit: HubKit = { people, jobs, now, uid, companyId, photoOf, finishedOf: (id) => plans.get(id) || NONE, pace: (id) => cat ? missionPace(cat, id, people, jobs, now) : null, nudge: (p) => ["late", "idle", "soon"].includes(p.state) ? nudgeAction([p]) : null, talk };
+  const kit: HubKit = { people, jobs, now, uid, companyId, photoOf, finishedOf: (id) => plans.get(id) || NONE, orderOf: (id) => cat ? driverOrderOf(cat.settings, id) : undefined, pace: (id) => cat ? missionPace(cat, id, people, jobs, now) : null, nudge: (p) => ["late", "idle", "soon"].includes(p.state) ? nudgeAction([p]) : null, talk };
   const team = missions.length || people.some((p) => p.job) ? <FollowView people={people} photoOf={photoOf} now={now} filter={filter} onFilter={setFilter} onPerson={props.onProgress} nudgeAll={nudgeAction} /> : null;
   const content = detail ? null : inside && cat ? props.inner(kit) : area === "home" ? (cat || !error ? <ManagerHome hero={hero} speaking={speaking} note={note} decisions={cat ? cards : []} photoOf={photoOf}>{cat && team}</ManagerHome> : null)
     : !cat ? (error ? null : <LoadingCard />) : area === "missions" ? props.missions(kit) : <ActivityView items={activity} />;

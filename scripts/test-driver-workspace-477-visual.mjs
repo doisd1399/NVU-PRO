@@ -11,7 +11,7 @@ const cssNames = fs.readdirSync("dist/assets").filter(name => name.endsWith(".cs
 cssNames.sort((a, b) => Number(!a.startsWith("index-")) - Number(!b.startsWith("index-")));
 const css = cssNames.map(name => fs.readFileSync(path.join("dist/assets", name), "utf8")).join("\n");
 const compiled = await build({ entryPoints: ["scripts/fixtures/driver-workspace-477.tsx"], bundle: true, write: false,
-  platform: "browser", format: "iife", define: { "process.env.NODE_ENV": '"development"' },
+  platform: "browser", format: "iife", loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"development"' },
   plugins: [{ name: "no-production-ports", setup(b) {
     b.onResolve({ filter: /\/(?:context\/AppContext|contexts\/AutomaticOperationsProvider)$/ }, () =>
       ({ path: path.join(cwd, "scripts/fixtures/workspace-475-ports.ts") }));

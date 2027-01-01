@@ -1,10 +1,12 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ChevronRight } from "lucide-react";
 import { rewardService } from "../../services/rewardService";
 import { formatMoney } from "../../lib/partnerships";
 import { DRIVER_PAYMENT_LABEL, PAYMENT_TONE, dateTimeText, type RewardPayment } from "../../lib/rewardPayments";
-import { rewardErrorMessage } from "../../lib/rewards";
+import { rewardErrorMessage, type RewardOffer } from "../../lib/rewards";
+import { driverBalances } from "../../lib/rewardWeeks";
+import { BalanceFigures, BalanceWeeks } from "../../components/rewards/DriverBalanceCard";
 import { BackLink, Section } from "../../components/partnerships/shared";
 import { DriverPixCard, ReceiptCard, Row } from "../../components/rewards/PaymentParts";
 import { CompetitionPrizesSection } from "../../components/competitions/CompetitionPrizesSection";
@@ -12,12 +14,17 @@ import { CompetitionPrizesSection } from "../../components/competitions/Competit
 const Pill = ({ status }: { status: RewardPayment["status"] }) => <span className="b2p-pill" data-tone={PAYMENT_TONE[status]} style={{ padding: "1px 9px", fontSize: 11 }}><i aria-hidden="true" />{DRIVER_PAYMENT_LABEL[status]}</span>;
 
 /** Recebimentos do motorista: chave Pix, o que cada empresa vai pagar e os comprovantes. */
-export function ReceiptsTab({ payments, pix, ready, onOpen }: { payments: RewardPayment[]; pix: { type: string; key: string } | null; ready: boolean; onOpen: (id: string) => void }) {
+export function ReceiptsTab({ payments, offers, pix, ready, onOpen }: { payments: RewardPayment[]; offers: RewardOffer[]; pix: { type: string; key: string } | null; ready: boolean; onOpen: (id: string) => void }) {
   const [busy, setBusy] = useState(false);
   const list = payments.filter(item => item.status !== "cancelled");
-  const waiting = list.filter(item => item.status === "pending" || item.status === "paid" || item.status === "contested").reduce((sum, item) => sum + item.amountCents, 0), received = list.filter(item => item.status === "received").reduce((sum, item) => sum + item.amountCents, 0);
+  const received = list.filter(item => item.status === "received").reduce((sum, item) => sum + item.amountCents, 0);
+  // Um saldo por empresa: cada uma paga a sua parte.
+  const balances = useMemo(() => { const names = new Map<string, string>(); [...offers, ...payments].forEach(item => names.set(item.companyId, item.companyName)); const now = Date.now();
+    return [...names].flatMap(([id, name]) => driverBalances(offers.filter(item => item.companyId === id), payments.filter(item => item.companyId === id), now).map(row => ({ ...row, company: name, id }))).sort((a, b) => b.total - a.total); }, [offers, payments]);
+  const total = balances.reduce((sum, row) => sum + row.total, 0), confirming = balances.reduce((sum, row) => sum + row.confirming, 0);
   return <>
-    <section className="nvu-central-section b2p-sec"><div className="b2p-sec-head"><h2>Resumo</h2></div><div className="b2p-sum"><div><small>A receber</small><b data-tone={waiting ? "warn" : undefined}>{formatMoney(waiting)}</b><em>pendente</em></div><div><small>Recebido</small><b data-tone={received ? "pos" : undefined}>{formatMoney(received)}</b><em>{list.filter(item => item.status === "received").length} confirmados</em></div></div></section>
+    <section className="nvu-central-section b2p-sec"><div className="b2p-sec-head"><h2>Resumo</h2></div><div className="b2p-sum"><div><small>A receber</small><b data-tone={total ? "warn" : undefined}>{formatMoney(total)}</b><em>{confirming ? `${formatMoney(confirming)} para confirmar` : "pendente"}</em></div><div><small>Recebido</small><b data-tone={received ? "pos" : undefined}>{formatMoney(received)}</b><em>{list.filter(item => item.status === "received").length} confirmados</em></div></div>
+      {balances.length > 0 && <div className="b2p-bal-list">{balances.map(row => <article className="b2p-bal" key={row.id} data-testid="company-balance"><header><h3>{row.company}</h3></header><BalanceFigures row={row} /><BalanceWeeks row={row} /></article>)}</div>}</section>
     <DriverPixCard pix={pix} busy={busy} onSave={async (type, key) => { setBusy(true); try { await rewardService.setPix(type, key); toast.success("Chave Pix salva."); } catch (reason) { toast.error(rewardErrorMessage(reason, "Não foi possível salvar a chave Pix.")); throw reason; } finally { setBusy(false); } }} />
     <Section title="Recebimentos" count={list.length}>
       {list.length ? list.map((payment, index) => <button type="button" className="b2p-wrow" key={payment.id} onClick={() => onOpen(payment.id)} style={{ width: "100%", textAlign: "left", ...(index ? {} : { borderTop: 0 }) }} aria-label={`${payment.companyName}, ${formatMoney(payment.amountCents)}, ${DRIVER_PAYMENT_LABEL[payment.status]}`}>

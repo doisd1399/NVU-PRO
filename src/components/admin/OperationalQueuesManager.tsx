@@ -776,6 +776,8 @@ export function OperationalQueuesManager({
                         <Button
                           className="ml-auto"
                           disabled={
+                            // O servidor anterior recusa a fila sem ninguém marcado.
+                            catalog?.driverOrderVersion !== 1 &&
                             draft.audience === "selected" &&
                             !draft.driverIds.length &&
                             step === 2

@@ -1,5 +1,5 @@
 import LiveWorker from "./live.worker?worker&inline";
-import type { LiveLevel, LiveNews, LiveOrder } from "./live";
+import type { LiveLevel, LiveNews, LiveOrder, LiveScene } from "./live";
 import { divider, entryFrame, entryPose, PLATE, wideRoad, type EntryFrame, type EntryPose, type EntrySide, type EntryView, type Rect } from "./layout";
 import { clockHour, needsOf, periodAt } from "./serra/light";
 import { EXTRA_SKY } from "./serra/size";
@@ -31,7 +31,7 @@ type World = {
 export const entryRules = { anyGpu: false, /** o mais tarde (ms) que o app abre, com o que já estiver pronto */ limit: 2600, /** quando (ms) tentar de novo a cena viva que não entrou */ again: [2500, 8000, 20000] };
 const MAR = "/assets/entry/mar/", FLEET = "/assets/traffic/frota.bin", /** o que o cristal reflete, a mesma coisa a qualquer hora: o brilho dele é sempre o aprovado */ GLINT = `${MAR}reflexo.webp`;
 /** Imagens de abertura: a mesma cena parada, em quatro horas do dia (scripts/build-entry-scene.mjs). index.html já as pede. */
-const stillOf = (road: Road) => `${MAR}aberta-${road}-${periodAt(clockHour())}.webp`, starOf = (road: Road) => `${MAR}estrela-${road}.webp`;
+export const stillOf = (road: Road) => `${MAR}aberta-${road}-${periodAt(clockHour())}.webp`, starOf = (road: Road) => `${MAR}estrela-${road}.webp`;
 /** O canvas da estrela tem oito raios de lado: o brilho dela termina ali. */
 const REACH = 8;
 const HTML = document.documentElement;
@@ -94,7 +94,7 @@ async function ignite(w: World) {
     }
     const [fleet, view] = await goods; if (mine !== w.tries) return;
     w.tell({ to: "traz", fleet, view }, [fleet, view]);
-    w.armed = ""; if (w.state !== "dorme") arm(w);
+    w.armed = ""; if (loan) lend(w); else if (w.state !== "dorme") arm(w);
   } catch { failed(); }
 }
 /** Manda à linha separada as imagens que a paisagem pede nesta hora e que ela ainda não tem. */
@@ -103,10 +103,10 @@ async function supply(w: World, road: Road) {
   await Promise.all(names.map(async name => { try { const answer = await fetch(`${MAR}${name}.webp`); if (!answer.ok) throw new Error(name); const file = await answer.blob(); if (mine === w.tries) w.tell({ to: "imagens", files: { [name]: file } }); } catch (error) { if (mine === w.tries) w.sent.delete(name); throw error; } }));
 }
 /** O relógio anda com a tela aberta: a luz da cena acompanha, sem troca visível. */
-function pass(w: World) { if (w.live !== "viva" || w.state !== "aberta" || document.hidden) return; supply(w, roadOf(frame)).catch(() => {}); w.tell({ to: "hora", hour: clockHour() }); }
+function pass(w: World) { if (w.live !== "viva" || !loan && w.state !== "aberta" || document.hidden) return; HTML.dataset.nvuHora = periodAt(clockHour()); supply(w, loan ? loan.scene.road : roadOf(frame)).catch(() => {}); w.tell({ to: "hora", hour: clockHour() }); }
 window.setInterval(() => { if (world) pass(world); }, 45000);
 /** Sem cena viva: ficam as imagens de abertura. */
-function rest(w: World) { w.live = "parada"; w.root.classList.remove("viva"); w.root.classList.add("parada"); check(w); }
+function rest(w: World) { w.live = "parada"; w.root.classList.remove("viva"); w.root.classList.add("parada"); loan?.hear(false); check(w); }
 /**
  * A placa estava ocupada (um jogo aberto), foi reiniciada pelo sistema ou algo não chegou: as imagens seguram a tela e a cena é
  * tentada de novo, em canvas novos, cada vez mais espaçado. Um tropeço não pode congelar a tela até o app ser fechado.
@@ -122,12 +122,13 @@ function again(w: World) {
 }
 /** O primeiro quadro vivo está na tela, igual às imagens de abertura: elas saem e o trânsito parte. */
 async function wake(w: World) {
+  if (loan) { if (w.live === "preparando") { w.live = "viva"; run(w); loan.hear(true); } return; }
   await nextFrame(); await nextFrame();
   if (w.live !== "preparando" || w.state === "dorme") return;
   w.live = "viva"; w.root.classList.add("viva"); aimStar(w); run(w); check(w);
 }
 /** `cover`: o lado que já tomou a tela; o que ele tapa deixa de ser desenhado. Com a página sendo descoberta, a estrela só viaja. */
-const run = (w: World, cover: EntrySide | "" = "", star = true) => { if (w.live === "viva") w.tell({ to: "anda", on: w.state === "aberta" && !document.hidden && !calm() && (star || cover !== "driver"), sea: cover !== "driver", star }); };
+const run = (w: World, cover: EntrySide | "" = "", star = true) => { if (w.live !== "viva") return; if (loan) w.tell({ to: "anda", on: loan.on && !document.hidden, sea: true, star: false }); else w.tell({ to: "anda", on: w.state === "aberta" && !document.hidden && !calm() && (star || cover !== "driver"), sea: cover !== "driver", star }); };
 document.addEventListener("visibilitychange", () => { if (world) { run(world); pass(world); } });
 /** Raio da estrela no Acesso: é nesse tamanho que ela é desenhada, e as outras telas só a diminuem. */
 const starSize = () => 41 * (frame.format === "v" ? 1 : frame.format === "d" ? 1.5 : .8);
@@ -139,7 +140,7 @@ function arm(w: World) {
   const key = [road, r, k.toFixed(2), ...size].join();
   if (w.armed === key) return;
   w.armed = key; w.live = "preparando"; w.root.classList.remove("viva"); supply(w, road).catch(() => again(w));
-  w.tell({ to: "arma", scene: { road, hour: clockHour(), size, plate: [lw, lh], window: [-x, -y, frame.w, frame.h], r, side, k, land: [x - at.x + side / 2, y - lh * EXTRA_SKY[road] - at.y + side / 2, lw, lh * (1 + EXTRA_SKY[road])] } });
+  w.tell({ to: "arma", scene: { road, hour: clockHour(), size, plate: [lw, lh], r, side, k, land: [x - at.x + side / 2, y - lh * EXTRA_SKY[road] - at.y + side / 2, lw, lh * (1 + EXTRA_SKY[road])] } });
 }
 let turns = 0;
 /** O clarão da estrela na mata fica onde ela está, medido na paisagem como o Acesso a mostra. */
@@ -170,7 +171,7 @@ const density = () => Math.max(1, (window.devicePixelRatio || 1) * frame.z);
 /** Tamanho das peças no quadro atual. As imagens ficam no tamanho natural delas em pontos da tela; os lugares só as escalam. */
 function measure(w: World) {
   const road = roadOf(frame), { w: W, h: H } = PLATE[road], tall = H * (1 + EXTRA_SKY[road]), d = density(), { half, deep } = spread(), v = frame.format === "v";
-  w.root.dataset.f = frame.format;
+  w.root.dataset.f = frame.format; HTML.dataset.nvuHora = periodAt(clockHour());
   w.texts.dataset.f = frame.format;
   Object.assign(w.stage.style, { width: `${frame.w}px`, height: `${frame.h}px`, transform: frame.z === 1 ? "" : `scale(${frame.z})` });
   w.stage.style.setProperty("--w", `${frame.w}px`); w.stage.style.setProperty("--h", `${frame.h}px`);
@@ -244,7 +245,7 @@ export async function skipEntry() {
 function sleep(w: World) {
   if (w.state === "dorme") return;
   w.state = "dorme"; w.armed = ""; if (w.live === "viva") w.live = "preparando";
-  w.root.hidden = true; w.root.classList.remove("viva"); w.tell({ to: "dorme" }); w.texts.replaceChildren();
+  w.root.hidden = true; w.root.classList.remove("viva"); w.tell({ to: "dorme" }); w.texts.replaceChildren(); if (loan) lend(w);
 }
 /** Antes de a página existir: imagens, placa de vídeo e veículos já vão sendo preparados. */
 export function startEntry() {
@@ -362,13 +363,13 @@ export async function leadEntry(next: EntryView) {
 }
 /** Uma página da entrada foi montada: o ambiente já está atrás dela e vai para o lugar que ela pede. */
 export function enterWorld(host: HTMLElement, at: EntryFrame, first: EntryView, settled: boolean) {
-  const mine = ++visit, w = world ||= build(), asleep = w.state === "dorme" || w.state === "fechada" && !w.still.getAttribute("src");
+  loan?.end(); const mine = ++visit, w = world ||= build(), resting = w.state === "dorme" || w.state === "fechada" && !w.still.getAttribute("src");
   if (opening) { page = null; undo(w); }
   page = host; w.settled = settled; HTML.dataset.nvuEntrada = "";
-  const turned = asleep || at.format !== frame.format || at.w !== frame.w || at.h !== frame.h, moved = first.screen !== view.screen; frame = at; view = first;
-  if (asleep) close(w, 900);
+  const turned = resting || at.format !== frame.format || at.w !== frame.w || at.h !== frame.h, moved = first.screen !== view.screen; frame = at; view = first;
+  if (resting) close(w, 900);
   if (turned) measure(w);
-  if (moved && !asleep) turns = 1;
+  if (moved && !resting) turns = 1;
   place(w, turned ? null : moved ? CAMERA : NOTICE); arm(w); check(w);
   const here = () => visit === mine && world === w, mark = () => { HTML.dataset.nvuAcesso = roadOf(frame); }; mark();
   return {
@@ -389,3 +390,45 @@ export function enterWorld(host: HTMLElement, at: EntryFrame, first: EntryView, 
   };
 }
 export type EntryWorld = ReturnType<typeof enterWorld>;
+
+/* ---------- a mesma paisagem atrás do NVU Intelligence ---------- */
+type Loan = { host: HTMLElement; scene: LiveScene; on: boolean; hear: (live: boolean) => void; end: () => void };
+let loan: Loan | null = null;
+/** O ambiente da entrada existe e está fora da tela: só a linha separada, pronta para desenhar. */
+const asleep = () => { if (world) return world; const w = world = build(); w.state = "dorme"; w.root.hidden = true; return w; };
+function lend(w: World) {
+  if (!loan || w.state !== "dorme") return; // a entrada ainda está saindo da tela: começa quando ela dormir
+  if (w.sea.parentElement !== loan.host) loan.host.append(w.sea);
+  if (w.live === "parada") return loan.hear(false);
+  w.live = "preparando"; supply(w, loan.scene.road).catch(() => again(w)); w.tell({ to: "arma", scene: loan.scene });
+}
+/** Antes do primeiro toque: programas da placa, modelos e imagens da hora já ficam no aparelho. */
+export const warmSea = (road: Road) => supply(asleep(), road).catch(() => {});
+/**
+ * A Serra do Mar viva emprestada a outra página, com o mesmo canvas e a mesma linha separada: só existe uma. Ela entra em `host` por cima
+ * da imagem parada da mesma hora e avisa (`hear`) quando está à vista ou quando não vai estar. Entrar de novo no Acesso a toma de volta.
+ */
+export function borrowSea(host: HTMLElement, hear: (live: boolean) => void) {
+  loan?.end();
+  const mine: Loan = { host, scene: { road: "v", hour: 0, size: [1, 1], plate: [1, 1], r: 1, side: 8, k: 1, land: [0, 0, 1, 1] }, on: true, hear, end() {
+    if (loan !== mine) return; loan = null; const w = world!; hear(false);
+    w.dim.before(w.sea); if (w.state !== "dorme") return;
+    if (w.live === "viva") w.live = "preparando"; w.tell({ to: "dorme" });
+  } }; loan = mine;
+  const ours = () => loan === mine && world;
+  let key = "";
+  return {
+    /** Tamanho da paisagem na página, em pontos da tela, e quantos pontos da placa ela pode gastar. */
+    fit(road: Road, wide: number, tall: number, points: number, every: number) {
+      const w = loan === mine ? asleep() : null, extra = EXTRA_SKY[road], sharp = Math.min(window.devicePixelRatio || 1, Math.sqrt(points / (wide * tall)), PLATE[road].w / wide), size: [number, number] = [Math.round(wide * sharp), Math.round(tall * sharp)];
+      if (!w || key === [road, ...size].join()) return;
+      key = [road, ...size].join(); mine.scene = { ...mine.scene, road, hour: clockHour(), size, plate: [wide, tall / (1 + extra)], behind: every }; hear(false); lend(w);
+    },
+    look(see: number[]) { const w = ours(); if (w) w.tell({ to: "olha", see }); },
+    /** Clarão da estrela: lugar na paisagem, alcance e força. */
+    star(light: number[], amber: number) { const w = ours(); if (w) w.tell({ to: "estrela", rings: 0, open: 0, turn: 0, light, amber }); },
+    run(on: boolean) { if (mine.on !== on) { mine.on = on; const w = ours(); if (w) run(w); } },
+    giveBack: mine.end,
+  };
+}
+export type BorrowedSea = ReturnType<typeof borrowSea>;

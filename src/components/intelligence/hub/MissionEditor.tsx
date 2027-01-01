@@ -44,20 +44,20 @@ export function offeredKinds(cat: QueueCatalog, q: OperationalQueue, bus: boolea
 const SHOWN = 10;
 const plain = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 /** Quem faz a missão: todos ou os marcados. Nada muda até salvar. */
-export function DriversEditor({ queue: q, drivers, photoOf, doing, complete, onSave }: {
-  queue: OperationalQueue; drivers: { id: string; name: string }[]; photoOf: PhotoOf; /** o que a pessoa está fazendo nesta missão */ doing: (id: string) => string; /** o servidor aceita ligar e desligar novos aprovados */ complete: boolean; onSave: (p: Participants) => void;
+export function DriversEditor({ queue: q, drivers, photoOf, doing, complete, empties, onSave }: {
+  queue: OperationalQueue; drivers: { id: string; name: string }[]; photoOf: PhotoOf; /** o que a pessoa está fazendo nesta missão */ doing: (id: string) => string; /** o servidor aceita ligar e desligar novos aprovados */ complete: boolean; /** o servidor aceita a missão sem ninguém */ empties: boolean; onSave: (p: Participants) => void;
 }) {
   const saved = useMemo(() => q.driverIds.filter((id) => drivers.some((d) => d.id === id)), [q.driverIds, drivers]);
   const [audience, setAudience] = useState(q.audience), [ids, setIds] = useState<string[]>(() => (q.audience === "all" ? drivers.map((d) => d.id) : saved)), [newcomers, setNewcomers] = useState(!!q.mission?.newcomers), [query, setQuery] = useState(""), [shown, setShown] = useState(SHOWN);
   const before = q.audience === "all" ? drivers.map((d) => d.id) : saved, all = audience === "all", same = [...ids].sort().join() === [...before].sort().join();
-  const dirty = audience !== q.audience || (!all && !same) || (!all && complete && newcomers !== !!q.mission?.newcomers), valid = all ? drivers.length > 0 : ids.length > 0 || newcomers;
+  const dirty = audience !== q.audience || (!all && !same) || (!all && complete && newcomers !== !!q.mission?.newcomers), valid = all ? drivers.length > 0 : empties || ids.length > 0 || newcomers, nobody = !all && !ids.length && !newcomers;
   const list = drivers.filter((d) => !query || plain(d.name).includes(plain(query.trim())));
   const reset = () => { setAudience(q.audience); setIds(before); setNewcomers(!!q.mission?.newcomers); };
   return <><HubSection title="Quem faz a missão" note={all ? `Todos os ${drivers.length}` : `${ids.length} de ${drivers.length}`} />
     <Segments label="Quem faz a missão" value={audience} onChange={(v) => setAudience(v)} options={[{ id: "all", label: "Todos" }, { id: "selected", label: "Escolher" }]} />
-    <p className="nk-mu ni-note">{all ? "Todos os motoristas da empresa, inclusive quem for aprovado depois." : "Só os marcados recebem as operações desta missão."}</p>
+    <p className="nk-mu ni-note">{all ? "Todos os motoristas da empresa, inclusive quem for aprovado depois." : nobody && empties ? "Ninguém recebe esta missão agora. As operações, os valores e o histórico ficam guardados." : "Só os marcados recebem as operações desta missão."}</p>
     {!all && <>{drivers.length > 8 && <label className="iw-find"><Search size={18} aria-hidden="true" /><input type="search" aria-label="Buscar motorista" placeholder="Buscar motorista" value={query} autoComplete="off" onChange={(e) => { setQuery(e.target.value); setShown(SHOWN); }} /></label>}
-      <div className="iw-marks"><button type="button" className="nk-link" disabled={ids.length === drivers.length} onClick={() => setIds(drivers.map((d) => d.id))}>Marcar todos</button><button type="button" className="nk-link" disabled={!ids.length} onClick={() => setIds([])}>Desmarcar todos</button></div>
+      <div className="iw-marks"><button type="button" className="nk-link" disabled={ids.length === drivers.length} onClick={() => setIds(drivers.map((d) => d.id))}>Ativar todos</button><button type="button" className="nk-link" disabled={!ids.length} onClick={() => setIds([])}>Desativar todos</button></div>
       <div className="nk-card ni-people" role="group" aria-label="Motoristas da missão">{list.slice(0, shown).map((d) => { const on = ids.includes(d.id), now = doing(d.id);
         return <button key={d.id} type="button" className="nk-row" aria-pressed={on} onClick={() => setIds(toggle(ids, d.id))}><Avatar name={d.name} photo={photoOf(d.id)} /><span className="nk-grow"><b>{d.name}</b>{now && <small className={on ? undefined : "nk-wa"}>{on ? now : "Termina a operação atual e sai"}</small>}</span><Tick on={on} /></button>; })}
         {!list.length && <p className="ni-empty">Nenhum motorista encontrado.</p>}

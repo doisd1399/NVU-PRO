@@ -2,9 +2,10 @@ import React, { useMemo, useState } from "react";
 import { driverOf, type Person } from "../../../lib/intelligenceBoard";
 import type { TripReward } from "../../../../functions/src/intelligenceModel";
 import { plural } from "../missionDraft";
+import { LinkRow } from "../parts";
 import type { HubAction } from "./ManagerHome";
 import { MissionTimeline, type TimelineItem } from "./MissionTimeline";
-import { ChartNoAxesColumnIncreasing, SlidersHorizontal } from "lucide-react";
+import { ChartNoAxesColumnIncreasing, ListOrdered, SlidersHorizontal } from "lucide-react";
 import { OperationDesk } from "../../operations/OperationDesk";
 import type { OperationTab } from "../../operations/OperationSheet";
 import { OperationHistory, finishedJobs } from "./OperationHistory";
@@ -37,7 +38,7 @@ function Sentence({ person: p, now }: { person: Person; now: number }) {
 }
 
 /** Um motorista: situação, prazo, cobrança e a rota dele. `children`: decisões que dependem da empresa. */
-export function DriverPage({ kit, person: p, rows, meta, loading, vehicles, own, editor, loose, children }: { kit: HubKit; person: Person; rows: RouteRow[]; /** missão e ciclo, confirmados pelo servidor */ meta: string; loading: boolean; vehicles: (row: MissionRow) => string[]; /** o próprio motorista vendo o trabalho dele: o que fazer agora, sem as opções da empresa */ own?: HubAction; /** editar metas e pagamento da operação */ editor?: (row: MissionRow) => React.ReactNode; /** pagamento do trabalho atual quando ele não vem de missão nem de fila */ loose?: { pay: TripReward | null; edit: React.ReactNode }; children?: React.ReactNode }) {
+export function DriverPage({ kit, person: p, rows, meta, loading, vehicles, own, editor, loose, sequence, children }: { kit: HubKit; person: Person; rows: RouteRow[]; /** missão e ciclo, confirmados pelo servidor */ meta: string; loading: boolean; vehicles: (row: MissionRow) => string[]; /** o próprio motorista vendo o trabalho dele: o que fazer agora, sem as opções da empresa */ own?: HubAction; /** editar metas e pagamento da operação */ editor?: (row: MissionRow) => React.ReactNode; /** pagamento do trabalho atual quando ele não vem de missão nem de fila */ loose?: { pay: TripReward | null; edit: React.ReactNode }; /** mudar a sequência das operações só desta pessoa */ sequence?: { own: boolean; onOpen: () => void }; children?: React.ReactNode }) {
   const [current, setCurrent] = useState<OperationTab | null>(null), [sheet, setSheet] = useState<{ start: OperationTab; item: TimelineItem } | null>(null), jobs = useMemo(() => kit.jobs.filter((j) => driverOf(j) === p.id), [kit.jobs, p.id]),
     // O que já foi feito está no histórico, com as filas e as avulsas: não aparece duas vezes.
     made = useMemo(() => new Set(finishedJobs(jobs).map((j) => String(j.contractId || j.contratoId || ""))), [jobs]), items = personItems(rows, p).filter((x) => x.state !== "done" || !made.has(x.row.id)), nudge = kit.nudge(p), self = p.id === kit.uid, done = rows.filter((r) => r.state === "done").length, ride = useRides()(p), say = Sentence({ person: p, now: kit.now });
@@ -50,6 +51,7 @@ export function DriverPage({ kit, person: p, rows, meta, loading, vehicles, own,
       {meta && <p className="iw-meta">{meta}{rows.length > 0 && `, ${done} de ${plural(rows.length, "operação concluída", "operações concluídas")}`}</p>}
       {!self && <div className={`iw-duo${nudge ? "" : " is-one"}`}>{nudge && <button type="button" className="nk-btn" disabled={nudge.disabled} onClick={nudge.onClick}>{nudge.label}</button>}<button type="button" className="nk-cut nk-btn2" onClick={() => kit.talk(p)}>Conversar</button></div>}
       {p.job && <div className="iw-duo">{own ? <button type="button" className="nk-btn" onClick={own.onClick}>{own.label}</button> : <button type="button" className="nk-cut nk-btn2" onClick={() => setCurrent("info")}><SlidersHorizontal size={17} />Opções</button>}<button type="button" className="nk-cut nk-btn2" onClick={() => setCurrent("results")}><ChartNoAxesColumnIncreasing size={17} />Resultados</button></div>}</div></section>
+    {sequence && <div className="nk-card ni-gap"><LinkRow icon={<ListOrdered size={20} />} title="Sequência das operações" hint={sequence.own ? "Própria deste motorista" : "Segue a ordem da missão"} onClick={sequence.onOpen} /></div>}
     {children}
     <MissionTimeline key={p.id} items={items} now={kit.now} photoOf={kit.photoOf} onInfo={(item) => setSheet({ start: "info", item })} onResults={(item) => setSheet({ start: "results", item })}
       below={<OperationHistory own={!!own} jobs={jobs} now={kit.now} returnTo={HERE} />} />

@@ -8,6 +8,8 @@ import { compile, LUGAR } from "./shaders";
  * Os veículos 3D na estrada da Serra do Mar: os mesmos modelos, faixas e ritmo do tráfego da NVU Intelligence (traffic.ts), aqui com a luz
  * da hora. O relevo que os esconde é um canal do mapa da paisagem. A fila é mais curta: sobra estrada livre entre eles.
  */
+/** Altura de cada modelo, em metros: é dela que sai o comprimento da sombra. */
+const TALL: Record<Mesh, number> = { car: 1.42, suv: 1.72, truck: 3.55, bus: 3.25, tractor: 3.35, trailer: 3.95 }, WIDE: Record<Mesh, number> = { car: .86, suv: .92, truck: 1.24, bus: 1.24, tractor: 1.22, trailer: 1.26 };
 const START = -22, END = 405, /** régua das distâncias no mapa da paisagem */ NEAR = 14, LIMIT = 420;
 export const QUEUE: Queue = {
   "1": [["car", "silver"], ["truck", "nvu", "white"], ["suv", "wine"], ["bus", "white"], ["car", "blue"], ["tractor", "white", "nvu"], ["suv", "graphite"], ["car", "white"], ["truck", "wine", "silver"], ["suv", "silver"], ["tractor", "nvu", "silver"], ["car", "graphite"], ["bus", "nvu"], ["suv", "nvu"]],
@@ -52,8 +54,15 @@ void main(){float vis=livre();if(vis<.004)discard;vec3 n=normalize(vN),v=normali
   c=c*(1.+c*.18)/(1.+c*.55);o=vec4(min(sqrt(max(c,0.)),1.),1.)*vis;}`;
 const FL = `#version 300 es
 ${COMMON}
-in vec2 vU;in vec4 vC;uniform int uTipo;void luz(vec3 c){c=min(c,1.);o=vec4(c,max(max(c.r,c.g),c.b));}
-void main(){  if(uTipo==0){vec2 q=max(abs(vU)-vec2(.72,.55),0.)/vec2(.28,.45);float s=SS(1.,0.,length(q));o=vec4(0,0,0,s*vC.a*livre());}
+in vec2 vU;in vec4 vC;uniform int uTipo;uniform vec2 uSombra;
+/* Sombra de uma caixa no chão, em metros dela: vU é o ponto, vC.xy metade do comprimento e da largura, vC.zw até onde vai a sombra do
+   teto. Embaixo e em volta dos pneus ela é densa (contato); ao longe se alarga e amacia, como a penumbra de verdade. */
+float caixa(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
+float sombra(){float c=caixa(vU,vC.xy,.30),perto=exp(-max(c+.10,0.)*3.1)*SS(1.5,.35,c)*uSombra.y,longe=0.;
+  if(uSombra.x>.01)for(int i=0;i<6;i++){float t=(float(i)+.5)/6.,m=.07+.34*t;longe=max(longe,SS(m,-m,caixa(vU-vC.zw*t,vC.xy*mix(1.,.94,t),.26+.2*t))*(1.-.30*t));}
+  return 1.-(1.-perto)*(1.-longe*uSombra.x);}
+void luz(vec3 c){c=min(c,1.);o=vec4(c,max(max(c.r,c.g),c.b));}
+void main(){  if(uTipo==0){float s=sombra();if(s<.004)discard;o=vec4(0,0,0,s*livre());}
   else if(uTipo==1){float t=clamp(vU.y,0.,1.),x=vU.x,y=abs(x)-.42,a=exp(-x*x*2.6)*SS(0.,.07,t)*pow(1.-t,1.7);float b=exp(-y*y*14.)*pow(1.-t,3.)*SS(0.,.04,t);luz(vC.rgb*min((a+b*.6)*vC.a,1.)*livre());}
   else{float d=length(vU);if(d>1.)discard;float f=livre(),g=exp(-d*d*60.)*1.4+exp(-d*7.)*.55+exp(-d*3.2)*.10;g*=SS(1.,.6,d);luz(vC.rgb*g*vC.a*f);}}`;
 
@@ -124,8 +133,8 @@ export async function createCars(gl: WebGL2RenderingContext, models: Promise<Arr
   return { roadAt, draw(M: CarsRoad, s: CarsFrame) {
     const { cam, vp } = M.place, az = M.place.az, L0 = s.light, lit = L0.lamps;
     // de onde vem a luz: sol alto de dia, sol baixo à frente no fim da tarde, lua à noite
-    const norm = (v: number[]) => { const q = Math.hypot(...v); return v.map((n) => n / q); }, sunDay = norm([-.55, -.62, .78]), sunLow = norm([Math.sin(az), Math.cos(az), .17]), moon = norm([Math.sin(az) - .25, Math.cos(az), .5]), [wd, wt, wn] = L0.land, sum = wd + wt + wn || 1;
-    const sun = norm([0, 1, 2].map((i) => (sunDay[i] * wd + sunLow[i] * wt + moon[i] * wn * .6) / sum)), sunColor = [0, 1, 2].map((i) => [2.5, 2.35, 2.05][i] * wd + [2.5, 1.35, .6][i] * wt + [.16, .20, .27][i] * wn);
+    const norm = (v: number[]) => { const q = Math.hypot(...v); return v.map((n) => n / q); }, /* a mesma direção da luz com que a paisagem foi feita */ sunDay = norm([Math.sin(az - .62) * .79, Math.cos(az - .62) * .79, .613]), sunLow = norm([Math.sin(az), Math.cos(az), .17]), moon = norm([Math.sin(az) - .25, Math.cos(az), .5]), [wd, wt, wn] = L0.land, sum = wd + wt + wn || 1;
+    const sun = norm([0, 1, 2].map((i) => (sunDay[i] * wd + sunLow[i] * wt + moon[i] * wn * .6) / sum)), sunColor = [0, 1, 2].map((i) => [2.9, 2.75, 2.45][i] * wd + [2.5, 1.35, .6][i] * wt + [.16, .20, .27][i] * wn);
     let n = 0, first = 0;
     const groups: number[][] = [], live: Vehicle[] = [];
     const corner = (x: number, y: number, z: number, u2: number, v: number, c: number[], a: number) => {
@@ -158,11 +167,13 @@ export async function createCars(gl: WebGL2RenderingContext, models: Promise<Arr
       for (const p of c.parts) p.pose = poseOf(p);
       live.push(c);
     }
+    // Sombra: a caixa do veículo arrastada pelo chão para o lado oposto ao da luz, sempre a mesma direção das sombras da mata.
+    const rise = Math.max(sun[2], .2), cast = [-sun[0] / rise, -sun[1] / rise];
     for (const c of live) for (const p of c.parts) {
-      const L = FLEET[p.mesh].length, { o, d, l } = p.pose!, at = (x: number, y: number) => [0, 1, 2].map((i) => o[i] + d[i] * x * SCALE + l[i] * y * SCALE + (i === 2 ? .03 : 0));
-      quad([at(-.9, -1.75), at(L + .9, -1.75), at(L + .9, 1.75), at(-.9, 1.75)], CORNERS, [0, 0, 0], .66);
-      const long = Math.min(1 / Math.max(sun[2], .1), 3.4) * (p.mesh === "car" || p.mesh === "suv" ? 1.1 : 2.4) * SCALE, strong = (wd * .34 + wt * .20 + wn * .05), flat = Math.hypot(sun[0], sun[1]) || 1;
-      for (const k of [.34, .67, 1]) { const sx = -sun[0] / flat * long * k, sy = -sun[1] / flat * long * k, off = (q: number[]) => [q[0] + sx, q[1] + sy, q[2]]; quad([at(-.6, -1.5), at(L + .6, -1.5), at(L + .6, 1.5), at(-.6, 1.5)].map(off), CORNERS, [0, 0, 0], strong); }
+      const half = FLEET[p.mesh].length / 2 * SCALE, wide = WIDE[p.mesh] * SCALE, { o, d, l } = p.pose!, tall = TALL[p.mesh] * SCALE * .92, flat = Math.hypot(d[0], d[1]) || 1;
+      const sx = (cast[0] * d[0] + cast[1] * d[1]) / flat * tall, sy = (cast[0] * l[0] + cast[1] * l[1]) * tall, x0 = -half - .8 + Math.min(sx, 0), x1 = half + .8 + Math.max(sx, 0), y0 = -wide - .8 + Math.min(sy, 0), y1 = wide + .8 + Math.max(sy, 0);
+      const spots = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+      for (const i of TRIANGLES) { const [x, y] = spots[i]; corner(...vec([0, 1, 2].map(k => o[k] + d[k] * (x + half) + l[k] * y + (k === 2 ? .03 : 0))), x, y, [half, wide, sx], sy); }
     }
     close();
     for (const c of live) {
@@ -222,6 +233,7 @@ export async function createCars(gl: WebGL2RenderingContext, models: Promise<Arr
     gl.bindBuffer(gl.ARRAY_BUFFER, lightBuffer);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * 9);
     use(lights);
+    gl.uniform2f(lights.u.uSombra, Math.min(.80, wd * .78 + wt * .50 + wn * .24), .90);
     gl.bindVertexArray(lightArray);
     release(0);
     release(1);

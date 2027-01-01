@@ -64,16 +64,17 @@ export const setRewardPix = functions.region(...CALLABLE_REGIONS).https.onCall(a
 type PayrollResult = { payrollId: string; payments: number; totalCents: number; replayed: boolean; partial: boolean };
 /**
  * Monta a folha: o que cada motorista já ganhou nas campanhas aceitas e ainda não entrou em folha nenhuma.
+ * `advance`: a empresa antecipa também o ganho mensal ainda não liberado; o que o mês render depois entra na folha seguinte.
  * Idempotente pelo `payrollId`; cada valor entra em uma só folha (o saldo de cada oferta é marcado como "em folha").
  */
-export async function generatePayroll(db: DB, companyId: string, payrollId: string, source: "manual" | "auto", actor: string, authorize?: (tx: FirebaseFirestore.Transaction) => Promise<Data>): Promise<PayrollResult> {
+export async function generatePayroll(db: DB, companyId: string, payrollId: string, source: "manual" | "auto", actor: string, authorize?: (tx: FirebaseFirestore.Transaction) => Promise<Data>, advance = false): Promise<PayrollResult> {
   const now = Date.now();
   return db.runTransaction(async tx => {
     const existing = await tx.get(db.collection(REWARD_PAYMENTS).where("payrollId", "==", payrollId).limit(1));
     const company = authorize ? await authorize(tx) : ((await tx.get(db.collection("frotas").doc(companyId))).data() || {});
     if (!existing.empty) return { payrollId, payments: 0, totalCents: 0, replayed: true, partial: false };
     const offers = await tx.get(db.collection(REWARD_OFFERS).where("companyId", "==", companyId).where("status", "==", "accepted"));
-    const lines = buildPayroll(offers.docs.filter(row=>!row.get("missionReleaseMs") || row.get("missionReleaseMs")<=now).map(row => ({ id: row.id, campaignId: text(row.get("campaignId")), campaignName: text(row.get("name")), driverId: text(row.get("driverId")),
+    const lines = buildPayroll(offers.docs.filter(row=>advance || !row.get("missionReleaseMs") || row.get("missionReleaseMs")<=now).map(row => ({ id: row.id, campaignId: text(row.get("campaignId")), campaignName: text(row.get("name")), driverId: text(row.get("driverId")),
       totalCents: Number(row.get("totalCents")) || 0, settledCents: Number(row.get("settledCents")) || 0,
       completed: offerCompleted({ totalCents: Number(row.get("totalCents")) || 0, trips: Number(row.get("trips")) || 0, maxTripsPerDriver: Number(row.get("maxTripsPerDriver")) || 0, expired: row.get("expired") === true, goalMissed: row.get("goalMissed") === true }) })));
     const names = new Map(offers.docs.map(row => [text(row.get("driverId")), text(row.get("driverName")) || "Motorista"]));
@@ -107,8 +108,8 @@ export const generateRewardPayroll = functions.region(...CALLABLE_REGIONS).runWi
   if (!uid) fail("unauthenticated", "Faça login para continuar.");
   const db = admin.firestore(), data = raw && typeof raw === "object" ? raw as Data : {};
   const companyId = id(data.companyId, "Empresa"), requestId = id(data.requestId, "Pedido");
-  const result = await generatePayroll(db, companyId, `rp_${digest([uid, companyId, requestId]).slice(0, 32)}`, "manual", uid as string, async tx => (await requireCompanyManager(db, tx, context, companyId)).company);
-  return { success: true, ...result };
+  const result = await generatePayroll(db, companyId, `rp_${digest([uid, companyId, requestId]).slice(0, 32)}`, "manual", uid as string, async tx => (await requireCompanyManager(db, tx, context, companyId)).company, data.advance === true);
+  return { success: true, ...result, advance: data.advance === true };
 });
 
 /** Todo dia às 8h (Brasília): monta a folha das empresas cujo dia de pagamento é hoje e avisa o responsável. */

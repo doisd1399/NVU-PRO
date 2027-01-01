@@ -16,6 +16,8 @@ export type OperationalQueue = {
 /** Pagamento por viagem das operações de uma fila, seja ela uma missão ou não. */
 export const rewardsOf = (queue?: Pick<OperationalQueue, "mission" | "rewards">): Record<string, TripReward> => (queue?.mission ? queue.mission.rewards : queue?.rewards) || {};
 export type VehicleOverride = { driverId: string; vehicleIds: string[] };
+/** Sequência própria de um motorista: as filas e as operações dele, na ordem dele. O que ele não lista segue no fim, na ordem da empresa. */
+export type DriverOrder = { driverId: string; queueIds: string[]; orderIds: string[] };
 export type QueueSettings = {
   companyId: string;
   schemaVersion: 1;
@@ -24,6 +26,7 @@ export type QueueSettings = {
   plan?: Plan;
   vehicleIds: string[] | null;
   driverVehicles: VehicleOverride[];
+  driverOrders?: DriverOrder[];
 };
 export type QueueContract = {
   id: string;
@@ -107,6 +110,8 @@ export type QueueCatalog = {
   tripRewardsVersion?: 1;
   /** Ação missionEdit: repetição, novos aprovados e transportes de uma missão já criada. */
   missionEditVersion?: 1;
+  /** Ação driverOrder (sequência própria de cada motorista) e missão sem nenhum motorista marcado. */
+  driverOrderVersion?: 1;
   companyId: string;
   configRevision: number;
   viewToken: string;
@@ -167,6 +172,19 @@ export function orderQueueContracts<T extends QueueContract>(
       compareQueueContracts(a, b),
   );
 }
+/** Ordem estável: o que está em `order` vem primeiro, na ordem dela; o resto continua como estava. */
+function listedFirst<T>(items: T[], idOf: (item: T) => string, order: string[]): T[] {
+  const at = new Map(order.map((id, index) => [id, index]));
+  return [...items].sort((a, b) => (at.get(idOf(a)) ?? order.length) - (at.get(idOf(b)) ?? order.length));
+}
+export const driverOrderOf = (settings: Pick<QueueSettings, "driverOrders">, driverId: string): DriverOrder | undefined =>
+  settings.driverOrders?.find((row) => row.driverId === driverId);
+/** As filas na sequência de um motorista; sem sequência própria, a da empresa. */
+export const queuesForDriver = <T extends { id: string }>(queues: T[], own?: DriverOrder): T[] =>
+  own ? listedFirst(queues, (q) => q.id, own.queueIds) : queues;
+/** As operações de uma fila (já na ordem da empresa) na sequência de um motorista. */
+export const contractsForDriver = <T extends { id: string }>(contracts: T[], own?: DriverOrder): T[] =>
+  own ? listedFirst(contracts, (c) => c.id, own.orderIds) : contracts;
 export function visibleVehicleIds(
   settings: QueueSettings,
   driverId: string,

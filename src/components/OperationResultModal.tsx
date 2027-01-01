@@ -28,7 +28,7 @@ export interface OperationResultData {
   trips?: ArrivalTrip[];
 }
 
-interface OperationResultModalProps extends Pick<OperationArrivalProps, 'vehicle' | 'companyId' | 'photo' | 'driverName'> {
+interface OperationResultModalProps extends Pick<OperationArrivalProps, 'vehicle' | 'companyId' | 'photo' | 'driverName' | 'incoming'> {
   isOpen: boolean;
   onClose: () => void;
   /** Devolve `false` quando o pedido não foi enviado. */
@@ -39,9 +39,9 @@ interface OperationResultModalProps extends Pick<OperationArrivalProps, 'vehicle
 }
 
 /** Operação finalizada: a tela da chegada. Em andamento: a mesma folha de Informações e Resultados do resto do app. */
-export function OperationResultModal({ isOpen, onClose, onRequestNewJob, resultData, status = 'completed', id, vehicle, companyId, photo, driverName }: OperationResultModalProps) {
+export function OperationResultModal({ isOpen, onClose, onRequestNewJob, resultData, status = 'completed', id, vehicle, companyId, photo, driverName, incoming }: OperationResultModalProps) {
   if (!isOpen || !resultData) return null;
-  if (status === 'completed') return <OperationArrival data={resultData} vehicle={vehicle} companyId={companyId} photo={photo} driverName={driverName} onRequestNewJob={onRequestNewJob} onClose={onClose} />;
+  if (status === 'completed') return <OperationArrival data={resultData} vehicle={vehicle} companyId={companyId} photo={photo} driverName={driverName} incoming={incoming} onRequestNewJob={onRequestNewJob} onClose={onClose} />;
   const late = resultData.isAtrasado;
   const facts: OperationFact[] = [
     { label: 'Viagens', value: resultData.totalViagens },

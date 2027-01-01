@@ -1,5 +1,5 @@
 import { labels, planCycle, type Transport } from "../../functions/src/intelligenceModel";
-import { compareQueueContracts, queueApplies, type OperationalQueue, type QueueCatalog, type QueueContract } from "../../functions/src/operationalQueueModel";
+import { compareQueueContracts, contractsForDriver, driverOrderOf, queueApplies, queuesForDriver, type OperationalQueue, type QueueCatalog, type QueueContract } from "../../functions/src/operationalQueueModel";
 import { isOpenWork, isOverdueWork, isReadyWork, progressPercentOf, toMs, tripsOf, workTiming, type Row } from "./assistant/appFacts";
 import { forecastOf } from "./assistant/situation";
 
@@ -73,6 +73,8 @@ export function ordersOf(catalog: QueueCatalog, q: OperationalQueue): QueueContr
   const live = catalog.contracts.filter((c) => !c.deleted), by = new Map(live.map((c) => [c.id, c])), listed = new Set(q.orderIds);
   return [...q.orderIds.flatMap((id) => { const c = by.get(id); return c && (!c.sequenceId || c.sequenceId === q.folderId) ? [c] : []; }), ...live.filter((c) => c.sequenceId === q.folderId && !listed.has(c.id)).sort(compareQueueContracts)];
 }
+/** As mesmas operações na sequência de um motorista: a própria, quando a empresa definiu uma, ou a da missão. */
+export const ordersFor = (catalog: QueueCatalog, q: OperationalQueue, driverId: string) => contractsForDriver(ordersOf(catalog, q), driverOrderOf(catalog.settings, driverId));
 export const folderName = (catalog: QueueCatalog, folderId?: string) => catalog.folders?.find((f) => f.id === folderId)?.name || "";
 /** Tipo do transporte só para o desenho: o gravado, o do nome ou, com reboque, Carreta. */
 export function kindOfContract(c?: Pick<QueueContract, "intelligenceKind" | "name" | "trailerId"> | null): Transport | undefined {
@@ -89,8 +91,8 @@ export function lastTripOf(own: Row[]): number | null | undefined {
  * `finished` segue o histórico: toda operação concluída conta, mesmo a de uma missão que não inclui a pessoa (trabalho enviado pela empresa).
  */
 export function planOf(catalog: QueueCatalog, driverId: string, jobs: Row[]) {
-  const mine = queuesOf(catalog).filter((q) => queueApplies(q, driverId)), missions = mine.filter((q) => q.mission), decision = catalog.settings.plan?.decisions?.find((d) => d.driverId === driverId);
-  const own = jobs.filter((job) => driverOf(job) === driverId), idsOf = (list: OperationalQueue[]) => list.flatMap((q) => ordersOf(catalog, q).map((c) => c.id));
+  const mine = queuesForDriver(queuesOf(catalog).filter((q) => queueApplies(q, driverId)), driverOrderOf(catalog.settings, driverId)), missions = mine.filter((q) => q.mission), decision = catalog.settings.plan?.decisions?.find((d) => d.driverId === driverId);
+  const own = jobs.filter((job) => driverOf(job) === driverId), idsOf = (list: OperationalQueue[]) => list.flatMap((q) => ordersFor(catalog, q, driverId).map((c) => c.id));
   const planned = idsOf(missions), ids = idsOf(mine), closed = !!decision?.closed;
   // Refazendo agora uma operação que já concluiu: ela volta a estar em andamento.
   const redo = new Set(own.filter(isOpenWork).map(contractOf)), past = new Set(own.filter((job) => job.status === "completed").map(contractOf).filter((id) => id && !redo.has(id)));
@@ -108,7 +110,7 @@ function whereOf(catalog: QueueCatalog, driverId: string, contractId: string, fi
   const q = held.find((x) => x.state === "active" && queueApplies(x, driverId)) || held.find((x) => queueApplies(x, driverId)) || held[0];
   const base = { operation: job ? workNameOf(job) : contract?.name || "Operação", kind: kindIn(job?.intelligenceKind) || kindOfContract(contract) || kindOfContract(job ? { name: workNameOf(job), trailerId: text(job.trailerId) } : null) };
   if (!q) return { ...base, mission: text(job?.missionName) || folderName(catalog, contract?.sequenceId), queueId: "", n: 0, total: 0, left: 0 };
-  const rows = ordersOf(catalog, q), at = rows.findIndex((c) => c.id === contractId);
+  const rows = ordersFor(catalog, q, driverId), at = rows.findIndex((c) => c.id === contractId);
   return { ...base, mission: folderName(catalog, q.folderId) || text(job?.missionName) || "Missão", queueId: q.id, n: at + 1, total: rows.length, left: rows.filter((c) => c.id !== contractId && c.status !== "completed" && !finished.has(c.id)).length };
 }
 

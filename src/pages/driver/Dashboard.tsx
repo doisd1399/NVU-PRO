@@ -16,6 +16,7 @@ import { getDriverRewardOffers, useKeepDriverRewards } from "../../hooks/useRewa
 import type { RewardOffer } from "../../lib/rewards";
 import { rewardService } from "../../services/rewardService";
 import { RetainedPanel } from "../../components/common/RetainedPanel";
+import { useIncomingOperation } from "../../hooks/useIncomingOperation";
 import { AutomaticDriverQueue } from "../../components/operations/AutomaticDriverQueue";
 import { DriverWorkRequest } from "../../components/driver/DriverWorkRequest";
 import { DriverIdlePanel, PreviousWorkRows, DriverAssignedQueue } from "../../components/driver/DriverIdlePanel";
@@ -988,6 +989,8 @@ function DashboardComponent({
     window.dispatchEvent(new CustomEvent("app-navigate", { detail: { to: "dashboard" } }));
   };
   const resultOpen = showOperationResultModal && operationResultScope === resultScope && operationResultData !== null;
+  const incoming = useIncomingOperation({ open: resultOpen, jobId: String(operationResultData?.jobId || ""), blocked: operationalSuspension.active,
+    onStarted: () => { resultRequestedRef.current = true; closeOperationResult(); setCurrentOpen(true); } });
   const resultJob = resultOpen ? jobs.find(value => value.id === operationResultData.jobId) : undefined;
   const resultSimulatorId = resultJob ? resolveVehiclePhotoOperationSimulatorId(
     resultJob, currentCompany, "", simulators as unknown as Record<string, unknown>[],
@@ -1001,6 +1004,7 @@ function DashboardComponent({
       isOpen
       onClose={closeOperationResult}
       onRequestNewJob={handleResultRequestNewJob}
+      incoming={incoming}
       resultData={operationResultData}
       vehicle={currentUser?.id && resultJob?.vehicleId && resultSimulatorId ? { userId: currentUser.id, simulatorId: resultSimulatorId, vehicleId: resultJob.vehicleId, vehicleName: operationResultData.vehicleName || "" } : null}
       companyId={resultJob?.companyId || activeCompanyId || ""}

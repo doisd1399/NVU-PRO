@@ -78,7 +78,7 @@ export function HubShell({ frame, page, detail, busy, lights, pin, children }: {
   // A coluna de cartões se alarga quando a equipe chega: a cena e o aviso se ajustam a ela.
   useEffect(() => { const column = root.current?.querySelector(".iw-side"); if (!column) return; const watch = new ResizeObserver(() => place.current()); watch.observe(column); return () => watch.disconnect(); }, [camera, desktop]);
   useEffect(() => { scene.current?.state(frame.star); }, [frame.star]);
-  useEffect(() => { scene.current?.pause(hidden || !!frame.covered); }, [hidden, frame.covered]);
+  useEffect(() => { scene.current?.pause(hidden || !!frame.covered, hidden); }, [hidden, frame.covered]);
   const signature = lights.map((l) => l.id + (l.stopped ? "!" : "")).join();
   useEffect(() => { scene.current?.lights(lights); }, [signature]);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -88,7 +88,7 @@ export function HubShell({ frame, page, detail, busy, lights, pin, children }: {
   const title = <>{frame.onBack && <button type="button" className="nk-icon nvu-page-back iw-back" aria-label="Voltar" onClick={frame.onBack}><ArrowLeft size={22} /></button>}<i className="iw-slot" data-iw-slot="" /><div className="iw-name">{frame.title ? <h1>{frame.title}</h1> : <h1 aria-label="NVU Intelligence"><span className="iw-brand">NVU </span>Intelligence</h1>}<p><span aria-live="polite">{word}</span>{frame.role && !frame.onBack && <small>{frame.role}</small>}</p></div></>;
   return <div ref={root} className="nvu-central-page nvu-b2p nvu-ni nvu-iw nk" data-gx-root={gxRoot(!lying)} data-ni-page={page} data-area={detail ? "detail" : at} data-star={frame.star} aria-busy={busy}>
     <GestaoThemeMarker />{frame.onBack && !detail && <PageBack onBack={frame.onBack} />}
-    <div className="iw-scene" aria-hidden="true"><div className="iw-land" ref={land}><img alt="" /><img alt="" /><img alt="" /><img alt="" className="iw-frota" decoding="sync" /></div><i className="iw-fog" /><i className="iw-fog is-far" />{desktop ? <i className="iw-shade" /> : <img className="iw-shade" alt="" src={SHADE} />}<i className="iw-dark" ref={dark} /><canvas ref={road} /></div>
+    <div className="iw-scene" aria-hidden="true"><div className="iw-land" ref={land}><img alt="" /></div>{desktop ? <i className="iw-shade" /> : <img className="iw-shade" alt="" src={SHADE} />}<i className="iw-dark" ref={dark} /><canvas ref={road} /></div>
     <div className="iw-star" aria-hidden="true" data-layer="back"><canvas ref={star} /></div>
     <button type="button" className="iw-pin" ref={pinRef} data-on="0" tabIndex={-1} onClick={pin?.onClick}>{pin ? <span>{pin.text}</span> : null}</button>
     {!detail && (desktop

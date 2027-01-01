@@ -4,6 +4,8 @@ import { ChartNoAxesColumnIncreasing, ChevronDown, Clock3, Copy, Download, Exter
 import { StableImage } from "../../common/StableImage";
 import { useVehiclePhoto } from "../../../hooks/useVehiclePhoto";
 import { shortName } from "../../../lib/partnerships";
+import type { JobSequence } from "../../../hooks/useJobSequences";
+import "../../operations/QueueTimeline.css";
 import { ManagementDialog } from "./ManagementDialog";
 
 export type ManagementOperation = {
@@ -72,12 +74,14 @@ function PaintsDialog({ operation, onClose }: { operation: ManagementOperation; 
  * and time line from the same markup and the same styles; the only differences are the vehicle photo block (not rendered
  * at all when minimized) and the direction of the arrow. Each card keeps its own state.
  */
-export function ManagementOperationCard({ operation, onInfo, onDriver, onResults, active = true, avatar }: {
+export function ManagementOperationCard({ operation, onInfo, onDriver, onResults, active = true, avatar, sequence }: {
   operation: ManagementOperation; onInfo: () => void; onDriver: () => void; active?: boolean;
   /** Ícone de resultados ao lado da situação da operação (ganhos e ritmo). Sem a função, o ícone não aparece. */
   onResults?: () => void;
   /** Imagem no lugar da foto do motorista (parceria ainda sem motorista: logo da empresa). */
   avatar?: React.ReactNode;
+  /** O que vem depois desta operação na fila do motorista. */
+  sequence?: JobSequence;
 }) {
   const [paintsOpen, setPaintsOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -126,6 +130,8 @@ export function ManagementOperationCard({ operation, onInfo, onDriver, onResults
       </div>
     </div>
     <p className="nvu-central-operation-timing"><Clock3 size={16} strokeWidth={1.8} aria-hidden="true" /><span>{operation.timeLabel || "Tempo restante:"}</span><strong data-warning={(operation.timeRemaining !== "Não definido" && !operation.timeLabel) || undefined}>{operation.timeRemaining}</strong></p>
+    {sequence && <div className="nvu-job-next" role="group" aria-label={`Fila de ${operation.driverName}`}><p>Fila operacional<span>{sequence.left === 1 ? "Mais 1 depois desta" : `Mais ${sequence.left} depois desta`}</span></p>
+      <ol><li data-now="true"><b>Agora</b>{operation.required ? `${operation.completed} de ${operation.required}` : "Em andamento"}</li>{sequence.next.map((item, i) => <li key={item.id}><b title={item.name}>{item.name}</b>{i ? "Depois" : "Próxima"}</li>)}</ol></div>}
     {paintsOpen && <PaintsDialog operation={operation} onClose={() => setPaintsOpen(false)} />}
   </article>;
 }

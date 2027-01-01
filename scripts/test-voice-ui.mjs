@@ -4,6 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import http from 'node:http';
 import { build } from 'esbuild';
+import { viteWorker } from './lib/vite-worker.mjs';
 import { chromium } from 'playwright';
 const root = path.resolve(import.meta.dirname, '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nvu-voice-ui-'));
@@ -29,7 +30,7 @@ theme={theme} onToggleTheme={()=>{const next=theme==='light'?'dark':'light';setT
 onLogout={()=>voiceAssistant.setContext(null)} driverItems={role==='admin'?[]:[{path:'/driver/profile',label:'Painel',icon:()=>null}]} companyGroups={[]}/></div>;}createRoot(document.getElementById('root')).render(<MemoryRouter><Routes><Route path='/' element={<Scene/>}/><Route path='/:base/assistente' element={<div className={'nvu-workspace-shell '+(isFloating?'nvu-native-android':'nvu-desktop-shell')}><AssistantPageView companyName='DC Transportes' simulator='GTO'/></div>}/></Routes></MemoryRouter>);`;
 const bundled = await build({ stdin: { contents: source, loader: 'tsx', resolveDir: root }, bundle: true, write: false, format: 'iife', platform: 'browser', jsx: 'automatic',
   loader: { '.css': 'empty' }, define: { 'process.env.NODE_ENV': '"test"', 'import.meta.env.BASE_URL': '"/"' },
-  plugins: [{ name: 'controlled-menu-transports', setup(b) {
+  plugins: [viteWorker, { name: 'controlled-menu-transports', setup(b) {
     b.onResolve({ filter: /routePreload$/ }, () => ({ path: 'preload', namespace: 'voice-test' }));
     b.onResolve({ filter: /common\/StableImage$/ }, () => ({ path: 'image', namespace: 'voice-test' }));
     b.onLoad({ filter: /.*/, namespace: 'voice-test' }, args => ({ loader: 'tsx', resolveDir: root, contents: args.path === 'preload'

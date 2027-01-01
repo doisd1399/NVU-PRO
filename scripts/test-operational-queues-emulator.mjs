@@ -103,6 +103,12 @@ async function queue(folderId = "folder-a", args = {}) {
     },
   });
 }
+/** Regrava uma fila já existente, como o app faz: a pasta inteira, com o que mudou. */
+async function queue_(row, args) {
+  const now = await catalog();
+  return configure({ action: "saveQueue", folderToken: now.folders.find((f) => f.id === row.folderId).token,
+    queue: { folderId: row.folderId, state: row.state, audience: row.audience, driverIds: row.driverIds, orderIds: row.orderIds, ...args } });
+}
 const vehicles = (vehicleIds = ["vehicle-a", "vehicle-2"], args = {}) =>
   configure({ action: "saveVehicles", vehicleIds, ...args });
 async function start(
@@ -420,6 +426,46 @@ try {
     await configure({action:"missionEdit",queueId:queue.id,audience:"selected",driverIds:["driver-b"],newcomers:true});
     after=(await catalog()).settings.queues[0];assert.deepEqual(after.driverIds,["driver-b"]);assert.equal(after.mission.newcomers,true);
     assert.equal((await db.doc("trabalhos/"+running.jobId).get()).get("status"),"active","quem foi desmarcado termina o que começou");
+    // Todos desativados: a missão continua ativa e guardada, sem ninguém para receber; marcar de novo volta a enviar.
+    await configure({action:"missionEdit",queueId:queue.id,audience:"selected",driverIds:[],newcomers:false});
+    after=(await catalog()).settings.queues[0];assert.deepEqual([after.driverIds,after.audience,after.state],[[],"selected","active"]);
+    assert.equal((await view(other)).reason,"no_queues");
+    assert.equal((await db.doc("trabalhos/"+running.jobId).get()).get("status"),"active");
+    await queue_(after,{driverIds:[]});assert.equal((await view(other)).reason,"no_queues");
+    await configure({action:"missionEdit",queueId:queue.id,audience:"selected",driverIds:["driver-b"]});
+    assert.equal((await view(other)).next.contractId,first);
+  });
+  await test("Sequência própria de um motorista não muda a dos outros nem a da missão",async()=>{
+    const op={kind:"truck",item:"Baú",trips:1,days:2},fleet={truck:{vehicles:["vehicle-a"],minimum:0}};
+    for(const name of ["Missão 01","Missão 02"])await configure({action:"saveMission",name,fleet,audience:"all",operations:[op,{...op,item:"Caçamba"}]});
+    const cat=await catalog(),[one,two]=cat.settings.queues,[a,b]=one.orderIds,[c,d]=two.orderIds;
+    assert.equal(cat.driverOrderVersion,1);
+    const order={action:"driverOrder",driverId:"driver-a",queueIds:[two.id,one.id],orderIds:[d,c,b,a]};
+    await denied(()=>configure(order,driver));
+    await denied(()=>configure({...order,driverId:"foreign"}),"failed-precondition");
+    await denied(()=>configure({...order,orderIds:[d,c,b]}),"aborted");
+    await denied(()=>configure({...order,orderIds:[d,d,b,a]}),"invalid-argument");
+    await denied(()=>configure({...order,queueIds:[two.id]}),"aborted");
+    const stale=(await view()).next;
+    await configure(order);
+    const mine=await view(),his=await view(other);
+    assert.deepEqual(mine.queues.map(q=>q.id),[two.id,one.id]);
+    assert.deepEqual(mine.items.map(i=>[i.id,i.position]),[[d,0],[c,1],[b,0],[a,1]]);
+    assert.equal(mine.next.contractId,d);assert.deepEqual(his.items.map(i=>i.id),[a,b,c,d]);assert.equal(his.next.contractId,a);
+    assert.deepEqual((await settings()).queues.map(q=>q.orderIds),[[a,b],[c,d]],"a ordem da empresa não muda");
+    await denied(()=>start(driver,stale),"aborted");
+    const job=await start();assert.equal(job.job.contractId,d);
+    // Reordenar durante uma operação não mexe na que está em andamento; a próxima já sai na nova sequência.
+    await configure({...order,queueIds:[one.id,two.id],orderIds:[b,a,c,d]});
+    assert.equal((await view()).currentJob.contractId,d);await finish(job);assert.equal((await view()).next.contractId,b);
+    // Mudar a missão, os motoristas dela ou a ordem da empresa preserva a sequência de cada um.
+    await queue_(one,{orderIds:[a,b]});await configure({action:"reorderQueues",queueIds:[two.id,one.id]});
+    assert.equal((await view()).next.contractId,b);assert.equal((await view(other)).next.contractId,c);
+    // Operação nova entra no fim da fila dela para quem tem sequência própria.
+    const contract=(await db.doc("contratos/"+a).get()).data();await db.doc("contratos/nova").set({...contract,name:"Truck · Aberta",sequenceOrder:3});
+    assert.deepEqual((await view()).items.filter(i=>i.queueId===one.id).map(i=>i.id),[b,a,"nova"]);
+    await configure({action:"driverOrder",driverId:"driver-a",useDefault:true});
+    assert.equal((await settings()).driverOrders,undefined);assert.equal((await view()).next.contractId,c);
   });
   await test("optional configuration starts empty and enables a legacy company only after explicit manager opt-in", async () => {
     assert.equal((await view()).reason, "no_queues");

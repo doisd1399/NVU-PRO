@@ -104,3 +104,35 @@ html.dark .nvu-ch { --tx: #eef2f2; --mu: #aab3b4; --ac: #19e3dc; --am: #ffa85c; 
 .nvu-ch .ch-aviso { position: absolute; left: 50%; bottom: calc(26px + var(--sb)); transform: translate(-50%, 20px); z-index: 5; padding: 13px 18px; max-width: calc(100% - 32px); width: max-content; background: var(--bt); color: var(--btx); font-weight: 650; opacity: 0; pointer-events: none; transition: .25s; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
 .nvu-ch .ch-aviso:empty { padding: 0; } .nvu-ch .ch-aviso[data-on] { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { .nvu-ch * { transition: none !important; animation: none !important; } }
+
+/* A nova operação chegando pelo NVU Intelligence */
+.nvu-ch .ch-nova { --cut: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); position: relative; isolation: isolate; grid-column: 1 / -1; display: flex; flex-direction: column; gap: 11px; margin-bottom: 4px; padding: 13px 15px 14px; clip-path: var(--cut); background: linear-gradient(100deg, var(--ac), color-mix(in srgb, var(--ac) 26%, var(--tr)) 46%, var(--tr)); }
+.nvu-ch .ch-nova::before { content: ""; position: absolute; z-index: -1; inset: 1px; clip-path: var(--cut); background: radial-gradient(110% 120% at 8% 0, color-mix(in srgb, var(--ac) 20%, transparent), transparent 64%), #10191bf2; }
+html:not(.dark) .nvu-ch .ch-nova::before { background: radial-gradient(110% 120% at 8% 0, color-mix(in srgb, var(--ac) 16%, transparent), transparent 64%), #f9fdfdf5; }
+.nvu-ch .ch-nova > header { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--mu); } .nvu-ch .ch-nova > header b { margin-left: auto; color: var(--ac); font-weight: 750; white-space: nowrap; }
+.nvu-ch .ch-nova img:where(header > img, .is-vendo > img) { width: 24px; height: 24px; margin: -4px 0; object-fit: contain; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ac) 70%, transparent)); }
+.nvu-ch .ch-nova-op { display: flex; align-items: center; gap: 13px; } .nvu-ch .ch-nova-op > div { min-width: 0; flex: 1; } .nvu-ch .ch-nova-v { flex: none; display: grid; place-items: center; width: 104px; margin-left: -8px; } .nvu-ch .ch-nova-v > * { scale: 1.22; } .nvu-ch[data-format="d"] .ch-nova-v { width: 136px; } .nvu-ch .ch-nova-op small span { white-space: nowrap; }
+.nvu-ch .ch-nova h3 { margin: 1px 0 2px; font: var(--saira); font-stretch: 76%; font-size: 29px; line-height: 1.04; text-transform: uppercase; color: var(--tx); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.nvu-ch .ch-nova :is(small, p) { margin: 0; font-size: 14px; line-height: 1.35; color: var(--mu); } .nvu-ch .ch-nova-op em { display: block; font-style: normal; font-weight: 750; color: var(--ga); } .nvu-ch .ch-nova-c b { color: var(--tx); }
+.nvu-ch .ch-nova-r { display: flex; gap: 7px; margin: 0 -15px; padding: 1px 15px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; -webkit-mask: linear-gradient(90deg, transparent, #000 15px calc(100% - 15px), transparent); mask: linear-gradient(90deg, transparent, #000 15px calc(100% - 15px), transparent); }
+.nvu-ch .ch-nova-r button { flex: none; min-height: 40px; padding: 0 13px; border: 1px solid var(--tr); border-radius: 8px; font-size: 14px; font-weight: 650; white-space: nowrap; color: var(--mu); transition: border-color .15s, color .15s, background-color .15s; } .nvu-ch .ch-nova-r button[aria-checked="true"] { border-color: var(--ac); background: color-mix(in srgb, var(--ac) 14%, transparent); color: var(--tx); }
+.nvu-ch .ch-nova .ch-go { height: 50px; } .nvu-ch .ch-nova .ch-go:disabled { opacity: .7; }
+.nvu-ch .ch-nova.is-vendo { flex-direction: row; align-items: center; height: 54px; padding-block: 0; font-size: 14px; color: var(--mu); } .nvu-ch .ch-nova.is-vendo b { display: block; color: var(--tx); font-size: 15px; } .nvu-ch .ch-nova.is-vendo > i { position: absolute; left: 0; top: 0; width: 38%; height: 2px; background: linear-gradient(90deg, transparent, var(--ac), transparent); }
+.nvu-ch .ch-lado { position: absolute; } .nvu-ch[data-format="h"] .ch-lado { right: calc(22px + var(--sr)); bottom: calc(16px + var(--sb)); width: 328px; } .nvu-ch[data-format="d"] .ch-lado { right: 64px; bottom: 56px; width: 430px; }
+.nvu-ch[data-format="d"] .ch-nova { padding: 18px 20px 20px; gap: 14px; } .nvu-ch[data-format="d"] .ch-nova h3 { font-size: 38px; } .nvu-ch[data-format="d"] .ch-nova :is(small, p, header) { font-size: 15.5px; } .nvu-ch[data-format="d"] .ch-nova-r { margin-inline: -20px; padding-inline: 20px; }
+.nvu-ch[data-format="h"] .ch-nova { gap: 9px; padding: 11px 13px 12px; } .nvu-ch[data-format="h"] .ch-nova h3 { font-size: 25px; } .nvu-ch[data-format="h"] .ch-nova .ch-go { height: 44px; }
+.nvu-ch .ch-nova h3[data-longo] { font-size: 21px !important; -webkit-line-clamp: 3; }
+@media (prefers-reduced-motion: no-preference) {
+  /* a luz risca o topo e o cartão se abre a partir dela; o conteúdo entra junto, uma linha atrás da outra */
+  .nvu-ch[data-ato="2"] section.ch-nova { animation: ch-abre .46s cubic-bezier(.2, .8, .2, 1) backwards; }
+  .nvu-ch[data-ato="2"] section.ch-nova::after { content: ""; position: absolute; z-index: 1; left: 0; top: 0; width: 45%; height: 2px; background: linear-gradient(90deg, transparent, #fff, var(--ac), transparent); animation: ch-risca .7s .05s cubic-bezier(.3, 0, .2, 1) both; }
+  .nvu-ch[data-ato="2"] section.ch-nova > * { animation: ch-entra .34s cubic-bezier(.2, .8, .2, 1) backwards; } .nvu-ch[data-ato="2"] section.ch-nova > :nth-child(2) { animation-delay: .1s; } .nvu-ch[data-ato="2"] section.ch-nova > :nth-child(3) { animation-delay: .15s; } .nvu-ch[data-ato="2"] section.ch-nova > :nth-child(4) { animation-delay: .2s; }
+  .nvu-ch[data-ato="2"] section.ch-nova > header img { animation: ch-gira .9s cubic-bezier(.2, .7, .2, 1) backwards; } .nvu-ch[data-ato="2"] .ch-nova-v > * { animation: ch-chega .6s .1s cubic-bezier(.15, .8, .25, 1) backwards; }
+  .nvu-ch .ch-nova.is-vendo > i { animation: ch-vai 1.1s linear infinite; }
+  @keyframes ch-abre { from { opacity: 0; clip-path: polygon(14px 0, 100% 0, 100% 2px, 100% 2px, 0 2px, 0 2px); transform: translateY(18px); } }
+  @keyframes ch-risca { from { transform: translateX(-100%); } to { transform: translateX(240%); } }
+  @keyframes ch-entra { from { opacity: 0; transform: translateY(10px); } }
+  @keyframes ch-gira { from { transform: rotate(-180deg) scale(.4); opacity: 0; } }
+  @keyframes ch-chega { from { transform: translateX(-46px); opacity: 0; } }
+  @keyframes ch-vai { from { transform: translateX(-100%); } to { transform: translateX(265%); } }
+}

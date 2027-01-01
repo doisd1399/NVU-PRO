@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { JSDOM } from 'jsdom';
 import { build } from 'esbuild';
+import { viteWorker } from './lib/vite-worker.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const output = path.join(root, 'qa/results/voice-controls');
@@ -27,7 +28,7 @@ await build({
   stdin: { contents: `export {GlobalMenu} from './src/components/GlobalMenu';export {AssistantPageView} from './src/components/AssistantPageView';export {voiceAssistant,voiceCueForRoute} from './src/lib/voiceAssistant';`, resolveDir: root, loader: 'tsx' },
   bundle: true, platform: 'node', format: 'cjs', packages: 'external', jsx: 'automatic',
   outfile: path.join(output, 'subject.cjs'), loader: { '.css': 'empty' }, define: { 'import.meta.env.BASE_URL': '"/"' },
-  plugins: [{ name: 'controlled-menu-io', setup(b) {
+  plugins: [viteWorker, { name: 'controlled-menu-io', setup(b) {
     b.onResolve({ filter: /routePreload$/ }, () => ({ path: 'preload', namespace: 'voice-test' }));
     b.onResolve({ filter: /common\/StableImage$/ }, () => ({ path: 'image', namespace: 'voice-test' }));
     b.onLoad({ filter: /.*/, namespace: 'voice-test' }, args => ({ loader: 'tsx', resolveDir: root, contents: args.path === 'preload'

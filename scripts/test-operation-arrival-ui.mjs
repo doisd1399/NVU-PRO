@@ -6,6 +6,7 @@ import { build } from "esbuild";
 
 // Chegada: a tela da operação finalizada (OperationResultModal → OperationArrival) com os componentes reais e o CSS de produção.
 //   telas: os três formatos, claro e escuro, no prazo e fora dele, com e sem WebGL — tudo na área visível, nada cortado.
+//   fila: a próxima operação entregue pelo NVU Intelligence: conferindo, recebida, veículo, falha ao iniciar e sem fila.
 //   acoes: a animação e o toque que a pula, viagens, compartilhar, pedido de novo trabalho, voltar e a foto que chega depois.
 const what = process.argv[2] || "telas", shots = process.env.NVU_SHOTS || "";
 let playwright;
@@ -29,8 +30,8 @@ w.__make=(o={} as any)=>{const late=!!o.late,n=o.trips??6,last=o.last??(late?DUE
   return buildOperationResultSummary({job:{id:"j",driverId:"d",companyId:"c",contractId:"k",status:"completed",progress:n,assignedAt:new Date(START).toISOString(),...(o.noDeadline?{}:{dueAt:new Date(DUE).toISOString()}),completedAt:new Date(last).toISOString()} as any,
     contract:{id:"k",companyId:"c",name:o.name||"BLS - 170",totalDeliveries:n} as any,trips,vehicleName:o.vehicle||"Scania 113",trailerName:o.trailer||"Baú 3 eixos",showTrailer:!o.noTrailer});};
 w.__refresh=refreshOperationResult;
-function App(){const [s,set]=useState({open:false,turn:0,data:null as any,src:w.__src as any,frames:undefined as any,name:"Seu nome",sent:true});w.__set=(p:any)=>set(c=>({...c,...p,turn:p.data||p.open?c.turn+1:c.turn}));
-return <main className="nvu-workspace-theme nvu-driver-workspace"><button id="antes">Página</button><OperationResultModal key={s.turn} isOpen={s.open} resultData={s.data} photo={{src:s.src,frames:s.frames}} driverName={s.name}
+function App(){const [s,set]=useState({open:false,turn:0,data:null as any,src:w.__src as any,frames:undefined as any,name:"Seu nome",sent:true,incoming:undefined as any});w.__set=(p:any)=>set(c=>({...c,...p,turn:p.data||p.open?c.turn+1:c.turn}));
+return <main className="nvu-workspace-theme nvu-driver-workspace"><button id="antes">Página</button><OperationResultModal key={s.turn} isOpen={s.open} resultData={s.data} photo={{src:s.src,frames:s.frames}} driverName={s.name} incoming={s.incoming?.state==="ready"?{...s.incoming,start:async(id:string)=>{w.__events.push("start:"+id);await new Promise(r=>setTimeout(r,80));if(s.incoming.fails)throw new Error("QUEUE_PREVIEW_STALE");}}:s.incoming}
   onClose={()=>{w.__events.push("close");w.__set({open:false});}} onRequestNewJob={async()=>{w.__events.push("request");await new Promise(r=>setTimeout(r,60));return s.sent;}}/></main>;}
 createRoot(document.getElementById("root")!).render(<App/>);` }, bundle: true, write: false, format: "iife", platform: "browser", target: "es2022", jsx: "automatic", tsconfig: "tsconfig.json",
   loader: { ".css": "empty", ".webp": "dataurl" }, define: { "process.env.NODE_ENV": '"test"', "import.meta.env": "{}" } });
@@ -60,11 +61,11 @@ const theme = (page, dark) => page.evaluate(dark => { document.documentElement.c
 const audit = page => page.evaluate(async () => {
   await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const host = document.querySelector(".nvu-ch"), out = [], live = [...host.querySelectorAll(".ch-tela")].filter(n => !n.inert).at(-1), box = n => n.getBoundingClientRect();
-  const texts = [...live.querySelectorAll("button,h2,.ch-selo,.ch-ve,.ch-via,.ch-gan>*,.ch-fa>div,canvas,.ch-pz,.ch-dia")].filter(n => box(n).width);
+  const texts = [...live.querySelectorAll("button:not([role=radio]),h2,h3,.ch-nova,.ch-nova p,.ch-selo,.ch-ve,.ch-via,.ch-gan>*,.ch-fa>div,canvas,.ch-pz,.ch-dia")].filter(n => box(n).width);
   const roll = live.querySelector(".ch-rola"), scrolls = Boolean(roll && (roll.scrollWidth > roll.clientWidth + 1 || roll.scrollHeight > roll.clientHeight + 1));
   for (const n of texts) { const b = box(n); if ((!scrolls || !roll.contains(n)) && (b.left < -1 || b.right > innerWidth + 1 || b.top < -1 || b.bottom > innerHeight + 1)) out.push(["fora", n.className || n.tagName, b.left, b.top, b.right, b.bottom].map(v => typeof v === "number" ? Math.round(v) : v)); }
   const inner = n => { const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(), slack = b.height * .16; /* a caixa da letra tem folga em cima e embaixo */ return { left: b.left, right: b.right, top: b.top + slack, bottom: b.bottom - slack }; };
-  const words = [...live.querySelectorAll(".ch-marca,.ch-selo,.ch-nome,.ch-ve,.ch-gan span,.ch-gan b,.ch-gan small,.ch-fa>div,.ch-linha b,.ch-linha small,.ch-linha em,.ch-rot b,.ch-rot em,.ch-dia,.ch-pz,.ch-ac button")];
+  const words = [...live.querySelectorAll(".ch-marca,.ch-selo,.ch-nome,.ch-ve,.ch-gan span,.ch-gan b,.ch-gan small,.ch-fa>div,.ch-linha b,.ch-linha small,.ch-linha em,.ch-rot b,.ch-rot em,.ch-dia,.ch-pz,.ch-ac button:not([role=radio]),.ch-nova :is(header>span,header>b,small,h3,p),.ch-lado .ch-go")];
   for (let a = 0; a < words.length; a++) for (let b = a + 1; b < words.length; b++) { const p = inner(words[a]), q = inner(words[b]), x = Math.min(p.right, q.right) - Math.max(p.left, q.left), y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); if (x > 2 && y > 4) out.push(["sobreposto", words[a].innerText, words[b].innerText, Math.round(x), Math.round(y)]); }
   return { out, scrolls, side: document.documentElement.scrollWidth - innerWidth, text: live.innerText.replace(/\s+/g, " ") };
 });
@@ -118,6 +119,38 @@ async function odd() {
   const old = await page.evaluate(() => { const now = window.__make({}), { trips, jobId, startAt, dueAt, ...saved } = now; return [window.__refresh({ ...saved, prazoTotal: "7 dias" }, now, false), window.__refresh({ ...saved, prazoTotal: "7 dias" }, now, true)].map(r => [r.prazoTotal, r.jobId, r.trips?.length ?? 0]); });
   assert.deepEqual(old, [["6 dias", "j", 0], ["6 dias", "j", 6]]);
   await page.close();
+}
+/** A próxima da fila chega sozinha, sem espera: o que o servidor responde aparece e já pode ser assumido. */
+async function queue() {
+  const NEXT = { state: "ready", key: "a", count: 7, mission: "Missão Ferrovia", position: 3, name: "BLS - 210", kind: "truck", trips: 5, days: 3, pay: 24000, detailed: false, vehicles: [{ id: "v1", name: "Volvo 113" }, { id: "v2", name: "Mercedes-Benz Axor 2544" }, { id: "v3", name: "Scania R450" }], vehicleId: "v1", locked: false };
+  const LONG = { ...NEXT, key: "b", mission: "Contratos de transporte pesado do Norte e Nordeste", name: "TRANSPORTE DE EQUIPAMENTOS ESPECIAIS NORTE - 1250", kind: "carreta", detailed: true, vehicles: NEXT.vehicles.slice(1, 2), vehicleId: "v2", locked: true };
+  await Promise.all([true, false].map(async dark => {
+    const page = await open(); await theme(page, dark);
+    for (const [format, width, height] of FORMATS) for (const [name, incoming] of [["nova", NEXT], ["longa", LONG], ["conferindo", { state: "checking" }]]) {
+      const tag = `${dark ? "escuro" : "claro"} ${format} ${width}x${height} ${name}`;
+      await page.setViewportSize({ width, height }); await show(page, { late: name === "longa" }, { incoming }); await act(page, 2);
+      const m = await audit(page); assert.deepEqual(m.out, [], tag); assert(m.side <= 0, tag);
+      assert.equal(await page.getByRole("button", { name: "Solicitar Novo Trabalho" }).count(), 0, `${tag}: a fila já traz a próxima, não há o que pedir`);
+      if (name === "nova") { assert.match(m.text, /Nova operação recebida/); assert.match(m.text, /Missão Ferrovia, operação 3 de 7/); assert.match(m.text, /5 viagens · 3 dias/); assert.match(m.text, /R\$ ?240,00 por viagem/); }
+      await shot(page, `fila-${dark ? "n" : "d"}${format}${width}-${name}`); results.push(tag);
+    }
+    await page.close();
+  }));
+  const page = await open({ moving: true }), events = () => page.evaluate(() => window.__events.splice(0)); await page.setViewportSize({ width: 412, height: 880 }); await theme(page, true);
+  await show(page, {}, { incoming: { state: "checking" } }); await act(page, 2); assert.match(await page.getByTestId("incoming-operation").innerText(), /Conferindo a sua fila/);
+  // Recebida: responde no mesmo instante, com a entrada ainda em movimento.
+  const wait = await page.evaluate(async next => { window.__set({ incoming: next }); const from = performance.now(); while (!document.querySelector(".ch-nova .ch-go")) await new Promise(r => requestAnimationFrame(r)); return performance.now() - from; }, { ...NEXT, fails: true });
+  assert(wait < 400, `aparece sem atraso (${Math.round(wait)} ms)`);
+  await page.getByRole("radio", { name: "Mercedes-Benz Axor 2544" }).click(); await page.getByRole("button", { name: "Assumir operação" }).click(); await page.getByRole("button", { name: "Iniciando…" }).waitFor();
+  await page.locator('.ch-aviso[data-on]').waitFor(); await page.getByRole("button", { name: "Assumir operação" }).waitFor(); assert.deepEqual(await events(), ["start:v2"], "falha avisa e deixa tentar de novo");
+  // Outra operação no lugar: o veículo escolhido continua, se ainda estiver liberado.
+  await page.evaluate(next => window.__set({ incoming: next }), { ...NEXT, key: "c", name: "BLS - 300" }); await page.getByText("BLS - 300").waitFor();
+  assert.equal(await page.getByRole("radio", { name: "Mercedes-Benz Axor 2544" }).getAttribute("aria-checked"), "true");
+  await page.evaluate(next => window.__set({ incoming: next }), { ...NEXT, key: "d", vehicles: NEXT.vehicles.slice(0, 2), vehicleId: "" });
+  await page.evaluate(() => window.__set({ incoming: undefined })); await page.getByRole("button", { name: "Solicitar Novo Trabalho" }).waitFor();
+  await page.evaluate(next => window.__set({ incoming: next }), { ...NEXT, key: "e", vehicleId: "" }); await page.getByRole("button", { name: "Escolha o veículo" }).waitFor(); assert.equal(await page.getByRole("button", { name: "Escolha o veículo" }).isDisabled(), true);
+  await page.getByRole("button", { name: "Ver viagens" }).click(); await page.getByRole("button", { name: "Voltar" }).click(); await page.getByTestId("incoming-operation").waitFor();
+  results.push("conferindo, recebida, veículo, falha, troca, sem fila"); await page.close();
 }
 /** Brilho médio da foto e quanto de laranja há em volta da estrela, lidos da tela. */
 const light = async (page, clip) => { const png = (await page.screenshot({ clip })).toString("base64"); return page.evaluate(async src => {
@@ -188,6 +221,7 @@ try {
   if (shots) await fs.mkdir(shots, { recursive: true });
   if (what === "telas") await Promise.all([screens(false, true), screens(false, false), screens(true, true)]);
   else if (what === "casos") await odd();
+  else if (what === "fila") await queue();
   else await actions();
   assert.deepEqual(errors, []);
   console.log(`operation-arrival ${what}: PASS (${results.length}) ${results.join(" · ")}`);

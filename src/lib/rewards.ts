@@ -7,7 +7,7 @@ export type RewardCampaign = {
 };
 export type RewardOfferStatus = "pending" | "accepted" | "declined" | "cancelled";
 export type RewardOffer = {
-  missionId?: string; missionFrequency?: string; missionReleaseMs?: number;
+  missionId?: string; missionFrequency?: string; missionReleaseMs?: number; /** viagens pagas por semana (segunda-feira), gravado pelo servidor */ weekTrips?: Record<string, number>;
   id: string; campaignId: string; companyId: string; companyName: string; driverId: string; driverName: string; status: RewardOfferStatus; name: string;
   startMs: number; endMs: number; perTripCents: number; bonusCents: number; bonusGoalTrips: number; contractId: string; contractName: string; maxTripsPerDriver: number; goalCents: number; openEnded: boolean; deadlineDays: number; payDay: number | null; deadlineMs: number; expired: boolean; goalMissed: boolean; goalRequired: boolean; lostCents: number; expiredAtMs: number; completedAtMs: number;
   trips: number; tripCents: number; bonusEarnedCents: number; totalCents: number; settledCents: number; simCents: number; goalReached: boolean; acceptedAtMs: number; createdAtMs: number;
@@ -24,7 +24,7 @@ export function normalizeCampaign(id: string, raw: Record<string, any>): RewardC
 }
 export function normalizeOffer(id: string, raw: Record<string, any>): RewardOffer {
   const status = (["pending", "accepted", "declined", "cancelled"] as const).find(item => item === raw.status) || "pending";
-  return { id, ...(raw.missionId ? {missionId:text(raw.missionId),missionFrequency:text(raw.missionFrequency),missionReleaseMs:num(raw.missionReleaseMs)} : {}), campaignId: text(raw.campaignId), companyId: text(raw.companyId), companyName: text(raw.companyName) || "Empresa", driverId: text(raw.driverId), driverName: text(raw.driverName) || "Motorista", status, name: text(raw.name) || "Campanha",
+  return { id, ...(raw.missionId ? {missionId:text(raw.missionId),missionFrequency:text(raw.missionFrequency),missionReleaseMs:num(raw.missionReleaseMs),weekTrips:raw.weekTrips&&typeof raw.weekTrips==="object"?Object.fromEntries(Object.entries(raw.weekTrips).map(([key,trips])=>[key,num(trips)])):{}} : {}), campaignId: text(raw.campaignId), companyId: text(raw.companyId), companyName: text(raw.companyName) || "Empresa", driverId: text(raw.driverId), driverName: text(raw.driverName) || "Motorista", status, name: text(raw.name) || "Campanha",
     startMs: num(raw.startMs), endMs: num(raw.endMs), perTripCents: num(raw.perTripCents), bonusCents: num(raw.bonusCents), bonusGoalTrips: num(raw.bonusGoalTrips), contractId: text(raw.contractId), contractName: text(raw.contractName), maxTripsPerDriver: num(raw.maxTripsPerDriver), goalCents: num(raw.goalCents), openEnded: raw.openEnded === true, deadlineDays: num(raw.deadlineDays), payDay: Number.isInteger(raw.payDay) && raw.payDay >= 0 && raw.payDay <= 6 ? raw.payDay : null,
     deadlineMs: num(raw.deadlineMs), expired: raw.expired === true, goalMissed: raw.goalMissed === true, goalRequired: raw.goalRequired === true, lostCents: num(raw.lostCents), expiredAtMs: num(raw.expiredAtMs), completedAtMs: num(raw.completedAtMs),
     trips: num(raw.trips), tripCents: num(raw.tripCents), bonusEarnedCents: num(raw.bonusEarnedCents), totalCents: num(raw.totalCents), settledCents: num(raw.settledCents), simCents: num(raw.simCents), goalReached: raw.goalReached === true, acceptedAtMs: num(raw.acceptedAtMs), createdAtMs: ms(raw.createdAt),

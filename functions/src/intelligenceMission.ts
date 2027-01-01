@@ -174,8 +174,7 @@ export function editMission(cat: QueueCatalog, input: Data) {
     const all = input.audience === "all",
       driverIds = all ? [] : selection(input.driverIds, cat.drivers),
       newcomers = !all && input.newcomers === true;
-    if (!all && !driverIds.length && !newcomers)
-      fail("invalid-argument", "Escolha os motoristas.");
+    // Nenhum marcado é uma escolha válida: a missão fica guardada e ninguém recebe as operações dela.
     // Quem já está na empresa e ficou de fora não é "novo aprovado": só recebe se for marcado.
     queue.mission.excluded = newcomers ? cat.drivers.map((d) => d.id) : [];
     queue.mission.newcomers = newcomers;

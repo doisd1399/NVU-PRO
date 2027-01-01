@@ -160,6 +160,15 @@ try {
     const again = await payroll(); assert.deepEqual([again.payments, again.totalCents], [1, 5000], "o valor cancelado volta para a próxima folha");
     assert.equal((await db.collection("notifications").where("type", "==", "REWARD_CANCELLED").get()).size, 1);
   });
+  await test("antecipar: a folha comum deixa o ganho do mês para depois; antecipada, inclui uma vez só e o que render depois vai na seguinte", async () => {
+    const release = Date.now() + 20 * 86_400_000, ref = db.doc("rewardOffers/ni_mes");
+    await ref.set({ companyId: "a", driverId: "drv-1", driverName: "Naylson Silva", status: "accepted", name: "Missão · Mensal", missionId: "q", missionJobId: "j", missionReleaseMs: release, perTripCents: 1000, trips: 3, totalCents: 3000, settledCents: 0, maxTripsPerDriver: 0 });
+    assert.deepEqual([(await payroll()).payments, (await ref.get()).get("settledCents")], [0, 0]);
+    const ahead = (uid = "owner-a") => pay.generateRewardPayroll.run({ companyId: "a", requestId: `ad-${++seq}-${Date.now()}`, advance: true }, ctx(uid));
+    await failsWith(() => ahead("drv-1"), "permission-denied");
+    const first = await ahead(); assert.deepEqual([first.payments, first.totalCents, first.advance], [1, 3000, true]); assert.equal((await ahead()).totalCents, 0, "antecipar de novo não repete");
+    await ref.update({ trips: 5, totalCents: 5000 }); assert.equal((await ahead()).totalCents, 2000); assert.equal((await ref.get()).get("settledCents"), 5000);
+  });
   await test("fechamento automático: no dia de pagamento (8h) monta a folha e avisa a gestão; outro dia não; repetir não duplica", async () => {
     await earn(2, 1); // só drv-1 concluiu
     const weekday = new Date(Date.now() - 3 * 3_600_000).getUTCDay(), other = (weekday + 1) % 7;

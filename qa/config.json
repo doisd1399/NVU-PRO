@@ -53,6 +53,10 @@
       "operation-arrival",
       "operation-arrival-cases",
       "operation-arrival-actions",
+      "incoming-operation",
+      "operation-arrival-queue",
+      "reward-weeks",
+      "payroll-ui",
       "vehicle-photo-frame",
       "stable-figures",
       "context-assets",
@@ -136,6 +140,10 @@
       "operation-arrival",
       "operation-arrival-cases",
       "operation-arrival-actions",
+      "incoming-operation",
+      "operation-arrival-queue",
+      "reward-weeks",
+      "payroll-ui",
       "vehicle-photo-frame",
       "stable-figures",
       "context-merge-audios",
@@ -262,6 +270,10 @@
       "operation-arrival",
       "operation-arrival-cases",
       "operation-arrival-actions",
+      "incoming-operation",
+      "operation-arrival-queue",
+      "reward-weeks",
+      "payroll-ui",
       "vehicle-photo-frame",
       "stable-figures",
       "context-merge-audios",
@@ -1182,7 +1194,7 @@
       "timeoutMs": 120000
     },
     "traffic-steady": {
-      "label": "Tráfego 3D: sem cintilar, sem veículo cortado e com a imagem de abertura igual ao primeiro quadro",
+      "label": "Serra do Mar: sem cintilar, veículos só na estrada e imagem de abertura igual ao primeiro quadro",
       "kind": "browser-controlled",
       "args": [
         "scripts/test-traffic-steady.mjs"
@@ -1231,6 +1243,43 @@
         "acoes"
       ],
       "timeoutMs": 600000
+    },
+    "incoming-operation": {
+      "label": "Nova operação da fila: recebida uma vez só, com a operação certa",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "scripts/test-incoming-operation.ts"
+      ],
+      "timeoutMs": 60000
+    },
+    "operation-arrival-queue": {
+      "label": "Nova operação da fila: recebimento na tela de chegada, em três formatos",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-operation-arrival-ui.mjs",
+        "fila"
+      ],
+      "timeoutMs": 240000
+    },
+    "reward-weeks": {
+      "label": "Pagamentos: ganhos por semana, acumulado e total pendente, sem duplicar",
+      "kind": "controlled",
+      "args": [
+        "--import",
+        "tsx",
+        "scripts/test-reward-weeks.ts"
+      ],
+      "timeoutMs": 60000
+    },
+    "payroll-ui": {
+      "label": "Folha de pagamento: pendente por motorista, antecipação e saldo do motorista",
+      "kind": "browser-controlled",
+      "args": [
+        "scripts/test-payroll-ui.mjs"
+      ],
+      "timeoutMs": 240000
     },
     "driver-guide": {
       "label": "Trabalho atual (Luz-guia): em pé, deitado e computador, claro/escuro, com e sem WebGL, e a imagem que não muda depois de abrir",

@@ -1,5 +1,6 @@
 import React, { useId } from "react";
 import { ManagementOperationCard, type ManagementOperation } from "./ManagementOperationCard";
+import { useJobSequences } from "../../../hooks/useJobSequences";
 import "./ManagementDashboard.css";
 
 /** Trabalhos ativos: a lista de operações em andamento da empresa (página própria, aberta pela Central de gestão). */
@@ -7,7 +8,7 @@ export function ManagementActiveJobs({ operations, active = true, loading, onInf
   operations: ManagementOperation[]; active?: boolean; loading: boolean;
   onInfo: (value: ManagementOperation) => void; onDriver: (value: ManagementOperation) => void; onResults?: (value: ManagementOperation) => void;
 }) {
-  const id = useId();
+  const id = useId(), sequences = useJobSequences(operations);
   return <div className="nvu-central-dashboard" data-testid="management-active-jobs">
     <section className="nvu-central-section nvu-central-jobs" aria-labelledby={`${id}-jobs`}>
       <div className="nvu-central-jobs-header">
@@ -16,7 +17,7 @@ export function ManagementActiveJobs({ operations, active = true, loading, onInf
         </div>
       </div>
       <div className="nvu-central-job-list">
-        {operations.length ? operations.map(operation => <ManagementOperationCard key={operation.id} operation={operation} active={active} onInfo={() => onInfo(operation)} onDriver={() => onDriver(operation)} onResults={onResults ? () => onResults(operation) : undefined} />)
+        {operations.length ? operations.map(operation => <ManagementOperationCard key={operation.id} operation={operation} sequence={sequences.get(operation.id)} active={active} onInfo={() => onInfo(operation)} onDriver={() => onDriver(operation)} onResults={onResults ? () => onResults(operation) : undefined} />)
           : <p className="nvu-central-empty" role="status">{loading ? "Carregando trabalhos…" : "Nenhum trabalho ativo."}</p>}
       </div>
     </section>

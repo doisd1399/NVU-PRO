@@ -26,7 +26,7 @@ export const rewardService = {
   cancel: (campaignId: string) => call<{ success: true }>("cancelRewardCampaign", { campaignId }, 120_000),
   setPayDay: (companyId: string, payDay: number) => call<{ success: true; payDay: number }>("setRewardPayDay", { companyId, payDay }),
   setPix: (type: string, key: string) => call<{ success: true; type: string; key: string }>("setRewardPix", { type, key }),
-  generatePayroll: (companyId: string, requestId: string) => call<{ success: true; payments: number; totalCents: number; replayed: boolean; partial: boolean }>("generateRewardPayroll", { companyId, requestId }, 120_000),
+  generatePayroll: (companyId: string, requestId: string, advance = false) => call<{ success: true; payments: number; totalCents: number; replayed: boolean; partial: boolean; advance?: boolean }>("generateRewardPayroll", { companyId, requestId, ...(advance ? { advance } : {}) }, 120_000),
   markPaid: (paymentId: string, proof: { url: string; readCents: number | null; override?: boolean }, e2eId?: string) => call<{ success: true; status: string }>("markRewardPaid", { paymentId, e2eId: e2eId || "", proof }),
   confirmReceived: (paymentId: string) => call<{ success: true; status: string }>("confirmRewardReceived", { paymentId }),
   contest: (paymentId: string, reason: string) => call<{ success: true; status: string }>("contestRewardPayment", { paymentId, reason }),

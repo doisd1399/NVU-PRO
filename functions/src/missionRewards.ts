@@ -5,6 +5,7 @@ import {
 } from "./isCanonicalConfirmedTrip";
 import { type TripReward, rewardRate } from "./intelligenceModel";
 import { REWARD_OFFERS } from "./rewardPolicy";
+import { weekKeyBRT } from "./competitionPolicy";
 
 type Data = FirebaseFirestore.DocumentData;
 type Version = { time: number; pay?: TripReward };
@@ -16,6 +17,8 @@ type Credit = {
   freq: TripReward["freq"];
   first: number;
   last: number;
+  /** viagens pagas em cada semana (segunda-feira, horário de Brasília) */
+  weeks: Record<string, number>;
 };
 const validId = (s: unknown): s is string =>
   typeof s === "string" && !!s && !s.includes("/") && s !== "." && s !== "..";
@@ -123,13 +126,21 @@ export function projectMissionCredits(
       freq: rule.freq,
       first: row.time,
       last: row.time,
+      weeks: {},
     };
     group.trips++;
     group.last = row.time;
+    const week = weekKeyBRT(row.time);
+    group.weeks[week] = (group.weeks[week] || 0) + 1;
     credits.set(id, group);
   }
   return credits;
 }
+
+const sameWeeks = (saved: unknown, weeks: Record<string, number>) => {
+  const before = (saved || {}) as Record<string, number>, keys = Object.keys(weeks);
+  return keys.length === Object.keys(before).length && keys.every((key) => before[key] === weeks[key]);
+};
 
 // Rebuild from canonical history in a transaction. Never overwrite the payroll reservation.
 // Job creation freezes initial terms. Edits are timestamped by Firestore, not by the device.
@@ -187,6 +198,7 @@ export async function syncMissionCredits(
       if (!credits.has(id) && doc.get("totalCents") > 0)
         tx.update(doc.ref, {
           trips: 0,
+          weekTrips: {},
           totalCents: 0,
           tripCents: 0,
           status: "cancelled",
@@ -198,7 +210,8 @@ export async function syncMissionCredits(
       const totalCents = line.cents * line.trips;
       if (
         prev?.get("totalCents") === totalCents &&
-        prev.get("status") === "accepted"
+        prev.get("status") === "accepted" &&
+        sameWeeks(prev.get("weekTrips"), line.weeks)
       )
         continue;
       const name = [
@@ -214,6 +227,7 @@ export async function syncMissionCredits(
         totalCents,
         status: "accepted",
         completedAtMs: line.last,
+        weekTrips: line.weeks,
         updatedAt: new Date(),
       };
       if (prev) tx.update(prev.ref, data);

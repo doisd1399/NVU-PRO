@@ -95,7 +95,10 @@ assert.throws(() =>
   editMission(base, { queueId: q.id, audience: "all" }); assert.deepEqual([mission().driverIds, mission().mission?.newcomers, base.settings.plan?.repeat], [[], false, repeat]); assert(queueApplies(mission(), "d1"));
   editMission(base, { queueId: q.id, repeat: !repeat }); assert.equal(base.settings.plan?.repeat, !repeat); assert.equal(mission().audience, "all");
   editMission(base, { queueId: q.id, fleet: { truck: { vehicles: ["v"], minimum: 0 } } }); assert.deepEqual(mission().mission?.fleet.truck?.vehicles, ["v"]); assert.deepEqual(mission().mission?.fleet.carreta, q.mission?.fleet.carreta);
-  for (const bad of [{ audience: "selected", driverIds: [] }, { audience: "selected", driverIds: ["x9"] }, { audience: "todos" }, { repeat: "sim" }, { fleet: { truck: { vehicles: ["foreign"], minimum: 0 } } }]) assert.throws(() => editMission(base, { queueId: q.id, ...bad }));
+  // Nenhum motorista marcado é uma escolha válida: a missão fica guardada e ninguém a recebe.
+  editMission(base, { queueId: q.id, audience: "selected", driverIds: [], newcomers: false });
+  assert.deepEqual([mission().driverIds, mission().audience, mission().state], [[], "selected", "active"]); assert.deepEqual(["d1", "d2", "d3"].map((d) => queueApplies(mission(), d)), [false, false, false]);
+  for (const bad of [{ audience: "selected", driverIds: ["x9"] }, { audience: "todos" }, { repeat: "sim" }, { fleet: { truck: { vehicles: ["foreign"], minimum: 0 } } }]) assert.throws(() => editMission(base, { queueId: q.id, ...bad }));
   assert.throws(() => editMission(base, { queueId: "outra", repeat: true }));
 }
 const job = (id: string, kind = "carreta", vehicleId = "v") => ({

@@ -7,7 +7,7 @@ import { useOperationalStore } from "../../context/AppContext";
 import { useDesktopLayout, useHorizontalLayout } from "../../hooks/useLandscapeWorkspace";
 import { useQueueOrder } from "../../hooks/useQueueOrder";
 import { categoryOf, vehicleTypeOf } from "../../lib/vehicleType";
-import { folderName, kindOfContract, missionTeam, ordersOf, planOf, queuesOf } from "../../lib/intelligenceBoard";
+import { folderName, kindOfContract, missionTeam, ordersFor, ordersOf, planOf, queuesOf } from "../../lib/intelligenceBoard";
 import { cachedCatalog, readCatalogCache, writeCatalogCache } from "../../lib/operationalQueueCache";
 import { SortHandle, Sortable } from "../common/Sortable";
 import { PageBack } from "../common/BackStep";
@@ -15,7 +15,7 @@ import { DesktopSteps } from "../desktop/DesktopExtras";
 import { Vehicle3D, VehicleTypeSheet, VehicleTypeTiles } from "../fleet/VehicleType";
 import { OperationalQueuesManager } from "../admin/OperationalQueuesManager";
 import { queueError } from "../operations/OperationalQueueUI";
-import { orderQueueContracts, queueApplies, rewardsOf, type OperationalQueue, type QueueCatalog } from "../../../functions/src/operationalQueueModel";
+import { driverOrderOf, orderQueueContracts, queueApplies, queuesForDriver, rewardsOf, type OperationalQueue, type QueueCatalog } from "../../../functions/src/operationalQueueModel";
 import { bodyLabel, kinds, labels, type FleetRule, type Transport, type TripReward } from "../../../functions/src/intelligenceModel";
 import { KindCounts, LinkRow, Pick, Segments, Stepper, Stop, SwitchRow } from "./parts";
 import { initial, MAX_OPERATIONS, move, pad, plural, toggle, type Draft } from "./missionDraft";
@@ -27,11 +27,12 @@ import { ManagerHub, type HubArea } from "./hub/ManagerHub";
 import { HubSection } from "./hub/ManagerHome";
 import { DriverPage, type RouteRow } from "./hub/DriverPage";
 import { contractIdOf, MissionHead, MissionPage, MissionsArea, vehicleNames, type HubKit, type MissionRow, type MissionView } from "./hub/Missions";
+import { DriverSequence } from "./hub/DriverSequence";
 import { MissionList } from "./hub/MissionList";
 import { AddOperations, DriversEditor, EDIT_TABS, offeredKinds, type EditTab, type NewOperations, type Participants } from "./hub/MissionEditor";
 import { EditOperation, JobPayment, MissionPayments, Overview, fmt, total, game, type LiveChange, type LiveRow } from "./MissionRewards";
 
-type Page = "home" | "edit" | "progress" | "types" | { mission: string; edit?: boolean };
+type Page = "home" | "edit" | "progress" | "sequence" | "types" | { mission: string; edit?: boolean };
 
 /** Veículos de uma missão ativa: um cartão por tipo usado; tocar abre a lista daquele tipo. Só salva quando todos os escolhidos têm o tipo certo. */
 function MissionFleet({ queue, catalog, typeOf, setType, save }: {
@@ -170,7 +171,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
   const photoOf = (id: string) => users?.find((u) => u.id === id)?.profilePhotoURL;
   const goHome = () => setPage("home"), openMission = (id: string) => { leave(); setView("team"); setPage({ mission: id }); }, editMission = (id: string) => { setTab("operations"); setAdding(false); setPage({ mission: id, edit: true }); };
   /** Uma etapa para trás: editar volta para a missão; o motorista, para onde ele foi aberto. */
-  const goBack = () => { back.current = true; setPage(typeof page === "object" && page.edit ? { mission: page.mission } : page === "progress" ? from : "home"); };
+  const goBack = () => { back.current = true; setPage(typeof page === "object" && page.edit ? { mission: page.mission } : page === "sequence" ? "progress" : page === "progress" ? from : "home"); };
   const shell = (children: React.ReactNode, missionsHome?: (kit: HubKit) => React.ReactNode, inner?: (kit: HubKit) => React.ReactNode) => <ManagerHub catalog={catalog} companyName={companyName} simulator={simulator} bus={bus} page={typeof page === "string" ? page : "mission"} place={place} onBack={goBack} onHome={goHome} busy={busy} checking={!fresh && !error} error={error} retry={retry} draft={draft}
       area={area} onArea={setArea} missions={(kit) => <fieldset disabled={busy || !fresh}>{missionsHome?.(kit)}</fieldset>} inner={(kit) => <fieldset disabled={busy || !fresh}>{inner?.(kit)}</fieldset>} typeOf={typeOf} photoOf={photoOf} nameOf={(q) => catalog?.folders.find((f) => f.id === q.folderId)?.name || "Missão"}
       onStart={() => { if (!catalog) return; setDraft(initial(catalog, bus)); setPage("edit"); }} onContinue={() => setPage("edit")} onDiscard={discard} onProgress={(id) => progressRef.current(id)}
@@ -180,12 +181,12 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
   const discard = () => { if (window.confirm("Descartar este rascunho?")) setDraft(null); };
   const legacyPanel = legacy && <OperationalQueuesManager onClose={() => { setLegacy(false); void run(async () => { await load(); }); }} />;
   const retry = <div className="nk-card is-warn ni-gap" role="alert"><div className="nk-row"><TriangleAlert size={21} /><span><b>{error}</b></span>
-    <button type="button" className="nk-link" disabled={busy} onClick={() => run(async () => { await load(); progress.clear(); if (page === "progress" && progress.driverId) void progress.refresh(progress.driverId); })}>Atualizar dados</button></div></div>;
+    <button type="button" className="nk-link" disabled={busy} onClick={() => run(async () => { await load(); progress.clear(); if ((page === "progress" || page === "sequence") && progress.driverId) void progress.refresh(progress.driverId); })}>Atualizar dados</button></div></div>;
   if (!catalog) return shell(null);
 
   const cat = catalog;
   /** `complete`, `paysAll`: o servidor já aceita mudar repetição, novos aprovados e transportes de uma missão criada. */
-  const complete = cat.missionEditVersion === 1, paysAll = cat.tripRewardsVersion === 1, missions = queuesOf(cat);
+  const complete = cat.missionEditVersion === 1, paysAll = cat.tripRewardsVersion === 1, /** sequência por motorista e missão sem ninguém marcado */ orders = cat.driverOrderVersion === 1, missions = queuesOf(cat);
   const folder = (q: OperationalQueue) => cat.folders.find((f) => f.id === q.folderId);
   const nameOf = (q: OperationalQueue) => folder(q)?.name || "Missão";
   const rowsOf = (q: OperationalQueue): MissionRow[] => ordersOf(cat, q).map((c) => ({ id: c.id, pay: rewardsOf(q)[c.id], kind: kindOfContract(c), name: shortName(c.name), trips: c.totalDeliveries, days: c.deadlineDays }));
@@ -328,7 +329,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
           note={<>{plural(r.trips || 0, "viagem", "viagens")} · {plural(r.days || 0, "dia", "dias")}{on(r.id) > 0 && <span className="paidline">{plural(on(r.id), "motorista", "motoristas")} agora</span>}{total([r]) > 0 && <span className="paidline">{fmt(r.pay!.cents)} por viagem</span>}{r.pay?.floor ? <>{!total([r]) && <br />}Frete no jogo · {game(r.pay.floor)} ou mais</> : null}</>}
           handle={rows.length > 1 && <SortHandle name={`${r.name}, ${i + 1}ª operação`} />}>{editor(m, r.id)}
           {rows.length > 1 && <button type="button" className="nk-icon iw-drop" aria-label={`Remover operação ${pad(i + 1)}, ${r.name}`} onClick={() => removeOperation(q, r, on(r.id))}><Trash2 size={18} /></button>}</Stop>)}</Sortable></div></>;
-    const drivers = <DriversEditor key={JSON.stringify([q.id, q.audience, q.driverIds, q.mission?.newcomers])} queue={q} drivers={cat.drivers} photoOf={photoOf} doing={doing} complete={complete} onSave={(p) => saveDrivers(q, p)} />;
+    const drivers = <DriversEditor key={JSON.stringify([q.id, q.audience, q.driverIds, q.mission?.newcomers])} queue={q} drivers={cat.drivers} photoOf={photoOf} doing={doing} complete={complete} empties={orders} onSave={(p) => saveDrivers(q, p)} />;
     const planning = <>
       {canPay && <MissionPayments rows={live} busy={saving} save={change} />}
       {complete && q.mission && <><HubSection title="Ao terminar" /><div className="nk-card"><SwitchRow title="Repetir ao terminar" hint="Todas as missões criadas aqui recomeçam em um novo ciclo" on={!!cat.settings.plan?.repeat} onChange={(repeat) => update("missionEdit", { queueId: q.id, repeat })} /></div></>}
@@ -349,14 +350,16 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
     if (!person) return <div className="nk-card"><p className="ni-empty">Aguardando o primeiro motorista.</p></div>;
     /** Antes da primeira resposta a rota vem do plano e dos trabalhos que o app já tem; depois vale a do servidor. */
     const known = data ? null : planOf(cat, driverId, kit.jobs).finished, payOf = (id: string) => rewardsOf(missions.find((q) => rewardsOf(q)[id]))[id];
-    const own = missions.filter((q) => queueApplies(q, driverId)), active = own.filter((q) => q.state === "active"), mine = active.length ? active : own;
+    const ownOrder = driverOrderOf(cat.settings, driverId), own = queuesForDriver(missions.filter((q) => queueApplies(q, driverId)), ownOrder), active = own.filter((q) => q.state === "active"), mine = active.length ? active : own;
     /** Missão que não inclui a pessoa, mas em que ela trabalha por envio direto: aparece o que já fez e o que faz agora. */
     const extra = missions.filter((q) => !own.includes(q) && missionTeam(q, new Set(ordersOf(cat, q).map((c) => c.id)), [person]).length > 0), all = extra.length && !active.length ? extra : [...mine, ...extra], several = all.length > 1, tag = (id: string) => several ? { mission: folderName(cat, id) } : {};
-    const rows: RouteRow[] = known ? mine.flatMap((q) => rowsOf(q).map((r): RouteRow => ({ ...r, ...tag(q.folderId), key: q.id + r.id, state: known.has(r.id) ? "done" : "pending" })))
+    const inOrder = (q: OperationalQueue, list: MissionRow[]) => { const at = ordersFor(cat, q, driverId).map((c) => c.id); return [...list].sort((a, b) => at.indexOf(a.id) - at.indexOf(b.id)); };
+    const rows: RouteRow[] = known ? mine.flatMap((q) => inOrder(q, rowsOf(q)).map((r): RouteRow => ({ ...r, ...tag(q.folderId), key: q.id + r.id, state: known.has(r.id) ? "done" : "pending" })))
       : data!.items.map((r): RouteRow => ({ id: r.id, key: r.queueId + r.id, ...tag(r.queueId), kind: kindOfContract(r), name: shortName(r.name), trips: r.totalDeliveries, days: r.deadlineDays, pay: r.missionReward || payOf(r.id), state: r.state, issue: r.issue }));
     if (extra.length) { const made = kit.finishedOf(driverId), now = contractIdOf(person); rows.push(...extra.flatMap((q) => rowsOf(q).map((r): RouteRow => ({ ...r, ...tag(q.folderId), key: q.id + r.id, state: r.id === now ? "current" : made.has(r.id) ? "done" : "outside" })))); }
     /** Reiniciar e encerrar valem para as missões com ciclo; a fila comum não se repete. */
     const cyclic = data?.items.filter((r) => missions.some((q) => q.mission && q.id === r.queueId)) || [], finished = cyclic.length > 0 && cyclic.every((r) => r.state === "done");
+    const sequenceSaved = () => { setPage("progress"); void progress.refresh(driverId); };
     const decide = (decision: string) => void run(async () => {
       // A decisão vale para o que o servidor tem agora: se ainda há uma consulta em andamento, espera por ela.
       const fresh = await progress.fetch(driverId);
@@ -365,8 +368,14 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
     const locked = info?.choice?.locked ? info.choice : null;
     const vehicles = (row: MissionRow) => { const mine = person.job && contractIdOf(person) === row.id ? vehicleName(String(person.job.vehicleId || "")) : undefined; return mine ? [mine] : vehicleNames(missions.find((q) => ordersOf(cat, q).some((c) => c.id === row.id))?.mission?.fleet, row.kind, vehicleName); };
     const edit = (row: MissionRow) => { const m = views.find((v) => v.rows.some((r) => r.id === row.id)); return m ? editor(m, row.id, "Editar operação e pagamento") : null; };
+    const todo = own.reduce((n, q) => n + ordersOf(cat, q).filter((c) => c.id !== (person.job ? contractIdOf(person) : "") && !kit.finishedOf(driverId).has(c.id)).length, 0), sortable = orders && todo > 1;
+    if (page === "sequence" && sortable) return <DriverSequence key={`${driverId}:${cat.settings.revision}`} name={person.name} own={ownOrder} busy={busy} current={person.job ? contractIdOf(person) : ""} onBack={goBack}
+      // A conferência do servidor é pela pasta inteira: só entram as operações que estão mesmo nela.
+      missions={views.filter((m) => own.includes(m.queue)).map((m) => ({ ...m, rows: m.rows.filter((r) => cat.contracts.some((c) => c.id === r.id && c.sequenceId === m.queue.folderId)) }))}
+      finished={data ? new Set(data.items.filter((i) => i.state === "done").map((i) => i.id)) : kit.finishedOf(driverId)}
+      onSave={(next) => void update("driverOrder", { driverId, ...next }, sequenceSaved)} onReset={() => void update("driverOrder", { driverId, useDefault: true }, sequenceSaved)} />;
     return <>
-      <DriverPage kit={kit} person={person} rows={rows} loading={!data || progress.pending} vehicles={vehicles} editor={edit} loose={loosePay(person.job)} meta={!data ? "" : info?.closed ? "Plano encerrado" : info && mine.length && all !== extra ? `${several ? "Missões" : nameOf(mine[0])}, ciclo ${info.cycle}` : all.length ? (several ? plural(all.length, "missão", "missões") : nameOf(all[0])) : "Sem missão atribuída"}>
+      <DriverPage kit={kit} person={person} rows={rows} loading={!data || progress.pending} vehicles={vehicles} editor={edit} loose={loosePay(person.job)} sequence={sortable ? { own: !!ownOrder, onOpen: () => { leave(); setPage("sequence"); } } : undefined} meta={!data ? "" : info?.closed ? "Plano encerrado" : info && mine.length && all !== extra ? `${several ? "Missões" : nameOf(mine[0])}, ciclo ${info.cycle}` : all.length ? (several ? plural(all.length, "missão", "missões") : nameOf(all[0])) : "Sem missão atribuída"}>
         {locked && <div className="nk-card ni-gap"><div className="nk-row"><span><b>{info?.kind ? labels[info.kind] : "Veículo"} fixo: {vehicleName(locked.current || "") || "veículo da missão"}</b><small>Troca livre em {plural(Math.max(1, locked.minimum - locked.count), "operação", "operações")}</small></span>
           <button type="button" className="nk-link" onClick={() => decide("unlock")}>Liberar troca</button></div></div>}
         {data?.reason === "review" && <div className="nk-card ni-gap"><LinkRow icon={<History size={20} />} title="Conferir histórico" hint="Há operações para revisar antes de continuar" onClick={() => setLegacy(true)} /></div>}
@@ -388,7 +397,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
         })} /> : null}
     {error && retry}
     {busy && <span className="ni-busy" role="progressbar" aria-label="Atualizando"><i /></span>}
-  </fieldset>, missionsArea, (kit) => page === "progress" ? driverPage(kit) : mission ? (typeof page === "object" && page.edit ? missionPage(kit, mission) : openedMission(kit, mission)) : missionsArea(kit));
+  </fieldset>, missionsArea, (kit) => page === "progress" || page === "sequence" ? driverPage(kit) : mission ? (typeof page === "object" && page.edit ? missionPage(kit, mission) : openedMission(kit, mission)) : missionsArea(kit));
 }
 /** O que rola na tela larga: a equipe no início ou a página inteira. No celular em pé rola a janela. */
 const scroller = () => document.querySelector<HTMLElement>("html[data-nvu-desktop] :is(.iw-side, .iw-page:not([data-page=home]))");

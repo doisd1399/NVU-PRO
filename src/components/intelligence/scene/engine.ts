@@ -1,12 +1,12 @@
-import { APPEAR, borrowTraffic, loadFleet, type BorrowedTraffic } from "../../traffic/traffic";
-import { TRAFFIC_STILL, trafficClock } from "../../traffic/still";
-import { SCENE_MAP, type LanePoint } from "./sceneMap";
+import { borrowSea, stillOf, warmSea, type BorrowedSea } from "../../entry/world";
+import { EXTRA_SKY } from "../../entry/serra/size";
+import { FIRST, LAST, SCENE_MAP, type LanePoint } from "./sceneMap";
 
 /**
- * Cena do NVU Intelligence, em camadas. O relevo, a neblina e a sombra são elementos próprios, movidos pela placa de vídeo. O tráfego
- * é 3D (carros, caminhões e ônibus, com a câmera da paisagem), num canvas próprio entre o relevo e a neblina; sem WebGL, um trânsito de
- * luzes toma o lugar dele. Os outros dois canvas desenham o aviso de quem está parado, as faíscas e a estrela de cristal com as órbitas.
- * Tudo para quando a página sai da frente, e o acabamento diminui sozinho em aparelho que não acompanha.
+ * Cena do NVU Intelligence, em camadas. O fundo é a Serra do Mar da entrada, na luz da hora: abre com a imagem parada e, no mesmo
+ * instante dela, a paisagem viva (mar, nuvens, tráfego 3D) entra por cima, desenhada na linha separada da entrada. Aqui ela só é movida
+ * pela placa de vídeo e recebe o clarão da estrela. Os outros dois canvas desenham o aviso de quem está parado, as faíscas e a estrela
+ * de cristal com as órbitas. Tudo para quando a página sai da frente, e o acabamento diminui sozinho em aparelho que não acompanha.
  */
 export type StarState = "ok" | "think" | "talk" | "run" | "warn" | "done";
 export type Camera = "home" | "missions" | "follow" | "activity" | "detail";
@@ -35,10 +35,9 @@ const first = (tint: Tint) => bitmap(`estrela-${tint}-1.webp`), sheet = (tint: T
 /** Antes da primeira abertura: o primeiro quadro da estrela e o cenário já ficam prontos. */
 export async function warmScene() {
   if (typeof createImageBitmap !== "function") return;
-  const mode = innerWidth > innerHeight ? "h" : "v"; void loadFleet().catch(() => undefined); new Image().src = TRAFFIC_STILL[mode].src;
-  await Promise.all([first("ciano"), first("ambar"), ...["luz", "base"].map((n) => { const image = new Image(); image.src = `${BASE}bg-${mode}-${n}.webp`; return image.decode().catch(() => undefined); })]);
+  const mode = innerWidth > innerHeight ? "h" : "v", image = new Image(); image.src = stillOf(mode);
+  await Promise.all([first("ciano"), first("ambar"), image.decode().catch(() => undefined)]); void warmSea(mode);
 }
-const RATIO = { v: 900 / 1900, h: 1700 / 980 };
 const CAMS: Record<"v" | "h", Record<Camera, Cam>> = {
   v: { home: [1, .5, .3, 0], missions: [1.42, .3, .5, .5], follow: [1.75, .45, .44, .52], activity: [1.28, .5, .1, .42], detail: [1.95, .62, .4, .55] },
   h: { home: [1, .5, .5, 0], missions: [1.3, .62, .62, .5], follow: [1.45, .75, .55, .52], activity: [1.22, .35, .2, .42], detail: [1.55, .8, .5, .55] },
@@ -49,12 +48,12 @@ const MOOD: Record<StarState, { spin: number; r: number; light: number }> = {
 };
 const FRAMES = 49, FRAME = 360, COLUMNS = 7, TAU = Math.PI * 2;
 const ORBITS = [{ t: -.42, k: .3, R: .6 }, { t: .62, k: .24, R: .67 }, { t: .08, k: .15, R: .78 }];
-/** Distância de cada marco do trajeto: mais juntos perto de quem olha. */
-const MARKS = (() => { const a: number[] = []; let y = -10; while (y < 285) { a.push(y); y += 1 + Math.max(0, y) * .012; } return a; })();
 /** Lado do canvas da estrela, em raios: cabe o brilho em volta. */
 const STAR_SIDE = 4.4;
 /** Estrela do cabeçalho: raio e alcance do brilho dentro da faixa de 52 px. */
 const DOCKED = 24, BAR = 26;
+/** Quanto da imagem é o céu a mais, acima da paisagem da entrada. */
+const SEA_TOP = { v: EXTRA_SKY.v / (1 + EXTRA_SKY.v), h: EXTRA_SKY.h / (1 + EXTRA_SKY.h) };
 
 const smooth = (n: number) => n * n * (3 - 2 * n);
 const clamp = (n: number, a = 0, b = 1) => Math.min(b, Math.max(a, n));
@@ -64,37 +63,29 @@ function glow(color: string, middle: string) {
   r.addColorStop(0, middle); r.addColorStop(.16, at(".75")); r.addColorStop(.42, at(".16")); r.addColorStop(1, at("0"));
   g.fillStyle = r; g.fillRect(0, 0, 64, 64); return canvas;
 }
-function pointAt(points: LanePoint[], y: number): LanePoint {
-  let lo = 0, hi = MARKS.length - 1;
-  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (MARKS[m] <= y) lo = m; else hi = m; }
-  const f = clamp((y - MARKS[lo]) / (MARKS[hi] - MARKS[lo])), a = points[lo], b = points[hi];
-  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] && b[3]];
-}
+const pointAt = (points: LanePoint[], metre: number) => points[Math.round(clamp(metre, FIRST, LAST)) - FIRST];
 
 export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse: boolean; onPin: (at: [number, number] | null) => void }) {
   const { land, dark } = nodes, { calm, coarse } = options;
   const road = nodes.road.getContext("2d")!, crystal = nodes.star.getContext("2d")!;
-  const plates = [...land.children] as HTMLImageElement[];
+  const still = land.firstElementChild as HTMLImageElement;
   const sprites: { cyan?: ImageBitmap; amber?: ImageBitmap; cyan1?: ImageBitmap; amber1?: ImageBitmap } = {};
   window.clearTimeout(release); scenes++;
   const G = { cy: glow("60,240,226", "#fff"), wa: glow("255,160,50", "#fff6e2"), wh: glow("214,240,255", "#fff") };
   const dust = Array.from({ length: coarse ? 96 : 150 }, (_, i) => ({ o: i % 3, a: Math.random() * TAU, r: 1 + (Math.random() ** 2 - .3) * .09, s: .4 + Math.random() ** 3 * 1.7, v: .8 + Math.random() * .5, b: .25 + Math.random() * .75 }));
 
   let mode: "v" | "h" = "v", W = 0, H = 0, state: StarState = "ok", since = 0, warm = 0, light = .5, spin = 0, camera: Camera = "home", scroll = 0;
-  let dock = 0, veil = 1, lookX = 0, lookY = 0, px = 0, py = 0, cam: number[] | null = null, idle = false, last = 0, raf = 0, alive = true, paused = true, shown = "";
+  let dock = 0, veil = 1, lookX = 0, lookY = 0, px = 0, py = 0, cam: number[] | null = null, idle = false, last = 0, raf = 0, alive = true, paused = true, away = true, shown = "";
   let sparks: { p: number; q: LanePoint; b: number }[] = [];
   /** Onde a estrela mora: no início da página e, encolhida, ao lado do título. */
   let swing = 0, placed = false, faded = "";
   let nest: Box | null = null, slot: [number, number] | null = null, edge = 1e5;
   /** 0 = acabamento completo; sobe quando os quadros atrasam. */
-  let rung = coarse ? 1 : 0, late = 0, seen = 0, idleLane = 40, starBacking = 0;
+  let rung = coarse ? 1 : 0, late = 0, seen = 0, idleLane = -1, starBacking = 0;
   /** Rolagem em curso: o que já está pintado só acompanha a página; o redesenho vem em um a cada três quadros. */
   let rolledAt = -1e9, turn = 0, paintedY = 0;
-  /** Tráfego 3D: a página abre com a imagem dele; ao vivo, ele entra por cima no mesmo instante e segue dali. Num aparelho que não dá conta, a imagem fica. É devolvido quando ela sai da frente. */
-  let fleet: BorrowedTraffic | null = null, fleetFrom = 0, fleetY = 0, fleetSeen = 0;
-  const clock = trafficClock(), parked = land.querySelector<HTMLImageElement>(".iw-frota");
-  const park = () => { if (!parked) return; const { src, box } = TRAFFIC_STILL[mode]; if (parked.getAttribute("src") !== src) parked.src = src; (["left", "top", "width", "height"] as const).forEach((side, i) => { parked.style[side] = `${(box[i] * 100).toFixed(4)}%`; }); fleetSeen = 0; clock.reset(); };
-  const hide = (on: boolean) => { if (parked && parked.hidden !== on) parked.hidden = on; };
+  /** A paisagem viva, emprestada da entrada enquanto esta página está à vista. */
+  let sea: BorrowedSea | null = null, told = "", glowing = "", drawnRoad = false;
   const pixels = coarse ? 1.05e6 : 2.6e6;
   const density = () => Math.min(devicePixelRatio || 1, [2, 1.5, 1, 1][rung]);
 
@@ -102,40 +93,36 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
   const askAmber = () => {
     if (amberAsked) return; amberAsked = true;
     void first("ambar").then((b) => { if (alive) { sprites.amber1 = b; paintOnce(); } return sheet("ambar"); }).then((b) => { if (alive) { sprites.amber = b; paintOnce(); } });
-    plates[1].src = `${BASE}bg-${mode}-ambar.webp`;
   };
-  /** O relevo é uma camada só: mudar a opacidade de uma das fotos redesenha a camada inteira. Por isso a luz anda em degraus, e não a cada
-   *  quadro: o redesenho contínuo do fundo tomava a vez (e a memória gráfica) dos cartões, que apareciam pela metade. A respiração da luz
-   *  fica no brilho da estrela, que tem canvas próprio. */
-  const fade = (n: 1 | 2, value: number) => { const step = (Math.round(clamp(value) * 20) / 20).toFixed(2); if (plates[n].style.opacity !== step) plates[n].style.opacity = step; };
-  /** Com o cenário aberto, o rascunho de baixo sai: seria mais uma tela inteira guardada sem aparecer. */
-  const opened = () => { land.parentElement!.toggleAttribute("data-lit", plates[0].complete && plates[0].naturalWidth > 0); };
-  plates[0].addEventListener("load", opened);
-  const dress = () => { land.parentElement!.removeAttribute("data-lit"); park(); plates[0].src = `${BASE}bg-${mode}-luz.webp`; plates[2].src = `${BASE}bg-${mode}-base.webp`; if (amberAsked) plates[1].src = `${BASE}bg-${mode}-ambar.webp`; };
+  /** Com o cenário aberto, a cor de espera de baixo sai: seria mais uma tela inteira guardada sem aparecer. */
+  const opened = () => { land.parentElement!.toggleAttribute("data-lit", still.complete && still.naturalWidth > 0); };
+  still.addEventListener("load", opened);
+  const dress = () => { const src = stillOf(mode); if (still.getAttribute("src") !== src) { land.parentElement!.removeAttribute("data-lit"); still.src = src; } land.parentElement!.dataset.hora = src.slice(src.lastIndexOf("-") + 1, -5); };
+  /** Mais pontos no computador; no celular ela é fundo, a metade dos quadros, e o resto da placa fica para os cartões. */
+  const fitSea = () => { const L = lay([1, .5, .5, 0]); sea?.fit(mode, L.w, L.h, coarse ? 1.15e6 : 2.3e6, coarse ? 2 : 1); };
 
   function lay(c: number[], z = c[0], down = 0) {
-    const ratio = RATIO[mode], bw = Math.max(W, H * ratio) * 1.035, bh = bw / ratio;
+    const ratio = SCENE_MAP[mode].ratio, bw = Math.max(W, H * ratio) * 1.035, bh = bw / ratio;
     return { x: Math.min(0, Math.max(W - bw * z, W / 2 - bw * z * (.5 + ((c[1] - .5) * (z - 1)) / z))), y: Math.min(0, -(bh * z - H) * (z > 1.05 ? c[2] : .32) - down), w: bw * z, h: bh * z, z };
   }
   type View = ReturnType<typeof lay>;
-  const starOf = (V: View): [number, number] => { const s = SCENE_MAP[mode].star; return [V.x + s[0] * V.w, V.y + (1 - s[1]) * V.h]; };
-  /** O clarão da serra acompanha a estrela: a cena desce (ou sobe) até ele ficar atrás dela. */
-  const align = (V: View) => { if (!nest || camera !== "home") return 0; return clamp(nest.y + nest.h / 2 - starOf(V)[1], -(V.h + V.y - H), Math.min(-V.y, mode === "v" ? 150 : 90)); };
+  /** A estrela mora no céu, a uma altura certa do horizonte: a cena desce (ou sobe) para isso. */
+  const align = (V: View) => { if (!nest || camera !== "home") return 0; const { horizon, rise } = SCENE_MAP[mode]; return clamp(nest.y + nest.h / 2 + rise * H - (V.y + horizon * V.h), -(V.h + V.y - H), Math.min(-V.y, mode === "v" ? 150 : 90)); };
 
   function resize() {
     W = nodes.road.clientWidth; H = nodes.road.clientHeight; if (!W || !H) return;
     const L = lay([1, .5, .5, 0]), d = density();
     land.style.width = L.w + "px"; land.style.height = L.h + "px";
-    nodes.road.width = Math.round(W * d); nodes.road.height = Math.round(H * d); starBacking = 0;
-    findShoulder();
+    nodes.road.width = Math.round(W * d); nodes.road.height = Math.round(H * d); starBacking = 0; told = "";
+    findShoulder(); fitSea();
   }
   /** Ponto do acostamento à vista entre a estrela e o texto: é onde pisca quem está parado. */
   function findShoulder() {
     const V = lay(CAMS[mode].home); V.y += align(V); const ok: number[] = [], end = nest ? nest.y + nest.h : H * .45;
-    for (let y = 8; y < 120; y += .5) {
-      const p = pointAt(SCENE_MAP[mode].paths[0], y); if (!p[3]) continue;
+    for (let y = FIRST; y <= LAST; y++) {
+      const p = pointAt(SCENE_MAP[mode].shoulder, y); if (!p[3]) continue;
       const X = V.x + p[0] * V.w, Y = V.y + p[1] * V.h;
-      if (mode === "v" ? Y > end - 28 && Y < end + 4 && X > 20 && X < W * .72 : nest && X > nest.x + nest.w + 24 && X < Math.min(nest.x + nest.w + 190, edge - 170) && Y > 230 && Y < H - 120) ok.push(y);
+      if (mode === "v" ? Y > end - 34 && Y < end + 10 && X > 20 && X < W * .9 : nest && X > nest.x + nest.w * .5 && X < edge - 60 && Y > H * .42 && Y < H - 110) ok.push(y);
     }
     idleLane = ok.length ? ok[Math.floor(ok.length * .3)] : -1;
   }
@@ -176,8 +163,8 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
   /** O aviso de quem parou: fica no acostamento, fora das faixas do tráfego. */
   function alert(V: View, t: number) {
     if (!idle || idleLane < 0) return null;
-    const p = pointAt(SCENE_MAP[mode].paths[0], idleLane), q = pointAt(SCENE_MAP[mode].paths[1], idleLane); if (!p[3]) return null;
-    const X = V.x + (p[0] + (p[0] - q[0]) * .45) * V.w, Y = V.y + (p[1] + (p[1] - q[1]) * .45) * V.h, m = p[2] * (mode === "v" ? (31 / 36) * V.h : (30 / 36) * V.w), b = calm || Math.sin(t * 5) > -.15 ? 1 : .22;
+    const p = pointAt(SCENE_MAP[mode].shoulder, idleLane);
+    const X = V.x + p[0] * V.w, Y = V.y + p[1] * V.h, m = p[2] * V.w, b = calm || Math.sin(t * 5) > -.15 ? 1 : .22;
     road.globalCompositeOperation = "lighter";
     for (const s of [-.8, .8]) dot(road, G.wa, X + s * m, Y, Math.max(3.4, m), b * veil); dot(road, G.wa, X, Y, Math.max(16, m * 5), (.34 * b + .1) * veil);
     road.globalCompositeOperation = "source-over"; road.globalAlpha = 1; return [X, Y] as [number, number];
@@ -192,20 +179,13 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
     V.y += align(V) - down; V.x = Math.min(0, Math.max(W - V.w, V.x + px * 7)); V.y = Math.max(H - V.h, V.y + py * 5);
     const flick = light + (state === "done" ? .3 * Math.exp(-(t - since) * 2.5) : 0);
     land.style.transform = `translate3d(${V.x.toFixed(2)}px,${V.y.toFixed(2)}px,0) scale(${V.z.toFixed(4)})`;
-    fade(1, sprites.amber || sprites.amber1 || calm ? warm : 0); fade(2, 1 - flick);
     const shade = Math.min(.72, cam[3] + clamp(scroll / 260) * .42); dark.style.opacity = (shade * .9).toFixed(3); veil = 1 - shade * .75;
 
     const rolling = !calm && performance.now() - rolledAt < 140, paint = !rolling || ++turn % 3 === 0 || sparks.length > 0 || state === "run";
     let pin: [number, number] | null = null;
-    if (fleet?.state === "off") hide(false); else if (fleet?.state === "wait" && fleetSeen) park();
-    if (fleet && t * 1000 >= fleetFrom) {
-      const now = performance.now(), whole = fleetSeen > 0 && now - fleetSeen > APPEAR;
-      const k = Math.min(density(), Math.sqrt(pixels / (W * H))) * [1, 1, .8, .62][rung];
-      if (paint && fleet.draw(land, { mode, w: W, h: H, k, land: [V.x, V.y, V.w, V.h], lum: .72 + .28 * clamp(flick), t: clock.now(mode, rolling ? dt * 3 : dt, whole && !calm), star: .5 * light * (1 - warm) }, calm || whole)) { fleetY = V.y; fleetSeen ||= now; }
-      else fleet.slide(V.y - fleetY);
-      hide(fleet.state !== "off" && (whole || calm && fleetSeen > 0));
-    }
-    if (paint) {
+    const busy = idle && idleLane >= 0 || sparks.length > 0 || state === "run";
+    if (busy !== drawnRoad) { drawnRoad = busy; nodes.road.style.visibility = busy ? "" : "hidden"; }
+    if (paint && busy) {
       const d = nodes.road.width / W; road.setTransform(d, 0, 0, d, 0, 0); road.clearRect(0, 0, W, H);
       pin = alert(V, t); paintedY = V.y;
     }
@@ -216,7 +196,7 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
     const small = dock >= .5, at = small ? slot : nest && [nest.x + nest.w / 2, nest.y + nest.h / 2], part = smooth(small ? dock * 2 - 1 : 1 - dock * 2);
     const big = nest ? Math.min(nest.w * .32, nest.h * .52, mode === "v" ? 128 : 142) : DOCKED, base = small ? DOCKED : big, R = base * (.72 + .28 * part);
     const X = (at ? at[0] : 0) - (small ? 0 : px * 5), Y = (at ? at[1] : 0) - (small ? 0 : py * 4), alpha = at ? part.toFixed(3) : "0"; if (alpha !== faded) { faded = alpha; nodes.star.parentElement!.style.opacity = alpha; }
-    if (state === "run" && !calm && camera === "home" && sparks.length < (coarse ? 30 : 60) && Math.random() < .75) { const q = pointAt(SCENE_MAP[mode].paths[Math.random() < .5 ? 0 : 1], 6 + Math.random() * 70); if (q[3]) sparks.push({ p: 0, q, b: (Math.random() - .5) * 90 }); }
+    if (state === "run" && !calm && camera === "home" && sparks.length < (coarse ? 30 : 60) && Math.random() < .75) { const q = pointAt(SCENE_MAP[mode].lane, 30 + Math.random() * 130); if (q[3]) sparks.push({ p: 0, q, b: (Math.random() - .5) * 90 }); }
     if (sparks.length) {
       road.globalCompositeOperation = "lighter";
       sparks = sparks.filter((k) => { k.p += dt * 1.05; const u = smooth(Math.min(1, k.p)), Ex = V.x + k.q[0] * V.w, Ey = V.y + k.q[1] * V.h; for (let n = 0; n < 5; n++) { const v = Math.max(0, u - n * .022); dot(road, G.cy, X + (Ex - X) * v + Math.sin(v * 3.14) * k.b, Y + (Ey - Y) * v, 4.2 - n * .6, (1 - n / 5) * .8); } if (k.p >= 1) dot(road, G.cy, Ex, Ey, 20, .7); return k.p < 1; });
@@ -227,6 +207,12 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
     const resized = backing !== starBacking;
     if (resized) { nodes.star.width = nodes.star.height = starBacking = backing; nodes.star.style.width = nodes.star.style.height = side + "px"; }
     nodes.star.style.transform = `translate3d(${(X - side / 2).toFixed(2)}px,${(Y - side / 2).toFixed(2)}px,0) scale(${(R / base).toFixed(4)})`;
+    if (sea) {
+      // O clarão dela na mata e no mar, e o pedaço da paisagem que a tela mostra: a linha separada só é avisada do que mudou.
+      const big = Math.min(W, V.w), lit = small ? 0 : 1.15 * flick * part, light = [(X - V.x) / V.z, (Y - V.y) / V.z - SEA_TOP[mode] * V.h / V.z, mode === "v" ? 210 : 330, lit], now = [...light.map((n, i) => Math.round(i === 3 ? n * 20 : n / 4)), Math.round(warm * 12)].join();
+      if (now !== glowing) { glowing = now; sea.star(light, warm); }
+      const see = [(-V.x) / V.w, (-V.y) / V.h, (big - V.x) / V.w, (H - V.y) / V.h].map((n, i) => clamp(Math.round((n + (i < 2 ? -.05 : .05)) * 25) / 25)), where = see.join(); if (where !== told) { told = where; sea.look(see); }
+    }
     const layer = small ? "top" : "back"; if (layer !== shown) { shown = layer; nodes.star.parentElement!.dataset.layer = layer; }
     if (!paint && !resized) return;
     const k = backing / side; crystal.setTransform(k, 0, 0, k, 0, 0); crystal.clearRect(0, 0, side, side); drawStar(crystal, side / 2, base, t, !small);
@@ -251,7 +237,8 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
   const paintOnce = () => { if (alive && !raf && W) draw(calm ? 3 : performance.now() / 1000, .03); };
   const sync = () => {
     const run = alive && !paused && !document.hidden;
-    if (run && !fleet) { fleet = borrowTraffic(); fleetFrom = calm ? 0 : performance.now() + (fleet.state === "on" ? 0 : 280); } else if (!run && fleet) { fleet.giveBack(); fleet = null; }
+    if (away || !alive) { sea?.giveBack(); sea = null; } else if (!sea && !calm) { told = glowing = ""; sea = borrowSea(land, (live) => { told = glowing = ""; land.toggleAttribute("data-viva", live); }); if (W) fitSea(); }
+    sea?.run(run);
     if (run && !raf) { last = lastFrame = 0; raf = requestAnimationFrame(frame); } else if (!run && raf) { cancelAnimationFrame(raf); raf = 0; }
   };
   document.addEventListener("visibilitychange", sync);
@@ -260,7 +247,7 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
 
   return {
     place(next: { mode: "v" | "h"; nest: Box | null; slot: [number, number] | null; edge?: number }) {
-      const turned = next.mode !== mode || !plates[0].src; mode = next.mode; nest = next.nest && next.nest.w > 0 && next.nest.h > 0 ? next.nest : null; slot = next.slot; edge = next.edge ?? 1e5;
+      const turned = next.mode !== mode || !still.getAttribute("src"); mode = next.mode; nest = next.nest && next.nest.w > 0 && next.nest.h > 0 ? next.nest : null; slot = next.slot; edge = next.edge ?? 1e5;
       if (turned) { cam = null; dress(); }
       resize(); paintOnce();
     },
@@ -268,11 +255,12 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
     camera(next: Camera) { camera = next; },
     scroll(y: number) { if (y !== scroll) rolledAt = performance.now(); scroll = y; },
     look(x: number, y: number) { lookX = x; lookY = y; },
-    pause(on: boolean) { paused = on; sync(); },
+    /** `gone`: outra página tomou a tela; senão, só uma folha por cima. */
+    pause(on: boolean, gone = on) { paused = on; if (away && !gone) dress(); away = gone; sync(); },
     lights(list: Light[]) {
       idle = list.some((p) => p.stopped);
     },
-    destroy() { alive = false; sync(); plates[0].removeEventListener("load", opened); document.removeEventListener("visibilitychange", sync); if (!--scenes) release = window.setTimeout(() => { for (const tint of ["ciano", "ambar"]) { const name = `estrela-${tint}.webp`; void art.get(name)?.then((b) => b?.close()); art.delete(name); } }, 60_000); nodes.road.width = nodes.star.width = 0; },
+    destroy() { alive = false; sync(); still.removeEventListener("load", opened); document.removeEventListener("visibilitychange", sync); if (!--scenes) release = window.setTimeout(() => { for (const tint of ["ciano", "ambar"]) { const name = `estrela-${tint}.webp`; void art.get(name)?.then((b) => b?.close()); art.delete(name); } }, 60_000); nodes.road.width = nodes.star.width = 0; },
   };
 }
 export type Scene = ReturnType<typeof createScene>;

@@ -12,6 +12,8 @@ import { CachedImage } from "../../common/CachedImage";
 import { ModalPortal } from "../../ui/ModalPortal";
 import type { GuideFormat } from "../guide/stage";
 import { cardDesktop, loadCardPhoto, loadStar, paintCard, shareCard, type ArrivalCard } from "./arrivalCard";
+import type { Incoming } from "../../../lib/incomingOperation";
+import { IncomingTicket } from "./IncomingTicket";
 import { createArrivalStage, type ArrivalScreen, type ArrivalStage } from "./arrivalStage";
 
 /** Foto já resolvida por quem abre (prévia e testes). `null`: ainda procurando; vazio: sem foto. */
@@ -20,6 +22,8 @@ export type OperationArrivalProps = {
   data: OperationResultData; vehicle?: VehiclePhotoIdentity | null; companyId?: string; photo?: ArrivalPhoto; driverName?: string;
   /** Devolve `false` quando o pedido não foi enviado. */
   onRequestNewJob?: () => void | boolean | Promise<void | boolean>; onClose: () => void;
+  /** A próxima operação da fila, quando existe: ocupa o lugar do pedido manual. */
+  incoming?: Incoming;
 };
 /** Até 24 entregas, um trecho para cada, como na barra do Trabalho atual. */
 const MAX_SEGMENTS = 24;
@@ -62,7 +66,7 @@ function OwnPhoto(props: OperationArrivalProps) {
   return <Arrival {...props} photo={{ src: own.src || (none ? "" : null), frames: own.frames }} />;
 }
 
-function Arrival({ data, photo, driverName = "", onRequestNewJob, onClose }: OperationArrivalProps & { photo: ArrivalPhoto }) {
+function Arrival({ data, photo, driverName = "", onRequestNewJob, incoming, onClose }: OperationArrivalProps & { photo: ArrivalPhoto }) {
   const root = React.useRef<HTMLDivElement>(null), inner = React.useRef<HTMLDivElement>(null), star = React.useRef<HTMLImageElement>(null), stage = React.useRef<ArrivalStage | null>(null);
   const size = useSize(), { format, w, h, z, safe } = size, { theme } = useTheme();
   const late = data.isAtrasado, dated = data.hasDeadline !== false, trips = React.useMemo(() => data.trips || [], [data.trips]), best = React.useMemo(() => bestTrip(trips), [trips]);
@@ -105,12 +109,16 @@ function Arrival({ data, photo, driverName = "", onRequestNewJob, onClose }: Ope
   const held = React.useRef(false);
   const release = () => { if (held.current) { held.current = false; stage.current?.hold(null); } };
   const card = { square, showMoney, showName };
+  const arrived = incoming?.state === "ready" ? incoming.key : "";
+  // A estrela reage no instante em que a operação chega.
+  React.useEffect(() => { if (arrived) stage.current?.cheer(); }, [arrived]);
+  const ticket = incoming && <IncomingTicket star={guideStar} data={incoming} onNote={setNote} />;
 
   return <ModalPortal label="Operação finalizada!" onClose={back}>
-    <div ref={root} className="nvu-ch" data-format={format} data-tela={screen} data-late={late || undefined} data-testid="operation-result" data-nvu-swipe-ignore=""
+    <div ref={root} className="nvu-ch" data-format={format} data-tela={screen} data-late={late || undefined} data-nova={arrived ? "" : undefined} data-testid="operation-result" data-nvu-swipe-ignore=""
       style={{ "--st": `${safe[0]}px`, "--sr": `${safe[1]}px`, "--sb": `${safe[2]}px`, "--sl": `${safe[3]}px` } as React.CSSProperties}
       onClickCapture={event => { if (stage.current?.skip()) { event.stopPropagation(); event.preventDefault(); } }}
-      onPointerDown={event => { if (screen !== "fim" || (event.target as Element).closest(".ch-bl, button")) return; held.current = Boolean(stage.current?.hold(point(event))); if (held.current) event.currentTarget.setPointerCapture(event.pointerId); }}
+      onPointerDown={event => { if (screen !== "fim" || (event.target as Element).closest(".ch-bl, .ch-lado, button")) return; held.current = Boolean(stage.current?.hold(point(event))); if (held.current) event.currentTarget.setPointerCapture(event.pointerId); }}
       onPointerMove={event => { if (held.current) stage.current?.hold(point(event)); }} onPointerUp={release} onPointerCancel={release}>
       {flat && photo.src ? <div className="ch-plano" aria-hidden="true"><CachedImage src={photo.src} alt="" onLoad={event => stage.current?.shape(event.currentTarget.naturalWidth / event.currentTarget.naturalHeight)} /></div> : null}
       <div ref={inner} className="ch-in" style={{ width: w, height: h, transform: `scale(${z})` }}>
@@ -132,11 +140,12 @@ function Arrival({ data, photo, driverName = "", onRequestNewJob, onClose }: Ope
               {dated && hasTime(data.tempoRestante) && <div className="ch-dif"><dt>{late ? "Atraso" : "Sobrou"}</dt><dd>{data.tempoRestante}</dd></div>}
             </dl>
             <div className="ch-ac ch-ap" style={{ "--d": ".38s" } as React.CSSProperties}>
-              {onRequestNewJob && <button type="button" className="ch-go" disabled={Boolean(sent)} aria-busy={sent === "busy"} onClick={() => void request()}>{sent === "done" ? <Check aria-hidden="true" /> : <Navigation aria-hidden="true" />}{sent === "done" ? "Pedido enviado à empresa" : sent === "busy" ? "Enviando…" : "Solicitar Novo Trabalho"}</button>}
+              {ticket ? format === "v" && ticket : onRequestNewJob && <button type="button" className="ch-go" disabled={Boolean(sent)} aria-busy={sent === "busy"} onClick={() => void request()}>{sent === "done" ? <Check aria-hidden="true" /> : <Navigation aria-hidden="true" />}{sent === "done" ? "Pedido enviado à empresa" : sent === "busy" ? "Enviando…" : "Solicitar Novo Trabalho"}</button>}
               {trips.length > 0 && <button type="button" className="ch-li" onClick={() => setScreen("viagens")}><Route aria-hidden="true" />Ver viagens</button>}
               <button type="button" className="ch-li" onClick={() => setScreen("cartao")}><Upload aria-hidden="true" />Compartilhar</button>
             </div>
           </div>
+          {format !== "v" && ticket && <div className="ch-lado ch-ap" style={{ "--d": ".3s" } as React.CSSProperties}>{ticket}</div>}
         </div>
         {screen === "viagens" && <section className="ch-tela ch-viagens" aria-label="Viagens da operação">
           <Top title="Viagens" onBack={back} />

@@ -289,7 +289,7 @@ test("Pagamentos (empresa): descrição curta sem repetir texto e foto do motori
   // Valor por viagem e prazo agora ficam nas informações da operação (folha), não numa linha do card.
   assert.match(sheet, /label: "Por viagem", value: formatMoney\(money\.perTrip\)/); assert.match(sheet, /label: "Prazo", value: termText\(campaign\)/); assert.doesNotMatch(page, /por viagem<\/span>/);
   assert.match(page, /<DriverPhotosContext\.Provider value=\{photos\}>/); assert.match(page, /<DriverAvatar id=\{offer\.driverId\}/);
-  assert.equal((payroll.match(/<DriverAvatar /g) || []).length >= 3, true, "folha, em andamento, prontos e detalhe"); assert.doesNotMatch(payroll, /initials\(/);
+  assert.equal(((payroll + readFileSync("src/components/rewards/DriverBalanceCard.tsx", "utf8")).match(/<DriverAvatar /g) || []).length >= 3, true, "saldo por motorista, transferências e detalhe"); assert.doesNotMatch(payroll, /initials\(/);
   assert.match(avatar, /<StableImage src=\{photo\}/); assert.match(avatar, /initials\(name\)/, "sem foto, iniciais");
 });
 test("Desempenho: escutas do motorista compartilhadas (uma por motorista), painel sem refazer a tela e Portal sem baixar a Central ao abrir", () => {

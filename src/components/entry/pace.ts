@@ -3,12 +3,14 @@
  * tempo de cada um vem do quadro da tela, não da hora em que o código rodou. Conta pura, sem página.
  */
 export function createPace() {
-  let seen = 0, last = 0, beat = 1000 / 60, gaps: number[] = [], due = 0, late = 0, bad = 0, slow = 1, cost = 0;
+  let seen = 0, last = 0, beat = 1000 / 60, gaps: number[] = [], due = 0, late = 0, bad = 0, slow = 1, least = 1, cost = 0;
   /** Quantos quadros da tela entre dois desenhos: 60 por segundo em telas de 60 e 120 Hz; na de 90, 90 se a placa der conta com folga. */
-  const step = () => { let n = Math.max(1, Math.floor(1000 / 60 / beat + .25)); if (slow === 1 && cost > n * beat * .65) n++; return n * slow; };
+  const step = () => { let n = Math.max(1, Math.floor(1000 / 60 / beat + .25)); if (slow === 1 && cost > n * beat * .65) n++; return n * Math.max(slow, least); };
   return {
     /** `spent`: o que um desenho custa à placa (ms); `every`: 1 todos os quadros do compasso, 2 metade, 3 um terço. */
     set(spent: number, every: number) { cost = spent; slow = every; },
+    /** O mais depressa que interessa a esta tela: 1 o compasso inteiro, 2 metade (a paisagem só de fundo). */
+    atMost(every: number) { least = every; },
     start(at: number) { seen = last = at; due = late = bad = 0; },
     /** `queue`: desenhos que a placa ainda não terminou. Devolve os segundos a avançar, ou 0: este quadro não é de desenho. */
     tick(at: number, queue: number): number {

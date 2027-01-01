@@ -7,6 +7,7 @@ import path from "node:path";
 import { build } from "esbuild";
 import { chromium } from "playwright";
 import { dragRow } from "./lib/drag-row.mjs";
+import { viteWorker } from "./lib/vite-worker.mjs";
 
 const root = process.cwd(), shots = process.env.NVU_SHOTS;
 if (shots) await fs.mkdir(shots, { recursive: true });
@@ -64,13 +65,14 @@ let settings={companyId:"dc",schemaVersion:1,revision:3,vehicleIds:null,driverVe
 settings.revision+=window.__newRevision||0;let assets=0;
 const items=contracts.slice(0,MAIN).map((c,i)=>({...c,queueId:"f1",position:i,state:i===0?"done":i===1?"current":"pending"}));
 const api={scopeKey:JSON.stringify(["admin","dc",driver?"driver":"admin"]),...(driver?{view:{companyId:"dc",driverId:"admin",queues:[{id:"f1",name:"Missão 01",state:"active",count:6,done:1},{id:"f3",name:"Operação padrão",state:"active",count:2,done:1}],items:[...items,...contracts.filter(c=>c.sequenceId==="f3").map((c,i)=>({...c,queueId:"f3",position:i,state:i?"pending":"done"}))],vehicles:[],next:null,currentJob:{id:"t0",contractId:"c1",status:"active"},reason:"running"},fresh:true,loading:false}:{}),loadPreparation:async()=>({ready:true,enabled:true}),
- loadCatalog:async()=>(await new Promise(r=>setTimeout(r,window.__catalogDelay||0)),{...(edit?{missionEditVersion:1,tripRewardsVersion:1}:{}),settings,configRevision:settings.revision,companyId:"dc",folders,drivers:users.slice(1).map(u=>({id:u.id,name:u.name})),vehicles:vehicles.map(({id,name})=>({id,name})),trailers,contracts}),
+ loadCatalog:async()=>(await new Promise(r=>setTimeout(r,window.__catalogDelay||0)),{...(edit?{missionEditVersion:1,tripRewardsVersion:1,driverOrderVersion:1}:{}),settings,configRevision:settings.revision,companyId:"dc",folders,drivers:users.slice(1).map(u=>({id:u.id,name:u.name})),vehicles:vehicles.map(({id,name})=>({id,name})),trailers,contracts}),
  loadProgress:async id=>{if(direct&&id!=="d0")return {driverId:id,viewToken:"v",currentJob:null,reason:"ok",queues:[],intelligence:{cycle:1,closed:false},items:[]};const done=[2,4,0,6][Number(id.slice(1))];return {driverId:id,viewToken:"v",currentJob:done<6?{id:"j1"}:null,reason:id==="d2"?"review":"ok",queues:[{id:"f1",name:"Missão 01",state:"active",count:6,done},{id:"q0",name:"Extras",state:"active",count:3,done:1}],
   intelligence:{cycle:1,kind:"carreta",missionName:"Missão 01",closed:false,choice:{ids:["v1","v2"],current:"v1",count:1,minimum:3,locked:done<4,lastJob:null}},items:contracts.slice(0,MAIN).map((c,i)=>({...c,queueId:"f1",folderName:"Missão 01",position:i,state:i<done?"done":i===done?"current":"pending"}))};},
  save:async input=>{(window.__actions||=[]).push(input);if(input.action==="newModel"){const id="x"+(++assets);if(input.asset==="trailer")trailers.push({id,name:input.name,companyId:"dc"});else vehicles=[...vehicles,{id,name:input.name,companyId:"dc",status:"available"}];publish();}if(window.__refuse){window.__refuse=false;throw new Error("A configuração mudou.");}
  if(input.expectedRevision!==settings.revision)throw new Error("revisão antiga "+input.expectedRevision+" x "+settings.revision);
  let queues=settings.queues;if(input.action==="saveQueue"){const own=contracts.filter(c=>c.sequenceId===input.queue.folderId).map(c=>c.id);if([...own].sort().join()!==[...input.queue.orderIds].sort().join())throw new Error("As operações da pasta mudaram: "+own+" x "+input.queue.orderIds);}
  if(input.action==="missionEdit"){queues=queues.map(q=>q.id!==input.queueId?q:{...q,...(input.audience?{audience:input.audience,driverIds:input.driverIds}:{}),mission:{...q.mission,...(input.newcomers!==undefined?{newcomers:input.newcomers}:{}),fleet:{...q.mission.fleet,...input.fleet}}});if(input.repeat!==undefined)settings={...settings,plan:{...settings.plan,repeat:input.repeat}};}
+ if(input.action==="driverOrder"){const rest=(settings.driverOrders||[]).filter(x=>x.driverId!==input.driverId),all=contracts.filter(c=>["f1","f2","f3"].includes(c.sequenceId)).map(c=>c.id);if(!input.useDefault&&input.orderIds.some(id=>!all.includes(id)))throw new Error("As operações mudaram.");settings={...settings,driverOrders:input.useDefault?rest:[...rest,{driverId:input.driverId,queueIds:input.queueIds,orderIds:input.orderIds}]};}
  if(input.action==="setState")queues=queues.map(q=>q.id===input.queueId?{...q,state:input.state}:q);if(input.action==="saveQueue")queues=queues.map(q=>q.id===input.queue.folderId?{...q,...input.queue}:q);if(input.action==="reorderQueues")queues=input.queueIds.map(id=>queues.find(q=>q.id===id));if(input.action==="missionFleet")queues=queues.map(q=>q.id===input.queueId?{...q,mission:{...q.mission,fleet:input.fleet}}:q);
  if(input.action==="missionReward")queues=queues.map(q=>q.id!==input.queueId?q:q.mission?{...q,mission:{...q.mission,rewards:{...q.mission.rewards,[input.contractId]:input.pay}}}:{...q,rewards:{...q.rewards,[input.contractId]:input.pay}});if(input.action==="jobReward"){Object.assign(jobs.find(j=>j.id===input.jobId),{tripReward:input.pay});publish();}
  settings={...settings,queues,revision:settings.revision+1};return {settings};}};
@@ -97,7 +99,7 @@ const Go=()=>{window.__go=useNavigate();return null;};
 createRoot(document.getElementById("root")).render(<MemoryRouter initialEntries={[q.get("at")==="fleet"?{pathname:"/admin/fleet",state:{activeTab:"fleet",activeFleetTab:"vehicles"}}:q.get("role")==="driver"?"/driver/assistente":"/admin/assistente"]}><DesktopFrame pathname="/admin"/><Toaster position="top-right" richColors/><Go/><Routes><Route path="/driver" element={<DriverLayout/>}><Route path="assistente" element={<AssistantPage/>}/></Route><Route path="/admin" element={<AdminLayout/>}><Route path="fleet" element={<Fleet/>}/><Route path="assistente" element={<AssistantPage/>}/><Route path="*" element={<div>Destino</div>}/></Route></Routes></MemoryRouter>);` },
   bundle: true, write: false, outfile: "x.js", format: "iife", platform: "browser", jsx: "automatic", loader: { ".css": "empty" },
   define: { "process.env.NODE_ENV": '"test"', "import.meta.env.BASE_URL": '"/"', "import.meta.env.PROD": "false", "import.meta.env.DEV": "false", "import.meta.env": "{}" },
-  plugins: [{ name: "adapters", setup(b) {
+  plugins: [viteWorker, { name: "adapters", setup(b) {
     b.onResolve({ filter: /^firebase\/firestore$/ }, () => ({ path: "firestore", namespace: "stub" }));
     b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: FIRESTORE, loader: "js" }));
     b.onResolve({ filter: /^page-fixtures$/ }, () => ({ path: "fixtures", namespace: "fixture" }));
@@ -121,7 +123,7 @@ async function open({ width, height, theme = "dark", scene = "rich", at = "", ro
     const url = new URL(route.request().url());
     if (url.hostname !== "127.0.0.1") return route.abort();
     if (/\.woff2$/.test(url.pathname)) for (const base of ["dist", "public"]) try { return await route.fulfill({ contentType: "font/woff2", body: await fs.readFile(path.join(base, url.pathname)) }); } catch { /* tenta a próxima pasta */ }
-    if (/^\/assets\/intelligence\/[\w-]+\.webp$/.test(url.pathname)) return route.fulfill({ contentType: "image/webp", body: await fs.readFile(path.join("public", url.pathname)) });
+    if (/^\/assets\/(intelligence|entry\/mar|traffic)\/[\w-]+\.(webp|bin)$/.test(url.pathname)) return route.fulfill({ contentType: url.pathname.endsWith("bin") ? "application/octet-stream" : "image/webp", body: await fs.readFile(path.join("public", url.pathname)) });
     return route.request().resourceType() === "document" ? route.fulfill({ contentType: "text/html", body: html }) : route.fulfill({ status: 404, body: "" });
   });
   await page.goto(`http://127.0.0.1:43829/?theme=${theme}&scene=${scene}&at=${at}&role=${role}&me=${me}`);
@@ -316,6 +318,9 @@ async function editing(options) {
   await section("Motoristas"); const people = page.getByRole("group", { name: "Motoristas da missão" }); await people.waitFor(); await look("72-motoristas"); await full("72-motoristas"); await people.getByRole("button", { name: /Lucas Almeida/ }).click(); await look("72-desmarcado"); await click("Desfazer"); assert.equal(await people.getByRole("button", { name: /Lucas Almeida/ }).getAttribute("aria-pressed"), "true");
   await people.getByRole("button", { name: /Lucas Almeida/ }).click(); await page.getByLabel("Buscar motorista").fill("marcos"); await people.getByRole("button", { name: /Marcos Alves/ }).click(); await click("Salvar motoristas"); await page.getByRole("button", { name: "Salvar motoristas" }).waitFor({ state: "detached" });
   const ids = complete ? (await last("missionEdit")).driverIds : (await last("saveQueue")).queue.driverIds; assert(!ids.includes("d0") && ids.includes("d13") && ids.includes("d1"), "marca e desmarca de verdade");
+  // Ninguém na missão: com o servidor novo dá para desativar todos; com o anterior, o aviso continua.
+  await click("Desativar todos"); if (complete) { await page.getByText(/^Ninguém recebe esta missão agora/).waitFor(); await look("72-ninguem"); await click("Salvar motoristas"); await page.getByRole("button", { name: "Salvar motoristas" }).waitFor({ state: "detached" }); assert.deepEqual((await last("missionEdit")).driverIds, []); await page.locator(".iw-head .nk-tag", { hasText: "Sem motoristas" }).waitFor(); await click("Ativar todos"); await click("Salvar motoristas"); await page.getByRole("button", { name: "Salvar motoristas" }).waitFor({ state: "detached" }); assert((await last("missionEdit")).driverIds.length > 10); }
+  else { await page.getByText("Marque pelo menos um motorista.").waitFor(); await click("Desfazer"); }
   await section("Planejamento"); await page.getByRole("heading", { name: "Veículos" }).waitFor(); await look("73-planejamento"); await full("73-planejamento"); const repeat = page.getByRole("switch", { name: /Repetir ao terminar/ });
   if (complete) { await repeat.click(); await page.waitForFunction(() => window.__actions.some((a) => a.repeat === true)); } else assert.equal(await repeat.count(), 0, "sem o servidor novo, a repetição não aparece");
   // Fila criada só na Central: mesmas edições, sem apagar o que é da empresa.
@@ -332,11 +337,23 @@ async function editing(options) {
   // Trabalho avulso em andamento: o valor é definido nas informações dele.
   if (complete) {
     await page.getByRole("navigation", { name: "Áreas do NVU Intelligence" }).getByRole("button", { name: "Intelligence" }).click(); await page.getByTestId("hub-team").waitFor(); const larissa = page.locator(".iw-track, .iw-person").filter({ hasText: "Larissa" }); if (!(await larissa.count())) await page.getByLabel("Buscar motorista").fill("Larissa");
-    await larissa.first().getByRole("button", { name: /Ver detalhes/ }).or(larissa.first()).first().click(); await page.getByRole("heading", { name: /^Larissa/ }).waitFor(); await page.locator(".iw-head").getByRole("button", { name: "Informações" }).click(); const info = page.getByTestId("operation-info-sheet"); await info.getByText("Sem pagamento").waitFor(); await look("76-avulsa");
+    await larissa.first().getByRole("button", { name: /Ver detalhes/ }).or(larissa.first()).first().click(); await page.getByRole("heading", { name: /^Larissa/ }).waitFor(); await page.locator(".iw-head").getByRole("button", { name: "Opções" }).click(); const info = page.getByTestId("operation-info-sheet"); await info.getByRole("button", { name: "Pagar por viagem" }).waitFor(); await look("76-avulsa");
     await info.getByRole("button", { name: "Pagar por viagem" }).click(); const sheet = page.getByRole("dialog", { name: /^Pagamentos de/ }); await sheet.getByRole("switch", { name: /Pagar por viagem/ }).click(); await sheet.locator(".cashblock input").first().fill("300"); await page.waitForTimeout(250); await look("76-avulsa-valor"); await sheet.getByRole("button", { name: "Salvar" }).click(); await sheet.waitFor({ state: "detached" });
     const sent = await last("jobReward"); assert.deepEqual([sent.jobId, sent.pay.on, sent.pay.cents], ["t12", true, 300]); await info.getByText(/R\$\s3,00/).first().waitFor(); await look("76-avulsa-paga");
   }
+  if (complete) await sequence({ page, click, look, last, options });
   await close(); console.log(`PASS edição ${tag}`);
+}
+/** Sequência de um motorista só: arrastar, salvar, ver a marca de própria e voltar à da missão. */
+async function sequence({ page, click, look, last }) {
+  const nav = page.getByRole("navigation", { name: "Áreas do NVU Intelligence" }); await page.keyboard.press("Escape"); await page.getByTestId("operation-info-sheet").waitFor({ state: "detached" });
+  const open = async (name) => { await nav.getByRole("button", { name: "Intelligence" }).click(); await page.getByTestId("hub-team").waitFor(); const row = page.locator(".iw-track, .iw-person").filter({ hasText: name }); if (!(await row.count())) await page.getByLabel("Buscar motorista").fill(name); await row.first().getByRole("button", { name: /Ver detalhes/ }).or(row.first()).first().click(); await page.getByRole("heading", { name: new RegExp("^" + name) }).waitFor(); };
+  await open("Beatriz"); await click(/^Sequência das operações/); await page.getByRole("heading", { name: "Sequência de Beatriz Lima" }).waitFor(); await look("77-sequencia");
+  const list = page.getByRole("list", { name: "Sequência em Missão 01" }).locator(":scope > li"), names = () => list.locator(".nk-grow > b").allInnerTexts(), before = await names(); assert(before.length >= 2); assert(await page.getByRole("button", { name: "Salvar sequência" }).isDisabled(), "sem mudança não salva");
+  await dragRow(page, "Sequência em Missão 01", 0, before.length - 1); const after = await names(); assert.deepEqual(after, [...before.slice(1), before[0]], "a operação foi para o fim"); await look("77-sequencia-mudada");
+  const queues = await page.evaluate(() => window.__actions.length); await click("Salvar sequência"); await page.locator(".iw-page[data-page=progress]").waitFor(); const sent = await last("driverOrder"); assert.equal(sent.driverId, "d3"); assert.equal(new Set(sent.orderIds).size, sent.orderIds.length); assert.equal(await page.evaluate(() => window.__actions.length), queues + 1, "só a sequência deste motorista é gravada");
+  await page.getByText("Própria deste motorista").waitFor(); await look("77-motorista"); await click(/^Sequência das operações/); await page.locator(".iw-head .nk-tag", { hasText: "Própria" }).waitFor(); assert.deepEqual(await names(), after, "abre como foi salva");
+  await click("Voltar à ordem da missão"); await page.getByText("Segue a ordem da missão").waitFor(); assert.equal((await last("driverOrder")).useDefault, true);
 }
 /** Nenhum cartão do assistente termina cortado na borda: no fim da rolagem sobra respiro, e na tela larga só entram os que cabem. */
 async function activityFit(options) {

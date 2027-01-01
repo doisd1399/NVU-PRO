@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { ArrowUpDown, ChevronRight, ListOrdered, Pencil, Plus, TriangleAlert } from "lucide-react";
 import type { FleetRule, Transport, TripReward } from "../../../../functions/src/intelligenceModel";
-import { queueApplies, type OperationalQueue } from "../../../../functions/src/operationalQueueModel";
+import { contractsForDriver, queueApplies, type DriverOrder, type OperationalQueue } from "../../../../functions/src/operationalQueueModel";
 import { byUrgency, dayLabel, missionStep, missionTeam, statusLine, type Person } from "../../../lib/intelligenceBoard";
 import type { Row } from "../../../lib/assistant/appFacts";
 import { useDesktopLayout, useHorizontalLayout } from "../../../hooks/useLandscapeWorkspace";
@@ -20,7 +20,7 @@ import { Faces, PersonFace, isWarn, type PhotoOf } from "./people";
 /** O que as áreas precisam saber da equipe e o que podem pedir, já calculado pela página. */
 export type HubKit = {
   people: Person[]; jobs: Row[]; now: number; uid: string; companyId: string; photoOf: PhotoOf; /** operações que a pessoa já concluiu */ finishedOf: (driverId: string) => ReadonlySet<string>;
-  pace: (queueId: string) => { percent: number; endsMs: number | null } | null; nudge: (p: Person) => HubAction | null; talk: (p: Person) => void;
+  pace: (queueId: string) => { percent: number; endsMs: number | null } | null; /** sequência própria da pessoa, quando a empresa definiu uma */ orderOf?: (driverId: string) => DriverOrder | undefined; nudge: (p: Person) => HubAction | null; talk: (p: Person) => void;
 };
 export const contractIdOf = (p: Person) => String(p.job?.contractId || p.job?.contratoId || "");
 export type MissionRow = TimelineRow & { pay?: TripReward };
@@ -31,7 +31,9 @@ const workingOn = (m: MissionView, people: Person[]) => people.filter((p) => p.j
 /** Quem faz a missão, com quem está em operação primeiro e, entre iguais, o mais urgente. */
 const teamOf = (m: MissionView, people: Person[]) => { const now = new Set(workingOn(m, people)); return missionTeam(m.queue, new Set(m.rows.map((r) => r.id)), people).sort((a, b) => Number(now.has(b)) - Number(now.has(a)) || byUrgency(a, b)); };
 
-export const StateTag = ({ queue }: { queue: OperationalQueue }) => <span className={`nk-tag${queue.state === "active" ? " is-ok" : ""}`}>{queue.state === "active" ? "Ativa" : "Pausada"}</span>;
+/** Missão ligada, mas com todos os motoristas desativados: continua guardada e ninguém a recebe. */
+export const nobodyIn = (queue: OperationalQueue) => queue.audience === "selected" && !queue.driverIds.length && !queue.mission?.newcomers;
+export const StateTag = ({ queue }: { queue: OperationalQueue }) => { const on = queue.state === "active", empty = on && nobodyIn(queue); return <span className={`nk-tag${on && !empty ? " is-ok" : ""}`}>{empty ? "Sem motoristas" : on ? "Ativa" : "Pausada"}</span>; };
 const paceText = (m: MissionView, pace: NonNullable<ReturnType<HubKit["pace"]>>) => `${pace.percent}% das viagens${m.queue.state === "active" && pace.endsMs != null ? `, termina por volta de ${dayLabel(pace.endsMs)}` : ""}`;
 /** Nome, números e quanto da missão a equipe já fez. */
 export function MissionHead({ mission: m, pace, title, tools, children }: { mission: MissionView; pace: ReturnType<HubKit["pace"]>; title?: React.ReactNode; tools?: React.ReactNode; children?: React.ReactNode }) {
@@ -81,12 +83,12 @@ export const HERE = "/admin/assistente";
 /** O andamento de cada motorista dentro desta missão. */
 function MissionTeam({ kit, mission: m, onPerson }: { kit: HubKit; mission: MissionView; onPerson: (id: string) => void }) {
   const [shown, setShown] = useState(FIRST), team = teamOf(m, kit.people);
-  if (!team.length) return <div className="nk-card"><p className="ni-empty">Nenhum motorista nesta missão. Inclua em Editar missão.</p></div>;
+  if (!team.length) return <div className="nk-card"><p className="ni-empty">{nobodyIn(m.queue) ? "Todos os motoristas estão desativados. A missão fica guardada; ative em Editar missão." : "Nenhum motorista nesta missão. Inclua em Editar missão."}</p></div>;
   return <div className="nk-card iw-members">{team.slice(0, shown).map((p) => {
-    const step = missionStep(m.rows, p, kit.finishedOf(p.id)), row = m.rows[step.at], next = m.rows[step.next], here = !!row, over = step.done >= m.rows.length, warn = here && isWarn(p);
+    const own = kit.orderOf?.(p.id), rows = contractsForDriver(m.rows, own), step = missionStep(rows, p, kit.finishedOf(p.id)), row = rows[step.at], next = rows[step.next], here = !!row, over = step.done >= m.rows.length, warn = here && isWarn(p);
     const what = row ? `Operação ${step.at + 1}: ${row.name}` : over ? "Concluiu a missão" : p.job ? `Agora em ${p.where?.mission || "outro trabalho"}` : next && m.queue.state === "active" ? `A iniciar: ${next.name}` : !queueApplies(m.queue, p.id) ? "Sem operação agora" : m.queue.state === "active" ? "Aguardando a vez desta missão" : "Missão pausada";
     return <button key={p.id} type="button" className="nk-row iw-person" onClick={() => onPerson(p.id)}><PersonFace person={p} photoOf={kit.photoOf} />
-      <span className="nk-grow"><b>{p.name}</b><small>{what}</small>{here && <small className={warn ? "nk-wa" : undefined}>{p.total > 0 && `${p.done} de ${plural(p.total, "viagem", "viagens")}. `}{statusLine(p, kit.now)}</small>}<span className={`nk-bar${warn ? " is-warn" : ""}`}><i style={{ width: `${step.percent}%` }} /></span></span>
+      <span className="nk-grow"><b>{p.name}</b><small>{what}</small>{own && <small className="iw-own">Sequência própria</small>}{here && <small className={warn ? "nk-wa" : undefined}>{p.total > 0 && `${p.done} de ${plural(p.total, "viagem", "viagens")}. `}{statusLine(p, kit.now)}</small>}<span className={`nk-bar${warn ? " is-warn" : ""}`}><i style={{ width: `${step.percent}%` }} /></span></span>
       <span className="iw-members-n"><b className="nk-num">{step.done}/{m.rows.length}</b><small>feitas</small></span><ChevronRight size={18} aria-hidden="true" /></button>; })}
     {team.length > shown && <button type="button" className="nk-link iw-all" onClick={() => setShown(shown + MORE)}>{shown === FIRST ? `Ver todos os ${team.length}` : "Ver mais"}</button>}</div>;
 }

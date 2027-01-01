@@ -121,37 +121,47 @@ export const stateLabel = {
   review: "Conferir histórico",
   unavailable: "Conferir operação",
 };
+/** "12 viagens · 4 dias · Pix de R$ 3,00 por viagem": o que define a operação, numa linha. */
+export const operationFacts = (item: QueueItem) => [
+  item.totalDeliveries ? `${item.totalDeliveries} ${item.totalDeliveries === 1 ? "viagem" : "viagens"}` : "Viagens a definir",
+  item.deadlineDays ? `${item.deadlineDays} ${item.deadlineDays === 1 ? "dia" : "dias"}` : "Prazo a definir",
+  ...(item.missionReward?.on ? [`Pix de ${(item.missionReward.cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`] : []),
+].join(" · ");
 export const QueueOperationRow = React.memo(function QueueOperationRow({
   item,
   next = false,
+  upNext = false,
   onStart,
   startDisabled = false,
   variant = "card",
 }: {
   item: QueueItem;
   next?: boolean;
+  /** a primeira depois da que está em andamento: ainda não pode ser iniciada, mas é a que vem */
+  upNext?: boolean;
   onStart?: () => void;
   startDisabled?: boolean;
   variant?: "card" | "list";
 }) {
   return (
-    <details className={variant === "list" ? "group nvu-queue-operation-row" : "group rounded-xl border border-slate-200 bg-white [content-visibility:auto] [contain-intrinsic-size:auto_52px] dark:border-nvu-line dark:bg-nvu-surface"}>
+    <details data-state={item.state} data-next={next || upNext || undefined} className={variant === "list" ? "group nvu-queue-operation-row" : "group rounded-xl border border-slate-200 bg-white [content-visibility:auto] [contain-intrinsic-size:auto_52px] dark:border-nvu-line dark:bg-nvu-surface"}>
       <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-3 text-sm [&::-webkit-details-marker]:hidden">
         <span className="w-5 shrink-0 text-xs tabular-nums text-slate-400">
-          {item.position + 1}
+          {variant === "list" ? String(item.position + 1).padStart(2, "0") : item.position + 1}
         </span>
         <span className="min-w-0 flex-1 truncate font-medium">
           {item.name || "Operação"}
         </span>
         <span
-          className={`shrink-0 text-[11px] ${item.state === "done" ? "text-emerald-700 dark:text-emerald-400" : item.state === "review" || item.issue ? "text-amber-700 dark:text-amber-300" : next ? "font-medium text-blue-600 dark:text-blue-400" : "text-slate-500 dark:text-nvu-muted"}`}
+          className={`${variant === "list" && item.state === "pending" && !item.issue && !next && !upNext ? "sr-only " : ""}shrink-0 text-[11px] ${item.state === "done" ? "text-emerald-700 dark:text-emerald-400" : item.state === "review" || item.issue ? "text-amber-700 dark:text-amber-300" : next ? "font-medium text-blue-600 dark:text-blue-400" : "text-slate-500 dark:text-nvu-muted"}`}
         >
-          {next
+          {next || upNext
             ? "Próxima"
             : item.state === "unavailable" && !item.issue
               ? "Encerrada"
               : stateLabel[item.state]}
         </span>
+        {variant === "list" && <small>{operationFacts(item)}</small>}
         <ChevronDown
           size={14}
           className="shrink-0 text-slate-400 transition-transform group-open:rotate-180"

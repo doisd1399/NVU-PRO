@@ -53,22 +53,28 @@
 
 .iw-scene, .iw-star { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
 /* rascunho de poucos bytes do cenário: a primeira tela nunca é preta enquanto as camadas abrem */
-.iw-scene { z-index: 0; background: #0a0d0e url(data:image/webp;base64,UklGRtQAAABXRUJQVlA4IMgAAAAwBgCdASoUACoAPsFao06npSKiJWsw8BgJZwDAZC5tfQcK3K/FJf1LFYRejerkg+AqGxvawecnXVnAAP73l2roNH9l9N1Ihef6fQYRVD15l1wef2dm9RnJ+l3KoxqopzYS3GJNlWSP6SoHFAHxBXWE90J1vmYihVruriD4dDuR2n25CINNlV2r9EfnXE++UxzGGXZyiQ29oTTUMGHaacCCjGwM6Jmr2PMZX65YBSvf5DQfMxI73byhslL1YiQ2cXwZB8YS6gAAAA==) 50% 0/cover no-repeat; }
-html[data-nvu-desktop] .iw-scene { background-image: url(data:image/webp;base64,UklGRtQAAABXRUJQVlA4IMgAAAAQBgCdASooABcAPrFGnkqnI6MhtVv8AOAWCWcAxNgg0ei94rM+lOZN7ydzJ2ZGazCJrQwba19XyAAA/uk9cT4cTNSMjFPghpU2yTWO+BGqZfbaUwDC1bWtv8UWN9c48A1zWArEmjxu6DnNml81iFPpC0BCgqL09FsjGhPm1F8F6PGSVAflmWKmpkKPyVyM0uGTo9StuvZUTUp3WQAvb3BK+SPE1gEPvWQFyaVxgmIm/0r7h7UvsJlMr5KSoTDAPNZHNvze+cAAAA==); }
+.iw-scene { z-index: 0; background: #101a1d linear-gradient(#2a4047,#1b2c31 40%,#0e1715); }
 .iw-scene[data-lit] { background-image: none !important; }
-.iw-scene > *, .iw-land > img { position: absolute; left: 0; top: 0; }
+.iw-scene > *, .iw-land > * { position: absolute; left: 0; top: 0; }
 .iw-land { transform-origin: 0 0; will-change: transform; }
-.iw-land > img { width: 100%; height: 100%; max-width: none; }
-.iw-land > img:not([src]), .iw-land > .iw-frota[hidden] { display: block; visibility: hidden; }
-.iw-land > img:nth-child(2) { opacity: 0; }
-.iw-fog { width: 200%; height: 15%; top: 25% !important; background: url(/assets/intelligence/neblina.webp) 0 0/50% 100% repeat-x; opacity: .5; animation: iw-fog 90s linear infinite; will-change: transform; }
-.iw-fog.is-far { top: 30% !important; opacity: .34; animation-duration: 140s; animation-direction: reverse; }
-.nvu-iw:not([data-area="home"]) .iw-fog { animation-play-state: paused; }
-@keyframes iw-fog { to { transform: translate3d(-50%,0,0); } }
+/* A paisagem viva entra por cima da imagem parada do mesmo instante. */
+.iw-land > * { width: 100%; height: 100%; max-width: none; }
+.iw-land > img:not([src]) { visibility: hidden; }
+.iw-land > canvas { opacity: 0; }
+.iw-land[data-viva] > canvas { opacity: 1; transition: opacity .45s ease-out; }
 .iw-shade, .iw-dark { width: 100%; height: 100%; }
 img.iw-shade { max-width: none; will-change: transform; }
 .iw-dark { background: #090b0c; opacity: 0; }
 .iw-scene > canvas { width: 100%; height: 100%; }
+/* Leitura sobre o céu claro: uma sombra do próprio ar, mais funda no alto, com a luz do dia, e a letra com a dela. À noite quase nada. */
+.iw-scene { --iw-ar: .3; }
+.iw-scene[data-hora="dia"] { --iw-ar: .74; }
+.iw-scene:is([data-hora="tarde"],[data-hora="amanhecer"]) { --iw-ar: .56; }
+.iw-scene::after { content: ""; position: absolute; inset: 0 0 auto; height: 270px; opacity: var(--iw-ar); background: linear-gradient(#071318,#071318cc 26%,#07131880 56%,#0713182e 82%,transparent); }
+.nvu-iw :is(.iw-name,.iw-tabs,.iw-voice,.nk-h) { text-shadow: 0 1px 2px #050c1080, 0 0 10px #050c1066; }
+.iw-scene:is([data-hora="dia"],[data-hora="tarde"],[data-hora="amanhecer"]) ~ .iw-top .iw-tabs > button:not([aria-current]), .iw-scene:is([data-hora="dia"],[data-hora="tarde"],[data-hora="amanhecer"]) ~ :is(.iw-top,.iw-heading) .iw-name p > small { color: #dfe8e9; }
+.iw-scene:is([data-hora="dia"],[data-hora="tarde"],[data-hora="amanhecer"]) ~ .nvu-central-stack .iw-h i { background-image: linear-gradient(178deg,#fff 40%,#e3eff0 70%,#fff 92%); }
+.iw-scene:is([data-hora="dia"],[data-hora="tarde"],[data-hora="amanhecer"]) ~ .nvu-central-stack .iw-h { filter: drop-shadow(0 1px 1px #06141a99) drop-shadow(0 2px 12px #06141ab3); }
 .iw-star { z-index: 1; }
 .iw-star[data-layer="top"] { z-index: 22; }
 .iw-star > canvas { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform; }
@@ -472,7 +478,7 @@ html[data-nvu-desktop] .iw-event { grid-template-columns: minmax(50px,max-conten
   .iw-voice .nvu-assistant-wave > i:nth-child(n+11) { display: none; }
   .iw-groups [role="group"] button { font-size: 11.5px; padding-inline: 1px; letter-spacing: -.2px; }
 }
-@media (prefers-reduced-motion: reduce) { .nvu-iw *, .iw-fog { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .nvu-iw * { animation: none !important; transition: none !important; } }
 
 /* ── cabeçalho do app sobre a cena (celular em pé): transparente no começo, escuro quando o conteúdo passa por baixo ──
    A repetição do atributo passa à frente das regras do cabeçalho em index.css e CentralPortrait.css. O arraste entre páginas e o Ranking
@@ -510,3 +516,11 @@ html[data-nvu-desktop] .iw-driver > .iw-track-page { align-content: start; }
 html[data-nvu-desktop] .iw-driver > .iw-driver-side { display: flex; flex-direction: column; justify-content: center; margin-top: 14px; padding-left: 30px; border-left: 1px solid var(--nk-ed); }
 html[data-nvu-desktop] .iw-driver > .iw-driver-side > .iw-duo { max-width: none; width: 100%; }
 html[data-nvu-desktop] .iw-driver > .iw-driver-side > .iw-lane { margin-top: 0; }
+/* Sequência de um motorista só */
+.iw-sequence .iw-lead-text { margin: 4px 0 0; color: var(--nk-mu); font-size: 14px; line-height: 1.45; }
+.iw-sequence .iw-head > .nk-btn2 { width: 100%; }
+html[data-nvu-desktop] .iw-sequence .iw-head > .nk-btn2 { width: auto; padding-inline: 20px; }
+.iw-sequence .iw-op > i { transition: border-color .2s, background-color .2s, color .2s; }
+.iw-sequence .iw-op.is-first > i { border-color: var(--nk-teal); background: color-mix(in srgb,var(--nk-teal) 16%,#141a1b); color: var(--nk-tx); }
+.iw-turn { display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 99px; background: color-mix(in srgb,var(--nk-teal) 14%,transparent); color: var(--nk-teal); font-size: 12.5px; font-style: normal; font-weight: 700; }
+.nk-grow > small.iw-own { color: var(--nk-teal); }
