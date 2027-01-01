@@ -122,7 +122,7 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
     for (let y = FIRST; y <= LAST; y++) {
       const p = pointAt(SCENE_MAP[mode].shoulder, y); if (!p[3]) continue;
       const X = V.x + p[0] * V.w, Y = V.y + p[1] * V.h;
-      if (mode === "v" ? Y > end - 34 && Y < end + 10 && X > 20 && X < W * .9 : nest && X > nest.x + nest.w * .5 && X < edge - 60 && Y > H * .42 && Y < H - 110) ok.push(y);
+      if (mode === "v" ? Y > end - 34 && Y < end + 22 && X > W * .66 && X < W * .9 : nest && X > nest.x + nest.w * .5 && X < edge - 60 && Y > H * .42 && Y < H - 110) ok.push(y);
     }
     idleLane = ok.length ? ok[Math.floor(ok.length * .3)] : -1;
   }

@@ -67,10 +67,10 @@ img.iw-shade { max-width: none; will-change: transform; }
 .iw-dark { background: #090b0c; opacity: 0; }
 .iw-scene > canvas { width: 100%; height: 100%; }
 /* Leitura sobre o céu claro: uma sombra do próprio ar, mais funda no alto, com a luz do dia, e a letra com a dela. À noite quase nada. */
-.iw-scene { --iw-ar: .3; }
-.iw-scene[data-hora="dia"] { --iw-ar: .74; }
-.iw-scene:is([data-hora="tarde"],[data-hora="amanhecer"]) { --iw-ar: .56; }
-.iw-scene::after { content: ""; position: absolute; inset: 0 0 auto; height: 270px; opacity: var(--iw-ar); background: linear-gradient(#071318,#071318cc 26%,#07131880 56%,#0713182e 82%,transparent); }
+.iw-scene { --iw-ar: .3; --iw-som: 9,11,12; --iw-alto: 7,19,24; }
+.iw-scene[data-hora="dia"] { --iw-ar: .7; --iw-som: 3,18,31; --iw-alto: 2,30,54; }
+.iw-scene:is([data-hora="tarde"],[data-hora="amanhecer"]) { --iw-ar: .54; --iw-som: 18,10,13; --iw-alto: 34,16,24; }
+.iw-scene::after { content: ""; position: absolute; inset: 0 0 auto; height: min(270px,48vh); opacity: var(--iw-ar); background: linear-gradient(rgb(var(--iw-alto)),rgba(var(--iw-alto),.8) 26%,rgba(var(--iw-alto),.5) 56%,rgba(var(--iw-alto),.18) 82%,transparent); }
 .nvu-iw :is(.iw-name,.iw-tabs,.iw-voice,.nk-h) { text-shadow: 0 1px 2px #050c1080, 0 0 10px #050c1066; }
 .iw-scene:is([data-hora="dia"],[data-hora="tarde"],[data-hora="amanhecer"]) ~ .iw-top .iw-tabs > button:not([aria-current]), .iw-scene:is([data-hora="dia"],[data-hora="tarde"],[data-hora="amanhecer"]) ~ :is(.iw-top,.iw-heading) .iw-name p > small { color: #dfe8e9; }
 .iw-scene:is([data-hora="dia"],[data-hora="tarde"],[data-hora="amanhecer"]) ~ .nvu-central-stack .iw-h i { background-image: linear-gradient(178deg,#fff 40%,#e3eff0 70%,#fff 92%); }
@@ -421,7 +421,7 @@ html[data-nvu-desktop] .iw-heading .iw-slot { align-self: stretch; width: 0; hei
 html[data-nvu-desktop] .nvu-iw:not([data-area="home"]) .iw-heading .iw-slot { width: 46px; }
 html[data-nvu-desktop] .iw-heading .iw-name { flex: none; }
 html[data-nvu-desktop] .iw-heading .iw-back { flex: none; align-self: center; width: 40px; height: 40px; margin: 0 6px 0 -4px !important; }
-html[data-nvu-desktop] .iw-shade { background: linear-gradient(90deg,rgba(9,11,12,.6),transparent 46%),linear-gradient(rgba(9,11,12,.5),transparent 15%,transparent 34%,rgba(9,11,12,.36) 74%,rgba(9,11,12,.5)); }
+html[data-nvu-desktop] .iw-shade { background: linear-gradient(90deg,rgba(var(--iw-som),.6),transparent 46%),linear-gradient(rgba(var(--iw-som),.5),transparent 15%,transparent 34%,rgba(var(--iw-som),.36) 74%,rgba(var(--iw-som),.5)); }
 /* As listas rolam até a borda da janela e somem aos poucos nela: nenhum cartão termina em corte seco no meio da tela.
    No fim da rolagem, o respiro (maior que a faixa que some) deixa o último cartão inteiro. */
 html[data-nvu-desktop] .iw-page { height: calc(var(--dk-h) - var(--dk-used) + var(--dk-bottom)); min-height: 0; margin-bottom: calc(-1 * var(--dk-bottom)); }

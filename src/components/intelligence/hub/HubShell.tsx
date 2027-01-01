@@ -61,9 +61,10 @@ export function HubShell({ frame, page, detail, busy, lights, pin, children }: {
     if (typeof window.createImageBitmap !== "function") return;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, coarse = matchMedia("(pointer: coarse)").matches;
     const made = createScene({ land: land.current!, dark: dark.current!, road: road.current!, star: star.current! }, { calm, coarse, onPin: (point) => {
-      const el = pinRef.current; if (!el) return; const box = el.firstElementChild as HTMLElement | null, on = !!point && !!el.textContent && point[0] - 16 + (box?.offsetWidth || 0) < side.current; el.dataset.on = on ? "1" : "0"; if (!point || !on) return;
-      const over = point[0] - 16 + (box?.offsetWidth || 0) - (window.innerWidth - 10);
-      el.style.transform = `translate3d(${(point[0] - Math.max(0, over)).toFixed(1)}px,${point[1].toFixed(1)}px,0)`; el.style.setProperty("--dx", `${Math.max(0, over).toFixed(1)}px`);
+      const el = pinRef.current; if (!el) return; const box = el.firstElementChild as HTMLElement | null, wide = box?.offsetWidth || 0;
+      // A etiqueta escorrega para a esquerda quando a borda da tela (ou a coluna do lado) chega antes do fim dela; a haste segue no acostamento.
+      const over = point ? Math.max(0, point[0] - 16 + wide - Math.min(window.innerWidth - 10, side.current - 8)) : 0, on = !!point && !!el.textContent && over < wide - 34; el.dataset.on = on ? "1" : "0"; if (!point || !on) return;
+      el.style.transform = `translate3d(${(point[0] - over).toFixed(1)}px,${point[1].toFixed(1)}px,0)`; el.style.setProperty("--dx", `${over.toFixed(1)}px`);
     } });
     scene.current = made; place.current(); made.scroll(window.scrollY);
     const onScroll = () => made.scroll(window.scrollY), onLook = (e: PointerEvent) => made.look((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
