@@ -163,7 +163,15 @@ async function open(view, { theme = "dark", viewport = { width: 390, height: 844
   return { context, page };
 }
 const shot = (page, name) => page.screenshot({ path: path.join(output, name + ".png") });
+// A folha entra subindo (styles/Motion.css). O lugar dela é medido com a entrada terminada; a entrada tem de ser curta e vir só de baixo,
+// para nunca deixar um vão entre a folha e a borda da tela.
 const sheetAtBottom = async page => {
+  const entry = await page.locator(".nvu-central-sheet").evaluate(async el => {
+    const all = el.getAnimations(), seen = all.map(a => ({ ms: a.effect.getComputedTiming().endTime, from: a.effect.getKeyframes()[0].transform }));
+    await Promise.all(all.map(a => a.finished)); return seen;
+  });
+  for (const { ms, from } of entry) { assert(ms <= 220, `sheet entry takes ${ms} ms`); assert.match(from, /^translate3d\((?:0px|var\(--in-x\)), ?(?:\d+px|var\(--in-y\)), ?0(?:px)?\)/, from); }
+  const rise = await page.locator(".nvu-central-sheet").evaluate(el => parseFloat(getComputedStyle(el).getPropertyValue("--in-y")) || 0); assert(rise >= 0, `sheet entry must come from below (${rise}px)`);
   const box = await page.locator(".nvu-central-sheet").boundingBox();
   const vh = page.viewportSize().height;
   assert(box, "sheet visible"); assert(Math.abs(box.y + box.height - vh) <= 1, `sheet must touch the bottom (${box.y + box.height} vs ${vh})`);
