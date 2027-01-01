@@ -326,7 +326,7 @@ function DriversTab() {
               return (
                 <Card
                   key={driver.id}
-                  className="nvu-team-card rounded-[20px] border border-gray-200/60 dark:border-nvu-line shadow-sm hover:shadow-md dark:shadow-none relative bg-white dark:bg-nvu-surface group transition-all duration-200 w-full overflow-visible"
+                  className="nvu-team-card rounded-[20px] border border-gray-200/60 dark:border-nvu-line shadow-sm hover:shadow-md dark:shadow-none relative bg-white dark:bg-nvu-surface group transition duration-200 w-full overflow-visible"
                 >
                   <CardContent className="p-3 md:p-4 flex flex-col w-full gap-2.5 md:gap-3">
                     {/* 1. Cabeçalho */}
@@ -441,7 +441,7 @@ function DriversTab() {
                                   </div>
                                </div>
                                <div className="h-1.5 md:h-2 w-full bg-slate-200 dark:bg-nvu-surface rounded-full overflow-hidden mt-0.5 md:mt-1">
-                                  <div className="h-full bg-slate-900 dark:bg-nvu-accent rounded-full transition-all duration-300" style={{width: `${progress}%`}}></div>
+                                  <div className="h-full bg-slate-900 dark:bg-nvu-accent rounded-full transition-[width] duration-200" style={{width: `${progress}%`}}></div>
                                </div>
                             </div>
                             

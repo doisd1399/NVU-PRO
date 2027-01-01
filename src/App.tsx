@@ -63,7 +63,7 @@ import {
 import { notePerfRouteRestored } from "./lib/perfTelemetry";
 import { handleSafeAppBack } from "./lib/safeBackNavigation";
 import { cn } from "./lib/utils";
-import { skipEntry } from "./components/entry/world";
+import { skipEntry, whenEntryRests } from "./components/entry/world";
 
 // Placeholders for Pages
 // Páginas sob demanda com pré-carregamento que conta na renderização (src/lib/lazyPages.ts).
@@ -321,8 +321,12 @@ const RouteWarmup = ({ pathname }: { pathname: string }) => {
     // page Suspense fallback while its shell chunk is fetched.
     void preloadRoute("/select-profile");
     if (pathname === "/select-profile" && currentUser) {
-      void preloadRoute("/admin/fleet").catch(() => undefined);
-      void preloadRoute("/driver/profile").catch(() => undefined);
+      // Só com a entrada parada: interpretar os dois painéis na chegada da tela segurava a linha principal. O toque em um
+      // perfil não espera por isto: ele pede a própria página no pointerdown.
+      return whenEntryRests(() => {
+        void preloadRoute("/admin/fleet").catch(() => undefined);
+        void preloadRoute("/driver/profile").catch(() => undefined);
+      });
     }
   }, [
     activeRole,
@@ -416,9 +420,13 @@ const RouteWarmup = ({ pathname }: { pathname: string }) => {
       void preloadRoleRoutes(activeRole || "driver");
     };
     // 1.0.716: cada módulo já passa pelo organizador único do trabalho de fundo (routePreload).
-    const timer = window.setTimeout(warmRoutes, nativeLocalCode ? 150 : runtime.mobileViewport ? 3200 : 1400);
+    // Em Selecionar perfil, as demais páginas vêm depois das duas que o toque pode abrir.
+    let timer = 0;
+    const start = () => { timer = window.setTimeout(warmRoutes, nativeLocalCode ? 150 : runtime.mobileViewport ? 3200 : 1400); };
+    const cancelStart = pathname === "/select-profile" ? whenEntryRests(() => { start(); }) : (start(), () => undefined);
 
     return () => {
+      cancelStart();
       window.clearTimeout(timer);
     };
   }, [

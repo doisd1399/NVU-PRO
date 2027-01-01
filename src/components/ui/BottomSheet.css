@@ -2,14 +2,14 @@
    A entrada anima só transform/opacity (compositor). */
 .nvu-contract-options-layer { position: fixed; inset: 0; z-index: 12000; }
 .nvu-contract-options-layer.nvu-night { z-index: 12600; } /* pode abrir por cima de uma folha do NVU Intelligence */
-.nvu-contract-options-scrim { background: rgb(17 18 19 / 40%); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); animation: nvu-cos-fade 180ms ease-out both; }
+.nvu-contract-options-scrim { background: rgb(17 18 19 / 40%); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); animation: nvu-cos-fade var(--nvu-motion-veil, 140ms) ease-out both; }
 .dark .nvu-contract-options-scrim { background: rgb(10 12 13 / 62%); }
 .nvu-contract-options-dock { z-index: 1; gap: 10px; padding: 0 12px; }
 .nvu-contract-options-preview, .nvu-contract-options { max-width: 520px; }
 .nvu-contract-options-preview {
   display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px;
   border: 1px solid rgb(20 28 30 / 12%); background: #fff; color: #171a1b; box-shadow: 0 14px 40px rgb(0 0 0 / 22%);
-  animation: nvu-cos-rise 300ms cubic-bezier(.2,.8,.2,1) 40ms both;
+  animation: nvu-cos-rise var(--nvu-motion-sheet, 220ms) cubic-bezier(.2,.8,.2,1) both;
 }
 .dark .nvu-contract-options-preview { border-color: var(--nvu-line); background: var(--nvu-surface); color: var(--nvu-text); box-shadow: none; }
 .nvu-contract-options-preview-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: rgb(15 118 128 / 10%); color: #0f7680; }
@@ -21,7 +21,7 @@
 .nvu-contract-options {
   border-radius: 20px 20px 0 0; border-bottom-width: 0 !important; overflow: hidden auto; overscroll-behavior: contain;
   max-height: min(78dvh, 560px); padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-  animation: nvu-cos-sheet 320ms cubic-bezier(.2,.8,.2,1) both;
+  animation: nvu-cos-sheet var(--nvu-motion-sheet, 220ms) cubic-bezier(.2,.8,.2,1) both;
 }
 .nvu-contract-options-grip { display: block; width: 38px; height: 4px; margin: 9px auto 3px; border-radius: 2px; background: currentColor; opacity: .22; }
 @keyframes nvu-cos-fade { from { opacity: 0; } to { opacity: 1; } }

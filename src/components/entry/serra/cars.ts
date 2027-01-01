@@ -56,15 +56,23 @@ void main(){float vis=livre();if(vis<.004)discard;vec3 n=normalize(vN),v=normali
   c=c*(1.+c*.18)/(1.+c*.55);c=min(sqrt(max(c,0.)),1.);c=mix(c,c*c*(3.-2.*c),.45*uDia);o=vec4(c,1.)*vis;}`;
 const FL = `#version 300 es
 ${COMMON}
-in vec2 vU;in vec4 vC;uniform int uTipo;uniform vec2 uSombra;
-/* Sombra de uma caixa no chão, em metros dela: vU é o ponto, vC.xy metade do comprimento e da largura, vC.zw até onde vai a sombra do
-   teto. Embaixo e em volta dos pneus ela é densa (contato); ao longe se alarga e amacia, como a penumbra de verdade. */
+in vec2 vU;in vec4 vC;uniform int uTipo;uniform vec2 uSombra;/* o azul que o céu ainda põe na sombra */uniform vec3 uCeuS;
+/* Sombra no chão, em metros do veículo: vU é o ponto; vC.x metade do comprimento; vC.y metade da largura e, nas dezenas, a silhueta
+   (0 caixa, 1 carro, 2 cavalo mecânico); vC.zw até onde cai a sombra do teto.
+   Cada volume é uma caixa que a luz arrasta pelo chão: a distância até ela é convexa no caminho, e poucos passos acham o ponto mais
+   perto, sem degraus. A borda nasce firme junto ao chão e se abre com a altura, como a penumbra do sol. */
 float caixa(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
-float sombra(){float c=caixa(vU,vC.xy,.30),perto=exp(-max(c+.10,0.)*3.1)*SS(1.5,.35,c)*uSombra.y,longe=0.;
-  if(uSombra.x>.01)for(int i=0;i<6;i++){float t=(float(i)+.5)/6.,m=.07+.34*t;longe=max(longe,SS(m,-m,caixa(vU-vC.zw*t,vC.xy*mix(1.,.94,t),.26+.2*t))*(1.-.30*t));}
-  return 1.-(1.-perto)*(1.-longe*uSombra.x);}
+float volume(vec2 p,vec2 b,float r,float de,float ate){for(int i=0;i<4;i++){float k=(ate-de)/3.,m=de+k,n=ate-k;if(caixa(p-vC.zw*m,b,r)<caixa(p-vC.zw*n,b,r))ate=n;else de=m;}
+  float t=(de+ate)*.5,w=.030+.135*t+fwidth(p.x)*.6;return SS(w,-w,caixa(p-vC.zw*t,b,r));}
+/* x: luz direta tapada; y: claridade do céu tapada, só embaixo e rente ao veículo (o contato) */
+vec2 sombra(){float tipo=floor(vC.y*.1+.001),L=vC.x;vec2 b=vec2(L,vC.y-tipo*10.);float s=0.;
+  if(uSombra.x>.01){if(tipo<.5)s=volume(vU,b,.10,.02,1.);
+    else if(tipo<1.5)s=max(volume(vU,b*vec2(1.,.97),.26,.02,.58),volume(vU+vec2(L*.10,0.),b*vec2(.50,.78),.16,.5,1.));
+    else s=max(volume(vU-vec2(L*.64,0.),b*vec2(.36,1.),.10,.02,1.),volume(vU,b*vec2(1.,.72),.05,.05,.28));}
+  float c=caixa(vU,b,.22),d=max(c,0.),a=c<0.?mix(.42,1.,SS(0.,-.16,c)):.42*(1.-d/sqrt(d*d+.030));return vec2(s,a*SS(.75,.30,c));}
 void luz(vec3 c){c=min(c,1.);o=vec4(c,max(max(c.r,c.g),c.b));}
-void main(){  if(uTipo==0){float s=sombra();if(s<.004)discard;o=vec4(0,0,0,s*livre());}
+void main(){  if(uTipo==0){vec2 s=sombra();float a=1.-(1.-s.x*uSombra.x)*(1.-s.y*uSombra.y);if(a<.004)discard;a*=livre();o=vec4(uCeuS*a*(1.-s.y*.8),a);}
+  else if(uTipo==3)o=vec4(0,0,0,.5*livre());
   else if(uTipo==1){float t=clamp(vU.y,0.,1.),x=vU.x,y=abs(x)-.42,a=exp(-x*x*2.6)*SS(0.,.07,t)*pow(1.-t,1.7);float b=exp(-y*y*14.)*pow(1.-t,3.)*SS(0.,.04,t);luz(vC.rgb*min((a+b*.6)*vC.a,1.)*livre());}
   else{float d=length(vU);if(d>1.)discard;float f=livre(),g=exp(-d*d*60.)*1.4+exp(-d*7.)*.55+exp(-d*3.2)*.10;g*=SS(1.,.6,d);luz(vC.rgb*g*vC.a*f);}}`;
 
@@ -173,9 +181,9 @@ export async function createCars(gl: WebGL2RenderingContext, models: Promise<Arr
     const rise = Math.max(sun[2], .2), cast = [-sun[0] / rise, -sun[1] / rise];
     for (const c of live) for (const p of c.parts) {
       const half = FLEET[p.mesh].length / 2 * SCALE, wide = WIDE[p.mesh] * SCALE, { o, d, l } = p.pose!, tall = TALL[p.mesh] * SCALE * .92, flat = Math.hypot(d[0], d[1]) || 1;
-      const sx = (cast[0] * d[0] + cast[1] * d[1]) / flat * tall, sy = (cast[0] * l[0] + cast[1] * l[1]) * tall, x0 = -half - .8 + Math.min(sx, 0), x1 = half + .8 + Math.max(sx, 0), y0 = -wide - .8 + Math.min(sy, 0), y1 = wide + .8 + Math.max(sy, 0);
+      const sx = (cast[0] * d[0] + cast[1] * d[1]) / flat * tall, sy = (cast[0] * l[0] + cast[1] * l[1]) * tall, rim = .78, x0 = -half - rim + Math.min(sx, 0), x1 = half + rim + Math.max(sx, 0), y0 = -wide - rim + Math.min(sy, 0), y1 = wide + rim + Math.max(sy, 0), shape = p.mesh === "car" || p.mesh === "suv" ? 10 : p.mesh === "tractor" ? 20 : 0;
       const spots = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-      for (const i of TRIANGLES) { const [x, y] = spots[i]; corner(...vec([0, 1, 2].map(k => o[k] + d[k] * (x + half) + l[k] * y + (k === 2 ? .03 : 0))), x, y, [half, wide, sx], sy); }
+      for (const i of TRIANGLES) { const [x, y] = spots[i]; corner(...vec([0, 1, 2].map(k => o[k] + d[k] * (x + half) + l[k] * y + (k === 2 ? .03 : 0))), x, y, [half, wide + shape, sx], sy); }
     }
     close();
     for (const c of live) {
@@ -235,7 +243,8 @@ export async function createCars(gl: WebGL2RenderingContext, models: Promise<Arr
     gl.bindBuffer(gl.ARRAY_BUFFER, lightBuffer);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * 9);
     use(lights);
-    gl.uniform2f(lights.u.uSombra, Math.min(.80, wd * .78 + wt * .50 + wn * .24), .90);
+    gl.uniform2f(lights.u.uSombra, Math.min(.80, wd * .78 + wt * .54 + wn * .28), .90);
+    gl.uniform3f(lights.u.uCeuS, ...vec([[.018, .040, .010], [.052, .030, .016], [.125, .050, .036]].map(c => c[0] * wd + c[1] * wt + c[2] * wn)));
     gl.bindVertexArray(lightArray);
     release(0);
     release(1);
@@ -251,7 +260,7 @@ export async function createCars(gl: WebGL2RenderingContext, models: Promise<Arr
     gl.colorMask(true, true, true, true);
     use(lights);
     gl.bindVertexArray(lightArray);
-    release(3, 0);
+    release(3);
     use(body);
     const u = body.u;
     gl.uniform3fv(u.uCam, cam);

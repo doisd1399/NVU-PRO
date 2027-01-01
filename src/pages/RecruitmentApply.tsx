@@ -489,7 +489,7 @@ export default function RecruitmentApply() {
     return (
       <Button
         onClick={handleNext}
-        className={`bg-slate-900 hover:bg-slate-800 text-white shadow-md dark:shadow-none shadow-slate-900/10 px-6 py-3 h-[52px] text-[15px] flex items-center justify-center gap-3 font-semibold rounded-xl transition-all ${
+        className={`bg-slate-900 hover:bg-slate-800 text-white shadow-md dark:shadow-none shadow-slate-900/10 px-6 py-3 h-[52px] text-[15px] flex items-center justify-center gap-3 font-semibold rounded-xl transition ${
           isFullWidth ? "w-full mx-auto" : "w-full sm:w-auto"
         }`}
       >
@@ -1115,7 +1115,7 @@ export default function RecruitmentApply() {
                               fullName: e.target.value,
                             })
                           }
-                          className="w-full bg-white dark:bg-nvu-page border border-slate-200 dark:border-nvu-line rounded-xl px-4 h-12 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:text-nvu-text transition-all shadow-sm"
+                          className="w-full bg-white dark:bg-nvu-page border border-slate-200 dark:border-nvu-line rounded-xl px-4 h-12 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:text-nvu-text transition shadow-sm"
                           placeholder="Nome do motorista"
                         />
                         <input
@@ -1149,7 +1149,7 @@ export default function RecruitmentApply() {
                               whatsapp: e.target.value,
                             })
                           }
-                          className="w-full bg-white dark:bg-nvu-page border border-slate-200 dark:border-nvu-line rounded-xl px-4 h-12 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:text-nvu-text transition-all shadow-sm"
+                          className="w-full bg-white dark:bg-nvu-page border border-slate-200 dark:border-nvu-line rounded-xl px-4 h-12 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:text-nvu-text transition shadow-sm"
                           placeholder="(11) 90000-0000"
                         />
                       </div>
@@ -1178,7 +1178,7 @@ export default function RecruitmentApply() {
                                   className="sr-only"
                                 />
                                 <div
-                                  className={`text-[14px] h-full flex items-center justify-center font-medium rounded-lg transition-all ${formData.hasExperience === true ? "bg-white dark:bg-nvu-surface shadow-sm text-slate-900 dark:text-nvu-text" : "text-slate-500 hover:text-slate-700 dark:text-nvu-text-soft"}`}
+                                  className={`text-[14px] h-full flex items-center justify-center font-medium rounded-lg transition ${formData.hasExperience === true ? "bg-white dark:bg-nvu-surface shadow-sm text-slate-900 dark:text-nvu-text" : "text-slate-500 hover:text-slate-700 dark:text-nvu-text-soft"}`}
                                 >
                                   Sim, tenho
                                 </div>
@@ -1197,7 +1197,7 @@ export default function RecruitmentApply() {
                                   className="sr-only"
                                 />
                                 <div
-                                  className={`text-[14px] h-full flex items-center justify-center font-medium rounded-lg transition-all ${formData.hasExperience === false ? "bg-white dark:bg-nvu-surface shadow-sm text-slate-900 dark:text-nvu-text" : "text-slate-500 hover:text-slate-700 dark:text-nvu-text-soft"}`}
+                                  className={`text-[14px] h-full flex items-center justify-center font-medium rounded-lg transition ${formData.hasExperience === false ? "bg-white dark:bg-nvu-surface shadow-sm text-slate-900 dark:text-nvu-text" : "text-slate-500 hover:text-slate-700 dark:text-nvu-text-soft"}`}
                                 >
                                   Não, 1ª vez
                                 </div>
@@ -1221,7 +1221,7 @@ export default function RecruitmentApply() {
                                   deliveriesPerWeek: e.target.value,
                                 })
                               }
-                              className="w-full bg-white dark:bg-nvu-page border border-slate-200 dark:border-nvu-line rounded-xl px-4 h-12 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:text-nvu-text transition-all shadow-sm"
+                              className="w-full bg-white dark:bg-nvu-page border border-slate-200 dark:border-nvu-line rounded-xl px-4 h-12 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:text-nvu-text transition shadow-sm"
                               placeholder="Ex: 5"
                             />
                           </div>
@@ -1238,7 +1238,7 @@ export default function RecruitmentApply() {
                           onChange={(e) =>
                             setFormData({ ...formData, reason: e.target.value })
                           }
-                          className="w-full bg-white dark:bg-nvu-page border border-slate-200 dark:border-nvu-line rounded-xl px-4 py-3 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:text-nvu-text transition-all shadow-sm min-h-[100px] resize-none"
+                          className="w-full bg-white dark:bg-nvu-page border border-slate-200 dark:border-nvu-line rounded-xl px-4 py-3 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:text-nvu-text transition shadow-sm min-h-[100px] resize-none"
                           placeholder="Conte um pouco sobre sua vontade de ingressar à equipe..."
                         />
                       </div>
@@ -1260,7 +1260,7 @@ export default function RecruitmentApply() {
                         <Button
                           type="submit"
                           disabled={submitting || uploadingImage}
-                          className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-md shadow-blue-500/20 dark:shadow-none px-8 h-12 rounded-xl text-[15px] font-bold transition-all disabled:opacity-70 disabled:cursor-not-allowed"
+                          className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-md shadow-blue-500/20 dark:shadow-none px-8 h-12 rounded-xl text-[15px] font-bold transition disabled:opacity-70 disabled:cursor-not-allowed"
                         >
                           {submitting || uploadingImage
                             ? uploadingImage

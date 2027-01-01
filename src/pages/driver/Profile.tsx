@@ -1116,7 +1116,7 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
           <RetainedPanel active={activeTab === "operations"} className="space-y-3 nvu-ops-filters-panel">
               {!activeJob && activeOperationResolved && currentUser.isOnline && (
                 <Button
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white rounded-xl h-12 font-bold text-[14px] shadow-sm tracking-tight transition-all"
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white rounded-xl h-12 font-bold text-[14px] shadow-sm tracking-tight transition"
                   onClick={handleRequestWork}
                 >
                   <Package size={18} className="mr-2" />
@@ -1148,7 +1148,7 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
                         aria-label="Início do período das operações"
                         value={customStartDate}
                         onChange={(e) => setCustomStartDate(e.target.value)}
-                        className="w-full bg-gray-100 dark:bg-nvu-surface text-gray-700 dark:text-nvu-text-soft text-[12px] sm:text-[13px] font-medium border border-transparent rounded-xl pl-8 sm:pl-9 pr-2 sm:pr-3 py-2 sm:py-2.5 focus:outline-none focus:ring-2 focus:ring-gray-900/10 dark:focus:ring-white/10 shadow-sm dark:shadow-none transition-all"
+                        className="w-full bg-gray-100 dark:bg-nvu-surface text-gray-700 dark:text-nvu-text-soft text-[12px] sm:text-[13px] font-medium border border-transparent rounded-xl pl-8 sm:pl-9 pr-2 sm:pr-3 py-2 sm:py-2.5 focus:outline-none focus:ring-2 focus:ring-gray-900/10 dark:focus:ring-white/10 shadow-sm dark:shadow-none transition"
                       />
                     </div>
                   </div>
@@ -1162,7 +1162,7 @@ function DriverProfileContent({ currentUser }: { currentUser: User }) {
                         aria-label="Fim do período das operações"
                         value={customEndDate}
                         onChange={(e) => setCustomEndDate(e.target.value)}
-                        className="w-full bg-gray-100 dark:bg-nvu-surface text-gray-700 dark:text-nvu-text-soft text-[12px] sm:text-[13px] font-medium border border-transparent rounded-xl pl-8 sm:pl-9 pr-2 sm:pr-3 py-2 sm:py-2.5 focus:outline-none focus:ring-2 focus:ring-gray-900/10 dark:focus:ring-white/10 shadow-sm dark:shadow-none transition-all"
+                        className="w-full bg-gray-100 dark:bg-nvu-surface text-gray-700 dark:text-nvu-text-soft text-[12px] sm:text-[13px] font-medium border border-transparent rounded-xl pl-8 sm:pl-9 pr-2 sm:pr-3 py-2 sm:py-2.5 focus:outline-none focus:ring-2 focus:ring-gray-900/10 dark:focus:ring-white/10 shadow-sm dark:shadow-none transition"
                       />
                     </div>
                   </div>

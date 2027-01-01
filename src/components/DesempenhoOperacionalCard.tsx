@@ -145,7 +145,7 @@ export function DesempenhoOperacionalCard({
       <div
         onClick={() => setIsModalOpen(true)}
         className={cn(
-          "bg-white dark:bg-nvu-surface rounded-2xl p-4 sm:p-5 border border-slate-100 dark:border-nvu-line font-sans w-full flex items-center justify-between cursor-pointer transition-all duration-300 shadow-sm hover:shadow",
+          "bg-white dark:bg-nvu-surface rounded-2xl p-4 sm:p-5 border border-slate-100 dark:border-nvu-line font-sans w-full flex items-center justify-between cursor-pointer transition duration-200 shadow-sm hover:shadow",
           cls.bgHover,
           className,
         )}
@@ -240,7 +240,7 @@ export function DesempenhoOperacionalCard({
                     <button
                       onClick={() => setPeriodPreset("semana")}
                       className={cn(
-                        "flex-1 px-4 py-1.5 text-sm font-semibold rounded-md transition-all duration-200",
+                        "flex-1 px-4 py-1.5 text-sm font-semibold rounded-md transition duration-200",
                         periodPreset === "semana"
                           ? "bg-white dark:bg-nvu-strip text-gray-900 dark:text-white shadow-sm"
                           : "text-gray-500 dark:text-nvu-muted hover:text-gray-700 dark:hover:text-nvu-text"
@@ -251,7 +251,7 @@ export function DesempenhoOperacionalCard({
                     <button
                       onClick={() => setPeriodPreset("mes")}
                       className={cn(
-                        "flex-1 px-4 py-1.5 text-sm font-semibold rounded-md transition-all duration-200",
+                        "flex-1 px-4 py-1.5 text-sm font-semibold rounded-md transition duration-200",
                         periodPreset === "mes"
                           ? "bg-white dark:bg-nvu-strip text-gray-900 dark:text-white shadow-sm"
                           : "text-gray-500 dark:text-nvu-muted hover:text-gray-700 dark:hover:text-nvu-text"
@@ -263,7 +263,7 @@ export function DesempenhoOperacionalCard({
                 )}
 
                 {/* Bloco 9: Mensagem Inteligente */}
-                <div className={cn("rounded-xl p-4 border flex items-start gap-3 text-sm font-medium transition-all shadow-sm", "bg-current/5 border-current/20", cls.textColor)}>
+                <div className={cn("rounded-xl p-4 border flex items-start gap-3 text-sm font-medium transition shadow-sm", "bg-current/5 border-current/20", cls.textColor)}>
                   <Activity size={18} className="mt-0.5 shrink-0" />
                   <div className="leading-relaxed">{cls.message}</div>
                 </div>
@@ -325,7 +325,7 @@ export function DesempenhoOperacionalCard({
                   
                   <div className="h-1.5 bg-gray-100 dark:bg-nvu-strip rounded-full overflow-hidden relative">
                     <div 
-                      className={cn("h-full rounded-full bg-gradient-to-r transition-all duration-1000", cls.barGradient)}
+                      className={cn("h-full rounded-full bg-gradient-to-r transition-[width] duration-200", cls.barGradient)}
                       style={{ width: `${Math.min(100, metrics.capacidadeOperacional)}%` }}
                     />
                   </div>

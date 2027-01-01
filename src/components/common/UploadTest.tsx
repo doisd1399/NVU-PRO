@@ -131,7 +131,7 @@ export const UploadTest: React.FC = () => {
               </div>
               <div className="w-full bg-gray-100 dark:bg-nvu-surface rounded-full h-1.5 overflow-hidden">
                 <div
-                  className="bg-blue-600 h-1.5 rounded-full transition-all duration-300"
+                  className="bg-blue-600 h-1.5 rounded-full transition-[width] duration-200"
                   style={{ width: `${progress}%` }}
                 />
               </div>

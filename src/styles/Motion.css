@@ -1,0 +1,59 @@
+/* Movimento do NVU: um padrão só para páginas, menus, janelas, folhas, cartões e toques.
+   Tudo anda em opacity/transform (placa de vídeo), parte no mesmo quadro do toque e dura de 120 a 220 ms; nada espera a animação para
+   aceitar toques. As páginas usam os mesmos tempos em lib/pageOpening.ts. Movimento reduzido: a regra geral do index.css.
+
+   As classes animate-in, fade-in, zoom-in-* e slide-in-from-* já estavam em dezenas de telas, mas o pacote que as define nunca fez
+   parte do projeto: elas não faziam nada e essas telas abriam de uma vez. São definidas aqui. */
+:root {
+  --nvu-motion-tap: 120ms; --nvu-motion-veil: 140ms; --nvu-motion-card: 180ms; --nvu-motion-sheet: 220ms;
+  --nvu-motion-out: cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes nvu-enter { from { opacity: var(--in-o); transform: translate3d(var(--in-x), var(--in-y), 0) scale(var(--in-s)); } }
+@keyframes nvu-veil { from { opacity: 0; } }
+
+/* ---------- cartões, painéis e avisos: classes das telas ---------- */
+.animate-in { --in-o: 1; --in-x: 0px; --in-y: 0px; --in-s: 1; animation: nvu-enter var(--nvu-motion-card) var(--nvu-motion-out) backwards; }
+.fade-in { --in-o: 0; }
+.zoom-in-95 { --in-s: .965; --in-o: 0; }
+.slide-in-from-top-1 { --in-y: -4px; } .slide-in-from-top-2 { --in-y: -8px; }
+.slide-in-from-bottom-2 { --in-y: 8px; } .slide-in-from-bottom-4 { --in-y: 14px; } .slide-in-from-bottom-5 { --in-y: 16px; }
+.slide-in-from-bottom-10 { --in-y: 28px; --in-o: 0; animation-duration: var(--nvu-motion-sheet); }
+.slide-in-from-right-4 { --in-x: 14px; --in-o: 0; }
+@media (min-width: 48rem) { .md\:slide-in-from-bottom-0 { --in-y: 0px; } .md\:zoom-in-95 { --in-s: .965; --in-o: 0; } }
+/* véu de tela cheia: só aparece, mais depressa que a janela sobre ele */
+.fixed.inset-0.animate-in { --in-x: 0px; --in-y: 0px; --in-s: 1; animation-duration: var(--nvu-motion-veil); }
+/* Uma vez por cartão: a página retida que volta (display: none → visível) reiniciaria a animação (RetainedWorkspaceOutlet marca). */
+.animate-in[data-nvu-entered] { animation: none; }
+
+/* ---------- janelas sem entrada própria ---------- */
+.fixed.inset-0:is([class*="bg-slate-950/"], [class*="bg-slate-900/"], [class*="bg-gray-900/"], [class*=" bg-black/"]):not(.animate-in, [data-nvu-role-transition], [data-nvu-initial-boot]),
+:is(.nvu-central-overlay, .nvu-options-overlay, .nvu-period-overlay, .nvu-assign-picker-overlay, .nvu-cover-editor-overlay, .nvu-voice-sheet-overlay, .nvu-pss-backdrop) {
+  animation: nvu-veil var(--nvu-motion-veil) ease-out backwards;
+}
+/* a janela: cresce um tico e sobe; encostada embaixo (folha), sobe mais */
+.fixed.inset-0:is([class*="bg-slate-950/"], [class*="bg-slate-900/"], [class*="bg-gray-900/"], [class*=" bg-black/"]):not([data-nvu-role-transition], [data-nvu-menu-overlay]) > :is(div, section, form, article):not(.animate-in, .absolute, .fixed),
+.nvu-modal-portal > .fixed.inset-0.animate-in > :is(div, section, form):not(.animate-in, .absolute, .fixed),
+:is(.nvu-options-dialog, .nvu-period-dialog, .nvu-assign-picker-dialog, .nvu-cover-editor, .nvu-central-dialog) {
+  --in-o: 0; --in-x: 0px; --in-y: 10px; --in-s: .975;
+  animation: nvu-enter var(--nvu-motion-card) var(--nvu-motion-out) backwards;
+}
+.fixed.inset-0.items-end:is([class*="bg-slate-950/"], [class*="bg-slate-900/"], [class*="bg-gray-900/"], [class*=" bg-black/"]) > :is(div, section, form, article):not(.animate-in, .absolute, .fixed),
+.nvu-central-dialog.nvu-central-sheet, .nvu-voice-sheet, .nvu-pss {
+  --in-o: 0; --in-x: 0px; --in-y: 28px; --in-s: 1;
+  animation: nvu-enter var(--nvu-motion-sheet) var(--nvu-motion-out) backwards;
+}
+/* menu do perfil: o fundo escuro surgia pronto, num quadro, enquanto o cartão ainda descia */
+.nvu-native-menu-overlay { animation: nvu-veil var(--nvu-motion-veil) ease-out backwards; }
+:is(#nvu-profile-floating-menu, #nvu-admin-floating-menu).nvu-native-sidebar { transition-duration: var(--nvu-motion-sheet), var(--nvu-motion-veil), var(--nvu-motion-veil); }
+
+/* ---------- toque ---------- */
+/* Resposta no próprio quadro. `scale` é uma propriedade à parte: não briga com o transform que o botão já tenha. Especificidade zero: a
+   resposta própria de um componente vale mais. A entrada e as páginas em arraste ficam de fora. */
+@media (pointer: coarse) {
+  :where(button, [role="button"], summary):where(:not(:disabled, [aria-disabled="true"], .en *, .nvu-driver-dock *, [data-nvu-pager] *, [data-nvu-no-press])) { transition: scale var(--nvu-motion-tap) var(--nvu-motion-out); }
+  :where(button, [role="button"], summary):where(:not(:disabled, [aria-disabled="true"], .en *, .nvu-driver-dock *, [data-nvu-pager] *, [data-nvu-no-press])):active { scale: .985; transition-duration: 40ms; }
+}
+
+/* ---------- barras ---------- */
+/* O enchimento muda de largura: o recálculo fica preso na própria barra e não sai para a página. */
+:is(.nvu-central-progress, .cmp-bar, .nva-bar, .arena-track, .nvu-report-carousel-bar) { contain: layout; }

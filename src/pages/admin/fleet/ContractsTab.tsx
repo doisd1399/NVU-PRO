@@ -241,14 +241,14 @@ function ContractsTab({
               placeholder="Buscar operação..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full h-9 pl-9 pr-4 rounded-lg bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all dark:text-white"
+              className="w-full h-9 pl-9 pr-4 rounded-lg bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition dark:text-white"
             />
           </div>
           <div className="relative group shrink-0">
             <ModalSelect title="Filtrar por reboque" showChevron={false}
               value={trailerFilter}
               onChange={(e) => setTrailerFilter(e.target.value)}
-              className="h-9 pl-9 pr-8 rounded-lg bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 appearance-none cursor-pointer transition-all dark:text-white hover:bg-gray-50 dark:hover:bg-nvu-strip"
+              className="h-9 pl-9 pr-8 rounded-lg bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 appearance-none cursor-pointer transition dark:text-white hover:bg-gray-50 dark:hover:bg-nvu-strip"
             >
               <option value="all">Todos reboques</option>
               <option value="none">Sem reboque (Truck)</option>
@@ -369,7 +369,7 @@ function ContractsTab({
                         return (
                           <Card
                             key={contract.id}
-                            className="rounded-2xl border border-gray-200 dark:border-nvu-line/80 shadow-sm dark:shadow-none relative overflow-visible bg-white dark:bg-nvu-surface hover:border-gray-300 dark:border-nvu-line hover:shadow-md dark:shadow-none transition-all cursor-pointer group/card"
+                            className="rounded-2xl border border-gray-200 dark:border-nvu-line/80 shadow-sm dark:shadow-none relative overflow-visible bg-white dark:bg-nvu-surface hover:border-gray-300 dark:border-nvu-line hover:shadow-md dark:shadow-none transition cursor-pointer group/card"
                             onClick={() => setSelectedContractForDrivers(contract)}
                           >
                             <CardContent className="p-4 sm:p-5">
@@ -588,7 +588,7 @@ function ContractsTab({
                 value={sequenceName}
                 onChange={e => setSequenceName(e.target.value)}
                 autoFocus
-                className="w-full h-10 px-3 rounded-lg border border-gray-200 dark:border-nvu-line bg-white dark:bg-nvu-page text-sm font-normal focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all dark:text-white"
+                className="w-full h-10 px-3 rounded-lg border border-gray-200 dark:border-nvu-line bg-white dark:bg-nvu-page text-sm font-normal focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition dark:text-white"
               />
             </label>
             <label className="nvu-sheet-field">
@@ -597,7 +597,7 @@ function ContractsTab({
                 placeholder="Detalhes sobre a pasta"
                 value={sequenceDesc}
                 onChange={e => setSequenceDesc(e.target.value)}
-                className="w-full h-20 p-3 rounded-lg border border-gray-200 dark:border-nvu-line bg-white dark:bg-nvu-page text-sm font-normal focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all dark:text-white resize-none"
+                className="w-full h-20 p-3 rounded-lg border border-gray-200 dark:border-nvu-line bg-white dark:bg-nvu-page text-sm font-normal focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition dark:text-white resize-none"
               />
             </label>
 

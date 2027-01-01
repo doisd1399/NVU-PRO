@@ -75,6 +75,7 @@
     "test:login-profile-recovery": "node scripts/test-login-profile-recovery.mjs",
     "test:login-membership-recovery": "node scripts/test-login-membership-recovery.mjs",
     "test:login-identity-reconciliation": "node scripts/test-login-identity-reconciliation.mjs",
+    "test:motion-standard": "node scripts/test-motion-standard.mjs",
     "test:login-logout-cycle": "node scripts/test-login-logout-cycle.mjs",
     "test:session-diagnostic-states": "node scripts/test-session-diagnostic-states.mjs",
     "test:login-profile-flow": "node scripts/test-login-profile-flow.mjs",

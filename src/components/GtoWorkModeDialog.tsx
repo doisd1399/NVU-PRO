@@ -424,7 +424,7 @@ export function GtoWorkModeDialog({
                   type="button"
                   onClick={() => setMaxStep(true)}
                   disabled={busy}
-                  className="w-full rounded-xl border border-violet-200/80 dark:border-violet-400/20 bg-violet-50/70 dark:bg-violet-400/5 hover:bg-violet-50 dark:hover:bg-violet-400/10 disabled:opacity-60 active:scale-[0.995] transition-all p-3.5 text-left"
+                  className="w-full rounded-xl border border-violet-200/80 dark:border-violet-400/20 bg-violet-50/70 dark:bg-violet-400/5 hover:bg-violet-50 dark:hover:bg-violet-400/10 disabled:opacity-60 active:scale-[0.995] transition p-3.5 text-left"
                 >
                   <div className="flex items-start gap-3">
                     <div className="h-10 w-10 rounded-xl bg-violet-600 text-white flex items-center justify-center shrink-0">
@@ -463,7 +463,7 @@ export function GtoWorkModeDialog({
                 type="button"
                 onClick={() => void onSelect("max")}
                 disabled={busy}
-                className="w-full rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-60 active:scale-[0.995] transition-all px-4 py-3.5 text-white text-[14px] font-bold flex items-center justify-center gap-2"
+                className="w-full rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-60 active:scale-[0.995] transition px-4 py-3.5 text-white text-[14px] font-bold flex items-center justify-center gap-2"
               >
                 <CircleDot size={18} />
                 Ativar modo automático Max

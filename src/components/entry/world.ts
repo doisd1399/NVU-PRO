@@ -21,14 +21,14 @@ type World = {
   root: HTMLElement; stage: HTMLElement; cut: HTMLElement; cutIn: HTMLElement; scene: HTMLElement; land: HTMLElement; still: HTMLImageElement; beyond: HTMLElement; sea: HTMLCanvasElement; dim: HTMLElement;
   side: HTMLElement; sideIn: HTMLElement; photo: HTMLElement; truck: HTMLImageElement; seam: HTMLElement; edge: HTMLElement; texts: HTMLElement;
   star: HTMLElement; halo: HTMLElement; gem: HTMLElement; stillStar: HTMLImageElement; crystal: HTMLCanvasElement;
-  tell: (order: LiveOrder, transfer?: Transferable[]) => void; /** desliga a linha separada */ stop: () => void; /** quantas vezes a cena viva já foi tentada */ tries: number; live: "preparando" | "viva" | "parada"; armed: string; /** imagens da cena já enviadas à linha separada */ sent: Set<string>;
-  /** imagens da tela prontas */ pictures: boolean; /** a página pode aparecer */ settled: boolean;
+  tell: (order: LiveOrder, transfer?: Transferable[]) => void; /** desliga a linha separada */ stop: () => void; /** número da tentativa atual da cena viva */ tries: number; /** tropeços seguidos, sem um bom tempo de cena entre eles */ falls: number; /** quando a cena atual apareceu; 0: ainda não */ since: number; live: "preparando" | "viva" | "parada"; armed: string; /** imagens da cena já enviadas à linha separada */ sent: Set<string>;
+  /** imagens da tela prontas */ pictures: boolean; /** a página pode aparecer */ settled: boolean; /** voltando à entrada com as imagens já no aparelho: abre com elas, sem esperar a cena viva */ back: boolean;
   /** "fechada": ainda não apareceu; "dorme": fora da tela, pronta para voltar */ state: "fechada" | "aberta" | "dorme"; late: boolean;
   /** a foto do lado do motorista */ vehicle: string; wanted: string; lit: boolean; aspect: number; center: [number, number];
 };
 
 /** `anyGpu`: a conferência em computador sem placa de vídeo desenha mesmo assim, por mais lento que seja. */
-export const entryRules = { anyGpu: false, /** o mais tarde (ms) que o app abre, com o que já estiver pronto */ limit: 2600, /** quando (ms) tentar de novo a cena viva que não entrou */ again: [2500, 8000, 20000] };
+export const entryRules = { anyGpu: false, /** o mais tarde (ms) que o app abre, com o que já estiver pronto */ limit: 2600, /** quando (ms) tentar de novo a cena viva que não entrou */ again: [2500, 8000, 20000], /** cena que viveu mais que isto (ms) e caiu: foi o sistema, não a placa; volta logo */ steady: 12000, soon: 260 };
 const MAR = "/assets/entry/mar/", FLEET = "/assets/traffic/frota.bin", /** o que o cristal reflete, a mesma coisa a qualquer hora: o brilho dele é sempre o aprovado */ GLINT = `${MAR}reflexo.webp`;
 /** Imagens de abertura: a mesma cena parada, em quatro horas do dia (scripts/build-entry-scene.mjs). index.html já as pede. */
 export const stillOf = (road: Road) => `${MAR}aberta-${road}-${periodAt(clockHour())}.webp`, starOf = (road: Road) => `${MAR}estrela-${road}.webp`;
@@ -70,7 +70,7 @@ function build(): World {
   root.setAttribute("aria-hidden", "true");
   const app = document.getElementById("root"); if (app?.parentElement) app.before(root); else document.body.prepend(root);
   const w: World = { root, stage, cut, cutIn, scene, land, still, beyond, sea, dim, side, sideIn, photo, truck, seam, edge, texts, star, halo, gem, stillStar, crystal,
-    tell: () => {}, stop: () => {}, tries: 0, live: "preparando", armed: "", sent: new Set(), pictures: false, settled: false, state: "fechada", late: false, vehicle: "", wanted: "", lit: false, aspect: 2.124, center: [.5, .55] };
+    tell: () => {}, stop: () => {}, tries: 0, falls: 0, since: 0, live: "preparando", armed: "", sent: new Set(), pictures: false, settled: false, back: false, state: "fechada", late: false, vehicle: "", wanted: "", lit: false, aspect: 2.124, center: [.5, .55] };
   void ignite(w);
   return w;
 }
@@ -110,22 +110,29 @@ function rest(w: World) { w.live = "parada"; w.root.classList.remove("viva"); w.
 /**
  * A placa estava ocupada (um jogo aberto), foi reiniciada pelo sistema ou algo não chegou: as imagens seguram a tela e a cena é
  * tentada de novo, em canvas novos, cada vez mais espaçado. Um tropeço não pode congelar a tela até o app ser fechado.
+ *
+ * O Android toma a placa de um app que foi para segundo plano. Essa queda não conta como tropeço (a cena vinha bem) e, com o app
+ * escondido, nada é refeito: a cena volta assim que a pessoa volta.
  */
 function again(w: World) {
-  const mine = w.tries; rest(w); w.stop(); w.stop = () => {}; w.tell = () => {};
-  if (mine >= entryRules.again.length + 1) return;
-  window.setTimeout(() => {
+  const mine = w.tries, lived = w.since && performance.now() - w.since > entryRules.steady; rest(w); w.stop(); w.stop = () => {}; w.tell = () => {};
+  if (lived) w.falls = 0;
+  const wait = lived ? entryRules.soon : entryRules.again[w.falls]; w.since = 0; w.falls++;
+  if (wait === undefined) return;
+  const retry = () => {
     if (mine !== w.tries) return;
+    if (document.hidden) { document.addEventListener("visibilitychange", retry, { once: true }); return; }
     const [sea, crystal] = [w.sea, w.crystal].map(old => { const fresh = old.cloneNode() as HTMLCanvasElement; old.replaceWith(fresh); return fresh; });
     Object.assign(w, { sea, crystal }); w.live = "preparando"; w.root.classList.remove("parada"); void ignite(w);
-  }, entryRules.again[mine - 1]);
+  };
+  window.setTimeout(retry, wait);
 }
 /** O primeiro quadro vivo está na tela, igual às imagens de abertura: elas saem e o trânsito parte. */
 async function wake(w: World) {
-  if (loan) { if (w.live === "preparando") { w.live = "viva"; run(w); loan.hear(true); } return; }
+  if (loan) { if (w.live === "preparando") { w.live = "viva"; w.since = performance.now(); run(w); loan.hear(true); } return; }
   await nextFrame(); await nextFrame();
   if (w.live !== "preparando" || w.state === "dorme") return;
-  w.live = "viva"; w.root.classList.add("viva"); aimStar(w); run(w); check(w);
+  w.live = "viva"; w.since = performance.now(); w.root.classList.add("viva"); aimStar(w); run(w); check(w);
 }
 /** `cover`: o lado que já tomou a tela; o que ele tapa deixa de ser desenhado. Com a página sendo descoberta, a estrela só viaja. */
 const run = (w: World, cover: EntrySide | "" = "", star = true) => { if (w.live !== "viva") return; if (loan) w.tell({ to: "anda", on: loan.on && !document.hidden, sea: true, star: false }); else w.tell({ to: "anda", on: w.state === "aberta" && !document.hidden && !calm() && (star || cover !== "driver"), sea: cover !== "driver", star }); };
@@ -218,7 +225,7 @@ const sendStar = (w: World, x: number, y: number) => { w.star.style.transform = 
 /** Abre quando está tudo ali: a página, as imagens, os veículos andando e, em Selecionar perfil, a foto do motorista. */
 function check(w: World) {
   if (w.state !== "fechada" || !page) return;
-  if (w.late || w.settled && w.pictures && w.live !== "preparando" && (view.screen !== "perfis" || w.lit)) void appear(w);
+  if (w.late || w.settled && w.pictures && (w.back || w.live !== "preparando") && (view.screen !== "perfis" || w.lit)) void appear(w);
 }
 /** O mais tarde que a tela abre, com o que já estiver pronto. */
 let curtain = 0;
@@ -234,6 +241,15 @@ async function appear(w: World) {
   HTML.dataset.nvuFechada = "quase"; showNative(); await nextFrame(); await nextFrame();
   if (w.state === "aberta") delete HTML.dataset.nvuFechada;
   if (arriving) { arriving = false; if (w.state === "aberta") { turns = 1; place(w, ARRIVE); } }
+  // Na volta, a cena viva é montada depois do movimento de chegada: ela não disputa a placa com ele.
+  if (w.back) { w.back = false; const due = visit; window.setTimeout(() => { if (visit === due && world === w && w.state === "aberta" && !opening) arm(w); }, Math.max(0, travel - performance.now()) + 40); }
+}
+/** Chama `go` com a entrada aberta e parada: preparar código no meio do movimento de chegada tirava quadros dele. Devolve o cancelamento. */
+export function whenEntryRests(go: () => void): () => void {
+  let timer = 0;
+  const look = () => { const left = HTML.dataset.nvuFechada !== undefined || arriving ? 90 : travel - performance.now(); if (left > 0) timer = window.setTimeout(look, Math.min(left + 30, 300)); else go(); };
+  timer = window.setTimeout(look, 0);
+  return () => window.clearTimeout(timer);
 }
 /** Android: a abertura do sistema fica na tela até aqui. */
 const showNative = () => { try { void (window as unknown as { Capacitor?: { nativePromise?: (plugin: string, method: string, options: object) => Promise<unknown> } }).Capacitor?.nativePromise?.("NvuOpening", "ready", {})?.catch(() => {}); } catch { /* sem o app nativo */ } };
@@ -246,7 +262,7 @@ export async function skipEntry() {
 }
 function sleep(w: World) {
   if (w.state === "dorme") return;
-  w.state = "dorme"; w.armed = ""; if (w.live === "viva") w.live = "preparando";
+  w.state = "dorme"; w.back = false; w.armed = ""; if (w.live === "viva") w.live = "preparando";
   w.root.hidden = true; w.root.classList.remove("viva"); w.tell({ to: "dorme" }); w.texts.replaceChildren(); if (loan) lend(w);
 }
 /** Antes de a página existir: imagens, placa de vídeo e veículos já vão sendo preparados. */
@@ -369,10 +385,10 @@ export function enterWorld(host: HTMLElement, at: EntryFrame, first: EntryView, 
   if (opening) { page = null; undo(w); }
   page = host; w.settled = settled; HTML.dataset.nvuEntrada = "";
   const turned = resting || at.format !== frame.format || at.w !== frame.w || at.h !== frame.h, moved = first.screen !== view.screen; frame = at; view = first;
-  if (resting) close(w, 900);
+  if (resting) { w.back = w.state === "dorme" && w.pictures && !w.root.classList.contains("parada"); close(w, 900); }
   if (turned) measure(w);
   if (moved && !resting) turns = 1;
-  place(w, turned ? null : moved ? CAMERA : NOTICE); arm(w); check(w);
+  place(w, turned ? null : moved ? CAMERA : NOTICE); if (!w.back) arm(w); check(w);
   const here = () => visit === mine && world === w, mark = () => { HTML.dataset.nvuAcesso = roadOf(frame); }; mark();
   return {
     show(next: EntryView) { if (!here() || opening) return; const moved = next.screen !== view.screen; if (moved) turns = 1; view = next; place(w, moved ? CAMERA : NOTICE); check(w); },

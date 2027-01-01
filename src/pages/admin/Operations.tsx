@@ -267,7 +267,7 @@ export default function Operations() {
         </div>
         <Button
           onClick={() => navigate("/admin/assign")}
-          className="bg-gray-900 hover:bg-gray-800 text-white gap-1.5 shadow-sm dark:shadow-none shrink-0 px-4 py-2 h-9 rounded-lg text-[13px] font-medium transition-all"
+          className="bg-gray-900 hover:bg-gray-800 text-white gap-1.5 shadow-sm dark:shadow-none shrink-0 px-4 py-2 h-9 rounded-lg text-[13px] font-medium transition"
         >
           <Plus size={16} />
           <span className="hidden sm:inline">Designar Trabalho</span>
@@ -286,7 +286,7 @@ export default function Operations() {
             placeholder="Pesquisar..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line rounded-lg pl-9 pr-4 py-2 text-[13px] font-medium focus:outline-none focus:ring-2 focus:ring-gray-900/5 focus:border-gray-300 dark:focus:border-nvu-line shadow-sm dark:shadow-none transition-all"
+            className="w-full bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line rounded-lg pl-9 pr-4 py-2 text-[13px] font-medium focus:outline-none focus:ring-2 focus:ring-gray-900/5 focus:border-gray-300 dark:focus:border-nvu-line shadow-sm dark:shadow-none transition"
           />
         </div>
         <div className="relative whitespace-nowrap">
@@ -352,7 +352,7 @@ export default function Operations() {
                 <div
                   key={job.id}
                   className={cn(
-                    "relative flex flex-col border rounded-[24px] transition-all overflow-hidden bg-white dark:bg-nvu-surface",
+                    "relative flex flex-col border rounded-[24px] transition overflow-hidden bg-white dark:bg-nvu-surface",
                     isSelected
                       ? "border-blue-500 shadow-md dark:shadow-none ring-1 ring-blue-500/20"
                       : "border-gray-200 dark:border-nvu-line shadow-sm dark:shadow-none hover:border-gray-300 dark:hover:border-nvu-line hover:shadow-md dark:shadow-none",
@@ -436,10 +436,10 @@ export default function Operations() {
                             >
                               <div
                                 className={cn(
-                                  "absolute top-[2px] transition-all bg-white dark:bg-nvu-page border border-gray-200 dark:border-nvu-line rounded-full h-[10px] w-[10px]",
+                                  "absolute left-[2px] top-[2px] transition-transform bg-white dark:bg-nvu-page border border-gray-200 dark:border-nvu-line rounded-full h-[10px] w-[10px]",
                                   job.driver!.isOnline
-                                    ? "left-[12px] border-white"
-                                    : "left-[2px]",
+                                    ? "translate-x-[10px] border-white"
+                                    : "translate-x-0",
                                 )}
                               ></div>
                             </div>
@@ -480,7 +480,7 @@ export default function Operations() {
                         <div className="flex items-center gap-3">
                           <div className="flex-1 bg-gray-200 dark:bg-white/10/70 dark:bg-nvu-strip rounded-full h-[5px] overflow-hidden">
                             <div
-                              className="h-full rounded-full transition-all duration-500 bg-[#00D1FF] shadow-[0_0_10px_rgba(0,209,255,0.4)]"
+                              className="h-full rounded-full transition-[width] duration-200 bg-[#00D1FF] shadow-[0_0_10px_rgba(0,209,255,0.4)]"
                               style={{ width: `${Math.max(3, progressPct)}%` }}
                             ></div>
                           </div>

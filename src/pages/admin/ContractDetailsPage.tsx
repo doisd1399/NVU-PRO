@@ -408,7 +408,7 @@ export default function ContractDetailsPage() {
                   <div
                     key={job.id}
                     className={cn(
-                      "relative flex flex-col border rounded-2xl transition-all overflow-hidden bg-white dark:bg-nvu-surface",
+                      "relative flex flex-col border rounded-2xl transition overflow-hidden bg-white dark:bg-nvu-surface",
                       isExpanded
                         ? "border-blue-500 shadow-md dark:shadow-none ring-1 ring-blue-500/20"
                         : "border-gray-200 dark:border-nvu-line shadow-sm hover:border-gray-300",
@@ -451,7 +451,7 @@ export default function ContractDetailsPage() {
                         <div className="flex items-center gap-3">
                           <div className="flex-1 bg-gray-200 dark:bg-nvu-strip rounded-full h-1.5 overflow-hidden">
                             <div
-                              className="h-full rounded-full transition-all duration-500 bg-[#00D1FF] shadow-[0_0_10px_rgba(0,209,255,0.4)]"
+                              className="h-full rounded-full transition-[width] duration-200 bg-[#00D1FF] shadow-[0_0_10px_rgba(0,209,255,0.4)]"
                               style={{ width: `${Math.max(3, progressPct)}%` }}
                             ></div>
                           </div>

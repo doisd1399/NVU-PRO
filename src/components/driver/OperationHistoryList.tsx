@@ -133,7 +133,7 @@ export function OperationHistoryList({ jobs, contractsMap, vehiclesMap, trailers
         <div
           key={job.id}
           className={cn(
-            "bg-slate-50 dark:bg-nvu-surface border rounded-2xl transition-all shadow-sm overflow-hidden",
+            "bg-slate-50 dark:bg-nvu-surface border rounded-2xl transition shadow-sm overflow-hidden",
             isExpanded
               ? "border-slate-300 dark:border-white/20 ring-1 ring-slate-200 dark:ring-white/10"
               : "border-slate-200/80 dark:border-white/5 hover:border-slate-300 dark:hover:border-white/10",

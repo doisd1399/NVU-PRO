@@ -815,7 +815,7 @@ export default function DriverProfileIsolated() {
                       <div
                         key={job.id}
                         className={cn(
-                          "bg-white dark:bg-nvu-surface border rounded-2xl transition-all shadow-sm dark:shadow-none overflow-hidden",
+                          "bg-white dark:bg-nvu-surface border rounded-2xl transition shadow-sm dark:shadow-none overflow-hidden",
                           isExpanded
                             ? "border-gray-300 dark:border-nvu-line ring-1 ring-gray-200 dark:ring-gray-700 block"
                             : "border-gray-100 dark:border-nvu-line hover:border-gray-200 dark:hover:border-nvu-line",

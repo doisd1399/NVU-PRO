@@ -37,11 +37,15 @@
       html[data-nvu-fechada] :is(#root, .en-mundo) { opacity: 0; transition: none; }
       html[data-nvu-fechada="quase"] :is(#root, .en-mundo) { opacity: .01; }
     </style>
-    <script
-      src="https://accounts.google.com/gsi/client"
-      async
-      defer
-    ></script>
+    <!-- No Android o login é nativo: o script do Google só ocuparia a rede e a linha principal durante a abertura. -->
+    <script>
+      (function () {
+        if (window.androidBridge) return;
+        var script = document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client"; script.async = true;
+        document.head.appendChild(script);
+      })();
+    </script>
     <script>
       if (/^\/((login|select-profile)\/?)?$/.test(location.pathname)) {
         document.documentElement.setAttribute("data-nvu-fechada", "");

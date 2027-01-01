@@ -184,7 +184,7 @@ export default function JoinCompany({ mode = "join", onBack, initialFocus }: { m
 
       {/* HERO */}
       {!isSearching && (
-        <div className="nvu-join-hero text-center mb-10 transition-all duration-300">
+        <div className="nvu-join-hero text-center mb-10 transition duration-200">
           <div className="w-16 h-16 bg-blue-50 dark:bg-blue-500/10 dark:border-blue-500/40 rounded-2xl flex items-center justify-center mx-auto mb-5 text-blue-600 shadow-sm dark:shadow-none border border-blue-100 dark:border-blue-500/20/50">
             <Building2 size={28} strokeWidth={2} />
           </div>
@@ -209,7 +209,7 @@ export default function JoinCompany({ mode = "join", onBack, initialFocus }: { m
         <ModalSelect title="Selecionar simulador"
           value={selectedSimulatorId}
           onChange={(e) => setSelectedSimulatorId(e.target.value)}
-          className="w-full bg-white dark:bg-nvu-page border border-slate-200 dark:border-nvu-line rounded-xl px-4 h-14 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:text-nvu-text transition-all shadow-sm appearance-none cursor-pointer"
+          className="w-full bg-white dark:bg-nvu-page border border-slate-200 dark:border-nvu-line rounded-xl px-4 h-14 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:text-nvu-text transition shadow-sm appearance-none cursor-pointer"
         >
           <option value="" disabled>Selecione um simulador</option>
           {activeSimulators.map((sim:any) => (
@@ -233,7 +233,7 @@ export default function JoinCompany({ mode = "join", onBack, initialFocus }: { m
           disabled={!selectedSimulatorId}
           placeholder={selectedSimulatorId ? "Buscar empresa ou frota..." : "Selecione um simulador antes"}
           autoFocus
-          className="w-full pl-12 sm:pl-14 pr-4 h-14 bg-white dark:bg-nvu-surface rounded-2xl border border-gray-200 dark:border-nvu-line focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 text-[15px] font-medium text-gray-900 dark:text-nvu-text placeholder:text-gray-400 dark:placeholder:text-nvu-muted shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full pl-12 sm:pl-14 pr-4 h-14 bg-white dark:bg-nvu-surface rounded-2xl border border-gray-200 dark:border-nvu-line focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 text-[15px] font-medium text-gray-900 dark:text-nvu-text placeholder:text-gray-400 dark:placeholder:text-nvu-muted shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] transition disabled:opacity-50 disabled:cursor-not-allowed"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
@@ -286,7 +286,7 @@ export default function JoinCompany({ mode = "join", onBack, initialFocus }: { m
             <div
               key={company.id}
               data-apply-state={applyState}
-              className="flex items-center p-3 sm:p-4 bg-white dark:bg-nvu-surface rounded-2xl border border-gray-100 dark:border-nvu-line hover:border-blue-200 dark:border-blue-500/30 shadow-[0_2px_8px_-4px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_24px_-8px_rgba(0,0,0,0.05)] transition-all group"
+              className="flex items-center p-3 sm:p-4 bg-white dark:bg-nvu-surface rounded-2xl border border-gray-100 dark:border-nvu-line hover:border-blue-200 dark:border-blue-500/30 shadow-[0_2px_8px_-4px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_24px_-8px_rgba(0,0,0,0.05)] transition group"
             >
               <div className="flex-1 flex items-center gap-3 sm:gap-4 min-w-0 pr-4">
                 {/* AVATAR */}
@@ -324,7 +324,7 @@ export default function JoinCompany({ mode = "join", onBack, initialFocus }: { m
                 onClick={() => handleRequest(company.id)}
                 disabled={applyState !== "open"}
                 aria-label={applyState === "open" ? `Enviar inscrição para ${company.companyName}` : `${company.companyName}: ${stateLabel}`}
-                className={`shrink-0 h-10 w-[100px] sm:w-28 px-2 text-[13px] font-bold whitespace-nowrap rounded-xl transition-all relative overflow-hidden group/btn disabled:opacity-100 ${APPLY_STATE_BUTTON[applyState]}`}
+                className={`shrink-0 h-10 w-[100px] sm:w-28 px-2 text-[13px] font-bold whitespace-nowrap rounded-xl transition relative overflow-hidden group/btn disabled:opacity-100 ${APPLY_STATE_BUTTON[applyState]}`}
               >
                 <span className="relative z-10 flex items-center justify-center whitespace-nowrap">
                   {stateLabel}

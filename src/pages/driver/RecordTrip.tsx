@@ -1720,7 +1720,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
             )}
 
             {imagePreview && (
-              <div className="mt-2 space-y-1.5 transition-all">
+              <div className="mt-2 space-y-1.5 transition">
                 <div className="flex justify-end">
                   <button
                     disabled={isUploading}
@@ -1776,7 +1776,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
                        <div className="w-full h-1 bg-gray-200 dark:bg-nvu-strip rounded-full overflow-hidden">
                           <div
                             className={cn(
-                              "h-full bg-blue-600 dark:bg-blue-500 rounded-full transition-all duration-300",
+                              "h-full bg-blue-600 dark:bg-blue-500 rounded-full transition-[width] duration-200",
                               uploadPhase !== "uploading" && "animate-pulse",
                             )}
                             style={{
@@ -1854,7 +1854,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
               onClick={handleLancarViagem}
               disabled={isContractCompletedState || isUploading}
               className={cn(
-                "w-full h-10 flex items-center justify-center gap-1.5 rounded-lg font-bold text-[13px] transition-all active:scale-[0.99]",
+                "w-full h-10 flex items-center justify-center gap-1.5 rounded-lg font-bold text-[13px] transition active:scale-[0.99]",
                 isContractCompletedState
                   ? "bg-gray-400 dark:bg-nvu-strip text-white cursor-not-allowed"
                   : "bg-[#232528] hover:bg-[#2c2f32] active:bg-[#171717] text-white dark:bg-slate-200 dark:hover:bg-slate-300 dark:text-slate-800 shadow-sm dark:shadow-none"
@@ -1865,7 +1865,7 @@ function RecordTripOperational({ onMaintenance }: { onMaintenance: () => void })
             </button>
             <button
               onClick={() => navigate("/driver/history")}
-              className="w-full h-10 flex items-center justify-center gap-1.5 bg-white dark:bg-nvu-surface hover:bg-slate-50 dark:hover:bg-nvu-surface text-slate-800 dark:text-nvu-text border border-slate-300 dark:border-nvu-line rounded-lg font-bold text-[13px] transition-all active:scale-[0.99]"
+              className="w-full h-10 flex items-center justify-center gap-1.5 bg-white dark:bg-nvu-surface hover:bg-slate-50 dark:hover:bg-nvu-surface text-slate-800 dark:text-nvu-text border border-slate-300 dark:border-nvu-line rounded-lg font-bold text-[13px] transition active:scale-[0.99]"
             >
               <Clock size={14} />
               HISTÓRICO DE VIAGENS

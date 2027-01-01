@@ -38,10 +38,10 @@ try {
   [a] = await go(-1, "Entrar"); assert.deepEqual(a.keys, fade); done.push("tela cheia: abre subindo, volta só aparecendo");
   await go("/admin/fleet", "Central");
   [a] = await go("/admin/news", "News"); assert.deepEqual([a.keys, a.ms], [fade, 180]); [a] = await go("/admin/fleet", "Central"); assert.deepEqual([a.keys, a.ms], [fade, 180]); done.push("abas: só aparecem, 180 ms");
-  let log = await go("/admin/chat", "Conversas"); assert.equal(log.length, 1); assert.deepEqual([log[0].keys, log[0].ms], [rise, 260]);
+  let log = await go("/admin/chat", "Conversas"); assert.equal(log.length, 1); assert.deepEqual([log[0].keys, log[0].ms], [rise, 220]);
   // O toque vale desde o primeiro quadro, com a página ainda chegando.
   const tap = await page.evaluate(async () => { window.__go("/admin/fleet"); await new Promise(r => setTimeout(r, 0)); window.__go("/admin/chat"); await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); const b = [...document.querySelectorAll("button")].find(b => b.textContent === "Tocar em Conversas" && b.checkVisibility()); const box = b.getBoundingClientRect(), hit = document.elementFromPoint(box.x + 5, box.y + 5); hit.click(); return [hit === b, window.__taps, document.getAnimations().length]; });
-  assert.deepEqual(tap.slice(0, 2), [true, 1]); assert(tap[2] > 0); done.push("página nova: sobe em 260 ms e aceita toque enquanto chega");
+  assert.deepEqual(tap.slice(0, 2), [true, 1]); assert(tap[2] > 0); done.push("página nova: sobe em 220 ms e aceita toque enquanto chega");
   [a] = await go("/admin/manual", "Manual"); assert.deepEqual(a.keys, fade); done.push("página com elemento fixo não se desloca");
   await page.evaluate(() => { window.__log.length = 0; window.__go("/admin/assign"); }); await page.waitForTimeout(80); assert.deepEqual(await page.evaluate(() => window.__log), []);
   await page.evaluate(() => window.__finish()); await page.getByText("Atribuir pronto").waitFor(); log = await page.evaluate(() => window.__log); assert.equal(log.length, 1); assert.match(log[0].text, /Atribuir pronto/); done.push("código ainda chegando: a abertura toca com o conteúdo, uma vez");

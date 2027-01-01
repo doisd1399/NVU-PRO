@@ -24,7 +24,7 @@ function watchListEntrances() {
   if (entranceWatch || typeof document === "undefined") return;
   entranceWatch = true;
   document.addEventListener("animationend", (event) => {
-    if (!event.animationName.startsWith("nvu-list-enter")) return;
+    if (!event.animationName.startsWith("nvu-list-enter") && !(event.animationName === "nvu-enter" && (event.target as Element | null)?.classList?.contains("animate-in"))) return;
     (event.target as Element | null)?.setAttribute?.("data-nvu-entered", "");
   }, { capture: true, passive: true } as AddEventListenerOptions);
 }

@@ -741,7 +741,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar candidatos..."
-                className="w-full bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line shadow-sm dark:shadow-none rounded-lg pl-9 pr-4 py-1.5 focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 transition-all text-sm outline-none"
+                className="w-full bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line shadow-sm dark:shadow-none rounded-lg pl-9 pr-4 py-1.5 focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 transition text-sm outline-none"
               />
             </div>
           </div>
@@ -760,7 +760,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
                   return (
                     <div
                       key={app.id}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-white dark:bg-nvu-surface rounded-lg border border-gray-200 dark:border-nvu-line shadow-sm dark:shadow-none cursor-pointer hover:border-indigo-200 hover:shadow-md dark:shadow-none transition-all gap-4"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-white dark:bg-nvu-surface rounded-lg border border-gray-200 dark:border-nvu-line shadow-sm dark:shadow-none cursor-pointer hover:border-indigo-200 hover:shadow-md dark:shadow-none transition gap-4"
                       onClick={() => handleSetSelectedHistoryApp(app)}
                     >
                       <div className="flex items-center gap-3 w-full sm:w-auto overflow-hidden">
@@ -823,7 +823,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
                   return (
                     <div
                       key={app.id}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-white dark:bg-nvu-surface rounded-lg border border-gray-200 dark:border-nvu-line shadow-sm dark:shadow-none cursor-pointer hover:border-gray-300 dark:border-nvu-line transition-all gap-4"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-white dark:bg-nvu-surface rounded-lg border border-gray-200 dark:border-nvu-line shadow-sm dark:shadow-none cursor-pointer hover:border-gray-300 dark:border-nvu-line transition gap-4"
                       onClick={() => handleSetSelectedHistoryApp(app)}
                     >
                       <div className="flex items-center gap-3 w-full sm:w-auto overflow-hidden">
@@ -928,7 +928,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
                     Empresa
                   </label>
                   <textarea
-                    className="w-full bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line rounded-lg p-3 focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 transition-all text-sm min-h-[100px] shadow-sm dark:shadow-none resize-none"
+                    className="w-full bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line rounded-lg p-3 focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 transition text-sm min-h-[100px] shadow-sm dark:shadow-none resize-none"
                     placeholder="Somos a logística XYZ... (Markdown)"
                     value={settingsForm.about}
                     onChange={(e) =>
@@ -947,7 +947,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
                     Empresa
                   </label>
                   <textarea
-                    className="w-full bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line rounded-lg p-3 focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 transition-all text-sm min-h-[100px] shadow-sm dark:shadow-none resize-none"
+                    className="w-full bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line rounded-lg p-3 focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 transition text-sm min-h-[100px] shadow-sm dark:shadow-none resize-none"
                     placeholder="1. Respeito obrigatório... (Markdown)"
                     value={settingsForm.rules}
                     onChange={(e) =>
@@ -965,7 +965,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
                     <Users2 size={16} className="text-sky-500" /> Como Funciona
                   </label>
                   <textarea
-                    className="w-full bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line rounded-lg p-3 focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 transition-all text-sm min-h-[100px] shadow-sm dark:shadow-none resize-none"
+                    className="w-full bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line rounded-lg p-3 focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 transition text-sm min-h-[100px] shadow-sm dark:shadow-none resize-none"
                     placeholder="As entregas deverão ser logadas... (Markdown)"
                     value={settingsForm.howItWorks}
                     onChange={(e) =>
@@ -984,7 +984,7 @@ function AdminRecruitment({ onFormOpen }: { onFormOpen?: (isOpen: boolean) => vo
                     Benefícios
                   </label>
                   <textarea
-                    className="w-full bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line rounded-lg p-3 focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 transition-all text-sm min-h-[100px] shadow-sm dark:shadow-none resize-none"
+                    className="w-full bg-white dark:bg-nvu-surface border border-gray-200 dark:border-nvu-line rounded-lg p-3 focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 transition text-sm min-h-[100px] shadow-sm dark:shadow-none resize-none"
                     placeholder="Comboios quinzenais... (Markdown)"
                     value={settingsForm.benefits}
                     onChange={(e) =>

@@ -2615,7 +2615,7 @@ function TripHistory({
                     setPendingFilters({ ...pendingFilters, periodoPreset: preset.id })
                   }
                   className={cn(
-                    "flex-1 px-2 py-1 text-[11px] font-semibold rounded-md transition-all whitespace-nowrap",
+                    "flex-1 px-2 py-1 text-[11px] font-semibold rounded-md transition whitespace-nowrap",
                     pendingFilters.periodoPreset === preset.id
                       ? "bg-white dark:bg-nvu-strip text-gray-900 dark:text-white shadow-sm"
                       : "text-gray-500 dark:text-nvu-muted hover:text-gray-700 dark:hover:text-nvu-text hover:bg-black/5 dark:hover:bg-white/5",
@@ -2759,7 +2759,7 @@ function TripHistory({
             aria-label="Resumo financeiro e de viagens"
             aria-hidden={!isSummaryExpanded}
             className={cn(
-              "bg-white dark:bg-nvu-strip rounded-xl border border-gray-100 dark:border-nvu-line shadow-[0_8px_24px_-8px_rgba(0,0,0,0.15)] transition-all duration-300 overflow-hidden pointer-events-auto origin-bottom-right mb-3",
+              "bg-white dark:bg-nvu-strip rounded-xl border border-gray-100 dark:border-nvu-line shadow-[0_8px_24px_-8px_rgba(0,0,0,0.15)] transition duration-200 overflow-hidden pointer-events-auto origin-bottom-right mb-3",
               isSummaryExpanded
                 ? "w-[min(78vw,15rem)] max-h-[min(70vh,500px)] overflow-y-auto opacity-100 scale-100"
                 : "max-w-0 max-h-0 opacity-0 scale-95",
@@ -2809,7 +2809,7 @@ function TripHistory({
               setSummaryNow(Date.now());
               setIsSummaryExpanded((expanded) => !expanded);
             }}
-            className="w-10 h-10 rounded-xl shadow-[0_4px_12px_rgba(0,0,0,0.12)] flex items-center justify-center transition-all pointer-events-auto bg-white dark:bg-nvu-strip text-gray-700 dark:text-nvu-text hover:bg-gray-50 dark:hover:bg-nvu-strip border border-gray-200/60 dark:border-nvu-line"
+            className="w-10 h-10 rounded-xl shadow-[0_4px_12px_rgba(0,0,0,0.12)] flex items-center justify-center transition pointer-events-auto bg-white dark:bg-nvu-strip text-gray-700 dark:text-nvu-text hover:bg-gray-50 dark:hover:bg-nvu-strip border border-gray-200/60 dark:border-nvu-line"
           >
             <ChevronUp
               size={20}

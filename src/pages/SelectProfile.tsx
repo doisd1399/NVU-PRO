@@ -12,7 +12,7 @@ import { EntryStage } from "../components/entry/EntryStage";
 import { EntryIcon, NvuLogo } from "../components/entry/EntryIcons";
 import { entryFrame, HOME_VIEW, sideBoxes } from "../components/entry/layout";
 import { useEntryVehicle } from "../components/entry/useEntryVehicle";
-import { leadEntry, openEntrySide } from "../components/entry/world";
+import { leadEntry, openEntrySide, whenEntryRests } from "../components/entry/world";
 import { BackClose } from "../components/common/BackStep";
 import { StableImage } from "../components/common/StableImage";
 import { lazyPages } from "../lib/lazyPages";
@@ -427,16 +427,15 @@ export default function SelectProfile() {
     }
   };
 
-  useEffect(() => { void lazyPages.Portal.preload().catch(() => undefined); }, []);
+  useEffect(() => whenEntryRests(() => { void lazyPages.Portal.preload().catch(() => undefined); }), []);
   // As páginas dos perfis já ficam carregadas com a tela parada: no toque só resta montar a escolhida.
   const canOpenAdmin = profilesToSelect.includes("admin"), canOpenDriver = profilesToSelect.includes("driver");
   useEffect(() => {
     if (!canOpenAdmin && !canOpenDriver) return;
-    const timer = window.setTimeout(() => {
+    return whenEntryRests(() => {
       if (canOpenAdmin) void preloadRoute("/admin/fleet").catch(() => undefined);
       if (canOpenDriver) void preloadRoute("/driver/profile").catch(() => undefined);
-    }, 1300);
-    return () => window.clearTimeout(timer);
+    });
   }, [canOpenAdmin, canOpenDriver]);
   const handleBackToStart = async () => {
     await leadEntry(HOME_VIEW);

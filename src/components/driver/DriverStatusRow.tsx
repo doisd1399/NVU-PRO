@@ -13,7 +13,7 @@ export function DriverStatusRow({ online, suspended, onChange }: {
     <label className={cn("relative inline-flex items-center shrink-0", suspended ? "cursor-not-allowed opacity-60" : "cursor-pointer")}>
       <input type="checkbox" aria-label="Disponível para fretes" className="sr-only peer" checked={online}
         disabled={suspended} onChange={event => onChange(event.target.checked)} />
-      <div className="nvu-driver-status-switch w-11 h-6 bg-gray-200 dark:bg-nvu-strip rounded-full peer peer-focus:outline-none peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white dark:after:bg-gray-300 after:border-gray-200 dark:after:border-transparent after:border after:rounded-full after:h-5 after:w-5 after:transition-all shadow-inner dark:shadow-none" />
+      <div className="nvu-driver-status-switch w-11 h-6 bg-gray-200 dark:bg-nvu-strip rounded-full peer peer-focus:outline-none peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white dark:after:bg-gray-300 after:border-gray-200 dark:after:border-transparent after:border after:rounded-full after:h-5 after:w-5 after:transition shadow-inner dark:shadow-none" />
     </label>
     <span className="nvu-edge-light" aria-hidden="true" />
   </div>;

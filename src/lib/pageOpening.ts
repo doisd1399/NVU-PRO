@@ -9,7 +9,7 @@ import { isPagerActive } from "./pagerState";
 export type PageOpening = "abrir" | "voltar" | "aba";
 
 const FIXED = ".fixed, .iw-scene, .nvu-work-guide, .nvu-senior-review, .arena-pass, .arena-buy, .arena-pkpage";
-const FEEL: Record<PageOpening, [from: number, rise: number, ms: number]> = { abrir: [0, 18, 260], voltar: [.25, 0, 200], aba: [.25, 0, 180] };
+const FEEL: Record<PageOpening, [from: number, rise: number, ms: number]> = { abrir: [0, 14, 220], voltar: [.25, 0, 180], aba: [.25, 0, 180] };
 const running = new WeakMap<HTMLElement, Animation>();
 
 export function openPage(page: HTMLElement | null | undefined, how: PageOpening): Animation | undefined {

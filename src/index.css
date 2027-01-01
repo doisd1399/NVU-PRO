@@ -3628,7 +3628,7 @@ html body .nvu-ranking-page .nvu-gamer-row { content-visibility:visible; }
 
 /* A posição de itens prontos não depende do instante em que a rota volta a ficar visível. */
 html:root body :is(.nvu-central-action,.nvu-idle-menu-item,.a3-actions-row > button,.a3-tracking > button,.a3-job,.nvu-inline-work-modes,.nvu-wm-pro-wrap,.nvu-wm-print,.nvu-wm-bubble,.nvu-driver-op-card .nvu-pro-maintenance),
-html:root body [data-nvu-swipe-page] :is(.nvu-opg-heading,.nvu-opg-current,.nvu-opg-feature,.nvu-opg-shortcut,.animate-in:not([role=dialog])),
+html:root body [data-nvu-swipe-page] :is(.nvu-opg-heading,.nvu-opg-current,.nvu-opg-feature,.nvu-opg-shortcut,.animate-in:not([role=dialog],.fixed,.fixed *)),
 html:root body [data-nvu-retained-route] :is(.nvu-content-auto,.nvu-content-auto-lg) {
   animation-name:none !important; content-visibility:visible;
 }
@@ -3648,8 +3648,7 @@ html:root body .nvu-company-report-identity > .nvu-workspace-identity { position
 .nvu-company-activity-tabs button[aria-pressed="true"]::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:3px; border-radius:2px; background:var(--nvu-accent, #0f766e); }
 .nvu-company-ops-history { padding-bottom:16px; }
 
-/* 1.0.707: aberturas imediatas — janelas, menus e listas com entrada (animate-in) aparecem em até 90 ms, sem atraso escalonado. */
-html:root body .animate-in { animation-duration: 90ms !important; animation-delay: 0s !important; }
+/* Entradas de janelas, menus e cartões (animate-in): tempos e curvas em styles/Motion.css. */
 
 /* 1.0.709: um só fundo para as páginas da dock no escuro. As páginas sem o tema da Gestão (Atividade, Histórico,
    perfis etc.) ficavam com fundo, cabeçalho e faixa da dock em #0e1011 enquanto Resultados, News, Central e Ranking

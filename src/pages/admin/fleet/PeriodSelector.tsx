@@ -130,7 +130,7 @@ export function PeriodSelector({ onPeriodChange }: PeriodSelectorProps) {
             }
           }}
           className={cn(
-            "h-8 flex items-center justify-center text-[13px] cursor-pointer transition-all rounded-md relative z-10",
+            "h-8 flex items-center justify-center text-[13px] cursor-pointer transition rounded-md relative z-10",
             !isCurrentMonth
               ? "text-slate-300 dark:text-slate-600"
               : "text-slate-700 dark:text-nvu-text-soft hover:bg-slate-100 dark:hover:bg-nvu-surface",
