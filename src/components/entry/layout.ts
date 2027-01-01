@@ -52,7 +52,7 @@ export type EntryPose = {
 export type EntryView = { /** `abrindo`: o lado escolhido (`chosen`) toma a tela */ screen: "acesso" | "login" | "perfis" | "abrindo"; chosen?: EntrySide; options: boolean; sides: Record<EntrySide, boolean>; current: EntrySide | ""; focus: EntrySide | "" };
 
 /** A imagem da Serra do Mar em cada formato, em pontos, e a altura do horizonte nela (de 0 a 1). */
-export const PLATE = { v: { w: 1080, h: 2280, horizon: .2563 }, h: { w: 2414, h: 1660, horizon: .3345 } } as const;
+export const PLATE = { v: { w: 1209, h: 2553, horizon: .2563 }, h: { w: 2414, h: 1660, horizon: .3345 } } as const;
 /** Enquadramento da paisagem: largura em telas, altura do horizonte na tela e o ponto dela que fica no meio. O pé dela nunca aparece. */
 function framing(f: EntryFrame, wide: number, horizon: number, middle: number): Rect {
   const plate = PLATE[f.format === "v" ? "v" : "h"], w = Math.max(f.w * wide, f.h * (1 - horizon) / (1 - plate.horizon) * plate.w / plate.h), h = w * plate.h / plate.w;

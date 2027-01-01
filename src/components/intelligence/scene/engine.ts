@@ -75,7 +75,7 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
   const dust = Array.from({ length: coarse ? 96 : 150 }, (_, i) => ({ o: i % 3, a: Math.random() * TAU, r: 1 + (Math.random() ** 2 - .3) * .09, s: .4 + Math.random() ** 3 * 1.7, v: .8 + Math.random() * .5, b: .25 + Math.random() * .75 }));
 
   let mode: "v" | "h" = "v", W = 0, H = 0, state: StarState = "ok", since = 0, warm = 0, light = .5, spin = 0, camera: Camera = "home", scroll = 0;
-  let dock = 0, veil = 1, lookX = 0, lookY = 0, px = 0, py = 0, cam: number[] | null = null, idle = false, last = 0, raf = 0, alive = true, paused = true, away = true, shown = "";
+  let dock = 0, veil = 1, cam: number[] | null = null, idle = false, last = 0, raf = 0, alive = true, paused = true, away = true, shown = "";
   let sparks: { p: number; q: LanePoint; b: number }[] = [];
   /** Onde a estrela mora: no início da página e, encolhida, ao lado do título. */
   let swing = 0, placed = false, faded = "";
@@ -98,11 +98,13 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
   const opened = () => { land.parentElement!.toggleAttribute("data-lit", still.complete && still.naturalWidth > 0); };
   still.addEventListener("load", opened);
   const dress = () => { const src = stillOf(mode); if (still.getAttribute("src") !== src) { land.parentElement!.removeAttribute("data-lit"); still.src = src; } land.parentElement!.dataset.hora = src.slice(src.lastIndexOf("-") + 1, -5); };
-  /** Mais pontos no computador; no celular ela é fundo, a metade dos quadros, e o resto da placa fica para os cartões. */
-  const fitSea = () => { const L = lay([1, .5, .5, 0]); sea?.fit(mode, L.w, L.h, coarse ? 1.15e6 : 2.3e6, coarse ? 2 : 1); };
+  /** Pontos contados no que a tela mostra, não na imagem inteira. No celular ela é fundo, a metade dos quadros, e o resto da placa fica para os cartões. */
+  const fitSea = () => { const L = lay([1, .5, .5, 0]); sea?.fit(mode, L.w, L.h, (coarse ? 1.6e6 : 2.6e6) * L.w * L.h / (W * H), coarse ? 2 : 1); };
 
+  /** Medida que cai certa nos pontos da tela: a imagem não é esticada por uma fração de ponto, que a deixaria mole. */
+  const onDots = (n: number) => { const d = devicePixelRatio || 1; return Math.round(n * d) / d; };
   function lay(c: number[], z = c[0], down = 0) {
-    const ratio = SCENE_MAP[mode].ratio, bw = Math.max(W, H * ratio) * 1.035, bh = bw / ratio;
+    const ratio = SCENE_MAP[mode].ratio, bw = onDots(Math.max(W, H * ratio) * 1.035), bh = onDots(bw / ratio);
     return { x: Math.min(0, Math.max(W - bw * z, W / 2 - bw * z * (.5 + ((c[1] - .5) * (z - 1)) / z))), y: Math.min(0, -(bh * z - H) * (z > 1.05 ? c[2] : .32) - down), w: bw * z, h: bh * z, z };
   }
   type View = ReturnType<typeof lay>;
@@ -174,9 +176,10 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
     const ease = calm ? 1 : .065, goalCam = CAMS[mode][camera]; if (!cam) cam = goalCam.slice();
     for (let i = 0; i < 4; i++) cam[i] += (goalCam[i] - cam[i]) * ease;
     warm += ((state === "warn" ? 1 : 0) - warm) * (calm ? 1 : .2); light += (MOOD[state].light - light) * (calm ? 1 : .08); spin += calm ? 0 : MOOD[state].spin * dt * 2.2;
-    px += (lookX - px) * .06; py += (lookY - py) * .06;
-    const V = lay(cam, cam[0] * (1 + (calm ? 0 : Math.sin(t * .11) * .006))), down = Math.min(scroll, 700) * .3;
-    V.y += align(V) - down; V.x = Math.min(0, Math.max(W - V.w, V.x + px * 7)); V.y = Math.max(H - V.h, V.y + py * 5);
+    const V = lay(cam), down = Math.min(scroll, 700) * .3;
+    V.y = Math.max(H - V.h, V.y + align(V) - down); V.x = Math.min(0, Math.max(W - V.w, V.x));
+    // O fundo não segue o mouse nem respira: quem se mexe é o que vive nele. Parado, cai certo nos pontos da tela e não perde nitidez.
+    if (goalCam.every((n, i) => Math.abs(n - cam![i]) < .0015) && performance.now() - rolledAt > 140) { V.x = onDots(V.x); V.y = onDots(V.y); }
     const flick = light + (state === "done" ? .3 * Math.exp(-(t - since) * 2.5) : 0);
     land.style.transform = `translate3d(${V.x.toFixed(2)}px,${V.y.toFixed(2)}px,0) scale(${V.z.toFixed(4)})`;
     const shade = Math.min(.72, cam[3] + clamp(scroll / 260) * .42); dark.style.opacity = (shade * .9).toFixed(3); veil = 1 - shade * .75;
@@ -195,7 +198,7 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
     const goal = camera !== "home" || !nest ? 1 : clamp((scroll - 14) / (mode === "v" ? 90 : 60)); if (!placed) { placed = true; dock = goal; } dock += (goal - dock) * (calm ? 1 : .16); if (Math.abs(goal - dock) < .002) dock = goal;
     const small = dock >= .5, at = small ? slot : nest && [nest.x + nest.w / 2, nest.y + nest.h / 2], part = smooth(small ? dock * 2 - 1 : 1 - dock * 2);
     const big = nest ? Math.min(nest.w * .32, nest.h * .52, mode === "v" ? 128 : 142) : DOCKED, base = small ? DOCKED : big, R = base * (.72 + .28 * part);
-    const X = (at ? at[0] : 0) - (small ? 0 : px * 5), Y = (at ? at[1] : 0) - (small ? 0 : py * 4), alpha = at ? part.toFixed(3) : "0"; if (alpha !== faded) { faded = alpha; nodes.star.parentElement!.style.opacity = alpha; }
+    const X = (at ? at[0] : 0), Y = (at ? at[1] : 0), alpha = at ? part.toFixed(3) : "0"; if (alpha !== faded) { faded = alpha; nodes.star.parentElement!.style.opacity = alpha; }
     if (state === "run" && !calm && camera === "home" && sparks.length < (coarse ? 30 : 60) && Math.random() < .75) { const q = pointAt(SCENE_MAP[mode].lane, 30 + Math.random() * 130); if (q[3]) sparks.push({ p: 0, q, b: (Math.random() - .5) * 90 }); }
     if (sparks.length) {
       road.globalCompositeOperation = "lighter";
@@ -203,7 +206,7 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
       road.globalCompositeOperation = "source-over"; road.globalAlpha = 1;
     }
     // O canvas da estrela só tem o tamanho dela e anda por transformação: não se redesenha a tela inteira.
-    const side = base * STAR_SIDE, backing = Math.round(side * (small ? Math.min(devicePixelRatio || 1, 2) : density()));
+    const side = base * STAR_SIDE, backing = Math.round(side * (small ? Math.min(devicePixelRatio || 1, 2) : rung < 2 ? Math.max(density(), 1.7) : density()));
     const resized = backing !== starBacking;
     if (resized) { nodes.star.width = nodes.star.height = starBacking = backing; nodes.star.style.width = nodes.star.style.height = side + "px"; }
     nodes.star.style.transform = `translate3d(${(X - side / 2).toFixed(2)}px,${(Y - side / 2).toFixed(2)}px,0) scale(${(R / base).toFixed(4)})`;
@@ -254,7 +257,6 @@ export function createScene(nodes: SceneNodes, options: { calm: boolean; coarse:
     state(next: StarState) { if (next === "warn") askAmber(); if (next !== state) { state = next; since = calm ? -9 : performance.now() / 1000; } },
     camera(next: Camera) { camera = next; },
     scroll(y: number) { if (y !== scroll) rolledAt = performance.now(); scroll = y; },
-    look(x: number, y: number) { lookX = x; lookY = y; },
     /** `gone`: outra página tomou a tela; senão, só uma folha por cima. */
     pause(on: boolean, gone = on) { paused = on; if (away && !gone) dress(); away = gone; sync(); },
     lights(list: Light[]) {

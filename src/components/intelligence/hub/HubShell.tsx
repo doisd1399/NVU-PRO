@@ -67,10 +67,10 @@ export function HubShell({ frame, page, detail, busy, lights, pin, children }: {
       el.style.transform = `translate3d(${(point[0] - over).toFixed(1)}px,${point[1].toFixed(1)}px,0)`; el.style.setProperty("--dx", `${over.toFixed(1)}px`);
     } });
     scene.current = made; place.current(); made.scroll(window.scrollY);
-    const onScroll = () => made.scroll(window.scrollY), onLook = (e: PointerEvent) => made.look((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
+    const onScroll = () => made.scroll(window.scrollY);
     const watch = new ResizeObserver(() => place.current()); watch.observe(road.current!); if (root.current) watch.observe(root.current);
-    window.addEventListener("scroll", onScroll, { passive: true }); if (!coarse) window.addEventListener("pointermove", onLook, { passive: true });
-    return () => { watch.disconnect(); window.removeEventListener("scroll", onScroll); window.removeEventListener("pointermove", onLook); made.destroy(); scene.current = null; };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { watch.disconnect(); window.removeEventListener("scroll", onScroll); made.destroy(); scene.current = null; };
   }, []);
   /** motorista aberto a partir do início: a estrela sai do centro e a cena se aproxima */
   const at = frame.area === "home" && frame.onBack ? "follow" : frame.area;

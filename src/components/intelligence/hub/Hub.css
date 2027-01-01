@@ -71,10 +71,18 @@ img.iw-shade { max-width: none; will-change: transform; }
 .iw-scene[data-hora="dia"] { --iw-ar: .7; --iw-som: 3,18,31; --iw-alto: 2,30,54; }
 .iw-scene:is([data-hora="tarde"],[data-hora="amanhecer"]) { --iw-ar: .54; --iw-som: 18,10,13; --iw-alto: 34,16,24; }
 .iw-scene::after { content: ""; position: absolute; inset: 0 0 auto; height: min(270px,48vh); opacity: var(--iw-ar); background: linear-gradient(rgb(var(--iw-alto)),rgba(var(--iw-alto),.8) 26%,rgba(var(--iw-alto),.5) 56%,rgba(var(--iw-alto),.18) 82%,transparent); }
-.nvu-iw :is(.iw-name,.iw-tabs,.iw-voice,.nk-h) { text-shadow: 0 1px 2px #050c1080, 0 0 10px #050c1066; }
+.nvu-iw :is(.iw-name,.iw-tabs,.iw-voice,.nk-h) { text-shadow: 0 1px 10px #04161f80; }
+/* Título de grupo (Atrasados, Parados, Missões…) direto sobre o cenário: um sopro de sombra atrás dele, sem borda que se note, e a letra com a
+   dela. Nuvem clara ou mar com sol, lê-se igual. */
+.nvu-iw .nvu-central-stack .iw-sec { position: relative; z-index: 0; color: #fff; text-shadow: 0 1px 8px #031b2699; }
+.nvu-iw .nvu-central-stack .iw-sec > :is(span,.nk-link) { text-shadow: 0 1px 8px #031b2699; }
+.iw-scene:is([data-hora="dia"],[data-hora="tarde"],[data-hora="amanhecer"]) ~ .nvu-central-stack .iw-sec > span { color: #e6eeef; }
+.nvu-iw.nk .nvu-central-stack .iw-sec::after { content: ""; display: block; height: auto; position: absolute; z-index: -1; inset: -12px -14px -10px -18px; margin: 0; pointer-events: none; background: radial-gradient(closest-side,rgba(4,26,36,.34),rgba(4,26,36,.17) 55%,transparent) left center / min(300px,70%) 100% no-repeat; }
+.nvu-iw.nk .nvu-central-stack .iw-sec:has(> :is(span,.nk-link))::after { background: radial-gradient(closest-side,rgba(4,26,36,.34),rgba(4,26,36,.17) 55%,transparent) left center / min(300px,66%) 100% no-repeat, radial-gradient(closest-side,rgba(4,26,36,.28),rgba(4,26,36,.14) 55%,transparent) right center / min(170px,34%) 100% no-repeat; }
+.nvu-iw.nk .iw-sheet .iw-sec::after { display: none; }
 .iw-scene:is([data-hora="dia"],[data-hora="tarde"],[data-hora="amanhecer"]) ~ .iw-top .iw-tabs > button:not([aria-current]), .iw-scene:is([data-hora="dia"],[data-hora="tarde"],[data-hora="amanhecer"]) ~ :is(.iw-top,.iw-heading) .iw-name p > small { color: #dfe8e9; }
 .iw-scene:is([data-hora="dia"],[data-hora="tarde"],[data-hora="amanhecer"]) ~ .nvu-central-stack .iw-h i { background-image: linear-gradient(178deg,#fff 40%,#e3eff0 70%,#fff 92%); }
-.iw-scene:is([data-hora="dia"],[data-hora="tarde"],[data-hora="amanhecer"]) ~ .nvu-central-stack .iw-h { filter: drop-shadow(0 1px 1px #06141a99) drop-shadow(0 2px 12px #06141ab3); }
+.iw-scene:is([data-hora="dia"],[data-hora="tarde"],[data-hora="amanhecer"]) ~ .nvu-central-stack .iw-h { filter: drop-shadow(0 1px 9px #04161f80); }
 .iw-star { z-index: 1; }
 .iw-star[data-layer="top"] { z-index: 22; }
 .iw-star > canvas { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform; }
@@ -122,7 +130,7 @@ html[data-nvu-desktop] .iw-page .nvu-sortable > li { scroll-margin-top: 0; }
 .iw-nest { height: clamp(150px, 29dvh, 262px); pointer-events: none; }
 /* com a equipe logo abaixo, a estrela ocupa menos altura */
 html:not([data-nvu-desktop]) .iw-home:has(.iw-follow) .iw-nest { height: clamp(128px, 21dvh, 186px); }
-.iw-hero { padding: 0 4px; text-shadow: 0 1px 14px rgba(5,8,9,.9),0 0 3px rgba(5,8,9,.8); }
+.iw-hero { padding: 0 4px; text-shadow: 0 1px 12px rgba(4,22,31,.55); }
 .iw-h { font: italic 800 34px/.98 "Saira NVU", "Urbanist", sans-serif; font-stretch: 80%; letter-spacing: -.2px; text-transform: uppercase; text-wrap: balance; text-shadow: none; }
 .iw-h > span { display: inline-block; overflow: hidden; margin-right: -.03em; padding: .06em .08em .02em 0; vertical-align: top; }
 .iw-h > span:last-child { margin-right: 0; }
@@ -158,9 +166,10 @@ html:not([data-nvu-desktop]) .iw-home:has(.iw-follow) .iw-nest { height: clamp(1
 .nvu-iw .iw-decision > p { margin-top: 3px; font-size: 14.5px; line-height: 1.4; color: #c6cfcf; }
 .iw-decision > .iw-duo { margin-top: auto; padding-top: 13px; }
 .iw-decision > .iw-duo :is(.nk-btn,.nk-btn2) { min-height: 44px; font-size: 14.5px; }
-.iw-dots { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 2px 0 -8px; text-shadow: none; color: var(--nk-mu); }
+.iw-dots { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 2px 0 -8px; text-shadow: 0 1px 8px #031b2699; color: #e2eaeb; }
+.iw-dots svg { filter: drop-shadow(0 1px 2px #03090ccc); }
 .iw-dots > span { display: flex; gap: 6px; }
-.iw-dots > span > i { width: 7px; height: 7px; border-radius: 7px; background: rgba(255,255,255,.28); transition: width .25s, background-color .25s; }
+.iw-dots > span > i { width: 7px; height: 7px; border-radius: 7px; background: rgba(255,255,255,.5); box-shadow: 0 1px 4px #03090c99; transition: width .25s, background-color .25s; }
 .iw-dots > span > .is-on { width: 20px; background: var(--nk-wa); }
 .iw-dots > .nk-icon { width: 44px; height: 44px; }
 .iw-dots > .nk-icon:first-child { margin-right: auto; } .iw-dots > .nk-icon:last-child { margin-left: auto; }

@@ -15,6 +15,7 @@ import { compile, F_BARCO, F_CEU, F_ENCOSTA, F_MUNDO, F_VENTO, F_VIDA, V_BARCO, 
 export type SeaFrame = {
   t: number; /** a imagem da paisagem em pontos da tela, como no Acesso */ plate: [number, number];
   /** o que está à vista do desenho, de 0 a 1: esquerda, alto, direita, baixo */ see: number[]; /** clarão da estrela: x, y, alcance, força */ star: number[]; /** de 0 (ciano) a 1 (âmbar): a cor dele */ amber?: number;
+  /** tamanho do céu e do mar em relação à tela; a serra, a estrada e os veículos têm sempre todos os pontos */ back?: number;
 };
 export type Sea = { /** `false`: a placa recusou ou outra ordem passou na frente */ prepare: (road: "v" | "h", hour: number) => Promise<boolean>; draw: (frame: SeaFrame) => void; /** fora da tela: solta as imagens grandes */ rest: () => void };
 
@@ -55,6 +56,15 @@ export async function createSea(gl: WebGL2RenderingContext, models: Promise<Arra
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texture); shape(mips); gl.bindVertexArray(null); return texture;
   }
 
+  /** Onde o céu e o mar são desenhados quando a placa não dá conta deles em todos os pontos: são macios, e a troca não se vê. */
+  let behind: { texture: WebGLTexture; w: number; h: number } | null = null;
+  const behindOf = (w: number, h: number) => {
+    if (behind?.w === w && behind.h === h) return behind;
+    if (behind) gl.deleteTexture(behind.texture);
+    const texture = gl.createTexture()!; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texture); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); shape(false);
+    return behind = { texture, w, h };
+  };
+
   /* ---------- o que nasce com a hora e com o enquadramento ---------- */
   const common = Promise.all(ALWAYS.map(name => load(name, true, true))); common.catch(() => {});
   /** A lua e os barcos de cada luz: cada um entra quando a hora pede, e fica. */
@@ -93,7 +103,7 @@ export async function createSea(gl: WebGL2RenderingContext, models: Promise<Arra
       if (lit) { hour!.light = light; return true; }
       const old = hour; hour = hourOf(ground!, light, key, images); drop(old?.land, old?.sky); return !gl.isContextLost();
     },
-    rest() { turn++; if (ground) leave(ground); drop(hour?.land, hour?.sky); ground = hour = null; },
+    rest() { turn++; if (behind) gl.deleteTexture(behind.texture); behind = null; if (ground) leave(ground); drop(hour?.land, hour?.sky); ground = hour = null; },
     draw(s) {
       if (!ground || !hour || gl.isContextLost()) return;
       const { light } = hour, { place, road, focus } = ground, { az, sea, vp } = place, W = gl.canvas.width, H = gl.canvas.height, [pw, ph] = s.plate, k = W / pw, extra = EXTRA_SKY[road], [x0, y0, x1, y1] = s.see;
@@ -109,7 +119,17 @@ export async function createSea(gl: WebGL2RenderingContext, models: Promise<Arra
       gl.uniform1f(u.uTempo, Math.sin((s.t - 40) * .017)); { const k = s.amber || 0; gl.uniform3f(u.uEstC, .10 + .90 * k, .95 - .42 * k, .90 - .78 * k); }
       gl.uniform1f(u.uForca, light.force); gl.uniform1f(u.uLuaI, light.moon); gl.uniform1f(u.uVapor, light.mist); gl.uniform1f(u.uDia, light.day); gl.uniform1f(u.uFoc, focus * W / 2);
       { const every = 17, at = s.t % every, n = Math.floor(s.t / every); gl.uniform4f(u.uMet, az + (seed(n) - .5) * .5 - at * .42, .50 - seed(n + 5) * .16 - at * .20, Math.PI + .44, light.sky[3] * Math.max(0, 1 - Math.abs(at - .35) / .35) * 1.3); }
-      gl.bindVertexArray(quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.bindVertexArray(quad); gl.uniform1i(u.uParte, 0);
+      if (s.back && s.back < 1) {
+        const w = Math.round(W * s.back), h = Math.round(H * s.back), into = behindOf(w, h);
+        gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, null); gl.uniform1i(u.uFundo, 15);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, into.texture, 0);
+        gl.viewport(0, 0, w, h); gl.scissor(Math.floor(x0 * w), Math.floor((1 - y1) * h), Math.ceil((x1 - x0) * w) + 2, Math.ceil((y1 - y0) * h) + 2);
+        gl.uniform2f(u.uTela, w, h); gl.uniform1i(u.uParte, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.scissor(Math.floor(x0 * W), Math.floor((1 - y1) * H), Math.ceil((x1 - x0) * W) + 1, Math.ceil((y1 - y0) * H) + 1);
+        gl.bindTexture(gl.TEXTURE_2D, into.texture); gl.uniform2f(u.uTela, W, H); gl.uniform1i(u.uParte, 2);
+      } else gl.uniform1i(u.uFundo, 15);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       const list = boats(afloat.mesh, road, place, s.t); life(living.mesh, road, place, s.t, light, list);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniformMatrix4fv(shared(use(boat, { uB0: prints[0], uB1: prints[1], uB2: prints[2], uB3: prints[3], uM1: ground.near, uRuido: noise })).uVP, false, ground.camera); release(afloat);

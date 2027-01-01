@@ -94,12 +94,14 @@ export default function Portal() {
           <div className="en-op">
             <div aria-hidden={showSubscribeOptions}>
               <button type="button" className="en-go" onClick={() => { void openLogin(); }} disabled={false} aria-busy={false}>
-                <EntryIcon name={hasRestoredIdentity ? hasApprovedProfile ? "user" : "pend" : "entrar"} size={21} />
+                <i className="en-placa" aria-hidden="true" />
+                <EntryIcon name={hasRestoredIdentity ? hasApprovedProfile ? "user" : "pend" : "entrar"} size={22} />
                 {hasRestoredIdentity
                   ? hasApprovedProfile
                     ? "Escolher perfil"
                     : "Pendências"
                   : "Fazer Login"}
+                <i className="en-ir" aria-hidden="true"><EntryIcon name="seta" size={20} /></i>
               </button>
               <button type="button" className="en-li" onClick={() => setShowSubscribeOptions(true)}>
                 <EntryIcon name="escudo" />

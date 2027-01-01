@@ -36,15 +36,16 @@ export type LiveOrder =
 export type LiveNews = "pronta" | "sem" | "falhou" | /** passou do ponto com a tela aberta: da próxima vez já abre mais leve */ "pesada";
 
 /**
- * O que a placa de vídeo dá conta, decidido antes de a tela abrir e nunca com ela à vista: 0 tudo; 1 a estrela e a paisagem com menos
- * pontos; 2 também metade dos quadros, sempre no mesmo compasso; 3 ainda menos pontos, a 20 quadros. Nem isso: ficam as imagens.
+ * O que a placa de vídeo dá conta, decidido antes de a tela abrir e nunca com ela à vista: 0 tudo; 1 a estrela, o céu e o mar com menos
+ * pontos; 2 também metade dos quadros, sempre no mesmo compasso; 3 a 20 quadros, e só então a serra e os veículos perdem pontos. Nem isso:
+ * ficam as imagens.
  */
 export type LiveLevel = 0 | 1 | 2 | 3;
 /** Tempo de placa (ms) que cabe num quadro de cada nível, com folga para o resto da tela. */
 const FITS = [9, 10, 25, 42] as const;
 /** Medidas de cada nível e o mais (ms) que a escolha pode levar depois de a placa estar aquecida. */
 const TRIES = 5, WEIGH = 320;
-const SEA_POINTS = [1, .8, .8, .62] as const, STAR_POINTS = [1, .7, .7, .5] as const;
+const SEA_POINTS = [1, 1, 1, .8] as const, BACK_POINTS = [.85, .68, .68, .6] as const, STAR_POINTS = [1, .7, .7, .5] as const;
 /** Segundo da cena em que tudo começa: é o das imagens de abertura. */
 export const START = { v: 40, h: 40 } as const;
 
@@ -134,7 +135,7 @@ export function startLive(tell: (news: LiveNews) => void): (order: LiveOrder) =>
     if (show.sea) {
       const { canvas } = seaGl!, [w, h] = s.size.map(n => Math.round(n * SEA_POINTS[level]));
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-      used.push(seaGl!); sea!.draw({ t: time, plate: s.plate, see: seen, star: now.light, amber: now.amber });
+      used.push(seaGl!); sea!.draw({ t: time, plate: s.plate, see: seen, star: now.light, amber: now.amber, back: BACK_POINTS[level] });
     }
     if (show.star) { used.push(starGl!); star!({ side: s.side, r: s.r, k: s.k * STAR_POINTS[level], land: s.land, t: t % 900, yaw: .5 * Math.sin(t * .75 + .86) + now.turn * Math.PI * 2, pit: .13 * Math.sin(t * .53 + 1.18), rol: now.open * 3, abre: now.open, aneis: now.rings }); }
     flying.push(used.flatMap(each => { const sync = each.fenceSync(each.SYNC_GPU_COMMANDS_COMPLETE, 0); each.flush(); return sync ? [[each, sync] as [WebGL2RenderingContext, WebGLSync]] : []; }));

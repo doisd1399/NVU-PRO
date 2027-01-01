@@ -66,6 +66,7 @@ void main(){vec2 u=lugar();float e=max(.73304-u.y*.76794,0.),x=(u.x-.5)*1.5708,l
 /* ---------- cada quadro: céu, mar e encosta ---------- */
 export const F_MUNDO = `${COMUM}${LUGAR}
 uniform vec2 uPlaca;uniform float uK,uT;
+uniform sampler2D uFundo;uniform int uParte; /* 0 tudo; 1 só céu e mar; 2 a serra sobre eles */
 uniform sampler2D uCeuT,uNuvem,uEncosta,uVento,uM2,uCosta,uOnda,uRuido,uLuaT;
 uniform mat3 uRaio;uniform vec3 uEstC,uCam,uSol,uSolC,uLua,uBruma,uHoriz,uAlto,uAgua,uRaso;uniform vec4 uCeu,uLuz,uEst,uMet;uniform vec3 uLuaP,uNuL,uNuS;uniform float uAz;uniform float uForca,uLuaI,uVapor,uDia,uFoc,uMar,uTempo;${ARES}
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -79,15 +80,15 @@ vec3 ceu(vec2 a){float s=uCeu.x+uCeu.y+uCeu.z;vec3 c=uCeu.w>.004?degrade(a.y):ve
 vec3 nuvem(vec2 a,float l){vec2 u=vec2((a.x-uAz)/1.7453+uT*.0042,(.5096-a.y)/.5333);if(u.y<.004||u.y>.99)return vec3(0);
   if(l>=0.){vec3 r=textureLod(uNuvem,u,l).rgb;r.y=max(r.y-.2,0.)*1.25;return r;} // no mar elas chegam borradas: basta isto
   float g=u.x*6.28319;vec3 n=textureLod(uNuvem,u+vec2(sin(g*5.+uT*.13+u.y*11.),sin(g*8.-uT*.11+u.y*19.))*vec2(.0016,.0045),0.).rgb;
-  if(n.y<.02)return n;float some=.20+.16*sin(g*3.+uT*.047+sin(u.y*7.+uT*.029)*1.6)+.10*uTempo;n.y=clamp((n.y-some)/(1.-some),0.,1.);n.y=clamp(n.y*1.22-texture(uRuido,u*vec2(7.,2.3)+uT*.0016).r*.24*(1.-n.y),0.,1.);
+  if(n.y<.02)return n;float some=.07+.07*sin(g*3.+uT*.047+sin(u.y*7.+uT*.029)*1.6)+.10*uTempo;n.y=clamp((n.y-some)/(1.-some),0.,1.);n.y=clamp(n.y*1.06-texture(uRuido,u*vec2(7.,2.3)+uT*.0016).r*.14*(1.-n.y),0.,1.);
   /* volume: quem tem nuvem entre si e a luz fica na sombra; o lado virado para ela acende */
   vec2 s=normalize((uForca>.01?normalize(uSol.xy-a):vec2(-.3,.9))+vec2(0.,.9))*.030;float so=textureLod(uNuvem,u+vec2(s.x/1.7453,-s.y/.5333),3.).b;
-  n.x*=mix(1.16,mix(.74,.60,uDia),SS(.30,1.,so)*SS(.35,1.,n.z));return n;}
+  n.x*=mix(1.05,.90,SS(.20,1.,so)*n.z);return n;}
 /* véu alto e fino, esticado pelo vento */
 float veu(vec2 a){if(a.y<.06)return 0.;vec2 u=vec2(a.x*.55+a.y*.34+uT*.0011,a.y*2.3-a.x*.22);float n=texture(uRuido,u).r*.62+texture(uRuido,u*vec2(2.7,3.3)+uT*.0007).g*.38;return SS(.47,.86,n)*SS(.06,.24,a.y)*(.34-.14*uTempo);}
 /* nuvens com o sol no céu: claras em cima, sombra embaixo, beirada acesa perto dele */
-vec3 comSol(vec2 a,vec3 c,vec3 n){if(n.y<.004)return c;float perto=uForca*exp(-distance(a,uSol.xy)*3.2),beira=clamp(n.z-n.y*.72+.1,0.,1.)*2.2,vol=mix(.30+.56*SS(.36,.66,n.x),SS(.34,.92,n.x),SS(.35,.98,n.y));n.y*=mix(SS(.12,.80,n.z),1.,uCeu.x);
-  vec3 k=mix(uNuS,uNuL,vol)+uSolC*(beira*.80+vol*.12)*perto;return mix(c,mix(mix(c,uHoriz,.35),k,SS(-.01,.13,a.y)),n.y*.96);}
+vec3 comSol(vec2 a,vec3 c,vec3 n){if(n.y<.004)return c;float perto=uForca*exp(-distance(a,uSol.xy)*3.2),beira=clamp(n.z-n.y*.72+.1,0.,1.)*2.2,vol=mix(.26+.66*SS(.34,.86,n.x),SS(.32,.96,n.x),SS(.35,.98,n.y));n.y*=mix(SS(.12,.80,n.z),1.,uCeu.x);
+  vec3 k=mix(uNuS,uNuL,vol)+uSolC*(beira*.42+vol*.14)*perto;return mix(c,mix(mix(c,uHoriz,.35),k,SS(-.01,.13,a.y)),n.y*.96);}
 /* poucas estrelas, de tamanhos diferentes; some quem está atrás de nuvem, perto da lua ou do horizonte */
 vec3 estrelas(vec2 a){float alto=SS(.05,.34,a.y);vec3 c=vec3(0);if(alto<=0.)return c;for(int k=0;k<2;k++){float n=k==0?15.:34.;vec2 g=a*n+float(k)*7.3,i=floor(g),f=fract(g)-.5;float r=h1(i);if(r>(k==0?.56:.66)){vec2 e=(vec2(h1(i+7.3),h1(i+3.1))-.5)*.7;float d=length(f-e)*uFoc/n/uK,b=pow(fract(r*57.),2.);
     float t=.78+.22*sin(uT*(.7+1.6*h1(i+1.7))+r*90.);c+=mix(vec3(.74,.86,1.),vec3(1.,.90,.76),h1(i+5.))*exp(-d*d*(k==0?2.2:5.))*(k==0?.20+b*.75:.07+b*.20)*t;}}return c*alto;}
@@ -100,8 +101,8 @@ vec3 noturno(vec2 a,vec2 p,vec3 c,vec3 n){vec2 q=(p-uLuaP.xy)/uLuaP.z;float r=le
   c=mix(c,cor*(.35+.65*uLuaI),n.y*mix(.94,.80,luz));return c+vec3(.10,.15,.24)*exp(-r*.9)*(1.-SS(.9,1.1,1./max(r,.01)))*uLuaI;}
 /* Raios: a claridade do sol que passa entre as nuvens. De cada ponto, quanto do caminho até o sol está livre. */
 float raios(vec2 a,float d){if(d>.85||uForca<.01)return 0.;vec2 r=(a-uSol.xy)/max(d,.004);float v=1.;
-  for(int i=0;i<4;i++){vec2 p=uSol.xy+r*min(.030+.045*float(i*i)*.55+.02*float(i),d);v*=1.-.60*SS(.12,.85,textureLod(uNuvem,vec2((p.x-uAz)/1.7453+uT*.0042,(.5096-p.y)/.5333),3.6).g);}
-  float leque=texture(uRuido,r*.21+vec2(uT*.0021,-uT*.0013)).r;return v*mix(.45,1.25,SS(.34,.68,leque))*exp(-d*3.3)*SS(.012,.09,d);}
+  for(int i=0;i<4;i++){vec2 p=uSol.xy+r*min(.030+.045*float(i*i)*.55+.02*float(i),d);v*=1.-.60*SS(.12,.85,textureLod(uNuvem,vec2((p.x-uAz)/1.7453+uT*.0042,(.5096-p.y)/.5333),5.).g);}
+  float leque=texture(uRuido,r*.21+.5+.07*vec2(sin(uT*.030),cos(uT*.019))).r;return v*mix(.45,1.25,SS(.34,.68,leque))*exp(-d*3.3)*SS(.012,.09,d);}
 /* o disco do sol, a claridade em volta e os raios; a nuvem na frente o esconde */
 void astros(vec2 a,float tapa,inout vec3 c){float d=length(a-uSol.xy);
   if(uForca>.01){float baixo=SS(-.03,.004,uSol.y),livre=1.-mix(.45,.94,uDia*SS(.1,.2,uSol.y))*SS(.15,1.,tapa),alto=SS(.10,.34,uSol.y),disco=SS(.0172,.0140,d);c+=uSolC*uForca*((disco*3.2*alto+exp(-d*d*3000.)*.85)*baixo*livre+exp(-d*15.)*.40*(.35+.65*livre)+exp(-d*4.2)*mix(.10,.05,uDia*SS(.1,.2,uSol.y))+raios(a,d)*mix(.20,.10,uDia*SS(.1,.2,uSol.y)));
@@ -130,10 +131,13 @@ vec3 mar(vec3 d,vec2 a,vec2 u){float t=(uMar-uCam.z)/min(d.z,-1e-5);vec2 P=uCam.
   return mix(c,mix(uBruma,ceu(vec2(a.x,.010)),.65),(1.-exp(-D*.00013))*.60);}
 void main(){vec2 u=lugar(),p=u*uPlaca;vec3 d=uRaio*vec3(u.x*2.-1.,1.-u.y*2.,1.);vec2 a=vec2(atan(d.x,d.y),atan(d.z,length(d.xy)));
   /* acima da foto a encosta continua subindo: a mesma, virada e inclinada como a crista */
-  vec2 m=u.y<0.?vec2(max(u.x+2.*u.y,0.),-u.y):u;vec4 x=texture(uVento,m);vec2 v=m;
-  if(x.x>.01){float g=texture(uRuido,u*vec2(2.1,2.6)+vec2(uT*.031,uT*.008)).r,w=sin(uT*1.9+u.x*70.+u.y*43.)*.6+sin(uT*3.1+u.x*151.)*.4;v+=vec2(w*.55+g*1.5-.7,w*.25)*x.x*.0024;}
-  vec4 e4=texture(uEncosta,v,-.15);vec3 land=e4.rgb*e4.rgb*1.25,f=vec3(0);
+  vec2 m=u.y<0.?vec2(max(u.x+2.*u.y,0.),-u.y):u;vec4 e4=texture(uEncosta,m,-.15),x;
+  /* só o fundo, num desenho menor: o que a serra tapa por inteiro não se calcula */
+  if(uParte==1){if(textureLod(uEncosta,m,4.).a>.998){o=vec4(0,0,0,1);return;}e4.a=0.;}
+  vec3 land=vec3(0),f=vec3(0);
   if(e4.a>.003){
+    /* a mata não sai do lugar; o realce devolve à folha o que a redução da foto amacia */
+    vec4 vz=textureLod(uEncosta,m,1.6);e4.rgb=clamp(e4.rgb+(e4.rgb-vz.rgb)*.42*vz.a,0.,1.);land=e4.rgb*e4.rgb*1.25;x=texture(uVento,m);
     /* sombra das nuvens passando na serra */
     float z=20.*exp(x.z*1.00394*log(150.)),nevoa=ares(z);
     if(uLuz.x>.01){vec2 P=uCam.xy+d.xy*z;float nu=textureLod(uRuido,P/420.+uT*vec2(.0130,.0035),0.).r;vec3 ar=uBruma*nevoa;land=max(land-ar,0.)*mix(1.,mix(.58,1.07,SS(.40-.05*uTempo,.60-.05*uTempo,nu)),uLuz.x*SS(1.,.5,uLuz.y))+ar;}
@@ -141,10 +145,12 @@ void main(){vec2 u=lugar(),p=u*uPlaca;vec3 d=uRaio*vec3(u.x*2.-1.,1.-u.y*2.,1.);
     if(uEst.w>.01){vec2 k=(p-uEst.xy)/uEst.z;float e=dot(k,k),fe=uEst.w*pow(1.-nevoa,3.)*mix(1.,.24,uDia);land+=land*uEstC*fe*exp(-e*2.2)*1.6+uEstC*.021*fe*exp(-e*3.)*(1.-uDia);}
     /* neblina que sobe do mar pelos vales */
     if(x.y>.004){float ne=textureLod(uRuido,vec2(d.x*1.25,d.z*3.4)+vec2(uT*.0060,uT*.0022),0.).b;land=mix(land,mix(uBruma,uHoriz,.5)*1.02,SS(.44,.70,ne)*x.y*uVapor*.50);}}
-  if(e4.a<.997){float hz=1.2/uFoc;if(a.y<hz)f=mar(d,a,u);
+  if(uParte==2)f=texture(uFundo,gl_FragCoord.xy/uTela).rgb;
+  else if(e4.a<.997){float hz=1.2/uFoc;if(a.y<hz)f=mar(d,a,u);
     if(a.y>-hz){vec3 k=ceu(a),n=nuvem(a,-1.),dia=k;if(uCeu.w<.98){dia=mix(k,uNuL,veu(a));dia=comSol(a,dia,n);}if(uCeu.w>.02)k=mix(dia,noturno(a,p,k,n),min(uCeu.w*1.2,1.));else k=dia;astros(a,n.y,k);k=mix(k,uBruma,exp(-max(a.y,0.)*34.)*.16);f=mix(f,k,SS(-hz,hz,a.y));}}
   /* de tarde, um fio da mesma claridade passa na frente da serra */
   if(e4.a>.003&&uLuz.y>.01&&uForca>.01)land+=uSolC*uForca*uLuz.y*raios(a,length(a-uSol.xy))*.085;
+  if(uParte==2){o=vec4(mix(f,tom(land),e4.a)+(h1(gl_FragCoord.xy)-.5)/255.,1.);return;}
   o=vec4(tom(mix(f,land,e4.a))+(h1(gl_FragCoord.xy)-.5)/255.,1.);}`;
 
 /* ---------- barcos e bichos do mar: recortes com as mesmas quatro luzes ---------- */

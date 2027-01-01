@@ -31,27 +31,29 @@ const COMMON = `precision highp float;uniform vec2 uTela;uniform highp sampler2D
 float livre(){return SS(-1.6,-.6,texture(uRel,lugar()).r*255.-log(1./gl_FragCoord.w/${NEAR.toFixed(1)})*${(254 / Math.log(LIMIT / NEAR)).toFixed(4)});}`;
 const FS = `#version 300 es
 ${COMMON}
-in vec3 vP,vN;in float vA,vX;flat in int vM;uniform vec3 uCam,uC1,uC2,uSol,uAlto,uHoriz,uChao,uDir,uDirC,uAr;uniform float uPostes,uAceso;uniform vec4 uLz[3];uniform float uSolI,uVem;
+in vec3 vP,vN;in float vA,vX;flat in int vM;uniform vec3 uCam,uC1,uC2,uSol,uAlto,uHoriz,uChao,uDir,uDirC,uAr;uniform float uPostes,uAceso;uniform vec4 uLz[3];uniform float uSolI,uVem,uDia;
 vec3 ceu(vec3 r){float h=clamp(r.z,-1.,1.);vec3 c=mix(uHoriz,uAlto,SS(0.,.55,h));return h<0.?mix(c*.5,uChao,SS(0.,-.25,h)):c;}
 void main(){float vis=livre();if(vis<.004)discard;vec3 n=normalize(vN),v=normalize(uCam-vP);vec3 a=uC1;float ru=.30,me=.25,br=1.;vec3 em=vec3(0);float nvv=pow(max(dot(n,v),0.),3.)*.5;
   if(vM==1){a=uC2;ru=.42;me=.1;}else if(vM==2){a=vec3(.016);ru=.6;me=0.;}else if(vM==3){a=vec3(.013);ru=.85;me=0.;br=.3;}else if(vM==4){a=vec3(.62);ru=.18;me=1.;}
   else if(vM==5){a=vec3(.44);ru=.32;me=.9;}else if(vM==6){a=vec3(.008,.011,.013);ru=.07;me=0.;br=2.2;}else if(vM==7){a=vec3(.8);em=vec3(1.,.95,.84)*7.;}
   else if(vM==8){a=vec3(.05,.5,.48);em=vec3(.03,.42,.40);}else if(vM==9){a=vec3(.5,.02,.01);em=vec3(2.6,.09,.04);}else if(vM==10){a=vec3(.8,.3,.05);em=vec3(1.4,.5,.06);}else if(vM==11){a=uC2*.62+.012;ru=.5;me=0.;}
+  /* de dia a tinta é funda: sem isso o céu claro lava a cor */
+  if(vM<2||vM==11){float cz=dot(a,vec3(.3,.59,.11));a=mix(a,max(mix(vec3(cz),a,1.22),0.)*.84,uDia);}
   /* longe, o reflexo se espalha: um ponto de luz menor que o ponto da tela ficaria piscando */
   float d=length(uCam-vP);ru=max(ru,.62*SS(55.,170.,d));em*=mix(1.,.45,SS(90.,200.,d))*uAceso;
   /* nervuras do baú: uma ondulação suave que some antes de ficar menor que um ponto da tela */
   if(vM==1&&uVem>1.5&&abs(n.z)<.5){float q=vX/.62,w=fwidth(q);a*=1.-.20*(.5+.5*cos(q*6.2831853))*SS(.42,.12,w);}
   if(vM==6&&uVem>.5&&uVem<1.5&&abs(n.z)<.5)em=vec3(.020,.017,.012)*(1.-nvv);
   float ao=vA*vA,nv=clamp(dot(n,v),0.,1.),fr=.04+.96*pow(1.-nv,5.);vec3 dif=a*(1.-me),spc=mix(vec3(.04),a,me);
-  vec3 c=dif*mix(uChao*1.6+uHoriz*.18,uAlto*.75+uHoriz*.55,n.z*.5+.5)*ao;
+  vec3 c=dif*mix(uChao*1.6+uHoriz*.18,uAlto*.75+uHoriz*.55,n.z*.5+.5)*mix(1.,.72,uDia)*ao;
   {vec3 l=uDir,h=normalize(l+v);c+=uDirC*(dif*max(dot(n,l),0.)+spc*br*pow(max(dot(n,h),0.),mix(160.,8.,ru))*mix(2.2,.2,ru))*ao;}
   /* postes: luz branca que vem de cima, os mesmos da estrada */
   for(int i=0;i<3;i++){vec3 l=uLz[i].xyz-vP;float d2=dot(l,l);l*=inversesqrt(d2);float I=uLz[i].w*30./(d2+7.)*SS(.40,.80,l.z);vec3 cl=vec3(1.,.82,.58)*I*uPostes;vec3 h=normalize(l+v);
     c+=cl*(dif*max(dot(n,l),0.)*ao+spc*br*pow(max(dot(n,h),0.),mix(160.,8.,ru))*mix(3.2,.25,ru)*ao);}
   if(uSolI>.01){vec3 l=normalize(uSol-vP),h=normalize(l+v);c+=vec3(.55,1.,.97)*uSolI*(dif*max(dot(n,l),0.)*.55+spc*pow(max(dot(n,h),0.),40.)*1.6)*ao;}
-  vec3 r=reflect(-v,n);c+=ceu(r)*mix(spc,vec3(1.),fr*(1.-ru))*br*1.3*ao;
-  c+=em;c=mix(c,uAr,1.-exp(-max(d-60.,0.)*.0013));
-  c=c*(1.+c*.18)/(1.+c*.55);o=vec4(min(sqrt(max(c,0.)),1.),1.)*vis;}`;
+  vec3 r=reflect(-v,n);c+=ceu(r)*mix(spc,vec3(1.),fr*(1.-ru))*br*mix(1.3,.62,uDia)*ao;
+  c+=em;c=mix(c,uAr,1.-exp(-max(d-60.,0.)*mix(.0013,.0003,uDia)));
+  c=c*(1.+c*.18)/(1.+c*.55);c=min(sqrt(max(c,0.)),1.);c=mix(c,c*c*(3.-2.*c),.45*uDia);o=vec4(c,1.)*vis;}`;
 const FL = `#version 300 es
 ${COMMON}
 in vec2 vU;in vec4 vC;uniform int uTipo;uniform vec2 uSombra;
@@ -134,7 +136,7 @@ export async function createCars(gl: WebGL2RenderingContext, models: Promise<Arr
     const { cam, vp } = M.place, az = M.place.az, L0 = s.light, lit = L0.lamps;
     // de onde vem a luz: sol alto de dia, sol baixo à frente no fim da tarde, lua à noite
     const norm = (v: number[]) => { const q = Math.hypot(...v); return v.map((n) => n / q); }, /* a mesma direção da luz com que a paisagem foi feita */ sunDay = norm([Math.sin(az - .62) * .79, Math.cos(az - .62) * .79, .613]), sunLow = norm([Math.sin(az), Math.cos(az), .17]), moon = norm([Math.sin(az) - .25, Math.cos(az), .5]), [wd, wt, wn] = L0.land, sum = wd + wt + wn || 1;
-    const sun = norm([0, 1, 2].map((i) => (sunDay[i] * wd + sunLow[i] * wt + moon[i] * wn * .6) / sum)), sunColor = [0, 1, 2].map((i) => [2.9, 2.75, 2.45][i] * wd + [2.5, 1.35, .6][i] * wt + [.16, .20, .27][i] * wn);
+    const sun = norm([0, 1, 2].map((i) => (sunDay[i] * wd + sunLow[i] * wt + moon[i] * wn * .6) / sum)), sunColor = [0, 1, 2].map((i) => [2.15, 2.03, 1.80][i] * wd + [2.5, 1.35, .6][i] * wt + [.16, .20, .27][i] * wn);
     let n = 0, first = 0;
     const groups: number[][] = [], live: Vehicle[] = [];
     const corner = (x: number, y: number, z: number, u2: number, v: number, c: number[], a: number) => {
@@ -254,7 +256,7 @@ export async function createCars(gl: WebGL2RenderingContext, models: Promise<Arr
     const u = body.u;
     gl.uniform3fv(u.uCam, cam);
     gl.uniform3f(u.uSol, cam[0], cam[1] + 60, cam[2] + 30);
-    gl.uniform1f(u.uSolI, s.star * (1 - L0.day) * .6);
+    gl.uniform1f(u.uSolI, s.star * (1 - L0.day) * .6); gl.uniform1f(u.uDia, L0.day);
     gl.uniform3f(u.uDir, ...vec(sun)); gl.uniform3f(u.uDirC, ...vec(sunColor)); gl.uniform3f(u.uAlto, ...vec(L0.high)); gl.uniform3f(u.uHoriz, ...vec(L0.low)); gl.uniform3f(u.uAr, ...vec(L0.haze));
     gl.uniform3f(u.uChao, ...vec([.10, .115, .10].map((v) => v * (.10 + .9 * L0.day)))); gl.uniform1f(u.uPostes, L0.land[3]); gl.uniform1f(u.uAceso, .22 + .78 * lit);
     for (const c of live) {

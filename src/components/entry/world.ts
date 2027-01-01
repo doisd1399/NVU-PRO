@@ -134,9 +134,9 @@ document.addEventListener("visibilitychange", () => { if (world) { run(world); p
 const starSize = () => 41 * (frame.format === "v" ? 1 : frame.format === "d" ? 1.5 : .8);
 function arm(w: World) {
   if (w.live === "parada") return;
-  const r = starSize(), side = r * REACH, k = Math.min(Math.min(window.devicePixelRatio || 1, 2.6) * frame.z, 880 / side), road = roadOf(frame), [x, y, lw, lh] = wideRoad(frame), at = entryPose(frame, { ...view, screen: "acesso", options: false }, 2, [.5, .5]).star;
-  // Tantos pontos quanto a tela mostra, até o que cabe na placa: celular 1,5 milhão, computador 2,6.
-  const sharp = Math.min((window.devicePixelRatio || 1) * frame.z, Math.sqrt((matchMedia("(pointer: coarse)").matches ? 1.5e6 : 2.6e6) / (frame.w * frame.h)), PLATE[road].w / lw), size: [number, number] = [Math.round(lw * sharp), Math.round(lh * (1 + EXTRA_SKY[road]) * sharp)];
+  const r = starSize(), side = r * REACH, /* no monitor comum a estrela é desenhada no dobro e reduzida: as pontas saem lisas */ k = Math.min(Math.max(Math.min(window.devicePixelRatio || 1, 2.6) * frame.z, 2), 880 / side), road = roadOf(frame), [x, y, lw, lh] = wideRoad(frame), at = entryPose(frame, { ...view, screen: "acesso", options: false }, 2, [.5, .5]).star;
+  // Tantos pontos quanto a tela mostra, até o que cabe na placa: celular 2 milhões, computador 2,6.
+  const sharp = Math.min((window.devicePixelRatio || 1) * frame.z, Math.sqrt((matchMedia("(pointer: coarse)").matches ? 2e6 : 2.6e6) / (frame.w * frame.h)), PLATE[road].w / lw), size: [number, number] = [Math.round(lw * sharp), Math.round(lh * (1 + EXTRA_SKY[road]) * sharp)];
   const key = [road, r, k.toFixed(2), ...size].join();
   if (w.armed === key) return;
   w.armed = key; w.live = "preparando"; w.root.classList.remove("viva"); supply(w, road).catch(() => again(w));
@@ -200,7 +200,9 @@ function place(w: World, move: Move | null) {
   const { root } = w, still = !move || calm() || w.state !== "aberta", d = density(), road = roadOf(frame), { w: W, h: H } = PLATE[road], [rl, rt, rw, rh] = pose.road, [tl, tt, tw] = pose.truck, base = parseFloat(w.photo.style.width) || 1;
   if (still) root.classList.add("salto"); else { root.style.setProperty("--t", `${move[0]}ms`); root.style.setProperty("--e", move[1]); }
   root.dataset.tela = at.screen;
-  w.land.style.transform = `translate(${rl.toFixed(2)}px,${(rt - rh * EXTRA_SKY[road]).toFixed(2)}px) scale(${rw * d / W},${rh * d / H})`;
+  // Tamanho e lugar caem certos nos pontos da tela: uma fração de ponto já deixaria a paisagem inteira mole.
+  const dots = (n: number) => Math.round(n * d), tall = H * (1 + EXTRA_SKY[road]);
+  w.land.style.transform = `translate(${dots(rl) / d}px,${dots(rt - rh * EXTRA_SKY[road]) / d}px) scale(${dots(rw) / W},${dots(rh * (1 + EXTRA_SKY[road])) / tall})`;
   w.dim.style.opacity = String(1 - Math.min(1, pose.lum[0]));
   w.side.style.transform = w.seam.style.transform = along(pose.axis); w.sideIn.style.transform = undone(pose.axis);
   w.photo.style.transform = `translate(${tl.toFixed(2)}px,${tt.toFixed(2)}px) scale(${tw / base})`;
