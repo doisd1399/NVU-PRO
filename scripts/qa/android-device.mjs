@@ -177,8 +177,9 @@ async function openAndVerify(name,restart){
   let xml=await waitForTexts('home-window',['Gestão Operacional de Logística','Fazer Login','Quero me inscrever']);
   fs.writeFileSync(path.join(dir,name+'-home-verified.txt'),'visibleText=Gestão Operacional de Logística; Fazer Login; Quero me inscrever');
   tapText(xml,'Fazer Login');
-  xml=await waitForTexts('login-window',['Fazer Login','Entrar com Google','Voltar']);
-  fs.writeFileSync(path.join(dir,name+'-login-verified.txt'),'visibleText=Fazer Login; Entrar com Google; Voltar');
+  // O Android lê o texto como ele aparece: o título da página de login é desenhado em maiúsculas.
+  xml=await waitForTexts('login-window',['FAZER LOGIN','Entrar com Google','Voltar']);
+  fs.writeFileSync(path.join(dir,name+'-login-verified.txt'),'visibleText=FAZER LOGIN; Entrar com Google; Voltar');
   tapText(xml,'Voltar');
   xml=await waitForTexts('return-window',['Gestão Operacional de Logística','Fazer Login','Quero me inscrever']);
   fs.writeFileSync(path.join(dir,name+'-return-verified.txt'),'visibleText=Gestão Operacional de Logística; Fazer Login; Quero me inscrever');
