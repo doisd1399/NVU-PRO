@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { browser, errors, open, photo } from "./lib/entryHarness.mjs";
 
-// Entrada: Portal e Selecionar perfil reais, com o CSS de produção e a sessão simulada.
+// Entrada: Portal, login e Selecionar perfil reais, com o CSS de produção e a sessão simulada.
 //   telas: formatos, claro e escuro, com e sem cena — tudo na área visível, nada cortado nem sobreposto.
 //   acoes: cada botão faz o que fazia, a foto é a do veículo da pessoa e a página abre na hora.
 const what = process.argv[2] || "telas", shots = process.env.NVU_SHOTS || "", only = process.argv[3] || "";
 const results = [];
 const FORMATS = [["v", 412, 880], ["v", 360, 640], ["h", 915, 412], ["d", 1440, 810], ["d", 1100, 700]];
+/** Cada formato numa hora: a tela tem de se ler bem de dia, no fim da tarde e à noite. */
+const HOURS = { v412: 21.5, v360: 12, h915: 17.5, d1440: 12, d1100: 5.9 };
 const theme = (page, dark) => page.evaluate(dark => { document.documentElement.classList.toggle("dark", dark); window.dispatchEvent(new CustomEvent("nvu:theme-change", { detail: dark ? "dark" : "light" })); }, dark);
 const settled = page => page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => {}))).then(() => {}));
 const ready = (page, gl) => page.waitForFunction(gl => document.documentElement.dataset.nvuFechada === undefined && document.querySelector(gl ? ".en-mundo.viva" : ".en-mundo.parada"), gl, { timeout: 60000 });
@@ -28,7 +30,7 @@ if (what === "telas") {
   await Promise.all([true, false].map(async gl => {
     for (const [f, w, h] of FORMATS) {
       const tag = `${f}${w}`; if (only && !tag.startsWith(only)) continue;
-      const page = await open({ gl, size: [w, h], touch: f !== "d" }), g = gl ? "cena" : "parada";
+      const page = await open({ gl, size: [w, h], touch: f !== "d", hour: HOURS[tag] }), g = gl ? "cena" : "parada";
       await page.evaluate(src => window.__vehicle("v1", src), photo);
       await ready(page, gl);
       for (const dark of [true, false]) {
@@ -37,6 +39,9 @@ if (what === "telas") {
         await page.getByRole("button", { name: "Quero me inscrever" }).click(); await check(page, `inscrever-${tag}-${g}-${t}`);
         await page.getByRole("button", { name: "Voltar" }).click();
       }
+      await page.evaluate(() => window.__session({ user: false })); await page.getByRole("button", { name: "Fazer Login" }).click(); await page.getByRole("button", { name: "Entrar com Google" }).click(); await page.evaluate(() => window.__google("auth/popup-blocked")); await page.getByRole("alert").waitFor();
+      for (const dark of [true, false]) { await theme(page, dark); await check(page, `login-${tag}-${g}-${dark ? "escuro" : "claro"}`); }
+      await page.getByRole("button", { name: "Voltar" }).click(); await page.getByRole("button", { name: "Quero me inscrever" }).waitFor(); await page.evaluate(() => window.__session({}));
       await page.evaluate(() => window.__pending(2));
       await page.getByRole("button", { name: "Escolher perfil" }).click(); await page.getByRole("heading", { name: "Motorista" }).waitFor();
       for (const dark of [true, false]) { await theme(page, dark); await check(page, `perfis-${tag}-${g}-${dark ? "escuro" : "claro"}`); }
@@ -52,7 +57,14 @@ if (what === "acoes") {
   const page = await open({ moving: true, touch: true }), where = () => page.evaluate(() => location.pathname), back = async () => { await page.getByRole("heading", { name: "Página aberta" }).waitFor(); await page.evaluate(() => window.__go("/")); await page.locator("#root .en-in").waitFor(); };
   // Funciona antes de a cena existir.
   await page.evaluate(() => window.__session({ user: false }));
-  await page.getByRole("button", { name: "Fazer Login" }).click(); assert.equal(await where(), "/login"); await back();
+  const google = page.getByRole("button", { name: "Entrar com Google" }), calls = () => page.evaluate(() => window.__events.filter(e => e[0] === "google").length), answer = code => page.evaluate(code => window.__google(code), code);
+  await page.getByRole("button", { name: "Fazer Login" }).click(); await page.getByRole("heading", { name: "Fazer Login" }).waitFor(); assert.equal(await where(), "/login");
+  await page.getByRole("button", { name: "Voltar" }).click(); await page.getByRole("button", { name: "Fazer Login" }).click(); await google.waitFor(); assert.equal(await where(), "/login");
+  for (const [code, text] of [["auth/popup-closed-by-user", "Login cancelado. Você pode tentar novamente quando quiser."], ["auth/popup-blocked", "O navegador bloqueou a janela do Google."]]) {
+    await google.click(); assert.equal(await google.isDisabled(), true, "um toque só enquanto a conta responde"); assert.equal(await page.getByRole("alert").count(), 0); await answer(code); assert((await page.getByRole("alert").textContent()).startsWith(text)); assert.equal(await google.isDisabled(), false);
+  }
+  assert.equal(await calls(), 2); await google.click(); await page.evaluate(() => window.__session({})); await answer(""); await page.getByRole("heading", { name: "Administrador" }).waitFor(); assert.equal(await where(), "/select-profile"); await page.evaluate(() => window.__go("/")); await page.locator("#root .en-in").waitFor();
+  results.push("login: conta Google, avisos de cancelamento e bloqueio, voltar e seguir para os perfis");
   await page.evaluate(() => window.__session({ profiles: 0 }));
   await page.getByRole("button", { name: "Pendências" }).click(); assert.equal(await where(), "/pending-applications"); await back();
   for (const [name, to] of [["Inscrição para Motoristas", "/apply"], ["Cadastro de Empresa", "/register-company"]]) {
@@ -101,15 +113,15 @@ if (what === "acoes") {
   await page.getByRole("button", { name: "Sair desta conta" }).click(); await page.getByRole("button", { name: "Fazer Login" }).waitFor(); assert.equal(await where(), "/");
   results.push("pendências, administrador e sair da conta");
   // Abertura: nada aparece pela metade. No primeiro quadro à vista estão a página, as imagens e a cena ao vivo, já em movimento.
-  for (const at of ["/", "/select-profile"]) {
+  for (const at of ["/", "/login", "/select-profile"]) {
     const fresh = await page.context().newPage(); fresh.on("pageerror", error => errors.push(error.message));
     await fresh.addInitScript(() => { const look = () => { const html = document.documentElement, app = document.getElementById("root"); if (!app || html.dataset.nvuFechada !== undefined || +getComputedStyle(app).opacity < .02) { if (app && html.dataset.nvuFechada === "" && +getComputedStyle(app).opacity > 0) window.__early = true; return requestAnimationFrame(look); } window.__first = { page: !!document.querySelector("#root .en-tela"), images: [...document.querySelectorAll(".en-mundo img")].filter(i => i.getAttribute("src")).every(i => i.complete && i.naturalWidth > 0), live: !!document.querySelector(".en-mundo.viva"), at: performance.now() }; }; look(); });
     await fresh.goto(`http://127.0.0.1:43834${at}`); await fresh.reload(); await fresh.waitForFunction(() => window.__first);
     const first = await fresh.evaluate(() => window.__first); assert.deepEqual({ ...first, at: 0 }, { page: true, images: true, live: true, at: 0 }, at); assert.equal(await fresh.evaluate(() => window.__early), undefined, "nada aparece antes");
     await settled(fresh); await fresh.waitForTimeout(300);
-    const clip = { x: 0, y: at === "/" ? 330 : 120, width: 412, height: 150 }, a = await fresh.screenshot({ clip }), b = await (await fresh.waitForTimeout(350), fresh.screenshot({ clip })); assert(!a.equals(b), "os veículos andam");
+    const clip = { x: 0, y: at === "/select-profile" ? 120 : 330, width: 412, height: 150 }, a = await fresh.screenshot({ clip }), b = await (await fresh.waitForTimeout(350), fresh.screenshot({ clip })); assert(!a.equals(b), "os veículos andam");
     results.push(`abertura em ${at}: página, imagens e veículos em movimento no mesmo quadro (${Math.round(first.at)} ms aqui)`);
-    if (at === "/") { await fresh.close(); continue; }
+    if (at !== "/select-profile") { await fresh.close(); continue; }
     // Escolher o perfil com a página pesada: a cena cobre a montagem, só opacity/transform se movem, e no toque nada muda de lugar.
     const place = () => fresh.evaluate(() => ["#root .en-admin .en-ro", "#root .en-cb h1"].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top].map(Math.round); })), rested = await (await settled(fresh), place());
     const spot = await fresh.locator("#root .en-motorista .en-ro").boundingBox(); await fresh.mouse.move(spot.x + 20, spot.y + 20); await fresh.mouse.down(); await settled(fresh);

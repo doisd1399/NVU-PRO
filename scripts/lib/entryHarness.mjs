@@ -4,7 +4,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 
-/** Portal e Selecionar perfil reais, com o CSS de produção, o começo de index.html e a sessão simulada, para os testes da entrada. */
+/** Portal, login e Selecionar perfil reais, com o CSS de produção, o começo de index.html e a sessão simulada, para os testes da entrada. */
 let playwright;
 try { playwright = await import("playwright"); }
 catch { playwright = await import(pathToFileURL(path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES, "playwright/index.mjs")).href); }
@@ -33,6 +33,10 @@ export const PendingApplicationsCarousel=()=>null;export const preloadRoute=asyn
 const stub = { name: "sessao", setup(b) {
   b.onResolve({ filter: /(context\/AppContext|context\/CompanyContext|useCurrentUserPendingApplications|PendingApplicationsCarousel|lib\/routePreload|lib\/lazyPages)$/ }, () => ({ path: "sessao", namespace: "stub" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: session, loader: "tsx", resolveDir: root }));
+  // A conta Google: `__google` diz o que a janela dela responde.
+  b.onResolve({ filter: /services\/googleAuthService$/ }, () => ({ path: "google", namespace: "google" })); b.onResolve({ filter: /lib\/firebase$/ }, args => args.importer.endsWith("Login.tsx") ? { path: "auth", namespace: "google" } : undefined);
+  b.onLoad({ filter: /^google$/, namespace: "google" }, () => ({ contents: `export const GOOGLE_AUTH_SESSION_NOT_CONFIRMED="a",GOOGLE_IDENTITY_NOT_DISPLAYED="b",NATIVE_GOOGLE_PLUGIN_UNAVAILABLE="c",preloadGoogleIdentityServices=()=>{},signInWithGoogleAccount=()=>new Promise((ok,no)=>{const w=window;(w.__events).push(["google"]);w.__google=code=>code?no(Object.assign(new Error(code),{code})):ok({uid:"u1"});});`, loader: "js" }));
+  b.onLoad({ filter: /^auth$/, namespace: "google" }, () => ({ contents: `export const auth={authStateReady:async()=>{},currentUser:{uid:"u1"}};`, loader: "js" }));
 } };
 /**
  * As regras valem antes de a entrada começar. A placa daqui é um programa, muito mais lento que a de um aparelho: com prazo folgado se
@@ -50,22 +54,22 @@ const worker = { name: "linha", setup(b) {
 const bundle = await build({ stdin: { sourcefile: "entry-qa.tsx", resolveDir: root, loader: "tsx", contents: `
 import "regras";import {skipEntry} from "./src/components/entry/world";import "./src/components/entry/early";
 import React,{useEffect} from "react";import {createRoot} from "react-dom/client";import {BrowserRouter,Routes,Route,useNavigate} from "react-router-dom";
-import Portal from "./src/pages/Portal";import SelectProfile from "./src/pages/SelectProfile";
+import Portal from "./src/pages/Portal";import SelectProfile from "./src/pages/SelectProfile";import Login from "./src/pages/Login";
 import {putVehiclePhotoRecord} from "./src/services/vehiclePhotoStore";import {vehiclePhotoKey} from "./src/lib/vehiclePhotoIdentity";import {rememberEntryVehicle} from "./src/lib/entryVehicle";
 const w=window as any;w.__skip=skipEntry;
 w.__vehicle=async(id:string,src:string,revision="r1",company="a")=>{const v={userId:"u1",simulatorId:"gto",vehicleId:id} as any;await putVehiclePhotoRecord({...v,key:vehiclePhotoKey(v),companyId:company,revision,imageDataUrl:src,posterDataUrl:src,contentType:"image/jpeg",status:"synced",updatedAt:Date.now()});rememberEntryVehicle(company,v);};
 const Page=({name}:{name:string})=>{const go=useNavigate();w.__go=go;useEffect(()=>{void skipEntry();},[]);if(w.__heavy){const until=performance.now()+w.__heavy;w.__heavy=0;while(performance.now()<until);}return <main style={{padding:60}}><h1>{name}</h1></main>;};
 const Go=()=>{w.__go=useNavigate();return null;};
-createRoot(document.getElementById("root")!).render(<BrowserRouter><Go/><Routes><Route path="/" element={<Portal/>}/><Route path="/select-profile" element={<SelectProfile/>}/><Route path="*" element={<Page name="Página aberta"/>}/></Routes></BrowserRouter>);` },
+createRoot(document.getElementById("root")!).render(<BrowserRouter><Go/><Routes><Route path="/" element={<Portal/>}/><Route path="/login" element={<Login/>}/><Route path="/select-profile" element={<SelectProfile/>}/><Route path="*" element={<Page name="Página aberta"/>}/></Routes></BrowserRouter>);` },
   bundle: true, write: false, format: "iife", platform: "browser", target: "es2022", jsx: "automatic", tsconfig: "tsconfig.json", plugins: [rules, stub, worker],
   loader: { ".css": "empty", ".webp": "dataurl", ".png": "dataurl", ".jpg": "dataurl", ".woff2": "empty" }, define: { "process.env.NODE_ENV": '"test"', "import.meta.env": "{}" } });
 // O começo de index.html como ele é: imagens pedidas antes, a cor da espera e a tela que só abre inteira.
-const index = await fs.readFile("index.html", "utf8"), preload = [...index.match(/<link rel="preload" as="image"[^>]+>/g), index.match(/<style>[\s\S]*?<\/style>/)[0], index.match(/<script>(?:(?!<\/script>)[\s\S])*data-nvu-fechada[\s\S]*?<\/script>/)[0]].join("");
+const index = await fs.readFile("index.html", "utf8"), preload = [index.match(/<style>[\s\S]*?<\/style>/)[0], index.match(/<script>(?:(?!<\/script>)[\s\S])*data-nvu-fechada[\s\S]*?<\/script>/)[0]].join("");
 const html = `<!doctype html><html lang="pt-BR" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${preload}<style>${css}</style></head><body><div id="root"></div><script>${bundle.outputFiles[0].text.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
 export const browser = await playwright.chromium.launch({ headless: true,
   ...(process.env.NVU_CHROMIUM_EXECUTABLE ? { executablePath: process.env.NVU_CHROMIUM_EXECUTABLE } : {}), args: ["--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const TYPE = { webp: "image/webp", bin: "application/octet-stream", woff2: "font/woff2", png: "image/png", jpg: "image/jpeg", svg: "image/svg+xml" };
-export async function open({ gl = true, moving = false, touch = false, size = [412, 880], at = "/", before = null, dpr = 1 } = {}) {
+export async function open({ gl = true, moving = false, touch = false, size = [412, 880], at = "/", before = null, dpr = 1, hour = 21.5 } = {}) {
   const context = await browser.newContext({ reducedMotion: moving ? "no-preference" : "reduce", hasTouch: touch, viewport: { width: size[0], height: size[1] }, deviceScaleFactor: dpr });
   await context.route("**/*", async route => {
     const u = new URL(route.request().url());
@@ -74,6 +78,9 @@ export async function open({ gl = true, moving = false, touch = false, size = [4
     return route.fulfill({ body: html, contentType: "text/html" });
   });
   const page = await context.newPage(); page.setDefaultTimeout(30000); page.on("pageerror", error => errors.push(error.message));
+  // A paisagem acompanha o relógio do aparelho.
+  // Só a hora do dia é fixa: o relógio de teste do navegador também mexeria no cronômetro da abertura.
+  await page.context().addInitScript(at => { Date.prototype.getHours = () => Math.floor(at); Date.prototype.getMinutes = () => Math.round(at % 1 * 60); Date.prototype.getSeconds = () => 0; }, hour);
   if (before) await page.addInitScript(before);
   await page.goto(`http://127.0.0.1:43834${at}${gl ? "" : "?semgl"}`); await page.locator(".en-tela, h1").first().waitFor();
   return page;

@@ -710,7 +710,7 @@ function AppRouteContent() {
   }, [activeRole, currentUser?.id, location.pathname]);
 
   // O app reabriu direto numa página de trabalho: a tela de entrada, que ia abrir, dá lugar a ela já pintada.
-  useEffect(() => { if (location.pathname !== "/" && location.pathname !== "/select-profile") void skipEntry(); }, [location.pathname]);
+  useEffect(() => { if (!["/", "/login", "/select-profile"].includes(location.pathname)) void skipEntry(); }, [location.pathname]);
 
   useLayoutEffect(() => {
     if (initialSessionSelectorRedirectRef.current) return;
@@ -825,7 +825,7 @@ function AppRouteContent() {
       <Routes location={backgroundLocation ?? location}>
         {/* Public Routes */}
         <Route path="/" element={<LazyRoute fullPage><Portal /></LazyRoute>} />
-        <Route path="/login" element={<LazyRoute fullPage opening><Login /></LazyRoute>} />
+        <Route path="/login" element={<LazyRoute fullPage><Login /></LazyRoute>} />
         <Route path="/select-profile" element={<LazyRoute fullPage><SelectProfile /></LazyRoute>} />
         <Route path="/apply" element={<LazyRoute fullPage opening><RecruitmentApply /></LazyRoute>} />
         <Route path="/apply/:companyId" element={<LazyRoute fullPage opening><RecruitmentApply /></LazyRoute>} />

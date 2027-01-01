@@ -1,5 +1,5 @@
 /**
- * Medidas das telas de entrada (Acesso e Selecionar perfil). Tudo é desenhado num quadro de tamanho confortável e o quadro inteiro
+ * Medidas das telas de entrada (Acesso, login e Selecionar perfil). Tudo é desenhado num quadro de tamanho confortável e o quadro inteiro
  * acompanha a janela: `v` em pé, `h` celular deitado, `d` computador e tablet deitado. As contas são puras, sem página.
  */
 export type EntryFormat = "v" | "h" | "d";
@@ -44,51 +44,53 @@ function photoBox(f: EntryFrame, aspect: number, center: [number, number], heigh
 }
 
 export type EntryPose = {
-  /** as duas imagens na tela */ road: Rect; truck: Rect; /** por onde passa a divisa */ axis: number;
+  /** as duas imagens na tela; `road` é a imagem da paisagem, sem o céu a mais */ road: Rect; truck: Rect; /** por onde passa a divisa */ axis: number;
   /** brilho de cada lado */ lum: [number, number];
   star: { x: number; y: number; r: number; luz: number; alc: number; aneis: number; abre: number };
   /** unidade da estrela no formato */ unit: number;
 };
-export type EntryView = { /** `abrindo`: o lado escolhido (`chosen`) toma a tela */ screen: "acesso" | "perfis" | "abrindo"; chosen?: EntrySide; options: boolean; sides: Record<EntrySide, boolean>; current: EntrySide | ""; focus: EntrySide | "" };
+export type EntryView = { /** `abrindo`: o lado escolhido (`chosen`) toma a tela */ screen: "acesso" | "login" | "perfis" | "abrindo"; chosen?: EntrySide; options: boolean; sides: Record<EntrySide, boolean>; current: EntrySide | ""; focus: EntrySide | "" };
 
-/** A paisagem inteira, como no Acesso. */
-export function wideRoad(f: EntryFrame): Rect {
-  const v = f.format === "v", k = v ? Math.max(f.w / 900, f.h / 1900) * 1.1 : Math.max(f.w * 1.11 / 1700, f.h * 1.12 / 980), w = (v ? 900 : 1700) * k, h = (v ? 1900 : 980) * k;
-  return v ? [(f.w - w) / 2, -f.h * .06, w, h] : [0, f.format === "d" ? -34 : -30, w, h];
+/** A imagem da Serra do Mar em cada formato, em pontos, e a altura do horizonte nela (de 0 a 1). */
+export const PLATE = { v: { w: 1080, h: 2280, horizon: .2563 }, h: { w: 2414, h: 1660, horizon: .3345 } } as const;
+/** Enquadramento da paisagem: largura em telas, altura do horizonte na tela e o ponto dela que fica no meio. O pé dela nunca aparece. */
+function framing(f: EntryFrame, wide: number, horizon: number, middle: number): Rect {
+  const plate = PLATE[f.format === "v" ? "v" : "h"], w = Math.max(f.w * wide, f.h * (1 - horizon) / (1 - plate.horizon) * plate.w / plate.h), h = w * plate.h / plate.w;
+  return [f.w * .5 - w * middle, f.h * horizon - h * plate.horizon, w, h];
 }
+/** A paisagem inteira, como no Acesso. */
+export const wideRoad = (f: EntryFrame): Rect => f.format === "v" ? framing(f, 1.05, .385, .5) : framing(f, 1.02, f.format === "d" ? .37 : .36, .5);
 
 /** Para cada momento: enquadramento dos dois mundos, posição da divisa, brilho de cada lado e a estrela. */
 export function entryPose(f: EntryFrame, view: EntryView, aspect: number, center: [number, number]): EntryPose {
   const { w: W, h: H } = f, v = f.format === "v", d = f.format === "d", unit = v ? 1 : d ? 1.5 : .8, q = seam(f);
-  const only = !(view.sides.admin && view.sides.driver), away = v ? H * .32 : W * .28, road = wideRoad(f), [, , iw, ih] = road;
+  const only = !(view.sides.admin && view.sides.driver), away = v ? H * .32 : W * .28, road = wideRoad(f), sky = v ? [W * .5, H * .205] : [W * .60, H * .175], glow = (v ? 210 : 230 * unit);
   const box = (height: number, x: number, y: number) => photoBox(f, aspect, center, height, x, y);
   const open = v ? box(H * .62, W * .5, H * .165) : box(H * 1.06, W * .53, -H * .02), half = v ? box(H * .455, W * .5, H * .455) : box(H * .9, W * .755, H * .03);
   const far = q + (v ? H * .5 : W * .5) + away;
-  if (view.screen === "acesso") {
-    const sky = v ? [.503 * iw + road[0], road[1] + .21 * ih] : [.512 * iw, road[1] + .215 * ih];
-    return { road, truck: [half[0], half[1] + (v ? away : 0), half[2], half[3]], axis: far, lum: [1, .7], unit,
-      star: { x: sky[0], y: sky[1], r: (view.options ? 47 : 41) * unit, luz: 1.15, alc: v ? 250 : 260 * unit, aneis: 1, abre: view.options ? .13 : 0 } };
-  }
-  const near: Rect = v ? [W * .5 - .42 * iw * 1.5, H * .28 - .54 * ih * 1.5, iw * 1.5, ih * 1.5] : (w => [W * .25 - .575 * w, H + 6 - w * 980 / 1700, w, w * 980 / 1700] as Rect)(W * 1.25);
+  const hidden: Rect = [half[0], half[1] + (v ? away : 0), half[2], half[3]];
+  if (view.screen === "acesso") return { road, truck: hidden, axis: far, lum: [1, .7], unit, star: { x: sky[0], y: sky[1], r: (view.options ? 47 : 41) * unit, luz: 1, alc: glow, aneis: 1, abre: view.options ? .13 : 0 } };
+  // Login: a mesma paisagem, um passo mais perto.
+  if (view.screen === "login") return { road: v ? framing(f, 1.16, .36, .54) : framing(f, 1.10, d ? .39 : .38, .52), truck: hidden, axis: far, lum: [1, .7], unit, star: { x: sky[0] + (v ? 0 : W * .04), y: sky[1] * (v ? .84 : .9), r: 44 * unit, luz: 1, alc: glow, aneis: 1, abre: 0 } };
+  const near = v ? framing(f, 1.30, .205, .56) : framing(f, .96, d ? .315 : .36, .885);
   // Perfil escolhido: a divisa sai da tela pelo lado do outro mundo e a estrela, acesa, fica com o escolhido.
   if (view.screen === "abrindo" && !only) {
-    const boss = view.chosen === "admin", slant = v ? W * .08 : H * .1, w = W * 1.25;
-    const whole: Rect = v ? [near[0], near[1] + H * .2, near[2], near[3]] : [(W - w) / 2, H + 6 - w * 980 / 1700, w, w * 980 / 1700];
+    const boss = view.chosen === "admin", slant = v ? W * .08 : H * .1;
     const p = v ? boss ? [W * .8, q - 14] : [W * .8, H * .27] : boss ? [W * .56, H * .34] : [W * .45, H * .28];
-    return { road: whole, truck: open, axis: boss ? (v ? H : W) + slant + 24 : -slant - 24, unit, lum: [boss ? 1.12 : .88, .95], star: { x: p[0], y: p[1], r: 33 * unit, luz: 1.9, alc: v ? 230 : 220 * unit, aneis: 1, abre: 0 } };
+    return { road, truck: open, axis: boss ? (v ? H : W) + slant + 24 : -slant - 24, unit, lum: [boss ? 1 : .88, .95], star: { x: p[0], y: p[1], r: 33 * unit, luz: 1.5, alc: v ? 230 : 220 * unit, aneis: 1, abre: 0 } };
   }
   // Só um perfil nesta empresa: o mundo dele ocupa a tela.
   if (only) {
-    const boss = view.sides.admin, sky = v ? [.503 * iw + road[0], road[1] + .21 * ih] : [.512 * iw, road[1] + .215 * ih];
-    return { road, truck: open, axis: boss ? far : -away, lum: [1.05, .95], unit,
-      star: { x: boss ? sky[0] : v ? W * .82 : W * .63, y: boss ? sky[1] + (v ? H * .05 : 0) : v ? H * .23 : H * .21, r: (boss ? 30 : 23) * unit, luz: 1.35, alc: v ? 190 : 170 * unit, aneis: view.focus ? 1 : .55, abre: 0 } };
+    const boss = view.sides.admin;
+    return { road, truck: open, axis: boss ? far : -away, lum: [1, .95], unit,
+      star: { x: boss ? sky[0] : v ? W * .82 : W * .63, y: boss ? sky[1] + (v ? H * .03 : 0) : v ? H * .23 : H * .21, r: (boss ? 30 : 23) * unit, luz: 1, alc: v ? 150 : 150 * unit, aneis: view.focus ? 1 : .55, abre: 0 } };
   }
   const side = view.focus || view.current, at = v ? [[W * .85, q - 26], [W * .85, q - 12]] : [[q - H * .06, H * .36], [q + H * .1, H * .3]];
   let p = view.focus && v ? view.focus === "admin" ? [W * .8, H * .315] : [W * .84, q + 8] : side ? at[+(side === "driver")] : [mix(at[0][0], at[1][0], .5), mix(at[0][1], at[1][1], .5)];
   if (view.focus && !v) p = [p[0] + (view.focus === "admin" ? 1 : -1) * W * .035, p[1]];
   return { road: near, truck: half, axis: q, unit,
-    lum: [v ? side === "admin" ? 1.12 : .88 : side === "admin" ? 1.4 : 1.16, side === "driver" ? .95 : .7],
-    star: { x: p[0], y: p[1], r: (view.focus ? 27 : 23) * unit, luz: view.focus === "admin" ? 1.9 : view.focus ? 1.5 : 1.35, alc: v ? 190 : 170 * unit, aneis: view.focus ? 1 : .55, abre: 0 } };
+    lum: [side === "admin" ? 1 : .93, side === "driver" ? .95 : .7],
+    star: { x: p[0], y: p[1], r: (view.focus ? 27 : 23) * unit, luz: view.focus ? 1.2 : .95, alc: 150 * (v ? 1 : unit), aneis: view.focus ? 1 : .55, abre: 0 } };
 }
 
 /** A reta que separa os dois mundos: normal e distância. */
@@ -104,3 +106,5 @@ export function profilesView(profiles: { companyId: string; role: string }[], co
 }
 /** Acesso, em repouso. */
 export const HOME_VIEW: EntryView = { screen: "acesso", options: false, sides: { admin: true, driver: true }, current: "", focus: "" };
+/** Entrar com a conta Google. */
+export const LOGIN_VIEW: EntryView = { ...HOME_VIEW, screen: "login" };

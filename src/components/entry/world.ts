@@ -1,13 +1,14 @@
-import { carsSize, LANDS, TRAFFIC_STILL } from "../traffic/still";
 import LiveWorker from "./live.worker?worker&inline";
 import type { LiveLevel, LiveNews, LiveOrder } from "./live";
-import { divider, entryFrame, entryPose, wideRoad, type EntryFrame, type EntryPose, type EntrySide, type EntryView } from "./layout";
+import { divider, entryFrame, entryPose, PLATE, wideRoad, type EntryFrame, type EntryPose, type EntrySide, type EntryView, type Rect } from "./layout";
+import { clockHour, needsOf, periodAt } from "./serra/light";
+import { EXTRA_SKY } from "./serra/size";
 
 /**
- * Entrada do NVU: o ambiente vivo do Acesso e de Selecionar perfil. É um só, atrás das duas páginas, e nunca sai do lugar no
+ * Entrada do NVU: o ambiente vivo do Acesso, do login e de Selecionar perfil. É um só, atrás das três páginas, e nunca sai do lugar no
  * documento: de uma tela para a outra é a câmera que anda.
  *
- * Tudo o que se move é uma camada da placa de vídeo (transform/opacity): a serra com os veículos, o lado do motorista com a foto
+ * Tudo o que se move é uma camada da placa de vídeo (transform/opacity): a Serra do Mar com os veículos, na luz da hora do aparelho, o lado do motorista com a foto
  * dele, a linha de luz da divisa e a estrela. O movimento começa no toque e não depende da página que está sendo montada. O que está
  * vivo dentro das camadas, trânsito e estrela, é desenhado numa linha separada (live.ts).
  *
@@ -17,10 +18,10 @@ import { divider, entryFrame, entryPose, wideRoad, type EntryFrame, type EntryPo
 type Road = "v" | "h";
 export type EntryPhoto = { key: string; src: string; center: [number, number] };
 type World = {
-  root: HTMLElement; stage: HTMLElement; cut: HTMLElement; cutIn: HTMLElement; scene: HTMLElement; land: HTMLElement; road: HTMLImageElement; stillCars: HTMLImageElement; cars: HTMLCanvasElement;
+  root: HTMLElement; stage: HTMLElement; cut: HTMLElement; cutIn: HTMLElement; scene: HTMLElement; land: HTMLElement; still: HTMLImageElement; beyond: HTMLElement; sea: HTMLCanvasElement; dim: HTMLElement;
   side: HTMLElement; sideIn: HTMLElement; photo: HTMLElement; truck: HTMLImageElement; seam: HTMLElement; edge: HTMLElement; texts: HTMLElement;
   star: HTMLElement; halo: HTMLElement; gem: HTMLElement; stillStar: HTMLImageElement; crystal: HTMLCanvasElement;
-  tell: (order: LiveOrder, transfer?: Transferable[]) => void; /** desliga a linha separada */ stop: () => void; /** quantas vezes a cena viva já foi tentada */ tries: number; live: "preparando" | "viva" | "parada"; armed: string;
+  tell: (order: LiveOrder, transfer?: Transferable[]) => void; /** desliga a linha separada */ stop: () => void; /** quantas vezes a cena viva já foi tentada */ tries: number; live: "preparando" | "viva" | "parada"; armed: string; /** imagens da cena já enviadas à linha separada */ sent: Set<string>;
   /** imagens da tela prontas */ pictures: boolean; /** a página pode aparecer */ settled: boolean;
   /** "fechada": ainda não apareceu; "dorme": fora da tela, pronta para voltar */ state: "fechada" | "aberta" | "dorme"; late: boolean;
   /** a foto do lado do motorista */ vehicle: string; wanted: string; lit: boolean; aspect: number; center: [number, number];
@@ -28,8 +29,9 @@ type World = {
 
 /** `anyGpu`: a conferência em computador sem placa de vídeo desenha mesmo assim, por mais lento que seja. */
 export const entryRules = { anyGpu: false, /** o mais tarde (ms) que o app abre, com o que já estiver pronto */ limit: 2600, /** quando (ms) tentar de novo a cena viva que não entrou */ again: [2500, 8000, 20000] };
-const ROADS: Record<Road, string> = { v: "/assets/entry/serra-v.webp", h: "/assets/entry/serra-h.webp" };
-const STARS: Record<Road, string> = { v: "/assets/entry/estrela-v.webp", h: "/assets/entry/estrela-h.webp" }, FLEET = "/assets/traffic/frota.bin";
+const MAR = "/assets/entry/mar/", FLEET = "/assets/traffic/frota.bin";
+/** Imagens de abertura: a mesma cena parada, em quatro horas do dia (scripts/build-entry-scene.mjs). index.html já as pede. */
+const stillOf = (road: Road) => `${MAR}aberta-${road}-${periodAt(clockHour())}.webp`, starOf = (road: Road) => `${MAR}estrela-${road}-${periodAt(clockHour())}.webp`;
 /** O canvas da estrela tem oito raios de lado: o brilho dela termina ali. */
 const REACH = 8;
 const HTML = document.documentElement;
@@ -59,7 +61,7 @@ const picture = (name: string) => { const image = element("img", name); image.al
 
 /* ---------- montagem ---------- */
 function build(): World {
-  const road = picture("en-serra"), stillCars = picture("en-parado"), cars = element("canvas", "en-vivo"), land = element("div", "en-estrada", road, stillCars, cars);
+  const still = picture("en-serra"), beyond = element("i", "en-alem"), sea = element("canvas", "en-vivo"), dim = element("i", "en-sombra"), land = element("div", "en-estrada", beyond, still, sea, dim);
   const truck = picture(""), photo = element("div", "en-foto", truck), sideIn = element("div", "en-lado-in", photo), side = element("div", "en-lado", sideIn), seam = element("div", "en-fio");
   const stillStar = picture("en-parado"), crystal = element("canvas", "en-vivo"), halo = element("i", "en-halo"), gem = element("div", "en-estrela", stillStar, crystal), star = element("div", "en-astro", halo, gem);
   const scene = element("div", "en-cena", land, side, seam, element("div", "en-alto"), element("div", "en-veu"), element("div", "en-veus")), texts = element("div", "en en-textos");
@@ -67,35 +69,43 @@ function build(): World {
   const stage = element("div", "en-quadro", cut, edge, star), root = element("div", "en-mundo", stage);
   root.setAttribute("aria-hidden", "true");
   const app = document.getElementById("root"); if (app?.parentElement) app.before(root); else document.body.prepend(root);
-  const w: World = { root, stage, cut, cutIn, scene, land, road, stillCars, cars, side, sideIn, photo, truck, seam, edge, texts, star, halo, gem, stillStar, crystal,
-    tell: () => {}, stop: () => {}, tries: 0, live: "preparando", armed: "", pictures: false, settled: false, state: "fechada", late: false, vehicle: "", wanted: "", lit: false, aspect: 2.124, center: [.5, .55] };
+  const w: World = { root, stage, cut, cutIn, scene, land, still, beyond, sea, dim, side, sideIn, photo, truck, seam, edge, texts, star, halo, gem, stillStar, crystal,
+    tell: () => {}, stop: () => {}, tries: 0, live: "preparando", armed: "", sent: new Set(), pictures: false, settled: false, state: "fechada", late: false, vehicle: "", wanted: "", lit: false, aspect: 2.124, center: [.5, .55] };
   void ignite(w);
   return w;
 }
-/** Liga a linha separada. Os modelos e a paisagem vão daqui, e ela não busca nada; enquanto eles chegam, a placa já vai sendo preparada. */
+/** Liga a linha separada. Os modelos e as imagens vão daqui, e ela não busca nada; enquanto eles chegam, a placa já vai sendo preparada. */
 async function ignite(w: World) {
-  const mine = ++w.tries, failed = () => { if (mine === w.tries) again(w); };
+  w.sent = new Set(); const mine = ++w.tries, failed = () => { if (mine === w.tries) again(w); };
   try {
-    const small = new Image(); small.src = ROADS.v;
-    const goods = Promise.all([fetch(FLEET).then(answer => { if (!answer.ok) throw new Error("FLEET"); return answer.arrayBuffer(); }), small.decode().then(() => createImageBitmap(small, { resizeWidth: 270, resizeHeight: 570 }))]);
+    const small = new Image(); small.src = stillOf(roadOf(frame));
+    const goods = Promise.all([fetch(FLEET).then(answer => { if (!answer.ok) throw new Error("FLEET"); return answer.arrayBuffer(); }), small.decode().then(() => createImageBitmap(small, { resizeWidth: 270, resizeHeight: 672 }))]);
     goods.catch(() => {}); // tratado no fim, quando for a vez dele
     const hear = (news: LiveNews) => { if (mine !== w.tries) return; if (news === "pronta") void wake(w); else if (news === "pesada") learn(); else if (news === "falhou") failed(); else rest(w); }, how = { anyGpu: entryRules.anyGpu, level: learned() };
-    if (typeof Worker === "function" && "transferControlToOffscreen" in w.cars && typeof OffscreenCanvas === "function") {
-      const worker = new LiveWorker(), cars = w.cars.transferControlToOffscreen(), star = w.crystal.transferControlToOffscreen();
+    if (typeof Worker === "function" && "transferControlToOffscreen" in w.sea && typeof OffscreenCanvas === "function") {
+      const worker = new LiveWorker(), sea = w.sea.transferControlToOffscreen(), star = w.crystal.transferControlToOffscreen();
       worker.onmessage = ({ data }) => hear(data); worker.onerror = failed; w.stop = () => worker.terminate();
       w.tell = (order, transfer = []) => worker.postMessage(order, transfer);
-      w.tell({ to: "liga", cars, star, ...how }, [cars, star]);
+      w.tell({ to: "liga", sea, star, ...how }, [sea, star]);
     } else {
       // Navegador sem canvas em outra linha: o mesmo desenho, nesta.
       const { startLive } = await import("./live"), obey = startLive(hear);
       w.tell = order => obey(order);
-      w.tell({ to: "liga", cars: w.cars, star: w.crystal, ...how });
+      w.tell({ to: "liga", sea: w.sea, star: w.crystal, ...how });
     }
     const [fleet, view] = await goods; if (mine !== w.tries) return;
     w.tell({ to: "traz", fleet, view }, [fleet, view]);
     w.armed = ""; if (w.state !== "dorme") arm(w);
   } catch { failed(); }
 }
+/** Manda à linha separada as imagens que a paisagem pede nesta hora e que ela ainda não tem. */
+async function supply(w: World, road: Road) {
+  const mine = w.tries, names = needsOf(road, clockHour()).filter(name => !w.sent.has(name)); names.forEach(name => w.sent.add(name));
+  await Promise.all(names.map(async name => { try { const answer = await fetch(`${MAR}${name}.webp`); if (!answer.ok) throw new Error(name); const file = await answer.blob(); if (mine === w.tries) w.tell({ to: "imagens", files: { [name]: file } }); } catch (error) { if (mine === w.tries) w.sent.delete(name); throw error; } }));
+}
+/** O relógio anda com a tela aberta: a luz da cena acompanha, sem troca visível. */
+function pass(w: World) { if (w.live !== "viva" || w.state !== "aberta" || document.hidden) return; supply(w, roadOf(frame)).catch(() => {}); w.tell({ to: "hora", hour: clockHour() }); }
+window.setInterval(() => { if (world) pass(world); }, 45000);
 /** Sem cena viva: ficam as imagens de abertura. */
 function rest(w: World) { w.live = "parada"; w.root.classList.remove("viva"); w.root.classList.add("parada"); check(w); }
 /**
@@ -107,8 +117,8 @@ function again(w: World) {
   if (mine >= entryRules.again.length + 1) return;
   window.setTimeout(() => {
     if (mine !== w.tries) return;
-    const [cars, crystal] = [w.cars, w.crystal].map(old => { const fresh = old.cloneNode() as HTMLCanvasElement; old.replaceWith(fresh); return fresh; });
-    Object.assign(w, { cars, crystal }); w.live = "preparando"; w.root.classList.remove("parada"); void ignite(w);
+    const [sea, crystal] = [w.sea, w.crystal].map(old => { const fresh = old.cloneNode() as HTMLCanvasElement; old.replaceWith(fresh); return fresh; });
+    Object.assign(w, { sea, crystal }); w.live = "preparando"; w.root.classList.remove("parada"); void ignite(w);
   }, entryRules.again[mine - 1]);
 }
 /** O primeiro quadro vivo está na tela, igual às imagens de abertura: elas saem e o trânsito parte. */
@@ -118,19 +128,35 @@ async function wake(w: World) {
   w.live = "viva"; w.root.classList.add("viva"); aimStar(w); run(w); check(w);
 }
 /** `cover`: o lado que já tomou a tela; o que ele tapa deixa de ser desenhado. Com a página sendo descoberta, a estrela só viaja. */
-const run = (w: World, cover: EntrySide | "" = "", star = true) => { if (w.live === "viva") w.tell({ to: "anda", on: w.state === "aberta" && !document.hidden && !calm() && (star || cover !== "driver"), cars: cover !== "driver", star }); };
-document.addEventListener("visibilitychange", () => { if (world) run(world); });
+const run = (w: World, cover: EntrySide | "" = "", star = true) => { if (w.live === "viva") w.tell({ to: "anda", on: w.state === "aberta" && !document.hidden && !calm() && (star || cover !== "driver"), sea: cover !== "driver", star }); };
+document.addEventListener("visibilitychange", () => { if (world) { run(world); pass(world); } });
 /** Raio da estrela no Acesso: é nesse tamanho que ela é desenhada, e as outras telas só a diminuem. */
 const starSize = () => 41 * (frame.format === "v" ? 1 : frame.format === "d" ? 1.5 : .8);
 function arm(w: World) {
   if (w.live === "parada") return;
-  const r = starSize(), side = r * REACH, k = Math.min(Math.min(window.devicePixelRatio || 1, 2.6) * frame.z, 880 / side), road = roadOf(frame), [x, y, lw, lh] = wideRoad(frame), at = entryPose(frame, { ...view, screen: "acesso", options: false }, 2, [.5, .5]).star, key = [road, r, k.toFixed(2)].join();
+  const r = starSize(), side = r * REACH, k = Math.min(Math.min(window.devicePixelRatio || 1, 2.6) * frame.z, 880 / side), road = roadOf(frame), [x, y, lw, lh] = wideRoad(frame), at = entryPose(frame, { ...view, screen: "acesso", options: false }, 2, [.5, .5]).star;
+  // Tantos pontos quanto a tela mostra, até o que cabe na placa: celular 1,5 milhão, computador 2,6.
+  const sharp = Math.min((window.devicePixelRatio || 1) * frame.z, Math.sqrt((matchMedia("(pointer: coarse)").matches ? 1.5e6 : 2.6e6) / (frame.w * frame.h)), PLATE[road].w / lw), size: [number, number] = [Math.round(lw * sharp), Math.round(lh * (1 + EXTRA_SKY[road]) * sharp)];
+  const key = [road, r, k.toFixed(2), ...size].join();
   if (w.armed === key) return;
-  w.armed = key; w.live = "preparando"; w.root.classList.remove("viva");
-  w.tell({ to: "arma", scene: { road, r, side, k, land: [x - at.x + side / 2, y - at.y + side / 2, lw, lh] } });
+  w.armed = key; w.live = "preparando"; w.root.classList.remove("viva"); supply(w, road).catch(() => again(w));
+  w.tell({ to: "arma", scene: { road, hour: clockHour(), size, plate: [lw, lh], window: [-x, -y, frame.w, frame.h], r, side, k, land: [x - at.x + side / 2, y - lh * EXTRA_SKY[road] - at.y + side / 2, lw, lh * (1 + EXTRA_SKY[road])] } });
 }
 let turns = 0;
-const aimStar = (w: World) => { w.tell({ to: "estrela", rings: pose.star.aneis, open: pose.star.abre, turn: calm() ? 0 : turns }); turns = 0; };
+/** O clarão da estrela na mata fica onde ela está, medido na paisagem como o Acesso a mostra. */
+const aimStar = (w: World) => { const [x, y, wide] = pose.road, [, , lw] = wideRoad(frame), q = lw / wide, { star } = pose; w.tell({ to: "estrela", rings: star.aneis, open: star.abre, turn: calm() ? 0 : turns, light: [(star.x - x) * q, (star.y - y) * q, star.alc * q, star.luz] }); turns = 0; };
+/** O pedaço da paisagem à vista num lugar da câmera, de 0 a 1 do desenho: o que a tela corta e o que o outro lado tapa não se desenha. */
+function visible({ road: [x, y, lw, lh], axis }: EntryPose) {
+  const extra = EXTRA_SKY[roadOf(frame)], tall = lh * (1 + extra), top = y - lh * extra, v = frame.format === "v", lean = v ? frame.w * .08 : frame.h * .1, right = v ? frame.w : Math.min(frame.w, axis + lean), foot = v ? Math.min(frame.h, axis + lean) : frame.h, part = (n: number) => Math.min(1, Math.max(0, n));
+  return [part(-x / lw), part(-top / tall), part((right - x) / lw), part((foot - top) / tall)];
+}
+let looking = 0;
+/** Enquanto a câmera viaja a paisagem é desenhada inteira; parada, só o que está à vista. */
+function look(w: World, ms: number) {
+  window.clearTimeout(looking);
+  w.tell({ to: "olha", see: ms ? [0, 0, 1, 1] : visible(pose) });
+  if (ms) looking = window.setTimeout(() => look(w, 0), ms + 80);
+}
 
 /* ---------- lugares ---------- */
 /** A reta da divisa como peça girada: um ponto dela na tela e o ângulo. */
@@ -144,23 +170,23 @@ const density = () => Math.max(1, (window.devicePixelRatio || 1) * frame.z);
 
 /** Tamanho das peças no quadro atual. As imagens ficam no tamanho natural delas em pontos da tela; os lugares só as escalam. */
 function measure(w: World) {
-  const road = roadOf(frame), [W, H] = LANDS[road], { src, box } = TRAFFIC_STILL[road], d = density(), { half, deep } = spread(), v = frame.format === "v";
+  const road = roadOf(frame), { w: W, h: H } = PLATE[road], tall = H * (1 + EXTRA_SKY[road]), d = density(), { half, deep } = spread(), v = frame.format === "v";
   w.root.dataset.f = frame.format;
   w.texts.dataset.f = frame.format;
   Object.assign(w.stage.style, { width: `${frame.w}px`, height: `${frame.h}px`, transform: frame.z === 1 ? "" : `scale(${frame.z})` });
   w.stage.style.setProperty("--w", `${frame.w}px`); w.stage.style.setProperty("--h", `${frame.h}px`);
-  Object.assign(w.land.style, { width: `${W / d}px`, height: `${H / d}px` });
-  for (const e of [w.stillCars, w.cars]) Object.assign(e.style, { left: `${box[0] * W / d}px`, top: `${box[1] * H / d}px`, width: `${carsSize(road)[0] / d}px`, height: `${carsSize(road)[1] / d}px` });
+  Object.assign(w.land.style, { width: `${W / d}px`, height: `${tall / d}px` });
   Object.assign(w.side.style, { left: `${-half}px`, width: `${half * 2}px`, height: `${deep}px`, transformOrigin: `${half}px 0` });
   w.sideIn.style.left = `${half}px`;
   const soft = v ? 235 : frame.format === "d" ? 110 : 60, wide = (v ? frame.w * .5 / Math.cos(tilt()) : frame.h * .5 / Math.sin(Math.abs(tilt()))) + soft * .25 + 12;
   Object.assign(w.seam.style, { left: `${-wide}px`, top: `${-soft}px`, width: `${wide * 2}px`, height: `${soft + 70}px`, transformOrigin: `${wide}px ${soft}px` });
   w.seam.style.setProperty("--m", `${soft}px`);
   const r = starSize(); Object.assign(w.gem.style, { width: `${r * REACH}px`, height: `${r * REACH}px`, margin: `${-r * REACH / 2}px` });
-  if (w.road.getAttribute("src") !== ROADS[road]) {
-    w.pictures = false; w.road.src = ROADS[road]; w.stillCars.src = src; w.stillStar.src = STARS[road];
+  const src = stillOf(road);
+  if (w.still.getAttribute("src") !== src) {
+    w.pictures = false; w.still.src = src; w.beyond.style.backgroundImage = `url(${src})`; w.stillStar.src = starOf(road);
     // A letra dos títulos também: ela não pode trocar de desenho com a tela à vista.
-    void Promise.allSettled([...[w.road, w.stillCars, w.stillStar].map(i => i.decode()), document.fonts?.load('italic 800 35px "Saira NVU"')]).then(() => { if (w.road.getAttribute("src") === ROADS[road]) { w.pictures = true; check(w); } });
+    void Promise.allSettled([...[w.still, w.stillStar].map(i => i.decode()), document.fonts?.load('italic 800 35px "Saira NVU"')]).then(() => { if (w.still.getAttribute("src") === src) { w.pictures = true; check(w); } });
   }
 }
 /** `arriving`: a tela vai aparecer pela estrada inteira. `travel`: até quando dura a viagem de uma tela à outra. */
@@ -171,17 +197,17 @@ function place(w: World, move: Move | null) {
   // Um detalhe que muda no meio da viagem não encurta o caminho.
   if (move === NOTICE && travel - now > 160) move = [travel - now, CAMERA[1]]; else if (move && move !== NOTICE) travel = now + move[0];
   pose = entryPose(frame, at, w.aspect, w.center);
-  const { root } = w, still = !move || calm() || w.state !== "aberta", d = density(), [W, H] = LANDS[roadOf(frame)], [rl, rt, rw, rh] = pose.road, [tl, tt, tw] = pose.truck, base = parseFloat(w.photo.style.width) || 1;
+  const { root } = w, still = !move || calm() || w.state !== "aberta", d = density(), road = roadOf(frame), { w: W, h: H } = PLATE[road], [rl, rt, rw, rh] = pose.road, [tl, tt, tw] = pose.truck, base = parseFloat(w.photo.style.width) || 1;
   if (still) root.classList.add("salto"); else { root.style.setProperty("--t", `${move[0]}ms`); root.style.setProperty("--e", move[1]); }
   root.dataset.tela = at.screen;
-  w.land.style.transform = `translate(${rl.toFixed(2)}px,${rt.toFixed(2)}px) scale(${rw * d / W},${rh * d / H})`;
-  w.road.style.opacity = String(Math.min(1, .86 * pose.lum[0]));
+  w.land.style.transform = `translate(${rl.toFixed(2)}px,${(rt - rh * EXTRA_SKY[road]).toFixed(2)}px) scale(${rw * d / W},${rh * d / H})`;
+  w.dim.style.opacity = String(1 - Math.min(1, pose.lum[0]));
   w.side.style.transform = w.seam.style.transform = along(pose.axis); w.sideIn.style.transform = undone(pose.axis);
   w.photo.style.transform = `translate(${tl.toFixed(2)}px,${tt.toFixed(2)}px) scale(${tw / base})`;
   w.truck.style.opacity = w.lit ? String(.86 * Math.min(1, pose.lum[1] + .1)) : "0";
   w.halo.style.transform = `scale(${pose.star.alc / 100})`; w.halo.style.opacity = String(Math.min(1, pose.star.luz / 1.9));
   w.gem.style.transform = `scale(${pose.star.r / starSize()})`; sendStar(w, pose.star.x, pose.star.y);
-  aimStar(w);
+  aimStar(w); look(w, still ? 0 : move![0]);
   if (still) { void root.offsetWidth; root.classList.remove("salto"); }
 }
 const sendStar = (w: World, x: number, y: number) => { w.star.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px)`; };
@@ -190,7 +216,7 @@ const sendStar = (w: World, x: number, y: number) => { w.star.style.transform = 
 /** Abre quando está tudo ali: a página, as imagens, os veículos andando e, em Selecionar perfil, a foto do motorista. */
 function check(w: World) {
   if (w.state !== "fechada" || !page) return;
-  if (w.late || w.settled && w.pictures && w.live !== "preparando" && (view.screen === "acesso" || w.lit)) void appear(w);
+  if (w.late || w.settled && w.pictures && w.live !== "preparando" && (view.screen !== "perfis" || w.lit)) void appear(w);
 }
 /** O mais tarde que a tela abre, com o que já estiver pronto. */
 let curtain = 0;
@@ -225,7 +251,7 @@ function sleep(w: World) {
 export function startEntry() {
   if (world) return;
   frame = entryFrame(window.innerWidth, window.innerHeight);
-  const w = world = build(); close(w, Math.max(600, entryRules.limit - performance.now())); measure(w); place(w, null);
+  const w = world = build(); close(w, Math.max(600, entryRules.limit - performance.now())); measure(w); place(w, null); supply(w, roadOf(frame)).catch(() => again(w));
 }
 
 /* ---------- perfil escolhido ---------- */
@@ -308,16 +334,16 @@ async function reveal(w: World) {
 }
 
 /* ---------- a foto do motorista ---------- */
-/** O veículo da pessoa; `null`: não há foto, fica a estrada da serra. Só acende com a imagem inteira. */
+/** O veículo da pessoa; `null`: não há foto, fica a Serra do Mar. Só acende com a imagem inteira. */
 export async function entryVehicle(photo: EntryPhoto | null) {
   const w = world; if (!w) return;
   const key = photo?.key || "serra";
   if (key === w.wanted) return;
   w.wanted = key; if (w.lit) { w.lit = false; place(w, NOTICE); }
   if (w.vehicle !== key) {
-    let next: EntryPhoto = photo || { key: "serra", src: ROADS.h, center: [.5, .5] };
+    let next: EntryPhoto = photo || { key: "serra", src: stillOf("h"), center: [.5, .6] };
     const load = async () => { const i = new Image(); i.src = next.src; await i.decode(); return i; };
-    const [image] = await Promise.all([load().catch(() => { next = { key, src: ROADS.h, center: [.5, .5] }; return load().catch(() => null); }), w.vehicle ? wait(240) : null]);
+    const [image] = await Promise.all([load().catch(() => { next = { key, src: stillOf("h"), center: [.5, .6] }; return load().catch(() => null); }), w.vehicle ? wait(240) : null]);
     if (w.wanted !== key || !image) return;
     w.truck.src = next.src; await w.truck.decode().catch(() => {});
     if (w.wanted !== key) return;
@@ -337,7 +363,7 @@ export async function leadEntry(next: EntryView) {
 }
 /** Uma página da entrada foi montada: o ambiente já está atrás dela e vai para o lugar que ela pede. */
 export function enterWorld(host: HTMLElement, at: EntryFrame, first: EntryView, settled: boolean) {
-  const mine = ++visit, w = world ||= build(), asleep = w.state === "dorme" || w.state === "fechada" && !w.road.getAttribute("src");
+  const mine = ++visit, w = world ||= build(), asleep = w.state === "dorme" || w.state === "fechada" && !w.still.getAttribute("src");
   if (opening) { page = null; undo(w); }
   page = host; w.settled = settled; HTML.dataset.nvuEntrada = "";
   const turned = asleep || at.format !== frame.format || at.w !== frame.w || at.h !== frame.h, moved = first.screen !== view.screen; frame = at; view = first;

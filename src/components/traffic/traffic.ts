@@ -13,12 +13,12 @@ import { FAR, FLEET, RELIEF, ROADS, type Road } from "./roads";
  */
 export type RoadMode = "v" | "h";
 type Point = number[];
-type Lane = { total: number; at: (distance: number) => Point };
-type Mesh = keyof typeof FLEET;
-type Kind = "car" | "suv" | "truck" | "bus" | "tractor";
+export type Lane = { total: number; at: (distance: number) => Point };
+export type Mesh = keyof typeof FLEET;
+export type Kind = "car" | "suv" | "truck" | "bus" | "tractor";
 type Pose = { d: Point; l: Point; u: Point; o: Point; m: number[] };
-type Part = { mesh: Mesh; rear: Point; front: Point; axle: number; pose?: Pose };
-type Vehicle = { side: 1 | -1; kind: Kind; paint: number[]; body: number[]; lane: Lane; parts: Part[]; y: number; nose: number; tail: number; /** distância de quem olha */ far?: number };
+export type Part = { mesh: Mesh; rear: Point; front: Point; axle: number; pose?: Pose };
+export type Vehicle = { side: 1 | -1; kind: Kind; paint: number[]; body: number[]; lane: Lane; parts: Part[]; y: number; nose: number; tail: number; /** distância de quem olha */ far?: number };
 export type TrafficFrame = {
   mode: RoadMode; /** tamanho da tela em pontos e densidade */ w: number; h: number; k: number;
   /** retângulo da paisagem na tela: x, y, largura, altura */ land: number[];
@@ -42,10 +42,12 @@ const road = (mode: RoadMode) => {
   };
 };
 /** Meio da faixa por distância percorrida: x, y, z e o y da estrada. Lado +1 vai embora; -1 vem na direção de quem olha. */
-export function lane(mode: RoadMode, side: 1 | -1): Lane {
-  const e = road(mode), P: number[][] = [];
+export const lane = (mode: RoadMode, side: 1 | -1) => layLane(road(mode), side, START, END);
+/** Uma faixa de qualquer estrada: `e` dá o meio dela por metro à frente. */
+export function layLane(e: { x: (y: number) => number; z: (y: number) => number }, side: 1 | -1, start: number, end: number): Lane {
+  const P: number[][] = [];
   let total = 0, last: Point | null = null;
-  for (let y = START; y <= END; y += .2) {
+  for (let y = start; y <= end; y += .2) {
     const d = e.x(y + .5) - e.x(y - .5), q = 1 / Math.hypot(1, d), o = side * HALF_ROAD * .62, p = [e.x(y) + q * o, y - d * q * o, e.z(y)];
     if (last) total += Math.hypot(p[0] - last[0], p[1] - last[1]);
     P.push([total, ...p, y]); last = p;
@@ -65,17 +67,18 @@ const AXLES: Record<Kind, { rear: number; front: number }> = { car: { rear: .86,
 const HITCH = { pin: 12, axle: 2.62 };
 const PAINT = { white: [.70, .72, .73], silver: [.38, .40, .41], graphite: [.075, .083, .088], wine: [.24, .018, .022], blue: [.03, .085, .20], nvu: [.035, .33, .34] };
 type Color = keyof typeof PAINT;
-const QUEUE: Record<"1" | "-1", [Kind, Color, Color?][]> = {
+export type Queue = Record<"1" | "-1", [Kind, Color, Color?][]>;
+const QUEUE: Queue = {
   "1": [["car", "silver"], ["truck", "nvu", "white"], ["suv", "wine"], ["bus", "white"], ["car", "blue"], ["tractor", "white", "nvu"], ["suv", "graphite"], ["truck", "wine", "silver"], ["car", "white"], ["bus", "nvu"],
     ["suv", "silver"], ["tractor", "wine", "white"], ["car", "graphite"], ["truck", "blue", "white"], ["suv", "nvu"], ["bus", "silver"], ["tractor", "nvu", "silver"]],
   "-1": [["bus", "nvu"], ["car", "white"], ["tractor", "nvu", "white"], ["suv", "silver"], ["car", "wine"], ["truck", "white", "nvu"], ["car", "graphite"], ["bus", "silver"], ["suv", "blue"], ["tractor", "white", "silver"],
     ["car", "silver"], ["suv", "graphite"], ["truck", "nvu", "silver"], ["car", "blue"], ["bus", "white"], ["suv", "wine"], ["tractor", "graphite", "white"]],
 };
 /** Onde está cada veículo no instante t. */
-export function vehiclesAt(lanes: Record<"1" | "-1", Lane>, t: number): Vehicle[] {
+export function vehiclesAt(lanes: Record<"1" | "-1", Lane>, t: number, line: Queue = QUEUE): Vehicle[] {
   const list: Vehicle[] = [];
   for (const side of [1, -1] as const) {
-    const key = side > 0 ? "1" : "-1", L = lanes[key], queue = QUEUE[key], gap = L.total / queue.length, speed = side > 0 ? 7.6 : 8.4;
+    const key = side > 0 ? "1" : "-1", L = lanes[key], queue = line[key], gap = L.total / queue.length, speed = side > 0 ? 7.6 : 8.4;
     queue.forEach(([kind, paint, body], n) => {
       const A = AXLES[kind];
       let s = (n * gap + t * speed + 1.4 * Math.sin(t * .31 + n * 2.1)) % L.total;
@@ -102,7 +105,7 @@ float fator(){vec2 p=vec2(gl_FragCoord.x,uTela.y*uK-gl_FragCoord.y)/uK;float sd=
 /* 1: à vista; 0: atrás do relevo da paisagem */
 float livre(){vec2 q=(vec2(gl_FragCoord.x,uTela.y*uK-gl_FragCoord.y)-uCaixa.xy)/uCaixa.zw;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 1.;
   return SS(-1.6,-.6,texture(uRel,q).r*255.-log(1./gl_FragCoord.w/${RELIEF.near.toFixed(1)})*${(254 / Math.log(RELIEF.far / RELIEF.near)).toFixed(4)});}`;
-const VS = `#version 300 es
+export const VS = `#version 300 es
 in vec3 aP;in vec2 aM;in vec3 aN;uniform mat4 uVP,uMo;uniform vec4 uEsc;uniform float uVem;out vec3 vP,vN;out float vA,vX;flat out int vM;
 void main(){vec3 p=aP*uEsc.w+uEsc.xyz;vec4 w=uMo*vec4(p,1.);vP=w.xyz;vN=mat3(uMo)*aN;vA=aM.y;vX=p.x;vM=int(aM.x*255.+.5);
   if(vM==1&&uVem>1.5)vA*=1.-.8*smoothstep(.1,.5,aN.x); /* a frente do baú fica na sombra da cabine: acesa, seria um fio branco aparecendo e sumindo */
@@ -134,7 +137,7 @@ void main(){float vis=livre();if(vis<.004)discard;float ft=fator();vec3 n=normal
    tem resultado, e em placas de verdade virava um risco branco na ponta do facho. */
 /* sombra, facho e brilho dos faróis: peças no plano da pista ou de frente para a câmera. Sobre a página (uSobre) a luz leva a própria
    cobertura, porque ali não há o que somar */
-const VL = `#version 300 es
+export const VL = `#version 300 es
 in vec3 aP;in vec2 aU;in vec4 aC;uniform mat4 uVP;out vec2 vU;out vec4 vC;void main(){vU=aU;vC=aC;gl_Position=uVP*vec4(aP,1.);}`;
 const FL = `#version 300 es
 ${COMMON}
@@ -144,9 +147,9 @@ void main(){float f=fator();
   if(uTipo==0){vec2 q=max(abs(vU)-vec2(.72,.55),0.)/vec2(.28,.45);float s=SS(1.,0.,length(q));o=vec4(0,0,0,s*vC.a*livre());}
   else if(uTipo==1){float t=clamp(vU.y,0.,1.),x=vU.x,y=abs(x)-.42,a=exp(-x*x*2.6)*SS(0.,.07,t)*pow(1.-t,1.7);float b=exp(-y*y*14.)*pow(1.-t,3.)*SS(0.,.04,t);luz(vC.rgb*min((a+b*.6)*vC.a,1.)*f);}
   else{float d=length(vU);if(d>1.)discard;float g=exp(-d*d*60.)*1.4+exp(-d*7.)*.55+exp(-d*3.2)*.10;g*=SS(1.,.6,d);luz(vC.rgb*g*vC.a*f);}}`;
-const VD = `#version 300 es
+export const VD = `#version 300 es
 in vec3 aP;uniform mat4 uVP;void main(){gl_Position=uVP*vec4(aP,1.);}`;
-const FD = `#version 300 es
+export const FD = `#version 300 es
 precision mediump float;out vec4 o;void main(){o=vec4(0);}`;
 
 let bytes: Promise<ArrayBuffer> | null = null;
@@ -161,12 +164,12 @@ const multiply = (a: number[], b: number[]) => {
   for (let c = 0; c < 4; c++) for (let l = 0; l < 4; l++) r[c * 4 + l] = a[l] * b[c * 4] + a[4 + l] * b[c * 4 + 1] + a[8 + l] * b[c * 4 + 2] + a[12 + l] * b[c * 4 + 3];
   return r;
 };
-const smooth = (a: number, b: number, v: number) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
+export const smooth = (a: number, b: number, v: number) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
 /** Distância na mesma régua do relevo guardado (0 a 254). */
 const ruler = (distance: number) => Math.log(distance / RELIEF.near) * 254 / Math.log(RELIEF.far / RELIEF.near);
 /** Além desta distância, em metros da paisagem, o modelo leve basta: a diferença é menor que um ponto da tela. */
-const LIGHT_FROM = 140;
-const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]], TRIANGLES = [0, 1, 2, 0, 2, 3], SIDES = [-1, 1];
+export const LIGHT_FROM = 140;
+export const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]], TRIANGLES = [0, 1, 2, 0, 2, 3], SIDES = [-1, 1] as const;
 const ALL_VISIBLE = [0, 0, 1e4, 1];
 
 /** Prepara os modelos e os sombreadores. Devolve null quando o aparelho recusa algum deles ou os modelos não chegam. */
@@ -345,6 +348,7 @@ let overlay: Overlay | null = null, users = 0, timer = 0, refused = false;
  */
 /** Sem placa de vídeo o processador desenharia o tráfego e atrasaria a página: ficam as luzes leves. Os testes visuais liberam. */
 export const trafficRules = { anyGpu: false };
+/** A placa de vídeo é simulada pelo processador. */
 export const byProcessor = (gl: WebGL2RenderingContext) => {
   const info = gl.getExtension("WEBGL_debug_renderer_info");
   return /swiftshader|llvmpipe|softpipe|basic render|software/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));

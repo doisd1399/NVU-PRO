@@ -15,7 +15,7 @@ const loose=WebGL2RenderingContext.prototype.shaderSource,strict=function(this:a
 (window as any).__steady=async(mode:"v"|"h",W:number,H:number)=>{
  const still=TRAFFIC_STILL[mode],[x,y,w,h]=still.box.map((v,i)=>Math.round(v*(i%2?H:W))),c=canvas(W,H),soft=canvas(W,H),make=async(on:HTMLCanvasElement,how:any)=>{WebGL2RenderingContext.prototype.shaderSource=how;const gl=on.getContext("webgl2",{alpha:true,antialias:true,preserveDrawingBuffer:true})!,T=(await createTraffic(gl,{over:true}))!;
   return (t:number)=>{gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);T.draw({mode,w:W,h:H,k:1,land:[0,0,W,H],lum:1,t,star:.6,show:1});};},easy=await make(soft,loose),draw=await make(c,strict);
- const o=canvas(W,H),g=o.getContext("2d",{willReadFrequently:true})!,land=await load("/serra-"+mode+".webp");
+ const o=canvas(W,H),g=o.getContext("2d",{willReadFrequently:true})!,land=await load("/assets/intelligence/bg-"+mode+"-base.webp");
  // conta sem resultado: o que a placa que não perdoa pinta a mais
  let wild=0;const seen=(from:HTMLCanvasElement)=>{g.clearRect(0,0,W,H);g.drawImage(from,0,0);return g.getImageData(0,0,W,H).data;};
  for(const t of [0,9.3,31.7,64.1]){draw(still.start+t);easy(still.start+t);const a=seen(c),b=seen(soft);for(let k=0;k<a.length;k+=4)if(Math.abs(a[k]-b[k])>6||Math.abs(a[k+3]-b[k+3])>6)wild++;}
@@ -40,7 +40,7 @@ const browser = await chromium.launch({ args: ["--no-sandbox", "--use-angle=swif
 const result = await Promise.all(["v", "h"].map(async mode => {
   const page = await browser.newPage();
   await page.route("**/*", async route => {
-    const { pathname } = new URL(route.request().url()), file = pathname.startsWith("/serra-") ? `public/assets/entry${pathname}` : `public${pathname}`;
+    const { pathname } = new URL(route.request().url()), file = `public${pathname}`;
     return pathname === "/" ? route.fulfill({ body: "<!doctype html>", contentType: "text/html" }) : route.fulfill({ body: await fs.readFile(file), contentType: file.endsWith(".webp") ? "image/webp" : "application/octet-stream" });
   });
   await page.goto("http://127.0.0.1:43999/"); await page.addScriptTag({ content: bundle.outputFiles[0].text + trail.outputFiles[0].text });

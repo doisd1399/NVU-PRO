@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { EntryStage } from "../components/entry/EntryStage";
 import { EntryIcon, NvuLogo } from "../components/entry/EntryIcons";
-import { HOME_VIEW, profilesView } from "../components/entry/layout";
+import { HOME_VIEW, LOGIN_VIEW, profilesView } from "../components/entry/layout";
 import { useEntryVehicle } from "../components/entry/useEntryVehicle";
 import { leadEntry } from "../components/entry/world";
 import { useCompanyStore } from "../context/CompanyContext";
@@ -78,6 +78,7 @@ export default function Portal() {
       });
       return;
     }
+    await leadEntry(LOGIN_VIEW);
     navigate("/login");
   };
 

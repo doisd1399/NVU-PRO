@@ -25,13 +25,7 @@
     </script>
     <meta name="theme-color" content="transparent" />
     <title>NVU</title>
-    <!-- A tela de entrada abre inteira: imagens, veículos e página juntos (src/components/entry/world.ts). -->
-    <link rel="preload" as="image" href="/assets/entry/serra-v.webp" media="(orientation: portrait)" />
-    <link rel="preload" as="image" href="/assets/traffic/trafego-v.webp" media="(orientation: portrait)" />
-    <link rel="preload" as="image" href="/assets/entry/estrela-v.webp" media="(orientation: portrait)" />
-    <link rel="preload" as="image" href="/assets/entry/serra-h.webp" media="(orientation: landscape)" />
-    <link rel="preload" as="image" href="/assets/traffic/trafego-h.webp" media="(orientation: landscape)" />
-    <link rel="preload" as="image" href="/assets/entry/estrela-h.webp" media="(orientation: landscape)" />
+    <!-- A tela de entrada abre inteira: paisagem, veículos e página juntos (src/components/entry/world.ts). -->
     <style>
       :root { --nvu-page: #f7f9fa; --nvu-surface: #fff; color-scheme: light; }
       :root.dark { --nvu-page: #10151c; --nvu-surface: #1a1f26; color-scheme: dark; }
@@ -49,8 +43,14 @@
       defer
     ></script>
     <script>
-      if (/^\/(select-profile\/?)?$/.test(location.pathname)) {
+      if (/^\/((login|select-profile)\/?)?$/.test(location.pathname)) {
         document.documentElement.setAttribute("data-nvu-fechada", "");
+        // As imagens de abertura são as da hora do aparelho, com os mesmos limites de periodAt (src/components/entry/serra/light.ts).
+        var agora = new Date(), h = agora.getHours() + agora.getMinutes() / 60, lado = innerWidth < innerHeight ? "v" : "h";
+        var periodo = h < 4.9 || h >= 18.7 ? "noite" : h < 7.2 ? "amanhecer" : h < 16.2 ? "dia" : "tarde";
+        ["aberta", "estrela"].forEach(function (nome) {
+          var pedido = document.createElement("link"); pedido.rel = "preload"; pedido.as = "image"; pedido.href = "/assets/entry/mar/" + nome + "-" + lado + "-" + periodo + ".webp"; document.head.appendChild(pedido);
+        });
         // Se o app não chegar a abrir a tela, ela não fica escondida.
         setTimeout(function () { document.documentElement.removeAttribute("data-nvu-fechada"); }, 5000);
       }

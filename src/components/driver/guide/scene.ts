@@ -352,7 +352,7 @@ export async function createLoneStar(gl: WebGL2RenderingContext, view: ImageBitm
   gl.uniform2f(u.uFaixa, 0, 1); gl.uniform1f(u.uAl, 1); gl.uniform1f(u.uGlow, 1);
   return s => {
     const px = Math.round(s.side * s.k); if (gl.isContextLost()) return;
-    if (gl.canvas.width !== px) gl.canvas.width = gl.canvas.height = px;
+    if (gl.canvas.width !== px || gl.canvas.height !== px) gl.canvas.width = gl.canvas.height = px;
     gl.viewport(0, 0, px, px); gl.disable(gl.BLEND);
     gl.uniform2f(u.uRes, s.side, s.side); gl.uniform1f(u.uK, s.k); gl.uniform1f(u.uTime, s.t); gl.uniform4fv(u.uFoto, s.land);
     gl.uniform1f(u.uLod, Math.log2(width / (s.land[2] * s.k)) - .35);

@@ -47,7 +47,7 @@ export function EntryStage({ view, ready = true, children, onPlace }: {
     "--st": `${safe.top}px`, "--sb": `${safe.bottom}px`, "--sl": `${safe.left}px`, "--sr": `${safe.right}px` }) as React.CSSProperties, [frame, safe]);
   const point = (event: React.PointerEvent): [number, number] => { const r = host.current!.getBoundingClientRect(); return [(event.clientX - r.left) / frame.z, (event.clientY - r.top) / frame.z - (event.pointerType === "touch" ? 40 : 0)]; };
   const held = useRef(false);
-  const scenery = view.screen === "acesso" ? {
+  const scenery = view.screen === "acesso" || view.screen === "login" ? {
     onPointerDown: (event: React.PointerEvent) => { if ((event.target as HTMLElement).closest("button")) return; held.current = true; world.current?.touch(point(event)); try { host.current!.setPointerCapture(event.pointerId); } catch { /* ponteiro já solto */ } },
     onPointerMove: (event: React.PointerEvent) => { if (held.current) world.current?.touch(point(event)); },
     onPointerUp: () => { if (held.current) { held.current = false; world.current?.touch(null); } }, onPointerCancel: () => { if (held.current) { held.current = false; world.current?.touch(null); } },
