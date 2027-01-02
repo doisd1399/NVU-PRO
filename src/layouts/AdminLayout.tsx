@@ -558,6 +558,7 @@ export default function AdminLayout() {
             </button>
           )}
           <NotificationCenter
+            intelligencePath={activeCompanyId ? "/admin/assistente" : undefined}
             notifications={notifications}
             pagePath="/admin/notificacoes"
             buttonClassName={cn(

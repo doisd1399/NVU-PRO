@@ -1,4 +1,5 @@
 import React from "react";
+import "../layouts/DriverStar.css";
 import { Bell } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import type { AppNotification } from "../context/NotificationsContext";
@@ -7,14 +8,20 @@ interface NotificationCenterProps {
   notifications: AppNotification[];
   /** Página dedicada das notificações (a campainha abre a página, não uma janela sobre a tela). */
   pagePath: string;
+  intelligencePath?: string;
   buttonClassName?: string;
 }
 
 /** Campainha com o contador de pendentes; toca para abrir a página de notificações. */
-export function NotificationCenter({ notifications, pagePath, buttonClassName }: NotificationCenterProps) {
+export function NotificationCenter({ notifications, pagePath, intelligencePath, buttonClassName }: NotificationCenterProps) {
   const navigate = useNavigate();
   const unread = React.useMemo(() => notifications.filter((n) => !(n.read ?? n.lida)).length, [notifications]);
   return (
+    <>
+    {intelligencePath && <button type="button" className="nvu-driver-star" aria-label="Abrir NVU Intelligence"
+      onClick={() => navigate(intelligencePath)}>
+      <span aria-hidden="true" />
+    </button>}
     <div className="relative nvu-notification-control">
       <button
         type="button"
@@ -33,5 +40,6 @@ export function NotificationCenter({ notifications, pagePath, buttonClassName }:
         )}
       </button>
     </div>
+    </>
   );
 }

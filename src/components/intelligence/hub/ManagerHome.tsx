@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import type { Person } from "../../../lib/intelligenceBoard";
 import { Headline, VoiceWave } from "./HubShell";
 import { Faces, type PhotoOf } from "./people";
 
 export type HubAction = { label: string; onClick: () => void; disabled?: boolean };
-export type DecisionCard = { key: string; tag: string; warn?: boolean; people: Person[]; title: string; text: string; primary: HubAction; secondary: HubAction };
+export type DecisionCard = { key: string; tag: string; warn?: boolean; dismiss?: () => void; people: Person[]; title: string; text: string; primary: HubAction; secondary: HubAction };
 export type HomeHero = { title: string; lines: React.ReactNode[]; actions: HubAction[] };
 export type SpeakingNow = { text: string; onStop: () => void } | null;
 
@@ -21,7 +21,9 @@ export function DecisionDeck({ cards, photoOf }: { cards: DecisionCard[]; photoO
   const go = (i: number) => { const el = rail.current, card = el?.children[i] as HTMLElement | undefined; if (el && card) el.scrollTo({ left: card.offsetLeft - (el.children[0] as HTMLElement).offsetLeft, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
   const onScroll = () => { const el = rail.current; if (!el) return; const first = (el.children[0] as HTMLElement).offsetLeft, x = el.scrollLeft + el.clientWidth * .4, end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4; setAt(end ? cards.length - 1 : Math.max(0, [...el.children].filter((c) => (c as HTMLElement).offsetLeft - first < x).length - 1)); };
   return <div className="iw-decisions"><div className={`iw-deck${cards.length > 1 ? "" : " is-one"}`} ref={rail} tabIndex={cards.length > 1 ? 0 : undefined} role="group" aria-label="Decisões" onScroll={onScroll}>
-    {cards.map((c) => <article key={c.key} className={`nk-card iw-decision${c.warn ? " is-late" : ""}`} data-decision={c.key}><header><span>{c.tag}</span><Faces people={c.people} photoOf={photoOf} max={3} /></header><h3>{c.title}</h3><p>{c.text}</p>
+    {cards.map((c) => <article key={c.key} className={`nk-card iw-decision${c.warn ? " is-late" : ""}`} data-decision={c.key}><header><span>{c.tag}</span><div className="iw-aware"><Faces people={c.people} photoOf={photoOf} max={3} />
+        {c.dismiss && <button type="button" className="nk-icon" aria-label="Fechar aviso de prazo" onClick={c.dismiss}><X size={19} /></button>}
+      </div></header><h3>{c.title}</h3><p>{c.text}</p>
       <div className="iw-duo"><button type="button" className="nk-btn" disabled={c.primary.disabled} onClick={c.primary.onClick}>{c.primary.label}</button><button type="button" className="nk-cut nk-btn2" disabled={c.secondary.disabled} onClick={c.secondary.onClick}>{c.secondary.label}</button></div></article>)}</div>
     {cards.length > 1 && <div className="iw-dots"><button type="button" className="nk-icon" aria-label="Decisão anterior" disabled={index === 0} onClick={() => go(index - 1)}><ChevronLeft size={20} /></button><span aria-hidden="true">{cards.map((c, i) => <i key={c.key} className={i === index ? "is-on" : undefined} />)}</span><small aria-live="polite">{index + 1} de {cards.length}</small>
       <button type="button" className="nk-icon" aria-label="Próxima decisão" disabled={index === cards.length - 1} onClick={() => go(index + 1)}><ChevronRight size={20} /></button></div>}</div>;

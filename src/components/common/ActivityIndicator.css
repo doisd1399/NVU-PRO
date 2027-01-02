@@ -1,4 +1,4 @@
-/* Keep one live region across routes. The bell reserves the slot even when idle. */
+/* Keep one live region across routes. The first header action reserves the slot even when idle. */
 .nvu-activity {
   position: fixed; z-index: 2147483000; left: var(--activity-x,50%);
   top: var(--activity-y,calc(var(--nvu-safe-top,env(safe-area-inset-top,0px)) + 22px));
@@ -17,3 +17,6 @@
 :root[data-theme="dark"] .nvu-activity, .dark .nvu-activity { color:var(--nvu-accent); }
 html:root body .nvu-workspace-shell > header .nvu-notification-control,
 html:root body .nvu-notification-control { margin-inline-start:20px !important; }
+
+html:root body .nvu-workspace-shell > header .nvu-driver-star { margin-inline-start:20px !important; }
+html:root body .nvu-workspace-shell > header .nvu-driver-star + .nvu-notification-control { margin-inline-start:0 !important; }

@@ -95,31 +95,20 @@ export function lastDays(trips: readonly unknown[], today: number, driverId?: st
   return days;
 }
 
-export function CompanyWeek({ companyId, now }: { companyId: string; now: number }) {
+export function CompanyWeek({ companyId, uid, now }: { uid: string; companyId: string; now: number }) {
   const today = new Date(now).setHours(0, 0, 0, 0);
   const metricWindow = useMemo(() => ({
     startMs: new Date(today).setDate(new Date(today).getDate() - 6),
     endMs: new Date(today).setDate(new Date(today).getDate() + 2),
   }), [today]);
-  const { historicoTrips, loading } = useTripHistory(companyId, { companyView: true, metricWindow, enabled: !!companyId });
+  const { historicoTrips, loading, error } = useTripHistory(companyId, { userId: uid, companyView: true, metricWindow, enabled: !!companyId && !!uid });
   const week = useMemo(() => lastDays(historicoTrips || [], today), [historicoTrips, today]);
   const peak = Math.max(1, ...week.map(d => d.n));
-  return <><HubSection title="Semana da empresa" note={loading ? "Atualizando…" : plural(week.reduce((s,d) => s + d.n, 0), "viagem", "viagens")} />
+  const total = week.reduce((sum, day) => sum + day.n, 0);
+  const pending = !uid || loading || !!error;
+  return <><HubSection title="Semana da empresa" note={pending && !total ? (error ? "Indisponível" : "Atualizando…") : plural(total, "viagem", "viagens")} />
+    {pending && !total ? <p role="status" className="nk-card ni-empty">{error ? "Não foi possível consultar as viagens." : "Conferindo viagens…"}</p> :
     <div className="nk-card iw-week"><div role="img" aria-label={week.map(d => d.label + " " + d.n).join(", ")}>
       {week.map((d,i) => <span key={d.key} className={i === 6 ? "is-now" : undefined}>{d.n}<i style={{ height: Math.round(d.n / peak * 70) + 2 }} />{d.label}</span>)}
-    </div></div></>;
-}
-
-export function FirstSteps({ uid, companyId, driver }: { uid: string; companyId: string; driver?: boolean }) {
-  const key = ["nvu:firstSteps", companyId, uid, driver ? "driver" : "admin"].join(":");
-  const [closed, setClosed] = useState(() => { try { return !!localStorage.getItem(key); } catch { return false; } });
-  return <details className="nk-card iw-steps" open={!closed} onToggle={e => {
-    const hide = !e.currentTarget.open;
-    setClosed(hide);
-    try { if (hide) localStorage.setItem(key, "1"); } catch { /* só nesta sessão */ }
-  }}>
-    <summary>Primeiros passos</summary>
-    <p>{driver ? "Boas-vindas! Em Trabalhos, receba e abra a operação. Depois de iniciar, acompanhe em Trabalho atual." : "Organize a Frota, defina as metas e crie uma missão. Acompanhe a equipe aqui."}</p>
-    <button type="button" className="nk-link" onClick={() => setClosed(true)}>Entendi</button>
-  </details>;
+    </div></div>}</>;
 }

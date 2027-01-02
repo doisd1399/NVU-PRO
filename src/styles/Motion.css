@@ -57,3 +57,14 @@
 /* ---------- barras ---------- */
 /* O enchimento muda de largura: o recálculo fica preso na própria barra e não sai para a página. */
 :is(.nvu-central-progress, .cmp-bar, .nva-bar, .arena-track, .nvu-report-carousel-bar) { contain: layout; }
+
+/* O destino fica opaco durante toda a saída, inclusive quando muda o fundo. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-nvu-page-change]::view-transition-old(root) {
+    z-index: 1;
+    animation: nvu-page-exit 165ms cubic-bezier(.3,0,.2,1) both !important;
+  }
+  html[data-nvu-page-change]::view-transition-new(root) { z-index: 0; opacity: 1; }
+  html[data-nvu-page-change]::view-transition { pointer-events: none; }
+}
+@keyframes nvu-page-exit { to { opacity: 0; } }

@@ -150,9 +150,12 @@ html:not([data-nvu-desktop]) .iw-home:has(.iw-follow) .iw-nest { height: clamp(1
 .iw-duo.is-one { grid-template-columns: minmax(0,1fr); }
 .iw-duo :is(.nk-btn,.nk-btn2) { width: 100%; min-height: 48px; margin: 0; padding-inline: 10px; }
 .nvu-iw .iw-stats { margin-top: 12px; text-shadow: none; }
-.iw-page[data-page] { animation: iw-up .24s cubic-bezier(.16,.9,.24,1) backwards; }
-.iw-page[data-page="home"] { animation: none; }
-@keyframes iw-up { from { opacity: 0; transform: translateY(16px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .iw-page[data-page] { animation: iw-up .18s cubic-bezier(.2,.8,.2,1) backwards; }
+  .iw-page[data-page="home"] { animation: iw-return .16s ease-out backwards; }
+}
+@keyframes iw-return { from { opacity: .55; } }
+@keyframes iw-up { from { opacity: .35; transform: translateY(8px); } }
 
 /* decisões: um cartão por assunto, rolando para os lados */
 .iw-deck { position: relative; display: flex; gap: 10px; margin: 14px -18px 0; padding: 0 18px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 18px; scrollbar-width: none; overscroll-behavior-x: contain; outline-offset: -2px; }
@@ -538,13 +541,16 @@ html[data-nvu-desktop] .nvu-iw .iw-home { justify-content:center; column-gap:cla
 .iw-scheduled { min-width:0; scroll-margin-top:20px; }
 .iw-order-line { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
 .iw-scheduled > .iw-order-line { margin-bottom:8px; }
-.nk .iw-targets, .nk .iw-steps { margin:12px 0; padding:14px 16px; }
+.nk .iw-targets { margin:12px 0; padding:14px 16px; }
 .nk .iw-targets { display:grid; gap:10px; }
-.iw-targets p, .iw-steps p, .iw-order-line small { color:var(--nk-mu); line-height:1.4; font-size:14px; }
-.iw-steps summary { cursor:pointer; font-weight:700; }
-.iw-steps p { margin:8px 0; }
+.iw-targets p, .iw-order-line small { color:var(--nk-mu); line-height:1.4; font-size:14px; }
 .iw-target-fields { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .iw-target-fields label { font-size:14px; min-width:0; }
 .iw-target-fields input { width:100%; margin-top:6px; color:inherit; background:#0e1d2460; border:1px solid #8ce9e255; border-radius:9px; padding:10px; font-size:16px; }
 .iw-targets .nk-bar { display:block; margin-top:6px; }
 .iw-scheduled .iw-sec { white-space:normal; }
+
+.iw-side > .iw-company-tools { margin-block: 16px 20px; }
+.iw-aware { display: flex; align-items: center; gap: 6px; }
+.iw-aware > .nk-icon { width: 40px; height: 40px; color: inherit; }
+.iw-company-week { margin-bottom: 22px; }

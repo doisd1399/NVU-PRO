@@ -186,13 +186,15 @@ await check("Arrasto 1:1 com a vizinha visível; reversão e cancelamento", asyn
  assert.equal(await page.evaluate(()=>Boolean(document.querySelector("[data-nvu-pager]"))),false);
  await page.evaluate(()=>window.__go(-1));await ready();
 });
-await check("Indicador à esquerda do sino, sem salto e sem sobreposição",async()=>{
+await check("Indicador à esquerda da estrela e do sino, sem salto e sem sobreposição",async()=>{
  const bell=page.locator(".nvu-notification-trigger").first();
  const before=await bell.boundingBox();
  await page.evaluate(()=>{window.end=window.qaBegin()});
  const ind=page.locator(".nvu-activity.is-on");
  await ind.waitFor({timeout:2500});
  const a=await ind.boundingBox(),b=await bell.boundingBox();
+ const star=await page.locator(".nvu-driver-star").first().boundingBox();
+ assert(a.x+a.width<star.x && star.x+star.width<=b.x, JSON.stringify({a,star,b}));
  console.log({a,b}); assert.equal(a.width,14);assert(a.x+a.width<b.x);assert(Math.abs(a.y+a.height/2-b.y-b.height/2)<1);assert.deepEqual(before,b);
  await page.evaluate(()=>window.end());
  await ind.waitFor({state:"detached",timeout:2500});

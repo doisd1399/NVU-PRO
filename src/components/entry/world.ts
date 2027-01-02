@@ -333,8 +333,23 @@ async function reveal(w: World) {
   // O escolhido termina de tomar a tela; daí o que ele tapou sai da conta e a página é pintada atrás dele.
   const early = mine.began + OPEN[0] - performance.now(); if (early > 0) await wait(early);
   if (opening !== mine) return;
-  w.root.classList.add(`so-${mine.side}`); run(w, mine.side); HTML.dataset.nvuSaida = "";
+  w.root.classList.add(`so-${mine.side}`);
+  const android = /Android/i.test(navigator.userAgent) || !!document.querySelector('[data-nvu-native-android="true"]');
+  // No WebView, conserve o último quadro sem disputar a GPU com a primeira pintura do painel.
+  if (android && !loan) w.tell({ to: "anda", on: false, sea: false, star: false });
+  else run(w, mine.side);
+  HTML.dataset.nvuSaida = "";
   await pagePainted(mine.began + 3000); if (opening !== mine) return;
+  if (android) {
+    // Uma única superfície do tamanho da tela, sem a máscara inclinada e suas camadas inversas.
+    const exit = w.root.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 210, easing: "cubic-bezier(.25,.1,.25,1)", fill: "forwards",
+    });
+    mine.moves.push(exit);
+    await Promise.race([exit.finished.catch(() => {}), wait(320)]);
+    if (opening === mine) { sleep(w); delete HTML.dataset.nvuAcesso; undo(w); }
+    return;
+  }
   readyCut(w, mine.side); await nextFrame(50); await nextFrame(50); if (opening !== mine) return;
   const from = cutAxis(mine.side, false), to = cutAxis(mine.side, true), up = mine.side === "driver", v = frame.format === "v", timing = { duration: SWEEP[0], easing: SWEEP[1], fill: "forwards" } as const, push = (to - from) * .07;
   const go = (part: HTMLElement, a: string, b: string) => mine.moves.push(part.animate([{ transform: a }, { transform: b }], timing));

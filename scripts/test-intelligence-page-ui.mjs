@@ -45,7 +45,8 @@ const trip=(job,n)=>{const at=(job.completedAt||NOW-H)-n*6*H;return {id:job.id+"
 const allTrips=jobs.flatMap(job=>Array.from({length:job.progress},(_,n)=>trip(job,n)));
 // O histórico do app traz a empresa inteira: as viagens dos colegas nunca entram nos números do motorista.
 if(driver){const from=new Date(NOW).setHours(0,0,0,0)-6*24*H;window.__ownWeek=allTrips.filter(t=>t.completedAt>=from).length;allTrips.push(...["d1","d2"].flatMap(id=>Array.from({length:9},(_,n)=>trip({id:"col-"+id,contractId:"c2",driverId:id},n))));}
-export function useTripHistory(company,{jobIds,metricWindow:w,enabled=true}={}){const key=[enabled,jobIds,w&&w.startMs].join();return React.useMemo(()=>({historicoTrips:!enabled?empty:jobIds?allTrips.filter(t=>jobIds.includes(t.jobId)):w?allTrips.filter(t=>t.completedAt>=w.startMs&&t.completedAt<=w.endMs):allTrips,loading:false}),[key]);}
+window.__companyWeek=allTrips.filter(t=>t.completedAt>=new Date(NOW).setHours(0,0,0,0)-6*24*H).length;
+export function useTripHistory(company,{jobIds,metricWindow:w,enabled=true,userId,companyView}={}){enabled=enabled&&company==="dc"&&userId==="admin"&&(!w||driver||companyView);const key=[enabled,jobIds,w&&w.startMs].join();return React.useMemo(()=>({historicoTrips:!enabled?empty:jobIds?allTrips.filter(t=>jobIds.includes(t.jobId)):w?allTrips.filter(t=>t.completedAt>=w.startMs&&t.completedAt<=w.endMs):allTrips,loading:false}),[key]);}
 export function useVehiclePhoto(photo,company){return {src:photo&&photo.vehicleId==="v3"&&photo.userId&&photo.simulatorId==="gto"&&company==="dc"?avatar:""};}
 export function useProfileCover(){return {src:"",pending:false,failed:false,retry:noop};}
 export function usePersistentRankingImage(src){return {src,onLoad:noop,onError:noop};}
@@ -294,7 +295,13 @@ async function team(options) {
   const card = async (name) => { const t = page.locator(".iw-person").filter({ hasText: name }); if (!(await t.count())) await page.getByLabel("Buscar motorista").fill(name); return (await t.innerText()).replace(/\s+/g, " "); };
   const mariana = await card("Mariana"); for (const part of [/Missão 01, operação 2 de 6/, /Sider/, /Scania R 500/, /9 de 12 viagens/, /Faltam 3/, /Última viagem há \d/, /Passou do prazo há 20 h/, /Depois desta 4 operações/]) assert.match(mariana, part);
   const nilton = await card("Nilton"); for (const part of [/Rota Norte, operação 1 de 2/, /Coleta Norte/, /Mercedes Atego 2430/, /Resta de prazo 1 dia|Resta de prazo \d/, /Depois desta 1 operação/]) assert.match(nilton, part); assert.equal(await page.locator(".iw-person .iw-shot.has-photo img[alt='Foto de Mercedes Atego 2430']").count(), 1, "a foto do veículo do motorista aparece"); await look("45-busca"); await page.getByLabel("Buscar motorista").fill("");
-  await tab("Atividade"); await page.getByText("Por quê?").first().click(); { const groups = await page.locator(".iw-activity > section").evaluateAll((l) => l.map((n) => [n.dataset.category, n.querySelectorAll(".iw-event").length])); assert(groups.length > 1 && groups.every(([, n]) => n > 0 && n <= 4), "categorias: " + groups); const order = ["off", "due", "done", "started", "sent"].filter((id) => groups.some(([g]) => g === id)); assert.deepEqual(groups.map(([g]) => g), order); } await look("46-atividade"); await full("46-atividade"); await tab("Missões"); await page.waitForTimeout(500); await look("47-missoes"); await full("47-missoes"); await click("Abrir Missão 01"); await page.locator(".iw-members").waitFor(); await look("47-missao"); await full("47-missao");
+  assert.equal(await page.locator(".iw-week, .iw-steps").count(), 0);
+  await tab("Atividade");
+  const week = page.locator(".iw-page > .iw-company-week:first-child");
+  await week.waitFor();
+  const count = Number.parseInt(await week.locator("h3 span").innerText());
+  assert(count > 0 && count === await page.evaluate(() => window.__companyWeek), "total semanal da empresa com a sessão do gestor");
+  await page.getByText("Por quê?").first().click(); { const groups = await page.locator(".iw-activity > section").evaluateAll((l) => l.map((n) => [n.dataset.category, n.querySelectorAll(".iw-event").length])); assert(groups.length > 1 && groups.every(([, n]) => n > 0 && n <= 4), "categorias: " + groups); const order = ["off", "due", "done", "started", "sent"].filter((id) => groups.some(([g]) => g === id)); assert.deepEqual(groups.map(([g]) => g), order); } await look("46-atividade"); await full("46-atividade"); await tab("Missões"); await page.waitForTimeout(500); await look("47-missoes"); await full("47-missoes"); await click("Abrir Missão 01"); await page.locator(".iw-members").waitFor(); await look("47-missao"); await full("47-missao");
   { const row = (await page.locator(".iw-members .iw-person").filter({ hasText: "Mariana" }).innerText()).replace(/\s+/g, " "); for (const part of [/Operação 2: Sider/, /9 de 12 viagens/, /Venceu há 20 h/, /1\/6/]) assert.match(row, part); }
   // O motorista aberto pela missão volta para a missão, na mesma visão.
   await page.locator(".iw-members .iw-person").filter({ hasText: "Mariana" }).click(); await page.getByRole("heading", { name: "Mariana Souza" }).waitFor(); await click("Voltar"); await page.getByRole("button", { name: "Editar Missão 01" }).waitFor();
@@ -365,7 +372,11 @@ async function activityFit(options) {
 /** Segunda abertura: mostra na hora o último catálogo confirmado; um toque antes da conferência não grava sobre dados que mudaram. */
 async function reopen(options) {
   const { page, click, look, close, tag } = await open({ scene: "team", ...options }), ops = page.getByTestId("hub-team"); await ops.waitFor(); await page.waitForTimeout(500);
+  await click("Fechar aviso de prazo");
+  assert.equal(await page.locator("[data-decision=late]").count(), 0);
+  assert.match(await ops.innerText(), /Atrasados/);
   await page.addInitScript(() => { window.__catalogDelay = 6000; window.__newRevision = 1; }); await page.reload(); await ops.waitFor({ timeout: 2500 }); await look("60-reabertura");
+  assert.equal(await page.locator("[data-decision=late]").count(), 0, "ciência preservada na reabertura");
   await page.locator("[data-decision=free]").scrollIntoViewIfNeeded(); await click("Escolher missão"); await page.getByRole("dialog", { name: "Incluir em qual missão?" }).getByRole("button", { name: /Missão 01/ }).click(); await page.getByText("A empresa acabou de ser atualizada. Confira e toque de novo.").waitFor({ timeout: 12000 });
   assert(!(await page.evaluate(() => window.__actions?.some((a) => a.action === "saveQueue"))), "não grava com a revisão antiga"); await page.waitForTimeout(200); await click("Escolher missão"); await page.getByRole("dialog", { name: "Incluir em qual missão?" }).getByRole("button", { name: /Missão 01/ }).click(); await page.waitForFunction(() => window.__actions?.some((a) => a.action === "saveQueue"));
   assert.equal(await page.evaluate(() => window.__actions.find((a) => a.action === "saveQueue").expectedRevision), 4); await close(); console.log(`PASS reabertura ${tag}`);
@@ -389,13 +400,20 @@ async function motorista(options) {
   assert.equal(await page.locator(".iw-week span").count(), 7); assert(Number.parseInt(await page.getByRole("heading", { name: /^Sua semana/ }).locator("span").innerText()) > 0, "a semana conta as viagens confirmadas");
   assert.equal(Number.parseInt(await page.getByRole("heading", { name: /^Sua semana/ }).locator("span").innerText()), await page.evaluate(() => window.__ownWeek), "a semana conta só as viagens do próprio motorista");
   const list = page.getByRole("region", { name: "Suas missões e filas" }), lines = async () => (await list.locator(".iw-mission").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
-  assert.deepEqual(await lines(), ["Missão 01 1 de 6", "Operação padrão 1 de 2"], "missões e filas com o que já foi concluído");
-  await list.getByRole("button", { name: /^Operação padrão/ }).click(); await page.locator(".iw-page[data-page=route]").waitFor(); assert.deepEqual(await lines(), ["Missão 01 1 de 6", "Operação padrão 1 de 2"]);
-  for (const name of [/^Em execução/, /^Próxima operação/, /^Programadas/, /^Histórico de operações/]) await page.getByRole("heading", { name }).waitFor();
-  if (options.width >= 1024) { const at = async (name) => (await page.getByRole("heading", { name }).boundingBox()), run = await at(/^Em execução/), past = await at(/^Histórico de operações/), next = await at(/^Próxima operação/); assert(past.y > run.y && Math.abs(past.x - run.x) < 4 && next.x > run.x + 200 && next.y < past.y, "em execução e histórico à esquerda, próximas à direita: " + JSON.stringify({ run, past, next })); }
+  assert.equal(await list.count(), 0);
+  assert.equal(await page.locator(".iw-steps,.iw-after").count(), 0);
+  await tab("Minha rota");
+  await page.locator(".iw-page[data-page=route]").waitFor();
+  assert.deepEqual(await lines(), ["Missão 01 1 de 6", "Operação padrão 1 de 2"]);
+  assert.equal(await page.getByRole("heading", { name: /Programadas/ }).count(), 0);
+  for (const name of [/^Em execução/, /^Próxima operação/, /^Histórico de operações/]) await page.getByRole("heading", { name }).waitFor();
+  await page.waitForTimeout(270);
+  const at = async name => page.getByRole("heading", { name }).boundingBox();
+  const run = await at(/^Em execução/), next = await at(/^Próxima operação/), past = await at(/^Histórico de operações/);
+  assert(next.y > run.y && past.y > next.y && Math.abs(next.x - run.x) < 4, "em execução, próxima e histórico na mesma coluna");
   await tab("Intelligence"); await page.locator(".iw-mine").waitFor();
   assert.equal(await page.locator(".iw-event").count(), 0, "atividade só na área dela"); { const card = page.locator(".iw-mine"); assert.match(await card.innerText(), /Ver detalhes e histórico/); await card.click(); await page.locator(".iw-page[data-page=progress]").waitFor(); assert.equal(await page.getByTestId("secondary-page").count(), 0, "o cartão não sai do Intelligence"); await page.getByRole("region", { name: "Histórico de operações" }).waitFor(); await page.waitForTimeout(500); await look("54-detalhes-" + n); await full("54-detalhes-" + n); await page.locator(".iw-driver").getByRole("button", { name: "Resultados" }).click(); await page.getByTestId("operation-results").waitFor(); assert.equal(await page.locator("[data-action=cancel],[data-action=vehicle]").count(), 0, "sem as opções da empresa"); await page.waitForTimeout(900); await look("54-resultados-" + n); await page.keyboard.press("Escape"); await page.getByTestId("operation-results").waitFor({ state: "detached" }); await page.getByRole("button", { name: "Voltar", exact: true }).first().click(); await card.waitFor(); }
-  { const mine = (await page.locator(".iw-mine").innerText()).replace(/\s+/g, " "); for (const part of [/Missão 01, operação 2 de 6/, /4 de 12 viagens/, /Última viagem/, /Depois desta 4 operações/]) assert.match(mine, part); } await tab("Atividade"); await page.locator(".iw-event").first().waitFor(); await look("53-atividade-" + n); await tab("Minha rota"); await page.getByRole("heading", { name: /^Programadas/ }).waitFor(); await look("51-rota-" + n); await full("51-rota-" + n); await tab("Resultados"); await page.getByRole("heading", { name: /^Operações concluídas/ }).waitFor(); assert.match(await page.locator(".iw-nums").innerText(), /R\$/); await look("52-resultados-" + n);
+  { const mine = (await page.locator(".iw-mine").innerText()).replace(/\s+/g, " "); for (const part of [/Missão 01, operação 2 de 6/, /4 de 12 viagens/, /Última viagem/, /Depois desta 4 operações/]) assert.match(mine, part); } await tab("Atividade"); await page.locator(".iw-event").first().waitFor(); await look("53-atividade-" + n); await tab("Minha rota"); await page.getByRole("heading", { name: /^Próxima operação/ }).waitFor(); await look("51-rota-" + n); await full("51-rota-" + n); await tab("Resultados"); await page.getByRole("heading", { name: /^Operações concluídas/ }).waitFor(); assert.match(await page.locator(".iw-nums").innerText(), /R\$/); await look("52-resultados-" + n);
   await close(); console.log(`PASS motorista ${n} ${tag}`);
 }
 /** Missão com um só incluído e duas pessoas fazendo as operações dela por envio direto: o histórico conta para todas. */

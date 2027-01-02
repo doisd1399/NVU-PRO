@@ -44,7 +44,6 @@ import { SimpleAutomationCompletionBridge } from "../components/SimpleAutomation
 import { auth } from "../lib/firebase";
 import { CompactProfileEditorModal } from "../components/CompactProfileEditorModal";
 import { StableImage } from "../components/common/StableImage";
-import "./DriverStar.css";
 import { NotificationCenter } from "../components/NotificationCenter";
 import { DRIVER_MENU_ITEMS } from "../components/workspaceMenuItems";
 import { GlobalMenu } from "../components/GlobalMenu";
@@ -564,13 +563,8 @@ export default function DriverLayout() {
                   <Pencil size={20} strokeWidth={2} />
                 </button>
               )}
-              {location.pathname === "/driver/profile" && activeCompanyId && (
-                <button type="button" className="nvu-driver-star" aria-label="Abrir NVU Intelligence"
-                  onClick={() => navigate("/driver/assistente")}>
-                  <img alt="" width="32" height="32" src="/assets/intelligence/estrela-ciano-1.webp" />
-                </button>
-              )}
               <NotificationCenter
+                intelligencePath={activeCompanyId ? "/driver/assistente" : undefined}
                 notifications={notifications}
                 pagePath="/driver/notificacoes"
                 buttonClassName={cn(

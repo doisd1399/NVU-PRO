@@ -151,7 +151,7 @@ function pump() {
     clearWake();
     const current = nextTask();
     if (!current || paused || document.visibilityState === "hidden") return;
-    if (isPagerActive() || fingerDown) { wakeIn(GAP_MS); return; }
+    if (isPagerActive() || fingerDown || document.documentElement?.hasAttribute("data-nvu-saida")) { wakeIn(GAP_MS); return; }
     // Alguém tocou enquanto a fila esperava o momento ocioso: espera o silêncio de novo.
     if (quietRemaining(current.priority) > 0) { pump(); return; }
     runTask(current);

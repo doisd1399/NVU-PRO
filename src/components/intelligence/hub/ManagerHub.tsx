@@ -18,7 +18,7 @@ import { ActivityView, useActivity } from "./Activity";
 import { FollowView } from "./Follow";
 import { HubSettings } from "./HubSettings";
 import { HubShell, type HubTab } from "./HubShell";
-import { CompanyWeek, FirstSteps, TargetEditor } from "./TripGoals";
+import { CompanyWeek, TargetEditor } from "./TripGoals";
 import { ManagerHome, type DecisionCard, type HomeHero } from "./ManagerHome";
 import type { HubKit } from "./Missions";
 import { nudgeCard } from "./people";
@@ -51,7 +51,22 @@ export function ManagerHub(props: ManagerHubProps) {
   const activity = useActivity({ jobs, role: "admin", uid, companyId, nameOf, asked, enabled: area === "activity" });
 
   const missions = cat ? queuesOf(cat) : [], active = missions.filter((q) => q.state === "active"), opens = active.filter((q) => q.audience === "selected"), open = opens[0];
-  const list = decide(people, { planned: active.length > 0, asked: (p) => askedRecently(p, now), hidden: (k) => hidden.has(k), self: uid });
+  // A ciência vale para a operação vencida, sem ocultar o motorista na equipe.
+  const lateKey = (p: Person) => JSON.stringify(["nvu:late", companyId, uid, p.id, p.job?.id || p.job?.operationId || [p.job?.contractId, p.dueMs]]);
+  const acknowledged = (p: Person) => {
+    if (p.state !== "late") return false;
+    const key = lateKey(p);
+    if (hidden.has(key)) return true;
+    try { return localStorage.getItem(key) === "1"; } catch { return false; }
+  };
+  const dismissLate = (group: Person[]) => {
+    const keys = group.map(lateKey);
+    setHidden(previous => new Set([...previous, ...keys]));
+    for (const key of keys) {
+      try { localStorage.setItem(key, "1"); } catch { /* continua oculto nesta sessão */ }
+    }
+  };
+  const list = decide(people.filter(p => !acknowledged(p)), { planned: active.length > 0, asked: (p) => askedRecently(p, now), hidden: (k) => hidden.has(k), self: uid });
   const cardsOf = (group: Person[]) => group.map((p) => nudgeCard(p, now)).filter((c): c is SituationCard => !!c);
   const nudge = (group: Person[]) => { const cards = cardsOf(group.filter((p) => p.id !== uid && !askedRecently(p, now))); setSheet(""); if (cards.length > 1) setBatch(cards.slice(0, BATCH)); else if (cards[0]) setCompose(cards[0]); };
   const nudgeAction = (group: Person[]) => { const left = group.filter((p) => p.job && p.id !== uid && !askedRecently(p, now)); return !group.some((p) => p.job && p.id !== uid) ? null : { label: !left.length ? (group.length > 1 ? "Cobrados" : "Cobrado") : left.length > 1 ? "Cobrar todos" : "Cobrar", disabled: !left.length, onClick: () => nudge(group) }; };
@@ -62,7 +77,7 @@ export function ManagerHub(props: ManagerHubProps) {
 
   const cards = list.map((d): DecisionCard => {
     const [p] = d.people, n = d.people.length, one = n === 1, name = firstName(p.name);
-    if (d.key === "late") return { key: "late", tag: "Prazo", warn: true, people: d.people, title: one ? `${name} passou do prazo` : `${n} operações atrasadas`, text: one ? `${statusLine(p, now)}. ${p.total > p.done ? `Falta${p.total - p.done === 1 ? "" : "m"} ${plural(p.total - p.done, "viagem", "viagens")}.` : ""}` : `A mais antiga venceu há ${statusLine(p, now).replace("Venceu há ", "")}.`,
+    if (d.key === "late") return { key: "late", tag: "Prazo", warn: true, dismiss: () => dismissLate(d.people), people: d.people, title: one ? `${name} passou do prazo` : `${n} operações atrasadas`, text: one ? `${statusLine(p, now)}. ${p.total > p.done ? `Falta${p.total - p.done === 1 ? "" : "m"} ${plural(p.total - p.done, "viagem", "viagens")}.` : ""}` : `A mais antiga venceu há ${statusLine(p, now).replace("Venceu há ", "")}.`,
       primary: { label: one ? "Cobrar" : "Cobrar todos", onClick: () => nudge(d.people) }, secondary: one ? { label: "Conversar", onClick: () => talk(p) } : { label: "Ver quem", onClick: () => see("late") } };
     if (d.key === "finished") return { key: "finished", tag: "Próxima missão", people: d.people, title: one ? `${name} terminou a missão` : `${n} terminaram a missão`, text: "Sem próxima operação até você liberar outra missão.",
       primary: { label: "Nova missão", onClick: () => props.onStart() }, secondary: one ? { label: "Outras opções", onClick: () => props.onProgress(p.id) } : { label: "Ver quem", onClick: () => see("wait") } };
@@ -92,17 +107,18 @@ export function ManagerHub(props: ManagerHubProps) {
   const team = missions.length || people.some((p) => p.job) ? <FollowView people={people} photoOf={photoOf} now={now} filter={filter} onFilter={setFilter} onPerson={props.onProgress} nudgeAll={nudgeAction} /> : null;
   const content = detail ? null : inside && cat ? props.inner(kit) : area === "home" ? (cat || !error ? <ManagerHome hero={hero} speaking={speaking} note={note} decisions={cat ? cards : []} photoOf={photoOf}>
     {cat && <>
-      <FirstSteps uid={uid} companyId={companyId} />
-      <div className="iw-duo">
+      <div className="iw-duo iw-company-tools">
         <button type="button" className="nk-cut nk-btn2" onClick={() => navigate("/admin/fleet", { state: { activeTab: "fleet", activeFleetTab: "vehicles" } })}><Truck size={18} />Frota</button>
         <button type="button" className="nk-cut nk-btn2" onClick={() => setGoals(show => !show)} aria-expanded={goals}><Flag size={18} />Metas</button>
       </div>
       {goals && <TargetEditor key={companyId} companyId={companyId} expanded />}
       {team}
-      <CompanyWeek companyId={companyId} now={now} />
     </>}
   </ManagerHome> : null)
-    : !cat ? (error ? null : <LoadingCard />) : area === "missions" ? props.missions(kit) : <ActivityView items={activity} />;
+    : !cat ? (error ? null : <LoadingCard />) : area === "missions" ? props.missions(kit) : <>
+      <section className="iw-single iw-company-week"><CompanyWeek uid={uid} companyId={companyId} now={now} /></section>
+      <ActivityView items={activity} />
+    </>;
 
   return <HubShell page={detail ? page : "home"} detail={detail} busy={busy} lights={lights} pin={pin}
     frame={{ role: "Empresa", tabs: TABS, area, onBack: inside ? props.onBack : undefined, onArea: (id) => { setFilter("all"); if (inside) props.onHome(); onArea(id as HubArea); }, star, companyName: props.companyName, simulator: props.simulator, speaking: voice.speaking, canListen: voice.showListen, onListen: () => { if (!voice.speaking) { if (inside) props.onHome(); onArea("home"); } voice.listen(); }, onSettings: () => setSheet("settings"), covered: !!sheet || !!compose || !!batch }}>

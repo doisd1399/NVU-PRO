@@ -336,7 +336,7 @@ html:root[data-nvu-lg] body .nvu-driver-surface .nvu-work-guide .nvu-current-bac
   .nvu-work-guide .nvu-work-tool-badge { top: 2px; inset-inline-end: 2px; }
   html:root[data-nvu-lg] body header.nvu-native-header[data-nvu-hero-chrome="active"] { pointer-events: none; }
   html:root[data-nvu-lg] body header.nvu-native-header[data-nvu-hero-chrome="active"] :is(button, a, [role="dialog"], [role="menu"]) { pointer-events: auto; }
-  html:root[data-nvu-lg] body .nvu-driver-surface .nvu-work-guide .nvu-current-back .nvu-work-sim { position: absolute !important; right: 88px; bottom: 100%; width: auto !important; height: 44px !important; padding: 0 6px !important; display: inline-flex !important; align-items: center; gap: 7px; font: italic 800 15px/1 "Saira NVU", Saira, sans-serif !important; font-stretch: 76% !important; text-transform: uppercase; color: var(--lg-tx) !important; }
+  html:root[data-nvu-lg] body .nvu-driver-surface .nvu-work-guide .nvu-current-back .nvu-work-sim { position: absolute !important; right: 150px; bottom: 100%; width: auto !important; height: 44px !important; padding: 0 6px !important; display: inline-flex !important; align-items: center; gap: 7px; font: italic 800 15px/1 "Saira NVU", Saira, sans-serif !important; font-stretch: 76% !important; text-transform: uppercase; color: var(--lg-tx) !important; }
   /* no arraste entre páginas o cabeçalho fica parado e a página anda: o simulador sai antes de cruzar a marca */
   .nvu-work-guide .nvu-work-sim { transition: opacity .12s; }
   html [data-nvu-swipe-page][data-nvu-pager] .nvu-work-guide .nvu-current-back .nvu-work-sim { opacity: 0; }

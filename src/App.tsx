@@ -5,7 +5,7 @@ import { VoiceContextBridge } from "./components/VoiceContextBridge";
 import { WindowsAutomationBridge } from "./components/WindowsAutomationBridge";
 import { WorkspaceSwipeNavigation } from "./components/WorkspaceSwipeNavigation";
 import { FluidityAutoTestRunner } from "./components/FluidityAutoTestRunner";
-import { FullPageOpening } from "./components/common/PageOpening";
+import { FullPageOpening, RouteMotion } from "./components/common/PageOpening";
 import { RetainedRankingOverlay } from "./components/common/RetainedRankingOverlay";
 import { DesktopFrame } from "./components/desktop/DesktopFrame";
 import { RealLocationContext } from "./lib/realLocation";
@@ -937,7 +937,7 @@ function AppRouteContent() {
 function AppRoutes() {
   return (
     <BrowserRouter>
-      <AppRouteContent />
+      <RouteMotion><AppRouteContent /></RouteMotion>
     </BrowserRouter>
   );
 }

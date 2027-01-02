@@ -22,7 +22,9 @@ export function ActivityIndicator() {
     const place = () => {
       const bell = Array.from(document.querySelectorAll<HTMLElement>(".nvu-notification-trigger"))
         .reverse().find(el => isRendered(el) && !el.closest("[hidden],[inert]"));
-      const rect = bell?.getBoundingClientRect();
+      const star = bell?.closest(".nvu-notification-control")?.previousElementSibling;
+      const anchor = star instanceof HTMLElement && star.matches(".nvu-driver-star") && isRendered(star) ? star : bell;
+      const rect = anchor?.getBoundingClientRect();
       if (rect && rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 22) {
         node.style.setProperty("--activity-x", (rect.left - 12) + "px");
         node.style.setProperty("--activity-y", (rect.top + rect.height / 2) + "px");
