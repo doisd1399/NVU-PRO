@@ -58,13 +58,25 @@
 /* O enchimento muda de largura: o recálculo fica preso na própria barra e não sai para a página. */
 :is(.nvu-central-progress, .cmp-bar, .nva-bar, .arena-track, .nvu-report-carousel-bar) { contain: layout; }
 
-/* O destino fica opaco durante toda a saída, inclusive quando muda o fundo. */
+/* O destino cobre o fundo o tempo todo. O movimento ocorre nas imagens
+   da página, preservando posição e tamanho do conteúdo fixo e dos alvos. */
 @media (prefers-reduced-motion: no-preference) {
-  html[data-nvu-page-change]::view-transition-old(root) {
-    z-index: 1;
-    animation: nvu-page-exit 165ms cubic-bezier(.3,0,.2,1) both !important;
-  }
-  html[data-nvu-page-change]::view-transition-new(root) { z-index: 0; opacity: 1; }
   html[data-nvu-page-change]::view-transition { pointer-events: none; }
+  html[data-nvu-page-change]::view-transition-group(root) { animation: none; }
+  html[data-nvu-page-change]::view-transition-old(root),
+  html[data-nvu-page-change]::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: nvu-page-exit 380ms cubic-bezier(.32,0,.22,1) both !important;
+  }
+  html[data-nvu-page-change]::view-transition-old(root) { z-index: 1; }
+  html[data-nvu-page-change]::view-transition-new(root) {
+    z-index: 0;
+    animation-name: nvu-page-enter !important;
+  }
+  html[data-nvu-page-change=back]::view-transition-old(root) { animation-name: nvu-page-back-exit !important; }
+  html[data-nvu-page-change=back]::view-transition-new(root) { animation-name: nvu-page-back-enter !important; }
 }
-@keyframes nvu-page-exit { to { opacity: 0; } }
+@keyframes nvu-page-exit { to { opacity: 0; transform: translateY(-1%) scale(1.022); } }
+@keyframes nvu-page-enter { from { transform: translateY(1.6%) scale(1.034); } }
+@keyframes nvu-page-back-exit { to { opacity: 0; transform: translateY(1.6%) scale(1.034); } }
+@keyframes nvu-page-back-enter { from { transform: translateY(-1%) scale(1.022); } }

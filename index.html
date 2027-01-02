@@ -33,7 +33,11 @@
       /* Até a tela de entrada estar pronta fica a cor dela; "quase" são os dois quadros em que a placa de vídeo recebe as camadas. */
       html[data-nvu-fechada] { background: #0d1011 !important; }
       html[data-nvu-fechada] :is(body, #root) { background: transparent !important; }
-      #root, .en-mundo { transition: opacity .22s ease-out; }
+      @media (prefers-reduced-motion: no-preference) {
+        #root, .en-mundo { transition: opacity .36s cubic-bezier(.32,0,.2,1); }
+      }
+      /* No Android, a tela do sistema já faz a passagem sobre a cena pronta. */
+      html[data-nvu-splash] :is(#root, .en-mundo) { transition: none; }
       html[data-nvu-fechada] :is(#root, .en-mundo) { opacity: 0; transition: none; }
       html[data-nvu-fechada="quase"] :is(#root, .en-mundo) { opacity: .01; }
     </style>

@@ -1,4 +1,6 @@
 import React, { useContext, useEffect, useLayoutEffect, useRef } from "react";
+import { flushSync } from "react-dom";
+import { switchPage } from "../../../lib/pageOpening";
 import { ArrowLeft, Settings, Square, Volume2 } from "lucide-react";
 import type { Transport } from "../../../../functions/src/intelligenceModel";
 import { useDesktopLayout, useHorizontalLayout } from "../../../hooks/useLandscapeWorkspace";
@@ -49,6 +51,13 @@ export function HubShell({ frame, page, detail, busy, lights, pin, children }: {
   const lying = useHorizontalLayout(), desktop = useDesktopLayout(), hidden = useContext(WorkspacePageHiddenContext);
   const root = useRef<HTMLDivElement>(null), scene = useRef<Scene | null>(null), land = useRef<HTMLDivElement>(null), dark = useRef<HTMLElement>(null), road = useRef<HTMLCanvasElement>(null), star = useRef<HTMLCanvasElement>(null), pinRef = useRef<HTMLButtonElement>(null);
   useSceneHeader(root);
+  const stop = useRef<(() => void) | undefined>(undefined);
+  useLayoutEffect(() => () => stop.current?.(), []);
+  const changeArea = (id: string) => {
+    stop.current?.();
+    if (id === frame.area && !frame.onBack) return frame.onArea(id);
+    stop.current = switchPage(() => flushSync(() => frame.onArea(id)), id === "home", root.current?.querySelector(".iw-page") ?? null);
+  };
   /** começo da coluna de cartões na tela larga: o aviso da estrada não passa para trás dela */
   const side = useRef(Infinity), place = useRef(() => {});
   place.current = () => {
@@ -97,7 +106,7 @@ export function HubShell({ frame, page, detail, busy, lights, pin, children }: {
           <div className="nvu-central-company-row b2p-company-row"><div className="nvu-central-company-name"><h2 title={frame.companyName}>{frame.companyName}</h2></div>{frame.simulator ? <span className="nvu-central-simulator"><span>{frame.simulator}</span></span> : null}{tools}</div></header>
       : null)}
     {!detail && <div className="iw-top">{!desktop && <header className="iw-bar">{title}{tools}</header>}
-      {frame.tabs.length > 0 && <nav className="iw-tabs" aria-label="Áreas do NVU Intelligence">{frame.tabs.map((t) => <button key={t.id} type="button" aria-current={t.id === frame.area ? "page" : undefined} onClick={() => frame.onArea(t.id)}>{t.label}</button>)}</nav>}</div>}
+      {frame.tabs.length > 0 && <nav className="iw-tabs" aria-label="Áreas do NVU Intelligence">{frame.tabs.map((t) => <button key={t.id} type="button" aria-current={t.id === frame.area ? "page" : undefined} onClick={() => changeArea(t.id)}>{t.label}</button>)}</nav>}</div>}
     <NightSheets.Provider value={true}><div className="nvu-central-stack">{children}</div></NightSheets.Provider>
   </div>;
 }

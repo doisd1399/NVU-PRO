@@ -151,8 +151,9 @@ html:not([data-nvu-desktop]) .iw-home:has(.iw-follow) .iw-nest { height: clamp(1
 .iw-duo :is(.nk-btn,.nk-btn2) { width: 100%; min-height: 48px; margin: 0; padding-inline: 10px; }
 .nvu-iw .iw-stats { margin-top: 12px; text-shadow: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .iw-page[data-page] { animation: iw-up .18s cubic-bezier(.2,.8,.2,1) backwards; }
-  .iw-page[data-page="home"] { animation: iw-return .16s ease-out backwards; }
+  .iw-page[data-page] { animation: iw-up .36s cubic-bezier(.3,0,.2,1) backwards; }
+  .iw-page[data-page="home"] { animation: iw-return .32s ease-in-out backwards; }
+  html[data-nvu-page-change] .iw-page[data-page] { animation-delay: -.36s; }
 }
 @keyframes iw-return { from { opacity: .55; } }
 @keyframes iw-up { from { opacity: .35; transform: translateY(8px); } }

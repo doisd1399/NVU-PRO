@@ -147,6 +147,42 @@ if (what === "acoes") {
   await ready(trip, false); await ready(trip, true); assert.equal(await trip.evaluate(() => document.querySelectorAll(".en-mundo .en-vivo").length), 2); await trip.waitForTimeout(300);
   const from = await trip.screenshot({ clip: strip }), then = await (await trip.waitForTimeout(350), trip.screenshot({ clip: strip })); assert(!from.equals(then), "os veículos voltam a andar");
   results.push("cena que falhou volta sozinha, com os veículos andando"); await trip.close();
+  // Primeira abertura no caminho do Android, com WebView simulada e montagem
+  // síncrona mais demorada do que a primeira parte do movimento.
+  for (const side of ["motorista", "admin"]) {
+    const phone = await open({ gl: false, touch: true, moving: true, before: () => {
+      Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36" });
+      window.Capacitor = { nativePromise: async (plugin, method) => {
+        if (plugin === "NvuOpening" && method === "ready" && !window.__firstFrame) {
+          window.__firstFrame = ["#root", ".en-mundo"].map(s => getComputedStyle(document.querySelector(s)).opacity);
+        }
+      }};
+    } });
+    await phone.waitForFunction(() => !!window.__firstFrame);
+    assert.deepEqual(await phone.evaluate(() => window.__firstFrame), ["1", "1"], "o Android recebe uma cena opaca");
+    await phone.getByRole("button", { name: "Escolher perfil" }).click();
+    await phone.locator("#root .en-" + side).waitFor();
+    await settled(phone);
+    const trace = await phone.evaluate(side => new Promise(resolve => {
+      const scene = document.querySelector(".en-mundo"), root = document.getElementById("root"), steps = [];
+      window.__heavy = 600;
+      const frame = () => {
+        if (scene.hidden) return resolve(steps);
+        const s = getComputedStyle(scene), panel = getComputedStyle(root);
+        if (s.transform !== "none" && +s.opacity > 0 && +s.opacity < 1)
+          steps.push([+s.opacity, +panel.opacity, new DOMMatrix(s.transform).m42, panel.visibility]);
+        requestAnimationFrame(frame);
+      };
+      document.querySelector("#root .en-" + side).click(); frame();
+    }), side);
+    assert(trace.length >= 3 && trace.some(([old]) => old < .85 && old > .1), "quadros intermediários da saída");
+    assert(trace.every(([old, next, y, visible], i) => visible === "visible" && next >= .81 &&
+      (side === "admin" ? y > 0 : y < 0) && (!i || old <= trace[i-1][0] && next >= trace[i-1][1])), "movimento contínuo com painel por baixo");
+    await phone.waitForFunction(out);
+    await phone.getByRole("heading", { name: "Página aberta" }).waitFor();
+    results.push(`Android simulado, ${side}: ${trace.length} quadros intermediários com página pesada`);
+    await phone.close();
+  }
   // Placa que não dá conta: as mesmas telas, com as imagens paradas e nenhum quadro gasto.
   const weak = await open({ gl: false, moving: true }); await ready(weak, false);
   assert(await weak.evaluate(() => [...document.querySelectorAll(".en-mundo .en-vivo")].every(c => getComputedStyle(c).opacity === "0" || getComputedStyle(c).display === "none" || getComputedStyle(c).visibility === "hidden") && [...document.querySelectorAll(".en-mundo .en-parado")].every(i => i.naturalWidth > 0 && getComputedStyle(i).opacity === "1"))); await weak.getByRole("button", { name: "Escolher perfil" }).click(); await weak.getByRole("heading", { name: "Motorista" }).waitFor();

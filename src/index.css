@@ -160,11 +160,9 @@ html.nvu-role-transition-active [data-nvu-background-brand] {
 /* Keep the persistent header visible while a lazy destination loads.
  * Hiding its brand on every cold chunk looked like a profile/theme flash. */
 
-/* Route changes are committed synchronously. Disabling the browser's default
- * root snapshot cross-fade prevents the white/gray flash seen in Android and
- * AI Studio Preview when large pages or images differ between routes. */
-::view-transition-old(root),
-::view-transition-new(root) {
+/* As trocas do aplicativo têm animação própria em Motion.css. */
+html:not([data-nvu-page-change])::view-transition-old(root),
+html:not([data-nvu-page-change])::view-transition-new(root) {
   animation: none !important;
   mix-blend-mode: normal;
 }

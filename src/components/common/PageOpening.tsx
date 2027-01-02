@@ -1,7 +1,8 @@
 import { isPagerActive } from "../../lib/pagerState";
 import { startTransition, useContext, useState, type ReactNode, useLayoutEffect, useRef, type RefObject } from "react";
 import { UNSAFE_LocationContext, useLocation, useNavigationType } from "react-router-dom";
-import { openPage, type PageOpening } from "../../lib/pageOpening";
+import { workspaceEntryKey } from "../../lib/workspacePager";
+import { openPage, switchPage, type PageOpening } from "../../lib/pageOpening";
 
 /** Fica dentro do mesmo Suspense da página: a abertura toca quando o conteúdo entra de fato, não na tela de carregamento.
  * `shown` guarda a última página que abriu; a primeira depois da abertura do app aparece direto. */
@@ -41,7 +42,10 @@ export function RouteMotion({ children }: { children: ReactNode }) {
   const release = useRef<(() => void) | null>(null);
   const root = document.documentElement;
   const from = shown.location.pathname, to = route.location.pathname;
-  const bypass = from === to || entry.has(from) || entry.has(to) || document.hidden || isPagerActive()
+  const role = to.startsWith("/admin/") ? "admin" : "driver";
+  const same = workspaceEntryKey(from, shown.location.state, role) === workspaceEntryKey(to, route.location.state, role)
+    && shown.location.search === route.location.search;
+  const bypass = same || entry.has(to) || document.hidden || isPagerActive()
     || root.hasAttribute("data-nvu-saida") || root.classList.contains("nvu-role-transition-active")
     || matchMedia("(prefers-reduced-motion: reduce)").matches
     || (from.split("/")[1] !== to.split("/")[1] && /^\/(admin|driver)\//.test(from) && /^\/(admin|driver)\//.test(to));
@@ -50,35 +54,16 @@ export function RouteMotion({ children }: { children: ReactNode }) {
   useLayoutEffect(() => { release.current?.(); }, [shown]);
   useLayoutEffect(() => {
     if (route === shown || bypass) return;
-    let live = true;
-    const page = document.querySelector<HTMLElement>("[data-nvu-active-route], .nvu-native-content, .nvu-route-content");
-    if (!document.startViewTransition) {
-      const exit = page?.animate?.([{ opacity: 1 }, { opacity: .6 }], { duration: 80, easing: "ease-out" });
-      const done = () => { if (live) startTransition(() => show(route)); };
-      if (exit) exit.finished.then(done, done); else done();
-      return () => { live = false; exit?.cancel(); };
-    }
-
-    root.setAttribute("data-nvu-page-change", "");
-    const change = document.startViewTransition(() => {
-      if (!live) return;
-      return new Promise<void>(resolve => {
-        release.current = resolve;
-        startTransition(() => show(route));
-      });
-    });
-    // Não congelar uma tela se a próxima ainda estiver baixando seu código.
-    const timer = window.setTimeout(() => { if (live) { change.skipTransition(); release.current?.(); } }, 160);
-    const clear = () => {
-      if (!live) return;
-      clearTimeout(timer);
+    const page = document.querySelector<HTMLElement>("[data-nvu-active-route], .nvu-native-content, .nvu-route-content, #root > main") ?? document.getElementById("root");
+    const cancel = switchPage(() => new Promise<void>(resolve => {
+      release.current = resolve;
+      startTransition(() => show(route));
+    }), route.navigationType === "POP", page);
+    return () => {
+      cancel?.();
       release.current?.();
       release.current = null;
-      root.removeAttribute("data-nvu-page-change");
     };
-    change.ready.then(() => clearTimeout(timer), clear);
-    change.finished.then(clear, clear);
-    return () => { change.skipTransition(); clear(); live = false; };
     // Só uma navegação nova pode interromper a saída, inclusive em uma sequência rápida de toques.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route]);

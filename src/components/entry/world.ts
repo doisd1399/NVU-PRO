@@ -51,6 +51,7 @@ const PACE = "nvu:entrada-ritmo";
 const learned = (): LiveLevel => { try { const [level, at] = JSON.parse(localStorage.getItem(PACE) || "[]"); return level && Date.now() - at < 4 * 864e5 ? 2 : 0; } catch { return 0; } };
 const learn = () => { try { localStorage.setItem(PACE, JSON.stringify([2, Date.now()])); } catch { /* sem memória local */ } };
 
+const isAndroid = () => /Android/i.test(navigator.userAgent) || !!document.querySelector('[data-nvu-native-android="true"]');
 const calm = () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 const roadOf = (f: EntryFrame): Road => f.format === "v" ? "v" : "h";
 const wait = (ms: number) => new Promise<void>(done => window.setTimeout(done, ms));
@@ -238,8 +239,9 @@ async function appear(w: World) {
   // Selecionar perfil parte da estrada inteira: é ela que vira o lado do administrador.
   arriving = view.screen === "perfis" && !calm(); place(w, null); run(w);
   // Quase invisível por dois quadros: a placa recebe todas as camadas antes de a tela aparecer inteira.
-  HTML.dataset.nvuFechada = "quase"; showNative(); await nextFrame(); await nextFrame();
-  if (w.state === "aberta") delete HTML.dataset.nvuFechada;
+  HTML.dataset.nvuFechada = "quase"; await nextFrame(); await nextFrame();
+  if (w.state !== "aberta") return;
+  void uncover();
   if (arriving) { arriving = false; if (w.state === "aberta") { turns = 1; place(w, ARRIVE); } }
   // Na volta, a cena viva é montada depois do movimento de chegada: ela não disputa a placa com ele.
   if (w.back) { w.back = false; const due = visit; window.setTimeout(() => { if (visit === due && world === w && w.state === "aberta" && !opening) arm(w); }, Math.max(0, travel - performance.now()) + 40); }
@@ -251,6 +253,18 @@ export function whenEntryRests(go: () => void): () => void {
   timer = window.setTimeout(look, 0);
   return () => window.clearTimeout(timer);
 }
+/** Uma só passagem na abertura a frio. Envie o sinal ao Android somente
+ * depois de apresentar o app opaco, inclusive ao restaurar direto no painel. */
+async function uncover() {
+  const native = isAndroid() && !!(window as Window & { Capacitor?: unknown }).Capacitor;
+  if (native) HTML.dataset.nvuSplash = "";
+  delete HTML.dataset.nvuFechada;
+  if (native) {
+    await nextFrame(); await nextFrame();
+    delete HTML.dataset.nvuSplash;
+  }
+  showNative();
+}
 /** Android: a abertura do sistema fica na tela até aqui. */
 const showNative = () => { try { void (window as unknown as { Capacitor?: { nativePromise?: (plugin: string, method: string, options: object) => Promise<unknown> } }).Capacitor?.nativePromise?.("NvuOpening", "ready", {})?.catch(() => {}); } catch { /* sem o app nativo */ } };
 /** O app abriu em outra página: nada da entrada aparece. */
@@ -258,7 +272,7 @@ export async function skipEntry() {
   if (HTML.dataset.nvuFechada === undefined) return page ? undefined : showNative();
   await pagePainted(performance.now() + 2500);
   if (page) return;
-  window.clearTimeout(curtain); delete HTML.dataset.nvuFechada; showNative(); if (world) sleep(world);
+  window.clearTimeout(curtain); if (world) sleep(world); await uncover();
 }
 function sleep(w: World) {
   if (w.state === "dorme") return;
@@ -308,7 +322,7 @@ export async function openEntrySide(side: EntrySide): Promise<boolean> {
 function undo(w: World) {
   const mine = opening; if (!mine) return;
   opening = null; window.clearTimeout(mine.timer); mine.moves.forEach(m => m.cancel());
-  w.root.classList.remove("saindo", "cortada", "so-admin", "so-driver"); run(w); w.cut.removeAttribute("style"); w.cutIn.removeAttribute("style"); w.texts.replaceChildren(); delete HTML.dataset.nvuSaida;
+  w.root.classList.remove("saindo", "revelando", "cortada", "so-admin", "so-driver"); run(w); w.cut.removeAttribute("style"); w.cutIn.removeAttribute("style"); w.texts.replaceChildren(); delete HTML.dataset.nvuSaida;
   if (page) { view = mine.view; place(w, CAMERA); }
 }
 /** A borda que vai descobrir a página: a cena inteira passa a caber numa peça girada, que começa maior que a tela. */
@@ -324,29 +338,55 @@ function readyCut(w: World, side: EntrySide) {
 async function pagePainted(until: number) {
   while (performance.now() < until && document.querySelector("[data-nvu-route-loading]")) await nextFrame();
   await nextFrame(); await nextFrame();
-  const limit = Math.min(until, performance.now() + 350), missing = () => [...document.querySelectorAll<HTMLImageElement>("#root img")].some(i => { if (i.complete || !i.src) return false; const b = i.getBoundingClientRect(); return b.width > 0 && b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth; });
-  while (performance.now() < limit && missing()) await nextFrame();
+  // complete também é verdadeiro antes da decodificação. Espere as fotos
+  // visíveis uma vez, sem forçar layout a cada quadro nem esperar a rede indefinidamente.
+  const visible = [...document.querySelectorAll<HTMLImageElement>("#root img")].filter(image => {
+    if (!image.src || !image.decode) return false;
+    const b = image.getBoundingClientRect();
+    return b.width > 0 && b.height > 0 && b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth;
+  });
+  if (visible.length) await Promise.race([
+    Promise.allSettled(visible.map(i => i.decode())),
+    wait(Math.max(0, Math.min(400, until - performance.now()))),
+  ]);
   await nextFrame();
 }
 async function reveal(w: World) {
   const mine = opening!; window.clearTimeout(mine.timer);
   // O escolhido termina de tomar a tela; daí o que ele tapou sai da conta e a página é pintada atrás dele.
-  const early = mine.began + OPEN[0] - performance.now(); if (early > 0) await wait(early);
+  // A primeira montagem pode ocupar a linha principal antes mesmo do início
+  // da transição CSS. Use o relógio da divisória, não o instante do toque.
+  const slide = w.side.getAnimations().find(a => a instanceof CSSTransition && a.transitionProperty === "transform");
+  if (slide) await slide.finished.catch(() => {});
+  else {
+    const early = mine.began + OPEN[0] - performance.now();
+    if (early > 0) await wait(early);
+  }
   if (opening !== mine) return;
   w.root.classList.add(`so-${mine.side}`);
-  const android = /Android/i.test(navigator.userAgent) || !!document.querySelector('[data-nvu-native-android="true"]');
+  const android = isAndroid();
   // No WebView, conserve o último quadro sem disputar a GPU com a primeira pintura do painel.
   if (android && !loan) w.tell({ to: "anda", on: false, sea: false, star: false });
   else run(w, mine.side);
+  // Uma camada totalmente opaca pode dispensar a rasterização do painel
+  // oculto. Prepare-o atrás da cena antes de iniciar a composição final.
+  if (android) w.root.classList.add("revelando");
   HTML.dataset.nvuSaida = "";
   await pagePainted(mine.began + 3000); if (opening !== mine) return;
   if (android) {
-    // Uma única superfície do tamanho da tela, sem a máscara inclinada e suas camadas inversas.
-    const exit = w.root.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: 210, easing: "cubic-bezier(.25,.1,.25,1)", fill: "forwards",
-    });
+    // O painel já está atrás da cena. A foto continua no sentido da
+    // escolha e a ampliação cobre as bordas. Não desloque a dock nem o cabeçalho.
+    const axis = frame.format === "v" ? "Y" : "X", shift = mine.side === "driver" ? -3 : 3;
+    const timing = { duration: 480, easing: "cubic-bezier(.32,0,.22,1)", fill: "both" } as const;
+    const exit = w.root.animate([
+      { opacity: .996, transform: "none" },
+      { opacity: 0, transform: `translate${axis}(${shift}%) scale(1.065)` },
+    ], timing);
     mine.moves.push(exit);
-    await Promise.race([exit.finished.catch(() => {}), wait(320)]);
+    const panel = document.getElementById("root");
+    if (panel) mine.moves.push(panel.animate([{ opacity: .82 }, { opacity: 1 }], timing));
+    // Um temporizador podia vencer antes de o compositor exibir a animação.
+    await Promise.allSettled(mine.moves.map(move => move.finished));
     if (opening === mine) { sleep(w); delete HTML.dataset.nvuAcesso; undo(w); }
     return;
   }
@@ -361,7 +401,7 @@ async function reveal(w: World) {
   const reach = pose.star.r * 2.2, [x, y] = v ? [pose.star.x - frame.w * .06, up ? -reach : frame.h + reach] : [up ? -reach : frame.w + reach, pose.star.y + frame.h * .06];
   w.root.style.setProperty("--ts", `${SWEEP[0]}ms`); w.root.style.setProperty("--es", SWEEP[1]); sendStar(w, x, y); w.halo.style.opacity = "0";
   if (!up) delete HTML.dataset.nvuAcesso; // no Administrador o alto da página é descoberto primeiro
-  await wait(SWEEP[0] + 40);
+  await Promise.allSettled(mine.moves.map(move => move.finished));
   if (opening !== mine) return;
   sleep(w); delete HTML.dataset.nvuAcesso; undo(w); w.root.style.removeProperty("--ts"); w.root.style.removeProperty("--es");
 }
@@ -416,7 +456,7 @@ export function enterWorld(host: HTMLElement, at: EntryFrame, first: EntryView, 
       if (!here()) return;
       const copy = opening ? null : keepText(w); page = null; delete HTML.dataset.nvuEntrada;
       if (opening) { void reveal(w); return; }
-      if (copy) fade(copy, 90).finished.then(() => copy.remove(), () => {});
+      if (copy) fade(copy, 220).finished.then(() => copy.remove(), () => {});
       // A próxima página da entrada é montada neste mesmo instante; se não for ela, o ambiente sai junto.
       queueMicrotask(() => { if (page || visit !== mine) return; delete HTML.dataset.nvuAcesso; if (w.state === "fechada") void skipEntry(); else sleep(w); });
     },

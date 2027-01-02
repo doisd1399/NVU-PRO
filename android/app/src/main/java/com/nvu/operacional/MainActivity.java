@@ -155,6 +155,22 @@ public class MainActivity extends BridgeActivity {
         getWindow().getDecorView().postDelayed(this::finishOpening, OPENING_LIMIT_MS);
     }
 
+    // O aviso do JS chega antes da composição da WebView. Mantenha a
+    // abertura do sistema até o quadro do app estar pronto para desenhar.
+    void onEntryReady() {
+        if (!opening || isFinishing() || isDestroyed()) return;
+        WebView web = getBridge() == null ? null : getBridge().getWebView();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || web == null) {
+            finishOpening();
+            return;
+        }
+        web.postVisualStateCallback(0L, new WebView.VisualStateCallback() {
+            @Override public void onComplete(long requestId) {
+                web.postOnAnimation(MainActivity.this::finishOpening);
+            }
+        });
+    }
+
     void finishOpening() {
         if (!opening || isFinishing() || isDestroyed()) return;
         opening = false;
@@ -166,7 +182,7 @@ public class MainActivity extends BridgeActivity {
         View view = openingView;
         if (view == null) return;
         openingView = null;
-        view.animate().alpha(0f).setDuration(180).withEndAction(() -> {
+        view.animate().alpha(0f).setDuration(340).withEndAction(() -> {
             if (isFinishing() || isDestroyed()) return;
             // Ao sair, a abertura devolve às barras a cor de antes dela: vale a que a página pediu nesse meio tempo.
             WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());

@@ -54,7 +54,9 @@ html[data-nvu-entrada]{background:#0d1011!important}html[data-nvu-entrada] :is(b
 /* no claro, o texto do motorista estava sobre o branco; com o mundo dele na tela inteira, clareia */
 .en-mundo.saindo .en-textos .en-zn{color:#eef2f2!important;transition:color 0s .13s}.en-mundo.saindo .en-textos .en-ds{color:#c6cecf!important;transition:color 0s .13s}.en-mundo.saindo .en-textos .en-ds b{color:#19e3dc!important;transition:color 0s .13s}
 /* perfil escolhido: o ambiente vem para a frente e, pronta a página, uma linha de luz passa e a descobre */
-.en-mundo.saindo{z-index:2050;background:none}
+.en-mundo.saindo{z-index:2050;background:none;transition:none;will-change:opacity,transform}
+.en-mundo.revelando{opacity:.996}
+html[data-nvu-saida] #root{transition:none}
 /* durante o primeiro movimento a página é montada sem ser pintada; depois, o lado escolhido cobre a tela e o que está atrás dele sai da conta */
 html[data-nvu-saida=oculta] #root{visibility:hidden}
 .so-admin :is(.en-lado,.en-fio,.en-veu),.so-driver :is(.en-estrada,.en-fio,.en-veu),.so-admin:not([data-f=h],[data-f=d]) .en-veus,.so-driver:not([data-f=h],[data-f=d]) .en-veus{visibility:hidden}.so-driver .en-lado{overflow:visible}
@@ -64,9 +66,9 @@ html[data-nvu-saida=oculta] #root{visibility:hidden}
 /* cada texto chega com o lado dele; o toque numa troca de tela já apaga o que vai sair */
 /* o texto que chega espera o que sai: nunca um por cima do outro */
 /* nada segura o último quadro: terminada a animação vale o próprio elemento, e uma placa ocupada não o deixa parado no primeiro, invisível */
-.en-in,.en-cb,.en-ro2{animation:en-chega .3s .1s ease-out backwards}.en-admin .en-ro{animation:en-desce .52s .1s cubic-bezier(.2,.7,.15,1) backwards}.en-motorista .en-ro{animation:en-surge .52s .1s cubic-bezier(.2,.7,.15,1) backwards}
+.en-in,.en-cb,.en-ro2{animation:en-chega .4s .12s ease-out backwards}.en-admin .en-ro{animation:en-desce .52s .1s cubic-bezier(.2,.7,.15,1) backwards}.en-motorista .en-ro{animation:en-surge .52s .1s cubic-bezier(.2,.7,.15,1) backwards}
 .en:not([data-f=v]) .en-admin .en-ro{--de:translateX(-34px)}.en:not([data-f=v]) .en-motorista .en-ro{--de:translateX(34px)}
-.en.indo{pointer-events:none}.en.indo .en-tela{opacity:0;transition:opacity .1s ease-out}html[data-nvu-fechada] .en *{animation-play-state:paused!important}.en-textos :is(.en-in,.en-cb,.en-ro2,.en-ro){animation:none}
+.en.indo{pointer-events:none}.en.indo .en-tela{opacity:0;transition:opacity .22s ease-out}html[data-nvu-fechada] .en *{animation-play-state:paused!important}.en-textos :is(.en-in,.en-cb,.en-ro2,.en-ro){animation:none}
 @keyframes en-chega{from{opacity:0}}@keyframes en-desce{from{opacity:0;transform:var(--de,translateY(-34px))}}@keyframes en-surge{from{opacity:0;transform:var(--de,translateY(34px))}}
 
 /* acesso */

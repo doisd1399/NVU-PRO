@@ -15,7 +15,7 @@ public class NvuOpeningPlugin extends Plugin {
     public void ready(PluginCall call) {
         if (getActivity() instanceof MainActivity) {
             MainActivity activity = (MainActivity) getActivity();
-            activity.runOnUiThread(activity::finishOpening);
+            activity.runOnUiThread(activity::onEntryReady);
         }
         call.resolve();
     }
