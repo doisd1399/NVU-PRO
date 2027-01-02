@@ -33,7 +33,19 @@ export const useOperationalStore = () => ({
   },
 });
 export const useSessionStore = () => ({ currentUser: { id: "fixture-driver" }, activeCompanyId: (window as any).fixtureCompany || "fixture-company" });
-const company = { companies: [] as any[], allCompanyMembers: [] as any[], allCompanyMembersReady: true };
-export const useCompanyStore = () => company;
+const profile = { id: "demo", nvuTripGoals: { weekly: 12, monthly: 50 } };
+let companies: any[] = [];
+const members: any[] = [];
+export const useCompanyStore = () => ({
+  companies: useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f); }; }, () => companies),
+  allCompanyMembers: members, allCompanyMembersReady: true,
+  updateCompany: async (id: string, patch: Record<string, unknown>) => {
+    if (id !== profile.id) throw new Error("Empresa fora do cenário");
+    companies = companies.map(c => c.id === id ? { ...c, ...patch } : c);
+    (window as any).savedGoals = patch;
+    listeners.forEach(f => f());
+  },
+});
+export function seedDemoCompany(withGoals: boolean) { companies = [withGoals ? profile : { id: "demo" }]; }
 // Foto do veículo guardada no servidor: a apresentação usa o desenho 3D.
 export const useVehiclePhoto = () => ({ src: "" });

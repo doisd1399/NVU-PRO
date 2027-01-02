@@ -3,9 +3,10 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import "../../src/index.css";
 import "../../src/components/MenuRota.css";
-import { AutomaticOperationsContext } from "./queue-context";
+import { AutomaticOperationsContext, seedDemoCompany } from "./queue-context";
 import { Intelligence } from "../../src/components/intelligence/Intelligence";
 import { emptyQueueSettings } from "../../functions/src/operationalQueueModel";
+seedDemoCompany(false);
 const api = {
   scopeKey: "demo",
   loadPreparation: async () => ({ ready: true, enabled: true }),

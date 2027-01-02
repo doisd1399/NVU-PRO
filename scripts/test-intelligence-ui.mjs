@@ -99,6 +99,16 @@ try {
     timeout: 60000,
   });
   await click("Criar com o Intelligence");
+  const saveGoals = page.getByRole("button", { name: "Salvar e continuar", exact: true });
+  await saveGoals.waitFor();
+  assert(await saveGoals.isDisabled(), "metas obrigatórias para a primeira missão");
+  assert.equal(await page.getByRole("spinbutton").count(), 2);
+  await page.getByLabel("Semanal", { exact: true }).fill("12");
+  await page.getByLabel("Mensal", { exact: true }).fill("0");
+  assert(await saveGoals.isDisabled(), "não admite meta zero");
+  await page.getByLabel("Mensal", { exact: true }).fill("50");
+  await saveGoals.click();
+  assert.deepEqual(await page.evaluate(() => window.savedGoals), { nvuTripGoals: { weekly: 12, monthly: 50 } });
   // Só aparecem os tipos que a frota tem: o único caminhão ainda está sem tipo, então Truck não é oferecido.
   assert.equal(await page.getByRole("button", { name: "Truck" }).count(), 0);
   await click("Carreta");

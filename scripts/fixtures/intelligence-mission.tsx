@@ -11,6 +11,8 @@ import { WindowsBackButton } from "../../src/components/WindowsBackButton";
 import { hasPageBack, runPageBack, subscribePageBack } from "../../src/lib/pageBackStack";
 import { handleSafeAppBack } from "../../src/lib/safeBackNavigation";
 const w = window as any, params = new URLSearchParams(location.search);
+import { seedDemoCompany } from "./queue-context";
+seedDemoCompany(true);
 const company = "demo", names = ["Ana Souza", "Carlos Lima", "Bruno Reis"];
 const trailers = [{ id: "s", name: "Rodocaçamba 6 eixos" }, { id: "r", name: "Baú 3 eixos" }];
 const contracts = Array.from({ length: 9 }, (_, i) => {
