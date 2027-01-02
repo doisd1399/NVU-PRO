@@ -150,8 +150,13 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
     if (photo.src !== draft.src) { if (!photo.busy) setDraft(null); return; }
     let current = true;
     edit?.end();
-    const timer = window.setTimeout(() => { if (current) setDraft(null); }, 2500);
-    void Promise.resolve(base.current?.decode()).catch(() => {}).then(() => requestAnimationFrame(() => requestAnimationFrame(() => { if (current) setDraft(null); })));
+    // A pessoa pode ter escolhido outra foto enquanto a anterior era
+    // decodificada. As duas atualizações podem entrar no mesmo render.
+    const closeApplied = () => {
+      if (current) setDraft(active => active === draft ? null : active);
+    };
+    const timer = window.setTimeout(closeApplied, 2500);
+    void Promise.resolve(base.current?.decode()).catch(() => {}).then(() => requestAnimationFrame(() => requestAnimationFrame(closeApplied)));
     return () => { current = false; window.clearTimeout(timer); };
   }, [draft, photo.identity, photo.src, photo.busy]);
   const applyAdjust = () => {
